@@ -49,7 +49,7 @@ The browser extension that saves the page in the owner's own tab, including a Re
 _Avoid_: Clipper, add-on, plugin
 
 **Short-link alias**:
-A short link's or Reddit share link's normalized address, kept with the Item it made or reached, and the address it resolved to, so that pasting it again, or Try again, reaches that Item and fetches it from a working address.
+A short link's or Reddit share link's normalized address, kept with the Item it made or reached, and the address it resolved to, so that pasting it again, or Try again, reaches that Item and fetches it from a working address. An Item keyed by a short link or a share link has no resolved address yet, because its resolution failed; the Paste that resolves the link gives it the address it reached.
 _Avoid_: Redirect, mapping
 
 **Link-only Item**:

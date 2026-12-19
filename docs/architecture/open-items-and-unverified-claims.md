@@ -40,6 +40,7 @@ Not verified, because no stable public page or on-demand service produces the ca
 - A `<title>` after the 512 KiB cap, a remote title that changes between two Pastes, and the `deflate` encoding on a page with a title.
 - The paste box's notices for `unreadable` and `failed`.
 - How many bytes a hop reads for a page that is not HTML. The paste outcome is the same either way.
+- How many Items keyed by a short-link host or a Reddit share link hold fetched content. A host added to the short-link list after Items were saved under it, or a Restore, can leave such an Item, and no read of a live database has counted them. The promotion rule keeps its `fetched_at` test until a count of zero shows it is dead.
 
 Open: the name check is missing on the local Worker under `wrangler dev`. A name that resolves to loopback, such as `localtest.me`, passes the core check there, because the Worker adapter calls the global `fetch`, which has no hook between the lookup and the connection. Run a Paste of such a name to see whether workerd connects.
 

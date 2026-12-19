@@ -94,6 +94,25 @@ describe("a short link whose alias ends at a Reddit share link is resolved again
     });
   });
 
+  it("moves the first read of an Item that was never read to the post a keep Paste resolves to", async () => {
+    const short = "https://t.co/neverread";
+    const post = redditPost("neverread");
+    const stale = await stagedStaleAlias(instance, short);
+
+    instance.database.exec(
+      "update jobs set state = 'queued', next_attempt_at = ? where item_id = ?",
+      Date.now() + DAY_MS,
+      stale.id,
+    );
+    instance.database.exec("update items set fetch_result = null where id = ?", stale.id);
+
+    const saved = await repasted(instance, short, resolvedTo(post), "keep");
+
+    assert.ok(saved !== null && saved.item.id === stale.id && !saved.created);
+    assert.equal(saved.item.status, "processing");
+    assert.equal(fetchesAt(instance, stale.id, post), 1);
+  });
+
   it("moves the Item once when a second short link also holds a stale alias to it, and gives the second link a new Item", async () => {
     const [first, second] = ["https://t.co/twoaliasesa", "https://t.co/twoaliasesb"];
     const [firstPost, secondPost] = [redditPost("twoaliasesa"), redditPost("twoaliasesb")];
