@@ -27,7 +27,6 @@ export const BOT_SETUP_TEXT = {
   addressUnusable: `The bot can’t use THREADSIFT_PUBLIC_ORIGIN as set. It needs an HTTPS address with a public domain or public IPv4 address; HTTP, local, private and IPv6 addresses don’t work. Update the setting in this instance’s configuration, then ${APPLY}.`,
   createToken: "Create token",
   creatingToken: "Creating…",
-  tokenName: BOT_TOKEN_NAME,
   tokenHelp: (read: boolean) =>
     `Creates a token named “${BOT_TOKEN_NAME}” with the ${read ? "Add and Read scopes" : "Add scope"}. Only the newest token made here can report the bot’s version to this instance. The earlier token keeps working for everything else until you revoke it.`,
   tokenRead: "Let the bot read the library",

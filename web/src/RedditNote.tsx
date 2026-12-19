@@ -1,49 +1,52 @@
+import type { RedditAccountView } from "../../src/core/contract/reddit-account-contract.ts";
 import { IMPORT, redditNoteLabel } from "./import-text.ts";
 import { InternalLink } from "./InternalLink.tsx";
-import { REDDIT_ACCOUNT_TEXT } from "./reddit-account-text.ts";
+import { unusedAccountText } from "./reddit-account-text.ts";
 import { SETTINGS_PATH } from "./routing.ts";
 import { redditLinkCount } from "./use-reddit-note.ts";
-import type { RedditNote as Note } from "./use-reddit-note.ts";
 
-const NOT_CONNECTED = {
-  none: {
-    on: REDDIT_ACCOUNT_TEXT.stateNoneFilled,
-    off: REDDIT_ACCOUNT_TEXT.stateNoneLinkOnly,
-  },
-  expired: {
-    on: REDDIT_ACCOUNT_TEXT.stateExpiredFilled,
-    off: REDDIT_ACCOUNT_TEXT.stateExpiredLinkOnly,
-  },
-  unreadable: {
-    on: IMPORT.redditUnreadableFilled,
-    off: IMPORT.redditUnreadableLinkOnly,
-  },
-} as const;
+function noteText(
+  view: Readonly<RedditAccountView>,
+  count: number,
+  finished: boolean,
+): string | null {
+  switch (view.state) {
+    case "connected":
+      return redditNoteLabel(count, finished);
+    case "no-sealing-key":
+      return null;
+    case "none":
+    case "expired":
+    case "unreadable":
+      return unusedAccountText(view.state, view.readPath);
+    default: {
+      const exhaustive: never = view;
 
-function notConnectedText(state: keyof typeof NOT_CONNECTED, archiveFill: boolean): string {
-  return NOT_CONNECTED[state][archiveFill ? "on" : "off"];
+      return exhaustive;
+    }
+  }
 }
 
 export function RedditNote({
-  note,
+  view,
   links,
   finished,
-}: Readonly<{ note: Note; links: ReadonlyArray<string>; finished: boolean }>) {
+}: Readonly<{ view: RedditAccountView | null; links: ReadonlyArray<string>; finished: boolean }>) {
   const count = redditLinkCount(links);
 
-  if (note.state === "unknown" || note.state === "no-sealing-key" || count === 0) return null;
+  if (view === null || count === 0) return null;
+
+  const text = noteText(view, count, finished);
+
+  if (text === null) return null;
 
   return (
     <div className="sec imp-notice">
-      {note.state === "connected" ? (
-        <p>{redditNoteLabel(count, finished)}</p>
-      ) : (
-        <>
-          <p>{notConnectedText(note.state, note.archiveFill)}</p>
-          <InternalLink className="fl-link" to={SETTINGS_PATH}>
-            {IMPORT.redditSettingsLink}
-          </InternalLink>
-        </>
+      <p>{text}</p>
+      {view.state === "connected" ? null : (
+        <InternalLink className="fl-link" to={SETTINGS_PATH}>
+          {IMPORT.redditSettingsLink}
+        </InternalLink>
       )}
     </div>
   );

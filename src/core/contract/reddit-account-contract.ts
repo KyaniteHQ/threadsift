@@ -19,7 +19,13 @@ export function redditSessionOf(text: string): string | null {
 
 export const RedditSessionInputSchema = z.object({ session: z.string() });
 
-export const RedditAccountViewSchema = z.object({ state: z.enum(REDDIT_ACCOUNT_VIEW_STATES) });
+export const RedditAccountViewSchema = z.union([
+  z.object({ state: z.literal("connected"), readPath: z.literal("account") }),
+  z.object({
+    state: z.enum(REDDIT_ACCOUNT_VIEW_STATES).exclude(["connected"]),
+    readPath: z.enum(["archive", "link-only"]),
+  }),
+]);
 
 export type RedditAccountView = z.infer<typeof RedditAccountViewSchema>;
 

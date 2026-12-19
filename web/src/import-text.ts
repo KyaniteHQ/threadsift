@@ -37,10 +37,6 @@ export const IMPORT = {
     "The instance is slow to answer. Waiting to confirm whether the last links sent were handled…",
   finished: "Import finished.",
   noProvider: "Imported links are added now. Save a provider to make their digests.",
-  redditUnreadableFilled:
-    "Threadsift can’t open your saved Reddit session. Until you reconnect it, Reddit links fall back to the Arctic Shift archive, or stay link-only items without their threads.",
-  redditUnreadableLinkOnly:
-    "Threadsift can’t open your saved Reddit session, so Reddit links stay link-only items without their threads. Reconnect your account, or save threads from your tab with the browser extension.",
   redditSettingsLink: "Reddit account settings",
 } as const;
 

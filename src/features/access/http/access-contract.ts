@@ -221,7 +221,7 @@ export const listTokensRoute = createRoute({
     ...accessRefusals(OWNER),
     200: jsonBody(
       TokenListResponseSchema,
-      "Every token with its `scopes` and its `budget`, newest first, without its value. `budget` is `unlimited` with the Items added today, `within` with the `limit`, the Items added today and how many are `left`, or `spent` with the `limit` and the time in milliseconds when the budget starts again.",
+      'Every token with its `scopes` (`{"kind":"unreadable"}` when the Instance cannot read them) and its `budget`, newest first, without its value. `botInstall` is `true` for the one token whose install report the Threadsift bot may send. `budget` is `unlimited` with the Items added today, `within` with the `limit`, the Items added today and how many are `left`, or `spent` with the `limit` and the time in milliseconds when the budget starts again.',
     ),
   },
 });

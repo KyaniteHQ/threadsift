@@ -41,7 +41,7 @@ interface Account {
 }
 
 const READ_TEXT =
-  "Whether a Reddit account is connected (`connected`), no longer accepted by Reddit (`expired`), saved but sealed under another key (`unreadable`), not set (`none`), or whether this Instance has no sealing key (`no-sealing-key`). The session is never returned.";
+  "Whether a Reddit account is connected (`connected`), no longer accepted by Reddit (`expired`), saved but sealed under another key (`unreadable`), not set (`none`), or whether this Instance has no sealing key (`no-sealing-key`). `readPath` says how a Reddit link added without the Extension gets its thread: with the connected account (`account`), and otherwise from the archive when Reddit archive fill is on (`archive`) or not at all, as a Link-only Item, when it is off (`link-only`). The session is never returned.";
 
 const REMOVE_TEXT =
   "The state after the account is removed. Every fetch that waits for the account runs at once, through the archive. Removing when none is set also succeeds.";

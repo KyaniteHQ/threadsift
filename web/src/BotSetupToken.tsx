@@ -40,10 +40,7 @@ async function attempt(read: boolean): Promise<Attempt> {
       kind: "failed",
       uncertain:
         after === null ||
-        after.some(
-          ({ id, name }) =>
-            name === BOT_SETUP_TEXT.tokenName && !before.some((known) => known.id === id),
-        ),
+        after.some(({ id, botInstall }) => botInstall && !before.some((known) => known.id === id)),
     };
   }
 }

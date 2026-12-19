@@ -1,18 +1,23 @@
-import { and, desc, eq, sql, isNull, lte, or } from "drizzle-orm";
+import { and, desc, eq, exists, sql, isNull, lte, or } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import {
   ScopeListSchema,
   DEFAULT_TOKEN_BUDGET,
+  UNREADABLE_SCOPES,
 } from "../../../core/contract/agent-token-contract.ts";
-import type { Scope, TokenBudget } from "../../../core/contract/agent-token-contract.ts";
+import type {
+  Scope,
+  TokenBudget,
+  TokenScopes,
+} from "../../../core/contract/agent-token-contract.ts";
 import { digestOf, randomSecret } from "../../../core/contract/encoding.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import { guardedWrite } from "../../../core/kernel/guards.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { agentTokens } from "../../../core/kernel/schema.ts";
+import { agentTokens, threadsiftBot } from "../../../core/kernel/schema.ts";
 import type { AgentTokenRow } from "../../../core/kernel/schema.ts";
 import { budgetOf, tokenItemsToday } from "./agent-token-budget.ts";
 import { sessionIsLive } from "./sessions.ts";
@@ -22,8 +27,9 @@ const TOKEN_PREFIX = "tsa_";
 const LAST_USE_STEP_MS = 3_600_000;
 
 type TokenSummary = Omit<AgentTokenRow, "digest" | "scopes" | "dailyBudget"> & {
-  readonly scopes: ReadonlyArray<Scope>;
+  readonly scopes: TokenScopes;
   readonly budget: TokenBudget;
+  readonly botInstall: boolean;
 };
 
 const summary = {
@@ -35,16 +41,17 @@ const summary = {
   dailyBudget: agentTokens.dailyBudget,
 };
 
-type SummaryRow = Omit<AgentTokenRow, "digest"> & { readonly added: number };
+type SummaryRow = Omit<AgentTokenRow, "digest"> & {
+  readonly added: number;
+  readonly botInstall: boolean;
+};
 
-function scopesOf(tokenId: number, stored: AgentTokenRow["scopes"]): ReadonlyArray<Scope> {
+function scopesOf(tokenId: number, stored: AgentTokenRow["scopes"]): ReadonlyArray<Scope> | null {
   const scopes = parsedJson(ScopeListSchema, stored);
 
-  if (scopes !== null) return scopes;
+  if (scopes === null) report("token-scopes-unreadable", { tokenId });
 
-  report("token-scopes-unreadable", { tokenId });
-
-  return [];
+  return scopes;
 }
 
 function summaryOf(
@@ -53,18 +60,37 @@ function summaryOf(
 ): TokenSummary {
   return {
     ...row,
-    scopes: scopesOf(row.id, row.scopes),
+    scopes: scopesOf(row.id, row.scopes) ?? UNREADABLE_SCOPES,
     budget: budgetOf(dailyBudget, added, now),
   };
 }
 
 function summaries(ports: Ports, now: number) {
   return ports.db
-    .select({ ...summary, added: tokenItemsToday(ports.db, agentTokens.id, now) })
+    .select({
+      ...summary,
+      added: tokenItemsToday(ports.db, agentTokens.id, now),
+      botInstall: sql<boolean>`${exists(
+        ports.db
+          .select({ one: sql`1` })
+          .from(threadsiftBot)
+          .where(eq(threadsiftBot.tokenId, agentTokens.id)),
+      )}`.mapWith(Boolean),
+    })
     .from(agentTokens);
 }
 
-type CreatedToken = { readonly token: TokenSummary; readonly value: string } | null;
+type CreatedToken = {
+  readonly token: TokenSummary & { readonly scopes: ReadonlyArray<Scope> };
+  readonly value: string;
+} | null;
+
+function createdOf(
+  token: Readonly<Omit<SummaryRow, "added" | "botInstall">>,
+  scopes: ReadonlyArray<Scope>,
+) {
+  return { ...summaryOf({ ...token, added: 0, botInstall: false }, Date.now()), scopes };
+}
 
 export async function createToken(
   ports: Ports,
@@ -109,7 +135,7 @@ export async function createToken(
     throw new Error("The agent token was not stored");
   }
 
-  return { token: summaryOf({ ...token, added: 0 }, Date.now()), value };
+  return { token: createdOf(token, [...new Set(scopes)]), value };
 }
 
 export async function listTokens(ports: Ports): Promise<Array<TokenSummary>> {
@@ -204,5 +230,5 @@ export async function verifyToken(ports: Ports, value: string): Promise<Verified
       );
   }
 
-  return { id: row.id, name: row.name, scopes: scopesOf(row.id, row.scopes) };
+  return { id: row.id, name: row.name, scopes: scopesOf(row.id, row.scopes) ?? [] };
 }

@@ -22,22 +22,22 @@ export const REDDIT_ACCOUNT_TEXT = {
   fieldHelp:
     "Paste the value of the reddit_session cookie, with or without the reddit_session= prefix. Threadsift stores it encrypted on this instance, sends it only to reddit.com and never shows it again.",
   fieldPlaceholder: "Session saved",
-  stateNone:
-    "No Reddit account is connected. Threadsift tries to fill Reddit links added without the extension from the Arctic Shift archive when Reddit archive fill is On. When it’s Off, or if that fails, they stay link-only items.",
   stateNoneFilled:
     "No Reddit account is connected. Threadsift tries to fill Reddit links added without the extension from the Arctic Shift archive. If that fails, they stay link-only items.",
   stateNoneLinkOnly:
     "No Reddit account is connected. Reddit links added without the extension stay link-only items. Connect an account, turn Reddit archive fill On, or save threads from your tab with the extension.",
   stateConnected:
     "A Reddit account is connected. Threadsift uses it to read every Reddit link added without the extension, imports included, one at a time.",
-  stateExpired:
-    "Reddit stopped accepting the saved session. Connect again. Until then, Threadsift tries to fill Reddit links added without the extension from the Arctic Shift archive when Reddit archive fill is On. When it’s Off, or if that fails, they stay link-only items.",
   stateExpiredFilled:
     "Reddit stopped accepting the saved session. Connect again. Until then, Threadsift tries to fill Reddit links added without the extension from the Arctic Shift archive. If that fails, they stay link-only items.",
   stateExpiredLinkOnly:
     "Reddit stopped accepting the saved session. Connect again. Until then, Reddit links added without the extension stay link-only items.",
   stateUnreadable:
     "This instance can’t open the saved session. Its secret key may have changed, or the stored session is damaged. Connect again.",
+  stateUnreadableFilled:
+    "Threadsift can’t open your saved Reddit session. Until you reconnect it, Reddit links fall back to the Arctic Shift archive, or stay link-only items without their threads.",
+  stateUnreadableLinkOnly:
+    "Threadsift can’t open your saved Reddit session, so Reddit links stay link-only items without their threads. Reconnect your account, or save threads from your tab with the browser extension.",
   connect: "Connect",
   connecting: "Connecting…",
   verify: "Verify",
@@ -82,13 +82,27 @@ export const REDDIT_ACCOUNT_TEXT = {
   disconnectFailed: "Couldn’t disconnect the Reddit account. Try again.",
 } as const;
 
-const STATE_TEXT = {
-  none: REDDIT_ACCOUNT_TEXT.stateNone,
-  connected: REDDIT_ACCOUNT_TEXT.stateConnected,
-  expired: REDDIT_ACCOUNT_TEXT.stateExpired,
-  unreadable: REDDIT_ACCOUNT_TEXT.stateUnreadable,
-  "no-sealing-key": AI_TEXT["secret-missing"],
-} as const satisfies Record<RedditAccountView["state"], string>;
+const UNUSED_ACCOUNT_TEXT = {
+  none: {
+    archive: REDDIT_ACCOUNT_TEXT.stateNoneFilled,
+    "link-only": REDDIT_ACCOUNT_TEXT.stateNoneLinkOnly,
+  },
+  expired: {
+    archive: REDDIT_ACCOUNT_TEXT.stateExpiredFilled,
+    "link-only": REDDIT_ACCOUNT_TEXT.stateExpiredLinkOnly,
+  },
+  unreadable: {
+    archive: REDDIT_ACCOUNT_TEXT.stateUnreadableFilled,
+    "link-only": REDDIT_ACCOUNT_TEXT.stateUnreadableLinkOnly,
+  },
+} as const;
+
+export function unusedAccountText(
+  state: keyof typeof UNUSED_ACCOUNT_TEXT,
+  readPath: keyof (typeof UNUSED_ACCOUNT_TEXT)["none"],
+): string {
+  return UNUSED_ACCOUNT_TEXT[state][readPath];
+}
 
 export const RESULT_TEXT = {
   ok: REDDIT_ACCOUNT_TEXT.resultOk,
@@ -123,27 +137,21 @@ export function relayText(state: RedditConnectState): string {
   return RELAY_TEXT[state];
 }
 
-const ARCHIVE_STATE_TEXT = {
-  none: {
-    on: REDDIT_ACCOUNT_TEXT.stateNoneFilled,
-    off: REDDIT_ACCOUNT_TEXT.stateNoneLinkOnly,
-    unknown: REDDIT_ACCOUNT_TEXT.stateNone,
-  },
-  expired: {
-    on: REDDIT_ACCOUNT_TEXT.stateExpiredFilled,
-    off: REDDIT_ACCOUNT_TEXT.stateExpiredLinkOnly,
-    unknown: REDDIT_ACCOUNT_TEXT.stateExpired,
-  },
-} as const;
+export function stateText(view: Readonly<RedditAccountView>): string {
+  switch (view.state) {
+    case "connected":
+      return REDDIT_ACCOUNT_TEXT.stateConnected;
+    case "no-sealing-key":
+      return AI_TEXT["secret-missing"];
+    case "unreadable":
+      return REDDIT_ACCOUNT_TEXT.stateUnreadable;
+    case "none":
+    case "expired":
+      return unusedAccountText(view.state, view.readPath);
+    default: {
+      const exhaustive: never = view;
 
-function archiveFillKey(archiveFill: boolean | null): "on" | "off" | "unknown" {
-  if (archiveFill === null) return "unknown";
-
-  return archiveFill ? "on" : "off";
-}
-
-export function stateText(state: RedditAccountView["state"], archiveFill: boolean | null): string {
-  return state === "none" || state === "expired"
-    ? ARCHIVE_STATE_TEXT[state][archiveFillKey(archiveFill)]
-    : STATE_TEXT[state];
+      return exhaustive;
+    }
+  }
 }
