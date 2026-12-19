@@ -1,6 +1,8 @@
 import { z } from "zod";
 
+import { hex, joinedBytes } from "../../../core/contract/encoding.ts";
 import { vaultFailure } from "./vault-failure.ts";
+import type { VaultEntry, VaultListing } from "./vault-paths.ts";
 import type { vaultRequest } from "./vault-request.ts";
 
 const VaultShaSchema = z.object({ sha: z.string().regex(/^[\da-f]{40}$/u) });
@@ -13,7 +15,16 @@ const TreeSchema = z.object({
 
 type Request = Readonly<ReturnType<typeof vaultRequest>>;
 
-export async function vaultTree(request: Request, branch: string) {
+const TEXT = new TextEncoder();
+
+export async function gitBlobSha(bytes: Uint8Array): Promise<string> {
+  const header = TEXT.encode(`blob ${String(bytes.length)}\0`);
+  return hex(new Uint8Array(await crypto.subtle.digest("SHA-1", joinedBytes([header, bytes]))));
+}
+
+export type VaultTree = VaultListing & Readonly<{ parent: string }>;
+
+export async function vaultTree(request: Request, branch: string): Promise<VaultTree> {
   const parent = (
     await request.read(`/git/ref/heads/${encodeURIComponent(branch)}`, VaultRefSchema)
   ).object.sha;
@@ -37,7 +48,19 @@ export async function vaultTree(request: Request, branch: string) {
     const entry = tree.tree.find(({ path, type }) => path === next && type === "tree");
     return entry === undefined ? [] : at(entry.sha, rest);
   }
-  return { parent, root, at: (parts: ReadonlyArray<string>) => at(root, parts) };
-}
+  return {
+    parent,
+    entries: async (folder) =>
+      (await at(root, folder)).flatMap(({ path: name, type }): ReadonlyArray<VaultEntry> => {
+        if (type === "tree") return [{ kind: "folder", name }];
 
-export type VaultTree = Readonly<Awaited<ReturnType<typeof vaultTree>>>;
+        return type === "blob" ? [{ kind: "file", name, ours: true }] : [];
+      }),
+    held: async (folder, named) =>
+      (await at(root, folder)).flatMap(({ path: name, type, sha }) =>
+        type === "blob" && named(name)
+          ? [{ name, held: { kind: "ours" as const, version: sha } }]
+          : [],
+      ),
+  };
+}

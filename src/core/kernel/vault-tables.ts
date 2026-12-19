@@ -19,7 +19,7 @@ export const vaultSettings = sqliteTable(
     repository: text("repository"),
     branch: text("branch"),
     sealedToken: text("sealed_token"),
-    generation: integer("generation").notNull().default(0),
+    leaseClaim: text("lease_claim").notNull().default(""),
     leaseUntil: integer("lease_until").notNull().default(0),
     nextAttemptAt: integer("next_attempt_at").notNull().default(0),
     rateFailures: integer("rate_failures").notNull().default(0),
@@ -37,22 +37,42 @@ export const vaultSettings = sqliteTable(
   ],
 );
 
-const VaultDestinationSchema = z.discriminatedUnion("mode", [
-  z.object({
-    mode: z.literal("github"),
-    repository: z.string(),
-    branch: z.string(),
-    sealedToken: z.string(),
-  }),
-  z.object({ mode: z.literal("folder"), folder: z.string().startsWith("/") }),
+const GithubDestinationSchema = z.object({
+  mode: z.literal("github"),
+  repository: z.string(),
+  branch: z.string(),
+});
+const FolderDestinationSchema = z.object({
+  mode: z.literal("folder"),
+  folder: z.string().startsWith("/"),
+});
+
+export type VaultDestination =
+  | z.infer<typeof GithubDestinationSchema>
+  | z.infer<typeof FolderDestinationSchema>;
+
+const SavedVaultSchema = z.discriminatedUnion("mode", [
+  GithubDestinationSchema.extend({ sealedToken: z.string() }),
+  FolderDestinationSchema,
 ]);
 
-export type VaultDestination = z.infer<typeof VaultDestinationSchema>;
+export type SavedVault = z.infer<typeof SavedVaultSchema>;
 
-export function vaultDestination(
-  row: Readonly<typeof vaultSettings.$inferSelect>,
-): VaultDestination {
-  return VaultDestinationSchema.parse(row);
+export function savedVault(
+  row: Readonly<
+    Pick<
+      typeof vaultSettings.$inferSelect,
+      "mode" | "folder" | "repository" | "branch" | "sealedToken"
+    >
+  >,
+): SavedVault {
+  return SavedVaultSchema.parse(row);
+}
+
+export function sameDestination(destination: Readonly<VaultDestination>) {
+  return destination.mode === "folder"
+    ? sql`${vaultSettings.mode} = 'folder' and ${vaultSettings.folder} = ${destination.folder}`
+    : sql`${vaultSettings.mode} = 'github' and ${vaultSettings.repository} = ${destination.repository} and ${vaultSettings.branch} = ${destination.branch}`;
 }
 
 const KEY_RULE = {
@@ -68,7 +88,7 @@ function keyMatchesKind(kind: Readonly<SQLWrapper>, key: Readonly<SQLWrapper>) {
     (each) => sql`when ${literal(each)} then ${KEY_RULE[each](key)}`,
   );
 
-  return sql`case ${kind} ${sql.join(branches, sql` `)} end`;
+  return sql`typeof(${key}) = 'integer' and case ${kind} ${sql.join(branches, sql` `)} end`;
 }
 
 export const mirrorNotes = sqliteTable(

@@ -20,17 +20,18 @@ import type { VaultSubject } from "../../../core/kernel/vault-subject.ts";
 import {
   mirrorFiles,
   mirrorNotes,
+  sameDestination,
+  savedVault,
   vaultSettings,
-  vaultDestination,
 } from "../../../core/kernel/vault-tables.ts";
-import type { VaultDestination } from "../../../core/kernel/vault-tables.ts";
+import type { SavedVault } from "../../../core/kernel/vault-tables.ts";
 import type { VaultChange, VaultProgress } from "../../../core/kernel/vault-target.ts";
 import { backoffUntil } from "../../github/core/github-rate-limit.ts";
 import type { VaultBatch } from "./vault-files.ts";
 
 export type VaultLease = Readonly<{
-  target: Readonly<VaultDestination>;
-  generation: number;
+  saved: Readonly<SavedVault>;
+  claim: string;
   scanPending: boolean;
   wikiPending: boolean;
   itemNoteFormat: number;
@@ -39,6 +40,7 @@ export type VaultLease = Readonly<{
 const REPEATED_LIMIT_DOUBLINGS = 5;
 
 export const VAULT_CLOCK = sql`cast(unixepoch('subsec') * 1000 as integer)`;
+export const NEW_VAULT_CLAIM = sql`lower(hex(randomblob(16)))`;
 const VAULT_AVAILABLE = sql`not exists (select 1 from ${restoreRuns} where ${HOLDS_LIBRARY})`;
 
 function leaseLiveAt(at: number | Readonly<SQLWrapper>) {
@@ -56,20 +58,14 @@ export function vaultFolderIdleAt(at: number | Readonly<SQLWrapper>) {
 export function fenceVault(db: Database) {
   return db
     .update(vaultSettings)
-    .set({ generation: sql`${vaultSettings.generation} + 1`, leaseUntil: 0 })
+    .set({ leaseClaim: NEW_VAULT_CLAIM, leaseUntil: 0 })
     .where(sql`changes() > 0`);
-}
-
-function sameVaultTarget({ target }: VaultLease) {
-  return target.mode === "folder"
-    ? sql`${vaultSettings.mode} = 'folder' and ${vaultSettings.folder} = ${target.folder}`
-    : sql`${vaultSettings.mode} = 'github' and ${vaultSettings.sealedToken} = ${target.sealedToken}`;
 }
 
 export function vaultHolding(lease: Readonly<VaultLease>) {
   return and(
-    eq(vaultSettings.generation, lease.generation),
-    sameVaultTarget(lease),
+    eq(vaultSettings.leaseClaim, lease.claim),
+    sameDestination(lease.saved),
     gt(vaultSettings.leaseUntil, VAULT_CLOCK),
   );
 }
@@ -147,7 +143,7 @@ function fileWrites(
   files: ReadonlyArray<VaultProgress>,
 ) {
   return files.map((file) =>
-    file.sha === null
+    file.version === null
       ? db
           .delete(mirrorFiles)
           .where(
@@ -165,7 +161,7 @@ function fileWrites(
                 path: sql<string>`${file.path}`.as("path"),
                 ...subjectColumns(file.subject),
                 sequence: sql<number>`${file.sequence}`.as("sequence"),
-                sha: sql<string>`${file.sha}`.as("sha"),
+                sha: sql<string>`${file.version}`.as("sha"),
               })
               .from(sql`(select 1)`)
               .where(sql`${sameSettings}`),
@@ -189,7 +185,7 @@ export async function acknowledgeVault(
   }: Readonly<Pick<VaultBatch, "complete" | "progress" | "oversized" | "logMonthsChanged">>,
 ): Promise<void> {
   const held = sql`exists (select 1 from ${vaultSettings} where ${vaultHolding(lease)})`;
-  const sameSettings = sql`exists (select 1 from ${vaultSettings} where ${sameVaultTarget(lease)})`;
+  const sameSettings = sql`exists (select 1 from ${vaultSettings} where ${sameDestination(lease.saved)})`;
   await db.batch([
     db.update(vaultSettings).set({ nextAttemptAt: 0, rateFailures: 0 }).where(vaultHolding(lease)),
     ...pending.map(({ subject }) =>
@@ -213,7 +209,7 @@ export async function claimVaultLease(
   const [row] = await db
     .update(vaultSettings)
     .set({
-      generation: sql`${vaultSettings.generation} + 1`,
+      leaseClaim: NEW_VAULT_CLAIM,
       leaseUntil: input.started + input.deadlineMs,
     })
     .where(
@@ -225,10 +221,10 @@ export async function claimVaultLease(
     )
     .returning();
   if (row === undefined) return null;
-  const { generation, scanPending, wikiPending, itemNoteFormat, rateFailures } = row;
+  const { leaseClaim: claim, scanPending, wikiPending, itemNoteFormat, rateFailures } = row;
   return {
-    target: vaultDestination(row),
-    generation,
+    saved: savedVault(row),
+    claim,
     scanPending,
     wikiPending,
     itemNoteFormat,
@@ -256,7 +252,7 @@ export async function finishVaultLease(
           ? sql`max(${vaultSettings.rateFailures}, ${lease.rateFailures + 1})`
           : sql`${vaultSettings.rateFailures}`,
       })
-      .where(sameVaultTarget(lease)),
+      .where(and(eq(vaultSettings.leaseClaim, lease.claim), sameDestination(lease.saved))),
     db.update(vaultSettings).set({ leaseUntil: 0 }).where(vaultHolding(lease)),
   ]);
 }

@@ -126,10 +126,18 @@ function FolderStatus({ view }: Readonly<{ view: FolderView }>) {
 }
 
 function VaultStatus({ view }: Readonly<{ view: VaultView }>) {
-  if (view.mode === "folder") return <FolderStatus key={view.folder} view={view} />;
-  if (view.token === "none" || view.token === "no-sealing-key") return null;
+  switch (view.mode) {
+    case "none":
+      return null;
+    case "folder":
+      return <FolderStatus key={view.folder} view={view} />;
+    case "github":
+      if (view.token === "none" || view.token === "no-sealing-key") return null;
 
-  return <p>{view.token === "saved" ? TEXT.configured : TEXT.unreadable}</p>;
+      return <p>{view.token === "saved" ? TEXT.configured : TEXT.unreadable}</p>;
+    default:
+      return view satisfies never;
+  }
 }
 
 export function ObsidianForm({
@@ -140,7 +148,7 @@ export function ObsidianForm({
   return (
     <>
       <SettingsForm action="/api/settings/obsidian" busy={form.busy} submit={form.submit}>
-        {view.folderAvailable ? (
+        {view.folderAvailable || view.mode === "folder" ? (
           <Destination mode={form.mode} busy={form.busy} setMode={form.setMode} />
         ) : null}
         {form.mode === "folder" ? (

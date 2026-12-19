@@ -65,10 +65,10 @@ const FIELD_OF = {
 } satisfies Readonly<Record<VaultRefusal["reason"], FormFieldKey | null>>;
 
 type Action = "save" | "verify" | "remove";
-type Mode = VaultView["mode"];
 type Draft =
   | Readonly<{ mode: "github"; repository: string; branch: string; token: string }>
   | Readonly<{ mode: "folder"; folder: string }>;
+type Mode = Draft["mode"];
 
 const FAILED = {
   save: TEXT.saveFailed,
@@ -96,7 +96,7 @@ function useClearingField(value: string): FieldState {
 }
 
 function useDraft(view: VaultView) {
-  const [mode, setMode] = useState<Mode>(view.mode);
+  const [mode, setMode] = useState<Mode>(view.mode === "folder" ? "folder" : "github");
   const repository = useClearingField(view.mode === "github" ? view.repository : "");
   const branch = useClearingField(view.mode === "github" ? view.branch : "main");
   const folder = useClearingField(view.mode === "folder" ? view.folder : "");
@@ -139,18 +139,23 @@ function useTasks(
   }, [fields, changed, clear, failures]);
 }
 
+function unwritableReason(mode: Mode, view: VaultView): string | null {
+  if (mode === "folder") return view.folderAvailable ? null : TEXT.folderUnavailable;
+
+  return view.token === "no-sealing-key" ? AI_TEXT["secret-missing"] : null;
+}
+
 function useActions(
   view: VaultView,
   { mode, fields, token, failures }: Readonly<ReturnType<typeof useDraft>>,
   changed: (view: VaultView) => void,
 ) {
   const { flow, run } = useActionFlow<Action>(FAILED);
-  const secretMissing =
-    mode === "github" && view.token === "no-sealing-key" ? AI_TEXT["secret-missing"] : null;
+  const unwritable = unwritableReason(mode, view);
   const unavailable = {
-    save: secretMissing,
-    verify: secretMissing,
-    remove: view.mode === "github" && view.token === "none" ? TEXT.missing : null,
+    save: unwritable,
+    verify: unwritable,
+    remove: view.mode === "none" ? TEXT.missing : null,
   } as const;
 
   const task = useTasks(fields, changed, token.clear, failures);
@@ -180,7 +185,7 @@ function useActions(
     check: "verify",
     labels: LABELS,
     unavailable,
-    showReason: secretMissing !== null,
+    showReason: unwritable !== null,
     press: { check: verifyNow, remove: removeNow },
   });
 

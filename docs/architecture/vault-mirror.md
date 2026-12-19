@@ -18,11 +18,17 @@ A queue row names its note by `kind` and one number, `subject_key`: an Item or T
 
 Folder mode uses synchronous filesystem calls on purpose, so the queue check and the publication of a file stay in one Node turn.
 
+A save and a removal of the destination end the running lease. They wait with `vault-busy` while a folder write holds the lease, and go through while a GitHub write holds it. GitHub refuses a commit that names an older head (`expectedHeadOid`), so a writer that lost its lease cannot overwrite a later one. A folder accepts every write, so its lease is the only thing that keeps a second writer out.
+
+A claim of the lease writes a new random `vault_settings.lease_claim`, and the holder compares it. A counter would not do: removing the destination deletes the row, so the same repository and branch saved again would start at the same number, and the late write of the removed destination would hold, and end, the new lease.
+
 ## Bounds, files and retry
 
 GitHub GraphQL returns rate-limit errors with HTTP 200, so the writer checks for them on every answer ([GraphQL limits](https://docs.github.com/en/graphql/overview/rate-limits-and-query-limits-for-the-graphql-api)).
 
 ## Settings
+
+A destination is a repository and its branch, or a folder (`sameDestination`). The token is not part of it: every seal of one token gives another ciphertext, so a comparison of the stored token would end a running write when the Instance seals the token again at its start.
 
 Verify cannot prove Contents write permission or the right to push to a protected branch. The mirror needs Contents write on its repository, and fine-grained tokens work ([GraphQL authentication](https://docs.github.com/en/graphql/guides/forming-calls-with-graphql#authenticating-with-a-personal-access-token)).
 
@@ -39,7 +45,7 @@ Sources: [Obsidian internal links](https://help.obsidian.md/links), [Obsidian al
 
 GitHub's [FileAddition and FileChanges](https://docs.github.com/en/graphql/reference/git#fileaddition) require full base64 contents and unique paths, and a deletion must name an existing path. So the writer adds an Item's assets in earlier commits and writes its note last. When it removes an Item, it deletes the note before the assets.
 
-An Item file above GitHub's 100 MiB limit is left out ([GitHub large files](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github)).
+An Item file above GitHub's 100 MiB limit is left out of a GitHub destination ([GitHub large files](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github)). The limit is GitHub's, so a folder destination does not apply it. The writer holds a whole file in memory, so a file above `VAULT_FILE_BYTES` that the destination does not leave out parks its note, on both destinations. No stored Item file is that large, because an image is at most `IMAGE_MAX_BYTES` and a post text at most `ITEM_REQUEST_BYTES`.
 
 Memory is a tighter limit than the GitHub request envelope.
 
@@ -54,6 +60,8 @@ Memory is a tighter limit than the GitHub request envelope.
 ### Ownership
 
 The writer owns a file through a hard-link receipt under the hidden `.written` folder. A file that another program replaces loses that ownership.
+
+The folder adapter gives a file the version Git gives its bytes as a blob, the value `mirror_files` holds for a folder. Another hash would make every recorded version differ once, which costs one more read of each queued note's files and no write.
 
 ### Directory races
 

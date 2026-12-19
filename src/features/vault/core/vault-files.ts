@@ -4,8 +4,13 @@ import { ofSubject, parkVaultNote } from "../../../core/kernel/vault-queue.ts";
 import type { PendingVaultNote } from "../../../core/kernel/vault-queue.ts";
 import type { VaultSubject } from "../../../core/kernel/vault-subject.ts";
 import { mirrorFiles } from "../../../core/kernel/vault-tables.ts";
-import { gitBlobSha, vaultFileSize } from "../../../core/kernel/vault-target.ts";
-import type { VaultFile, VaultChange, VaultProgress } from "../../../core/kernel/vault-target.ts";
+import { vaultFileSize } from "../../../core/kernel/vault-target.ts";
+import type {
+  VaultChange,
+  VaultFile,
+  VaultHeld,
+  VaultProgress,
+} from "../../../core/kernel/vault-target.ts";
 import { vaultContent } from "./vault-content.ts";
 import { vaultNotePath } from "./vault-paths.ts";
 import { subjectFiles } from "./vault-subject-files.ts";
@@ -51,21 +56,26 @@ function groupsOf(
 
 interface FileReader extends Reader {
   readonly note: PendingVaultNote;
-  readonly remote: Readonly<ReadonlyMap<string, string>>;
+  readonly remote: Readonly<ReadonlyMap<string, VaultHeld>>;
   readonly saved: ReadonlyArray<Readonly<typeof mirrorFiles.$inferSelect>>;
 }
 
 function alreadyWritten(reader: FileReader, file: VaultFile): boolean {
-  return reader.saved.some(
-    (saved) =>
-      saved.path === file.path &&
-      saved.sequence === reader.note.sequence &&
-      saved.sha === (reader.remote.get(file.path) ?? null),
+  const held = reader.remote.get(file.path);
+
+  return (
+    held?.kind === "ours" &&
+    reader.saved.some(
+      (saved) =>
+        saved.path === file.path &&
+        saved.sequence === reader.note.sequence &&
+        saved.sha === held.version,
+    )
   );
 }
 
 async function prepareFile(reader: FileReader, file: VaultFile) {
-  const held = reader.remote.get(file.path) ?? null;
+  const held = reader.remote.get(file.path);
   const progress = {
     path: file.path,
     subject: reader.note.subject,
@@ -73,15 +83,16 @@ async function prepareFile(reader: FileReader, file: VaultFile) {
   };
   if (file.kind === "delete") {
     return {
-      progress: { ...progress, sha: null },
-      change: held === null ? null : { ...progress, kind: "delete" as const, sha: null },
+      progress: { ...progress, version: null },
+      change: held === undefined ? null : { ...progress, kind: "delete" as const, version: null },
     };
   }
   const bytes = await vaultContent({ ports: reader.ports, file, signal: reader.signal });
-  const sha = await gitBlobSha(bytes);
+  const version = await reader.target.versionOf(bytes);
+  const unchanged = held?.kind === "ours" && held.version === version;
   return {
-    progress: { ...progress, sha },
-    change: sha === held ? null : { ...progress, kind: "put" as const, sha, bytes },
+    progress: { ...progress, version },
+    change: unchanged ? null : { ...progress, kind: "put" as const, version, bytes },
   };
 }
 
@@ -121,7 +132,7 @@ async function prepareSubject(
   const input = {
     ...reader,
     note,
-    remote: new Map(previous.map((file) => [file.path, file.sha])),
+    remote: new Map(previous.map((file) => [file.path, file.held])),
     saved,
   };
   const prepared = await prepareGroups(input, groupsOf(files, previous, note.subject), budget, []);
