@@ -12,6 +12,8 @@ Vault paths use Item and Topic ids, not titles, so a note keeps its path through
 
 The root `Log.md` links only to published month notes, so its links stay valid while a month is parked.
 
+A queue row names its note by `kind` and one number, `subject_key`: an Item or Topic id, a log month as `YYYYMM`, or 0 for the Index and the Log. The number has no foreign key, because a note must outlive its Item or Topic so that the writer can remove its files. The check of each queue table holds the number to its kind, and the code reads a row only as a `VaultSubject`, where the Index and the Log carry no number.
+
 ## One writer
 
 Folder mode uses synchronous filesystem calls on purpose, so the queue check and the publication of a file stay in one Node turn.

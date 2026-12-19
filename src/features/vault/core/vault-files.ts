@@ -1,11 +1,9 @@
-import { and, eq } from "drizzle-orm";
-
 import { VAULT_FILE_BYTES } from "../../../core/contract/vault-contract.ts";
 import { VaultNoteFailure } from "../../../core/contract/vault-note-failure.ts";
-import { parkVaultNote } from "../../../core/kernel/vault-queue.ts";
+import { ofSubject, parkVaultNote } from "../../../core/kernel/vault-queue.ts";
 import type { PendingVaultNote } from "../../../core/kernel/vault-queue.ts";
+import type { VaultSubject } from "../../../core/kernel/vault-subject.ts";
 import { mirrorFiles } from "../../../core/kernel/vault-tables.ts";
-import type { VaultSubject } from "../../../core/kernel/vault-tables.ts";
 import { gitBlobSha, vaultFileSize } from "../../../core/kernel/vault-target.ts";
 import type { VaultFile, VaultChange, VaultProgress } from "../../../core/kernel/vault-target.ts";
 import { vaultContent } from "./vault-content.ts";
@@ -70,8 +68,7 @@ async function prepareFile(reader: FileReader, file: VaultFile) {
   const held = reader.remote.get(file.path) ?? null;
   const progress = {
     path: file.path,
-    subjectId: reader.note.subjectId,
-    noteKind: reader.note.kind,
+    subject: reader.note.subject,
     sequence: reader.note.sequence,
   };
   if (file.kind === "delete") {
@@ -115,21 +112,21 @@ async function prepareSubject(
   note: PendingVaultNote,
   budget: number,
 ): Promise<Prepared & Pick<VaultBatch, "oversized" | "logMonthsChanged">> {
-  const { files, oversized } = await subjectFiles(reader, note);
-  const previous = await reader.target.files(note);
+  const { files, oversized } = await subjectFiles(reader, note.subject);
+  const previous = await reader.target.files(note.subject);
   const saved = await reader.ports.db
     .select()
     .from(mirrorFiles)
-    .where(and(eq(mirrorFiles.kind, note.kind), eq(mirrorFiles.subjectId, note.subjectId)));
+    .where(ofSubject(mirrorFiles, note.subject));
   const input = {
     ...reader,
     note,
     remote: new Map(previous.map((file) => [file.path, file.sha])),
     saved,
   };
-  const prepared = await prepareGroups(input, groupsOf(files, previous, note), budget, []);
+  const prepared = await prepareGroups(input, groupsOf(files, previous, note.subject), budget, []);
   const logMonthsChanged =
-    note.kind === "log-month" &&
+    note.subject.kind === "log-month" &&
     prepared.complete &&
     (files.length === 0 || previous.length === 0 || saved.length === 0);
   return { ...prepared, oversized, logMonthsChanged };

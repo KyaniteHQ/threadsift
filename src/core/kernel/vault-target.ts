@@ -1,5 +1,6 @@
 import { hex, joinedBytes } from "../contract/encoding.ts";
-import type { VaultKind, VaultSubject } from "./vault-tables.ts";
+import type { LogMonth } from "./vault-log-month.ts";
+import type { VaultSubject } from "./vault-subject.ts";
 
 export async function gitBlobSha(bytes: Uint8Array): Promise<string> {
   const header = new TextEncoder().encode(`blob ${String(bytes.length)}\0`);
@@ -19,8 +20,7 @@ export function vaultFileSize(file: VaultFile): number {
 
 export interface VaultProgress {
   readonly path: string;
-  readonly subjectId: number;
-  readonly noteKind: VaultKind;
+  readonly subject: VaultSubject;
   readonly sequence: number;
   readonly sha: string | null;
 }
@@ -36,7 +36,7 @@ export interface VaultWrite {
 export interface VaultTarget {
   readonly verify: () => Promise<void>;
   readonly subjects: () => Promise<ReadonlyArray<VaultSubject>>;
-  readonly logMonths: () => Promise<ReadonlyArray<number>>;
+  readonly logMonths: () => Promise<ReadonlyArray<LogMonth>>;
   readonly files: (
     subject: VaultSubject,
   ) => Promise<ReadonlyArray<Readonly<{ path: string; sha: string }>>>;

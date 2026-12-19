@@ -8,26 +8,26 @@ import { disagreementInTopic } from "./disagreement-sql.ts";
 import { itemTitle } from "./item-title.ts";
 import { digests, disagreementPins, items, logEntries, relatedItems, topics } from "./schema.ts";
 import { logMonthAt, logMonthColumn } from "./vault-log-month.ts";
-import { queueVaultNotes } from "./vault-queue.ts";
+import { queueVaultNote, queueVaultNotes } from "./vault-queue.ts";
+import type { VaultKind } from "./vault-subject.ts";
 import { vaultSettings } from "./vault-tables.ts";
-import type { VaultKind } from "./vault-tables.ts";
 
 type When = Readonly<SQLWrapper>;
 
 function itemNotes(db: Database, when: When) {
-  return queueVaultNotes(db, { kind: "item", id: items.id, from: items, when });
+  return queueVaultNotes(db, { kind: "item", key: items.id, from: items, when });
 }
 
 function topicNotes(db: Database, when: When) {
-  return queueVaultNotes(db, { kind: "topic", id: topics.id, from: topics, when });
+  return queueVaultNotes(db, { kind: "topic", key: topics.id, from: topics, when });
 }
 
 function indexNote(db: Database, when: When) {
-  return queueVaultNotes(db, { kind: "index", id: 0, when });
+  return queueVaultNote(db, { kind: "index" }, when);
 }
 
 function logNote(db: Database, when: When) {
-  return queueVaultNotes(db, { kind: "log", id: 0, when });
+  return queueVaultNote(db, { kind: "log" }, when);
 }
 
 function logMonthNotes(db: Database, when: When) {
@@ -39,7 +39,7 @@ function logMonthNotes(db: Database, when: When) {
 
   return queueVaultNotes(db, {
     kind: "log-month",
-    id: sql`months.month`,
+    key: sql`months.month`,
     from: sql`${months}`,
     when: sql`months.month is not null`,
   });
@@ -166,9 +166,7 @@ export const STALE = {
   itemDependents: dependentsOfItem,
 
   logAppended: (db: Database, at: number) =>
-    [
-      queueVaultNotes(db, { kind: "log-month", id: logMonthAt(at), when: sql`changes() > 0` }),
-    ] as const,
+    [queueVaultNote(db, { kind: "log-month", month: logMonthAt(at) }, sql`changes() > 0`)] as const,
 
   monthNoteListed: (db: Database, held: When) => [logNote(db, held)] as const,
 
