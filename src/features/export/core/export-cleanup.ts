@@ -11,7 +11,7 @@ import {
   ownerIdOf,
 } from "../../../core/contract/file-keys.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { logFailure, report } from "../../../core/kernel/failure-log.ts";
+import { bestEffort, report } from "../../../core/kernel/failure-log.ts";
 import { deleteMatching, removeUnder } from "../../../core/kernel/file-pages.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { clearedLibraryChanges } from "../../../core/kernel/library-changes.ts";
@@ -57,11 +57,9 @@ export async function removeExport({ db, files }: Readonly<CleanupPorts>, id: nu
 }
 
 export async function removeQuietly(ports: Readonly<CleanupPorts>, id: number): Promise<void> {
-  try {
-    await removeExport(ports, id);
-  } catch (error) {
-    logFailure("export-cleanup-failed", { exportId: id }, error);
-  }
+  await bestEffort({ event: "export-cleanup-failed", fields: { exportId: id } }, () =>
+    removeExport(ports, id),
+  );
 }
 
 export async function cleanExports(ports: Readonly<CleanupPorts>): Promise<void> {

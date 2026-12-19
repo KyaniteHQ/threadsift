@@ -25,7 +25,7 @@ const MANUAL_BUDGET_MS = 20_000;
 
 const TAKEOVER_BUDGET_MS = 45_000;
 
-export const MANUAL_STALE_MS = 60_000;
+const MANUAL_STALE_MS = 60_000;
 
 interface Looking {
   readonly ports: Readonly<CheckPorts>;

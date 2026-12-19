@@ -179,7 +179,7 @@ export function waitAfter(olderAt: number | null) {
   return until > now ? { until, minutesLeft: Math.ceil((until - now) / MINUTE_MS) } : null;
 }
 
-export async function fileWait(db: Database, id: number) {
+async function fileWait(db: Database, id: number) {
   return waitAfter(await olderFilesAt(db, id));
 }
 

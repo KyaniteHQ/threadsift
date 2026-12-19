@@ -26,7 +26,7 @@ export interface Env {
   readonly layout: RecordLayout;
 }
 
-export interface Scan {
+interface Scan {
   readonly at: CheckCursor;
   readonly changed: ReadonlyArray<ChangedKey>;
   readonly held: ReadonlyArray<ChangedKey>;

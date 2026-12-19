@@ -34,10 +34,6 @@ function inScope({ slice, bound }: Readonly<IdScope>): SQL | undefined {
   return slice === "old" ? belowBound(bound) : sql`not ${belowBound(bound)}`;
 }
 
-export function laterThan(id: string): SQL {
-  return sql`(length(id) > ${id.length} or (length(id) = ${id.length} and id > ${id}))`;
-}
-
 export async function storedPostIds(
   db: Database,
   scope: Readonly<IdScope> = EVERY_ID,

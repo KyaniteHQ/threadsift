@@ -3,7 +3,6 @@ import { z } from "zod";
 import { millisecondsFrom } from "../../../core/contract/time-units.ts";
 import { X_API_PROBLEMS } from "../../../core/contract/x-api-contract.ts";
 import type { XApiRefusal } from "../../../core/contract/x-api-contract.ts";
-import type { XReadNote } from "../../../core/contract/x-read-note.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import type { Concluded } from "../../media/core/details.ts";
 
@@ -30,7 +29,7 @@ const ProblemSchema = z.looseObject({
   detail: z.string().optional(),
 });
 
-export interface XApiWire {
+interface XApiWire {
   readonly status: number;
   readonly header: (name: string) => string | null;
   readonly text: string;
@@ -90,21 +89,6 @@ export function refusalOf(answer: Readonly<XApiAnswer>): XApiRefusal {
   return answer.kind === "limited" ? "api-rate-limited" : "api-refused";
 }
 
-type FailureRefusal = Exclude<
-  XApiRefusal,
-  "secret-missing" | "not-configured" | "api-rate-limited"
->;
-
-const NOTE_OF_REFUSAL = {
-  "api-key-rejected": "api-key-rejected",
-  "api-not-enrolled": "api-not-enrolled",
-  "api-ip-blocked": "api-ip-blocked",
-  "api-out-of-credits": "api-out-of-credits",
-  "api-refused": "api-refused",
-  "api-unreachable": "api-unreachable",
-  "api-answer-refused": "api-answer-unreadable",
-} as const satisfies Readonly<Record<FailureRefusal, XReadNote>>;
-
 export function concludedOfRefusal(reason: XApiRefusal): Concluded {
   switch (reason) {
     case "secret-missing":
@@ -115,13 +99,13 @@ export function concludedOfRefusal(reason: XApiRefusal): Concluded {
     case "api-rate-limited":
       return { status: "network", note: "api-unreachable" };
     case "api-answer-refused":
-      return { status: "unreadable", note: NOTE_OF_REFUSAL[reason] };
+      return { status: "unreadable", note: "api-answer-unreadable" };
     case "api-key-rejected":
     case "api-not-enrolled":
     case "api-ip-blocked":
     case "api-out-of-credits":
     case "api-refused":
-      return { status: "not-requested", note: NOTE_OF_REFUSAL[reason] };
+      return { status: "not-requested", note: reason };
     default: {
       const exhaustive: never = reason;
 

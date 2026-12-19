@@ -10,7 +10,6 @@ import { suppliedIdOf } from "../../../core/kernel/supplied-digest.ts";
 import { settledFetch, settledThread } from "../../item/core/fetch-content.ts";
 import type { ApiRead } from "./x-api-read.ts";
 import { storedOf } from "./x-api-stored.ts";
-import { NOTE_OF_REFUSAL } from "./x-refusal.ts";
 import { fewerXRepliesThanStored, holdsAtLeastStoredXReplies } from "./x-stored-replies.ts";
 
 function suppliedIs(itemId: number, supplied: number | null) {
@@ -46,7 +45,7 @@ export async function apiPublished(
     const refused = await settledFetch(
       ports,
       job,
-      { status: "unreadable", note: stopped ?? NOTE_OF_REFUSAL["fewer-replies"] },
+      { status: "unreadable", note: stopped ?? "x-fewer-replies" },
       deadline,
       null,
     );

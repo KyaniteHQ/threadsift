@@ -16,7 +16,7 @@ export interface Meter {
   readonly price: Price;
 }
 
-export type Price =
+type Price =
   | { readonly kind: "resources"; readonly worst: Resources }
   | { readonly kind: "flat"; readonly micros: number };
 

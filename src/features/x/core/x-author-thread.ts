@@ -11,7 +11,7 @@ type RepliesById = Readonly<ReadonlyMap<string, Readonly<XReply>>>;
 
 type Ids = Readonly<ReadonlySet<string>>;
 
-export interface JoinedAuthorThread {
+interface JoinedAuthorThread {
   readonly thread: XThreadValue;
   readonly followUps: ReadonlyArray<PlacedXPost>;
   readonly authorParts: number;
@@ -154,7 +154,7 @@ export function authorPartsOf(thread: Readonly<XThreadValue>): ReadonlyArray<Rea
   return authorThreadOf(thread, byId, new Set(byId.keys()));
 }
 
-export type FollowUps = "join" | "leave-out";
+type FollowUps = "join" | "leave-out";
 
 export function joinedAuthorThread(
   thread: Readonly<XThreadValue>,

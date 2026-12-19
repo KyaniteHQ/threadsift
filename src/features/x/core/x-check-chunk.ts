@@ -1,3 +1,4 @@
+import { REQUEST_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
 import { X_API_POST_MICROS } from "../../../core/contract/x-api-contract.ts";
 import type { XCheckFailure } from "../../../core/contract/x-api-contract.ts";
 import { bestEffort } from "../../../core/kernel/failure-log.ts";
@@ -12,9 +13,9 @@ import type { CheckPorts } from "./x-check-ports.ts";
 import { checkReleased, checkReserved, checkRoomOn } from "./x-check-spend.ts";
 import type { Wire } from "./x-check-wire.ts";
 
-export const LOOKUP_RESERVE_MS = 15_000;
+export const LOOKUP_RESERVE_MS = REQUEST_DEADLINE_MS;
 
-export type Chunked =
+type Chunked =
   | {
       readonly kind: "looked";
       readonly chunk: ReadonlyArray<string>;

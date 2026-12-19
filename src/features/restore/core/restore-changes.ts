@@ -29,7 +29,7 @@ export interface ChangedKey {
   readonly pass: number;
 }
 
-export interface KeyedLine {
+interface KeyedLine {
   readonly key: string;
   readonly row: Row | null;
 }

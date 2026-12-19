@@ -8,7 +8,7 @@ import type { PlanFacts, SearchStep } from "./x-api-plan.ts";
 import { postedAtOf, referenced, shownText } from "./x-api-posts.ts";
 import type { ApiPost, Includes, Lookup, SearchPage } from "./x-api-posts.ts";
 
-export interface SearchRead {
+interface SearchRead {
   readonly step: SearchStep;
   readonly minLikes: number | null;
   readonly size: number;
