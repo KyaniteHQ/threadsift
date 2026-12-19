@@ -15,7 +15,7 @@ import { REDDIT_ACCOUNT_TEXT, RESULT_TEXT, relayText } from "./reddit-account-te
 import { askExtension } from "./reddit-relay.ts";
 import { useField } from "./use-form.ts";
 import type { FieldState } from "./use-form.ts";
-import { outcomeOf, useAction, useActionButtons, useActionFlow } from "./use-settings-action.ts";
+import { useAction, useActionForm } from "./use-settings-action.ts";
 import type { ActionButton, Outcome, RunAction, Task } from "./use-settings-action.ts";
 
 export const REDDIT_ACCOUNT_STATE_ID = "reddit-account-state";
@@ -185,51 +185,23 @@ function useExtensionButton(
 
 export function useRedditAccountForm(view: RedditAccountView, changed: Changed) {
   const session = useField();
-  const { flow, run } = useActionFlow<Action>(FAILED);
   const saved = view.state !== "none" && view.state !== "no-sealing-key";
 
-  const unavailable = unavailableOf(view);
-
-  const submit = useAction({
-    run,
-    action: "save",
-    unavailable: unavailable.save,
-    task: useConnect(session, changed),
-  });
-
-  const verifyNow = useAction({
-    run,
-    action: "verify",
-    unavailable: unavailable.verify,
-    task: useVerify(changed),
-  });
-
-  const disconnectNow = useAction({
-    run,
-    action: "remove",
-    unavailable: unavailable.remove,
-    task: useDisconnect(session, changed),
-  });
-
-  const extension = useExtensionButton(view, run, changed);
-
-  const buttons = useActionButtons({
+  const form = useActionForm<"verify", "reconnect">({
     check: "verify",
+    failed: FAILED,
+    tasks: {
+      save: useConnect(session, changed),
+      verify: useVerify(changed),
+      remove: useDisconnect(session, changed),
+    },
     labels: LABELS,
-    unavailable,
+    unavailable: unavailableOf(view),
     explainedBy: view.state === "none" ? REDDIT_ACCOUNT_STATE_ID : undefined,
-    press: { check: verifyNow, remove: disconnectNow },
-    saveSecondary: extension.length > 0,
+    saveSecondary: RECONNECTABLE.has(view.state),
   });
 
-  return {
-    session,
-    flow,
-    result: outcomeOf(flow),
-    busy: flow.kind === "running",
-    buttons,
-    extension,
-    submit,
-    saved,
-  };
+  const extension = useExtensionButton(view, form.run, changed);
+
+  return { session, ...form, extension, saved };
 }

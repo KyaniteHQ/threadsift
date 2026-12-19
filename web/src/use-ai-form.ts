@@ -28,6 +28,14 @@ import { useAiPhase } from "./use-ai-phase.ts";
 import type { AiPhase, Outcome } from "./use-ai-phase.ts";
 import { useConnect } from "./use-connect.ts";
 
+const GROK_BOT_REFUSAL_TEXT: Readonly<Partial<Record<AiRefused["reason"], string>>> = {
+  timeout: AI_TEXT.botTimeout,
+  "wrong-key": AI_TEXT.botWrongKey,
+  unreachable: AI_TEXT.botUnreachable,
+  refused: AI_TEXT.botRefused,
+  "not-configured": AI_TEXT.grokBotFirst,
+};
+
 function refusalText(refusal: AiRefused, provider: Provider, publicOnly: boolean): string {
   if (refusal.reason === "invalid-effort" && !isCliProvider(provider)) return AI_TEXT.effortRefused;
 
@@ -39,15 +47,10 @@ function refusalText(refusal: AiRefused, provider: Provider, publicOnly: boolean
 
   if (isCliProvider(provider) && refusal.reason === "wrong-key") return rejectedSentence(provider);
 
-  if (provider === GROK_BOT_PROVIDER && refusal.reason === "timeout") return AI_TEXT.botTimeout;
+  const grokBotText =
+    provider === GROK_BOT_PROVIDER ? GROK_BOT_REFUSAL_TEXT[refusal.reason] : undefined;
 
-  if (provider === GROK_BOT_PROVIDER && refusal.reason === "wrong-key") return AI_TEXT.botWrongKey;
-
-  if (provider === GROK_BOT_PROVIDER && refusal.reason === "unreachable") {
-    return AI_TEXT.botUnreachable;
-  }
-
-  if (provider === GROK_BOT_PROVIDER && refusal.reason === "refused") return AI_TEXT.botRefused;
+  if (grokBotText !== undefined) return grokBotText;
 
   if (refusal.reason === "cli-not-started") {
     return isCliProvider(provider)
@@ -57,10 +60,6 @@ function refusalText(refusal: AiRefused, provider: Provider, publicOnly: boolean
 
   if (isCliProvider(provider) && refusal.reason === "not-configured") {
     return signedOutSentence(provider);
-  }
-
-  if (provider === GROK_BOT_PROVIDER && refusal.reason === "not-configured") {
-    return AI_TEXT.grokBotFirst;
   }
 
   if (refusal.reason === "redirected") return redirectText(provider);
