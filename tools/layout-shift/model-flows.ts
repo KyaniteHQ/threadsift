@@ -10,14 +10,14 @@ type Saved = NonNullable<AiSettingsView["settings"]>;
 const EFFORTS = ["low", "medium", "high"];
 const LEVEL_MODEL = { id: "fixture-model", efforts: EFFORTS };
 const API: Saved = {
+  family: "http",
   provider: "anthropic",
   baseUrl: "",
   model: LEVEL_MODEL.id,
   effort: "medium",
-  keySet: true,
-  keyReadable: true,
 };
 const CUSTOM: Saved = {
+  family: "cli",
   provider: "codex",
   choice: "custom",
   model: LEVEL_MODEL.id,

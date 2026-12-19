@@ -18,23 +18,31 @@ import type { StoreAccess } from "./extension-store-access.ts";
 import { CHROME, STORES, readStores, reportStores } from "./extension-store-status.ts";
 import type { Expected, Store, StoreRead } from "./extension-store-status.ts";
 import { git, remoteTags } from "./release-git.ts";
-import { ReleaseError, TAG_PREFIX, newest, parseVersion, tagOf } from "./release-versions.ts";
+import { ReleaseError, format, newest, parseTag, tagOf } from "./release-versions.ts";
 
 const USAGE =
-  "usage: node tools/extension-stores.ts submit --dry-run | submit v<X.Y.Z> | refusal-check | status [v<X.Y.Z>]";
+  "usage: node tools/extension-stores.ts submit --dry-run | submit v<X.Y.Z> | refusal-check | status [v<X.Y.Z>] | newest";
 const SIGNING_KEY_NAME = "CHROME_CRX_SIGNING_KEY";
 const OTHER_STORES = /^(?:CHROME|EDGE|OPERA)_/u;
 const DAY_MS = 86_400_000;
 
 function stableVersion(tag: string): string {
-  const version = tag.startsWith(TAG_PREFIX) ? tag.slice(TAG_PREFIX.length) : "";
-  const parsed = parseVersion(version);
+  const parsed = parseTag(tag);
   if (parsed === undefined || parsed.rc !== undefined) {
     throw new ReleaseError(
       `${JSON.stringify(tag)} is not a stable release tag v<X.Y.Z>; a release candidate never reaches a store`,
     );
   }
-  return version;
+  return format(parsed);
+}
+
+function newestStableTag(): string | undefined {
+  const latest = newest(
+    remoteTags()
+      .map((other) => other.version)
+      .filter((version) => version.rc === undefined),
+  );
+  return latest === undefined ? undefined : tagOf(latest);
 }
 
 function tagged(tag: string): Expected {
@@ -66,14 +74,10 @@ function refuseUpload(tag: string, release: Readonly<Release>): void {
       `${EXTENSION}/package.json carries ${release.version}, but the tag is ${tag}; a store gets only the version of the tag`,
     );
   }
-  const latest = newest(
-    remoteTags()
-      .map((other) => other.version)
-      .filter((version) => version.rc === undefined),
-  );
-  if (latest !== undefined && tagOf(latest) !== tag) {
+  const latest = newestStableTag();
+  if (latest !== undefined && latest !== tag) {
     throw new ReleaseError(
-      `${tag} is not the newest stable tag on origin, ${tagOf(latest)} is, and a store refuses a version below the one it holds`,
+      `${tag} is not the newest stable tag on origin, ${latest} is, and a store refuses a version below the one it holds`,
     );
   }
 }
@@ -244,6 +248,16 @@ async function refusalCheck(): Promise<boolean> {
   return result.outcome === "refused-for-version";
 }
 
+function reportNewest(): void {
+  const tag = newestStableTag();
+  const summary = process.env["GITHUB_STEP_SUMMARY"];
+  const output = process.env["GITHUB_OUTPUT"];
+  const text = `Newest stable release tag: ${tag ?? "none, so no store holds a release of this workflow yet"}\n`;
+  process.stdout.write(text);
+  if (summary !== undefined && summary !== "") appendFileSync(summary, text);
+  if (output !== undefined && output !== "") appendFileSync(output, `tag=${tag ?? ""}\n`);
+}
+
 async function main(): Promise<boolean> {
   const { values, positionals } = parseArgs({
     options: { "dry-run": { type: "boolean", default: false } },
@@ -261,6 +275,10 @@ async function main(): Promise<boolean> {
   if (rest.length === 0 && command === "status" && !dryRun) {
     const expected = expectedOf(extensionRelease(), tag);
     return reportStores(await readStores(storeAccess(), expected), expected);
+  }
+  if (rest.length === 0 && command === "newest" && tag === undefined && !dryRun) {
+    reportNewest();
+    return true;
   }
   throw new ReleaseError(USAGE);
 }

@@ -5,13 +5,16 @@ import { DigestSchema } from "./digest-schema.ts";
 import { isReadableText } from "./plain-text.ts";
 import {
   AI_MODEL_MAX,
-  CliChoiceSchema,
+  BindingProviderSchema,
+  BotProviderSchema,
   CliPreferenceSchema,
   CliProviderSchema,
   HttpProviderSchema,
+  PROVIDERS,
   ProviderSchema,
   familiesOf,
 } from "./provider-families.ts";
+import { SealedCredentialStateSchema } from "./sealed-credential.ts";
 
 const [recommended, defaults, custom] = CliPreferenceSchema.options;
 const cliField = z.string().refine(isReadableText).optional();
@@ -35,36 +38,68 @@ export const AiSettingsInputSchema = z.union([
 export type AiSettingsInput = z.infer<typeof AiSettingsInputSchema>;
 
 const HttpSettingsViewSchema = z.object({
+  family: z.literal("http"),
   provider: HttpProviderSchema,
   baseUrl: z.string(),
   model: z.string(),
-  effort: z.string(),
-  keySet: z.boolean(),
-  keyReadable: z.boolean(),
+  effort: z.string().optional(),
 });
 
-const KeylessSettingsViewSchema = z.object({
-  provider: z.enum(familiesOf("binding", "bot").map(({ id }) => id)),
+const BindingSettingsViewSchema = z.object({
+  family: z.literal("binding"),
+  provider: BindingProviderSchema,
   model: z.string(),
+});
+
+const BotSettingsViewSchema = z.object({
+  family: z.literal("bot"),
+  provider: BotProviderSchema,
+});
+
+const cliView = { family: z.literal("cli"), provider: CliProviderSchema };
+
+const CliSettingsViewSchema = z.discriminatedUnion("choice", [
+  recommended.safeExtend(cliView),
+  defaults.safeExtend(cliView),
+  custom.safeExtend(cliView),
+]);
+
+const CLI_UNAVAILABLE_REASONS = ["binary-missing", "home-refused", "catalog-refused"] as const;
+
+const CliUnavailableSchema = z.discriminatedUnion("provider", [
+  z.object({
+    provider: z.literal(PROVIDERS["claude-code"].id),
+    reason: z.literal("binary-missing"),
+  }),
+  z.object({
+    provider: z.literal(PROVIDERS.codex.id),
+    reason: z.enum(CLI_UNAVAILABLE_REASONS),
+  }),
+]);
+
+export type CliUnavailable = z.infer<typeof CliUnavailableSchema>;
+
+export type CliUnavailableReason = CliUnavailable["reason"];
+
+export const CliUnavailableResponseSchema = z.object({
+  error: z.string(),
+  code: z.enum(CLI_UNAVAILABLE_REASONS),
 });
 
 export const AiSettingsViewSchema = z.object({
   settings: z
     .union([
       HttpSettingsViewSchema,
-      KeylessSettingsViewSchema,
-      z.object({
-        provider: CliProviderSchema,
-        choice: CliChoiceSchema,
-        model: z.string(),
-        effort: z.string(),
-      }),
+      BindingSettingsViewSchema,
+      CliSettingsViewSchema,
+      BotSettingsViewSchema,
     ])
     .nullable(),
   providers: z.array(ProviderSchema).readonly(),
+  unavailable: z.array(CliUnavailableSchema).readonly(),
   signedIn: z.array(CliProviderSchema).readonly(),
   recommendations: z.partialRecord(CliProviderSchema, CliRecommendationSchema),
-  secretReady: z.boolean(),
+  key: SealedCredentialStateSchema,
   publicOnly: z.boolean(),
   revision: z.number().int().min(0),
   connect: z.boolean(),

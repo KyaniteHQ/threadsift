@@ -25,7 +25,9 @@ export { type HighlightRow, highlights } from "./highlight-tables.ts";
 
 export { type ExportRow, exportRuns } from "./export-tables.ts";
 
-export { imports } from "./import-tables.ts";
+export { bookmarkWindow, imports } from "./import-tables.ts";
+
+export { libraryChanges, restoreChanges } from "./library-change-tables.ts";
 
 export { logEntries, logStart } from "./log-tables.ts";
 
@@ -41,18 +43,24 @@ export { redditAccount } from "./reddit-account-tables.ts";
 
 export { redditSettings } from "./reddit-tables.ts";
 
-export { threadComments, threads } from "./thread-tables.ts";
+export { threadComments, threads, xAuthors, xPosts } from "./thread-tables.ts";
 
 export { xApiItemSpend, xApiSettings, xApiSpend, xChecks } from "./x-api-tables.ts";
 
-export { pins } from "./pin-tables.ts";
+export { pendingPages } from "./pending-page-tables.ts";
+
+export { disagreementPins, pins } from "./pin-tables.ts";
 
 export {
   SUBJECT_TABLE,
+  declinedTagPairs,
+  declinedTopicPairs,
   hasSubject,
   highlightLostProposals,
   itemsDisagreeProposals,
+  mergeRuns,
   overviewGapProposals,
+  proposalExists,
   proposals,
   tagMergeProposals,
   topicMergeProposals,
@@ -82,6 +90,8 @@ export { catalogVersionRow, catalogVersion, tags, topics } from "./catalog-table
 
 export { digests } from "./digest-tables.ts";
 
-export { type ItemRow, githubRepos, itemTags, items } from "./item-tables.ts";
+export { suppliedDigests } from "./supplied-digest-tables.ts";
 
-export { type JobRow, fileCleaning, jobs, scheduledRuns } from "./job-tables.ts";
+export { type ItemRow, githubRepos, itemRevisions, itemTags, items } from "./item-tables.ts";
+
+export { type JobClaim, type JobRow, fileCleaning, jobs, scheduledRuns } from "./job-tables.ts";

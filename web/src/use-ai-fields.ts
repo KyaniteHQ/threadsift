@@ -9,6 +9,8 @@ import {
 } from "../../src/core/contract/provider-families.ts";
 import type { CliChoice, Provider } from "../../src/core/contract/provider-families.ts";
 import type { AiView } from "./ai-api.ts";
+import { savedOf } from "./saved-ai-fields.ts";
+import type { Saved } from "./saved-ai-fields.ts";
 import { useField } from "./use-form.ts";
 import type { FieldState } from "./use-form.ts";
 import { listIdOf, useModelList } from "./use-model-list.ts";
@@ -157,14 +159,6 @@ function useBoundKey(
   };
 }
 
-interface Saved {
-  readonly provider: Provider | undefined;
-  readonly model: string;
-  readonly effort: string;
-  readonly choice: CliChoice | undefined;
-  readonly address: string;
-}
-
 interface Resets {
   readonly setProvider: (provider: Provider) => void;
   readonly resetModel: (id: string) => void;
@@ -203,16 +197,6 @@ function useChangeProvider(
       stayOnPage,
     ],
   );
-}
-
-function savedOf(offered: AiView["settings"]): Saved {
-  return {
-    provider: offered?.provider,
-    address: offered?.provider === "openai-compatible" ? offered.baseUrl : "",
-    model: offered?.model ?? "",
-    effort: offered && "effort" in offered ? offered.effort : "",
-    choice: offered && "choice" in offered ? offered.choice : undefined,
-  };
 }
 
 function useResetModel(
@@ -269,6 +253,7 @@ export function useAiFields(view: AiView, stayOnPage: () => void) {
   return {
     provider,
     providers,
+    unavailable: view.unavailable,
     ...cli,
     baseUrl,
     model,

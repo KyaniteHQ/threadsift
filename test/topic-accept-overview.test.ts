@@ -11,9 +11,8 @@ import { accept } from "./accept-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { saveProvider, until } from "./library-fixtures.ts";
 import {
-  jobOwners,
-  jobTopicsOf,
-  overviewJobsById,
+  jobTopics,
+  overviewJobs,
   pasteTopics,
   queueOverview,
   storePage,
@@ -60,16 +59,13 @@ const withLibrary = async (
 };
 
 describe("the closing writes of a Topic merge make one attempt to open an overview run for the survivor", () => {
-  it("opens a topic_overview job on the survivor's owner Item when a Provider is saved and no job is open", () =>
-    withLibrary({ provider: true }, async ({ instance, loserItems }) => {
+  it("opens a topic_overview job for the survivor when a Provider is saved and no job is open", () =>
+    withLibrary({ provider: true }, async ({ instance }) => {
       assert.equal(
         (await accept(instance, proposeTopics(instance, ["Loser", "Survivor"]))).status,
         200,
       );
-
-      const [owner] = loserItems;
-
-      assert.deepEqual(jobOwners(instance), [owner]);
+      assert.deepEqual(jobTopics(instance), ["Survivor"]);
       await until(
         "a topic_overview job has spent an attempt",
         () =>
@@ -80,87 +76,49 @@ describe("the closing writes of a Topic merge make one attempt to open an overvi
       );
     }));
 
-  it("moves the queued job of the survivor's owner Item to the survivor and adds none", () =>
-    withLibrary({ provider: true }, async ({ instance, loserItems }) => {
-      const [owner] = loserItems;
+  for (const state of ["queued", "running"] as const) {
+    it(`removes the ${state} job of the merged-away Topic and opens one job for the survivor`, () =>
+      withLibrary({ provider: true }, async ({ instance, loserItems }) => {
+        queueOverview(instance, loserItems[0], state);
 
-      queueOverview(instance, owner);
-      assert.equal(
-        (await accept(instance, proposeTopics(instance, ["Loser", "Survivor"]))).status,
-        200,
-      );
-      assert.deepEqual(jobOwners(instance), [owner]);
-      assert.deepEqual(jobTopicsOf(instance, owner), ["Survivor"]);
-    }));
+        const [mergedAway] = overviewJobs(instance);
 
-  it("keeps the survivor's job of an Item that holds one for each Topic, and finishes the merge", () =>
-    withLibrary({ provider: false }, async ({ instance, loserItems }) => {
-      const [owner] = loserItems;
+        assert.equal(
+          (await accept(instance, proposeTopics(instance, ["Loser", "Survivor"]))).status,
+          200,
+        );
 
-      queueOverview(instance, owner);
-      instance.database.exec(
-        "update items set topic_id = (select id from topics where name = 'Survivor') where id = ?",
-        owner,
-      );
-      queueOverview(instance, owner);
+        const [opened, ...others] = overviewJobs(instance);
 
-      const survivor = topicId(instance, "Survivor");
-      const [loserJob, survivorJob] = overviewJobsById(instance);
+        assert.deepEqual(
+          [opened?.topic_id, others, opened?.id === mergedAway?.id],
+          [topicId(instance, "Survivor"), [], false],
+        );
+      }));
+  }
 
-      assert.equal(
-        (await accept(instance, proposeTopics(instance, ["Loser", "Survivor"]))).status,
-        200,
-      );
-      assert.equal(
-        instance.database.count("select count(*) as n from topics where name = 'Loser'"),
-        0,
-      );
-      assert.deepEqual(overviewJobsById(instance), [
-        { ...loserJob, topic_id: null },
-        { ...survivorJob, topic_id: survivor },
-      ]);
-    }));
+  for (const provider of [false, true]) {
+    it(`keeps the survivor's open job, removes the merged-away Topic's job and adds none, ${provider ? "with a Provider saved" : "with no Provider saved"}`, () =>
+      withLibrary({ provider }, async ({ instance, loserItems, survivorItems }) => {
+        queueOverview(instance, loserItems[1]);
+        queueOverview(instance, survivorItems[1]);
 
-  it("closes the running job of the loser and opens a job for the survivor", () =>
-    withLibrary({ provider: true }, async ({ instance, loserItems }) => {
-      const [owner] = loserItems;
+        const [, survivorJob] = overviewJobs(instance);
 
-      queueOverview(instance, owner, "running");
-
-      const [running] = overviewJobsById(instance);
-
-      assert.equal(
-        (await accept(instance, proposeTopics(instance, ["Loser", "Survivor"]))).status,
-        200,
-      );
-
-      const [closed, ...opened] = overviewJobsById(instance);
-
-      assert.deepEqual(closed, { ...running, state: "done", topic_id: null });
-      assert.deepEqual(
-        opened.map(({ topic_id: topic }) => topic),
-        [topicId(instance, "Survivor")],
-      );
-    }));
-
-  it("opens the owner Item's job although a non-owner Item of each Topic has a queued job", () =>
-    withLibrary({ provider: true }, async ({ instance, loserItems, survivorItems }) => {
-      const queued = [loserItems[1], survivorItems[1]];
-
-      for (const id of queued) queueOverview(instance, id);
-
-      assert.equal(
-        (await accept(instance, proposeTopics(instance, ["Loser", "Survivor"]))).status,
-        200,
-      );
-
-      const [owner] = loserItems;
-
-      assert.deepEqual(
-        jobOwners(instance).toSorted((a, b) => a - b),
-        [owner, ...queued].toSorted((a, b) => a - b),
-      );
-    }));
+        assert.equal(
+          (await accept(instance, proposeTopics(instance, ["Loser", "Survivor"]))).status,
+          200,
+        );
+        assert.equal(
+          instance.database.count("select count(*) as n from topics where name = 'Loser'"),
+          0,
+        );
+        assert.deepEqual(
+          overviewJobs(instance).map(({ id, topic_id: topic }) => [id, topic]),
+          [[survivorJob?.id, topicId(instance, "Survivor")]],
+        );
+      }));
+  }
 
   it("opens nothing with no Provider saved, and the survivor page lists every Item as not in the overview yet", () =>
     withLibrary({ provider: false }, async ({ instance, survivorItems }) => {
@@ -168,7 +126,7 @@ describe("the closing writes of a Topic merge make one attempt to open an overvi
         (await accept(instance, proposeTopics(instance, ["Loser", "Survivor"]))).status,
         200,
       );
-      assert.deepEqual(jobOwners(instance), []);
+      assert.deepEqual(jobTopics(instance), []);
 
       const page = await instance.read("GET", "/api/topics/loser", TopicPageSchema);
 

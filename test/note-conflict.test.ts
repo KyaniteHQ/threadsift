@@ -3,6 +3,7 @@ import { after, before, describe, it } from "node:test";
 
 import { ItemDetailResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { NoteConflictSchema, NoteResponseSchema } from "../src/core/contract/note-contract.ts";
+import { selectorIn } from "./highlight-selector.ts";
 import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
 import { createAgentToken } from "./mcp-client.ts";
@@ -42,6 +43,7 @@ describe("a Note is saved against the revision the owner loaded, and a save of a
     assert.equal(saved.status, 200);
     assert.deepEqual(NoteResponseSchema.parse(JSON.parse(saved.body)), {
       note: { body: "first text", revision: 1 },
+      itemRevision: (await instance.detail(id)).revision,
     });
     assert.deepEqual(await noteOf(id), { body: "first text", revision: 1 });
   });
@@ -99,6 +101,7 @@ describe("a Note is saved against the revision the owner loaded, and a save of a
     assert.equal(cleared.status, 200);
     assert.deepEqual(NoteResponseSchema.parse(JSON.parse(cleared.body)), {
       note: { body: null, revision: 2 },
+      itemRevision: (await instance.detail(id)).revision,
     });
     assert.deepEqual(await noteOf(id), { body: null, revision: 2 });
   });
@@ -145,5 +148,44 @@ describe("a Note is saved against the revision the owner loaded, and a save of a
       body: "A Note the agent reads",
       revision: revision + 1,
     });
+  });
+});
+
+describe("a Highlight and a Reading progress are saved against the revision of the text the Reader loaded", () => {
+  let instance: Instance;
+
+  before(async () => {
+    instance = await Instance.start();
+    await instance.setUp();
+  });
+
+  after(() => instance.close());
+
+  it("accepts both from a Reader that loaded the text before the same page was pasted again", async () => {
+    const passage = "The passage the Reader keeps in view.";
+    const page = {
+      title: "Pasted twice",
+      postText: `A sentence that comes before the passage. ${passage} A sentence that comes after it.`,
+      noDigest: true,
+    };
+    const id = await paste(instance, "pasted-twice", page);
+    const loaded = await instance.detail(id);
+    const revision = loaded.highlights.revisions.post;
+
+    await paste(instance, "pasted-twice", page);
+
+    const highlight = await instance.send("POST", `/api/items/${String(id)}/highlights`, {
+      target: { kind: "post" },
+      revision,
+      selector: selectorIn(loaded.postText ?? "", passage),
+    });
+    const progress = await instance.send("PUT", `/api/items/${String(id)}/reading-progress`, {
+      percent: 55,
+      database: instance.database.libraryName(),
+      revision,
+    });
+
+    assert.deepEqual([highlight.status, progress.status], [201, 200]);
+    assert.equal((await instance.detail(id)).highlights.revisions.post, revision);
   });
 });

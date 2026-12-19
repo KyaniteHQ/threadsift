@@ -1,4 +1,4 @@
-import { and, eq, exists, isNotNull, isNull, ne, not, notExists, sql } from "drizzle-orm";
+import { and, eq, exists, isNull, not, notExists, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 
@@ -8,8 +8,10 @@ import type { Link } from "../../../core/contract/links.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { holdsNoRow } from "../../../core/kernel/guards.ts";
 import { closeItemJobs } from "../../../core/kernel/job-close.ts";
+import { openingItemJob } from "../../../core/kernel/job-rows.ts";
 import type { AliasedItem } from "../../../core/kernel/link-naming.ts";
 import { itemAliases, items } from "../../../core/kernel/schema.ts";
+import { STALE } from "../../../core/kernel/vault-stale.ts";
 
 const holder = alias(items, "holder");
 const rival = alias(itemAliases, "rival");
@@ -68,20 +70,20 @@ export function holdsNoRival(
   );
 }
 
-function failedResolutionAt({ shortLink, stale }: Readonly<ShortLinkAlias>) {
+function unresolvedItemAt({ shortLink, stale }: Readonly<ShortLinkAlias>) {
   const heldAt =
     stale === undefined
       ? eq(items.normalizedUrl, shortLink)
       : sql`${eq(items.id, stale.id)} and ${eq(items.normalizedUrl, parseLink(stale.address).normalizedUrl)}`;
 
-  return sql`(${heldAt}) and ${isNotNull(items.fetch)} and ${ne(items.fetch, "ok")} and ${isNull(items.fetchedAt)}`;
+  return sql`(${heldAt}) and ${isNull(items.fetchedAt)}`;
 }
 
-export function holdsNoFailedItem(db: Database, short: Readonly<ShortLinkAlias>) {
-  return holdsNoRow(db, items, failedResolutionAt(short));
+export function holdsNoUnresolvedItem(db: Database, short: Readonly<ShortLinkAlias>) {
+  return holdsNoRow(db, items, unresolvedItemAt(short));
 }
 
-export function promotableFailedItem(
+function promotableUnresolvedItem(
   db: Database,
   short: Readonly<ShortLinkAlias>,
   normalizedUrl: string,
@@ -91,10 +93,10 @@ export function promotableFailedItem(
     .from(holder)
     .where(eq(holder.normalizedUrl, normalizedUrl));
 
-  return sql`${failedResolutionAt(short)} and ${notExists(taken)}`;
+  return sql`${unresolvedItemAt(short)} and ${notExists(taken)}`;
 }
 
-export function promoteFailedItem(
+function promoteUnresolvedItem(
   db: Database,
   short: Readonly<ShortLinkAlias>,
   { normalizedUrl, kind, source }: Readonly<Link>,
@@ -102,7 +104,17 @@ export function promoteFailedItem(
   return db
     .update(items)
     .set({ normalizedUrl, kind, source })
-    .where(promotableFailedItem(db, short, normalizedUrl));
+    .where(promotableUnresolvedItem(db, short, normalizedUrl));
+}
+
+function promotion(db: Database, short: Readonly<ShortLinkAlias>, link: Readonly<Link>) {
+  const promotable = promotableUnresolvedItem(db, short, link.normalizedUrl);
+
+  return {
+    promotable,
+    closing: closeItemJobs(db, sql`(select ${items.id} from ${items} where ${promotable})`),
+    promoting: promoteUnresolvedItem(db, short, link),
+  };
 }
 
 export function promotionClosingJobs(
@@ -110,10 +122,31 @@ export function promotionClosingJobs(
   short: Readonly<ShortLinkAlias>,
   link: Readonly<Link>,
 ) {
-  const promotable = promotableFailedItem(db, short, link.normalizedUrl);
-  const promotableId = sql`(select ${items.id} from ${items} where ${promotable})`;
+  const { closing, promoting } = promotion(db, short, link);
 
-  return [...closeItemJobs(db, promotableId), promoteFailedItem(db, short, link)] as const;
+  return [...closing, promoting] as const;
+}
+
+export function promotionMovingFirstRead(
+  db: Database,
+  short: Readonly<ShortLinkAlias>,
+  link: Readonly<Link>,
+  { address, now }: Readonly<{ address: string; now: number }>,
+) {
+  const { promotable, closing, promoting } = promotion(db, short, link);
+  const changed = sql`(${items.source}, ${items.kind}) is not (${link.source}, ${link.kind})`;
+
+  return [
+    ...STALE.itemChanged(db, sql`${promotable} and ${changed}`),
+    ...closing,
+    openingItemJob(db, {
+      kind: "fetch",
+      address,
+      now,
+      where: sql`${promotable} and ${isNull(items.fetch)}`,
+    }),
+    promoting,
+  ] as const;
 }
 
 export function recordAlias(

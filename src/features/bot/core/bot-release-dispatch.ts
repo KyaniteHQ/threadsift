@@ -9,9 +9,9 @@ import { holdsNoRow } from "../../../core/kernel/guards.ts";
 import { aiTasks } from "../../../core/kernel/schema.ts";
 import { BOT_TASK_DEADLINE_MS } from "../../ai/core/bot-task-start.ts";
 
-export function releaseDispatch(db: Database, context: string, now: number) {
+export function releaseDispatch(db: Database, release: number, now: number) {
   const dispatchCutoff = now + BOT_TASK_DEADLINE_MS - HOP_DEADLINE_MS;
-  const sameRelease = eq(aiTasks.context, context);
+  const sameRelease = sql`${eq(aiTasks.purpose, "release-wake")} and ${eq(aiTasks.release, release)}`;
   const available = holdsNoRow(
     db,
     aiTasks,

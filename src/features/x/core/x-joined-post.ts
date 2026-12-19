@@ -10,8 +10,8 @@ import {
 } from "../../../core/contract/x-verdict.ts";
 import type { Judged } from "../../../core/contract/x-verdict.ts";
 import type { XPost, XQuoted, XThreadValue } from "../../../core/contract/x-wire.ts";
+import type { PlacedXPost } from "../../thread/core/stored-thread.ts";
 import { joinedAuthorThread, partText } from "./x-author-thread.ts";
-import type { JoinedAuthorThread } from "./x-author-thread.ts";
 import { LINE_BREAK, closedBlocks } from "./x-blocks.ts";
 import { PART_SEPARATOR, partBytes, roomAfter, roomBefore } from "./x-inline-room.ts";
 
@@ -31,10 +31,12 @@ function firstLineOf(text: string): string | null {
   return photos > 0 && (first === undefined || first.startsWith(QUOTE_MARK)) ? null : (first ?? "");
 }
 
-export function postTitle(text: string, author: string): string {
+export function postTitle(text: string, author: string): string | null {
   const first = firstLineOf(text);
 
   if (first === null) return `@${author}`;
+
+  if (first === "") return null;
 
   const characters = Array.from(first);
 
@@ -67,20 +69,46 @@ function linesOf(quote: Readonly<XQuoted>, depth: number): Array<string> {
   );
 }
 
-function blockOf(chain: ReadonlyArray<Readonly<XQuoted>>, notSaved: boolean): string {
-  const lines = chain.flatMap((quote, depth) => [
-    ...(depth === 0 ? [] : [quotedLine(depth - 1, "")]),
-    ...linesOf(quote, depth),
-  ]);
+export function startsQuoted(text: string, at: number, depth: number): boolean {
+  return text.startsWith(`${prefixOf(depth)}[@`, at);
+}
 
-  const note = notSaved
-    ? [
-        ...(chain.length === 0 ? [] : [quotedLine(chain.length - 1, "")]),
-        quotedLine(chain.length, QUOTES_NOT_SAVED_NOTE),
-      ]
-    : [];
+export function notSavedLine(depth: number): string {
+  return quotedLine(depth, QUOTES_NOT_SAVED_NOTE);
+}
 
-  return [...lines, ...note].join("\n");
+interface Block {
+  readonly text: string;
+  readonly starts: ReadonlyArray<number>;
+}
+
+function blockOf(chain: ReadonlyArray<Readonly<XQuoted>>, notSaved: boolean): Block {
+  const starts: Array<number> = [];
+  const lines: Array<string> = [];
+  let length = 0;
+
+  const add = (added: ReadonlyArray<string>) => {
+    for (const line of added) {
+      lines.push(line);
+      length += line.length + 1;
+    }
+  };
+
+  chain.forEach((quote, depth) => {
+    if (depth > 0) add([quotedLine(depth - 1, "")]);
+
+    starts.push(length);
+    add(linesOf(quote, depth));
+  });
+
+  if (notSaved) {
+    add([
+      ...(chain.length === 0 ? [] : [quotedLine(chain.length - 1, "")]),
+      notSavedLine(chain.length),
+    ]);
+  }
+
+  return { text: lines.join("\n"), starts };
 }
 
 export function leadingQuotes(
@@ -99,7 +127,7 @@ function fittingQuotes(
   for (let count = leading.length; count > 0; count -= 1) {
     const chain = leading.slice(0, count);
 
-    if (partBytes(blockOf(chain, false)) <= room) return chain;
+    if (partBytes(blockOf(chain, false).text) <= room) return chain;
   }
 
   return [];
@@ -145,8 +173,15 @@ function leadWithin(post: Readonly<XPost>, bytes: number): string {
   return lead;
 }
 
-export interface JoinedPost extends JoinedAuthorThread {
-  readonly quotes: ReadonlyArray<Readonly<XQuoted> & { readonly line: number }>;
+export interface JoinedPost {
+  readonly thread: XThreadValue;
+  readonly authorParts: number;
+  readonly quotes: ReadonlyArray<Readonly<XQuoted>>;
+  readonly posts: ReadonlyArray<PlacedXPost>;
+}
+
+function rootPost({ id, author, postedAt }: Readonly<XPost>, end: number): PlacedXPost {
+  return { id, role: "post", author, postedAt, start: 0, end };
 }
 
 function withoutUnshownPhotos<Post extends Readonly<{ id: string; images: ReadonlyArray<string> }>>(
@@ -168,24 +203,32 @@ function joinedWhole(
   const quotes = fittingQuotes(leading, roomAfter(root, LONGEST_NOTE));
   const notSaved = quotes.length < post.quoted.length || omittedQuote(thread, judged);
   const block = blockOf(quotes, notSaved);
+  const text = block.text === "" ? root : `${root}${PART_SEPARATOR}${block.text}`;
+  const blockStart = root.length + PART_SEPARATOR.length;
 
-  const author = joinedAuthorThread(
-    {
-      ...thread,
-      post: { ...post, text: block === "" ? root : `${root}${PART_SEPARATOR}${block}`, quoted: [] },
-    },
+  const { followUps, ...author } = joinedAuthorThread(
+    { ...thread, post: { ...post, text, quoted: [] } },
     keptReplies,
     strict,
     "join",
   );
 
-  let line = root.split(LINE_BREAK).length + 2;
-  const located = quotes.map((quote, depth) => {
-    const header = line;
-    line += linesOf(quote, depth).length + 1;
-    return Object.assign({ line: header }, quote);
-  });
-  return { ...author, quotes: located };
+  return {
+    ...author,
+    quotes,
+    posts: [
+      rootPost(post, root.length),
+      ...quotes.map(({ id, author: handle, postedAt }, depth): PlacedXPost => ({
+        id,
+        role: "quoted",
+        author: handle,
+        postedAt,
+        start: blockStart + (block.starts[depth] ?? 0),
+        end: text.length,
+      })),
+      ...followUps,
+    ],
+  };
 }
 
 function joinedCut(
@@ -194,16 +237,17 @@ function joinedCut(
   strict: Readonly<ReadonlySet<string>>,
 ): JoinedPost {
   const { post } = thread;
-  const text = `${leadWithin(post, roomBefore(CUT_NOTE))}${PART_SEPARATOR}${CUT_NOTE}`;
+  const lead = leadWithin(post, roomBefore(CUT_NOTE));
+  const text = `${lead}${PART_SEPARATOR}${CUT_NOTE}`;
 
-  const author = joinedAuthorThread(
+  const { followUps: _followUps, ...author } = joinedAuthorThread(
     { ...thread, post: { ...post, text, quoted: [] } },
     keptReplies,
     strict,
     "leave-out",
   );
 
-  return { ...author, quotes: [] };
+  return { ...author, quotes: [], posts: [rootPost(post, lead.length)] };
 }
 
 export function joinedPost(
@@ -212,6 +256,7 @@ export function joinedPost(
   judged: Judged,
 ): JoinedPost {
   const thread: XThreadValue = {
+    ...shown,
     post: {
       ...withoutUnshownPhotos(shown.post, judged),
       quoted: shown.post.quoted.map((quote) => withoutUnshownPhotos(quote, judged)),

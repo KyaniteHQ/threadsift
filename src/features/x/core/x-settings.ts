@@ -1,7 +1,6 @@
 import { eq } from "drizzle-orm";
 
 import { X_READER_API } from "../../../core/contract/x-api-contract.ts";
-import type { XApiTokenState } from "../../../core/contract/x-api-contract.ts";
 import { X_READER_BOT } from "../../../core/contract/x-settings-contract.ts";
 import type {
   AutoReason,
@@ -16,20 +15,18 @@ import { xApiTokenState } from "./x-api-token.ts";
 
 type SettingsPorts = Pick<Ports, "db" | "secrets">;
 
-export interface XReaders {
-  readonly bot: XBotState;
-  readonly api: XApiTokenState;
-}
-
 interface AutoReader {
   readonly reader: typeof X_READER_BOT | typeof X_READER_API | null;
   readonly because: AutoReason;
 }
 
-export function autoReaderOf({ bot, api }: Readonly<XReaders>): AutoReader {
+export function autoReaderOf({
+  bot,
+  apiSaved,
+}: Readonly<{ bot: XBotState; apiSaved: boolean }>): AutoReader {
   if (bot === "ready") return { reader: X_READER_BOT, because: "bot-ready" };
 
-  return api === "saved"
+  return apiSaved
     ? { reader: X_READER_API, because: "api-token-saved" }
     : { reader: null, because: "no-reader" };
 }
@@ -68,7 +65,7 @@ export async function readXSettings(ports: Readonly<SettingsPorts>): Promise<XSe
     xApiTokenState(ports),
   ]);
 
-  return { reader, bot, api, auto: autoReaderOf({ bot, api }) };
+  return { reader, bot, api, auto: autoReaderOf({ bot, apiSaved: api === "saved" }) };
 }
 
 export async function chooseXReader(

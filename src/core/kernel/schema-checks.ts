@@ -9,6 +9,10 @@ export function listed(values: ReadonlyArray<string>) {
   return sql.raw(values.map((value) => `'${value}'`).join(", "));
 }
 
+export function jsonArray(column: Readonly<SQLWrapper>) {
+  return sql`case when json_valid(${column}) then json_type(${column}) = 'array' else 0 end`;
+}
+
 export function caseOf(subject: Readonly<SQLWrapper>, results: Readonly<Record<string, string>>) {
   const branches = Object.entries(results).map(([value, result]) =>
     sql.raw(`when '${value}' then '${result}'`),

@@ -34,8 +34,7 @@ function sharedCard(arrival: SavedArrival | null, items: ReadonlyArray<Item>): S
     : {
         kind: "item",
         itemId: item.id,
-        known: arrival.refreshed,
-        refreshed: arrival.refreshed,
+        change: arrival.refreshed ? "refreshed" : "added",
         url: item.originalUrl,
         seq: 0,
       };

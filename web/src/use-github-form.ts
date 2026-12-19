@@ -3,6 +3,7 @@ import { useCallback } from "react";
 import { GithubTokenInputSchema } from "../../src/core/contract/github-contract.ts";
 import type { GithubSettingsView } from "../../src/core/contract/github-contract.ts";
 import { AI_TEXT } from "./ai-text.ts";
+import { credentialReasons } from "./credential-reasons.ts";
 import { removeGithubToken, saveGithubToken, verifyGithubToken } from "./github-api.ts";
 import { GITHUB_TEXT, TOKEN_STATES, refusalText, verifiedText } from "./github-text.ts";
 import { useField } from "./use-form.ts";
@@ -71,23 +72,18 @@ function useRemove(token: FieldState, changed: Changed): Task {
   }, [changed, clear, fail]);
 }
 
-function verifyUnavailable(view: Readonly<GithubSettingsView>): string | null {
-  if (view.token === "none") return GITHUB_TEXT.notConfigured;
-
-  if (!view.secretReady) return AI_TEXT["secret-missing"];
-
-  return view.token === "saved" ? null : TOKEN_STATES.unreadable;
-}
+const WORDS = {
+  noSealingKey: AI_TEXT["secret-missing"],
+  noCredential: GITHUB_TEXT.notConfigured,
+  unreadable: TOKEN_STATES.unreadable,
+  removeNothing: GITHUB_TEXT.removeNothing,
+} as const;
 
 export function useGithubForm(view: GithubSettingsView, changed: Changed) {
   const token = useField();
   const { flow, run } = useActionFlow<Action>(FAILED);
 
-  const unavailable = {
-    save: view.secretReady ? null : AI_TEXT["secret-missing"],
-    verify: verifyUnavailable(view),
-    remove: view.token === "none" ? GITHUB_TEXT.removeNothing : null,
-  } as const;
+  const unavailable = credentialReasons(view.token, WORDS);
 
   const submit = useAction({
     run,
@@ -123,7 +119,7 @@ export function useGithubForm(view: GithubSettingsView, changed: Changed) {
     flow,
     result: outcomeOf(flow),
     busy: flow.kind === "running",
-    secretMissing: unavailable.save !== null,
+    secretMissing: view.token === "no-sealing-key",
     buttons,
     submit,
   };

@@ -1,12 +1,10 @@
 import assert from "node:assert/strict";
 
-import { sql } from "drizzle-orm";
-
 import { claimNextDue } from "../src/core/compose/jobs.ts";
-import type { JobKind } from "../src/core/contract/job-contract.ts";
+import { INTAKE_JOB_KINDS, JOB_SUBJECT } from "../src/core/contract/job-contract.ts";
+import type { JobKind, JobKindAbout } from "../src/core/contract/job-contract.ts";
 import { bestEffort } from "../src/core/kernel/failure-log.ts";
-import type { ClaimedJob } from "../src/core/kernel/job-outcome.ts";
-import { items, jobs } from "../src/core/kernel/schema.ts";
+import type { ClaimOf, ClaimedRow } from "../src/core/kernel/job-outcome.ts";
 import type { JobRow } from "../src/core/kernel/schema.ts";
 import { newCallbackCredential } from "../src/features/ai/core/callback-credential.ts";
 import { KEY, PATH } from "./grok-bot-fixtures.ts";
@@ -75,14 +73,27 @@ export function unblock(instance: Instance, itemId: number): void {
   );
 }
 
-export async function claimedBotJob(instance: Instance, id: number): Promise<ClaimedJob> {
+export async function claimedBotJob(instance: Instance, id: number): Promise<ClaimedRow> {
   const claimed = await claimNextDue(instance.core.db);
 
-  assert.ok(
-    claimed !== null && claimed.kind !== "export" && claimed.kind !== "restore",
-    `the claim found ${claimed === null ? "no job" : claimed.kind}, not job ${String(id)}`,
-  );
+  assert.ok(claimed !== null, `the claim found no job, not job ${String(id)}`);
   assert.equal(claimed.id, id);
+
+  return claimed;
+}
+
+function isOfKind<Kind extends JobKind>(kind: Kind, job: ClaimedRow): job is ClaimOf<Kind> {
+  return job.kind === kind;
+}
+
+async function claimedOfKind<Kind extends JobKind>(
+  instance: Instance,
+  id: number,
+  kind: Kind,
+): Promise<ClaimOf<Kind>> {
+  const claimed = await claimedBotJob(instance, id);
+
+  assert.ok(isOfKind(kind, claimed), `job ${String(id)} is a ${claimed.kind} job, not ${kind}`);
 
   return claimed;
 }
@@ -90,7 +101,7 @@ export async function claimedBotJob(instance: Instance, id: number): Promise<Cla
 export function reclaimedJob(
   instance: Instance,
   job: Readonly<Pick<JobRow, "id">>,
-): Promise<ClaimedJob> {
+): Promise<ClaimedRow> {
   instance.database.exec(
     "update jobs set next_attempt_at = 0, claim_expires = null where id = ?",
     job.id,
@@ -112,8 +123,10 @@ export function acceptedByBot(instance: Instance, taskId: number) {
   return { id: taskId, token: credential.value };
 }
 
-interface QueuedJob {
-  readonly kind: JobKind;
+export type BotJobKind = JobKindAbout<"item" | "topic" | "library">;
+
+interface QueuedJob<Kind extends BotJobKind = BotJobKind> {
+  readonly kind: Kind;
   readonly itemId: number;
   readonly address?: string;
   readonly attempts?: number;
@@ -121,7 +134,15 @@ interface QueuedJob {
   readonly attemptGeneration?: number | null;
 }
 
-async function queuedJob(
+const SUBJECT_OF_ITEM = {
+  item: "id, null",
+  topic: "null, topic_id",
+  library: "null, null",
+} as const;
+
+const LAST_JOB = "select coalesce(max(id), 0) as n from jobs";
+
+function queuedJob(
   instance: Instance,
   {
     kind,
@@ -131,38 +152,34 @@ async function queuedJob(
     staleRequeues = 0,
     attemptGeneration = null,
   }: Readonly<QueuedJob>,
-): Promise<number> {
-  const [inserted] = await instance.core.db
-    .insert(jobs)
-    .values({
-      kind,
-      itemId,
-      address,
-      state: "queued",
-      attempts,
-      staleRequeues,
-      attemptGeneration,
-      nextAttemptAt: 0,
-      topicId:
-        kind === "topic_overview"
-          ? sql`(select ${items.topicId} from ${items} where ${items.id} = ${itemId})`
-          : null,
-    })
-    .returning({ id: jobs.id });
+): number {
+  const last = instance.database.count(LAST_JOB);
 
-  if (inserted === undefined) throw new Error("the job was not stored");
+  instance.database.exec(
+    `insert into jobs (kind, item_id, topic_id, address, state, attempts, stale_requeues, attempt_generation, next_attempt_at) select ?, ${SUBJECT_OF_ITEM[JOB_SUBJECT[kind]]}, ?, 'queued', ?, ?, ?, 0 from items where id = ?`,
+    kind,
+    INTAKE_JOB_KINDS.some((intake) => intake === kind) ? address : null,
+    attempts,
+    staleRequeues,
+    attemptGeneration,
+    itemId,
+  );
 
-  return inserted.id;
+  const id = instance.database.count(LAST_JOB);
+
+  if (id === last) throw new Error("the job was not stored");
+
+  return id;
 }
 
 export async function bulkJobs(
   instance: Instance,
   jobCount: number,
-  kind: JobKind = "related_pick",
-): Promise<ReadonlyArray<ClaimedJob>> {
+  kind: BotJobKind = "related_pick",
+): Promise<ReadonlyArray<ClaimedRow>> {
   const first = instance.database.count("select coalesce(max(id), 0) + 1 as n from items");
 
-  const claims: Array<ClaimedJob> = [];
+  const claims: Array<ClaimedRow> = [];
 
   await inOrder(
     Array.from({ length: jobCount }, (_, offset) => first + offset),
@@ -173,6 +190,16 @@ export async function bulkJobs(
         `https://example.com/bulk/${String(id)}`,
         `https://example.com/bulk/${String(id)}`,
       );
+      instance.database.exec(
+        "insert into topics (key, name) values (?, ?)",
+        `bulk-${String(id)}`,
+        `Bulk ${String(id)}`,
+      );
+      instance.database.exec(
+        "update items set topic_id = (select id from topics where key = ?) where id = ?",
+        `bulk-${String(id)}`,
+        id,
+      );
 
       claims.push(await claimedNew(instance, { kind, itemId: id }));
     },
@@ -181,22 +208,23 @@ export async function bulkJobs(
   return claims;
 }
 
-export async function claimedNew(
+export function claimedNew<Kind extends BotJobKind>(
   instance: Instance,
-  options: Readonly<QueuedJob>,
-): Promise<ClaimedJob> {
-  return claimedBotJob(instance, await queuedJob(instance, options));
+  options: Readonly<QueuedJob<Kind>>,
+): Promise<ClaimOf<Kind>> {
+  return claimedOfKind(instance, queuedJob(instance, options), options.kind);
 }
 
-export function openJobOfKind(
+export function openJobOfKind<Kind extends BotJobKind>(
   instance: Instance,
-  options: Readonly<QueuedJob>,
-): Promise<ClaimedJob> {
+  options: Readonly<QueuedJob<Kind>>,
+): Promise<ClaimOf<Kind>> {
   const { kind, itemId } = options;
 
   instance.database.exec(
-    "update jobs set state = 'done', claim_expires = null where kind = ? and item_id = ?",
+    "update jobs set state = 'done', claim_expires = null where kind = ? and (item_id = ? or topic_id = (select topic_id from items where id = ?) or (item_id is null and topic_id is null))",
     kind,
+    itemId,
     itemId,
   );
 
@@ -207,7 +235,7 @@ export async function openJob(
   instance: Instance,
   itemId: number,
   attempts = 0,
-): Promise<ClaimedJob> {
+): Promise<ClaimOf<"related_pick">> {
   const held = instance.database.count(
     "select count(*) as n from jobs where kind = 'digest' and item_id = ? and state = 'running'",
     itemId,

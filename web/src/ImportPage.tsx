@@ -37,7 +37,7 @@ export function ImportPage() {
         </div>
         <RunStatus check={check} run={run} list={list} />
         <ProviderNotice notice={read.provider} />
-        <RedditNote note={read.reddit} links={list.links} finished={finished} />
+        <RedditNote view={read.reddit} links={list.links} finished={finished} />
         <SkippedLines notices={notices} />
       </main>
     </PageFrame>

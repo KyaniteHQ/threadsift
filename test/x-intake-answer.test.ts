@@ -15,7 +15,7 @@ import {
   largeThreadOf,
   oversizedAnswerOf,
 } from "./x-intake-bodies.ts";
-import { intakeTo, sentIntake } from "./x-intake-fixtures.ts";
+import { intakeTo, sentIntake, supplyDigest } from "./x-intake-fixtures.ts";
 import { PUBLISHED_TABLES, itemRow, stored, verificationRow } from "./x-intake-rows.ts";
 
 describe("an X link answer with the task's credential is stored once and only for the task it was sent for", () => {
@@ -77,7 +77,10 @@ describe("an X link answer with the task's credential is stored once and only fo
     assert.equal(response.status, 204, await response.text());
 
     const offsets = [100, 99, 98, ...Array.from({ length: 40 }, (_, index) => 43 - index), 1];
-    assert.equal(verification?.thread.post.replies, 100);
+    assert.deepEqual(
+      [verification?.thread.post.replies, verification?.thread.leftOut],
+      [0, value.replies.length - offsets.length],
+    );
     assert.deepEqual(
       verification?.thread.replies.map(({ id }) => id),
       offsets.map((offset) => String(BigInt(task.statusId) + BigInt(offset))),
@@ -102,13 +105,9 @@ describe("an X link answer with the task's credential is stored once and only fo
   it("keeps a Digest the owner supplied with the link when the answer holds none", async () => {
     const task = await sentIntake(instance);
     const picked = String(BigInt(task.statusId) + 99n);
-    const supplied = JSON.stringify({ ...digestOf(), keptComments: [picked] });
+    const supplied = { ...digestOf(), keptComments: [picked] };
 
-    instance.database.exec(
-      "update items set pending_digest = ? where id = ?",
-      supplied,
-      task.itemId,
-    );
+    await supplyDigest(instance, task.itemId, supplied);
 
     const answer = await intakeTo(instance, task, {
       content: JSON.stringify(largeThreadOf(task.statusId)),
@@ -116,7 +115,8 @@ describe("an X link answer with the task's credential is stored once and only fo
 
     assert.equal(answer.status, 204);
     const verification = verificationRow(instance, task.itemId);
-    assert.equal(verification?.digest, supplied);
+    assert.ok(verification !== undefined);
+    assert.deepEqual(JSON.parse(verification.digest ?? "null"), supplied);
     assert.ok(verification.thread.replies.some(({ id }) => id === picked));
   });
 

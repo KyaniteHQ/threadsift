@@ -5,13 +5,7 @@ import { appliedThrough, killedMidMigration } from "./upgrade-rehearsal-apply.ts
 import type { Prefixes } from "./upgrade-rehearsal-apply.ts";
 import { integrityFindings, ledgerRows, schemaOf } from "./upgrade-rehearsal-checks.ts";
 import type { Finding } from "./upgrade-rehearsal-checks.ts";
-import {
-  EXACT,
-  contentFindings,
-  counterFindings,
-  identitySkips,
-} from "./upgrade-rehearsal-compare.ts";
-import type { Skips } from "./upgrade-rehearsal-compare.ts";
+import { contentFindings, counterFindings, identitySkips } from "./upgrade-rehearsal-compare.ts";
 import { checked } from "./upgrade-rehearsal-journal.ts";
 import type { Context } from "./upgrade-rehearsal-journal.ts";
 import {
@@ -20,6 +14,8 @@ import {
   runInTransaction,
 } from "./upgrade-rehearsal-lab.ts";
 import type { Lab } from "./upgrade-rehearsal-lab.ts";
+import { EXACT } from "./upgrade-rehearsal-lists.ts";
+import type { Skips } from "./upgrade-rehearsal-lists.ts";
 
 export interface Walk {
   readonly lab: Lab;

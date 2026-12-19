@@ -69,7 +69,7 @@ describe("a thread is shown only as far as every post of it was judged", () => {
     );
   });
 
-  it("drops a rejected reply, counts it, moves its replies to the nearest reply that stays and raises the reported count", () => {
+  it("drops a rejected reply, counts it, moves its replies to the nearest reply that stays and records it as left out", () => {
     const progress = progressOf(CHAIN, {
       [ROOT]: "verified",
       [FIRST]: "verified",
@@ -87,7 +87,35 @@ describe("a thread is shown only as far as every post of it was judged", () => {
       [ROOT, FIRST],
     );
     assert.equal(progress.dropped, 1);
-    assert.equal(progress.thread.post.replies, 3);
+    assert.deepEqual([progress.thread.post.replies, progress.thread.leftOut], [3, 1]);
+  });
+
+  it("keeps the reply count X reports when it is below the replies held, and records every reply left out beside it", () => {
+    const reported = thread(CHAIN.replies, 2);
+    const progress = progressOf(reported, {
+      [ROOT]: "verified",
+      [FIRST]: "verified",
+      [SECOND]: "rejected",
+      [THIRD]: "rejected",
+    });
+
+    assert.equal(progress.kind, "ready");
+
+    if (progress.kind !== "ready") return;
+
+    assert.deepEqual(
+      [progress.thread.post.replies, progress.thread.leftOut, progress.authorParts],
+      [2, 2, 0],
+    );
+  });
+
+  it("adds the replies it drops to those that the ranking already left out", () => {
+    const progress = progressOf(
+      { ...CHAIN, leftOut: 5 },
+      { [ROOT]: "verified", [FIRST]: "verified", [SECOND]: "rejected", [THIRD]: "verified" },
+    );
+
+    assert.equal(progress.kind === "ready" ? progress.thread.leftOut : null, 6);
   });
 
   it("moves a reply to the post when every reply above it was dropped, and does not count a tail of a dropped reply", () => {
@@ -108,7 +136,7 @@ describe("a thread is shown only as far as every post of it was judged", () => {
 
   it("cuts a post of 999,999 bytes whose follow-up hangs under a rejected follow-up with a moved parent, and ends its text with the line that says so", () => {
     const author = "fieldnotes_ana";
-    const first = { ...reply(FIRST, ROOT), author, repairedParent: true };
+    const first = { ...reply(FIRST, ROOT), author };
     const second = { ...reply(SECOND, FIRST), author };
     const long = { ...thread([first, second]).post, text: "a".repeat(999_999) };
 
@@ -120,7 +148,10 @@ describe("a thread is shown only as far as every post of it was judged", () => {
     assert.ok(progress.kind === "ready");
     assert.ok(utf8Length(progress.thread.post.text) <= INLINE_TEXT_BYTES);
     assert.ok(progress.thread.post.text.endsWith("were not saved."));
-    assert.equal(progress.followUps, 0);
+    assert.deepEqual(
+      progress.posts.filter(({ role }) => role === "follow-up"),
+      [],
+    );
   });
 
   it("refuses the thread once the post is rejected, without waiting for the replies", () => {
@@ -183,7 +214,10 @@ describe("a verification job plans as many posts as 40 requests allow", () => {
       [THIRD]: "verified",
     });
     assert.ok(progress.kind === "ready");
-    assert.equal(progress.followUps, 0);
+    assert.deepEqual(
+      progress.posts.filter(({ role }) => role === "follow-up"),
+      [],
+    );
     assert.deepEqual(idsOf(progress.thread), [SECOND, THIRD]);
   });
 

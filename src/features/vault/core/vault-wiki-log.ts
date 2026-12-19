@@ -7,6 +7,7 @@ import { VAULT_TEXT } from "../../../core/contract/vault-text.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { plainMarkdown } from "../../../core/kernel/markdown-escape.ts";
 import { logMonthName, logMonthRange } from "../../../core/kernel/vault-log-month.ts";
+import type { LogMonth } from "../../../core/kernel/vault-log-month.ts";
 import { readLogEntries } from "../../wiki/core/log-page.ts";
 import { WIKI_PAGE_ROWS, linesOf, wikiLink } from "./vault-markdown.ts";
 
@@ -24,15 +25,15 @@ function entryParts(entry: Readonly<LogEntry>): ReadonlyArray<string | number> {
 }
 
 export async function* logLines(
-  months: () => Promise<ReadonlyArray<number>>,
+  months: () => Promise<ReadonlyArray<LogMonth>>,
 ): AsyncGenerator<string> {
   yield `# ${VAULT_TEXT.logHeading}\n\n`;
-  for (const subjectId of (await months()).toSorted((first, second) => second - first)) {
-    yield `- ${wikiLink({ kind: "log-month", subjectId }, logMonthName(subjectId))}\n`;
+  for (const month of (await months()).toSorted((first, second) => second - first)) {
+    yield `- ${wikiLink({ kind: "log-month", month }, logMonthName(month))}\n`;
   }
 }
 
-async function monthEntries(db: Database, cursor: number | null, month: number) {
+async function monthEntries(db: Database, cursor: number | null, month: LogMonth) {
   try {
     return await readLogEntries(db, cursor, WIKI_PAGE_ROWS, logMonthRange(month));
   } catch (error) {
@@ -41,7 +42,7 @@ async function monthEntries(db: Database, cursor: number | null, month: number) 
   }
 }
 
-export function logMonthLines(db: Database, month: number): AsyncGenerator<string> {
+export function logMonthLines(db: Database, month: LogMonth): AsyncGenerator<string> {
   return linesOf(
     (cursor: number | null) => monthEntries(db, cursor, month),
     (entry) =>

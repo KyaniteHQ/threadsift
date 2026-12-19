@@ -9,7 +9,13 @@ import { jobAfterAttempts, jobRow, dueNow } from "./job-fixtures.ts";
 import { paste, saveProvider, until } from "./library-fixtures.ts";
 import { entryCount } from "./log-fixtures.ts";
 import { pairsOf, seedPair } from "./related-fixtures.ts";
-import { firstPickTask, pickJobs, pickTasks } from "./related-pick-fixtures.ts";
+import {
+  firstPickTask,
+  pickJobs,
+  pickTasks,
+  withdrawnThenPastedWithoutDelete,
+  xItemWithOpenPick,
+} from "./related-pick-fixtures.ts";
 
 function openPicks(instance: Instance, itemId: number): number {
   return pickJobs(instance, itemId).filter(({ state }) => state !== "done").length;
@@ -125,7 +131,7 @@ describe("a failed pick leaves the earlier set and the Item untouched and record
         id,
       );
 
-    instance.database.exec("update items set digest_failure = 'gave-up' where id = ?", id);
+    instance.database.exec("update items set digest_marker = 'gave-up' where id = ?", id);
     assert.equal((await instance.send("POST", `/api/items/${String(id)}/digest`)).status, 200);
     dueNow(instance, job.id);
     await runJob(instance.core, job.id);
@@ -189,5 +195,28 @@ describe("an Item with no word match or Topic neighbour gets an empty set and ma
     assert.deepEqual(pickTasks(instance, noTerm), []);
     assert.deepEqual(pickTasks(instance, noCandidate), []);
     assert.equal(entryCount(instance, "related"), 0);
+  });
+});
+
+describe("the Daily check closes the open pick of an Item whose X post it removes", () => {
+  let instance: Instance;
+
+  before(async () => {
+    instance = await Instance.start({ secretKey: SECRET_KEY });
+    await instance.setUp();
+  });
+
+  after(() => instance.close());
+
+  it("leaves no open pick job, so a token without the delete scope can save the Item's content again", async () => {
+    const statusId = "1000000000000000702";
+    const itemId = await xItemWithOpenPick(instance, statusId);
+
+    assert.equal(openPicks(instance, itemId), 1);
+
+    const pasted = await withdrawnThenPastedWithoutDelete(instance, statusId);
+
+    assert.equal(pasted.status, 200, pasted.body);
+    assert.equal(openPicks(instance, itemId), 0);
   });
 });

@@ -11,6 +11,7 @@ import { AlertRegion, StatusRegion } from "./RetryRegions.tsx";
 import type { SideSlot } from "./side-column.ts";
 import type { Copy, DetailActions, DetailState } from "./use-item-detail.ts";
 import type { RetryOpened } from "./use-list-actions.ts";
+import { quoteLines } from "./x-quote-lines.ts";
 import { XAttributionScope } from "./XPostByline.tsx";
 
 function useSectionIds(): SectionIds {
@@ -69,6 +70,21 @@ export function ReaderNotices({
   );
 }
 
+type Detail = Extract<DetailState, { status: "ready" }>["detail"];
+
+function useXAttribution(
+  { id, source }: Readonly<Item>,
+  { xAttribution, postText, quoteChain }: Readonly<Detail>,
+) {
+  return useMemo(
+    () =>
+      source === "x"
+        ? { itemId: id, profiles: xAttribution, quotes: quoteLines(postText, quoteChain) }
+        : null,
+    [id, source, xAttribution, postText, quoteChain],
+  );
+}
+
 export function ReaderContent({
   item,
   state,
@@ -87,10 +103,7 @@ export function ReaderContent({
   now: number;
 }>) {
   const { detail } = state;
-  const attribution = useMemo(
-    () => (item.source === "x" ? { itemId: item.id, profiles: detail.xAttribution } : null),
-    [item.id, item.source, detail.xAttribution],
-  );
+  const attribution = useXAttribution(item, detail);
   const ids = useSectionIds();
 
   return (

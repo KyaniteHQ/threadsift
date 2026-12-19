@@ -3,7 +3,7 @@ import { alias } from "drizzle-orm/sqlite-core";
 
 import { WEEKLY_TASK } from "../../../core/contract/proposal-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { storedTaskIs } from "../../../core/kernel/digest-stored.ts";
+import { storedDigestIs } from "../../../core/kernel/digest-stored.ts";
 import { digests, items, itemsDisagreeProposals } from "../../../core/kernel/schema.ts";
 import { pairPinned } from "./disagreement-pins.ts";
 import { removedOpen, whereSubject } from "./proposal-lifecycle.ts";
@@ -20,7 +20,7 @@ export const secondDigest = alias(digests, "second_digest");
 function judged(sameTopic: boolean) {
   const together = sameTopic ? sql` and held_second.topic_id = held_first.topic_id` : sql``;
 
-  return sql`exists (select 1 from ${items} as held_first join ${items} as held_second on held_second.id = ${itemsDisagreeProposals.intoItemId}${together} where held_first.id = ${itemsDisagreeProposals.fromItemId} and ${storedTaskIs(itemsDisagreeProposals.fromItemId, itemsDisagreeProposals.fromDigest)} and ${storedTaskIs(itemsDisagreeProposals.intoItemId, itemsDisagreeProposals.intoDigest)})`;
+  return sql`exists (select 1 from ${items} as held_first join ${items} as held_second on held_second.id = ${itemsDisagreeProposals.intoItemId}${together} where held_first.id = ${itemsDisagreeProposals.fromItemId} and ${storedDigestIs(itemsDisagreeProposals.fromItemId, itemsDisagreeProposals.fromDigest)} and ${storedDigestIs(itemsDisagreeProposals.intoItemId, itemsDisagreeProposals.intoDigest)})`;
 }
 
 const pinned = pairPinned(itemsDisagreeProposals.fromItemId, itemsDisagreeProposals.intoItemId);

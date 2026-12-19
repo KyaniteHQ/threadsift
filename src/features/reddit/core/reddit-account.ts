@@ -27,6 +27,7 @@ import {
 } from "./reddit-account-states.ts";
 import type { AccountSession, AnswerOf } from "./reddit-account-states.ts";
 import { answerOf, redditSessionGet } from "./reddit-session.ts";
+import { archiveFillIsOn } from "./reddit-settings.ts";
 
 type AccountPorts = Pick<Ports, "db" | "secrets">;
 
@@ -55,14 +56,19 @@ function viewOf(
   secrets: AccountPorts["secrets"],
   row: Readonly<AccountRow> | null,
   session: string | null,
+  archiveFill: boolean,
 ): RedditAccountView {
-  const secretReady = secrets !== null;
+  const readPath = archiveFill ? "archive" : "link-only";
 
-  if (!secretReady) return { state: "missing", secretReady };
+  if (secrets === null) return { state: "no-sealing-key", readPath };
 
-  if (row === null) return { state: "none", secretReady };
+  if (row === null) return { state: "none", readPath };
 
-  return { state: session === null ? "unreadable" : row.state, secretReady };
+  if (session === null) return { state: "unreadable", readPath };
+
+  return row.state === "connected"
+    ? { state: "connected", readPath: "account" }
+    : { state: "expired", readPath };
 }
 
 export function openedSession(
@@ -78,9 +84,9 @@ export async function redditAccountState({
   db,
   secrets,
 }: Readonly<AccountPorts>): Promise<RedditAccountView> {
-  const row = await accountRow(db);
+  const [row, archiveFill] = await Promise.all([accountRow(db), archiveFillIsOn({ db })]);
 
-  return viewOf(secrets, row, await openedSession(secrets, row));
+  return viewOf(secrets, row, await openedSession(secrets, row), archiveFill);
 }
 
 export function savedAnswer(saved: Readonly<ConnectOutcome>):

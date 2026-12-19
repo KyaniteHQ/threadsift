@@ -104,7 +104,7 @@ async function captureItem(
   const task = StoredTask.safeParse(
     sqlite
       .prepare(
-        "select id, inputs from ai_tasks where item_id = ? and input_revision = ? and kind = 'digest' and executor <> 'caller' order by id desc limit 1",
+        "select id, inputs from ai_tasks where item_id = ? and input_revision = ? and kind = 'digest' order by id desc limit 1",
       )
       .get(itemId, generation),
   );

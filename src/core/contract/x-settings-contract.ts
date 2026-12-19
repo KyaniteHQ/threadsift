@@ -1,7 +1,8 @@
 import { z } from "zod";
 
 import { GROK_BOT_UNREADY } from "./grok-bot-contract.ts";
-import { X_API_TOKEN_STATES, X_READER_API } from "./x-api-contract.ts";
+import { SealedCredentialStateSchema } from "./sealed-credential.ts";
+import { X_READER_API } from "./x-api-contract.ts";
 
 export const X_READER_BOT = "grok-bot";
 
@@ -18,7 +19,7 @@ export type AutoReason = (typeof AUTO_REASONS)[number];
 export const XSettingsViewSchema = z.object({
   reader: z.enum(X_READER_CHOICES),
   bot: z.enum(X_BOT_STATES),
-  api: z.enum(X_API_TOKEN_STATES),
+  api: SealedCredentialStateSchema,
   auto: z.object({
     reader: z.enum([X_READER_BOT, X_READER_API]).nullable(),
     because: z.enum(AUTO_REASONS),

@@ -1,7 +1,5 @@
 import type { ReaderDigest } from "../../../core/contract/digest-schema.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { isReadableDigest, readStoredDigest } from "../../../core/kernel/digest-stored.ts";
-import { logFailure } from "../../../core/kernel/failure-log.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { sizedImagesOf } from "../../media/core/media-reads.ts";
 import { postTextOf } from "../../thread/core/post-text.ts";
@@ -15,24 +13,24 @@ type DetailResults =
     ? Shared
     : never;
 
+type StoredRow = Readonly<Pick<ReaderDigest, "summary" | "keyPoints">> & {
+  readonly commentsRead: number | null;
+};
+
 function readerDigest(
-  id: number,
-  stored: string | undefined,
+  stored: StoredRow | undefined,
   tagRows: ReadonlyArray<Readonly<{ name: string }>>,
 ): ReaderDigest | null {
   if (stored === undefined) return null;
 
-  const read = readStoredDigest(stored);
+  const { summary, keyPoints, commentsRead } = stored;
 
-  if (!isReadableDigest(read)) {
-    logFailure("item-digest-unreadable", { itemId: id }, read.cause);
-
-    return null;
-  }
-
-  const { summary, keyPoints, commentsRead } = read.digest;
-
-  return { summary, keyPoints, commentsRead, tags: tagRows.map((tag) => tag.name) };
+  return {
+    summary,
+    keyPoints,
+    ...(commentsRead === null ? null : { commentsRead }),
+    tags: tagRows.map((tag) => tag.name),
+  };
 }
 
 export async function readDetail<Extra extends ReadonlyArray<unknown>>(
@@ -56,25 +54,25 @@ export async function readDetail<Extra extends ReadonlyArray<unknown>>(
 
   if (row === undefined) return row;
 
-  const { revision, postTextKey, topicId: _topicId, ...columns } = row;
+  const { postRevision, postTextKey, topicId: _topicId, ...columns } = row;
   const postText = await postTextOf(files, id, { postText: columns.postText, postTextKey });
   const digest = { outcome: columns.digestOutcome, stored: stored !== undefined };
 
   return {
     row,
     extra,
-    keptNodes: () => keptNodesOf(threadRows, threadReport, revision, digest),
+    keptNodes: () => keptNodesOf(threadRows, threadReport, postRevision, digest),
     textLost: postText === null && postTextKey !== null,
     item: {
       ...columns,
       postText,
-      digest: readerDigest(id, stored?.digest, tagRows),
+      digest: readerDigest(stored, tagRows),
       repository: repository ?? null,
       images: sizedImagesOf(sizes),
-      comments: commentsOf(threadRows, threadReport, revision, digest),
+      comments: commentsOf(threadRows, threadReport, postRevision, digest),
       link: threadReport[0]?.link ?? null,
       highlights: highlightsViewOf(held, {
-        post: revision,
+        post: postRevision,
         comments: threadReport[0]?.generation ?? null,
       }),
       note: noteViewOf(note),

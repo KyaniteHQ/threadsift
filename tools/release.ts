@@ -17,7 +17,7 @@ import {
   compare,
   format,
   newest,
-  parseVersion,
+  parseTag,
   tagOf,
   versionDifferences,
 } from "./release-versions.ts";
@@ -87,9 +87,7 @@ function refuseVersion(version: Version, tags: ReadonlyArray<ReleaseTag>, app: V
 }
 
 function versionOfTag(tag: string): Version {
-  const version = tag.startsWith(TAG_PREFIX)
-    ? parseVersion(tag.slice(TAG_PREFIX.length))
-    : undefined;
+  const version = parseTag(tag);
   if (version === undefined) {
     throw new ReleaseError(
       `${JSON.stringify(tag)} is not a release tag: give v<X.Y.Z> or v<X.Y.Z>-rc.<N>`,

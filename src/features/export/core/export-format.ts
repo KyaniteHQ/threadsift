@@ -2,25 +2,17 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 
 import {
-  ATTEMPT_TABLES,
-  CATALOG_TABLES,
-  REPLACED_ATTEMPTS,
-  REPLACED_PAGES_MAX,
-  REPLACED_TASK_IDS,
-  REPLACED_TASK_PAGES_MAX,
-  TASK_ROLES,
-  WINNING_TABLES,
+  ChangeRecordsSchema,
+  EXPORT_CHANGE_PASSES,
 } from "../../../core/contract/export-contract.ts";
 import type { ExportTally } from "../../../core/contract/export-contract.ts";
 import { WholeCount } from "../../../core/contract/whole-count.ts";
-import { BACKUP_TABLES } from "../../../core/kernel/backup-tables.ts";
+import { BACKUP_TABLES, backupTable } from "../../../core/kernel/backup-tables.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { ZipDirectory } from "./zip-read.ts";
 import type { ZipFile } from "./zip.ts";
 
-const EXPORT_FORMAT = 1;
-
-const REPLACING_FORMAT = 2;
+const EXPORT_FORMAT = 3;
 
 const TEXT = new TextEncoder();
 
@@ -28,87 +20,32 @@ const RECORD_FOLDER = "records/";
 
 const MANIFEST_FILE = "threadsift.json";
 
-const AGAIN_FOLDER = "again/";
+const CHANGES_FOLDER = "changes/";
 
-const Id = z.number().int().positive();
-
-const BOTH_FORMATS = {
-  migration: z.string().nullable(),
-  tables: z
-    .record(
-      z.string(),
-      z.object({ files: z.array(z.string()).readonly(), rows: WholeCount }).readonly(),
-    )
-    .readonly(),
-  sequences: z.record(z.string(), WholeCount).readonly(),
-};
-
-const PAGE = { first: Id, last: Id, count: z.number().int().min(1) };
-
-const ReplacedSchema = z
+const TableEntrySchema = z
   .object({
-    items: WholeCount,
-    openItems: WholeCount,
-    digests: WholeCount,
-    records: z
-      .array(
-        z
-          .object({
-            folder: z.number().int().min(0).max(REPLACED_ATTEMPTS),
-            table: z.enum(WINNING_TABLES),
-            files: z.number().int().min(1),
-            rows: WholeCount,
-          })
-          .readonly(),
-      )
-      .max(CATALOG_TABLES.length + REPLACED_ATTEMPTS * ATTEMPT_TABLES.length)
-      .readonly(),
-    index: z.array(z.object(PAGE).readonly()).min(1).max(REPLACED_PAGES_MAX).readonly(),
-    tasks: z
-      .array(z.object({ ...PAGE, kept: WholeCount }).readonly())
-      .max(REPLACED_TASK_PAGES_MAX)
-      .readonly(),
+    files: z.array(z.string()).readonly(),
+    rows: WholeCount,
+    columns: z.array(z.string()).readonly(),
+    optional: z.array(z.string()).readonly(),
   })
   .readonly();
 
 export const ManifestSchema = z
-  .discriminatedUnion("format", [
-    z.object({
-      format: z.literal(EXPORT_FORMAT),
-      ...BOTH_FORMATS,
-      openItems: WholeCount.optional(),
-      recordsOpenWork: z.literal(true).optional(),
-    }),
-    z.object({
-      format: z.literal(REPLACING_FORMAT),
-      ...BOTH_FORMATS,
-      openItems: WholeCount,
-      recordsOpenWork: z.literal(true),
-      replaced: ReplacedSchema,
-    }),
-  ])
+  .object({
+    format: z.literal(EXPORT_FORMAT),
+    migration: z.string().nullable(),
+    tables: z.record(z.string(), TableEntrySchema).readonly(),
+    sequences: z.record(z.string(), WholeCount).readonly(),
+    openItems: WholeCount,
+    changes: z
+      .array(ChangeRecordsSchema)
+      .max(EXPORT_CHANGE_PASSES * Object.keys(BACKUP_TABLES).length)
+      .readonly(),
+  })
   .readonly();
 
 export type Manifest = z.infer<typeof ManifestSchema>;
-
-export type Replaced = z.infer<typeof ReplacedSchema>;
-
-export const IndexPageSchema = z
-  .array(z.tuple([Id, z.number().int().min(1).max(REPLACED_ATTEMPTS), WholeCount, WholeCount]))
-  .min(1)
-  .readonly();
-
-export const TaskPageSchema = z
-  .array(z.tuple([Id, Id, z.literal(TASK_ROLES)]))
-  .min(1)
-  .max(REPLACED_TASK_IDS)
-  .readonly();
-
-type WrittenManifest = Readonly<{ exportedAt: string; openItems: number; recordsOpenWork: true }> &
-  (
-    | Extract<Manifest, { format: typeof EXPORT_FORMAT }>
-    | Extract<Manifest, { format: typeof REPLACING_FORMAT }>
-  );
 
 function exportDay(createdAt: number): string {
   return new Date(createdAt).toISOString().slice(0, 10);
@@ -126,93 +63,90 @@ export function recordPath(table: string, number: number): string {
   return `${RECORD_FOLDER}${table}.${String(number)}.jsonl`;
 }
 
-export function againIndexPath(number: number): string {
-  return `${AGAIN_FOLDER}index.${String(number)}.json`;
+export function passFolder(pass: number): string {
+  return `${CHANGES_FOLDER}${String(pass)}/`;
 }
 
-export function againTasksPath(number: number): string {
-  return `${AGAIN_FOLDER}tasks.${String(number)}.json`;
-}
-
-export function attemptFolder(attempt: number): string {
-  return `${AGAIN_FOLDER}${String(attempt)}/`;
-}
-
-export function againRecordPath(folder: number, table: string, number: number): string {
-  return `${folder === 0 ? AGAIN_FOLDER : attemptFolder(folder)}${recordPath(table, number)}`;
-}
-
-export function isAgainName(directory: Readonly<ZipDirectory>, name: string): boolean {
-  return name.startsWith(`${directory.root}/${AGAIN_FOLDER}`);
-}
-
-const REPLACED_FILE =
-  /^again\/(?:(?<pages>index|tasks)\.(?<page>[1-9][0-9]*)\.json|(?:(?<folder>[1-9][0-9]*)\/)?records\/(?<table>[a-z_]+)\.(?<file>[1-9][0-9]*)\.jsonl)$/u;
-
-export function replacedFileCount({ records, index, tasks }: Readonly<Replaced>): number {
-  return records.reduce((count, { files }) => count + files, index.length + tasks.length);
+export function changeRecordPath(pass: number, table: string, number: number): string {
+  return `${passFolder(pass)}${recordPath(table, number)}`;
 }
 
 export interface NumberedRecordFile {
   readonly table: string;
-  readonly folder: number | null;
+  readonly pass: number | null;
   readonly number: number;
 }
 
-export function replacedRecordOf(
-  { records }: Readonly<Replaced>,
-  key: string,
-): NumberedRecordFile | null {
-  const groups = REPLACED_FILE.exec(key)?.groups;
-  const folder = Number(groups?.["folder"] ?? 0);
-  const number = Number(groups?.["file"]);
-  const table = groups?.["table"];
-  const listed = records.some(
-    (record) => record.folder === folder && record.table === table && number <= record.files,
-  );
-
-  return table === undefined || !listed ? null : { table, folder, number };
-}
-
-export function namesReplacedFile(replaced: Readonly<Replaced>, key: string): boolean {
-  const groups = REPLACED_FILE.exec(key)?.groups;
-
-  if (groups?.["pages"] === undefined) return replacedRecordOf(replaced, key) !== null;
-
-  return (
-    Number(groups["page"]) <= (groups["pages"] === "index" ? replaced.index : replaced.tasks).length
-  );
-}
-
-const RECORD_FILE = /^records\/(?<table>[a-z_]+)\.(?<file>[1-9][0-9]*)\.jsonl$/u;
+const RECORD_FILE =
+  /^(?:changes\/(?<pass>[1-9][0-9]*)\/)?records\/(?<table>[a-z_]+)\.(?<file>[1-9][0-9]*)\.jsonl$/u;
 
 export function recordFileOf(
-  { tables }: Readonly<Pick<Manifest, "tables">>,
+  { tables, changes }: Readonly<Pick<Manifest, "tables" | "changes">>,
   key: string,
 ): NumberedRecordFile | null {
   const groups = RECORD_FILE.exec(key)?.groups;
   const table = groups?.["table"];
   const number = Number(groups?.["file"]);
+  const pass = groups?.["pass"] === undefined ? null : Number(groups["pass"]);
 
-  return table === undefined || number > (tables[table]?.files.length ?? 0)
-    ? null
-    : { table, folder: null, number };
+  if (table === undefined) return null;
+
+  const files =
+    pass === null
+      ? (tables[table]?.files.length ?? 0)
+      : (changes.find((held) => held.pass === pass && held.table === table)?.files ?? 0);
+
+  return number > files ? null : { table, pass, number };
 }
 
-const ATTEMPT_FILE = /^again\/(?<attempt>[1-9][0-9]*)\/(?<key>items\/.+)$/u;
-
-export function attemptFileOf(key: string): { attempt: number; key: string } | null {
-  const groups = ATTEMPT_FILE.exec(key)?.groups;
-  const attempt = Number(groups?.["attempt"]);
-  const file = groups?.["key"];
-
-  return file === undefined || attempt > REPLACED_ATTEMPTS ? null : { attempt, key: file };
+export function changeRecordPaths({ changes }: Readonly<Pick<Manifest, "changes">>) {
+  return changes.flatMap(({ pass, table, files }) =>
+    Array.from({ length: files }, (_, at) => changeRecordPath(pass, table, at + 1)),
+  );
 }
+
+const CHANGED_FILE = /^changes\/(?<pass>[1-9][0-9]*)\/(?<key>items\/.+)$/u;
+
+export function storedFileOf(key: string): { readonly key: string; readonly pass: number } {
+  const groups = CHANGED_FILE.exec(key)?.groups;
+
+  return groups === undefined
+    ? { key, pass: 0 }
+    : { key: groups["key"] ?? key, pass: Number(groups["pass"]) };
+}
+
+const RECORD_NAME = /^(?:changes\/[1-9][0-9]*\/)?records\/(?<table>[^.]*)/u;
 
 export function recordTableOf(directory: Readonly<ZipDirectory>, name: string): string | null {
-  const prefix = `${directory.root}/${RECORD_FOLDER}`;
+  const prefix = `${directory.root}/`;
 
-  return name.startsWith(prefix) ? (name.slice(prefix.length).split(".")[0] ?? "") : null;
+  return name.startsWith(prefix)
+    ? (RECORD_NAME.exec(name.slice(prefix.length))?.groups?.["table"] ?? null)
+    : null;
+}
+
+type TableLayout = Pick<z.infer<typeof TableEntrySchema>, "columns" | "optional">;
+
+function layoutOf(table: string): TableLayout {
+  const { columns, optional = [] } = backupTable(table);
+
+  return { columns, optional };
+}
+
+function sameNames(held: ReadonlyArray<string>, built: ReadonlyArray<string>): boolean {
+  return held.length === built.length && built.every((name) => held.includes(name));
+}
+
+export function tableOfOtherBuild({ tables }: Readonly<Pick<Manifest, "tables">>): string | null {
+  const other = Object.entries(tables).find(([table, { columns, optional }]) => {
+    if (!Object.hasOwn(BACKUP_TABLES, table)) return false;
+
+    const built = layoutOf(table);
+
+    return !sameNames(columns, built.columns) || !sameNames(optional, built.optional);
+  });
+
+  return other?.[0] ?? null;
 }
 
 export async function appliedMigration(db: Database): Promise<string | null> {
@@ -225,12 +159,8 @@ export async function appliedMigration(db: Database): Promise<string | null> {
 
 export async function manifestFile(
   db: Database,
-  {
-    createdAt,
-    tally,
-    replaced,
-  }: Readonly<{ createdAt: number; tally: ExportTally; replaced: Replaced | null }>,
-): Promise<{ file: ZipFile; sequences: ReadonlyArray<number> }> {
+  { createdAt, tally }: Readonly<{ createdAt: number; tally: ExportTally }>,
+): Promise<ZipFile> {
   const counters = await db
     .select({ name: sql<string>`name`, seq: sql<number>`seq` })
     .from(sql`sqlite_sequence`)
@@ -245,28 +175,23 @@ export async function manifestFile(
       {
         files: Array.from({ length: counted.files }, (_, at) => recordPath(table, at + 1)),
         rows: counted.rows,
+        ...layoutOf(table),
       },
     ] as const;
   });
 
-  const shared = {
+  const manifest: Manifest & { readonly exportedAt: string } = {
+    format: EXPORT_FORMAT,
     exportedAt: new Date(createdAt).toISOString(),
     migration: await appliedMigration(db),
     tables: Object.fromEntries(tables),
     sequences: Object.fromEntries(sequences.map(({ name, seq }) => [name, seq] as const)),
     openItems: tally.openItems,
-    recordsOpenWork: true,
-  } as const;
-  const manifest: WrittenManifest =
-    replaced === null
-      ? { format: EXPORT_FORMAT, ...shared }
-      : { format: REPLACING_FORMAT, ...shared, replaced };
+    changes: tally.changes.records,
+  };
 
   return {
-    file: {
-      name: manifestName(exportRootName(createdAt)),
-      bytes: TEXT.encode(`${JSON.stringify(manifest, null, 2)}\n`),
-    },
-    sequences: sequences.map(({ seq }) => seq),
+    name: manifestName(exportRootName(createdAt)),
+    bytes: TEXT.encode(`${JSON.stringify(manifest, null, 2)}\n`),
   };
 }

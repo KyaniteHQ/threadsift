@@ -36,7 +36,7 @@ export type Content =
   | ({ readonly kind: "article" } & PageText)
   | ({ readonly kind: "page" } & PageText)
   | { readonly kind: "empty-page" }
-  | { readonly kind: "thread"; readonly thread: StoredThread; readonly archivedAt: number | null }
+  | { readonly kind: "thread"; readonly thread: StoredThread }
   | {
       readonly kind: "github-repo";
       readonly repository: Repository;
@@ -45,7 +45,7 @@ export type Content =
   | { readonly kind: "link" };
 
 export interface Found {
-  readonly title: string;
+  readonly title: string | null;
   readonly author: string | null;
   readonly community: string | null;
   readonly content: Content | null;

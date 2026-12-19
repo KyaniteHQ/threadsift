@@ -1,6 +1,6 @@
 import type { Context } from "hono";
 
-import { UNKNOWN_TOKEN } from "../core/contract/agent-token-contract.ts";
+import { UNKNOWN_TOKEN_REFUSAL } from "../core/contract/error-wire.ts";
 import type { PresentedToken } from "../features/access/core/bearer.ts";
 
 const NOT_BEARER = "Authorization header is not a bearer token";
@@ -23,6 +23,6 @@ export function refusedBearer(
   { kind }: Readonly<Exclude<PresentedToken, { readonly kind: "token" }>>,
 ): Response {
   return kind === "unknown"
-    ? c.json({ error: UNKNOWN_TOKEN }, 401, challengeOf("unknown"))
+    ? c.json(UNKNOWN_TOKEN_REFUSAL, 401, challengeOf("unknown"))
     : c.json({ error: NOT_BEARER }, 401, challengeOf("missing"));
 }

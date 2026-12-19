@@ -17,7 +17,7 @@ export function connectionOf(
 
   const { row, key } = opened;
 
-  if (key === null) return { kind: "unready", reason: "secret-missing" };
+  if (key === null) return { kind: "unready", reason: "unreadable" };
 
   if (!allowedGrokBotUrl(row.webhookUrl)) return { kind: "unready", reason: "refused" };
 
@@ -31,5 +31,13 @@ export async function grokBotConnection(ports: Readonly<GrokBotPorts>): Promise<
 export function unreadyAsProvider(
   reason: GrokBotUnreadyReason,
 ): "secret-missing" | "not-configured" {
-  return reason === "secret-missing" ? "secret-missing" : "not-configured";
+  return reason === "secret-missing" || reason === "unreadable"
+    ? "secret-missing"
+    : "not-configured";
+}
+
+export function unreadyAsSave(
+  reason: GrokBotUnreadyReason,
+): "secret-missing" | "unreadable" | "not-configured" {
+  return reason === "refused" ? "not-configured" : reason;
 }

@@ -156,6 +156,6 @@ export function usePostTextComponents(targetKey: string) {
   const attribution = useXQuotes(targetKey);
   return {
     components: attribution ? X_COMPONENTS : POST_TEXT_COMPONENTS,
-    profiles: attribution?.profiles,
+    quotes: attribution?.quotes,
   };
 }

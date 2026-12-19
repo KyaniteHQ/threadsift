@@ -14,6 +14,7 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { logFailure, report } from "../../../core/kernel/failure-log.ts";
 import { deleteMatching, removeUnder } from "../../../core/kernel/file-pages.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
+import { clearedLibraryChanges } from "../../../core/kernel/library-changes.ts";
 import { exportRuns } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 
@@ -78,6 +79,7 @@ export async function cleanExports(ports: Readonly<CleanupPorts>): Promise<void>
     .limit(EXPORT_CLEANUP_BATCH);
 
   await Promise.all(stale.map(({ id }) => removeExport(ports, id)));
+  await clearedLibraryChanges(ports.db);
 
   const removed = await deleteMatching(ports.files, EXPORT_FILES_ROOT, (keys) =>
     expiredKeys(ports.db, keys),

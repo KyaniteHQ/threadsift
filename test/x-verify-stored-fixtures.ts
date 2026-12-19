@@ -28,8 +28,35 @@ export function threadBy(statusId: string, author: string) {
   );
 }
 
+export function readTwice(statusId: string) {
+  const first = BigInt(statusId) + 1n;
+  const second = reply(first + 1n, first, { author: "someone", text: SECOND_FACT });
+
+  return {
+    withoutParent: thread([second], { id: statusId }),
+    whole: thread([reply(first, statusId, { author: "someone" }), second], { id: statusId }),
+  };
+}
+
+export const QUOTED_WORDS = "The quoted words, which X withdrew.";
+
+export function quoting(statusId: string, quoted: string) {
+  const read = thread([], { id: statusId });
+  const pasted = {
+    ...read,
+    post: {
+      ...read.post,
+      quoted: [{ id: quoted, author: "carol", text: QUOTED_WORDS, postedAt: null }],
+    },
+  };
+
+  return { content: JSON.stringify(pasted), value: XThreadSchema.parse(pasted) };
+}
+
 export const allJudged = (value: XThreadValue, verdicts: Judged = {}): Judged => ({
-  ...Object.fromEntries([value.post, ...value.replies].map(({ id }) => [id, "verified"] as const)),
+  ...Object.fromEntries(
+    [value.post, ...value.replies, ...value.post.quoted].map(({ id }) => [id, "verified"] as const),
+  ),
   ...startingJudged(value),
   ...verdicts,
 });
@@ -61,8 +88,10 @@ export async function storedForVerification(
     savedProgress(db, itemId, 0, judged, value),
   ]);
 
-  if (waiting) return;
+  if (!waiting) await verificationEnded(instance, itemId);
+}
 
+export async function verificationEnded(instance: Instance, itemId: number): Promise<void> {
   await enqueueItemJobs(instance.core, itemId);
   await until(
     `every x_verify job of Item ${String(itemId)} is done`,

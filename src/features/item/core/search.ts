@@ -6,11 +6,7 @@ import { alias } from "drizzle-orm/sqlite-core";
 import { codePointCount } from "../../../core/contract/code-points.ts";
 import { utf8Length } from "../../../core/contract/encoding.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import {
-  digestOn,
-  hasAheadDigest,
-  holdsTitleAndSummary,
-} from "../../../core/kernel/digest-stored.ts";
+import { digestOn, hasAheadDigest } from "../../../core/kernel/digest-stored.ts";
 import { digests, itemTags, items, searchParts } from "../../../core/kernel/schema.ts";
 import type { SearchPartKind } from "../../../core/kernel/search-tables.ts";
 import type { Repository } from "../../media/core/details.ts";
@@ -224,18 +220,18 @@ export function tagPartWrites(
 export function digestPartWrites(
   db: Database,
   scope: Readonly<SQLWrapper>,
-  { title, summary }: Readonly<{ title: string | null; summary: string | null }>,
+  digest: Readonly<{ title: string; summary: string }> | null,
   tagNames: ReadonlyArray<string>,
 ): ReadonlyArray<BatchItem<"sqlite">> {
-  const current = sql`exists (select 1 from ${digests} where ${digestOn("current")} and ${holdsTitleAndSummary()})`;
+  const current = sql`exists (select 1 from ${digests} where ${digestOn("current")})`;
 
   return [
     replacing(db, scope, PART_GROUPS.digest),
-    ...(title === null || summary === null
+    ...(digest === null
       ? []
       : [
-          ...writtenChunks(db, scope, "digest-title", title, current),
-          ...writtenChunks(db, scope, "summary", summary, current),
+          ...writtenChunks(db, scope, "digest-title", digest.title, current),
+          ...writtenChunks(db, scope, "summary", digest.summary, current),
         ]),
     ...(tagNames.length === 0
       ? []

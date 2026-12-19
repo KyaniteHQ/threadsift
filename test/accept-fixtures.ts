@@ -3,6 +3,7 @@ import { z } from "zod";
 import { LogPageSchema } from "../src/core/contract/log-contract.ts";
 import type { Instance } from "./instance.ts";
 import { seedProposal } from "./proposal-seed.ts";
+import type { SeedState } from "./proposal-seed.ts";
 
 const IdSchema = z.object({ id: z.number() });
 
@@ -25,7 +26,7 @@ export function tagNames(instance: Instance): ReadonlyArray<string> {
 export function propose(
   instance: Instance,
   [from, into]: readonly [string, string],
-  state = "open",
+  state: SeedState = "open",
 ): number {
   return seedProposal(
     instance,
@@ -37,23 +38,16 @@ export function propose(
 
 export function seedVolume(
   instance: Instance,
-  { tags, items, from }: Readonly<{ tags: ReadonlyArray<string>; items: number; from: number }>,
+  { items, from }: Readonly<{ items: number; from: number }>,
 ): void {
-  const names = JSON.stringify(tags);
-
   instance.database
     .exec(`with recursive n(i) as (select ${String(from)} union all select i + 1 from n where i < ${String(from + items - 1)})
      insert into items (id, source, kind, normalized_url, original_url, saved_at)
      select 100000 + i, 'other', 'link', 'https://example.com/volume/' || i, 'https://example.com/volume/' || i, i from n`);
-  instance.database
-    .exec(`with recursive n(i) as (select ${String(from)} union all select i + 1 from n where i < ${String(from + items - 1)})
-     insert into ai_tasks (id, kind, inputs, input_revision, executor, attempts, deadline, state, item_id)
-     select 100000 + i, 'digest', '{}', 0, 'caller', 1, 0, 'done', 100000 + i from n`);
   instance.database.exec(
     `with recursive n(i) as (select ${String(from)} union all select i + 1 from n where i < ${String(from + items - 1)})
-     insert into digests (item_id, digest, title, topic, task_id, generation, created_at)
-     select 100000 + i, json_object('title', 'Volume ' || i, 'topic', 'Volume', 'tags', json(?), 'summary', 'Short.', 'keyPoints', json_array('One point')), 'Volume ' || i, 'Volume', 100000 + i, 0, 1 from n`,
-    names,
+     insert into digests (id, item_id, title, summary, key_points, generation, created_at)
+     select 100000 + i, 100000 + i, 'Volume ' || i, 'Short.', json_array('One point'), 0, 1 from n`,
   );
 }
 
@@ -68,15 +62,15 @@ export function linkVolume(
   );
 }
 
-const DigestTagsSchema = z.object({ tags: z.string() });
+const ItemTagsSchema = z.object({ tags: z.string() });
 
 export const accept = (instance: Instance, id: number) =>
   instance.send("POST", `/api/proposals/${String(id)}/accept`);
 
-export const tagsOfDigest = (instance: Instance, itemId: number): string =>
+export const tagsOfItem = (instance: Instance, itemId: number): string =>
   instance.database.rows(
-    DigestTagsSchema,
-    "select json_extract(digest, '$.tags') as tags from digests where item_id = ?",
+    ItemTagsSchema,
+    "select json_group_array(tags.name order by item_tags.rowid) as tags from item_tags join tags on tags.id = item_tags.tag_id where item_tags.item_id = ?",
     itemId,
   )[0]?.tags ?? "";
 

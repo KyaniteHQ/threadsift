@@ -1,13 +1,16 @@
 import { z } from "zod";
 
-import type { IntakeJobKind, OwnedJobKind } from "../src/core/contract/job-contract.ts";
+import type { IntakeJobKind } from "../src/core/contract/job-contract.ts";
 import { SentTopicsSchema } from "../src/features/wiki/core/disagreement-task.ts";
 import { SentPairsSchema } from "../src/features/wiki/core/proposal-sent.ts";
+import type { BotJobKind } from "./bot-task-fixtures.ts";
 import { seedDigested, seedTopics } from "./disagreement-fixtures.ts";
 import type { Instance, Json } from "./instance.ts";
 import { REDDIT_THREAD, paste } from "./library-fixtures.ts";
 
-export type BotKindName = Exclude<OwnedJobKind, IntakeJobKind | "related_pick">;
+export { declinedPairs } from "./proposal-seed.ts";
+
+export type BotKindName = Exclude<BotJobKind, IntakeJobKind | "related_pick">;
 
 export interface KindCase {
   readonly kind: BotKindName;
@@ -40,6 +43,17 @@ function firstPair(context: string) {
   if (pair === undefined) throw new Error("no pair was sent");
 
   return { from: pair.low.id, into: pair.high.id, reason: PROPOSAL_REASON };
+}
+
+export const MERGE_RUNS = [
+  ["proposals", "tag-merge"],
+  ["topic_proposals", "topic-merge"],
+] as const;
+
+export function pairsSent(context: string): ReadonlyArray<readonly [number, number]> {
+  return SentPairsSchema.parse(JSON.parse(context))
+    .map(({ low, high }) => [low.id, high.id] as const)
+    .toSorted((first, second) => first[0] - second[0] || first[1] - second[1]);
 }
 
 function secondItemSent(context: string): number {
@@ -140,10 +154,7 @@ export const KIND_CASES: ReadonlyArray<KindCase> = [
       {
         name: "a new Digest of a sent Item",
         move: (instance) => {
-          instance.database.exec(
-            "insert into ai_tasks (id, kind, inputs, input_revision, executor, attempts, deadline, state, item_id) values (7000, 'digest', '{}', 0, 'caller', 1, 0, 'done', 102)",
-          );
-          instance.database.exec("update digests set task_id = 7000 where item_id = 102");
+          instance.database.exec("update digests set id = 7000 where item_id = 102");
         },
       },
       {

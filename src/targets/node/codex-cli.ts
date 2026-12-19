@@ -66,7 +66,7 @@ class CodexCli extends SlottedCli {
         ? RECOMMENDED
         : undefined;
 
-    const unset = this.modelChoice(this.recommendation?.model ?? "");
+    const unset = this.modelChoice(this.recommendation?.model ?? null);
 
     this.unset = { id: unset?.slug, efforts: unset?.levels };
   }
@@ -82,8 +82,8 @@ class CodexCli extends SlottedCli {
     return signInFrom(end, loginStatusOf);
   }
 
-  protected modelChoice(model: string) {
-    return model === ""
+  protected modelChoice(model: string | null) {
+    return model === null
       ? this.catalog.models.find((choice) => choice.visible)
       : this.catalog.models.find(({ slug }) => slug === model);
   }
@@ -155,7 +155,7 @@ class CodexCli extends SlottedCli {
 export async function codexCli(environment: Readonly<CodexEnvironment>, slots: Slots) {
   const binary = await findBinary(environment.path, BINARY);
 
-  if (binary === null) return null;
+  if (binary === null) return { provider: PROVIDERS.codex.id, reason: "binary-missing" } as const;
 
   const home = codexHomeOf(environment);
   const refused = await reserveCodexHome(home);
@@ -163,7 +163,7 @@ export async function codexCli(environment: Readonly<CodexEnvironment>, slots: S
   if (refused !== null) {
     report("codex-home-refused", { path: refused });
 
-    return null;
+    return { provider: PROVIDERS.codex.id, reason: "home-refused" } as const;
   }
 
   const installation = { binary, home };
@@ -172,7 +172,7 @@ export async function codexCli(environment: Readonly<CodexEnvironment>, slots: S
   if (catalog === null) {
     report("codex-catalog-refused", {});
 
-    return null;
+    return { provider: PROVIDERS.codex.id, reason: "catalog-refused" } as const;
   }
 
   return new CodexCli(installation, catalog, slots);

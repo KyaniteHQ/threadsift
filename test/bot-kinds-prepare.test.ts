@@ -4,10 +4,10 @@ import { after, before, describe, it } from "node:test";
 import { z } from "zod";
 
 import { executeClaimed } from "../src/core/compose/jobs.ts";
-import type { OwnedJobKind } from "../src/core/contract/job-contract.ts";
 import { KIND_CASES } from "./bot-kinds-cases.ts";
 import { botInstance, openJobOf, selectGrokBot } from "./bot-kinds-fixtures.ts";
 import { openJob, openJobOfKind, retireTasks } from "./bot-task-fixtures.ts";
+import type { BotJobKind } from "./bot-task-fixtures.ts";
 import { jobRow, taskRows } from "./bot-task-rows.ts";
 import type { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
@@ -16,7 +16,7 @@ import { thread } from "./x-thread-fixtures.ts";
 type Pasted = Omit<Parameters<typeof paste>[2], "url" | "content">;
 
 interface XApiCase {
-  readonly kind: OwnedJobKind;
+  readonly kind: BotJobKind;
   readonly items: ReadonlyArray<Pasted>;
   readonly sent: ReadonlyArray<string>;
 }
@@ -102,10 +102,10 @@ async function xItems(instance: Instance, pasted: ReadonlyArray<Pasted>): Promis
 }
 
 function markedXApi(instance: Instance): void {
-  instance.database.exec("update threads set x_api_read = 1");
+  instance.database.exec("update threads set x_api_read = 1 where source = 'x'");
 }
 
-async function ranJob(instance: Instance, kind: OwnedJobKind, itemId: number) {
+async function ranJob(instance: Instance, kind: BotJobKind, itemId: number) {
   const job =
     kind === "related_pick"
       ? await openJob(instance, itemId)

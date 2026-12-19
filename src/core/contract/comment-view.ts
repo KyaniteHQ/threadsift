@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { CommentNodeSchema } from "./comment-node.ts";
 import type { CommentNode } from "./comment-node.ts";
-import type { DigestOutcome } from "./item-contract.ts";
+import type { DigestOutcome, ThreadSource } from "./item-contract.ts";
 import type { COMMENT_KINDS } from "./reddit-contract.ts";
 import { WholeCount } from "./whole-count.ts";
 
@@ -58,6 +58,7 @@ export type { CommentNode };
 export type CommentsView = z.infer<typeof CommentsViewSchema>;
 
 export interface CommentRow {
+  readonly source: ThreadSource;
   readonly id: string;
   readonly parentId: string | null;
   readonly depth: number;
@@ -66,6 +67,7 @@ export interface CommentRow {
   readonly kept: boolean;
   readonly readable: boolean;
   readonly author: string | null;
+  readonly byAuthor: boolean;
   readonly body: string | null;
   readonly score: number | null;
   readonly postedAt: number | null;
@@ -139,16 +141,18 @@ function nodeOf(row: Readonly<CommentRow>): CommentNode {
     return { kind: "stub", id, parentId, depth, reason: row.eligible ? "not-kept" : "dropped" };
   }
 
-  return {
+  const reply = {
     kind: "comment",
     id,
     parentId,
     depth,
     author: row.author,
+    byAuthor: row.byAuthor,
     body: row.body ?? "",
-    score: row.score,
     postedAt: row.postedAt,
-  };
+  } as const;
+
+  return row.source === "x" ? { ...reply, likes: row.score } : { ...reply, points: row.score };
 }
 
 function visibleNodes(rows: ReadonlyArray<CommentRow>): Array<CommentNode> {

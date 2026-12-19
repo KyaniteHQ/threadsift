@@ -1,28 +1,53 @@
 import { z } from "zod";
 
-import { ITEM_SORTS } from "./item-contract.ts";
+import { DEFAULT_SORT, ITEM_SORTS } from "./item-contract.ts";
 
-const OFF_ON = z.enum(["off", "on"]);
+function setting<const Id extends string, const Kept extends "instance" | "browser">(
+  kept: Kept,
+  fallback: NoInfer<Id>,
+  options: readonly [Id, ...Array<Id>],
+) {
+  return { kept, default: fallback, options };
+}
 
-const instanceChoices = z.strictObject({
-  theme: z.enum(["light", "dark", "sepia", "system"]),
-  style: z.enum(["library", "broadsheet", "workbench"]),
-  font: z.enum(["library", "broadsheet", "workbench", "atkinson"]),
-  accent: z.enum(["moss", "rust", "cobalt", "teal", "iris"]),
-  density: z.enum(["compact", "comfortable"]),
-  images: z.enum(["on", "off"]),
-  width: z.enum(["medium", "narrow", "wide"]),
-  justify: OFF_ON,
-  hyphenation: OFF_ON,
-});
+export const LOOK_SETTINGS = {
+  theme: setting("instance", "light", ["light", "dark", "sepia", "system"]),
+  style: setting("instance", "library", ["library", "broadsheet", "workbench"]),
+  font: setting("instance", "library", ["library", "broadsheet", "workbench", "atkinson"]),
+  accent: setting("instance", "moss", ["cobalt", "rust", "moss", "iris", "teal"]),
+  density: setting("instance", "compact", ["compact", "comfortable"]),
+  images: setting("instance", "on", ["on", "off"]),
+  width: setting("instance", "medium", ["narrow", "medium", "wide"]),
+  justify: setting("instance", "off", ["off", "on"]),
+  hyphenation: setting("instance", "off", ["off", "on"]),
+  layout: setting("browser", "list", ["list", "grid"]),
+  sort: setting("browser", DEFAULT_SORT, ITEM_SORTS),
+  size: setting("browser", "medium", ["small", "medium", "large"]),
+} as const;
 
-const browserChoices = z.strictObject({
-  layout: z.enum(["list", "grid"]),
-  sort: z.enum(ITEM_SORTS),
-  size: z.enum(["medium", "small", "large"]),
-});
+type Declared = typeof LOOK_SETTINGS;
 
-export type LookSettings = z.infer<typeof instanceChoices> & z.infer<typeof browserChoices>;
+export type LookKey = keyof Declared;
+export type LookSettings = { readonly [Key in LookKey]: Declared[Key]["options"][number] };
+
+type SharedKey = {
+  [Key in LookKey]: Declared[Key]["kept"] extends "instance" ? Key : never;
+}[LookKey];
+
+const sharedChoices = {
+  theme: z.enum(LOOK_SETTINGS.theme.options),
+  style: z.enum(LOOK_SETTINGS.style.options),
+  font: z.enum(LOOK_SETTINGS.font.options),
+  accent: z.enum(LOOK_SETTINGS.accent.options),
+  density: z.enum(LOOK_SETTINGS.density.options),
+  images: z.enum(LOOK_SETTINGS.images.options),
+  width: z.enum(LOOK_SETTINGS.width.options),
+  justify: z.enum(LOOK_SETTINGS.justify.options),
+  hyphenation: z.enum(LOOK_SETTINGS.hyphenation.options),
+} satisfies { readonly [Key in SharedKey]: z.ZodType<LookSettings[Key]> };
+
+const instanceChoices = z.strictObject(sharedChoices);
+
 export const LookValuesSchema = instanceChoices.partial();
 export type LookValues = Readonly<Partial<z.infer<typeof instanceChoices>>>;
 export const LookRecord = z.record(z.string(), z.unknown());
@@ -42,9 +67,8 @@ export function storedLook(rows: Readonly<Pick<Map<string, string>, "get">>): Lo
     sharedKeys.flatMap((key) => {
       const stored = rows.get(key);
       if (stored === undefined) return [];
-      const choices = instanceChoices.shape[key];
-      const parsed = choices.safeParse(stored);
-      return [[key, parsed.success ? parsed.data : choices.options[0]] as const];
+      const parsed = instanceChoices.shape[key].safeParse(stored);
+      return [[key, parsed.success ? parsed.data : LOOK_SETTINGS[key].default] as const];
     }),
   );
 }

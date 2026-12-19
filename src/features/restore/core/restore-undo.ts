@@ -4,7 +4,6 @@ import { FILE_LIST_LIMIT, ITEM_FILES_ROOT } from "../../../core/contract/file-ke
 import { RESTORE_UNIT_LINES, UndoCursorSchema } from "../../../core/contract/restore-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { wroteNothing } from "../../../core/kernel/restore-hold.ts";
 import type { RestoreRow } from "../../../core/kernel/schema.ts";
 import { RESTORE_ORDER, tableSpec } from "./restore-registry.ts";
 import type { TableSpec } from "./restore-registry.ts";
@@ -50,7 +49,7 @@ export async function undoUnit(
   run: Readonly<RestoreRow>,
   fence: UnitFence,
 ): Promise<JobOutcome> {
-  if (wroteNothing(run)) return cancelledUnit(db, run);
+  if (!run.wrote) return cancelledUnit(db, run);
 
   const units = UndoCursorSchema.parse(JSON.parse(run.cursor)).units + 1;
   const stepped = steppedUnit(db, run, { cursor: JSON.stringify({ units }) });

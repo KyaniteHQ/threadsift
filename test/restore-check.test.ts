@@ -48,8 +48,6 @@ describe("the check refuses a zip it cannot trust before it writes a record", ()
       id,
       failure: code,
       holdsLibrary: false,
-      resumable: false,
-      cancelFailed: false,
     });
     await until(
       `the parts of Restore ${String(id)} are deleted`,

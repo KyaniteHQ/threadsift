@@ -10,25 +10,26 @@ import type {
 import type { Database } from "../../../core/kernel/database.ts";
 import { guardedBatch } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { SEALED_AS } from "../../../core/kernel/sealed-secret.ts";
+import { SEALED_AS, sealedCredentialState } from "../../../core/kernel/sealed-secret.ts";
 import type { Sealer } from "../../../core/kernel/sealed-secret.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
 import {
   mirrorFiles,
   mirrorNotes,
-  vaultDestination,
+  sameDestination,
+  savedVault,
   vaultSettings,
 } from "../../../core/kernel/vault-tables.ts";
 import { ITEM_NOTE_FORMAT } from "../../item/core/item-note.ts";
 import { VaultFailure, refusalReason } from "./vault-failure.ts";
 import { vaultGithub } from "./vault-github.ts";
-import { VAULT_CLOCK, vaultFolderIdleAt, vaultIdleAt } from "./vault-state.ts";
+import { VAULT_CLOCK, vaultFolderIdleAt } from "./vault-state.ts";
 
 type VaultPorts = Pick<Ports, "db" | "secrets" | "vaultFolder">;
 
-async function readTarget(db: Database) {
+async function readSaved(db: Database) {
   const [row] = await db.select().from(vaultSettings);
-  return row === undefined ? null : vaultDestination(row);
+  return row === undefined ? null : savedVault(row);
 }
 
 async function folderConflicts(db: Database) {
@@ -45,30 +46,28 @@ export async function readVaultSettings({
   secrets,
   vaultFolder,
 }: VaultPorts): Promise<VaultView> {
-  const target = await readTarget(db);
-  const secretReady = secrets !== null;
+  const saved = await readSaved(db);
   const folderAvailable = vaultFolder !== null;
-  if (target?.mode === "folder" && folderAvailable) {
+  const unsealed = secrets === null ? "no-sealing-key" : "none";
+  if (saved === null) return { mode: "none", folderAvailable, token: unsealed };
+  if (saved.mode === "folder") {
     return {
       mode: "folder",
-      folderAvailable: true,
-      folder: target.folder,
+      folderAvailable,
+      folder: saved.folder,
       conflicts: await folderConflicts(db),
-      secretReady,
+      token: unsealed,
     };
   }
 
-  const github = target?.mode === "github" ? target : null;
   const opened =
-    github === null ? null : await secrets?.open(github.sealedToken, SEALED_AS.vaultToken);
+    secrets === null ? null : await secrets.open(saved.sealedToken, SEALED_AS.vaultToken);
   return {
     mode: "github",
     folderAvailable,
-    repository: github?.repository ?? "",
-    branch: github?.branch ?? "main",
-    secretReady,
-    token:
-      github === null ? "none" : opened === null || opened === undefined ? "unreadable" : "saved",
+    repository: saved.repository,
+    branch: saved.branch,
+    token: sealedCredentialState(secrets, { opened: opened !== null }),
   };
 }
 
@@ -104,13 +103,8 @@ export async function saveVaultSettings(ports: VaultPorts, input: Readonly<Vault
   const target = await settingRow(ports, input);
   if ("kind" in target) return target;
   const row = { ...target, id: 1, wikiPending: false, itemNoteFormat: ITEM_NOTE_FORMAT };
-  const idle = target.mode === "folder" ? vaultIdleAt(VAULT_CLOCK) : folderIdle;
-  const changed = sql`exists (select 1 from ${vaultSettings}
-    where ${vaultSettings.mode} <> ${row.mode}
-      or ${vaultSettings.folder} is not ${row.folder}
-      or ${vaultSettings.repository} is not ${row.repository}
-      or ${vaultSettings.branch} is not ${row.branch})`;
-  const saved = await guardedBatch(db, idle, [
+  const changed = sql`exists (select 1 from ${vaultSettings} where not (${sameDestination(savedVault(target))}))`;
+  const saved = await guardedBatch(db, folderIdle, [
     db.delete(mirrorFiles).where(changed),
     db.update(mirrorNotes).set({ conflictPath: null }).where(changed),
     db
@@ -146,7 +140,7 @@ async function savedToken(
   secrets: Sealer,
   input: Readonly<Exclude<VaultVerifyInput, { mode: "folder" }>>,
 ) {
-  const saved = await readTarget(db);
+  const saved = await readSaved(db);
   if (
     saved?.mode !== "github" ||
     saved.repository !== input.repository ||

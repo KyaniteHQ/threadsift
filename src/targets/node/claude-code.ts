@@ -90,7 +90,7 @@ function taskArguments(
     "none",
     "--no-session-persistence",
     ...(effort === undefined ? [] : ["--effort", effort]),
-    ...(model === "" ? [] : [`--model=${model}`]),
+    ...(model === null ? [] : [`--model=${model}`]),
   ];
 }
 
@@ -119,7 +119,7 @@ class ClaudeCode extends SlottedCli {
     this.unset = { id: recommendation?.model, efforts };
   }
 
-  protected modelChoice(slug: string) {
+  protected modelChoice(slug: string | null) {
     return { slug, levels: EFFORTS } as const;
   }
 
@@ -220,7 +220,9 @@ async function effortsOf(binary: string) {
 export async function claudeCode(environment: Readonly<ClaudeEnvironment>, slots: Slots) {
   const binary = await findBinary(environment.path, BINARY);
 
-  if (binary === null) return null;
+  if (binary === null) {
+    return { provider: PROVIDERS["claude-code"].id, reason: "binary-missing" } as const;
+  }
 
   const recommendation = await readOrAssume(undefined, { event: VERSION_UNKNOWN, fields: {} }, () =>
     recommendationOf(binary),

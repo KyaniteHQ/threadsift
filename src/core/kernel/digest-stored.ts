@@ -2,84 +2,13 @@ import { and, eq, isNotNull, not, or, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { DigestFailure } from "../contract/digest-failure.ts";
-import { parseStoredDigest } from "../contract/digest-schema.ts";
 import type { DigestOutcome } from "../contract/item-contract.ts";
+import { TagNamesSchema } from "../contract/item-wire.ts";
 import { INTAKE_JOB_KINDS } from "../contract/job-contract.ts";
 import type { Database } from "./database.ts";
 import { hasDigestSource } from "./digest-source.ts";
 import { hasOpenJob, openJobsOfKinds } from "./job-rows.ts";
-import { digests, items, itemTags, topics } from "./schema.ts";
-import { among } from "./sql-expressions.ts";
-
-export interface DigestRead {
-  readonly id: number;
-  readonly task: number | null;
-  readonly tags: string | null;
-  readonly topic?: string;
-}
-
-type StoredDigestRead =
-  | { readonly kind: "readable"; readonly digest: ReturnType<typeof parseStoredDigest> }
-  | { readonly kind: "unreadable"; readonly cause: unknown };
-
-export function readStoredDigest(stored: string): StoredDigestRead {
-  try {
-    return { kind: "readable", digest: parseStoredDigest(stored) };
-  } catch (cause) {
-    return { kind: "unreadable", cause };
-  }
-}
-
-export function isReadableDigest(read: Readonly<StoredDigestRead>) {
-  return read.kind === "readable";
-}
-
-export function unreadableDigestIn(stored: string | null): string | null {
-  return stored !== null && !isReadableDigest(readStoredDigest(stored)) ? stored : null;
-}
-
-export function storedDigestRead(db: Database, itemId: number) {
-  return db.select({ digest: digests.digest }).from(digests).where(eq(digests.itemId, itemId));
-}
-
-export function unreadableDigestAmong(
-  rows: ReadonlyArray<Readonly<{ digest: string }>>,
-): string | null {
-  const [stored] = rows;
-
-  return stored === undefined || isReadableDigest(readStoredDigest(stored.digest))
-    ? null
-    : stored.digest;
-}
-
-function isJson(stored: Readonly<SQLWrapper>): SQL {
-  return sql`json_valid(${stored})`;
-}
-
-const STORED_IS_JSON = isJson(digests.digest);
-
-export function digestField(
-  field: "title" | "summary",
-  stored: Readonly<SQLWrapper>,
-): SQL<string | null> {
-  const path = sql.raw(`'$.${field}'`);
-
-  return sql<
-    string | null
-  >`case when ${isJson(stored)} and json_type(${stored}, ${path}) = 'text' then json_extract(${stored}, ${path}) end`;
-}
-
-export function listedSummary(stored: Readonly<SQLWrapper>): SQL<string> {
-  return sql<string>`coalesce(${digestField("summary", stored)}, '')`;
-}
-
-export function storedWithTopic(name: Readonly<SQLWrapper>): SQL {
-  return sql`case when ${STORED_IS_JSON} then json_set(${digests.digest}, '$.topic', ${name}) else ${digests.digest} end`;
-}
-
-export function holdsTitleAndSummary(): SQL {
-  return sql`(case when ${STORED_IS_JSON} then json_type(${digests.digest}, '$.title') = 'text' and json_type(${digests.digest}, '$.summary') = 'text' end) = 1`;
-}
+import { digests, items, itemTags, tags, topics } from "./schema.ts";
 
 export function hasDigest(itemId: number | SQLWrapper): SQL {
   return sql`exists (select 1 from ${digests} where ${digests.itemId} = ${itemId})`;
@@ -143,48 +72,38 @@ export function aheadDigestDeletes(
 }
 
 export function digestStillOwed(): SQL {
-  return or(not(hasCurrentDigest(items.id)), isNotNull(items.digestFailure)) ?? sql`0`;
+  return or(not(hasCurrentDigest(items.id)), isNotNull(items.digestMarker)) ?? sql`0`;
 }
 
-export function storedTaskIs(itemId: Readonly<SQLWrapper>, taskId: Readonly<SQLWrapper>): SQL {
-  return sql`${taskId} = (select ${digests.taskId} from ${digests} where ${digests.itemId} = ${itemId})`;
+export function storedDigestIs(itemId: Readonly<SQLWrapper>, digestId: Readonly<SQLWrapper>): SQL {
+  return sql`${digestId} = (select ${digests.id} from ${digests} where ${digests.itemId} = ${itemId})`;
 }
 
-export const storedTags = sql<
-  string | null
->`case when ${STORED_IS_JSON} then ${digests.digest} -> '$.tags' end`;
-
-function seenIs(stored: Readonly<SQLWrapper>, field: "task" | "tags" | "topic"): SQL {
-  return sql`(select ${stored} from ${digests} where ${digests.itemId} = json_extract(seen.value, '$.id')) is json_extract(seen.value, ${`$.${field}`})`;
+export function linkedTagIds(itemId: Readonly<SQLWrapper>): SQL<string> {
+  return sql<string>`(select coalesce(json_group_array(tag_id), '[]') from (select ${itemTags.tagId} as tag_id from ${itemTags} where ${itemTags.itemId} = ${itemId} order by ${itemTags.tagId}))`;
 }
 
-export function unchangedDigests(reads: ReadonlyArray<DigestRead>): SQL {
-  return sql`select json_extract(seen.value, '$.id') from json_each(${JSON.stringify(reads)}) as seen where ${seenIs(digests.taskId, "task")} and ${seenIs(storedTags, "tags")} and (json_type(seen.value, '$.topic') is null or ${seenIs(digests.topic, "topic")})`;
+export const ITEM_TAG_ORDER = sql`${itemTags}.rowid`;
+
+export function linkedTagNames(itemId: Readonly<SQLWrapper>) {
+  return sql<string>`(select json_group_array(${tags.name} order by ${ITEM_TAG_ORDER}) from ${itemTags} join ${tags} on ${tags.id} = ${itemTags.tagId} where ${itemTags.itemId} = ${itemId})`.mapWith(
+    (names: string) => TagNamesSchema.parse(JSON.parse(names)),
+  );
 }
 
-export function allStoredDigests(db: Database, itemIds: ReadonlyArray<number>) {
-  return db
-    .select({
-      itemId: digests.itemId,
-      digest: digests.digest,
-      taskId: digests.taskId,
-      tags: storedTags,
-      topic: digests.topic,
-    })
-    .from(digests)
-    .where(among(digests.itemId, itemIds));
-}
-
-export type StoredDigest = Awaited<ReturnType<typeof allStoredDigests>>[number];
-
-const DIGEST_ACTIVITY = sql`(case when exists ${openJobsOfKinds(INTAKE_JOB_KINDS)} then 'none' when exists ${hasOpenJob("digest")} then 'pending' else coalesce(${items.digestFailure}, 'none') end)`;
+const DIGEST_ACTIVITY = sql`(case when exists ${openJobsOfKinds(INTAKE_JOB_KINDS)} then 'none' when exists ${hasOpenJob("digest")} then 'pending' else coalesce(${items.digestMarker}, 'none') end)`;
 
 export const DIGEST_VIEW_COLUMNS = {
   digestTitle: sql<string | null>`${digests.title}`.as("digest_title"),
   digestTopic: sql<
     string | null
-  >`coalesce((select ${topics.name} from ${topics} where ${topics.id} = ${items.topicId}), ${digests.topic})`.as(
+  >`(select ${topics.name} from ${topics} where ${topics.id} = ${items.topicId})`.as(
     "digest_topic",
+  ),
+  digestTopicKey: sql<
+    string | null
+  >`(select ${topics.key} from ${topics} where ${topics.id} = ${items.topicId})`.as(
+    "digest_topic_key",
   ),
   digestOutcome:
     sql<DigestOutcome>`case when ${DIGEST_ACTIVITY} in ('none', 'pending') then ${DIGEST_ACTIVITY} else 'failed' end`.as(

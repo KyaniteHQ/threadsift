@@ -57,7 +57,7 @@ Anthropic, xAI and OpenRouter show an **Effort** list under **Model** when the P
 
 4. Open Settings, choose "Claude Code in this container" as the Provider, press **Save**, then press **Verify**.
 
-Installing, updating or removing Claude Code needs a restart. [Claude Code's model configuration](https://code.claude.com/docs/en/model-config#model-aliases) gives the minimum version for Sonnet 5.5.
+Installing, updating or removing Claude Code needs a restart. Until the Instance finds the `claude` program on its `PATH`, Settings lists Claude Code under "Not available on this instance" and says so. [Claude Code's model configuration](https://code.claude.com/docs/en/model-config#model-aliases) gives the minimum version for Sonnet 5.5.
 
 npm 12 skips the install script unless you allow it. On npm 12, run `podman exec -it <container> npm config set "allow-scripts=@anthropic-ai/claude-code" --location=user` first.
 
@@ -88,6 +88,8 @@ npm 12 skips the install script unless you allow it. On npm 12, run `podman exec
 Installing, updating or removing Codex needs a restart.
 
 ### When the app refuses Codex
+
+When the app cannot start Codex, Settings lists "Codex in this container" under "Not available on this instance" and gives the reason: the `codex` program is not on the `PATH`, its home folder holds content that the app keeps empty (the reservation described below), or `codex debug models --bundled` returned no usable model catalog. Fix the cause and restart the container.
 
 When Settings shows "This provider isn’t available on this instance. Choose another provider." for Codex, the log names the cause. The app refuses Codex when its configuration adds tools or instructions, from `/etc/codex`, an administrator requirement, or `/data/codex/config.toml`. It also refuses Codex when `AGENTS.md`, `AGENTS.override.md` or `skills` in `/data/codex` holds anything, because the app keeps them empty so Codex loads no instructions from them. Remove the extra configuration or content, or choose another Provider.
 

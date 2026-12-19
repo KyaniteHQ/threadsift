@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { DigestIdSchema } from "../src/core/contract/digest-schema.ts";
 import { disagreementTask } from "../src/features/wiki/core/disagreement-task.ts";
 import type { SentTopic } from "../src/features/wiki/core/disagreement-task.ts";
 
@@ -10,7 +11,7 @@ const topic = (id: number, items: number, summaryLength: number, first = id * 10
   members: `m${String(id)}`,
   items: Array.from({ length: items }, (_, at) => ({
     id: first + items - at,
-    digest: first + items - at,
+    digest: DigestIdSchema.parse(first + items - at),
     title: `Title ${String(first + items - at)}`,
     summary: "s".repeat(summaryLength),
   })),

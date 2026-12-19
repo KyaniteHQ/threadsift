@@ -2,8 +2,8 @@ import { eq } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import { markDigest } from "../../../core/kernel/digest-marker.ts";
-import { sameKeyedTags } from "../../../core/kernel/digest-tag-keys.ts";
 import { digests, items } from "../../../core/kernel/schema.ts";
+import { suppliedDropped } from "../../../core/kernel/supplied-digest.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
 import { replacedTextDigested } from "../../item/core/item-text-replaced.ts";
 import { commentPartWrites, digestPartWrites } from "../../item/core/search.ts";
@@ -18,34 +18,36 @@ interface KeptSelection {
 }
 
 interface DigestWriteInput {
-  readonly stored: Readonly<typeof digests.$inferSelect>;
+  readonly stored: Readonly<Omit<typeof digests.$inferInsert, "id">>;
   readonly entries: CatalogEntries;
   readonly kept: Readonly<KeptSelection>;
-  readonly text: Readonly<{ title: string; summary: string }>;
   readonly tagNames: ReadonlyArray<string>;
 }
 
-export async function digestWrites(
+export function digestWrites(
   db: Database,
-  { stored, entries, kept, text, tagNames }: Readonly<DigestWriteInput>,
+  { stored, entries, kept, tagNames }: Readonly<DigestWriteInput>,
 ) {
-  const { itemId, generation, title } = stored;
-
-  const keyedAlike = await sameKeyedTags(
-    db,
+  const { itemId, generation, title, summary } = stored;
+  const published = {
     itemId,
-    entries.tags.map(({ name }) => name),
-  );
+    generation,
+    title,
+    summary,
+    topicKey: entries.topic.key,
+    tagKeys: entries.tagKeys,
+  };
 
   return [
+    ...replacedTextDigested(db, published, Date.now()),
     ...publishedLinks(db, itemId, entries, title),
-    ...replacedTextDigested(db, stored, Date.now(), keyedAlike),
-    db.insert(digests).values(stored).onConflictDoUpdate({ target: digests.itemId, set: stored }),
+    db.delete(digests).where(eq(digests.itemId, itemId)),
+    db.insert(digests).values(stored),
     ...wikiAfterDigest(db, itemId),
     ...selectionWrites(db, { itemId, generation }, kept.ids),
-    ...digestPartWrites(db, eq(items.id, itemId), text, tagNames),
+    ...digestPartWrites(db, eq(items.id, itemId), { title, summary }, tagNames),
     ...commentPartWrites(db, eq(items.id, itemId), kept.bodies),
-    db.update(items).set({ pendingDigest: null }).where(eq(items.id, itemId)),
+    suppliedDropped(db, eq(items.id, itemId)),
     markDigest(db, itemId, null),
     ...STALE.itemChanged(db, eq(items.id, itemId)),
   ];

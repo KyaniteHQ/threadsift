@@ -1,9 +1,9 @@
-import { GITHUB_FILE_BYTES } from "../../../core/contract/vault-contract.ts";
 import { VaultNoteFailure } from "../../../core/contract/vault-note-failure.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
-import type { VaultSubject } from "../../../core/kernel/vault-tables.ts";
+import type { VaultSubject } from "../../../core/kernel/vault-subject.ts";
 import { vaultFileSize } from "../../../core/kernel/vault-target.ts";
 import type { VaultFile, VaultTarget } from "../../../core/kernel/vault-target.ts";
+import type { ItemFilePlan } from "../../item/core/item-files.ts";
 import { itemNote } from "../../item/core/item-note.ts";
 import { readAgainOnce, readPlannedItem } from "../../item/core/plan-source.ts";
 import { itemWikiSections } from "./vault-markdown.ts";
@@ -23,26 +23,18 @@ interface SubjectFiles {
   readonly oversized: ReadonlyArray<string>;
 }
 
-function withoutOversized(files: ReadonlyArray<VaultFile>) {
-  const oversized = files.filter((file) => vaultFileSize(file) > GITHUB_FILE_BYTES);
+function withoutOversized(limit: number | null, files: ReadonlyArray<VaultFile>) {
+  const oversized = limit === null ? [] : files.filter((file) => vaultFileSize(file) > limit);
   const omitted = new Set(oversized);
 
   return { kept: files.filter((file) => !omitted.has(file)), oversized };
 }
 
-async function itemFiles(reader: Reader, subjectId: number): Promise<SubjectFiles> {
-  reader.signal.throwIfAborted();
-  const source = await readAgainOnce(
-    () => readPlannedItem(reader.ports, subjectId),
-    (read) => read?.planned.kind === "missing",
-    reader.signal,
-  );
-  reader.signal.throwIfAborted();
-  if (source === null) return { files: [], oversized: [] };
-  const { read, planned } = source;
-  if (planned.kind !== "planned") throw new VaultNoteFailure("file-missing");
-  const { postText, stored, note } = planned.plan;
-  const assets = withoutOversized([
+function assetFiles({
+  postText,
+  stored,
+}: Readonly<Pick<ItemFilePlan, "postText" | "stored">>): ReadonlyArray<VaultFile> {
+  return [
     ...(postText === null
       ? []
       : [
@@ -58,14 +50,29 @@ async function itemFiles(reader: Reader, subjectId: number): Promise<SubjectFile
       key,
       size,
     })),
-  ]);
+  ];
+}
+
+async function itemFiles(reader: Reader, item: number): Promise<SubjectFiles> {
+  reader.signal.throwIfAborted();
+  const source = await readAgainOnce(
+    () => readPlannedItem(reader.ports, item),
+    (read) => read?.planned.kind === "missing",
+    reader.signal,
+  );
+  reader.signal.throwIfAborted();
+  if (source === null) return { files: [], oversized: [] };
+  const { read, planned } = source;
+  if (planned.kind !== "planned") throw new VaultNoteFailure("file-missing");
+  const { skipAbove } = reader.target;
+  const assets = withoutOversized(skipAbove, assetFiles(planned.plan));
   const omittedImages = assets.oversized.flatMap((file) =>
     file.kind === "binary" ? [file.key] : [],
   );
-  const text = itemNote(note, { links: itemWikiSections(read), omittedImages });
-  const page = withoutOversized([
+  const text = itemNote(planned.plan.note, { links: itemWikiSections(read), omittedImages });
+  const page = withoutOversized(skipAbove, [
     {
-      path: vaultNotePath({ kind: "item", subjectId }),
+      path: vaultNotePath({ kind: "item", item }),
       kind: "memory",
       bytes: TEXT.encode(text),
     },
@@ -77,19 +84,16 @@ async function itemFiles(reader: Reader, subjectId: number): Promise<SubjectFile
   };
 }
 
-export async function subjectFiles(
-  reader: Reader,
-  { kind, subjectId }: VaultSubject,
-): Promise<SubjectFiles> {
-  if (kind === "item") return itemFiles(reader, subjectId);
+export async function subjectFiles(reader: Reader, subject: VaultSubject): Promise<SubjectFiles> {
+  if (subject.kind === "item") return itemFiles(reader, subject.item);
 
   const content = await vaultWikiContent(
     reader.ports.db,
-    { kind, subjectId },
+    subject,
     reader.signal,
     reader.target.logMonths,
   );
-  const path = vaultNotePath({ kind, subjectId });
+  const path = vaultNotePath(subject);
 
   return {
     files: content.kind === "memory" ? [{ ...content, path }] : [],

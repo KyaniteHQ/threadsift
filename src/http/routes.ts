@@ -20,6 +20,7 @@ import { registerReadingProgressRoute } from "../features/item/http/reading-prog
 import { registerTodayRoute } from "../features/item/http/today-route.ts";
 import { registerFileRoutes } from "../features/media/http/file-routes.ts";
 import { registerBatchRoutes } from "../features/paste/http/batch-routes.ts";
+import { registerBookmarkWindowRoute } from "../features/paste/http/bookmark-window-route.ts";
 import { registerImportRoute } from "../features/paste/http/import-route.ts";
 import { registerSaveRoute } from "../features/paste/http/save-route.ts";
 import { registerShareRoutes } from "../features/paste/http/share-routes.ts";
@@ -51,6 +52,7 @@ export function registerRoutes(
     registerHighlightRoutes,
     registerNoteRoutes,
     registerBatchRoutes,
+    registerBookmarkWindowRoute,
     registerImportRoute,
     registerDeleteItemRoute,
     registerExportRoutes,

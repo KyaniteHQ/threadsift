@@ -1,18 +1,9 @@
-import { utf8Length } from "../../../core/contract/encoding.ts";
-import type { ExportFailure, ExportTally } from "../../../core/contract/export-contract.ts";
+import type { ExportFailure } from "../../../core/contract/export-contract.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
-import { ExportReplacementRefused } from "./export-end-slice.ts";
+import { ExportLibraryBusy } from "./export-changes.ts";
 import { ExportRecordRefused } from "./export-record-line.ts";
 
-const EXPORT_TALLY_BYTES = 1_900_000;
-
-export type Refused = Extract<ExportFailure, "record-refused" | "replacement-refused">;
-
-function refusedReplacement(exportId: number, itemId: number | null, reason: string): Refused {
-  report("export-replacement-refused", { exportId, itemId, reason });
-
-  return "replacement-refused";
-}
+export type Refused = Extract<ExportFailure, "record-refused" | "library-busy">;
 
 export async function refusing<Built>(
   exportId: number,
@@ -21,8 +12,10 @@ export async function refusing<Built>(
   try {
     return await build();
   } catch (error) {
-    if (error instanceof ExportReplacementRefused) {
-      return refusedReplacement(exportId, error.itemId, error.reason);
+    if (error instanceof ExportLibraryBusy) {
+      report("export-library-busy", { exportId });
+
+      return "library-busy";
     }
 
     if (!(error instanceof ExportRecordRefused)) throw error;
@@ -31,14 +24,4 @@ export async function refusing<Built>(
 
     return "record-refused";
   }
-}
-
-export function tallyFits(tally: Readonly<ExportTally>): boolean {
-  return utf8Length(JSON.stringify(tally)) <= EXPORT_TALLY_BYTES;
-}
-
-export function tallyRefused(exportId: number, tally: Readonly<ExportTally>): Refused | null {
-  if (tallyFits(tally)) return null;
-
-  return refusedReplacement(exportId, null, "tally");
 }

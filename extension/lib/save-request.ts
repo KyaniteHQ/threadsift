@@ -1,27 +1,15 @@
-import { z } from "zod";
-
-import { lacksScope } from "../../src/core/contract/agent-token-contract.ts";
-import { ErrorResponseSchema, BudgetRefusalSchema } from "../../src/core/contract/error-wire.ts";
+import { BudgetRefusalSchema } from "../../src/core/contract/error-wire.ts";
 import { SavedItemResponseSchema } from "../../src/core/contract/item-route-wire.ts";
-import { SaveRefusalSchema } from "../../src/core/contract/save-wire.ts";
 import type { SaveItemInput } from "../../src/core/contract/save-wire.ts";
 import { instanceAnswer, instanceRequest } from "./config.ts";
 import type { Config } from "./config.ts";
 import { logFailure } from "./log.ts";
 import type { Completeness, Fetched } from "./reddit-thread.ts";
+import { RefusalSchema, saveStateOfRefusal } from "./refusal.ts";
 import type { SaveState } from "./state.ts";
 import type { ThreadBody } from "./thread-body.ts";
 
 const SavedSchema = SavedItemResponseSchema.pick({ url: true });
-
-const UNKNOWN_STRING_IS_ABSENT = z.string().transform((): undefined => undefined);
-
-const TolerantRefusalSchema = SaveRefusalSchema.extend({
-  fetch: SaveRefusalSchema.shape.fetch.or(UNKNOWN_STRING_IS_ABSENT),
-  code: SaveRefusalSchema.shape.code.or(UNKNOWN_STRING_IS_ABSENT),
-});
-
-const BudgetSpentSchema = BudgetRefusalSchema.extend({ fetch: z.string().optional() });
 
 const SAVED_KIND = {
   whole: "saved",
@@ -32,11 +20,6 @@ const SAVED_KIND = {
 type PageBody = Readonly<Pick<SaveItemInput, "url"> & { page: NonNullable<SaveItemInput["page"]> }>;
 
 type Saving = Fetched<ThreadBody | PageBody>;
-
-function refusedState(refusal: Readonly<z.output<typeof TolerantRefusalSchema>> | null): SaveState {
-  if (refusal?.fetch === "refused") return { kind: "private-link" };
-  return { kind: refusal?.code ?? "failed" };
-}
 
 async function stateOf(
   response: Response,
@@ -61,24 +44,12 @@ async function stateOf(
       return { kind: SAVED_KIND[completeness], itemUrl };
     }
 
-    case 400:
-      return refusedState(await instanceAnswer(response, TolerantRefusalSchema));
-    case 401:
-      return { kind: "token-refused" };
-    case 403:
-      return (await instanceAnswer(response, ErrorResponseSchema))?.error === lacksScope("delete")
-        ? { kind: "delete-refused" }
-        : { kind: "scope-refused" };
-    case 409:
-      return { kind: "thread-kept" };
-    case 413:
-      return { kind: "too-large" };
     case 429:
-      return (await instanceAnswer(response, BudgetSpentSchema)) === null
+      return (await instanceAnswer(response, BudgetRefusalSchema)) === null
         ? { kind: "failed" }
         : { kind: "budget-spent" };
     default:
-      return { kind: "failed" };
+      return saveStateOfRefusal(response.status, await instanceAnswer(response, RefusalSchema));
   }
 }
 

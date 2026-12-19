@@ -22,6 +22,10 @@ _Avoid_: Model, backend, LLM
 The generated credential the owner saves to sign in to one Instance. Setup, reset and a change in Settings show a pending key once. The owner activates it from the reveal. The Instance keeps only its digest.
 _Avoid_: Secret key, Provider key, agent token
 
+**Demo visitor**:
+Anyone who reads an Instance that runs as a read-only demo, with no sign-in. The Instance answers a Demo visitor's reads with the public address of each Item and refuses every write. The web app leaves out the pages and controls that only the owner uses.
+_Avoid_: Guest, anonymous user, viewer
+
 ### Saving
 
 **Item**:
@@ -41,7 +45,7 @@ Adding many Items at once: the owner's X bookmarks, or a pasted or uploaded list
 _Avoid_: Bulk paste, sync, backfill
 
 **Daily budget**:
-The number of new Items one agent token may add in a UTC day; a link the library already holds does not count.
+The number of new Items one agent token may add in a UTC day. It counts the Items that token added that day and the library still holds, so deleting an Item frees its place. A link the library already holds does not count.
 _Avoid_: Quota, rate limit, allowance
 
 **Extension**:
@@ -49,11 +53,11 @@ The browser extension that saves the page in the owner's own tab, including a Re
 _Avoid_: Clipper, add-on, plugin
 
 **Short-link alias**:
-A short link's or Reddit share link's normalized address, kept with the Item it made or reached, and the address it resolved to, so that pasting it again, or Try again, reaches that Item and fetches it from a working address.
+A short link's or Reddit share link's normalized address, kept with the Item it made or reached, and the address it resolved to, so that pasting it again, or Try again, reaches that Item and fetches it from a working address. An Item keyed by a short link or a share link was saved as pasted, because the resolution failed or the short-link host answered with a page of its own; a Paste that resolves the link later gives an Item without fetched content the address the link reached.
 _Avoid_: Redirect, mapping
 
 **Link-only Item**:
-An Item stored with its link and, when the source gave them, its title, author and, for a Reddit link, community, and with no fetched content, such as a Reddit link saved without the Extension. A Reddit Item stops being Link-only when Arctic Shift or the connected Reddit account fills its thread. An X Item becomes Link-only when the Daily check removes its post, and then keeps no author or posted date.
+An Item stored with its link and, when the source gave them, its title, author and, for a Reddit link, community, and with no fetched content (no post text, no saved thread and no repository), such as a Reddit link saved without the Extension. A Reddit Item stops being Link-only when Arctic Shift or the connected Reddit account fills its thread. An X Item becomes Link-only when the Daily check removes its post, and then keeps no author or posted date.
 _Avoid_: Stub, placeholder, bookmark
 
 **Daily check**:
@@ -79,7 +83,7 @@ _Avoid_: Job, prompt, request, AI call
 ### Sorting
 
 **Topic**:
-The one broad subject of an Item, from a list the agent keeps and grows. An incoming name loses default-ignorable Unicode characters. Topics keep the first spelling of that name, and `catalogKey` defines their identity.
+The one broad subject of an Item, from a list the agent keeps and grows. An incoming name loses default-ignorable Unicode characters and unassigned code points. Topics keep the first spelling of that name, and `catalogKey` defines their identity.
 _Avoid_: Category, folder
 
 **Tag**:
@@ -109,8 +113,12 @@ One line of the Log: an `ingest` (an Item's first Digest), a `digest` (a later o
 _Avoid_: Event, Audit record
 
 **Proposal**:
-A change the agent suggests on the weekly Proposals page: merging two Tags, merging two Topics, removing a Highlight that is no longer found, writing again the overview of a Topic that leaves Items out, or two Items of one Topic whose Summaries disagree. The owner accepts or rejects a Proposal of every kind.
+A change the agent suggests on the weekly Proposals page: merging two Tags, merging two Topics, removing a Highlight that is no longer found, writing again the overview of a Topic that leaves Items out, or two Items of one Topic whose Summaries disagree. The owner accepts or rejects a Proposal of every kind, and the Instance keeps a decided Proposal as accepted or rejected.
 _Avoid_: Suggestion, lint, fix
+
+**Declined pair**:
+Two Tags, or two Topics, that a weekly check sent to the agent and the agent did not judge to be the same. The Instance keeps the pair so that no later check sends it again. It is no Proposal, and the owner never sees it.
+_Avoid_: Declined Proposal, rejected pair, verdict
 
 **Proposals page**:
 The page, at `/proposals`, that lists the open Proposals of the weekly check and the one being applied, each with the agent's reason, and lets the owner accept or reject each.
@@ -135,7 +143,7 @@ A comment the agent kept because it adds a fact, a fix, a working link or comman
 _Avoid_: Top comment, filtered comment
 
 **Context stub**:
-One line in a comment tree that stands in for comments not shown: a dropped parent or a parent missing from an X thread or a Reddit archive fill, so the replies under it still read correctly, or replies that were not saved. The second kind is a Reddit `more` stub, or the last line of an X thread whose post reports more replies than it holds, or no count; it says they were not saved.
+One line in a comment tree that stands in for comments not shown: a dropped parent or a parent missing from an X thread or a Reddit archive fill, so the replies under it still read correctly, or replies that were not saved. The second kind is a Reddit `more` stub, or the last line of an X thread whose post reports more replies than the thread and its Author thread hold, whose read left replies out, or whose post reports no count; it says they were not saved.
 _Avoid_: Placeholder, removed comment
 
 **Reader**:

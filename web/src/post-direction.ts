@@ -1,5 +1,6 @@
 import type { HastNode } from "../../src/core/contract/text-projection.ts";
-import type { XAttribution } from "../../src/core/contract/x-attribution.ts";
+import { quoteAt } from "./x-quote-lines.ts";
+import type { QuoteLines } from "./x-quote-lines.ts";
 
 const TEXT_BLOCK = /^(?:p|td|th|h[1-6])$/u;
 
@@ -8,12 +9,7 @@ interface DirectedNode {
   readonly text: string;
 }
 
-export function rehypeDirection(profiles?: XAttribution | null) {
-  const headers = new Set(
-    Object.values(profiles ?? {}).flatMap(
-      (profile) => profile.quotes?.map(({ line }) => line) ?? [],
-    ),
-  );
+export function rehypeDirection(quotes?: QuoteLines | null) {
   return (tree: Readonly<HastNode>): HastNode => {
     const form = document.createElement("form");
     const input = document.createElement("input");
@@ -26,7 +22,7 @@ export function rehypeDirection(profiles?: XAttribution | null) {
       if (!node.children) return { node, text: node.value ?? "" };
       const children = node.children.map(visit);
       const tag = node.tagName ?? "";
-      const header = tag === "p" && headers.has(node.position?.start.line ?? 0);
+      const header = tag === "p" && quoteAt(quotes, node) !== undefined;
       const text = header || tag === "pre" ? "" : children.map((child) => child.text).join("");
       let dir: string | undefined;
       if (tag === "blockquote" || tag === "li") {

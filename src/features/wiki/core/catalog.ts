@@ -164,7 +164,7 @@ function linkingDigest(db: Database, itemId: number, entries: CatalogEntries, ti
           .where(sql`1`),
       )
       .onConflictDoNothing(),
-    openingOverview(db, itemId),
+    openingOverview(db, nextTopic),
   ];
 }
 

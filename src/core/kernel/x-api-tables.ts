@@ -83,6 +83,7 @@ export const xChecks = sqliteTable(
     removed: integer("removed").notNull().default(0),
     refreshed: integer("refreshed").notNull().default(0),
     cursor: text("cursor"),
+    downloadedAt: integer("downloaded_at"),
     attempts: integer("attempts").notNull().default(0),
     reservedMicros: integer("reserved_micros").notNull().default(0),
     reservedDay: text("reserved_day"),
@@ -121,6 +122,10 @@ export const xChecks = sqliteTable(
     check(
       "x_checks_manual",
       sql`${table.trigger} = 'schedule' or (${table.jobId} is null and ${table.slice} = 'all' and ${table.reservedMicros} = 0)`,
+    ),
+    check(
+      "x_checks_trigger_columns",
+      sql`(${table.trigger} = 'manual' or ${table.cursor} is null) and (${table.trigger} = 'schedule' or ${table.downloadedAt} is null)`,
     ),
     check(
       "x_checks_counts",

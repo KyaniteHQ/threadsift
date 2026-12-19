@@ -26,6 +26,7 @@ import {
   stillAtShareLink,
   withEachExisting,
 } from "./short-link-fixtures.ts";
+import { supplyDigest } from "./supplied-digest-fixtures.ts";
 
 describe("a Paste of a stale alias writes nothing that another Paste or a Restore has made out of date", () => {
   let instance: Instance;
@@ -238,26 +239,32 @@ describe("a Paste of a stale alias writes nothing that another Paste or a Restor
     assert.equal(deleted.status, 204);
   };
 
-  const PendingSchema = z.object({ pending_digest: z.string().nullable() });
+  const SuppliedSchema = z.object({ id: z.number(), title: z.string() });
 
-  const pendingDigestOf = (id: number) =>
-    instance.database.rows(PendingSchema, "select pending_digest from items where id = ?", id);
+  const suppliedDigestOf = (id: number) =>
+    instance.database.rows(
+      SuppliedSchema,
+      "select id, title from supplied_digests where item_id = ?",
+      id,
+    );
 
   it("answers restoring and leaves the failed Item as it was when a Restore starts before a refreshing Paste of its short link writes", async () => {
     const short = "https://t.co/failedrestore";
     const first = await repasted(instance, short, TIMED_OUT);
 
     assert.ok(first !== null && first.created);
-    instance.database.exec(
-      "update items set pending_digest = ? where id = ?",
-      JSON.stringify({ title: "A Digest the failed Item kept" }),
-      first.item.id,
-    );
+    await supplyDigest(instance, first.item.id, {
+      title: "A Digest the failed Item kept",
+      topic: "Kept",
+      tags: [],
+      summary: "A summary.",
+      keyPoints: ["A point."],
+    });
 
     const stored = await instance.detail(first.item.id);
-    const pending = pendingDigestOf(first.item.id);
+    const supplied = suppliedDigestOf(first.item.id);
 
-    assert.notDeepEqual(pending, [{ pending_digest: null }]);
+    assert.equal(supplied.length, 1);
 
     const { answer, batches } = await beforeSecondBatch(instance, { hold: true }, () =>
       whileOpen(() => repasted(instance, short, FAILED)),
@@ -266,7 +273,7 @@ describe("a Paste of a stale alias writes nothing that another Paste or a Restor
     assert.equal(batches, 2);
     assert.deepEqual(answer, { kind: "restoring" });
     assert.deepEqual(await instance.detail(first.item.id), stored);
-    assert.deepEqual(pendingDigestOf(first.item.id), pending);
+    assert.deepEqual(suppliedDigestOf(first.item.id), supplied);
   });
 
   it("saves a new failed Item in the same Paste when the owner deletes the failed Item before a refreshing Paste of its short link writes", async () => {

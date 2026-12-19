@@ -2,7 +2,7 @@ import { createRoute } from "@hono/zod-openapi";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { Context } from "hono";
 
-import { ErrorResponseSchema } from "../../../core/contract/error-wire.ts";
+import { ErrorResponseSchema, TooLargeResponseSchema } from "../../../core/contract/error-wire.ts";
 import { byteSize } from "../../../core/contract/format.ts";
 import { AI_TASK_PATH, ERROR_TEXT_MAX } from "../../../core/contract/grok-bot-contract.ts";
 import { MAX_ROW_BYTES } from "../../../core/contract/limits.ts";
@@ -63,7 +63,7 @@ const resultRoute = createRoute({
       ErrorResponseSchema,
       "The task is not running, is past its deadline, or already holds an answer. Nothing changes. A repeated call lands here, so the bot treats 409 as done.",
     ),
-    413: jsonBody(ErrorResponseSchema, "Nothing changes."),
+    413: jsonBody(TooLargeResponseSchema, "Nothing changes."),
   },
 });
 
@@ -88,7 +88,7 @@ const intakeRoute = createRoute({
       ErrorResponseSchema,
       "The task is not running, is past its deadline, or already holds an answer, or the Item's content changed or its fetch job closed since the task was sent. Nothing is published. In the last case the task fails and its fetch job is due again. A repeated call lands here, so the bot treats 409 as done.",
     ),
-    413: jsonBody(ErrorResponseSchema, "Nothing changes."),
+    413: jsonBody(TooLargeResponseSchema, "Nothing changes."),
   },
 });
 

@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 
-import type { Item, ListItem } from "../../src/core/contract/item-wire.ts";
+import type { Item } from "../../src/core/contract/item-wire.ts";
 import { whereOf } from "../../src/core/contract/link-place.ts";
 import { handleOf } from "../../src/core/contract/reader-text.ts";
 import { countLabel } from "./reader-text.ts";
@@ -65,7 +65,7 @@ function strip(item: Readonly<Item>, reader: boolean, language: string | null): 
   };
 }
 
-export function rowStrip(item: Readonly<ListItem>): ReaderStrip {
+export function rowStrip(item: Readonly<Item>): ReaderStrip {
   return strip(item, false, item.language);
 }
 

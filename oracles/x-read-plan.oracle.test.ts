@@ -1228,14 +1228,11 @@ oracleProperty<History, Owed, Plan>({
     "src/features/x/core/x-replies-ranked.ts#keptIds",
     "src/features/x/core/x-replies-ranked.ts#rankedThread",
     "src/features/x/core/x-replies-ranked.ts#readApiThread",
-    "src/features/x/core/x-api-stored.ts#pendingDigestOf",
-    "src/features/x/core/x-api-stored.ts#pickedComments",
-    "src/features/x/core/x-api-publish.ts#pendingDigestIs",
+    "src/features/x/core/x-api-publish.ts#suppliedIs",
     "src/features/x/core/x-api-publish.ts#reselected",
     "src/features/x/core/x-stored-replies.ts#fewerXRepliesThanStored",
     "src/features/x/core/x-stored-replies.ts#holdsAtLeastStoredXReplies",
     "src/features/thread/core/thread-store.ts#repliesOf",
-    "src/features/thread/core/thread-store.ts#sameAuthor",
     "src/features/thread/core/thread-store.ts#repliesFromOthers",
     "src/features/thread/core/thread-store.ts#storedReplies",
     "src/features/thread/core/thread-store.ts#holdsAtLeastStored",
@@ -1249,7 +1246,7 @@ oracleProperty<History, Owed, Plan>({
       "For every read, if X fails or garbles an answer after the first post, or the limits end the read before the plan does, the Item's X note names the cause and the Item offers Try again; a read that ends complete shows no note. Every read, stopped or complete, stores the author's unbroken thread of the posts it took and the replies of other people that the cut keeps of the replies it took: at least 20 and at most 40, ranked by likes, with the author's answers to a kept reply. The cut keeps every reply that the caller's Digest names, with the reply it answers, and that Digest is the one pending when the read publishes. A refresh that took fewer comments than the Item stores, or fewer replies of other people than it stores, keeps the saved thread, with the note of the stop when it stopped and x-fewer-replies when it completed. A reply or an answer that holds 24,000 bytes of text is stored with the post and every other kept comment, with its whole text. An author who changes their handle between two reads is the same author.",
     authority:
       DECISION +
-      ": a read that stops early is never stored or shown as a complete read, and only the replies of other people count toward the 40. docs/architecture/fetchers.md, Replies kept: the 80% likes rule, raised to X_REPLIES_MIN and cut at X_REPLIES_KEPT_MAX, ranked by likes, then by replies, then the older first, over the replies of other people only, raised again until the replies of other people that the Item stored are all held, with the author's answers kept with the reply they answer and every reply a Digest names kept with the reply it answers. The saved thread's replies are told apart from the author's by the author the Item saved, and the read's by the author of the read. X's search takes at least 10 posts a page (OpenAPI max_results, minimum 10), and X bills each post and user it returns, so the read ends when the limits leave less.",
+      ": a read that stops early is never stored or shown as a complete read, and only the replies of other people count toward the 40. docs/architecture/fetchers.md, Replies kept: the 80% likes rule, raised to X_REPLIES_MIN and cut at X_REPLIES_KEPT_MAX, ranked by likes, then by replies, then the older first, over the replies of other people only, raised again until the replies of other people that the Item stored are all held, with the author's answers kept with the reply they answer and every reply a Digest names kept with the reply it answers. The saved thread's replies are told apart from the author's by the decision each stored reply kept, and the read's by the author of the read. X's search takes at least 10 posts a page (OpenAPI max_results, minimum 10), and X bills each post and user it returns, so the read ends when the limits leave less.",
     limits:
       "Only a failed or unreadable answer to a search, and the limits, end a read in these histories. A failed first lookup, and a quote lookup, are not generated. A reply has the first post as its parent, and an answer of the author has the reply it answers as its parent. A refresh that finds fewer replies is a conversation with half of the replies of other people. A refresh that answers the earliest replies gives 20 of them 10,000 likes and an answer of the author each. Only the first Paste of a history carries a Digest, and it names the first answer of the author. A history can have the first Paste carry a Digest that names another reply and a second Paste replace it with the one that names the answer while the first read publishes. A refresh can show the author under another handle.",
   },

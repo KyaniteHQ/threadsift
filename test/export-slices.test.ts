@@ -3,16 +3,16 @@ import { after, before, describe, it } from "node:test";
 
 import { readStoredZip } from "../smoke/zip-read.ts";
 import { ExportStatusSchema } from "../src/core/contract/export-contract.ts";
-import { BACKUP_TABLES } from "../src/core/kernel/backup-tables.ts";
+import { BACKUP_TABLES, backupTable } from "../src/core/kernel/backup-tables.ts";
 import {
-  assertKeptReplacement,
-  assertRefusedReplacements,
-  assertSupersededTask,
-  assertUntouchedByLateRunner,
-  exportRefreshedTwice,
-  exportRetitled,
+  assertBusyLibraryFails,
+  assertChangeBeforeLastCommit,
+  assertImagesStoredWhileExporting,
+  assertKeptWhileExporting,
+  assertMergedWhileExporting,
+  assertNoteWrittenAgain,
   instanceWithLongText,
-} from "./export-refresh-fixtures.ts";
+} from "./export-change-fixtures.ts";
 import {
   EXPORT_LIBRARY,
   downloadedZip,
@@ -28,7 +28,7 @@ import {
   sliceEntries,
 } from "./export-restore-fixtures.ts";
 import type { SavedLibrary } from "./export-restore-fixtures.ts";
-import { MIB, bytesOfKey, imagesOf, notesOf, postTextKey } from "./file-store-fixtures.ts";
+import { bytesOfKey, notesOf, postTextKey } from "./file-store-fixtures.ts";
 import { Instance } from "./instance.ts";
 import {
   assertSameBytes,
@@ -68,23 +68,22 @@ describe("an Export of a library too big for one slice is one complete zip", () 
     assert.ok(parts >= 3, `${String(parts)} slices`);
     const pieces = await exportPieces(instance, exportId);
 
-    assert.equal(pieces.parts.length, parts);
-    assert.equal(pieces.directories.length, parts);
+    assert.deepEqual([pieces.parts.length, pieces.directories.length], [parts, parts]);
     assert.equal(pieces.tails.length, 1);
   });
 
-  it("holds 40 Items in its first slice, at most 40 in every slice and, after its first entry, at most 8 MiB of entries", async () => {
+  it("holds 40 Items in its first slice, at most 40 in every slice and, after its first entry, at most 8 MiB of entries, and only the manifest in its last slice", async () => {
     const slices = await sliceEntries(instance, exportId, zip);
 
     assert.equal(slices.length, parts);
+    assert.deepEqual(slices.at(-1), [], "the last slice holds only the manifest");
 
-    for (const [at, slice] of slices.entries()) {
+    for (const [at, slice] of slices.slice(0, -1).entries()) {
       const items = new Set(slice.flatMap(({ name }) => /\/items\/(\d+)\//u.exec(name)?.[1] ?? []));
 
       assert.ok(items.size <= 40, `slice ${String(at + 1)} holds ${String(items.size)} Items`);
 
       if (at === 0) assert.equal(items.size, 40);
-
       assertWithinCap(slice, SLICE_BYTES, `slice ${String(at + 1)}`);
     }
   });
@@ -101,7 +100,6 @@ describe("an Export of a library too big for one slice is one complete zip", () 
     assertSameBytes(Buffer.concat(stored), zip, "the stored pieces in download order");
     assert.equal(status.state, "ready");
     assert.equal(status.zipBytes, zip.length);
-    assert.equal(status.changedAfter, 0);
 
     const answer = await instance.request(`/api/export/${String(exportId)}/download`);
 
@@ -128,9 +126,8 @@ describe("an Export of a library too big for one slice is one complete zip", () 
   it("lists every backup table with the row count of its record files, and the library's own counts", async () => {
     const entries = await entriesOf(zip);
     const manifest = manifestOf(entries);
-    assert.equal(manifest.format, 1);
-    assert.ok(!("replaced" in manifest));
-    assert.ok([...entries.keys()].every((name) => !name.startsWith(`${rootOf(entries)}again/`)));
+    assert.deepEqual([manifest.format, manifest.changes], [3, []]);
+    assert.ok([...entries.keys()].every((name) => !name.startsWith(`${rootOf(entries)}changes/`)));
     assert.equal(manifest.migration, instance.database.latestMigration());
     assert.equal(manifest.openItems, 0);
     assert.deepEqual(
@@ -138,7 +135,9 @@ describe("an Export of a library too big for one slice is one complete zip", () 
       Object.keys(BACKUP_TABLES).toSorted(),
     );
 
-    for (const [table, { files, rows: counted }] of Object.entries(manifest.tables)) {
+    for (const [table, { files, rows: counted, ...layout }] of Object.entries(manifest.tables)) {
+      const { columns, optional = [] } = backupTable(table);
+      assert.deepEqual(layout, { columns, optional }, `${table} names the columns of its records`);
       assert.ok(files.length > 0, `${table} has a record file, empty or not`);
       assert.equal(recordLines(entries, table).length, counted, `${table} rows`);
       assert.deepEqual(
@@ -265,34 +264,37 @@ describe("a slice ends where the next entry of an Item would pass 8 MiB", () => 
   });
 });
 
-describe("an Item changed between two slices of its own entries", () => {
+describe("a change made while an Export runs is in its zip, and a Restore brings it back", () => {
   let instance: Instance;
-  let itemId: number;
-  let otherId: number;
 
   before(async () => {
-    ({ instance, itemId, otherId } = await instanceWithLongText());
+    instance = await Instance.start();
+    await instance.setUp();
   });
 
   after(() => instance.close());
 
-  it("holds every image of the refreshed version when a slice wrote the note, the post text and the first old image", async (t) => {
-    const fresh = imagesOf(itemId, 901, 5, MIB);
-    const exported = await exportRefreshedTwice(t, instance, { itemId, otherId }, fresh);
-    const { entries } = exported;
-
-    for (const { key, bytes } of fresh.images) {
-      assertSameBytes(entryOf(entries, `${rootOf(entries)}${key}`), bytes, key);
-    }
-    await assertKeptReplacement(instance, exported, { itemId, otherId, fresh });
-    await assertUntouchedByLateRunner(instance, exported);
+  it("brings back a Highlight and a Note added after a slice read their tables", async (t) => {
+    await assertKeptWhileExporting(t, instance);
   });
 
-  it("holds one note of the Item when its title changes after a slice wrote the note", async (t) => {
-    const exported = await exportRetitled(t, instance, itemId);
+  it("brings back a Tag merge and a Topic merge accepted while it ran, with both Pins", async (t) => {
+    await assertMergedWhileExporting(t, instance);
+  });
 
-    assert.equal(notesOf(exported.entries, itemId).length, 1);
-    await assertSupersededTask(exported, itemId);
-    await assertRefusedReplacements(t, instance, { itemId, otherId });
+  it("writes the note of an Item again when its Digest title changes after a slice wrote the note", async (t) => {
+    await assertNoteWrittenAgain(t, instance);
+  });
+
+  it("reads the changes again when one commits after its last read, and logs none once it is ready", async (t) => {
+    await assertChangeBeforeLastCommit(t, instance);
+  });
+
+  it("fails with library-busy when the library still changes after 50 passes, and logs no change after that", async (t) => {
+    await assertBusyLibraryFails(t, instance);
+  });
+
+  it("holds every image an Item got after a slice wrote its files, and none of the rows they replaced", async (t) => {
+    await assertImagesStoredWhileExporting(t, instance);
   });
 });

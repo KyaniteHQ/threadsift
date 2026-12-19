@@ -66,7 +66,7 @@ async function publishCurrent(
     const remaining = await currentVaultNotes(input.ports.db, input.lease, pending);
     report("vault-write-stale", {
       generation: input.lease.generation,
-      kind: pending[0]?.kind ?? "none",
+      kind: pending[0]?.subject.kind ?? "none",
       remaining: remaining.length,
     });
     if (remaining.length > 0 && remaining.length < pending.length) {
@@ -91,9 +91,7 @@ async function drain(
   signal: AbortSignal,
 ): Promise<void> {
   const target = await openVaultTarget(ports, lease, signal);
-  if (lease.target.mode === "folder") {
-    await target.write({ files: [], current: () => currentVaultLease(ports.db, lease) });
-  }
+  await target.prepare(() => currentVaultLease(ports.db, lease));
   if (lease.scanPending || lease.wikiPending) {
     await seedVaultInventory(ports.db, lease, await target.subjects());
   }

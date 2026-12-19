@@ -5,11 +5,11 @@ import { z } from "zod";
 
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { paste, saveProvider, until } from "./library-fixtures.ts";
+import { seedDeclined } from "./proposal-seed.ts";
 import { proposeTopics, topicId } from "./topic-accept-fixtures.ts";
 
-describe("the Topic job's input and its owner Item", () => {
+describe("the Topic job's input", () => {
   let instance: Instance;
-  let owner: number;
 
   before(async () => {
     instance = await Instance.start({ secretKey: SECRET_KEY });
@@ -21,24 +21,27 @@ describe("the Topic job's input and its owner Item", () => {
     await paste(instance, "e", { title: "E", topic: "Puzzle" });
     await paste(instance, "f", { title: "F", topic: "Puzzle" });
     await paste(instance, "g", { title: "G", topic: "Puzzles" });
-    owner = await paste(instance, "h", { title: "H", topic: "Puzzles" });
+    await paste(instance, "h", { title: "H", topic: "Puzzles" });
     await saveProvider(instance);
   });
 
   after(() => instance.close());
 
-  it("sends the undecided pairs, most used first, and leaves out a Topic with no Item and both decided pairs", async () => {
+  it("sends the undecided pairs, most used first, leaves out a Topic with no Item and both decided pairs, and names no Item on its task", async () => {
     instance.database.exec("insert into topics (key, name) values ('game', 'Game')");
 
     proposeTopics(instance, ["ML", "Machine learning"], "rejected", "The same subject.");
-    proposeTopics(instance, ["machine-learning", "Machine learning"], "declined", null);
+    seedDeclined(instance, "topic-merge", [
+      topicId(instance, "machine-learning"),
+      topicId(instance, "Machine learning"),
+    ]);
     await instance.tick();
 
     const [task] = await until(
       "a topic_proposals task exists",
       () =>
         instance.database.rows(
-          z.object({ inputs: z.string(), item_id: z.number() }),
+          z.object({ inputs: z.string(), item_id: z.number().nullable() }),
           "select inputs, item_id from ai_tasks where kind = 'topic_proposals'",
         ),
       (found) => found.length > 0,
@@ -55,7 +58,7 @@ describe("the Topic job's input and its owner Item", () => {
       })
       .parse(JSON.parse(task?.inputs ?? ""));
 
-    assert.equal(task?.item_id, owner);
+    assert.equal(task?.item_id, null);
     assert.deepEqual(
       pairs.map((pair) => pair.map(({ id }) => id)),
       [

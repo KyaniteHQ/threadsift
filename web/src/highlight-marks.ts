@@ -4,9 +4,9 @@ import { unitIndexAt } from "../../src/core/contract/code-points.ts";
 import { isImageRouteOf } from "../../src/core/contract/file-keys.ts";
 import { TEXT, imageText, projectTree } from "../../src/core/contract/text-projection.ts";
 import type { HastNode, Piece } from "../../src/core/contract/text-projection.ts";
-import type { XAttribution } from "../../src/core/contract/x-attribution.ts";
 import { idsAttribute } from "./highlight-ids.ts";
 import { rehypeDirection } from "./post-direction.ts";
+import type { QuoteLines } from "./x-quote-lines.ts";
 
 export interface MarkSpan {
   readonly id: number;
@@ -170,9 +170,9 @@ function rehypeMarks({ spans, itemId }: Readonly<MarkOptions>) {
 export function markPlugins(
   spans: ReadonlyArray<MarkSpan>,
   itemId: number | null,
-  profiles?: XAttribution | null,
+  quotes?: QuoteLines | null,
 ): PluggableList {
-  const plugins: PluggableList = [[rehypeDirection, profiles]];
+  const plugins: PluggableList = [[rehypeDirection, quotes]];
   if (spans.length > 0) plugins.push([rehypeMarks, { spans, itemId }]);
   return plugins;
 }

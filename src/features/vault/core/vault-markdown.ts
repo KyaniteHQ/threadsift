@@ -3,7 +3,7 @@ import { citationId, overviewTokens } from "../../../core/contract/topic-overvie
 import type { Overview } from "../../../core/contract/topic-overview-contract.ts";
 import { VAULT_TEXT } from "../../../core/contract/vault-text.ts";
 import { joinNoteParts, plainMarkdown, yamlScalar } from "../../../core/kernel/markdown-escape.ts";
-import type { VaultSubject } from "../../../core/kernel/vault-tables.ts";
+import type { VaultSubject } from "../../../core/kernel/vault-subject.ts";
 import { vaultNotePath } from "./vault-paths.ts";
 
 export function wikiLink(subject: VaultSubject, label: string | null): string {
@@ -17,7 +17,7 @@ export function wikiLink(subject: VaultSubject, label: string | null): string {
 }
 
 export function itemWikiLink({ id, title }: Readonly<{ id: number; title: string | null }>) {
-  return wikiLink({ kind: "item", subjectId: id }, title);
+  return wikiLink({ kind: "item", item: id }, title);
 }
 
 interface ItemLinks {
@@ -35,7 +35,7 @@ export function itemWikiSections({ item, topicId }: ItemLinks) {
       : [
           `## ${VAULT_TEXT.topicHeading}`,
           "",
-          wikiLink({ kind: "topic", subjectId: topicId }, item.digestTopic),
+          wikiLink({ kind: "topic", topic: topicId }, item.digestTopic),
         ];
   const related =
     item.related.length === 0

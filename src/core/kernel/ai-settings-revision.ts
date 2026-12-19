@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { check, integer, sqliteTable } from "drizzle-orm/sqlite-core";
 
 import { selectById } from "./database.ts";
@@ -20,11 +20,4 @@ export const CURRENT_REVISION = sql<number>`(select ${aiSettingsRevision.revisio
 
 export function readRevision(db: Database) {
   return selectById(db.select({ revision: aiSettingsRevision.revision }), aiSettingsRevision, 1);
-}
-
-export function bumpedRevision(db: Database) {
-  return db
-    .update(aiSettingsRevision)
-    .set({ revision: sql`${aiSettingsRevision.revision} + 1` })
-    .where(eq(aiSettingsRevision.id, 1));
 }

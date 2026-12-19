@@ -2,7 +2,7 @@ import { useCallback, useContext, useEffect, useEffectEvent, useRef, useState } 
 import type { ChangeEvent, Dispatch, SetStateAction, SubmitEvent } from "react";
 
 import type { Item } from "../../src/core/contract/item-wire.ts";
-import type { SaveTarget } from "./api.ts";
+import type { ItemChange, SaveTarget } from "./api.ts";
 import { faceOf } from "./paste-card.ts";
 import type { Shown } from "./paste-card.ts";
 import { ShareContext } from "./share-handoff.ts";
@@ -13,12 +13,7 @@ import { useFocusOnMount, useGuard } from "./use-form.ts";
 import { useShownCard } from "./use-shown-card.ts";
 
 export type SaveOutcome =
-  | {
-      readonly kind: "item";
-      readonly itemId: number;
-      readonly known: boolean;
-      readonly refreshed: boolean;
-    }
+  | { readonly kind: "item"; readonly itemId: number; readonly change: ItemChange }
   | { readonly kind: "notice"; readonly notice: NoticeKey };
 
 export type Save = (target: SaveTarget) => Promise<SaveOutcome>;
@@ -70,10 +65,8 @@ function shownOf(
     ? {
         kind: "item",
         itemId: outcome.itemId,
-        known: outcome.known,
-        refreshed:
-          outcome.refreshed ||
-          (outcome.known && target.kind === "paste" && origin.kind !== "field"),
+        change:
+          outcome.change === "known" && origin.kind !== "field" ? "refreshed" : outcome.change,
         url,
         seq,
       }
@@ -119,7 +112,7 @@ function useSaveValue({ save, setValue, setShown, focusField, release, open }: S
         ),
       );
 
-      if (origin.kind === "field" && outcome.kind === "item" && outcome.known) {
+      if (origin.kind === "field" && outcome.kind === "item" && outcome.change !== "added") {
         open(outcome.itemId);
       } else if (origin.kind === "field" || origin.kind === "card") {
         focusField();

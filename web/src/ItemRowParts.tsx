@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 
 import type { ItemSort } from "../../src/core/contract/item-contract.ts";
-import type { ListItem } from "../../src/core/contract/item-wire.ts";
+import type { Item } from "../../src/core/contract/item-wire.ts";
 import { OwnerOnly } from "./database-context.ts";
 import { Icon } from "./Icon.tsx";
 import { InternalLink } from "./InternalLink.tsx";
@@ -42,9 +42,9 @@ function Failed({
   ids,
   tryAgain,
 }: Readonly<{
-  item: ListItem;
+  item: Item;
   ids: RowIds;
-  tryAgain: (item: ListItem) => void;
+  tryAgain: (item: Item) => void;
 }>) {
   const retry = useCallback(() => {
     tryAgain(item);
@@ -89,7 +89,7 @@ function TokenRefused() {
   );
 }
 
-function Waiting({ wait }: Readonly<{ wait: NonNullable<ListItem["wait"]> }>) {
+function Waiting({ wait }: Readonly<{ wait: NonNullable<Item["wait"]> }>) {
   return (
     <div className="it-fail">
       <p>
@@ -100,7 +100,7 @@ function Waiting({ wait }: Readonly<{ wait: NonNullable<ListItem["wait"]> }>) {
   );
 }
 
-function Pending({ item }: Readonly<{ item: ListItem }>) {
+function Pending({ item }: Readonly<{ item: Item }>) {
   return (
     <div className="it-fail it-pending" aria-hidden="true">
       <p>
@@ -135,11 +135,11 @@ function StatusLines({
   ids,
   tryAgain,
 }: Readonly<{
-  item: ListItem;
+  item: Item;
   sort: ItemSort;
   now: number;
   ids: RowIds;
-  tryAgain: (item: ListItem) => void;
+  tryAgain: (item: Item) => void;
 }>) {
   const byline = <Byline item={item} sort={sort} now={now} id={ids.byline} />;
 
@@ -181,11 +181,11 @@ function StatusLines({
 
 export function Status(
   props: Readonly<{
-    item: ListItem;
+    item: Item;
     sort: ItemSort;
     now: number;
     ids: RowIds;
-    tryAgain: (item: ListItem) => void;
+    tryAgain: (item: Item) => void;
   }>,
 ) {
   return (

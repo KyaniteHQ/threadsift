@@ -1,6 +1,6 @@
 import { useLayoutEffect } from "react";
 
-import { useDemoMode } from "./database-context.ts";
+import { useVisitor } from "./database-context.ts";
 import { EmptyState } from "./EmptyState.tsx";
 import { ListPage, ListRows } from "./ListPage.tsx";
 import { localDate } from "./log-date.ts";
@@ -31,8 +31,8 @@ interface ProposalListProps {
 }
 
 function ProposalList({ state, loadMore, rowFor, press }: ProposalListProps) {
-  const demo = useDemoMode();
-  const intro = demo ? null : <p className="rl-intro">{PROPOSALS_PAGE.intro}</p>;
+  const visitor = useVisitor();
+  const intro = visitor ? null : <p className="rl-intro">{PROPOSALS_PAGE.intro}</p>;
 
   return state.proposals.length === 0 ? (
     <>
@@ -44,7 +44,7 @@ function ProposalList({ state, loadMore, rowFor, press }: ProposalListProps) {
           state.provider,
           state.checkedAt === null ? null : localDate(state.checkedAt),
         )}
-        link={demo || state.provider ? null : "ai-settings"}
+        link={visitor || state.provider ? null : "ai-settings"}
       />
     </>
   ) : (

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { isRefusedHost, resolveUrl } from "./addresses.ts";
 import { allowedAiUrl } from "./ai-url.ts";
 import { HOP_DEADLINE_MS } from "./request-waits.ts";
+import { SealedCredentialStateSchema, UnsealedCredentialStateSchema } from "./sealed-credential.ts";
 import { HeaderSecretSchema } from "./secret-input.ts";
 
 export const GROK_BOT_PING_KIND = "ping";
@@ -45,12 +46,12 @@ export const GrokBotViewSchema = z.discriminatedUnion("configured", [
   z.object({
     configured: z.literal(false),
     webhookUrl: z.null(),
-    key: z.enum(["none", "missing"]),
+    key: UnsealedCredentialStateSchema,
   }),
   z.object({
     configured: z.literal(true),
     webhookUrl: z.string(),
-    key: z.enum(["usable", "unreadable", "missing"]),
+    key: SealedCredentialStateSchema.exclude(["none"]),
   }),
 ]);
 
@@ -73,6 +74,7 @@ const GROK_BOT_RESULTS = [
   "refused",
   "not-configured",
   "secret-missing",
+  "unreadable",
 ] as const;
 
 const GrokBotResultSchema = z.enum(GROK_BOT_RESULTS);
@@ -142,13 +144,18 @@ export const GROK_BOT_FIRST = "Save an address and key in the Grok Bot section f
 export const GROK_BOT_IN_USE =
   "Can’t remove the Grok Bot while it’s set as the provider. Choose and save another provider in the AI section first.";
 
-export const GROK_BOT_UNREADY = ["secret-missing", "not-configured", "refused"] as const;
+export const GROK_BOT_UNREADY = [
+  "secret-missing",
+  "unreadable",
+  "not-configured",
+  "refused",
+] as const;
 
 export type GrokBotUnreadyReason = (typeof GROK_BOT_UNREADY)[number];
 
 export const GrokBotUnreadySchema = z.object({
   error: z.string(),
-  code: z.enum(["not-configured", "secret-missing"]),
+  code: z.enum(["not-configured", "secret-missing", "unreadable"]),
 });
 
 export const GrokBotInUseSchema = z.object({

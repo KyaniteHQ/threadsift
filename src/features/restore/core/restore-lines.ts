@@ -6,7 +6,7 @@ const NEWLINE = 0x0a;
 
 const TEXT = new TextDecoder("utf-8", { fatal: true });
 
-const RowSchema = z.record(z.string(), z.unknown()).readonly();
+export const RowSchema = z.record(z.string(), z.unknown()).readonly();
 
 export type Row = z.infer<typeof RowSchema>;
 
@@ -36,12 +36,6 @@ export function completeLines(
   }
 
   return { lines, consumed: Math.min(from, window.length) };
-}
-
-export function consumedBytes({ lines, consumed }: Readonly<Lines>, count: number): number {
-  const next = lines[count];
-  const first = lines[0];
-  return first === undefined || next === undefined ? consumed : next.byteOffset - first.byteOffset;
 }
 
 export function parsedJsonBytes<Schema extends z.ZodType>(

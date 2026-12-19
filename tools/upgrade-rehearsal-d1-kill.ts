@@ -11,13 +11,9 @@ import {
   sqlFiles,
 } from "./upgrade-rehearsal-checks.ts";
 import type { Finding } from "./upgrade-rehearsal-checks.ts";
-import {
-  RERUN_GENERATED,
-  contentFindings,
-  counterFindings,
-  identityOf,
-} from "./upgrade-rehearsal-compare.ts";
+import { contentFindings, counterFindings, identityOf } from "./upgrade-rehearsal-compare.ts";
 import { checked, noted } from "./upgrade-rehearsal-journal.ts";
+import { RERUN_GENERATED } from "./upgrade-rehearsal-lists.ts";
 import { sameText, wrong } from "./upgrade-rehearsal-prelude.ts";
 import { killedAfterFiles, wrangler } from "./upgrade-rehearsal-wrangler.ts";
 

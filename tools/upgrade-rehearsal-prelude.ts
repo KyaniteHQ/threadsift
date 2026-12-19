@@ -13,7 +13,6 @@ import {
 } from "./upgrade-rehearsal-checks.ts";
 import type { Finding } from "./upgrade-rehearsal-checks.ts";
 import {
-  EXACT,
   contentFindings,
   counterFindings,
   rowCounts,
@@ -23,6 +22,7 @@ import { checked, refused } from "./upgrade-rehearsal-journal.ts";
 import type { Context } from "./upgrade-rehearsal-journal.ts";
 import { backedUp, onCopy, runInTransaction, runSql } from "./upgrade-rehearsal-lab.ts";
 import type { Lab } from "./upgrade-rehearsal-lab.ts";
+import { EXACT } from "./upgrade-rehearsal-lists.ts";
 import {
   createToken,
   itemView,

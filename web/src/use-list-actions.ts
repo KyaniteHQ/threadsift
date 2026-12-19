@@ -62,18 +62,13 @@ function useSaveAndShow(
     async (target: SaveTarget): Promise<SaveOutcome> => {
       const result = await save(target);
 
-      if (result.kind !== "saved") return { kind: "notice", notice: result.kind };
+      if (result.kind !== "item") return { kind: "notice", notice: result.kind };
 
-      if (!result.known && sort === "saved-newest" && pane.current !== null) {
+      if (result.change === "added" && sort === "saved-newest" && pane.current !== null) {
         scrollToTop(pane.current);
       }
 
-      return {
-        kind: "item",
-        itemId: result.item.id,
-        known: result.known,
-        refreshed: result.refreshed,
-      };
+      return { kind: "item", itemId: result.item.id, change: result.change };
     },
     [pane, save, sort],
   );

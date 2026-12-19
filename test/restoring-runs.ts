@@ -10,7 +10,7 @@ import { closing, heldThenReleased, ownerLibrary, stagedMerge } from "./restorin
 import { weeklyStageClaims } from "./weekly-claim-fixtures.ts";
 
 const QUEUED_DIGEST =
-  "insert into jobs (kind, item_id, address, state, attempts, next_attempt_at) select 'digest', id, original_url, 'queued', ?, 0 from items where id = ?";
+  "insert into jobs (kind, item_id, state, attempts, next_attempt_at) select 'digest', id, 'queued', ?, 0 from items where id = ?";
 
 async function setUpInstance(): Promise<Instance> {
   const instance = await Instance.start();
@@ -56,7 +56,7 @@ export async function lastAttemptWhileHeld() {
         "jobs",
         "kind = 'digest' and state = 'queued' and attempts = 2",
       ),
-      failed: instance.database.rowCount("items", "digest_failure is not null"),
+      failed: instance.database.rowCount("items", "digest_marker is not null"),
     };
   });
 }
@@ -94,10 +94,7 @@ export async function heldMerge() {
 
       return {
         moved: instance.database.rowCount("item_tags", "tag_id = 92"),
-        open: instance.database.rowCount(
-          "proposals",
-          "state = 'accepting' and failed_runs is null and unit_revision = 1",
-        ),
+        open: instance.database.rowCount("merge_runs", "failed_runs = 0 and revision = 1"),
         merged: await mergeLines(instance),
       };
     });

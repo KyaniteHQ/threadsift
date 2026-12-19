@@ -7,26 +7,30 @@ import { loggedVaultFile } from "../../../core/kernel/log-writes.ts";
 import { HOLDS_LIBRARY } from "../../../core/kernel/restore-hold.ts";
 import { restoreRuns } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
-import { parkedUntil, queueVaultNotes } from "../../../core/kernel/vault-queue.ts";
+import {
+  ofSubject,
+  parkedUntil,
+  queueUnqueuedSubjects,
+  queueVaultNote,
+  subjectColumns,
+} from "../../../core/kernel/vault-queue.ts";
 import type { PendingVaultNote } from "../../../core/kernel/vault-queue.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
+import type { VaultSubject } from "../../../core/kernel/vault-subject.ts";
 import {
   mirrorFiles,
   mirrorNotes,
+  sameDestination,
+  savedVault,
   vaultSettings,
-  vaultDestination,
 } from "../../../core/kernel/vault-tables.ts";
-import type {
-  VaultDestination,
-  VaultKind,
-  VaultSubject,
-} from "../../../core/kernel/vault-tables.ts";
+import type { SavedVault } from "../../../core/kernel/vault-tables.ts";
 import type { VaultChange, VaultProgress } from "../../../core/kernel/vault-target.ts";
 import { backoffUntil } from "../../github/core/github-rate-limit.ts";
 import type { VaultBatch } from "./vault-files.ts";
 
 export type VaultLease = Readonly<{
-  target: Readonly<VaultDestination>;
+  saved: Readonly<SavedVault>;
   generation: number;
   scanPending: boolean;
   wikiPending: boolean;
@@ -57,16 +61,10 @@ export function fenceVault(db: Database) {
     .where(sql`changes() > 0`);
 }
 
-function sameVaultTarget({ target }: VaultLease) {
-  return target.mode === "folder"
-    ? sql`${vaultSettings.mode} = 'folder' and ${vaultSettings.folder} = ${target.folder}`
-    : sql`${vaultSettings.mode} = 'github' and ${vaultSettings.sealedToken} = ${target.sealedToken}`;
-}
-
 export function vaultHolding(lease: Readonly<VaultLease>) {
   return and(
     eq(vaultSettings.generation, lease.generation),
-    sameVaultTarget(lease),
+    sameDestination(lease.saved),
     gt(vaultSettings.leaseUntil, VAULT_CLOCK),
   );
 }
@@ -130,12 +128,7 @@ export async function seedVaultInventory(
 ): Promise<void> {
   await guardedBatch(db, activeVault(lease), [
     ...(lease.wikiPending ? STALE.library(db) : []),
-    queueVaultNotes(db, {
-      kind: sql`json_extract(remote.value, '$.kind')`,
-      id: sql`json_extract(remote.value, '$.subjectId')`,
-      from: sql`json_each(${JSON.stringify(subjects)}) as remote`,
-      when: sql`not exists (select 1 from ${mirrorNotes} where ${mirrorNotes.kind} = json_extract(remote.value, '$.kind') and ${mirrorNotes.subjectId} = json_extract(remote.value, '$.subjectId'))`,
-    }),
+    queueUnqueuedSubjects(db, subjects),
     db
       .update(vaultSettings)
       .set({ scanPending: false, wikiPending: false })
@@ -149,7 +142,7 @@ function fileWrites(
   files: ReadonlyArray<VaultProgress>,
 ) {
   return files.map((file) =>
-    file.sha === null
+    file.version === null
       ? db
           .delete(mirrorFiles)
           .where(
@@ -165,10 +158,9 @@ function fileWrites(
             db
               .select({
                 path: sql<string>`${file.path}`.as("path"),
-                kind: sql<VaultKind>`${file.noteKind}`.as("kind"),
-                subjectId: sql<number>`${file.subjectId}`.as("subject_id"),
+                ...subjectColumns(file.subject),
                 sequence: sql<number>`${file.sequence}`.as("sequence"),
-                sha: sql<string>`${file.sha}`.as("sha"),
+                sha: sql<string>`${file.version}`.as("sha"),
               })
               .from(sql`(select 1)`)
               .where(sql`${sameSettings}`),
@@ -192,24 +184,17 @@ export async function acknowledgeVault(
   }: Readonly<Pick<VaultBatch, "complete" | "progress" | "oversized" | "logMonthsChanged">>,
 ): Promise<void> {
   const held = sql`exists (select 1 from ${vaultSettings} where ${vaultHolding(lease)})`;
-  const sameSettings = sql`exists (select 1 from ${vaultSettings} where ${sameVaultTarget(lease)})`;
+  const sameSettings = sql`exists (select 1 from ${vaultSettings} where ${sameDestination(lease.saved)})`;
   await db.batch([
     db.update(vaultSettings).set({ nextAttemptAt: 0, rateFailures: 0 }).where(vaultHolding(lease)),
-    ...pending.map(({ kind, subjectId }) =>
-      queueVaultNotes(db, { kind, id: subjectId, when: sql`not (${held}) and ${sameSettings}` }),
+    ...pending.map(({ subject }) =>
+      queueVaultNote(db, subject, sql`not (${held}) and ${sameSettings}`),
     ),
     ...fileWrites(db, sameSettings, files),
-    ...pending.map(({ kind, subjectId, sequence }) =>
+    ...pending.map(({ subject, sequence }) =>
       db
         .delete(mirrorNotes)
-        .where(
-          and(
-            eq(mirrorNotes.kind, kind),
-            eq(mirrorNotes.subjectId, subjectId),
-            lte(mirrorNotes.sequence, sequence),
-            held,
-          ),
-        ),
+        .where(and(ofSubject(mirrorNotes, subject), lte(mirrorNotes.sequence, sequence), held)),
     ),
     ...oversized.flatMap((path) => loggedVaultFile(db, "vault-file-skipped", path, held)),
     ...(logMonthsChanged ? STALE.monthNoteListed(db, held) : []),
@@ -237,7 +222,7 @@ export async function claimVaultLease(
   if (row === undefined) return null;
   const { generation, scanPending, wikiPending, itemNoteFormat, rateFailures } = row;
   return {
-    target: vaultDestination(row),
+    saved: savedVault(row),
     generation,
     scanPending,
     wikiPending,
@@ -266,7 +251,7 @@ export async function finishVaultLease(
           ? sql`max(${vaultSettings.rateFailures}, ${lease.rateFailures + 1})`
           : sql`${vaultSettings.rateFailures}`,
       })
-      .where(sameVaultTarget(lease)),
+      .where(and(eq(vaultSettings.generation, lease.generation), sameDestination(lease.saved))),
     db.update(vaultSettings).set({ leaseUntil: 0 }).where(vaultHolding(lease)),
   ]);
 }

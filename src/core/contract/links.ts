@@ -185,9 +185,13 @@ export function statusIdOf(absoluteUrl: string): string | null {
   return statusIdIn(canonicalHost(hostname), pathname);
 }
 
+export function xNormalizedUrl(statusId: string): string {
+  return `https://x.com/i/status/${statusId}`;
+}
+
 function xLink(statusId: string): Link {
   return {
-    normalizedUrl: `https://x.com/i/status/${statusId}`,
+    normalizedUrl: xNormalizedUrl(statusId),
     kind: "x-post",
     source: "x",
   };

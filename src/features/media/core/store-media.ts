@@ -1,7 +1,11 @@
 import { isRedditOrXLink, statusIdOf } from "../../../core/contract/links.ts";
-import { isXImageUrl, isXProfileImage } from "../../../core/contract/x-images.ts";
-import type { ClaimedJob, JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { scanMarkdown } from "../../../core/kernel/markdown-images.ts";
+import {
+  X_AUTHOR_PICTURES_MAX,
+  isXImageUrl,
+  isXProfileImage,
+} from "../../../core/contract/x-images.ts";
+import type { ClaimedIntakeJob, JobPorts } from "../../../core/kernel/job-outcome.ts";
+import { offsetAfter, scanMarkdown } from "../../../core/kernel/markdown-images.ts";
 import { prepareMedia } from "./article-images.ts";
 import type { ImageRules, MediaRowValue } from "./article-images.ts";
 import type { Concluded, Content } from "./details.ts";
@@ -41,23 +45,26 @@ function withContent(
 
 async function storeThreadMedia(
   ports: JobPorts,
-  job: Readonly<ClaimedJob>,
+  job: Readonly<ClaimedIntakeJob>,
   fetched: Readonly<Found>,
   content: Readonly<Extract<Content, { kind: "thread" }>>,
   deadline: AbortSignal,
 ): Promise<StoredMedia> {
-  const { postText } = content.thread;
+  const { thread } = content;
+  const { postText } = thread;
 
-  if (postText === null || statusIdOf(job.address) === null) return nothing(fetched);
+  if (thread.source !== "x" || postText === null || statusIdOf(job.address) === null) {
+    return nothing(fetched);
+  }
 
   const images = scanMarkdown(postText, false).images.filter(({ destination }) =>
     isXImageUrl(destination),
   );
 
-  const profileImages = (content.thread.authors ?? []).flatMap((author) =>
-    author.pictureSource === null ? [] : [author.pictureSource],
-  );
-  if (images.length === 0 && profileImages.length === 0) return nothing(fetched);
+  const pictures = (thread.authors ?? [])
+    .flatMap((author) => (author.pictureSource === null ? [] : [author.pictureSource]))
+    .slice(0, X_AUTHOR_PICTURES_MAX);
+  if (images.length === 0 && pictures.length === 0) return nothing(fetched);
 
   const plan = await prepareMedia(
     ports,
@@ -66,23 +73,29 @@ async function storeThreadMedia(
       postText,
       videos: [],
       images,
-      priorityImages: profileImages,
+      pictures,
       url: X_ORIGIN,
       rules: X_PHOTO_RULES,
     },
     deadline,
   );
 
+  const posts = thread.posts.map((post) => ({
+    ...post,
+    start: offsetAfter(plan.edits, post.start),
+    end: offsetAfter(plan.edits, post.end),
+  }));
+
   return withContent(
     fetched,
-    { ...content, thread: { ...content.thread, postText: plan.postText } },
+    { ...content, thread: { ...thread, postText: plan.postText, posts } },
     plan,
   );
 }
 
 export async function storeMedia(
   ports: JobPorts,
-  job: Readonly<ClaimedJob>,
+  job: Readonly<ClaimedIntakeJob>,
   fetched: Readonly<Concluded>,
   deadline: AbortSignal,
 ): Promise<StoredMedia> {

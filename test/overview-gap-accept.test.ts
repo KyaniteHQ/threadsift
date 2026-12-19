@@ -11,7 +11,7 @@ import {
   body,
   failureOf,
   gapRows,
-  jobOwners,
+  jobTopics,
   overviewJobs,
   pasteTopics,
   proposeGap,
@@ -43,10 +43,10 @@ describe("Accept of an overview-gap row", () => {
 
   after(() => instance.close());
 
-  it("starts one run owned by the Topic's newest Item with a Digest, deletes the row, and the run reaches no model and its task fails as unreachable", async () => {
-    const [first, newest] = made["Started"] ?? [];
+  it("starts one run for the Topic, keeps the Proposal as accepted, and the run reaches no model and its task fails as unreachable", async () => {
+    const [first] = made["Started"] ?? [];
 
-    assert.ok(first !== undefined && newest !== undefined);
+    assert.ok(first !== undefined);
     storePage(instance, "Started", { builtFrom: [first], failure: "gave-up" });
 
     const id = proposeGap(instance, "Started");
@@ -56,9 +56,15 @@ describe("Accept of an overview-gap row", () => {
     const answer = await accept(instance, id);
 
     assert.deepEqual([answer.status, answer.body], [200, JSON.stringify({ state: "done" })]);
-    assert.deepEqual(jobOwners(instance), [newest]);
+    assert.deepEqual(jobTopics(instance), ["Started"]);
     assert.deepEqual(gapRows(instance), []);
-    assert.equal((await accept(instance, id)).status, 404);
+    assert.deepEqual(proposalRows(instance), [
+      { id, kind: "overview-gap", state: "accepted", reason: null },
+    ]);
+
+    const again = await accept(instance, id);
+
+    assert.deepEqual([again.status, again.body], [409, body("not-open")]);
 
     const [task] = await until(
       "a topic_overview task has settled",
@@ -89,7 +95,7 @@ describe("Accept of an overview-gap row", () => {
     removeProposals(instance);
   });
 
-  it("answers 409 not-current when a queued run is open on another Item of the Topic, with no second job", async () => {
+  it("answers 409 not-current when a queued run of the Topic is open, with no second job", async () => {
     await saveProvider(instance);
 
     const [oldest] = made["Busy"] ?? [];
@@ -167,7 +173,7 @@ describe("Reject of an overview-gap row", () => {
 
     assert.deepEqual(
       proposalRows(instance).filter(({ kind }) => kind === "overview-gap"),
-      [{ id, kind: "overview-gap", state: "rejected" }],
+      [{ id, kind: "overview-gap", state: "rejected", reason: null }],
     );
   });
 });

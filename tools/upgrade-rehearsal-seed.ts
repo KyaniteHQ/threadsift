@@ -14,6 +14,17 @@ const TOPICS = 8;
 
 const TAGS = 20;
 
+const SENT_DIGEST_ITEMS: ReadonlySet<number> = new Set([10, 20]);
+
+const NUL_KEY_POINT_ITEMS: ReadonlySet<number> = new Set([1, 20]);
+
+const DELETED_ID_SQL = [
+  "INSERT INTO media (id, item_id, kind, source_url, position, outcome) VALUES (1, 1, 'video', 'https://example.test/video/1', 0, 'linked'), (9, 1, 'video', 'https://example.test/video/9', 1, 'linked');",
+  "DELETE FROM media WHERE id = 9;",
+  "INSERT INTO pins (id, kind, from_key, from_name, into_tag_id, created_at) VALUES (1, 'tag-merge', 'tag-gone', 'Tag gone', 1, 1), (9, 'tag-merge', 'tag-lost', 'Tag lost', 1, 1);",
+  "DELETE FROM pins WHERE id = 9;",
+];
+
 interface SeedOptions {
   readonly items: number;
   readonly commentsPerThread: number;
@@ -86,6 +97,20 @@ function threadRows(item: number, { commentsPerThread }: SeedOptions): ReadonlyA
   ];
 }
 
+function digestOf(item: number, kept: ReadonlyArray<string>, commentsRead?: number): string {
+  const first = NUL_KEY_POINT_ITEMS.has(item) ? "\u0000first point" : "first point";
+
+  return JSON.stringify({
+    title: `Digest title ${String(item)}`,
+    topic: `Topic ${String(item % TOPICS)}`,
+    tags: [`Tag ${String(item % TAGS)}`],
+    summary: `Summary of item ${String(item)}.`,
+    keyPoints: [first, "second point"],
+    keptComments: kept,
+    commentsRead,
+  });
+}
+
 function digestRows(item: number, kind: string, options: SeedOptions): ReadonlyArray<string> {
   const kept =
     kind === "reddit-post"
@@ -93,14 +118,8 @@ function digestRows(item: number, kind: string, options: SeedOptions): ReadonlyA
           .filter((position) => position % 3 === 0)
           .map((position) => commentId(item, position))
       : [];
-  const digest = JSON.stringify({
-    title: `Digest title ${String(item)}`,
-    topic: `Topic ${String(item % TOPICS)}`,
-    tags: [`Tag ${String(item % TAGS)}`],
-    summary: `Summary of item ${String(item)}.`,
-    keyPoints: ["first point", "second point"],
-    keptComments: kept,
-  });
+  const read = kind === "reddit-post" ? options.commentsPerThread : undefined;
+  const digest = digestOf(item, kept, read);
 
   return [
     insert("ai_tasks", {
@@ -186,6 +205,7 @@ function itemRows(item: number, options: SeedOptions): ReadonlyArray<string> {
     post_text: fetched ? `Body of ${kind} ${String(item)}. `.repeat(20) : null,
     posted_at: BASE_TIME + item * 900,
     fetched_at: fetched ? BASE_TIME + item * 1000 + 5 : null,
+    pending_digest: SENT_DIGEST_ITEMS.has(item) ? digestOf(item, []) : null,
     topic_id: digested ? (item % TOPICS) + 1 : null,
   });
 
@@ -214,6 +234,7 @@ export function seedSql(options: SeedOptions): string {
     ...topics,
     ...tags,
     ...items.flat(),
+    ...DELETED_ID_SQL,
     insert("restores", {
       state: "done",
       bytes: 10,

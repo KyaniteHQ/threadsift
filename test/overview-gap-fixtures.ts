@@ -3,7 +3,11 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import { z } from "zod";
 
-import type { OverviewGapProposal, ProposalPage } from "../src/core/contract/proposal-contract.ts";
+import type {
+  OverviewGapProposal,
+  ProposalPage,
+  ProposalState,
+} from "../src/core/contract/proposal-contract.ts";
 import { SECOND_MS } from "../src/core/contract/time-units.ts";
 import { failRefresh } from "./fetchers/held.mts";
 import type { Instance } from "./instance.ts";
@@ -34,13 +38,12 @@ export const gapTopics = (instance: Instance): ReadonlyArray<string> =>
     )
     .map(({ name }) => name);
 
-export function proposeGap(instance: Instance, topic: string, state = "open"): number {
-  return seedProposal(
-    instance,
-    "overview-gap",
-    { topicId: topicId(instance, topic) },
-    { reason: "plain-check", state },
-  );
+export function proposeGap(
+  instance: Instance,
+  topic: string,
+  state: ProposalState = "open",
+): number {
+  return seedProposal(instance, "overview-gap", { topicId: topicId(instance, topic) }, { state });
 }
 
 export function pasteInto(instance: Instance, topic: string, slugs: ReadonlyArray<string>) {
@@ -69,7 +72,7 @@ export function addTopics(
 ): void {
   topics.forEach(({ id, name, items, from }) => {
     instance.database.exec("insert into topics (id, name, key) values (?, ?, ?)", id, name, name);
-    seedTopicItems(instance, { topicId: id, name, from, items });
+    seedTopicItems(instance, { topicId: id, from, items });
   });
 }
 
@@ -90,7 +93,7 @@ export function storePage(
 
   instance.database.exec(
     `insert or replace into topic_pages (topic_id, overview, revision, built_from, failure, updated_at)
-     select topics.id, ?, 1, coalesce((select json_group_array(json_object('item', digests.item_id, 'digest', digests.task_id)) from digests join items on items.id = digests.item_id where items.topic_id = topics.id ${only}), '[]'), ?, 1
+     select topics.id, ?, 1, coalesce((select json_group_array(json_object('item', digests.item_id, 'digest', digests.id)) from digests join items on items.id = digests.item_id where items.topic_id = topics.id ${only}), '[]'), ?, 1
      from topics where topics.name = ?`,
     overview,
     failure,
@@ -107,7 +110,7 @@ export const overviewJobStatement = (
   itemId: number,
   state: keyof typeof OPEN_JOBS = "queued",
 ): string =>
-  `insert into jobs (kind, item_id, address, state, attempts, stale_requeues, next_attempt_at, claim_expires, topic_id) select 'topic_overview', id, original_url, ${OPEN_JOBS[state]}, topic_id from items where id = ${String(itemId)}`;
+  `insert into jobs (kind, state, attempts, stale_requeues, next_attempt_at, claim_expires, topic_id) select 'topic_overview', ${OPEN_JOBS[state]}, topic_id from items where id = ${String(itemId)}`;
 
 export function queueOverview(
   instance: Instance,
@@ -119,31 +122,21 @@ export function queueOverview(
 
 export const body = (error: string) => JSON.stringify({ error });
 
-export const jobOwners = (instance: Instance) =>
-  overviewJobs(instance).map(({ item_id }) => item_id);
-
-export const jobTopicsOf = (instance: Instance, itemId: number) =>
+export const jobTopics = (instance: Instance) =>
   instance.database
     .rows(
       z.object({ name: z.string() }),
-      "select topics.name as name from jobs join topics on topics.id = jobs.topic_id where jobs.kind = 'topic_overview' and jobs.item_id = ? order by jobs.id",
-      itemId,
+      "select topics.name as name from jobs join topics on topics.id = jobs.topic_id where jobs.kind = 'topic_overview' order by jobs.id",
     )
     .map(({ name }) => name);
 
 export const rowStates = (instance: Instance) =>
   gapRows(instance).map(({ id, state }) => [id, state]);
 
-export const overviewJobsById = (instance: Instance) =>
-  instance.database.rows(
-    z.object({ id: z.number(), topic_id: z.number().nullable(), state: z.string() }),
-    "select id, topic_id, state from jobs where kind = 'topic_overview' order by id",
-  );
-
 export const overviewJobs = (instance: Instance) =>
   instance.database.rows(
-    z.object({ id: z.number(), item_id: z.number(), state: z.string() }),
-    "select id, item_id, state from jobs where kind = 'topic_overview' order by id",
+    z.object({ id: z.number(), topic_id: z.number(), state: z.string() }),
+    "select id, topic_id, state from jobs where kind = 'topic_overview' order by id",
   );
 
 export const RETRY_AFTER_SECONDS = 3600;

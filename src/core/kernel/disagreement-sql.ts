@@ -1,13 +1,13 @@
 import { sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
-import { storedTaskIs } from "./digest-stored.ts";
-import { items, pins } from "./schema.ts";
+import { storedDigestIs } from "./digest-stored.ts";
+import { disagreementPins, items } from "./schema.ts";
 
 export function currentDisagreementPin(): SQL {
-  return sql`${pins.kind} = 'items-disagree' and ${storedTaskIs(pins.fromItemId, pins.fromDigest)} and ${storedTaskIs(pins.intoItemId, pins.intoDigest)}`;
+  return sql`${storedDigestIs(disagreementPins.lowItemId, disagreementPins.lowDigest)} and ${storedDigestIs(disagreementPins.highItemId, disagreementPins.highDigest)}`;
 }
 
 export function disagreementInTopic(topicId: number | Readonly<SQLWrapper>) {
-  return sql`${currentDisagreementPin()} and (select count(*) from ${items} where ${items.id} in (${pins.fromItemId}, ${pins.intoItemId}) and ${items.topicId} = ${topicId}) = 2`;
+  return sql`${currentDisagreementPin()} and (select count(*) from ${items} where ${items.id} in (${disagreementPins.lowItemId}, ${disagreementPins.highItemId}) and ${items.topicId} = ${topicId}) = 2`;
 }

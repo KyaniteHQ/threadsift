@@ -5,6 +5,7 @@ import type { GrokBotInput, GrokBotView } from "../../../core/contract/grok-bot-
 import { grokBotSettings } from "../../../core/kernel/grok-bot-tables.ts";
 import { guardedBatch, holdsNoRow } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
+import { grokBotChosen } from "../../../core/kernel/provider-saved.ts";
 import { SEALED_AS } from "../../../core/kernel/sealed-secret.ts";
 import { replacedBotWrites } from "./bot-task-rows.ts";
 
@@ -44,20 +45,27 @@ export async function loadGrokBot(ports: Readonly<GrokBotPorts>): Promise<Opened
   return openedGrokBot(ports.secrets, row);
 }
 
-function viewOf(secretReady: boolean, opened: Readonly<OpenedGrokBot> | null): GrokBotView {
+function viewOf(
+  secrets: GrokBotPorts["secrets"],
+  opened: Readonly<OpenedGrokBot> | null,
+): GrokBotView {
   if (opened === null) {
-    return { configured: false, webhookUrl: null, key: secretReady ? "none" : "missing" };
+    return {
+      configured: false,
+      webhookUrl: null,
+      key: secrets === null ? "no-sealing-key" : "none",
+    };
   }
 
   const { webhookUrl } = opened.row;
 
-  if (!secretReady) return { configured: true, webhookUrl, key: "missing" };
+  if (secrets === null) return { configured: true, webhookUrl, key: "no-sealing-key" };
 
-  return { configured: true, webhookUrl, key: opened.key === null ? "unreadable" : "usable" };
+  return { configured: true, webhookUrl, key: opened.key === null ? "unreadable" : "saved" };
 }
 
 export async function readGrokBot(ports: Readonly<GrokBotPorts>): Promise<GrokBotView> {
-  return viewOf(ports.secrets !== null, await loadGrokBot(ports));
+  return viewOf(ports.secrets, await loadGrokBot(ports));
 }
 
 function unchangedSince(ports: Readonly<GrokBotPorts>, opened: Readonly<OpenedGrokBot> | null) {
@@ -93,7 +101,7 @@ export async function saveGrokBot(
 
   if (input.key === undefined) {
     return opened?.key !== null && opened?.row.webhookUrl === webhookUrl
-      ? { kind: "saved", view: viewOf(true, opened) }
+      ? { kind: "saved", view: viewOf(secrets, opened) }
       : { kind: "key-needed" };
   }
 
@@ -125,7 +133,7 @@ export async function saveGrokBot(
 export async function removeGrokBot(
   ports: Readonly<GrokBotPorts>,
 ): Promise<{ readonly kind: "removed"; readonly view: GrokBotView } | { readonly kind: "in-use" }> {
-  const idle = and(eq(grokBotSettings.id, 1), eq(grokBotSettings.useAsProvider, false));
+  const idle = and(eq(grokBotSettings.id, 1), sql`not ${grokBotChosen()}`);
 
   await guardedBatch(
     ports.db,
@@ -144,6 +152,6 @@ export async function removeGrokBot(
     .where(eq(grokBotSettings.id, 1));
 
   return kept === undefined
-    ? { kind: "removed", view: viewOf(ports.secrets !== null, null) }
+    ? { kind: "removed", view: viewOf(ports.secrets, null) }
     : { kind: "in-use" };
 }

@@ -8,7 +8,12 @@ export const AI_EFFORT_MAX = 32;
 
 const Model = z.string().trim().min(1).max(AI_MODEL_MAX);
 export const KeyInputSchema = z.string().min(1).max(SECRET_INPUT_MAX).optional();
-const CliModel = z.string().trim().max(AI_MODEL_MAX);
+const CliModel = z
+  .string()
+  .trim()
+  .max(AI_MODEL_MAX)
+  .transform((value) => (value === "" ? undefined : value))
+  .optional();
 const Effort = z
   .string()
   .trim()
@@ -24,8 +29,8 @@ export const CliPreferenceSchema = z.discriminatedUnion("choice", [
   z.strictObject({ choice: z.literal("recommended") }),
   z.strictObject({ choice: z.literal("cli-defaults") }),
   z
-    .strictObject({ choice: z.literal("custom"), model: CliModel.default(""), effort: Effort })
-    .refine(({ model, effort }) => model !== "" || effort !== undefined, {
+    .strictObject({ choice: z.literal("custom"), model: CliModel, effort: Effort })
+    .refine(({ model, effort }) => model !== undefined || effort !== undefined, {
       message: "Custom requires a model or effort.",
     }),
 ]);
@@ -174,19 +179,19 @@ export function familiesOf<const Of extends Kind>(
   );
 }
 
-const [firstStored, ...otherStored] = familiesOf("http", "binding", "cli").map(({ id }) => id);
+const [firstProvider, ...otherProviders] = FAMILIES.map(({ id }) => id);
 
-if (firstStored === undefined) throw new Error("No Provider family is stored in settings");
+if (firstProvider === undefined) throw new Error("No Provider family is defined");
 
-export const STORED_PROVIDERS = [firstStored, ...otherStored] as const;
+export const PROVIDER_IDS = [firstProvider, ...otherProviders] as const;
 
 export const EFFORT_PROVIDERS = FAMILIES.filter((family) => "effort" in family.fields).map(
   ({ id }) => id,
 );
 
-export const KEYLESS_PROVIDERS = familiesOf("binding", "cli").map(({ id }) => id);
+const KEYLESS_PROVIDERS = familiesOf("binding", "cli").map(({ id }) => id);
 
-const OPTIONAL_KEY_PROVIDERS = FAMILIES.filter((family) => "optionalKey" in family).map(
+export const OPTIONAL_KEY_PROVIDERS = FAMILIES.filter((family) => "optionalKey" in family).map(
   ({ id }) => id,
 );
 
@@ -203,10 +208,8 @@ export function isKeyless(provider: Provider): boolean {
 export const HttpProviderSchema = z.enum(familiesOf("http").map(({ id }) => id));
 export const BindingProviderSchema = z.enum(familiesOf("binding").map(({ id }) => id));
 export const CliProviderSchema = z.enum(familiesOf("cli").map(({ id }) => id));
-export const ProviderSchema = z.enum([
-  ...STORED_PROVIDERS,
-  ...familiesOf("bot").map(({ id }) => id),
-]);
+export const BotProviderSchema = z.enum(familiesOf("bot").map(({ id }) => id));
+export const ProviderSchema = z.enum(PROVIDER_IDS);
 
 export type HttpProvider = z.infer<typeof HttpProviderSchema>;
 export type BindingProvider = z.infer<typeof BindingProviderSchema>;

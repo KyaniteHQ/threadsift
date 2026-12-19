@@ -3,8 +3,9 @@ import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 
 import type { Client } from "@modelcontextprotocol/client";
 
-import { ErrorResponseSchema, UnavailableResponseSchema } from "../src/core/contract/error-wire.ts";
+import { UnavailableResponseSchema } from "../src/core/contract/error-wire.ts";
 import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
+import { SaveRefusalSchema } from "../src/core/contract/save-wire.ts";
 import { Instance } from "./instance.ts";
 import { callBoth, connectAgent, connectBoth, createAgentToken, sameAsRest } from "./mcp-client.ts";
 import type { Agents } from "./mcp-client.ts";
@@ -68,7 +69,7 @@ describe("an agent adds a link through /mcp as POST /api/items adds it", () => {
       answers.map(({ isError, content }) => [isError, content]),
       Array.from({ length: 2 }, () => [
         true,
-        [{ type: "text", text: ErrorResponseSchema.parse(JSON.parse(refusal.body)).error }],
+        [{ type: "text", text: SaveRefusalSchema.parse(JSON.parse(refusal.body)).error }],
       ]),
     );
     assert.equal(await instance.itemTotal(), totalBefore);
@@ -85,7 +86,7 @@ describe("an agent adds a link through /mcp as POST /api/items adds it", () => {
       ].map(async (args) => {
         const refused = await instance.send("POST", "/api/items", args);
         assert.equal(refused.status, 400);
-        const reason = ErrorResponseSchema.parse(JSON.parse(refused.body)).error;
+        const reason = SaveRefusalSchema.parse(JSON.parse(refused.body)).error;
         for (const answer of await callBoth(agents, "add", args)) {
           assert.equal(answer.isError, true);
           assert.equal(answer.content.length, 1);

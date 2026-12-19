@@ -3,17 +3,12 @@ import { eq, sql } from "drizzle-orm";
 import type { Digest, ModelDigest } from "../../../core/contract/digest-schema.ts";
 import { supersededTasks } from "../../../core/kernel/ai-task-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { guardedOutcome } from "../../../core/kernel/guarded-outcome.ts";
 import type { JobOutcome } from "../../../core/kernel/job-outcome.ts";
 import { MAX_STALE_REQUEUES } from "../../../core/kernel/job-retry.ts";
 import { aiTasks, items } from "../../../core/kernel/schema.ts";
-import { storedOutcome } from "../../ai/core/ai-kind-publish.ts";
 import type { Stored } from "../../ai/core/ai-kind-types.ts";
-import {
-  anchorReads,
-  anchoredOutcome,
-  commentIdsOf,
-  snapshotOf,
-} from "../../item/core/highlight-publish.ts";
+import { anchoredOutcome, commentIdsOf } from "../../item/core/highlight-publish.ts";
 import type { AnchorSnapshot, Publication } from "../../item/core/highlight-publish.ts";
 import {
   eligibleAmong,
@@ -22,7 +17,7 @@ import {
   submittedAmong,
 } from "../../thread/core/thread-selection.ts";
 import { catalogCurrent, pinnedCatalog, storedTagNames } from "../../wiki/core/catalog.ts";
-import { digestInput, generationCurrent } from "./digest-input.ts";
+import { generationCurrent } from "./digest-input.ts";
 import type { DigestInput } from "./digest-input.ts";
 import { digestWrites } from "./digest-writes.ts";
 
@@ -34,45 +29,37 @@ type DigestSource =
   | { readonly executor: "caller" }
   | {
       readonly executor: "model";
+      readonly taskId: number;
       readonly provider: string;
       readonly model: string | null;
       readonly catalog: CatalogRule;
       readonly submitted: ReadonlyArray<string>;
     };
 
-export async function readForPublishing(db: Database, itemId: number) {
-  const [[item], ...reads] = await db.batch([
-    digestInput(db, itemId),
-    ...anchorReads(db, eq(items.id, itemId)),
-  ]);
-
-  return { item, anchors: snapshotOf(reads) };
-}
-
-type PublishedItem = Readonly<Pick<DigestInput, "id" | "generation" | "pendingDigest">>;
+type PublishedItem = Readonly<Pick<DigestInput, "id" | "generation" | "supplied">>;
 
 function storedDigest(
   item: PublishedItem,
-  digest: Readonly<Digest>,
-  taskId: number,
   {
+    published,
+    commentsRead,
+    taskId,
     provider,
     model,
-    commentsRead,
-    published,
   }: Readonly<{
+    published: Readonly<Digest>;
+    commentsRead: number | null;
+    taskId: number | null;
     provider: string | null;
     model: string | null;
-    commentsRead: number | undefined;
-    published: Readonly<Digest>;
   }>,
-  { tags, topic }: Readonly<{ tags: ReadonlyArray<string>; topic: string }>,
 ) {
   return {
     itemId: item.id,
-    digest: JSON.stringify({ ...published, tags, topic, commentsRead }),
-    title: digest.title,
-    topic,
+    title: published.title,
+    summary: published.summary,
+    keyPoints: published.keyPoints,
+    commentsRead,
     taskId,
     provider,
     model,
@@ -97,12 +84,8 @@ export async function digestStored(
   db: Database,
   item: PublishedItem,
   digest: Readonly<Digest>,
-  {
-    taskId,
-    source,
-    anchors,
-  }: Readonly<{ taskId: number; source: DigestSource; anchors?: Readonly<AnchorSnapshot> }>,
-): Promise<Stored<ModelDigest>> {
+  { source, anchors }: Readonly<{ source: DigestSource; anchors?: Readonly<AnchorSnapshot> }>,
+) {
   const { pinned, entries } = await pinnedCatalog(db, digest);
   const snapshot = { itemId: item.id, generation: item.generation };
 
@@ -116,47 +99,37 @@ export async function digestStored(
   const ids = published.keptComments ?? [];
   const kept = { ids, bodies: ids.length === 0 ? [] : await selectedBodies(db, snapshot, ids) };
 
-  const stored = storedDigest(item, digest, taskId, origin, pinned);
   const tagNames = await storedTagNames(db, entries);
 
   return {
     also: sql`${origin.catalog} and ${pinned.current} and ${tagNames.current}`,
-    writes: await digestWrites(db, {
-      stored,
+    writes: digestWrites(db, {
+      stored: storedDigest(item, origin),
       entries,
       kept,
-      text: published,
       tagNames: tagNames.names,
     }),
     result: published,
     settle: (outcome) =>
       anchoredOutcome(db, outcome, keptCommentsPublication(db, snapshot), anchors),
-  };
+  } satisfies Stored<ModelDigest>;
 }
 
 export async function publishedByCaller(
   db: Database,
   item: PublishedItem,
   digest: Readonly<Digest>,
-  {
-    taskId,
-    jobId,
-    anchors,
-  }: Readonly<{ taskId: number; jobId: number; anchors: Readonly<AnchorSnapshot> }>,
+  { jobId, anchors }: Readonly<{ jobId: number; anchors: Readonly<AnchorSnapshot> }>,
 ): Promise<JobOutcome> {
-  const stored = await digestStored(db, item, digest, {
-    taskId,
+  const { also, writes, settle } = await digestStored(db, item, digest, {
     source: { executor: "caller" },
     anchors,
   });
 
-  return storedOutcome(
-    db,
-    { current: generationCurrent(item), taskId, answer: digest },
-    {
-      ...stored,
-      writes: [...stored.writes, supersededTasks(db, eq(aiTasks.jobId, jobId))],
-    },
+  return settle(
+    guardedOutcome(db, sql`${generationCurrent(item)} and ${also}`, {
+      writes: [...writes, supersededTasks(db, eq(aiTasks.jobId, jobId))],
+    }),
   );
 }
 
@@ -189,12 +162,20 @@ function digestOrigin(
 
   switch (source.executor) {
     case "caller":
-      return { catalog: sql`1`, provider: null, model: null, commentsRead: undefined, published };
+      return {
+        published,
+        catalog: sql`1`,
+        commentsRead: null,
+        taskId: null,
+        provider: null,
+        model: null,
+      };
     case "model":
       return {
         published,
         catalog: catalogGuard(source.catalog, entries),
         commentsRead: source.submitted.length,
+        taskId: source.taskId,
         provider: source.provider,
         model: source.model,
       };

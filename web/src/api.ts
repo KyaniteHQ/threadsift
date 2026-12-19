@@ -1,6 +1,5 @@
 import type { ZodType } from "zod";
 
-import { ErrorResponseSchema } from "../../src/core/contract/error-wire.ts";
 import { refreshedOf } from "../../src/core/contract/fetch-results.ts";
 import {
   HighlightsListResponseSchema,
@@ -17,6 +16,7 @@ import {
 } from "../../src/core/contract/item-route-wire.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import type { ReadingProgressRequest } from "../../src/core/contract/reading-progress.ts";
+import { SaveRefusalSchema } from "../../src/core/contract/save-wire.ts";
 import {
   OverviewRetryResponseSchema,
   TopicPageSchema,
@@ -40,16 +40,13 @@ import { RESTORING, callUnlessRestoring, isRestoring } from "./unavailable.ts";
 import type { Restoring } from "./unavailable.ts";
 import { DATABASE_WRITE_DEADLINE_MS, PASTE_DEADLINE_MS } from "./write-deadlines.ts";
 
+export type ItemChange = "added" | "refreshed" | "known" | "digest-retried";
+
 export type SaveResult =
   | { readonly kind: "invalid" }
   | { readonly kind: "private" }
   | Restoring
-  | {
-      readonly kind: "saved";
-      readonly known: boolean;
-      readonly refreshed: boolean;
-      readonly item: Item;
-    };
+  | { readonly kind: "item"; readonly change: ItemChange; readonly item: Item };
 
 export function fetchItem(id: number, signal?: AbortSignal): Promise<Item | "gone"> {
   return parsedOrGone(`/api/items/${id}/status`, ItemResponseSchema, ({ item }) => item, signal);
@@ -158,16 +155,16 @@ export async function saveLink(url: string): Promise<SaveResult> {
   if (isRestoring(response)) return RESTORING;
 
   if (response.status === 400) {
-    const { fetch: refusal } = await parsedBody(response, ErrorResponseSchema);
+    const { code } = await parsedBody(response, SaveRefusalSchema);
 
-    return { kind: refusal === "refused" ? "private" : "invalid" };
+    return { kind: code === "refused-host" ? "private" : "invalid" };
   }
 
   const { item } = await parsedBody(response, SavedItemResponseSchema);
 
-  const known = response.status !== 201;
+  if (response.status === 201) return { kind: "item", change: "added", item };
 
-  return { kind: "saved", known, refreshed: refreshedOf(known, item.fetch), item };
+  return { kind: "item", change: refreshedOf(true, item.fetch) ? "refreshed" : "known", item };
 }
 
 export async function removeItem(id: number, database: string): Promise<void> {
@@ -188,7 +185,7 @@ export async function regenerateDigest(id: number, database: string): Promise<Sa
 
   const { item } = await parsedBody(response, ItemResponseSchema);
 
-  return { kind: "saved", known: true, refreshed: false, item };
+  return { kind: "item", change: "digest-retried", item };
 }
 
 export type SaveTarget =

@@ -32,7 +32,7 @@ function useSend(
 
       if (answer?.kind !== "saved") return;
 
-      saved();
+      saved(answer.itemRevision);
       if (resolving) field.current?.focus();
     },
     [itemId, draft, dispatch, field, saved, database],
@@ -77,7 +77,7 @@ function useKeptDraft(
 
 interface NoteHooks {
   readonly field: RefObject<HTMLTextAreaElement | null>;
-  readonly saved: () => void;
+  readonly saved: (itemRevision: number) => void;
 }
 
 function useAdoptRead(read: Readonly<NoteView>, dispatch: Dispatch<NoteAction>): void {

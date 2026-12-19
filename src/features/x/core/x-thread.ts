@@ -6,7 +6,7 @@ import type { ThreadRefusal } from "../../../core/contract/thread-refusal.ts";
 import { XBotThreadSchema, XThreadSchema } from "../../../core/contract/x-wire.ts";
 import type { XReply, XThreadValue } from "../../../core/contract/x-wire.ts";
 import { fieldNamesOf, issueCodesOf } from "../../../core/contract/zod-reasons.ts";
-import type { StoredParse } from "../../thread/core/stored-thread.ts";
+import type { StoredParse, XThread } from "../../thread/core/stored-thread.ts";
 import { parsing, threadNodesOf } from "../../thread/core/thread-parse.ts";
 import type { NodeEntry, ParsedThread, ThreadParse } from "../../thread/core/thread-parse.ts";
 import { authorSources } from "./x-author-sources.ts";
@@ -126,6 +126,7 @@ function entryOf({ reply, parentId, depth }: Readonly<Placed>): NodeEntry {
     parentId,
     depth,
     author: reply.author,
+    authorId: reply.authorId,
     body: reply.text,
     score: reply.likes,
     postedAt: reply.postedAt,
@@ -134,15 +135,25 @@ function entryOf({ reply, parentId, depth }: Readonly<Placed>): NodeEntry {
 
 function entriesOf(
   walked: ReadonlyArray<Placed>,
-  reported: number | null,
+  {
+    reported,
+    authorParts,
+    leftOut,
+  }: Readonly<{
+    reported: number | null;
+    authorParts: number;
+    leftOut: number;
+  }>,
 ): ReadonlyArray<NodeEntry> {
   const entries = walked.map((step) => entryOf(step));
-  const missing = reported === null ? entries.length > 0 : reported > entries.length;
+  const missing =
+    leftOut > 0 ||
+    (reported === null ? entries.length > 0 : reported > entries.length + authorParts);
 
   return missing ? [...entries, { kind: "more", parentId: null, depth: 0 }] : entries;
 }
 
-function parseThread(value: XThreadValue, statusId: string): ParsedThread {
+function parseThread(value: XThreadValue, statusId: string, authorParts: number): ParsedThread {
   const { post, replies } = value;
 
   if (post.id !== statusId) refuse(`the post id ${post.id} is not the status id in the link`);
@@ -152,17 +163,23 @@ function parseThread(value: XThreadValue, statusId: string): ParsedThread {
   checkedReplies(post.id, replies);
   checkedQuoted(post, replies);
 
-  const nodes = threadNodesOf(entriesOf(walk(post.id, replies), post.replies), replyNamed);
+  const nodes = threadNodesOf(
+    entriesOf(walk(post.id, replies), {
+      reported: post.replies,
+      authorParts,
+      leftOut: value.leftOut ?? 0,
+    }),
+    post,
+    replyNamed,
+  );
 
   return {
     title: postTitle(post.text, post.author),
     author: post.author,
     community: null,
-    postText: post.text,
+    postText: post.text === "" ? null : post.text,
     postedAt: post.postedAt,
     reported: post.replies,
-    linkedUrl: null,
-    postLink: null,
     nodes,
   };
 }
@@ -179,16 +196,16 @@ export function storedXThread(
 }
 
 export function parseXThreadValue(thread: XThreadValue, statusId: string): ThreadParse {
-  return parsing(() => parseThread(thread, statusId));
+  return parsing(() => parseThread(thread, statusId, 0));
 }
 
 export function parseJoinedXThread(
-  { thread, followUps, followUpIds, quotes }: Readonly<JoinedPost>,
+  { thread, posts, authorParts, quotes }: Readonly<JoinedPost>,
   statusId: string,
   { xApiRead }: Readonly<{ xApiRead: boolean }>,
-): StoredParse {
+): ThreadParse<XThread> {
   return parsing(() => {
-    const parsed = parseThread(thread, statusId);
+    const parsed = parseThread(thread, statusId, authorParts);
     const byId = new Map(thread.replies.map((reply) => [reply.id, reply]));
     const ordered = parsed.nodes.flatMap((node) => {
       const reply = byId.get(node.id);
@@ -196,8 +213,8 @@ export function parseJoinedXThread(
     });
     return {
       ...parsed,
-      followUps,
-      followUpIds,
+      source: "x",
+      posts,
       xApiRead,
       authors: authorSources(thread.post, quotes, ordered),
     };

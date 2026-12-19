@@ -1,6 +1,7 @@
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import { z } from "zod";
 
+import { DEMO_REFUSAL } from "../core/contract/error-wire.ts";
 import { demoReadOf } from "./access.ts";
 
 const INFO = {
@@ -61,15 +62,15 @@ function sourcesOf(app: OpenAPIHono): ReadonlyArray<string> {
   return [...sources];
 }
 
-const DEMO_REFUSAL = {
+const DEMO_REFUSALS = {
   403: {
-    description: "This Instance is a read-only demo",
+    description: DEMO_REFUSAL,
     content: {
       "application/json": {
         schema: {
           type: "object",
           properties: {
-            error: { type: "string", const: "This Instance is a read-only demo" },
+            error: { type: "string", const: DEMO_REFUSAL },
           },
           required: ["error"],
         },
@@ -105,7 +106,7 @@ export function servedDocument(app: OpenAPIHono, demo = false): string {
           delete operation.responses?.["403"];
         } else {
           operation.description = "The demo Instance refuses this operation.";
-          operation.responses = DEMO_REFUSAL;
+          operation.responses = DEMO_REFUSALS;
         }
       }
     }

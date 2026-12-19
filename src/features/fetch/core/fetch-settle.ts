@@ -1,5 +1,5 @@
 import type { Database } from "../../../core/kernel/database.ts";
-import type { ClaimedJob, JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
+import type { ClaimedIntakeJob, JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { isLastAttempt } from "../../../core/kernel/job-retry.ts";
 import { settledFetch } from "../../item/core/fetch-content.ts";
 import { failedFetch } from "../../item/core/settle.ts";
@@ -7,13 +7,13 @@ import type { Fetched } from "../../media/core/details.ts";
 import { apiPublished } from "../../x/core/x-api-publish.ts";
 import type { XRead } from "../../x/core/x-reader.ts";
 
-function rateLimitGaveUp(db: Database, job: Readonly<ClaimedJob>): JobOutcome {
-  return { writes: [failedFetch(db, job.itemId, "rate-limited", null)], failedAttempt: true };
+function rateLimitGaveUp(db: Database, job: Readonly<ClaimedIntakeJob>): JobOutcome {
+  return { writes: failedFetch(db, job.itemId, "rate-limited", null), failedAttempt: true };
 }
 
 function waitingOutcome(
   db: Database,
-  job: Readonly<ClaimedJob>,
+  job: Readonly<ClaimedIntakeJob>,
   { until, limited, wait }: Readonly<Extract<Fetched, { status: "waiting" }>>,
 ): JobOutcome {
   if (limited && isLastAttempt(job.attempts)) return rateLimitGaveUp(db, job);
@@ -23,7 +23,7 @@ function waitingOutcome(
 
 export function outcomeOfFetched(
   ports: JobPorts,
-  job: Readonly<ClaimedJob>,
+  job: Readonly<ClaimedIntakeJob>,
   fetched: Readonly<XRead>,
   deadline: AbortSignal,
 ): Promise<JobOutcome> | JobOutcome {

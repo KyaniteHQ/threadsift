@@ -11,7 +11,6 @@ import {
   UNWRITTEN_RESTORE,
   UNDOABLE_RESTORE,
   UNDOING_RESTORE,
-  cancelling,
 } from "../../../core/kernel/restore-hold.ts";
 import { restoreRuns } from "../../../core/kernel/schema.ts";
 import type { RestoreRow } from "../../../core/kernel/schema.ts";
@@ -79,7 +78,7 @@ async function undoing(ports: JobPorts, id: number): Promise<boolean> {
       db
         .update(restoreRuns)
         .set({
-          state: "running",
+          state: "cancelling",
           ...entering("undoing"),
           failure: null,
           updatedAt: Date.now(),
@@ -107,7 +106,7 @@ async function settledByCancel(
 
   if (await undoing(ports, run.id)) return { kind: "undoing" };
 
-  return cancelling(run) ? { kind: "undoing" } : cancelRestore(ports, run.id);
+  return run.state === "cancelling" ? { kind: "undoing" } : cancelRestore(ports, run.id);
 }
 
 export async function cancelRestore(ports: JobPorts, id: number): Promise<CancelledRestore> {
@@ -125,6 +124,9 @@ export async function cancelRestore(ports: JobPorts, id: number): Promise<Cancel
     case "uploading":
       return (await cancelledUpload(ports, id)) ? { kind: "cancelled" } : cancelRestore(ports, id);
     case "running":
+    case "paused":
+    case "cancelling":
+    case "cancel-failed":
     case "failed":
       return settledByCancel(ports, run);
     default:

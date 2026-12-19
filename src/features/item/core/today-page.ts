@@ -7,11 +7,10 @@ import { READING_PROGRESS_MAX } from "../../../core/contract/reading-progress.ts
 import { DAY_MS, startOfUtcDay } from "../../../core/contract/time-units.ts";
 import type { TodayItem } from "../../../core/contract/today-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { listedSummary } from "../../../core/kernel/digest-stored.ts";
+import { HOLDS_CONTENT } from "../../../core/kernel/holds-content.ts";
 import { itemTitle } from "../../../core/kernel/item-title.ts";
 import { heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
 import { databaseIdentity, digests, items } from "../../../core/kernel/schema.ts";
-import { STORES_CONTENT } from "../../../core/kernel/stores-content.ts";
 
 export interface TodayRead {
   readonly items: ReadonlyArray<TodayItem>;
@@ -40,7 +39,7 @@ function listed(db: Database) {
       source: items.source,
       savedAt: items.savedAt,
       title: itemTitle(),
-      summary: sql<string | null>`nullif(${listedSummary(digests.digest)}, '')`,
+      summary: sql<string | null>`${digests.summary}`,
     })
     .from(items)
     .leftJoin(digests, eq(digests.itemId, items.id));
@@ -65,7 +64,7 @@ function savedPage(db: Database, day: number, cursor: Readonly<SavedPosition> | 
 function olderOnes(day: number) {
   return and(
     lt(items.savedAt, day),
-    STORES_CONTENT,
+    HOLDS_CONTENT,
     eq(items.readToEnd, false),
     or(isNull(items.readingProgress), ne(items.readingProgress, READING_PROGRESS_MAX)),
   );
@@ -90,7 +89,7 @@ function shownLongestAgo(db: Database, day: number) {
 }
 
 function holdsDay(day: number) {
-  return and(eq(items.resurfacedOn, day), STORES_CONTENT);
+  return and(eq(items.resurfacedOn, day), HOLDS_CONTENT);
 }
 
 function holdingTheDay(db: Database, day: number) {

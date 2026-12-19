@@ -1,5 +1,6 @@
 import { SETTINGS_CHANGED } from "../../src/core/contract/ai-contract.ts";
 import type { ConnectNotice as Notice } from "../../src/core/contract/openrouter-contract.ts";
+import { holdsSavedKey } from "./ai-api.ts";
 import type { AiView } from "./ai-api.ts";
 import { AI_TEXT } from "./ai-text.ts";
 import { Alert } from "./Alert.tsx";
@@ -24,13 +25,10 @@ const FAILURE_TEXT = {
   "possible-orphan": AI_TEXT.connectPossibleOrphan,
 } as const;
 
-function holdsOpenRouterKey({ settings }: Readonly<AiView>): boolean {
-  return (
-    settings !== null &&
-    settings.provider === "openrouter" &&
-    "keySet" in settings &&
-    settings.keySet
-  );
+function holdsOpenRouterKey(view: Readonly<AiView>): boolean {
+  const { settings } = view;
+
+  return settings?.family === "http" && settings.provider === "openrouter" && holdsSavedKey(view);
 }
 
 export function ConnectNotice({ view, notice }: Readonly<{ view: AiView; notice: Notice | null }>) {

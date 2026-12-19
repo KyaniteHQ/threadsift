@@ -2,7 +2,6 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
-import { listedSummary } from "../../../core/kernel/digest-stored.ts";
 import { itemsDisagreeProposals, proposals, topics } from "../../../core/kernel/schema.ts";
 import { acceptDisagreement } from "./disagreement-accept.ts";
 import {
@@ -19,12 +18,12 @@ import { modelCheck } from "./weekly-check.ts";
 
 function sideColumns(
   prefix: string,
-  { id, title, stored }: Readonly<Record<"id" | "title" | "stored", Readonly<SQLWrapper>>>,
+  { id, title, summary }: Readonly<Record<"id" | "title" | "summary", Readonly<SQLWrapper>>>,
 ) {
   return {
     id: sql<number>`${id}`.as(`${prefix}_id`),
     title: sql<string>`${title}`.as(`${prefix}_title`),
-    summary: listedSummary(stored).as(`${prefix}_summary`),
+    summary: sql<string>`${summary}`.as(`${prefix}_summary`),
   };
 }
 
@@ -37,12 +36,12 @@ function disagreePage(db: Database, cursor: number | null) {
       first: sideColumns("first", {
         id: firstItem.id,
         title: firstDigest.title,
-        stored: firstDigest.digest,
+        summary: firstDigest.summary,
       }),
       second: sideColumns("second", {
         id: secondItem.id,
         title: secondDigest.title,
-        stored: secondDigest.digest,
+        summary: secondDigest.summary,
       }),
     })
     .from(proposals)
@@ -54,14 +53,14 @@ function disagreePage(db: Database, cursor: number | null) {
       firstDigest,
       and(
         eq(firstDigest.itemId, firstItem.id),
-        eq(firstDigest.taskId, itemsDisagreeProposals.fromDigest),
+        eq(firstDigest.id, itemsDisagreeProposals.fromDigest),
       ),
     )
     .innerJoin(
       secondDigest,
       and(
         eq(secondDigest.itemId, secondItem.id),
-        eq(secondDigest.taskId, itemsDisagreeProposals.intoDigest),
+        eq(secondDigest.id, itemsDisagreeProposals.intoDigest),
       ),
     )
     .where(listedAfter("items-disagree", cursor, DISAGREEMENT.listed))

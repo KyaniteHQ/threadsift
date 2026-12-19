@@ -1,4 +1,5 @@
 import type {
+  CliUnavailableReason,
   ModelList,
   ModelListRequest,
   ModelOption,
@@ -12,7 +13,7 @@ import {
 import type { HttpProvider } from "../../../core/contract/provider-families.ts";
 import type { SettingsPorts } from "../../../core/kernel/ports.ts";
 import { loadSavedKey } from "./ai-load.ts";
-import { allowsUrl, providersOf, runnerFor } from "./ai-run.ts";
+import { allowsUrl, providersOf, runnerFor, unavailableFor } from "./ai-run.ts";
 import { fetchModels, unlisted } from "./provider-model-fetch.ts";
 import { LISTINGS } from "./provider-model-pages.ts";
 
@@ -25,7 +26,10 @@ const WORKERS_AI_MODELS = [
   "@cf/deepseek-ai/deepseek-r1-distill-qwen-32b",
 ].map((id) => ({ id }));
 
-export type ModelListAnswer = ModelList | { readonly kind: "not-offered" };
+type ModelListAnswer =
+  | ModelList
+  | { readonly kind: "not-offered" }
+  | { readonly kind: "cli-unavailable"; readonly reason: CliUnavailableReason };
 
 const NOT_OFFERED = { kind: "not-offered" } as const;
 
@@ -89,7 +93,15 @@ export function listModels(
   input: Readonly<ModelListRequest>,
   signal: AbortSignal,
 ): Promise<ModelListAnswer> {
-  if (!providersOf(ports.ai).includes(input.provider)) return Promise.resolve(NOT_OFFERED);
+  if (!providersOf(ports.ai).includes(input.provider)) {
+    const unavailable = unavailableFor(ports.ai, input.provider);
+
+    return Promise.resolve(
+      unavailable === undefined
+        ? NOT_OFFERED
+        : { kind: "cli-unavailable", reason: unavailable.reason },
+    );
+  }
 
   return hasKind("http", input)
     ? listedOverHttp(ports, input, signal)

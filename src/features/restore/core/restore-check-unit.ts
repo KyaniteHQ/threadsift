@@ -1,12 +1,11 @@
 import { CheckCursorSchema } from "../../../core/contract/restore-check-contract.ts";
-import type { CheckCursor } from "../../../core/contract/restore-check-contract.ts";
 import { entering } from "../../../core/contract/restore-contract.ts";
 import { logFailure } from "../../../core/kernel/failure-log.ts";
 import type { JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import type { RestoreRow } from "../../../core/kernel/schema.ts";
-import { appliedMigration } from "../../export/core/export-format.ts";
+import { appliedMigration, tableOfOtherBuild } from "../../export/core/export-format.ts";
 import type { ZipSource } from "../../export/core/zip-read.ts";
-import { replacedCheckOf, rescanned } from "./restore-check-passes.ts";
+import { changeWrites, tablesOverItemLimit } from "./restore-changes.ts";
 import { advance, rowsMatch } from "./restore-check-scan.ts";
 import type { Env } from "./restore-check-scan.ts";
 import { checkedTables, readManifest } from "./restore-check.ts";
@@ -21,13 +20,13 @@ async function readRelease(
   source: Readonly<ZipSource>,
 ): Promise<Release> {
   const directory = await readRestoreDirectory(source, config.installTarget);
-  const manifest = await readManifest(source, directory);
-  const running = await appliedMigration(db);
+  const manifest = await readManifest(source, directory, await appliedMigration(db));
+  const other = tableOfOtherBuild(manifest);
 
-  if (manifest.migration === null || running === null || manifest.migration !== running) {
+  if (other !== null) {
     throw new RestoreRefused(
-      "other-release",
-      "The export migration does not match the running migration",
+      "other-build",
+      `The export stores other fields of the table ${other} than this build`,
     );
   }
 
@@ -37,20 +36,10 @@ async function readRelease(
 async function environment(
   ports: Pick<JobPorts, "db" | "config">,
   source: Readonly<ZipSource>,
-  cursor: Readonly<CheckCursor>,
 ): Promise<Env> {
   const release = await readRelease(ports, source);
-  const { directory, manifest } = release;
 
-  const layout = checkedTables(release);
-
-  return {
-    source,
-    directory,
-    manifest,
-    check: replacedCheckOf(source, release, cursor.replaced),
-    layout,
-  };
+  return { source, ...release, layout: checkedTables(release) };
 }
 
 function refusedUnit(
@@ -78,7 +67,7 @@ export async function verifiedRelease(
   } catch (error) {
     const refusal = restoreRefusalOf(error);
 
-    if (refusal?.code !== "other-release") throw error;
+    if (refusal?.code !== "other-release" && refusal?.code !== "other-build") throw error;
 
     return { kind: "refused", outcome: refusedUnit(ports.db, run, refusal, error) };
   }
@@ -93,21 +82,25 @@ export async function checkUnit(
 
   try {
     const cursor = CheckCursorSchema.parse(JSON.parse(run.cursor));
-    const env = await environment(ports, source, cursor);
-    const scanned = await advance(env, cursor);
-    const { check } = env;
-    const kept = () =>
-      steppedUnit(db, run, { cursor: JSON.stringify({ ...scanned, replaced: check?.state }) });
+    const env = await environment(ports, source);
+    const { at, changed, held } = await advance(env, cursor);
+    const noted = changeWrites(db, [...changed, ...held]);
 
-    if (scanned.entry < env.directory.entries.length) return kept();
+    if (cursor.entry < env.directory.entries.length) {
+      return steppedUnit(db, run, { cursor: JSON.stringify(at) }, noted);
+    }
 
-    if (check !== null && cursor.entry < env.directory.entries.length) check.passEnded();
+    rowsMatch(env, at);
+    const over = await tablesOverItemLimit(db);
 
-    if (check !== null && !(await rescanned(env, check))) return kept();
+    if (over !== undefined) {
+      throw new RestoreRefused(
+        "format",
+        `The export holds more rows of the table ${over} for one Item than the Reader shows`,
+      );
+    }
 
-    rowsMatch(env, { ...scanned, replaced: check?.state });
-
-    return steppedUnit(db, run, entering("tables"));
+    return steppedUnit(db, run, entering("tables"), noted);
   } catch (error) {
     const refusal = restoreRefusalOf(error);
 

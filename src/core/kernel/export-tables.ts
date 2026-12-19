@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 import { EXPORT_FAILURES, EXPORT_STATES } from "../contract/export-contract.ts";
 import { listed } from "./schema-checks.ts";
@@ -21,12 +21,14 @@ export const exportRuns = sqliteTable(
     tally: text("tally").notNull().default("{}"),
     failure: text("failure", { enum: EXPORT_FAILURES }),
     updatedAt: integer("updated_at").notNull(),
+    changesFrom: integer("changes_from").notNull().default(0),
   },
   (table) => [
     check("exports_values_check", sql`${table.state} in (${listed(EXPORT_STATES)})`),
     uniqueIndex("exports_one_live")
       .on(sql`1`)
       .where(sql`${table.state} in ('running', 'ready')`),
+    index("exports_state").on(table.state),
   ],
 );
 

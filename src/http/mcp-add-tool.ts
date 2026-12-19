@@ -47,7 +47,7 @@ export function registerAddTool(server: McpServer, ports: Ports, tokenId: number
           : refused(refusal.body.error);
       }
 
-      return answered(SavedItemResponseSchema, savedView(saved.item, ports.config.demoMode));
+      return answered(SavedItemResponseSchema, savedView(saved.item, "owner"));
     }),
   );
 }

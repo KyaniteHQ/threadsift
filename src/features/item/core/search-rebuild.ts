@@ -20,7 +20,7 @@ const RepositorySchema = z.tuple([z.string().nullable(), NameListSchema]);
 export interface RebuiltParts {
   readonly title: string | null;
   readonly postText: string | null;
-  readonly digest: Readonly<{ title: string | null; summary: string | null }>;
+  readonly digest: Readonly<{ title: string; summary: string }> | null;
   readonly tagNames: ReadonlyArray<string>;
   readonly repository: string | null;
   readonly extras: string;

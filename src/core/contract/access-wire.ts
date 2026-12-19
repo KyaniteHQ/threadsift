@@ -11,6 +11,7 @@ import {
   DailyBudgetSchema,
   ScopeListSchema,
   TokenBudgetSchema,
+  TokenScopesSchema,
 } from "./agent-token-contract.ts";
 
 const LibrarySessionSchema = z.object({ database: z.string().min(1), noItems: z.boolean() });
@@ -92,16 +93,23 @@ export type RevokeTokensRequest = z.infer<typeof RevokeTokensRequestSchema>;
 
 export const ChangeBudgetRequestSchema = z.object({ dailyBudget: DailyBudgetSchema });
 
-const TokenSchema = z.object({
+const TokenFields = {
   id: z.number().int(),
   name: z.string(),
   createdAt: z.number().int(),
   lastUsedAt: z.number().int().nullable(),
-  scopes: ScopeListSchema.readonly(),
   budget: TokenBudgetSchema,
-});
+  botInstall: z.boolean(),
+};
 
-export const CreatedTokenResponseSchema = z.object({ token: TokenSchema, value: z.string() });
+const TokenSchema = z.object({ ...TokenFields, scopes: TokenScopesSchema });
+
+const CreatedTokenSchema = z.object({ ...TokenFields, scopes: ScopeListSchema.readonly() });
+
+export const CreatedTokenResponseSchema = z.object({
+  token: CreatedTokenSchema,
+  value: z.string(),
+});
 
 export const TokenSummaryResponseSchema = z.object({ token: TokenSchema });
 
@@ -110,6 +118,8 @@ export const TokenListResponseSchema = z.object({ tokens: z.array(TokenSchema) }
 export const CallerScopesResponseSchema = z.object({ scopes: ScopeListSchema.readonly() });
 
 export type Token = z.infer<typeof TokenSchema>;
+
+export type CreatedToken = z.infer<typeof CreatedTokenSchema>;
 
 export type CreateTokenRequest = z.input<typeof CreateTokenRequestSchema>;
 

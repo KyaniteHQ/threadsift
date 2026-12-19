@@ -12,7 +12,6 @@ import {
   failureLabel,
   interruptedLabel,
   missingFilesLabel,
-  missingTopicLabel,
   openItemsLabel,
   queuedDigestsLabel,
   runningLabel,
@@ -45,6 +44,8 @@ function statusLine(view: RestoreStatus, progress: Progress | null): string | nu
       return view.libraryEmpty ? RESTORE_TEXT.cancelled : RESTORE_TEXT.cancelledKept;
     case "none":
     case "uploading":
+    case "paused":
+    case "cancel-failed":
     case "failed":
       return null;
     default:
@@ -68,7 +69,6 @@ function FileWait({ text, entered }: Readonly<{ text: string; entered: boolean }
 }
 
 function DoneDetail({ view }: Readonly<{ view: Extract<RestoreStatus, { state: "done" }> }>) {
-  const topicNotice = missingTopicLabel(view.topicRows);
   const openNotice = openItemsLabel(view.unfinished);
 
   return (
@@ -79,7 +79,6 @@ function DoneDetail({ view }: Readonly<{ view: Extract<RestoreStatus, { state: "
       {total(view.dropped) > 0 ? (
         <p className="ai-meta">{droppedLabel(total(view.dropped))}</p>
       ) : null}
-      {topicNotice === null ? null : <p className="ai-meta">{topicNotice}</p>}
       {view.missingFiles > 0 ? (
         <p className="ai-meta">{missingFilesLabel(view.missingFiles)}</p>
       ) : null}
@@ -112,10 +111,11 @@ function Detail({ view, progress }: Readonly<{ view: RestoreStatus; progress: Pr
       );
     case "done":
       return <DoneDetail view={view} />;
-    case "failed":
-      return null;
     case "none":
+    case "paused":
     case "cancelling":
+    case "cancel-failed":
+    case "failed":
     case "cancelled":
       return null;
     default:
@@ -132,7 +132,11 @@ type Ending = Readonly<{
 
 function Actions({ view, acting, cancel, resume }: Ending) {
   const canCancel =
-    view.state === "uploading" || view.state === "failed" || view.state === "running";
+    view.state === "uploading" ||
+    view.state === "running" ||
+    view.state === "paused" ||
+    view.state === "cancel-failed" ||
+    view.state === "failed";
 
   if (!canCancel) return null;
 
@@ -140,7 +144,7 @@ function Actions({ view, acting, cancel, resume }: Ending) {
 
   return (
     <div className="ai-actions">
-      {view.state === "failed" && view.resumable ? (
+      {view.state === "paused" && view.resumable ? (
         <SwapButton
           label={RESTORE_TEXT.resume}
           busyLabel={RESTORE_TEXT.resuming}
@@ -197,7 +201,9 @@ function offersPicker(view: RestoreStatus): boolean {
 
   switch (view.state) {
     case "running":
+    case "paused":
     case "cancelling":
+    case "cancel-failed":
       return false;
     case "failed":
       return !view.holdsLibrary;
@@ -237,11 +243,7 @@ export function RestoreBlock({
         />
       ) : null}
       <Detail view={view} progress={progress} />
-      <BackupFailure
-        text={
-          progress === null && view.state === "failed" ? failureLabel(view.failure, view) : null
-        }
-      />
+      <BackupFailure text={progress === null ? failureLabel(view) : null} />
       {progress === null ? (
         <Actions view={view} acting={acting} cancel={cancel} resume={resume} />
       ) : null}

@@ -15,7 +15,10 @@ import {
   VERIFY_PATH,
   occupyBot,
   VERIFY_ANSWER,
+  digestsMadeByTasks,
+  sentReleaseWake,
   sentVerifyTask,
+  sweptADayPast,
   verifyingTask,
 } from "./grok-bot-provider-fixtures.ts";
 import { Instance } from "./instance.ts";
@@ -84,12 +87,16 @@ describe("Verify with Grok Bot waits for the answer the bot posts and reads the 
     assert.equal(taskRow(instance, task.id).answered_at, null);
   });
 
-  it("returns provider-busy when the bot answers with an error", async (t) => {
+  it("returns bot-error when the bot answers with an error, and fails the task at once because no job charges it", async (t) => {
     const task = await sentVerifyTask(instance);
     const { result } = await verifyingTask(t, instance, task);
 
     assert.equal((await answered(instance, task, { error: "The routine failed" })).status, 204);
-    assert.deepEqual(await result, { kind: "refused", reason: "provider-busy", status: null });
+    assert.deepEqual(await result, { kind: "refused", reason: "bot-error", status: null });
+
+    const row = taskRow(instance, task.id);
+
+    assert.deepEqual([row.state, row.refusal, row.answered_at], ["failed", "bot-error", null]);
   });
 
   it("stops waiting and closes the task when the caller goes away", async (t) => {
@@ -122,7 +129,7 @@ describe("Verify with Grok Bot waits for the answer the bot posts and reads the 
     );
   });
 
-  it("through the route refuses with provider-busy and starts no task when the bot has no free place", async () => {
+  it("through the route refuses with bot-busy and starts no task when the bot has no free place", async () => {
     occupyBot(instance, GROK_BOT_IN_FLIGHT);
 
     const known = taskRows(instance).length;
@@ -130,10 +137,53 @@ describe("Verify with Grok Bot waits for the answer the bot posts and reads the 
 
     assert.deepEqual(VerifyResultSchema.parse(JSON.parse(answer.body)), {
       kind: "refused",
-      reason: "provider-busy",
+      reason: "bot-busy",
       status: null,
     });
     assert.equal(taskRows(instance).length, known);
+  });
+});
+
+describe("a task that no job owns closes when the bot answers it", () => {
+  let instance: Instance;
+
+  before(async () => {
+    instance = await botInstance();
+  });
+
+  after(() => instance.close());
+
+  it("stores an answered release wake as done, and the sweep leaves it done a day past its deadline", async () => {
+    const wake = await sentReleaseWake(instance);
+
+    assert.equal((await answered(instance, wake, { result: VERIFY_ANSWER })).status, 204);
+
+    const closed = taskRow(instance, wake.id);
+
+    assert.deepEqual([closed.state, closed.refusal], ["done", null]);
+    assert.notEqual(closed.answered_at, null);
+
+    await sweptADayPast(instance, closed.deadline);
+
+    assert.equal(taskRow(instance, wake.id).state, "done");
+    assert.equal((await answered(instance, wake, { result: VERIFY_ANSWER })).status, 409);
+  });
+
+  it("stores an answered Verify as done when no request waits for it any more", async () => {
+    const task = await sentVerifyTask(instance);
+
+    assert.equal((await answered(instance, task, { result: VERIFY_ANSWER })).status, 204);
+    assert.equal(taskRow(instance, task.id).state, "done");
+  });
+
+  it("fails a release wake as bot-error when the bot answers with an error", async () => {
+    const wake = await sentReleaseWake(instance);
+
+    assert.equal((await answered(instance, wake, { error: "The routine failed" })).status, 204);
+
+    const row = taskRow(instance, wake.id);
+
+    assert.deepEqual([row.state, row.refusal, row.answered_at], ["failed", "bot-error", null]);
   });
 });
 
@@ -145,6 +195,7 @@ describe("a waiting Verify reads only its own task row", () => {
     source = await Instance.start();
     await source.setUp();
     await savedLibrary(source, { inlineText: 1, fileText: 0 });
+    digestsMadeByTasks(source);
     target = await botInstance();
   });
 

@@ -28,7 +28,7 @@ const readRoute = createRoute({
     ...accessRefusals(OWNER),
     200: jsonBody(
       GithubSettingsViewSchema,
-      "Whether a GitHub token is saved, missing or unreadable, and whether this Instance has a usable sealing key. No token is returned.",
+      "The state of the GitHub token: `no-sealing-key` when the Instance has no usable sealing key, `none`, `saved`, or `unreadable` when the sealing key does not open the saved token. No token is returned.",
     ),
   },
 });

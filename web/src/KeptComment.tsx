@@ -7,7 +7,7 @@ import { handleOf } from "../../src/core/contract/reader-text.ts";
 import { useCommentFold } from "./comment-fold.ts";
 import { useOpenOnReveal } from "./highlights-context.ts";
 import { PostTextView } from "./post-text-module.tsx";
-import { OP_LABEL, SHOW_FULL_COMMENT, SHOW_LESS, scoreLabel } from "./reader-text.ts";
+import { OP_LABEL, SHOW_FULL_COMMENT, SHOW_LESS, measureLabel } from "./reader-text.ts";
 import { XPostByline } from "./XPostByline.tsx";
 
 type Comment = Extract<CommentNode, { kind: "comment" }>;
@@ -89,8 +89,9 @@ function CommentText({ comment }: Readonly<{ comment: Comment }>) {
 export function KeptComment({
   comment,
   source,
-  op,
-}: Readonly<{ comment: Comment; source: Item["source"]; op: boolean }>) {
+}: Readonly<{ comment: Comment; source: Item["source"] }>) {
+  const measure = measureLabel(comment);
+
   return (
     <div className="cm-card">
       {source === "x" && comment.author !== null ? (
@@ -101,13 +102,13 @@ export function KeptComment({
           postedAt={comment.postedAt}
         />
       ) : null}
-      {(source !== "x" || op || comment.score !== null) && (
+      {(source !== "x" || comment.byAuthor || measure !== null) && (
         <p className="cm-head">
           {source === "x" ? null : (
             <span className="cm-author">{handleOf(source, comment.author)}</span>
           )}
-          {op ? <span className="op">{OP_LABEL}</span> : null}
-          <span>{comment.score === null ? "" : scoreLabel(comment.score, source)}</span>
+          {comment.byAuthor ? <span className="op">{OP_LABEL}</span> : null}
+          <span>{measure ?? ""}</span>
         </p>
       )}
       <CommentText comment={comment} />

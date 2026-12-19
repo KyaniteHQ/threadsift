@@ -2,11 +2,11 @@ import { X_QUOTES_MAX } from "../../../core/contract/limits.ts";
 import { isXProfileImage, onlyXImages } from "../../../core/contract/x-images.ts";
 import { XHandle, xDisplayName } from "../../../core/contract/x-wire.ts";
 import type { XReadReply, XReadThread, XQuoted } from "../../../core/contract/x-wire.ts";
+import { isByAuthor } from "../../thread/core/thread-parse.ts";
 import { cutByLimit } from "./x-api-plan.ts";
 import type { PlanFacts, SearchStep } from "./x-api-plan.ts";
 import { postedAtOf, referenced, shownText } from "./x-api-posts.ts";
 import type { ApiPost, Includes, Lookup, SearchPage } from "./x-api-posts.ts";
-import { sameHandle } from "./x-author-thread.ts";
 
 export interface SearchRead {
   readonly step: SearchStep;
@@ -175,6 +175,7 @@ function replyOf(
     id: post.id,
     parentId,
     author,
+    authorId: post.author_id,
     ...profileOf(post.author_id, known),
     text: shownText(post, false),
     postedAt: postedAtOf(post),
@@ -199,6 +200,7 @@ export function threadOf(reads: Readonly<XApiReads>): XReadThread | null {
     post: {
       id: root.id,
       author,
+      authorId: root.author_id,
       ...profileOf(root.author_id, known),
       text: shownText(root, chain.length > 0),
       postedAt: postedAtOf(root),
@@ -248,7 +250,6 @@ export function factsOf(reads: Readonly<XApiReads>): PlanFacts {
 
       return { step, minLikes, nextToken, cut: cutByLimit(size, nextToken) };
     }),
-    repliesByOthers:
-      thread?.replies.filter(({ author }) => !sameHandle(author, thread.post.author)).length ?? 0,
+    repliesByOthers: thread?.replies.filter((reply) => !isByAuthor(thread.post, reply)).length ?? 0,
   };
 }

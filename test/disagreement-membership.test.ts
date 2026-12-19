@@ -37,9 +37,6 @@ describe("a Topic is read again only when the exact list of its newest 12 Items 
       { id: 60, topic: 4, token: 10 },
       { id: 61, topic: 4, token: 40 },
     ]);
-    instance.database.exec(
-      "insert into ai_tasks (id, kind, inputs, input_revision, executor, attempts, deadline, state) values (20, 'digest', '{}', 0, 'caller', 1, 0, 'done'), (30, 'digest', '{}', 0, 'caller', 1, 0, 'done')",
-    );
     store(1, span(100, 2));
     store(2, span(110, 12));
     store(3, span(131, 12));
@@ -63,10 +60,7 @@ describe("a Topic is read again only when the exact list of its newest 12 Items 
   });
 
   it("is not touched by a new Digest of an Item outside the newest 12, and is touched by one of a compared Item", async () => {
-    instance.database.exec(
-      "insert into ai_tasks (id, kind, inputs, input_revision, executor, attempts, deadline, state) values (900, 'digest', '{}', 0, 'caller', 1, 0, 'done'), (901, 'digest', '{}', 0, 'caller', 1, 0, 'done')",
-    );
-    instance.database.exec("update digests set task_id = 900 where item_id = 130");
+    instance.database.exec("update digests set id = 900 where item_id = 130");
     const task = "disagreement_proposals";
     const previous = claims(instance, task)[0]?.last_run_at ?? 0;
     const previousStates = jobsOf(instance, task).map(({ state }) => state);
@@ -78,7 +72,7 @@ describe("a Topic is read again only when the exact list of its newest 12 Items 
     );
     assert.deepEqual(tasksOf(instance), []);
 
-    instance.database.exec("update digests set task_id = 901 where item_id = 142");
+    instance.database.exec("update digests set id = 901 where item_id = 142");
     await runWeek(instance);
     assert.deepEqual(sentTopics(), ["Thirteen"]);
   });

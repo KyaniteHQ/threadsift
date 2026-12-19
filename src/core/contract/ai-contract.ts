@@ -41,6 +41,8 @@ export const AiRefusalSchema = z.enum([
   ...AiExecutionRefusalSchema.options,
   "key-needed",
   "secret-missing",
+  "bot-error",
+  "bot-busy",
 ]);
 
 export type AiRefusal = z.infer<typeof AiRefusalSchema>;
@@ -94,6 +96,8 @@ export function retriesAi({ reason, status }: Readonly<AiRefused>): boolean {
     case "unreachable":
     case "timeout":
     case "provider-busy":
+    case "bot-error":
+    case "bot-busy":
       return true;
     case "no-json":
       return status === null || (status >= 200 && status < 300);
@@ -121,9 +125,9 @@ export function retriesAi({ reason, status }: Readonly<AiRefused>): boolean {
 export type AiConnection = HttpAiConnection | BindingAiConnection | ResolvedCliConnection;
 
 export type ModelAi =
-  | { readonly state: "not-configured" | "secret-missing" }
+  | { readonly readiness: "not-configured" | "secret-missing" }
   | {
-      readonly state: "ready";
+      readonly readiness: "ready";
       readonly config: HttpAiConnection | BindingAiConnection | CliAiConnection;
     };
 
@@ -148,16 +152,12 @@ export interface ResolvedCliConnection {
   readonly kind: "cli";
   readonly provider: CliProvider;
   readonly effort: string | undefined;
-  readonly model: string;
+  readonly model: string | null;
 }
 
 export type CliSelection =
   | ResolvedCliConnection
   | (AiRefused & { readonly reason: "invalid-effort" | "model-not-found" | "not-configured" });
-
-export function modelOf({ model }: Readonly<Pick<AiConnection, "model">>): string | null {
-  return model === "" ? null : model;
-}
 
 export type AiExecution<Result> =
   | { readonly kind: "done"; readonly result: Result }

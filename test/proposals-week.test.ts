@@ -6,7 +6,7 @@ import { z } from "zod";
 import { WEEK_MS } from "../src/core/contract/time-units.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { paste, saveProvider, until } from "./library-fixtures.ts";
-import { seedProposal } from "./proposal-seed.ts";
+import { seedDeclined, seedProposal } from "./proposal-seed.ts";
 import {
   jobsOf,
   claims,
@@ -31,7 +31,6 @@ const MODEL_TASKS = ["proposals", "topic_proposals", "disagreement_proposals"] a
 
 describe("each weekly model check has its own claim", () => {
   let library: Instance;
-  let owner: number;
 
   before(async () => {
     const withoutDigest = await Instance.start({ secretKey: SECRET_KEY });
@@ -49,7 +48,7 @@ describe("each weekly model check has its own claim", () => {
 
     library = await Instance.start({ secretKey: SECRET_KEY });
     await library.setUp();
-    owner = await seedLibrary(library);
+    await seedLibrary(library);
     await nextSweep(library);
     for (const task of MODEL_TASKS) {
       assert.deepEqual([claims(library, task), jobsOf(library, task)], [[], []]);
@@ -76,10 +75,7 @@ describe("each weekly model check has its own claim", () => {
       const untouched = otherClaims();
 
       assert.equal(claimed.length, 1);
-      assert.deepEqual(
-        jobsOf(library, task).map(({ item_id }) => item_id),
-        [owner],
-      );
+      assert.equal(jobsOf(library, task).length, 1);
 
       const otherJobs = () => others.map((kind) => jobsOf(library, kind).length);
       const priorJobs = otherJobs();
@@ -135,67 +131,63 @@ describe("each weekly model check has its own claim", () => {
   });
 });
 
-describe("deleting the Item that owns the weekly job", () => {
+describe("deleting an Item while the weekly jobs are open", () => {
   let instance: Instance;
-  let owner: number;
+  let newest: number;
 
   before(async () => {
     instance = await Instance.start({ secretKey: SECRET_KEY });
     await instance.setUp();
-    owner = await seedLibrary(instance);
+    newest = await seedLibrary(instance);
     await saveProvider(instance);
   });
 
   after(() => instance.close());
 
-  it("removes the open job and the tasks it recorded, and the next week opens one again", async () => {
+  it("keeps the jobs and the tasks they recorded, which name no Item, and the next week opens no second job", async () => {
     await instance.tick();
-    assert.deepEqual(
-      jobsOf(instance, "proposals").map(({ item_id: itemId }) => itemId),
-      [owner],
-    );
 
+    const jobs = [...jobsOf(instance, "proposals"), ...jobsOf(instance, "topic_proposals")];
     const tasks = await until(
-      "the owner Item has a proposals and a topic_proposals task",
+      "the proposals and the topic_proposals job each recorded a task",
       () =>
         instance.database.rows(
-          z.object({ id: z.number(), kind: z.string() }),
-          "select id, kind from ai_tasks where item_id = ? and kind in ('proposals', 'topic_proposals') order by kind",
-          owner,
+          z.object({ id: z.number(), kind: z.string(), item_id: z.number().nullable() }),
+          "select id, kind, item_id from ai_tasks where kind in ('proposals', 'topic_proposals') order by kind",
         ),
       (found) => found.length === 2,
     );
+
+    assert.equal(jobs.length, 2);
     assert.deepEqual(
-      tasks.map(({ kind }) => kind),
-      ["proposals", "topic_proposals"],
+      tasks.map(({ kind, item_id: itemId }) => [kind, itemId]),
+      [
+        ["proposals", null],
+        ["topic_proposals", null],
+      ],
     );
 
-    assert.equal((await instance.send("DELETE", `/api/items/${String(owner)}`)).status, 204);
-    assert.deepEqual(jobsOf(instance, "proposals"), []);
-    assert.deepEqual(jobsOf(instance, "topic_proposals"), []);
-    for (const task of tasks) {
-      assert.deepEqual(
-        instance.database.rows(
-          z.object({ id: z.number() }),
-          "select id from ai_tasks where id = ?",
-          task.id,
-        ),
-        [],
-      );
-    }
+    assert.equal((await instance.send("DELETE", `/api/items/${String(newest)}`)).status, 204);
     assert.deepEqual(
-      instance.database.rows(
-        z.object({ id: z.number() }),
-        "select id from ai_tasks where item_id = ?",
-        owner,
+      [...jobsOf(instance, "proposals"), ...jobsOf(instance, "topic_proposals")].map(
+        ({ id }) => id,
       ),
-      [],
+      jobs.map(({ id }) => id),
+    );
+    assert.equal(
+      instance.database.rowCount(
+        "ai_tasks",
+        `id in (${tasks.map(({ id }) => String(id)).join(", ")})`,
+      ),
+      2,
     );
 
+    instance.database.exec(
+      "update jobs set state = 'queued', claim_expires = null, next_attempt_at = 9999999999999 where kind = 'proposals'",
+    );
     moveClaimBack(instance, "proposals");
     await nextSweep(instance);
     assert.equal(jobsOf(instance, "proposals").length, 1);
-    assert.notEqual(jobsOf(instance, "proposals")[0]?.item_id, owner);
   });
 });
 
@@ -224,16 +216,13 @@ describe("the run sends no pair that already has a row, whichever way round the 
       return found.id;
     };
 
-    const seedDecided = (from: string, into: string, reason: string | null, state: string) =>
-      seedProposal(
-        instance,
-        "tag-merge",
-        { fromTagId: tagId(from), intoTagId: tagId(into) },
-        { reason, state },
-      );
-
-    seedDecided("llms", "llm", "The same concept.", "rejected");
-    seedDecided("machine learning", "machine-learning", null, "declined");
+    seedProposal(
+      instance,
+      "tag-merge",
+      { fromTagId: tagId("llms"), intoTagId: tagId("llm") },
+      { reason: "The same concept.", state: "rejected" },
+    );
+    seedDeclined(instance, "tag-merge", [tagId("machine learning"), tagId("machine-learning")]);
     await instance.tick();
 
     const [task] = await until(

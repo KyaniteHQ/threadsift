@@ -26,6 +26,7 @@ type ExclusionReason =
   | "derived"
   | "bot-state"
   | "carried-in-manifest"
+  | "carried-in-item-record"
   | "names-the-database";
 
 const EXCLUDED_TABLES = {
@@ -48,8 +49,11 @@ const EXCLUDED_TABLES = {
   x_settings: "provider-choice",
   threadsift_bot: "bot-state",
   jobs: "work-in-flight",
+  merge_runs: "work-in-flight",
   exports: "work-in-flight",
   restores: "work-in-flight",
+  library_changes: "work-in-flight",
+  restore_changes: "work-in-flight",
   guards: "work-in-flight",
   scheduled_runs: "work-in-flight",
   file_cleaning: "work-in-flight",
@@ -58,6 +62,7 @@ const EXCLUDED_TABLES = {
   x_checks: "work-in-flight",
   x_api_spend: "spend-counter",
   x_api_item_spend: "spend-counter",
+  item_revisions: "derived",
   search_parts: "derived",
   search_index: "derived",
   search_index_config: "derived",
@@ -72,6 +77,7 @@ const EXCLUDED_TABLES = {
   d1_migrations: "carried-in-manifest",
   sqlite_sequence: "carried-in-manifest",
   database_identity: "names-the-database",
+  pending_pages: "carried-in-item-record",
 } as const satisfies Readonly<Record<string, ExclusionReason>>;
 
 const NamesSchema = z.array(z.object({ name: z.string() }));

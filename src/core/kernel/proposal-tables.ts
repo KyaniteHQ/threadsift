@@ -5,12 +5,14 @@ import {
   foreignKey,
   index,
   integer,
+  primaryKey,
   sqliteTable,
   text,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 
+import type { DigestId } from "../contract/digest-schema.ts";
 import { MERGE_KINDS, PROPOSAL_KINDS, PROPOSAL_STATES } from "../contract/proposal-contract.ts";
 import { tags, topics } from "./catalog-tables.ts";
 import { highlights } from "./highlight-tables.ts";
@@ -25,27 +27,15 @@ export const proposals = sqliteTable(
     reason: text("reason"),
     state: text("state", { enum: PROPOSAL_STATES }).notNull(),
     createdAt: integer("created_at").notNull(),
-    cursor: integer("cursor"),
-    moved: integer("moved"),
-    unitRevision: integer("unit_revision"),
-    failedRuns: integer("failed_runs"),
   },
   (table) => [
-    check(
-      "proposals_accepting_check",
-      sql`${table.state} = 'accepting' or (${table.cursor} is null and ${table.moved} is null and ${table.unitRevision} is null and ${table.failedRuns} is null)`,
-    ),
-    check(
-      "proposals_state_check",
-      sql`${table.state} not in ('accepting', 'declined') or ${table.kind} in (${listed(MERGE_KINDS)})`,
-    ),
     check(
       "proposals_values_check",
       sql`${table.kind} in (${listed(PROPOSAL_KINDS)}) and ${table.state} in (${listed(PROPOSAL_STATES)})`,
     ),
     check(
-      "proposals_open_reason",
-      sql`${table.state} <> 'open' or length(coalesce(${table.reason}, '')) > 0`,
+      "proposals_reason",
+      sql`case when ${table.kind} in (${listed(MERGE_KINDS)}) or (${table.kind} = ${literal("items-disagree")} and ${table.state} <> ${literal("accepted")}) then length(coalesce(${table.reason}, '')) > 0 else ${table.reason} is null end`,
     ),
     uniqueIndex("proposals_id_kind").on(table.id, table.kind),
     index("proposals_state").on(table.state, table.id),
@@ -58,6 +48,45 @@ const subjectKey = () => ({
 });
 
 const PROPOSAL_PARENT: [AnySQLiteColumn, AnySQLiteColumn] = [proposals.id, proposals.kind];
+
+export const mergeRuns = sqliteTable(
+  "merge_runs",
+  {
+    proposalId: integer("proposal_id").primaryKey(),
+    kind: text("kind", { enum: MERGE_KINDS }).notNull(),
+    cursor: integer("cursor"),
+    moved: integer("moved").notNull().default(0),
+    revision: integer("revision").notNull().default(0),
+    failedRuns: integer("failed_runs").notNull().default(0),
+  },
+  (table) => [
+    check("merge_runs_kind", sql`${table.kind} in (${listed(MERGE_KINDS)})`),
+    foreignKey({ columns: [table.proposalId, table.kind], foreignColumns: PROPOSAL_PARENT }),
+  ],
+);
+
+function declinedPairs<Name extends string>(name: Name, parent: typeof tags | typeof topics) {
+  return sqliteTable(
+    name,
+    {
+      lowId: integer("low_id")
+        .notNull()
+        .references(() => parent.id, { onDelete: "cascade" }),
+      highId: integer("high_id")
+        .notNull()
+        .references(() => parent.id, { onDelete: "cascade" }),
+    },
+    (table) => [
+      primaryKey({ columns: [table.lowId, table.highId] }),
+      check(`${name}_order`, sql`${table.lowId} < ${table.highId}`),
+      index(`${name}_high`).on(table.highId),
+    ],
+  );
+}
+
+export const declinedTagPairs = declinedPairs("declined_tag_pairs", tags);
+
+export const declinedTopicPairs = declinedPairs("declined_topic_pairs", topics);
 
 export const tagMergeProposals = sqliteTable(
   "tag_merge_proposals",
@@ -139,8 +168,8 @@ export const itemsDisagreeProposals = sqliteTable(
     intoItemId: integer("into_item_id")
       .notNull()
       .references(() => items.id, { onDelete: "cascade" }),
-    fromDigest: integer("from_digest").notNull(),
-    intoDigest: integer("into_digest").notNull(),
+    fromDigest: integer("from_digest").$type<DigestId>().notNull(),
+    intoDigest: integer("into_digest").$type<DigestId>().notNull(),
   },
   (table) => [
     check("items_disagree_proposals_kind", sql`${table.kind} = ${literal("items-disagree")}`),
@@ -165,4 +194,8 @@ export function hasSubject(): SQL {
   );
 
   return sql`${proposals.id} in (${sql.join(tables, sql` union all `)})`;
+}
+
+export function proposalExists(): SQL {
+  return sql`(${proposals.state} = ${literal("accepted")} or ${hasSubject()})`;
 }

@@ -5,7 +5,6 @@ import { overviewGaveUp } from "./topic-overview-run.ts";
 
 export const topicOverviewHandler = defineJob("topic_overview", {
   deadlineMs: AI_DEADLINE_MS,
-  blockedBy: ["digest"],
   attempt: topicOverviewKind.attempt,
   exhausted: (db, job) => overviewGaveUp(db, job),
 });

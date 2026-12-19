@@ -111,11 +111,10 @@ describe("an X thread is stored like a Reddit thread, read in the Reader and reb
 
     const kept = detail.comments.nodes.find((node) => node.kind === "comment");
 
-    assert.deepEqual(kept?.kind === "comment" ? [kept.author, kept.body, kept.score] : [], [
-      "Someone",
-      SECOND_FACT,
-      null,
-    ]);
+    assert.deepEqual(
+      kept?.kind === "comment" && "likes" in kept ? [kept.author, kept.body, kept.likes] : [],
+      ["Someone", SECOND_FACT, null],
+    );
   });
 
   it("replaces the thread and advances the generation on a Paste with new content, and keeps it on a Paste of the link alone", async () => {
@@ -205,11 +204,11 @@ describe("an X thread is stored like a Reddit thread, read in the Reader and reb
 
     assert.deepEqual(
       instance.database.rows(
-        z.object({ rows: z.string(), digest: z.string() }),
-        "select json_group_array(id order by position) as rows, (select json_extract(digest, '$.keptComments') from digests where item_id = ?1) as digest from thread_comments where item_id = ?1 and kept = 1",
+        z.object({ rows: z.string() }),
+        "select json_group_array(id order by position) as rows from thread_comments where item_id = ? and kept = 1",
         item.id,
       ),
-      [{ rows: JSON.stringify([PARENT, CHILD]), digest: JSON.stringify([PARENT, CHILD]) }],
+      [{ rows: JSON.stringify([PARENT, CHILD]) }],
     );
   });
 

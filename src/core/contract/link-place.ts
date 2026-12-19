@@ -58,7 +58,9 @@ export function shownUrl(url: string): string {
   return url.replace(SCHEME_AND_WWW, "");
 }
 
-export function itemAddressFor(address: string, audience: "owner" | "public"): string {
+export type Audience = "owner" | "public";
+
+export function itemAddressFor(address: string, audience: Audience): string {
   const url = new URL(address);
   if (audience === "owner" && url.username === "" && url.password === "") return address;
   url.username = "";

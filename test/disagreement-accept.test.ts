@@ -15,7 +15,7 @@ import {
 } from "./disagreement-pin-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { lockedWriter } from "./locked-writer.ts";
-import { readPage } from "./lost-highlight-fixtures.ts";
+import { proposalRows, readPage } from "./lost-highlight-fixtures.ts";
 
 describe("Accept of a disagreement keeps the pair as a Pin", () => {
   let instance: Instance;
@@ -34,7 +34,7 @@ describe("Accept of a disagreement keeps the pair as a Pin", () => {
 
   after(() => instance.close());
 
-  it("stores one Pin with the pair key, the reason and both Digest tokens, deletes the row, lists it no more and answers 404 the second time, with no Provider saved", async () => {
+  it("stores one Pin with the pair, the reason and both Digest tokens, keeps the Proposal as accepted with no reason, lists it no more and answers 409 not-open the second time, with no Provider saved", async () => {
     const id = proposeDisagreement(instance, [1, 2]);
 
     assert.deepEqual(await acceptStatus(instance, id), [200, { state: "done" }]);
@@ -42,18 +42,20 @@ describe("Accept of a disagreement keeps the pair as a Pin", () => {
       pinRows(instance).map(({ id: _id, ...pin }) => pin),
       [
         {
-          from_key: "1:2",
-          from_name: "They give opposite advice.",
-          from_item_id: 1,
-          into_item_id: 2,
-          from_digest: 1,
-          into_digest: 2,
+          reason: "They give opposite advice.",
+          low_item_id: 1,
+          high_item_id: 2,
+          low_digest: 1,
+          high_digest: 2,
         },
       ],
     );
     assert.deepEqual(disagreementRows(instance), []);
+    assert.deepEqual(proposalRows(instance), [
+      { id, kind: "items-disagree", state: "accepted", reason: null },
+    ]);
     assert.deepEqual((await readPage(instance)).proposals, []);
-    assert.deepEqual(await acceptStatus(instance, id), [404, { error: "Not found" }]);
+    assert.deepEqual(await acceptStatus(instance, id), [409, { error: "not-open" }]);
   });
 
   it("answers 409 not-open for a rejected row and keeps it", async () => {
@@ -88,8 +90,11 @@ describe("Accept of a disagreement keeps the pair as a Pin", () => {
     instance.database.exec("update items set topic_id = 1 where id = 8");
     assert.deepEqual(await acceptStatus(instance, id), [200, { state: "done" }]);
     assert.deepEqual(
-      pinRows(instance).map((pin) => pin.from_key),
-      ["1:2", "7:8"],
+      pinRows(instance).map((pin) => [pin.low_item_id, pin.high_item_id]),
+      [
+        [1, 2],
+        [7, 8],
+      ],
     );
   });
 });
@@ -114,7 +119,7 @@ describe("an open row for a pair that already has a current Pin", () => {
       200,
       { state: "done" },
     ]);
-    instance.database.exec("update pins set from_name = 'The first reason.'");
+    instance.database.exec("update disagreement_pins set reason = 'The first reason.'");
 
     const [earlier] = pinRows(instance);
     const again = proposeDisagreement(instance, [1, 2]);
@@ -155,7 +160,7 @@ describe("accepting a new row for a pair whose Pin is stale", () => {
 
     assert.equal(found.length, 1);
     assert.equal(found[0]?.id, older?.id);
-    assert.deepEqual([found[0]?.from_digest, found[0]?.into_digest], [1, 950]);
+    assert.deepEqual([found[0]?.low_digest, found[0]?.high_digest], [1, 950]);
   });
 });
 

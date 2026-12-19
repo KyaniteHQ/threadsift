@@ -9,7 +9,6 @@ import type {
 } from "../../../core/contract/comment-view.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { eligibleDigest } from "../../../core/kernel/digest-opening.ts";
-import { isReadableDigest, readStoredDigest } from "../../../core/kernel/digest-stored.ts";
 import type { DigestRule } from "../../../core/kernel/digest-stored.ts";
 import { NOT_FAILED } from "../../../core/kernel/item-status.ts";
 import { hasOpenJob } from "../../../core/kernel/job-rows.ts";
@@ -18,6 +17,8 @@ import { digests, items, threadComments, threads } from "../../../core/kernel/sc
 import type { StoredThread } from "./stored-thread.ts";
 import { digestCoversThread, latestGeneration, readGeneration } from "./thread-generation.ts";
 import { commentReadable, keptByDigest } from "./thread-store.ts";
+
+export { X_READER_COLUMNS } from "./x-reader-columns.ts";
 
 export function readableBody(
   db: Database,
@@ -44,6 +45,7 @@ function threadRows(db: Database, itemId: number, rule: DigestRule) {
 
   return db
     .select({
+      source: threadComments.source,
       id: threadComments.id,
       parentId: threadComments.parentId,
       depth: threadComments.depth,
@@ -52,6 +54,7 @@ function threadRows(db: Database, itemId: number, rule: DigestRule) {
       kept: sql<boolean>`${keptByDigest(rule)}`.mapWith(Boolean),
       readable: sql<boolean>`${readable}`.mapWith(Boolean),
       author: sql<string | null>`case when ${readable} then ${threadComments.author} end`,
+      byAuthor: sql<boolean>`(${readable} and ${threadComments.byAuthor} = 1)`.mapWith(Boolean),
       body: sql<string | null>`case when ${readable} then ${threadComments.body} end`,
       score: sql<number | null>`case when ${readable} then ${threadComments.score} end`,
       postedAt: sql<number | null>`case when ${readable} then ${threadComments.postedAt} end`,
@@ -134,8 +137,6 @@ export function keptNodesOf(...args: Readonly<Parameters<typeof commentsOf>>) {
   ).nodes;
 }
 
-type FreshThread = Readonly<Pick<StoredThread, "nodes" | "linkedUrl">>;
-
 type StoredNode = Readonly<
   Pick<StoredThread["nodes"][number], "id" | "parentId" | "kind" | "body" | "eligible">
 >;
@@ -173,11 +174,11 @@ async function captureAt(
   return { nodes, linkedUrl: header?.linkedUrl ?? null };
 }
 
-function holds(stored: Readonly<Capture>, fresh: Readonly<FreshThread> | null): boolean {
+function holds(stored: Readonly<Capture>, fresh: Readonly<StoredThread> | null): boolean {
   const nodes = fresh?.nodes ?? [];
 
   return (
-    stored.linkedUrl === (fresh?.linkedUrl ?? null) &&
+    stored.linkedUrl === (fresh?.source === "reddit" ? fresh.linkedUrl : null) &&
     stored.nodes.length === nodes.length &&
     stored.nodes.every((node, at) => {
       const next = nodes[at];
@@ -197,7 +198,7 @@ function holds(stored: Readonly<Capture>, fresh: Readonly<FreshThread> | null): 
 export async function newestCaptureHolds(
   db: Database,
   itemId: number,
-  fresh: Readonly<FreshThread> | null,
+  fresh: Readonly<StoredThread> | null,
 ): Promise<boolean> {
   return holds(await captureAt(db, itemId, sql`(${latestGeneration(itemId)})`), fresh);
 }
@@ -205,17 +206,12 @@ export async function newestCaptureHolds(
 export async function digestReusableAt(
   db: Database,
   itemId: number,
-  fresh: Readonly<FreshThread> | null,
+  fresh: Readonly<StoredThread> | null,
 ): Promise<number | null> {
   const [covered, [stored]] = await Promise.all([
     captureAt(db, itemId, readGeneration(itemId)),
-    db
-      .select({ generation: digests.generation, digest: digests.digest })
-      .from(digests)
-      .where(eq(digests.itemId, itemId)),
+    db.select({ generation: digests.generation }).from(digests).where(eq(digests.itemId, itemId)),
   ]);
 
-  if (stored === undefined || !isReadableDigest(readStoredDigest(stored.digest))) return null;
-
-  return holds(covered, fresh) ? stored.generation : null;
+  return stored !== undefined && holds(covered, fresh) ? stored.generation : null;
 }

@@ -188,7 +188,7 @@ function useNoteBox({
   itemId,
   read,
   saved,
-}: Readonly<{ itemId: number; read: NoteView; saved: () => void }>) {
+}: Readonly<{ itemId: number; read: NoteView; saved: (itemRevision: number) => void }>) {
   const field = useRef<HTMLTextAreaElement>(null);
   const note = useNote(itemId, read, { field, saved });
   const offered = note.dirty && !note.pending && !note.replaced;
@@ -198,7 +198,9 @@ function useNoteBox({
   return { field, note, offered, change, press, saveFromButton };
 }
 
-export function NoteBox(props: Readonly<{ itemId: number; read: NoteView; saved: () => void }>) {
+export function NoteBox(
+  props: Readonly<{ itemId: number; read: NoteView; saved: (itemRevision: number) => void }>,
+) {
   const heading = useId();
   const keys = useId();
   const { field, note, offered, change, press, saveFromButton } = useNoteBox(props);

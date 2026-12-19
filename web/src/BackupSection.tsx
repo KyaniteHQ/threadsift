@@ -5,7 +5,6 @@ import { BackupFailure, BackupNote, BackupState } from "./BackupState.tsx";
 import { exportDownloadAddress } from "./export-api.ts";
 import {
   EXPORT_TEXT,
-  changedItemsLabel,
   failureLabel,
   openItemsLabel,
   oversizeLabel,
@@ -51,11 +50,11 @@ function openOf(view: ExportStatus): string | null {
     case "failed":
       return null;
     case "running":
-      return openItemsLabel(view.openItems, true);
+      return openItemsLabel(view.openItems);
     case "ready":
       return (
-        openItemsLabel(view.openItems, view.recordsOpenWork) ??
-        (view.pendingDigests || view.pendingPages ? EXPORT_TEXT.pendingInput : null)
+        openItemsLabel(view.openItems) ??
+        (view.suppliedDigests || view.pendingPages ? EXPORT_TEXT.pendingInput : null)
       );
     default:
       return view satisfies never;
@@ -63,11 +62,9 @@ function openOf(view: ExportStatus): string | null {
 }
 
 function warningsOf(view: ExportStatus): ReadonlyArray<string> {
-  if (view.state !== "ready") return [];
+  const oversize = view.state === "ready" ? oversizeLabel(view.entries, view.zipBytes) : null;
 
-  return [changedItemsLabel(view.changedAfter), oversizeLabel(view.entries, view.zipBytes)].filter(
-    (warning) => warning !== null,
-  );
+  return oversize === null ? [] : [oversize];
 }
 
 function State({ view }: Readonly<{ view: ExportStatus }>) {

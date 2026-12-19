@@ -28,7 +28,12 @@ export async function accountTurn(
   if (!(await holdsNoThread(db, itemId))) return { kind: "unused" };
 
   const now = Date.now();
-  const claim = { id: run.id, attempts: run.attempts, attemptGeneration: run.attemptGeneration };
+  const claim = {
+    id: run.id,
+    attempts: run.attempts,
+    attemptGeneration: run.attemptGeneration,
+    attemptSupplied: run.attemptSupplied,
+  };
   const taken = await takeTurn(db, claim, now);
 
   if (taken === null) {

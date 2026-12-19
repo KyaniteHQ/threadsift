@@ -1,5 +1,5 @@
 import type { Settings } from "../../design/system/settings-table.ts";
-import type { ListItem } from "../../src/core/contract/item-wire.ts";
+import type { Item } from "../../src/core/contract/item-wire.ts";
 import { handleOf } from "../../src/core/contract/reader-text.ts";
 import { Icon } from "./Icon.tsx";
 import { tagHue } from "./tag-hue.ts";
@@ -17,8 +17,8 @@ function afterTitle(value: string | null, title: string | null): string {
   return /[.!?。！？]$/u.test(title) && /^\s/u.test(rest) ? rest.trimStart() : text;
 }
 
-function CoverLines({ item }: Readonly<{ item: ListItem }>) {
-  const title = item.digestTitle ?? item.title;
+function CoverLines({ item }: Readonly<{ item: Item }>) {
+  const title = item.shownTitle;
   const text = afterTitle(item.excerpt, title);
   const description = afterTitle(item.description, title);
   if (description || text) {
@@ -58,10 +58,7 @@ function CoverLines({ item }: Readonly<{ item: ListItem }>) {
   );
 }
 
-export function ItemCover({
-  item,
-  layout,
-}: Readonly<{ item: ListItem; layout: Settings["layout"] }>) {
+export function ItemCover({ item, layout }: Readonly<{ item: Item; layout: Settings["layout"] }>) {
   return (
     <div
       className="it-media it-tile"

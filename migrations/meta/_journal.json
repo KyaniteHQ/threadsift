@@ -36,6 +36,153 @@
       "when": 1797368007455,
       "tag": "0004_search_folded",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1797604617915,
+      "tag": "0005_digest_failed_read_state_dropped",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797606991507,
+      "tag": "0006_restore_states",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1797608916746,
+      "tag": "0007_pending_pages_and_single_call",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1797610580043,
+      "tag": "0008_job_subjects",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1797614396866,
+      "tag": "0009_library_changes",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1797618874517,
+      "tag": "0010_digest_ids",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1797621238222,
+      "tag": "0011_digest_columns",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1797623537158,
+      "tag": "0012_provider_row_families",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1797624651644,
+      "tag": "0013_provider_choice_in_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1797628269277,
+      "tag": "0014_task_purpose_and_reported_state",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1797630830313,
+      "tag": "0015_supplied_digests_and_digest_marker",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1797638252625,
+      "tag": "0016_item_revisions",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1797644201341,
+      "tag": "0017_x_checks_downloaded_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1797645039121,
+      "tag": "0018_thread_source_columns",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1797647003256,
+      "tag": "0019_comment_by_author",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1797650405006,
+      "tag": "0020_x_posts",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1797653703052,
+      "tag": "0021_x_authors_and_media_role",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1797654870165,
+      "tag": "0022_disagreement_pins",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1797656560471,
+      "tag": "0023_merge_runs_and_declined_pairs",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1797661035011,
+      "tag": "0024_vault_queue_subject_keys",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1797664247680,
+      "tag": "0025_bookmark_window",
+      "breakpoints": true
     }
   ]
 }

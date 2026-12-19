@@ -2,23 +2,23 @@ import { eq, sql } from "drizzle-orm";
 
 import { parseLink, redditRefOf } from "../../../core/contract/links.ts";
 import type { Link } from "../../../core/contract/links.ts";
+import { enqueueRows } from "../../../core/kernel/job-rows.ts";
 import { storedLink } from "../../../core/kernel/link-naming.ts";
 import type { AliasedItem } from "../../../core/kernel/link-naming.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { heldBatch } from "../../../core/kernel/restore-hold.ts";
 import { items } from "../../../core/kernel/schema.ts";
-import { STALE } from "../../../core/kernel/vault-stale.ts";
 import type { ShortLinkResolution } from "../../fetch/core/fetch-link.ts";
 import { writeQueued } from "../../item/core/item-rows.ts";
 import type { Existing, Paste, Saved } from "../../item/core/item-rows.ts";
 import { itemRead } from "../../item/core/item-selection.ts";
 import {
   holdsAlias,
-  holdsNoFailedItem,
   holdsNoRival,
+  holdsNoUnresolvedItem,
   itemAddress,
-  promotableFailedItem,
   promotionClosingJobs,
+  promotionMovingFirstRead,
   recordAlias,
 } from "./short-link-aliases.ts";
 import { holdsNoItem } from "./unresolved-save.ts";
@@ -46,7 +46,9 @@ export interface ShortLinkPaste {
   readonly addedByToken: Paste["addedByToken"];
 }
 
-const PROMOTED_ITEM = 6;
+const MOVED_READ = 5;
+
+const PROMOTED_ITEM = 8;
 
 const KEPT_ITEM = 0;
 
@@ -54,21 +56,21 @@ async function promotedAndKept(ports: Ports, resolved: Readonly<Resolved>): Prom
   const { paste, link } = resolved;
   const { db } = ports;
   const noRival = holdsNoRival(db, resolved, link);
-
-  const promotable = promotableFailedItem(db, resolved, link.normalizedUrl);
-  const changed = sql`(${items.source}, ${items.kind}) is not (${link.source}, ${link.kind})`;
   const promoted = await heldBatch(
     db,
     [
-      ...STALE.itemChanged(db, sql`${promotable} and ${changed}`),
-      ...promotionClosingJobs(db, resolved, link),
+      ...promotionMovingFirstRead(db, resolved, link, { address: paste.address, now: Date.now() }),
       recordAlias(db, resolved, paste.address, link),
       itemRead(db, eq(items.normalizedUrl, link.normalizedUrl)),
     ] as const,
     noRival,
   );
 
-  const item = promoted?.[PROMOTED_ITEM][0];
+  if (promoted === null) return null;
+
+  await enqueueRows(ports, promoted[MOVED_READ]);
+
+  const item = promoted[PROMOTED_ITEM][0];
 
   return item === undefined ? null : { kind: "saved", item, created: false };
 }
@@ -95,7 +97,7 @@ export async function saveResolved(
   const noRival = holdsNoRival(db, resolved, link);
 
   const added = await writeQueued(ports, paste, link, {
-    guard: sql`${noRival} and ${holdsNoItem(db, link.normalizedUrl)} and ${holdsNoFailedItem(db, resolved)}`,
+    guard: sql`${noRival} and ${holdsNoItem(db, link.normalizedUrl)} and ${holdsNoUnresolvedItem(db, resolved)}`,
     after: [recordAlias(db, resolved, paste.address, link)],
   });
 

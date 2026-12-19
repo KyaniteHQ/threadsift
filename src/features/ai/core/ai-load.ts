@@ -1,28 +1,41 @@
 import { eq } from "drizzle-orm";
 
 import type { ModelAi } from "../../../core/contract/ai-contract.ts";
-import { GROK_BOT_PROVIDER, keyApplies } from "../../../core/contract/provider-families.ts";
-import type { HttpProvider } from "../../../core/contract/provider-families.ts";
+import { hasKind, keyApplies } from "../../../core/contract/provider-families.ts";
+import type {
+  BindingProvider,
+  CliProvider,
+  HttpProvider,
+  Provider,
+  ProviderOf,
+} from "../../../core/contract/provider-families.ts";
+import type { SealedCredentialState } from "../../../core/contract/sealed-credential.ts";
 import { readRevision } from "../../../core/kernel/ai-settings-revision.ts";
 import { grokBotSettings } from "../../../core/kernel/grok-bot-tables.ts";
 import type { AiPorts, SettingsPorts } from "../../../core/kernel/ports.ts";
 import { UninitializedDatabase, settings } from "../../../core/kernel/schema.ts";
-import { SEALED_AS } from "../../../core/kernel/sealed-secret.ts";
+import { SEALED_AS, sealedCredentialState } from "../../../core/kernel/sealed-secret.ts";
 import { connectionOf, unreadyAsProvider } from "./grok-bot-ready.ts";
 import { openedGrokBot } from "./grok-bot-settings.ts";
 import { StoredSettingsSchema } from "./provider-row.ts";
 import type { Stored } from "./provider-row.ts";
 
-export interface Snapshot {
+interface Snapshot {
   readonly sealer: AiPorts["secrets"];
   readonly revision: number;
   readonly saved: Stored | undefined;
-  readonly botSelected: boolean;
 }
 
-export type LoadedAi =
-  | (Snapshot & ModelAi)
-  | (Snapshot & { readonly state: typeof GROK_BOT_PROVIDER });
+export type LoadedAi = Snapshot &
+  (
+    | (Extract<ModelAi, { readiness: "not-configured" | "secret-missing" }> & {
+        readonly provider: Provider | null;
+      })
+    | { readonly readiness: "ready"; readonly provider: ProviderOf<"bot"> }
+    | (Extract<ModelAi, { readiness: "ready" }> & {
+        readonly provider: HttpProvider | BindingProvider | CliProvider;
+      })
+  );
 
 export async function loadAiConfig(ports: AiPorts): Promise<LoadedAi> {
   const [[row], [counter], [bot]] = await ports.db.batch([
@@ -33,40 +46,37 @@ export async function loadAiConfig(ports: AiPorts): Promise<LoadedAi> {
 
   if (counter === undefined) throw new UninitializedDatabase("ai_settings_revision");
 
-  const snapshot = {
-    sealer: ports.secrets,
-    revision: counter.revision,
-    saved: row === undefined ? undefined : StoredSettingsSchema.parse(row),
-    botSelected: bot?.useAsProvider === true,
-  };
+  const saved = row === undefined ? undefined : StoredSettingsSchema.parse(row);
+  const snapshot = { sealer: ports.secrets, revision: counter.revision, saved };
 
-  if (snapshot.botSelected) {
-    return botLoaded(
-      snapshot,
-      connectionOf(ports.secrets, await openedGrokBot(ports.secrets, bot)),
-    );
+  if (saved === undefined) return { ...snapshot, provider: null, readiness: "not-configured" };
+
+  if (hasKind("bot", saved)) {
+    const connection = connectionOf(ports.secrets, await openedGrokBot(ports.secrets, bot));
+
+    return connection.kind === "ready"
+      ? { ...snapshot, readiness: "ready", provider: saved.provider }
+      : { ...snapshot, provider: saved.provider, readiness: unreadyAsProvider(connection.reason) };
   }
 
-  return modelLoaded(snapshot);
+  return { ...snapshot, provider: saved.provider, ...(await saved.connect(ports.secrets)) };
 }
 
-function botLoaded(
-  snapshot: Readonly<Snapshot>,
-  connection: ReturnType<typeof connectionOf>,
-): LoadedAi {
-  if (connection.kind === "ready") {
-    return { ...snapshot, state: GROK_BOT_PROVIDER };
-  }
-
-  return { ...snapshot, state: unreadyAsProvider(connection.reason) };
+export function keyStateOf({
+  sealer,
+  saved,
+  readiness,
+}: Readonly<Pick<LoadedAi, "sealer" | "saved" | "readiness">>): SealedCredentialState {
+  return sealedCredentialState(
+    sealer,
+    saved === undefined || saved.sealedKey === null
+      ? null
+      : { opened: readiness !== "secret-missing" },
+  );
 }
 
-async function modelLoaded(snapshot: Readonly<Snapshot>): Promise<Snapshot & ModelAi> {
-  const { saved, sealer } = snapshot;
-
-  if (saved === undefined) return { ...snapshot, state: "not-configured" };
-
-  return { ...snapshot, ...(await saved.connect(sealer)) };
+export function holdsBot(saved: Readonly<Stored> | undefined): boolean {
+  return saved !== undefined && hasKind("bot", saved);
 }
 
 export function sealedKeyFor(

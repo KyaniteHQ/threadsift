@@ -5,7 +5,7 @@ import type {
   CliRecommendation,
   CliSelection,
 } from "../contract/ai-contract.ts";
-import type { ModelOption, UnsetModel } from "../contract/ai-settings-contract.ts";
+import type { CliUnavailable, ModelOption, UnsetModel } from "../contract/ai-settings-contract.ts";
 import type { CliProvider } from "../contract/provider-families.ts";
 
 export type RunnerTask<Result, Kind extends AiTaskRequest<Result>["config"]["kind"]> = Omit<
@@ -32,10 +32,17 @@ export interface CliRunner {
   readonly stop: () => void;
 }
 
+export function isUnavailable(
+  adapter: Readonly<CliRunner | CliUnavailable>,
+): adapter is CliUnavailable {
+  return "reason" in adapter;
+}
+
 export interface AiRuntime {
   readonly publicOnly: boolean;
   readonly zeroOpenRouterPrice: boolean;
   readonly request: typeof fetch;
   readonly binding: TaskRunner<"binding"> | null;
   readonly cli: ReadonlyArray<CliRunner>;
+  readonly unavailable: ReadonlyArray<CliUnavailable>;
 }

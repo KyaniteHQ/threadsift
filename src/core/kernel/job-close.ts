@@ -1,15 +1,16 @@
-import { and, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import { INTAKE_JOB_KINDS } from "../contract/job-contract.ts";
-import type { UnownedJobKind } from "../contract/job-contract.ts";
 import { givenUpTasks, supersededTasks } from "./ai-task-rows.ts";
+import { pageDiscarded } from "./captured-page.ts";
 import type { Database } from "./database.ts";
 import type { JobCurrency } from "./job-outcome.ts";
-import { unownedAddress } from "./job-rows.ts";
+import { jobsOfRun, openedRows, openingItemJob } from "./job-rows.ts";
+import type { RunJobKind } from "./job-rows.ts";
 import { jobOpen } from "./job-tables.ts";
-import { aiTasks, jobs, xVerifications } from "./schema.ts";
+import { aiTasks, items, jobs, xVerifications } from "./schema.ts";
 import type { JobRow } from "./schema.ts";
 
 const CLOSED_JOB = {
@@ -17,9 +18,8 @@ const CLOSED_JOB = {
   claimExpires: null,
   waitReason: null,
   attemptGeneration: null,
-  attemptPending: null,
+  attemptSupplied: null,
   staleRequeues: 0,
-  page: null,
 } as const;
 
 export function closeJob(
@@ -37,12 +37,7 @@ export function closeJob(
 }
 
 function closeJobs(db: Database, which: Readonly<SQLWrapper> | undefined) {
-  const holdsPage = and(eq(jobs.kind, "fetch"), isNotNull(jobs.page));
-
-  return db
-    .update(jobs)
-    .set(CLOSED_JOB)
-    .where(and(which, or(jobOpen(), holdsPage)));
+  return db.update(jobs).set(CLOSED_JOB).where(and(which, jobOpen()));
 }
 
 export function closeMatchingJobs(db: Database, which: Readonly<SQLWrapper>) {
@@ -51,8 +46,8 @@ export function closeMatchingJobs(db: Database, which: Readonly<SQLWrapper>) {
   return [supersededTasks(db, inArray(aiTasks.jobId, matching)), closeJobs(db, which)] as const;
 }
 
-export function closeRunJobs(db: Database, kind: UnownedJobKind, runId: number) {
-  return closeJobs(db, and(eq(jobs.kind, kind), eq(jobs.address, unownedAddress(kind, runId))));
+export function closeRunJobs(db: Database, kind: RunJobKind, runId: number) {
+  return closeJobs(db, jobsOfRun(kind, runId));
 }
 
 export function closeItemJobs(
@@ -69,8 +64,30 @@ export function closeItemJobs(
       sql`${inArray(aiTasks.jobId, itemJobs)} and ${aiTasks.id} is not ${answering ?? null}`,
     ),
     closeJobs(db, ofItem),
+    pageDiscarded(db, itemId),
     db.delete(xVerifications).where(eq(xVerifications.itemId, sql`${itemId}`)),
   ] as const;
+}
+
+const REOPENED_FETCH = 2;
+
+export function restartedItemRead(db: Database, itemId: number, now: number) {
+  const [superseded, closed, ...discarded] = closeItemJobs(db, sql`${itemId}`);
+
+  return {
+    writes: [
+      superseded,
+      closed,
+      openingItemJob(db, {
+        kind: "fetch",
+        address: items.originalUrl,
+        now,
+        where: sql`${items.id} = ${itemId} and changes() > 0`,
+      }),
+      ...discarded,
+    ] as const,
+    opened: (results: ReadonlyArray<unknown>) => openedRows(results, REOPENED_FETCH, 1),
+  };
 }
 
 export function closeVerifyJob(db: Database, itemId: number) {

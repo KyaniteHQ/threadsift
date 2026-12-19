@@ -5,6 +5,7 @@ import { defineMiddleware } from "hono/handler";
 import type { BlankEnv, Env, H } from "hono/types";
 
 import type { Scope } from "../core/contract/agent-token-contract.ts";
+import { DEMO_REFUSAL, codedRefusal } from "../core/contract/error-wire.ts";
 import { byteSize } from "../core/contract/format.ts";
 import {
   BODY_LIMIT_BYTES,
@@ -53,7 +54,7 @@ function tooLarge({ label }: Readonly<Cap>): string {
 function capOf(cap: Readonly<Cap>): MiddlewareHandler {
   return bodyLimit({
     maxSize: cap.bytes,
-    onError: (c) => c.json({ error: tooLarge(cap) }, 413),
+    onError: (c) => c.json(codedRefusal("too-large", tooLarge(cap)), 413),
   });
 }
 
@@ -171,13 +172,14 @@ function signedOutAnswer(
 }
 
 function demoRefusal(c: Ctx): Response {
-  return c.json({ error: "This Instance is a read-only demo" }, 403);
+  return c.json({ error: DEMO_REFUSAL }, 403);
 }
 
 async function demoAnswer(c: Ctx, plan: Readonly<Plan>, next: Next): Promise<Response | undefined> {
   if (plan.demo !== "read" || !READ_METHODS.has(c.req.method) || c.req.method === "HEAD") {
     return demoRefusal(c);
   }
+  c.set("principal", { kind: "visitor" });
   await next();
   return undefined;
 }

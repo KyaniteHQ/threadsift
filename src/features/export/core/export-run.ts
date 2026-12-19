@@ -27,31 +27,15 @@ function shown(run: Readonly<ExportRow>): boolean {
   );
 }
 
-function pendingOf({
-  pendingDigests,
-  pendingPages,
-  pendingCounts,
-  replaced,
-}: Readonly<ExportTally>) {
-  if (pendingCounts === null) return { pendingDigests, pendingPages };
-
-  const [digests, pages] = replaced.pendingChange;
-
-  return {
-    pendingDigests: pendingCounts[0] + digests > 0,
-    pendingPages: pendingCounts[1] + pages > 0,
-  };
-}
-
 function readyStatus(run: Readonly<ExportRow>): ExportStatus {
   const { id, createdAt } = run;
+  const { unfinished } = tallyOf(run);
 
-  if (run.finishedAt === null) {
-    throw new Error(`Export ${String(id)} is ready with no end time`);
+  if (run.finishedAt === null || unfinished === null) {
+    throw new Error(
+      `Export ${String(id)} is ready with no end time or no count of unfinished Items`,
+    );
   }
-
-  const tally = tallyOf(run);
-  const { openItems, recordsOpenWork, replaced } = tally;
 
   return {
     state: "ready",
@@ -61,11 +45,10 @@ function readyStatus(run: Readonly<ExportRow>): ExportStatus {
     entries: run.entries,
     dataBytes: run.dataBytes,
     parts: run.parts,
-    openItems: openItems - replaced.supersededOpen + replaced.openItems,
-    recordsOpenWork,
-    ...pendingOf(tally),
+    openItems: unfinished.openItems,
+    suppliedDigests: unfinished.suppliedDigests > 0,
+    pendingPages: unfinished.pendingPages > 0,
     zipBytes: zipSize(run),
-    changedAfter: replaced.changedAfter,
   };
 }
 

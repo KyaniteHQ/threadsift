@@ -17,7 +17,7 @@ const POLL_MS = 25;
 
 const EXPIRED = Symbol("expired");
 
-const REFUSED_ADDRESS = "http://127.0.0.1:9/v1";
+export const REFUSED_ADDRESS = "http://127.0.0.1:9/v1";
 
 const SENTENCE =
   "Copying the database file while the writer is busy can tear a page, so take the copy with the online backup command instead.";
@@ -90,6 +90,12 @@ const ListedSchema = z.object({
 
 export function itemsListed(instance: Instance, query: string) {
   return instance.read("GET", `/api/items${query}`, ListedSchema);
+}
+
+export function unrevised<Shown extends { readonly revision: number }>(
+  items: ReadonlyArray<Shown>,
+) {
+  return items.map(({ revision: _revision, ...shown }) => shown);
 }
 
 export function openDigestJobs(instance: Instance, itemId: number): number {
@@ -223,24 +229,6 @@ export async function paste(instance: Instance, slug: string, fixture: Fixture):
   }
 
   return item.id;
-}
-
-const ItemKeySchema = z.object({ name: z.string(), from: z.string() });
-
-export async function pastedAtId(instance: Instance, slug: string, to: number): Promise<void> {
-  const from = String(await paste(instance, slug, { title: `Title of ${slug}` }));
-  const keys = instance.database.rows(
-    ItemKeySchema,
-    "select m.name, f.\"from\" from sqlite_master m join pragma_foreign_key_list(m.name) f where m.type = 'table' and f.\"table\" = 'items'",
-  );
-  const moves = keys.map(
-    ({ name, from: column }) =>
-      `update ${name} set ${column} = ${String(to)} where ${column} = ${from};`,
-  );
-
-  instance.database.script(
-    `begin; pragma defer_foreign_keys = on; update items set id = ${String(to)} where id = ${from}; ${moves.join(" ")} commit;`,
-  );
 }
 
 export async function folderMirror(instance: Instance) {

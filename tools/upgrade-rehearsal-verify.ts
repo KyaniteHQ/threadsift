@@ -1,9 +1,6 @@
 import { integrityFindings, ledgerOf, ledgerRows, schemaOf } from "./upgrade-rehearsal-checks.ts";
 import type { Finding } from "./upgrade-rehearsal-checks.ts";
 import {
-  EXACT,
-  STEP_ONE_DROPS,
-  STEP_ONE_REWRITES,
   contentFindings,
   counterFindings,
   ownerFindings,
@@ -16,8 +13,16 @@ import {
 import { checked } from "./upgrade-rehearsal-journal.ts";
 import type { Context } from "./upgrade-rehearsal-journal.ts";
 import type { Lab } from "./upgrade-rehearsal-lab.ts";
+import {
+  EXACT,
+  STEP_ONE_DROPS,
+  STEP_ONE_REWRITES,
+  STEP_TWO_DROPS,
+  STEP_TWO_REWRITES,
+  STEP_TWO_ROWS,
+} from "./upgrade-rehearsal-lists.ts";
 import { sameText } from "./upgrade-rehearsal-prelude.ts";
-import { referenceFindings } from "./upgrade-rehearsal-references.ts";
+import { digestFindings, referenceFindings } from "./upgrade-rehearsal-references.ts";
 
 interface Files {
   readonly now: string;
@@ -108,10 +113,11 @@ export function stepTwoChecks(
       ...integrityFindings(files.now),
       ...readToEndFindings(files.now),
       ...searchFindings(files.now),
-      ...sameRows(rowCounts(files.before), rowCounts(files.now)),
-      ...contentFindings(files.before, files.now, EXACT),
+      ...sameRows(rowCounts(files.before), rowCounts(files.now), STEP_TWO_ROWS),
+      ...contentFindings(files.before, files.now, STEP_TWO_REWRITES, STEP_TWO_DROPS, STEP_TWO_ROWS),
       ...counterFindings(files.before, files.now, true),
+      ...digestFindings(files.before, files.now),
     ],
-    "ledger holds the candidate's files, baseline row unchanged, read_to_end equals reading_progress = 100, every search part still has no folded text, search_index still holds every part and search_words holds none, every existing column, identity value and counter equal",
+    "ledger holds the candidate's files, baseline row unchanged, read_to_end equals reading_progress = 100, every search part still has no folded text, search_index still holds every part and search_words holds none; outside the lists of step 2, every existing column, row count, identity value and counter equal; each Digest's id, Summary, Key points and comment count equal its AI task id and stored JSON, and each Digest sent with a Paste equals its stored JSON",
   );
 }

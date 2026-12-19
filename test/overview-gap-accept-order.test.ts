@@ -9,8 +9,7 @@ import {
   body,
   failureOf,
   gapRows,
-  jobOwners,
-  jobTopicsOf,
+  jobTopics,
   overviewJobStatement,
   overviewJobs,
   pasteTopics,
@@ -21,7 +20,7 @@ import {
 } from "./overview-gap-fixtures.ts";
 import { removeProposals } from "./proposal-seed.ts";
 
-describe("Accept of an overview-gap row chooses the run's owner from the Topic as it is when the call is made", () => {
+describe("Accept of an overview-gap row starts the run for the Topic as it is when the call is made", () => {
   let instance: Instance;
   let made: Readonly<Record<string, ReadonlyArray<number>>>;
 
@@ -49,10 +48,10 @@ describe("Accept of an overview-gap row chooses the run's owner from the Topic a
     );
   };
 
-  it("starts the run for the Topic's current newest Item when the newest Item moved to another Topic, and opens none for the other Topic", async () => {
-    const [older, newest] = made["Moving"] ?? [];
+  it("starts the run for the Topic when its newest Item moved to another Topic, and opens none for the other Topic", async () => {
+    const [, newest] = made["Moving"] ?? [];
 
-    assert.ok(older !== undefined && newest !== undefined);
+    assert.ok(newest !== undefined);
 
     const id = proposeGap(instance, "Moving");
 
@@ -61,7 +60,7 @@ describe("Accept of an overview-gap row chooses the run's owner from the Topic a
     const answer = await accept(instance, id);
 
     assert.equal(answer.status, 200);
-    assert.deepEqual(jobOwners(instance), [older]);
+    assert.deepEqual(jobTopics(instance), ["Moving"]);
     assert.deepEqual(gapRows(instance), []);
   });
 
@@ -79,11 +78,11 @@ describe("Accept of an overview-gap row chooses the run's owner from the Topic a
     const answer = await accept(instance, id);
 
     assert.equal(answer.status, 200);
-    assert.deepEqual(jobTopicsOf(instance, arriving), ["Origin", "Arrival"]);
+    assert.deepEqual(jobTopics(instance).slice(-2), ["Origin", "Arrival"]);
     assert.deepEqual(gapRows(instance), []);
   });
 
-  it("answers not-current when a run is queued on another Item of the Topic after the row was read", async () => {
+  it("answers not-current when a run of the Topic is queued after the row was read", async () => {
     const [first] = made["Queueing"] ?? [];
 
     assert.ok(first !== undefined);
@@ -100,18 +99,15 @@ describe("Accept of an overview-gap row chooses the run's owner from the Topic a
     removeProposals(instance);
   });
 
-  it("clears the failure marker, starts one run for the newest Item and deletes the row", async () => {
-    const [, newest] = made["Single call"] ?? [];
-
-    assert.ok(newest !== undefined);
+  it("clears the failure marker, starts one run for the Topic and deletes the row", async () => {
     storePage(instance, "Single call", { builtFrom: [], failure: "gave-up" });
 
     const id = proposeGap(instance, "Single call");
-    const owners = jobOwners(instance);
+    const topics = jobTopics(instance);
     const answer = await accept(instance, id);
 
     assert.equal(answer.status, 200);
-    assert.deepEqual(jobOwners(instance), [...owners, newest]);
+    assert.deepEqual(jobTopics(instance), [...topics, "Single call"]);
     assert.equal(failureOf(instance, "Single call"), null);
     assert.deepEqual(
       gapRows(instance).filter((row) => row.id === id),

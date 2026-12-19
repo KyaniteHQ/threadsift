@@ -240,7 +240,9 @@ export function SettingsRows({
   choose: Choose;
 }>) {
   useEffect(() => {
-    for (const option of STYLE.options) void loadFaces(FONT_FACES[option.writes.font]);
+    for (const { writes } of STYLE.options) {
+      if (writes !== undefined) void loadFaces(FONT_FACES[writes.font]);
+    }
   }, []);
   const loadingFont = fontPick?.state === "loading" ? fontPick.font : null;
   const fontNote = fontPick?.state === "failed" ? FONT_LOAD_FAILED : null;

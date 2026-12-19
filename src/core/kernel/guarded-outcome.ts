@@ -6,15 +6,10 @@ import type { AiRefused } from "../contract/ai-contract.ts";
 import { failedAiTask } from "./ai-task-rows.ts";
 import type { Database } from "./database.ts";
 import { insertGuard } from "./guards.ts";
-import type {
-  ClaimedJob,
-  JobCurrency,
-  JobOutcome,
-  JobWrites,
-  SettledOutcome,
-} from "./job-outcome.ts";
+import type { JobCurrency, JobOutcome, JobWrites, SettledOutcome } from "./job-outcome.ts";
 import { isLastAttempt, retryAfterDue } from "./job-retry.ts";
 import { CALLER_DIGEST_READY } from "./job-waiting.ts";
+import type { JobRow } from "./schema.ts";
 
 interface Guarded {
   readonly taskId?: number | null;
@@ -74,7 +69,7 @@ export function lostClaim(db: Database): JobOutcome {
 
 export async function refusalOutcome(
   db: Database,
-  job: Readonly<ClaimedJob>,
+  job: Readonly<Pick<JobRow, "attempts">>,
   {
     result,
     current,

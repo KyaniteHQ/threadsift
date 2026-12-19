@@ -1,91 +1,103 @@
-import { constants, fstatSync, openSync, readFileSync, readdirSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { constants, fstatSync, openSync, readSync, readdirSync } from "node:fs";
 
-import { VAULT_FILE_BYTES } from "../../core/contract/vault-contract.ts";
-import type { VaultSubject } from "../../core/kernel/vault-tables.ts";
-import { gitBlobSha } from "../../core/kernel/vault-target.ts";
-import { vaultFileName } from "../../features/vault/core/vault-paths.ts";
-import type { VaultEntries, VaultEntry } from "../../features/vault/core/vault-paths.ts";
+import type { VaultHeld } from "../../core/kernel/vault-target.ts";
+import type { VaultListing } from "../../features/vault/core/vault-paths.ts";
 import { closeVaultFd, inMirrorFolder, inVaultDirectory } from "./vault-directory.ts";
 import type { VaultDirectory } from "./vault-directory.ts";
 import { receiptFolder } from "./vault-folders.ts";
 import { pendingName, writtenAt } from "./vault-staging.ts";
 
 const REGULAR_READ = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
+const READ_BYTES = 64 * 1024;
 
-interface Inventory {
-  readonly subject?: VaultSubject;
-  readonly published?: true;
+function versionOfSize(size: number) {
+  return createHash("sha1").update(`blob ${String(size)}\0`);
 }
 
-interface Candidate {
-  readonly path: string;
-  readonly type: string;
-  readonly hashed: string | null;
+export function folderVersion(bytes: Uint8Array): string {
+  return versionOfSize(bytes.length).update(bytes).digest("hex");
 }
 
-function blobBytes(path: string): Uint8Array | null {
-  const fd = openSync(path, REGULAR_READ);
+function heldAt(receipt: string): VaultHeld {
+  const fd = openSync(receipt, REGULAR_READ);
   try {
     const stat = fstatSync(fd);
-    return !stat.isFile() || stat.size > VAULT_FILE_BYTES ? null : readFileSync(fd);
+    if (!stat.isFile()) return { kind: "foreign" };
+    const version = versionOfSize(stat.size);
+    const chunk = new Uint8Array(READ_BYTES);
+    for (let read = readSync(fd, chunk); read > 0; read = readSync(fd, chunk)) {
+      version.update(chunk.subarray(0, read));
+    }
+    return { kind: "ours", version: version.digest("hex") };
   } finally {
     closeVaultFd(fd);
   }
 }
 
-function fileSha(path: string): Promise<string> {
-  const bytes = blobBytes(path);
-  return bytes === null ? Promise.resolve("") : gitBlobSha(bytes);
+interface Receipts {
+  readonly folders: ReadonlyArray<string>;
+  readonly files: Readonly<ReadonlyMap<string, Readonly<{ receipt: string; published: boolean }>>>;
 }
 
-async function shaEach(candidates: ReadonlyArray<Candidate>): Promise<ReadonlyArray<VaultEntry>> {
-  const shas = new Map<string, string>();
-  await candidates.reduce(async (previous, { path, hashed }) => {
-    await previous;
-    if (hashed !== null) shas.set(path, await fileSha(hashed));
-  }, Promise.resolve());
-  return candidates.map(({ path, type }) => ({ path, type, sha: shas.get(path) ?? "" }));
-}
-
-function filesIn(
+function receiptsIn(
   receipts: VaultDirectory,
   destination: VaultDirectory | undefined,
-  inventory: Inventory,
-) {
-  const paths = new Map<string, Candidate>();
+  named: (name: string) => boolean,
+): Receipts {
+  const folders: Array<string> = [];
+  const files = new Map<string, { receipt: string; published: boolean }>();
   for (const entry of readdirSync(receipts.path, { withFileTypes: true })) {
-    const path = pendingName(entry.name);
-    if (entry.isDirectory()) paths.set(path, { path, type: "tree", hashed: null });
-    if (
-      !entry.isFile() ||
-      (inventory.subject !== undefined && !vaultFileName(inventory.subject, path))
-    ) {
-      continue;
-    }
+    const name = pendingName(entry.name);
+    if (entry.isDirectory()) folders.push(name);
+    if (!entry.isFile() || !named(name)) continue;
     const receipt = `${receipts.path}/${entry.name}`;
     const published =
-      destination !== undefined && writtenAt(`${destination.path}/${path}`, receipt);
-    if (!published && (inventory.published === true || paths.has(path))) continue;
-    paths.set(path, {
-      path,
-      type: "blob",
-      hashed: published && inventory.subject !== undefined ? receipt : null,
-    });
+      destination !== undefined && writtenAt(`${destination.path}/${name}`, receipt);
+    if (published || !files.has(name)) files.set(name, { receipt, published });
   }
-  return shaEach([...paths.values()]);
+  return { folders, files };
 }
 
-export function folderEntries(root: VaultDirectory, inventory: Inventory): VaultEntries {
+function readIn<Result>(
+  root: VaultDirectory,
+  [, ...parts]: ReadonlyArray<string>,
+  named: (name: string) => boolean,
+  read: (found: Receipts) => Result,
+) {
+  return inVaultDirectory(
+    root,
+    receiptFolder(parts),
+    false,
+    async (receipts) =>
+      (await inMirrorFolder(root, parts, (directory) =>
+        read(receiptsIn(receipts, directory, named)),
+      )) ?? read(receiptsIn(receipts, undefined, named)),
+  );
+}
+
+export function folderListing(root: VaultDirectory): VaultListing {
   return {
-    at: async ([, ...parts]) =>
-      (await inVaultDirectory(
+    entries: async (folder) =>
+      (await readIn(
         root,
-        receiptFolder(parts),
-        false,
-        async (receipts) =>
-          (await inMirrorFolder(root, parts, (directory) =>
-            filesIn(receipts, directory, inventory),
-          )) ?? filesIn(receipts, undefined, inventory),
+        folder,
+        () => true,
+        ({ folders, files }) => [
+          ...folders.map((name) => ({ kind: "folder" as const, name })),
+          ...[...files].map(([name, { published }]) => ({
+            kind: "file" as const,
+            name,
+            ours: published,
+          })),
+        ],
+      )) ?? [],
+    held: async (folder, named) =>
+      (await readIn(root, folder, named, ({ files }) =>
+        [...files].map(([name, { receipt, published }]) => ({
+          name,
+          held: published ? heldAt(receipt) : ({ kind: "foreign" } as const),
+        })),
       )) ?? [],
   };
 }

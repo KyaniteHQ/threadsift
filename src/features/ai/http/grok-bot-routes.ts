@@ -46,7 +46,7 @@ const readRoute = createRoute({
     ...accessRefusals(OWNER),
     200: jsonBody(
       GrokBotViewSchema,
-      "Whether a Grok Bot is set, its webhook address, and whether its key is saved (`usable`), saved but sealed under another key (`unreadable`), not set (`none`), or whether this Instance has no sealing key (`missing`). The key is never returned.",
+      "Whether a Grok Bot is set, its webhook address, and whether its key is saved (`saved`), saved but sealed under another key (`unreadable`), not set (`none`), or whether this Instance has no sealing key (`no-sealing-key`). The key is never returned.",
     ),
   },
 });
@@ -101,7 +101,7 @@ const testRoute = createRoute({
     ...accessRefusals(OWNER),
     200: jsonBody(
       GrokBotTestSchema,
-      `What the saved address and key got back from one ping: \`ok\` (HTTP 200), \`wrong-key\` (401 or 403), \`not-found\` (404), \`bot-error\` (any other status), \`unreachable\`, \`timeout\` (${String(HOP_DEADLINE_MS / SECOND_MS)} seconds), \`refused\` (the saved address fails the address rule, or on the container its name resolves only to non-global addresses), \`not-configured\` or \`secret-missing\`. The bot's own 401 is a result inside this 200, so it never signs the owner out. The ping wakes the bot's routine and costs it one run.`,
+      `What the saved address and key got back from one ping: \`ok\` (HTTP 200), \`wrong-key\` (401 or 403), \`not-found\` (404), \`bot-error\` (any other status), \`unreachable\`, \`timeout\` (${String(HOP_DEADLINE_MS / SECOND_MS)} seconds), \`refused\` (the saved address fails the address rule, or on the container its name resolves only to non-global addresses), \`not-configured\`, \`secret-missing\` (the Instance has no sealing key) or \`unreadable\` (the sealing key cannot open the saved key). The bot's own 401 is a result inside this 200, so it never signs the owner out. The ping wakes the bot's routine and costs it one run.`,
     ),
   },
 });

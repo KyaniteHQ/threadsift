@@ -3,6 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 import { z } from "zod";
 
 import { LAYOUT } from "../design/system/settings-table.ts";
+import type { Settings } from "../design/system/settings-table.ts";
 import { SETTINGS } from "../web/src/access-text.ts";
 import { ANNOUNCE_SETTLE_MS } from "../web/src/Announcement.tsx";
 import { INSTANCE_LABEL, MENU_LABEL } from "../web/src/text.ts";
@@ -46,7 +47,13 @@ export async function spokenSoFar(scope: Locator): Promise<ReadonlyArray<string>
   return z.array(z.string()).parse(JSON.parse((await scope.getAttribute("data-spoken")) ?? "[]"));
 }
 
-export const [LIST, GRID] = [LAYOUT.options[0].label, LAYOUT.options[1].label];
+function layoutLabel(id: Settings["layout"]) {
+  const option = LAYOUT.options.find((candidate) => candidate.id === id);
+  if (option === undefined) throw new Error(`the Layout setting has no option ${id}`);
+  return option.label;
+}
+
+export const [LIST, GRID] = [layoutLabel("list"), layoutLabel("grid")];
 
 const TARGET_PX = 44;
 

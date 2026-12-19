@@ -70,7 +70,6 @@ export const ADDRESS_CHECKS = [
   ...NAMED_FAILURES,
   "unreachable",
   "not-instance",
-  "instance-outdated",
   "token-refused",
   "scope-refused",
   "check-failed",

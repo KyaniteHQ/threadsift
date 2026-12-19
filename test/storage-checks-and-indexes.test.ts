@@ -30,7 +30,7 @@ describe("jobs and the Log accept only known values", () => {
     }, /log_entries_action/u);
   });
 
-  it("refuses an unknown job kind on insert and update", () => {
+  it("refuses an unknown job kind on insert and update, and an Item or an address on a job of a kind that has none", () => {
     database.exec(
       "insert into items (id, source, kind, normalized_url, original_url, saved_at) values (1, 'article', 'article', 'https://example.com/job', 'https://example.com/job', 0)",
     );
@@ -44,34 +44,31 @@ describe("jobs and the Log accept only known values", () => {
     assert.throws(() => {
       database.exec("update jobs set kind = 'unknown' where item_id = 1");
     }, /jobs_values_check/u);
+
+    for (const kind of ["digest", "topic_overview", "proposals", "export"]) {
+      assert.throws(() => insert.run(kind), /jobs_(?:subject|address)_check/u);
+    }
   });
 });
 
-const MERGE_COLUMNS = ["cursor", "moved", "unit_revision", "failed_runs"] as const;
+const REASONED = ["tag-merge", "topic-merge", "items-disagree"] as const;
 
-const insertion = (kind: ProposalKind, state: string, column = ""): string => {
-  const extra = column === "" ? ["", ""] : [`, ${column}`, ", 5"];
+const PLAIN = ["highlight-lost", "overview-gap"] as const;
 
-  return `insert into proposals (kind, reason, state, created_at${extra[0] ?? ""}) values ('${kind}', 'r', '${state}', 0${extra[1] ?? ""})`;
-};
+const insertion = (kind: ProposalKind, reason: string): string =>
+  `insert into proposals (kind, reason, state, created_at) values ('${kind}', ${reason}, 'open', 0)`;
 
 const setting = (id: number, assignment: string): string =>
   `update proposals set ${assignment} where id = ${String(id)}`;
 
-describe("the proposal constraints keep a state with the kinds that hold it and the merge columns with accepting", () => {
+describe("the Proposal constraints keep a reason with the kinds the agent explains, until a disagreement is accepted", () => {
   let storage: SubjectStorage;
   before(async () => {
     storage = await subjectStorage();
   });
   after(() => storage?.close());
 
-  const stored = (kind: ProposalKind, state: string, column = ""): number => {
-    const id = Number(
-      storage.database.prepare(insertion(kind, state, column)).run().lastInsertRowid,
-    );
-    storage.attach(kind, id, storage.subjectsOf(kind));
-    return id;
-  };
+  const open = (kind: ProposalKind): number => storage.head(kind);
 
   const refuses = (title: string, statement: () => string, message: RegExp): void => {
     it(title, () => {
@@ -81,54 +78,42 @@ describe("the proposal constraints keep a state with the kinds that hold it and 
     });
   };
 
-  for (const kind of ["highlight-lost", "overview-gap", "items-disagree"] as const) {
-    for (const state of ["accepting", "declined"]) {
+  for (const kind of REASONED) {
+    for (const reason of ["null", "''"]) {
       refuses(
-        `refuses a ${kind} proposal, ${state}, on insert`,
-        () => insertion(kind, state),
-        /proposals_state/u,
+        `refuses an open ${kind} Proposal whose reason is ${reason}, on insert`,
+        () => insertion(kind, reason),
+        /proposals_reason/u,
       );
       refuses(
-        `refuses to update a ${kind} proposal to ${state}`,
-        () => setting(stored(kind, "open"), `state = '${state}'`),
-        /proposals_state/u,
+        `refuses to set the reason of an open ${kind} Proposal to ${reason}`,
+        () => setting(open(kind), `reason = ${reason}`),
+        /proposals_reason/u,
       );
     }
   }
 
-  for (const column of MERGE_COLUMNS) {
-    for (const [kind, state] of [
-      ["tag-merge", "open"],
-      ["tag-merge", "rejected"],
-      ["tag-merge", "declined"],
-      ["topic-merge", "open"],
-      ["highlight-lost", "open"],
-      ["items-disagree", "rejected"],
-    ] as const) {
-      refuses(
-        `refuses ${column} on a ${kind} proposal that is ${state}, on insert`,
-        () => insertion(kind, state, column),
-        /proposals_accepting/u,
-      );
-    }
-
+  for (const kind of PLAIN) {
     refuses(
-      `refuses ${column} on an open proposal, on update`,
-      () => setting(stored("tag-merge", "open"), `${column} = 5`),
-      /proposals_accepting/u,
+      `refuses a ${kind} Proposal with a reason, on insert`,
+      () => insertion(kind, "'r'"),
+      /proposals_reason/u,
     );
-
-    for (const state of ["open", "rejected", "declined"]) {
-      refuses(
-        `refuses a proposal that leaves accepting for ${state} with ${column} still set`,
-        () => setting(stored("tag-merge", "accepting", column), `state = '${state}'`),
-        /proposals_accepting/u,
-      );
-    }
+    refuses(
+      `refuses to give a ${kind} Proposal a reason`,
+      () => setting(open(kind), "reason = 'r'"),
+      /proposals_reason/u,
+    );
   }
+
+  refuses(
+    "refuses an accepted items-disagree Proposal that keeps its reason",
+    () => setting(open("items-disagree"), "state = 'accepted'"),
+    /proposals_reason/u,
+  );
 });
 
-describe("the Pin constraints hold which columns each Pin kind uses", () => {
+describe("the Pin constraints hold which target each merge Pin kind uses", () => {
   let storage: Storage;
   let database: DatabaseSync;
 
@@ -138,42 +123,22 @@ describe("the Pin constraints hold which columns each Pin kind uses", () => {
     database.exec(`
       insert into tags (id, key, name) values (1, 'a', 'A');
       insert into topics (id, key, name) values (1, 'x', 'X');
-      insert into items (id, source, kind, normalized_url, original_url, saved_at) values
-        (1, 'article', 'article', 'u1', 'u1', 1), (2, 'article', 'article', 'u2', 'u2', 2);
     `);
   });
 
   after(() => storage?.close());
 
-  const ITEM_COLUMNS = ["from_item_id", "into_item_id", "from_digest", "into_digest"] as const;
   const INVALID_PINS = [
+    ["a Tag Pin without a Tag", "tag-merge", [], []],
+    ["a Tag Pin that names a Topic", "tag-merge", ["into_topic_id"], [1]],
     [
-      "a disagreement Pin without a token",
-      "items-disagree",
-      ["from_item_id", "into_item_id"],
-      [1, 2],
+      "a Tag Pin that names a Tag and a Topic",
+      "tag-merge",
+      ["into_tag_id", "into_topic_id"],
+      [1, 1],
     ],
-    [
-      "a disagreement Pin without an Item",
-      "items-disagree",
-      ["from_digest", "into_digest"],
-      [1, 2],
-    ],
-    ["a disagreement Pin that names one Item twice", "items-disagree", ITEM_COLUMNS, [1, 1, 1, 2]],
-    [
-      "a disagreement Pin that names a Tag",
-      "items-disagree",
-      [...ITEM_COLUMNS, "into_tag_id"],
-      [1, 2, 1, 2, 1],
-    ],
-    [
-      "a disagreement Pin that names a Topic",
-      "items-disagree",
-      [...ITEM_COLUMNS, "into_topic_id"],
-      [1, 2, 1, 2, 1],
-    ],
-    ["a Tag Pin that names an Item", "tag-merge", ["into_tag_id", "from_item_id"], [1, 1]],
-    ["a Topic Pin that holds a token", "topic-merge", ["into_topic_id", "into_digest"], [1, 3]],
+    ["a Topic Pin without a Topic", "topic-merge", [], []],
+    ["a Topic Pin that names a Tag", "topic-merge", ["into_tag_id"], [1]],
   ] as const;
 
   INVALID_PINS.forEach(([name, kind, columns, values]) => {
@@ -183,15 +148,13 @@ describe("the Pin constraints hold which columns each Pin kind uses", () => {
   });
 
   it("refuses an update that breaks a Pin of each kind", () => {
-    storage.insertPin("items-disagree", "refused", ITEM_COLUMNS, [1, 2, 1, 2]);
-    database.exec(
-      "insert into pins (kind, from_key, from_name, into_tag_id, created_at) values ('tag-merge', 'tag', 'a name', 1, 0)",
-    );
+    storage.insertPin("tag-merge", "tag", ["into_tag_id"], [1]);
+    storage.insertPin("topic-merge", "topic", ["into_topic_id"], [1]);
 
     [
-      "update pins set into_item_id = from_item_id where kind = 'items-disagree'",
-      "update pins set into_tag_id = 1 where kind = 'items-disagree'",
-      "update pins set from_digest = 3 where kind = 'tag-merge'",
+      "update pins set into_topic_id = 1 where kind = 'tag-merge'",
+      "update pins set into_tag_id = null where kind = 'tag-merge'",
+      "update pins set into_tag_id = 1 where kind = 'topic-merge'",
     ].forEach((statement) => {
       assert.throws(() => {
         database.exec(statement);
@@ -234,6 +197,7 @@ describe("Proposals and Pins refuse unknown values and mismatched subjects", () 
     );
 
     assert.throws(() => insert.run("unknown", into), /pins_values/u);
+    assert.throws(() => insert.run("items-disagree", into), /pins_values/u);
 
     insert.run("tag-merge", into);
 

@@ -5,7 +5,7 @@ import type { ItemDetail } from "../../src/core/contract/item-detail-wire.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { NOTHING } from "../../src/core/contract/nothing.ts";
 import { NOTE_TITLE } from "../../src/core/contract/reader-text.ts";
-import { useDemoMode } from "./database-context.ts";
+import { useVisitor } from "./database-context.ts";
 import { HighlightList } from "./HighlightList.tsx";
 import { NoteBox } from "./NoteBox.tsx";
 import { useNoteArrival } from "./place-arrival.ts";
@@ -50,9 +50,9 @@ export function ReaderSideContent({
   detail: ItemDetail;
   side: SideSlot;
   ids: SectionIds;
-  noteSaved: () => void;
+  noteSaved: (itemRevision: number) => void;
 }>) {
-  const demo = useDemoMode();
+  const visitor = useVisitor();
   const { node, beside, contents } = side;
 
   useDrawn(side);
@@ -62,8 +62,8 @@ export function ReaderSideContent({
     : createPortal(
         <>
           {beside && contents.shown ? <Contents entries={contents.entries} ids={ids} /> : null}
-          <HighlightList selectable={!demo && drawsMarkdown(detail)} />
-          {demo ? (
+          <HighlightList selectable={!visitor && drawsMarkdown(detail)} />
+          {visitor ? (
             detail.note.body !== null && <PublicNote body={detail.note.body} />
           ) : (
             <NoteBox key={item.id} itemId={item.id} read={detail.note} saved={noteSaved} />

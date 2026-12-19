@@ -1,14 +1,11 @@
 import { sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
+import type { DigestId } from "../../../core/contract/digest-schema.ts";
 import { jobOpen } from "../../../core/kernel/job-tables.ts";
 import { digests, items, jobs, topicPages, topics } from "../../../core/kernel/schema.ts";
 
 type TopicRef = number | Readonly<SQLWrapper>;
-
-export function overviewOwner(topicId: TopicRef, eligible: SQL = sql`1`): SQL {
-  return sql`(select min(member.id) from ${items} as member where member.topic_id = ${topicId} and ${eligible})`;
-}
 
 function builtFrom(topicId: TopicRef) {
   return sql`json_each(coalesce((select ${topicPages.builtFrom} from ${topicPages} where ${topicPages.topicId} = ${topicId}), '[]'))`;
@@ -43,7 +40,7 @@ export function inputsHold(
     removedTotal,
   }: Readonly<{
     revision: number;
-    included: ReadonlyArray<Readonly<{ id: number; digest: number }>>;
+    included: ReadonlyArray<Readonly<{ id: number; digest: DigestId }>>;
     removed: ReadonlyArray<number>;
     removedTotal: number;
   }>,
@@ -52,7 +49,7 @@ export function inputsHold(
 
   const revised = sql`coalesce((select ${topicPages.revision} from ${topicPages} where ${topicPages.topicId} = ${topicId}), 0) = ${revision}`;
 
-  const includedHold = sql`(select count(*) from json_each(${wanted}) as wanted join ${items} as member on member.id = json_extract(wanted.value, '$.item') and member.topic_id = ${topicId} join ${digests} as kept on kept.item_id = member.id and kept.task_id = json_extract(wanted.value, '$.digest')) = ${included.length}`;
+  const includedHold = sql`(select count(*) from json_each(${wanted}) as wanted join ${items} as member on member.id = json_extract(wanted.value, '$.item') and member.topic_id = ${topicId} join ${digests} as kept on kept.item_id = member.id and kept.id = json_extract(wanted.value, '$.digest')) = ${included.length}`;
 
   const removedStay = sql`not exists (select 1 from json_each(${JSON.stringify(removed)}) as gone join ${items} as member on member.id = gone.value where member.topic_id = ${topicId})`;
 
@@ -62,7 +59,7 @@ export function inputsHold(
 }
 
 function uncoveredMembers(topicId: TopicRef): SQL {
-  return sql`select member.id, kept.task_id from ${items} as member join ${digests} as kept on kept.item_id = member.id where member.topic_id = ${topicId}
+  return sql`select member.id, kept.id from ${items} as member join ${digests} as kept on kept.item_id = member.id where member.topic_id = ${topicId}
     except select json_extract(built.value, '$.item'), json_extract(built.value, '$.digest') from ${builtFrom(topicId)} as built`;
 }
 
@@ -78,8 +75,8 @@ export function digestedCount(topicId: TopicRef): SQL {
   return sql`(select count(*) from ${items} as member join ${digests} as kept on kept.item_id = member.id where member.topic_id = ${topicId})`;
 }
 
-export function openOverviewJob(topicId: TopicRef, excludingOwner?: number): SQL {
-  return sql`(select open_overview.id from ${jobs} as open_overview where open_overview.kind = 'topic_overview' and ${jobOpen(sql`open_overview.state`)} and open_overview.topic_id = ${topicId} ${excludingOwner === undefined ? sql`` : sql`and open_overview.item_id <> ${excludingOwner}`} order by open_overview.id limit 1)`;
+export function openOverviewJob(topicId: TopicRef): SQL {
+  return sql`(select open_overview.id from ${jobs} as open_overview where ${jobOpen(sql`open_overview.state`)} and open_overview.topic_id = ${topicId})`;
 }
 
 export function hasOpenOverview(topicId: TopicRef): SQL {

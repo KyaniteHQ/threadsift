@@ -2,26 +2,27 @@ import { utf8Length } from "../../../core/contract/encoding.ts";
 import { VAULT_FILE_BYTES } from "../../../core/contract/vault-contract.ts";
 import { VaultNoteFailure } from "../../../core/contract/vault-note-failure.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import type { VaultSubject } from "../../../core/kernel/vault-tables.ts";
+import type { LogMonth } from "../../../core/kernel/vault-log-month.ts";
+import type { VaultSubject } from "../../../core/kernel/vault-subject.ts";
 import { logLines, logMonthLines } from "./vault-wiki-log.ts";
 import { indexLines, topicLines } from "./vault-wiki-topics.ts";
 
-type WikiSubject = Readonly<{ kind: Exclude<VaultSubject["kind"], "item">; subjectId: number }>;
+type WikiSubject = Exclude<VaultSubject, Readonly<{ kind: "item" }>>;
 
-type LoadMonths = () => Promise<ReadonlyArray<number>>;
+type LoadMonths = () => Promise<ReadonlyArray<LogMonth>>;
 
 function wikiLines(db: Database, subject: WikiSubject, months: LoadMonths): AsyncGenerator<string> {
   switch (subject.kind) {
     case "topic":
-      return topicLines(db, subject.subjectId);
+      return topicLines(db, subject.topic);
     case "index":
       return indexLines(db);
     case "log":
       return logLines(months);
     case "log-month":
-      return logMonthLines(db, subject.subjectId);
+      return logMonthLines(db, subject.month);
     default:
-      return subject.kind satisfies never;
+      return subject satisfies never;
   }
 }
 

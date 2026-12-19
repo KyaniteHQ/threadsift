@@ -8,8 +8,7 @@ import { enqueueRows } from "../../../core/kernel/job-rows.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
 import { heldBatch, whileOpen } from "../../../core/kernel/restore-hold.ts";
 import type { Closed } from "../../../core/kernel/restore-hold.ts";
-import { digests, items } from "../../../core/kernel/schema.ts";
-import { hasOpenOverview, openOverviewJob } from "./topic-coverage.ts";
+import { digestedCount, hasOpenOverview, openOverviewJob } from "./topic-coverage.ts";
 import { openingOverview } from "./topic-departure.ts";
 import { overviewOpened } from "./topic-overview-run.ts";
 
@@ -18,12 +17,8 @@ type OverviewStart =
   | { readonly kind: "open"; readonly jobId: number }
   | Closed;
 
-function newestOwner(topicId: number): SQL {
-  return sql`(select owner.id from ${items} as owner join ${digests} as kept on kept.item_id = owner.id where owner.topic_id = ${topicId} order by owner.saved_at desc, owner.id desc limit 1)`;
-}
-
 function overviewStartable(topicId: number): SQL {
-  return sql`${providerSet()} and ${newestOwner(topicId)} is not null and not ${hasOpenOverview(topicId)}`;
+  return sql`${providerSet()} and ${digestedCount(topicId)} > 0 and not ${hasOpenOverview(topicId)}`;
 }
 
 async function refusalOf(
@@ -35,7 +30,7 @@ async function refusalOf(
     .select({
       library: sql<number>`${library}`,
       provider: sql<number>`${providerSet()}`,
-      owner: sql<number | null>`${newestOwner(topicId)}`,
+      digested: sql<number>`${digestedCount(topicId)}`,
       openJob: sql<number | null>`${openOverviewJob(topicId)}`,
     })
     .from(sql`(select 1)`);
@@ -44,7 +39,7 @@ async function refusalOf(
 
   if (facts.provider !== 1) return { kind: "no-provider" };
 
-  if (facts.owner === null) return { kind: "no-items" };
+  if (facts.digested === 0) return { kind: "no-items" };
 
   return facts.openJob === null ? { kind: "stale" } : { kind: "open", jobId: facts.openJob };
 }
@@ -68,7 +63,7 @@ export async function startOverview(
     return await whileOpen(async (): Promise<OverviewStart> => {
       const written = await heldBatch(
         db,
-        [openingOverview(db, newestOwner(topicId)), ...after, overviewOpened(db, topicId)] as const,
+        [openingOverview(db, topicId), ...after, overviewOpened(db, topicId)] as const,
         sql`${library} and ${overviewStartable(topicId)} and ${when}`,
       );
 

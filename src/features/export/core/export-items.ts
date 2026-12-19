@@ -2,28 +2,30 @@ import { asc, gt } from "drizzle-orm";
 
 import { EXPORT_SLICE_BYTES } from "../../../core/contract/export-contract.ts";
 import type { PartialItem } from "../../../core/contract/export-contract.ts";
-import { itemFileKey } from "../../../core/contract/file-keys.ts";
-import { readExactly } from "../../../core/kernel/capped.ts";
+import { itemFileKey, itemFileOf, parseFileKey } from "../../../core/contract/file-keys.ts";
+import { ITEM_FILE_BYTES } from "../../../core/contract/file-references.ts";
+import { readCapped, readExactly } from "../../../core/kernel/capped.ts";
 import type { FileStore } from "../../../core/kernel/file-store.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { items } from "../../../core/kernel/schema.ts";
 import type { ItemFilePlan, StoredFile } from "../../item/core/item-files.ts";
-import type { PlannedItemFiles } from "../../item/core/item-files.ts";
 import { itemNote, noteFileName } from "../../item/core/item-note.ts";
 import { readAgainOnce, readPlannedItem } from "../../item/core/plan-source.ts";
 import type { ZipFile } from "./zip.ts";
 
 const TEXT = new TextEncoder();
 
+export const ITEM_STATEMENTS = 22;
+
 class ExportFileMissing extends Error {}
 
-function missingFile(key: string, itemId: number): ExportFileMissing {
+export function missingFile(key: string, itemId: number | string): ExportFileMissing {
   return new ExportFileMissing(`The file ${key} is missing for Item ${String(itemId)}`);
 }
 
 type ItemPorts = Pick<Ports, "db" | "files">;
 
-export interface Place {
+interface Place {
   readonly noteDue: boolean;
   readonly written: ReadonlyArray<string>;
   readonly used: number;
@@ -60,10 +62,14 @@ interface Chosen {
   readonly written: ReadonlyArray<string> | null;
 }
 
-function noteFile(note: ItemFilePlan["note"]): ZipFile {
+type ImageLinks = Readonly<ReadonlyMap<string, string>>;
+
+const BESIDE_THE_NOTE: ImageLinks = new Map();
+
+function noteFile(note: ItemFilePlan["note"], imageLinks: ImageLinks): ZipFile {
   return {
     name: itemFileKey(note.id, noteFileName(note.title)),
-    bytes: TEXT.encode(itemNote(note, { links: [], omittedImages: [] })),
+    bytes: TEXT.encode(itemNote(note, { links: [], omittedImages: [], imageLinks })),
   };
 }
 
@@ -73,7 +79,7 @@ function headOf({ note, postText }: Readonly<ItemFilePlan>, { noteDue, written }
       ? []
       : [{ name: postText.key, bytes: TEXT.encode(postText.text) }];
 
-  return noteDue ? [noteFile(note), ...post] : post;
+  return noteDue ? [noteFile(note, BESIDE_THE_NOTE), ...post] : post;
 }
 
 function fitting(sizes: ReadonlyArray<number>, used: number): number {
@@ -112,28 +118,21 @@ function choose(plan: Readonly<ItemFilePlan>, place: Readonly<Place>): Chosen {
   };
 }
 
-type Gathered<Read> =
+type Gathered =
   | { readonly kind: "gone" }
   | { readonly kind: "missing"; readonly key: string }
   | {
       readonly kind: "ready";
       readonly files: ReadonlyArray<ZipFile>;
       readonly written: ReadonlyArray<string> | null;
-      readonly read: Read;
     };
 
-export type PlanSource<Read> = (
-  ports: Readonly<ItemPorts>,
-  itemId: number,
-) => Promise<(Read & { readonly planned: PlannedItemFiles }) | null>;
-
-async function gather<Read>(
+async function gather(
   ports: Readonly<ItemPorts>,
   itemId: number,
   place: Readonly<Place>,
-  source: PlanSource<Read>,
-): Promise<Gathered<Read>> {
-  const read = await source(ports, itemId);
+): Promise<Gathered> {
+  const read = await readPlannedItem(ports, itemId);
 
   if (read === null) return { kind: "gone" };
 
@@ -144,23 +143,59 @@ async function gather<Read>(
 
   return images.kind === "missing"
     ? images
-    : { kind: "ready", files: [...chosen.head, ...images.files], written: chosen.written, read };
+    : { kind: "ready", files: [...chosen.head, ...images.files], written: chosen.written };
 }
 
-export async function itemEntries<Read>(
+async function itemEntries(
   ports: Readonly<ItemPorts>,
   itemId: number,
   place: Readonly<Place>,
-  source: PlanSource<Read>,
-): Promise<Exclude<Gathered<Read>, { kind: "missing" }>> {
+): Promise<Exclude<Gathered, { kind: "missing" }>> {
   const settled = await readAgainOnce(
-    () => gather(ports, itemId, place, source),
+    () => gather(ports, itemId, place),
     ({ kind }) => kind === "missing",
   );
 
   if (settled.kind === "missing") throw missingFile(settled.key, itemId);
 
   return settled;
+}
+
+export async function currentNote(
+  ports: Readonly<ItemPorts>,
+  itemId: number,
+  linkOf: (image: string) => string,
+): Promise<ZipFile | null> {
+  const settled = await readAgainOnce(
+    () => readPlannedItem(ports, itemId),
+    (read) => read?.planned.kind === "missing",
+  );
+
+  if (settled === null) return null;
+  if (settled.planned.kind === "missing") throw missingFile(settled.planned.key, itemId);
+
+  const { note } = settled.planned.plan;
+
+  return noteFile(note, new Map(note.storedImages.map((key) => [key, linkOf(key)])));
+}
+
+export type StoredRead =
+  | { readonly kind: "read"; readonly bytes: Uint8Array }
+  | { readonly kind: "left-out" }
+  | { readonly kind: "missing"; readonly itemId: string };
+
+export async function storedRead(files: Pick<FileStore, "get">, key: string): Promise<StoredRead> {
+  const file = itemFileOf(key);
+
+  if (file === null || parseFileKey(key) === null) return { kind: "left-out" };
+
+  const body = await files.get(key);
+
+  if (body === null) return { kind: "missing", itemId: file.itemId };
+
+  const { bytes, cut } = await readCapped(body, ITEM_FILE_BYTES[file.kind]);
+
+  return cut ? { kind: "left-out" } : { kind: "read", bytes };
 }
 
 interface TakenItems {
@@ -189,7 +224,7 @@ async function takeEach(
   if (id === undefined) return taking;
 
   const resume = taker.resume?.id === id ? taker.resume : null;
-  const gathered = await itemEntries(ports, id, placeOf(resume, taking.usedBytes), readPlannedItem);
+  const gathered = await itemEntries(ports, id, placeOf(resume, taking.usedBytes));
 
   if (gathered.kind === "gone") {
     return takeEach(ports, taker, rest, { ...taking, count: taking.count + 1, last: id });

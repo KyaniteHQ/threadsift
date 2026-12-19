@@ -2,6 +2,13 @@ import remarkParse from "remark-parse";
 import { unified } from "unified";
 import { z } from "zod";
 
+import { CANONICAL_NUMBER_SOURCE } from "../contract/canonical-number.ts";
+import {
+  FILE_ROUTE,
+  IMAGE_EXTENSION_NAMES,
+  IMAGE_STEM,
+  itemFilesPrefix,
+} from "../contract/file-keys.ts";
 import { collapsed } from "../contract/format.ts";
 import { GFM_PLUGINS } from "../contract/gfm-markdown.ts";
 import { escapeInline } from "./markdown-escape.ts";
@@ -134,9 +141,26 @@ export function inlineImage(image: Readonly<MarkdownImage>, destination: string)
   return `!${resourceLink(altText(image.alt), destination, image.title)}`;
 }
 
+export function withoutImageAttempts(text: string, itemId: number): string {
+  const ownRoute = new RegExp(
+    `(!\\[(?:[^\\]\\\\]|\\\\.)*\\]\\(${FILE_ROUTE}${itemFilesPrefix(itemId)}${IMAGE_STEM})${CANONICAL_NUMBER_SOURCE}-[0-9]+-(?=[0-9]+\\.(?:${IMAGE_EXTENSION_NAMES})[ )])`,
+    "gu",
+  );
+
+  return text.replaceAll(ownRoute, "$1");
+}
+
 export interface Edit {
   readonly image: MarkdownImage;
   readonly text: string;
+}
+
+export function offsetAfter(edits: ReadonlyArray<Edit>, offset: number): number {
+  return edits.reduce(
+    (moved, { image, text }) =>
+      image.end <= offset ? moved + text.length - (image.end - image.start) : moved,
+    offset,
+  );
 }
 
 export function rewriteImages(markdown: string, edits: ReadonlyArray<Edit>): string {

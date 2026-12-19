@@ -37,7 +37,7 @@ describe("Accept of a lost-Highlight row", () => {
 
   after(() => instance.close());
 
-  it("removes the Highlight, its search part and the row, and leaves the Item, its Note and its other Highlights", async () => {
+  it("removes the Highlight and its search part, keeps the Proposal as accepted, and leaves the Item, its Note and its other Highlights", async () => {
     const lost = await keepLostHighlight(instance, "removal", "gone", "the first passage");
     const reader = await instance.detail(lost.itemId);
     const other = await keepPassage(instance, lost.itemId, "A long sentence that comes after");
@@ -56,7 +56,14 @@ describe("Accept of a lost-Highlight row", () => {
     assert.deepEqual([answer.status, answer.body], [200, JSON.stringify({ state: "done" })]);
     assert.equal(highlightStatus(instance, lost.highlightId), undefined);
     assert.deepEqual(partsOf(instance, lost.highlightId), []);
-    assert.deepEqual(proposalRows(instance), []);
+    assert.deepEqual(
+      proposalRows(instance).map((row) => [row.id, row.state, row.reason]),
+      [[id, "accepted", null]],
+    );
+
+    const state = await instance.send("GET", `/api/proposals/${String(id)}`);
+
+    assert.deepEqual([state.status, state.body], [200, JSON.stringify({ state: "accepted" })]);
 
     const remaining = await instance.detail(lost.itemId);
 
@@ -75,7 +82,8 @@ describe("Accept of a lost-Highlight row", () => {
 
     const again = await instance.send("POST", `/api/proposals/${String(id)}/accept`);
 
-    assert.equal(again.status, 404);
+    assert.deepEqual([again.status, again.body], [409, JSON.stringify({ error: "not-open" })]);
+    removeProposals(instance);
   });
 
   it("answers 409 not-current for a Highlight that is found again, and keeps it and the row", async () => {

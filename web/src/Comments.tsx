@@ -9,7 +9,7 @@ import { KeptComment } from "./KeptComment.tsx";
 import { LoadComments } from "./LoadComments.tsx";
 import { commentsSectionOf } from "./reader-sections.ts";
 import type { CommentsSection } from "./reader-sections.ts";
-import { countLabel, isSameHandle } from "./reader-text.ts";
+import { countLabel } from "./reader-text.ts";
 import { CommentNote } from "./ReaderNote.tsx";
 import { useCommentPages } from "./use-comment-pages.ts";
 import type { Branch } from "./use-comment-pages.ts";
@@ -32,14 +32,10 @@ function Stub({ kind }: Readonly<{ kind: keyof typeof STUB_TEXTS }>) {
   );
 }
 
-function Node({
-  node,
-  source,
-  op,
-}: Readonly<{ node: CommentNode; source: Item["source"]; op: boolean }>) {
+function Node({ node, source }: Readonly<{ node: CommentNode; source: Item["source"] }>) {
   switch (node.kind) {
     case "comment":
-      return <KeptComment comment={node} source={source} op={op} />;
+      return <KeptComment comment={node} source={source} />;
     case "stub":
       return <Stub kind={node.reason} />;
     case "more":
@@ -68,7 +64,7 @@ function Branches({
 }: Readonly<{
   branches: ReadonlyArray<Branch>;
   load: (id: string) => void;
-  owner: Readonly<Pick<Item, "author" | "source">>;
+  owner: Readonly<Pick<Item, "source">>;
   first: boolean;
 }>) {
   return (
@@ -83,11 +79,7 @@ function Branches({
             {deferred ? (
               <LoadComments id={node.id} load={load} />
             ) : (
-              <Node
-                node={node}
-                source={owner.source}
-                op={node.kind === "comment" && isSameHandle(node.author, owner.author)}
-              />
+              <Node node={node} source={owner.source} />
             )}
           </div>
           {replies.length === 0 ? null : (

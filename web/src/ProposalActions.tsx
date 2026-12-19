@@ -81,7 +81,7 @@ function Notes({
 }
 
 export function Actions({ proposal, row, accept, reject }: Readonly<RowControls>) {
-  const applying = proposal.state === "accepting";
+  const applying = proposal.state === "applying";
   const locked = row.kind === "pressing" || applying;
   const failure = row.kind === "failed" ? row.failure : undefined;
 

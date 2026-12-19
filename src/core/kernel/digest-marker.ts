@@ -3,7 +3,7 @@ import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import { DIGEST_FAILURE_OF_REFUSAL } from "../contract/digest-failure.ts";
 import type { DigestFailure } from "../contract/digest-failure.ts";
-import { BOT_ERROR_REFUSAL } from "./ai-task-state.ts";
+import { RUNNING } from "./ai-task-state.ts";
 import type { Database } from "./database.ts";
 import { hasDigestSource } from "./digest-source.ts";
 import { hasDigest } from "./digest-stored.ts";
@@ -11,6 +11,7 @@ import { hasOpenJob } from "./job-rows.ts";
 import { providerSet } from "./provider-saved.ts";
 import { aiTasks, items } from "./schema.ts";
 import type { JobRow } from "./schema.ts";
+import { suppliedIdOf } from "./supplied-digest.ts";
 
 type Failure = DigestFailure | null | SQL<DigestFailure>;
 
@@ -22,7 +23,7 @@ function setMarker(
 ) {
   return db
     .update(items)
-    .set({ digestFailure: failure })
+    .set({ digestMarker: failure })
     .where(and(eq(items.id, itemId), sql`${condition}`));
 }
 
@@ -38,22 +39,27 @@ export function markDigest(
   return setMarker(db, itemId, failure, whileDigestOpen());
 }
 
-function failureOfLastTask(jobId: number): SQL<DigestFailure> {
-  const refusals = DIGEST_FAILURE_OF_REFUSAL.filter(
-    ([refusal]) => refusal !== BOT_ERROR_REFUSAL,
-  ).map(([refusal, failure]) => sql`when ${refusal} then ${failure}`);
+export function markerCleared(db: Database, itemId: number) {
+  return setMarker(db, itemId, null, sql`1`);
+}
 
-  return sql<DigestFailure>`case (select ${aiTasks.refusal} from ${aiTasks} where ${aiTasks.jobId} = ${jobId} order by ${aiTasks.id} desc limit 1) ${sql.join(refusals, sql` `)} else 'gave-up' end`;
+function failureOfLastTask(jobId: number): SQL<DigestFailure> {
+  const refusals = DIGEST_FAILURE_OF_REFUSAL.map(
+    ([refusal, failure]) => sql`when ${refusal} then ${failure}`,
+  );
+
+  return sql<DigestFailure>`case (select ${aiTasks.refusal} from ${aiTasks} where ${aiTasks.jobId} = ${jobId} and not (${RUNNING}) order by ${aiTasks.id} desc limit 1) ${sql.join(refusals, sql` `)} else 'gave-up' end`;
 }
 
 export function markAttemptsSpent(
   db: Database,
-  job: Readonly<Pick<JobRow, "id" | "itemId" | "attemptPending">>,
+  job: Readonly<Pick<JobRow, "id" | "itemId" | "attemptSupplied">>,
 ) {
+  const supplied = suppliedIdOf();
   const closingOpensNoJob = or(
-    isNull(items.pendingDigest),
+    isNull(supplied),
     not(hasDigestSource()),
-    sql`${items.pendingDigest} is ${job.attemptPending}`,
+    sql`${supplied} is ${job.attemptSupplied}`,
   );
 
   return setMarker(
