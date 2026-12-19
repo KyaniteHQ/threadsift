@@ -1,5 +1,5 @@
 import { NOTHING } from "../../src/core/contract/nothing.ts";
-import { useDemoMode } from "./database-context.ts";
+import { useVisitor } from "./database-context.ts";
 import { InternalLink } from "./InternalLink.tsx";
 import { NAV } from "./pages.ts";
 import type { NavPage } from "./pages.ts";
@@ -21,8 +21,8 @@ export function PrimaryNav({
   className,
   onFollow = NOTHING,
 }: Readonly<{ place: NavPage | null; path: string; className: string; onFollow?: () => void }>) {
-  const demo = useDemoMode();
-  const shown = NAV.filter((page) => !demo || !page.owner);
+  const visitor = useVisitor();
+  const shown = NAV.filter((page) => !visitor || !page.owner);
 
   return (
     <nav className={className} aria-label={PAGES_NAV_LABEL}>

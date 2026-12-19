@@ -8,6 +8,7 @@ import { itemPath } from "../core/contract/item-path.ts";
 import type { WaitSchema } from "../core/contract/item-wire.ts";
 import type { WaitReason } from "../core/contract/job-contract.ts";
 import { itemAddressFor } from "../core/contract/link-place.ts";
+import type { Audience } from "../core/contract/link-place.ts";
 import { shownStatus } from "../core/contract/shown-status.ts";
 import type { ShownStatus, ShownStatusInput } from "../core/contract/shown-status.ts";
 import type { ItemRow } from "../core/kernel/schema.ts";
@@ -47,7 +48,7 @@ function waitOf({
 
 export function itemView<Row extends StatusRow>(
   row: Readonly<Row>,
-  demo: boolean,
+  audience: Audience,
 ): Omit<Row, "inputs" | "status" | "reason" | "digestOutcome"> &
   ShownStatus & {
     readonly wait: Wait | null;
@@ -60,8 +61,10 @@ export function itemView<Row extends StatusRow>(
 
   return {
     ...view,
-    originalUrl: demo ? itemAddressFor(row.originalUrl, "public") : row.originalUrl,
-    normalizedUrl: demo ? itemAddressFor(row.normalizedUrl, "public") : row.normalizedUrl,
+    originalUrl:
+      audience === "public" ? itemAddressFor(row.originalUrl, audience) : row.originalUrl,
+    normalizedUrl:
+      audience === "public" ? itemAddressFor(row.normalizedUrl, audience) : row.normalizedUrl,
     ...shownStatus(read),
     wait: waitOf(read),
     image: imageOf(inputs),
@@ -70,6 +73,6 @@ export function itemView<Row extends StatusRow>(
   };
 }
 
-export function savedView<Row extends StatusRow>(row: Readonly<Row>, demo: boolean) {
-  return { item: itemView(row, demo), url: itemPath(row.id) };
+export function savedView<Row extends StatusRow>(row: Readonly<Row>, audience: Audience) {
+  return { item: itemView(row, audience), url: itemPath(row.id) };
 }

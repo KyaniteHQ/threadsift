@@ -4,7 +4,7 @@ import type { ReactNode, RefObject } from "react";
 import type { Settings } from "../../design/system/settings-table.ts";
 import type { ItemSort } from "../../src/core/contract/item-contract.ts";
 import type { ListItem } from "../../src/core/contract/item-wire.ts";
-import { useDemoMode } from "./database-context.ts";
+import { useViewer } from "./database-context.ts";
 import { EmptyState } from "./EmptyState.tsx";
 import { isEmptyResult } from "./filters.ts";
 import { ItemRow } from "./ItemRow.tsx";
@@ -267,7 +267,7 @@ export const ListBody = memo(function ListBody({
   more,
   ...shared
 }: Readonly<ListBodyProps>) {
-  const demo = useDemoMode();
+  const visitor = useViewer() === "visitor";
   if (list.status === "failed") return null;
 
   if (list.status === "loading") return <LoadingItems />;
@@ -278,7 +278,7 @@ export const ListBody = memo(function ListBody({
     return <Notice text={null} action={clearAll} label={clearLabel} disabled={!clearable} />;
   }
 
-  const guidance = demo || list.counts.providerSaved ? null : <NoProvider empty={exhausted} />;
+  const guidance = visitor || list.counts.providerSaved ? null : <NoProvider empty={exhausted} />;
   if (exhausted) {
     return (
       guidance ?? (

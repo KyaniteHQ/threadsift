@@ -3,7 +3,7 @@ import type { RefObject } from "react";
 
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import type { SaveTarget } from "./api.ts";
-import { useDemoMode } from "./database-context.ts";
+import { useVisitor } from "./database-context.ts";
 import { fetchNote, offersFetchRetry, rejectsToken } from "./paste-card.ts";
 import { PlaceLink } from "./PlaceLink.tsx";
 import { MAKE_DIGEST, UNFILTERED_NOTES } from "./reader-text.ts";
@@ -50,9 +50,9 @@ export function Note({
     });
   }, [guard, item, fetchRetry, tryAgain]);
 
-  const demo = useDemoMode();
-  if (demo && item.source === "x") return null;
-  if (demo || !withRetry) return <p className="rd-note">{text}</p>;
+  const visitor = useVisitor();
+  if (visitor && item.source === "x") return null;
+  if (visitor || !withRetry) return <p className="rd-note">{text}</p>;
 
   return (
     <div className="rd-orig">
@@ -100,12 +100,12 @@ function useCommentAction({ item, action, note, tryAgain, heading, announce }: C
 
 export function CommentNote(props: CommentNoteProps) {
   const { note, action } = props;
-  const demo = useDemoMode();
+  const visitor = useVisitor();
   const { error, run, busy } = useCommentAction(props);
   return (
     <>
       {note === null ? null : <p className="rd-note">{note}</p>}
-      {demo ? null : action === "provider" ? (
+      {visitor ? null : action === "provider" ? (
         <PlaceLink to="ai-settings" />
       ) : action === "digest" ? (
         <button

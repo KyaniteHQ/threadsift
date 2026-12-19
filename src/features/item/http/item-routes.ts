@@ -22,7 +22,12 @@ import {
   searchIndexingResponse,
 } from "../../../http/openapi.ts";
 import { libraryChanged, notFound, restoring } from "../../../http/refusals.ts";
-import { IdParamSchema, ItemQuerySchema, shownLibrary } from "../../../http/route-input.ts";
+import {
+  IdParamSchema,
+  ItemQuerySchema,
+  audienceOf,
+  shownLibrary,
+} from "../../../http/route-input.ts";
 import { retryDigest } from "../../digest/core/digest-retry.ts";
 import { getListedItem } from "../core/item-selection.ts";
 
@@ -94,18 +99,16 @@ export function registerItemRoutes(app: OpenAPIHono, ports: Ports): void {
 
     return retried.kind === "restoring"
       ? restoring(c)
-      : c.json({ item: itemView(retried.item, ports.config.demoMode) }, 200);
+      : c.json({ item: itemView(retried.item, audienceOf(c)) }, 200);
   });
 
   app.openapi(getItemStatusRoute, async (c) => {
     const item = await getListedItem(ports.db, c.req.valid("param").id);
 
-    return item === undefined
-      ? notFound(c)
-      : c.json({ item: itemView(item, ports.config.demoMode) }, 200);
+    return item === undefined ? notFound(c) : c.json({ item: itemView(item, audienceOf(c)) }, 200);
   });
 
   app.openapi(listItemsRoute, async (c) => {
-    return c.json(await readItemPage(ports, c.req.valid("query")), 200);
+    return c.json(await readItemPage(ports, c.req.valid("query"), audienceOf(c)), 200);
   });
 }

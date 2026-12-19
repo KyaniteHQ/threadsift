@@ -17,6 +17,7 @@ import {
   restoringResponse,
 } from "../../../http/openapi.ts";
 import { refusing } from "../../../http/refusals.ts";
+import { audienceOf } from "../../../http/route-input.ts";
 import { callerOf, heldScopes, requirePasteScopes } from "../../../http/token-scopes.ts";
 import { refusalOf } from "../core/paste-refusal.ts";
 import { paste } from "../core/paste.ts";
@@ -71,6 +72,6 @@ export function registerSaveRoute(app: OpenAPIHono, ports: Ports): void {
 
     if (saved.kind !== "saved") return refusing(c, refusalOf(saved));
 
-    return c.json(savedView(saved.item, ports.config.demoMode), saved.created ? 201 : 200);
+    return c.json(savedView(saved.item, audienceOf(c)), saved.created ? 201 : 200);
   });
 }

@@ -16,7 +16,7 @@ import { useLibrary } from "./library.ts";
 import { LibraryContent, LoadingLibrary } from "./Library.tsx";
 import { ModuleBoundary } from "./ModuleBoundary.tsx";
 import { PAGE } from "./pages.ts";
-import type { SignedInState } from "./pages.ts";
+import type { LibraryState } from "./pages.ts";
 import { LIBRARY_PATH } from "./routing.ts";
 import type { Route } from "./routing.ts";
 import { screenTitle } from "./screens.ts";
@@ -30,12 +30,12 @@ function Library(props: Omit<LibraryContentProps, "library">) {
   return props.look.ready ? <LibraryContent {...props} library={library} /> : <LoadingLibrary />;
 }
 
-function SignedInContent({
+function PageContent({
   screen,
   look,
   arrived,
   route,
-}: Readonly<{ screen: SignedInState; look: Look; arrived: boolean; route: Route }>) {
+}: Readonly<{ screen: LibraryState; look: Look; arrived: boolean; route: Route }>) {
   switch (screen.name) {
     case "settings":
       return <SettingsPage />;
@@ -62,10 +62,10 @@ function SignedInContent({
   }
 }
 
-export function SignedInScreen({
+export function LibraryScreen({
   loggedOut,
   ...content
-}: Readonly<Parameters<typeof SignedInContent>[0] & { loggedOut: (notice?: string) => void }>) {
+}: Readonly<Parameters<typeof PageContent>[0] & { loggedOut: (notice?: string) => void }>) {
   const { screen, look, route } = content;
   const { navigate, path } = route;
 
@@ -89,7 +89,7 @@ export function SignedInScreen({
       <div className="frame">
         <ModuleBoundary>
           {name === "library" || name === "topic" ? null : <title>{screenTitle(name)}</title>}
-          <SignedInContent {...content} />
+          <PageContent {...content} />
         </ModuleBoundary>
       </div>
     </ShellContext>

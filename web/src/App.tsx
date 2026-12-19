@@ -4,7 +4,7 @@ import { itemIdOf } from "../../src/core/contract/item-path.ts";
 import { isOwnerOnlyPath } from "./pages.ts";
 import { LIBRARY_PATH, usePath } from "./routing.ts";
 import { Screen } from "./Screen.tsx";
-import { isSignedInScreen, screenOf, screenTitle } from "./screens.ts";
+import { isLibraryScreen, screenOf, screenTitle } from "./screens.ts";
 import { ShareContext, useShareHandoff } from "./share-handoff.ts";
 import { useArrival } from "./use-arrival.ts";
 import { useRoot } from "./use-root.ts";
@@ -24,9 +24,11 @@ export function App({ settings }: Readonly<{ settings: Look["settings"] }>) {
     [path, navigate, replace, openItem, leave],
   );
 
+  const visitor = database?.viewer === "visitor";
+
   useLayoutEffect(() => {
-    if (view.state === "demo" && isOwnerOnlyPath(path)) replace(LIBRARY_PATH);
-  }, [path, replace, view.state]);
+    if (visitor && isOwnerOnlyPath(path)) replace(LIBRARY_PATH);
+  }, [path, replace, visitor]);
   const screen = screenOf(view, path);
   const title = useMemo(() => <title>{screenTitle(screen.name)}</title>, [screen.name]);
   const arrived = useArrival(screen.name);
@@ -38,11 +40,11 @@ export function App({ settings }: Readonly<{ settings: Look["settings"] }>) {
       className="app"
       {...attributes}
       data-reader={look.reader}
-      data-demo={view.state === "demo" || undefined}
+      data-demo={visitor || undefined}
     >
       <ShareContext value={handoff}>
         <Suspense fallback={title}>
-          {isSignedInScreen(screen) ? null : title}
+          {isLibraryScreen(screen) ? null : title}
           <Screen
             screen={screen}
             look={look}
