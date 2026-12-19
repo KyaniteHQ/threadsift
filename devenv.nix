@@ -14,7 +14,7 @@ let
   testTools = [
     pkgs.python3
     pkgs.curl
-    pkgs.util-linux
+    (lib.getBin pkgs.util-linux)
   ];
   withNode = pkgs.writeShellScript "with-node" ''PATH=${lib.makeBinPath nodeTools}:$PATH exec "$@"'';
   bin = cmd: "${withNode} ./node_modules/.bin/${cmd}";
@@ -100,7 +100,6 @@ in
   env = {
     CONTAINERS_STORAGE_CONF = (pkgs.formats.toml { }).generate "storage.conf" { storage = { }; };
     PLAYWRIGHT_BROWSERS_PATH = "${browsers}";
-    PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS = "true";
   };
 
   packages = [
@@ -115,6 +114,7 @@ in
     description = "Apply the D1 migrations and start wrangler dev --local: worker-local <state dir> <port> [wrangler dev flags]";
     exec = ''
       set -e
+      export WRANGLER_HIDE_BANNER=true
       state=''${1:?usage: worker-local <state dir> <port> [wrangler dev flags]}
       port=''${2:?usage: worker-local <state dir> <port> [wrangler dev flags]}
       shift 2

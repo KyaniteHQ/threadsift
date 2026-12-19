@@ -28,6 +28,11 @@ Corepack comes from the unmodified `pkgs.corepack`, whose launcher uses Node 24.
 
 The npm `@playwright/test` version must match nixpkgs' `playwright-driver`, because the shell takes the browsers from nixpkgs. The override that turns off Firefox and WebKit cuts the profile's closure by about 1 GiB.
 
+## Local Worker warnings
+
+- **`AI bindings always access remote resources` stays.** Workers AI has no local simulation, so `wrangler dev --local` warns while the `AI` binding has no `remote` setting ([Wrangler configuration, Workers AI](https://developers.cloudflare.com/workers/wrangler/configuration/)). Setting `remote: true` would silence it, but no run has shown that `--local` then stays offline, and no smoke may call Workers AI.
+- **`Scheduled Workers are not automatically triggered during local development` stays.** `wrangler.jsonc` sets a cron trigger, and local development never runs one by itself ([Cron Triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/)). `--test-scheduled` would silence the warning and add a route that nothing here calls.
+
 ## Load the Extension in Firefox unattended
 
 - Start `geckodriver --allow-system-access`. The switch enables Firefox's privileged browser UI context, which the add-on install needs ([geckodriver flags](https://firefox-source-docs.mozilla.org/testing/geckodriver/Flags.html#allow-system-access)).
