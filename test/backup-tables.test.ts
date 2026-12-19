@@ -49,6 +49,7 @@ const EXCLUDED_TABLES = {
   x_settings: "provider-choice",
   threadsift_bot: "bot-state",
   jobs: "work-in-flight",
+  merge_runs: "work-in-flight",
   exports: "work-in-flight",
   restores: "work-in-flight",
   library_changes: "work-in-flight",

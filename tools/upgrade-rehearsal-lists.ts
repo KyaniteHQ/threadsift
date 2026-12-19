@@ -132,6 +132,16 @@ const STEP_TWO_FILES: Readonly<Record<string, FileChanges>> = {
     fewer: ["pins"],
     restarted: ["pins"],
   },
+  "0023_merge_runs_and_declined_pairs.sql": {
+    rewrites: ["proposals.reason", "proposals.state"],
+    drops: [
+      "proposals.cursor",
+      "proposals.moved",
+      "proposals.unit_revision",
+      "proposals.failed_runs",
+    ],
+    fewer: ["tag_merge_proposals", "topic_merge_proposals"],
+  },
 };
 
 function ofStepTwo(change: keyof FileChanges): Skips {

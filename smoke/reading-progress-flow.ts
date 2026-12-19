@@ -2,12 +2,26 @@ import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import { z } from "zod";
 
-import { itemDetail, itemStatus } from "./saved-item.ts";
+import { READING_PROGRESS_MAX } from "../src/core/contract/reading-progress.ts";
+import { itemDetail, itemStatus, runOnDatabase, savedItem } from "./saved-item.ts";
 
 export const NEVER_OPENED = {
   url: "https://reader-never-opened.invalid/guides/untouched",
   page: { markdown: "A saved page that no step opens.", title: "Never opened" },
 };
+
+const SENTENCE = "A short page needs no scroll.";
+
+const shortItem = (slug: string, title: string) => ({
+  url: `https://reader-${slug}.invalid/guides/${slug}`,
+  page: { markdown: Array.from({ length: 24 }, () => SENTENCE).join(" "), title },
+});
+
+const SHORT_PAGE = shortItem("short", "Short page");
+
+const LOST_BODY = shortItem("lost", "Lost body");
+
+const TALL_VIEWPORT_HEIGHT = 1200;
 
 const SessionSchema = z.object({ database: z.string() });
 
@@ -174,4 +188,40 @@ export async function checkCloseRightAfterScrolling(
   await page.keyboard.press("Escape");
   await expect(slot).toHaveCount(0);
   await expect.poll(() => storedProgress(page, id)).toBe(75);
+}
+
+export async function checkMissingBodyNotRead(page: Page): Promise<void> {
+  const viewport = page.viewportSize();
+
+  if (viewport === null) throw new Error("The missing body check needs a viewport");
+
+  const lost = await savedItem(page.request, LOST_BODY);
+  const short = await savedItem(page.request, SHORT_PAGE);
+
+  await expect
+    .poll(async () => (await itemDetail(page.request, lost)).postText, {
+      message: "the text of the Item that loses its file",
+    })
+    .not.toBeNull();
+  await runOnDatabase(
+    `update items set post_text = null, post_text_key = 'items/${String(lost)}/post-gone' where id = ${String(lost)}`,
+  );
+  await page.setViewportSize({ width: viewport.width, height: TALL_VIEWPORT_HEIGHT });
+  try {
+    await page.goto(`/items/${String(lost)}`);
+    await expect(
+      page.locator(".reader .rd-title", { hasText: LOST_BODY.page.title }),
+    ).toBeVisible();
+    await page.goto(`/items/${String(short)}`);
+    await expect(page.locator(".reader .rd-orig .md")).toBeVisible();
+    await expect
+      .poll(() => storedProgress(page, short), { message: "the short Item that holds text" })
+      .toBe(READING_PROGRESS_MAX);
+    expect(
+      await storedProgress(page, lost),
+      "the Item whose stored text file is missing",
+    ).toBeNull();
+  } finally {
+    await page.setViewportSize(viewport);
+  }
 }

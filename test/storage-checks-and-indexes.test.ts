@@ -51,31 +51,24 @@ describe("jobs and the Log accept only known values", () => {
   });
 });
 
-const MERGE_COLUMNS = ["cursor", "moved", "unit_revision", "failed_runs"] as const;
+const REASONED = ["tag-merge", "topic-merge", "items-disagree"] as const;
 
-const insertion = (kind: ProposalKind, state: string, column = ""): string => {
-  const extra = column === "" ? ["", ""] : [`, ${column}`, ", 5"];
+const PLAIN = ["highlight-lost", "overview-gap"] as const;
 
-  return `insert into proposals (kind, reason, state, created_at${extra[0] ?? ""}) values ('${kind}', 'r', '${state}', 0${extra[1] ?? ""})`;
-};
+const insertion = (kind: ProposalKind, reason: string): string =>
+  `insert into proposals (kind, reason, state, created_at) values ('${kind}', ${reason}, 'open', 0)`;
 
 const setting = (id: number, assignment: string): string =>
   `update proposals set ${assignment} where id = ${String(id)}`;
 
-describe("the proposal constraints keep a state with the kinds that hold it and the merge columns with accepting", () => {
+describe("the Proposal constraints keep a reason with the kinds the agent explains, until a disagreement is accepted", () => {
   let storage: SubjectStorage;
   before(async () => {
     storage = await subjectStorage();
   });
   after(() => storage?.close());
 
-  const stored = (kind: ProposalKind, state: string, column = ""): number => {
-    const id = Number(
-      storage.database.prepare(insertion(kind, state, column)).run().lastInsertRowid,
-    );
-    storage.attach(kind, id, storage.subjectsOf(kind));
-    return id;
-  };
+  const open = (kind: ProposalKind): number => storage.head(kind);
 
   const refuses = (title: string, statement: () => string, message: RegExp): void => {
     it(title, () => {
@@ -85,51 +78,39 @@ describe("the proposal constraints keep a state with the kinds that hold it and 
     });
   };
 
-  for (const kind of ["highlight-lost", "overview-gap", "items-disagree"] as const) {
-    for (const state of ["accepting", "declined"]) {
+  for (const kind of REASONED) {
+    for (const reason of ["null", "''"]) {
       refuses(
-        `refuses a ${kind} proposal, ${state}, on insert`,
-        () => insertion(kind, state),
-        /proposals_state/u,
+        `refuses an open ${kind} Proposal whose reason is ${reason}, on insert`,
+        () => insertion(kind, reason),
+        /proposals_reason/u,
       );
       refuses(
-        `refuses to update a ${kind} proposal to ${state}`,
-        () => setting(stored(kind, "open"), `state = '${state}'`),
-        /proposals_state/u,
+        `refuses to set the reason of an open ${kind} Proposal to ${reason}`,
+        () => setting(open(kind), `reason = ${reason}`),
+        /proposals_reason/u,
       );
     }
   }
 
-  for (const column of MERGE_COLUMNS) {
-    for (const [kind, state] of [
-      ["tag-merge", "open"],
-      ["tag-merge", "rejected"],
-      ["tag-merge", "declined"],
-      ["topic-merge", "open"],
-      ["highlight-lost", "open"],
-      ["items-disagree", "rejected"],
-    ] as const) {
-      refuses(
-        `refuses ${column} on a ${kind} proposal that is ${state}, on insert`,
-        () => insertion(kind, state, column),
-        /proposals_accepting/u,
-      );
-    }
-
+  for (const kind of PLAIN) {
     refuses(
-      `refuses ${column} on an open proposal, on update`,
-      () => setting(stored("tag-merge", "open"), `${column} = 5`),
-      /proposals_accepting/u,
+      `refuses a ${kind} Proposal with a reason, on insert`,
+      () => insertion(kind, "'r'"),
+      /proposals_reason/u,
     );
-
-    for (const state of ["open", "rejected", "declined"]) {
-      refuses(
-        `refuses a proposal that leaves accepting for ${state} with ${column} still set`,
-        () => setting(stored("tag-merge", "accepting", column), `state = '${state}'`),
-        /proposals_accepting/u,
-      );
-    }
+    refuses(
+      `refuses to give a ${kind} Proposal a reason`,
+      () => setting(open(kind), "reason = 'r'"),
+      /proposals_reason/u,
+    );
   }
+
+  refuses(
+    "refuses an accepted items-disagree Proposal that keeps its reason",
+    () => setting(open("items-disagree"), "state = 'accepted'"),
+    /proposals_reason/u,
+  );
 });
 
 describe("the Pin constraints hold which target each merge Pin kind uses", () => {

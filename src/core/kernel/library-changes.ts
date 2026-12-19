@@ -9,6 +9,8 @@ import { JOB_DONE } from "./job-tables.ts";
 import {
   aiTasks,
   catalogVersion,
+  declinedTagPairs,
+  declinedTopicPairs,
   digests,
   disagreementPins,
   exportRuns,
@@ -79,6 +81,8 @@ const EXPORTED_TABLES = {
   highlight_lost_proposals: highlightLostProposals,
   overview_gap_proposals: overviewGapProposals,
   items_disagree_proposals: itemsDisagreeProposals,
+  declined_tag_pairs: declinedTagPairs,
+  declined_topic_pairs: declinedTopicPairs,
   pins,
   disagreement_pins: disagreementPins,
   imports,

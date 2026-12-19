@@ -3,7 +3,11 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import { z } from "zod";
 
-import type { OverviewGapProposal, ProposalPage } from "../src/core/contract/proposal-contract.ts";
+import type {
+  OverviewGapProposal,
+  ProposalPage,
+  ProposalState,
+} from "../src/core/contract/proposal-contract.ts";
 import { SECOND_MS } from "../src/core/contract/time-units.ts";
 import { failRefresh } from "./fetchers/held.mts";
 import type { Instance } from "./instance.ts";
@@ -34,13 +38,12 @@ export const gapTopics = (instance: Instance): ReadonlyArray<string> =>
     )
     .map(({ name }) => name);
 
-export function proposeGap(instance: Instance, topic: string, state = "open"): number {
-  return seedProposal(
-    instance,
-    "overview-gap",
-    { topicId: topicId(instance, topic) },
-    { reason: "plain-check", state },
-  );
+export function proposeGap(
+  instance: Instance,
+  topic: string,
+  state: ProposalState = "open",
+): number {
+  return seedProposal(instance, "overview-gap", { topicId: topicId(instance, topic) }, { state });
 }
 
 export function pasteInto(instance: Instance, topic: string, slugs: ReadonlyArray<string>) {

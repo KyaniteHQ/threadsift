@@ -8,6 +8,8 @@ import { seedDigested, seedTopics } from "./disagreement-fixtures.ts";
 import type { Instance, Json } from "./instance.ts";
 import { REDDIT_THREAD, paste } from "./library-fixtures.ts";
 
+export { declinedPairs } from "./proposal-seed.ts";
+
 export type BotKindName = Exclude<BotJobKind, IntakeJobKind | "related_pick">;
 
 export interface KindCase {
@@ -41,6 +43,17 @@ function firstPair(context: string) {
   if (pair === undefined) throw new Error("no pair was sent");
 
   return { from: pair.low.id, into: pair.high.id, reason: PROPOSAL_REASON };
+}
+
+export const MERGE_RUNS = [
+  ["proposals", "tag-merge"],
+  ["topic_proposals", "topic-merge"],
+] as const;
+
+export function pairsSent(context: string): ReadonlyArray<readonly [number, number]> {
+  return SentPairsSchema.parse(JSON.parse(context))
+    .map(({ low, high }) => [low.id, high.id] as const)
+    .toSorted((first, second) => first[0] - second[0] || first[1] - second[1]);
 }
 
 function secondItemSent(context: string): number {

@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { DigestIdSchema } from "../src/core/contract/digest-schema.ts";
 import type { DigestId } from "../src/core/contract/digest-schema.ts";
+import type { ProposalState } from "../src/core/contract/proposal-contract.ts";
 import type { Instance } from "./instance.ts";
 import { paste, pasteInOrder, until } from "./library-fixtures.ts";
 import { seedProposal } from "./proposal-seed.ts";
@@ -65,7 +66,7 @@ export const tokenOf = (instance: Instance, itemId: number): DigestId => {
 export function proposeDisagreement(
   instance: Instance,
   [first, second]: readonly [number, number],
-  state = "open",
+  state: ProposalState = "open",
 ): number {
   return seedProposal(
     instance,

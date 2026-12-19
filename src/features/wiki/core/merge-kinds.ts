@@ -4,6 +4,8 @@ import type { SQL, SQLWrapper } from "drizzle-orm";
 import { AI_REASON_MAX } from "../../../core/contract/ai-contract.ts";
 import { MERGE_KINDS } from "../../../core/contract/proposal-contract.ts";
 import {
+  declinedTagPairs,
+  declinedTopicPairs,
   itemTags,
   items,
   logEntries,
@@ -24,6 +26,7 @@ export const MERGE: MergeSpecs = {
     subject: tagMergeProposals,
     from: tagMergeProposals.fromTagId,
     into: tagMergeProposals.intoTagId,
+    declined: declinedTagPairs,
     subjects: (from, into) => ({ fromTagId: from, intoTagId: into }),
     pin: { column: pins.intoTagId, set: (id) => ({ intoTagId: id }) },
     itemLink: { entry: itemTags.tagId, item: itemTags.itemId },
@@ -41,6 +44,7 @@ export const MERGE: MergeSpecs = {
     subject: topicMergeProposals,
     from: topicMergeProposals.fromTopicId,
     into: topicMergeProposals.intoTopicId,
+    declined: declinedTopicPairs,
     subjects: (from, into) => ({ fromTopicId: from, intoTopicId: into }),
     pin: { column: pins.intoTopicId, set: (id) => ({ intoTopicId: id }) },
     itemLink: { entry: items.topicId, item: items.id },

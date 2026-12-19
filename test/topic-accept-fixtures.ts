@@ -7,8 +7,9 @@ import { Instance } from "./instance.ts";
 import { pasteTopics } from "./overview-gap-fixtures.ts";
 import { seedTopicItems } from "./pin-fixtures.ts";
 import { seedProposal } from "./proposal-seed.ts";
+import type { SeedState } from "./proposal-seed.ts";
 
-export { removeProposals } from "./proposal-seed.ts";
+export { headsOf, removeProposals } from "./proposal-seed.ts";
 
 const IdSchema = z.object({ id: z.number() });
 
@@ -23,8 +24,8 @@ export function topicId(instance: Instance, name: string): number {
 export function proposeTopics(
   instance: Instance,
   [from, into]: readonly [string, string],
-  state = "open",
-  reason: string | null = "Same subject.",
+  state: SeedState = "open",
+  reason = "Same subject.",
 ): number {
   return seedProposal(
     instance,

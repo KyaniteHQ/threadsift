@@ -12,7 +12,7 @@ export const PROPOSAL_KINDS = [
   "items-disagree",
 ] as const;
 
-export const PROPOSAL_STATES = ["open", "accepting", "rejected", "declined"] as const;
+export const PROPOSAL_STATES = ["open", "rejected", "accepted"] as const;
 
 export type MergeKind = (typeof MERGE_KINDS)[number];
 
@@ -34,7 +34,7 @@ const SubjectRefSchema = z
   .object({ id: z.number().int(), name: z.string(), items: z.number().int().min(0) })
   .readonly();
 
-export const ListedStateSchema = z.enum(["open", "accepting"]);
+const ListedStateSchema = z.enum(["open", "applying"]);
 
 export type ListedState = z.infer<typeof ListedStateSchema>;
 
@@ -123,7 +123,7 @@ export const ProposalStateSchema = z.object({ state: z.enum(PROPOSAL_STATES) }).
 
 export const RejectedSchema = z.object({ state: z.literal("rejected") }).readonly();
 
-export const AcceptedSchema = z.object({ state: z.enum(["done", "accepting"]) }).readonly();
+export const AcceptedSchema = z.object({ state: z.enum(["done", "applying"]) }).readonly();
 
 export const ACCEPT_REFUSALS = [
   "not-open",
