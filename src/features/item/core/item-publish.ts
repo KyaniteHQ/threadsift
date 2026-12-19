@@ -24,7 +24,6 @@ import { compared } from "./text-compared.ts";
 
 export interface FetchedContent {
   readonly concluded: Concluded;
-  readonly title: string | null;
   readonly columns: Readonly<{ postText: string | null; postTextKey: string | null }> | null;
   readonly images: ReadonlyArray<MediaRowValue>;
   readonly files: JobFiles;
@@ -60,8 +59,8 @@ export function publishFetched(
   content: Readonly<FetchedContent>,
 ): Promise<SettledOutcome> | SettledOutcome {
   const { db } = ports;
-  const { concluded, title, columns, images, files, supplied } = content;
-  const { postText, ...settled } = settle(concluded, title, Date.now());
+  const { concluded, columns, images, files, supplied } = content;
+  const { postText, ...settled } = settle(concluded, Date.now());
   const archived = archivedOf(concluded);
   const storesText = (postText !== undefined && postText !== null) || archived !== null;
 

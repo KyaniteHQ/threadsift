@@ -3,9 +3,9 @@ import { z } from "zod";
 import { DigestFailureSchema } from "./digest-failure.ts";
 import type { DigestFailure } from "./digest-failure.ts";
 import { FAILURE_REASONS } from "./item-contract.ts";
-import type { DigestOutcome, FailureReason, ItemStatus } from "./item-contract.ts";
-import { XFetchRetryNoteSchema, isXFetchRetryNote, isXStoppedReadNote } from "./x-read-note.ts";
-import type { XReadNote } from "./x-read-note.ts";
+import type { DigestOutcome, ItemStatus } from "./item-contract.ts";
+import { offersReadRetry, readOutcomeOf } from "./read-outcome.ts";
+import type { ReadColumns } from "./read-outcome.ts";
 
 const NO_DIGEST_ACTIVITY = { digestOutcome: z.literal("none"), digestFailure: z.null() };
 
@@ -52,11 +52,7 @@ export function withShownStatus<Fields extends Readonly<Record<string, z.ZodType
     processing.extend(PENDING_DIGEST),
     processing.extend(FAILED_DIGEST),
     ready.extend({ retry: z.enum(["digest", "paste"]), ...FAILED_DIGEST }),
-    ready.extend({
-      retry: z.literal("paste"),
-      xNote: XFetchRetryNoteSchema,
-      ...NO_DIGEST_ACTIVITY,
-    }),
+    ready.extend({ retry: z.literal("paste"), ...NO_DIGEST_ACTIVITY }),
     ready.extend({ retry: z.null(), ...NO_DIGEST_ACTIVITY }),
   ]);
 }
@@ -70,22 +66,22 @@ type DigestOutcomeField = {
 
 export type ShownStatus = z.infer<ReturnType<typeof withShownStatus<DigestOutcomeField>>>;
 
-export interface ShownStatusInput {
+export interface ShownStatusInput extends ReadColumns {
   readonly status: ItemStatus;
-  readonly reason: FailureReason | null;
   readonly digestOutcome: DigestOutcome;
   readonly digestFailure: DigestFailure | null;
-  readonly xNote: XReadNote | null;
   readonly digestSource: boolean;
 }
 
 export function shownStatus({
   status,
   reason,
+  fetch,
+  xNote,
+  linkOnly,
   digestOutcome,
   digestFailure,
   digestSource,
-  xNote,
 }: Readonly<ShownStatusInput>): ShownStatus {
   const digest = shownDigest(digestOutcome, digestFailure);
 
@@ -98,20 +94,11 @@ export function shownStatus({
   if (status === "processing") return { status, reason: null, retry: null, ...digest };
 
   if (digest.digestOutcome !== "failed") {
-    if (
-      isXFetchRetryNote(xNote) &&
-      (!digestSource || xNote === "bot-timed-out" || isXStoppedReadNote(xNote))
-    ) {
-      return {
-        status,
-        reason: null,
-        retry: "paste",
-        xNote,
-        digestOutcome: "none",
-        digestFailure: null,
-      };
-    }
-    return { status, reason: null, retry: null, digestOutcome: "none", digestFailure: null };
+    const read = readOutcomeOf({ reason, fetch, xNote, linkOnly });
+
+    return offersReadRetry(read, digestSource)
+      ? { status, reason: null, retry: "paste", digestOutcome: "none", digestFailure: null }
+      : { status, reason: null, retry: null, digestOutcome: "none", digestFailure: null };
   }
 
   return { status, reason: null, retry: digestSource ? "digest" : "paste", ...digest };

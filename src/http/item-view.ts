@@ -24,14 +24,14 @@ function imageOf({
   return imageKey === null ? null : { url: fileRouteOf(imageKey), alt: imageAlt ?? "" };
 }
 
-interface ViewInputs extends Pick<ShownStatusInput, "digestSource">, ImageColumns, CountColumns {
+interface ViewInputs
+  extends Pick<ShownStatusInput, "digestSource" | "linkOnly">, ImageColumns, CountColumns {
   readonly waitReason: WaitReason | null;
   readonly retryAt: number | null;
-  readonly linkOnly: boolean;
 }
 
 type StatusRow = Pick<ItemRow, "id" | "originalUrl" | "normalizedUrl"> &
-  Omit<ShownStatusInput, "digestSource"> & { readonly inputs: ViewInputs };
+  Omit<ShownStatusInput, "digestSource" | "linkOnly"> & { readonly inputs: ViewInputs };
 
 type Wait = z.infer<typeof WaitSchema>;
 

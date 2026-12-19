@@ -48,7 +48,7 @@ async function insertedFailure(
     originalUrl: address,
     savedAt: now,
     addedByToken,
-    fetched: settle(fetched, null, now),
+    fetched: settle(fetched, now, "new"),
   });
 
   const inserted = await heldBatch(
@@ -78,7 +78,7 @@ async function refreshedFailure(
   const refreshed = await heldBatch(
     db,
     [
-      ...settledWhileIdle(db, known.id, settle(fetched, known.title, now)),
+      ...settledWhileIdle(db, known.id, settle(fetched, now)),
       itemRead(db, eq(items.id, known.id)),
     ] as const,
     noAlias,
