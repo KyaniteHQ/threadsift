@@ -13,11 +13,18 @@ import type { CliRunner, RunnerTask } from "../../core/kernel/ai-runtime.ts";
 import { report } from "../../core/kernel/failure-log.ts";
 import { answerWithin } from "./cli-process.ts";
 import type { ProcessEnd, UnfinishedEnd } from "./cli-process.ts";
-import type { ExitedEnd, SignIn } from "./cli-sign-in.ts";
 import { inSlot } from "./slots.ts";
 import type { Slots } from "./slots.ts";
 
 export const STDOUT_CAP = 1024 * 1024;
+
+export type SignIn = "signed-in" | "signed-out" | "unknown";
+
+export type ExitedEnd = Extract<ProcessEnd, { readonly kind: "exited" }>;
+
+export function signInFrom(end: Readonly<ProcessEnd>, read: (exited: ExitedEnd) => SignIn): SignIn {
+  return end.kind === "exited" && end.code !== null ? read(end) : "unknown";
+}
 
 export function exitCode(end: Readonly<ProcessEnd>): number | null {
   return end.kind === "exited" ? end.code : null;

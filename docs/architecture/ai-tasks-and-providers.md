@@ -66,7 +66,7 @@ These vendor facts shape `listModels`. The code does not record them.
 
 - **Concurrency.** At most 2 CLI tasks run at once on an Instance, across both CLIs (`CAPACITY.cliTasks`), because a plan is one person's quota.
 - **Sign-in state.** The sign-in probe is a local hint. A rejected token or an invented `auth.json` still reads as signed in, and only Verify proves that a model request works. `codex login status` exits 1 both when signed out and when `config.toml` is unreadable, so only exit 1 with `Not logged in` on stderr counts as signed out.
-- **Shutdown.** The HTTP drain and the job loop's stop wait are 9 seconds each, so both fit the 10-second default of `podman stop`.
+- **Shutdown.** `CONTAINER_STOP_GRACE_MS` names the 10-second default of `podman stop`. The HTTP drain waits `STOP_BUDGET_MS`, that grace minus 1 second (9 seconds). The job loop's stop wait is never longer, so both end inside the grace.
 
 ### CLI executor (Claude Code)
 

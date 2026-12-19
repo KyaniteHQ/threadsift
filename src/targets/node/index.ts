@@ -7,12 +7,10 @@ import { compress } from "hono/compress";
 import { createApp } from "../../http/app.ts";
 import { openDatabase } from "./database.ts";
 import { REPOSITORY_ROOT, nodeEnvironment } from "./environment.ts";
-import { serveContainer } from "./http-server.ts";
+import { STOP_BUDGET_MS, serveContainer } from "./http-server.ts";
 import { startNode } from "./ports.ts";
 import { answerAfterBody } from "./unread-body.ts";
 import { webRoutes } from "./web-routes.ts";
-
-const HTTP_DRAIN_TIMEOUT_MS = 9000;
 
 const environment = nodeEnvironment(process.env);
 
@@ -43,7 +41,7 @@ const shutdown = async (): Promise<void> => {
   });
   const deadline = setTimeout(() => {
     server.closeAllConnections();
-  }, HTTP_DRAIN_TIMEOUT_MS);
+  }, STOP_BUDGET_MS);
   try {
     await Promise.all([drained, node.stop()]);
   } finally {

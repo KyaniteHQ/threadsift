@@ -7,6 +7,12 @@ import { NO_INDEX_HEADERS } from "../../http/web-headers.ts";
 
 const KEEP_ALIVE_TIMEOUT_MS = 65_000;
 
+const CONTAINER_STOP_GRACE_MS = 10_000;
+
+export const STOP_MARGIN_MS = 1000;
+
+export const STOP_BUDGET_MS = CONTAINER_STOP_GRACE_MS - STOP_MARGIN_MS;
+
 type FetchCallback = Parameters<typeof serve>[0]["fetch"];
 
 export function serveContainer(

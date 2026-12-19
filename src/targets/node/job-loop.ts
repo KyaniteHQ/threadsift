@@ -8,10 +8,11 @@ import { logFailure } from "../../core/kernel/failure-log.ts";
 import type { JobPorts } from "../../core/kernel/job-outcome.ts";
 import type { JobQueue } from "../../core/kernel/job-queue.ts";
 import { CAPACITY } from "./capacity.ts";
+import { STOP_BUDGET_MS, STOP_MARGIN_MS } from "./http-server.ts";
 
 const LOOP_POLL_MS = 5000;
 const TICK_MS = 60_000;
-const STOP_WAIT_MS = HOP_DEADLINE_MS + 1000;
+const STOP_WAIT_MS = Math.min(HOP_DEADLINE_MS + STOP_MARGIN_MS, STOP_BUDGET_MS);
 
 function reportFailure(what: string, cause: unknown): void {
   logFailure("job-loop-failed", { what }, cause);

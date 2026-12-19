@@ -10,11 +10,16 @@ import type { RunnerTask } from "../../core/kernel/ai-runtime.ts";
 import { readOrAssume, report } from "../../core/kernel/failure-log.ts";
 import { parsedJson } from "../../core/kernel/parsed-json.ts";
 import { findBinary, inEmptyFolder, runProcess } from "./cli-process.ts";
-import { signInFrom } from "./cli-sign-in.ts";
-import type { SignIn } from "./cli-sign-in.ts";
 import type { Slots } from "./slots.ts";
-import { STDOUT_CAP, SlottedCli, exitCode, outputSchema, promptOf } from "./slotted-cli.ts";
-import type { Attempt } from "./slotted-cli.ts";
+import {
+  STDOUT_CAP,
+  SlottedCli,
+  exitCode,
+  outputSchema,
+  promptOf,
+  signInFrom,
+} from "./slotted-cli.ts";
+import type { Attempt, SignIn } from "./slotted-cli.ts";
 
 export interface ClaudeEnvironment {
   readonly path: string;

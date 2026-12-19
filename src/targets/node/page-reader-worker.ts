@@ -3,7 +3,7 @@ import { parentPort } from "node:worker_threads";
 import type { PageRequest } from "../../core/kernel/page-reader.ts";
 import { PageUnreadable } from "../../core/kernel/page-unreadable.ts";
 import { answerPage } from "../../features/fetch/core/page-answer.ts";
-import type { Reply } from "./page-reader-protocol.ts";
+import type { Reply } from "./page-reader.ts";
 
 if (parentPort === null) {
   throw new Error("the page reader runs only as a worker thread");

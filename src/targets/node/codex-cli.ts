@@ -5,8 +5,6 @@ import { PROVIDERS } from "../../core/contract/provider-families.ts";
 import type { RunnerTask } from "../../core/kernel/ai-runtime.ts";
 import { report } from "../../core/kernel/failure-log.ts";
 import { findBinary } from "./cli-process.ts";
-import { signInFrom } from "./cli-sign-in.ts";
-import type { SignIn } from "./cli-sign-in.ts";
 import { codexHomeOf, reserveCodexHome } from "./codex-home.ts";
 import {
   bundledCatalog,
@@ -26,8 +24,9 @@ import {
   exitCode,
   outputSchema,
   promptOf,
+  signInFrom,
 } from "./slotted-cli.ts";
-import type { Attempt } from "./slotted-cli.ts";
+import type { Attempt, SignIn } from "./slotted-cli.ts";
 
 const BINARY = "codex";
 const SURFACE_MS = 60_000;
