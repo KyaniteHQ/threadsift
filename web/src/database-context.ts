@@ -9,8 +9,10 @@ import type { View } from "./session-state.ts";
 
 export type Publish = (switching: () => boolean) => boolean;
 
-export interface SignedInDatabase {
-  readonly demo: boolean;
+export type Viewer = "owner" | "visitor";
+
+export interface LibraryDatabase {
+  readonly viewer: Viewer;
   readonly name: string;
   readonly noItems: boolean;
   readonly spentResetCodeIn: ConfigHome | null;
@@ -19,14 +21,14 @@ export interface SignedInDatabase {
   readonly adopt: (observed: Readonly<Observation>, publish: Publish) => Promise<boolean>;
 }
 
-export const DatabaseContext = createContext<SignedInDatabase | null>(null);
+export const DatabaseContext = createContext<LibraryDatabase | null>(null);
 
-export function useLibraryDatabase(): SignedInDatabase {
+export function useLibraryDatabase(): LibraryDatabase {
   return provided(use(DatabaseContext), "useLibraryDatabase");
 }
 
-export function useDemoMode(): boolean {
-  return use(DatabaseContext)?.demo === true;
+export function useVisitor(): boolean {
+  return use(DatabaseContext)?.viewer === "visitor";
 }
 
 export function useDatabase(): string {
@@ -42,17 +44,17 @@ export function useLoadedDatabase(): string {
 
 export function useSessionDatabase(
   { view, mount }: Readonly<{ view: View; mount: number }>,
-  { recheck, adopt }: Readonly<Pick<SignedInDatabase, "recheck" | "adopt">>,
-): SignedInDatabase | null {
+  { recheck, adopt }: Readonly<Pick<LibraryDatabase, "recheck" | "adopt">>,
+): LibraryDatabase | null {
   const session = hasLibrary(view) ? view : null;
   return useMemo(
-    (): SignedInDatabase | null =>
+    (): LibraryDatabase | null =>
       session === null
         ? null
         : {
             name: session.database,
             mount,
-            demo: session.state === "demo",
+            viewer: session.state === "demo" ? "visitor" : "owner",
             recheck,
             adopt,
             noItems: session.noItems,
@@ -66,6 +68,5 @@ export function OwnerOnly({
   children,
   fallback = null,
 }: Readonly<{ children: ReactNode; fallback?: ReactNode }>) {
-  const demo = useDemoMode();
-  return demo ? fallback : children;
+  return useVisitor() ? fallback : children;
 }

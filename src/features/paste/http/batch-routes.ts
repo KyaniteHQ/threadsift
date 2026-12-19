@@ -13,6 +13,7 @@ import {
   IMPORT_CURSOR_MAX,
   IMPORT_NAME_MAX,
 } from "../../../core/contract/import-contract.ts";
+import type { Audience } from "../../../core/contract/link-place.ts";
 import { reasonsOf } from "../../../core/contract/zod-reasons.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { access } from "../../../http/access.ts";
@@ -26,6 +27,7 @@ import {
   restoringResponse,
 } from "../../../http/openapi.ts";
 import { refusing } from "../../../http/refusals.ts";
+import { audienceOf } from "../../../http/route-input.ts";
 import { callerOf, requirePasteScopes } from "../../../http/token-scopes.ts";
 import { retryAfterSeconds } from "../../access/core/agent-token-budget.ts";
 import { pasteLinksThenSaveCursor } from "../core/batch-paste.ts";
@@ -63,20 +65,20 @@ const batchRoute = createRoute({
   },
 });
 
-function resultOf(entry: Readonly<BatchEntry>, demo: boolean) {
+function resultOf(entry: Readonly<BatchEntry>, audience: Audience) {
   if (entry.outcome === "refused") return entry;
 
-  return { ...savedView(entry.item, demo), outcome: entry.outcome };
+  return { ...savedView(entry.item, audience), outcome: entry.outcome };
 }
 
 function cutShort(
   entries: ReadonlyArray<BatchEntry>,
-  demo: boolean,
+  audience: Audience,
 ): z.infer<typeof BatchBudgetRefusalSchema> {
   return {
     error: BATCH_CUT_SHORT,
     code: BUDGET_SPENT,
-    results: entries.map((entry) => resultOf(entry, demo)),
+    results: entries.map((entry) => resultOf(entry, audience)),
   };
 }
 
@@ -100,18 +102,19 @@ export function registerBatchRoutes(app: OpenAPIHono, ports: Ports): void {
       );
 
       const pasted = await pasteLinksThenSaveCursor(ports, links, callerOf(c), cursor);
+      const audience = audienceOf(c);
 
       if ("entries" in pasted && pasted.kind === "budget-spent") {
         c.header("Retry-After", String(retryAfterSeconds(pasted, Date.now())));
 
-        return c.json(cutShort(pasted.entries, ports.config.demoMode), 429);
+        return c.json(cutShort(pasted.entries, audience), 429);
       }
 
       if (pasted.kind !== "done") return refusing(c, refusalOf(pasted));
 
       return c.json(
         {
-          results: pasted.entries.map((entry) => resultOf(entry, ports.config.demoMode)),
+          results: pasted.entries.map((entry) => resultOf(entry, audience)),
           import: pasted.import,
         },
         200,

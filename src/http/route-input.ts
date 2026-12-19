@@ -7,10 +7,15 @@ import { parseCursor as parseHighlightsCursor } from "../core/contract/highlight
 import { DEFAULT_SORT, ITEM_SORTS, SEARCH_MAX, SOURCES } from "../core/contract/item-contract.ts";
 import { parseCursor as parseItemCursor } from "../core/contract/item-cursor.ts";
 import { HttpUrlSchema } from "../core/contract/item-wire.ts";
+import type { Audience } from "../core/contract/link-place.ts";
 import type { ShownLibrary } from "../core/kernel/library-identity.ts";
 
 export function shownLibrary(c: Context): ShownLibrary {
   return c.get("principal").kind === "token" ? null : (c.req.header(DATABASE_HEADER) ?? "");
+}
+
+export function audienceOf(c: Context): Audience {
+  return c.get("principal").kind === "visitor" ? "public" : "owner";
 }
 
 export const IdParamSchema = z.object({ id: CanonicalNumberTextSchema });

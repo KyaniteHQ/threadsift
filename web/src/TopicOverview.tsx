@@ -5,7 +5,7 @@ import {
   overviewTokens,
 } from "../../src/core/contract/topic-overview-contract.ts";
 import type { Overview } from "../../src/core/contract/topic-overview-contract.ts";
-import { OwnerOnly, useDemoMode } from "./database-context.ts";
+import { OwnerOnly, useVisitor } from "./database-context.ts";
 import { InternalLink } from "./InternalLink.tsx";
 import { keyed } from "./keyed.ts";
 import { PlaceLink } from "./PlaceLink.tsx";
@@ -113,8 +113,8 @@ export function TopicOverview({
   write: () => void;
   writeRefused: boolean;
 }>) {
-  const demo = useDemoMode();
-  if (demo && overview.text === null) return null;
+  const visitor = useVisitor();
+  if (visitor && overview.text === null) return null;
   return (
     <section className="rd-agent tp-overview">
       <h2 className="label">{TOPIC_PAGE.overviewHeading}</h2>

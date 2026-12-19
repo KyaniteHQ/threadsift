@@ -7,6 +7,8 @@ import { SEARCH_INDEXING_CODE } from "./search-indexing.ts";
 
 export const NOT_FOUND = "Not found";
 
+export const DEMO_REFUSAL = "This Instance is a read-only demo";
+
 export const ErrorResponseSchema = z.object({
   error: z.string(),
   fetch: z.literal("refused").optional(),

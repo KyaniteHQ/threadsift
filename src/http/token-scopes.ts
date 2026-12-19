@@ -8,16 +8,22 @@ import {
   pasteScopes,
 } from "../core/contract/agent-token-contract.ts";
 import type { Scope, NeededScopes } from "../core/contract/agent-token-contract.ts";
+import { DEMO_REFUSAL } from "../core/contract/error-wire.ts";
 import type { Caller } from "../features/access/core/caller.ts";
 
 type Principal =
   | { readonly kind: "owner" }
-  | { readonly kind: "token"; readonly id: number; readonly scopes: ReadonlyArray<Scope> };
+  | { readonly kind: "token"; readonly id: number; readonly scopes: ReadonlyArray<Scope> }
+  | { readonly kind: "visitor" };
 
 declare module "hono" {
   interface ContextVariableMap {
     principal: Principal;
   }
+}
+
+function refusedVisitor(): HTTPException {
+  return new HTTPException(403, { message: DEMO_REFUSAL });
 }
 
 export function requireScopes(c: Context, needed: NeededScopes): void {
@@ -26,6 +32,8 @@ export function requireScopes(c: Context, needed: NeededScopes): void {
   switch (principal.kind) {
     case "owner":
       return;
+    case "visitor":
+      throw refusedVisitor();
     case "token": {
       const missing = missingScope(principal.scopes, needed);
 
@@ -49,6 +57,8 @@ export function heldScopes(c: Context): ReadonlyArray<Scope> {
       return SCOPES;
     case "token":
       return principal.scopes;
+    case "visitor":
+      return [];
     default:
       return principal satisfies never;
   }
@@ -66,6 +76,8 @@ export function callerOf(c: Context): Caller {
       return { kind: "owner" };
     case "token":
       return { kind: "token", id: principal.id };
+    case "visitor":
+      throw refusedVisitor();
     default:
       return principal satisfies never;
   }

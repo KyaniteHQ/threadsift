@@ -15,7 +15,7 @@ import {
   restoringResponse,
 } from "../../../http/openapi.ts";
 import { notFound, restoring } from "../../../http/refusals.ts";
-import { IdParamSchema } from "../../../http/route-input.ts";
+import { IdParamSchema, audienceOf } from "../../../http/route-input.ts";
 import { setReadingProgress } from "../core/reading-progress-write.ts";
 
 const OWNER = access("owner");
@@ -60,7 +60,7 @@ export function registerReadingProgressRoute(app: OpenAPIHono, ports: Ports): vo
       case "restoring":
         return restoring(c);
       case "saved":
-        return c.json({ item: itemView(written.item, ports.config.demoMode) }, 200);
+        return c.json({ item: itemView(written.item, audienceOf(c)) }, 200);
       default: {
         const exhaustive: never = written;
 

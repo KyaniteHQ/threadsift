@@ -32,7 +32,7 @@ export function registerReadTools(server: McpServer, ports: Ports): void {
       scopeChallenge: READ_ONLY,
     },
     guarded("search", async (query) =>
-      answered(ItemReadResponseSchema, await readItemPage(ports, query)),
+      answered(ItemReadResponseSchema, await readItemPage(ports, query, "owner")),
     ),
   );
 
@@ -48,7 +48,7 @@ export function registerReadTools(server: McpServer, ports: Ports): void {
       scopeChallenge: READ_ONLY,
     },
     guarded("read", async ({ id }) => {
-      const read = await readItem(ports, id);
+      const read = await readItem(ports, id, "owner");
 
       return read === undefined ? refused(NOT_FOUND) : answered(ItemDetailResponseSchema, read);
     }),

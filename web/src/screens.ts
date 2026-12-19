@@ -1,7 +1,7 @@
 import type { ResetWay } from "../../src/core/contract/access-contract.ts";
 import type { SetupCodeProblem } from "../../src/core/contract/setup-code.ts";
 import { PAGE, RESET_PAGE, isOwnerOnlyPath, isPageName, pageAt } from "./pages.ts";
-import type { SignedInState } from "./pages.ts";
+import type { LibraryState } from "./pages.ts";
 import type { View } from "./session-state.ts";
 
 const FRAME_TITLES = {
@@ -20,11 +20,11 @@ export type ScreenState =
   | { readonly name: "login"; readonly needsOwnerKey: boolean }
   | { readonly name: "reset"; readonly way: ResetWay }
   | { readonly name: "setup"; readonly problem: SetupCodeProblem | null }
-  | SignedInState;
+  | LibraryState;
 
 export type ScreenName = ScreenState["name"];
 
-export function isSignedInScreen(screen: Readonly<ScreenState>): screen is SignedInState {
+export function isLibraryScreen(screen: Readonly<ScreenState>): screen is LibraryState {
   return isPageName(screen.name);
 }
 

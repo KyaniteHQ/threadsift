@@ -6,7 +6,7 @@ import type { ItemSort } from "../../src/core/contract/item-contract.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { putReadingProgress, regenerateDigest, removeItem, saveLink } from "./api.ts";
 import type { SaveTarget, SaveResult } from "./api.ts";
-import { useDemoMode, useLoadedDatabase } from "./database-context.ts";
+import { useViewer, useLoadedDatabase } from "./database-context.ts";
 import { isSearching, queryOf, useFilters } from "./filters.ts";
 import type { ListQuery } from "./filters.ts";
 import { useItemPolling } from "./item-polling.ts";
@@ -69,8 +69,8 @@ function usePolling(
     [latest, reads, setList],
   );
 
-  const demo = useDemoMode();
-  useItemPolling(demo ? "" : processingIds(list), onRead, onGone, reads.ticket);
+  const visitor = useViewer() === "visitor";
+  useItemPolling(visitor ? "" : processingIds(list), onRead, onGone, reads.ticket);
 }
 
 function useSave(reads: Reads, setList: SetList) {
@@ -95,7 +95,7 @@ function useSave(reads: Reads, setList: SetList) {
 }
 
 function useKeepProgress(setList: SetList, { reads }: Readonly<Upkeep>): ProgressSender {
-  const demo = useDemoMode();
+  const visitor = useViewer() === "visitor";
   const sender = useMemo(
     () =>
       createProgressSender(putReadingProgress, {
@@ -107,7 +107,7 @@ function useKeepProgress(setList: SetList, { reads }: Readonly<Upkeep>): Progres
     [reads.reload, setList],
   );
 
-  return demo ? NO_PROGRESS_SENDER : sender;
+  return visitor ? NO_PROGRESS_SENDER : sender;
 }
 
 function useRemove(setList: SetList, upkeep: Readonly<Upkeep>) {

@@ -22,6 +22,10 @@ _Avoid_: Model, backend, LLM
 The generated credential the owner saves to sign in to one Instance. Setup, reset and a change in Settings show a pending key once. The owner activates it from the reveal. The Instance keeps only its digest.
 _Avoid_: Secret key, Provider key, agent token
 
+**Demo visitor**:
+Anyone who reads an Instance that runs as a read-only demo, with no sign-in. The Instance answers a Demo visitor's reads with the public address of each Item and refuses every write. The web app leaves out the pages and controls that only the owner uses.
+_Avoid_: Guest, anonymous user, viewer
+
 ### Saving
 
 **Item**:

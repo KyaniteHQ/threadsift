@@ -126,7 +126,7 @@ type PageName = keyof typeof PAGE;
 
 type FixedName = Exclude<PageName, "topic">;
 
-export type SignedInState =
+export type LibraryState =
   | { readonly [Name in FixedName]: { readonly name: Name } }[FixedName]
   | { readonly name: "topic"; readonly key: string };
 
@@ -140,7 +140,7 @@ function isFixedName(name: string): name is FixedName {
 
 const FIXED = Object.keys(PAGE).filter((name) => isFixedName(name));
 
-export function pageAt(path: string): SignedInState {
+export function pageAt(path: string): LibraryState {
   const key = PAGE.topic.keyOf(path);
 
   if (key !== null) return { name: "topic", key };

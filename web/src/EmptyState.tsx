@@ -1,4 +1,4 @@
-import { useDemoMode } from "./database-context.ts";
+import { useVisitor } from "./database-context.ts";
 import { PlaceLink } from "./PlaceLink.tsx";
 import type { Place } from "./PlaceLink.tsx";
 
@@ -8,11 +8,11 @@ export function EmptyState({
   demoLine,
   link = null,
 }: Readonly<{ heading?: string | null; line: string; demoLine?: string; link?: Place | null }>) {
-  const demo = useDemoMode();
+  const visitor = useVisitor();
   return (
     <div className="empty">
       {heading === null ? null : <h2 tabIndex={-1}>{heading}</h2>}
-      <p>{demo ? (demoLine ?? line) : line}</p>
+      <p>{visitor ? (demoLine ?? line) : line}</p>
       {link === null ? null : <PlaceLink to={link} />}
     </div>
   );
