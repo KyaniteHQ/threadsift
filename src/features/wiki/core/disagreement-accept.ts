@@ -6,10 +6,13 @@ import { currentDisagreementPin } from "../../../core/kernel/disagreement-sql.ts
 import { showsLibrary } from "../../../core/kernel/library-identity.ts";
 import type { ShownLibrary } from "../../../core/kernel/library-identity.ts";
 import { heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
-import { itemsDisagreeProposals, pins, proposals } from "../../../core/kernel/schema.ts";
+import {
+  disagreementPins,
+  itemsDisagreeProposals,
+  proposals,
+} from "../../../core/kernel/schema.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
 import { DISAGREEMENT } from "./disagreement-rows.ts";
-import { pairKey } from "./proposal-candidates.ts";
 import { removedOpen } from "./proposal-lifecycle.ts";
 
 type DisagreementAcceptance = "done" | "unknown" | "not-open" | "not-current" | "restoring";
@@ -25,25 +28,21 @@ function stillCurrent(id: number) {
 
 function keptPair(db: Database, reason: string, [low, high]: readonly [Side, Side]) {
   return db
-    .insert(pins)
+    .insert(disagreementPins)
     .values({
-      kind: "items-disagree",
-      fromKey: pairKey(low.item, high.item),
-      fromName: reason,
-      fromItemId: low.item,
-      intoItemId: high.item,
-      fromDigest: low.digest,
-      intoDigest: high.digest,
+      lowItemId: low.item,
+      highItemId: high.item,
+      lowDigest: low.digest,
+      highDigest: high.digest,
+      reason,
       createdAt: Date.now(),
     })
     .onConflictDoUpdate({
-      target: [pins.kind, pins.fromKey],
+      target: [disagreementPins.lowItemId, disagreementPins.highItemId],
       set: {
-        fromName: sql`excluded.from_name`,
-        fromItemId: sql`excluded.from_item_id`,
-        intoItemId: sql`excluded.into_item_id`,
-        fromDigest: sql`excluded.from_digest`,
-        intoDigest: sql`excluded.into_digest`,
+        lowDigest: sql`excluded.low_digest`,
+        highDigest: sql`excluded.high_digest`,
+        reason: sql`excluded.reason`,
         createdAt: sql`excluded.created_at`,
       },
       setWhere: sql`not (${currentDisagreementPin()})`,

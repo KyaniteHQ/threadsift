@@ -49,7 +49,7 @@ export { xApiItemSpend, xApiSettings, xApiSpend, xChecks } from "./x-api-tables.
 
 export { pendingPages } from "./pending-page-tables.ts";
 
-export { pins } from "./pin-tables.ts";
+export { disagreementPins, pins } from "./pin-tables.ts";
 
 export {
   SUBJECT_TABLE,

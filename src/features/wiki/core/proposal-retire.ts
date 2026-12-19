@@ -3,11 +3,11 @@ import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import {
+  disagreementPins,
   hasSubject,
   items,
   itemsDisagreeProposals,
   overviewGapProposals,
-  pins,
   proposals,
 } from "../../../core/kernel/schema.ts";
 
@@ -25,10 +25,8 @@ export function retiredAbout(db: Database, itemId: number): ReadonlyArray<BatchI
       ),
     db.delete(overviewGapProposals).where(sql`${overviewGapProposals.topicId} = ${topic}`),
     db
-      .delete(pins)
-      .where(
-        sql`${pins.kind} = 'items-disagree' and (${pins.fromItemId} = ${itemId} or ${pins.intoItemId} = ${itemId})`,
-      ),
+      .delete(disagreementPins)
+      .where(or(eq(disagreementPins.lowItemId, itemId), eq(disagreementPins.highItemId, itemId))),
     db.delete(proposals).where(not(hasSubject())),
   ];
 }

@@ -25,6 +25,7 @@ const RECORDS = [
   ["highlights", "1 = 1"],
   ["notes", "1 = 1"],
   ["pins", "1 = 1"],
+  ["disagreement_pins", "1 = 1"],
   ["ai_tasks", "1 = 1"],
   ["log_entries", "1 = 1"],
   ["settings", "model = 'saved while held'"],

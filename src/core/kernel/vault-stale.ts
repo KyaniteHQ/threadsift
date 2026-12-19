@@ -6,7 +6,7 @@ import type { Database } from "./database.ts";
 import { hasAheadDigest } from "./digest-stored.ts";
 import { disagreementInTopic } from "./disagreement-sql.ts";
 import { itemTitle } from "./item-title.ts";
-import { digests, items, logEntries, pins, relatedItems, topics } from "./schema.ts";
+import { digests, disagreementPins, items, logEntries, relatedItems, topics } from "./schema.ts";
 import { logMonthAt, logMonthColumn } from "./vault-log-month.ts";
 import { queueVaultNotes } from "./vault-queue.ts";
 import { vaultSettings } from "./vault-tables.ts";
@@ -119,7 +119,7 @@ export const STALE = {
     const nextTopic = sql`(select ${topics.id} from ${topics} where ${topics.key} = ${topicKey})`;
     const moved = sql`${oldTopic} is not ${nextTopic}`;
     const titleChanged = sql`(select ${itemTitle()} from ${items} left join ${digests} on ${digests.itemId} = ${items.id} where ${items.id} = ${itemId}) is not ${title}`;
-    const agreementChanged = sql`exists (select 1 from ${pins} where ${disagreementInTopic(oldTopic)} and (${pins.fromItemId} = ${itemId} or ${pins.intoItemId} = ${itemId}))`;
+    const agreementChanged = sql`exists (select 1 from ${disagreementPins} where ${disagreementInTopic(oldTopic)} and (${disagreementPins.lowItemId} = ${itemId} or ${disagreementPins.highItemId} = ${itemId}))`;
 
     return [
       topicNotes(

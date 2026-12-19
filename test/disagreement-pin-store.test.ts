@@ -47,7 +47,7 @@ describe("the guarded store of a weekly disagreement answer, applied to the outc
       [[3, 4, "open"]],
     );
     assert.deepEqual(
-      pinRows(instance).map((pin) => [pin.from_item_id, pin.into_item_id]),
+      pinRows(instance).map((pin) => [pin.low_item_id, pin.high_item_id]),
       [[1, 2]],
     );
   });

@@ -102,8 +102,7 @@ describe("the Topic page shows at most 20 entries, newest first", () => {
   it("lists 20 of 23 Pins, the newest first", async () => {
     for (let pair = 0; pair < 23; pair += 1) {
       instance.database.exec(
-        "insert into pins (kind, from_key, from_name, from_item_id, into_item_id, from_digest, into_digest, created_at) values ('items-disagree', ?, 'Reason.', ?, ?, ?, ?, ?)",
-        `${String(pair * 2 + 1)}:${String(pair * 2 + 2)}`,
+        "insert into disagreement_pins (low_item_id, high_item_id, low_digest, high_digest, reason, created_at) values (?, ?, ?, ?, 'Reason.', ?)",
         pair * 2 + 1,
         pair * 2 + 2,
         pair * 2 + 1,
@@ -158,8 +157,8 @@ describe("deleting either Item removes the Pin that names it", () => {
     assert.equal(pinRows(instance).length, 2);
     assert.equal((await instance.send("DELETE", "/api/items/1")).status, 204);
     assert.deepEqual(
-      pinRows(instance).map(({ from_key: key }) => key),
-      ["3:4"],
+      pinRows(instance).map(({ low_item_id: low, high_item_id: high }) => [low, high]),
+      [[3, 4]],
     );
     assert.equal((await instance.send("DELETE", "/api/items/4")).status, 204);
     assert.deepEqual(pinRows(instance), []);

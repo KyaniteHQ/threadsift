@@ -124,7 +124,7 @@ The `topic=` filter of `GET /api/items` and the Index do not follow a Pin. A fil
 
 #### The Pin of a disagreement
 
-An `items-disagree` Pin stores the pair key in `from_key` and the reason in `from_name`. The table cannot make those columns nullable without a second rebuild of `pins`.
+A disagreement Pin has its own table, `disagreement_pins`, apart from `pins`. It names two Items and the two Digests they were accepted on, and a merge Pin names a key and its target, so one table would need each column to be empty for the other kind. The pair is stored with the lower Item id first, once, when Accept writes it.
 
 The reason is the agent's own sentence and cites no Item text beyond what the agent wrote. This claim is not verified ([Open items and unverified claims](architecture/open-items-and-unverified-claims.md)).
 
