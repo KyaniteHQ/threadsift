@@ -1,23 +1,29 @@
+import { DIGEST_TAGS_MAX } from "../contract/digest-text.ts";
 import { ITEMS_TABLE } from "./backup-item-table.ts";
+import { PROPOSAL_TABLES } from "./backup-proposal-tables.ts";
 import type { BackupTable, Singleton } from "./backup-table-types.ts";
-import { GITHUB_REPO_CELLS, HIGHLIGHT_CELLS, NOTE_CELLS } from "./restore-cell-schemas.ts";
+import {
+  BOOKMARK_WINDOW_CELLS,
+  GITHUB_REPO_CELLS,
+  HIGHLIGHT_CELLS,
+  NOTE_CELLS,
+  RELATED_CELLS,
+} from "./restore-cell-schemas.ts";
 import { DIGEST_CELLS, SUPPLIED_DIGEST_CELLS } from "./restore-digest-cells.ts";
-import { X_AUTHOR_CELLS } from "./restore-item-cells.ts";
-import { CATALOG_ENTRY_RULE, MERGE_PIN_RULE, THREAD_RULE, X_POST_RULE } from "./restore-rules.ts";
+import { DIGEST_X_POST_CELLS, X_AUTHOR_CELLS } from "./restore-item-cells.ts";
+import {
+  CATALOG_ENTRY_RULE,
+  HIGHLIGHT_RULE,
+  LOG_ENTRY_RULE,
+  MEDIA_RULE,
+  RELATED_RULE,
+  THREAD_RULE,
+  X_POST_RULE,
+} from "./restore-rules.ts";
 
 function ofItem(...columns: ReadonlyArray<string>): BackupTable {
   return { scope: "per-item", columns, leftOut: [] };
 }
-
-function subjectOfProposal(...columns: ReadonlyArray<string>): BackupTable {
-  return { scope: "whole-table", columns: ["proposal_id", "kind", ...columns], leftOut: [] };
-}
-
-const DECLINED_PAIRS: BackupTable = {
-  scope: "whole-table",
-  columns: ["low_id", "high_id"],
-  leftOut: [],
-};
 
 function oneRow(singleton: Singleton, ...columns: ReadonlyArray<string>): BackupTable {
   return { scope: "whole-table", columns, leftOut: [], singleton };
@@ -74,23 +80,26 @@ export const BACKUP_TABLES = {
     ...ofItem("item_id", "handle", "display_name", "picture_media_id"),
     cells: X_AUTHOR_CELLS,
   },
-  media: ofItem(
-    "id",
-    "item_id",
-    "kind",
-    "role",
-    "source_url",
-    "final_url",
-    "position",
-    "outcome",
-    "reason",
-    "file_key",
-    "content_type",
-    "size",
-    "alt",
-    "width",
-    "height",
-  ),
+  media: {
+    ...ofItem(
+      "id",
+      "item_id",
+      "kind",
+      "role",
+      "source_url",
+      "final_url",
+      "position",
+      "outcome",
+      "reason",
+      "file_key",
+      "content_type",
+      "size",
+      "alt",
+      "width",
+      "height",
+    ),
+    rule: MEDIA_RULE,
+  },
   digests: {
     scope: "per-item",
     columns: [
@@ -109,13 +118,14 @@ export const BACKUP_TABLES = {
     leftOut: [],
     cells: DIGEST_CELLS,
   },
+  digest_x_posts: { ...ofItem("item_id", "id"), cells: DIGEST_X_POST_CELLS },
   supplied_digests: {
     scope: "per-item",
     columns: ["id", "item_id", "title", "topic", "tags", "summary", "key_points", "kept_comments"],
     leftOut: [],
     cells: SUPPLIED_DIGEST_CELLS,
   },
-  item_tags: ofItem("item_id", "tag_id"),
+  item_tags: { ...ofItem("item_id", "tag_id"), perItemMax: DIGEST_TAGS_MAX, orderedPerItem: true },
   highlights: {
     scope: "per-item",
     columns: [
@@ -132,6 +142,7 @@ export const BACKUP_TABLES = {
     ],
     leftOut: [],
     cells: HIGHLIGHT_CELLS,
+    rule: HIGHLIGHT_RULE,
   },
   notes: {
     scope: "per-item",
@@ -139,7 +150,11 @@ export const BACKUP_TABLES = {
     leftOut: [],
     cells: NOTE_CELLS,
   },
-  related_items: ofItem("item_id", "related_id", "position", "reason"),
+  related_items: {
+    ...ofItem("item_id", "related_id", "position", "reason"),
+    cells: RELATED_CELLS,
+    rule: RELATED_RULE,
+  },
   ai_tasks: {
     scope: { carriedBy: "digests", column: "task_id" },
     columns: [
@@ -214,52 +229,22 @@ export const BACKUP_TABLES = {
     ],
     leftOut: [],
     mustBeEmpty: true,
+    rule: LOG_ENTRY_RULE,
   },
   log_start: oneRow("keep", "id", "started_at"),
-  proposals: {
-    scope: "whole-table",
-    columns: ["id", "kind", "reason", "state", "created_at"],
-    leftOut: [],
-    mustBeEmpty: true,
-  },
-  tag_merge_proposals: subjectOfProposal("from_tag_id", "into_tag_id"),
-  topic_merge_proposals: subjectOfProposal("from_topic_id", "into_topic_id"),
-  highlight_lost_proposals: subjectOfProposal("highlight_id"),
-  overview_gap_proposals: subjectOfProposal("topic_id"),
-  items_disagree_proposals: subjectOfProposal(
-    "from_item_id",
-    "into_item_id",
-    "from_digest",
-    "into_digest",
-  ),
-  declined_tag_pairs: DECLINED_PAIRS,
-  declined_topic_pairs: DECLINED_PAIRS,
-  pins: {
-    scope: "whole-table",
-    columns: ["id", "kind", "from_key", "from_name", "into_tag_id", "into_topic_id", "created_at"],
-    leftOut: [],
-    mustBeEmpty: true,
-    rule: MERGE_PIN_RULE,
-  },
-  disagreement_pins: {
-    scope: "whole-table",
-    columns: [
-      "id",
-      "low_item_id",
-      "high_item_id",
-      "low_digest",
-      "high_digest",
-      "reason",
-      "created_at",
-    ],
-    leftOut: [],
-    mustBeEmpty: true,
-  },
+  ...PROPOSAL_TABLES,
   imports: {
     scope: "whole-table",
     columns: ["name", "cursor", "created_at", "updated_at"],
     leftOut: [],
     mustBeEmpty: true,
+  },
+  bookmark_window: {
+    scope: "whole-table",
+    columns: ["id", "pages", "created_at", "updated_at"],
+    leftOut: [],
+    mustBeEmpty: true,
+    cells: BOOKMARK_WINDOW_CELLS,
   },
   reddit_settings: oneRow("reset", "id", "archive_fill"),
   catalog_version: oneRow("keep", "id", "version"),

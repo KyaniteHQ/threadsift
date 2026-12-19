@@ -25,7 +25,7 @@ export { type HighlightRow, highlights } from "./highlight-tables.ts";
 
 export { type ExportRow, exportRuns } from "./export-tables.ts";
 
-export { imports } from "./import-tables.ts";
+export { bookmarkWindow, imports } from "./import-tables.ts";
 
 export { libraryChanges, restoreChanges } from "./library-change-tables.ts";
 
@@ -88,10 +88,10 @@ export { aiTasks } from "./ai-task-tables.ts";
 
 export { catalogVersionRow, catalogVersion, tags, topics } from "./catalog-tables.ts";
 
-export { digests } from "./digest-tables.ts";
+export { digestXPosts, digests } from "./digest-tables.ts";
 
 export { suppliedDigests } from "./supplied-digest-tables.ts";
 
 export { type ItemRow, githubRepos, itemRevisions, itemTags, items } from "./item-tables.ts";
 
-export { type JobRow, fileCleaning, jobs, scheduledRuns } from "./job-tables.ts";
+export { type JobClaim, type JobRow, fileCleaning, jobs, scheduledRuns } from "./job-tables.ts";

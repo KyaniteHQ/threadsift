@@ -6,46 +6,8 @@ import { fileReferenceOf } from "../contract/file-references.ts";
 import { BACKUP_TABLES, backupTable } from "./backup-tables.ts";
 import type { Database } from "./database.ts";
 import { JOB_DONE } from "./job-tables.ts";
-import {
-  aiTasks,
-  catalogVersion,
-  declinedTagPairs,
-  declinedTopicPairs,
-  digests,
-  disagreementPins,
-  exportRuns,
-  githubRepos,
-  highlightLostProposals,
-  highlights,
-  imports,
-  itemAliases,
-  itemTags,
-  items,
-  itemsDisagreeProposals,
-  jobs,
-  libraryChanges,
-  logEntries,
-  logStart,
-  media,
-  notes,
-  overviewGapProposals,
-  pendingPages,
-  pins,
-  proposals,
-  redditSettings,
-  relatedItems,
-  suppliedDigests,
-  tagMergeProposals,
-  tags,
-  threadComments,
-  threads,
-  topicChecks,
-  topicMergeProposals,
-  topicPages,
-  topics,
-  xAuthors,
-  xPosts,
-} from "./schema.ts";
+import { SCHEMA_TABLES } from "./schema-tables.ts";
+import { exportRuns, libraryChanges } from "./schema.ts";
 
 export const FILE_CHANGES = "files";
 
@@ -53,51 +15,15 @@ const ITEMS = "items";
 
 const ITEM_COLUMN = "item_id";
 
-const EXPORTED_TABLES = {
-  items,
-  item_aliases: itemAliases,
-  github_repos: githubRepos,
-  threads,
-  thread_comments: threadComments,
-  x_posts: xPosts,
-  x_authors: xAuthors,
-  media,
-  digests,
-  supplied_digests: suppliedDigests,
-  item_tags: itemTags,
-  highlights,
-  notes,
-  related_items: relatedItems,
-  ai_tasks: aiTasks,
-  topics,
-  tags,
-  topic_pages: topicPages,
-  topic_checks: topicChecks,
-  log_entries: logEntries,
-  log_start: logStart,
-  proposals,
-  tag_merge_proposals: tagMergeProposals,
-  topic_merge_proposals: topicMergeProposals,
-  highlight_lost_proposals: highlightLostProposals,
-  overview_gap_proposals: overviewGapProposals,
-  items_disagree_proposals: itemsDisagreeProposals,
-  declined_tag_pairs: declinedTagPairs,
-  declined_topic_pairs: declinedTopicPairs,
-  pins,
-  disagreement_pins: disagreementPins,
-  imports,
-  reddit_settings: redditSettings,
-  catalog_version: catalogVersion,
-} satisfies Readonly<Record<keyof typeof BACKUP_TABLES, SQLiteTable>>;
+const ITEM_RECORD_TABLES = ["pending_pages", "jobs"];
 
-const ITEM_RECORD_TABLES = { pending_pages: pendingPages, jobs };
-
-const TABLES: ReadonlyMap<string, SQLiteTable> = new Map(
-  Object.entries({ ...EXPORTED_TABLES, ...ITEM_RECORD_TABLES }),
-);
+const LOGGING: ReadonlySet<string> = new Set([
+  ...Object.keys(BACKUP_TABLES),
+  ...ITEM_RECORD_TABLES,
+]);
 
 export function changeLoggingTable(name: string): SQLiteTable {
-  const table = TABLES.get(name);
+  const table = LOGGING.has(name) ? SCHEMA_TABLES.get(name) : undefined;
 
   if (table === undefined) throw new Error(`${name} logs no library change`);
 
@@ -150,6 +76,7 @@ export interface Logged {
   readonly subject: string;
   readonly columns: ReadonlyArray<string>;
   readonly addedOnly: boolean;
+  readonly sharing?: string;
 }
 
 export interface ChangeSource {
@@ -170,11 +97,13 @@ function carriedBy(parent: string): ReadonlyArray<Logged> {
 
 function exportedSource(table: string): ChangeSource {
   const file = fileReferenceOf(table);
+  const row: Logged = { subject: table, columns: rowKeyColumns(table), addedOnly: false };
 
   return {
     table,
     logs: [
-      { subject: table, columns: rowKeyColumns(table), addedOnly: false },
+      row,
+      ...(backupTable(table).orderedPerItem === true ? [{ ...row, sharing: ITEM_COLUMN }] : []),
       ...(backupTable(table).scope === "per-item" && !namesItemFirst(table) ? [ITEM_TOUCH] : []),
       ...carriedBy(table),
       ...(file === null ? [] : [{ subject: FILE_CHANGES, columns: [file.key], addedOnly: true }]),

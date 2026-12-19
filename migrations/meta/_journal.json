@@ -176,6 +176,20 @@
       "when": 1797661035011,
       "tag": "0024_vault_queue_subject_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1797664247680,
+      "tag": "0025_bookmark_window",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "6",
+      "when": 1797708618170,
+      "tag": "0026_vault_lease_claim",
+      "breakpoints": true
     }
   ]
 }

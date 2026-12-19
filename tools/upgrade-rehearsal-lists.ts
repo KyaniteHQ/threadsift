@@ -35,20 +35,26 @@ export const RERUN_GENERATED: Skips = ["database_identity.value"];
 
 export const EXACT: Skips = [];
 
+type KeptRows = Readonly<Record<string, string>>;
+
 export interface RowChanges {
-  readonly fewer: Skips;
+  readonly fewer: KeptRows;
   readonly more: Skips;
 }
 
-export const SAME_ROWS: RowChanges = { fewer: EXACT, more: EXACT };
+export const SAME_ROWS: RowChanges = { fewer: {}, more: EXACT };
 
 interface FileChanges {
   readonly rewrites?: Skips;
   readonly drops?: Skips;
-  readonly fewer?: Skips;
+  readonly fewer?: KeptRows;
   readonly more?: Skips;
-  readonly restarted?: Skips;
 }
+
+const KEPT_VAULT_ROW =
+  "CASE kind WHEN 'item' THEN subject_id > 0 WHEN 'topic' THEN subject_id > 0 WHEN 'index' THEN subject_id = 0 WHEN 'log' THEN subject_id = 0 WHEN 'log-month' THEN subject_id BETWEEN 1 AND 999912 AND subject_id % 100 BETWEEN 1 AND 12 END";
+
+const UNDECLINED = "proposal_id NOT IN (SELECT id FROM proposals WHERE state = 'declined')";
 
 const STEP_TWO_FILES: Readonly<Record<string, FileChanges>> = {
   "0005_digest_failed_read_state_dropped.sql": {
@@ -78,18 +84,20 @@ const STEP_TWO_FILES: Readonly<Record<string, FileChanges>> = {
       "jobs.claim_expires",
       "jobs.wait_reason",
     ],
-    fewer: ["jobs"],
+    fewer: {
+      jobs: "CASE kind WHEN 'topic_overview' THEN topic_id IS NOT NULL WHEN 'export' THEN EXISTS (SELECT 1 FROM exports WHERE 'exports/' || exports.id = jobs.address) WHEN 'restore' THEN EXISTS (SELECT 1 FROM restores WHERE 'restores/' || restores.id = jobs.address) ELSE 1 END",
+    },
   },
   "0009_library_changes.sql": {
     rewrites: ["exports.state", "exports.failure", "exports.updated_at"],
   },
   "0010_digest_ids.sql": {
     rewrites: ["digests.task_id"],
-    fewer: ["ai_tasks"],
+    fewer: { ai_tasks: "executor IS NOT 'caller'" },
   },
   "0011_digest_columns.sql": {
+    rewrites: ["ai_tasks.context"],
     drops: ["digests.digest", "digests.topic"],
-    fewer: ["digests", "item_tags", "search_parts"],
   },
   "0012_provider_row_families.sql": {
     rewrites: ["settings.model", "settings.sealed_key", "settings.effort", "settings.cli_choice"],
@@ -100,8 +108,8 @@ const STEP_TWO_FILES: Readonly<Record<string, FileChanges>> = {
     more: ["settings"],
   },
   "0014_task_purpose_and_reported_state.sql": {
-    rewrites: ["ai_tasks.answered_at"],
-    fewer: ["scheduled_runs"],
+    rewrites: ["ai_tasks.state", "ai_tasks.refusal", "ai_tasks.answered_at"],
+    fewer: { scheduled_runs: "task NOT GLOB 'bot-release:*'" },
     more: ["threadsift_bot"],
   },
   "0015_supplied_digests_and_digest_marker.sql": {
@@ -125,12 +133,10 @@ const STEP_TWO_FILES: Readonly<Record<string, FileChanges>> = {
   },
   "0021_x_authors_and_media_role.sql": {
     drops: ["threads.x_attribution"],
-    restarted: ["media"],
   },
   "0022_disagreement_pins.sql": {
     drops: ["pins.from_item_id", "pins.into_item_id", "pins.from_digest", "pins.into_digest"],
-    fewer: ["pins"],
-    restarted: ["pins"],
+    fewer: { pins: "kind IN ('tag-merge', 'topic-merge')" },
   },
   "0023_merge_runs_and_declined_pairs.sql": {
     rewrites: ["proposals.reason", "proposals.state"],
@@ -140,15 +146,21 @@ const STEP_TWO_FILES: Readonly<Record<string, FileChanges>> = {
       "proposals.unit_revision",
       "proposals.failed_runs",
     ],
-    fewer: ["tag_merge_proposals", "topic_merge_proposals"],
+    fewer: { tag_merge_proposals: UNDECLINED, topic_merge_proposals: UNDECLINED },
   },
   "0024_vault_queue_subject_keys.sql": {
     drops: ["mirror_notes.subject_id", "mirror_files.subject_id"],
-    fewer: ["mirror_notes", "mirror_files"],
+    fewer: { mirror_notes: KEPT_VAULT_ROW, mirror_files: KEPT_VAULT_ROW },
+  },
+  "0025_bookmark_window.sql": {
+    fewer: { imports: "name IS NOT 'x-bookmarks-marker'" },
+  },
+  "0026_vault_lease_claim.sql": {
+    drops: ["vault_settings.generation"],
   },
 };
 
-function ofStepTwo(change: keyof FileChanges): Skips {
+function ofStepTwo(change: "rewrites" | "drops" | "more"): Skips {
   return Object.values(STEP_TWO_FILES).flatMap((file) => file[change] ?? []);
 }
 
@@ -156,6 +168,9 @@ export const STEP_TWO_REWRITES: Skips = ofStepTwo("rewrites");
 
 export const STEP_TWO_DROPS: Skips = ofStepTwo("drops");
 
-export const STEP_TWO_ROWS: RowChanges = { fewer: ofStepTwo("fewer"), more: ofStepTwo("more") };
-
-export const STEP_TWO_RESTARTED_COUNTERS: Skips = ofStepTwo("restarted");
+export const STEP_TWO_ROWS: RowChanges = {
+  fewer: Object.fromEntries(
+    Object.values(STEP_TWO_FILES).flatMap(({ fewer = {} }) => Object.entries(fewer)),
+  ),
+  more: ofStepTwo("more"),
+};
