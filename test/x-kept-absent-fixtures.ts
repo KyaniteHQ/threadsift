@@ -19,13 +19,11 @@ const ABSENT_READ = {
   images: [],
   files: { written: [], superseded: [] },
   supplied: null,
-  unchangedAt: null,
-  sameTextAt: null,
 };
 
 export async function publishedAbsent(instance: Instance, itemId: number) {
   const { db } = instance.core;
-  const { writes } = await publishFetched(db, { itemId }, ABSENT_READ);
+  const { writes } = await publishFetched(instance.core, { itemId }, ABSENT_READ);
   const [first, ...rest] = writes;
 
   if (first !== undefined) await db.batch([first, ...rest]);

@@ -107,6 +107,13 @@ export const githubRepos = sqliteTable("github_repos", {
 
 export type ItemRow = typeof items.$inferSelect;
 
+export const itemRevisions = sqliteTable("item_revisions", {
+  itemId: integer("item_id")
+    .primaryKey()
+    .references(() => items.id, { onDelete: "cascade" }),
+  revision: integer("revision").notNull().default(0),
+});
+
 export const itemTags = sqliteTable(
   "item_tags",
   {

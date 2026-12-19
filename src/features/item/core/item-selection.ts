@@ -9,8 +9,8 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { DIGEST_VIEW_COLUMNS, digestOn } from "../../../core/kernel/digest-stored.ts";
 import type { DigestRule } from "../../../core/kernel/digest-stored.ts";
 import { STATUS_VIEW_COLUMNS } from "../../../core/kernel/item-status.ts";
-import { digests, githubRepos, items } from "../../../core/kernel/schema.ts";
-import { FILLABLE_COLUMNS } from "../../thread/core/thread-store.ts";
+import { digests, githubRepos, itemRevisions, items } from "../../../core/kernel/schema.ts";
+import { FILLABLE_COLUMNS } from "../../thread/core/thread-view-columns.ts";
 import { coverExcerpt } from "./cover-excerpt.ts";
 import {
   countQueries,
@@ -37,6 +37,10 @@ const ITEM_IDENTITY = {
 
 const ITEM_FETCHED = {
   fetchedAt: items.fetchedAt,
+  revision:
+    sql<number>`(select ${itemRevisions.revision} from ${itemRevisions} where ${itemRevisions.itemId} = ${items.id})`.as(
+      "revision",
+    ),
   readingProgress: items.readingProgress,
   reason: items.reason,
   fetch: items.fetch,

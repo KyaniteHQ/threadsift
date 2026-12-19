@@ -2,17 +2,15 @@ import { and, eq, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
-import { REDDIT_KINDS } from "../../../core/contract/item-contract.ts";
 import type { ThreadSource } from "../../../core/contract/item-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { digestGeneration } from "../../../core/kernel/digest-stored.ts";
 import type { DigestRule } from "../../../core/kernel/digest-stored.ts";
 import { guardHolds } from "../../../core/kernel/guards.ts";
-import { listed } from "../../../core/kernel/schema-checks.ts";
 import { highlights, items, threadComments, threads } from "../../../core/kernel/schema.ts";
 import { attributionOf } from "./stored-thread.ts";
 import type { StoredThread } from "./stored-thread.ts";
-import { digestCoversThread, publishedGeneration, readGeneration } from "./thread-generation.ts";
+import { publishedGeneration, readGeneration } from "./thread-generation.ts";
 import { jsonArrays, rowJson } from "./thread-rows.ts";
 
 function covered(rule: DigestRule): SQL {
@@ -94,6 +92,7 @@ function headerInsert(
   images: ReadonlyArray<{ readonly sourceUrl: string; readonly fileKey: string | null }>,
 ) {
   const attribution = attributionOf(authors, images);
+
   return db.insert(threads).select(
     db
       .select({
@@ -143,6 +142,35 @@ function commentInsert(db: Database, owner: Readonly<Owner>, json: string) {
   );
 }
 
+const REFRESHED_HEADER = {
+  target: [threads.itemId, threads.generation],
+  set: {
+    reported: sql`excluded.reported`,
+    archivedAt: sql`excluded.archived_at`,
+    linkedUrl: sql`excluded.linked_url`,
+    postLink: sql`excluded.post_link`,
+    followUps: sql`excluded.follow_ups`,
+    followUpIds: sql`excluded.follow_up_ids`,
+    xAttribution: sql`excluded.x_attribution`,
+    xApiRead: sql`excluded.x_api_read`,
+  },
+};
+
+const REFRESHED_COMMENT = {
+  target: [threadComments.itemId, threadComments.generation, threadComments.position],
+  set: {
+    id: sql`excluded.id`,
+    parentId: sql`excluded.parent_id`,
+    depth: sql`excluded.depth`,
+    kind: sql`excluded.kind`,
+    author: sql`excluded.author`,
+    body: sql`excluded.body`,
+    score: sql`excluded.score`,
+    postedAt: sql`excluded.posted_at`,
+    eligible: sql`excluded.eligible`,
+  },
+};
+
 export function threadWrites(
   db: Database,
   owner: Readonly<Owner>,
@@ -152,9 +180,9 @@ export function threadWrites(
 ): ReadonlyArray<BatchItem<"sqlite">> {
   return [
     ...supersededDeletes(db, owner),
-    headerInsert(db, owner, thread, archivedAt, images),
+    headerInsert(db, owner, thread, archivedAt, images).onConflictDoUpdate(REFRESHED_HEADER),
     ...jsonArrays(thread.nodes.map((node) => rowJson(node))).map((json) =>
-      commentInsert(db, owner, json),
+      commentInsert(db, owner, json).onConflictDoUpdate(REFRESHED_COMMENT),
     ),
   ];
 }
@@ -163,7 +191,7 @@ export function holdsNoThread(db: Database, itemId: number): Promise<boolean> {
   return guardHolds(db, noThreadFor(itemId));
 }
 
-function noThreadFor(itemId: number | Readonly<SQLWrapper>): SQL {
+export function noThreadFor(itemId: number | Readonly<SQLWrapper>): SQL {
   return sql`${readGeneration(itemId)} is null`;
 }
 
@@ -254,35 +282,3 @@ export async function fewerFromOthersThanStored(
     repliesFromOthers(thread) < (await storedReplyCount(db, owner.id, thread.author))
   );
 }
-
-const OF_READ_THREAD = sql`${threadComments.itemId} = ${items.id} and ${threadComments.generation} = (${readGeneration(items.id)}) and ${threadComments.kind} = 'comment'`;
-
-export function firstKeptExcerpt(characters: number) {
-  return sql`(select json_object('author', ${threadComments.author}, 'text', substr(${threadComments.body}, 1, ${characters}))
-    from ${threadComments} where ${threadComments.itemId} = ${items.id} and ${threadComments.generation} = (${publishedGeneration(items.id)}) and ${threadComments.kind} = 'comment' and ${threadComments.kept} = 1 and ${threadComments.body} is not null
-    order by ${threadComments.position} limit 1)`;
-}
-
-function countComments(condition?: SQL) {
-  return sql<number>`(select count(*) from ${threadComments} where ${and(OF_READ_THREAD, condition)})`;
-}
-
-export const COMMENT_COUNT_COLUMNS = {
-  commentsPublished: sql<boolean>`${digestCoversThread(items.id)}`
-    .mapWith(Boolean)
-    .as("comments_published"),
-  commentsReceived: countComments().as("comments_received"),
-  commentsShown: countComments(commentReadable()).as("comments_shown"),
-  commentsKept: countComments(keptByDigest()).as("comments_kept"),
-  commentsReported: sql<
-    number | null
-  >`(select ${threads.reported} from ${threads} where ${threads.itemId} = ${items.id} and ${threads.generation} = (${readGeneration(items.id)}))`.as(
-    "comments_reported",
-  ),
-};
-
-export const FILLABLE_COLUMNS = {
-  fillable: sql<boolean>`(${items.kind} in (${listed(REDDIT_KINDS)}) and ${noThreadFor(items.id)})`
-    .mapWith(Boolean)
-    .as("fillable"),
-};

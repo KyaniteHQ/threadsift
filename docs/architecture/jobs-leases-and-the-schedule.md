@@ -36,7 +36,7 @@ The sweep deletes every object of an `expired` Export, because a run that a paus
 
 ## Fetched Items and Digests
 
-A successful fetch moves the content generation even when the new text is empty, such as a repository without a README or a Link-only result. A Digest that started on the old text then fails its generation check and does not publish over cleared text.
+A successful fetch that stores other content than the Item holds moves the content generation, even when the new text is empty, such as a repository without a README or a Link-only result. A Digest that started on the old text then fails its generation check and does not publish over cleared text. A fetch that finds the same text, thread and repository description leaves the generation as it is ([Reading progress](decisions-and-evidence.md#reading-progress)).
 
 ## Digest failures and retries
 
@@ -46,11 +46,11 @@ An attempt stores no failure marker when the Item's content or caller-sent Diges
 
 ### Attempts belong to a generation
 
-A Digest job's attempt count starts again at 0 when the Item's content generation moved since the last claim, so new content gets its own 3 attempts. The failure marker is never written for content that had no attempt. The count of an `x_verify` job never goes back, because a newer X answer closes the open `x_verify` job and opens another. Its file keys therefore never repeat ([Files](database-and-search.md#files)).
+A Digest job's attempt count starts again at 0 when the Item's content generation moved since the last claim, so new content gets its own 3 attempts. The count also starts again when the Item holds another caller-sent Digest than at the last claim, because a Paste that sends a Digest with unchanged content leaves the generation as it was. Without that rule, a claim that expires on its third try would close the job on a Digest that no attempt read. The job row names the caller-sent Digest of its claim, and a write is the holder's only while the row still names it (`holding`), so a runner of an earlier claim cannot write under the claim that started the count again. The failure marker is never written for content or for a caller-sent Digest that had no attempt. The count of an `x_verify` job never goes back, because a newer X answer closes the open `x_verify` job and opens another. Its file keys therefore never repeat ([Files](database-and-search.md#files)).
 
 ### A caller-sent Digest that arrives mid-attempt
 
-A job that runs out of attempts while the Item still holds the caller-sent Digest the job claimed opens no new Digest job and stores the marker. The job failed 3 times on that Digest, so a repeat would fail the same way.
+A job that runs out of attempts while the Item still holds the caller-sent Digest the job claimed opens no new Digest job and stores the marker. The job failed 3 times on that Digest, so a repeat would fail the same way. On 2026-12-19 a `supplied_digests` row whose `tags` held a number, written by SQL because no Paste and no Restore stores one, made `attemptCaller` throw on each of the 3 attempts. The job closed, and 5 runs of `sweepDigests` and one of `requeuedDigests` opened no other Digest job for the Item.
 
 ### The reason of a failed Digest
 

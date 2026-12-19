@@ -13,7 +13,7 @@ import {
 } from "./export-restore-fixtures.ts";
 import type { SavedLibrary } from "./export-restore-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { paste, saveProvider } from "./library-fixtures.ts";
+import { paste, saveProvider, unrevised } from "./library-fixtures.ts";
 import { restoreStatus, restoredDone, settledRestore, startedRestore } from "./restore-fixtures.ts";
 import {
   LIBRARY_CHANGED,
@@ -31,8 +31,6 @@ import { dataStartOf, directoryOf, entriesOf, manifestOf, recordLines } from "./
 import type { Entries } from "./zip-fixtures.ts";
 
 const AnswerSchema = restoreAnswerSchema("finished", "not-resumable");
-
-const listed = (instance: Instance) => instance.send("GET", "/api/items");
 
 const idsFound = async (instance: Instance, query: string) =>
   (await instance.read("GET", `/api/items${query}`, ItemListResponseSchema)).items
@@ -140,7 +138,7 @@ describe("a Restore of an Export that took several slices brings the library bac
         Promise.all(ids.map((id) => target.detail(id))),
       ]);
 
-      assert.deepEqual(restoredItems, sourceItems);
+      assert.deepEqual(unrevised(restoredItems), unrevised(sourceItems));
 
       const marked = restoredItems.find(({ id }) => id === library.highlightedId);
 
@@ -157,7 +155,8 @@ describe("a Restore of an Export that took several slices brings the library bac
         page.items.find(({ id }) => id === long.id)?.excerpt,
         "A long sentence that comes before the passage and fills the stored context. quartz seam A long sentence that comes after the passage and fills the stored context.",
       );
-      assert.equal((await listed(target)).body, (await listed(source)).body);
+      const sourcePage = await source.read("GET", "/api/items", ItemListResponseSchema);
+      assert.deepEqual(unrevised(page.items), unrevised(sourcePage.items));
     });
 
     it("rebuilds the search index from the restored text, file-backed text included", async () => {

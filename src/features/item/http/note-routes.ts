@@ -36,7 +36,7 @@ const saveNoteRoute = createRoute({
     ...accessRefusals(OWNER),
     200: jsonBody(
       NoteResponseSchema,
-      "The Note as this write left it, with the next `revision`. An empty or whitespace-only `body` clears the Note: `body` is then null and the revision still advances.",
+      "The Note as this write left it, with the next `revision`, and `itemRevision`, the Item's `revision` after the save. An empty or whitespace-only `body` clears the Note: `body` is then null and both revisions still advance.",
     ),
     404: jsonBody(ErrorResponseSchema, "No Item has this id."),
     409: jsonBody(
@@ -63,7 +63,7 @@ export function registerNoteRoutes(app: OpenAPIHono, ports: Ports): void {
       case "stale":
         return c.json({ error: STALE, note: saved.note }, 409);
       case "saved":
-        return c.json({ note: saved.note }, 200);
+        return c.json({ note: saved.note, itemRevision: saved.itemRevision }, 200);
       case "restoring":
         return restoring(c);
       case "library-changed":

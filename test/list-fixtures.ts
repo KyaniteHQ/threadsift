@@ -23,6 +23,7 @@ export const itemOf = (id: number, savedAt: number): ListItem =>
     author: null,
     community: null,
     fetchedAt: null,
+    revision: 0,
     fetch: null,
     xNote: null,
     postedAt: null,

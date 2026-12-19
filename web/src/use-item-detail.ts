@@ -34,19 +34,7 @@ export interface DetailActions {
 const LOADING: DetailState = { status: "loading" };
 
 export function refreshKey(item: Readonly<Item>): string {
-  const counts = item.commentCount;
-
-  return [
-    item.status,
-    item.fetchedAt,
-    item.title,
-    item.digestTitle,
-    item.digestOutcome,
-    item.digestFailure,
-    counts?.filter,
-    counts?.shown,
-    counts?.total,
-  ].join("|");
+  return [item.revision, item.status, item.digestOutcome].join("|");
 }
 
 const FAILED: Answer["state"] = { status: "failed" };

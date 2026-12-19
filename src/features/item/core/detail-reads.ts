@@ -30,7 +30,7 @@ function itemRead(db: Database, id: number, rule: DigestRule) {
           .mapWith(threads.xAttribution)
           .as("x_attribution"),
       topicId: items.topicId,
-      revision: sql<number>`${items.generation}`.as("post_revision"),
+      postRevision: items.generation,
     },
     rule,
   ).where(eq(items.id, id));

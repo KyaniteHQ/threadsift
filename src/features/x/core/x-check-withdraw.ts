@@ -108,7 +108,7 @@ export async function withdrawnPost(
     ...derivedWrites(db, itemId, now),
     ...contentWrites(db, itemId),
     clearedItem(db, itemId, after),
-    ...itemTextReplaced(db, eq(items.id, itemId), null),
+    ...itemTextReplaced(db, eq(items.id, itemId)),
     ...refetch,
   ] as const;
   const written = await batchedUnlessHeld(

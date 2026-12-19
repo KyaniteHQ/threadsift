@@ -8,9 +8,8 @@ import { placePostText } from "../../thread/core/post-text-files.ts";
 import type { StoredThread } from "../../thread/core/stored-thread.ts";
 import { publishFetched } from "./item-publish.ts";
 import type { FetchedContent } from "./item-publish.ts";
-import { fetchedRepository } from "./repositories.ts";
 import { fetchedThread, isRetryable, postTextOf } from "./settle.ts";
-import { NOT_COMPARED, compared, currentItem } from "./text-compared.ts";
+import { currentItem } from "./text-compared.ts";
 
 async function settledContent(
   ports: JobPorts,
@@ -22,18 +21,10 @@ async function settledContent(
 ): Promise<FetchedContent> {
   const stored = await storeMedia(ports, job, fetched, deadline);
   const postText = postTextOf(stored.fetched);
-  const content = stored.fetched.status === "ok" ? stored.fetched.found.content : null;
 
-  const [placed, replacedMedia, same] = await Promise.all([
+  const [placed, replacedMedia] = await Promise.all([
     placePostText(ports, job, postText),
     postText === undefined ? [] : mediaKeysOf(ports.db, job.itemId),
-    postText === undefined
-      ? NOT_COMPARED
-      : compared(ports, job.itemId, {
-          postText,
-          thread: content?.kind === "thread" ? content.thread : null,
-          description: fetchedRepository(stored.fetched)?.description ?? null,
-        }),
   ]);
 
   return {
@@ -46,7 +37,6 @@ async function settledContent(
       superseded: [...placed.files.superseded, ...replacedMedia],
     },
     supplied,
-    ...same,
   };
 }
 
@@ -62,7 +52,7 @@ export async function settledFetch(
     : null;
 
   return publishFetched(
-    ports.db,
+    ports,
     job,
     await settledContent(ports, job, fetched, title, deadline, supplied),
   );

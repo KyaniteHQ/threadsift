@@ -87,6 +87,28 @@ describe("an Item's Related Items are read through the API and leave with either
     assert.equal((await instance.send("DELETE", `/api/items/${String(source)}`)).status, 204);
     assert.equal(instance.database.count("select count(*) as n from related_items"), 0);
   });
+
+  it("gives an Item a new revision when its pick is stored, when a related Item gets another title and when a related Item is deleted", async () => {
+    const linking = await paste(instance, "linking", { title: "Linking" });
+    const renamed = await paste(instance, "renamed", { title: "Before the rename" });
+    const deleted = await paste(instance, "deleted", { title: "Deleted" });
+    const revision = async () => (await instance.detail(linking)).revision;
+    const start = await revision();
+
+    seedPair(instance, linking, renamed, 0, "Reason of the renamed");
+    seedPair(instance, linking, deleted, 1, "Reason of the deleted");
+
+    const picked = await revision();
+
+    await paste(instance, "renamed", { title: "After the rename" });
+
+    const retitled = await revision();
+
+    assert.equal((await instance.send("DELETE", `/api/items/${String(deleted)}`)).status, 204);
+    assert.ok(picked > start);
+    assert.ok(retitled > picked);
+    assert.ok((await revision()) > retitled);
+  });
 });
 
 describe("the related_items table refuses a row that contradicts itself", () => {

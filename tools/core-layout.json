@@ -49,7 +49,6 @@
     ],
     "thread": [
       "comment-filter.ts",
-      "digest-reuse.ts",
       "post-text-files.ts",
       "post-text.ts",
       "stored-thread.ts",
@@ -58,7 +57,8 @@
       "thread-read.ts",
       "thread-rows.ts",
       "thread-selection.ts",
-      "thread-store.ts"
+      "thread-store.ts",
+      "thread-view-columns.ts"
     ],
     "media": [
       "article-images.ts",

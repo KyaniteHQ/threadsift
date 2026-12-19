@@ -92,6 +92,12 @@ export function itemsListed(instance: Instance, query: string) {
   return instance.read("GET", `/api/items${query}`, ListedSchema);
 }
 
+export function unrevised<Shown extends { readonly revision: number }>(
+  items: ReadonlyArray<Shown>,
+) {
+  return items.map(({ revision: _revision, ...shown }) => shown);
+}
+
 export function openDigestJobs(instance: Instance, itemId: number): number {
   return instance.database.rowCount(
     "jobs",

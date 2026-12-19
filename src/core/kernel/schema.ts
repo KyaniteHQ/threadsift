@@ -88,6 +88,6 @@ export { digests } from "./digest-tables.ts";
 
 export { suppliedDigests } from "./supplied-digest-tables.ts";
 
-export { type ItemRow, githubRepos, itemTags, items } from "./item-tables.ts";
+export { type ItemRow, githubRepos, itemRevisions, itemTags, items } from "./item-tables.ts";
 
 export { type JobRow, fileCleaning, jobs, scheduledRuns } from "./job-tables.ts";
