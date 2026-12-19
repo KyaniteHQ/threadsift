@@ -1,16 +1,12 @@
 import { RESET_CODE_MIN } from "../../src/core/contract/setup-code.ts";
-import { changeStorage } from "./storage-change.ts";
+import { changeStorage, readStorage } from "./storage-change.ts";
 
 const CODE_KEY = "threadsift.reset-code";
 const WRITTEN_KEY = "threadsift.reset-code-written";
 const CODE_BYTES = 32;
 
 function read(key: string): string | null {
-  try {
-    return sessionStorage.getItem(key);
-  } catch {
-    return null;
-  }
+  return readStorage(() => sessionStorage.getItem(key), null);
 }
 
 function keep(key: string, value: string): void {

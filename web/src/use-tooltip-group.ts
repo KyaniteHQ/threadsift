@@ -72,7 +72,7 @@ export type Tip = Readonly<{
   onBlur: () => void;
 }>;
 
-export type ActionTip = Tip & Readonly<{ onClickCapture: () => void }>;
+type ActionTip = Tip & Readonly<{ onClickCapture: () => void }>;
 
 export type TooltipGroup = Readonly<{
   tipFor: (id: string, label: string) => Tip;

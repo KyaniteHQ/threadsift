@@ -9,7 +9,7 @@ import type { View } from "./session-state.ts";
 
 export type Publish = (switching: () => boolean) => boolean;
 
-export type Viewer = "owner" | "visitor";
+type Viewer = "owner" | "visitor";
 
 export interface LibraryDatabase {
   readonly viewer: Viewer;

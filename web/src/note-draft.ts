@@ -8,6 +8,7 @@ import {
   removeTabDraft,
   writeTabDraft,
 } from "./database-storage.ts";
+import { readStorage } from "./storage-change.ts";
 
 const DraftSchema = z.object({ body: z.string(), revision: WholeCount });
 
@@ -25,11 +26,7 @@ export interface Recovery {
 }
 
 function parsed(stored: string | null): NoteDraft | null {
-  try {
-    return stored === null ? null : DraftSchema.parse(JSON.parse(stored));
-  } catch {
-    return null;
-  }
+  return readStorage(() => (stored === null ? null : DraftSchema.parse(JSON.parse(stored))), null);
 }
 
 export function recoverDraft(database: string, itemId: number): Recovery {

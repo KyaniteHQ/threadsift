@@ -22,7 +22,7 @@ const HIGHLIGHTS_HEAD = {
   matchingTextOne: "{shown} matching “{text}”, 1 highlight or note in the library",
 } as const;
 
-export const HIGHLIGHT_KINDS = {
+const HIGHLIGHT_KINDS = {
   highlight: { one: "1 highlight", many: "{count} highlights" },
   note: { one: "1 note", many: "{count} notes" },
 } as const;

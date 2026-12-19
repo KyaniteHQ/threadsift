@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { pixelsOf } from "./css-length.ts";
-import { changeStorage } from "./storage-change.ts";
+import { changeStorage, readStorage } from "./storage-change.ts";
 
 export type Pane = "rail" | "list";
 
@@ -9,7 +9,7 @@ export type Widths = Readonly<Record<Pane, number>>;
 
 export type Saved = Readonly<Record<Pane, number | null>>;
 
-export interface Bounds {
+interface Bounds {
   readonly min: number;
   readonly max: number;
   readonly initial: number;
@@ -75,15 +75,10 @@ export function boundsOf(tokens: Tokens, railFloor: number): PaneBounds {
 const StoredSchema = z.object({ rail: z.unknown().optional(), list: z.unknown().optional() });
 
 function storedObject(): z.infer<typeof StoredSchema> {
-  try {
-    const parsed = StoredSchema.safeParse(
-      JSON.parse(localStorage.getItem(PANE_WIDTHS_KEY) ?? "{}"),
-    );
-
-    return parsed.success ? parsed.data : {};
-  } catch {
-    return {};
-  }
+  return readStorage(
+    () => StoredSchema.parse(JSON.parse(localStorage.getItem(PANE_WIDTHS_KEY) ?? "{}")),
+    {},
+  );
 }
 
 const storedWidth = (max: number) => z.number().positive().max(max).nullable().catch(null);
