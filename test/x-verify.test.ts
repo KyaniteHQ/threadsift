@@ -69,7 +69,7 @@ describe("a thread is shown only as far as every post of it was judged", () => {
     );
   });
 
-  it("drops a rejected reply, counts it, moves its replies to the nearest reply that stays and raises the reported count", () => {
+  it("drops a rejected reply, counts it, moves its replies to the nearest reply that stays and records it as left out", () => {
     const progress = progressOf(CHAIN, {
       [ROOT]: "verified",
       [FIRST]: "verified",
@@ -87,7 +87,35 @@ describe("a thread is shown only as far as every post of it was judged", () => {
       [ROOT, FIRST],
     );
     assert.equal(progress.dropped, 1);
-    assert.equal(progress.thread.post.replies, 3);
+    assert.deepEqual([progress.thread.post.replies, progress.thread.leftOut], [3, 1]);
+  });
+
+  it("keeps the reply count X reports when it is below the replies held, and records every reply left out beside it", () => {
+    const reported = thread(CHAIN.replies, 2);
+    const progress = progressOf(reported, {
+      [ROOT]: "verified",
+      [FIRST]: "verified",
+      [SECOND]: "rejected",
+      [THIRD]: "rejected",
+    });
+
+    assert.equal(progress.kind, "ready");
+
+    if (progress.kind !== "ready") return;
+
+    assert.deepEqual(
+      [progress.thread.post.replies, progress.thread.leftOut, progress.authorParts],
+      [2, 2, 0],
+    );
+  });
+
+  it("adds the replies it drops to those that the ranking already left out", () => {
+    const progress = progressOf(
+      { ...CHAIN, leftOut: 5 },
+      { [ROOT]: "verified", [FIRST]: "verified", [SECOND]: "rejected", [THIRD]: "verified" },
+    );
+
+    assert.equal(progress.kind === "ready" ? progress.thread.leftOut : null, 6);
   });
 
   it("moves a reply to the post when every reply above it was dropped, and does not count a tail of a dropped reply", () => {

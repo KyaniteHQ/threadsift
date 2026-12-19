@@ -13,6 +13,7 @@ export interface JoinedAuthorThread {
   readonly thread: XThreadValue;
   readonly followUps: number;
   readonly followUpIds: ReadonlyArray<string>;
+  readonly authorParts: number;
 }
 
 export function sameHandle(first: string, second: string): boolean {
@@ -153,7 +154,7 @@ export function joinedAuthorThread(
   const notSaved = refused.length + shown.length - fitting.length;
   const others = replies.filter(({ id }) => !parts.has(id));
   const keptOthers = new Set(others.filter(({ id }) => kept.has(id)).map(({ id }) => id));
-  const reported = post.replies === null ? null : Math.max(0, post.replies - parts.size);
+  const leftOut = (thread.leftOut ?? 0) + others.length - keptOthers.size;
 
   const text = [
     post.text,
@@ -167,17 +168,14 @@ export function joinedAuthorThread(
 
   return {
     thread: {
-      post: {
-        ...post,
-        text,
-        replies:
-          keptOthers.size === others.length ? reported : Math.max(reported ?? 0, others.length),
-      },
+      ...(leftOut > 0 ? { leftOut } : null),
+      post: { ...post, text },
       replies: others
         .filter(({ id }) => keptOthers.has(id))
         .map((reply) => withParent(reply, survivingParent(reply, byId, keptOthers, post.id))),
     },
     followUps: fitting.length,
     followUpIds: fitting.map(({ id }) => id),
+    authorParts: parts.size,
   };
 }

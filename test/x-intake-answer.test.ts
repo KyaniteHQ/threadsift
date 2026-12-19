@@ -77,7 +77,10 @@ describe("an X link answer with the task's credential is stored once and only fo
     assert.equal(response.status, 204, await response.text());
 
     const offsets = [100, 99, 98, ...Array.from({ length: 40 }, (_, index) => 43 - index), 1];
-    assert.equal(verification?.thread.post.replies, 100);
+    assert.deepEqual(
+      [verification?.thread.post.replies, verification?.thread.leftOut],
+      [0, value.replies.length - offsets.length],
+    );
     assert.deepEqual(
       verification?.thread.replies.map(({ id }) => id),
       offsets.map((offset) => String(BigInt(task.statusId) + BigInt(offset))),
