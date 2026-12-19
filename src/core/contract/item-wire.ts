@@ -45,6 +45,12 @@ export const ItemBaseSchema = z.object({
   title: z.string().nullable(),
   digestTitle: z.string().nullable(),
   digestTopic: z.string().nullable(),
+  digestTopicKey: z
+    .string()
+    .nullable()
+    .describe(
+      "The key the Instance stores the Item's Topic under, which is the address of its Topic page, or null when the Item has no Topic.",
+    ),
   digestOutcome: z.enum(DIGEST_OUTCOMES),
   digestFailure: DigestFailureSchema.nullable(),
   author: z.string().nullable(),

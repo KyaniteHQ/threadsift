@@ -9,15 +9,17 @@ export const DIGEST_TAGS_MAX = 3;
 
 const SHORT_TEXT_CHECKS = [z.trim(), z.minLength(1), z.maxLength(SHORT_TEXT_MAX)] as const;
 
-const ShortText = z.string().check(...SHORT_TEXT_CHECKS);
+export const ShortText = z.string().check(...SHORT_TEXT_CHECKS);
 
 const UNREADABLE = { error: "must not hold a control character or a lone surrogate" };
 
 const ReadableShortText = ShortText.refine(isReadableText, UNREADABLE);
 
+const DROPPED_FROM_NAME = /[\p{Default_Ignorable_Code_Point}\p{Cn}]/gu;
+
 const CatalogName = z
   .string()
-  .overwrite((name) => name.replaceAll(/\p{Default_Ignorable_Code_Point}/gu, ""))
+  .overwrite((name) => name.replaceAll(DROPPED_FROM_NAME, ""))
   .check(...SHORT_TEXT_CHECKS)
   .refine(isReadableText, UNREADABLE);
 
