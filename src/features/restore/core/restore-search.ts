@@ -24,7 +24,6 @@ import type { RestoreRow } from "../../../core/kernel/schema.ts";
 import { rebuiltPartWrites } from "../../item/core/search-rebuild.ts";
 import { postTextOf } from "../../thread/core/post-text.ts";
 import { keptBodies, keptCommentIds } from "../../thread/core/thread-selection.ts";
-import { restoredAttribution } from "./restore-attribution.ts";
 import { snapshotted, steppedUnit } from "./restore-unit.ts";
 
 function tagsOfItem() {
@@ -99,32 +98,28 @@ async function restoredPartWrites(
   const { db } = ports;
   const scope = eq(items.id, row.id);
 
-  const [comments, exacts, tagNames, attribution] = await Promise.all([
+  const [comments, exacts, tagNames] = await Promise.all([
     row.digestGeneration === null
       ? []
       : keptBodies(db, { itemId: row.id, generation: row.digestGeneration }),
     highlightTexts(db, row.id),
     tagNamesOf(db, row.id),
-    restoredAttribution(ports, row.id),
   ]);
 
   return {
-    writes: [
-      ...rebuiltPartWrites(db, scope, {
-        title: row.title,
-        postText,
-        digest:
-          row.digestTitle === null || row.digestSummary === null
-            ? null
-            : { title: row.digestTitle, summary: row.digestSummary },
-        tagNames,
-        repository: row.repository,
-        extras: row.extras,
-        comments,
-        highlights: exacts,
-      }),
-      ...attribution,
-    ],
+    writes: rebuiltPartWrites(db, scope, {
+      title: row.title,
+      postText,
+      digest:
+        row.digestTitle === null || row.digestSummary === null
+          ? null
+          : { title: row.digestTitle, summary: row.digestSummary },
+      tagNames,
+      repository: row.repository,
+      extras: row.extras,
+      comments,
+      highlights: exacts,
+    }),
     commentBytes: [...comments, ...exacts, ...tagNames].reduce(
       (sum, body) => sum + utf8Length(body),
       0,

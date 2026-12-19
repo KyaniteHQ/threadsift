@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   check,
   foreignKey,
+  index,
   integer,
   primaryKey,
   sqliteTable,
@@ -11,9 +12,9 @@ import {
 
 import { THREAD_SOURCES } from "../contract/item-contract.ts";
 import { COMMENT_KINDS } from "../contract/reddit-contract.ts";
-import type { XAttribution } from "../contract/x-attribution.ts";
 import { X_POST_ROLES } from "../contract/x-post-contract.ts";
 import { items } from "./item-tables.ts";
+import { media } from "./media-tables.ts";
 import { listed, literal } from "./schema-checks.ts";
 
 export const threads = sqliteTable(
@@ -26,7 +27,6 @@ export const threads = sqliteTable(
     archivedAt: integer("archived_at"),
     linkedUrl: text("linked_url"),
     postLink: text("post_link"),
-    xAttribution: text("x_attribution", { mode: "json" }).$type<XAttribution>(),
     xApiRead: integer("x_api_read", { mode: "boolean" }).notNull().default(false),
   },
   (table) => [
@@ -95,5 +95,23 @@ export const xPosts = sqliteTable(
       "x_posts_span",
       sql`${table.start} >= 0 and ${table.length} >= 0 and (${table.length} is null or ${table.start} is not null)`,
     ),
+  ],
+);
+
+export const xAuthors = sqliteTable(
+  "x_authors",
+  {
+    itemId: integer("item_id")
+      .notNull()
+      .references(() => items.id, { onDelete: "cascade" }),
+    handle: text("handle").notNull(),
+    displayName: text("display_name"),
+    pictureMediaId: integer("picture_media_id").references(() => media.id, {
+      onDelete: "set null",
+    }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.itemId, table.handle] }),
+    index("x_authors_picture").on(table.pictureMediaId),
   ],
 );

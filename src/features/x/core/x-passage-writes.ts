@@ -2,22 +2,17 @@ import { and, eq, getTableColumns, isNotNull, isNull, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import { fileRouteOf } from "../../../core/contract/file-keys.ts";
-import type { XAttribution } from "../../../core/contract/x-attribution.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import {
-  highlights,
-  items,
-  media,
-  searchParts,
-  threadComments,
-  threads,
-  xPosts,
-} from "../../../core/kernel/schema.ts";
+import { highlights, items, media, searchParts, xPosts } from "../../../core/kernel/schema.ts";
 import type { HighlightRow } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import { reanchoredPost } from "../../item/core/highlight-publish.ts";
 import { fetchedPartWrites } from "../../item/core/search.ts";
+import { authorWithdrawal } from "./x-author-withdraw.ts";
+import type { AuthorsShown } from "./x-author-withdraw.ts";
+import { postTitle } from "./x-joined-post.ts";
 import { heldOutside } from "./x-passage-highlights.ts";
+import { passageCut } from "./x-passage.ts";
 import type { PassageCut } from "./x-passage.ts";
 
 export function passageReads(db: Database, itemId: number) {
@@ -32,50 +27,22 @@ export function passageReads(db: Database, itemId: number) {
       .select({ id: media.id, key: media.fileKey })
       .from(media)
       .where(and(eq(media.itemId, itemId), isNotNull(media.fileKey))),
-    db
-      .select({ generation: threads.generation, profiles: threads.xAttribution })
-      .from(threads)
-      .where(eq(threads.itemId, itemId)),
-    db
-      .selectDistinct({ author: threadComments.author })
-      .from(threadComments)
-      .where(eq(threadComments.itemId, itemId)),
   ] as const;
 }
 
-export interface StoredPassage {
+interface StoredPassage {
   readonly posts: ReadonlyArray<Readonly<typeof xPosts.$inferSelect>>;
   readonly held: ReadonlyArray<Readonly<HighlightRow>>;
   readonly files: ReadonlyArray<Readonly<{ id: number; key: string | null }>>;
-  readonly headers: ReadonlyArray<Readonly<{ generation: number; profiles: XAttribution | null }>>;
-  readonly commenters: ReadonlyArray<Readonly<{ author: string | null }>>;
+  readonly shown: Readonly<AuthorsShown>;
 }
 
 interface Passage {
   readonly text: string;
+  readonly title: string | null;
+  readonly removed: number;
   readonly writes: ReadonlyArray<BatchItem<"sqlite">>;
   readonly keys: ReadonlyArray<string>;
-}
-
-function attributionWrites(
-  db: Database,
-  itemId: number,
-  headers: StoredPassage["headers"],
-  authors: Readonly<ReadonlySet<string>>,
-) {
-  return headers.flatMap(({ generation, profiles }) => {
-    const entries = Object.entries(profiles ?? {});
-    const kept = entries.filter(([handle]) => authors.has(handle));
-
-    return kept.length === entries.length
-      ? []
-      : [
-          db
-            .update(threads)
-            .set({ xAttribution: kept.length === 0 ? null : Object.fromEntries(kept) })
-            .where(and(eq(threads.itemId, itemId), eq(threads.generation, generation))),
-        ];
-  });
 }
 
 function highlightWrites(
@@ -86,7 +53,11 @@ function highlightWrites(
 ) {
   if (held.length === 0) return [];
 
-  const { kept, projection } = heldOutside(cut.texts, held);
+  const outside = heldOutside(cut, held);
+
+  if (outside === null) return null;
+
+  const { kept, projection } = outside;
   const staying = new Set(kept.map(({ id }) => id));
   const doomed = held.filter(({ id }) => !staying.has(id)).map(({ id }) => id);
 
@@ -115,61 +86,60 @@ function postWrites(db: Database, itemId: number, cut: Readonly<PassageCut>) {
   ];
 }
 
-function remainingAuthors(
-  { posts, commenters }: Readonly<StoredPassage>,
-  cut: Readonly<PassageCut>,
-): ReadonlySet<string> {
-  const removed = new Set(cut.removed);
+function withdrawnPhotos(
+  files: StoredPassage["files"],
+  { before, text }: Readonly<{ before: string; text: string }>,
+) {
+  return files.flatMap(({ id, key }) => {
+    const route = key === null ? null : fileRouteOf(key);
 
-  return new Set(
-    [...posts.filter(({ id }) => !removed.has(id)), ...commenters].flatMap(({ author }) =>
-      author === null ? [] : [author.toLowerCase()],
-    ),
-  );
+    return key === null || route === null || !before.includes(route) || text.includes(route)
+      ? []
+      : [{ id, key }];
+  });
 }
 
 export function passageWrites(
   db: Database,
   itemId: number,
   before: string,
-  cut: Readonly<PassageCut>,
+  gone: Readonly<ReadonlySet<string>>,
   stored: Readonly<StoredPassage>,
-): Passage {
-  const text = cut.texts.at(-1) ?? before;
-  const item = eq(items.id, itemId);
-  const authors = remainingAuthors(stored, cut);
-  const pictures = new Set(
-    stored.headers.flatMap(({ profiles }) =>
-      Object.entries(profiles ?? {}).flatMap(([handle, { picture }]) =>
-        authors.has(handle) || picture === null ? [] : [picture],
-      ),
-    ),
-  );
-  const withdrawn = stored.files.flatMap(({ id, key }) => {
-    const route = key === null ? null : fileRouteOf(key);
-    const gone =
-      route !== null && (pictures.has(route) || (before.includes(route) && !text.includes(route)));
+): Passage | null {
+  const cut = passageCut(before, stored.posts, gone);
+  const marks = cut === null ? null : highlightWrites(db, itemId, stored.held, cut);
 
-    return key === null || !gone ? [] : [{ id, key }];
+  if (cut === null || marks === null) return null;
+
+  const { text } = cut;
+  const root = stored.posts.find(({ role }) => role === "post");
+  const title = root === undefined ? null : postTitle(text, root.author);
+  const item = eq(items.id, itemId);
+  const photos = withdrawnPhotos(stored.files, { before, text });
+  const authors = authorWithdrawal(db, itemId, stored.shown, {
+    ids: new Set(cut.removed),
+    olderThreads: true,
   });
 
   return {
     text,
-    keys: withdrawn.map(({ key }) => key),
+    title,
+    removed: cut.removed.length,
+    keys: [...photos.map(({ key }) => key), ...authors.keys],
     writes: [
       ...postWrites(db, itemId, cut),
-      ...highlightWrites(db, itemId, stored.held, cut),
+      ...marks,
+      ...authors.writes,
       db.delete(media).where(
         and(
           eq(media.itemId, itemId),
           among(
             media.id,
-            withdrawn.map(({ id }) => id),
+            photos.map(({ id }) => id),
           ),
         ),
       ),
-      ...attributionWrites(db, itemId, stored.headers, authors),
-      ...fetchedPartWrites(db, item, { postText: text }),
+      ...fetchedPartWrites(db, item, { title, postText: text }),
     ],
   };
 }

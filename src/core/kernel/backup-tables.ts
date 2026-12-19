@@ -2,7 +2,7 @@ import { OPEN_WORK_FIELDS } from "../contract/open-work.ts";
 import type { BackupTable, Singleton } from "./backup-table-types.ts";
 import { GITHUB_REPO_CELLS, HIGHLIGHT_CELLS, NOTE_CELLS } from "./restore-cell-schemas.ts";
 import { DIGEST_CELLS, SUPPLIED_DIGEST_CELLS } from "./restore-digest-cells.ts";
-import { ITEM_CELLS } from "./restore-item-cells.ts";
+import { ITEM_CELLS, X_AUTHOR_CELLS } from "./restore-item-cells.ts";
 import { ITEM_REWRITES, PROPOSAL_REWRITES } from "./restore-rewrites.ts";
 import { ITEM_RULE, THREAD_RULE, X_POST_RULE } from "./restore-rules.ts";
 
@@ -71,7 +71,6 @@ export const BACKUP_TABLES = {
       "linked_url",
       "post_link",
       "x_api_read",
-      "x_attribution",
     ),
     rule: THREAD_RULE,
   },
@@ -100,10 +99,15 @@ export const BACKUP_TABLES = {
     ...ofItem("item_id", "id", "role", "position", "author", "posted_at", "start", "length"),
     rule: X_POST_RULE,
   },
+  x_authors: {
+    ...ofItem("item_id", "handle", "display_name", "picture_media_id"),
+    cells: X_AUTHOR_CELLS,
+  },
   media: ofItem(
     "id",
     "item_id",
     "kind",
+    "role",
     "source_url",
     "final_url",
     "position",
@@ -194,12 +198,7 @@ export const BACKUP_TABLES = {
       "release",
     ],
   },
-  topics: {
-    scope: "whole-table",
-    columns: ["id", "key", "name"],
-    leftOut: [],
-    mustBeEmpty: true,
-  },
+  topics: { scope: "whole-table", columns: ["id", "key", "name"], leftOut: [], mustBeEmpty: true },
   tags: { scope: "whole-table", columns: ["id", "key", "name"], leftOut: [], mustBeEmpty: true },
   topic_pages: {
     scope: "whole-table",

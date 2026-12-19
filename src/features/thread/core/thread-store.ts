@@ -9,9 +9,10 @@ import type { DigestRule } from "../../../core/kernel/digest-stored.ts";
 import { guardHolds } from "../../../core/kernel/guards.ts";
 import { highlights, items, threadComments, threads, xPosts } from "../../../core/kernel/schema.ts";
 import { headerColumnsOf } from "./stored-thread.ts";
-import type { StoredImages, StoredThread, XThread } from "./stored-thread.ts";
-import { publishedGeneration, readGeneration } from "./thread-generation.ts";
+import type { StoredThread, XThread } from "./stored-thread.ts";
+import { latestGeneration, publishedGeneration, readGeneration } from "./thread-generation.ts";
 import { jsonArrays, rowJson } from "./thread-rows.ts";
+import { authorWrites } from "./x-author-rows.ts";
 import { postWrites } from "./x-post-rows.ts";
 
 function covered(rule: DigestRule): SQL {
@@ -72,16 +73,8 @@ function supersededDeletes(db: Database, owner: Readonly<Owner>) {
   ];
 }
 
-function headerInsert(
-  db: Database,
-  owner: Readonly<Owner>,
-  thread: Readonly<StoredThread>,
-  images: StoredImages,
-) {
-  const { linkedUrl, postLink, archivedAt, attribution, xApiRead } = headerColumnsOf(
-    thread,
-    images,
-  );
+function headerInsert(db: Database, owner: Readonly<Owner>, thread: Readonly<StoredThread>) {
+  const { linkedUrl, postLink, archivedAt, xApiRead } = headerColumnsOf(thread);
 
   return db.insert(threads).select(
     db
@@ -93,9 +86,6 @@ function headerInsert(
         archivedAt: sql<number | null>`${archivedAt}`.as("archived_at"),
         linkedUrl: sql<string | null>`${linkedUrl}`.as("linked_url"),
         postLink: sql<string | null>`${postLink}`.as("post_link"),
-        xAttribution: sql<typeof attribution>`${sql.param(attribution, threads.xAttribution)}`.as(
-          "x_attribution",
-        ),
         xApiRead: sql<boolean>`${xApiRead ? 1 : 0}`.as("x_api_read"),
       })
       .from(sql`(select 1)`)
@@ -135,7 +125,6 @@ const REFRESHED_HEADER = {
     archivedAt: sql`excluded.archived_at`,
     linkedUrl: sql`excluded.linked_url`,
     postLink: sql`excluded.post_link`,
-    xAttribution: sql`excluded.x_attribution`,
     xApiRead: sql`excluded.x_api_read`,
   },
 };
@@ -160,15 +149,16 @@ export function threadWrites(
   db: Database,
   owner: Readonly<Owner>,
   thread: Readonly<StoredThread>,
-  images: StoredImages = [],
 ): ReadonlyArray<BatchItem<"sqlite">> {
   return [
     ...supersededDeletes(db, owner),
-    headerInsert(db, owner, thread, images).onConflictDoUpdate(REFRESHED_HEADER),
+    headerInsert(db, owner, thread).onConflictDoUpdate(REFRESHED_HEADER),
     ...jsonArrays(thread.nodes.map((node) => rowJson(node))).map((json) =>
       commentInsert(db, owner, json).onConflictDoUpdate(REFRESHED_COMMENT),
     ),
-    ...(thread.source === "x" ? postWrites(db, owner.id, thread) : []),
+    ...(thread.source === "x"
+      ? [...postWrites(db, owner.id, thread), ...authorWrites(db, owner.id, thread)]
+      : []),
   ];
 }
 
@@ -197,17 +187,16 @@ export function repliesOf({ nodes, posts }: Readonly<Pick<XThread, "nodes" | "po
 
 type Replies = "all" | "others";
 
-export function repliesFromOthers({ nodes }: Readonly<Pick<StoredThread, "nodes">>): number {
+function repliesFromOthers({ nodes }: Readonly<Pick<StoredThread, "nodes">>): number {
   return nodes.filter((node) => node.kind === "comment" && !node.byAuthor).length;
 }
 
 function storedReplies(itemId: number | Readonly<SQLWrapper>, replies: Replies) {
-  const generation = sql`(select max(newest.generation) from ${threadComments} as newest where newest.item_id = ${itemId} and newest.kind = 'comment')`;
+  const joined = sql`(select count(*) from ${xPosts} as joined where joined.item_id = ${itemId} and joined.role = 'follow-up')`;
+  const commented = sql`(select max(newest.generation) from ${threadComments} as newest where newest.item_id = ${itemId} and newest.kind = 'comment')`;
+  const generation = sql`(case when ${joined} > 0 then (${latestGeneration(itemId)}) else ${commented} end)`;
   const byOthers = replies === "others" ? sql` and kept.by_author = 0` : sql``;
-  const followUps =
-    replies === "all"
-      ? sql`(select count(*) from ${xPosts} as joined where joined.item_id = ${itemId} and joined.role = 'follow-up')`
-      : sql`0`;
+  const followUps = replies === "all" ? joined : sql`0`;
 
   return sql<number>`((select count(*) from ${threadComments} as kept where kept.item_id = ${itemId} and kept.kind = 'comment' and kept.generation = ${generation}${byOthers}) + ${followUps})`;
 }

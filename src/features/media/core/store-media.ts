@@ -1,5 +1,9 @@
 import { isRedditOrXLink, statusIdOf } from "../../../core/contract/links.ts";
-import { isXImageUrl, isXProfileImage } from "../../../core/contract/x-images.ts";
+import {
+  X_AUTHOR_PICTURES_MAX,
+  isXImageUrl,
+  isXProfileImage,
+} from "../../../core/contract/x-images.ts";
 import type { ClaimedIntakeJob, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { offsetAfter, scanMarkdown } from "../../../core/kernel/markdown-images.ts";
 import { prepareMedia } from "./article-images.ts";
@@ -57,10 +61,10 @@ async function storeThreadMedia(
     isXImageUrl(destination),
   );
 
-  const profileImages = (thread.authors ?? []).flatMap((author) =>
-    author.pictureSource === null ? [] : [author.pictureSource],
-  );
-  if (images.length === 0 && profileImages.length === 0) return nothing(fetched);
+  const pictures = (thread.authors ?? [])
+    .flatMap((author) => (author.pictureSource === null ? [] : [author.pictureSource]))
+    .slice(0, X_AUTHOR_PICTURES_MAX);
+  if (images.length === 0 && pictures.length === 0) return nothing(fetched);
 
   const plan = await prepareMedia(
     ports,
@@ -69,7 +73,7 @@ async function storeThreadMedia(
       postText,
       videos: [],
       images,
-      priorityImages: profileImages,
+      pictures,
       url: X_ORIGIN,
       rules: X_PHOTO_RULES,
     },

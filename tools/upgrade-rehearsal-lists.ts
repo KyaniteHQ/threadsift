@@ -123,6 +123,10 @@ const STEP_TWO_FILES: Readonly<Record<string, FileChanges>> = {
     rewrites: ["threads.x_attribution"],
     drops: ["threads.follow_ups", "threads.follow_up_ids"],
   },
+  "0021_x_authors_and_media_role.sql": {
+    drops: ["threads.x_attribution"],
+    restarted: ["media"],
+  },
 };
 
 function ofStepTwo(change: keyof FileChanges): Skips {

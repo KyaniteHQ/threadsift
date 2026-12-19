@@ -1,11 +1,10 @@
-import { enqueueRows } from "../../../core/kernel/job-rows.ts";
+import { authorReads } from "./x-author-withdraw.ts";
 import type { Holding } from "./x-check-state.ts";
 import { withdrawnPost } from "./x-check-withdraw.ts";
 import type { WithdrawPorts } from "./x-check-withdraw.ts";
+import { onceUnmoved, partWithdrawn, storedState } from "./x-part-withdraw.ts";
 import { passageReads, passageWrites } from "./x-passage-writes.ts";
-import { passageCut } from "./x-passage.ts";
-import { onceUnmoved, redigestWrites, storedState, unmoved } from "./x-redigest.ts";
-import { batchedUnlessHeld } from "./x-reply-withdraw.ts";
+import { redigestReads, redigestWrites } from "./x-redigest.ts";
 import type { Withdrawn } from "./x-reply-withdraw.ts";
 import { deletedFilesQuietly } from "./x-withdraw-files.ts";
 
@@ -17,9 +16,11 @@ async function attempted(
   holding: Readonly<Holding>,
 ): Promise<Withdrawn> {
   const { db } = ports;
-  const [[item], posts, held, files, headers, commenters] = await db.batch([
+  const [[item], marked, staying, posts, held, files, authors, authored, replies] = await db.batch([
     storedState(db, itemId),
+    ...redigestReads(db, itemId),
     ...passageReads(db, itemId),
+    ...authorReads(db, itemId),
   ] as const);
   const gone = new Set(
     posts.filter(({ id, role }) => role !== "post" && ids.has(id)).map(({ id }) => id),
@@ -27,36 +28,34 @@ async function attempted(
 
   if (item === undefined || gone.size === 0) return "withdrawn";
 
-  const cut = item.postText === null ? null : passageCut(item.postText, posts, gone);
+  const passage =
+    item.postText === null
+      ? null
+      : passageWrites(db, itemId, item.postText, gone, {
+          posts,
+          held,
+          files,
+          shown: { authors, posts: authored, replies },
+        });
 
-  if (item.postText === null || cut === null) {
-    return withdrawnPost(ports, itemId, "refresh", now, holding);
-  }
+  if (passage === null) return withdrawnPost(ports, itemId, "refresh", now, holding);
 
-  const passage = passageWrites(db, itemId, item.postText, cut, {
-    posts,
-    held,
-    files,
-    headers,
-    commenters,
-  });
-  const redigest = redigestWrites(db, itemId, {
-    generation: item.generation,
-    now,
-    postText: passage.text,
-  });
-  const head = [unmoved(db, itemId, item.revision), ...passage.writes];
-  const written = await batchedUnlessHeld(db, [...head, ...redigest.writes], holding, {
-    removed: cut.removed.length,
-    refreshed: 0,
-  });
+  const part = {
+    revision: item.revision,
+    writes: passage.writes,
+    redigest: redigestWrites(db, itemId, {
+      generation: item.generation,
+      now,
+      comments: { held: marked, staying },
+      fetched: { postText: passage.text, title: passage.title },
+    }),
+    counted: { removed: passage.removed, refreshed: 0 },
+  };
+  const withdrawn = await partWithdrawn(ports, itemId, part, { now, holding });
 
-  if (written === "held") return "held";
+  if (withdrawn === "withdrawn") await deletedFilesQuietly(ports, itemId, passage.keys);
 
-  await enqueueRows(ports, redigest.opened(written.slice(head.length)));
-  await deletedFilesQuietly(ports, itemId, passage.keys);
-
-  return "withdrawn";
+  return withdrawn;
 }
 
 export function withdrawnPassages(
