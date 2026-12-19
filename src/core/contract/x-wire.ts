@@ -64,16 +64,18 @@ const quotedOf = <Quoted extends z.ZodType>(quoted: Quoted) =>
     .max(X_QUOTES_MAX, { error: `more than ${String(X_QUOTES_MAX)} quoted posts` })
     .default([]);
 
+const XUserId = z.string().min(1);
+
 const StoredReply = z.strictObject({
   id: StatusIdSchema,
   parentId: StatusIdSchema,
   author: XHandle,
+  authorId: XUserId.optional(),
   displayName: z.string().optional(),
   profileImageUrl: z.string().optional(),
   text: z.string(),
   postedAt: StoredPostedAt,
   likes: Count,
-  repairedParent: z.boolean().optional(),
   images: PhotoUrls,
 });
 
@@ -82,6 +84,7 @@ export const StoredXThreadSchema = z.strictObject({
   post: z.strictObject({
     id: StatusIdSchema,
     author: XHandle,
+    authorId: XUserId.optional(),
     displayName: z.string().optional(),
     profileImageUrl: z.string().optional(),
     text: z.string(),
@@ -95,18 +98,21 @@ export const StoredXThreadSchema = z.strictObject({
 
 const NO_IDENTITY = { displayName: z.never().optional(), profileImageUrl: z.never().optional() };
 
+const NO_AUTHOR_ID = { authorId: z.never().optional() };
+
 const WireQuoted = StoredQuoted.extend({ ...NO_IDENTITY, postedAt: WirePostedAt });
 
 const WireReply = StoredReply.extend({
   ...NO_IDENTITY,
+  ...NO_AUTHOR_ID,
   postedAt: WirePostedAt,
-  repairedParent: z.never().optional(),
 });
 
 export const XBotThreadSchema = StoredXThreadSchema.extend({
   leftOut: z.never().optional(),
   post: StoredXThreadSchema.shape.post.extend({
     ...NO_IDENTITY,
+    ...NO_AUTHOR_ID,
     postedAt: WirePostedAt,
     quoted: quotedOf(WireQuoted),
   }),

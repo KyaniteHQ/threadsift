@@ -93,6 +93,7 @@ export const BACKUP_TABLES = {
       "score",
       "posted_at",
       "eligible",
+      "by_author",
       "kept",
     ],
     leftOut: [],

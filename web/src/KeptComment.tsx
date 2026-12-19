@@ -89,8 +89,7 @@ function CommentText({ comment }: Readonly<{ comment: Comment }>) {
 export function KeptComment({
   comment,
   source,
-  op,
-}: Readonly<{ comment: Comment; source: Item["source"]; op: boolean }>) {
+}: Readonly<{ comment: Comment; source: Item["source"] }>) {
   const measure = measureLabel(comment);
 
   return (
@@ -103,12 +102,12 @@ export function KeptComment({
           postedAt={comment.postedAt}
         />
       ) : null}
-      {(source !== "x" || op || measure !== null) && (
+      {(source !== "x" || comment.byAuthor || measure !== null) && (
         <p className="cm-head">
           {source === "x" ? null : (
             <span className="cm-author">{handleOf(source, comment.author)}</span>
           )}
-          {op ? <span className="op">{OP_LABEL}</span> : null}
+          {comment.byAuthor ? <span className="op">{OP_LABEL}</span> : null}
           <span>{measure ?? ""}</span>
         </p>
       )}

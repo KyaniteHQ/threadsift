@@ -14,6 +14,7 @@ The Drizzle schema lists every column, index and constraint. This page holds wha
 - `threads.x_api_read` marks a thread the X API reader stored, and no Provider check reads it. The Export keeps it as the origin of the thread, so a hold that returns can name these Items without a backfill.
 - `linked_url`, `post_link` and `archived_at` describe a Reddit link post and its archive fill, and `x_api_read` an X API read. The CHECKs `threads_reddit_columns` and `threads_x_columns` refuse each in the other Source, and a Restore applies the same rule (`THREAD_RULE`) before it writes.
 - `thread_comments.score` holds a Reddit comment's points or an X reply's likes, and the row's `source` says which. The comment node of the Item answer names the count `points` or `likes`, so a reader of the answer never has to ask the Item's Source.
+- `thread_comments.by_author` says that the comment's author wrote the post the thread belongs to. The reader of a thread decides it once, when the comment is stored: by X's author id when the post and the comment both carry one (only the X API reader receives it), otherwise by the handle without case. Everything that asks the question reads that decision or applies the same rule (`isByAuthor`): the OP mark of the Reader, the count of replies of other people, and the cut of an X read. A later change of handle therefore never moves a stored comment between the author and other people. The Export keeps the column.
 
 ### Settings and integrations
 

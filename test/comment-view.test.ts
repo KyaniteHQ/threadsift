@@ -203,8 +203,8 @@ describe("the Reader shows the comments that pass the script's first step until 
     });
   });
 
-  it("counts a Reddit comment in points and an X reply in likes", async () => {
-    const reddit = await paste("count1", { content: threadOf("count1") });
+  it("counts a Reddit comment in points and an X reply in likes, and marks a comment of the post's author in either letter case", async () => {
+    const reddit = await paste("count1", { content: threadOf("count1", { author: "FIRST" }) });
     const { saved, itemIdOf } = xClient(instance);
 
     await saved({
@@ -217,18 +217,20 @@ describe("the Reader shows the comments that pass the script's first step until 
       (await instance.detail(id)).comments.nodes.flatMap((node) => {
         if (node.kind !== "comment") return [];
 
-        return "likes" in node ? [["likes", node.likes]] : [["points", node.points]];
+        return "likes" in node
+          ? [["likes", node.likes, node.byAuthor]]
+          : [["points", node.points, node.byAuthor]];
       });
 
     assert.deepEqual(await counts(reddit), [
-      ["points", 3],
-      ["points", 3],
-      ["points", 3],
+      ["points", 3, true],
+      ["points", 3, false],
+      ["points", 3, false],
     ]);
     assert.deepEqual(await counts(x), [
-      ["likes", 12],
-      ["likes", null],
-      ["likes", 0],
+      ["likes", 12, false],
+      ["likes", null, true],
+      ["likes", 0, false],
     ]);
   });
 

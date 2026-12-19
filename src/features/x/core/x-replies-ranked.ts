@@ -11,8 +11,9 @@ import type {
   XThreadValue,
 } from "../../../core/contract/x-wire.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { isByAuthor } from "../../thread/core/thread-parse.ts";
 import { storedReplyCount } from "../../thread/core/thread-store.ts";
-import { authorPartsOf, sameHandle } from "./x-author-thread.ts";
+import { authorPartsOf } from "./x-author-thread.ts";
 import { hasPossibleParent, order } from "./x-reply-order.ts";
 import { parseXThreadValue, storedXThread } from "./x-thread.ts";
 
@@ -115,10 +116,10 @@ function keptIds(
   const possible = thread.replies.filter((reply) => hasPossibleParent(reply, thread.post.id));
   const candidates = possible.filter((reply) => !partIds.has(reply.id) && hasText(reply));
   const ranked = candidates
-    .filter(({ author }) => !sameHandle(author, thread.post.author))
+    .filter((reply) => !isByAuthor(thread.post, reply))
     .toSorted(moreImportant);
   const answers = candidates
-    .filter(({ author }) => sameHandle(author, thread.post.author))
+    .filter((reply) => isByAuthor(thread.post, reply))
     .toSorted((first, second) => order(BigInt(first.id), BigInt(second.id)));
 
   const rankedIds = ranked.map(({ id }) => id);
@@ -182,8 +183,8 @@ export async function readApiThread(
   if (parsed.kind === "refused") return parsed;
 
   const [all, others] = await Promise.all([
-    storedReplyCount(db, itemId),
-    storedReplyCount(db, itemId, thread.post.author),
+    storedReplyCount(db, itemId, "all"),
+    storedReplyCount(db, itemId, "others"),
   ]);
 
   return { kind: "thread", thread: rankedThread(thread, { all, others }, keptComments) };

@@ -12,6 +12,7 @@ const Reply = {
   kind: z.literal("comment"),
   ...Place,
   author: z.string().nullable(),
+  byAuthor: z.boolean(),
   body: z.string(),
   postedAt: z.number().int().nullable(),
 };

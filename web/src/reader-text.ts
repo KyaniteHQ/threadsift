@@ -284,8 +284,4 @@ export function measureLabel(comment: Readonly<Extract<CommentNode, { kind: "com
   return comment.points === null ? null : plural(comment.points, SCORE_ONE, SCORE_MANY);
 }
 
-export function isSameHandle(first: string | null, second: string | null): boolean {
-  return first !== null && second !== null && first.toLowerCase() === second.toLowerCase();
-}
-
 export const EXPAND_READER = "Open in full-page reader";

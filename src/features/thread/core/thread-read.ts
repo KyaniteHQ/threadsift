@@ -52,6 +52,7 @@ function threadRows(db: Database, itemId: number, rule: DigestRule) {
       kept: sql<boolean>`${keptByDigest(rule)}`.mapWith(Boolean),
       readable: sql<boolean>`${readable}`.mapWith(Boolean),
       author: sql<string | null>`case when ${readable} then ${threadComments.author} end`,
+      byAuthor: sql<boolean>`(${readable} and ${threadComments.byAuthor} = 1)`.mapWith(Boolean),
       body: sql<string | null>`case when ${readable} then ${threadComments.body} end`,
       score: sql<number | null>`case when ${readable} then ${threadComments.score} end`,
       postedAt: sql<number | null>`case when ${readable} then ${threadComments.postedAt} end`,

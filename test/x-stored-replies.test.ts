@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 
 import { guardHolds } from "../src/core/kernel/guards.ts";
+import { isByAuthor } from "../src/features/thread/core/thread-parse.ts";
 import type { ThreadNode } from "../src/features/thread/core/thread-rows.ts";
 import {
   fewerXRepliesThanStored,
@@ -14,7 +15,10 @@ import { threadBy } from "./x-verify-stored-fixtures.ts";
 
 const SAVED = "1000000000000000101";
 
-const commentsBy = (authors: ReadonlyArray<string>): ReadonlyArray<ThreadNode> =>
+const commentsBy = (
+  authors: ReadonlyArray<string>,
+  postAuthor: string,
+): ReadonlyArray<ThreadNode> =>
   authors.map((author, position) => ({
     id: String(1_000_000_000_000_000_201n + BigInt(position)),
     parentId: null,
@@ -26,6 +30,7 @@ const commentsBy = (authors: ReadonlyArray<string>): ReadonlyArray<ThreadNode> =
     score: null,
     postedAt: null,
     eligible: true,
+    byAuthor: isByAuthor({ author: postAuthor }, { author }),
   }));
 
 describe("a read is compared with the saved replies by the author of each", () => {
@@ -48,15 +53,14 @@ describe("a read is compared with the saved replies by the author of each", () =
 
   const refused = (authors: ReadonlyArray<string>, author: string) =>
     fewerXRepliesThanStored(instance.core.db, itemId, {
-      nodes: commentsBy(authors),
-      author,
+      nodes: commentsBy(authors, author),
       followUps: 0,
     });
 
   const published = (authors: ReadonlyArray<string>, author: string) =>
     guardHolds(
       instance.core.db,
-      holdsAtLeastStoredXReplies(itemId, { nodes: commentsBy(authors), author, followUps: 0 }),
+      holdsAtLeastStoredXReplies(itemId, { nodes: commentsBy(authors, author), followUps: 0 }),
     );
 
   it("takes the saved answers of the author for the author's when the author changed their handle", async () => {
