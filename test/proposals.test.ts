@@ -8,7 +8,8 @@ import { ProposalPageSchema } from "../src/core/contract/proposal-contract.ts";
 import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
 import { mergesOf } from "./lost-highlight-fixtures.ts";
-import { seedProposal } from "./proposal-seed.ts";
+import { seedDeclined, seedProposal } from "./proposal-seed.ts";
+import type { SeedState } from "./proposal-seed.ts";
 import { proposeTopics } from "./topic-accept-fixtures.ts";
 
 const TagSchema = z.object({ id: z.number(), name: z.string() });
@@ -26,8 +27,8 @@ function tagIds(instance: Instance): ReadonlyMap<string, number> {
 function seedMerge(
   instance: Instance,
   [from, into]: readonly [number, number],
-  state: string,
-  reason: string | null,
+  state: SeedState,
+  reason: string,
 ): void {
   seedProposal(instance, "tag-merge", { fromTagId: from, intoTagId: into }, { reason, state });
 }
@@ -78,7 +79,7 @@ describe("the Proposals routes", () => {
   it("lists open rows newest first with live Item counts and none that are decided", async () => {
     seedMerge(instance, [id("ml"), id("machine learning")], "open", "Short form of the name.");
     seedMerge(instance, [id("llms"), id("llm")], "open", "Plural of the same word.");
-    seedMerge(instance, [id("llm"), id("ml")], "declined", null);
+    seedDeclined(instance, "tag-merge", [id("llm"), id("ml")]);
     seedMerge(instance, [id("llms"), id("ml")], "rejected", "Not the same.");
 
     const page = await instance.read("GET", "/api/proposals", ProposalPageSchema);
@@ -154,7 +155,7 @@ describe("the Proposals routes", () => {
 
     assert.deepEqual([agent.status, signedOut.status], [403, 401]);
     assert.equal((await instance.send("POST", "/api/proposals/999999/reject")).status, 404);
-    assert.deepEqual(states(instance), ["open", "open", "declined", "rejected"]);
+    assert.deepEqual(states(instance), ["open", "open", "rejected"]);
   });
 
   it("rejects each open merge once, answers 409 not-open after, and lists neither decided row", async () => {
@@ -173,7 +174,7 @@ describe("the Proposals routes", () => {
 
     await rejectOnce(topic);
     await rejectOnce(tag.id);
-    assert.deepEqual(states(instance), ["open", "rejected", "declined", "rejected", "rejected"]);
+    assert.deepEqual(states(instance), ["open", "rejected", "rejected", "rejected"]);
 
     const page = await instance.read("GET", "/api/proposals", ProposalPageSchema);
 

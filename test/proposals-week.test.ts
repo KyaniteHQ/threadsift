@@ -6,7 +6,7 @@ import { z } from "zod";
 import { WEEK_MS } from "../src/core/contract/time-units.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { paste, saveProvider, until } from "./library-fixtures.ts";
-import { seedProposal } from "./proposal-seed.ts";
+import { seedDeclined, seedProposal } from "./proposal-seed.ts";
 import {
   jobsOf,
   claims,
@@ -216,16 +216,13 @@ describe("the run sends no pair that already has a row, whichever way round the 
       return found.id;
     };
 
-    const seedDecided = (from: string, into: string, reason: string | null, state: string) =>
-      seedProposal(
-        instance,
-        "tag-merge",
-        { fromTagId: tagId(from), intoTagId: tagId(into) },
-        { reason, state },
-      );
-
-    seedDecided("llms", "llm", "The same concept.", "rejected");
-    seedDecided("machine learning", "machine-learning", null, "declined");
+    seedProposal(
+      instance,
+      "tag-merge",
+      { fromTagId: tagId("llms"), intoTagId: tagId("llm") },
+      { reason: "The same concept.", state: "rejected" },
+    );
+    seedDeclined(instance, "tag-merge", [tagId("machine learning"), tagId("machine-learning")]);
     await instance.tick();
 
     const [task] = await until(

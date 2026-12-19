@@ -40,11 +40,14 @@ function usedSubjects(db: Database, kind: MergeKind): Promise<ReadonlyArray<Name
 }
 
 async function knownPairs(db: Database, kind: MergeKind): Promise<ReadonlySet<string>> {
-  const spec = MERGE[kind];
+  const { subject, from, into, declined } = MERGE[kind];
 
-  const rows = await db.select({ from: spec.from, into: spec.into }).from(spec.subject);
+  const [proposed, refused] = await db.batch([
+    db.select({ low: from, high: into }).from(subject),
+    db.select({ low: declined.lowId, high: declined.highId }).from(declined),
+  ]);
 
-  return new Set(rows.map(({ from, into }) => pairKey(from, into)));
+  return new Set([...proposed, ...refused].map(({ low, high }) => pairKey(low, high)));
 }
 
 function proposalsJson(pairs: ReadonlyArray<Readonly<SentPair>>): string {

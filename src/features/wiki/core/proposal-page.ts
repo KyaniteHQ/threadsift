@@ -5,7 +5,7 @@ import { WEEKLY_TASK } from "../../../core/contract/proposal-contract.ts";
 import type { ProposalState } from "../../../core/contract/proposal-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
-import { hasSubject, proposals, scheduledRuns } from "../../../core/kernel/schema.ts";
+import { proposalExists, proposals, scheduledRuns } from "../../../core/kernel/schema.ts";
 import { PROPOSAL } from "./proposal-kinds.ts";
 
 export async function readProposalPage(db: Database, cursor: number | null) {
@@ -47,7 +47,7 @@ export async function readProposalState(
   const [row] = await db
     .select({ state: proposals.state })
     .from(proposals)
-    .where(and(eq(proposals.id, id), hasSubject()));
+    .where(and(eq(proposals.id, id), proposalExists()));
 
   return row?.state;
 }

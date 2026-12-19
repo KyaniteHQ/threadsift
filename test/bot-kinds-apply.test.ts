@@ -3,7 +3,14 @@ import { after, before, describe, it } from "node:test";
 
 import { executeClaimed } from "../src/core/compose/jobs.ts";
 import { ModelDigestSchema } from "../src/core/contract/digest-schema.ts";
-import { DIGEST_ANSWER, KIND_CASES, caseOf } from "./bot-kinds-cases.ts";
+import {
+  DIGEST_ANSWER,
+  KIND_CASES,
+  MERGE_RUNS,
+  caseOf,
+  declinedPairs,
+  pairsSent,
+} from "./bot-kinds-cases.ts";
 import { answeredAs, botInstance, openJobOf } from "./bot-kinds-fixtures.ts";
 import { jobRow, libraryDump, taskRow, topicPage } from "./bot-task-rows.ts";
 import { seedDigested } from "./disagreement-fixtures.ts";
@@ -91,6 +98,30 @@ describe("an empty answer to a weekly run applies and completes the task", () =>
           ],
           ["done", "done", 0],
         );
+      } finally {
+        await instance.close();
+      }
+    });
+  }
+});
+
+describe("an empty answer to a weekly merge run keeps each pair it sent as a declined pair", () => {
+  for (const [kind, merge] of MERGE_RUNS) {
+    it(kind, async () => {
+      const instance = await botInstance();
+
+      try {
+        const kindCase = caseOf(kind);
+        const owner = await kindCase.library(instance);
+        const job = await openJobOf(instance, { kind, itemId: owner });
+        const sent = await answeredAs(instance, { kindCase, job, empty: true });
+
+        await executeClaimed(instance.core, sent.job);
+
+        const pairs = pairsSent(sent.context);
+
+        assert.ok(pairs.length > 0);
+        assert.deepEqual(declinedPairs(instance, merge), pairs);
       } finally {
         await instance.close();
       }

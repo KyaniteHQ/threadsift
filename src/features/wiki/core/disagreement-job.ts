@@ -50,7 +50,6 @@ function storedPairs(db: Database, sent: Sent, result: Readonly<DisagreementsRes
   const into = storedField("into");
 
   return insertedProposals(db, "items-disagree", Date.now(), {
-    state: sql`'open'`,
     reason: storedField("reason"),
     subjects: {
       fromItemId: from,

@@ -16,7 +16,7 @@ import {
 } from "../../../core/kernel/schema.ts";
 import type { RestoreRow } from "../../../core/kernel/schema.ts";
 import type { Manifest } from "../../export/core/export-format.ts";
-import { restoredOverviews } from "../../wiki/core/topic-departure.ts";
+import { restoredWiki } from "../../wiki/core/wiki-restored.ts";
 import { EMBEDDED_JOB_ID } from "./named-files.ts";
 import { tableSpec } from "./restore-registry.ts";
 import type { Release } from "./restore-source.ts";
@@ -91,7 +91,7 @@ export function finishUnit(
       .update(restoreRuns)
       .set({ restored: tallied("restored", [[QUEUED_DIGESTS, sql`changes()`]]) })
       .where(eq(restoreRuns.id, run.id)),
-    restoredOverviews(db),
+    ...restoredWiki(db),
   ];
 
   return endedUnit(

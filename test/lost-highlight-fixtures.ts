@@ -147,7 +147,15 @@ export async function listedIds(instance: Instance, kind: Proposal["kind"] | "al
 export const readPage = (instance: Instance, query = ""): Promise<ProposalPage> =>
   instance.read("GET", `/api/proposals${query}`, ProposalPageSchema);
 
-const StateRowSchema = z.object({ id: z.number(), kind: z.string(), state: z.string() });
+const StateRowSchema = z.object({
+  id: z.number(),
+  kind: z.string(),
+  state: z.string(),
+  reason: z.string().nullable(),
+});
 
 export const proposalRows = (instance: Instance) =>
-  instance.database.rows(StateRowSchema, "select id, kind, state from proposals order by id");
+  instance.database.rows(
+    StateRowSchema,
+    "select id, kind, state, reason from proposals order by id",
+  );

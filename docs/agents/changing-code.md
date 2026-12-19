@@ -33,7 +33,7 @@ The app is one core with ports, and each install target supplies an adapter per 
 - **A cleanup in a `catch` or a `finally` never replaces the error.** Run it through `bestEffort`, `readOrAssume` or `withCleanup`, as `recordingFailure` shows. [Lint and format](../architecture/lint-and-format.md) says what `threadsift/no-await-before-rethrow` misses.
 - **Every call that waits for something outside names its deadline.** Derive it from the constant of the side that sets the wait, because a deadline shorter than the longest legitimate wait fails a request that would have landed. When it runs out, the screen reads the state from the Instance again.
 - **A write the screen may repeat accepts the answer of its own first try.** The screen cannot know that a timed-out first call did not land: a delete accepts 404 and a create reads the list again. A Note save instead shows the revision conflict panel after a lost answer. See `revokeToken` and `noteReducer`.
-- **The database refuses a column that means something in one state only.** A CHECK refuses the column in every other state, as `proposals_accepting_check` does.
+- **The database refuses a column that means something in one state only.** A CHECK refuses the column in every other state, as `x_checks_failed` does. Columns that only a running piece of work needs go in a table of their own, as `merge_runs` holds the place of a merge that is being applied.
 - **Outside data is parsed with Zod where it enters.**
 
 ## Interface text

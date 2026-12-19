@@ -1,13 +1,13 @@
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, isNotNull, or, sql } from "drizzle-orm";
 
-import type { MergeKind } from "../../../core/contract/proposal-contract.ts";
+import type { ListedState, MergeKind } from "../../../core/contract/proposal-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { ShownLibrary } from "../../../core/kernel/library-identity.ts";
-import { proposals } from "../../../core/kernel/schema.ts";
+import { mergeRuns, proposals } from "../../../core/kernel/schema.ts";
 import { acceptMerge } from "./merge-accept.ts";
 import { MERGE, mergeSide } from "./merge-kinds.ts";
 import type { MergeKindSpec } from "./merge-unit.ts";
-import { HEAD_COLUMNS, PAGE_ROWS, listedAfter } from "./proposal-rows.ts";
+import { HEAD_COLUMNS, PAGE_ROWS, pageAfter } from "./proposal-rows.ts";
 import { modelCheck } from "./weekly-check.ts";
 
 function mergePage(kind: MergeKind, db: Database, cursor: number | null) {
@@ -18,6 +18,11 @@ function mergePage(kind: MergeKind, db: Database, cursor: number | null) {
   return db
     .select({
       ...HEAD_COLUMNS,
+      state:
+        sql<ListedState>`case when ${mergeRuns.proposalId} is null then 'open' else 'applying' end`.as(
+          "state",
+        ),
+      failedRuns: sql<number>`coalesce(${mergeRuns.failedRuns}, 0)`.as("failed_runs"),
       fromId: from.id,
       fromName: from.name,
       fromItems: from.items,
@@ -27,7 +32,10 @@ function mergePage(kind: MergeKind, db: Database, cursor: number | null) {
     })
     .from(proposals)
     .innerJoin(spec.subject, eq(spec.subject.proposalId, proposals.id))
-    .where(listedAfter(kind, cursor))
+    .leftJoin(mergeRuns, eq(mergeRuns.proposalId, proposals.id))
+    .where(
+      pageAfter(kind, cursor, or(eq(proposals.state, "open"), isNotNull(mergeRuns.proposalId))),
+    )
     .orderBy(desc(proposals.id))
     .limit(PAGE_ROWS);
 }

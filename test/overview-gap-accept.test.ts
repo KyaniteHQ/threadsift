@@ -43,7 +43,7 @@ describe("Accept of an overview-gap row", () => {
 
   after(() => instance.close());
 
-  it("starts one run for the Topic, deletes the row, and the run reaches no model and its task fails as unreachable", async () => {
+  it("starts one run for the Topic, keeps the Proposal as accepted, and the run reaches no model and its task fails as unreachable", async () => {
     const [first] = made["Started"] ?? [];
 
     assert.ok(first !== undefined);
@@ -58,7 +58,13 @@ describe("Accept of an overview-gap row", () => {
     assert.deepEqual([answer.status, answer.body], [200, JSON.stringify({ state: "done" })]);
     assert.deepEqual(jobTopics(instance), ["Started"]);
     assert.deepEqual(gapRows(instance), []);
-    assert.equal((await accept(instance, id)).status, 404);
+    assert.deepEqual(proposalRows(instance), [
+      { id, kind: "overview-gap", state: "accepted", reason: null },
+    ]);
+
+    const again = await accept(instance, id);
+
+    assert.deepEqual([again.status, again.body], [409, body("not-open")]);
 
     const [task] = await until(
       "a topic_overview task has settled",
@@ -167,7 +173,7 @@ describe("Reject of an overview-gap row", () => {
 
     assert.deepEqual(
       proposalRows(instance).filter(({ kind }) => kind === "overview-gap"),
-      [{ id, kind: "overview-gap", state: "rejected" }],
+      [{ id, kind: "overview-gap", state: "rejected", reason: null }],
     );
   });
 });

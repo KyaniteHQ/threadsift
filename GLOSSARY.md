@@ -109,8 +109,12 @@ One line of the Log: an `ingest` (an Item's first Digest), a `digest` (a later o
 _Avoid_: Event, Audit record
 
 **Proposal**:
-A change the agent suggests on the weekly Proposals page: merging two Tags, merging two Topics, removing a Highlight that is no longer found, writing again the overview of a Topic that leaves Items out, or two Items of one Topic whose Summaries disagree. The owner accepts or rejects a Proposal of every kind.
+A change the agent suggests on the weekly Proposals page: merging two Tags, merging two Topics, removing a Highlight that is no longer found, writing again the overview of a Topic that leaves Items out, or two Items of one Topic whose Summaries disagree. The owner accepts or rejects a Proposal of every kind, and the Instance keeps a decided Proposal as accepted or rejected.
 _Avoid_: Suggestion, lint, fix
+
+**Declined pair**:
+Two Tags, or two Topics, that a weekly check sent to the agent and the agent did not judge to be the same. The Instance keeps the pair so that no later check sends it again. It is no Proposal, and the owner never sees it.
+_Avoid_: Declined Proposal, rejected pair, verdict
 
 **Proposals page**:
 The page, at `/proposals`, that lists the open Proposals of the weekly check and the one being applied, each with the agent's reason, and lets the owner accept or reject each.

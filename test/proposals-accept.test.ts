@@ -9,7 +9,7 @@ import { ProposalPageSchema } from "../src/core/contract/proposal-contract.ts";
 import { accept, mergeLines, propose, tagId, tagNames, tagsOfItem } from "./accept-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
-import { removeProposals } from "./proposal-seed.ts";
+import { headsOf, removeProposals } from "./proposal-seed.ts";
 
 const PinSchema = z.object({
   from_key: z.string(),
@@ -30,6 +30,7 @@ describe("Accept merges a Tag into another and a Pin keeps it merged", () => {
   let one: number;
   let two: number;
   let three: number;
+  let merged: number;
 
   before(async () => {
     instance = await Instance.start();
@@ -64,9 +65,9 @@ describe("Accept merges a Tag into another and a Pin keeps it merged", () => {
     removeProposals(instance);
   });
 
-  it("answers not-open for a decided row and merge-busy while another merge runs, and lists accepting rows", async () => {
+  it("answers not-open for a decided row and merge-busy while another merge runs, and lists the row being applied", async () => {
     const rejected = propose(instance, ["ml", "ai"], "rejected");
-    const busy = propose(instance, ["ai", "machine learning"], "accepting");
+    const busy = propose(instance, ["ai", "machine learning"], "applying");
     const open = propose(instance, ["ml", "machine learning"]);
 
     const first = await accept(instance, rejected);
@@ -79,7 +80,7 @@ describe("Accept merges a Tag into another and a Pin keeps it merged", () => {
       page.proposals.map(({ id, state }) => [id, state]),
       [
         [open, "open"],
-        [busy, "accepting"],
+        [busy, "applying"],
       ],
     );
     removeProposals(instance);
@@ -90,6 +91,8 @@ describe("Accept merges a Tag into another and a Pin keeps it merged", () => {
     const earlier = instance.database.catalogVersion();
 
     const answer = await accept(instance, id);
+
+    merged = id;
 
     assert.deepEqual([answer.status, JSON.parse(answer.body)], [200, { state: "done" }]);
     assert.deepEqual(tagNames(instance), ["machine learning", "ai"]);
@@ -104,12 +107,21 @@ describe("Accept merges a Tag into another and a Pin keeps it merged", () => {
     );
     assert.equal(instance.database.catalogVersion(), earlier + 1);
     assert.deepEqual(await mergeLines(instance), ["ml into machine learning | 2 Items"]);
-    assert.equal(instance.database.count("select count(*) as n from proposals"), 0);
+    assert.deepEqual(headsOf(instance), [[id, "accepted"]]);
+    assert.equal(instance.database.count("select count(*) as n from merge_runs"), 0);
 
     assert.deepEqual(
       instance.database.rows(PinSchema, "select from_key, from_name, into_tag_id from pins"),
       [{ from_key: "ml", from_name: "ml", into_tag_id: tagId(instance, "machine learning") }],
     );
+  });
+
+  it("answers accepted on the state read after the merge ran, and not-open to a second Accept", async () => {
+    const state = await instance.send("GET", `/api/proposals/${String(merged)}`);
+    const again = await accept(instance, merged);
+
+    assert.deepEqual([state.status, JSON.parse(state.body)], [200, { state: "accepted" }]);
+    assert.deepEqual([again.status, JSON.parse(again.body)], [409, { error: "not-open" }]);
   });
 
   it("finds the Items by the surviving name and none by the merged-away name", async () => {

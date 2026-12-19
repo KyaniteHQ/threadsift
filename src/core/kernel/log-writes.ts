@@ -7,7 +7,7 @@ import type { LogAction, FieldOf, LOG } from "../contract/log-actions.ts";
 import type { LogEntry } from "../contract/log-contract.ts";
 import type { Database } from "./database.ts";
 import { hasDigest } from "./digest-stored.ts";
-import { digests, logEntries, proposals, topics } from "./schema.ts";
+import { digests, logEntries, mergeRuns, topics } from "./schema.ts";
 import { STALE } from "./vault-stale.ts";
 
 interface Leaves {
@@ -136,8 +136,8 @@ export function loggedMerge(
   return appended(
     db,
     action,
-    { from: proposals, where: sql`${proposals.id} = ${proposalId} and ${when}` },
-    { from: mergedFrom, into: mergedInto, items: sql`coalesce(${proposals.moved}, 0)` },
+    { from: mergeRuns, where: sql`${mergeRuns.proposalId} = ${proposalId} and ${when}` },
+    { from: mergedFrom, into: mergedInto, items: mergeRuns.moved },
   );
 }
 

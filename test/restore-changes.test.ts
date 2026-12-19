@@ -3,10 +3,12 @@ import { after, before, describe, it } from "node:test";
 
 import { z } from "zod";
 
+import { propose, tagId } from "./accept-fixtures.ts";
 import { exportedZip, savedLibrary } from "./export-restore-fixtures.ts";
 import type { SavedLibrary } from "./export-restore-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { openDigestJobs, paste, saveProvider, until } from "./library-fixtures.ts";
+import { declinedPairs, headsOf, seedDeclined } from "./proposal-seed.ts";
 import { restoreLibrary, restoredDone, startedRestore } from "./restore-fixtures.ts";
 import { entriesOf, recordLines, withChangeLines, zipOf } from "./zip-fixtures.ts";
 import type { Entries } from "./zip-fixtures.ts";
@@ -94,5 +96,30 @@ describe("a Restore does not run again the work an Export cut short", () => {
 
     assert.equal((await into.detail(id)).digestFailure, "interrupted");
     assert.equal(openDigestJobs(into, id), 0);
+  });
+
+  it("brings back a merge that was being applied when the Export read it as open with no run, and keeps a declined pair", async (t) => {
+    const from = await Instance.start();
+    const into = await Instance.start({ secretKey: SECRET_KEY });
+
+    t.after(async () => {
+      await from.close();
+      await into.close();
+    });
+    await from.setUp();
+    await into.setUp();
+    await paste(from, "tagged", { title: "Tagged", tags: ["ml", "machine learning", "ai"] });
+
+    const id = propose(from, ["ml", "machine learning"], "applying");
+    const declined = [tagId(from, "ml"), tagId(from, "ai")] as const;
+
+    seedDeclined(from, "tag-merge", declined);
+    await restoreLibrary({ from, into });
+
+    assert.deepEqual(headsOf(from), [[id, "accepted"]]);
+    assert.deepEqual(headsOf(into), [[id, "open"]]);
+    assert.equal(into.database.rowCount("tag_merge_proposals", "proposal_id = ?", id), 1);
+    assert.equal(into.database.rowCount("merge_runs"), 0);
+    assert.deepEqual(declinedPairs(into, "tag-merge"), [declined.toSorted((a, b) => a - b)]);
   });
 });

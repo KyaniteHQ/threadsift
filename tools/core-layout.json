@@ -71,7 +71,7 @@
       "admission.ts",
       "fetch-content.ts",
       "highlight-publish.ts",
-      "highlights.ts",
+      "highlight-removal.ts",
       "item-detail.ts",
       "item-files.ts",
       "item-filters.ts",
@@ -102,7 +102,8 @@
       "topic-index.ts",
       "topic-lookup.ts",
       "topic-overview-job.ts",
-      "topic-overview-kind.ts"
+      "topic-overview-kind.ts",
+      "wiki-restored.ts"
     ],
     "github": [
       "github-api-wire.ts",

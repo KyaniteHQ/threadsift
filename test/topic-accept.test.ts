@@ -40,12 +40,12 @@ describe("only one Topic or Tag merge can run at a time", () => {
       await instance.setUp();
       await paste(instance, "alpha", { title: "Alpha", topic: "Alpha", tags: ["Alpha", "Gamma"] });
       await pasteTopics(instance, { Beta: ["beta"], Gamma: ["gamma"] });
-      propose(instance, ["Alpha", "Gamma"], "accepting");
+      propose(instance, ["Alpha", "Gamma"], "applying");
       const topic = proposeTopics(instance, ["Alpha", "Gamma"]);
 
       assert.deepEqual(await answerOf(instance, topic), [409, { error: "merge-busy" }]);
       removeProposals(instance);
-      proposeTopics(instance, ["Alpha", "Beta"], "accepting");
+      proposeTopics(instance, ["Alpha", "Beta"], "applying");
       const tag = propose(instance, ["Alpha", "Gamma"]);
 
       assert.deepEqual(await answerOf(instance, tag), [409, { error: "merge-busy" }]);
@@ -136,12 +136,18 @@ describe("Accept of a Topic row moves everything the Topic owns in one batch", (
     assert.deepEqual(await topicMergeLines(instance), ["ML into Machine learning | 2 Items"]);
   });
 
-  it("removes every other row that named the merged-away Topic and keeps the rest", () => {
+  it("removes every other row that named the merged-away Topic, keeps the rest and keeps the accepted one", () => {
     assert.deepEqual(
       instance.database
-        .rows(z.object({ reason: z.string() }), "select reason from proposals order by id")
-        .map(({ reason }) => reason),
-      ["Kept."],
+        .rows(
+          z.object({ reason: z.string(), state: z.string() }),
+          "select reason, state from proposals order by id",
+        )
+        .map(({ reason, state }) => [reason, state]),
+      [
+        ["Kept.", "open"],
+        ["Same subject.", "accepted"],
+      ],
     );
   });
 });

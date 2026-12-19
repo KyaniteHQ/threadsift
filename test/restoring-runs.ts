@@ -94,10 +94,7 @@ export async function heldMerge() {
 
       return {
         moved: instance.database.rowCount("item_tags", "tag_id = 92"),
-        open: instance.database.rowCount(
-          "proposals",
-          "state = 'accepting' and failed_runs is null and unit_revision = 1",
-        ),
+        open: instance.database.rowCount("merge_runs", "failed_runs = 0 and revision = 1"),
         merged: await mergeLines(instance),
       };
     });

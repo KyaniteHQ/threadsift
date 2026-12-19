@@ -13,8 +13,9 @@ import {
   items,
   proposals,
 } from "../../../core/kernel/schema.ts";
-import { removalWrites } from "../../item/core/highlights.ts";
+import { removalWrites } from "../../item/core/highlight-removal.ts";
 import type { ProposalKindSpec } from "./proposal-kind.ts";
+import { proposalAccepted } from "./proposal-lifecycle.ts";
 import { HEAD_COLUMNS, PAGE_ROWS, listedAfter } from "./proposal-rows.ts";
 import { plainCheck } from "./weekly-check.ts";
 import type { PlainRows } from "./weekly-check.ts";
@@ -94,11 +95,10 @@ async function acceptLostHighlight(
 
   if (row.lost === 0) return "not-current";
 
-  const removed = await guardedBatch(
-    db,
-    sql`${showsLibrary(shown)} and ${stillLost(db, id)}`,
-    removalWrites(db, row.itemId, row.highlightId),
-  );
+  const removed = await guardedBatch(db, sql`${showsLibrary(shown)} and ${stillLost(db, id)}`, [
+    ...proposalAccepted(db, "highlight-lost", id),
+    ...removalWrites(db, row.itemId, row.highlightId),
+  ]);
 
   return removed ? "done" : "not-current";
 }

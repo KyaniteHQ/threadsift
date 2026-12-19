@@ -7,18 +7,18 @@ import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { enqueueRows, openedRows } from "../../../core/kernel/job-rows.ts";
 import { loggedMerge } from "../../../core/kernel/log-writes.ts";
 import { heldBatch } from "../../../core/kernel/restore-hold.ts";
-import { proposals } from "../../../core/kernel/schema.ts";
+import { mergeRuns } from "../../../core/kernel/schema.ts";
 import { retired } from "./catalog.ts";
 import { MERGE } from "./merge-kinds.ts";
 import type { MergeKindSpec, MergeRow, Side } from "./merge-unit.ts";
 import { mergePinWrites } from "./pins.ts";
-import { atRevision, unitAdvanced, unitApplied } from "./proposal-lifecycle.ts";
+import { atRevision, runEnded, unitAdvanced, unitApplied } from "./proposal-lifecycle.ts";
 
 function unitGuard(id: number, row: Readonly<MergeRow>): SQL {
   const { table, subject, from, into } = MERGE[row.kind];
-  const names = sql`${proposals.id} = ${id} and ${from} = ${row.from.id} and ${into} = ${row.into.id} and exists (select 1 from ${table} where ${table.id} = ${row.from.id} and ${table.key} = ${row.from.key}) and exists (select 1 from ${table} where ${table.id} = ${row.into.id} and ${table.key} = ${row.into.key})`;
+  const names = sql`${mergeRuns.proposalId} = ${id} and ${from} = ${row.from.id} and ${into} = ${row.into.id} and exists (select 1 from ${table} where ${table.id} = ${row.from.id} and ${table.key} = ${row.from.key}) and exists (select 1 from ${table} where ${table.id} = ${row.into.id} and ${table.key} = ${row.into.key})`;
 
-  return sql`exists (select 1 from ${proposals} join ${subject} on ${subject.proposalId} = ${proposals.id} where ${names} and ${proposals.state} = 'accepting' and ${atRevision(row.revision)})`;
+  return sql`exists (select 1 from ${mergeRuns} join ${subject} on ${subject.proposalId} = ${mergeRuns.proposalId} where ${names} and ${atRevision(row.revision)})`;
 }
 
 function unlinked(db: Database, spec: Readonly<MergeKindSpec>, id: number): SQL {
@@ -63,6 +63,7 @@ export async function applyUnit(
       mergedInto: into.name,
       when: gone,
     }),
+    runEnded(db, id, gone),
   ];
 
   const written = await heldBatch(

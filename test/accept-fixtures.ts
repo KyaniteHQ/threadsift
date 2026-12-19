@@ -3,6 +3,7 @@ import { z } from "zod";
 import { LogPageSchema } from "../src/core/contract/log-contract.ts";
 import type { Instance } from "./instance.ts";
 import { seedProposal } from "./proposal-seed.ts";
+import type { SeedState } from "./proposal-seed.ts";
 
 const IdSchema = z.object({ id: z.number() });
 
@@ -25,7 +26,7 @@ export function tagNames(instance: Instance): ReadonlyArray<string> {
 export function propose(
   instance: Instance,
   [from, into]: readonly [string, string],
-  state = "open",
+  state: SeedState = "open",
 ): number {
   return seedProposal(
     instance,

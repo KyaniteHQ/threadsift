@@ -3,7 +3,7 @@ import { after, before, describe, it } from "node:test";
 
 import { accept, linkVolume, mergeLines, seedVolume, tagsOfItem } from "./accept-fixtures.ts";
 import { Instance } from "./instance.ts";
-import { seedProposal } from "./proposal-seed.ts";
+import { headsOf, seedProposal } from "./proposal-seed.ts";
 import { nextSweep } from "./weekly-claim-fixtures.ts";
 
 describe("Accept on a Tag with more Items than one unit holds", () => {
@@ -41,7 +41,8 @@ describe("Accept on a Tag with more Items than one unit holds", () => {
       0,
     );
     assert.deepEqual(await mergeLines(instance), ["big into bigger | 230 Items"]);
-    assert.equal(instance.database.count("select count(*) as n from proposals"), 0);
+    assert.deepEqual(headsOf(instance), [[1, "accepted"]]);
+    assert.equal(instance.database.count("select count(*) as n from merge_runs"), 0);
   });
 
   it("gives the surviving Tag the place the merged-away Tag had among an Item's Tags", () => {
@@ -67,8 +68,8 @@ describe("the sweep finishes a merge that a request left open", () => {
       {
         id: 7,
         reason: "Same.",
-        state: "accepting",
-        run: { cursor: 100_100, moved: 100, unitRevision: 1 },
+        state: "applying",
+        run: { cursor: 100_100, moved: 100, revision: 1 },
       },
     );
     instance.database.exec(
@@ -91,7 +92,8 @@ describe("the sweep finishes a merge that a request left open", () => {
       149,
     );
     assert.deepEqual(await mergeLines(instance), ["ml into machine learning | 149 Items"]);
-    assert.equal(instance.database.count("select count(*) as n from proposals"), 0);
+    assert.deepEqual(headsOf(instance), [[7, "accepted"]]);
+    assert.equal(instance.database.count("select count(*) as n from merge_runs"), 0);
   });
 });
 
@@ -116,7 +118,7 @@ describe("an Accept that ends on the last unit of a request answers 200", () => 
     const answer = await accept(instance, 1);
 
     assert.deepEqual([answer.status, JSON.parse(answer.body)], [200, { state: "done" }]);
-    assert.equal(instance.database.count("select count(*) as n from proposals"), 0);
+    assert.deepEqual(headsOf(instance), [[1, "accepted"]]);
     assert.equal(
       instance.database.count("select count(*) as n from item_tags where tag_id = 2"),
       ITEMS,

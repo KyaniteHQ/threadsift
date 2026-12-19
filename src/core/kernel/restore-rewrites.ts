@@ -10,10 +10,6 @@ export type Extract = (column: string) => SQL;
 
 export type Rewrite = (get: Extract) => SQL;
 
-function unlessAccepting(column: string): Rewrite {
-  return (get) => sql`case when ${get("state")} = 'accepting' then null else ${get(column)} end`;
-}
-
 function interrupted(get: Extract, kinds: ReadonlyArray<JobKind>): SQL {
   const held = sql`',' || coalesce(${get(OPEN_WORK_FIELD)}, '') || ','`;
 
@@ -42,12 +38,4 @@ function failedWhen(
 export const ITEM_REWRITES = {
   reason: failedWhen("reason", INTAKE_JOB_KINDS, "gave-up"),
   digest_marker: failedWhen("digest_marker", ["digest"], "interrupted", ["key-refused"]),
-} satisfies Readonly<Record<string, Rewrite>>;
-
-export const PROPOSAL_REWRITES = {
-  state: (get) => sql`case ${get("state")} when 'accepting' then 'open' else ${get("state")} end`,
-  cursor: unlessAccepting("cursor"),
-  moved: unlessAccepting("moved"),
-  unit_revision: unlessAccepting("unit_revision"),
-  failed_runs: unlessAccepting("failed_runs"),
 } satisfies Readonly<Record<string, Rewrite>>;

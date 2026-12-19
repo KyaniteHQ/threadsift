@@ -36,9 +36,9 @@ A reason is written from the title, Topic and Summary of both Items, and from th
 
 Until that Digest publishes, the old link shows beside the old title. A Digest that changes none of those fields removes nothing, unless the Item had no stored Digest.
 
-An Item has no links until it has a Digest, so a link beside a missing Digest means the reason cannot be verified. A Restore can bring that state, because an Export reads the tables one after another while the library changes, and can read `digests` before an Item's first Digest and `related_items` after a pick linked it. The first Digest then removes the links in both directions and queues the same picks as any other removal. The Topic and the Tags are compared by catalog key: the Topic the Item is linked to against the Topic the Digest names, and the set of Tags it is linked to against the set the Digest names.
+An Item has no links until it has a Digest, so a link beside a missing Digest means the reason cannot be verified. Migration 0011 leaves that state: it deletes a Digest that the typed columns cannot hold and keeps the Item's links. An Export writes the state as it is, and a Restore brings it back. The first Digest then removes the links in both directions and queues the same picks as any other removal. The Topic and the Tags are compared by catalog key: the Topic the Item is linked to against the Topic the Digest names, and the set of Tags it is linked to against the set the Digest names.
 
-Every Digest that publishes for an Item closes the open pick of that Item that a lost link created, whether its request has started or not, so that the new Digest gets a pick of its own with the retry policy of every other pick; the one-request cap belongs to the old Digest's pick. Any other open pick of the Item stays open, and its answer is refused while it was prepared against the old Digest, because a Digest has a new AI task id each time it publishes.
+Every Digest that publishes for an Item closes the open pick of that Item that a lost link created, whether its request has started or not, so that the new Digest gets a pick of its own with the retry policy of every other pick; the one-request cap belongs to the old Digest's pick. Any other open pick of the Item stays open, and its answer is refused while it was prepared against the old Digest, because a Digest has a new id each time it publishes.
 
 The test is the generation of the stored Digest and those fields. A re-Paste of the same text and thread, or a refresh by fetch that finds them the same, stores no new generation, so a Digest that covered the Item still covers it, the links stay and the Reader keeps its thread and read marks. A Digest the caller sends with it, and a Digest made again for the same version of the text, such as after a Provider change, keep the links while none of those fields differs. When one does, the links go until the next pick writes a reason from the new Digest, and an empty or refused pick leaves them missing. A re-Paste of replaced text whose Digest has not published yet does not change that: the stored Digest covers an older generation, so the Digest that publishes next removes the links that other Items hold to the Item, even when it is byte for byte the stored one.
 
@@ -86,7 +86,10 @@ A Log row has no `title` attribute, because a tooltip cannot be opened by keyboa
 
 ### The lifecycle
 
-A merge Accept that claimed its row and then finds the row gone answers `done` only when the Pin of that merge exists. The first unit commits the Pin, and the row cannot go back to `open` after that. A row that is gone without its Pin answers 404.
+- **A decided Proposal stays.** Accept keeps the `proposals` row as `accepted` after its subject row goes. A screen that lost the answer of its Accept reads the state and learns that the Accept landed. A row that was deleted cannot tell it that.
+- **The run is apart from the decision.** A merge that is being applied is a `merge_runs` row beside its `accepted` Proposal, because the place, the counts and the revision of a run mean something only while it runs. That row is the merge lock, and the last unit deletes it.
+- **A Declined pair is no Proposal.** The owner never sees it and cannot decide it, so it has its own tables, `declined_tag_pairs` and `declined_topic_pairs`.
+- **A reason is the agent's sentence.** A lost-Highlight and an overview Proposal come from a check that calls no model, so they hold none. An accepted disagreement holds none either, because its Pin holds the sentence and goes with either Item, and the `accepted` row outlives both.
 
 ### The read
 
@@ -105,7 +108,7 @@ Accept leaves no Pin, because a Pin keeps a regeneration from undoing a correcti
 
 **Who runs the units.** The Accept route and the `merges` sweep stage call one function, because a Topic unit that opens an overview job must wake the runner.
 
-**A unit that keeps failing.** No `failed` state exists, because a merge cannot go back to `open` once its Pin committed. A unit that keeps failing therefore holds the merge lock, and `merge-busy` refuses every other merge Accept until a later run commits the unit. A failure of the first unit hands the row back to `open`, so the owner can press Accept again. A request that ends after the claim and before the first unit commits leaves the row `accepting` at revision 0, and the `merges` stage runs the first unit on the next tick. The page points the owner to the `merge-unit-failed` log line.
+**A unit that keeps failing.** No `failed` state exists, because a merge cannot go back to `open` once its Pin committed. A unit that keeps failing therefore holds the merge lock, and `merge-busy` refuses every other merge Accept until a later run commits the unit. A failure of the first unit hands the row back to `open`, so the owner can press Accept again. A request that ends after the claim and before the first unit commits leaves the run at revision 0, and the `merges` stage runs the first unit on the next tick. The page points the owner to the `merge-unit-failed` log line.
 
 **Query budget.** These numbers are why a Tag unit moves up to 100 Items, a Topic unit up to 500 Items and 500 Log entries, and one request runs up to 50 units.
 
@@ -131,8 +134,8 @@ The reason is the agent's own sentence and cites no Item text beyond what the ag
 ### The weekly Tag and Topic checks
 
 - **Candidate pairs.** The two pairing rules of `candidatePairs`, a loose key (letters and numbers only, one final `s` dropped, English only) and an initialism, are a design choice. Accents stay in the loose key, because `catalogKey` keeps `café` and `cafe` apart on purpose. Both rules only produce pairs for the model to judge: `c`, `c++` and `c#` meet under the loose key and are different things. No embeddings exist, so a semantic duplicate that neither rule pairs is never proposed. A group of Tags, or of Topics, that share one loose key keeps only its `TAGS_PER_LOOSE_KEY` entries with the most Items before pairing, because the pairs of a group grow with the square of its size and the names come from saved content. An entry below the cut meets no pair with its own group until the entries above it merge or lose their Items. It can still be the long form of an initialism pair, because the initialism rule reads every entry and pairs it with the capped group of its initials.
-- **Paged reads.** The run reads the Tags or Topics that have an Item in pages of 1,000 by id, because D1 caps one result at 50 MB. It reads the rows of its kind from the subject table in one query, because a row is under 100 bytes and at most 20 rows are added a week, so they need about 480 years to reach 50 MB (guess).
-- **Disjoint pairs.** `disjointPairs` takes a pair only when neither Tag is in a pair already taken. The model can then return every pair it judges a match, so a sent pair it does not return is a real no and is stored as `declined`.
+- **Paged reads.** The run reads the Tags or Topics that have an Item in pages of 1,000 by id, because D1 caps one result at 50 MB. It reads every row of its kind from the subject table and from the table of Declined pairs in one batch, one query for each, because a row is under 100 bytes and at most 20 rows are added a week across the two tables, so they need about 480 years to reach 50 MB (guess).
+- **Disjoint pairs.** `disjointPairs` takes a pair only when neither Tag is in a pair already taken. The model can then return every pair it judges a match, so a sent pair it does not return is a real no and is stored as a Declined pair.
 
 ### The weekly Highlight check
 
@@ -165,4 +168,4 @@ Nothing deletes an `open` row whose two Items sit in two Topics. A Topic merge o
 
 ### Identity
 
-- Deleting an Item deletes the `highlight-lost` rows of its Highlights in any state, because the quote a row showed is the owner's own text, kept nowhere else.
+- Deleting an Item deletes the `open` and the `rejected` `highlight-lost` rows of its Highlights, because the quote a row showed is the owner's own text, kept nowhere else. An `accepted` row stays, and it names no Highlight.

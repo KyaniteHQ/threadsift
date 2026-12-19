@@ -2,10 +2,17 @@ import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 
-import type { MergeKind, ProposalState } from "../../../core/contract/proposal-contract.ts";
+import type { MergeKind } from "../../../core/contract/proposal-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { OpeningWrite } from "../../../core/kernel/job-rows.ts";
-import type { SUBJECT_TABLE, pins, tags, topics } from "../../../core/kernel/schema.ts";
+import type {
+  SUBJECT_TABLE,
+  declinedTagPairs,
+  declinedTopicPairs,
+  pins,
+  tags,
+  topics,
+} from "../../../core/kernel/schema.ts";
 import type { OwnSubjects } from "./proposal-lifecycle.ts";
 import type { SentNames } from "./proposal-names.ts";
 import type { TagSubject, TopicSubject } from "./proposal-sent.ts";
@@ -18,7 +25,6 @@ export interface Side {
 
 export interface MergeRow {
   readonly kind: MergeKind;
-  readonly state: ProposalState;
   readonly cursor: number | null;
   readonly revision: number;
   readonly from: Side;
@@ -77,6 +83,7 @@ interface Spec<Kind extends MergeKind> {
   readonly subject: SubjectTable<Kind>;
   readonly from: SubjectTable<Kind>[Extract<keyof SubjectTable<Kind>, MergeEnds[Kind][0]>];
   readonly into: SubjectTable<Kind>[Extract<keyof SubjectTable<Kind>, MergeEnds[Kind][1]>];
+  readonly declined: typeof declinedTagPairs | typeof declinedTopicPairs;
   readonly subjects: (from: Subject, into: Subject) => OwnSubjects<Kind>;
   readonly pin: {
     readonly column: (typeof pins)[MergeEnds[Kind][1]];

@@ -12,19 +12,21 @@ import {
   showingLibrary,
 } from "../../../core/kernel/library-identity.ts";
 import type { LibraryChanged, ShownLibrary } from "../../../core/kernel/library-identity.ts";
-import { hasSubject, proposals } from "../../../core/kernel/schema.ts";
+import { proposalExists, proposals } from "../../../core/kernel/schema.ts";
 import { PROPOSAL } from "./proposal-kinds.ts";
 import { rejection } from "./proposal-lifecycle.ts";
 
-const DECIDED: ReadonlySet<Acceptance> = new Set(["done", "accepting"]);
+const DECIDED: ReadonlySet<Acceptance> = new Set(["done", "applying"]);
 
 async function decided(ports: JobPorts, id: number, shown: ShownLibrary): Promise<Acceptance> {
   const [found] = await ports.db
-    .select({ kind: proposals.kind })
+    .select({ kind: proposals.kind, state: proposals.state })
     .from(proposals)
     .where(eq(proposals.id, id));
 
-  return found === undefined ? "unknown" : PROPOSAL[found.kind].accept(ports, id, shown);
+  if (found === undefined) return "unknown";
+
+  return found.state === "accepted" ? "not-open" : PROPOSAL[found.kind].accept(ports, id, shown);
 }
 
 export async function acceptProposal(
@@ -61,7 +63,7 @@ export async function rejectProposal(
     db
       .select({ id: proposals.id })
       .from(proposals)
-      .where(and(eq(proposals.id, id), hasSubject())),
+      .where(and(eq(proposals.id, id), proposalExists())),
   ] as const);
 
   if (!readShows(shown, identity)) return LIBRARY_CHANGED;

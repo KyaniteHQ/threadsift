@@ -57,7 +57,7 @@ export async function ownerLibrary(): Promise<OwnerLibrary> {
     proposals: [
       propose(instance, ["ml", "machine learning"]),
       proposeDisagreement(instance, [one, two]),
-      seedProposal(instance, "overview-gap", { topicId: gaps }, { reason: "Gap." }),
+      seedProposal(instance, "overview-gap", { topicId: gaps }),
     ],
   };
 }
@@ -159,8 +159,8 @@ export function stagedMerge(instance: Instance): void {
     {
       id: 70,
       reason: "Same.",
-      state: "accepting",
-      run: { cursor: 100_100, moved: 100, unitRevision: 1 },
+      state: "applying",
+      run: { cursor: 100_100, moved: 100, revision: 1 },
     },
   );
   instance.database.exec(

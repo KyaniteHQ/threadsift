@@ -3,7 +3,7 @@ import type { BackupTable, Singleton } from "./backup-table-types.ts";
 import { GITHUB_REPO_CELLS, HIGHLIGHT_CELLS, NOTE_CELLS } from "./restore-cell-schemas.ts";
 import { DIGEST_CELLS, SUPPLIED_DIGEST_CELLS } from "./restore-digest-cells.ts";
 import { ITEM_CELLS, X_AUTHOR_CELLS } from "./restore-item-cells.ts";
-import { ITEM_REWRITES, PROPOSAL_REWRITES } from "./restore-rewrites.ts";
+import { ITEM_REWRITES } from "./restore-rewrites.ts";
 import { ITEM_RULE, THREAD_RULE, X_POST_RULE } from "./restore-rules.ts";
 
 function ofItem(...columns: ReadonlyArray<string>): BackupTable {
@@ -13,6 +13,12 @@ function ofItem(...columns: ReadonlyArray<string>): BackupTable {
 function subjectOfProposal(...columns: ReadonlyArray<string>): BackupTable {
   return { scope: "whole-table", columns: ["proposal_id", "kind", ...columns], leftOut: [] };
 }
+
+const DECLINED_PAIRS: BackupTable = {
+  scope: "whole-table",
+  columns: ["low_id", "high_id"],
+  leftOut: [],
+};
 
 function oneRow(singleton: Singleton, ...columns: ReadonlyArray<string>): BackupTable {
   return { scope: "whole-table", columns, leftOut: [], singleton };
@@ -235,20 +241,9 @@ export const BACKUP_TABLES = {
   log_start: oneRow("keep", "id", "started_at"),
   proposals: {
     scope: "whole-table",
-    columns: [
-      "id",
-      "kind",
-      "reason",
-      "state",
-      "created_at",
-      "cursor",
-      "moved",
-      "unit_revision",
-      "failed_runs",
-    ],
+    columns: ["id", "kind", "reason", "state", "created_at"],
     leftOut: [],
     mustBeEmpty: true,
-    rewrites: PROPOSAL_REWRITES,
   },
   tag_merge_proposals: subjectOfProposal("from_tag_id", "into_tag_id"),
   topic_merge_proposals: subjectOfProposal("from_topic_id", "into_topic_id"),
@@ -260,6 +255,8 @@ export const BACKUP_TABLES = {
     "from_digest",
     "into_digest",
   ),
+  declined_tag_pairs: DECLINED_PAIRS,
+  declined_topic_pairs: DECLINED_PAIRS,
   pins: {
     scope: "whole-table",
     columns: ["id", "kind", "from_key", "from_name", "into_tag_id", "into_topic_id", "created_at"],

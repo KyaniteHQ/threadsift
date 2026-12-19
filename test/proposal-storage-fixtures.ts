@@ -2,11 +2,15 @@ import { DatabaseSync } from "node:sqlite";
 
 import { z } from "zod";
 
-import type { MergeKind, ProposalKind } from "../src/core/contract/proposal-contract.ts";
+import type {
+  MergeKind,
+  ProposalKind,
+  ProposalState,
+} from "../src/core/contract/proposal-contract.ts";
 import { bestEffort } from "../src/core/kernel/failure-log.ts";
 import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
-import { subjectTable } from "./proposal-seed.ts";
+import { seedReason, subjectTable } from "./proposal-seed.ts";
 
 export const COLUMNS = {
   "tag-merge": ["from_tag_id", "into_tag_id"],
@@ -111,13 +115,11 @@ export async function subjectStorage() {
 
   const subjectsOf = (kind: ProposalKind): ReadonlyArray<number> => SUBJECTS[kind]();
 
-  const head = (kind: ProposalKind): number =>
+  const head = (kind: ProposalKind, state: ProposalState = "open"): number =>
     Number(
       database
-        .prepare(
-          "insert into proposals (kind, reason, state, created_at) values (?, 'r', 'open', 0)",
-        )
-        .run(kind).lastInsertRowid,
+        .prepare("insert into proposals (kind, reason, state, created_at) values (?, ?, ?, 0)")
+        .run(kind, seedReason(kind, state), state).lastInsertRowid,
     );
 
   const attach = (
@@ -133,8 +135,12 @@ export async function subjectStorage() {
       .run(id, rowKind, ...subjects);
   };
 
-  const proposed = (kind: ProposalKind, subjects: ReadonlyArray<number>): number => {
-    const id = head(kind);
+  const proposed = (
+    kind: ProposalKind,
+    subjects: ReadonlyArray<number>,
+    state: ProposalState = "open",
+  ): number => {
+    const id = head(kind, state);
 
     attach(kind, id, subjects);
 

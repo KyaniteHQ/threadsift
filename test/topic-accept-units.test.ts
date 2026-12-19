@@ -10,6 +10,7 @@ import { seedTopicItems } from "./pin-fixtures.ts";
 import {
   answerOf,
   beforeFirstBatch,
+  headsOf,
   itemsOf,
   pinsFrom,
   proposeTopics,
@@ -29,18 +30,18 @@ async function partialAccept(instance: Instance) {
   const loser = topicId(instance, "Loser");
   seedTopicItems(instance, { topicId: loser, from: 1000, items: ITEMS - 1 });
   const proposal = proposeTopics(instance, ["Loser", "Survivor"]);
-  assert.deepEqual(await answerOf(instance, proposal), [202, { state: "accepting" }]);
+  assert.deepEqual(await answerOf(instance, proposal), [202, { state: "applying" }]);
 
   return { proposal, loser };
 }
 
-async function acceptingProposal(instance: Instance) {
+async function applyingProposal(instance: Instance) {
   await pasteTopics(instance, { Survivor: ["moved-1", "moved-2"], Loser: ["left", "last"] });
-  const proposal = proposeTopics(instance, ["Loser", "Survivor"], "accepting");
+  const proposal = proposeTopics(instance, ["Loser", "Survivor"], "applying");
   const loser = topicId(instance, "Loser");
   const survivor = topicId(instance, "Survivor");
   instance.database
-    .script(`update proposals set moved = 2, unit_revision = 1 where id = ${String(proposal)};
+    .script(`update merge_runs set moved = 2, revision = 1 where proposal_id = ${String(proposal)};
      insert into pins (kind, from_key, from_name, into_topic_id, created_at) values ('topic-merge', 'loser', 'Loser', ${String(survivor)}, 1);`);
 
   return { proposal, loser };
@@ -74,7 +75,7 @@ describe("Accept of a Topic row that one request cannot finish", () => {
   it("is finished by the sweep stage with one merge-topic entry that counts every Item", async () => {
     assert.equal(
       instance.database.count(
-        "select count(*) as n from proposals where id = ? and state = 'accepting'",
+        "select count(*) as n from merge_runs where proposal_id = ?",
         proposal,
       ),
       1,
@@ -85,7 +86,8 @@ describe("Accept of a Topic row that one request cannot finish", () => {
       instance.database.count("select count(*) as n from topics where id = ?", loser),
       0,
     );
-    assert.equal(instance.database.count("select count(*) as n from proposals"), 0);
+    assert.deepEqual(headsOf(instance), [[proposal, "accepted"]]);
+    assert.equal(instance.database.count("select count(*) as n from merge_runs"), 0);
     assert.deepEqual(await topicMergeLines(instance), [
       `Loser into Survivor | ${String(ITEMS)} Items`,
     ]);
@@ -103,7 +105,7 @@ describe("Accept of a Topic row that the sweep continues after an Item was delet
   after(() => instance.close());
 
   it("counts only the Items that moved", async () => {
-    const { loser } = await acceptingProposal(instance);
+    const { loser, proposal } = await applyingProposal(instance);
     const remaining = instance.database.count(
       "select max(id) as n from items where topic_id = ?",
       loser,
@@ -112,7 +114,7 @@ describe("Accept of a Topic row that the sweep continues after an Item was delet
     await nextSweep(instance);
 
     assert.deepEqual(await topicMergeLines(instance), ["Loser into Survivor | 3 Items"]);
-    assert.equal(instance.database.count("select count(*) as n from proposals"), 0);
+    assert.deepEqual(headsOf(instance), [[proposal, "accepted"]]);
   });
 });
 
@@ -218,14 +220,14 @@ describe("the sweep stage records failed Topic merge units", () => {
   after(() => instance.close());
 
   it("counts each run of the merges stage whose unit fails, shows the count on the Proposals page, and finishes once the cause is gone", async () => {
-    const { proposal: second } = await acceptingProposal(instance);
+    const { proposal: second } = await applyingProposal(instance);
     instance.database.script(
       "create trigger test_on_pin before insert on pins begin select raise(abort, 'the unit fails'); end;",
     );
 
     const failedRuns = (): number =>
       instance.database.count(
-        "select coalesce(failed_runs, 0) as n from proposals where id = ?",
+        "select failed_runs as n from merge_runs where proposal_id = ?",
         second,
       );
 
@@ -243,12 +245,13 @@ describe("the sweep stage records failed Topic merge units", () => {
 
     assert.deepEqual(
       mergesOf(page).map(({ id, state, failedRuns: shown }) => [id, state, shown]),
-      [[second, "accepting", 3]],
+      [[second, "applying", 3]],
     );
     instance.database.script("drop trigger test_on_pin");
     await nextSweep(instance);
 
-    assert.equal(instance.database.count("select count(*) as n from proposals"), 0);
+    assert.deepEqual(headsOf(instance), [[second, "accepted"]]);
+    assert.equal(instance.database.count("select count(*) as n from merge_runs"), 0);
   });
 });
 

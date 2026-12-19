@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { paste, saveProvider, until } from "./library-fixtures.ts";
+import { seedDeclined } from "./proposal-seed.ts";
 import { proposeTopics, topicId } from "./topic-accept-fixtures.ts";
 
 describe("the Topic job's input", () => {
@@ -30,7 +31,10 @@ describe("the Topic job's input", () => {
     instance.database.exec("insert into topics (key, name) values ('game', 'Game')");
 
     proposeTopics(instance, ["ML", "Machine learning"], "rejected", "The same subject.");
-    proposeTopics(instance, ["machine-learning", "Machine learning"], "declined", null);
+    seedDeclined(instance, "topic-merge", [
+      topicId(instance, "machine-learning"),
+      topicId(instance, "Machine learning"),
+    ]);
     await instance.tick();
 
     const [task] = await until(

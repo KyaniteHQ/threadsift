@@ -1,58 +1,84 @@
-import { and, eq, getTableColumns, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, exists, getTableColumns, inArray, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper, Subquery } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 
-import type { ProposalKind, ProposalState } from "../../../core/contract/proposal-contract.ts";
+import type {
+  MergeKind,
+  ProposalKind,
+  ProposalState,
+} from "../../../core/contract/proposal-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { SUBJECT_TABLE, hasSubject, proposals } from "../../../core/kernel/schema.ts";
+import { SUBJECT_TABLE, hasSubject, mergeRuns, proposals } from "../../../core/kernel/schema.ts";
 
 const MOVES = {
   reject: { from: "open", to: "rejected" },
-  claim: { from: "open", to: "accepting" },
-  handBack: { from: "accepting", to: "open" },
-  apply: { from: "accepting", to: "accepting" },
+  accept: { from: "open", to: "accepted" },
+  handBack: { from: "accepted", to: "open" },
   remove: { from: "open" },
 } as const satisfies Readonly<
-  Record<
-    string,
-    { readonly from: ProposalState | ReadonlyArray<ProposalState>; readonly to?: ProposalState }
-  >
+  Record<string, { readonly from: ProposalState; readonly to?: ProposalState }>
 >;
 
-function anyAccepting(): SQL {
-  return sql`exists (select 1 from ${proposals} where ${eq(proposals.state, MOVES.apply.to)})`;
+function runOf(db: Database, id: Readonly<SQLWrapper> | number, ...conditions: ReadonlyArray<SQL>) {
+  return db
+    .select({ one: sql`1` })
+    .from(mergeRuns)
+    .where(and(eq(mergeRuns.proposalId, id), ...conditions));
 }
 
-export function proposalClaimed(db: Database, id: number, kind: ProposalKind) {
-  return db
-    .update(proposals)
-    .set({ state: MOVES.claim.to })
-    .where(
-      and(
-        eq(proposals.id, id),
-        eq(proposals.state, MOVES.claim.from),
-        whereSubject(kind, sql`1`),
-        sql`not ${anyAccepting()}`,
-      ),
-    )
-    .returning({ id: proposals.id });
+export function proposalClaimed(db: Database, id: number, kind: MergeKind) {
+  const open = and(eq(proposals.id, id), eq(proposals.state, MOVES.accept.from));
+
+  return [
+    db
+      .insert(mergeRuns)
+      .select(
+        db
+          .select({
+            proposalId: proposals.id,
+            kind: sql<MergeKind>`${kind}`.as("kind"),
+            cursor: sql<null>`null`.as("cursor"),
+            moved: sql<number>`0`.as("moved"),
+            revision: sql<number>`0`.as("revision"),
+            failedRuns: sql<number>`0`.as("failed_runs"),
+          })
+          .from(proposals)
+          .where(
+            and(open, whereSubject(kind, sql`1`), sql`not exists (select 1 from ${mergeRuns})`),
+          ),
+      )
+      .returning({ id: mergeRuns.proposalId }),
+    db
+      .update(proposals)
+      .set({ state: MOVES.accept.to })
+      .where(and(open, exists(runOf(db, proposals.id)))),
+  ] as const;
 }
 
 export function handedBack(db: Database, id: number) {
+  const unstarted = eq(mergeRuns.revision, 0);
+
+  return db.batch([
+    db
+      .update(proposals)
+      .set({ state: MOVES.handBack.to })
+      .where(
+        and(
+          eq(proposals.id, id),
+          eq(proposals.state, MOVES.handBack.from),
+          exists(runOf(db, id, unstarted)),
+        ),
+      ),
+    db.delete(mergeRuns).where(and(eq(mergeRuns.proposalId, id), unstarted)),
+  ]);
+}
+
+export function reopenedMerges(db: Database) {
   return db
     .update(proposals)
-    .set({ state: MOVES.handBack.to, failedRuns: null })
-    .where(
-      and(
-        eq(proposals.id, id),
-        eq(proposals.state, MOVES.handBack.from),
-        isNull(proposals.cursor),
-        isNull(proposals.moved),
-        isNull(proposals.unitRevision),
-      ),
-    )
-    .returning({ id: proposals.id });
+    .set({ state: MOVES.handBack.to })
+    .where(and(eq(proposals.state, MOVES.handBack.from), hasSubject()));
 }
 
 export function rejection(db: Database, id: number) {
@@ -63,33 +89,63 @@ export function rejection(db: Database, id: number) {
     .returning({ id: proposals.id });
 }
 
-export function unitApplied(db: Database, id: number, moving: Readonly<SQLWrapper>) {
-  return db
-    .update(proposals)
-    .set({ moved: sql`coalesce(${proposals.moved}, 0) + ${moving}` })
-    .where(and(eq(proposals.id, id), eq(proposals.state, MOVES.apply.from)));
+export function proposalAccepted(
+  db: Database,
+  kind: Exclude<ProposalKind, MergeKind>,
+  id: number,
+  ...conditions: ReadonlyArray<Readonly<SQLWrapper>>
+) {
+  const table = SUBJECT_TABLE[kind];
+
+  return [
+    db
+      .update(proposals)
+      .set({ state: MOVES.accept.to, reason: null })
+      .where(
+        and(
+          eq(proposals.id, id),
+          eq(proposals.state, MOVES.accept.from),
+          ...conditions.map((each) => sql`${each}`),
+        ),
+      ),
+    db
+      .delete(table)
+      .where(
+        and(
+          eq(table.proposalId, id),
+          sql`exists (select 1 from ${proposals} where ${proposals.id} = ${id} and ${proposals.state} = ${MOVES.accept.to})`,
+        ),
+      ),
+  ] as const;
 }
 
-export function revisionOf(): SQL {
-  return sql`coalesce(${proposals.unitRevision}, 0)`;
+export function unitApplied(db: Database, id: number, moving: Readonly<SQLWrapper>) {
+  return db
+    .update(mergeRuns)
+    .set({ moved: sql`${mergeRuns.moved} + ${moving}` })
+    .where(eq(mergeRuns.proposalId, id));
 }
 
 export function atRevision(revision: number): SQL {
-  return sql`${revisionOf()} = ${revision}`;
+  return sql`${mergeRuns.revision} = ${revision}`;
 }
 
 export function unitAdvanced(db: Database, id: number, cursor: number | null, revision: number) {
   return db
-    .update(proposals)
-    .set({ cursor, unitRevision: revision, failedRuns: null })
-    .where(and(eq(proposals.id, id), eq(proposals.state, MOVES.apply.to)));
+    .update(mergeRuns)
+    .set({ cursor, revision, failedRuns: 0 })
+    .where(eq(mergeRuns.proposalId, id));
 }
 
 export function unitFailed(db: Database, id: number, revision: number) {
   return db
-    .update(proposals)
-    .set({ failedRuns: sql`coalesce(${proposals.failedRuns}, 0) + 1` })
-    .where(and(eq(proposals.id, id), eq(proposals.state, MOVES.apply.to), atRevision(revision)));
+    .update(mergeRuns)
+    .set({ failedRuns: sql`${mergeRuns.failedRuns} + 1` })
+    .where(and(eq(mergeRuns.proposalId, id), atRevision(revision)));
+}
+
+export function runEnded(db: Database, id: number, when: Readonly<SQLWrapper>) {
+  return db.delete(mergeRuns).where(and(eq(mergeRuns.proposalId, id), sql`${when}`));
 }
 
 export function removedOpen<Kind extends ProposalKind>(
@@ -121,8 +177,7 @@ export type OwnSubjects<Kind extends ProposalKind> = Kind extends ProposalKind
   : never;
 
 export interface Proposed<Kind extends ProposalKind> {
-  readonly state: Subject;
-  readonly reason: Subject;
+  readonly reason: Subject | null;
   readonly subjects: OwnSubjects<Kind>;
   readonly from: SQLiteTable | Subquery | SQL;
   readonly where: SQL | undefined;
@@ -137,15 +192,14 @@ export function whereSubject(kind: ProposalKind, condition: Subject): SQL {
 
 function proposedRows<Kind extends ProposalKind>(
   db: Database,
-  { state, reason, subjects, from, where, order }: Readonly<Proposed<Kind>>,
+  { reason, subjects, from, where, order }: Readonly<Proposed<Kind>>,
 ) {
   const own: Readonly<Partial<Record<string, Subject>>> = subjects;
 
   return db
     .select({
       seq: sql<number>`row_number() over (order by ${order})`.as("seq"),
-      state: sql<ProposalState>`${state}`.as("state"),
-      reason: sql<string | null>`${reason}`.as("reason"),
+      reason: (reason === null ? sql<null>`null` : sql<string>`${reason}`).as("reason"),
       ...Object.fromEntries(
         Object.entries(own).flatMap(([name, value]) =>
           value === undefined ? [] : [[name, sql`${value}`.as(name)] as const],
@@ -171,12 +225,8 @@ function insertedHeads(
         id: sql<null>`null`.as("id"),
         kind: sql<ProposalKind>`${kind}`.as("kind"),
         reason: proposed.reason,
-        state: proposed.state,
+        state: sql<ProposalState>`${MOVES.accept.from}`.as("state"),
         createdAt: sql<number>`${createdAt}`.as("created_at"),
-        cursor: sql<null>`null`.as("cursor"),
-        moved: sql<null>`null`.as("moved"),
-        unitRevision: sql<null>`null`.as("unit_revision"),
-        failedRuns: sql<null>`null`.as("failed_runs"),
       })
       .from(proposed)
       .where(only)

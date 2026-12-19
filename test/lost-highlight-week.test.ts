@@ -88,8 +88,8 @@ describe("the weekly lost-Highlight check with a Provider saved", () => {
     assert.deepEqual(
       lostRows(instance).map(({ state, reason }) => [state, reason]),
       [
-        ["open", "plain-check"],
-        ["open", "plain-check"],
+        ["open", null],
+        ["open", null],
       ],
     );
     assert.equal(claims(instance, TASK).length, 1);
