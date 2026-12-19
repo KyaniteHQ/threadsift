@@ -1,70 +1,41 @@
 import { useCallback, useMemo, useState } from "react";
 
 import type { RedditSettings } from "../../src/core/contract/reddit-contract.ts";
-import { Alert } from "./Alert.tsx";
 import { sectionFor } from "./LoadedSection.tsx";
 import type { SectionSpec } from "./LoadedSection.tsx";
-import { RadioChoice } from "./RadioChoice.tsx";
 import { saveRedditSettings } from "./reddit-api.ts";
 import { REDDIT_TEXT } from "./reddit-text.ts";
 import { ArchiveFillPickContext, REDDIT_ACCOUNT_SECTION } from "./RedditAccountSection.tsx";
+import { SavedToggle } from "./SavedToggle.tsx";
 import { SectionList } from "./SectionList.tsx";
 import type { SettingsLoad } from "./settings-load-types.ts";
 import { linksOf } from "./settings-part.ts";
 import type { SectionEntry } from "./settings-part.ts";
-import { useSaveOnPick } from "./use-save-on-pick.ts";
 
 const saveArchiveFill = (archiveFill: boolean) => saveRedditSettings({ archiveFill });
 
-const LABEL_ID = "reddit-archive-label";
-
-const NOTE_ID = "reddit-archive-note";
-
-const OPTIONS = [
-  { archiveFill: true, id: "on", label: REDDIT_TEXT.optionOn },
-  { archiveFill: false, id: "off", label: REDDIT_TEXT.optionOff },
-] as const;
+const ARCHIVE_TEXT = {
+  label: REDDIT_TEXT.fieldLabel,
+  on: REDDIT_TEXT.optionOn,
+  off: REDDIT_TEXT.optionOff,
+  saving: REDDIT_TEXT.saving,
+  failed: REDDIT_TEXT.failed,
+  restoring: REDDIT_TEXT.restoring,
+} as const;
 
 function ArchiveFillRow({
   view,
   changed,
 }: Readonly<{ view: RedditSettings; changed: (view: RedditSettings) => void }>) {
-  const form = useSaveOnPick({
-    save: saveArchiveFill,
-    changed,
-    texts: { failed: REDDIT_TEXT.failed, restoring: REDDIT_TEXT.restoring },
-  });
-
   return (
-    <div className="stack" aria-busy={form.busy}>
-      <span id={LABEL_ID} className="label">
-        {REDDIT_TEXT.fieldLabel}
-      </span>
-      <div
-        role="radiogroup"
-        className="st-seg"
-        aria-labelledby={LABEL_ID}
-        aria-describedby={NOTE_ID}
-      >
-        {OPTIONS.map((option) => (
-          <RadioChoice
-            key={option.id}
-            id={`reddit-archive-${option.id}`}
-            name={LABEL_ID}
-            value={option.archiveFill}
-            label={option.label}
-            checked={view.archiveFill === option.archiveFill}
-            busy={form.busy}
-            pick={form.pick}
-          />
-        ))}
-      </div>
-      <p id={NOTE_ID} className="fld-help">
-        {view.archiveFill ? REDDIT_TEXT.stateOn : REDDIT_TEXT.stateOff}
-      </p>
-      <output>{form.busy ? REDDIT_TEXT.saving : null}</output>
-      <Alert text={form.error} />
-    </div>
+    <SavedToggle
+      id="reddit-archive"
+      text={ARCHIVE_TEXT}
+      value={view.archiveFill}
+      help={view.archiveFill ? REDDIT_TEXT.stateOn : REDDIT_TEXT.stateOff}
+      save={saveArchiveFill}
+      changed={changed}
+    />
   );
 }
 

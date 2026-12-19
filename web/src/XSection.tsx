@@ -1,14 +1,14 @@
 import { Alert } from "./Alert.tsx";
+import { DescriptionRow } from "./DescriptionRow.tsx";
 import { SettingsResult } from "./SettingsForm.tsx";
 import { SettingsSection } from "./SettingsSection.tsx";
 import type { useXSettings } from "./use-x-settings.ts";
 import { useXActions } from "./x-api-form.ts";
 import type { XControls } from "./x-api-form.ts";
-import { X_TEXT } from "./x-text.ts";
+import { BOT_STATES, X_TEXT } from "./x-text.ts";
 import { XCheckPanel } from "./XCheckPanel.tsx";
 import { XLimitForm } from "./XLimitForm.tsx";
 import { ReaderChoice } from "./XReaderChoice.tsx";
-import { States } from "./XReaderStates.tsx";
 import { XTokenForm } from "./XTokenForm.tsx";
 
 function XRows(props: Readonly<Omit<XControls, "run" | "running">>) {
@@ -34,7 +34,9 @@ function XRows(props: Readonly<Omit<XControls, "run" | "running">>) {
             : null
         }
       />
-      <States view={view} />
+      <dl className="st-states">
+        <DescriptionRow name={X_TEXT.botLabel} value={BOT_STATES[view.bot]} />
+      </dl>
     </>
   );
 }

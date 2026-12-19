@@ -46,7 +46,7 @@ export function Byline({
   );
 }
 
-export function KeptBar({ item }: Readonly<{ item: Item }>) {
+function KeptBar({ item }: Readonly<{ item: Item }>) {
   return <span className="it-share" style={keptBarStyle(item)} aria-hidden="true" />;
 }
 

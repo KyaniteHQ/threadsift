@@ -111,7 +111,6 @@ function AiField({
       helpReserve={helpReserve}
       left={fields.models.leave}
       status={name === "key" ? keyStatus(fields) : undefined}
-      statusAfterInput
     />
   );
 }

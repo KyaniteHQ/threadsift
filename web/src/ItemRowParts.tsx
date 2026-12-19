@@ -29,7 +29,7 @@ export function rowIds(base: string): RowIds {
   };
 }
 
-export function controlName(own: string, ids: RowIds): string {
+function controlName(own: string, ids: RowIds): string {
   return [own, ids.title, ids.meta, ids.byline].join(" ");
 }
 
@@ -80,11 +80,9 @@ function TokenRefused() {
         <Icon name="warn" className="ic ic-s tone-warn" />
         {TOKEN_REFUSED.message}
       </p>
-      <OwnerOnly>
-        <InternalLink className="btn" to={SETTINGS_PATH}>
-          {TOKEN_REFUSED.link}
-        </InternalLink>
-      </OwnerOnly>
+      <InternalLink className="btn" to={SETTINGS_PATH}>
+        {TOKEN_REFUSED.link}
+      </InternalLink>
     </div>
   );
 }

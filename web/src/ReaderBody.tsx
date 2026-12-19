@@ -2,6 +2,7 @@ import { use, useEffect } from "react";
 import type { RefObject } from "react";
 
 import type { Item } from "../../src/core/contract/item-wire.ts";
+import { reloadPage } from "./module-unavailable.ts";
 import { postTextReady } from "./post-text-module.tsx";
 import { ReaderHead, ReaderLoading } from "./ReaderColumn.tsx";
 import { ReaderContent, ReaderNotices } from "./ReaderContent.tsx";
@@ -13,10 +14,6 @@ import type { ReaderControls } from "./use-reader-controls.ts";
 import { useReadingPlace } from "./use-reading-place.ts";
 
 const TEXT_FAILED: DetailState = { status: "failed" };
-
-function reloadPage(): void {
-  window.location.reload();
-}
 
 function useTextReady(state: DetailState): boolean {
   useEffect(() => {

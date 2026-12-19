@@ -150,7 +150,6 @@ interface FormFieldProps {
   marked?: boolean;
   left?: () => void;
   status?: FieldStatus | undefined;
-  statusAfterInput?: boolean;
 }
 
 export function FormField({
@@ -164,7 +163,6 @@ export function FormField({
   marked,
   left,
   status,
-  statusAfterInput = false,
 }: Readonly<FormFieldProps>) {
   const id = useId();
   const spoken = field.error === null ? FIELD_TEXT.spoken(label) : null;
@@ -183,7 +181,6 @@ export function FormField({
     <div className="fld">
       <FieldLabel id={id} label={label} marked={marked === true && kind.required === true} />
       <FieldHelp id={`${id}-help`} help={help} reserve={helpReserve} />
-      {status && !statusAfterInput ? <Status id={id} status={status} /> : null}
       <div className="field">
         <Input
           field={field}
@@ -196,7 +193,7 @@ export function FormField({
         />
         {children}
       </div>
-      {status && statusAfterInput ? <Status id={id} status={status} /> : null}
+      {status ? <Status id={id} status={status} /> : null}
       <FieldFeedback error={field.error} errorId={errorId} needId={needId} />
     </div>
   );

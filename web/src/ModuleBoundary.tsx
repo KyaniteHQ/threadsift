@@ -1,7 +1,7 @@
 import { Component } from "react";
 import type { ReactNode } from "react";
 
-import { ModuleUnavailable } from "./module-unavailable.ts";
+import { ModuleUnavailable, reloadPage } from "./module-unavailable.ts";
 import { screenTitle } from "./screens.ts";
 import { Unreachable } from "./Unreachable.tsx";
 
@@ -16,10 +16,6 @@ export class ModuleBoundary extends Component<Readonly<{ children: ReactNode }>,
 
   override state: BoundaryState = { error: null };
 
-  private readonly retry = (): void => {
-    window.location.reload();
-  };
-
   override render(): ReactNode {
     const { error } = this.state;
 
@@ -30,7 +26,7 @@ export class ModuleBoundary extends Component<Readonly<{ children: ReactNode }>,
     return (
       <>
         <title>{screenTitle("unreachable")}</title>
-        <Unreachable retry={this.retry} />
+        <Unreachable retry={reloadPage} />
       </>
     );
   }
