@@ -1,6 +1,5 @@
 import type { ZodType } from "zod";
 
-import { ErrorResponseSchema } from "../../src/core/contract/error-wire.ts";
 import { refreshedOf } from "../../src/core/contract/fetch-results.ts";
 import {
   HighlightsListResponseSchema,
@@ -17,6 +16,7 @@ import {
 } from "../../src/core/contract/item-route-wire.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import type { ReadingProgressRequest } from "../../src/core/contract/reading-progress.ts";
+import { SaveRefusalSchema } from "../../src/core/contract/save-wire.ts";
 import {
   OverviewRetryResponseSchema,
   TopicPageSchema,
@@ -155,9 +155,9 @@ export async function saveLink(url: string): Promise<SaveResult> {
   if (isRestoring(response)) return RESTORING;
 
   if (response.status === 400) {
-    const { fetch: refusal } = await parsedBody(response, ErrorResponseSchema);
+    const { code } = await parsedBody(response, SaveRefusalSchema);
 
-    return { kind: refusal === "refused" ? "private" : "invalid" };
+    return { kind: code === "refused-host" ? "private" : "invalid" };
   }
 
   const { item } = await parsedBody(response, SavedItemResponseSchema);

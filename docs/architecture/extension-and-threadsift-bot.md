@@ -44,6 +44,11 @@ The Extension and the Threadsift bot are two clients of the Instance's HTTP API.
 - Firefox reports every failure of its security library, a refused certificate and a failed TLS handshake alike, with that library's localized message, and every other failure with an `NS_` error name ([`ChannelWrapper::GetErrorString`](https://github.com/mozilla-firefox/firefox/blob/7e1febaf8b087ea08a5099e86ab66dce697d01f3/toolkit/components/extensions/webrequest/ChannelWrapper.cpp#L1164)). So a Firefox text that does not start with `NS_` means no secure connection, and the texts for that cause name a secure connection, not only the certificate.
 - Both browsers' docs say the error text can change between releases.
 
+### Why the Instance refused a call
+
+- The Extension reads a refusal from its `code` and `scope`, never from its `error` sentence, so rewording a sentence changes no state. A `code` or `scope` it does not know reads as absent, so an Instance newer than the Extension can add a refusal kind without breaking it.
+- An Instance older than the Extension sends no `code` or `scope`. A Save then shows the generic failure for a refused host and for a 409, and `scope-refused` for a 403 that lacks `delete`. The address check says the address is not an Instance where the token is unknown or lacks `read`, and where the Instance has no `GET /api/scopes`.
+
 ### Save a page
 
 - The worker compares the captured address with the address the Save started on without `parseLink`. The `normalizedUrl` of an Item drops `www.` and folds every address of one Reddit post into one, and those addresses can serve another document.
@@ -112,6 +117,7 @@ The Extension and the Threadsift bot are two clients of the Instance's HTTP API.
 
 ### The script
 
+- The script still tells a 403 for the read, delete and install-report scopes by the `error` sentence, because reading `scope` needs a new bot release. The sentences stay as they are.
 - `save` prints no host, because Grok hides any tool output that holds the value of a stored secret, and `THREADSIFT_URL` is one.
 - `THREADSIFT_URL` stays a secret card, because a card is how the bot's shell receives a value. It is a public address, because the bot runs in Grok's cloud and reaches the Instance only from there. Setup asks the owner to type the address in chat too, because a card's value is for the script only.
 - The Grok Bot's shell tool hands a command to `bash -c` on a file descriptor, so no heredoc body shows in a process command line there. A runner that passes the command in argv would expose the event body for the length of the call. The size limit of one shell call is measured in [the bot README](../../bot/README.md).

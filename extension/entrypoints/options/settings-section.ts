@@ -26,7 +26,6 @@ const CHECK_TEXT: Readonly<Record<AddressCheck, string>> = {
   "secure-connection-failed": TEXT.checkSecureConnection,
   unreachable: TEXT.checkUnreachable,
   "not-instance": TEXT.checkNotInstance,
-  "instance-outdated": TEXT.checkInstanceOutdated,
   "token-refused": TEXT.checkTokenRefused,
   "scope-refused": TEXT.checkScopeRefused,
   "check-failed": TEXT.checkFailed,

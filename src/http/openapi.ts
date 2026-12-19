@@ -4,8 +4,8 @@ import { DATABASE_HEADER, LIBRARY_CHANGED_CODE } from "../core/contract/access-c
 import { BUDGET_SPENT } from "../core/contract/agent-token-contract.ts";
 import type { Scope } from "../core/contract/agent-token-contract.ts";
 import {
-  ErrorResponseSchema,
   LibraryChangedSchema,
+  RequestRefusalSchema,
   SearchIndexingResponseSchema,
   UnavailableResponseSchema,
 } from "../core/contract/error-wire.ts";
@@ -16,7 +16,7 @@ import { cacheHeaders } from "./response-headers.ts";
 import type { CacheKind } from "./response-headers.ts";
 
 export const PASTE_SCOPES =
-  " A body with a `digest` needs the `digest` scope as well. Replacing stored content with `page` or `content` needs `delete`, except for a thread fill. If the token lacks `delete`, the 403 response names that scope in `error`.";
+  " A body with a `digest` needs the `digest` scope as well. Replacing stored content with `page` or `content` needs `delete`, except for a thread fill. If the token lacks `delete`, the 403 response names that scope in `scope`.";
 
 export function codeList(words: ReadonlyArray<string>): string {
   const quoted = words.map((word) => `\`${word}\``);
@@ -50,14 +50,14 @@ export function accessNote({ who }: Readonly<Gated>, extra = ""): string {
 export function accessRefusals({ who }: Readonly<Gated>, extra = "") {
   return {
     401: jsonBody(
-      ErrorResponseSchema,
-      `The request has no owner session and no agent token, its \`Authorization\` header is not a bearer credential, or the agent token is unknown or revoked. \`WWW-Authenticate\` is \`${CHALLENGES.missing}\`, and \`${CHALLENGES.unknown}\` when the agent token is unknown or revoked.`,
+      RequestRefusalSchema,
+      `The request has no owner session and no agent token, its \`Authorization\` header is not a bearer credential, or the agent token is unknown or revoked (\`code\` is \`unknown-token\`). \`WWW-Authenticate\` is \`${CHALLENGES.missing}\`, and \`${CHALLENGES.unknown}\` when the agent token is unknown or revoked.`,
     ),
     403: jsonBody(
-      ErrorResponseSchema,
+      RequestRefusalSchema,
       who === "owner"
         ? `An agent token called this.${extra}`
-        : `The agent token lacks the \`${who}\` scope.${extra}`,
+        : `The agent token lacks the \`${who}\` scope (\`scope\` names it).${extra}`,
     ),
   };
 }

@@ -1,9 +1,11 @@
-import {
-  BUDGET_SPENT,
-  lacksScope,
-  UNKNOWN_TOKEN,
-} from "../../../core/contract/agent-token-contract.ts";
+import { BUDGET_SPENT } from "../../../core/contract/agent-token-contract.ts";
 import type { BudgetSpent } from "../../../core/contract/agent-token-contract.ts";
+import {
+  UNKNOWN_TOKEN_REFUSAL,
+  codedRefusal,
+  scopeRefusal,
+} from "../../../core/contract/error-wire.ts";
+import type { CodedRefusal, ScopeRefusal } from "../../../core/contract/error-wire.ts";
 import { byteSize } from "../../../core/contract/format.ts";
 import { THREAD_CONTENT_BYTES } from "../../../core/contract/limits.ts";
 import { PASTE_RESTORING_REFUSAL } from "../../../core/contract/restore-contract.ts";
@@ -22,7 +24,7 @@ import { retryAfterSeconds } from "../../access/core/agent-token-budget.ts";
 import type { UnknownToken } from "../../access/core/agent-token-budget.ts";
 import type { NeedsDelete } from "./thread-requirements.ts";
 
-const REFUSED_HOST = "url: the host is not globally reachable";
+const REFUSED_HOST = codedRefusal("refused-host", "url: the host is not globally reachable");
 
 const BUDGET_SPENT_MESSAGE =
   "This agent token has added its daily budget of Items, so nothing was saved. The budget starts again at 00:00 UTC.";
@@ -31,13 +33,16 @@ export const BATCH_CUT_SHORT =
   "This agent token used up its daily budget of Items while the batch ran. `results` holds the links saved before that, and the import cursor stays. The budget starts again at 00:00 UTC.";
 
 const TOO_LARGE = {
-  content: `content: longer than ${byteSize(THREAD_CONTENT_BYTES)}`,
-  page: `page: longer than ${byteSize(PAGE_BYTES)}`,
+  content: codedRefusal("too-large", `content: longer than ${byteSize(THREAD_CONTENT_BYTES)}`),
+  page: codedRefusal("too-large", `page: longer than ${byteSize(PAGE_BYTES)}`),
 } as const;
 
-const THREAD_KEPT = "page: the saved thread stays";
+const THREAD_KEPT = codedRefusal("thread-kept", "page: the saved thread stays");
 
-const NOT_WAITING = "fill: no Item with this link is waiting for its thread";
+const NOT_WAITING = codedRefusal(
+  "not-waiting",
+  "fill: no Item with this link is waiting for its thread",
+);
 
 type Unsaved =
   | NeedsDelete
@@ -54,12 +59,12 @@ export type Refusal =
   | {
       readonly kind: "needs-delete";
       readonly status: 403;
-      readonly body: { readonly error: string };
+      readonly body: ScopeRefusal;
     }
   | {
       readonly kind: "unknown-token";
       readonly status: 401;
-      readonly body: { readonly error: string };
+      readonly body: CodedRefusal<"unknown-token">;
     }
   | {
       readonly kind: "budget-spent";
@@ -75,7 +80,7 @@ export type Refusal =
   | {
       readonly kind: "refused";
       readonly status: 400;
-      readonly body: { readonly error: string; readonly fetch: "refused" };
+      readonly body: CodedRefusal<"refused-host">;
     }
   | {
       readonly kind: "invalid";
@@ -88,12 +93,12 @@ export type Refusal =
   | {
       readonly kind: "too-large";
       readonly status: 413;
-      readonly body: { readonly error: string };
+      readonly body: CodedRefusal<"too-large">;
     }
   | {
       readonly kind: "not-waiting" | "thread-kept";
       readonly status: 409;
-      readonly body: { readonly error: string };
+      readonly body: CodedRefusal<"not-waiting" | "thread-kept">;
     };
 
 export type AdmissionRefusal = Extract<Refusal, { readonly status: 401 | 429 | 503 }>;
@@ -103,10 +108,10 @@ export function refusalOf(outcome: Readonly<Unsaved>): Refusal;
 export function refusalOf(outcome: Readonly<Unsaved>): Refusal {
   switch (outcome.kind) {
     case "needs-delete":
-      return { kind: outcome.kind, status: 403, body: { error: lacksScope("delete") } };
+      return { kind: outcome.kind, status: 403, body: scopeRefusal("delete") };
 
     case "unknown-token":
-      return { kind: outcome.kind, status: 401, body: { error: UNKNOWN_TOKEN } };
+      return { kind: outcome.kind, status: 401, body: UNKNOWN_TOKEN_REFUSAL };
 
     case "budget-spent": {
       return {
@@ -121,10 +126,10 @@ export function refusalOf(outcome: Readonly<Unsaved>): Refusal {
       return { kind: outcome.kind, status: 503, body: PASTE_RESTORING_REFUSAL };
 
     case "refused":
-      return { kind: outcome.kind, status: 400, body: { error: REFUSED_HOST, fetch: "refused" } };
+      return { kind: outcome.kind, status: 400, body: REFUSED_HOST };
 
     case "too-large":
-      return { kind: outcome.kind, status: 413, body: { error: TOO_LARGE[outcome.field] } };
+      return { kind: outcome.kind, status: 413, body: TOO_LARGE[outcome.field] };
 
     case "invalid": {
       return {
@@ -135,10 +140,10 @@ export function refusalOf(outcome: Readonly<Unsaved>): Refusal {
     }
 
     case "not-waiting":
-      return { kind: outcome.kind, status: 409, body: { error: NOT_WAITING } };
+      return { kind: outcome.kind, status: 409, body: NOT_WAITING };
 
     case "thread-kept":
-      return { kind: outcome.kind, status: 409, body: { error: THREAD_KEPT } };
+      return { kind: outcome.kind, status: 409, body: THREAD_KEPT };
 
     default: {
       const exhaustive: never = outcome;

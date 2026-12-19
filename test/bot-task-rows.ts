@@ -3,7 +3,10 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 
 import { HOUR_MS } from "../src/core/contract/time-units.ts";
-import type { Instance } from "./instance.ts";
+import { picksFor } from "./bot-task-fixtures.ts";
+import type { BotLibrary } from "./bot-task-fixtures.ts";
+import { snapshotBefore } from "./instance-database.ts";
+import type { Instance, Json } from "./instance.ts";
 
 export { jobRow } from "./job-fixtures.ts";
 
@@ -119,4 +122,74 @@ export function topicPage(instance: Instance, topicId: number) {
   return page === undefined
     ? null
     : PageSchema.parse({ ...page, built_from: z.json().parse(JSON.parse(page.built_from)) });
+}
+
+interface AnsweredPick {
+  readonly library: BotLibrary;
+  readonly job: number;
+  readonly task: number;
+}
+
+export const ANSWERED_PICK: AnsweredPick = {
+  library: { source: 1, candidates: [2, 3] },
+  job: 5,
+  task: 21,
+};
+
+export const RETAGGED_PICK: AnsweredPick = {
+  library: { source: 3, candidates: [2, 1] },
+  job: 6,
+  task: 22,
+};
+
+const FAR = 4_000_000_000_000;
+
+const quoted = (value: Json): string => `'${JSON.stringify(value).replaceAll("'", "''")}'`;
+
+const seenAt = (id: number, tags: ReadonlyArray<string>) => ({
+  id,
+  digest: 10 + id,
+  storedTags: JSON.stringify(tags),
+  storedTopic: "Lattices",
+});
+
+function seededItem(id: number, tags: ReadonlyArray<string>): string {
+  const address = `https://example.com/answered/${String(id)}`;
+  const title = `Quasar lattice ${String(id)}`;
+  const digest = { title, topic: "Lattices", tags, summary: "A summary.", keyPoints: ["One"] };
+
+  return `
+    insert into items (id, source, kind, normalized_url, original_url, saved_at, title, post_text, topic_id)
+      values (${String(id)}, 'article', 'article', '${address}', '${address}', 1, '${title}', 'Text.', 1);
+    insert into digests (id, item_id, digest, title, topic, generation, created_at)
+      values (${String(10 + id)}, ${String(id)}, ${quoted(digest)}, '${title}', 'Lattices', 0, 1);
+    insert into item_tags (item_id, tag_id) select ${String(id)}, id from tags where name in (select value from json_each(${quoted(tags)}));`;
+}
+
+function seededPick({ library, job, task }: AnsweredPick): string {
+  const [picked, other] = library.candidates;
+  const context = {
+    source: seenAt(library.source, ["quasar", "decoder"]),
+    sent: [seenAt(picked, ["quasar"]), seenAt(other, ["quasar"])],
+  };
+
+  return `
+    insert into jobs (id, kind, item_id, state, next_attempt_at)
+      values (${String(job)}, 'related_pick', ${String(library.source)}, 'queued', ${String(FAR)});
+    insert into ai_tasks (id, kind, inputs, input_revision, executor, attempts, deadline, state, result, item_id, job_id, context, sent_at, answered_at)
+      values (${String(task)}, 'related_pick', '{}', ${String(10 + library.source)}, 'grok-bot', 1, ${String(FAR)}, 'running', ${quoted(picksFor(picked))}, ${String(library.source)}, ${String(job)}, ${quoted(context)}, 1, 2);`;
+}
+
+export function picksAnsweredBeforeDigestColumns(): Uint8Array {
+  return snapshotBefore(
+    "0011_digest_columns.sql",
+    `
+    insert into topics (id, key, name) values (1, 'lattices', 'Lattices');
+    insert into tags (id, key, name) values (1, 'quasar', 'quasar'), (2, 'decoder', 'decoder');
+    ${seededItem(1, ["quasar", "decoder"])}
+    ${seededItem(2, ["quasar"])}
+    ${seededItem(3, ["quasar"])}
+    ${seededPick(ANSWERED_PICK)}
+    ${seededPick(RETAGGED_PICK)}`,
+  );
 }

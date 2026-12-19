@@ -68,8 +68,6 @@ export const TEXT = {
     "Settings saved. Couldn’t connect to the address. Check the address and your connection.",
   checkNotInstance:
     "Settings saved. Something answered at that address, but it isn’t a Threadsift instance. Check that it points to your instance and accepts agent tokens.",
-  checkInstanceOutdated:
-    "Settings saved. A Threadsift instance answered, but it’s older than the extension and doesn’t support this check. Update your instance, though saving pages may still work.",
   checkTokenRefused:
     "Settings saved. Threadsift rejected the agent token because it’s wrong or revoked. Enter a new one.",
   checkScopeRefused:
