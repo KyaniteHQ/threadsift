@@ -163,7 +163,7 @@ export interface AnchoredOutcome extends SettledOutcome {
   readonly precondition: Precondition<AnchoredOutcome>;
 }
 
-export interface OpenTask {
+interface OpenTask {
   readonly taskId: number;
   readonly current: Readonly<SQLWrapper>;
 }

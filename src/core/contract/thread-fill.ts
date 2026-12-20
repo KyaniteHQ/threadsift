@@ -15,22 +15,22 @@ import type { ThreadAnswers } from "./thread-answers.ts";
 
 export const THREAD_QUERY = "limit=500&raw_json=1";
 
-export type AnswerFor = (address: string, deadlineMs: number) => Promise<FillAnswer>;
+type AnswerFor = (address: string, deadlineMs: number) => Promise<FillAnswer>;
 
-export interface FillStart {
+interface FillStart {
   readonly addressFor: (commentId: string) => string;
   readonly postId: string;
   readonly first: Readonly<FillAnswer>;
   readonly hidden: ReadonlyArray<string>;
 }
 
-export interface FillLimits {
+interface FillLimits {
   readonly deadlineMs: number;
   readonly signal?: AbortSignal | undefined;
   readonly mayContinue?: (() => Promise<boolean>) | undefined;
 }
 
-export interface Filled {
+interface Filled {
   readonly answers: ThreadAnswers;
   readonly window: RequestWindow;
   readonly rateLimited: boolean;

@@ -23,13 +23,13 @@ export const ImportSchema = z.object({
   cursor: z.string().min(1).max(IMPORT_CURSOR_MAX),
 });
 
-export const GuardedImportSchema = z.strictObject({
+const GuardedImportSchema = z.strictObject({
   ...ImportSchema.shape,
   previous: z.string().min(1).max(IMPORT_CURSOR_MAX),
   previousUpdatedAt: z.number().int(),
 });
 
-export const UnguardedImportSchema = z.strictObject({
+const UnguardedImportSchema = z.strictObject({
   ...ImportSchema.shape,
   previous: z.null().optional(),
 });

@@ -42,7 +42,7 @@ const ViewSchema = z.discriminatedUnion("filter", [
   z.object({ filter: z.literal("nothing-kept"), count: KeptCount }),
 ]);
 
-export type CommentsFilter = z.infer<typeof ViewSchema>;
+type CommentsFilter = z.infer<typeof ViewSchema>;
 
 export const CommentsViewSchema = z.object({
   reported: WholeCount.nullable(),

@@ -72,7 +72,7 @@ export const NOT_SENT = sql`${aiTasks.sentAt} is null`;
 
 export const UNSENT = sql`${UNANSWERED} and ${NOT_SENT}`;
 
-export function refusedAs(refusal: string): SQL {
+function refusedAs(refusal: string): SQL {
   return sql`${aiTasks.state} = 'failed' and ${aiTasks.refusal} = ${refusal}`;
 }
 

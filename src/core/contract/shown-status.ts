@@ -17,7 +17,7 @@ type DigestShown =
   | { readonly digestOutcome: "none" | "pending"; readonly digestFailure: null }
   | { readonly digestOutcome: "failed"; readonly digestFailure: DigestFailure };
 
-export function shownDigest(outcome: DigestOutcome, failure: DigestFailure | null): DigestShown {
+function shownDigest(outcome: DigestOutcome, failure: DigestFailure | null): DigestShown {
   if (outcome === "failed") {
     if (failure === null) throw new Error("A failed Digest comes with its failure");
 

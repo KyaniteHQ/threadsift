@@ -7,7 +7,7 @@ export const AI_MODEL_MAX = 240;
 export const AI_EFFORT_MAX = 32;
 
 const Model = z.string().trim().min(1).max(AI_MODEL_MAX);
-export const KeyInputSchema = z.string().min(1).max(SECRET_INPUT_MAX).optional();
+const KeyInputSchema = z.string().min(1).max(SECRET_INPUT_MAX).optional();
 const CliModel = z
   .string()
   .trim()

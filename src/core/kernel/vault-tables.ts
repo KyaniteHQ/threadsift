@@ -47,7 +47,7 @@ const FolderDestinationSchema = z.object({
   folder: z.string().startsWith("/"),
 });
 
-export type VaultDestination =
+type VaultDestination =
   | z.infer<typeof GithubDestinationSchema>
   | z.infer<typeof FolderDestinationSchema>;
 

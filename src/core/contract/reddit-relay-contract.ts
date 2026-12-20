@@ -43,7 +43,7 @@ export interface Candidate {
   readonly working?: boolean;
 }
 
-export type RelayReply =
+type RelayReply =
   | { readonly kind: "working" }
   | { readonly kind: "state"; readonly state: RedditConnectState };
 

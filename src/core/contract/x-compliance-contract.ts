@@ -1,6 +1,8 @@
 import { z } from "zod";
 
-export const COMPLIANCE_JOBS_PATH = "/2/compliance/jobs";
+import { parseJsonText } from "./json-text.ts";
+
+const COMPLIANCE_JOBS_PATH = "/2/compliance/jobs";
 
 export function complianceJobName(instance: string): string {
   return `threadsift-${instance}`;
@@ -13,7 +15,7 @@ const JOB_FIELDS =
 
 const POST_ID = /^\d{1,19}$/u;
 
-export const ComplianceJobSchema = z.object({
+const ComplianceJobSchema = z.object({
   id: z.string().regex(/^\d{1,32}$/u),
   status: z.string(),
   name: z.string().optional(),
@@ -37,19 +39,15 @@ const ComplianceResultSchema = z.looseObject({
 
 export type ComplianceResult = z.infer<typeof ComplianceResultSchema>;
 
-export interface ComplianceResults {
+interface ComplianceResults {
   readonly results: ReadonlyArray<ComplianceResult>;
   readonly unreadable: number;
 }
 
 function resultOf(line: string): ComplianceResult | null {
-  try {
-    const parsed = ComplianceResultSchema.safeParse(JSON.parse(line));
+  const parsed = parseJsonText(ComplianceResultSchema, line);
 
-    return parsed.success ? parsed.data : null;
-  } catch {
-    return null;
-  }
+  return parsed?.success === true ? parsed.data : null;
 }
 
 export function complianceResultsOf(text: string): ComplianceResults {

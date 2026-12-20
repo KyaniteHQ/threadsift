@@ -215,7 +215,7 @@ export const RUN_COUNTS = {
   queuedDigests: WholeCount,
 };
 
-export const DONE_COUNTS = { ...RUN_COUNTS, unfinished: WholeCount };
+const DONE_COUNTS = { ...RUN_COUNTS, unfinished: WholeCount };
 
 export const RestoreStatusSchema = z.discriminatedUnion("state", [
   z.object({ state: z.literal("none"), ...Library }),
