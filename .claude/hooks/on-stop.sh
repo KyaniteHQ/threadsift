@@ -37,12 +37,13 @@ programs_for() {
 # Fails only when Corepack reports that the pnpm version package.json pins is not in its cache, which it would
 # otherwise download. Every other outcome succeeds: the preflight reports a missing node or pnpm itself, the check
 # reports a used-up budget as the time limit, and any other error, such as an invalid package.json, shows up as a
-# failed check. Corepack runs offline and leaves package.json as it is.
+# failed check. Corepack runs offline and leaves package.json as it is. Without a packageManager field, Corepack uses
+# the last-known-good pnpm or its built-in default, without looking up the newest version.
 pnpm_starts() {
   local bin=$top/.devenv/profile/bin status=0 output
   [[ -f $bin/node && -x $bin/node && -f $bin/pnpm && -x $bin/pnpm ]] || return 0
   output=$(cd -- "$top" && PATH=$bin:$PATH COREPACK_ENABLE_NETWORK=0 COREPACK_ENABLE_AUTO_PIN=0 \
-    budget "$bin/pnpm" --version 2>&1) || status=$?
+    COREPACK_DEFAULT_TO_LATEST=0 budget "$bin/pnpm" --version 2>&1) || status=$?
   if ((status == 0 || status == 124 || status == 137)); then return 0; fi
   [[ $output != *"Network access disabled by the environment"* ]]
 }
@@ -52,7 +53,8 @@ pnpm_starts() {
 # the checkout's devenv profile, and Corepack stays offline and leaves package.json as it is. pnpm stops with "Run pnpm install" when node_modules is
 # out of date, which counts as a failed check.
 run_checks() {
-  local -x PATH=$tools/.devenv/profile/bin:$PATH COREPACK_ENABLE_NETWORK=0 COREPACK_ENABLE_AUTO_PIN=0
+  local -x PATH=$tools/.devenv/profile/bin:$PATH COREPACK_ENABLE_NETWORK=0 COREPACK_ENABLE_AUTO_PIN=0 \
+    COREPACK_DEFAULT_TO_LATEST=0
   run_check "pnpm run check" "$tools/.devenv/profile/bin/pnpm" run check
 }
 
