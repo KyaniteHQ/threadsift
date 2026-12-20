@@ -22,16 +22,9 @@ interface Write {
 
 export type Method = "GET" | Write;
 
-type JsonValue =
-  | string
-  | number
-  | boolean
-  | null
-  | undefined
-  | ReadonlyArray<JsonValue>
-  | { readonly [key: string]: JsonValue };
+type JsonValue = string | number | boolean | null | ReadonlyArray<JsonValue> | JsonBody;
 
-export type JsonBody = { readonly [key: string]: JsonValue };
+export type JsonBody = { readonly [key: string]: JsonValue | undefined };
 
 interface Call {
   readonly json?: JsonBody;
