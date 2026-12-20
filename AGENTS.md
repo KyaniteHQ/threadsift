@@ -34,6 +34,10 @@ The docs hold only what the code, the tests, the config and `git log` cannot sho
 
 `docs/testing.md` overrides broader testing instructions for this repo.
 
+## Checks when a turn ends
+
+When you end a turn, a Stop hook runs `pnpm run check` in each checkout of this repository that the session worked in and that differs from `main` (committed, uncommitted, untracked or deleted files). A checkout counts when the session runs in it, or when the session's own Edit or Write paths, a leading `cd` or a `git -C` name it. A failure keeps the turn going with the check's output, for up to three stops in a row. The hook lets you stop with a notice when nothing changed since the failure, when the checkout lacks its devenv shell or its packages (`pnpm install --frozen-lockfile`), or when its 55 s limit runs out, so a finished turn does not prove the checks passed. It runs no tests and replaces neither the commit hook, the push hook nor the `ci:gate` task: the Finish steps in `docs/agents/changing-code.md` still apply.
+
 ## Issues
 
 Future work is the ordered list in [the roadmap](roadmap.md). An issue on `kyanitehq/threadsift` (use `gh`) exists only for a roadmap item the owner gave one, and for Renovate's Dependency Dashboard (#5). The `ready-for-agent` label marks an issue an agent can pick up as written.
