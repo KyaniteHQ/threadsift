@@ -18,6 +18,7 @@
     }
   },
   "enabledPlugins": {
+    "impeccable@impeccable": false,
     "modern-web-guidance@googlechrome": true
   },
   "enabledMcpjsonServers": ["x-docs"],
