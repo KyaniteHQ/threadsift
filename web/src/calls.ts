@@ -1,16 +1,7 @@
 import type { ZodType } from "zod";
 
 import { DATABASE_HEADER } from "../../src/core/contract/access-contract.ts";
-import type {
-  ChangeBudgetRequest,
-  RevokeTokensRequest,
-  CreateTokenRequest,
-} from "../../src/core/contract/access-wire.ts";
 import { within } from "../../src/core/contract/deadline.ts";
-import type { CreateHighlightRequest } from "../../src/core/contract/highlight-contract.ts";
-import type { ImportRequest } from "../../src/core/contract/import-list.ts";
-import type { ReadingProgressRequest } from "../../src/core/contract/reading-progress.ts";
-import type { XApiLimitsWrite } from "../../src/core/contract/x-api-contract.ts";
 
 let unauthorized: (() => void) | null = null;
 
@@ -31,15 +22,9 @@ interface Write {
 
 export type Method = "GET" | Write;
 
-export type JsonBody =
-  | Readonly<Record<string, string | number | boolean | undefined>>
-  | Readonly<XApiLimitsWrite>
-  | Readonly<CreateHighlightRequest>
-  | Readonly<ImportRequest>
-  | Readonly<CreateTokenRequest>
-  | Readonly<ChangeBudgetRequest>
-  | Readonly<RevokeTokensRequest>
-  | Readonly<ReadingProgressRequest>;
+type JsonValue = string | number | boolean | null | ReadonlyArray<JsonValue> | JsonBody;
+
+export type JsonBody = { readonly [key: string]: JsonValue | undefined };
 
 interface Call {
   readonly json?: JsonBody;

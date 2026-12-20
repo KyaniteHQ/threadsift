@@ -17,7 +17,7 @@ const BUDGET_INPUT = {
 export const DEFAULT_BUDGET_TEXT = String(DEFAULT_TOKEN_BUDGET);
 
 export function useBudgetField(initial: string) {
-  const field = useField(null, initial);
+  const field = useField(initial);
   const { value, fail, set } = field;
 
   const read = useCallback(() => {

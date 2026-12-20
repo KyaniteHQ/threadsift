@@ -8,18 +8,16 @@ import { removeGithubToken, saveGithubToken, verifyGithubToken } from "./github-
 import { GITHUB_TEXT, TOKEN_STATES, refusalText, verifiedText } from "./github-text.ts";
 import { useField } from "./use-form.ts";
 import type { FieldState } from "./use-form.ts";
-import { outcomeOf, useAction, useActionButtons, useActionFlow } from "./use-settings-action.ts";
+import { useActionForm } from "./use-settings-action.ts";
 import type { Task } from "./use-settings-action.ts";
 
 export const GITHUB_STATE_ID = "github-state";
-
-type Action = "save" | "verify" | "remove";
 
 const FAILED = {
   save: GITHUB_TEXT.saveFailed,
   verify: GITHUB_TEXT.verifyFailed,
   remove: GITHUB_TEXT.removeFailed,
-} as const satisfies Record<Action, string>;
+} as const;
 
 type Changed = (view: GithubSettingsView) => void;
 
@@ -81,46 +79,15 @@ const WORDS = {
 
 export function useGithubForm(view: GithubSettingsView, changed: Changed) {
   const token = useField();
-  const { flow, run } = useActionFlow<Action>(FAILED);
 
-  const unavailable = credentialReasons(view.token, WORDS);
-
-  const submit = useAction({
-    run,
-    action: "save",
-    unavailable: unavailable.save,
-    task: useSave(token, changed),
-  });
-
-  const verifyNow = useAction({
-    run,
-    action: "verify",
-    unavailable: unavailable.verify,
-    task: verify,
-  });
-
-  const removeNow = useAction({
-    run,
-    action: "remove",
-    unavailable: unavailable.remove,
-    task: useRemove(token, changed),
-  });
-
-  const buttons = useActionButtons({
+  const form = useActionForm({
     check: "verify",
+    failed: FAILED,
+    tasks: { save: useSave(token, changed), verify, remove: useRemove(token, changed) },
     labels: LABELS,
-    unavailable,
+    unavailable: credentialReasons(view.token, WORDS),
     explainedBy: view.token === "none" ? GITHUB_STATE_ID : undefined,
-    press: { check: verifyNow, remove: removeNow },
   });
 
-  return {
-    token,
-    flow,
-    result: outcomeOf(flow),
-    busy: flow.kind === "running",
-    secretMissing: view.token === "no-sealing-key",
-    buttons,
-    submit,
-  };
+  return { token, ...form, secretMissing: view.token === "no-sealing-key" };
 }

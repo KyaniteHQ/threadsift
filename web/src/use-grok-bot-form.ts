@@ -6,18 +6,16 @@ import { removeGrokBot, saveGrokBot, testGrokBot } from "./grok-bot-api.ts";
 import { GROK_BOT_TEXT, KEY_STATES, RESULT_TEXT } from "./grok-bot-text.ts";
 import { useField } from "./use-form.ts";
 import type { FieldState } from "./use-form.ts";
-import { outcomeOf, useAction, useActionButtons, useActionFlow } from "./use-settings-action.ts";
+import { outcomeOf, useAction, useActionFlow, useActionForm } from "./use-settings-action.ts";
 import type { ActionButton, Task } from "./use-settings-action.ts";
 
 export const GROK_BOT_STATE_ID = "grok-bot-state";
-
-type Action = "save" | "test" | "remove";
 
 const FAILED = {
   save: GROK_BOT_TEXT.saveFailed,
   test: GROK_BOT_TEXT.testFailed,
   remove: GROK_BOT_TEXT.removeFailed,
-} as const satisfies Record<Action, string>;
+} as const;
 
 const SAVE_FAILED = { save: GROK_BOT_TEXT.saveFailed } as const;
 
@@ -126,8 +124,8 @@ export function testUnavailable({ key }: Readonly<GrokBotView>): string | null {
   return key === "none" ? GROK_BOT_TEXT.resultNotConfigured : KEY_STATES[key];
 }
 
-export function useWebhookFields(view: GrokBotView, changed: Changed) {
-  const address = useField(null, view.webhookUrl ?? "");
+function useWebhookFields(view: GrokBotView, changed: Changed) {
+  const address = useField(view.webhookUrl ?? "");
   const key = useField();
   const fields = { address, key };
   const save = useSave(view, fields, changed);
@@ -168,46 +166,24 @@ export function useWebhookSave(view: GrokBotView, changed: Changed) {
 
 export function useGrokBotForm(view: GrokBotView, changed: Changed) {
   const webhook = useWebhookFields(view, changed);
-  const { flow, run } = useActionFlow<Action>(FAILED);
 
-  const unavailable = {
-    save: view.key === "no-sealing-key" ? KEY_STATES["no-sealing-key"] : null,
-    test: testUnavailable(view),
-    remove: view.configured ? null : GROK_BOT_TEXT.removeNothing,
-  } as const;
-
-  const submit = useAction({
-    run,
-    action: "save",
-    unavailable: unavailable.save,
-    task: webhook.save,
-  });
-
-  const testNow = useAction({ run, action: "test", unavailable: unavailable.test, task: test });
-
-  const removeNow = useAction({
-    run,
-    action: "remove",
-    unavailable: unavailable.remove,
-    task: useRemove(webhook.forget, changed),
-  });
-
-  const buttons = useActionButtons({
+  const form = useActionForm({
     check: "test",
+    failed: FAILED,
+    tasks: { save: webhook.save, test, remove: useRemove(webhook.forget, changed) },
     labels: LABELS,
-    unavailable,
+    unavailable: {
+      save: view.key === "no-sealing-key" ? KEY_STATES["no-sealing-key"] : null,
+      test: testUnavailable(view),
+      remove: view.configured ? null : GROK_BOT_TEXT.removeNothing,
+    },
     explainedBy: view.key === "none" ? GROK_BOT_STATE_ID : undefined,
-    press: { check: testNow, remove: removeNow },
   });
 
   return {
     address: webhook.address,
     key: webhook.key,
-    flow,
-    result: outcomeOf(flow),
-    busy: flow.kind === "running",
-    buttons,
     keyRequired: webhook.keyRequired,
-    submit,
+    ...form,
   };
 }

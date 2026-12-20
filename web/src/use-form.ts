@@ -15,10 +15,9 @@ export interface FieldState {
   readonly set: (value: string) => void;
 }
 
-function useFailureFocus(
-  ref: RefObject<HTMLInputElement | null>,
-  failure: Readonly<{ message: string | null; focus: boolean; otherError: string }>,
-) {
+type Failure = Readonly<{ message: string | null; focus: boolean; otherError: string }>;
+
+function useFailureFocus(ref: RefObject<HTMLInputElement | null>, failure: Failure) {
   const announce = useContext(FieldVoiceContext)?.announce;
   useLayoutEffect(() => {
     const field = ref.current;
@@ -35,14 +34,14 @@ function useFailureFocus(
   }, [announce, failure, ref]);
 }
 
-export function useField(initialError: string | null = null, initialValue = ""): FieldState {
+export function useField(initialValue = ""): FieldState {
   const ref = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState(initialValue);
   const [describeError, setDescribeError] = useState(true);
   const left = useCallback(() => {
     setDescribeError(true);
   }, []);
-  const [failure, setFailure] = useState({ message: initialError, focus: false, otherError: "" });
+  const [failure, setFailure] = useState<Failure>({ message: null, focus: false, otherError: "" });
   useFailureFocus(ref, failure);
 
   const change = useCallback((event: ChangeEvent<HTMLInputElement>) => {

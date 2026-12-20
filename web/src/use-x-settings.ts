@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { DAY_MS } from "../../src/core/contract/time-units.ts";
 import type { XApiSettingsView } from "../../src/core/contract/x-api-contract.ts";
 import type { XSettingsView } from "../../src/core/contract/x-settings-contract.ts";
 import type { Loaded } from "./settings-load-types.ts";
 import { usePolling } from "./use-polling.ts";
+import { useTicket } from "./use-ticket.ts";
 import { readSpend, readReader } from "./x-api.ts";
 import type { XSectionView } from "./x-api.ts";
 
@@ -12,24 +13,24 @@ const CHECK_POLL_MS = 15_000;
 
 function useFreshPart<Value>(initial: Value | null, read: (signal: AbortSignal) => Promise<Value>) {
   const [value, setValue] = useState<Value>();
-  const pending = useRef<AbortController | null>(null);
-  const apply = useCallback((part: Value) => {
-    pending.current?.abort();
-    setValue(() => part);
-  }, []);
+  const ticket = useTicket();
+  const apply = useCallback(
+    (part: Value) => {
+      ticket.take();
+      setValue(() => part);
+    },
+    [ticket],
+  );
   const request = useCallback(() => {
-    pending.current?.abort();
-    const controller = new AbortController();
-    pending.current = controller;
-    return read(controller.signal).then(
+    const signal = ticket.take();
+    return read(signal).then(
       (result) => {
-        if (!controller.signal.aborted) setValue(() => result);
+        if (!signal.aborted) setValue(() => result);
         return null;
       },
       () => null,
     );
-  }, [read]);
-  useEffect(() => () => pending.current?.abort(), []);
+  }, [ticket, read]);
   return { value: value ?? initial, apply, request };
 }
 

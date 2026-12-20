@@ -11,13 +11,7 @@ import { removeObsidian, saveObsidian, verifyObsidian } from "./obsidian-api.ts"
 import { OBSIDIAN_TEXT as TEXT } from "./obsidian-text.ts";
 import { useField } from "./use-form.ts";
 import type { FieldState } from "./use-form.ts";
-import {
-  outcomeOf,
-  runningAction,
-  useAction,
-  useActionButtons,
-  useActionFlow,
-} from "./use-settings-action.ts";
+import { runningAction, useActionForm } from "./use-settings-action.ts";
 import type { Outcome, Task } from "./use-settings-action.ts";
 
 type FormFieldKey = "repository" | "branch" | "token" | "folder";
@@ -83,7 +77,7 @@ const LABELS = {
 } as const;
 
 function useClearingField(value: string): FieldState {
-  const field = useField(null, value);
+  const field = useField(value);
   const { change, fail } = field;
   const edit = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
@@ -150,51 +144,25 @@ function useActions(
   { mode, fields, token, failures }: Readonly<ReturnType<typeof useDraft>>,
   changed: (view: VaultView) => void,
 ) {
-  const { flow, run } = useActionFlow<Action>(FAILED);
   const unwritable = unwritableReason(mode, view);
-  const unavailable = {
-    save: unwritable,
-    verify: unwritable,
-    remove: view.mode === "none" ? TEXT.missing : null,
-  } as const;
 
-  const task = useTasks(fields, changed, token.clear, failures);
-
-  const submit = useAction({
-    run,
-    action: "save",
-    unavailable: unavailable.save,
-    task: task.save,
-  });
-
-  const verifyNow = useAction({
-    run,
-    action: "verify",
-    unavailable: unavailable.verify,
-    task: task.verify,
-  });
-
-  const removeNow = useAction({
-    run,
-    action: "remove",
-    unavailable: unavailable.remove,
-    task: task.remove,
-  });
-
-  const buttons = useActionButtons({
+  return useActionForm({
     check: "verify",
+    failed: FAILED,
+    tasks: useTasks(fields, changed, token.clear, failures),
     labels: LABELS,
-    unavailable,
+    unavailable: {
+      save: unwritable,
+      verify: unwritable,
+      remove: view.mode === "none" ? TEXT.missing : null,
+    },
     showReason: unwritable !== null,
-    press: { check: verifyNow, remove: removeNow },
   });
-
-  return { flow, submit, buttons };
 }
 
 export function useObsidian(view: VaultView, changed: (view: VaultView) => void) {
   const draft = useDraft(view);
-  const { flow, submit, buttons } = useActions(view, draft, changed);
+  const { flow, submit, buttons, busy, result } = useActions(view, draft, changed);
   const { mode, setMode, folder, repository, branch, token } = draft;
 
   return {
@@ -206,9 +174,9 @@ export function useObsidian(view: VaultView, changed: (view: VaultView) => void)
     token,
     submit,
     buttons,
-    busy: flow.kind === "running",
+    busy,
     running: runningAction(flow),
-    outcome: outcomeOf(flow),
+    outcome: result,
   };
 }
 

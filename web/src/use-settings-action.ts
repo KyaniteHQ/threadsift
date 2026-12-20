@@ -148,6 +148,14 @@ function reasonOf(reason: Unavailable, explainedBy: string | undefined) {
   return explainedBy === undefined ? { hint: reason } : { reasonId: explainedBy };
 }
 
+interface FormSet<Check extends string, Extra extends string> extends Omit<
+  ButtonSet<Check>,
+  "press"
+> {
+  readonly failed: Readonly<Record<"save" | "remove" | Check | Extra, string>>;
+  readonly tasks: Readonly<Record<"save" | "remove" | Check, Task>>;
+}
+
 export function useActionButtons<Check extends string>({
   check,
   labels,
@@ -196,4 +204,41 @@ export function useActionButtons<Check extends string>({
       saveSecondary,
     ],
   );
+}
+
+export function useActionForm<Check extends string, Extra extends string = never>({
+  failed,
+  tasks,
+  ...buttonSet
+}: Readonly<FormSet<Check, Extra>>) {
+  const { check, unavailable } = buttonSet;
+  const { flow, run } = useActionFlow<"save" | "remove" | Check | Extra>(failed);
+
+  const submit = useAction({
+    run,
+    action: "save",
+    unavailable: unavailable.save,
+    task: tasks.save,
+  });
+
+  const checkNow = useAction({
+    run,
+    action: check,
+    unavailable: unavailable[check],
+    task: tasks[check],
+  });
+
+  const removeNow = useAction({
+    run,
+    action: "remove",
+    unavailable: unavailable.remove,
+    task: tasks.remove,
+  });
+
+  const buttons = useActionButtons({
+    ...buttonSet,
+    press: { check: checkNow, remove: removeNow },
+  });
+
+  return { flow, run, submit, buttons, result: outcomeOf(flow), busy: flow.kind === "running" };
 }

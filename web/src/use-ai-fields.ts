@@ -55,8 +55,8 @@ function useClearing(field: FieldState, clear: () => void): FieldState {
 }
 
 function useModelFields(provider: Provider, savedModel: string, savedEffort: string) {
-  const modelField = useField(null, savedModel);
-  const effortField = useField(null, savedEffort);
+  const modelField = useField(savedModel);
+  const effortField = useField(savedEffort);
   const [modelTyped, setModelTyped] = useState(false);
   const { fail, set: setModel } = modelField;
   const { set: setEffort } = effortField;
@@ -227,7 +227,7 @@ export function useAiFields(view: AiView, stayOnPage: () => void) {
     offered?.provider ?? providers[0] ?? PROVIDERS["openai-compatible"].id,
   );
 
-  const savedBaseUrl = useField(null, saved.address);
+  const savedBaseUrl = useField(saved.address);
   const { model, effort, modelTyped, setModelTyped, changeModel, changeEffort, clearError } =
     useModelFields(provider, saved.model, saved.effort);
   const resetModel = useResetModel(saved, model, effort, setModelTyped);
