@@ -1,10 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { z } from "zod";
-
 import { readPrefix } from "../src/core/kernel/capped.ts";
-import { parsedJson } from "../src/core/kernel/parsed-json.ts";
 
 const encoder = new TextEncoder();
 
@@ -28,16 +25,5 @@ describe("readPrefix", () => {
       "error code: 1016",
       "error code: 10",
     ]);
-  });
-});
-
-describe("parsedJson", () => {
-  it("rethrows an exception that a schema transform throws and reads the other bad text as null", () => {
-    const Throwing = z.unknown().transform(() => {
-      throw new TypeError("transform failed");
-    });
-
-    assert.equal(parsedJson(z.object({ name: z.string() }), "{"), null);
-    assert.throws(() => parsedJson(Throwing, "1"), { message: "transform failed" });
   });
 });

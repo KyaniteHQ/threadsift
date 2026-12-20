@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 
 import { z } from "zod";
 
+import { parsedJson } from "../src/core/kernel/parsed-json.ts";
 import { signInFrom } from "../src/targets/node/cli-sign-in.ts";
 import type { ExitedEnd } from "../src/targets/node/cli-sign-in.ts";
 import { loginStatusOf, readOutcome } from "../src/targets/node/codex-protocol.ts";
@@ -68,5 +69,16 @@ describe("the refusal read from a Codex turn that failed", () => {
         { kind: "refused", reason: "provider-busy", status: null },
       ],
     );
+  });
+});
+
+describe("parsedJson", () => {
+  it("rethrows an exception that a schema transform throws and reads the other bad text as null", () => {
+    const Throwing = z.unknown().transform(() => {
+      throw new TypeError("transform failed");
+    });
+
+    assert.equal(parsedJson(z.object({ name: z.string() }), "{"), null);
+    assert.throws(() => parsedJson(Throwing, "1"), { message: "transform failed" });
   });
 });
