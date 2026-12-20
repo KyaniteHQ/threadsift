@@ -168,15 +168,15 @@ An Instance reports no build. No route, screen or log line names a commit, and t
 2. Map the digest to commits:
 
    ```sh
-   gh api '/orgs/KyaniteHQ/packages/container/threadsift/versions?per_page=100' --jq '.[] | select(.name == "<sha256:digest>") | .metadata.container.tags'
+   gh api --paginate '/orgs/KyaniteHQ/packages/container/threadsift/versions?per_page=100' --jq '.[] | select(.name == "<sha256:digest>") | .metadata.container.tags'
    ```
 
-   The `gh` login needs the `read:packages` scope ([List package versions for a package owned by an organization](https://docs.github.com/en/rest/packages/packages#list-package-versions-for-a-package-owned-by-an-organization)). The call reads the newest 100 versions. When it prints nothing for a digest that the host holds, add `--paginate` to read every page.
-3. Read the tags. The `image` job of the gate workflow tags a commit's image `sha-<commit>`, and moves `main` to the digest after the start check. A bare 64-character hexadecimal tag is a layer cache entry that `--cache-to` writes during the build, so ignore it.
+   Put the whole `sha256:` value in the placeholder. The `gh` login needs the `read:packages` scope ([List package versions for a package owned by an organization](https://docs.github.com/en/rest/packages/packages#list-package-versions-for-a-package-owned-by-an-organization)). Keep `--paginate`: each build writes several package versions, so one page of 100 reaches back only a few builds.
+3. Read the tags. Each `sha-<commit>` tag names a commit whose `image` job pushed this image. Ignore `main` and the bare 64-character hexadecimal tags, which are layer cache entries that `--cache-to` writes. A docs-only commit gets no `sha-` tag, and neither does a commit whose `image` job skipped its steps because `main` had moved on.
 
-   A digest can carry several `sha-` tags. The build reads and writes that layer cache in the same repository, and a commit that changes no file the Containerfile copies reuses every layer, so its image keeps the digest of the commit before it. A build without the cache can give another digest for the same files, because layers keep file times: two builds of one context that differed only in a file's time gave two digests (`podman build --no-cache`, Podman 6.1.4, 2026-12-20).
-4. To learn whether the image holds a change, run `git merge-base --is-ancestor <commit of the change> <oldest commit among the tags>`. Exit code 0 means it does. Use the oldest commit, because the others add no file the image copies. A change that touches no such file is in no image.
-5. Cross-check the commit against the database. The container keeps its database in `$DATA_DIR/threadsift.db`, and the Containerfile sets `DATA_DIR` to `/data`. Read the newest migration name that the Instance applied, read-only ([`DatabaseSync` options](https://nodejs.org/docs/latest-v26.x/api/sqlite.html), `readOnly`, for the Node 26 of the Containerfile):
+   A digest can carry several `sha-` tags. The build reads and writes that layer cache in the same repository, and a commit that changes nothing the build reads (the Containerfile, the image build flags in `devenv.nix` and the files it copies) reuses every layer, so its image keeps the digest of the last image built before it. A build without the cache can give another digest for the same files, because layers keep file times: two builds of one context that differed only in a file's time gave two digests (`podman build --no-cache`, Podman 6.1.4, 2026-12-20).
+4. To learn whether the image holds a change, run `git merge-base --is-ancestor <commit of the change> <oldest commit among the tags>`. Exit code 0 means it does. Use the oldest commit, because the others change nothing the build reads. A change that touches nothing the build reads is in no image.
+5. Cross-check the commit against the database. The container keeps its database in `$DATA_DIR/threadsift.db`. Read the newest migration name that the Instance applied, read-only ([`DatabaseSync` options](https://nodejs.org/docs/latest-v26.x/api/sqlite.html), `readOnly`, for the Node 26 of the Containerfile):
 
    ```sh
    podman exec <container> node -e 'const { DatabaseSync } = require("node:sqlite"); const db = new DatabaseSync(process.env.DATA_DIR + "/threadsift.db", { readOnly: true }); console.log(db.prepare("SELECT name FROM d1_migrations ORDER BY name DESC LIMIT 1").get().name)'
@@ -185,23 +185,25 @@ An Instance reports no build. No route, screen or log line names a commit, and t
    Then list the newest migration of the commit:
 
    ```sh
-   git ls-tree --name-only <commit> migrations/ | grep '\.sql$' | tail -n 1
+   git ls-tree --name-only <commit>:migrations | grep '\.sql$' | tail -n 1
    ```
 
-   A container that runs that commit applied all its migrations at start, so the two names match. A mismatch means the container runs another build. A match bounds the build and does not name it, because every commit without a migration shares the newest name.
+   A container that runs that commit applied all its migrations at start, so the two names match. An older name in the database means an older build than that commit. A newer name means a newer build, or a database that a newer build migrated before a rollback ([Rollback](#rollback)). The digest from steps 1 to 3 stays the authority. A match bounds the build and does not name it, because every commit without a migration shares the newest name.
 
 ### The live demo Worker
 
 The build is the commit of the newest run of the gate workflow on `main` whose step `Migrate the live database and deploy the live Worker` succeeded. Read it from the runs, because a local command against `--env live` is forbidden ([Live deployment guard](../testing.md#live-deployment-guard)).
 
 ```sh
-gh run list --repo KyaniteHQ/threadsift --workflow gate.yml --branch main --event push --limit 20 --json databaseId --jq '.[].databaseId' | while read -r id; do
+found=
+for id in $(gh run list --repo KyaniteHQ/threadsift --workflow gate.yml --branch main --event push --limit 20 --json databaseId --jq '.[].databaseId'); do
   sha=$(gh run view "$id" --repo KyaniteHQ/threadsift --json headSha,jobs --jq '.headSha as $sha | .jobs[] | select(.name == "deploy") | .steps[] | select(.name == "Migrate the live database and deploy the live Worker" and .conclusion == "success") | $sha')
-  [ -n "$sha" ] && { echo "$sha"; break; }
+  [ -n "$sha" ] && { echo "$sha"; found=1; break; }
 done
+[ -n "$found" ] || echo "no successful deploy step in the newest 20 runs"
 ```
 
-Read the step and not the `deploy` job. The job also succeeds when `main` moved on before it started, and then it skips every step. The step succeeds only when the deploy script saw Wrangler deploy and `/api/session` answer 200. The commit answers "does it hold the change" as in step 4 above. Four limits apply:
+Read the step and not the `deploy` job. The job also succeeds when `main` moved on before it started, and then it skips the deploy step. The step succeeds only when the deploy script saw Wrangler deploy and `/api/session` answer 200. The commit answers "does it hold the change" as in step 4 above. Four limits apply:
 
 - A deploy that is queued or running does not count yet, so the commit can lag a merge that landed minutes ago. Compare it with the tip of `main`.
 - A docs-only push runs no deploy, so the tip of `main` can be ahead of the build by docs commits alone.
