@@ -21,7 +21,7 @@ if ! command -v node >/dev/null; then
   eval "$env_script"
 fi
 
-file=$(node -e 'process.stdout.write(JSON.parse(process.argv[1]).tool_input?.file_path ?? "")' "$input") || exit 1
+file=$(node -e 'process.stdout.write(JSON.parse(require("node:fs").readFileSync(0, "utf8")).tool_input?.file_path ?? "")' <<<"$input") || exit 1
 [[ -n $file && -f $file ]] || exit 0
 real=$(realpath "$file")
 checkout=$(git -C "$(dirname "$real")" rev-parse --show-toplevel 2>/dev/null) || exit 0

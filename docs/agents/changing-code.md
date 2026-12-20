@@ -34,6 +34,7 @@ The app is one core with ports, and each install target supplies an adapter per 
 - **Every call that waits for something outside names its deadline.** Derive it from the constant of the side that sets the wait, because a deadline shorter than the longest legitimate wait fails a request that would have landed. When it runs out, the screen reads the state from the Instance again.
 - **A write the screen may repeat accepts the answer of its own first try.** The screen cannot know that a timed-out first call did not land: a delete accepts 404 and a create reads the list again. A Note save instead shows the revision conflict panel after a lost answer. See `revokeToken` and `noteReducer`.
 - **The database refuses a column that means something in one state only.** A CHECK refuses the column in every other state, as `x_checks_failed` does. Columns that only a running piece of work needs go in a table of their own, as `merge_runs` holds the place of a merge that is being applied.
+- **A migration keeps every row the previous build accepted.** Judge a row by the previous build's own validator (`git show <base>:<schema file>`), not by the new schema, and seed that validator's edge values in the migration's proof: an empty and a maximum-length text, a text that starts with NUL, a lone surrogate and Unicode whitespace. SQL can measure such a text differently from Zod, as it does a text that starts with NUL ([Database and search](../architecture/database-and-search.md#migrations)), so a filter copied from the new limits can delete rows the owner already has.
 - **Outside data is parsed with Zod where it enters.**
 
 ## Interface text
@@ -105,4 +106,4 @@ Each change gets one review from an agent that did not write it: the owner's glo
 
    When you find a fault once, search the diff and the modules beside it for the same shape and list each match.
 5. **Fix every finding**, low ones included, and every comment verdict, then compare the fixed change with the reviewed one with `git range-diff`. Fixes after review get no second review.
-6. **Check screens.** When the change touches what a screen shows, the gate runs the `design:check` task. Check screenshots of each changed part in every theme before landing, as the pull request template asks.
+6. **Check screens.** When the change touches what a screen shows, the gate runs the `design:check` task. Check screenshots of each changed part in every theme before landing, as the pull request template asks. The `agent-browser` skill, Images on GitHub, says how to attach them to the pull request.
