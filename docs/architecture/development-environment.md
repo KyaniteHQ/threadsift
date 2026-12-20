@@ -31,7 +31,7 @@ The npm `@playwright/test` version must match nixpkgs' `playwright-driver`, beca
 ## Local Worker warnings
 
 - **`AI bindings always access remote resources` stays.** Workers AI has no local simulation, so `wrangler dev --local` warns while the `AI` binding has no `remote` setting ([Wrangler configuration, Workers AI](https://developers.cloudflare.com/workers/wrangler/configuration/)). Setting `remote: true` would silence it, but no run has shown that `--local` then stays offline, and no smoke may call Workers AI.
-- **`Scheduled Workers are not automatically triggered during local development` stays.** `wrangler.jsonc` sets a cron trigger, and local development never runs one by itself ([Cron Triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/)). `--test-scheduled` would silence the warning and add a route that nothing here calls.
+- **`Scheduled Workers are not automatically triggered during local development` stays.** Wrangler does not run `triggers.crons` automatically in local development ([Cron Triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/)). `--test-scheduled` would silence the warning and add a route that nothing here calls.
 
 ## Load the Extension in Firefox unattended
 
