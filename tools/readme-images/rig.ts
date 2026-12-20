@@ -16,7 +16,7 @@ export interface View {
   readonly scale: number;
 }
 
-export type CaptureContext = Readonly<
+type CaptureContext = Readonly<
   Pick<BrowserContext, "addCookies" | "addInitScript" | "newPage" | "route">
 >;
 

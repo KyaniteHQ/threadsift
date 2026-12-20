@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { REDDIT_CONNECT_STATES } from "../../src/core/contract/reddit-relay-contract.ts";
 
-export const NAMED_FAILURES = [
+const NAMED_FAILURES = [
   "name-not-found",
   "connection-refused",
   "timed-out",
@@ -65,7 +65,7 @@ export const SettingsRequestSchema = z.discriminatedUnion("kind", [
 
 export type SettingsRequest = z.infer<typeof SettingsRequestSchema>;
 
-export const ADDRESS_CHECKS = [
+const ADDRESS_CHECKS = [
   "works",
   ...NAMED_FAILURES,
   "unreachable",

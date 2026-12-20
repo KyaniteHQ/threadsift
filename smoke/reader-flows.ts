@@ -61,7 +61,7 @@ interface PastedCase {
   readonly sentence: string;
 }
 
-export async function readerWithoutProvider(
+async function readerWithoutProvider(
   page: Page,
   { topic, markdown, sentence }: Readonly<PastedCase>,
 ): Promise<void> {
@@ -83,7 +83,7 @@ export async function readerWithoutProvider(
   expect((await itemDetail(page.request, item)).related).toEqual([]);
 }
 
-export async function readXThread(page: Page): Promise<void> {
+async function readXThread(page: Page): Promise<void> {
   await savedItem(page.request, {
     url: THREAD_LINK,
     content: JSON.stringify(THREAD),
@@ -135,7 +135,7 @@ export async function readXThread(page: Page): Promise<void> {
   await expectStoredAuthor(page, STATUS_TITLE);
 }
 
-export async function retryStaleReader(page: Page): Promise<void> {
+async function retryStaleReader(page: Page): Promise<void> {
   const id = await savedItem(page.request, {
     url: STALE_LINK,
     page: { markdown: FIRST_TEXT, title: STALE_TITLE },

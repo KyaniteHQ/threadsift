@@ -27,7 +27,7 @@ const LibrarySchema = z.object({ database: z.string().min(1) });
 
 const AnswerSchema = z.json();
 
-export type Json =
+type Json =
   | string
   | number
   | boolean

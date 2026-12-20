@@ -22,10 +22,10 @@ export const LIKES_STEPS = [100, 10, 1] as const;
 const LIKES_SHARE_PERCENT = 80;
 const PERCENT = 100;
 
-export const LIMIT_NOTE = "api-replies-over-limit";
-export const FEWER_NOTE = "x-fewer-replies";
+const LIMIT_NOTE = "api-replies-over-limit";
+const FEWER_NOTE = "x-fewer-replies";
 
-export const STOPPED_NOTE = {
+const STOPPED_NOTE = {
   "rate-limit": "api-replies-rate-limited",
   credits: "api-replies-out-of-credits",
   refused: "api-replies-refused",
@@ -34,7 +34,7 @@ export const STOPPED_NOTE = {
   unreadable: "api-replies-unanswered",
 } as const satisfies Readonly<Record<Failure, string>>;
 
-export type Ending = "complete" | "limit" | Failure;
+type Ending = "complete" | "limit" | Failure;
 
 export interface PlannedRead {
   readonly spec: Spec;
@@ -43,7 +43,7 @@ export interface PlannedRead {
   readonly swap: boolean;
 }
 
-export interface Shown {
+interface Shown {
   readonly note: string | null;
   readonly fetch: "ok" | "unreadable";
   readonly retry: "paste" | null;

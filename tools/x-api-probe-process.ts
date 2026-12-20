@@ -1,6 +1,5 @@
 import { spawn } from "node:child_process";
 import { promises as fs } from "node:fs";
-import { createServer } from "node:net";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -34,26 +33,6 @@ export function installedSignalHandlers(): void {
   if (signalHandlers.installed) return;
   signalHandlers.installed = true;
   for (const signal of SIGNALS) stopAllOn(signal);
-}
-
-const BoundSchema = z.object({ port: z.number().int().positive() });
-
-export async function freePort(): Promise<number> {
-  const server = createServer();
-
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", resolve);
-  });
-  const address = BoundSchema.safeParse(server.address());
-
-  await new Promise<void>((resolve) => {
-    server.close(() => {
-      resolve();
-    });
-  });
-  if (!address.success) throw new Error("no free local port");
-  return address.data.port;
 }
 
 export type Running = {

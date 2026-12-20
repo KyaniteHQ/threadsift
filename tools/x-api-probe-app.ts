@@ -8,12 +8,13 @@ import { z } from "zod";
 
 import { OwnerKeyResponseSchema } from "../src/core/contract/access-wire.ts";
 import { bestEffort } from "../src/core/kernel/failure-log.ts";
-import { freePort, installedSignalHandlers, liveStops, running } from "./x-api-probe-process.ts";
+import { freePort } from "./readme-images/loopback.ts";
+import { installedSignalHandlers, liveStops, running } from "./x-api-probe-process.ts";
 import type { AppTarget, Running } from "./x-api-probe-process.ts";
 
 export type { AppTarget };
 
-export type AppBody = Readonly<Record<string, string | number>>;
+type AppBody = Readonly<Record<string, string | number>>;
 
 export type AppCall = { readonly status: number; readonly text: string };
 
@@ -46,9 +47,12 @@ function answered(url: string, cookie: string, { method, body }: Readonly<Sent>)
     : fetch(url, { method, headers, body, signal });
 }
 
-async function answersSession(origin: string): Promise<boolean> {
+async function answersSession({
+  origin,
+  deadlineMs,
+}: Readonly<{ origin: string; deadlineMs: number }>): Promise<boolean> {
   try {
-    return (await fetch(`${origin}/api/session`)).ok;
+    return (await fetch(`${origin}/api/session`, { signal: AbortSignal.timeout(deadlineMs) })).ok;
   } catch {
     return false;
   }
@@ -68,8 +72,11 @@ async function waitedForStart(
         `the app ended (${how}) before it answered: ${lines().slice(-5).join(" | ")}`,
       );
     }
+    const remaining = Math.max(1, deadline - Date.now());
     // oxlint-disable-next-line eslint/no-await-in-loop -- The start is polled once a second until the app answers.
-    if (listening() && (await answersSession(origin)) && ended() === null) return;
+    const answering = listening() && (await answersSession({ origin, deadlineMs: remaining }));
+
+    if (answering && ended() === null) return;
     // oxlint-disable-next-line eslint/no-await-in-loop -- The start is polled once a second until the app answers.
     await sleep(POLL_MS);
   }

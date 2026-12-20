@@ -31,7 +31,7 @@ export interface Room {
   readonly day: number;
 }
 
-export interface Served {
+interface Served {
   searches: number;
   failure: Failure | null;
   spent: number;

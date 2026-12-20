@@ -7,11 +7,14 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 
 import { bestEffort } from "../src/core/kernel/failure-log.ts";
-import { freePort, liveStops } from "./x-api-probe-process.ts";
+import { freePort } from "./readme-images/loopback.ts";
+import { liveStops } from "./x-api-probe-process.ts";
 
 const START_DEADLINE_MS = 30_000;
 
 const STOP_DEADLINE_MS = 15_000;
+
+const REQUEST_DEADLINE_MS = 30_000;
 
 const POLL_MS = 100;
 
@@ -35,7 +38,7 @@ export interface Runtime {
   readonly stop: (signal: "SIGTERM" | "SIGKILL") => Promise<void>;
 }
 
-export interface Reply {
+interface Reply {
   readonly status: number;
   readonly cookie: string | null;
   readonly body: unknown;
@@ -49,9 +52,10 @@ export interface Credential {
 interface Request extends Credential {
   readonly method?: string;
   readonly body?: unknown;
+  readonly deadlineMs?: number;
 }
 
-export async function call(
+async function call(
   runtime: Readonly<Runtime>,
   path: string,
   options: Readonly<Request> = {},
@@ -62,7 +66,11 @@ export async function call(
 
   if (options.token !== undefined) headers.set("authorization", `Bearer ${options.token}`);
 
-  const init: RequestInit = { method: options.method ?? "GET", headers };
+  const init: RequestInit = {
+    method: options.method ?? "GET",
+    headers,
+    signal: AbortSignal.timeout(options.deadlineMs ?? REQUEST_DEADLINE_MS),
+  };
 
   if (options.body !== undefined) init.body = JSON.stringify(options.body);
 
@@ -88,7 +96,9 @@ async function waitedUntilReady(runtime: Readonly<Runtime>): Promise<void> {
     }
 
     // oxlint-disable-next-line eslint/no-await-in-loop -- The start is polled until the runtime answers.
-    const reply = await call(runtime, "/api/session").catch(() => null);
+    const reply = await call(runtime, "/api/session", {
+      deadlineMs: Math.max(1, deadline - Date.now()),
+    }).catch(() => null);
 
     if (reply?.status === 200) return;
 

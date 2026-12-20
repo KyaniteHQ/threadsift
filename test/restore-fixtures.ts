@@ -152,15 +152,6 @@ export function settledRestore<State extends Settled>(
   );
 }
 
-export function pastCheck(instance: Instance) {
-  return until(
-    "the Restore leaves its check",
-    () => restoreStatus(instance),
-    (status) => status.state !== "running" || status.phase !== "check",
-    RESTORE_DEADLINE_MS,
-  );
-}
-
 export const settledAfterRetries = <State extends Settled>(instance: Instance, state: State) =>
   untilRetried(
     instance,

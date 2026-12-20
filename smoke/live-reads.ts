@@ -55,7 +55,7 @@ export async function relatedOf(
   return (await itemDetail(request, id)).related.map((entry) => entry.id);
 }
 
-export async function pasteAndSettle(
+async function pasteAndSettle(
   request: APIRequestContext,
   input: Readonly<SaveItemInput>,
 ): Promise<number> {

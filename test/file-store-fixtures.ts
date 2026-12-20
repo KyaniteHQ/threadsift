@@ -58,14 +58,6 @@ export const exportKeys = (instance: Instance, id: number): Promise<ReadonlyArra
 export const strayExportObject = (instance: Instance, id: number): Promise<void> =>
   instance.core.files.put(`${exportFilesPrefix(id)}part-9-9`, new Uint8Array(1));
 
-export function touched(instance: Instance, ids: ReadonlyArray<number>): void {
-  instance.database.exec(
-    "update items set fetched_at = ? where id in (select value from json_each(?))",
-    Date.now(),
-    JSON.stringify(ids),
-  );
-}
-
 export const MIB = 1024 * 1024;
 
 interface StagedImage {

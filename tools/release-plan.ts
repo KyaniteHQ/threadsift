@@ -18,7 +18,6 @@ import {
 import type { Version } from "./release-versions.ts";
 
 const USAGE = "usage: node tools/release-plan.ts <tag> [--outputs <file>] [--notes <file>]";
-const IMAGE_TAG_MAX = 128;
 const STORES = "the Chrome Web Store and Firefox Add-ons";
 
 interface Plan {
@@ -32,12 +31,6 @@ function versionOfTag(tag: string): Version {
   if (version === undefined) {
     throw new ReleaseError(
       `${tag} is not a version tag: write v<major>.<minor>.<patch>, each number at most ${MAX_DIGITS} digits, add -rc.<N> for a release candidate, and leave out +<build>`,
-    );
-  }
-  const name = format(version);
-  if (name.length > IMAGE_TAG_MAX) {
-    throw new ReleaseError(
-      `${tag} is too long: an image tag holds at most ${IMAGE_TAG_MAX} characters, and ${name} has ${name.length}`,
     );
   }
   return version;

@@ -7,11 +7,7 @@ const SIGNATURE_WORDS = /signature|signed|verif|public key|\bkey\b/iu;
 const VERSION_WORDS = /version/iu;
 const AUTH_STATUSES = new Set([401, 403]);
 
-export type RefusalOutcome =
-  | "refused-for-version"
-  | "refused-for-signature"
-  | "inconclusive"
-  | "accepted";
+type RefusalOutcome = "refused-for-version" | "refused-for-signature" | "inconclusive" | "accepted";
 
 export interface RefusalResult {
   readonly outcome: RefusalOutcome;

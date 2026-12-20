@@ -80,7 +80,7 @@ function versionIn(text: string, where: string): Version {
   return version;
 }
 
-export function replaceOnce(
+function replaceOnce(
   text: string,
   pattern: Readonly<RegExp>,
   replacement: string,

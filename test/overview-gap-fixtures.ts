@@ -139,7 +139,7 @@ export const overviewJobs = (instance: Instance) =>
     "select id, topic_id, state from jobs where kind = 'topic_overview' order by id",
   );
 
-export const RETRY_AFTER_SECONDS = 3600;
+const RETRY_AFTER_SECONDS = 3600;
 
 export const RETRY_AFTER_MS = RETRY_AFTER_SECONDS * SECOND_MS;
 
@@ -149,7 +149,7 @@ export const waitingOverviews = (instance: Instance) =>
     "select id, attempts, next_attempt_at from jobs where kind = 'topic_overview' and state = 'queued' order by id",
   );
 
-export const runningOverview = (instance: Instance): number | undefined =>
+const runningOverview = (instance: Instance): number | undefined =>
   instance.database.rows(
     z.object({ id: z.number() }),
     "select id from jobs where kind = 'topic_overview' and state = 'running'",
