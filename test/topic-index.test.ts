@@ -156,7 +156,10 @@ describe("the Index pages through 51 Topics, the last of the first page with a k
       LATER_NAME,
     ];
 
-    await Promise.all(names.map((name, at) => save(instance, `page-${String(at)}`, name)));
+    await names.reduce<Promise<unknown>>(
+      (prior, name, at) => prior.then(() => save(instance, `page-${String(at)}`, name)),
+      Promise.resolve(),
+    );
   });
 
   after(() => instance.close());
