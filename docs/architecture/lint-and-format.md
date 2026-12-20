@@ -55,6 +55,10 @@ Lint sees one file at a time, so `pnpm run check:core-layout` and `pnpm run chec
 
 The commit hook and Claude Code's edit hook apply safe fixes only. Suggestion fixes run only through `pnpm lint:fix`, whose diff the agent reads. An edit made through a shell command is not linted, and Codex runs no lint hook, so such an edit meets the lint at the commit hook.
 
+## The extension's types
+
+The extension's tsconfig extends a file that `wxt prepare` writes into `.wxt` (the extension's postinstall, and `pnpm run check:extension`). On 2026-12-20 with oxlint 1.98.0, a checkout without that file made oxlint report an invalid tsconfig, lose the type of `Browser.runtime.Port`, call the three `typescript/prefer-readonly-parameter-types` suppressions in the extension unused and, with `--fix`, delete them. A file that exists but is incomplete reports type errors and deletes nothing. The oxlint config therefore calls `requireExtensionTypes`, which throws when the file is missing, so every oxlint run (`pnpm lint`, `pnpm lint:fix`, the hooks) stops before it lints or fixes.
+
 ## Outside the lint
 
 `design/prototype/` is reference code, and the CSS of the design system keeps its one-line rule layout, so both stay out of oxlint and oxfmt.

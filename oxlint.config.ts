@@ -3,6 +3,8 @@ import { defineConfig } from "oxlint";
 import type { DummyRuleMap } from "oxlint";
 
 import { PRESET_OVERRIDES, PRESET_RULES } from "./tools/oxlint/preset-adjustments.ts";
+import { requireExtensionTypes } from "./tools/oxlint/require-extension-types.ts";
+requireExtensionTypes();
 
 const NODE_GLOBALS = ["process", "Buffer", "global", "__dirname", "__filename", "require"].map(
   (name) => ({
@@ -12,9 +14,7 @@ const NODE_GLOBALS = ["process", "Buffer", "global", "__dirname", "__filename", 
   }),
 );
 
-const CANNOT_THROW = {
-  "src/core/kernel/failure-log.ts": ["bestEffort", "readOrAssume"],
-};
+const CANNOT_THROW = { "src/core/kernel/failure-log.ts": ["bestEffort", "readOrAssume"] };
 const SERVER_MODULES = ["^(drizzle-orm|hono)(/|$)", "^@hono/", "^node:", "^cloudflare:"];
 const HONO_PATTERN = {
   regex: "^(hono(/|$)|@hono/)",
