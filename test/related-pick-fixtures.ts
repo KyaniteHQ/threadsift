@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { z } from "zod";
 
 import type { Instance } from "./instance.ts";
-import { paste, saveProvider, until } from "./library-fixtures.ts";
+import { paste, saveHeldProvider, until } from "./library-fixtures.ts";
 import { seedPair } from "./related-fixtures.ts";
 import { makeToken } from "./token-budget-fixtures.ts";
 import { contentOf } from "./x-intake-bodies.ts";
@@ -73,7 +73,15 @@ export function pickJobs(instance: Instance, itemId: number) {
   );
 }
 
-export async function xItemWithOpenPick(instance: Instance, statusId: string): Promise<number> {
+export async function xItemWithOpenPick({
+  instance,
+  statusId,
+  held,
+}: Readonly<{
+  instance: Instance;
+  statusId: string;
+  held: AsyncDisposableStack;
+}>): Promise<number> {
   const itemId = insertedXItem(instance, statusId);
   const value = valueOf(statusId);
 
@@ -93,7 +101,7 @@ export async function xItemWithOpenPick(instance: Instance, statusId: string): P
   });
 
   seedPair(instance, itemId, related, 0, "Seeded reason");
-  await saveProvider(instance);
+  await saveHeldProvider({ instance, held });
   await instance.send("POST", "/api/items", {
     url: "https://example.com/related/related",
     page: { markdown: "A new text of the related Item. ".repeat(30), title: "A page" },

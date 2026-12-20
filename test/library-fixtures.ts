@@ -9,6 +9,7 @@ import { z } from "zod";
 
 import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import type { Instance, Json } from "./instance.ts";
+import { silent } from "./loopback-server.ts";
 import { nextSweep } from "./weekly-claim-fixtures.ts";
 
 export const SETTLE_DEADLINE_MS = 20_000;
@@ -110,6 +111,24 @@ export async function saveProvider(instance: Instance): Promise<void> {
   const saved = await instance.send("PUT", "/api/settings/ai", {
     provider: "openai-compatible",
     baseUrl: REFUSED_ADDRESS,
+    model: "offline",
+    key: "not-used",
+  });
+
+  assert.equal(saved.status, 200);
+}
+
+export async function saveHeldProvider({
+  instance,
+  held,
+}: Readonly<{ instance: Instance; held: AsyncDisposableStack }>): Promise<void> {
+  const provider = await silent();
+
+  held.defer(() => provider.stop());
+
+  const saved = await instance.send("PUT", "/api/settings/ai", {
+    provider: "openai-compatible",
+    baseUrl: `${provider.url}/v1`,
     model: "offline",
     key: "not-used",
   });

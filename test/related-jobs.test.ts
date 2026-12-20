@@ -210,7 +210,8 @@ describe("the Daily check closes the open pick of an Item whose X post it remove
 
   it("leaves no open pick job, so a token without the delete scope can save the Item's content again", async () => {
     const statusId = "1000000000000000702";
-    const itemId = await xItemWithOpenPick(instance, statusId);
+    await using held = new AsyncDisposableStack();
+    const itemId = await xItemWithOpenPick({ instance, statusId, held });
 
     assert.equal(openPicks(instance, itemId), 1);
 
