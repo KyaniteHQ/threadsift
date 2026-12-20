@@ -6,7 +6,7 @@ import { xApiSpend } from "../../../core/kernel/schema.ts";
 import { checkLeaseHeld, holdsCheckLease } from "./x-check-lease.ts";
 import type { CheckLease } from "./x-check-lease.ts";
 
-export type Reserving = "reserved" | "over-limit" | "lost";
+type Reserving = "reserved" | "over-limit" | "lost";
 
 export async function checkSpentOn(db: Database, day: string): Promise<number> {
   const [row] = await db

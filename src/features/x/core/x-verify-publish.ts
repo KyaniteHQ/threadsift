@@ -6,7 +6,6 @@ import type {
   SettledOutcome,
 } from "../../../core/kernel/job-outcome.ts";
 import { settledThread } from "../../item/core/fetch-content.ts";
-import { NOTE_OF_REFUSAL } from "./x-refusal.ts";
 import { fewerXRepliesThanStored, holdsAtLeastStoredXReplies } from "./x-stored-replies.ts";
 import { verificationOf } from "./x-verify-read.ts";
 import type { Verification } from "./x-verify-read.ts";
@@ -73,13 +72,13 @@ async function published(
   if (thread === null) {
     report("x-fetch-refused", { category: "answer-refused" });
 
-    return withdrawn(ports, job, row.revision, NOTE_OF_REFUSAL["answer-refused"]);
+    return withdrawn(ports, job, row.revision, "x-answer-refused");
   }
 
   if (await fewerXRepliesThanStored(ports.db, job.itemId, thread)) {
     report("x-fetch-refused", { category: "fewer-replies" });
 
-    return withdrawn(ports, job, row.revision, NOTE_OF_REFUSAL["fewer-replies"]);
+    return withdrawn(ports, job, row.revision, "x-fewer-replies");
   }
 
   reportVerified(ready);

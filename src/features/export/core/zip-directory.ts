@@ -21,7 +21,7 @@ const END_SEARCH_BYTES = 0xff_ff + END_BYTES;
 
 const NAMES = new TextDecoder("utf-8", { fatal: true });
 
-export interface DirectoryLimits {
+interface DirectoryLimits {
   readonly bytes: number;
   readonly entries: number;
 }

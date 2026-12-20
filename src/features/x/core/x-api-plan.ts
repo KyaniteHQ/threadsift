@@ -40,7 +40,7 @@ const LIKES_LADDER = [100, 10, 1] as const;
 
 export type SearchStep = "author" | "replies";
 
-export interface SearchDone {
+interface SearchDone {
   readonly step: SearchStep;
   readonly minLikes: number | null;
   readonly nextToken: string | null;
@@ -84,7 +84,7 @@ export function isSearch(request: Readonly<XApiRequest>): boolean {
   return request.step === "author" || request.step === "replies";
 }
 
-export type NextStep =
+type NextStep =
   | { readonly kind: "request"; readonly request: XApiRequest }
   | { readonly kind: "done" }
   | { readonly kind: "over-limit" };

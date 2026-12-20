@@ -17,7 +17,7 @@ interface StreamLines {
   readonly lines: ReadonlyArray<Uint8Array>;
 }
 
-export interface ChangeWriter {
+interface ChangeWriter {
   readonly used: () => number;
   readonly untouched: () => boolean;
   readonly statementsLeft: () => number;

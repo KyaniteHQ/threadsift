@@ -15,7 +15,7 @@ const NOT_CONNECTED = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN"]);
 
 const CausedSchema = z.looseObject({ cause: z.unknown() });
 
-export interface XApiBody {
+interface XApiBody {
   readonly type: string;
   readonly text: string;
 }

@@ -5,7 +5,7 @@ import type { Wire } from "./x-check-wire.ts";
 
 export type CheckPorts = Pick<Ports, "db" | "secrets" | "config" | "files" | "jobs">;
 
-export const SEND_DEADLINE_MS = 60_000;
+const SEND_DEADLINE_MS = 60_000;
 
 export function wireOf(
   ports: Readonly<CheckPorts>,

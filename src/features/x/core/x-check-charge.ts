@@ -1,6 +1,6 @@
 import { X_API_USAGE_READ_MICROS } from "../../../core/contract/x-api-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { balanceMicrosOf } from "./x-api-credits.ts";
+import { CREDITS_PATH, balanceMicrosOf } from "./x-api-credits.ts";
 import { utcDayOf } from "./x-api-spend.ts";
 import type { CheckLease } from "./x-check-lease.ts";
 import { checkReleased, checkReserved } from "./x-check-spend.ts";
@@ -12,14 +12,14 @@ import type { Wire } from "./x-check-wire.ts";
 const OK = 200;
 
 export async function balanceMicros(wire: Readonly<Wire>): Promise<number | null> {
-  const { delivery } = await sentOver(wire, { path: "/2/usage/credits" });
+  const { delivery } = await sentOver(wire, { path: CREDITS_PATH });
 
   return delivery.kind === "answered" && delivery.status === OK
     ? balanceMicrosOf(delivery.text)
     : null;
 }
 
-export function chargedMicros(
+function chargedMicros(
   row: Readonly<Pick<CheckRow, "balanceMicros" | "reservedMicros">>,
   after: number | null,
 ): number {

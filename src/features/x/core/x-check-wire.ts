@@ -133,7 +133,7 @@ export async function activeOwnJob(wire: Readonly<Wire>, name: string): Promise<
   return { kind: "ours", job: own.length === 1 ? (own[0] ?? null) : null };
 }
 
-export type Uploaded = null | { readonly kind: "expired" } | Failed;
+type Uploaded = null | { readonly kind: "expired" } | Failed;
 
 export async function uploadedIds(
   wire: Readonly<Wire>,

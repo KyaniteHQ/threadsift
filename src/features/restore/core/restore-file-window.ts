@@ -12,7 +12,7 @@ export interface StoredFile {
   readonly key: string;
 }
 
-export interface FileWindow {
+interface FileWindow {
   readonly stored: ReadonlyArray<StoredFile>;
   readonly missing: ReadonlyArray<Named>;
   readonly last: Named;

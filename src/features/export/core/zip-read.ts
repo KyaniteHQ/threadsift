@@ -164,7 +164,7 @@ export async function entryBytes(
 
 const LOCAL_HEADER_ROOM = LOCAL_HEADER_BYTES + 1024;
 
-export interface ReadEntry {
+interface ReadEntry {
   readonly entry: ZipEntry;
   readonly bytes: Uint8Array;
 }

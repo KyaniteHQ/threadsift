@@ -2,13 +2,13 @@ import { and, eq, isNotNull } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import { removedExportObjects, retiredExportRuns } from "../../../core/kernel/export-retire.ts";
-import { logFailure } from "../../../core/kernel/failure-log.ts";
+import { bestEffort } from "../../../core/kernel/failure-log.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { libraryHoldRead, restoreHoldsLibrary } from "../../../core/kernel/restore-hold.ts";
 import { items, media } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 
-export type FilePorts = Pick<Ports, "db" | "files">;
+type FilePorts = Pick<Ports, "db" | "files">;
 
 class LibraryHeld extends Error {}
 
@@ -57,7 +57,7 @@ export async function deletedFilesQuietly(
 
   const { db, files } = ports;
 
-  try {
+  await bestEffort({ event: "item-files-not-deleted", fields: { itemId } }, async () => {
     const [held, texts, images] = await db.batch([
       libraryHoldRead(db),
       ...namedReads(db, keys),
@@ -69,23 +69,21 @@ export async function deletedFilesQuietly(
     const doomed = keys.filter((key) => !named.has(key));
 
     if (doomed.length > 0) await files.delete(doomed);
-  } catch (error) {
-    logFailure("item-files-not-deleted", { itemId }, error);
-  }
+  });
 }
 
 export async function removedRetiredQuietly(ports: Readonly<FilePorts>): Promise<void> {
   const { db, files } = ports;
 
-  try {
+  await bestEffort({ event: "retired-export-objects-not-deleted", fields: {} }, async () => {
     const [held, retired] = await db.batch([libraryHoldRead(db), retiredExportRuns(db)] as const);
 
     if (held.length > 0) return;
 
-    await removedExportObjects(files, retired, () => libraryOpen(db));
-  } catch (error) {
-    if (!(error instanceof LibraryHeld)) {
-      logFailure("retired-export-objects-not-deleted", {}, error);
+    try {
+      await removedExportObjects(files, retired, () => libraryOpen(db));
+    } catch (error) {
+      if (!(error instanceof LibraryHeld)) throw error;
     }
-  }
+  });
 }

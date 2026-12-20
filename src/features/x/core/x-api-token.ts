@@ -20,12 +20,12 @@ import type {
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { xApiSettings } from "../../../core/kernel/schema.ts";
 import { SEALED_AS, sealedCredentialState } from "../../../core/kernel/sealed-secret.ts";
-import { balanceUsdOf } from "./x-api-credits.ts";
+import { CREDITS_PATH, balanceUsdOf } from "./x-api-credits.ts";
 import { meteredGet } from "./x-api-metered.ts";
 import { spentOn, utcDayOf } from "./x-api-spend.ts";
 import { checkView } from "./x-check-state.ts";
 
-export type XApiPorts = Pick<Ports, "db" | "secrets">;
+type XApiPorts = Pick<Ports, "db" | "secrets">;
 
 type VerifyPorts = XApiPorts & Pick<Ports, "config">;
 
@@ -164,7 +164,7 @@ export async function verifyXApiToken(
       item: null,
       price: { kind: "flat", micros: X_API_USAGE_READ_MICROS },
     },
-    { origin: ports.config.xApiOrigin, token: auth.token, path: "/2/usage/credits", signal },
+    { origin: ports.config.xApiOrigin, token: auth.token, path: CREDITS_PATH, signal },
   );
 
   if (sent === null) return refusedXApi("day-limit");

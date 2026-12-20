@@ -90,7 +90,7 @@ async function advanced(
   );
 }
 
-export interface ChangesOfSlice extends Ended {
+interface ChangesOfSlice extends Ended {
   readonly files: ReadonlyArray<ZipFile>;
 }
 

@@ -25,7 +25,7 @@ import { checkSpentOn } from "./x-check-spend.ts";
 
 export type CheckRow = typeof xChecks.$inferSelect;
 
-export type Trigger = CheckRow["trigger"];
+type Trigger = CheckRow["trigger"];
 
 export const CLAIM_STALE_MS = 10 * MINUTE_MS;
 
@@ -191,7 +191,7 @@ export async function progressedRun(
   return written.length > 0;
 }
 
-export type Counts = Readonly<{ looked: number }>;
+type Counts = Readonly<{ looked: number }>;
 
 export interface Counted {
   readonly removed: SQLWrapper | number;

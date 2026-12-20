@@ -77,18 +77,18 @@ interface Page {
   readonly done: boolean;
 }
 
-export interface TablePage extends Page {
+interface TablePage extends Page {
   readonly rows: ReadonlyArray<RecordRow>;
   readonly openItems: number;
   readonly carried: { readonly table: string; readonly rows: ReadonlyArray<RecordRow> } | null;
 }
 
-export interface ChangedRow {
+interface ChangedRow {
   readonly key: string;
   readonly row: RecordRow | null;
 }
 
-export interface ChangedPage extends Page {
+interface ChangedPage extends Page {
   readonly rows: ReadonlyArray<ChangedRow>;
 }
 
@@ -123,7 +123,7 @@ interface PageRead {
   readonly budget: number;
 }
 
-export interface ChangeSpan {
+interface ChangeSpan {
   readonly from: number;
   readonly upto: number;
 }
