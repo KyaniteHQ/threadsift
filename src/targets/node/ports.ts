@@ -6,7 +6,7 @@ import { portsOf } from "../shared/ports.ts";
 import { settingsOf } from "../shared/settings.ts";
 import type { NodeEnvironment } from "./environment.ts";
 import { dataFileStore } from "./file-store.ts";
-import { JobLoop } from "./job-loop.ts";
+import { JobLoop, STOP_BUDGET_MS } from "./job-loop.ts";
 import { nodeNetwork } from "./network.ts";
 import { startOperatorCode } from "./operator-code.ts";
 import { threadPageReader } from "./page-reader.ts";
@@ -16,6 +16,7 @@ import { vaultFolder } from "./vault-folder.ts";
 interface NodeRuntime {
   readonly ports: Ports;
   readonly logRecovery: LogRecovery | null;
+  readonly stopBudgetMs: number;
   readonly stop: () => Promise<void>;
 }
 
@@ -59,11 +60,11 @@ export async function startNode(
   return {
     ports,
     logRecovery: logRecoveryOf(resetCodeInLog && !settings.demoMode),
+    stopBudgetMs: STOP_BUDGET_MS,
     stop: async () => {
       const drained = loop.stop();
 
       operator?.stop();
-
       await drained;
       pages.stop();
     },
