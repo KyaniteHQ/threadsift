@@ -35,13 +35,14 @@ programs_for() {
   if ! pnpm_starts; then printf '%s\n' "the pinned pnpm in Corepack's cache"; fi
 }
 
-# Succeeds when the checkout's pnpm starts offline under the budget, or when the preflight will report the profile's
-# node or pnpm missing anyway. The profile's pnpm is a Corepack launcher, which otherwise downloads the pnpm version
-# that package.json pins.
+# Succeeds when the checkout's pnpm starts offline under the budget, when the preflight will report the profile's
+# node or pnpm missing anyway, or when the budget runs out, which the check then reports as the time limit. The
+# profile's pnpm is a Corepack launcher, which otherwise downloads the pnpm version that package.json pins.
 pnpm_starts() {
-  local bin=$top/.devenv/profile/bin
+  local bin=$top/.devenv/profile/bin status=0
   [[ -f $bin/node && -x $bin/node && -f $bin/pnpm && -x $bin/pnpm ]] || return 0
-  (cd -- "$top" && PATH=$bin:$PATH COREPACK_ENABLE_NETWORK=0 budget "$bin/pnpm" --version) >/dev/null 2>&1
+  (cd -- "$top" && PATH=$bin:$PATH COREPACK_ENABLE_NETWORK=0 budget "$bin/pnpm" --version) >/dev/null 2>&1 || status=$?
+  ((status == 0 || status == 124 || status == 137))
 }
 
 # Runs the repository's quick checks on the whole checkout, which is the working directory, through
