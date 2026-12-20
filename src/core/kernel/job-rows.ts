@@ -16,7 +16,7 @@ import type {
   WaitReason,
 } from "../contract/job-contract.ts";
 import type { Database } from "./database.ts";
-import { logFailure } from "./failure-log.ts";
+import { bestEffort } from "./failure-log.ts";
 import { guardedWrites, unlessRefused } from "./guards.ts";
 import type { ClaimedRow, JobPorts } from "./job-outcome.ts";
 import { jobIs, jobOpen } from "./job-tables.ts";
@@ -246,11 +246,9 @@ export async function enqueueQuietly(
 ): Promise<void> {
   if (jobIds.length === 0) return;
 
-  try {
-    await ports.jobs.enqueue(jobIds, delayMs);
-  } catch (error) {
-    logFailure("jobs-not-queued", { jobIds: jobIds.join(",") }, error);
-  }
+  await bestEffort({ event: "jobs-not-queued", fields: { jobIds: jobIds.join(",") } }, () =>
+    ports.jobs.enqueue(jobIds, delayMs),
+  );
 }
 
 export function enqueueRows(
@@ -279,14 +277,12 @@ async function enqueueOpen(
   which: SQL,
   of: Readonly<Record<string, number>>,
 ): Promise<void> {
-  try {
+  await bestEffort({ event: "jobs-not-queued", fields: of }, async () => {
     await enqueueRows(
       ports,
       await ports.db.select({ id: jobs.id }).from(jobs).where(and(which, jobOpen())),
     );
-  } catch (error) {
-    logFailure("jobs-not-queued", of, error);
-  }
+  });
 }
 
 export async function enqueueSubjectJobs(ports: JobPorts, job: ClaimedRow): Promise<void> {

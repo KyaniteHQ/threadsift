@@ -13,24 +13,14 @@ const SWEEP_LIMIT = 100;
 
 function stagesOf(ports: JobPorts, now: number): ReadonlyArray<Stage> {
   return [
-    [
-      "enqueue",
-      async () => {
-        await enqueueDue(ports, now, SWEEP_LIMIT);
-      },
-    ],
+    ["enqueue", () => enqueueDue(ports, now, SWEEP_LIMIT)],
     [
       "connect",
       async () => {
         await sweepConnectTransactions(ports.db);
       },
     ],
-    [
-      "digests",
-      async () => {
-        await sweepDigests(ports.db, now);
-      },
-    ],
+    ["digests", () => sweepDigests(ports.db, now)],
     ...weeklyStages(ports, now),
     ["merges", () => continueMerges(ports)],
     ...cleanupStages(ports),
