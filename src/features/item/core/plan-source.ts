@@ -23,17 +23,3 @@ export async function readPlannedItem(ports: Readonly<Pick<Ports, "db" | "files"
 
   return read === undefined ? null : { read, planned: itemFilePlan(read) };
 }
-
-export async function readAgainOnce<Result>(
-  read: () => Promise<Result>,
-  missed: (result: Result) => boolean,
-  signal?: AbortSignal,
-): Promise<Result> {
-  const first = await read();
-
-  if (!missed(first)) return first;
-
-  signal?.throwIfAborted();
-
-  return read();
-}

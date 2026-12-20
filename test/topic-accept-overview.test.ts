@@ -7,6 +7,7 @@ import {
   OverviewRetryResponseSchema,
   TopicPageSchema,
 } from "../src/core/contract/topic-overview-contract.ts";
+import { enqueueOverviewsOf } from "../src/features/wiki/core/topic-departure.ts";
 import { accept } from "./accept-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { saveProvider, until } from "./library-fixtures.ts";
@@ -249,5 +250,36 @@ describe("the address of a merged-away Topic opens the Topic it was merged into"
       );
       assert.equal(instance.database.count("select count(*) as n from topics where key = 'ml'"), 0);
     });
+  });
+});
+
+const FailureLineSchema = z.object({
+  event: z.literal("jobs-not-queued"),
+  itemId: z.number(),
+  databaseCode: z.string(),
+  error: z.string(),
+});
+
+describe("a failed lookup of the open overview jobs of an Item", () => {
+  it("is reported with the database code of its cause, and the caller goes on", async (t) => {
+    const instance = await Instance.start({ secretKey: SECRET_KEY });
+
+    try {
+      await instance.setUp();
+      instance.database.script("drop table jobs");
+
+      const logged = t.mock.method(console, "error", () => {});
+
+      await enqueueOverviewsOf(instance.core, 1);
+
+      assert.deepEqual(
+        logged.mock.calls.map(({ arguments: [line] }) =>
+          FailureLineSchema.parse(JSON.parse(String(line))),
+        ),
+        [{ event: "jobs-not-queued", itemId: 1, databaseCode: "1", error: "DrizzleQueryError" }],
+      );
+    } finally {
+      await instance.close();
+    }
   });
 });

@@ -4,10 +4,11 @@ import { owedDigest } from "../../../core/kernel/digest-opening.ts";
 import type { ClaimedItemJob, JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { defineItemJob } from "../../../core/kernel/job-spec.ts";
 import { enqueueOverviewsOf } from "../../wiki/core/topic-departure.ts";
-import { attemptCaller } from "./digest-caller.ts";
 import { DIGEST_DEADLINE_MS } from "./digest-hop.ts";
 import { DIGEST_INPUT, readForPublishing } from "./digest-input.ts";
 import { digestKind } from "./digest-kind.ts";
+import { emptyInput } from "./digest-prepare.ts";
+import { publishedByCaller } from "./digest-publish.ts";
 
 async function attemptDigest(ports: JobPorts, job: Readonly<ClaimedItemJob>): Promise<JobOutcome> {
   const { item, supplied, anchors } = await readForPublishing(ports.db, job.itemId);
@@ -16,7 +17,9 @@ async function attemptDigest(ports: JobPorts, job: Readonly<ClaimedItemJob>): Pr
 
   if (supplied === null) return digestKind.attempt(ports, job);
 
-  return attemptCaller(ports, job, item, { digest: supplied.digest, anchors });
+  if (!item.hasContent) return emptyInput(ports.db, item, "text-empty");
+
+  return publishedByCaller(ports.db, item, supplied.digest, { jobId: job.id, anchors });
 }
 
 export const digestHandler = defineItemJob("digest", {

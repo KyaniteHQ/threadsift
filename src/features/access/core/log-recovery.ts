@@ -19,7 +19,7 @@ export interface LiveLogCode {
   readonly leftMs: number;
 }
 
-export type LogCodeRequest =
+type LogCodeRequest =
   | {
       readonly kind: "written";
       readonly issuedAt: number;

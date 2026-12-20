@@ -8,7 +8,7 @@ import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
 import type { ShownLibrary } from "../../../core/kernel/library-identity.ts";
 import type { WeeklyCheck } from "./weekly-check.ts";
 
-export type ProposalOf<Kind extends ProposalKind> = Proposal extends infer Entry
+type ProposalOf<Kind extends ProposalKind> = Proposal extends infer Entry
   ? Entry extends { readonly kind: infer Kinds }
     ? Kind extends Kinds
       ? Entry
@@ -16,7 +16,7 @@ export type ProposalOf<Kind extends ProposalKind> = Proposal extends infer Entry
     : never
   : never;
 
-export interface ListedRow {
+interface ListedRow {
   readonly id: number;
 }
 

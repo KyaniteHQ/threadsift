@@ -7,6 +7,7 @@ import { SECRET_INPUT_MAX } from "../../../core/contract/secret-input.ts";
 import type { AiRuntime } from "../../../core/kernel/ai-runtime.ts";
 import { readCapped } from "../../../core/kernel/capped.ts";
 import { logFailure } from "../../../core/kernel/failure-log.ts";
+import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import { aiTransport } from "./ai-transport.ts";
 
 const EXCHANGE_URL = "https://openrouter.ai/api/v1/auth/keys";
@@ -16,7 +17,10 @@ const ACTIVATION_POLL_MS = 1000;
 const ANSWER_CAP_BYTES = 16 * 1024;
 const REFUSING_STATUSES: ReadonlySet<number> = new Set([400, 403]);
 
-const KeyAnswerSchema = z.object({ key: z.string().min(1).max(SECRET_INPUT_MAX) });
+const ExchangeAnswerSchema = z
+  .object({ key: z.string().min(1).max(SECRET_INPUT_MAX) })
+  .transform(({ key }): OpenRouterExchange => ({ kind: "key", key }))
+  .catch({ kind: "uncertain" });
 
 async function cappedText(body: AsyncIterable<Uint8Array>): Promise<string> {
   const { bytes, cut } = await readCapped(body, ANSWER_CAP_BYTES);
@@ -50,11 +54,13 @@ async function activated(send: typeof fetch, key: string, deadline: number): Pro
 }
 
 async function keyOf(body: AsyncIterable<Uint8Array> | null): Promise<OpenRouterExchange> {
-  const answer = KeyAnswerSchema.safeParse(
-    body === null ? null : JSON.parse(await cappedText(body)),
-  );
+  if (body === null) return { kind: "uncertain" };
 
-  return answer.success ? { kind: "key", key: answer.data.key } : { kind: "uncertain" };
+  const answer = parsedJson(ExchangeAnswerSchema, await cappedText(body));
+
+  if (answer === null) throw new SyntaxError("The answer is not JSON");
+
+  return answer;
 }
 
 export function awaitOpenRouterActivation(

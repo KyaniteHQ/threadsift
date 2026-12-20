@@ -89,6 +89,13 @@ export function rejection(db: Database, id: number) {
     .returning({ id: proposals.id });
 }
 
+export function subjectsRemoved(
+  db: Database,
+  { kind, where }: Readonly<{ kind: ProposalKind; where: SQL }>,
+) {
+  return db.delete(SUBJECT_TABLE[kind]).where(where);
+}
+
 export function proposalAccepted(
   db: Database,
   kind: Exclude<ProposalKind, MergeKind>,

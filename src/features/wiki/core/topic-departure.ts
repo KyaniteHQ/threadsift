@@ -2,7 +2,7 @@ import { and, eq, isNotNull, or, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
-import { logFailure } from "../../../core/kernel/failure-log.ts";
+import { bestEffort } from "../../../core/kernel/failure-log.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { enqueueRows, openedRows, openingTopicJob } from "../../../core/kernel/job-rows.ts";
 import { jobOpen } from "../../../core/kernel/job-tables.ts";
@@ -58,7 +58,7 @@ export function departedJobRows(
 }
 
 export async function enqueueOverviewsOf(ports: JobPorts, itemId: number): Promise<void> {
-  try {
+  await bestEffort({ event: "jobs-not-queued", fields: { itemId } }, async () => {
     const rows = await ports.db
       .select({ id: jobs.id })
       .from(jobs)
@@ -69,8 +69,7 @@ export async function enqueueOverviewsOf(ports: JobPorts, itemId: number): Promi
           or(eq(jobs.topicId, topicOf(itemId)), hasBuiltItem(jobs.topicId, itemId)),
         ),
       );
+
     await enqueueRows(ports, rows);
-  } catch (error) {
-    logFailure("jobs-not-queued", { itemId }, error);
-  }
+  });
 }

@@ -1,11 +1,12 @@
 import { VaultNoteFailure } from "../../../core/contract/vault-note-failure.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
+import { readAgainOnce } from "../../../core/kernel/read-again.ts";
 import type { VaultSubject } from "../../../core/kernel/vault-subject.ts";
 import { vaultFileSize } from "../../../core/kernel/vault-target.ts";
 import type { VaultFile, VaultTarget } from "../../../core/kernel/vault-target.ts";
 import type { ItemFilePlan } from "../../item/core/item-files.ts";
 import { itemNote } from "../../item/core/item-note.ts";
-import { readAgainOnce, readPlannedItem } from "../../item/core/plan-source.ts";
+import { readPlannedItem } from "../../item/core/plan-source.ts";
 import { itemWikiSections } from "./vault-markdown.ts";
 import { vaultFilePath, vaultNotePath } from "./vault-paths.ts";
 import { vaultWikiContent } from "./vault-wiki.ts";
