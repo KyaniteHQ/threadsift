@@ -9,7 +9,7 @@ import { TopicIndexSchema } from "../src/core/contract/topic-index-contract.ts";
 import { topicApiPath } from "../src/core/contract/topic-path.ts";
 import { Instance } from "./instance.ts";
 import type { Json } from "./instance.ts";
-import { storePage } from "./overview-gap-fixtures.ts";
+import { pasteTopics, storePage } from "./overview-gap-fixtures.ts";
 
 const SENTENCE =
   "Copying the database file while the writer is busy can tear a page, so take the copy with the online backup command instead.";
@@ -156,7 +156,10 @@ describe("the Index pages through 51 Topics, the last of the first page with a k
       LATER_NAME,
     ];
 
-    await Promise.all(names.map((name, at) => save(instance, `page-${String(at)}`, name)));
+    await pasteTopics(
+      instance,
+      Object.fromEntries(names.map((name, at) => [name, [`page-${String(at)}`]])),
+    );
   });
 
   after(() => instance.close());
