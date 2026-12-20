@@ -172,7 +172,7 @@ An Instance reports no build. No route, screen or log line names a commit, and t
    ```
 
    Put the whole `sha256:` value in the placeholder. The `gh` login needs the `read:packages` scope ([List package versions for a package owned by an organization](https://docs.github.com/en/rest/packages/packages#list-package-versions-for-a-package-owned-by-an-organization)). Keep `--paginate`: each build writes several package versions, so one page of 100 reaches back only a few builds.
-3. Read the tags. Each `sha-<commit>` tag names a commit whose `image` job pushed this image. Ignore `main` and the bare 64-character hexadecimal tags, which are layer cache entries that `--cache-to` writes. A docs-only commit gets no `sha-` tag, and neither does a commit whose `image` job skipped its steps because `main` had moved on.
+3. Read the tags. Each `sha-<commit>` tag names a commit whose `image` job pushed this image. Ignore `main` and the bare 64-character hexadecimal tags, which are layer cache entries that `--cache-to` writes. A docs-only commit gets no `sha-` tag when the run of the commit before it had succeeded before the push (otherwise the full gate runs and it can get one), and neither does a commit whose `image` job skipped its steps because `main` had moved on.
 
    A digest can carry several `sha-` tags. The build reads and writes that layer cache in the same repository, and a commit that changes nothing the build reads (the Containerfile, the image build flags in `devenv.nix` and the files it copies) reuses every layer, so its image keeps the digest of the last image built before it. A build without the cache can give another digest for the same files, because layers keep file times: two builds of one context that differed only in a file's time gave two digests (`podman build --no-cache`, Podman 6.1.4, 2026-12-20).
 4. To learn whether the image holds a change, run `git merge-base --is-ancestor <commit of the change> <oldest commit among the tags>`. Exit code 0 means it does. Use the oldest commit, because the others change nothing the build reads. A change that touches nothing the build reads is in no image.
@@ -206,7 +206,7 @@ done
 Read the step and not the `deploy` job. The job also succeeds when `main` moved on before it started, and then it skips the deploy step. The step succeeds only when the deploy script saw Wrangler deploy and `/api/session` answer 200. The commit answers "does it hold the change" as in step 4 above. Four limits apply:
 
 - A deploy that is queued or running does not count yet, so the commit can lag a merge that landed minutes ago. Compare it with the tip of `main`.
-- A docs-only push runs no deploy, so the tip of `main` can be ahead of the build by docs commits alone.
+- A docs-only push whose previous run had succeeded runs no deploy, so the tip of `main` can be ahead of the build by docs commits alone.
 - A failed step can still be live, because Wrangler can publish a version before it finishes ([Live demo](#live-demo)).
 - A deploy from the dashboard or the CLI, and a `wrangler rollback`, change the version without a run ([Rollback](#rollback)).
 
