@@ -89,7 +89,6 @@ export const CreateTokenRequestSchema = z.object({
 export const RevokeTokensRequestSchema = z.object({
   ids: z.array(z.int().positive()).min(1).readonly(),
 });
-export type RevokeTokensRequest = z.infer<typeof RevokeTokensRequestSchema>;
 
 export const ChangeBudgetRequestSchema = z.object({ dailyBudget: DailyBudgetSchema });
 
@@ -120,7 +119,3 @@ export const CallerScopesResponseSchema = z.object({ scopes: ScopeListSchema.rea
 export type Token = z.infer<typeof TokenSchema>;
 
 export type CreatedToken = z.infer<typeof CreatedTokenSchema>;
-
-export type CreateTokenRequest = z.input<typeof CreateTokenRequestSchema>;
-
-export type ChangeBudgetRequest = z.infer<typeof ChangeBudgetRequestSchema>;
