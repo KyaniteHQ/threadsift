@@ -1,10 +1,14 @@
+import type { z } from "zod";
+
 import { STORAGE_KEY } from "../../design/system/settings.ts";
 import { knownLook, LookRecord } from "../../src/core/contract/look-contract.ts";
 import type { LookValues } from "../../src/core/contract/look-contract.ts";
 import { changeStorage, readStorage } from "./storage-change.ts";
 
+type LookRecordValues = z.infer<typeof LookRecord>;
+
 export function cachedValues(text: string | null) {
-  return readStorage(() => LookRecord.parse(JSON.parse(text ?? "{}")), LookRecord.parse({}));
+  return readStorage<LookRecordValues>(() => LookRecord.parse(JSON.parse(text ?? "{}")), {});
 }
 
 export function readCache(): string | null {
