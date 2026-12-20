@@ -37,8 +37,8 @@ programs_for() {
 # Fails only when Corepack reports that the pnpm version package.json pins is not in its cache, which it would
 # otherwise download. Every other outcome succeeds: the preflight reports a missing node or pnpm itself, the check
 # reports a used-up budget as the time limit, and any other error, such as an invalid package.json, shows up as a
-# failed check. Corepack runs offline and leaves package.json as it is. Without a packageManager field it takes its
-# own default pnpm instead of looking up the newest one.
+# failed check. Corepack runs offline and leaves package.json as it is. Without a packageManager field, Corepack uses
+# the last-known-good pnpm or its built-in default, without looking up the newest version.
 pnpm_starts() {
   local bin=$top/.devenv/profile/bin status=0 output
   [[ -f $bin/node && -x $bin/node && -f $bin/pnpm && -x $bin/pnpm ]] || return 0
