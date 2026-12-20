@@ -1,7 +1,7 @@
 import { createRoute } from "@hono/zod-openapi";
 import type { OpenAPIHono, z } from "@hono/zod-openapi";
 
-import { BUDGET_SPENT } from "../../../core/contract/agent-token-contract.ts";
+import { BUDGET_SPENT, pasteScopes } from "../../../core/contract/agent-token-contract.ts";
 import {
   BatchBudgetRefusalSchema,
   BatchInvalidSchema,
@@ -28,7 +28,7 @@ import {
 } from "../../../http/openapi.ts";
 import { refusing } from "../../../http/refusals.ts";
 import { audienceOf } from "../../../http/route-input.ts";
-import { callerOf, requirePasteScopes } from "../../../http/token-scopes.ts";
+import { callerOf, requireScopes } from "../../../http/token-scopes.ts";
 import { retryAfterSeconds } from "../../access/core/agent-token-budget.ts";
 import { pasteLinksThenSaveCursor } from "../core/batch-paste.ts";
 import type { BatchEntry } from "../core/batch-paste.ts";
@@ -96,10 +96,7 @@ export function registerBatchRoutes(app: OpenAPIHono, ports: Ports): void {
     async (c) => {
       const { links, import: cursor } = c.req.valid("json");
 
-      requirePasteScopes(
-        c,
-        links.some(({ digest }) => digest !== undefined),
-      );
+      requireScopes(c, pasteScopes(links.some(({ digest }) => digest !== undefined)));
 
       const pasted = await pasteLinksThenSaveCursor(ports, links, callerOf(c), cursor);
       const audience = audienceOf(c);

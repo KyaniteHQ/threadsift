@@ -26,19 +26,25 @@ function problemsOf(key: string, handlers: ReadonlyArray<H>): Array<string> {
   ];
 }
 
+export function handlersByRoute(
+  routes: ReadonlyArray<Readonly<RouterRoute>>,
+): ReadonlyMap<string, ReadonlyArray<H>> {
+  const grouped = new Map<string, Array<H>>();
+
+  for (const { method, path, handler } of routes) {
+    const key = `${method} ${path}`;
+
+    grouped.set(key, [...(grouped.get(key) ?? []), handler]);
+  }
+
+  return grouped;
+}
+
 export function verifyPolicies(
   app: Readonly<{ routes: ReadonlyArray<Readonly<RouterRoute>> }>,
 ): void {
   const [ports, ...entries] = app.routes;
-  const groups = new Map<string, Array<H>>();
-
-  for (const { method, path, handler } of entries) {
-    if (holdsPorts(handler)) continue;
-
-    const key = `${method} ${path}`;
-
-    groups.set(key, [...(groups.get(key) ?? []), handler]);
-  }
+  const groups = handlersByRoute(entries.filter(({ handler }) => !holdsPorts(handler)));
 
   const problems = [
     ...(ports !== undefined && holdsPorts(ports.handler) ? [] : ["withPorts(...) is not first"]),

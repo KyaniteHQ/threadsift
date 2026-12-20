@@ -11,6 +11,7 @@ import { CSRF_FORM_TYPES, CSRF_SAFE_METHODS } from "./access-steps.ts";
 import type { OriginCheck } from "./access-steps.ts";
 import { originCheckOf, tooLargeOf, whoOf } from "./access.ts";
 import { codeList, jsonBody } from "./openapi.ts";
+import { handlersByRoute } from "./policy-check.ts";
 
 const FORM_TYPES = codeList(CSRF_FORM_TYPES);
 
@@ -30,18 +31,6 @@ const INVALID = {
 const PLAIN_PROPERTY_KEYS: ReadonlySet<string> = new Set(["type", "description"]);
 
 const FAILING_PARAMS = new WeakMap<z.ZodType, boolean>();
-
-function handlersByRoute(app: OpenAPIHono): ReadonlyMap<string, ReadonlyArray<H>> {
-  const grouped = new Map<string, Array<H>>();
-
-  for (const { method, path, handler } of app.routes) {
-    const key = `${method} ${path}`;
-
-    grouped.set(key, [...(grouped.get(key) ?? []), handler]);
-  }
-
-  return grouped;
-}
 
 function failingParams(app: OpenAPIHono): ReadonlySet<z.ZodType> {
   const failing = new Set<z.ZodType>();
@@ -130,7 +119,7 @@ function answerSchema(route: string, status: string, text: string, listed: z.Zod
 }
 
 export function describeDerivedRefusals(app: OpenAPIHono): void {
-  const handlers = handlersByRoute(app);
+  const handlers = handlersByRoute(app.routes);
   const failing = failingParams(app);
 
   for (const definition of app.openAPIRegistry.definitions) {

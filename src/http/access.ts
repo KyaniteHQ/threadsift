@@ -109,20 +109,10 @@ function planOf(who: Who, limits: Limits): Plan {
   return { demo, credentials: who === "anyone" ? null : who, csrf, after: "next", cache };
 }
 
-async function lookup(c: Ctx) {
-  try {
-    return await callbackTask(c);
-  } catch (error) {
-    if (error instanceof Error) return answerFailure(error, c);
-
-    throw error;
-  }
-}
-
 async function credentialed(c: Ctx, plan: Readonly<Plan>): Promise<Response | undefined> {
   if (plan.after === "next") return undefined;
 
-  const task = await lookup(c);
+  const task = await callbackTask(c);
 
   if (task instanceof Response) return task;
 

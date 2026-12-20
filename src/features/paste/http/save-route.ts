@@ -1,6 +1,7 @@
 import { createRoute } from "@hono/zod-openapi";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 
+import { pasteScopes } from "../../../core/contract/agent-token-contract.ts";
 import { BudgetRefusalSchema, RequestRefusalSchema } from "../../../core/contract/error-wire.ts";
 import { SavedItemResponseSchema } from "../../../core/contract/item-route-wire.ts";
 import { SaveItemRequestSchema, SaveRefusalSchema } from "../../../core/contract/save-wire.ts";
@@ -18,7 +19,7 @@ import {
 } from "../../../http/openapi.ts";
 import { refusing } from "../../../http/refusals.ts";
 import { audienceOf } from "../../../http/route-input.ts";
-import { callerOf, heldScopes, requirePasteScopes } from "../../../http/token-scopes.ts";
+import { callerOf, heldScopes, requireScopes } from "../../../http/token-scopes.ts";
 import { refusalOf } from "../core/paste-refusal.ts";
 import { paste } from "../core/paste.ts";
 import {
@@ -60,7 +61,7 @@ export function registerSaveRoute(app: OpenAPIHono, ports: Ports): void {
   app.openapi(saveItemRoute, async (c) => {
     const { url, digest, content, page, fill } = c.req.valid("json");
 
-    requirePasteScopes(c, digest !== undefined);
+    requireScopes(c, pasteScopes(digest !== undefined));
 
     const saved = await paste(ports, url, callerOf(c), {
       digest,
