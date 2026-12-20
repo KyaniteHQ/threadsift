@@ -73,11 +73,15 @@ export function pickJobs(instance: Instance, itemId: number) {
   );
 }
 
-export async function xItemWithOpenPick(
-  instance: Instance,
-  statusId: string,
-  held: AsyncDisposableStack,
-): Promise<number> {
+export async function xItemWithOpenPick({
+  instance,
+  statusId,
+  held,
+}: Readonly<{
+  instance: Instance;
+  statusId: string;
+  held: AsyncDisposableStack;
+}>): Promise<number> {
   const itemId = insertedXItem(instance, statusId);
   const value = valueOf(statusId);
 
@@ -97,7 +101,7 @@ export async function xItemWithOpenPick(
   });
 
   seedPair(instance, itemId, related, 0, "Seeded reason");
-  await saveHeldProvider(instance, held);
+  await saveHeldProvider({ instance, held });
   await instance.send("POST", "/api/items", {
     url: "https://example.com/related/related",
     page: { markdown: "A new text of the related Item. ".repeat(30), title: "A page" },

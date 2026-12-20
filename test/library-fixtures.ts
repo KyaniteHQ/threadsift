@@ -118,10 +118,10 @@ export async function saveProvider(instance: Instance): Promise<void> {
   assert.equal(saved.status, 200);
 }
 
-export async function saveHeldProvider(
-  instance: Instance,
-  held: AsyncDisposableStack,
-): Promise<void> {
+export async function saveHeldProvider({
+  instance,
+  held,
+}: Readonly<{ instance: Instance; held: AsyncDisposableStack }>): Promise<void> {
   const provider = await silent();
 
   held.defer(() => provider.stop());
