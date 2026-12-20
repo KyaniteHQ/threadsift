@@ -4,7 +4,7 @@ import { apiRefusal, refusedAi } from "../../core/contract/ai-contract.ts";
 import type { AiExecution } from "../../core/contract/ai-contract.ts";
 import { splitLines } from "../../core/contract/format.ts";
 import { parsedJson } from "../../core/kernel/parsed-json.ts";
-import type { ExitedEnd, SignIn } from "./cli-sign-in.ts";
+import type { ExitedEnd, SignIn } from "./slotted-cli.ts";
 
 const CatalogSchema = z
   .looseObject({

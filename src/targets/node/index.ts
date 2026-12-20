@@ -12,8 +12,6 @@ import { startNode } from "./ports.ts";
 import { answerAfterBody } from "./unread-body.ts";
 import { webRoutes } from "./web-routes.ts";
 
-const HTTP_DRAIN_TIMEOUT_MS = 9000;
-
 const environment = nodeEnvironment(process.env);
 
 const database = openDatabase(
@@ -43,7 +41,7 @@ const shutdown = async (): Promise<void> => {
   });
   const deadline = setTimeout(() => {
     server.closeAllConnections();
-  }, HTTP_DRAIN_TIMEOUT_MS);
+  }, node.stopBudgetMs);
   try {
     await Promise.all([drained, node.stop()]);
   } finally {

@@ -4,9 +4,9 @@ import { describe, it } from "node:test";
 import { z } from "zod";
 
 import { parsedJson } from "../src/core/kernel/parsed-json.ts";
-import { signInFrom } from "../src/targets/node/cli-sign-in.ts";
-import type { ExitedEnd } from "../src/targets/node/cli-sign-in.ts";
 import { loginStatusOf, readOutcome } from "../src/targets/node/codex-protocol.ts";
+import { signInFrom } from "../src/targets/node/slotted-cli.ts";
+import type { ExitedEnd } from "../src/targets/node/slotted-cli.ts";
 
 const NO_ALIASES =
   'WARNING: proceeding, even though we could not create PATH aliases: Refusing to create helper binaries under temporary dir "/tmp" (codex_home: AbsolutePathBuf("/tmp/tmp.XINvPv1oxj"))\n';

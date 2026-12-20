@@ -41,7 +41,7 @@ export type ProcessEnd =
 
 export type UnfinishedEnd = Exclude<ProcessEnd, { readonly kind: "exited" }>;
 
-export function signalGroup(pid: number, signal: "SIGTERM" | "SIGKILL"): void {
+function signalGroup(pid: number, signal: "SIGTERM" | "SIGKILL"): void {
   try {
     process.kill(-pid, signal);
   } catch (error) {

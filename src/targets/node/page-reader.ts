@@ -12,7 +12,6 @@ import type {
 } from "../../core/kernel/page-reader.ts";
 import { PageUnreadable } from "../../core/kernel/page-unreadable.ts";
 import { CAPACITY } from "./capacity.ts";
-import type { Reply } from "./page-reader-protocol.ts";
 import { Slots } from "./slots.ts";
 
 const WORKER_FILE = new URL("./page-reader-worker.ts", import.meta.url);
@@ -22,6 +21,10 @@ const TERMINATION_FAILURE = { event: "page-thread-termination-failed", fields: {
 const MAX_HTML_BYTES = 5 * 1024 * 1024;
 
 type Answered = string | Readonly<ArticleReading>;
+
+export type Reply =
+  | { readonly ok: true; readonly value: string | ArticleReading }
+  | { readonly ok: false; readonly unreadable: boolean; readonly message: string };
 
 class PageThreads implements PageSource {
   private readonly slots = new Slots(CAPACITY.jobs);

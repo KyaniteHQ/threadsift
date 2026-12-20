@@ -11,7 +11,12 @@ import { CAPACITY } from "./capacity.ts";
 
 const LOOP_POLL_MS = 5000;
 const TICK_MS = 60_000;
-const STOP_WAIT_MS = HOP_DEADLINE_MS + 1000;
+const CONTAINER_STOP_GRACE_MS = 10_000;
+const STOP_MARGIN_MS = 1000;
+
+export const STOP_BUDGET_MS = CONTAINER_STOP_GRACE_MS - STOP_MARGIN_MS;
+
+const STOP_WAIT_MS = Math.min(HOP_DEADLINE_MS + STOP_MARGIN_MS, STOP_BUDGET_MS);
 
 function reportFailure(what: string, cause: unknown): void {
   logFailure("job-loop-failed", { what }, cause);

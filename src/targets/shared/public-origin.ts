@@ -14,20 +14,20 @@ function invalidOrigin(variable: OriginVariable): OriginInvalid {
   );
 }
 
-function isOriginOnly(
-  url: Readonly<Pick<URL, "href" | "origin" | "protocol" | "hostname">>,
-): boolean {
-  if (url.href !== `${url.origin}/`) return false;
+function originOnlyUrl(configured: string): URL | null {
+  const url = URL.canParse(configured) ? new URL(configured) : null;
 
-  return (
-    url.protocol === "https:" || (url.protocol === "http:" && LOOPBACK_HOSTNAMES.has(url.hostname))
-  );
+  return url !== null && url.href === `${url.origin}/` ? url : null;
 }
 
 function originOf(configured: string, variable: OriginVariable): string {
-  const url = URL.canParse(configured) ? new URL(configured) : null;
+  const url = originOnlyUrl(configured);
+  const allowed =
+    url !== null &&
+    (url.protocol === "https:" ||
+      (url.protocol === "http:" && LOOPBACK_HOSTNAMES.has(url.hostname)));
 
-  if (url === null || !isOriginOnly(url)) throw invalidOrigin(variable);
+  if (!allowed) throw invalidOrigin(variable);
 
   return url.origin;
 }
@@ -42,14 +42,9 @@ const BOT_RELEASE_ORIGIN_INVALID =
 export function botReleaseOriginOf(configured: string | undefined): string {
   if (configured === undefined) return BOT_RELEASE_ORIGIN;
 
-  const url = URL.canParse(configured) ? new URL(configured) : null;
+  const url = originOnlyUrl(configured);
 
-  if (
-    url === null ||
-    url.protocol !== "https:" ||
-    url.href !== `${url.origin}/` ||
-    isRefusedHost(url.hostname)
-  ) {
+  if (url === null || url.protocol !== "https:" || isRefusedHost(url.hostname)) {
     throw new OriginInvalid(BOT_RELEASE_ORIGIN_INVALID);
   }
 

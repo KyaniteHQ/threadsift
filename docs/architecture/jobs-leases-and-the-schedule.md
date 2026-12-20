@@ -94,7 +94,7 @@ The sweep re-queues due jobs before its other stages, so a later stage can fail 
 
 ## Container restart
 
-`STOP_WAIT_MS` is `HOP_DEADLINE_MS` plus 1 s, so 9 s. A fetch that was mid-hop when a graceful stop began ends on its own 8 s deadline inside the wait, and the wait fits the 10 s default of `podman stop`. Such a job writes its result in the stopping process, so the next start counts no attempt. A crash, or a job still running when the wait ends, leaves its claim for the next start, which counts the lost attempt.
+`STOP_WAIT_MS` is `HOP_DEADLINE_MS` plus `STOP_MARGIN_MS` (1 s), so 9 s, and at most `STOP_BUDGET_MS`, the 10 s default of `podman stop` (`CONTAINER_STOP_GRACE_MS`) minus the margin. A fetch that was mid-hop when a graceful stop began ends on its own 8 s deadline inside the wait. Such a job writes its result in the stopping process, so the next start counts no attempt. A crash, or a job still running when the wait ends, leaves its claim for the next start, which counts the lost attempt. If `HOP_DEADLINE_MS` rose above 9 s, the cap would cut the wait before a fresh hop reached its deadline, and that job would take the lost-attempt path; a hop that finished before the cut would still write its result. Without the cap the wait could pass the 10 s grace and `podman stop` would kill the process.
 
 Against a stalled fetch (2026-11-07), `podman restart` returned after 8.7 to 9.3 s (3 runs) with `attempts: 0`, and `podman kill --signal KILL` followed by `podman start` gave `attempts: 1` and `state: done`.
 
