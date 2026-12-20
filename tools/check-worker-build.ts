@@ -22,6 +22,7 @@ const OUTPUT_DIR = "dist/worker";
 const BUNDLE = `${OUTPUT_DIR}/worker.bundle`;
 const BYTES_PER_UNIT = { B: 1, KiB: 1024, MiB: 1024 ** 2, GiB: 1024 ** 3 };
 const BYTES_PER_MIB = 1024 ** 2;
+const WARNING_LINE = /^▲ \[WARNING\].*$/gmu;
 const TOTAL_UPLOAD = /Total Upload: (?<amount>\d+(?:\.\d+)?) (?<unit>B|KiB|MiB|GiB)/u;
 const SCRATCH_PREFIX = "dist/startup-";
 const IMPORT_PATH = "/api/startup-import";
@@ -61,6 +62,8 @@ function wrangler(args: ReadonlyArray<string>) {
 function sizeCheck(): string | null {
   const { output, failure } = wrangler([
     "deploy",
+    "--env",
+    "",
     "--dry-run",
     "--outdir",
     OUTPUT_DIR,
@@ -69,6 +72,8 @@ function sizeCheck(): string | null {
   ]);
 
   if (failure !== null) return failure;
+
+  for (const warning of output.match(WARNING_LINE) ?? []) process.stderr.write(`${warning}\n`);
 
   const upload = UploadSchema.safeParse(TOTAL_UPLOAD.exec(output)?.groups);
 

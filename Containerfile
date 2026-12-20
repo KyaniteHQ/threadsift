@@ -5,9 +5,9 @@ WORKDIR /app
 COPY --parents package.json pnpm-lock.yaml pnpm-workspace.yaml extension/package.json ./
 RUN spec="$(node -e 'const field = require("./package.json").packageManager; const pinned = typeof field === "string" ? /^pnpm@(\d+\.\d+\.\d+)\+sha512\.([0-9a-f]{128})$/.exec(field) : null; if (pinned === null) throw new Error("packageManager is not pnpm@<version>+sha512.<128 hex>"); console.log(pinned[1], pinned[2]);')" \
     && version="${spec% *}" && hash="${spec#* }" \
-    && npm pack "pnpm@$version" --loglevel=error --pack-destination /tmp \
+    && npm pack "pnpm@$version" --loglevel=error --no-update-notifier --pack-destination /tmp \
     && echo "$hash  /tmp/pnpm-$version.tgz" | sha512sum --check --strict \
-    && npm install --global "/tmp/pnpm-$version.tgz" \
+    && npm install --global --allow-scripts="/tmp/pnpm-$version.tgz" --no-update-notifier "/tmp/pnpm-$version.tgz" \
     && rm "/tmp/pnpm-$version.tgz"
 
 FROM base AS web-build
