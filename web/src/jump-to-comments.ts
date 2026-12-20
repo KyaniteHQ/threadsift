@@ -1,6 +1,6 @@
 import { announceNavigation } from "./reading-place.ts";
 
-export const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
+const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 
 export function scrollInto(element: HTMLElement, block: ScrollLogicalPosition): void {
   announceNavigation(element);

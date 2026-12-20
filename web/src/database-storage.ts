@@ -1,8 +1,8 @@
 import { z } from "zod";
 
-import { changeStorage } from "./storage-change.ts";
+import { changeStorage, readStorage } from "./storage-change.ts";
 
-export const NOTE_DRAFTS = "threadsift.note-draft.";
+const NOTE_DRAFTS = "threadsift.note-draft.";
 
 export const RESTORE_FINGERPRINTS = "threadsift.restore.";
 
@@ -65,11 +65,10 @@ export interface Observation {
 }
 
 function enteredBefore(): Entered | null {
-  try {
-    return EnteredSchema.parse(JSON.parse(localStorage.getItem(ENTERED) ?? "null"));
-  } catch {
-    return null;
-  }
+  return readStorage(
+    () => EnteredSchema.parse(JSON.parse(localStorage.getItem(ENTERED) ?? "null")),
+    null,
+  );
 }
 
 function laterThan(entered: Readonly<Entered> | null, observed: Readonly<Observation>): boolean {
@@ -175,11 +174,7 @@ function unstore(storageOf: StorageOf, key: string): boolean {
 }
 
 export function readEntry(prefix: StoragePrefix, database: string, id: number): string | null {
-  try {
-    return localStorage.getItem(keyOf(prefix, database, id));
-  } catch {
-    return null;
-  }
+  return readStorage(() => localStorage.getItem(keyOf(prefix, database, id)), null);
 }
 
 export function writeEntry(prefix: StoragePrefix, database: string, id: number, text: string) {
@@ -187,11 +182,7 @@ export function writeEntry(prefix: StoragePrefix, database: string, id: number, 
 }
 
 export function readOldDraft(database: string, id: number): string | null {
-  try {
-    return isEntered(database) ? localStorage.getItem(keyOf(NOTE_DRAFTS, database, id)) : null;
-  } catch {
-    return null;
-  }
+  return isEntered(database) ? readEntry(NOTE_DRAFTS, database, id) : null;
 }
 
 export function removeOldDraft(database: string, id: number, holding?: string): boolean {
@@ -208,11 +199,9 @@ export function removeOldDraft(database: string, id: number, holding?: string): 
 }
 
 export function readTabDraft(database: string, id: number): string | null {
-  try {
-    return isEntered(database) ? sessionStorage.getItem(keyOf(NOTE_DRAFTS, database, id)) : null;
-  } catch {
-    return null;
-  }
+  return isEntered(database)
+    ? readStorage(() => sessionStorage.getItem(keyOf(NOTE_DRAFTS, database, id)), null)
+    : null;
 }
 
 export function writeTabDraft(database: string, id: number, text: string): boolean {

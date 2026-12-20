@@ -63,7 +63,7 @@ function tagEnd(text: string, open: number): number {
   return UNTERMINATED;
 }
 
-export function headingLabel(text: string): string {
+function headingLabel(text: string): string {
   const kept: Array<string> = [];
   let from = 0;
   let open = text.indexOf("<");

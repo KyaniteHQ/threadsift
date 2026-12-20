@@ -131,8 +131,6 @@ async function stepOf(
       : { kind: "ended", ending: { kind: "stopped" }, saved: answer.stored, counts };
   }
 
-  if (answer.kind === "rejected") return ended(answer);
-
   if (answer.kind !== "unanswered") return ended(answer);
 
   const landing = await confirmed({ name, through: done, before }, run);

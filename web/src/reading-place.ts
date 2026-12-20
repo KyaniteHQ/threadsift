@@ -9,7 +9,7 @@ import type { ReadingProgress } from "../../src/core/contract/reading-progress.t
 import { WholeCount } from "../../src/core/contract/whole-count.ts";
 import { SIDE_COLUMN_BESIDE } from "./reader-place.ts";
 import { atEnd, scrolledFraction } from "./reading-progress.ts";
-import { changeStorage } from "./storage-change.ts";
+import { changeStorage, readStorage } from "./storage-change.ts";
 
 const STORAGE_KEY = "threadsift:reading-places";
 const ANCHORS = ".rd-head, .rd-agent, .rd-note, .rel-entry, .md > *";
@@ -64,13 +64,11 @@ export interface PlaceOwner {
 }
 
 function readPlaces(database: string): ReadonlyArray<Place> {
-  try {
+  return readStorage(() => {
     const stored = PlacesSchema.parse(JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? "null"));
 
     return stored.database === null || stored.database === database ? stored.places : [];
-  } catch {
-    return [];
-  }
+  }, []);
 }
 
 function writePlaces(database: string, places: ReadonlyArray<Place>): void {

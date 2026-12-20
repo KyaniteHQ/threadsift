@@ -4,7 +4,7 @@ import { activateOwnerKey, resetOwnerKey } from "./access-api.ts";
 import type { KeyAttempt } from "./access-api.ts";
 import { NOT_YET } from "./reset-messages.ts";
 
-export const SECRET_WAIT_MS = 30_000;
+const SECRET_WAIT_MS = 30_000;
 const SECRET_RETRY_MS = 1500;
 
 type Answer = { readonly kind: string };

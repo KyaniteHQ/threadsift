@@ -69,7 +69,7 @@ export function noticeLine(key: NoticeKey, press: Press): string {
   return detail === null ? NOTICES[key] : `${NOTICES[key]}. ${detail}`;
 }
 
-export const NOTICE_DETAILS: Readonly<Partial<Record<NoticeKey, string>>> = {
+const NOTICE_DETAILS: Readonly<Partial<Record<NoticeKey, string>>> = {
   private: "Its address can’t be reached from the public internet, so the instance won’t fetch it.",
 };
 
@@ -206,7 +206,7 @@ export const ALL_SOURCES = {
   many: "All, {count} items, any source",
 } as const;
 
-export const READING_PROGRESS_LABEL = "Reached {percent}%";
+const READING_PROGRESS_LABEL = "Reached {percent}%";
 
 export function readingProgressName(percent: number): string {
   return filled(READING_PROGRESS_LABEL, { percent: String(percent) });
@@ -261,8 +261,8 @@ export function starsLabel(count: number): string {
 
 export const SAVED_COMMENT = "Saved comment";
 
-export const DIGEST_FAILED = "Digest failed";
-export const DIGEST_UPDATE_FAILED = "Digest update failed";
+const DIGEST_FAILED = "Digest failed";
+const DIGEST_UPDATE_FAILED = "Digest update failed";
 
 export function digestFailureText(hasDigest: boolean): string {
   return hasDigest ? DIGEST_UPDATE_FAILED : DIGEST_FAILED;

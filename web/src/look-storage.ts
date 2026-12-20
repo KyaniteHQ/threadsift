@@ -1,22 +1,18 @@
+import type { z } from "zod";
+
 import { STORAGE_KEY } from "../../design/system/settings.ts";
 import { knownLook, LookRecord } from "../../src/core/contract/look-contract.ts";
 import type { LookValues } from "../../src/core/contract/look-contract.ts";
-import { changeStorage } from "./storage-change.ts";
+import { changeStorage, readStorage } from "./storage-change.ts";
+
+type LookRecordValues = z.infer<typeof LookRecord>;
 
 export function cachedValues(text: string | null) {
-  try {
-    return LookRecord.parse(JSON.parse(text ?? "{}"));
-  } catch {
-    return LookRecord.parse({});
-  }
+  return readStorage<LookRecordValues>(() => LookRecord.parse(JSON.parse(text ?? "{}")), {});
 }
 
 export function readCache(): string | null {
-  try {
-    return localStorage.getItem(STORAGE_KEY);
-  } catch {
-    return null;
-  }
+  return readStorage(() => localStorage.getItem(STORAGE_KEY), null);
 }
 
 export function cacheChoices(values: Readonly<Record<string, string>>) {
@@ -66,15 +62,15 @@ export function movePendingLook(
 }
 
 export function pendingLook(database: string) {
-  try {
-    return Object.keys(localStorage)
-      .filter((name) => name.startsWith(pendingLookPrefix(database)))
-      .toSorted()
-      .map((name) => ({
-        name,
-        values: knownLook(cachedValues(localStorage.getItem(name))),
-      }));
-  } catch {
-    return [];
-  }
+  return readStorage(
+    () =>
+      Object.keys(localStorage)
+        .filter((name) => name.startsWith(pendingLookPrefix(database)))
+        .toSorted()
+        .map((name) => ({
+          name,
+          values: knownLook(cachedValues(localStorage.getItem(name))),
+        })),
+    [],
+  );
 }
