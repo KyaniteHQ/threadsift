@@ -14,15 +14,18 @@ export function retiredAbout(db: Database, itemId: number): ReadonlyArray<BatchI
   const topic = sql`(select member.topic_id from ${items} as member where member.id = ${itemId})`;
 
   return [
-    subjectsRemoved(
-      db,
-      "items-disagree",
-      or(
-        eq(itemsDisagreeProposals.fromItemId, itemId),
-        eq(itemsDisagreeProposals.intoItemId, itemId),
-      ),
-    ),
-    subjectsRemoved(db, "overview-gap", sql`${overviewGapProposals.topicId} = ${topic}`),
+    subjectsRemoved(db, {
+      kind: "items-disagree",
+      where:
+        or(
+          eq(itemsDisagreeProposals.fromItemId, itemId),
+          eq(itemsDisagreeProposals.intoItemId, itemId),
+        ) ?? sql`0`,
+    }),
+    subjectsRemoved(db, {
+      kind: "overview-gap",
+      where: sql`${overviewGapProposals.topicId} = ${topic}`,
+    }),
     db
       .delete(disagreementPins)
       .where(or(eq(disagreementPins.lowItemId, itemId), eq(disagreementPins.highItemId, itemId))),

@@ -17,7 +17,10 @@ const ACTIVATION_POLL_MS = 1000;
 const ANSWER_CAP_BYTES = 16 * 1024;
 const REFUSING_STATUSES: ReadonlySet<number> = new Set([400, 403]);
 
-const KeyAnswerSchema = z.object({ key: z.string().min(1).max(SECRET_INPUT_MAX) });
+const ExchangeAnswerSchema = z
+  .object({ key: z.string().min(1).max(SECRET_INPUT_MAX) })
+  .transform(({ key }): OpenRouterExchange => ({ kind: "key", key }))
+  .catch({ kind: "uncertain" });
 
 async function cappedText(body: AsyncIterable<Uint8Array>): Promise<string> {
   const { bytes, cut } = await readCapped(body, ANSWER_CAP_BYTES);
@@ -53,11 +56,11 @@ async function activated(send: typeof fetch, key: string, deadline: number): Pro
 async function keyOf(body: AsyncIterable<Uint8Array> | null): Promise<OpenRouterExchange> {
   if (body === null) return { kind: "uncertain" };
 
-  const answer = parsedJson(KeyAnswerSchema, await cappedText(body));
+  const answer = parsedJson(ExchangeAnswerSchema, await cappedText(body));
 
-  if (answer === null) throw new SyntaxError("The answer holds no key");
+  if (answer === null) throw new SyntaxError("The answer is not JSON");
 
-  return { kind: "key", key: answer.key };
+  return answer;
 }
 
 export function awaitOpenRouterActivation(
