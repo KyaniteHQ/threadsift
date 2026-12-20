@@ -15,12 +15,13 @@ shared_main_checkout=false
 # Prints the folder that the program paths below are relative to: the checkout itself.
 tools_dir() { printf '%s\n' "$1"; }
 
-missing_tools_hint='run direnv allow <checkout>, then pnpm install --frozen-lockfile in it'
+missing_tools_hint='run direnv allow <checkout>, then pnpm install --frozen-lockfile in it, which also lets Corepack fetch the pinned pnpm'
 
 # Prints the programs that pnpm run check needs, one per line, relative to the checkout. The check reads the whole
 # tree, so it runs whenever the checkout differs from its merge base with the default branch in any way. The file
 # list leaves deleted files out, so an empty list still needs the check when the checkout deletes a tracked file;
-# a checkout with no difference at all needs nothing. $top is the checkout being judged.
+# a checkout with no difference at all needs nothing. $top is the checkout being judged. The pinned pnpm counts as
+# missing when Corepack cannot start it without the network.
 programs_for() {
   local base status=0
   if (($# == 0)); then
@@ -31,14 +32,24 @@ programs_for() {
   fi
   printf '%s\n' .devenv/profile/bin/node .devenv/profile/bin/pnpm node_modules/.bin/oxfmt node_modules/.bin/oxlint \
     node_modules/.bin/tsc extension/node_modules/.bin/wxt
+  if ! pnpm_starts; then printf '%s\n' "the pinned pnpm in Corepack's cache"; fi
+}
+
+# Succeeds when the checkout's pnpm starts offline under the budget, or when the preflight will report the profile's
+# node or pnpm missing anyway. The profile's pnpm is a Corepack launcher, which otherwise downloads the pnpm version
+# that package.json pins.
+pnpm_starts() {
+  local bin=$top/.devenv/profile/bin
+  [[ -f $bin/node && -x $bin/node && -f $bin/pnpm && -x $bin/pnpm ]] || return 0
+  (cd -- "$top" && PATH=$bin:$PATH COREPACK_ENABLE_NETWORK=0 budget "$bin/pnpm" --version) >/dev/null 2>&1
 }
 
 # Runs the repository's quick checks on the whole checkout, which is the working directory, through
 # run_check LABEL PROGRAM ARGUMENTS...; $tools is the checkout. pnpm and the scripts it starts find node and pnpm in
-# the checkout's devenv profile. pnpm stops with "Run pnpm install" when node_modules is out of date, which counts
-# as a failed check.
+# the checkout's devenv profile, and Corepack stays offline. pnpm stops with "Run pnpm install" when node_modules is
+# out of date, which counts as a failed check.
 run_checks() {
-  local -x PATH=$tools/.devenv/profile/bin:$PATH
+  local -x PATH=$tools/.devenv/profile/bin:$PATH COREPACK_ENABLE_NETWORK=0
   run_check "pnpm run check" "$tools/.devenv/profile/bin/pnpm" run check
 }
 
