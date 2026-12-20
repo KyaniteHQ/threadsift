@@ -17,6 +17,8 @@ Not verified:
 
 ## Vault mirror
 
+No check covers a vault folder on a mount that stops answering. It stops the container Instance until the mount answers again, and only a run by hand measured it ([Vault mirror](vault-mirror.md#one-writer)).
+
 Publishing each Item note to GitHub lists the whole Items folder. If the listing exceeds the 8 MiB response cap in `vaultRequest`, the writer stops at the queued Item before it reaches Topic pages, the Index or the Log. No note publishes while that Item waits. A modelled listing of about 195 bytes per Item reached the cap near 43,000 Items. The size of GitHub's real listing is unmeasured. See [Vault mirror](vault-mirror.md).
 
 Not verified on either install target: a real GitHub `Retry-After` answer followed by a wait and a completed drain. Imports of 600 Items and two probes of 450 impossible-head mutations drew no rate refusal, and sending more load to force one is not an option. The proof needs a naturally returned `Retry-After`, a queued note kept through that deadline, an early tick that makes no GitHub attempt and a later tick that publishes the note, on each target ([Vault mirror](vault-mirror.md)).
