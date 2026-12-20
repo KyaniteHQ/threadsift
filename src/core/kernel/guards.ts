@@ -6,9 +6,16 @@ import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 
 import type { Database } from "./database.ts";
 
-const REFUSED_AS = { write: 0, restore: 2, outcome: 3, budget: 4 } as const;
+const REFUSALS = ["write", "restore", "outcome", "budget"] as const;
 
-type Refusal = keyof typeof REFUSED_AS;
+type Refusal = (typeof REFUSALS)[number];
+
+const REFUSED_AS: Readonly<Record<Refusal, number>> = {
+  write: 0,
+  restore: 2,
+  outcome: 3,
+  budget: 4,
+};
 
 const refusedAs = (refusal: Refusal) => sql.raw(String(REFUSED_AS[refusal]));
 
@@ -17,12 +24,10 @@ export const guards = sqliteTable(
   {
     ok: integer("ok").notNull(),
   },
-  (table) => [
-    check("guards_write", sql`${table.ok} <> ${refusedAs("write")}`),
-    check("guards_restore", sql`${table.ok} <> ${refusedAs("restore")}`),
-    check("guards_outcome", sql`${table.ok} <> ${refusedAs("outcome")}`),
-    check("guards_budget", sql`${table.ok} <> ${refusedAs("budget")}`),
-  ],
+  (table) =>
+    REFUSALS.map((refusal) =>
+      check(`guards_${refusal}`, sql`${table.ok} <> ${refusedAs(refusal)}`),
+    ),
 );
 
 function failedCheck(refusal: Refusal): RegExp {
@@ -32,9 +37,7 @@ function failedCheck(refusal: Refusal): RegExp {
   );
 }
 
-const REFUSALS = (["write", "restore", "budget", "outcome"] as const).map(
-  (refusal) => [refusal, failedCheck(refusal)] as const,
-);
+const FAILED_CHECKS = REFUSALS.map((refusal) => [refusal, failedCheck(refusal)] as const);
 
 export function holdsNoRow(db: Database, table: SQLiteTable, matching: Readonly<SQLWrapper>) {
   return notExists(
@@ -88,7 +91,7 @@ export function refusedBy(cause: unknown, refusal: Readonly<RegExp>): boolean {
 }
 
 function refusalOf(cause: unknown): Refusal | null {
-  return REFUSALS.find(([, failed]) => refusedBy(cause, failed))?.[0] ?? null;
+  return FAILED_CHECKS.find(([, failed]) => refusedBy(cause, failed))?.[0] ?? null;
 }
 
 export function refusedWith(cause: unknown, refusal: Refusal): boolean {
