@@ -47,7 +47,10 @@ function answered(url: string, cookie: string, { method, body }: Readonly<Sent>)
     : fetch(url, { method, headers, body, signal });
 }
 
-export async function answersSession(origin: string, deadlineMs: number): Promise<boolean> {
+async function answersSession({
+  origin,
+  deadlineMs,
+}: Readonly<{ origin: string; deadlineMs: number }>): Promise<boolean> {
   try {
     return (await fetch(`${origin}/api/session`, { signal: AbortSignal.timeout(deadlineMs) })).ok;
   } catch {
@@ -71,7 +74,9 @@ async function waitedForStart(
     }
     const remaining = Math.max(1, deadline - Date.now());
     // oxlint-disable-next-line eslint/no-await-in-loop -- The start is polled once a second until the app answers.
-    if (listening() && (await answersSession(origin, remaining)) && ended() === null) return;
+    const answering = listening() && (await answersSession({ origin, deadlineMs: remaining }));
+
+    if (answering && ended() === null) return;
     // oxlint-disable-next-line eslint/no-await-in-loop -- The start is polled once a second until the app answers.
     await sleep(POLL_MS);
   }

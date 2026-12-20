@@ -55,7 +55,7 @@ interface Request extends Credential {
   readonly deadlineMs?: number;
 }
 
-export async function call(
+async function call(
   runtime: Readonly<Runtime>,
   path: string,
   options: Readonly<Request> = {},
