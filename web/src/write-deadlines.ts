@@ -7,6 +7,7 @@ import {
   PROBE_MS,
   REQUEST_DEADLINE_MS,
 } from "../../src/core/contract/request-waits.ts";
+import { VAULT_DEADLINE_MS } from "../../src/core/contract/vault-contract.ts";
 import { READ_DEADLINE_MS } from "./calls.ts";
 
 const MARGIN_MS = READ_DEADLINE_MS;
@@ -42,3 +43,5 @@ export const AI_SAVE_DEADLINE_MS = withMargin(2 * PROBE_MS);
 export const AI_VERIFY_DEADLINE_MS = withMargin(Math.max(AI_DEADLINE_MS, VERIFY_DEADLINE_MS));
 
 export const MODEL_LIST_DEADLINE_MS = withMargin(MODEL_LIST_PAGES * HOP_DEADLINE_MS);
+
+export const VAULT_VERIFY_DEADLINE_MS = withMargin(VAULT_DEADLINE_MS);

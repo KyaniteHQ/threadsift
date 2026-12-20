@@ -6,6 +6,8 @@ import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import { CreatedTokenResponseSchema } from "../src/core/contract/access-wire.ts";
+import { VAULT_DEADLINE_MS } from "../src/core/contract/vault-contract.ts";
+import { READ_DEADLINE_MS } from "../web/src/calls.ts";
 import { OBSIDIAN_TEXT } from "../web/src/obsidian-text.ts";
 import { expectFitsPhone, shownText } from "./screen-checks.ts";
 
@@ -34,6 +36,32 @@ function folderIndexArrived(): Promise<boolean> {
   });
 }
 
+function observeVerifyDeadline(page: Page) {
+  return page.evaluateHandle(() => {
+    const waits = new WeakMap<AbortSignal, number>();
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    const send = window.fetch.bind(window);
+    let verify: number | undefined;
+    AbortSignal.timeout = (waitMs) => {
+      const signal = timeout(waitMs);
+      waits.set(signal, waitMs);
+      return signal;
+    };
+    window.fetch = (input, init) => {
+      const url = input instanceof Request ? input.url : input.toString();
+      if (url.endsWith("/verify") && init?.signal) verify = waits.get(init.signal);
+      return send(input, init);
+    };
+    return {
+      deadline: () => verify,
+      restore: () => {
+        AbortSignal.timeout = timeout;
+        window.fetch = send;
+      },
+    };
+  });
+}
+
 const vault = (page: Page) => page.getByRole("region", { name: OBSIDIAN_TEXT.title, exact: true });
 
 export async function obsidianFlow(page: Page): Promise<void> {
@@ -57,8 +85,18 @@ export async function obsidianFlow(page: Page): Promise<void> {
     await expect(destination.getByRole("radio", { name: OBSIDIAN_TEXT.githubMode })).toBeChecked();
     await destination.getByRole("radio", { name: OBSIDIAN_TEXT.folderMode }).check();
     await vault(page).getByLabel(OBSIDIAN_TEXT.folderLabel).fill(FOLDER);
-    await vault(page).getByRole("button", { name: OBSIDIAN_TEXT.verify, exact: true }).click();
-    await expect(shownText(page, OBSIDIAN_TEXT.folderVerified, { exact: true })).toBeVisible();
+    const observed = await observeVerifyDeadline(page);
+    try {
+      await vault(page).getByRole("button", { name: OBSIDIAN_TEXT.verify, exact: true }).click();
+      await expect(shownText(page, OBSIDIAN_TEXT.folderVerified, { exact: true })).toBeVisible();
+      expect(await observed.evaluate((seen) => seen.deadline())).toBe(
+        VAULT_DEADLINE_MS + READ_DEADLINE_MS,
+      );
+    } finally {
+      await observed.evaluate((seen) => {
+        seen.restore();
+      });
+    }
     await vault(page).getByRole("button", { name: OBSIDIAN_TEXT.save, exact: true }).click();
     const status = page.getByText(OBSIDIAN_TEXT.folderConfigured, { exact: true });
     await status.scrollIntoViewIfNeeded();
