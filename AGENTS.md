@@ -36,7 +36,12 @@ The docs hold only what the code, the tests, the config and `git log` cannot sho
 
 ## Checks when a turn ends
 
-When you end a turn, a Stop hook runs `pnpm run check` in each checkout of this repository that the session worked in and that has changes since its merge base with `main` (committed, uncommitted, untracked or deleted files), unless the same checkout contents already passed in this session. A checkout counts when the session runs in it, or when the session's own Edit or Write paths, a leading `cd` or a `git -C` name it. A failure keeps the turn going with the check's output, for up to three stops in a row. The hook lets you stop with a notice when nothing changed since the failure, when the checkout lacks its devenv shell, its packages (`pnpm install --frozen-lockfile`) or the pinned pnpm in Corepack's cache, or when its 55 s limit runs out, so a finished turn does not prove the checks passed. On a patch version `check:versions` reads the release tags from `origin`, so offline the Stop check fails, and the hook lets you stop only when nothing changed since the failure or at the fourth failing stop in a row. It runs no tests and replaces neither the commit hook, the push hook nor the `ci:gate` task: the Finish steps in `docs/agents/changing-code.md` still apply.
+When you end a turn, a Stop hook runs `pnpm run check` in each checkout of this repository that the session worked in and that has changes since its merge base with `main` (committed, uncommitted, untracked or deleted files), unless the same checkout contents already passed in this session. A checkout counts when the session runs in it, or when the session's own Edit or Write paths, a leading `cd` or a `git -C` name it.
+
+- A failed check keeps the turn going with the check's output, for up to three stops in a row.
+- The hook lets you stop with a notice, and records no pass, when nothing changed since the failure, when its 55 s limit runs out, or when a required program is missing: the devenv shell, an executable in `node_modules`, or the pinned pnpm in Corepack's cache (`pnpm install --frozen-lockfile` brings them back). So a finished turn does not prove the checks passed. An incomplete or out-of-date installation can still fail the check.
+- On a patch version, `check:versions` reads the release tags from `origin` and may fetch a missing baseline commit. A remote error counts as a failed check; when the lookup uses up the time limit, the hook lets you stop with a notice.
+- The hook runs no tests and replaces neither the commit hook, the push hook nor the `ci:gate` task, so the [Finish steps](docs/agents/changing-code.md#finish) still apply.
 
 ## Issues
 
