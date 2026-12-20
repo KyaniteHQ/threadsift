@@ -22,6 +22,7 @@ The docs hold only what the code, the tests, the config and `git log` cannot sho
 | Before reviewing a change | `docs/agents/changing-code.md`, Review |
 | Before writing, changing or deleting a test, and before a layout shift sweep (the owner asks for each run) | `docs/testing.md` |
 | Before changing a workflow, the gate, the live deploy or the live check | `docs/architecture/ci-releases-and-rollback.md` |
+| Which Instance an address is, where it runs, and which build it runs | `docs/private/instances.md` (main checkout only), then `docs/architecture/ci-releases-and-rollback.md`, Which build an Instance runs |
 | Where a new module goes, and when a port may exist | `docs/architecture/repository-layout.md`, `docs/architecture/one-codebase-two-install-targets.md` |
 | Topic pages, the Index, Related Items, the Log, the weekly Proposals and Pins | `docs/wiki.md` |
 | Before making the README screenshots again | `docs/architecture/development-environment.md`, README screenshots |
