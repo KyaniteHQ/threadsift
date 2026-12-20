@@ -3,9 +3,9 @@ import type { RefObject } from "react";
 
 import { EmptyState } from "./EmptyState.tsx";
 import { LoadMore } from "./LoadMore.tsx";
+import { PageItemRow } from "./PageItemRow.tsx";
 import { TOPIC_SORT_LABEL } from "./text.ts";
 import { TOPIC_PAGE, itemsLabel } from "./topic-text.ts";
-import { TopicItemRow } from "./TopicItems.tsx";
 import { useLoadMoreFocus } from "./use-load-more-focus.ts";
 import type { TopicReady } from "./use-topic-page.ts";
 
@@ -23,7 +23,12 @@ function ItemList({
   return (
     <ol ref={list} role="list" className="rl-list">
       {state.items.map((item) => (
-        <TopicItemRow key={item.id} item={item} now={now} flagged={listed && !item.inOverview} />
+        <PageItemRow
+          key={item.id}
+          item={item}
+          now={now}
+          note={listed && !item.inOverview ? TOPIC_PAGE.notInOverview : null}
+        />
       ))}
     </ol>
   );

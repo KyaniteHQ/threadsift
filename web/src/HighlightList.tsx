@@ -6,6 +6,7 @@ import { HIGHLIGHTS_TITLE, NOT_FOUND } from "../../src/core/contract/reader-text
 import { OwnerOnly } from "./database-context.ts";
 import { watchFocus } from "./focus-watch.ts";
 import { useHighlights } from "./highlights-context.ts";
+import { reloadPage } from "./module-unavailable.ts";
 import { QuoteText } from "./QuoteText.tsx";
 import { NO_HIGHLIGHTS, REMOVE_LABEL, removeNamed } from "./reader-text.ts";
 import { AlertRegion } from "./RetryRegions.tsx";
@@ -75,10 +76,6 @@ function Entry({ highlight }: Readonly<{ highlight: Highlight }>) {
       </OwnerOnly>
     </li>
   );
-}
-
-function reloadPage(): void {
-  window.location.reload();
 }
 
 export const HighlightList = memo(function HighlightList({

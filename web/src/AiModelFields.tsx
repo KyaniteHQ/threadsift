@@ -230,7 +230,6 @@ export function ModelPicker(props: PickerProps) {
         kind={kind}
         marked={marked}
         help={help}
-        statusAfterInput
         status={statusOf(view, fields.provider, tryAgain)}
       />
     );

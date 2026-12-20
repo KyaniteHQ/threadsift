@@ -1,3 +1,4 @@
+import { EmptyState } from "./EmptyState.tsx";
 import { KnownDisagreements } from "./KnownDisagreements.tsx";
 import { Skeleton } from "./ListBody.tsx";
 import { PageFrame } from "./PageFrame.tsx";
@@ -6,7 +7,6 @@ import type { Route } from "./routing.ts";
 import { titleOf } from "./screens.ts";
 import { TOPIC_PAGE } from "./topic-text.ts";
 import { TopicItemsSection } from "./TopicItemsSection.tsx";
-import { TopicMissing } from "./TopicMissing.tsx";
 import { TopicOverview } from "./TopicOverview.tsx";
 import { useTopicPage } from "./use-topic-page.ts";
 import type { TopicState } from "./use-topic-page.ts";
@@ -32,7 +32,13 @@ function Body({
     case "failed":
       return null;
     case "missing":
-      return <TopicMissing />;
+      return (
+        <EmptyState
+          heading={TOPIC_PAGE.notFoundHeading}
+          line={TOPIC_PAGE.notFoundLine}
+          link="index"
+        />
+      );
     case "ready":
       return (
         <>
