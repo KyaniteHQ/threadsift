@@ -1,6 +1,6 @@
 # Lint and format
 
-oxlint lints the code and reports TypeScript errors, and oxfmt formats it. Both run directly and not through Vite+, which advises against a separate oxlint configuration and oxfmt configuration ([viteplus.dev lint guide](https://viteplus.dev/guide/lint)). Direct use keeps every oxlint flag and lets oxlint update on its own schedule.
+oxlint and oxfmt run directly and not through Vite+, which advises against a separate oxlint configuration and oxfmt configuration ([viteplus.dev lint guide](https://viteplus.dev/guide/lint)). Direct use keeps every oxlint flag and lets oxlint update on its own schedule.
 
 ## Reasons the configuration does not show
 
@@ -32,9 +32,9 @@ The ban on `fetch` outside the web app's call module does not see a destructured
 
 ### `threadsift/state-owner`
 
-A direct update can skip the transition guard even when the caller can legally import the table. Declare tables with a single writer in `stateOwners` in `tools/core-layout.json`. The layout check requires a kernel declaration, the same export in the shared schema and a feature core owner. The protected tables are `proposals`, `mergeRuns` and `xChecks`. The Job table has several writers. Review its individual transitions, including every call that closes a Job.
+A direct update can skip the transition guard even when the caller can legally import the table. Declare tables with a single writer in `stateOwners` in `tools/core-layout.json`. The Job table has several writers. Review its individual transitions, including every call that closes a Job.
 
-The rule checks direct insert, update and delete calls under `src` using a table imported from its declaration or the shared schema. It follows named imports, namespace members and simple constant aliases. It treats a matching method call on a protected table as a write even on a collection. It can miss type assertions, mutable or destructured aliases, tables passed through containers, arbitrary re-exports, dynamic arguments, generic Restore writes and raw SQL. Trace these in [the independent review](../agents/state-machines.md#before-delivery).
+The rule checks direct insert, update and delete calls under `src`. It treats a matching method call on a protected table as a write even on a collection. It can miss type assertions, mutable or destructured aliases, tables passed through containers, arbitrary re-exports, dynamic arguments, generic Restore writes and raw SQL. Trace these in [the independent review](../agents/state-machines.md#before-delivery).
 
 ### `threadsift/no-item-insert`
 
@@ -48,7 +48,7 @@ The rule sees no `require`, no path alias outside the Extension's WXT aliases an
 
 ### `threadsift/no-await-before-rethrow`
 
-It reports an `await` that runs before a `catch` block throws the caught error, because a failure there replaces the error the caller needs.
+It reports an `await` that runs before a `catch` block throws the caught error, and under `src` an `await` in a `finally` block, because a failure there replaces the error the caller needs.
 
 - The functions that the `cannotThrow` option lists must catch and log their own failure. Nothing checks that.
 - The rule does not see: a nested `catch` that throws, a rethrow of a wrapped error or of any expression other than the caught name, a rethrow inside a helper that the `catch` calls, a `catch` with no parameter or a destructured one, a promise handled with `.then`, and the real exits of a `break` (it treats `break` as the end of the path).
@@ -59,13 +59,13 @@ Lint sees one file at a time, so `pnpm run check:core-layout` and `pnpm run chec
 
 ## Fixes that run without review
 
-The commit hook and Claude Code's edit hook apply safe fixes only. Suggestion fixes run only through `pnpm lint:fix`, whose diff the agent reads. An edit made through a shell command is not linted, and Codex runs no lint hook, so such an edit meets the lint at the commit hook.
+The commit hook and Claude Code's edit hook apply safe fixes only. Suggestion fixes run only through `pnpm lint:fix`, whose diff the agent reads. An edit made through a shell command is not linted when it is made, and Codex runs no lint hook, so in Codex such an edit first meets the lint at the commit hook.
 
 ## The extension's types
 
 The extension's tsconfig extends a file that `wxt prepare` writes into `.wxt` (the extension's postinstall, and `pnpm run check:extension`), and its `allowImportingTsExtensions` is valid only with the `noEmit` that file sets. On 2026-12-20 with oxlint 1.98.0, `oxlint --fix` on the extension's `lib` files deleted the three `typescript/prefer-readonly-parameter-types` suppressions there when the generated tsconfig was missing, empty, truncated or `{}`: oxlint rejected the project, lost the type of `Browser.runtime.Port` and reported the suppressions as unused. Removing any one other key of the generated file deleted nothing, and neither did a `.wxt` that held only the tsconfig.
 
-The oxlint config therefore calls `requireExtensionTypes`, which throws unless that tsconfig parses and sets `noEmit`. Every oxlint run (`pnpm lint`, `pnpm lint:fix`, both hooks) then stops before it lints or fixes, and the message names the command that writes the file.
+The oxlint config therefore calls `requireExtensionTypes`.
 
 ## Outside the lint
 

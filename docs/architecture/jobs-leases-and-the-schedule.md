@@ -18,8 +18,6 @@ The Worker sets `limits.cpu_ms` to 300,000, the Workers Paid maximum, because a 
 
 The deadline sets only the length of the claim, and the engine aborts nothing. An Export slice, a Restore unit and a Digest attempt on the caller path take no signal. When the claim of such an attempt expires, a second runner can take over the job while the first still runs, and the first keeps its container loop slot until it ends.
 
-A wait that an HTTP Provider's `Retry-After` sets spends no attempt, so the attempt count does not end a job whose Provider keeps asking for a wait longer than the normal delay ([Refusal mapping](ai-tasks-and-providers.md#refusal-mapping)).
-
 ## Waiting for a vendor
 
 The Worker clamps a queue message delay to 86,400 seconds, the Queues maximum ([JavaScript APIs](https://developers.cloudflare.com/queues/configuration/javascript-apis/): "Must be an integer between 0 and 86400"). The sweep delivers a row that is due later than that.
@@ -74,8 +72,7 @@ A Grok Bot Digest skips the catalog guard at its first answer, because every req
 
 ## The Reddit turn
 
-The container runs 4 jobs at once, and two fills side by side would double the request rate of the owner's Reddit account. The account step of a Reddit fetch is therefore a queue in the database, and one fill runs at a time, oldest job first. A waiting job checks for its turn about once every 5 minutes and does not poll.
-
+The container runs 4 jobs at once, and two fills side by side would double the request rate of the owner's Reddit account. The account step of a Reddit fetch is therefore a queue in the database, and one fill runs at a time, oldest job first.
 Closing or deleting the job of a fill that is running does not free the turn. The turn stays held until `busy_until` runs out, at most the fill deadline plus the claim margin after the fill took it.
 
 ## The weekly claims
@@ -94,7 +91,7 @@ The sweep re-queues due jobs before its other stages, so a later stage can fail 
 
 ## Container restart
 
-`STOP_WAIT_MS` is `HOP_DEADLINE_MS` plus `STOP_MARGIN_MS` (1 s), so 9 s, and at most `STOP_BUDGET_MS`, the 10 s default of `podman stop` (`CONTAINER_STOP_GRACE_MS`) minus the margin. A fetch that was mid-hop when a graceful stop began ends on its own 8 s deadline inside the wait. Such a job writes its result in the stopping process, so the next start counts no attempt. A crash, or a job still running when the wait ends, leaves its claim for the next start, which counts the lost attempt. If `HOP_DEADLINE_MS` rose above 9 s, the cap would cut the wait before a fresh hop reached its deadline, and that job would take the lost-attempt path; a hop that finished before the cut would still write its result. Without the cap the wait could pass the 10 s grace and `podman stop` would kill the process.
+`STOP_WAIT_MS` is `HOP_DEADLINE_MS` plus `STOP_MARGIN_MS` (1 s), so 9 s, and at most `STOP_BUDGET_MS`, the 10 s default of `podman stop` (`CONTAINER_STOP_GRACE_MS`) minus the margin. A fetch that was mid-hop when a graceful stop began ends on its own 8 s deadline inside the wait. Such a job writes its result in the stopping process, so the next start counts no attempt. A crash, or a job still running when the wait ends, leaves its claim for the next start, which counts the lost attempt. If `HOP_DEADLINE_MS` rose above 9 s, the cap would cut the wait before a fresh hop reached its deadline, and that job would take the lost-attempt path; a hop that finished before the cut would still write its result. Without the cap the wait could pass the 10 s grace and `podman stop` would kill the process. The remaining second gives the process time to exit. A stalled event loop can still fire a timer late.
 
 Against a stalled fetch (2026-11-07), `podman restart` returned after 8.7 to 9.3 s (3 runs) with `attempts: 0`, and `podman kill --signal KILL` followed by `podman start` gave `attempts: 1` and `state: done`.
 

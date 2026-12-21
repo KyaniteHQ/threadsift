@@ -34,7 +34,7 @@ Some `contract` modules that neither `web/`, the Extension nor `kernel` reads si
 
 - The Item list cursor could sit in `item`, and it stays in `contract` so the interface of `item` does not widen.
 - A module that another `contract` module reads, such as the shown status, sits in `contract`, because a `contract` module imports only `contract`.
-- A module that both `ai` and `x` read, such as the X intake contract, cannot sit in `x`, because `ai` comes before `x` in `order`. The text projection module sits in `contract` because the web bundle holds it, so it needs no exception.
+- A module that both `ai` and `x` read, such as the X intake contract, cannot sit in `x`, because `ai` comes before `x` in `order`.
 
 When two features need each other, one gives a declaration to `kernel` or `contract`, or they become one feature.
 

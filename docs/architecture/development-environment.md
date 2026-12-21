@@ -10,7 +10,7 @@ You need Nix, devenv and direnv. Run `direnv allow` once for each clone or workt
 
 - **Not through prek's hook shims.** A hook shim of prek, the runner of the `git-hooks` module, hides the unstaged edits of the checkout for the whole run and keeps a patch file of each such run in `PREK_HOME` until `prek cache gc` deletes it after 30 days ([`STALE_PATCH_RETENTION`, prek 0.5.10](https://github.com/j178/prek/blob/v0.5.10/crates/prek/src/cli/cache_gc.rs#L55)). With prek 0.5.10 on 2026-12-08, a write to an edited file 3 s into a push run was reverted and the push failed. So every hook of the module is in the `manual` stage, for which devenv installs no hook shim, and the `hooks:install` task links `pre-commit` and `pre-push` in the hooks folder to this repository's hook scripts when the shell loads. The commit hook passes the staged paths to `prek run --files`, which hides nothing, and the push hook does not use prek.
 - **The commit hook** checks a partly staged file as it is in the working tree. It runs the hook list of the checkout whose shell installed the hooks last, so a checkout whose own list is older or missing still gets the commit checks, and it needs the checkout's `node_modules`.
-- **The push hook** checks a clean checkout of each pushed commit, so a push needs nothing from the checkout and unstaged or untracked files never decide the result. Its steps stop at the first failure. It runs `pnpm test` only for a push to `main` that changes a file outside the docs-only skip list, because `main` requires the CI `gate` before a branch merges and the tests would only repeat it. It runs nothing for `git push --no-verify`, a delete, a ref whose new commit the remote ref already holds, and a new branch other than `main` whose commit another remote-tracking branch holds.
+- **The push hook** checks a clean checkout of each pushed commit, so a push needs nothing from the checkout and unstaged or untracked files never decide the result.
 - **A checkout older than these hooks** installs prek's hook shims again when its shell loads. prek then keeps these hooks as `pre-commit.legacy` and `pre-push.legacy` and runs them first, and the next shell load in a current checkout puts these hooks back.
 
 ## Dependency check before a run
@@ -26,7 +26,7 @@ Corepack comes from the unmodified `pkgs.corepack`, whose launcher uses Node 24.
 
 ## Playwright browsers
 
-The npm `@playwright/test` version must match nixpkgs' `playwright-driver`, because the shell takes the browsers from nixpkgs. The override that turns off Firefox and WebKit cuts the profile's closure by about 1 GiB.
+The override that turns off Firefox and WebKit cuts the profile's closure by about 1 GiB.
 
 ## Local Worker warnings
 
@@ -41,11 +41,9 @@ The npm `@playwright/test` version must match nixpkgs' `playwright-driver`, beca
 
 ## README screenshots
 
-`node tools/readme-images/build.ts` needs ImageMagick with WebP support (`magick`) on the `PATH`, which the dev shell does not provide.
-
 The names in the made-up library cannot exist on the real sites: X handles longer than 15 characters, Reddit user names longer than 20, subreddit names longer than 21, and the name of a made-up publication as an article's author.
 
-The article pictures of the made-up library are generated images with no text and no logos, cropped to 1200 × 630 and kept beside the tool.
+The article pictures of the made-up library are generated images with no text and no logos, cropped to 1200 × 630.
 
 No capture saves reading progress. The Reader saves it shortly after a scroll, and an Item that fits on one screen saves 100 when the Reader opens it, so either could otherwise put a progress line on that Item's Grid card in one run and not in the next.
 
@@ -62,16 +60,14 @@ The image is not part of the gate. After a change to the List row, the icon, the
 
 UI notes let the owner click an element or drag over an area of a running copy of the app and write a note. The owner presses the toolbar's **Copy** button and pastes the notes, as Markdown, into any agent. The toolbar is the `agentation` package at 3.1.2, and it has no server: it keeps the notes in the browser ([Decisions and evidence](decisions-and-evidence.md#ui-notes-tool) says why).
 
-Start it with `node tools/ui-notes/serve.ts` and stop it with SIGINT or SIGTERM. It reads the Look file and the tailnet host and checks that port 5174 is free, so a bad file, a stopped Tailscale or a second launcher that is already serving fails the start before the build and the seed. The probe holds no port: the dev server binds 5174 with `strictPort` only after the build and the seed, so a launcher that starts while another is still building fails later, at the build or at that bind. It then builds the app, because the seed captures a screen with it, and starts the made-up library of the README screenshots on a new Instance with a stub Provider on the loopback interface. It then starts a Vite dev server and prints the link. Every release of the stop, the Instance and the stub Provider included, waits at most 5 seconds, and a release that runs past that prints one line that names it.
+Start it with `node tools/ui-notes/serve.ts` and stop it with SIGINT or SIGTERM. The launcher's check that port 5174 is free holds no port: the dev server binds 5174 with `strictPort` only after the build and the seed, so a launcher that starts while another is still building fails later, at the build or at that bind.
 
 - **The link.** `show 5174`, the command of the owner's development server that publishes a local port as an https link on the owner's tailnet, makes it. The link opens signed in as the made-up library's owner on every tailnet device for 12 hours, without a login. The launcher stops the link when it stops, and only when `show --list` still names that link, because `show` ends a publication after 12 hours and reuses its port. The dev server serves the checkout's source to every device on the link, so `server.fs.deny` refuses the private docs folder, the prototype's saved data and images, and Vite's secret patterns such as `.env`. The launcher may run from any checkout, the main one included.
-- **One origin.** The browser reaches everything through the dev server. It proxies `/api` and `/share` to the Instance with the owner's session cookie. Vite allows the tailnet host from `tailscale status --json`.
-- **Requests from another origin.** The proxy gives the Instance its own origin, so the Instance's check of a write from another origin would pass every request. The dev server therefore answers 403 to a request on the two proxied paths when its `Sec-Fetch-Site` is `cross-site` or `same-site`, or when its `Origin` names another host than its `Host` header does, before the proxy adds anything.
-- **No sign-out.** The proxy always sends the seeded cookie, so a real sign-out would end the session for good: the owner key cannot start a new one through the proxy. The dev server answers `/api/logout` and `/api/logout/all` with 204 without forwarding them, and drops `Set-Cookie` from the Instance's answers.
-- **The owner key.** The launcher prints the path of a mode 0600 file that holds the key of the new Instance, never the key. A start makes a new Instance and a new key, and the stop removes the file.
-- **The Look.** `THREADSIFT_UI_NOTES_LOOK` names a JSON file of the shared Look settings and Theme, in the shape of `GET /api/settings/look`. The launcher stops with an error when the Instance kept other values. Without the variable the default Look is in use. Layout and Text size belong to each browser, so the file cannot set them.
+- **Requests from another origin.** The proxy gives the Instance its own origin, so the Instance's check of a write from another origin would pass every request. The dev server therefore refuses a request from another origin on the proxied paths before the proxy adds anything.
+- **No sign-out.** The proxy always sends the seeded cookie, so a real sign-out would end the session for good: the owner key cannot start a new one through the proxy. The dev server therefore answers the sign-out routes itself and drops `Set-Cookie` from the Instance's answers.
+- **The owner key.** The launcher prints the path of a mode 0600 file that holds the key of the new Instance, never the key.
 - **Notes stay in one browser, on their route.** The toolbar keeps its notes in the browser's local storage for each origin, apart for each pathname and hash, and **Copy** copies the notes of the route on screen. `show` takes the first free port from 8900, so when another publication holds 8900 at the next start, the link has another origin and shows none of the earlier notes. The app changes route with `history.pushState`, which fires no `popstate`, so `mountUiNotes` renders the toolbar with Agentation's `useHashLocation` and a `key` that follows the Navigation API's `currententrychange` event, and the toolbar starts again on each committed route. Without the key it keeps showing the first route's notes.
-- **Only this launcher loads the toolbar.** The launcher's dev server has an inline Vite plugin that applies to `serve` only and adds one module script to `index.html`. The script imports `mountUiNotes` and calls it. The entry module of the web app does not know the toolbar, and the production build output is byte for byte the same with or without it. The production build, `devenv up`, the smoke, the README screenshots and the layout-shift sweep never load it.
+- **Only this launcher loads the toolbar.** The production build, `devenv up`, the smoke, the README screenshots and the layout-shift sweep never load it.
 - **The toolbar follows the open modal.** The Sheet, the Delete dialog and the panels use `showModal()`, which makes the rest of the page inert, so the toolbar moves into the topmost open modal and back to `document.body` when the last one closes.
 - **Keys.** While the toolbar is expanded, Agentation takes the single keys P and L, and once a note exists also C, H, S and X. Then the Reader's C (Contents) does nothing, so collapse the toolbar to use it. With no note, or with the toolbar collapsed, C opens Contents. Observed on 2026-12-11 with the launcher's link in Chromium.
 - **Desktop browsers only.** Agentation supports no touch browser.
