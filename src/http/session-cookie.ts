@@ -30,9 +30,5 @@ export function clearSession(c: Context): void {
 export async function ownerHasSession(c: Context, ports: Ports): Promise<boolean> {
   const id = sessionIdOf(c);
 
-  if (id === undefined) {
-    return false;
-  }
-
-  return (await checkSession(ports, id)).valid;
+  return id !== undefined && (await checkSession(ports, id));
 }
