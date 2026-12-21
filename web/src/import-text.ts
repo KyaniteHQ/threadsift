@@ -4,7 +4,8 @@ import { BODY_LIMIT_BYTES, REDDIT_WINDOW_REQUESTS } from "../../src/core/contrac
 import { shownUrl } from "../../src/core/contract/link-place.ts";
 import type { CliProvider } from "../../src/core/contract/provider-families.ts";
 import { filled } from "./filled.ts";
-import type { BatchRefusal, FailedEnding } from "./import-run.ts";
+import type { BatchRefusal } from "./import-api.ts";
+import type { FailedEnding } from "./import-run.ts";
 import { plural } from "./plural.ts";
 import { RETRY_LABEL } from "./text.ts";
 

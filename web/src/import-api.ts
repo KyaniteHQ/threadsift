@@ -3,7 +3,6 @@ import { ImportStateSchema } from "../../src/core/contract/import-contract.ts";
 import type { ImportState } from "../../src/core/contract/import-contract.ts";
 import type { ImportRequest } from "../../src/core/contract/import-list.ts";
 import { call, parsedBody, parsedOrNull, post } from "./calls.ts";
-import type { BatchRefusal, Fault } from "./import-run.ts";
 import { RESTORING, isRestoring, unlessRestoring } from "./unavailable.ts";
 import type { Restoring } from "./unavailable.ts";
 import { IMPORT_BATCH_DEADLINE_MS } from "./write-deadlines.ts";
@@ -12,6 +11,17 @@ export interface Counts {
   readonly added: number;
   readonly known: number;
   readonly refused: number;
+}
+
+type Fault =
+  | { readonly kind: "none" }
+  | { readonly kind: "position" }
+  | { readonly kind: "link"; readonly index: number };
+
+export interface BatchRefusal {
+  readonly kind: "rejected";
+  readonly status: number;
+  readonly fault: Fault;
 }
 
 type BatchAnswer =
