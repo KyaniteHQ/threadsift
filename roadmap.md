@@ -11,6 +11,8 @@ Ship the self-hosted web app first. Each Instance has one owner. Release the con
 
 ## Pick the next item
 
+Apply [State machines](docs/agents/state-machines.md#before-accepting-work) before selecting any item.
+
 1. Wait for the owner to start a run. Before assigning work, read [How the list is run](roadmap.md#how-the-list-is-run).
 2. Scan from the top after each item. Take the first open item with work that can proceed and whose **Needs** and section prerequisites are met. Skip dropped items and those blocked by `WAITS:`, `NOT RUN:` or `FAILED:` until the [status table](roadmap.md#update-the-roadmap) allows a retry. Only those prerequisites apply. A tick or an owner-approved drop satisfies a dependency, including one removed from this file.
 3. For **WAITING** items, finish the available part, record what ends the wait and ask the owner when present. Continue with independent work. Respect the [screen approval rule](roadmap.md#what-waits-for-the-owners-yes).

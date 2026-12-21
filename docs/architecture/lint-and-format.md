@@ -30,6 +30,12 @@ The ban on `fetch` outside the web app's call module does not see a destructured
 
 ## Custom rules
 
+### `threadsift/state-owner`
+
+A direct update can skip the transition guard even when the caller can legally import the table. Declare tables with a single writer in `stateOwners` in `tools/core-layout.json`. The layout check requires a kernel declaration, the same export in the shared schema and a feature core owner. The protected tables are `proposals`, `mergeRuns` and `xChecks`. The Job table has several writers. Review its individual transitions, including every call that closes a Job.
+
+The rule checks direct insert, update and delete calls under `src` using a table imported from its declaration or the shared schema. It follows named imports, namespace members and simple constant aliases. It treats a matching method call on a protected table as a write even on a collection. It can miss type assertions, mutable or destructured aliases, tables passed through containers, arbitrary re-exports, dynamic arguments, generic Restore writes and raw SQL. Trace these in [the independent review](../agents/state-machines.md#before-delivery).
+
 ### `threadsift/no-item-insert`
 
 The rule keeps `itemInsert` the only function that inserts into `items`, so no Item insert skips the Daily budget of its agent token, and none runs while a Restore holds the library ([Export, backup and restore](export-backup-and-restore.md), While it runs). It does not see an alias (`const table = items`), nor the registry insert of the Restore (`insertRows`, which takes its table from `spec.table` and writes the Restore's own rows).

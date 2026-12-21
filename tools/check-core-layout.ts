@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 import { readRepository, readText } from "./doc-lines.ts";
 import {
   OPEN_FOLDERS,
@@ -150,7 +152,31 @@ function checkSharedHttp(): void {
   }
 }
 
+const ModuleExports = z.record(z.string(), z.unknown());
+
+async function checkStateOwners(): Promise<void> {
+  const schema = ModuleExports.parse(await import("../src/core/kernel/schema.ts"));
+  await Promise.all(
+    Object.entries(layout.stateOwners).map(async ([table, { declaration, owner }]) => {
+      if (places.get(declaration)?.folder === "src/core/kernel") {
+        const tables = ModuleExports.parse(await import(`../${declaration}`));
+        if (tables[table] === undefined || tables[table] !== schema[table]) {
+          failures.push(
+            `stateOwners expects ${table} from ${declaration} to be exported by the shared schema`,
+          );
+        }
+      } else {
+        failures.push(`stateOwners lists ${declaration} for ${table}, expected a kernel module`);
+      }
+      if (places.get(owner)?.kind !== "featureCore") {
+        failures.push(`stateOwners lists ${table} under ${owner}, expected a feature core module`);
+      }
+    }),
+  );
+}
+
 checkPlaces();
+await checkStateOwners();
 readImports();
 checkList("entries", outsideSrc);
 checkList("testEntries", outsideTests);

@@ -13,7 +13,10 @@ export function repositoryPath(file: string): string {
   return relative(REPOSITORY_ROOT, file).split(sep).join(posix.sep);
 }
 
-function definitionOf(context: Context, identifier: ESTree.IdentifierReference): Definition | null {
+export function definitionOf(
+  context: Context,
+  identifier: ESTree.IdentifierReference,
+): Definition | null {
   let scope: Scope | null = context.sourceCode.getScope(identifier);
 
   while (scope !== null) {

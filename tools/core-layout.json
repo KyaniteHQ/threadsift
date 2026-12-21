@@ -1,4 +1,18 @@
 {
+  "stateOwners": {
+    "proposals": {
+      "declaration": "src/core/kernel/proposal-tables.ts",
+      "owner": "src/features/wiki/core/proposal-lifecycle.ts"
+    },
+    "mergeRuns": {
+      "declaration": "src/core/kernel/proposal-tables.ts",
+      "owner": "src/features/wiki/core/proposal-lifecycle.ts"
+    },
+    "xChecks": {
+      "declaration": "src/core/kernel/x-api-tables.ts",
+      "owner": "src/features/x/core/x-check-state.ts"
+    }
+  },
   "order": [
     "contract",
     "kernel",

@@ -24,16 +24,19 @@ The caller names three things. When one is missing, write a report that names it
 ## Steps
 
 1. Read `AGENTS.md`, `docs/agents/changing-code.md`, and every doc the `AGENTS.md` table routes the task's paths to. Done when you can name the doc section that governs each file you will touch.
-2. Implement the smallest change that does the task, by `docs/agents/changing-code.md`, keeping the list of sources it asks for.
+2. For lifecycle changes, complete [the transition analysis](../../docs/agents/state-machines.md#before-editing). If required design approval is missing, stop and report the analysis location. The caller arranges independent review and resumes the task with the approval.
+
+   Implement the smallest change that does the task, by `docs/agents/changing-code.md`, keeping the list of sources it asks for.
 3. Run `/simplify`. Complete the Finish steps that can change files before committing. Run `pnpm lint:fix`, read its diff and keep or revert each change. Check comments and docs. Repeat those steps after edits until the diff is final.
 4. Commit on the worktree's branch: `git add <each new path>`, then `git commit -m <message> -- <every changed path>`, then `git show --stat HEAD` to check the commit holds exactly those paths.
 5. On the clean commit, run the gate, required smokes and proofs assigned to you. Record each result once as [Build and report](../../roadmap.md#build-and-report) specifies. Leave reserved checks to the orchestrator. Diagnose failures. If a fix changes tracked files, restart at step 3. Otherwise rerun just the failed checks and those whose inputs or environment changed.
-6. Write the report under a temporary name and `mv` it to the report path as your last action. It holds the commit SHA, the files changed, the sources, the lint output and decisions, comment verdicts, doc search results, verification logs and proof paths. Mark reserved checks separately from blockers. Include the error for any assigned check that could not start.
+6. Write the report under a temporary name and `mv` it to the report path as your last action. It holds the commit SHA, the files changed, the sources, the lint output and decisions, comment verdicts, doc search results, verification logs and proof paths. Include the transition analysis and approval when applicable. Mark reserved checks separately from blockers. Include the error for any assigned check that could not start.
 
 Run every command in the foreground. End your turn only once the report file exists.
 
 ## Stop and report instead
 
+- The task falls outside the work allowed by [State machines](../../docs/agents/state-machines.md#before-accepting-work).
 - The task needs a product decision that `roadmap.md`, `PRODUCT.md`, `docs/architecture/decisions-and-evidence.md`, `GLOSSARY.md` or the issue does not settle.
 - A secret, an account or a live service the worktree cannot reach.
 - The same check fails twice for the same cause after two different fixes.
