@@ -52,6 +52,10 @@ const NamesByFeature = z.record(z.string(), z.array(z.string()));
 
 const LayoutSchema = z
   .object({
+    stateOwners: z.record(
+      z.string().min(1),
+      z.strictObject({ declaration: z.string(), owner: z.string() }),
+    ),
     order: z.array(z.string()),
     entries: NamesByFeature,
     testEntries: NamesByFeature,

@@ -27,6 +27,8 @@ The app is one core with ports, and each install target supplies an adapter per 
 
 ## State, writes and failures
 
+Before edits, apply [State machines](state-machines.md#before-editing), including the design approval rule.
+
 - **One module owns the writes of a state.** Every other module calls it, because a second writer skips what the owner does with the row: a job closed outside `closeJob` leaves its Grok Bot task running. A job row closes only through the job close module, and a Proposal changes only through the proposal lifecycle module.
 - **A write that follows an answer names what the answer was about.** Put the session, claim or revision in the same statement as the write, so a late answer about an old one changes nothing: a late reply about an old Reddit session would otherwise expire the new session. See `ofSession` and `atRevision`.
 - **States that exclude each other are one value.** Use a discriminated union, because two fields can disagree and the screen then shows both. Bad: `pending: boolean` beside `sent: Note | null`. Good: `NoteAttempt`.
@@ -93,6 +95,7 @@ Each change gets one review from an agent that did not write it: the owner's glo
 2. **Judge the diff in its final shape** with the `thermo-nuclear-code-quality-review` skill. Without it, check that the diff deletes layers instead of moving them, keeps files under 1000 lines, adds no special case to a shared path, types its boundaries, keeps logic in the module that owns its concept, and runs independent work in parallel.
 3. **Judge every comment the diff adds** with the `comment-sicko` agent's keep-list and hunt, with a verdict for each.
 4. **Check the diff against this page and [Testing](../testing.md):**
+   - Apply [the independent state machine review](state-machines.md#before-delivery) to every lifecycle change.
    - Every source is cited.
    - Each new or changed module is deep, and each port has two production adapters, except the three exceptions. The `codebase-design` skill defines both.
    - TypeScript follows the `typescript-best-practices` skill.
@@ -105,5 +108,5 @@ Each change gets one review from an agent that did not write it: the owner's glo
    - The Finish artifact ran on the final files.
 
    When you find a fault once, search the diff and the modules beside it for the same shape and list each match.
-5. **Fix every finding**, low ones included, and every comment verdict, then compare the fixed change with the reviewed one with `git range-diff`. Fixes after review get no second review.
+5. **Fix every finding**, low ones included, and every comment verdict, then compare the fixed change with the reviewed one with `git range-diff`. Repeat review for changed transitions or proofs. Other fixes need no second review.
 6. **Check screens.** When the change touches what a screen shows, the gate runs the `design:check` task. Check screenshots of each changed part in every theme before landing, as the pull request template asks. The `agent-browser` skill, Images on GitHub, says how to attach them to the pull request.

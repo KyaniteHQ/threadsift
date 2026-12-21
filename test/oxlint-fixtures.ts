@@ -20,6 +20,24 @@ export const CONFIG = {
 };
 
 export const FIXTURES = {
+  "src/core/kernel/writes.ts": [
+    'import { proposals as rows, mergeRuns } from "./schema.ts";',
+    'import * as schema from "./x-api-tables.ts";',
+    "const runs = mergeRuns;",
+    "tx.update(rows);",
+    "db.delete(runs);",
+    'db["insert"](schema.xChecks);',
+    "db.select().from(rows);",
+    "function local(rows) { return db.update(rows); }",
+    'import * as core from "./schema.ts";',
+    "const alias = core;",
+    "db.update(alias.proposals);",
+    'import { xChecks } from "./unrelated.ts";',
+    "db.update(xChecks);",
+  ].join("\n"),
+  "src/features/wiki/core/proposal-lifecycle.ts":
+    'import { proposals } from "../../../core/kernel/schema.ts";\ndb.update(proposals);\n',
+
   [TRUSTED_MODULE]: [
     "export async function bestEffort(): Promise<void> {}",
     "export async function readOrAssume(): Promise<void> {}",

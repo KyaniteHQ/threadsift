@@ -182,6 +182,16 @@ describe("the custom oxlint rules refuse what the lint and format architecture s
     });
   });
 
+  it("restricts direct lifecycle writes to the owner and permits reads and shadowed names", () => {
+    assert.deepEqual(rulesAt("src/core/kernel/writes.ts"), [
+      "state-owner:11",
+      "state-owner:4",
+      "state-owner:5",
+      "state-owner:6",
+    ]);
+    assert.deepEqual(rulesAt("src/features/wiki/core/proposal-lifecycle.ts"), []);
+  });
+
   describe("threadsift/no-item-insert", () => {
     it("refuses insert(items) and passes the insert of another table", () => {
       assert.deepEqual(rulesAt("src/features/item/core/direct-insert.ts"), ["no-item-insert:1"]);

@@ -33,7 +33,6 @@ const PORT_PATTERNS = [
       "src/core/, src/features/ and src/http/ never import an adapter; the target entry passes ports in through createApp(ports).",
   },
 ];
-
 const VAULT_QUEUE_PATTERN = {
   regex: String.raw`(^|/)vault-queue\.ts$`,
   message:
@@ -217,6 +216,7 @@ export default defineConfig({
     {
       files: ["src/**"],
       rules: {
+        "threadsift/state-owner": "error",
         "threadsift/no-await-before-rethrow": [
           "error",
           { cannotThrow: CANNOT_THROW, finalizers: true },

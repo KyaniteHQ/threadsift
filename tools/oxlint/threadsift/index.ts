@@ -7,6 +7,7 @@ import { noCommentsRule } from "./rules/no-comments.ts";
 import { noItemInsertRule } from "./rules/no-item-insert.ts";
 import { noRestrictedImportTypesRule } from "./rules/no-restricted-import-types.ts";
 import { noServerValueImportRule } from "./rules/no-server-value-import.ts";
+import { stateOwnerRule } from "./rules/state-owner.ts";
 import { staticImportSourceRule } from "./rules/static-import-source.ts";
 
 export default eslintCompatPlugin({
@@ -19,6 +20,7 @@ export default eslintCompatPlugin({
     "no-item-insert": noItemInsertRule,
     "no-restricted-import-types": noRestrictedImportTypesRule,
     "no-server-value-import": noServerValueImportRule,
+    "state-owner": stateOwnerRule,
     "static-import-source": staticImportSourceRule,
   },
 });

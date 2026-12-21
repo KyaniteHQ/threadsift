@@ -2,6 +2,10 @@
 
 This repo holds Threadsift, a reading library: paste a link, an agent keeps the useful parts and grows a small wiki of the library, read everything on one page. v1 is not released. The app runs on two install targets, a container and Cloudflare.
 
+## Before accepting work
+
+Read [State machines](docs/agents/state-machines.md) before choosing a task. Only compliance work may proceed until its repository-wide exit condition holds. Apply its discovery, approval and proof requirements to every lifecycle change.
+
 ## Domain language: read before naming anything
 
 @GLOSSARY.md
