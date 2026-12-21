@@ -38,7 +38,6 @@ Karakeep, the closest open-source tool, has no comment-thread model, so it would
 
 ## Capabilities and Constraints
 
-- [The glossary](GLOSSARY.md) holds the words.
 - The interface has no direct Tag editor. A Digest, a caller-sent one included, and an accepted Tag merge set an Item's Tags.
 - Reddit content comes from the owner's own signed-in tab, from the Arctic Shift archive, or from the owner's own connected Reddit account. The server reads no Reddit thread in any other way, because Reddit blocks anonymous reads and takes no new API access requests ([Decisions and evidence](docs/architecture/decisions-and-evidence.md#reddit)).
 
@@ -95,7 +94,6 @@ The chosen direction is Quarto, a technical monograph: one grotesque family, a r
 
 ## Evidence on Hand
 
-- The owner's real saves exist only on the owner's machine and stay out of the repository.
 - There are no customers, testimonials, usage numbers or prices yet; nothing may claim them.
 
 ## Product Principles

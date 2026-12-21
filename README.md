@@ -42,7 +42,7 @@ In the Reader, select a passage from the post text or a comment to keep it as a 
 
 ### Let the agent keep a wiki of the library
 
-As Items arrive, the agent writes an overview for each Topic page and picks up to five Related Items for each new Item. The Index lists the Topics, and the Log lists the published Digests, Topic overviews and accepted merges. Read how these parts fit together in the [library wiki guide](docs/wiki.md). Each week, the agent checks the library and may propose changes, such as merging two Tags. You choose which of those [Proposals](docs/wiki.md#proposals) to accept.
+As Items arrive, the agent writes an overview for each Topic page and picks up to five Related Items for each new Item. The Index lists the Topics, and the Log lists the library's changes, such as published Digests, Topic overviews and accepted merges. Read how these parts fit together in the [library wiki guide](docs/wiki.md). Each week, the agent checks the library and may propose changes, such as merging two Tags. You choose which of those [Proposals](docs/wiki.md#proposals) to accept.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/topic-dark.webp">

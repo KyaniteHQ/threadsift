@@ -23,7 +23,7 @@ Keep no value derived from `env` in module scope. Cloudflare may reuse an isolat
 
 ## Why Hono
 
-Hono runs on Node and on Workers with the same app object, and the container target runs plain Node, so it needs no Next.js. Nitro v3 is rejected for now: it is a release candidate (npm `latest` tag `3.0.261103-rc`, 2026-11-21), its database layer has no `batch`, it has no job queue on Node, and the deploy button's handling of its generated Wrangler config is undocumented. The app runs Hono 5.
+Hono runs on Node and on Workers with the same app object, and the container target runs plain Node, so it needs no Next.js. Nitro v3 is rejected for now: it is a release candidate (npm `latest` tag `3.0.261103-rc`, 2026-11-21), its database layer has no `batch`, it has no job queue on Node, and the deploy button's handling of its generated Wrangler config is undocumented.
 
 ## Container image
 
@@ -74,7 +74,7 @@ Cloudflare supports deploy buttons for Workers in public repositories on github.
 ### Secrets and variables
 
 - The button reads the secret descriptions from the `release` branch, so a changed description appears after the next release ([Cloudflare support for variables and secrets](https://developers.cloudflare.com/changelog/post/2025-07-01-workers-deploy-button-supports-environment-variables-and-secrets/)).
-- The Worker configuration does not hold `THREADSIFT_PUBLIC_ORIGIN`, because the origin differs for each Instance and an absent value means no public origin. With the value set, the Worker answers 403 to a request on any other host for the API, `/share`, `/mcp` and page addresses that name no file. The static files of the web app still load, because `run_worker_first` in the Worker configuration lists only `/api/*`, `/share` and `/mcp`. Without the value the Worker answers on every host.
+- The Worker configuration does not hold `THREADSIFT_PUBLIC_ORIGIN`, because the origin differs for each Instance and an absent value means no public origin.
 
 ### The CLI deploy
 
@@ -100,5 +100,3 @@ The Worker needs the Workers Paid plan ($5 a month). Two measurements support th
 The owner ran the whole path on Workers Paid: the form, a private copy, owner setup, an article Paste that reached `ready`, and an update pull request that deployed after the merge. [Open items and unverified claims](open-items-and-unverified-claims.md) lists what the run did not prove.
 
 - The deploy form shows no plan notice, with or without `paid=true`, so the README states the Workers Paid requirement beside the button ([Cloudflare's 2020 announcement](https://blog.cloudflare.com/introducing-deploy-buttons/) describes a badge that the button did not return).
-- An expired GitHub authorization needs the app uninstalled and reinstalled ([fix](../guides/self-hosting.md#fix-an-expired-github-authorization)).
-- The update pull request's preview build failed, so the guide turns preview builds off ([Cloudflare's Workers Builds announcement](https://developers.cloudflare.com/changelog/post/2025-04-08-deploy-to-cloudflare-button/)).

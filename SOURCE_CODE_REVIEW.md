@@ -1,6 +1,6 @@
 # Build the Threadsift extension from this source
 
-This archive is a `git archive` of the Threadsift repository at the commit the extension was built from. The extension's own code is in `extension/`. It also imports modules from `src/core/contract/`, and its dependency versions come from the workspace catalog in `pnpm-workspace.yaml`, so you build it from the archive root.
+This archive is a `git archive` of the Threadsift repository at the commit the extension was built from. The extension's own code is in `extension/`. It also imports modules from `src/core/contract/` and stylesheets from `design/system/`, and its dependency versions come from the workspace catalog in `pnpm-workspace.yaml`, so you build it from the archive root.
 
 WXT's production build bundles and minifies the code, so the built files are hard to read; this archive holds the readable source. Nothing is obfuscated. `pnpm-lock.yaml` pins every package the build installs, including the two libraries the bundle holds: `defuddle`, which extracts a page's readable text, and `zod`, which checks messages and answers.
 
@@ -9,7 +9,7 @@ WXT's production build bundles and minifies the code, so the built files are har
 The build environment differs from the default reviewer environment in two points:
 
 - **Node.js 26.** The extension's `engines` field requires Node.js 26 or later. The build was made with Node.js 26.15.0 on Linux x86_64. It was not tried on ARM64.
-- **pnpm 12.28.0** in place of npm. The `packageManager` field of `package.json` pins this version.
+- **pnpm 12.29.0** in place of npm. The `packageManager` field of `package.json` pins this version.
 
 The install step downloads packages from the npm registry.
 
@@ -18,7 +18,7 @@ The install step downloads packages from the npm registry.
 Run these commands from the archive root:
 
 ```sh
-npm install --global pnpm@12.28.0
+npm install --global pnpm@12.29.0
 pnpm install --frozen-lockfile
 pnpm --filter threadsift-extension run zip:firefox
 ```

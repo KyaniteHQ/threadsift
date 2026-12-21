@@ -53,15 +53,15 @@ When the Provider is the Grok Bot, the Instance does not send a model request. I
 
 ### The candidates
 
-A long title must leave room for the Tags. The search takes up to 12 distinct words, Tags first and then the title, skipping common English function words. A Topic can connect Items that use different words. If the search finds fewer than 20 candidates, the newest saved Items in the same Topic with a Digest fill the remaining places. The source and Items already found are excluded.
+The search takes its words from the Tags first and then from the title, because a long title must leave room for the Tags. A Topic can connect Items that use different words, so when the search finds too few candidates, the newest saved Items in the same Topic with a Digest fill the remaining places.
 
-- The pick reads the candidate ids and then their Digests, in two reads. An Item that is deleted, or that loses its Digest, between them leaves a candidate with no Digest, and a pick on the shorter list could replace the source's links with a set that no database state gave: an empty list writes an empty set, which removes the link to a candidate that still matches. The read therefore selects the candidates again, up to 3 times, and the job waits 5 seconds without counting an attempt and writes nothing when each of the 3 reads lost a candidate.
+- The pick reads the candidate ids and then their Digests, in two reads. An Item that is deleted, or that loses its Digest, between them leaves a candidate with no Digest, and a pick on the shorter list could replace the source's links with a set that no database state gave: an empty list writes an empty set, which removes the link to a candidate that still matches. The read therefore selects the candidates again, and while it keeps losing one the job waits without counting an attempt and writes nothing.
 - The terms are joined with `OR`, because `AND` would match almost nothing. This reason is not verified ([Open items and unverified claims](architecture/open-items-and-unverified-claims.md)).
 - `bm25()` works only where the FTS5 table is the row source, so `min(bm25(...))` over a `GROUP BY` fails on both targets. The query scores the rows in a materialized CTE, and the outer query takes the minimum for each Item.
 
 ### After a merge
 
-A reason is written from the title, Topic and Summary of both Items and from the Tags of the source. An accepted merge changes the Topic or the Tags of the Items it moves, so each unit of the merge removes the links that the move made out of date, in the same guarded write:
+An accepted merge changes the Topic or the Tags of the Items it moves, so each unit of the merge removes the links that the move made out of date, in the same guarded write:
 
 - **A Topic merge** removes the links that a moved Item holds and the links that other Items hold to it.
 - **A Tag merge** removes only the links that a moved Item holds. A pick never sends a linked Item's Tags, so the links other Items hold to it stay.

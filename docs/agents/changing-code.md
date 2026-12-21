@@ -6,7 +6,7 @@ These rules apply to every agent that writes or changes code, config, scripts, d
 
 Before you use an API, a config key, a CLI flag or a library function, read its official docs, its source at the installed version under `node_modules`, or its versioned schema. A CLI's own `--help` counts. When the docs and the installed source disagree, the installed source wins. The commit message cites each source the change relies on: the URL, and for a repository the commit SHA or tag.
 
-For X's API and developer terms, `x-docs` is X's docs MCP server, and it needs no key. Its `submit_feedback` tool is off, because it sends a report to X's docs team. The X MCP is not configured, because it calls the X API and spends X API credit.
+For X's API and developer terms, `x-docs` is X's docs MCP server. Its `submit_feedback` tool is off, because it sends a report to X's docs team. The X MCP is not configured, because it calls the X API and spends X API credit.
 
 ## No comments
 
@@ -109,4 +109,4 @@ Each change gets one review from an agent that did not write it: the owner's glo
 
    When you find a fault once, search the diff and the modules beside it for the same shape and list each match.
 5. **Fix every finding**, low ones included, and every comment verdict, then compare the fixed change with the reviewed one with `git range-diff`. Repeat review for changed transitions or proofs. Other fixes need no second review.
-6. **Check screens.** When the change touches what a screen shows, the gate runs the `design:check` task. Check screenshots of each changed part in every theme before landing, as the pull request template asks. The `agent-browser` skill, Images on GitHub, says how to attach them to the pull request.
+6. **Check screens.** Check screenshots of each changed part in every theme before landing, as the pull request template asks. The `agent-browser` skill, Images on GitHub, says how to attach them to the pull request.

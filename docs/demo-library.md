@@ -11,7 +11,7 @@ The public demo starts with an empty library. The owner chooses each link and ap
 
 ## Credits in the Reader
 
-A GitHub Item holds the description, topics, star count, primary language, last push, licence name and README text. Its Note carries the applicable copyright, licence and other required notices for that text. Social cards, avatars and README pictures are not stored. Check their rights separately before storing any. The code licence gives no permission to use project logos or trademarks as branding.
+A GitHub Item's Note carries the applicable copyright, licence and other required notices for its README text. Social cards, avatars and README pictures are not stored. Check their rights separately before storing any. The code licence gives no permission to use project logos or trademarks as branding.
 
 Each Wikipedia article footer says, “Text is available under the Creative Commons Attribution-ShareAlike 4.0 License; additional terms may apply.” The demo follows the article-link attribution option in the [Wikimedia Terms of Use, section 7](https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use#7._Licensing_of_Content).
 
