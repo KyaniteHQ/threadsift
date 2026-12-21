@@ -2,36 +2,40 @@ import { eq } from "drizzle-orm";
 
 import { digestXPosts } from "../../../core/kernel/schema.ts";
 import { authorReads } from "./x-author-withdraw.ts";
-import type { Holding } from "./x-check-state.ts";
 import { withdrawnPost } from "./x-check-withdraw.ts";
 import type { WithdrawPorts } from "./x-check-withdraw.ts";
+import type { TimedHolding } from "./x-part-withdraw.ts";
 import { onceUnmoved, partWithdrawn, storedState } from "./x-part-withdraw.ts";
 import { passageReads, passageWrites } from "./x-passage-writes.ts";
 import { redigestReads, redigestWrites } from "./x-redigest.ts";
 import type { Withdrawn } from "./x-reply-withdraw.ts";
 import { deletedFilesQuietly } from "./x-withdraw-files.ts";
 
+function snapshot(db: WithdrawPorts["db"], itemId: number) {
+  return db.batch([
+    ...storedState(db, itemId),
+    ...redigestReads(db, itemId),
+    ...passageReads(db, itemId),
+    ...authorReads(db, itemId),
+    db.select({ id: digestXPosts.id }).from(digestXPosts).where(eq(digestXPosts.itemId, itemId)),
+  ] as const);
+}
+
 async function attempted(
   ports: Readonly<WithdrawPorts>,
   itemId: number,
   ids: Readonly<ReadonlySet<string>>,
   now: number,
-  holding: Readonly<Holding>,
+  holding: Readonly<TimedHolding>,
 ): Promise<Withdrawn> {
   const { db } = ports;
-  const [[item], marked, staying, posts, held, files, authors, authored, replies, digested] =
-    await db.batch([
-      storedState(db, itemId),
-      ...redigestReads(db, itemId),
-      ...passageReads(db, itemId),
-      ...authorReads(db, itemId),
-      db.select({ id: digestXPosts.id }).from(digestXPosts).where(eq(digestXPosts.itemId, itemId)),
-    ] as const);
+  const [hold, [item], marked, staying, posts, held, files, authors, authored, replies, digested] =
+    await snapshot(db, itemId);
+  if (hold.length > 0) return "held";
   const gone = new Set(
     posts.filter(({ id, role }) => role !== "post" && ids.has(id)).map(({ id }) => id),
   );
   const leftOut = digested.filter(({ id }) => ids.has(id) && !gone.has(id)).length;
-
   if (item === undefined || gone.size + leftOut === 0) return "withdrawn";
 
   const passage = passageWrites(db, itemId, item.postText, gone, {
@@ -41,7 +45,11 @@ async function attempted(
     shown: { authors, posts: authored, replies },
   });
 
-  if (passage === null) return withdrawnPost(ports, itemId, "refresh", now, holding);
+  if (passage === null) {
+    const refresh = { kind: "refresh", revision: item.revision, address: item.address } as const;
+
+    return withdrawnPost(ports, itemId, refresh, now, holding);
+  }
 
   const part = {
     revision: item.revision,
@@ -66,9 +74,9 @@ export function withdrawnPassages(
   itemId: number,
   ids: ReadonlyArray<string>,
   now: number,
-  holding: Readonly<Holding>,
+  holding: Readonly<TimedHolding>,
 ): Promise<Withdrawn> {
   const gone = new Set(ids);
 
-  return onceUnmoved(() => attempted(ports, itemId, gone, now, holding));
+  return onceUnmoved(ports.db, holding, () => attempted(ports, itemId, gone, now, holding));
 }

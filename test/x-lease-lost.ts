@@ -45,7 +45,7 @@ export const LOST_SEEN = {
   },
   started: {
     afterReservation: { answer: null, scheduled: "running", reserved: true },
-    afterOwnershipRead: { answer: "ran", scheduled: "running", reserved: false },
+    afterOwnershipRead: { answer: "ran", scheduled: "running", reserved: true },
     afterBalanceWrite: { answer: null, scheduled: "running", reserved: true },
     afterIncrement: { answer: "ran", scheduled: "running", reserved: false },
     afterClaim: { answer: "ran", scheduled: "running", reserved: false, spentAtWrite: [] },
@@ -120,7 +120,7 @@ export async function lostSeen(t: TestContext, instance: Instance, leased: Lease
     );
 
     const answer = await leased(at, async (lease) => {
-      assert.ok(await claimedRun(db, claim, lease));
+      assert.equal(await claimedRun(db, claim, lease), "claimed");
       assert.ok(await recordedRun(db, claim, { now: at, balanceMicros: BALANCE_MICROS }, lease));
 
       using stopped = new DisposableStack();
@@ -193,7 +193,7 @@ export async function lostSeen(t: TestContext, instance: Instance, leased: Lease
     },
     started: {
       afterReservation: await started(now + 130 * WINDOW_MS, WRITES_RUN, 1),
-      afterOwnershipRead: await started(now + 140 * WINDOW_MS, OWNERSHIP_READ, 1),
+      afterOwnershipRead: await started(now + 140 * WINDOW_MS, OWNERSHIP_READ, 2),
       afterBalanceWrite: await started(now + 150 * WINDOW_MS, WRITES_RUN, 2),
       afterIncrement: await started(now + 165 * WINDOW_MS, WRITES_COUNTER, 1),
       afterClaim: {

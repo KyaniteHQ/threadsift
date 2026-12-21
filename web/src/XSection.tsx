@@ -26,10 +26,16 @@ function XRows(props: Readonly<Omit<XControls, "run" | "running">>) {
         outcome={flow.kind === "done" && flow.action === "limits" ? flow.outcome : null}
       />
       <XCheckPanel {...controls} />
+      <SettingsResult
+        outcome={flow.kind === "done" && flow.action === "check" ? flow.outcome : null}
+      />
       <XTokenForm {...controls} />
       <SettingsResult
         outcome={
-          flow.kind === "done" && flow.action !== "limits" && flow.action !== "reader"
+          flow.kind === "done" &&
+          flow.action !== "limits" &&
+          flow.action !== "reader" &&
+          flow.action !== "check"
             ? flow.outcome
             : null
         }

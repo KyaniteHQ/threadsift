@@ -33,7 +33,7 @@ export const X_API_TEXT = {
   checkSpend:
     "Daily check limit: {check} per UTC day ({spent} counted today). Combined with the reading limit, this instance can spend at most {total} on X per UTC day.",
   checkHelp:
-    "Once a UTC day, the daily check removes posts X deleted, protected, suspended or deactivated, and leaves them as link-only items. It also rereads edited posts. It reserves {batchPrice} per stored post up front, then counts what X bills. After an interrupted run, the count for that UTC day can differ from X’s bill. It takes at least half an hour and uses X’s state from when it starts, so a post deleted up to an hour earlier may wait until the next day. Check now asks X about the stored posts and removes the X content of items whose posts X no longer shows. If Check now has to wait, a later scheduled run continues it. It skips edits and costs {price} per post X still shows. Both share the daily check limit, apart from the reading limit.",
+    "Once a UTC day, the daily check removes posts X deleted, protected, suspended or deactivated, and leaves them as link-only items. It also rereads edited posts. It reserves {batchPrice} per stored post up front, then counts what X bills. After an interrupted run, the count for that UTC day can differ from X’s bill. It takes at least half an hour and uses X’s state from when it starts, so a post deleted up to an hour earlier may wait until the next day. Check now asks X about the stored posts and removes the X content of items whose posts X no longer shows. A later scheduled run continues an unfinished check in the same library. After a restore replaces the library, the daily check starts again within the same limit. Check now skips edits and costs {price} per post X still shows. Both share the daily check limit, apart from the reading limit.",
   checkNow: "Check now",
   checkingNow: "Checking…",
   checkNeed:
@@ -49,6 +49,10 @@ export const X_API_TEXT = {
   partRecent:
     "X didn’t finish one batch in time, so the daily check runs in two parts. This run checks posts newer than a year.",
   retryHourly: "The daily check tries again within the hour.",
+  checkRestoring:
+    "Check now couldn’t start during a restore. Try again after the restore finishes, or cancel it under Backup in Settings.",
+  checkReplaced:
+    "A restore replaced the library, so this check stopped. Press Check now to check the restored posts.",
   nowRunning: "Check now is already running.",
   checkNoToken: "Check now needs a saved Bearer token that Threadsift can read.",
   itemLimit: "Per-item limit (USD)",

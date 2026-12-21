@@ -1,16 +1,10 @@
 import { report } from "../../../core/kernel/failure-log.ts";
-import { restoreHoldsLibrary } from "../../../core/kernel/restore-hold.ts";
 import { loadXApi } from "./x-api-token.ts";
-import {
-  balanceMicros,
-  releasedReservation,
-  reservationOf,
-  reservedBatch,
-} from "./x-check-charge.ts";
-import type { Reservation } from "./x-check-charge.ts";
+import { balanceMicros, reservationOf, reservedBatch } from "./x-check-charge.ts";
 import { endedBatch, cancelledQuietly, uploadedBatch } from "./x-check-end.ts";
 import type { Batch } from "./x-check-end.ts";
 import { storedPostIds } from "./x-check-ids.ts";
+import { sameLibraryOpen } from "./x-check-lease.ts";
 import type { CheckLease } from "./x-check-lease.ts";
 import { wireOf } from "./x-check-ports.ts";
 import type { CheckPorts } from "./x-check-ports.ts";
@@ -40,14 +34,13 @@ async function openedBatch(
   batch: Readonly<Batch> & { readonly token: string },
   ids: ReadonlyArray<string>,
   name: string,
-  reservation: Readonly<Reservation>,
 ): Promise<void> {
   const { ports, token, fence, lease } = batch;
   const { db } = ports;
   const balance = await balanceMicros(wireOf(ports, token, lease));
   const balanced = { now: Date.now(), balanceMicros: balance ?? undefined };
 
-  if (!(await recordedRun(db, fence, balanced, lease))) return releasedReservation(db, reservation);
+  if (!(await recordedRun(db, fence, balanced, lease))) return;
 
   const created = await createdJob(wireOf(ports, token, lease), name);
   const job = created.kind === "conflict" ? await adoptedJob(batch, name) : created;
@@ -59,7 +52,7 @@ async function openedBatch(
   if (!(await recordedRun(db, fence, { now: Date.now(), jobId: opened.job.id }, lease))) {
     await cancelledQuietly(batch, opened.job.id);
 
-    return releasedReservation(db, reservation);
+    return;
   }
 
   if (opened.job.status === "created") await uploadedBatch(batch, opened, ids);
@@ -73,13 +66,13 @@ export async function startedBatch(
   const { db } = ports;
   const { auth, limits } = await loadXApi(ports);
 
-  if (auth.kind !== "token" || (await restoreHoldsLibrary(db))) return;
+  if (auth.kind !== "token" || !(await sameLibraryOpen(db, lease))) return;
 
   const previous = await checkRow(db, "schedule");
   const scope = scopeAfter(previous, now);
   const jobName = jobNameOf(previous);
   const ids = await storedPostIds(db, scope);
-  const claim: Claim = {
+  const claim = {
     trigger: "schedule",
     jobName,
     run: crypto.randomUUID(),
@@ -89,10 +82,10 @@ export async function startedBatch(
     cursor: null,
     reservedMicros: 0,
     reservedDay: null,
-  };
+  } satisfies Claim;
   const batch = { ports, token: auth.token, fence: claim, lease };
 
-  if (!(await claimedRun(db, claim, lease))) return;
+  if ((await claimedRun(db, claim, lease)) !== "claimed") return;
 
   if (ids.length === 0) return endedBatch(batch, { kind: "done" });
 
@@ -109,5 +102,5 @@ export async function startedBatch(
   if (reserved === "superseded") return;
 
   report("x-check", { phase: "started", trigger: "schedule", slice: claim.slice, ids: ids.length });
-  await openedBatch(batch, ids, jobName, reservation);
+  await openedBatch(batch, ids, jobName);
 }

@@ -23,7 +23,7 @@ import { SEALED_AS, sealedCredentialState } from "../../../core/kernel/sealed-se
 import { CREDITS_PATH, balanceUsdOf } from "./x-api-credits.ts";
 import { meteredGet } from "./x-api-metered.ts";
 import { spentOn, utcDayOf } from "./x-api-spend.ts";
-import { checkView } from "./x-check-state.ts";
+import { checkView } from "./x-check-view.ts";
 
 type XApiPorts = Pick<Ports, "db" | "secrets">;
 

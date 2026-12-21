@@ -1,12 +1,12 @@
 import type { ComplianceResult } from "../../../core/contract/x-compliance-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { restoreHoldsLibrary } from "../../../core/kernel/restore-hold.ts";
+import { sameLibraryOpen } from "./x-check-lease.ts";
 import { passagesOf, passagesOrDigestedOf, repliesOf, rootItemsOf } from "./x-check-locate.ts";
 import type { Stored } from "./x-check-locate.ts";
 import { refreshedItems } from "./x-check-refresh.ts";
-import type { Holding } from "./x-check-state.ts";
 import { withdrawnPost } from "./x-check-withdraw.ts";
 import type { WithdrawPorts } from "./x-check-withdraw.ts";
+import type { TimedHolding } from "./x-part-withdraw.ts";
 import { withdrawnPassages } from "./x-passage-withdraw.ts";
 import { droppedReplies } from "./x-reply-drop.ts";
 import { inTurn } from "./x-reply-withdraw.ts";
@@ -72,14 +72,16 @@ export async function appliedResults(
   ports: Readonly<WithdrawPorts>,
   results: ReadonlyArray<Readonly<ComplianceResult>>,
   now: number,
-  holding: Readonly<Holding>,
+  holding: Readonly<TimedHolding>,
   downloadedAt: number | null,
 ): Promise<Applied> {
   const { db } = ports;
 
-  if (await restoreHoldsLibrary(db)) return { kind: "held" };
+  if (!(await sameLibraryOpen(db, holding.lease))) return { kind: "held" };
 
   const plan = await planned(db, results);
+  if (!(await sameLibraryOpen(db, holding.lease))) return { kind: "held" };
+
   const phases = [
     () => inTurn(plan.absent, (itemId) => withdrawnPost(ports, itemId, "absent", now, holding)),
     () =>
@@ -89,6 +91,8 @@ export async function appliedResults(
   ];
 
   if ((await inTurn(phases, (phase) => phase())) === "held") return { kind: "held" };
+
+  if (!(await sameLibraryOpen(db, holding.lease))) return { kind: "held" };
 
   if (plan.absent.length + plan.passages.length + plan.dropped.length > 0) {
     await removedRetiredQuietly(ports);

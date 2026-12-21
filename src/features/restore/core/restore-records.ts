@@ -23,6 +23,7 @@ import {
 import type { RestoreRow } from "../../../core/kernel/schema.ts";
 import { bytesAt, entrySpan } from "../../export/core/zip-read.ts";
 import type { ZipSource } from "../../export/core/zip-read.ts";
+import { resetCheckProgress } from "../../x/core/x-check.ts";
 import { survivingRows } from "./restore-changes.ts";
 import { rowsOf, completeLines } from "./restore-lines.ts";
 import type { Lines, Row } from "./restore-lines.ts";
@@ -115,6 +116,7 @@ function renaming(db: Database, run: Readonly<RestoreRow>, inserts: SQL) {
       .update(restoreRuns)
       .set({ restored: tallied("restored", [[RENAMED_TALLY, sql`changes()`]]), wrote: true })
       .where(eq(restoreRuns.id, run.id)),
+    resetCheckProgress(db, inserts),
   ];
 }
 

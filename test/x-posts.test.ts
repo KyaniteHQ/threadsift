@@ -7,7 +7,7 @@ import { codePointCount } from "../src/core/contract/code-points.ts";
 import { projectText } from "../src/core/contract/text-projection.ts";
 import { selectorIn } from "./highlight-selector.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { appliedUnderLease } from "./x-lease-apply.ts";
+import { passageRaces, withdrawnQuote } from "./x-passage-race.ts";
 import { DIGEST, xClient } from "./x-thread-client.ts";
 import { reply, thread } from "./x-thread-fixtures.ts";
 
@@ -70,7 +70,7 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
     assert.equal(answer.status, 201, answer.body);
   };
 
-  const gone = (id: string) => appliedUnderLease(instance, [{ id, action: "delete" }], Date.now());
+  const gone = (id: string) => withdrawnQuote(instance, id);
 
   const fetches = (itemId: number) =>
     instance.database.rowCount("jobs", "kind = 'fetch' and item_id = ?", itemId);
@@ -274,6 +274,8 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
       ["unattached"],
     );
   });
+
+  passageRaces(() => instance, stored, marked, fetches);
 
   it("clears the Item and fetches it again when a stored post has no place in the post text", async () => {
     const id = "1000000000000000161";

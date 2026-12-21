@@ -8,7 +8,8 @@ import { checkRow } from "./x-check-state.ts";
 import { steppedBatch } from "./x-check-step.ts";
 
 export { startedManual as checkNow } from "./x-check-manual.ts";
-export { checkView } from "./x-check-state.ts";
+export { resetCheckProgress } from "./x-check-state.ts";
+export { checkView } from "./x-check-view.ts";
 
 export async function checkedUnderLease(
   ports: Readonly<CheckPorts>,

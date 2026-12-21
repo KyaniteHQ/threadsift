@@ -1,29 +1,31 @@
 import type { XCheckFailure } from "../../../core/contract/x-api-contract.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import { settledInOrder } from "../../../core/kernel/in-order.ts";
-import { restoreHoldsLibrary } from "../../../core/kernel/restore-hold.ts";
 import { loadXApi } from "./x-api-token.ts";
 import { appliedResults } from "./x-check-apply.ts";
 import { LOOKUP_RESERVE_MS, lookedChunk } from "./x-check-chunk.ts";
 import { reportedEnd } from "./x-check-end.ts";
-import { storedPostIds } from "./x-check-ids.ts";
-import { underCheckLease } from "./x-check-lease.ts";
+import { sameLibraryOpen, underCheckLease } from "./x-check-lease.ts";
 import type { CheckLease } from "./x-check-lease.ts";
 import type { CheckPorts } from "./x-check-ports.ts";
 import {
+  TAKEOVER_BUDGET_MS,
   claimedRun,
-  checkRow,
   endedRun,
-  failedRun,
   fenceOf,
   progressedRun,
   recordedRun,
 } from "./x-check-state.ts";
 import type { CheckRow, Fence } from "./x-check-state.ts";
+import {
+  afterCursor,
+  manualInputs,
+  manualResult,
+  refusedManual,
+  resumedIds,
+} from "./x-manual-inputs.ts";
 
 const MANUAL_BUDGET_MS = 20_000;
-
-const TAKEOVER_BUDGET_MS = 45_000;
 
 const MANUAL_STALE_MS = 60_000;
 
@@ -32,14 +34,6 @@ interface Looking {
   readonly fence: Fence;
   readonly deadline: number;
   readonly lease: Readonly<CheckLease>;
-}
-
-function afterCursor(ids: ReadonlyArray<string>, cursor: string | null): ReadonlyArray<string> {
-  if (cursor === null) return ids;
-
-  return ids.filter(
-    (id) => id.length > cursor.length || (id.length === cursor.length && id > cursor),
-  );
 }
 
 async function endedManual(
@@ -59,11 +53,11 @@ async function lookedThrough(
 ): Promise<void> {
   const { ports, fence, lease } = looking;
 
+  if (!(await sameLibraryOpen(ports.db, lease))) return;
+
   if (rest.length === 0) return endedManual(looking, { kind: "done" });
 
   if (Date.now() + LOOKUP_RESERVE_MS > looking.deadline) return;
-
-  if (await restoreHoldsLibrary(ports.db)) return;
 
   const looked = await lookedChunk(ports, rest, lease);
 
@@ -93,14 +87,16 @@ async function lookedThrough(
   if (kept) await lookedThrough(looking, rest.slice(looked.chunk.length));
 }
 
-export async function startedManual(ports: Readonly<CheckPorts>, now: number): Promise<void> {
+export async function startedManual(
+  ports: Readonly<CheckPorts>,
+  now: number,
+): Promise<"restoring" | "library-changed" | undefined> {
   const { db } = ports;
-  const [{ auth }, previous, ids] = await settledInOrder([
-    loadXApi(ports),
-    checkRow(db, "manual"),
-    storedPostIds(db),
-  ]);
-  const resumed = previous?.state === "failed" && previous.reason === "over-limit";
+  const [{ auth }, inputs] = await settledInOrder([loadXApi(ports), manualInputs(db)]);
+
+  if (inputs === "restoring") return inputs;
+
+  const { ids, library, cursor } = inputs;
   const claim = {
     trigger: "manual",
     jobName: null,
@@ -109,26 +105,29 @@ export async function startedManual(ports: Readonly<CheckPorts>, now: number): P
     ids: ids.length,
     slice: "all",
     bound: null,
-    cursor: resumed ? previous.cursor : null,
+    cursor,
     reservedMicros: 0,
     reservedDay: null,
   } as const;
 
-  if (auth.kind !== "token") {
-    await failedRun(db, claim, auth.kind === "none" ? "not-configured" : "secret-missing");
+  const failure =
+    auth.kind === "token" ? null : auth.kind === "none" ? "not-configured" : "secret-missing";
+  const result = await claimedRun(db, claim, { library, previousRun: inputs.previousRun, failure });
+  if (result === "busy") return undefined;
+  if (result === "refused") return refusedManual(db, library);
 
-    return;
-  }
-
-  if (!(await claimedRun(db, claim, null))) return;
+  if (failure !== null) return manualResult(db, library);
 
   report("x-check", { phase: "started", trigger: "manual", ids: ids.length });
-  await underCheckLease(db, now, (lease) =>
-    lookedThrough(
+  await underCheckLease(db, now, async (lease) => {
+    if (lease.library !== library) return;
+
+    await lookedThrough(
       { ports, fence: claim, deadline: now + MANUAL_BUDGET_MS, lease },
       afterCursor(ids, claim.cursor),
-    ),
-  );
+    );
+  });
+  return manualResult(db, library);
 }
 
 export async function continuedManual(
@@ -143,8 +142,8 @@ export async function continuedManual(
 
   if (!(await recordedRun(ports.db, fence, { now }, lease))) return;
 
-  await lookedThrough(
-    { ports, fence, deadline: now + TAKEOVER_BUDGET_MS, lease },
-    afterCursor(await storedPostIds(ports.db), row.cursor),
-  );
+  if (!(await sameLibraryOpen(ports.db, lease))) return;
+
+  const rest = await resumedIds(ports.db, row.cursor);
+  await lookedThrough({ ports, fence, deadline: now + TAKEOVER_BUDGET_MS, lease }, rest);
 }

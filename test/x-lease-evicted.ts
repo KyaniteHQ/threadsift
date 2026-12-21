@@ -44,7 +44,7 @@ export const EVICTED_SEEN = {
   },
 };
 
-export const claimOf = (at: number, ids: number): Claim => ({
+export const claimOf = (at: number, ids: number): Claim & { readonly trigger: "schedule" } => ({
   trigger: "schedule",
   jobName: complianceJobName(crypto.randomUUID()),
   run: crypto.randomUUID(),
@@ -185,6 +185,6 @@ export async function evictedSeen(instance: Instance, leased: Leased, now: numbe
   return {
     evictedTick,
     evictedRun,
-    reserved: { claimed, ...reservedBy },
+    reserved: { claimed: claimed === "claimed", ...reservedBy },
   };
 }

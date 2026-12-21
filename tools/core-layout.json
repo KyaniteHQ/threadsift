@@ -193,6 +193,8 @@
       "x-check-chunk.ts",
       "x-check-end.ts",
       "x-check-lease.ts",
+      "x-check-slice.ts",
+      "x-check-spend.ts",
       "x-check-state.ts",
       "x-oembed.ts",
       "x-stored-replies.ts",
