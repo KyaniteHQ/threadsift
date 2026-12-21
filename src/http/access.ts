@@ -17,7 +17,6 @@ import type { Ports } from "../core/kernel/ports.ts";
 import { admit } from "./access-steps.ts";
 import type { CallbackEnv, Ctx, OriginCheck, Plan } from "./access-steps.ts";
 import { releaseHeadBody } from "./head-body.ts";
-import { READ_METHODS } from "./policy-check.ts";
 import { answerFailure } from "./refusals.ts";
 import { applyCache } from "./response-headers.ts";
 import type { CacheKind } from "./response-headers.ts";
@@ -166,7 +165,7 @@ function demoRefusal(c: Ctx): Response {
 }
 
 async function demoAnswer(c: Ctx, plan: Readonly<Plan>, next: Next): Promise<Response | undefined> {
-  if (plan.demo !== "read" || !READ_METHODS.has(c.req.method) || c.req.method === "HEAD") {
+  if (plan.demo !== "read" || c.req.method !== "GET") {
     return demoRefusal(c);
   }
   c.set("principal", { kind: "visitor" });

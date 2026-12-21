@@ -1,7 +1,7 @@
 import { doneOf, nextBatch, resumeOf } from "../../src/core/contract/import-list.ts";
 import type { Resume } from "../../src/core/contract/import-list.ts";
 import { postBatch, readImportState } from "./import-api.ts";
-import type { Counts } from "./import-api.ts";
+import type { BatchRefusal, Counts } from "./import-api.ts";
 import { batchLanding } from "./import-landing.ts";
 import type { Landing } from "./import-landing.ts";
 import { IMPORT_BATCH_LINKS } from "./write-deadlines.ts";
@@ -10,17 +10,6 @@ export interface Progress {
   readonly done: number;
   readonly counts: Counts;
   readonly uncounted: number;
-}
-
-export type Fault =
-  | { readonly kind: "none" }
-  | { readonly kind: "position" }
-  | { readonly kind: "link"; readonly index: number };
-
-export interface BatchRefusal {
-  readonly kind: "rejected";
-  readonly status: number;
-  readonly fault: Fault;
 }
 
 export type FailedEnding =
