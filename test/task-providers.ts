@@ -14,7 +14,7 @@ async function unsetInstance(): Promise<Instance> {
   return instance;
 }
 
-type Received = () => ReadonlyArray<string>;
+export type Received = () => ReadonlyArray<string>;
 
 async function chosenModel(instance: Instance, t: TestContext): Promise<Received> {
   const provider = await saveRecordingProvider(instance);

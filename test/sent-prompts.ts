@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 
 import { z } from "zod";
 
+import { bestEffort } from "../src/core/kernel/failure-log.ts";
 import { parsedJson } from "../src/core/kernel/parsed-json.ts";
 import type { Instance } from "./instance.ts";
 import { until } from "./library-fixtures.ts";
@@ -62,15 +63,20 @@ function recorder(): Promise<PromptRecorder & { readonly url: string }> {
 export async function saveRecordingProvider(instance: Instance): Promise<PromptRecorder> {
   const provider = await recorder();
 
-  const saved = await instance.send("PUT", "/api/settings/ai", {
-    provider: "openai-compatible",
-    baseUrl: provider.url,
-    model: "offline",
-    key: "not-used",
-  });
+  try {
+    const saved = await instance.send("PUT", "/api/settings/ai", {
+      provider: "openai-compatible",
+      baseUrl: provider.url,
+      model: "offline",
+      key: "not-used",
+    });
 
-  assert.equal(saved.status, 200, saved.body);
-  return provider;
+    assert.equal(saved.status, 200, saved.body);
+    return provider;
+  } catch (error) {
+    await bestEffort({ event: "test-setup-cleanup-failed", fields: {} }, provider.stop);
+    throw error;
+  }
 }
 
 export async function sentAs<Sent>(

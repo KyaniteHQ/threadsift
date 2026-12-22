@@ -4,6 +4,7 @@ import type { TestContext } from "node:test";
 import { is } from "drizzle-orm";
 import { SQLiteInsertBase } from "drizzle-orm/sqlite-core";
 
+import { refusedWith } from "../src/core/kernel/guards.ts";
 import type { Instance } from "./instance.ts";
 
 const TASK_INSERT = /^insert into "ai_tasks"/u;
@@ -15,29 +16,33 @@ export async function beforeTaskInsert<Written, Ran>(
 ): Promise<{ readonly admitted: boolean }> {
   const { db } = instance.core;
   const batch = db.batch.bind(db);
-  let written = false;
-  let admitted = false;
-  const wrapped = t.mock.method(db, "batch", async (...args: Parameters<typeof batch>) => {
+  const attempts: Array<Promise<string>> = [];
+  const wrapped = t.mock.method(db, "batch", (...args: Parameters<typeof batch>) => {
     const inserts = args[0].some(
       (query) => is(query, SQLiteInsertBase) && TASK_INSERT.test(query.toSQL().sql),
     );
 
-    if (!inserts || written) return batch(...args);
+    if (!inserts || attempts.length > 0) return batch(...args);
 
-    written = true;
-    await write();
+    const inserted = write().then(() => batch(...args));
 
-    const results = await batch(...args);
-
-    admitted = true;
-    return results;
+    attempts.push(
+      inserted.then(
+        () => "admitted",
+        (cause: unknown) => (refusedWith(cause, "write") ? "refused" : String(cause)),
+      ),
+    );
+    return inserted;
   });
 
   try {
     await run();
-    assert.ok(written, "the run inserted no AI task");
 
-    return { admitted };
+    const [attempt] = await Promise.all(attempts);
+
+    assert.match(attempt ?? "the run inserted no AI task", /^(?:admitted|refused)$/u);
+
+    return { admitted: attempt === "admitted" };
   } finally {
     wrapped.mock.restore();
   }

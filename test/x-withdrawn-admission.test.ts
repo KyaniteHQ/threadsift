@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import type { TestContext } from "node:test";
 
 import { executeClaimed } from "../src/core/compose/jobs.ts";
 import { openJobOfKind } from "./bot-task-fixtures.ts";
+import type { BotJobKind } from "./bot-task-fixtures.ts";
 import type { Instance } from "./instance.ts";
 import { inOrder, paste, until } from "./library-fixtures.ts";
 import { beforeTaskInsert } from "./task-insert-race.ts";
 import { TASK_PROVIDERS, holdsAny } from "./task-providers.ts";
+import type { Received } from "./task-providers.ts";
 import { appliedUnderLease } from "./x-lease-apply.ts";
 import { DIGEST, xClient } from "./x-thread-client.ts";
 import { SQLITE_FACT, reply, thread } from "./x-thread-fixtures.ts";
@@ -42,6 +45,42 @@ const quiet = (instance: Instance) =>
     (open) => open === 0,
   );
 
+interface Race {
+  readonly kind: BotJobKind;
+  readonly itemId: number;
+  readonly gone: ReadonlyArray<string>;
+  readonly words: ReadonlyArray<string>;
+}
+
+async function raced(
+  t: TestContext,
+  { instance, received }: Readonly<{ instance: Instance; received: Received }>,
+  { kind, itemId, gone, words }: Race,
+) {
+  await quiet(instance);
+
+  const job = await openJobOfKind(instance, { kind, itemId });
+  const sentBefore = received().length;
+  const { admitted } = await beforeTaskInsert(t, instance, {
+    write: async () => {
+      const applied = await appliedUnderLease(
+        instance,
+        gone.map((id) => ({ id, action: "delete" })),
+        Date.now(),
+      );
+
+      assert.equal(applied.kind, "applied");
+    },
+    run: () => executeClaimed(instance.core, job),
+  });
+
+  await quiet(instance);
+  return { admitted, sent: holdsAny(received().slice(sentBefore), words) };
+}
+
+const STARTED = { admitted: true, sent: true };
+const REFUSED = { admitted: false, sent: false };
+
 describe("an AI task whose inputs were read before the Daily check removed an Item's X post, and that would start after it", () => {
   TASK_PROVIDERS.forEach(([provider, started, chosen]) => {
     it(`is not started on ${provider}: no Topic overview, Related pick or weekly disagreement check is sent the removed title, Summary or Key points`, async (t) => {
@@ -68,22 +107,13 @@ describe("an AI task whose inputs were read before the Daily check removed an It
       const received = await chosen(instance, t);
 
       await inOrder(RACES, async ([kind, status]) => {
-        await quiet(instance);
+        const race = { kind, itemId: other, words: textsOf(status) };
 
-        const job = await openJobOfKind(instance, { kind, itemId: other });
-        const sentBefore = received().length;
-
+        assert.deepEqual(await raced(t, { instance, received }, { ...race, gone: [] }), STARTED);
         assert.deepEqual(
-          await beforeTaskInsert(t, instance, {
-            write: () =>
-              appliedUnderLease(instance, [{ id: status, action: "delete" }], Date.now()),
-            run: () => executeClaimed(instance.core, job),
-          }),
-          { admitted: false },
-          kind,
+          await raced(t, { instance, received }, { ...race, gone: [status] }),
+          REFUSED,
         );
-        await quiet(instance);
-        assert.equal(holdsAny(received().slice(sentBefore), textsOf(status)), false, kind);
       });
     });
 
@@ -104,26 +134,13 @@ describe("an AI task whose inputs were read before the Daily check removed an It
       await instance.settledItem(id);
 
       const received = await chosen(instance, t);
-      const raced = async (dropped: ReadonlyArray<string>) => {
-        await quiet(instance);
+      const race = { kind: "digest", itemId: id, words: [DROPPED_WORDS] } as const;
 
-        const job = await openJobOfKind(instance, { kind: "digest", itemId: id });
-        const sentBefore = received().length;
-        const { admitted } = await beforeTaskInsert(t, instance, {
-          write: () =>
-            appliedUnderLease(
-              instance,
-              dropped.map((gone) => ({ id: gone, action: "delete" })),
-              Date.now(),
-            ),
-          run: () => executeClaimed(instance.core, job),
-        });
-
-        return [admitted, holdsAny(received().slice(sentBefore), [DROPPED_WORDS])];
-      };
-
-      assert.deepEqual(await raced([]), [true, true]);
-      assert.deepEqual(await raced([DROPPED]), [false, false]);
+      assert.deepEqual(await raced(t, { instance, received }, { ...race, gone: [] }), STARTED);
+      assert.deepEqual(
+        await raced(t, { instance, received }, { ...race, gone: [DROPPED] }),
+        REFUSED,
+      );
       assert.equal(instance.database.rowCount("thread_comments", "id = ?", DROPPED), 0);
     });
   });

@@ -53,7 +53,7 @@ describe("the Daily check takes the text of an Item whose X post it removes out 
 
   after(() => instance.close());
 
-  it("blanks the Item's entry in the inputs of a Topic overview, of another Item's Related pick and of the weekly disagreement check that wait for the Grok Bot, and keeps each task, its state and the other Items it read", async () => {
+  it("blanks the Item's entry in the inputs of a Topic overview, of another Item's Related pick and of the weekly disagreement check, both in a task that waits for the Grok Bot and in an ended task whose text an older build kept, and keeps each task, its state and the other Items it read", async () => {
     const itemId = insertedXItem(instance, STATUS);
     const value = valueOf(STATUS);
 
@@ -77,12 +77,17 @@ describe("the Daily check takes the text of an Item whose X post it removes out 
       await sentTask(instance, await openJobOfKind(instance, { kind, itemId: other }));
     });
 
+    instance.database.exec(
+      "insert into ai_tasks (kind, inputs, input_revision, executor, attempts, deadline, state, item_id) select kind, inputs, input_revision, 'http', attempts, deadline, 'done', item_id from ai_tasks where state = 'running' and item_id is not ?",
+      itemId,
+    );
+
     const read = holding().filter(({ item_id: owner }) => owner !== itemId);
 
     assert.deepEqual(kindsOf(read), READING_KINDS);
     assert.deepEqual(
-      read.map(({ state }) => state),
-      READING_KINDS.map(() => "running"),
+      read.map(({ state }) => state).toSorted(),
+      ["done", "running"].flatMap((state) => READING_KINDS.map(() => state)),
     );
 
     await appliedUnderLease(instance, [{ id: STATUS, action: "delete" }], Date.now());
