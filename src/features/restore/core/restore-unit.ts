@@ -2,7 +2,6 @@ import { and, eq, exists, inArray, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { ElapsedDeadline } from "../../../core/contract/deadline.ts";
-import { restorePartKey } from "../../../core/contract/file-keys.ts";
 import { pause } from "../../../core/contract/pause.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { JobOutcome, JobWrites, SettledOutcome } from "../../../core/kernel/job-outcome.ts";
@@ -11,6 +10,7 @@ import { mirrorAfter } from "../../../core/kernel/restore-hold.ts";
 import type { Ending } from "../../../core/kernel/restore-hold.ts";
 import { restoreChanges, restoreRuns } from "../../../core/kernel/schema.ts";
 import type { RestoreRow } from "../../../core/kernel/schema.ts";
+import { selectedParts } from "./restore-manifest.ts";
 import { restoreById } from "./restore-state.ts";
 
 const FENCE_MS = 2000;
@@ -71,10 +71,6 @@ export function tallied(
     return sql`${path}, coalesce(json_extract(${held}, ${path}), 0) + ${delta}`;
   });
   return sql`json_set(${held}, ${sql.join(values, sql`, `)})`;
-}
-
-function partKeysOf(run: Readonly<Pick<RestoreRow, "id" | "parts">>): ReadonlyArray<string> {
-  return Array.from({ length: run.parts }, (_, at) => restorePartKey(run.id, at + 1));
 }
 
 export function openingRestoreJob(db: Database, scope: Readonly<SQLWrapper>) {
@@ -145,7 +141,7 @@ export function endedUnit(
       ...mirrorAfter(db, set.state),
     ],
     precondition: precondition(db, run),
-    files: { written: [], superseded: partKeysOf(run) },
+    files: { written: [], superseded: Array.from(selectedParts(run).values()) },
   };
 }
 

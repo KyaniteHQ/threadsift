@@ -9,6 +9,7 @@ import { hasOpenJob } from "../../../core/kernel/job-rows.ts";
 import { items, suppliedDigests } from "../../../core/kernel/schema.ts";
 import { suppliedIdOf, suppliedOf, suppliedRead } from "../../../core/kernel/supplied-digest.ts";
 import { anchorReads, snapshotOf } from "../../item/core/highlight-publish.ts";
+import { POST_TEXT_FILE } from "../../thread/core/post-text.ts";
 import { commentsStored } from "../../thread/core/thread-selection.ts";
 
 export function digestInput(db: Database, id: number) {
@@ -20,7 +21,7 @@ export function digestInput(db: Database, id: number) {
       generation: items.generation,
       supplied: suppliedIdOf(),
       linkedUrl: candidateLink(),
-      postTextKey: items.postTextKey,
+      ...POST_TEXT_FILE,
       postText: sql<string | null>`substr(${items.postText}, 1, ${AI_INPUT_BYTES})`,
       hasContent: sql<boolean>`${hasDigestContent()}`.mapWith(Boolean),
     })

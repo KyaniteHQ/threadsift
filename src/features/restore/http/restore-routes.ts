@@ -94,14 +94,14 @@ const partRoute = createRoute({
   },
   responses: {
     204: noContent(
-      `The part is stored. Sending a part again replaces it, so a repeat is safe. The body must be exactly \`partBytes\` (${String(PART_CAP.bytes)}) bytes, except the last part, which holds the rest.`,
+      `The part is stored. Sending a part again while the upload is open replaces the previous selection. The body must be exactly \`partBytes\` (${String(PART_CAP.bytes)}) bytes, except the last part, which holds the rest.`,
     ),
     400: jsonBody(ErrorResponseSchema, "The body is not the length this part must have."),
     ...accessRefusals(PART_OWNER),
     404: jsonBody(ErrorResponseSchema, "No restore has this id, or it has no such part."),
     409: jsonBody(
       restoreAnswerSchema("not-uploading"),
-      "`code` is `not-uploading`: the restore is past its upload when the call starts, so the part is not stored. A part that was accepted while the restore was uploading, and whose restore starts or fails before the part is written, is kept with a 204 when the restore is `running` or `paused` and can be resumed, and is deleted with this 409 otherwise.",
+      "`code` is `not-uploading`: the upload closed before this part could be selected. A legacy upload can still answer 204 for a late write while the restore is running or paused.",
     ),
     413: jsonBody(TooLargeResponseSchema, "The limit is the `partBytes` of the restore."),
   },
@@ -117,7 +117,7 @@ const startRoute = createRoute({
     202: jsonBody(StartedRestoreSchema.pick({ id: true }), START_DESCRIPTION),
     400: jsonBody(
       RestoreErrorSchema,
-      "`code` is `incomplete-upload`: a part has not arrived, and the restore keeps its parts. Or `too-many-entries`: the zip lists more entries than this install target restores. The restore ends `failed` with `too-many-entries`, and Start tries to delete its parts. If that delete fails, the restore sweep deletes them later.",
+      "`code` is `incomplete-upload`: a part is missing or the selection changed during Start. Check the upload and retry. Or `too-many-entries`: the zip lists more entries than this install target restores. The restore ends `failed` with `too-many-entries`, and Start tries to delete its parts. If that delete fails, the restore sweep deletes them later.",
     ),
     ...accessRefusals(OWNER),
     404: jsonBody(ErrorResponseSchema, "No restore has this id."),
@@ -137,7 +137,7 @@ const cancelRoute = createRoute({
   responses: {
     202: jsonBody(
       StartedRestoreSchema.pick({ id: true }),
-      `The restore was \`running\`, \`paused\`, \`cancel-failed\` or \`failed\` and had written a library record, so it is now \`cancelling\`, and jobs now delete every restored row, one bounded unit after another in the reverse of the table order, then every file under \`items/\`, and then the uploaded parts. \`GET /api/restore\` shows \`cancelled\` when the library is empty again. The ids the restore used are not reused. A restore that had written no library record answers 204 instead. A repeat while an undo runs answers 202 again. A cancel that fails ${String(MAX_ATTEMPTS)} times shows \`cancel-failed\`, and a cancel again continues it.`,
+      `The restore was \`running\`, \`paused\`, \`cancel-failed\` or \`failed\` and had written a library record, so it is now \`cancelling\`, and jobs now delete every restored row, one bounded unit after another in the reverse of the table order, then the files of the restore, and then the uploaded parts. \`GET /api/restore\` shows \`cancelled\` when the library is empty again. The ids the restore used are not reused. A restore that had written no library record answers 204 instead. A repeat while an undo runs answers 202 again. A cancel that fails ${String(MAX_ATTEMPTS)} times shows \`cancel-failed\`, and a cancel again continues it.`,
     ),
     204: noContent(
       `The restore is \`cancelled\` at once and has no library record to undo, because it was waiting for its upload, it had written no library record (a refusal of the check included), or it was cancelled before. Its parts are deleted and the library stays as it is. A new restore is accepted once the library is empty.`,

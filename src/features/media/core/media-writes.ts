@@ -2,6 +2,7 @@ import { and, eq, isNotNull, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Database } from "../../../core/kernel/database.ts";
+import { copiesOf, capturedFiles } from "../../../core/kernel/item-file-objects.ts";
 import type { MediaKind, MediaOutcome, MediaRole } from "../../../core/kernel/media-tables.ts";
 import { media } from "../../../core/kernel/schema.ts";
 import type { MediaRowValue } from "./article-images.ts";
@@ -9,12 +10,18 @@ import type { MediaRowValue } from "./article-images.ts";
 const FIELD = (name: string) => sql.raw(`json_extract(value, '$.${name}')`);
 
 export async function mediaKeysOf(db: Database, itemId: number): Promise<ReadonlyArray<string>> {
-  const rows = await db
-    .select({ key: media.fileKey })
-    .from(media)
-    .where(and(eq(media.itemId, itemId), isNotNull(media.fileKey)));
+  const [copies, rows] = await db.batch([
+    copiesOf(db, itemId),
+    db
+      .select({ key: media.fileKey })
+      .from(media)
+      .where(and(eq(media.itemId, itemId), isNotNull(media.fileKey))),
+  ] as const);
 
-  return rows.flatMap(({ key }) => (key === null ? [] : [key]));
+  return capturedFiles(
+    rows.flatMap(({ key }) => (key === null ? [] : [key])),
+    copies,
+  );
 }
 
 function incomingColumns(itemId: number) {

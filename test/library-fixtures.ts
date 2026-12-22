@@ -273,6 +273,18 @@ export async function folderMirror(instance: Instance) {
   const held = cleanup.move();
 
   return {
+    async storedBytes(key: string) {
+      const path = join(folder.path, "Threadsift", key);
+      await until(
+        "the restored picture reaches the Vault",
+        async () => {
+          await nextSweep(instance);
+          return existsSync(path);
+        },
+        Boolean,
+      );
+      return new Uint8Array(readFileSync(path));
+    },
     topicPagesListing: (title: string, listed: boolean) =>
       until(
         `the Topic pages ${listed ? "list" : "leave out"} ${title}`,

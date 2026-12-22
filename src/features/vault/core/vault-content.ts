@@ -24,7 +24,7 @@ export async function vaultContent({
 }>): Promise<Uint8Array> {
   signal.throwIfAborted();
   if (file.kind === "memory") return file.bytes;
-  const stream = await ports.files.get(file.key);
+  const stream = file.location === null ? null : await ports.files.get(file.location);
   if (stream === null) throw new VaultNoteFailure("file-missing");
   const bytes = await readExactly(unlessAborted(stream, signal), file.size);
   if (bytes === null) throw new VaultNoteFailure("file-changed");

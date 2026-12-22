@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 
 import { INLINE_TEXT_BYTES } from "../../../core/contract/limits.ts";
+import { copiesOf, capturedFiles } from "../../../core/kernel/item-file-objects.ts";
 import { NO_FILES } from "../../../core/kernel/job-outcome.ts";
 import type { ClaimedItemJob, JobFiles, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { items } from "../../../core/kernel/schema.ts";
@@ -14,13 +15,13 @@ interface PlacedText {
 
 const UNCHANGED: PlacedText = { columns: null, files: NO_FILES };
 
-async function keyOf(ports: Pick<JobPorts, "db">, itemId: number): Promise<string | null> {
-  const [row] = await ports.db
-    .select({ key: items.postTextKey })
-    .from(items)
-    .where(eq(items.id, itemId));
+async function previousKeys({ db }: Pick<JobPorts, "db">, itemId: number) {
+  const [copies, [row]] = await db.batch([
+    copiesOf(db, itemId),
+    db.select({ key: items.postTextKey }).from(items).where(eq(items.id, itemId)),
+  ] as const);
 
-  return row?.key ?? null;
+  return row !== undefined && row.key !== null ? capturedFiles([row.key], copies) : [];
 }
 
 export async function placePostText(
@@ -30,8 +31,7 @@ export async function placePostText(
 ): Promise<PlacedText> {
   if (text === undefined) return UNCHANGED;
 
-  const previous = await keyOf(ports, job.itemId);
-  const superseded = previous === null ? [] : [previous];
+  const superseded = await previousKeys(ports, job.itemId);
   const bytes = text === null ? null : ENCODER.encode(text);
 
   if (bytes === null || bytes.length <= INLINE_TEXT_BYTES) {

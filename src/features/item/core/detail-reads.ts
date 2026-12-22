@@ -1,24 +1,16 @@
-import { and, asc, eq, isNotNull } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
-import { ITEM_TAG_ORDER } from "../../../core/kernel/digest-stored.ts";
 import type { DigestRule } from "../../../core/kernel/digest-stored.ts";
-import { githubRepos, itemTags, items, media, tags } from "../../../core/kernel/schema.ts";
-import { sizedImageRows } from "../../media/core/media-reads.ts";
+import { resolvedFile } from "../../../core/kernel/item-file-objects.ts";
+import { githubRepos, items } from "../../../core/kernel/schema.ts";
+import { sizedImageRows, storedFileRows } from "../../media/core/media-reads.ts";
 import { X_READER_COLUMNS, threadReads } from "../../thread/core/thread-read.ts";
-import { digestRows, openRelatedPick, relatedRows } from "./digest-reads.ts";
+import { digestRows, openRelatedPick, relatedRows, tagRows } from "./digest-reads.ts";
 import { highlightRows } from "./highlights.ts";
 import { DETAIL_COLUMNS, selectItems } from "./item-selection.ts";
 import { noteRows } from "./notes.ts";
 import { REPOSITORY_COLUMNS } from "./repositories.ts";
-
-function storedFileRows(db: Database, itemId: number) {
-  return db
-    .select({ key: media.fileKey, size: media.size })
-    .from(media)
-    .where(and(eq(media.itemId, itemId), eq(media.outcome, "stored"), isNotNull(media.fileKey)))
-    .orderBy(asc(media.position));
-}
 
 function itemRead(db: Database, id: number, rule: DigestRule) {
   return selectItems(
@@ -28,6 +20,7 @@ function itemRead(db: Database, id: number, rule: DigestRule) {
       ...X_READER_COLUMNS,
       topicId: items.topicId,
       postRevision: items.generation,
+      textLocation: resolvedFile(items.postTextKey).as("text_location"),
     },
     rule,
   ).where(eq(items.id, id));
@@ -36,12 +29,7 @@ function itemRead(db: Database, id: number, rule: DigestRule) {
 function readerReads(db: Database, id: number, rule: DigestRule) {
   return [
     digestRows(db, id, rule),
-    db
-      .select({ name: tags.name })
-      .from(itemTags)
-      .innerJoin(tags, eq(tags.id, itemTags.tagId))
-      .where(eq(itemTags.itemId, id))
-      .orderBy(asc(ITEM_TAG_ORDER)),
+    tagRows(db, id),
     db.select(REPOSITORY_COLUMNS).from(githubRepos).where(eq(githubRepos.itemId, id)),
     ...threadReads(db, id, rule),
     highlightRows(db, id),

@@ -3,7 +3,7 @@ import type { VaultSubject } from "./vault-subject.ts";
 
 export type VaultFile = Readonly<{ path: string }> &
   (
-    | Readonly<{ kind: "binary"; key: string; size: number }>
+    | Readonly<{ kind: "binary"; key: string; location: string | null; size: number }>
     | Readonly<{ kind: "memory"; bytes: Uint8Array }>
     | Readonly<{ kind: "delete" }>
   );

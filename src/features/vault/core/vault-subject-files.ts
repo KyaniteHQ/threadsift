@@ -45,10 +45,11 @@ function assetFiles({
             bytes: TEXT.encode(postText.text),
           },
         ]),
-    ...stored.map(({ key, size }) => ({
+    ...stored.map(({ key, location, size }) => ({
       path: vaultFilePath(key),
       kind: "binary" as const,
       key,
+      location,
       size,
     })),
   ];

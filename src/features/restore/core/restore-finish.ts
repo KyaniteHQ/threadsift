@@ -26,7 +26,7 @@ export function finishUnit(
 
   const after = [
     ...sequenceWrites(db, manifest),
-    ...jobKeyWrites(db),
+    ...jobKeyWrites(db, run.id),
     ...singletons,
     supersededTasks(db, sql`true`),
     db.update(databaseIdentity).set({ value: NEW_DATABASE_IDENTITY, noOlderOn: null }),

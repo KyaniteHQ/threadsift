@@ -7,7 +7,7 @@ import { items, threadComments } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import { commentIdsOf } from "../../item/core/highlight-publish.ts";
 import type { AnchorSnapshot } from "../../item/core/highlight-publish.ts";
-import { readPostTextWithin } from "../../thread/core/post-text.ts";
+import { POST_TEXT_FILE, readPostTextWithin } from "../../thread/core/post-text.ts";
 import { readGeneration } from "../../thread/core/thread-generation.ts";
 import { commentReadable } from "../../thread/core/thread-store.ts";
 
@@ -28,7 +28,7 @@ export async function postDisplay(
   if (wanting === 0 || snapshot.itemId === null) return {};
 
   const [item] = await db
-    .select({ postText: items.postText, postTextKey: items.postTextKey })
+    .select({ postText: items.postText, ...POST_TEXT_FILE })
     .from(items)
     .where(eq(items.id, snapshot.itemId));
 
@@ -53,6 +53,7 @@ export async function postDisplay(
     snapshot.itemId,
     item.postTextKey,
     RESTORE_ANCHOR_BYTES,
+    item.textLocation,
   );
 
   if (read.kind === "text") {

@@ -1,6 +1,5 @@
 import { and, desc, eq, lt, notInArray, sql } from "drizzle-orm";
 
-import { restoreFilesPrefix } from "../../../core/contract/file-keys.ts";
 import {
   CountsSchema,
   KEPT_HIGHLIGHTS,
@@ -8,18 +7,18 @@ import {
   OPEN_RECORDED,
   QUEUED_DIGESTS,
   RESTORED_FILES,
-  CopyPhaseSchema,
+  COPY_RESTORE_PHASES,
+  generationPhase,
   FinishedAtSchema,
   RESTORE_PARTS_KEEP_MS,
   RESTORE_SETTLE_MS,
   RestoreRefusalSchema,
 } from "../../../core/contract/restore-contract.ts";
-import type { RestoreStatus } from "../../../core/contract/restore-contract.ts";
+import type { RestoreStatus, RunningPhase } from "../../../core/contract/restore-contract.ts";
 import { MINUTE_MS } from "../../../core/contract/time-units.ts";
 import { BACKUP_TABLES, backupTable } from "../../../core/kernel/backup-tables.ts";
 import { rowWithHighestId, rowById } from "../../../core/kernel/database.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { listedKeys } from "../../../core/kernel/file-pages.ts";
 import type { FileStore } from "../../../core/kernel/file-store.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { NEWEST_RESTORE, RESUMABLE_RESTORE } from "../../../core/kernel/restore-hold.ts";
@@ -32,8 +31,7 @@ import {
 } from "../../../core/kernel/schema.ts";
 import type { RestoreRow } from "../../../core/kernel/schema.ts";
 import { SWEEP_TASK } from "../../../core/kernel/sweep-claim.ts";
-
-const PART_NAME = /\/part-(?<part>[1-9][0-9]{0,9})$/u;
+import { receivedParts } from "./restore-manifest.ts";
 
 export const EMPTY_LIBRARY = sql.join(
   Object.keys(BACKUP_TABLES)
@@ -56,26 +54,13 @@ export function restoreById(db: Database, id: number): Promise<RestoreRow | null
   return rowById(db, restoreRuns, id);
 }
 
-async function receivedParts(
-  files: Pick<FileStore, "list">,
-  id: number,
-): Promise<ReadonlyArray<number>> {
-  const keys = await listedKeys(files, restoreFilesPrefix(id));
-
-  return keys.flatMap((key) => {
-    const part = PART_NAME.exec(key)?.groups?.["part"];
-
-    return part === undefined ? [] : [Number(part)];
-  });
-}
-
 const SWEEP_CLAIMED_AT = sql`coalesce((select ${scheduledRuns.lastRunAt} from ${scheduledRuns} where ${scheduledRuns.task} = ${SWEEP_TASK}), 0)`;
 
-export const KEPT_FOR_RESUME = sql`${RESUMABLE_RESTORE} and ${NEWEST_RESTORE} and ${restoreRuns.updatedAt} >= ${SWEEP_CLAIMED_AT} - ${RESTORE_PARTS_KEEP_MS}`;
+export const KEPT_FOR_RESUME = sql`${restoreRuns.partsReleased} = 0 and ${RESUMABLE_RESTORE} and ${NEWEST_RESTORE} and ${restoreRuns.updatedAt} >= ${SWEEP_CLAIMED_AT} - ${RESTORE_PARTS_KEEP_MS}`;
 
 export async function keepsEveryPart(
   { db, files }: Pick<JobPorts, "db" | "files">,
-  run: Readonly<Pick<RestoreRow, "id" | "parts">>,
+  run: Readonly<Pick<RestoreRow, "id" | "parts" | "partManifest">>,
 ): Promise<boolean> {
   const kept = await db
     .select({ id: restoreRuns.id })
@@ -87,11 +72,11 @@ export async function keepsEveryPart(
 
 export async function holdsEveryPart(
   files: Pick<FileStore, "list">,
-  { id, parts }: Readonly<Pick<RestoreRow, "id" | "parts">>,
+  run: Readonly<Pick<RestoreRow, "id" | "parts" | "partManifest">>,
 ): Promise<boolean> {
-  const received = new Set(await receivedParts(files, id));
+  const received = new Set(await receivedParts(files, run));
 
-  return Array.from({ length: parts }, (_, at) => at + 1).every((part) => received.has(part));
+  return Array.from({ length: run.parts }, (_, at) => at + 1).every((part) => received.has(part));
 }
 
 function countsOf(run: Readonly<RestoreRow>) {
@@ -156,16 +141,29 @@ async function uploadingStatus(
     bytes: run.bytes,
     parts: run.parts,
     partBytes: run.partBytes,
-    received: (await receivedParts(files, id)).toSorted((left, right) => left - right),
+    received: (await receivedParts(files, run)).toSorted((left, right) => left - right),
   };
 }
 
-export async function olderFilesAt(db: Database, id: number): Promise<number | null> {
+export async function olderFilesAt(
+  db: Database,
+  run: Pick<RestoreRow, "id" | "generationFiles">,
+): Promise<number | null> {
   const [older] = await db
     .select({ at: sql<number | null>`max(${restoreRuns.updatedAt})` })
     .from(restoreRuns)
     .where(
-      and(lt(restoreRuns.id, id), notInArray(restoreRuns.phase, ["upload", "check", "tables"])),
+      and(
+        lt(restoreRuns.id, run.id),
+        run.generationFiles ? eq(restoreRuns.generationFiles, false) : undefined,
+        notInArray(restoreRuns.phase, [
+          "upload",
+          "check",
+          "tables",
+          generationPhase("check"),
+          generationPhase("tables"),
+        ]),
+      ),
     );
 
   return older?.at ?? null;
@@ -179,8 +177,18 @@ export function waitAfter(olderAt: number | null) {
   return until > now ? { until, minutesLeft: Math.ceil((until - now) / MINUTE_MS) } : null;
 }
 
-async function fileWait(db: Database, id: number) {
-  return waitAfter(await olderFilesAt(db, id));
+async function fileWait(db: Database, run: Readonly<RestoreRow>) {
+  return waitAfter(await olderFilesAt(db, run));
+}
+
+export function copyPhase(phase: string, generationFiles: boolean): RunningPhase {
+  const match = COPY_RESTORE_PHASES.find(
+    (name) => phase === (generationFiles ? generationPhase(name) : name),
+  );
+
+  if (match === undefined) throw new Error("The Restore phase does not match its file layout");
+
+  return match;
 }
 
 async function runningStatus(
@@ -188,8 +196,8 @@ async function runningStatus(
   run: Readonly<RestoreRow>,
   library: LibraryState,
 ): Promise<RestoreStatus> {
-  const phase = CopyPhaseSchema.parse(run.phase);
-  const fileWaiting = phase === "files" ? await fileWait(db, run.id) : null;
+  const phase = copyPhase(run.phase, run.generationFiles);
+  const fileWaiting = phase === "files" ? await fileWait(db, run) : null;
 
   return {
     state: "running",

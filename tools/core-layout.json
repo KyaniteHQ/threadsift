@@ -150,7 +150,7 @@
       "zip-directory.ts",
       "zip-read.ts"
     ],
-    "restore": ["named-files.ts", "restore-job.ts", "restore-parts.ts"],
+    "restore": ["restore-job.ts", "restore-parts.ts"],
     "related": ["related-job.ts", "related-kind.ts"],
     "bot": [
       "ai-task-read.ts",
@@ -212,7 +212,7 @@
     ],
     "paste": ["item-save.ts"],
     "export": ["zip.ts"],
-    "restore": ["restore-start.ts"],
+    "restore": ["restore-start.ts", "restore-state.ts"],
     "related": ["related-task.ts"],
     "bot": ["bot-verify-wait.ts"]
   }

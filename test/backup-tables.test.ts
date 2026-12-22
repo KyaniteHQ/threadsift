@@ -52,6 +52,7 @@ const EXCLUDED_TABLES = {
   merge_runs: "work-in-flight",
   exports: "work-in-flight",
   restores: "work-in-flight",
+  item_file_objects: "destination-owns",
   library_changes: "work-in-flight",
   restore_changes: "work-in-flight",
   guards: "work-in-flight",

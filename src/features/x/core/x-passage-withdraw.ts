@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 
+import { copiesOf, capturedFiles } from "../../../core/kernel/item-file-objects.ts";
 import { digestXPosts } from "../../../core/kernel/schema.ts";
 import { authorReads } from "./x-author-withdraw.ts";
 import { withdrawnPost } from "./x-check-withdraw.ts";
@@ -11,14 +12,41 @@ import { redigestReads, redigestWrites } from "./x-redigest.ts";
 import type { Withdrawn } from "./x-reply-withdraw.ts";
 import { deletedFilesQuietly } from "./x-withdraw-files.ts";
 
-function snapshot(db: WithdrawPorts["db"], itemId: number) {
-  return db.batch([
+async function snapshot(db: WithdrawPorts["db"], itemId: number) {
+  const [
+    copies,
+    hold,
+    [item],
+    marked,
+    staying,
+    posts,
+    held,
+    files,
+    authors,
+    authored,
+    replies,
+    digested,
+  ] = await db.batch([
+    copiesOf(db, itemId),
     ...storedState(db, itemId),
     ...redigestReads(db, itemId),
     ...passageReads(db, itemId),
     ...authorReads(db, itemId),
     db.select({ id: digestXPosts.id }).from(digestXPosts).where(eq(digestXPosts.itemId, itemId)),
   ] as const);
+
+  return {
+    copies,
+    hold,
+    item,
+    marked,
+    staying,
+    posts,
+    held,
+    files,
+    digested,
+    shown: { authors, posts: authored, replies },
+  };
 }
 
 async function attempted(
@@ -29,7 +57,7 @@ async function attempted(
   holding: Readonly<TimedHolding>,
 ): Promise<Withdrawn> {
   const { db } = ports;
-  const [hold, [item], marked, staying, posts, held, files, authors, authored, replies, digested] =
+  const { copies, hold, item, marked, staying, posts, shown, held, files, digested } =
     await snapshot(db, itemId);
   if (hold.length > 0) return "held";
   const gone = new Set(
@@ -42,7 +70,7 @@ async function attempted(
     posts,
     held,
     files,
-    shown: { authors, posts: authored, replies },
+    shown,
   });
 
   if (passage === null) {
@@ -64,7 +92,9 @@ async function attempted(
   };
   const withdrawn = await partWithdrawn(ports, itemId, part, { now, holding });
 
-  if (withdrawn === "withdrawn") await deletedFilesQuietly(ports, itemId, passage.keys);
+  if (withdrawn === "withdrawn") {
+    await deletedFilesQuietly(ports, itemId, capturedFiles(passage.keys, copies));
+  }
 
   return withdrawn;
 }

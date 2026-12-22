@@ -30,7 +30,7 @@ import type { JobSpec } from "../kernel/job-spec.ts";
 import { deferredDue } from "../kernel/job-waiting.ts";
 import { jobs } from "../kernel/schema.ts";
 import type { JobClaim, JobRow } from "../kernel/schema.ts";
-import { deleteQuietly, unnamed } from "./file-cleanup.ts";
+import { deleteQuietly } from "./file-cleanup.ts";
 
 function writeWhileHolding(
   db: Database,
@@ -98,9 +98,7 @@ async function afterClose(
 
   await closing.afterClosed?.(ports, job, wrote);
 
-  await (wrote
-    ? deleteQuietly(ports, files.superseded)
-    : deleteQuietly(ports, files.written, (keys) => unnamed(ports, keys)));
+  await deleteQuietly(ports, wrote ? files.superseded : files.written);
 
   if (!wrote) logClaimLost(job);
 }

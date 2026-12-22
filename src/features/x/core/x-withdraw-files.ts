@@ -3,10 +3,10 @@ import { and, eq, isNotNull } from "drizzle-orm";
 import type { Database } from "../../../core/kernel/database.ts";
 import { removedExportObjects, retiredExportRuns } from "../../../core/kernel/export-retire.ts";
 import { bestEffort } from "../../../core/kernel/failure-log.ts";
+import { unreferenced, copiesOf, capturedFiles } from "../../../core/kernel/item-file-objects.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { libraryHoldRead, restoreHoldsLibrary } from "../../../core/kernel/restore-hold.ts";
 import { items, media } from "../../../core/kernel/schema.ts";
-import { among } from "../../../core/kernel/sql-expressions.ts";
 
 type FilePorts = Pick<Ports, "db" | "files">;
 
@@ -18,6 +18,7 @@ async function libraryOpen(db: Database): Promise<void> {
 
 export function itemFileReads(db: Database, itemId: number) {
   return [
+    copiesOf(db, itemId),
     db
       .select({ key: items.postTextKey })
       .from(items)
@@ -29,23 +30,14 @@ export function itemFileReads(db: Database, itemId: number) {
   ] as const;
 }
 
-function namedReads(db: Database, keys: ReadonlyArray<string>) {
-  return [
-    db
-      .select({ key: items.postTextKey })
-      .from(items)
-      .where(and(among(items.postTextKey, keys), isNotNull(items.postTextKey))),
-    db
-      .select({ key: media.fileKey })
-      .from(media)
-      .where(and(among(media.fileKey, keys), isNotNull(media.fileKey))),
-  ] as const;
-}
-
 export function keysRead(
+  copies: Parameters<typeof capturedFiles>[1],
   ...reads: ReadonlyArray<ReadonlyArray<Readonly<{ key: string | null }>>>
 ): ReadonlyArray<string> {
-  return reads.flat().flatMap(({ key }) => (key === null ? [] : [key]));
+  return capturedFiles(
+    reads.flat().flatMap(({ key }) => (key === null ? [] : [key])),
+    copies,
+  );
 }
 
 export async function deletedFilesQuietly(
@@ -58,15 +50,7 @@ export async function deletedFilesQuietly(
   const { db, files } = ports;
 
   await bestEffort({ event: "item-files-not-deleted", fields: { itemId } }, async () => {
-    const [held, texts, images] = await db.batch([
-      libraryHoldRead(db),
-      ...namedReads(db, keys),
-    ] as const);
-
-    if (held.length > 0) return;
-
-    const named = new Set(keysRead(texts, images));
-    const doomed = keys.filter((key) => !named.has(key));
+    const doomed = await unreferenced(db, keys);
 
     if (doomed.length > 0) await files.delete(doomed);
   });

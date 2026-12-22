@@ -16,7 +16,7 @@ const PHASE_WORK = {
     "reads the whole zip first (a refusal shows in `GET /api/restore` as `failed` with a `failure` code, deletes the parts and writes nothing to the library)",
   tables:
     "restores the records in foreign key order, one bounded unit after another, and keeps the ids of the zip",
-  files: `puts the stored files back, after waiting up to ${String(RESTORE_SETTLE_MS / MINUTE_MS)} minutes from the last update of an older Restore that may have written files and deleting any file left under \`items/\``,
+  files: `puts the stored files back, after waiting up to ${String(RESTORE_SETTLE_MS / MINUTE_MS)} minutes from the last update of an older Restore that may have written files and, for a legacy Restore only, deleting any file left under \`items/\``,
   search: "rebuilds the search index",
   highlights: "anchors each Highlight again in the restored text",
   finish:
@@ -83,7 +83,7 @@ export const STATUS_DESCRIPTION = `The newest restore, or \`{ "state": "none" }\
 export const START_DESCRIPTION = `The restore was waiting for its start, the library is still empty and every part has arrived, so it is \`running\` in its \`check\` phase. Jobs go through the phases ${PHASES} \`POST /api/items\` and \`POST /api/items/batch\` answer 503 while it holds the library: while it is running, paused, cancelling or \`cancel-failed\`, and while it is \`failed\` after it wrote records, until it is resumed or cancelled.`;
 
 export const PARTS_MISSING = {
-  error: "Some parts of the upload have not arrived",
+  error: "A part is missing or changed while Restore checked the upload",
   code: "incomplete-upload" as const,
 };
 

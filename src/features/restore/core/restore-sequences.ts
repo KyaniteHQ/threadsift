@@ -3,6 +3,7 @@ import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 import { RESTORE_SEQUENCE_WRITE_LIMIT } from "../../../core/contract/restore-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { mappedJobId } from "../../../core/kernel/item-file-objects.ts";
 import type { Manifest } from "../../export/core/export-format.ts";
 import { EMBEDDED_JOB_ID } from "./named-files.ts";
 import { tableSpec } from "./restore-registry.ts";
@@ -37,21 +38,22 @@ export function sequenceWrites(db: Database, manifest: Readonly<Manifest>) {
   });
 }
 
-export function jobKeyWrites(db: Database) {
+export function jobKeyWrites(db: Database, restoreId: number) {
+  const ceiling = sql`max(${EMBEDDED_JOB_ID}, ${mappedJobId(restoreId)})`;
   return [
     db
       .update(sqliteSequence)
-      .set({ seq: sql`max(${sqliteSequence.seq}, ${EMBEDDED_JOB_ID})` })
+      .set({ seq: sql`max(${sqliteSequence.seq}, ${ceiling})` })
       .where(eq(sqliteSequence.name, "jobs")),
     db.insert(sqliteSequence).select(
       db
         .select({
           name: sql<string>`'jobs'`.as("name"),
-          seq: sql<number>`${EMBEDDED_JOB_ID}`.as("seq"),
+          seq: sql<number>`${ceiling}`.as("seq"),
         })
         .from(sql`(select 1)`)
         .where(
-          sql`${EMBEDDED_JOB_ID} > 0 and not exists (select 1 from ${sqliteSequence} where ${sqliteSequence.name} = 'jobs')`,
+          sql`${ceiling} > 0 and not exists (select 1 from ${sqliteSequence} where ${sqliteSequence.name} = 'jobs')`,
         ),
     ),
   ];

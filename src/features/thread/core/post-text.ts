@@ -4,8 +4,14 @@ import { FileRefused, parseFileKey } from "../../../core/contract/file-keys.ts";
 import { QUOTES_NOT_SAVED_NOTE } from "../../../core/contract/x-quote-block.ts";
 import { readWithin } from "../../../core/kernel/capped.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
-import type { FileStore } from "../../../core/kernel/file-store.ts";
+import { resolvedFile } from "../../../core/kernel/item-file-objects.ts";
+import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { items, searchParts, xPosts } from "../../../core/kernel/schema.ts";
+
+export const POST_TEXT_FILE = {
+  postTextKey: items.postTextKey,
+  textLocation: resolvedFile(items.postTextKey).as("text_location"),
+};
 
 const POST_TEXT_PART = sql`from ${searchParts} where ${searchParts.itemId} = ${items.id} and ${searchParts.kind} = 'post-text'`;
 
@@ -47,10 +53,11 @@ async function textOf(stream: ReadableStream<Uint8Array>, limit: number): Promis
 }
 
 export async function readPostTextWithin(
-  files: FileStore,
+  files: JobPorts["files"],
   itemId: number,
   key: string,
   limit: number,
+  captured: string | null,
 ): Promise<PostTextRead> {
   const parsed = parseFileKey(key);
 
@@ -65,7 +72,7 @@ export async function readPostTextWithin(
   let stream: ReadableStream<Uint8Array> | null;
 
   try {
-    stream = await files.get(key);
+    stream = captured === null ? null : await files.get(captured);
   } catch (error) {
     if (error instanceof FileRefused) {
       return unavailable(itemId, key, "refused-file");
@@ -82,21 +89,30 @@ export async function readPostTextWithin(
 }
 
 export async function readPostText(
-  files: FileStore,
+  files: JobPorts["files"],
   itemId: number,
   key: string,
+  captured: string | null,
 ): Promise<string | null> {
-  const read = await readPostTextWithin(files, itemId, key, Number.POSITIVE_INFINITY);
+  const read = await readPostTextWithin(files, itemId, key, Number.POSITIVE_INFINITY, captured);
 
   return read.kind === "text" ? read.text : null;
 }
 
 export function postTextOf(
-  files: FileStore,
+  files: JobPorts["files"],
   itemId: number,
-  { postText, postTextKey }: Readonly<{ postText: string | null; postTextKey: string | null }>,
+  {
+    postText,
+    postTextKey,
+    textLocation,
+  }: Readonly<{
+    postText: string | null;
+    postTextKey: string | null;
+    textLocation: string | null;
+  }>,
 ): Promise<string | null> {
   return postTextKey === null
     ? Promise.resolve(postText)
-    : readPostText(files, itemId, postTextKey);
+    : readPostText(files, itemId, postTextKey, textLocation);
 }

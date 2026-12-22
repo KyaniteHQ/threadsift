@@ -22,7 +22,7 @@ import {
 } from "../../../core/kernel/schema.ts";
 import type { RestoreRow } from "../../../core/kernel/schema.ts";
 import { rebuiltPartWrites } from "../../item/core/search-rebuild.ts";
-import { postTextOf } from "../../thread/core/post-text.ts";
+import { POST_TEXT_FILE, postTextOf } from "../../thread/core/post-text.ts";
 import { keptBodies, keptCommentIds } from "../../thread/core/thread-selection.ts";
 import { snapshotted, steppedUnit } from "./restore-unit.ts";
 
@@ -67,7 +67,7 @@ function itemsToIndex(db: Database, where: SQL, limit: number) {
       id: items.id,
       title: items.title,
       postText: items.postText,
-      postTextKey: items.postTextKey,
+      ...POST_TEXT_FILE,
       digest: sql<number | null>`${digests.id}`,
       digestTitle: digests.title,
       digestSummary: digests.summary,
@@ -131,12 +131,12 @@ export async function searchUnit(
   ports: JobPorts,
   run: Readonly<RestoreRow>,
 ): Promise<SettledOutcome> {
-  const { db, files } = ports;
+  const { db } = ports;
   const { after } = ItemsCursorSchema.parse(JSON.parse(run.cursor));
   const rows = await itemsToIndex(db, gt(items.id, after), RESTORE_INDEX_ITEMS);
 
   if (rows.length === 0) {
-    return steppedUnit(db, run, entering("highlights"));
+    return steppedUnit(db, run, entering("highlights", run.generationFiles));
   }
 
   const writes: Array<JobWrites[number]> = [];
@@ -146,7 +146,7 @@ export async function searchUnit(
 
   for (const row of rows) {
     // oxlint-disable-next-line eslint/no-await-in-loop -- the loop stops at RESTORE_INDEX_BYTES of text and Kept comments, so Items are read one after another.
-    const text = row.postTextKey === null ? row.postText : await postTextOf(files, row.id, row);
+    const text = await postTextOf(ports.files, row.id, row);
     // oxlint-disable-next-line eslint/no-await-in-loop -- the Kept comments of one Item are read after its text, inside the same byte budget.
     const parts = await restoredPartWrites(ports, row, text);
 

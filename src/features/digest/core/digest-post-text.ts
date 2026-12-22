@@ -44,7 +44,7 @@ export async function readDigestText(
   let text: string | null;
 
   try {
-    text = await readPostText(ports.files, item.id, item.postTextKey);
+    text = await readPostText(ports.files, item.id, item.postTextKey, item.textLocation);
   } catch (error) {
     logFailure("post-text-not-read", { itemId: item.id }, error);
     text = null;

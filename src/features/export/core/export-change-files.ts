@@ -3,6 +3,7 @@ import type { SQL } from "drizzle-orm";
 import { z } from "zod";
 
 import { EXPORT_SLICE_ITEMS } from "../../../core/contract/export-contract.ts";
+import { resolvedFile } from "../../../core/kernel/item-file-objects.ts";
 import { FILE_CHANGES, ITEM_KEYED_TABLES } from "../../../core/kernel/library-changes.ts";
 import { items, libraryChanges, media } from "../../../core/kernel/schema.ts";
 import { hasRoom, within } from "./export-change-slice.ts";
@@ -125,14 +126,18 @@ interface ChangedFile {
   readonly key: string;
   readonly last: number;
   readonly named: number;
+  readonly location: string | null;
 }
 
 function namedBy(key: SQL) {
   return sql<number>`exists (select 1 from ${media} where ${media.fileKey} = ${key}) or exists (select 1 from ${items} where ${items.postTextKey} = ${key})`;
 }
 
-async function namedBytes(slice: Readonly<ChangeSlice>, key: string): Promise<Uint8Array | null> {
-  const read = await storedRead(slice.ports.files, key);
+async function namedBytes(
+  slice: Readonly<ChangeSlice>,
+  { key, location }: ChangedFile,
+): Promise<Uint8Array | null> {
+  const read = await storedRead(slice.ports.files, key, location);
 
   if (read.kind !== "missing") return read.kind === "read" ? read.bytes : null;
 
@@ -156,7 +161,8 @@ async function files(
 
   if (next === undefined) return { changes: pass, paused: false };
 
-  const bytes = next.named === 0 ? null : await namedBytes(slice, next.key);
+  if (next.named !== 0 && !hasRoom(slice, 1)) return { changes: pass, paused: true };
+  const bytes = next.named === 0 ? null : await namedBytes(slice, next);
 
   if (bytes !== null && !slice.writer.file(`${passFolder(pass.pass)}${next.key}`, bytes)) {
     return { changes: pass, paused: true };
@@ -180,6 +186,7 @@ export async function filesStage(
       key: libraryChanges.rowKey,
       last,
       named: namedBy(key),
+      location: resolvedFile(key).as("location"),
     })
     .from(libraryChanges)
     .where(and(within(pass), sql`${libraryChanges.tableName} = ${FILE_CHANGES}`))
