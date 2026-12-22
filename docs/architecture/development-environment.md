@@ -91,15 +91,26 @@ On 2026-12-18, a fresh session ran `threadsift-task gate` in 5 min 28 s, and `th
 
 ## Amp orbs
 
-An Amp orb is a Debian cloud sandbox for one agent thread. Amp runs `.agents/setup` when it prepares an orb, saves the result as a snapshot, and runs `.agents/resume` at each start and wake ([Customizing orbs](https://ampcode.com/docs/orbs/customizing)). Both scripts stop when `AMP_ORB` is not 1, because they change the Nix configuration, `~/.local/bin` and the login profile of the user who runs them.
+An Amp orb is a Debian sandbox for one agent thread. Either Amp or a self-hosted orb provider hosts it. Amp runs `.agents/setup` when it prepares an orb, saves the result as a snapshot, and runs `.agents/resume` at each start and wake ([Customizing orbs](https://ampcode.com/docs/orbs/customizing)). Both scripts stop when `AMP_ORB` is not 1, because they change the Nix configuration, `~/.local/bin` and the login profile of the user who runs them.
 
 Leave the pre-setup script in the Amp project settings empty. Amp runs it before `.agents/setup`, and the script that was stored there writes its own `.agents/resume` over the tracked one.
 
-On 2026-12-22, on an `a1.medium` orb, the setup took 134 s from the base image and 6 s when Amp refreshed an older snapshot. `devenv tasks run ci:gate` passed there in 289 s, and `smoke:worker` passed too.
+The two kinds gave different results on 2026-12-22, both at size `a1.medium`. The self-hosted orbs had more CPUs and memory, so the times do not compare the two kinds. They all ran on one container host, so another provider can differ. The setup times come from `~/.cache/amp/logs/setup.log`.
 
-- **`smoke:container` does not run in an orb.** Run it in CI or on another machine. On 2026-12-22 rootless Podman stopped with `cannot clone: Operation not permitted`. Amp's page says that `sudo systemctl start docker` works, but that orb had no systemd, and `sudo dockerd` stopped with `failed to create NAT chain DOCKER` because root may not change the network.
+| | Amp-hosted | Self-hosted |
+|---|---|---|
+| Setup from the base image | about 100 s | 123 s |
+| `devenv tasks run ci:gate` | passed in 285 s | passed in 289 s to 383 s |
+| `smoke:worker` | passed | passed |
+| `smoke:container` | fails | fails |
+| `/dev/shm` | 3.9 GiB, programs can run | 1 GiB, `noexec` |
+| systemd and Docker | work | do not work |
+
+- **`smoke:container` fails in both kinds of orb, for different reasons.** Run it in CI or on another machine.
+  - On an Amp-hosted orb, rootless Podman stops because `newuidmap` is missing. The smoke passed there after three changes by hand, which the scripts do not make: install the `uidmap` package, set `cgroup_manager = "cgroupfs"` and `events_logger = "file"` under `[engine]` in `containers.conf`, and make `/dev/net/tun` writable for the user.
+  - On the self-hosted orb, rootless Podman stopped with `cannot clone: Operation not permitted`, because the container refuses user namespaces. `sudo dockerd` stopped with `failed to create NAT chain DOCKER`, because root may not change the network. No setup script can lift either limit.
 - **The agent's shell gets `devenv`, not the devenv environment.** That shell does not read `~/.bash_profile`, so the setup links `devenv` and `direnv` into `~/.local/bin`, which is on its `PATH`. Plain `node` and `pnpm` there are the orb's own. Use `devenv shell -- <command>` or `devenv tasks run <task>`. A login shell in the checkout loads the whole environment.
 - **`.agents/resume` adds the login hook, not the setup.** Amp resets the shell profiles when it saves a shared snapshot and keeps only the `PATH` folders they add. The hook drops the direnv state that it inherits, because `/etc/profile` resets `PATH` and direnv would otherwise see nothing to load.
-- **A 1 MiB file keeps `pnpm test` off `/dev/shm`.** The orb mounts `/dev/shm` with `noexec`, and the Grok Bot script tests run scripts from their scratch folder. `pnpm test` uses `/dev/shm` only when 1 GiB is free. The mount on `a1.medium` is exactly 1 GiB, so the file that `.agents/resume` writes sends the tests to `/tmp`. An orb size with a larger `/dev/shm` has not been checked.
+- **A 1 MiB file keeps `pnpm test` off the 1 GiB `noexec` `/dev/shm`.** The Grok Bot script tests run scripts from their scratch folder, which fails on the self-hosted orb's `noexec` mount. `pnpm test` uses `/dev/shm` only when 1 GiB is free, and that mount is exactly 1 GiB, so the file that `.agents/resume` writes sends the tests to `/tmp`. The file does not help on a `noexec` mount with more than 1 GiB free. The Amp-hosted `a1.medium` orb got no file, and its tests passed in `/dev/shm`.
 - **`.gitignore` includes `.envrc` again.** Amp adds `.env*` to `.git/info/exclude`, which matches the tracked `.envrc`, and `extension:package` refuses a source archive that holds an ignored file. A `.gitignore` rule wins over `info/exclude`.
 - **The setup deletes one line of `.git/info/exclude`.** The script that was stored in the project settings listed `/.agents/resume` there, and older snapshots still hold the line. `extension:package` then fails, because `git check-ignore --no-index` reports a tracked file too. Amp builds on one base image for at most 72 hours, so the deletion can go three days after the stored script is cleared.
