@@ -26,7 +26,7 @@ function promptOf(body: string): string {
     .join("\n");
 }
 
-function recorder(): Promise<PromptRecorder & { readonly url: string }> {
+function recorder(status?: number): Promise<PromptRecorder & { readonly url: string }> {
   const bodies: Array<string> = [];
 
   const server = createServer((request, response) => {
@@ -37,7 +37,8 @@ function recorder(): Promise<PromptRecorder & { readonly url: string }> {
     });
     request.on("end", () => {
       bodies.push(Buffer.concat(chunks).toString());
-      response.destroy();
+      if (status === undefined) response.destroy();
+      else response.writeHead(status).end();
     });
   });
 
@@ -60,8 +61,11 @@ function recorder(): Promise<PromptRecorder & { readonly url: string }> {
   });
 }
 
-export async function saveRecordingProvider(instance: Instance): Promise<PromptRecorder> {
-  const provider = await recorder();
+export async function saveRecordingProvider(
+  instance: Instance,
+  status?: number,
+): Promise<PromptRecorder> {
+  const provider = await recorder(status);
 
   try {
     const saved = await instance.send("PUT", "/api/settings/ai", {

@@ -11,11 +11,18 @@ import type {
 import { within } from "../../../core/contract/deadline.ts";
 import type { Provider } from "../../../core/contract/provider-families.ts";
 import { CURRENT_REVISION } from "../../../core/kernel/ai-settings-revision.ts";
-import { VERIFICATION, WORK, failedAiTask, insertTask } from "../../../core/kernel/ai-task-rows.ts";
+import {
+  VERIFICATION,
+  WORK,
+  failedAiTask,
+  insertTask,
+  recoverCall,
+} from "../../../core/kernel/ai-task-rows.ts";
 import { TEXT_DROPPED } from "../../../core/kernel/ai-task-state.ts";
 import { bestEffort, logFailure } from "../../../core/kernel/failure-log.ts";
 import { guardHolds } from "../../../core/kernel/guards.ts";
-import { holding } from "../../../core/kernel/job-rows.ts";
+import { ownedCall, admissionFor } from "../../../core/kernel/job-single-call.ts";
+import type { Admission } from "../../../core/kernel/job-single-call.ts";
 import type { AiPorts } from "../../../core/kernel/ports.ts";
 import { allowsUrl, providersOf, resolveCli, runAi } from "./ai-run.ts";
 import type { OwningJob } from "./bot-task-start.ts";
@@ -38,6 +45,7 @@ const RUN_AGAIN: NotStarted = { kind: "run-again" };
 
 interface TaskOwner {
   readonly job: OwningJob;
+  readonly singleCall: boolean;
   readonly revision: number;
   readonly holds?: Readonly<SQLWrapper> | undefined;
 }
@@ -69,17 +77,8 @@ function startTask(
   kind: string,
   input: Readonly<{ inputRevision: number; attempts: number }>,
   origin: Readonly<TaskOrigin>,
-  {
-    itemId,
-    jobId,
-    holds,
-    purpose,
-  }: Readonly<{
-    itemId: number | null;
-    jobId: number | null;
-    holds: Readonly<SQLWrapper>;
-    purpose: typeof WORK | typeof VERIFICATION;
-  }>,
+  owner: Readonly<TaskOwner> | null,
+  admission: Admission | null,
 ) {
   return insertTask(
     ports.db,
@@ -90,13 +89,14 @@ function startTask(
       attempts: input.attempts,
       deadline: Date.now() + AI_DEADLINE_MS,
       ...origin,
-      itemId,
-      jobId,
+      itemId: owner?.job.itemId ?? null,
+      jobId: owner?.job.id ?? null,
       callbackHash: null,
-      context: null,
-      ...purpose,
+      context: admission?.context ?? null,
+      ...(owner === null ? VERIFICATION : WORK),
     },
-    holds,
+    modelTaskHolds(owner),
+    admission,
   );
 }
 
@@ -107,13 +107,11 @@ function settingsAsLoaded(revision: number): SQLWrapper {
 function modelTaskHolds(owner: Readonly<TaskOwner> | null): SQLWrapper {
   return owner === null
     ? sql`1`
-    : sql`${holding(owner.job)} and ${settingsAsLoaded(owner.revision)} and ${owner.holds ?? sql`1`}`;
+    : sql`${ownedCall(owner)} and ${settingsAsLoaded(owner.revision)} and ${owner.holds ?? sql`1`}`;
 }
 
 async function notStarted(ports: AiPorts, owner: Readonly<TaskOwner> | null): Promise<NotStarted> {
-  return owner !== null && (await guardHolds(ports.db, holding(owner.job)))
-    ? RUN_AGAIN
-    : CLAIM_LOST;
+  return owner !== null && (await guardHolds(ports.db, ownedCall(owner))) ? RUN_AGAIN : CLAIM_LOST;
 }
 
 async function refusedAsLoaded<Refusal>(
@@ -169,24 +167,30 @@ export async function runAiTask<Result>(
   }
   const text = definition.prepareInput(input.text);
 
+  const admission = admissionFor(owner);
   const origin = config === null ? unavailableOriginOf(ai.config) : originOf(config);
-  const task = await startTask(ports, definition.kind, input, origin, {
-    itemId: owner?.job.itemId ?? null,
-    jobId: owner?.job.id ?? null,
-    holds: modelTaskHolds(owner),
-    purpose: owner === null ? VERIFICATION : WORK,
-  });
+  const task = await startTask(ports, definition.kind, input, origin, owner, admission);
 
   if (task === null) return notStarted(ports, owner);
 
   if (config === null) return failTask(ports, task.id, "provider-unavailable");
 
-  return execute(
+  const result = await execute(
     ports,
     definition,
-    { config, text, taskId: task.id, maxOutputTokens: input.maxOutputTokens },
+    {
+      config,
+      text,
+      singleCall: admission !== null,
+      taskId: task.id,
+      maxOutputTokens: input.maxOutputTokens,
+    },
     attempt,
   );
+  if (admission !== null && result.kind === "refused" && result.undispatched === true) {
+    await recoverCall(ports.db, admission, result);
+  }
+  return result;
 }
 
 async function execute<Result>(
@@ -194,11 +198,13 @@ async function execute<Result>(
   definition: AiTaskDefinition<Result>,
   {
     config,
+    singleCall,
     text,
     taskId,
     maxOutputTokens,
   }: Readonly<{
     config: AiConnection;
+    singleCall: boolean;
     text: string;
     taskId: number;
     maxOutputTokens: number;
@@ -222,7 +228,7 @@ async function execute<Result>(
     );
 
     if (result.kind !== "done") {
-      await failedAiTask(ports.db, taskId, result);
+      if (!singleCall || result.undispatched !== true) await failedAiTask(ports.db, taskId, result);
 
       return { ...result, taskId };
     }

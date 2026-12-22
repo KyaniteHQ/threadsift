@@ -3,7 +3,6 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import { lostClaim, refusalOutcome } from "../../../core/kernel/guarded-outcome.ts";
 import type { JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { restoredSingleCall, spentSingleCall } from "../../../core/kernel/job-single-call.ts";
 import { publishedOutcome } from "./ai-kind-publish.ts";
 import type { AiJob, AiKindDeclaration } from "./ai-kind-types.ts";
 import { runAiTask } from "./ai-tasks.ts";
@@ -48,18 +47,12 @@ async function preparedForCall<Context, Result, Basis, Job extends AiJob>(
   job: Job,
 ) {
   const prepared = await declaration.prepare(ports, job);
-  const { singleCall } = job;
-
-  if (prepared.kind === "settled" || singleCall === null) return prepared;
-
-  if (singleCall === "spent") return { kind: "settled", outcome: { writes: [] } } as const;
-
-  return (await spentSingleCall(ports.db, job))
-    ? prepared
-    : ({ kind: "settled", outcome: lostClaim(ports.db) } as const);
+  return prepared.kind === "ask" && job.singleCall === "spent"
+    ? ({ kind: "settled", outcome: { writes: [] } } as const)
+    : prepared;
 }
 
-async function attemptedTask<Context, Result, Basis, Job extends AiJob>(
+function attemptedTask<Context, Result, Basis, Job extends AiJob>(
   ports: JobPorts,
   ai: ModelAi & Readonly<{ revision: number }>,
   job: Job,
@@ -76,7 +69,7 @@ async function attemptedTask<Context, Result, Basis, Job extends AiJob>(
     >;
   }>,
 ) {
-  const result = await runAiTask(
+  return runAiTask(
     ports,
     ai,
     declaration.task(prepared.context),
@@ -86,14 +79,13 @@ async function attemptedTask<Context, Result, Basis, Job extends AiJob>(
       attempts: job.attempts + 1,
       maxOutputTokens: prepared.maxOutputTokens,
     },
-    { job, revision: ai.revision, holds: declaration.holds?.(prepared.context) },
+    {
+      job,
+      singleCall: job.singleCall !== null,
+      revision: ai.revision,
+      holds: declaration.holds?.(prepared.context),
+    },
   );
-
-  if (noRequestSent(result) && job.singleCall === "unspent") {
-    await restoredSingleCall(ports.db, job);
-  }
-
-  return result;
 }
 
 export function modelAttempt<Context, Result, Basis, Job extends AiJob>(
