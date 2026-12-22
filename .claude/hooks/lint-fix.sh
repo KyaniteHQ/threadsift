@@ -32,10 +32,10 @@ cd "$checkout" || exit 1
 rel=${real#"$checkout"/}
 
 without_unfinished_edit_errors() {
-  local missing='typescript\(TS(2304|2305|2307|2552)\)'
+  local missing='typescript\(TS(2304|2305|2307|2503|2552|2724|18004)\)'
   local pending="eslint\\(no-unused-vars\\)|typescript\\(TS(6133|6192|6196)\\)|$missing"
-  ! grep -qE ":[0-9]+: (error|warning) $missing" <<<"$1" || pending+='|typescript\(no-unsafe-'
-  grep -vE ":[0-9]+: (error|warning) ($pending)" <<<"$1"
+  ! grep -qE "^[^:]+:[0-9]+:[0-9]+: (error|warning) $missing" <<<"$1" || pending+='|typescript\((no-unsafe-|no-redundant-type-constituents\))'
+  grep -vE "^[^:]+:[0-9]+:[0-9]+: (error|warning) ($pending)" <<<"$1"
 }
 
 lint=$(./node_modules/.bin/oxlint --fix --format=agent --no-error-on-unmatched-pattern "$rel" 2>&1)
@@ -52,8 +52,7 @@ case $lint_status in
 esac
 
 if ((lint_status == 1)); then
-  lint=$(without_unfinished_edit_errors "$lint")
-  grep -q ': error ' <<<"$lint" || lint_status=0
+  lint=$(without_unfinished_edit_errors "$lint") || lint_status=0
 fi
 if ((lint_status == 0 && fmt_status == 0)); then exit 0; fi
 ((lint_status == 0)) || printf '%s\n' "$lint" >&2
