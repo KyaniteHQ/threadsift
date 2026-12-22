@@ -75,12 +75,12 @@ interface RemoteQuery {
   readonly method: "run" | "all" | "values" | "get";
 }
 
-function refuseRepeatedNames(names: ReadonlyArray<string>): void {
-  const repeated = names.find((name, at) => names.indexOf(name) !== at);
+function refuseUnkeyable(names: ReadonlyArray<string>): void {
+  const keys = Object.keys(Object.fromEntries(names.map((name) => [name, null])));
 
-  if (repeated !== undefined) {
+  if (keys.length !== names.length || keys.some((key, at) => key !== names[at])) {
     throw new Error(
-      `A batched query returns two columns named ${repeated}, and a D1 batch keeps only one of them`,
+      `A D1 batch returns each row as an object, which cannot keep the columns ${names.join(", ")}`,
     );
   }
 }
@@ -92,7 +92,7 @@ function execute(
 ) {
   const statement = sqlite.prepare(sql);
 
-  if (from === "batch") refuseRepeatedNames(statement.columns().map(({ name }) => name));
+  if (from === "batch") refuseUnkeyable(statement.columns().map(({ name }) => name));
 
   statement.setReturnArrays(true);
   const bound = SqlParamsSchema.parse(params);
