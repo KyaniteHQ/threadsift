@@ -162,7 +162,7 @@ Two limits, which are a design choice, keep every value and statement below D1's
 
 ## Duplicate column names
 
-A `db.batch` select that joins one table twice, or two tables that share a column name, must name each repeated column with `sql<T>`...`.as("name")`, as `lostPage` does. On `wrangler dev --local` 4.158.0 the unnamed query returned `from.id` as the Tag's name and `into` as `{}`, because the D1 driver reads each row as an object and the repeated `id` and `name` keys collapse. A column whose name is a whole number moves to the front of the object, so the values change places. `node:sqlite` reads rows by position and returned the right values. The batch of the container therefore refuses a query whose column names an object cannot keep in order, so a core test that runs such a query fails. Outside a batch the D1 driver reads rows by position, so a repeated name is safe there.
+A `db.batch` select that joins one table twice, or two tables that share a column name, must name each repeated column with `sql<T>`...`.as("name")`, as `lostPage` does. On `wrangler dev --local` 4.158.0 the unnamed query returned `from.id` as the Tag's name and `into` as `{}`, because the D1 driver reads each row as an object and the repeated `id` and `name` keys collapse. A column whose name is a whole number moves to the front of the object, so the values change places. `node:sqlite` reads rows by position and returned the right values. The batch of the container therefore refuses a query whose column names an object cannot keep in order, so a core test that runs such a query fails. Outside a batch the D1 driver reads the rows of a query-builder query by position, so a repeated name is safe there.
 
 ## Numbers
 
