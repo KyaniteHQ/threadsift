@@ -81,7 +81,7 @@ Before changing a list, a read, a timer or a layout measurement, name what can g
 
 1. Run `pnpm lint:fix`. It also applies suggestion fixes, which can change behaviour, so read its diff and keep or revert each one.
 2. Run `devenv tasks run ci:gate`.
-3. Judge every comment the diff adds with the `comment-sicko` agent, and act on each verdict.
+3. Judge every comment the diff adds with the `comment-sicko` agent, or by that agent's file when you cannot start an agent, and act on each verdict.
 4. Search the docs, the README and the agent instructions for each symbol and GLOSSARY term the change touched, and fix each line the change made untrue.
 5. Prove the change the way its caller meets it, and keep the command and its output as the artifact. A change that reaches an install target or a screen also gets `devenv tasks run smoke:worker` and `devenv tasks run smoke:container`. A change to tooling, config or scripts gets a run of that tool as its caller runs it, such as the edit hook fed a sample payload or a commit through the git hooks.
 
