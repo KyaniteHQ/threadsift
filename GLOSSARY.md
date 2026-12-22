@@ -109,7 +109,7 @@ The list of committed library changes and files the Vault mirror skipped, newest
 _Avoid_: History, activity feed, audit trail
 
 **Log entry**:
-One line of the Log. `LOG_ACTIONS` lists the kinds, such as an `ingest` (a Digest for an Item that holds none), a `digest` (one that replaces another) and a `vault-file-conflict` (an unowned file at a Folder mode path). It keeps the title and names as they were when the change committed.
+One line of the Log. `LOG_ACTIONS` lists the kinds, such as an `ingest` (a Digest for an Item that holds none), a `digest` (one that replaces another) and a `vault-file-conflict` (an unowned file at a Folder mode path). It keeps the title and names as they were when the change committed. When the Daily check removes an Item's Digest, it deletes the Item's Log entries too; a dropped reply that was not a Kept comment leaves both.
 _Avoid_: Event, Audit record
 
 **Proposal**:

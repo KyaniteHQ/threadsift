@@ -4,10 +4,10 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { highlights, items, searchParts, threadComments } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
-import { commentPartWrites } from "../../item/core/search.ts";
 import { authorReads, authorWithdrawal } from "./x-author-withdraw.ts";
 import type { AuthorsShown } from "./x-author-withdraw.ts";
 import type { WithdrawPorts } from "./x-check-withdraw.ts";
+import { replyCopyWrites } from "./x-derived-withdraw.ts";
 import type { TimedHolding } from "./x-part-withdraw.ts";
 import { onceUnmoved, partWithdrawn, storedState } from "./x-part-withdraw.ts";
 import { redigestReads, redigestWrites } from "./x-redigest.ts";
@@ -84,7 +84,9 @@ async function attempted(
     revision: item.revision,
     writes: [
       ...drop.writes,
-      ...(redigest === null ? commentPartWrites(db, eq(items.id, itemId), kept) : []),
+      ...(redigest === null
+        ? replyCopyWrites(db, itemId, { gone: replyIds, keptBodies: kept }, now)
+        : []),
     ],
     redigest,
     counted: { removed: db.$count(threadComments, rows), refreshed: 0 },

@@ -1,4 +1,4 @@
-import { and, eq, or, sql } from "drizzle-orm";
+import { and, eq, inArray, not, or, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { AiRefusal } from "../contract/ai-contract.ts";
@@ -8,6 +8,7 @@ import {
   OPEN,
   REPORTED,
   RUNNING,
+  UNANSWERED,
   mayComplete,
   mayExpire,
   mayFail,
@@ -15,7 +16,7 @@ import {
 import type { Database } from "./database.ts";
 import { holdsNoRow } from "./guards.ts";
 import { heldBatch } from "./restore-hold.ts";
-import { aiTasks, digests } from "./schema.ts";
+import { aiTasks, digests, items } from "./schema.ts";
 
 export type TaskPurpose =
   | { readonly purpose: "work" | "verify"; readonly release: null }
@@ -142,4 +143,28 @@ export function sentTextCleared(db: Database, itemId: number) {
       })
       .where(holdsEntry(aiTasks.context, kept)),
   ] as const;
+}
+
+export function sentRepliesCleared(db: Database, itemId: number, replyIds: ReadonlyArray<string>) {
+  const digested = db
+    .select({ id: digests.taskId })
+    .from(digests)
+    .where(eq(digests.itemId, itemId));
+  const generation = db
+    .select({ generation: items.generation })
+    .from(items)
+    .where(eq(items.id, itemId));
+  const sent = sql`exists (select 1 from json_each(${JSON.stringify(replyIds)}) as gone where instr(${aiTasks.inputs}, '"id":' || json_quote(gone.value)) > 0)`;
+  const stillUsable = sql`(${UNANSWERED} and ${aiTasks.inputRevision} = ${generation} and not ${sent})`;
+
+  return db
+    .update(aiTasks)
+    .set({ inputs: "" })
+    .where(
+      and(
+        eq(aiTasks.kind, "digest"),
+        or(eq(aiTasks.itemId, itemId), inArray(aiTasks.id, digested)),
+        not(stillUsable),
+      ),
+    );
 }
