@@ -9,6 +9,7 @@ import {
   NOT_SENT,
   REPORTED,
   RUNNING,
+  TEXT_DROPPED,
   UNSENT,
   openTask,
   resendDue,
@@ -82,7 +83,12 @@ export function answeredWrites(
   return [
     db
       .update(aiTasks)
-      .set({ state: task.jobId === null ? "done" : "running", result: resultText, answeredAt: now })
+      .set({
+        ...TEXT_DROPPED,
+        state: task.jobId === null ? "done" : "running",
+        result: resultText,
+        answeredAt: now,
+      })
       .where(openTask(task.id)),
     ...jobDue(db, task, now),
   ];
@@ -97,6 +103,7 @@ export function reportedWrites(
     db
       .update(aiTasks)
       .set({
+        ...TEXT_DROPPED,
         state: task.jobId === null ? "failed" : "reported",
         result: null,
         refusal: BOT_ERROR,
@@ -115,7 +122,7 @@ export async function chargedReport(
   await guardedBatch(db, holding(job), [
     db
       .update(aiTasks)
-      .set({ state: "failed" })
+      .set({ ...TEXT_DROPPED, state: "failed" })
       .where(and(eq(aiTasks.id, taskId), REPORTED)),
   ]);
 }
@@ -135,7 +142,7 @@ export async function timedOutTask(
     [
       db
         .update(aiTasks)
-        .set({ state: "failed", result: null, refusal: "timeout", status: null })
+        .set({ ...TEXT_DROPPED, state: "failed", result: null, refusal: "timeout", status: null })
         .where(expired),
     ],
   );
@@ -148,7 +155,13 @@ export async function timedOutTask(
 function abandoned(db: Database, ...unless: ReadonlyArray<SQL>) {
   return db
     .update(aiTasks)
-    .set({ state: "failed", result: null, refusal: ABANDONED_REFUSAL, status: null })
+    .set({
+      ...TEXT_DROPPED,
+      state: "failed",
+      result: null,
+      refusal: ABANDONED_REFUSAL,
+      status: null,
+    })
     .where(and(eq(aiTasks.executor, GROK_BOT_EXECUTOR), RUNNING, ...unless));
 }
 
@@ -170,7 +183,7 @@ export async function rejectedAnswer(db: Database, taskId: number): Promise<void
 export function answeredTask(db: Database, taskId: number, now: number) {
   return db
     .update(aiTasks)
-    .set({ answeredAt: now })
+    .set({ ...TEXT_DROPPED, answeredAt: now })
     .where(and(eq(aiTasks.id, taskId), RUNNING));
 }
 

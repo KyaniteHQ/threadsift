@@ -35,6 +35,10 @@ function failedWhen(
     )})) and (${interrupted(get, kinds)}) then ${written} else ${get(column)} end`;
 }
 
+export const AI_TASK_REWRITES = {
+  inputs: () => sql`''`,
+} satisfies Readonly<Record<string, Rewrite>>;
+
 export const ITEM_REWRITES = {
   reason: failedWhen("reason", INTAKE_JOB_KINDS, "gave-up"),
   digest_marker: failedWhen("digest_marker", ["digest"], "interrupted", ["key-refused"]),

@@ -1,18 +1,21 @@
-import { and, eq, inArray, not, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, not, or, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
-import type { AiRefusal } from "../contract/ai-contract.ts";
+import type { AiConnection, AiRefusal } from "../contract/ai-contract.ts";
 import type { Provider } from "../contract/provider-families.ts";
 import {
   ANSWERED,
+  LEFTOVER_TEXT,
   OPEN,
   REPORTED,
   RUNNING,
+  TEXT_DROPPED,
   UNANSWERED,
   mayComplete,
   mayExpire,
   mayFail,
 } from "./ai-task-state.ts";
+import type { GROK_BOT_EXECUTOR } from "./ai-task-state.ts";
 import type { Database } from "./database.ts";
 import { holdsNoRow } from "./guards.ts";
 import { heldBatch } from "./restore-hold.ts";
@@ -26,20 +29,23 @@ export const WORK = { purpose: "work", release: null } as const satisfies TaskPu
 
 export const VERIFICATION = { purpose: "verify", release: null } as const satisfies TaskPurpose;
 
-type NewTask = TaskPurpose & {
-  readonly kind: string;
-  readonly inputs: string;
-  readonly inputRevision: number;
-  readonly attempts: number;
-  readonly deadline: number;
-  readonly executor: string;
-  readonly provider: Provider | null;
-  readonly model: string | null;
-  readonly itemId: number | null;
-  readonly jobId: number | null;
-  readonly callbackHash: string | null;
-  readonly context: string | null;
-};
+type TextHolder =
+  | { readonly executor: typeof GROK_BOT_EXECUTOR; readonly inputs: string }
+  | ({ readonly executor: AiConnection["kind"] } & typeof TEXT_DROPPED);
+
+type NewTask = TaskPurpose &
+  TextHolder & {
+    readonly kind: string;
+    readonly inputRevision: number;
+    readonly attempts: number;
+    readonly deadline: number;
+    readonly provider: Provider | null;
+    readonly model: string | null;
+    readonly itemId: number | null;
+    readonly jobId: number | null;
+    readonly callbackHash: string | null;
+    readonly context: string | null;
+  };
 
 export async function insertTask(
   db: Database,
@@ -64,7 +70,13 @@ interface CompletedTask<Result> {
 export function completedAiTask<Result>(db: Database, task: Readonly<CompletedTask<Result>>) {
   return db
     .update(aiTasks)
-    .set({ state: "done", result: JSON.stringify(task.result), refusal: null, status: null })
+    .set({
+      ...TEXT_DROPPED,
+      state: "done",
+      result: JSON.stringify(task.result),
+      refusal: null,
+      status: null,
+    })
     .where(and(eq(aiTasks.id, task.taskId), RUNNING, mayComplete()));
 }
 
@@ -72,6 +84,7 @@ type Failure = Readonly<{ reason: AiRefusal | "stale" | "lease-lost"; status: nu
 
 function failingAiTask(db: Database, failure: Failure) {
   return db.update(aiTasks).set({
+    ...TEXT_DROPPED,
     state: "failed",
     result: null,
     refusal: sql`case when ${REPORTED} then ${aiTasks.refusal} else ${failure.reason} end`,
@@ -107,6 +120,17 @@ export function supersededTasks(db: Database, tasks: Readonly<SQLWrapper>) {
 
 export function expireAiTasks(db: Database, now: number) {
   return failingAiTask(db, { reason: "timeout", status: null }).where(and(OPEN, mayExpire(now)));
+}
+
+export function leftoverTextsCleared(db: Database, limit: number) {
+  const leftover = db
+    .select({ id: aiTasks.id })
+    .from(aiTasks)
+    .where(LEFTOVER_TEXT)
+    .orderBy(asc(aiTasks.id))
+    .limit(limit);
+
+  return db.update(aiTasks).set(TEXT_DROPPED).where(inArray(aiTasks.id, leftover));
 }
 
 export function deletedUndigestedTasks(db: Database, scope: Readonly<SQLWrapper>) {
@@ -159,7 +183,7 @@ export function sentRepliesCleared(db: Database, itemId: number, replyIds: Reado
 
   return db
     .update(aiTasks)
-    .set({ inputs: "" })
+    .set(TEXT_DROPPED)
     .where(
       and(
         eq(aiTasks.kind, "digest"),

@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import type { TestContext } from "node:test";
 
 import { applyBotResult, openJobOf, sentTask } from "./bot-kinds-fixtures.ts";
+import { sentInputOf } from "./bot-sent-texts.ts";
 import { botInstance } from "./bot-task-fixtures.ts";
 import {
   checksOf,
@@ -11,7 +12,7 @@ import {
   pasteItems,
   proposeDisagreement,
   replaceDigest,
-  sentOf,
+  sentTopicsOf,
   taskState,
   tokenOf,
 } from "./disagreement-fixtures.ts";
@@ -42,7 +43,7 @@ describe("a disagreement answer", () => {
     );
 
     assert.deepEqual(
-      sentOf(instance)[0]?.topics.map(({ name }) => name),
+      sentTopicsOf(sentInputOf(instance, sent.id)).topics.map(({ name }) => name),
       ["Other", "Reading"],
     );
 

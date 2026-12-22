@@ -11,11 +11,13 @@ import {
 } from "./disagreement-fixtures.ts";
 import { acceptStatus, pinRows, replaceDigestToken } from "./disagreement-pin-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { saveProvider } from "./library-fixtures.ts";
 import { readPage } from "./lost-highlight-fixtures.ts";
+import { saveRecordingProvider } from "./sent-prompts.ts";
+import type { PromptRecorder } from "./sent-prompts.ts";
 
 describe("the weekly disagreement check treats a pair with a current Pin as decided", () => {
   let instance: Instance;
+  let provider: PromptRecorder;
   let duplicate: number;
   let rejected: number;
   let staleRow: number;
@@ -36,10 +38,16 @@ describe("the weekly disagreement check treats a pair with a current Pin as deci
     staleRow = proposeDisagreement(instance, [5, 6]);
     await acceptStatus(instance, proposeDisagreement(instance, [7, 8]));
     replaceDigestToken(instance, 7, 901);
-    await saveProvider(instance);
+    provider = await saveRecordingProvider(instance);
   });
 
-  after(() => instance.close());
+  after(async () => {
+    try {
+      await instance.close();
+    } finally {
+      await provider.stop();
+    }
+  });
 
   it("hides an open row whose pair has a current Pin, and lists a row whose Pin is stale", async () => {
     assert.deepEqual(
@@ -65,7 +73,7 @@ describe("the weekly disagreement check treats a pair with a current Pin as deci
   });
 
   it("sends the pinned pair in decided and leaves out a pair whose Pin is stale and has no row", () => {
-    const [sent] = sentOf(instance).slice(-1);
+    const [sent] = sentOf(provider).slice(-1);
 
     assert.equal(
       sent?.decided.some(([low, high]) => low === 1 && high === 2),

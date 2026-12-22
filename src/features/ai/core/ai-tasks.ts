@@ -12,6 +12,7 @@ import { within } from "../../../core/contract/deadline.ts";
 import type { Provider } from "../../../core/contract/provider-families.ts";
 import { CURRENT_REVISION } from "../../../core/kernel/ai-settings-revision.ts";
 import { VERIFICATION, WORK, failedAiTask, insertTask } from "../../../core/kernel/ai-task-rows.ts";
+import { TEXT_DROPPED } from "../../../core/kernel/ai-task-state.ts";
 import { bestEffort, logFailure } from "../../../core/kernel/failure-log.ts";
 import { guardHolds } from "../../../core/kernel/guards.ts";
 import { holding } from "../../../core/kernel/job-rows.ts";
@@ -42,7 +43,7 @@ interface TaskOwner {
 }
 
 interface TaskOrigin {
-  readonly executor: string;
+  readonly executor: AiConnection["kind"];
   readonly provider: Provider | null;
   readonly model: string | null;
 }
@@ -66,7 +67,6 @@ function executionConfig({ ai }: AiPorts, config: SavedConfig) {
 function startTask(
   ports: AiPorts,
   kind: string,
-  text: string,
   input: Readonly<{ inputRevision: number; attempts: number }>,
   origin: Readonly<TaskOrigin>,
   {
@@ -85,7 +85,7 @@ function startTask(
     ports.db,
     {
       kind,
-      inputs: text,
+      ...TEXT_DROPPED,
       inputRevision: input.inputRevision,
       attempts: input.attempts,
       deadline: Date.now() + AI_DEADLINE_MS,
@@ -170,7 +170,7 @@ export async function runAiTask<Result>(
   const text = definition.prepareInput(input.text);
 
   const origin = config === null ? unavailableOriginOf(ai.config) : originOf(config);
-  const task = await startTask(ports, definition.kind, text, input, origin, {
+  const task = await startTask(ports, definition.kind, input, origin, {
     itemId: owner?.job.itemId ?? null,
     jobId: owner?.job.id ?? null,
     holds: modelTaskHolds(owner),

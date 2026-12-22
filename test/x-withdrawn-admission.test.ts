@@ -1,11 +1,15 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import type { TestContext } from "node:test";
 
 import { executeClaimed } from "../src/core/compose/jobs.ts";
-import { botInstance, openJobOfKind, selectGrokBot } from "./bot-task-fixtures.ts";
-import { Instance, SECRET_KEY } from "./instance.ts";
-import { inOrder, paste, saveProvider, until } from "./library-fixtures.ts";
+import { openJobOfKind } from "./bot-task-fixtures.ts";
+import type { BotJobKind } from "./bot-task-fixtures.ts";
+import type { Instance } from "./instance.ts";
+import { inOrder, paste, until } from "./library-fixtures.ts";
 import { beforeTaskInsert } from "./task-insert-race.ts";
+import { TASK_PROVIDERS, holdsAny } from "./task-providers.ts";
+import type { Received } from "./task-providers.ts";
 import { appliedUnderLease } from "./x-lease-apply.ts";
 import { DIGEST, xClient } from "./x-thread-client.ts";
 import { SQLITE_FACT, reply, thread } from "./x-thread-fixtures.ts";
@@ -20,17 +24,14 @@ const REPLIED = "1000000000000000814";
 const DROPPED = "1000000000000000815";
 const DROPPED_WORDS = "zanzibar quokka marmalade ledger";
 
-const SENT_TEXT = [DIGEST.title, ...DIGEST.summary.split("\n"), ...DIGEST.keyPoints];
+const digestFor = (status: string) => ({
+  ...DIGEST,
+  title: `Removed title ${status}`,
+  summary: `Removed Summary ${status}`,
+  keyPoints: [`Removed point ${status}`],
+});
 
-const HOLDS_SENT_TEXT = SENT_TEXT.map(() => "instr(inputs, ?) > 0").join(" or ");
-
-async function unsetInstance(): Promise<Instance> {
-  const instance = await Instance.start({ secretKey: SECRET_KEY });
-
-  await instance.setUp();
-
-  return instance;
-}
+const textsOf = (status: string) => [`title ${status}`, `Summary ${status}`, `point ${status}`];
 
 const quiet = (instance: Instance) =>
   until(
@@ -44,14 +45,45 @@ const quiet = (instance: Instance) =>
     (open) => open === 0,
   );
 
-const PROVIDERS = [
-  ["a model Provider", unsetInstance, saveProvider],
-  ["the Grok Bot", botInstance, selectGrokBot],
-] as const;
+interface Race {
+  readonly kind: BotJobKind;
+  readonly itemId: number;
+  readonly gone: ReadonlyArray<string>;
+  readonly words: ReadonlyArray<string>;
+}
+
+async function raced(
+  t: TestContext,
+  { instance, received }: Readonly<{ instance: Instance; received: Received }>,
+  { kind, itemId, gone, words }: Race,
+) {
+  await quiet(instance);
+
+  const job = await openJobOfKind(instance, { kind, itemId });
+  const sentBefore = received().length;
+  const { admitted } = await beforeTaskInsert(t, instance, {
+    write: async () => {
+      const applied = await appliedUnderLease(
+        instance,
+        gone.map((id) => ({ id, action: "delete" })),
+        Date.now(),
+      );
+
+      assert.equal(applied.kind, "applied");
+    },
+    run: () => executeClaimed(instance.core, job),
+  });
+
+  await quiet(instance);
+  return { admitted, sent: holdsAny(received().slice(sentBefore), words) };
+}
+
+const STARTED = { admitted: true, sent: true };
+const REFUSED = { admitted: false, sent: false };
 
 describe("an AI task whose inputs were read before the Daily check removed an Item's X post, and that would start after it", () => {
-  PROVIDERS.forEach(([provider, started, chosen]) => {
-    it(`is not started on ${provider}: no Topic overview, Related pick or weekly disagreement check stores the removed title, Summary or Key points`, async (t) => {
+  TASK_PROVIDERS.forEach(([provider, started, chosen]) => {
+    it(`is not started on ${provider}: no Topic overview, Related pick or weekly disagreement check is sent the removed title, Summary or Key points`, async (t) => {
       const instance = await started();
 
       t.after(() => instance.close());
@@ -60,7 +92,7 @@ describe("an AI task whose inputs were read before the Daily check removed an It
         const { id } = await xClient(instance).saved({
           url: `https://x.com/someone/status/${status}`,
           content: JSON.stringify(thread([], { id: status, text: "The post's own words." })),
-          digest: { ...DIGEST, keptComments: [] },
+          digest: { ...digestFor(status), keptComments: [] },
         });
 
         await instance.settledItem(id);
@@ -72,35 +104,20 @@ describe("an AI task whose inputs were read before the Daily check removed an It
         tags: DIGEST.tags,
       });
 
-      await chosen(instance);
+      const received = await chosen(instance, t);
 
       await inOrder(RACES, async ([kind, status]) => {
-        await quiet(instance);
+        const race = { kind, itemId: other, words: textsOf(status) };
 
-        const job = await openJobOfKind(instance, { kind, itemId: other });
-
-        await beforeTaskInsert(t, instance, {
-          write: () => appliedUnderLease(instance, [{ id: status, action: "delete" }], Date.now()),
-          run: () => executeClaimed(instance.core, job),
-        });
+        assert.deepEqual(await raced(t, { instance, received }, { ...race, gone: [] }), STARTED);
+        assert.deepEqual(
+          await raced(t, { instance, received }, { ...race, gone: [status] }),
+          REFUSED,
+        );
       });
-      await quiet(instance);
-
-      assert.deepEqual(
-        RACES.map(([kind]) => [
-          kind,
-          instance.database.rowCount(
-            "ai_tasks",
-            `kind = ? and (${HOLDS_SENT_TEXT})`,
-            kind,
-            ...SENT_TEXT,
-          ),
-        ]),
-        RACES.map(([kind]) => [kind, 0]),
-      );
     });
 
-    it(`is not started on ${provider}: no Digest stores the words of a reply that the Daily check drops`, async (t) => {
+    it(`is not started on ${provider}: no Digest is sent the words of a reply that the Daily check drops`, async (t) => {
       const instance = await started();
 
       t.after(() => instance.close());
@@ -115,21 +132,16 @@ describe("an AI task whose inputs were read before the Daily check removed an It
       });
 
       await instance.settledItem(id);
-      await chosen(instance);
-      await quiet(instance);
 
-      const job = await openJobOfKind(instance, { kind: "digest", itemId: id });
+      const received = await chosen(instance, t);
+      const race = { kind: "digest", itemId: id, words: [DROPPED_WORDS] } as const;
 
-      await beforeTaskInsert(t, instance, {
-        write: () => appliedUnderLease(instance, [{ id: DROPPED, action: "delete" }], Date.now()),
-        run: () => executeClaimed(instance.core, job),
-      });
-
-      assert.equal(instance.database.rowCount("thread_comments", "id = ?", DROPPED), 0);
-      assert.equal(
-        instance.database.rowCount("ai_tasks", "instr(inputs, ?) > 0", DROPPED_WORDS),
-        0,
+      assert.deepEqual(await raced(t, { instance, received }, { ...race, gone: [] }), STARTED);
+      assert.deepEqual(
+        await raced(t, { instance, received }, { ...race, gone: [DROPPED] }),
+        REFUSED,
       );
+      assert.equal(instance.database.rowCount("thread_comments", "id = ?", DROPPED), 0);
     });
   });
 });

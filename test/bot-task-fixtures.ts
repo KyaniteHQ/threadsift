@@ -7,6 +7,7 @@ import { bestEffort } from "../src/core/kernel/failure-log.ts";
 import type { ClaimOf, ClaimedRow } from "../src/core/kernel/job-outcome.ts";
 import type { JobRow } from "../src/core/kernel/schema.ts";
 import { newCallbackCredential } from "../src/features/ai/core/callback-credential.ts";
+import { keepSentTexts } from "./bot-sent-texts.ts";
 import { KEY, PATH } from "./grok-bot-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import type { Answer, Json } from "./instance.ts";
@@ -23,6 +24,8 @@ export interface BotLibrary {
 }
 
 export async function saveBot(instance: Instance): Promise<void> {
+  keepSentTexts(instance);
+
   const saved = await instance.send("PUT", PATH, { webhookUrl: UNREACHABLE_ADDRESS, key: KEY });
 
   if (saved.status !== 200) throw new Error("the Grok Bot address was not saved");
@@ -114,7 +117,7 @@ export function acceptedByBot(instance: Instance, taskId: number) {
   const credential = newCallbackCredential(instance.core.crypto);
 
   instance.database.exec(
-    "update ai_tasks set state = 'running', refusal = null, status = null, sent_at = ?, callback_hash = ? where id = ?",
+    "update ai_tasks set state = 'running', refusal = null, status = null, inputs = (select text from sent_texts where task_id = ai_tasks.id), sent_at = ?, callback_hash = ? where id = ?",
     Date.now(),
     credential.hash,
     taskId,

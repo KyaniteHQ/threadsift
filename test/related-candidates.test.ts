@@ -5,10 +5,11 @@ import { z } from "zod";
 
 import { NoteResponseSchema } from "../src/core/contract/note-contract.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { REDDIT_THREAD, paste, pasteInOrder, saveProvider, until } from "./library-fixtures.ts";
+import { REDDIT_THREAD, paste, pasteInOrder, until } from "./library-fixtures.ts";
 import { keepPassage } from "./lost-highlight-fixtures.ts";
 import { pairsOf } from "./related-fixtures.ts";
-import { firstPickTask, pickTasks, sentInput } from "./related-pick-fixtures.ts";
+import { pickTasks, saveRecordingProvider, sentPick } from "./related-pick-tasks.ts";
+import type { PromptRecorder } from "./related-pick-tasks.ts";
 import { restoreLibrary } from "./restore-fixtures.ts";
 
 const TWELVE = "quasar lattice decoder notes alpha beta gamma delta epsilon zeta eta theta";
@@ -21,6 +22,7 @@ const FIRST_DIGEST_ID_FLOOR = 1_000_000;
 
 describe("the related pick sends the best-ranked candidates", () => {
   let instance: Instance;
+  let provider: PromptRecorder;
   let equal: Array<number>;
   let strong: number;
   let source: number;
@@ -72,7 +74,7 @@ describe("the related pick sends the best-ranked candidates", () => {
       ]),
     );
 
-    await saveProvider(instance);
+    provider = await saveRecordingProvider(instance);
 
     source = await paste(instance, "source", {
       title: SOURCE_TITLE,
@@ -92,11 +94,16 @@ describe("the related pick sends the best-ranked candidates", () => {
     );
   });
 
-  after(() => instance.close());
+  after(async () => {
+    try {
+      await instance.close();
+    } finally {
+      await provider.stop();
+    }
+  });
 
   it("sends at most 20 candidates, each digested Item once, skipping a matching restored Tag on an undigested Item, with ties in Item id order", async () => {
-    const task = await firstPickTask(instance, source);
-    const sent = sentInput(task.inputs);
+    const sent = await sentPick(provider, source);
     const ids = sent.candidates.map(({ id }) => id);
 
     assert.equal(sent.source.id, source);
@@ -133,6 +140,7 @@ describe("the related pick sends the best-ranked candidates", () => {
 
 describe("the related pick searches Tag words before title words across Topics", () => {
   let instance: Instance;
+  let provider: PromptRecorder;
   let inside: number;
   let tagged: number;
   let source: number;
@@ -191,7 +199,7 @@ describe("the related pick searches Tag words before title words across Topics",
 
     await keepPassage(instance, highlighted, "quasar sentence");
 
-    await saveProvider(instance);
+    provider = await saveRecordingProvider(instance);
 
     source = await paste(instance, "source", {
       title: SOURCE_TITLE,
@@ -201,10 +209,16 @@ describe("the related pick searches Tag words before title words across Topics",
     });
   });
 
-  after(() => instance.close());
+  after(async () => {
+    try {
+      await instance.close();
+    } finally {
+      await provider.stop();
+    }
+  });
 
   it("sends both matches and no Item that matches only through its fetched title, post text, comment, Highlight, Note or a word past the 12th", async () => {
-    const sent = sentInput((await firstPickTask(instance, source)).inputs);
+    const sent = await sentPick(provider, source);
 
     assert.deepEqual(new Set(sent.candidates.map(({ id }) => id)), new Set([inside, tagged]));
   });

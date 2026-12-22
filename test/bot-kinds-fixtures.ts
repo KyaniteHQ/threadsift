@@ -16,6 +16,8 @@ import { jobRow, taskRow, taskRows } from "./bot-task-rows.ts";
 import type { Instance, Json } from "./instance.ts";
 import { requeued } from "./job-fixtures.ts";
 
+export { sentInputOf } from "./bot-sent-texts.ts";
+
 export { botInstance, selectGrokBot } from "./bot-task-fixtures.ts";
 
 export { jobRow, taskRow };

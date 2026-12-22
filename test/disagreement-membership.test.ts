@@ -3,7 +3,8 @@ import { after, before, describe, it } from "node:test";
 
 import { runWeek, seedDigested, seedTopics, sentOf, tasksOf } from "./disagreement-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { saveProvider } from "./library-fixtures.ts";
+import { saveRecordingProvider } from "./sent-prompts.ts";
+import type { PromptRecorder } from "./sent-prompts.ts";
 import { jobsOf, claims } from "./weekly-claim-fixtures.ts";
 
 const span = (from: number, count: number): ReadonlyArray<number> =>
@@ -14,9 +15,10 @@ const textOf = (ids: ReadonlyArray<number>): string =>
 
 describe("a Topic is read again only when the exact list of its newest 12 Items and their Digests changes", () => {
   let instance: Instance;
+  let provider: PromptRecorder;
 
   const sentTopics = (): ReadonlyArray<string> =>
-    sentOf(instance).flatMap(({ topics }) => topics.map(({ name }) => name));
+    sentOf(provider).flatMap(({ topics }) => topics.map(({ name }) => name));
 
   const store = (topic: number, ids: ReadonlyArray<number>): void => {
     instance.database.exec(
@@ -43,10 +45,16 @@ describe("a Topic is read again only when the exact list of its newest 12 Items 
     instance.database.exec(
       "insert into topic_checks (topic_id, members, checked_at) values (4, '60:10,61:40', 1)",
     );
-    await saveProvider(instance);
+    provider = await saveRecordingProvider(instance);
   });
 
-  after(() => instance.close());
+  after(async () => {
+    try {
+      await instance.close();
+    } finally {
+      await provider.stop();
+    }
+  });
 
   it("builds in SQL the text a Topic of 2, 12 and 13 Items would store, so no stored Topic is read", async () => {
     await runWeek(instance);
@@ -88,7 +96,7 @@ describe("a Topic is read again only when the exact list of its newest 12 Items 
     await runWeek(instance);
 
     assert.deepEqual(
-      sentOf(instance)
+      sentOf(provider)
         .at(-1)
         ?.topics.map(({ name }) => name),
       ["Thirteen", "Merged"],

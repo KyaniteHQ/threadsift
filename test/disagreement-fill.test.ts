@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 
-import { runWeek, seedDigested, seedTopics, sentOf, tasksOf } from "./disagreement-fixtures.ts";
+import { promptsOf, runWeek, seedDigested, seedTopics, sentOf } from "./disagreement-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { saveProvider } from "./library-fixtures.ts";
+import { saveRecordingProvider } from "./sent-prompts.ts";
+import type { PromptRecorder } from "./sent-prompts.ts";
 
 const CAP = 14_000;
 
@@ -11,6 +12,7 @@ const LONG = "x".repeat(1200);
 
 describe("one weekly call holds at most 14,000 bytes of Topics", () => {
   let instance: Instance;
+  let provider: PromptRecorder;
 
   before(async () => {
     instance = await Instance.start({ secretKey: SECRET_KEY });
@@ -28,15 +30,21 @@ describe("one weekly call holds at most 14,000 bytes of Topics", () => {
       { id: 3, topic: 3, savedAt: 50, summary: "Short." },
       { id: 4, topic: 3, savedAt: 51, summary: "Short." },
     ]);
-    await saveProvider(instance);
+    provider = await saveRecordingProvider(instance);
     await runWeek(instance);
   });
 
-  after(() => instance.close());
+  after(async () => {
+    try {
+      await instance.close();
+    } finally {
+      await provider.stop();
+    }
+  });
 
   it("drops the oldest Items of a Topic that does not fit, keeps the newest, and stays within the cap with no room for one more Item", () => {
-    const [sent] = sentOf(instance);
-    const [task] = tasksOf(instance);
+    const [sent] = sentOf(provider);
+    const [prompt = ""] = promptsOf(provider);
     const long = sent?.topics.find(({ name }) => name === "Long");
     const ids = long?.items.map(({ id }) => id) ?? [];
 
@@ -45,12 +53,12 @@ describe("one weekly call holds at most 14,000 bytes of Topics", () => {
       ids,
       Array.from({ length: ids.length }, (_, at) => 31 - at),
     );
-    assert.ok(Buffer.byteLength(task?.inputs ?? "") <= CAP);
-    assert.ok(Buffer.byteLength(task?.inputs ?? "") > CAP - 1400);
+    assert.ok(Buffer.byteLength(prompt) <= CAP);
+    assert.ok(Buffer.byteLength(prompt) > CAP - 1400);
   });
 
   it("skips a Topic that cannot fit 2 more Items, sends a later Topic that does fit, and keeps the Topics in newest-Digest order", () => {
-    const [sent] = sentOf(instance);
+    const [sent] = sentOf(provider);
 
     assert.deepEqual(
       sent?.topics.map(({ name }) => name),
@@ -61,6 +69,7 @@ describe("one weekly call holds at most 14,000 bytes of Topics", () => {
 
 describe("one weekly call counts the bytes of the text and not its characters", () => {
   let instance: Instance;
+  let provider: PromptRecorder;
 
   before(async () => {
     instance = await Instance.start({ secretKey: SECRET_KEY });
@@ -75,18 +84,24 @@ describe("one weekly call counts the bytes of the text and not its characters", 
         summary: "語".repeat(1000),
       })),
     );
-    await saveProvider(instance);
+    provider = await saveRecordingProvider(instance);
     await runWeek(instance);
   });
 
-  after(() => instance.close());
+  after(async () => {
+    try {
+      await instance.close();
+    } finally {
+      await provider.stop();
+    }
+  });
 
   it("keeps a Topic of 3-byte characters within 14,000 bytes", () => {
-    const [task] = tasksOf(instance);
-    const [sent] = sentOf(instance);
+    const [prompt = ""] = promptsOf(provider);
+    const [sent] = sentOf(provider);
 
-    assert.ok(Buffer.byteLength(task?.inputs ?? "") <= CAP);
-    assert.ok((task?.inputs ?? "").length < CAP);
+    assert.ok(Buffer.byteLength(prompt) <= CAP);
+    assert.ok(prompt.length < CAP);
     assert.deepEqual(
       sent?.topics[0]?.items.map(({ id }) => id),
       [6, 5, 4, 3],
@@ -98,6 +113,7 @@ describe("a Topic after many Topics that cannot fit is still sent", () => {
   const SKIPPED_TOPICS = 151;
 
   let instance: Instance;
+  let provider: PromptRecorder;
 
   before(async () => {
     instance = await Instance.start({ secretKey: SECRET_KEY });
@@ -116,15 +132,21 @@ describe("a Topic after many Topics that cannot fit is still sent", () => {
         { id: 11 + at * 2, topic: at + 2, savedAt: 1000 + at, summary: "x".repeat(7000) },
       ]).flat(),
     ]);
-    await saveProvider(instance);
+    provider = await saveRecordingProvider(instance);
     await runWeek(instance);
   });
 
-  after(() => instance.close());
+  after(async () => {
+    try {
+      await instance.close();
+    } finally {
+      await provider.stop();
+    }
+  });
 
   it("sends the Topic that fits after 151 Topics whose 2 Items each exceed the cap", () => {
     assert.deepEqual(
-      sentOf(instance).flatMap(({ topics }) => topics.map(({ name }) => name)),
+      sentOf(provider).flatMap(({ topics }) => topics.map(({ name }) => name)),
       ["Later"],
     );
   });
