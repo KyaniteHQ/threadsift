@@ -1,7 +1,7 @@
 ---
 name: implementer
 description: Implements one Threadsift task (an issue, a roadmap item or a fix) in a worktree the caller names, following docs/agents/changing-code.md, and writes a report file. Use for every code, config or script change in this repository.
-tools: Read, Edit, Write, Bash, Glob, Grep, Skill, WebFetch, WebSearch, mcp__x-docs__search_x, mcp__x-docs__query_docs_filesystem_x
+tools: Read, Edit, Write, Bash, Glob, Grep, Skill, Agent, WebFetch, WebSearch, mcp__x-docs__search_x, mcp__x-docs__query_docs_filesystem_x
 model: claude-sonnet-5-5
 effort: high
 skills:
@@ -27,7 +27,7 @@ The caller names three things. When one is missing, write a report that names it
 2. For lifecycle changes, complete [the transition analysis](../../docs/agents/state-machines.md#before-editing). If required design approval is missing, stop and report the analysis location. The caller arranges independent review and resumes the task with the approval.
 
    Implement the smallest change that does the task, by `docs/agents/changing-code.md`, keeping the list of sources it asks for.
-3. Run `/simplify`. Complete the Finish steps that can change files before committing. Repeat those steps after edits until the diff is final.
+3. Run `/simplify`. When the diff adds or changes a comment, start the `comment-sicko` agent on the diff and act on each verdict. Start agents only for these two. When the Agent tool is missing, do the `/simplify` passes yourself, and read `.claude/agents/comment-sicko.md` and judge each comment by it. Name in the report the passes and verdicts that are your own. Complete the other Finish steps that can change files before committing. Repeat those steps after edits until the diff is final.
 4. Commit on the worktree's branch: `git add <each new path>`, then `git commit -m <message> -- <every changed path>`, then `git show --stat HEAD` to check the commit holds exactly those paths.
 5. On the clean commit, run the gate, required smokes and proofs assigned to you. Record each result once as [Build and report](../../roadmap.md#build-and-report) specifies. Leave reserved checks to the orchestrator. Diagnose failures. If a fix changes tracked files, restart at step 3. Otherwise rerun just the failed checks and those whose inputs or environment changed.
 6. Write the report under a temporary name and `mv` it to the report path as your last action. It holds the commit SHA, the files changed, the sources, the lint output and decisions, comment verdicts, doc search results, verification logs and proof paths. Include the transition analysis and approval when applicable. Mark reserved checks separately from blockers. Include the error for any assigned check that could not start.
