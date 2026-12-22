@@ -1,11 +1,11 @@
 import { and, asc, eq } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
-import { digestOn } from "../../../core/kernel/digest-stored.ts";
+import { digestOn, ITEM_TAG_ORDER } from "../../../core/kernel/digest-stored.ts";
 import type { DigestRule } from "../../../core/kernel/digest-stored.ts";
 import { itemTitle } from "../../../core/kernel/item-title.ts";
 import { jobOpen } from "../../../core/kernel/job-tables.ts";
-import { digests, items, jobs, relatedItems } from "../../../core/kernel/schema.ts";
+import { digests, items, jobs, relatedItems, itemTags, tags } from "../../../core/kernel/schema.ts";
 
 export function digestRows(db: Database, itemId: number, rule: DigestRule) {
   return db
@@ -52,4 +52,13 @@ export async function relatedPickPending(
   ] as const);
 
   return item === undefined ? undefined : open.length > 0;
+}
+
+export function tagRows(db: Database, id: number) {
+  return db
+    .select({ name: tags.name })
+    .from(itemTags)
+    .innerJoin(tags, eq(tags.id, itemTags.tagId))
+    .where(eq(itemTags.itemId, id))
+    .orderBy(asc(ITEM_TAG_ORDER));
 }

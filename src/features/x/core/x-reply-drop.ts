@@ -1,6 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
+import { copiesOf, capturedFiles } from "../../../core/kernel/item-file-objects.ts";
 import { highlights, items, searchParts, threadComments } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
@@ -48,15 +49,9 @@ function dropWrites(
   };
 }
 
-async function attempted(
-  ports: Readonly<WithdrawPorts>,
-  itemId: number,
-  replyIds: ReadonlyArray<string>,
-  now: number,
-  holding: Readonly<TimedHolding>,
-): Promise<Withdrawn> {
-  const { db } = ports;
-  const [hold, [item], held, staying, stored, authors, posts, replies] = await db.batch([
+function replySnapshot(db: Database, itemId: number) {
+  return db.batch([
+    copiesOf(db, itemId),
     ...storedState(db, itemId),
     ...redigestReads(db, itemId),
     db
@@ -66,6 +61,18 @@ async function attempted(
       .orderBy(threadComments.position),
     ...authorReads(db, itemId),
   ] as const);
+}
+
+async function attempted(
+  ports: Readonly<WithdrawPorts>,
+  itemId: number,
+  replyIds: ReadonlyArray<string>,
+  now: number,
+  holding: Readonly<TimedHolding>,
+): Promise<Withdrawn> {
+  const { db } = ports;
+  const [copies, hold, [item], held, staying, stored, authors, posts, replies] =
+    await replySnapshot(db, itemId);
   if (hold.length > 0) return "held";
   const gone = new Set(replyIds);
   const dropped = stored.filter(({ id }) => gone.has(id));
@@ -93,7 +100,9 @@ async function attempted(
   };
   const withdrawn = await partWithdrawn(ports, itemId, part, { now, holding });
 
-  if (withdrawn === "withdrawn") await deletedFilesQuietly(ports, itemId, drop.keys);
+  if (withdrawn === "withdrawn") {
+    await deletedFilesQuietly(ports, itemId, capturedFiles(drop.keys, copies));
+  }
 
   return withdrawn;
 }

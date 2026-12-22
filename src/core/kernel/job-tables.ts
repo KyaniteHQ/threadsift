@@ -125,6 +125,8 @@ export const fileCleaning = sqliteTable(
   {
     id: integer("id").primaryKey(),
     cursor: text("cursor"),
+    objectCursor: text("object_cursor"),
+    mappingCursor: text("mapping_cursor"),
   },
   (table) => [check("file_cleaning_is_one_row", sql`${table.id} = 1`)],
 );

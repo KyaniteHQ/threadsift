@@ -1,6 +1,3 @@
-import { z } from "zod";
-
-import { RUNNING_RESTORE_PHASES } from "../../../core/contract/restore-contract.ts";
 import type { JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import type { RestoreRow } from "../../../core/kernel/schema.ts";
 import type { ZipSource } from "../../export/core/zip-read.ts";
@@ -12,10 +9,9 @@ import { tablesUnit } from "./restore-records.ts";
 import { searchUnit } from "./restore-search.ts";
 import { finishedSingletons } from "./restore-singletons.ts";
 import type { Release } from "./restore-source.ts";
+import { copyPhase } from "./restore-state.ts";
 import { undoUnit } from "./restore-undo.ts";
 import type { UnitFence } from "./restore-unit.ts";
-
-const RunningPhaseSchema = z.enum(RUNNING_RESTORE_PHASES);
 
 async function afterRelease(
   ports: JobPorts,
@@ -34,7 +30,7 @@ export function phaseUnit(
   source: Readonly<ZipSource>,
   fence: UnitFence,
 ): Promise<JobOutcome> {
-  const phase = RunningPhaseSchema.parse(run.phase);
+  const phase = run.phase === "undoing" ? "undoing" : copyPhase(run.phase, run.generationFiles);
 
   switch (phase) {
     case "check":

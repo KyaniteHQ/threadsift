@@ -122,14 +122,14 @@ export async function withdrawnPost(
 
   if (written === "held") return "held";
 
-  const [texts, images, ...rest] = written;
+  const [copies, texts, images, ...rest] = written;
   const results = rest.slice(guards.length);
 
   await enqueueRows(ports, [
     ...departedJobRows(results, departure),
     ...openedRows(results, writes.length - 1, refetch.length === 0 ? 0 : 1),
   ]);
-  await deletedFilesQuietly(ports, itemId, keysRead(texts, images));
+  await deletedFilesQuietly(ports, itemId, keysRead(copies, texts, images));
 
   return "withdrawn";
 }

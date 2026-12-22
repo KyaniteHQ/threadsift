@@ -29,11 +29,14 @@ interface PlannedRead {
   readonly item: NotedItem;
   readonly keptNodes: () => ReadonlyArray<CommentNode>;
   readonly postTextKey: string | null;
-  readonly storedFiles: ReadonlyArray<Readonly<{ key: string | null; size: number | null }>>;
+  readonly storedFiles: ReadonlyArray<
+    Readonly<{ key: string | null; location: string | null; size: number | null }>
+  >;
 }
 
 export interface StoredFile {
   readonly key: string;
+  readonly location: string | null;
   readonly size: number;
 }
 
@@ -97,8 +100,8 @@ export function itemFilePlan({
     return { kind: "missing", key: textKey };
   }
 
-  const listed = storedFiles.flatMap(({ key, size }) =>
-    key === null || size === null ? [] : [{ key, size }],
+  const listed = storedFiles.flatMap(({ key, location, size }) =>
+    key === null || size === null ? [] : [{ key, location, size }],
   );
   const stored = listed.filter(({ key }) => !unstorable(key, "image"));
   const foreign = stored.find(({ key }) => !ownedBy(id, key));

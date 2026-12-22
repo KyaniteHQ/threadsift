@@ -3,6 +3,7 @@ import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
 import { fileRouteOf } from "../../../core/contract/file-keys.ts";
 import { readerUrl } from "../../../core/contract/reader-url.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { resolvedFile } from "../../../core/kernel/item-file-objects.ts";
 import { items, media } from "../../../core/kernel/schema.ts";
 
 const FIRST_STORED = sql`from ${media} where ${media.itemId} = ${items.id} and ${media.role} = 'photo' and ${media.outcome} = 'stored' order by ${media.position} limit 1`;
@@ -45,4 +46,16 @@ export function sizedImagesOf(rows: ReadonlyArray<SizedRow>) {
       ? []
       : [{ url: fileRouteOf(key), width, height, sourceUrl: readerUrl(sourceUrl) }],
   );
+}
+
+export function storedFileRows(db: Database, itemId: number) {
+  return db
+    .select({
+      key: media.fileKey,
+      location: resolvedFile(media.fileKey).as("location"),
+      size: media.size,
+    })
+    .from(media)
+    .where(and(eq(media.itemId, itemId), eq(media.outcome, "stored"), isNotNull(media.fileKey)))
+    .orderBy(asc(media.position));
 }

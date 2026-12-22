@@ -1,22 +1,32 @@
-import { and, eq, inArray, lt, or } from "drizzle-orm";
+import { and, eq, inArray, lt, or, sql } from "drizzle-orm";
 
 import {
   RESTORE_FILES_ROOT,
+  finalKeyOf,
   ownerIdOf,
   restoreFilesPrefix,
 } from "../../../core/contract/file-keys.ts";
 import { RESTORE_PARTS_KEEP_MS } from "../../../core/contract/restore-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
-import { deleteMatching, removeUnder } from "../../../core/kernel/file-pages.ts";
+import { deleteMatching } from "../../../core/kernel/file-pages.ts";
 import type { FileStore } from "../../../core/kernel/file-store.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { restoreRuns } from "../../../core/kernel/schema.ts";
+import type { RestoreRow } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
+import { selectedParts } from "./restore-manifest.ts";
 import { KEPT_FOR_RESUME } from "./restore-state.ts";
 
-export function removeParts(files: FileStore, id: number) {
-  return removeUnder(files, restoreFilesPrefix(id));
+export async function removeParts(files: FileStore, run: Readonly<RestoreRow>) {
+  if (run.partManifest !== null) {
+    await files.delete(Array.from(selectedParts(run).values()));
+    return;
+  }
+
+  await deleteMatching(files, restoreFilesPrefix(run.id), (keys) =>
+    Promise.resolve(keys.filter((key) => /\/part-[1-9][0-9]*$/u.test(key))),
+  );
 }
 
 type PartPorts = Pick<JobPorts, "db" | "files">;
@@ -38,7 +48,7 @@ async function endAbandonedUploads({ db }: Pick<PartPorts, "db">): Promise<void>
 async function holdingParts(
   db: Database,
   keys: ReadonlyArray<string>,
-): Promise<ReadonlySet<number>> {
+): Promise<ReadonlyMap<number, ReadonlySet<string> | null>> {
   const owners = [
     ...new Set(
       keys.flatMap((key) => {
@@ -50,16 +60,24 @@ async function holdingParts(
   ];
 
   const holding = await db
-    .select({ id: restoreRuns.id })
+    .select()
     .from(restoreRuns)
     .where(
       and(
         among(restoreRuns.id, owners),
-        or(inArray(restoreRuns.state, ["uploading", "running"]), KEPT_FOR_RESUME),
+        or(
+          inArray(restoreRuns.state, ["uploading", "running"]),
+          and(eq(restoreRuns.state, "paused"), eq(restoreRuns.partsReleased, false)),
+        ),
       ),
     );
 
-  return new Set(holding.map(({ id }) => id));
+  return new Map(
+    holding.map((run) => [
+      run.id,
+      run.state === "uploading" ? null : new Set(selectedParts(run).values()),
+    ]),
+  );
 }
 
 async function strayParts(
@@ -71,12 +89,24 @@ async function strayParts(
   return keys.filter((key) => {
     const id = ownerIdOf(key, "restores");
 
-    return id === null || !holding.has(id);
+    const kept = id === null ? undefined : holding.get(id);
+
+    return kept === undefined || (kept !== null && finalKeyOf(key) === key && !kept.has(key));
   });
 }
 
 export async function cleanRestoreParts(ports: Readonly<PartPorts>): Promise<void> {
   await endAbandonedUploads(ports);
+  await ports.db
+    .update(restoreRuns)
+    .set({ partsReleased: true })
+    .where(
+      and(
+        eq(restoreRuns.state, "paused"),
+        eq(restoreRuns.partsReleased, false),
+        sql`not (${KEPT_FOR_RESUME})`,
+      ),
+    );
 
   const removed = await deleteMatching(ports.files, RESTORE_FILES_ROOT, (keys) =>
     strayParts(ports.db, keys),

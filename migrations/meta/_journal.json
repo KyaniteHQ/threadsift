@@ -190,6 +190,13 @@
       "when": 1797708618170,
       "tag": "0026_vault_lease_claim",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "6",
+      "when": 1797937570762,
+      "tag": "0027_restored_file_objects",
+      "breakpoints": true
     }
   ]
 }

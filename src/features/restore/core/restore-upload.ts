@@ -1,13 +1,15 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
 import { restorePartKey } from "../../../core/contract/file-keys.ts";
 import { RESTORE_PART_BYTES } from "../../../core/contract/limits.ts";
 import { partLength, partsOf } from "../../../core/contract/restore-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { bestEffort } from "../../../core/kernel/failure-log.ts";
 import { guards, refusedBy } from "../../../core/kernel/guards.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { restoreGuard, whileOpen } from "../../../core/kernel/restore-hold.ts";
 import { restoreRuns } from "../../../core/kernel/schema.ts";
+import { selectedParts } from "./restore-manifest.ts";
 import { libraryIsEmpty, restoreById } from "./restore-state.ts";
 
 const ONE_OPEN_RESTORE = /UNIQUE constraint failed: (?:index 'restores_one_open'|restores\.)/u;
@@ -67,6 +69,36 @@ type StoredPart =
   | { readonly kind: "not-uploading" }
   | { readonly kind: "wrong-length" };
 
+function selectPart(
+  db: Database,
+  run: Readonly<{ id: number; createdAt: number }>,
+  part: number,
+  version: string | undefined,
+) {
+  const { id } = run;
+  return db
+    .update(restoreRuns)
+    .set({
+      updatedAt: Date.now(),
+      ...(version === undefined
+        ? null
+        : {
+            partManifest: sql`json_set(${restoreRuns.partManifest}, ${'$."' + String(part) + '"'}, ${version})`,
+          }),
+    })
+    .where(
+      and(
+        eq(restoreRuns.id, id),
+        eq(restoreRuns.createdAt, run.createdAt),
+        eq(restoreRuns.state, "uploading"),
+        version === undefined
+          ? sql`${restoreRuns.partManifest} is null`
+          : sql`${restoreRuns.partManifest} is not null`,
+      ),
+    )
+    .returning({ id: restoreRuns.id });
+}
+
 export async function storePart(
   { db, files }: Pick<JobPorts, "db" | "files">,
   { id, part, bytes }: Readonly<{ id: number; part: number; bytes: Uint8Array }>,
@@ -79,23 +111,27 @@ export async function storePart(
 
   if (bytes.length !== partLength(run, part)) return { kind: "wrong-length" };
 
-  const key = restorePartKey(id, part);
+  const version = run.partManifest === null ? undefined : crypto.randomUUID().replaceAll("-", "");
+  const previous = version === undefined ? undefined : selectedParts(run).get(part);
+  const key = restorePartKey(id, part, version);
 
   await files.put(key, bytes);
 
-  const touched = await db
-    .update(restoreRuns)
-    .set({ updatedAt: Date.now() })
-    .where(and(eq(restoreRuns.id, id), eq(restoreRuns.state, "uploading")))
-    .returning({ id: restoreRuns.id });
+  const touched = await selectPart(db, run, part, version);
 
-  if (touched.length > 0) return { kind: "stored" };
+  if (version === undefined && touched.length === 0) {
+    const after = await restoreById(db, id);
 
-  const after = await restoreById(db, id);
+    if (after?.state === "running" || after?.state === "paused") return { kind: "stored" };
+  }
 
-  if (after?.state === "running" || after?.state === "paused") return { kind: "stored" };
+  const obsolete = touched.length === 0 ? key : previous;
 
-  await files.delete([key]);
+  if (obsolete !== undefined) {
+    await bestEffort({ event: "restore-upload-part-not-removed", fields: { restoreId: id } }, () =>
+      files.delete([obsolete]),
+    );
+  }
 
-  return { kind: "not-uploading" };
+  return touched.length === 0 ? { kind: "not-uploading" } : { kind: "stored" };
 }

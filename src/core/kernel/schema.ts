@@ -68,7 +68,7 @@ export {
 
 export { relatedItems } from "./related-tables.ts";
 
-export { type RestoreRow, restoreRuns } from "./restore-tables.ts";
+export { type RestoreRow, itemFileObjects, restoreRuns } from "./restore-tables.ts";
 
 export { UninitializedDatabase } from "./schema-checks.ts";
 

@@ -183,7 +183,7 @@ export async function tablesUnit(
   const { db } = ports;
   const at = await opened(source, release, CursorSchema.parse(JSON.parse(run.cursor)));
 
-  if (at === null) return steppedUnit(db, run, entering("files"));
+  if (at === null) return steppedUnit(db, run, entering("files", run.generationFiles));
 
   const spec = knownTable(at.entry.table);
   const window = await windowLines(source, at);

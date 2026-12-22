@@ -20,7 +20,7 @@ import type { Ports } from "../../../core/kernel/ports.ts";
 import type { Closed } from "../../../core/kernel/restore-hold.ts";
 import { highlights, items } from "../../../core/kernel/schema.ts";
 import type { HighlightRow } from "../../../core/kernel/schema.ts";
-import { postTextOf } from "../../thread/core/post-text.ts";
+import { POST_TEXT_FILE, postTextOf } from "../../thread/core/post-text.ts";
 import { readGeneration } from "../../thread/core/thread-generation.ts";
 import { readableBody } from "../../thread/core/thread-read.ts";
 import { existingHighlight, saveHighlight } from "./highlight-save.ts";
@@ -98,7 +98,7 @@ async function readCreateInputs(
       .select({
         generation: items.generation,
         postText: items.postText,
-        postTextKey: items.postTextKey,
+        ...POST_TEXT_FILE,
         comments: readGeneration(items.id),
       })
       .from(items)

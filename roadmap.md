@@ -209,7 +209,7 @@ Only the owner can promote an idea to a numbered item with a Check.
 - Two-way Obsidian sync.
 - Vault mirror support for Git hosts beyond GitHub.
 - Give all writes to the `items` table one owner so features can share the rules for derived data.
-- Write each Restore's files under keys of its own, so a put still in flight from a cancelled Restore, a stalled file sweep delete, a delete of an older Restore's cleanup or undo, or the X withdrawal's delete cannot replace or delete a newer Restore's file ([Cancel and resume](docs/architecture/export-backup-and-restore.md#cancel-and-resume)).
+- Once all readers support the new layout, turn on separate keys for each Restore and each upload attempt, so a put still in flight from a cancelled Restore, a stalled file sweep delete, a delete of an older Restore's cleanup or undo, or the X withdrawal's delete cannot replace or delete a newer Restore's file ([Cancel and resume](docs/architecture/export-backup-and-restore.md#cancel-and-resume)).
 - Give the Restore status reads in Settings one owner above the Backup section. It orders every read of the status, including the one after a refused Export, retires an older reconciliation when a newer control starts, follows a run after a lost answer to a Start, a Resume or a Cancel, and moves the tab to the new library through a session change ([Open items and unverified claims](docs/architecture/open-items-and-unverified-claims.md#restore)).
 
 ## How the list is run

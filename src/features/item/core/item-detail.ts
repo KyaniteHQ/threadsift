@@ -33,6 +33,17 @@ function readerDigest(
   };
 }
 
+function readerColumns(row: DetailResults[0][number]) {
+  const {
+    postRevision: _revision,
+    postTextKey: _key,
+    textLocation: _location,
+    topicId: _topic,
+    ...columns
+  } = row;
+  return columns;
+}
+
 export async function readDetail<Extra extends ReadonlyArray<unknown>>(
   { db, files }: Readonly<Pick<Ports, "db" | "files">>,
   id: number,
@@ -54,8 +65,9 @@ export async function readDetail<Extra extends ReadonlyArray<unknown>>(
 
   if (row === undefined) return row;
 
-  const { postRevision, postTextKey, topicId: _topicId, ...columns } = row;
-  const postText = await postTextOf(files, id, { postText: columns.postText, postTextKey });
+  const { postRevision, postTextKey } = row;
+  const columns = readerColumns(row);
+  const postText = await postTextOf(files, id, row);
   const digest = { outcome: columns.digestOutcome, stored: stored !== undefined };
 
   return {

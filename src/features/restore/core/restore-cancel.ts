@@ -25,16 +25,26 @@ type CancelledRestore =
   | { readonly kind: "superseded" }
   | { readonly kind: "finished" };
 
-async function cancelledUpload({ db, files }: Pick<JobPorts, "db" | "files">, id: number) {
+async function cancelledUpload(
+  { db, files }: Pick<JobPorts, "db" | "files">,
+  run: Readonly<RestoreRow>,
+) {
+  const { id } = run;
   const now = Date.now();
 
   const ended = await db
     .update(restoreRuns)
     .set({ state: "cancelled", finishedAt: now, updatedAt: now })
-    .where(and(eq(restoreRuns.id, id), eq(restoreRuns.state, "uploading")))
-    .returning({ id: restoreRuns.id });
+    .where(
+      and(
+        eq(restoreRuns.id, id),
+        eq(restoreRuns.createdAt, run.createdAt),
+        eq(restoreRuns.state, "uploading"),
+      ),
+    )
+    .returning();
 
-  if (ended.length > 0) await removeParts(files, id);
+  if (ended[0] !== undefined) await removeParts(files, ended[0]);
 
   return ended.length > 0;
 }
@@ -47,8 +57,9 @@ function cancelScope(id: number, standing: SQL) {
 
 async function cancelledUnwritten(
   { db, files }: Pick<JobPorts, "db" | "files">,
-  id: number,
+  run: Readonly<RestoreRow>,
 ): Promise<boolean> {
+  const { id } = run;
   const now = Date.now();
 
   const { waiting, held } = cancelScope(id, UNWRITTEN_RESTORE);
@@ -64,7 +75,7 @@ async function cancelledUnwritten(
 
   if (!written) return false;
 
-  await removeParts(files, id);
+  await removeParts(files, run);
 
   return true;
 }
@@ -103,7 +114,7 @@ async function settledByCancel(
 ): Promise<CancelledRestore> {
   if (!(await isNewestRestore(ports.db, run.id))) return { kind: "superseded" };
 
-  if (await cancelledUnwritten(ports, run.id)) return { kind: "cancelled" };
+  if (await cancelledUnwritten(ports, run)) return { kind: "cancelled" };
 
   if (await undoing(ports, run.id)) return { kind: "undoing" };
 
@@ -119,11 +130,11 @@ export async function cancelRestore(ports: JobPorts, id: number): Promise<Cancel
     case "done":
       return { kind: "finished" };
     case "cancelled":
-      await removeParts(ports.files, id);
+      await removeParts(ports.files, run);
 
       return { kind: "cancelled" };
     case "uploading":
-      return (await cancelledUpload(ports, id)) ? { kind: "cancelled" } : cancelRestore(ports, id);
+      return (await cancelledUpload(ports, run)) ? { kind: "cancelled" } : cancelRestore(ports, id);
     case "running":
     case "paused":
     case "cancelling":

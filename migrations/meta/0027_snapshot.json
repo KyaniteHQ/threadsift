@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "a7a7160f-0f62-49b2-b3b6-66e835a34945",
-  "prevId": "187da7a6-477f-4fc5-b62c-1623e7bc5a3d",
+  "id": "dea03a1a-f5b5-4b1e-b80b-2d1cfe45d6f2",
+  "prevId": "a7a7160f-0f62-49b2-b3b6-66e835a34945",
   "tables": {
     "agent_tokens": {
       "name": "agent_tokens",
@@ -942,6 +942,20 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "object_cursor": {
+          "name": "object_cursor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "mapping_cursor": {
+          "name": "mapping_cursor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {},
@@ -1434,6 +1448,96 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
+    },
+    "item_file_objects": {
+      "name": "item_file_objects",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "restore_id": {
+          "name": "restore_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "published": {
+          "name": "published",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "absent": {
+          "name": "absent",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "item_file_objects_copies": {
+          "name": "item_file_objects_copies",
+          "columns": ["key", "restore_id"],
+          "isUnique": false
+        },
+        "item_file_objects_run": {
+          "name": "item_file_objects_run",
+          "columns": ["restore_id"],
+          "isUnique": false
+        },
+        "item_file_objects_current": {
+          "name": "item_file_objects_current",
+          "columns": ["restore_id", "key"],
+          "isUnique": true,
+          "where": "\"item_file_objects\".\"published\" = 1"
+        }
+      },
+      "foreignKeys": {
+        "item_file_objects_restore_id_restores_id_fk": {
+          "name": "item_file_objects_restore_id_restores_id_fk",
+          "tableFrom": "item_file_objects",
+          "tableTo": "restores",
+          "columnsFrom": ["restore_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "item_file_objects_id": {
+          "name": "item_file_objects_id",
+          "value": "length(\"item_file_objects\".\"id\") = 32 and \"item_file_objects\".\"id\" not glob '*[^0-9a-f]*'"
+        },
+        "item_file_objects_key": {
+          "name": "item_file_objects_key",
+          "value": "\"item_file_objects\".\"key\" glob 'items/[1-9]*/?*'"
+        },
+        "item_file_objects_published": {
+          "name": "item_file_objects_published",
+          "value": "\"item_file_objects\".\"published\" in (0, 1)"
+        },
+        "item_file_objects_absent": {
+          "name": "item_file_objects_absent",
+          "value": "\"item_file_objects\".\"absent\" in (0, 1)"
+        }
+      }
     },
     "item_revisions": {
       "name": "item_revisions",
@@ -3496,6 +3600,29 @@
           "notNull": true,
           "autoincrement": false,
           "default": "'{}'"
+        },
+        "part_manifest": {
+          "name": "part_manifest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "parts_released": {
+          "name": "parts_released",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "generation_files": {
+          "name": "generation_files",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
         },
         "wrote": {
           "name": "wrote",

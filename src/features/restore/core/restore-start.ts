@@ -6,7 +6,9 @@ import { guardedWrite } from "../../../core/kernel/guards.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { enqueueRows } from "../../../core/kernel/job-rows.ts";
 import { restoreRuns } from "../../../core/kernel/schema.ts";
+import type { RestoreRow } from "../../../core/kernel/schema.ts";
 import { fenceVault, vaultIdleAt } from "../../vault/core/vault-state.ts";
+import { sameUpload } from "./restore-manifest.ts";
 import { clearedAtStart, endedOverEntryLimit } from "./restore-start-clearing.ts";
 import {
   EMPTY_LIBRARY,
@@ -35,28 +37,25 @@ type ResumedRestore =
   | { readonly kind: "not-resumable" }
   | { readonly kind: "incomplete-upload" };
 
-function opened(db: Database, id: number) {
+function opened(db: Database, run: Readonly<RestoreRow>) {
+  const generationFiles = run.partManifest !== null;
   const now = Date.now();
-  const restore = eq(restoreRuns.id, id);
+  const restore = eq(restoreRuns.id, run.id);
   const idle = vaultIdleAt(now);
-  const ready = sql`${restore} and ${restoreRuns.state} = 'uploading' and ${EMPTY_LIBRARY} and ${idle}`;
+  const ready = sql`${sameUpload(run)} and ${EMPTY_LIBRARY} and ${idle}`;
   const starting = sql`exists (select 1 from ${restoreRuns} where ${ready})`;
 
-  return db.batch([
-    db
-      .select({ state: restoreRuns.state, empty: sql<number>`${EMPTY_LIBRARY}`, idle })
-      .from(restoreRuns)
-      .where(restore),
-    openingRestoreJob(db, ready),
-    ...clearedAtStart(db, starting),
+  return guardedWrite(db, starting, openingRestoreJob(db, restore), [
+    ...clearedAtStart(db, sql`true`),
     db
       .update(restoreRuns)
       .set({
         state: "running",
-        ...entering("check"),
+        generationFiles,
+        ...entering("check", generationFiles),
         updatedAt: now,
       })
-      .where(ready),
+      .where(restore),
     fenceVault(db),
   ]);
 }
@@ -91,17 +90,20 @@ export async function startRestore(ports: JobPorts, id: number): Promise<Started
 
   if (await endedOverEntryLimit(ports, run)) return { kind: "too-many-entries" };
 
-  const [[current], jobs] = await opened(db, id);
+  const result = await opened(db, run);
 
-  if (current === undefined) return { kind: "missing" };
+  if (result === null) {
+    const current = await restoreById(db, id);
 
-  if (current.state !== "uploading") return { kind: "not-uploading" };
+    if (current === null) return { kind: "missing" };
+    if (current.state !== "uploading") return { kind: "not-uploading" };
+    if (current.partManifest !== run.partManifest) return { kind: "incomplete-upload" };
+    if (!(await libraryIsEmpty(db))) return { kind: "library-not-empty" };
 
-  if (current.empty === 0) return { kind: "library-not-empty" };
+    return { kind: "vault-busy" };
+  }
 
-  if (current.idle === 0) return { kind: "vault-busy" };
-
-  await enqueueRows(ports, jobs);
+  await enqueueRows(ports, result);
 
   return { kind: "started" };
 }

@@ -52,6 +52,7 @@ Every other host is reserved (`.test`, `.invalid`), the machine's own, or a refu
 
 **What a test observes, and why.** A test wraps a real function or reads a side channel only where nothing else shows the requirement:
 
+- The Restore tests pause real file reads, writes, listings and deletes to let Start, Cancel, a retry or the sweep run between the storage call and the database update. The API alone cannot force that order. They check which bytes remain readable and which physical copies survive before the next sweep can hide a missed delete.
 - The unread body test reads `bytesRead` of the server's socket when the 413 is ready, because the client's `finish` event fires when the bytes reach the kernel, not when the server holds them.
 - The bot credential test reads `/proc/<pid>/cmdline` of each child of the script, because only the argument list shows whether a token went to `curl` as an argument.
 - The task lock tests hold the real lock from a second process and read `/proc/locks` to see that both runs wait for it.
@@ -125,6 +126,7 @@ An oracle checks one rule of the product against a small model written from the 
 
 ## What no check covers
 
+- The Worker smoke opens legacy uploads. The permanent tests for versioned uploads run on Node. Before enabling versioned uploads, cover Start, publication, undo, withdrawal and cleanup on local D1 and R2 too.
 - The Extension in a real browser, beyond the package command's two runs in Chromium. The second run saves from a copy of the zip through a loopback Node Instance. It leaves out:
   - The toolbar click. `chrome.action.openPopup()` opened no popup page in headless Chromium in a run on 2026-12-13, so the check opens the popup page in a background tab.
   - The browser's permission prompt. The copy's manifest grants the two loopback hosts, and the shipped manifest stays unchanged.

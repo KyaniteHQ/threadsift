@@ -49,7 +49,7 @@ async function readEach(
 
   if (next === undefined) return { kind: "read", files: read };
 
-  const body = await files.get(next.key);
+  const body = next.location === null ? null : await files.get(next.location);
   const bytes = body === null ? null : await readExactly(body, next.size);
 
   return bytes === null
@@ -185,12 +185,16 @@ type StoredRead =
   | { readonly kind: "left-out" }
   | { readonly kind: "missing"; readonly itemId: string };
 
-export async function storedRead(files: Pick<FileStore, "get">, key: string): Promise<StoredRead> {
+export async function storedRead(
+  files: ItemPorts["files"],
+  key: string,
+  location: string | null,
+): Promise<StoredRead> {
   const file = itemFileOf(key);
 
   if (file === null || parseFileKey(key) === null) return { kind: "left-out" };
 
-  const body = await files.get(key);
+  const body = location === null ? null : await files.get(location);
 
   if (body === null) return { kind: "missing", itemId: file.itemId };
 

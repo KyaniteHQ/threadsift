@@ -22,7 +22,15 @@ export const CopyPhaseSchema = z.enum(COPY_RESTORE_PHASES);
 
 export const RUNNING_RESTORE_PHASES = [...COPY_RESTORE_PHASES, "undoing"] as const;
 
-export const RESTORE_PHASES = ["upload", ...RUNNING_RESTORE_PHASES] as const;
+export function generationPhase(phase: RunningPhase) {
+  return `generation-${phase}` as const;
+}
+
+export const RESTORE_PHASES = [
+  "upload",
+  ...RUNNING_RESTORE_PHASES,
+  ...COPY_RESTORE_PHASES.map((phase) => generationPhase(phase)),
+] as const;
 
 export const RESTORING_CODE = "restoring";
 
@@ -196,8 +204,11 @@ const PHASE_STARTS = {
     | UndoCursor;
 };
 
-export function entering(phase: keyof typeof PHASE_STARTS) {
-  return { phase, cursor: JSON.stringify(PHASE_STARTS[phase]) };
+export function entering(phase: keyof typeof PHASE_STARTS, generationFiles = false) {
+  return {
+    phase: generationFiles && phase !== "undoing" ? generationPhase(phase) : phase,
+    cursor: JSON.stringify(PHASE_STARTS[phase]),
+  };
 }
 
 const Id = z.number().int().positive();
