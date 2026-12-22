@@ -6,9 +6,10 @@ import { appliedResults } from "./x-check-apply.ts";
 import { endedBatch, failedBatchJob, uploadedBatch } from "./x-check-end.ts";
 import type { Batch } from "./x-check-end.ts";
 import { storedPostIds } from "./x-check-ids.ts";
+import { sameLibraryOpen } from "./x-check-lease.ts";
 import type { CheckLease } from "./x-check-lease.ts";
 import { wireOf } from "./x-check-ports.ts";
-import { fenceOf, recordedRun, stampedDownload } from "./x-check-state.ts";
+import { TAKEOVER_BUDGET_MS, fenceOf, recordedRun, stampedDownload } from "./x-check-state.ts";
 import type { CheckRow } from "./x-check-state.ts";
 import { downloadedResults, readJob } from "./x-check-wire.ts";
 import type { Opened } from "./x-check-wire.ts";
@@ -75,7 +76,13 @@ async function downloadedBatch(
 
   if (downloadedAt === null) return;
 
-  const applied = await appliedResults(ports, downloaded.results, now, batch, downloadedAt);
+  const applied = await appliedResults(
+    ports,
+    downloaded.results,
+    now,
+    { ...batch, deadline: Math.min(row.startedAt + JOB_DEADLINE_MS, now + TAKEOVER_BUDGET_MS) },
+    downloadedAt,
+  );
 
   if (applied.kind === "held") return;
 
@@ -94,6 +101,8 @@ async function uploadedAgain(
   if (passed(opened.job.upload_expires_at, now)) {
     return failedBatchJob(batch, opened.job.id, "upload-expired");
   }
+
+  if (!(await sameLibraryOpen(batch.ports.db, batch.lease))) return;
 
   const ids = await storedPostIds(batch.ports.db, { slice: row.slice, bound: row.bound });
 

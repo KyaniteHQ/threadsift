@@ -67,10 +67,20 @@ function RunLine({
   );
 }
 
-function useCheckSubmit({ patch, run }: Readonly<Pick<XControls, "patch" | "run">>) {
+function useCheckSubmit({
+  patch,
+  run,
+  reload,
+}: Readonly<Pick<XControls, "patch" | "run" | "reload">>) {
   return () => {
     void run("check", async () => {
-      patch({ spend: await runXCheck() });
+      const spend = await runXCheck();
+      if (spend === "restoring") return { kind: "error", text: copy.checkRestoring };
+      if (spend === "library-changed") {
+        reload();
+        return { kind: "error", text: copy.checkReplaced };
+      }
+      patch({ spend });
 
       return null;
     });

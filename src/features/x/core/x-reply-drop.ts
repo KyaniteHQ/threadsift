@@ -7,8 +7,8 @@ import { STALE } from "../../../core/kernel/vault-stale.ts";
 import { commentPartWrites } from "../../item/core/search.ts";
 import { authorReads, authorWithdrawal } from "./x-author-withdraw.ts";
 import type { AuthorsShown } from "./x-author-withdraw.ts";
-import type { Holding } from "./x-check-state.ts";
 import type { WithdrawPorts } from "./x-check-withdraw.ts";
+import type { TimedHolding } from "./x-part-withdraw.ts";
 import { onceUnmoved, partWithdrawn, storedState } from "./x-part-withdraw.ts";
 import { redigestReads, redigestWrites } from "./x-redigest.ts";
 import type { Withdrawn } from "./x-reply-withdraw.ts";
@@ -53,11 +53,11 @@ async function attempted(
   itemId: number,
   replyIds: ReadonlyArray<string>,
   now: number,
-  holding: Readonly<Holding>,
+  holding: Readonly<TimedHolding>,
 ): Promise<Withdrawn> {
   const { db } = ports;
-  const [[item], held, staying, stored, authors, posts, replies] = await db.batch([
-    storedState(db, itemId),
+  const [hold, [item], held, staying, stored, authors, posts, replies] = await db.batch([
+    ...storedState(db, itemId),
     ...redigestReads(db, itemId),
     db
       .select({ id: threadComments.id, body: threadComments.body, kept: threadComments.kept })
@@ -66,6 +66,7 @@ async function attempted(
       .orderBy(threadComments.position),
     ...authorReads(db, itemId),
   ] as const);
+  if (hold.length > 0) return "held";
   const gone = new Set(replyIds);
   const dropped = stored.filter(({ id }) => gone.has(id));
 
@@ -100,7 +101,7 @@ export function droppedReplies(
   itemId: number,
   replyIds: ReadonlyArray<string>,
   now: number,
-  holding: Readonly<Holding>,
+  holding: Readonly<TimedHolding>,
 ): Promise<Withdrawn> {
-  return onceUnmoved(() => attempted(ports, itemId, replyIds, now, holding));
+  return onceUnmoved(ports.db, holding, () => attempted(ports, itemId, replyIds, now, holding));
 }

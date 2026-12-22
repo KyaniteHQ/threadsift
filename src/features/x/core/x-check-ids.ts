@@ -34,15 +34,19 @@ function inScope({ slice, bound }: Readonly<IdScope>): SQL | undefined {
   return slice === "old" ? belowBound(bound) : sql`not ${belowBound(bound)}`;
 }
 
-export async function storedPostIds(
-  db: Database,
-  scope: Readonly<IdScope> = EVERY_ID,
-): Promise<ReadonlyArray<string>> {
-  const rows = await db
+export function storedIdRead(db: Database, scope: Readonly<IdScope> = EVERY_ID) {
+  return db
     .select({ id: sql<string>`id` })
     .from(sql`(${STORED_IDS}) as stored`)
     .where(inScope(scope))
     .orderBy(sql`length(id)`, sql`id`);
+}
+
+export async function storedPostIds(
+  db: Database,
+  scope: Readonly<IdScope> = EVERY_ID,
+): Promise<ReadonlyArray<string>> {
+  const rows = await storedIdRead(db, scope);
 
   return rows.map(({ id }) => id);
 }

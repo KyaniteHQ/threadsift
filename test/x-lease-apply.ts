@@ -66,7 +66,13 @@ export function appliedBy(
   fence: Readonly<Fence>,
 ) {
   return (lease: Readonly<CheckLease>) =>
-    appliedResults(instance.core, results, now, { fence, lease }, null);
+    appliedResults(
+      instance.core,
+      results,
+      now,
+      { fence, lease, deadline: Date.now() + 20_000 },
+      null,
+    );
 }
 
 export async function appliedUnderLease(
@@ -75,15 +81,22 @@ export async function appliedUnderLease(
   now: number,
   downloadedAt: number | null = null,
   existing: CountedRun | null = null,
+  deadline = Date.now() + 20_000,
 ): Promise<Applied | (Applied & Counts)> {
   const run = existing ?? startedRun(instance);
   const applied = await underCheckLease(instance.core.db, now, (lease) =>
-    appliedResults(instance.core, results, now, { fence: run.fence, lease }, downloadedAt),
+    appliedResults(
+      instance.core,
+      results,
+      now,
+      { fence: run.fence, lease, deadline },
+      downloadedAt,
+    ),
   );
 
   if (applied === null) throw new Error("the lease of the Daily check was held");
 
-  const counts = run.counts();
+  const counts = applied.kind === "applied" ? run.counts() : null;
 
   if (existing === null) run.end();
 

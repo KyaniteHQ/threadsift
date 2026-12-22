@@ -22,13 +22,15 @@ import { reopenedFetch } from "../../item/core/settle.ts";
 import { departedJobRows, departingOverview } from "../../wiki/core/topic-departure.ts";
 import type { Counted, Holding } from "./x-check-state.ts";
 import { derivedWrites } from "./x-derived-withdraw.ts";
-import { awaitsWithdrawal, batchedUnlessHeld } from "./x-reply-withdraw.ts";
+import { awaitsWithdrawal, batchedUnlessHeld, unmoved } from "./x-reply-withdraw.ts";
 import type { Withdrawn } from "./x-reply-withdraw.ts";
 import { deletedFilesQuietly, itemFileReads, keysRead } from "./x-withdraw-files.ts";
 
 export type WithdrawPorts = Pick<Ports, "db" | "files" | "jobs">;
 
-export type After = "absent" | "refresh";
+type After =
+  | "absent"
+  | { readonly kind: "refresh"; readonly address: string; readonly revision: number };
 
 const CONTENT_PARTS: ReadonlyArray<SearchPartKind> = ["title", "post-text", "comment", "highlight"];
 
@@ -65,7 +67,7 @@ function clearedItem(db: Database, itemId: number, after: After) {
       topicId: null,
       generation: sql`${items.generation} + 1`,
       fetch: "status",
-      xNote: after === "refresh" ? null : "x-post-absent",
+      xNote: after === "absent" ? "x-post-absent" : null,
       reason: null,
     })
     .where(eq(items.id, itemId));
@@ -81,7 +83,7 @@ function refetchWrites(db: Database, itemId: number, address: string, now: numbe
 function countedWithdrawal(db: Database, itemId: number, after: After): Counted {
   const stored = eq(items.id, itemId);
 
-  if (after === "refresh") {
+  if (after !== "absent") {
     const refetched = db.$count(items, stored);
 
     return { removed: refetched, refreshed: refetched };
@@ -98,14 +100,9 @@ export async function withdrawnPost(
   holding: Readonly<Holding>,
 ): Promise<Withdrawn> {
   const { db } = ports;
-  const [fetchTarget] = await db
-    .select({ address: items.originalUrl })
-    .from(items)
-    .where(eq(items.id, itemId));
+  if (after === "absent" && !(await db.$count(items, eq(items.id, itemId)))) return "withdrawn";
 
-  if (fetchTarget === undefined) return "withdrawn";
-
-  const refetch = after === "refresh" ? refetchWrites(db, itemId, fetchTarget.address, now) : [];
+  const refetch = after === "absent" ? [] : refetchWrites(db, itemId, after.address, now);
   const departure = departingOverview(db, itemId, sql`null`);
   const writes = [
     ...departure,
@@ -115,16 +112,18 @@ export async function withdrawnPost(
     ...itemTextReplaced(db, eq(items.id, itemId)),
     ...refetch,
   ] as const;
+  const guards = after === "absent" ? [] : [unmoved(db, itemId, after.revision)];
   const written = await batchedUnlessHeld(
     db,
-    [...itemFileReads(db, itemId), ...writes] as const,
+    [...itemFileReads(db, itemId), ...guards, ...writes] as const,
     holding,
     countedWithdrawal(db, itemId, after),
   );
 
   if (written === "held") return "held";
 
-  const [texts, images, ...results] = written;
+  const [texts, images, ...rest] = written;
+  const results = rest.slice(guards.length);
 
   await enqueueRows(ports, [
     ...departedJobRows(results, departure),

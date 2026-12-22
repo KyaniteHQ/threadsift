@@ -1,6 +1,7 @@
 import { createRoute } from "@hono/zod-openapi";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 
+import { LibraryChangedSchema } from "../../../core/contract/error-wire.ts";
 import {
   MICROS_PER_USD,
   X_API_POST_MICROS,
@@ -15,7 +16,14 @@ import {
 } from "../../../core/contract/x-api-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { access } from "../../../http/access.ts";
-import { jsonBody, jsonRequest, accessNote, accessRefusals } from "../../../http/openapi.ts";
+import {
+  jsonBody,
+  jsonRequest,
+  accessNote,
+  accessRefusals,
+  restoringResponse,
+} from "../../../http/openapi.ts";
+import { restoring, libraryChanged } from "../../../http/refusals.ts";
 import {
   readXApiSettings,
   removeXApiToken,
@@ -118,9 +126,14 @@ const checkRoute = createRoute({
   description: accessNote(OWNER),
   responses: {
     ...accessRefusals(OWNER),
+    503: restoringResponse("Check now cannot start."),
+    412: jsonBody(
+      LibraryChangedSchema,
+      "Restore replaced the library during Check now. Read the settings again and retry.",
+    ),
     200: jsonBody(
       XApiSettingsViewSchema,
-      "The settings after Check now has started a run, or continued the one that stopped on the reason `over-limit`. The run asks X about the stored X posts with its plain lookup, 100 ids a request, for about 20 seconds, and a later tick finishes it when the process stopped. When another application of the Daily check holds the lease, the run is recorded as running with nothing looked at, and a later scheduled run continues it. Each request reserves its worst case against the daily check limit and never against the reading limit; a request that does not fit ends the run with the reason `over-limit`, keeps the removals found before, and the next Check now continues after the last post checked. A removed post leaves no author, date, derived data, Topic overview text, open Proposal or ready Export of its Item. The `check.manual` part of the answer shows this run and `check.scheduled` the daily check.",
+      "The settings after a Check now request. The run asks X about the stored X posts with its plain lookup, 100 ids a request, for about 20 seconds, and a later tick finishes it when the process stopped. When another application of the Daily check holds the lease, the run is recorded as running with nothing looked at, and a later scheduled run continues it. Each request reserves its worst case against the daily check limit and never against the reading limit. A request that does not fit ends the run with the reason `over-limit`, keeps the removals found before, and the next Check now continues after the last post checked unless Restore replaced the library. A replacement ends both runs. The next scheduled check covers the restored library within the remaining daily limit. A removed post leaves no author, date, derived data, Topic overview text, open Proposal or ready Export of its Item. The `check.manual` part of the answer shows the latest manual run and `check.scheduled` the daily check.",
     ),
   },
 });
@@ -134,7 +147,9 @@ export function registerXApiRoutes(app: OpenAPIHono, ports: Ports): void {
     return "reason" in result ? c.json(result, 409) : c.json(result, 200);
   });
   app.openapi(checkRoute, async (c) => {
-    await checkNow(ports, Date.now());
+    const refusal = await checkNow(ports, Date.now());
+    if (refusal === "restoring") return restoring(c);
+    if (refusal === "library-changed") return libraryChanged(c);
     return c.json(await readXApiSettings(ports), 200);
   });
   app.openapi(verifyRoute, async (c) =>

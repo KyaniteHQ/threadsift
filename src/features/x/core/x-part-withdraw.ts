@@ -1,19 +1,22 @@
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Database } from "../../../core/kernel/database.ts";
-import { answeringRefusal, insertGuard } from "../../../core/kernel/guards.ts";
+import { answeringRefusal } from "../../../core/kernel/guards.ts";
 import { restartedItemRead } from "../../../core/kernel/job-close.ts";
 import { enqueueRows } from "../../../core/kernel/job-rows.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
+import { libraryHoldRead } from "../../../core/kernel/restore-hold.ts";
 import { itemRevisions, items } from "../../../core/kernel/schema.ts";
+import { sameLibraryOpen } from "./x-check-lease.ts";
 import type { Counted, Holding } from "./x-check-state.ts";
-import { batchedUnlessHeld } from "./x-reply-withdraw.ts";
+import { batchedUnlessHeld, unmoved } from "./x-reply-withdraw.ts";
 import type { Withdrawn } from "./x-reply-withdraw.ts";
 
 export function storedState(db: Database, itemId: number) {
-  return db
+  const state = db
     .select({
+      address: items.originalUrl,
       postText: items.postText,
       generation: items.generation,
       revision: itemRevisions.revision,
@@ -21,22 +24,27 @@ export function storedState(db: Database, itemId: number) {
     .from(items)
     .innerJoin(itemRevisions, eq(itemRevisions.itemId, items.id))
     .where(eq(items.id, itemId));
+
+  return [libraryHoldRead(db), state] as const;
 }
 
-function unmoved(db: Database, itemId: number, revision: number) {
-  return insertGuard(
-    db,
-    sql`exists (select 1 from ${itemRevisions} where ${itemRevisions.itemId} = ${itemId} and ${itemRevisions.revision} = ${revision})`,
-    "outcome",
-  );
-}
+export type TimedHolding = Holding & { readonly deadline: number };
 
-export async function onceUnmoved<Result extends string>(
-  attempt: () => Promise<Result>,
-): Promise<Result> {
+export async function onceUnmoved(
+  db: Database,
+  holding: Readonly<TimedHolding>,
+  attempt: () => Promise<Withdrawn>,
+): Promise<Withdrawn> {
   const result = await answeringRefusal("outcome", attempt, null);
 
-  return result ?? onceUnmoved(attempt);
+  if (result !== null) return result;
+  if (Date.now() > holding.deadline) return "held";
+
+  const open = await sameLibraryOpen(db, holding.lease);
+
+  if (!open || Date.now() > holding.deadline) return "held";
+
+  return answeringRefusal("outcome", attempt, "held" as const);
 }
 
 interface Opening {

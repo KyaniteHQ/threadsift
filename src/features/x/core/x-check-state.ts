@@ -4,28 +4,21 @@ import type { SQLWrapper } from "drizzle-orm";
 import { MINUTE_MS } from "../../../core/contract/time-units.ts";
 import {
   X_API_BATCH_ID_MICROS,
-  X_API_POST_MICROS,
   X_API_USAGE_READ_MICROS,
 } from "../../../core/contract/x-api-contract.ts";
-import type {
-  XCheckFailure,
-  XCheckRunView,
-  XCheckSlice,
-  XCheckView,
-} from "../../../core/contract/x-api-contract.ts";
+import type { XCheckFailure, XCheckSlice } from "../../../core/contract/x-api-contract.ts";
 import { complianceJobName } from "../../../core/contract/x-compliance-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { guardedWrite } from "../../../core/kernel/guards.ts";
 import { xChecks } from "../../../core/kernel/schema.ts";
-import { utcDayOf } from "./x-api-spend.ts";
-import { storedPostCount } from "./x-check-ids.ts";
-import { holdsCheckLease } from "./x-check-lease.ts";
+import { holdsOpenLibrary, openLibrary } from "./x-check-lease.ts";
 import type { CheckLease } from "./x-check-lease.ts";
-import { checkSpentOn } from "./x-check-spend.ts";
 
 export type CheckRow = typeof xChecks.$inferSelect;
 
 type Trigger = CheckRow["trigger"];
+
+export const TAKEOVER_BUDGET_MS = 45_000;
 
 export const CLAIM_STALE_MS = 10 * MINUTE_MS;
 
@@ -58,12 +51,12 @@ export function jobNameOf(previous: Readonly<CheckRow> | undefined): string {
   return previous?.jobName ?? complianceJobName(crypto.randomUUID());
 }
 
+export function checkRead(db: Database, trigger: Trigger) {
+  return db.select().from(xChecks).where(eq(xChecks.id, ROW_ID[trigger]));
+}
+
 export function checkRow(db: Database, trigger: Trigger): Promise<CheckRow | undefined> {
-  return db
-    .select()
-    .from(xChecks)
-    .where(eq(xChecks.id, ROW_ID[trigger]))
-    .then(([row]) => row);
+  return checkRead(db, trigger).then(([row]) => row);
 }
 
 export function fenceOf(row: Readonly<Pick<CheckRow, "trigger" | "run">>): Fence {
@@ -74,23 +67,30 @@ function fenced({ trigger, run }: Readonly<Fence>) {
   return and(eq(xChecks.id, ROW_ID[trigger]), eq(xChecks.run, run));
 }
 
-function ownedBy(lease: Readonly<CheckLease> | null) {
-  return lease === null ? undefined : holdsCheckLease(lease);
+interface ManualOwner {
+  readonly library: string;
+  readonly previousRun: string | null;
+  readonly failure: "not-configured" | "secret-missing" | null;
+  readonly task?: never;
 }
+
+type Admission =
+  | readonly [claim: Claim & { readonly trigger: "manual" }, owner: ManualOwner]
+  | readonly [claim: Claim & { readonly trigger: "schedule" }, owner: CheckLease];
 
 export async function claimedRun(
   db: Database,
-  claim: Readonly<Claim>,
-  lease: Readonly<CheckLease> | null,
-): Promise<boolean> {
+  ...[claim, owner]: Admission
+): Promise<"claimed" | "busy" | "refused"> {
+  const reason = owner.task === undefined ? owner.failure : null;
   const values = {
     trigger: claim.trigger,
     run: claim.run,
-    state: claim.trigger === "manual" ? "running" : "claimed",
+    state: claim.trigger === "schedule" ? "claimed" : reason === null ? "running" : "failed",
     jobId: null,
     startedAt: claim.now,
     touchedAt: claim.now,
-    endedAt: null,
+    endedAt: reason === null ? null : claim.now,
     slice: claim.slice,
     bound: claim.bound,
     ids: claim.ids,
@@ -103,7 +103,7 @@ export async function claimedRun(
     reservedMicros: claim.reservedMicros,
     reservedDay: claim.reservedDay,
     balanceMicros: null,
-    reason: null,
+    reason,
   } as const;
   const claiming = db
     .insert(xChecks)
@@ -111,13 +111,18 @@ export async function claimedRun(
     .onConflictDoUpdate({
       target: xChecks.id,
       set: values,
-      setWhere: sql`${xChecks.state} in ('done', 'failed') or (${xChecks.state} = 'claimed' and ${xChecks.touchedAt} < ${claim.now - CLAIM_STALE_MS})`,
+      setWhere:
+        owner.task === undefined
+          ? sql`${xChecks.run} = ${owner.previousRun} and ${xChecks.state} in ('done', 'failed')`
+          : sql`${xChecks.state} in ('done', 'failed') or (${xChecks.state} = 'claimed' and ${xChecks.touchedAt} < ${claim.now - CLAIM_STALE_MS})`,
     })
     .returning({ id: xChecks.id });
-  const written =
-    lease === null ? await claiming : await guardedWrite(db, holdsCheckLease(lease), claiming, []);
+  const guard =
+    owner.task === undefined ? openLibrary(db, owner.library) : holdsOpenLibrary(db, owner);
+  const written = await guardedWrite(db, guard, claiming, []);
 
-  return written !== null && written.length > 0;
+  if (written === null) return "refused";
+  return written.length === 0 ? "busy" : "claimed";
 }
 
 interface Recorded {
@@ -134,6 +139,7 @@ export async function recordedRun(
   { now, jobId, balanceMicros, attempts, reservation }: Readonly<Recorded>,
   lease: Readonly<CheckLease>,
 ): Promise<boolean> {
+  const guard = holdsOpenLibrary(db, lease);
   const written = await db
     .update(xChecks)
     .set({
@@ -145,7 +151,7 @@ export async function recordedRun(
       reservedMicros: reservation?.micros ?? sql`${xChecks.reservedMicros}`,
       reservedDay: reservation?.day ?? sql`${xChecks.reservedDay}`,
     })
-    .where(and(fenced(fence), inArray(xChecks.state, LIVE), holdsCheckLease(lease)))
+    .where(and(fenced(fence), inArray(xChecks.state, LIVE), guard))
     .returning({ id: xChecks.id });
 
   return written.length > 0;
@@ -160,7 +166,7 @@ export async function stampedDownload(
   const [written] = await db
     .update(xChecks)
     .set({ downloadedAt: sql`coalesce(${xChecks.downloadedAt}, ${now})` })
-    .where(and(fenced(fence), eq(xChecks.state, "running"), holdsCheckLease(lease)))
+    .where(and(fenced(fence), eq(xChecks.state, "running"), holdsOpenLibrary(db, lease)))
     .returning({ downloadedAt: xChecks.downloadedAt });
 
   return written?.downloadedAt ?? null;
@@ -185,7 +191,7 @@ export async function progressedRun(
       looked: sql`${xChecks.looked} + ${progress.looked}`,
       cursor: progress.cursor,
     })
-    .where(and(fenced(fence), eq(xChecks.state, "running"), ownedBy(lease)))
+    .where(and(fenced(fence), eq(xChecks.state, "running"), holdsOpenLibrary(db, lease)))
     .returning({ id: xChecks.id });
 
   return written.length > 0;
@@ -217,7 +223,7 @@ export async function endedRun(
   fence: Readonly<Fence>,
   now: number,
   outcome: Readonly<Outcome>,
-  lease: Readonly<CheckLease> | null,
+  lease: Readonly<CheckLease>,
 ): Promise<CheckRow | null> {
   const [ended] = await db
     .update(xChecks)
@@ -230,68 +236,16 @@ export async function endedRun(
       cursor: outcome.kind === "done" ? null : sql`${xChecks.cursor}`,
       downloadedAt: outcome.kind === "done" ? null : sql`${xChecks.downloadedAt}`,
     })
-    .where(and(fenced(fence), inArray(xChecks.state, LIVE), ownedBy(lease)))
+    .where(and(fenced(fence), inArray(xChecks.state, LIVE), holdsOpenLibrary(db, lease)))
     .returning();
 
   return ended ?? null;
 }
 
-export async function failedRun(
-  db: Database,
-  claim: Readonly<Claim>,
-  reason: XCheckFailure,
-): Promise<void> {
-  if (!(await claimedRun(db, claim, null))) return;
-
-  await endedRun(db, claim, claim.now, { kind: "failed", reason }, null);
-}
-
-const NEVER: XCheckRunView = {
-  state: "never",
-  startedAt: null,
-  endedAt: null,
-  slice: "all",
-  ids: 0,
-  looked: 0,
-  removed: 0,
-  refreshed: 0,
-  reason: null,
-};
-
-function runViewOf(row: Readonly<CheckRow> | undefined): XCheckRunView {
-  if (row === undefined) return NEVER;
-
-  return {
-    state: row.state === "claimed" ? "running" : row.state,
-    startedAt: row.startedAt,
-    endedAt: row.endedAt,
-    slice: row.slice,
-    ids: row.ids,
-    looked: row.looked,
-    removed: row.removed,
-    refreshed: row.refreshed,
-    reason: row.reason,
-  };
+export function resetCheckProgress(db: Database, when: SQLWrapper = sql`true`) {
+  return db.delete(xChecks).where(sql`${when}`);
 }
 
 export function batchNeedMicros(posts: number): number {
   return posts * X_API_BATCH_ID_MICROS + 2 * X_API_USAGE_READ_MICROS;
-}
-
-export async function checkView(db: Database, now: number): Promise<XCheckView> {
-  const [scheduled, manual, storedPosts, spentTodayMicros] = await Promise.all([
-    checkRow(db, "schedule"),
-    checkRow(db, "manual"),
-    storedPostCount(db),
-    checkSpentOn(db, utcDayOf(now)),
-  ]);
-
-  return {
-    scheduled: runViewOf(scheduled),
-    manual: runViewOf(manual),
-    storedPosts,
-    needMicros: storedPosts * X_API_POST_MICROS,
-    batchNeedMicros: batchNeedMicros(storedPosts),
-    spentTodayMicros,
-  };
 }

@@ -1,12 +1,7 @@
-import { eq, notExists, sql } from "drizzle-orm";
-import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { eq, sql } from "drizzle-orm";
 
-import {
-  QUEUED_DIGESTS,
-  RESTORE_SEQUENCE_WRITE_LIMIT,
-} from "../../../core/contract/restore-contract.ts";
+import { QUEUED_DIGESTS } from "../../../core/contract/restore-contract.ts";
 import { supersededTasks } from "../../../core/kernel/ai-task-rows.ts";
-import type { Database } from "../../../core/kernel/database.ts";
 import { requeuedDigests } from "../../../core/kernel/digest-sweep.ts";
 import type { JobOutcome, JobPorts, JobWrites } from "../../../core/kernel/job-outcome.ts";
 import {
@@ -15,62 +10,11 @@ import {
   restoreRuns,
 } from "../../../core/kernel/schema.ts";
 import type { RestoreRow } from "../../../core/kernel/schema.ts";
-import type { Manifest } from "../../export/core/export-format.ts";
 import { restoredWiki } from "../../wiki/core/wiki-restored.ts";
-import { EMBEDDED_JOB_ID } from "./named-files.ts";
-import { tableSpec } from "./restore-registry.ts";
+import { resetCheckProgress } from "../../x/core/x-check.ts";
+import { jobKeyWrites, sequenceWrites } from "./restore-sequences.ts";
 import type { Release } from "./restore-source.ts";
 import { endedUnit, tallied } from "./restore-unit.ts";
-
-const sqliteSequence = sqliteTable("sqlite_sequence", {
-  name: text("name"),
-  seq: integer("seq"),
-});
-
-function sequenceWrites(db: Database, manifest: Readonly<Manifest>) {
-  return Object.entries(manifest.sequences).flatMap(([name, counter]) => {
-    if (tableSpec(name)?.autoIncrement !== true) return [];
-
-    const seq = Math.min(counter, RESTORE_SEQUENCE_WRITE_LIMIT);
-
-    return [
-      db
-        .update(sqliteSequence)
-        .set({ seq: sql`max(${sqliteSequence.seq}, ${seq})` })
-        .where(eq(sqliteSequence.name, name)),
-      db.insert(sqliteSequence).select(
-        db
-          .select({ name: sql<string>`${name}`.as("name"), seq: sql<number>`${seq}`.as("seq") })
-          .from(sql`(select 1)`)
-          .where(
-            notExists(
-              sql`(select 1 from ${sqliteSequence} where ${sqliteSequence.name} = ${name})`,
-            ),
-          ),
-      ),
-    ];
-  });
-}
-
-function jobKeyWrites(db: Database) {
-  return [
-    db
-      .update(sqliteSequence)
-      .set({ seq: sql`max(${sqliteSequence.seq}, ${EMBEDDED_JOB_ID})` })
-      .where(eq(sqliteSequence.name, "jobs")),
-    db.insert(sqliteSequence).select(
-      db
-        .select({
-          name: sql<string>`'jobs'`.as("name"),
-          seq: sql<number>`${EMBEDDED_JOB_ID}`.as("seq"),
-        })
-        .from(sql`(select 1)`)
-        .where(
-          sql`${EMBEDDED_JOB_ID} > 0 and not exists (select 1 from ${sqliteSequence} where ${sqliteSequence.name} = 'jobs')`,
-        ),
-    ),
-  ];
-}
 
 export function finishUnit(
   ports: JobPorts,
@@ -86,6 +30,7 @@ export function finishUnit(
     ...singletons,
     supersededTasks(db, sql`true`),
     db.update(databaseIdentity).set({ value: NEW_DATABASE_IDENTITY, noOlderOn: null }),
+    resetCheckProgress(db),
     ...requeuedDigests(db),
     db
       .update(restoreRuns)

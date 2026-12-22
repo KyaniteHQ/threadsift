@@ -47,7 +47,7 @@ const HELD_LISTING = "1000000000000000008";
 const WHOLE = ["1000000000000000009", "1000000000000000010", "1000000000000000011"];
 const STOPPED = ["1000000000000000012", "1000000000000000013", "1000000000000000014"];
 const UNTOUCHED_STATE = { generation: 0, cleared: 0, files: 1 };
-const WITHDRAWAL_CALLS = 8;
+const WITHDRAWAL_CALLS = 10;
 const CALLS_PER_WITHDRAWN_ITEM = 3;
 const WITHDRAWN_STATE = { generation: 1, cleared: 1, files: 0 };
 
@@ -133,7 +133,7 @@ describe("a thread waits as stored state until every post of it was judged, and 
       withdraw: () => withdraw(HELD),
     });
 
-    assert.deepEqual(held.answer, { kind: "applied", removed: 1, refreshed: 0 });
+    assert.deepEqual(held.answer, { kind: "held" });
     assert.deepEqual(held.kept, [held.text, held.exported]);
 
     const heldLater = await heldWithdrawal(t, verified, insertedXItem(verified, HELD_LATER), {
@@ -141,7 +141,7 @@ describe("a thread waits as stored state until every post of it was judged, and 
       withdraw: () => withdraw(HELD_LATER),
     });
 
-    assert.deepEqual(heldLater.answer, { kind: "applied", removed: 1, refreshed: 0 });
+    assert.deepEqual(heldLater.answer, { kind: "held" });
     assert.deepEqual(heldLater.kept, [heldLater.exported]);
     assert.equal(heldLater.exportListed, false);
 

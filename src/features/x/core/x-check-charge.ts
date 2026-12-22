@@ -53,7 +53,7 @@ export function reservationOf(ids: number, now: number): Reservation {
   return { micros: batchNeedMicros(ids), day: utcDayOf(now) };
 }
 
-export function releasedReservation(db: Database, { micros, day }: Readonly<Reservation>) {
+function releasedReservation(db: Database, { micros, day }: Readonly<Reservation>) {
   return checkReleased(db, day, micros);
 }
 

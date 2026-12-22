@@ -11,6 +11,7 @@ import { XSettingsViewSchema } from "../../src/core/contract/x-settings-contract
 import type { XReaderChoice } from "../../src/core/contract/x-settings-contract.ts";
 import { callOk, parsedBody, del, parsedFrom, post, put } from "./calls.ts";
 import { savedSetting } from "./setting-save.ts";
+import { callUnlessRestoring, isRestoring } from "./unavailable.ts";
 import {
   DATABASE_WRITE_DEADLINE_MS,
   REQUEST_WRITE_DEADLINE_MS,
@@ -63,8 +64,15 @@ function postedTo<Parsed>(action: string, schema: ZodType<Parsed>) {
   return parsedFrom(post(REQUEST_WRITE_DEADLINE_MS), `${X_API_SETTINGS}/${action}`, schema);
 }
 
-export function runXCheck() {
-  return postedTo("check", XApiSettingsViewSchema);
+export async function runXCheck() {
+  const response = await callUnlessRestoring(
+    post(REQUEST_WRITE_DEADLINE_MS),
+    `${X_API_SETTINGS}/check`,
+    { tolerates: [412] },
+  );
+  if (isRestoring(response)) return "restoring" as const;
+  if (response.status === 412) return "library-changed" as const;
+  return parsedBody(response, XApiSettingsViewSchema);
 }
 
 export function verifyXToken() {
