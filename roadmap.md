@@ -237,7 +237,7 @@ Include these details in the brief. The launcher skips permission prompts.
 
 - For a question send `NEED` through herdr and wait. The orchestrator replies from code, docs and issues or asks the owner about unresolved product decisions. Record both prompts. Otherwise follow the implementer's stop rules.
 - Save the report and logs under `/tmp`. Include the lint result, evidence for each Check criterion and any blockers. Send `DONE` with the report path.
-- For each verification command after commit, log the commit SHA, working directory, command, inputs, tool versions, lockfile hash and start time. Capture the output and end with `exit N`. Check that the commit stays the same and `git status --porcelain` stays empty before and after the run. Record both checks. Omit secrets.
+- For each verification command after commit, log the commit SHA, working directory, command, inputs, tool versions, lockfile hash and start time. For a browser smoke also log its duration and the 1-minute load average just before and after it ([Deadline](docs/testing.md#browser-smoke)). Capture the output and end with `exit N`. Check that the commit stays the same and `git status --porcelain` stays empty before and after the run. Record both checks. Omit secrets.
 - The orchestrator monitors all agents with `claude-tools agent watch`. If a turn ends or blocks without a report, read the tab and prompt for it. Restart a vanished agent with the same brief.
 
 ### Verify and land
