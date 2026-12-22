@@ -7,14 +7,13 @@ import { z } from "zod";
 
 import type { Database } from "../src/core/kernel/database.ts";
 import { withCleanup } from "../src/core/kernel/failure-log.ts";
-import { digestOutputTokens, submittedOf } from "../src/features/digest/core/digest-prompt.ts";
+import { digestOutputTokens } from "../src/features/digest/core/digest-prompt.ts";
 import { proxyTo } from "../src/targets/node/database.ts";
 import { libraryReader } from "./provider-comparison-library.ts";
 import { compatibleSource } from "./provider-comparison-source.ts";
 
 const Selector = z.union([z.number().int().positive(), z.url()]);
 const SelectedItem = z.object({ id: z.number().int().positive(), generation: z.number().int() });
-const StoredTask = z.object({ id: z.number().int().positive(), inputs: z.string() });
 const UNAVAILABLE_REASONS = [
   "item-not-found",
   "invalid-digest-input",
@@ -60,29 +59,6 @@ export const SnapshotSchema = z.object({
 export type Snapshot = z.infer<typeof SnapshotSchema>;
 export type ComparisonItem = Snapshot["items"][number];
 
-function fromTask(
-  task: Readonly<z.infer<typeof StoredTask>>,
-  selector: z.infer<typeof Selector>,
-  item: Readonly<z.infer<typeof SelectedItem>>,
-): ComparisonItem {
-  try {
-    const submitted = submittedOf(task.inputs);
-
-    return {
-      kind: "ready",
-      selector,
-      itemId: item.id,
-      generation: item.generation,
-      taskId: task.id,
-      input: task.inputs,
-      submitted,
-      maxOutputTokens: digestOutputTokens(submitted),
-    };
-  } catch {
-    return { kind: "unavailable", selector, itemId: item.id, reason: "invalid-digest-input" };
-  }
-}
-
 async function captureItem(
   sqlite: DatabaseSync,
   db: Database,
@@ -101,16 +77,6 @@ async function captureItem(
     return { kind: "unavailable", selector, itemId: null, reason: "item-not-found" };
   }
   const { id: itemId, generation } = found.data;
-  const task = StoredTask.safeParse(
-    sqlite
-      .prepare(
-        "select id, inputs from ai_tasks where item_id = ? and input_revision = ? and kind = 'digest' order by id desc limit 1",
-      )
-      .get(itemId, generation),
-  );
-
-  if (task.success) return fromTask(task.data, selector, found.data);
-
   const prompt = await reader.prepare(db, itemId);
 
   return prompt.kind === "unavailable"

@@ -4,7 +4,13 @@ import { describe, it } from "node:test";
 import { z } from "zod";
 
 import { DIGEST_ANSWER } from "./bot-kinds-cases.ts";
-import { applyBotResult, botInstance, openJobOf, sentTask } from "./bot-kinds-fixtures.ts";
+import {
+  applyBotResult,
+  botInstance,
+  openJobOf,
+  sentInputOf,
+  sentTask,
+} from "./bot-kinds-fixtures.ts";
 import { downloadedZip, readyExport } from "./export-restore-fixtures.ts";
 import type { Instance } from "./instance.ts";
 import { appliedUnderLease } from "./x-lease-apply.ts";
@@ -61,7 +67,7 @@ const holdsWords = async (instance: Instance, exportId: number): Promise<boolean
   Buffer.from(await downloadedZip(instance, exportId)).includes(WORDS);
 
 describe("the Daily check drops a reply that is not a Kept comment", () => {
-  it("fails the Export that holds the reply and empties the input of every Digest task that held it, also as the author's follow-up or still unanswered, and leaves the Digest and the open task that was not sent it", async (t) => {
+  it("fails the Export that holds the reply and empties the input of every Digest task that held it, also as the author's follow-up, still unanswered or ended by an older build that kept its input, and leaves the Digest and the open task that was not sent it", async (t) => {
     const instance = await botInstance();
     const { database } = instance;
 
@@ -111,6 +117,14 @@ describe("the Daily check drops a reply that is not a Kept comment", () => {
         })),
         Date.now(),
       );
+
+    for (const { id } of [asComment, answered]) {
+      assert.equal(sentInputOf(instance, id), "");
+      database.exec(
+        "update ai_tasks set inputs = (select text from sent_texts where task_id = id) where id = ?",
+        id,
+      );
+    }
 
     const exported = await readyExport(instance);
     const tasks = taskRows();

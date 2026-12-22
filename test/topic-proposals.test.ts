@@ -4,12 +4,15 @@ import { after, before, describe, it } from "node:test";
 import { z } from "zod";
 
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { paste, saveProvider, until } from "./library-fixtures.ts";
+import { paste } from "./library-fixtures.ts";
 import { seedDeclined } from "./proposal-seed.ts";
+import { saveRecordingProvider, sentAs } from "./sent-prompts.ts";
+import type { PromptRecorder } from "./sent-prompts.ts";
 import { proposeTopics, topicId } from "./topic-accept-fixtures.ts";
 
 describe("the Topic job's input", () => {
   let instance: Instance;
+  let provider: PromptRecorder;
 
   before(async () => {
     instance = await Instance.start({ secretKey: SECRET_KEY });
@@ -22,10 +25,13 @@ describe("the Topic job's input", () => {
     await paste(instance, "f", { title: "F", topic: "Puzzle" });
     await paste(instance, "g", { title: "G", topic: "Puzzles" });
     await paste(instance, "h", { title: "H", topic: "Puzzles" });
-    await saveProvider(instance);
+    provider = await saveRecordingProvider(instance);
   });
 
-  after(() => instance.close());
+  after(async () => {
+    await instance.close();
+    await provider.stop();
+  });
 
   it("sends the undecided pairs, most used first, leaves out a Topic with no Item and both decided pairs, and names no Item on its task", async () => {
     instance.database.exec("insert into topics (key, name) values ('game', 'Game')");
@@ -37,28 +43,23 @@ describe("the Topic job's input", () => {
     ]);
     await instance.tick();
 
-    const [task] = await until(
-      "a topic_proposals task exists",
-      () =>
-        instance.database.rows(
-          z.object({ inputs: z.string(), item_id: z.number().nullable() }),
-          "select inputs, item_id from ai_tasks where kind = 'topic_proposals'",
-        ),
-      (found) => found.length > 0,
-    );
-
-    const { pairs } = z
-      .object({
+    const { pairs } = await sentAs(
+      provider,
+      z.object({
         pairs: z.array(
           z.tuple([
             z.object({ id: z.number(), items: z.number(), tags: z.array(z.string()) }),
             z.object({ id: z.number(), items: z.number(), tags: z.array(z.string()) }),
           ]),
         ),
-      })
-      .parse(JSON.parse(task?.inputs ?? ""));
+      }),
+    );
+    const tasks = instance.database.rows(
+      z.object({ item_id: z.number().nullable() }),
+      "select item_id from ai_tasks where kind = 'topic_proposals'",
+    );
 
-    assert.equal(task?.item_id, null);
+    assert.deepEqual(tasks, [{ item_id: null }]);
     assert.deepEqual(
       pairs.map((pair) => pair.map(({ id }) => id)),
       [

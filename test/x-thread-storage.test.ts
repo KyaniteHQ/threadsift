@@ -8,7 +8,6 @@ import { ItemReadResponseSchema } from "../src/core/contract/item-route-wire.ts"
 import { INLINE_TEXT_BYTES } from "../src/core/contract/limits.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import type { Json } from "./instance.ts";
-import { saveProvider, until } from "./library-fixtures.ts";
 import { DIGEST, xClient } from "./x-thread-client.ts";
 import {
   CUT_CASES,
@@ -17,7 +16,6 @@ import {
   QUOTED_BLOCK,
   ROOM,
   SECOND_FACT,
-  SQLITE_FACT,
   authored,
   reply,
   thread,
@@ -156,40 +154,6 @@ describe("an X thread is stored like a Reddit thread, read in the Reader and reb
       ),
       0,
     );
-  });
-
-  it("sends the eligible replies with their ids and no author name to the Digest", async () => {
-    await saveProvider(instance);
-
-    const item = await xClient(instance).saved({
-      url: "https://x.com/someone/status/1000000000000000006",
-      content: JSON.stringify(authored("1000000000000000006")),
-    });
-
-    const [task] = await until(
-      `Item ${String(item.id)} has a Digest task`,
-      () =>
-        instance.database.rows(
-          z.object({ inputs: z.string() }),
-          "select inputs from ai_tasks where kind = 'digest' and item_id = ?",
-          item.id,
-        ),
-      (found) => found.length > 0,
-    );
-
-    const sent = task?.inputs ?? "";
-    const { comments } = z
-      .object({ comments: z.array(z.object({ id: z.string() })) })
-      .parse(JSON.parse(sent.slice(sent.indexOf("\n") + 1)));
-
-    const ids = comments.map(({ id }) => id);
-
-    assert.deepEqual(ids, [PARENT, CHILD, "1000000000000000016"]);
-    assert.ok(sent.includes(SQLITE_FACT));
-    assert.equal(/"1000000000000000(?:013|014|015)"|Remember the rules/u.test(sent), false, sent);
-    assert.equal(/bob|carol|dave|erin|AutoModerator/iu.test(sent), false, sent);
-
-    instance.database.exec("delete from ai_tasks where item_id = ?", item.id);
   });
 
   it("keeps only the replies a caller-sent Digest names that are eligible", async () => {

@@ -3,9 +3,11 @@ import { z } from "zod";
 import { DigestIdSchema } from "../src/core/contract/digest-schema.ts";
 import type { DigestId } from "../src/core/contract/digest-schema.ts";
 import type { ProposalState } from "../src/core/contract/proposal-contract.ts";
+import { parsedJson } from "../src/core/kernel/parsed-json.ts";
 import type { Instance } from "./instance.ts";
 import { paste, pasteInOrder, until } from "./library-fixtures.ts";
 import { seedProposal } from "./proposal-seed.ts";
+import type { PromptRecorder } from "./sent-prompts.ts";
 import { claims, jobsOf, nextSweep, releaseClaim } from "./weekly-claim-fixtures.ts";
 
 export interface Seeded {
@@ -114,15 +116,21 @@ const InputSchema = z.object({
 
 export const tasksOf = (instance: Instance) =>
   instance.database.rows(
-    z.object({ id: z.number(), inputs: z.string(), item_id: z.number().nullable() }),
-    "select id, inputs, item_id from ai_tasks where kind = 'disagreement_proposals' order by id",
+    z.object({ id: z.number(), state: z.string(), item_id: z.number().nullable() }),
+    "select id, state, item_id from ai_tasks where kind = 'disagreement_proposals' order by id",
   );
 
-export const sentOf = (instance: Instance) =>
-  tasksOf(instance).map(({ inputs }) => InputSchema.parse(JSON.parse(inputs)));
+export const sentTopicsOf = (text: string) => InputSchema.parse(JSON.parse(text));
+
+export const promptsOf = (provider: PromptRecorder) =>
+  provider.prompts().filter((prompt) => parsedJson(InputSchema, prompt) !== null);
+
+export const sentOf = (provider: PromptRecorder) =>
+  promptsOf(provider).map((prompt) => sentTopicsOf(prompt));
 
 export async function runWeek(instance: Instance): Promise<void> {
-  const before = tasksOf(instance).length;
+  const settled = () => tasksOf(instance).filter(({ state }) => state !== "running").length;
+  const before = settled();
 
   instance.database.exec(
     "update jobs set state = 'done', claim_expires = null where kind = 'disagreement_proposals'",
@@ -130,10 +138,10 @@ export async function runWeek(instance: Instance): Promise<void> {
   releaseClaim(instance, "disagreement_proposals");
   await nextSweep(instance);
   await until(
-    "the weekly disagreement stage claimed its run and its job sent a task or finished",
+    "the weekly disagreement stage claimed its run and its job settled a task or finished",
     () => ({
       claimed: claims(instance, "disagreement_proposals").length,
-      tasks: tasksOf(instance).length,
+      tasks: settled(),
       open: jobsOf(instance, "disagreement_proposals").filter(({ state }) => state !== "done")
         .length,
     }),

@@ -41,6 +41,8 @@ export function stateOf(
   }
 }
 
+export const TEXT_DROPPED = { inputs: "" } as const;
+
 export const RUNNING = sql`${aiTasks.state} = 'running'`;
 
 export const REPORTED = sql`${aiTasks.state} = 'reported'`;
@@ -54,6 +56,8 @@ export function isRunning(task: Readonly<Pick<AiTaskRow, "state">>): boolean {
 export const ANSWERED = isNotNull(aiTasks.answeredAt);
 
 export const UNANSWERED = sql`${RUNNING} and ${aiTasks.answeredAt} is null`;
+
+export const LEFTOVER_TEXT = sql`${aiTasks.inputs} <> '' and not (${aiTasks.executor} = ${GROK_BOT_EXECUTOR} and ${UNANSWERED})`;
 
 export function awaitsAnswer(
   task: Readonly<Pick<AiTaskRow, "state" | "sentAt" | "answeredAt" | "deadline">>,

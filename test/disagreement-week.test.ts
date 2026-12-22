@@ -7,17 +7,20 @@ import {
   checksOf,
   membersText,
   pasteItems,
+  promptsOf,
   proposeDisagreement,
   runWeek,
   sentOf,
   tasksOf,
 } from "./disagreement-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { saveProvider } from "./library-fixtures.ts";
+import { saveRecordingProvider } from "./sent-prompts.ts";
+import type { PromptRecorder } from "./sent-prompts.ts";
 import { topicId } from "./topic-accept-fixtures.ts";
 
 describe("the Topics the weekly disagreement check reads", () => {
   let instance: Instance;
+  let provider: PromptRecorder;
 
   before(async () => {
     instance = await Instance.start({ secretKey: SECRET_KEY });
@@ -40,14 +43,17 @@ describe("the Topics the weekly disagreement check reads", () => {
       membersText(instance, [7, 8]),
     );
     proposeDisagreement(instance, [3, 4], "rejected");
-    await saveProvider(instance);
+    provider = await saveRecordingProvider(instance);
     await runWeek(instance);
   });
 
-  after(() => instance.close());
+  after(async () => {
+    await instance.close();
+    await provider.stop();
+  });
 
   it("sends the touched Topics newest Digest first, at most 12 Items each newest saved first, and leaves out a Topic with one Item, a Topic whose membership is stored and a Topic with one Digest", () => {
-    const [sent] = sentOf(instance);
+    const [sent] = sentOf(provider);
 
     assert.deepEqual(
       sent?.topics.map(({ name, items }) => [name, items.map(({ id }) => id)]),
@@ -60,16 +66,16 @@ describe("the Topics the weekly disagreement check reads", () => {
   });
 
   it("lists the decided pairs of the sent Items and nothing but an Item id, a title and a Summary of each Item", () => {
-    const [sent] = sentOf(instance);
-    const [task] = tasksOf(instance);
+    const [sent] = sentOf(provider);
+    const [prompt = ""] = promptsOf(provider);
 
     assert.deepEqual(sent?.decided, [[3, 4]]);
-    assert.deepEqual(
-      Object.keys(z.record(z.string(), z.unknown()).parse(JSON.parse(task?.inputs ?? "{}"))),
-      ["topics", "decided"],
-    );
-    assert.equal(task?.item_id, null);
-    assert.ok(Buffer.byteLength(task?.inputs ?? "") <= 14_000);
+    assert.deepEqual(Object.keys(z.record(z.string(), z.unknown()).parse(JSON.parse(prompt))), [
+      "topics",
+      "decided",
+    ]);
+    assert.equal(tasksOf(instance)[0]?.item_id, null);
+    assert.ok(Buffer.byteLength(prompt) <= 14_000);
     assert.deepEqual(checksOf(instance), [
       { topic_id: topicId(instance, "Checked"), members: membersText(instance, [7, 8]) },
     ]);

@@ -7,6 +7,8 @@ import { WEEK_MS } from "../src/core/contract/time-units.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { paste, saveProvider, until } from "./library-fixtures.ts";
 import { seedDeclined, seedProposal } from "./proposal-seed.ts";
+import { saveRecordingProvider, sentAs } from "./sent-prompts.ts";
+import type { PromptRecorder } from "./sent-prompts.ts";
 import {
   jobsOf,
   claims,
@@ -193,15 +195,21 @@ describe("deleting an Item while the weekly jobs are open", () => {
 
 describe("the run sends no pair that already has a row, whichever way round the row was stored", () => {
   let instance: Instance;
+  let provider: PromptRecorder;
 
   before(async () => {
     instance = await Instance.start({ secretKey: SECRET_KEY });
     await instance.setUp();
     await seedLibrary(instance);
-    await saveProvider(instance);
+    provider = await saveRecordingProvider(instance);
   });
 
-  after(() => instance.close());
+  after(async () => {
+    await instance.close();
+    await provider.stop();
+  });
+
+  const SentTag = z.object({ id: z.number(), topics: z.array(z.string()) });
 
   it("leaves a rejected and a declined pair out of the task input and sends the pair that has none", async () => {
     const tagId = (name: string): number => {
@@ -225,21 +233,12 @@ describe("the run sends no pair that already has a row, whichever way round the 
     seedDeclined(instance, "tag-merge", [tagId("machine learning"), tagId("machine-learning")]);
     await instance.tick();
 
-    const [task] = await until(
-      "a proposals task exists",
-      () =>
-        instance.database.rows(
-          z.object({ inputs: z.string() }),
-          "select inputs from ai_tasks where kind = 'proposals'",
-        ),
-      (found) => found.length > 0,
+    const { pairs } = await sentAs(
+      provider,
+      z.object({
+        pairs: z.array(z.tuple([SentTag, SentTag])),
+      }),
     );
-
-    const { pairs } = z
-      .object({
-        pairs: z.array(z.tuple([z.object({ id: z.number() }), z.object({ id: z.number() })])),
-      })
-      .parse(JSON.parse(task?.inputs ?? ""));
 
     const sent = pairs.map((pair) => pair.map(({ id }) => id).toSorted((a, b) => a - b));
 

@@ -14,6 +14,8 @@ import { Instance, SECRET_KEY } from "./instance.ts";
 import { saveProvider } from "./library-fixtures.ts";
 import { listedIds, readPage } from "./lost-highlight-fixtures.ts";
 import { seedProposal } from "./proposal-seed.ts";
+import { saveRecordingProvider } from "./sent-prompts.ts";
+import type { PromptRecorder } from "./sent-prompts.ts";
 import { topicId } from "./topic-accept-fixtures.ts";
 import { jobsOf } from "./weekly-claim-fixtures.ts";
 
@@ -79,6 +81,7 @@ describe("disagreement rows beside the other kinds", () => {
 
 describe("a disagreement row stays only while the pair was judged on the Digests that are stored", () => {
   let instance: Instance;
+  let provider: PromptRecorder;
   let changed = 0;
   let moved = 0;
   let rejected = 0;
@@ -91,10 +94,13 @@ describe("a disagreement row stays only while the pair was judged on the Digests
       ...Array.from({ length: 9 }, () => ({ topic: "Reading" })),
       { topic: "Other" },
     ]);
-    await saveProvider(instance);
+    provider = await saveRecordingProvider(instance);
   });
 
-  after(() => instance.close());
+  after(async () => {
+    await instance.close();
+    await provider.stop();
+  });
 
   it("hides at once, and deletes at the next weekly stage, an open row whose Digest changed, and keeps a rejected row", async () => {
     changed = proposeDisagreement(instance, [1, 2]);
@@ -109,7 +115,7 @@ describe("a disagreement row stays only while the pair was judged on the Digests
 
     await runWeek(instance);
     assert.ok(
-      sentOf(instance)
+      sentOf(provider)
         .at(-1)
         ?.decided.some(([first, second]) => first === 5 && second === 6) === true,
     );

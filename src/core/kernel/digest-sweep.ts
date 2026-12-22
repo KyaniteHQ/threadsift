@@ -7,7 +7,7 @@ import { eligibleDigest, openingDigest } from "./digest-opening.ts";
 import { hasCurrentDigest } from "./digest-stored.ts";
 import { NOT_FAILED } from "./item-status.ts";
 import { grokBotChosen, providerSet } from "./provider-saved.ts";
-import { holdsNoRestore } from "./restore-hold.ts";
+import { heldBatch, holdsNoRestore, whileOpen } from "./restore-hold.ts";
 import { items } from "./schema.ts";
 
 const OWED_DIGESTS_PER_SWEEP = 20;
@@ -53,7 +53,7 @@ function owedDigests(
 }
 
 export async function sweepDigests(db: Database, now: number): Promise<void> {
-  await expireAiTasks(db, now);
+  await whileOpen(() => heldBatch(db, [expireAiTasks(db, now)] as const));
   await db.batch(
     owedDigests(db, {
       provider: grokBotChosen(),

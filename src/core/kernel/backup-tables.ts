@@ -11,6 +11,7 @@ import {
 } from "./restore-cell-schemas.ts";
 import { DIGEST_CELLS, SUPPLIED_DIGEST_CELLS } from "./restore-digest-cells.ts";
 import { DIGEST_X_POST_CELLS, X_AUTHOR_CELLS } from "./restore-item-cells.ts";
+import { AI_TASK_REWRITES } from "./restore-rewrites.ts";
 import {
   CATALOG_ENTRY_RULE,
   HIGHLIGHT_RULE,
@@ -183,6 +184,7 @@ export const BACKUP_TABLES = {
       "purpose",
       "release",
     ],
+    rewrites: AI_TASK_REWRITES,
   },
   topics: {
     scope: "whole-table",

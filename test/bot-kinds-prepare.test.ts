@@ -71,12 +71,16 @@ const X_API_CASES: ReadonlyArray<XApiCase> = [
   },
 ];
 
-const SentSchema = z.object({ inputs: z.string(), context: z.string().nullable() });
+const SentSchema = z.object({ text: z.string(), context: z.string().nullable() });
 
 function sentText(instance: Instance, jobId: number): string {
   return instance.database
-    .rows(SentSchema, "select inputs, context from ai_tasks where job_id = ?", jobId)
-    .map(({ inputs, context }) => `${inputs}${context ?? ""}`)
+    .rows(
+      SentSchema,
+      "select text, context from ai_tasks join sent_texts on task_id = id where job_id = ?",
+      jobId,
+    )
+    .map(({ text, context }) => `${text}${context ?? ""}`)
     .join("");
 }
 
