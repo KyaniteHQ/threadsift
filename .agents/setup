@@ -46,8 +46,8 @@ install_cli() {
 
 configure_podman() {
   if ! command -v newuidmap >/dev/null && sudo -n true 2>/dev/null; then
-    sudo apt-get update -qq
-    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq uidmap
+    { sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq uidmap; } ||
+      echo "setup: uidmap install failed, so rootless podman cannot start containers" >&2
   fi
   mkdir -p "$HOME/.config/containers"
   printf '[engine]\ncgroup_manager = "cgroupfs"\n' >"$HOME/.config/containers/containers.conf"
