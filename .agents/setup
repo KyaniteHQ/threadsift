@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+repo_root=$PWD
+state=$HOME/.local/share/threadsift-orb
+profile=$state/nix-profile
+export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+
+sed -i '\#^/\.agents/resume$#d' "$(git rev-parse --git-path info/exclude)"
+
+step() {
+  local name=$1 started=$SECONDS
+  shift
+  echo "setup: $name"
+  "$@"
+  echo "setup: $name took $((SECONDS - started))s"
+}
+
+configure_nix() {
+  local conf=$HOME/.config/nix/nix.conf line='extra-experimental-features = nix-command flakes'
+  mkdir -p "$(dirname "$conf")"
+  grep -Fqx "$line" "$conf" 2>/dev/null || printf '%s\n' "$line" >>"$conf"
+}
+
+install_cli() {
+  local source
+  source=$(jq -r '.nodes[.nodes.root.inputs.nixpkgs].locked | "github:\(.owner)/\(.repo)/\(.rev)?narHash=\(.narHash | @uri)"' devenv.lock)
+  if [[ ! -x $profile/bin/devenv || ! -x $profile/bin/direnv || $(cat "$state/source" 2>/dev/null) != "$source" ]]; then
+    mkdir -p "$state"
+    rm -rf "$profile" "$profile"-*
+    nix profile add --profile "$profile" "$source#devenv" "$source#direnv"
+    printf '%s\n' "$source" >"$state/source"
+  fi
+  mkdir -p "$HOME/.local/bin"
+  ln -sfn "$profile/bin/devenv" "$profile/bin/direnv" "$HOME/.local/bin/"
+}
+
+write_login_hook() {
+  cat >"$state/activate.bash" <<EOF
+if [[ -z \${THREADSIFT_ORB_ACTIVATING:-} && ( \$PWD == "$repo_root" || \$PWD == "$repo_root/"* ) ]]; then
+  export THREADSIFT_ORB_ACTIVATING=1
+  export PATH="$profile/bin:\$PATH"
+  eval "\$(env -u DIRENV_DIR -u DIRENV_DIFF -u DIRENV_FILE -u DIRENV_WATCHES direnv export bash)"
+  unset THREADSIFT_ORB_ACTIVATING
+fi
+EOF
+}
+
+check_login_shell() {
+  # shellcheck disable=SC2016
+  env -i HOME="$HOME" USER="$(id -un)" PATH=/usr/bin:/bin /bin/bash -lc '
+    test "$DEVENV_ROOT" = "$PWD" || exit 1
+    for tool in devenv direnv node pnpm podman; do command -v "$tool" || exit 1; done
+    node --version
+    pnpm --version'
+}
+
+step "nix config" configure_nix
+step "devenv CLI" install_cli
+export PATH="$profile/bin:$PATH"
+step "devenv shell and pnpm install" devenv shell -- pnpm install --frozen-lockfile
+step "login hook" write_login_hook
+step "resume" .agents/resume
+step "login shell" check_login_shell
