@@ -58,9 +58,9 @@ describe("the owner cancels, resumes and undoes a Restore", () => {
   it("cancels an upload at once, deletes its parts, and cancels again with 204", async () => {
     const id = await uploadedRestore(target, zip);
 
-    assert.deepEqual(await listedKeys(target.core.files, `restores/${String(id)}/`), [
-      `restores/${String(id)}/part-1`,
-    ]);
+    const keys = await listedKeys(target.core.files, `restores/${String(id)}/`);
+    assert.equal(keys.length, 1);
+    assert.match(keys[0] ?? "", /\/part-1-[a-f0-9]{32}$/u);
     assert.equal((await send("DELETE", id)).status, 204);
     assert.equal((await restoreStatus(target)).state, "cancelled");
     assert.deepEqual(await listedKeys(target.core.files, `restores/${String(id)}/`), []);

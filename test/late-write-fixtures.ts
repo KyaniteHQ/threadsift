@@ -12,7 +12,7 @@ import {
   RESTORE_DEADLINE_MS,
   restoreStatus,
   settledRestore,
-  uploadedRestore,
+  runningLegacyRestore,
 } from "./restore-fixtures.ts";
 import { nextSweep } from "./weekly-claim-fixtures.ts";
 import { entriesOf, rootOf, withoutEntry, zipOf } from "./zip-fixtures.ts";
@@ -92,9 +92,7 @@ export async function cancelledWhileHeld(
   bytes: Uint8Array,
   reached: Promise<void>,
 ): Promise<void> {
-  const id = await uploadedRestore(instance, bytes);
-
-  assert.equal((await instance.send("POST", `/api/restore/${String(id)}/start`)).status, 202);
+  const id = await runningLegacyRestore(instance, bytes);
   await reached;
   assert.equal((await instance.send("DELETE", `/api/restore/${String(id)}`)).status, 202);
   assert.equal((await settledRestore(instance, ["cancelled", "cancel-failed"])).state, "cancelled");
@@ -108,9 +106,7 @@ const waitingRestores = (instance: Instance) =>
   )[0]?.count ?? 0;
 
 export async function startedToFiles(instance: Instance, bytes: Uint8Array): Promise<void> {
-  const id = await uploadedRestore(instance, bytes);
-
-  assert.equal((await instance.send("POST", `/api/restore/${String(id)}/start`)).status, 202);
+  await runningLegacyRestore(instance, bytes);
   await until(
     "the Restore is done or waits before its files",
     () => restoreStatus(instance),

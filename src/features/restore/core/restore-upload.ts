@@ -38,6 +38,7 @@ export async function createRestore(
           .insert(restoreRuns)
           .values({
             state: "uploading",
+            partManifest: "{}",
             bytes,
             parts,
             partBytes: RESTORE_PART_BYTES,
@@ -66,6 +67,7 @@ export async function createRestore(
 type StoredPart =
   | { readonly kind: "stored" }
   | { readonly kind: "missing" }
+  | { readonly kind: "legacy-upload" }
   | { readonly kind: "not-uploading" }
   | { readonly kind: "wrong-length" };
 
@@ -73,27 +75,21 @@ function selectPart(
   db: Database,
   run: Readonly<{ id: number; createdAt: number }>,
   part: number,
-  version: string | undefined,
+  version: string,
 ) {
   const { id } = run;
   return db
     .update(restoreRuns)
     .set({
       updatedAt: Date.now(),
-      ...(version === undefined
-        ? null
-        : {
-            partManifest: sql`json_set(${restoreRuns.partManifest}, ${'$."' + String(part) + '"'}, ${version})`,
-          }),
+      partManifest: sql`json_set(${restoreRuns.partManifest}, ${'$."' + String(part) + '"'}, ${version})`,
     })
     .where(
       and(
         eq(restoreRuns.id, id),
         eq(restoreRuns.createdAt, run.createdAt),
         eq(restoreRuns.state, "uploading"),
-        version === undefined
-          ? sql`${restoreRuns.partManifest} is null`
-          : sql`${restoreRuns.partManifest} is not null`,
+        sql`${restoreRuns.partManifest} is not null`,
       ),
     )
     .returning({ id: restoreRuns.id });
@@ -108,22 +104,17 @@ export async function storePart(
   if (run === null || part > run.parts) return { kind: "missing" };
 
   if (run.state !== "uploading") return { kind: "not-uploading" };
+  if (run.partManifest === null) return { kind: "legacy-upload" };
 
   if (bytes.length !== partLength(run, part)) return { kind: "wrong-length" };
 
-  const version = run.partManifest === null ? undefined : crypto.randomUUID().replaceAll("-", "");
-  const previous = version === undefined ? undefined : selectedParts(run).get(part);
+  const version = crypto.randomUUID().replaceAll("-", "");
+  const previous = selectedParts(run).get(part);
   const key = restorePartKey(id, part, version);
 
   await files.put(key, bytes);
 
   const touched = await selectPart(db, run, part, version);
-
-  if (version === undefined && touched.length === 0) {
-    const after = await restoreById(db, id);
-
-    if (after?.state === "running" || after?.state === "paused") return { kind: "stored" };
-  }
 
   const obsolete = touched.length === 0 ? key : previous;
 

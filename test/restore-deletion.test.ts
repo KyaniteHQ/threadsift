@@ -6,7 +6,7 @@ import { listedKeys } from "../src/core/kernel/file-pages.ts";
 import { exportedZip } from "./export-restore-fixtures.ts";
 import { imagesOf, storeImages } from "./file-store-fixtures.ts";
 import { paste, until } from "./library-fixtures.ts";
-import { startedRestore, restoredDone } from "./restore-fixtures.ts";
+import { restoredLegacy } from "./restore-fixtures.ts";
 import { fresh, restoredVersion, savedText, savedX, text } from "./restore-generation-fixtures.ts";
 import { appliedUnderLease } from "./x-lease-apply.ts";
 
@@ -56,8 +56,7 @@ for (const rollback of [true, false]) {
       assert.equal((await target.send("DELETE", "/api/items/" + String(id))).status, 204);
       if (rollback) {
         target.database.exec("update restores set updated_at = 1 where state = 'done'");
-        await startedRestore(target, zip);
-        await restoredDone(target);
+        await restoredLegacy(target, zip);
         assert.ok((await listedKeys(target.core.files, "items/")).includes(key));
       }
       await cleanFiles(target.core);

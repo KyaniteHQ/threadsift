@@ -1,6 +1,4 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
 import type { TestContext } from "node:test";
 
 import { z } from "zod";
@@ -18,6 +16,7 @@ import { exportedZip } from "./export-restore-fixtures.ts";
 import type { Answer, Instance } from "./instance.ts";
 import { loggedAttempts, untilRetried } from "./job-fixtures.ts";
 import { until } from "./library-fixtures.ts";
+import { blockItemFiles, runningLegacyRestore } from "./restore-legacy.ts";
 import { zipOfFiles } from "./zip-fixtures.ts";
 
 export { folderMirror } from "./library-fixtures.ts";
@@ -170,32 +169,11 @@ export async function restoredDone(instance: Instance) {
   return status;
 }
 
-function itemFilesPath(instance: Instance): string {
-  return join(dirname(instance.databaseFile), "data", "files", "items");
-}
+export { runningLegacyRestore, unblockItemFiles } from "./restore-legacy.ts";
 
-const heldItemFilesPath = (instance: Instance): string => `${itemFilesPath(instance)}.held`;
-
-function blockItemFiles(instance: Instance): void {
-  const path = itemFilesPath(instance);
-
-  mkdirSync(dirname(path), { recursive: true });
-
-  if (statSync(path, { throwIfNoEntry: false })?.isDirectory() === true) {
-    renameSync(path, heldItemFilesPath(instance));
-  }
-
-  writeFileSync(path, "");
-}
-
-export function unblockItemFiles(instance: Instance): void {
-  const path = itemFilesPath(instance);
-
-  if (statSync(path, { throwIfNoEntry: false })?.isFile() === true) rmSync(path);
-
-  if (existsSync(heldItemFilesPath(instance))) {
-    renameSync(heldItemFilesPath(instance), itemFilesPath(instance));
-  }
+export async function restoredLegacy(instance: Instance, zip: Uint8Array) {
+  await runningLegacyRestore(instance, zip);
+  return restoredDone(instance);
 }
 
 export function talliedByEarlierTables(instance: Instance, id: number): void {
@@ -207,10 +185,8 @@ export function talliedByEarlierTables(instance: Instance, id: number): void {
 
 export async function gaveUpInFiles(t: TestContext, instance: Instance, bytes: Uint8Array) {
   const attempts = loggedAttempts(t, "restore");
-  const id = await uploadedRestore(instance, bytes);
-
   blockItemFiles(instance);
-  assert.equal((await instance.send("POST", `/api/restore/${String(id)}/start`)).status, 202);
+  const id = await runningLegacyRestore(instance, bytes);
 
   const paused = await settledAfterRetries(instance, "paused");
 

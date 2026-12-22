@@ -8,6 +8,7 @@ import { items } from "../src/core/kernel/schema.ts";
 import { fetchedPartWrites } from "../src/features/item/core/search.ts";
 import { placePostText } from "../src/features/thread/core/post-text-files.ts";
 import type { Instance } from "./instance.ts";
+import { readLocation } from "./restore-file-location.ts";
 import type { Entries } from "./zip-fixtures.ts";
 
 export const postTextKey = (id: number): string => `items/${String(id)}/post-1-1.md`;
@@ -24,6 +25,12 @@ export async function bytesOfKey(instance: Instance, key: string): Promise<Uint8
   assert.ok(bytes !== null, `${key} is stored`);
 
   return bytes;
+}
+
+export async function restoredBytes(instance: Instance, key: string) {
+  const location = await readLocation(instance.core.db, key);
+  assert.ok(location !== null && location.startsWith("objects/"));
+  return bytesOfKey(instance, location);
 }
 
 export function itemTextAt(instance: Instance, id: number, key: string): void {

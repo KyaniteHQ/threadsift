@@ -7,7 +7,7 @@ import { prepareMedia } from "../src/features/media/core/article-images.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { appliedUnderLease } from "./x-lease-apply.ts";
 import { PNG_BASE64, namedItem, pictured, picturesOf, replied } from "./x-picture-fixtures.ts";
-import { restoredWithout } from "./x-picture-restore.ts";
+import { assertRestoredPicture, restoredWithout } from "./x-picture-restore.ts";
 import { quoting } from "./x-verify-job-fixtures.ts";
 
 const idAt = (offset: number) => String(1_900_000_000_000_000_100n + BigInt(offset));
@@ -142,13 +142,14 @@ describe("an X Item keeps its photos apart from the pictures of its authors", ()
     const kept = await pictured(instance, itemId, "carol");
 
     target = await restoredWithout(instance, lost);
+    await assertRestoredPicture(target, itemId, kept);
 
     assert.deepEqual(await picturesOf(target, itemId), {
       rows: [
         ["carol", kept, null],
         ["someone", null, "file-missing"],
       ],
-      files: [kept],
+      files: [],
       routes: ["carol"],
       mediaRows: 2,
     });

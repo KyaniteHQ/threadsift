@@ -11,6 +11,7 @@ import {
   droppedLabel,
   failureLabel,
   interruptedLabel,
+  refusalLabel,
   missingFilesLabel,
   openItemsLabel,
   queuedDigestsLabel,
@@ -42,8 +43,9 @@ function statusLine(view: RestoreStatus, progress: Progress | null): string | nu
       return RESTORE_TEXT.done;
     case "cancelled":
       return view.libraryEmpty ? RESTORE_TEXT.cancelled : RESTORE_TEXT.cancelledKept;
-    case "none":
     case "uploading":
+      return view.legacyUpload === true ? refusalLabel("legacy-upload") : null;
+    case "none":
     case "paused":
     case "cancel-failed":
     case "failed":
@@ -95,6 +97,7 @@ function Detail({ view, progress }: Readonly<{ view: RestoreStatus; progress: Pr
 
   switch (view.state) {
     case "uploading":
+      if (view.legacyUpload === true) return null;
       return <p className="ai-meta">{interruptedLabel(view.received.length, view.parts)}</p>;
     case "running":
       if (view.fileWait !== null) {
@@ -207,8 +210,9 @@ function offersPicker(view: RestoreStatus): boolean {
       return false;
     case "failed":
       return !view.holdsLibrary;
-    case "none":
     case "uploading":
+      return view.legacyUpload !== true;
+    case "none":
     case "done":
     case "cancelled":
       return true;

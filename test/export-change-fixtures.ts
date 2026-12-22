@@ -10,7 +10,7 @@ import {
   restoredCopy,
   rowsOf,
 } from "./export-change-run.ts";
-import { MIB, bytesOfKey, imagesOf, notesOf, storeImages } from "./file-store-fixtures.ts";
+import { MIB, restoredBytes, imagesOf, notesOf, storeImages } from "./file-store-fixtures.ts";
 import type { StagedImages } from "./file-store-fixtures.ts";
 import type { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
@@ -117,7 +117,7 @@ export async function assertImagesStoredWhileExporting(t: TestContext, instance:
     assert.equal(status.state, "done", JSON.stringify(status));
     assert.deepEqual(rowsOf(into, MEDIA_ROWS), held);
 
-    const stored = await Promise.all(fresh.images.map(({ key }) => bytesOfKey(into, key)));
+    const stored = await Promise.all(fresh.images.map(({ key }) => restoredBytes(into, key)));
 
     fresh.images.forEach(({ key, bytes }, at) => {
       assertSameBytes(stored[at] ?? new Uint8Array(), bytes, key);

@@ -94,7 +94,7 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
     await target.close();
     const id = await started(withCopiedLines(entries, "reddit_settings", '"id":1', '"id":2'));
     await settledAfterRetries(target, "paused");
-    assert.equal(restoreProgress(target, id).phase, "tables");
+    assert.equal(restoreProgress(target, id).phase, "generation-tables");
   });
 
   it("leaves out an Item and a Log entry whose Topic the zip lacks, the Log entry of that Item, a duplicate Log entry and an orphan Note, and counts them in dropped", async () => {

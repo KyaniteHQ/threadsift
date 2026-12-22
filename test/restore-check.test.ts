@@ -81,7 +81,9 @@ describe("the check refuses a zip it cannot trust before it writes a record", ()
   it("fails with incomplete-upload when a stored part is shorter than announced, deletes the parts and leaves the library empty", async () => {
     const id = await uploadedRestore(target, zip);
 
-    await target.core.files.put(`restores/${String(id)}/part-1`, zip.subarray(0, zip.length - 100));
+    const [key] = await listedKeys(target.core.files, `restores/${String(id)}/`);
+    assert.ok(key !== undefined);
+    await target.core.files.put(key, zip.subarray(0, zip.length - 100));
     assert.equal((await target.send("POST", `/api/restore/${String(id)}/start`)).status, 202);
     await expectRefused(id, "incomplete-upload");
   });

@@ -35,6 +35,7 @@ import {
   OPEN,
   PARTS_GONE,
   PARTS_MISSING,
+  LEGACY_UPLOAD,
   PAST_UPLOAD,
   START_DESCRIPTION,
   STATUS_DESCRIPTION,
@@ -100,8 +101,8 @@ const partRoute = createRoute({
     ...accessRefusals(PART_OWNER),
     404: jsonBody(ErrorResponseSchema, "No restore has this id, or it has no such part."),
     409: jsonBody(
-      restoreAnswerSchema("not-uploading"),
-      "`code` is `not-uploading`: the upload closed before this part could be selected. A legacy upload can still answer 204 for a late write while the restore is running or paused.",
+      restoreAnswerSchema("legacy-upload", "not-uploading"),
+      "`code` is `not-uploading`: the upload closed before this part could be selected. Or `legacy-upload`: cancel the upload from before the update and upload the zip again.",
     ),
     413: jsonBody(TooLargeResponseSchema, "The limit is the `partBytes` of the restore."),
   },
@@ -122,8 +123,8 @@ const startRoute = createRoute({
     ...accessRefusals(OWNER),
     404: jsonBody(ErrorResponseSchema, "No restore has this id."),
     409: jsonBody(
-      restoreAnswerSchema("library-not-empty", "not-uploading", "vault-busy"),
-      `\`code\` is \`library-not-empty\`: ${LIBRARY_NOT_EMPTY} Or \`not-uploading\`: the restore is past its upload, because it is running, paused, cancelling, failed, cancelled or done. Or \`vault-busy\`: the Vault mirror holds a write lease. The uploaded parts stay available for retry.`,
+      restoreAnswerSchema("legacy-upload", "library-not-empty", "not-uploading", "vault-busy"),
+      `\`code\` is \`library-not-empty\`: ${LIBRARY_NOT_EMPTY} Or \`not-uploading\`: the restore is past its upload, because it is running, paused, cancelling, failed, cancelled or done. Or \`vault-busy\`: the Vault mirror holds a write lease. The uploaded parts stay available for retry. Or \`legacy-upload\`: cancel the upload from before the update and upload the zip again.`,
     ),
   },
 });
@@ -207,8 +208,9 @@ function registerUploadRoutes(app: OpenAPIHono, ports: Ports): void {
         return c.body(null, 204);
       case "missing":
         return notFound(c);
+      case "legacy-upload":
       case "not-uploading":
-        return c.json(PAST_UPLOAD, 409);
+        return c.json(stored.kind === "legacy-upload" ? LEGACY_UPLOAD : PAST_UPLOAD, 409);
       case "wrong-length":
         return c.json({ error: "The body is not the length this part must have" }, 400);
       default:
@@ -229,8 +231,9 @@ function registerRunRoutes(app: OpenAPIHono, ports: Ports): void {
         return c.json({ id }, 202);
       case "missing":
         return notFound(c);
+      case "legacy-upload":
       case "not-uploading":
-        return c.json(PAST_UPLOAD, 409);
+        return c.json(started.kind === "legacy-upload" ? LEGACY_UPLOAD : PAST_UPLOAD, 409);
       case "library-not-empty":
         return c.json({ error: LIBRARY_NOT_EMPTY, code: "library-not-empty" as const }, 409);
       case "vault-busy":
