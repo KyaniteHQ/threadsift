@@ -75,8 +75,25 @@ interface RemoteQuery {
   readonly method: "run" | "all" | "values" | "get";
 }
 
-function execute(sqlite: DatabaseSync, { sql, params, method }: Readonly<RemoteQuery>) {
+function refuseUnkeyable(names: ReadonlyArray<string>): void {
+  const keys = Object.keys(Object.fromEntries(names.map((name) => [name, null])));
+
+  if (keys.length !== names.length || keys.some((key, at) => key !== names[at])) {
+    throw new Error(
+      `A D1 batch returns each row as an object, which cannot keep the columns ${names.join(", ")}`,
+    );
+  }
+}
+
+function execute(
+  sqlite: DatabaseSync,
+  { sql, params, method }: Readonly<RemoteQuery>,
+  from: "query" | "batch",
+) {
   const statement = sqlite.prepare(sql);
+
+  if (from === "batch") refuseUnkeyable(statement.columns().map(({ name }) => name));
+
   statement.setReturnArrays(true);
   const bound = SqlParamsSchema.parse(params);
 
@@ -100,12 +117,14 @@ function promised<T>(work: () => T): Promise<T> {
 }
 
 export function proxyTo(sqlite: DatabaseSync): RemoteCallback {
-  return (sql, params, method) => promised(() => execute(sqlite, { sql, params, method }));
+  return (sql, params, method) => promised(() => execute(sqlite, { sql, params, method }, "query"));
 }
 
 function batchTo(sqlite: DatabaseSync): AsyncBatchRemoteCallback {
   return (queries) =>
-    promised(() => inTransaction(sqlite, () => queries.map((query) => execute(sqlite, query))));
+    promised(() =>
+      inTransaction(sqlite, () => queries.map((query) => execute(sqlite, query, "batch"))),
+    );
 }
 
 const BUSY_TIMEOUT_MS = 5000;

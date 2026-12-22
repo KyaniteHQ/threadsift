@@ -57,7 +57,7 @@ function addedRows(db: Database, topicId: number) {
   return db
     .select({
       id: items.id,
-      digest: digests.id,
+      digest: sql<DigestId>`${digests.id}`.as("digest_id"),
       title: digests.title,
       summary: digests.summary,
       keyPoints: digests.keyPoints,
