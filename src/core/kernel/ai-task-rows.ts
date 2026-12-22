@@ -17,7 +17,10 @@ import {
 } from "./ai-task-state.ts";
 import type { GROK_BOT_EXECUTOR } from "./ai-task-state.ts";
 import type { Database } from "./database.ts";
+import { bestEffort } from "./failure-log.ts";
 import { holdsNoRow } from "./guards.ts";
+import { admittedTask, refundCall, spendCall } from "./job-single-call.ts";
+import type { Admission } from "./job-single-call.ts";
 import { heldBatch } from "./restore-hold.ts";
 import { aiTasks, digests, items } from "./schema.ts";
 
@@ -51,15 +54,27 @@ export async function insertTask(
   db: Database,
   task: Readonly<NewTask>,
   condition: Readonly<SQLWrapper>,
+  admission: Admission | null = null,
 ) {
   const insert = db
     .insert(aiTasks)
     .values({ ...task, state: "running" })
     .returning({ id: aiTasks.id });
-  const written = await heldBatch(db, [insert] as const, condition);
-  const [inserted] = written?.[0] ?? [];
-
-  return inserted ?? null;
+  try {
+    const written =
+      admission === null
+        ? await heldBatch(db, [insert] as const, condition)
+        : await heldBatch(db, [insert, spendCall(db, admission.job)] as const, condition);
+    return written?.[0][0] ?? null;
+  } catch (error) {
+    if (admission !== null) {
+      await bestEffort(
+        { event: "ai-admission-recovery-failed", fields: { jobId: admission.job.id } },
+        () => recoverCall(db, admission, { reason: "unreachable", status: null }),
+      );
+    }
+    throw error;
+  }
 }
 
 interface CompletedTask<Result> {
@@ -90,6 +105,19 @@ function failingAiTask(db: Database, failure: Failure) {
     refusal: sql`case when ${REPORTED} then ${aiTasks.refusal} else ${failure.reason} end`,
     status: failure.status,
   });
+}
+
+export async function recoverCall(db: Database, admission: Admission, failure: Failure) {
+  const recover = () =>
+    heldBatch(db, [
+      failingAiTask(db, failure).where(and(admittedTask(admission), RUNNING)),
+      refundCall(db, admission),
+    ]);
+  try {
+    await recover();
+  } catch {
+    await recover();
+  }
 }
 
 export function failedAiTask(
