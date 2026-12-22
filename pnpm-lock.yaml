@@ -196,6 +196,7 @@ overrides:
   cheerio-select@2.1.0>css-what: 8.1.0
   css-select@5.2.2>css-what: 8.1.0
   '@esbuild-kit/core-utils@3.3.2>esbuild': 0.28.2
+  htmlparser2@10.1.0>domutils: 4.1.2
 
 importers:
 
@@ -6091,7 +6092,7 @@ snapshots:
     dependencies:
       domelementtype: 2.3.0
       domhandler: 5.0.3
-      domutils: 3.2.2
+      domutils: 4.1.2
       entities: 7.0.1
 
   https-proxy-agent@9.1.0(supports-color@10.2.2):
