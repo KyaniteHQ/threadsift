@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ ${AMP_ORB:-} != 1 ]]; then
+  echo ".agents/resume runs only in an Amp orb" >&2
+  exit 1
+fi
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+state=$HOME/.local/share/threadsift-orb
+
+"$state/nix-profile/bin/direnv" allow .
+
+marker='# threadsift devenv shell'
+bash_profile=$HOME/.bash_profile
+if ! grep -Fqx "$marker" "$bash_profile" 2>/dev/null; then
+  if [[ ! -e $bash_profile && -f $HOME/.profile ]]; then
+    printf '. "%s"\n' "$HOME/.profile" >"$bash_profile"
+  fi
+  printf '\n%s\n. "%s"\n' "$marker" "$state/activate.bash" >>"$bash_profile"
+fi
+
+if [[ ,$(findmnt -no OPTIONS /dev/shm), == *,noexec,* ]]; then
+  head -c 1M /dev/zero >/dev/shm/threadsift-orb-noexec
+fi
