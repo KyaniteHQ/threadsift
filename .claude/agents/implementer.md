@@ -36,7 +36,6 @@ Run every command in the foreground. End your turn only once the report file exi
 
 ## Stop and report instead
 
-- The task falls outside the work allowed by [State machines](../../docs/agents/state-machines.md#before-accepting-work).
 - The task needs a product decision that `roadmap.md`, `PRODUCT.md`, `docs/architecture/decisions-and-evidence.md`, `GLOSSARY.md` or the issue does not settle.
 - A secret, an account or a live service the worktree cannot reach.
 - The same check fails twice for the same cause after two different fixes.
