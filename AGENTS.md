@@ -29,6 +29,7 @@ The docs hold only what the code, the tests, the config and `git log` cannot sho
 | Which Instance an address is, where it runs, and which build it runs | `docs/private/instances.md` (main checkout only), then `docs/architecture/ci-releases-and-rollback.md`, Which build an Instance runs |
 | Where a new module goes, and when a port may exist | `docs/architecture/repository-layout.md`, `docs/architecture/one-codebase-two-install-targets.md` |
 | Topic pages, the Index, Related Items, the Log, the weekly Proposals and Pins | `docs/wiki.md` |
+| Working in an Amp orb, or changing `.agents/setup` or `.agents/resume` | `docs/architecture/development-environment.md`, Amp orbs |
 | Before making the README screenshots again | `docs/architecture/development-environment.md`, README screenshots |
 | Before screen work: who the product is for, then the look, the components and the do's and don'ts every screen follows | `PRODUCT.md`, then `DESIGN.md` |
 | Any colour, size, spacing, font or setting value | `design/system/tokens.css`, the one source for every value; `LOOK_SETTINGS` in `src/core/contract/look-contract.ts` owns each setting's option ids, default and where it is kept; `design/system/settings-table.ts` owns its label, attribute and Look flag |

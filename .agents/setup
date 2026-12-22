@@ -1,13 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+if [[ ${AMP_ORB:-} != 1 ]]; then
+  echo ".agents/setup runs only in an Amp orb" >&2
+  exit 1
+fi
+
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 repo_root=$PWD
 state=$HOME/.local/share/threadsift-orb
 profile=$state/nix-profile
 export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 
-sed -i '\#^/\.agents/resume$#d' "$(git rev-parse --git-path info/exclude)"
+exclude=$(git rev-parse --git-path info/exclude)
+if [[ -f $exclude ]]; then
+  sed -i '\#^/\.agents/resume$#d' "$exclude"
+fi
 
 step() {
   local name=$1 started=$SECONDS

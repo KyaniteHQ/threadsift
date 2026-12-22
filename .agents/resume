@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+if [[ ${AMP_ORB:-} != 1 ]]; then
+  echo ".agents/resume runs only in an Amp orb" >&2
+  exit 1
+fi
+
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 state=$HOME/.local/share/threadsift-orb
 
