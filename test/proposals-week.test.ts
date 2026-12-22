@@ -205,8 +205,11 @@ describe("the run sends no pair that already has a row, whichever way round the 
   });
 
   after(async () => {
-    await instance.close();
-    await provider.stop();
+    try {
+      await instance.close();
+    } finally {
+      await provider.stop();
+    }
   });
 
   const SentTag = z.object({ id: z.number(), topics: z.array(z.string()) });

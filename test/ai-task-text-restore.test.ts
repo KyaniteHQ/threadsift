@@ -8,7 +8,7 @@ import { exportChanging, readyEntries, restoredCopy, rowsOf } from "./export-cha
 import { exportedZip, savedLibrary } from "./export-restore-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { restoredDone, startedRestore } from "./restore-fixtures.ts";
-import { entriesOf, entryOf, recordLines, rootOf } from "./zip-fixtures.ts";
+import { entriesOf, entryOf, linesOf, recordLines, rootOf } from "./zip-fixtures.ts";
 
 const TEXT_IN_ZIP = "text in the zip";
 
@@ -19,7 +19,8 @@ const texts = (instance: Instance) =>
     .rows(z.object({ inputs: z.string() }), "select inputs from ai_tasks order by id")
     .map(({ inputs }) => inputs);
 
-const holdsText = (lines: ReadonlyArray<string>) => lines.map((line) => line.includes(TEXT_IN_ZIP));
+const taskTexts = (lines: ReadonlyArray<string>) =>
+  lines.map((line) => z.object({ id: z.number(), inputs: z.string() }).parse(JSON.parse(line)));
 
 describe("a Restore of a zip whose tasks hold text", () => {
   let from: Instance;
@@ -50,7 +51,9 @@ describe("a Restore of a zip whose tasks hold text", () => {
 
     const zip = await exportedZip(from);
 
-    assert.deepEqual(holdsText(recordLines(await entriesOf(zip), "ai_tasks")), [true]);
+    assert.deepEqual(taskTexts(recordLines(await entriesOf(zip), "ai_tasks")), [
+      { id: 1, inputs: TEXT_IN_ZIP },
+    ]);
     await startedRestore(into, zip);
     await restoredDone(into);
     assert.deepEqual(texts(into), [""]);
@@ -66,10 +69,9 @@ describe("a Restore of a zip whose tasks hold text", () => {
     );
     const entries = await readyEntries(from, exported);
     const changed = entryOf(entries, `${rootOf(entries)}changes/1/records/ai_tasks.1.jsonl`);
-    const changedLines = new TextDecoder().decode(changed).trim().split("\n");
 
-    assert.deepEqual(holdsText(recordLines(entries, "ai_tasks")), [true]);
-    assert.deepEqual(holdsText(changedLines), [false]);
+    assert.deepEqual(taskTexts(recordLines(entries, "ai_tasks")), [{ id: 1, inputs: TEXT_IN_ZIP }]);
+    assert.deepEqual(taskTexts(linesOf(changed)), [{ id: 1, inputs: "" }]);
     await restoredCopy(entries, (into, status) => {
       assert.equal(status.state, "done", JSON.stringify(status));
       assert.deepEqual(texts(into), [""]);

@@ -29,8 +29,11 @@ describe("the Topic job's input", () => {
   });
 
   after(async () => {
-    await instance.close();
-    await provider.stop();
+    try {
+      await instance.close();
+    } finally {
+      await provider.stop();
+    }
   });
 
   it("sends the undecided pairs, most used first, leaves out a Topic with no Item and both decided pairs, and names no Item on its task", async () => {

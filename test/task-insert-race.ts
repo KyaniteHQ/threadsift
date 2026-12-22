@@ -24,12 +24,17 @@ export async function beforeTaskInsert<Written, Ran>(
 
     if (!inserts || attempts.length > 0) return batch(...args);
 
-    const inserted = write().then(() => batch(...args));
+    const written = write();
+    const inserted = written.then(() => batch(...args));
 
     attempts.push(
-      inserted.then(
-        () => "admitted",
-        (cause: unknown) => (refusedWith(cause, "write") ? "refused" : String(cause)),
+      written.then(
+        () =>
+          inserted.then(
+            () => "admitted",
+            (cause: unknown) => (refusedWith(cause, "write") ? "refused" : String(cause)),
+          ),
+        (cause: unknown) => `the write before the insert failed: ${String(cause)}`,
       ),
     );
     return inserted;

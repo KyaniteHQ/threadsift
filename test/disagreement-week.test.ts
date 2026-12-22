@@ -48,8 +48,11 @@ describe("the Topics the weekly disagreement check reads", () => {
   });
 
   after(async () => {
-    await instance.close();
-    await provider.stop();
+    try {
+      await instance.close();
+    } finally {
+      await provider.stop();
+    }
   });
 
   it("sends the touched Topics newest Digest first, at most 12 Items each newest saved first, and leaves out a Topic with one Item, a Topic whose membership is stored and a Topic with one Digest", () => {

@@ -95,8 +95,11 @@ describe("the related pick sends the best-ranked candidates", () => {
   });
 
   after(async () => {
-    await instance.close();
-    await provider.stop();
+    try {
+      await instance.close();
+    } finally {
+      await provider.stop();
+    }
   });
 
   it("sends at most 20 candidates, each digested Item once, skipping a matching restored Tag on an undigested Item, with ties in Item id order", async () => {
@@ -207,8 +210,11 @@ describe("the related pick searches Tag words before title words across Topics",
   });
 
   after(async () => {
-    await instance.close();
-    await provider.stop();
+    try {
+      await instance.close();
+    } finally {
+      await provider.stop();
+    }
   });
 
   it("sends both matches and no Item that matches only through its fetched title, post text, comment, Highlight, Note or a word past the 12th", async () => {

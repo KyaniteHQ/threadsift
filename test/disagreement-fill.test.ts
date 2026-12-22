@@ -35,8 +35,11 @@ describe("one weekly call holds at most 14,000 bytes of Topics", () => {
   });
 
   after(async () => {
-    await instance.close();
-    await provider.stop();
+    try {
+      await instance.close();
+    } finally {
+      await provider.stop();
+    }
   });
 
   it("drops the oldest Items of a Topic that does not fit, keeps the newest, and stays within the cap with no room for one more Item", () => {
@@ -86,8 +89,11 @@ describe("one weekly call counts the bytes of the text and not its characters", 
   });
 
   after(async () => {
-    await instance.close();
-    await provider.stop();
+    try {
+      await instance.close();
+    } finally {
+      await provider.stop();
+    }
   });
 
   it("keeps a Topic of 3-byte characters within 14,000 bytes", () => {
@@ -131,8 +137,11 @@ describe("a Topic after many Topics that cannot fit is still sent", () => {
   });
 
   after(async () => {
-    await instance.close();
-    await provider.stop();
+    try {
+      await instance.close();
+    } finally {
+      await provider.stop();
+    }
   });
 
   it("sends the Topic that fits after 151 Topics whose 2 Items each exceed the cap", () => {

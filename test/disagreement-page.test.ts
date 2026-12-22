@@ -98,8 +98,11 @@ describe("a disagreement row stays only while the pair was judged on the Digests
   });
 
   after(async () => {
-    await instance.close();
-    await provider.stop();
+    try {
+      await instance.close();
+    } finally {
+      await provider.stop();
+    }
   });
 
   it("hides at once, and deletes at the next weekly stage, an open row whose Digest changed, and keeps a rejected row", async () => {

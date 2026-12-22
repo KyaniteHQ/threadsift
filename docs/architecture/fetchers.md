@@ -124,7 +124,7 @@ Every reader keeps the replies that the 80% likes rule selects (`X_REPLIES_LIKES
 
 - The hop runs in the Digest job, not the fetch job, because a thread saved with `content` closes the Item's open fetch jobs.
 - The hop passes a fixed GitHub `attempts` of 1, so AI retries do not change GitHub backoff.
-- Nothing of the page is stored as Item records. The excerpt, its URL and title are only in the text sent to the AI, which the Instance does not keep ([The task row](ai-tasks-and-providers.md#the-task-row)).
+- Nothing of the page is stored as Item records. The excerpt, its URL and title are only in the text sent to the AI, which the Instance keeps only while a task waits for the Grok Bot's answer ([The task row](ai-tasks-and-providers.md#the-task-row)).
 
 ## Plug-ins
 

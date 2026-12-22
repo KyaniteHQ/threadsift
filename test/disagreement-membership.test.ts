@@ -49,8 +49,11 @@ describe("a Topic is read again only when the exact list of its newest 12 Items 
   });
 
   after(async () => {
-    await instance.close();
-    await provider.stop();
+    try {
+      await instance.close();
+    } finally {
+      await provider.stop();
+    }
   });
 
   it("builds in SQL the text a Topic of 2, 12 and 13 Items would store, so no stored Topic is read", async () => {

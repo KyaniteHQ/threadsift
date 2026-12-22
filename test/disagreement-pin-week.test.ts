@@ -42,8 +42,11 @@ describe("the weekly disagreement check treats a pair with a current Pin as deci
   });
 
   after(async () => {
-    await instance.close();
-    await provider.stop();
+    try {
+      await instance.close();
+    } finally {
+      await provider.stop();
+    }
   });
 
   it("hides an open row whose pair has a current Pin, and lists a row whose Pin is stale", async () => {
