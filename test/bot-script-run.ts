@@ -142,12 +142,20 @@ export class ScriptFolder {
     rmSync(released, { force: true });
     mkdirSync(dirname(lock), { recursive: true });
 
-    const holder = this.script(
-      'set -e; exec 8> "$2"; flock 8; : > "$3"; until [ -e "$4" ] || [ "$SECONDS" -ge 30 ]; do sleep 0.05; done; if [ -e "$5" ]; then echo present; else echo absent; fi',
-      lock,
-      held,
-      released,
-      watched,
+    const holder = this.executed(
+      "flock",
+      [
+        lock,
+        "bash",
+        "-c",
+        'set -e; : > "$1"; until [ -e "$2" ] || [ "$SECONDS" -ge 30 ]; do sleep 0.05; done; if [ -e "$3" ]; then echo present; else echo absent; fi',
+        "holding",
+        held,
+        released,
+        watched,
+      ],
+      {},
+      "",
     );
 
     await until(() => existsSync(held), `the lock ${lock} was taken`);
