@@ -2,15 +2,14 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 import type { TestContext } from "node:test";
 
-import { eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 
-import { WORK, expireAiTasks, insertTask, recoverCall } from "../src/core/kernel/ai-task-rows.ts";
-import { admissionFor, ownedCall } from "../src/core/kernel/job-single-call.ts";
-import type { Admission } from "../src/core/kernel/job-single-call.ts";
-import { jobs } from "../src/core/kernel/schema.ts";
+import { expireAiTasks, recoverCall } from "../src/core/kernel/ai-task-rows.ts";
+import { admissionFor } from "../src/core/kernel/job-single-call.ts";
 import { Instance } from "./instance.ts";
 import { inOrder } from "./library-fixtures.ts";
 import { cancelledWait } from "./related-call-cli.ts";
+import { nextCall, start, state, sequences } from "./related-call-sequences.ts";
 import { workerRestore } from "./restore-worker-fixtures.ts";
 
 type Database = Instance["core"]["db"];
@@ -39,45 +38,7 @@ const owner = {
   singleCall: true,
   job: { id: 901, attempts: 0, attemptSupplied: null, attemptGeneration: null },
 };
-function nextCall() {
-  const admission = admissionFor(owner);
-  assert.ok(admission);
-  return admission;
-}
-function start(db: Database, admission: Admission) {
-  return insertTask(
-    db,
-    {
-      ...WORK,
-      inputs: "",
-      kind: "related_pick",
-      executor: "http",
-      attempts: admission.job.attempts + 1,
-      inputRevision: 1,
-      deadline: Date.now() + 60_000,
-      itemId: 1,
-      jobId: 901,
-      context: admission.context,
-      callbackHash: null,
-      provider: null,
-      model: null,
-    },
-    ownedCall({ ...owner, job: admission.job }),
-    admission,
-  );
-}
 const refusal = { reason: "timeout", status: null } as const;
-const state = async (db: Database) =>
-  (
-    await db
-      .select({
-        single_call: jobs.singleCall,
-        active: sql<number>`(select count(*) from ai_tasks where job_id=901 and state='running')`,
-      })
-      .from(jobs)
-      .where(eq(jobs.id, 901))
-  )[0];
-
 for (const target of [container, worker]) {
   it(`${target.name} keeps a replacement Related pick's only call for the winner, including after a repeated refund`, async (t) => {
     const db = await target(t);
@@ -129,6 +90,7 @@ for (const target of [container, worker]) {
   it(`${target.name} retries a replacement Related pick once when the insert or its recovery loses a reply`, async (t) => {
     const db = await target(t);
     await opened(db);
+    await sequences(db, target === worker ? 4 : 24);
     const pairs = schedules.flatMap((first) => schedules.map((second) => [first, second]));
     await inOrder(pairs, async (pair) => {
       await inOrder(pair, (schedule) => interrupted(t, db, schedule));
@@ -168,6 +130,7 @@ for (const target of [container, worker]) {
   it(`${target.name} keeps a late admission spent and refuses a late insert after takeover`, async (t) => {
     const db = await target(t);
     await opened(db);
+    await failedCleanup(t, db);
     await lateInsert(t, db, true);
     await db.run(sql`update jobs set attempts=2 where id=901`);
     const last = admissionFor({ singleCall: true, job: { ...owner.job, attempts: 2 } });
@@ -178,4 +141,27 @@ for (const target of [container, worker]) {
     await db.run(sql`update jobs set attempts=0 where id=901`);
     await lateInsert(t, db, false);
   });
+}
+
+async function failedCleanup(t: TestContext, db: Database) {
+  const batch = db.batch.bind(db);
+  let calls = 0;
+  const wrapper = t.mock.method(db, "batch", async (...args: Parameters<typeof batch>) => {
+    calls++;
+    if (calls === 1) {
+      await batch(...args);
+      throw new Error("original insert failure");
+    }
+    throw new Error("recovery failed");
+  });
+  try {
+    await assert.rejects(start(db, nextCall()), /original insert failure/u);
+    assert.equal(calls, 3);
+  } finally {
+    wrapper.mock.restore();
+  }
+  assert.deepEqual(await state(db), { single_call: "spent", active: 1 });
+  assert.equal(await start(db, nextCall()), null);
+  await db.run(sql`delete from ai_tasks where job_id=901`);
+  await db.run(sql`update jobs set single_call='unspent' where id=901`);
 }
