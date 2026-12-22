@@ -4,7 +4,7 @@ This repo holds Threadsift, a reading library: paste a link, an agent keeps the 
 
 ## Before accepting work
 
-Read [State machines](docs/agents/state-machines.md) before choosing a task. Only compliance work may proceed until its repository-wide exit condition holds. Apply its discovery, approval and proof requirements to every lifecycle change.
+Read [State machines](docs/agents/state-machines.md) before choosing a task. Apply its discovery, approval and proof requirements to every lifecycle change.
 
 ## Domain language: read before naming anything
 

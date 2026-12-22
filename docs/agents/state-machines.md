@@ -1,13 +1,5 @@
 # State machines
 
-## Before accepting work
-
-The repository is under a development freeze. Only work that establishes, tests, reviews or restores lifecycle compliance may proceed. Defer unrelated changes, including dependency updates. No baseline or exemptions. Remediation can land in independently verified steps that leave the affected transitions safe.
-
-The remediation coordinator maintains the lifecycle inventory in the audit evidence directory outside the checkout. Start with the audit's machine register and file ledger. If unavailable, rebuild them from the tracked tree before claiming coverage. Record each lifecycle's owner, enforcement, proof and open findings. Keep the current inventory available to reviewers across sessions.
-
-Lift the freeze in a dedicated PR. Reconcile all tracked paths with the lifecycle inventory, including scripts, infrastructure, tests and prototypes. Require independent confirmation that every lifecycle has an owner and evidence, every finding has a verified disposition and no invariant remains unproved. Record the reviewed revision, coverage and verdict in the PR and remove the freeze here and in [the entry instructions](../../AGENTS.md). Until that PR merges, the freeze stands.
-
 ## Before editing
 
 A lifecycle exists when past events change what can happen next. A draft that survives a request qualifies. A value computed from the current input alone does not.
@@ -34,4 +26,4 @@ Apply [Testing](../testing.md#state-transitions). For every invariant show where
 
 The independent reviewer in [Review](changing-code.md#review) must search the final code for omitted machines, writers and dependencies before comparing with the analysis, even for low-risk changes. Challenge the guards, exits and evidence on each affected target. Require the reviewer to identify gaps or record approval against the reviewed change. Recheck any changed transition or proof after fixes.
 
-Run the normal gate. Automated checks cover only mechanically decidable rules. Review changes to ownership declarations against the actual writers. Review indirect writes, raw SQL, Restore, adapters and effects outside the database even when lint passes. Keep reusable guarantees in code, constraints and regression tests. Keep the inventory and review evidence with the task.
+Run the normal gate. Automated checks cover only mechanically decidable rules. Review changes to ownership declarations against the actual writers. Review indirect writes, raw SQL, Restore, adapters and effects outside the database even when lint passes. Keep reusable guarantees in code, constraints and regression tests. Keep the analysis and review evidence with the task.
