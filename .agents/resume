@@ -20,6 +20,10 @@ if ! grep -Fqx "$marker" "$bash_profile" 2>/dev/null; then
   printf '\n%s\n. "%s"\n' "$marker" "$state/activate.bash" >>"$bash_profile"
 fi
 
+if [[ -c /dev/net/tun && ! -w /dev/net/tun ]] && sudo -n true 2>/dev/null; then
+  sudo chmod 0666 /dev/net/tun
+fi
+
 if [[ ,$(findmnt -no OPTIONS /dev/shm), == *,noexec,* ]]; then
   head -c 1M /dev/zero >/dev/shm/threadsift-orb-noexec
 fi

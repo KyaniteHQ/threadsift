@@ -44,6 +44,15 @@ install_cli() {
   ln -sfn "$profile/bin/devenv" "$profile/bin/direnv" "$HOME/.local/bin/"
 }
 
+configure_podman() {
+  if ! command -v newuidmap >/dev/null && sudo -n true 2>/dev/null; then
+    sudo apt-get update -qq
+    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq uidmap
+  fi
+  mkdir -p "$HOME/.config/containers"
+  printf '[engine]\ncgroup_manager = "cgroupfs"\n' >"$HOME/.config/containers/containers.conf"
+}
+
 write_login_hook() {
   cat >"$state/activate.bash" <<EOF
 if [[ -z \${THREADSIFT_ORB_ACTIVATING:-} && ( \$PWD == "$repo_root" || \$PWD == "$repo_root/"* ) ]]; then
@@ -68,6 +77,7 @@ step "nix config" configure_nix
 step "devenv CLI" install_cli
 export PATH="$profile/bin:$PATH"
 step "devenv shell and pnpm install" devenv shell -- pnpm install --frozen-lockfile
+step "podman" configure_podman
 step "login hook" write_login_hook
 step "resume" .agents/resume
 step "login shell" check_login_shell
