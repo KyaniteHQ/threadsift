@@ -4,13 +4,14 @@ import { it } from "node:test";
 import { startRestore } from "../src/features/restore/core/restore-start.ts";
 import { olderFilesAt } from "../src/features/restore/core/restore-state.ts";
 import { exportedZip } from "./export-restore-fixtures.ts";
-import { putPart, restoreProgress, uploadedRestore } from "./restore-fixtures.ts";
+import { putPart, restoreProgress } from "./restore-fixtures.ts";
 import {
   fresh,
   restoredVersion,
   savedText,
   versionedUpload,
 } from "./restore-generation-fixtures.ts";
+import { legacyUpload } from "./restore-legacy.ts";
 
 it("rejects a stale Start even when the replacement has the same size and contents", async (t) => {
   const zip = await exportedZip(await fresh(t));
@@ -59,7 +60,7 @@ it("freezes the selection and file layout across upgrades and rollback", async (
 
 it("refuses to start a generation Restore without a versioned upload", async (t) => {
   const target = await fresh(t);
-  const id = await uploadedRestore(target, await exportedZip(await fresh(t)));
+  const id = await legacyUpload(target, await exportedZip(await fresh(t)));
   assert.throws(() => {
     target.database.exec(
       "update restores set state = 'running', phase = 'generation-check', generation_files = 1 where id = ?",

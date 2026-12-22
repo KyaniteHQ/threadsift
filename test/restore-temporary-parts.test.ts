@@ -6,8 +6,8 @@ import { it } from "node:test";
 import { listedKeys } from "../src/core/kernel/file-pages.ts";
 import { cleanRestoreParts } from "../src/features/restore/core/restore-parts.ts";
 import { exportedZip } from "./export-restore-fixtures.ts";
-import { uploadedRestore } from "./restore-fixtures.ts";
 import { fresh, versionedUpload } from "./restore-generation-fixtures.ts";
+import { legacyUpload } from "./restore-legacy.ts";
 
 for (const versioned of [true, false]) {
   it(
@@ -16,7 +16,7 @@ for (const versioned of [true, false]) {
     async (t) => {
       const target = await fresh(t);
       const zip = await exportedZip(await fresh(t));
-      const id = await (versioned ? versionedUpload : uploadedRestore)(target, zip);
+      const id = await (versioned ? versionedUpload : legacyUpload)(target, zip);
       const phase = versioned ? "generation-check" : "check";
       target.database.exec(
         "update restores set state='running',phase=?,generation_files=? where id=?",

@@ -49,7 +49,7 @@ export async function resumedAfterGiveUps(t: TestContext, zip: Uint8Array): Prom
 
   assert.deepEqual(
     [progress.phase, progress.restored, await databaseNameOf(into)],
-    ["tables", "{}", named],
+    ["generation-tables", "{}", named],
   );
   await gaveUpHeld(into, resumed, "notes");
 

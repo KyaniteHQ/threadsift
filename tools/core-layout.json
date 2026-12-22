@@ -212,7 +212,12 @@
     ],
     "paste": ["item-save.ts"],
     "export": ["zip.ts"],
-    "restore": ["restore-start.ts", "restore-state.ts"],
+    "restore": [
+      "restore-start-clearing.ts",
+      "restore-start.ts",
+      "restore-state.ts",
+      "restore-unit.ts"
+    ],
     "related": ["related-task.ts"],
     "bot": ["bot-verify-wait.ts"]
   }

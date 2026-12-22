@@ -135,6 +135,7 @@ const RESTORE_ERROR_CODES = [
   ...RESTORE_REFUSALS,
   "library-not-empty",
   "restore-open",
+  "legacy-upload",
   "not-uploading",
   "vault-busy",
 ] as const;
@@ -237,6 +238,7 @@ export const RestoreStatusSchema = z.discriminatedUnion("state", [
     bytes: WholeCount,
     parts: WholeCount,
     partBytes: WholeCount,
+    legacyUpload: z.literal(true).optional(),
     received: z.array(Id).readonly(),
   }),
   z.object({

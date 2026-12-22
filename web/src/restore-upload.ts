@@ -33,7 +33,7 @@ interface Target {
 
 type Prepared =
   | Readonly<{ kind: "ready"; target: Target }>
-  | Readonly<{ kind: "stop"; outcome: Outcome }>;
+  | Readonly<{ kind: "stop"; outcome: Outcome | null }>;
 
 function failure(text: string): Outcome {
   return { kind: "error", text };
@@ -48,6 +48,10 @@ function resumed(
 
   if (view.database !== database) {
     return { kind: "stop", outcome: failure(refusalLabel("restore-open")) };
+  }
+
+  if (view.legacyUpload === true) {
+    return { kind: "stop", outcome: null };
   }
 
   if (file.size !== view.bytes || !matchesFingerprint(database, id, file)) {
@@ -121,6 +125,14 @@ async function sendMissing(
   return { kind: "sent" };
 }
 
+function legacyNotice(current: StatusRead) {
+  return (
+    current.kind === "read" &&
+    current.view.state === "uploading" &&
+    current.view.legacyUpload === true
+  );
+}
+
 async function startedFrom(
   { id }: Target,
   { refresh, reconcile }: UploadSteps,
@@ -135,6 +147,7 @@ async function startedFrom(
     return null;
   }
 
+  if (legacyNotice(next)) return null;
   return failure(refusalLabel(started.code));
 }
 
@@ -156,7 +169,7 @@ export async function uploadZip(
   const sent = await sendMissing(file, target, steps.progress);
 
   if (sent.kind !== "sent") {
-    await steps.refresh();
+    if (legacyNotice(await steps.refresh())) return null;
 
     return failure(sent.kind === "refused" ? refusalLabel(sent.code) : RESTORE_TEXT.uploadFailed);
   }

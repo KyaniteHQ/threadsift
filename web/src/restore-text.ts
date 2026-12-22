@@ -114,6 +114,8 @@ const REFUSAL_TEXT = {
     "This instance already holds items or other library records. A restore needs an empty library.",
   "restore-open":
     "Another restore is waiting for an upload, running, or stopped after a failed step. Reload the page to finish or cancel it first.",
+  "legacy-upload":
+    "This upload started before the update and can’t continue. After cancellation, choose the zip again in an empty library.",
   "not-uploading":
     "The restore is already past its upload. This attempt stopped. Check the restore status.",
   "vault-busy":

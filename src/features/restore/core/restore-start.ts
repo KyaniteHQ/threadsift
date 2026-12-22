@@ -24,6 +24,7 @@ import { openingRestoreJob } from "./restore-unit.ts";
 type StartedRestore =
   | { readonly kind: "started" }
   | { readonly kind: "missing" }
+  | { readonly kind: "legacy-upload" }
   | { readonly kind: "not-uploading" }
   | { readonly kind: "library-not-empty" }
   | { readonly kind: "vault-busy" }
@@ -79,6 +80,7 @@ export async function startRestore(ports: JobPorts, id: number): Promise<Started
   if (run === null) return { kind: "missing" };
 
   if (run.state !== "uploading") return { kind: "not-uploading" };
+  if (run.partManifest === null) return { kind: "legacy-upload" };
 
   if (!(await libraryIsEmpty(db))) {
     return refusedWhileUploading(db, id, { kind: "library-not-empty" });

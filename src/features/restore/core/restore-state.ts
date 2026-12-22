@@ -141,6 +141,7 @@ async function uploadingStatus(
     bytes: run.bytes,
     parts: run.parts,
     partBytes: run.partBytes,
+    ...(run.partManifest === null ? { legacyUpload: true as const } : null),
     received: (await receivedParts(files, run)).toSorted((left, right) => left - right),
   };
 }

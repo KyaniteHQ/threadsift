@@ -3,16 +3,25 @@ import { it } from "node:test";
 import type { TestContext } from "node:test";
 
 import { cleanFiles } from "../src/core/compose/file-cleanup.ts";
+import { entering } from "../src/core/contract/restore-contract.ts";
 import { DAY_MS } from "../src/core/contract/time-units.ts";
 import { listedKeys } from "../src/core/kernel/file-pages.ts";
 import { cleanRestoreParts } from "../src/features/restore/core/restore-parts.ts";
-import { restoredDone, settledAfterRetries, settledRestore } from "./restore-fixtures.ts";
+import {
+  archiveOff,
+  archiveSetting,
+  refusal,
+  restoredDone,
+  settledAfterRetries,
+  settledRestore,
+} from "./restore-fixtures.ts";
 import { fresh, savedText, text, versionedUpload } from "./restore-generation-fixtures.ts";
 import { holdClaim } from "./weekly-claim-fixtures.ts";
 
 async function paused(t: TestContext) {
   const { zip, id: item } = await savedText(await fresh(t));
   const target = await fresh(t);
+  await archiveOff(target);
   const id = await versionedUpload(target, zip);
   const path = "/api/restore/" + String(id);
   const { files } = target.core;
@@ -36,7 +45,9 @@ async function paused(t: TestContext) {
 it("resumes with fresh files after three lost acknowledgements and collects only failed attempts", async (t) => {
   const { target, path, item, names, files } = await paused(t);
   assert.equal((await target.send("POST", path + "/resume")).status, 202);
-  await restoredDone(target);
+  const done = await restoredDone(target);
+  assert.equal(done.files, 1);
+  assert.equal(done.missingFiles, 0);
   await cleanFiles(target.core);
   const keys = await listedKeys(files, "objects/");
   assert.equal(keys.length, 1);
@@ -121,4 +132,72 @@ it("advances past a full page of live mappings and retires a reservation with no
   await cleanFiles(target.core);
   assert.equal(target.database.rowCount("item_file_objects"), 101);
   assert.equal((await target.detail(item)).postText, text);
+});
+
+it("retries a failed undo without losing the list of restored files", async (t) => {
+  const { target, path, files, names } = await paused(t);
+  const remove = files.delete.bind(files);
+  const blocked = t.mock.method(files, "delete", async (keys: ReadonlyArray<string>) => {
+    if (keys.some((key) => names.has(key))) throw new Error("Storage unavailable");
+    await remove(keys);
+  });
+  assert.equal((await target.send("DELETE", path)).status, 202);
+  await settledAfterRetries(target, "cancel-failed");
+  const resume = refusal(await target.send("POST", path + "/resume"));
+  assert.equal(resume.status, 409);
+  assert.equal(resume.body.code, "not-resumable");
+  assert.equal(target.database.rowCount("item_file_objects"), names.size);
+  assert.deepEqual(new Set(await listedKeys(files, "objects/")), names);
+  blocked.mock.restore();
+  assert.equal((await target.send("DELETE", path)).status, 202);
+  await settledRestore(target, ["cancelled"]);
+  assert.equal(target.database.rowCount("item_file_objects"), 0);
+  assert.deepEqual(await listedKeys(files, "objects/"), []);
+  assert.deepEqual(await listedKeys(files, "restores/"), []);
+  assert.equal(target.database.rowCount("log_start"), 1);
+  assert.equal(target.database.rowCount("catalog_version"), 1);
+  assert.deepEqual(await archiveSetting(target), { archiveFill: false });
+});
+
+for (const phase of ["files", "tables", "search", "highlights", "finish"] as const) {
+  it("refuses a migration change before resuming versioned " + phase, async (t) => {
+    const { target, path, files, names, id } = await paused(t);
+    if (phase !== "files") {
+      const moved = entering(phase, true);
+      target.database.exec(
+        "update restores set phase=?,cursor=? where id=?",
+        moved.phase,
+        moved.cursor,
+        id,
+      );
+    }
+    target.database.exec("insert into d1_migrations (name) values ('9999_newer.sql')");
+    assert.equal((await target.send("POST", path + "/resume")).status, 202);
+    const failed = await settledRestore(target, ["failed"]);
+    assert.equal(failed.failure, "other-release");
+    assert.equal(failed.holdsLibrary, true);
+    assert.deepEqual(new Set(await listedKeys(files, "objects/")), names);
+    assert.equal((await target.send("DELETE", path)).status, 202);
+    await settledRestore(target, ["cancelled"]);
+    assert.deepEqual(await listedKeys(files, "objects/"), []);
+  });
+}
+
+it("expires a versioned upload while Resume lists its parts", async (t) => {
+  const { target, path, files, id } = await paused(t);
+  const now = Date.now();
+  holdClaim(target, "sweep", now);
+  target.database.exec("update restores set updated_at=? where id=?", now - DAY_MS, id);
+  assert.equal((await settledRestore(target, ["paused"])).resumable, true);
+  const list = files.list.bind(files);
+  const listing = t.mock.method(files, "list", (...args: Parameters<typeof list>) => {
+    listing.mock.restore();
+    holdClaim(target, "sweep", now + 1);
+    return list(...args);
+  });
+  const result = refusal(await target.send("POST", path + "/resume"));
+  assert.equal(result.status, 400);
+  assert.equal(result.body.code, "incomplete-upload");
+  assert.equal((await settledRestore(target, ["paused"])).resumable, false);
+  assert.equal((await listedKeys(files, "restores/")).length, 1);
 });
