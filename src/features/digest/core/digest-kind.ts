@@ -25,6 +25,7 @@ export const digestKind = defineBasedAiKind({
   label: "Digest",
   task: () => DIGEST_TASK,
   current: promptCurrent,
+  holds: promptCurrent,
   prepare: async (ports, job: ClaimedItemJob) => {
     const [item] = await digestInput(ports.db, job.itemId);
 
