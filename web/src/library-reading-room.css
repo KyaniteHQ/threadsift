@@ -42,6 +42,9 @@
     background: var(--topic);
     color: var(--on-topic);
   }
+  :is(.shelf-link, .it-cover-text, .it-day, .tc-name) {
+    word-spacing: var(--display-word-spacing);
+  }
   .it-from {
     font-weight: 500;
   }
