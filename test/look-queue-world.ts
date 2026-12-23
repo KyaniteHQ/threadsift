@@ -57,6 +57,7 @@ export interface World {
   online: boolean;
   losesAnswers: number;
   storage: "works" | "full" | "denied";
+  refusesRead: (name: string) => boolean;
   busy: number;
 }
 
@@ -89,6 +90,7 @@ function newWorld(seed: number): World {
     online: true,
     losesAnswers: 0,
     storage: "works",
+    refusesRead: () => false,
     busy: 0,
   };
 }

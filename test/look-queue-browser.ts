@@ -4,7 +4,15 @@ import { mock } from "node:test";
 import { setImmediate as nextTurn } from "node:timers/promises";
 
 import { keptGlobals } from "./kept-globals.ts";
-import { currentTab, enterWorld, inTab, instanceFetch, runIn, world } from "./look-queue-world.ts";
+import {
+  ENTRY_PREFIX,
+  currentTab,
+  enterWorld,
+  inTab,
+  instanceFetch,
+  runIn,
+  world,
+} from "./look-queue-world.ts";
 import type { World } from "./look-queue-world.ts";
 
 class StorageChange extends Event {
@@ -33,9 +41,14 @@ function requireStorage(): void {
   if (world.storage === "denied") throw new Error("storage is denied");
 }
 
+function requireRead(name: string): void {
+  if (world.refusesRead(name)) throw new Error("storage refuses to read its entries");
+}
+
 const methods = {
   getItem(key: string): string | null {
     requireStorage();
+    if (key.startsWith(ENTRY_PREFIX)) requireRead(key);
     return world.store.get(key) ?? null;
   },
   setItem(key: string, value: string): void {
@@ -57,6 +70,7 @@ const methods = {
 const storage = new Proxy(methods, {
   ownKeys: () => {
     requireStorage();
+    requireRead("");
     return [...world.store.keys()];
   },
   getOwnPropertyDescriptor: (_target, name) =>

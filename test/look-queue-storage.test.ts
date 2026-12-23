@@ -3,7 +3,7 @@ import { after, before, describe, it } from "node:test";
 
 import { DATABASE_WRITE_DEADLINE_MS } from "../web/src/write-deadlines.ts";
 import { controlDeadlines, installBrowser, settled, startWorld } from "./look-queue-browser.ts";
-import { close, opened, picks, queueOf, shown, valuesSent } from "./look-queue-tabs.ts";
+import { close, opened, pick, picks, queueOf, shown, valuesSent } from "./look-queue-tabs.ts";
 import { entriesFor } from "./look-queue-world.ts";
 
 describe("a Look choice that storage refuses", () => {
@@ -123,6 +123,46 @@ describe("a Look choice that storage refuses", () => {
     assert.deepEqual(valuesSent(world, "theme"), ["sepia"]);
     assert.deepEqual(queueOf(tab).unsaved(), []);
     assert.deepEqual(entriesFor("theme"), []);
+  });
+
+  it("is not sent while storage refuses to read an older one, which never returns", async () => {
+    const world = startWorld(18);
+    const tab = await opened(world);
+    world.online = false;
+    await picks(world, tab, { theme: "dark" });
+    const [older = ""] = entriesFor("theme");
+    world.stuck.add(older);
+    world.online = true;
+    await picks(world, tab, { theme: "sepia" });
+    pick(world, tab, { width: "wide" });
+    const refusals = [false];
+    world.refusesRead = (name) => name === older && (refusals.shift() ?? true);
+    await settled();
+    assert.deepEqual(valuesSent(world, "theme"), []);
+    world.refusesRead = () => false;
+    world.stuck.clear();
+    await picks(world, tab, { width: "narrow" });
+    assert.deepEqual(valuesSent(world, "theme"), ["sepia"]);
+    assert.deepEqual(queueOf(tab).unsaved(), []);
+    assert.deepEqual(entriesFor("theme"), []);
+  });
+
+  it("is said to be not saved when storage refuses to read it at its turn, and is sent at the next one", async () => {
+    const world = startWorld(19);
+    const held = Promise.withResolvers<void>();
+    const tab = await opened(world);
+    const holder = navigator.locks.request("threadsift.look", {}, () => held.promise);
+    await picks(world, tab, { theme: "dark" });
+    world.refusesRead = () => true;
+    held.resolve();
+    await holder;
+    await settled();
+    assert.deepEqual(world.commits, []);
+    assert.deepEqual(queueOf(tab).unsaved(), ["theme"]);
+    world.refusesRead = () => false;
+    await picks(world, tab, { width: "wide" });
+    assert.deepEqual(valuesSent(world, "theme"), ["dark"]);
+    assert.deepEqual(queueOf(tab).unsaved(), []);
   });
 
   for (const storage of ["works", "full"] as const) {

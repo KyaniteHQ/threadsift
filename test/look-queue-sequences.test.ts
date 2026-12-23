@@ -138,6 +138,7 @@ async function finish(world: World, locks: boolean): Promise<void> {
 async function checkSequence(seed: number): Promise<void> {
   const locks = seed % 10 !== 0;
   const world = startWorld(seed, locks);
+  world.refusesRead = (name) => world.stuck.has(name) && world.random() < 0.5;
   try {
     await runSequence(world);
     await finish(world, locks);
