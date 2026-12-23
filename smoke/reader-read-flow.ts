@@ -13,7 +13,7 @@ import {
   savedLast,
 } from "./address-items.ts";
 import { heldGet, listReads } from "./held-reads.ts";
-import { noteDrafts } from "./note-drafts-flow.ts";
+import { secondDraftWins } from "./note-drafts-flow.ts";
 import { noteSaves } from "./note-saves-flow.ts";
 import { readerArrivals } from "./reader-arrival-flow.ts";
 import { readerOverTheLibrary, readerTitle } from "./reader-page-flow.ts";
@@ -157,7 +157,6 @@ async function readsOfTheReader(page: Page, items: Opened): Promise<void> {
 export async function readerFlow(
   page: Page,
   { first, second }: Readonly<{ first: number; second: number }>,
-  key: string,
 ): Promise<void> {
   const items = { first, last: await savedLast(page) };
 
@@ -165,5 +164,6 @@ export async function readerFlow(
   await readsOfTheReader(page, items);
   await readerArrivals(page, second);
   await noteSaves(page, first);
-  await noteDrafts(page, first, key);
+  await test.step("a Note draft the browser refuses to store says so, comes back when the Reader opens again, and is gone with the stored one once it is saved", () =>
+    secondDraftWins(page, first));
 }

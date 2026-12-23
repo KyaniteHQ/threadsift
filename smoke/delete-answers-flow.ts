@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
+import { DELETE_LABEL } from "../web/src/delete-text.ts";
 import { FIRST, rowOf, rows } from "./address-items.ts";
 import { DELETED_ALONE } from "./delete-items.ts";
 import type { DeletedPages } from "./delete-items.ts";
@@ -18,6 +19,7 @@ import {
 import { DRAFTS, onlyHere, refusableDrafts, refuse } from "./note-drafts-flow.ts";
 import { noteField } from "./reader-side-items.ts";
 import { markedElsewhere } from "./saved-item.ts";
+import { messages } from "./screen-checks.ts";
 
 const ASKS_AGAIN_MS = 10_000;
 
@@ -30,6 +32,9 @@ async function answersLost(page: Page, times: () => number): Promise<void> {
   await expect.poll(times).toBe(1);
   await page.clock.runFor(ASKS_AGAIN_MS);
   await expect.poll(times).toBe(2);
+  await expect(messages(page).getByRole("button", { name: DELETE_LABEL, exact: true })).toHaveCount(
+    0,
+  );
   await expect
     .poll(
       async () => {
@@ -88,7 +93,7 @@ export async function draftSurvives(page: Page, first: number): Promise<void> {
   await openThenPause(page, "/?view=all");
   await page.evaluate(refusableDrafts, DRAFTS);
   await openWhilePaused(page, first);
-  await refuse(page, "set");
+  await refuse(page, true);
   await noteField(page).fill(DRAFT);
   await deleteFromTheReader(page, FIRST.itemTitle);
   await undo(page).click();
@@ -107,5 +112,5 @@ export async function draftSurvives(page: Page, first: number): Promise<void> {
   await expect(said(page, "unknown", FIRST.itemTitle)).toBeVisible();
   await draftIsThere(page, first);
   await page.unroute(guardedDelete);
-  await refuse(page, "");
+  await refuse(page, false);
 }
