@@ -11,6 +11,7 @@ import {
   rejectedAnnouncement,
 } from "../web/src/proposals-text.ts";
 import { AI_SETTINGS_LINK, helpName } from "../web/src/text.ts";
+import { afterTwoFrames } from "./reader-side-items.ts";
 import { atPhoneWidth, expectNoSidewaysScroll, openFromMenu } from "./screen-checks.ts";
 
 const MERGE = {
@@ -74,6 +75,34 @@ async function decideTwo(page: Page): Promise<void> {
   await page.unrouteAll({ behavior: "wait" });
 }
 
+async function helpStaysAfterATap(page: Page): Promise<void> {
+  const context = await page
+    .context()
+    .browser()
+    ?.newContext({
+      baseURL: new URL(page.url()).origin,
+      storageState: await page.context().storageState(),
+      hasTouch: true,
+    });
+
+  if (context === undefined) throw new Error("The smoke page has no browser");
+
+  try {
+    const touched = await context.newPage();
+    const shown = touched.getByText(PROPOSALS_PAGE.help, { exact: true });
+
+    await touched.goto("/proposals");
+    await touched.getByRole("button", { name: helpName(PROPOSALS_PAGE.title), exact: true }).tap();
+    await expect(shown).toHaveCount(2);
+    await afterTwoFrames(touched);
+    await expect(shown).toHaveCount(2);
+    await touched.getByRole("heading", { level: 1 }).tap();
+    await expect(shown).toHaveCount(1);
+  } finally {
+    await context.close();
+  }
+}
+
 export async function proposalsFlow(page: Page): Promise<void> {
   await openFromMenu(page, PROPOSALS_PAGE.masthead);
   await expect(page).toHaveURL(/\/proposals$/u);
@@ -106,4 +135,5 @@ export async function proposalsFlow(page: Page): Promise<void> {
     await expectNoSidewaysScroll(page);
   });
   await decideTwo(page);
+  await helpStaysAfterATap(page);
 }

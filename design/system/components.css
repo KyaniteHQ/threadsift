@@ -1,5 +1,5 @@
 .app, .app *, .app *::before, .app *::after { box-sizing: border-box; }
-.vh, .rd-back.bare span, .rd-bar.icons .rd-act-l, .app[data-bp~="narrow"] .lg-table thead { position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.vh, .rd-back.bare span, .rd-bar.icons .rd-act-l { position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 .app { height: var(--vh); overflow: clip; background: var(--bg); color: var(--text); font-family: var(--f-ui); font-size: var(--t-meta); line-height: var(--lh-ui); -webkit-font-smoothing: antialiased; accent-color: var(--acc); }
 .app ::selection { background: var(--acc-soft); color: var(--text); }
@@ -200,7 +200,7 @@ details[open] > .fl-group-h .ic { transform: rotate(180deg); }
 .it-media .pic[data-fit="whole"] { object-fit: scale-down; object-position: center; }
 .it-tile { padding: calc((var(--thumb) - var(--ic)) / 2); color: var(--muted); }
 .it-tile .ic { display: block; }
-.it-tile[data-tag] { background: color-mix(in oklab, var(--tag) var(--tint), var(--surface-2)); }
+.it-tile[data-topic] { background: color-mix(in oklab, var(--topic) var(--tint), var(--surface-2)); }
 .it-strip, .fl-n, .rl-row .it-meta { font-family: var(--f-mono); font-size: var(--t-label); font-variant-numeric: tabular-nums; }
 .it-strip { grid-area: meta; display: flex; align-items: flex-start; gap: var(--s2); color: var(--muted); line-height: var(--lh-label); }
 .it-src { display: flex; flex-wrap: wrap; align-items: center; gap: 0 calc(var(--s2) * 2 + var(--sep)); min-width: 0; margin: 0; overflow-x: clip; overflow-wrap: anywhere; }

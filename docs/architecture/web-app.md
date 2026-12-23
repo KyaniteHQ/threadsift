@@ -57,12 +57,12 @@ A choice waits in the browser until the Instance has it:
 
 ### Masthead panels
 
-- The Look panel is a `<dialog>` inside the app root, never a portal to `body`, so the root's `data-*` rules reach it. The Instance menu is the shared Menu, an ARIA `menu` whose links keep the browser's link keys, such as Control or Command with a click.
+- The Look panel is a `<dialog>` inside the app root, never a portal to `body`, so the root's `data-*` rules reach it. The Menu of the masthead is the shared Menu, an ARIA `menu` whose links keep the browser's link keys, such as Control or Command with a click.
 - A press outside closes a panel and leaves focus where the press put it. Returning focus to the button would take it from the field the owner pressed. Under `--bp-narrow` the panel or menu covers the page, so a press outside returns focus to the button.
-- A link from Settings to one of its own sections does not mount the page again, so the hash target does not run, and a Settings entry of the Instance menu reveals its section itself. It does so once the menu has closed, because the section's heading takes focus only when nothing else holds it.
+- The notice of open Proposals stands before the Look button. Its number comes from a read after the page shows, so it takes room that was free and moves no button. The Proposals page reports its own number after each decision, so the notice needs no second read.
 - A page does not move focus to its heading while a panel is open, because the move would close the popover through its `focusout` watcher.
-- The Look panel opened from the masthead is placed from the masthead's end, not anchored to its button, because a Style changes the width of the Instance button and so moves the Look button. Until the popover closes it can sit off its button. In Chromium on 2026-12-23 the masthead showed its page links down to 770px in Gallery and down to 850px in Ink, so between those widths a change of Style can also switch the masthead between its links and its Menu button.
-- `keepInWindow` and `awaitRoom` observe the bar around the containing block, not the containing block. The containing block's width changes while the masthead switches to its Menu button, and observing it raised a `ResizeObserver` loop error under browser zoom. On 2026-12-08 at a 16px root, in windows 220 to 900px tall, every control of the four panels could be reached by scroll, in normal and forced colours.
+- The Look panel opened from the masthead is placed from the masthead's end, not anchored to its button, because a Style changes the width of the words after it and so moves the Look button. Until the popover closes it can sit off its button. In Chromium on 2026-12-23, with a notice of 2 Proposals, the masthead showed its page links from 780px up in Ink, from 880px up in Gallery and at every width from 760px up in the other Styles, so below those widths a change of Style can also move the links between the row and the bar at the bottom.
+- `keepInWindow` and `awaitRoom` observe the bar around the containing block, not the containing block. The containing block's width changes while the masthead switches to its short form, and observing it raised a `ResizeObserver` loop error under browser zoom. On 2026-12-08 at a 16px root, in windows 220 to 900px tall, every control of the four panels could be reached by scroll, in normal and forced colours.
 
 ### Fonts
 
@@ -79,6 +79,9 @@ A choice waits in the browser until the Instance has it:
 - The gutter spacer `.frame::after` is pure CSS, so no script measures it, and a change between classic and overlay scrollbars, or a zoom, lays the frame out at once. Switching a classic scrollbar to none and back on a loaded page moved the last masthead button by 15px and the Grid's content by 7.5px and back, and left the wordmark where it was (Chromium 156, 2026-11-29). The Grid's first card sits 1px inside its start rule.
 - `scrollbar-gutter: stable` reserves the room of a classic scrollbar whether or not the box scrolls ([MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/scrollbar-gutter)). In Chromium 156 with scrollbars hidden (headless), it still reserves 15px while an `overflow: scroll` box measures 0, and a box with `width: 0` gets no gutter where `width: fit-content` gets 15px (2026-11-29). The spacer therefore carries the same two declarations as the scrollers.
 - Under 1080px, Grid stacks the paste box above the search row, because the search field, the Layout toggle with its words and a paste box at its width do not fit one row at 760px.
+- Base UI turns a tooltip off for touch, because touch has no hover ([Base UI, Tooltip](https://base-ui.com/react/components/tooltip)). `HelpTip` therefore also opens its tooltip on a press, and its text stays in the page as the description of the button and, where `id` is given, of the field.
+- The masthead is a subgrid over the frame's two columns, and `.pg` scrolls in the row below. The end column of the frame is as wide as a classic scrollbar, so the Menu ends on the line where the content of a scrolling page ends.
+- A Topic page always shows its scrollbar track, because its head is a band across the page and would otherwise end short of the window's edge beside an empty gutter.
 - WCAG 1.4.13 (content on hover or focus) requires that the owner can dismiss a tooltip without moving the pointer or focus. Escape therefore hides the shown tooltip and handles that key press, so no other handler acts on it.
 - With `overflow-wrap: anywhere` alone, Chromium breaks a 45-character name at 300px after 44 characters and leaves one, and `text-wrap: balance` does not balance a break that `overflow-wrap` makes. A byline name with no space therefore uses `word-break: break-all`.
 
@@ -96,7 +99,7 @@ A choice waits in the browser until the Instance has it:
 - `narrowAt` can read the width band from the tokens when the entry module runs, because a module script runs only after the stylesheets that stand before it have loaded ([HTML Standard, The end](https://html.spec.whatwg.org/multipage/parsing.html#the-end)).
 - Set the route and the session view only inside a transition. An update outside a transition hides the current screen behind the fallback until the next screen's chunk arrives.
 - Rolldown's automatic splitting makes one common chunk per set of importers ([Rolldown, Automatic code splitting](https://rolldown.rs/in-depth/automatic-code-splitting)), and the entry loads all of them before first paint. The `shared` group therefore takes the modules the entry needs that two chunks share. Its `$initial` tag limits it to modules the entry imports statically ([Rolldown, Manual code splitting](https://rolldown.rs/in-depth/manual-code-splitting)). Without the tag the group also takes a module that only lazy chunks share, and the entry then loads it.
-- After a change to the `codeSplitting` groups or to what is lazy, run `pnpm build` and count the `modulepreload` links in the built `index.html`. Each one is a file that the first paint waits for. No test counts them. The build has 3: the Rolldown runtime, `zod` and `shared`. Measured on 2026-12-23 with `gzip -9 -c <file> | wc -c`, the entry script and these 3 files are 235.5 kB together. Base UI's Menu and Tooltip are about 51 kB of that, because the masthead needs both.
+- After a change to the `codeSplitting` groups or to what is lazy, run `pnpm build` and count the `modulepreload` links in the built `index.html`. Each one is a file that the first paint waits for. No test counts them. The build has 3: the Rolldown runtime, `zod` and `shared`. Measured on 2026-12-23 with `gzip -9 -c <file> | wc -c`, the entry script and these 3 files are 233.1 kB together. Base UI's Menu and Tooltip are about 51 kB of that, because the masthead needs both.
 
 ## Addresses and history
 
@@ -113,7 +116,7 @@ A choice waits in the browser until the Instance has it:
 - A write needs a deadline of its own, because headless Chromium 156 kept a `POST` to a server that never answers pending for 420 s, when the measurement stopped. Every write therefore names its deadline as a required argument.
 - The Import batch size and deadline are arithmetic from their source constants, not runs of slow short links. A short link with more hops, or a link that waits on the full fetch deadline, can still pass the deadline. The screen then reads the saved cursor again.
 - Only the Restore part uploads and the Restore start call use `NO_DEADLINE`, because a part's time depends on the owner's link.
-- Two tabs that press Start import at the same moment read the same cursor, and one of them ends as `stopped`. The cursor never moves back.
+- Two tabs that press Import links at the same moment read the same cursor, and one of them ends as `stopped`. The cursor never moves back.
 - `useGuard` sets a ref before its first await, so a second press in the same frame does nothing while the first request is on its way. A `busy` state alone is still false until the next render. A button the guard blocks keeps `aria-disabled` instead of `disabled`, so focus stays on it.
 
 ### What a failed state after a write means
@@ -222,7 +225,7 @@ The prefilled link to GitHub's new fine-grained token page omits `target_name`, 
 - The Instance address comes from the configured public origin and never from the browser's address. The owner may sit on a LAN or `http` address, which the bot refuses, because it runs in Grok's cloud.
 - A failed Create token answer proves nothing, so the page reads the token list before and after the press. A token that the second read marks `botInstall` and the first read lacked shows that the token was made. The name proves nothing, because the owner can give any token the name "Threadsift bot".
 - Create token makes a token with `add` only. The box "Let the bot read the library" adds `read`, which chat search and X bookmark sync need, and the owner sees that a leaked token then reads every Item. The page never sends scopes. The Instance picks them from the box ([Extension and Threadsift bot](extension-and-threadsift-bot.md#self-update)).
-- Pressing Create token again makes the new token the one whose install report the Instance accepts. The earlier token stays valid until the owner revokes it, and the help line says so.
+- Pressing Create token again makes the new token the one whose install report the Instance accepts. The earlier token stays valid until the owner revokes it, and the help says so.
 - The address help names `THREADSIFT_PUBLIC_ORIGIN` as the way to use another address, because the address shown comes from that setting on both targets and never from the browser's address.
 
 ## Installable app and share arrivals

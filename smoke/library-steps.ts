@@ -39,7 +39,7 @@ export async function libraryScenario(page: Page, browser: Browser): Promise<voi
     importList(page));
   await test.step("paste the same list after a reload and be told it was fully imported", () =>
     importListAgain(page));
-  await test.step("press Start import on a second page whose list another page has imported since its check, and be told it was fully imported with no batch sent", () =>
+  await test.step("press Import links on a second page whose list another page has imported since its check, and be told it was fully imported with no batch sent", () =>
     startStaleList(page));
   await test.step("open the Topic page from the Reader and reload it on its address", () =>
     openTopicPage(page, DOTTED_TOPIC, ARTICLE_TEXT));

@@ -16,8 +16,7 @@
 
    Per-element variables, set by a component on one element, never on the
    root: --d (a comment's depth, inline style on .cm), --tag-h (a tag's hue,
-   from the data-tag of a tag or of a List row's Topic tile), --tag (the colour of
-   that hue), --topic and --stroke
+   from the data-tag of a tag), --tag (the colour of that hue), --topic and --stroke
    (the colour of a Topic and the pen stroke in it, from data-topic: 0 to 7, or
    none), --progress (how far the reader has scrolled, 0 to 1, set on .rd-bar by script),
    --fade-to (the colour a sideways-scrolling box fades into, set on its wrapper), --pop-room (the
@@ -43,7 +42,7 @@
   --lh-label: 1.4; --lh-code: 1.5; --lh-tile: 1.5rem;
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
   --target: 44px;
-  --ctl-h: 34px; --field-h: 40px; --seg-h: 30px; --count-w: 2ch; --import-help-w: 9em; --model-list-max: calc(var(--target) * 7); --settings-loading-height: calc(var(--target) * 7); --row-h: 32px; --link-pad: 0px;
+  --ctl-h: 34px; --field-h: 40px; --seg-h: 30px; --count-w: 2ch; --model-list-max: calc(var(--target) * 7); --settings-loading-height: calc(var(--target) * 7); --row-h: 32px; --link-pad: 0px;
   --mark: 8px; --bullet: 6px; --sep: 2px; --tint: 9%; --ind: 22px; --ind-max: 25%; --media-max: 560px;
   --ic-s: 15px; --ic: 18px; --ic-m: 20px; --ic-l: 24px; --ic-xl: 40px;
   --avatar: 40px;
@@ -61,7 +60,7 @@
   --reader-pad: var(--s6); --code-pad-y: 10px; --code-pad-x: 12px;
   --bar-h: 56px; --reader-bar-w: 960px; --side-w: 320px;
   --tabs-h: 60px;
-  --page-col: 880px; --page-settings: 1120px;
+  --page-settings: 1120px;
   --settings-rail: 200px; --sec-head-w: 280px; --sec-name-w: 140px; --help-chars: 75;
   --frame-pad: var(--s5); --edge: max(40px, calc((100% - 1320px) / 2));
   --comment-fold-lines: 6;
@@ -85,7 +84,6 @@
   --z-popover: 40;
   --vh: 100dvh;
   --off-edge: dashed; --acc-lift: none;
-  --lg-w: 400; --lg-link-w: 600;
   --chip-edge: var(--ctl-line); --chip-hover: var(--surface-2); --chip-w: 500;
   --seg-bg: var(--surface); --seg-lift: var(--surface-2); --seg-pull: calc(var(--hw-plain) - var(--hw));
   --k: 0.75; --grid-wide: 3; --grid-full: 4; --grid-align: stretch; --grid-gap: 0px;

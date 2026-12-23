@@ -16,10 +16,27 @@ export function element<Tag extends keyof HTMLElementTagNameMap>(
 }
 
 export function button(label: string, onClick: () => void): HTMLButtonElement {
-  const created = element("button", { type: "button", class: "btn btn-acc" }, label);
+  const created = element("button", { type: "button", class: "btn" }, label);
   created.addEventListener("click", onClick);
 
   return created;
+}
+
+export function mainButton(label: string, onClick: () => void): HTMLButtonElement {
+  const created = button(label, onClick);
+  created.classList.add("btn-acc");
+
+  return created;
+}
+
+export function helpButton(label: string, help: HTMLElement): HTMLButtonElement {
+  help.popover = "auto";
+
+  return element(
+    "button",
+    { type: "button", class: "ext-help", popovertarget: help.id, "aria-label": label },
+    "?",
+  );
 }
 
 export type Tone = "ok" | "warn" | "plain";

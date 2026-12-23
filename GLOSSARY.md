@@ -171,7 +171,7 @@ The posts an X post quotes: the post it quotes, the post that one quotes, and so
 _Avoid_: Quote thread, quoted tweet, embed
 
 **Today page**:
-The page at `/today`, linked from the masthead, that only the owner opens. It lists the Items saved since 00:00 UTC of the current day, newest first, and one older Item to read again. When the Instance picks the older Item, it was saved before that day, has fetched content (a Link-only Item is never picked) and is not read to the end, and it is not the older Item of the previous UTC day. The Instance keeps the day's pick, even after the owner reads it to the end.
+The page at `/today`, linked from the Menu, that only the owner opens. It lists the Items saved since 00:00 UTC of the current day, newest first, and one older Item to read again. When the Instance picks the older Item, it was saved before that day, has fetched content (a Link-only Item is never picked) and is not read to the end, and it is not the older Item of the previous UTC day. The Instance keeps the day's pick, even after the owner reads it to the end.
 _Avoid_: Daily digest, Inbox, Feed
 
 **Reading progress**:
@@ -185,7 +185,7 @@ _Avoid_: Done, Finished, Read state
 ### Keeping
 
 **Highlight**:
-A passage of an Item's post text or of one comment the Reader shows that the owner selected to keep; it stays when a refresh changes the text, marked as no longer found. A Proposal can suggest removing one that is no longer found, and only the owner removes a single Highlight, with Accept or with Remove in the Reader. Apart from the owner, only the Daily check removes Highlights: those that sit in the X content it withdraws, and, when the gone post is the Item's post, a quoted post or a follow-up, each one on the post text that was already no longer found.
+A passage of an Item's post text or of one comment the Reader shows that the owner selected to keep; it stays when a refresh changes the text, marked as no longer found. A Proposal can suggest removing one that is no longer found, and only the owner removes a single Highlight, by accepting that Proposal or with Remove in the Reader. Apart from the owner, only the Daily check removes Highlights: those that sit in the X content it withdraws, and, when the gone post is the Item's post, a quoted post or a follow-up, each one on the post text that was already no longer found.
 _Avoid_: Clip, quote, annotation, bookmark
 
 **Note**:

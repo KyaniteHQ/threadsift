@@ -44,13 +44,13 @@ export const TEXT = {
   tryAgain: "Try again",
   settingsTitle: "Threadsift extension settings",
   addressLabel: "Threadsift address",
+  helpAbout: "About {name}",
   addressHint: "Use an https:// address, or http:// only for localhost or 127.0.0.1.",
   addressInvalid: "Enter an https:// address, or http:// for localhost or 127.0.0.1.",
   tokenLabel: "Agent token",
-  tokenKept:
-    "A token is saved for this address. Leave the field empty to keep it, or enter a new one to replace it. Changing the address requires its token.",
+  tokenKept: "A token is saved",
   tokenHint:
-    "Create one with the Read and Add scopes under Agent tokens in Threadsift’s Settings. Include the Reddit scope to connect a Reddit account.",
+    "Create one with the Read and Add scopes under Agent tokens in Threadsift’s Settings. Include the Reddit scope to connect a Reddit account. To keep a saved token, leave the field empty. A new address needs its own token.",
   tokenMissing: "Enter an agent token.",
   tokenForNewAddress:
     "Settings weren’t saved. The extension doesn’t send the saved token to another address. Enter the agent token for the new address.",

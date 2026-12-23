@@ -62,7 +62,7 @@ export function ItemCover({ item, layout }: Readonly<{ item: Item; layout: Setti
   return (
     <div
       className="it-media it-tile"
-      data-tag={item.digestTopic === null ? undefined : tagHue(item.digestTopic)}
+      data-topic={item.digestTopicKey === null ? undefined : tagHue(item.digestTopicKey)}
       aria-hidden="true"
     >
       <div className="cover-body">

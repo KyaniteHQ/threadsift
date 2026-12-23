@@ -157,12 +157,10 @@ export function processingTitle({
   return digestOutcome === "pending" ? CARD_TITLES.digesting : CARD_TITLES.reading;
 }
 
-export const TOPIC_SORT_LABEL = "Newest saved first";
 export const LOADING_LABEL = "Loading items…";
 
 export const LOAD_MORE = "Load more";
 export const LOADING_MORE = "Loading more…";
-export const NEWEST_FIRST = "Newest first";
 export const LOAD_FAILED = "Couldn’t load items.";
 
 export const LOOK_SETTINGS_LABEL = "Look settings";

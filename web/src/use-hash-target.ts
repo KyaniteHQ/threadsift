@@ -19,12 +19,6 @@ function reveal(id: string): void {
   }
 }
 
-export function revealSectionAfterRender(id: string): void {
-  window.requestAnimationFrame(() => {
-    reveal(id);
-  });
-}
-
 export function useHashTarget(ready: boolean): void {
   const { address } = useRoute();
 

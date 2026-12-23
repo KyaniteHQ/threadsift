@@ -1,5 +1,5 @@
 import { Tooltip as Base } from "@base-ui/react/tooltip";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { ReactElement } from "react";
 
 import { FLOAT_CLASS, PORTAL_ROOT, floatGap } from "./float.ts";
@@ -20,20 +20,33 @@ export function Tooltip({
   children: Readonly<ReactElement>;
 }>) {
   const [open, setOpen] = useState(false);
+  const pressed = useRef(false);
+
+  const change = useCallback(
+    (next: boolean, { reason }: Readonly<Pick<Base.Root.ChangeEventDetails, "reason">>) => {
+      if (!next && pressed.current && reason === "trigger-hover") return;
+
+      if (!next) pressed.current = false;
+      setOpen(next);
+    },
+    [],
+  );
 
   useEscapeDismissal(
     () => open,
     () => {
+      pressed.current = false;
       setOpen(false);
     },
   );
 
   const press = useCallback(() => {
+    pressed.current = true;
     setOpen(true);
   }, []);
 
   return (
-    <Base.Root open={open} onOpenChange={setOpen} disabled={disabled}>
+    <Base.Root open={open} onOpenChange={change} disabled={disabled}>
       <Base.Trigger render={children} closeOnClick={!help} onClick={help ? press : undefined} />
       <Base.Portal container={PORTAL_ROOT}>
         <Base.Positioner className="z-(--z-popover)" side="bottom" sideOffset={floatGap}>

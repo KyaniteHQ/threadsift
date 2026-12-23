@@ -127,10 +127,7 @@
   line-height: 1.14;
 }
 .app[data-style="ink"]:not([data-bp~="narrow"]) .pg {
-  .search {
-    width: 100%;
-    margin-inline: auto;
-  }
+  .search-row,
   .fl-panel {
     justify-content: center;
   }
@@ -159,6 +156,9 @@
   padding: 18px 24px;
   background: var(--topic);
   color: var(--on-topic);
+}
+[data-style="reading-room"] .hp-group a:focus-visible {
+  outline-color: currentColor;
 }
 [data-style="reading-room"] .hp-quote {
   color: var(--on-topic-quote);

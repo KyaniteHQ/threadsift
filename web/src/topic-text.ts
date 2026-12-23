@@ -1,5 +1,4 @@
 import { filled } from "./filled.ts";
-import { plural } from "./plural.ts";
 
 export const TOPIC_PAGE = {
   overviewHeading: "Overview",
@@ -20,14 +19,8 @@ export const TOPIC_PAGE = {
   disagreementsEntryLabel: "Items in this disagreement",
 } as const;
 
-const ITEMS_ONE = "1 item";
-const ITEMS_MANY = "{count} items";
 const CITATION_LABEL = "Open item: {title}";
 const TOPIC_LINK = "{name}, topic page";
-
-export function itemsLabel(count: number): string {
-  return plural(count, ITEMS_ONE, ITEMS_MANY);
-}
 
 export function citationLabel(title: string): string {
   return filled(CITATION_LABEL, { title });

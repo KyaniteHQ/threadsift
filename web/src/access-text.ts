@@ -148,7 +148,6 @@ export const SPENT_RESET_CODE = {
 
 export const SETTINGS = {
   title: "Settings",
-  instanceSettings: "Instance settings",
   tokensTitle: "Agent tokens",
   tokensIntro:
     "Create a separate token for each program, such as the browser extension, Grok Bot or an MCP client. Tokens let programs use the library without your owner key, within the scopes you pick.",

@@ -308,6 +308,7 @@
 }
 
 .app[data-style="gallery"][data-bp~="narrow"] .pg:not([data-column="notice"]) > .pg-head {
+  --acc-ink: var(--on-band);
   margin-block-end: var(--s4);
   padding-block: var(--s2) 20px;
   background: var(--band);
@@ -323,8 +324,15 @@
     flex-wrap: wrap;
     row-gap: var(--s3);
   }
+  & .pg-head:not([data-topic]) {
+    --acc-ink: var(--on-band);
+    container-type: inline-size;
+  }
+  & .pg-head:not([data-topic]) .pg-title {
+    font-size: min(var(--t-page), 22cqi);
+  }
   & .pg-title + button {
-    margin-inline-start: -13px;
+    margin-inline-start: -5px;
   }
   &:has(.pg-head[data-topic]) {
     --wall: min(44vw, 760px);
