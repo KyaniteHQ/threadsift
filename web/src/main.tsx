@@ -8,26 +8,14 @@ import "@fontsource-variable/atkinson-hyperlegible-next/wght.css";
 import "@fontsource-variable/atkinson-hyperlegible-next/wght-italic.css";
 import "@fontsource-variable/atkinson-hyperlegible-mono/wght.css";
 import "@fontsource-variable/atkinson-hyperlegible-mono/wght-italic.css";
-import "../../design/system/tokens.css";
-import "../../design/system/components.css";
-import "./page.css";
-import "./access.css";
-import "./highlights-page.css";
-import "./row-list.css";
-import "./topic-page.css";
-import "./import-page.css";
-import "./bot-setup-page.css";
-import "./index-page.css";
-import "./log-page.css";
-import "./proposals-page.css";
-import "./quote-text.css";
-import "./related.css";
+import "./app.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { prepareFont } from "../../design/system/font-faces.ts";
 import { App } from "./App.tsx";
 import { preloadEntry, preloadLinked } from "./lazy-pages.tsx";
+import { PartsProvider } from "./PartsProvider.tsx";
 import { currentPath } from "./routing.ts";
 import { storedSettings } from "./use-settings.ts";
 
@@ -46,6 +34,8 @@ container.addEventListener("focusin", preloadLinked);
 
 createRoot(container).render(
   <StrictMode>
-    <App settings={settings} />
+    <PartsProvider>
+      <App settings={settings} />
+    </PartsProvider>
   </StrictMode>,
 );

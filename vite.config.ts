@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 
+import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { Features } from "lightningcss";
 import { defineConfig } from "vite";
@@ -17,6 +18,7 @@ export default defineConfig({
   css: { lightningcss: { exclude: Features.DirSelector } },
   plugins: [
     react(),
+    tailwindcss({ optimize: false }),
     themeScriptPlugin(),
     workerHeadersPlugin(),
     {

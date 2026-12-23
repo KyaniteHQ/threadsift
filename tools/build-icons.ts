@@ -3,6 +3,8 @@ import { dirname, resolve } from "node:path";
 
 import { chromium } from "@playwright/test";
 
+import { systemCss } from "./system-css.ts";
+
 const root = resolve(import.meta.dirname, "..");
 const SOURCE_FILE = "design/system/icon.svg";
 const MASKABLE_SIZE = 512;
@@ -29,9 +31,7 @@ function replacedOnce(text: string, pattern: string, replacement: string): strin
 }
 
 function themedPage(source: string): string {
-  const tokens = readFileSync(resolve(root, "design/system/tokens.css"), "utf8");
-
-  return `<!doctype html><style>${tokens}
+  return `<!doctype html><style>${systemCss()}
 .ground { fill: var(--acc-soft); } .mark { fill: var(--text); }</style>
 <div class="app" data-theme="light" data-accent="moss">${source}</div>`;
 }

@@ -3,7 +3,7 @@ import { useCallback, useState } from "react";
 import { logOut } from "./access-api.ts";
 import { SETTINGS } from "./access-text.ts";
 import { Alert } from "./Alert.tsx";
-import { InternalLink } from "./InternalLink.tsx";
+import { MenuAction, MenuGroup, MenuLink, MenuRule } from "./Menu.tsx";
 import { OWNER_ENTRIES } from "./owner-entries.ts";
 import type { OwnerEntry } from "./owner-entries.ts";
 import { pathOf, sectionOf } from "./routing.ts";
@@ -11,32 +11,22 @@ import type { Shell } from "./shell-context.ts";
 import { signedInLine } from "./text.ts";
 import { revealSectionAfterRender } from "./use-hash-target.ts";
 
-function Entry({
-  entry,
-  path,
-  follow,
-}: Readonly<{ entry: OwnerEntry; path: string; follow: () => void }>) {
+function Entry({ entry, path }: Readonly<{ entry: OwnerEntry; path: string }>) {
   const section = sectionOf(entry.path);
   const here = pathOf(entry.path) === path;
 
-  const go = useCallback(() => {
-    follow();
-
+  const reveal = useCallback(() => {
     if (here && section !== "") revealSectionAfterRender(section);
-  }, [follow, here, section]);
+  }, [here, section]);
 
   return (
-    <li>
-      <InternalLink
-        className="om-row"
-        to={entry.path}
-        aria-current={here && section === "" ? "page" : undefined}
-        data-focus-key={entry.path}
-        onFollow={go}
-      >
-        {entry.label}
-      </InternalLink>
-    </li>
+    <MenuLink
+      to={entry.path}
+      current={here && section === "" ? "page" : undefined}
+      afterFollow={reveal}
+    >
+      {entry.label}
+    </MenuLink>
   );
 }
 
@@ -52,24 +42,25 @@ function SignOut({ signedOut }: Readonly<{ signedOut: () => void }>) {
 
   return (
     <>
-      <button type="button" className="om-row" data-focus-key="sign-out" onClick={press}>
+      <MenuAction run={press} staysOpen>
         {SETTINGS.signOut}
-      </button>
-      <Alert text={failed ? SETTINGS.signOutFailed : null} />
+      </MenuAction>
+      <div className="px-s4">
+        <Alert text={failed ? SETTINGS.signOutFailed : null} />
+      </div>
     </>
   );
 }
 
-export function OwnerMenuBody({ shell, follow }: Readonly<{ shell: Shell; follow: () => void }>) {
+export function OwnerMenuBody({ shell }: Readonly<{ shell: Shell }>) {
   return (
     <>
-      <p className="om-who">{signedInLine(window.location.host)}</p>
-      <ul role="list" className="om-list">
+      <MenuGroup label={signedInLine(window.location.host)}>
         {OWNER_ENTRIES.map((entry) => (
-          <Entry key={entry.path} entry={entry} path={shell.path} follow={follow} />
+          <Entry key={entry.path} entry={entry} path={shell.path} />
         ))}
-      </ul>
-      <hr className="om-rule" />
+      </MenuGroup>
+      <MenuRule />
       <SignOut signedOut={shell.signedOut} />
     </>
   );

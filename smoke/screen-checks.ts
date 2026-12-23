@@ -100,6 +100,9 @@ export async function openOwnerMenu(page: Page): Promise<void> {
   await masthead(page).getByRole("button", { name: INSTANCE_LABEL, exact: true }).click();
 }
 
+export const menuEntry = (page: Page, name: string) =>
+  page.getByRole("menu").getByRole("menuitem", { name, exact: true });
+
 export async function openPhoneMenu(page: Page): Promise<void> {
   await masthead(page).getByRole("button", { name: MENU_LABEL, exact: true }).click();
 }
@@ -112,7 +115,7 @@ export async function openFromMasthead(page: Page, name: string): Promise<void> 
 export async function openInstanceSettings(page: Page): Promise<void> {
   await page.goto("/");
   await openOwnerMenu(page);
-  await page.getByRole("link", { name: SETTINGS.instanceSettings, exact: true }).click();
+  await menuEntry(page, SETTINGS.instanceSettings).click();
 }
 
 export async function expectNoSidewaysScroll(page: Page): Promise<void> {

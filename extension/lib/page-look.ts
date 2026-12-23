@@ -1,5 +1,4 @@
-import "../../design/system/tokens.css";
-import "../../design/system/components.css";
+import "../../design/system/system.css";
 import "../entrypoints/pages.css";
 
 export function element<Tag extends keyof HTMLElementTagNameMap>(

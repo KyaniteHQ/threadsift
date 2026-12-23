@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { libraryHeader } from "../../smoke/library-header.ts";
+import { menuEntry } from "../../smoke/screen-checks.ts";
 import {
   ItemListResponseSchema,
   SavedItemResponseSchema,
@@ -61,12 +62,16 @@ function watchLibraryDraws(page: Page) {
 
 export const returnToLibrary: Steps = async (page, tools) => {
   await page.locator(".lib.is-empty").waitFor();
-  if (tools.phone) await button(page, "Menu").click();
-  await page
-    .getByRole("link", { name: "Index", exact: true })
-    .filter({ visible: true })
-    .first()
-    .click();
+  if (tools.phone) {
+    await button(page, "Menu").click();
+    await menuEntry(page, "Index").click();
+  } else {
+    await page
+      .getByRole("link", { name: "Index", exact: true })
+      .filter({ visible: true })
+      .first()
+      .click();
+  }
   await page.waitForURL("**/topics");
   await tools.settle();
   const addedItem = X_ITEMS[0];

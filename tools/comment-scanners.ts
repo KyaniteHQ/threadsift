@@ -222,4 +222,12 @@ export function htmlComments(source: string): Array<Comment> {
   }));
 }
 
-export const cssComments = delimitedComments(BLOCK_COMMENT);
+const CSS_COMMENT_OR_STRING =
+  /\/\*[\s\S]*?\*\/|"(?:\\[\s\S]|[^"\\\n])*"|'(?:\\[\s\S]|[^'\\\n])*'/gu;
+
+const outsideCssStrings = (source: string): string =>
+  source.replaceAll(CSS_COMMENT_OR_STRING, (match) =>
+    match.startsWith("/*") ? match : blanked(match),
+  );
+
+export const cssComments = delimitedComments(BLOCK_COMMENT, outsideCssStrings);

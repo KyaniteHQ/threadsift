@@ -29,7 +29,7 @@ export function Masthead({
         <div ref={end} className="mh-end">
           <LookPanel look={look} panel={panels.look} masthead={end} />
           {!visitor || compact ? (
-            <OwnerMenu shell={shell} compact={compact} panel={panels.menu} />
+            <OwnerMenu shell={shell} compact={compact} menu={panels.menu} />
           ) : null}
         </div>
       </div>

@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 
+import { menuEntry } from "../../smoke/screen-checks.ts";
 import { LOGIN, OWNER_KEY, SETTINGS, SETUP } from "../../web/src/access-text.ts";
 import { BOT_SETUP_TEXT } from "../../web/src/bot-setup-text.ts";
 import { GROK_BOT_TEXT } from "../../web/src/grok-bot-text.ts";
@@ -225,7 +226,7 @@ export const pageToPage: Steps = (page, tools) => {
     async () => {
       if (tools.phone) {
         await button(page, "Menu").click();
-        await page.getByRole("dialog").getByRole("link", { name, exact: true }).click();
+        await menuEntry(page, name).click();
       } else {
         await page.getByRole("banner").getByRole("link", { name, exact: true }).click();
       }

@@ -5,7 +5,13 @@ import { SETTINGS } from "../web/src/access-text.ts";
 import { EXPORT_TEXT } from "../web/src/export-text.ts";
 import { IMPORT } from "../web/src/import-text.ts";
 import { LOG_PAGE } from "../web/src/log-text.ts";
-import { EMPTY_LIST, INSTANCE_LABEL, MENU_LABEL, signedInLine } from "../web/src/text.ts";
+import {
+  EMPTY_LIST,
+  INSTANCE_LABEL,
+  MENU_LABEL,
+  PAGES_NAV_LABEL,
+  signedInLine,
+} from "../web/src/text.ts";
 import { emptyScreensStayPut, frameStaysPut } from "./frame-flow.ts";
 import { heldGet, listReads } from "./held-reads.ts";
 import {
@@ -14,6 +20,7 @@ import {
   atPhoneWidth,
   atViewport,
   layoutGroup,
+  menuEntry,
   openFromMasthead,
   openOwnerMenu,
   pickLayout,
@@ -35,7 +42,7 @@ const layoutLabel = (page: Page, name: string) =>
 
 async function openSectionFromMenu(page: Page, entry: string): Promise<void> {
   await openOwnerMenu(page);
-  await page.getByRole("dialog").getByRole("link", { name: entry, exact: true }).click();
+  await menuEntry(page, entry).click();
 
   const heading = page.getByRole("heading", { level: 2, name: entry, exact: true });
 
@@ -55,10 +62,10 @@ async function instanceMenu(page: Page): Promise<void> {
   await expect(banner(page)).not.toContainText(host);
   await openOwnerMenu(page);
 
-  const menu = page.getByRole("dialog");
+  const menu = page.getByRole("menu");
 
   await expect(menu.getByText(signedInLine(host), { exact: true })).toBeVisible();
-  await expect(menu.locator(".om-row")).toHaveText(ENTRIES);
+  await expect(menu.getByRole("menuitem")).toHaveText(ENTRIES);
   await page.keyboard.press("Escape");
   await expect(button).toBeFocused();
   await openSectionFromMenu(page, SETTINGS.tokensTitle);
@@ -66,27 +73,21 @@ async function instanceMenu(page: Page): Promise<void> {
   await openSectionFromMenu(page, EXPORT_TEXT.sectionTitle);
 }
 
-function tipOf(label: Locator): Promise<{ shown: boolean; text: string; below: boolean }> {
-  return label.evaluate((element) => {
-    const tip = getComputedStyle(element, "::after");
-    const shown = tip.display !== "none";
-
-    return {
-      shown,
-      text: tip.content,
-      below: shown && Number(tip.top.replace("px", "")) >= element.getBoundingClientRect().height,
-    };
-  });
-}
+const tipOf = (page: Page, name: string) =>
+  page.getByText(name, { exact: true }).filter({ visible: true });
 
 async function expectTip(label: Locator, name: string): Promise<void> {
-  await expect
-    .poll(() => tipOf(label))
-    .toEqual({ shown: true, text: `"${name}" / ""`, below: true });
+  const tip = tipOf(label.page(), name);
+
+  await expect(tip).toHaveCount(1);
+
+  const [above, below] = await Promise.all([label.boundingBox(), tip.boundingBox()]);
+
+  expect(below?.y).toBeGreaterThanOrEqual((above?.y ?? Infinity) + (above?.height ?? 0));
 }
 
-async function expectNoTip(label: Locator): Promise<void> {
-  await expect.poll(async () => (await tipOf(label)).shown).toBe(false);
+async function expectNoTip(page: Page, name: string): Promise<void> {
+  await expect(tipOf(page, name)).toHaveCount(0);
 }
 
 async function tipsOnAPhone(page: Page): Promise<void> {
@@ -95,25 +96,25 @@ async function tipsOnAPhone(page: Page): Promise<void> {
   const search = page.getByRole("searchbox");
 
   await expect(layoutGroup(page).locator(".lay-w").first()).toBeHidden();
-  await expectNoTip(grid);
+  await expectNoTip(page, GRID);
 
   await grid.hover();
   await expectTip(grid, GRID);
   await page.keyboard.press("Escape");
-  await expectNoTip(grid);
+  await expectNoTip(page, GRID);
 
   await search.focus();
   await page.keyboard.press("Tab");
   await expectTip(list, LIST);
   await page.keyboard.press("Escape");
-  await expectNoTip(list);
+  await expectNoTip(page, LIST);
 
   await page.mouse.move(0, 400);
   await search.focus();
   await grid.hover();
   await expectTip(grid, GRID);
   await page.keyboard.press("Escape");
-  await expectNoTip(grid);
+  await expectNoTip(page, GRID);
   await list.hover();
   await expectTip(list, LIST);
 }
@@ -178,7 +179,10 @@ async function mastheadFits(page: Page): Promise<void> {
 
     await menu.click();
     await expect(
-      page.getByRole("dialog").getByRole("navigation").getByRole("link", { name: "Index" }),
+      page
+        .getByRole("menu")
+        .getByRole("group", { name: PAGES_NAV_LABEL, exact: true })
+        .getByRole("menuitem", { name: "Index", exact: true }),
     ).toBeVisible();
     await page.keyboard.press("Escape");
     await page.evaluate(() => {
@@ -192,7 +196,7 @@ async function panelClosesWhenMastheadIsCovered(page: Page): Promise<void> {
   await page.goto("/");
   await pickLayout(page, GRID, "grid");
 
-  const open = page.locator("dialog.st-pop");
+  const open = page.getByRole("menu");
 
   await page.locator("article.it").first().getByRole("link").first().click();
   await expect(page).toHaveURL(/\/items\/\d+$/u);
@@ -229,11 +233,11 @@ async function menuSurvivesAPageLoading(page: Page): Promise<void> {
   await openFromMasthead(page, LOG_PAGE.masthead);
   await expect(page.getByText(LOG_PAGE.loading, { exact: true })).toBeVisible();
   await openOwnerMenu(page);
-  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.getByRole("menu")).toBeVisible();
   await expect(page.locator("tr.lg-row")).toHaveCount(0);
   log.release();
   await expect(page.locator("tr.lg-row").first()).toBeVisible();
-  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.getByRole("menu")).toBeVisible();
   await page.unroute(logReads, log.hold);
 }
 
@@ -245,11 +249,11 @@ async function menuSurvivesTheListLoading(page: Page): Promise<void> {
   await page.route(listReads, list.hold);
   await page.goto("/");
   await openOwnerMenu(page);
-  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.getByRole("menu")).toBeVisible();
   await expect(page).not.toHaveURL(/\/items\/\d+$/u);
   list.release();
   await expect(page).toHaveURL(/\/items\/\d+$/u);
-  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.getByRole("menu")).toBeVisible();
   await page.unroute(listReads, list.hold);
 }
 

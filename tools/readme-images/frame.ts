@@ -18,7 +18,7 @@ function cssWidth(raw: string): number {
 }
 
 function pageOf(raws: ReadonlyArray<string>, theme: Theme): string {
-  const tokens = pathToFileURL(join(ROOT, "design", "system", "tokens.css")).href;
+  const system = pathToFileURL(join(ROOT, "design", "system", "system.css")).href;
   const style = pathToFileURL(join(import.meta.dirname, "frame.css")).href;
   const windows = raws
     .map(
@@ -27,7 +27,7 @@ function pageOf(raws: ReadonlyArray<string>, theme: Theme): string {
     )
     .join("");
 
-  return `<!doctype html><link rel="stylesheet" href="${tokens}"><link rel="stylesheet" href="${style}"><body data-theme="${theme}"><div class="stage" id="stage"><div class="glow a" data-accent="moss"></div><div class="glow b" data-accent="teal"></div>${windows}</div></body>`;
+  return `<!doctype html><link rel="stylesheet" href="${system}"><link rel="stylesheet" href="${style}"><body data-theme="${theme}"><div class="stage" id="stage"><div class="glow a" data-accent="moss"></div><div class="glow b" data-accent="teal"></div>${windows}</div></body>`;
 }
 
 export function requireMagick(): void {

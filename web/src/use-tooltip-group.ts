@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useEffectEvent, useReducer, useRef } from "react";
+import { useCallback, useReducer, useRef } from "react";
 import type { FocusEvent, PointerEvent } from "react";
+
+import { useEscapeDismissal } from "./use-escape-dismissal.ts";
 
 type Source = "hover" | "focus";
 
@@ -30,39 +32,6 @@ function drawn(control: Element): boolean {
   return control.isConnected && tip.content !== "none" && tip.display !== "none";
 }
 
-function useEscapeDismissal(shown: () => boolean, dismiss: () => void): void {
-  const consuming = useRef(false);
-
-  const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
-    if (event.key !== "Escape") return;
-
-    if (shown()) {
-      event.preventDefault();
-      consuming.current = true;
-      dismiss();
-    } else if (event.repeat && consuming.current) {
-      event.preventDefault();
-    }
-  });
-
-  useEffect(() => {
-    const press = (event: KeyboardEvent): void => {
-      onKeyDown(event);
-    };
-    const release = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") consuming.current = false;
-    };
-
-    document.addEventListener("keydown", press, { capture: true });
-    document.addEventListener("keyup", release, { capture: true });
-
-    return () => {
-      document.removeEventListener("keydown", press, { capture: true });
-      document.removeEventListener("keyup", release, { capture: true });
-    };
-  }, []);
-}
-
 export type Tip = Readonly<{
   "data-tip": string;
   "data-tip-on": true | undefined;
@@ -74,8 +43,7 @@ export type Tip = Readonly<{
 
 type ActionTip = Tip & Readonly<{ onClickCapture: () => void }>;
 
-export type TooltipGroup = Readonly<{
-  tipFor: (id: string, label: string) => Tip;
+type TooltipGroup = Readonly<{
   actionTipFor: (id: string, label: string) => ActionTip;
 }>;
 
@@ -119,5 +87,5 @@ export function useTooltipGroup(): TooltipGroup {
     onClickCapture: dismiss,
   });
 
-  return { tipFor, actionTipFor };
+  return { actionTipFor };
 }

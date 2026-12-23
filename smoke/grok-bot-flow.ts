@@ -13,6 +13,7 @@ import {
   atPhoneWidth,
   expectFitsPhone,
   expectNoSidewaysScroll,
+  menuEntry,
   openInstanceSettings,
   openOwnerMenu,
   shownText,
@@ -104,7 +105,7 @@ async function botSetupFlow(page: Page): Promise<void> {
     page.getByRole("heading", { level: 1, name: BOT_SETUP_NAME, exact: true }),
   ).toBeVisible();
   await openOwnerMenu(page);
-  await page.getByRole("dialog").getByRole("link", { name: BOT_SETUP_NAME, exact: true }).click();
+  await menuEntry(page, BOT_SETUP_NAME).click();
   await expect(
     page.getByRole("link", { name: BOT_SETUP_TEXT.templateOpen, exact: true }),
   ).toHaveAttribute("href", THREADSIFT_BOT_TEMPLATE_URL);

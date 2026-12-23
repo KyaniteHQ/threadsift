@@ -1,33 +1,8 @@
 import { Agentation } from "agentation";
-import { StrictMode, useEffect, useState, useSyncExternalStore } from "react";
+import { StrictMode, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 
-function topmostModal(): HTMLElement {
-  return [...document.querySelectorAll<HTMLElement>("dialog:modal")].at(-1) ?? document.body;
-}
-
-function useTopmostModal(): HTMLElement {
-  const [container, setContainer] = useState(topmostModal);
-
-  useEffect(() => {
-    const observer = new MutationObserver(() => {
-      setContainer(topmostModal());
-    });
-
-    observer.observe(document.body, {
-      subtree: true,
-      childList: true,
-      attributes: true,
-      attributeFilter: ["open"],
-    });
-
-    return () => {
-      observer.disconnect();
-    };
-  }, []);
-
-  return container;
-}
+import { useTopmostModal } from "./topmost-modal.ts";
 
 function subscribeToRoute(notify: () => void): () => void {
   navigation.addEventListener("currententrychange", notify);
@@ -42,7 +17,7 @@ function committedRoute(): string {
 }
 
 function UiNotes() {
-  const portalContainer = useTopmostModal();
+  const portalContainer = useTopmostModal() ?? document.body;
   const route = useSyncExternalStore(subscribeToRoute, committedRoute);
 
   return (

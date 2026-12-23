@@ -7,7 +7,7 @@ import { FILTERS_BUTTON, FILTER_GROUPS } from "../web/src/text.ts";
 import { TOPIC_PAGE, itemsLabel, topicLinkLabel } from "../web/src/topic-text.ts";
 import { visitSignedOut } from "./document-checks.ts";
 import { savedTopicItem } from "./saved-item.ts";
-import { atPhoneWidth, expectTarget, openPhoneMenu } from "./screen-checks.ts";
+import { atPhoneWidth, expectTarget, menuEntry, openPhoneMenu } from "./screen-checks.ts";
 
 export interface TopicCase {
   readonly link: string;
@@ -31,12 +31,10 @@ export async function openIndex(
     await page.goto("/");
     await openPhoneMenu(page);
     await Promise.all(
-      [IMPORT.settingsLink, INDEX_PAGE.masthead].map((name) =>
-        expectTarget(page.getByRole("link", { name, exact: true })),
-      ),
+      [IMPORT.settingsLink, INDEX_PAGE.masthead].map((name) => expectTarget(menuEntry(page, name))),
     );
 
-    await page.getByRole("link", { name: INDEX_PAGE.masthead, exact: true }).click();
+    await menuEntry(page, INDEX_PAGE.masthead).click();
     await expect(page).toHaveURL(/\/topics$/u);
     await expect(page).toHaveTitle("Index, Threadsift");
 

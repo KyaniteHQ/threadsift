@@ -9,6 +9,7 @@ import type { Rig } from "../readme-images/rig.ts";
 import { buildApp, inScratch } from "../readme-images/scratch.ts";
 import { seeded } from "../readme-images/seeded.ts";
 import type { Seeded } from "../readme-images/seeded.ts";
+import { systemCss } from "../system-css.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 
@@ -76,11 +77,7 @@ function cardPage({ wordmark, listPng }: AppParts): string {
     ({ family, weight, file }) =>
       `@font-face { font-family: "${family}"; font-weight: ${weight}; src: url(${dataUrl("font/woff2", fileOf(`node_modules/${file}`, "base64"))}); }`,
   );
-  const styles = [
-    "design/system/tokens.css",
-    "design/system/components.css",
-    "tools/social-preview/card.css",
-  ].map((path) => fileOf(path, "utf8"));
+  const styles = [systemCss(), fileOf("tools/social-preview/card.css", "utf8")];
 
   return `<!doctype html><meta charset="utf-8"><style>${[...faces, ...styles].join("\n")}</style>
 <body><div class="app card" data-theme="light" data-accent="moss">
