@@ -15,7 +15,6 @@ import type { ReaderState } from "./use-reader-controls.ts";
 import type { Look } from "./use-root.ts";
 
 export interface LibraryView {
-  readonly root: RefObject<HTMLDivElement | null>;
   readonly listPane: RefObject<HTMLElement | null>;
   readonly searchField: RefObject<HTMLInputElement | null>;
   readonly library: Readonly<ReturnType<typeof useLibrary>>;
@@ -55,7 +54,6 @@ export function useLibraryView(props: LibraryContentProps): LibraryView {
   const { look, route, arrived, library } = props;
   const listPane = useRef<HTMLElement>(null);
   const searchField = useRef<HTMLInputElement>(null);
-  const root = useRef<HTMLDivElement>(null);
   const covered = route.openId !== null;
   useScrollOnSort(look.settings.sort, listPane, covered);
   const { list, clear } = library;
@@ -79,7 +77,6 @@ export function useLibraryView(props: LibraryContentProps): LibraryView {
   const { noItems } = useLibraryDatabase();
 
   return {
-    root,
     listPane,
     searchField,
     library,

@@ -49,13 +49,7 @@ export function App({
   const arrived = useArrival(screen.name);
 
   return (
-    <div
-      ref={ref}
-      className="app"
-      {...attributes}
-      data-reader={look.reader}
-      data-demo={visitor || undefined}
-    >
+    <div ref={ref} className="app" {...attributes} data-demo={visitor || undefined}>
       <Suspense fallback={title}>
         {isLibraryScreen(screen) ? null : title}
         <Screen

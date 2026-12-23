@@ -230,7 +230,7 @@ Density never changes the Reader's post, comment and summary text (`--t-read`). 
 
 The masthead never moves: on every screen and at every width its row spans the window, the wordmark starts `--frame-pad` from the window's left edge (`--s5`, and `--s4` under `--bp-narrow`) and the last button ends `--frame-pad` before the right edge, less the room of a classic scrollbar.
 
-The List fills the window: its two panes have no cap. The List scrolls in its panes: its box reaches the window's end, and each pane shows its own scrollbar at its edge only when its content outgrows it, as the Reader and the Look panel do.
+The List fills the window: the filter rail is `--rail-w` wide, and the Item list takes the rest with no cap. The List scrolls in these two panes: its box reaches the window's end, and each pane shows its own scrollbar at its edge only when its content outgrows it, as the Reader and the Look panel do.
 
 The Reader is one page over the library at every width, with its reading column, or its reading column and side column together, centred.
 
@@ -288,15 +288,6 @@ The accent button is for a main action, such as the Add button beside the paste 
 - **Command:** a copyable command is a code box that wraps and never scrolls sideways.
 - **Page head:** a page's heading takes focus when the page opens.
 - **Reader bar:** one row that sticks to the top of the Reader: the back control with the name of the page it leads to, Previous and Next, Comments, Look settings, the link to the Source and More, which holds Delete. Previous or Next is absent when no Item is left in that direction. As the bar narrows it drops, in order, the button labels, the comments total, the word on Back and last the Comments button, which the More menu holds at every width. While the labels are dropped, Open shows its word in the Layout toggle's tooltip. Escape hides it until the pointer or focus enters the control again. The bar leaves out the Comments button while Contents shows and lists the comments.
-
-### Pane handle
-A handle parts the filter rail from the list pane, and the list pane from the Reader, in List from `--bp-medium` (1080px) up. It stays on screen at every width from 1080px up, also when its pane cannot move, and there is none under 1080px.
-
-At rest it draws a grip in the control line colour (3:1 or more against the page and both surfaces) on the divider. Keyboard focus and a drag draw the grip and a line the height of the pane in accent ink; focus has no other ring, because the line is its mark.
-
-On a touch device (`pointer: coarse`) the hit area spans only the padding of the two panes beside the divider, so it covers no row control or picture and no row content moves. That is under `--target` (44px) and over the 24px that WCAG 2.5.8 asks for.
-
-The rail never goes under its smallest width: the widest Source row on one line at two count digits, measured by the layout, plus the rail's padding, edge and a classic scrollbar's room, so no Source row wraps in any Style, Font, Text size, Density or count. A pane the owner never moved is at its default, `--rail-w` or `--list-w`, which follows the window; a reset returns to it, and a moved pane keeps its width through a resize. When the room is short the list pane shrinks first, then the rail, and the Reader shrinks below `--reader-min` only when both are at their smallest width. At the list pane's smallest width the search field's placeholder ends in an ellipsis; no other field has one.
 
 ### List row (signature)
 A List row opens with the Kept strip. A Reddit Item whose community is known names the community without the Source. The strip wraps between its parts and is never cut, and no wrapped line of the strip or the byline starts with a square. The byline does not name the author when the strip already names it, as for an X post whose link names its author. With no stored picture and Card images On, the row shows the tile that [Covers](DESIGN.md#covers) describes.

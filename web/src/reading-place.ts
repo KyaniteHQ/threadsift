@@ -7,8 +7,8 @@ import {
 } from "../../src/core/contract/reading-progress.ts";
 import type { ReadingProgress } from "../../src/core/contract/reading-progress.ts";
 import { WholeCount } from "../../src/core/contract/whole-count.ts";
-import { SIDE_COLUMN_BESIDE } from "./reader-place.ts";
 import { atEnd, scrolledFraction } from "./reading-progress.ts";
+import { SIDE_COLUMN_BESIDE } from "./side-column.ts";
 import { changeStorage, readStorage } from "./storage-change.ts";
 
 const STORAGE_KEY = "threadsift:reading-places";

@@ -1,19 +1,10 @@
-/* The app's script only sets attributes on the app's root, and in List the two
-   widths --rail-w and --list-w.
+/* The app's script only sets attributes on the app's root.
 
    The app's root carries every attribute, built from the settings table:
    data-layout, data-sort, data-style, data-theme, data-font, data-size,
    data-width, data-hyphenation, data-justify, data-density, data-accent and
-   data-images; and two the app works out: data-reader (pane, page or sheet:
-   from the layout, width and Sheet expansion) and data-bp (every width
-   band the app is under: "narrow medium" at 600px). While a List
-   pane's handle is dragged, the root also carries data-resizing (rail or
-   list). --rail-w and --list-w are the panes' default widths, a clamp that follows
-   the window and is registered as a length. In the List layout from
-   --bp-medium up the library's script sets both on the root, in pixels: the
-   width the owner chose for a pane, or its default, held between its minimum
-   and maximum (--rail-max, --list-max) and to the room the Reader keeps
-   (--reader-min). The item list's minimum is --list-min.
+   data-images; and one the app works out: data-bp (every width band the app
+   is under: "narrow medium" at 600px).
 
    Per-element variables, set by a component on one element, never on the
    root: --d (a comment's depth, inline style on .cm), --tag-h (a tag's hue,
@@ -24,16 +15,11 @@
    (the masthead Look popover's end offset), --pop-shift (a panel popover's
    shift to the right), --pop-fit (the height below its anchor), --pop-least
    (the height it needs) and --pop-row (its scroll area's least height), set
-   on .st-pop by script, and, on a List pane's resize handle (.split),
-   --split-back and --split-ahead (how far its hit area reaches back over the pane
-   before the divider and ahead over the pane after it), --split-x (where the divider
-   sits inside it), --grip-ink and --edge-ink (the colours of its grip and its line), and, on
-   .reader, --rd-wide (the reading column, the column gap and the side column together),
-   --rd-fit (--rd-wide and the side padding: the width a Reader needs for its side
-   column, registered as a length so script reads it in pixels), --paste-left,
-   --paste-bottom and --paste-width (the paste box's place, set on .paste-surface by
-   script), and --field-bleed (how far a
-   field's input reaches over the field's border, set on .field input).
+   on .st-pop by script, and, on .reader, --rd-wide (the reading column, the
+   column gap and the side column together), --rd-fit (--rd-wide and the side
+   padding: the width a Reader needs for its side column, registered as a
+   length so script reads it in pixels), and --field-bleed (how far a field's
+   input reaches over the field's border, set on .field input).
 
    --vh is the app's visible height: 100dvh unless a host that draws the app
    inside a frame or scaled sets it. */
@@ -47,7 +33,7 @@
   --target: 44px;
   --ctl-h: 34px; --field-h: 40px; --seg-h: 30px; --count-w: 2ch; --import-help-w: 9em; --model-list-max: calc(var(--target) * 7); --settings-loading-height: calc(var(--target) * 7); --row-h: 32px; --link-pad: 0px;
   --mark: 8px; --bullet: 6px; --sep: 2px; --tint: 9%; --ind: 22px; --ind-max: 25%; --media-max: 560px;
-  --ic-s: 15px; --ic: 18px; --ic-m: 20px; --ic-l: 24px; --ic-xl: 40px;
+  --ic-s: 15px; --ic: 18px; --ic-m: 20px; --ic-l: 24px;
   --avatar: 40px;
   --pop-w: 25rem;
   --pop-end: 0px;
@@ -62,7 +48,7 @@
   --sel-w: 8rem;
   --tag-c: 0.13;
   --reader-pad: var(--s6); --code-pad-y: 10px; --code-pad-x: 12px;
-  --bar-h: 56px; --reader-bar-w: 960px; --side-w: 320px;
+  --bar-h: 56px; --side-w: 320px;
   --mast-h: 48px;
   --page-col: 880px; --page-settings: 1120px;
   --settings-rail: 200px; --sec-head-w: 280px; --sec-name-w: 140px; --help-chars: 75;
@@ -77,13 +63,9 @@
   --z-link-overlay: 1;
   --z-above-link-overlay: 2;
   --z-sticky: 3;
-  --z-split: 4;
   --z-paste-card: 6;
   --z-mast: 10;
   --z-reader: 20;
-  --z-scrim: 20;
-  --z-sheet: 21;
-  --z-sheet-nav: 22;
   --float-edge: 1px;
   --z-popover: 40;
   --vh: 100dvh;
@@ -187,15 +169,11 @@
   --measure-help: calc(var(--help-chars) * var(--char-width) * 1em);
 }
 
-@property --rail-w { syntax: '<length>'; inherits: true; initial-value: 0px; }
-@property --list-w { syntax: '<length>'; inherits: true; initial-value: 0px; }
 @property --rd-fit { syntax: '<length>'; inherits: true; initial-value: 0px; }
 
 :root, [data-layout] {
   --display-base: 1.5rem;
-  --thumb: 40px; --rail-w: clamp(264px, 12.5vw, 320px); --list-min: 300px; --list-w: clamp(420px, 22vw, 560px);
-  --rail-max: 400px; --list-max: 640px; --reader-min: 480px;
-  --split-ahead: 8px; --split-line: 2px; --grip-dot: 4px; --grip-gap: 3px;
+  --thumb: 40px; --rail-w: clamp(264px, 12.5vw, 320px);
   --search-w: 720px; --paste-min: 280px; --paste-w: 420px;
   --grid-max: calc(1920px + var(--hw));
   --frame-w: calc(var(--grid-max) + var(--frame-pad) * 2);
@@ -207,10 +185,6 @@
   --cover-host-size: calc(var(--cover-size) * 1.15);
   --cover-line: calc(var(--cover-size) * var(--lh-text));
   --img-ratio: 16 / 10;
-
-  --sheet-w: 760px; --side-gap: calc(var(--target) + var(--s3) + var(--s4));
-  --sheet-now: min(var(--sheet-w), calc(100% - var(--side-gap) * 2));
-  --side-nav-x: calc((100% - var(--sheet-now)) / 2 - var(--target) - var(--s3));
 }
 
 :root, [data-theme] {

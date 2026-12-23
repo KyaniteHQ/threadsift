@@ -104,14 +104,6 @@ for (const style of ["library", "broadsheet", "workbench"])
 - WCAG 1.4.13 (content on hover or focus) requires that the owner can dismiss a tooltip without moving the pointer or focus. Escape therefore hides the shown tooltip and handles that key press, so no other handler acts on it.
 - With `overflow-wrap: anywhere` alone, Chromium breaks a 45-character name at 300px after 44 characters and leaves one, and `text-wrap: balance` does not balance a break that `overflow-wrap` makes. A byline name with no space therefore uses `word-break: break-all`.
 
-## List panes
-
-- The saved pane widths stay out of the settings object, because they are no Look setting and Reset look leaves them.
-- `--rail-w` and `--list-w` are registered with `@property`, because unregistered, `getComputedStyle` returns the text of the clamp and the script would read no width.
-- The maximums stay fixed at every window width, because the Source rows and a list row gain nothing from more room, so a wider window gives the extra to the Reader.
-- On `(pointer: coarse)` the handle's hit area is 41px at the rail and 40px at the list pane, and covers none of the 54 visible buttons, links, inputs, selects and pictures of the List (Chromium 156, 1080px and 1180px wide, 2026-12-11). A Playwright script on the made-up library of the README screenshots read the boxes of both `hr.split` handles and of every visible `button`, `a[href]`, `input`, `select`, `textarea` and `img`, and found no overlap.
-- The app sets no `dir="rtl"`, so the maths measures every width from the left. A right-to-left layout needs the handles' direction mirrored.
-
 ## Screen chunks
 
 - The setup, sign-in and reset screens stay in the entry chunk. Which one shows is known only after the session answer, and a lazy one would add a request before its form.
@@ -227,7 +219,6 @@ An address with a Highlight or `?note` belongs to one visit, so Back to it reach
 
 - A live region that is inserted together with its text is not reliably announced. A region that reports the result of a press or of a read the owner can try again therefore mounts empty first.
 - Orca 51.1 with Gecko may classify a text insertion in an alert as a system event, and its live presenter queues events classified as live-region updates. See [Orca's live region presenter](https://gitlab.gnome.org/GNOME/orca/-/blob/51.1/src/orca/live_region_presenter.py) and [the ARIA alert role](https://www.w3.org/TR/wai-aria-1.2/#alert).
-- Orca 51.1 can read the Sheet's text on entry before it speaks the live result, so the Paste card's title stays in reading order. See [Orca's dialog speech generator](https://gitlab.gnome.org/GNOME/orca/-/blob/51.1/src/orca/speech_generator.py).
 - Orca can discard a queued live message when focus interrupts speech, so a screen moves focus first and announces after focus settles. See [Orca's presentation manager](https://gitlab.gnome.org/GNOME/orca/-/blob/51.1/src/orca/presentation_manager.py) and [Orca's live region queue](https://gitlab.gnome.org/GNOME/orca/-/blob/51.1/src/orca/live_region_presenter.py).
 - The count lines of the Library list, the Highlights page and the Import screen have no live role, because a live region on them would read every change of the text, such as a typed key or a polling answer. A separate region reads the count once, after `ANNOUNCE_SETTLE_MS` (a chosen bound), when the answer matches the current search and filters.
 - The screen's announcer stays separate from the count, because deleting an Item changes the count, and a shared region would replace "Item deleted" with that count. It sits outside the pages, so "Item deleted" is also said when the Reader closes onto another page.

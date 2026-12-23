@@ -51,7 +51,6 @@ function FilterSlot({
 }
 
 export function Sidebar({
-  id,
   look,
   counts,
   loading,
@@ -66,7 +65,6 @@ export function Sidebar({
   queue,
   open,
 }: Readonly<{
-  id: string;
   look: Look;
   counts: FilterCounts | null;
   loading: boolean;
@@ -82,7 +80,7 @@ export function Sidebar({
   open: (id: number) => void;
 }>) {
   return (
-    <div id={id} className="lib-side">
+    <div className="lib-side">
       <OwnerOnly>
         <PasteBox save={save} focusOnMount={focusOnMount} items={items} queue={queue} open={open} />
       </OwnerOnly>

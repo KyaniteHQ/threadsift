@@ -2,8 +2,6 @@ import { useRef } from "react";
 
 import type { SettingKey, Settings } from "../../design/system/settings-table.ts";
 import { useBands } from "./bands.ts";
-import { readerPlaceOf } from "./reader-place.ts";
-import type { ReaderPlace } from "./reader-place.ts";
 import { useSettings } from "./use-settings.ts";
 import type { FontPick } from "./use-settings.ts";
 
@@ -12,7 +10,6 @@ export interface Look {
   readonly phone: boolean;
   readonly narrow: boolean;
   readonly medium: boolean;
-  readonly reader: ReaderPlace;
   readonly settings: Settings;
   readonly fontPick: FontPick;
   readonly themeNote: string | null;
@@ -36,7 +33,6 @@ export function useRoot(onLayoutChange: () => void, initial: Settings, database:
     phone: bands.includes("phone"),
     narrow,
     medium,
-    reader: readerPlaceOf(),
     ...look,
   };
 }

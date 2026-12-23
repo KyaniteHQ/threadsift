@@ -87,63 +87,6 @@ fieldset.fl-g {
   margin-block-end: var(--grid-gap);
 }
 
-.reader-surface,
-.reader-surface > div {
-  display: contents;
-}
-
-dialog.sheet {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  max-width: none;
-  max-height: none;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  overflow: hidden;
-  overscroll-behavior: contain;
-  background: transparent;
-  color: inherit;
-}
-
-.paste-surface {
-  display: contents;
-}
-
-dialog.sheet .reader-slot {
-  z-index: auto;
-}
-
-dialog.sheet > .paste-surface {
-  --paste-top: clamp(
-    var(--s2),
-    calc(var(--paste-bottom) + var(--s2)),
-    calc(var(--vh) - var(--field-h) - var(--s2))
-  );
-  display: block;
-  position: fixed;
-  z-index: var(--z-paste-card);
-  top: var(--paste-top);
-  left: var(--paste-left);
-  width: var(--paste-width);
-}
-
-.app[data-layout="grid"] dialog.sheet .paste-card {
-  position: relative;
-  inset: auto;
-  margin-inline-start: auto;
-  max-height: calc(var(--vh) - var(--paste-top) - var(--s2));
-  overflow-y: auto;
-}
-
-dialog.sheet::backdrop {
-  overflow: hidden;
-  overscroll-behavior: contain;
-  background: var(--scrim);
-}
-
 .it-title,
 .it-summary {
   display: -webkit-box;

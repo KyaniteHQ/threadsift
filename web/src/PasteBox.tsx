@@ -1,8 +1,6 @@
-import { useId, useLayoutEffect, useRef } from "react";
-import { createPortal } from "react-dom";
+import { useId, useRef } from "react";
 
 import { Icon } from "./Icon.tsx";
-import { usePasteSurface } from "./paste-surface.ts";
 import { PasteAnnouncements } from "./PasteAnnouncements.tsx";
 import { PasteCard } from "./PasteCard.tsx";
 import { SwapButton } from "./SwapButton.tsx";
@@ -50,38 +48,10 @@ function PasteForm({
 export function PasteBox(props: PasteOptions) {
   const titleId = useId();
   const root = useRef<HTMLDivElement>(null);
-  const { host, modal } = usePasteSurface(root);
-  const paste = usePaste(props, host);
+  const paste = usePaste(props);
   const { shown, face, saving, close, dismiss, retry, openShown } = paste;
 
   useEscape(dismiss, root, shown !== null);
-
-  useLayoutEffect(() => {
-    if (
-      face !== null &&
-      face.actions !== "none" &&
-      !saving &&
-      document.activeElement?.parentElement === host
-    ) {
-      host.querySelector("button")?.focus();
-    }
-  }, [face, host, saving]);
-
-  const card =
-    shown === null || face === null ? null : (
-      <PasteCard
-        key={shown.seq}
-        titleId={titleId}
-        url={shown.kind === "item" ? shown.url : ""}
-        face={face}
-        saving={saving}
-        modal={modal}
-        close={close}
-        dismiss={dismiss}
-        retry={retry}
-        open={openShown}
-      />
-    );
 
   return (
     <div ref={root} className="paste">
@@ -90,7 +60,19 @@ export function PasteBox(props: PasteOptions) {
         reasonId={shown?.kind === "notice" && INPUT_ERRORS.has(shown.key) ? titleId : undefined}
       />
       <PasteAnnouncements face={face} saving={saving} press={shown?.seq ?? 0} />
-      {createPortal(card, host)}
+      {shown === null || face === null ? null : (
+        <PasteCard
+          key={shown.seq}
+          titleId={titleId}
+          url={shown.kind === "item" ? shown.url : ""}
+          face={face}
+          saving={saving}
+          close={close}
+          dismiss={dismiss}
+          retry={retry}
+          open={openShown}
+        />
+      )}
     </div>
   );
 }

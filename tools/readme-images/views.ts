@@ -27,7 +27,7 @@ const itemPath = (key: string) => (ids: Ids) => `/items/${String(ids[key])}`;
 export const SHOTS: ReadonlyArray<Shot> = [
   {
     name: "library",
-    path: itemPath("four-bay"),
+    path: () => "/",
     ...WINDOW,
     layout: "list",
     style: "library",

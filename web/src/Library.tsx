@@ -3,7 +3,6 @@ import { useReaderChunk } from "./lazy-pages.tsx";
 import { useLibrary } from "./library.ts";
 import { ListColumn, LoadingList } from "./ListColumn.tsx";
 import { Masthead } from "./Masthead.tsx";
-import { useListPanes } from "./PaneSplit.tsx";
 import { ReaderPane } from "./ReaderPane.tsx";
 import { screenTitle, titleOf } from "./screens.ts";
 import { SkipButton } from "./SkipButton.tsx";
@@ -23,9 +22,8 @@ function LoadingLibrary() {
 function LibraryContent(props: LibraryContentProps) {
   const { look, arrived, route } = props;
   const view = useLibraryView(props);
-  const { root, actions, openItem, covered, reader } = view;
+  const { actions, openItem, covered, reader } = view;
   const classes = ["lib", ...(view.empty ? ["is-empty"] : []), ...(covered ? ["covered"] : [])];
-  const panes = useListPanes(root, look, false);
   const Reader = useReaderChunk(route.openId);
 
   return (
@@ -33,8 +31,8 @@ function LibraryContent(props: LibraryContentProps) {
       <title>{titleOf("library", openItem?.shownTitle ?? "")}</title>
       <SkipButton pane={view.listPane} inert={covered} />
       <Masthead inert={covered} hidden={covered} />
-      <div ref={root} className={classes.join(" ")}>
-        <ListColumn view={view} look={look} arrived={arrived} openId={route.openId} panes={panes} />
+      <div className={classes.join(" ")}>
+        <ListColumn view={view} look={look} arrived={arrived} openId={route.openId} />
         {covered ? (
           <ReaderPane
             reader={Reader}

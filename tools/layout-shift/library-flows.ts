@@ -44,35 +44,18 @@ async function removeItems(page: Page, marks: ReadonlyArray<string>): Promise<vo
   if (left.length > 0) throw new Error(`${String(left.length)} added Items are still there`);
 }
 
-export const openAndClose =
-  (variant: string): Steps =>
-  async (page, tools) => {
-    const rows = page.locator(ROWS);
-    const sheet = variant === "grid" && !tools.phone;
-    const next: ReadonlyArray<Press> = sheet
-      ? [["next Item", () => page.getByRole("button", { name: "Next item", exact: true }).click()]]
-      : [];
-    const second: ReadonlyArray<Press> =
-      variant === "list" && !tools.phone
-        ? [["open the 6th Item", () => rows.nth(5).click()]]
-        : [
-            [
-              "close the Item with the first control of the bar",
-              () => page.locator(".rd-bar button").first().click(),
-            ],
-            ["open the 1st Item again", () => rows.nth(0).click()],
-            [
-              "close with the first control of the bar",
-              () => page.locator(".rd-bar button").first().click(),
-            ],
-          ];
+export const openAndClose: Steps = async (page, tools) => {
+  const rows = page.locator(ROWS);
+  const close: Press = ["close the Item", () => page.locator(".rd-bar button").first().click()];
 
-    await inTurn(page, tools, [
-      ["open the 3rd Item", () => rows.nth(2).click()],
-      ...next,
-      ...second,
-    ]);
-  };
+  await inTurn(page, tools, [
+    ["open the 3rd Item", () => rows.nth(2).click()],
+    ["next Item", () => button(page, "Next item").click()],
+    close,
+    ["open the 1st Item", () => rows.nth(0).click()],
+    close,
+  ]);
+};
 
 export const filterAndSearch: Steps = async (page, tools) => {
   const filters: ReadonlyArray<Press> = tools.phone
@@ -121,50 +104,34 @@ export const filterAndSearch: Steps = async (page, tools) => {
   ]);
 };
 
-export const paste =
-  (variant: string): Steps =>
-  async (page, tools) => {
-    const stamp = String(Date.now());
-    const link = `https://x.com/shiftsweep_madeup_handle/status/9${stamp.slice(-12)}`;
-    const unreachable = `https://shiftsweep-madeup-${stamp.slice(-8)}.invalid/page`;
-    const add = (text: string) => async () => {
-      await fill(page.getByRole("textbox", { name: "Link to add" }), text);
-      await button(page, "Add").click();
-    };
-    const closeKnown: ReadonlyArray<Press> =
-      variant === "list" && !tools.phone
-        ? []
-        : [
-            [
-              "close the Item the known link opened",
-              () => page.locator(".rd-bar button").first().press("Enter"),
-            ],
-          ];
-    const overSheet: ReadonlyArray<Press> =
-      variant === "grid" && !tools.phone
-        ? [
-            ["open an Item while the Paste card shows", () => page.locator(ROWS).nth(3).click()],
-            ["close the Sheet", () => page.locator(".rd-bar button").first().press("Enter")],
-          ]
-        : [];
-
-    await inTurn(page, tools, [
-      ["paste a new X link", add(link)],
-      wait(page, 8000),
-      ["paste the same link again", add(link)],
-      wait(page, 8000),
-      ...closeKnown,
-      ["paste text that is no link", add("not a link")],
-      wait(page, 7000),
-      ["paste a link that cannot be fetched", add(unreachable)],
-      ...overSheet,
-      wait(page, 8000),
-      [
-        "remove the pasted Items",
-        () => removeItems(page, [stamp.slice(-12), unreachable.slice(8, 40)]),
-      ],
-    ]);
+export const paste: Steps = async (page, tools) => {
+  const stamp = String(Date.now());
+  const link = `https://x.com/shiftsweep_madeup_handle/status/9${stamp.slice(-12)}`;
+  const unreachable = `https://shiftsweep-madeup-${stamp.slice(-8)}.invalid/page`;
+  const add = (text: string) => async () => {
+    await fill(page.getByRole("textbox", { name: "Link to add" }), text);
+    await button(page, "Add").click();
   };
+
+  await inTurn(page, tools, [
+    ["paste a new X link", add(link)],
+    wait(page, 8000),
+    ["paste the same link again", add(link)],
+    wait(page, 8000),
+    [
+      "close the Item the known link opened",
+      () => page.locator(".rd-bar button").first().press("Enter"),
+    ],
+    ["paste text that is no link", add("not a link")],
+    wait(page, 7000),
+    ["paste a link that cannot be fetched", add(unreachable)],
+    wait(page, 8000),
+    [
+      "remove the pasted Items",
+      () => removeItems(page, [stamp.slice(-12), unreachable.slice(8, 40)]),
+    ],
+  ]);
+};
 
 export const changeLayout: Steps = (page, tools) =>
   inTurn(page, tools, [

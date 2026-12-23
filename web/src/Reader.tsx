@@ -3,11 +3,10 @@ import type { RefObject } from "react";
 
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { DemoNotice } from "./DemoNotice.tsx";
-import { BESIDE } from "./reader-place.ts";
 import { ReaderBar } from "./ReaderBar.tsx";
 import { ReaderBody } from "./ReaderBody.tsx";
 import { ReaderHead, ReaderLoading } from "./ReaderColumn.tsx";
-import { useSideColumn } from "./side-column.ts";
+import { BESIDE, useSideColumn } from "./side-column.ts";
 import type { SideColumn } from "./side-column.ts";
 import { useFocusMoved } from "./use-focus-moved.ts";
 import { useItemDetail } from "./use-item-detail.ts";
@@ -108,7 +107,7 @@ export function Reader({
   tryAgain: RetryOpened;
 }>) {
   const { state, actions } = useItemDetail(item, controls);
-  const column = useSideColumn(look.reader, item, state);
+  const column = useSideColumn(item, state);
 
   return (
     <section className="reader" aria-labelledby={titleId}>
