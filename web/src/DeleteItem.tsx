@@ -5,19 +5,16 @@ import type { Item } from "../../src/core/contract/item-wire.ts";
 import { Alert } from "./Alert.tsx";
 import { CLOSED, reduceDelete } from "./delete-flow.ts";
 import type { DeleteEvent, DeleteFlow } from "./delete-flow.ts";
-import { Icon } from "./Icon.tsx";
 import {
   CANCEL_LABEL,
   DELETE_CONFIRM,
   DELETE_DESCRIPTION,
   DELETE_FAILED,
-  DELETE_LABEL,
   DELETE_PENDING,
   DELETE_TITLE,
 } from "./reader-text.ts";
 import { useFlow } from "./use-flow.ts";
 import { useModalDialog } from "./use-modal-dialog.ts";
-import type { Tip } from "./use-tooltip-group.ts";
 
 export const DELETE_DIALOG_CLASS = "dlg";
 
@@ -158,31 +155,19 @@ function useDeleteFlow(item: Item, remove: (item: Item) => Promise<void>) {
   return { flow, ask, cancel, confirm };
 }
 
-export function DeleteItem({
-  item,
-  remove,
-  tip,
-}: Readonly<{ item: Item; remove: (item: Item) => Promise<void>; tip: Tip }>) {
+export function useDeleteItem(
+  item: Item,
+  remove: (item: Item) => Promise<void>,
+  opener: RefObject<HTMLElement | null>,
+) {
   const { flow, ask, cancel, confirm } = useDeleteFlow(item, remove);
-  const trigger = useRef<HTMLButtonElement>(null);
-  useReturnFocus(flow.kind !== "closed", trigger);
+  useReturnFocus(flow.kind !== "closed", opener);
 
-  return (
-    <>
-      <button
-        ref={trigger}
-        type="button"
-        className="btn btn-plain rd-act"
-        aria-label={DELETE_LABEL}
-        {...tip}
-        onClick={ask}
-      >
-        <Icon name="trash" className="ic rd-del-ic" />
-        <span className="rd-act-l">{DELETE_LABEL}</span>
-      </button>
-      {flow.kind === "closed" ? null : (
+  return {
+    ask,
+    dialog:
+      flow.kind === "closed" ? null : (
         <DeleteDialog step={flow.kind} cancel={cancel} confirm={confirm} />
-      )}
-    </>
-  );
+      ),
+  };
 }

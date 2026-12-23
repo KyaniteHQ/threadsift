@@ -5,6 +5,7 @@ import type { HighlightsView } from "../../src/core/contract/highlight-contract.
 import type { ItemDetail } from "../../src/core/contract/item-detail-wire.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { fetchItemDetail, fetchRelatedPick } from "./api.ts";
+import { useLoadedDatabase } from "./database-context.ts";
 import { takeEarlyDetail } from "./item-detail-early.ts";
 import { useLatest } from "./use-latest.ts";
 import { usePolling } from "./use-polling.ts";
@@ -163,9 +164,10 @@ function useRelatedPick(
 }
 
 async function earlyDetail(
+  database: string,
   request: Readonly<{ id: number; refresh: string }>,
 ): Promise<ItemDetail | null> {
-  const answer = await takeEarlyDetail(request.id);
+  const answer = await takeEarlyDetail(database, request.id);
 
   if (answer === null || answer === "gone") return null;
 
@@ -188,6 +190,7 @@ function useDetailRead(
   }>,
 ): void {
   const gone = useEffectEvent(forget);
+  const database = useLoadedDatabase();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -195,7 +198,7 @@ function useDetailRead(
 
     const read = async (): Promise<void> => {
       const found =
-        (await earlyDetail(request)) ??
+        (await earlyDetail(database, request)) ??
         (await fetchItemDetail(request.id, controller.signal).catch(() => null));
 
       if (controller.signal.aborted) return;
@@ -216,7 +219,7 @@ function useDetailRead(
     return () => {
       controller.abort();
     };
-  }, [request, edits, setAnswer, setAttempt]);
+  }, [database, request, edits, setAnswer, setAttempt]);
 }
 
 export function useItemDetail(

@@ -15,7 +15,7 @@ import { createRoot } from "react-dom/client";
 import { prepareFont } from "../../design/system/font-faces.ts";
 import { pathOf } from "./address.ts";
 import { App } from "./App.tsx";
-import { preloadEntry, preloadLinked } from "./lazy-pages.tsx";
+import { preloadLinked, preloadPage } from "./lazy-pages.tsx";
 import { PartsProvider } from "./PartsProvider.tsx";
 import { enterRoute } from "./routing.ts";
 import { storedSettings } from "./use-settings.ts";
@@ -30,7 +30,7 @@ const settings = storedSettings();
 const entered = enterRoute();
 
 void prepareFont(settings.font);
-preloadEntry(pathOf(entered.address), settings, container.clientWidth);
+preloadPage(pathOf(entered.address));
 container.addEventListener("pointerover", preloadLinked);
 container.addEventListener("focusin", preloadLinked);
 

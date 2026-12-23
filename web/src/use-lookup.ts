@@ -10,11 +10,8 @@ type Know = (item: Readonly<Item>) => void;
 
 type Unanswered = Readonly<Record<"gone" | "failed", (visit: number) => void>>;
 
-function missingFrom(list: ListState, id: number | null): number | null {
-  const missing =
-    list.status === "ready" && id !== null && !list.known.some((item) => item.id === id);
-
-  return missing ? id : null;
+function missingFrom({ known }: ListState, id: number | null): number | null {
+  return known.some((item) => item.id === id) ? null : id;
 }
 
 function useItemRead(id: number | null, visit: number, know: Know, unanswered: Unanswered) {
@@ -65,7 +62,8 @@ export function useLookup(list: ListState, { openId, visit, gone }: Route, know:
 
 export function useSharedRead(list: ListState, { arrival, visit, deliver }: Route, know: Know) {
   const [failedIn, setFailedIn] = useState<number | null>(null);
-  const missing = missingFrom(list, arrival?.kind === "saved" ? arrival.id : null);
+  const saved = list.status === "ready" && arrival?.kind === "saved" ? arrival.id : null;
+  const missing = missingFrom(list, saved);
 
   useItemRead(failedIn === visit ? null : missing, visit, know, {
     gone: deliver,

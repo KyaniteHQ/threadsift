@@ -1,52 +1,53 @@
 import { useCallback } from "react";
+import type { RefObject } from "react";
 
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { useLoadedDatabase } from "./database-context.ts";
-import type { Attention } from "./ItemRow.tsx";
+import { forgetDrafts } from "./database-storage.ts";
 import type { Writes } from "./library.ts";
-import { forgetDrafts } from "./note-draft.ts";
+import type { ListState } from "./list-state.ts";
 import { DELETED } from "./reader-text.ts";
+import { survivorOf } from "./reading-order.ts";
+import type { Reading } from "./reading-order.ts";
 import type { Route } from "./routing.ts";
-
-const PASTE_FIELD = ".paste-row input";
+import { useLatest } from "./use-latest.ts";
+import type { Heir } from "./use-return-focus.ts";
 
 export function useDeletion({
+  list,
+  reading,
   route,
-  attend,
+  heirRef,
   announce,
-  appOf,
   remove,
 }: Readonly<{
+  list: ListState;
+  reading: Reading;
   route: Route;
-  attend: (attention: Attention) => void;
+  heirRef: RefObject<Heir | null>;
   announce: (text: string) => void;
-  appOf: () => Element | null;
   remove: Writes["remove"];
 }>): (item: Item) => Promise<void> {
   const { openId, visit, now, gone } = route;
   const database = useLoadedDatabase();
+  const latest = useLatest({ list, reading });
 
   return useCallback(
     async (item: Item): Promise<void> => {
       announce("");
 
-      let left = false;
-
-      const survivor = await remove(item.id, (next) => {
+      await remove(item.id, () => {
         forgetDrafts(database, item.id);
 
         if (openId !== item.id || now().visit !== visit) return;
 
-        left = true;
+        heirRef.current = {
+          id: survivorOf(latest.current.reading, latest.current.list, item.id),
+        };
         gone(visit);
-        attend(next === null ? null : { id: next, focus: true });
         announce(DELETED);
       });
-
-      if (survivor === null && left) {
-        appOf()?.querySelector<HTMLElement>(PASTE_FIELD)?.focus();
-      }
     },
-    [announce, appOf, attend, database, gone, now, openId, remove, visit],
+    [announce, database, gone, heirRef, latest, now, openId, remove, visit],
   );
 }

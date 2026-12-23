@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
+import { STORAGE_KEY } from "../design/system/settings.ts";
 import { PAGE_SIZE } from "../src/core/contract/paging.ts";
 import { libraryHeader } from "./library-header.ts";
 import {
@@ -86,14 +87,28 @@ export async function addressItems(page: Page): Promise<AddressItems> {
     ),
   );
 
+  await page.evaluate(
+    ([name, value]) => {
+      localStorage.setItem(name, value);
+    },
+    [STORAGE_KEY, JSON.stringify({ layout: "list", sort: "saved-oldest" })] as const,
+  );
+
   return { first, second, shared: await savedItem(page.request, linkTo("shared")) };
 }
+
+export const LAST_TITLE = "Address page last";
+
+export const savedLast = (page: Page): Promise<number> => savedItem(page.request, linkTo("last"));
 
 export const LIBRARY = /:\d+\/$/u;
 
 export const backControl = (page: Page) => page.locator(".rd-back");
 
 export const rows = (page: Page) => page.locator("article.it");
+
+export const rowOf = (page: Page, id: number) =>
+  page.locator(`article.it[data-key="${String(id)}"]`);
 
 export const addressOf = (id: number, search = ""): RegExp =>
   new RegExp(`/items/${String(id)}${search}$`, "u");

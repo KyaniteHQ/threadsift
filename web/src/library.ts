@@ -21,10 +21,7 @@ export interface Writes {
   readonly reloadSearch: () => void;
   readonly progress: ReturnType<typeof useProgressSender>;
   readonly forget: (id: number) => void;
-  readonly remove: (
-    id: number,
-    whenGone: (survivor: number | null) => void,
-  ) => Promise<number | null>;
+  readonly remove: (id: number, whenGone: () => void) => Promise<void>;
 }
 
 function useSave(reads: Reads, setList: SetList) {
@@ -59,7 +56,7 @@ export function useLibrary(sort: ItemSort) {
   const upkeep = { reads, latest };
   const save = useSave(reads, setList);
   const progress = useProgressSender(setList, reads.reload);
-  const remove = useRemove(setList, upkeep);
+  const remove = useRemove(setList, reads);
   const forget = useForget(setList, reads);
   usePolling(list, setList, upkeep, forget);
 

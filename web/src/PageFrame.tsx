@@ -1,12 +1,39 @@
 import { useEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
 
+import { NOTHING } from "../../src/core/contract/nothing.ts";
 import { INDEX_PATH } from "./address.ts";
 import { InternalLink } from "./InternalLink.tsx";
 import { Masthead } from "./Masthead.tsx";
+import { useRoute } from "./navigate-context.ts";
 import { PANEL_SELECTOR } from "./panel-dom.ts";
 import { useShell } from "./shell-context.ts";
 import { TOPIC_PAGE } from "./topic-text.ts";
+import { whenOnPage } from "./when-on-page.ts";
+
+function useArrivalFocus(heading: RefObject<HTMLHeadingElement | null>, ready: boolean): void {
+  const { address, opener } = useRoute();
+  const link = opener?.page === address ? opener.link : null;
+
+  useEffect(() => {
+    const element = heading.current;
+    const page = element?.closest(".pg") ?? null;
+
+    if (!ready || element === null || page === null) return NOTHING;
+
+    if (document.querySelector(PANEL_SELECTOR) === null) element.focus();
+
+    if (link === null) return NOTHING;
+
+    return whenOnPage(
+      page,
+      () => page.querySelector<HTMLElement>(`a[href="${CSS.escape(link)}"]`),
+      (opened) => {
+        if (document.activeElement === element) opened.focus();
+      },
+    );
+  }, [heading, link, ready]);
+}
 
 function PageHead({
   title,
@@ -15,9 +42,7 @@ function PageHead({
 }: Readonly<{ title: string; ready: boolean; backToIndex: boolean }>) {
   const heading = useRef<HTMLHeadingElement>(null);
 
-  useEffect(() => {
-    if (ready && document.querySelector(PANEL_SELECTOR) === null) heading.current?.focus();
-  }, [ready]);
+  useArrivalFocus(heading, ready);
 
   return (
     <div className="pg-head">

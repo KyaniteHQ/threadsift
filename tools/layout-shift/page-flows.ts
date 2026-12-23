@@ -4,52 +4,44 @@ import { menuEntry } from "../../smoke/screen-checks.ts";
 import { LOGIN, OWNER_KEY, SETTINGS, SETUP } from "../../web/src/access-text.ts";
 import { BOT_SETUP_TEXT } from "../../web/src/bot-setup-text.ts";
 import { GROK_BOT_TEXT } from "../../web/src/grok-bot-text.ts";
-import { EXPAND_READER } from "../../web/src/reader-text.ts";
 import { modelRetryPresses } from "./model-flows.ts";
 import { button, choose, fill, inTurn, select, wait } from "./presses.ts";
 import type { Press, Steps } from "./presses.ts";
 
-export const readerActions =
-  (grid: boolean): Steps =>
-  (page, tools) => {
-    const reader = page.locator(".reader").first();
-    const note = page.getByRole("textbox", { name: "Note" });
+export const readerActions: Steps = (page, tools) => {
+  const note = page.getByRole("textbox", { name: "Note" });
 
-    const expand: ReadonlyArray<Press> =
-      grid && !tools.phone ? [[EXPAND_READER, () => button(reader, EXPAND_READER).click()]] : [];
-
-    return inTurn(page, tools, [
-      ...expand,
-      [
-        "jump to Comments",
-        () =>
-          page
-            .getByRole("button", { name: /^Comments/u })
-            .first()
-            .click(),
-      ],
-      [
-        "type a Note",
-        async () => {
-          await note.click();
-          await page.keyboard.type("A first line of the note.\nA second line.\nA third line.", {
-            delay: 40,
-          });
-        },
-      ],
-      wait(page, 1500),
-      ["empty the Note again", () => fill(note, "")],
-      wait(page, 1500),
-      [
-        "open the Topic page from the Reader",
-        () =>
-          page
-            .getByRole("link", { name: /topic page$/u })
-            .first()
-            .click(),
-      ],
-    ]);
-  };
+  return inTurn(page, tools, [
+    [
+      "jump to Comments",
+      () =>
+        page
+          .getByRole("button", { name: /^Comments/u })
+          .first()
+          .click(),
+    ],
+    [
+      "type a Note",
+      async () => {
+        await note.click();
+        await page.keyboard.type("A first line of the note.\nA second line.\nA third line.", {
+          delay: 40,
+        });
+      },
+    ],
+    wait(page, 1500),
+    ["empty the Note again", () => fill(note, "")],
+    wait(page, 1500),
+    [
+      "open the Topic page from the Reader",
+      () =>
+        page
+          .getByRole("link", { name: /topic page$/u })
+          .first()
+          .click(),
+    ],
+  ]);
+};
 
 export const focusInReaderBar: Steps = (page, tools) => {
   const slot = page.locator(".reader-slot").first();

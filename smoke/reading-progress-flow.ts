@@ -27,10 +27,10 @@ const SessionSchema = z.object({ database: z.string() });
 
 const RevisionSchema = z.object({ revision: z.number() });
 
-const SHEET_SLOT = "dialog.sheet .reader-slot";
+export const readerSlot = (page: Page) => page.locator(".reader-slot");
 
-export async function closeSheet(page: Page): Promise<void> {
-  await page.locator("dialog.sheet:modal button.rd-back").press("Enter");
+export async function closeReader(page: Page): Promise<void> {
+  await readerSlot(page).locator(".rd-back").press("Enter");
 }
 
 function rowOf(page: Page, id: number): Locator {
@@ -85,8 +85,8 @@ export async function checkReadingProgress(
   }
 }
 
-async function restoredSheet(page: Page, card: Locator): Promise<Locator> {
-  const slot = page.locator(SHEET_SLOT);
+async function restoredReader(page: Page, card: Locator): Promise<Locator> {
+  const slot = readerSlot(page);
 
   await card.click();
   await slot.locator(".rd-orig .md").waitFor();
@@ -128,9 +128,9 @@ export async function checkReopenWithoutScrolling(
   await holdOtherValue(page, id, otherBrowser);
   await page.reload();
   const writes = watchedWrites(page);
-  const slot = await restoredSheet(page, card);
+  const slot = await restoredReader(page, card);
 
-  await closeSheet(page);
+  await closeReader(page);
   await expect(slot).toHaveCount(0);
   expect(await storedProgress(page, id), "the value another browser stored").toBe(otherBrowser);
   expect(writes(), "no write for an Item opened and closed without a scroll").toEqual([]);
@@ -144,7 +144,7 @@ export async function checkTextReplaced(
   id: number,
   saved: Readonly<{ url: string; page: { title: string; markdown: string } }>,
 ): Promise<void> {
-  const slot = await restoredSheet(page, card);
+  const slot = await restoredReader(page, card);
   const stored = await storedProgress(page, id);
 
   await slot.hover();
@@ -167,7 +167,7 @@ export async function checkTextReplaced(
     document.dispatchEvent(new Event("visibilitychange"));
   });
   await expect(slot.locator(".rd-orig .md")).toContainText(LATER_COPY);
-  await closeSheet(page);
+  await closeReader(page);
   await expect(slot).toHaveCount(0);
   expect(await storedProgress(page, id), "the progress the replacement cleared").toBeNull();
   expect(
@@ -183,13 +183,13 @@ export async function checkCloseRightAfterScrolling(
   card: Locator,
   id: number,
 ): Promise<void> {
-  const slot = await restoredSheet(page, card);
+  const slot = await restoredReader(page, card);
   const target = await slot.evaluate((s) => Math.floor(0.75 * (s.scrollHeight - s.clientHeight)));
 
   await slot.hover();
   await page.mouse.wheel(0, target - (await slot.evaluate((s) => s.scrollTop)));
   await expect(slot).toHaveJSProperty("scrollTop", target);
-  await closeSheet(page);
+  await closeReader(page);
   await expect(slot).toHaveCount(0);
   await expect.poll(() => storedProgress(page, id)).toBe(75);
 }

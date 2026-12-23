@@ -1,88 +1,61 @@
-import { createContext, use, useEffect, useEffectEvent, useState } from "react";
-import type { RefObject } from "react";
+import { createContext, use, useState } from "react";
 
-import type { Highlight } from "../../src/core/contract/highlight-contract.ts";
+import { NOTHING } from "../../src/core/contract/nothing.ts";
 import { placeAt } from "./address.ts";
-import { scrollAndFocus } from "./jump-to-comments.ts";
 import { useRoute } from "./navigate-context.ts";
 import type { Place } from "./place.ts";
 import { provided } from "./provided.ts";
 
-interface Arrivals {
-  readonly take: (kind: Place["kind"]) => Place | null;
-  readonly pending: () => boolean;
+type ArrivalEnd = "reached" | "absent" | "cancelled";
+
+export interface Arrival {
+  readonly place: Place | null;
+  readonly waiting: () => boolean;
+  readonly end: (how: ArrivalEnd) => void;
+  readonly whenEnded: (then: (how: ArrivalEnd) => void) => void;
 }
 
-export const ArrivalsContext = createContext<Arrivals | null>(null);
+export const ArrivalContext = createContext<Arrival | null>(null);
 
-function newArrivals(address: () => string): Arrivals {
-  const taken = new Set<string>();
-  const waiting = () => (taken.has(address()) ? null : placeAt(address()));
+function newArrival(place: Place | null): Arrival {
+  let waiting = place !== null;
+  let ended: (how: ArrivalEnd) => void = NOTHING;
 
   return {
-    take: (kind) => {
-      const place = waiting();
-
-      if (place?.kind !== kind) return null;
-
-      taken.add(address());
-
-      return place;
+    place,
+    waiting: () => waiting,
+    end: (how) => {
+      waiting = false;
+      ended(how);
     },
-    pending: () => waiting() !== null,
+    whenEnded: (then) => {
+      ended = then;
+    },
   };
 }
 
-export function useNewArrivals(): Arrivals {
-  const { now } = useRoute();
+const NO_ARRIVAL = newArrival(null);
 
-  return useState(() => newArrivals(() => now().address))[0];
+export function useNewArrival(): Arrival {
+  const { address, visit } = useRoute();
+
+  const start = () => {
+    const place = placeAt(address);
+
+    return { visit, arrival: place === null ? NO_ARRIVAL : newArrival(place) };
+  };
+
+  const [held, setHeld] = useState(start);
+
+  if (held.visit === visit) return held.arrival;
+
+  const next = start();
+
+  setHeld(next);
+
+  return next.arrival;
 }
 
-export function useArrivals(): Arrivals {
-  return provided(use(ArrivalsContext), "useArrivals");
-}
-
-export function useHighlightArrival(
-  items: ReadonlyArray<Highlight>,
-  show: (highlight: Readonly<Highlight>) => void,
-): void {
-  const { take } = useArrivals();
-
-  const arrive = useEffectEvent(() => {
-    const place = take("highlight");
-    const highlight = place?.kind === "highlight" ? items.find(({ id }) => id === place.id) : null;
-
-    if (highlight === null || highlight === undefined) return;
-
-    if (highlight.status === "attached") {
-      show(highlight);
-
-      return;
-    }
-
-    const entry = document.querySelector<HTMLElement>(
-      `.hl-entry[data-highlight="${highlight.id}"]`,
-    );
-
-    if (entry !== null) scrollAndFocus(entry, "center");
-  });
-
-  useEffect(() => {
-    arrive();
-  }, []);
-}
-
-export function useNoteArrival(field: RefObject<HTMLElement | null>): void {
-  const { take } = useArrivals();
-
-  const arrive = useEffectEvent(() => {
-    if (take("note") !== null && field.current !== null) {
-      scrollAndFocus(field.current, "center");
-    }
-  });
-
-  useEffect(() => {
-    arrive();
-  }, []);
+export function useArrival(): Arrival {
+  return provided(use(ArrivalContext), "useArrival");
 }

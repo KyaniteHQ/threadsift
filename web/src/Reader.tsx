@@ -67,7 +67,7 @@ function ReaderCol({
 }>) {
   const [now] = useState(Date.now);
   const moved = useFocusMoved();
-  const focusTitle = !moved && (controls.mode !== "pane" || controls.titleFocus === item.id);
+  const focusTitle = !moved;
 
   const pending = useMemo(
     () => <ReaderPending {...{ item, now, titleId, focusTitle, tryAgain }} />,
@@ -112,7 +112,7 @@ export function Reader({
 
   return (
     <section className="reader" aria-labelledby={titleId}>
-      {look.reader === "pane" ? null : <DemoNotice />}
+      <DemoNotice />
       <ReaderBar item={item} controls={controls} look={look} panel={panel} side={column.form} />
       <ReaderCol
         item={item}

@@ -230,7 +230,9 @@ Density never changes the Reader's post, comment and summary text (`--t-read`). 
 
 The masthead never moves: on every screen and at every width its row spans the window, the wordmark starts `--frame-pad` from the window's left edge (`--s5`, and `--s4` under `--bp-narrow`) and the last button ends `--frame-pad` before the right edge, less the room of a classic scrollbar.
 
-The List fills the window: its three panes have no cap, and the Reader takes the room the other two leave, with its reading column, or its reading column and side column together, centred. The List scrolls in its panes: its box reaches the window's end, and each pane shows its own scrollbar at its edge only when its content outgrows it, as the Reader and the Look panel do.
+The List fills the window: its two panes have no cap. The List scrolls in its panes: its box reaches the window's end, and each pane shows its own scrollbar at its edge only when its content outgrows it, as the Reader and the Look panel do.
+
+The Reader is one page over the library at every width, with its reading column, or its reading column and side column together, centred.
 
 The Grid and every page keep a box `--frame-w` wide, centred in the app. The content of the Grid and of every page starts on one line, and that line is the wordmark's whenever the room left of a classic scrollbar's gutter is not wider than the box; when it is wider, the content is centred in the box and the wordmark stays at the window's edge. Every page puts its heading, its Back link and its first field on that line.
 
@@ -247,16 +249,16 @@ Layout follows the width of the app, not of the window, so a preview can draw th
 
 ## Elevation & Depth
 
-The system is flat with tonal layering, plus soft ambient shadows on things that sit above the page. List rows, Grid cards, panes, the summary box and the repository block are flat and separated by hairlines and the sunk surface; a Grid card answers hover by darkening its edge, never by lifting. The sheet's side buttons and the focused skip button carry the low shadow (`--shadow`). The Look panel, the Instance menu, the Reader sheet and the floating paste card carry the high shadow (`--shadow-lg`), over a dimming scrim where they cover the page. A strong hairline outlines the Reader sheet in every Theme. The masthead has no shadow: a hairline parts it from the screen.
+The system is flat with tonal layering, plus soft ambient shadows on things that sit above the page. List rows, Grid cards, panes, the summary box and the repository block are flat and separated by hairlines and the sunk surface; a Grid card answers hover by darkening its edge, never by lifting. The focused skip button carries the low shadow (`--shadow`). The Look panel, the Instance menu and the floating paste card carry the high shadow (`--shadow-lg`), over a dimming scrim where they cover the page. The masthead has no shadow: a hairline parts it from the screen.
 
-The paste card floats under the paste box at every width, in List and in Grid, so no row or card moves when it opens or closes. It covers whatever sits under the paste box while it shows: the filters in List's sidebar, the search field and the first rows in List under `--bp-medium` (1080px), and the search field or the first cards in Grid. In Grid, the Sheet keeps the card above the Reader, aligned with the paste box. At 1080px the card can cover the end of the Reader title. In List's sidebar, from 1080px up, the card adds to the sidebar's scroll height, so a window shorter than the card scrolls the sidebar. In List from 760px to 1079px nothing scrolls under the card, so the card is no taller than the room under the paste box and scrolls inside.
+The paste card floats under the paste box at every width, in List and in Grid, so no row or card moves when it opens or closes. It covers whatever sits under the paste box while it shows: the filters in List's sidebar, the search field and the first rows in List under `--bp-medium` (1080px), and the search field or the first cards in Grid. An open Reader covers the card. In List's sidebar, from 1080px up, the card adds to the sidebar's scroll height, so a window shorter than the card scrolls the sidebar. In List from 760px to 1079px nothing scrolls under the card, so the card is no taller than the room under the paste box and scrolls inside.
 
 ### Named Rules
 **The Lifted Only Rule.** A shadow means the element sits above the page: a floating layer. Rows, Grid cards, panes and boxes inside the Reader stay flat.
 
 ## Shapes
 
-Corners follow size: `r1` for small parts, `r4` for marks (swatches and the sheet's side buttons), `r2` for controls and `r3` for large containers. The Style sets all four. Edges are hairlines of the Style's weight (`--hw`), and dashed hairlines mark placeholders and items still being processed.
+Corners follow size: `r1` for small parts, `r4` for marks (swatches), `r2` for controls and `r3` for large containers. The Style sets all four. Edges are hairlines of the Style's weight (`--hw`), and dashed hairlines mark placeholders and items still being processed.
 
 ## Components
 
@@ -285,7 +287,7 @@ The accent button is for a main action, such as the Add button beside the paste 
 - **Settings rail:** the section in view is marked as the open List row is, and carries `aria-current="location"`. The rows hang into the frame's padding, so their text starts on the page's content line.
 - **Command:** a copyable command is a code box that wraps and never scrolls sideways.
 - **Page head:** a page's heading takes focus when the page opens.
-- **Reader bar:** one row that sticks to the top of the Reader. As it narrows it drops, in order, the button labels, the comments total and the word on Back. While the labels are dropped, Open and Delete show their word in the Layout toggle's tooltip, one at a time. Escape hides it until the pointer or focus enters a control again. The bar leaves out the Comments button while Contents shows and lists the comments.
+- **Reader bar:** one row that sticks to the top of the Reader: the back control with the name of the page it leads to, Previous and Next, Comments, Look settings, the link to the Source and More, which holds Delete. Previous or Next is absent when no Item is left in that direction. As the bar narrows it drops, in order, the button labels, the comments total, the word on Back and last the Comments button, which the More menu holds at every width. While the labels are dropped, Open shows its word in the Layout toggle's tooltip. Escape hides it until the pointer or focus enters the control again. The bar leaves out the Comments button while Contents shows and lists the comments.
 
 ### Pane handle
 A handle parts the filter rail from the list pane, and the list pane from the Reader, in List from `--bp-medium` (1080px) up. It stays on screen at every width from 1080px up, also when its pane cannot move, and there is none under 1080px.
@@ -311,7 +313,7 @@ The X byline is one profile link for the picture, the display name and the @hand
 
 While an Item's first Digest is being written and no retry is offered, the summary box is dashed and holds the pending message and the waiting line. In every other pending case, such as a later Digest, the pending message is a note with no waiting line, after the box of an earlier Digest when there is one. Reader notes are upright, never italic.
 
-A Reader wide enough for the reading column and the side column puts them side by side. The side column holds Contents, the Highlights list and the Note box, top to bottom, and keeps its track while the Item loads, so the title never moves. Contents marks the entry being read as the masthead marks the current page. A list taller than the room scrolls in its own box, with room for at least `--contents-rows` rows under its heading, and keeps the marked entry in view, so the Highlights list and the Note box stay on screen. The side column sticks under the Reader bar and scrolls on its own when it is taller than the visible area. The Sheet always shows one column, in which the Highlights list and the Note box follow the comments, as in a narrow Reader. The Related Items come before the comments.
+A Reader wide enough for the reading column and the side column puts them side by side. The side column holds Contents, the Highlights list and the Note box, top to bottom, and keeps its track while the Item loads, so the title never moves. Contents marks the entry being read as the masthead marks the current page. A list taller than the room scrolls in its own box, with room for at least `--contents-rows` rows under its heading, and keeps the marked entry in view, so the Highlights list and the Note box stay on screen. The side column sticks under the Reader bar and scrolls on its own when it is taller than the visible area. A narrower Reader shows one column, in which the Highlights list and the Note box follow the comments. The Related Items come before the comments.
 
 ### Pages
 The Topic page, the Today page, the Index, the Log, the Highlights page, the Proposals page, Settings, Import and Bot setup share one shell: the masthead, then the page heading over one column that starts on the Grid's content line. Prose and help lines wrap at `--measure-help`, which holds about 75 characters of the default Font. A notice on a page is a hairline box on the surface, never a bar down one side.
@@ -333,7 +335,7 @@ An empty state is one heading at Headline size, one line and, where a place help
 Kept comments nest with an indent per level that is capped, so deep threads stay readable. Context stubs are muted, one line, and dashed when they have a box.
 
 ### Motion
-Opening an Item in a Reader that covers the library (every Reader in Grid, and every layout under `--bp-narrow`) grows its card or row into the Reader over `--dur-move` with `--ease-move`, and closing runs it back into the same place. In Grid, the card's picture or Cover fades into the Reader surface while its title moves into the Reader title. The List's Reader pane runs no move. Fades and small turns take `--dur-fade`. Under reduced motion the views cross-fade in place, the spinner and shimmer stop, and the filter chevron stops turning.
+Opening an Item grows its card or row into the Reader over `--dur-move` with `--ease-move`, and closing runs it back into the same place. In Grid, the card's picture or Cover fades into the Reader surface while its title moves into the Reader title. Fades and small turns take `--dur-fade`. Under reduced motion the views cross-fade in place, the spinner and shimmer stop, and the filter chevron stops turning.
 
 ## Do's and Don'ts
 
@@ -486,7 +488,7 @@ The table below is the Theme's lightness steps at Quarto's neutral hue and chrom
 - **Faces:** Schibsted Grotesk for display, UI, titles and reading text, and Commit Mono for the Kept strip and code. Schibsted Grotesk: SIL OFL 1.1, from [Google Fonts](https://github.com/google/fonts), on Fontsource as a variable font. Commit Mono: SIL OFL 1.1, from [the Commit Mono repository](https://github.com/eigilnikolajsen/commit-mono), on Fontsource in static weights 200 to 700.
 - **Corners:** 2px on controls and small parts. Grid cards use `--card-r`, 0 at both Densities.
 - **Hairlines:** 1px everywhere. Compact Grid cards share their rules, with no gap between cells, so the grid reads as one ruled table.
-- **Shadows:** none on the page. The Look panel, the Instance menu and the Reader sheet keep a 1px strong-hairline edge and the brand's soft high shadow.
+- **Shadows:** none on the page. The Look panel and the Instance menu keep a 1px strong-hairline edge and the brand's soft high shadow.
 - **Buttons:** a neutral button has no fill and a 1px control-line outline, and takes the sunk fill on hover. The main action is a solid accent fill.
 - **Tags:** an 8px square in the Tag's hue before the name, in muted ink.
 - **Kept strip:** Commit Mono at 12px in muted ink. It opens a List row and a Grid card. In the Reader the header opens with the title, and the strip sits under it, at the start of the line with the author and the date, because the `impeccable` craft floor bans a label above a heading and the design check would otherwise need an exception.

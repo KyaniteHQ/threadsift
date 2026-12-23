@@ -37,7 +37,7 @@ export function App({
   const { view, database, ...session } = useSessionView(route.renew, useSignedOut(route));
 
   const ownerDatabase = view.state === "signed-in" ? view.database : null;
-  const { ref, attributes, ...look } = useRoot(useLayoutHome(route), settings, path, ownerDatabase);
+  const { ref, attributes, ...look } = useRoot(useLayoutHome(route), settings, ownerDatabase);
 
   const visitor = database?.viewer === "visitor";
 

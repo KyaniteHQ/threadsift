@@ -109,21 +109,6 @@ export function withKnown(
   );
 }
 
-export function neighbours(list: Readonly<ListState>, openId: number | null) {
-  const items = list.status === "ready" ? list.items : [];
-  const at = openId === null ? -1 : items.findIndex((item) => item.id === openId);
-
-  return {
-    previous: (at < 0 ? items.at(-1) : items[at - 1])?.id ?? null,
-    next: items[at + 1]?.id ?? null,
-  };
-}
-
-export function survivorOf(list: Readonly<ListState>, id: number): number | null {
-  const { next, previous } = neighbours(list, id);
-  return next ?? previous;
-}
-
 export function withoutItem(list: Readonly<ListState>, id: number): ListState {
   const known = list.known.filter((item) => item.id !== id);
 

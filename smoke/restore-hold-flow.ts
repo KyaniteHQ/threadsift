@@ -24,6 +24,8 @@ export async function heldNoteSave(page: Page): Promise<void> {
 export async function heldPaste(page: Page): Promise<void> {
   const field = page.getByRole("textbox", { name: PASTE_LABEL, exact: true });
 
+  await page.goto("/");
+
   await pasteLink(page, HELD_LINK);
   await expect(
     page.getByText(noticeDetail("restoring", "paste") ?? "", { exact: true }),

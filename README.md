@@ -24,7 +24,7 @@ An agent writes a Digest for each Item that has text: a clean title, a Topic, up
 
 ### Browse as a List or a Grid
 
-Search covers the title, the post text, the Kept comments, the Summary, the Tags, your Highlights and your Notes. Filter by Source, Topic and Tag, and order the list by newest saved, oldest saved or newest posted. Choose the List layout for three panes, or the Grid layout for cards. In Grid, cards open as a full page or as a sheet. The Today page lists the Items you saved since 00:00 UTC and one older Item you did not read to the end.
+Search covers the title, the post text, the Kept comments, the Summary, the Tags, your Highlights and your Notes. Filter by Source, Topic and Tag, and order the list by newest saved, oldest saved or newest posted. Choose the List layout for the filters beside the list, or the Grid layout for cards. An Item opens as a full page, and Back returns you to your place in the list. The Today page lists the Items you saved since 00:00 UTC and one older Item you did not read to the end.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/grid-dark.webp">

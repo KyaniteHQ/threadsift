@@ -4,13 +4,13 @@ import type { ChangeEvent, KeyboardEvent, RefObject } from "react";
 import type { NoteView } from "../../src/core/contract/note-contract.ts";
 import { NOTE_TITLE } from "../../src/core/contract/reader-text.ts";
 import { AssertiveNote } from "./Alert.tsx";
-import { useNoteArrival } from "./place-arrival.ts";
 import {
   NOTE_CHANGED,
   NOTE_FAILED,
   NOTE_KEEP_MINE,
   NOTE_NEWER_EMPTY,
   NOTE_NEWER_LABEL,
+  NOTE_ONLY_HERE,
   NOTE_REPLACED,
   NOTE_RESTORING,
   NOTE_SAVE,
@@ -52,7 +52,7 @@ function Newer({
 
 function Refusals({
   failed,
-  held,
+  refused,
   replaced,
   tooLong,
   newer,
@@ -61,7 +61,7 @@ function Refusals({
   takeNewer,
 }: Readonly<{
   failed: boolean;
-  held: boolean;
+  refused: boolean;
   replaced: boolean;
   tooLong: boolean;
   newer: NoteView | null;
@@ -72,7 +72,7 @@ function Refusals({
   return (
     <>
       <AssertiveNote className="nt-msg">{failed ? NOTE_FAILED : null}</AssertiveNote>
-      <AssertiveNote className="nt-msg">{held ? NOTE_RESTORING : null}</AssertiveNote>
+      <AssertiveNote className="nt-msg">{refused ? NOTE_RESTORING : null}</AssertiveNote>
       <AssertiveNote className="nt-msg">{replaced ? NOTE_REPLACED : null}</AssertiveNote>
       <AssertiveNote className="nt-msg">{tooLong ? NOTE_TOO_LONG : null}</AssertiveNote>
       <AssertiveNote as="div">
@@ -147,12 +147,7 @@ function useSaveButton(
   }, [canSave, save]);
 }
 
-function useNoteField(
-  field: RefObject<HTMLTextAreaElement | null>,
-  { edit }: Readonly<{ edit: (text: string) => void }>,
-) {
-  useNoteArrival(field);
-
+function useNoteField({ edit }: Readonly<{ edit: (text: string) => void }>) {
   return useCallback(
     (event: ChangeEvent<HTMLTextAreaElement>): void => {
       edit(event.currentTarget.value);
@@ -169,7 +164,7 @@ function useNoteBox({
   const field = useRef<HTMLTextAreaElement>(null);
   const note = useNote(itemId, read, { field, saved });
   const offered = note.dirty && !note.pending && !note.replaced;
-  const change = useNoteField(field, note);
+  const change = useNoteField(note);
   const saveFromButton = useSaveButton(note, offered, field);
 
   return { field, note, offered, change, saveFromButton };
@@ -194,6 +189,7 @@ export function NoteBox(
         data-quiet={note.bare ? "" : undefined}
         rows={1}
         value={note.draft}
+        readOnly={note.pending}
         onChange={change}
         onKeyDown={blurOnEscape}
       />
@@ -203,9 +199,10 @@ export function NoteBox(
         justSaved={note.justSaved}
         save={saveFromButton}
       />
+      {note.onlyHere ? <p className="nt-msg">{NOTE_ONLY_HERE}</p> : null}
       <Refusals
         failed={note.failed}
-        held={note.held}
+        refused={note.refused}
         replaced={note.replaced}
         tooLong={note.tooLong}
         newer={note.newer}

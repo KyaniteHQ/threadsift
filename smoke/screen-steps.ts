@@ -3,7 +3,6 @@ import type { Browser, Page } from "@playwright/test";
 
 import { emptyLibraryShifts, populatedLibraryShifts } from "./layout-shift-flow.ts";
 import { emptyLibraryLayout } from "./masthead-flow.ts";
-import { paneSteps } from "./pane-flow.ts";
 import { readerSideColumn } from "./reader-side-flow.ts";
 import { settingsSteps } from "./settings-steps.ts";
 import { checkInitialLook } from "./stored-look.ts";
@@ -14,7 +13,6 @@ export { addressFlow } from "./address-flow.ts";
 export async function screenSteps(page: Page, browser: Browser): Promise<void> {
   await test.step("load legacy Look settings, change them by keyboard and reset their defaults", () =>
     styleChoices(page, browser));
-  await paneSteps(page);
   await settingsSteps(page);
   await readerSideColumn(page);
   await test.step("at 390px on a slow connection with the cache off, the library with a refused Paste that shows its card, the Index, a Topic page, Settings and the Reader each settle with no layout shift above 0.001 later than 500 ms after a press", () =>

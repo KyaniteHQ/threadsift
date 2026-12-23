@@ -30,13 +30,13 @@ test("a new Instance is set up, signed out of and into again, refuses a Note sav
   await test.step(CSP_STEP, () => expectNoCspViolations(page));
 });
 
-test("the Reader opens an X thread with its Kept replies, keeps an earlier copy through a failed Try again, opens a saved page, shows nothing for a search with no match, moves between a card and the Sheet, and shows no Related Items without a Provider", async ({
+test("the Reader opens an X thread with its Kept replies, keeps an earlier copy through a failed Try again, opens a saved page, opens a pasted Item outside the search, grows from its card, and shows no Related Items without a Provider", async ({
   page,
 }) => {
   const expectNoCspViolations = await startScenario(page);
 
   await readerScenario(page);
-  await test.step("the open Reader shows a Related Item picked while it is open, with one read that no later poll or Highlight edit cuts short, and closes when another tab deletes its Item, on a list reload, when the page is shown again and after a failed search is retried", () =>
+  await test.step("the open Reader shows a Related Item picked while it is open, with one read that no later poll or Highlight edit cuts short, and closes when another tab deletes its Item, when the page is shown again and on a list reload", () =>
     readerFreshness(page));
   await test.step(CSP_STEP, () => expectNoCspViolations(page));
 });

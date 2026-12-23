@@ -6,6 +6,7 @@ import { LAYOUT } from "../design/system/settings-table.ts";
 import type { Settings } from "../design/system/settings-table.ts";
 import { SETTINGS } from "../web/src/access-text.ts";
 import { ANNOUNCE_SETTLE_MS } from "../web/src/Announcement.tsx";
+import { DELETE_LABEL, MORE_LABEL } from "../web/src/reader-text.ts";
 import { INSTANCE_LABEL, MENU_LABEL } from "../web/src/text.ts";
 
 export const PHONE = { width: 390, height: 844 };
@@ -105,6 +106,11 @@ export const menuEntry = (page: Page, name: string) =>
 
 export async function openPhoneMenu(page: Page): Promise<void> {
   await masthead(page).getByRole("button", { name: MENU_LABEL, exact: true }).click();
+}
+
+export async function askToDelete(page: Page): Promise<void> {
+  await page.getByRole("button", { name: MORE_LABEL, exact: true }).click();
+  await menuEntry(page, DELETE_LABEL).click();
 }
 
 export async function openFromMasthead(page: Page, name: string): Promise<void> {

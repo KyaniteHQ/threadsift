@@ -1,34 +1,51 @@
 import { useEffect, useRef } from "react";
 
 import type { ItemDetail } from "../../src/core/contract/item-detail-wire.ts";
+import { NOTHING } from "../../src/core/contract/nothing.ts";
 import { fetchItemDetail } from "./api.ts";
+import { useLoadedDatabase } from "./database-context.ts";
 
 type EarlyAnswer = ItemDetail | "gone" | null;
 
-let early: Readonly<{ id: number; answer: Promise<EarlyAnswer> }> | null = null;
+interface EarlyRead {
+  readonly database: string;
+  readonly id: number;
+  readonly answer: Promise<EarlyAnswer>;
+}
 
-export function takeEarlyDetail(id: number): Promise<EarlyAnswer> | null {
+let early: EarlyRead | null = null;
+
+export function takeEarlyDetail(database: string, id: number): Promise<EarlyAnswer> | null {
   const taken = early;
+
+  if (taken?.id !== id || taken.database !== database) return null;
 
   early = null;
 
-  return taken?.id === id ? taken.answer : null;
+  return taken.answer;
 }
 
 export function useEarlyDetail(openId: number | null): void {
-  const arrival = useRef(openId);
+  const database = useLoadedDatabase();
+  const arrived = useRef(false);
 
   useEffect(() => {
-    const id = arrival.current;
-    const controller = new AbortController();
+    if (arrived.current || openId === null) {
+      arrived.current = true;
 
-    if (id !== null) {
-      early = { id, answer: fetchItemDetail(id, controller.signal).catch(() => null) };
+      return NOTHING;
     }
+
+    arrived.current = true;
+
+    const controller = new AbortController();
+    const answer = fetchItemDetail(openId, controller.signal).catch(() => null);
+
+    early = { database, id: openId, answer };
 
     return () => {
       controller.abort();
       early = null;
     };
-  }, []);
+  }, [database, openId]);
 }

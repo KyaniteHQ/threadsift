@@ -3,7 +3,6 @@ import type { Page } from "@playwright/test";
 import type { Settings } from "../../design/system/settings-table.ts";
 import { choose, DEFAULTS, STORAGE_KEY } from "../../design/system/settings.ts";
 import { knownLook } from "../../src/core/contract/look-contract.ts";
-import { EXPAND_READER } from "../../web/src/reader-text.ts";
 import type { Instance } from "./instance.ts";
 import { HIGHLIGHTS } from "./library-articles.ts";
 import { SCALE } from "./rig.ts";
@@ -116,7 +115,6 @@ export async function capture(
       await page.goto(`${instance.base}${shot.path(ids)}`);
       await settled();
       if (shot.jumpToComments) {
-        await page.getByRole("button", { name: EXPAND_READER }).click();
         await page.getByRole("button", { name: /^Comments/u }).click();
         await page.locator(".rd-comments h3").evaluate(stoppedMoving);
         await settled();

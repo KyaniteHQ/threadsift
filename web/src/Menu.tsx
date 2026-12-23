@@ -95,12 +95,18 @@ export function Menu({
 }
 
 export function MenuTrigger({
+  ref,
   label,
   className = "",
   children,
-}: Readonly<{ label?: string | undefined; className?: string; children: ReactNode }>) {
+}: Readonly<{
+  ref?: RefObject<HTMLButtonElement | null>;
+  label?: string | undefined;
+  className?: string;
+  children: ReactNode;
+}>) {
   return (
-    <Base.Trigger className={`btn ${className}`} aria-label={label}>
+    <Base.Trigger ref={ref} className={`btn ${className}`} aria-label={label}>
       {children}
     </Base.Trigger>
   );
@@ -177,10 +183,17 @@ export function MenuLink({
 export function MenuAction({
   run,
   staysOpen = false,
+  leaves = false,
   children,
-}: Readonly<{ run: () => void; staysOpen?: boolean; children: ReactNode }>) {
+}: Readonly<{ run: () => void; staysOpen?: boolean; leaves?: boolean; children: ReactNode }>) {
+  const exitRef = provided(use(ExitContext), "MenuAction");
+
+  const leave = useCallback(() => {
+    exitRef.current = { refocusTrigger: false, after: run };
+  }, [exitRef, run]);
+
   return (
-    <Base.Item className={LINK_CLASS} closeOnClick={!staysOpen} onClick={run}>
+    <Base.Item className={LINK_CLASS} closeOnClick={!staysOpen} onClick={leaves ? leave : run}>
       {children}
     </Base.Item>
   );

@@ -147,8 +147,8 @@ One line in a comment tree that stands in for comments not shown: a dropped pare
 _Avoid_: Placeholder, removed comment
 
 **Reader**:
-The view that shows one Item in full. It holds the header, Summary, Key points, post text, Related Items and comments. Once a Digest covers the thread, the comments are the Kept comments and any comment that holds an attached Highlight. Until then they are every comment that passes the first step of the comment filter. It also holds the link a Reddit link post points at and the owner's Highlights and Note. When it is wide enough, it holds Contents too. Its back control leads to the page where the reading started, or to the Library.
-_Avoid_: Detail view, article view
+The view that shows one Item in full, as one page over the Library at every width. It holds the header, Summary, Key points, post text, Related Items and comments. Once a Digest covers the thread, the comments are the Kept comments and any comment that holds an attached Highlight. Until then they are every comment that passes the first step of the comment filter. It also holds the link a Reddit link post points at and the owner's Highlights and Note. When it is wide enough, it holds Contents too. Its back control leads to the page where the reading started, or to the Library.
+_Avoid_: Detail view, article view, Sheet, Reader pane
 
 **Contents**:
 The list of an Item's sections and of the post text's own headings in the side column of a wide Reader, shown when it has 2 or more entries: each entry leads to its section or heading, and the entry being read is marked.
@@ -215,16 +215,12 @@ _Avoid_: Import (of a zip), recovery, migration
 ### Settings
 
 **Layout**:
-How the library lists Items: List (filters, Item list and Reader as three panes) or Grid (a card grid). The owner switches Layout beside the search field.
+How the library lists Items: List (filters beside the Item list) or Grid (a card grid). The owner switches Layout beside the search field.
 _Avoid_: View mode
 
 **Sort order**:
 How the library orders the Items it lists: Newest saved (the default), Oldest saved or Newest posted, which puts an Item with no posted date last. The owner chooses it at the end of the list head, and each browser keeps its own.
 _Avoid_: Sort by, Ordering
-
-**Sheet**:
-The Reader that opens over the Grid from 1080px wide. Its expand button opens the same Item as a full page. Below 1080px, Grid opens the page directly.
-_Avoid_: Reader style, Open items as, Open mode, modal
 
 **Look settings**:
 The settings that change only appearance: Style, Font, Text size, Text width, Hyphenation, Justification, Density, Accent and Card images. The shared Look settings are all of these except Text size. The Instance also shares Theme. Each browser keeps its own Text size, Layout and Sort order.

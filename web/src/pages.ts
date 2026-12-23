@@ -150,10 +150,10 @@ export function pageAt(path: string): LibraryState {
   return { name: FIXED.find((name) => PAGE[name].path === path) ?? "library" };
 }
 
-export function pageNameAt(address: string): string | null {
+export function pageNameAt(address: string): string {
   const { name } = pageAt(pathOf(address));
 
-  return name === "library" ? null : PAGE[name].title;
+  return name === "library" ? LIBRARY_LINK : PAGE[name].title;
 }
 
 export function isOwnerOnlyPath(path: string): boolean {

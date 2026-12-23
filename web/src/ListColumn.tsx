@@ -44,7 +44,6 @@ function LibraryList({
       tabIndex={-1}
       aria-busy={!current && library.list.status !== "failed"}
     >
-      <RetryNotice failed={actions.lookupFailed} text={LOAD_FAILED} action={actions.lookAgain} />
       <RetryNotice
         failed={
           library.list.status === "failed" ||

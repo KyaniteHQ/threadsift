@@ -1,0 +1,55 @@
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
+
+import { HIGHLIGHTS_PAGE } from "../web/src/highlights-page-text.ts";
+import { DELETED, DELETE_CONFIRM } from "../web/src/reader-text.ts";
+import { addressOf, backControl } from "./address-items.ts";
+import { keptElsewhere } from "./note-editors-flow.ts";
+import { savedItem } from "./saved-item.ts";
+import { LIVE_REGION, askToDelete } from "./screen-checks.ts";
+
+const TWICE_KEPT = {
+  url: "https://example.com/addresses/twice-kept",
+  page: {
+    markdown: [
+      "The first kept passage opens the page.",
+      ...Array.from(
+        { length: 12 },
+        () => "A page needs a few paragraphs between two kept passages.",
+      ),
+      "The second kept passage closes it.",
+    ].join("\n\n"),
+    title: "A page with two Highlights",
+  },
+};
+
+export async function highlightsGetTheFocusBack(page: Page): Promise<void> {
+  const item = await savedItem(page.request, TWICE_KEPT);
+
+  await page.goto("/highlights");
+
+  const first = await keptElsewhere(page, item, "The first kept passage");
+  const second = await keptElsewhere(page, item, "The second kept passage");
+  const linkTo = (highlight: number) =>
+    page.locator(`.hp-it a[href="/items/${String(item)}?highlight=${String(highlight)}"]`).first();
+
+  await page.reload();
+  await linkTo(first).click();
+  await expect(page).toHaveURL(addressOf(item, String.raw`\?highlight=${String(first)}`));
+  await backControl(page).click();
+  await expect(linkTo(first)).toBeFocused();
+  await linkTo(second).click();
+  await expect(page).toHaveURL(addressOf(item, String.raw`\?highlight=${String(second)}`));
+  await backControl(page).click();
+  await expect(linkTo(second)).toBeFocused();
+
+  await linkTo(first).click();
+  await askToDelete(page);
+  await page.getByRole("button", { name: DELETE_CONFIRM, exact: true }).click();
+  await expect(page).toHaveURL(/\/highlights$/u);
+  await expect(
+    page.getByRole("heading", { level: 1, name: HIGHLIGHTS_PAGE.title, exact: true }),
+  ).toBeFocused();
+  await expect(page.locator(LIVE_REGION).filter({ hasText: DELETED })).toHaveCount(1);
+  await expect(linkTo(second)).toHaveCount(0);
+}

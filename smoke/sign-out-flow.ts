@@ -4,6 +4,7 @@ import type { Page } from "@playwright/test";
 import { NOTE_TITLE } from "../src/core/contract/reader-text.ts";
 import { SETTINGS } from "../web/src/access-text.ts";
 import { libraryHeading, signIn, submitOwnerKey } from "./access-flow.ts";
+import { backControl, rowOf } from "./address-items.ts";
 import type { AddressItems } from "./address-items.ts";
 import { heldAnswer } from "./held-reads.ts";
 import { afterTwoFrames } from "./reader-side-items.ts";
@@ -36,8 +37,7 @@ export async function signOutAnsweredAfterASignIn(
   const note = page.getByRole("textbox", { name: NOTE_TITLE, exact: true });
 
   await page.route("**/api/logout", signOut.hold);
-  await page.goto(`/items/${String(first)}`);
-  await expect(note).toBeVisible();
+  await page.goto("/");
   await openOwnerMenu(page);
   await menuEntry(page, SETTINGS.signOut).click();
   await signOut.reached;
@@ -46,6 +46,7 @@ export async function signOutAnsweredAfterASignIn(
   });
   await expect(page).toHaveTitle(SIGN_IN_TITLE);
   await signIn(page, key);
+  await rowOf(page, first).getByRole("link").first().click();
   await note.fill(DRAFT);
   await expect.poll(() => drafts(page)).toEqual([expect.stringContaining(DRAFT)]);
   await signOut.release();
@@ -71,6 +72,7 @@ export async function cleanupHeldPastASignIn(page: Page, key: string): Promise<v
       }),
     LIBRARY_LOCK,
   );
+  await backControl(page).click();
   await openOwnerMenu(page);
   await menuEntry(page, SETTINGS.signOut).click();
   await expect(page).toHaveTitle(SIGN_IN_TITLE);

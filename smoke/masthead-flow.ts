@@ -194,7 +194,6 @@ async function mastheadFits(page: Page): Promise<void> {
 
 async function panelClosesWhenMastheadIsCovered(page: Page): Promise<void> {
   await page.goto("/");
-  await pickLayout(page, GRID, "grid");
 
   const open = page.getByRole("menu");
 
@@ -212,15 +211,6 @@ async function panelClosesWhenMastheadIsCovered(page: Page): Promise<void> {
     "aria-expanded",
     "false",
   );
-  await pickLayout(page, LIST, "list");
-  await page.locator("article.it").first().getByRole("link").first().click();
-  await expect(page).toHaveURL(/\/items\/\d+$/u);
-  await openOwnerMenu(page);
-  await expect(open).toHaveCount(1);
-  await atPhoneWidth(page, async () => {
-    await expect(open).toHaveCount(0);
-  });
-  await page.goto("/");
 }
 
 const logReads = (url: URL) => url.pathname === "/api/log";
@@ -244,15 +234,13 @@ async function menuSurvivesAPageLoading(page: Page): Promise<void> {
 async function menuSurvivesTheListLoading(page: Page): Promise<void> {
   const list = heldGet();
 
-  await page.goto("/");
-  await pickLayout(page, LIST, "list");
   await page.route(listReads, list.hold);
   await page.goto("/");
   await openOwnerMenu(page);
   await expect(page.getByRole("menu")).toBeVisible();
-  await expect(page).not.toHaveURL(/\/items\/\d+$/u);
+  await expect(page.locator("article.it")).toHaveCount(0);
   list.release();
-  await expect(page).toHaveURL(/\/items\/\d+$/u);
+  await expect(page.locator("article.it").first()).toBeVisible();
   await expect(page.getByRole("menu")).toBeVisible();
   await page.unroute(listReads, list.hold);
 }

@@ -9,10 +9,10 @@ import { countsOf } from "./list-state.ts";
 import { scrollToTop } from "./reveal.ts";
 import type { Route } from "./routing.ts";
 import { useListActions } from "./use-list-actions.ts";
+import { useOpenItem } from "./use-open-item.ts";
+import { useReaderControls } from "./use-reader-controls.ts";
 import type { ReaderState } from "./use-reader-controls.ts";
-import { useReaderSide } from "./use-reader-side.ts";
 import type { Look } from "./use-root.ts";
-import { useStaleSelection } from "./use-stale-selection.ts";
 
 export interface LibraryView {
   readonly root: RefObject<HTMLDivElement | null>;
@@ -38,6 +38,7 @@ export interface LibraryContentProps {
 function useScrollOnSort(
   sort: Look["settings"]["sort"],
   pane: RefObject<HTMLElement | null>,
+  covered: boolean,
 ): void {
   const shown = useRef(sort);
 
@@ -46,8 +47,8 @@ function useScrollOnSort(
 
     shown.current = sort;
 
-    if (pane.current !== null) scrollToTop(pane.current);
-  }, [pane, sort]);
+    if (pane.current !== null && !covered) scrollToTop(pane.current);
+  }, [covered, pane, sort]);
 }
 
 export function useLibraryView(props: LibraryContentProps): LibraryView {
@@ -55,21 +56,19 @@ export function useLibraryView(props: LibraryContentProps): LibraryView {
   const listPane = useRef<HTMLElement>(null);
   const searchField = useRef<HTMLInputElement>(null);
   const root = useRef<HTMLDivElement>(null);
-  useScrollOnSort(look.settings.sort, listPane);
+  const covered = route.openId !== null;
+  useScrollOnSort(look.settings.sort, listPane, covered);
   const { list, clear } = library;
   const actions = useListActions(list, library, listPane, route);
-  const { held, reveal } = useStaleSelection(list, route.openId, look.reader === "pane");
-  const openItem = held ? null : (list.known.find((item) => item.id === route.openId) ?? null);
-  const covered = look.reader !== "pane" && openItem !== null;
+  const openItem = useOpenItem(list, route.openId);
 
-  const reader = useReaderSide({
+  const reader = useReaderControls({
     list,
     look,
     route,
     writes: library,
     attend: actions.attend,
-    root,
-    reveal,
+    pane: listPane,
   });
 
   const clearAll = useCallback(() => {

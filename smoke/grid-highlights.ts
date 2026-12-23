@@ -2,6 +2,7 @@ import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
 import { KEEP_GROUP } from "../web/src/reader-text.ts";
+import { closeReader } from "./reading-progress-flow.ts";
 
 const OLDER_LINE = "Start with a short recording.";
 export const NEWEST_LINE =
@@ -47,6 +48,7 @@ export async function keepGridHighlights(page: Page, id: number): Promise<void> 
   await keepParagraphs(page, 0, 0);
   await expect(row.locator(".it-highlight")).toHaveText(OLDER_LINE);
   await keepParagraphs(page, 1, 2);
+  await closeReader(page);
   await expectHighlightLine(row, false);
 }
 
