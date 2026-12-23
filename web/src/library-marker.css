@@ -128,36 +128,17 @@
   }
   .shelf-older {
     display: flex;
-    align-items: center;
     gap: 0 22px;
-    min-height: 82px;
     padding: 18px var(--edge) 0;
   }
   .shelf-older .shelf-heading {
     white-space: nowrap;
   }
-  .shelf-older-item {
-    flex: 1;
-    min-width: 0;
-  }
-  .shelf-older .btn {
-    justify-items: end;
-  }
   .shelf-older-row {
-    display: flex;
-    align-items: center;
-    gap: 22px;
-  }
-  .shelf-older-row > .it-pic {
-    --cover-pad: 6px 8px;
-    --cover-size: 9cqi;
-    flex: none;
-    width: 112px;
-    height: 64px;
-  }
-  .shelf-older-row {
+    --older-pic: 132px;
     --shelf-size: 1.125rem;
     --shelf-lh: 1.3;
+    flex: 1;
   }
 
   .it-day {

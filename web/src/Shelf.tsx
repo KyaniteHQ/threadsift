@@ -94,19 +94,19 @@ function OlderItem({
 
   return (
     <Place className="shelf-older" heading={SHELF_TEXT.older}>
-      <div className="shelf-older-item" aria-live="polite">
-        {alone ? null : (
-          <div className="shelf-older-row" data-topic={digestTopicColor ?? "none"}>
-            {cardImages ? (
-              <ItemArt key={item.id} source={item.source} image={image} cover={cover} eager />
-            ) : null}
+      <div className="shelf-older-row" data-topic={digestTopicColor ?? "none"}>
+        {alone || !cardImages ? null : (
+          <ItemArt key={item.id} source={item.source} image={image} cover={cover} eager />
+        )}
+        <div className="shelf-older-item" aria-live="polite">
+          {alone ? null : (
             <h3>
               <ShelfTitle item={item} title={title} />
             </h3>
-          </div>
-        )}
+          )}
+        </div>
+        <AnotherButton another={another} />
       </div>
-      <AnotherButton another={another} />
     </Place>
   );
 }

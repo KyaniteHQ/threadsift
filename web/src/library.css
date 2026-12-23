@@ -544,9 +544,41 @@ fieldset.fl-group {
 .shelf-lead .btn {
   align-self: flex-start;
 }
-.shelf-older .btn {
+.shelf-older-row {
+  display: grid;
+  grid-template:
+    "t" auto
+    "b" minmax(var(--target), 1fr)
+    / minmax(0, 1fr);
+  gap: 0 var(--s4);
   min-width: 0;
-  justify-items: start;
+
+  &:has(> .it-pic) {
+    grid-template:
+      "p t" auto
+      "p b" minmax(var(--target), 1fr)
+      / var(--older-pic, 112px) minmax(0, 1fr);
+  }
+  > .it-pic {
+    --cover-pad: 8px 10px;
+    grid-area: p;
+    align-self: start;
+    height: 84px;
+  }
+  > .shelf-older-item {
+    grid-area: t;
+    min-width: 0;
+  }
+  > :is(.btn, .shelf-end) {
+    grid-area: b;
+    align-self: start;
+    justify-self: start;
+    justify-items: start;
+    min-width: 0;
+  }
+  & .shelf-link {
+    align-items: flex-end;
+  }
 }
 .shelf-end {
   display: flex;
@@ -820,9 +852,6 @@ fieldset.fl-group {
 }
 .tcs-ghost {
   padding-block-end: var(--target);
-}
-.shelf-older-row > .shelf-link {
-  flex: 1;
 }
 .shelf-bones {
   flex: 1;
