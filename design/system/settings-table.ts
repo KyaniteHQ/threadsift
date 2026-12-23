@@ -1,14 +1,8 @@
 import { LOOK_SETTINGS } from "../../src/core/contract/look-contract.ts";
 import type { LookKey, LookSettings } from "../../src/core/contract/look-contract.ts";
 
-interface Writes {
-  readonly font: LookSettings["font"];
-  readonly accent: LookSettings["accent"];
-}
-
 interface Detail {
   readonly label: string;
-  readonly writes?: Writes;
   readonly followsDevice?: readonly [light: string, dark: string];
 }
 
@@ -20,8 +14,6 @@ interface Row<Key extends LookKey> {
   readonly key: Key;
   readonly label: string;
   readonly attribute: `data-${string}`;
-  readonly kind: "tiles" | "segments" | "select" | "swatches";
-  readonly panel?: "omit" | "sample";
   readonly onPage?: boolean;
   readonly look: boolean;
 }
@@ -54,40 +46,19 @@ function setting<const Key extends LookKey>({
   };
 }
 
-const OFF_ON = { off: { label: "Off" }, on: { label: "On" } };
-
-export const THEME = setting({
-  key: "theme",
-  onPage: true,
-  label: "Theme",
-  attribute: "data-theme",
-  kind: "segments",
-  look: false,
-  options: {
-    light: { label: "Light" },
-    dark: { label: "Dark" },
-    sepia: { label: "Sepia" },
-    system: { label: "System", followsDevice: ["light", "dark"] },
-  },
-});
-
 export const LAYOUT = setting({
   key: "layout",
-  panel: "omit",
   onPage: true,
   label: "Layout",
   attribute: "data-layout",
-  kind: "segments",
   look: false,
   options: { list: { label: "List" }, grid: { label: "Grid" } },
 });
 
 export const SORT = setting({
   key: "sort",
-  panel: "omit",
   label: "Sort order",
   attribute: "data-sort",
-  kind: "select",
   look: false,
   options: {
     "saved-newest": { label: "Newest saved" },
@@ -98,56 +69,41 @@ export const SORT = setting({
 
 export const STYLE = setting({
   key: "style",
-  panel: "sample",
   onPage: true,
   label: "Style",
   attribute: "data-style",
-  kind: "tiles",
   look: true,
   options: {
-    library: { label: "Library", writes: { font: "library", accent: "moss" } },
-    broadsheet: { label: "Broadsheet", writes: { font: "broadsheet", accent: "moss" } },
-    workbench: { label: "Workbench", writes: { font: "workbench", accent: "moss" } },
+    marker: { label: "Marker" },
+    desk: { label: "Desk" },
+    ink: { label: "Ink" },
+    field: { label: "Field" },
+    gallery: { label: "Gallery" },
+    "reading-room": { label: "Reading room" },
   },
 });
 
-export const SETTINGS = [
-  LAYOUT,
-  SORT,
+export const THEME = setting({
+  key: "theme",
+  onPage: true,
+  label: "Theme",
+  attribute: "data-theme",
+  look: false,
+  options: {
+    light: { label: "Light" },
+    dark: { label: "Dark" },
+    sepia: { label: "Sepia" },
+    system: { label: "System", followsDevice: ["light", "dark"] },
+  },
+});
+
+export const LOOK_ROWS = [
   STYLE,
   THEME,
-  setting({
-    key: "accent",
-    label: "Accent",
-    attribute: "data-accent",
-    kind: "swatches",
-    look: true,
-    options: {
-      cobalt: { label: "Cobalt" },
-      rust: { label: "Rust" },
-      moss: { label: "Moss" },
-      iris: { label: "Iris" },
-      teal: { label: "Teal" },
-    },
-  }),
-  setting({
-    key: "font",
-    label: "Font",
-    attribute: "data-font",
-    kind: "select",
-    look: true,
-    options: {
-      library: { label: "Schibsted Grotesk + Commit Mono" },
-      broadsheet: { label: "Schibsted Grotesk + Source Serif 4 + Commit Mono" },
-      workbench: { label: "Commit Mono + Schibsted Grotesk" },
-      atkinson: { label: "Atkinson Hyperlegible Next + Atkinson Hyperlegible Mono" },
-    },
-  }),
   setting({
     key: "size",
     label: "Text size",
     attribute: "data-size",
-    kind: "segments",
     look: true,
     options: { small: { label: "Small" }, medium: { label: "Medium" }, large: { label: "Large" } },
   }),
@@ -155,43 +111,19 @@ export const SETTINGS = [
     key: "width",
     label: "Text width",
     attribute: "data-width",
-    kind: "segments",
     look: true,
     options: { narrow: { label: "Narrow" }, medium: { label: "Medium" }, wide: { label: "Wide" } },
-  }),
-  setting({
-    key: "hyphenation",
-    label: "Hyphenation",
-    attribute: "data-hyphenation",
-    kind: "segments",
-    look: true,
-    options: OFF_ON,
-  }),
-  setting({
-    key: "justify",
-    label: "Justification",
-    attribute: "data-justify",
-    kind: "segments",
-    look: true,
-    options: OFF_ON,
-  }),
-  setting({
-    key: "density",
-    label: "Density",
-    attribute: "data-density",
-    kind: "segments",
-    look: true,
-    options: { compact: { label: "Compact" }, comfortable: { label: "Comfortable" } },
   }),
   setting({
     key: "images",
     label: "Card images",
     attribute: "data-images",
-    kind: "segments",
     look: true,
-    options: OFF_ON,
+    options: { off: { label: "Off" }, on: { label: "On" } },
   }),
 ] as const;
+
+export const SETTINGS = [LAYOUT, SORT, ...LOOK_ROWS] as const;
 
 export type SettingKey = LookKey;
 

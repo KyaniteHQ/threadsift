@@ -77,7 +77,7 @@ export async function emptyLibrary(page: Page): Promise<void> {
 }
 
 async function mastheadFits(page: Page): Promise<void> {
-  const width = 800;
+  const width = 900;
   const nav = banner(page).getByRole("navigation");
 
   await atViewport(page, { width, height: 800 }, async () => {

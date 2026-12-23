@@ -625,31 +625,6 @@ Page loads: Chromium loaded `/` 40 times, each in a new context with the session
 
 The browser started both reads after the session answered, with the list read first in every load. Alone, a Look request's round trip took about 1 ms on Node and 4 ms on the local Worker. Beside the list read it took 23 to 53 ms. In 158 of the 160 loads the Look and list answers finished within 1 ms of each other. In the other two, the Look answer finished 2.4 and 5.3 ms after the list answer. The first row was inserted a median of 22 to 38 ms after the later answer. These runs did not measure how much earlier the first row would appear without the wait. They also hold no server-side timing, so they do not show why the two answers overlap. On Node, one possible explanation is that `node:sqlite` runs each statement synchronously ([SQLite](https://nodejs.org/api/sqlite.html)) on the thread that serves both requests.
 
-## Contrast of the palette tokens
-
-Measured on 2026-12-07 on the design system's palette tokens as of commit `47172673`, with a script that the repository does not keep. No check in the gate repeats it ([Testing](../testing.md#what-no-check-covers)).
-
-Method:
-
-- Each token comes from its Theme block, with the Accent's hue and the Style's neutral hue and chroma. Sepia's accent soft tint is mixed in OKLab, as its `color-mix` says.
-- Each OKLCH value is converted to linear sRGB with the [OKLab matrices](https://bottosson.github.io/posts/oklab/), and each channel is clipped to the range 0 to 1.
-- Each pair is compared by the [WCAG 2 contrast ratio](https://www.w3.org/TR/WCAG22/#dfn-contrast-ratio).
-
-The four grounds are the page, the surface, the sunk surface and the accent soft tint. Each cell is the lowest ratio of its pairs, cut to two decimals.
-
-| Pair | Light and Dark, Moss, Library | Light and Dark, every Accent and Style | Sepia, every Accent and Style |
-|---|---:|---:|---:|
-| Ink on the four grounds | 10.84 | 10.81 | 11.48 |
-| Muted ink on the four grounds | 5.61 | 5.59 | 5.93 |
-| Accent ink on the four grounds | 5.37 | 4.90 | 5.05 |
-| Control line against the four grounds | 3.27 | 3.22 | 3.40 |
-| On-accent text on the accent fill | 5.48 | 5.05 | 5.72 |
-| Accent fill against the page, the surface and the sunk surface | 4.86 | 4.46 | 4.68 |
-
-These values lie outside sRGB and were clipped: the accent fill and accent ink of Teal in Light and Sepia, the accent ink of Cobalt in Dark, and the accent soft tint of Cobalt and Rust in Light.
-
-The figures cover token colours at rest. They say nothing about hover, press, forced colours, Tag hues, status tones, hairlines or a rendered component. The Font changes no colour.
-
 ## UI notes tool
 
 The notes ([development environment](development-environment.md#ui-notes)) reach an agent by Copy and paste because that works for every agent on every machine and needs no note server, no MCP entry and no port forward. Agentation also ships a note server for agents, `agentation-mcp`. It keeps notes across restarts only with a native SQLite build (`better-sqlite3`, whose install script every CI install would have to run), it needs a port on the machine that runs the launcher and an MCP entry for each agent, and an agent on another machine could not reach it. Agentation was the only toolbar tried that has a channel to agents. The other tool tried was React Grab.

@@ -227,11 +227,11 @@ How the library orders the Items it lists: Newest saved (the default), Oldest sa
 _Avoid_: Sort by, Ordering
 
 **Look settings**:
-The settings that change only appearance: Style, Font, Text size, Text width, Hyphenation, Justification, Density, Accent and Card images. The shared Look settings are all of these except Text size. The Instance also shares Theme. Each browser keeps its own Text size and Sort order.
+The settings that change only appearance: Style, Text size, Text width and Card images. The shared Look settings are Style, Text width and Card images. The Instance also shares Theme. Each browser keeps its own Text size and Sort order.
 _Avoid_: Preferences, theme settings
 
 **Style**:
-One of three materials for the same components: Library, Broadsheet or Workbench. Choosing a Style sets its Font and Accent. Either can then be changed.
+One of six ways to draw the pages: Marker (the default), Desk, Ink, Field, Gallery or Reading room. A Style sets the type, colours, corners, lines and shadows, and its colours follow the Theme.
 _Avoid_: Skin, preset
 
 **Reset look**:

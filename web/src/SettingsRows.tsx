@@ -1,55 +1,13 @@
-import { Fragment, useCallback, useEffect } from "react";
-import type { ChangeEvent } from "react";
+import { useCallback, useEffect } from "react";
 
-import { FONT_FACES, loadFaces } from "../../design/system/font-faces.ts";
-import { SETTINGS, STYLE, THEME } from "../../design/system/settings-table.ts";
-import type {
-  Option,
-  SettingKey,
-  SettingRow,
-  Settings,
-} from "../../design/system/settings-table.ts";
-import { Icon } from "./Icon.tsx";
+import { loadFaces } from "../../design/system/font-faces.ts";
+import { LOOK_ROWS, STYLE, THEME } from "../../design/system/settings-table.ts";
+import type { Option, SettingKey, SettingRow } from "../../design/system/settings-table.ts";
 import { RadioChoice } from "./RadioChoice.tsx";
-import { FONT_LOAD_FAILED, LOOK_MARK, LOOK_SAMPLE_TITLE, LOOK_SAMPLE_TEXT } from "./text.ts";
-import type { FontPick } from "./use-settings.ts";
+import { LOOK_MARK, NOT_SAVED, RESET_LABEL, RESET_NOTE } from "./text.ts";
+import type { Look } from "./use-root.ts";
 
 type Choose = (key: SettingKey, id: string) => void;
-
-type ControlProps = Readonly<{
-  row: SettingRow;
-  value: string;
-  labelId: string;
-  controlId: string;
-  noteId: string | undefined;
-  choose: Choose;
-}>;
-
-function SelectControl({ row, value, controlId, noteId, choose }: ControlProps) {
-  const change = useCallback(
-    (event: ChangeEvent<HTMLSelectElement>) => {
-      choose(row.key, event.target.value);
-    },
-    [choose, row.key],
-  );
-
-  return (
-    <select
-      id={controlId}
-      data-focus-key={row.key}
-      className="st-sel"
-      aria-describedby={noteId}
-      value={value}
-      onChange={change}
-    >
-      {row.options.map((option) => (
-        <option key={option.id} value={option.id}>
-          {option.label}
-        </option>
-      ))}
-    </select>
-  );
-}
 
 type ChoiceProps = Readonly<{
   row: SettingRow;
@@ -63,7 +21,7 @@ function inputIdOf({ name, option }: ChoiceProps): string {
   return `${name}-${option.id}`;
 }
 
-function ChoiceInput(props: ChoiceProps) {
+function TileInput(props: ChoiceProps) {
   const { row, option, name, checked, choose } = props;
 
   const pick = useCallback(() => {
@@ -85,32 +43,28 @@ function ChoiceInput(props: ChoiceProps) {
   );
 }
 
-function Swatch(props: ChoiceProps) {
-  return (
-    <label
-      className="st-sw"
-      htmlFor={inputIdOf(props)}
-      {...{ [props.row.attribute]: props.option.id }}
-    >
-      <ChoiceInput {...props} />
-    </label>
+function StyleTile({
+  choice,
+  theme,
+  pictured,
+}: Readonly<{ choice: ChoiceProps; theme: string; pictured: boolean }>) {
+  const { option } = choice;
+  const mark = (
+    <span className="st-letter" aria-hidden="true">
+      {LOOK_MARK}
+    </span>
   );
-}
 
-function Tile(props: ChoiceProps) {
   return (
     <label
       className="st-tile"
-      htmlFor={inputIdOf(props)}
-      data-style={props.option.id}
-      data-font={props.option.writes?.font}
-      data-accent={props.option.writes?.accent}
+      htmlFor={inputIdOf(choice)}
+      data-style={option.id}
+      data-theme={theme}
     >
-      <ChoiceInput {...props} />
-      <span className="st-letter" aria-hidden="true">
-        {LOOK_MARK}
-      </span>
-      <span>{props.option.label}</span>
+      <TileInput {...choice} />
+      {pictured ? <span className="st-pic">{mark}</span> : mark}
+      <span>{option.label}</span>
     </label>
   );
 }
@@ -139,132 +93,131 @@ function Segment(props: ChoiceProps) {
   );
 }
 
-const BUTTON_GROUPS = {
-  segments: { Choice: Segment, className: "st-seg" },
-  swatches: { Choice: Swatch, className: "st-sws" },
-  tiles: { Choice: Tile, className: "st-tiles" },
-};
+type LookRow = (typeof LOOK_ROWS)[number];
 
-function Control(props: ControlProps) {
-  const { row, value, labelId, noteId, choose } = props;
-  if (row.kind === "select") return <SelectControl {...props} />;
-  const { Choice, className } = BUTTON_GROUPS[row.kind];
+function Choices({
+  row,
+  look,
+  labelId,
+  describedBy,
+  pictured,
+}: Readonly<{
+  row: LookRow;
+  look: Look;
+  labelId: string;
+  describedBy: string | undefined;
+  pictured: boolean;
+}>) {
+  const { settings, pick } = look;
+  const choiceOf = (option: Option): ChoiceProps => ({
+    row,
+    option,
+    name: labelId,
+    checked: settings[row.key] === option.id,
+    choose: pick,
+  });
 
   return (
     <div
       role="radiogroup"
-      className={className}
+      className={row === STYLE ? "st-tiles" : "st-seg"}
       aria-labelledby={labelId}
-      aria-describedby={noteId}
+      aria-describedby={describedBy}
     >
-      {row.options.map((option) => (
-        <Choice
-          key={option.id}
-          row={row}
-          option={option}
-          name={labelId}
-          checked={value === option.id}
-          choose={choose}
-        />
-      ))}
-    </div>
-  );
-}
-
-function RowLabel({
-  row,
-  labelId,
-  controlId,
-}: Readonly<{ row: SettingRow; labelId: string; controlId: string }>) {
-  return row.kind === "select" ? (
-    <label className="st-l" htmlFor={controlId}>
-      {row.label}
-    </label>
-  ) : (
-    <span className="st-l" id={labelId}>
-      {row.label}
-    </span>
-  );
-}
-
-function Row({
-  row,
-  value,
-  busy,
-  note,
-  idBase,
-  choose,
-}: Readonly<{
-  row: SettingRow;
-  value: string;
-  busy: boolean;
-  note: string | null;
-  idBase: string;
-  choose: Choose;
-}>) {
-  const labelId = `${idBase}-${row.key}`;
-  const controlId = `${labelId}-control`;
-  const noteId = `${labelId}-note`;
-
-  return (
-    <div className="st-row" aria-busy={busy || undefined}>
-      <RowLabel row={row} labelId={labelId} controlId={controlId} />
-      <Control
-        row={row}
-        value={value}
-        labelId={labelId}
-        controlId={controlId}
-        noteId={note === null ? undefined : noteId}
-        choose={choose}
-      />
-      {note === null ? null : (
-        <p className="st-note" id={noteId} role={row.key === "font" ? "alert" : undefined}>
-          {note}
-        </p>
+      {row.options.map((option) =>
+        row === STYLE ? (
+          <StyleTile
+            key={option.id}
+            choice={choiceOf(option)}
+            theme={settings.theme}
+            pictured={pictured}
+          />
+        ) : (
+          <Segment key={option.id} {...choiceOf(option)} />
+        ),
       )}
     </div>
   );
 }
 
-export function SettingsRows({
-  settings,
-  themeNote,
-  fontPick,
+function notesOf(row: LookRow, { themeNote, unsaved }: Look) {
+  return [
+    { id: "note", text: row === THEME ? themeNote : null, failed: false },
+    {
+      id: "failed",
+      text: row.key !== "size" && unsaved.includes(row.key) ? NOT_SAVED[row.key] : null,
+      failed: true,
+    },
+  ].filter(({ text }) => text !== null);
+}
+
+function Row({
+  row,
+  look,
   idBase,
-  choose,
-}: Readonly<{
-  settings: Settings;
-  themeNote: string | null;
-  fontPick: FontPick;
-  idBase: string;
-  choose: Choose;
-}>) {
-  useEffect(() => {
-    for (const { writes } of STYLE.options) {
-      if (writes !== undefined) void loadFaces(FONT_FACES[writes.font]);
-    }
-  }, []);
-  const loadingFont = fontPick?.state === "loading" ? fontPick.font : null;
-  const fontNote = fontPick?.state === "failed" ? FONT_LOAD_FAILED : null;
-  return SETTINGS.filter((row) => !("panel" in row && row.panel === "omit")).map((row) => (
-    <Fragment key={row.key}>
-      <Row
+  pictured,
+}: Readonly<{ row: LookRow; look: Look; idBase: string; pictured: boolean }>) {
+  const labelId = `${idBase}-${row.key}`;
+  const notes = notesOf(row, look);
+  const describedBy = notes.map(({ id }) => `${labelId}-${id}`).join(" ");
+
+  return (
+    <div className="st-row">
+      <span className="st-l" id={labelId}>
+        {row.label}
+      </span>
+      <Choices
         row={row}
-        value={row.key === "font" && loadingFont !== null ? loadingFont : settings[row.key]}
-        busy={row.key === "font" && loadingFont !== null}
-        note={row.key === "font" ? fontNote : row === THEME ? themeNote : null}
-        idBase={idBase}
-        choose={choose}
+        look={look}
+        labelId={labelId}
+        describedBy={describedBy || undefined}
+        pictured={pictured}
       />
-      {"panel" in row && row.panel === "sample" ? (
-        <div className="st-sample" data-font={settings.font}>
-          <div className="st-sample-row">
-            <Icon name="picture" className="ic" />
-            <span>{LOOK_SAMPLE_TITLE}</span>
-          </div>
-          <p>{LOOK_SAMPLE_TEXT}</p>
-        </div>
-      ) : null}
-    </Fragment>
+      {notes.map(({ id, text, failed }) => (
+        <p
+          key={id}
+          className={failed ? "st-note st-failed" : "st-note"}
+          id={`${labelId}-${id}`}
+          role={failed ? "alert" : undefined}
+        >
+          {text}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+export function SettingsRows({
+  look,
+  idBase,
+  pictured = false,
+}: Readonly<{ look: Look; idBase: string; pictured?: boolean }>) {
+  useEffect(() => {
+    for (const { id } of STYLE.options) void loadFaces(id);
+  }, []);
+
+  return LOOK_ROWS.map((row) => (
+    <Row key={row.key} row={row} look={look} idBase={idBase} pictured={pictured} />
   ));
+}
+
+export function ResetLook({ look, idBase }: Readonly<{ look: Look; idBase: string }>) {
+  const noteId = `${idBase}-reset-note`;
+
+  return (
+    <>
+      <button
+        type="button"
+        className="btn st-reset"
+        data-focus-key="reset"
+        aria-describedby={noteId}
+        onClick={look.reset}
+      >
+        {RESET_LABEL}
+      </button>
+      <p className="st-foot-note" id={noteId}>
+        {RESET_NOTE}
+      </p>
+    </>
+  );
 }

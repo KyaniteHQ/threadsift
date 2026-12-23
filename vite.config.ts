@@ -39,21 +39,10 @@ export default defineConfig({
         });
       },
     },
-    {
-      name: "threadsift-atkinson-font-display",
-      enforce: "pre",
-      transform: {
-        filter: { id: /\/@fontsource-variable\/atkinson-hyperlegible-(?:next|mono)\/[^/]+\.css$/u },
-        handler(css, id) {
-          const optional = css.replaceAll(/font-display:\s*swap\b/gu, "font-display: optional");
-          if (optional === css) throw new Error(`No font-display: swap declaration in ${id}`);
-          return optional;
-        },
-      },
-    },
   ],
   build: {
     outDir: "../dist/web",
+    assetsInlineLimit: 0,
     emptyOutDir: true,
     rolldownOptions: {
       output: {

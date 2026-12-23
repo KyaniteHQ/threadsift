@@ -28,7 +28,7 @@ export const SHOTS: ReadonlyArray<Shot> = [
     name: "library",
     path: () => "/",
     ...WINDOW,
-    style: "library",
+    style: "marker",
     themes: ["light", "dark"],
     jumpToComments: false,
   },
@@ -36,7 +36,7 @@ export const SHOTS: ReadonlyArray<Shot> = [
     name: "reader",
     path: itemPath("four-bay"),
     ...WINDOW,
-    style: "library",
+    style: "marker",
     themes: ["light", "dark"],
     jumpToComments: true,
   },
@@ -44,7 +44,7 @@ export const SHOTS: ReadonlyArray<Shot> = [
     name: "highlights",
     path: () => "/highlights",
     ...HIGHLIGHTS_PAGE,
-    style: "library",
+    style: "marker",
     themes: ["light", "dark"],
     jumpToComments: false,
   },
@@ -52,7 +52,7 @@ export const SHOTS: ReadonlyArray<Shot> = [
     name: "topic",
     path: () => "/topics/home%20servers",
     ...NARROW_PAGE,
-    style: "library",
+    style: "marker",
     themes: ["light", "dark"],
     jumpToComments: false,
   },
@@ -74,7 +74,7 @@ function styleShot(
 }
 
 export const STYLE_SHOTS: ReadonlyArray<Shot> = [
-  styleShot("library", "light"),
-  styleShot("broadsheet", "sepia", itemPath("four-bay")),
-  styleShot("workbench", "dark"),
+  styleShot("marker", "light"),
+  styleShot("field", "sepia", itemPath("four-bay")),
+  styleShot("reading-room", "dark"),
 ];

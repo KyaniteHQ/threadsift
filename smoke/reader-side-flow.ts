@@ -39,7 +39,7 @@ import {
 } from "./reader-side-items.ts";
 import { itemStatus, relatedItem, savedItem } from "./saved-item.ts";
 import { atViewport } from "./screen-checks.ts";
-import { checkPostReadingOptions } from "./style-choices.ts";
+import { checkTextWidth } from "./style-choices.ts";
 
 const ONE_COLUMN_VIEWPORT = { width: 900, height: 800 };
 
@@ -195,7 +195,7 @@ async function contentsListsComments(page: Page, id: number): Promise<void> {
   await expect(entry(page, COMMENTS_TITLE)).toContainText("2 of 3");
   await expect(reader(page).locator(".rd-cm")).toHaveCount(0);
   await expect(reader(page).locator(".rel, .rd-comments").first()).toHaveClass("rel");
-  await checkPostReadingOptions(page);
+  await checkTextWidth(page);
   await entry(page, COMMENTS_TITLE).focus();
 }
 

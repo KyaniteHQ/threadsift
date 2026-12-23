@@ -2,6 +2,7 @@ import type { FetchFailure } from "../../src/core/contract/fetch-results.ts";
 import type { FailureReason, Source } from "../../src/core/contract/item-contract.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import type { WaitReason } from "../../src/core/contract/job-contract.ts";
+import type { SharedKey } from "../../src/core/contract/look-contract.ts";
 import type { XReadNote } from "../../src/core/contract/x-read-note.ts";
 import { filled } from "./filled.ts";
 import { plural } from "./plural.ts";
@@ -174,12 +175,21 @@ export function signedInLine(host: string): string {
 export const CLOSE_LABEL = "Close";
 export const RESET_LABEL = "Reset look";
 
-export const FONT_LOAD_FAILED = "Couldn’t load that font. Try choosing it again.";
-export const LOOK_SAMPLE_TITLE = "How old documents stay readable";
-export const LOOK_SAMPLE_TEXT =
-  "A plain text file still opens 20 years later without the program that wrote it.";
 export const RESET_NOTE =
   "Other signed-in browsers get the defaults on their next load. Theme and Sort order stay the same.";
+
+export const LOOK_SECTION = {
+  title: "Look",
+  intro:
+    "How the pages look in every browser signed in to this instance. Text size stays in this browser.",
+} as const;
+
+export const NOT_SAVED: Readonly<Record<SharedKey, string>> = {
+  style: "Style was not saved. Choose it again.",
+  theme: "Theme was not saved. Choose it again.",
+  width: "Text width was not saved. Choose it again.",
+  images: "The Card images setting was not saved. Choose it again.",
+};
 
 export const MATCH_SYSTEM_NOTES = {
   dark: "Using Dark now",

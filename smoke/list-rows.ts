@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Page, Request } from "@playwright/test";
 
+import { STYLE } from "../design/system/settings-table.ts";
 import type { Settings } from "../design/system/settings-table.ts";
 import { STORAGE_KEY } from "../design/system/settings.ts";
 import { FILE_ROUTE } from "../src/core/contract/file-keys.ts";
@@ -35,7 +36,7 @@ const RECORDING_NOTES = Array.from(
     "Move the microphone away from the back wall and listen to a short recording before the next take.",
 ).join("\n\n");
 
-type RowSettings = Pick<Settings, "images" | "density">;
+type RowSettings = Pick<Settings, "images" | "style">;
 
 export async function listRows(page: Page): Promise<void> {
   const seeded = await seedRows(page);
@@ -125,38 +126,31 @@ async function checkRows(page: Page, seeded: Awaited<ReturnType<typeof seedRows>
     );
     pictures.length = 0;
     await page.goto("/", { waitUntil: "domcontentloaded" });
-    await expect(page.locator(".app")).toHaveAttribute("data-density", settings.density);
+    await expect(page.locator(".app")).toHaveAttribute("data-style", settings.style);
     await expect(rowOf(page, illustrated)).toBeVisible();
     return pictures;
   };
   page.on("request", record);
   try {
-    await sequence(
-      [
-        { density: "compact", images: "off" },
-        { density: "compact", images: "on" },
-        { density: "comfortable", images: "on" },
-      ] as const,
-      async (settings) => {
-        const load = () => loadRows(settings);
-        const requested =
-          settings.images === "on" ? await checkLoadingPicture(page, social, load) : await load();
-        await expectOneColumn(page);
-        if (settings.images === "on") await checkRowPictures(page, { social, avatar, illustrated });
-        await expectPictureRequests(page, requested, settings.images, illustrated);
-        if (settings.images === "off") {
-          await keepRowHighlights(page, thread);
-          await keepFirstComment(page);
-        }
-        await checkListedHeadings(page, seeded);
-        await checkListedDigest(page, seeded);
-      },
-    );
+    await sequence(["off", "on"] as const, async (images) => {
+      const load = () => loadRows({ style: "marker", images });
+      const requested =
+        images === "on" ? await checkLoadingPicture(page, social, load) : await load();
+      await expectOneColumn(page);
+      if (images === "on") await checkRowPictures(page, { social, avatar, illustrated });
+      await expectPictureRequests(page, requested, images, illustrated);
+      if (images === "off") {
+        await keepRowHighlights(page, thread);
+        await keepFirstComment(page);
+      }
+      await checkListedHeadings(page, seeded);
+      await checkListedDigest(page, seeded);
+    });
     await expectListContract(page, seeded);
     await checkRepositories(page);
     await page.setViewportSize({ width: 360, height: 900 });
-    await sequence(["compact", "comfortable"] as const, async (density) => {
-      await loadRows({ density, images: "off" });
+    await sequence(STYLE.options, async ({ id: style }) => {
+      await loadRows({ style, images: "off" });
       await checkBylines(page, { illustrated, unknown: avatar, rtl, thread });
       await checkListedDigest(page, seeded);
       await expectTwoLines(page.locator(".it-title").filter({ hasText: LONG_TITLE }));
