@@ -48,10 +48,8 @@ function entryHere(): Entry {
 
 function written({ state, writes }: RouteStep): RouteState {
   for (const { kind, address, back, at } of writes) {
-    const kept = back === null ? { at } : { back, at };
-
-    if (kind === "push") window.history.pushState(kept, "", address);
-    else window.history.replaceState(kept, "", address);
+    if (kind === "push") window.history.pushState({ back, at }, "", address);
+    else window.history.replaceState({ back, at }, "", address);
   }
 
   return state;

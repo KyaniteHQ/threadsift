@@ -26,7 +26,7 @@ function sendHeld() {
 const kept = () => {
   const save = openSave(LIBRARY, ITEM);
 
-  return save === null ? null : { body: save.body, running: save.running };
+  return save === null ? null : { body: save.body, running: save.answer !== null };
 };
 
 describe("the Note saves of a tab", () => {

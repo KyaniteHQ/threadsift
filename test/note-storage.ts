@@ -1,6 +1,7 @@
 import { afterEach, beforeEach } from "node:test";
 
 import { enterDatabase, forgetDrafts } from "../web/src/database-storage.ts";
+import { keptGlobals } from "./kept-globals.ts";
 
 type Refusal = "setItem" | "removeItem";
 
@@ -61,9 +62,7 @@ export function noteLibraryAsAnotherTab(database: string | null): void {
 const STORES = ["sessionStorage", "localStorage"] as const;
 
 export function withFreshStorage(): void {
-  const before = STORES.map(
-    (name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const,
-  );
+  const restore = keptGlobals(STORES);
 
   beforeEach(async () => {
     refused.clear();
@@ -75,10 +74,5 @@ export function withFreshStorage(): void {
     forgetDrafts(LIBRARY, ITEM);
   });
 
-  afterEach(() => {
-    for (const [name, descriptor] of before) {
-      if (descriptor === undefined) Reflect.deleteProperty(globalThis, name);
-      else Object.defineProperty(globalThis, name, descriptor);
-    }
-  });
+  afterEach(restore);
 }

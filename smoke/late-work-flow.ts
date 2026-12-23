@@ -6,6 +6,7 @@ import { CONNECT_START_PATH } from "../src/core/contract/openrouter-contract.ts"
 import { settingPath } from "../web/src/address.ts";
 import { AI_TEXT } from "../web/src/ai-text.ts";
 import type { AddressItems } from "./address-items.ts";
+import { aiSettings } from "./held-reads.ts";
 import { shownText, expectSetting, goToSetting } from "./screen-checks.ts";
 import {
   cleanupHeldPastASignIn,
@@ -13,8 +14,6 @@ import {
   unansweredSaveAfterASignOutElsewhere,
 } from "./sign-out-flow.ts";
 import { answersBeforeTheDrawing } from "./undrawn-flow.ts";
-
-const aiSettings = (url: URL) => url.pathname === "/api/settings/ai";
 
 const openRouter = (url: URL) => url.hostname === "openrouter.invalid";
 

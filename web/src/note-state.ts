@@ -2,11 +2,12 @@ import { exceedsNoteLimit, storedNoteBody } from "../../src/core/contract/note-c
 import type { NoteView } from "../../src/core/contract/note-contract.ts";
 import type { NoteSaveResult } from "./keeping-api.ts";
 import type { NoteDraft } from "./note-draft.ts";
+import type { NoteAnswer } from "./save-memory.ts";
 
 type NoteAttempt = "idle" | "saving" | "failed" | "restoring" | "replaced" | "saved";
 
 export interface OpenSave extends NoteDraft {
-  readonly running: boolean;
+  readonly answer: NoteAnswer | null;
 }
 
 export interface NoteState {
@@ -41,11 +42,11 @@ function settledBy(state: Readonly<NoteState>, note: Readonly<NoteView>): NoteSt
 function reopened(
   read: Readonly<NoteView>,
   text: string,
-  { running, body, revision }: Readonly<OpenSave>,
+  { answer, body, revision }: OpenSave,
 ): NoteState {
   const held = { ...clean({ body: read.body, revision }), draft: text };
 
-  if (running) return { ...held, attempt: "saving" };
+  if (answer !== null) return { ...held, attempt: "saving" };
 
   return read.revision > revision
     ? settledBy(held, read)
@@ -55,10 +56,10 @@ function reopened(
 export function noteStart(
   read: Readonly<NoteView>,
   kept: Readonly<NoteDraft> | null,
-  open: Readonly<OpenSave> | null,
+  open: OpenSave | null,
 ): NoteState {
   if (open !== null) {
-    return reopened(read, open.running ? open.body : (kept?.body ?? open.body), open);
+    return reopened(read, open.answer === null ? (kept?.body ?? open.body) : open.body, open);
   }
 
   return kept === null || storedNoteBody(kept.body) === read.body

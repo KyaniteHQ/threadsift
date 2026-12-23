@@ -3,6 +3,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { mock } from "node:test";
 import { setImmediate as nextTurn } from "node:timers/promises";
 
+import { keptGlobals } from "./kept-globals.ts";
 import { currentTab, enterWorld, inTab, instanceFetch, runIn, world } from "./look-queue-world.ts";
 import type { World } from "./look-queue-world.ts";
 
@@ -64,23 +65,14 @@ const storage = new Proxy(methods, {
       : undefined,
 });
 
-const NAMES = ["localStorage", "window", "navigator", "fetch"] as const;
-
 export function installBrowser(): () => void {
-  const before = NAMES.map(
-    (name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const,
-  );
+  const restore = keptGlobals(["localStorage", "window", "navigator", "fetch"]);
   Object.defineProperties(globalThis, {
     localStorage: { configurable: true, value: storage },
     window: { configurable: true, get: () => currentTab().events },
     fetch: { configurable: true, value: instanceFetch },
   });
-  return () => {
-    for (const [name, descriptor] of before) {
-      if (descriptor === undefined) Reflect.deleteProperty(globalThis, name);
-      else Object.defineProperty(globalThis, name, descriptor);
-    }
-  };
+  return restore;
 }
 
 const { locks: webLocks } = navigator;

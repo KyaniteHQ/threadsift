@@ -3,12 +3,11 @@ import type { Page } from "@playwright/test";
 
 import { NOTE_TITLE } from "../src/core/contract/reader-text.ts";
 import { SETTINGS } from "../web/src/access-text.ts";
-import { NOTE_FAILED } from "../web/src/reader-text.ts";
 import { libraryHeading, signIn, signOutAndIn, submitOwnerKey } from "./access-flow.ts";
 import { backControl, rowOf } from "./address-items.ts";
 import type { AddressItems } from "./address-items.ts";
 import { heldAnswer } from "./held-reads.ts";
-import { openedFromItsRow, saveButton, storedNote } from "./note-saves-flow.ts";
+import { failed, noteOf, openedFromItsRow, saveButton, storedNote } from "./note-saves-flow.ts";
 import { afterTwoFrames, noteField } from "./reader-side-items.ts";
 import { menuEntry, openOwnerMenu } from "./screen-checks.ts";
 
@@ -96,14 +95,14 @@ export async function unansweredSaveAfterASignOutElsewhere(
   { first }: AddressItems,
   key: string,
 ): Promise<void> {
-  const writes = `**/api/items/${String(first)}/note`;
+  const writes = noteOf(first);
   const other = await page.context().newPage();
 
   await openedFromItsRow(page, first);
   await page.route(writes, (route) => route.abort());
   await noteField(page).fill(UNANSWERED);
   await saveButton(page).click();
-  await expect(page.getByText(NOTE_FAILED, { exact: true })).toBeVisible();
+  await expect(failed(page)).toBeVisible();
   await page.unroute(writes);
   await backControl(page).click();
   await expect.poll(() => drafts(page)).toEqual([expect.stringContaining(UNANSWERED)]);

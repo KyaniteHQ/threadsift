@@ -8,7 +8,7 @@ import { keepDraft, recoverDraft } from "./note-draft.ts";
 import type { NoteDraft } from "./note-draft.ts";
 import { forgetUnanswered, openSave, sendNote } from "./note-saves.ts";
 import { noteFlags, noteReducer, noteStart, sendRevision } from "./note-state.ts";
-import type { NoteAction, NoteState } from "./note-state.ts";
+import type { NoteAction, NoteState, OpenSave } from "./note-state.ts";
 import type { NoteAnswer } from "./save-memory.ts";
 
 interface NoteHooks {
@@ -16,11 +16,9 @@ interface NoteHooks {
   readonly saved: (itemRevision: number) => void;
 }
 
-type FoundSave = ReturnType<typeof openSave>;
-
 function useSend(
   itemId: number,
-  { draft, found }: Readonly<{ draft: string; found: FoundSave }>,
+  { draft, found }: Readonly<{ draft: string; found: OpenSave | null }>,
   dispatch: Dispatch<NoteAction>,
   { field, saved }: Readonly<NoteHooks>,
 ) {
@@ -50,7 +48,7 @@ function useSend(
 
   return useCallback(
     async (revision: number, resolving: boolean): Promise<void> => {
-      if (openSave(database, itemId)?.running === true) return;
+      if ((openSave(database, itemId)?.answer ?? null) !== null) return;
 
       const sent = { body: draft, revision };
 

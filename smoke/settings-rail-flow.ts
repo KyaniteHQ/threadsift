@@ -8,7 +8,7 @@ import { SETTING_IDS, SETTINGS_PATH, settingPath } from "../web/src/address.ts";
 import type { SettingId } from "../web/src/address.ts";
 import { AI_TEXT } from "../web/src/ai-text.ts";
 import { SETTINGS_PAGE } from "../web/src/settings-text.ts";
-import { heldGet } from "./held-reads.ts";
+import { aiSettings, heldGet } from "./held-reads.ts";
 import {
   PHONE,
   atViewport,
@@ -32,8 +32,6 @@ const OLD_HASHES: ReadonlyArray<readonly [hash: string, id: SettingId]> = [
 const SHORT_WINDOW = { width: 844, height: 390 };
 
 const TAB_PRESSES = 30;
-
-const aiReads = (url: URL) => url.pathname === "/api/settings/ai";
 
 const LIST_ONLY = new RegExp(`${SETTINGS_PATH}$`, "u");
 
@@ -107,7 +105,7 @@ async function expectTabStaysIn(page: Page, id: SettingId): Promise<void> {
 async function noticeWaitsForItsForm(page: Page): Promise<void> {
   const answer = heldGet();
 
-  await page.route(aiReads, answer.hold);
+  await page.route(aiSettings, answer.hold);
   await page.goto(`${settingPath("ai")}?openrouter=possible-orphan`);
   await answer.reached;
   await goToSetting(page, "github");
@@ -120,7 +118,7 @@ async function noticeWaitsForItsForm(page: Page): Promise<void> {
   await expect(
     page.getByText(AI_TEXT.connectPossibleOrphan, { exact: true }).first(),
   ).toBeVisible();
-  await page.unroute(aiReads);
+  await page.unroute(aiSettings);
 }
 
 async function markedInTheMenu(page: Page): Promise<void> {

@@ -16,7 +16,8 @@ const ELSEWHERE = "A text another device saved.";
 export const saveButton = (page: Page) =>
   page.getByRole("button", { name: NOTE_SAVE, exact: true });
 
-const noteOf = (id: number) => (url: URL) => url.pathname === `/api/items/${String(id)}/note`;
+export const noteOf = (id: number) => (url: URL) =>
+  url.pathname === `/api/items/${String(id)}/note`;
 
 export const storedNote = async (page: Page, id: number): Promise<string | null> =>
   (await itemDetail(page.request, id)).note.body;
@@ -46,7 +47,7 @@ const expectAsked = async (page: Page, newer: string): Promise<void> => {
 const keepMine = (page: Page) =>
   page.getByRole("button", { name: NOTE_KEEP_MINE, exact: true }).click();
 
-const failed = (page: Page) => page.getByText(NOTE_FAILED, { exact: true });
+export const failed = (page: Page) => page.getByText(NOTE_FAILED, { exact: true });
 
 async function heldSave(page: Page, id: number): Promise<void> {
   const { promise: held, resolve: release } = Promise.withResolvers<void>();

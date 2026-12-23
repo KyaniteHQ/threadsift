@@ -7,6 +7,7 @@ import { parseHTML } from "linkedom";
 import { DatabaseContext } from "../web/src/database-context.ts";
 import { openSave, sendNote } from "../web/src/note-saves.ts";
 import { useNote } from "../web/src/use-note.ts";
+import { keptGlobals } from "./kept-globals.ts";
 import { ITEM, LIBRARY, withFreshStorage } from "./note-storage.ts";
 
 const { createElement, useLayoutEffect, useRef } = await import("react");
@@ -27,8 +28,6 @@ const DATABASE = {
   adopt: () => Promise.resolve(false),
 } as const;
 
-const NAMES = ["window", "document"] as const;
-
 const ignored = mock.fn();
 
 function Editor({ beforeEffects }: Readonly<{ beforeEffects: () => void }>) {
@@ -41,9 +40,7 @@ function Editor({ beforeEffects }: Readonly<{ beforeEffects: () => void }>) {
 }
 
 describe("an editor of a Note whose save runs", () => {
-  const kept = NAMES.map(
-    (name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const,
-  );
+  const restore = keptGlobals(["window", "document"]);
   const { window, document } = parseHTML("<!doctype html><main></main>");
 
   withFreshStorage();
@@ -56,10 +53,7 @@ describe("an editor of a Note whose save runs", () => {
 
   after(() => {
     mock.restoreAll();
-    for (const [name, descriptor] of kept) {
-      if (descriptor === undefined) Reflect.deleteProperty(globalThis, name);
-      else Object.defineProperty(globalThis, name, descriptor);
-    }
+    restore();
   });
 
   it("takes the answer that arrives between its first drawing and its effects", async () => {
@@ -94,7 +88,7 @@ describe("an editor of a Note whose save runs", () => {
     await nextTurn();
     await nextTurn();
     assert.equal(page.textContent, "B failed");
-    assert.equal(openSave(LIBRARY, ITEM)?.running, false);
+    assert.equal(openSave(LIBRARY, ITEM)?.answer, null);
     root.unmount();
     await nextTurn();
   });

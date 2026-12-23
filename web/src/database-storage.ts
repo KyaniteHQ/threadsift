@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { heldDraft, heldDraftKeys, holdDraft, releaseDraft } from "./draft-memory.ts";
 import type { OldCopy } from "./draft-memory.ts";
-import { keptSaves } from "./save-memory.ts";
+import { dropSavesWhere } from "./save-memory.ts";
 import { changeStorage, readStorage } from "./storage-change.ts";
 
 const NOTE_DRAFTS = "threadsift.note-draft.";
@@ -58,12 +58,6 @@ const WHATEVER: OldCopy = { holding: null };
 
 function dropText(key: string): void {
   holdDraft(key, { text: null, old: WHATEVER });
-}
-
-function dropSavesWhere(drops: (key: string) => boolean): void {
-  for (const key of keptSaves.keys()) {
-    if (drops(key)) keptSaves.delete(key);
-  }
 }
 
 function removeEntriesWhere(removes: (key: string) => boolean): void {

@@ -23,6 +23,8 @@ const LIST_READ_HOLD_MS = 1500;
 
 export const listReads = (url: URL) => url.pathname === "/api/items";
 
+export const aiSettings = (url: URL) => url.pathname === "/api/settings/ai";
+
 export async function holdListRead(route: Route): Promise<void> {
   if (route.request().method() === "GET") {
     await new Promise<void>((wait) => {
