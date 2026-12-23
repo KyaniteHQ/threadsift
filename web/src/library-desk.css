@@ -167,7 +167,7 @@
   }
   .it > .it-pic {
     --cover-pad: 8px 18px;
-    --cover-size: 9cqi;
+    --cover-size: min(9cqi, 2rem);
     height: 132px;
     margin-inline: -18px;
     border-radius: 0;
