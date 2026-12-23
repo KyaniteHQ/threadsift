@@ -40,6 +40,12 @@
 .app[data-bp~="phone"] .lined > input {
   font-size: max(var(--t-floor), var(--t-body-base));
 }
+:is([data-style="marker"], [data-style="desk"], [data-style="gallery"])
+  :is(.lined:not(.zero .lined):has(> input:focus-visible), .zero .lined > input:focus-visible) {
+  border-color: var(--lined-current, var(--text));
+  outline-color: transparent;
+  box-shadow: 0 2px 0 var(--lined-current, var(--text));
+}
 .lined-x {
   display: grid;
   flex: none;
@@ -101,6 +107,7 @@
   }
 }
 .masthead .paste-row {
+  --lined-current: var(--mh-current);
   border-color: var(--mh-line, var(--ctl-line));
 
   &:has(> input:focus-visible) {

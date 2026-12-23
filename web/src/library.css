@@ -708,14 +708,17 @@ fieldset.fl-group {
     gap: 18px;
     padding: 0;
     border: 0;
-    outline: none;
 
+    &:has(> input:focus-visible) {
+      outline: none;
+    }
     > input {
       width: 100%;
       min-height: 48px;
-      padding-inline: 14px;
-      border: 1.5px solid var(--ctl-line);
-      border-radius: var(--field-r);
+      padding-inline: var(--lined-pad, 0px);
+      border: solid var(--ctl-line);
+      border-width: var(--lined-edge, 0 0 1.5px);
+      border-radius: var(--lined-r, 0px);
     }
     > input:focus-visible {
       outline: 2px solid var(--acc-ink);
