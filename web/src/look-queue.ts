@@ -46,27 +46,29 @@ async function initialized(values: LookValues, signal: AbortSignal): Promise<Loo
   }
 }
 
-function waitingChoices(key: SharedKey): ReadonlyArray<LookChoice> {
-  return readStorage(() => storedChoices(key), []);
+function waitingChoices(key: SharedKey): ReadonlyArray<LookChoice> | null {
+  return readStorage<ReadonlyArray<LookChoice> | null>(() => storedChoices(key), null);
+}
+
+function removeBefore(choice: LookChoice): boolean {
+  const older = waitingChoices(choice.key)?.filter((entry) => choiceOrder(entry, choice) < 0);
+  return older?.every((entry) => removeChoice(entry)) ?? false;
 }
 
 function removeThrough(choice: LookChoice): void {
-  for (const entry of waitingChoices(choice.key)) {
-    if (choiceOrder(entry, choice) <= 0) removeChoice(entry);
-  }
+  if (removeBefore(choice)) removeChoice(choice);
 }
 
 function acceptedIntoCache(choice: LookChoice): boolean {
-  const last = waitingChoices(choice.key).at(-1);
-  const cached =
-    (last === undefined || choiceOrder(last, choice) <= 0) && cacheChoices(choice.values);
+  const isNewest = waitingChoices(choice.key)?.every((entry) => choiceOrder(entry, choice) <= 0);
+  const cached = isNewest === true && cacheChoices(choice.values);
   removeThrough(choice);
   return cached;
 }
 
 function trackRefused(changed: () => void, signal: AbortSignal) {
   const refused = new Map<SharedKey, LookChoice>();
-  const unsaved = new Set<SharedKey>();
+  const unsaved = new Map<SharedKey, LookChoice>();
   const holds = (choice: LookChoice): boolean => refused.get(choice.key) === choice;
 
   function forget(key: SharedKey): void {
@@ -74,44 +76,61 @@ function trackRefused(changed: () => void, signal: AbortSignal) {
     unsaved.delete(key);
   }
 
-  function latest(key: SharedKey): LookChoice | undefined {
-    const last = waitingChoices(key).at(-1);
+  function latest(key: SharedKey): LookChoice | undefined | null {
+    const waiting = waitingChoices(key);
     const mine = refused.get(key);
+    if (waiting === null) return mine ?? null;
+    const last = waiting.at(-1);
     return last !== undefined && (mine === undefined || choiceOrder(last, mine) > 0) ? last : mine;
   }
 
   function fail(choice: LookChoice): void {
-    if (!holds(choice) || signal.aborted) return;
-    unsaved.add(choice.key);
+    const last = latest(choice.key);
+    if (signal.aborted || last === undefined) return;
+    if (last !== null && choiceOrder(last, choice) !== 0) return;
+    unsaved.set(choice.key, choice);
     changed();
   }
 
-  window.addEventListener(
-    "storage",
-    ({ key: name, newValue }) => {
-      const later = newValue === null ? null : choiceNamed(name, newValue);
-      const mine = later === null ? undefined : refused.get(later.key);
-      if (later === null || mine === undefined || choiceOrder(mine, later) > 0) return;
-      forget(later.key);
-      changed();
-    },
-    { signal },
-  );
+  function settle(choice: LookChoice): void {
+    const failed = unsaved.get(choice.key);
+    if (failed === undefined || choiceOrder(failed, choice) > 0) return;
+    unsaved.delete(choice.key);
+    changed();
+  }
 
   return {
     holds,
     forget,
     latest,
     fail,
+    settle,
     keep: (choice: LookChoice) => refused.set(choice.key, choice),
     kept: (key: SharedKey) => refused.get(key),
     choices: () =>
       knownLook(Object.fromEntries(sharedKeys.map((key) => [key, latest(key)?.values[key]]))),
-    unsaved: () => [...unsaved],
+    unsaved: () => [...unsaved.keys()],
   };
 }
 
 type Refused = Readonly<ReturnType<typeof trackRefused>>;
+
+function followOtherTabs(refused: Refused, changed: () => void, signal: AbortSignal): void {
+  window.addEventListener(
+    "storage",
+    ({ key: name, oldValue, newValue }) => {
+      const choice = choiceNamed(name, newValue ?? oldValue);
+      if (choice === null) return;
+      const mine = refused.kept(choice.key);
+      if (newValue === null || mine === undefined) refused.settle(choice);
+      else if (choiceOrder(mine, choice) <= 0) {
+        refused.forget(choice.key);
+        changed();
+      }
+    },
+    { signal },
+  );
+}
 
 function guardFirstRead(signal: AbortSignal) {
   const start = knownCache(readCache());
@@ -144,13 +163,23 @@ function guardFirstRead(signal: AbortSignal) {
 
 type Guard = Readonly<ReturnType<typeof guardFirstRead>>;
 
-async function sendWaiting(refused: Refused, signal: AbortSignal): Promise<void> {
+async function sendWaiting(
+  refused: Refused,
+  signal: AbortSignal,
+  picked: LookChoice | null,
+): Promise<void> {
   await Promise.all(
     sharedKeys.map(async (key) => {
       const choice = refused.latest(key);
       if (choice === undefined) return;
-      if (refused.holds(choice)) removeThrough(choice);
-      else if (await accepts(choice, signal)) acceptedIntoCache(choice);
+      if (choice === null) {
+        if (picked?.key === key) refused.fail(picked);
+      } else if (refused.holds(choice)) removeThrough(choice);
+      else if (!removeBefore(choice)) refused.fail(choice);
+      else if (await accepts(choice, signal)) {
+        acceptedIntoCache(choice);
+        refused.settle(choice);
+      }
     }),
   );
 }
@@ -179,7 +208,7 @@ async function firstRead(
   );
   signal.throwIfAborted();
   const found = knownLook({ ...stored, ...Object.fromEntries(filled) });
-  const open = unchanged().filter((key) => refused.latest(key) === undefined);
+  const open = unchanged().filter((key) => !refused.latest(key));
   return knownLook(Object.fromEntries(open.map((key) => [key, found[key]])));
 }
 
@@ -201,7 +230,7 @@ function chosen(
   values: LookValues,
   refused: Refused,
 ): Readonly<{ choice: LookChoice; place: "waits" | "refused" | "blocked" }> {
-  const earlier = readStorage<ReadonlyArray<LookChoice> | null>(() => storedChoices(key), null);
+  const earlier = waitingChoices(key);
   const mine = refused.kept(key);
   const choice = choiceAfter([...(earlier ?? []), ...(mine ? [mine] : [])], key, values);
   if (earlier === null) return { choice, place: "blocked" };
@@ -223,10 +252,11 @@ export function openLookQueue({
   removePreviousChoices();
   const guard = guardFirstRead(signal);
   const refused = trackRefused(changed, signal);
+  followOtherTabs(refused, changed, signal);
   const inTurn = oneAtATime();
   const startup = within(signal, AbortSignal.timeout(READ_DEADLINE_MS));
   const started = inTurn(startup, async () => {
-    await sendWaiting(refused, startup);
+    await sendWaiting(refused, startup, null);
     adopt(await firstRead(guard, refused, startup));
   }).catch(() => {});
 
@@ -234,14 +264,14 @@ export function openLookQueue({
     const { choice, place } = chosen(key, values, refused);
     const limit = within(signal, AbortSignal.timeout(DATABASE_WRITE_DEADLINE_MS));
     guard.change(key);
-    refused.forget(key);
-    if (place === "waits") {
-      inTurn(limit, () => sendWaiting(refused, signal)).catch(() => {});
-      return;
-    }
     const fail = (): void => {
       refused.fail(choice);
     };
+    refused.forget(key);
+    if (place === "waits") {
+      inTurn(limit, () => sendWaiting(refused, signal, choice)).catch(fail);
+      return;
+    }
     refused.keep(choice);
     if (place === "blocked") fail();
     else inTurn(limit, () => sendOnce(choice, refused, signal)).catch(fail);

@@ -22,6 +22,7 @@ export const NO_READING: Reading = { back: null, start: null, decided: false, or
 export interface OpenAt {
   readonly openId: number | null;
   readonly back: string | null;
+  readonly query: string;
 }
 
 export interface Steps {
@@ -57,7 +58,7 @@ function started({ openId, back }: OpenAt): Reading {
 }
 
 export function readingAfter(was: Reading, at: OpenAt, list: ListState): Reading {
-  const { openId, back } = at;
+  const { openId, back, query } = at;
 
   if (openId === null) return NO_READING;
 
@@ -66,7 +67,9 @@ export function readingAfter(was: Reading, at: OpenAt, list: ListState): Reading
   if (list.status !== "ready") return reading;
 
   if (!reading.decided) {
-    const holds = drawnRows(list).some(({ id }) => id === openId);
+    if (!readFor(list, query)) return reading;
+
+    const holds = drawnRows(list).some(({ id }) => id === reading.start);
 
     return { ...reading, decided: true, order: holds ? orderOf(list) : null };
   }

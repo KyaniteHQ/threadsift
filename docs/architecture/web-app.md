@@ -49,7 +49,8 @@ A choice waits in the browser until the Instance has it:
 - Each choice is its own `localStorage` entry, named by its setting and its time, and each is sent alone. A Style that an older Instance refuses therefore waits by itself, and the Theme chosen beside it is saved.
 - One tab sends at a time, under a Web Lock, and it sends only the newest choice of each setting. The tab asks for the lock when the owner chooses, so an older choice of one tab cannot land after a newer choice of another. A browser without Web Locks keeps this order inside each tab only.
 - An entry goes only after the Instance took it or a later choice replaced it. A lost answer, a refusal and a closed tab leave it for the next load.
-- A choice that the browser cannot store is sent once. When the Instance does not take it, the row says that it was not saved, because nothing is left to send it later.
+- A choice that the browser cannot store is sent once. When the Instance does not take it, the row says that it was not saved, because nothing is left to send it later. A stored choice whose turn does not come within the write deadline says the same until a later turn sends it.
+- A choice is not sent while the browser refuses to read or to remove an older one of the same setting, because the older one would stay behind and could be sent after it. The row says that the choice was not saved until a later turn sends it.
 - What another tab or the owner changed while the first read was on its way wins over that read.
 - An entry of a release before the six Styles is deleted unsent. It holds every setting that waited, in one value, and the Instance would refuse it for its Font or its Accent.
 - A tab of such a release writes its own Style and Font into the shared copy of the look. This release keeps the Style on show when the copy holds one that it does not know.
@@ -99,6 +100,8 @@ A choice waits in the browser until the Instance has it:
 - **One writer.** Only the route (`useRouting`, with its rules in `reduceRoute`) writes the browser history. A second writer could not know that the owner had moved on since its work began, and would write over the entry the owner had reached.
 - **The back control adds an entry.** It opens the page where the reading started and does not call `history.back()`. The entry before an Item can be a Related Item or another site, and a traversal ends later, so the app cannot know where it leads. The cost is that the browser's Back then opens the Item again.
 - **The return address.** `history.state` outlives a release, so `returnAddress` checks what it reads there and accepts only a canonical address of the app that is not an Item. An entry of an older release has none, and its back control leads to the Library.
+- **An entry the browser made.** A `#` link in the text, such as a footnote, makes the browser add an entry without a state and fire `popstate`. The route compares the whole `href`, because `location.hash` is empty for a link to `#` alone. When such an entry keeps the address on the screen, the route gives it the return address and the visit of the reading, so the way back stays.
+- **A press before the drawing belongs to the page on the screen.** An Item link that is pressed while Back is still being drawn adds an entry and leads back to the page that held the link, also when Back reached the same Item. Previous, Next and the back control do nothing in that moment, because they would act on an entry the owner does not see yet. Only a second press on an Item link replaces the entry of the first.
 - **A visit is a number.** An address cannot show whether the owner moved on, because Back and Forward can lead to an equal one. Late work therefore keeps the number of the visit it started in. The number is the one on the screen, because a press between Back and the next drawing belongs to the page the owner still sees. A new visit starts in the `popstate` handler and not with the drawing, because an answer can arrive between the two.
 - **Filters are read from the address.** `listAddress` names the address that holds them. For the Library behind an Item it is the return address. A chosen Source, Topic or Tag adds an entry. A search replaces the entry once typing pauses, because an entry for each pause would fill the browser's Back.
 - **A typed search belongs to a visit.** The field never compares its text with the address, because the owner can type the same word on two entries. A pause that ends after Back therefore changes nothing. The cost is that a search typed less than one pause before the owner opens an Item is dropped.
@@ -157,9 +160,9 @@ On 12 December 2026 a Chromium probe of 21 processing Items reached four concurr
 
 ### Previous, Next and focus
 
-- The reading order is taken from the list when the Reader opens and only grows. A list that is read again or sorted differently while an Item is open would otherwise move the owner to another place. Items that leave the filters stay in the order, and deleted ones are skipped. After a refresh the order starts again from the first loaded page.
+- The reading order is taken from the list when the Reader opens and only grows. It waits for the list of the return address, because after Back the screen can still hold the list of another page. A list that is read again or sorted differently while an Item is open would otherwise move the owner to another place. Items that leave the filters stay in the order, and deleted ones are skipped. After a refresh the order starts again from the first loaded page.
 - An Item opened from its address has no order, also when the list happens to hold it, because the owner did not come from the list.
-- For closing onto a page other than the Library, the route remembers the whole address of the link that opened the reading, because one Item can have several links on the Highlights page.
+- For closing onto a page other than the Library, the route remembers the whole address of the link that opened the reading, because one Item can have several links on the Highlights page. It remembers one link for each history entry, because Back can reach an earlier reading of the same Item. The links stay in memory. `history.state` keeps only the place of the entry in the history, so after a refresh the heading takes the focus.
 
 ### Delete and Undo
 
@@ -194,8 +197,10 @@ An address with a Highlight or `?note` belongs to one visit, so Back to it reach
 ### Note saves and drafts
 
 - The field is read-only while a save runs, and the save is kept outside the editor. Otherwise an owner who saves B, types A again and opens the Item once more would lose A: a read sent before the save still answers A, the draft equals it and is dropped, and then B is stored.
-- After a save with no answer, the text counts as unsaved even when it equals the last known Note, because the Instance may have stored the attempt or can still store it. A read at the revision of the attempt proves nothing. Only a read above it does, and it asks the owner when the texts differ. After a refresh the page no longer knows of the attempt.
+- After a save with no answer, the text counts as unsaved even when it equals the last known Note, because the Instance may have stored the attempt or can still store it. A read at the revision of the attempt proves nothing. Only a read above it does, and it asks the owner when the texts differ. After a Keep mine with no answer, the version it was to replace leaves the screen, because Use newer would show it as saved while the Instance can hold the owner's text. After a refresh the page no longer knows of the attempt.
 - A draft that `sessionStorage` refuses is held in memory, and the Note says that it is kept only while the page is open. While memory holds an entry for an Item, no read looks into storage, so an older text cannot return. The entry also remembers a removal that storage refused.
+- An editor that could not read the stored draft shows the saved Note and leaves the draft stored, so the next editor that can read it offers it. Text that the owner types in between replaces it.
+- A kept save is dropped where the drafts of a library are dropped, also in a tab that sees the sign-out of another tab, and a save that is sent after that is not kept. Otherwise the text would come back after the next sign-in.
 
 ### Motion
 

@@ -7,6 +7,7 @@ import { SETTING_IDS, SETTINGS_PATH, settingPath } from "../web/src/address.ts";
 import type { SettingId } from "../web/src/address.ts";
 import { AI_TEXT } from "../web/src/ai-text.ts";
 import { SETTINGS_PAGE } from "../web/src/settings-text.ts";
+import { aiSettings, heldGet } from "./held-reads.ts";
 import {
   asDemoVisitor,
   PHONE,
@@ -16,6 +17,8 @@ import {
   expectDisplayed,
   expectSetting,
   goToSetting,
+  menuEntry,
+  openOwnerMenu,
   settingEntry,
   settingHeading,
   settingList,
@@ -99,6 +102,31 @@ async function expectTabStaysIn(page: Page, id: SettingId): Promise<void> {
   expect([...reached]).toEqual([id]);
 }
 
+async function noticeWaitsForItsForm(page: Page): Promise<void> {
+  const answer = heldGet();
+
+  await page.route(aiSettings, answer.hold);
+  await page.goto(`${settingPath("ai")}?openrouter=possible-orphan`);
+  await answer.reached;
+  await goToSetting(page, "github");
+  answer.release();
+  await expect(
+    page.getByRole("combobox", { name: AI_TEXT.provider, exact: true, includeHidden: true }),
+  ).toBeAttached();
+  await page.goBack();
+  await expectSetting(page, "ai");
+  await expect(
+    page.getByText(AI_TEXT.connectPossibleOrphan, { exact: true }).first(),
+  ).toBeVisible();
+  await page.unroute(aiSettings);
+}
+
+async function markedInTheMenu(page: Page): Promise<void> {
+  await openOwnerMenu(page);
+  await expect(menuEntry(page, SETTINGS_PAGE.title)).toHaveAttribute("aria-current", "true");
+  await page.keyboard.press("Escape");
+}
+
 async function backAndForward(page: Page): Promise<void> {
   await page.goto(SETTINGS_PATH);
   await expectDisplayed(page, "look");
@@ -180,6 +208,8 @@ async function closedToADemoVisitor(page: Page): Promise<void> {
 
 export async function railFlow(page: Page): Promise<void> {
   await everyAddress(page);
+  await markedInTheMenu(page);
+  await noticeWaitsForItsForm(page);
   await backAndForward(page);
   await listOnAPhone(page);
   await onAShortWindow(page);

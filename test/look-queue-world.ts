@@ -48,6 +48,7 @@ export interface World {
   readonly answered: Set<Choice>;
   readonly fails: Set<string>;
   readonly hangs: Set<string>;
+  readonly stuck: Set<string>;
   readonly trace: Array<string>;
   readonly faults: Array<string>;
   readonly random: () => number;
@@ -56,6 +57,7 @@ export interface World {
   online: boolean;
   losesAnswers: number;
   storage: "works" | "full" | "denied";
+  refusesRead: (name: string) => boolean;
   busy: number;
 }
 
@@ -79,6 +81,7 @@ function newWorld(seed: number): World {
     answered: new Set(),
     fails: new Set(),
     hangs: new Set(),
+    stuck: new Set(),
     trace: [],
     faults: [],
     random,
@@ -87,6 +90,7 @@ function newWorld(seed: number): World {
     online: true,
     losesAnswers: 0,
     storage: "works",
+    refusesRead: () => false,
     busy: 0,
   };
 }

@@ -3,7 +3,16 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { mock } from "node:test";
 import { setImmediate as nextTurn } from "node:timers/promises";
 
-import { currentTab, enterWorld, inTab, instanceFetch, runIn, world } from "./look-queue-world.ts";
+import { keptGlobals } from "./kept-globals.ts";
+import {
+  ENTRY_PREFIX,
+  currentTab,
+  enterWorld,
+  inTab,
+  instanceFetch,
+  runIn,
+  world,
+} from "./look-queue-world.ts";
 import type { World } from "./look-queue-world.ts";
 
 class StorageChange extends Event {
@@ -32,9 +41,14 @@ function requireStorage(): void {
   if (world.storage === "denied") throw new Error("storage is denied");
 }
 
+function requireRead(name: string): void {
+  if (world.refusesRead(name)) throw new Error("storage refuses to read its entries");
+}
+
 const methods = {
   getItem(key: string): string | null {
     requireStorage();
+    if (key.startsWith(ENTRY_PREFIX)) requireRead(key);
     return world.store.get(key) ?? null;
   },
   setItem(key: string, value: string): void {
@@ -46,6 +60,7 @@ const methods = {
   },
   removeItem(key: string): void {
     requireStorage();
+    if (world.stuck.has(key)) throw new Error("storage refuses to remove this entry");
     const before = world.store.get(key) ?? null;
     world.store.delete(key);
     announce(key, before, null);
@@ -55,6 +70,7 @@ const methods = {
 const storage = new Proxy(methods, {
   ownKeys: () => {
     requireStorage();
+    requireRead("");
     return [...world.store.keys()];
   },
   getOwnPropertyDescriptor: (_target, name) =>
@@ -63,23 +79,14 @@ const storage = new Proxy(methods, {
       : undefined,
 });
 
-const NAMES = ["localStorage", "window", "navigator", "fetch"] as const;
-
 export function installBrowser(): () => void {
-  const before = NAMES.map(
-    (name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const,
-  );
+  const restore = keptGlobals(["localStorage", "window", "navigator", "fetch"]);
   Object.defineProperties(globalThis, {
     localStorage: { configurable: true, value: storage },
     window: { configurable: true, get: () => currentTab().events },
     fetch: { configurable: true, value: instanceFetch },
   });
-  return () => {
-    for (const [name, descriptor] of before) {
-      if (descriptor === undefined) Reflect.deleteProperty(globalThis, name);
-      else Object.defineProperty(globalThis, name, descriptor);
-    }
-  };
+  return restore;
 }
 
 const { locks: webLocks } = navigator;

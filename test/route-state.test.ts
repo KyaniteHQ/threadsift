@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import {
   addressesOf,
   drawn,
+  followFragment,
   leave,
   open,
   openTab,
@@ -28,7 +29,7 @@ describe("an Item keeps the address its reading started from", () => {
       "/highlights?q=red",
     ]);
     assert.equal(here(travel(leave(reading), -1)), "/items/4");
-    assert.equal(here(leave(travel(leave(reading), -1))), "/highlights?q=red");
+    assert.equal(here(leave(drawn(travel(leave(reading), -1)))), "/highlights?q=red");
   });
 
   it("replaces the entry for Previous and Next and keeps the return address", () => {
@@ -55,9 +56,65 @@ describe("an Item keeps the address its reading started from", () => {
 
     assert.deepEqual(reading.state.opener, opener);
     assert.deepEqual(left.state.opener, opener);
-    assert.deepEqual(leave(travel(left, -1)).state.opener, opener);
+    assert.deepEqual(leave(drawn(travel(left, -1))).state.opener, opener);
     assert.equal(open(left, "/log").state.opener, null);
     assert.equal(openTab("/items/4").state.opener, null);
+  });
+
+  it("remembers for each entry which link opened it, also when the same Item is opened from another link", () => {
+    const first = { page: "/highlights", link: "/items/1?highlight=1" };
+    const other = { page: "/highlights", link: "/items/1?highlight=2" };
+    const once = leave(open(open(openTab("/highlights"), first.link), "/items/2"));
+    const twice = open(once, other.link);
+
+    assert.deepEqual(twice.state.opener, other);
+    assert.deepEqual(leave(drawn(travel(twice, -3))).state.opener, first);
+    assert.deepEqual(leave(drawn(travel(twice, -2))).state.opener, first);
+    assert.deepEqual(leave(drawn(travel(travel(twice, -3), 3))).state.opener, other);
+    assert.equal(travel(refreshed(twice), -3).state.opener, null);
+  });
+
+  it("keeps the way back and the visit when the owner follows a link to a part of the text", () => {
+    const reading = open(openTab("/?topic=x"), "/items/7?highlight=2");
+    const inText = drawn(followFragment(drawn(followFragment(reading, "#part")), "#"));
+
+    assert.deepEqual(addressesOf(inText), [
+      "/?topic=x",
+      "/items/7?highlight=2",
+      "/items/7?highlight=2",
+      "/items/7?highlight=2",
+    ]);
+    assert.equal(inText.state.visit, reading.state.visit);
+    assert.deepEqual(inText.state.opener, reading.state.opener);
+    assert.equal(here(leave(inText)), "/?topic=x");
+    assert.equal(here(leave(drawn(travel(travel(inText, -1), 1)))), "/?topic=x");
+  });
+
+  it("keeps the Item that Back reached when a link on the page still on screen is pressed", () => {
+    const topic = open(open(openTab("/?topic=x"), "/items/7"), "/topics/a");
+    const pressed = open(travel(topic, -1), "/items/9");
+
+    assert.deepEqual(addressesOf(pressed), ["/?topic=x", "/items/7", "/items/9"]);
+    assert.deepEqual(pressed.state.opener, { page: "/topics/a", link: "/items/9" });
+    assert.equal(here(leave(pressed)), "/topics/a");
+  });
+
+  it("opens the Item that Back reached from the page still on screen when its link is pressed there", () => {
+    const topic = open(open(openTab("/?topic=x"), "/items/7"), "/topics/a");
+    const pressed = open(travel(topic, -1), "/items/7");
+
+    assert.deepEqual(addressesOf(pressed), ["/?topic=x", "/items/7", "/items/7"]);
+    assert.deepEqual(pressed.state.opener, { page: "/topics/a", link: "/items/7" });
+    assert.equal(here(leave(pressed)), "/topics/a");
+  });
+
+  it("ignores the back control and a step between Back and the drawing of the entry it reached", () => {
+    const reading = open(open(openTab("/?topic=x"), "/items/7"), "/topics/a");
+    const back = travel(open(reading, "/items/9"), -2);
+
+    assert.deepEqual(send(back, { kind: "leave" }), back);
+    assert.deepEqual(send(back, { kind: "step", to: "/items/10" }), back);
+    assert.equal(here(leave(drawn(back))), "/?topic=x");
   });
 
   it("leads to the Library from a direct link and from an entry of an older release", () => {

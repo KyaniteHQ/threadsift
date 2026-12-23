@@ -16,9 +16,9 @@ export function useOpenItem({ known }: ListState, openId: number | null): Item |
   return open;
 }
 
-export function useReading(list: ListState, { openId, back }: Route): Reading {
+export function useReading(list: ListState, { openId, back }: Route, query: string): Reading {
   const [held, setHeld] = useState(NO_READING);
-  const reading = readingAfter(held, { openId, back }, list);
+  const reading = readingAfter(held, { openId, back, query }, list);
 
   if (reading !== held) setHeld(reading);
 

@@ -154,6 +154,10 @@ function formOf(address: string): Form {
   return topic === null ? libraryForm(pathname, search) : only(topicPath(topic));
 }
 
+export function addressIn({ origin, href }: Readonly<Pick<Location, "origin" | "href">>): string {
+  return href.slice(origin.length);
+}
+
 export function canonical(address: string): string {
   return formOf(address).arrived;
 }

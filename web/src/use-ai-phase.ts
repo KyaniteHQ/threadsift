@@ -40,11 +40,10 @@ type Event =
   | { readonly kind: "settle"; readonly outcome: Outcome }
   | { readonly kind: "refuse"; readonly outcome: Outcome }
   | { readonly kind: "clear" }
-  | { readonly kind: "return" };
+  | { readonly kind: "return" }
+  | { readonly kind: "notice"; readonly notice: ConnectNotice };
 
-function start(address: string): FormState {
-  return { phase: "idle", outcome: null, notice: noticeAt(address) };
-}
+const START: FormState = { phase: "idle", outcome: null, notice: null };
 
 function reduce(state: FormState, event: Event): FormState {
   if (event.kind === "begin") return { phase: event.phase, outcome: null, notice: null };
@@ -64,6 +63,8 @@ function reduce(state: FormState, event: Event): FormState {
   if (event.kind === "return") {
     return state.phase === LEAVING ? { ...state, phase: "idle" } : state;
   }
+
+  if (event.kind === "notice") return { ...state, outcome: null, notice: event.notice };
 
   const exhaustive: never = event;
 
@@ -122,14 +123,17 @@ function useLeaveExit(leaving: boolean, dispatch: Dispatch<Event>): () => void {
 
 export function useAiPhase() {
   const { address, visit, deliver } = useRoute();
-  const [state, dispatch] = useReducer(reduce, address, start);
+  const [state, dispatch] = useReducer(reduce, START);
   const { phase, notice } = state;
   const { guard } = useGuard(phase === LEAVING);
-  const noticed = noticeAt(address) !== null;
+  const arriving = noticeAt(address);
 
   useEffect(() => {
-    if (noticed) deliver(visit);
-  }, [deliver, noticed, visit]);
+    if (arriving === null) return;
+
+    dispatch({ kind: "notice", notice: arriving });
+    deliver(visit);
+  }, [arriving, deliver, visit]);
 
   const stayOnPage = useLeaveExit(phase === LEAVING, dispatch);
 

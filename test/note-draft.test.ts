@@ -1,35 +1,29 @@
 import assert from "node:assert/strict";
-import { beforeEach, describe, it } from "node:test";
+import { describe, it } from "node:test";
 
-import { enterDatabase, forgetDrafts, forgetLibraryEntries } from "../web/src/database-storage.ts";
+import {
+  forgetDrafts,
+  forgetLibraryEntries,
+  forgetTabNotesOfOtherLibraries,
+} from "../web/src/database-storage.ts";
 import { keepDraft, recoverDraft } from "../web/src/note-draft.ts";
-import { freshStorage, refused } from "./browser-storage.ts";
-
-const ITEM = 7;
+import { refused } from "./browser-storage.ts";
+import {
+  ITEM,
+  enter,
+  noteLibraryAsAnotherTab,
+  refuseAll,
+  withFreshStorage,
+} from "./note-storage.ts";
 
 const OLD_KEY = `threadsift.note-draft.one.${String(ITEM)}`;
 
 const draft = (body: string) => ({ body, revision: 1 });
 
-const enter = (database: string) =>
-  enterDatabase({ database, startedAt: Date.now() + 1, arrivedAt: Date.now() }, () => true);
-
 const bodyOf = (database = "one") => recoverDraft(database, ITEM).draft?.body ?? null;
 
 const keep = (body: string | null, old = recoverDraft("one", ITEM).old) =>
   keepDraft("one", ITEM, body === null ? null : draft(body), old);
-
-let tab: Storage;
-let local: Storage;
-
-function withFreshStorage(): void {
-  beforeEach(async () => {
-    ({ tab, local } = freshStorage());
-    await enter("other");
-    await enter("one");
-    forgetDrafts("one", ITEM);
-  });
-}
 
 describe("a Note draft that the browser refuses to store", () => {
   withFreshStorage();
@@ -47,7 +41,7 @@ describe("a Note draft that the browser refuses to store", () => {
     keep("second");
     refused.clear();
     assert.equal(keep("third"), "stored");
-    tab.clear();
+    sessionStorage.clear();
     assert.equal(bodyOf(), null);
   });
 
@@ -57,9 +51,9 @@ describe("a Note draft that the browser refuses to store", () => {
     keep(null);
     assert.equal(bodyOf(), null);
     refused.clear();
-    assert.equal(tab.length, 1);
+    assert.equal(sessionStorage.length, 1);
     keep(null);
-    assert.equal(tab.length, 0);
+    assert.equal(sessionStorage.length, 0);
 
     keep("first");
     refused.add("removeItem");
@@ -68,7 +62,7 @@ describe("a Note draft that the browser refuses to store", () => {
   });
 
   it("keeps a draft of an earlier release until the text that replaced it is stored", () => {
-    local.setItem(OLD_KEY, JSON.stringify(draft("old")));
+    localStorage.setItem(OLD_KEY, JSON.stringify(draft("old")));
     assert.equal(bodyOf(), "old");
 
     const { old } = recoverDraft("one", ITEM);
@@ -76,15 +70,15 @@ describe("a Note draft that the browser refuses to store", () => {
     refused.add("setItem");
     assert.equal(keep("second", old), "held");
     assert.equal(bodyOf(), "second");
-    assert.notEqual(local.getItem(OLD_KEY), null);
+    assert.notEqual(localStorage.getItem(OLD_KEY), null);
     refused.clear();
     keep("third");
-    assert.equal(local.getItem(OLD_KEY), null);
+    assert.equal(localStorage.getItem(OLD_KEY), null);
     assert.equal(bodyOf(), "third");
   });
 
   it("removes a draft of an earlier release that a save made old, once storage allows it", () => {
-    local.setItem(OLD_KEY, JSON.stringify(draft("old")));
+    localStorage.setItem(OLD_KEY, JSON.stringify(draft("old")));
 
     const { old } = recoverDraft("one", ITEM);
 
@@ -93,7 +87,25 @@ describe("a Note draft that the browser refuses to store", () => {
     assert.equal(bodyOf(), null);
     refused.clear();
     keep(null);
-    assert.equal(local.getItem(OLD_KEY), null);
+    assert.equal(localStorage.getItem(OLD_KEY), null);
+  });
+});
+
+describe("a stored Note draft while no record names its library", () => {
+  withFreshStorage();
+
+  it("is neither offered nor removed, also when a save or a Delete makes it old", () => {
+    keep("typed before");
+
+    const allow = refuseAll("localStorage");
+
+    assert.equal(bodyOf(), null);
+    keep(null);
+    assert.equal(sessionStorage.length, 1);
+    allow();
+    assert.equal(bodyOf(), null);
+    keep(null);
+    assert.equal(sessionStorage.length, 0);
   });
 });
 
@@ -118,7 +130,18 @@ describe("a refused Note draft follows its library", () => {
     await forgetLibraryEntries(() => true);
     refused.clear();
     await enter("one");
-    assert.equal(tab.length, 1);
+    assert.equal(sessionStorage.length, 1);
+    assert.equal(bodyOf(), null);
+  });
+
+  it("goes at a sign-out in another tab, and a stored text that could not be removed does not return", async () => {
+    keep("first");
+    refused.add("removeItem");
+    noteLibraryAsAnotherTab(null);
+    forgetTabNotesOfOtherLibraries();
+    refused.clear();
+    await enter("one");
+    assert.equal(sessionStorage.length, 1);
     assert.equal(bodyOf(), null);
   });
 });

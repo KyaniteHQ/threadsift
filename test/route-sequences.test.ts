@@ -9,14 +9,14 @@ import {
   integer,
   oneof,
   property,
+  tuple,
 } from "fast-check";
 
 import {
   addressesOf,
   canTravel,
   drawn,
-  leave,
-  open,
+  followFragment,
   openTab,
   refreshed,
   send,
@@ -24,14 +24,21 @@ import {
 } from "./route-history.ts";
 import type { Tab } from "./route-history.ts";
 
+type Move =
+  | { readonly kind: "open"; readonly page: string }
+  | { readonly kind: "travel"; readonly by: number };
+
 type Step =
-  | { readonly kind: "open" | "step"; readonly page: string }
-  | { readonly kind: "travel"; readonly by: number }
+  | Move
+  | { readonly kind: "step"; readonly page: string }
+  | { readonly kind: "rush"; readonly first: Move; readonly page: string }
+  | { readonly kind: "fragment"; readonly fragment: "#" | "#part" }
   | { readonly kind: "gone" | "deliver" | "leave" | "work" | "refresh" | "sign" };
 
 interface Kept {
   readonly page: string;
   readonly began: string | null;
+  readonly link: string | null;
   readonly share: boolean;
 }
 
@@ -43,11 +50,14 @@ interface World {
   readonly late: ReadonlyArray<Readonly<{ visit: number; moves: number }>>;
 }
 
-const LIBRARY: Kept = { page: "/", began: null, share: false };
+const LIBRARY: Kept = { page: "/", began: null, link: null, share: false };
 
 const isItem = (page: string): boolean => page.startsWith("/items/");
 
 const keptIn = ({ kept, at }: World): Kept => kept[at] ?? LIBRARY;
+
+const openerOf = ({ page, began, link }: Kept) =>
+  isItem(page) && link !== null ? { page: began, link } : null;
 
 const beganOf = (world: World): Kept => ({ ...LIBRARY, page: keptIn(world).began ?? "/" });
 
@@ -58,24 +68,53 @@ const replacing = (world: World, next: Kept): World => ({
   kept: world.kept.with(world.at, next),
 });
 
-const pushing = (world: World, tab: Tab, next: Kept): World =>
-  next.page === keptIn(world).page
-    ? { ...world, tab }
-    : {
-        ...moved(world, tab),
-        kept: [...world.kept.slice(0, world.at + 1), next],
-        at: world.at + 1,
-      };
+const adding = (world: World, next: Kept): World => ({
+  ...world,
+  kept: [...world.kept.slice(0, world.at + 1), next],
+  at: world.at + 1,
+});
 
-function opening(world: World, page: string): World {
-  const now = keptIn(world);
-  const from = isItem(now.page) ? now.began : now.page;
+const drawing = (world: World): World => ({ ...world, tab: drawn(world.tab) });
 
-  return pushing(world, open(world.tab, page), {
-    page,
-    began: isItem(page) ? from : null,
-    share: false,
-  });
+function pressing(world: World, page: string, { page: screen, began, link }: Kept): Kept {
+  if (!isItem(page)) return { ...LIBRARY, page };
+
+  return isItem(screen)
+    ? { page, began, link, share: false }
+    : { page, began: screen, link: page, share: false };
+}
+
+function pressed(world: World, page: string, screen = keptIn(world)): World {
+  return adding(
+    moved(world, send(world.tab, { kind: "open", to: page })),
+    pressing(world, page, screen),
+  );
+}
+
+const opening = (world: World, page: string): World =>
+  page === keptIn(world).page ? world : pressed(world, page);
+
+function moving(world: World, move: Move): World {
+  if (move.kind === "open") return opening(world, move.page);
+
+  return canTravel(world.tab, move.by)
+    ? { ...moved(world, travel(world.tab, move.by)), at: world.at + move.by }
+    : world;
+}
+
+function rushing(world: World, first: Move, page: string): World {
+  const undrawn = moving(world, first);
+
+  if (undrawn === world) return undrawn;
+
+  if (first.kind === "travel") return pressed(undrawn, page, keptIn(world));
+
+  return isItem(first.page) && page !== first.page
+    ? replacing(
+        moved(undrawn, send(undrawn.tab, { kind: "open", to: page })),
+        pressing(world, page, keptIn(world)),
+      )
+    : opening(undrawn, page);
 }
 
 function answering(world: World, kind: "gone" | "deliver"): World {
@@ -83,7 +122,7 @@ function answering(world: World, kind: "gone" | "deliver"): World {
 
   if (work === undefined) return world;
 
-  const tab = drawn(send(world.tab, { kind, visit: work.visit }));
+  const tab = send(world.tab, { kind, visit: work.visit });
   const settledWorld = { ...world, tab, late };
 
   if (work.moves !== world.moves) return settledWorld;
@@ -95,50 +134,77 @@ function answering(world: World, kind: "gone" | "deliver"): World {
     : settledWorld;
 }
 
+function refreshing(world: World): World {
+  return {
+    ...moved(world, refreshed(world.tab)),
+    kept: world.kept.map((each) => ({ ...each, link: null })),
+    late: [],
+  };
+}
+
 function after(world: World, step: Step): World {
   const { tab } = world;
-  const reading = isItem(keptIn(world).page);
+  const now = keptIn(world);
+  const reading = isItem(now.page);
 
   switch (step.kind) {
     case "open":
-      return opening(world, step.page);
+    case "travel":
+      return moving(world, step);
+    case "rush":
+      return rushing(world, step.first, step.page);
     case "step":
       return reading
         ? moved(
-            replacing(world, { ...keptIn(world), page: step.page }),
-            drawn(send(tab, { kind: "step", to: step.page })),
+            replacing(world, { ...now, page: step.page }),
+            send(tab, { kind: "step", to: step.page }),
           )
         : world;
-    case "travel":
-      return canTravel(tab, step.by)
-        ? { ...moved(world, drawn(travel(tab, step.by))), at: world.at + step.by }
-        : world;
     case "leave":
-      return reading ? pushing(world, leave(tab), beganOf(world)) : world;
+      return reading ? adding(moved(world, send(tab, { kind: "leave" })), beganOf(world)) : world;
     case "work":
       return { ...world, late: [...world.late, { visit: tab.state.visit, moves: world.moves }] };
     case "gone":
     case "deliver":
       return answering(world, step.kind);
     case "refresh":
-      return { ...moved(world, drawn(refreshed(tab))), late: [] };
+      return refreshing(world);
     case "sign":
-      return moved(world, drawn(send(tab, { kind: "renew" })));
+      return moved(world, send(tab, { kind: "renew" }));
+    case "fragment":
+      return adding({ ...world, tab: followFragment(tab, step.fragment) }, now);
     default:
       return step satisfies never;
   }
 }
 
-const itemsFrom = (min: number, kind: "open" | "step") =>
-  integer({ min, max: min + 4 }).map((id): Step => ({ kind, page: `/items/${String(id)}` }));
+const itemsFrom = (min: number) =>
+  integer({ min, max: min + 4 }).map((id) => `/items/${String(id)}`);
 
 const page = constantFrom("/", "/?topic=a", "/highlights?q=red", "/topics/a", "/log");
 
+const opened = oneof({ weight: 4, arbitrary: itemsFrom(1) }, { weight: 3, arbitrary: page }).map(
+  (to): Move => ({ kind: "open", page: to }),
+);
+
+const travelled = constantFrom(-2, -1, 1).map((by): Move => ({ kind: "travel", by }));
+
 const step = oneof(
-  { weight: 4, arbitrary: itemsFrom(1, "open") },
-  { weight: 3, arbitrary: page.map((to): Step => ({ kind: "open", page: to })) },
-  { weight: 1, arbitrary: itemsFrom(6, "step") },
-  { weight: 3, arbitrary: constantFrom(-2, -1, 1).map((by): Step => ({ kind: "travel", by })) },
+  { weight: 7, arbitrary: opened },
+  { weight: 1, arbitrary: itemsFrom(6).map((to): Step => ({ kind: "step", page: to })) },
+  { weight: 3, arbitrary: travelled },
+  {
+    weight: 3,
+    arbitrary: tuple(oneof(opened, travelled), itemsFrom(1)).map(([first, to]): Step => ({
+      kind: "rush",
+      first,
+      page: to,
+    })),
+  },
+  {
+    weight: 2,
+    arbitrary: constantFrom("#", "#part").map((fragment): Step => ({ kind: "fragment", fragment })),
+  },
   {
     weight: 8,
     arbitrary: constantFrom("leave", "leave", "work", "work", "gone", "deliver").map(
@@ -163,9 +229,9 @@ describe("generated histories keep every entry at the page the owner put there",
         constantFrom(true, false),
         array(step, { maxLength: 60 }),
         (first, share, steps) => {
-          const kept: Kept = { page: first, began: null, share };
+          const kept: Kept = { ...LIBRARY, page: first, share };
           let world: World = {
-            tab: drawn(openTab(addressOf(kept))),
+            tab: openTab(addressOf(kept)),
             kept: [kept],
             at: 0,
             moves: 0,
@@ -173,7 +239,9 @@ describe("generated histories keep every entry at the page the owner put there",
           };
 
           for (const next of steps) {
-            world = after(world, next);
+            const before = keptIn(world);
+
+            world = drawing(after(world, next));
 
             assert.equal(world.tab.at, world.at);
             assert.deepEqual(addressesOf(world.tab), world.kept.map(addressOf));
@@ -182,6 +250,13 @@ describe("generated histories keep every entry at the page the owner put there",
               world.kept.map(({ began }) => began),
             );
             assert.equal(world.tab.state.address, addressOf(keptIn(world)));
+            assert.equal(world.tab.state.back, keptIn(world).began);
+
+            if (isItem(keptIn(world).page)) {
+              assert.deepEqual(world.tab.state.opener, openerOf(keptIn(world)));
+            } else if (next.kind === "leave" && isItem(before.page)) {
+              assert.deepEqual(world.tab.state.opener, openerOf(before));
+            }
           }
         },
       ),

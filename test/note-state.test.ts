@@ -39,7 +39,11 @@ describe("a Note save that runs", () => {
   });
 
   it("shows the sent text and stays running in an editor that opens again", () => {
-    const opened = noteStart(A, { body: "B", revision: 1 }, { ...SENT, running: true });
+    const opened = noteStart(
+      A,
+      { body: "B", revision: 1 },
+      { ...SENT, answer: Promise.resolve(null) },
+    );
 
     assert.deepEqual(shown(opened), {
       draft: "B",
@@ -78,7 +82,7 @@ describe("a Note save that was never answered", () => {
 
   it("proves nothing by a read at its revision, also in an editor that opens again", () => {
     const again = after(failed, typed("A"));
-    const opened = noteStart(A, { body: "A", revision: 1 }, { ...SENT, running: false });
+    const opened = noteStart(A, { body: "A", revision: 1 }, { ...SENT, answer: null });
 
     assert.equal(after(again, read(noteAt("A", 1))), again);
     assert.deepEqual(shown(opened), shown(again));
@@ -88,11 +92,7 @@ describe("a Note save that was never answered", () => {
   it("asks when a read above its revision differs, and is clean when the read is the same", () => {
     const again = after(failed, typed("A"));
     const asked = after(again, read(noteAt("B", 2)));
-    const opened = noteStart(
-      noteAt("B", 2),
-      { body: "A", revision: 1 },
-      { ...SENT, running: false },
-    );
+    const opened = noteStart(noteAt("B", 2), { body: "A", revision: 1 }, { ...SENT, answer: null });
 
     for (const state of [asked, opened]) {
       assert.deepEqual(shown(state), { draft: "A", attempt: "idle", newer: "B", dirty: true });
@@ -109,7 +109,7 @@ describe("a Note save that was never answered", () => {
     });
     assert.equal(stored.unanswered, null);
     assert.equal(
-      noteFlags(noteStart(noteAt("B", 2), { body: "B", revision: 1 }, { ...SENT, running: false }))
+      noteFlags(noteStart(noteAt("B", 2), { body: "B", revision: 1 }, { ...SENT, answer: null }))
         .dirty,
       false,
     );
@@ -134,6 +134,29 @@ describe("a Note save that was never answered", () => {
     assert.equal(sendRevision(lost), 4);
     assert.equal(after(lost, read(noteAt("C", 4))), lost);
     assert.equal(after(lost, read(noteAt("B", 5))).newer, null);
+  });
+
+  it("withdraws the version it was to replace, until the Instance says what it holds", () => {
+    const lost = after(
+      saving,
+      { kind: "answer", answer: { kind: "newer", note: noteAt("C", 2) }, sent: SENT },
+      { kind: "send" },
+      { kind: "answer", answer: null, sent: { body: "B", revision: 2 } },
+    );
+
+    assert.deepEqual(shown(lost), {
+      draft: "B",
+      attempt: "failed",
+      newer: undefined,
+      dirty: true,
+    });
+    assert.equal(after(lost, { kind: "take-newer" }), lost);
+    assert.equal(noteFlags(lost).canSave, true);
+    assert.equal(sendRevision(lost), 2);
+
+    const stored = noteAt("B", 3);
+
+    assert.deepEqual(after(lost, read(stored)), noteStart(stored, null, null));
   });
 
   it("stays unanswered while a restore refuses the next save", () => {
