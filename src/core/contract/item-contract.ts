@@ -19,6 +19,22 @@ export const ITEM_SORTS = ["saved-newest", "saved-oldest", "posted-newest"] as c
 
 export const DEFAULT_SORT: ItemSort = "saved-newest";
 
+export const READING_STATES = ["unread", "started", "read"] as const;
+
+export type ReadingState = (typeof READING_STATES)[number];
+
+export const ITEM_VIEWS = ["to-read", "started", "all"] as const;
+
+export type ItemView = (typeof ITEM_VIEWS)[number];
+
+export const DEFAULT_VIEW: ItemView = "all";
+
+export const VIEW_STATES: Readonly<Record<ItemView, ReadonlyArray<ReadingState>>> = {
+  "to-read": ["unread", "started"],
+  started: ["started"],
+  all: READING_STATES,
+};
+
 export const SEARCH_MAX = 200;
 
 const ITEM_STATUSES = ["processing", "ready", "failed"] as const;

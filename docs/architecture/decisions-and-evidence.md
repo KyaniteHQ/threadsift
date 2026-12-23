@@ -498,6 +498,24 @@ At 100,000 Highlights the two indexes add 0.9 % to the database file, and 1,000 
 - **The price is a lost measurement.** A finished Digest, a Highlight or a Note raises the revision too, so a percent that was on its way is refused. The next scroll measures again.
 - **Two marks can stop a pass of the Daily check.** The withdrawal of a part of an X Item checks the revision, reads again after a refusal and tries once more. A second mark in that moment ends the pass, and the Item and the work after it wait for the next step of the same run. The run counts each removal in the batch that makes it, so the next step counts nothing twice. If the download of the results expires before that step, the run fails and the next Daily check does the work.
 
+### Views
+
+- **One table maps each View to the reading states it shows** (`VIEW_STATES`). The Instance filters by it. A browser that decides whether a row still belongs to its View takes the rule from it too, so the two cannot disagree.
+- **`view` defaults to `all` in the API, so an agent, the Threadsift bot and an MCP client that send none see the whole library.** `counts.total` stays the whole library in every View. The other counts follow the View.
+- **A View has no index.** A page walks the Sort order's index and stops when it is full. The worst case is a library whose Items of the View are the last in the order. Measured on 2026-12-23 on the container target's SQLite (Node 26.15.0) with a script that the repository does not keep: 100,000 Items with a title and a short text, the median of 7 calls of `listItems`.
+
+| Library | View | First page with counts | A page from the middle | Search with counts |
+|---|---|---|---|---|
+| 9 of 10 Items Read | To read | 37.3 ms | 6.0 ms | 276.2 ms |
+| | Started | 24.2 ms | 6.1 ms | 282.4 ms |
+| | All | 38.7 ms | 6.7 ms | 305.5 ms |
+| All Items Read except the 10 oldest | To read | 43.1 ms | 16.8 ms | 284.5 ms |
+| | Started | 40.3 ms | 15.9 ms | 277.8 ms |
+| | All | 37.0 ms | 5.5 ms | 294.5 ms |
+| No Item Read or Started | To read | 59.8 ms | 5.5 ms | 296.7 ms |
+| | Started | 69.5 ms | 23.6 ms | 280.7 ms |
+| | All | 37.7 ms | 5.3 ms | 298.1 ms |
+
 ## Resurfacing
 
 - **The pick is a column of `items`, `resurfaced_on`: the start of the UTC day on which the Item was picked, in milliseconds.** A pick has to survive a reload, a second browser and a retry, and the next days read it back as "shown yesterday". A table of picks would hold the same two facts plus a join, a registry entry and an Export file. The column keeps only an Item's latest pick, so "shown longest ago" is exact and the history is not kept.

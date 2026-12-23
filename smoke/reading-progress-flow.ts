@@ -2,6 +2,7 @@ import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import { z } from "zod";
 
+import { ItemPageResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { READING_PROGRESS_MAX } from "../src/core/contract/reading-progress.ts";
 import { itemDetail, itemStatus, markedItem, runOnDatabase, savedItem } from "./saved-item.ts";
 
@@ -204,13 +205,21 @@ async function checkMarks(page: Page, id: number): Promise<void> {
     return { readToEnd, readingProgress };
   };
 
+  const toRead = async () => {
+    const read = await page.request.get("/api/items?view=to-read");
+
+    return ItemPageResponseSchema.parse(await read.json()).items.some((item) => item.id === id);
+  };
+
   await page.goto("/");
   await expectLine(rowOf(page, id), READING_PROGRESS_MAX);
+  expect(await toRead(), "To read holds a Read Item").toBe(false);
   expect(await mark(false, revision), "a mark as unread").toBe(200);
   expect(await stored(), "the Item marked as unread").toEqual({
     readToEnd: false,
     readingProgress: null,
   });
+  expect(await toRead(), "To read holds the Item marked as unread").toBe(true);
   await page.reload();
   await expectNoLine(rowOf(page, id));
   expect(await mark(true, revision), "a mark made before the last one").toBe(409);
