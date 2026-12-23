@@ -22,7 +22,7 @@ import {
   newestUnspentLogCode,
   spentResetCodeIn,
 } from "../core/owner.ts";
-import { endAllSessions, endSession } from "../core/sessions.ts";
+import { endAllSessions, endSession, signInOf } from "../core/sessions.ts";
 import {
   changeBudget,
   createToken,
@@ -53,19 +53,21 @@ function issuedKey(c: Context, { ownerKey }: IssuedKey) {
   return c.json({ ownerKey }, 200);
 }
 
-async function signedInSession(ports: Ports) {
+async function signedInSession(ports: Ports, sessionId: string) {
   const [session, spentIn] = await Promise.all([
     librarySession(ports.db, "signed-in"),
     spentResetCodeIn(ports),
   ]);
 
-  return { ...session, spentResetCodeIn: spentIn };
+  return { ...session, spentResetCodeIn: spentIn, signIn: signInOf(ports.crypto, sessionId) };
 }
 
 async function sessionState(c: Context, ports: Ports, recovery: LogRecovery | null) {
-  if (sessionIdOf(c) === undefined) return anonymousState(ports, recovery);
+  const sessionId = sessionIdOf(c);
 
-  const signedIn = startedAhead(signedInSession(ports));
+  if (sessionId === undefined) return anonymousState(ports, recovery);
+
+  const signedIn = startedAhead(signedInSession(ports, sessionId));
 
   return (await ownerHasSession(c, ports)) ? signedIn : anonymousState(ports, recovery);
 }

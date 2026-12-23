@@ -137,12 +137,22 @@ export function guardedWrites<Writes extends ReadonlyArray<BatchItem<"sqlite">>>
   return [insertGuard(db, condition), ...writes, db.delete(guards)] as const;
 }
 
+export async function guardedResults(
+  db: Database,
+  condition: Readonly<SQLWrapper>,
+  writes: ReadonlyArray<BatchItem<"sqlite">>,
+): Promise<ReadonlyArray<unknown> | null> {
+  const results = await unlessRefused(() => db.batch(guardedWrites(db, condition, writes)));
+
+  return results === null ? null : results.slice(1, -1);
+}
+
 export async function guardedBatch(
   db: Database,
   condition: Readonly<SQLWrapper>,
   writes: ReadonlyArray<BatchItem<"sqlite">>,
 ): Promise<boolean> {
-  return (await unlessRefused(() => db.batch(guardedWrites(db, condition, writes)))) !== null;
+  return (await guardedResults(db, condition, writes)) !== null;
 }
 
 export function guardedWrite<Write extends BatchItem<"sqlite">>(

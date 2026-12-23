@@ -59,7 +59,9 @@ function textWrites(
   return [
     ...(keptAt === null ? [] : [digestCarried(db, owner, keptAt)]),
     ...digest,
-    ...itemTextReplaced(db, where),
+    ...(compared.at !== null && compared.held
+      ? itemTextReplaced(db, where, "other-text")
+      : STALE.itemChanged(db, where)),
   ];
 }
 

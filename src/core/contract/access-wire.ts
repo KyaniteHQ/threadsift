@@ -27,6 +27,7 @@ export const SessionStateSchema = z.discriminatedUnion("state", [
   LibrarySessionSchema.extend({
     state: z.literal("signed-in"),
     spentResetCodeIn: z.enum(CONFIG_HOMES).nullable(),
+    signIn: z.string().optional(),
   }),
 ]);
 

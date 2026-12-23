@@ -10,8 +10,9 @@ import { holdsNoRow } from "../../../core/kernel/guards.ts";
 import { closeItemJobs } from "../../../core/kernel/job-close.ts";
 import { openingItemJob } from "../../../core/kernel/job-rows.ts";
 import type { AliasedItem } from "../../../core/kernel/link-naming.ts";
-import { itemAliases, items } from "../../../core/kernel/schema.ts";
+import { itemAliases, itemRevisions, items } from "../../../core/kernel/schema.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
+import { revisionRaised } from "../../item/core/revision-write.ts";
 
 const holder = alias(items, "holder");
 const rival = alias(itemAliases, "rival");
@@ -147,6 +148,24 @@ export function promotionMovingFirstRead(
     }),
     promoting,
   ] as const;
+}
+
+export function aliasRaised(
+  db: Database,
+  { shortLink, stale }: Readonly<ShortLinkAlias>,
+  address: string,
+  { normalizedUrl }: Readonly<Link>,
+) {
+  const named = db
+    .select({ id: items.id })
+    .from(items)
+    .where(eq(items.normalizedUrl, normalizedUrl));
+  const rewritten = sql`${isObserved(itemAliases, stale)} and (${itemAliases.address}, ${itemAliases.itemId}) is not (${address}, ${itemRevisions.itemId})`;
+
+  return revisionRaised(
+    db,
+    sql`${itemRevisions.itemId} = (${named}) and ${holdsNoRow(db, itemAliases, sql`${itemAliases.normalizedUrl} = ${shortLink} and not (${rewritten})`)}`,
+  );
 }
 
 export function recordAlias(

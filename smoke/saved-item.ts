@@ -12,6 +12,7 @@ import {
   ItemResponseSchema,
   SavedItemResponseSchema,
 } from "../src/core/contract/item-route-wire.ts";
+import type { ReadMarkRequest } from "../src/core/contract/reading-progress.ts";
 import type { SaveItemInput } from "../src/core/contract/save-wire.ts";
 import { libraryHeader } from "./library-header.ts";
 
@@ -46,7 +47,7 @@ async function idsOfUrls(request: APIRequestContext, urls: ReadonlySet<string>) 
   return found;
 }
 
-async function writeHeaders(request: APIRequestContext) {
+export async function writeHeaders(request: APIRequestContext) {
   return {
     origin: new URL(test.info().project.use.baseURL ?? "").origin,
     ...(await libraryHeader(request)),
@@ -93,6 +94,17 @@ export async function savedItem(
   expect(saved.status(), `the Paste of ${input.url}`).toBe(201);
 
   return ownItem(request, SavedItemResponseSchema.parse(await saved.json()).item.id);
+}
+
+export async function markedItem(
+  request: APIRequestContext,
+  id: number,
+  mark: Readonly<ReadMarkRequest>,
+) {
+  return request.put(`/api/items/${String(id)}/read`, {
+    data: mark,
+    headers: await writeHeaders(request),
+  });
 }
 
 async function readItem<Read>(

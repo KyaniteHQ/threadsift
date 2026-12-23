@@ -13,6 +13,7 @@ const SESSION_BYTES = 32;
 const SESSION_DAYS = 30;
 const SESSION_MS = SESSION_DAYS * DAY_MS;
 const SESSION_MAX_AGE_SECONDS = SESSION_MS / 1000;
+const SIGN_IN_PREFIX = "sign-in:";
 
 export interface StartedSession {
   readonly id: string;
@@ -48,6 +49,10 @@ export function sessionWrites(db: Database, session: Readonly<PreparedSession>) 
 
 export function replaceSessionWrites(db: Database, session: Readonly<PreparedSession>) {
   return [endAllSessions(db), insertSession(db, session)] as const;
+}
+
+export function signInOf(crypto: Crypto, id: string): string {
+  return digestOf(crypto, `${SIGN_IN_PREFIX}${id}`);
 }
 
 export function sessionIsLive(

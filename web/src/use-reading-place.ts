@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo } from "react";
 import type { RefObject } from "react";
 
 import type { ItemDetail } from "../../src/core/contract/item-detail-wire.ts";
+import type { Item } from "../../src/core/contract/item-wire.ts";
 import { READING_PROGRESS_MAX } from "../../src/core/contract/reading-progress.ts";
 import type { ReadingProgress } from "../../src/core/contract/reading-progress.ts";
 import { READ_DEADLINE_MS } from "./calls.ts";
@@ -161,8 +162,8 @@ function progressSink(
   const via =
     (act: "keep" | "flush"): Measured =>
     (percent) => {
-      const { progress, database } = measured.current;
-      const request = { percent, database, revision };
+      const { progress, database, itemRevision } = measured.current;
+      const request = { percent, database, revision, itemRevision };
       const finished = reachedAt === database;
 
       progress[act](itemId, finished ? { ...request, readToEnd: true } : request);
@@ -192,11 +193,12 @@ function holdsText({
 interface Measuring {
   readonly progress: ProgressSender;
   readonly database: string;
+  readonly itemRevision: number;
 }
 
 export function useReadingPlace(
   slot: RefObject<HTMLElement | null>,
-  itemId: number,
+  { id: itemId, revision: listed }: Readonly<Pick<Item, "id" | "revision">>,
   shown: Readonly<DetailState>,
   progress: ProgressSender,
 ): void {
@@ -204,7 +206,8 @@ export function useReadingPlace(
   const database = useLoadedDatabase();
   const revision = shown.status === "ready" ? shown.detail.highlights.revisions.post : null;
   const readable = shown.status === "ready" && holdsText(shown.detail);
-  const measured = useLatest<Measuring>({ progress, database });
+  const itemRevision = shown.status === "ready" ? Math.max(listed, shown.detail.revision) : listed;
+  const measured = useLatest<Measuring>({ progress, database, itemRevision });
   const sink = useMemo(
     () => (revision === null ? null : progressSink(itemId, revision, measured)),
     [itemId, revision, measured],

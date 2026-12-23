@@ -13,6 +13,7 @@ import { writeQueued } from "../../item/core/item-rows.ts";
 import type { Existing, Paste, Saved } from "../../item/core/item-rows.ts";
 import { itemRead } from "../../item/core/item-selection.ts";
 import {
+  aliasRaised,
   holdsAlias,
   holdsNoRival,
   holdsNoUnresolvedItem,
@@ -48,7 +49,7 @@ export interface ShortLinkPaste {
 
 const MOVED_READ = 5;
 
-const PROMOTED_ITEM = 8;
+const PROMOTED_ITEM = 9;
 
 const KEPT_ITEM = 0;
 
@@ -60,6 +61,7 @@ async function promotedAndKept(ports: Ports, resolved: Readonly<Resolved>): Prom
     db,
     [
       ...promotionMovingFirstRead(db, resolved, link, { address: paste.address, now: Date.now() }),
+      aliasRaised(db, resolved, paste.address, link),
       recordAlias(db, resolved, paste.address, link),
       itemRead(db, eq(items.normalizedUrl, link.normalizedUrl)),
     ] as const,

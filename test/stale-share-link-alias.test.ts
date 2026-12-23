@@ -3,7 +3,9 @@ import { after, before, describe, it } from "node:test";
 
 import { aliasAnswers, parseLink } from "../src/core/contract/links.ts";
 import { DAY_MS } from "../src/core/contract/time-units.ts";
+import { keptByRevision, raisedBy, storedLink } from "./guarded-delete-fixtures.ts";
 import { Instance } from "./instance.ts";
+import { TARGETS, storedReading } from "./reading-fixtures.ts";
 import {
   FAILED,
   aliasOf,
@@ -247,3 +249,33 @@ describe("a short link whose alias ends at a Reddit share link is resolved again
     assert.equal(aliasAnswers(ending.address), false);
   });
 });
+
+for (const target of TARGETS) {
+  it(`${target.name} raises the revision of the Item a stale alias names after a keeping Paste changed or moved it, and of no other Item`, async (t) => {
+    const { instance } = await target(t);
+    const { db } = instance.core;
+    const short = "https://t.co/changesandmoves";
+    const share = "https://www.reddit.com/r/library/s/changesandmoves";
+    const post = redditPost("changesalias");
+    const other = redditPost("movesalias");
+    const [first, second] = [await storedLink(db, post), await storedLink(db, other)];
+    const keeps = (address: string) => repasted(instance, short, resolvedTo(address), "keep");
+    const endsAtShare = () => firstResolved(instance, short, post, share, "keep");
+
+    assert.equal(await raisedBy(instance, first, endsAtShare), 1, "a new alias");
+    assert.equal((await aliasOf(instance, short))?.address, share);
+    await keptByRevision(instance, first, "a changed address", async () => {
+      assert.equal(await raisedBy(instance, first, () => keeps(post)), 1);
+    });
+    assert.equal((await aliasOf(instance, short))?.address, post);
+    assert.equal(await raisedBy(instance, first, () => keeps(post)), 0, "the same alias again");
+
+    const { revision } = await storedReading(db, first);
+
+    await keptByRevision(instance, second, "a moved alias", async () => {
+      assert.equal(await raisedBy(instance, second, () => keeps(other)), 1);
+    });
+    assert.equal((await aliasOf(instance, short))?.id, second);
+    assert.equal((await storedReading(db, first)).revision, revision, "the Item it left");
+  });
+}

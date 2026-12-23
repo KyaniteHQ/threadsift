@@ -1,11 +1,16 @@
-import { and, asc, count, desc, eq, isNotNull, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { BatchItem, BatchResponse } from "drizzle-orm/batch";
 
 import { catalogKey } from "../../../core/contract/catalog-key.ts";
 import type { CountedName, FilterCounts } from "../../../core/contract/filter-counts-contract.ts";
-import { SOURCES } from "../../../core/contract/item-contract.ts";
-import type { Source } from "../../../core/contract/item-contract.ts";
+import {
+  DEFAULT_VIEW,
+  READING_STATES,
+  SOURCES,
+  VIEW_STATES,
+} from "../../../core/contract/item-contract.ts";
+import type { ItemView, ReadingState, Source } from "../../../core/contract/item-contract.ts";
 import { SearchIndexing } from "../../../core/contract/search-indexing.ts";
 import { searchTerms } from "../../../core/contract/search-terms.ts";
 import { TAG_USES, TOPIC_USES } from "../../../core/kernel/catalog-uses.ts";
@@ -13,11 +18,12 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { namedItem, namingOf } from "../../../core/kernel/link-naming.ts";
 import type { Naming } from "../../../core/kernel/link-naming.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
-import { itemTags, items, tags, topics } from "../../../core/kernel/schema.ts";
+import { IS_READ, itemTags, items, tags, topics } from "../../../core/kernel/schema.ts";
 import { matching, pendingRead } from "./search.ts";
 
 export interface ItemFilters {
   readonly terms: ReadonlyArray<string>;
+  readonly view: ItemView;
   readonly source: Source | undefined;
   readonly topic: string | undefined;
   readonly tag: string | undefined;
@@ -28,11 +34,14 @@ export type ItemScope = Omit<ItemFilters, "terms"> & { readonly match: SQL | und
 
 interface TypedFilters {
   readonly q?: string | undefined;
+  readonly view?: ItemView | undefined;
   readonly source?: Source | undefined;
   readonly topic?: string | undefined;
   readonly tag?: string | undefined;
   readonly url?: string | undefined;
 }
+
+const READING_STATE = sql<ReadingState>`case when ${IS_READ} then 'read' when ${items.readingProgress} is null then 'unread' else 'started' end`;
 
 type Facet = "source" | "topic" | "tag";
 
@@ -48,6 +57,7 @@ export async function itemFilters(
 ): Promise<ItemFilters> {
   return {
     terms: searchTerms(typed.q ?? ""),
+    view: typed.view ?? DEFAULT_VIEW,
     source: typed.source,
     topic: keyOf(typed.topic),
     tag: keyOf(typed.tag),
@@ -94,6 +104,12 @@ function facetConditions(filters: Readonly<ItemScope>): Readonly<Record<Facet, S
   };
 }
 
+export function shownIn(view: ItemView): SQL | undefined {
+  const states = VIEW_STATES[view];
+
+  return states.length === READING_STATES.length ? undefined : inArray(READING_STATE, states);
+}
+
 export function itemConditions(filters: Readonly<ItemScope>, skipping?: Facet): SQL | undefined {
   const chosen = Object.entries(facetConditions(filters))
     .filter(([facet]) => facet !== skipping)
@@ -101,6 +117,7 @@ export function itemConditions(filters: Readonly<ItemScope>, skipping?: Facet): 
 
   return and(
     filters.match,
+    shownIn(filters.view),
     filters.link === undefined ? undefined : namedItem(filters.link),
     ...chosen,
   );
