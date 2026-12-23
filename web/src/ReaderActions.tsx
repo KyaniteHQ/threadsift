@@ -9,8 +9,7 @@ import type { SideForm } from "./side-column.ts";
 import type { PanelState } from "./use-panel.ts";
 import type { ReaderControls } from "./use-reader-controls.ts";
 import type { Look } from "./use-root.ts";
-import { useTooltipGroup } from "./use-tooltip-group.ts";
-import type { Tip } from "./use-tooltip-group.ts";
+import { useTooltip } from "./use-tooltip.ts";
 
 const STEP_BUTTONS = [
   { direction: "previous", name: PREVIOUS_ITEM, icon: "left" },
@@ -41,17 +40,20 @@ function StepButton({
   );
 }
 
-function OriginalLink({ item, tip }: Readonly<{ item: Item; tip: Tip }>) {
+function OriginalLink({ item }: Readonly<{ item: Item }>) {
+  const label = OPEN_LABELS[item.source];
+  const tip = useTooltip(label);
+
   return (
     <a
       className="btn btn-plain rd-act"
-      aria-label={OPEN_LABELS[item.source]}
+      aria-label={label}
       {...tip}
       href={item.originalUrl}
       target="_blank"
       rel="noopener noreferrer"
     >
-      <span className="rd-act-l">{OPEN_LABELS[item.source]}</span>
+      <span className="rd-act-l">{label}</span>
       <Icon name="external" className="ic" />
     </a>
   );
@@ -72,7 +74,6 @@ export function ReaderActions({
 }>) {
   const { commentCount } = item;
   const counts = commentCount === null || commentCount.shown === 0 ? null : commentCount;
-  const { actionTipFor } = useTooltipGroup();
 
   return (
     <div className="rd-actions">
@@ -83,7 +84,7 @@ export function ReaderActions({
       )}
       {counts === null || side.commentsListed ? null : <CommentsButton counts={counts} />}
       <LookPanel look={look} panel={panel} />
-      <OriginalLink item={item} tip={actionTipFor("open", OPEN_LABELS[item.source])} />
+      <OriginalLink item={item} />
       <ReaderMore item={item} counts={counts} remove={remove} />
     </div>
   );

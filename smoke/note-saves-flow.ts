@@ -5,7 +5,7 @@ import { NOTE_CHANGED, NOTE_FAILED, NOTE_KEEP_MINE, NOTE_SAVE } from "../web/src
 import { backControl, rowOf } from "./address-items.ts";
 import { libraryHeader } from "./library-header.ts";
 import { noteField } from "./reader-side-items.ts";
-import { itemDetail } from "./saved-item.ts";
+import { itemDetail, storeNote } from "./saved-item.ts";
 
 const A = "The first text of the Note.";
 
@@ -21,16 +21,6 @@ const noteOf = (id: number) => (url: URL) => url.pathname === `/api/items/${Stri
 export const storedNote = async (page: Page, id: number): Promise<string | null> =>
   (await itemDetail(page.request, id)).note.body;
 
-export async function storeNote(page: Page, id: number, body: string): Promise<void> {
-  const { note } = await itemDetail(page.request, id);
-  const stored = await page.request.put(`/api/items/${String(id)}/note`, {
-    data: { body, revision: note.revision },
-    headers: await libraryHeader(page.request),
-  });
-
-  expect(stored.status(), "a Note stored from another device").toBe(200);
-}
-
 export async function openedFromItsRow(page: Page, id: number): Promise<void> {
   await rowOf(page, id).getByRole("link").first().click();
   await expect(noteField(page)).toBeVisible();
@@ -42,7 +32,7 @@ export async function reopened(page: Page, id: number): Promise<void> {
 }
 
 async function startWith(page: Page, id: number, body: string): Promise<void> {
-  await storeNote(page, id, body);
+  await storeNote(page.request, id, body);
   await page.goto("/");
   await openedFromItsRow(page, id);
   await expect(noteField(page)).toHaveValue(body);
@@ -143,7 +133,7 @@ async function lateSave(page: Page, id: number): Promise<void> {
 
 async function lateKeepMine(page: Page, id: number): Promise<void> {
   await startWith(page, id, A);
-  await storeNote(page, id, ELSEWHERE);
+  await storeNote(page.request, id, ELSEWHERE);
   await noteField(page).fill(B);
   await saveButton(page).click();
   await expectAsked(page, ELSEWHERE);

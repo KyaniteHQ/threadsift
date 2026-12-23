@@ -179,7 +179,7 @@ export const LOOK_SAMPLE_TITLE = "How old documents stay readable";
 export const LOOK_SAMPLE_TEXT =
   "A plain text file still opens 20 years later without the program that wrote it.";
 export const RESET_NOTE =
-  "Other signed-in browsers get the defaults on their next load. Theme, Layout and Sort order stay the same.";
+  "Other signed-in browsers get the defaults on their next load. Theme and Sort order stay the same.";
 
 export const MATCH_SYSTEM_NOTES = {
   dark: "Using Dark now",

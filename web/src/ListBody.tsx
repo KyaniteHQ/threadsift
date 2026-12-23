@@ -1,7 +1,6 @@
 import { memo, useEffect, useRef } from "react";
 import type { ReactNode, RefObject } from "react";
 
-import type { Settings } from "../../design/system/settings-table.ts";
 import type { ItemSort } from "../../src/core/contract/item-contract.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { useVisitor } from "./database-context.ts";
@@ -105,7 +104,6 @@ export function ListHead({
 }
 
 interface RowProps {
-  readonly layout: Settings["layout"];
   readonly cardImages: boolean;
   readonly openId: number | null;
   readonly attention: Attention;
@@ -134,7 +132,6 @@ function ListedRow({
       sort={sort}
       now={loadedAt}
       cardImages={shared.cardImages}
-      layout={shared.layout}
       eager={eager}
       isOpen={item.id === shared.openId}
       attention={item.id === shared.attention?.id ? shared.attention : null}
@@ -144,13 +141,7 @@ function ListedRow({
     />
   );
 
-  return item.id === shared.readerCard ? (
-    <SharedItem id={item.id} grid={shared.layout === "grid"}>
-      {row}
-    </SharedItem>
-  ) : (
-    row
-  );
+  return item.id === shared.readerCard ? <SharedItem id={item.id}>{row}</SharedItem> : row;
 }
 
 function ItemList({

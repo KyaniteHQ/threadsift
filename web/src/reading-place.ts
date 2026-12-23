@@ -12,6 +12,7 @@ import { SIDE_COLUMN_BESIDE } from "./side-column.ts";
 import { changeStorage, readStorage } from "./storage-change.ts";
 
 const STORAGE_KEY = "threadsift:reading-places";
+export const FOLDED = ".cm-fold.folded";
 const ANCHORS = ".rd-head, .rd-agent, .rd-note, .rel-entry, .md > *";
 const BAR_FALLBACK_HEIGHT = 56;
 const PASSAGE_LENGTH = 80;
@@ -95,7 +96,7 @@ function topOf(slot: HTMLElement): number {
 }
 
 function shownBottom(block: Element, box: Readonly<DOMRectReadOnly>): number | null {
-  const foldBottom = block.closest(".cm-fold.folded")?.getBoundingClientRect().bottom;
+  const foldBottom = block.closest(FOLDED)?.getBoundingClientRect().bottom;
 
   if (foldBottom === undefined) return box.bottom;
 
@@ -173,7 +174,7 @@ export function scrollToAnchor(slot: HTMLElement, anchor: Readonly<Anchor>): boo
 
   const box = block.getBoundingClientRect();
   const point = box.top + anchor.fraction * box.height;
-  const fold = block.closest(".cm-fold.folded")?.getBoundingClientRect();
+  const fold = block.closest(FOLDED)?.getBoundingClientRect();
   const target = fold !== undefined && point >= fold.bottom ? fold.top : point;
   slot.scrollTop += target - anchor.offset - topOf(slot);
 

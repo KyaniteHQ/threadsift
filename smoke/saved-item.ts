@@ -193,3 +193,17 @@ export async function whileRestoreHolds(act: () => Promise<void>): Promise<void>
     await runOnDatabase(`delete from restores where id = ${id}`);
   }
 }
+
+export async function storeNote(
+  request: APIRequestContext,
+  id: number,
+  body: string,
+): Promise<void> {
+  const { note } = await itemDetail(request, id);
+  const stored = await request.put(`/api/items/${String(id)}/note`, {
+    headers: await writeHeaders(request),
+    data: { body, revision: note.revision },
+  });
+
+  expect(stored.status(), "the Note stored through the API").toBe(200);
+}

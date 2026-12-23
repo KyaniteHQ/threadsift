@@ -4,7 +4,6 @@ import { rowStrip } from "./kept-strip.ts";
 import { keyed } from "./keyed.ts";
 import { isDate } from "./saved-label.ts";
 import { PostedTime, SavedTime } from "./SavedTime.tsx";
-import { Tags } from "./Tags.tsx";
 import { processingTitle, readingProgressName, starsLabel } from "./text.ts";
 
 const UNBROKEN = /^\S+$/u;
@@ -79,18 +78,5 @@ export function KeptStrip({ item, id }: Readonly<{ item: Item; id: string }>) {
       ))}
       {item.status === "processing" ? <span className="vh">{processingTitle(item)}</span> : null}
     </p>
-  );
-}
-
-export function RowDigest({ item, showSummary }: Readonly<{ item: Item; showSummary: boolean }>) {
-  return (
-    <>
-      <Tags tags={item.tags} />
-      {showSummary && item.summary !== null && (
-        <p className="it-summary" dir="auto">
-          {item.summary}
-        </p>
-      )}
-    </>
   );
 }

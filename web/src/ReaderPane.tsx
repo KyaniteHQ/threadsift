@@ -42,7 +42,7 @@ export function ReaderPane({
 
   return (
     <ArrivalContext value={arrival}>
-      <SharedItem key={item.id} id={item.id} grid={look.settings.layout === "grid"}>
+      <SharedItem key={item.id} id={item.id}>
         <div ref={slot} className="reader-slot">
           <Reader
             item={item}

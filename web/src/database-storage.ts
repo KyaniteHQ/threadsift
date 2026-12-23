@@ -55,6 +55,10 @@ function storedKeys(storageOf: StorageOf): ReadonlyArray<string> {
 
 const WHATEVER: OldCopy = { holding: null };
 
+function dropText(key: string): void {
+  holdDraft(key, { text: null, old: WHATEVER });
+}
+
 function removeEntriesWhere(removes: (key: string) => boolean): void {
   const keys = new Set([...storedKeys(local), ...storedKeys(tab), ...heldDraftKeys()]);
 
@@ -64,7 +68,7 @@ function removeEntriesWhere(removes: (key: string) => boolean): void {
     const removed = [local, tab].map((storageOf) => unstore(storageOf, key));
 
     if (!removed.includes(false)) releaseDraft(key);
-    else if (key.startsWith(NOTE_DRAFTS)) holdDraft(key, { text: null, old: WHATEVER });
+    else if (key.startsWith(NOTE_DRAFTS)) dropText(key);
   }
 }
 
@@ -120,7 +124,7 @@ function entering({ database, arrivedAt }: Readonly<Observation>): void {
 
 function releaseTextsWhere(releases: (key: string) => boolean): void {
   for (const key of heldDraftKeys()) {
-    if (releases(key)) holdDraft(key, { text: null, old: WHATEVER });
+    if (releases(key)) dropText(key);
   }
 }
 

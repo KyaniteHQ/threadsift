@@ -13,7 +13,7 @@ import { whenOnPage } from "./when-on-page.ts";
 
 function useArrivalFocus(heading: RefObject<HTMLHeadingElement | null>, ready: boolean): void {
   const { address, opener } = useRoute();
-  const link = opener?.page === address ? opener.link : null;
+  const [link] = useState(() => (opener?.page === address ? opener.link : null));
 
   useEffect(() => {
     const element = heading.current;

@@ -5,9 +5,10 @@ import { MORE_LABEL } from "../web/src/reader-text.ts";
 import { SECOND, backControl, rowOf, rows } from "./address-items.ts";
 import { highlightsGetTheFocusBack } from "./highlights-return-flow.ts";
 import { KEPT_LINE, LONG_THREAD, highlightInTheFold } from "./long-thread-item.ts";
+import { openControlTip } from "./reader-bar-flow.ts";
 import { readerTitle } from "./reader-page-flow.ts";
 import { relatedItem, savedItem } from "./saved-item.ts";
-import { atViewport } from "./screen-checks.ts";
+import { atPhoneWidth, atViewport } from "./screen-checks.ts";
 
 async function expectArrived(mark: Locator): Promise<void> {
   await expect(mark).toBeFocused();
@@ -101,6 +102,8 @@ export async function readerArrivals(page: Page, second: number): Promise<void> 
     keepsTheReadingPlace(page, item));
   await test.step("at 320px the Reader bar of an Item opened from the list fits, and its More menu leads to the comments", () =>
     commentsFromTheMenu(page, item));
+  await test.step("the Open control of the Reader bar, an icon at 390px, shows its name on hover and on keyboard focus, and Escape hides it and keeps the Item open", () =>
+    atPhoneWidth(page, () => openControlTip(page, second)));
   await test.step("each of two Highlights of one Item gets the focus back on the Highlights page, and deleting the Item there says so", () =>
     highlightsGetTheFocusBack(page));
 }

@@ -8,13 +8,12 @@ import type { Reveal } from "./highlights-context.ts";
 import { scrollAndFocus } from "./jump-to-comments.ts";
 import { useArrival } from "./place-arrival.ts";
 import type { Arrival } from "./place-arrival.ts";
+import { FOLDED } from "./reading-place.ts";
 import { whenOnPage } from "./when-on-page.ts";
 
 const READER = ".reader-slot";
 
 const NOTE = `${READER} :is(.nt-field, .rd-nt[tabindex])`;
-
-const FOLDED = ".cm-fold.folded";
 
 function shownMark(id: number): HTMLElement | null {
   const mark = document.querySelector<HTMLElement>(markSelector(id));

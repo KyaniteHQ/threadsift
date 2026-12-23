@@ -155,11 +155,11 @@ The list of an Item's sections and of the post text's own headings in the side c
 _Avoid_: Table of contents, TOC, outline, section nav
 
 **Kept strip**:
-The monospaced text that opens a List row and a Grid card and starts the line under the Reader's title: it names where the Item came from and, for a thread, gives the total comment count followed by the number shown before a Digest or the number kept once a Digest covers the thread.
+The monospaced text that opens a List row and starts the line under the Reader's title: it names where the Item came from and, for a thread, gives the total comment count followed by the number shown before a Digest or the number kept once a Digest covers the thread.
 _Avoid_: Meta line, badge, header
 
 **Cover**:
-What a Grid card shows when it has no picture to show: text from the Item, a mark for its Source and a tint from its Topic. In a List row the same Item shows a tile with only the mark and the tint. [Covers](DESIGN.md#covers) says which text it takes and in which faces.
+The tile a List row shows when its Item has no picture to show: a mark for its Source and a tint from its Topic.
 _Avoid_: Placeholder, generated image, thumbnail
 
 **Author thread**:
@@ -175,7 +175,7 @@ The page at `/today`, linked from the masthead, that only the owner opens. It li
 _Avoid_: Daily digest, Inbox, Feed
 
 **Reading progress**:
-How far down the Reader the owner scrolled in an Item, a whole percent from 1 to 99, or 100 only when the Reader is at its end (within 1 CSS px), kept on the Instance and drawn as a thin line along the bottom edge of the Item's List row or Grid card. Scrolling back to the top clears it. The Reader's reading place stays in the browser tab; the progress is shared by every browser.
+How far down the Reader the owner scrolled in an Item, a whole percent from 1 to 99, or 100 only when the Reader is at its end (within 1 CSS px), kept on the Instance and drawn as a thin line along the bottom edge of the Item's List row. Scrolling back to the top clears it. The Reader's reading place stays in the browser tab; the progress is shared by every browser.
 _Avoid_: Read state, Progress bar, Completion
 
 **Read to the end**:
@@ -214,16 +214,12 @@ _Avoid_: Import (of a zip), recovery, migration
 
 ### Settings
 
-**Layout**:
-How the library lists Items: List (filters beside the Item list) or Grid (a card grid). The owner switches Layout beside the search field.
-_Avoid_: View mode
-
 **Sort order**:
 How the library orders the Items it lists: Newest saved (the default), Oldest saved or Newest posted, which puts an Item with no posted date last. The owner chooses it at the end of the list head, and each browser keeps its own.
 _Avoid_: Sort by, Ordering
 
 **Look settings**:
-The settings that change only appearance: Style, Font, Text size, Text width, Hyphenation, Justification, Density, Accent and Card images. The shared Look settings are all of these except Text size. The Instance also shares Theme. Each browser keeps its own Text size, Layout and Sort order.
+The settings that change only appearance: Style, Font, Text size, Text width, Hyphenation, Justification, Density, Accent and Card images. The shared Look settings are all of these except Text size. The Instance also shares Theme. Each browser keeps its own Text size and Sort order.
 _Avoid_: Preferences, theme settings
 
 **Style**:
@@ -231,5 +227,5 @@ One of three materials for the same components: Library, Broadsheet or Workbench
 _Avoid_: Skin, preset
 
 **Reset look**:
-The action that restores the shared Look defaults and resets Text size in the current browser. Other signed-in browsers read the defaults on their next load. It preserves Layout, Sort order and Theme.
+The action that restores the shared Look defaults and resets Text size in the current browser. Other signed-in browsers read the defaults on their next load. It preserves Sort order and Theme.
 _Avoid_: Reset settings, restore defaults

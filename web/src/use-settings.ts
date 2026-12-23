@@ -96,7 +96,7 @@ function useStoredElsewhere(adopt: (next: Settings) => void): void {
   }, [adopt]);
 }
 
-function useShownSettings(initial: Settings, onLayoutChange: () => void, cancelPick: () => void) {
+function useShownSettings(initial: Settings, cancelPick: () => void) {
   const [settings, setSettings] = useState(initial);
   const shown = useRef(initial);
 
@@ -104,13 +104,12 @@ function useShownSettings(initial: Settings, onLayoutChange: () => void, cancelP
     (next: Settings) => {
       if (serialize(next) === serialize(shown.current)) return;
 
-      if (next.layout !== shown.current.layout) onLayoutChange();
       if (next.font !== shown.current.font || next.style !== shown.current.style) cancelPick();
 
       shown.current = next;
       setSettings(next);
     },
-    [onLayoutChange, cancelPick],
+    [cancelPick],
   );
 
   const base = useCallback((): Settings => storedChoice() ?? shown.current, []);
@@ -191,13 +190,9 @@ function useLookWrites(
   return { commit, apply, save, ready };
 }
 
-export function useSettings(
-  onLayoutChange: () => void,
-  initial: Settings,
-  database: string | null,
-) {
+export function useSettings(initial: Settings, database: string | null) {
   const { fontPick, cancelPick, pickFont } = useFontChoice();
-  const { settings, adopt, base } = useShownSettings(initial, onLayoutChange, cancelPick);
+  const { settings, adopt, base } = useShownSettings(initial, cancelPick);
   const { themeNote, attributes } = usePageLook(settings);
   useStoredElsewhere(adopt);
 

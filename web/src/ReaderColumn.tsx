@@ -9,7 +9,6 @@ import { DIGEST_PENDING, READER_LOADING, digestFailureNote, postedLabel } from "
 import { HeadNote, Note } from "./ReaderNote.tsx";
 import { DigestWait, ReaderFiled, ReaderSummary } from "./ReaderSummary.tsx";
 import { isDate, savedLabel } from "./saved-label.ts";
-import { SharedTitle } from "./SharedItem.tsx";
 import type { RetryOpened } from "./use-list-actions.ts";
 
 function ReaderMeta({ item, now }: Readonly<{ item: Item; now: number }>) {
@@ -62,11 +61,9 @@ export function ReaderHead({
 
   return (
     <header className="rd-head" inert={loading}>
-      <SharedTitle>
-        <h2 ref={title} id={titleId} className="rd-title" dir="auto" tabIndex={-1}>
-          {name ?? shownUrl(item.normalizedUrl)}
-        </h2>
-      </SharedTitle>
+      <h2 ref={title} id={titleId} className="rd-title" dir="auto" tabIndex={-1}>
+        {name ?? shownUrl(item.normalizedUrl)}
+      </h2>
       <ReaderMeta item={item} now={now} />
       <ReaderFiled
         topic={item.digestTopic}

@@ -2,6 +2,7 @@ import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
 import { KEEP_GROUP } from "../web/src/reader-text.ts";
+import { rowOf } from "./address-items.ts";
 import { closeReader } from "./reading-progress-flow.ts";
 
 const OLDER_LINE = "Start with a short recording.";
@@ -42,8 +43,8 @@ async function keepParagraphs(page: Page, start: number, end: number) {
   await page.getByRole("button", { name: KEEP_GROUP, exact: true }).click();
 }
 
-export async function keepGridHighlights(page: Page, id: number): Promise<void> {
-  const row = page.locator(`article.it[data-key="${String(id)}"]`);
+export async function keepRowHighlights(page: Page, id: number): Promise<void> {
+  const row = rowOf(page, id);
   await row.locator(".it-open").click();
   await keepParagraphs(page, 0, 0);
   await expect(row.locator(".it-highlight")).toHaveText(OLDER_LINE);
@@ -52,8 +53,8 @@ export async function keepGridHighlights(page: Page, id: number): Promise<void> 
   await expectHighlightLine(row, false);
 }
 
-export async function removeGridHighlights(page: Page, id: number): Promise<void> {
-  const row = page.locator(`article.it[data-key="${String(id)}"]`);
+export async function removeRowHighlights(page: Page, id: number): Promise<void> {
+  const row = rowOf(page, id);
   await row.locator(".it-open").click();
   await expect(page.locator(".rd-count")).toHaveText("2 comments · 1 kept");
   await expect(page.locator(".rd-cm")).toHaveAttribute("aria-label", "Comments 2 of 2");

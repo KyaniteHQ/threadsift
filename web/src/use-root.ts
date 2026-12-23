@@ -17,10 +17,10 @@ export interface Look {
   readonly reset: () => void;
 }
 
-export function useRoot(onLayoutChange: () => void, initial: Settings, database: string | null) {
+export function useRoot(initial: Settings, database: string | null) {
   const ref = useRef<HTMLDivElement>(null);
   const bands = useBands(ref);
-  const { attributes, ...look } = useSettings(onLayoutChange, initial, database);
+  const { attributes, ...look } = useSettings(initial, database);
   const narrow = bands.includes("narrow");
   const medium = bands.includes("medium");
 

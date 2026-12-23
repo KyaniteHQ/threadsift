@@ -161,13 +161,17 @@ export function refined(address: string, to: string): string {
   return withShare(settled(to), arrivalAt(address));
 }
 
+export function libraryBack(back: string | null): string | null {
+  return back !== null && pathOf(back) === LIBRARY_PATH ? back : null;
+}
+
 export function listAddress({
   address,
   back,
 }: Readonly<{ address: string; back: string | null }>): string {
   if (!isItem(address)) return settled(address);
 
-  return back !== null && pathOf(back) === LIBRARY_PATH ? back : LIBRARY_PATH;
+  return libraryBack(back) ?? LIBRARY_PATH;
 }
 
 export function filtersAt(address: string): Filters {

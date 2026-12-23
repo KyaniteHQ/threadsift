@@ -6,7 +6,6 @@ import { DEFAULTS } from "../design/system/settings.ts";
 import { knownLook } from "../src/core/contract/look-contract.ts";
 import { sequence } from "../tools/readme-images/sequence.ts";
 import { withSlowNetwork } from "./layout-shift-flow.ts";
-import { pickLayout } from "./screen-checks.ts";
 import { checkOtherBrowserLook, checkLegacyLook } from "./stored-look.ts";
 
 const pickReading = (panel: Locator, group: string, value: string) =>
@@ -64,7 +63,6 @@ export async function styleChoices(page: Page, browser: Browser): Promise<void> 
   await expect(root).toHaveAttribute("data-hyphenation", "off");
   await expect(root).toHaveAttribute("data-justify", "off");
   await checkLegacyLook(page);
-  await pickLayout(page, "Grid", "grid");
   const opener = page.getByRole("button", { name: "Look settings", exact: true }).first();
   const panel = page.getByRole("dialog", { name: "Look settings", exact: true });
   await page.locator(".mh-nav").getByRole("link").last().focus();
@@ -198,7 +196,6 @@ export async function styleChoices(page: Page, browser: Browser): Promise<void> 
       },
     );
     await expect(root).toHaveAttribute("data-theme", "sepia");
-    await expect(root).toHaveAttribute("data-layout", "grid");
     await expect(root).toHaveCSS("--accent-hue", "145");
   };
   await expectReset();
@@ -215,6 +212,5 @@ export async function styleChoices(page: Page, browser: Browser): Promise<void> 
   await opener.click();
   await panel.getByRole("radio", { name: "Light", exact: true }).check();
   await page.keyboard.press("Escape");
-  await pickLayout(page, "List", "list");
   expect(errors).toEqual([]);
 }

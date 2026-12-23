@@ -133,12 +133,6 @@ export const paste: Steps = async (page, tools) => {
   ]);
 };
 
-export const changeLayout: Steps = (page, tools) =>
-  inTurn(page, tools, [
-    ["Layout Grid", () => choose(page, "Layout", "Grid")],
-    ["Layout List", () => choose(page, "Layout", "List")],
-  ]);
-
 export const changeLook =
   (opener: ".mh-row" | ".rd-bar"): Steps =>
   (page, tools) => {

@@ -33,13 +33,9 @@ function OwnerMore({
         </MenuTrigger>
         <MenuPopup>
           {counts === null ? null : (
-            <MenuAction run={jump} leaves>
-              {commentsButtonLabels(counts).full}
-            </MenuAction>
+            <MenuAction run={jump}>{commentsButtonLabels(counts).full}</MenuAction>
           )}
-          <MenuAction run={ask} leaves>
-            {DELETE_LABEL}
-          </MenuAction>
+          <MenuAction run={ask}>{DELETE_LABEL}</MenuAction>
         </MenuPopup>
       </Menu>
       {dialog}

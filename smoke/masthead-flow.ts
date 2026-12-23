@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { SETTINGS } from "../web/src/access-text.ts";
 import { EXPORT_TEXT } from "../web/src/export-text.ts";
@@ -14,17 +14,7 @@ import {
 } from "../web/src/text.ts";
 import { emptyScreensStayPut, frameStaysPut } from "./frame-flow.ts";
 import { heldGet, listReads } from "./held-reads.ts";
-import {
-  GRID,
-  LIST,
-  atPhoneWidth,
-  atViewport,
-  layoutGroup,
-  menuEntry,
-  openFromMasthead,
-  openOwnerMenu,
-  pickLayout,
-} from "./screen-checks.ts";
+import { atViewport, menuEntry, openFromMasthead, openOwnerMenu } from "./screen-checks.ts";
 
 const ENTRIES = [
   SETTINGS.instanceSettings,
@@ -36,9 +26,6 @@ const ENTRIES = [
 ];
 
 const banner = (page: Page) => page.getByRole("banner");
-
-const layoutLabel = (page: Page, name: string) =>
-  layoutGroup(page).getByRole("radio", { name, exact: true }).locator("..");
 
 async function openSectionFromMenu(page: Page, entry: string): Promise<void> {
   await openOwnerMenu(page);
@@ -73,68 +60,6 @@ async function instanceMenu(page: Page): Promise<void> {
   await openSectionFromMenu(page, EXPORT_TEXT.sectionTitle);
 }
 
-const tipOf = (page: Page, name: string) =>
-  page.getByText(name, { exact: true }).filter({ visible: true });
-
-async function expectTip(label: Locator, name: string): Promise<void> {
-  const tip = tipOf(label.page(), name);
-
-  await expect(tip).toHaveCount(1);
-
-  const [above, below] = await Promise.all([label.boundingBox(), tip.boundingBox()]);
-
-  expect(below?.y).toBeGreaterThanOrEqual((above?.y ?? Infinity) + (above?.height ?? 0));
-}
-
-async function expectNoTip(page: Page, name: string): Promise<void> {
-  await expect(tipOf(page, name)).toHaveCount(0);
-}
-
-async function tipsOnAPhone(page: Page): Promise<void> {
-  const grid = layoutLabel(page, GRID);
-  const list = layoutLabel(page, LIST);
-  const search = page.getByRole("searchbox");
-
-  await expect(layoutGroup(page).locator(".lay-w").first()).toBeHidden();
-  await expectNoTip(page, GRID);
-
-  await grid.hover();
-  await expectTip(grid, GRID);
-  await page.keyboard.press("Escape");
-  await expectNoTip(page, GRID);
-
-  await search.focus();
-  await page.keyboard.press("Tab");
-  await expectTip(list, LIST);
-  await page.keyboard.press("Escape");
-  await expectNoTip(page, LIST);
-
-  await page.mouse.move(0, 400);
-  await search.focus();
-  await grid.hover();
-  await expectTip(grid, GRID);
-  await page.keyboard.press("Escape");
-  await expectNoTip(page, GRID);
-  await list.hover();
-  await expectTip(list, LIST);
-}
-
-async function layoutToggle(page: Page): Promise<void> {
-  await page.goto("/");
-
-  const words = layoutGroup(page).locator(".lay-w");
-
-  await expect(words).toHaveText([LIST, GRID]);
-  await expect(words.first()).toBeVisible();
-  await atPhoneWidth(page, async () => {
-    await page.goto("/");
-    await tipsOnAPhone(page);
-  });
-  await page.goto("/");
-  await pickLayout(page, GRID, "grid");
-  await pickLayout(page, LIST, "list");
-}
-
 async function expectFirstRun(page: Page): Promise<void> {
   await expect(page.getByRole("heading", { name: EMPTY_LIST.heading, exact: true })).toBeVisible();
   await expect(page.getByText(EMPTY_LIST.line)).toBeVisible();
@@ -144,13 +69,10 @@ async function expectFirstRun(page: Page): Promise<void> {
   );
 }
 
-export async function emptyLibraryLayout(page: Page): Promise<void> {
+export async function emptyLibrary(page: Page): Promise<void> {
   await page.goto("/");
-  await expect(layoutGroup(page)).toBeVisible();
   await expectFirstRun(page);
-  await pickLayout(page, GRID, "grid");
-  await expectFirstRun(page);
-  await pickLayout(page, LIST, "list");
+  await expect(page.getByRole("searchbox")).toHaveCount(0);
   await emptyScreensStayPut(page);
 }
 
@@ -247,7 +169,6 @@ async function menuSurvivesTheListLoading(page: Page): Promise<void> {
 
 export async function mastheadFlow(page: Page): Promise<void> {
   await instanceMenu(page);
-  await layoutToggle(page);
   await mastheadFits(page);
   await panelClosesWhenMastheadIsCovered(page);
   await menuSurvivesAPageLoading(page);

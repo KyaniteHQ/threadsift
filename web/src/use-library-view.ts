@@ -62,7 +62,6 @@ export function useLibraryView(props: LibraryContentProps): LibraryView {
 
   const reader = useReaderControls({
     list,
-    look,
     route,
     writes: library,
     attend: actions.attend,

@@ -8,7 +8,7 @@ import { PROPOSALS_PAGE } from "../web/src/proposals-text.ts";
 import { EMPTY_LIST } from "../web/src/text.ts";
 import { TODAY_PAGE } from "../web/src/today-text.ts";
 import { holdListRead, listReads } from "./held-reads.ts";
-import { GRID, LIST, atViewport, openFromMasthead, pickLayout } from "./screen-checks.ts";
+import { atViewport, openFromMasthead } from "./screen-checks.ts";
 
 type Target = readonly [selector: string, side: "left" | "right", measure?: "text"];
 
@@ -21,10 +21,7 @@ const NOT_WIDER: Scene = { size: { width: 1280, height: 800 }, framed: false };
 
 const WORDMARK: Target = [".masthead .wordmark", "left"];
 const BUTTON: Target = [".masthead .om-btn", "right"];
-const LIBRARY: Target = [
-  '[data-layout="list"] .lib-side > :first-child, [data-layout="grid"] .search',
-  "left",
-];
+const LIBRARY: Target = [".lib-side > :first-child", "left"];
 const PAGE_TITLE: Target = [".pg-title", "left"];
 const PAGE_BODY: Target = [".pg-col > :first-child", "left"];
 const EMPTY_HEADING: Target = [".empty h2", "left"];
@@ -121,7 +118,6 @@ async function expectListFillsWindow(page: Page, line: Line): Promise<void> {
 
 async function inList(page: Page, line: Line, shown: Locator): Promise<void> {
   await page.goto("/");
-  await pickLayout(page, LIST, "list");
   await expect(shown).toBeVisible();
   await expectListFillsWindow(page, line);
 }
@@ -154,10 +150,9 @@ function breaksTheRule(
   return problems;
 }
 
-async function lineOfGrid(page: Page, scene: Scene): Promise<Line> {
-  await page.goto("/");
-  await pickLayout(page, GRID, "grid");
-  await expect(page.locator(".lib")).toBeVisible();
+async function lineOfFrame(page: Page, scene: Scene): Promise<Line> {
+  await openFromMasthead(page, INDEX_PAGE.masthead);
+  await expect(page.locator(PAGE_TITLE[0])).toBeVisible();
 
   let line: Line | undefined;
 
@@ -165,7 +160,7 @@ async function lineOfGrid(page: Page, scene: Scene): Promise<Line> {
     .poll(async () => {
       const [wordmark = Number.NaN, button = Number.NaN, content = Number.NaN] = await edgesOf(
         page,
-        [WORDMARK, BUTTON, LIBRARY],
+        [WORDMARK, BUTTON, PAGE_TITLE],
       );
 
       line = { wordmark, button, content };
@@ -174,7 +169,7 @@ async function lineOfGrid(page: Page, scene: Scene): Promise<Line> {
     })
     .toEqual([]);
 
-  if (line === undefined) throw new Error("the Library in Grid was never measured");
+  if (line === undefined) throw new Error("the Index was never measured");
 
   return line;
 }
@@ -199,9 +194,8 @@ async function expectPages(
 }
 
 async function everyScreen(page: Page, scene: Scene): Promise<void> {
-  const line = await lineOfGrid(page, scene);
+  const line = await lineOfFrame(page, scene);
 
-  await expectEdges(page, [LIBRARY], line, line.content);
   await expectPages(page, [...listedPages(page), fromMasthead(page, TODAY_PAGE.masthead)], line);
   await expectPage(
     page,
@@ -220,13 +214,9 @@ async function everyScreen(page: Page, scene: Scene): Promise<void> {
 }
 
 async function emptyScreens(page: Page, scene: Scene): Promise<void> {
-  const line = await lineOfGrid(page, scene);
-  const heading = page.getByRole("heading", { name: EMPTY_LIST.heading, exact: true });
-
-  await expect(heading).toBeVisible();
-  await expectEdges(page, [EMPTY_HEADING], line, line.content);
+  const line = await lineOfFrame(page, scene);
   await expectPages(page, listedPages(page), line, [PAGE_BODY, EMPTY_HEADING]);
-  await inList(page, line, heading);
+  await inList(page, line, page.getByRole("heading", { name: EMPTY_LIST.heading, exact: true }));
 }
 
 export async function emptyScreensStayPut(page: Page): Promise<void> {

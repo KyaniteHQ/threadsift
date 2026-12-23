@@ -8,7 +8,7 @@ v1 is not released, so do not use Threadsift for real yet.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/library-dark.webp">
-  <img src="docs/assets/library-light.webp" alt="The library in the List layout. Filters sit on the left, the Item list in the middle, and the Reader on the right shows a Reddit thread about moving a media server, with its Summary and Key points.">
+  <img src="docs/assets/library-light.webp" alt="The library. The paste box and the filters sit on the left, and the Item list fills the rest: each row has its Kept strip, title, Tags and a small picture or Source mark.">
 </picture>
 
 ## What it does
@@ -22,14 +22,9 @@ An agent writes a Digest for each Item that has text: a clean title, a Topic, up
   <img src="docs/assets/reader-light.webp" alt="The Reader of a Reddit thread, scrolled to its comments. Five Kept comments show, and a line marks a comment the Digest did not keep.">
 </picture>
 
-### Browse as a List or a Grid
+### Search and filter the library
 
-Search covers the title, the post text, the Kept comments, the Summary, the Tags, your Highlights and your Notes. Filter by Source, Topic and Tag, and order the list by newest saved, oldest saved or newest posted. Choose the List layout for the filters beside the list, or the Grid layout for cards. An Item opens as a full page, and Back returns you to your place in the list. The Today page lists the Items you saved since 00:00 UTC and one older Item you did not read to the end.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/grid-dark.webp">
-  <img src="docs/assets/grid-light.webp" alt="The library in the Grid layout: filters above a grid of cards, each card with its Kept strip, its title and, for an article, a picture.">
-</picture>
+Search covers the title, the post text, the Kept comments, the Summary, the Tags, your Highlights and your Notes. Filter by Source, Topic and Tag, and order the list by newest saved, oldest saved or newest posted. An Item opens as a full page, and Back returns you to your place in the list. The Today page lists the Items you saved since 00:00 UTC and one older Item you did not read to the end.
 
 ### Highlights and Notes
 

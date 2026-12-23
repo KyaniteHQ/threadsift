@@ -5,7 +5,7 @@ import { LOGIN, OWNER_KEY, SETTINGS, SETUP } from "../../web/src/access-text.ts"
 import { BOT_SETUP_TEXT } from "../../web/src/bot-setup-text.ts";
 import { GROK_BOT_TEXT } from "../../web/src/grok-bot-text.ts";
 import { modelRetryPresses } from "./model-flows.ts";
-import { button, choose, fill, inTurn, select, wait } from "./presses.ts";
+import { button, fill, inTurn, select, wait } from "./presses.ts";
 import type { Press, Steps } from "./presses.ts";
 
 export const readerActions: Steps = (page, tools) => {
@@ -283,6 +283,4 @@ export const setUp =
       ["Continue from the owner key", () => button(page, SETUP.continue).click()],
       ["Start with an empty library", () => button(page, "Start with an empty library").click()],
       wait(page, 4000),
-      ["Grid on the empty library", () => choose(page, "Layout", "Grid")],
-      ["List on the empty library", () => choose(page, "Layout", "List")],
     ]);

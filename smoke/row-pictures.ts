@@ -4,6 +4,7 @@ import type { Locator, Page } from "@playwright/test";
 import type { Settings } from "../design/system/settings-table.ts";
 import { isImageRouteOf } from "../src/core/contract/file-keys.ts";
 import { sequence } from "../tools/readme-images/sequence.ts";
+import { rowOf } from "./address-items.ts";
 import { heldGet } from "./held-reads.ts";
 import { afterTwoFrames } from "./reader-side-items.ts";
 
@@ -25,7 +26,7 @@ export function storedPng(page: Page, width: number, height: number) {
 }
 
 function pictureBox(page: Page, id: number) {
-  return page.locator(`article.it[data-key="${String(id)}"] .it-media`);
+  return rowOf(page, id).locator(".it-media");
 }
 
 async function paintedPicture(box: Locator) {
@@ -58,7 +59,7 @@ async function paintedPicture(box: Locator) {
   }, Array.from(png));
 }
 
-export async function checkCardPictures(
+export async function checkRowPictures(
   page: Page,
   {
     social,

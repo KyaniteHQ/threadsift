@@ -33,7 +33,8 @@ const STEPS: Readonly<Record<BarMode, BarSteps>> = {
 
 function fitSignature(
   { id, commentCount }: Readonly<Item>,
-  { mode, settingsKey, steps }: ReaderControls,
+  { steps }: ReaderControls,
+  look: Look,
   { beside, contentsShown, commentsListed }: Readonly<SideForm>,
   page: string,
 ): string {
@@ -41,8 +42,8 @@ function fitSignature(
     id,
     commentCount?.shown,
     commentCount?.total,
-    mode,
-    settingsKey,
+    look.phone,
+    JSON.stringify(look.settings),
     steps.previous,
     steps.next,
     beside,
@@ -78,7 +79,11 @@ export function ReaderBar({
   const { back } = useRoute();
   const page = pageNameAt(back ?? LIBRARY_PATH);
 
-  useBarFit(bar, STEPS[controls.mode], fitSignature(item, controls, side, page));
+  useBarFit(
+    bar,
+    STEPS[look.phone ? "phone" : "page"],
+    fitSignature(item, controls, look, side, page),
+  );
   useProgress(bar);
 
   return (

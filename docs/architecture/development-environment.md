@@ -45,7 +45,7 @@ The names in the made-up library cannot exist on the real sites: X handles longe
 
 The article pictures of the made-up library are generated images with no text and no logos, cropped to 1200 × 630.
 
-No capture saves reading progress. The Reader saves it shortly after a scroll, and an Item that fits on one screen saves 100 when the Reader opens it, so either could otherwise put a progress line on that Item's Grid card in one run and not in the next.
+No capture saves reading progress. The Reader saves it shortly after a scroll, and an Item that fits on one screen saves 100 when the Reader opens it, so either could otherwise put a progress line on that Item's List row in one run and not in the next.
 
 The screenshots are not part of the gate. After a change to a screen, to the library data or to the look of the frame, run the command and commit the changed images with the change.
 

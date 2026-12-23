@@ -2,7 +2,6 @@ import { useMemo, useRef } from "react";
 import type { RefObject } from "react";
 
 import type { Item } from "../../src/core/contract/item-wire.ts";
-import type { BarMode } from "./bar-fit.ts";
 import type { Attention } from "./ItemRow.tsx";
 import type { Writes } from "./library.ts";
 import type { ListState } from "./list-state.ts";
@@ -14,11 +13,8 @@ import { useNavigation } from "./use-navigation.ts";
 import { useReading } from "./use-open-item.ts";
 import { useReturnFocus } from "./use-return-focus.ts";
 import type { Heir } from "./use-return-focus.ts";
-import type { Look } from "./use-root.ts";
 
 export interface ReaderControls {
-  readonly mode: BarMode;
-  readonly settingsKey: string;
   readonly reloadList: Writes["reloadList"];
   readonly reloadSearch: Writes["reloadSearch"];
   readonly listed: boolean | null;
@@ -42,21 +38,16 @@ export interface ReaderState {
 }
 
 function useControls(
-  look: Look,
   { reloadList, reloadSearch, forget, progress }: Writes,
   { close, step, previous, next }: Readonly<ReturnType<typeof useNavigation>>,
   { listed, remove }: Readonly<Pick<ReaderControls, "listed" | "remove">>,
 ): ReaderControls {
   const { announce } = useShell();
-  const mode = look.phone ? "phone" : "page";
-  const settingsKey = JSON.stringify(look.settings);
   const hasPrevious = previous !== null;
   const hasNext = next !== null;
 
   return useMemo<ReaderControls>(
     () => ({
-      mode,
-      settingsKey,
       reloadList,
       reloadSearch,
       listed,
@@ -75,12 +66,10 @@ function useControls(
       hasNext,
       hasPrevious,
       listed,
-      mode,
       progress,
       reloadList,
       reloadSearch,
       remove,
-      settingsKey,
       step,
     ],
   );
@@ -89,14 +78,12 @@ function useControls(
 export function useReaderControls({
   list,
   route,
-  look,
   attend,
   writes,
   pane,
 }: Readonly<{
   list: ListState;
   route: Route;
-  look: Look;
   attend: (attention: Attention) => void;
   writes: Writes;
   pane: RefObject<HTMLElement | null>;
@@ -107,7 +94,7 @@ export function useReaderControls({
   const heirRef = useRef<Heir | null>(null);
   const navigation = useNavigation(list, reading, route);
   const remove = useDeletion({ list, reading, route, heirRef, announce, remove: writes.remove });
-  const controls = useControls(look, writes, navigation, {
+  const controls = useControls(writes, navigation, {
     listed: listedIn(list, openId),
     remove,
   });

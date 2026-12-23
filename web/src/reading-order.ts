@@ -1,4 +1,4 @@
-import { LIBRARY_PATH, pathOf } from "./address.ts";
+import { libraryBack } from "./address.ts";
 import { queryOf } from "./filters.ts";
 import { readFor } from "./list-state.ts";
 import type { ListState, Ready } from "./list-state.ts";
@@ -51,9 +51,7 @@ function grown(order: Order, list: Ready): Order {
 }
 
 function started({ openId, back }: OpenAt): Reading {
-  const listed = back !== null && pathOf(back) === LIBRARY_PATH;
-
-  return { back, start: openId, decided: !listed, order: null };
+  return { back, start: openId, decided: libraryBack(back) === null, order: null };
 }
 
 export function readingAfter(was: Reading, at: OpenAt, list: ListState): Reading {

@@ -5,14 +5,7 @@ import { pendingLookEntry } from "../../web/src/look-storage.ts";
 import { readInfo, sweepOutput } from "./info.ts";
 import type { BrowserInstance } from "./info.ts";
 import { thirdCountDigit, returnToLibrary } from "./library-counts.ts";
-import {
-  changeLayout,
-  changeLook,
-  filterAndSearch,
-  importRun,
-  openAndClose,
-  paste,
-} from "./library-flows.ts";
+import { changeLook, filterAndSearch, importRun, openAndClose, paste } from "./library-flows.ts";
 import { measureLookApply } from "./look-apply.ts";
 import { modelRegionCase } from "./model-flows.ts";
 import {
@@ -31,7 +24,7 @@ import type { Screen, SessionState, Steps } from "./presses.ts";
 
 const WIDTHS = { phone: [390, 844], desktop: [1440, 900] } as const;
 
-type Variant = "list" | "grid" | "signed-out";
+type Variant = "signed-in" | "signed-out";
 
 const info = readInfo();
 const signedIn = "cookie" in info ? info : undefined;
@@ -62,7 +55,7 @@ function stateOf(
         localStorage: [
           {
             name: STORAGE_KEY,
-            value: JSON.stringify({ ...DEFAULTS, layout: variant, ...settings }),
+            value: JSON.stringify(settings ?? DEFAULTS),
           },
           pendingLookEntry(instance.database, instanceLook),
         ],
@@ -104,78 +97,65 @@ function lookChoices(item: ItemPath): Array<Screen> {
         };
         return {
           ...screen(
-            "list",
+            "signed-in",
             reader ? item("four-bay") : "/",
             `${reader ? "Reader" : "library"} stored ${row.label} ${option.id}, pick ${next.id}`,
             pick,
           ),
-          storageState: stateOf("list", choose(DEFAULTS, key, option.id)),
+          storageState: stateOf("signed-in", choose(DEFAULTS, key, option.id)),
         };
       }),
     );
   });
 }
 
-function storedGrid(density: Settings["density"]): Screen {
-  return {
-    ...screen("grid", "/", `library stored Density ${density}`),
-    storageState: stateOf("grid", { ...DEFAULTS, layout: "grid", density }),
-  };
-}
-
-const gridLoads = (): Array<Screen> => [
-  storedGrid("compact"),
-  storedGrid("comfortable"),
+const storedDensity = (): ReadonlyArray<Screen> => [
   {
-    ...screen("grid", "/", "library, stored Density differs from the Instance"),
+    ...screen("signed-in", "/", "library stored Density comfortable"),
+    storageState: stateOf("signed-in", choose(DEFAULTS, "density", "comfortable")),
+  },
+  {
+    ...screen("signed-in", "/", "library, stored Density differs from the Instance"),
     storageState: stateOf(
-      "grid",
-      { ...DEFAULTS, layout: "grid" },
+      "signed-in",
+      DEFAULTS,
       signedIn,
       choose(DEFAULTS, "density", "comfortable"),
     ),
     ready: async (page) => {
       await loaded(page);
       await page.locator('.app[data-density="comfortable"] .items article.it').first().waitFor();
-      const columns = page.viewportSize()?.width === WIDTHS.desktop[0] ? 3 : 1;
-      await page.waitForFunction((expected) => {
-        const cards = Array.from(document.querySelectorAll(".items article.it"));
-        const top = cards[0]?.getBoundingClientRect().top;
-        return cards.filter((card) => card.getBoundingClientRect().top === top).length === expected;
-      }, columns);
     },
   },
 ];
 
 const loads = (item: ItemPath): ReadonlyArray<Screen> => [
-  screen("list", "/", "library"),
-  ...gridLoads(),
-  screen("list", "/today", "Today page"),
-  screen("list", item("four-bay"), "Reader, Reddit thread"),
-  screen("list", item("ups"), "Reader, article with a picture"),
-  screen("list", item("local-first"), "Reader, X post"),
-  screen("grid", item("four-bay"), "Reader, Reddit thread"),
-  screen("grid", item("ups"), "Reader, article with a picture"),
-  screen("list", "/topics", "Index"),
-  screen("list", "/topics/home%20servers", "Topic page"),
-  screen("list", "/highlights", "Highlights page"),
-  screen("list", "/proposals", "Proposals page"),
-  screen("list", "/log", "Log"),
-  screen("list", "/import", "Import"),
-  screen("list", "/bot-setup", "Bot setup"),
-  screen("list", "/settings", "Settings"),
-  screen("list", "/settings#backup", "Settings, Backup"),
+  screen("signed-in", "/", "library"),
+  ...storedDensity(),
+  screen("signed-in", "/today", "Today page"),
+  screen("signed-in", item("four-bay"), "Reader, Reddit thread"),
+  screen("signed-in", item("ups"), "Reader, article with a picture"),
+  screen("signed-in", item("local-first"), "Reader, X post"),
+  screen("signed-in", "/topics", "Index"),
+  screen("signed-in", "/topics/home%20servers", "Topic page"),
+  screen("signed-in", "/highlights", "Highlights page"),
+  screen("signed-in", "/proposals", "Proposals page"),
+  screen("signed-in", "/log", "Log"),
+  screen("signed-in", "/import", "Import"),
+  screen("signed-in", "/bot-setup", "Bot setup"),
+  screen("signed-in", "/settings", "Settings"),
+  screen("signed-in", "/settings#backup", "Settings, Backup"),
   {
-    ...screen("list", item("four-bay"), "Reader, stored Hyphenation"),
-    storageState: stateOf("list", choose(DEFAULTS, "hyphenation", "on")),
+    ...screen("signed-in", item("four-bay"), "Reader, stored Hyphenation"),
+    storageState: stateOf("signed-in", choose(DEFAULTS, "hyphenation", "on")),
   },
   {
-    ...screen("list", item("four-bay"), "Reader, stored Justification"),
-    storageState: stateOf("list", choose(DEFAULTS, "justify", "on")),
+    ...screen("signed-in", item("four-bay"), "Reader, stored Justification"),
+    storageState: stateOf("signed-in", choose(DEFAULTS, "justify", "on")),
   },
   {
-    ...screen("list", item("four-bay"), "Reader, stored look differs from the Instance"),
-    storageState: stateOf("list", DEFAULTS, signedIn, choose(DEFAULTS, "style", "broadsheet")),
+    ...screen("signed-in", item("four-bay"), "Reader, stored look differs from the Instance"),
+    storageState: stateOf("signed-in", DEFAULTS, signedIn, choose(DEFAULTS, "style", "broadsheet")),
     ready: async (page) => {
       await loaded(page);
       await page.locator('.app[data-style="broadsheet"]').first().waitFor();
@@ -187,29 +167,29 @@ const loads = (item: ItemPath): ReadonlyArray<Screen> => [
 ];
 
 const flows = (item: ItemPath): ReadonlyArray<Screen> => [
-  screen("list", "/", "Source count 99 to 100", thirdCountDigit),
+  screen("signed-in", "/", "Source count 99 to 100", thirdCountDigit),
 
   ...(["levels", "custom", "catalog", "failure"] as const).map((name) =>
-    screen("list", "/settings", `Model region ${name}`, modelRegionCase(name)),
+    screen("signed-in", "/settings", `Model region ${name}`, modelRegionCase(name)),
   ),
-  screen("list", "/", "open and close an Item", openAndClose),
-  screen("grid", "/", "open and close an Item", openAndClose),
-  screen("list", "/", "filter and search", filterAndSearch),
-  screen("grid", "/", "filter and search", filterAndSearch),
-  screen("list", "/", "Paste", paste),
-  screen("grid", "/", "Paste", paste),
-  screen("list", "/", "change Layout", changeLayout),
-  screen("list", "/", "change Look settings on the library", changeLook(".mh-row")),
-  screen("list", item("four-bay"), "change Look settings in the Reader", changeLook(".rd-bar")),
-  screen("list", item("four-bay"), "Reader actions", readerActions),
-  screen("grid", item("four-bay"), "Reader actions", readerActions),
-  screen("grid", item("four-bay"), "focus in the Reader bar", focusInReaderBar),
-  screen("list", "/settings", "Settings actions", settingsActions),
-  screen("list", "/import", "Import run", importRun),
-  screen("list", "/highlights", "Highlights page actions", highlightsActions),
-  screen("list", "/bot-setup", "Bot setup actions", botSetupActions),
-  screen("list", "/today", "Today page actions", todayActions),
-  screen("list", "/", "page to page", pageToPage),
+  screen("signed-in", "/", "open and close an Item", openAndClose),
+  screen("signed-in", "/", "filter and search", filterAndSearch),
+  screen("signed-in", "/", "Paste", paste),
+  screen("signed-in", "/", "change Look settings on the library", changeLook(".mh-row")),
+  screen(
+    "signed-in",
+    item("four-bay"),
+    "change Look settings in the Reader",
+    changeLook(".rd-bar"),
+  ),
+  screen("signed-in", item("four-bay"), "Reader actions", readerActions),
+  screen("signed-in", item("four-bay"), "focus in the Reader bar", focusInReaderBar),
+  screen("signed-in", "/settings", "Settings actions", settingsActions),
+  screen("signed-in", "/import", "Import run", importRun),
+  screen("signed-in", "/highlights", "Highlights page actions", highlightsActions),
+  screen("signed-in", "/bot-setup", "Bot setup actions", botSetupActions),
+  screen("signed-in", "/today", "Today page actions", todayActions),
+  screen("signed-in", "/", "page to page", pageToPage),
   screen("signed-out", "/", "sign-in refusals", signInRefusals),
 ];
 
@@ -226,8 +206,13 @@ function seededScreens(ids: Readonly<Record<string, number>>): ReadonlyArray<Scr
   const returnVisit = empty
     ? [
         {
-          ...screen("list", empty.base, "return to library after an Item arrives", returnToLibrary),
-          storageState: stateOf("list", undefined, empty),
+          ...screen(
+            "signed-in",
+            empty.base,
+            "return to library after an Item arrives",
+            returnToLibrary,
+          ),
+          storageState: stateOf("signed-in", undefined, empty),
         },
       ]
     : [];

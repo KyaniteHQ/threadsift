@@ -5,6 +5,7 @@ import { DEFAULTS, STORAGE_KEY } from "../design/system/settings.ts";
 import { LookValuesSchema } from "../src/core/contract/look-contract.ts";
 import { sequence } from "../tools/readme-images/sequence.ts";
 import { heldGet } from "./held-reads.ts";
+import { readerTitle } from "./reader-page-flow.ts";
 import { closeReader } from "./reading-progress-flow.ts";
 
 const LOOK = "/api/settings/look";
@@ -104,7 +105,7 @@ export async function checkLegacyLook(page: Page): Promise<void> {
         await expect(root).not.toHaveAttribute("data-open-as");
         if (legacy.openAs === "page") {
           await page.locator("article.it .it-open").first().click();
-          await expect(page.locator(".reader-slot .rd-title:visible")).toBeVisible();
+          await expect(readerTitle(page)).toBeVisible();
           await closeReader(page);
           await expect(page).toHaveURL(/\/$/u);
         }
@@ -122,6 +123,5 @@ export async function checkOtherBrowserLook(other: Locator) {
   await expect(other).toHaveAttribute("data-justify", "on");
   await expect(other).toHaveAttribute("data-accent", "cobalt");
   await expect(other).toHaveAttribute("data-theme", "sepia");
-  await expect(other).toHaveAttribute("data-layout", "list");
   await expect(other).toHaveAttribute("data-size", "medium");
 }

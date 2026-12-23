@@ -51,7 +51,6 @@ function LibraryList({
       <ListBody
         list={library.list}
         cardImages={look.settings.images === "on"}
-        layout={look.settings.layout}
         openId={openId}
         attention={actions.attention}
         attended={actions.attended}
@@ -117,7 +116,6 @@ export function ListColumn({
         field={searchField}
         searchText={library.searchText}
         search={library.search}
-        layout={look.settings.layout}
         sort={look.settings.sort}
         pick={look.pick}
       />

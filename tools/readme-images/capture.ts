@@ -110,7 +110,7 @@ export async function capture(
     rig,
     instance,
     { width: shot.width, height: shot.height, scale: SCALE },
-    { ...choose(DEFAULTS, "style", shot.style), theme, layout: shot.layout },
+    { ...choose(DEFAULTS, "style", shot.style), theme },
     async ({ page, settled }) => {
       await page.goto(`${instance.base}${shot.path(ids)}`);
       await settled();

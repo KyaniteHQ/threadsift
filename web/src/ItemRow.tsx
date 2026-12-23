@@ -1,18 +1,17 @@
 import { memo, useCallback, useEffect, useId, useRef, useState } from "react";
 import type { RefObject, SyntheticEvent } from "react";
 
-import type { Settings } from "../../design/system/settings-table.ts";
 import type { ItemSort } from "../../src/core/contract/item-contract.ts";
 import { itemPath } from "../../src/core/contract/item-path.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { shownUrl } from "../../src/core/contract/link-place.ts";
 import { ItemCover } from "./ItemCover.tsx";
-import { KeptStrip, ReadingBar, RowDigest } from "./ItemRowLines.tsx";
+import { KeptStrip, ReadingBar } from "./ItemRowLines.tsx";
 import { Status, linkName, rowIds } from "./ItemRowParts.tsx";
 import type { RowIds } from "./ItemRowParts.tsx";
 import { revealInPane } from "./reveal.ts";
 import { useInternalLink } from "./routing.ts";
-import { SharedTitle } from "./SharedItem.tsx";
+import { Tags } from "./Tags.tsx";
 
 function rowClasses(item: Readonly<Item>): string {
   return [
@@ -130,21 +129,19 @@ function RowTitle({
 
   return (
     <div className="it-heading">
-      <SharedTitle>
-        <h2 dir="auto" id={ids.title} className="it-title" aria-labelledby={ids.title}>
-          <a
-            ref={link}
-            id={ids.open}
-            className="it-open"
-            aria-labelledby={linkName(ids)}
-            href={itemPath(item.id)}
-            aria-current={isOpen ? "true" : undefined}
-            onClick={choose}
-          >
-            {title ?? shownUrl(item.normalizedUrl)}
-          </a>
-        </h2>
-      </SharedTitle>
+      <h2 dir="auto" id={ids.title} className="it-title" aria-labelledby={ids.title}>
+        <a
+          ref={link}
+          id={ids.open}
+          className="it-open"
+          aria-labelledby={linkName(ids)}
+          href={itemPath(item.id)}
+          aria-current={isOpen ? "true" : undefined}
+          onClick={choose}
+        >
+          {title ?? shownUrl(item.normalizedUrl)}
+        </a>
+      </h2>
       {item.highlightLine !== null && (
         <p className="it-highlight" dir="auto">
           {item.highlightLine}
@@ -159,7 +156,6 @@ export const ItemRow = memo(function ItemRow({
   sort,
   now,
   cardImages,
-  layout,
   eager,
   isOpen,
   attention,
@@ -170,7 +166,6 @@ export const ItemRow = memo(function ItemRow({
   item: Item;
   sort: ItemSort;
   now: number;
-  layout: Settings["layout"];
   cardImages: boolean;
   eager: boolean;
   isOpen: boolean;
@@ -193,9 +188,9 @@ export const ItemRow = memo(function ItemRow({
         <KeptStrip item={item} id={ids.meta} />
       </div>
       <RowTitle item={item} ids={ids} link={link} isOpen={isOpen} open={open} />
-      <RowDigest item={item} showSummary={layout === "grid" && !cardImages} />
+      <Tags tags={item.tags} />
       {image === null ? (
-        cardImages && <ItemCover item={item} layout={layout} />
+        cardImages && <ItemCover item={item} />
       ) : (
         <CardImage key={image.url} image={image} eager={eager} broke={setBroken} />
       )}

@@ -2,8 +2,6 @@ import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import { z } from "zod";
 
-import { LAYOUT } from "../design/system/settings-table.ts";
-import type { Settings } from "../design/system/settings-table.ts";
 import { SETTINGS } from "../web/src/access-text.ts";
 import { ANNOUNCE_SETTLE_MS } from "../web/src/Announcement.tsx";
 import { DELETE_LABEL, MORE_LABEL } from "../web/src/reader-text.ts";
@@ -47,14 +45,6 @@ export async function watchSpoken(scope: Locator): Promise<void> {
 export async function spokenSoFar(scope: Locator): Promise<ReadonlyArray<string>> {
   return z.array(z.string()).parse(JSON.parse((await scope.getAttribute("data-spoken")) ?? "[]"));
 }
-
-function layoutLabel(id: Settings["layout"]) {
-  const option = LAYOUT.options.find((candidate) => candidate.id === id);
-  if (option === undefined) throw new Error(`the Layout setting has no option ${id}`);
-  return option.label;
-}
-
-export const [LIST, GRID] = [layoutLabel("list"), layoutLabel("grid")];
 
 const TARGET_PX = 44;
 
@@ -158,12 +148,4 @@ export async function expectScrollEnded(scroller: Locator): Promise<void> {
       }),
     )
     .toBe(0);
-}
-
-export const layoutGroup = (page: Page) =>
-  page.getByRole("radiogroup", { name: LAYOUT.label, exact: true });
-
-export async function pickLayout(page: Page, name: string, id: string): Promise<void> {
-  await layoutGroup(page).getByRole("radio", { name, exact: true }).check();
-  await expect(page.locator(".app")).toHaveAttribute("data-layout", id);
 }

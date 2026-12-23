@@ -5,6 +5,7 @@ import { NO_FILTERS, withChoice } from "./filters.ts";
 import type { Choice, Filters } from "./filters.ts";
 import { useRoute } from "./navigate-context.ts";
 import { useAfter } from "./use-form.ts";
+import { useLatest } from "./use-latest.ts";
 
 const SEARCH_PAUSE_MS = 200;
 
@@ -47,20 +48,22 @@ function useSearchText(shown: string) {
 
 export function useFilters() {
   const { address, back, now, navigate } = useRoute();
-  const listed = listAddress({ address, back });
+  const listed = useMemo(() => listAddress({ address, back }), [address, back]);
   const filters = useMemo<Filters>(() => filtersAt(listed), [listed]);
   const { own, searchText, search, forget } = useSearchText(filters.q);
+  const latestOwn = useLatest(own);
 
   const change = useCallback(
     (next: (filters: Filters) => Filters) => {
       const entry = now();
       const from = listAddress(entry);
       const asked = filtersAt(from);
-      const q = own?.visit === entry.visit ? own.text : asked.q;
+      const typed = latestOwn.current;
+      const q = typed?.visit === entry.visit ? typed.text : asked.q;
 
       navigate(withFilters(pathOf(from), next({ ...asked, q })));
     },
-    [navigate, now, own],
+    [latestOwn, navigate, now],
   );
 
   const choose = useCallback(

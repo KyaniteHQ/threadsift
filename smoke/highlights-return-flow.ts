@@ -43,6 +43,14 @@ export async function highlightsGetTheFocusBack(page: Page): Promise<void> {
   await backControl(page).click();
   await expect(linkTo(second)).toBeFocused();
 
+  const search = page.getByRole("searchbox");
+
+  await search.pressSequentially("second kept");
+  await expect(page).toHaveURL(/\/highlights\?q=second/u);
+  await expect(linkTo(first)).toHaveCount(0);
+  await expect(search).toBeFocused();
+  await search.fill("");
+
   await linkTo(first).click();
   await askToDelete(page);
   await page.getByRole("button", { name: DELETE_CONFIRM, exact: true }).click();

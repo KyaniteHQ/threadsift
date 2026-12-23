@@ -2,7 +2,6 @@ import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import { z } from "zod";
 
-import { STORAGE_KEY } from "../design/system/settings.ts";
 import { LONG_PAGE } from "./reader-side-items.ts";
 import {
   NEVER_OPENED,
@@ -22,13 +21,13 @@ const HALF = 50;
 
 const MOTION_ITEM = {
   url: "https://reader-motion.invalid/guides/motion",
-  page: { markdown: LONG_PAGE.page.markdown, title: "Opening from a card" },
+  page: { markdown: LONG_PAGE.page.markdown, title: "Opening from a row" },
   digest: {
-    title: "Opening from a card",
+    title: "Opening from a row",
     topic: "Reading",
     tags: ["motion"],
-    summary: "The card grows into the Reader.\nClosing runs it back.",
-    keyPoints: ["The title moves with the card"],
+    summary: "The row grows into the Reader.\nClosing runs it back.",
+    keyPoints: ["Only the row moves"],
   },
 };
 
@@ -91,7 +90,7 @@ async function checkOpenReader(
 ): Promise<void> {
   await test.step("focus on the back control keeps the Reader scrolled, and closing it preserves the saved reading place", () =>
     closeScrolledReader(page, ids.opened));
-  await test.step("an Item read to half shows a line at half on its card after a reload and in a second browser, and an Item no step opens shows none", () =>
+  await test.step("an Item read to half shows a line at half on its row after a reload and in a second browser, and an Item no step opens shows none", () =>
     checkReadingProgress(page, ids, HALF));
   await test.step("opening an Item and closing it without a scroll keeps the progress another browser stored", () =>
     checkReopenWithoutScrolling(page, card, ids.opened));
@@ -101,17 +100,14 @@ async function checkOpenReader(
   });
 }
 
-async function checkGridMotion(
+async function checkReaderMotion(
   page: Page,
   ids: Readonly<{ opened: number; unopened: number }>,
   card: Locator,
 ): Promise<void> {
   const id = ids.opened;
   const supported = await supportsMotion(page);
-  const groups = ["item", "title"].map(
-    (part) => `::view-transition-group(lib-${part}-${String(id)})`,
-  );
-  const shared = supported ? [groups] : [];
+  const shared = supported ? [[`::view-transition-group(lib-item-${String(id)})`]] : [];
   await page.addInitScript(watchMotion);
   await page.goto("/");
   const opened = await motionOf(page, () => card.click(), 1);
@@ -146,25 +142,10 @@ export async function readerMotion(page: Page): Promise<void> {
   const id = await savedItem(page.request, MOTION_ITEM);
   const unopened = await savedItem(page.request, NEVER_OPENED);
   const card = page.locator(`.it[data-key="${String(id)}"] .it-open`);
-  const stored = await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY);
 
-  await page.evaluate(
-    ([key, value]) => {
-      localStorage.setItem(key, value);
-    },
-    [STORAGE_KEY, JSON.stringify({ layout: "grid" })] as const,
-  );
-  await checkGridMotion(page, { opened: id, unopened }, card);
+  await checkReaderMotion(page, { opened: id, unopened }, card);
   expect(await removedItem(page.request, unopened), "the removal of the Item no step opens").toBe(
     204,
-  );
-
-  await page.evaluate(
-    ([key, value]) => {
-      if (value === null) localStorage.removeItem(key);
-      else localStorage.setItem(key, value);
-    },
-    [STORAGE_KEY, stored] as const,
   );
   await test.step("an Item whose stored text file is missing is not read to the end when it opens, and a short Item that holds text is", () =>
     checkMissingBodyNotRead(page));

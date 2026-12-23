@@ -27,9 +27,6 @@ function FilterSlot({
   clearChosen: () => void;
   hasRows: boolean;
 }>) {
-  const bar = look.settings.layout === "grid";
-  const collapsible = bar ? look.narrow : look.medium;
-
   if (loading) return <div className="filters-slot" data-loading aria-hidden="true" />;
 
   if (counts === null || counts.total === 0) return null;
@@ -40,8 +37,8 @@ function FilterSlot({
         counts={counts}
         filters={filters}
         searching={searching}
-        collapsible={collapsible}
-        bar={bar}
+        collapsible={look.medium}
+        bar={false}
         choose={choose}
         clearChosen={clearChosen}
         hasRows={hasRows}

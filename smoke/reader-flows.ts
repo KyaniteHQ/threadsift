@@ -220,7 +220,7 @@ export async function readerScenario(page: Page): Promise<void> {
     readSavedPage(page, ARTICLE));
   await test.step("paste a known link while a search finds nothing: the Item opens and closing it leads to the empty results, and a Note saved without the searched word takes its Item out of the results, also when the owner closed the Reader before the save answered", () =>
     pasteOutsideTheSearch(page, ARTICLE));
-  await test.step("open a card in Grid: the card grows into the Reader, the back control and Back run it back into the same card, and reduced motion cross-fades in place", () =>
+  await test.step("open a row: the row grows into the Reader, the back control and Back run it back into the same row, and reduced motion cross-fades in place", () =>
     readerMotion(page));
   await test.step("a Pasted Item with a Digest and no Provider shows no Related Items section", () =>
     readerWithoutProvider(page, {

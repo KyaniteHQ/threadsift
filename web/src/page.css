@@ -58,7 +58,7 @@ fieldset.fl-g {
   visibility: hidden;
 }
 
-[data-layout="list"]:not([data-bp~="narrow"]) :where(.lib) .search {
+.app:not([data-bp~="narrow"]) :where(.lib) .search {
   min-height: calc(var(--s4) + var(--field-h) + var(--s2) * 2 + var(--t-label) * var(--lh-label));
 }
 
@@ -73,22 +73,7 @@ fieldset.fl-g {
   list-style: none;
 }
 
-[data-layout="grid"] .items {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: repeat(var(--grid-columns), minmax(0, 1fr));
-  align-items: var(--grid-align);
-  column-gap: var(--grid-gap);
-  border: 0 solid var(--line);
-  border-width: var(--grid-rule) 0 0 var(--grid-rule);
-}
-
-[data-layout="grid"] .items > li {
-  margin-block-end: var(--grid-gap);
-}
-
-.it-title,
-.it-summary {
+.it-title {
   display: -webkit-box;
   overflow: clip;
   overflow-wrap: anywhere;
@@ -117,7 +102,7 @@ fieldset.fl-g {
   width: 70%;
 }
 
-.app[data-layout="list"]:not([data-bp~="medium"]) .paste-row {
+.app:not([data-bp~="medium"]) .paste-row {
   flex-direction: column;
 }
 
@@ -157,10 +142,6 @@ fieldset.fl-g {
 
 .it-end {
   grid-area: byline;
-}
-
-.rd-bar:not(.icons) .rd-del-ic {
-  display: none;
 }
 
 dialog.dlg {

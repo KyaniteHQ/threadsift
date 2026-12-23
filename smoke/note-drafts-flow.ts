@@ -5,15 +5,9 @@ import { z } from "zod";
 import { NOTE_ONLY_HERE } from "../web/src/reader-text.ts";
 import { signOutAndIn } from "./access-flow.ts";
 import { backControl } from "./address-items.ts";
-import {
-  openedFromItsRow,
-  reopened,
-  saveButton,
-  storeNote,
-  storedNote,
-} from "./note-saves-flow.ts";
+import { openedFromItsRow, reopened, saveButton, storedNote } from "./note-saves-flow.ts";
 import { noteField } from "./reader-side-items.ts";
-import { itemDetail } from "./saved-item.ts";
+import { itemDetail, storeNote } from "./saved-item.ts";
 
 const DRAFTS = "threadsift.note-draft.";
 
@@ -72,7 +66,7 @@ const storedDrafts = (page: Page): Promise<number> =>
   );
 
 async function start(page: Page, id: number): Promise<void> {
-  await storeNote(page, id, SAVED);
+  await storeNote(page.request, id, SAVED);
   await page.goto("/");
   await page.evaluate(refusableDrafts, DRAFTS);
 }
@@ -80,7 +74,7 @@ async function start(page: Page, id: number): Promise<void> {
 async function neitherReturns(page: Page, id: number): Promise<void> {
   await expect(onlyHere(page)).toHaveCount(0);
   await expect.poll(() => storedNote(page, id)).toBe(REFUSED_DRAFT);
-  await storeNote(page, id, NEWER);
+  await storeNote(page.request, id, NEWER);
   await reopened(page, id);
   await expect(noteField(page)).toHaveValue(NEWER);
   await expect(saveButton(page)).toHaveCount(0);

@@ -1,6 +1,5 @@
 import { useCallback, useState } from "react";
 import type { ReactNode } from "react";
-import { createPortal } from "react-dom";
 
 import { ANNOUNCE_SETTLE_MS, Announcement } from "./Announcement.tsx";
 import { useAfter } from "./use-form.ts";
@@ -55,7 +54,6 @@ interface SequenceProps {
   phase: string;
   press?: number;
   failed?: boolean;
-  surface?: HTMLElement | null;
   delay?: number;
   children?: (announced: boolean) => ReactNode;
 }
@@ -65,7 +63,6 @@ export function SequencedAnnouncement({
   phase,
   press = 0,
   failed = false,
-  surface = null,
   delay = ANNOUNCE_SETTLE_MS,
   children,
 }: Readonly<SequenceProps>) {
@@ -93,17 +90,15 @@ export function SequencedAnnouncement({
   useAfter(nextId !== undefined, sequence.pending[0]?.delay ?? ANNOUNCE_SETTLE_MS, speak);
 
   const { spoken } = sequence;
-  const region = (
-    <Announcement
-      text={spoken?.text ?? ""}
-      failed={spoken?.failed ?? false}
-      messageId={spoken?.id}
-    />
-  );
+
   return (
     <>
       {children?.(spoken !== null && spoken.text === text)}
-      {surface === null ? region : createPortal(region, surface)}
+      <Announcement
+        text={spoken?.text ?? ""}
+        failed={spoken?.failed ?? false}
+        messageId={spoken?.id}
+      />
     </>
   );
 }

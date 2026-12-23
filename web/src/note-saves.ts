@@ -26,6 +26,8 @@ async function settled(
   const lost = saves.get(key)?.sent;
   const answer = await putNote(itemId, sent, database).catch(() => null);
 
+  if (saves.get(key)?.sent !== sent) return answer;
+
   if (answer === null) saves.set(key, { sent, answer: null });
   else if (answer.kind === "restoring" && lost !== undefined) {
     saves.set(key, { sent: lost, answer: null });
@@ -42,6 +44,10 @@ export function sendNote(database: string, itemId: number, sent: Readonly<NoteDr
   const answer = settled(database, itemId, sent);
 
   saves.set(keyOf(database, itemId), { sent, answer });
+}
+
+export function forgetSaves(): void {
+  saves.clear();
 }
 
 export function runningSave(database: string, itemId: number): NoteAnswer | null {
