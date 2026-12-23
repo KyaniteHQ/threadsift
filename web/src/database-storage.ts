@@ -10,9 +10,11 @@ export const RESTORE_FINGERPRINTS = "threadsift.restore.";
 
 export const MODEL_LAYOUTS = "threadsift.model-layouts.";
 
-type StoragePrefix = typeof NOTE_DRAFTS | typeof RESTORE_FINGERPRINTS | typeof MODEL_LAYOUTS;
+export const READING_ITEM = "threadsift.reading.";
 
-const PREFIXES: ReadonlyArray<StoragePrefix> = [NOTE_DRAFTS, RESTORE_FINGERPRINTS, MODEL_LAYOUTS];
+const PREFIXES = [NOTE_DRAFTS, RESTORE_FINGERPRINTS, MODEL_LAYOUTS, READING_ITEM] as const;
+
+type StoragePrefix = (typeof PREFIXES)[number];
 
 const ENTERED = "threadsift.database";
 

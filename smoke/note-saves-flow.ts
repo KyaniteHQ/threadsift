@@ -33,7 +33,7 @@ export async function reopened(page: Page, id: number): Promise<void> {
 
 async function startWith(page: Page, id: number, body: string): Promise<void> {
   await storeNote(page.request, id, body);
-  await page.goto("/");
+  await page.goto("/?view=all");
   await openedFromItsRow(page, id);
   await expect(noteField(page)).toHaveValue(body);
 }

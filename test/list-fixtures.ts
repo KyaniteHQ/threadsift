@@ -80,12 +80,15 @@ export const ready = (
   known: items,
   items,
   still: [],
+  shelved: [],
   counts: COUNTS,
   loadedAt: 0,
   filters,
   next,
   more: "idle",
 });
+
+export const NO_OPENING = { acted: () => {}, fitted: () => {} } as const;
 
 export function heldList(initial: ListState) {
   let list = initial;

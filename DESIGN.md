@@ -277,6 +277,9 @@ The accent button is for a main action, such as the Add button beside the paste 
 - **Page head:** a page's heading takes focus when the page opens. A page that could not load, an Item or Topic that is not there and an Instance that does not answer each show one heading and one action in place of the page.
 - **Reader bar:** one row that sticks to the top of the Reader, the same at every width: the back control with the name of the page it leads to, Previous and Next, Look settings, the logo of the Source as the link to the original, and More. More holds the mark as read or unread, Delete, and Comments while no Contents lists them. Previous or Next is absent when no Item is left in that direction. A control without a word shows its name in a tooltip on hover or keyboard focus. Escape hides it until the pointer or focus enters the control again. The line along the bar's lower edge fills with the Reading progress.
 
+### Shelf (signature)
+The Shelf opens the Library, at the start of the list's own scroll. The Item to continue leads: its title in the display size, its Summary, a 2px line of its Reading progress, and Continue reading, the one filled button of the list. New today and From further back stand beside it, or under it where the room for two columns is missing, with titles in the size of a third heading. A title that is Read takes the muted colour. The Shelf holds no card, no box, no picture, no count and no reading time. A place with nothing to show leaves no heading behind. From further back keeps only Another when its Item already leads the Shelf.
+
 ### List row (signature)
 A List row opens with its dot and the Kept strip. The dot is full while the Item is Unread, half full while it is Started and a ring once it is Read, and pressing it marks the Item. It takes the height of the strip's first line, and its 44px target reaches past it. The title of a Read Item is muted. A Reddit Item whose community is known names the community without the Source. The strip wraps between its parts and is never cut, and no wrapped line of the strip or the byline starts with a square. The byline does not name the author when the strip already names it, as for an X post whose link names its author. With no stored picture and Card images On, the row shows the tile that [Covers](DESIGN.md#covers) describes. A stored picture up to 600px on its longer side appears whole and centred on the sunk surface. It shrinks to fit and never grows beyond its original size. A larger picture fills the box from the top left. While a new picture loads, only the sunk surface shows, and even a large picture appears in one piece when it finishes loading.
 
@@ -313,7 +316,7 @@ The Reader's title takes the focus when an Item opens and draws no focus ring, b
 Selecting text opens a small dark menu with Highlight and Copy, above the selection, or along the lower edge on a phone, where the browser's own selection menu takes the place above. A press on a Highlight opens the same menu with Remove highlight.
 
 ### Pages
-The Topic page, the Today page, the Index, the Log, the Highlights page, the Proposals page, Settings, Import and Bot setup share one shell: the masthead, then the page heading over one column.
+The Topic page, the Index, the Log, the Highlights page, the Proposals page, Settings, Import and Bot setup share one shell: the masthead, then the page heading over one column.
 
 Only a saved Item is a card, so the Items of a Topic page and the groups of the Highlights page are cards in Desk and Reading room, and plain rows or columns in the other Styles. Lists and filters have no boxes, no lines between entries and no counts. A whole row leads to its page, and its name is underlined on hover.
 
@@ -323,12 +326,9 @@ On the Highlights page the Highlights and the Note of one Item that follow each 
 
 With Card images On, an Item of a Topic page and a group of the Highlights page show the picture that the Library shows for the Item. Its room has a fixed size, so nothing moves when it loads. An Item without a picture gets no box and no cover, because its title stands beside it. Ink prints the pictures in two colours. Gallery leaves them out of a Topic page above `--bp-narrow`, where the Items are a list of names beside its wall. The Index has no pictures.
 
-The Source of an Item is the logo of Reddit, X or GitHub, with no word beside it, also on the Today page and in the Reader. An Article and Other keep the word, because they have no logo. In Ink the logo has the blue of the title beside it.
+The Source of an Item is the logo of Reddit, X or GitHub, with no word beside it, also in the Reader. An Article and Other keep the word, because they have no logo. In Ink the logo has the blue of the title beside it.
 
 The title of the Log, the Proposals page and Bot setup has more room under it than two entries have between them.
-
-
-On the Today page the older Item comes first, so a long day of saves never pushes it below the fold.
 
 ### Log
 Lines stand under the day they happened on, which reads Today, Yesterday or a date. A line holds the change and the name of what changed. Under `--bp-narrow` the name goes under the change.

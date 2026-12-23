@@ -89,26 +89,17 @@ export function selectItems<Fields extends typeof ITEM_COLUMNS>(
     .leftJoin(githubRepos, eq(githubRepos.itemId, items.id));
 }
 
-const TODAY_COLUMNS = {
+const SHELF_COLUMNS = {
   id: items.id,
   source: items.source,
   savedAt: items.savedAt,
   title: itemTitle(),
   summary: sql<string | null>`${digests.summary}`,
+  ...READING_COLUMNS,
 };
 
-const SHELF_COLUMNS = { ...TODAY_COLUMNS, ...READING_COLUMNS };
-
-function shortItems<Fields extends typeof TODAY_COLUMNS>(db: Database, fields: Fields) {
-  return db.select(fields).from(items).leftJoin(digests, digestOn("current"));
-}
-
-export function todayItems(db: Database) {
-  return shortItems(db, TODAY_COLUMNS);
-}
-
 export function shelfItems(db: Database) {
-  return shortItems(db, SHELF_COLUMNS);
+  return db.select(SHELF_COLUMNS).from(items).leftJoin(digests, digestOn("current"));
 }
 
 function listedItems(db: Database) {

@@ -112,7 +112,7 @@ async function checkReaderMotion(
   const supported = await supportsMotion(page);
   const shared = supported ? [[`::view-transition-group(lib-item-${String(id)})`]] : [];
   await page.addInitScript(watchMotion);
-  await page.goto("/");
+  await page.goto("/?view=all");
   const opened = await motionOf(page, () => card.click(), 1);
   const closed = await motionOf(page, () => closeReader(page), 0);
   await motionOf(page, () => card.click(), 1);

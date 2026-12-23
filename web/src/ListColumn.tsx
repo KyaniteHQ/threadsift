@@ -1,10 +1,12 @@
 import { chosenCount, isSearching } from "./filters.ts";
 import type { Filters } from "./filters.ts";
+import { useKeptItemFocus } from "./item-focus.ts";
 import { answeredFilters, hasRows, readFor } from "./list-state.ts";
 import { ListBody } from "./ListBody.tsx";
 import { LoadingItems } from "./ListParts.tsx";
 import { ListTools } from "./ListTools.tsx";
 import { RetryNotice } from "./RetryRegions.tsx";
+import { Shelf } from "./Shelf.tsx";
 import { Sidebar } from "./Sidebar.tsx";
 import { CLEAR_ALL, CLEAR_FILTERS, CLEAR_SEARCH, LOAD_FAILED } from "./text.ts";
 import type { LibraryView } from "./use-library-view.ts";
@@ -33,9 +35,11 @@ function LibraryList({
 }: Readonly<{ view: LibraryView; look: Look; openId: number | null }>) {
   const { library, actions, reader, listPane } = view;
   const current = readFor(library.list, library.query);
+  const focus = useKeptItemFocus(listPane);
 
   return (
     <main
+      {...focus}
       ref={listPane}
       className="list"
       tabIndex={-1}
@@ -49,6 +53,7 @@ function LibraryList({
         text={LOAD_FAILED}
         action={library.list.status === "ready" ? library.reloadList : actions.retryAndKeepPlace}
       />
+      <Shelf list={library.list} />
       <ListBody
         list={library.list}
         cardImages={look.settings.images === "on"}

@@ -57,8 +57,6 @@ export const LogPage = page(PAGE.log.load);
 
 export const ProposalsPage = page(PAGE.proposals.load);
 
-export const TodayPage = page(PAGE.today.load);
-
 export const HighlightsPage = page(PAGE.highlights.load);
 
 export const IndexPage = page(PAGE.index.load);

@@ -8,7 +8,6 @@ import { openIndex, openTopicPage, phoneRailTarget } from "./index-flow.ts";
 import type { TopicCase } from "./index-flow.ts";
 import { failedLoadMore, logDaysAcrossMidnight, logFlow } from "./log-flow.ts";
 import { pageNotLoaded, unreachableInstance } from "./no-page-flow.ts";
-import { checkOlderItem } from "./older-item-flow.ts";
 import { ARTICLE_TEXT } from "./reader-items.ts";
 import { screenSteps } from "./screen-steps.ts";
 
@@ -64,8 +63,6 @@ export async function libraryScenario(page: Page, browser: Browser): Promise<voi
   await screenSteps(page, browser);
   await test.step("the filter rail's Topic link is a 44px target on a phone", () =>
     phoneRailTarget(page, DOTTED_TOPIC));
-  await test.step("a press on Another shows another older Item, and a repeat of it changes nothing", () =>
-    checkOlderItem(page.request));
   await test.step("a guarded delete refuses a changed Item, a passed deadline and one too far ahead, then deletes the Item once and answers a repeat as gone", () =>
     checkGuardedDelete(page.request));
 }

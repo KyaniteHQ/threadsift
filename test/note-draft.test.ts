@@ -1,53 +1,9 @@
 import assert from "node:assert/strict";
-import { afterEach, beforeEach, describe, it } from "node:test";
+import { beforeEach, describe, it } from "node:test";
 
 import { enterDatabase, forgetDrafts, forgetLibraryEntries } from "../web/src/database-storage.ts";
 import { keepDraft, recoverDraft } from "../web/src/note-draft.ts";
-
-type Refusal = "setItem" | "removeItem";
-
-const refused = new Set<Refusal>();
-
-function answer(call: Refusal, change: () => void): void {
-  if (refused.has(call)) throw new Error("storage refuses");
-
-  change();
-}
-
-function browserStorage(): Storage {
-  const values = new Map<string, string>();
-
-  return new Proxy<Storage>(
-    {
-      get length() {
-        return values.size;
-      },
-      clear: () => {
-        values.clear();
-      },
-      key: (at) => [...values.keys()][at] ?? null,
-      getItem: (key) => values.get(key) ?? null,
-      setItem: (key, value) => {
-        answer("setItem", () => {
-          values.set(key, value);
-        });
-      },
-      removeItem: (key) => {
-        answer("removeItem", () => {
-          values.delete(key);
-        });
-      },
-    },
-    {
-      ownKeys: () => [...values.keys()],
-      getOwnPropertyDescriptor: (_, key) => ({
-        configurable: true,
-        enumerable: true,
-        value: values.get(String(key)),
-      }),
-    },
-  );
-}
+import { freshStorage, refused } from "./browser-storage.ts";
 
 const ITEM = 7;
 
@@ -66,29 +22,12 @@ const keep = (body: string | null, old = recoverDraft("one", ITEM).old) =>
 let tab: Storage;
 let local: Storage;
 
-const STORES = ["sessionStorage", "localStorage"] as const;
-
 function withFreshStorage(): void {
-  const before = STORES.map(
-    (name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const,
-  );
-
   beforeEach(async () => {
-    refused.clear();
-    tab = browserStorage();
-    local = browserStorage();
-    Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: tab });
-    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: local });
+    ({ tab, local } = freshStorage());
     await enter("other");
     await enter("one");
     forgetDrafts("one", ITEM);
-  });
-
-  afterEach(() => {
-    for (const [name, descriptor] of before) {
-      if (descriptor === undefined) Reflect.deleteProperty(globalThis, name);
-      else Object.defineProperty(globalThis, name, descriptor);
-    }
   });
 }
 

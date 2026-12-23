@@ -9,7 +9,6 @@ import {
   LogPage,
   ProposalsPage,
   SettingsPage,
-  TodayPage,
   TopicPage,
 } from "./lazy-pages.tsx";
 import { Library } from "./Library.tsx";
@@ -44,8 +43,6 @@ function PageContent({
       return <LogPage />;
     case "proposals":
       return <ProposalsPage />;
-    case "today":
-      return <TodayPage />;
     case "topic":
       return <TopicPage key={screen.key} topicKey={screen.key} route={route} />;
     case "library":

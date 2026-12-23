@@ -71,7 +71,7 @@ export async function checkInitialLook(page: Page, browser: Browser): Promise<vo
   try {
     await context.addCookies(await page.context().cookies());
     const other = await context.newPage();
-    await other.goto("/");
+    await other.goto("/?view=all");
     await expect(other.locator(".app").first()).toHaveAttribute("data-width", "wide");
     await expect(other.locator(".app").first()).toHaveAttribute("data-theme", "dark");
   } finally {
@@ -126,7 +126,7 @@ export async function checkLegacyLook(page: Page): Promise<void> {
             PREVIOUS_ENTRY,
           ] as const,
         );
-        await page.goto("/");
+        await page.goto("/?view=all");
         await expect(root).toHaveAttribute("data-style", "marker");
         await expect(root).toHaveAttribute("data-theme", "sepia");
         await expect(root).toHaveAttribute("data-width", "narrow");
@@ -143,7 +143,7 @@ export async function checkLegacyLook(page: Page): Promise<void> {
           await page.locator("article.it .it-open").first().click();
           await expect(readerTitle(page)).toBeVisible();
           await closeReader(page);
-          await expect(page).toHaveURL(/\/$/u);
+          await expect(page).toHaveURL(/\/\?view=all$/u);
         }
       },
     );
@@ -256,7 +256,7 @@ export async function checkFirstPaint(page: Page, browser: Browser): Promise<voi
       );
       await context.route(/\/assets\/index-[^/]+\.js$/u, (route) => route.abort());
       const first = await context.newPage();
-      await first.goto("/");
+      await first.goto("/?view=all");
       await expect(first.locator("html")).toHaveAttribute("data-style", "marker");
       await expect(first.locator("#root")).toBeEmpty();
       expect(await drawnBy(first)).toEqual({ color: text, face: "Besley Variable" });

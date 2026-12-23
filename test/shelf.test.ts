@@ -4,9 +4,8 @@ import { it } from "node:test";
 import { eq } from "drizzle-orm";
 
 import { OlderSwapResponseSchema, SHELF_WITHOUT_MAX } from "../src/core/contract/shelf-contract.ts";
+import type { ShelfItem } from "../src/core/contract/shelf-contract.ts";
 import { DAY_MS } from "../src/core/contract/time-units.ts";
-import { TodayListResponseSchema } from "../src/core/contract/today-contract.ts";
-import type { TodayItem } from "../src/core/contract/today-contract.ts";
 import { digests, items } from "../src/core/kernel/schema.ts";
 import { inOrder } from "./library-fixtures.ts";
 import { TARGETS, marked, storedReading } from "./reading-fixtures.ts";
@@ -24,7 +23,7 @@ const LIBRARY = [
   { savedAt: TODAY + 4, readingProgress: 20 },
 ];
 
-type Texts = Readonly<Pick<TodayItem, "id" | "title" | "summary">>;
+type Texts = Readonly<Pick<ShelfItem, "id" | "title" | "summary">>;
 
 const texts = (shown: ReadonlyArray<Texts | null>) =>
   shown.map((item) => (item === null ? null : [item.id, item.title, item.summary]));
@@ -136,7 +135,7 @@ for (const target of TARGETS) {
     assert.equal((await shelfAnswer(instance, { without: most })).status, 200);
   });
 
-  it(`${target.name} shows no title or Summary of a Digest ahead of its Item on the shelf, after Another or on the Today page`, async (t) => {
+  it(`${target.name} shows no title or Summary of a Digest ahead of its Item on the shelf or after Another`, async (t) => {
     const { instance } = await target(t);
     const { db } = instance.core;
     const [reading = 0, today = 0, old = 0] = await filled(db, TODAY, [
@@ -157,14 +156,12 @@ for (const target of TARGETS) {
     );
 
     const shown = await shelf(instance);
-    const page = await instance.read("GET", "/api/today", TodayListResponseSchema);
 
     assert.deepEqual(texts([shown.reading, ...shown.newToday, shown.older]), [
       fetched(reading),
       fetched(today),
       fetched(old),
     ]);
-    assert.deepEqual(texts([...page.items, page.first.older]), [fetched(today), fetched(old)]);
 
     const swapped = await instance.read("POST", "/api/shelf/older", OlderSwapResponseSchema, {
       replaces: old,

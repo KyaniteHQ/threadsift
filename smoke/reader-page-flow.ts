@@ -71,7 +71,7 @@ async function closesOnto(page: Page, id: number): Promise<void> {
 }
 
 async function secondPageItemReturns(page: Page, last: number): Promise<void> {
-  await page.goto("/");
+  await page.goto("/?view=all");
   await expect(rows(page)).toHaveCount(PAGE_SIZE);
   await rows(page).last().scrollIntoViewIfNeeded();
   await rowOf(page, last).scrollIntoViewIfNeeded();
@@ -106,7 +106,7 @@ async function backBeforeTheReaderLoads(page: Page): Promise<void> {
 }
 
 async function sortChangesWhileCovered(page: Page): Promise<void> {
-  await page.goto("/");
+  await page.goto("/?view=all");
 
   const row = rows(page).nth(MIDDLE_ROW);
 

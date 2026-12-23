@@ -167,7 +167,7 @@ async function commentsJumpWhileLoading(
 ): Promise<void> {
   const held = holdDetail(page, opened.id);
 
-  await page.goto("/");
+  await page.goto("/?view=all");
   await held.hold();
 
   try {

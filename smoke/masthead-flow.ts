@@ -22,7 +22,7 @@ async function expectFirstRun(page: Page): Promise<void> {
 }
 
 export async function emptyLibrary(page: Page): Promise<void> {
-  await page.goto("/");
+  await page.goto("/?view=all");
   await expectFirstRun(page);
   await expect(page.getByRole("searchbox")).toHaveCount(0);
   await emptyScreensStayPut(page);
@@ -33,7 +33,7 @@ async function mastheadFits(page: Page): Promise<void> {
   const nav = mainPages(page);
 
   await atViewport(page, { width, height: 800 }, async () => {
-    await page.goto("/");
+    await page.goto("/?view=all");
     await expect(banner(page)).toHaveJSProperty("inert", false);
     await expect(nav).toBeVisible();
     await expect(menuButton(page)).toBeVisible();
@@ -58,7 +58,7 @@ async function mastheadFits(page: Page): Promise<void> {
 }
 
 async function panelClosesWhenMastheadIsCovered(page: Page): Promise<void> {
-  await page.goto("/");
+  await page.goto("/?view=all");
 
   const open = page.getByRole("menu");
 
@@ -81,7 +81,7 @@ const logReads = (url: URL) => url.pathname === "/api/log";
 async function menuSurvivesAPageLoading(page: Page): Promise<void> {
   const log = heldGet();
 
-  await page.goto("/");
+  await page.goto("/?view=all");
   await page.route(logReads, log.hold);
   await openFromMenu(page, LOG_PAGE.masthead);
   await expect(page.getByText(LOG_PAGE.loading, { exact: true })).toBeVisible();
@@ -98,7 +98,7 @@ async function menuSurvivesTheListLoading(page: Page): Promise<void> {
   const list = heldGet();
 
   await page.route(listReads, list.hold);
-  await page.goto("/");
+  await page.goto("/?view=all");
   await openOwnerMenu(page);
   await expect(page.getByRole("menu")).toBeVisible();
   await expect(page.locator("article.it")).toHaveCount(0);

@@ -1,14 +1,18 @@
 import { test } from "@playwright/test";
 import type { Browser, Page } from "@playwright/test";
 
+import { addressFlow } from "./address-flow.ts";
 import { emptyLibraryShifts, populatedLibraryShifts } from "./layout-shift-flow.ts";
 import { emptyLibrary } from "./masthead-flow.ts";
 import { readerSideColumn } from "./reader-side-flow.ts";
 import { settingsSteps } from "./settings-steps.ts";
+import { shelfFlow } from "./shelf-flow.ts";
 import { checkInitialLook } from "./stored-look.ts";
 import { styleChoices } from "./style-choices.ts";
 
-export { addressFlow } from "./address-flow.ts";
+export async function addressSteps(page: Page): Promise<void> {
+  await shelfFlow(page, await addressFlow(page));
+}
 
 export async function screenSteps(page: Page, browser: Browser): Promise<void> {
   await test.step("load legacy Look settings, change them by keyboard and reset their defaults", () =>

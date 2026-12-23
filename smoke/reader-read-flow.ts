@@ -140,7 +140,7 @@ async function anotherLibraryBeforeTheEarlyAnswer(page: Page, { first }: Opened)
   await page.goto(`/items/${String(first)}`);
   await showsTheSecondAnswer(page, held);
   await page.unrouteAll();
-  await page.goto("/");
+  await page.goto("/?view=all");
 }
 
 async function readsOfTheReader(page: Page, items: Opened): Promise<void> {

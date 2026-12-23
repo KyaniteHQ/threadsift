@@ -127,10 +127,10 @@ export function LoadedList({
 
   const waiting = list.next !== null && list.more === "idle";
   const loadingMore = list.next !== null && list.more === "loading";
-  const { items: loaded, still, filters } = list;
+  const { items: loaded, still, shelved, filters } = list;
   const items = useMemo(
-    () => drawnRows({ items: loaded, still, filters }),
-    [filters, loaded, still],
+    () => drawnRows({ items: loaded, still, shelved, filters }),
+    [filters, loaded, shelved, still],
   );
   const bare = items.length === 0;
 

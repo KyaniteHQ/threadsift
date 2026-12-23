@@ -67,7 +67,7 @@ const storedDrafts = (page: Page): Promise<number> =>
 
 async function start(page: Page, id: number): Promise<void> {
   await storeNote(page.request, id, SAVED);
-  await page.goto("/");
+  await page.goto("/?view=all");
   await page.evaluate(refusableDrafts, DRAFTS);
 }
 

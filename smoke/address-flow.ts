@@ -11,7 +11,7 @@ import { readerFlow } from "./reader-read-flow.ts";
 import { atPhoneWidth } from "./screen-checks.ts";
 import { savedShare, sharedLink } from "./share-flow.ts";
 
-export async function addressFlow(page: Page): Promise<void> {
+export async function addressFlow(page: Page) {
   const key = await ownerKey();
   const items = await addressItems(page);
 
@@ -29,4 +29,6 @@ export async function addressFlow(page: Page): Promise<void> {
   await readerFlow(page, items, key);
   await marksFlow(page);
   await lateWork(page, items, key);
+
+  return { items, key };
 }

@@ -105,13 +105,14 @@ const toTheListEnd = (page: Page) =>
     list.scrollTop = list.scrollHeight;
   });
 
-async function markDuringShowMore(page: Page, last: number): Promise<void> {
+async function markDuringShowMore(page: Page): Promise<void> {
   const next = heldGet();
-  const row = page.locator("article.it").first();
+  const rows = page.locator("article.it");
 
   await page.route(furtherPage, next.hold);
   await page.goto("/");
-  const id = Number(await row.getAttribute("data-key"));
+  const id = Number(await rows.first().getAttribute("data-key"));
+  const last = Number(await rows.last().getAttribute("data-key"));
 
   await toTheListEnd(page);
   await next.reached;
@@ -121,18 +122,25 @@ async function markDuringShowMore(page: Page, last: number): Promise<void> {
   next.release();
   await expect(rowOf(page, id)).toHaveCount(0);
   await toTheListEnd(page);
-  await expect(rowOf(page, last)).toBeVisible();
+  await expect(rows.last()).not.toHaveAttribute("data-key", String(last));
   await expect(rowOf(page, id)).toHaveCount(0);
 }
 
 async function demoVisitorSeesAll(page: Page, id: number): Promise<void> {
   await markedElsewhere(page.request, id, true);
   const asOwner = await asDemoVisitor(page);
+  const asked: Array<string> = [];
 
+  page.on("request", (request) => {
+    asked.push(new URL(request.url()).pathname);
+  });
   await page.goto(LISTED_ALONE);
   await expect(rowOf(page, id)).toBeVisible();
   await expect(page.getByRole("navigation", { name: VIEWS_LABEL, exact: true })).toHaveCount(0);
   await expect(page.locator(".it-dot")).toHaveCount(0);
+  await page.goto("/");
+  await expect(page.locator("article.it").first()).toBeVisible();
+  expect(asked, "a Demo visitor's requests").not.toContain("/api/shelf");
   await asOwner();
 }
 
@@ -146,7 +154,7 @@ export async function marksInTheList(page: Page): Promise<void> {
   await test.step("a mark after the opposite mark of another browser says so and shows the state of the Instance", () =>
     twoBrowsersMark(page, id));
   await test.step("an Item marked while Show more is on its way does not come back with it", () =>
-    markDuringShowMore(page, id));
-  await test.step("a Demo visitor sees every Item, with no dot and no views", () =>
+    markDuringShowMore(page));
+  await test.step("a Demo visitor sees every Item, with no dot, no views and no read of the shelf", () =>
     demoVisitorSeesAll(page, id));
 }

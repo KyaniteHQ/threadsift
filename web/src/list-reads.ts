@@ -67,8 +67,6 @@ function startReading(
       }
     },
     restated: (before, after) => {
-      if (readingStateOf(before) === readingStateOf(after)) return;
-
       const running = active !== null || isPaging(latest.current);
 
       if (!running && !joinsUnloaded(latest.current, before, after)) return;
@@ -123,7 +121,7 @@ export function useReads(
   covered: boolean,
 ): Reads {
   const ticket = useTicket();
-  const { writes } = useLibraryStore();
+  const { writes, shelf } = useLibraryStore();
   const wiring = { setList, ticket, writes };
   const reading = useListRead(filters, wiring, latest, covered);
   const more = useMore(wiring, filters, latest);
@@ -133,10 +131,18 @@ export function useReads(
       more,
       ticket,
       writes,
-      reload: () => reading.current?.refresh("pages"),
+      reload: () => {
+        shelf.read();
+        reading.current?.refresh("pages");
+      },
       refresh: (change) => reading.current?.refresh(change),
-      restated: (before, after) => reading.current?.restated(before, after),
+      restated: (before, after) => {
+        if (readingStateOf(before) === readingStateOf(after)) return;
+
+        shelf.read();
+        reading.current?.restated(before, after);
+      },
     }),
-    [more, reading, ticket, writes],
+    [more, reading, shelf, ticket, writes],
   );
 }

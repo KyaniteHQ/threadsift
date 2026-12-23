@@ -2,6 +2,8 @@ import { READING_PROGRESS_MAX } from "../../src/core/contract/reading-progress.t
 import type { ReadingProgress } from "../../src/core/contract/reading-progress.ts";
 import { sameText } from "./progress-sender.ts";
 import type { Identity, Measurement, ProgressSender } from "./progress-sender.ts";
+import { openingOf } from "./remembered-item.ts";
+import type { Opening } from "./remembered-item.ts";
 
 export interface Senders {
   readonly keep: (record: Measurement, refused: () => void) => void;
@@ -29,14 +31,16 @@ export interface ReadingRecord {
 class VisitRecord implements ReadingRecord {
   private readonly identity: () => Identity;
   private readonly senders: Senders;
+  private readonly visit: Opening;
   private opening: Identity | null;
   private completed: Identity | null = null;
   private waiting: Measurement | null = null;
   private sent: string | null = null;
 
-  constructor(identity: () => Identity, senders: Senders) {
+  constructor(identity: () => Identity, senders: Senders, visit: Opening) {
     this.identity = identity;
     this.senders = senders;
+    this.visit = visit;
     this.opening = identity();
   }
 
@@ -59,20 +63,32 @@ class VisitRecord implements ReadingRecord {
     this.opening = null;
     this.completed = opening;
     this.waiting = { ...opening, percent: READING_PROGRESS_MAX };
-    this.keep();
+    this.visit.fitted();
+    this.send();
   };
 
   readonly keep = (): void => {
-    const record = this.due();
-
-    if (record !== null) this.senders.keep(record, this.refusal(record));
+    this.act();
+    this.send();
   };
 
   readonly flush = (): void => {
+    this.act();
+
     const record = this.due();
 
     this.senders.flush(record, this.refusal(record));
   };
+
+  private act(): void {
+    if (this.waiting !== null) this.visit.acted();
+  }
+
+  private send(): void {
+    const record = this.due();
+
+    if (record !== null) this.senders.keep(record, this.refusal(record));
+  }
 
   private due(): Measurement | null {
     const record = this.waiting;
@@ -95,6 +111,19 @@ class VisitRecord implements ReadingRecord {
   }
 }
 
-export function createReadingRecord(identity: () => Identity, senders: Senders): ReadingRecord {
-  return new VisitRecord(identity, senders);
+export function createReadingRecord(
+  identity: () => Identity,
+  senders: Senders,
+  visit: Opening,
+): ReadingRecord {
+  return new VisitRecord(identity, senders, visit);
+}
+
+type Records = (identity: () => Identity) => ReadingRecord;
+
+export function recordsOf(database: string, id: number, sender: () => ProgressSender): Records {
+  const senders = sendersOf(id, sender);
+  const opening = openingOf(database, id);
+
+  return (identity) => createReadingRecord(identity, senders, opening);
 }

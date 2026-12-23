@@ -84,7 +84,7 @@ export async function readSavedPage(page: Page, saved: Readonly<SavedPage>): Pro
     url: saved.link,
     page: { markdown: saved.text, title: saved.title, author: "Ada Example" },
   });
-  await page.reload();
+  await page.goto("/?view=all");
   await page
     .locator("article.it")
     .filter({ hasText: saved.title })
@@ -119,7 +119,7 @@ export async function pasteOutsideTheSearch(page: Page, open: Readonly<SavedPage
     const pending = heldGet();
     await page.route(listReads, pending.hold);
     try {
-      await page.goto("/");
+      await page.goto("/?view=all");
       await pending.reached;
       await pasteLink(page, open.link);
       await expect(page).toHaveURL(addressOf(id));
@@ -148,6 +148,7 @@ export async function pasteXLink(page: Page): Promise<void> {
   const row = page.locator("article.it.it-link-only");
 
   ownUrls(page.request, [X_LINK]);
+  await page.goto("/?view=all");
   await pasteLink(page, X_LINK);
   await expect(row).toContainText(X_ROW);
   await page.reload();

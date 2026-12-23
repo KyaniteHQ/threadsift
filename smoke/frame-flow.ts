@@ -6,7 +6,6 @@ import { INDEX_PAGE } from "../web/src/index-text.ts";
 import { LOG_PAGE } from "../web/src/log-text.ts";
 import { PROPOSALS_PAGE } from "../web/src/proposals-text.ts";
 import { EMPTY_LIST } from "../web/src/text.ts";
-import { TODAY_PAGE } from "../web/src/today-text.ts";
 import { holdListRead, listReads } from "./held-reads.ts";
 import { atViewport, openFromMasthead, openFromMenu } from "./screen-checks.ts";
 
@@ -97,7 +96,7 @@ async function expectListFillsWindow(page: Page, line: Line, content: number): P
 }
 
 async function inList(page: Page, line: Line, shown: Locator): Promise<number> {
-  await page.goto("/");
+  await page.goto("/?view=all");
   await expect(shown).toBeVisible();
 
   const [content = Number.NaN] = await edgesOf(page, [LIBRARY]);
@@ -113,7 +112,7 @@ async function inOpenItem(page: Page, line: Line): Promise<void> {
   await page.locator("article.it").first().getByRole("link").first().click();
   await expect(page).toHaveURL(/\/items\/\d+$/u);
   await expectListFillsWindow(page, line, content);
-  await page.goto("/");
+  await page.goto("/?view=all");
 }
 
 async function lineOf(page: Page, width: number): Promise<Line> {
@@ -148,7 +147,7 @@ async function expectPages(
 async function everyScreen(page: Page, width: number): Promise<void> {
   const line = await lineOf(page, width);
 
-  await expectPages(page, [...listedPages(page), fromMenu(page, TODAY_PAGE.masthead)], line);
+  await expectPages(page, listedPages(page), line);
   await expectPage(
     page,
     async () => {
