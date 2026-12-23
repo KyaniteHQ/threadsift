@@ -768,7 +768,7 @@ fieldset.fl-group {
   border-radius: 0;
 }
 
-:is(.it-ghost, .shelf-ghost, .it-day) i {
+:is(.it-ghost, .shelf-ghost, .it-day, .bones) i {
   display: block;
   height: 0.72lh;
   margin-block: 0.14lh;
@@ -776,7 +776,7 @@ fieldset.fl-group {
   background: var(--skeleton);
 }
 @media (prefers-reduced-motion: no-preference) {
-  :is(.it-ghost, .shelf-ghost, .it-day) i {
+  :is(.it-ghost, .shelf-ghost, .it-day, .bones) i {
     animation: shimmer var(--loop-pulse) ease-in-out infinite;
   }
 }
@@ -801,7 +801,7 @@ fieldset.fl-group {
 .shelf-ghost .shelf-heading i {
   width: 120px;
 }
-:is(.it-ghost, .shelf-ghost) .it-pic,
+:is(.it-ghost, .shelf-ghost, .bones) .it-pic,
 .tcs-ghost .tc {
   background: var(--skeleton);
 }

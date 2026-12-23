@@ -1,6 +1,7 @@
 import { useRef } from "react";
 
 import { Ghosts } from "./Ghosts.tsx";
+import { LoadingOverview, LoadingTopicItems } from "./LoadingPages.tsx";
 import { MissingPage } from "./MissingPage.tsx";
 import { Page, PageHead } from "./PageFrame.tsx";
 import type { Route } from "./routing.ts";
@@ -30,13 +31,19 @@ function Topic({ page, topicKey }: Readonly<{ page: Read; topicKey: string }>) {
         topicKey={ready?.topic.key ?? topicKey}
       >
         {ready === null ? (
-          <Ghosts label={TOPIC_PAGE.loading} />
+          <Ghosts label={TOPIC_PAGE.loading}>
+            <LoadingOverview />
+          </Ghosts>
         ) : (
           <TopicHead ready={ready} page={page} pane={pane} />
         )}
       </PageHead>
       <main ref={pane} className="pg-col" aria-busy={ready === null}>
-        {ready === null ? null : <TopicMain ready={ready} loadMore={page.loadMore} />}
+        {ready === null ? (
+          <LoadingTopicItems />
+        ) : (
+          <TopicMain ready={ready} loadMore={page.loadMore} />
+        )}
       </main>
     </Page>
   );
