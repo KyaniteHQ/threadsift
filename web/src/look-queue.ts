@@ -197,7 +197,8 @@ async function firstRead(
 ): Promise<LookValues> {
   const stored = await readLook(signal);
   const missing = sharedKeys.filter(
-    (key) => start[key] !== undefined && !Object.hasOwn(stored, key) && !refused.latest(key),
+    (key) =>
+      start[key] !== undefined && !Object.hasOwn(stored, key) && refused.latest(key) === undefined,
   );
   const filled = await Promise.all(
     missing.map(async (key) => {

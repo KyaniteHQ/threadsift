@@ -90,6 +90,14 @@ describe("a Look choice that storage refuses", () => {
     assert.deepEqual(queueOf(tab).unsaved(), []);
   });
 
+  it("does not keep a browser that always denies its storage from the look of the Instance", async () => {
+    const world = startWorld(20);
+    world.rows.set("theme", "sepia");
+    world.storage = "denied";
+    await opened(world);
+    assert.ok(world.trace.includes('1 adopts {"theme":"sepia"}'));
+  });
+
   it("is said to be not saved when storage and the previous Instance both refuse it", async () => {
     const world = startWorld(13);
     world.server = "previous";

@@ -92,7 +92,7 @@ describe("an Item keeps the address its reading started from", () => {
 
   it("keeps the Item that Back reached when a link on the page still on screen is pressed", () => {
     const topic = open(open(openTab("/?topic=x"), "/items/7"), "/topics/a");
-    const pressed = drawn(send(travel(topic, -1), { kind: "open", to: "/items/9" }));
+    const pressed = open(travel(topic, -1), "/items/9");
 
     assert.deepEqual(addressesOf(pressed), ["/?topic=x", "/items/7", "/items/9"]);
     assert.deepEqual(pressed.state.opener, { page: "/topics/a", link: "/items/9" });
@@ -101,7 +101,7 @@ describe("an Item keeps the address its reading started from", () => {
 
   it("opens the Item that Back reached from the page still on screen when its link is pressed there", () => {
     const topic = open(open(openTab("/?topic=x"), "/items/7"), "/topics/a");
-    const pressed = drawn(send(travel(topic, -1), { kind: "open", to: "/items/7" }));
+    const pressed = open(travel(topic, -1), "/items/7");
 
     assert.deepEqual(addressesOf(pressed), ["/?topic=x", "/items/7", "/items/7"]);
     assert.deepEqual(pressed.state.opener, { page: "/topics/a", link: "/items/7" });
