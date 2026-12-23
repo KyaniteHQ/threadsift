@@ -1,7 +1,5 @@
 import type { Proposal } from "../../src/core/contract/proposal-contract.ts";
 
-export const ACCEPT_CLASS = "pr-accept";
-
 export const REJECT_CLASS = "pr-reject";
 
 export const REJECT_SELECTOR = `.${REJECT_CLASS}`;

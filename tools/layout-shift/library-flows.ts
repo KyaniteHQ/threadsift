@@ -136,6 +136,8 @@ export const paste: Steps = async (page, tools) => {
 export const changeLook =
   (opener: ".mh-row" | ".rd-bar"): Steps =>
   (page, tools) => {
+    if (tools.phone && opener === ".mh-row") return Promise.resolve();
+
     const panel = page.getByRole("dialog", { name: "Look settings" });
     const pick = (group: string, name: string): Press => [
       `${group} ${name}`,
@@ -170,7 +172,7 @@ export const importRun: Steps = async (page, tools) => {
       "type three links",
       () => fill(page.getByRole("textbox", { name: "Links" }), links.join("\n")),
     ],
-    ["Start import", () => button(page, "Start import").click()],
+    ["Import links", () => button(page, "Import links").click()],
     wait(page, 11_000),
     [
       "remove the imported Items",

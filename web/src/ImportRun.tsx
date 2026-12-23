@@ -2,6 +2,7 @@ import { useId } from "react";
 
 import type { ImportList, Resume } from "../../src/core/contract/import-list.ts";
 import { Alert } from "./Alert.tsx";
+import { HelpTip } from "./HelpTip.tsx";
 import type { Outcome, Progress } from "./import-run.ts";
 import {
   IMPORT,
@@ -178,7 +179,7 @@ export function RunAction(props: Readonly<ActionInputs>) {
   const count = action.press === null ? null : action.help;
 
   return (
-    <div className="imp-actions">
+    <>
       <button
         type="button"
         className={action.accent ? "btn btn-acc" : "btn"}
@@ -188,11 +189,11 @@ export function RunAction(props: Readonly<ActionInputs>) {
       >
         {action.label}
       </button>
-      <p id={helpId} className="fld-help imp-help">
+      <p id={helpId} className="imp-help">
         {action.help}
       </p>
       <SettledAnnouncement text={count ?? ""} />
-    </div>
+    </>
   );
 }
 
@@ -207,16 +208,16 @@ export function RunStatus({
   const line = lineOf(check, run, total);
 
   return (
-    <div className="sec imp-run" data-idle={progress === null && alert === null && line === null}>
+    <div className="imp-run" data-idle={progress === null && alert === null && line === null}>
       {progress === null ? null : <Meter progress={progress} total={total} />}
       <Alert text={alert} />
       <output className="imp-status">
         {line === null ? null : <p className="imp-progress">{line}</p>}
         {progress === null ? null : <CountsList progress={progress} />}
       </output>
-      {progress === null ? null : <p className="fld-help">{IMPORT.countsNote}</p>}
+      {progress === null ? null : <HelpTip name={IMPORT.countsName} text={IMPORT.countsNote} />}
       {progress === null || progress.uncounted === 0 ? null : (
-        <p className="fld-help">{uncountedLabel(progress.uncounted)}</p>
+        <p>{uncountedLabel(progress.uncounted)}</p>
       )}
     </div>
   );

@@ -32,32 +32,27 @@ interface ProposalListProps {
 
 function ProposalList({ state, loadMore, rowFor, press }: ProposalListProps) {
   const visitor = useVisitor();
-  const intro = visitor ? null : <p className="rl-intro">{PROPOSALS_PAGE.intro}</p>;
 
   return state.proposals.length === 0 ? (
-    <>
-      {intro}
-      <EmptyState
-        heading={PROPOSALS_PAGE.emptyHeading}
-        demoLine={PROPOSALS_PAGE.demoEmptyLine}
-        line={proposalsEmptyLine(
-          state.provider,
-          state.checkedAt === null ? null : localDate(state.checkedAt),
-        )}
-        link={visitor || state.provider ? null : "ai-settings"}
-      />
-    </>
+    <EmptyState
+      heading={PROPOSALS_PAGE.emptyHeading}
+      demoLine={PROPOSALS_PAGE.demoEmptyLine}
+      line={proposalsEmptyLine(
+        state.provider,
+        state.checkedAt === null ? null : localDate(state.checkedAt),
+      )}
+      link={visitor || state.provider ? null : "ai-settings"}
+    />
   ) : (
     <ListRows
       ready={state}
       loadMore={loadMore}
       text={PROPOSALS_PAGE}
       count={state.proposals.length}
-      head={PROPOSALS_PAGE.head}
-      focus={REJECT_SELECTOR}
+      link={REJECT_SELECTOR}
+      row=".pr-row"
     >
-      {intro}
-      <ol role="list" className="rl-list">
+      <ol role="list" className="pr-list">
         {state.proposals.map((proposal) => (
           <ProposalRow
             key={proposal.id}
@@ -76,14 +71,23 @@ function ProposalList({ state, loadMore, rowFor, press }: ProposalListProps) {
 export function ProposalsPage() {
   const { source, rowFor, announcement, notice, focusResult, focusedResult, press } =
     useProposalsPage();
+  const visitor = useVisitor();
 
   useResultFocus(focusResult, focusedResult);
 
   return (
     <>
-      <ListPage source={source} text={PROPOSALS_PAGE} notice={notice}>
+      <ListPage
+        source={source}
+        text={PROPOSALS_PAGE}
+        help={visitor ? undefined : PROPOSALS_PAGE.help}
+        rows="proposals"
+      >
         {(state) => (
-          <ProposalList state={state} loadMore={source.loadMore} rowFor={rowFor} press={press} />
+          <>
+            {notice === null ? null : <p className="pr-notice">{notice}</p>}
+            <ProposalList state={state} loadMore={source.loadMore} rowFor={rowFor} press={press} />
+          </>
         )}
       </ListPage>
       <SequencedAnnouncement {...announcement} phase="decision" />

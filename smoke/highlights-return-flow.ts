@@ -31,7 +31,9 @@ export async function highlightsGetTheFocusBack(page: Page): Promise<void> {
   const first = await keptElsewhere(page, item, "The first kept passage");
   const second = await keptElsewhere(page, item, "The second kept passage");
   const linkTo = (highlight: number) =>
-    page.locator(`.hp-it a[href="/items/${String(item)}?highlight=${String(highlight)}"]`).first();
+    page
+      .locator(`.hp-entry a[href="/items/${String(item)}?highlight=${String(highlight)}"]`)
+      .first();
 
   await page.reload();
   await linkTo(first).click();

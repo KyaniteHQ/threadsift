@@ -4,12 +4,12 @@ import {
   PROVIDERS,
   isCliProvider,
 } from "../../src/core/contract/provider-families.ts";
-import type { Provider } from "../../src/core/contract/provider-families.ts";
-import { FIELD_KINDS, kindFor } from "./ai-field-kinds.ts";
+import { kindFor } from "./ai-field-kinds.ts";
+import type { FIELD_KINDS } from "./ai-field-kinds.ts";
 import { AI_TEXT, CLI_TEXT } from "./ai-text.ts";
 import { EffortPicker, ModelPicker } from "./AiModelFields.tsx";
 import { AiProviderPicker, CliChoicePicker } from "./AiProviderFields.tsx";
-import { FormField, isMixed, joined, RequiredLegend } from "./FormField.tsx";
+import { FormField, joined } from "./FormField.tsx";
 import type { FieldStatus } from "./FormField.tsx";
 import { effortShown } from "./model-levels.ts";
 import { ModelRegion } from "./ModelRegion.tsx";
@@ -18,31 +18,21 @@ import { listIdOf } from "./use-model-list.ts";
 
 type Fields = ReturnType<typeof useAiForm>["fields"];
 
-const SAVED_KEY_TEXT = {
-  applies: AI_TEXT.keySet,
+const KEY_HELP = {
+  applies: AI_TEXT.keyHelp,
   changed: AI_TEXT.keyChanged,
-  unreadable: AI_TEXT.keyUnreadable,
-  none: AI_TEXT.keyMissing,
+  unreadable: undefined,
+  none: undefined,
 } as const;
 
-function keyHelp(provider: Provider, savedKey: SavedKey): string | undefined {
-  const status = SAVED_KEY_TEXT[savedKey];
-
-  if (savedKey === "unreadable") return status;
-
-  if (keyOptional(provider)) {
-    return joined(savedKey === "changed" ? undefined : status, AI_TEXT.optionalKeyHelp);
-  }
-
-  return savedKey === "applies" ? joined(status, AI_TEXT.keyHelp) : status;
-}
-
-function keyReserve(provider: Provider, atSavedAddress: SavedKey): ReadonlyArray<string> {
-  if (!keyOptional(provider) || (atSavedAddress !== "applies" && atSavedAddress !== "unreadable")) {
-    return [];
-  }
-
-  return [atSavedAddress, "changed" as const].flatMap((state) => keyHelp(provider, state) ?? []);
+function keyHelp(
+  { provider }: Fields,
+  { savedKey, connect }: Readonly<{ savedKey: SavedKey; connect: boolean }>,
+): string | undefined {
+  return joined(
+    keyOptional(provider) ? AI_TEXT.optionalKeyHelp : KEY_HELP[savedKey],
+    provider === "openrouter" && !connect ? AI_TEXT.connectUnavailable : undefined,
+  );
 }
 
 function modelHelp({ provider, recommendation }: Fields): string | undefined {
@@ -58,141 +48,112 @@ function modelHelp({ provider, recommendation }: Fields): string | undefined {
   return provider === "workers-ai" ? AI_TEXT.workersAiHelp : undefined;
 }
 
-function helpFor(
-  name: keyof typeof FIELD_KINDS,
-  fields: Fields,
-  { publicOnly, savedKey }: Readonly<{ publicOnly: boolean; savedKey: SavedKey }>,
-) {
+export interface Saved {
+  readonly publicOnly: boolean;
+  readonly savedKey: SavedKey;
+  readonly connect: boolean;
+}
+
+function helpFor(name: keyof typeof FIELD_KINDS, fields: Fields, saved: Saved) {
   if (name === "effort") {
     return isCliProvider(fields.provider) ? AI_TEXT.effortHelp : AI_TEXT.effortHelpApi;
   }
 
-  if (name === "key") return keyHelp(fields.provider, savedKey);
+  if (name === "key") return keyHelp(fields, saved);
 
   if (name === "model") return modelHelp(fields);
 
-  return publicOnly ? AI_TEXT.publicUrlHelp : undefined;
+  return saved.publicOnly ? AI_TEXT.publicUrlHelp : undefined;
 }
 
-function keyStatus({ keyDropped }: Fields): FieldStatus {
-  return { text: keyDropped ? AI_TEXT.keyDropped : "", kind: "note" };
+function keyStatus({ keyDropped }: Fields, savedKey: SavedKey): FieldStatus {
+  if (keyDropped) return { text: AI_TEXT.keyDropped, kind: "note" };
+
+  return savedKey === "unreadable"
+    ? { text: AI_TEXT.keyUnreadable, kind: "problem" }
+    : { text: "", kind: "note" };
 }
 
 function AiField({
   name,
-  kind,
   fields,
-  marked,
+  saved,
   disabled,
-  help,
-  helpReserve,
 }: Readonly<{
   name: keyof typeof FIELD_KINDS;
-  kind: ReturnType<typeof kindFor>;
   fields: Fields;
-  marked: boolean;
+  saved: Saved;
   disabled: boolean;
-  help: string | undefined;
-  helpReserve: ReadonlyArray<string> | undefined;
 }>) {
-  const picker = { fields, kind, marked, disabled, help };
+  const kind = kindFor(name, fields.provider, saved);
+  const help = helpFor(name, fields, saved);
 
-  if (name === "model") return <ModelPicker {...picker} />;
+  if (name === "model") {
+    return <ModelPicker fields={fields} kind={kind} disabled={disabled} help={help} />;
+  }
 
-  if (name === "effort") return <EffortPicker {...picker} />;
+  if (name === "effort") {
+    return <EffortPicker fields={fields} kind={kind} disabled={disabled} help={help} />;
+  }
 
   return (
     <FormField
       field={fields[name]}
       label={AI_TEXT[name]}
       kind={kind}
-      marked={marked}
       help={help}
-      helpReserve={helpReserve}
       left={fields.models.leave}
-      status={name === "key" ? keyStatus(fields) : undefined}
+      status={name === "key" ? keyStatus(fields, saved.savedKey) : undefined}
     />
   );
 }
 
-interface AiFieldsProps {
-  readonly savedTarget: string | null;
-  readonly fields: Fields;
-  readonly disabled: boolean;
-  readonly publicOnly: boolean;
-  readonly savedKey: SavedKey;
-  readonly keyAtSavedAddress: SavedKey;
+function namesOf(fields: Fields) {
+  if (isCliProvider(fields.provider) && fields.cliChoice !== "custom") return [];
+
+  return PROVIDERS[fields.provider].names.filter(
+    (name) => name !== "effort" || effortShown(fields),
+  );
 }
 
-function controlsOf({ fields, disabled, publicOnly, savedKey, keyAtSavedAddress }: AiFieldsProps) {
-  const cli = isCliProvider(fields.provider);
-  const names =
-    cli && fields.cliChoice !== "custom"
-      ? []
-      : PROVIDERS[fields.provider].names.filter((name) => name !== "effort" || effortShown(fields));
-  const kinds = names.map((name) => ({
-    name,
-    kind: kindFor(
-      name,
-      fields.provider,
-      publicOnly,
-      savedKey !== "applies" && (!keyOptional(fields.provider) || savedKey === "unreadable"),
-    ),
-  }));
-
-  const offersEffort = "effort" in PROVIDERS[fields.provider].fields;
-  const marked = isMixed([
-    ...kinds.map(({ kind }) => kind),
-    ...(offersEffort ? [FIELD_KINDS.effort] : []),
-    ...(keyOptional(fields.provider) ? [FIELD_KINDS.key] : []),
-  ]);
-  const controls = kinds.map(({ name, kind }) => ({
-    name,
-    field: (
-      <AiField
-        key={name}
-        name={name}
-        kind={kind}
-        fields={fields}
-        marked={marked}
-        disabled={disabled}
-        help={helpFor(name, fields, { publicOnly, savedKey })}
-        helpReserve={name === "key" ? keyReserve(fields.provider, keyAtSavedAddress) : undefined}
-      />
-    ),
-  }));
-  return { controls, marked, offersEffort, cli };
-}
-
-export function AiFields(props: AiFieldsProps) {
-  const { fields, disabled, publicOnly, savedKey } = props;
-  const { controls, marked, offersEffort, cli } = controlsOf(props);
+export function AiFields({
+  savedTarget,
+  fields,
+  disabled,
+  saved,
+}: Readonly<{
+  savedTarget: string | null;
+  fields: Fields;
+  disabled: boolean;
+  saved: Saved;
+}>) {
+  const names = namesOf(fields);
   const target = listIdOf(fields.provider, fields.baseUrl.value);
-  const cacheable =
-    fields.provider !== "openai-compatible" || allowedAiUrl(fields.baseUrl.value, publicOnly);
-  const model = controls.find(({ name }) => name === "model")?.field;
+  const typesAddress = fields.provider === "openai-compatible";
+  const cacheable = !typesAddress || allowedAiUrl(fields.baseUrl.value, saved.publicOnly);
+  const part = (name: keyof typeof FIELD_KINDS) => (
+    <AiField key={name} name={name} fields={fields} saved={saved} disabled={disabled} />
+  );
+
   return (
     <>
       <AiProviderPicker fields={fields} disabled={disabled} />
-      {cli ? <CliChoicePicker fields={fields} disabled={disabled} /> : null}
-      {marked ? <RequiredLegend /> : null}
-      {controls
-        .filter(({ name }) => name !== "model" && name !== "effort")
-        .map((control) => control.field)}
-      {model === undefined ? null : (
+      {isCliProvider(fields.provider) ? (
+        <CliChoicePicker fields={fields} disabled={disabled} />
+      ) : null}
+      {names.filter((name) => name !== "model" && name !== "effort").map((name) => part(name))}
+      {names.some((name) => name === "model") ? (
         <ModelRegion
           key={target}
-          savedTarget={props.savedTarget}
+          savedTarget={savedTarget}
           target={cacheable ? target : null}
           view={fields.models.view}
-          hasTarget={fields.provider !== "openai-compatible" || fields.baseUrl.value.trim() !== ""}
-          offersEffort={offersEffort}
-          modelHelp={modelHelp(fields)}
-          effortHelp={helpFor("effort", fields, { publicOnly, savedKey })}
-          model={model}
-          effort={controls.find(({ name }) => name === "effort")?.field}
+          hasTarget={!typesAddress || fields.baseUrl.value.trim() !== ""}
+          offersEffort={"effort" in PROVIDERS[fields.provider].fields}
+          model={part("model")}
+          effort={names.some((name) => name === "effort") ? part("effort") : null}
         />
-      )}
+      ) : null}
     </>
   );
 }

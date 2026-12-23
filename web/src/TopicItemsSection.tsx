@@ -1,38 +1,10 @@
-import { useState } from "react";
-import type { RefObject } from "react";
-
 import { EmptyState } from "./EmptyState.tsx";
 import { LoadMore } from "./LoadMore.tsx";
-import { PageItemRow } from "./PageItemRow.tsx";
-import { TOPIC_SORT_LABEL } from "./text.ts";
-import { TOPIC_PAGE, itemsLabel } from "./topic-text.ts";
+import { tagHue } from "./tag-hue.ts";
+import { TOPIC_PAGE } from "./topic-text.ts";
+import { TopicItemRow } from "./TopicItemRow.tsx";
 import { useLoadMoreFocus } from "./use-load-more-focus.ts";
 import type { TopicReady } from "./use-topic-page.ts";
-
-function ItemList({
-  state,
-  list,
-}: Readonly<{ state: TopicReady; list: RefObject<HTMLOListElement | null> }>) {
-  const [now] = useState(Date.now);
-  const listed = state.overview.text !== null;
-
-  if (state.items.length === 0) {
-    return <EmptyState heading={TOPIC_PAGE.emptyHeading} line={TOPIC_PAGE.emptyLine} />;
-  }
-
-  return (
-    <ol ref={list} role="list" className="rl-list">
-      {state.items.map((item) => (
-        <PageItemRow
-          key={item.id}
-          item={item}
-          now={now}
-          note={listed && !item.inOverview ? TOPIC_PAGE.notInOverview : null}
-        />
-      ))}
-    </ol>
-  );
-}
 
 export function TopicItemsSection({
   state,
@@ -43,13 +15,18 @@ export function TopicItemsSection({
     more: state.more,
   });
 
+  if (state.items.length === 0) {
+    return <EmptyState heading={TOPIC_PAGE.emptyHeading} line={TOPIC_PAGE.emptyLine} />;
+  }
+
   return (
-    <section className="rl-items">
-      <header className="list-head">
-        <h2 className="results">{itemsLabel(state.topic.itemCount)}</h2>
-        <p className="label">{TOPIC_SORT_LABEL}</p>
-      </header>
-      <ItemList state={state} list={list} />
+    <section>
+      <h2 className="vh">{TOPIC_PAGE.itemsHeading}</h2>
+      <ol ref={list} role="list" className="ti-list" data-topic={tagHue(state.topic.key)}>
+        {state.items.map((item) => (
+          <TopicItemRow key={item.id} item={item} />
+        ))}
+      </ol>
       {state.next === null ? null : (
         <LoadMore
           more={state.more}

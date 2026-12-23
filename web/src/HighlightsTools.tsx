@@ -14,14 +14,12 @@ export function HighlightsTools({
   field,
   filtering,
 }: Readonly<{
-  state: PageState;
+  state: Exclude<PageState, { status: "failed" }>;
   look: Look;
   field: RefObject<HTMLInputElement | null>;
   filtering: Readonly<ReturnType<typeof useFilters>>;
 }>) {
-  if (state.status === "failed" || (state.status === "ready" && state.counts.total === 0)) {
-    return null;
-  }
+  if (state.status === "ready" && state.counts.total === 0) return null;
 
   return (
     <>

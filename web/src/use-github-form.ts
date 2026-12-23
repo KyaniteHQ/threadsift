@@ -5,7 +5,7 @@ import type { GithubSettingsView } from "../../src/core/contract/github-contract
 import { AI_TEXT } from "./ai-text.ts";
 import { credentialReasons } from "./credential-reasons.ts";
 import { removeGithubToken, saveGithubToken, verifyGithubToken } from "./github-api.ts";
-import { GITHUB_TEXT, TOKEN_STATES, refusalText, verifiedText } from "./github-text.ts";
+import { GITHUB_TEXT, TOKEN_PROBLEMS, refusalText, verifiedText } from "./github-text.ts";
 import { useField } from "./use-form.ts";
 import type { FieldState } from "./use-form.ts";
 import { useActionForm } from "./use-settings-action.ts";
@@ -73,7 +73,7 @@ function useRemove(token: FieldState, changed: Changed): Task {
 const WORDS = {
   noSealingKey: AI_TEXT["secret-missing"],
   noCredential: GITHUB_TEXT.notConfigured,
-  unreadable: TOKEN_STATES.unreadable,
+  unreadable: TOKEN_PROBLEMS.unreadable,
   removeNothing: GITHUB_TEXT.removeNothing,
 } as const;
 
@@ -86,8 +86,8 @@ export function useGithubForm(view: GithubSettingsView, changed: Changed) {
     tasks: { save: useSave(token, changed), verify, remove: useRemove(token, changed) },
     labels: LABELS,
     unavailable: credentialReasons(view.token, WORDS),
-    explainedBy: view.token === "none" ? GITHUB_STATE_ID : undefined,
+    explainedBy: TOKEN_PROBLEMS[view.token] === null ? undefined : GITHUB_STATE_ID,
   });
 
-  return { token, ...form, secretMissing: view.token === "no-sealing-key" };
+  return { token, ...form };
 }

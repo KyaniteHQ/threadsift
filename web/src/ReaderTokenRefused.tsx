@@ -1,5 +1,5 @@
 import type { Item } from "../../src/core/contract/item-wire.ts";
-import { SETTINGS_PATH } from "./address.ts";
+import { settingPath } from "./address.ts";
 import { OwnerOnly } from "./database-context.ts";
 import { InternalLink } from "./InternalLink.tsx";
 import { rejectsToken } from "./paste-card.ts";
@@ -12,7 +12,7 @@ export function ReaderTokenRefused({ item }: Readonly<{ item: Item }>) {
     <OwnerOnly>
       <p className="rd-note">{TOKEN_REFUSED.message}</p>
 
-      <InternalLink className="btn" to={SETTINGS_PATH}>
+      <InternalLink className="btn" to={settingPath("github")}>
         {TOKEN_REFUSED.link}
       </InternalLink>
     </OwnerOnly>

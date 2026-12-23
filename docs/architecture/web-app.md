@@ -29,7 +29,7 @@ Vite 8 targets Chrome and Edge 111 by default. Lightning CSS would lower `:dir(r
 - The app loads neither Tailwind's default theme, a second source of values, nor its Preflight reset, which would change the pages built on the old classes. So `p-4`, `text-xs`, `bg-red-500` and `sm:` produce nothing and no error. The names that work are in `theme.css`, and `medium:`, `narrow:` and `phone:` follow the `data-bp` bands of the app root. `dark:` does produce a rule, but it follows the system setting and not the owner's Theme, so no class uses it. The tokens carry each Theme.
 - Tailwind takes class names from any word in a `.tsx` file and in `float.ts`, the only `.ts` file it reads, so a word such as `table`, `grid` or `hidden` in code produces a utility. An old class must not carry such a name, because the utility would win over it.
 - `tailwindcss({ optimize: false })` leaves minifying and lowering to Vite's Lightning CSS. Tailwind's own pass compiles for browser targets of its own, so the build would have two sets of targets.
-- `Menu.tsx`, `Dialog.tsx`, `Select.tsx` and `Toast.tsx` in `web/src` hold the Base UI parts. They draw into the app root, or into the topmost modal `<dialog>` while one is open, never into `body`. The root's `data-*` rules reach them there, and the rest of the page is inert under a modal dialog.
+- `Menu.tsx`, `Tooltip.tsx`, `Dialog.tsx`, `Select.tsx` and `Toast.tsx` in `web/src` hold the Base UI parts. They draw into the app root, or into the topmost modal `<dialog>` while one is open, never into `body`. The root's `data-*` rules reach them there, and the rest of the page is inert under a modal dialog.
 - On touch, Base UI closes a Menu or a Select on the press outside it, and the click that follows opens whatever is under the finger (Chromium with touch emulation, 2026-12-23). Under `--bp-narrow` both therefore refuse that close and close on the click of their own backdrop.
 
 ## Settings and fonts
@@ -57,12 +57,13 @@ A choice waits in the browser until the Instance has it:
 
 ### Masthead panels
 
-- The Look panel is a `<dialog>` inside the app root, never a portal to `body`, so the root's `data-*` rules reach it. The Instance menu is the shared Menu, an ARIA `menu` whose links keep the browser's link keys, such as Control or Command with a click.
+- The Look panel is a `<dialog>` inside the app root, never a portal to `body`, so the root's `data-*` rules reach it. The Menu of the masthead is the shared Menu, an ARIA `menu` whose links keep the browser's link keys, such as Control or Command with a click.
 - A press outside closes a panel and leaves focus where the press put it. Returning focus to the button would take it from the field the owner pressed. Under `--bp-narrow` the panel or menu covers the page, so a press outside returns focus to the button.
-- A link from Settings to one of its own sections does not mount the page again, so the hash target does not run, and a Settings entry of the Instance menu reveals its section itself. It does so once the menu has closed, because the section's heading takes focus only when nothing else holds it.
+- The notice of open Proposals stands before the Look button. Its number comes from a read after the page shows, so it takes room that was free and moves no button. The Proposals page reports its own number after each decision, so the notice needs no second read.
+- A heading that takes focus when a page or a setting opens leaves the focus alone while a panel, a menu or a dialog is open. Base UI gives a message of the app the role `dialog` too, so the message carries `data-toast` and does not count as one. Without that mark, Show in a message would open a setting and leave the focus behind.
 - A page does not move focus to its heading while a panel is open, because the move would close the popover through its `focusout` watcher.
-- The Look panel opened from the masthead is placed from the masthead's end, not anchored to its button, because a Style changes the width of the Instance button and so moves the Look button. Until the popover closes it can sit off its button. In Chromium on 2026-12-23 the masthead showed its page links down to 770px in Gallery and down to 850px in Ink, so between those widths a change of Style can also switch the masthead between its links and its Menu button.
-- `keepInWindow` and `awaitRoom` observe the bar around the containing block, not the containing block. The containing block's width changes while the masthead switches to its Menu button, and observing it raised a `ResizeObserver` loop error under browser zoom. On 2026-12-08 at a 16px root, in windows 220 to 900px tall, every control of the four panels could be reached by scroll, in normal and forced colours.
+- The Look panel opened from the masthead is placed from the masthead's end, not anchored to its button, because a Style changes the width of the words after it and so moves the Look button. Until the popover closes it can sit off its button. In Chromium on 2026-12-23, with a notice of 2 Proposals, the masthead showed its page links from 780px up in Ink, from 880px up in Gallery and at every width from 760px up in the other Styles, so below those widths a change of Style can also move the links between the row and the bar at the bottom.
+- `keepInWindow` and `awaitRoom` observe the bar around the containing block, not the containing block. The containing block's width changes while the masthead switches to its short form, and observing it raised a `ResizeObserver` loop error under browser zoom. On 2026-12-08 at a 16px root, in windows 220 to 900px tall, every control of the four panels could be reached by scroll, in normal and forced colours.
 
 ### Fonts
 
@@ -78,6 +79,9 @@ A choice waits in the browser until the Instance has it:
 
 - The gutter spacer `.frame::after` is pure CSS, so no script measures it, and a change between classic and overlay scrollbars, or a zoom, lays the frame out at once. Switching a classic scrollbar to none and back on a loaded page moved the last masthead button by 15px and back, and left the wordmark where it was (Chromium 156, 2026-11-29).
 - `scrollbar-gutter: stable` reserves the room of a classic scrollbar whether or not the box scrolls ([MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/scrollbar-gutter)). In Chromium 156 with scrollbars hidden (headless), it still reserves 15px while an `overflow: scroll` box measures 0, and a box with `width: 0` gets no gutter where `width: fit-content` gets 15px (2026-11-29). The spacer therefore carries the same two declarations as the scrollers.
+- Base UI turns a tooltip off for touch, because touch has no hover ([Base UI, Tooltip](https://base-ui.com/react/components/tooltip)). `HelpTip` therefore also opens its tooltip on a press, and its text stays in the page as the description of the button and, where `id` is given, of the field.
+- The masthead is a subgrid over the frame's two columns, and `.pg` scrolls in the row below. The end column of the frame is as wide as a classic scrollbar, so the Menu ends on the line where the content of a scrolling page ends.
+- A Topic page always shows its scrollbar track, because its head is a band across the page and would otherwise end short of the window's edge beside an empty gutter.
 - WCAG 1.4.13 (content on hover or focus) requires that the owner can dismiss a tooltip without moving the pointer or focus. Escape therefore hides the shown tooltip and handles that key press, so no other handler acts on it.
 - With `overflow-wrap: anywhere` alone, Chromium breaks a 45-character name at 300px after 44 characters and leaves one, and `text-wrap: balance` does not balance a break that `overflow-wrap` makes. A byline name with no space therefore uses `word-break: break-all`.
 
@@ -86,7 +90,7 @@ A choice waits in the browser until the Instance has it:
 - The setup, sign-in and reset screens stay in the entry chunk. Which one shows is known only after the session answer, and a lazy one would add a request before its form.
 - Set the route and the session view only inside a transition. An update outside a transition hides the current screen behind the fallback until the next screen's chunk arrives.
 - Rolldown's automatic splitting makes one common chunk per set of importers ([Rolldown, Automatic code splitting](https://rolldown.rs/in-depth/automatic-code-splitting)), and the entry loads all of them before first paint. The `shared` group therefore takes the modules the entry needs that two chunks share. Its `$initial` tag limits it to modules the entry imports statically ([Rolldown, Manual code splitting](https://rolldown.rs/in-depth/manual-code-splitting)). Without the tag the group also takes a module that only lazy chunks share, and the entry then loads it.
-- After a change to the `codeSplitting` groups or to what is lazy, run `pnpm build` and count the `modulepreload` links in the built `index.html`. Each one is a file that the first paint waits for. No test counts them. The build has 3: the Rolldown runtime, `zod` and `shared`. Measured on 2026-12-23 with `gzip -9 -c <file> | wc -c`, the entry script and these 3 files are 227.5 kB together. Base UI's Menu is in it, because the masthead needs it.
+- After a change to the `codeSplitting` groups or to what is lazy, run `pnpm build` and count the `modulepreload` links in the built `index.html`. Each one is a file that the first paint waits for. No test counts them. The build has 3: the Rolldown runtime, `zod` and `shared`. Measured on 2026-12-23 with `gzip -9 -c <file> | wc -c`, the entry script and these 3 files are 238.9 kB together. Base UI's Menu and Tooltip are about 51 kB of that, because the masthead needs both.
 
 ## Addresses and history
 
@@ -103,7 +107,7 @@ A choice waits in the browser until the Instance has it:
 - A write needs a deadline of its own, because headless Chromium 156 kept a `POST` to a server that never answers pending for 420 s, when the measurement stopped. Every write therefore names its deadline as a required argument.
 - The Import batch size and deadline are arithmetic from their source constants, not runs of slow short links. A short link with more hops, or a link that waits on the full fetch deadline, can still pass the deadline. The screen then reads the saved cursor again.
 - Only the Restore part uploads and the Restore start call use `NO_DEADLINE`, because a part's time depends on the owner's link.
-- Two tabs that press Start import at the same moment read the same cursor, and one of them ends as `stopped`. The cursor never moves back.
+- Two tabs that press Import links at the same moment read the same cursor, and one of them ends as `stopped`. The cursor never moves back.
 - `useGuard` sets a ref before its first await, so a second press in the same frame does nothing while the first request is on its way. A `busy` state alone is still false until the next render. A button the guard blocks keeps `aria-disabled` instead of `disabled`, so focus stays on it.
 
 ### What a failed state after a write means
@@ -203,20 +207,29 @@ An address with a Highlight or `?note` belongs to one visit, so Back to it reach
 
 ## Settings page
 
-### Load
+### One setting at a time
 
-A section's loaded height depends on its answer, so its loading placeholder cannot reserve it. Before paint, `SettingsMain` moves the scroll position by the height that a section above the one in view gained or lost, so the section in view stays where it was.
+- Every setting stays mounted, and all but one carry `hidden`. Typed text, a key or token that shows once, a running upload and a poll would otherwise end when the owner opens another setting. The address alone says which one is shown, so Back and Forward need no state of their own.
+- The page reads the setting on show first. The page sends one request for each setting, and a browser runs only a few HTTP/1.1 requests to one host at a time, so the shown one could otherwise wait behind the others.
+- `/settings` is one address for two screens: Look beside the list from `--bp-narrow` up, and the list alone below. The address stays `/settings` at every width, so a window that changes width adds no history entry and a link to it works on every screen.
 
-### Rail and sections
+### What a hidden setting may do
 
-The repository keeps a script to mark the section in view instead of `scroll-target-group` and `:target-current`, which only Chromium 140 and later supports ([MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/:target-current)).
+- Its work goes on, but it takes no key and says nothing. Escape listens on the whole page, so without this rule Escape in one setting would drop a Daily budget typed in another. A failure that arrives while its setting is hidden is on screen when the owner comes back and is never read out late.
+- A new owner key, a key whose activation got no clear answer and a new agent token show once, and leaving Settings loses them. While their setting is hidden, a message of the app with Show stands for each. It has no time limit and never holds the value.
+- The model list ignores a width of 0. A hidden setting measures 0, and storing it would replace the height that the next visit reserves.
+
+### What the list marks
+
+- The list marks only a setting that needs the owner, by the rules of `setting-exceptions.ts`. Each mark is computed from the answer that the setting's own form draws, so a repair takes it away without a reload. A failed read, a new key and a new token stay out of the list, because they belong to this visit and not to the Instance.
+- The list starts no check of its own, because a check can cost money. The Obsidian conflicts are read again only while that setting is on show, so their mark is as fresh as the last look at it.
 
 ### Model list
 
 - A typed key goes only to the Base URL it was typed for. The key field clears as soon as the Base URL text becomes another address, and a changed Provider clears it too. A saved key never reaches the browser. The Instance uses it when the Provider and Base URL equal the saved ones.
 - A list of models draws at most `MODEL_ROWS_SHOWN` matches. A keystroke in the filter took 49 to 66 ms to the next paint with 100 rows drawn, 114 ms with 300, 184 ms with 1,000, 901 ms with 3,000 and 8,961 ms with 10,000 (Chromium 1284px wide, a local `/models` answer of that many ids, one run each, 2026-11-29), which is why the cap is 100.
 
-### GitHub token section
+### GitHub token
 
 The prefilled link to GitHub's new fine-grained token page omits `target_name`, which has a known bug ([community discussion 188111](https://github.com/orgs/community/discussions/188111)).
 
@@ -232,7 +245,7 @@ The prefilled link to GitHub's new fine-grained token page omits `target_name`, 
 - The Instance address comes from the configured public origin and never from the browser's address. The owner may sit on a LAN or `http` address, which the bot refuses, because it runs in Grok's cloud.
 - A failed Create token answer proves nothing, so the page reads the token list before and after the press. A token that the second read marks `botInstall` and the first read lacked shows that the token was made. The name proves nothing, because the owner can give any token the name "Threadsift bot".
 - Create token makes a token with `add` only. The box "Let the bot read the library" adds `read`, which chat search and X bookmark sync need, and the owner sees that a leaked token then reads every Item. The page never sends scopes. The Instance picks them from the box ([Extension and Threadsift bot](extension-and-threadsift-bot.md#self-update)).
-- Pressing Create token again makes the new token the one whose install report the Instance accepts. The earlier token stays valid until the owner revokes it, and the help line says so.
+- Pressing Create token again makes the new token the one whose install report the Instance accepts. The earlier token stays valid until the owner revokes it, and the help says so.
 - The address help names `THREADSIFT_PUBLIC_ORIGIN` as the way to use another address, because the address shown comes from that setting on both targets and never from the browser's address.
 
 ## Installable app and share arrivals

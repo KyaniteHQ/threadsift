@@ -36,12 +36,14 @@ export function KeyNotActivated({
         {OWNER_KEY.overTitle}
       </Heading>
       <p>{reason}</p>
-      <button ref={button} type="button" className="btn btn-acc" onClick={restart}>
-        {RESET.writeNew}
-      </button>
-      <InternalLink className="btn btn-plain btn-flush" to={LIBRARY_PATH}>
-        {RESET.back}
-      </InternalLink>
+      <div className="acts">
+        <button ref={button} type="button" className="btn btn-acc" onClick={restart}>
+          {RESET.writeNew}
+        </button>
+        <InternalLink className="btn btn-quiet" to={LIBRARY_PATH}>
+          {RESET.back}
+        </InternalLink>
+      </div>
     </section>
   );
 }

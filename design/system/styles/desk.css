@@ -92,7 +92,6 @@
   --lede-tracking: -0.025em;
   --display-word-spacing: -0.01em;
   --body-word-spacing: 0em;
-  --ls-label: 0em;
   --lh-display: 1.12;
   --lh-heading: 1.2;
   --lh-title: 1.24;
@@ -133,8 +132,11 @@
   --r4: 50%;
   --card-r: 10px;
   --field-r: 0px;
+  --field-edge: 0 0 var(--hw);
+  --field-pad: 0px;
   --lead-r: 10px;
   --hw: 1px;
+  --mast-h: 80px;
   --ctl-hw: 1.5px;
   --current-w: 2px;
   --reading-h: 4px;

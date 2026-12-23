@@ -1,62 +1,69 @@
-.bs-col {
-  gap: var(--s5);
-}
 .bs-steps {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s5);
+  display: grid;
+  gap: 52px;
   margin: 0;
   padding: 0;
-  max-inline-size: var(--measure-help);
   list-style: none;
   counter-reset: bs-step;
 }
 .bs-step {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s2);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--s4) 44px;
   counter-increment: bs-step;
+
+  p {
+    margin: 0;
+  }
 }
-.bs-step + .bs-step {
-  padding-block-start: var(--s5);
-  border-block-start: var(--hw) solid var(--line);
-}
-.bs-step p {
-  margin: 0;
-}
-.bs-h {
-  margin: 0;
-}
-.bs-h::before {
-  content: counter(bs-step) ". ";
-  color: var(--muted);
-  font-family: var(--f-mono);
-}
-.bs-step .label {
-  margin-block-start: var(--s2);
-}
-.bs-routines {
+.bs-label {
   display: flex;
-  flex-direction: column;
-  gap: var(--s2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  align-items: center;
+  min-block-size: var(--s6);
 }
-.bs-routines li {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s1);
+.bs-head {
+  align-self: start;
+
+  h2 {
+    display: inline;
+    margin: 0;
+    font-family: var(--f-display);
+    font-size: var(--t-h2);
+    font-weight: var(--dw);
+    letter-spacing: var(--heading-tracking);
+    word-spacing: var(--display-word-spacing);
+    line-height: var(--lh-heading);
+  }
+  h2::before {
+    content: counter(bs-step);
+    margin-inline-end: 0.5em;
+  }
 }
-.bs-open {
-  padding-inline: 0;
+.bs-body {
+  display: grid;
+  justify-items: start;
+  gap: 20px;
+  max-width: 640px;
+
+  > :not(.btn, .vh) {
+    width: 100%;
+  }
+}
+.bs-head > button {
+  vertical-align: middle;
+}
+.bs-token .tok-scope {
+  border: 0;
+  padding-block: 0;
 }
 .bs-token,
 .bs-task {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s2);
+  display: grid;
+  gap: var(--s3);
 }
-.bs-token {
-  margin-block-start: var(--s3);
+.app[data-bp~="narrow"] .bs-steps {
+  gap: 40px;
+}
+.app[data-bp~="narrow"] .bs-step {
+  grid-template-columns: minmax(0, 1fr);
 }

@@ -8,7 +8,7 @@ The token only reads public repositories. Threadsift encrypts it with `THREADSIF
 
 1. Open [GitHub's new fine-grained token page](https://github.com/settings/personal-access-tokens/new?name=Threadsift&description=Threadsift+reads+public+repositories+for+pasted+links+at+a+higher+request+limit&expires_in=365). The link fills in the name, a description and an expiry of 365 days. If GitHub says the expiry is above the limit of your account or organization, choose a shorter expiry on the form.
 2. Leave every permission as it is, and generate the token. Every token can read public repositories.
-3. In Threadsift, open Settings, paste the token into the GitHub token section, and choose **Save token**.
+3. In Threadsift, open **Settings**, then **GitHub**. Paste the token and choose **Save token**.
 4. Choose **Verify token**. Settings shows how many requests are left this hour.
 
 ## Replace, remove or let it expire
@@ -19,4 +19,4 @@ The token only reads public repositories. Threadsift encrypts it with `THREADSIF
 
 ## When the token cannot be read
 
-When Settings says "This instance can’t read the saved token", follow [Keep the secret key](self-hosting.md#keep-the-secret-key). When it says "Tokens need a secret key on this instance", `THREADSIFT_SECRET_KEY` is missing, and **Save token** and **Verify token** are unavailable.
+When GitHub in Settings says "This instance can’t read the saved token", follow [Keep the secret key](self-hosting.md#keep-the-secret-key). When it says that `THREADSIFT_SECRET_KEY` is missing, invalid or changed, set the key. Until then, **Save token** and **Verify token** are unavailable.

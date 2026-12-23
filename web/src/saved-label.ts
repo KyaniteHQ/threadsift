@@ -28,6 +28,14 @@ export function dateLabel(at: number, now: number): string {
   return (sameYear ? DAY_IN_YEAR : DAY_WITH_YEAR).format(at);
 }
 
+export function dayLabel(at: number, now: number): string {
+  const days = daysBetween(at, now);
+
+  if (days === 0) return "Today";
+
+  return days === 1 ? "Yesterday" : dateLabel(at, now);
+}
+
 export function ageLabel(savedAt: number, now: number): string {
   const sameYear = isSameYear(savedAt, now);
   const days = daysBetween(savedAt, now);

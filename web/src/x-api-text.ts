@@ -13,14 +13,12 @@ export const X_API_TEXT = {
   autoApi:
     "Auto will read pasted X links through the paid X API because only its token is ready. Each item costs at most {item} per UTC day.",
   autoNone: "Auto keeps X links as link-only items because no reader is ready.",
-  spend: "Paid X API limits: {item} per item and {day} per UTC day ({spent} counted today).",
   apiOnly:
     "Only the paid X API reads X links. If it can’t be used, the link stays link-only and the other readers are never tried.",
   tokenLabel: "Bearer token",
-  tokenNoSealingKey: "Tokens need a secret key on this instance",
   tokenNone: "No token saved",
-  tokenSaved: "Token saved",
-  tokenUnreadable: "Saved token can’t be read",
+  tokenUnreadable:
+    "This instance can’t open the saved token. Save it again, or restore the original THREADSIFT_SECRET_KEY and reload this page.",
   missingSecret:
     "This instance has no secret key to encrypt saved tokens, so a Bearer token can’t be saved.",
   saveToken: "Save token",
@@ -30,8 +28,6 @@ export const X_API_TEXT = {
   checkLimit: "Daily check limit (USD)",
   checkError:
     "Enter a daily check limit from {checkMin} to 100 USD. Use a period or comma, with up to 6 decimal places.",
-  checkSpend:
-    "Daily check limit: {check} per UTC day ({spent} counted today). Combined with the reading limit, this instance can spend at most {total} on X per UTC day.",
   checkHelp:
     "Once a UTC day, the daily check removes posts X deleted, protected, suspended or deactivated, and leaves them as link-only items. It also rereads edited posts. It reserves {batchPrice} per stored post up front, then counts what X bills. After an interrupted run, the count for that UTC day can differ from X’s bill. It takes at least half an hour and uses X’s state from when it starts, so a post deleted up to an hour earlier may wait until the next day. Check now asks X about the stored posts and removes the X content of items whose posts X no longer shows. A later scheduled run continues an unfinished check in the same library. After a restore replaces the library, the daily check starts again within the same limit. Check now skips edits and costs {price} per post X still shows. Both share the daily check limit, apart from the reading limit.",
   checkNow: "Check now",
@@ -39,7 +35,6 @@ export const X_API_TEXT = {
   checkNeed:
     "Stored posts: {posts}; the daily check reserves {batchNeed}, and Check now costs at most {need}.",
   dailyLabel: "Daily check",
-  stateNever: "Not run yet",
   stateRunning: "Waiting for X to finish.",
   stateProgress: "Checked {looked} of {ids} so far.",
   stateDone: "Finished {when}: {ids} checked, {removed} removed, {refreshed} refreshed.",
@@ -65,8 +60,11 @@ export const X_API_TEXT = {
   dayFull: "Verify token can’t run because today’s UTC day limit has less than {cost} left.",
   readsWait:
     "Today’s remaining limit is below the per-item limit. Paid X API reads that need more wait until the next UTC day.",
-  limitsHelp:
-    "Enter amounts in USD: 0.10 to 10 per item, 0.30 to 100 per UTC day (at least the item limit), and {checkMin} to 100 for the daily check. Use a period or comma, with up to 6 decimal places.",
+  itemHelp: "The most one item can cost per UTC day, from 0.10 to 10 USD.",
+  dayHelp:
+    "The most that reading X links can cost per UTC day, from 0.30 to 100 USD and at least the per-item limit. {spent} counted today.",
+  checkLimitHelp:
+    "The most that the daily check and Check now can cost per UTC day, from {checkMin} to 100 USD. {spent} counted today. With the reading limit, this instance can spend at most {total} on X per UTC day.",
   itemError:
     "Enter an item limit from 0.10 to 10 USD. Use a period or comma, with up to 6 decimal places.",
   dayError:
@@ -137,12 +135,8 @@ export const USD = new Intl.NumberFormat("en-US", {
 
 export const xAmount = (micros: number) => USD.format(micros / MICROS_PER_USD);
 
-export function spendText(spend: Readonly<XApiSettingsView>) {
-  return filled(X_API_TEXT.spend, {
-    item: xAmount(spend.itemLimitMicros),
-    day: xAmount(spend.dayLimitMicros),
-    spent: xAmount(spend.today.micros),
-  });
+export function dayHelp(spend: Readonly<XApiSettingsView>) {
+  return filled(X_API_TEXT.dayHelp, { spent: xAmount(spend.today.micros) });
 }
 
 export const VERIFY_REFUSALS = {
@@ -192,9 +186,9 @@ export const CHECK_REASONS = {
 
 export const CHECK_MIN = xAmount(X_API_POST_MICROS);
 
-export function checkSpendText(spend: Readonly<XApiSettingsView>) {
-  return filled(X_API_TEXT.checkSpend, {
-    check: xAmount(spend.checkLimitMicros),
+export function checkLimitHelp(spend: Readonly<XApiSettingsView>) {
+  return filled(X_API_TEXT.checkLimitHelp, {
+    checkMin: CHECK_MIN,
     spent: xAmount(spend.check.spentTodayMicros),
     total: xAmount(spend.dayLimitMicros + spend.checkLimitMicros),
   });

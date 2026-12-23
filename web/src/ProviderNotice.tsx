@@ -6,7 +6,7 @@ export function ProviderNotice({ notice }: Readonly<{ notice: Notice }>) {
   if (notice.kind === "none") return null;
 
   return (
-    <div className="sec imp-notice">
+    <div className="imp-notice">
       <p>{notice.kind === "plan" ? planNoticeLabel(notice.provider) : IMPORT.noProvider}</p>
       <PlaceLink to="ai-settings" />
     </div>

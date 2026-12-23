@@ -1,5 +1,5 @@
 import { instanceOrigin } from "../../lib/instance-origin.ts";
-import { element, say } from "../../lib/page-look.ts";
+import { element, helpButton, say } from "../../lib/page-look.ts";
 import { loadSettings, saveSettings, tokenRefusal } from "../../lib/settings.ts";
 import type { Failure, Refusal, SettingsState } from "../../lib/settings.ts";
 import type { AddressCheck, ConfigView } from "../../lib/state.ts";
@@ -60,20 +60,25 @@ function field(label: string, input: HTMLElement, hint: HTMLElement): HTMLDivEle
   return element(
     "div",
     { class: "ext-field" },
-    element("label", { for: input.id, class: "label" }, label),
+    element(
+      "div",
+      { class: "ext-label" },
+      element("label", { for: input.id, class: "label" }, label),
+      helpButton(TEXT.helpAbout.replace("{name}", label), hint),
+    ),
     hint,
     element("div", { class: "field" }, input),
   );
 }
 
-function showTokenHint({ hasToken }: Readonly<ConfigView>): void {
-  tokenHint.textContent = hasToken ? TEXT.tokenKept : TEXT.tokenHint;
+function showTokenKept({ hasToken }: Readonly<ConfigView>): void {
+  token.placeholder = hasToken ? TEXT.tokenKept : "";
 }
 
 function showStored(stored: Readonly<ConfigView>): void {
   address.value = stored.origin ?? "";
   token.value = "";
-  showTokenHint(stored);
+  showTokenKept(stored);
 }
 
 const READS_REDDIT: ReadonlySet<AddressCheck> = new Set(["works", "scope-refused"]);
@@ -88,7 +93,7 @@ function showSaved(state: Readonly<Saved>): void {
   const settled = state.check === "works" && !changedSinceSubmit();
 
   if (settled) showStored(state.stored);
-  else showTokenHint(state.stored);
+  else showTokenKept(state.stored);
 
   say(result, checkText(state), settled && !state.accessKept ? "ok" : "warn");
 }

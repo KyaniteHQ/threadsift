@@ -1,6 +1,7 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import type { ProposalPage } from "../../src/core/contract/proposal-contract.ts";
+import { openProposals, useProposalsReport } from "./open-proposals.ts";
 import { fetchProposals } from "./proposals-api.ts";
 import { samePages, usePagedRead } from "./use-paged-read.ts";
 import { usePolling } from "./use-polling.ts";
@@ -24,6 +25,12 @@ function withMoreProposals(shown: Readonly<ProposalPage>, added: Readonly<Propos
 export function useProposalsPage() {
   const source = usePagedRead(PROPOSAL_READS, withMoreProposals);
   const { state, retry, refresh } = source;
+  const reportOpen = useProposalsReport();
+
+  useEffect(() => {
+    if (state.status === "ready") reportOpen(openProposals(state));
+  }, [state, reportOpen]);
+
   const reload = useCallback(() => refresh(coversLoaded), [refresh]);
   const [focusResult, setFocusResult] = useState(false);
   const [announcement, setAnnouncement] = useState({ text: SILENT, press: 0 });

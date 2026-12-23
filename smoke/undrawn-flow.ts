@@ -9,13 +9,13 @@ import { FIRST, MERGED_TOPIC, withMergedTopic } from "./address-items.ts";
 import { heldAnswer, listReads } from "./held-reads.ts";
 import { afterTwoFrames } from "./reader-side-items.ts";
 import { pasteLink } from "./saved-page-flow.ts";
-import { atPhoneWidth, menuEntry, openPhoneMenu } from "./screen-checks.ts";
+import { atPhoneWidth, mainPages, menuEntry, openOwnerMenu } from "./screen-checks.ts";
 
 const heading = (page: Page, name: string) =>
   page.getByRole("heading", { level: 1, name, exact: true });
 
 async function openFromPhoneMenu(page: Page, name: string): Promise<void> {
-  await openPhoneMenu(page);
+  await openOwnerMenu(page);
   await menuEntry(page, name).click();
   await expect(heading(page, name)).toBeVisible();
 }
@@ -27,7 +27,7 @@ async function pasteAnsweredOnTheIndex(page: Page): Promise<void> {
   await page.goto("/");
   await pasteLink(page, FIRST.link);
   await paste.reached;
-  await openFromPhoneMenu(page, INDEX_PAGE.masthead);
+  await mainPages(page).getByRole("link", { name: INDEX_PAGE.masthead, exact: true }).click();
   await paste.release();
   await afterTwoFrames(page);
   await expect(page).toHaveURL(/\/topics$/u);

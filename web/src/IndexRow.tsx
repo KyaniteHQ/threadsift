@@ -3,32 +3,28 @@ import { memo, useId } from "react";
 import type { IndexTopic } from "../../src/core/contract/topic-index-contract.ts";
 import { topicPath } from "../../src/core/contract/topic-path.ts";
 import { InternalLink } from "./InternalLink.tsx";
-import { itemsLabel, topicLinkLabel } from "./topic-text.ts";
+import { tagHue } from "./tag-hue.ts";
 
 export const IndexRow = memo(function IndexRow({ topic }: Readonly<{ topic: IndexTopic }>) {
   const lineId = useId();
-  const { key, name, itemCount, overviewLine } = topic;
+  const { key, name, overviewLine } = topic;
 
   return (
-    <li>
-      <article className="rl-row ix-it">
-        <h2 className="rl-title">
-          <InternalLink
-            className="rl-open"
-            to={topicPath(key)}
-            aria-label={topicLinkLabel(name)}
-            aria-describedby={overviewLine === null ? undefined : lineId}
-          >
-            <bdi dir="auto">{name}</bdi>
-          </InternalLink>
-        </h2>
-        <p className="ix-count">{itemsLabel(itemCount)}</p>
-        {overviewLine === null ? null : (
-          <p id={lineId} className="rl-sum ix-line" dir="auto">
-            {overviewLine}
-          </p>
-        )}
-      </article>
+    <li className="ix-row" data-topic={tagHue(key)}>
+      <h2 className="ix-name">
+        <InternalLink
+          className="rl-open"
+          to={topicPath(key)}
+          aria-describedby={overviewLine === null ? undefined : lineId}
+        >
+          <bdi dir="auto">{name}</bdi>
+        </InternalLink>
+      </h2>
+      {overviewLine === null ? null : (
+        <p id={lineId} className="ix-line" dir="auto">
+          {overviewLine}
+        </p>
+      )}
     </li>
   );
 });

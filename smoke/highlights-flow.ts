@@ -6,7 +6,7 @@ import { NOTE_TITLE } from "../src/core/contract/reader-text.ts";
 import { HIGHLIGHTS_PAGE } from "../web/src/highlights-page-text.ts";
 import { DELETE_CONFIRM, REMOVE_GROUP } from "../web/src/reader-text.ts";
 import { LIBRARY_LINK, LOAD_MORE } from "../web/src/text.ts";
-import { HIGHLIGHTS, NOTE, TITLE, keepHighlightsAndNote, sentence } from "./highlights-seed.ts";
+import { HIGHLIGHTS, NOTE, keepHighlightsAndNote, sentence } from "./highlights-seed.ts";
 import { libraryHeader } from "./library-header.ts";
 import { itemDetail } from "./saved-item.ts";
 import {
@@ -84,18 +84,20 @@ async function removeKeepingMovedFocus(page: Page, item: number, mark: Locator, 
 }
 
 async function expectKindCounts(page: Page, item: number): Promise<void> {
-  const results = page.locator("p.results");
+  const announced = (text: string) => page.getByText(text, { exact: true });
   const { note, highlights } = await itemDetail(page.request, item);
   const kept = String(highlights.items.length);
 
   await page.goto("/highlights");
-  await expect(results).toHaveText(`${kept} highlights, 1 note`);
+  await expect(announced(`${kept} highlights, 1 note`)).toBeAttached();
   await page
     .getByRole("searchbox", { name: HIGHLIGHTS_PAGE.searchLabel, exact: true })
     .fill("opens");
-  await expect(results).toHaveText(
-    `1 matching “opens”, ${String(highlights.items.length + 1)} highlights and notes in the library`,
-  );
+  await expect(
+    announced(
+      `1 matching “opens”, ${String(highlights.items.length + 1)} highlights and notes in the library`,
+    ),
+  ).toBeAttached();
 
   const cleared = await page.request.put(`/api/items/${String(item)}/note`, {
     headers: await libraryHeader(page.request),
@@ -104,7 +106,7 @@ async function expectKindCounts(page: Page, item: number): Promise<void> {
 
   expect(cleared.status()).toBe(200);
   await page.goto("/highlights");
-  await expect(results).toHaveText(`${kept} highlights`);
+  await expect(announced(`${kept} highlights`)).toBeAttached();
   await page.goto(`/items/${String(item)}`);
 }
 
@@ -117,12 +119,14 @@ export async function highlightsFlow(page: Page): Promise<void> {
   await expect(
     page.getByRole("heading", { level: 1, name: HIGHLIGHTS_PAGE.title, exact: true }),
   ).toBeVisible();
-  await expect(page.locator("p.results")).toHaveText(`${String(HIGHLIGHTS)} highlights, 1 note`);
+  await expect(
+    page.getByText(`${String(HIGHLIGHTS)} highlights, 1 note`, { exact: true }),
+  ).toBeAttached();
 
-  const entries = page.locator(".hp-it");
+  const entries = page.locator(".hp-entry");
 
   await expect(entries).toHaveCount(PAGE_SIZE);
-  await expect(entries.first().locator(".hp-kind .label")).toHaveText(HIGHLIGHTS_PAGE.kindNote);
+  await expect(entries.first().locator("b")).toHaveText(HIGHLIGHTS_PAGE.kindNote);
   await expect(entries.first()).toContainText(NOTE);
   await expect(entries.nth(1)).toContainText(sentence(1));
 
@@ -131,7 +135,7 @@ export async function highlightsFlow(page: Page): Promise<void> {
   await expect(entries.last()).toContainText(sentence(HIGHLIGHTS));
   await expect(page.getByRole("button", { name: LOAD_MORE, exact: true })).toHaveCount(0);
 
-  await entries.last().getByRole("link", { name: TITLE }).click();
+  await entries.last().getByRole("link").click();
   await expect(page).toHaveURL(
     new RegExp(`/items/${String(item)}\\?highlight=${String(oldestHighlight)}$`, "u"),
   );

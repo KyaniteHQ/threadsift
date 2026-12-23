@@ -115,7 +115,7 @@ Install [Podman](https://podman.io/docs/installation). On macOS and Windows, sta
    Until you set up the owner, the Instance logs a new `Setup code: <code>` line each time it starts. Only the newest code works. If the line is not there yet, run the command again after a few seconds.
 
 4. Open http://127.0.0.1:8080 in your browser. Enter the setup code, save the owner key and choose **Continue** to activate it.
-5. Open Settings and choose a Provider. If it needs an API key, Claude Code or Codex on the container, or Grok Bot, follow the [Provider setup guide](docs/guides/providers.md). Press **Save**, then press **Verify**. Verify writes one small real Digest without adding an Item.
+5. Open Settings, then AI Provider, and choose a Provider. If it needs an API key, Claude Code or Codex on the container, or Grok Bot, follow the [Provider setup guide](docs/guides/providers.md). Press **Save**, then press **Verify**. Verify writes one small real Digest without adding an Item.
 6. Paste your first link.
 
 The Instance responds only on this machine, over plain HTTP. To reach it from other devices, read [Run Threadsift on your own server](docs/guides/self-hosting.md).

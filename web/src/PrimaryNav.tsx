@@ -1,43 +1,42 @@
 import { useVisitor } from "./database-context.ts";
 import { InternalLink } from "./InternalLink.tsx";
-import { NAV } from "./pages.ts";
-import type { NavPage } from "./pages.ts";
+import { MAIN_PAGES } from "./pages.ts";
+import type { NamedPage } from "./pages.ts";
+import { useShell } from "./shell-context.ts";
 import { PAGES_NAV_LABEL } from "./text.ts";
 
-interface NavEntry {
-  readonly path: string;
-  readonly label: string;
-  readonly current: "page" | "true" | undefined;
+type Current = "page" | "true" | undefined;
+
+export function useCurrentPage(): (page: NamedPage) => Current {
+  const { place, path } = useShell();
+
+  return (page) => {
+    if (page.path === path) return "page";
+
+    return page.place !== null && page.place === place ? "true" : undefined;
+  };
 }
 
-export function useNavEntries(place: NavPage | null, path: string): ReadonlyArray<NavEntry> {
+export function useShownPages(pages: ReadonlyArray<NamedPage>): ReadonlyArray<NamedPage> {
   const visitor = useVisitor();
 
-  return NAV.filter((page) => !visitor || !page.owner).map((page) => {
-    const kind = page.path === path ? "page" : "true";
-
-    return {
-      path: page.path,
-      label: page.label,
-      current: page.place === place ? kind : undefined,
-    };
-  });
+  return pages.filter((page) => !visitor || !page.owner);
 }
 
 export function PrimaryNav({
-  place,
-  path,
   className,
-}: Readonly<{ place: NavPage | null; path: string; className: string }>) {
-  const entries = useNavEntries(place, path);
+  inert = false,
+}: Readonly<{ className: string; inert?: boolean }>) {
+  const pages = useShownPages(MAIN_PAGES);
+  const currentOf = useCurrentPage();
 
   return (
-    <nav className={className} aria-label={PAGES_NAV_LABEL}>
+    <nav className={className} aria-label={PAGES_NAV_LABEL} inert={inert}>
       <ul role="list">
-        {entries.map((entry) => (
-          <li key={entry.path}>
-            <InternalLink className="nav-link" to={entry.path} aria-current={entry.current}>
-              {entry.label}
+        {pages.map((page) => (
+          <li key={page.path}>
+            <InternalLink className="mh-link" to={page.path} aria-current={currentOf(page)}>
+              {page.label}
             </InternalLink>
           </li>
         ))}

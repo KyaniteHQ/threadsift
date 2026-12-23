@@ -31,7 +31,7 @@ const RevisionSchema = z.object({ revision: z.number() });
 export const readerSlot = (page: Page) => page.locator(".reader-slot");
 
 export async function closeReader(page: Page): Promise<void> {
-  await readerSlot(page).locator(".rd-back").press("Enter");
+  await readerSlot(page).locator(".rd-back").click();
 }
 
 function rowOf(page: Page, id: number): Locator {

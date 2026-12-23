@@ -1,8 +1,6 @@
 export const OBSIDIAN_TEXT = {
-  title: "Obsidian",
-  intro:
-    "Writes items, their files, topic pages, the Index and the Log as Markdown to a GitHub branch for your vault. Changes go one way: Threadsift never reads the vault back.",
-  containerIntro:
+  help: "Writes items, their files, topic pages, the Index and the Log as Markdown to a GitHub branch for your vault. Changes go one way: Threadsift never reads the vault back.",
+  containerHelp:
     "Writes items, their files, topic pages, the Index and the Log as Markdown to a GitHub branch or a mounted folder for your vault. Changes go one way: Threadsift never reads the vault back.",
   modeLabel: "Destination",
   githubMode: "GitHub repository",
@@ -18,7 +16,6 @@ export const OBSIDIAN_TEXT = {
   folderLinks:
     "The mounted file system doesn’t support hard links. Mount one that does and try again.",
   folderFailed: "A file operation in the vault folder failed. Try again.",
-  folderConfigured: "The vault folder is saved on this instance.",
   folderVerified: "The mounted folder is writable.",
   folderMissing:
     "That path doesn’t exist in the container. Check the mount and path, then try again.",
@@ -47,7 +44,6 @@ export const OBSIDIAN_TEXT = {
   verified:
     "The token reached the repository and branch. Verify doesn’t test write permission or write files.",
   missing: "No vault mirror is set up on this instance.",
-  configured: "A token is saved on this instance.",
   unreadable:
     "This instance can’t open the saved token. Save a new one or remove the vault mirror.",
   loadFailed: "Couldn’t load the Obsidian settings. Reload the page.",

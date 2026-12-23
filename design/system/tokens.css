@@ -7,8 +7,7 @@
 
    Per-element variables, set by a component on one element, never on the
    root: --d (a comment's depth, inline style on .cm), --tag-h (a tag's hue,
-   from the data-tag of a tag or of a List row's Topic tile), --tag (the colour of
-   that hue), --topic and --stroke
+   from the data-tag of a tag), --tag (the colour of that hue), --topic and --stroke
    (the colour of a Topic and the pen stroke in it, from data-topic: 0 to 7, or
    none), --progress (how far the reader has scrolled, 0 to 1, set on .rd-bar by script),
    --fade-to (the colour a sideways-scrolling box fades into, set on its wrapper), --pop-room (the
@@ -26,7 +25,7 @@
   --lh-label: 1.4; --lh-code: 1.5; --lh-tile: 1.5rem;
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
   --target: 44px;
-  --ctl-h: 34px; --field-h: 40px; --seg-h: 30px; --count-w: 2ch; --import-help-w: 9em; --model-list-max: calc(var(--target) * 7); --settings-loading-height: calc(var(--target) * 7); --row-h: 32px; --link-pad: 0px;
+  --ctl-h: 34px; --field-h: 40px; --seg-h: 30px; --count-w: 2ch; --model-list-max: calc(var(--target) * 7); --row-h: 32px; --link-pad: 0px;
   --mark: 8px; --sep: 2px; --tint: 9%; --ind: 32px; --media-max: 560px;
   --ic-s: 15px; --ic: 18px; --ic-m: 20px; --ic-l: 24px;
   --avatar: 40px;
@@ -37,17 +36,17 @@
   --pop-least: 0px;
   --pop-row: 0px;
   --hw-plain: 1px;
-  --menu-w: 17rem;
+  --menu-w: 13.5rem; --help-w: 18rem;
   --confirm-w: 26rem;
   --sel-w: 8rem;
   --tag-c: 0.13; --x-logo: light-dark(oklch(0 0 0), oklch(1 0 0));
   --rd-row-h: 60px; --rd-gutter: 40px; --rd-gutter-s: 20px; --rd-max: 1320px;
   --code-pad-y: 10px; --code-pad-x: 12px;
   --bar-h: 56px;
-  --mast-h: 48px;
-  --page-col: 880px; --page-settings: 1120px;
-  --settings-rail: 200px; --sec-head-w: 280px; --sec-name-w: 140px; --help-chars: 75;
-  --frame-pad: var(--s5);
+  --tabs-h: 60px;
+  --page-settings: 1320px;
+  --settings-rail: 280px; --settings-gap: 56px; --settings-form: 30rem; --help-chars: 75;
+  --frame-pad: var(--s5); --edge: max(40px, calc((100% - 1320px) / 2));
   --comment-fold-lines: 6;
   --code-fold-lines: 14;
 
@@ -64,7 +63,6 @@
   --z-popover: 40;
   --vh: 100dvh;
   --off-edge: dashed; --acc-lift: none;
-  --lg-w: 400; --lg-link-w: 600;
   --chip-edge: var(--ctl-line); --chip-hover: var(--surface-2); --chip-w: 500;
   --seg-bg: var(--surface); --seg-lift: var(--surface-2); --seg-pull: calc(var(--hw-plain) - var(--hw));
   --k: 0.75;
@@ -122,5 +120,6 @@
 :root {
   --bp-phone: 480px; --bp-narrow: 760px; --bp-single: 860px; --bp-medium: 1080px; --bp-wide: 1200px;
 }
-.app[data-bp~="narrow"] { --frame-pad: var(--s4); }
+.app[data-bp~="medium"] { --settings-rail: 240px; --settings-gap: 36px; }
+.app[data-bp~="narrow"] { --frame-pad: var(--s4); --edge: 20px; --mast-h: 64px; }
 .app[data-bp~="phone"] { --ctl-h: var(--target); --field-h: var(--target); --seg-h: var(--target); --row-h: var(--target); --link-pad: 13px; --ind: 20px; --rd-row-h: 56px; }

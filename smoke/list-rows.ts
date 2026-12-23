@@ -112,6 +112,7 @@ async function checkRows(page: Page, seeded: Awaited<ReturnType<typeof seedRows>
   const pictures: Array<string> = [];
   const record = (request: Request) => {
     const { pathname } = new URL(request.url());
+    if (pathname.startsWith("/assets/")) return;
     if (request.resourceType() === "image" || pathname.startsWith(FILE_ROUTE)) {
       pictures.push(pathname);
     }

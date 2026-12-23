@@ -82,6 +82,13 @@ export const TOKEN_REFUSED = {
 export const DISMISS_LABEL = "Dismiss";
 export const RETRY_LABEL = "Try again";
 
+export const NO_PAGE = {
+  unreachable: "Can’t reach Threadsift",
+  notLoaded: "Couldn’t load this page",
+  missing: "This page does not exist",
+  toLibrary: "Go to the library",
+} as const;
+
 export const CARD_TITLES = {
   reading: "Reading the link…",
   digesting: "Making the digest…",
@@ -150,12 +157,10 @@ export function processingTitle({
   return digestOutcome === "pending" ? CARD_TITLES.digesting : CARD_TITLES.reading;
 }
 
-export const TOPIC_SORT_LABEL = "Newest saved first";
 export const LOADING_LABEL = "Loading items…";
 
 export const LOAD_MORE = "Load more";
 export const LOADING_MORE = "Loading more…";
-export const NEWEST_FIRST = "Newest first";
 export const LOAD_FAILED = "Couldn’t load items.";
 
 export const LOOK_SETTINGS_LABEL = "Look settings";
@@ -163,13 +168,12 @@ export const LIBRARY_LINK = "Library";
 export const PAGES_NAV_LABEL = "Main pages";
 export const MENU_LABEL = "Menu";
 export const WORDMARK_LINK_LABEL = "Threadsift, Library";
-export const INSTANCE_LABEL = "Instance";
 export const BOT_SETUP_NAME = "Bot setup";
 
-const SIGNED_IN_LINE = "Signed in to {host}";
+const HELP_NAME = "About {name}";
 
-export function signedInLine(host: string): string {
-  return filled(SIGNED_IN_LINE, { host });
+export function helpName(name: string): string {
+  return filled(HELP_NAME, { name });
 }
 
 export const CLOSE_LABEL = "Close";
@@ -177,12 +181,6 @@ export const RESET_LABEL = "Reset look";
 
 export const RESET_NOTE =
   "Other signed-in browsers get the defaults on their next load. Theme and Sort order stay the same.";
-
-export const LOOK_SECTION = {
-  title: "Look",
-  intro:
-    "How the pages look in every browser signed in to this instance. Text size stays in this browser.",
-} as const;
 
 export const NOT_SAVED: Readonly<Record<SharedKey, string>> = {
   style: "Style was not saved. Choose it again.",
@@ -273,6 +271,7 @@ export const FIELD_TEXT = {
   legend: "Fields marked with * are required.",
   spoken: (label: string): string => `${label}: ${FIELD_TEXT.required}`,
   mark: " *",
+  saved: "Saved",
 } as const;
 
 export const LOOK_MARK = "Aa";

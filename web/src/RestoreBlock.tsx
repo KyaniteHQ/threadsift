@@ -20,6 +20,7 @@ import {
   uploadingLabel,
 } from "./restore-text.ts";
 import type { Progress } from "./restore-upload.ts";
+import { BACKUP_PART, SETTING_ACTIONS, SETTING_NOTE, SettingHeading } from "./SettingParts.tsx";
 import { SettingsResult } from "./SettingsForm.tsx";
 import { SwapButton } from "./SwapButton.tsx";
 import { useFilePicker } from "./use-file-picker.ts";
@@ -67,7 +68,7 @@ function FileWait({ text, entered }: Readonly<{ text: string; entered: boolean }
     return () => retract?.(first);
   }, [announce, retract, first, entered]);
 
-  return <p className="ai-meta">{text}</p>;
+  return <p className={SETTING_NOTE}>{text}</p>;
 }
 
 function DoneDetail({ view }: Readonly<{ view: Extract<RestoreStatus, { state: "done" }> }>) {
@@ -75,16 +76,16 @@ function DoneDetail({ view }: Readonly<{ view: Extract<RestoreStatus, { state: "
 
   return (
     <>
-      <p className="ai-meta">{doneLabel(view.restored["items"] ?? 0, total(view.restored))}</p>
-      <p className="ai-meta">{queuedDigestsLabel(view.queuedDigests)}</p>
-      {openNotice === null ? null : <p className="ai-meta">{openNotice}</p>}
+      <p className={SETTING_NOTE}>{doneLabel(view.restored["items"] ?? 0, total(view.restored))}</p>
+      <p className={SETTING_NOTE}>{queuedDigestsLabel(view.queuedDigests)}</p>
+      {openNotice === null ? null : <p className={SETTING_NOTE}>{openNotice}</p>}
       {total(view.dropped) > 0 ? (
-        <p className="ai-meta">{droppedLabel(total(view.dropped))}</p>
+        <p className={SETTING_NOTE}>{droppedLabel(total(view.dropped))}</p>
       ) : null}
       {view.missingFiles > 0 ? (
-        <p className="ai-meta">{missingFilesLabel(view.missingFiles)}</p>
+        <p className={SETTING_NOTE}>{missingFilesLabel(view.missingFiles)}</p>
       ) : null}
-      <p className="ai-meta">{RESTORE_TEXT.enterAgain}</p>
+      <p className={SETTING_NOTE}>{RESTORE_TEXT.enterAgain}</p>
     </>
   );
 }
@@ -98,7 +99,7 @@ function Detail({ view, progress }: Readonly<{ view: RestoreStatus; progress: Pr
   switch (view.state) {
     case "uploading":
       if (view.legacyUpload === true) return null;
-      return <p className="ai-meta">{interruptedLabel(view.received.length, view.parts)}</p>;
+      return <p className={SETTING_NOTE}>{interruptedLabel(view.received.length, view.parts)}</p>;
     case "running":
       if (view.fileWait !== null) {
         return (
@@ -107,7 +108,7 @@ function Detail({ view, progress }: Readonly<{ view: RestoreStatus; progress: Pr
       }
 
       return (
-        <p className="ai-meta">
+        <p className={SETTING_NOTE}>
           {runningLabel(view)}
           {view.phase === "tables" ? ` ${soFarLabel(total(view.restored))}` : ""}
         </p>
@@ -146,7 +147,7 @@ function Actions({ view, acting, cancel, resume }: Ending) {
   const blocked = acting !== null;
 
   return (
-    <div className="ai-actions">
+    <div className={SETTING_ACTIONS}>
       {view.state === "paused" && view.resumable ? (
         <SwapButton
           label={RESTORE_TEXT.resume}
@@ -155,6 +156,7 @@ function Actions({ view, acting, cancel, resume }: Ending) {
           blocked={blocked}
           type="button"
           onClick={resume}
+          tone="outlined"
         />
       ) : null}
       <SwapButton
@@ -164,7 +166,7 @@ function Actions({ view, acting, cancel, resume }: Ending) {
         blocked={blocked}
         type="button"
         onClick={cancel}
-        secondary
+        tone="quiet"
       />
     </div>
   );
@@ -185,7 +187,7 @@ function Picker({
         blocked={acting !== null}
         type="button"
         onClick={open}
-        secondary
+        tone="outlined"
       />
       <input
         ref={picker}
@@ -235,8 +237,8 @@ export function RestoreBlock({
   const working = progress !== null || view.state === "running" || view.state === "cancelling";
 
   return (
-    <div className="sec">
-      <p>{RESTORE_TEXT.lede}</p>
+    <div className={BACKUP_PART}>
+      <SettingHeading name={RESTORE_TEXT.partTitle} help={RESTORE_TEXT.help} />
       <BackupState working={working} text={line} phase={progress?.kind ?? view.state} />
       {progress?.kind === "sending" ? (
         <progress

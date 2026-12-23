@@ -5,22 +5,20 @@ import { LogPageSchema } from "../src/core/contract/log-contract.ts";
 import { PAGE_SIZE } from "../src/core/contract/paging.ts";
 import { LOG_CHANGES, LOG_PAGE } from "../web/src/log-text.ts";
 import { DELETE_CONFIRM, MORE_LABEL } from "../web/src/reader-text.ts";
+import { dayLabel } from "../web/src/saved-label.ts";
 import { LOAD_MORE, RETRY_LABEL } from "../web/src/text.ts";
-import { topicLinkLabel } from "../web/src/topic-text.ts";
 import { savedItem } from "./saved-item.ts";
 import {
   askToDelete,
   atPhoneWidth,
   expectNoSidewaysScroll,
   expectTarget,
-  openFromMasthead,
+  openFromMenu,
 } from "./screen-checks.ts";
 
 const LINES_PER_FILLER = 2;
 
 const FILLERS = Math.ceil((PAGE_SIZE + 1) / LINES_PER_FILLER);
-
-const TIME = /^\d{2}:\d{2}$/u;
 
 const MARKDOWN = Array.from(
   { length: 6 },
@@ -51,29 +49,20 @@ const save = (
     digest: { ...digest, summary: "A short summary.", keyPoints: ["One point"] },
   });
 
-const rows = (page: Page) => page.locator("tr.lg-row");
+const rows = (page: Page) => page.locator(".lg-row");
 
-async function expectCells(
+async function expectLine(
   row: Locator,
-  cells: Readonly<{ change: string; subject: string; details: ReadonlyArray<string> }>,
+  line: Readonly<{ change: string; subject: string }>,
 ): Promise<void> {
-  await expect(row.locator(".lg-time")).toHaveText(TIME);
-  await expect(row.locator(".lg-change")).toHaveText(cells.change);
-  await expect(row.locator(".lg-subject")).toHaveText(cells.subject);
-  await expect(row.locator(".lg-details")).toHaveText(cells.details.join(""));
+  await expect(row.locator(".lg-change")).toHaveText(line.change);
+  await expect(row.getByRole("link")).toHaveText(line.subject);
 }
 
 async function openLogFromMasthead(page: Page): Promise<void> {
-  await openFromMasthead(page, LOG_PAGE.masthead);
+  await openFromMenu(page, LOG_PAGE.masthead);
   await expect(page).toHaveURL(/\/log$/u);
   await expect(page).toHaveTitle("Log, Threadsift");
-}
-
-async function expectTargets(row: Locator): Promise<void> {
-  const links = await row.getByRole("link").all();
-
-  expect(links).toHaveLength(2);
-  await Promise.all(links.map((link) => expectTarget(link)));
 }
 
 export async function logFlow(page: Page): Promise<void> {
@@ -87,23 +76,18 @@ export async function logFlow(page: Page): Promise<void> {
 
   await openLogFromMasthead(page);
 
-  const today = page.locator("tbody").first();
+  const today = page.locator(".lg-day").first();
 
-  await expect(today.locator(".lg-day h3")).toHaveText(
-    new Date(saved?.at ?? 0).toLocaleDateString("en-CA"),
+  await expect(today.getByRole("heading", { level: 2 })).toHaveText(
+    dayLabel(saved?.at ?? 0, Date.now()),
   );
-  await expectCells(today.locator("tr.lg-row").first(), {
+  await expectLine(today.locator(".lg-row").first(), {
     change: LOG_CHANGES.ingest,
     subject: LONG_TITLE,
-    details: [LOGGED.topic, ...LOGGED.tags],
   });
-  await expectCells(rows(page).nth(1), {
-    change: LOG_CHANGES.topic,
-    subject: LOGGED.topic,
-    details: [],
-  });
+  await expectLine(rows(page).nth(1), { change: LOG_CHANGES.topic, subject: LOGGED.topic });
 
-  const subject = today.locator("tr.lg-row").first().locator(".lg-subject a");
+  const subject = today.locator(".lg-row").first().getByRole("link");
 
   await expect(subject).toHaveCSS("text-decoration-line", "none");
   await subject.hover();
@@ -123,26 +107,19 @@ export async function logFlow(page: Page): Promise<void> {
   await expect(page).toHaveTitle("Log, Threadsift");
   await expect(page.locator("head > title")).toHaveCount(1);
   await expect(page).toHaveURL(/\/log$/u);
-  await rows(page)
-    .nth(1)
-    .getByRole("link", { name: topicLinkLabel(LOGGED.topic) })
-    .click();
+  await rows(page).nth(1).getByRole("link", { name: LOGGED.topic, exact: true }).click();
   await expect(page).toHaveURL(/\/topics\/the%20log%20smoke%20topic$/u);
 
   await atPhoneWidth(page, async () => {
     await page.goto("/log");
     await expect(rows(page).first().locator(".lg-change")).toHaveText(LOG_CHANGES.ingest);
     await expectNoSidewaysScroll(page);
-    await expectTargets(rows(page).first());
+    await expectTarget(rows(page).first());
 
     await save(page, SHORT.link, { title: SHORT.name, topic: SHORT.name, tags: [] });
     await page.goto("/log");
-    await expectCells(rows(page).first(), {
-      change: LOG_CHANGES.ingest,
-      subject: SHORT.name,
-      details: [SHORT.name],
-    });
-    await expectTargets(rows(page).first());
+    await expectLine(rows(page).first(), { change: LOG_CHANGES.ingest, subject: SHORT.name });
+    await expectTarget(rows(page).first());
   });
 
   await expectSlashAddresses(page, id);
@@ -233,10 +210,10 @@ export async function logDaysAcrossMidnight(page: Page, browser: Browser): Promi
 
     await zoned.route("**/api/log*", (route) => route.fulfill({ json: STEPPED_BACK }));
     await zoned.goto("/log");
-    await expect(zoned.locator("tr.lg-row")).toHaveCount(TIMES.length);
-    await expect(zoned.locator("tbody")).toHaveCount(2);
-    await expect(zoned.locator(".lg-day h3")).toHaveText(["2009-11-01", "2009-10-31"]);
-    await expect(zoned.locator("tbody").first().locator("tr.lg-row")).toHaveCount(2);
+    await expect(zoned.locator(".lg-row")).toHaveCount(TIMES.length);
+    await expect(zoned.locator(".lg-day")).toHaveCount(2);
+    await expect(zoned.locator(".lg-day h2")).toHaveText(["Nov 1, 2009", "Oct 31, 2009"]);
+    await expect(zoned.locator(".lg-day").first().locator(".lg-row")).toHaveCount(2);
   } finally {
     await context.close();
   }

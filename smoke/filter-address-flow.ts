@@ -23,7 +23,7 @@ const HIGHLIGHTS_LIST: Listing = {
   path: "/highlights",
   label: HIGHLIGHTS_PAGE.searchLabel,
   word: NOTE_WORD,
-  entries: ".hp-it",
+  entries: ".hp-entry",
 };
 
 const TOPIC = new URLSearchParams({ topic: FIRST.name.toLowerCase() }).toString();

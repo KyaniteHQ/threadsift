@@ -171,7 +171,7 @@ The posts an X post quotes: the post it quotes, the post that one quotes, and so
 _Avoid_: Quote thread, quoted tweet, embed
 
 **Today page**:
-The page at `/today`, linked from the masthead, that only the owner opens. It lists the Items saved since 00:00 UTC of the current day, newest first, and one older Item to read again. When the Instance picks the older Item, it was saved before that day, has fetched content (a Link-only Item is never picked) and is not Read, and it is not the older Item of the previous UTC day. The Instance keeps the day's pick, even once it is Read, until the owner replaces it with Another on the Shelf.
+The page at `/today`, linked from the Menu, that only the owner opens. It lists the Items saved since 00:00 UTC of the current day, newest first, and one older Item to read again. When the Instance picks the older Item, it was saved before that day, has fetched content (a Link-only Item is never picked) and is not Read, and it is not the older Item of the previous UTC day. The Instance keeps the day's pick, even once it is Read, until the owner replaces it with Another on the Shelf.
 _Avoid_: Daily digest, Inbox, Feed
 
 **Reading progress**:
@@ -193,7 +193,7 @@ _Avoid_: Recommendations, Carousel, Inbox
 ### Keeping
 
 **Highlight**:
-A passage of an Item's post text or of one comment the Reader shows that the owner selected to keep; it stays when a refresh changes the text, marked as no longer found. A Proposal can suggest removing one that is no longer found, and only the owner removes a single Highlight, with Accept or with Remove in the Reader. Apart from the owner, only the Daily check removes Highlights: those that sit in the X content it withdraws, and, when the gone post is the Item's post, a quoted post or a follow-up, each one on the post text that was already no longer found.
+A passage of an Item's post text or of one comment the Reader shows that the owner selected to keep; it stays when a refresh changes the text, marked as no longer found. A Proposal can suggest removing one that is no longer found, and only the owner removes a single Highlight, by accepting that Proposal or with Remove in the Reader. Apart from the owner, only the Daily check removes Highlights: those that sit in the X content it withdraws, and, when the gone post is the Item's post, a quoted post or a follow-up, each one on the post text that was already no longer found.
 _Avoid_: Clip, quote, annotation, bookmark
 
 **Note**:
@@ -213,14 +213,18 @@ The zip of the whole library that the owner starts and downloads: the manifest `
 _Avoid_: Dump, archive
 
 **Backup**:
-The section at the end of Settings where the owner starts an Export, follows it, downloads the zip and deletes it, and where the owner starts a Restore. It names the screen, never the zip; `backup` in the code names the list of tables the Export holds.
-_Avoid_: Export section, Backups page
+The setting where the owner starts an Export, follows it, downloads the zip and deletes it, and where the owner starts a Restore. It names the screen, never the zip; `backup` in the code names the list of tables the Export holds.
+_Avoid_: Export setting, Backups page
 
 **Restore**:
 The owner's upload of an Export zip into an Instance whose library is empty, and the run that brings every library record back with its id. The zip holds no Provider keys, owner key or agent tokens. The destination Instance has its own owner key. A Restore preserves the destination Instance's Theme and shared Look settings. It is not an Import, which adds links.
 _Avoid_: Import (of a zip), recovery, migration
 
 ### Settings
+
+**Setting**:
+One entry of the list on the Settings page, such as AI Provider, X posts or Backup. Each has its own address under `/settings`, and the page shows one at a time. The list marks a setting only when it needs the owner, such as one whose saved key cannot be opened.
+_Avoid_: Section, tab, preference pane
 
 **Sort order**:
 How the library orders the Items it lists: Newest saved (the default), Oldest saved or Newest posted, which puts an Item with no posted date last. The owner chooses it at the end of the list head, and each browser keeps its own.

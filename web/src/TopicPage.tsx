@@ -1,87 +1,63 @@
-import { EmptyState } from "./EmptyState.tsx";
+import { Ghosts } from "./Ghosts.tsx";
 import { KnownDisagreements } from "./KnownDisagreements.tsx";
-import { Skeleton } from "./ListBody.tsx";
-import { PageFrame } from "./PageFrame.tsx";
-import { RetryNotice } from "./RetryRegions.tsx";
+import { MissingPage } from "./MissingPage.tsx";
+import { Page, PageHead } from "./PageFrame.tsx";
 import type { Route } from "./routing.ts";
 import { titleOf } from "./screens.ts";
 import { TOPIC_PAGE } from "./topic-text.ts";
 import { TopicItemsSection } from "./TopicItemsSection.tsx";
 import { TopicOverview } from "./TopicOverview.tsx";
+import { PageNotLoaded } from "./Unreachable.tsx";
 import { useTopicPage } from "./use-topic-page.ts";
-import type { TopicState } from "./use-topic-page.ts";
 
-function Loading() {
-  return <Skeleton label={TOPIC_PAGE.loading} row="rl-row" title="rl-title" />;
-}
+type Read = Readonly<ReturnType<typeof useTopicPage>>;
 
-function Body({
-  state,
-  loadMore,
-  write,
-  writeRefused,
-}: Readonly<{
-  state: TopicState;
-  loadMore: () => boolean;
-  write: () => void;
-  writeRefused: boolean;
-}>) {
-  switch (state.status) {
-    case "loading":
-      return <Loading />;
-    case "failed":
-      return null;
-    case "missing":
-      return (
-        <EmptyState
-          heading={TOPIC_PAGE.notFoundHeading}
-          line={TOPIC_PAGE.notFoundLine}
-          link="index"
-        />
-      );
-    case "ready":
-      return (
-        <>
-          <TopicOverview
-            overview={state.overview}
-            itemCount={state.topic.itemCount}
-            write={write}
-            writeRefused={writeRefused}
-          />
-          <KnownDisagreements disagreements={state.disagreements} />
-          <TopicItemsSection state={state} loadMore={loadMore} />
-        </>
-      );
-    default: {
-      const exhaustive: never = state;
+function Topic({ page, topicKey }: Readonly<{ page: Read; topicKey: string }>) {
+  const { state, retry, loadMore, writeOverview, writeRefused } = page;
 
-      return exhaustive;
-    }
-  }
-}
+  if (state.status === "missing") return <MissingPage />;
 
-export function TopicPage({ topicKey, route }: Readonly<{ topicKey: string; route: Route }>) {
-  const { state, retry, loadMore, writeOverview, writeRefused } = useTopicPage(topicKey, route);
-  const name = state.status === "ready" ? state.topic.name : "";
+  if (state.status === "failed") return <PageNotLoaded retry={retry} />;
+
+  const ready = state.status === "ready" ? state : null;
 
   return (
-    <>
-      <title>{titleOf("topic", name)}</title>
-      <PageFrame title={name} ready={state.status !== "loading"} backToIndex>
-        <main className="pg-col rl-col" aria-busy={state.status === "loading"}>
-          <RetryNotice
-            failed={state.status === "failed"}
-            text={TOPIC_PAGE.loadFailed}
-            action={retry}
-          />
-          <Body
-            state={state}
-            loadMore={loadMore}
+    <Page column="page">
+      <PageHead
+        title={ready?.topic.name ?? ""}
+        ready={ready !== null}
+        topicKey={ready?.topic.key ?? topicKey}
+      >
+        {ready === null ? (
+          <Ghosts label={TOPIC_PAGE.loading} />
+        ) : (
+          <TopicOverview
+            overview={ready.overview}
             write={writeOverview}
             writeRefused={writeRefused}
           />
-        </main>
-      </PageFrame>
+        )}
+      </PageHead>
+      <main className="pg-col" aria-busy={ready === null}>
+        {ready === null ? null : (
+          <>
+            <KnownDisagreements disagreements={ready.disagreements} />
+            <TopicItemsSection state={ready} loadMore={loadMore} />
+          </>
+        )}
+      </main>
+    </Page>
+  );
+}
+
+export function TopicPage({ topicKey, route }: Readonly<{ topicKey: string; route: Route }>) {
+  const page = useTopicPage(topicKey, route);
+  const { state } = page;
+
+  return (
+    <>
+      <title>{titleOf("topic", state.status === "ready" ? state.topic.name : "")}</title>
+      <Topic page={page} topicKey={topicKey} />
     </>
   );
 }

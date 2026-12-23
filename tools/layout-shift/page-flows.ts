@@ -1,10 +1,18 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { jumpToComments, menuEntry } from "../../smoke/screen-checks.ts";
+import {
+  jumpToComments,
+  mainPages,
+  menuEntry,
+  openOwnerMenu,
+  settingEntry,
+} from "../../smoke/screen-checks.ts";
 import { COMMENTS_TITLE } from "../../src/core/contract/reader-text.ts";
 import { LOGIN, OWNER_KEY, SETTINGS, SETUP } from "../../web/src/access-text.ts";
+import type { SettingId } from "../../web/src/address.ts";
 import { BOT_SETUP_TEXT } from "../../web/src/bot-setup-text.ts";
 import { GROK_BOT_TEXT } from "../../web/src/grok-bot-text.ts";
+import { MENU_PAGES } from "../../web/src/pages.ts";
 import { modelRetryPresses } from "./model-flows.ts";
 import { button, fill, inTurn, select, wait } from "./presses.ts";
 import type { Press, Steps } from "./presses.ts";
@@ -92,19 +100,21 @@ function confirmationPresses(section: Locator, label: string): ReadonlyArray<Pre
 }
 
 export const settingsActions: Steps = (page, tools) => {
-  const main = page.getByRole("main");
-  const sections = page.getByRole("navigation", { name: "Settings sections" });
   const keySection = page.locator("#owner-key");
   const tokens = page.locator("#tokens");
-  const provider = main.getByRole("combobox", { name: "Provider" });
-  const jump: ReadonlyArray<Press> = tools.phone
-    ? [["Jump to section", () => button(page, "Jump to section").click()]]
-    : [];
+  const provider = page.getByRole("combobox", { name: "Provider" });
+  const goTo = (id: SettingId): Press => [
+    `go to ${id}`,
+    async () => {
+      if (tools.phone) await page.locator(".pg-head").getByRole("link").click();
+      await settingEntry(page, id).click();
+    },
+  ];
 
   return inTurn(page, tools, [
-    ...jump,
-    ["go to GitHub token", () => sections.getByRole("link", { name: "GitHub token" }).click()],
+    ["go to github", () => settingEntry(page, "github").click()],
     ["Save token with no token", () => button(page.locator("#github"), "Save token").click()],
+    goTo("tokens"),
     [
       "Create token with no scope",
       async () => {
@@ -115,6 +125,8 @@ export const settingsActions: Steps = (page, tools) => {
         await tokens.getByText(SETTINGS.scopesRequired).waitFor();
       },
     ],
+    ...confirmationPresses(tokens, "Revoke all tokens"),
+    goTo("owner-key"),
     ["Change owner key with no current key", () => button(keySection, OWNER_KEY.change).click()],
     [
       "change with a wrong owner key",
@@ -125,12 +137,11 @@ export const settingsActions: Steps = (page, tools) => {
       },
     ],
     ...confirmationPresses(keySection, "Sign out of every browser"),
-    ...confirmationPresses(page.locator("#tokens"), "Revoke all tokens"),
+    goTo("ai"),
     ...modelRetryPresses(page),
     ["Provider Anthropic", select(provider, { label: "Anthropic" })],
     ["Provider OpenAI-compatible URL", select(provider, { label: "OpenAI-compatible URL" })],
-    ...jump,
-    ["go to Backup", () => sections.getByRole("link", { name: "Backup" }).click()],
+    goTo("backup"),
   ]);
 };
 
@@ -210,7 +221,7 @@ export const highlightsActions: Steps = (page, tools) => {
     ["type a search", () => search.pressSequentially("rattle", { delay: 120 })],
     ["clear the search", () => fill(search, "")],
     ...bySource,
-    ["open a Highlight in the Reader", () => page.locator("main article a").first().click()],
+    ["open a Highlight in the Reader", () => page.locator("main .hp-open").first().click()],
   ]);
 };
 
@@ -218,11 +229,11 @@ export const pageToPage: Steps = (page, tools) => {
   const go = (name: string): Press => [
     `go to ${name}`,
     async () => {
-      if (tools.phone) {
-        await button(page, "Menu").click();
+      if (MENU_PAGES.some(({ label }) => label === name)) {
+        await openOwnerMenu(page);
         await menuEntry(page, name).click();
       } else {
-        await page.getByRole("banner").getByRole("link", { name, exact: true }).click();
+        await mainPages(page).getByRole("link", { name, exact: true }).click();
       }
     },
   ];
@@ -230,17 +241,10 @@ export const pageToPage: Steps = (page, tools) => {
 
   return inTurn(page, tools, [
     ...["Index", "Highlights", "Proposals", "Log", "Library", "Index"].map((name) => go(name)),
-    ["open the Instance menu", () => button(page, tools.phone ? "Menu" : "Instance").click()],
+    ["open the Menu", () => openOwnerMenu(page)],
     ["close it with Escape", () => page.keyboard.press("Escape")],
-    [
-      "open a Topic page from the Index",
-      () =>
-        main
-          .getByRole("link", { name: /topic page$/u })
-          .nth(1)
-          .click(),
-    ],
-    ["open an Item from the Topic page", () => main.locator("article a").first().click()],
+    ["open a Topic page from the Index", () => main.locator(".ix-row a").nth(1).click()],
+    ["open an Item from the Topic page", () => main.locator(".ti-row a").first().click()],
   ]);
 };
 

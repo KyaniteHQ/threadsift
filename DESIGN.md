@@ -153,7 +153,7 @@ components:
 
 ## Overview
 
-Threadsift is a reading library, and the saved text leads. Six Styles draw the same pages in six materials: type, colour, corners, lines and shadows. The reading column holds post and comment text at one size and one line length. The metadata, controls and lists around it are smaller and greyer than that text.
+Threadsift is a reading library, and the saved text leads. Six Styles draw the same pages in six materials: type, colour, corners, lines and shadows. Each Style also places the frame and the parts of a page in its own way, over one markup. The reading column holds post and comment text at one size and one line length. The metadata, controls and lists around it are smaller and greyer than that text.
 
 This file describes the app as built. Its last section, Brand Brief, holds the brand's visual rules and names the places where the app differs from them.
 
@@ -172,7 +172,7 @@ Each Style sets every colour in Light, Dark and Sepia. The names below mean the 
 ### Neutral
 - **Page** (`bg`), **Surface** (`surface`) and **Sunk surface** (`surface-2`): the app background; controls, cards and boxes, and the Item list; and hover fills, the filter rail, and code.
 - **Press fill** (`press`): the fill of a control while it is pressed, one step past the hover fill. Outside forced colours, a pressed selected filter row or List row mixes the same step into the accent tint.
-- **Hairline** (`line`) and **Strong hairline** (`line-2`): row dividers and container edges; the heavier lines (comment indent guides, segmented control frames, the Look panel, the Instance menu and the paste card).
+- **Hairline** (`line`) and **Strong hairline** (`line-2`): row dividers and container edges; the heavier lines (comment indent guides, segmented control frames, the Look panel, the Menu and the paste card).
 - **Control line** (`ctl-line`): the edge of buttons, fields and selects, and the outline of a field.
 - **Ink** (`text`) and **Muted ink** (`muted`): primary text; metadata, counts, labels, hints and placeholders.
 - **Status** (`ok`, `warn`): the paste card's done and failed tones, used as text colour only. A saved Item that carries a note, such as a missing title, uses the warn tone and icon instead of the done check.
@@ -187,17 +187,19 @@ Sepia is the one warm Theme. Every Style draws it on warm paper.
 Each Style brings its own faces, sizes, weights and line heights. The names and what each is for are the same in all six.
 
 ### Hierarchy
-- **Wordmark** (`--t-brand`): "Threadsift" in the Style's own face, size and weight. In the masthead the text is cut to its capitals and baseline, so each face sits in the middle of the bar; a browser without `text-box` centres the line box instead.
-- **Display** (`--t-display`): the Reader title and the page headings such as Settings and Import. The Reader title and the page headings never go under `--rd-title-min` times Headline, so the Reader title stays the largest heading in the Reader and a page heading stays above the section headings on its page, in every Style.
-- **Headline** (`--t-h2`): Reader section headings such as Original post, Comments and README, the heading of an empty state, and the heading of each sign-in and setup screen.
+- **Wordmark** (`--t-brand`): "Threadsift" in the Style's own face, size and weight.
+- **Display** (`--t-display`): the Reader title. It never goes under `--rd-title-min` times Headline, so it stays the largest heading in the Reader in every Style.
+- **Page heading** (`--t-page`, and `--t-topic-title` on a Topic page): the one heading at the top of a page, in the display face. The names on the Index take `--t-index`.
+- **Display** (`--t-display`): the Reader title. It never goes under `--rd-title-min` times Headline, so it stays the largest heading in the Reader in every Style.
 - **Title** (`--t-title`): Item titles in rows, at `--lh-title`.
 - **Body** (`--t-read`): post and comment text in the reading column, up to the measure that the Text width setting gives. At Medium the measure holds about 74 characters, at Narrow 62 and at Wide 86.
 - **Lede** (`--t-lede`, `--t-points`): the Summary and the Key points in the Reader. The Style sets the face and size of each.
-- **Body list**: the interface text of fields, dialogs, page sections and the Highlights and Proposals lists.
+- **Body list**: the interface text of fields, dialogs and pages.
 - **Meta** (`--t-meta`): the app's default UI size, for metadata, buttons, filters and bylines.
-- **Label** (`--t-label`, uppercase): names of controls, filter groups, settings groups and data fields such as Stars and Language.
+- **Label** (`--t-label`): names of controls, filter groups, settings groups and data fields such as Stars and Language, in sentence case and at weight 600. No text is set in capitals.
+- **Quote** (`--t-quote`, `--f-quote`): a Highlight on the Highlights page. The quote marks around it come from the page, not from the saved text.
 - **Code** (`--t-code`): code blocks. Inline code keeps the size of the text around it.
-- **Strip** (`--f-mono` at `--t-label`): the Kept strip, and the counts and times on the pages around it: every chip, segment and row count of the filters, the Index's Item counts, the metadata line of a Topic page row and a Highlights page entry, the time of a Highlights page entry and of a Log entry, and a Proposal's counts.
+- **Strip** (`--f-mono` at `--t-label`): the Kept strip, every chip, segment and row count of the Library's filters, and the metadata line of a Today page row.
 
 Type sizes are in rem, so the browser's own font size scales them, and the pixel values above are the ones at its default of 16px. Reading text and Headline never go under 16px (`--t-floor`), at Small too. Label and meta text never scale with Text size, and every text size keeps a 12px floor (`--t-floor-ui`), so no text is under 12px at any browser font. Under 480px the text of the paste field and selects is at least 16px, because iOS Safari zooms the page when a focused field's text is smaller.
 
@@ -210,15 +212,17 @@ Type sizes are in rem, so the browser's own font size scales them, and the pixel
 
 ## Layout
 
-The masthead never moves: on every screen and at every width its row spans the window, the wordmark starts `--frame-pad` from the window's left edge (`--s5`, and `--s4` under `--bp-narrow`) and the last button ends `--frame-pad` before the right edge, less the room of a classic scrollbar.
+The masthead is one row at the top of every page: the wordmark, the links to the Library, the Index and the Highlights, and at its end the notice of open Proposals, the Look button and the Menu. Settings has no Look button, because its Look section holds the same choices. Each Style places the parts. Ink centres a large wordmark between the links and the end, Field draws the row on its dark band, and Gallery puts the wordmark on a wall that also holds the page heading. The parts of a row never move while a page loads: the notice stands before the Look button, so its late arrival takes free room.
+
+Under `--bp-narrow` the three links stand in a bar at the bottom of the window, `--tabs-h` tall, and the row keeps the wordmark and the Menu. The same happens at any wider width where the row does not fit, because the row is measured and not given a pixel width. The Look button stays there while the app is wider than `--bp-narrow`.
 
 The library fills the window: the filter rail is `--rail-w` wide, and the Item list takes the rest with no cap. The library scrolls in these two panes: its box reaches the window's end, and each pane shows its own scrollbar at its edge only when its content outgrows it, as the Reader and the Look panel do.
 
 The Reader is one page over the library at every width. Its parts keep one order in the document, and from 860px (`--bp-single`) each Style places them in columns of its own ([Reader](DESIGN.md#reader-signature)). Under 860px every Style draws one column.
 
-Every page but the library and the Reader keeps a box `--frame-w` wide, centred in the app. The content of these pages starts on one line, and that line is the wordmark's whenever the room left of a classic scrollbar's gutter is not wider than the box; when it is wider, the content is centred in the box and the wordmark stays at the window's edge. Every page puts its heading, its Back link and its first field on that line.
+Every page but the library and the Reader starts and ends `--edge` from the window, the same line as the wordmark and the Menu. `--edge` grows on a wide window, so that the content is never wider than 1320px.
 
-A page's column keeps its own width, `--page-col`, or `--page-settings` on Settings, and starts at that edge instead of being centred; its prose and its form fields keep the reading measure.
+A page takes the whole room between its edges, and Settings stops at `--page-settings`. A sentence of help or of a reason keeps the reading measure. In Gallery the page heading stands on the wall at the start edge and stays in view while the page scrolls beside it. Under `--bp-narrow` the wall becomes a band at the top.
 
 A scrollbar moves none of this. The edges are the same on a short page and a long one, with and without a classic scrollbar, and they follow a change between classic and overlay scrollbars at once.
 
@@ -231,7 +235,7 @@ Layout follows the width of the app, not of the window, so a preview can draw th
 
 ## Elevation & Depth
 
-The system is flat with tonal layering, plus soft ambient shadows on things that sit above the page. List rows and panes are flat and separated by hairlines and the sunk surface. The focused skip button carries the low shadow (`--shadow`). The Look panel, the Instance menu and the floating paste card carry the high shadow (`--shadow-lg`), over a dimming scrim where they cover the page. The masthead has no shadow: a hairline parts it from the screen.
+The system is flat with tonal layering, plus soft ambient shadows on things that sit above the page. List rows and panes are flat and separated by hairlines and the sunk surface. The focused skip button carries the low shadow (`--shadow`). The Look panel, the Menu and the floating paste card carry the high shadow (`--shadow-lg`), over a dimming scrim where they cover the page. The masthead has no shadow. Only Ink draws a hairline under it.
 
 The paste card floats under the paste box at every width, so no row moves when it opens or closes. It covers whatever sits under the paste box while it shows: the filters in the rail, and the search field and the first rows under `--bp-medium` (1080px). An open Reader covers the card. In the rail, from 1080px up, the card adds to the rail's scroll height, so a window shorter than the card scrolls the rail. From 760px to 1079px nothing scrolls under the card, so the card is no taller than the room under the paste box and scrolls inside.
 
@@ -245,29 +249,30 @@ Corners follow size: `r1` for small parts, `r4` for marks (Tag marks), `r2` for 
 ## Components
 
 ### Buttons
-The accent button is for a main action, such as the Add button beside the paste box, the main button of a paste card or of a form, Accept on a Proposal and the Save button in the Reader's Note box. Changing Theme switches the fill together with the text so the label keeps its contrast. A press fills a neutral button with the press fill; an accent-filled button, a checked segment and a pressed chip keep their fill and show a 1px inner ring in the text colour of the fill. The danger button keeps the hover fill and shows a 1px inner ring, because its mark loses contrast on the press fill. In forced colours, a pressed filter and a checked segment draw `Highlight` with `HighlightText` and turn forced-colour adjustment off, because Chromium otherwise draws a backplate in the page colour behind their text, and keyboard focus on them draws its ring in `CanvasText`. Disabled buttons show no press. The names ending in pressed in the front matter mean the toggled state, and button-press and list-row-press mean the moment of the press.
+The accent button is for a main action, such as the Add button beside the paste box, the main button of a paste card or of a form and the Save button in the Reader's Note box. A page has one accent button at most. Its other actions are neutral buttons, or a quiet button: bold text with an underline and a 44px target. On Proposals no choice weighs more than another, so each Proposal has a neutral and a quiet button and the page has no accent button. On the pages and the doors every control is at least 44px tall. Changing Theme switches the fill together with the text so the label keeps its contrast. A press fills a neutral button with the press fill; an accent-filled button, a checked segment and a pressed chip keep their fill and show a 1px inner ring in the text colour of the fill. The danger button keeps the hover fill and shows a 1px inner ring, because its mark loses contrast on the press fill. In forced colours, a pressed filter and a checked segment draw `Highlight` with `HighlightText` and turn forced-colour adjustment off, because Chromium otherwise draws a backplate in the page colour behind their text, and keyboard focus on them draws its ring in `CanvasText`. Disabled buttons show no press. The names ending in pressed in the front matter mean the toggled state, and button-press and list-row-press mean the moment of the press.
 
 ### Chips
 - **Filter chips:** the count keeps the room of two digits (`--count-w`), so a chip keeps its width while its count changes below 100.
-- **Tags:** A long name wraps beside its mark in the list, the Reader and the Log. In the filter rail the name wraps and the count stays at the end. The Highlights filter bar uses a native select that clips long names.
+- **Tags:** A long name wraps beside its mark in the list and the Reader. In the filter rail the name wraps and the count stays at the end. The Highlights filter bar uses a native select that clips long names.
 
 ### Inputs / Fields
-- **Hint:** a field's hint sits between its label and the field, so the browser's suggestion list does not cover it, and it stays while an error shows.
+- **Help:** help stands in a tooltip behind an info button beside the label or the heading it explains, and a press opens it too, because touch has no hover. The text is also the description of the field or button for a screen reader. A cost, a limit, a state that a person must know before a press, or the only way to get the value of a field stays in sight.
 - **Required:** in a form that mixes required and optional fields, a required field's label ends with `*` and one line above the fields says what it means. A form whose fields are all required, or that has one field, keeps plain labels. A form with a field that is optional in only some of its states, such as the AI section's Effort and optional API key, keeps the marks in every state, so no field moves when the state changes.
 - **Message line:** in Settings and in the Grok Bot step of Bot setup, a field that shows validation feedback keeps one line under it for its error or required line, so the buttons below stay where they are when that message appears or clears. The Scopes of Create token and the Model list keep the same line for their errors. A message that wraps takes more lines. A status under the field takes that place, so the field keeps no line while it shows one: the API key's notice that it was cleared, and the Model box's loading and stopped boxes. The Effort list, which shows no error, keeps no line, and neither does the model search field, which has a count line.
-- **Choice list:** a long list of choices such as the models of a Provider is a `radiogroup` of native radio inputs. A name wraps and is never cut. The chosen row is drawn as the open List row is. A long list has a filter field above it, and a line under the filter holds the count of matches.
+- **Choice list:** a long list of choices such as the models of a Provider is a `radiogroup` of native radio inputs. A name wraps and is never cut. The chosen row is the one whose radio input is set. A long list has a filter field above it, and a line under the filter holds the count of matches.
 - **Invalid:** once a person has used a field and the browser holds its value invalid, the field's edge thickens with a 1px ring in the control line colour. An empty required field also gets a line in the `warn` tone that says it is required, and a screen reader hears that line with the field's label when the field is left empty. The edge never turns `warn`.
 
 ### Navigation
 - **Filter rail:** three groups in one order: Source, Topic and Tag. A selected row takes the soft accent tint and weight 600. The tint measures under 3:1 against the rail, so the change to weight 600 is what shows the state. The group headers of Topic and Tag have the height of a control, as every group label of the rail does.
-- **Filter bar (the Highlights page):** the groups are in the rail's order. Above `--bp-narrow` a Topic or Tag select has one width (`--sel-w`), so a long name is clipped and never widens the bar. The bar clips its start edge 8px out, past the focus ring and short of the hairline, so a group that starts a line shows no separator.
-- **Sort control:** a select at the end of the list head, after the item count. The list head holds two lines for the count, which then ends in an ellipsis, so a longer count moves neither the control nor the list. Where the count would get less than `--sel-w` beside the control, as on a 320px phone or with enlarged text, the count takes the whole first row and the control sits under it. The Highlights page lays out its static "Newest first" label the same way, but holds the two lines only under `--bp-narrow`: on a wider screen a very long search can add a line and move its list.
-- **Masthead:** the Instance button reads "Instance" and never shows the address. Under `--bp-narrow`, and at any wider width where the row does not fit (a larger browser font size, a Style with wider type), the links leave and a Menu button takes the Instance button's place; the row is measured, not given a pixel width. The current page's link keeps its mark in forced-colours mode.
-- **Instance menu:** the entry of the screen on show, and in the Menu button's menu the page link of the current page, carries an accent-ink line at its start as well as the accent tint and weight 600, because the tint alone measures under 3:1 against the surface.
-- **Look panel:** it holds no page links. The masthead popover stays where it opened until it closes, so a Style that moves the button does not move the choices under the pointer. An open popover stays inside the window, and where the room under its bar cannot hold its footer and one row of controls, it opens as the sheet instead. The Instance menu opens under its button at every width and scrolls inside when the window is shorter than it. The Look section of Settings holds the same rows, and there each Style tile has a place for a picture of a page in that Style. Until those pictures exist, the place shows the Style's "Aa". When the browser could not keep a choice and the Instance did not take it, a line under that setting says so. A focused control that a shorter panel would hide scrolls back into view, and it keeps focus when the panel changes between popover and sheet.
-- **Settings rail:** the section in view is marked as the open List row is, and carries `aria-current="location"`. The rows hang into the frame's padding, so their text starts on the page's content line.
+- **Filter bar (the Highlights page):** the groups are in the rail's order. The bar has no boxes, separators or counts: a chosen Source is underlined, and a select has one line under it. Reddit, X and GitHub are their logos, with the name in a tooltip. The gaps between the choices are equal. Above `--bp-narrow` a Topic or Tag select has one width (`--sel-w`), so a long name is clipped and never widens the bar. The bar clips its start edge 8px out, past the focus ring and short of the hairline, so a group that starts a line shows no separator.
+- **Sort control:** a select at the end of the list head, after the item count. The list head holds two lines for the count, which then ends in an ellipsis, so a longer count moves neither the control nor the list. Where the count would get less than `--sel-w` beside the control, as on a 320px phone or with enlarged text, the count takes the whole first row and the control sits under it.
+- **Masthead:** the current page's link carries an underline, or a pen stroke in Marker, and keeps that mark in forced-colours mode. The bar at the bottom of a phone marks it the same way.
+- **Menu:** it holds the pages that are not in the masthead and the sign-out. A Demo visitor sees neither the owner's pages nor the sign-out. The entry of the page on show carries an accent-ink line at its start as well as the accent tint and weight 600, because the tint alone measures under 3:1 against the surface. Where the row keeps no notice, a dot on the Menu button says that Proposals are open, and the button's accessible name gives their number.
+- **Look panel:** it holds no page links. The masthead popover stays where it opened until it closes, so a Style that moves the button does not move the choices under the pointer. An open popover stays inside the window, and where the room under its bar cannot hold its footer and one row of controls, it opens as the sheet instead. The Menu opens under its button at every width and scrolls inside when the window is shorter than it. Look in Settings holds the same choices. There each Style is a picture of a page in that Style, and the other rows are words. When the browser could not keep a choice and the Instance did not take it, a line under that setting says so. A focused control that a shorter panel would hide scrolls back into view, and it keeps focus when the panel changes between popover and sheet.
+- **Settings list:** the settings in five short groups, each with a mark or a neutral icon and its name. The setting on show keeps its weight and is marked as the Style marks an open page: the marker stroke in Marker, an underline in the others. It carries `aria-current="page"`. The end of a row stays empty until a setting needs the owner, and then says what is wrong in two or three words in the warning colour. Under `--bp-narrow` the list is a page of its own.
+- **Setting:** one heading, then fields with their name above them, with no box round a group. One button per form is filled and the rest are words with an underline. Help sits in a tooltip beside the name it explains. A fact that needs the owner is a line of text in the form, in the warning colour.
 - **Command:** a copyable command is a code box that wraps and never scrolls sideways.
-- **Page head:** a page's heading takes focus when the page opens.
+- **Page head:** a page's heading takes focus when the page opens. A page that could not load, an Item or Topic that is not there and an Instance that does not answer each show one heading and one action in place of the page.
 - **Reader bar:** one row that sticks to the top of the Reader, the same at every width: the back control with the name of the page it leads to, Previous and Next, Look settings, the logo of the Source as the link to the original, and More. More holds Delete, and Comments while no Contents lists them. Previous or Next is absent when no Item is left in that direction. A control without a word shows its name in a tooltip on hover or keyboard focus. Escape hides it until the pointer or focus enters the control again. The line along the bar's lower edge fills with the Reading progress.
 
 ### List row (signature)
@@ -306,20 +311,34 @@ The Reader's title takes the focus when an Item opens and draws no focus ring, b
 Selecting text opens a small dark menu with Highlight and Copy, above the selection, or along the lower edge on a phone, where the browser's own selection menu takes the place above. A press on a Highlight opens the same menu with Remove highlight.
 
 ### Pages
-The Topic page, the Today page, the Index, the Log, the Highlights page, the Proposals page, Settings, Import and Bot setup share one shell: the masthead, then the page heading over one column that starts on the content line. Prose and help lines wrap at `--measure-help`, which holds about 75 characters of the Style's UI face. A notice on a page is a hairline box on the surface, never a bar down one side.
+The Topic page, the Today page, the Index, the Log, the Highlights page, the Proposals page, Settings, Import and Bot setup share one shell: the masthead, then the page heading over one column.
+
+Only a saved Item is a card, so the Items of a Topic page and the groups of the Highlights page are cards in Desk and Reading room, and plain rows or columns in the other Styles. Lists and filters have no boxes, no lines between entries and no counts. A whole row leads to its page, and its name is underlined on hover.
+
+The head of a Topic page takes the colour of the Topic in Marker and Reading room, the band in Field and the wall in Gallery. The Index gives each Topic that colour too: a pen stroke behind the name in Marker, and the row itself in Reading room.
+
+On the Highlights page the Highlights and the Note of one Item that follow each other stand in one group, and the Item is named once under them. A group takes the colour of its Item's Topic, in the stroke of Marker and the card of Reading room, and an Item without a Topic stays neutral.
+
+With Card images On, an Item of a Topic page and a group of the Highlights page show the picture that the Library shows for the Item. Its room has a fixed size, so nothing moves when it loads. An Item without a picture gets no box and no cover, because its title stands beside it. Ink prints the pictures in two colours. Gallery leaves them out of a Topic page above `--bp-narrow`, where the Items are a list of names beside its wall. The Index has no pictures.
+
+The Source of an Item is the logo of Reddit, X or GitHub, with no word beside it. An Article and Other keep the word, because they have no logo.
+
+The title of the Log, the Proposals page and Bot setup has more room under it than two entries have between them.
+
 
 On the Today page the older Item comes first, so a long day of saves never pushes it below the fold.
 
-### Log table
-The first column's text of the Log table starts on the page column's start edge, the content line.
-
-A link in a cell, a subject or a name in Details, takes `--lg-link-w` and the rest of the table takes `--lg-w`, in every Style, so a linked and an unlinked subject differ at rest; these two do not follow `--dw-soft`, which the Style sets. A link takes accent ink and an underline on hover and keyboard focus. At rest no link is underlined. A long name breaks inside its cell and never widens the table. Under `--bp-narrow` the header row is hidden from sight and stays in the page for assistive technology, and each entry stacks: the time and the change on one line, then the subject, then the details.
+### Log
+Lines stand under the day they happened on, which reads Today, Yesterday or a date. A line holds the change and the name of what changed. Under `--bp-narrow` the name goes under the change.
 
 ### Import
-Start import stays on the screen as an unavailable button while the list holds no link, while the list is checked and while a file is read, and a help line beside it says which. On a phone the help line takes `--import-help-w`, so the button keeps its width while the text changes.
+Import links stays on the screen as an unavailable button while the list holds no link, while the list is checked and while a file is read, and a line after the buttons says which. The line is the last part of the row, so its text can change without moving a button.
 
 ### Empty state
 An empty state is one heading at Headline size, one line and, where a place helps, one link. It is left-aligned on its column's start edge, with no icon and no centring.
+
+### Doors
+Sign-in, first setup, the owner key reset and the page for an Instance that does not answer have no masthead. They share one layout: the wordmark, one heading, one form and one main button. The page is drawn on the band of the Style, except in Gallery, where the wall holds the wordmark and the form stands beside it. Reading room draws a shelf of Topic colours beside the form. A field keeps the room for its error, so the button does not move when a key is refused.
 
 ### Comment tree (signature)
 A reply sits one indent (`--ind`) deeper than its parent, up to 4 levels, so deep threads stay readable. The indent alone shows the depth: no guide lines and no boxes. The author's name opens a comment, with "Author" after the name of the post's author. A comment with replies has a control at its end that folds them to one line of the comment and their count. Context stubs are muted and one line.
@@ -349,14 +368,14 @@ Opening an Item grows its row into the Reader over `--dur-move` with `--ease-mov
 
 These literal values stay in the component styles, on purpose:
 
-- The 1px rings (a box-shadow) of a focused, invalid, pressed or disabled control and of an open List row, the 1px forced-colours outline of an open List row, the gaps between filter segments and rows, and the 2px focus ring, its offset, the 2px and 3px offsets of the read mark's hover and focus rings, the progress line, the line under the masthead's current page link and at the start of the Instance menu's current entry, and the segmented controls' inset.
+- The 1px rings (a box-shadow) of a focused, invalid, pressed or disabled control and of an open List row, the 1px forced-colours outline of an open List row, the gaps between filter segments and rows, and the 2px focus ring, its offset, the 2px and 3px offsets of the read mark's hover and focus rings, the progress line, the line at the start of the Menu's current entry, and the segmented controls' inset.
 - The 1.5 step between a row's title and its byline (one and a half `--s1`, times `--k`).
-- The 2px inner ring of the chosen Style tile and its 3px double border under forced colours, the 16:10 box of its picture, the 1.15 step from Meta to the "Aa" of the Look button, and the 24rem panel width under which the Look panel stacks each label above its control.
+- The 2px inner ring of the chosen Style tile of the Look panel and its 3px double border under forced colours, the 3px outline of the chosen Style picture in Settings and its offset, the 1.15 step from Meta to the "Aa" of the Look button, and the 24rem panel width under which the Look panel stacks each label above its control.
 - Font weights (400 to 750), SVG stroke widths (1.8, and 1.4 on the large empty-state icons), opacity and brightness steps (0.45, 0.9).
 - Geometry: 100%, 50%, -50%, rotations, grid line numbers, the 85% height of a phone panel sheet and the fade-out stops of folded text.
-- Text-relative sizes in em: the Markdown rhythm in post text (0.2em to 1.8em), list indents (1.2em, 1.3em), the position text's width (4.6em), the settings label column (6em), the empty-state width (34em), the filter rail's column minimum (15em), the 14em flex basis of a text block that wraps under its neighbour (the settings footnote, a token row's name, the revealed token).
+- Text-relative sizes in em: the Markdown rhythm in post text (0.2em to 1.8em), list indents (1.2em, 1.3em), the position text's width (4.6em), the settings label column (6em), the empty-state width (34em), the filter rail's column minimum (15em), the 14em flex basis of a text block that wraps under its neighbour (the footnote of the Look panel, and in rem a token row's name).
 - 1lh, the height of one line of text: the cover's mask and height rounding, a ghost row's line, the list header's height, the margin that centres the read mark on the kept strip and the room the strip keeps for it, the offset that centres the square before a strip or byline part on the part's first line, the padding that centres the revealed token in a field-high box, the margin that centres a tag's dot on the first line of its name.
-- 100vw in the maximum width of the Look panel, the Instance menu and a confirmation dialog.
+- 100vw in the maximum width of the Look panel, the Menu and a confirmation dialog.
 - The 2px underline offset of links and text buttons, and the 1px side padding of a highlighted match.
 - Percentage widths of loading placeholders: 60% for the second line of a skeleton, 40% and 70% for a ghost row's lines, and the 30% accent part of the line under a Summary that is being written.
 - The 1px box that visually hides text kept for screen readers.
@@ -367,7 +386,7 @@ These literal values stay in the component styles, on purpose:
 
 The app differs from this section in these places:
 
-- **Selected state.** The current entry of the Instance menu, and in the Menu button's menu the current page's link, carry a 2px accent-ink line at their start (Components, Navigation).
+- **Selected state.** The current entry of the Menu carries a 2px accent-ink line at its start (Components, Navigation).
 - **Agent work.** A processing List row shows an indeterminate progress line at its foot. The line sits outside the row's flow, so it never changes the row's height, and it sits above the Item's reading progress bar, never over it. A processing Item with no title and no wait, of any Source but X, also shows its status words beside a spinner, with the geometry of the failure line for "Couldn’t reach the website", so that the network failure replaces it in place. Other processing rows keep their status words hidden unless the Item is waiting. A Digest, a refresh and an X success keep the row's height too when the content stays the same. A longer failure message, the GitHub token refusal and every X failure take their own height.
 
 Where the app and this section differ, a change to the app follows the earlier sections.
@@ -375,7 +394,7 @@ Where the app and this section differ, a change to the app follows the earlier s
 ### Shape language
 
 - Corners belong to the Style: square in Marker, Ink and Gallery, and round in Reading room.
-- Hairlines draw the structure: a row divider, a card edge. Tone (page, surface, sunk surface) separates regions where a line would be noise.
+- Hairlines draw the structure of the Library and the Reader: a row divider, a card edge. A page has none. Tone (page, surface, sunk surface) separates regions where a line would be noise.
 - A Tag's colour mark is an 8px square in the Tag's hue before the name, and the name is in muted ink.
 - A selected or open row, card or box never shows that state with a bar down one side. It uses its fill, its text weight or an edge round the whole part. A rule that marks content stays in one place: beside the newest Highlight on a row. In the Reader a quote is set in and larger, with no line.
 
@@ -410,7 +429,7 @@ This is the one list of what makes the brand:
 - The name in the wordmark, and the icon
 - The Kept strip
 - Where a cover sits and how it is drawn, wherever Card images shows one
-- Where every pane, bar and control sits in the library, and the order of the Reader's parts and of its bar
+- What each page holds, in which order, and what each control does. A Style may place the parts of the frame and of a page, but it never adds, hides or reorders a control
 - The parts of every component (a List row, the Reader's head, the Summary, the comment tree, a button, a field, a Tag)
 - The One Reading Size Rule and the 12px floor
 - How a Tag is marked and how a selected or open row, card or box shows its state

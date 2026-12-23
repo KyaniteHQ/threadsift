@@ -4,9 +4,11 @@ import { KEY_TIME, OWNER_KEY, RESET } from "./access-text.ts";
 import type { Deadline } from "./clock-deadline.ts";
 import { useAnnounceWhile } from "./field-voice-context.ts";
 import { activateWhenSaved } from "./reset-retry.ts";
+import { SETTINGS_PAGE } from "./settings-text.ts";
 import { useCountdown } from "./use-countdown.ts";
 import type { Countdown } from "./use-countdown.ts";
 import { useSubmit } from "./use-form.ts";
+import { useHiddenResult } from "./use-hidden-result.ts";
 import { useSayOnce } from "./use-say-once.ts";
 import type { SpokenLine } from "./use-say-once.ts";
 import { useTicket } from "./use-ticket.ts";
@@ -84,6 +86,9 @@ export function useKeyActivation(
 
   useAnnounceWhile(waiting, RESET.secretWaiting);
   useSayOnce(spokenLines(ending, countdown));
+  useHiddenResult(
+    activation === "unconfirmed" ? SETTINGS_PAGE.keyUnconfirmed : SETTINGS_PAGE.keyReady,
+  );
 
   return {
     onSubmit,

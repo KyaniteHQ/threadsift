@@ -1,7 +1,7 @@
 import { useId } from "react";
-import type { ReactNode } from "react";
 
 import { Alert } from "./Alert.tsx";
+import { HelpTip } from "./HelpTip.tsx";
 import type { SkippedNotice } from "./import-skipped.ts";
 import {
   IMPORT,
@@ -20,8 +20,7 @@ function Skipped({ notice: { reason, count, first } }: Readonly<{ notice: Skippe
   return (
     <div className="imp-skipped">
       <p>{skippedLabel(reason, count)}</p>
-      <p className="label">{skippedLead(reason)}</p>
-      <ul role="list" className="imp-lines">
+      <ul role="list" className="imp-lines" aria-label={skippedLead(reason)}>
         {first.map(({ row, text }) => (
           <li key={row}>
             <span className="imp-line">{skippedLineLabel(row)}</span>
@@ -29,7 +28,7 @@ function Skipped({ notice: { reason, count, first } }: Readonly<{ notice: Skippe
           </li>
         ))}
       </ul>
-      {more > 0 ? <p className="fld-help">{skippedMoreLabel(more)}</p> : null}
+      {more > 0 ? <p>{skippedMoreLabel(more)}</p> : null}
     </div>
   );
 }
@@ -48,30 +47,13 @@ export function SkippedLines({ notices }: Readonly<{ notices: ReadonlyArray<Skip
 
 export function FilePart({ locked, input }: Readonly<{ locked: boolean; input: ImportInput }>) {
   const { choose, fileFailed } = input;
-  const labelId = useId();
-  const hintId = useId();
-
   const { picker, open, read } = useFilePicker(choose, !locked);
 
   return (
-    <div className="imp-part imp-file">
-      <span id={labelId} className="label">
-        {IMPORT.fileLabel}
-      </span>
-      <p id={hintId} className="fld-help">
-        {IMPORT.fileHint}
-      </p>
-      <div>
-        <button
-          type="button"
-          className="btn"
-          aria-disabled={locked}
-          aria-describedby={`${labelId} ${hintId}`}
-          onClick={open}
-        >
-          {IMPORT.fileButton}
-        </button>
-      </div>
+    <>
+      <button type="button" className="btn btn-quiet" aria-disabled={locked} onClick={open}>
+        {IMPORT.fileButton}
+      </button>
       <input
         ref={picker}
         type="file"
@@ -81,39 +63,30 @@ export function FilePart({ locked, input }: Readonly<{ locked: boolean; input: I
         onChange={read}
       />
       <Alert text={fileFailed ? IMPORT.fileFailed : null} />
-    </div>
+    </>
   );
 }
 
-export function PastePart({
-  input,
-  locked,
-  children,
-}: Readonly<{
-  input: ImportInput;
-  locked: boolean;
-  children: ReactNode;
-}>) {
+export function LinksPart({ input, locked }: Readonly<{ input: ImportInput; locked: boolean }>) {
   const id = useId();
-  const hintId = useId();
+  const helpId = useId();
   const { box, finishLine } = input;
   const { onChange, onCompositionEnd } = useLinksBox(input);
 
   return (
-    <div className="imp-part">
-      <label className="label" htmlFor={id}>
-        {IMPORT.boxLabel}
-      </label>
-      <p id={hintId} className="fld-help">
-        {IMPORT.boxHint}
-      </p>
+    <div>
+      <div className="imp-label">
+        <label className="label" htmlFor={id}>
+          {IMPORT.boxLabel}
+        </label>
+        <HelpTip id={helpId} name={IMPORT.boxLabel} text={IMPORT.help} />
+      </div>
       <textarea
         id={id}
-        className="imp-box"
+        className="field-area imp-box"
         value={box.composing ?? box.text}
         readOnly={locked}
-        rows={8}
-        aria-describedby={hintId}
+        aria-describedby={helpId}
         spellCheck={false}
         autoCorrect="off"
         autoCapitalize="none"
@@ -121,7 +94,6 @@ export function PastePart({
         onCompositionEnd={onCompositionEnd}
         onBlur={finishLine}
       />
-      {children}
     </div>
   );
 }

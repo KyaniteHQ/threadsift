@@ -5,6 +5,8 @@ import type { CountedName } from "../../src/core/contract/filter-counts-contract
 import { filled } from "./filled.ts";
 import { Icon } from "./Icon.tsx";
 import { plural } from "./plural.ts";
+import { SourceLogo } from "./SourceLogo.tsx";
+import type { LogoSource } from "./SourceLogo.tsx";
 import {
   ALL_CHOICE,
   ALL_ROWS,
@@ -14,6 +16,7 @@ import {
   SHOW_FEWER,
   namedOption,
 } from "./text.ts";
+import { Tooltip } from "./Tooltip.tsx";
 import { TopicPageLink } from "./TopicLink.tsx";
 import { useToggle } from "./use-toggle.ts";
 
@@ -23,6 +26,7 @@ interface Segment<Key extends string> {
   readonly key: Key | null;
   readonly label: string;
   readonly name?: string;
+  readonly logo?: LogoSource | undefined;
   readonly count: number;
 }
 
@@ -39,6 +43,7 @@ function FilterButton<Key extends string>({
   className,
   value,
   label,
+  logo,
   count,
   pressed,
   pick,
@@ -48,6 +53,7 @@ function FilterButton<Key extends string>({
   className: string;
   value: Key | null;
   label: string;
+  logo?: LogoSource | undefined;
   count: number;
   pressed: boolean;
   pick: (key: Key | null) => void;
@@ -60,19 +66,27 @@ function FilterButton<Key extends string>({
     pick(pressed ? null : value);
   }, [pick, pressed, value]);
 
-  return (
+  const button = (
     <button
       type="button"
       id={id}
       className={className}
       aria-pressed={pressed}
-      aria-label={ariaLabel}
+      aria-label={logo === undefined ? ariaLabel : label}
       aria-labelledby={labelledBy === undefined ? undefined : `${id} ${labelledBy}`}
       onClick={press}
     >
-      <bdi dir="auto">{label}</bdi> <span className="fl-n">{count}</span>
+      {logo === undefined ? (
+        <>
+          <bdi dir="auto">{label}</bdi> <span className="fl-n">{count}</span>
+        </>
+      ) : (
+        <SourceLogo source={logo} />
+      )}
     </button>
   );
+
+  return logo === undefined ? button : <Tooltip text={label}>{button}</Tooltip>;
 }
 
 export function Segments<Key extends string>({
@@ -103,6 +117,7 @@ export function Segments<Key extends string>({
           className={button}
           value={segment.key}
           label={segment.label}
+          logo={segment.logo}
           count={segment.count}
           pressed={segment.key === chosen}
           pick={pick}

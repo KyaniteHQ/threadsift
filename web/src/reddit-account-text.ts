@@ -14,20 +14,15 @@ export const REDDIT_ACCOUNT_GUIDE_URL =
   "https://github.com/KyaniteHQ/threadsift/blob/main/docs/guides/reddit-account.md";
 
 export const REDDIT_ACCOUNT_TEXT = {
-  sectionTitle: "Reddit account",
-  intro:
-    "Connect a Reddit account so Threadsift can read Reddit links added without the extension. Use a separate account, because Reddit’s User Agreement forbids scraping without written consent and the requests use that account’s session.",
+  help: "Connect a Reddit account so Threadsift can read Reddit links added without the extension. Use a separate account, because Reddit’s User Agreement forbids scraping without written consent and the requests use that account’s session.",
   guideLink: "How to find the session cookie",
   fieldLabel: "Session cookie",
   fieldHelp:
     "Paste the value of the reddit_session cookie, with or without the reddit_session= prefix. Threadsift stores it encrypted on this instance, sends it only to reddit.com and never shows it again.",
-  fieldPlaceholder: "Session saved",
   stateNoneFilled:
     "No Reddit account is connected. Threadsift tries to fill Reddit links added without the extension from the Arctic Shift archive. If that fails, they stay link-only items.",
   stateNoneLinkOnly:
     "No Reddit account is connected. Reddit links added without the extension stay link-only items. Connect an account, turn Reddit archive fill On, or save threads from your tab with the extension.",
-  stateConnected:
-    "A Reddit account is connected. Threadsift uses it to read every Reddit link added without the extension, imports included, one at a time.",
   stateExpiredFilled:
     "Reddit stopped accepting the saved session. Connect again. Until then, Threadsift tries to fill Reddit links added without the extension from the Arctic Shift archive. If that fails, they stay link-only items.",
   stateExpiredLinkOnly:
@@ -47,8 +42,6 @@ export const REDDIT_ACCOUNT_TEXT = {
   connected: "Reddit account connected",
   disconnected: "Reddit account disconnected",
   removeNothing: "No Reddit account is connected.",
-  pasteLead:
-    "If the extension isn’t available, paste the cookie value into the Session cookie field.",
   valueNeeded: "Enter a session cookie.",
   invalidValue: `Enter 1 to ${groupedNumber(REDDIT_SESSION_MAX)} characters: letters, digits and . _ ~ + / = % - only. Leave out spaces, semicolons and line breaks.`,
   resultOk: "Reddit accepted the session.",
@@ -137,15 +130,15 @@ export function relayText(state: RedditConnectState): string {
   return RELAY_TEXT[state];
 }
 
-export function stateText(view: Readonly<RedditAccountView>): string {
+export function accountProblem(view: Readonly<RedditAccountView>): string | null {
   switch (view.state) {
     case "connected":
-      return REDDIT_ACCOUNT_TEXT.stateConnected;
+    case "none":
+      return null;
     case "no-sealing-key":
       return AI_TEXT["secret-missing"];
     case "unreadable":
       return REDDIT_ACCOUNT_TEXT.stateUnreadable;
-    case "none":
     case "expired":
       return unusedAccountText(view.state, view.readPath);
     default: {

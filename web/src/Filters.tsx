@@ -8,6 +8,7 @@ import type { SegmentsKind } from "./FilterGroups.tsx";
 import { chosenCount } from "./filters.ts";
 import type { Choice, Filters } from "./filters.ts";
 import { Icon } from "./Icon.tsx";
+import { hasLogo } from "./SourceLogo.tsx";
 import {
   ALL_SOURCES,
   CLEAR_FILTERS,
@@ -48,7 +49,12 @@ function SourceFacet({
       kind={kind}
       chosen={chosen}
       segments={withAll(
-        counts.map(({ key, count }) => ({ key, label: SOURCE_LABELS[key], count })),
+        counts.map(({ key, count }) => ({
+          key,
+          label: SOURCE_LABELS[key],
+          count,
+          logo: kind === "chips" && hasLogo(key) ? key : undefined,
+        })),
         ALL_SOURCES,
       )}
       pick={pick}

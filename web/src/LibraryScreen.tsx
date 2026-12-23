@@ -14,6 +14,7 @@ import {
 } from "./lazy-pages.tsx";
 import { Library } from "./Library.tsx";
 import { ModuleBoundary } from "./ModuleBoundary.tsx";
+import { OpenProposalsProvider } from "./OpenProposals.tsx";
 import { PAGE } from "./pages.ts";
 import type { LibraryState } from "./pages.ts";
 import type { Route } from "./routing.ts";
@@ -72,13 +73,15 @@ export function LibraryScreen({
 
   return (
     <ShellContext value={shell}>
-      <div className="frame">
-        <ModuleBoundary>
-          {name === "library" || name === "topic" ? null : <title>{screenTitle(name)}</title>}
-          <PageContent {...content} />
-        </ModuleBoundary>
-        <Announcement {...announcement} />
-      </div>
+      <OpenProposalsProvider>
+        <div className="frame">
+          <ModuleBoundary>
+            {name === "library" || name === "topic" ? null : <title>{screenTitle(name)}</title>}
+            <PageContent {...content} />
+          </ModuleBoundary>
+          <Announcement {...announcement} />
+        </div>
+      </OpenProposalsProvider>
     </ShellContext>
   );
 }

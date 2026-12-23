@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from "react";
 
+import type { ButtonTone } from "./SwapButton.tsx";
 import { useFlow } from "./use-flow.ts";
 
 export interface Outcome {
@@ -35,7 +36,8 @@ export interface ActionButton<Action extends string> {
   readonly hint?: string | undefined;
   readonly reasonId?: string | undefined;
   readonly onClick?: () => void;
-  readonly secondary: boolean;
+  readonly tone?: ButtonTone;
+  readonly tip?: string | undefined;
 }
 
 function reduceFlow<Action extends string>(
@@ -120,10 +122,10 @@ interface ButtonSet<Check extends string> {
   readonly check: Check;
   readonly labels: Readonly<Record<"save" | "remove" | Check, Labels>>;
   readonly unavailable: Readonly<Record<"save" | "remove" | Check, Unavailable>>;
-  readonly showReason?: boolean;
+  readonly checkTip?: string;
   readonly explainedBy?: string | undefined;
   readonly press: { readonly check: () => void; readonly remove: () => void };
-  readonly saveSecondary?: boolean;
+  readonly saveTone?: ButtonTone;
 }
 
 function removeButton(
@@ -138,7 +140,7 @@ function removeButton(
     blocked: reason !== null,
     ...reasonOf(reason, explainedBy),
     onClick,
-    secondary: true,
+    tone: "quiet",
   };
 }
 
@@ -160,15 +162,13 @@ export function useActionButtons<Check extends string>({
   check,
   labels,
   unavailable,
-  showReason = false,
+  checkTip,
   explainedBy,
   press,
-  saveSecondary = false,
+  saveTone = "main",
 }: Readonly<ButtonSet<Check>>) {
   const { save: saveReason, remove: removeReason } = unavailable;
   const checkReason = unavailable[check];
-  const hint = showReason ? (checkReason ?? undefined) : undefined;
-  const checkReasonId = checkReason === null ? undefined : explainedBy;
 
   return useMemo<ReadonlyArray<ActionButton<"save" | "remove" | Check>>>(
     () => [
@@ -176,17 +176,17 @@ export function useActionButtons<Check extends string>({
         action: "save",
         ...labels.save,
         blocked: saveReason !== null,
-        hint: hint === saveReason ? hint : undefined,
-        secondary: saveSecondary,
+        ...reasonOf(saveReason, explainedBy),
+        tone: saveTone,
       },
       {
         action: check,
         ...labels[check],
         blocked: checkReason !== null,
-        hint,
-        reasonId: checkReasonId,
+        ...reasonOf(checkReason, explainedBy),
         onClick: press.check,
-        secondary: true,
+        tone: "quiet",
+        tip: checkTip,
       },
       removeButton(labels.remove, removeReason, explainedBy, press.remove),
     ],
@@ -195,13 +195,12 @@ export function useActionButtons<Check extends string>({
       labels,
       saveReason,
       checkReason,
-      hint,
-      checkReasonId,
+      checkTip,
       removeReason,
       explainedBy,
       press.check,
       press.remove,
-      saveSecondary,
+      saveTone,
     ],
   );
 }
@@ -240,5 +239,12 @@ export function useActionForm<Check extends string, Extra extends string = never
     press: { check: checkNow, remove: removeNow },
   });
 
-  return { flow, run, submit, buttons, result: outcomeOf(flow), busy: flow.kind === "running" };
+  return {
+    run,
+    submit,
+    buttons,
+    running: runningAction(flow),
+    result: outcomeOf(flow),
+    busy: flow.kind === "running",
+  };
 }

@@ -78,6 +78,8 @@ function styleChoices(item: ItemPath): Array<Screen> {
     STYLE.options.map((option, index) => {
       const next = STYLE.options[index + 1] ?? STYLE.options[0];
       const pick: Steps = async (page, tools) => {
+        if (tools.phone && !reader) return;
+
         await button(page.locator(reader ? ".rd-bar" : ".mh-row"), "Look settings").click();
         await tools.settle();
         const panel = page.getByRole("dialog", { name: "Look settings" });
@@ -120,7 +122,7 @@ const loads = (item: ItemPath): ReadonlyArray<Screen> => [
   screen("signed-in", "/import", "Import"),
   screen("signed-in", "/bot-setup", "Bot setup"),
   screen("signed-in", "/settings", "Settings"),
-  screen("signed-in", "/settings#backup", "Settings, Backup"),
+  screen("signed-in", "/settings/backup", "Settings, Backup"),
   {
     ...screen("signed-in", item("four-bay"), "Reader, stored look differs from the Instance"),
     storageState: stateOf("signed-in", DEFAULTS, signedIn, choose(DEFAULTS, "style", "desk")),
@@ -138,7 +140,7 @@ const flows = (item: ItemPath): ReadonlyArray<Screen> => [
   screen("signed-in", "/", "Source count 99 to 100", thirdCountDigit),
 
   ...(["levels", "custom", "catalog", "failure"] as const).map((name) =>
-    screen("signed-in", "/settings", `Model region ${name}`, modelRegionCase(name)),
+    screen("signed-in", "/settings/ai", `Model region ${name}`, modelRegionCase(name)),
   ),
   screen("signed-in", "/", "open and close an Item", openAndClose),
   screen("signed-in", "/", "filter and search", filterAndSearch),

@@ -1,13 +1,12 @@
 import { expect } from "@playwright/test";
 import type { Browser, Page } from "@playwright/test";
 
-import { IMPORT } from "../web/src/import-text.ts";
 import { INDEX_PAGE } from "../web/src/index-text.ts";
-import { FILTERS_BUTTON, FILTER_GROUPS } from "../web/src/text.ts";
-import { TOPIC_PAGE, itemsLabel, topicLinkLabel } from "../web/src/topic-text.ts";
+import { FILTERS_BUTTON, FILTER_GROUPS, NO_PAGE } from "../web/src/text.ts";
+import { TOPIC_PAGE, topicLinkLabel } from "../web/src/topic-text.ts";
 import { visitSignedOut } from "./document-checks.ts";
 import { savedTopicItem } from "./saved-item.ts";
-import { atPhoneWidth, expectTarget, menuEntry, openPhoneMenu } from "./screen-checks.ts";
+import { atPhoneWidth, expectTarget, mainPages } from "./screen-checks.ts";
 
 export interface TopicCase {
   readonly link: string;
@@ -29,25 +28,19 @@ export async function openIndex(
   });
   await atPhoneWidth(page, async () => {
     await page.goto("/");
-    await openPhoneMenu(page);
-    await Promise.all(
-      [IMPORT.settingsLink, INDEX_PAGE.masthead].map((name) => expectTarget(menuEntry(page, name))),
-    );
-
-    await menuEntry(page, INDEX_PAGE.masthead).click();
+    await mainPages(page).getByRole("link", { name: INDEX_PAGE.masthead, exact: true }).click();
     await expect(page).toHaveURL(/\/topics$/u);
     await expect(page).toHaveTitle("Index, Threadsift");
 
-    const row = page.locator(".ix-it").filter({ hasText: topic.name });
+    const row = page.locator(".ix-row").filter({ hasText: topic.name });
 
-    await expect(row).toContainText(itemsLabel(1));
+    await expect(row).toBeVisible();
     await page.reload();
     await expect(
       page.getByRole("heading", { level: 1, name: INDEX_PAGE.title, exact: true }),
     ).toBeVisible();
-    await expect(row).toContainText(itemsLabel(1));
     await expectTarget(row);
-    await row.getByRole("link", { name: topicLinkLabel(topic.name) }).click();
+    await row.getByRole("link", { name: topic.name, exact: true }).click();
     await expect(page).toHaveURL(topic.address);
     await expect(
       page.getByRole("heading", { level: 1, name: topic.name, exact: true }),
@@ -55,10 +48,10 @@ export async function openIndex(
 
     await page.goto("/topics/no-such-topic");
     await expect(
-      page.getByRole("heading", { name: TOPIC_PAGE.notFoundHeading, exact: true }),
+      page.getByRole("heading", { level: 1, name: NO_PAGE.missing, exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole("main").getByRole("link", { name: INDEX_PAGE.masthead, exact: true }),
+      page.getByRole("main").getByRole("link", { name: NO_PAGE.toLibrary, exact: true }),
     ).toBeVisible();
 
     await visitSignedOut(browser, "/topics");
@@ -87,8 +80,8 @@ export async function openTopicPage(page: Page, topic: TopicCase, markdown: stri
   ).toBeVisible();
   await expect(page).toHaveTitle(`${topic.name}, Threadsift`);
   await expect(page.locator("head > title")).toHaveCount(1);
-  await expect(page.locator(".rl-row")).toContainText(topic.itemTitle);
-  await expect(page.locator(".rl-sum")).toContainText(topic.summary.split("\n").at(-1) ?? "");
+  await expect(page.locator(".ti-row")).toContainText(topic.itemTitle);
+  await expect(page.locator(".ti-sum")).toContainText(topic.summary.split("\n").at(-1) ?? "");
   await expect(page.getByText(TOPIC_PAGE.noProvider, { exact: true })).toBeVisible();
 }
 

@@ -34,4 +34,4 @@ export const FLOAT_CLASS =
 export const LIST_CLASS = `${FLOAT_CLASS} max-h-(--available-height) overflow-y-auto overscroll-contain rounded-r3 py-s1 text-meta leading-label outline-none`;
 
 export const ROW_CLASS =
-  "flex min-h-ctl-h cursor-pointer items-center outline-offset-[-2px] data-highlighted:bg-surface-2 active:bg-press narrow:min-h-target";
+  "flex min-h-target cursor-pointer items-center outline-offset-[-2px] data-highlighted:bg-surface-2 active:bg-press";

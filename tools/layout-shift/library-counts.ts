@@ -1,13 +1,12 @@
 import type { Page } from "@playwright/test";
 
 import { libraryHeader } from "../../smoke/library-header.ts";
-import { menuEntry } from "../../smoke/screen-checks.ts";
+import { mainPages } from "../../smoke/screen-checks.ts";
 import {
   ItemListResponseSchema,
   SavedItemResponseSchema,
 } from "../../src/core/contract/item-route-wire.ts";
 import { X_ITEMS } from "../readme-images/library-x.ts";
-import { button } from "./presses.ts";
 import type { Steps } from "./presses.ts";
 
 export const thirdCountDigit: Steps = async (page, { phone, settle }) => {
@@ -62,16 +61,7 @@ function watchLibraryDraws(page: Page) {
 
 export const returnToLibrary: Steps = async (page, tools) => {
   await page.locator(".lib.is-empty").waitFor();
-  if (tools.phone) {
-    await button(page, "Menu").click();
-    await menuEntry(page, "Index").click();
-  } else {
-    await page
-      .getByRole("link", { name: "Index", exact: true })
-      .filter({ visible: true })
-      .first()
-      .click();
-  }
+  await mainPages(page).getByRole("link", { name: "Index", exact: true }).click();
   await page.waitForURL("**/topics");
   await tools.settle();
   const addedItem = X_ITEMS[0];

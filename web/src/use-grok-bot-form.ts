@@ -118,6 +118,10 @@ function useRemove(forget: () => void, changed: Changed): Task {
   }, [forget, changed]);
 }
 
+export function keyProblem({ key }: Readonly<GrokBotView>): string | null {
+  return key === "saved" || key === "none" ? null : KEY_STATES[key];
+}
+
 export function testUnavailable({ key }: Readonly<GrokBotView>): string | null {
   if (key === "saved") return null;
 
@@ -146,7 +150,7 @@ export function useWebhookSave(view: GrokBotView, changed: Changed) {
         action: "save",
         ...LABELS.save,
         blocked: unavailable !== null,
-        secondary: false,
+        tone: "outlined",
       },
     ],
     [unavailable],
@@ -177,7 +181,8 @@ export function useGrokBotForm(view: GrokBotView, changed: Changed) {
       test: testUnavailable(view),
       remove: view.configured ? null : GROK_BOT_TEXT.removeNothing,
     },
-    explainedBy: view.key === "none" ? GROK_BOT_STATE_ID : undefined,
+    explainedBy: keyProblem(view) === null ? undefined : GROK_BOT_STATE_ID,
+    checkTip: GROK_BOT_TEXT.testCost,
   });
 
   return {

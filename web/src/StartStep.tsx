@@ -1,6 +1,7 @@
 import { useId, useRef } from "react";
 
 import { SETUP } from "./access-text.ts";
+import { HelpTip } from "./HelpTip.tsx";
 import { useFocusOnMount } from "./use-form.ts";
 
 export function StartStep({
@@ -15,18 +16,20 @@ export function StartStep({
 
   return (
     <section className="stack" aria-labelledby={titleId}>
-      <h1 id={titleId} className="auth-title">
+      <h1 id={titleId} className="door-title">
         {SETUP.startTitle}
       </h1>
-      <button ref={first} type="button" className="btn btn-acc" onClick={startEmpty}>
-        {SETUP.startEmpty}
-      </button>
-      <button type="button" className="btn" aria-describedby={helpId} onClick={startRestore}>
-        {SETUP.startRestore}
-      </button>
-      <p id={helpId} className="fld-help">
-        {SETUP.startRestoreHelp}
-      </p>
+      <div className="acts">
+        <button ref={first} type="button" className="btn btn-acc" onClick={startEmpty}>
+          {SETUP.startEmpty}
+        </button>
+        <span className="door-choice">
+          <button type="button" className="btn" aria-describedby={helpId} onClick={startRestore}>
+            {SETUP.startRestore}
+          </button>
+          <HelpTip id={helpId} name={SETUP.startRestore} text={SETUP.startRestoreHelp} />
+        </span>
+      </div>
     </section>
   );
 }

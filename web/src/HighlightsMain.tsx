@@ -1,58 +1,39 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef } from "react";
 
 import { highlightsHeadText } from "./head-label.ts";
-import { HIGHLIGHTS_PAGE } from "./highlights-page-text.ts";
 import { HighlightsBody } from "./HighlightsBody.tsx";
 import { HighlightsTools } from "./HighlightsTools.tsx";
-import { RetryNotice } from "./RetryRegions.tsx";
 import { SettledAnnouncement } from "./SettledAnnouncement.tsx";
 import type { useFilters } from "./use-filters.ts";
-import type { useHighlightsPage } from "./use-highlights-page.ts";
+import type { PageState } from "./use-highlights-page.ts";
 import type { Look } from "./use-root.ts";
 
 interface HighlightsMainProps {
   readonly look: Look;
   readonly filtering: Readonly<ReturnType<typeof useFilters>>;
-  readonly page: Readonly<ReturnType<typeof useHighlightsPage>>;
+  readonly state: Exclude<PageState, { status: "failed" }>;
+  readonly loadMore: () => boolean;
 }
 
-export function HighlightsMain({ look, filtering, page }: HighlightsMainProps) {
-  const { state, retry, loadMore } = page;
+export function HighlightsMain({ look, filtering, state, loadMore }: HighlightsMainProps) {
   const field = useRef<HTMLInputElement>(null);
-  const list = useRef<HTMLOListElement>(null);
-  const [now] = useState(Date.now);
   const { filters, clear } = filtering;
-
-  const retryLoad = useCallback(() => {
-    void retry();
-  }, [retry]);
 
   const clearAll = useCallback(() => {
     clear();
     field.current?.focus();
   }, [clear]);
 
-  const head = state.status === "ready" ? highlightsHeadText(state.counts, state.query) : "";
-
   return (
-    <main className="pg-col hp-col" aria-busy={state.status === "loading"}>
+    <main className="pg-col" aria-busy={state.status === "loading"}>
       <HighlightsTools state={state} look={look} field={field} filtering={filtering} />
-      <RetryNotice
-        failed={state.status === "failed"}
-        text={HIGHLIGHTS_PAGE.loadFailed}
-        action={retryLoad}
-      />
-      <HighlightsBody
-        state={state}
-        head={head}
-        filters={filters}
-        now={now}
-        loadMore={loadMore}
-        clearAll={clearAll}
-        list={list}
-      />
+      <HighlightsBody state={state} filters={filters} loadMore={loadMore} clearAll={clearAll} />
       <SettledAnnouncement
-        text={state.status === "ready" && state.query === filters ? head : null}
+        text={
+          state.status === "ready" && state.query === filters
+            ? highlightsHeadText(state.counts, state.query)
+            : null
+        }
       />
     </main>
   );

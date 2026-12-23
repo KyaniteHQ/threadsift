@@ -10,8 +10,6 @@ export interface LoadedRows {
   readonly more: More;
 }
 
-export const CHILD_ROWS = ":scope > *";
-
 interface Waiting {
   readonly from: number;
   readonly focus: FocusWatch;

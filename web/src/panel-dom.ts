@@ -11,7 +11,9 @@ export type PanelRefs = Readonly<{
 
 export const PANEL_CLASS = "st-pop";
 
-export const PANEL_SELECTOR = `:is(dialog.${PANEL_CLASS}, [role="menu"], [role="listbox"], [role="dialog"])`;
+export const TOAST = { "data-toast": "" } as const;
+
+export const PANEL_SELECTOR = `:is(dialog.${PANEL_CLASS}, [role="menu"], [role="listbox"], [role="dialog"]:not([data-toast]))`;
 
 export function panelHoldsFocus(): boolean {
   return document.activeElement?.closest(PANEL_SELECTOR) instanceof Element;

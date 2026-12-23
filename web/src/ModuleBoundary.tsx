@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 import { ModuleUnavailable, reloadPage } from "./module-unavailable.ts";
 import { screenTitle } from "./screens.ts";
-import { Unreachable } from "./Unreachable.tsx";
+import { PageNotLoaded } from "./Unreachable.tsx";
 
 interface BoundaryState {
   readonly error: Error | null;
@@ -26,7 +26,7 @@ export class ModuleBoundary extends Component<Readonly<{ children: ReactNode }>,
     return (
       <>
         <title>{screenTitle("unreachable")}</title>
-        <Unreachable retry={reloadPage} />
+        <PageNotLoaded retry={reloadPage} />
       </>
     );
   }

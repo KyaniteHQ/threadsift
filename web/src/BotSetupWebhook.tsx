@@ -1,5 +1,5 @@
 import type { GrokBotView } from "../../src/core/contract/grok-bot-contract.ts";
-import { GrokBotFields } from "./GrokBotSection.tsx";
+import { GrokBotFields } from "./GrokBotFields.tsx";
 import { SettingsActions, SettingsForm, SettingsResult } from "./SettingsForm.tsx";
 import { useWebhookSave } from "./use-grok-bot-form.ts";
 import { runningAction } from "./use-settings-action.ts";
