@@ -1,0 +1,68 @@
+import assert from "node:assert/strict";
+import { describe, it, mock } from "node:test";
+
+import { keepDraft, recoverDraft } from "../web/src/note-draft.ts";
+import { openingOf, rememberedItem } from "../web/src/remembered-item.ts";
+import { useSessionView } from "../web/src/use-session-view.ts";
+import { keptGlobals } from "./kept-globals.ts";
+import { ITEM, LIBRARY, enter } from "./note-storage.ts";
+import { drawn, lastDrawn, openOn, reactPage } from "./react-page.ts";
+
+const { createElement, useLayoutEffect } = await import("react");
+
+type Session = ReturnType<typeof useSessionView>;
+
+const SIGNED_IN = {
+  state: "signed-in",
+  database: LIBRARY,
+  noItems: false,
+  spentResetCodeIn: null,
+} as const;
+
+const SIGNED_OUT = { state: "signed-out", needsOwnerKey: false, resetWay: "log" } as const;
+
+const ignored = mock.fn();
+
+function Screen({ draws }: Readonly<{ draws: (session: Session) => void }>) {
+  const session = useSessionView(ignored, ignored);
+
+  useLayoutEffect(() => {
+    draws(session);
+  });
+
+  return null;
+}
+
+describe("the sign-out of the owner", () => {
+  const page = reactPage();
+
+  it("makes this browser forget the Item last read and the Note drafts of the library", async (t) => {
+    const draws = mock.fn<(session: Session) => void>();
+    let session: object = SIGNED_IN;
+
+    t.after(keptGlobals(["addEventListener"]));
+    Object.defineProperty(globalThis, "addEventListener", { configurable: true, value: ignored });
+    t.mock.method(globalThis, "fetch", () => Promise.resolve(Response.json(session)));
+
+    const { close } = await openOn(page, createElement(Screen, { draws }));
+
+    await drawn();
+    assert.equal(lastDrawn(draws).view.state, "signed-in");
+    openingOf(LIBRARY, ITEM).acted();
+    keepDraft(LIBRARY, ITEM, { body: "A text the owner typed.", revision: 1 }, null);
+
+    const finish = lastDrawn(draws).startSignOut();
+
+    assert.equal(rememberedItem(LIBRARY), ITEM);
+    session = SIGNED_OUT;
+    finish();
+    await drawn();
+    await drawn();
+    assert.equal(lastDrawn(draws).view.state, "signed-out");
+    assert.equal(rememberedItem(LIBRARY), null);
+    await close();
+    await enter(LIBRARY);
+    assert.equal(rememberedItem(LIBRARY), null);
+    assert.equal(recoverDraft(LIBRARY, ITEM).draft, null);
+  });
+});

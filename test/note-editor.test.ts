@@ -1,41 +1,15 @@
 import assert from "node:assert/strict";
 import { describe, it, mock } from "node:test";
 
-import { DatabaseContext } from "../web/src/database-context.ts";
 import { keepDraft } from "../web/src/note-draft.ts";
 import { openSave, sendNote } from "../web/src/note-saves.ts";
-import { useNote } from "../web/src/use-note.ts";
+import { READ, openEditor, openNote } from "./note-page.ts";
 import { ITEM, LIBRARY, noteLibraryAsAnotherTab, refuseAll } from "./note-storage.ts";
-import { DATABASE, drawn, openOn, reactPage } from "./react-page.ts";
-
-const { createElement, useLayoutEffect, useRef } = await import("react");
+import { drawn, reactPage } from "./react-page.ts";
 
 const LONGER_THAN_A_TURN_OF_REACT_MS = 20;
 
-const READ = { body: "A", revision: 1 };
-
 const SENT = { body: "B", revision: 1 };
-
-const ignored = mock.fn();
-
-type Draw = (note: Readonly<ReturnType<typeof useNote>>) => void;
-
-function Editor({ beforeEffects }: Readonly<{ beforeEffects: Draw }>) {
-  const field = useRef(null);
-  const note = useNote(ITEM, READ, { field, saved: ignored });
-  const { draft, pending, failed } = note;
-
-  useLayoutEffect(() => {
-    beforeEffects(note);
-  });
-
-  return createElement(
-    "p",
-    null,
-    `${draft} ${pending ? "saving" : ""}${failed ? "failed" : ""}`,
-    createElement("textarea", { ref: field }),
-  );
-}
 
 function removeRecord(): () => void {
   localStorage.clear();
@@ -43,28 +17,6 @@ function removeRecord(): () => void {
   return () => {
     noteLibraryAsAnotherTab(LIBRARY);
   };
-}
-
-function openEditor(page: Readonly<Element>, beforeEffects: Draw) {
-  return openOn(
-    page,
-    createElement(DatabaseContext, { value: DATABASE }, createElement(Editor, { beforeEffects })),
-  );
-}
-
-async function openNote(page: Readonly<Element>) {
-  const draw = mock.fn<Draw>();
-  const close = await openEditor(page, draw);
-
-  const note = () => {
-    const last = draw.mock.calls.at(-1)?.arguments[0];
-
-    assert.ok(last);
-
-    return last;
-  };
-
-  return { note, close };
 }
 
 describe("an editor of a Note whose save runs", () => {
@@ -85,7 +37,10 @@ describe("an editor of a Note whose save runs", () => {
       while (performance.now() < until);
     };
 
-    const close = await openEditor(page, mock.fn(ignored, loseAnswer, { times: 1 }));
+    const { close } = await openEditor(
+      page,
+      mock.fn(() => {}, loseAnswer, { times: 1 }),
+    );
 
     await answer;
     await drawn();
@@ -133,12 +88,12 @@ describe("an editor that could not read the stored draft of its Note", () => {
       keepDraft(LIBRARY, ITEM, SENT, null);
 
       const allow = fail();
-      const close = await openEditor(page, allow);
+      const { close } = await openEditor(page, allow);
 
       assert.equal(page.textContent, "A ");
       await close();
 
-      const closeNext = await openEditor(page, ignored);
+      const { close: closeNext } = await openEditor(page);
 
       assert.equal(page.textContent, "B ");
       await closeNext();
@@ -163,7 +118,7 @@ describe("an editor that could not read the stored draft of its Note", () => {
     await close();
     allow();
 
-    const closeNext = await openEditor(page, ignored);
+    const { close: closeNext } = await openEditor(page);
 
     assert.equal(page.textContent, "B ");
     await closeNext();

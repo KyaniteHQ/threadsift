@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { setImmediate } from "node:timers/promises";
 
 import { array, assert as checkProperty, asyncProperty, constantFrom } from "fast-check";
 
 import { enterDatabase, forgetLibraryEntries } from "../web/src/database-storage.ts";
+import { libraryShelf } from "../web/src/library-shelf.ts";
 import { createReadingRecord } from "../web/src/reading-record.ts";
 import { openingOf, rememberedItem } from "../web/src/remembered-item.ts";
 import { freshStorage, refused } from "./browser-storage.ts";
@@ -120,6 +122,28 @@ describe("the Item last read in this browser", () => {
     reads(X);
     await enter("two", Date.now() + 1);
     assert.ok(!valuesOf(local).some((value) => value.includes(`=${String(X)}.`)));
+  });
+
+  it("is what the Shelf asks to continue, and without storage the Shelf asks for no Item", async (t) => {
+    const asked: Array<string> = [];
+
+    t.mock.method(globalThis, "fetch", (path: string) => {
+      asked.push(path);
+
+      return Promise.resolve(new Response(null, { status: 503 }));
+    });
+
+    const shelf = libraryShelf({ name: LIBRARY, viewer: "owner", recheck: () => {} }, () => []);
+
+    await browser();
+    refused.add("setItem");
+    reads(X);
+    shelf.read();
+    refused.clear();
+    reads(X);
+    shelf.read();
+    assert.deepEqual(asked, ["/api/shelf", `/api/shelf?reading=${String(X)}`]);
+    await setImmediate();
   });
 
   it("is none without storage, and the Reader goes on", async () => {

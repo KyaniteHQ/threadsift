@@ -42,12 +42,19 @@ export async function openOn(page: Readonly<Element>, node: ReactNode) {
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(page);
 
-  root.render(node);
-  await drawn();
-
-  return async (): Promise<void> => {
-    root.unmount();
+  const draw = async (next: ReactNode): Promise<void> => {
+    root.render(next);
     await drawn();
+  };
+
+  await draw(node);
+
+  return {
+    draw,
+    close: async (): Promise<void> => {
+      root.unmount();
+      await drawn();
+    },
   };
 }
 

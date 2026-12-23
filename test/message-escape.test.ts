@@ -6,6 +6,7 @@ import { parseHTML } from "linkedom";
 import { escapeNewest } from "../web/src/message-escape.ts";
 import { MESSAGES } from "../web/src/messages.ts";
 import { keptGlobals } from "./kept-globals.ts";
+import { closeMessages } from "./shown-messages.ts";
 
 const { document, HTMLInputElement, HTMLSelectElement } = parseHTML(
   `<!doctype html><main><button></button><input type="search" id="empty"><input type="search" id="typed" value="dotwork"><input id="link" value="https://"><select></select></main>`,
@@ -51,9 +52,7 @@ describe("Escape on a page that shows messages", () => {
     mock.method(document, "querySelectorAll", open);
   });
 
-  afterEach(() => {
-    for (const key of shown()) MESSAGES.close(key);
-  });
+  afterEach(closeMessages);
 
   after(() => {
     mock.restoreAll();

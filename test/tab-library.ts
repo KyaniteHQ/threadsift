@@ -86,6 +86,8 @@ export class StoredItem {
   mark({ read, itemRevision }: Readonly<ReadMarkRequest>, press: Press): MarkAnswer {
     const { now } = this;
 
+    assert.equal(read, press.read, "a request asked for the opposite of the last press");
+
     if (now.library !== 0) return { kind: "library-changed" };
 
     if (itemRevision !== now.revision) return { kind: "changed", item: this.item() };

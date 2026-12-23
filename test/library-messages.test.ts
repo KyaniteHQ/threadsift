@@ -5,9 +5,10 @@ import { NOW_HEADER } from "../src/core/contract/access-contract.ts";
 import { DatabaseContext } from "../web/src/database-context.ts";
 import { hearInstanceTime } from "../web/src/instance-clock.ts";
 import { useNewLibraryStore } from "../web/src/library-store.ts";
-import { MESSAGES, act, partsOf } from "../web/src/messages.ts";
+import { MESSAGES, act } from "../web/src/messages.ts";
 import { ITEM } from "./note-storage.ts";
 import { DATABASE, drawn, openOn, reactPage } from "./react-page.ts";
+import { shownTexts } from "./shown-messages.ts";
 
 const { createElement, useLayoutEffect } = await import("react");
 
@@ -31,7 +32,7 @@ function Library({ drawsStore }: Readonly<{ drawsStore: (store: Store) => void }
 
 async function openLibrary(page: Readonly<Element>) {
   const draws = mock.fn<(store: Store) => void>();
-  const close = await openOn(
+  const { close } = await openOn(
     page,
     createElement(
       DatabaseContext,
@@ -60,13 +61,6 @@ function heldFetch() {
   return calls;
 }
 
-const texts = () =>
-  MESSAGES.shown().map((message) => {
-    const { before, title, after } = partsOf(message);
-
-    return `${before}${title ?? ""}${after}`;
-  });
-
 const lost = () => new TypeError("no connection");
 
 describe("the messages of a library that is left", () => {
@@ -79,9 +73,9 @@ describe("the messages of a library that is left", () => {
     store.marks.press(PRESSED, true);
     calls[0]?.reject(lost());
     await drawn();
-    assert.deepEqual(texts(), ["No answer. “Private title” may not be marked."]);
+    assert.deepEqual(shownTexts(), ["No answer. “Private title” may not be marked."]);
     await close();
-    assert.deepEqual(texts(), []);
+    assert.deepEqual(shownTexts(), []);
   });
 
   const lateEnds = [
@@ -126,7 +120,7 @@ describe("the messages of a library that is left", () => {
       assert.ok(call);
       ends(call);
       await drawn();
-      assert.deepEqual(texts(), []);
+      assert.deepEqual(shownTexts(), []);
       assert.equal(calls.length, 1);
       assert.equal(store.marks.wishes().size, 0);
       assert.equal(DATABASE.recheck.mock.callCount(), rechecks);
@@ -141,9 +135,9 @@ describe("the messages of a library that is left", () => {
     const { store, close } = await openLibrary(page);
 
     store.deletions.press(PRESSED);
-    assert.deepEqual(texts(), ["Deleting “Private title”"]);
+    assert.deepEqual(shownTexts(), ["Deleting “Private title”"]);
     await close();
-    assert.deepEqual(texts(), []);
+    assert.deepEqual(shownTexts(), []);
     t.mock.timers.tick(60_000);
     assert.equal(calls.length, 0);
   });
@@ -160,15 +154,15 @@ describe("the message of a delete", () => {
     const { store, close } = await openLibrary(page);
 
     store.deletions.press(PRESSED);
-    assert.deepEqual(texts(), ["Deleting “Private title”"]);
+    assert.deepEqual(shownTexts(), ["Deleting “Private title”"]);
     assert.equal(MESSAGES.shown()[0]?.action?.label, "Undo");
     t.mock.timers.tick(8000);
     assert.equal(calls.length, 1);
-    assert.deepEqual(texts(), ["Deleting “Private title”"]);
+    assert.deepEqual(shownTexts(), ["Deleting “Private title”"]);
     assert.equal(MESSAGES.shown()[0]?.action, undefined);
     calls[0]?.resolve(Response.json({ outcome: "deleted" }));
     await drawn();
-    assert.deepEqual(texts(), []);
+    assert.deepEqual(shownTexts(), []);
     await close();
   });
 

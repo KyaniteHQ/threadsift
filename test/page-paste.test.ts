@@ -37,7 +37,7 @@ describe("a Paste in the masthead of a page that is not the Library", () => {
 
     mock.method(globalThis, "fetch", () => answer.promise);
 
-    const close = await openOn(page, tabAt("/topics", [itemOf(ITEM, 1)]));
+    const { close } = await openOn(page, tabAt("/topics", [itemOf(ITEM, 1)]));
     const { route, store } = lastDrawn(tabDrawn);
 
     store.deletions.press(waited);
