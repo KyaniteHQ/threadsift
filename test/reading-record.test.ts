@@ -77,6 +77,34 @@ describe("a visit measures only what the owner did on the revision of that momen
   });
 });
 
+describe("a percent the Instance refused", () => {
+  it("leaves again when the owner reaches it again", () => {
+    const refusals: Array<() => void> = [];
+    const kept: Array<Measurement> = [];
+    const record = createReadingRecord(() => OPENED, {
+      keep: (measurement, refused) => {
+        kept.push(measurement);
+        refusals.push(refused);
+      },
+      flush: () => {},
+    });
+
+    record.moved(40);
+    record.keep();
+    record.moved(40);
+    record.keep();
+    assert.equal(kept.length, 1);
+    for (const refused of refusals) refused();
+    record.moved(40);
+    record.keep();
+
+    assert.deepEqual(kept, [
+      { ...OPENED, percent: 40 },
+      { ...OPENED, percent: 40 },
+    ]);
+  });
+});
+
 describe("a status read that settles two overlapping writes", () => {
   it("waits for the open write and counts only when no other left while it ran", async () => {
     const writes = createItemWrites();

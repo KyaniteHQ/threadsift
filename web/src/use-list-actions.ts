@@ -6,7 +6,7 @@ import type { Item } from "../../src/core/contract/item-wire.ts";
 import { isItem } from "./address.ts";
 import type { SaveResult, SaveTarget } from "./api.ts";
 import type { Attention } from "./ItemRow.tsx";
-import { readFor } from "./list-state.ts";
+import { drawnRows, readFor } from "./list-state.ts";
 import type { ListState } from "./list-state.ts";
 import { focusListStart, scrollToTop } from "./reveal.ts";
 import type { Route } from "./routing.ts";
@@ -46,7 +46,7 @@ function lostRow(list: ListState, query: string, attention: Attention): boolean 
 
   const reloading = attention.focus && !readFor(list, query);
 
-  return !reloading && !list.items.some((item) => item.id === attention.id);
+  return !reloading && !drawnRows(list).some((item) => item.id === attention.id);
 }
 
 function useRowAttention(list: ListState, query: string, { openId }: Route) {

@@ -1,0 +1,34 @@
+import { isFiltered } from "./filters.ts";
+import type { ListQuery } from "./filters.ts";
+import { emptyViewText, wholeLibraryLabel } from "./reading-text.ts";
+import { ViewLink } from "./ViewLinks.tsx";
+
+export function EmptyResult({
+  filters,
+  clearAll,
+  clearLabel,
+  clearable,
+}: Readonly<{
+  filters: ListQuery;
+  clearAll: () => void;
+  clearLabel: string;
+  clearable: boolean;
+}>) {
+  return (
+    <div className="noresults">
+      <p>{emptyViewText(filters)}</p>
+      <div className="noresults-acts">
+        {filters.view === "all" ? null : (
+          <ViewLink className="btn" filters={filters} view="all">
+            {wholeLibraryLabel(filters)}
+          </ViewLink>
+        )}
+        {isFiltered(filters) ? (
+          <button type="button" className="btn" disabled={!clearable} onClick={clearAll}>
+            {clearLabel}
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+}

@@ -8,11 +8,12 @@ import { SETTINGS_PAGE } from "../web/src/settings-text.ts";
 import { CLOSE_LABEL } from "../web/src/text.ts";
 import { submitOwnerKey } from "./access-flow.ts";
 import { heldAnswer } from "./held-reads.ts";
-import { storedOwnerKey } from "./owner-session.ts";
+import { ownerKey } from "./owner-session.ts";
 import {
   expectDisplayed,
   expectSetting,
   goToSetting,
+  messages,
   setting,
   settingEntry,
 } from "./screen-checks.ts";
@@ -23,7 +24,7 @@ const MESSAGES = [
   SETTINGS_PAGE.tokenReady,
 ] as const;
 
-const message = (page: Page, text: string) => page.getByRole("dialog").filter({ hasText: text });
+const message = (page: Page, text: string) => messages(page).filter({ hasText: text });
 
 async function expectMessages(page: Page, texts: ReadonlyArray<string>): Promise<void> {
   await Promise.all(
@@ -74,12 +75,12 @@ async function closedMessageStaysClosed(page: Page, token: string): Promise<void
 }
 
 async function keyAndTokenTogether(page: Page, key: string): Promise<void> {
-  const ownerKey = setting(page, "owner-key");
-  const shownKey = ownerKey.getByLabel(OWNER_KEY.title, { exact: true });
+  const section = setting(page, "owner-key");
+  const shownKey = section.getByLabel(OWNER_KEY.title, { exact: true });
 
   await goToSetting(page, "owner-key");
-  await ownerKey.getByLabel(OWNER_KEY.current, { exact: true }).fill(key);
-  await ownerKey.getByRole("button", { name: OWNER_KEY.change, exact: true }).click();
+  await section.getByLabel(OWNER_KEY.current, { exact: true }).fill(key);
+  await section.getByRole("button", { name: OWNER_KEY.change, exact: true }).click();
   await expect(shownKey).toHaveValue(OWNER_KEY_PATTERN);
   await expectMessages(page, [SETTINGS_PAGE.tokenReady]);
 
@@ -90,8 +91,8 @@ async function keyAndTokenTogether(page: Page, key: string): Promise<void> {
   await page.route("**/api/owner-key/activate", (route) => route.abort());
   await goToSetting(page, "owner-key");
   await expect(shownKey).toHaveValue(value);
-  await ownerKey.getByRole("button", { name: OWNER_KEY.activate, exact: true }).click();
-  await expect(ownerKey.getByText(OWNER_KEY.activationFailed, { exact: true })).toBeVisible();
+  await section.getByRole("button", { name: OWNER_KEY.activate, exact: true }).click();
+  await expect(section.getByText(OWNER_KEY.activationFailed, { exact: true })).toBeVisible();
   await goToSetting(page, "look");
   await expectMessages(page, [SETTINGS_PAGE.keyUnconfirmed, SETTINGS_PAGE.tokenReady]);
 }
@@ -112,7 +113,7 @@ async function endedSessionRemovesThem(page: Page, key: string): Promise<void> {
 }
 
 export async function oneTimeValues(page: Page): Promise<void> {
-  const key = (await storedOwnerKey()) ?? "";
+  const key = await ownerKey();
   const other = await page.context().newPage();
   const token = await createdWhileHidden(other);
 

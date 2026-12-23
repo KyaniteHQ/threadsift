@@ -8,7 +8,7 @@ import { KEPT_LINE, LONG_THREAD, highlightInTheFold } from "./long-thread-item.t
 import { openControlTip } from "./reader-bar-flow.ts";
 import { readerTitle } from "./reader-page-flow.ts";
 import { relatedItem, savedItem } from "./saved-item.ts";
-import { atPhoneWidth, atViewport } from "./screen-checks.ts";
+import { asDemoVisitor, atPhoneWidth, atViewport } from "./screen-checks.ts";
 
 async function expectArrived(mark: Locator): Promise<void> {
   await expect(mark).toBeFocused();
@@ -62,14 +62,10 @@ async function keepsTheReadingPlace(page: Page, item: number): Promise<void> {
   await expect(slot).toHaveCount(0);
   await expectSamePlace(page, address, 900);
   await expectSamePlace(page, `${address}?highlight=999999`, 900);
-  await page.route("**/api/session", async (route) => {
-    const response = await route.fetch();
-    const session: unknown = await response.json();
+  const asOwner = await asDemoVisitor(page);
 
-    await route.fulfill({ response, json: Object.assign({}, session, { state: "demo" }) });
-  });
   await expectSamePlace(page, `${address}?note`, 900);
-  await page.unroute("**/api/session");
+  await asOwner();
 }
 
 async function commentsFromTheMenu(page: Page, item: number): Promise<void> {

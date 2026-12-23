@@ -192,6 +192,7 @@ export const MATCH_SYSTEM_NOTES = {
 
 export const SEARCH_LABEL = "Search items";
 export const SEARCH_PLACEHOLDER = "Title, post text, summary or tags";
+export const MESSAGES_LABEL = "Messages";
 export const SKIP_LABEL = "Skip to items";
 
 export const FILTER_GROUPS = {

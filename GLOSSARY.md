@@ -179,11 +179,11 @@ How far down the Reader the owner scrolled in an Item, a whole percent from 1 to
 _Avoid_: Read state, Progress bar, Completion
 
 **Read**:
-The state, kept on the Instance for each Item, that says the owner is done with it. An Item becomes Read when its Reading progress reaches 100, when the owner opens it in the Reader and it fits on one screen, or when the owner marks it as read, which works on every Item. Scrolling back does not undo it. When the owner marks a Read Item as unread, it loses its Reading progress and is Unread. Other text in place of the text the Item held makes it Unread too. A refresh that finds the same text, and the first content of an Item that held none, change nothing. When the Daily check removes the whole X content of an Item, a Read Item stays Read without its Reading progress, and any other becomes Unread. An Item that is not Read is **Started** while it has a Reading progress, and **Unread** without one.
+The state, kept on the Instance for each Item, that says the owner is done with it. An Item becomes Read when its Reading progress reaches 100, when the owner opens it in the Reader and it fits on one screen, or when the owner marks it as read, with the dot of its List row or in the Reader's More menu, which works on every Item. Scrolling back does not undo it. When the owner marks a Read Item as unread, it loses its Reading progress and is Unread. Other text in place of the text the Item held makes it Unread too. A refresh that finds the same text, and the first content of an Item that held none, change nothing. When the Daily check removes the whole X content of an Item, a Read Item stays Read without its Reading progress, and any other becomes Unread. An Item that is not Read is **Started** while it has a Reading progress, and **Unread** without one.
 _Avoid_: Done, Finished, Read state, Read to the end
 
 **View**:
-Which Items the library lists by how far the owner read them: To read (every Item that is not Read), Started or All. Search, the filters and the Sort order apply inside the View.
+Which Items the library lists by how far the owner read them: To read (every Item that is not Read), Started or All. The library opens in To read. Search, the filters and the Sort order apply inside the View. A Demo visitor always gets All.
 _Avoid_: Tab, Read filter
 
 **Shelf**:

@@ -46,6 +46,14 @@ export async function storedOwnerKey(): Promise<string | null> {
   }
 }
 
+export async function ownerKey(): Promise<string> {
+  const key = await storedOwnerKey();
+
+  if (key === null) throw new Error("No scenario has set up the Instance yet");
+
+  return key;
+}
+
 export async function startScenario(page: Page): Promise<(page: Page) => Promise<void>> {
   const expectNoCspViolations = await watchContext(page.context());
   const key = await storedOwnerKey();

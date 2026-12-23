@@ -2,7 +2,7 @@ import { useCallback } from "react";
 import type { ReactNode } from "react";
 
 import { EmptyState } from "./EmptyState.tsx";
-import { Skeleton } from "./ListBody.tsx";
+import { Skeleton } from "./ListParts.tsx";
 import { LoadMore } from "./LoadMore.tsx";
 import { PageFrame } from "./PageFrame.tsx";
 import { PageItemRow } from "./PageItemRow.tsx";

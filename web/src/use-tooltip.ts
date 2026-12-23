@@ -50,6 +50,7 @@ export function useTooltip(label: string): Tip {
   useEscapeDismissal(
     () => state.open && control.current !== null && drawn(control.current),
     dismiss,
+    state !== IDLE,
   );
 
   return {

@@ -1,8 +1,9 @@
-import { DEFAULT_VIEW, SEARCH_MAX, SOURCES } from "../../src/core/contract/item-contract.ts";
+import { ITEM_VIEWS, SEARCH_MAX, SOURCES } from "../../src/core/contract/item-contract.ts";
 import type { ItemSort, ItemView, Source } from "../../src/core/contract/item-contract.ts";
 import { searchTerms } from "../../src/core/contract/search-terms.ts";
 
 export interface Filters {
+  readonly view: ItemView | null;
   readonly q: string;
   readonly source: Source | null;
   readonly topic: string | null;
@@ -18,10 +19,16 @@ export type Choice =
   | { readonly facet: "source"; readonly value: Source | null }
   | { readonly facet: "topic" | "tag"; readonly value: string | null };
 
-export const NO_FILTERS: Filters = { q: "", source: null, topic: null, tag: null };
+export const NO_FILTERS: Filters = { view: null, q: "", source: null, topic: null, tag: null };
 
-export function listQuery(filters: Readonly<Filters>, sort: ItemSort): ListQuery {
-  return { ...filters, view: DEFAULT_VIEW, sort };
+const LIBRARY_VIEW: ItemView = "to-read";
+
+export function viewOf({ view }: Readonly<Pick<Filters, "view">>): ItemView {
+  return view ?? LIBRARY_VIEW;
+}
+
+export function inView({ q, source, topic, tag }: Readonly<Filters>, view: ItemView): Filters {
+  return { view: view === LIBRARY_VIEW ? null : view, q, source, topic, tag };
 }
 
 export function chosenCount({ source, topic, tag }: Readonly<Filters>): number {
@@ -82,10 +89,13 @@ function nameIn(query: Readonly<Pick<URLSearchParams, "get">>, name: string): st
 export function filtersOf(search: string): Filters {
   const query = new URLSearchParams(search);
 
-  return {
+  const asked = {
+    view: null,
     q: (query.get("q") ?? "").slice(0, SEARCH_MAX).toWellFormed(),
     source: SOURCES.find((each) => each === query.get("source")) ?? null,
     topic: nameIn(query, "topic"),
     tag: nameIn(query, "tag"),
   };
+
+  return inView(asked, ITEM_VIEWS.find((each) => each === query.get("view")) ?? LIBRARY_VIEW);
 }

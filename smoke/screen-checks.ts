@@ -8,7 +8,7 @@ import { ANNOUNCE_SETTLE_MS } from "../web/src/Announcement.tsx";
 import { DELETE_LABEL, MORE_LABEL } from "../web/src/reader-text.ts";
 import { EXCEPTION_TEXT } from "../web/src/setting-exceptions.ts";
 import { SETTING_TITLES, SETTINGS_PAGE } from "../web/src/settings-text.ts";
-import { INSTANCE_LABEL, MENU_LABEL } from "../web/src/text.ts";
+import { INSTANCE_LABEL, MENU_LABEL, MESSAGES_LABEL } from "../web/src/text.ts";
 
 export const PHONE = { width: 390, height: 844 };
 
@@ -88,7 +88,23 @@ export async function atPhoneWidth(page: Page, steps: () => Promise<void>): Prom
   await expect(app(page)).not.toHaveAttribute("data-bp", IN_PHONE_BAND);
 }
 
+export const messages = (page: Page) =>
+  page.getByRole("region", { name: MESSAGES_LABEL, exact: true }).locator(":scope > div");
+
 const masthead = (page: Page) => page.getByRole("banner");
+
+export async function asDemoVisitor(page: Page): Promise<() => Promise<void>> {
+  const session = "**/api/session";
+
+  await page.route(session, async (route) => {
+    const response = await route.fetch();
+    const read: unknown = await response.json();
+
+    await route.fulfill({ response, json: Object.assign({}, read, { state: "demo" }) });
+  });
+
+  return () => page.unroute(session);
+}
 
 export async function openOwnerMenu(page: Page): Promise<void> {
   await masthead(page).getByRole("button", { name: INSTANCE_LABEL, exact: true }).click();

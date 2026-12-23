@@ -1,6 +1,5 @@
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
-import { z } from "zod";
 
 import { sequence } from "../tools/readme-images/sequence.ts";
 import { SETTINGS } from "../web/src/access-text.ts";
@@ -9,6 +8,7 @@ import type { SettingId } from "../web/src/address.ts";
 import { AI_TEXT } from "../web/src/ai-text.ts";
 import { SETTINGS_PAGE } from "../web/src/settings-text.ts";
 import {
+  asDemoVisitor,
   PHONE,
   atViewport,
   expectNoSidewaysScroll,
@@ -172,14 +172,7 @@ async function theShownSettingIsReadFirst(page: Page): Promise<void> {
 }
 
 async function closedToADemoVisitor(page: Page): Promise<void> {
-  await page.route("**/api/session", async (route) => {
-    const response = await route.fetch();
-
-    await route.fulfill({
-      response,
-      json: { ...z.record(z.string(), z.json()).parse(await response.json()), state: "demo" },
-    });
-  });
+  await asDemoVisitor(page);
   await page.goto(settingPath("tokens"));
   await expect(page).toHaveURL(/\/$/u);
   await expect(settingList(page)).toHaveCount(0);

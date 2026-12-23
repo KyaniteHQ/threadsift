@@ -79,6 +79,12 @@ function withShare(address: string, share: ShareArrival | null): string {
   return `${address}${address.includes("?") ? "&" : "?"}${names}`;
 }
 
+function filtersFor(path: string, search: string): Filters {
+  const filters = filtersOf(search);
+
+  return path === HIGHLIGHTS_PATH ? { ...filters, view: null } : filters;
+}
+
 export function withFilters(path: string, filters: Readonly<Filters>): string {
   return `${path}${queryOf(filters)}`;
 }
@@ -129,7 +135,9 @@ function formOf(address: string): Form {
 
   if (PLAIN_PATHS.some((path) => path === pathname)) return only(pathname);
 
-  if (pathname === HIGHLIGHTS_PATH) return only(withFilters(pathname, filtersOf(search)));
+  if (pathname === HIGHLIGHTS_PATH) {
+    return only(withFilters(pathname, filtersFor(pathname, search)));
+  }
 
   if (pathname === SETTINGS_PATH || pathname.startsWith(SETTING_PREFIX)) {
     return settingsForm(pathname.slice(SETTING_PREFIX.length), search, hash);
@@ -198,7 +206,7 @@ export function listAddress({
 }
 
 export function filtersAt(address: string): Filters {
-  return filtersOf(partsOf(address).search);
+  return filtersFor(pathOf(address), partsOf(address).search);
 }
 
 export function placeAt(address: string): Place | null {

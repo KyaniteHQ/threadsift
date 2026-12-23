@@ -6,9 +6,11 @@ import { pathOf } from "./address.ts";
 import { removeItem } from "./api.ts";
 import { useLoadedDatabase } from "./database-context.ts";
 import type { Reads } from "./list-reads.ts";
-import { withoutItem } from "./list-state.ts";
+import { standingStill, withoutItem } from "./list-state.ts";
 import type { SetList } from "./list-state.ts";
 import { useRoute } from "./navigate-context.ts";
+import { useMark } from "./use-marks.ts";
+import type { Mark } from "./use-marks.ts";
 
 export function useRemove(setList: SetList, reads: Reads) {
   const database = useLoadedDatabase();
@@ -41,5 +43,17 @@ export function useForget(setList: SetList, reads: Reads) {
       if (itemIdOf(pathOf(address)) === id) gone(visit);
     },
     [gone, now, reads, setList],
+  );
+}
+
+export function useRowMark(setList: SetList): Mark {
+  const mark = useMark();
+
+  return useCallback(
+    (item, read) => {
+      setList((current) => standingStill(current, item.id));
+      mark(item, read);
+    },
+    [mark, setList],
   );
 }

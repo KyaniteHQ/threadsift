@@ -1,6 +1,6 @@
 import { EmptyState } from "./EmptyState.tsx";
 import { KnownDisagreements } from "./KnownDisagreements.tsx";
-import { Skeleton } from "./ListBody.tsx";
+import { Skeleton } from "./ListParts.tsx";
 import { PageFrame } from "./PageFrame.tsx";
 import { RetryNotice } from "./RetryRegions.tsx";
 import type { Route } from "./routing.ts";

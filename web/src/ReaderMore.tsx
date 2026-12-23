@@ -8,6 +8,7 @@ import { Icon } from "./Icon.tsx";
 import { jumpToComments } from "./jump-to-comments.ts";
 import { Menu, MenuAction, MenuPopup, MenuTrigger } from "./Menu.tsx";
 import { DELETE_LABEL, MORE_LABEL, commentsButtonLabels } from "./reader-text.ts";
+import { markLabel, shownState, useMark, useWishes } from "./use-marks.ts";
 
 function OwnerMore({
   item,
@@ -20,6 +21,14 @@ function OwnerMore({
 }>) {
   const trigger = useRef<HTMLButtonElement>(null);
   const { ask, dialog } = useDeleteItem(item, remove, trigger);
+
+  const mark = useMark();
+  const state = shownState(item, useWishes());
+
+  const toggle = useCallback(() => {
+    mark(item, state !== "read");
+    trigger.current?.focus();
+  }, [item, mark, state]);
 
   const jump = useCallback(() => {
     if (trigger.current !== null) jumpToComments(trigger.current);
@@ -35,6 +44,7 @@ function OwnerMore({
           {counts === null ? null : (
             <MenuAction run={jump}>{commentsButtonLabels(counts).full}</MenuAction>
           )}
+          <MenuAction run={toggle}>{markLabel(state)}</MenuAction>
           <MenuAction run={ask}>{DELETE_LABEL}</MenuAction>
         </MenuPopup>
       </Menu>

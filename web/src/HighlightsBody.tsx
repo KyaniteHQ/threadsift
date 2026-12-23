@@ -6,7 +6,7 @@ import { isEmptyResult } from "./filters.ts";
 import type { Filters } from "./filters.ts";
 import { HighlightEntry } from "./HighlightEntry.tsx";
 import { HIGHLIGHTS_PAGE } from "./highlights-page-text.ts";
-import { ListHead, Notice, RESULTS_ID, Skeleton } from "./ListBody.tsx";
+import { ListHead, Notice, RESULTS_ID, Skeleton } from "./ListParts.tsx";
 import { LoadMore } from "./LoadMore.tsx";
 import { DEMO_TEXT } from "./text.ts";
 import { CLEAR_ALL } from "./text.ts";

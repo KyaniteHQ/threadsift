@@ -125,6 +125,23 @@ export function itemStatus(request: APIRequestContext, id: number) {
   return readItem(request, `/api/items/${String(id)}/status`, ItemResponseSchema);
 }
 
+export async function markedElsewhere(
+  request: APIRequestContext,
+  id: number,
+  read: boolean,
+): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        const { revision } = await itemStatus(request, id);
+
+        return (await markedItem(request, id, { read, itemRevision: revision })).status();
+      },
+      { message: "the mark from another browser" },
+    )
+    .toBe(200);
+}
+
 export const savedTopicItem = (
   request: APIRequestContext,
   topic: Readonly<{ link: string; name: string; itemTitle: string; summary: string }>,

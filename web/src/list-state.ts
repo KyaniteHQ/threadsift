@@ -48,7 +48,11 @@ export function answeredFilters(list: Readonly<ListState>, asked: Readonly<ListQ
   return list.status === "ready" ? list.filters : asked;
 }
 
-export function drawnRows({ items, still, filters }: Readonly<Ready>): ReadonlyArray<Item> {
+export function drawnRows({
+  items,
+  still,
+  filters,
+}: Readonly<Pick<Ready, "items" | "still" | "filters">>): ReadonlyArray<Item> {
   return filters.view === "all"
     ? items
     : items.filter((item) => still.includes(item.id) || fitsView(filters.view, item));

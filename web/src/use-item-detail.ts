@@ -7,6 +7,7 @@ import type { Item } from "../../src/core/contract/item-wire.ts";
 import { fetchItemDetail, fetchRelatedPick } from "./api.ts";
 import { useLoadedDatabase } from "./database-context.ts";
 import { takeEarlyDetail } from "./item-detail-early.ts";
+import { useLibraryStore } from "./library-store.ts";
 import { useLatest } from "./use-latest.ts";
 import { usePolling } from "./use-polling.ts";
 import { useReadRevision } from "./use-read-revision.ts";
@@ -253,7 +254,8 @@ export function useItemDetail(
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [attempt, setAttempt] = useState(0);
   const edits = useRef(0);
-  const { read, adopt } = useReadRevision(id, revision);
+  const { marks } = useLibraryStore();
+  const { read, adopt } = useReadRevision(id, revision, marks.raised(id));
   const refresh = refreshKey({ revision: read, status, digestOutcome });
 
   const refreshAfterEdit = useCallback(

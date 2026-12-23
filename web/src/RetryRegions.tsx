@@ -1,5 +1,5 @@
 import { AssertiveNote } from "./Alert.tsx";
-import { Notice } from "./ListBody.tsx";
+import { Notice } from "./ListParts.tsx";
 import { RETRY_LABEL } from "./text.ts";
 
 interface RegionProps {

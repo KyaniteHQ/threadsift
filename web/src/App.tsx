@@ -1,6 +1,7 @@
 import { Suspense, useCallback, useLayoutEffect, useMemo } from "react";
 
 import { LIBRARY_PATH } from "./address.ts";
+import { MessageStack } from "./MessageStack.tsx";
 import { isOwnerOnlyPath } from "./pages.ts";
 import type { RouteState } from "./route-state.ts";
 import { useRouting } from "./routing.ts";
@@ -53,6 +54,7 @@ export function App({
           database={database}
         />
       </Suspense>
+      <MessageStack />
     </div>
   );
 }

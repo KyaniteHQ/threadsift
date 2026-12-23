@@ -1,7 +1,7 @@
 import { useCallback, useRef } from "react";
 import type { MouseEvent, ReactNode } from "react";
 
-import { Skeleton } from "./ListBody.tsx";
+import { Skeleton } from "./ListParts.tsx";
 import { LoadMore } from "./LoadMore.tsx";
 import { PageFrame } from "./PageFrame.tsx";
 import type { PagedPage } from "./read-through.ts";

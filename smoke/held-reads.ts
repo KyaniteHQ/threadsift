@@ -33,7 +33,7 @@ export async function holdListRead(route: Route): Promise<void> {
   await route.fallback();
 }
 
-export function heldGet() {
+export function heldRequest(method: string) {
   const reached = Promise.withResolvers<void>();
   const { promise, resolve } = Promise.withResolvers<void>();
 
@@ -41,7 +41,7 @@ export function heldGet() {
     reached: reached.promise,
     release: resolve,
     hold: async (route: Route): Promise<void> => {
-      if (route.request().method() === "GET") {
+      if (route.request().method() === method) {
         reached.resolve();
         await promise;
       }
@@ -50,6 +50,8 @@ export function heldGet() {
     },
   };
 }
+
+export const heldGet = () => heldRequest("GET");
 
 export function heldAnswer(method: string) {
   const reached = Promise.withResolvers<void>();

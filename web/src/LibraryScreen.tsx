@@ -12,6 +12,7 @@ import {
   TodayPage,
   TopicPage,
 } from "./lazy-pages.tsx";
+import { LibraryStoreContext, useNewLibraryStore } from "./library-store.ts";
 import { Library } from "./Library.tsx";
 import { ModuleBoundary } from "./ModuleBoundary.tsx";
 import { PAGE } from "./pages.ts";
@@ -65,6 +66,7 @@ export function LibraryScreen({
   const { name } = screen;
   const { place } = PAGE[name];
   const { announcement, announce } = useAnnouncement();
+  const store = useNewLibraryStore();
   const shell = useMemo(
     () => ({ look, screen: name, place, path, startSignOut, announce }),
     [look, name, place, path, startSignOut, announce],
@@ -72,13 +74,15 @@ export function LibraryScreen({
 
   return (
     <ShellContext value={shell}>
-      <div className="frame">
-        <ModuleBoundary>
-          {name === "library" || name === "topic" ? null : <title>{screenTitle(name)}</title>}
-          <PageContent {...content} />
-        </ModuleBoundary>
-        <Announcement {...announcement} />
-      </div>
+      <LibraryStoreContext value={store}>
+        <div className="frame">
+          <ModuleBoundary>
+            {name === "library" || name === "topic" ? null : <title>{screenTitle(name)}</title>}
+            <PageContent {...content} />
+          </ModuleBoundary>
+          <Announcement {...announcement} />
+        </div>
+      </LibraryStoreContext>
     </ShellContext>
   );
 }

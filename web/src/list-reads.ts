@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import type { RefObject } from "react";
 
 import { readingStateOf } from "../../src/core/contract/item-contract.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { queryOf } from "./filters.ts";
 import type { ListQuery } from "./filters.ts";
-import { createItemWrites } from "./item-writes.ts";
 import type { ItemWrites } from "./item-writes.ts";
+import { useLibraryStore } from "./library-store.ts";
 import { sinceNow, taken } from "./list-answers.ts";
 import { readFresh } from "./list-fetch.ts";
 import type { Refresh } from "./list-fetch.ts";
@@ -123,7 +123,7 @@ export function useReads(
   covered: boolean,
 ): Reads {
   const ticket = useTicket();
-  const [writes] = useState(createItemWrites);
+  const { writes } = useLibraryStore();
   const wiring = { setList, ticket, writes };
   const reading = useListRead(filters, wiring, latest, covered);
   const more = useMore(wiring, filters, latest);

@@ -183,6 +183,8 @@ export const REASON = "Both cover a backup of a database file in use.";
 
 export const FIRST_NOTE = "Check the copy before trusting it.";
 
+export const fontFile = (url: URL) => url.pathname.endsWith(".woff2");
+
 export const reader = (page: Page) => page.locator(".reader");
 
 export const contents = (page: Page) =>

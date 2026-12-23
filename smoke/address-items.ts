@@ -14,8 +14,10 @@ import {
 
 export const NOTE_WORD = "wayfinder";
 
+export const ADDRESS_TAG = "addresses";
+
 const MARKDOWN = Array.from(
-  { length: 6 },
+  { length: 40 },
   () =>
     "An address names a page, so the page can be opened again from it, in the same tab after a reload or in another tab a week later.",
 ).join("\n\n");
@@ -65,7 +67,7 @@ const digestHeld = (page: Page, id: number): Promise<void> =>
     .toBe(FIRST.name);
 
 export async function addressItems(page: Page): Promise<AddressItems> {
-  const extras = { tag: "addresses", keyPoint: "Back leads to the start" };
+  const extras = { tag: ADDRESS_TAG, keyPoint: "Back leads to the start" };
   const first = await savedTopicItem(page.request, FIRST, MARKDOWN, extras);
   const second = await savedTopicItem(page.request, SECOND, MARKDOWN, extras);
 
