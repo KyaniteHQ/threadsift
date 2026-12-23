@@ -32,7 +32,7 @@ const TALL = { width: 1280, height: 1200 };
 
 const SAVE_PAUSE_MS = 1000;
 
-const MENU_MOVES_MS = 100;
+export const MENU_MOVES_MS = 100;
 
 const progressOf = (id: number) => (url: URL) =>
   url.pathname === `/api/items/${String(id)}/reading-progress`;

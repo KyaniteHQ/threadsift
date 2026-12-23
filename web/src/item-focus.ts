@@ -5,12 +5,25 @@ import { itemIdOf, itemPath } from "../../src/core/contract/item-path.ts";
 
 type Pane = Readonly<RefObject<HTMLElement | null>>;
 
+function itemLink(root: Pick<ParentNode, "querySelector"> | null, id: number): HTMLElement | null {
+  return root?.querySelector<HTMLElement>(`a[href="${itemPath(id)}"]`) ?? null;
+}
+
 export function focusItemLink(pane: Pane, id: number): boolean {
-  const link = pane.current?.querySelector<HTMLElement>(`a[href="${itemPath(id)}"]`) ?? null;
+  const link = itemLink(pane.current, id);
 
   link?.focus({ preventScroll: true });
 
   return link !== null;
+}
+
+export function focusKeptItem(id: number): void {
+  const start =
+    itemLink(document.querySelector("main:not([inert] main)"), id) ??
+    document.querySelector<HTMLElement>(".reader-slot .rd-title") ??
+    document.querySelector<HTMLElement>(".pg h1, main");
+
+  start?.focus();
 }
 
 export function useKeptItemFocus(pane: Pane) {

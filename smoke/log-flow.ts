@@ -4,12 +4,11 @@ import type { Browser, Locator, Page } from "@playwright/test";
 import { LogPageSchema } from "../src/core/contract/log-contract.ts";
 import { PAGE_SIZE } from "../src/core/contract/paging.ts";
 import { LOG_CHANGES, LOG_PAGE } from "../web/src/log-text.ts";
-import { DELETE_CONFIRM, MORE_LABEL } from "../web/src/reader-text.ts";
+import { MORE_LABEL } from "../web/src/reader-text.ts";
 import { dayLabel } from "../web/src/saved-label.ts";
 import { LOAD_MORE, RETRY_LABEL } from "../web/src/text.ts";
-import { savedItem } from "./saved-item.ts";
+import { removedItem, savedItem } from "./saved-item.ts";
 import {
-  askToDelete,
   atPhoneWidth,
   expectNoSidewaysScroll,
   expectTarget,
@@ -140,10 +139,7 @@ async function expectSlashAddresses(page: Page, id: number): Promise<void> {
 }
 
 async function deleteAndReload(page: Page, id: number): Promise<void> {
-  await page.goto(`/items/${String(id)}`);
-  await askToDelete(page);
-  await page.getByRole("button", { name: DELETE_CONFIRM, exact: true }).click();
-  await expect(page).not.toHaveURL(new RegExp(`/items/${String(id)}$`, "u"));
+  expect(await removedItem(page.request, id)).toBe(204);
   await page.goto("/log");
   await expect(
     rows(page).filter({ hasText: LOG_CHANGES.topic }).filter({ hasText: LOGGED.topic }),

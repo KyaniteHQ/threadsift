@@ -1,20 +1,20 @@
-export type DeleteFlow =
+type ConfirmFlow =
   | { readonly kind: "closed" }
   | { readonly kind: "asking" }
   | { readonly kind: "pending" }
   | { readonly kind: "failed" };
 
-export type DeleteEvent =
+type ConfirmEvent =
   | { readonly kind: "ask" }
   | { readonly kind: "cancel" }
   | { readonly kind: "changed" }
   | { readonly kind: "confirm" }
   | { readonly kind: "refuse" }
-  | { readonly kind: "delete" };
+  | { readonly kind: "done" };
 
-export const CLOSED: DeleteFlow = { kind: "closed" };
+export const CLOSED: ConfirmFlow = { kind: "closed" };
 
-export function reduceDelete(flow: DeleteFlow, event: DeleteEvent): DeleteFlow {
+export function reduceConfirm(flow: ConfirmFlow, event: ConfirmEvent): ConfirmFlow {
   switch (event.kind) {
     case "changed":
       return flow.kind === "pending" ? { kind: "asking" } : flow;
@@ -26,7 +26,7 @@ export function reduceDelete(flow: DeleteFlow, event: DeleteEvent): DeleteFlow {
       return flow.kind === "asking" || flow.kind === "failed" ? { kind: "pending" } : flow;
     case "refuse":
       return flow.kind === "pending" ? { kind: "failed" } : flow;
-    case "delete":
+    case "done":
       return CLOSED;
     default: {
       const exhaustive: never = event;

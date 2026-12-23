@@ -1,12 +1,13 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
+import { deletionText } from "../web/src/delete-text.ts";
 import { HIGHLIGHTS_PAGE } from "../web/src/highlights-page-text.ts";
-import { DELETED, DELETE_CONFIRM } from "../web/src/reader-text.ts";
 import { addressOf, backControl } from "./address-items.ts";
+import { askToDelete } from "./delete-presses.ts";
 import { keptElsewhere } from "./note-editors-flow.ts";
-import { savedItem } from "./saved-item.ts";
-import { LIVE_REGION, askToDelete } from "./screen-checks.ts";
+import { removedItem, savedItem } from "./saved-item.ts";
+import { messages } from "./screen-checks.ts";
 
 const TWICE_KEPT = {
   url: "https://example.com/addresses/twice-kept",
@@ -54,12 +55,13 @@ export async function highlightsGetTheFocusBack(page: Page): Promise<void> {
   await search.fill("");
 
   await linkTo(first).click();
+  await expect(page.locator(".reader mark").first()).toBeFocused();
   await askToDelete(page);
-  await page.getByRole("button", { name: DELETE_CONFIRM, exact: true }).click();
   await expect(page).toHaveURL(/\/highlights$/u);
   await expect(
     page.getByRole("heading", { level: 1, name: HIGHLIGHTS_PAGE.title, exact: true }),
   ).toBeFocused();
-  await expect(page.locator(LIVE_REGION).filter({ hasText: DELETED })).toHaveCount(1);
+  await expect(messages(page)).toContainText([deletionText("waiting", TWICE_KEPT.page.title)]);
   await expect(linkTo(second)).toHaveCount(0);
+  expect(await removedItem(page.request, item)).toBe(204);
 }

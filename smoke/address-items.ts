@@ -61,7 +61,7 @@ const linkTo = (name: string) => ({
   page: { markdown: MARKDOWN, title: `Address page ${name}` },
 });
 
-const digestHeld = (page: Page, id: number): Promise<void> =>
+export const digestHeld = (page: Page, id: number): Promise<void> =>
   expect
     .poll(async () => (await itemStatus(page.request, id)).digestTopic, "the Topic of the Digest")
     .toBe(FIRST.name);

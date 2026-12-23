@@ -27,7 +27,7 @@ export function useLibraryPaste(
   const paste = usePaste({
     save: actions.saveAndShow,
     focusOnMount,
-    items: library.list.known,
+    items: library.held,
     queue: actions.queue,
     open: reader.open,
   });

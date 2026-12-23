@@ -2,6 +2,7 @@ import { itemPath } from "../../src/core/contract/item-path.ts";
 import type { TopicPage } from "../../src/core/contract/topic-overview-contract.ts";
 import { InternalLink } from "./InternalLink.tsx";
 import { TOPIC_PAGE } from "./topic-text.ts";
+import { useShownRows } from "./use-hidden.ts";
 
 type Disagreement = TopicPage["disagreements"][number];
 
@@ -30,9 +31,13 @@ function Entry({ disagreement }: Readonly<{ disagreement: Disagreement }>) {
   );
 }
 
+const itemsOf = ({ items }: Readonly<Disagreement>) => items.map(({ id }) => id);
+
 export function KnownDisagreements({
-  disagreements,
+  disagreements: found,
 }: Readonly<{ disagreements: TopicPage["disagreements"] }>) {
+  const disagreements = useShownRows(found, itemsOf);
+
   if (disagreements.length === 0) return null;
 
   return (

@@ -15,9 +15,10 @@ const LATE = markedPage("late-fit", "Fits before its fonts", 10);
 
 const SWAP = "**/api/shelf/older";
 
-const shelf = (page: Page) => page.getByRole("region", { name: SHELF_TEXT.name, exact: true });
+export const shelf = (page: Page) =>
+  page.getByRole("region", { name: SHELF_TEXT.name, exact: true });
 
-const lead = (page: Page) => shelf(page).getByRole("article").getByRole("heading");
+export const lead = (page: Page) => shelf(page).getByRole("article").getByRole("heading");
 
 const older = (page: Page) =>
   shelf(page).getByRole("region", { name: SHELF_TEXT.older, exact: true });
@@ -25,7 +26,7 @@ const older = (page: Page) =>
 const another = (page: Page) =>
   older(page).getByRole("button", { name: SHELF_TEXT.another, exact: true });
 
-async function readSome(page: Page, id: number, percent: number): Promise<void> {
+export async function readSome(page: Page, id: number, percent: number): Promise<void> {
   const stored = page.waitForResponse(
     (answer) => answer.url().endsWith("/reading-progress") && answer.ok(),
   );

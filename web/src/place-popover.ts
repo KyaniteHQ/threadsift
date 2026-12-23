@@ -1,3 +1,4 @@
+import { clamp } from "./clamp.ts";
 import { pixelsOf } from "./css-length.ts";
 import { scrolls } from "./reveal.ts";
 
@@ -78,10 +79,6 @@ function visibleBox({ clipping, bar }: Readonly<Placement>): Box {
   return bar === null
     ? box
     : { ...box, top: Math.max(box.top, bar.getBoundingClientRect().bottom) };
-}
-
-function clamp(value: number, low: number, high: number): number {
-  return Math.max(low, Math.min(value, high));
 }
 
 const ROUNDING_PX = 1;

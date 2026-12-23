@@ -7,7 +7,8 @@ import {
   SECTION_TITLES,
   SUMMARY_LABEL,
 } from "../src/core/contract/reader-text.ts";
-import { DELETE_LABEL, NO_HIGHLIGHTS, NOTE_SAVE, RELATED } from "../web/src/reader-text.ts";
+import { DELETE_LABEL } from "../web/src/delete-text.ts";
+import { NO_HIGHLIGHTS, NOTE_SAVE, RELATED } from "../web/src/reader-text.ts";
 import { heldGet } from "./held-reads.ts";
 import {
   draftKeptPerEditor,

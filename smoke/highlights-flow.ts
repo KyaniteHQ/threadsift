@@ -4,13 +4,12 @@ import type { Locator, Page } from "@playwright/test";
 import { PAGE_SIZE } from "../src/core/contract/paging.ts";
 import { NOTE_TITLE } from "../src/core/contract/reader-text.ts";
 import { HIGHLIGHTS_PAGE } from "../web/src/highlights-page-text.ts";
-import { DELETE_CONFIRM, REMOVE_GROUP } from "../web/src/reader-text.ts";
+import { REMOVE_GROUP } from "../web/src/reader-text.ts";
 import { LIBRARY_LINK, LOAD_MORE } from "../web/src/text.ts";
 import { HIGHLIGHTS, NOTE, keepHighlightsAndNote, sentence } from "./highlights-seed.ts";
 import { libraryHeader } from "./library-header.ts";
-import { itemDetail } from "./saved-item.ts";
+import { itemDetail, removedItem } from "./saved-item.ts";
 import {
-  askToDelete,
   atPhoneWidth,
   expectNoSidewaysScroll,
   expectScrollEnded,
@@ -157,9 +156,7 @@ export async function highlightsFlow(page: Page): Promise<void> {
   await expect(mark).toBeInViewport();
   await removeKeepingMovedFocus(page, item, mark, oldestHighlight);
   await expectKindCounts(page, item);
-  await askToDelete(page);
-  await page.getByRole("button", { name: DELETE_CONFIRM, exact: true }).click();
-  await expect(page).not.toHaveURL(new RegExp(`/items/${String(item)}`, "u"));
+  expect(await removedItem(page.request, item)).toBe(204);
   await page.goto("/highlights");
   await expect(
     page.getByRole("heading", { name: HIGHLIGHTS_PAGE.emptyHeading, exact: true }),

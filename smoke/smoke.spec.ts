@@ -61,7 +61,7 @@ test("the list rows show the stored picture with Card images On and request none
   await test.step(CSP_STEP, () => expectNoCspViolations(page));
 });
 
-test("a list of links is imported once, the Topic pages, Index and Log list what the Digests published, the masthead and the screens keep their layout, and the filter rail's Topic link is a 44px target on a phone", async ({
+test("a list of links is imported once, the Topic pages, Index and Log list what the Digests published, the masthead and the screens keep their layout, and the Topic page link in the filter dialog is a 44px target on a phone", async ({
   page,
   browser,
 }) => {
@@ -71,7 +71,7 @@ test("a list of links is imported once, the Topic pages, Index and Log list what
   await test.step(CSP_STEP, () => expectNoCspViolations(page));
 });
 
-test("the back control leads to the page where the reading started, a share waits on its own history entry, and an answer that arrives after the owner moved on or signed in again changes no address and removes no draft, and the shelf holds what to read next", async ({
+test("the back control leads to the page where the reading started, a share waits on its own history entry, and an answer that arrives after the owner moved on or signed in again changes no address and removes no draft, the shelf holds what to read next, and a delete waits for its Undo", async ({
   page,
 }) => {
   const expectNoCspViolations = await startScenario(page);

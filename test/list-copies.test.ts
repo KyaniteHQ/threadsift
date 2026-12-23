@@ -14,7 +14,7 @@ import {
   standingStill,
   withCopy,
   withKnown,
-  withoutItem,
+  withoutHidden,
 } from "../web/src/list-state.ts";
 import type { Ready } from "../web/src/list-state.ts";
 import { COUNTS, NO_SEARCH, idsOf, itemOf, ready, readyOf, since } from "./list-fixtures.ts";
@@ -158,9 +158,9 @@ describe("a View draws the loaded rows that fit it and those that stand still", 
 
   it("leaves out the Items on the shelf, which make the list no empty result", () => {
     const list = ready([UNREAD, OTHER], null, TO_READ);
-    const all = { ...list, shelved: [5, 4] };
+    const all = { ...list, undrawn: [5, 4] };
 
-    assert.deepEqual(drawnIds({ ...list, shelved: [5] }), [4]);
+    assert.deepEqual(drawnIds({ ...list, undrawn: [5] }), [4]);
     assert.deepEqual(drawnIds(all), []);
     assert.equal(hasRows(all), true);
     assert.equal(itemsHeadText(all), "2 of 3 items");
@@ -184,14 +184,16 @@ describe("a View draws the loaded rows that fit it and those that stand still", 
   });
 });
 
-describe("deleting an Item takes it out of the rows and of the Items the list knows", () => {
-  it("removes it from both at once", () => {
-    const list = withoutItem(ready([UNREAD, OTHER], null), 5);
+describe("a hidden Item leaves the rows, and the list keeps it", () => {
+  it("draws the other rows only", () => {
+    const list = ready([UNREAD, OTHER], null);
+    const visible = withoutHidden(list, (id) => id === 5);
 
-    assert.deepEqual(idsOf(list), [4]);
-    assert.deepEqual(
-      list.known.map(({ id }) => id),
-      [4],
+    assert.deepEqual(idsOf(visible), [4]);
+    assert.deepEqual(idsOf(list), [5, 4]);
+    assert.equal(
+      withoutHidden(list, () => false),
+      list,
     );
   });
 });

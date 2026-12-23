@@ -80,7 +80,7 @@ export const ready = (
   known: items,
   items,
   still: [],
-  shelved: [],
+  undrawn: [],
   counts: COUNTS,
   loadedAt: 0,
   filters,

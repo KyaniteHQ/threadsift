@@ -54,11 +54,11 @@ export function LoadedList({
   shared,
 }: Readonly<{ list: Ready; more: () => void; shared: Readonly<RowProps> }>) {
   const rows = useRef<HTMLDivElement>(null);
-  const { items: loaded, still, shelved, filters } = list;
+  const { items: loaded, still, undrawn, filters } = list;
 
   const items = useMemo(
-    () => drawnRows({ items: loaded, still, shelved, filters }),
-    [filters, loaded, shelved, still],
+    () => drawnRows({ items: loaded, still, undrawn, filters }),
+    [filters, loaded, undrawn, still],
   );
 
   useMoreRows(rows, items, list.next !== null && list.more === "idle", more);

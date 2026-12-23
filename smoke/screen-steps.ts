@@ -2,6 +2,7 @@ import { test } from "@playwright/test";
 import type { Browser, Page } from "@playwright/test";
 
 import { addressFlow } from "./address-flow.ts";
+import { deleteFlow } from "./delete-flow.ts";
 import { emptyLibraryShifts, populatedLibraryShifts } from "./layout-shift-flow.ts";
 import { emptyLibrary } from "./masthead-flow.ts";
 import { readerSideColumn } from "./reader-side-flow.ts";
@@ -11,7 +12,10 @@ import { checkInitialLook } from "./stored-look.ts";
 import { styleChoices } from "./style-choices.ts";
 
 export async function addressSteps(page: Page): Promise<void> {
-  await shelfFlow(page, await addressFlow(page));
+  const address = await addressFlow(page);
+
+  await shelfFlow(page, address);
+  await deleteFlow(page, address);
 }
 
 export async function screenSteps(page: Page, browser: Browser): Promise<void> {

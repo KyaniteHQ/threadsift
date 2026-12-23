@@ -1,6 +1,7 @@
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import type { ReadMarkRequest } from "../../src/core/contract/reading-progress.ts";
 import type { ItemWrites, Origin, WriteAnswer } from "./item-writes.ts";
+import type { PressedItem } from "./pressed-item.ts";
 
 export type MarkAnswer =
   | WriteAnswer
@@ -19,7 +20,7 @@ export interface MarkOutcome {
   readonly tell: (trouble: MarkTrouble, title: string) => void;
 }
 
-type Pressed = Readonly<{ id: number; revision: number; title: string }>;
+type Pressed = Pick<PressedItem, "id" | "revision" | "title">;
 
 export type Wishes = ReadonlyMap<number, boolean>;
 

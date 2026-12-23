@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useRef } from "react";
 
 import { SETTINGS } from "./access-text.ts";
 import { Alert } from "./Alert.tsx";
-import { CLOSED, reduceDelete } from "./delete-flow.ts";
+import { CLOSED, reduceConfirm } from "./confirm-flow.ts";
 import { ASK, SETTING_ACTIONS } from "./SettingParts.tsx";
 import { DANGER_BUTTON, QUIET_BUTTON } from "./SwapButton.tsx";
 import { useFlow } from "./use-flow.ts";
@@ -11,7 +11,7 @@ import { useEscape, useFocusOnMount } from "./use-form.ts";
 type Action = () => Promise<void | "done" | "changed">;
 
 function useConfirmation(act: Action) {
-  const [flow, send] = useFlow(reduceDelete, CLOSED);
+  const [flow, send] = useFlow(reduceConfirm, CLOSED);
   const cancelButton = useRef<HTMLButtonElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const group = useRef<HTMLFieldSetElement>(null);
@@ -31,7 +31,7 @@ function useConfirmation(act: Action) {
   const confirm = useCallback(() => {
     if (!send({ kind: "confirm" })) return;
     act().then(
-      (result) => send({ kind: result === "changed" ? "changed" : "delete" }),
+      (result) => send({ kind: result === "changed" ? "changed" : "done" }),
       () => send({ kind: "refuse" }),
     );
   }, [act, send]);

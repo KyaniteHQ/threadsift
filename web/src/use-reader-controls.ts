@@ -20,7 +20,7 @@ export interface ReaderControls {
   readonly confirm: Writes["confirm"];
   readonly listed: boolean | null;
   readonly progress: Writes["progress"];
-  readonly remove: (item: Item) => Promise<void>;
+  readonly remove: (item: Item) => void;
   readonly forget: (id: number) => void;
   readonly announce: (text: string) => void;
   readonly steps: Readonly<{ previous: boolean; next: boolean }>;
@@ -90,12 +90,11 @@ export function useReaderControls({
   writes: Writes;
   pane: RefObject<HTMLElement | null>;
 }>): ReaderState {
-  const { announce } = useShell();
   const { openId } = route;
   const reading = useReading(list, route);
   const heirRef = useRef<Heir | null>(null);
   const navigation = useNavigation(list, reading, route);
-  const remove = useDeletion({ list, reading, route, heirRef, announce, remove: writes.remove });
+  const remove = useDeletion({ list, reading, route, heirRef });
   const controls = useControls(writes, navigation, {
     listed: listedIn(list, openId),
     remove,
