@@ -18,6 +18,7 @@ type Pictured = Placed & Readonly<{ cardImages: boolean }>;
 
 function ContinueReading({ list, item, cardImages }: Pictured) {
   const { title, summary, digestTopicColor, image, cover } = shelfFace(list, item);
+
   return (
     <article className="shelf-lead" data-topic={digestTopicColor ?? "none"}>
       {cardImages ? (

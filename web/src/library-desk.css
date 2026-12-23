@@ -23,6 +23,9 @@
   .it-cover {
     background: var(--bg);
   }
+  .shelf-older-row > .it-cover {
+    background: var(--surface);
+  }
   .it-cover-text {
     letter-spacing: -0.03em;
   }
@@ -75,9 +78,6 @@
   }
   .shelf-older-row > .it-pic {
     margin-block-start: var(--s1);
-  }
-  .shelf-older-row > .it-cover {
-    background: var(--surface);
   }
 
   .lib-body {
@@ -241,8 +241,5 @@
   .it-cover {
     --cover-pad: 8px 10px;
     --cover-size: 13.5cqi;
-  }
-  .shelf-older-row > .it-cover {
-    background: var(--surface);
   }
 }
