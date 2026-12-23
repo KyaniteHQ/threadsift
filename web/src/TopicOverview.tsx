@@ -1,13 +1,10 @@
 import { itemPath } from "../../src/core/contract/item-path.ts";
-import {
-  citationId,
-  overviewLines,
-  overviewTokens,
-} from "../../src/core/contract/topic-overview-contract.ts";
+import { citationId, overviewTokens } from "../../src/core/contract/topic-overview-contract.ts";
 import type { Overview } from "../../src/core/contract/topic-overview-contract.ts";
 import { OwnerOnly, useVisitor } from "./database-context.ts";
 import { InternalLink } from "./InternalLink.tsx";
 import { keyed } from "./keyed.ts";
+import { shownOverview } from "./overview-citations.ts";
 import { PlaceLink } from "./PlaceLink.tsx";
 import { AlertRegion } from "./RetryRegions.tsx";
 import { TOPIC_PAGE, citationLabel } from "./topic-text.ts";
@@ -20,7 +17,6 @@ function Citation({ source }: Readonly<{ source: Cited }>) {
     <InternalLink
       className="tp-cite"
       to={itemPath(source.id)}
-      title={source.title}
       aria-label={citationLabel(source.title)}
     >
       <bdi dir="auto">{source.title}</bdi>
@@ -55,7 +51,7 @@ function Line({
 }
 
 function Lines({ overview }: Readonly<{ overview: Overview }>) {
-  return keyed(overviewLines(overview.text ?? "")).map(({ key, text }) => (
+  return keyed(shownOverview(overview.text ?? "")).map(({ key, text }) => (
     <Line key={key} line={text} cited={overview.cited} />
   ));
 }
