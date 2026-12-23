@@ -9,13 +9,13 @@ import { HIGHLIGHTS_PAGE } from "./highlights-page-text.ts";
 import { InternalLink } from "./InternalLink.tsx";
 import { ItemPicture } from "./ItemPicture.tsx";
 import { SourceMark } from "./SourceMark.tsx";
-import { tagHue } from "./tag-hue.ts";
+import { topicHue } from "./tag-hue.ts";
 
 const HighlightGroup = memo(function HighlightGroup({
   group: { item, entries },
 }: Readonly<{ group: EntryGroup }>) {
   return (
-    <li className="hp-group" data-topic={item.topicKey === null ? "none" : tagHue(item.topicKey)}>
+    <li className="hp-group" data-topic={topicHue(item.topicKey)}>
       {entries.map((entry) => (
         <HighlightEntry key={entryKey(entry)} entry={entry} />
       ))}

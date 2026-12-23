@@ -9,7 +9,7 @@ export interface Look {
   readonly ready: boolean;
   readonly phone: boolean;
   readonly narrow: boolean;
-  readonly medium: boolean;
+  readonly single: boolean;
   readonly wide: boolean;
   readonly settings: Settings;
   readonly unsaved: ReadonlyArray<SharedKey>;
@@ -23,7 +23,6 @@ export function useRoot(initial: Settings, database: string | null) {
   const bands = useBands(ref);
   const { attributes, ...look } = useSettings(initial, database !== null);
   const narrow = bands.includes("narrow");
-  const medium = bands.includes("medium");
 
   return {
     ref,
@@ -33,7 +32,7 @@ export function useRoot(initial: Settings, database: string | null) {
     },
     phone: bands.includes("phone"),
     narrow,
-    medium,
+    single: bands.includes("single"),
     wide: bands.includes("wide"),
     ...look,
   };

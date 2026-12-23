@@ -5,7 +5,7 @@ const MONTH_AND_DAY = { month: "short", day: "numeric" } as const;
 const DAY_WITH_YEAR = new Intl.DateTimeFormat("en-US", { ...MONTH_AND_DAY, year: "numeric" });
 const DAY_IN_YEAR = new Intl.DateTimeFormat("en-US", MONTH_AND_DAY);
 
-function daysBetween(savedAt: number, now: number): number {
+export function daysBetween(savedAt: number, now: number): number {
   const savedDay = new Date(savedAt);
   const today = new Date(now);
   const savedUtc = Date.UTC(savedDay.getFullYear(), savedDay.getMonth(), savedDay.getDate());

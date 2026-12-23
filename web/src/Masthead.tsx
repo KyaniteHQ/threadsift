@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import type { ReactNode } from "react";
 
 import { LookPanel } from "./LookPanel.tsx";
 import { ProposalsNotice } from "./OpenProposals.tsx";
@@ -12,7 +13,8 @@ import { MastheadBrand } from "./Wordmark.tsx";
 export function Masthead({
   inert = false,
   hidden = false,
-}: Readonly<{ inert?: boolean; hidden?: boolean }>) {
+  children = null,
+}: Readonly<{ inert?: boolean; hidden?: boolean; children?: ReactNode }>) {
   const { look, screen, place } = useShell();
   const bar = useRef<HTMLDivElement>(null);
   const end = useRef<HTMLDivElement>(null);
@@ -26,6 +28,7 @@ export function Masthead({
         <div ref={bar} className="mh-row" data-compact={compact || undefined}>
           <MastheadBrand home={place === "library"} />
           <PrimaryNav className="mh-nav" />
+          {children}
           <div ref={end} className="mh-end">
             <ProposalsNotice />
             {look.narrow || screen === "settings" ? null : (

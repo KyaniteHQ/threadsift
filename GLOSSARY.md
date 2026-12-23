@@ -155,11 +155,11 @@ The list of an Item's sections and of the post text's own headings beside the te
 _Avoid_: Table of contents, TOC, outline, section nav
 
 **Kept strip**:
-The monospaced text that opens a List row: it names where the Item came from and, for a thread, gives the total comment count followed by the number shown before a Digest or the number kept once a Digest covers the thread. The line under the Reader's title says the same, in the interface face.
+The line of an Item in the Library that names where the Item came from and, for a thread, gives the total comment count followed by the number shown before a Digest or the number kept once a Digest covers the thread. The line under the Reader's title says the same.
 _Avoid_: Meta line, badge, header
 
 **Cover**:
-The tile a List row shows when its Item has no picture to show: a mark for its Source and a tint from its Topic.
+What an Item in the Library shows in the place of its picture when it has none: a few of its own words on the colour of its Topic.
 _Avoid_: Placeholder, generated image, thumbnail
 
 **Author thread**:
@@ -171,7 +171,7 @@ The posts an X post quotes: the post it quotes, the post that one quotes, and so
 _Avoid_: Quote thread, quoted tweet, embed
 
 **Reading progress**:
-How far down the Reader the owner scrolled in an Item, a whole percent from 1 to 99, or 100 only when the Reader is at its end (within 1 CSS px), kept on the Instance and drawn as a thin line along the bottom edge of the Item's List row. Scrolling back to the top clears it, and so does the mark that makes a Read Item Unread. The Reader's reading place stays in the browser tab; the progress is shared by every browser.
+How far down the Reader the owner scrolled in an Item, a whole percent from 1 to 99, or 100 only when the Reader is at its end (within 1 CSS px), kept on the Instance and drawn as a thin line on the Item in the Library. Scrolling back to the top clears it, and so does the mark that makes a Read Item Unread. The Reader's reading place stays in the browser tab; the progress is shared by every browser.
 _Avoid_: Read state, Progress bar, Completion
 
 **Read**:

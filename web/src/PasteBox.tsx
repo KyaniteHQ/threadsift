@@ -1,62 +1,78 @@
 import { useId, useRef } from "react";
 
-import { Icon } from "./Icon.tsx";
 import { PasteAnnouncements } from "./PasteAnnouncements.tsx";
 import { PasteCard } from "./PasteCard.tsx";
 import { SwapButton } from "./SwapButton.tsx";
-import { ADD_LABEL, INPUT_ERRORS, PASTE_LABEL, PASTE_PLACEHOLDER, SAVING_LABEL } from "./text.ts";
+import {
+  ADD_LABEL,
+  EMPTY_LIST,
+  INPUT_ERRORS,
+  PASTE_LABEL,
+  PASTE_PLACEHOLDER,
+  SAVING_LABEL,
+} from "./text.ts";
 import { useEscape } from "./use-form.ts";
-import { usePaste } from "./use-paste.ts";
-import type { PasteOptions } from "./use-paste.ts";
+import type { usePaste } from "./use-paste.ts";
+
+export type Paste = Readonly<ReturnType<typeof usePaste>>;
+
+type PastePlace = "masthead" | "empty";
 
 function PasteForm({
   paste: { field, value, saving, change, submit },
+  place,
   reasonId,
-}: Readonly<{
-  paste: Pick<ReturnType<typeof usePaste>, "field" | "value" | "saving" | "change" | "submit">;
-  reasonId: string | undefined;
-}>) {
+}: Readonly<{ paste: Paste; place: PastePlace; reasonId: string | undefined }>) {
   const id = useId();
 
   return (
-    <form className="paste-row" noValidate onSubmit={submit}>
-      <label className="field" htmlFor={id}>
-        <span className="vh">{PASTE_LABEL}</span>
-        <Icon name="link" className="ic" />
-        <input
-          ref={field}
-          id={id}
-          type="text"
-          inputMode="url"
-          enterKeyHint="go"
-          autoComplete="off"
-          spellCheck={false}
-          autoCapitalize="none"
-          autoCorrect="off"
-          placeholder={PASTE_PLACEHOLDER}
-          value={value}
-          aria-invalid={reasonId !== undefined}
-          aria-details={reasonId}
-          onChange={change}
-        />
+    <form className="lined paste-row" noValidate onSubmit={submit}>
+      <label className="vh" htmlFor={id}>
+        {PASTE_LABEL}
       </label>
-      <SwapButton label={ADD_LABEL} busyLabel={SAVING_LABEL} busy={saving} />
+      <input
+        ref={field}
+        id={id}
+        type="text"
+        inputMode="url"
+        enterKeyHint="go"
+        autoComplete="off"
+        spellCheck={false}
+        autoCapitalize="none"
+        autoCorrect="off"
+        placeholder={PASTE_PLACEHOLDER}
+        value={value}
+        aria-invalid={reasonId !== undefined}
+        aria-details={reasonId}
+        onChange={change}
+      />
+      <SwapButton
+        label={place === "empty" ? EMPTY_LIST.add : ADD_LABEL}
+        busyLabel={SAVING_LABEL}
+        busy={saving}
+        tone={place === "empty" ? "main" : "quiet"}
+      />
     </form>
   );
 }
 
-export function PasteBox(props: PasteOptions) {
+export function PasteBox({ paste, place }: Readonly<{ paste: Paste; place: PastePlace }>) {
   const titleId = useId();
   const root = useRef<HTMLDivElement>(null);
-  const paste = usePaste(props);
-  const { shown, face, saving, close, dismiss, retry, openShown } = paste;
+  const { value, shown, face, saving, close, dismiss, retry, openShown } = paste;
 
   useEscape(dismiss, root, shown !== null);
 
   return (
-    <div ref={root} className="paste">
+    <div
+      ref={root}
+      className="paste"
+      data-place={place}
+      data-held={value !== "" || saving || undefined}
+    >
       <PasteForm
         paste={paste}
+        place={place}
         reasonId={shown?.kind === "notice" && INPUT_ERRORS.has(shown.key) ? titleId : undefined}
       />
       <PasteAnnouncements face={face} saving={saving} press={shown?.seq ?? 0} />

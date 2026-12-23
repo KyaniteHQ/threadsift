@@ -115,7 +115,6 @@
   --spacing-target: var(--target);
   --spacing-ctl-h: var(--ctl-h);
   --spacing-field-h: var(--field-h);
-  --spacing-row-h: var(--row-h);
   --spacing-bar-h: var(--bar-h);
   --spacing-mast-h: var(--mast-h);
   --spacing-frame-pad: var(--frame-pad);
@@ -124,7 +123,6 @@
   --container-menu: var(--menu-w);
   --container-help: var(--help-w);
   --container-confirm: var(--confirm-w);
-  --container-sel: var(--sel-w);
   --container-measure: var(--measure);
   --container-measure-read: var(--measure-read);
 

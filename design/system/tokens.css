@@ -25,8 +25,8 @@
   --lh-label: 1.4; --lh-code: 1.5; --lh-tile: 1.5rem;
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
   --target: 44px;
-  --ctl-h: 34px; --field-h: 40px; --seg-h: 30px; --count-w: 2ch; --model-list-max: calc(var(--target) * 7); --row-h: 32px; --link-pad: 0px;
-  --mark: 8px; --sep: 2px; --tint: 9%; --ind: 32px; --media-max: 560px;
+  --ctl-h: 34px; --field-h: 40px; --seg-h: 30px; --model-list-max: calc(var(--target) * 7); --link-pad: 0px;
+  --mark: 8px; --ind: 32px; --media-max: 560px;
   --ic-s: 15px; --ic: 18px; --ic-m: 20px; --ic-l: 24px;
   --avatar: 40px;
   --pop-w: 25rem;
@@ -38,7 +38,6 @@
   --hw-plain: 1px;
   --menu-w: 13.5rem; --help-w: 18rem;
   --confirm-w: 26rem;
-  --sel-w: 8rem;
   --tag-c: 0.13; --x-logo: light-dark(oklch(0 0 0), oklch(1 0 0));
   --rd-row-h: 60px; --rd-gutter: 40px; --rd-gutter-s: 20px; --rd-max: 1320px;
   --code-pad-y: 10px; --code-pad-x: 12px;
@@ -63,10 +62,7 @@
   --z-popover: 40;
   --vh: 100dvh;
   --off-edge: dashed; --acc-lift: none;
-  --chip-edge: var(--ctl-line); --chip-hover: var(--surface-2); --chip-w: 500;
   --seg-bg: var(--surface); --seg-lift: var(--surface-2); --seg-pull: calc(var(--hw-plain) - var(--hw));
-  --k: 0.75;
-  --thumb: 40px; --rail-w: clamp(264px, 12.5vw, 320px); --search-w: 720px; --paste-w: 420px;
 }
 
 :root, [data-theme] { color-scheme: light; }
@@ -101,9 +97,6 @@
 [data-topic="6"] { --topic: var(--topic-6); }
 [data-topic="7"] { --topic: var(--topic-7); }
 
-:root, [data-images] { --card-media: block; }
-[data-images="off"] { --card-media: none; }
-
 :root, [data-style] {
   --press: color-mix(in oklab, var(--text) 4%, var(--surface-2)); --press-soft: color-mix(in oklab, var(--text) 4%, var(--acc-soft));
   --t-body: max(var(--t-floor-ui), calc(var(--t-body-base) * var(--tz)));
@@ -122,4 +115,4 @@
 }
 .app[data-bp~="medium"] { --settings-rail: 240px; --settings-gap: 36px; }
 .app[data-bp~="narrow"] { --frame-pad: var(--s4); --edge: 20px; --mast-h: 64px; }
-.app[data-bp~="phone"] { --ctl-h: var(--target); --field-h: var(--target); --seg-h: var(--target); --row-h: var(--target); --link-pad: 13px; --ind: 20px; --rd-row-h: 56px; }
+.app[data-bp~="phone"] { --ctl-h: var(--target); --field-h: var(--target); --seg-h: var(--target); --link-pad: 13px; --ind: 20px; --rd-row-h: 56px; }

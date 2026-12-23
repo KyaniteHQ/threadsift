@@ -1,47 +1,24 @@
-import type { ItemSort } from "../../src/core/contract/item-contract.ts";
+import { Fragment } from "react";
+
+import type { ItemSort, ReadingState } from "../../src/core/contract/item-contract.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
-import { rowStrip } from "./kept-strip.ts";
+import { rowFacts } from "./kept-strip.ts";
 import { keyed } from "./keyed.ts";
-import { isDate } from "./saved-label.ts";
-import { PostedTime, SavedTime } from "./SavedTime.tsx";
-import { processingTitle, readingProgressName, starsLabel } from "./text.ts";
+import { postedLabel } from "./reader-text.ts";
+import { dayLabel, isDate, savedLabel } from "./saved-label.ts";
+import { readingProgressName } from "./text.ts";
+import { TopicLink } from "./TopicLink.tsx";
 
-const UNBROKEN = /^\S+$/u;
+function shownDate(
+  { savedAt, postedAt }: Readonly<Pick<Item, "savedAt" | "postedAt">>,
+  sort: ItemSort,
+  now: number,
+): Readonly<{ at: number; text: string }> {
+  if (sort !== "posted-newest") return { at: savedAt, text: dayLabel(savedAt, now) };
 
-function Name({ text }: Readonly<{ text: string }>) {
-  return (
-    <span className={UNBROKEN.test(text) ? "it-name" : undefined}>
-      <bdi dir="auto">{text}</bdi>
-    </span>
-  );
-}
-
-function RowDate({ item, sort, now }: Readonly<{ item: Item; sort: ItemSort; now: number }>) {
-  const { postedAt } = item;
-
-  return sort === "posted-newest" && isDate(postedAt) ? (
-    <PostedTime postedAt={postedAt} now={now} />
-  ) : (
-    <SavedTime savedAt={item.savedAt} now={now} />
-  );
-}
-
-export function Byline({
-  item,
-  sort,
-  now,
-  id,
-}: Readonly<{ item: Item; sort: ItemSort; now: number; id: string }>) {
-  const handle = rowStrip(item).author;
-
-  return (
-    <p id={id} className="it-byline">
-      {handle === "" ? null : <Name text={handle} />}
-      <RowDate item={item} sort={sort} now={now} />
-      {item.digestTopic === null ? null : <Name text={item.digestTopic} />}
-      {item.stars === null ? null : <span>{starsLabel(item.stars)}</span>}
-    </p>
-  );
+  return isDate(postedAt)
+    ? { at: postedAt, text: postedLabel(postedAt, now) }
+    : { at: savedAt, text: savedLabel(savedAt, now) };
 }
 
 type Reached = Readonly<{ item: Pick<Item, "readingProgress"> }>;
@@ -64,21 +41,79 @@ export function ReadingValue({ item }: Reached) {
   return percent === null ? null : <span className="vh">{readingProgressName(percent)}</span>;
 }
 
-export function showsSkeleton(item: Readonly<Item>): boolean {
-  return item.status === "processing" && item.title === null && item.wait === null;
-}
+const PLACE_BREAKS = /(?<=_)|(?=\.)/u;
 
-export function showsPendingLine(item: Readonly<Item>): boolean {
-  return showsSkeleton(item) && item.source !== "x";
-}
-
-export function KeptStrip({ item, id }: Readonly<{ item: Item; id: string }>) {
+function Place({ name }: Readonly<{ name: string }>) {
   return (
-    <p id={id} className="it-src">
-      {keyed(rowStrip(item).parts).map(({ key, text }) => (
-        <span key={key}>{text}</span>
+    <bdi dir="auto">
+      {keyed(name.split(PLACE_BREAKS)).map(({ key, text }) => (
+        <Fragment key={key}>
+          <wbr />
+          {text}
+        </Fragment>
       ))}
-      {item.status === "processing" ? <span className="vh">{processingTitle(item)}</span> : null}
+    </bdi>
+  );
+}
+
+export function RowMeta({
+  item,
+  state,
+  sort,
+  now,
+  id,
+}: Readonly<{ item: Item; state: ReadingState; sort: ItemSort; now: number; id: string }>) {
+  const { from, facts } = rowFacts(item);
+  const date = shownDate(item, sort, now);
+
+  return (
+    <div className="it-meta">
+      <p id={id} className="it-facts">
+        <span className="it-from">
+          <Place name={from} />
+        </span>{" "}
+        {keyed(facts).map(({ key, text }) => (
+          <span key={key} className="it-fact">
+            {text}{" "}
+          </span>
+        ))}
+        <time className="it-when" dateTime={new Date(date.at).toISOString()}>
+          {date.text}
+        </time>
+      </p>
+      {state === "read" ? null : (
+        <>
+          <ReadingBar item={item} />
+          <ReadingValue item={item} />
+        </>
+      )}
+    </div>
+  );
+}
+
+export function RowText({ item }: Readonly<{ item: Item }>) {
+  return (
+    <>
+      {item.summary === null ? null : (
+        <p className="it-sum" dir="auto">
+          {item.summary}
+        </p>
+      )}
+      {item.highlightLine === null ? null : (
+        <p className="it-highlight" dir="auto">
+          <q>{item.highlightLine}</q>
+        </p>
+      )}
+    </>
+  );
+}
+
+export function RowTopic({
+  item: { digestTopic, digestTopicKey },
+}: Readonly<{ item: Pick<Item, "digestTopic" | "digestTopicKey"> }>) {
+  return digestTopic === null || digestTopicKey === null ? null : (
+    <p className="it-topic">
+      <TopicLink className="it-topic-link" name={digestTopic} topicKey={digestTopicKey} />
     </p>
   );
 }

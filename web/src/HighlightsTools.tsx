@@ -1,12 +1,42 @@
+import { useMemo } from "react";
 import type { RefObject } from "react";
 
 import { isEmptyResult, isSearching } from "./filters.ts";
-import { FilterPane } from "./Filters.tsx";
+import { FilterPanel, FoldedFilters } from "./Filters.tsx";
+import type { Filtering } from "./Filters.tsx";
 import { HIGHLIGHTS_PAGE } from "./highlights-page-text.ts";
 import { SearchField } from "./SearchField.tsx";
 import type { useFilters } from "./use-filters.ts";
-import type { PageState } from "./use-highlights-page.ts";
+import type { PageState, Ready } from "./use-highlights-page.ts";
 import type { Look } from "./use-root.ts";
+
+type LibraryFilters = Readonly<ReturnType<typeof useFilters>>;
+
+function HighlightsFilters({
+  state,
+  look,
+  filtering,
+}: Readonly<{ state: Ready; look: Look; filtering: LibraryFilters }>) {
+  const { filters, choose, clearChosen } = filtering;
+
+  const panel = useMemo(
+    (): Filtering => ({
+      counts: state.counts,
+      filters,
+      searching: isSearching(state.query),
+      choose,
+      clearChosen,
+      hasRows: !isEmptyResult(state.entries.length, state.next),
+    }),
+    [choose, clearChosen, filters, state],
+  );
+
+  return look.narrow ? (
+    <FoldedFilters filtering={panel} />
+  ) : (
+    <FilterPanel topics="select" filtering={panel} />
+  );
+}
 
 export function HighlightsTools({
   state,
@@ -17,7 +47,7 @@ export function HighlightsTools({
   state: Exclude<PageState, { status: "failed" }>;
   look: Look;
   field: RefObject<HTMLInputElement | null>;
-  filtering: Readonly<ReturnType<typeof useFilters>>;
+  filtering: LibraryFilters;
 }>) {
   if (state.status === "ready" && state.counts.total === 0) return null;
 
@@ -36,16 +66,7 @@ export function HighlightsTools({
         aria-hidden={state.status === "loading" ? true : undefined}
       >
         {state.status === "ready" ? (
-          <FilterPane
-            counts={state.counts}
-            filters={filtering.filters}
-            searching={isSearching(state.query)}
-            collapsible={look.narrow}
-            bar
-            choose={filtering.choose}
-            clearChosen={filtering.clearChosen}
-            hasRows={!isEmptyResult(state.entries.length, state.next)}
-          />
+          <HighlightsFilters state={state} look={look} filtering={filtering} />
         ) : null}
       </div>
     </>

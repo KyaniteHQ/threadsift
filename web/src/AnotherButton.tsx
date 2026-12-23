@@ -31,7 +31,7 @@ export function AnotherButton({ another }: Readonly<Pick<ShownShelf, "another">>
   ) : (
     <SwapButton
       type="button"
-      tone="outlined"
+      tone="quiet"
       label={SHELF_TEXT.another}
       busyLabel={SHELF_TEXT.swapping}
       busy={another === "swapping"}

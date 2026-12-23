@@ -53,16 +53,16 @@ function Actions({
   return (
     <div className="ps-acts">
       {actions === "open" || actions === "open-retry" ? (
-        <button type="button" className="btn btn-acc" onClick={open}>
+        <button type="button" className="btn" onClick={open}>
           {PASTE_OPEN}
         </button>
       ) : null}
       {actions === "retry" || actions === "open-retry" ? (
-        <button type="button" className="btn btn-acc" onClick={retry}>
+        <button type="button" className="btn" onClick={retry}>
           {RETRY_LABEL}
         </button>
       ) : null}
-      <button type="button" className="btn btn-plain" onClick={dismiss}>
+      <button type="button" className="btn btn-quiet" onClick={dismiss}>
         {DISMISS_LABEL}
       </button>
     </div>

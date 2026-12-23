@@ -232,12 +232,22 @@
   --mh-ink: var(--on-band);
   --mh-current: var(--band-acc);
   --mh-notice: var(--band-acc);
+  --mh-line: var(--band-ctl-line);
+}
+[data-style="field"] .masthead .paste-row {
+  --muted: var(--band-muted);
 }
 
-.app[data-style="gallery"][data-bp~="narrow"] .masthead {
+.app[data-style="gallery"][data-bp~="narrow"] .masthead,
+.app[data-style="gallery"][data-bp~="single"] .frame:has(> .lib) > .masthead {
   --mh-bg: var(--band);
   --mh-ink: var(--on-band);
   --mh-notice: var(--on-band);
+  --mh-line: var(--band-ctl-line);
+
+  & .paste-row {
+    --muted: var(--band-muted);
+  }
 }
 
 .pg {

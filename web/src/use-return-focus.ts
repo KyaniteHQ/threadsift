@@ -2,10 +2,10 @@ import { useEffect, useRef } from "react";
 import type { RefObject } from "react";
 
 import { focusItemLink } from "./item-focus.ts";
-import type { Attention } from "./ItemRow.tsx";
 import { drawnRows } from "./list-state.ts";
 import type { ListState } from "./list-state.ts";
 import type { Reading } from "./reading-order.ts";
+import type { Attention } from "./use-attention.ts";
 
 const PASTE_FIELD = ".paste-row input";
 

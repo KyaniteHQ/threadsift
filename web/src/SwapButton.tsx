@@ -24,7 +24,7 @@ export type ButtonTone = keyof typeof SETTING_CLASS;
 const PAGE_CLASS = {
   main: "btn btn-acc swap",
   outlined: "btn swap",
-  quiet: "btn swap",
+  quiet: "btn btn-quiet swap",
 } as const satisfies Record<ButtonTone, string>;
 
 function Labels({

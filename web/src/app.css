@@ -6,7 +6,8 @@
 @import "./access.css" layer(components);
 @import "./page-parts.css" layer(components);
 @import "./door.css" layer(components);
-@import "./shelf.css" layer(components);
+@import "./library.css" layer(components);
+@import "./library-layouts.css" layer(components);
 @import "./settings.css" layer(components);
 @import "./highlights-page.css" layer(components);
 @import "./row-list.css" layer(components);

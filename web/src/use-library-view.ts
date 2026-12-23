@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useRef } from "react";
 import type { RefObject } from "react";
 
 import type { FilterCounts } from "../../src/core/contract/filter-counts-contract.ts";
@@ -6,7 +6,6 @@ import type { Item } from "../../src/core/contract/item-wire.ts";
 import { useLibraryDatabase } from "./database-context.ts";
 import type { useLibrary } from "./library.ts";
 import { countsOf } from "./list-state.ts";
-import { scrollToTop } from "./reveal.ts";
 import type { Route } from "./routing.ts";
 import { useListActions } from "./use-list-actions.ts";
 import { useOpenItem } from "./use-open-item.ts";
@@ -34,28 +33,11 @@ export interface LibraryContentProps {
   readonly library: LibraryView["library"];
 }
 
-function useScrollOnSort(
-  sort: Look["settings"]["sort"],
-  pane: RefObject<HTMLElement | null>,
-  covered: boolean,
-): void {
-  const shown = useRef(sort);
-
-  useEffect(() => {
-    if (shown.current === sort) return;
-
-    shown.current = sort;
-
-    if (pane.current !== null && !covered) scrollToTop(pane.current);
-  }, [covered, pane, sort]);
-}
-
 export function useLibraryView(props: LibraryContentProps): LibraryView {
-  const { look, route, arrived, library } = props;
+  const { route, arrived, library } = props;
   const listPane = useRef<HTMLElement>(null);
   const searchField = useRef<HTMLInputElement>(null);
   const covered = route.openId !== null;
-  useScrollOnSort(look.settings.sort, listPane, covered);
   const { list, clear } = library;
   const actions = useListActions(list, library, listPane, route);
   const openItem = useOpenItem(list, route.openId);
@@ -84,7 +66,7 @@ export function useLibraryView(props: LibraryContentProps): LibraryView {
     clearAll,
     openItem,
     covered,
-    empty: counts === null ? !arrived && noItems : counts.total === 0,
+    empty: list.status !== "failed" && (counts === null ? !arrived && noItems : counts.total === 0),
     counts,
   };
 }

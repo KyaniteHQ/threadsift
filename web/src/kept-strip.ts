@@ -2,57 +2,43 @@ import type { Item } from "../../src/core/contract/item-wire.ts";
 import { whereOf } from "../../src/core/contract/link-place.ts";
 import { handleOf } from "../../src/core/contract/reader-text.ts";
 import { countLabel } from "./reader-text.ts";
-import { SAVED_COMMENT, SOURCE_LABELS } from "./text.ts";
+import { SAVED_COMMENT, starsLabel } from "./text.ts";
 
-interface RowStrip {
-  readonly parts: ReadonlyArray<string>;
-  readonly author: string;
+function commentNote(item: Readonly<Item>): string | null {
+  if (item.kind === "reddit-comment") return SAVED_COMMENT;
+
+  return item.commentCount === null ? null : countLabel(item.commentCount);
 }
 
-function commentNote(item: Readonly<Item>): ReadonlyArray<string> {
-  if (item.kind === "reddit-comment") return [SAVED_COMMENT];
+function placeOf(item: Readonly<Item>): string {
+  const handle = handleOf(item.source, item.author);
 
-  const counts = item.commentCount;
-
-  return counts === null ? [] : [countLabel(counts)];
+  return item.source === "x" && handle !== "" ? handle : whereOf(item);
 }
 
-function sourceLabel(item: Readonly<Item>): ReadonlyArray<string> {
-  return item.source !== "reddit" || item.community === null ? [SOURCE_LABELS[item.source]] : [];
-}
-
-function stripNamesAuthor(item: Readonly<Item>): boolean {
-  return item.kind === "x-post" && whereOf(item).startsWith("@");
-}
-
-export function rowStrip(item: Readonly<Item>): RowStrip {
-  if (item.kind === "github-repo") {
-    return {
-      parts: item.language === null ? sourceLabel(item) : [...sourceLabel(item), item.language],
-      author: whereOf(item),
-    };
-  }
+export function rowFacts(item: Readonly<Item>): Readonly<{
+  from: string;
+  facts: ReadonlyArray<string>;
+}> {
+  const stars = item.stars === null ? null : starsLabel(item.stars);
 
   return {
-    parts: [...sourceLabel(item), whereOf(item), ...commentNote(item)],
-    author: stripNamesAuthor(item) ? "" : handleOf(item.source, item.author),
+    from: placeOf(item),
+    facts: [commentNote(item), stars, item.language].filter((fact) => fact !== null),
   };
 }
 
-interface ReaderFacts {
-  readonly from: string;
-  readonly author: string;
-  readonly comments: string | null;
-}
-
-export function readerFacts(item: Readonly<Item>): ReaderFacts {
+export function readerFacts(item: Readonly<Item>): Readonly<{
+  from: string;
+  author: string;
+  comments: string | null;
+}> {
+  const from = placeOf(item);
   const handle = handleOf(item.source, item.author);
-  const byAuthor = item.source === "x" && handle !== "";
-  const [comments = null] = commentNote(item);
 
   return {
-    from: byAuthor ? handle : whereOf(item),
-    author: byAuthor || item.kind === "github-repo" ? "" : handle,
-    comments,
+    from,
+    author: handle === from || item.kind === "github-repo" ? "" : handle,
+    comments: commentNote(item),
   };
 }

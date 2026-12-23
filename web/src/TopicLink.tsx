@@ -2,9 +2,13 @@ import { topicPath } from "../../src/core/contract/topic-path.ts";
 import { InternalLink } from "./InternalLink.tsx";
 import { TOPIC_PAGE, topicLinkLabel } from "./topic-text.ts";
 
-export function TopicLink({ name, topicKey }: Readonly<{ name: string; topicKey: string }>) {
+export function TopicLink({
+  name,
+  topicKey,
+  className = "rd-topic",
+}: Readonly<{ name: string; topicKey: string; className?: string }>) {
   return (
-    <InternalLink className="rd-topic" to={topicPath(topicKey)} aria-label={topicLinkLabel(name)}>
+    <InternalLink className={className} to={topicPath(topicKey)} aria-label={topicLinkLabel(name)}>
       <bdi dir="auto">{name}</bdi>
     </InternalLink>
   );

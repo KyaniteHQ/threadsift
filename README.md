@@ -8,14 +8,14 @@ v1 is not released, so do not use Threadsift for real yet.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/library-dark.webp">
-  <img src="docs/assets/library-light.webp" alt="The library. The paste box and the filters sit on the left, and the Item list fills the rest: each row has its Kept strip, title, Tags and a small picture or Source mark.">
+  <img src="docs/assets/library-light.webp" alt="The library. It opens with the Item to continue, the newest Items of today and an older one. Under them stand the search field, the filters and the Items, each with its title, its Summary and a picture or a few of its own words.">
 </picture>
 
 ## What it does
 
 ### Read the Summary and Kept comments
 
-An agent writes a Digest for each Item that has text: a clean title, a Topic, up to 3 Tags, a two-line Summary and Key points. For a Reddit or X thread, the agent also keeps only the comments that add something. A Kept comment adds a fact, a fix, a working link or command, first-hand experience or a real counterargument. Once a thread has a Digest, the Kept strip reads like `64 comments · 5 kept`. Comments you highlighted stay visible even if the agent skipped them.
+An agent writes a Digest for each Item that has text: a clean title, a Topic, up to 3 Tags, a two-line Summary and Key points. For a Reddit or X thread, the agent also keeps only the comments that add something. A Kept comment adds a fact, a fix, a working link or command, first-hand experience or a real counterargument. Once a thread has a Digest, its Item in the library counts them, such as `64 comments, 5 kept`. Comments you highlighted stay visible even if the agent skipped them.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/reader-dark.webp">

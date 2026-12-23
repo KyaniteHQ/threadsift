@@ -16,7 +16,7 @@ export function EmptyResult({
 }>) {
   return (
     <div className="noresults">
-      <p>{emptyViewText(filters)}</p>
+      <h2>{emptyViewText(filters)}</h2>
       <div className="noresults-acts">
         {filters.view === "all" ? null : (
           <ViewLink className="btn" filters={filters} view="all">
@@ -24,7 +24,7 @@ export function EmptyResult({
           </ViewLink>
         )}
         {isFiltered(filters) ? (
-          <button type="button" className="btn" disabled={!clearable} onClick={clearAll}>
+          <button type="button" className="btn btn-quiet" disabled={!clearable} onClick={clearAll}>
             {clearLabel}
           </button>
         ) : null}

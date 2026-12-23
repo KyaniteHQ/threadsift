@@ -84,60 +84,12 @@
   text-underline-offset: 0.2em;
 }
 
-.pg .fl-bar {
-  .fl-panel {
-    gap: var(--s1) 36px;
-  }
-  .fl-g {
-    gap: 0 24px;
-  }
-  .fl-g + .fl-g::before,
-  .fl-n {
-    display: none;
-  }
-  .fl-chip {
-    position: relative;
-    justify-content: center;
-    min-inline-size: 20px;
-    padding-inline: 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-    color: var(--muted);
-    font-size: inherit;
-    font-weight: inherit;
-  }
-  .fl-chip::after {
-    content: "";
-    position: absolute;
-    inset: 0 -12px;
-  }
-  .fl-chip:hover {
-    color: var(--text);
-  }
-  .fl-chip[aria-pressed="true"] {
-    color: var(--text);
-    text-decoration: underline var(--current-w);
-    text-underline-offset: 0.42em;
-  }
-  .fl-chip[aria-pressed="true"]:has(svg)::before {
-    content: "";
-    position: absolute;
-    inset: auto 0 6px;
-    border-block-end: var(--current-w) solid currentColor;
-  }
-  .fl-link {
-    padding-inline: 0;
-  }
-  .fl-sel {
-    width: auto;
-    max-width: 14rem;
-    border-width: 0 0 var(--hw);
-    border-radius: 0;
-    background: transparent;
-    font-size: inherit;
-  }
+.pg > .pg-head > .search,
+.pg-col > .search {
+  width: min(400px, 100%);
+}
+.pg .fl {
+  gap: 0 36px;
 }
 
 [data-style="marker"] .hp-quote {
@@ -149,12 +101,15 @@
 [data-style="ink"] .hp-quote {
   line-height: 1.14;
 }
-[data-style="ink"] :is(.hp-item, .pg .fl-bar .fl-chip) {
+[data-style="ink"] .hp-item {
   color: var(--text);
 }
 .app[data-style="ink"]:not([data-bp~="narrow"]) .pg {
-  .fl-panel {
+  .fl {
     justify-content: center;
+  }
+  .search {
+    align-self: center;
   }
 }
 [data-style="gallery"] .hp-list {

@@ -5,6 +5,7 @@ import { Books } from "./Books.tsx";
 import { HelpTip } from "./HelpTip.tsx";
 import { InternalLink } from "./InternalLink.tsx";
 import { Masthead } from "./Masthead.tsx";
+import { PagePaste } from "./PagePaste.tsx";
 import { useShell } from "./shell-context.ts";
 import { tagHue } from "./tag-hue.ts";
 import { useArrivalFocus } from "./use-arrival-focus.ts";
@@ -72,7 +73,7 @@ export function Page({ column, children }: Readonly<{ column: Column; children: 
 
   return (
     <>
-      <Masthead />
+      <Masthead>{column === "settings" ? null : <PagePaste />}</Masthead>
       <div className="pg" data-column={column}>
         {children}
         {column === "notice" ? <Books /> : null}

@@ -159,7 +159,9 @@ export function processingTitle({
 
 export const LOADING_LABEL = "Loading items…";
 
-export const LOAD_MORE = "Load more";
+export const ITEMS_LABEL = "Items";
+
+export const LOAD_MORE = "Show more";
 export const LOADING_MORE = "Loading more…";
 export const LOAD_FAILED = "Couldn’t load items.";
 
@@ -195,7 +197,7 @@ export const MATCH_SYSTEM_NOTES = {
 } as const;
 
 export const SEARCH_LABEL = "Search items";
-export const SEARCH_PLACEHOLDER = "Title, post text, summary or tags";
+export const SEARCH_PLACEHOLDER = "Search your library";
 export const MESSAGES_LABEL = "Messages";
 export const SKIP_LABEL = "Skip to items";
 
@@ -205,12 +207,7 @@ export const FILTER_GROUPS = {
   tag: "Tag",
 } as const;
 
-export const ALL_CHOICE = "All";
-
-export const ALL_SOURCES = {
-  one: "All, 1 item, any source",
-  many: "All, {count} items, any source",
-} as const;
+export const ANY_SOURCE = "Any source";
 
 const READING_PROGRESS_LABEL = "Reached {percent}%";
 
@@ -218,18 +215,23 @@ export function readingProgressName(percent: number): string {
   return filled(READING_PROGRESS_LABEL, { percent: String(percent) });
 }
 
-export const ALL_ROWS = { topic: "Show all {count} topics", tag: "Show all {count} tags" } as const;
-export const SHOW_FEWER = "Show fewer";
+export const MORE_TOPICS = "More topics";
+export const FEWER_TOPICS = "Fewer topics";
 export const FILTERS_BUTTON = "Filters";
 export const FILTERS_BUTTON_ACTIVE = "Filters ({count})";
+export const FILTER_DIALOG = {
+  open: "Filter",
+  title: "Filter and sort",
+  done: "Show items",
+} as const;
 export const CLEAR_FILTERS = "Clear filters";
-export const ANY_CHOICE = { topic: "Any topic", tag: "Any tag" } as const;
-const NAMED_OPTION = "{name} ({count})";
+const REMOVE_FILTER = "Remove {name}";
 
-export function namedOption(name: string, count: number): string {
-  return filled(NAMED_OPTION, { name, count: String(count) });
+export function removeFilterLabel(name: string): string {
+  return filled(REMOVE_FILTER, { name });
 }
 
+export const ANY_CHOICE = { topic: "Any topic", tag: "Any tag" } as const;
 export const NO_ROWS = { topic: "No topics yet", tag: "No tags yet" } as const;
 
 export const AI_SETTINGS_LINK = "AI settings";
@@ -238,8 +240,8 @@ export const CLEAR_SEARCH = "Clear search";
 
 export const EMPTY_LIST = {
   heading: "No items yet",
-  line: "Paste a link to keep it for reading.",
-  firstRun: "Paste a link to keep it for reading. Digests need a provider.",
+  line: "Paste a link to a Reddit post, an X post, a GitHub repository or an article.",
+  add: "Add a link",
   noProvider: "Links can be saved now, but digests need a provider.",
 } as const;
 

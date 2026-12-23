@@ -11,3 +11,7 @@ export function tagHue(name: string): number {
 
   return hash % HUES;
 }
+
+export function topicHue(topicKey: string | null): number | "none" {
+  return topicKey === null ? "none" : tagHue(topicKey);
+}

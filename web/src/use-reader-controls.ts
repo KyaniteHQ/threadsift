@@ -2,12 +2,12 @@ import { useMemo, useRef } from "react";
 import type { RefObject } from "react";
 
 import type { Item } from "../../src/core/contract/item-wire.ts";
-import type { Attention } from "./ItemRow.tsx";
 import type { Writes } from "./library.ts";
 import type { ListState } from "./list-state.ts";
 import type { Steps } from "./reading-order.ts";
 import type { Route } from "./routing.ts";
 import { useShell } from "./shell-context.ts";
+import type { Attention } from "./use-attention.ts";
 import { useDeletion } from "./use-deletion.ts";
 import { useNavigation } from "./use-navigation.ts";
 import { useReading } from "./use-open-item.ts";

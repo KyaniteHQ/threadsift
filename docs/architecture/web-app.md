@@ -64,7 +64,7 @@ A choice waits in the browser until the Instance has it:
 - The notice of open Proposals stands before the Look button. Its number comes from a read after the page shows, so it takes room that was free and moves no button. The Proposals page reports its own number after each decision, so the notice needs no second read.
 - A heading that takes focus when a page or a setting opens leaves the focus alone while a panel, a menu or a dialog is open.
 - A page does not move focus to its heading while a panel is open, because the move would close the popover through its `focusout` watcher.
-- The Look panel opened from the masthead is placed from the masthead's end, not anchored to its button, because a Style changes the width of the words after it and so moves the Look button. Until the popover closes it can sit off its button. In Chromium on 2026-12-23, with a notice of 2 Proposals, the masthead showed its page links from 780px up in Ink, from 880px up in Gallery and at every width from 760px up in the other Styles, so below those widths a change of Style can also move the links between the row and the bar at the bottom.
+- The Look panel opened from the masthead is placed from the masthead's end, not anchored to its button, because a Style changes the width of the words after it and so moves the Look button. Until the popover closes it can sit off its button. In Chromium on 2026-12-23, with the paste field and a notice of 2 Proposals, the masthead of the Library showed its page links from 760px up in Ink, 892px in Field, 898px in Reading room, 922px in Marker, 927px in Desk and 951px in Gallery, so below those widths a change of Style can also move the links between the row and the bar at the bottom.
 - `keepInWindow` and `awaitRoom` observe the bar around the containing block, not the containing block. The containing block's width changes while the masthead switches to its short form, and observing it raised a `ResizeObserver` loop error under browser zoom. On 2026-12-08 at a 16px root, in windows 220 to 900px tall, every control of the four panels could be reached by scroll, in normal and forced colours.
 
 ### Fonts
@@ -135,6 +135,14 @@ On 12 December 2026 a Chromium probe of 21 processing Items reached four concurr
 - A row of a next page that still says processing, after a status answer changed the Item's status during the read, takes the answered row, so the Item does not show processing again until the next poll.
 - The counts run only in a read with no cursor, because each one scans the whole `items` table.
 - A status answer carries the whole row, so the list replaces the row without a read. Only the Instance knows whether a changed row still matches a filter or a search, and where a new posted date sorts it, so `staleAfter` asks for a reload in those cases alone. When the Item's Topic, Tags or Source changed on an unfiltered list, the list reads the first page again and takes only its counts, because no route answers the counts alone. A read of the pages that is on its way was sent before the status answer, so its answer can hold the older row, or leave out an Item whose new title matches a search typed since. After any changed row, `staleDuring` therefore has that read made again. A failed read of the counts alone leaves the list and its counts as they are, because the rows on the screen did load.
+
+### One markup for six Styles
+
+- The Library has one order in the document, and CSS places its parts for each Style. Where the eye meets the parts in another order, the page builds them in that order: New today comes before the Item to continue in Ink, and the filters after the Items in Field. `order` in CSS would leave the keyboard and a screen reader in the first order ([WCAG 2.2, Focus Order](https://www.w3.org/WAI/WCAG22/Understanding/focus-order.html)).
+- The list keeps its loading picture until the shelf answers, one second at most, so the page changes from grey blocks to its content once. The search field and the filters stay hidden during that time, because the height of the Shelf is not known before.
+- The titles of the Shelf and the words of a cover are cut in the text and not by `line-clamp`, because a clamp in a face with a tight line height shows the top of the next line or cuts the tails of the last one.
+- The paste field reserves the room of the Proposals notice in the masthead, because the notice arrives after the page.
+- Wide and narrow pages draw the filters from the same parts, in the page or in a dialog. The dialog mounts its copy only while it is open, so no control stands twice in the page.
 
 ## Reader
 
