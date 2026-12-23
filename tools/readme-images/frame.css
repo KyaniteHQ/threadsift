@@ -5,10 +5,9 @@ body {
 
 .stage {
   position: relative;
-  display: flex;
+  display: grid;
   width: fit-content;
-  align-items: center;
-  justify-content: center;
+  grid-template-columns: repeat(var(--columns), auto);
   gap: var(--s5);
   box-sizing: border-box;
   padding: calc(var(--s6) * 2);

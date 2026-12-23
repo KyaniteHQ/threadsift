@@ -5,8 +5,8 @@ import type { Instance } from "./instance.ts";
 import type { Resources } from "./resources.ts";
 import { launchRig } from "./rig.ts";
 import type { Rig } from "./rig.ts";
+import type { Ids } from "./seed-types.ts";
 import { seedLibrary } from "./seed.ts";
-import type { Ids } from "./seed.ts";
 import { startStubProvider } from "./stub-provider.ts";
 
 export interface Seeded {

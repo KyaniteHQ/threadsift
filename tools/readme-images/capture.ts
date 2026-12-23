@@ -9,9 +9,9 @@ import type { Instance } from "./instance.ts";
 import { HIGHLIGHTS } from "./library-articles.ts";
 import { SCALE } from "./rig.ts";
 import type { Rig, View } from "./rig.ts";
-import type { Ids } from "./seed.ts";
+import type { Ids } from "./seed-types.ts";
 import { sequence } from "./sequence.ts";
-import type { Shot, Theme } from "./views.ts";
+import type { Shot } from "./views.ts";
 
 function cookieOf(instance: Readonly<Instance>) {
   const at = instance.cookie.indexOf("=");
@@ -25,6 +25,13 @@ function cookieOf(instance: Readonly<Instance>) {
     httpOnly: true,
     sameSite: "Lax" as const,
   };
+}
+
+function withoutScrollbarRoom(): void {
+  const sheet = new CSSStyleSheet();
+
+  sheet.replaceSync("* { scrollbar-gutter: auto !important; }");
+  document.adoptedStyleSheets = [sheet];
 }
 
 async function animationsDone(): Promise<void> {
@@ -88,6 +95,7 @@ export async function onSignedInPage<Result>(
       },
       [STORAGE_KEY, JSON.stringify(settings)],
     );
+    await context.addInitScript(withoutScrollbarRoom);
     const page = await context.newPage();
 
     const settled = async () => {
@@ -105,14 +113,13 @@ export async function capture(
   instance: Readonly<Instance>,
   ids: Ids,
   shot: Readonly<Shot>,
-  theme: Theme,
   file: string,
 ): Promise<void> {
   await onSignedInPage(
     rig,
     instance,
-    { width: shot.width, height: shot.height, scale: SCALE },
-    { ...choose(DEFAULTS, "style", shot.style), theme },
+    { width: shot.width, height: shot.height, scale: SCALE, phone: shot.phone },
+    { ...choose(DEFAULTS, "style", shot.style), theme: shot.theme },
     async ({ page, settled }) => {
       await page.goto(`${instance.base}${shot.path(ids)}`);
       await settled();

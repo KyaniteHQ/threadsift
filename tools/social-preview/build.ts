@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { DEFAULTS } from "../../design/system/settings.ts";
+import { SHELF_TEXT } from "../../web/src/shelf-text.ts";
 import { onSignedInPage } from "../readme-images/capture.ts";
 import { requireSameYear } from "../readme-images/clock.ts";
 import { launchRig } from "../readme-images/rig.ts";
@@ -23,7 +24,7 @@ const GITHUB_BYTE_LIMIT = 1_000_000;
 
 const HEADLINE = "A reading library that keeps the useful parts";
 
-const FACTS = "Self-hosted · open source";
+const FACTS = "Self-hosted and open source";
 
 const FACES = [
   {
@@ -40,7 +41,7 @@ const FACES = [
 
 interface AppParts {
   readonly wordmark: string;
-  readonly listPng: string;
+  readonly shelfPng: string;
 }
 
 const dataUrl = (type: string, base64: string) => `data:${type};base64,${base64}`;
@@ -51,27 +52,27 @@ const fileOf = (path: string, encoding: "base64" | "utf8") =>
 function captureApp(rig: Readonly<Rig>, { instance }: Seeded): Promise<AppParts> {
   return onSignedInPage(rig, instance, APP_WINDOW, DEFAULTS, async ({ page, settled }) => {
     const wordmark = page.locator(".masthead .wordmark");
-    const firstRow = page.locator("article.it").first();
+    const shelf = page.getByRole("region", { name: SHELF_TEXT.name, exact: true });
 
     await page.goto(instance.base);
     await wordmark.waitFor();
-    await firstRow.waitFor();
+    await shelf.waitFor();
     await settled();
     await page.evaluate(() => {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     });
-    const row = await firstRow.boundingBox();
+    const box = await shelf.boundingBox();
 
-    if (row === null) throw new Error("The Item list is not on screen.");
-    const list = await page.screenshot({
-      clip: { x: row.x, y: row.y, width: row.width, height: CARD.height / APP_WINDOW.scale },
+    if (box === null) throw new Error("The shelf is not on screen.");
+    const shown = await page.screenshot({
+      clip: { x: 0, y: box.y, width: APP_WINDOW.width, height: CARD.height / APP_WINDOW.scale },
     });
 
-    return { wordmark: await wordmark.innerHTML(), listPng: list.toString("base64") };
+    return { wordmark: await wordmark.innerHTML(), shelfPng: shown.toString("base64") };
   });
 }
 
-function cardPage({ wordmark, listPng }: AppParts): string {
+function cardPage({ wordmark, shelfPng }: AppParts): string {
   const faces = FACES.map(
     ({ family, weight, file }) =>
       `@font-face { font-family: "${family}"; font-weight: ${weight}; src: url(${dataUrl("font/woff2", fileOf(`node_modules/${file}`, "base64"))}); }`,
@@ -86,7 +87,7 @@ function cardPage({ wordmark, listPng }: AppParts): string {
 <p class="card-headline">${HEADLINE}</p>
 <p class="card-facts">${FACTS}</p>
 </div>
-<div class="card-list"><img src="${dataUrl("image/png", listPng)}" alt=""></div>
+<div class="card-shelf"><img src="${dataUrl("image/png", shelfPng)}" alt=""></div>
 </div></body>`;
 }
 

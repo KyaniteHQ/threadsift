@@ -12,7 +12,8 @@ import { ARTICLE_ITEMS, NOTES } from "./library-articles.ts";
 import { REDDIT_ITEMS } from "./library-reddit.ts";
 import { X_ITEMS } from "./library-x.ts";
 import { picture } from "./pictures.ts";
-import type { SeedItem } from "./seed-types.ts";
+import { PASTE_ORDER, saveEarlier, startedId, startReading } from "./saved-dates.ts";
+import type { Ids, SeedItem } from "./seed-types.ts";
 import { sequence } from "./sequence.ts";
 import type { StubProvider } from "./stub-provider.ts";
 
@@ -20,24 +21,9 @@ const WIKI_WAIT_MS = 120_000;
 
 const POLL_MS = 500;
 
-const NEWEST_FIRST = [
-  "four-bay",
-  "ups",
-  "wal",
-  "backups",
-  "keebs",
-  "stabilizers",
-  "hyphens",
-  "local-first",
-  "vacuum",
-  "margins",
-  "versions",
-  "log",
-];
-
 const LIBRARY: ReadonlyArray<SeedItem> = [...REDDIT_ITEMS, ...X_ITEMS, ...ARTICLE_ITEMS];
 
-const ITEMS: ReadonlyArray<SeedItem> = NEWEST_FIRST.toReversed().flatMap((key) =>
+const ITEMS: ReadonlyArray<SeedItem> = PASTE_ORDER.flatMap((key) =>
   LIBRARY.filter((item) => item.key === key),
 );
 
@@ -45,8 +31,6 @@ const TopicSchema = z.object({
   topic: z.object({ itemCount: z.number() }),
   overview: z.object({ state: z.string(), text: z.string().nullable(), builtFrom: z.number() }),
 });
-
-export type Ids = Readonly<Record<string, number>>;
 
 async function itemDetail(instance: Readonly<Instance>, id: number) {
   return ItemDetailResponseSchema.parse(await instance.send("GET", `/api/items/${String(id)}`))
@@ -126,6 +110,10 @@ export async function seedLibrary(
     key: "stub",
   });
   const ids = await pasteAll(instance);
+
+  const started = startedId(ids);
+
+  saveEarlier(instance, ids);
   const deadline = Date.now() + WIKI_WAIT_MS;
 
   await sequence([...NOTES], async ([key, body]) => {
@@ -133,6 +121,7 @@ export async function seedLibrary(
   });
   await until(() => overviewsWritten(instance), deadline, "the Topic overviews");
   await until(() => relatedPicked(instance, ids), deadline, "the Related Items");
+  await startReading(instance, await itemDetail(instance, started));
 
   return ids;
 }

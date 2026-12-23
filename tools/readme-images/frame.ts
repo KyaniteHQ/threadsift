@@ -13,21 +13,30 @@ const PNG_WIDTH_AT = 16;
 
 const STAGE_WIDTH = 4000;
 
+const QUALITY = "92";
+
 function cssWidth(raw: string): number {
   return readFileSync(raw).readUInt32BE(PNG_WIDTH_AT) / SCALE;
 }
 
-function pageOf(raws: ReadonlyArray<string>, theme: Theme): string {
+export interface Framed {
+  readonly raws: ReadonlyArray<string>;
+  readonly theme: Theme;
+  readonly columns?: number;
+  readonly width?: number;
+}
+
+function pageOf({ raws, theme, columns = 1, width }: Framed): string {
   const system = pathToFileURL(join(ROOT, "design", "system", "system.css")).href;
   const style = pathToFileURL(join(import.meta.dirname, "frame.css")).href;
   const windows = raws
     .map(
       (raw) =>
-        `<div class="window"><img src="${pathToFileURL(raw).href}" width="${String(cssWidth(raw))}"></div>`,
+        `<div class="window"><img src="${pathToFileURL(raw).href}" width="${String(width ?? cssWidth(raw))}"></div>`,
     )
     .join("");
 
-  return `<!doctype html><link rel="stylesheet" href="${system}"><link rel="stylesheet" href="${style}"><body data-theme="${theme}"><div class="stage" id="stage"><div class="glow a"></div><div class="glow b"></div>${windows}</div></body>`;
+  return `<!doctype html><link rel="stylesheet" href="${system}"><link rel="stylesheet" href="${style}"><body data-theme="${theme}"><div class="stage" id="stage" style="--columns: ${String(columns)}"><div class="glow a"></div><div class="glow b"></div>${windows}</div></body>`;
 }
 
 export function requireMagick(): void {
@@ -42,16 +51,11 @@ export function requireMagick(): void {
   }
 }
 
-export async function frame(
-  rig: Readonly<Rig>,
-  raws: ReadonlyArray<string>,
-  theme: Theme,
-  out: string,
-): Promise<void> {
+export async function frame(rig: Readonly<Rig>, framed: Framed, out: string): Promise<void> {
   const page = join(rig.scratch, `${basename(out)}.html`);
   const png = join(rig.scratch, `${basename(out)}.png`);
 
-  writeFileSync(page, pageOf(raws, theme));
+  writeFileSync(page, pageOf(framed));
   await rig.inContext(
     { width: STAGE_WIDTH, height: STAGE_WIDTH, scale: SCALE },
     async (context) => {
@@ -62,5 +66,13 @@ export async function frame(
       await tab.locator("#stage").screenshot({ path: png });
     },
   );
-  execFileSync("magick", [png, "-strip", "-define", "webp:lossless=true", out]);
+  execFileSync("magick", [
+    png,
+    "-strip",
+    "-quality",
+    QUALITY,
+    "-define",
+    "webp:use-sharp-yuv=true",
+    out,
+  ]);
 }
