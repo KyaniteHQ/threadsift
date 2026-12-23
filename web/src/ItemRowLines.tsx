@@ -44,7 +44,9 @@ export function Byline({
   );
 }
 
-export function ReadingBar({ item }: Readonly<{ item: Item }>) {
+type Reached = Readonly<{ item: Pick<Item, "readingProgress"> }>;
+
+export function ReadingBar({ item }: Reached) {
   const percent = item.readingProgress;
 
   return percent === null ? null : (
@@ -56,7 +58,7 @@ export function ReadingBar({ item }: Readonly<{ item: Item }>) {
   );
 }
 
-export function ReadingValue({ item }: Readonly<{ item: Item }>) {
+export function ReadingValue({ item }: Reached) {
   const percent = item.readingProgress;
 
   return percent === null ? null : <span className="vh">{readingProgressName(percent)}</span>;

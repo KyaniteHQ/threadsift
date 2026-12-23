@@ -125,7 +125,7 @@ async function checkRows(page: Page, seeded: Awaited<ReturnType<typeof seedRows>
       [STORAGE_KEY, JSON.stringify({ ...settings, layout: "grid" })] as const,
     );
     pictures.length = 0;
-    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await page.goto("/?view=all", { waitUntil: "domcontentloaded" });
     await expect(page.locator(".app")).toHaveAttribute("data-style", settings.style);
     await expect(rowOf(page, illustrated)).toBeVisible();
     return pictures;

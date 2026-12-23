@@ -6,7 +6,7 @@ import { createItemWrites } from "../web/src/item-writes.ts";
 import { createMarks } from "../web/src/marks.ts";
 import { createProgressSender } from "../web/src/progress-sender.ts";
 import { createReadingRecord, sendersOf } from "../web/src/reading-record.ts";
-import { heldList, itemOf, ready } from "./list-fixtures.ts";
+import { NO_OPENING, heldList, itemOf, ready } from "./list-fixtures.ts";
 import { ID, StoredItem, libraryName } from "./tab-library.ts";
 import type { Moment, Press } from "./tab-library.ts";
 
@@ -112,6 +112,7 @@ export class OneTab {
       };
     },
     sendersOf(ID, () => this.progress),
+    NO_OPENING,
   );
 
   constructor(plan: Plan) {

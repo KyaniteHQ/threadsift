@@ -9,7 +9,6 @@ import {
   PROPOSALS_PATH,
   RESET_PATH,
   SETTINGS_PATH,
-  TODAY_PATH,
   pathOf,
   settingAt,
 } from "./address.ts";
@@ -20,9 +19,8 @@ import { LOG_PAGE } from "./log-text.ts";
 import { once } from "./module-unavailable.ts";
 import { PROPOSALS_PAGE } from "./proposals-text.ts";
 import { BOT_SETUP_NAME, LIBRARY_LINK } from "./text.ts";
-import { TODAY_PAGE } from "./today-text.ts";
 
-export type NavPage = "library" | "today" | "index" | "highlights" | "proposals" | "log";
+export type NavPage = "library" | "index" | "highlights" | "proposals" | "log";
 
 interface PageFields {
   readonly title: string;
@@ -48,14 +46,6 @@ export const PAGE = {
     label: LIBRARY_LINK,
     place: "library",
     load: null,
-  },
-  today: {
-    path: TODAY_PATH,
-    title: "Today",
-    owner: true,
-    label: TODAY_PAGE.masthead,
-    place: "today",
-    load: once(() => import("./TodayPage.tsx").then((m) => m.TodayPage)),
   },
   index: {
     path: INDEX_PATH,

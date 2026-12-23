@@ -24,7 +24,7 @@ async function pasteAnsweredOnTheIndex(page: Page): Promise<void> {
   const paste = heldAnswer("POST");
 
   await page.route(listReads, paste.hold);
-  await page.goto("/");
+  await page.goto("/?view=all");
   await pasteLink(page, FIRST.link);
   await paste.reached;
   await openFromPhoneMenu(page, INDEX_PAGE.masthead);

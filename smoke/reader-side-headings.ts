@@ -59,7 +59,7 @@ const scrollerOf = (page: Page) =>
 async function titleKeepsItsPlaceWith(page: Page, { id, title }: OpenedItem): Promise<void> {
   const held = holdDetail(page, id);
 
-  await page.goto("/");
+  await page.goto("/?view=all");
   await held.hold();
 
   try {

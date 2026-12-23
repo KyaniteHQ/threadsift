@@ -3,10 +3,8 @@ import { it } from "node:test";
 
 import { eq, sql } from "drizzle-orm";
 
-import { TodayListResponseSchema } from "../src/core/contract/today-contract.ts";
 import { databaseIdentity, items } from "../src/core/kernel/schema.ts";
 import { clockOf } from "./database-clock.ts";
-import { inOrder } from "./library-fixtures.ts";
 import { TARGETS } from "./reading-fixtures.ts";
 import {
   TODAY,
@@ -44,11 +42,9 @@ for (const target of TARGETS) {
     assert.equal(await older(instance), x);
   });
 
-  it(`${target.name} keeps a stored empty day empty for the shelf, the Today page and Another`, async (t) => {
+  it(`${target.name} keeps a stored empty day empty for the shelf and Another`, async (t) => {
     const { instance } = await target(t);
     const { db } = instance.core;
-    const today = async () =>
-      (await instance.read("GET", "/api/today", TodayListResponseSchema)).first.older?.id ?? null;
     const [x = 0] = await filled(db, TODAY, [{}]);
     const text = (postText: string | null) => db.update(items).set({ postText });
 
@@ -57,21 +53,19 @@ for (const target of TARGETS) {
     assert.equal(await older(instance), null);
     assert.equal(await emptyDay(db), TODAY);
     await text("Text.");
-    assert.deepEqual([await older(instance), await today()], [null, null]);
+    assert.equal(await older(instance), null);
     assert.equal(await swap(instance, { replaces: x, day: TODAY }), "older-changed");
     assert.deepEqual(await storedDays(db, TODAY), { [x]: 0 });
 
-    await inOrder([() => older(instance), today], async (slow) => {
-      const [late = 0] = await filled(db, TODAY, [{ readToEnd: true }]);
-      const first = async () => {
-        assert.equal(await older(instance), null);
-        await db.update(items).set({ readToEnd: false });
-      };
-
-      assert.equal(await beforeOlderWrite(t, db, first, slow), null);
-      assert.deepEqual(await storedDays(db, TODAY), { [late]: null });
+    const [late = 0] = await filled(db, TODAY, [{ readToEnd: true }]);
+    const first = async () => {
       assert.equal(await older(instance), null);
-    });
+      await db.update(items).set({ readToEnd: false });
+    };
+
+    assert.equal(await beforeOlderWrite(t, db, first, () => older(instance)), null);
+    assert.deepEqual(await storedDays(db, TODAY), { [late]: null });
+    assert.equal(await older(instance), null);
   });
 
   it(`${target.name} stores a first pick only on the day, in the library and outside the Restore that its read saw`, async (t) => {

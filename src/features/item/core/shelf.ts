@@ -32,7 +32,7 @@ export function isUnsettled(
   return outcome === UNSETTLED;
 }
 
-export function savedOn(day: number) {
+function savedOn(day: number) {
   return and(gte(items.savedAt, day), lt(items.savedAt, day + DAY_MS));
 }
 

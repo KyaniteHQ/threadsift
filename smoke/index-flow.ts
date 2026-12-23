@@ -28,7 +28,7 @@ export async function openIndex(
     keyPoint: "The Index reads stored rows",
   });
   await atPhoneWidth(page, async () => {
-    await page.goto("/");
+    await page.goto("/?view=all");
     await openPhoneMenu(page);
     await Promise.all(
       [IMPORT.settingsLink, INDEX_PAGE.masthead].map((name) => expectTarget(menuEntry(page, name))),
@@ -70,7 +70,7 @@ export async function openTopicPage(page: Page, topic: TopicCase, markdown: stri
     tag: "streams",
     keyPoint: "Pipe streams instead of buffering them",
   });
-  await page.goto("/");
+  await page.goto("/?view=all");
   await page
     .locator("article.it")
     .filter({ hasText: topic.itemTitle })
@@ -94,7 +94,7 @@ export async function openTopicPage(page: Page, topic: TopicCase, markdown: stri
 
 export async function phoneRailTarget(page: Page, topic: TopicCase): Promise<void> {
   await atPhoneWidth(page, async () => {
-    await page.goto("/");
+    await page.goto("/?view=all");
     await page.getByRole("button", { name: FILTERS_BUTTON, exact: true }).click();
 
     const topics = page.getByRole("group", { name: FILTER_GROUPS.topic, exact: true });

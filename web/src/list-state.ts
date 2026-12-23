@@ -23,6 +23,7 @@ export type ListState =
       readonly known: ReadonlyArray<Item>;
       readonly items: ReadonlyArray<Item>;
       readonly still: ReadonlyArray<number>;
+      readonly shelved: ReadonlyArray<number>;
       readonly counts: FilterCounts;
       readonly loadedAt: number;
       readonly filters: ListQuery;
@@ -48,14 +49,18 @@ export function answeredFilters(list: Readonly<ListState>, asked: Readonly<ListQ
   return list.status === "ready" ? list.filters : asked;
 }
 
-export function drawnRows({
-  items,
-  still,
-  filters,
-}: Readonly<Pick<Ready, "items" | "still" | "filters">>): ReadonlyArray<Item> {
+type Rows = Readonly<Pick<Ready, "items" | "still" | "shelved" | "filters">>;
+
+export function fittingRows({ items, still, filters }: Rows): ReadonlyArray<Item> {
   return filters.view === "all"
     ? items
     : items.filter((item) => still.includes(item.id) || fitsView(filters.view, item));
+}
+
+export function drawnRows(list: Rows): ReadonlyArray<Item> {
+  const rows = fittingRows(list);
+
+  return list.shelved.length === 0 ? rows : rows.filter(({ id }) => !list.shelved.includes(id));
 }
 
 export function standingStill(list: Readonly<ListState>, id: number): ListState {
@@ -81,7 +86,7 @@ export function joinsUnloaded(
 }
 
 export function hasRows(list: Readonly<ListState>): boolean {
-  return list.status !== "ready" || !isEmptyResult(drawnRows(list).length, list.next);
+  return list.status !== "ready" || !isEmptyResult(fittingRows(list).length, list.next);
 }
 
 export function knownRow({ known }: Readonly<ListState>, id: number): Item | undefined {

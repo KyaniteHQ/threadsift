@@ -16,7 +16,6 @@ import {
   setUp,
   settingsActions,
   signInRefusals,
-  todayActions,
 } from "./page-flows.ts";
 import { button, choose as chooseRadio, loaded } from "./presses.ts";
 import type { Screen, SessionState, Steps } from "./presses.ts";
@@ -108,7 +107,6 @@ const loads = (item: ItemPath): ReadonlyArray<Screen> => [
       await page.locator('.app[data-images="off"] .items article.it').first().waitFor();
     },
   },
-  screen("signed-in", "/today", "Today page"),
   screen("signed-in", item("four-bay"), "Reader, Reddit thread"),
   screen("signed-in", item("ups"), "Reader, article with a picture"),
   screen("signed-in", item("local-first"), "Reader, X post"),
@@ -156,7 +154,6 @@ const flows = (item: ItemPath): ReadonlyArray<Screen> => [
   screen("signed-in", "/import", "Import run", importRun),
   screen("signed-in", "/highlights", "Highlights page actions", highlightsActions),
   screen("signed-in", "/bot-setup", "Bot setup actions", botSetupActions),
-  screen("signed-in", "/today", "Today page actions", todayActions),
   screen("signed-in", "/", "page to page", pageToPage),
   screen("signed-out", "/", "sign-in refusals", signInRefusals),
 ];

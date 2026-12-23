@@ -77,7 +77,7 @@ export async function checkReadingProgress(
   try {
     await context.addCookies(await page.context().cookies());
     const other = await context.newPage();
-    await other.goto("/");
+    await other.goto("/?view=all");
     await expectLine(rowOf(other, ids.opened), percent);
     await expectNoLine(rowOf(other, ids.unopened));
   } finally {

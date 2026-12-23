@@ -21,7 +21,6 @@ export const BOT_SETUP_PATH = "/bot-setup";
 export const INDEX_PATH = "/topics";
 export const LOG_PATH = "/log";
 export const PROPOSALS_PATH = "/proposals";
-export const TODAY_PATH = "/today";
 export const RESET_PATH = "/reset";
 
 export const SETTING_IDS = [
@@ -50,7 +49,6 @@ const PLAIN_PATHS = [
   IMPORT_PATH,
   BOT_SETUP_PATH,
   RESET_PATH,
-  TODAY_PATH,
 ] as const;
 
 export type PagePath =

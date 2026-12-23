@@ -2,6 +2,7 @@ import type { ZodType } from "zod";
 
 import { DATABASE_HEADER } from "../../src/core/contract/access-contract.ts";
 import { within } from "../../src/core/contract/deadline.ts";
+import { showOtherVersion } from "./version-message.ts";
 
 let unauthorized: (() => void) | null = null;
 
@@ -138,7 +139,12 @@ export async function parsedBody<Parsed>(
   response: Response,
   schema: ZodType<Parsed>,
 ): Promise<Parsed> {
-  return schema.parse(await response.json());
+  const body = schema.safeParse(await response.json());
+
+  if (body.success) return body.data;
+
+  showOtherVersion();
+  throw body.error;
 }
 
 export async function parsedFrom<Parsed>(

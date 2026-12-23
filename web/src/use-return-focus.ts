@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { RefObject } from "react";
 
+import { focusItemLink } from "./item-focus.ts";
 import type { Attention } from "./ItemRow.tsx";
 import { drawnRows } from "./list-state.ts";
 import type { ListState } from "./list-state.ts";
@@ -37,14 +38,17 @@ export function useReturnFocus({
     heirRef.current = null;
 
     const rows = list.status === "ready" ? drawnRows(list) : [];
-    const row = [deleted?.id, left.id, left.start]
-      .map((id) => rows.find((item) => item.id === id))
-      .find((item) => item !== undefined);
 
-    if (row !== undefined) {
-      attend({ id: row.id, focus: true });
+    for (const id of [deleted?.id ?? null, left.id, left.start]) {
+      if (id === null) continue;
 
-      return;
+      if (rows.some((item) => item.id === id)) {
+        attend({ id, focus: true });
+
+        return;
+      }
+
+      if (focusItemLink(pane, id)) return;
     }
 
     const field = deleted !== null && rows.length === 0 ? PASTE_FIELD : null;

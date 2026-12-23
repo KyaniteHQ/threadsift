@@ -40,3 +40,17 @@ export function usePolling<Result>(
     };
   }, [active, intervalMs]);
 }
+
+export function useVisibleAgain(reread: () => void): void {
+  useEffect(() => {
+    const visible = (): void => {
+      if (!document.hidden) reread();
+    };
+
+    document.addEventListener("visibilitychange", visible);
+
+    return () => {
+      document.removeEventListener("visibilitychange", visible);
+    };
+  }, [reread]);
+}

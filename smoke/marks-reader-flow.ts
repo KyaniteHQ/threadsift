@@ -11,7 +11,7 @@ import { expectLine, readerSlot, storedProgress } from "./reading-progress-flow.
 import { itemStatus, markedElsewhere, savedItem } from "./saved-item.ts";
 import { atViewport, menuEntry } from "./screen-checks.ts";
 
-const markedPage = (slug: string, title: string, paragraphs: number) => ({
+export const markedPage = (slug: string, title: string, paragraphs: number) => ({
   url: `https://marks.invalid/${slug}`,
   page: {
     markdown: Array.from(
@@ -24,7 +24,7 @@ const markedPage = (slug: string, title: string, paragraphs: number) => ({
 
 const FITTING = markedPage("fitting", "Fits on one screen", 10);
 
-const READ_THROUGH = markedPage("read-through", "Midway through a page", 60);
+export const READ_THROUGH = markedPage("read-through", "Midway through a page", 60);
 
 const READ_THROUGH_ALONE = "/?view=all&q=midway";
 
@@ -45,7 +45,7 @@ async function stored(page: Page, id: number) {
 
 const UNREAD = { readToEnd: false, readingProgress: null };
 
-async function scrolledTo(page: Page, percent: number): Promise<void> {
+export async function scrolledTo(page: Page, percent: number): Promise<void> {
   const slot = readerSlot(page);
   const [from, target] = await slot.evaluate(
     (element, part) => [

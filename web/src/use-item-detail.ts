@@ -9,7 +9,7 @@ import { useLoadedDatabase } from "./database-context.ts";
 import { takeEarlyDetail } from "./item-detail-early.ts";
 import { useLibraryStore } from "./library-store.ts";
 import { useLatest } from "./use-latest.ts";
-import { usePolling } from "./use-polling.ts";
+import { usePolling, useVisibleAgain } from "./use-polling.ts";
 import { useReadRevision } from "./use-read-revision.ts";
 import type { ReaderControls } from "./use-reader-controls.ts";
 
@@ -132,20 +132,6 @@ function useListDrop(id: number, listed: boolean | null, reread: () => void): vo
       if (was.listed === true && !listed) reread();
     }
   }, [id, listed, reread]);
-}
-
-function useVisibleAgain(reread: () => void): void {
-  useEffect(() => {
-    const visible = (): void => {
-      if (!document.hidden) reread();
-    };
-
-    document.addEventListener("visibilitychange", visible);
-
-    return () => {
-      document.removeEventListener("visibilitychange", visible);
-    };
-  }, [reread]);
 }
 
 function useRelatedPick(

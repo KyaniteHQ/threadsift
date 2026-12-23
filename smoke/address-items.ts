@@ -97,7 +97,7 @@ export const LAST_TITLE = "Address page last";
 
 export const savedLast = (page: Page): Promise<number> => savedItem(page.request, linkTo("last"));
 
-export const LIBRARY = /:\d+\/$/u;
+export const LIBRARY = /:\d+\/(?:\?view=all)?$/u;
 
 export const backControl = (page: Page) => page.locator(".rd-back");
 
