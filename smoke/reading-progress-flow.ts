@@ -3,7 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 import { z } from "zod";
 
 import { READING_PROGRESS_MAX } from "../src/core/contract/reading-progress.ts";
-import { itemDetail, itemStatus, runOnDatabase, savedItem } from "./saved-item.ts";
+import { itemDetail, itemStatus, markedItem, runOnDatabase, savedItem } from "./saved-item.ts";
 
 export const NEVER_OPENED = {
   url: "https://reader-never-opened.invalid/guides/untouched",
@@ -109,9 +109,9 @@ function watchedWrites(page: Page): () => ReadonlyArray<string> {
 
 async function holdOtherValue(page: Page, id: number, percent: number): Promise<void> {
   const { database } = SessionSchema.parse(await (await page.request.get("/api/session")).json());
-  const { highlights } = await itemDetail(page.request, id);
+  const { highlights, revision: itemRevision } = await itemDetail(page.request, id);
   const held = await page.request.put(`/api/items/${String(id)}/reading-progress`, {
-    data: { percent, database, revision: highlights.revisions.post },
+    data: { percent, database, revision: highlights.revisions.post, itemRevision },
     headers: { origin: new URL(page.url()).origin },
   });
 
@@ -194,6 +194,33 @@ export async function checkCloseRightAfterScrolling(
   await expect.poll(() => storedProgress(page, id)).toBe(75);
 }
 
+async function checkMarks(page: Page, id: number): Promise<void> {
+  const { revision } = await itemStatus(page.request, id);
+  const mark = async (read: boolean, itemRevision: number) =>
+    (await markedItem(page.request, id, { read, itemRevision })).status();
+  const stored = async () => {
+    const { readToEnd, readingProgress } = await itemStatus(page.request, id);
+
+    return { readToEnd, readingProgress };
+  };
+
+  await page.goto("/");
+  await expectLine(rowOf(page, id), READING_PROGRESS_MAX);
+  expect(await mark(false, revision), "a mark as unread").toBe(200);
+  expect(await stored(), "the Item marked as unread").toEqual({
+    readToEnd: false,
+    readingProgress: null,
+  });
+  await page.reload();
+  await expectNoLine(rowOf(page, id));
+  expect(await mark(true, revision), "a mark made before the last one").toBe(409);
+  expect(await mark(true, revision + 1), "a mark as read").toBe(200);
+  expect(await stored(), "the Item marked as read").toEqual({
+    readToEnd: true,
+    readingProgress: null,
+  });
+}
+
 export async function checkMissingBodyNotRead(page: Page): Promise<void> {
   const viewport = page.viewportSize();
 
@@ -225,6 +252,7 @@ export async function checkMissingBodyNotRead(page: Page): Promise<void> {
       await storedProgress(page, lost),
       "the Item whose stored text file is missing",
     ).toBeNull();
+    await checkMarks(page, short);
   } finally {
     await page.setViewportSize(viewport);
   }

@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { ITEM_CHANGED_CODE, NO_ITEM_CODE } from "./access-contract.ts";
 import { FilterCountsSchema } from "./filter-counts-contract.ts";
 import { ItemDetailSchema } from "./item-detail-wire.ts";
 import { ItemSchema } from "./item-wire.ts";
@@ -11,6 +12,13 @@ export const SavedItemResponseSchema = z.object({
 });
 
 export const ItemResponseSchema = z.object({ item: ItemSchema });
+
+export const NoItemSchema = z.object({ error: z.string(), code: z.literal(NO_ITEM_CODE) });
+
+export const ItemChangedSchema = ItemResponseSchema.extend({
+  error: z.string(),
+  code: z.literal(ITEM_CHANGED_CODE),
+});
 
 export const ItemDetailResponseSchema = z.object({ item: ItemDetailSchema });
 

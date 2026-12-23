@@ -2,6 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
+import { HOLDS_CONTENT } from "../../../core/kernel/holds-content.ts";
 import { withoutImageAttempts } from "../../../core/kernel/markdown-images.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { githubRepos, items } from "../../../core/kernel/schema.ts";
@@ -15,7 +16,9 @@ export type Fresh = Readonly<{
   description: string | null;
 }>;
 
-export type Compared = Readonly<{ at: null } | { at: number; same: boolean; digestKept: boolean }>;
+export type Compared = Readonly<
+  { at: null } | { at: number; held: boolean; same: boolean; digestKept: boolean }
+>;
 
 export const NOT_STORED: Compared = { at: null };
 
@@ -23,6 +26,7 @@ async function currentItem(db: Database, itemId: number) {
   const [item] = await db
     .select({
       generation: items.generation,
+      held: sql<boolean>`${HOLDS_CONTENT}`.mapWith(Boolean),
       postText: items.postText,
       ...POST_TEXT_FILE,
       description: githubRepos.description,
@@ -56,6 +60,7 @@ export async function compared(
 
   return {
     at: item.generation,
+    held: item.held,
     same: item.generation > 0 && sameText && sameThread && item.description === fresh.description,
     digestKept: sameText && digestAt === item.generation,
   };

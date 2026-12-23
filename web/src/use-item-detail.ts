@@ -63,6 +63,17 @@ function settled(was: Answer | null, id: number, state: Answer["state"]): Answer
     : { id, state };
 }
 
+function changed(
+  was: Answer | null,
+  change: (detail: ItemDetail) => Readonly<{ revision: number; highlights?: HighlightsView }>,
+): Answer | null {
+  if (was?.state.status !== "ready") return was;
+
+  const { detail } = was.state;
+
+  return { id: was.id, state: { ...was.state, detail: { ...detail, ...change(detail) } } };
+}
+
 function useActions(
   setAnswer: Dispatch<SetStateAction<Answer | null>>,
   setAttempt: Dispatch<SetStateAction<number>>,
@@ -90,16 +101,12 @@ function useActions(
   const editHighlights = useCallback(
     (edit: (view: HighlightsView) => HighlightsView, itemRevision: number | null) => {
       refreshAfterEdit(itemRevision);
-      setAnswer((was) => {
-        if (was === null || was.state.status !== "ready") return was;
-
-        const { detail } = was.state;
-
-        return {
-          id: was.id,
-          state: { ...was.state, detail: { ...detail, highlights: edit(detail.highlights) } },
-        };
-      });
+      setAnswer((was) =>
+        changed(was, (detail) => ({
+          highlights: edit(detail.highlights),
+          revision: itemRevision ?? detail.revision,
+        })),
+      );
     },
     [setAnswer, refreshAfterEdit],
   );
@@ -241,9 +248,10 @@ export function useItemDetail(
   const noteSaved = useCallback(
     (itemRevision: number) => {
       adopt(itemRevision);
+      setAnswer((was) => (was?.id === id ? changed(was, () => ({ revision: itemRevision })) : was));
       reloadSearch();
     },
-    [adopt, reloadSearch],
+    [id, adopt, reloadSearch],
   );
 
   const request = useMemo(() => ({ id, refresh, attempt }), [id, refresh, attempt]);

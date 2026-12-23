@@ -16,6 +16,7 @@ import { registerHighlightRoutes } from "../features/item/http/highlight-routes.
 import { registerItemDetailRoute } from "../features/item/http/item-detail-route.ts";
 import { registerItemRoutes } from "../features/item/http/item-routes.ts";
 import { registerNoteRoutes } from "../features/item/http/note-routes.ts";
+import { registerReadMarkRoute } from "../features/item/http/read-mark-route.ts";
 import { registerReadingProgressRoute } from "../features/item/http/reading-progress-route.ts";
 import { registerTodayRoute } from "../features/item/http/today-route.ts";
 import { registerFileRoutes } from "../features/media/http/file-routes.ts";
@@ -47,6 +48,7 @@ export function registerRoutes(
     registerSaveRoute,
     registerItemRoutes,
     registerReadingProgressRoute,
+    registerReadMarkRoute,
     registerTodayRoute,
     registerItemDetailRoute,
     registerHighlightRoutes,

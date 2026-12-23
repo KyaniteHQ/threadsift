@@ -1,16 +1,29 @@
-import { and, asc, count, desc, eq, gte, isNull, lt, ne, notExists, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gte,
+  isNull,
+  lt,
+  ne,
+  not,
+  notExists,
+  or,
+  sql,
+} from "drizzle-orm";
 
 import { formatCursor } from "../../../core/contract/item-cursor.ts";
 import type { SavedPosition } from "../../../core/contract/item-cursor.ts";
 import { PAGE_SIZE, pageTail } from "../../../core/contract/paging.ts";
-import { READING_PROGRESS_MAX } from "../../../core/contract/reading-progress.ts";
 import { DAY_MS, startOfUtcDay } from "../../../core/contract/time-units.ts";
 import type { TodayItem } from "../../../core/contract/today-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { HOLDS_CONTENT } from "../../../core/kernel/holds-content.ts";
 import { itemTitle } from "../../../core/kernel/item-title.ts";
 import { heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
-import { databaseIdentity, digests, items } from "../../../core/kernel/schema.ts";
+import { IS_READ, databaseIdentity, digests, items } from "../../../core/kernel/schema.ts";
 
 export interface TodayRead {
   readonly items: ReadonlyArray<TodayItem>;
@@ -62,12 +75,7 @@ function savedPage(db: Database, day: number, cursor: Readonly<SavedPosition> | 
 }
 
 function olderOnes(day: number) {
-  return and(
-    lt(items.savedAt, day),
-    HOLDS_CONTENT,
-    eq(items.readToEnd, false),
-    or(isNull(items.readingProgress), ne(items.readingProgress, READING_PROGRESS_MAX)),
-  );
+  return and(lt(items.savedAt, day), HOLDS_CONTENT, not(IS_READ));
 }
 
 function neverShown(db: Database, day: number) {

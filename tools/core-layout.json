@@ -92,6 +92,7 @@
       "item-note.ts",
       "item-rows.ts",
       "item-selection.ts",
+      "item-revision-read.ts",
       "item-text-replaced.ts",
       "plan-source.ts",
       "search-index.ts",

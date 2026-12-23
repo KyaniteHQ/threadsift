@@ -76,7 +76,7 @@ Every other host is reserved (`.test`, `.invalid`), the machine's own, or a refu
 
 - **Literal input**: parsers, result schemas and selection rules, to check limits, ordering and refusals that a request or a live service cannot reliably supply.
 - **Adapters the routes do not reach**: the Node adapters and the Worker's fetch, started on a loopback server, a temporary folder or a migrated database. The repository's own tools run as real child processes on temporary files.
-- **External calls**: a step that would contact Reddit, X or a short-link service is driven through the real database instead.
+- **External calls**: a step that would contact Reddit, X or a short-link service is driven through the real database instead. The test of marks that stop the Daily check needs the whole run, from the answer of X to the next step, so it points the X API address of its Instance at a loopback server (`xAnswering`).
 - **Intermediate states and races**: stage the competing writes on a real database when a request hides their order.
 
 ## Browser smoke

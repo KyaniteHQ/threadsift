@@ -79,7 +79,7 @@ export async function onSignedInPage<Result>(
   await instance.send("PATCH", "/api/settings/look", knownLook(settings));
 
   return rig.inContext(view, async (context) => {
-    await context.route("**/reading-progress", (route) => route.abort());
+    await context.route(/\/api\/items\/\d+\/(?:read|reading-progress)$/u, (route) => route.abort());
     await context.addCookies([cookieOf(instance)]);
     await context.addInitScript(
       ([key, value]) => {

@@ -65,11 +65,16 @@ export const ItemBaseSchema = z.object({
     .int()
     .nonnegative()
     .describe(
-      "Rises with every stored change to what the Item shows: its link, text, thread, images, repository, Digest, Tags, Topic, Related Items, Highlights and Note. A change to the title of an Item among its Related Items raises it too. Reading progress does not raise it.",
+      "Rises with every stored change to what the Item shows: its link, text, thread, images, repository, Digest, Tags, Topic, Related Items, Highlights and Note. A change to the title of an Item among its Related Items raises it too. A mark as read or unread raises it. Reading progress does not.",
     ),
   fetch: z.enum(FETCH_RESULTS).nullable(),
   xNote: z.enum(X_READ_NOTES).nullable(),
   readingProgress: ReadingProgressSchema.nullable(),
+  readToEnd: z
+    .boolean()
+    .describe(
+      "True when the Item is Read: the owner read it to its end or marked it as read. An Item that is not Read and holds a `readingProgress` is Started, and one without is Unread.",
+    ),
   stars: z.number().int().nonnegative().nullable(),
   commentCount: CommentCountSchema.nullable(),
   wait: WaitSchema.nullable(),

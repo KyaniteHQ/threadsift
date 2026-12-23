@@ -10,7 +10,13 @@ import { DIGEST_VIEW_COLUMNS, digestOn } from "../../../core/kernel/digest-store
 import type { DigestRule } from "../../../core/kernel/digest-stored.ts";
 import { STATUS_VIEW_COLUMNS } from "../../../core/kernel/item-status.ts";
 import { itemTitle } from "../../../core/kernel/item-title.ts";
-import { digests, githubRepos, itemRevisions, items } from "../../../core/kernel/schema.ts";
+import {
+  IS_READ,
+  digests,
+  githubRepos,
+  itemRevisions,
+  items,
+} from "../../../core/kernel/schema.ts";
 import { FILLABLE_COLUMNS } from "../../thread/core/thread-view-columns.ts";
 import {
   countQueries,
@@ -42,6 +48,7 @@ const ITEM_FETCHED = {
       "revision",
     ),
   readingProgress: items.readingProgress,
+  readToEnd: IS_READ.mapWith(Boolean).as("is_read"),
   reason: items.reason,
   fetch: items.fetch,
   xNote: items.xNote,
