@@ -101,7 +101,7 @@ Another Item the agent linked to this one, with a one-line reason.
 _Avoid_: Similar item, backlink, recommendation
 
 **Index**:
-The page that lists every Topic with its Item count and overview line.
+The page that lists every Topic with its overview line.
 _Avoid_: Home, dashboard, catalogue
 
 **Log**:

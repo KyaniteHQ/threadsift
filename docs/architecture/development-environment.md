@@ -45,16 +45,20 @@ The names in the made-up library cannot exist on the real sites: X handles longe
 
 The article pictures of the made-up library are generated images with no text and no logos, cropped to 1200 × 630.
 
-No capture saves Reading progress or a mark. The Reader saves it shortly after a scroll, and an Item that fits on one screen saves 100 when the Reader opens it, so either could otherwise put a progress line on that Item's List row in one run and not in the next.
+The seed gives the Items different ages, from today to 75 days, and starts one of them, so the Shelf is full and the list has more than one day. The API has no route that sets a saved date, so the tool writes the ages into the database file.
 
-The screenshots are not part of the gate. After a change to a screen, to the library data or to the look of the frame, run the command and commit the changed images with the change.
+Apart from that one Item, no capture saves Reading progress or a mark. The Reader saves it shortly after a scroll, and an Item that fits on one screen saves 100 when the Reader opens it, so either could otherwise put a progress line on that Item in one run and not in the next.
+
+The same run takes the picture of each Style for the Style tiles in Settings, from the library page in Light, so the tiles show the finished pages.
+
+The screenshots are not part of the gate. After a change to a screen, to the library data or to the look of the frame, run `node tools/readme-images/build.ts`, look at every image, and commit the changed images with the change.
 
 ## Social preview image
 
 - GitHub takes a PNG, JPG or GIF under 1 MB and shows 1280 × 640 best ([Customizing your repository's social media preview](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/customizing-your-repositorys-social-media-preview)).
 - For best display, Meta recommends an `og:image` of at least 1200 × 630, as close to 1.91:1 as possible ([Images in link shares](https://developers.facebook.com/docs/sharing/webmasters/images/)). A 1.91:1 crop of a 1280 × 640 image cuts about 29 px from each side, so keep every text farther than that from the sides.
 
-The image is not part of the gate. After a change to the List row, the icon, the wordmark or the library data, run `node tools/social-preview/build.ts`, look at the image, and commit it with the change. GitHub keeps its own copy and has no API that sets it, so upload the new image under **Social preview** in the repository's settings after the change lands.
+The image is not part of the gate. After a change to the Shelf, the icon, the wordmark or the library data, run `node tools/social-preview/build.ts`, look at the image, and commit it with the change. GitHub keeps its own copy and has no API that sets it, so upload the new image under **Social preview** in the repository's settings after the change lands.
 
 ## UI notes
 
@@ -68,7 +72,7 @@ Start it with `node tools/ui-notes/serve.ts` and stop it with SIGINT or SIGTERM.
 - **The owner key.** The launcher prints the path of a mode 0600 file that holds the key of the new Instance, never the key.
 - **Notes stay in one browser, on their route.** The toolbar keeps its notes in the browser's local storage for each origin, apart for each pathname and hash, and **Copy** copies the notes of the route on screen. `show` takes the first free port from 8900, so when another publication holds 8900 at the next start, the link has another origin and shows none of the earlier notes. The app changes route with `history.pushState`, which fires no `popstate`, so `mountUiNotes` renders the toolbar with Agentation's `useHashLocation` and a `key` that follows the Navigation API's `currententrychange` event, and the toolbar starts again on each committed route. Without the key it keeps showing the first route's notes.
 - **Only this launcher loads the toolbar.** The production build, `devenv up`, the smoke, the README screenshots and the layout-shift sweep never load it.
-- **The toolbar follows the open modal.** The Delete dialog and the panels use `showModal()`, which makes the rest of the page inert, so the toolbar moves into the topmost open modal and back to `document.body` when the last one closes.
+- **The toolbar follows the open modal.** The Look panel uses `showModal()`, which makes the rest of the page inert, so the toolbar moves into the topmost open modal and back to `document.body` when the last one closes.
 - **Keys.** While the toolbar is expanded, Agentation takes the single keys P and L, and once a note exists also C, H, S and X. The app has no keys of its own, so none clash. Observed on 2026-12-11 with the launcher's link in Chromium.
 - **Desktop browsers only.** Agentation supports no touch browser.
 

@@ -14,6 +14,35 @@ This page holds the reasons behind product decisions and the measured or sourced
 - **Export start during a Restore.** The start is refused, not queued until the Restore ends. A paused Restore holds the library until the owner resumes or cancels it, and Cancel empties the restored tables, so a queued Export would zip an empty library. The owner already holds the zip being restored.
 - **Token budget default.** The Daily budget of a new agent token (`DEFAULT_TOKEN_BUDGET`) is the maintainer's choice, not a measured value.
 
+## The look and the reading page
+
+The owner made these choices.
+
+- **Six Styles, each with its own layout.** A Style that only changes faces and colours looks like the others from across the room, so each Style also places the Shelf, the list and the Reader in its own way. The markup is one, and [the CSS of the Style](web-app.md#one-markup-for-six-styles) makes the difference.
+- **Five Look settings.** Style, Theme, Text size, Text width and Card images. Font, Accent, Density, Hyphenation and Justification multiplied into looks that nobody had seen. Six Styles in Light, Dark and Sepia are 18 looks, and `pnpm run check:styles` measures the contrast of each one. No setting changes the faces or the accent of a Style.
+- **Reading is a full page at every width.** One way to read needs one address, one Back and one layout for each Style. A list beside the text or under it takes width and attention from the text.
+- **Delete at once, with Undo.** A question before every delete asks also when the owner is sure. The 8 seconds of Undo pass in the tab, before the Instance hears of the delete. Each request carries a deadline that the database checks in the batch that deletes, so a copy that arrives late deletes nothing. [Delete and Undo](web-app.md#delete-and-undo) and [Deleting an Item](data-model-outline.md#deleting-an-item) hold the hazards.
+- **No keyboard shortcuts.** The keys that a browser and a screen reader give to a control stay. A single letter as a command clashes with typing and with assistive software.
+- **No time estimates.** Every reader has another speed. The Reading progress line shows how far the owner got.
+- **Each fact once.** The Kept strip is the only place that says how many comments the Digest kept. Lists and filters show no counts.
+
+### Tailwind CSS and Base UI
+
+Base UI supplies the behaviour of the Menu, the tooltips and the dialogs: focus, dismissal, placement and the ARIA roles. It brings no look, so the Styles draw it as they draw everything else. Tailwind CSS places the parts of a screen beside their markup and reads its values from the tokens.
+
+Each file of the production build, compressed with `gzipSync` of Node 26 and added up, in kB (1,000 bytes), on 2026-12-23. The base is `40dc1833`, the last commit before the six Styles. The first page is the entry script, the scripts it imports statically and the stylesheet that `index.html` links.
+
+| | Base | Six Styles |
+| --- | ---: | ---: |
+| JavaScript, first page | 187.1 | 248.4 |
+| JavaScript, whole app | 337.5 | 400.1 |
+| CSS, first page | 21.0 | 37.0 |
+| CSS, whole app | 22.1 | 45.3 |
+
+- Builds that leave out one part at a time put Base UI at 51.3 kB of the first page. The Menu alone is 12.9 kB, the Tooltip 3.8 and the Dialog 2.4. The rest is code that any one of the three needs.
+- Tailwind CSS adds 1.9 kB of CSS and no JavaScript.
+- The Menu stays on the first page. Loading it on the first press would save 12.9 kB, and it would need a trigger of its own, a wait, the keyboard opening and a message for a failed load.
+
 ## Design review
 
 Impeccable Reviews is a GitHub App in closed beta, and its hosted pull request reviews do not run without per-PR previews. A sign-in to the Impeccable reviews app on 2026-11-19 answered "Paused for maintenance". So Impeccable runs local-only in this repository, and no Impeccable session is renewed, because only a hosted review would use one. The project config's `"telemetry": false` leaves three account features on: the block Impeccable writes into each agent's user rule file, the Pro engine and the fetch of the account's design preferences. The Claude Code and Codex settings turn each of them off with its own variable.

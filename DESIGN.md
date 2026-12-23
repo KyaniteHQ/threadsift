@@ -152,6 +152,8 @@ Each Style sets every colour in Light, Dark and Sepia. The names below mean the 
 Sepia is the one warm Theme. Every Style draws it on warm paper.
 
 ### Named Rules
+**The Topic Name Rule.** Two Topics can share a colour, so where the colour has to tell Topics apart, the Topic's name stands with it.
+
 **The One Accent Rule.** The accent is the one colour that marks selection, action and state. The tag hues, the Topic colours, the paste card's status tones, the `warn` colour of field errors, time-limit warnings, delete buttons and the failure mark on an Item row, and the Style tiles in the Look panel are the only other colours in the chrome. A full accent fill covers nothing larger than a control, a dot or a bar. A larger selected area takes the soft tint.
 
 ## Typography
@@ -160,7 +162,7 @@ Each Style brings its own faces, sizes, weights and line heights. The names and 
 
 ### Hierarchy
 - **Wordmark** (`--t-brand`): "Threadsift" in the Style's own face, size and weight.
-- **Display** (`--t-display`): the Reader title. It never goes under `--rd-title-min` times Headline, so it stays the largest heading in the Reader in every Style. The title of the Item to continue on the Shelf (`--t-lead`) is as large.
+- **Display** (`--t-display`): the Reader title. Each Style sets it larger than its Headline, so it stays the largest heading in the Reader. The title of the Item to continue on the Shelf (`--t-lead`) is as large.
 - **Page heading** (`--t-page`, and `--t-topic-title` on a Topic page): the one heading at the top of a page, in the display face. The names on the Index take `--t-index`.
 - **Title** (`--t-title`): Item titles in rows, at `--lh-title`.
 - **Body** (`--t-read`): post and comment text in the reading column, up to the measure that the Text width setting gives. At Medium the measure holds about 74 characters, at Narrow 62 and at Wide 86.
@@ -228,7 +230,7 @@ The accent button is for a main action, such as Continue reading on the Shelf, t
 ### Inputs / Fields
 - **Help:** help stands in a tooltip behind an info button beside the label or the heading it explains, and a press opens it too, because touch has no hover. The text is also the description of the field or button for a screen reader. A cost, a limit, a state that a person must know before a press, or the only way to get the value of a field stays in sight.
 - **Required:** in a form that mixes required and optional fields, a required field's label ends with `*` and one line above the fields says what it means. A form whose fields are all required, or that has one field, keeps plain labels. A form with a field that is optional in only some of its states, such as the AI section's Effort and optional API key, keeps the marks in every state, so no field moves when the state changes.
-- **Message line:** in Settings and in the Grok Bot step of Bot setup, a field that shows validation feedback keeps one line under it for its error or required line, so the buttons below stay where they are when that message appears or clears. The Scopes of Create token and the Model list keep the same line for their errors. A message that wraps takes more lines. A status under the field takes that place, so the field keeps no line while it shows one: the API key's notice that it was cleared, and the Model box's loading and stopped boxes. The Effort list, which shows no error, keeps no line, and neither does the model search field, which has a count line.
+- **Message line:** in Settings and in the Grok Bot step of Bot setup, a field that shows validation feedback keeps one line under it for its error or required line, so the buttons below stay where they are when that message appears or clears. The Scopes of Create token and the Model list keep the same line for their errors. A message that wraps takes more lines. A status under the field takes that place, so the field keeps no line while it shows one: the API key's notice that it was cleared, and the Model box's loading and stopped boxes. The Effort list keeps the line too, although it shows no error, because it takes the place of a field that has one. The model search field keeps none, because it has a count line.
 - **Choice list:** a long list of choices such as the models of a Provider is a `radiogroup` of native radio inputs. A name wraps and is never cut. The chosen row is the one whose radio input is set. A long list has a filter field above it, and a line under the filter holds the count of matches.
 - **Invalid:** once a person has used a field and the browser holds its value invalid, the field's edge thickens with a 1px ring in the control line colour. An empty required field also gets a line in the `warn` tone that says it is required, and a screen reader hears that line with the field's label when the field is left empty. The edge never turns `warn`.
 
@@ -244,7 +246,7 @@ The accent button is for a main action, such as Continue reading on the Shelf, t
 - **Setting:** one heading, then fields with their name above them, with no box round a group. One button per form is filled and the rest are words with an underline. Help sits in a tooltip beside the name it explains. A fact that needs the owner is a line of text in the form, in the warning colour.
 - **Command:** a copyable command is a code box that wraps and never scrolls sideways.
 - **Message:** a card in the text colour, or in the accent colour in Ink and Field, at the bottom of the window, above the page links of a phone and above every page and panel, with one sentence, at most one action and a Close button. It covers no more than it needs and moves nothing. Escape closes it while the focus is inside. The message about a deleted Item holds Undo and no Close button while the Item can still come back, and Escape in it is Undo.
-- **Page head:** a page's heading takes focus when the page opens. A page that could not load, an Item or Topic that is not there and an Instance that does not answer each show one heading and one action in place of the page.
+- **Page head:** a page's heading takes focus when the page opens, and draws no focus ring, as the Reader's title. A page that could not load, an Item or Topic that is not there and an Instance that does not answer each show one heading and one action in place of the page.
 - **Reader bar:** one row that sticks to the top of the Reader, the same at every width: the back control with the name of the page it leads to, Previous and Next, Look settings, the logo of the Source as the link to the original, and More. More holds the mark as read or unread, Delete, and Comments while no Contents lists them. Previous or Next is absent when no Item is left in that direction. A control without a word shows its name in a tooltip on hover or keyboard focus. Escape hides it until the pointer or focus enters the control again. The line along the bar's lower edge fills with the Reading progress.
 
 ### Library (signature)
@@ -343,7 +345,7 @@ Opening an Item grows its row into the Reader over `--dur-move` with `--ease-mov
 ## Do's and Don'ts
 
 ### Do:
-- **Do** take every value from a token in `design/system/tokens.css` or in the [file of a Style](DESIGN.md#styles). The only literals are the [literal values](DESIGN.md#literal-values).
+- **Do** take every colour, face, text size and corner from a token in `design/system/tokens.css` or in the [file of a Style](DESIGN.md#styles). The only literals are the [literal values](DESIGN.md#literal-values).
 - **Do** add a new Look option as a `data-*` rule on the app root that lists only the tokens it changes, add the option id to `LOOK_SETTINGS` in `src/core/contract/look-contract.ts`, and add its label to the settings table in `design/system/settings-table.ts`.
 - **Do** keep every text and background pair at 4.5:1 or more, and every mark, icon and border a person needs to see a control or its state at 3:1 or more, in every theme with every Style.
 - **Do** draw the edge in the control line colour (`--ctl-line`) when the edge is what shows the control, such as a field. `pnpm run check:styles` holds it to 3:1 or more. The hairline colours (`--line`, `--line-2`) are fainter in most Styles, so they only separate regions or edge a control that shows visible text.
@@ -359,19 +361,14 @@ Opening an Item grows its row into the Reader over `--dur-move` with `--ease-mov
 
 ### Literal values
 
-These literal values stay in the component styles, on purpose:
+These values stay as literals in the component styles, on purpose. A value that two screens must share is a token.
 
-- The 1px rings (a box-shadow) of a focused, invalid, pressed or disabled control, and the 2px focus ring, its offset, the 2px edge of a row's dot and its 4px hover ring, the 2px line under the current View, the progress line, the line at the start of the Menu's current entry, and the segmented controls' inset.
-- In `web/src/library.css`, `web/src/paste.css`, `web/src/library-layouts.css` and the file of each Style, such as `web/src/library-marker.css`: the sizes of the pictures and covers, the column tracks and gaps of each Style, and the steps from Body to the sizes of a card. A Style's layout is the only place that reads them.
-- The 2px inner ring of the chosen Style tile of the Look panel and its 3px double border under forced colours, the 3px outline of the chosen Style picture in Settings and its offset, the 1.15 step from Meta to the "Aa" of the Look button, and the 24rem panel width under which the Look panel stacks each label above its control.
-- Font weights (400 to 750), SVG stroke widths (1.8, and 1.4 on the large empty-state icons), opacity and brightness steps (0.45, 0.9).
-- Geometry: 100%, 50%, -50%, rotations, grid line numbers, the 85% height of a phone panel sheet and the fade-out stops of folded text.
-- Text-relative sizes in em: the Markdown rhythm in post text (0.2em to 1.8em), list indents (1.2em, 1.3em), the position text's width (4.6em), the settings label column (6em), the empty-state width (34em), the 14em flex basis of a text block that wraps under its neighbour (the footnote of the Look panel, and in rem a token row's name).
-- 1lh, the height of one line of text: a ghost row's line, the margin that centres the dot on the first line beside it, the padding that centres the revealed token in a field-high box, the margin that centres a tag's dot on the first line of its name.
-- 100vw in the maximum width of the Look panel and the Menu.
-- The 2px underline offset of links and text buttons, and the 1px side padding of a highlighted match.
-- Percentage widths of loading placeholders: 60% for the second line of a skeleton, 40% and 70% for a ghost row's lines, and the 30% accent part of the line under a Summary that is being written.
-- The 1px box that visually hides text kept for screen readers.
+- **Layout.** The column tracks, gaps, picture and cover sizes of a Style or a page, and the steps between the text sizes of one card. Only the layout that sets them reads them.
+- **Edges.** The width and the offset of focus rings and outlines, the 1px ring of a focused, invalid, pressed or disabled control, the lines under a current link, and the offset of an underline.
+- **Sizes that follow the text.** The `em` and `lh` values that keep a mark, an indent or a margin in step with the text beside it, such as the space between the blocks of a post.
+- **Shares.** Percentages of the box around a part, such as the lines of a loading placeholder, the height of a phone panel and the fade at the end of folded text.
+- **Strengths.** SVG stroke widths, opacity, brightness, and the share of each colour in a `color-mix()`. The two mixes in the panels of Reading room take black and its own dark ink, so that a control on a Topic colour keeps its contrast.
+- **Hidden text.** The 1px box that hides text kept for screen readers.
 
 ## Brand Brief
 
