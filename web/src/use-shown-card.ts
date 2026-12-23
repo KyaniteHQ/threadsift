@@ -3,13 +3,15 @@ import { useCallback, useEffect, useState } from "react";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import type { ShareArrival } from "../../src/core/contract/share-address.ts";
 import { useRoute } from "./navigate-context.ts";
-import type { Shown } from "./paste-card.ts";
+import type { Shown } from "./shown.ts";
 
 function prefilledCard({
   value: url,
   notice: key,
 }: Extract<ShareArrival, { readonly kind: "prefill" }>): Shown | null {
-  return key === null ? null : { kind: "notice", key, retry: null, url, seq: 0 };
+  return key === null
+    ? null
+    : { kind: "notice", key, origin: "field", target: { kind: "paste", url }, url, seq: 0 };
 }
 
 function savedCard({ id: itemId, originalUrl: url }: Readonly<Item>): Shown {

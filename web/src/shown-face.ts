@@ -1,7 +1,8 @@
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import type { Hidden } from "./deletions.ts";
 import { faceOf } from "./paste-card.ts";
-import type { Face, Shown } from "./paste-card.ts";
+import type { Face } from "./paste-card.ts";
+import type { Shown } from "./shown.ts";
 
 const WITHOUT_OPEN = {
   open: "dismiss",
