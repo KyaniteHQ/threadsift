@@ -232,6 +232,14 @@ a.fl-link {
   gap: var(--s3);
   color: var(--band-muted);
 }
+[data-style="gallery"] .pg-head[data-topic] > .it-pic {
+  flex: 0 1 auto;
+  aspect-ratio: 1200 / 630;
+  min-height: 180px;
+  max-height: calc(var(--vh) * 0.42);
+  margin-block-start: 18px;
+  box-shadow: var(--pic-shadow);
+}
 [data-style="gallery"] .ti-list {
   gap: 20px;
 }

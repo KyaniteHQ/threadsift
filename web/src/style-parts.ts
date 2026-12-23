@@ -7,13 +7,15 @@ interface StyleParts {
   readonly newFirst: boolean;
   readonly peek: boolean;
   readonly indexPictures: boolean;
+  readonly topicWall: boolean;
 }
 
 export function stylePartsOf({
   settings: { style, images },
+  narrow,
   single,
   wide,
-}: Pick<Look, "settings" | "single" | "wide">): StyleParts {
+}: Pick<Look, "settings" | "narrow" | "single" | "wide">): StyleParts {
   return {
     topicCovers: style === "reading-room",
     filterDialog: wide || style === "gallery",
@@ -21,5 +23,6 @@ export function stylePartsOf({
     newFirst: style === "ink" && !single,
     peek: style === "gallery" && !single,
     indexPictures: images === "on" && style !== "reading-room",
+    topicWall: style === "gallery" && !narrow,
   };
 }
