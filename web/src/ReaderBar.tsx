@@ -4,6 +4,8 @@ import type { RefObject } from "react";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import type { BarMode, BarSteps } from "./bar-fit.ts";
 import { Icon } from "./Icon.tsx";
+import { useRoute } from "./navigate-context.ts";
+import { pageNameAt } from "./pages.ts";
 import { leaveOf } from "./reader-text.ts";
 import { ReaderActions } from "./ReaderActions.tsx";
 import { followProgress } from "./reading-progress.ts";
@@ -44,6 +46,7 @@ function fitSignature(
   mode: BarMode,
   settingsKey: string,
   { beside, contentsShown, commentsListed }: Readonly<SideForm>,
+  leave: string,
 ): string {
   const { id, commentCount } = item;
 
@@ -56,6 +59,7 @@ function fitSignature(
     beside,
     contentsShown,
     commentsListed,
+    leave,
   ].join("|");
 }
 
@@ -83,9 +87,14 @@ export function ReaderBar({
 }>) {
   const { mode, settingsKey, close } = controls;
   const bar = useRef<HTMLDivElement>(null);
-  const leave = leaveOf(mode === "sheet", look.settings.layout === "grid");
+  const { back } = useRoute();
+  const leave = leaveOf(
+    mode === "sheet",
+    look.settings.layout === "grid",
+    back === null ? null : pageNameAt(back),
+  );
 
-  useBarFit(bar, STEPS[mode], fitSignature(item, mode, settingsKey, side));
+  useBarFit(bar, STEPS[mode], fitSignature(item, mode, settingsKey, side, leave.long));
   useProgress(bar);
 
   return (

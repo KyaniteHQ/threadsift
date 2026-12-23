@@ -3,30 +3,24 @@ import { useEffect, useRef } from "react";
 import { itemPath } from "../../src/core/contract/item-path.ts";
 import type { Attention } from "./ItemRow.tsx";
 import type { ListState } from "./list-state.ts";
-import { currentPath } from "./routing.ts";
 import type { Route } from "./routing.ts";
 
 export function useAutoOpen({
   list,
-  path,
-  openId,
-  replace,
+  route: { arrival, openId, visit, now, replace },
   wide,
   attend,
 }: Readonly<{
   list: ListState;
-  path: Route["path"];
-  openId: Route["openId"];
-  replace: Route["replace"];
+  route: Route;
   wide: boolean;
   attend: (attention: Attention) => void;
 }>): void {
   const settled = useRef(false);
+  const shareWaits = wide && arrival !== null;
 
   useEffect(() => {
-    if (settled.current || list.status !== "ready") return;
-
-    if (currentPath() !== path) return;
+    if (settled.current || shareWaits || list.status !== "ready" || now().visit !== visit) return;
 
     settled.current = true;
 
@@ -35,6 +29,6 @@ export function useAutoOpen({
     if (!wide || openId !== null || first === undefined) return;
 
     attend({ id: first.id, focus: false });
-    replace(itemPath(first.id));
-  }, [attend, list, openId, path, replace, wide]);
+    replace(itemPath(first.id), visit);
+  }, [attend, list, now, openId, replace, shareWaits, visit, wide]);
 }

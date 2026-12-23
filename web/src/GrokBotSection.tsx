@@ -1,10 +1,10 @@
 import type { GrokBotView } from "../../src/core/contract/grok-bot-contract.ts";
 import { SECRET_INPUT_MAX } from "../../src/core/contract/secret-input.ts";
+import { BOT_SETUP_PATH } from "./address.ts";
 import { FormField, isMixed, RequiredLegend } from "./FormField.tsx";
 import { GROK_BOT_TEXT, KEY_STATES } from "./grok-bot-text.ts";
 import { InternalLink } from "./InternalLink.tsx";
 import type { SectionSpec } from "./LoadedSection.tsx";
-import { BOT_SETUP_PATH } from "./routing.ts";
 import { SettingsActions, SettingsForm, SettingsResult } from "./SettingsForm.tsx";
 import type { FieldState } from "./use-form.ts";
 import { useGrokBotForm, GROK_BOT_STATE_ID } from "./use-grok-bot-form.ts";

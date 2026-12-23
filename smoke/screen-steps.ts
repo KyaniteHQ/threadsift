@@ -9,6 +9,8 @@ import { settingsSteps } from "./settings-steps.ts";
 import { checkInitialLook } from "./stored-look.ts";
 import { styleChoices } from "./style-choices.ts";
 
+export { addressFlow } from "./address-flow.ts";
+
 export async function screenSteps(page: Page, browser: Browser): Promise<void> {
   await test.step("load legacy Look settings, change them by keyboard and reset their defaults", () =>
     styleChoices(page, browser));

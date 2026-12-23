@@ -1,0 +1,187 @@
+import { SEARCH_MAX, SOURCES } from "../../src/core/contract/item-contract.ts";
+import { itemIdOf, itemPath } from "../../src/core/contract/item-path.ts";
+import {
+  ConnectNoticeSchema,
+  NOTICE_PARAMETER,
+  returnAddress as connectAddress,
+} from "../../src/core/contract/openrouter-contract.ts";
+import type { ConnectNotice } from "../../src/core/contract/openrouter-contract.ts";
+import { arrivalOf, shareAddress } from "../../src/core/contract/share-address.ts";
+import type { ShareArrival } from "../../src/core/contract/share-address.ts";
+import { topicKeyOf, topicPath } from "../../src/core/contract/topic-path.ts";
+import { placeIn, placePath } from "./place.ts";
+import type { Place } from "./place.ts";
+
+export const LIBRARY_PATH = "/";
+export const SETTINGS_PATH = "/settings";
+export const TOKENS_ID = "tokens";
+export const BACKUP_ID = "backup";
+export const OBSIDIAN_ID = "obsidian";
+export const AI_SETTINGS_PATH = `${SETTINGS_PATH}#ai`;
+export const TOKENS_SETTINGS_PATH = `${SETTINGS_PATH}#${TOKENS_ID}`;
+export const BACKUP_SETTINGS_PATH = `${SETTINGS_PATH}#${BACKUP_ID}`;
+export const HIGHLIGHTS_PATH = "/highlights";
+export const IMPORT_PATH = "/import";
+export const BOT_SETUP_PATH = "/bot-setup";
+export const INDEX_PATH = "/topics";
+export const LOG_PATH = "/log";
+export const PROPOSALS_PATH = "/proposals";
+export const TODAY_PATH = "/today";
+export const RESET_PATH = "/reset";
+
+const OBSIDIAN_ALIAS = `${SETTINGS_PATH}/${OBSIDIAN_ID}`;
+
+const PLAIN_PATHS = [
+  INDEX_PATH,
+  LOG_PATH,
+  PROPOSALS_PATH,
+  IMPORT_PATH,
+  BOT_SETUP_PATH,
+  RESET_PATH,
+  TODAY_PATH,
+] as const;
+
+export type PagePath =
+  | (typeof PLAIN_PATHS)[number]
+  | typeof LIBRARY_PATH
+  | typeof HIGHLIGHTS_PATH
+  | typeof SETTINGS_PATH;
+
+const ORIGIN = "http://address.invalid";
+
+function partsOf(address: string): URL {
+  return new URL(`${ORIGIN}${address}`);
+}
+
+function withSearch(path: string, ...parts: ReadonlyArray<string>): string {
+  const search = parts.filter(Boolean).join("&");
+
+  return search === "" ? path : `${path}?${search}`;
+}
+
+function filtersIn(search: string): string {
+  const query = new URLSearchParams(search);
+  const source = SOURCES.find((each) => each === query.get("source"));
+  const kept = new URLSearchParams();
+
+  for (const [name, value] of [
+    ["q", query.get("q")?.slice(0, SEARCH_MAX).toWellFormed()],
+    ["source", source],
+    ["topic", query.get("topic")],
+    ["tag", query.get("tag")],
+  ] as const) {
+    if (value !== undefined && value !== null && value !== "") kept.set(name, value);
+  }
+
+  return kept.toString();
+}
+
+interface Form {
+  readonly settled: string;
+  readonly arrived: string;
+}
+
+function only(address: string): Form {
+  return { settled: address, arrived: address };
+}
+
+function settingsForm({
+  pathname,
+  search,
+  hash,
+}: Readonly<Record<"pathname" | "search" | "hash", string>>): Form {
+  const alias = pathname === SETTINGS_PATH ? "" : `#${OBSIDIAN_ID}`;
+  const section = hash === "" ? alias : hash;
+  const notice = noticeIn(search);
+
+  return {
+    settled: `${SETTINGS_PATH}${section}`,
+    arrived: `${notice === null ? SETTINGS_PATH : connectAddress(notice)}${section}`,
+  };
+}
+
+function libraryForm(pathname: string, search: string): Form {
+  const share = pathname === LIBRARY_PATH ? arrivalOf(search) : null;
+
+  if (share?.kind === "saved" && share.refreshed) return only(itemPath(share.id));
+
+  const filters = filtersIn(search);
+
+  return {
+    settled: withSearch(LIBRARY_PATH, filters),
+    arrived: withSearch(
+      LIBRARY_PATH,
+      filters,
+      share === null ? "" : partsOf(shareAddress(share)).search.slice(1),
+    ),
+  };
+}
+
+function formOf(address: string): Form {
+  const { pathname: written, search, hash } = partsOf(address);
+  const pathname = written.replace(/\/+$/u, "") || LIBRARY_PATH;
+
+  if (PLAIN_PATHS.some((path) => path === pathname)) return only(pathname);
+
+  if (pathname === HIGHLIGHTS_PATH) return only(withSearch(pathname, filtersIn(search)));
+
+  if (pathname === SETTINGS_PATH || pathname === OBSIDIAN_ALIAS) {
+    return settingsForm({ pathname, search, hash });
+  }
+
+  const item = itemIdOf(pathname);
+
+  if (item !== null) {
+    const place = placeIn(search);
+
+    return only(place === null ? itemPath(item) : placePath(item, place));
+  }
+
+  const topic = topicKeyOf(pathname);
+
+  return topic === null ? libraryForm(pathname, search) : only(topicPath(topic));
+}
+
+export function canonical(address: string): string {
+  return formOf(address).arrived;
+}
+
+export function settled(address: string): string {
+  return formOf(address).settled;
+}
+
+export function pathOf(address: string): string {
+  return partsOf(canonical(address)).pathname;
+}
+
+export function sectionOf(address: string): string {
+  return partsOf(canonical(address)).hash.slice(1);
+}
+
+export function isItem(address: string): boolean {
+  return itemIdOf(pathOf(address)) !== null;
+}
+
+export function returnAddress(candidate: string): string | null {
+  return candidate.startsWith("/") && settled(candidate) === candidate && !isItem(candidate)
+    ? candidate
+    : null;
+}
+
+export function arrivalAt(address: string): ShareArrival | null {
+  return pathOf(address) === LIBRARY_PATH ? arrivalOf(partsOf(address).search) : null;
+}
+
+export function placeAt(address: string): Place | null {
+  return isItem(address) ? placeIn(partsOf(address).search) : null;
+}
+
+function noticeIn(search: string): ConnectNotice | null {
+  const notice = ConnectNoticeSchema.safeParse(new URLSearchParams(search).get(NOTICE_PARAMETER));
+
+  return notice.success ? notice.data : null;
+}
+
+export function noticeAt(address: string): ConnectNotice | null {
+  return pathOf(address) === SETTINGS_PATH ? noticeIn(partsOf(address).search) : null;
+}

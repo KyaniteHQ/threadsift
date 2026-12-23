@@ -2,12 +2,12 @@ import { setUp, signOutAndIn } from "./access-flow.ts";
 import { expectAnswerHeaders, watchContext } from "./document-checks.ts";
 import { gridRows } from "./grid-rows.ts";
 import { libraryScenario } from "./library-steps.ts";
-import { storeOwnerKey, startScenario, test } from "./owner-session.ts";
+import { startScenario, storeOwnerKey, test } from "./owner-session.ts";
 import { readerScenario, refusedWhileRestoreHolds } from "./reader-flows.ts";
 import { readerFreshness } from "./reader-freshness-flow.ts";
 import { staleTabAfterRestore } from "./restore-flow.ts";
 import { pasteXLink } from "./saved-page-flow.ts";
-import { emptyScreenSteps } from "./screen-steps.ts";
+import { addressFlow, emptyScreenSteps } from "./screen-steps.ts";
 
 const CSP_STEP = "the page reported no Content-Security-Policy violation and reports a probe";
 
@@ -68,5 +68,14 @@ test("a list of links is imported once, the Topic pages, Index and Log list what
   const expectNoCspViolations = await startScenario(page);
 
   await libraryScenario(page, browser);
+  await test.step(CSP_STEP, () => expectNoCspViolations(page));
+});
+
+test("the back control leads to the page where the reading started, a share waits on its own history entry, and an answer that arrives after the owner moved on or signed in again changes no address and removes no draft", async ({
+  page,
+}) => {
+  const expectNoCspViolations = await startScenario(page);
+
+  await addressFlow(page);
   await test.step(CSP_STEP, () => expectNoCspViolations(page));
 });

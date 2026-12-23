@@ -60,9 +60,7 @@ export function useReaderSide({
     useReaderControls({ list, route, look, attend, writes, dom }),
     reveal,
   );
-  const { path, openId, replace } = route;
-
-  useAutoOpen({ list, path, openId, replace, wide: look.reader === "pane", attend });
+  useAutoOpen({ list, route, wide: look.reader === "pane", attend });
 
   return reader;
 }

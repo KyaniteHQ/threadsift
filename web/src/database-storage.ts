@@ -134,8 +134,10 @@ function forget(): void {
   removeEntriesWhere((key) => PREFIXES.some((prefix) => key.startsWith(prefix)));
 }
 
-export function forgetLibraryEntries(): Promise<void> {
-  return acrossTabs(forget);
+export function forgetLibraryEntries(signedOut: () => boolean): Promise<void> {
+  return acrossTabs(() => {
+    if (signedOut()) forget();
+  });
 }
 
 export function forgetTabDraftsOfOtherLibraries(): void {

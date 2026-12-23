@@ -1,8 +1,8 @@
 import { useId, useRef } from "react";
 
 import { OWNER_KEY, RESET } from "./access-text.ts";
+import { LIBRARY_PATH } from "./address.ts";
 import { InternalLink } from "./InternalLink.tsx";
-import { LIBRARY_PATH } from "./routing.ts";
 import type { Countdown } from "./use-countdown.ts";
 import { useFocusOnMount } from "./use-form.ts";
 

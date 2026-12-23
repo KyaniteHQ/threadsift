@@ -4,12 +4,13 @@ import { DemoNotice } from "./DemoNotice.tsx";
 import { FieldAnnouncer } from "./FieldAnnouncer.tsx";
 import { LibraryScreen } from "./LibraryScreen.tsx";
 import { LoginScreen } from "./LoginScreen.tsx";
-import { NavigateContext } from "./navigate-context.ts";
+import { NavigateContext, RouteContext } from "./navigate-context.ts";
 import { ResetScreen } from "./ResetScreen.tsx";
 import type { Route } from "./routing.ts";
 import { isLibraryScreen } from "./screens.ts";
 import type { ScreenState } from "./screens.ts";
 import { SetupScreen } from "./SetupScreen.tsx";
+import type { StartSignOut } from "./shell-context.ts";
 import { Unreachable } from "./Unreachable.tsx";
 import type { Look } from "./use-root.ts";
 
@@ -17,7 +18,7 @@ interface SessionActions {
   readonly loginNotice: string | undefined;
   readonly refresh: () => void;
   readonly signedIn: () => void;
-  readonly loggedOut: (notice?: string) => void;
+  readonly startSignOut: StartSignOut;
 }
 
 function ScreenContent({
@@ -42,7 +43,7 @@ function ScreenContent({
         look={look}
         arrived={arrived}
         route={route}
-        loggedOut={session.loggedOut}
+        startSignOut={session.startSignOut}
       />
     );
   }
@@ -75,12 +76,14 @@ export function Screen({
 }: Readonly<Parameters<typeof ScreenContent>[0] & { database: LibraryDatabase | null }>) {
   return (
     <NavigateContext value={props.route.navigate}>
-      <DatabaseContext value={database}>
-        <DemoNotice />
-        <FieldAnnouncer>
-          <ScreenContent key={database?.mount} {...props} />
-        </FieldAnnouncer>
-      </DatabaseContext>
+      <RouteContext value={props.route}>
+        <DatabaseContext value={database}>
+          <DemoNotice />
+          <FieldAnnouncer>
+            <ScreenContent key={database?.mount} {...props} />
+          </FieldAnnouncer>
+        </DatabaseContext>
+      </RouteContext>
     </NavigateContext>
   );
 }

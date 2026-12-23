@@ -2,12 +2,12 @@ import { useCallback } from "react";
 
 import type { ItemSort } from "../../src/core/contract/item-contract.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
+import { SETTINGS_PATH } from "./address.ts";
 import { OwnerOnly } from "./database-context.ts";
 import { Icon } from "./Icon.tsx";
 import { InternalLink } from "./InternalLink.tsx";
 import { Byline, ReadingValue, showsPendingLine, showsSkeleton } from "./ItemRowLines.tsx";
 import { itemNotice, rejectsToken } from "./paste-card.ts";
-import { SETTINGS_PATH } from "./routing.ts";
 import { failureTitleOf, processingTitle, RETRY_LABEL, TOKEN_REFUSED } from "./text.ts";
 import { WaitText } from "./WaitText.tsx";
 

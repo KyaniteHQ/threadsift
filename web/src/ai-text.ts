@@ -153,6 +153,7 @@ export const AI_TEXT = {
     "Leave blank to keep the saved key while Provider stays the same. Enter a key if you change Provider.",
   connect: "Connect",
   connecting: "Connecting…",
+  connectReady: "OpenRouter is ready. Press Connect again.",
   connectHelp:
     "Opens OpenRouter to create a key for this instance. Threadsift saves it like a key entered by hand.",
   connectUnavailable:

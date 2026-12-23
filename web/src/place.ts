@@ -12,8 +12,8 @@ export function placePath(itemId: number, place: Readonly<Place>): string {
   return `${itemPath(itemId)}?${query}`;
 }
 
-export function arrivalPlace(): Place | null {
-  const query = new URLSearchParams(window.location.search);
+export function placeIn(search: string): Place | null {
+  const query = new URLSearchParams(search);
   const id = CanonicalNumberTextSchema.safeParse(query.get(HIGHLIGHT));
 
   if (id.success) return { kind: "highlight", id: id.data };

@@ -4,11 +4,11 @@ import type { ComponentType } from "react";
 import type { Settings } from "../../design/system/settings-table.ts";
 import { itemIdOf } from "../../src/core/contract/item-path.ts";
 import { NOTHING } from "../../src/core/contract/nothing.ts";
+import { pathOf } from "./address.ts";
 import { narrowAt } from "./bands.ts";
 import { once } from "./module-unavailable.ts";
 import { PAGE, pageAt } from "./pages.ts";
 import { readerPlaceOf } from "./reader-place.ts";
-import { pathOf } from "./routing.ts";
 
 const loadReader = () => import("./Reader.tsx").then((m) => m.Reader);
 
@@ -36,7 +36,7 @@ export function preloadLinked({ target }: Readonly<Pick<Event, "target">>): void
   const link = target.closest("a[href]");
 
   if (link instanceof HTMLAnchorElement && link.origin === window.location.origin) {
-    preloadPage(pathOf(link.href));
+    preloadPage(pathOf(link.pathname));
   }
 }
 

@@ -28,7 +28,7 @@ async function readSession(check: Readonly<AbortController>) {
 
 interface Flow {
   readonly send: (event: SessionEvent) => boolean;
-  readonly read: () => Readonly<{ view: View }>;
+  readonly read: () => Readonly<{ view: View; signIn: number }>;
   readonly live: RefObject<Readonly<AbortController> | null>;
 }
 
@@ -85,7 +85,7 @@ function useObserving() {
   return [flow, observing] as const;
 }
 
-export function useSessionView() {
+export function useSessionView(onSignedIn: () => void, onSignedOut: () => void) {
   const [loginNotice, setLoginNotice] = useState<string>();
   const [flow, observing] = useObserving();
 
@@ -96,9 +96,10 @@ export function useSessionView() {
   useEffect(refresh, [refresh]);
 
   const signedIn = useCallback(() => {
+    onSignedIn();
     setLoginNotice(undefined);
     begin(observing, "signed-in");
-  }, [observing]);
+  }, [observing, onSignedIn]);
 
   const unauthorized = useCallback(() => {
     const check = new AbortController();
@@ -109,19 +110,24 @@ export function useSessionView() {
   useUnauthorized(unauthorized);
   useTabDraftsFollowLibrary();
 
-  const loggedOut = useCallback(
-    (notice?: string) => {
+  const startSignOut = useCallback(() => {
+    const { signIn } = observing.read();
+    const current = () => observing.read().signIn === signIn;
+
+    return (notice?: string) => {
+      if (!current()) return;
+
       setLoginNotice(notice);
       begin(observing, "logged-out");
-      void forgetLibraryEntries();
-    },
-    [observing],
-  );
+      void forgetLibraryEntries(current);
+      onSignedOut();
+    };
+  }, [observing, onSignedOut]);
 
   const adopt = useAdopt(observing);
   const database = useSessionDatabase(flow, { recheck: refresh, adopt });
 
-  return { view: flow.view, loginNotice, database, refresh, signedIn, loggedOut };
+  return { view: flow.view, loginNotice, database, refresh, signedIn, startSignOut };
 }
 
 function useAdopt(flow: Readonly<Flow>) {

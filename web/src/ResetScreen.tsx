@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 
 import type { ConfigHome, ResetWay } from "../../src/core/contract/access-contract.ts";
 import { OWNER_KEY, RESET } from "./access-text.ts";
+import { LIBRARY_PATH } from "./address.ts";
 import { AuthShell } from "./AuthShell.tsx";
 import { ConfiguredResetForm } from "./ConfiguredResetForm.tsx";
 import { LogResetForm } from "./LogResetForm.tsx";
@@ -9,7 +10,6 @@ import { useNavigate } from "./navigate-context.ts";
 import { OwnerKeyReveal } from "./OwnerKeyReveal.tsx";
 import type { KeyExpiry } from "./OwnerKeyReveal.tsx";
 import { forgetResetCodes } from "./reset-code-memory.ts";
-import { LIBRARY_PATH } from "./routing.ts";
 import { useLogWrite } from "./use-log-reset.ts";
 import type { IssuedReset } from "./use-log-reset.ts";
 

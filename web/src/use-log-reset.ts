@@ -2,12 +2,12 @@ import { useCallback, useRef, useState } from "react";
 
 import { resetWithLogCode, writeResetCode } from "./access-api.ts";
 import type { ResetCodeAttempt } from "./access-api.ts";
+import { LIBRARY_PATH } from "./address.ts";
 import { UNKNOWN_DEADLINE, deadlineIn } from "./clock-deadline.ts";
 import type { Deadline } from "./clock-deadline.ts";
 import { rememberWrittenResetCode, writtenResetCodeAt } from "./reset-code-memory.ts";
 import { logFailureText } from "./reset-messages.ts";
 import type { LogStatus } from "./reset-messages.ts";
-import { LIBRARY_PATH } from "./routing.ts";
 import { useField, useGuard, useSubmit } from "./use-form.ts";
 import { useTicket } from "./use-ticket.ts";
 

@@ -2,9 +2,9 @@ import { useId, useRef } from "react";
 import type { ReactNode, SubmitEvent } from "react";
 
 import { RESET } from "./access-text.ts";
+import { LIBRARY_PATH } from "./address.ts";
 import { AssertiveNote } from "./Alert.tsx";
 import { InternalLink } from "./InternalLink.tsx";
-import { LIBRARY_PATH } from "./routing.ts";
 import { SwapButton } from "./SwapButton.tsx";
 import { useFocusOnMount } from "./use-form.ts";
 
