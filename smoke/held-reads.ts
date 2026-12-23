@@ -51,6 +51,37 @@ export function heldGet() {
   };
 }
 
+export function heldAnswer(method: string) {
+  const reached = Promise.withResolvers<void>();
+  const answered = Promise.withResolvers<void>();
+  const { promise, resolve } = Promise.withResolvers<void>();
+
+  return {
+    reached: reached.promise,
+    release: async (): Promise<void> => {
+      resolve();
+      await answered.promise;
+    },
+    hold: async (route: Route): Promise<void> => {
+      if (route.request().method() !== method) {
+        await route.fallback();
+
+        return;
+      }
+
+      const response = await route.fetch();
+      const headers = Object.fromEntries(
+        Object.entries(response.headers()).filter(([name]) => name !== "set-cookie"),
+      );
+
+      reached.resolve();
+      await promise;
+      await route.fulfill({ response, headers });
+      answered.resolve();
+    },
+  };
+}
+
 export function savedThenListed(page: Page, saves: (answer: Response) => boolean) {
   let saved = false;
   const answer = page.waitForResponse((received) => {

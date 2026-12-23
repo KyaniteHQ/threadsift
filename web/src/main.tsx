@@ -8,10 +8,11 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { loadFaces } from "../../design/system/font-faces.ts";
+import { pathOf } from "./address.ts";
 import { App } from "./App.tsx";
 import { preloadEntry, preloadLinked } from "./lazy-pages.tsx";
 import { PartsProvider } from "./PartsProvider.tsx";
-import { currentPath } from "./routing.ts";
+import { enterRoute } from "./routing.ts";
 import { storedSettings } from "./use-settings.ts";
 
 const container = document.querySelector("#root");
@@ -21,16 +22,17 @@ if (container === null) {
 }
 
 const settings = storedSettings();
+const entered = enterRoute();
 
 void loadFaces(settings.style);
-preloadEntry(currentPath(), settings, container.clientWidth);
+preloadEntry(pathOf(entered.address), settings, container.clientWidth);
 container.addEventListener("pointerover", preloadLinked);
 container.addEventListener("focusin", preloadLinked);
 
 createRoot(container).render(
   <StrictMode>
     <PartsProvider>
-      <App settings={settings} />
+      <App entered={entered} settings={settings} />
     </PartsProvider>
   </StrictMode>,
 );

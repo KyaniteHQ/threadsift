@@ -1,13 +1,13 @@
 import { SETTINGS } from "./access-text.ts";
-import { EXPORT_TEXT } from "./export-text.ts";
-import { IMPORT } from "./import-text.ts";
 import {
   BACKUP_SETTINGS_PATH,
   BOT_SETUP_PATH,
   IMPORT_PATH,
   SETTINGS_PATH,
   TOKENS_SETTINGS_PATH,
-} from "./routing.ts";
+} from "./address.ts";
+import { EXPORT_TEXT } from "./export-text.ts";
+import { IMPORT } from "./import-text.ts";
 import { BOT_SETUP_NAME } from "./text.ts";
 
 export interface OwnerEntry {

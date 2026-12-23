@@ -5,6 +5,7 @@ export type View = Session | { readonly state: "loading" } | { readonly state: "
 interface Library {
   readonly mount: number;
   readonly enteredAt: number;
+  readonly signIn: number;
 }
 
 interface Observation {
@@ -62,6 +63,7 @@ function settled(
     kind: "settled",
     view,
     mount: moved ? flow.mount + 1 : flow.mount,
+    signIn: flow.signIn,
     enteredAt: moved ? arrivedAt : flow.enteredAt,
   };
 }
@@ -78,7 +80,7 @@ function adopted(
 }
 
 export function startSession(): SessionFlow {
-  return { kind: "settled", view: LOADING, mount: 0, enteredAt: 0 };
+  return { kind: "settled", view: LOADING, mount: 0, enteredAt: 0, signIn: 0 };
 }
 
 export function reduceSession(flow: SessionFlow, event: SessionEvent): SessionFlow {
@@ -91,7 +93,14 @@ export function reduceSession(flow: SessionFlow, event: SessionEvent): SessionFl
         : flow;
     case "logged-out":
     case "signed-in":
-      return { ...flow, kind: "checking", check: event.check, view: LOADING, enteredAt: 0 };
+      return {
+        ...flow,
+        kind: "checking",
+        check: event.check,
+        view: LOADING,
+        enteredAt: 0,
+        signIn: event.kind === "signed-in" ? flow.signIn + 1 : flow.signIn,
+      };
     case "adopt":
       return adopted(flow, event);
     case "answer":

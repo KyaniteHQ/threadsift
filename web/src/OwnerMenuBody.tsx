@@ -2,11 +2,11 @@ import { useCallback, useState } from "react";
 
 import { logOut } from "./access-api.ts";
 import { SETTINGS } from "./access-text.ts";
+import { pathOf, sectionOf } from "./address.ts";
 import { Alert } from "./Alert.tsx";
 import { MenuAction, MenuGroup, MenuLink, MenuRule } from "./Menu.tsx";
 import { OWNER_ENTRIES } from "./owner-entries.ts";
 import type { OwnerEntry } from "./owner-entries.ts";
-import { pathOf, sectionOf } from "./routing.ts";
 import type { Shell } from "./shell-context.ts";
 import { signedInLine } from "./text.ts";
 import { revealSectionAfterRender } from "./use-hash-target.ts";
@@ -30,15 +30,16 @@ function Entry({ entry, path }: Readonly<{ entry: OwnerEntry; path: string }>) {
   );
 }
 
-function SignOut({ signedOut }: Readonly<{ signedOut: () => void }>) {
+function SignOut({ start }: Readonly<{ start: () => () => void }>) {
   const [failed, setFailed] = useState(false);
 
   const press = useCallback(() => {
+    const finish = start();
     setFailed(false);
-    logOut().then(signedOut, () => {
+    logOut().then(finish, () => {
       setFailed(true);
     });
-  }, [signedOut]);
+  }, [start]);
 
   return (
     <>
@@ -61,7 +62,7 @@ export function OwnerMenuBody({ shell }: Readonly<{ shell: Shell }>) {
         ))}
       </MenuGroup>
       <MenuRule />
-      <SignOut signedOut={shell.signedOut} />
+      <SignOut start={shell.startSignOut} />
     </>
   );
 }

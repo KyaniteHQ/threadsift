@@ -1,10 +1,10 @@
 import { useCallback, useMemo, useState } from "react";
 
+import { itemPath } from "../../src/core/contract/item-path.ts";
 import type { Attention } from "./ItemRow.tsx";
 import { neighbours } from "./list-state.ts";
 import type { ListState } from "./list-state.ts";
 import type { Route } from "./routing.ts";
-import { useSharedArrival } from "./share-handoff.ts";
 import { useCardReturn } from "./use-card-return.ts";
 import { useStep } from "./use-step.ts";
 import type { LibraryDom } from "./use-step.ts";
@@ -30,7 +30,7 @@ export function useNavigation({
   dom: LibraryDom;
   covers: boolean;
 }>) {
-  const { openId, openItem, leave } = route;
+  const { openId, navigate, leave } = route;
   const { appOf } = dom;
   const [titleFocus, focusTitleOf] = useState<number | null>(null);
   const [readerCard, pickCard] = useReaderCard(openId);
@@ -40,12 +40,10 @@ export function useNavigation({
       focusTitleOf(null);
       attend({ id, focus: !covers });
       pickCard(id);
-      openItem(id, "open");
+      navigate(itemPath(id));
     },
-    [attend, covers, openItem, pickCard],
+    [attend, covers, navigate, pickCard],
   );
-
-  useSharedArrival(list.status === "ready", open);
 
   useCardReturn({ list, openId, covers, attend, appOf });
 

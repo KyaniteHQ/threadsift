@@ -2,8 +2,9 @@ import { createContext, use, useEffect, useEffectEvent, useState } from "react";
 import type { RefObject } from "react";
 
 import type { Highlight } from "../../src/core/contract/highlight-contract.ts";
+import { placeAt } from "./address.ts";
 import { scrollAndFocus } from "./jump-to-comments.ts";
-import { arrivalPlace } from "./place.ts";
+import { useRoute } from "./navigate-context.ts";
 import type { Place } from "./place.ts";
 import { provided } from "./provided.ts";
 
@@ -12,35 +13,30 @@ interface Arrivals {
   readonly pending: () => boolean;
 }
 
-function keyOf(kind: Place["kind"]): string {
-  return `${kind}:${window.location.pathname}${window.location.search}`;
-}
+export const ArrivalsContext = createContext<Arrivals | null>(null);
 
-function newArrivals(): Arrivals {
+function newArrivals(address: () => string): Arrivals {
   const taken = new Set<string>();
+  const waiting = () => (taken.has(address()) ? null : placeAt(address()));
 
   return {
     take: (kind) => {
-      const place = arrivalPlace();
+      const place = waiting();
 
-      if (place?.kind !== kind || taken.has(keyOf(kind))) return null;
+      if (place?.kind !== kind) return null;
 
-      taken.add(keyOf(kind));
+      taken.add(address());
 
       return place;
     },
-    pending: () => {
-      const place = arrivalPlace();
-
-      return place !== null && !taken.has(keyOf(place.kind));
-    },
+    pending: () => waiting() !== null,
   };
 }
 
-export const ArrivalsContext = createContext<Arrivals | null>(null);
-
 export function useNewArrivals(): Arrivals {
-  return useState(newArrivals)[0];
+  const { now } = useRoute();
+
+  return useState(() => newArrivals(() => now().address))[0];
 }
 
 export function useArrivals(): Arrivals {

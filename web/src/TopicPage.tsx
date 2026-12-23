@@ -61,10 +61,7 @@ function Body({
 }
 
 export function TopicPage({ topicKey, route }: Readonly<{ topicKey: string; route: Route }>) {
-  const { state, retry, loadMore, writeOverview, writeRefused } = useTopicPage(
-    topicKey,
-    route.replace,
-  );
+  const { state, retry, loadMore, writeOverview, writeRefused } = useTopicPage(topicKey, route);
   const name = state.status === "ready" ? state.topic.name : "";
 
   return (

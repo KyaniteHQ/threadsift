@@ -1,11 +1,11 @@
-import { useCallback, useContext, useEffect, useEffectEvent, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef } from "react";
 import type { ChangeEvent, Dispatch, SetStateAction, SubmitEvent } from "react";
 
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import type { ItemChange, SaveTarget } from "./api.ts";
+import { useRoute } from "./navigate-context.ts";
 import { faceOf } from "./paste-card.ts";
 import type { Shown } from "./paste-card.ts";
-import { ShareContext } from "./share-handoff.ts";
 import type { NoticeKey } from "./text.ts";
 import { useCardRetry, useOpenShown } from "./use-card-actions.ts";
 import type { CardOrigin } from "./use-card-actions.ts";
@@ -90,6 +90,7 @@ type SaveInputs = Readonly<{
 
 function useSaveValue({ save, setValue, setShown, focusField, release, open }: SaveInputs) {
   const sequence = useRef(0);
+  const { now, visit } = useRoute();
 
   return useCallback(
     async (target: SaveTarget, origin: Origin) => {
@@ -112,13 +113,15 @@ function useSaveValue({ save, setValue, setShown, focusField, release, open }: S
         ),
       );
 
+      if (now().visit !== visit) return;
+
       if (origin.kind === "field" && outcome.kind === "item" && outcome.change !== "added") {
         open(outcome.itemId);
       } else if (origin.kind === "field" || origin.kind === "card") {
         focusField();
       }
     },
-    [focusField, open, release, save, setShown, setValue],
+    [focusField, now, open, release, save, setShown, setValue, visit],
   );
 }
 
@@ -225,10 +228,7 @@ export function usePaste(
   { save, focusOnMount, items, queue, open }: PasteOptions,
   host: HTMLElement,
 ) {
-  const handoff = useContext(ShareContext);
-  const { release } = handoff;
-  const { shown, show: setShown, prefill } = useShownCard(handoff, items);
-  const [value, setValue] = useState(prefill);
+  const { shown, setShown, value, setValue, release } = useShownCard(items);
   const field = useRef<HTMLInputElement>(null);
 
   const focusField = useCallback(() => {
@@ -247,7 +247,7 @@ export function usePaste(
       setShown(null);
       release();
     },
-    [release, setShown],
+    [release, setShown, setValue],
   );
 
   const face = shown === null ? null : faceOf(shown, items);

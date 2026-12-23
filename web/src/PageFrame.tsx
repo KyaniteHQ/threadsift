@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
+import { INDEX_PATH } from "./address.ts";
 import { InternalLink } from "./InternalLink.tsx";
 import { Masthead } from "./Masthead.tsx";
 import { PANEL_SELECTOR } from "./panel-dom.ts";
-import { INDEX_PATH } from "./routing.ts";
 import { useShell } from "./shell-context.ts";
 import { TOPIC_PAGE } from "./topic-text.ts";
 

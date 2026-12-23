@@ -7,7 +7,6 @@ import type { Writes } from "./library.ts";
 import { forgetDrafts } from "./note-draft.ts";
 import { DELETED } from "./reader-text.ts";
 import type { Route } from "./routing.ts";
-import { useLatest } from "./use-latest.ts";
 
 const PASTE_FIELD = ".paste-row input";
 
@@ -24,8 +23,7 @@ export function useDeletion({
   appOf: () => Element | null;
   remove: Writes["remove"];
 }>): (item: Item) => Promise<void> {
-  const { leave } = route;
-  const opened = useLatest(route.openId);
+  const { openId, visit, now, gone } = route;
   const database = useLoadedDatabase();
 
   return useCallback(
@@ -37,10 +35,10 @@ export function useDeletion({
       const survivor = await remove(item.id, (next) => {
         forgetDrafts(database, item.id);
 
-        if (opened.current !== item.id) return;
+        if (openId !== item.id || now().visit !== visit) return;
 
         left = true;
-        leave();
+        gone(visit);
         attend(next === null ? null : { id: next, focus: true });
         announce(DELETED);
       });
@@ -49,6 +47,6 @@ export function useDeletion({
         appOf()?.querySelector<HTMLElement>(PASTE_FIELD)?.focus();
       }
     },
-    [announce, appOf, attend, database, leave, opened, remove],
+    [announce, appOf, attend, database, gone, now, openId, remove, visit],
   );
 }

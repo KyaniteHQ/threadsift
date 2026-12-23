@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import type { ExportStatus } from "../../src/core/contract/export-contract.ts";
+import { BACKUP_ID } from "./address.ts";
 import { BackupFailure, BackupNote, BackupState } from "./BackupState.tsx";
 import { exportDownloadAddress } from "./export-api.ts";
 import {
@@ -14,7 +15,6 @@ import {
 import type { SectionSpec } from "./LoadedSection.tsx";
 import { useRestoreFlow } from "./restore-context.tsx";
 import { RestoreBlock } from "./RestoreBlock.tsx";
-import { BACKUP_ID } from "./routing.ts";
 import { SettingsResult } from "./SettingsForm.tsx";
 import { SwapButton } from "./SwapButton.tsx";
 import { useBackup } from "./use-backup.ts";

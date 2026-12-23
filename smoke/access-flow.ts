@@ -34,9 +34,13 @@ export async function setUp(page: Page): Promise<string> {
   return key;
 }
 
-export async function signIn(page: Page, key: string): Promise<void> {
+export async function submitOwnerKey(page: Page, key: string): Promise<void> {
   await ownerKeyField(page).fill(key);
   await page.getByRole("button", { name: LOGIN.signIn, exact: true }).click();
+}
+
+export async function signIn(page: Page, key: string): Promise<void> {
+  await submitOwnerKey(page, key);
   await expect(libraryHeading(page)).toBeVisible();
 }
 

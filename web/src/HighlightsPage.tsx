@@ -1,7 +1,7 @@
-import { useFilters } from "./filters.ts";
 import { HIGHLIGHTS_PAGE } from "./highlights-page-text.ts";
 import { HighlightsMain } from "./HighlightsMain.tsx";
 import { PageFrame } from "./PageFrame.tsx";
+import { useFilters } from "./use-filters.ts";
 import { useHighlightsPage } from "./use-highlights-page.ts";
 import type { Look } from "./use-root.ts";
 

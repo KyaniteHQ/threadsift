@@ -242,7 +242,9 @@ export interface Leave {
   readonly icon: "left" | "close";
 }
 
-export function leaveOf(sheet: boolean, grid: boolean): Leave {
+export function leaveOf(sheet: boolean, grid: boolean, page: string | null): Leave {
+  if (page !== null) return { long: page, short: BACK_SHORT, icon: "left" };
+
   if (sheet) return { long: CLOSE_LABEL, short: CLOSE_LABEL, icon: "close" };
 
   return { long: grid ? BACK_TO_GRID : BACK_LONG, short: BACK_SHORT, icon: "left" };

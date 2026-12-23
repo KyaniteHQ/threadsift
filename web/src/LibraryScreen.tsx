@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useMemo } from "react";
 
 import { useEarlyDetail } from "./item-detail-early.ts";
 import {
@@ -17,10 +17,10 @@ import { LibraryContent, LoadingLibrary } from "./Library.tsx";
 import { ModuleBoundary } from "./ModuleBoundary.tsx";
 import { PAGE } from "./pages.ts";
 import type { LibraryState } from "./pages.ts";
-import { LIBRARY_PATH } from "./routing.ts";
 import type { Route } from "./routing.ts";
 import { screenTitle } from "./screens.ts";
 import { ShellContext } from "./shell-context.ts";
+import type { StartSignOut } from "./shell-context.ts";
 import type { LibraryContentProps } from "./use-library-view.ts";
 import type { Look } from "./use-root.ts";
 
@@ -63,25 +63,17 @@ function PageContent({
 }
 
 export function LibraryScreen({
-  loggedOut,
+  startSignOut,
   ...content
-}: Readonly<Parameters<typeof PageContent>[0] & { loggedOut: (notice?: string) => void }>) {
+}: Readonly<Parameters<typeof PageContent>[0] & { startSignOut: StartSignOut }>) {
   const { screen, look, route } = content;
-  const { navigate, path } = route;
-
-  const signedOut = useCallback(
-    (notice?: string) => {
-      navigate(LIBRARY_PATH);
-      loggedOut(notice);
-    },
-    [navigate, loggedOut],
-  );
+  const { path } = route;
 
   const { name } = screen;
   const { place } = PAGE[name];
   const shell = useMemo(
-    () => ({ look, screen: name, place, path, signedOut }),
-    [look, name, place, path, signedOut],
+    () => ({ look, screen: name, place, path, startSignOut }),
+    [look, name, place, path, startSignOut],
   );
 
   return (

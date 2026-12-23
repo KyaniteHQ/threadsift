@@ -2,11 +2,11 @@ import { useCallback, useRef, useState } from "react";
 
 import type { ConfigHome } from "../../src/core/contract/access-contract.ts";
 import { RESET } from "./access-text.ts";
+import { LIBRARY_PATH } from "./address.ts";
 import { useAnnounceWhile } from "./field-voice-context.ts";
 import { replaceResetCode, savedResetCode } from "./reset-code-memory.ts";
 import { configuredFailureText } from "./reset-messages.ts";
 import { resetWhenSaved } from "./reset-retry.ts";
-import { LIBRARY_PATH } from "./routing.ts";
 import { useField, useSubmit } from "./use-form.ts";
 import type { FieldState } from "./use-form.ts";
 import { useTicket } from "./use-ticket.ts";

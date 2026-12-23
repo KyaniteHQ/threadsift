@@ -9,7 +9,7 @@ import { readFor } from "./list-state.ts";
 import type { ListState } from "./list-state.ts";
 import { focusListStart, scrollToTop } from "./reveal.ts";
 import type { Route } from "./routing.ts";
-import { useLookup } from "./use-lookup.ts";
+import { useLookup, useSharedRead } from "./use-lookup.ts";
 import { attempt, retryTargetOf } from "./use-paste.ts";
 import type { PasteQueue, PasteRequest, SaveOutcome } from "./use-paste.ts";
 
@@ -119,6 +119,8 @@ export function useListActions(
 ) {
   const { attention, attend, attended } = useOpenItem(list, actions.query, route);
   const { lookupFailed, lookAgain } = useLookup(list, route, actions.know);
+
+  useSharedRead(list, route, actions.know);
 
   const { queue, retryItem } = usePasteQueue();
   const saveAndShow = useSaveAndShow(actions.save, pane, actions.filters.sort);

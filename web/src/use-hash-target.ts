@@ -1,6 +1,7 @@
-import { useEffect } from "react";
+import { useEffect, useEffectEvent } from "react";
 
-import { sectionOf, settleSectionAddress } from "./routing.ts";
+import { sectionOf } from "./address.ts";
+import { useRoute } from "./navigate-context.ts";
 
 const PASSIVE_FOCUS = ".pg-title, .st-rail *";
 
@@ -25,10 +26,13 @@ export function revealSectionAfterRender(id: string): void {
 }
 
 export function useHashTarget(ready: boolean): void {
-  useEffect(() => {
-    if (!ready) return;
+  const { address } = useRoute();
 
-    reveal(sectionOf(window.location.href));
-    settleSectionAddress();
+  const arrive = useEffectEvent(() => {
+    reveal(sectionOf(address));
+  });
+
+  useEffect(() => {
+    if (ready) arrive();
   }, [ready]);
 }

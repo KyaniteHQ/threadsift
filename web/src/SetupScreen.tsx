@@ -2,12 +2,12 @@ import { useCallback, useState } from "react";
 
 import type { SetupCodeProblem } from "../../src/core/contract/setup-code.ts";
 import { SETUP } from "./access-text.ts";
+import { BACKUP_SETTINGS_PATH, LIBRARY_PATH } from "./address.ts";
 import { AssertiveNote } from "./Alert.tsx";
 import { AuthShell } from "./AuthShell.tsx";
 import { CodeStep } from "./CodeStep.tsx";
 import { useNavigate } from "./navigate-context.ts";
 import { OwnerKeyReveal } from "./OwnerKeyReveal.tsx";
-import { BACKUP_SETTINGS_PATH, LIBRARY_PATH } from "./routing.ts";
 import { StartStep } from "./StartStep.tsx";
 
 type SetupStep =

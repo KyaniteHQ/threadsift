@@ -1,10 +1,10 @@
 import { useCallback } from "react";
 
 import { itemIdOf } from "../../src/core/contract/item-path.ts";
+import { pathOf } from "./address.ts";
 import type { Attention } from "./ItemRow.tsx";
 import { neighbours } from "./list-state.ts";
 import type { ListState } from "./list-state.ts";
-import { currentPath } from "./routing.ts";
 import type { Route } from "./routing.ts";
 
 export interface LibraryDom {
@@ -26,7 +26,7 @@ function useGoTo({
   dom,
   focusTitleOf,
 }: Pick<Stepping, "route" | "attend" | "dom" | "focusTitleOf">) {
-  const { openItem } = route;
+  const { step } = route;
   const { inReader } = dom;
 
   return useCallback(
@@ -34,22 +34,27 @@ function useGoTo({
       const fromReader = inReader();
       focusTitleOf(fromReader ? id : null);
       attend({ id, focus: !fromReader });
-      openItem(id, "step");
+      step(id);
     },
-    [attend, focusTitleOf, inReader, openItem],
+    [attend, focusTitleOf, inReader, step],
   );
 }
 
 export function useStep({ list, route, attend, dom, focusTitleOf }: Stepping) {
+  const { now } = route;
   const goTo = useGoTo({ route, attend, dom, focusTitleOf });
 
   return useCallback(
     (direction: 1 | -1) => {
-      const { previous, next } = neighbours(list, itemIdOf(currentPath()));
+      const openId = itemIdOf(pathOf(now().address));
+
+      if (openId === null) return;
+
+      const { previous, next } = neighbours(list, openId);
       const id = direction > 0 ? next : previous;
 
       if (id !== null) goTo(id);
     },
-    [goTo, list],
+    [goTo, list, now],
   );
 }

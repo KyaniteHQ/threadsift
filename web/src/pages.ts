@@ -1,9 +1,4 @@
 import { topicKeyOf } from "../../src/core/contract/topic-path.ts";
-import { HIGHLIGHTS_PAGE } from "./highlights-page-text.ts";
-import { INDEX_PAGE } from "./index-text.ts";
-import { LOG_PAGE } from "./log-text.ts";
-import { once } from "./module-unavailable.ts";
-import { PROPOSALS_PAGE } from "./proposals-text.ts";
 import {
   BOT_SETUP_PATH,
   HIGHLIGHTS_PATH,
@@ -15,7 +10,14 @@ import {
   RESET_PATH,
   SETTINGS_PATH,
   TODAY_PATH,
-} from "./routing.ts";
+  pathOf,
+} from "./address.ts";
+import type { PagePath } from "./address.ts";
+import { HIGHLIGHTS_PAGE } from "./highlights-page-text.ts";
+import { INDEX_PAGE } from "./index-text.ts";
+import { LOG_PAGE } from "./log-text.ts";
+import { once } from "./module-unavailable.ts";
+import { PROPOSALS_PAGE } from "./proposals-text.ts";
 import { BOT_SETUP_NAME, LIBRARY_LINK } from "./text.ts";
 import { TODAY_PAGE } from "./today-text.ts";
 
@@ -30,7 +32,7 @@ interface PageFields {
 }
 
 interface FixedPage extends PageFields {
-  readonly path: string;
+  readonly path: PagePath;
 }
 
 interface KeyedPage extends PageFields {
@@ -48,7 +50,7 @@ export const PAGE = {
   },
   today: {
     path: TODAY_PATH,
-    title: "Today, Threadsift",
+    title: "Today",
     owner: true,
     label: TODAY_PAGE.masthead,
     place: "today",
@@ -56,7 +58,7 @@ export const PAGE = {
   },
   index: {
     path: INDEX_PATH,
-    title: "Index, Threadsift",
+    title: "Index",
     owner: false,
     label: INDEX_PAGE.masthead,
     place: "index",
@@ -64,7 +66,7 @@ export const PAGE = {
   },
   highlights: {
     path: HIGHLIGHTS_PATH,
-    title: "Highlights, Threadsift",
+    title: "Highlights",
     owner: false,
     label: HIGHLIGHTS_PAGE.masthead,
     place: "highlights",
@@ -72,7 +74,7 @@ export const PAGE = {
   },
   proposals: {
     path: PROPOSALS_PATH,
-    title: "Proposals, Threadsift",
+    title: "Proposals",
     owner: false,
     label: PROPOSALS_PAGE.masthead,
     place: "proposals",
@@ -80,7 +82,7 @@ export const PAGE = {
   },
   log: {
     path: LOG_PATH,
-    title: "Log, Threadsift",
+    title: "Log",
     owner: false,
     label: LOG_PAGE.masthead,
     place: "log",
@@ -88,7 +90,7 @@ export const PAGE = {
   },
   settings: {
     path: SETTINGS_PATH,
-    title: "Settings, Threadsift",
+    title: "Settings",
     owner: true,
     label: null,
     place: null,
@@ -96,7 +98,7 @@ export const PAGE = {
   },
   import: {
     path: IMPORT_PATH,
-    title: "Import, Threadsift",
+    title: "Import",
     owner: true,
     label: null,
     place: null,
@@ -104,7 +106,7 @@ export const PAGE = {
   },
   "bot-setup": {
     path: BOT_SETUP_PATH,
-    title: `${BOT_SETUP_NAME}, Threadsift`,
+    title: BOT_SETUP_NAME,
     owner: true,
     label: null,
     place: null,
@@ -112,7 +114,7 @@ export const PAGE = {
   },
   topic: {
     keyOf: topicKeyOf,
-    title: "Topic, Threadsift",
+    title: "Topic",
     owner: false,
     label: null,
     place: "index",
@@ -146,6 +148,12 @@ export function pageAt(path: string): LibraryState {
   if (key !== null) return { name: "topic", key };
 
   return { name: FIXED.find((name) => PAGE[name].path === path) ?? "library" };
+}
+
+export function pageNameAt(address: string): string | null {
+  const { name } = pageAt(pathOf(address));
+
+  return name === "library" ? null : PAGE[name].title;
 }
 
 export function isOwnerOnlyPath(path: string): boolean {

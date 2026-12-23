@@ -1,8 +1,8 @@
 import type { Item } from "../../src/core/contract/item-wire.ts";
+import { SETTINGS_PATH } from "./address.ts";
 import { OwnerOnly } from "./database-context.ts";
 import { InternalLink } from "./InternalLink.tsx";
 import { rejectsToken } from "./paste-card.ts";
-import { SETTINGS_PATH } from "./routing.ts";
 import { TOKEN_REFUSED } from "./text.ts";
 
 export function ReaderTokenRefused({ item }: Readonly<{ item: Item }>) {

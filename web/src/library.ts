@@ -1,78 +1,30 @@
 import { useCallback, useMemo, useState } from "react";
-import type { RefObject } from "react";
-import { flushSync } from "react-dom";
 
 import type { ItemSort } from "../../src/core/contract/item-contract.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
-import { putReadingProgress, regenerateDigest, removeItem, saveLink } from "./api.ts";
+import { regenerateDigest, saveLink } from "./api.ts";
 import type { SaveTarget, SaveResult } from "./api.ts";
-import { useVisitor, useLoadedDatabase } from "./database-context.ts";
-import { isSearching, queryOf, useFilters } from "./filters.ts";
+import { useLoadedDatabase } from "./database-context.ts";
+import { isSearching, queryOf } from "./filters.ts";
 import type { ListQuery } from "./filters.ts";
-import { useItemPolling } from "./item-polling.ts";
+import { useForget, usePolling, useRemove } from "./library-upkeep.ts";
 import { useReads } from "./list-reads.ts";
 import type { Reads } from "./list-reads.ts";
-import {
-  processingIds,
-  staleAfter,
-  survivorOf,
-  withKnown,
-  withRead,
-  withReadingProgress,
-  withoutItem,
-} from "./list-state.ts";
+import { withKnown } from "./list-state.ts";
 import type { ListState, SetList } from "./list-state.ts";
-import { NO_PROGRESS_SENDER, createProgressSender } from "./progress-sender.ts";
-import type { ProgressSender } from "./progress-sender.ts";
+import { useFilters } from "./use-filters.ts";
 import { useLatest } from "./use-latest.ts";
+import { useProgressSender } from "./use-progress-sender.ts";
 
 export interface Writes {
   readonly reloadList: () => void;
   readonly reloadSearch: () => void;
-  readonly progress: ProgressSender;
+  readonly progress: ReturnType<typeof useProgressSender>;
   readonly forget: (id: number) => void;
   readonly remove: (
     id: number,
     whenGone: (survivor: number | null) => void,
   ) => Promise<number | null>;
-}
-
-interface Upkeep {
-  readonly reads: Reads;
-  readonly latest: RefObject<ListState>;
-}
-
-function useForget(setList: SetList, reads: Reads) {
-  return useCallback(
-    (id: number) => {
-      setList((current) => withoutItem(current, id));
-      reads.reload();
-    },
-    [reads, setList],
-  );
-}
-
-function usePolling(
-  list: Readonly<ListState>,
-  setList: SetList,
-  upkeep: Readonly<Upkeep>,
-  onGone: (id: number) => void,
-): void {
-  const { reads, latest } = upkeep;
-
-  const onRead = useCallback(
-    (read: Readonly<Item>) => {
-      const stale = staleAfter(latest.current, read);
-
-      if (stale !== null) reads.refresh(stale);
-
-      setList((current) => withRead(current, read));
-    },
-    [latest, reads, setList],
-  );
-
-  const visitor = useVisitor();
-  useItemPolling(visitor ? "" : processingIds(list), onRead, onGone, reads.ticket);
 }
 
 function useSave(reads: Reads, setList: SetList) {
@@ -98,45 +50,6 @@ function useSave(reads: Reads, setList: SetList) {
   );
 }
 
-function useKeepProgress(setList: SetList, { reads }: Readonly<Upkeep>): ProgressSender {
-  const visitor = useVisitor();
-  const sender = useMemo(
-    () =>
-      createProgressSender(putReadingProgress, {
-        answered: ({ id, readingProgress }) => {
-          setList((current) => withReadingProgress(current, id, readingProgress));
-        },
-        reconcile: reads.reload,
-      }),
-    [reads.reload, setList],
-  );
-
-  return visitor ? NO_PROGRESS_SENDER : sender;
-}
-
-function useRemove(setList: SetList, upkeep: Readonly<Upkeep>) {
-  const { reads, latest } = upkeep;
-  const database = useLoadedDatabase();
-
-  return useCallback(
-    async (id: number, whenGone: (survivor: number | null) => void): Promise<number | null> => {
-      await removeItem(id, database);
-
-      const survivor = survivorOf(latest.current, id);
-
-      flushSync(() => {
-        setList((current) => withoutItem(current, id));
-        whenGone(survivor);
-      });
-
-      reads.reload();
-
-      return survivor;
-    },
-    [database, latest, reads, setList],
-  );
-}
-
 export function useLibrary(sort: ItemSort) {
   const [list, setList] = useState<ListState>({ status: "loading", known: [] });
   const { filters: chosen, ...changes } = useFilters();
@@ -145,7 +58,7 @@ export function useLibrary(sort: ItemSort) {
   const reads = useReads(setList, filters, latest);
   const upkeep = { reads, latest };
   const save = useSave(reads, setList);
-  const progress = useKeepProgress(setList, upkeep);
+  const progress = useProgressSender(setList, reads.reload);
   const remove = useRemove(setList, upkeep);
   const forget = useForget(setList, reads);
   usePolling(list, setList, upkeep, forget);

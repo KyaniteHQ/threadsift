@@ -2,11 +2,11 @@ import { useCallback, useMemo, useRef, useState } from "react";
 
 import type { Scope } from "../../src/core/contract/agent-token-contract.ts";
 import { fetchTokens } from "./access-api.ts";
+import { TOKENS_SETTINGS_PATH } from "./address.ts";
 import { BOT_SETUP_TEXT } from "./bot-setup-text.ts";
 import { createBotToken } from "./bot-update-api.ts";
 import { CheckOption } from "./CheckOption.tsx";
 import { InternalLink } from "./InternalLink.tsx";
-import { TOKENS_SETTINGS_PATH } from "./routing.ts";
 import { SettingsActions, SettingsResult } from "./SettingsForm.tsx";
 import { TokenReveal } from "./TokenReveal.tsx";
 import { outcomeOf, runningAction, useAction, useActionFlow } from "./use-settings-action.ts";

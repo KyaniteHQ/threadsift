@@ -3,12 +3,10 @@ import type { Dispatch } from "react";
 import { flushSync } from "react-dom";
 
 import type { Digest } from "../../src/core/contract/digest-schema.ts";
-import {
-  ConnectNoticeSchema,
-  NOTICE_PARAMETER,
-} from "../../src/core/contract/openrouter-contract.ts";
 import type { ConnectNotice } from "../../src/core/contract/openrouter-contract.ts";
+import { noticeAt } from "./address.ts";
 import { AI_TEXT } from "./ai-text.ts";
+import { useRoute } from "./navigate-context.ts";
 import { useAfter, useGuard } from "./use-form.ts";
 
 export type Outcome =
@@ -44,14 +42,8 @@ type Event =
   | { readonly kind: "clear" }
   | { readonly kind: "return" };
 
-function noticeOf(search: string): ConnectNotice | null {
-  const parsed = ConnectNoticeSchema.safeParse(new URLSearchParams(search).get(NOTICE_PARAMETER));
-
-  return parsed.success ? parsed.data : null;
-}
-
-function start(): FormState {
-  return { phase: "idle", outcome: null, notice: noticeOf(window.location.search) };
+function start(address: string): FormState {
+  return { phase: "idle", outcome: null, notice: noticeAt(address) };
 }
 
 function reduce(state: FormState, event: Event): FormState {
@@ -129,14 +121,15 @@ function useLeaveExit(leaving: boolean, dispatch: Dispatch<Event>): () => void {
 }
 
 export function useAiPhase() {
-  const [state, dispatch] = useReducer(reduce, undefined, start);
+  const { address, visit, deliver } = useRoute();
+  const [state, dispatch] = useReducer(reduce, address, start);
   const { phase, notice } = state;
   const { guard } = useGuard(phase === LEAVING);
-  const noticed = notice !== null;
+  const noticed = noticeAt(address) !== null;
 
   useEffect(() => {
-    if (noticed) window.history.replaceState(null, "", window.location.pathname);
-  }, [noticed]);
+    if (noticed) deliver(visit);
+  }, [deliver, noticed, visit]);
 
   const stayOnPage = useLeaveExit(phase === LEAVING, dispatch);
 

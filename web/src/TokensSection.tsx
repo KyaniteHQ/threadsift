@@ -1,8 +1,8 @@
 import type { Token } from "../../src/core/contract/access-wire.ts";
 import { SETTINGS } from "./access-text.ts";
 import { RevokeAll } from "./AccessActions.tsx";
+import { TOKENS_ID } from "./address.ts";
 import { Alert } from "./Alert.tsx";
-import { TOKENS_ID } from "./routing.ts";
 import type { Loaded } from "./settings-load-types.ts";
 import { SettingsSection } from "./SettingsSection.tsx";
 import { SettledAnnouncement } from "./SettledAnnouncement.tsx";

@@ -1,8 +1,8 @@
 import { LOGIN, OWNER_KEY } from "./access-text.ts";
+import { RESET_PATH } from "./address.ts";
 import { AuthShell } from "./AuthShell.tsx";
 import { InternalLink } from "./InternalLink.tsx";
 import { OwnerKeyField, UsernameHint } from "./OwnerKeyField.tsx";
-import { RESET_PATH } from "./routing.ts";
 import { SwapButton } from "./SwapButton.tsx";
 import { useFocusOnMount } from "./use-form.ts";
 import { useLogin } from "./use-login.ts";

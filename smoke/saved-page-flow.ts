@@ -150,7 +150,7 @@ const X_LINK = "https://x.com/someone/status/1234567890";
 
 const X_ROW = "x.com/i/status/1234567890";
 
-function cardTitle(page: Page, title: string): Locator {
+export function cardTitle(page: Page, title: string): Locator {
   return page.locator(".ps-title").and(page.getByText(title, { exact: true }));
 }
 

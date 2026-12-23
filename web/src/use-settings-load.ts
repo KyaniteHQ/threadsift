@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useState } from "react";
 
-import { sectionOf } from "./routing.ts";
+import { sectionOf } from "./address.ts";
+import { useRoute } from "./navigate-context.ts";
 import type { Loaded, SettingsLoad, SettingsViews } from "./settings-load-types.ts";
 import type { SectionLink } from "./settings-part.ts";
 import { readSetting } from "./settings-reads.ts";
@@ -17,12 +18,14 @@ export function useSaved<View>() {
 
 export function useSettingsLoad(links: ReadonlyArray<SectionLink>) {
   const [loaded, setLoaded] = useState<SettingsLoad>({});
+  const { address } = useRoute();
+  const target = useEffectEvent(() => sectionOf(address));
 
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    const target = sectionOf(window.location.href);
-    const first = links.find(({ id }) => id === target)?.read;
+    const section = target();
+    const first = links.find(({ id }) => id === section)?.read;
     const start = async (key: keyof SettingsViews) => {
       const result = await readSetting(key, signal);
       if (!signal.aborted) setLoaded((current) => ({ ...current, [key]: result }));

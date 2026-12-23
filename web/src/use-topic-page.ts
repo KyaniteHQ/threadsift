@@ -205,7 +205,7 @@ function useWriteOverview(
   return { write, refused: state.status === "ready" && state.overview === refusedFor };
 }
 
-export function useTopicPage(key: string, replace: Route["replace"]) {
+export function useTopicPage(key: string, route: Route) {
   const [state, setState] = useState<TopicState>(LOADING);
   const ticket = useTicket();
   const first = useFirstRead(key, setState, ticket);
@@ -226,7 +226,7 @@ export function useTopicPage(key: string, replace: Route["replace"]) {
   }, [first]);
 
   useOverviewPoll(key, { setState, ticket, state });
-  useSurvivorAddress(state.status === "ready" ? state.topic.key : null, key, replace);
+  useSurvivorAddress(state.status === "ready" ? state.topic.key : null, key, route);
 
   return { state, retry, loadMore, writeOverview, writeRefused };
 }
