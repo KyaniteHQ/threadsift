@@ -14,7 +14,7 @@ const { document, HTMLInputElement, HTMLSelectElement } = parseHTML(
 
 const PLACES = { document, HTMLInputElement, HTMLSelectElement };
 
-const open = mock.fn<() => ReadonlyArray<object>>(() => []);
+const above = { kind: "nothing" };
 
 function press(
   selector: string,
@@ -32,7 +32,7 @@ function press(
     repeat: false,
     isComposing: false,
     defaultPrevented: false,
-    target: document.querySelector(selector),
+    target: document.documentElement.querySelector(selector),
     preventDefault,
     ...event,
   });
@@ -49,10 +49,15 @@ describe("Escape on a page that shows messages", () => {
     for (const [name, value] of Object.entries(PLACES)) {
       Object.defineProperty(globalThis, name, { configurable: true, value });
     }
-    mock.method(document, "querySelectorAll", open);
+    mock.method(document, "querySelector", (selector: string) =>
+      selector.includes(above.kind) ? document.documentElement : null,
+    );
   });
 
-  afterEach(closeMessages);
+  afterEach(() => {
+    above.kind = "nothing";
+    closeMessages();
+  });
 
   after(() => {
     mock.restoreAll();
@@ -98,14 +103,20 @@ describe("Escape on a page that shows messages", () => {
     ["the input method", () => press("#empty", { isComposing: true })],
     ["the held key of an earlier press", () => press("main", { repeat: true })],
     ["another key", () => press("main", { key: "Enter" })],
-    [
-      "an open dialog",
-      () => {
-        open.mock.mockImplementationOnce(() => [{}]);
+    ...[
+      ["an open dialog", "dialog:modal"] as const,
+      ["the open panel of a Highlight", "[popover=auto]:popover-open"] as const,
+    ].map(
+      ([taker, kind]) =>
+        [
+          taker,
+          () => {
+            above.kind = kind;
 
-        return press("main");
-      },
-    ],
+            return press("main");
+          },
+        ] as const,
+    ),
   ] as const;
 
   for (const [taker, presses] of taken) {

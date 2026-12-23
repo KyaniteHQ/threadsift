@@ -20,6 +20,8 @@ export const DATABASE = {
   adopt: () => Promise.resolve(false),
 } as const satisfies LibraryDatabase;
 
+export const SIGNED_IN = { ...DATABASE, signIn: "this-sign-in" } as const;
+
 export async function drawn(): Promise<void> {
   await nextTurn();
   await nextTurn();
@@ -58,6 +60,10 @@ export async function openOn(page: Readonly<Element>, node: ReactNode) {
   };
 }
 
+export function giveWindow(name: "history" | "setTimeout" | "clearTimeout", value: object): void {
+  Object.defineProperty(window, name, { configurable: true, value });
+}
+
 export function reactPage() {
   const restore = keptGlobals(["window", "document"]);
   const { window, document } = parseHTML("<!doctype html><main></main>");
@@ -67,7 +73,7 @@ export function reactPage() {
   withFreshStorage();
 
   before(() => {
-    for (const [name, value] of Object.entries({ window, document })) {
+    for (const [name, value] of Object.entries({ window: { __proto__: window }, document })) {
       Object.defineProperty(globalThis, name, { configurable: true, value });
     }
   });

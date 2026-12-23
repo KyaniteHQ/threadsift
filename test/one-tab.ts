@@ -84,7 +84,6 @@ export class OneTab {
       tell: () => {
         this.told = true;
       },
-      silence: () => {},
     },
   );
 

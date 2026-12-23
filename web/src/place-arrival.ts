@@ -34,7 +34,7 @@ function newArrival(place: Place | null): Arrival {
   };
 }
 
-const NO_ARRIVAL = newArrival(null);
+export const NO_ARRIVAL = newArrival(null);
 
 export function useNewArrival(): Arrival {
   const { address, visit } = useRoute();

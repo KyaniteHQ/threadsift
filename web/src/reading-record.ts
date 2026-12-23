@@ -65,11 +65,13 @@ class VisitRecord implements ReadingRecord {
     this.completed = opening;
     this.waiting = { ...opening, percent: READING_PROGRESS_MAX };
     this.visit.fitted();
-    this.send();
+    this.keep();
   };
 
   readonly keep = (): void => {
-    this.send();
+    const record = this.due();
+
+    if (record !== null) this.senders.keep(record, this.refusal(record));
   };
 
   readonly flush = (): void => {
@@ -77,12 +79,6 @@ class VisitRecord implements ReadingRecord {
 
     this.senders.flush(record, this.refusal(record));
   };
-
-  private send(): void {
-    const record = this.due();
-
-    if (record !== null) this.senders.keep(record, this.refusal(record));
-  }
 
   private due(): Measurement | null {
     const record = this.waiting;

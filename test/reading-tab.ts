@@ -4,25 +4,17 @@ import type { TestContext } from "node:test";
 import type { Item } from "../src/core/contract/item-wire.ts";
 import { DatabaseContext } from "../web/src/database-context.ts";
 import { useNewLibraryStore } from "../web/src/library-store.ts";
-import { ArrivalContext } from "../web/src/place-arrival.ts";
-import type { Arrival } from "../web/src/place-arrival.ts";
+import { ArrivalContext, NO_ARRIVAL } from "../web/src/place-arrival.ts";
 import { useProgressSender } from "../web/src/use-progress-sender.ts";
 import { useReadingPlace } from "../web/src/use-reading-place.ts";
 import type { Instance } from "./instance.ts";
 import { until } from "./library-fixtures.ts";
-import { DATABASE, drawn, openOn } from "./react-page.ts";
+import { DATABASE, drawn, giveWindow, openOn } from "./react-page.ts";
 import { storedItem, storedReading } from "./reading-fixtures.ts";
 
 const { createElement, useLayoutEffect, useMemo, useRef, useState } = await import("react");
 
 type Detail = Awaited<ReturnType<Instance["detail"]>>;
-
-const NO_ARRIVAL: Arrival = {
-  place: null,
-  waiting: () => false,
-  end: () => {},
-  whenEnded: () => {},
-};
 
 const WINDOW_PX = 100;
 
@@ -95,16 +87,14 @@ function pagePauses() {
   const waiting = new Map<number, () => void>();
   let last = 0;
 
-  Object.assign(window, {
-    setTimeout: (run: () => void, ms: number) => {
-      last += 1;
-      if (ms < LONGEST_PAUSE_MS) waiting.set(last, run);
+  giveWindow("setTimeout", (run: () => void, ms: number) => {
+    last += 1;
+    if (ms < LONGEST_PAUSE_MS) waiting.set(last, run);
 
-      return last;
-    },
-    clearTimeout: (timer: number) => {
-      waiting.delete(timer);
-    },
+    return last;
+  });
+  giveWindow("clearTimeout", (timer: number) => {
+    waiting.delete(timer);
   });
 
   return (): void => {

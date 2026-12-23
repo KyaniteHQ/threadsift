@@ -13,6 +13,7 @@ export interface ShownMessage extends Message {
 interface Messages {
   readonly show: (key: string, message: Message) => void;
   readonly close: (key: string) => void;
+  readonly closeTitled: () => void;
   readonly shown: () => ReadonlyArray<ShownMessage>;
   readonly subscribe: (changed: () => void) => () => void;
 }
@@ -44,6 +45,9 @@ function createMessages(): Messages {
     },
     close: (key) => {
       if (shown.some((each) => each.key === key)) change(shown.filter((each) => each.key !== key));
+    },
+    closeTitled: () => {
+      change(shown.filter(({ title }) => title === undefined));
     },
     shown: () => shown,
     subscribe: (changed) => {

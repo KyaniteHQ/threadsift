@@ -154,7 +154,7 @@ On 12 December 2026 a Chromium probe of 21 processing Items reached four concurr
 
 - The Library stays mounted and `inert` behind the Reader, because its loaded pages and its scroll position live only in the mounted screen. Any other page is read again from its start when the Reader closes onto it.
 - A covered Library neither scrolls nor takes focus. Three late events could make it do so: a Sort change from another tab, a finished Paste and a Try again. Each does nothing while an Item is open, and closing the Reader puts the focus on the right row.
-- Escape does not close the Reader, because it belongs to the menus, dialogs and messages over it. A message takes the key last, on `window` and only when nothing prevented its default action. The browser itself uses Escape in a `<select>` and in a search field with text and prevents nothing there, so `message-escape.ts` names those two.
+- Escape does not close the Reader, because it belongs to the menus, dialogs and messages over it. A message takes the key last, on `window` and only when nothing prevented its default action. The browser itself uses Escape in a `<select>` and in a search field with text and prevents nothing there. It also closes a native dialog and an open `popover="auto"`, such as the panel of a Highlight, with that key. So `message-escape.ts` names these four.
 - An Item that the list does not hold is read by its id whatever the list does, so an address still opens its Item when the list read fails.
 - The first detail read starts before the Reader's module arrives. It belongs to one library and one Item, because a Restore can use an Item number again. When the owner leaves the Item or the library changes, the read is dropped, and a later visit reads again.
 

@@ -7,7 +7,7 @@ import { hearInstanceTime } from "../web/src/instance-clock.ts";
 import { useNewLibraryStore } from "../web/src/library-store.ts";
 import { MESSAGES, act } from "../web/src/messages.ts";
 import { ITEM } from "./note-storage.ts";
-import { DATABASE, drawn, openOn, reactPage } from "./react-page.ts";
+import { DATABASE, SIGNED_IN, drawn, lastDrawn, openOn, reactPage } from "./react-page.ts";
 import { shownTexts } from "./shown-messages.ts";
 
 const { createElement, useLayoutEffect } = await import("react");
@@ -17,8 +17,6 @@ type Store = ReturnType<typeof useNewLibraryStore>;
 type Call = Readonly<PromiseWithResolvers<Response>>;
 
 const PRESSED = { id: ITEM, revision: 1, title: "Private title", processing: false } as const;
-
-const SIGNED_IN = { ...DATABASE, signIn: "this-sign-in" } as const;
 
 function Library({ drawsStore }: Readonly<{ drawsStore: (store: Store) => void }>) {
   const store = useNewLibraryStore();
@@ -40,11 +38,8 @@ async function openLibrary(page: Readonly<Element>) {
       createElement(Library, { drawsStore: draws }),
     ),
   );
-  const store = draws.mock.calls.at(-1)?.arguments[0];
 
-  assert.ok(store);
-
-  return { store, close };
+  return { store: lastDrawn(draws), close };
 }
 
 function heldFetch() {

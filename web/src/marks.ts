@@ -18,7 +18,6 @@ export interface MarkOutcome {
   readonly replaced: () => void;
   readonly confirm: (id: number) => void;
   readonly tell: (trouble: MarkTrouble, title: string) => void;
-  readonly silence: () => void;
 }
 
 type Pressed = Pick<PressedItem, "id" | "revision" | "title">;
@@ -71,7 +70,6 @@ class MarkLanes implements Marks {
   readonly leave: Marks["leave"] = () => {
     this.lanes = new Map();
     this.publish(new Map());
-    this.outcome.silence();
   };
 
   readonly subscribe: Marks["subscribe"] = (changed) => {

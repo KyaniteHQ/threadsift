@@ -1,6 +1,7 @@
 import { MESSAGES, act } from "./messages.ts";
 import type { ShownMessage } from "./messages.ts";
-import { topmostModal } from "./topmost-modal.ts";
+
+const CLOSED_BY_THE_BROWSER = "dialog:modal, [popover=auto]:popover-open";
 
 function takesEscape(target: EventTarget | null): boolean {
   if (target instanceof HTMLSelectElement) return true;
@@ -22,7 +23,7 @@ function isFree({ key, repeat, isComposing, defaultPrevented, target }: Press): 
     !isComposing &&
     !defaultPrevented &&
     !takesEscape(target) &&
-    topmostModal() === null
+    document.querySelector(CLOSED_BY_THE_BROWSER) === null
   );
 }
 

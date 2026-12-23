@@ -8,11 +8,9 @@ import { startRoute } from "../web/src/route-state.ts";
 import { useRouting } from "../web/src/routing.ts";
 import { usePagePaste } from "../web/src/use-page-paste.ts";
 import { useShownCard } from "../web/src/use-shown-card.ts";
-import { DATABASE } from "./react-page.ts";
+import { SIGNED_IN, giveWindow } from "./react-page.ts";
 
 const { createElement, useLayoutEffect } = await import("react");
-
-const SIGNED_IN = { ...DATABASE, signIn: "this-sign-in" } as const;
 
 interface Tab {
   readonly route: ReturnType<typeof useRouting>;
@@ -78,7 +76,7 @@ function Pages({
 export function tabAt(address: string, items: ReadonlyArray<Item>) {
   const { state } = startRoute({ address, back: null, at: 0 });
 
-  Object.assign(window, { history: { pushState: mock.fn(), replaceState: mock.fn() } });
+  giveWindow("history", { pushState: mock.fn(), replaceState: mock.fn() });
 
   return createElement(
     DatabaseContext,
