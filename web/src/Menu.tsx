@@ -127,25 +127,6 @@ export function MenuPopup({ children }: Readonly<{ children: ReactNode }>) {
   );
 }
 
-export function MenuGroup({
-  label,
-  labelHidden = false,
-  children,
-}: Readonly<{ label: string; labelHidden?: boolean; children: ReactNode }>) {
-  return (
-    <Base.Group>
-      <Base.GroupLabel className={labelHidden ? "vh" : "px-s4 py-s2 text-muted wrap-anywhere"}>
-        {label}
-      </Base.GroupLabel>
-      {children}
-    </Base.Group>
-  );
-}
-
-export function MenuRule() {
-  return <Base.Separator className="my-s1 border-t border-line" />;
-}
-
 export function MenuLink({
   to,
   current,

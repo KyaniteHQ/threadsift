@@ -27,7 +27,7 @@
   --target: 44px;
   --ctl-h: 34px; --field-h: 40px; --seg-h: 30px; --model-list-max: calc(var(--target) * 7); --link-pad: 0px;
   --mark: 8px; --ind: 32px; --media-max: 560px;
-  --ic-s: 15px; --ic: 18px; --ic-m: 20px; --ic-l: 24px;
+  --ic-s: 15px; --ic: 18px; --ic-m: 20px;
   --avatar: 40px;
   --pop-w: 25rem;
   --pop-end: 0px;
@@ -37,7 +37,6 @@
   --pop-row: 0px;
   --hw-plain: 1px;
   --menu-w: 13.5rem; --help-w: 18rem;
-  --confirm-w: 26rem;
   --tag-c: 0.13; --x-logo: light-dark(oklch(0 0 0), oklch(1 0 0));
   --rd-row-h: 60px; --rd-gutter: 40px; --rd-gutter-s: 20px; --rd-max: 1320px;
   --code-pad-y: 10px; --code-pad-x: 12px;

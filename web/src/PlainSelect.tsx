@@ -2,7 +2,11 @@ import { useCallback, useId } from "react";
 import type { ChangeEvent } from "react";
 
 import { Icon } from "./Icon.tsx";
-import type { SelectOption } from "./Select.tsx";
+
+interface SelectOption<Value extends string> {
+  readonly value: Value;
+  readonly label: string;
+}
 
 export function PlainSelect<Value extends string>({
   label,
