@@ -55,7 +55,7 @@ Anthropic, xAI and OpenRouter show an **Effort** list under **Model** when the P
 
    Start the container with the token it prints in the `CLAUDE_CODE_OAUTH_TOKEN` environment variable. Keep `--env-file "$HOME/threadsift.env"` on the run command, because a container started without it has no secret key, and add `--env CLAUDE_CODE_OAUTH_TOKEN` beside it. Set the variable when the container starts. An export in a later `podman exec` shell does not reach the running app.
 
-4. Open Settings, choose "Claude Code in this container" as the Provider, press **Save**, then press **Verify**.
+4. Open **Settings**, then **AI Provider**. Choose "Claude Code in this container" as the Provider, press **Save**, then press **Verify**.
 
 Installing, updating or removing Claude Code needs a restart. Until the Instance finds the `claude` program on its `PATH`, Settings lists Claude Code under "Not available on this instance" and says so. [Claude Code's model configuration](https://code.claude.com/docs/en/model-config#model-aliases) gives the minimum version for Sonnet 5.5.
 
@@ -83,7 +83,7 @@ npm 12 skips the install script unless you allow it. On npm 12, run `podman exec
 
    Codex prints a link and a code. Open the link on any device, enter the code and approve. A token in the container's environment does not sign Codex in. The login is saved in `/data/codex/auth.json` in the volume.
 
-4. Open Settings, choose "Codex in this container" as the Provider, press **Save**, then press **Verify**.
+4. Open **Settings**, then **AI Provider**. Choose "Codex in this container" as the Provider, press **Save**, then press **Verify**.
 
 Installing, updating or removing Codex needs a restart.
 
@@ -105,7 +105,7 @@ Threadsift sends X links to Grok Bot, which reads the posts and replies and save
 
 The bot runs in Grok's cloud, so it needs a public `https` address for the Instance. Set `THREADSIFT_PUBLIC_ORIGIN` to that address, then recreate the container or deploy the Worker. Then open **Bot setup** in the Instance menu and follow its 4 steps. **Send test task** costs the bot one run.
 
-In Settings, X posts, choose the reader of pasted X links: Auto (the default), Grok Bot or X API (paid). The Auto line names the reader it would use now. Auto uses the bot when it can send. Otherwise it uses the X API when a Bearer token is saved, which spends your X API credit. With neither, the link stays a Link-only Item.
+In **Settings**, then **X posts**, choose the reader of pasted X links: Auto (the default), Grok Bot or X API (paid). With Auto chosen, the help beside **Read X links with** names the reader it would use now. Auto uses the bot when it can send. Otherwise it uses the X API when a Bearer token is saved, which spends your X API credit. With neither, the link stays a Link-only Item.
 
 When you ask the bot to import all your bookmarks, it saves the links first. If Grok Bot reads the threads, its X archive search allows 30 calls a minute and 1,000 a day. Reading replies for thousands of bookmarks can take days. X does not publish limits for the bot's bookmark tools.
 

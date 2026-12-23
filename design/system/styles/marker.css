@@ -130,6 +130,8 @@
   --r4: 2px;
   --card-r: 0px;
   --field-r: 0px;
+  --field-edge: var(--hw);
+  --field-pad: var(--s3);
   --lead-r: 0px;
   --hw: 1px;
   --ctl-hw: 1.5px;

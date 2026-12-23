@@ -1,6 +1,16 @@
 import { useCallback, useId } from "react";
 import type { ChangeEvent } from "react";
 
+import { useInSetting } from "./setting-context.ts";
+
+const IN_SETTING = {
+  label: "inline-flex min-h-target cursor-pointer items-center gap-s2 text-body",
+  input: "m-0 size-(--ic-m) flex-none",
+  hint: "vh",
+} as const;
+
+const ON_PAGE = { label: "tok-scope-name", input: undefined, hint: "fld-help" } as const;
+
 export function CheckOption({
   label,
   hint,
@@ -20,6 +30,7 @@ export function CheckOption({
 }>) {
   const id = useId();
   const hintId = useId();
+  const classes = useInSetting() ? IN_SETTING : ON_PAGE;
 
   const change = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
@@ -30,10 +41,11 @@ export function CheckOption({
 
   return (
     <>
-      <label className="tok-scope-name" htmlFor={id}>
+      <label className={classes.label} htmlFor={id}>
         <input
           id={id}
           type="checkbox"
+          className={classes.input}
           name={name}
           value={value}
           checked={checked}
@@ -43,7 +55,7 @@ export function CheckOption({
         />
         {label}
       </label>
-      <p id={hintId} className="fld-help">
+      <p id={hintId} className={classes.hint}>
         {hint}
       </p>
     </>

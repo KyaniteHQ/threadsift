@@ -2,8 +2,13 @@ import { useCallback, useRef } from "react";
 
 import { SETTINGS } from "./access-text.ts";
 import { Alert } from "./Alert.tsx";
+import { useInSetting } from "./setting-context.ts";
+import { SETTING_BOX } from "./SettingParts.tsx";
+import { OUTLINED_BUTTON } from "./SwapButton.tsx";
 import { useCopyText } from "./use-copy-text.ts";
 import { useFocusOnMount } from "./use-form.ts";
+
+const SECRET_BOX = `${SETTING_BOX} w-full resize-none border-solid border-ctl-line py-s2 font-mono text-code text-text break-all`;
 
 export function CopyableSecret({
   value,
@@ -18,6 +23,7 @@ export function CopyableSecret({
   copyError: string;
   focus?: boolean;
 }>) {
+  const inSetting = useInSetting();
   const field = useRef<HTMLTextAreaElement>(null);
   useFocusOnMount(field, focus);
 
@@ -32,10 +38,10 @@ export function CopyableSecret({
 
   return (
     <>
-      <div className="reveal-row">
+      <div className={inSetting ? "flex flex-col items-start gap-s3" : "reveal-row"}>
         <textarea
           ref={field}
-          className="reveal-value"
+          className={inSetting ? SECRET_BOX : "reveal-value"}
           readOnly
           rows={2}
           cols={value.length}
@@ -45,7 +51,7 @@ export function CopyableSecret({
           aria-describedby={helpId}
           onFocus={select}
         />
-        <button type="button" className="btn" onClick={copy}>
+        <button type="button" className={inSetting ? OUTLINED_BUTTON : "btn"} onClick={copy}>
           {copied ? SETTINGS.copied : SETTINGS.copy}
         </button>
       </div>

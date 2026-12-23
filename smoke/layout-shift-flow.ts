@@ -138,12 +138,12 @@ export async function populatedLibraryShifts(page: Page, browser: Browser): Prom
 
     const topic = await shiftsOn(phone, "Topic page", phone.locator("article.rl-row"));
 
-    await phone.goto("/settings");
+    await phone.goto("/settings/ai");
 
     const settings = await shiftsOn(
       phone,
       "Settings",
-      phone.locator('main.st-main[aria-busy="false"] h2'),
+      phone.locator('main[aria-busy="false"] #ai h2'),
     );
 
     await phone.goto(item);

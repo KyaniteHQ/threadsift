@@ -31,10 +31,10 @@ export type ConnectNotice = z.infer<typeof ConnectNoticeSchema>;
 
 export const NOTICE_PARAMETER = "openrouter";
 
-const SETTINGS_PATH = "/settings";
+const AI_SETTING_PATH = "/settings/ai";
 
 export function returnAddress(notice: ConnectNotice | null): string {
-  return notice === null ? SETTINGS_PATH : `${SETTINGS_PATH}?${NOTICE_PARAMETER}=${notice}`;
+  return notice === null ? AI_SETTING_PATH : `${AI_SETTING_PATH}?${NOTICE_PARAMETER}=${notice}`;
 }
 
 export type OpenRouterExchange =

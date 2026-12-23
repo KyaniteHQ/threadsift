@@ -145,10 +145,8 @@ export const SPENT_RESET_CODE = {
 } as const;
 
 export const SETTINGS = {
-  title: "Settings",
   instanceSettings: "Instance settings",
-  tokensTitle: "Agent tokens",
-  tokensIntro:
+  tokensHelp:
     "Create a separate token for each program, such as the browser extension, Grok Bot or an MCP client. Tokens let programs use the library without your owner key, within the scopes you pick.",
   tokenName: "Token name",
   tokenNameRequired: "Enter a token name.",
@@ -169,7 +167,6 @@ export const SETTINGS = {
   scopesRequired: "Select at least one scope.",
   scopesNone:
     "This token has no access because its scopes can’t be read. Revoke it and create a new one.",
-  scopesMeta: "scopes: {scopes}",
   createToken: "Create token",
   creatingToken: "Creating…",
   tokenCreateFailed: "Couldn’t create the token. Try again.",
@@ -182,12 +179,9 @@ export const SETTINGS = {
   copied: "Copied",
   copyFailed: "The browser blocked copying. Copy the selected token from the field.",
   commandCopyFailed: "The browser blocked copying. Copy the selected command.",
-  jumpLabel: "Jump to section",
-  sectionsLabel: "Settings sections",
   done: "Close",
-  created: "created {when}",
-  lastUsed: "last used {when}",
-  neverUsed: "never used",
+  lastUsed: "Last used {when}",
+  neverUsed: "Never used",
   revoke: "Revoke",
   revokeAllFailed:
     "Couldn’t confirm whether all tokens were revoked. Try again or reload the page to check.",

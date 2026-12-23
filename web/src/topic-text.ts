@@ -1,8 +1,8 @@
+import { INDEX_PATH } from "./address.ts";
 import { filled } from "./filled.ts";
 import { plural } from "./plural.ts";
 
 export const TOPIC_PAGE = {
-  backToIndex: "Back to Index",
   overviewHeading: "Overview",
   overviewPending: "Writing overview…",
   overviewFailed: "Couldn’t write the overview.",
@@ -25,6 +25,8 @@ export const TOPIC_PAGE = {
   disagreementsHeading: "Known disagreements",
   disagreementsEntryLabel: "Items in this disagreement",
 } as const;
+
+export const TO_INDEX = { to: INDEX_PATH, label: "Back to Index" } as const;
 
 const BUILT_FROM_SOME = "Built from {built} of {total} items";
 const BUILT_FROM_ALL = "Built from all {total} items";

@@ -5,7 +5,7 @@ import { PageFrame } from "./PageFrame.tsx";
 import { RetryNotice } from "./RetryRegions.tsx";
 import type { Route } from "./routing.ts";
 import { titleOf } from "./screens.ts";
-import { TOPIC_PAGE } from "./topic-text.ts";
+import { TO_INDEX, TOPIC_PAGE } from "./topic-text.ts";
 import { TopicItemsSection } from "./TopicItemsSection.tsx";
 import { TopicOverview } from "./TopicOverview.tsx";
 import { useTopicPage } from "./use-topic-page.ts";
@@ -67,7 +67,7 @@ export function TopicPage({ topicKey, route }: Readonly<{ topicKey: string; rout
   return (
     <>
       <title>{titleOf("topic", name)}</title>
-      <PageFrame title={name} ready={state.status !== "loading"} backToIndex>
+      <PageFrame title={name} ready={state.status !== "loading"} back={TO_INDEX}>
         <main className="pg-col rl-col" aria-busy={state.status === "loading"}>
           <RetryNotice
             failed={state.status === "failed"}

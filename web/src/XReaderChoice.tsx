@@ -1,15 +1,13 @@
-import { maxSpendBefore } from "../../src/core/contract/x-api-contract.ts";
 import { X_READER_CHOICES } from "../../src/core/contract/x-settings-contract.ts";
 import type { XReaderChoice } from "../../src/core/contract/x-settings-contract.ts";
 import { filled } from "./filled.ts";
 import { RadioChoice } from "./RadioChoice.tsx";
-import { X_API_TEXT as copy, spendText, xAmount } from "./x-api-text.ts";
+import { Choices, SETTING_FORM, SETTING_NOTE, SettingRow } from "./SettingParts.tsx";
+import { X_API_TEXT as copy, xAmount } from "./x-api-text.ts";
 import type { XSectionView } from "./x-api.ts";
-import { X_TEXT, READER_HELP, READER_LABELS } from "./x-text.ts";
+import { BOT_STATES, READER_HELP, READER_LABELS, X_TEXT } from "./x-text.ts";
 
 const LABEL_ID = "x-reader-label";
-
-const SPEND_ID = "x-reader-spend";
 
 const NOTE_ID = "x-reader-note";
 
@@ -22,47 +20,44 @@ function autoReason(view: Readonly<XSectionView>) {
   }[view.auto.because];
 }
 
+function helpOf(view: Readonly<XSectionView>): string {
+  return view.reader === "auto" ? autoReason(view) : READER_HELP[view.reader];
+}
+
+function problemOf({ reader, auto, bot }: Readonly<XSectionView>): string | null {
+  if (reader === "auto") return auto.because === "no-reader" ? copy.autoNone : null;
+
+  return reader === "grok-bot" && bot !== "ready"
+    ? filled(X_TEXT.botState, { state: BOT_STATES[bot] })
+    : null;
+}
+
 export function ReaderChoice({
   view,
   busy,
   pick,
 }: Readonly<{ view: XSectionView; busy: boolean; pick: (reader: XReaderChoice) => void }>) {
-  const { spend } = view;
+  const problem = problemOf(view);
+
   return (
-    <div className="stack" aria-busy={busy}>
-      <span id={LABEL_ID} className="label">
-        {X_TEXT.readerLabel}
-      </span>
-      <div
-        role="radiogroup"
-        className="st-seg"
-        aria-labelledby={LABEL_ID}
-        aria-describedby={NOTE_ID}
-      >
-        {X_READER_CHOICES.map((reader) => (
-          <RadioChoice
-            key={reader}
-            id={`x-reader-${reader}`}
-            describedBy={reader === "x-api" ? SPEND_ID : undefined}
-            name={LABEL_ID}
-            value={reader}
-            label={READER_LABELS[reader]}
-            checked={view.reader === reader}
-            busy={busy}
-            pick={pick}
-          />
-        ))}
-      </div>
-      <p id={NOTE_ID} className="fld-help">
-        {autoReason(view)}
-      </p>
-      <p id={SPEND_ID} className="fld-help">
-        {spendText(spend)}
-      </p>
-      {spend.today.micros > maxSpendBefore(spend.dayLimitMicros, spend.itemLimitMicros) ? (
-        <p className="fld-help">{copy.readsWait}</p>
-      ) : null}
-      {view.reader === "auto" ? null : <p className="fld-help">{READER_HELP[view.reader]}</p>}
+    <div className={SETTING_FORM} aria-busy={busy}>
+      <SettingRow id={LABEL_ID} name={X_TEXT.readerLabel} help={helpOf(view)} helpId={NOTE_ID}>
+        <Choices labelledBy={LABEL_ID} describedBy={NOTE_ID}>
+          {X_READER_CHOICES.map((reader) => (
+            <RadioChoice
+              key={reader}
+              id={`x-reader-${reader}`}
+              name={LABEL_ID}
+              value={reader}
+              label={READER_LABELS[reader]}
+              checked={view.reader === reader}
+              busy={busy}
+              pick={pick}
+            />
+          ))}
+        </Choices>
+      </SettingRow>
+      {problem === null ? null : <p className={SETTING_NOTE}>{problem}</p>}
     </div>
   );
 }

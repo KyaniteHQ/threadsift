@@ -5,6 +5,7 @@ import { z } from "zod";
 import { AI_TEXT } from "./ai-text.ts";
 import { useDatabase } from "./database-context.ts";
 import { MODEL_LAYOUTS, readEntry, writeEntry } from "./database-storage.ts";
+import { NamedPart, SETTING_ERROR } from "./SettingParts.tsx";
 import type { ListView } from "./use-model-list.ts";
 
 const MAX_MODEL_LAYOUT_TARGETS = 12;
@@ -37,43 +38,35 @@ function stored(database: string): Record<string, Layout> {
   }
 }
 
+const HIDDEN = "fld pointer-events-none invisible";
+
 function Reserve({
-  help,
-  filter,
+  name,
+  filter = false,
   rows,
-  line,
-}: Readonly<{
-  help: string | undefined;
-  filter?: boolean;
-  rows?: number | undefined;
-  line?: boolean;
-}>) {
-  const style =
-    rows === undefined
-      ? undefined
-      : { blockSize: `calc(var(--row-h) * ${String(rows)} + 2 * var(--hw))` };
+}: Readonly<{ name: string; filter?: boolean; rows?: number | undefined }>) {
   return (
-    <div className="model-reserve fld" aria-hidden="true">
-      <span className="label">{AI_TEXT.model}</span>
-      {help === undefined ? null : <p className="fld-help">{help}</p>}
-      {filter === true ? (
-        <div className="fld">
-          <span className="label">{AI_TEXT.modelFilter}</span>
-          <div className="field" />
-          <span className="fld-help model-match-count" />
-        </div>
-      ) : null}
-      <div className="mc-list" style={style} />
-      {line === true ? <p className="fld-err" /> : null}
+    <div className={HIDDEN} aria-hidden="true">
+      <NamedPart name={name}>{name}</NamedPart>
+      {filter ? <div className="min-h-target" /> : null}
+      <div
+        style={{
+          blockSize:
+            rows === undefined
+              ? "var(--model-list-max)"
+              : `min(var(--target) * ${String(rows)}, var(--model-list-max))`,
+        }}
+      />
+      <p className={SETTING_ERROR} />
     </div>
   );
 }
 
 function ReserveHeight({ height }: Readonly<{ height: number }>) {
   return (
-    <div className="model-reserve fld" aria-hidden="true">
-      <div className="model-height" style={{ blockSize: height }} />
-      <p className="fld-err" />
+    <div className={HIDDEN} aria-hidden="true">
+      <div style={{ blockSize: height }} />
+      <p className={SETTING_ERROR} />
     </div>
   );
 }
@@ -107,14 +100,14 @@ function remember(
     width,
     modelHeight: modelNode.getBoundingClientRect().height,
     effortHeight: effortNode?.getBoundingClientRect().height ?? 0,
-    rows: modelNode.querySelectorAll(".mc-row").length,
+    rows: modelNode.querySelectorAll("[data-choice]").length,
     filter: modelNode.querySelector('input[type="search"]') !== null,
-    effort: effortNode?.querySelector(".mc-list")
+    effort: effortNode?.querySelector("[data-choices]")
       ? "list"
       : effortNode?.firstElementChild
         ? "text"
         : "none",
-    effortRows: effortNode?.querySelectorAll(".mc-row").length ?? 0,
+    effortRows: effortNode?.querySelectorAll("[data-choice]").length ?? 0,
   };
   const layouts = new Map(Object.entries(stored(database)));
   if (layouts.size <= MAX_MODEL_LAYOUT_TARGETS && sameLayout(layouts.get(target), layout)) {
@@ -143,6 +136,7 @@ function useRegionLayout({ target, savedTarget, view }: Readonly<RegionProps>, h
     if (!modelNode) throw new Error("Missing mounted Model control");
     const measure = () => {
       const currentWidth = modelNode.getBoundingClientRect().width;
+      if (currentWidth === 0) return;
       setWidth(currentWidth);
       if (!persist || target === null) return;
       remember(database, target, savedTarget, currentWidth, modelNode, effortNode);
@@ -167,12 +161,10 @@ interface RegionProps {
   effort: ReactNode;
   offersEffort: boolean;
   hasTarget: boolean;
-  modelHelp: string | undefined;
-  effortHelp: string | undefined;
 }
 
 export function ModelRegion(props: Readonly<RegionProps>) {
-  const { model, effort, offersEffort, hasTarget, modelHelp, effortHelp } = props;
+  const { model, effort, offersEffort, hasTarget } = props;
   const hasEffort = effort !== undefined && effort !== null;
   const { modelBox, effortBox, remembered, width, settled } = useRegionLayout(props, hasEffort);
   const exact = remembered?.width === width;
@@ -184,27 +176,24 @@ export function ModelRegion(props: Readonly<RegionProps>) {
   const legacyHeight = reserve && exact && !withLine ? remembered.modelHeight : undefined;
   const effortMin = reserveEffort && exact ? { minBlockSize: remembered.effortHeight } : undefined;
   return (
-    <div className="model-field">
-      <div className="model-slot" style={modelMin}>
+    <div className="grid content-start gap-s2">
+      <div className="grid items-start *:[grid-area:1/1]" data-slot="model" style={modelMin}>
         {legacyHeight === undefined ? null : <ReserveHeight height={legacyHeight} />}
         {reserve && !exact ? (
           <Reserve
-            help={modelHelp}
+            name={AI_TEXT.model}
             filter={remembered?.filter ?? true}
             rows={remembered?.rows}
-            line
           />
         ) : null}
-        <div className="model-controls" ref={modelBox}>
+        <div className="grid content-start gap-s2" ref={modelBox}>
           {model}
         </div>
       </div>
       {hasEffort || reserveEffort ? (
-        <div className="model-slot" style={effortMin}>
-          {reserveEffort && !exact ? (
-            <Reserve help={effortHelp} rows={remembered?.effortRows} />
-          ) : null}
-          <div className="model-controls" ref={effortBox}>
+        <div className="grid items-start *:[grid-area:1/1]" data-slot="effort" style={effortMin}>
+          {reserveEffort && !exact ? <Reserve name={AI_TEXT.effort} rows={1} /> : null}
+          <div className="grid content-start gap-s2" ref={effortBox}>
             {effort}
           </div>
         </div>

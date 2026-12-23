@@ -1,61 +1,36 @@
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
+import { z } from "zod";
 
-import { SCOPES } from "../src/core/contract/agent-token-contract.ts";
+import { sequence } from "../tools/readme-images/sequence.ts";
 import { SETTINGS } from "../web/src/access-text.ts";
+import { SETTING_IDS, SETTINGS_PATH, settingPath } from "../web/src/address.ts";
+import type { SettingId } from "../web/src/address.ts";
 import { AI_TEXT } from "../web/src/ai-text.ts";
-import { pixelsOf } from "../web/src/css-length.ts";
-import { EXPORT_TEXT } from "../web/src/export-text.ts";
-import { OBSIDIAN_TEXT } from "../web/src/obsidian-text.ts";
-import { BOT_STATES, X_TEXT } from "../web/src/x-text.ts";
-import { heldGet } from "./held-reads.ts";
-import { atPhoneWidth, atViewport, expectNoSidewaysScroll, expectTarget } from "./screen-checks.ts";
+import { SETTINGS_PAGE } from "../web/src/settings-text.ts";
+import {
+  PHONE,
+  atViewport,
+  expectNoSidewaysScroll,
+  expectTarget,
+  expectDisplayed,
+  expectSetting,
+  goToSetting,
+  settingEntry,
+  settingHeading,
+  settingList,
+} from "./screen-checks.ts";
 
-const SECTION_COUNT = 12;
+const OLD_HASHES: ReadonlyArray<readonly [hash: string, id: SettingId]> = [
+  ...SETTING_IDS.map((id) => [id, id] as const),
+  ["reddit-account", "reddit"],
+];
 
 const SHORT_WINDOW = { width: 844, height: 390 };
 
-const SHORT_PHONE = { width: 700, height: 330 };
+const TAB_PRESSES = 30;
 
-const sectionHeading = (page: Page, name: string) =>
-  page.getByRole("heading", { level: 2, name, exact: true });
-
-const railOf = (page: Page) =>
-  page.getByRole("navigation", { name: SETTINGS.sectionsLabel, exact: true });
-
-const railLink = (page: Page, name: string) =>
-  railOf(page).locator("a", { hasText: new RegExp(`^${name}$`, "u") });
-
-const jumpOf = (page: Page) =>
-  railOf(page).getByRole("button", { name: SETTINGS.jumpLabel, exact: true });
-
-export const expectFirstSectionCurrent = (page: Page): Promise<void> =>
-  expect(railOf(page).locator("a").first()).toHaveAttribute("aria-current", "location");
-
-export const expectCurrentSection = (page: Page, name: string): Promise<void> =>
-  expect(railLink(page, name)).toHaveAttribute("aria-current", "location");
-
-async function expectScopesAndStates(page: Page): Promise<void> {
-  const scopes = page.getByRole("group", { name: SETTINGS.scopesLabel, exact: true });
-  const checkboxes = scopes.getByRole("checkbox");
-
-  await expect(checkboxes).toHaveCount(SCOPES.length);
-  await expect(checkboxes.first()).toHaveAccessibleDescription(SETTINGS.scopeHintRead);
-
-  const tops = await scopes
-    .locator("label")
-    .evaluateAll((labels) => labels.map((label) => label.getBoundingClientRect().top));
-
-  expect(new Set(tops).size).toBe(SCOPES.length);
-  expect(tops).toEqual(tops.toSorted((a, b) => a - b));
-
-  const states = page.locator("#x-posts dl");
-
-  await expect(states.locator("dt").first()).toHaveText(X_TEXT.botLabel, { ignoreCase: true });
-  await expect(states.locator("dd").first()).toHaveText(
-    new RegExp(`^(${Object.values(BOT_STATES).join("|")})$`, "u"),
-  );
-}
+const LIST_ONLY = new RegExp(`${SETTINGS_PATH}$`, "u");
 
 const copyButton = (box: Locator) => box.getByRole("button", { name: /^(Copy|Copied)$/u });
 
@@ -93,160 +68,132 @@ export async function expectCopy(page: Page, box: Locator, text: string): Promis
   expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(text);
 }
 
-async function expectJumpMenuCloses(page: Page): Promise<void> {
-  const jump = jumpOf(page);
-  const links = railOf(page).getByRole("link");
-
-  await jump.click();
-  await expect(jump).toHaveAttribute("aria-expanded", "true");
-  await page.mouse.click(2, 600);
-  await expect(jump).toHaveAttribute("aria-expanded", "false");
-
-  await jump.click();
-  await links.last().focus();
-  await page.keyboard.press("Tab");
-  await expect(jump).toHaveAttribute("aria-expanded", "false");
-  await expect(railOf(page).locator(":focus")).toHaveCount(0);
-
-  await jump.click();
-  await links.filter({ hasText: /^AI$/u }).click({ modifiers: ["Control"] });
-  await expect(jump).toHaveAttribute("aria-expanded", "true");
-  await expect(page.locator("#ai-title")).not.toBeFocused();
-  await Promise.all(
-    page
-      .context()
-      .pages()
-      .filter((other) => other !== page)
-      .map((other) => other.close()),
-  );
-  await jump.click();
-  await expect(jump).toHaveAttribute("aria-expanded", "false");
-}
-
-async function jumpMenuOnAPhone(page: Page): Promise<void> {
-  const links = railOf(page).getByRole("link");
-  const jump = jumpOf(page);
-
-  await expect(jump).toBeVisible();
-  await expect(links.first()).toBeHidden();
-  await expectTarget(jump);
-  await jump.click();
-  await expect(jump).toHaveAttribute("aria-expanded", "true");
-  await expect(links.first()).toBeVisible();
-  await Promise.all((await links.all()).map((link) => expectTarget(link)));
-  await page.keyboard.press("Escape");
-  await expect(links.first()).toBeHidden();
-  await expect(jump).toBeFocused();
-  await expectJumpMenuCloses(page);
-  await jump.click();
-  await links.filter({ hasText: /^Backup$/u }).click();
-  await expect(links.first()).toBeHidden();
-  await expect(sectionHeading(page, EXPORT_TEXT.sectionTitle)).toBeFocused();
-  await expectNoSidewaysScroll(page);
-}
-
-async function jumpMenuClosesWhenTheWindowGrows(page: Page): Promise<void> {
-  const jump = jumpOf(page);
-
-  await jump.click();
-  await expect(jump).toHaveAttribute("aria-expanded", "true");
-  await atViewport(page, { width: 1000, height: 800 }, async () => {
-    await expect(jump).toBeHidden();
+async function everyAddress(page: Page): Promise<void> {
+  await sequence(OLD_HASHES, async ([hash, id]) => {
+    await page.goto(`${SETTINGS_PATH}#${hash}`);
+    await expectSetting(page, id);
+    await expect(settingEntry(page, id)).toHaveAttribute("aria-current", "page");
   });
-  await expect(jump).toHaveAttribute("aria-expanded", "false");
+  await page.goto(`${settingPath("obsidian")}#tokens`);
+  await expectSetting(page, "tokens");
+  await page.goto(`${SETTINGS_PATH}?openrouter=incomplete#ai`);
+  await expect(page.getByText(AI_TEXT.connectIncomplete, { exact: true }).first()).toBeVisible();
+  await expectDisplayed(page, "ai");
+  await sequence(SETTING_IDS, (id) => goToSetting(page, id));
+  await page.reload();
+  await expectSetting(page, "tokens");
 }
 
-async function jumpTo(page: Page, name: string): Promise<void> {
-  if (await jumpOf(page).isVisible()) await jumpOf(page).click();
+async function expectTabStaysIn(page: Page, id: SettingId): Promise<void> {
+  const reached = new Set<string>();
 
-  await railLink(page, name).click();
-  await expectCurrentSection(page, name);
+  await sequence(Array.from({ length: TAB_PRESSES }), async () => {
+    await page.keyboard.press("Tab");
+
+    const owner = await page.evaluate(
+      () => document.activeElement?.closest("main section[id]")?.id ?? null,
+    );
+
+    if (owner !== null) reached.add(owner);
+  });
+  expect([...reached]).toEqual([id]);
 }
 
-async function expectJumpsMarkTheirSection(page: Page): Promise<void> {
-  await expectFirstSectionCurrent(page);
-  await jumpTo(page, "GitHub token");
-  await jumpTo(page, "Backup");
-  await jumpTo(page, "AI");
+async function backAndForward(page: Page): Promise<void> {
+  await page.goto(SETTINGS_PATH);
+  await expectDisplayed(page, "look");
+  await expect(page).toHaveURL(LIST_ONLY);
+  await expect(settingEntry(page, "look")).toHaveAttribute("aria-current", "page");
+  await goToSetting(page, "github");
+  await goToSetting(page, "grok-bot");
+  await page.goBack();
+  await expectSetting(page, "github");
+  await expectTabStaysIn(page, "github");
+  await page.goForward();
+  await expectSetting(page, "grok-bot");
+  await expectTabStaysIn(page, "grok-bot");
+}
+
+async function listOnAPhone(page: Page): Promise<void> {
+  const back = page
+    .locator(".pg-head")
+    .getByRole("link", { name: SETTINGS_PAGE.title, exact: true });
+
+  await atViewport(page, PHONE, async () => {
+    await expect(settingList(page)).toBeHidden();
+    await expectDisplayed(page, "grok-bot");
+    await expectTarget(back);
+    await settingHeading(page, "grok-bot").focus();
+    await expectTabStaysIn(page, "grok-bot");
+    await expectNoSidewaysScroll(page);
+    await back.click();
+    await expect(page).toHaveURL(LIST_ONLY);
+    await expectDisplayed(page, null);
+    await expect(settingEntry(page, "grok-bot")).toBeFocused();
+    await Promise.all(
+      (await settingList(page).getByRole("link").all()).map((entry) => expectTarget(entry)),
+    );
+    await expectNoSidewaysScroll(page);
+    await page.goBack();
+    await expectSetting(page, "grok-bot");
+    await page.goForward();
+    await expect(settingEntry(page, "grok-bot")).toBeFocused();
+  });
+  await expectDisplayed(page, "look");
+  await atViewport(page, PHONE, async () => {
+    await expect(settingList(page)).toBeVisible();
+    await expectDisplayed(page, null);
+  });
 }
 
 async function onAShortWindow(page: Page): Promise<void> {
   await atViewport(page, SHORT_WINDOW, async () => {
-    await page.goto("/settings");
-    await expect(sectionHeading(page, OBSIDIAN_TEXT.title)).toBeVisible();
-    await expectJumpsMarkTheirSection(page);
-    await railLink(page, "Backup").scrollIntoViewIfNeeded();
-    await expect(railLink(page, "Backup")).toBeInViewport({ ratio: 1 });
-  });
-  await atViewport(page, SHORT_PHONE, async () => {
-    await page.goto("/settings");
-    await expect(sectionHeading(page, OBSIDIAN_TEXT.title)).toBeVisible();
-    await expectJumpsMarkTheirSection(page);
+    await page.goto(SETTINGS_PATH);
+    await settingEntry(page, "tokens").scrollIntoViewIfNeeded();
+    await expect(settingEntry(page, "tokens")).toBeInViewport({ ratio: 1 });
+    await goToSetting(page, "tokens");
+    await expect(settingHeading(page, "tokens")).toBeInViewport({ ratio: 1 });
   });
 }
 
-async function addressesOpenTheirSection(page: Page): Promise<void> {
-  await page.goto("/settings/obsidian");
-  await expect(page).toHaveURL(/\/settings#obsidian$/u);
-  await expect(sectionHeading(page, OBSIDIAN_TEXT.title)).toBeFocused();
-  await expect(sectionHeading(page, OBSIDIAN_TEXT.title)).toBeInViewport();
-  await page.goto("/settings/obsidian#tokens");
-  await expect(page).toHaveURL(/\/settings#tokens$/u);
-  await expect(sectionHeading(page, SETTINGS.tokensTitle)).toBeFocused();
+async function theShownSettingIsReadFirst(page: Page): Promise<void> {
+  const reads: Array<string> = [];
+
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+
+    if (pathname.startsWith("/api/settings/") && pathname !== "/api/settings/look") {
+      reads.push(pathname);
+    }
+  });
+  await page.goto(settingPath("obsidian"));
+  await expectSetting(page, "obsidian");
+  await expect.poll(() => reads[0]).toBe("/api/settings/obsidian");
 }
 
-async function aRailLinkPressedWhileLoading(page: Page): Promise<void> {
-  const obsidian = heldGet();
-  const path = "**/api/settings/obsidian";
-  const backup = sectionHeading(page, EXPORT_TEXT.sectionTitle);
-  const top = () => backup.evaluate((node) => node.getBoundingClientRect().top);
-  let before: number;
-  await page.route(path, obsidian.hold);
-  try {
-    await page.goto("/settings");
-    await expect(page.getByRole("combobox", { name: AI_TEXT.provider, exact: true })).toBeEnabled();
-    await railLink(page, "Backup").click();
-    await expect(backup).toBeFocused();
-    await obsidian.reached;
-    before = await top();
-  } finally {
-    obsidian.release();
-    await page.unroute(path, obsidian.hold);
-  }
-  await expect(page.locator("#obsidian form")).toBeVisible();
-  await expect.poll(async () => Math.abs((await top()) - before)).toBeLessThanOrEqual(1);
-  await expect(backup).toBeFocused();
-  await expectCurrentSection(page, EXPORT_TEXT.sectionTitle);
+async function closedToADemoVisitor(page: Page): Promise<void> {
+  await page.route("**/api/session", async (route) => {
+    const response = await route.fetch();
+
+    await route.fulfill({
+      response,
+      json: { ...z.record(z.string(), z.json()).parse(await response.json()), state: "demo" },
+    });
+  });
+  await page.goto(settingPath("tokens"));
+  await expect(page).toHaveURL(/\/$/u);
+  await expect(settingList(page)).toHaveCount(0);
 }
 
 export async function railFlow(page: Page): Promise<void> {
-  await page.goto("/settings");
-  await expect(sectionHeading(page, OBSIDIAN_TEXT.title)).toBeVisible();
-
-  const links = railOf(page).getByRole("link");
-  const obsidian = railLink(page, "Obsidian");
-
-  await expect(links).toHaveCount(SECTION_COUNT);
-  await expectFirstSectionCurrent(page);
-  await expect(jumpOf(page)).toBeHidden();
-
-  const railWidth = await page.evaluate(() => ({
-    token: getComputedStyle(document.documentElement).getPropertyValue("--settings-rail"),
-    box: document.querySelector(".st-rail")?.getBoundingClientRect().width,
-  }));
-
-  expect(railWidth.box).toBe(pixelsOf(railWidth.token));
-
-  await expectScopesAndStates(page);
-  await obsidian.click();
-  await expect(sectionHeading(page, OBSIDIAN_TEXT.title)).toBeFocused();
-  await expectCurrentSection(page, "Obsidian");
-  await expect(links.first()).not.toHaveAttribute("aria-current", "location");
-  await atPhoneWidth(page, async () => {
-    await jumpMenuOnAPhone(page);
-    await jumpMenuClosesWhenTheWindowGrows(page);
-  });
-  await addressesOpenTheirSection(page);
-  await aRailLinkPressedWhileLoading(page);
+  await everyAddress(page);
+  await backAndForward(page);
+  await listOnAPhone(page);
   await onAShortWindow(page);
+
+  const other = await page.context().newPage();
+
+  await theShownSettingIsReadFirst(other);
+  await closedToADemoVisitor(other);
+  await other.close();
 }

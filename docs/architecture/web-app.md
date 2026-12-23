@@ -29,7 +29,7 @@ Vite 8 targets Chrome and Edge 111 by default. Lightning CSS would lower `:dir(r
 - The app loads neither Tailwind's default theme, a second source of values, nor its Preflight reset, which would change the pages built on the old classes. So `p-4`, `text-xs`, `bg-red-500` and `sm:` produce nothing and no error. The names that work are in `theme.css`, and `medium:`, `narrow:` and `phone:` follow the `data-bp` bands of the app root. `dark:` does produce a rule, but it follows the system setting and not the owner's Theme, so no class uses it. The tokens carry each Theme.
 - Tailwind takes class names from any word in a `.tsx` file and in `float.ts`, the only `.ts` file it reads, so a word such as `table`, `grid` or `hidden` in code produces a utility. An old class must not carry such a name, because the utility would win over it.
 - `tailwindcss({ optimize: false })` leaves minifying and lowering to Vite's Lightning CSS. Tailwind's own pass compiles for browser targets of its own, so the build would have two sets of targets.
-- `Menu.tsx`, `Dialog.tsx`, `Select.tsx` and `Toast.tsx` in `web/src` hold the Base UI parts. They draw into the app root, or into the topmost modal `<dialog>` while one is open, never into `body`. The root's `data-*` rules reach them there, and the rest of the page is inert under a modal dialog.
+- `Menu.tsx`, `Tooltip.tsx`, `Dialog.tsx`, `Select.tsx` and `Toast.tsx` in `web/src` hold the Base UI parts. They draw into the app root, or into the topmost modal `<dialog>` while one is open, never into `body`. The root's `data-*` rules reach them there, and the rest of the page is inert under a modal dialog.
 - On touch, Base UI closes a Menu or a Select on the press outside it, and the click that follows opens whatever is under the finger (Chromium with touch emulation, 2026-12-23). Under `--bp-narrow` both therefore refuse that close and close on the click of their own backdrop.
 
 ## Settings and fonts
@@ -59,7 +59,7 @@ A choice waits in the browser until the Instance has it:
 
 - The Look panel is a `<dialog>` inside the app root, never a portal to `body`, so the root's `data-*` rules reach it. The Instance menu is the shared Menu, an ARIA `menu` whose links keep the browser's link keys, such as Control or Command with a click.
 - A press outside closes a panel and leaves focus where the press put it. Returning focus to the button would take it from the field the owner pressed. Under `--bp-narrow` the panel or menu covers the page, so a press outside returns focus to the button.
-- A link from Settings to one of its own sections does not mount the page again, so the hash target does not run, and a Settings entry of the Instance menu reveals its section itself. It does so once the menu has closed, because the section's heading takes focus only when nothing else holds it.
+- A heading that takes focus when a page or a setting opens leaves the focus alone while a panel, a menu or a dialog is open. Base UI gives a message of the app the role `dialog` too, so the message carries `data-toast` and does not count as one. Without that mark, Show in a message would open a setting and leave the focus behind.
 - A page does not move focus to its heading while a panel is open, because the move would close the popover through its `focusout` watcher.
 - The Look panel opened from the masthead is placed from the masthead's end, not anchored to its button, because a Style changes the width of the Instance button and so moves the Look button. Until the popover closes it can sit off its button. In Chromium on 2026-12-23 the masthead showed its page links down to 770px in Gallery and down to 850px in Ink, so between those widths a change of Style can also switch the masthead between its links and its Menu button.
 - `keepInWindow` and `awaitRoom` observe the bar around the containing block, not the containing block. The containing block's width changes while the masthead switches to its Menu button, and observing it raised a `ResizeObserver` loop error under browser zoom. On 2026-12-08 at a 16px root, in windows 220 to 900px tall, every control of the four panels could be reached by scroll, in normal and forced colours.
@@ -201,20 +201,29 @@ An address with a Highlight or `?note` belongs to one visit, so Back to it reach
 
 ## Settings page
 
-### Load
+### One setting at a time
 
-A section's loaded height depends on its answer, so its loading placeholder cannot reserve it. Before paint, `SettingsMain` moves the scroll position by the height that a section above the one in view gained or lost, so the section in view stays where it was.
+- Every setting stays mounted, and all but one carry `hidden`. Typed text, a key or token that shows once, a running upload and a poll would otherwise end when the owner opens another setting. The address alone says which one is shown, so Back and Forward need no state of their own.
+- The page reads the setting on show first. The page sends one request for each setting, and a browser runs only a few HTTP/1.1 requests to one host at a time, so the shown one could otherwise wait behind the others.
+- `/settings` is one address for two screens: Look beside the list from `--bp-narrow` up, and the list alone below. The address stays `/settings` at every width, so a window that changes width adds no history entry and a link to it works on every screen.
 
-### Rail and sections
+### What a hidden setting may do
 
-The repository keeps a script to mark the section in view instead of `scroll-target-group` and `:target-current`, which only Chromium 140 and later supports ([MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/:target-current)).
+- Its work goes on, but it takes no key and says nothing. Escape listens on the whole page, so without this rule Escape in one setting would drop a Daily budget typed in another. A failure that arrives while its setting is hidden is on screen when the owner comes back and is never read out late.
+- A new owner key, a key whose activation got no clear answer and a new agent token show once, and leaving Settings loses them. While their setting is hidden, a message of the app with Show stands for each. It has no time limit and never holds the value.
+- The model list ignores a width of 0. A hidden setting measures 0, and storing it would replace the height that the next visit reserves.
+
+### What the list marks
+
+- The list marks only a setting that needs the owner, by the rules of `setting-exceptions.ts`. Each mark is computed from the answer that the setting's own form draws, so a repair takes it away without a reload. A failed read, a new key and a new token stay out of the list, because they belong to this visit and not to the Instance.
+- The list starts no check of its own, because a check can cost money. The Obsidian conflicts are read again only while that setting is on show, so their mark is as fresh as the last look at it.
 
 ### Model list
 
 - A typed key goes only to the Base URL it was typed for. The key field clears as soon as the Base URL text becomes another address, and a changed Provider clears it too. A saved key never reaches the browser. The Instance uses it when the Provider and Base URL equal the saved ones.
 - A list of models draws at most `MODEL_ROWS_SHOWN` matches. A keystroke in the filter took 49 to 66 ms to the next paint with 100 rows drawn, 114 ms with 300, 184 ms with 1,000, 901 ms with 3,000 and 8,961 ms with 10,000 (Chromium 1284px wide, a local `/models` answer of that many ids, one run each, 2026-11-29), which is why the cap is 100.
 
-### GitHub token section
+### GitHub token
 
 The prefilled link to GitHub's new fine-grained token page omits `target_name`, which has a known bug ([community discussion 188111](https://github.com/orgs/community/discussions/188111)).
 

@@ -11,6 +11,7 @@ import {
   SETTINGS_PATH,
   TODAY_PATH,
   pathOf,
+  settingAt,
 } from "./address.ts";
 import type { PagePath } from "./address.ts";
 import { HIGHLIGHTS_PAGE } from "./highlights-page-text.ts";
@@ -146,6 +147,8 @@ export function pageAt(path: string): LibraryState {
   const key = PAGE.topic.keyOf(path);
 
   if (key !== null) return { name: "topic", key };
+
+  if (settingAt(path) !== null) return { name: "settings" };
 
   return { name: FIXED.find((name) => PAGE[name].path === path) ?? "library" };
 }

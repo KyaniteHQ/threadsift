@@ -149,12 +149,10 @@ export function MenuRule() {
 export function MenuLink({
   to,
   current,
-  afterFollow = NOTHING,
   children,
 }: Readonly<{
   to: string;
   current?: "page" | "true" | undefined;
-  afterFollow?: () => void;
   children: ReactNode;
 }>) {
   const navigate = useNavigate();
@@ -162,9 +160,9 @@ export function MenuLink({
 
   const follow = useInternalLink(
     useCallback(() => {
-      exitRef.current = { refocusTrigger: false, after: afterFollow };
+      exitRef.current = ELSEWHERE;
       navigate(to);
-    }, [afterFollow, exitRef, navigate, to]),
+    }, [exitRef, navigate, to]),
   );
 
   return (

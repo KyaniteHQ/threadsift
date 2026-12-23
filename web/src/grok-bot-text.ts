@@ -7,14 +7,8 @@ import { SECOND_MS } from "../../src/core/contract/time-units.ts";
 import { AI_TEXT } from "./ai-text.ts";
 
 export const GROK_BOT_TEXT = {
-  sectionTitle: "Grok Bot",
-  intro: "Connect your Grok Bot once. Saving sends nothing to the bot.",
-  xLinks:
-    "When X posts allows it, Threadsift sends pasted X links to Grok Bot for their post text, replies and digest. Without an X reader, pasted X links stay link-only items. You can also pick Grok Bot in the AI section to run every AI task.",
-  settingsLinkLead: "Connect the Threadsift bot to this instance in 4 steps.",
+  help: "When X posts allows it, Threadsift sends pasted X links to Grok Bot for their post text, replies and digest. You can also choose Grok Bot under AI Provider to run every AI task.",
   settingsLink: "Open Bot setup",
-  tokenPointer:
-    "The bot needs an agent token with the Add scope, and with Read too to search the library or sync X bookmarks. Create it with Create token in Bot setup, because only that token can report the bot’s install.",
   addressLabel: "Webhook address",
   addressHelp:
     "Copy it from the routine’s panel in Grok. Use a public HTTPS address, and keep it private because it reaches the bot.",
@@ -22,7 +16,6 @@ export const GROK_BOT_TEXT = {
   keyLabel: "Routine key",
   keyHelp:
     "The key takes ASCII letters, digits and punctuation only. Threadsift keeps it sealed on this instance, sends it only to the saved address and never shows it again.",
-  keySavedPlaceholder: "Key saved",
   keyNewAddress: "Enter the key again for the new address.",
   stateNone: "No Grok Bot is set up on this instance.",
   stateSaved: "A Grok Bot address and key are saved on this instance.",

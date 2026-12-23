@@ -5,20 +5,12 @@ import { AI_TEXT } from "./ai-text.ts";
 import { filled } from "./filled.ts";
 
 export const GITHUB_TEXT = {
-  sectionTitle: "GitHub token",
-  intro:
-    "A token is optional. Without one, GitHub allows 60 requests an hour for this instance’s internet address. With a token, GitHub allows 5,000 an hour.",
-  stepOne: "Open GitHub’s fine-grained token page with the name, description and expiry filled in.",
-  stepTwo: "Leave every permission as it is and generate the token.",
-  stepThree: "Paste it into the Token field.",
-  classicNote: "A classic token with no scopes also works.",
+  help: "A token is optional. Without one, GitHub allows 60 requests an hour for this instance’s internet address. With a token, GitHub allows 5,000 an hour.",
+  createLink: "Create a token on GitHub",
   fieldLabel: "Token",
-  tokenNoSealingKey: "Tokens need a secret key on this instance",
-  tokenNone: "No token saved on this instance",
-  tokenSaved: "Token saved on this instance",
   tokenUnreadable: "This instance can’t read the saved token. Save a new one or remove it.",
   fieldHelp:
-    "Threadsift stores the token encrypted on this instance and sends it only to api.github.com.",
+    "Leave every permission on GitHub’s token page as it is. A classic token with no scopes also works. Threadsift stores the token encrypted on this instance and sends it only to api.github.com.",
   guideLink: "GitHub token setup guide",
   save: "Save token",
   saving: "Saving token…",
@@ -47,10 +39,10 @@ export const GITHUB_TEXT = {
 
 export const TOKEN_PLACEHOLDER = "github_pat_…";
 
-export const TOKEN_STATES = {
-  "no-sealing-key": GITHUB_TEXT.tokenNoSealingKey,
-  none: GITHUB_TEXT.tokenNone,
-  saved: GITHUB_TEXT.tokenSaved,
+export const TOKEN_PROBLEMS = {
+  "no-sealing-key": AI_TEXT["secret-missing"],
+  none: null,
+  saved: null,
   unreadable: GITHUB_TEXT.tokenUnreadable,
 } as const;
 

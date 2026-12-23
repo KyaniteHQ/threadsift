@@ -2,29 +2,16 @@ import { useCallback, useState } from "react";
 
 import { logOut } from "./access-api.ts";
 import { SETTINGS } from "./access-text.ts";
-import { pathOf, sectionOf } from "./address.ts";
 import { Alert } from "./Alert.tsx";
 import { MenuAction, MenuGroup, MenuLink, MenuRule } from "./Menu.tsx";
 import { OWNER_ENTRIES } from "./owner-entries.ts";
 import type { OwnerEntry } from "./owner-entries.ts";
 import type { Shell } from "./shell-context.ts";
 import { signedInLine } from "./text.ts";
-import { revealSectionAfterRender } from "./use-hash-target.ts";
 
 function Entry({ entry, path }: Readonly<{ entry: OwnerEntry; path: string }>) {
-  const section = sectionOf(entry.path);
-  const here = pathOf(entry.path) === path;
-
-  const reveal = useCallback(() => {
-    if (here && section !== "") revealSectionAfterRender(section);
-  }, [here, section]);
-
   return (
-    <MenuLink
-      to={entry.path}
-      current={here && section === "" ? "page" : undefined}
-      afterFollow={reveal}
-    >
+    <MenuLink to={entry.path} current={entry.path === path ? "page" : undefined}>
       {entry.label}
     </MenuLink>
   );

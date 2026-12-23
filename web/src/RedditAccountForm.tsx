@@ -2,12 +2,16 @@ import { createContext, use, useEffect, useRef, useState } from "react";
 
 import type { RedditAccountView } from "../../src/core/contract/reddit-account-contract.ts";
 import { FormField } from "./FormField.tsx";
-import type { SectionSpec } from "./LoadedSection.tsx";
 import { fetchRedditAccount } from "./reddit-account-api.ts";
-import { REDDIT_ACCOUNT_GUIDE_URL, REDDIT_ACCOUNT_TEXT, stateText } from "./reddit-account-text.ts";
+import {
+  accountProblem,
+  REDDIT_ACCOUNT_GUIDE_URL,
+  REDDIT_ACCOUNT_TEXT,
+} from "./reddit-account-text.ts";
+import { KeyProblem, SettingGuide } from "./SettingParts.tsx";
 import { SettingsActions, SettingsForm, SettingsResult } from "./SettingsForm.tsx";
-import { useRedditAccountForm, REDDIT_ACCOUNT_STATE_ID } from "./use-reddit-account-form.ts";
-import { runningAction } from "./use-settings-action.ts";
+import { FIELD_TEXT } from "./text.ts";
+import { REDDIT_ACCOUNT_STATE_ID, useRedditAccountForm } from "./use-reddit-account-form.ts";
 import type { Outcome } from "./use-settings-action.ts";
 
 export const ArchiveFillPickContext = createContext<boolean | undefined>(undefined);
@@ -52,15 +56,14 @@ const SESSION_KIND = {
   name: "session",
   type: "password",
   autoComplete: "off",
-  mono: true,
 } as const;
 
 const SESSION_SAVED_KIND = {
   ...SESSION_KIND,
-  placeholder: REDDIT_ACCOUNT_TEXT.fieldPlaceholder,
+  placeholder: FIELD_TEXT.saved,
 } as const;
 
-function RedditAccountForm({
+export function RedditAccountForm({
   view,
   changed,
 }: Readonly<{ view: RedditAccountView; changed: (view: RedditAccountView) => void }>) {
@@ -76,10 +79,9 @@ function RedditAccountForm({
         noValidate
       >
         {form.extension.length === 0 ? null : (
-          <>
-            <SettingsActions running={runningAction(form.flow)} buttons={form.extension} />
-            <p className="fld-help">{REDDIT_ACCOUNT_TEXT.pasteLead}</p>
-          </>
+          <div className="mb-s4">
+            <SettingsActions running={form.running} buttons={form.extension} />
+          </div>
         )}
         <FormField
           field={form.session}
@@ -87,28 +89,11 @@ function RedditAccountForm({
           kind={form.saved ? SESSION_SAVED_KIND : SESSION_KIND}
           help={REDDIT_ACCOUNT_TEXT.fieldHelp}
         />
-        <p id={REDDIT_ACCOUNT_STATE_ID}>{stateText(view)}</p>
-        <SettingsActions running={runningAction(form.flow)} buttons={form.buttons} />
+        <KeyProblem id={REDDIT_ACCOUNT_STATE_ID} text={accountProblem(view)} />
+        <SettingsActions running={form.running} buttons={form.buttons} />
       </SettingsForm>
       <SettingsResult outcome={rereadFailed ? REREAD_FAILED : form.result} />
+      <SettingGuide to={REDDIT_ACCOUNT_GUIDE_URL}>{REDDIT_ACCOUNT_TEXT.guideLink}</SettingGuide>
     </>
   );
 }
-
-export const REDDIT_ACCOUNT_SECTION: SectionSpec<RedditAccountView> = {
-  id: "reddit-account",
-  title: REDDIT_ACCOUNT_TEXT.sectionTitle,
-  intro: REDDIT_ACCOUNT_TEXT.intro,
-  loadFailed: REDDIT_ACCOUNT_TEXT.loadFailed,
-  foot: (
-    <a
-      className="fl-link gh-link"
-      href={REDDIT_ACCOUNT_GUIDE_URL}
-      target="_blank"
-      rel="noopener noreferrer"
-    >
-      {REDDIT_ACCOUNT_TEXT.guideLink}
-    </a>
-  ),
-  Form: RedditAccountForm,
-};

@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 
 import type { Scope } from "../../src/core/contract/agent-token-contract.ts";
 import { fetchTokens } from "./access-api.ts";
-import { TOKENS_SETTINGS_PATH } from "./address.ts";
+import { settingPath } from "./address.ts";
 import { BOT_SETUP_TEXT } from "./bot-setup-text.ts";
 import { createBotToken } from "./bot-update-api.ts";
 import { CheckOption } from "./CheckOption.tsx";
@@ -97,7 +97,6 @@ export function BotSetupToken() {
         busyLabel: BOT_SETUP_TEXT.creatingToken,
         blocked: false,
         onClick: make,
-        secondary: false,
       },
     ],
     [make],
@@ -118,7 +117,7 @@ export function BotSetupToken() {
       <p className="fld-help">{BOT_SETUP_TEXT.tokenHelp(read)}</p>
       <SettingsResult outcome={outcomeOf(flow)} />
       {uncertain ? (
-        <InternalLink className="fl-link" to={TOKENS_SETTINGS_PATH}>
+        <InternalLink className="fl-link" to={settingPath("tokens")}>
           {BOT_SETUP_TEXT.tokenListLink}
         </InternalLink>
       ) : null}

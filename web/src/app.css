@@ -3,6 +3,7 @@
 @import "../../design/system/theme.css";
 @import "./page.css" layer(components);
 @import "./access.css" layer(components);
+@import "./settings.css" layer(components);
 @import "./highlights-page.css" layer(components);
 @import "./row-list.css" layer(components);
 @import "./topic-page.css" layer(components);

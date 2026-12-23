@@ -1,15 +1,20 @@
 import { useState } from "react";
 import type { ChangeEvent } from "react";
 
-import { MICROS_PER_USD, XApiLimitsInputSchema } from "../../src/core/contract/x-api-contract.ts";
+import {
+  maxSpendBefore,
+  MICROS_PER_USD,
+  XApiLimitsInputSchema,
+} from "../../src/core/contract/x-api-contract.ts";
 import type { XApiLimits } from "../../src/core/contract/x-api-contract.ts";
 import { filled } from "./filled.ts";
 import { FormField } from "./FormField.tsx";
-import { SettingsForm } from "./SettingsForm.tsx";
-import { SwapButton } from "./SwapButton.tsx";
+import { SETTING_PROBLEM } from "./SettingParts.tsx";
+import { SettingsActions, SettingsForm } from "./SettingsForm.tsx";
 import { useField } from "./use-form.ts";
-import type { XControls } from "./x-api-form.ts";
-import { CHECK_MIN, X_API_TEXT as copy, checkSpendText } from "./x-api-text.ts";
+import type { ActionButton } from "./use-settings-action.ts";
+import type { XAction, XControls } from "./x-api-form.ts";
+import { CHECK_MIN, checkLimitHelp, X_API_TEXT as copy, dayHelp } from "./x-api-text.ts";
 import { saveXLimits, X_API_SETTINGS } from "./x-api.ts";
 
 const ITEM = {
@@ -94,8 +99,22 @@ function useLimits({ view, patch, run }: Readonly<XControls>) {
   };
 }
 
+const SAVE_LIMITS: ReadonlyArray<ActionButton<XAction>> = [
+  {
+    action: "limits",
+    label: copy.saveLimits,
+    busyLabel: copy.savingLimits,
+    blocked: false,
+    tone: "outlined",
+  },
+];
+
+function readsWait({ today, dayLimitMicros, itemLimitMicros }: XControls["view"]["spend"]) {
+  return today.micros > maxSpendBefore(dayLimitMicros, itemLimitMicros);
+}
+
 export function XLimitForm(props: Readonly<XControls>) {
-  const { running } = props;
+  const { running, view } = props;
   const { submit, item, day, check } = useLimits(props);
   return (
     <SettingsForm
@@ -104,19 +123,16 @@ export function XLimitForm(props: Readonly<XControls>) {
       busy={running !== null}
       submit={submit}
     >
-      <p className="fld-help">{filled(copy.limitsHelp, { checkMin: CHECK_MIN })}</p>
-      <FormField field={item} label={copy.itemLimit} kind={ITEM} />
-      <FormField field={day} label={copy.dayLimit} kind={DAY} />
-      <FormField field={check} label={copy.checkLimit} kind={CHECK} />
-      <p className="fld-help">{checkSpendText(props.view.spend)}</p>
-      <div className="ai-actions">
-        <SwapButton
-          label={copy.saveLimits}
-          busyLabel={copy.savingLimits}
-          busy={running === "limits"}
-          blocked={running !== null}
-        />
-      </div>
+      <FormField field={item} label={copy.itemLimit} kind={ITEM} help={copy.itemHelp} />
+      <FormField field={day} label={copy.dayLimit} kind={DAY} help={dayHelp(view.spend)} />
+      {readsWait(view.spend) ? <p className={SETTING_PROBLEM}>{copy.readsWait}</p> : null}
+      <FormField
+        field={check}
+        label={copy.checkLimit}
+        kind={CHECK}
+        help={checkLimitHelp(view.spend)}
+      />
+      <SettingsActions running={running} buttons={SAVE_LIMITS} />
     </SettingsForm>
   );
 }

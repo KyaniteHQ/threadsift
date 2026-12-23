@@ -15,12 +15,6 @@ import type { Place } from "./place.ts";
 
 export const LIBRARY_PATH = "/";
 export const SETTINGS_PATH = "/settings";
-export const TOKENS_ID = "tokens";
-export const BACKUP_ID = "backup";
-export const OBSIDIAN_ID = "obsidian";
-export const AI_SETTINGS_PATH = `${SETTINGS_PATH}#ai`;
-export const TOKENS_SETTINGS_PATH = `${SETTINGS_PATH}#${TOKENS_ID}`;
-export const BACKUP_SETTINGS_PATH = `${SETTINGS_PATH}#${BACKUP_ID}`;
 export const HIGHLIGHTS_PATH = "/highlights";
 export const IMPORT_PATH = "/import";
 export const BOT_SETUP_PATH = "/bot-setup";
@@ -30,7 +24,24 @@ export const PROPOSALS_PATH = "/proposals";
 export const TODAY_PATH = "/today";
 export const RESET_PATH = "/reset";
 
-const OBSIDIAN_ALIAS = `${SETTINGS_PATH}/${OBSIDIAN_ID}`;
+export const SETTING_IDS = [
+  "look",
+  "ai",
+  "grok-bot",
+  "threadsift-bot",
+  "x-posts",
+  "reddit",
+  "github",
+  "obsidian",
+  "backup",
+  "owner-key",
+  "tokens",
+] as const;
+
+export type SettingId = (typeof SETTING_IDS)[number];
+
+const SETTING_PREFIX = `${SETTINGS_PATH}/`;
+const OLD_REDDIT_ACCOUNT_ID = "reddit-account";
 
 const PLAIN_PATHS = [
   INDEX_PATH,
@@ -47,6 +58,10 @@ export type PagePath =
   | typeof LIBRARY_PATH
   | typeof HIGHLIGHTS_PATH
   | typeof SETTINGS_PATH;
+
+export function settingPath(id: SettingId): string {
+  return `${SETTING_PREFIX}${id}`;
+}
 
 const ORIGIN = "http://address.invalid";
 
@@ -77,18 +92,24 @@ function only(address: string): Form {
   return { settled: address, arrived: address };
 }
 
-function settingsForm({
-  pathname,
-  search,
-  hash,
-}: Readonly<Record<"pathname" | "search" | "hash", string>>): Form {
-  const alias = pathname === SETTINGS_PATH ? "" : `#${OBSIDIAN_ID}`;
-  const section = hash === "" ? alias : hash;
+function settingNamed(name: string): SettingId | null {
+  const known = name === OLD_REDDIT_ACCOUNT_ID ? "reddit" : name;
+
+  return SETTING_IDS.find((id) => id === known) ?? null;
+}
+
+function settingsForm(name: string, search: string, hash: string): Form {
   const notice = noticeIn(search);
+  const noticed = name === "" && notice !== null ? "ai" : null;
+  const setting = settingNamed(hash.slice(1)) ?? settingNamed(name) ?? noticed;
+
+  if (setting === null) return only(SETTINGS_PATH);
+
+  const address = settingPath(setting);
 
   return {
-    settled: `${SETTINGS_PATH}${section}`,
-    arrived: `${notice === null ? SETTINGS_PATH : connectAddress(notice)}${section}`,
+    settled: address,
+    arrived: notice !== null && setting === "ai" ? connectAddress(notice) : address,
   };
 }
 
@@ -110,8 +131,8 @@ function formOf(address: string): Form {
 
   if (pathname === HIGHLIGHTS_PATH) return only(withFilters(pathname, filtersOf(search)));
 
-  if (pathname === SETTINGS_PATH || pathname === OBSIDIAN_ALIAS) {
-    return settingsForm({ pathname, search, hash });
+  if (pathname === SETTINGS_PATH || pathname.startsWith(SETTING_PREFIX)) {
+    return settingsForm(pathname.slice(SETTING_PREFIX.length), search, hash);
   }
 
   const item = itemIdOf(pathname);
@@ -139,8 +160,10 @@ export function pathOf(address: string): string {
   return partsOf(canonical(address)).pathname;
 }
 
-export function sectionOf(address: string): string {
-  return partsOf(canonical(address)).hash.slice(1);
+export function settingAt(address: string): SettingId | null {
+  const path = pathOf(address);
+
+  return path.startsWith(SETTING_PREFIX) ? settingNamed(path.slice(SETTING_PREFIX.length)) : null;
 }
 
 export function isItem(address: string): boolean {
@@ -189,5 +212,5 @@ function noticeIn(search: string): ConnectNotice | null {
 }
 
 export function noticeAt(address: string): ConnectNotice | null {
-  return pathOf(address) === SETTINGS_PATH ? noticeIn(partsOf(address).search) : null;
+  return settingAt(address) === "ai" ? noticeIn(partsOf(address).search) : null;
 }

@@ -3,6 +3,7 @@ import { useCallback, useState } from "react";
 import { OWNER_KEY } from "./access-text.ts";
 import { FormField } from "./FormField.tsx";
 import { Icon } from "./Icon.tsx";
+import { useInSetting } from "./setting-context.ts";
 import type { FieldState } from "./use-form.ts";
 
 export function useOwnerKeyVisibility() {
@@ -37,7 +38,7 @@ function ShowToggle({ shown, toggle }: Readonly<{ shown: boolean; toggle: () => 
   return (
     <button
       type="button"
-      className="btn btn-plain btn-icon"
+      className={`btn btn-plain btn-icon ${useInSetting() ? "-my-px min-h-target min-w-target" : ""}`}
       aria-label={OWNER_KEY.show}
       aria-pressed={shown}
       onClick={toggle}

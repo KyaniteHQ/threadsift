@@ -2,8 +2,11 @@ import { useCallback, useId, useState } from "react";
 import type { ChangeEvent, ReactNode, SyntheticEvent } from "react";
 
 import { useRequiredVoice } from "./FieldAnnouncer.tsx";
-import { FieldHelp } from "./FieldHelp.tsx";
+import { FieldTop } from "./FieldTop.tsx";
 import { SequencedAnnouncement } from "./SequencedAnnouncement.tsx";
+import { useInSetting } from "./setting-context.ts";
+import { SETTING_BOX, SETTING_ERROR, SETTING_NOTE, SETTING_PROBLEM } from "./SettingParts.tsx";
+import { QUIET_BUTTON } from "./SwapButton.tsx";
 import { FIELD_TEXT } from "./text.ts";
 import type { FieldState } from "./use-form.ts";
 
@@ -111,25 +114,28 @@ function Input({
 
 export interface FieldStatus {
   readonly text: string;
-  readonly kind: "note" | "loading" | "stopped";
+  readonly kind: "note" | "problem" | "loading" | "stopped";
   readonly retry?: Readonly<{ label: string; run: () => void }>;
 }
+
+const STATUS_CLASS = {
+  note: SETTING_NOTE,
+  problem: SETTING_PROBLEM,
+  loading: `flex flex-col gap-s2 ${SETTING_NOTE}`,
+  stopped: `flex flex-wrap items-center gap-x-s3 ${SETTING_NOTE}`,
+} as const satisfies Record<FieldStatus["kind"], string>;
 
 function Status({ id, status }: Readonly<{ id: string; status: FieldStatus }>) {
   return (
     <SequencedAnnouncement text={status.kind === "loading" ? "" : status.text} phase={status.kind}>
       {(announced) => (
-        <div className="fld-status" data-kind={status.kind}>
-          <span
-            id={`${id}-status`}
-            className="fld-status-text"
-            aria-hidden={announced || undefined}
-          >
+        <div className={STATUS_CLASS[status.kind]} data-kind={status.kind}>
+          <span id={`${id}-status`} aria-hidden={announced || undefined}>
             {status.text}
           </span>
           {status.kind === "loading" ? <span className="rd-wait-line" aria-hidden="true" /> : null}
           {status.retry === undefined ? null : (
-            <button type="button" className="btn" onClick={status.retry.run}>
+            <button type="button" className={QUIET_BUTTON} onClick={status.retry.run}>
               {status.retry.label}
             </button>
           )}
@@ -144,7 +150,6 @@ interface FormFieldProps {
   label: string;
   help?: string | undefined;
   descriptionId?: string | undefined;
-  helpReserve?: ReadonlyArray<string> | undefined;
   kind: InputKind;
   children?: ReactNode;
   marked?: boolean;
@@ -157,7 +162,6 @@ export function FormField({
   label,
   help,
   descriptionId,
-  helpReserve,
   kind,
   children,
   marked,
@@ -165,23 +169,28 @@ export function FormField({
   status,
 }: Readonly<FormFieldProps>) {
   const id = useId();
+  const inSetting = useInSetting();
   const spoken = field.error === null ? FIELD_TEXT.spoken(label) : null;
   const browser = useBrowserCheck(kind, field.value);
   const voice = useRequiredVoice(browser.missing, spoken);
   const errorId = `${id}-error`;
   const failed = field.error !== null;
-  const helpId = help === undefined ? null : `${id}-help`;
+  const helpId = help === undefined ? undefined : `${id}-help`;
   const statusId = status === undefined ? null : `${id}-status`;
   const needId = !failed && browser.missing ? `${id}-need` : null;
 
   const reasonId = failed && field.describeError ? errorId : null;
-  const described = joined(descriptionId, helpId, statusId, reasonId, needId);
 
   return (
     <div className="fld">
-      <FieldLabel id={id} label={label} marked={marked === true && kind.required === true} />
-      <FieldHelp id={`${id}-help`} help={help} reserve={helpReserve} />
-      <div className="field">
+      <FieldTop
+        control={id}
+        name={label}
+        help={help}
+        helpId={helpId}
+        marked={marked === true && kind.required === true}
+      />
+      <div className={inSetting ? `field ${SETTING_BOX}` : "field"}>
         <Input
           field={field}
           browser={browser}
@@ -189,7 +198,7 @@ export function FormField({
           left={left}
           id={id}
           kind={kind}
-          described={described}
+          described={joined(descriptionId, helpId, statusId, reasonId, needId)}
         />
         {children}
       </div>
@@ -204,9 +213,11 @@ function FieldFeedback({
   errorId,
   needId,
 }: Readonly<{ error: string | null; errorId: string; needId: string | null }>) {
+  const reserved = useInSetting() && needId === null;
+
   return (
     <>
-      <p className="fld-err" id={errorId}>
+      <p className={reserved ? SETTING_ERROR : "fld-err"} id={errorId}>
         {error}
       </p>
       {needId === null ? null : (
@@ -226,19 +237,6 @@ export function isMixed(kinds: ReadonlyArray<InputKind>): boolean {
 
 export function RequiredLegend() {
   return <p className="fld-help">{FIELD_TEXT.legend}</p>;
-}
-
-function FieldLabel({
-  id,
-  label,
-  marked,
-}: Readonly<{ id: string; label: string; marked: boolean }>) {
-  return (
-    <label className="label" htmlFor={id}>
-      {label}
-      {marked ? <span aria-hidden="true">{FIELD_TEXT.mark}</span> : null}
-    </label>
-  );
 }
 
 function useFieldEvents(

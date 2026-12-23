@@ -213,14 +213,18 @@ The zip of the whole library that the owner starts and downloads: the manifest `
 _Avoid_: Dump, archive
 
 **Backup**:
-The section at the end of Settings where the owner starts an Export, follows it, downloads the zip and deletes it, and where the owner starts a Restore. It names the screen, never the zip; `backup` in the code names the list of tables the Export holds.
-_Avoid_: Export section, Backups page
+The setting where the owner starts an Export, follows it, downloads the zip and deletes it, and where the owner starts a Restore. It names the screen, never the zip; `backup` in the code names the list of tables the Export holds.
+_Avoid_: Export setting, Backups page
 
 **Restore**:
 The owner's upload of an Export zip into an Instance whose library is empty, and the run that brings every library record back with its id. The zip holds no Provider keys, owner key or agent tokens. The destination Instance has its own owner key. A Restore preserves the destination Instance's Theme and shared Look settings. It is not an Import, which adds links.
 _Avoid_: Import (of a zip), recovery, migration
 
 ### Settings
+
+**Setting**:
+One entry of the list on the Settings page, such as AI Provider, X posts or Backup. Each has its own address under `/settings`, and the page shows one at a time. The list marks a setting only when it needs the owner, such as one whose saved key cannot be opened.
+_Avoid_: Section, tab, preference pane
 
 **Sort order**:
 How the library orders the Items it lists: Newest saved (the default), Oldest saved or Newest posted, which puts an Item with no posted date last. The owner chooses it at the end of the list head, and each browser keeps its own.

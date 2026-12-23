@@ -5,13 +5,12 @@ import {
 import type { XCheckRunView } from "../../src/core/contract/x-api-contract.ts";
 import { filled } from "./filled.ts";
 import { SequencedAnnouncement } from "./SequencedAnnouncement.tsx";
-import { SettingsForm } from "./SettingsForm.tsx";
-import { SwapButton } from "./SwapButton.tsx";
-import type { XControls } from "./x-api-form.ts";
+import { SETTING_NOTE, SETTING_PROBLEM } from "./SettingParts.tsx";
+import { SettingsActions, SettingsForm } from "./SettingsForm.tsx";
+import type { ActionButton } from "./use-settings-action.ts";
+import type { XAction, XControls } from "./x-api-form.ts";
 import { CHECK_REASONS, X_API_TEXT as copy, xAmount } from "./x-api-text.ts";
 import { runXCheck, X_API_SETTINGS } from "./x-api.ts";
-
-const HINT_ID = "x-check-hint";
 
 const whenText = (at: number | null) =>
   at === null ? "" : `${new Date(at).toISOString().slice(0, 16).replace("T", " ")} UTC`;
@@ -21,7 +20,7 @@ const SLICE_TEXT = { all: "", old: copy.partOld, recent: copy.partRecent } as co
 function outcomeText(run: Readonly<XCheckRunView>, daily: boolean): string {
   switch (run.state) {
     case "never":
-      return copy.stateNever;
+      return "";
     case "running":
       return daily
         ? copy.stateRunning
@@ -58,11 +57,15 @@ function RunLine({
   run,
   daily,
 }: Readonly<{ label: string; run: XCheckRunView; daily: boolean }>) {
-  const line = `${label}: ${runText(run, daily)}`;
+  const line = run.state === "never" ? "" : `${label}: ${runText(run, daily)}`;
 
   return (
     <SequencedAnnouncement text={run.state === "running" ? "" : line} phase="check-ended">
-      {() => <p className="fld-help">{line}</p>}
+      {() =>
+        line === "" ? null : (
+          <p className={run.state === "failed" ? SETTING_PROBLEM : SETTING_NOTE}>{line}</p>
+        )
+      }
     </SequencedAnnouncement>
   );
 }
@@ -87,13 +90,44 @@ function useCheckSubmit({
   };
 }
 
+const ABOUT_CHECK = filled(copy.checkHelp, {
+  price: xAmount(X_API_POST_MICROS),
+  batchPrice: xAmount(X_API_BATCH_ID_MICROS),
+});
+
+function needText({
+  storedPosts,
+  batchNeedMicros,
+  needMicros,
+}: XControls["view"]["spend"]["check"]) {
+  return filled(copy.checkNeed, {
+    posts: String(storedPosts),
+    batchNeed: xAmount(batchNeedMicros),
+    need: xAmount(needMicros),
+  });
+}
+
+function buttonsOf({ token, check }: XControls["view"]["spend"]) {
+  const running = check.manual.state === "running" ? copy.nowRunning : undefined;
+  const hint = token === "saved" ? running : copy.checkNoToken;
+
+  return [
+    {
+      action: "check",
+      label: copy.checkNow,
+      busyLabel: copy.checkingNow,
+      blocked: hint !== undefined,
+      hint,
+      tone: "outlined",
+      tip: `${needText(check)} ${ABOUT_CHECK}`,
+    },
+  ] as const satisfies ReadonlyArray<ActionButton<XAction>>;
+}
+
 export function XCheckPanel(props: Readonly<XControls>) {
   const { view, running } = props;
   const { check } = view.spend;
-  const checking = check.manual.state === "running";
-  const noToken = view.spend.token !== "saved";
   const submit = useCheckSubmit(props);
-  const hint = noToken ? copy.checkNoToken : checking ? copy.nowRunning : null;
 
   return (
     <SettingsForm
@@ -102,35 +136,9 @@ export function XCheckPanel(props: Readonly<XControls>) {
       busy={running !== null}
       submit={submit}
     >
-      <p className="fld-help">
-        {filled(copy.checkHelp, {
-          price: xAmount(X_API_POST_MICROS),
-          batchPrice: xAmount(X_API_BATCH_ID_MICROS),
-        })}
-      </p>
-      <p className="fld-help">
-        {filled(copy.checkNeed, {
-          posts: String(check.storedPosts),
-          batchNeed: xAmount(check.batchNeedMicros),
-          need: xAmount(check.needMicros),
-        })}
-      </p>
       <RunLine label={copy.dailyLabel} run={check.scheduled} daily />
       <RunLine label={copy.checkNow} run={check.manual} daily={false} />
-      <div className="ai-actions">
-        <SwapButton
-          label={copy.checkNow}
-          busyLabel={copy.checkingNow}
-          busy={running === "check"}
-          blocked={running !== null || hint !== null}
-          describedBy={hint === null ? undefined : HINT_ID}
-        />
-      </div>
-      {hint === null ? null : (
-        <p className="fld-help" id={HINT_ID}>
-          {hint}
-        </p>
-      )}
+      <SettingsActions running={running} buttons={buttonsOf(view.spend)} />
     </SettingsForm>
   );
 }

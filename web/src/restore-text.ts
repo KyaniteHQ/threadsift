@@ -10,7 +10,8 @@ import { filled } from "./filled.ts";
 import { plural } from "./plural.ts";
 
 export const RESTORE_TEXT = {
-  lede: "Upload an export zip to restore every library record, saved image and post text file. A restore works only on an empty library.",
+  partTitle: "Restore",
+  help: "Upload an export zip to restore every library record, saved image and post text file. A restore works only on an empty library.",
   choose: "Choose export zip",
   uploadingButton: "Uploading…",
   uploadProgress: "Upload progress",
