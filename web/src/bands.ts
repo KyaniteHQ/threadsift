@@ -3,7 +3,7 @@ import type { RefObject } from "react";
 
 import { pixelsOf } from "./css-length.ts";
 
-const BANDS = ["phone", "narrow", "medium"] as const;
+const BANDS = ["phone", "narrow", "single", "medium", "wide"] as const;
 
 function readBreakpoints(): Array<number> | null {
   const style = getComputedStyle(document.documentElement);

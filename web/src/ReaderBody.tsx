@@ -4,10 +4,11 @@ import type { RefObject } from "react";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { reloadPage } from "./module-unavailable.ts";
 import { postTextReady } from "./post-text-module.tsx";
-import { ReaderHead, ReaderLoading } from "./ReaderColumn.tsx";
-import { ReaderContent, ReaderNotices } from "./ReaderContent.tsx";
+import { ReaderHead } from "./ReaderColumn.tsx";
+import { ReaderContent } from "./ReaderContent.tsx";
+import { ReaderNotices } from "./ReaderNotices.tsx";
 import { drawsMarkdown } from "./ReaderOriginal.tsx";
-import type { SideSlot } from "./side-column.ts";
+import type { ContentsList } from "./use-contents.ts";
 import type { DetailActions, DetailState } from "./use-item-detail.ts";
 import type { RetryOpened } from "./use-list-actions.ts";
 import type { ReaderControls } from "./use-reader-controls.ts";
@@ -42,7 +43,7 @@ export function ReaderBody({
   slot,
   state,
   actions,
-  side,
+  contents,
   announce,
   progress,
   now,
@@ -54,7 +55,7 @@ export function ReaderBody({
   slot: RefObject<HTMLElement | null>;
   state: DetailState;
   actions: DetailActions;
-  side: SideSlot;
+  contents: ContentsList;
   announce: (text: string) => void;
   progress: ReaderControls["progress"];
   now: number;
@@ -63,8 +64,7 @@ export function ReaderBody({
   tryAgain: RetryOpened;
 }>) {
   const { textReady, shown } = useShownState(state, slot, item, progress);
-  const loading = shown.status === "loading";
-  const content = { item, actions, side, announce, tryAgain, now };
+  const content = { item, actions, contents, announce, tryAgain, now };
 
   return (
     <>
@@ -74,7 +74,7 @@ export function ReaderBody({
         now={now}
         titleId={titleId}
         focusTitle={focusTitle}
-        loading={loading}
+        loading={shown.status === "loading"}
         tryAgain={tryAgain}
       />
       <ReaderNotices
@@ -82,7 +82,6 @@ export function ReaderBody({
         retry={textReady ? actions.retry : reloadPage}
         announce={announce}
       />
-      {loading ? <ReaderLoading /> : null}
       {shown.status === "ready" ? <ReaderContent {...content} state={shown} /> : null}
     </>
   );

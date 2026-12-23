@@ -2,6 +2,7 @@ import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import { z } from "zod";
 
+import { COMMENTS_TITLE } from "../src/core/contract/reader-text.ts";
 import { SETTINGS } from "../web/src/access-text.ts";
 import { ANNOUNCE_SETTLE_MS } from "../web/src/Announcement.tsx";
 import { DELETE_LABEL, MORE_LABEL } from "../web/src/reader-text.ts";
@@ -98,8 +99,17 @@ export async function openPhoneMenu(page: Page): Promise<void> {
   await masthead(page).getByRole("button", { name: MENU_LABEL, exact: true }).click();
 }
 
-export async function askToDelete(page: Page): Promise<void> {
+export async function openReaderMenu(page: Page): Promise<void> {
   await page.getByRole("button", { name: MORE_LABEL, exact: true }).click();
+}
+
+export async function jumpToComments(page: Page): Promise<void> {
+  await openReaderMenu(page);
+  await menuEntry(page, COMMENTS_TITLE).click();
+}
+
+export async function askToDelete(page: Page): Promise<void> {
+  await openReaderMenu(page);
   await menuEntry(page, DELETE_LABEL).click();
 }
 

@@ -1,52 +1,64 @@
 import { useCallback, useRef } from "react";
+import type { ReactNode, RefObject } from "react";
 
-import type { CommentCount } from "../../src/core/contract/comment-view.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
-import { OwnerOnly } from "./database-context.ts";
+import { COMMENTS_TITLE } from "../../src/core/contract/reader-text.ts";
+import { useVisitor } from "./database-context.ts";
 import { useDeleteItem } from "./DeleteItem.tsx";
-import { Icon } from "./Icon.tsx";
 import { jumpToComments } from "./jump-to-comments.ts";
 import { Menu, MenuAction, MenuPopup, MenuTrigger } from "./Menu.tsx";
-import { DELETE_LABEL, MORE_LABEL, commentsButtonLabels } from "./reader-text.ts";
+import { DELETE_LABEL, MORE_LABEL } from "./reader-text.ts";
 
-function OwnerMore({
-  item,
-  counts,
-  remove,
+function MoreMenu({
+  trigger,
+  jumps,
+  children,
 }: Readonly<{
-  item: Item;
-  counts: CommentCount | null;
-  remove: (item: Item) => Promise<void>;
+  trigger: RefObject<HTMLButtonElement | null>;
+  jumps: boolean;
+  children?: ReactNode;
 }>) {
+  const jump = useCallback(() => {
+    if (trigger.current !== null) jumpToComments(trigger.current);
+  }, [trigger]);
+
+  return (
+    <Menu>
+      <MenuTrigger ref={trigger} className="btn-plain">
+        {MORE_LABEL}
+      </MenuTrigger>
+      <MenuPopup>
+        {jumps ? <MenuAction run={jump}>{COMMENTS_TITLE}</MenuAction> : null}
+        {children}
+      </MenuPopup>
+    </Menu>
+  );
+}
+
+interface MoreProps {
+  readonly item: Item;
+  readonly jumps: boolean;
+  readonly remove: (item: Item) => Promise<void>;
+}
+
+function OwnerMore({ item, jumps, remove }: MoreProps) {
   const trigger = useRef<HTMLButtonElement>(null);
   const { ask, dialog } = useDeleteItem(item, remove, trigger);
 
-  const jump = useCallback(() => {
-    if (trigger.current !== null) jumpToComments(trigger.current);
-  }, []);
-
   return (
     <>
-      <Menu>
-        <MenuTrigger ref={trigger} className="btn-plain rd-act rd-more" label={MORE_LABEL}>
-          <Icon name="more" className="ic" />
-        </MenuTrigger>
-        <MenuPopup>
-          {counts === null ? null : (
-            <MenuAction run={jump}>{commentsButtonLabels(counts).full}</MenuAction>
-          )}
-          <MenuAction run={ask}>{DELETE_LABEL}</MenuAction>
-        </MenuPopup>
-      </Menu>
+      <MoreMenu trigger={trigger} jumps={jumps}>
+        <MenuAction run={ask}>{DELETE_LABEL}</MenuAction>
+      </MoreMenu>
       {dialog}
     </>
   );
 }
 
-export function ReaderMore(props: Parameters<typeof OwnerMore>[0]) {
-  return (
-    <OwnerOnly>
-      <OwnerMore {...props} />
-    </OwnerOnly>
-  );
+export function ReaderMore(props: MoreProps) {
+  const trigger = useRef<HTMLButtonElement>(null);
+
+  if (!useVisitor()) return <OwnerMore {...props} />;
+
+  return props.jumps ? <MoreMenu trigger={trigger} jumps /> : null;
 }

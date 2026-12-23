@@ -16,7 +16,7 @@ export const PAGE_SECTIONS: SectionFrame = { scroller: ".pg", column: null, last
 
 export const READER_SECTIONS: SectionFrame = {
   scroller: ".reader-slot",
-  column: ".rd-main",
+  column: ".rd-col",
   lastAtEnd: true,
 };
 

@@ -68,7 +68,7 @@ async function removeKeepingMovedFocus(page: Page, item: number, mark: Locator, 
 
   await whileDeleteHeld(page, highlightAddress(item, focusedInRow), async () => {
     await entryOf(focusedInRow).locator("button.btn").click();
-    await entryOf(focusedInRow).locator("button.hl-quote").focus();
+    await entryOf(focusedInRow).locator(".hl-show").focus();
   });
   await expect(entryOf(focusedInRow)).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => document.activeElement === document.body)).toBe(true);

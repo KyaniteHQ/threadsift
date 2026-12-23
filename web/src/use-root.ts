@@ -10,6 +10,7 @@ export interface Look {
   readonly phone: boolean;
   readonly narrow: boolean;
   readonly medium: boolean;
+  readonly wide: boolean;
   readonly settings: Settings;
   readonly unsaved: ReadonlyArray<SharedKey>;
   readonly themeNote: string | null;
@@ -33,6 +34,7 @@ export function useRoot(initial: Settings, database: string | null) {
     phone: bands.includes("phone"),
     narrow,
     medium,
+    wide: bands.includes("wide"),
     ...look,
   };
 }

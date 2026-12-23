@@ -12,7 +12,9 @@
 @import "./log-page.css" layer(components);
 @import "./proposals-page.css" layer(components);
 @import "./quote-text.css" layer(components);
-@import "./related.css" layer(components);
+@import "./reader.css" layer(components);
+@import "./post-text.css" layer(components);
+@import "./reader-layouts.css" layer(components);
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
 
 @source "./**/*.tsx";

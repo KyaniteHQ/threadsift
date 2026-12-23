@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
-import { OP_LABEL, READER_STALE, RELATED } from "../web/src/reader-text.ts";
+import { AUTHOR_LABEL, READER_STALE, RELATED, repliesLabel } from "../web/src/reader-text.ts";
 import { RETRY_LABEL } from "../web/src/text.ts";
 import { refuseLater } from "./held-reads.ts";
 import { expectGardenBlocks, expectReaderTextStart } from "./reader-direction.ts";
@@ -45,7 +45,7 @@ async function expectStoredAuthor(page: Page, title: string): Promise<void> {
 
   const meta = page.locator(".reader .rd-meta").filter({ visible: true });
 
-  await expect(meta.locator(".rd-part", { hasText: /^@someone$/u })).toHaveCount(1);
+  await expect(meta.locator(".rd-from")).toHaveText("@someone");
   await expect(meta).not.toContainText("oldname");
   await expect(meta).not.toContainText("x.com");
 }
@@ -83,6 +83,19 @@ async function readerWithoutProvider(
   expect((await itemDetail(page.request, item)).related).toEqual([]);
 }
 
+async function repliesFold(reader: Locator): Promise<void> {
+  const fold = reader.getByRole("button", { name: /^Replies to /u });
+  const answer = reader.getByRole("paragraph").filter({ hasText: "That also works from Python." });
+
+  await expect(answer).toBeVisible();
+  await fold.click();
+  await expect(fold).toHaveAttribute("aria-expanded", "false");
+  await expect(answer).toHaveCount(0);
+  await expect(reader).toContainText(repliesLabel(1));
+  await fold.click();
+  await expect(answer).toBeVisible();
+}
+
 async function readXThread(page: Page): Promise<void> {
   await savedItem(page.request, {
     url: THREAD_LINK,
@@ -100,18 +113,18 @@ async function readXThread(page: Page): Promise<void> {
 
   const row = page.locator("article.it").filter({ hasText: THREAD_TITLE });
 
-  await expect(row).toContainText("3 comments · 2 kept");
+  await expect(row).toContainText("3 comments, 2 kept");
   await row.getByRole("link").first().click();
 
   const reader = page.locator(".reader");
 
   await expect(reader).toContainText(FACT);
-  await expect(reader).toContainText("Likes: 2");
   await expect(reader.getByRole("link", { name: "@bob", exact: true })).toHaveAttribute(
     "href",
     "https://x.com/bob",
   );
-  await expect(reader.locator(".op")).toHaveText(OP_LABEL);
+  await expect(reader.locator(".cm-by")).toHaveText(AUTHOR_LABEL);
+  await repliesFold(reader);
   await expect(reader).not.toContainText("Arctic Shift");
   await expectReaderTextStart(reader, "ltr");
   await expectStoredAuthor(page, THREAD_TITLE);
@@ -167,7 +180,7 @@ async function retryStaleReader(page: Page): Promise<void> {
     document.dispatchEvent(new Event("visibilitychange"));
   });
 
-  const staleLine = reader.locator(".rd-orig").filter({ hasText: READER_STALE });
+  const staleLine = reader.locator(".rd-notice").filter({ hasText: READER_STALE });
   const retry = staleLine.getByRole("button", { name: RETRY_LABEL });
 
   await expect(retry).toBeVisible();

@@ -16,7 +16,7 @@ export async function openControlTip(page: Page, item: number): Promise<void> {
   const shown = expect.stringContaining(OPEN_LABELS.article);
 
   await page.goto(`/items/${String(item)}`);
-  await expect(open.getByText(OPEN_LABELS.article)).toBeHidden();
+  await expect(open.getByText(OPEN_LABELS.article)).toHaveCount(0);
   await expect.poll(() => tipOf(open)).toBe("");
   await open.hover();
   await expect.poll(() => tipOf(open)).toEqual(shown);
@@ -25,6 +25,7 @@ export async function openControlTip(page: Page, item: number): Promise<void> {
   await page.mouse.move(0, 400);
   await page.keyboard.press("Tab");
   await open.focus();
+  await expect(open).not.toHaveCSS("outline-style", "none");
   await expect.poll(() => tipOf(open)).toEqual(shown);
   await page.keyboard.press("Escape");
   await expect.poll(() => tipOf(open)).toBe("");

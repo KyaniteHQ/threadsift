@@ -1,0 +1,605 @@
+.app:is([data-style="ink"], [data-style="field"], [data-style="reading-room"]) .rd-col {
+  flex: none;
+}
+.app:not([data-bp~="single"]) :is(.rd-contents, .rd-mine) {
+  position: sticky;
+  top: calc(var(--rd-bar-h) + var(--s5));
+  align-self: start;
+  max-height: calc(var(--vh) - var(--rd-bar-h) - var(--s5) * 2);
+}
+.app:is([data-style="ink"], [data-style="field"], [data-style="reading-room"]):not(
+    [data-bp~="single"]
+  )
+  .rd-contents {
+  position: static;
+  max-height: none;
+}
+.app:not([data-bp~="single"]) .rd-mine {
+  margin-inline: calc(var(--s3) * -1);
+  padding-inline: var(--s3);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.app[data-style="marker"] .rd-bar {
+  --band: var(--topic);
+  --on-band: var(--on-topic);
+  --band-track: color-mix(in srgb, var(--topic) 78%, var(--on-topic));
+  --band-reading: var(--on-topic);
+}
+:is(.app[data-style="marker"], .app[data-style="reading-room"]) .rd-head {
+  --band: var(--topic);
+  --on-band: var(--on-topic);
+  --band-muted: var(--on-topic);
+  --band-warn: var(--on-topic);
+  --band-acc: var(--on-topic);
+  --band-ctl-line: var(--on-topic);
+}
+:is(
+    .app[data-style="marker"],
+    .app[data-style="field"],
+    .app[data-style="gallery"],
+    .app[data-style="reading-room"]
+  )
+  .rd-head,
+.app[data-style="gallery"]:not([data-bp~="single"]) .rd-contents {
+  --text: var(--on-band);
+  --muted: var(--band-muted);
+  --warn: var(--band-warn);
+  --acc-ink: var(--band-acc);
+  --ctl-line: var(--band-ctl-line);
+  --line-2: var(--band-ctl-line);
+  --surface-2: color-mix(in srgb, var(--on-band) 12%, var(--band));
+  --btn-bg: transparent;
+  background: var(--band);
+}
+.app[data-style="marker"] .rd-topic {
+  text-decoration-thickness: 2px;
+}
+.app[data-style="marker"] :is(.rd-main, .rel) .rd-h {
+  padding-bottom: 0.3em;
+  background: var(--stroke) 0 100% / 2.6em 0.26em no-repeat;
+}
+.app[data-style="marker"] .md {
+  --mark-bg: url("../../design/system/styles/stroke-0.svg") 0 55% / 100% 1.32em no-repeat
+    content-box;
+}
+.app[data-style="marker"]:not([data-bp~="single"]) {
+  .reader {
+    --rd-lead-gap: 40px;
+  }
+  .rd-col {
+    grid-template:
+      "head head head head head" auto
+      ". toc state mine ." auto
+      ". toc main mine ." auto
+      ". toc last mine ." 1fr
+      / var(--rd-edge) 184px minmax(0, var(--measure-read)) minmax(0, 1fr) var(--rd-edge);
+  }
+  .rd-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 36%;
+    column-gap: 44px;
+    padding-inline-start: var(--rd-edge);
+  }
+  .rd-head:not(:has(.rd-pic)) {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline-end: var(--rd-edge);
+  }
+  .rd-head-text {
+    padding-block: 32px 28px;
+  }
+  .rd-meta {
+    margin-top: 22px;
+  }
+  .rd-pic {
+    min-height: 250px;
+  }
+  .rd-contents {
+    margin-top: 40px;
+    padding-inline-end: var(--s4);
+  }
+  .rd-mine {
+    margin-top: 40px;
+    margin-inline-start: calc(56px - var(--s3));
+  }
+}
+.app[data-style="marker"][data-bp~="wide"]:not([data-bp~="single"]) {
+  .rd-col {
+    grid-template:
+      "head head head head" auto
+      ". state mine ." auto
+      ". main mine ." auto
+      ". last mine ." 1fr
+      / var(--rd-edge) minmax(0, var(--measure-read)) minmax(200px, 1fr) var(--rd-edge);
+  }
+  .rd-head:has(.rd-pic) {
+    grid-template-columns: minmax(0, 1fr) 32%;
+    column-gap: 28px;
+  }
+  .rd-mine {
+    margin-inline-start: calc(32px - var(--s3));
+  }
+}
+
+.app[data-style="desk"] .nt-field {
+  padding-inline: 0;
+  border-width: 0 0 var(--ctl-hw);
+}
+.app[data-style="desk"]:not([data-bp~="single"]) {
+  .reader-slot {
+    --rd-ground: var(--bg);
+  }
+  .reader {
+    --rd-lead-gap: 30px;
+    --rd-part-gap: 44px;
+  }
+  .rd-col {
+    grid-template:
+      "toc head mine" auto
+      "toc state mine" auto
+      "toc main mine" auto
+      "toc last mine" 1fr
+      "toc . mine" 52px
+      / 200px minmax(0, calc(var(--measure-read) + 100px)) minmax(230px, 300px);
+    justify-content: center;
+    column-gap: 40px;
+    padding: 26px var(--s5) 72px;
+  }
+  .rd-col::before {
+    content: "";
+    grid-area: 1 / 2 / -1 / 3;
+    border-radius: var(--card-r);
+    background: var(--surface);
+    box-shadow: var(--card-shadow);
+  }
+  :is(.rd-head, .rd-state, .rd-main, .rel) {
+    position: relative;
+    padding-inline: 50px;
+  }
+  .rd-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    column-gap: 32px;
+    align-items: start;
+    padding-top: 44px;
+  }
+  .rd-head:has(.rd-pic) {
+    grid-template-columns: minmax(0, 1fr) clamp(160px, calc(66% - 210px), 232px);
+  }
+  .rd-pic {
+    aspect-ratio: 4 / 3;
+    border-radius: var(--r1);
+  }
+  .rel {
+    padding-top: 48px;
+  }
+  :is(.rd-contents, .rd-mine) {
+    margin-top: 14px;
+  }
+}
+.app[data-style="desk"][data-bp~="wide"]:not([data-bp~="single"]) {
+  .rd-col {
+    grid-template:
+      "head mine" auto
+      "state mine" auto
+      "main mine" auto
+      "last mine" 1fr
+      ". mine" 52px
+      / minmax(0, 680px) minmax(210px, 250px);
+    column-gap: var(--s5);
+  }
+  .rd-col::before {
+    grid-column: 1 / 2;
+  }
+  :is(.rd-head, .rd-state, .rd-main, .rel) {
+    padding-inline: 40px;
+  }
+}
+
+.app[data-style="ink"] .rd-pic {
+  isolation: isolate;
+  background: var(--pic-paper);
+}
+.app[data-style="ink"] .rd-pic img {
+  filter: grayscale(1) contrast(1.22) brightness(1.1);
+  mix-blend-mode: multiply;
+  object-position: 50% 42%;
+}
+.app[data-style="ink"] .rd-pic::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--pic-ink);
+  mix-blend-mode: screen;
+}
+.app[data-style="ink"] :is(.rel-reason, .nt-field) {
+  color: var(--read-text);
+  font-family: var(--f-read);
+  font-size: max(var(--t-floor), calc(1rem * var(--tz)));
+  line-height: 1.55;
+  word-spacing: 0;
+}
+.app[data-style="ink"] .rd-orig .md p:not(:has(.rd-media)) + p {
+  margin-top: 0;
+  text-indent: 1.6em;
+}
+.app[data-style="ink"] .md {
+  --mark-bg:
+    linear-gradient(var(--text), var(--text)) 0 100% / 100% 2px no-repeat content-box,
+    var(--highlight) content-box;
+}
+.app[data-style="ink"][data-bp~="single"] .rd-pic {
+  order: 0;
+  aspect-ratio: auto;
+  height: 150px;
+  margin: 14px var(--rd-edge) 0;
+}
+.app[data-style="ink"]:not([data-bp~="single"]) {
+  .reader {
+    --rd-lead-gap: 26px;
+    --rd-part-gap: 44px;
+  }
+  .rd-col {
+    grid-template:
+      "head head head" auto
+      "state state state" auto
+      "dig text toc" auto
+      "dig text mine" 1fr
+      "dig last mine" auto
+      / minmax(calc(17rem * var(--tz)), 1fr) minmax(0, calc(var(--measure-read) + 74px))
+      minmax(calc(17rem * var(--tz)), 1fr);
+    padding-inline: var(--rd-edge);
+  }
+  .rd-main {
+    display: contents;
+  }
+  .rd-head {
+    display: flex;
+    flex-direction: column;
+    padding-top: 30px;
+  }
+  .rd-head:not(:has(.rd-pic)) {
+    padding-bottom: 26px;
+    border-bottom: 1px solid var(--line);
+  }
+  .rd-head-text {
+    align-items: center;
+    text-align: center;
+  }
+  .rd-title {
+    max-width: 15.5em;
+  }
+  :is(.rd-meta, .rd-filed, .rd-filed .tags) {
+    justify-content: center;
+    font-size: 1.25rem;
+  }
+  .rd-meta {
+    margin-top: 14px;
+  }
+  .rd-pic {
+    height: 220px;
+    margin-top: 20px;
+  }
+  .rd-dig {
+    align-self: start;
+    padding-inline-end: 28px;
+  }
+  .rd-dig + .rd-text {
+    padding-top: var(--rd-lead-gap);
+  }
+  :is(.rd-text, .rel) {
+    padding-inline: 36px;
+    border-inline: 1px solid var(--line);
+  }
+  .rd-contents {
+    margin-top: 26px;
+    padding-inline-start: 28px;
+  }
+  .rd-mine {
+    margin-top: 26px;
+    margin-inline-start: calc(28px - var(--s3));
+  }
+}
+.app[data-style="ink"]:not([data-bp~="single"], [data-bp~="wide"])
+  .rd-col:not(:has(> .rd-main > .rd-dig))
+  :is(.rd-text, .rel) {
+  border-inline-start: 0;
+}
+@media (min-height: 48em) {
+  .app[data-style="ink"]:not([data-bp~="wide"]) .rd-dig {
+    position: sticky;
+    top: var(--rd-bar-h);
+    max-height: calc(var(--vh) - var(--rd-bar-h));
+    overflow-y: auto;
+  }
+}
+.app[data-style="ink"][data-bp~="wide"]:not([data-bp~="single"]) {
+  .rd-col {
+    grid-template:
+      "head head" auto
+      "state state" auto
+      "dig text" auto
+      "mine text" 1fr
+      "mine last" auto
+      / minmax(0, 1fr) minmax(0, 2fr);
+  }
+  .rd-pic {
+    height: 180px;
+  }
+  :is(.rd-text, .rel) {
+    padding-inline: 28px 0;
+    border-inline-end: 0;
+  }
+  .rd-dig {
+    padding-inline-end: var(--s5);
+  }
+  .rd-mine {
+    margin-inline: calc(var(--s3) * -1) var(--s3);
+  }
+}
+
+.app[data-style="field"] .rd-topic {
+  color: var(--band-acc);
+}
+.app[data-style="field"] .rd-progress {
+  background:
+    repeating-linear-gradient(90deg, var(--band-tick) 0 1px, transparent 1px 10%) 0 100% /
+      calc(100% + 1px) 100% no-repeat,
+    repeating-linear-gradient(90deg, var(--band-tick) 0 1px, transparent 1px 5%) 0 100% /
+      calc(100% + 1px) 50% no-repeat;
+}
+.app[data-style="field"] .rd-progress::before {
+  border: solid var(--band-reading);
+  border-width: 0 3px 4px 0;
+  background: none;
+}
+.app[data-style="field"]:not([data-bp~="single"]) {
+  .reader {
+    --rd-part-gap: 48px;
+  }
+  .rd-col {
+    grid-template:
+      "head head head head head" auto
+      ". state state state ." auto
+      ". text . dig ." auto
+      ". text . toc ." auto
+      ". text . mine ." 1fr
+      ". last . mine ." auto
+      / var(--rd-edge) minmax(0, var(--measure-read)) minmax(40px, 88px) minmax(0, 1fr) var(
+        --rd-edge
+      );
+  }
+  .rd-main {
+    display: contents;
+  }
+  .rd-head {
+    min-height: 250px;
+    padding: 30px calc(var(--rd-edge) + 36%) 34px var(--rd-edge);
+  }
+  .rd-head:not(:has(.rd-pic)) {
+    min-height: 0;
+    padding-inline-end: var(--rd-edge);
+  }
+  .rd-pic {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    width: 38%;
+  }
+  .rd-dig + .rd-text {
+    padding-top: var(--rd-lead-gap);
+  }
+  .rd-contents {
+    padding-top: 28px;
+  }
+  .rd-contents ul {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 18px;
+  }
+  .rd-contents li {
+    padding: 0;
+  }
+  .rd-mine {
+    margin-top: 24px;
+  }
+}
+.app[data-style="field"][data-bp~="wide"]:not([data-bp~="single"]) .rd-col {
+  grid-template-columns: var(--rd-edge) minmax(0, 1fr) 32px 262px var(--rd-edge);
+}
+
+.app[data-style="gallery"][data-bp~="single"] {
+  .rd-head-text {
+    padding-bottom: 2px;
+  }
+  .rd-pic {
+    aspect-ratio: 1200 / 630;
+    width: min(calc(100% - var(--rd-edge) * 2), 570px);
+    max-height: none;
+    margin-inline: var(--rd-edge);
+    margin-top: 14px;
+  }
+}
+.app[data-style="gallery"]:not([data-bp~="single"]) {
+  .reader {
+    --rd-wall: min(44%, 760px);
+    --rd-pad: clamp(28px, 3.6vw, 60px);
+    --rd-bar-side: var(--rd-pad);
+    --rd-lead-gap: 30px;
+    --rd-part-gap: 46px;
+  }
+  .rd-bar {
+    --band: var(--bg);
+    --on-band: var(--text);
+    --band-track: var(--reading-track);
+    --band-reading: var(--reading);
+    margin-inline-start: var(--rd-wall);
+  }
+  .rd-col {
+    grid-template:
+      "head state" auto
+      "head main" auto
+      "head mine" auto
+      "head last" 1fr
+      / var(--rd-wall) minmax(0, 1fr);
+    padding-bottom: 0;
+  }
+  .rd-head {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    display: flex;
+    flex-direction: column;
+    height: var(--vh);
+    margin-top: calc(var(--rd-bar-h) * -1);
+    padding: max(40px, calc(var(--vh) * 0.07)) var(--rd-pad) 84px;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  .rd-head:not(:has(.rd-pic)) {
+    --t-display: clamp(2.375rem, 4vw, 4.25rem);
+    --lh-display: 1;
+    padding-top: max(92px, calc(var(--vh) * 0.16));
+  }
+  .rd-col:has(> .rd-contents) .rd-head {
+    padding-bottom: calc(var(--target) * 4);
+  }
+  .rd-pic {
+    flex: none;
+    order: -1;
+    aspect-ratio: 1200 / 630;
+    max-height: calc(var(--vh) * 0.42);
+    margin-bottom: 32px;
+    overflow: visible;
+    box-shadow: var(--pic-shadow);
+  }
+  .rd-meta {
+    margin-top: 16px;
+  }
+  .rd-contents {
+    grid-area: head;
+    top: auto;
+    bottom: 0;
+    align-self: end;
+    padding: var(--s2) var(--rd-pad) var(--s4);
+    color: var(--muted);
+  }
+  .rd-contents ul {
+    display: flex;
+    flex-wrap: wrap;
+    max-height: calc(var(--target) * 3.5);
+    column-gap: 20px;
+  }
+  .rd-contents li {
+    padding: 0;
+  }
+  .rd-toc-link[aria-current] {
+    color: var(--text);
+  }
+  :is(.rd-state, .rd-main, .rd-mine, .rel) {
+    width: 100%;
+    max-width: calc(var(--measure-read) + var(--rd-pad) * 2);
+    margin-inline: auto;
+    padding-inline: var(--rd-pad);
+  }
+  .rd-mine {
+    position: static;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 36px;
+    max-height: none;
+    padding-top: 52px;
+    overflow: visible;
+  }
+  .rd-hl + .rd-nt {
+    margin-top: 0;
+  }
+  .rel {
+    padding-bottom: 72px;
+  }
+}
+.app[data-style="gallery"][data-bp~="wide"]:not([data-bp~="single"]) {
+  .reader {
+    --rd-wall: 38%;
+    --rd-pad: 26px;
+  }
+  .rd-head {
+    padding-bottom: 24px;
+  }
+  .rd-mine {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s5);
+  }
+}
+
+.app[data-style="reading-room"]:not([data-bp~="phone"]) .reader-slot {
+  --rd-row-h: 64px;
+}
+.app[data-style="reading-room"] .rd-head {
+  overflow: hidden;
+  border-radius: var(--lead-r);
+}
+.app[data-style="reading-room"][data-bp~="single"] {
+  .reader {
+    --rd-lead-gap: 26px;
+  }
+  .rd-head {
+    width: calc(100% - (var(--rd-edge) - 8px) * 2);
+    margin-inline: auto;
+    border-radius: 24px;
+  }
+  .rd-head-text {
+    padding-inline: var(--rd-gutter-s);
+  }
+}
+.app[data-style="reading-room"]:not([data-bp~="single"]) {
+  .reader {
+    --rd-in: clamp(0px, calc((100% - 1240px) / 2), 100px);
+    --rd-bar-side: calc(var(--rd-edge) + var(--rd-in));
+    --rd-part-gap: 48px;
+  }
+  .rd-progress {
+    inset-inline: var(--rd-bar-side);
+    border-radius: 2px;
+  }
+  .rd-col {
+    grid-template:
+      "head head" auto
+      "state state" auto
+      "main toc" auto
+      "main mine" 1fr
+      "last mine" auto
+      / minmax(0, var(--measure-read)) 272px;
+    justify-content: space-between;
+    column-gap: 48px;
+    padding: 14px calc(var(--rd-edge) + var(--rd-in) + 40px) 72px;
+  }
+  .rd-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    column-gap: 32px;
+    margin-inline: -40px;
+    padding-inline-start: 40px;
+  }
+  .rd-head:not(:has(.rd-pic)) {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline-end: 40px;
+  }
+  .rd-head-text {
+    padding-block: 34px 30px;
+  }
+  .rd-pic {
+    min-height: 260px;
+  }
+  .rd-contents {
+    margin-top: var(--rd-lead-gap);
+  }
+  .rd-mine {
+    margin-top: 28px;
+  }
+}
+.app[data-style="reading-room"][data-bp~="wide"]:not([data-bp~="single"]) .rd-col {
+  grid-template-columns: minmax(0, 1fr) 230px;
+  column-gap: 32px;
+}

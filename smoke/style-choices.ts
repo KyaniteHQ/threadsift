@@ -5,7 +5,6 @@ import { LOOK_ROWS, STYLE } from "../design/system/settings-table.ts";
 import { DEFAULTS, STORAGE_KEY } from "../design/system/settings.ts";
 import { knownLook, LookRecord } from "../src/core/contract/look-contract.ts";
 import { sequence } from "../tools/readme-images/sequence.ts";
-import { pixelsOf } from "../web/src/css-length.ts";
 import { withSlowNetwork } from "./layout-shift-flow.ts";
 import {
   checkExtensionPages,
@@ -28,14 +27,14 @@ const DISPLAY_FACES = {
 export async function checkTextWidth(page: Page): Promise<void> {
   const panel = page.getByRole("dialog", { name: "Look settings", exact: true });
   const reader = page.locator(".reader");
-  const column = reader.locator(".rd-col");
+  const text = reader.locator(".rd-orig");
   const widthAt = async (name: string) => {
     await panel
       .getByRole("radiogroup", { name: "Text width" })
       .getByRole("radio", { name, exact: true })
       .check();
     await expect(page.locator(".app").first()).toHaveAttribute("data-width", name.toLowerCase());
-    return pixelsOf(await column.evaluate((element) => getComputedStyle(element).maxWidth)) ?? 0;
+    return text.evaluate((element) => element.getBoundingClientRect().width);
   };
   await reader.getByRole("button", { name: "Look settings" }).click();
   const narrow = await widthAt("Narrow");

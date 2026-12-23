@@ -3,6 +3,8 @@ import type { Page } from "@playwright/test";
 import type { Settings } from "../../design/system/settings-table.ts";
 import { choose, DEFAULTS, STORAGE_KEY } from "../../design/system/settings.ts";
 import { knownLook } from "../../src/core/contract/look-contract.ts";
+import { COMMENTS_TITLE } from "../../src/core/contract/reader-text.ts";
+import { HIGHLIGHT_LABEL } from "../../web/src/reader-text.ts";
 import type { Instance } from "./instance.ts";
 import { HIGHLIGHTS } from "./library-articles.ts";
 import { SCALE } from "./rig.ts";
@@ -115,7 +117,7 @@ export async function capture(
       await page.goto(`${instance.base}${shot.path(ids)}`);
       await settled();
       if (shot.jumpToComments) {
-        await page.getByRole("button", { name: /^Comments/u }).click();
+        await page.getByRole("button", { name: COMMENTS_TITLE, exact: true }).click();
         await page.locator(".rd-comments h3").evaluate(stoppedMoving);
         await settled();
       }
@@ -162,9 +164,11 @@ export async function keepHighlights(
             }
           }
         }, exact);
-        await page.getByRole("button", { name: /Keep/u }).evaluate((button) => {
-          button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-        });
+        await page
+          .getByRole("button", { name: HIGHLIGHT_LABEL, exact: true })
+          .evaluate((button) => {
+            button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+          });
         await page.getByRole("button", { name: "Remove" }).first().waitFor({ state: "attached" });
       });
     },

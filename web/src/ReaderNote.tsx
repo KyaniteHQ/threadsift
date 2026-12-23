@@ -55,7 +55,7 @@ export function Note({
   if (visitor || !withRetry) return <p className="rd-note">{text}</p>;
 
   return (
-    <div className="rd-orig">
+    <div className="rd-notice">
       <p className="rd-note">{text}</p>
       <button type="button" className="btn btn-block" onClick={retry}>
         {RETRY_LABEL}

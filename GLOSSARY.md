@@ -151,11 +151,11 @@ The view that shows one Item in full, as one page over the Library at every widt
 _Avoid_: Detail view, article view, Sheet, Reader pane
 
 **Contents**:
-The list of an Item's sections and of the post text's own headings in the side column of a wide Reader, shown when it has 2 or more entries: each entry leads to its section or heading, and the entry being read is marked.
+The list of an Item's sections and of the post text's own headings beside the text of a wide Reader, shown when it has 2 or more entries: each entry leads to its section or heading, and the entry being read is marked.
 _Avoid_: Table of contents, TOC, outline, section nav
 
 **Kept strip**:
-The monospaced text that opens a List row and starts the line under the Reader's title: it names where the Item came from and, for a thread, gives the total comment count followed by the number shown before a Digest or the number kept once a Digest covers the thread.
+The monospaced text that opens a List row: it names where the Item came from and, for a thread, gives the total comment count followed by the number shown before a Digest or the number kept once a Digest covers the thread. The line under the Reader's title says the same, in the interface face.
 _Avoid_: Meta line, badge, header
 
 **Cover**:

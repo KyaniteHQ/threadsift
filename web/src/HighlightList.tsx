@@ -4,36 +4,13 @@ import type { MouseEvent } from "react";
 import type { Highlight } from "../../src/core/contract/highlight-contract.ts";
 import { HIGHLIGHTS_TITLE, NOT_FOUND } from "../../src/core/contract/reader-text.ts";
 import { OwnerOnly } from "./database-context.ts";
-import { watchFocus } from "./focus-watch.ts";
 import { useHighlights } from "./highlights-context.ts";
+import { Icon } from "./Icon.tsx";
 import { reloadPage } from "./module-unavailable.ts";
 import { QuoteText } from "./QuoteText.tsx";
-import { NO_HIGHLIGHTS, REMOVE_LABEL, removeNamed } from "./reader-text.ts";
+import { NO_HIGHLIGHTS, REMOVE_GROUP, removeNamed } from "./reader-text.ts";
+import { removeAndRefocus } from "./remove-and-refocus.ts";
 import { AlertRegion } from "./RetryRegions.tsx";
-import { readerTitleOf } from "./reveal.ts";
-
-function neighbourOf(entry: Element): HTMLElement | null {
-  const next = entry.nextElementSibling ?? entry.previousElementSibling;
-
-  return next?.querySelector<HTMLElement>(".btn") ?? null;
-}
-
-async function removeAndRefocus(
-  entry: Element | null,
-  removed: () => Promise<boolean>,
-): Promise<void> {
-  const neighbour = entry === null ? null : neighbourOf(entry);
-  const title = entry === null ? null : readerTitleOf(entry);
-  const focus = watchFocus();
-
-  try {
-    if ((await removed()) && focus.unmoved()) {
-      (neighbour?.isConnected === true ? neighbour : title)?.focus();
-    }
-  } finally {
-    focus.stop();
-  }
-}
 
 function Entry({ highlight }: Readonly<{ highlight: Highlight }>) {
   const { remove, show } = useHighlights();
@@ -53,8 +30,10 @@ function Entry({ highlight }: Readonly<{ highlight: Highlight }>) {
   return (
     <li className="hl-entry" data-highlight={highlight.id} tabIndex={-1}>
       {highlight.status === "attached" ? (
-        <button type="button" className="hl-quote" dir="auto" onClick={showIt}>
-          <QuoteText text={exact} />
+        <button type="button" className="hl-show" onClick={showIt}>
+          <span className="hl-quote" dir="auto">
+            <QuoteText text={exact} />
+          </span>
         </button>
       ) : (
         <>
@@ -67,11 +46,12 @@ function Entry({ highlight }: Readonly<{ highlight: Highlight }>) {
       <OwnerOnly>
         <button
           type="button"
-          className="btn btn-plain hl-remove"
+          className="btn btn-plain btn-icon hl-remove"
           aria-label={removeNamed(exact)}
+          title={REMOVE_GROUP}
           onClick={removeIt}
         >
-          {REMOVE_LABEL}
+          <Icon name="close" className="ic" />
         </button>
       </OwnerOnly>
     </li>

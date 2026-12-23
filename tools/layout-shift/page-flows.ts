@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { menuEntry } from "../../smoke/screen-checks.ts";
+import { jumpToComments, menuEntry } from "../../smoke/screen-checks.ts";
+import { COMMENTS_TITLE } from "../../src/core/contract/reader-text.ts";
 import { LOGIN, OWNER_KEY, SETTINGS, SETUP } from "../../web/src/access-text.ts";
 import { BOT_SETUP_TEXT } from "../../web/src/bot-setup-text.ts";
 import { GROK_BOT_TEXT } from "../../web/src/grok-bot-text.ts";
@@ -14,11 +15,12 @@ export const readerActions: Steps = (page, tools) => {
   return inTurn(page, tools, [
     [
       "jump to Comments",
-      () =>
-        page
-          .getByRole("button", { name: /^Comments/u })
-          .first()
-          .click(),
+      async () => {
+        const listed = page.getByRole("button", { name: COMMENTS_TITLE, exact: true });
+
+        if (await listed.isVisible()) await listed.click();
+        else await jumpToComments(page);
+      },
     ],
     [
       "type a Note",

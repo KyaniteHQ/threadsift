@@ -44,7 +44,7 @@ export async function checkBylines(
   const unknown = rowOf(page, items.unknown).locator(".it-byline");
   await expect(unknown.locator(":scope > *")).toHaveCount(1);
   await expect(unknown.locator("time:only-child")).toBeVisible();
-  await expect(rowOf(page, items.thread).locator(".it-src")).toContainText("2 comments · 1 kept");
+  await expect(rowOf(page, items.thread).locator(".it-src")).toContainText("2 comments, 1 kept");
 }
 
 export async function checkListedHeadings(page: Page, seeded: RowSeed): Promise<void> {

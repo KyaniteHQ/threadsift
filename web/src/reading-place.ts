@@ -8,7 +8,6 @@ import {
 import type { ReadingProgress } from "../../src/core/contract/reading-progress.ts";
 import { WholeCount } from "../../src/core/contract/whole-count.ts";
 import { atEnd, scrolledFraction } from "./reading-progress.ts";
-import { SIDE_COLUMN_BESIDE } from "./side-column.ts";
 import { changeStorage, readStorage } from "./storage-change.ts";
 
 const STORAGE_KEY = "threadsift:reading-places";
@@ -103,9 +102,14 @@ function shownBottom(block: Element, box: Readonly<DOMRectReadOnly>): number | n
   return box.top < foldBottom ? Math.min(box.bottom, foldBottom) : null;
 }
 
-function* anchorsIn(slot: HTMLElement): Generator<Element> {
+function* anchorsIn(slot: HTMLElement): Generator<readonly [Element, DOMRectReadOnly]> {
+  const text = slot.querySelector(".rd-text")?.getBoundingClientRect();
+  const middle = text === undefined ? null : text.left + text.width / 2;
+
   for (const block of slot.querySelectorAll(ANCHORS)) {
-    if (block.closest(SIDE_COLUMN_BESIDE) === null) yield block;
+    const box = block.getBoundingClientRect();
+
+    if (middle === null || (box.left < middle && box.right > middle)) yield [block, box];
   }
 }
 
@@ -120,8 +124,7 @@ export function anchorAt(slot: HTMLElement): Anchor | null {
 
   let index = 0;
 
-  for (const block of anchorsIn(slot)) {
-    const box = block.getBoundingClientRect();
+  for (const [block, box] of anchorsIn(slot)) {
     const bottom = shownBottom(block, box);
 
     if (bottom !== null && bottom > top) {
@@ -158,7 +161,7 @@ export function progressAt(slot: HTMLElement): ReadingProgress | null {
 }
 
 export function scrollToAnchor(slot: HTMLElement, anchor: Readonly<Anchor>): boolean {
-  const blocks = [...anchorsIn(slot)];
+  const blocks = [...anchorsIn(slot)].map(([block]) => block);
   const candidates =
     anchor.comment === undefined
       ? blocks

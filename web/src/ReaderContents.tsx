@@ -68,14 +68,11 @@ function Entry({
     <button
       ref={focusHeir}
       type="button"
-      className="nav-link"
+      className="rd-toc-link"
       aria-current={current ? "location" : undefined}
       onClick={go}
     >
       {entry.title}
-      {entry.kind === "section" && entry.count !== null ? (
-        <span className="rd-contents-n">{entry.count}</span>
-      ) : null}
     </button>
   );
 }

@@ -112,6 +112,10 @@
   --t-quote: 1.75rem;
   --t-lede: calc(1.6875rem * var(--tz));
   --t-points: calc(1.1875rem * var(--tz));
+  --f-rel: var(--f-display);
+  --t-rel: calc(1.3125rem * var(--tz));
+  --w-rel: var(--dw-soft);
+  --rel-tracking: var(--title-tracking);
   --t-read-base: 1.3125rem;
   --read-scale: 1;
   --char-width: 0.426;

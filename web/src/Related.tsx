@@ -4,14 +4,12 @@ import { itemPath } from "../../src/core/contract/item-path.ts";
 import type { Related as RelatedEntries } from "../../src/core/contract/related-contract.ts";
 import { InternalLink } from "./InternalLink.tsx";
 import { RELATED } from "./reader-text.ts";
-import { SOURCE_LABELS } from "./text.ts";
 
 const Entry = memo(function Entry({ entry }: Readonly<{ entry: RelatedEntries[number] }>) {
   const reasonId = useId();
 
   return (
     <li className="rel-entry">
-      <p className="rel-src">{SOURCE_LABELS[entry.source]}</p>
       <h4 className="rel-title" dir="auto">
         <InternalLink className="rel-link" to={itemPath(entry.id)} aria-describedby={reasonId}>
           {entry.title ?? RELATED.untitled}

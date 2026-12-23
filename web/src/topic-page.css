@@ -41,20 +41,6 @@
   margin: 0;
 }
 
-a.rd-topic {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--ctl-h);
-  color: var(--text);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-.app[data-bp~="phone"] a.rd-topic {
-  justify-content: center;
-  min-inline-size: var(--target);
-}
-
 a.fl-link {
   display: inline-flex;
   align-items: center;

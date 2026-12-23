@@ -62,11 +62,6 @@ fieldset.fl-g {
   min-height: calc(var(--s4) + var(--field-h) + var(--s2) * 2 + var(--t-label) * var(--lh-label));
 }
 
-.rd-head[inert] {
-  position: absolute;
-  opacity: 0;
-}
-
 .items {
   margin: 0;
   padding: 0;
@@ -194,7 +189,4 @@ dialog.dlg::backdrop {
 
 [data-bp~="phone"] .dlg-acts .btn {
   flex: 1;
-}
-.rd-comments .fl-link {
-  padding-inline: 0;
 }

@@ -110,12 +110,8 @@ export async function expectGardenBlocks(reader: Locator): Promise<void> {
   await expect(quotes).toHaveCount(6);
   await Promise.all(
     (await quotes.all()).map(async (quote) => {
-      await expect(quote).toHaveCSS("border-left-width", "0px");
-      expect(
-        await quote.evaluate((el) =>
-          Number(getComputedStyle(el).borderRightWidth.replace("px", "")),
-        ),
-      ).toBeGreaterThan(0);
+      await expect(quote).toHaveCSS("padding-left", "0px");
+      await expect(quote).not.toHaveCSS("padding-right", "0px");
     }),
   );
   const quote = quotes.filter({ hasText: "تحتاج البذور إلى ضوء خفيف." });
@@ -134,11 +130,6 @@ export async function expectGardenBlocks(reader: Locator): Promise<void> {
   expect(identity?.x).toBeCloseTo(left, 0);
   expect(date?.x).toBeCloseTo(left, 0);
   expect(view?.x).toBeGreaterThan((date?.x ?? 0) + (date?.width ?? 0));
-  const bullet = await reader
-    .locator(".rd-points li")
-    .first()
-    .evaluate((el) => getComputedStyle(el, "::before").right);
-  expect(Number(bullet.replace("px", ""))).toBeLessThan(0);
   await expectTextStart(post.locator("blockquote .code pre"), "ltr");
   const table = post.locator("blockquote").getByRole("table");
   const first = await table.getByRole("columnheader").first().boundingBox();

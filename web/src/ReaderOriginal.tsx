@@ -2,13 +2,12 @@ import type { ItemDetail } from "../../src/core/contract/item-detail-wire.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { Comments, drawsCommentText } from "./Comments.tsx";
 import { OriginalPost } from "./OriginalPost.tsx";
+import type { ReportHeadings } from "./post-headings.ts";
 import { postTextOf } from "./reader-sections.ts";
 import type { SectionIds } from "./reader-sections.ts";
 import { FILL_NOTE, NO_POST_TEXT, NO_README, archiveNote } from "./reader-text.ts";
 import { ReaderTokenRefused } from "./ReaderTokenRefused.tsx";
-import { Related } from "./Related.tsx";
 import { RepositoryBlock } from "./RepositoryBlock.tsx";
-import type { ReportHeadings } from "./side-column.ts";
 import { processingTitle } from "./text.ts";
 import type { RetryOpened } from "./use-list-actions.ts";
 
@@ -53,10 +52,10 @@ export function Original({
   const note = text === null ? missingTextNote(item, detail.link !== null) : null;
 
   return (
-    <>
+    <div className="rd-text">
       <ReaderTokenRefused item={item} />
       {detail.repository === null ? null : (
-        <RepositoryBlock item={item} repository={detail.repository} now={now} />
+        <RepositoryBlock repository={detail.repository} now={now} />
       )}
       {waitsForThread(item) ? <p className="rd-note">{FILL_NOTE}</p> : null}
       {detail.comments.archive === null ? null : (
@@ -72,7 +71,6 @@ export function Original({
           onHeadings={onHeadings}
         />
       )}
-      <Related entries={detail.related} id={ids.related} />
       <Comments
         announce={announce}
         tryAgain={tryAgain}
@@ -80,6 +78,6 @@ export function Original({
         detail={detail}
         id={ids.comments}
       />
-    </>
+    </div>
   );
 }

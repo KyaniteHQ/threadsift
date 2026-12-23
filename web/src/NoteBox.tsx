@@ -11,6 +11,7 @@ import {
   NOTE_NEWER_EMPTY,
   NOTE_NEWER_LABEL,
   NOTE_ONLY_HERE,
+  NOTE_PLACEHOLDER,
   NOTE_REPLACED,
   NOTE_RESTORING,
   NOTE_SAVE,
@@ -186,8 +187,7 @@ export function NoteBox(
         className="nt-field"
         dir="auto"
         aria-labelledby={heading}
-        data-quiet={note.bare ? "" : undefined}
-        rows={1}
+        placeholder={NOTE_PLACEHOLDER}
         value={note.draft}
         readOnly={note.pending}
         onChange={change}

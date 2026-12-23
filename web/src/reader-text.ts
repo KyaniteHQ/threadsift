@@ -1,8 +1,4 @@
-import type {
-  CommentCount,
-  CommentNode,
-  UnfilteredCause,
-} from "../../src/core/contract/comment-view.ts";
+import type { CommentCount, UnfilteredCause } from "../../src/core/contract/comment-view.ts";
 import type { DigestFailure } from "../../src/core/contract/digest-failure.ts";
 import { collapsed, groupedNumber } from "../../src/core/contract/format.ts";
 import { CONTEXT_CODE_POINTS } from "../../src/core/contract/highlight-anchor.ts";
@@ -26,7 +22,6 @@ export const DELETE_CONFIRM = "Delete item";
 export const DELETE_PENDING = "Deleting item…";
 export const DELETE_FAILED = "Couldn’t delete this item. Try again.";
 export const DELETED = "Item deleted";
-export const BACK_SHORT = "Back";
 export const MORE_LABEL = "More";
 export const PREVIOUS_ITEM = "Previous item";
 export const NEXT_ITEM = "Next item";
@@ -66,7 +61,6 @@ const ARCHIVE_COMMENTS_NOTE =
 
 export const NO_README = "This repository has no Markdown README.";
 export const GITHUB_TOPICS_LABEL = "Topics on GitHub";
-export const NONE_STATED = "None stated";
 export const PASTE_OPEN = "Open";
 export const FOLD_HIDE = "Show fewer lines";
 const READ_ONE = "The agent did not read the saved comment.";
@@ -94,21 +88,21 @@ export const UNFILTERED_NOTES = {
 export const ALL_REMOVED =
   "Every saved comment in this thread was removed, empty, from a bot or only a short agreement.";
 
-export const OP_LABEL = "OP";
+export const AUTHOR_LABEL = "Author";
 export const SHOW_FULL_COMMENT = "Show full comment";
 export const SHOW_LESS = "Show less";
-export const KEEP_LABEL = "Keep";
-export const KEEP_GROUP = "Keep highlight";
+export const HIGHLIGHT_LABEL = "Highlight";
+export const COPY_FAILED = "Couldn’t copy";
 export const REMOVE_LABEL = "Remove";
 export const REMOVE_GROUP = "Remove highlight";
 export const RELATED = { title: "Related items", untitled: UNTITLED } as const;
 export const CONTENTS_TITLE = "Contents";
-export const NO_HIGHLIGHTS = "Select a passage in the text or a comment and choose Keep.";
+export const NO_HIGHLIGHTS = "Select text to highlight it.";
 export const KEPT_ANNOUNCEMENT = "Highlight kept";
 export const REMOVED_ANNOUNCEMENT = "Highlight removed";
 export const KEEP_FAILED = "Couldn’t keep this highlight. Select the passage again.";
 export const KEEP_RESTORING =
-  "Couldn’t keep this highlight during a restore. Press Keep again after it finishes, or cancel it under Backup in Settings.";
+  "Couldn’t keep this highlight during a restore. Press Highlight again after it finishes, or cancel it under Backup in Settings.";
 export const KEEP_REFUSED =
   "Couldn’t keep this highlight. Select a smaller passage without pictures, footnotes or code.";
 export const SELECT_FAILED = "Can’t keep passages right now because part of the page didn’t load.";
@@ -117,6 +111,7 @@ export const REMOVE_FAILED = "Couldn’t remove this highlight. Try again.";
 export const KEEP_STALE =
   "Couldn’t keep this highlight because the item’s text changed. Select the passage again once the new text appears.";
 
+export const NOTE_PLACEHOLDER = "Write a note";
 export const NOTE_SAVE = "Save";
 export const NOTE_SAVED = "Saved";
 export const NOTE_FAILED = "Couldn’t save this note. Your text is still in the field. Try again.";
@@ -163,17 +158,14 @@ const TABLE_ONE = "Table, 1 column";
 const TABLE_MANY = "Table, {count} columns";
 const FOLD_SHOW = "Show all {count} lines";
 
-const COMMENT_ONE = "1 comment · {selection}";
-const COMMENT_MANY = "{count} comments · {selection}";
+const COMMENT_ONE = "1 comment, {selection}";
+const COMMENT_MANY = "{count} comments, {selection}";
+const REPLY_ONE = "1 reply";
+const REPLY_MANY = "{count} replies";
+const REPLIES_TOGGLE = "Replies";
+const REPLIES_TOGGLE_OF = "Replies to {author}";
 const KEPT_COUNT = "{kept} kept";
 const SHOWN_COUNT = "{shown} shown";
-
-const COMMENTS_BUTTON = "Comments {shown} of {total}";
-const COMMENTS_BUTTON_SHORT = "{shown} of {total}";
-const COMMENTS_BUTTON_COUNT = "{shown}";
-const SCORE_ONE = "{count} point";
-const SCORE_MANY = "{count} points";
-const LIKES = "Likes: {count}";
 
 export function footnoteBackLabel(referenceIndex: number, rereferenceIndex: number): string {
   const values = {
@@ -235,10 +227,6 @@ export function foldShowLabel(lines: number): string {
   return filled(FOLD_SHOW, { count: String(lines) });
 }
 
-function numbers({ shown, total }: Readonly<Pick<CommentCount, "shown" | "total">>) {
-  return { shown: groupedNumber(shown), total: groupedNumber(total) };
-}
-
 export function countLabel(counts: Readonly<CommentCount>): string {
   const selection =
     counts.filter === "kept"
@@ -248,20 +236,10 @@ export function countLabel(counts: Readonly<CommentCount>): string {
   return plural(counts.total, COMMENT_ONE, COMMENT_MANY, { selection });
 }
 
-export function commentsButtonLabels(counts: Readonly<Pick<CommentCount, "shown" | "total">>) {
-  const values = numbers(counts);
-
-  return {
-    full: filled(COMMENTS_BUTTON, values),
-    short: filled(COMMENTS_BUTTON_SHORT, values),
-    count: filled(COMMENTS_BUTTON_COUNT, values),
-  };
+export function repliesLabel(count: number): string {
+  return plural(count, REPLY_ONE, REPLY_MANY);
 }
 
-export function measureLabel(comment: Readonly<Extract<CommentNode, { kind: "comment" }>>) {
-  if ("likes" in comment) {
-    return comment.likes === null ? null : filled(LIKES, { count: groupedNumber(comment.likes) });
-  }
-
-  return comment.points === null ? null : plural(comment.points, SCORE_ONE, SCORE_MANY);
+export function repliesToggleLabel(author: string | null): string {
+  return author === null ? REPLIES_TOGGLE : filled(REPLIES_TOGGLE_OF, { author });
 }

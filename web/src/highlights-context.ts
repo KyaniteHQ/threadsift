@@ -63,9 +63,10 @@ export function useSpans(key: string): ReadonlyArray<MarkSpan> {
 
 export function useOpenOnReveal(
   matches: (reveal: Readonly<Reveal>) => boolean,
+  initially = false,
 ): readonly [boolean, Dispatch<SetStateAction<boolean>>] {
   const { reveal } = useHighlights();
-  const [open, setOpen] = useState(() => reveal !== null && matches(reveal));
+  const [open, setOpen] = useState(() => initially || (reveal !== null && matches(reveal)));
   const [seen, setSeen] = useState(reveal);
 
   if (reveal !== seen) {

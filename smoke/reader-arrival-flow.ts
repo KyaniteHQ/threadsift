@@ -1,14 +1,13 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
-import { MORE_LABEL } from "../web/src/reader-text.ts";
 import { SECOND, backControl, rowOf, rows } from "./address-items.ts";
 import { highlightsGetTheFocusBack } from "./highlights-return-flow.ts";
 import { KEPT_LINE, LONG_THREAD, highlightInTheFold } from "./long-thread-item.ts";
 import { openControlTip } from "./reader-bar-flow.ts";
 import { readerTitle } from "./reader-page-flow.ts";
 import { relatedItem, savedItem } from "./saved-item.ts";
-import { atPhoneWidth, atViewport } from "./screen-checks.ts";
+import { atPhoneWidth, atViewport, jumpToComments } from "./screen-checks.ts";
 
 async function expectArrived(mark: Locator): Promise<void> {
   await expect(mark).toBeFocused();
@@ -21,9 +20,10 @@ async function arrivesInTheFold(page: Page, item: number, highlight: number): Pr
 
   await page.goto(`/items/${String(item)}?highlight=${String(highlight)}`);
   await expectArrived(mark);
-  await page.locator(".reader").getByRole("link", { name: SECOND.itemTitle }).click();
+  await page.locator(".reader").getByRole("link", { name: SECOND.itemTitle }).press("Enter");
   await expect(readerTitle(page)).toHaveText(SECOND.itemTitle);
   await expect(readerTitle(page)).toBeFocused();
+  await expect(readerTitle(page)).toHaveCSS("outline-style", "none");
   await page.goBack();
   await expectArrived(mark);
   await page.goForward();
@@ -80,10 +80,8 @@ async function commentsFromTheMenu(page: Page, item: number): Promise<void> {
     await rows(page).last().scrollIntoViewIfNeeded();
     await rowOf(page, item).getByRole("link").first().click();
     await expect(page.locator(".reader .rd-comments")).toBeVisible();
-    await expect(bar.locator(".rd-cm")).toBeHidden();
     expect(await bar.evaluate((row) => row.scrollWidth - row.clientWidth)).toBe(0);
-    await page.getByRole("button", { name: MORE_LABEL, exact: true }).click();
-    await page.getByRole("menuitem", { name: /^Comments \d/u }).click();
+    await jumpToComments(page);
     await expect(page.locator(".reader .rd-comments h3")).toBeFocused();
     await expect(page.locator(".reader .rd-comments h3")).toBeInViewport();
   });

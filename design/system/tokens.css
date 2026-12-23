@@ -3,7 +3,7 @@
    The app's root carries every attribute, built from the settings table:
    data-sort, data-style, data-theme, data-size, data-width and data-images;
    and one the app works out: data-bp (every width band the app is under:
-   "narrow medium" at 600px).
+   "narrow single medium wide" at 600px).
 
    Per-element variables, set by a component on one element, never on the
    root: --d (a comment's depth, inline style on .cm), --tag-h (a tag's hue,
@@ -16,21 +16,18 @@
    (the masthead Look popover's end offset), --pop-shift (a panel popover's
    shift to the right), --pop-fit (the height below its anchor), --pop-least
    (the height it needs) and --pop-row (its scroll area's least height), set
-   on .st-pop by script, and, on .reader, --rd-wide (the reading column, the
-   column gap and the side column together), --rd-fit (--rd-wide and the side
-   padding: the width a Reader needs for its side column, registered as a
-   length so script reads it in pixels), and --field-bleed (how far a field's
-   input reaches over the field's border, set on .field input).
+   on .st-pop by script, and --field-bleed (how far a field's input reaches
+   over the field's border, set on .field input).
 
    --vh is the app's visible height: 100dvh unless a host that draws the app
    inside a frame or scaled sets it. */
 :root {
-  --post-h-cap: 0.95; --rd-title-min: 1.12; --t-floor: 16px; --t-floor-ui: 12px;
+  --rd-title-min: 1.12; --t-floor: 16px; --t-floor-ui: 12px;
   --lh-label: 1.4; --lh-code: 1.5; --lh-tile: 1.5rem;
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
   --target: 44px;
   --ctl-h: 34px; --field-h: 40px; --seg-h: 30px; --count-w: 2ch; --import-help-w: 9em; --model-list-max: calc(var(--target) * 7); --settings-loading-height: calc(var(--target) * 7); --row-h: 32px; --link-pad: 0px;
-  --mark: 8px; --bullet: 6px; --sep: 2px; --tint: 9%; --ind: 22px; --ind-max: 25%; --media-max: 560px;
+  --mark: 8px; --sep: 2px; --tint: 9%; --ind: 32px; --media-max: 560px;
   --ic-s: 15px; --ic: 18px; --ic-m: 20px; --ic-l: 24px;
   --avatar: 40px;
   --pop-w: 25rem;
@@ -44,14 +41,14 @@
   --confirm-w: 26rem;
   --sel-w: 8rem;
   --tag-c: 0.13; --x-logo: light-dark(oklch(0 0 0), oklch(1 0 0));
-  --reader-pad: var(--s6); --code-pad-y: 10px; --code-pad-x: 12px;
-  --bar-h: 56px; --side-w: 320px;
+  --rd-row-h: 60px; --rd-gutter: 40px; --rd-gutter-s: 20px; --rd-max: 1320px;
+  --code-pad-y: 10px; --code-pad-x: 12px;
+  --bar-h: 56px;
   --mast-h: 48px;
   --page-col: 880px; --page-settings: 1120px;
   --settings-rail: 200px; --sec-head-w: 280px; --sec-name-w: 140px; --help-chars: 75;
   --frame-pad: var(--s5);
   --comment-fold-lines: 6;
-  --note-lines: 3; --contents-rows: 4;
   --code-fold-lines: 14;
 
   --dur-move: 280ms; --dur-fade: 200ms; --ease-move: cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -82,15 +79,9 @@
 [data-size="small"] { --tz: 0.9; }
 [data-size="large"] { --tz: 1.15; }
 
-:root, [data-width] { --chars: 62; }
-[data-width="narrow"] { --chars: 56; }
-[data-width="wide"] { --chars: 68; }
-
-:root, [data-style] {
-  --cm-guide: repeating-linear-gradient(to right, var(--line-2) 0 1px, transparent 1px var(--ind)); --cm-guide-x: var(--s1);
-  --cm-pad: var(--s3) 0 var(--s3) var(--s3); --cm-stub-pad: var(--s2) 0 var(--s2) var(--s3);
-  --cm-split: var(--hw) solid var(--line); --cm-split-gap: var(--s2);
-}
+:root, [data-width] { --chars: 74; }
+[data-width="narrow"] { --chars: 62; }
+[data-width="wide"] { --chars: 86; }
 
 [data-tag] { --tag: light-dark(oklch(0.62 var(--tag-c) var(--tag-h)), oklch(0.72 var(--tag-c) var(--tag-h))); }
 [data-tag="0"] { --tag-h: 20; }
@@ -126,12 +117,10 @@
   --measure-help: calc(var(--help-chars) * var(--char-width) * 1em);
 }
 
-@property --rd-fit { syntax: '<length>'; inherits: true; initial-value: 0px; }
-
 :root, .app { --frame-w: calc(1920px + var(--hw) + var(--frame-pad) * 2); }
 
 :root {
-  --bp-phone: 480px; --bp-narrow: 760px; --bp-medium: 1080px;
+  --bp-phone: 480px; --bp-narrow: 760px; --bp-single: 860px; --bp-medium: 1080px; --bp-wide: 1200px;
 }
-.app[data-bp~="narrow"] { --reader-pad: var(--s4); --frame-pad: var(--s4); }
-.app[data-bp~="phone"] { --ctl-h: var(--target); --field-h: var(--target); --seg-h: var(--target); --row-h: var(--target); --link-pad: 13px; --ind: 8px; --ind-max: 16px; }
+.app[data-bp~="narrow"] { --frame-pad: var(--s4); }
+.app[data-bp~="phone"] { --ctl-h: var(--target); --field-h: var(--target); --seg-h: var(--target); --row-h: var(--target); --link-pad: 13px; --ind: 20px; --rd-row-h: 56px; }

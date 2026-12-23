@@ -4,7 +4,7 @@ import { handleOf } from "../../src/core/contract/reader-text.ts";
 import { countLabel } from "./reader-text.ts";
 import { SAVED_COMMENT, SOURCE_LABELS } from "./text.ts";
 
-export interface ReaderStrip {
+interface RowStrip {
   readonly parts: ReadonlyArray<string>;
   readonly author: string;
 }
@@ -25,25 +25,11 @@ function stripNamesAuthor(item: Readonly<Item>): boolean {
   return item.kind === "x-post" && whereOf(item).startsWith("@");
 }
 
-function repositoryStrip(
-  item: Readonly<Item>,
-  language: string | null,
-  reader: boolean,
-): ReaderStrip {
-  const repository = whereOf(item);
-  const place = reader ? repository : language;
-  return {
-    parts: place === null ? sourceLabel(item) : [...sourceLabel(item), place],
-    author: reader ? "" : repository,
-  };
-}
-
-function strip(item: Readonly<Item>, reader: boolean, language: string | null): ReaderStrip {
-  if (item.kind === "github-repo") return repositoryStrip(item, language, reader);
-  if (reader && item.source === "x" && item.author !== null) {
+export function rowStrip(item: Readonly<Item>): RowStrip {
+  if (item.kind === "github-repo") {
     return {
-      parts: [...sourceLabel(item), ...commentNote(item)],
-      author: handleOf(item.source, item.author),
+      parts: item.language === null ? sourceLabel(item) : [...sourceLabel(item), item.language],
+      author: whereOf(item),
     };
   }
 
@@ -53,10 +39,20 @@ function strip(item: Readonly<Item>, reader: boolean, language: string | null): 
   };
 }
 
-export function rowStrip(item: Readonly<Item>): ReaderStrip {
-  return strip(item, false, item.language);
+interface ReaderFacts {
+  readonly from: string;
+  readonly author: string;
+  readonly comments: string | null;
 }
 
-export function readerStrip(item: Readonly<Item>): ReaderStrip {
-  return strip(item, true, null);
+export function readerFacts(item: Readonly<Item>): ReaderFacts {
+  const handle = handleOf(item.source, item.author);
+  const byAuthor = item.source === "x" && handle !== "";
+  const [comments = null] = commentNote(item);
+
+  return {
+    from: byAuthor ? handle : whereOf(item),
+    author: byAuthor || item.kind === "github-repo" ? "" : handle,
+    comments,
+  };
 }

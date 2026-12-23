@@ -21,13 +21,15 @@ export function ReaderUnread({
         <BackControl page={pageNameAt(back ?? LIBRARY_PATH)} close={close} />
       </div>
       <div className="rd-col">
-        <AlertRegion
-          className="rd-orig"
-          buttonClass="btn btn-block"
-          text={failed ? READER_FAILED : null}
-          retry={retry}
-        />
-        {failed ? null : <ReaderLoading />}
+        <div className="rd-state">
+          <AlertRegion
+            className="rd-notice"
+            buttonClass="btn"
+            text={failed ? READER_FAILED : null}
+            retry={retry}
+          />
+          {failed ? null : <ReaderLoading />}
+        </div>
       </div>
     </section>
   );

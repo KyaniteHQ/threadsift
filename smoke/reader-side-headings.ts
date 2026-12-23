@@ -1,7 +1,7 @@
 import { chromium, expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { SECTION_TITLES, SUMMARY_LABEL } from "../src/core/contract/reader-text.ts";
+import { COMMENTS_TITLE, SECTION_TITLES, SUMMARY_LABEL } from "../src/core/contract/reader-text.ts";
 import { newerNoteReadAgain } from "./note-editors-flow.ts";
 import {
   BARE_COMMENT,
@@ -18,7 +18,7 @@ import {
   openFromList,
   reader,
 } from "./reader-side-items.ts";
-import { atViewport } from "./screen-checks.ts";
+import { atViewport, menuEntry, openReaderMenu } from "./screen-checks.ts";
 
 const HIDE_SCROLLBARS = "--hide-scrollbars";
 
@@ -145,15 +145,11 @@ export async function headingsListed(page: Page, id: number): Promise<number> {
   expect(await ink("Back up"), "a hovered entry that is not marked stays muted").toBe(atRest);
   await page.mouse.move(0, 0);
 
-  const quiet = await heightOf(note);
-
-  await note.focus();
-
   const open = await heightOf(note);
 
-  expect(quiet, "an empty Note is one line").toBeLessThan(open);
+  await note.focus();
+  expect(await heightOf(note), "an empty Note keeps its height when it takes the focus").toBe(open);
   await page.keyboard.press("Escape");
-  expect(await heightOf(note)).toBe(quiet);
   await note.fill("A draft that is not saved.");
   await page.keyboard.press("Escape");
   expect(await heightOf(note)).toBeGreaterThanOrEqual(open);
@@ -211,7 +207,8 @@ export async function oneSectionHasNoContents(page: Page, id: number): Promise<v
   await page.goto(`/items/${String(id)}`);
   await expect(reader(page).locator(".rd-comments")).toContainText(BARE_COMMENT);
   await expect(contents(page)).toHaveCount(0);
-  await expect(reader(page).locator(".rd-bar .rd-cm")).toBeVisible();
+  await openReaderMenu(page);
+  await expect(menuEntry(page, COMMENTS_TITLE)).toBeVisible();
 }
 
 export async function draftKeptPerEditor(page: Page, id: number): Promise<void> {

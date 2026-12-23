@@ -1,7 +1,8 @@
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
-import { KEEP_GROUP } from "../web/src/reader-text.ts";
+import { SETTINGS } from "../web/src/access-text.ts";
+import { HIGHLIGHT_LABEL } from "../web/src/reader-text.ts";
 import { rowOf } from "./address-items.ts";
 import { closeReader } from "./reading-progress-flow.ts";
 
@@ -25,7 +26,7 @@ export async function expectHighlightLine(row: Locator, narrow: boolean): Promis
   if (narrow) expect(size.clipped).toBe(true);
 }
 
-async function keepParagraphs(page: Page, start: number, end: number) {
+async function selectParagraphs(page: Page, start: number, end: number): Promise<void> {
   const body = page.locator('.reader .md[data-target="c2"]');
   await body.locator("p").nth(end).scrollIntoViewIfNeeded();
   await body.evaluate(
@@ -40,12 +41,30 @@ async function keepParagraphs(page: Page, start: number, end: number) {
     },
     { start, end },
   );
-  await page.getByRole("button", { name: KEEP_GROUP, exact: true }).click();
+}
+
+async function keepParagraphs(page: Page, start: number, end: number): Promise<void> {
+  await selectParagraphs(page, start, end);
+  await page.getByRole("button", { name: HIGHLIGHT_LABEL, exact: true }).click();
+}
+
+async function copiesTheSelection(page: Page): Promise<void> {
+  const context = page.context();
+
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], {
+    origin: new URL(page.url()).origin,
+  });
+  await selectParagraphs(page, 0, 0);
+  await page.getByRole("button", { name: SETTINGS.copy, exact: true }).click();
+  await expect(page.getByRole("button", { name: SETTINGS.copied, exact: true })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(OLDER_LINE);
+  await context.clearPermissions();
 }
 
 export async function keepRowHighlights(page: Page, id: number): Promise<void> {
   const row = rowOf(page, id);
   await row.locator(".it-open").click();
+  await copiesTheSelection(page);
   await keepParagraphs(page, 0, 0);
   await expect(row.locator(".it-highlight")).toHaveText(OLDER_LINE);
   await keepParagraphs(page, 1, 2);
@@ -56,8 +75,7 @@ export async function keepRowHighlights(page: Page, id: number): Promise<void> {
 export async function removeRowHighlights(page: Page, id: number): Promise<void> {
   const row = rowOf(page, id);
   await row.locator(".it-open").click();
-  await expect(page.locator(".rd-count")).toHaveText("2 comments · 1 kept");
-  await expect(page.locator(".rd-cm")).toHaveAttribute("aria-label", "Comments 2 of 2");
+  await expect(page.locator(".rd-count")).toHaveText("2 comments, 1 kept");
   const entries = page.locator(".reader .hl-entry");
   await entries.last().locator(".hl-remove").click();
   await expect(row.locator(".it-highlight")).toHaveText(OLDER_LINE);

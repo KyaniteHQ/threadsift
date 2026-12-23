@@ -55,13 +55,16 @@ async function closeScrolledReader(page: Page, itemId: number): Promise<void> {
   await slot.hover();
   await page.mouse.wheel(0, readingPosition);
   await expect(slot).toHaveJSProperty("scrollTop", readingPosition);
-  const bar = slot.locator(".rd-bar");
-  const progress = bar.locator(".rd-progress");
+  const progress = slot.locator(".rd-progress");
   const fraction = await slot.evaluate((s) => s.scrollTop / (s.scrollHeight - s.clientHeight));
-  const width = await bar.evaluate((b) => b.getBoundingClientRect().width);
   await expect
     .poll(
-      () => progress.evaluate((p, barWidth) => p.getBoundingClientRect().width / barWidth, width),
+      () =>
+        progress.evaluate((line) => {
+          const { transform } = getComputedStyle(line, "::before");
+
+          return 1 + new DOMMatrix(transform).e / line.clientWidth;
+        }),
       {
         message: "the progress line matches the fraction of the Item scrolled",
       },

@@ -1,19 +1,18 @@
 import type { Item } from "../../src/core/contract/item-wire.ts";
-import { CommentsButton } from "./CommentsButton.tsx";
 import { Icon } from "./Icon.tsx";
 import { LookPanel } from "./LookPanel.tsx";
 import { NEXT_ITEM, OPEN_LABELS, PREVIOUS_ITEM } from "./reader-text.ts";
 import { ReaderMore } from "./ReaderMore.tsx";
 import type { Steps } from "./reading-order.ts";
-import type { SideForm } from "./side-column.ts";
+import { SourceLogo, hasLogo } from "./SourceLogo.tsx";
 import type { PanelState } from "./use-panel.ts";
 import type { ReaderControls } from "./use-reader-controls.ts";
 import type { Look } from "./use-root.ts";
 import { useTooltip } from "./use-tooltip.ts";
 
 const STEP_BUTTONS = [
-  { direction: "previous", name: PREVIOUS_ITEM, icon: "left" },
-  { direction: "next", name: NEXT_ITEM, icon: "right" },
+  { direction: "previous", name: PREVIOUS_ITEM, icon: "up" },
+  { direction: "next", name: NEXT_ITEM, icon: "down" },
 ] as const;
 
 function StepButton({
@@ -23,18 +22,14 @@ function StepButton({
   button: (typeof STEP_BUTTONS)[number];
   step: (direction: keyof Steps) => void;
 }>) {
+  const tip = useTooltip(name);
+
   function go(): void {
     step(direction);
   }
 
   return (
-    <button
-      type="button"
-      className="btn btn-plain rd-step"
-      aria-label={name}
-      title={name}
-      onClick={go}
-    >
+    <button type="button" className="btn btn-plain rd-step" aria-label={name} {...tip} onClick={go}>
       <Icon name={icon} className="ic" />
     </button>
   );
@@ -53,8 +48,11 @@ function OriginalLink({ item }: Readonly<{ item: Item }>) {
       target="_blank"
       rel="noopener noreferrer"
     >
-      <span className="rd-act-l">{label}</span>
-      <Icon name="external" className="ic" />
+      {hasLogo(item.source) ? (
+        <SourceLogo source={item.source} />
+      ) : (
+        <Icon name="external" className="ic" />
+      )}
     </a>
   );
 }
@@ -64,16 +62,16 @@ export function ReaderActions({
   controls: { steps, step, remove },
   look,
   panel,
-  side,
+  listsComments,
 }: Readonly<{
   item: Item;
   controls: ReaderControls;
   look: Look;
   panel: PanelState;
-  side: SideForm;
+  listsComments: boolean;
 }>) {
   const { commentCount } = item;
-  const counts = commentCount === null || commentCount.shown === 0 ? null : commentCount;
+  const jumps = !listsComments && commentCount !== null && commentCount.shown > 0;
 
   return (
     <div className="rd-actions">
@@ -82,10 +80,9 @@ export function ReaderActions({
           <StepButton key={button.direction} button={button} step={step} />
         ) : null,
       )}
-      {counts === null || side.commentsListed ? null : <CommentsButton counts={counts} />}
       <LookPanel look={look} panel={panel} />
       <OriginalLink item={item} />
-      <ReaderMore item={item} counts={counts} remove={remove} />
+      <ReaderMore item={item} jumps={jumps} remove={remove} />
     </div>
   );
 }

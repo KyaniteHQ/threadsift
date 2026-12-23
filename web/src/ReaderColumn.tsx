@@ -1,36 +1,45 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { ItemDetail } from "../../src/core/contract/item-detail-wire.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { shownUrl } from "../../src/core/contract/link-place.ts";
-import { readerStrip } from "./kept-strip.ts";
-import { keyed } from "./keyed.ts";
+import { readerFacts } from "./kept-strip.ts";
 import { DIGEST_PENDING, READER_LOADING, digestFailureNote, postedLabel } from "./reader-text.ts";
 import { HeadNote, Note } from "./ReaderNote.tsx";
 import { DigestWait, ReaderFiled, ReaderSummary } from "./ReaderSummary.tsx";
 import { isDate, savedLabel } from "./saved-label.ts";
+import { SourceLogo, hasLogo } from "./SourceLogo.tsx";
+import { SOURCE_LABELS } from "./text.ts";
 import type { RetryOpened } from "./use-list-actions.ts";
 
 function ReaderMeta({ item, now }: Readonly<{ item: Item; now: number }>) {
-  const { parts, author } = readerStrip(item);
-  const { postedAt } = item;
-  const posted = isDate(postedAt) ? postedLabel(postedAt, now) : null;
+  const { from, author, comments } = readerFacts(item);
+  const { postedAt, savedAt, source } = item;
 
   return (
     <p className="rd-meta">
-      {keyed(parts).map(({ key, text }) => (
-        <span key={key} className="rd-part rd-st">
-          {text}
-        </span>
-      ))}
-      {author === "" ? null : (
-        <span className="rd-part">
-          <bdi dir="auto">{author}</bdi>
-        </span>
-      )}
-      {posted === null ? null : <span className="rd-part">{posted}</span>}
-      <span className="rd-part">{savedLabel(item.savedAt, now)}</span>
+      <span className="rd-from">
+        {hasLogo(source) ? <SourceLogo source={source} label={SOURCE_LABELS[source]} /> : null}
+        <bdi dir="auto">{from}</bdi>
+      </span>
+      {author === "" ? null : <bdi dir="auto">{author}</bdi>}
+      <span>{isDate(postedAt) ? postedLabel(postedAt, now) : savedLabel(savedAt, now)}</span>
+      {comments === null ? null : <span className="rd-count">{comments}</span>}
     </p>
+  );
+}
+
+function HeadPicture({ image: { url, alt } }: Readonly<{ image: NonNullable<Item["image"]> }>) {
+  const [failed, setFailed] = useState(false);
+
+  const fail = useCallback(() => {
+    setFailed(true);
+  }, []);
+
+  return failed ? null : (
+    <div className="rd-pic">
+      <img src={url} alt={alt} decoding="async" onError={fail} />
+    </div>
   );
 }
 
@@ -61,21 +70,24 @@ export function ReaderHead({
 
   return (
     <header className="rd-head" inert={loading}>
-      <h2 ref={title} id={titleId} className="rd-title" dir="auto" tabIndex={-1}>
-        {name ?? shownUrl(item.normalizedUrl)}
-      </h2>
-      <ReaderMeta item={item} now={now} />
-      <ReaderFiled
-        topic={item.digestTopic}
-        topicKey={item.digestTopicKey}
-        digest={detail?.digest ?? null}
-      />
-      {link === null ? null : (
-        <a className="rd-link" href={link} target="_blank" rel="noopener noreferrer">
-          {link}
-        </a>
-      )}
-      <HeadNote item={item} tryAgain={tryAgain} />
+      <div className="rd-head-text">
+        <h2 ref={title} id={titleId} className="rd-title" dir="auto" tabIndex={-1}>
+          {name ?? shownUrl(item.normalizedUrl)}
+        </h2>
+        <ReaderMeta item={item} now={now} />
+        <ReaderFiled
+          topic={item.digestTopic}
+          topicKey={item.digestTopicKey}
+          digest={detail?.digest ?? null}
+        />
+        {link === null ? null : (
+          <a className="rd-link" href={link} target="_blank" rel="noopener noreferrer">
+            {shownUrl(link)}
+          </a>
+        )}
+        <HeadNote item={item} tryAgain={tryAgain} />
+      </div>
+      {item.image === null ? null : <HeadPicture key={item.image.url} image={item.image} />}
     </header>
   );
 }
@@ -105,8 +117,10 @@ export function Agent({
     return <DigestWait />;
   }
 
+  if (detail.digest === null && note === null) return null;
+
   return (
-    <>
+    <div className="rd-dig">
       {detail.digest === null ? null : <ReaderSummary digest={detail.digest} id={summaryId} />}
       {note === null ? null : (
         <Note
@@ -116,7 +130,7 @@ export function Agent({
           tryAgain={tryAgain}
         />
       )}
-    </>
+    </div>
   );
 }
 
