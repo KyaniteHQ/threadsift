@@ -64,7 +64,7 @@ export async function startScenario(page: Page): Promise<(page: Page) => Promise
       return;
     }
 
-    await page.goto("/");
+    await page.goto("/?view=all");
     await signIn(page, key);
   });
 

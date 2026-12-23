@@ -37,7 +37,7 @@ export async function signOutAnsweredAfterASignIn(
   const note = page.getByRole("textbox", { name: NOTE_TITLE, exact: true });
 
   await page.route("**/api/logout", signOut.hold);
-  await page.goto("/");
+  await page.goto("/?view=all");
   await openOwnerMenu(page);
   await menuEntry(page, SETTINGS.signOut).click();
   await signOut.reached;

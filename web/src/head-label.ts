@@ -4,7 +4,7 @@ import { filled } from "./filled.ts";
 import { isFiltered, isSearching } from "./filters.ts";
 import type { Filters } from "./filters.ts";
 import { matchedCount } from "./list-counts.ts";
-import { drawnRows } from "./list-state.ts";
+import { fittingRows } from "./list-state.ts";
 import type { Ready } from "./list-state.ts";
 import { plural } from "./plural.ts";
 
@@ -70,7 +70,7 @@ export function itemsHeadText(list: Readonly<Ready>): string {
 
   const { filters } = list;
 
-  const shown = list.next === null ? drawnRows(list).length : matchedCount(list.counts, filters);
+  const shown = list.next === null ? fittingRows(list).length : matchedCount(list.counts, filters);
   const text = isSearching(filters) ? filters.q.trim() : "";
   const partial = filters.view !== "all" || isFiltered(filters);
 

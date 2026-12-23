@@ -4,6 +4,7 @@ import type { Page } from "@playwright/test";
 import { IMPORT, countLabel } from "../web/src/import-text.ts";
 import { LIBRARY_LINK } from "../web/src/text.ts";
 import { libraryHeading } from "./access-flow.ts";
+import { viewLink } from "./marks-flow.ts";
 import { menuEntry, openOwnerMenu } from "./screen-checks.ts";
 
 const IMPORT_IDS = ["2000000001", "2000000002", "2000000003"];
@@ -43,6 +44,7 @@ export async function importList(page: Page): Promise<void> {
   await expect(page.getByText(IMPORT.finished, { exact: true })).toBeVisible();
   await page.getByRole("banner").getByRole("link", { name: LIBRARY_LINK, exact: true }).click();
   await expect(libraryHeading(page)).toBeVisible();
+  await viewLink(page, "all").click();
 
   await expect(
     page

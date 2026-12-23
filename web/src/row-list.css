@@ -71,7 +71,8 @@
   line-height: var(--lh-title);
 }
 .rl-open,
-.hp-open {
+.hp-open,
+.shelf-link {
   color: var(--text);
   font-family: var(--f-display);
   font-weight: var(--dw-soft);

@@ -1,5 +1,5 @@
 import { UnavailableResponseSchema } from "../../src/core/contract/error-wire.ts";
-import { callOk, parsedBody, unexpected } from "./calls.ts";
+import { callOk, unexpected } from "./calls.ts";
 import type { Method, OkCall } from "./calls.ts";
 
 export const RESTORING = { kind: "restoring" } as const;
@@ -14,9 +14,7 @@ async function refusedWhileRestoring(response: Response): Promise<boolean> {
   if (response.status !== 503) return false;
 
   try {
-    await parsedBody(response.clone(), UnavailableResponseSchema);
-
-    return true;
+    return UnavailableResponseSchema.safeParse(await response.clone().json()).success;
   } catch {
     return false;
   }

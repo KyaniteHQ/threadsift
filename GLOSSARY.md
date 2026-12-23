@@ -170,10 +170,6 @@ _Avoid_: Thread (alone, it also means the replies), self-replies, author chain
 The posts an X post quotes: the post it quotes, the post that one quotes, and so on, 5 at most. The Reader shows each as part of the post text under the post that quotes it, with its author, time and link. It shows a quoted post once it is checked against X (a Paste's own text is not checked). A line that says quoted posts were not saved replaces a quoted post that fails the check, with the ones after it, and a quoted post that X shows but the read did not return.
 _Avoid_: Quote thread, quoted tweet, embed
 
-**Today page**:
-The page at `/today`, linked from the masthead, that only the owner opens. It lists the Items saved since 00:00 UTC of the current day, newest first, and one older Item to read again. When the Instance picks the older Item, it was saved before that day, has fetched content (a Link-only Item is never picked) and is not Read, and it is not the older Item of the previous UTC day. The Instance keeps the day's pick, even once it is Read, until the owner replaces it with Another on the Shelf.
-_Avoid_: Daily digest, Inbox, Feed
-
 **Reading progress**:
 How far down the Reader the owner scrolled in an Item, a whole percent from 1 to 99, or 100 only when the Reader is at its end (within 1 CSS px), kept on the Instance and drawn as a thin line along the bottom edge of the Item's List row. Scrolling back to the top clears it, and so does the mark that makes a Read Item Unread. The Reader's reading place stays in the browser tab; the progress is shared by every browser.
 _Avoid_: Read state, Progress bar, Completion
@@ -187,8 +183,8 @@ Which Items the library lists by how far the owner read them: To read (every Ite
 _Avoid_: Tab, Read filter
 
 **Shelf**:
-The Items that the Instance picks for the owner to stand above the library: the Item to continue, the 3 newest Items saved since 00:00 UTC, and the older Item of the day, the same one that the Today page shows. The Item to continue is the one last read in this browser while it is Started, else the newest saved Started Item. **Another** replaces the older Item with the next eligible one. Pressed again and again, it reaches every eligible Item, but one can come back before the last of them has shown. A Demo visitor gets no Shelf.
-_Avoid_: Recommendations, Carousel, Inbox
+The Items that the Instance picks for the owner to stand above the library: the Item to continue, the 3 newest Items saved since 00:00 UTC, and the older Item of the day. The Item to continue is the one last read in this browser while it is Started, else the newest saved Started Item. When the Instance picks the older Item, it was saved before that day, has fetched content (a Link-only Item is never picked) and is not Read, and it is not the older Item of the previous UTC day. The Instance keeps the day's pick, even once it is Read. **Another** replaces it with the next eligible Item. Pressed again and again, it reaches every eligible Item, but one can come back before the last of them has shown. The Shelf stands in every View while no search or filter is set, and To read lists its Items nowhere else. A Demo visitor gets no Shelf.
+_Avoid_: Today page, Recommendations, Carousel, Inbox
 
 ### Keeping
 

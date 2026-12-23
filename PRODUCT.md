@@ -33,6 +33,7 @@ Karakeep, the closest open-source tool, has no comment-thread model, so it would
 ## Operating Context
 
 - Intake is one link at a time (paste box, Web Share Target, the Extension, the HTTP API, MCP, Grok Bot) or an Import of many links.
+- The Library opens on what to read next: the Item last read, what is new today, and one older Item. It names no amount left to read.
 - Reading happens in the Reader, on desktop and on phones; the web app comes first, desktop and mobile apps later.
 - The owner runs one Instance, as a container or on Cloudflare, and picks one Provider.
 

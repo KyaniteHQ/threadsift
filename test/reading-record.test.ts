@@ -6,25 +6,38 @@ import { createCopies } from "../web/src/copies.ts";
 import { createItemWrites } from "../web/src/item-writes.ts";
 import type { Measurement } from "../web/src/progress-sender.ts";
 import { createReadingRecord } from "../web/src/reading-record.ts";
-import { heldList, itemOf, ready } from "./list-fixtures.ts";
+import { NO_OPENING, heldList, itemOf, ready } from "./list-fixtures.ts";
 
 const OPENED = { database: "library", revision: 1, itemRevision: 3 };
 const MARKED = { ...OPENED, itemRevision: 4 };
 
 function visit() {
   const kept: Array<Measurement> = [];
+  const noted: Array<"acted" | "fitted"> = [];
   let at = OPENED;
-  const record = createReadingRecord(() => at, {
-    keep: (measurement) => {
-      kept.push(measurement);
+  const record = createReadingRecord(
+    () => at,
+    {
+      keep: (measurement) => {
+        kept.push(measurement);
+      },
+      flush: (measurement) => {
+        if (measurement !== null) kept.push(measurement);
+      },
     },
-    flush: (measurement) => {
-      if (measurement !== null) kept.push(measurement);
+    {
+      acted: () => {
+        noted.push("acted");
+      },
+      fitted: () => {
+        noted.push("fitted");
+      },
     },
-  });
+  );
 
   return {
     kept,
+    noted,
     record,
     marked: () => {
       at = MARKED;
@@ -43,6 +56,10 @@ describe("a visit measures only what the owner did on the revision of that momen
     for (const { record } of [still, changed, scrolled]) record.fits();
 
     assert.deepEqual(still.kept, [{ ...OPENED, percent: 100 }]);
+    assert.deepEqual(
+      [still, changed, scrolled].map(({ noted }) => noted),
+      [["fitted"], [], []],
+    );
     assert.deepEqual(changed.kept, []);
     assert.deepEqual(scrolled.kept, []);
   });
@@ -81,13 +98,17 @@ describe("a percent the Instance refused", () => {
   it("leaves again when the owner reaches it again", () => {
     const refusals: Array<() => void> = [];
     const kept: Array<Measurement> = [];
-    const record = createReadingRecord(() => OPENED, {
-      keep: (measurement, refused) => {
-        kept.push(measurement);
-        refusals.push(refused);
+    const record = createReadingRecord(
+      () => OPENED,
+      {
+        keep: (measurement, refused) => {
+          kept.push(measurement);
+          refusals.push(refused);
+        },
+        flush: () => {},
       },
-      flush: () => {},
-    });
+      NO_OPENING,
+    );
 
     record.moved(40);
     record.keep();

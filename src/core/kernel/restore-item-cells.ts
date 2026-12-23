@@ -12,7 +12,7 @@ import {
   PENDING_PAGE_ADDRESS_FIELD,
   PENDING_PAGE_FIELD,
 } from "../contract/open-work.ts";
-import { ResurfacedOnSchema } from "../contract/today-contract.ts";
+import { ResurfacedOnSchema } from "../contract/shelf-contract.ts";
 import { StatusIdSchema, XHandle, X_NAME_MAX } from "../contract/x-wire.ts";
 import { isStoredPage, takesPage } from "./captured-page.ts";
 

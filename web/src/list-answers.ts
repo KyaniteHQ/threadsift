@@ -78,6 +78,7 @@ export function loaded(
     known: merged(current.known, items),
     items,
     still: [],
+    shelved: [],
     counts: answer.counts,
     loadedAt: Date.now(),
     filters: answer.filters,

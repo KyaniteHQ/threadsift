@@ -1,14 +1,13 @@
 import type { TestContext } from "node:test";
 
 import { catalogKey } from "../src/core/contract/catalog-key.ts";
-import { DAY_MS, startOfUtcDay } from "../src/core/contract/time-units.ts";
-import { TodayListResponseSchema } from "../src/core/contract/today-contract.ts";
+import { DAY_MS } from "../src/core/contract/time-units.ts";
 import { TopicPageSchema } from "../src/core/contract/topic-overview-contract.ts";
 import { topicApiPath } from "../src/core/contract/topic-path.ts";
-import { atClock } from "./clock-fixtures.ts";
 import type { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
 import { storePage } from "./overview-gap-fixtures.ts";
+import { older } from "./shelf-fixtures.ts";
 import { digestOf } from "./x-intake-bodies.ts";
 import { appliedUnderLease } from "./x-lease-apply.ts";
 
@@ -20,15 +19,11 @@ export async function withdrawalTopic(instance: Instance, overview: string) {
   storePage(instance, topic, { builtFrom: "all", overview });
   const key = catalogKey(topic);
 
-  const day = startOfUtcDay(Date.now()) + DAY_MS;
+  instance.database.exec("update items set saved_at = saved_at - ?", DAY_MS);
 
   return {
     kept,
-    readToday: () =>
-      atClock(
-        () => day,
-        () => instance.read("GET", "/api/today", TodayListResponseSchema),
-      ),
+    readOlder: () => older(instance),
     readPage: () => instance.read("GET", topicApiPath(key), TopicPageSchema),
     revision: () =>
       instance.database.count(

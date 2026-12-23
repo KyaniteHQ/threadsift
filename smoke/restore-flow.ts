@@ -68,7 +68,10 @@ async function savedInRestoringTab(other: Page, id: number): Promise<void> {
     .getByRole("navigation", { name: "Main pages", exact: true })
     .getByRole("link", { name: "Library", exact: true })
     .click();
-  await other.locator(`.it[data-key="${String(id)}"] .it-open`).click();
+  await other
+    .locator(`main a[href="/items/${String(id)}"]`)
+    .first()
+    .click();
 
   const saved = await savedNote(other, RESTORING_TAB_NOTE);
 
@@ -122,5 +125,5 @@ export async function staleTabAfterRestore(page: Page): Promise<void> {
     expect(await removedItem(page.request, id)).toBe(204);
   });
 
-  await page.goto("/");
+  await page.goto("/?view=all");
 }

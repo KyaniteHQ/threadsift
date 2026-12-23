@@ -32,9 +32,13 @@ import { signInOf } from "../../access/core/sessions.ts";
 
 const OWNER = access("owner");
 
-const ERRORS = {
-  [SIGNED_IN_AGAIN_CODE]:
+const SIGNED_IN_AGAIN_REFUSAL = {
+  error:
     "The owner pressed delete under another sign-in. Read GET /api/session and ask the owner again",
+  code: SIGNED_IN_AGAIN_CODE,
+} as const;
+
+const ERRORS = {
   [ITEM_CHANGED_CODE]:
     "The Item changed after the owner saw it. The answer holds the Item as it is now",
   [TOO_LATE_CODE]: "The request reached the library after its deadline, so nothing is deleted",
@@ -67,7 +71,7 @@ export function registerGuardedDeleteRoute(app: OpenAPIHono, ports: Ports): void
     const sessionId = sessionIdOf(c) ?? "";
 
     if (signIn !== signInOf(ports.crypto, sessionId)) {
-      return c.json({ error: ERRORS[SIGNED_IN_AGAIN_CODE], code: SIGNED_IN_AGAIN_CODE }, 409);
+      return c.json(SIGNED_IN_AGAIN_REFUSAL, 409);
     }
 
     const { id } = c.req.valid("param");

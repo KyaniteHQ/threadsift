@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 
 import { queryOf } from "../web/src/filters.ts";
 import type { ListQuery } from "../web/src/filters.ts";
+import { itemsHeadText } from "../web/src/head-label.ts";
 import { createItemWrites } from "../web/src/item-writes.ts";
 import { appended, loaded } from "../web/src/list-answers.ts";
 import {
@@ -153,6 +154,16 @@ describe("a View draws the loaded rows that fit it and those that stand still", 
     assert.equal(hasRows(ready([READ], null, TO_READ)), false);
     assert.equal(hasRows(ready([READ], "500.5", TO_READ)), true);
     assert.equal(hasRows(ready([READ], null)), true);
+  });
+
+  it("leaves out the Items on the shelf, which make the list no empty result", () => {
+    const list = ready([UNREAD, OTHER], null, TO_READ);
+    const all = { ...list, shelved: [5, 4] };
+
+    assert.deepEqual(drawnIds({ ...list, shelved: [5] }), [4]);
+    assert.deepEqual(drawnIds(all), []);
+    assert.equal(hasRows(all), true);
+    assert.equal(itemsHeadText(all), "2 of 3 items");
   });
 
   it("inserts a row without a read only when it fits", () => {

@@ -3,8 +3,10 @@ import { z } from "zod";
 import { CanonicalNumberSchema } from "./canonical-number.ts";
 import { SOURCES } from "./item-contract.ts";
 import { ReadingProgressSchema } from "./reading-progress.ts";
-import { ResurfacedOnSchema } from "./today-contract.ts";
+import { DAY_MS } from "./time-units.ts";
 import { WholeCount } from "./whole-count.ts";
+
+export const ResurfacedOnSchema = z.number().int().multipleOf(DAY_MS);
 
 export const NEW_TODAY_MAX = 3;
 

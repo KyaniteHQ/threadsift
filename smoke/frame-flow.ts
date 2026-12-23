@@ -6,7 +6,6 @@ import { INDEX_PAGE } from "../web/src/index-text.ts";
 import { LOG_PAGE } from "../web/src/log-text.ts";
 import { PROPOSALS_PAGE } from "../web/src/proposals-text.ts";
 import { EMPTY_LIST } from "../web/src/text.ts";
-import { TODAY_PAGE } from "../web/src/today-text.ts";
 import { holdListRead, listReads } from "./held-reads.ts";
 import { atViewport, openFromMasthead } from "./screen-checks.ts";
 
@@ -111,7 +110,7 @@ async function expectListFillsWindow(page: Page, line: Line): Promise<void> {
 }
 
 async function inList(page: Page, line: Line, shown: Locator): Promise<void> {
-  await page.goto("/");
+  await page.goto("/?view=all");
   await expect(shown).toBeVisible();
   await expectListFillsWindow(page, line);
 }
@@ -121,7 +120,7 @@ async function inOpenItem(page: Page, line: Line): Promise<void> {
   await page.locator("article.it").first().getByRole("link").first().click();
   await expect(page).toHaveURL(/\/items\/\d+$/u);
   await expectListFillsWindow(page, line);
-  await page.goto("/");
+  await page.goto("/?view=all");
 }
 
 function breaksTheRule(
@@ -190,7 +189,7 @@ async function expectPages(
 async function everyScreen(page: Page, scene: Scene): Promise<void> {
   const line = await lineOfFrame(page, scene);
 
-  await expectPages(page, [...listedPages(page), fromMasthead(page, TODAY_PAGE.masthead)], line);
+  await expectPages(page, listedPages(page), line);
   await expectPage(
     page,
     async () => {

@@ -171,28 +171,6 @@ export const botSetupActions: Steps = async (page, tools) => {
   ]);
 };
 
-export const todayActions: Steps = (page, tools) => {
-  const title = page.getByRole("main").locator("a.rl-open").first();
-
-  return inTurn(page, tools, [
-    [
-      "open an Item from the Today page",
-      async () => {
-        await title.click();
-        await page.locator(".reader").first().waitFor();
-      },
-    ],
-    [
-      "go back to the Today page",
-      async () => {
-        await page.goBack();
-        await page.waitForURL("/today");
-        await title.waitFor();
-      },
-    ],
-  ]);
-};
-
 export const highlightsActions: Steps = (page, tools) => {
   const search = page.getByRole("searchbox", { name: "Search highlights and notes" });
   const bySource: ReadonlyArray<Press> = tools.phone

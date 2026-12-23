@@ -72,7 +72,7 @@ async function commentsFromTheMenu(page: Page, item: number): Promise<void> {
   const bar = page.locator(".rd-bar");
 
   await atViewport(page, SMALL_PHONE, async () => {
-    await page.goto("/");
+    await page.goto("/?view=all");
     await rows(page).last().scrollIntoViewIfNeeded();
     await rowOf(page, item).getByRole("link").first().click();
     await expect(page.locator(".reader .rd-comments")).toBeVisible();

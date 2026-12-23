@@ -171,7 +171,7 @@ async function commentsJumpWhileLoading(
   const held = holdDetail(page, opened.id);
   const button = reader(page).locator(".rd-bar .rd-cm");
 
-  await page.goto("/");
+  await page.goto("/?view=all");
   await held.hold();
 
   try {

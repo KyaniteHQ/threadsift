@@ -40,7 +40,7 @@ const HELD_ITEM_LINK = "https://example.com/guides/read-while-a-restore-holds";
 const HELD_ITEM_TITLE = "A page open while a restore holds the library";
 
 async function expectStoredAuthor(page: Page, title: string): Promise<void> {
-  await page.goto("/");
+  await page.goto("/?view=all");
   await page.locator("article.it").filter({ hasText: title }).getByRole("link").first().click();
 
   const meta = page.locator(".reader .rd-meta").filter({ visible: true });
@@ -70,7 +70,7 @@ async function readerWithoutProvider(
     keyPoint: "No Provider is saved",
   });
 
-  await page.goto("/");
+  await page.goto("/?view=all");
   await page
     .locator("article.it")
     .filter({ hasText: topic.itemTitle })
@@ -96,7 +96,7 @@ async function readXThread(page: Page): Promise<void> {
       keptComments: ["3000000000000000011", "3000000000000000012"],
     },
   });
-  await page.goto("/");
+  await page.goto("/?view=all");
 
   const row = page.locator("article.it").filter({ hasText: THREAD_TITLE });
 
@@ -209,7 +209,7 @@ export async function refusedWhileRestoreHolds(page: Page): Promise<void> {
     await heldPaste(page);
     await heldSettingPick(page);
   });
-  await page.goto("/");
+  await page.goto("/?view=all");
 }
 
 export async function readerScenario(page: Page): Promise<void> {

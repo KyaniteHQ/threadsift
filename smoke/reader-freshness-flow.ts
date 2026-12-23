@@ -157,7 +157,7 @@ async function shownAgainDropsDeleted(page: Page, other: number): Promise<void> 
 }
 
 async function listReloadDropsDeleted(page: Page, open: number): Promise<void> {
-  await page.goto("/");
+  await page.goto("/?view=all");
   await rowOf(page, open).getByRole("link").first().click();
   await expect(shownText(page)).toBeVisible();
   await deletedElsewhere(page, open);
