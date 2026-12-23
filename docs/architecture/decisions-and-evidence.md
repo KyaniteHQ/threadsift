@@ -637,3 +637,11 @@ Three more come from the installed package and from the launcher's dev server, c
 ## pnpm overrides for css-what
 
 `cheerio-select@2.1.0` and `css-select@5.2.2` come from `addons-linter` (through `web-ext`) and request `css-what` `^6.1.0`, a range that stops below the fix for GHSA-9j36-46c5-8qff, GHSA-2xp8-p559-r942 and GHSA-4x64-245j-54h4 (fixed in 8.1.0). The two overrides in `pnpm-workspace.yaml` move only those two parents to 8.1.0, and `css-select@7.0.0` (through `linkedom`) takes 8.1.0 from the lockfile without one. A scratch Cheerio install with the same two overrides on Node 26.13.1 ran four selector queries with the expected results, and `pnpm run package:extension` passed `web-ext lint` with 0 errors on 2026-12-12. The selectors name exact parent versions, so they stop matching when either parent changes version. Then run `pnpm why css-what -r` and remove an override when no old range is left.
+
+## pnpm override for domutils
+
+`linkedom@0.18.15`, which the app and `defuddle` use, requests `htmlparser2` `^10.1.0`, and `htmlparser2@10.1.0` requests `domutils` `^3.2.2`. That range stops below the fix for GHSA-42h4-gpjh-8xhf, GHSA-qx47-vpjg-465w, GHSA-f3vc-4w2g-4762, GHSA-5pwf-qwq7-cwxj and GHSA-pvqx-4ghw-x6gp (fixed in `domutils` 4.1.0). The `htmlparser2@10.1.0>domutils` override moves only that parent to 4.1.2. linkedom uses the `Parser` of `htmlparser2` and none of its `domutils` exports, so pages parse as before.
+
+Do not move linkedom to `htmlparser2` 11.0.0 to get the fix. It closes a comment at `<!--!>`, so an Item would save the hidden text after it. On 2026-12-22, `new Parser({ ontext: console.log }).end("<!--!> hidden -->")` printed ` hidden -->` with 11.0.0 and nothing with 10.1.0. The [HTML standard](https://html.spec.whatwg.org/multipage/parsing.html#comment-start-state) keeps that comment open.
+
+`cheerio@1.2.0` still requests `domutils` `^3.2.2` through `addons-linter`, a dev dependency that `pnpm audit --prod` leaves out. The selector names the exact `htmlparser2` version, so it stops matching when that version changes. Then run `pnpm why -r domutils` and remove the override when no production path has an old version.
