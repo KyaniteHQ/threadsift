@@ -8,29 +8,13 @@ export function FieldTop({
   marked = false,
   ...named
 }: Readonly<Named & { control: string; marked?: boolean }>) {
-  const { name, help, helpId } = named;
-
-  if (useInSetting()) {
-    return (
-      <NamedPart {...named}>
-        <label className={SETTING_NAME} htmlFor={control}>
-          {name}
-        </label>
-      </NamedPart>
-    );
-  }
-
-  return (
-    <>
-      <label className="label" htmlFor={control}>
-        {name}
-        {marked ? <span aria-hidden="true">{FIELD_TEXT.mark}</span> : null}
-      </label>
-      {help === undefined ? null : (
-        <p className="fld-help" id={helpId}>
-          {help}
-        </p>
-      )}
-    </>
+  const inSetting = useInSetting();
+  const label = (
+    <label className={inSetting ? SETTING_NAME : "label"} htmlFor={control}>
+      {named.name}
+      {marked ? <span aria-hidden="true">{FIELD_TEXT.mark}</span> : null}
+    </label>
   );
+
+  return inSetting || named.help !== undefined ? <NamedPart {...named}>{label}</NamedPart> : label;
 }

@@ -1,3 +1,5 @@
+import { useId } from "react";
+
 import type { ConfigHome } from "../../src/core/contract/access-contract.ts";
 import { RESET } from "./access-text.ts";
 import { FormField } from "./FormField.tsx";
@@ -12,12 +14,23 @@ export function ConfiguredResetForm({
 }: Readonly<{ way: ConfigHome; issued: (ownerKey: string) => void }>) {
   const reset = useConfiguredReset(way, issued);
   const { attempt, ownCode, own } = reset;
+  const ownHelpId = useId();
   useFocusOnMount(own.ref, ownCode);
 
   return (
     <ResetFrame onSubmit={reset.onSubmit}>
       {ownCode ? (
-        <FormField field={own} label={RESET.codeLabel} help={RESET.ownHelp} kind={CODE_INPUT} />
+        <>
+          <p id={ownHelpId} className="fld-help">
+            {RESET.ownHelp}
+          </p>
+          <FormField
+            field={own}
+            label={RESET.codeLabel}
+            descriptionId={ownHelpId}
+            kind={CODE_INPUT}
+          />
+        </>
       ) : (
         <GeneratedCodeInstructions way={way} resetCode={reset.generated} />
       )}
