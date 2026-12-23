@@ -4,63 +4,40 @@ import { READING_PROGRESS_MAX } from "../../../core/contract/reading-progress.ts
 import type { ReadingProgressRequest } from "../../../core/contract/reading-progress.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { HOLDS_CONTENT } from "../../../core/kernel/holds-content.ts";
-import { showsLibrary } from "../../../core/kernel/library-identity.ts";
-import { heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
-import type { Closed } from "../../../core/kernel/restore-hold.ts";
-import { items } from "../../../core/kernel/schema.ts";
+import { heldBatch } from "../../../core/kernel/restore-hold.ts";
+import { IS_READ, items } from "../../../core/kernel/schema.ts";
 import { itemRead } from "./item-selection.ts";
-import type { ListedItemRow } from "./item-selection.ts";
+import { unchangedSince, writtenAtRevision } from "./revision-write.ts";
+import type { RevisionWrite } from "./revision-write.ts";
 
-export type ReadingProgressWrite =
-  | { readonly kind: "saved"; readonly item: ListedItemRow }
-  | { readonly kind: "no-item" }
-  | { readonly kind: "stale" }
-  | Closed;
-
-function measuredHere({ database, revision }: Readonly<ReadingProgressRequest>) {
-  return sql`${items.generation} = ${revision} and ${showsLibrary(database)}`;
-}
-
-export async function setReadingProgress(
+export function setReadingProgress(
   db: Database,
   id: number,
-  request: Readonly<ReadingProgressRequest>,
-): Promise<ReadingProgressWrite> {
-  const { percent } = request;
-  const completes = percent === READING_PROGRESS_MAX || request.readToEnd === true;
+  { percent, readToEnd, database, revision, itemRevision }: Readonly<ReadingProgressRequest>,
+): Promise<RevisionWrite> {
   const itemId = eq(items.id, id);
-  const holds = and(measuredHere(request), percent === null ? sql`1` : HOLDS_CONTENT);
-  const written = await whileOpen(() =>
-    heldBatch(db, [
-      db
-        .update(items)
-        .set({
-          readingProgress: percent,
-          readToEnd: sql`${items.readToEnd} or coalesce(${items.readingProgress} = ${READING_PROGRESS_MAX}, 0) or ${Number(completes)}`,
-        })
-        .where(
-          and(
-            itemId,
-            holds,
-            or(
-              sql`${items.readingProgress} is not ${percent}`,
-              completes ? eq(items.readToEnd, false) : undefined,
-            ),
-          ),
-        ),
-      itemRead(db, itemId),
-      db
-        .select({ holds: sql<number>`${holds}`.as("holds") })
-        .from(items)
-        .where(itemId),
-    ] as const),
+  const completes = percent === READING_PROGRESS_MAX || readToEnd === true;
+  const measurable = percent === null && !completes ? sql`1` : HOLDS_CONTENT;
+  const changes = or(
+    sql`${items.readingProgress} is not ${percent}`,
+    completes ? eq(items.readToEnd, false) : undefined,
   );
 
-  if (isClosed(written)) return written;
+  return writtenAtRevision(db, id, database, async () => {
+    const written = await heldBatch(
+      db,
+      [
+        db
+          .update(items)
+          .set({ readingProgress: percent, readToEnd: completes ? true : IS_READ })
+          .where(and(itemId, changes)),
+        itemRead(db, itemId),
+      ] as const,
+      itemRevision === undefined
+        ? sql`0`
+        : sql`${unchangedSince(id, itemRevision, database)} and exists (select 1 from ${items} where ${itemId} and ${items.generation} = ${revision} and ${measurable})`,
+    );
 
-  const [, [item] = [], [verdict] = []] = written ?? [];
-
-  if (item === undefined) return { kind: "no-item" };
-
-  return verdict?.holds === 1 ? { kind: "saved", item } : { kind: "stale" };
+    return written?.[1][0] ?? null;
+  });
 }

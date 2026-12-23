@@ -160,6 +160,7 @@ describe("the database raises an Item's revision with each stored change to what
       percent: 55,
       database: instance.database.libraryName(),
       revision: noted.highlights.revisions.post,
+      itemRevision: noted.revision,
     });
     const read = await shown(id);
     const [highlight] = highlighted.highlights.items;

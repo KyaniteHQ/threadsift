@@ -3,7 +3,14 @@ import { after, before, describe, it } from "node:test";
 
 import { parseLink } from "../src/core/contract/links.ts";
 import type { Existing } from "../src/features/item/core/item-rows.ts";
+import {
+  keptByRevision,
+  raisedBy,
+  revisionWhenQueued,
+  storedLink,
+} from "./guarded-delete-fixtures.ts";
 import { Instance } from "./instance.ts";
+import { TARGETS, storedReading } from "./reading-fixtures.ts";
 import {
   FAILED,
   aliasRow,
@@ -191,3 +198,46 @@ describe("a short link is kept as an alias of the Item it made or reached, and a
     assert.deepEqual(aliasesAt(instance, short), []);
   });
 });
+
+for (const target of TARGETS) {
+  it(`${target.name} raises the revision of a known Item once when a short link gets its alias on it, so an earlier delete keeps the Item`, async (t) => {
+    const { instance } = await target(t);
+    const { db } = instance.core;
+    const short = "https://t.co/raises";
+    const post = xLink(931);
+    const id = await storedLink(db, post);
+    const keeps = (address = post) => firstResolved(instance, short, post, address, "keep");
+
+    await keptByRevision(instance, id, "a new alias", async () => {
+      assert.equal(await raisedBy(instance, id, keeps), 1);
+    });
+    assert.equal(await raisedBy(instance, id, keeps), 0, "the same alias again");
+    assert.equal(
+      await raisedBy(instance, id, () => keeps(`${post}?s=20`)),
+      0,
+      "an address the alias does not take",
+    );
+
+    const { revision } = await storedReading(db, id);
+    const queued = revisionWhenQueued(t, instance);
+    const refreshed = await firstResolved(instance, short, post);
+
+    assert.ok(refreshed !== null && refreshed.item.revision > revision);
+    assert.equal(queued(id), refreshed.item.revision, "the answer holds the stored revision");
+  });
+
+  it(`${target.name} answers a new Item and its first alias with the stored revision`, async (t) => {
+    const { instance } = await target(t);
+    const queued = revisionWhenQueued(t, instance);
+    const saved = await firstResolved(
+      instance,
+      "https://t.co/firstitem",
+      xLink(932),
+      xLink(932),
+      "keep",
+    );
+
+    assert.ok(saved !== null && saved.created);
+    assert.equal(queued(saved.item.id), saved.item.revision);
+  });
+}

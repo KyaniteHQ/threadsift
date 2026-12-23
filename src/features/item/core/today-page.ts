@@ -1,16 +1,16 @@
-import { and, asc, count, desc, eq, gte, isNull, lt, ne, notExists, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, sql } from "drizzle-orm";
 
 import { formatCursor } from "../../../core/contract/item-cursor.ts";
 import type { SavedPosition } from "../../../core/contract/item-cursor.ts";
 import { PAGE_SIZE, pageTail } from "../../../core/contract/paging.ts";
-import { READING_PROGRESS_MAX } from "../../../core/contract/reading-progress.ts";
-import { DAY_MS, startOfUtcDay } from "../../../core/contract/time-units.ts";
+import { startOfUtcDay } from "../../../core/contract/time-units.ts";
 import type { TodayItem } from "../../../core/contract/today-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { HOLDS_CONTENT } from "../../../core/kernel/holds-content.ts";
-import { itemTitle } from "../../../core/kernel/item-title.ts";
 import { heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
-import { databaseIdentity, digests, items } from "../../../core/kernel/schema.ts";
+import { databaseIdentity, items } from "../../../core/kernel/schema.ts";
+import { todayItems } from "./item-selection.ts";
+import { firstPick, isPick } from "./older-item.ts";
+import { savedOn } from "./shelf.ts";
 
 export interface TodayRead {
   readonly items: ReadonlyArray<TodayItem>;
@@ -30,24 +30,7 @@ export function isDayChanged(outcome: Readonly<TodayRead | DayChanged>): outcome
   return outcome === DAY_CHANGED;
 }
 
-type ListedRow = Awaited<ReturnType<typeof listed>>[number];
-
-function listed(db: Database) {
-  return db
-    .select({
-      id: items.id,
-      source: items.source,
-      savedAt: items.savedAt,
-      title: itemTitle(),
-      summary: sql<string | null>`${digests.summary}`,
-    })
-    .from(items)
-    .leftJoin(digests, eq(digests.itemId, items.id));
-}
-
-function savedOn(day: number) {
-  return and(gte(items.savedAt, day), lt(items.savedAt, day + DAY_MS));
-}
+type ListedRow = Awaited<ReturnType<typeof todayItems>>[number];
 
 function savedPage(db: Database, day: number, cursor: Readonly<SavedPosition> | null) {
   const after =
@@ -55,77 +38,14 @@ function savedPage(db: Database, day: number, cursor: Readonly<SavedPosition> | 
       ? undefined
       : sql`(${items.savedAt}, ${items.id}) < (${cursor.savedAt}, ${cursor.id})`;
 
-  return listed(db)
+  return todayItems(db)
     .where(and(savedOn(day), after))
     .orderBy(desc(items.savedAt), desc(items.id))
     .limit(PAGE_SIZE + 1);
 }
 
-function olderOnes(day: number) {
-  return and(
-    lt(items.savedAt, day),
-    HOLDS_CONTENT,
-    eq(items.readToEnd, false),
-    or(isNull(items.readingProgress), ne(items.readingProgress, READING_PROGRESS_MAX)),
-  );
-}
-
-function neverShown(db: Database, day: number) {
-  return db
-    .select({ id: items.id })
-    .from(items)
-    .where(and(olderOnes(day), isNull(items.resurfacedOn)))
-    .orderBy(asc(items.savedAt), asc(items.id))
-    .limit(1);
-}
-
-function shownLongestAgo(db: Database, day: number) {
-  return db
-    .select({ id: items.id })
-    .from(items)
-    .where(and(olderOnes(day), lt(items.resurfacedOn, day), ne(items.resurfacedOn, day - DAY_MS)))
-    .orderBy(asc(items.resurfacedOn), asc(items.savedAt), asc(items.id))
-    .limit(1);
-}
-
-function holdsDay(day: number) {
-  return and(eq(items.resurfacedOn, day), HOLDS_CONTENT);
-}
-
-function holdingTheDay(db: Database, day: number) {
-  return db
-    .select({ one: sql`1` })
-    .from(items)
-    .where(holdsDay(day));
-}
-
-function recordPick(db: Database, day: number) {
-  return db
-    .update(items)
-    .set({ resurfacedOn: day })
-    .where(
-      and(
-        eq(items.id, sql`coalesce(${neverShown(db, day)}, ${shownLongestAgo(db, day)})`),
-        notExists(holdingTheDay(db, day)),
-      ),
-    );
-}
-
-function recordNone(db: Database, day: number) {
-  return db
-    .update(databaseIdentity)
-    .set({ noOlderOn: day })
-    .where(
-      and(
-        eq(databaseIdentity.id, 1),
-        notExists(holdingTheDay(db, day)),
-        or(isNull(databaseIdentity.noOlderOn), lt(databaseIdentity.noOlderOn, day)),
-      ),
-    );
-}
-
 function pickOf(db: Database, day: number) {
-  return listed(db).where(holdsDay(day)).orderBy(desc(items.id)).limit(1);
+  return todayItems(db).where(isPick(db, day));
 }
 
 function noneOn(db: Database) {
@@ -156,14 +76,12 @@ async function olderOf(
   if (shown !== undefined) return { item: shown, restoring: false };
 
   const written = await whileOpen(() =>
-    heldBatch(db, [recordPick(db, day), recordNone(db, day)] as const),
+    heldBatch(db, [...firstPick(db, day), pickOf(db, day)] as const),
   );
 
   if (isClosed(written)) return { item: null, restoring: true };
 
-  const [item] = await pickOf(db, day);
-
-  return { item: item ?? null, restoring: false };
+  return { item: written?.[2][0] ?? null, restoring: false };
 }
 
 export async function readToday(

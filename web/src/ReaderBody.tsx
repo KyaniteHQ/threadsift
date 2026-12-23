@@ -26,13 +26,13 @@ function useTextReady(state: DetailState): boolean {
 function useShownState(
   state: DetailState,
   slot: RefObject<HTMLElement | null>,
-  itemId: number,
+  item: Item,
   progress: ReaderControls["progress"],
 ) {
   const textReady = useTextReady(state);
   const shown = textReady ? state : TEXT_FAILED;
 
-  useReadingPlace(slot, itemId, shown, progress);
+  useReadingPlace(slot, item, shown, progress);
 
   return { textReady, shown };
 }
@@ -62,7 +62,7 @@ export function ReaderBody({
   focusTitle: boolean;
   tryAgain: RetryOpened;
 }>) {
-  const { textReady, shown } = useShownState(state, slot, item.id, progress);
+  const { textReady, shown } = useShownState(state, slot, item, progress);
   const loading = shown.status === "loading";
   const content = { item, actions, side, announce, tryAgain, now };
 

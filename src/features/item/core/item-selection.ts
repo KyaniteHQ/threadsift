@@ -10,7 +10,13 @@ import { DIGEST_VIEW_COLUMNS, digestOn } from "../../../core/kernel/digest-store
 import type { DigestRule } from "../../../core/kernel/digest-stored.ts";
 import { STATUS_VIEW_COLUMNS } from "../../../core/kernel/item-status.ts";
 import { itemTitle } from "../../../core/kernel/item-title.ts";
-import { digests, githubRepos, itemRevisions, items } from "../../../core/kernel/schema.ts";
+import {
+  IS_READ,
+  digests,
+  githubRepos,
+  itemRevisions,
+  items,
+} from "../../../core/kernel/schema.ts";
 import { FILLABLE_COLUMNS } from "../../thread/core/thread-view-columns.ts";
 import {
   countQueries,
@@ -35,13 +41,18 @@ const ITEM_IDENTITY = {
   community: items.community,
 };
 
-const ITEM_FETCHED = {
-  fetchedAt: items.fetchedAt,
+const READING_COLUMNS = {
   revision:
     sql<number>`(select ${itemRevisions.revision} from ${itemRevisions} where ${itemRevisions.itemId} = ${items.id})`.as(
       "revision",
     ),
   readingProgress: items.readingProgress,
+  readToEnd: IS_READ.mapWith(Boolean).as("is_read"),
+};
+
+const ITEM_FETCHED = {
+  fetchedAt: items.fetchedAt,
+  ...READING_COLUMNS,
   reason: items.reason,
   fetch: items.fetch,
   xNote: items.xNote,
@@ -78,6 +89,28 @@ export function selectItems<Fields extends typeof ITEM_COLUMNS>(
     .leftJoin(githubRepos, eq(githubRepos.itemId, items.id));
 }
 
+const TODAY_COLUMNS = {
+  id: items.id,
+  source: items.source,
+  savedAt: items.savedAt,
+  title: itemTitle(),
+  summary: sql<string | null>`${digests.summary}`,
+};
+
+const SHELF_COLUMNS = { ...TODAY_COLUMNS, ...READING_COLUMNS };
+
+function shortItems<Fields extends typeof TODAY_COLUMNS>(db: Database, fields: Fields) {
+  return db.select(fields).from(items).leftJoin(digests, digestOn("current"));
+}
+
+export function todayItems(db: Database) {
+  return shortItems(db, TODAY_COLUMNS);
+}
+
+export function shelfItems(db: Database) {
+  return shortItems(db, SHELF_COLUMNS);
+}
+
 function listedItems(db: Database) {
   return selectItems(db, LISTED_COLUMNS);
 }
@@ -94,7 +127,7 @@ export async function itemWhere(db: Database, at: SQL): Promise<ListedItemRow | 
   return item;
 }
 
-const ORDER = {
+export const ORDER = {
   "saved-newest": [desc(items.savedAt), desc(items.id)],
   "saved-oldest": [asc(items.savedAt), asc(items.id)],
   "posted-newest": [desc(items.postedAt), desc(items.id)],

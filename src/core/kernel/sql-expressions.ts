@@ -1,7 +1,13 @@
 import { sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
-export const DATABASE_NOW = sql<number>`cast((julianday('now') - 2440587.5) * 86400000 as integer)`;
+import { DAY_MS } from "../contract/time-units.ts";
+
+export const DATABASE_NOW = sql<number>`cast(round((julianday('now') - 2440587.5) * 86400000) as integer)`;
+
+const DAY = sql.raw(String(DAY_MS));
+
+export const DATABASE_DAY = sql<number>`(${DATABASE_NOW} / ${DAY} * ${DAY})`;
 
 export function amongJson(column: Readonly<SQLWrapper>, json: string) {
   return sql`${column} in (select value from json_each(${json}))`;
