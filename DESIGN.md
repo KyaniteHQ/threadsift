@@ -157,7 +157,7 @@ Threadsift is a reading library, and the saved text leads. Six Styles draw the s
 
 This file describes the app as built. Its last section, Brand Brief, holds the brand's visual rules and names the places where the app differs from them.
 
-Every Look setting is a `data-*` attribute on the app root, and each option swaps a set of tokens; Theme is an attribute on the same root. The sizes worked out from those tokens (the body, title, reading and display sizes, and the reading column, `--measure` and `--measure-read`) are declared again on every element where an input can change, because a custom property takes the values of the element that declares it. The tokens in this file record the default look on a wide window: the Marker Style, Light theme, Medium text size and Medium text width. The front matter gives the Title line height for rows. Related Item titles in the Reader use the text line height.
+Every Look setting is a `data-*` attribute on the app root, and each option swaps a set of tokens; Theme is an attribute on the same root. The sizes worked out from those tokens (the body, title, reading and display sizes, and the reading column, `--measure` and `--measure-read`) are declared again on every element where an input can change, because a custom property takes the values of the element that declares it. The tokens in this file record the default look on a wide window: the Marker Style, Light theme, Medium text size and Medium text width. The front matter gives the Title line height for rows. A Related Item title in the Reader takes a face, a size and a weight of its own (`--f-rel`, `--t-rel`, `--w-rel`).
 
 ## Colors
 
@@ -190,8 +190,9 @@ Each Style brings its own faces, sizes, weights and line heights. The names and 
 - **Wordmark** (`--t-brand`): "Threadsift" in the Style's own face, size and weight. In the masthead the text is cut to its capitals and baseline, so each face sits in the middle of the bar; a browser without `text-box` centres the line box instead.
 - **Display** (`--t-display`): the Reader title and the page headings such as Settings and Import. The Reader title and the page headings never go under `--rd-title-min` times Headline, so the Reader title stays the largest heading in the Reader and a page heading stays above the section headings on its page, in every Style.
 - **Headline** (`--t-h2`): Reader section headings such as Original post, Comments and README, the heading of an empty state, and the heading of each sign-in and setup screen.
-- **Title** (`--t-title`): Item titles in rows use `--lh-title`. Related Item titles in the Reader use the same Title role with `--lh-text` so longer titles have room to wrap.
-- **Body** (`--t-read`): post and comment text in the reading column, up to the measure that the Text width setting gives. The Reader's summary and key points use the same size at `--lh-text`.
+- **Title** (`--t-title`): Item titles in rows, at `--lh-title`.
+- **Body** (`--t-read`): post and comment text in the reading column, up to the measure that the Text width setting gives. At Medium the measure holds about 74 characters, at Narrow 62 and at Wide 86.
+- **Lede** (`--t-lede`, `--t-points`): the Summary and the Key points in the Reader. The Style sets the face and size of each.
 - **Body list**: the interface text of fields, dialogs, page sections and the Highlights and Proposals lists.
 - **Meta** (`--t-meta`): the app's default UI size, for metadata, buttons, filters and bylines.
 - **Label** (`--t-label`, uppercase): names of controls, filter groups, settings groups and data fields such as Stars and Language.
@@ -201,11 +202,11 @@ Each Style brings its own faces, sizes, weights and line heights. The names and 
 Type sizes are in rem, so the browser's own font size scales them, and the pixel values above are the ones at its default of 16px. Reading text and Headline never go under 16px (`--t-floor`), at Small too. Label and meta text never scale with Text size, and every text size keeps a 12px floor (`--t-floor-ui`), so no text is under 12px at any browser font. Under 480px the text of the paste field and selects is at least 16px, because iOS Safari zooms the page when a focused field's text is smaller.
 
 ### Named Rules
-**The One Reading Size Rule.** Post, comment and summary text share one size (`--t-read`). Headings inside a post render at that same size, but never over `--post-h-cap` (0.95) times Headline, so the Reader's section headings (`--t-h2`) always outrank them, at a Large Text size too, and the page reads in outline order.
+**The One Reading Size Rule.** Post text takes `--t-read`, and everything drawn with it takes a fixed share of that size: a comment 0.92, a quotation in a post 1.12, a heading in a post 1.25 or 1.08. They grow together with Text size, and a heading in a post stays under the Reader's section headings (`--t-h2`), so the page reads in outline order.
 
 **The Own Tile Rule.** A Style tile carries its own `data-style`, so it shows that Style's ground, ink and display face in the Theme on show. The rest of the Look panel follows the selected Style.
 
-**The Open Word Rule.** Display, page and section headings and item titles take the Style's display letter and word spacing (`--display-tracking`, `--display-word-spacing`), so a tight title still reads as separate words. The headings of the Reader's side column are the one exception: they are labels in the label style, as the Reader's summary box draws them.
+**The Open Word Rule.** Display, page and section headings and item titles take the Style's display letter and word spacing (`--display-tracking`, `--display-word-spacing`), so a tight title still reads as separate words.
 
 ## Layout
 
@@ -213,7 +214,7 @@ The masthead never moves: on every screen and at every width its row spans the w
 
 The library fills the window: the filter rail is `--rail-w` wide, and the Item list takes the rest with no cap. The library scrolls in these two panes: its box reaches the window's end, and each pane shows its own scrollbar at its edge only when its content outgrows it, as the Reader and the Look panel do.
 
-The Reader is one page over the library at every width, with its reading column, or its reading column and side column together, centred.
+The Reader is one page over the library at every width. Its parts keep one order in the document, and from 860px (`--bp-single`) each Style places them in columns of its own ([Reader](DESIGN.md#reader-signature)). Under 860px every Style draws one column.
 
 Every page but the library and the Reader keeps a box `--frame-w` wide, centred in the app. The content of these pages starts on one line, and that line is the wordmark's whenever the room left of a classic scrollbar's gutter is not wider than the box; when it is wider, the content is centred in the box and the wordmark stays at the window's edge. Every page puts its heading, its Back link and its first field on that line.
 
@@ -230,12 +231,12 @@ Layout follows the width of the app, not of the window, so a preview can draw th
 
 ## Elevation & Depth
 
-The system is flat with tonal layering, plus soft ambient shadows on things that sit above the page. List rows, panes, the summary box and the repository block are flat and separated by hairlines and the sunk surface. The focused skip button carries the low shadow (`--shadow`). The Look panel, the Instance menu and the floating paste card carry the high shadow (`--shadow-lg`), over a dimming scrim where they cover the page. The masthead has no shadow: a hairline parts it from the screen.
+The system is flat with tonal layering, plus soft ambient shadows on things that sit above the page. List rows and panes are flat and separated by hairlines and the sunk surface. The focused skip button carries the low shadow (`--shadow`). The Look panel, the Instance menu and the floating paste card carry the high shadow (`--shadow-lg`), over a dimming scrim where they cover the page. The masthead has no shadow: a hairline parts it from the screen.
 
 The paste card floats under the paste box at every width, so no row moves when it opens or closes. It covers whatever sits under the paste box while it shows: the filters in the rail, and the search field and the first rows under `--bp-medium` (1080px). An open Reader covers the card. In the rail, from 1080px up, the card adds to the rail's scroll height, so a window shorter than the card scrolls the rail. From 760px to 1079px nothing scrolls under the card, so the card is no taller than the room under the paste box and scrolls inside.
 
 ### Named Rules
-**The Lifted Only Rule.** A shadow means the element sits above the page: a floating layer. Rows, panes and boxes inside the Reader stay flat.
+**The Lifted Only Rule.** A shadow means the element sits above the page: a floating layer. Rows, panes and the parts of the Reader stay flat. Two Styles draw a material that has depth: Desk lays the Reader's text on a sheet (`--card-shadow`), and Gallery hangs its picture on a wall (`--pic-shadow`).
 
 ## Shapes
 
@@ -267,7 +268,7 @@ The accent button is for a main action, such as the Add button beside the paste 
 - **Settings rail:** the section in view is marked as the open List row is, and carries `aria-current="location"`. The rows hang into the frame's padding, so their text starts on the page's content line.
 - **Command:** a copyable command is a code box that wraps and never scrolls sideways.
 - **Page head:** a page's heading takes focus when the page opens.
-- **Reader bar:** one row that sticks to the top of the Reader: the back control with the name of the page it leads to, Previous and Next, Comments, Look settings, the link to the Source and More, which holds Delete. Previous or Next is absent when no Item is left in that direction. As the bar narrows it drops, in order, the button labels, the comments total, the word on Back and last the Comments button, which the More menu holds at every width. While the labels are dropped, Open shows its word in a tooltip on hover or keyboard focus. Escape hides it until the pointer or focus enters the control again. The bar leaves out the Comments button while Contents shows and lists the comments.
+- **Reader bar:** one row that sticks to the top of the Reader, the same at every width: the back control with the name of the page it leads to, Previous and Next, Look settings, the logo of the Source as the link to the original, and More. More holds Delete, and Comments while no Contents lists them. Previous or Next is absent when no Item is left in that direction. A control without a word shows its name in a tooltip on hover or keyboard focus. Escape hides it until the pointer or focus enters the control again. The line along the bar's lower edge fills with the Reading progress.
 
 ### List row (signature)
 A List row opens with the Kept strip. A Reddit Item whose community is known names the community without the Source. The strip wraps between its parts and is never cut, and no wrapped line of the strip or the byline starts with a square. The byline does not name the author when the strip already names it, as for an X post whose link names its author. With no stored picture and Card images On, the row shows the tile that [Covers](DESIGN.md#covers) describes. A stored picture up to 600px on its longer side appears whole and centred on the sunk surface. It shrinks to fit and never grows beyond its original size. A larger picture fills the box from the top left. While a new picture loads, only the sunk surface shows, and even a large picture appears in one piece when it finishes loading.
@@ -279,9 +280,30 @@ For an X Item with a stored author, the meta line under the title names that aut
 
 The X byline is one profile link for the picture, the display name and the @handle. The official X logo uses `--x-logo`, black on Light and Sepia and white on Dark.
 
-While an Item's first Digest is being written and no retry is offered, the summary box is dashed and holds the pending message and the waiting line. In every other pending case, such as a later Digest, the pending message is a note with no waiting line, after the box of an earlier Digest when there is one. Reader notes are upright, never italic.
+The head holds the title, the line with the Source, the author, the date and the comment counts, then the Topic and the Tags, and the picture. The facts on a line stand apart by space, never by a separator. An Item with no picture gets no cover in the Reader, and its head closes up.
 
-A Reader wide enough for the reading column and the side column puts them side by side. The side column holds Contents, the Highlights list and the Note box, top to bottom, and keeps its track while the Item loads, so the title never moves. Contents marks the entry being read as the masthead marks the current page. A list taller than the room scrolls in its own box, with room for at least `--contents-rows` rows under its heading, and keeps the marked entry in view, so the Highlights list and the Note box stay on screen. The side column sticks under the Reader bar and scrolls on its own when it is taller than the visible area. A narrower Reader shows one column, in which the Highlights list and the Note box follow the comments. The Related Items come before the comments.
+While an Item's first Digest is being written and no retry is offered, the Summary section holds the pending message and the waiting line. In every other pending case, such as a later Digest, the pending message is a note with no waiting line, after the earlier Digest when there is one. Reader notes are upright, never italic.
+
+A section that has nothing to show is absent, its heading included. No part has a box, a hairline round it or a coloured line down its side.
+
+From 860px a Style gives the Reader its own layout, in `web/src/reader-layouts.css`:
+
+| Style | Head | Columns from 1200px |
+|---|---|---|
+| Marker | A band in the Topic's colour across the page, the picture at its end | Contents, the text, Highlights and Note |
+| Desk | On the sheet, a small picture beside the title | Contents on the desk, the sheet, Highlights and Note on the desk |
+| Ink | Centred, the picture in one ink under it | Summary, the text between two rules, Contents with Highlights and Note |
+| Field | A dark band with a ruler, the picture at its end | The text, then Summary, Contents, Highlights and Note |
+| Gallery | A dark wall that stays in view, the picture hung on it, Contents at its foot | The wall, then everything else |
+| Reading room | A rounded panel in the Topic's colour | The text, then Contents, Highlights and Note |
+
+From 860px to 1199px no Contents shows, because its column would take the width the text needs. In one column the order is head, Summary, text, comments, Highlights, Note, Related Items.
+
+Contents underlines the entry being read and keeps its weight. Where a side part stays in view under the Reader bar, it scrolls in its own box when it is taller than the visible area, and Contents keeps the marked entry in view. A column keeps its track while the Item loads, so the title never moves.
+
+The Reader's title takes the focus when an Item opens and draws no focus ring, because the owner did not move there by keyboard. Every control keeps its ring.
+
+Selecting text opens a small dark menu with Highlight and Copy, above the selection, or along the lower edge on a phone, where the browser's own selection menu takes the place above. A press on a Highlight opens the same menu with Remove highlight.
 
 ### Pages
 The Topic page, the Today page, the Index, the Log, the Highlights page, the Proposals page, Settings, Import and Bot setup share one shell: the masthead, then the page heading over one column that starts on the content line. Prose and help lines wrap at `--measure-help`, which holds about 75 characters of the Style's UI face. A notice on a page is a hairline box on the surface, never a bar down one side.
@@ -300,7 +322,7 @@ Start import stays on the screen as an unavailable button while the list holds n
 An empty state is one heading at Headline size, one line and, where a place helps, one link. It is left-aligned on its column's start edge, with no icon and no centring.
 
 ### Comment tree (signature)
-Kept comments nest with an indent per level that is capped, so deep threads stay readable. Context stubs are muted, one line, and dashed when they have a box.
+A reply sits one indent (`--ind`) deeper than its parent, up to 4 levels, so deep threads stay readable. The indent alone shows the depth: no guide lines and no boxes. The author's name opens a comment, with "Author" after the name of the post's author. A comment with replies has a control at its end that folds them to one line of the comment and their count. Context stubs are muted and one line.
 
 ### Motion
 Opening an Item grows its row into the Reader over `--dur-move` with `--ease-move`, and closing runs it back into the same place. Fades and small turns take `--dur-fade`. Under reduced motion the views cross-fade in place, the spinner and shimmer stop, and the filter chevron stops turning.
@@ -327,17 +349,17 @@ Opening an Item grows its row into the Reader over `--dur-move` with `--ease-mov
 
 These literal values stay in the component styles, on purpose:
 
-- The 1px rings (a box-shadow) of a focused, invalid, pressed or disabled control and of an open List row, the 1px forced-colours outline of an open List row, the 1px comment indent guides and phone reply rail, the gaps between filter segments and rows, the 3px forced-colours border of a phone reply rail, and the 2px focus ring, its offset, the 2px and 3px offsets of the read mark's hover and focus rings, the progress line, the line under the masthead's current page link and at the start of the Instance menu's current entry, and the segmented controls' inset.
+- The 1px rings (a box-shadow) of a focused, invalid, pressed or disabled control and of an open List row, the 1px forced-colours outline of an open List row, the gaps between filter segments and rows, and the 2px focus ring, its offset, the 2px and 3px offsets of the read mark's hover and focus rings, the progress line, the line under the masthead's current page link and at the start of the Instance menu's current entry, and the segmented controls' inset.
 - The 1.5 step between a row's title and its byline (one and a half `--s1`, times `--k`).
 - The 2px inner ring of the chosen Style tile and its 3px double border under forced colours, the 16:10 box of its picture, the 1.15 step from Meta to the "Aa" of the Look button, and the 24rem panel width under which the Look panel stacks each label above its control.
-- Font weights (400 to 700), SVG stroke widths (1.8, and 1.4 on the large empty-state icons), opacity and brightness steps (0.45, 0.9).
+- Font weights (400 to 750), SVG stroke widths (1.8, and 1.4 on the large empty-state icons), opacity and brightness steps (0.45, 0.9).
 - Geometry: 100%, 50%, -50%, rotations, grid line numbers, the 85% height of a phone panel sheet and the fade-out stops of folded text.
 - Text-relative sizes in em: the Markdown rhythm in post text (0.2em to 1.8em), list indents (1.2em, 1.3em), the position text's width (4.6em), the settings label column (6em), the empty-state width (34em), the filter rail's column minimum (15em), the 14em flex basis of a text block that wraps under its neighbour (the settings footnote, a token row's name, the revealed token).
 - 1lh, the height of one line of text: the cover's mask and height rounding, a ghost row's line, the list header's height, the margin that centres the read mark on the kept strip and the room the strip keeps for it, the offset that centres the square before a strip or byline part on the part's first line, the padding that centres the revealed token in a field-high box, the margin that centres a tag's dot on the first line of its name.
 - 100vw in the maximum width of the Look panel, the Instance menu and a confirmation dialog.
 - The 2px underline offset of links and text buttons, and the 1px side padding of a highlighted match.
 - Percentage widths of loading placeholders: 60% for the second line of a skeleton, 40% and 70% for a ghost row's lines, and the 30% accent part of the line under a Summary that is being written.
-- The 1px box that visually hides text kept for screen readers, and the 2px side padding of the reader bar's phone position text.
+- The 1px box that visually hides text kept for screen readers.
 
 ## Brand Brief
 
@@ -355,7 +377,7 @@ Where the app and this section differ, a change to the app follows the earlier s
 - Corners belong to the Style: square in Marker, Ink and Gallery, and round in Reading room.
 - Hairlines draw the structure: a row divider, a card edge. Tone (page, surface, sunk surface) separates regions where a line would be noise.
 - A Tag's colour mark is an 8px square in the Tag's hue before the name, and the name is in muted ink.
-- A selected or open row, card or box never shows that state with a bar down one side. It uses its fill, its text weight or an edge round the whole part. A rule that marks content stays: beside a quote, beside the newest Highlight on a row, and beside a deep reply on a phone.
+- A selected or open row, card or box never shows that state with a bar down one side. It uses its fill, its text weight or an edge round the whole part. A rule that marks content stays in one place: beside the newest Highlight on a row. In the Reader a quote is set in and larger, with no line.
 
 ### Colour world
 
@@ -388,8 +410,8 @@ This is the one list of what makes the brand:
 - The name in the wordmark, and the icon
 - The Kept strip
 - Where a cover sits and how it is drawn, wherever Card images shows one
-- Where every pane, bar and control sits in the library and the Reader
-- The parts of every component (a List row, the Reader header, the summary box, the comment tree, a button, a field, a Tag)
+- Where every pane, bar and control sits in the library, and the order of the Reader's parts and of its bar
+- The parts of every component (a List row, the Reader's head, the Summary, the comment tree, a button, a field, a Tag)
 - The One Reading Size Rule and the 12px floor
 - How a Tag is marked and how a selected or open row, card or box shows its state
 - The contrast floor

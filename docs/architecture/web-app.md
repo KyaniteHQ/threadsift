@@ -147,9 +147,10 @@ On 12 December 2026 a Chromium probe of 21 processing Items reached four concurr
 
 An address with a Highlight or `?note` belongs to one visit, so Back to it reaches the place again. The reading place is safe while the arrival waits for a page of comments or a fold: closing the Reader then saves a place only when the owner scrolled. When the Highlight is gone, or a Demo visitor sees no Note, the saved place returns.
 
-### The side column
+### Layout and Contents
 
-- A container query cannot decide between one column and the side column, because a query's size cannot read a custom property, and `--measure-read` changes with the Style, the Text size and the Text width. `--rd-fit` is therefore registered with `@property` as a length, and a script compares the Reader's slot with its pixel value. A browser without `@property` keeps one column.
+- All six Styles draw the same markup, and a Style places the parts with grid areas. Reading order, Tab order and the smoke steps are therefore the same in every Style. Where Tab order and the eye differ, as in Field, whose Summary stands beside the text it comes before, the order follows the one-column page.
+- `html` carries `data-style` too, so that a page draws its colours before the app starts, but no `data-bp`. A layout rule starts with `.app[data-style="…"]`, because `[data-style="…"]:not([data-bp~="single"])` also matches `html` and would put the wide layout on a phone.
 - A Contents entry is a button and not a link, because a hash in the address would push a history entry without a return address ([Addresses and history](#addresses-and-history)).
 - The post text's headings are read from the DOM, because only the DOM shows what `react-markdown` drew. The HTML tag names that a heading's label drops are the elements of the content sectioning, text content, inline text semantics, image and multimedia, embedded content, demarcating edits, table content and interactive groups of the [MDN element index](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements), without the script, form and document elements, plus `svg`, `path`, `center` and `font`, which READMEs still use in headings.
 
@@ -189,7 +190,7 @@ An address with a Highlight or `?note` belongs to one visit, so Back to it reach
 ### Comments
 
 - Replies nest as lists inside their parent's list item (the WAI nested-list pattern), because the section is read top to bottom and holds links and buttons. The ARIA `tree` role is for a widget with arrow-key selection.
-- On a phone the Reader bar holds up to seven 44px controls: Back, Previous, Next, Comments, Look settings, Open on the Source and More. Below 399px it narrows the gap between them, and below 379px it leaves the Comments button out, because the More menu leads to the comments too. The six that remain fit from 315px. A Playwright script narrowed the window one pixel at a time on an Item of a thread with 64 comments, opened from the middle of the list, and read the classes and the overflow of `.rd-bar` (Chromium 156, 2026-12-23).
+- On a phone the Reader bar holds up to six 44px controls: Back, Previous, Next, Look settings, the original and More. They fit from 303px. Below 354px the name on Back starts to end in an ellipsis, also when it is as short as "Library". A Playwright script narrowed the window one pixel at a time on an Item opened from the middle of the list and read the overflow of `.rd-bar` in each Style (Chromium 156, 2026-12-23).
 
 ## Live regions
 
