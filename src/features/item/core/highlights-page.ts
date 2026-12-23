@@ -8,11 +8,19 @@ import type {
   EntryKind,
   PageCursor,
 } from "../../../core/contract/highlights-page-contract.ts";
-import type { Source } from "../../../core/contract/item-contract.ts";
+import { itemImageOf } from "../../../core/contract/item-image.ts";
 import { PAGE_SIZE, pageTail } from "../../../core/contract/paging.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { itemTitle } from "../../../core/kernel/item-title.ts";
-import { digests, highlights, items, notes, searchParts } from "../../../core/kernel/schema.ts";
+import {
+  digests,
+  highlights,
+  items,
+  notes,
+  searchParts,
+  topics,
+} from "../../../core/kernel/schema.ts";
+import { IMAGE_VIEW_COLUMNS } from "../../media/core/media-reads.ts";
 import { facetCounts, facetQueries, itemConditions, searchSnapshot } from "./item-filters.ts";
 import type { ItemFilters, ItemScope } from "./item-filters.ts";
 import { partMatching } from "./search.ts";
@@ -57,42 +65,33 @@ function entryTotals(db: Database) {
   ] as const;
 }
 
-const ITEM_COLUMNS = {
-  itemId: sql<number>`${items.id}`.as("item_id"),
-  source: sql<Source>`${items.source}`.as("source"),
-  title: itemTitle().as("title"),
-  savedAt: sql<number>`${items.savedAt}`.as("saved_at"),
-};
-
 function highlightArm(db: Database, filters: Readonly<ItemScope & EntryMatches>) {
   return db
     .select({
-      kind: sql<EntryKind>`'highlight'`.as("kind"),
-      id: sql<number>`${highlights.id}`.as("id"),
-      text: sql<string>`${highlights.exact}`.as("text"),
-      found: sql<number>`(${highlights.status} = 'attached')`.as("found"),
-      date: sql<number>`${highlights.createdAt}`.as("date"),
-      ...ITEM_COLUMNS,
+      kind: sql<EntryKind>`'highlight'`.as("entry_kind"),
+      id: sql<number>`${highlights.id}`.as("entry_id"),
+      text: sql<string>`${highlights.exact}`.as("entry_text"),
+      found: sql<number>`(${highlights.status} = 'attached')`.as("entry_found"),
+      date: sql<number>`${highlights.createdAt}`.as("entry_date"),
+      itemId: sql<number>`${highlights.itemId}`.as("entry_item"),
     })
     .from(highlights)
     .innerJoin(items, eq(items.id, highlights.itemId))
-    .leftJoin(digests, eq(digests.itemId, items.id))
     .where(and(itemConditions(filters), filters.highlight));
 }
 
 function noteArm(db: Database, filters: Readonly<ItemScope & EntryMatches>) {
   return db
     .select({
-      kind: sql<EntryKind>`'note'`.as("kind"),
-      id: sql<number>`${notes.itemId}`.as("id"),
-      text: sql<string>`${notes.body}`.as("text"),
-      found: sql<number>`1`.as("found"),
-      date: sql<number>`${notes.updatedAt}`.as("date"),
-      ...ITEM_COLUMNS,
+      kind: sql<EntryKind>`'note'`.as("entry_kind"),
+      id: sql<number>`${notes.itemId}`.as("entry_id"),
+      text: sql<string>`${notes.body}`.as("entry_text"),
+      found: sql<number>`1`.as("entry_found"),
+      date: sql<number>`${notes.updatedAt}`.as("entry_date"),
+      itemId: sql<number>`${notes.itemId}`.as("entry_item"),
     })
     .from(notes)
     .innerJoin(items, eq(items.id, notes.itemId))
-    .leftJoin(digests, eq(digests.itemId, items.id))
     .where(and(isNotNull(notes.body), itemConditions(filters), filters.note));
 }
 
@@ -108,18 +107,46 @@ function pageQuery(
       ? undefined
       : sql`(${entries.date}, ${entries.kind}, ${entries.id}) < (${cursor.date}, ${cursor.kind}, ${cursor.id})`;
 
-  return db
+  const page = db
     .select()
     .from(entries)
     .where(before)
     .orderBy(desc(entries.date), desc(entries.kind), desc(entries.id))
-    .limit(PAGE_SIZE + 1);
+    .limit(PAGE_SIZE + 1)
+    .as("page");
+
+  return db
+    .select({
+      kind: page.kind,
+      id: page.id,
+      text: page.text,
+      found: page.found,
+      date: page.date,
+      itemId: items.id,
+      source: items.source,
+      title: itemTitle(),
+      savedAt: items.savedAt,
+      topicKey: topics.key,
+      ...IMAGE_VIEW_COLUMNS,
+    })
+    .from(page)
+    .innerJoin(items, eq(items.id, page.itemId))
+    .leftJoin(digests, eq(digests.itemId, items.id))
+    .leftJoin(topics, eq(topics.id, items.topicId))
+    .orderBy(desc(page.date), desc(page.kind), desc(page.id));
 }
 
 type Row = Awaited<ReturnType<typeof pageQuery>>[number];
 
 function entryOf(row: Readonly<Row>): Entry {
-  const item = { id: row.itemId, source: row.source, title: row.title, savedAt: row.savedAt };
+  const item = {
+    id: row.itemId,
+    source: row.source,
+    title: row.title,
+    topicKey: row.topicKey,
+    image: itemImageOf(row),
+    savedAt: row.savedAt,
+  };
   const shared = { id: row.id, text: row.text, date: row.date, item };
 
   return row.kind === "highlight"
