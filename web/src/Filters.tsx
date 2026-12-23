@@ -1,22 +1,13 @@
-import { useCallback, useId, useMemo } from "react";
+import { useCallback, useMemo } from "react";
 
 import type { FilterCounts } from "../../src/core/contract/filter-counts-contract.ts";
 import type { Source } from "../../src/core/contract/item-contract.ts";
-import { filled } from "./filled.ts";
-import { ChoiceGroup, NamedSelect, TopicGroup } from "./FilterGroups.tsx";
+import { ChoiceGroup, TagSelect, TopicGroup } from "./FilterGroups.tsx";
 import { chosenCount } from "./filters.ts";
 import type { Choice, Filters } from "./filters.ts";
-import { Icon } from "./Icon.tsx";
 import { hasLogo } from "./SourceLogo.tsx";
-import {
-  ANY_SOURCE,
-  CLEAR_FILTERS,
-  FILTERS_BUTTON,
-  FILTERS_BUTTON_ACTIVE,
-  SOURCE_LABELS,
-} from "./text.ts";
+import { ANY_SOURCE, CLEAR_FILTERS, SOURCE_LABELS } from "./text.ts";
 import { TopicPageLink } from "./TopicLink.tsx";
-import { useToggle } from "./use-toggle.ts";
 
 type PanelCounts = Pick<FilterCounts, "sources" | "topics" | "tags">;
 
@@ -29,9 +20,7 @@ export interface Filtering {
   readonly hasRows: boolean;
 }
 
-export type TopicControl = "choices" | "select" | "none";
-
-function SourceFacet({
+export function SourceFacet({
   counts,
   filters,
   choose,
@@ -61,7 +50,6 @@ function SourceFacet({
 
 function NamedFacet({
   facet,
-  control: Control,
   counts,
   filters,
   searching,
@@ -69,7 +57,6 @@ function NamedFacet({
 }: Readonly<
   Pick<Filtering, "counts" | "filters" | "searching" | "choose"> & {
     facet: "topic" | "tag";
-    control: typeof NamedSelect;
   }
 >) {
   const pick = useCallback(
@@ -79,9 +66,10 @@ function NamedFacet({
     [choose, facet],
   );
 
+  const Control = facet === "topic" ? TopicGroup : TagSelect;
+
   return (
     <Control
-      facet={facet}
       rows={facet === "topic" ? counts.topics : counts.tags}
       chosen={filters[facet]}
       searching={searching}
@@ -100,48 +88,21 @@ function ClearFilters({ filtering }: Readonly<{ filtering: Filtering }>) {
 
 export function FilterPanel({
   topics,
-  id,
   filtering,
-}: Readonly<{ topics: TopicControl; id?: string; filtering: Filtering }>) {
+}: Readonly<{ topics: boolean; filtering: Filtering }>) {
   const { filters } = filtering;
 
   return (
-    <div id={id} className="fl">
+    <div className="fl">
       <SourceFacet {...filtering} />
-      {topics === "none" ? null : (
+      {topics ? (
         <>
-          <NamedFacet
-            facet="topic"
-            control={topics === "select" ? NamedSelect : TopicGroup}
-            {...filtering}
-          />
+          <NamedFacet facet="topic" {...filtering} />
           {filters.topic === null ? null : <TopicPageLink topicKey={filters.topic} />}
         </>
-      )}
-      <NamedFacet facet="tag" control={NamedSelect} {...filtering} />
+      ) : null}
+      <NamedFacet facet="tag" {...filtering} />
       <ClearFilters filtering={filtering} />
     </div>
-  );
-}
-
-export function FoldedFilters({ filtering }: Readonly<{ filtering: Filtering }>) {
-  const [expanded, toggle] = useToggle(false);
-  const panelId = useId();
-  const chosen = chosenCount(filtering.filters);
-
-  return (
-    <>
-      <button
-        type="button"
-        className="btn"
-        aria-expanded={expanded}
-        aria-controls={panelId}
-        onClick={toggle}
-      >
-        <Icon name="filters" className="ic ic-s" />
-        {chosen === 0 ? FILTERS_BUTTON : filled(FILTERS_BUTTON_ACTIVE, { count: String(chosen) })}
-      </button>
-      {expanded ? <FilterPanel id={panelId} topics="select" filtering={filtering} /> : null}
-    </>
   );
 }

@@ -27,7 +27,3 @@ html {
 .swap-off {
   visibility: hidden;
 }
-
-.filters-slot[data-loading] {
-  height: var(--ctl-h);
-}

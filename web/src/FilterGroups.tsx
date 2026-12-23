@@ -7,7 +7,7 @@ import { PlainSelect } from "./PlainSelect.tsx";
 import { SourceLogo } from "./SourceLogo.tsx";
 import type { LogoSource } from "./SourceLogo.tsx";
 import { tagHue } from "./tag-hue.ts";
-import { ANY_CHOICE, FILTER_GROUPS, NO_ROWS } from "./text.ts";
+import { ANY_TAG, FILTER_GROUPS, NO_ROWS } from "./text.ts";
 import { Tooltip } from "./Tooltip.tsx";
 import { useToggle } from "./use-toggle.ts";
 
@@ -129,22 +129,16 @@ export function TopicGroup({ rows, chosen, searching, pick }: Readonly<NamedProp
   );
 }
 
-export function NamedSelect({
-  facet,
-  pick,
-  ...named
-}: Readonly<NamedProps & { facet: "topic" | "tag" }>) {
-  const { rows, chosen, searching } = named;
-
+export function TagSelect({ rows, chosen, searching, pick }: Readonly<NamedProps>) {
   const options = useMemo(
     () => [
-      { value: "", label: ANY_CHOICE[facet] },
+      { value: "", label: ANY_TAG },
       ...visibleRows({ rows, chosen, searching }).map(({ key, name }) => ({
         value: key,
         label: name,
       })),
     ],
-    [chosen, facet, rows, searching],
+    [chosen, rows, searching],
   );
 
   const change = useCallback(
@@ -155,9 +149,9 @@ export function NamedSelect({
   );
 
   return (
-    <div className="fl-group" data-facet={facet}>
+    <div className="fl-group" data-facet="tag">
       <PlainSelect
-        label={FILTER_GROUPS[facet]}
+        label={FILTER_GROUPS.tag}
         options={options}
         value={chosen ?? ""}
         onChange={change}

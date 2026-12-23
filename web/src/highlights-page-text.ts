@@ -5,6 +5,7 @@ export const HIGHLIGHTS_PAGE = {
   title: "Highlights",
   searchLabel: "Search highlights and notes",
   searchPlaceholder: "Word or phrase",
+  showFiltered: "Show highlights",
   loading: "Loading highlights and notes…",
   emptyHeading: "No highlights or notes yet",
   emptyLine: "Select text in the reader and choose Highlight, or write a note.",

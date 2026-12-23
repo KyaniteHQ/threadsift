@@ -208,6 +208,7 @@ export const FILTER_GROUPS = {
 } as const;
 
 export const ANY_SOURCE = "Any source";
+export const ANY_TAG = "Any tag";
 
 const READING_PROGRESS_LABEL = "Reached {percent}%";
 
@@ -217,8 +218,6 @@ export function readingProgressName(percent: number): string {
 
 export const MORE_TOPICS = "More topics";
 export const FEWER_TOPICS = "Fewer topics";
-export const FILTERS_BUTTON = "Filters";
-export const FILTERS_BUTTON_ACTIVE = "Filters ({count})";
 export const FILTER_DIALOG = {
   open: "Filter",
   title: "Filter and sort",
@@ -231,7 +230,6 @@ export function removeFilterLabel(name: string): string {
   return filled(REMOVE_FILTER, { name });
 }
 
-export const ANY_CHOICE = { topic: "Any topic", tag: "Any tag" } as const;
 export const NO_ROWS = { topic: "No topics yet", tag: "No tags yet" } as const;
 
 export const AI_SETTINGS_LINK = "AI settings";
