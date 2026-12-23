@@ -1,35 +1,37 @@
 import { useCallback } from "react";
 import type { ReactNode } from "react";
 
+import type { SettingId } from "./address.ts";
 import { Alert } from "./Alert.tsx";
-import type { Loaded, SettingsLoad, SettingsViews } from "./settings-load-types.ts";
-import type { SectionEntry } from "./settings-part.ts";
+import { useException } from "./setting-context.ts";
+import type { Exception } from "./setting-exceptions.ts";
+import type { Loaded } from "./settings-load-types.ts";
 import { SettingsSection } from "./SettingsSection.tsx";
 import { useSaved } from "./use-settings-load.ts";
 
-export interface SectionSpec<View> {
-  readonly id: string;
-  readonly title: string;
-  readonly intro: string;
+type Form<View> = (props: Readonly<{ view: View; changed: (view: View) => void }>) => ReactNode;
+
+interface Part<View> {
+  readonly initial: Loaded<View> | undefined;
   readonly loadFailed: string;
-  readonly lead?: ReactNode;
-  readonly foot?: ReactNode;
-  readonly Form: (props: Readonly<{ view: View; changed: (view: View) => void }>) => ReactNode;
+  readonly after?: (view: View) => void;
+  readonly exception?: (view: View) => Exception | null;
+  readonly Form: Form<View>;
 }
 
-export function LoadedSection<View>({
-  id,
-  title,
-  intro,
-  loadFailed,
-  lead,
-  foot,
+export function SettingException({ exception }: Readonly<{ exception: Exception | null }>) {
+  useException(exception);
+
+  return null;
+}
+
+export function LoadedPart<View>({
   initial,
+  loadFailed,
   after,
+  exception,
   Form,
-}: Readonly<
-  SectionSpec<View> & { initial: Loaded<View> | undefined; after?: (view: View) => void }
->) {
+}: Readonly<Part<View>>) {
   const { saved, ready } = useSaved<View>();
   const loaded = saved ?? initial;
 
@@ -38,38 +40,27 @@ export function LoadedSection<View>({
       ready(view);
       after?.(view);
     },
-    [ready, after],
+    [after, ready],
   );
 
-  return (
-    <SettingsSection id={id} title={title} intro={intro} pending={loaded === undefined}>
-      {lead}
-      {loaded?.kind === "ready" ? (
-        <Form view={loaded.view} changed={changed} />
-      ) : (
-        <Alert text={loadFailed} />
-      )}
-      {foot}
-    </SettingsSection>
+  return loaded?.kind === "ready" ? (
+    <>
+      {exception === undefined ? null : <SettingException exception={exception(loaded.view)} />}
+      <Form view={loaded.view} changed={changed} />
+    </>
+  ) : (
+    <Alert text={loadFailed} />
   );
 }
 
-export function sectionFor<
-  Key extends keyof SettingsViews,
-  State extends { readonly loaded: SettingsLoad },
->(
-  read: Key,
-  section: SectionSpec<SettingsViews[Key]>,
-  after?: (state: State) => (view: SettingsViews[Key]) => void,
-): SectionEntry<State> {
-  return {
-    link: { ...section, read },
-    draw: (state) => (
-      <LoadedSection
-        {...section}
-        initial={state.loaded[read]}
-        {...(after && { after: after(state) })}
-      />
-    ),
-  };
+export function LoadedSection<View>({
+  id,
+  help,
+  ...part
+}: Readonly<Part<View> & { id: SettingId; help?: string | undefined }>) {
+  return (
+    <SettingsSection id={id} help={help} pending={part.initial === undefined}>
+      <LoadedPart {...part} />
+    </SettingsSection>
+  );
 }

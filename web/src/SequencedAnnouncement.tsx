@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { ANNOUNCE_SETTLE_MS, Announcement } from "./Announcement.tsx";
+import { useSettingShown } from "./setting-context.ts";
 import { useAfter } from "./use-form.ts";
 
 interface Message {
@@ -65,15 +66,14 @@ interface SequenceProps {
   children?: (announced: boolean) => ReactNode;
 }
 
-export function SequencedAnnouncement({
+function useSpoken({
   text,
   phase,
   press = 0,
   failed = false,
   surface = null,
   delay = ANNOUNCE_SETTLE_MS,
-  children,
-}: Readonly<SequenceProps>) {
+}: Readonly<SequenceProps>): Message | null {
   const [sequence, setSequence] = useState<Sequence>(() => ({
     text,
     press,
@@ -82,8 +82,11 @@ export function SequencedAnnouncement({
     pending: [],
     spoken: null,
   }));
+  const shown = useSettingShown();
   if (sequence.text !== text || sequence.press !== press || sequence.surface !== surface) {
     setSequence(advance(sequence, text, press, phase, failed, delay, surface));
+  } else if (!shown && (sequence.pending.length > 0 || sequence.spoken !== null)) {
+    setSequence({ ...sequence, pending: [], spoken: null });
   }
 
   const nextId = sequence.pending[0]?.id;
@@ -98,7 +101,12 @@ export function SequencedAnnouncement({
   }, [nextId, repeats, surface]);
   useAfter(nextId !== undefined, sequence.pending[0]?.delay ?? ANNOUNCE_SETTLE_MS, speak);
 
-  const { spoken } = sequence;
+  return sequence.spoken;
+}
+
+export function SequencedAnnouncement({ children, ...props }: Readonly<SequenceProps>) {
+  const { text, surface = null } = props;
+  const spoken = useSpoken(props);
   const region = (
     <Announcement
       text={spoken?.text ?? ""}

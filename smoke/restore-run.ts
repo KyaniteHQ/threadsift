@@ -8,7 +8,10 @@ import {
   StartedRestoreSchema,
 } from "../src/core/contract/restore-contract.ts";
 import { reportFailure, withCleanup } from "../src/core/kernel/failure-log.ts";
+import { RESTORE_TEXT, uploadingLabel } from "../web/src/restore-text.ts";
+import { heldAnswer } from "./held-reads.ts";
 import { runOnDatabase } from "./saved-item.ts";
+import { goToSetting, shownText } from "./screen-checks.ts";
 
 export const RESTORE_MS = 120_000;
 
@@ -110,4 +113,28 @@ export async function withRestoreTab(
     () => run(other),
     () => closedAndRemoved(page, other, starts),
   );
+}
+
+export async function restoredInAnotherTab(other: Page, zip: Buffer): Promise<void> {
+  const part = heldAnswer("PUT");
+  const chooser = other.waitForEvent("filechooser");
+
+  await other.goto("/settings/backup");
+  await other.route("**/api/restore/*/parts/*", part.hold);
+
+  await other.getByRole("button", { name: RESTORE_TEXT.choose, exact: true }).click();
+  await (await chooser).setFiles({ name: "export.zip", mimeType: "application/zip", buffer: zip });
+  await part.reached;
+  await goToSetting(other, "look");
+  await goToSetting(other, "backup");
+  await expect(shownText(other, uploadingLabel(0, 1), { exact: true })).toBeVisible();
+  await goToSetting(other, "github");
+  await part.release();
+  await expect(other.locator("#backup").getByText(RESTORE_TEXT.done).first()).toBeAttached({
+    timeout: RESTORE_MS,
+  });
+  await goToSetting(other, "backup");
+  await expect(shownText(other, RESTORE_TEXT.done, { exact: true })).toBeVisible({
+    timeout: RESTORE_MS,
+  });
 }

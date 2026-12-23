@@ -1,5 +1,5 @@
 import type { RedditAccountView } from "../../src/core/contract/reddit-account-contract.ts";
-import { SETTINGS_PATH } from "./address.ts";
+import { settingPath } from "./address.ts";
 import { IMPORT, redditNoteLabel } from "./import-text.ts";
 import { InternalLink } from "./InternalLink.tsx";
 import { unusedAccountText } from "./reddit-account-text.ts";
@@ -44,7 +44,7 @@ export function RedditNote({
     <div className="sec imp-notice">
       <p>{text}</p>
       {view.state === "connected" ? null : (
-        <InternalLink className="fl-link" to={SETTINGS_PATH}>
+        <InternalLink className="fl-link" to={settingPath("reddit")}>
           {IMPORT.redditSettingsLink}
         </InternalLink>
       )}

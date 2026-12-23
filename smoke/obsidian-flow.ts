@@ -9,7 +9,14 @@ import { CreatedTokenResponseSchema } from "../src/core/contract/access-wire.ts"
 import { VAULT_DEADLINE_MS } from "../src/core/contract/vault-contract.ts";
 import { READ_DEADLINE_MS } from "../web/src/calls.ts";
 import { OBSIDIAN_TEXT } from "../web/src/obsidian-text.ts";
-import { expectFitsPhone, shownText } from "./screen-checks.ts";
+import { runOnDatabase } from "./saved-item.ts";
+import {
+  expectFitsPhone,
+  shownText,
+  expectException,
+  openSetting,
+  setting,
+} from "./screen-checks.ts";
 
 const LOCAL_VAULT = join(process.cwd(), ".wrangler/smoke/node/vault");
 
@@ -62,14 +69,35 @@ function observeVerifyDeadline(page: Page) {
   });
 }
 
-const vault = (page: Page) => page.getByRole("region", { name: OBSIDIAN_TEXT.title, exact: true });
+const vault = (page: Page) => setting(page, "obsidian");
+
+const SKIPPED = "Threadsift/A note of my own.md";
+
+const FAR_AHEAD = 9_000_000_000_000;
+
+async function skippedFileLeavesTheList(page: Page): Promise<void> {
+  const shown = vault(page).getByText(OBSIDIAN_TEXT.conflict.replace("{path}", SKIPPED), {
+    exact: true,
+  });
+
+  await runOnDatabase(
+    `insert into mirror_notes (kind, subject_key, retry_at, conflict_path) values ('item', ${String(FAR_AHEAD)}, ${String(FAR_AHEAD)}, '${SKIPPED}')`,
+  );
+  try {
+    await expect(shown.first()).toBeVisible();
+    await expectException(page, "obsidian", "filesSkipped");
+  } finally {
+    await runOnDatabase(`delete from mirror_notes where conflict_path = '${SKIPPED}'`);
+  }
+  await expectException(page, "obsidian", null);
+  await expect(shown).toHaveCount(0);
+}
 
 export async function obsidianFlow(page: Page): Promise<void> {
-  await page.goto("/settings#obsidian");
+  await openSetting(page, "obsidian");
   await expect(
     vault(page).getByRole("button", { name: OBSIDIAN_TEXT.remove, exact: true }),
   ).toHaveAccessibleDescription(OBSIDIAN_TEXT.missing);
-  await expect(page.getByText(OBSIDIAN_TEXT.missing, { exact: true })).toBeVisible();
   const destination = page.getByRole("radiogroup", { name: OBSIDIAN_TEXT.modeLabel, exact: true });
   if (process.env["THREADSIFT_TARGET"] === "worker") {
     await expect(destination).toHaveCount(0);
@@ -84,7 +112,7 @@ export async function obsidianFlow(page: Page): Promise<void> {
   } else {
     await expect(destination.getByRole("radio", { name: OBSIDIAN_TEXT.githubMode })).toBeChecked();
     await destination.getByRole("radio", { name: OBSIDIAN_TEXT.folderMode }).check();
-    await vault(page).getByLabel(OBSIDIAN_TEXT.folderLabel).fill(FOLDER);
+    await vault(page).getByLabel(OBSIDIAN_TEXT.folderLabel, { exact: true }).fill(FOLDER);
     const observed = await observeVerifyDeadline(page);
     try {
       await vault(page).getByRole("button", { name: OBSIDIAN_TEXT.verify, exact: true }).click();
@@ -98,15 +126,16 @@ export async function obsidianFlow(page: Page): Promise<void> {
       });
     }
     await vault(page).getByRole("button", { name: OBSIDIAN_TEXT.save, exact: true }).click();
-    const status = page.getByText(OBSIDIAN_TEXT.folderConfigured, { exact: true });
-    await status.scrollIntoViewIfNeeded();
-    await expect(status).toBeInViewport();
+    await expect(shownText(page, OBSIDIAN_TEXT.saved, { exact: true })).toBeVisible();
     const refreshed = () => page.waitForResponse("**/api/settings/obsidian");
     expect((await refreshed()).ok()).toBe(true);
     expect((await refreshed()).ok()).toBe(true);
+    await skippedFileLeavesTheList(page);
     await expect.poll(folderIndexArrived, { timeout: 75_000, intervals: [1000] }).toBe(true);
     await page.reload();
-    await expect(vault(page).getByLabel(OBSIDIAN_TEXT.folderLabel)).toHaveValue(FOLDER);
+    await expect(vault(page).getByLabel(OBSIDIAN_TEXT.folderLabel, { exact: true })).toHaveValue(
+      FOLDER,
+    );
     await expectFitsPhone(page);
     await destination.getByRole("radio", { name: OBSIDIAN_TEXT.githubMode }).check();
   }
@@ -147,5 +176,7 @@ export async function obsidianFlow(page: Page): Promise<void> {
   await expectFitsPhone(page);
   await vault(page).getByRole("button", { name: OBSIDIAN_TEXT.remove, exact: true }).click();
   await expect(shownText(page, OBSIDIAN_TEXT.removed, { exact: true })).toBeVisible();
-  await expect(page.getByText(OBSIDIAN_TEXT.missing, { exact: true })).toBeVisible();
+  await expect(
+    vault(page).getByRole("button", { name: OBSIDIAN_TEXT.remove, exact: true }),
+  ).toHaveAccessibleDescription(OBSIDIAN_TEXT.missing);
 }

@@ -14,11 +14,9 @@ import {
   NOTE_SAVE,
   NOTE_USE_NEWER,
 } from "../web/src/reader-text.ts";
-import { RESTORE_TEXT } from "../web/src/restore-text.ts";
 import { libraryHeader } from "./library-header.ts";
-import { RESTORE_MS, withRestoreTab } from "./restore-run.ts";
+import { RESTORE_MS, restoredInAnotherTab, withRestoreTab } from "./restore-run.ts";
 import { itemDetail, itemStatus, removedItem, savedItem } from "./saved-item.ts";
-import { shownText } from "./screen-checks.ts";
 
 const EXPORTED_NOTE = "Kept in the export.";
 
@@ -51,18 +49,6 @@ async function exportedZip(page: Page): Promise<Buffer> {
   expect((await page.request.delete("/api/export", { headers })).status()).toBe(204);
 
   return zip;
-}
-
-async function restoredInAnotherTab(other: Page, zip: Buffer): Promise<void> {
-  await other.goto("/settings");
-
-  const chooser = other.waitForEvent("filechooser");
-
-  await other.getByRole("button", { name: RESTORE_TEXT.choose, exact: true }).click();
-  await (await chooser).setFiles({ name: "export.zip", mimeType: "application/zip", buffer: zip });
-  await expect(shownText(other, RESTORE_TEXT.done, { exact: true })).toBeVisible({
-    timeout: RESTORE_MS,
-  });
 }
 
 async function savedNote(page: Page, text: string): Promise<Response> {

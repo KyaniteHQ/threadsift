@@ -139,7 +139,7 @@ const loads = (item: ItemPath): ReadonlyArray<Screen> => [
   screen("list", "/import", "Import"),
   screen("list", "/bot-setup", "Bot setup"),
   screen("list", "/settings", "Settings"),
-  screen("list", "/settings#backup", "Settings, Backup"),
+  screen("list", "/settings/backup", "Settings, Backup"),
   {
     ...screen("list", item("four-bay"), "Reader, stored look differs from the Instance"),
     storageState: stateOf("list", DEFAULTS, signedIn, choose(DEFAULTS, "style", "desk")),
@@ -157,7 +157,7 @@ const flows = (item: ItemPath): ReadonlyArray<Screen> => [
   screen("list", "/", "Source count 99 to 100", thirdCountDigit),
 
   ...(["levels", "custom", "catalog", "failure"] as const).map((name) =>
-    screen("list", "/settings", `Model region ${name}`, modelRegionCase(name)),
+    screen("list", "/settings/ai", `Model region ${name}`, modelRegionCase(name)),
   ),
   screen("list", "/", "open and close an Item", openAndClose("list")),
   screen("grid", "/", "open and close an Item", openAndClose("grid")),

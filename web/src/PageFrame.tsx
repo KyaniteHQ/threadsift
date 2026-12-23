@@ -1,18 +1,22 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
-import { INDEX_PATH } from "./address.ts";
 import { InternalLink } from "./InternalLink.tsx";
 import { Masthead } from "./Masthead.tsx";
 import { PANEL_SELECTOR } from "./panel-dom.ts";
 import { useShell } from "./shell-context.ts";
-import { TOPIC_PAGE } from "./topic-text.ts";
+
+interface Back {
+  readonly to: string;
+  readonly label: ReactNode;
+}
 
 function PageHead({
   title,
   ready,
-  backToIndex,
-}: Readonly<{ title: string; ready: boolean; backToIndex: boolean }>) {
+  back,
+  titleHidden,
+}: Readonly<{ title: string; ready: boolean; back: Back | undefined; titleHidden: boolean }>) {
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -21,12 +25,12 @@ function PageHead({
 
   return (
     <div className="pg-head">
-      {backToIndex ? (
-        <InternalLink className="fl-link pg-back" to={INDEX_PATH}>
-          {TOPIC_PAGE.backToIndex}
+      {back === undefined ? null : (
+        <InternalLink className="fl-link pg-back inline-flex items-center gap-s2" to={back.to}>
+          {back.label}
         </InternalLink>
-      ) : null}
-      <h1 ref={heading} className="pg-title" tabIndex={-1}>
+      )}
+      <h1 ref={heading} className={titleHidden ? "vh" : "pg-title"} tabIndex={-1}>
         {title}
       </h1>
     </div>
@@ -44,13 +48,15 @@ function useShownLook(ready: boolean): boolean {
 export function PageFrame({
   title,
   ready = true,
-  backToIndex = false,
+  back,
+  titleHidden = false,
   column = "page",
   children,
 }: Readonly<{
   title: string;
   ready?: boolean;
-  backToIndex?: boolean;
+  back?: Back | undefined;
+  titleHidden?: boolean;
   column?: "page" | "settings";
   children: ReactNode;
 }>) {
@@ -63,7 +69,7 @@ export function PageFrame({
     <>
       <Masthead />
       <div className="pg" data-column={column}>
-        <PageHead title={title} ready={ready} backToIndex={backToIndex} />
+        <PageHead title={title} ready={ready} back={back} titleHidden={titleHidden} />
         {children}
       </div>
     </>

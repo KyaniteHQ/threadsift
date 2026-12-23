@@ -1,16 +1,25 @@
 import { Tooltip as Base } from "@base-ui/react/tooltip";
-import { useState } from "react";
 import type { ReactElement } from "react";
 
 import { FLOAT_CLASS, PORTAL_ROOT, floatGap } from "./float.ts";
+import { useOpenWhileShown } from "./setting-context.ts";
 import { useEscapeDismissal } from "./use-escape-dismissal.ts";
+
+const NAME_CLASS = "max-w-pop px-s2 py-s1 text-label leading-label";
+const HELP_CLASS = "max-w-menu px-s4 py-s3 text-meta leading-ui";
 
 export function Tooltip({
   text,
   disabled = false,
+  help = false,
   children,
-}: Readonly<{ text: string; disabled?: boolean; children: Readonly<ReactElement> }>) {
-  const [open, setOpen] = useState(false);
+}: Readonly<{
+  text: string;
+  disabled?: boolean;
+  help?: boolean;
+  children: Readonly<ReactElement>;
+}>) {
+  const [open, setOpen] = useOpenWhileShown();
 
   useEscapeDismissal(
     () => open,
@@ -19,14 +28,16 @@ export function Tooltip({
     },
   );
 
+  const press = () => {
+    setOpen(true);
+  };
+
   return (
     <Base.Root open={open} onOpenChange={setOpen} disabled={disabled}>
-      <Base.Trigger render={children} />
+      <Base.Trigger render={children} closeOnClick={!help} onClick={help ? press : undefined} />
       <Base.Portal container={PORTAL_ROOT}>
         <Base.Positioner className="z-(--z-popover)" side="bottom" sideOffset={floatGap}>
-          <Base.Popup
-            className={`${FLOAT_CLASS} max-w-pop rounded-r1 px-s2 py-s1 text-label leading-label`}
-          >
+          <Base.Popup className={`${FLOAT_CLASS} rounded-r1 ${help ? HELP_CLASS : NAME_CLASS}`}>
             {text}
           </Base.Popup>
         </Base.Positioner>

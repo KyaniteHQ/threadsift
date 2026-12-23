@@ -42,7 +42,7 @@ export function LogWriteSection({ write, timeId }: Readonly<{ write: LogWrite; t
       <p>{RESET.introLog}</p>
       <SwapButton
         type="button"
-        secondary
+        tone="outlined"
         label={RESET.writeLog}
         busyLabel={RESET.writingLog}
         busy={writing}

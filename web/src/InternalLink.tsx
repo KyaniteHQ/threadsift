@@ -10,6 +10,7 @@ export function InternalLink({
   ...anchor
 }: Readonly<{
   to: string;
+  id?: string;
   className: string;
   title?: string;
   "aria-label"?: string | undefined;

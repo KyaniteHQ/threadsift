@@ -129,6 +129,8 @@
   --r4: 50%;
   --card-r: 10px;
   --field-r: 0px;
+  --field-edge: 0 0 var(--hw);
+  --field-pad: 0px;
   --lead-r: 10px;
   --hw: 1px;
   --ctl-hw: 1.5px;

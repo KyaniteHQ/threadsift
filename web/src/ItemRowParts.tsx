@@ -2,7 +2,7 @@ import { useCallback } from "react";
 
 import type { ItemSort } from "../../src/core/contract/item-contract.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
-import { SETTINGS_PATH } from "./address.ts";
+import { settingPath } from "./address.ts";
 import { OwnerOnly } from "./database-context.ts";
 import { Icon } from "./Icon.tsx";
 import { InternalLink } from "./InternalLink.tsx";
@@ -80,7 +80,7 @@ function TokenRefused() {
         <Icon name="warn" className="ic ic-s tone-warn" />
         {TOKEN_REFUSED.message}
       </p>
-      <InternalLink className="btn" to={SETTINGS_PATH}>
+      <InternalLink className="btn" to={settingPath("github")}>
         {TOKEN_REFUSED.link}
       </InternalLink>
     </div>

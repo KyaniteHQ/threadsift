@@ -4,8 +4,11 @@ import { z } from "zod";
 
 import { LAYOUT } from "../design/system/settings-table.ts";
 import type { Settings } from "../design/system/settings-table.ts";
-import { SETTINGS } from "../web/src/access-text.ts";
+import { SETTING_IDS, settingPath } from "../web/src/address.ts";
+import type { SettingId } from "../web/src/address.ts";
 import { ANNOUNCE_SETTLE_MS } from "../web/src/Announcement.tsx";
+import { EXCEPTION_TEXT } from "../web/src/setting-exceptions.ts";
+import { SETTING_TITLES, SETTINGS_PAGE } from "../web/src/settings-text.ts";
 import { INSTANCE_LABEL, MENU_LABEL } from "../web/src/text.ts";
 
 export const PHONE = { width: 390, height: 844 };
@@ -112,12 +115,6 @@ export async function openFromMasthead(page: Page, name: string): Promise<void> 
   await masthead(page).getByRole("link", { name, exact: true }).click();
 }
 
-export async function openInstanceSettings(page: Page): Promise<void> {
-  await page.goto("/");
-  await openOwnerMenu(page);
-  await menuEntry(page, SETTINGS.instanceSettings).click();
-}
-
 export async function expectNoSidewaysScroll(page: Page): Promise<void> {
   const overflow = await page.evaluate(async () => {
     await document.fonts.ready;
@@ -160,4 +157,57 @@ export const layoutGroup = (page: Page) =>
 export async function pickLayout(page: Page, name: string, id: string): Promise<void> {
   await layoutGroup(page).getByRole("radio", { name, exact: true }).check();
   await expect(page.locator(".app")).toHaveAttribute("data-layout", id);
+}
+
+export const settingList = (page: Page) =>
+  page.getByRole("navigation", { name: SETTINGS_PAGE.title, exact: true });
+
+export const settingEntry = (page: Page, id: SettingId) =>
+  settingList(page).locator(`a[href="${settingPath(id)}"]`);
+
+export const setting = (page: Page, id: SettingId) =>
+  page.getByRole("region", { name: SETTING_TITLES[id], exact: true });
+
+export const settingHeading = (page: Page, id: SettingId) =>
+  page.getByRole("heading", { level: 2, name: SETTING_TITLES[id], exact: true });
+
+const displayedSettings = (page: Page): Promise<ReadonlyArray<string>> =>
+  page.evaluate(
+    (ids) =>
+      ids.filter((id) => {
+        const section = document.querySelector(`#${id}`);
+
+        return section?.checkVisibility() === true;
+      }),
+    SETTING_IDS,
+  );
+
+export async function expectDisplayed(page: Page, id: SettingId | null): Promise<void> {
+  await expect.poll(() => displayedSettings(page)).toEqual(id === null ? [] : [id]);
+}
+
+export async function expectSetting(page: Page, id: SettingId): Promise<void> {
+  await expect(page).toHaveURL(new RegExp(`${settingPath(id)}$`, "u"));
+  await expect(settingHeading(page, id)).toBeFocused();
+  await expectDisplayed(page, id);
+}
+
+export async function goToSetting(page: Page, id: SettingId): Promise<void> {
+  await settingEntry(page, id).click();
+  await expectSetting(page, id);
+}
+
+export async function openSetting(page: Page, id: SettingId): Promise<void> {
+  await page.goto(settingPath(id));
+  await expectSetting(page, id);
+}
+
+export async function expectException(
+  page: Page,
+  id: SettingId,
+  exception: keyof typeof EXCEPTION_TEXT | null,
+): Promise<void> {
+  const words = exception === null ? "" : EXCEPTION_TEXT[exception];
+
+  await expect(settingEntry(page, id)).toHaveText(`${SETTING_TITLES[id]}${words}`);
 }

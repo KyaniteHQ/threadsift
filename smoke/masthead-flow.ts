@@ -2,9 +2,11 @@ import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
 import { SETTINGS } from "../web/src/access-text.ts";
-import { EXPORT_TEXT } from "../web/src/export-text.ts";
+import { settingPath } from "../web/src/address.ts";
+import type { SettingId } from "../web/src/address.ts";
 import { IMPORT } from "../web/src/import-text.ts";
 import { LOG_PAGE } from "../web/src/log-text.ts";
+import { SETTING_TITLES } from "../web/src/settings-text.ts";
 import {
   EMPTY_LIST,
   INSTANCE_LABEL,
@@ -24,12 +26,13 @@ import {
   openFromMasthead,
   openOwnerMenu,
   pickLayout,
+  expectSetting,
 } from "./screen-checks.ts";
 
 const ENTRIES = [
   SETTINGS.instanceSettings,
-  SETTINGS.tokensTitle,
-  EXPORT_TEXT.sectionTitle,
+  SETTING_TITLES.tokens,
+  SETTING_TITLES.backup,
   IMPORT.settingsLink,
   "Bot setup",
   SETTINGS.signOut,
@@ -40,14 +43,10 @@ const banner = (page: Page) => page.getByRole("banner");
 const layoutLabel = (page: Page, name: string) =>
   layoutGroup(page).getByRole("radio", { name, exact: true }).locator("..");
 
-async function openSectionFromMenu(page: Page, entry: string): Promise<void> {
+async function openSettingFromMenu(page: Page, id: SettingId): Promise<void> {
   await openOwnerMenu(page);
-  await menuEntry(page, entry).click();
-
-  const heading = page.getByRole("heading", { level: 2, name: entry, exact: true });
-
-  await expect(heading).toBeInViewport();
-  await expect(heading).toBeFocused();
+  await menuEntry(page, SETTING_TITLES[id]).click();
+  await expectSetting(page, id);
 }
 
 async function instanceMenu(page: Page): Promise<void> {
@@ -68,9 +67,9 @@ async function instanceMenu(page: Page): Promise<void> {
   await expect(menu.getByRole("menuitem")).toHaveText(ENTRIES);
   await page.keyboard.press("Escape");
   await expect(button).toBeFocused();
-  await openSectionFromMenu(page, SETTINGS.tokensTitle);
+  await openSettingFromMenu(page, "tokens");
   await expect(banner(page)).toHaveCount(1);
-  await openSectionFromMenu(page, EXPORT_TEXT.sectionTitle);
+  await openSettingFromMenu(page, "backup");
 }
 
 const tipOf = (page: Page, name: string) =>
@@ -140,7 +139,7 @@ async function expectFirstRun(page: Page): Promise<void> {
   await expect(page.getByText(EMPTY_LIST.line)).toBeVisible();
   await expect(page.getByRole("link", { name: "AI settings", exact: true })).toHaveAttribute(
     "href",
-    "/settings#ai",
+    settingPath("ai"),
   );
 }
 

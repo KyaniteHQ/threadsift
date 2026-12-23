@@ -178,12 +178,6 @@ export const RESET_LABEL = "Reset look";
 export const RESET_NOTE =
   "Other signed-in browsers get the defaults on their next load. Theme, Layout and Sort order stay the same.";
 
-export const LOOK_SECTION = {
-  title: "Look",
-  intro:
-    "How the pages look in every browser signed in to this instance. Text size stays in this browser.",
-} as const;
-
 export const NOT_SAVED: Readonly<Record<SharedKey, string>> = {
   style: "Style was not saved. Choose it again.",
   theme: "Theme was not saved. Choose it again.",
@@ -276,6 +270,7 @@ export const FIELD_TEXT = {
   legend: "Fields marked with * are required.",
   spoken: (label: string): string => `${label}: ${FIELD_TEXT.required}`,
   mark: " *",
+  saved: "Saved",
 } as const;
 
 export const LOOK_MARK = "Aa";

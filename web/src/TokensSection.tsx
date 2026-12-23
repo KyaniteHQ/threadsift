@@ -1,7 +1,6 @@
 import type { Token } from "../../src/core/contract/access-wire.ts";
 import { SETTINGS } from "./access-text.ts";
 import { RevokeAll } from "./AccessActions.tsx";
-import { TOKENS_ID } from "./address.ts";
 import { Alert } from "./Alert.tsx";
 import type { Loaded } from "./settings-load-types.ts";
 import { SettingsSection } from "./SettingsSection.tsx";
@@ -11,13 +10,11 @@ import { TokenList } from "./TokenList.tsx";
 import { TokenReveal } from "./TokenReveal.tsx";
 import { useTokenSection } from "./use-tokens.ts";
 
-export const TOKENS_LINK = { id: TOKENS_ID, title: SETTINGS.tokensTitle };
-
 type Tokens = Loaded<ReadonlyArray<Token>>;
 
 export function TokensSection({ initial }: Readonly<{ initial: Tokens | undefined }>) {
   return (
-    <SettingsSection {...TOKENS_LINK} intro={SETTINGS.tokensIntro} pending={initial === undefined}>
+    <SettingsSection id="tokens" help={SETTINGS.tokensHelp} pending={initial === undefined}>
       {initial === undefined ? null : <TokenControls initial={initial} />}
     </SettingsSection>
   );
@@ -40,6 +37,7 @@ function TokenControls({ initial }: Readonly<{ initial: Tokens }>) {
     dismiss,
     revokeAll,
   } = useTokenSection(initial);
+  const allRevoked = bulk.done && tokens.length === 0;
   return (
     <>
       <TokenForm
@@ -51,6 +49,7 @@ function TokenControls({ initial }: Readonly<{ initial: Tokens }>) {
       />
       {revealed === null ? null : (
         <TokenReveal
+          key={revealed.value}
           name={revealed.name}
           value={revealed.value}
           scopes={revealed.scopes}
@@ -66,10 +65,8 @@ function TokenControls({ initial }: Readonly<{ initial: Tokens }>) {
         nameField={nameRef}
       />
       {creating || tokens.length === 0 ? null : <RevokeAll count={tokens.length} act={revokeAll} />}
-      {bulk.done && tokens.length === 0 ? (
-        <span aria-hidden="true">{SETTINGS.revokedAll}</span>
-      ) : null}
-      <SettledAnnouncement text={bulk.done && tokens.length === 0 ? SETTINGS.revokedAll : ""} />
+      {allRevoked ? <span aria-hidden="true">{SETTINGS.revokedAll}</span> : null}
+      <SettledAnnouncement text={allRevoked ? SETTINGS.revokedAll : ""} />
     </>
   );
 }

@@ -13,7 +13,7 @@ Choose one way to connect:
 
 ## Connect with the Extension
 
-Before you start, create an agent token in Settings. Leave **Read** and **Add** on, and turn on **Reddit**. Enter the token in the Extension's settings.
+Before you start, create an agent token in **Settings**, then **Agent tokens**. Leave **Read** and **Add** on, and turn on **Reddit**. Enter the token in the Extension's settings.
 
 1. In the browser that has the Extension, sign in to Reddit with the separate account.
 2. Open the Extension's settings page and choose **Connect Reddit**. The browser asks for the `cookies` permission and access to reddit.com. The Extension sends the `reddit_session` cookie only to your Instance.
@@ -26,7 +26,7 @@ When the account expires, the Extension's popup and settings page show **Reconne
 2. Open the browser's developer tools. In Chrome, choose the **Application** tab, then **Cookies**, then `https://www.reddit.com`. In Firefox, choose the **Storage** tab, then **Cookies**.
 3. Select the cookie named `reddit_session` and copy its **Value**.
 4. Close the private window. Do not choose **Log out**, because logging out may end the session.
-5. In Threadsift, open Settings and find the Reddit account section.
+5. In Threadsift, open **Settings**, then **Reddit**.
 6. Paste the value into the Session cookie field.
 7. Choose **Connect**, then **Verify**. Verify shows whether Reddit accepted the session.
 
@@ -40,5 +40,5 @@ Threadsift reads one Reddit thread at a time, oldest link first. Reddit allows a
 
 - **Replace.** Paste a new value and choose **Connect**. The waiting links use the new session, oldest first.
 - **Disconnect.** Choose **Disconnect**.
-- **Expiry.** When Reddit stops accepting the session, Settings says so. A **Verify** that Reddit accepts brings the account back. Otherwise, connect again.
+- **Expiry.** When Reddit stops accepting the session, the list in Settings shows **Session expired** beside Reddit. A **Verify** that Reddit accepts brings the account back. Otherwise, connect again.
 - **Key changed.** When Settings says the Instance can no longer open the session, follow [Keep the secret key](self-hosting.md#keep-the-secret-key).

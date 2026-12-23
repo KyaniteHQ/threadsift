@@ -18,12 +18,7 @@ import { useShell } from "./shell-context.ts";
 
 const LINK_CLASS = `${ROW_CLASS} w-full px-s4 text-start text-meta text-text no-underline aria-[current]:border-s-2 aria-[current]:border-acc-ink aria-[current]:bg-acc-soft aria-[current]:ps-[calc(var(--s4)-2px)] aria-[current]:font-[600]`;
 
-type Exit = Readonly<{ refocusTrigger: boolean; after: () => void }>;
-
-const TO_TRIGGER: Exit = { refocusTrigger: true, after: NOTHING };
-const ELSEWHERE: Exit = { refocusTrigger: false, after: NOTHING };
-
-const ExitContext = createContext<RefObject<Exit> | null>(null);
+const RefocusContext = createContext<RefObject<boolean> | null>(null);
 
 type ChangeDetails = Readonly<Pick<Base.Root.ChangeEventDetails, "reason" | "cancel">>;
 
@@ -32,25 +27,21 @@ function movedAway(reason: Base.Root.ChangeEventReason): boolean {
 }
 
 function useExit(narrow: boolean, onOpenChange: (open: boolean) => void) {
-  const exitRef = useRef(TO_TRIGGER);
+  const refocusRef = useRef(true);
 
   const change = useCallback(
     (next: boolean, details: ChangeDetails) => {
       if (refusedPress(narrow, details)) return;
 
-      if (next) exitRef.current = TO_TRIGGER;
-      else if (movedAway(details.reason)) exitRef.current = ELSEWHERE;
+      if (next) refocusRef.current = true;
+      else if (movedAway(details.reason)) refocusRef.current = false;
 
       onOpenChange(next);
     },
     [narrow, onOpenChange],
   );
 
-  const settle = useCallback((shown: boolean) => {
-    if (!shown) exitRef.current.after();
-  }, []);
-
-  return { exitRef, change, settle };
+  return { refocusRef, change };
 }
 
 function ClickAway({ close }: Readonly<{ close: () => void }>) {
@@ -71,7 +62,7 @@ export function Menu({
   children: ReactNode;
 }>) {
   const { narrow } = useShell().look;
-  const { exitRef, change, settle } = useExit(narrow, onOpenChange);
+  const { refocusRef, change } = useExit(narrow, onOpenChange);
   const actionsRef = useRef<Base.Root.Actions | null>(null);
 
   const close = useCallback(() => {
@@ -79,17 +70,11 @@ export function Menu({
   }, []);
 
   return (
-    <Base.Root
-      open={open}
-      onOpenChange={change}
-      onOpenChangeComplete={settle}
-      modal={narrow}
-      actionsRef={actionsRef}
-    >
-      <ExitContext value={exitRef}>
+    <Base.Root open={open} onOpenChange={change} modal={narrow} actionsRef={actionsRef}>
+      <RefocusContext value={refocusRef}>
         {narrow ? <ClickAway close={close} /> : null}
         {children}
-      </ExitContext>
+      </RefocusContext>
     </Base.Root>
   );
 }
@@ -107,8 +92,8 @@ export function MenuTrigger({
 }
 
 export function MenuPopup({ children }: Readonly<{ children: ReactNode }>) {
-  const exitRef = provided(use(ExitContext), "MenuPopup");
-  const refocusTrigger = useCallback(() => exitRef.current.refocusTrigger, [exitRef]);
+  const refocusRef = provided(use(RefocusContext), "MenuPopup");
+  const refocusTrigger = useCallback(() => refocusRef.current, [refocusRef]);
 
   return (
     <Base.Portal container={PORTAL_ROOT}>
@@ -143,22 +128,20 @@ export function MenuRule() {
 export function MenuLink({
   to,
   current,
-  afterFollow = NOTHING,
   children,
 }: Readonly<{
   to: string;
   current?: "page" | "true" | undefined;
-  afterFollow?: () => void;
   children: ReactNode;
 }>) {
   const navigate = useNavigate();
-  const exitRef = provided(use(ExitContext), "MenuLink");
+  const refocusRef = provided(use(RefocusContext), "MenuLink");
 
   const follow = useInternalLink(
     useCallback(() => {
-      exitRef.current = { refocusTrigger: false, after: afterFollow };
+      refocusRef.current = false;
       navigate(to);
-    }, [afterFollow, exitRef, navigate, to]),
+    }, [navigate, refocusRef, to]),
   );
 
   return (

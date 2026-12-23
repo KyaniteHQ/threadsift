@@ -11,7 +11,12 @@ import {
   saveRedditAccount,
   verifyRedditAccount,
 } from "./reddit-account-api.ts";
-import { REDDIT_ACCOUNT_TEXT, RESULT_TEXT, relayText } from "./reddit-account-text.ts";
+import {
+  accountProblem,
+  REDDIT_ACCOUNT_TEXT,
+  relayText,
+  RESULT_TEXT,
+} from "./reddit-account-text.ts";
 import { askExtension } from "./reddit-relay.ts";
 import { useField } from "./use-form.ts";
 import type { FieldState } from "./use-form.ts";
@@ -173,7 +178,6 @@ function useExtensionButton(
               ...labels,
               blocked: false,
               onClick: reconnectNow,
-              secondary: false,
             },
           ]
         : [],
@@ -197,8 +201,8 @@ export function useRedditAccountForm(view: RedditAccountView, changed: Changed) 
     },
     labels: LABELS,
     unavailable: unavailableOf(view),
-    explainedBy: view.state === "none" ? REDDIT_ACCOUNT_STATE_ID : undefined,
-    saveSecondary: RECONNECTABLE.has(view.state),
+    explainedBy: accountProblem(view) === null ? undefined : REDDIT_ACCOUNT_STATE_ID,
+    saveTone: RECONNECTABLE.has(view.state) ? "outlined" : "main",
   });
 
   const extension = useExtensionButton(view, form.run, changed);
