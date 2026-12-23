@@ -65,7 +65,7 @@ export const ItemBaseSchema = z.object({
     .int()
     .nonnegative()
     .describe(
-      "Rises with every stored change to what the Item shows: its link, text, thread, images, repository, Digest, Tags, Topic, Related Items, Highlights and Note. A change to the title of an Item among its Related Items raises it too. A mark as read or unread raises it. Reading progress does not.",
+      "Rises with every stored change to what the Item shows: its link, text, thread, images, repository, Digest, Tags, Topic, Related Items, Highlights and Note. A change to the title of an Item among its Related Items raises it too. A mark as read or unread raises it, and so does a Paste that stores a short link for the Item or finds its short link failing again. Reading progress does not.",
     ),
   fetch: z.enum(FETCH_RESULTS).nullable(),
   xNote: z.enum(X_READ_NOTES).nullable(),

@@ -95,6 +95,7 @@
       "item-revision-read.ts",
       "item-text-replaced.ts",
       "plan-source.ts",
+      "revision-write.ts",
       "search-index.ts",
       "search-part-groups.ts",
       "search-rebuild.ts",

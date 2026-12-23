@@ -7,11 +7,12 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { holdsNoRow, unlessRefused } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { heldBatch } from "../../../core/kernel/restore-hold.ts";
-import { itemAliases, items } from "../../../core/kernel/schema.ts";
+import { itemAliases, itemRevisions, items } from "../../../core/kernel/schema.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
 import { foundItem, insertResults, itemInsert, knownItem } from "../../item/core/item-rows.ts";
 import type { Existing, Paste, Saved } from "../../item/core/item-rows.ts";
 import { itemRead, itemWhere } from "../../item/core/item-selection.ts";
+import { revisionRaised } from "../../item/core/revision-write.ts";
 import { settle, settledWhileIdle } from "../../item/core/settle.ts";
 import type { Concluded } from "../../media/core/details.ts";
 
@@ -32,7 +33,7 @@ interface Failure {
   readonly addedByToken: Paste["addedByToken"];
 }
 
-const REFRESHED_ITEM = 2;
+const REFRESHED_ITEM = 3;
 
 async function insertedFailure(
   db: Database,
@@ -79,6 +80,7 @@ async function refreshedFailure(
     db,
     [
       ...settledWhileIdle(db, known.id, settle(fetched, now)),
+      revisionRaised(db, eq(itemRevisions.itemId, known.id)),
       itemRead(db, eq(items.id, known.id)),
     ] as const,
     noAlias,

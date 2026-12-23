@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import type { TestContext } from "node:test";
 
-import { asc, is } from "drizzle-orm";
-import { SQLiteUpdateBase } from "drizzle-orm/sqlite-core";
+import { asc } from "drizzle-orm";
 import { z } from "zod";
 
 import { DATABASE_HEADER } from "../src/core/contract/access-contract.ts";
@@ -12,6 +11,8 @@ import {
 } from "../src/core/contract/shelf-contract.ts";
 import { DAY_MS, startOfUtcDay } from "../src/core/contract/time-units.ts";
 import { databaseIdentity, items } from "../src/core/kernel/schema.ts";
+import { atBatch, beforeBatch } from "./batch-changes.ts";
+import type { BatchChange } from "./batch-changes.ts";
 import type { Instance } from "./instance.ts";
 import { inOrder } from "./library-fixtures.ts";
 import { storedItem } from "./reading-fixtures.ts";
@@ -75,37 +76,15 @@ export async function swap(
   return RefusedSchema.parse(JSON.parse(body)).code ?? String(status);
 }
 
-type Batch = Parameters<Database["batch"]>[0];
+const OLDER_WRITE = 'set "resurfaced_on"';
 
-export async function atOlderWrite<Result>(
+export function atOlderWrite<Result>(
   t: TestContext,
   db: Database,
-  change: (queries: Batch) => Promise<Batch>,
+  change: BatchChange,
   act: () => Promise<Result>,
 ): Promise<Result> {
-  const batch = db.batch.bind(db);
-  let reached = false;
-  const wrapped = t.mock.method(db, "batch", async (queries: Batch) => {
-    const writes = queries.some(
-      (query) => is(query, SQLiteUpdateBase) && query.toSQL().sql.includes('set "resurfaced_on"'),
-    );
-
-    if (!writes || reached) return batch(queries);
-
-    reached = true;
-
-    return batch(await change(queries));
-  });
-
-  try {
-    const result = await act();
-
-    assert.ok(reached, "the request writes the older Item");
-
-    return result;
-  } finally {
-    wrapped.mock.restore();
-  }
+  return atBatch(t, db, { holding: OLDER_WRITE, change }, act);
 }
 
 export function beforeOlderWrite<Result>(
@@ -114,16 +93,7 @@ export function beforeOlderWrite<Result>(
   event: () => Promise<void>,
   act: () => Promise<Result>,
 ): Promise<Result> {
-  return atOlderWrite(
-    t,
-    db,
-    async (queries) => {
-      await event();
-
-      return queries;
-    },
-    act,
-  );
+  return beforeBatch(t, db, { holding: OLDER_WRITE, event }, act);
 }
 
 export async function storedDays(db: Database, day: number) {

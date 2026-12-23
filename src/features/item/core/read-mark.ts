@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import type { ReadMarkRequest } from "../../../core/contract/reading-progress.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -6,7 +6,7 @@ import type { ShownLibrary } from "../../../core/kernel/library-identity.ts";
 import { heldBatch } from "../../../core/kernel/restore-hold.ts";
 import { IS_READ, itemRevisions, items } from "../../../core/kernel/schema.ts";
 import { itemRead } from "./item-selection.ts";
-import { unchangedSince, writtenAtRevision } from "./revision-write.ts";
+import { revisionRaised, unchangedSince, writtenAtRevision } from "./revision-write.ts";
 import type { RevisionWrite } from "./revision-write.ts";
 
 const MARKED_READ = { readToEnd: true };
@@ -29,10 +29,7 @@ export function markItem(
           .update(items)
           .set(read ? MARKED_READ : MARKED_UNREAD)
           .where(and(itemId, read ? eq(items.readToEnd, false) : IS_READ)),
-        db
-          .update(itemRevisions)
-          .set({ revision: sql`${itemRevisions.revision} + 1` })
-          .where(eq(itemRevisions.itemId, id)),
+        revisionRaised(db, eq(itemRevisions.itemId, id)),
         itemRead(db, itemId),
       ] as const,
       unchangedSince(id, itemRevision, shown),

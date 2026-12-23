@@ -57,3 +57,11 @@ export const LIBRARY_CHANGED_CODE = "library-changed";
 export const NO_ITEM_CODE = "no-item";
 
 export const ITEM_CHANGED_CODE = "item-changed";
+
+export const SIGNED_IN_AGAIN_CODE = "signed-in-again";
+
+export const TOO_LATE_CODE = "too-late";
+
+export const TOO_EARLY_CODE = "too-early";
+
+export const NOW_HEADER = "threadsift-now";

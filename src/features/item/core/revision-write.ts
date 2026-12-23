@@ -1,5 +1,5 @@
 import { eq, sql } from "drizzle-orm";
-import type { SQL } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import {
@@ -13,7 +13,7 @@ import {
 import type { LibraryChanged, ShownLibrary } from "../../../core/kernel/library-identity.ts";
 import { isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
 import type { Closed } from "../../../core/kernel/restore-hold.ts";
-import { items } from "../../../core/kernel/schema.ts";
+import { itemRevisions, items } from "../../../core/kernel/schema.ts";
 import { atRevision } from "./item-revision-read.ts";
 import { itemRead } from "./item-selection.ts";
 import type { ListedItemRow } from "./item-selection.ts";
@@ -24,6 +24,13 @@ export type RevisionWrite =
   | { readonly kind: "no-item" }
   | LibraryChanged
   | Closed;
+
+export function revisionRaised(db: Database, where: Readonly<SQLWrapper>) {
+  return db
+    .update(itemRevisions)
+    .set({ revision: sql`${itemRevisions.revision} + 1` })
+    .where(sql`${where}`);
+}
 
 export function unchangedSince(id: number, itemRevision: number, shown: ShownLibrary): SQL {
   return sql`${showsLibrary(shown)} and ${atRevision(id, itemRevision)}`;

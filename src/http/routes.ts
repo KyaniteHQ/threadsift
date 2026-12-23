@@ -12,6 +12,7 @@ import { registerBotInstallRoutes } from "../features/bot/http/bot-install-route
 import { registerExportRoutes } from "../features/export/http/export-routes.ts";
 import { registerGithubRoutes } from "../features/github/http/github-routes.ts";
 import { registerDeleteItemRoute } from "../features/item/http/delete-item-route.ts";
+import { registerGuardedDeleteRoute } from "../features/item/http/guarded-delete-route.ts";
 import { registerHighlightRoutes } from "../features/item/http/highlight-routes.ts";
 import { registerItemDetailRoute } from "../features/item/http/item-detail-route.ts";
 import { registerItemRoutes } from "../features/item/http/item-routes.ts";
@@ -59,6 +60,7 @@ export function registerRoutes(
     registerBookmarkWindowRoute,
     registerImportRoute,
     registerDeleteItemRoute,
+    registerGuardedDeleteRoute,
     registerExportRoutes,
     registerLogRoute,
     registerProposalRoutes,
