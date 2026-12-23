@@ -227,6 +227,7 @@ The accent button is for a main action, such as Continue reading on the Shelf, t
 ### Inputs / Fields
 - **Help:** help stands in a tooltip behind an info button beside the label or the heading it explains, and a press opens it too, because touch has no hover. The text is also the description of the field or button for a screen reader. A cost, a limit, a state that a person must know before a press, or the only way to get the value of a field stays in sight.
 - **Required:** in a form that mixes required and optional fields, a required field's label ends with `*` and one line above the fields says what it means. A form whose fields are all required, or that has one field, keeps plain labels. A form with a field that is optional in only some of its states, such as the AI section's Effort and optional API key, keeps the marks in every state, so no field moves when the state changes.
+- **Focus:** in Marker, Desk and Gallery the link field and the search field are a line. Focus draws that line thicker and in the text colour, and the ring shows only in forced colours. A field that is a box keeps the ring.
 - **Message line:** in Settings and in the Grok Bot step of Bot setup, a field that shows validation feedback keeps one line under it for its error or required line, so the buttons below stay where they are when that message appears or clears. The Scopes of Create token and the Model list keep the same line for their errors. A message that wraps takes more lines. A status under the field takes that place, so the field keeps no line while it shows one: the API key's notice that it was cleared, and the Model box's loading and stopped boxes. The Effort list, which shows no error, keeps no line, and neither does the model search field, which has a count line.
 - **Choice list:** a long list of choices such as the models of a Provider is a `radiogroup` of native radio inputs. A name wraps and is never cut. The chosen row is the one whose radio input is set. A long list has a filter field above it, and a line under the filter holds the count of matches.
 - **Invalid:** once a person has used a field and the browser holds its value invalid, the field's edge thickens with a 1px ring in the control line colour. An empty required field also gets a line in the `warn` tone that says it is required, and a screen reader hears that line with the field's label when the field is left empty. The edge never turns `warn`.
@@ -302,7 +303,7 @@ From 860px to 1199px no Contents shows, because its column would take the width 
 
 Contents underlines the entry being read and keeps its weight. Where a side part stays in view under the Reader bar, it scrolls in its own box when it is taller than the visible area, and Contents keeps the marked entry in view. A column keeps its track while the Item loads, so the title never moves.
 
-The Reader's title takes the focus when an Item opens and draws no focus ring, because the owner did not move there by keyboard. Every control keeps its ring.
+The Reader's title takes the focus when an Item opens and draws no focus ring, because the owner did not move there by keyboard. Every control keeps its ring, except a field that is a line.
 
 Selecting text opens a small dark menu with Highlight and Copy, above the selection, or along the lower edge on a phone, where the browser's own selection menu takes the place above. A press on a Highlight opens the same menu with Remove highlight.
 
@@ -411,7 +412,7 @@ Where the app and this section differ, a change to the app follows the earlier s
 
 - With Card images On, an Item in the Library with no stored picture, or with one that fails to load, shows a cover in the place and size of the picture. A Related Item, a Topic page, the Highlights page and the Reader show none.
 - A cover holds the Item's own words in the display face, in quotation marks: the first sentence of its text, else of its description, else of its first Kept comment. It takes at most 40 characters and ends at a word. Words that repeat the title are passed over, and an Item with no other words shows the mark of its Source: its logo, a page for an Article or a link for Other.
-- The cover takes the colour of the Item's Topic, and a neutral one while it has none. In Ink every cover has the Style's one ink, and in Desk it is the paper of the card.
+- The cover takes the colour of the Item's Topic, and a neutral one while it has none. In Ink every cover has the Style's one ink, and in Desk it is the grey of the page.
 - Covers are hidden from assistive technology. The Item's link names the Item.
 
 ### What no Style may change
