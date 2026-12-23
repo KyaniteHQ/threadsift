@@ -6,6 +6,7 @@ import { importList, importListAgain, startStaleList } from "./import-flow.ts";
 import { openIndex, openTopicPage, phoneRailTarget } from "./index-flow.ts";
 import type { TopicCase } from "./index-flow.ts";
 import { failedLoadMore, logDaysAcrossMidnight, logFlow } from "./log-flow.ts";
+import { pageNotLoaded, unreachableInstance } from "./no-page-flow.ts";
 import { ARTICLE_TEXT } from "./reader-items.ts";
 import { screenSteps } from "./screen-steps.ts";
 
@@ -34,7 +35,7 @@ const INDEXED_TOPIC: TopicCase = {
 };
 
 export async function libraryScenario(page: Page, browser: Browser): Promise<void> {
-  await test.step("import a list of three links from the Instance menu and find its Items", () =>
+  await test.step("import a list of three links from the Menu and find its Items", () =>
     importList(page));
   await test.step("paste the same list after a reload and be told it was fully imported", () =>
     importListAgain(page));
@@ -44,16 +45,20 @@ export async function libraryScenario(page: Page, browser: Browser): Promise<voi
     openTopicPage(page, DOTTED_TOPIC, ARTICLE_TEXT));
   await test.step("open a Topic made only of dots, which needs the tilde address", () =>
     openTopicPage(page, DOTS_ONLY_TOPIC, ARTICLE_TEXT));
-  await test.step("follow the masthead's Index link, see a Topic with its count, open its page from the row, and visit the Index signed out", () =>
+  await test.step("follow the Index link in the bottom bar, see a Topic, open its page from the row, and visit the Index signed out", () =>
     openIndex(page, browser, INDEXED_TOPIC, ARTICLE_TEXT));
-  await test.step("follow the masthead's Log link, see ingest above topic, open the Item and the Topic page, reload, see a phone-width line wrap with two links at least 44px across and tall, open the Log and Item at their trailing-slash addresses, and delete the Item", () =>
+  await test.step("open the Log from the Menu, see ingest above topic, open the Item and the Topic page, reload, see a phone-width line wrap with two links at least 44px across and tall, open the Log and Item at their trailing-slash addresses, and delete the Item", () =>
     logFlow(page));
   await test.step("a Log whose clock steps back across midnight in Newfoundland shows one table body and one heading for each local date", () =>
     logDaysAcrossMidnight(page, browser));
   await test.step("a failed Load more on the Log keeps its rows and Try again reads the next page", () =>
     failedLoadMore(page));
-  await test.step("the masthead names the Instance without its address and is the only banner, the Instance menu names the host and its five entries in order, Agent tokens and Backup open their Settings sections with the heading focused, the Layout toggle shows words on a wide window and icons with a tooltip on a phone that Escape hides from the toggle and from the search field, a larger browser font moves the pages into the menu instead of pushing the Instance button off screen, a menu left open closes when an Item covers the masthead, and a menu stays open while a page and the library list finish loading", () =>
+  await test.step("the masthead is the only banner, names no address, leads to the three places and says how many Proposals are open, the Menu lists the other pages in order, the three places are a bar at the bottom of a phone, the Layout toggle shows words on a wide window and icons with a tooltip on a phone that Escape hides from the toggle and from the search field, a larger browser font moves the three places to the bottom bar instead of pushing the Menu button off screen, a menu left open closes when an Item covers the masthead, and a menu stays open while a page and the library list finish loading", () =>
     mastheadFlow(page));
+  await test.step("an Instance that does not answer says so, and Try again opens the library", () =>
+    unreachableInstance(page));
+  await test.step("a page whose code does not load says so under the masthead, and Try again opens it", () =>
+    pageNotLoaded(page));
   await screenSteps(page, browser);
   await test.step("the filter rail's Topic link is a 44px target on a phone", () =>
     phoneRailTarget(page, DOTTED_TOPIC));

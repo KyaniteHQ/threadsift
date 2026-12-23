@@ -16,7 +16,7 @@ import { provided } from "./provided.ts";
 import { useInternalLink } from "./routing.ts";
 import { useShell } from "./shell-context.ts";
 
-const LINK_CLASS = `${ROW_CLASS} w-full px-s4 text-start text-meta text-text no-underline aria-[current]:border-s-2 aria-[current]:border-acc-ink aria-[current]:bg-acc-soft aria-[current]:ps-[calc(var(--s4)-2px)] aria-[current]:font-[600]`;
+const LINK_CLASS = `${ROW_CLASS} w-full px-s5 text-start text-body text-text no-underline underline-offset-[0.42em] decoration-(length:--current-w) aria-[current]:underline`;
 
 type Exit = Readonly<{ refocusTrigger: boolean; after: () => void }>;
 

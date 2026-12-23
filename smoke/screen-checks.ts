@@ -4,9 +4,9 @@ import { z } from "zod";
 
 import { LAYOUT } from "../design/system/settings-table.ts";
 import type { Settings } from "../design/system/settings-table.ts";
-import { SETTINGS } from "../web/src/access-text.ts";
 import { ANNOUNCE_SETTLE_MS } from "../web/src/Announcement.tsx";
-import { INSTANCE_LABEL, MENU_LABEL } from "../web/src/text.ts";
+import { PAGE } from "../web/src/pages.ts";
+import { MENU_LABEL, PAGES_NAV_LABEL } from "../web/src/text.ts";
 
 export const PHONE = { width: 390, height: 844 };
 
@@ -94,28 +94,35 @@ export async function atPhoneWidth(page: Page, steps: () => Promise<void>): Prom
   await expect(app(page)).not.toHaveAttribute("data-bp", IN_PHONE_BAND);
 }
 
+const MENU_NAME = new RegExp(`^${MENU_LABEL}\\b`, "u");
+
 const masthead = (page: Page) => page.getByRole("banner");
 
+export const menuButton = (page: Page) => masthead(page).getByRole("button", { name: MENU_NAME });
+
 export async function openOwnerMenu(page: Page): Promise<void> {
-  await masthead(page).getByRole("button", { name: INSTANCE_LABEL, exact: true }).click();
+  await menuButton(page).click();
 }
 
 export const menuEntry = (page: Page, name: string) =>
   page.getByRole("menu").getByRole("menuitem", { name, exact: true });
 
-export async function openPhoneMenu(page: Page): Promise<void> {
-  await masthead(page).getByRole("button", { name: MENU_LABEL, exact: true }).click();
-}
+export const mainPages = (page: Page) =>
+  page.getByRole("navigation", { name: PAGES_NAV_LABEL, exact: true });
 
 export async function openFromMasthead(page: Page, name: string): Promise<void> {
   await page.goto("/");
-  await masthead(page).getByRole("link", { name, exact: true }).click();
+  await mainPages(page).getByRole("link", { name, exact: true }).click();
+}
+
+export async function openFromMenu(page: Page, name: string): Promise<void> {
+  await page.goto("/");
+  await openOwnerMenu(page);
+  await menuEntry(page, name).click();
 }
 
 export async function openInstanceSettings(page: Page): Promise<void> {
-  await page.goto("/");
-  await openOwnerMenu(page);
-  await menuEntry(page, SETTINGS.instanceSettings).click();
+  await openFromMenu(page, PAGE.settings.label);
 }
 
 export async function expectNoSidewaysScroll(page: Page): Promise<void> {

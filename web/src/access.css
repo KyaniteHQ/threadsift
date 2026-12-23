@@ -1,40 +1,8 @@
-.auth {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  height: 100%;
-  overflow-y: auto;
-  scrollbar-gutter: stable;
-  padding: calc(var(--s6) * 2) var(--s4) calc(var(--s6) * 2);
-}
-.auth-col {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s4);
-  width: 100%;
-  max-width: var(--measure);
-  font-size: var(--t-read);
-}
-.help-pair {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s1);
-}
-.auth-mark {
-  margin: 0;
-}
-.auth-block {
-  padding: var(--s5);
-  border: var(--hw) solid var(--line-2);
-  border-radius: var(--r3);
-  background: var(--surface);
-  font-size: var(--t-body);
-}
 .fld > .fld-err:empty {
   position: absolute;
 }
 
-.auth form .fld:not(:has(~ .fld)) > .fld-err:empty:last-child,
+.door form .fld:not(:has(~ .fld)) > .fld-err:empty:last-child,
 :is(.sec, .bs-step)
   .fld:not(:has(> .field ~ .fld-status > .fld-status-text:not(:empty)))
   > :is(.field, .tok-scopes, .mc-list, .model-height)
@@ -42,23 +10,13 @@
   position: static;
   min-block-size: 1lh;
 }
-.auth form > .fld-err[role="alert"] {
+.door form > .fld-err[role="alert"] {
   position: static;
   min-block-size: 2lh;
 }
-.auth form > .reveal-row ~ .fld-err:empty {
+.door form > .reveal-row ~ .fld-err:empty {
   position: absolute;
   min-block-size: 0;
-}
-.auth-title {
-  margin: 0;
-  font-family: var(--f-display);
-  font-weight: var(--dw);
-  letter-spacing: var(--display-tracking);
-  word-spacing: var(--display-word-spacing);
-  font-size: var(--t-h2);
-  line-height: var(--lh-title);
-  text-wrap: balance;
 }
 .stamp {
   white-space: nowrap;
@@ -81,62 +39,6 @@
   align-self: stretch;
 }
 
-.pg {
-  --pg-w: var(--page-col);
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  overflow-y: auto;
-  scrollbar-gutter: stable;
-}
-.pg[data-column="settings"] {
-  --pg-w: var(--page-settings);
-}
-.pg-head,
-.pg-col {
-  width: 100%;
-  max-width: calc(var(--pg-w) + var(--frame-pad) * 2);
-  margin: 0 auto 0 max(0px, calc((100% - var(--frame-w)) / 2));
-  padding-inline: var(--frame-pad);
-}
-.pg-head {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--s1);
-  padding-block: var(--s6) var(--s5);
-}
-.pg-back {
-  min-height: auto;
-  padding-inline: 0;
-}
-.app[data-bp~="phone"] .pg-back {
-  min-block-size: var(--target);
-}
-.pg-title {
-  min-width: 0;
-  min-block-size: 1lh;
-  margin: 0;
-  overflow-wrap: anywhere;
-  color: var(--text);
-  font-family: var(--f-display);
-  font-size: max(var(--t-display), var(--t-h2) * var(--rd-title-min));
-  font-weight: var(--dw);
-  letter-spacing: var(--display-tracking);
-  word-spacing: var(--display-word-spacing);
-  line-height: var(--lh-title);
-}
-.pg-title:focus:not(:focus-visible) {
-  outline: none;
-}
-.pg-col {
-  flex: 1 0 auto;
-  display: flex;
-  flex-direction: column;
-  gap: var(--s6);
-  padding-bottom: var(--s6);
-  font-size: var(--t-read);
-}
 .pg-col > p,
 .pg-col .sec > p,
 .pg-col .imp-notice p,
@@ -320,7 +222,7 @@
   position: absolute;
   inset-inline: 0;
   top: 100%;
-  max-height: calc(var(--vh) - var(--mast-h) - var(--target) - var(--s4));
+  max-height: calc(var(--vh) - var(--mast-h) - var(--target) - var(--tabs-h) - var(--s4));
   margin: 0;
   overflow-y: auto;
   border: var(--float-edge) solid var(--line-2);
@@ -356,13 +258,6 @@
   color: var(--text);
   overflow-wrap: anywhere;
 }
-.pg :is(p, li, legend, label) {
-  text-wrap: pretty;
-}
-.pg :is(h1, h2, h3) {
-  text-wrap: balance;
-}
-
 .reveal {
   position: relative;
   display: flex;
@@ -411,9 +306,6 @@
 .reveal p,
 .reveal-title {
   overflow-wrap: anywhere;
-}
-.app[data-bp~="phone"] .stack .btn-flush {
-  margin-inline-start: 0;
 }
 .tok-form {
   display: flex;

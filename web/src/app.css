@@ -1,8 +1,11 @@
 @layer components, utilities;
 @import "../../design/system/system.css";
 @import "../../design/system/theme.css";
+@import "./frame.css" layer(components);
 @import "./page.css" layer(components);
 @import "./access.css" layer(components);
+@import "./page-parts.css" layer(components);
+@import "./door.css" layer(components);
 @import "./highlights-page.css" layer(components);
 @import "./row-list.css" layer(components);
 @import "./topic-page.css" layer(components);

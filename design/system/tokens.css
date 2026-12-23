@@ -54,16 +54,16 @@
   --pop-least: 0px;
   --pop-row: 0px;
   --hw-plain: 1px;
-  --menu-w: 17rem;
+  --menu-w: 13.5rem; --help-w: 18rem;
   --confirm-w: 26rem;
   --sel-w: 8rem;
   --tag-c: 0.13; --x-logo: light-dark(oklch(0 0 0), oklch(1 0 0));
   --reader-pad: var(--s6); --code-pad-y: 10px; --code-pad-x: 12px;
   --bar-h: 56px; --reader-bar-w: 960px; --side-w: 320px;
-  --mast-h: 48px;
+  --tabs-h: 60px;
   --page-col: 880px; --page-settings: 1120px;
   --settings-rail: 200px; --sec-head-w: 280px; --sec-name-w: 140px; --help-chars: 75;
-  --frame-pad: var(--s5);
+  --frame-pad: var(--s5); --edge: max(40px, calc((100% - 1320px) / 2));
   --comment-fold-lines: 6;
   --note-lines: 3; --contents-rows: 4;
   --code-fold-lines: 14;
@@ -178,5 +178,5 @@
 }
 .app[data-bp~="narrow"] .items { --grid-columns: 2; }
 .app[data-bp~="phone"] .items { --grid-columns: 1; }
-.app[data-bp~="narrow"] { --reader-pad: var(--s4); --frame-pad: var(--s4); }
+.app[data-bp~="narrow"] { --reader-pad: var(--s4); --frame-pad: var(--s4); --edge: 20px; --mast-h: 64px; }
 .app[data-bp~="phone"] { --ctl-h: var(--target); --field-h: var(--target); --seg-h: var(--target); --row-h: var(--target); --link-pad: 13px; --ind: 8px; --ind-max: 16px; }

@@ -123,6 +123,7 @@
 
   --container-pop: var(--pop-w);
   --container-menu: var(--menu-w);
+  --container-help: var(--help-w);
   --container-confirm: var(--confirm-w);
   --container-sel: var(--sel-w);
   --container-page: var(--page-col);

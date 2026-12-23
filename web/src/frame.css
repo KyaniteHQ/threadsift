@@ -1,0 +1,373 @@
+.frame {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100%;
+}
+.frame > * {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+.frame > .masthead {
+  grid-row: 1;
+}
+.frame > .mh-tabs {
+  grid-row: 3;
+}
+.frame::after {
+  content: "";
+  grid-column: 2;
+  grid-row: 1 / -1;
+  align-self: start;
+  width: fit-content;
+  height: 0;
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+
+.masthead,
+.mh-tabs {
+  --mh-bg: var(--bg);
+  --mh-ink: var(--text);
+  --mh-current: var(--mh-ink);
+  --mh-notice: var(--notice);
+  position: relative;
+  z-index: var(--z-mast);
+  min-width: 0;
+  background: var(--mh-bg);
+  color: var(--mh-ink);
+  font-size: var(--t-body-base);
+  white-space: nowrap;
+}
+.masthead {
+  display: grid;
+  grid-template-columns: subgrid;
+}
+.masthead[data-covered] {
+  visibility: hidden;
+}
+.mh-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s6);
+  min-width: 0;
+  min-height: var(--mast-h);
+  padding-inline: var(--edge);
+}
+.masthead .wordmark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: var(--target);
+  margin: 0;
+  color: inherit;
+  text-decoration: none;
+}
+.mh-nav ul,
+.mh-tabs ul {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mh-nav ul {
+  gap: var(--s5);
+}
+.mh-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: var(--target);
+  min-block-size: var(--target);
+  color: inherit;
+  text-decoration: none;
+  text-underline-offset: 0.22em;
+}
+.mh-link[aria-current] {
+  color: var(--mh-current);
+  text-decoration: underline var(--current-w);
+  text-underline-offset: 0.42em;
+}
+.masthead :is(a, button):focus-visible,
+.mh-tabs a:focus-visible {
+  outline-color: var(--mh-current);
+}
+.mh-end {
+  display: flex;
+  position: relative;
+  align-items: center;
+  gap: var(--s3);
+  margin-inline-start: auto;
+}
+.mh-end .pop-anchor {
+  position: static;
+}
+.mh-end :is(.look-btn, .mh-menu) {
+  min-width: var(--target);
+  min-height: var(--target);
+  padding: 0;
+  border-color: transparent;
+  --button-rest: transparent;
+  --button-over: color-mix(in srgb, var(--mh-ink) 9%, transparent);
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+}
+.mh-end .look-btn {
+  width: var(--target);
+}
+.mh-end .look-mark {
+  font-family: inherit;
+  font-size: 1em;
+  font-weight: inherit;
+  letter-spacing: 0;
+}
+.mh-notice {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 28px;
+  padding-inline: var(--s2);
+  background: var(--notice-bg);
+  color: var(--mh-notice);
+  font-weight: var(--w-ctl);
+  text-decoration: none;
+  text-underline-offset: 0.22em;
+}
+.mh-notice::after {
+  content: "";
+  position: absolute;
+  inset: calc(var(--s2) * -1) 0;
+}
+@media (hover: hover) {
+  .mh-link:not([aria-current]):hover,
+  .mh-notice:hover {
+    text-decoration: underline 1px;
+  }
+}
+.mh-menu {
+  position: relative;
+}
+.mh-lines,
+.mh-dot {
+  display: none;
+}
+.mh-dot {
+  position: absolute;
+  inset-block-start: 9px;
+  inset-inline-end: 7px;
+  width: var(--s2);
+  height: var(--s2);
+  border-radius: 50%;
+  background: var(--mh-notice);
+}
+.mh-row[data-compact] {
+  justify-content: space-between;
+}
+.mh-row[data-compact] :is(.mh-nav, .mh-notice, .mh-word) {
+  display: none;
+}
+.mh-row[data-compact] :is(.mh-lines, .mh-dot) {
+  display: block;
+}
+.app[data-bp~="narrow"] .mh-row {
+  padding-inline-end: var(--s2);
+}
+.mh-tabs {
+  padding-block-end: env(safe-area-inset-bottom);
+  box-shadow: 0 calc(var(--hw) * -1) 0 var(--line);
+}
+.mh-tabs li {
+  display: flex;
+  flex: 1;
+}
+.mh-tabs .mh-link {
+  flex: 1;
+  min-block-size: var(--tabs-h);
+  outline-offset: -3px;
+}
+
+[data-style="marker"] .mh-link[aria-current] {
+  background: var(--stroke) 50% 78% / auto 0.42em no-repeat;
+  background-size: 100% 0.42em;
+  text-decoration: none;
+}
+[data-style="marker"] .mh-tabs .mh-link[aria-current] {
+  background-position: 50% 68%;
+  background-size: 5.5em 0.42em;
+}
+[data-style="marker"] .mh-dot {
+  background: var(--text);
+}
+
+[data-style="ink"] :is(.masthead, .mh-tabs) {
+  font-size: 1.25rem;
+}
+[data-style="ink"] .masthead {
+  border-block-end: var(--hw) solid var(--line);
+}
+[data-style="ink"] .mh-row:not([data-compact]) {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+}
+[data-style="ink"] .mh-row:not([data-compact]) > * {
+  grid-row: 1;
+}
+[data-style="ink"] .mh-row:not([data-compact]) > .wordmark {
+  grid-column: 2;
+}
+[data-style="ink"] .mh-row:not([data-compact]) > .mh-nav {
+  grid-column: 1;
+}
+[data-style="ink"] .mh-row:not([data-compact]) > .mh-end {
+  grid-column: 3;
+}
+[data-style="ink"] .mh-row[data-compact] .wordmark {
+  font-size: 2.125rem;
+}
+
+[data-style="field"] .masthead {
+  --mh-bg: var(--band);
+  --mh-ink: var(--on-band);
+  --mh-current: var(--band-acc);
+  --mh-notice: var(--band-acc);
+}
+
+.app[data-style="gallery"][data-bp~="narrow"] .masthead {
+  --mh-bg: var(--band);
+  --mh-ink: var(--on-band);
+  --mh-notice: var(--on-band);
+}
+
+.pg {
+  --frame-pad: var(--edge);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+.pg-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  padding: 28px var(--edge) 22px;
+}
+.pg-name {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+}
+.pg-title {
+  min-width: 0;
+  min-block-size: 1lh;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--f-display);
+  font-size: var(--t-page);
+  font-weight: var(--dw);
+  letter-spacing: var(--display-tracking);
+  word-spacing: var(--display-word-spacing);
+  line-height: 1.1;
+}
+.pg-title:focus:not(:focus-visible) {
+  outline: none;
+}
+.pg-col {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s6);
+  width: 100%;
+  padding: 0 var(--edge) calc(var(--s6) * 2);
+  font-size: var(--t-body);
+}
+.app[data-bp~="narrow"] .pg-head {
+  padding-block: 18px 14px;
+}
+.app[data-bp~="narrow"] .pg-col {
+  padding-block-end: var(--s6);
+}
+.pg[data-column="settings"] .pg-col {
+  max-width: calc(var(--page-settings) + var(--edge) * 2);
+}
+.pg :is(p, li, legend, label) {
+  text-wrap: pretty;
+}
+.pg :is(h1, h2, h3) {
+  text-wrap: balance;
+}
+.pg[data-column="page"] {
+  --ctl-h: var(--target);
+  --field-h: 46px;
+}
+
+.app[data-style="ink"]:not([data-bp~="narrow"]) .pg[data-column="page"] .pg-name {
+  justify-content: center;
+}
+
+.app[data-style="gallery"][data-bp~="narrow"] .pg:not([data-column="notice"]) > .pg-head {
+  margin-block-end: var(--s4);
+  padding-block: var(--s2) 20px;
+  background: var(--band);
+  color: var(--on-band);
+}
+
+.app[data-style="gallery"]:not([data-bp~="narrow"])
+  .frame:has(> .pg:not([data-column="settings"])) {
+  --wall: clamp(230px, 24vw, 400px);
+  --wall-pad: clamp(28px, 3.6vw, 60px);
+
+  &:has(.pg-head[data-topic]) {
+    --wall: min(44vw, 760px);
+  }
+  > .masthead {
+    grid-column: 1;
+    margin-inline-start: var(--wall);
+  }
+  > .masthead .mh-row {
+    padding-inline: var(--wall-pad);
+  }
+  > .masthead .wordmark {
+    position: absolute;
+    inset-block-start: 18px;
+    inset-inline-start: calc(var(--wall-pad) - var(--wall));
+    color: var(--on-band);
+  }
+  > .masthead .wordmark:focus-visible {
+    outline-color: var(--on-band);
+  }
+  > .pg[data-column="page"] {
+    grid-row: 1 / -1;
+    display: grid;
+    grid-template-columns: var(--wall) minmax(0, 1fr);
+    scroll-padding-block-start: var(--mast-h);
+  }
+  > .pg[data-column="page"] > .pg-head {
+    position: sticky;
+    inset-block-start: 0;
+    align-self: start;
+    height: var(--vh);
+    padding: max(92px, 14vh) var(--wall-pad) var(--s6);
+    overflow-y: auto;
+    scrollbar-width: none;
+    background: var(--band);
+    color: var(--on-band);
+  }
+  > .pg[data-column="page"] > .pg-col {
+    padding: calc(var(--mast-h) + 14px) var(--wall-pad) calc(var(--s6) * 2);
+  }
+  &:has(> .pg[data-column="notice"]) {
+    background: linear-gradient(var(--band) 0 0) 0 0 / var(--wall) 100% no-repeat;
+  }
+  > .pg[data-column="notice"] {
+    --edge: var(--wall-pad);
+    margin-inline-start: var(--wall);
+  }
+}
+.app[data-style="gallery"][data-bp~="medium"]:not([data-bp~="narrow"])
+  .frame:has(> .pg:not([data-column="settings"])) {
+  --wall: 38vw;
+  --wall-pad: 26px;
+}

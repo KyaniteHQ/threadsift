@@ -24,7 +24,7 @@ function ResetReveal({
       value={ownerKey}
       title={OWNER_KEY.changed}
       heading="h1"
-      className="auth-title"
+      className="door-title"
       label={RESET.done}
       done={done}
       patient={patient}

@@ -1,0 +1,59 @@
+.btn-quiet,
+:where(.door, .pg:not([data-column="settings"])) :is(.reveal-row > .btn, .cmd-copy) {
+  min-width: var(--target);
+  min-height: var(--target);
+  padding-inline: 0;
+  border-color: transparent;
+  --button-rest: transparent;
+  --button-over: transparent;
+  font-weight: var(--w-ctl);
+  text-decoration: underline 1px;
+  text-underline-offset: 0.28em;
+
+  &:hover:where(:not(:disabled, [aria-disabled="true"])) {
+    text-decoration-thickness: 2px;
+  }
+}
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3) 22px;
+}
+
+:where(.door, .pg:not([data-column="settings"])) {
+  --ctl-h: var(--target);
+  --field-h: 46px;
+
+  .btn {
+    border-width: var(--ctl-hw);
+    font-size: inherit;
+    font-weight: var(--w-ctl);
+  }
+  .btn:where(:not(.btn-quiet, .btn-icon)) {
+    padding-inline: 20px;
+  }
+  :is(.label, .fld-help, .fld-err) {
+    font-size: inherit;
+  }
+  :is(.field, .field-area) {
+    padding-inline: var(--field-pad);
+    border: solid var(--ctl-line);
+    border-width: var(--field-edge);
+    border-radius: var(--field-r);
+    background: transparent;
+  }
+  .cmd {
+    border: 0;
+  }
+}
+[data-style="reading-room"]
+  :where(.door, .pg:not([data-column="settings"]))
+  .btn:where(:not(.btn-acc, [aria-disabled="true"])) {
+  border-color: transparent;
+}
+:is([data-style="desk"], [data-style="gallery"])
+  :where(.door, .pg:not([data-column="settings"]))
+  .field:has(input:focus-visible) {
+  box-shadow: 0 var(--hw) 0 var(--acc-ink);
+}

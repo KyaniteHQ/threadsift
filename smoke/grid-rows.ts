@@ -103,7 +103,9 @@ async function measureGrid(page: Page, seeded: Awaited<ReturnType<typeof seedGri
   const loads: Array<CardSettings & { pictures: Array<string> }> = [];
   const record = (request: Request) => {
     const { pathname } = new URL(request.url());
-    if (request.resourceType() === "image" || pathname.startsWith(FILE_ROUTE)) {
+    const drawn = request.resourceType() === "image" && !pathname.startsWith("/assets/");
+
+    if (drawn || pathname.startsWith(FILE_ROUTE)) {
       loads.at(-1)?.pictures.push(pathname);
     }
   };

@@ -19,7 +19,7 @@ type SetupStep =
 function UnavailableBlock({ reason }: Readonly<{ reason: SetupCodeProblem }>) {
   return (
     <AssertiveNote as="div" className="stack">
-      <h1 className="auth-title">{reason === "missing" ? SETUP.missingTitle : SETUP.shortTitle}</h1>
+      <h1 className="door-title">{reason === "missing" ? SETUP.missingTitle : SETUP.shortTitle}</h1>
       <p>{reason === "missing" ? SETUP.missingHelp : SETUP.shortHelp}</p>
     </AssertiveNote>
   );
@@ -64,7 +64,7 @@ export function SetupScreen({ problem, refresh, signedIn }: SetupScreenProps) {
         <OwnerKeyReveal
           value={step.value}
           heading="h1"
-          className="auth-title"
+          className="door-title"
           title={SETUP.keyTitle}
           label={SETUP.continue}
           done={showStart}

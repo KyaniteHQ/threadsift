@@ -175,6 +175,8 @@ export const changeLayout: Steps = (page, tools) =>
 export const changeLook =
   (opener: ".mh-row" | ".rd-bar"): Steps =>
   (page, tools) => {
+    if (tools.phone && opener === ".mh-row") return Promise.resolve();
+
     const panel = page.getByRole("dialog", { name: "Look settings" });
     const pick = (group: string, name: string): Press => [
       `${group} ${name}`,

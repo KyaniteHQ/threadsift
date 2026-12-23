@@ -85,6 +85,8 @@ function styleChoices(item: ItemPath): Array<Screen> {
     STYLE.options.map((option, index) => {
       const next = STYLE.options[index + 1] ?? STYLE.options[0];
       const pick: Steps = async (page, tools) => {
+        if (tools.phone && !reader) return;
+
         await button(page.locator(reader ? ".rd-bar" : ".mh-row"), "Look settings").click();
         await tools.settle();
         const panel = page.getByRole("dialog", { name: "Look settings" });

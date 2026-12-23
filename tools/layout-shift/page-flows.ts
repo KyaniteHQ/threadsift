@@ -1,9 +1,10 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { menuEntry } from "../../smoke/screen-checks.ts";
+import { mainPages, menuEntry, openOwnerMenu } from "../../smoke/screen-checks.ts";
 import { LOGIN, OWNER_KEY, SETTINGS, SETUP } from "../../web/src/access-text.ts";
 import { BOT_SETUP_TEXT } from "../../web/src/bot-setup-text.ts";
 import { GROK_BOT_TEXT } from "../../web/src/grok-bot-text.ts";
+import { MENU_PAGES } from "../../web/src/pages.ts";
 import { EXPAND_READER } from "../../web/src/reader-text.ts";
 import { modelRetryPresses } from "./model-flows.ts";
 import { button, choose, fill, inTurn, select, wait } from "./presses.ts";
@@ -224,11 +225,11 @@ export const pageToPage: Steps = (page, tools) => {
   const go = (name: string): Press => [
     `go to ${name}`,
     async () => {
-      if (tools.phone) {
-        await button(page, "Menu").click();
+      if (MENU_PAGES.some(({ label }) => label === name)) {
+        await openOwnerMenu(page);
         await menuEntry(page, name).click();
       } else {
-        await page.getByRole("banner").getByRole("link", { name, exact: true }).click();
+        await mainPages(page).getByRole("link", { name, exact: true }).click();
       }
     },
   ];
@@ -236,7 +237,7 @@ export const pageToPage: Steps = (page, tools) => {
 
   return inTurn(page, tools, [
     ...["Index", "Highlights", "Proposals", "Log", "Library", "Index"].map((name) => go(name)),
-    ["open the Instance menu", () => button(page, tools.phone ? "Menu" : "Instance").click()],
+    ["open the Menu", () => openOwnerMenu(page)],
     ["close it with Escape", () => page.keyboard.press("Escape")],
     [
       "open a Topic page from the Index",

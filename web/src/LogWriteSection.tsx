@@ -4,7 +4,7 @@ import { Command } from "./Command.tsx";
 import { CountdownLine } from "./Countdown.tsx";
 import { logStatusText } from "./reset-messages.ts";
 import type { LogStatus } from "./reset-messages.ts";
-import { StampedText } from "./ResetParts.tsx";
+import { ResetBack, StampedText } from "./ResetParts.tsx";
 import { SwapButton } from "./SwapButton.tsx";
 import { useCountdown } from "./use-countdown.ts";
 import type { Countdown } from "./use-countdown.ts";
@@ -39,15 +39,18 @@ export function LogWriteSection({ write, timeId }: Readonly<{ write: LogWrite; t
 
   return (
     <>
-      <p>{RESET.introLog}</p>
-      <SwapButton
-        type="button"
-        secondary
-        label={RESET.writeLog}
-        busyLabel={RESET.writingLog}
-        busy={writing}
-        onClick={write.write}
-      />
+      {status === null ? <p>{RESET.introLog}</p> : null}
+      <div className="acts">
+        <SwapButton
+          type="button"
+          secondary={status !== null}
+          label={RESET.writeLog}
+          busyLabel={RESET.writingLog}
+          busy={writing}
+          onClick={write.write}
+        />
+        {status === null ? <ResetBack /> : null}
+      </div>
       <AssertiveNote className={failed ? "fld-err" : "vh"}>
         {failed ? RESET.writeFailed : null}
       </AssertiveNote>

@@ -1,6 +1,6 @@
-import { EmptyState } from "./EmptyState.tsx";
 import { KnownDisagreements } from "./KnownDisagreements.tsx";
 import { Skeleton } from "./ListBody.tsx";
+import { MissingPage } from "./MissingPage.tsx";
 import { PageFrame } from "./PageFrame.tsx";
 import { RetryNotice } from "./RetryRegions.tsx";
 import type { Route } from "./routing.ts";
@@ -21,7 +21,7 @@ function Body({
   write,
   writeRefused,
 }: Readonly<{
-  state: TopicState;
+  state: Exclude<TopicState, { status: "missing" }>;
   loadMore: () => boolean;
   write: () => void;
   writeRefused: boolean;
@@ -31,14 +31,6 @@ function Body({
       return <Loading />;
     case "failed":
       return null;
-    case "missing":
-      return (
-        <EmptyState
-          heading={TOPIC_PAGE.notFoundHeading}
-          line={TOPIC_PAGE.notFoundLine}
-          link="index"
-        />
-      );
     case "ready":
       return (
         <>
@@ -64,10 +56,25 @@ export function TopicPage({ topicKey, route }: Readonly<{ topicKey: string; rout
   const { state, retry, loadMore, writeOverview, writeRefused } = useTopicPage(topicKey, route);
   const name = state.status === "ready" ? state.topic.name : "";
 
+  const title = <title>{titleOf("topic", name)}</title>;
+
+  if (state.status === "missing") {
+    return (
+      <>
+        {title}
+        <MissingPage />
+      </>
+    );
+  }
+
   return (
     <>
-      <title>{titleOf("topic", name)}</title>
-      <PageFrame title={name} ready={state.status !== "loading"} backToIndex>
+      {title}
+      <PageFrame
+        title={name}
+        ready={state.status !== "loading"}
+        topicKey={state.status === "ready" ? state.topic.key : undefined}
+      >
         <main className="pg-col rl-col" aria-busy={state.status === "loading"}>
           <RetryNotice
             failed={state.status === "failed"}

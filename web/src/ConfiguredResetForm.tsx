@@ -23,7 +23,7 @@ export function ConfiguredResetForm({
       )}
       <button
         type="button"
-        className="btn btn-plain btn-flush"
+        className="btn btn-quiet"
         disabled={attempt.kind !== "idle"}
         onClick={reset.toggleOwn}
       >

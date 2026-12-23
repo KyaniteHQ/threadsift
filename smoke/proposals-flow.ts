@@ -3,10 +3,10 @@ import type { Page } from "@playwright/test";
 
 import { PROPOSALS_PAGE, proposalsEmptyLine } from "../web/src/proposals-text.ts";
 import { AI_SETTINGS_LINK } from "../web/src/text.ts";
-import { atPhoneWidth, expectNoSidewaysScroll, openFromMasthead } from "./screen-checks.ts";
+import { atPhoneWidth, expectNoSidewaysScroll, openFromMenu } from "./screen-checks.ts";
 
 export async function proposalsFlow(page: Page): Promise<void> {
-  await openFromMasthead(page, PROPOSALS_PAGE.masthead);
+  await openFromMenu(page, PROPOSALS_PAGE.masthead);
   await expect(page).toHaveURL(/\/proposals$/u);
   await expect(page).toHaveTitle("Proposals, Threadsift");
   await expect(

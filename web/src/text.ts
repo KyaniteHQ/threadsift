@@ -82,6 +82,13 @@ export const TOKEN_REFUSED = {
 export const DISMISS_LABEL = "Dismiss";
 export const RETRY_LABEL = "Try again";
 
+export const NO_PAGE = {
+  unreachable: "Can’t reach Threadsift",
+  notLoaded: "Couldn’t load this page",
+  missing: "This page does not exist",
+  toLibrary: "Go to the library",
+} as const;
+
 export const CARD_TITLES = {
   reading: "Reading the link…",
   digesting: "Making the digest…",
@@ -163,13 +170,12 @@ export const LIBRARY_LINK = "Library";
 export const PAGES_NAV_LABEL = "Main pages";
 export const MENU_LABEL = "Menu";
 export const WORDMARK_LINK_LABEL = "Threadsift, Library";
-export const INSTANCE_LABEL = "Instance";
 export const BOT_SETUP_NAME = "Bot setup";
 
-const SIGNED_IN_LINE = "Signed in to {host}";
+const HELP_NAME = "About {name}";
 
-export function signedInLine(host: string): string {
-  return filled(SIGNED_IN_LINE, { host });
+export function helpName(name: string): string {
+  return filled(HELP_NAME, { name });
 }
 
 export const CLOSE_LABEL = "Close";

@@ -12,7 +12,7 @@ import {
   atPhoneWidth,
   expectNoSidewaysScroll,
   expectTarget,
-  openFromMasthead,
+  openFromMenu,
 } from "./screen-checks.ts";
 
 const LINES_PER_FILLER = 2;
@@ -63,7 +63,7 @@ async function expectCells(
 }
 
 async function openLogFromMasthead(page: Page): Promise<void> {
-  await openFromMasthead(page, LOG_PAGE.masthead);
+  await openFromMenu(page, LOG_PAGE.masthead);
   await expect(page).toHaveURL(/\/log$/u);
   await expect(page).toHaveTitle("Log, Threadsift");
 }

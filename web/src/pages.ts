@@ -21,18 +21,18 @@ import { PROPOSALS_PAGE } from "./proposals-text.ts";
 import { BOT_SETUP_NAME, LIBRARY_LINK } from "./text.ts";
 import { TODAY_PAGE } from "./today-text.ts";
 
-export type NavPage = "library" | "today" | "index" | "highlights" | "proposals" | "log";
+export type NavPage = "library" | "index" | "highlights";
 
 interface PageFields {
   readonly title: string;
   readonly owner: boolean;
-  readonly label: string | null;
   readonly place: NavPage | null;
   readonly load: (() => Promise<object>) | null;
 }
 
 interface FixedPage extends PageFields {
   readonly path: PagePath;
+  readonly label: string;
 }
 
 interface KeyedPage extends PageFields {
@@ -53,7 +53,7 @@ export const PAGE = {
     title: "Today",
     owner: true,
     label: TODAY_PAGE.masthead,
-    place: "today",
+    place: null,
     load: once(() => import("./TodayPage.tsx").then((m) => m.TodayPage)),
   },
   index: {
@@ -77,7 +77,7 @@ export const PAGE = {
     title: "Proposals",
     owner: false,
     label: PROPOSALS_PAGE.masthead,
-    place: "proposals",
+    place: null,
     load: once(() => import("./ProposalsPage.tsx").then((m) => m.ProposalsPage)),
   },
   log: {
@@ -85,22 +85,14 @@ export const PAGE = {
     title: "Log",
     owner: false,
     label: LOG_PAGE.masthead,
-    place: "log",
-    load: once(() => import("./LogPage.tsx").then((m) => m.LogPage)),
-  },
-  settings: {
-    path: SETTINGS_PATH,
-    title: "Settings",
-    owner: true,
-    label: null,
     place: null,
-    load: once(() => import("./SettingsPage.tsx").then((m) => m.SettingsPage)),
+    load: once(() => import("./LogPage.tsx").then((m) => m.LogPage)),
   },
   import: {
     path: IMPORT_PATH,
     title: "Import",
     owner: true,
-    label: null,
+    label: "Import",
     place: null,
     load: once(() => import("./ImportPage.tsx").then((m) => m.ImportPage)),
   },
@@ -108,15 +100,22 @@ export const PAGE = {
     path: BOT_SETUP_PATH,
     title: BOT_SETUP_NAME,
     owner: true,
-    label: null,
+    label: BOT_SETUP_NAME,
     place: null,
     load: once(() => import("./BotSetupPage.tsx").then((m) => m.BotSetupPage)),
+  },
+  settings: {
+    path: SETTINGS_PATH,
+    title: "Settings",
+    owner: true,
+    label: "Settings",
+    place: null,
+    load: once(() => import("./SettingsPage.tsx").then((m) => m.SettingsPage)),
   },
   topic: {
     keyOf: topicKeyOf,
     title: "Topic",
     owner: false,
-    label: null,
     place: "index",
     load: once(() => import("./TopicPage.tsx").then((m) => m.TopicPage)),
   },
@@ -160,8 +159,15 @@ export function isOwnerOnlyPath(path: string): boolean {
   return PAGE[pageAt(path).name].owner;
 }
 
-export const NAV = FIXED.flatMap((name) => {
-  const { path, label, place, owner } = PAGE[name];
+export interface NamedPage {
+  readonly path: PagePath;
+  readonly label: string;
+  readonly place: NavPage | null;
+  readonly owner: boolean;
+}
 
-  return label === null || place === null ? [] : [{ place, path, label, owner }];
-});
+const NAMED: ReadonlyArray<NamedPage> = FIXED.map((name) => PAGE[name]);
+
+export const MAIN_PAGES = NAMED.filter(({ place }) => place !== null);
+
+export const MENU_PAGES = NAMED.filter(({ place }) => place === null);

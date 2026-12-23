@@ -2,7 +2,6 @@ import { filled } from "./filled.ts";
 import { plural } from "./plural.ts";
 
 export const TOPIC_PAGE = {
-  backToIndex: "Back to Index",
   overviewHeading: "Overview",
   overviewPending: "Writing overview…",
   overviewFailed: "Couldn’t write the overview.",
@@ -16,8 +15,6 @@ export const TOPIC_PAGE = {
   notInOverview: "Not in overview yet",
   loading: "Loading topic…",
   loadFailed: "Couldn’t load this topic.",
-  notFoundHeading: "Topic not found",
-  notFoundLine: "This address doesn’t match a topic in the library.",
   emptyHeading: "No items in this topic",
   emptyLine: "An item appears here when its digest puts it in this topic.",
   loadMoreFailed: "Couldn’t load more items.",

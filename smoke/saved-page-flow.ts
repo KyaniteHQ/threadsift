@@ -18,7 +18,10 @@ const NO_MATCH = "no item holds this text";
 
 const NOTE_WORD = "quillwort";
 
-async function noteLeavesSearch(page: Page, title: Locator): Promise<void> {
+const rowOf = (page: Page, title: string) =>
+  page.locator("article.it").filter({ hasText: title }).getByRole("link").first();
+
+async function noteLeavesSearch(page: Page, row: Locator): Promise<void> {
   const note = page.getByRole("textbox", { name: NOTE_TITLE, exact: true });
   const rows = page.locator("article.it");
   const saved = async (text: string): Promise<void> => {
@@ -38,15 +41,15 @@ async function noteLeavesSearch(page: Page, title: Locator): Promise<void> {
   await page.getByLabel(SEARCH_LABEL, { exact: true }).fill(NOTE_WORD);
   await searched;
   await expect(rows).toHaveCount(1);
-  await expect(title).toBeVisible();
+  await row.click();
   await saved("Read the page first.");
   await expect(rows).toHaveCount(0);
   await page.getByRole("button", { name: CLEAR_SEARCH, exact: true }).click();
-  await expect(title).toBeVisible();
+  await row.click();
   await saved(`Read the ${NOTE_WORD} first.`);
   await searchedWhileSaving(page, note, rows);
   await page.getByRole("button", { name: CLEAR_SEARCH, exact: true }).click();
-  await expect(title).toBeVisible();
+  await expect(row).toBeVisible();
 }
 
 const noteWrites = (url: URL) => url.pathname.endsWith("/note");
@@ -93,12 +96,7 @@ export async function readSavedPage(page: Page, saved: Readonly<SavedPage>): Pro
     page: { markdown: saved.text, title: saved.title, author: "Ada Example" },
   });
   await page.reload();
-  await page
-    .locator("article.it")
-    .filter({ hasText: saved.title })
-    .getByRole("link")
-    .first()
-    .click();
+  await rowOf(page, saved.title).click();
   await expect(page.locator(".reader")).toContainText(saved.sentence);
 }
 
@@ -114,16 +112,17 @@ export async function noReaderWithoutMatches(page: Page, open: Readonly<SavedPag
   await expect(clear).toBeVisible();
   await expect(reader).toHaveCount(0);
   await expect(page.locator(".reader-ph")).toBeVisible();
-  await expect(page).toHaveURL(address);
+  await expect(page).toHaveURL((url) => url.searchParams.get("q") === NO_MATCH);
 
   await pasteLink(page, open.link);
   await expect(title).toBeVisible();
   await expect(clear).toBeVisible();
 
   await clear.click();
-  await expect(title).toBeVisible();
+  await rowOf(page, open.title).click();
   await expect(page).toHaveURL(address);
-  await noteLeavesSearch(page, title);
+  await expect(title).toBeVisible();
+  await noteLeavesSearch(page, rowOf(page, open.title));
 
   await atPhoneWidth(page, async () => {
     const pending = heldGet();

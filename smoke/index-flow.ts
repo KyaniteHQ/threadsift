@@ -1,13 +1,13 @@
 import { expect } from "@playwright/test";
 import type { Browser, Page } from "@playwright/test";
 
-import { IMPORT } from "../web/src/import-text.ts";
 import { INDEX_PAGE } from "../web/src/index-text.ts";
 import { FILTERS_BUTTON, FILTER_GROUPS } from "../web/src/text.ts";
+import { NO_PAGE } from "../web/src/text.ts";
 import { TOPIC_PAGE, itemsLabel, topicLinkLabel } from "../web/src/topic-text.ts";
 import { visitSignedOut } from "./document-checks.ts";
 import { savedTopicItem } from "./saved-item.ts";
-import { atPhoneWidth, expectTarget, menuEntry, openPhoneMenu } from "./screen-checks.ts";
+import { atPhoneWidth, expectTarget, mainPages } from "./screen-checks.ts";
 
 export interface TopicCase {
   readonly link: string;
@@ -29,12 +29,7 @@ export async function openIndex(
   });
   await atPhoneWidth(page, async () => {
     await page.goto("/");
-    await openPhoneMenu(page);
-    await Promise.all(
-      [IMPORT.settingsLink, INDEX_PAGE.masthead].map((name) => expectTarget(menuEntry(page, name))),
-    );
-
-    await menuEntry(page, INDEX_PAGE.masthead).click();
+    await mainPages(page).getByRole("link", { name: INDEX_PAGE.masthead, exact: true }).click();
     await expect(page).toHaveURL(/\/topics$/u);
     await expect(page).toHaveTitle("Index, Threadsift");
 
@@ -55,10 +50,10 @@ export async function openIndex(
 
     await page.goto("/topics/no-such-topic");
     await expect(
-      page.getByRole("heading", { name: TOPIC_PAGE.notFoundHeading, exact: true }),
+      page.getByRole("heading", { level: 1, name: NO_PAGE.missing, exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole("main").getByRole("link", { name: INDEX_PAGE.masthead, exact: true }),
+      page.getByRole("main").getByRole("link", { name: NO_PAGE.toLibrary, exact: true }),
     ).toBeVisible();
 
     await visitSignedOut(browser, "/topics");
