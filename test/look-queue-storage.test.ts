@@ -4,6 +4,7 @@ import { after, before, describe, it } from "node:test";
 import { DATABASE_WRITE_DEADLINE_MS } from "../web/src/write-deadlines.ts";
 import { controlDeadlines, installBrowser, settled, startWorld } from "./look-queue-browser.ts";
 import { close, opened, picks, queueOf, shown, valuesSent } from "./look-queue-tabs.ts";
+import { entriesFor } from "./look-queue-world.ts";
 
 describe("a Look choice that storage refuses", () => {
   let restoreBrowser: () => void;
@@ -103,28 +104,57 @@ describe("a Look choice that storage refuses", () => {
     assert.equal(world.rows.get("style"), "ink");
   });
 
-  it("that storage refused is said to be not saved when the lock does not come within the write deadline", async () => {
-    const world = startWorld(17);
-    const deadlines = controlDeadlines();
-    const held = Promise.withResolvers<void>();
-    try {
-      const tab = await opened(world);
-      const holder = navigator.locks.request("threadsift.look", {}, () => held.promise);
-      world.storage = "full";
-      await picks(world, tab, { theme: "dark" });
-      deadlines.advance(DATABASE_WRITE_DEADLINE_MS - 1);
-      await settled();
-      assert.deepEqual(queueOf(tab).unsaved(), []);
-      deadlines.advance(1);
-      await settled();
-      assert.deepEqual(queueOf(tab).unsaved(), ["theme"]);
-      held.resolve();
-      await holder;
-      await settled();
-      assert.deepEqual(world.commits, []);
-    } finally {
-      held.resolve();
-      deadlines.restore();
-    }
+  it("replaces an older one that storage refuses to remove, and neither is sent until the older one is gone", async () => {
+    const world = startWorld(18);
+    let tab = await opened(world);
+    world.online = false;
+    await picks(world, tab, { theme: "dark" });
+    world.stuck.add(entriesFor("theme")[0] ?? "");
+    world.online = true;
+    await picks(world, tab, { theme: "sepia" });
+    assert.deepEqual(queueOf(tab).unsaved(), ["theme"]);
+    close(world, tab);
+    tab = await opened(world);
+    assert.equal(shown(tab).theme, "sepia");
+    assert.deepEqual(queueOf(tab).unsaved(), ["theme"]);
+    assert.deepEqual(world.commits, []);
+    world.stuck.clear();
+    await picks(world, tab, { width: "wide" });
+    assert.deepEqual(valuesSent(world, "theme"), ["sepia"]);
+    assert.deepEqual(queueOf(tab).unsaved(), []);
+    assert.deepEqual(entriesFor("theme"), []);
   });
+
+  for (const storage of ["works", "full"] as const) {
+    it(`is said to be not saved when the lock does not come within the write deadline and the storage ${storage === "full" ? "is full" : "works"}`, async () => {
+      const world = startWorld(17);
+      const deadlines = controlDeadlines();
+      const held = Promise.withResolvers<void>();
+      try {
+        const tab = await opened(world);
+        const holder = navigator.locks.request("threadsift.look", {}, () => held.promise);
+        world.storage = storage;
+        await picks(world, tab, { theme: "dark" });
+        deadlines.advance(DATABASE_WRITE_DEADLINE_MS - 1);
+        await settled();
+        assert.deepEqual(queueOf(tab).unsaved(), []);
+        deadlines.advance(1);
+        await settled();
+        assert.deepEqual(queueOf(tab).unsaved(), ["theme"]);
+        held.resolve();
+        await holder;
+        await settled();
+        assert.deepEqual(world.commits, []);
+
+        const waited = storage === "works";
+
+        await (waited ? opened(world) : picks(world, tab, { width: "wide" }));
+        assert.deepEqual(valuesSent(world, "theme"), waited ? ["dark"] : []);
+        assert.deepEqual(queueOf(tab).unsaved(), waited ? [] : ["theme"]);
+      } finally {
+        held.resolve();
+        deadlines.restore();
+      }
+    });
+  }
 });

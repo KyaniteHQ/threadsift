@@ -17,7 +17,7 @@ import {
   queueOf,
   shown,
 } from "./look-queue-tabs.ts";
-import { turns } from "./look-queue-world.ts";
+import { entriesFor, turns } from "./look-queue-world.ts";
 import type { Tab, World } from "./look-queue-world.ts";
 
 const VALUES = {
@@ -35,10 +35,13 @@ function change(world: World, roll: number): void {
   else if (roll < 0.34) world.online = !world.online;
   else if (roll < 0.39) world.losesAnswers = world.losesAnswers === 0 ? 0.4 : 0;
   else if (roll < 0.44) world.storage = world.storage === "works" ? "full" : "works";
-  else if (world.fails.size > 0) world.fails.clear();
+  else if (roll < 0.46) {
+    if (world.stuck.size > 0) world.stuck.clear();
+    else for (const entry of entriesFor(world.anyOf(KEYS))) world.stuck.add(entry);
+  } else if (world.fails.size > 0) world.fails.clear();
   else world.fails.add(world.anyOf(KEYS));
   world.trace.push(
-    `${world.server}, online ${String(world.online)}, ${world.storage}, loses ${String(world.losesAnswers)}, fails ${[...world.fails].join()}`,
+    `${world.server}, online ${String(world.online)}, ${world.storage}, loses ${String(world.losesAnswers)}, fails ${[...world.fails].join()}, stuck ${[...world.stuck].join()}`,
   );
 }
 
@@ -101,6 +104,7 @@ async function finish(world: World, locks: boolean): Promise<void> {
   await settled();
   Object.assign(world, { online: true, losesAnswers: 0, storage: "works" });
   world.fails.clear();
+  world.stuck.clear();
   await inTurn(
     world.tabs.filter(({ release }) => release === "current"),
     (tab) => picks(world, tab, { width: "wide" }),

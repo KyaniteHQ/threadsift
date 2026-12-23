@@ -46,6 +46,7 @@ const methods = {
   },
   removeItem(key: string): void {
     requireStorage();
+    if (world.stuck.has(key)) throw new Error("storage refuses to remove this entry");
     const before = world.store.get(key) ?? null;
     world.store.delete(key);
     announce(key, before, null);

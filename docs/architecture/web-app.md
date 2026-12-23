@@ -49,7 +49,8 @@ A choice waits in the browser until the Instance has it:
 - Each choice is its own `localStorage` entry, named by its setting and its time, and each is sent alone. A Style that an older Instance refuses therefore waits by itself, and the Theme chosen beside it is saved.
 - One tab sends at a time, under a Web Lock, and it sends only the newest choice of each setting. The tab asks for the lock when the owner chooses, so an older choice of one tab cannot land after a newer choice of another. A browser without Web Locks keeps this order inside each tab only.
 - An entry goes only after the Instance took it or a later choice replaced it. A lost answer, a refusal and a closed tab leave it for the next load.
-- A choice that the browser cannot store is sent once. When the Instance does not take it, the row says that it was not saved, because nothing is left to send it later.
+- A choice that the browser cannot store is sent once. When the Instance does not take it, the row says that it was not saved, because nothing is left to send it later. A stored choice whose turn does not come within the write deadline says the same until a later turn sends it.
+- A choice is not sent while the browser refuses to remove an older one of the same setting, because the older one would stay behind and could be sent after it.
 - What another tab or the owner changed while the first read was on its way wins over that read.
 - An entry of a release before the six Styles is deleted unsent. It holds every setting that waited, in one value, and the Instance would refuse it for its Font or its Accent.
 - A tab of such a release writes its own Style and Font into the shared copy of the look. This release keeps the Style on show when the copy holds one that it does not know.
