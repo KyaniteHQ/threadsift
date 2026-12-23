@@ -46,15 +46,6 @@ function setting<const Key extends LookKey>({
   };
 }
 
-export const LAYOUT = setting({
-  key: "layout",
-  onPage: true,
-  label: "Layout",
-  attribute: "data-layout",
-  look: false,
-  options: { list: { label: "List" }, grid: { label: "Grid" } },
-});
-
 export const SORT = setting({
   key: "sort",
   label: "Sort order",
@@ -123,7 +114,7 @@ export const LOOK_ROWS = [
   }),
 ] as const;
 
-export const SETTINGS = [LAYOUT, SORT, ...LOOK_ROWS] as const;
+export const SETTINGS = [SORT, ...LOOK_ROWS] as const;
 
 export type SettingKey = LookKey;
 

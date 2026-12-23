@@ -1,9 +1,9 @@
 /* The app's script only sets attributes on the app's root.
 
    The app's root carries every attribute, built from the settings table:
-   data-layout, data-sort, data-style, data-theme, data-size, data-width and
-   data-images; and one the app works out: data-bp (every width band the app
-   is under: "narrow medium" at 600px).
+   data-sort, data-style, data-theme, data-size, data-width and data-images;
+   and one the app works out: data-bp (every width band the app is under:
+   "narrow medium" at 600px).
 
    Per-element variables, set by a component on one element, never on the
    root: --d (a comment's depth, inline style on .cm), --tag-h (a tag's hue,
@@ -71,6 +71,7 @@
   --chip-edge: var(--ctl-line); --chip-hover: var(--surface-2); --chip-w: 500;
   --seg-bg: var(--surface); --seg-lift: var(--surface-2); --seg-pull: calc(var(--hw-plain) - var(--hw));
   --k: 0.75;
+  --thumb: 40px; --rail-w: clamp(264px, 12.5vw, 320px); --search-w: 720px; --paste-w: 420px;
 }
 
 :root, [data-theme] { color-scheme: light; }
@@ -127,11 +128,7 @@
 
 @property --rd-fit { syntax: '<length>'; inherits: true; initial-value: 0px; }
 
-:root, .app {
-  --thumb: 40px; --rail-w: clamp(264px, 12.5vw, 320px);
-  --search-w: 720px; --paste-w: 420px;
-  --frame-w: calc(1920px + var(--hw) + var(--frame-pad) * 2);
-}
+:root, .app { --frame-w: calc(1920px + var(--hw) + var(--frame-pad) * 2); }
 
 :root {
   --bp-phone: 480px; --bp-narrow: 760px; --bp-medium: 1080px;

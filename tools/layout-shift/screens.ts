@@ -98,7 +98,8 @@ function styleChoices(item: ItemPath): Array<Screen> {
   );
 }
 
-const storedCardImages = (): ReadonlyArray<Screen> => [
+const loads = (item: ItemPath): ReadonlyArray<Screen> => [
+  screen("signed-in", "/", "library"),
   {
     ...screen("signed-in", "/", "library, stored Card images differs from the Instance"),
     storageState: stateOf("signed-in", DEFAULTS, signedIn, choose(DEFAULTS, "images", "off")),
@@ -107,11 +108,6 @@ const storedCardImages = (): ReadonlyArray<Screen> => [
       await page.locator('.app[data-images="off"] .items article.it').first().waitFor();
     },
   },
-];
-
-const loads = (item: ItemPath): ReadonlyArray<Screen> => [
-  screen("signed-in", "/", "library"),
-  ...storedCardImages(),
   screen("signed-in", "/today", "Today page"),
   screen("signed-in", item("four-bay"), "Reader, Reddit thread"),
   screen("signed-in", item("ups"), "Reader, article with a picture"),

@@ -133,9 +133,8 @@ export async function checkLegacyLook(page: Page): Promise<void> {
         await expect(root).toHaveAttribute("data-images", "off");
         await expect(root).toHaveAttribute("data-size", "large");
         await expect(root).toHaveAttribute("data-sort", "saved-oldest");
-        await sequence(
-          ["font", "accent", "density", "hyphenation", "justify", "tags", "comments", "open-as"],
-          (gone) => expect(root).not.toHaveAttribute(`data-${gone}`),
+        expect(new Set(await root.evaluate((app) => Object.keys(app.dataset)))).toEqual(
+          new Set(["bp", "images", "size", "sort", "style", "theme", "width"]),
         );
         expect(await page.evaluate((entry) => localStorage.getItem(entry), PREVIOUS_ENTRY)).toBe(
           null,
