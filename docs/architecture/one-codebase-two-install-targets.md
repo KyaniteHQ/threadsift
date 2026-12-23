@@ -59,7 +59,7 @@ The image ships no AI CLI, for two reasons. Claude Code has no open licence (npm
 
 ### Keep-alive timeout
 
-The container advertises a keep-alive timeout of 65 seconds, because Node's 5-second default reset a save batch: in two CI traces the reset came 5.984 to 5.991 seconds after the document requests, and a local save that reached Node directly failed the same way. Playwright's request agent does not retire a socket from the advertised timeout, so the smoke run stays clear of this race while its sockets idle for less than 66 seconds. Sources: [Node's keep-alive default change](https://github.com/nodejs/node/commit/9f7526984084b7f6d694653eee047cd5b8836ae9) and [Playwright's request agent](https://github.com/microsoft/playwright/issues/42698).
+The container advertises a keep-alive timeout of 65 seconds, because Node's 5-second default reset a save batch: in two CI traces the reset came 5.984 to 5.991 seconds after the document requests, and a local save that reached Node directly failed the same way. Playwright's request agent does not retire a socket from the advertised timeout, so a smoke request that takes a socket idle for about 66 seconds can still meet the close. The cleanup after a smoke test runs in a request context of its own, because its deletes go out together and would take the idle sockets of the test. A batch in the middle of a test still shares those sockets. Sources: [Node's keep-alive default change](https://github.com/nodejs/node/commit/9f7526984084b7f6d694653eee047cd5b8836ae9) and [Playwright's request agent](https://github.com/microsoft/playwright/issues/42698).
 
 ### Unread request bodies
 
