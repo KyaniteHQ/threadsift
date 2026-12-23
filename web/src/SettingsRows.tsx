@@ -9,7 +9,7 @@ import type { Look } from "./use-root.ts";
 
 type Choose = (key: SettingKey, id: string) => void;
 
-type ChoiceProps = Readonly<{
+export type ChoiceProps = Readonly<{
   row: SettingRow;
   option: Option;
   name: string;
@@ -17,11 +17,11 @@ type ChoiceProps = Readonly<{
   choose: Choose;
 }>;
 
-function inputIdOf({ name, option }: ChoiceProps): string {
+export function inputIdOf({ name, option }: ChoiceProps): string {
   return `${name}-${option.id}`;
 }
 
-function TileInput(props: ChoiceProps) {
+export function TileInput(props: ChoiceProps) {
   const { row, option, name, checked, choose } = props;
 
   const pick = useCallback(() => {
@@ -43,17 +43,8 @@ function TileInput(props: ChoiceProps) {
   );
 }
 
-function StyleTile({
-  choice,
-  theme,
-  pictured,
-}: Readonly<{ choice: ChoiceProps; theme: string; pictured: boolean }>) {
+function StyleTile({ choice, theme }: Readonly<{ choice: ChoiceProps; theme: string }>) {
   const { option } = choice;
-  const mark = (
-    <span className="st-letter" aria-hidden="true">
-      {LOOK_MARK}
-    </span>
-  );
 
   return (
     <label
@@ -63,13 +54,15 @@ function StyleTile({
       data-theme={theme}
     >
       <TileInput {...choice} />
-      {pictured ? <span className="st-pic">{mark}</span> : mark}
+      <span className="st-letter" aria-hidden="true">
+        {LOOK_MARK}
+      </span>
       <span>{option.label}</span>
     </label>
   );
 }
 
-function Segment(props: ChoiceProps) {
+export function Segment(props: ChoiceProps) {
   const { choose, row } = props;
 
   const pick = useCallback(
@@ -93,54 +86,24 @@ function Segment(props: ChoiceProps) {
   );
 }
 
-type LookRow = (typeof LOOK_ROWS)[number];
+export type LookRow = (typeof LOOK_ROWS)[number];
 
-function Choices({
-  row,
-  look,
-  labelId,
-  describedBy,
-  pictured,
-}: Readonly<{
-  row: LookRow;
-  look: Look;
-  labelId: string;
-  describedBy: string | undefined;
-  pictured: boolean;
-}>) {
-  const { settings, pick } = look;
-  const choiceOf = (option: Option): ChoiceProps => ({
-    row,
-    option,
-    name: labelId,
-    checked: settings[row.key] === option.id,
-    choose: pick,
-  });
-
-  return (
-    <div
-      role="radiogroup"
-      className={row === STYLE ? "st-tiles" : "st-seg"}
-      aria-labelledby={labelId}
-      aria-describedby={describedBy}
-    >
-      {row.options.map((option) =>
-        row === STYLE ? (
-          <StyleTile
-            key={option.id}
-            choice={choiceOf(option)}
-            theme={settings.theme}
-            pictured={pictured}
-          />
-        ) : (
-          <Segment key={option.id} {...choiceOf(option)} />
-        ),
-      )}
-    </div>
-  );
+export function choiceOf(
+  { settings, pick }: Look,
+  row: LookRow,
+  option: Option,
+  name: string,
+): ChoiceProps {
+  return { row, option, name, checked: settings[row.key] === option.id, choose: pick };
 }
 
-function notesOf(row: LookRow, { themeNote, unsaved }: Look) {
+export interface RowProps {
+  readonly row: LookRow;
+  readonly look: Look;
+  readonly labelId: string;
+}
+
+export function notesOf(row: LookRow, { themeNote, unsaved }: Look) {
   return [
     { id: "note", text: row === THEME ? themeNote : null, failed: false },
     {
@@ -151,29 +114,45 @@ function notesOf(row: LookRow, { themeNote, unsaved }: Look) {
   ].filter(({ text }) => text !== null);
 }
 
-function Row({
-  row,
-  look,
-  idBase,
-  pictured,
-}: Readonly<{ row: LookRow; look: Look; idBase: string; pictured: boolean }>) {
+export function describedBy({ row, look, labelId }: RowProps): string | undefined {
+  const ids = notesOf(row, look).map(({ id }) => `${labelId}-${id}`);
+
+  return ids.length === 0 ? undefined : ids.join(" ");
+}
+
+function RowChoices({ row, look, labelId }: RowProps) {
+  return (
+    <div
+      role="radiogroup"
+      className={row === STYLE ? "st-tiles" : "st-seg"}
+      aria-labelledby={labelId}
+      aria-describedby={describedBy({ row, look, labelId })}
+    >
+      {row.options.map((option) =>
+        row === STYLE ? (
+          <StyleTile
+            key={option.id}
+            choice={choiceOf(look, row, option, labelId)}
+            theme={look.settings.theme}
+          />
+        ) : (
+          <Segment key={option.id} {...choiceOf(look, row, option, labelId)} />
+        ),
+      )}
+    </div>
+  );
+}
+
+function Row({ row, look, idBase }: Readonly<{ row: LookRow; look: Look; idBase: string }>) {
   const labelId = `${idBase}-${row.key}`;
-  const notes = notesOf(row, look);
-  const describedBy = notes.map(({ id }) => `${labelId}-${id}`).join(" ");
 
   return (
     <div className="st-row">
       <span className="st-l" id={labelId}>
         {row.label}
       </span>
-      <Choices
-        row={row}
-        look={look}
-        labelId={labelId}
-        describedBy={describedBy || undefined}
-        pictured={pictured}
-      />
-      {notes.map(({ id, text, failed }) => (
+      <RowChoices row={row} look={look} labelId={labelId} />
+      {notesOf(row, look).map(({ id, text, failed }) => (
         <p
           key={id}
           className={failed ? "st-note st-failed" : "st-note"}
@@ -187,18 +166,12 @@ function Row({
   );
 }
 
-export function SettingsRows({
-  look,
-  idBase,
-  pictured = false,
-}: Readonly<{ look: Look; idBase: string; pictured?: boolean }>) {
+export function SettingsRows({ look, idBase }: Readonly<{ look: Look; idBase: string }>) {
   useEffect(() => {
     for (const { id } of STYLE.options) void loadFaces(id);
   }, []);
 
-  return LOOK_ROWS.map((row) => (
-    <Row key={row.key} row={row} look={look} idBase={idBase} pictured={pictured} />
-  ));
+  return LOOK_ROWS.map((row) => <Row key={row.key} row={row} look={look} idBase={idBase} />);
 }
 
 export function ResetLook({ look, idBase }: Readonly<{ look: Look; idBase: string }>) {

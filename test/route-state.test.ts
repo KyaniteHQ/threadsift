@@ -48,6 +48,18 @@ describe("an Item keeps the address its reading started from", () => {
     assert.equal(here(leave(twice)), "/log");
   });
 
+  it("remembers the link that opened the reading until the owner opens another page", () => {
+    const opener = { page: "/highlights?q=red", link: "/items/3?highlight=1" };
+    const reading = open(open(openTab("/highlights?q=red"), "/items/3?highlight=1"), "/items/4");
+    const left = leave(reading);
+
+    assert.deepEqual(reading.state.opener, opener);
+    assert.deepEqual(left.state.opener, opener);
+    assert.deepEqual(leave(travel(left, -1)).state.opener, opener);
+    assert.equal(open(left, "/log").state.opener, null);
+    assert.equal(openTab("/items/4").state.opener, null);
+  });
+
   it("leads to the Library from a direct link and from an entry of an older release", () => {
     assert.equal(here(leave(openTab("/items/4"))), "/");
     assert.equal(here(leave(openTab("/?refreshed=4"))), "/");

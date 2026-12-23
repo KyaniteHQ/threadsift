@@ -1,36 +1,49 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 import { HelpTip } from "./HelpTip.tsx";
+import { InternalLink } from "./InternalLink.tsx";
 import { Masthead } from "./Masthead.tsx";
-import { PANEL_SELECTOR } from "./panel-dom.ts";
 import { Shelf } from "./Shelf.tsx";
 import { useShell } from "./shell-context.ts";
 import { tagHue } from "./tag-hue.ts";
+import { useArrivalFocus } from "./use-arrival-focus.ts";
+
+interface Back {
+  readonly to: string;
+  readonly label: ReactNode;
+}
 
 interface Head {
   readonly title: string;
+  readonly titleHidden?: boolean;
   readonly ready?: boolean;
+  readonly back?: Back | undefined;
   readonly help?: string | undefined;
   readonly topicKey?: string | undefined;
 }
 
 export function PageHead({
   title,
+  titleHidden = false,
   ready = true,
+  back,
   help,
   topicKey,
   children = null,
 }: Readonly<Head & { children?: ReactNode }>) {
   const heading = useRef<HTMLHeadingElement>(null);
 
-  useEffect(() => {
-    if (ready && document.querySelector(PANEL_SELECTOR) === null) heading.current?.focus();
-  }, [ready]);
+  useArrivalFocus(heading, ready);
 
   return (
     <div className="pg-head" data-topic={topicKey === undefined ? undefined : tagHue(topicKey)}>
-      <div className="pg-name">
+      {back === undefined ? null : (
+        <InternalLink className="fl-link pg-back inline-flex items-center gap-s2" to={back.to}>
+          {back.label}
+        </InternalLink>
+      )}
+      <div className={titleHidden ? "vh" : "pg-name"}>
         <h1 ref={heading} className="pg-title" tabIndex={-1}>
           {title}
         </h1>

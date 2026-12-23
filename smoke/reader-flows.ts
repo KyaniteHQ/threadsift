@@ -33,7 +33,7 @@ import {
   savedTopicItem,
   whileRestoreHolds,
 } from "./saved-item.ts";
-import { noReaderWithoutMatches, readSavedPage } from "./saved-page-flow.ts";
+import { pasteOutsideTheSearch, readSavedPage } from "./saved-page-flow.ts";
 
 const HELD_ITEM_LINK = "https://example.com/guides/read-while-a-restore-holds";
 
@@ -218,9 +218,9 @@ export async function readerScenario(page: Page): Promise<void> {
     retryStaleReader(page));
   await test.step("save a page through the API and read its text in the Reader", () =>
     readSavedPage(page, ARTICLE));
-  await test.step("search for text no Item holds: the Reader pane shows no Item, pasting a known link opens it, clearing the search brings its row back, which opens it at the same address, and a Note saved without the searched word takes its Item out of the results, also when the search answered while the save was on its way", () =>
-    noReaderWithoutMatches(page, ARTICLE));
-  await test.step("open a card in Grid with Sheet: the card grows into the Reader, Close and Back run it back into the same card, and reduced motion cross-fades in place", () =>
+  await test.step("paste a known link while a search finds nothing: the Item opens and closing it leads to the empty results, and a Note saved without the searched word takes its Item out of the results, also when the owner closed the Reader before the save answered", () =>
+    pasteOutsideTheSearch(page, ARTICLE));
+  await test.step("open a row: the row grows into the Reader, the back control and Back run it back into the same row, and reduced motion cross-fades in place", () =>
     readerMotion(page));
   await test.step("a Pasted Item with a Digest and no Provider shows no Related Items section", () =>
     readerWithoutProvider(page, {

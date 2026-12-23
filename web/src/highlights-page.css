@@ -127,7 +127,6 @@
   line-height: 1.14;
 }
 .app[data-style="ink"]:not([data-bp~="narrow"]) .pg {
-  .search-row,
   .fl-panel {
     justify-content: center;
   }

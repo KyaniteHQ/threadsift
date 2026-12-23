@@ -1,17 +1,15 @@
-import { useMemo } from "react";
-
-import { Announcement } from "./Announcement.tsx";
+import { useEarlyDetail } from "./item-detail-early.ts";
 import { useReaderChunk } from "./lazy-pages.tsx";
+import { useLibrary } from "./library.ts";
 import { ListColumn, LoadingList } from "./ListColumn.tsx";
 import { Masthead } from "./Masthead.tsx";
-import { useListPanes } from "./PaneSplit.tsx";
 import { ReaderPane } from "./ReaderPane.tsx";
 import { screenTitle, titleOf } from "./screens.ts";
 import { SkipButton } from "./SkipButton.tsx";
 import { useLibraryView } from "./use-library-view.ts";
 import type { LibraryContentProps } from "./use-library-view.ts";
 
-export function LoadingLibrary() {
+function LoadingLibrary() {
   return (
     <>
       <title>{screenTitle("library")}</title>
@@ -21,44 +19,40 @@ export function LoadingLibrary() {
   );
 }
 
-export function LibraryContent(props: LibraryContentProps) {
+function LibraryContent(props: LibraryContentProps) {
   const { look, arrived, route } = props;
   const view = useLibraryView(props);
-  const { root, counts, openItem, covered, reader: readerState } = view;
-
-  const paged = covered && look.reader === "page";
-  const classes = ["lib", ...(view.empty ? ["is-empty"] : []), ...(paged ? ["covered"] : [])];
-
-  const hasReader =
-    openItem !== null || (look.reader === "pane" && counts !== null && counts.total > 0);
-
-  const sheetOpen = openItem !== null && look.reader === "sheet";
-  const { steps, step, close } = readerState;
-  const nav = useMemo(() => ({ steps, step, close }), [steps, step, close]);
-  const panes = useListPanes(root, look, hasReader);
-
-  const reader = useReaderChunk(route.openId, hasReader && look.reader === "pane");
+  const { actions, openItem, covered, reader } = view;
+  const classes = ["lib", ...(view.empty ? ["is-empty"] : []), ...(covered ? ["covered"] : [])];
+  const Reader = useReaderChunk(route.openId);
 
   return (
     <>
       <title>{titleOf("library", openItem?.shownTitle ?? "")}</title>
       <SkipButton pane={view.listPane} inert={covered} />
-      <Masthead inert={covered} hidden={paged} />
-      <div ref={root} className={classes.join(" ")}>
-        <ListColumn view={view} look={look} arrived={arrived} openId={route.openId} panes={panes} />
-        {hasReader ? (
+      <Masthead inert={covered} hidden={covered} />
+      <div className={classes.join(" ")}>
+        <ListColumn view={view} look={look} arrived={arrived} openId={route.openId} />
+        {covered ? (
           <ReaderPane
-            reader={reader}
+            reader={Reader}
             item={openItem}
-            controls={readerState.controls}
-            nav={nav}
+            controls={reader.controls}
             look={look}
-            tryAgain={view.actions.retryOpened}
-            announcement={readerState.announcement}
+            tryAgain={actions.retryOpened}
+            failed={actions.lookupFailed}
+            lookAgain={actions.lookAgain}
           />
         ) : null}
-        {sheetOpen ? null : <Announcement {...readerState.announcement} />}
       </div>
     </>
   );
+}
+
+export function Library(props: Omit<LibraryContentProps, "library">) {
+  const library = useLibrary(props.look.settings.sort);
+
+  useEarlyDetail(props.route.openId);
+
+  return props.look.ready ? <LibraryContent {...props} library={library} /> : <LoadingLibrary />;
 }

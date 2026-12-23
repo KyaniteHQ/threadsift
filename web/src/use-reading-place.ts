@@ -2,13 +2,15 @@ import { useLayoutEffect, useMemo } from "react";
 import type { RefObject } from "react";
 
 import type { ItemDetail } from "../../src/core/contract/item-detail-wire.ts";
+import type { Item } from "../../src/core/contract/item-wire.ts";
 import { READING_PROGRESS_MAX } from "../../src/core/contract/reading-progress.ts";
 import type { ReadingProgress } from "../../src/core/contract/reading-progress.ts";
 import { READ_DEADLINE_MS } from "./calls.ts";
 import { useLoadedDatabase } from "./database-context.ts";
 import { watchOwnerScroll } from "./owner-scroll.ts";
 import type { Movement } from "./owner-scroll.ts";
-import { useArrivals } from "./place-arrival.ts";
+import { useArrival } from "./place-arrival.ts";
+import type { Arrival } from "./place-arrival.ts";
 import type { ProgressSender } from "./progress-sender.ts";
 import { anchorAt, keepPlace, placeOf, progressAt, scrollToAnchor } from "./reading-place.ts";
 import type { PlaceOwner } from "./reading-place.ts";
@@ -46,6 +48,7 @@ interface VisitSaves {
   readonly keep: () => void;
   readonly leave: () => void;
   readonly restore: () => void;
+  readonly placed: () => void;
   readonly readIfFits: () => void;
 }
 
@@ -54,17 +57,18 @@ function visitSaves(
   owner: PlaceOwner,
   movement: Movement,
   sink: ProgressSink,
-  arriving: boolean,
   readable: boolean,
 ): VisitSaves {
-  let restored = arriving;
+  let restored = false;
   let sent: ReadingProgress | null | undefined;
+  const placed = (): void => {
+    restored = true;
+  };
 
   const save = (send: Measured, repeat: boolean): void => {
     const moved = movement.moved();
 
     if (restored || moved) keepPlace(owner, anchorAt(slot));
-
     const percent = ownedProgress(slot, movement);
 
     if (moved && (repeat || sink.owes() || percent !== sent)) {
@@ -88,34 +92,47 @@ function visitSaves(
         movement.placed();
       }
 
-      restored = true;
+      placed();
     },
+    placed,
     readIfFits: () => {
       if (!readable || !fitsOnScreen(slot) || sent === READING_PROGRESS_MAX) return;
-
       sent = READING_PROGRESS_MAX;
       sink.keep(READING_PROGRESS_MAX);
     },
   };
 }
 
+function afterArrival(arrival: Arrival, placed: () => void, restore: () => void): void {
+  if (!arrival.waiting()) {
+    restore();
+
+    return;
+  }
+
+  arrival.whenEnded((how) => {
+    if (how === "reached") placed();
+    else if (how === "absent") restore();
+  });
+}
+
 function watchVisit(
   slot: HTMLElement,
   owner: PlaceOwner,
-  arriving: boolean,
+  arrival: Arrival,
   sink: ProgressSink,
   readable: boolean,
 ): () => void {
   slot.scrollTop = 0;
-
   const visit = new AbortController();
   const { signal } = visit;
   const movement = watchOwnerScroll(slot, signal);
-  const saves = visitSaves(slot, owner, movement, sink, arriving, readable);
+  const saves = visitSaves(slot, owner, movement, sink, readable);
   let timer = 0;
   let deadline = 0;
 
   const settle = (): void => {
+    if (arrival.waiting() && movement.moved()) arrival.end("cancelled");
     if (movement.driven() && progressAt(slot) === READING_PROGRESS_MAX) sink.reached();
     window.clearTimeout(timer);
     timer = window.setTimeout(saves.keep, SAVE_DELAY_MS);
@@ -123,7 +140,6 @@ function watchVisit(
 
   const restore = (): void => {
     if (signal.aborted) return;
-
     window.clearTimeout(deadline);
     saves.restore();
   };
@@ -135,10 +151,11 @@ function watchVisit(
   slot.addEventListener("scroll", settle, { passive: true, signal });
   window.addEventListener("pagehide", saves.leave, { signal });
 
-  if (!arriving) {
+  afterArrival(arrival, saves.placed, () => {
+    if (signal.aborted) return;
     deadline = window.setTimeout(restore, READ_DEADLINE_MS);
     void document.fonts.ready.then(restore);
-  }
+  });
 
   void document.fonts.ready.then(readIfFits);
 
@@ -161,8 +178,8 @@ function progressSink(
   const via =
     (act: "keep" | "flush"): Measured =>
     (percent) => {
-      const { progress, database } = measured.current;
-      const request = { percent, database, revision };
+      const { progress, database, itemRevision } = measured.current;
+      const request = { percent, database, revision, itemRevision };
       const finished = reachedAt === database;
 
       progress[act](itemId, finished ? { ...request, readToEnd: true } : request);
@@ -192,19 +209,21 @@ function holdsText({
 interface Measuring {
   readonly progress: ProgressSender;
   readonly database: string;
+  readonly itemRevision: number;
 }
 
 export function useReadingPlace(
   slot: RefObject<HTMLElement | null>,
-  itemId: number,
+  { id: itemId, revision: listed }: Readonly<Pick<Item, "id" | "revision">>,
   shown: Readonly<DetailState>,
   progress: ProgressSender,
 ): void {
-  const { pending } = useArrivals();
+  const arrival = useArrival();
   const database = useLoadedDatabase();
   const revision = shown.status === "ready" ? shown.detail.highlights.revisions.post : null;
   const readable = shown.status === "ready" && holdsText(shown.detail);
-  const measured = useLatest<Measuring>({ progress, database });
+  const itemRevision = shown.status === "ready" ? Math.max(listed, shown.detail.revision) : listed;
+  const measured = useLatest<Measuring>({ progress, database, itemRevision });
   const sink = useMemo(
     () => (revision === null ? null : progressSink(itemId, revision, measured)),
     [itemId, revision, measured],
@@ -214,7 +233,7 @@ export function useReadingPlace(
     const element = slot.current;
 
     return sink !== null && element !== null
-      ? watchVisit(element, { database, itemId }, pending(), sink, readable)
+      ? watchVisit(element, { database, itemId }, arrival, sink, readable)
       : undefined;
-  }, [slot, database, itemId, readable, pending, sink]);
+  }, [slot, database, itemId, readable, arrival, sink]);
 }

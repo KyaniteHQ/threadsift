@@ -3,8 +3,6 @@ import type { Filters } from "./filters.ts";
 import { answeredFilters, hasRows, readFor } from "./list-state.ts";
 import { ListBody, LoadingItems } from "./ListBody.tsx";
 import { ListTools } from "./ListTools.tsx";
-import { PaneSplitOf } from "./PaneSplit.tsx";
-import type { ListPanes } from "./PaneSplit.tsx";
 import { RetryNotice } from "./RetryRegions.tsx";
 import { Sidebar } from "./Sidebar.tsx";
 import { CLEAR_ALL, CLEAR_FILTERS, CLEAR_SEARCH, LOAD_FAILED } from "./text.ts";
@@ -31,20 +29,17 @@ function LibraryList({
   view,
   look,
   openId,
-  id,
-}: Readonly<{ view: LibraryView; look: Look; openId: number | null; id: string }>) {
+}: Readonly<{ view: LibraryView; look: Look; openId: number | null }>) {
   const { library, actions, reader, listPane } = view;
   const current = readFor(library.list, library.query);
 
   return (
     <main
       ref={listPane}
-      id={id}
       className="list"
       tabIndex={-1}
       aria-busy={!current && library.list.status !== "failed"}
     >
-      <RetryNotice failed={actions.lookupFailed} text={LOAD_FAILED} action={actions.lookAgain} />
       <RetryNotice
         failed={
           library.list.status === "failed" ||
@@ -56,7 +51,6 @@ function LibraryList({
       <ListBody
         list={library.list}
         cardImages={look.settings.images === "on"}
-        layout={look.settings.layout}
         openId={openId}
         attention={actions.attention}
         attended={actions.attended}
@@ -76,13 +70,11 @@ function LibrarySide({
   view,
   look,
   arrived,
-  id,
-}: Readonly<{ view: LibraryView; look: Look; arrived: boolean; id: string }>) {
+}: Readonly<{ view: LibraryView; look: Look; arrived: boolean }>) {
   const { library, reader } = view;
 
   return (
     <Sidebar
-      id={id}
       look={look}
       counts={view.counts}
       loading={library.list.status === "loading" && !view.empty}
@@ -105,20 +97,17 @@ export function ListColumn({
   look,
   arrived,
   openId,
-  panes,
 }: Readonly<{
   view: LibraryView;
   look: Look;
   arrived: boolean;
   openId: number | null;
-  panes: ListPanes;
 }>) {
   const { library, covered, searchField } = view;
 
   return (
     <div className="bg" inert={covered}>
-      <LibrarySide view={view} look={look} arrived={arrived} id={panes.ids.rail} />
-      <PaneSplitOf panes={panes} pane="rail" />
+      <LibrarySide view={view} look={look} arrived={arrived} />
       <ListTools
         empty={view.empty}
         list={library.list}
@@ -127,12 +116,10 @@ export function ListColumn({
         field={searchField}
         searchText={library.searchText}
         search={library.search}
-        layout={look.settings.layout}
         sort={look.settings.sort}
         pick={look.pick}
       />
-      <LibraryList view={view} look={look} openId={openId} id={panes.ids.list} />
-      <PaneSplitOf panes={panes} pane="list" />
+      <LibraryList view={view} look={look} openId={openId} />
     </div>
   );
 }

@@ -147,19 +147,19 @@ One line in a comment tree that stands in for comments not shown: a dropped pare
 _Avoid_: Placeholder, removed comment
 
 **Reader**:
-The view that shows one Item in full. It holds the header, Summary, Key points, post text, Related Items and comments. Once a Digest covers the thread, the comments are the Kept comments and any comment that holds an attached Highlight. Until then they are every comment that passes the first step of the comment filter. It also holds the link a Reddit link post points at and the owner's Highlights and Note. When it is wide enough, it holds Contents too. Its back control leads to the page where the reading started, or to the Library.
-_Avoid_: Detail view, article view
+The view that shows one Item in full, as one page over the Library at every width. It holds the header, Summary, Key points, post text, Related Items and comments. Once a Digest covers the thread, the comments are the Kept comments and any comment that holds an attached Highlight. Until then they are every comment that passes the first step of the comment filter. It also holds the link a Reddit link post points at and the owner's Highlights and Note. When it is wide enough, it holds Contents too. Its back control leads to the page where the reading started, or to the Library.
+_Avoid_: Detail view, article view, Sheet, Reader pane
 
 **Contents**:
 The list of an Item's sections and of the post text's own headings in the side column of a wide Reader, shown when it has 2 or more entries: each entry leads to its section or heading, and the entry being read is marked.
 _Avoid_: Table of contents, TOC, outline, section nav
 
 **Kept strip**:
-The monospaced text that opens a List row and a Grid card and starts the line under the Reader's title: it names where the Item came from and, for a thread, gives the total comment count followed by the number shown before a Digest or the number kept once a Digest covers the thread.
+The monospaced text that opens a List row and starts the line under the Reader's title: it names where the Item came from and, for a thread, gives the total comment count followed by the number shown before a Digest or the number kept once a Digest covers the thread.
 _Avoid_: Meta line, badge, header
 
 **Cover**:
-What a Grid card shows when it has no picture to show: text from the Item, a mark for its Source and a tint from its Topic. In a List row the same Item shows a tile with only the mark and the tint. [Covers](DESIGN.md#covers) says which text it takes and in which faces.
+The tile a List row shows when its Item has no picture to show: a mark for its Source and a tint from its Topic.
 _Avoid_: Placeholder, generated image, thumbnail
 
 **Author thread**:
@@ -171,16 +171,24 @@ The posts an X post quotes: the post it quotes, the post that one quotes, and so
 _Avoid_: Quote thread, quoted tweet, embed
 
 **Today page**:
-The page at `/today`, linked from the Menu, that only the owner opens. It lists the Items saved since 00:00 UTC of the current day, newest first, and one older Item to read again. When the Instance picks the older Item, it was saved before that day, has fetched content (a Link-only Item is never picked) and is not read to the end, and it is not the older Item of the previous UTC day. The Instance keeps the day's pick, even after the owner reads it to the end.
+The page at `/today`, linked from the Menu, that only the owner opens. It lists the Items saved since 00:00 UTC of the current day, newest first, and one older Item to read again. When the Instance picks the older Item, it was saved before that day, has fetched content (a Link-only Item is never picked) and is not Read, and it is not the older Item of the previous UTC day. The Instance keeps the day's pick, even once it is Read, until the owner replaces it with Another on the Shelf.
 _Avoid_: Daily digest, Inbox, Feed
 
 **Reading progress**:
-How far down the Reader the owner scrolled in an Item, a whole percent from 1 to 99, or 100 only when the Reader is at its end (within 1 CSS px), kept on the Instance and drawn as a thin line along the bottom edge of the Item's List row or Grid card. Scrolling back to the top clears it. The Reader's reading place stays in the browser tab; the progress is shared by every browser.
+How far down the Reader the owner scrolled in an Item, a whole percent from 1 to 99, or 100 only when the Reader is at its end (within 1 CSS px), kept on the Instance and drawn as a thin line along the bottom edge of the Item's List row. Scrolling back to the top clears it, and so does the mark that makes a Read Item Unread. The Reader's reading place stays in the browser tab; the progress is shared by every browser.
 _Avoid_: Read state, Progress bar, Completion
 
-**Read to the end**:
-The fact, kept on the Instance for each Item, that the owner read the Item through. It is set when the Item's Reading progress reaches 100, or when the owner opens the Item in the Reader and it fits on one screen, and scrolling back does not clear it. A refresh that replaces the Item's text (one that finds the same text keeps it), and the Daily check when it removes the Item's X content, clear it together with the Reading progress, so the Item is unread again.
-_Avoid_: Done, Finished, Read state
+**Read**:
+The state, kept on the Instance for each Item, that says the owner is done with it. An Item becomes Read when its Reading progress reaches 100, when the owner opens it in the Reader and it fits on one screen, or when the owner marks it as read, which works on every Item. Scrolling back does not undo it. When the owner marks a Read Item as unread, it loses its Reading progress and is Unread. Other text in place of the text the Item held makes it Unread too. A refresh that finds the same text, and the first content of an Item that held none, change nothing. When the Daily check removes the whole X content of an Item, a Read Item stays Read without its Reading progress, and any other becomes Unread. An Item that is not Read is **Started** while it has a Reading progress, and **Unread** without one.
+_Avoid_: Done, Finished, Read state, Read to the end
+
+**View**:
+Which Items the library lists by how far the owner read them: To read (every Item that is not Read), Started or All. Search, the filters and the Sort order apply inside the View.
+_Avoid_: Tab, Read filter
+
+**Shelf**:
+The Items that the Instance picks for the owner to stand above the library: the Item to continue, the 3 newest Items saved since 00:00 UTC, and the older Item of the day, the same one that the Today page shows. The Item to continue is the one last read in this browser while it is Started, else the newest saved Started Item. **Another** replaces the older Item with the next eligible one. Pressed again and again, it reaches every eligible Item, but one can come back before the last of them has shown. A Demo visitor gets no Shelf.
+_Avoid_: Recommendations, Carousel, Inbox
 
 ### Keeping
 
@@ -205,8 +213,8 @@ The zip of the whole library that the owner starts and downloads: the manifest `
 _Avoid_: Dump, archive
 
 **Backup**:
-The section at the end of Settings where the owner starts an Export, follows it, downloads the zip and deletes it, and where the owner starts a Restore. It names the screen, never the zip; `backup` in the code names the list of tables the Export holds.
-_Avoid_: Export section, Backups page
+The setting where the owner starts an Export, follows it, downloads the zip and deletes it, and where the owner starts a Restore. It names the screen, never the zip; `backup` in the code names the list of tables the Export holds.
+_Avoid_: Export setting, Backups page
 
 **Restore**:
 The owner's upload of an Export zip into an Instance whose library is empty, and the run that brings every library record back with its id. The zip holds no Provider keys, owner key or agent tokens. The destination Instance has its own owner key. A Restore preserves the destination Instance's Theme and shared Look settings. It is not an Import, which adds links.
@@ -214,20 +222,16 @@ _Avoid_: Import (of a zip), recovery, migration
 
 ### Settings
 
-**Layout**:
-How the library lists Items: List (filters, Item list and Reader as three panes) or Grid (a card grid). The owner switches Layout beside the search field.
-_Avoid_: View mode
+**Setting**:
+One entry of the list on the Settings page, such as AI Provider, X posts or Backup. Each has its own address under `/settings`, and the page shows one at a time. The list marks a setting only when it needs the owner, such as one whose saved key cannot be opened.
+_Avoid_: Section, tab, preference pane
 
 **Sort order**:
 How the library orders the Items it lists: Newest saved (the default), Oldest saved or Newest posted, which puts an Item with no posted date last. The owner chooses it at the end of the list head, and each browser keeps its own.
 _Avoid_: Sort by, Ordering
 
-**Sheet**:
-The Reader that opens over the Grid from 1080px wide. Its expand button opens the same Item as a full page. Below 1080px, Grid opens the page directly.
-_Avoid_: Reader style, Open items as, Open mode, modal
-
 **Look settings**:
-The settings that change only appearance: Style, Text size, Text width and Card images. The shared Look settings are Style, Text width and Card images. The Instance also shares Theme. Each browser keeps its own Text size, Layout and Sort order.
+The settings that change only appearance: Style, Text size, Text width and Card images. The shared Look settings are Style, Text width and Card images. The Instance also shares Theme. Each browser keeps its own Text size and Sort order.
 _Avoid_: Preferences, theme settings
 
 **Style**:
@@ -235,5 +239,5 @@ One of six ways to draw the pages: Marker (the default), Desk, Ink, Field, Galle
 _Avoid_: Skin, preset
 
 **Reset look**:
-The action that restores the shared Look defaults and resets Text size in the current browser. Other signed-in browsers read the defaults on their next load. It preserves Layout, Sort order and Theme.
+The action that restores the shared Look defaults and resets Text size in the current browser. Other signed-in browsers read the defaults on their next load. It preserves Sort order and Theme.
 _Avoid_: Reset settings, restore defaults

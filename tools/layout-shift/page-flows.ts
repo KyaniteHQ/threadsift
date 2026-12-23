@@ -1,56 +1,49 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { mainPages, menuEntry, openOwnerMenu } from "../../smoke/screen-checks.ts";
+import { mainPages, menuEntry, openOwnerMenu, settingEntry } from "../../smoke/screen-checks.ts";
 import { LOGIN, OWNER_KEY, SETTINGS, SETUP } from "../../web/src/access-text.ts";
+import type { SettingId } from "../../web/src/address.ts";
 import { BOT_SETUP_TEXT } from "../../web/src/bot-setup-text.ts";
 import { GROK_BOT_TEXT } from "../../web/src/grok-bot-text.ts";
 import { MENU_PAGES } from "../../web/src/pages.ts";
-import { EXPAND_READER } from "../../web/src/reader-text.ts";
 import { modelRetryPresses } from "./model-flows.ts";
-import { button, choose, fill, inTurn, select, wait } from "./presses.ts";
+import { button, fill, inTurn, select, wait } from "./presses.ts";
 import type { Press, Steps } from "./presses.ts";
 
-export const readerActions =
-  (grid: boolean): Steps =>
-  (page, tools) => {
-    const reader = page.locator(".reader").first();
-    const note = page.getByRole("textbox", { name: "Note" });
+export const readerActions: Steps = (page, tools) => {
+  const note = page.getByRole("textbox", { name: "Note" });
 
-    const expand: ReadonlyArray<Press> =
-      grid && !tools.phone ? [[EXPAND_READER, () => button(reader, EXPAND_READER).click()]] : [];
-
-    return inTurn(page, tools, [
-      ...expand,
-      [
-        "jump to Comments",
-        () =>
-          page
-            .getByRole("button", { name: /^Comments/u })
-            .first()
-            .click(),
-      ],
-      [
-        "type a Note",
-        async () => {
-          await note.click();
-          await page.keyboard.type("A first line of the note.\nA second line.\nA third line.", {
-            delay: 40,
-          });
-        },
-      ],
-      wait(page, 1500),
-      ["empty the Note again", () => fill(note, "")],
-      wait(page, 1500),
-      [
-        "open the Topic page from the Reader",
-        () =>
-          page
-            .getByRole("link", { name: /topic page$/u })
-            .first()
-            .click(),
-      ],
-    ]);
-  };
+  return inTurn(page, tools, [
+    [
+      "jump to Comments",
+      () =>
+        page
+          .getByRole("button", { name: /^Comments/u })
+          .first()
+          .click(),
+    ],
+    [
+      "type a Note",
+      async () => {
+        await note.click();
+        await page.keyboard.type("A first line of the note.\nA second line.\nA third line.", {
+          delay: 40,
+        });
+      },
+    ],
+    wait(page, 1500),
+    ["empty the Note again", () => fill(note, "")],
+    wait(page, 1500),
+    [
+      "open the Topic page from the Reader",
+      () =>
+        page
+          .getByRole("link", { name: /topic page$/u })
+          .first()
+          .click(),
+    ],
+  ]);
+};
 
 export const focusInReaderBar: Steps = (page, tools) => {
   const slot = page.locator(".reader-slot").first();
@@ -99,19 +92,21 @@ function confirmationPresses(section: Locator, label: string): ReadonlyArray<Pre
 }
 
 export const settingsActions: Steps = (page, tools) => {
-  const main = page.getByRole("main");
-  const sections = page.getByRole("navigation", { name: "Settings sections" });
   const keySection = page.locator("#owner-key");
   const tokens = page.locator("#tokens");
-  const provider = main.getByRole("combobox", { name: "Provider" });
-  const jump: ReadonlyArray<Press> = tools.phone
-    ? [["Jump to section", () => button(page, "Jump to section").click()]]
-    : [];
+  const provider = page.getByRole("combobox", { name: "Provider" });
+  const goTo = (id: SettingId): Press => [
+    `go to ${id}`,
+    async () => {
+      if (tools.phone) await page.locator(".pg-head").getByRole("link").click();
+      await settingEntry(page, id).click();
+    },
+  ];
 
   return inTurn(page, tools, [
-    ...jump,
-    ["go to GitHub token", () => sections.getByRole("link", { name: "GitHub token" }).click()],
+    ["go to github", () => settingEntry(page, "github").click()],
     ["Save token with no token", () => button(page.locator("#github"), "Save token").click()],
+    goTo("tokens"),
     [
       "Create token with no scope",
       async () => {
@@ -122,6 +117,8 @@ export const settingsActions: Steps = (page, tools) => {
         await tokens.getByText(SETTINGS.scopesRequired).waitFor();
       },
     ],
+    ...confirmationPresses(tokens, "Revoke all tokens"),
+    goTo("owner-key"),
     ["Change owner key with no current key", () => button(keySection, OWNER_KEY.change).click()],
     [
       "change with a wrong owner key",
@@ -132,12 +129,11 @@ export const settingsActions: Steps = (page, tools) => {
       },
     ],
     ...confirmationPresses(keySection, "Sign out of every browser"),
-    ...confirmationPresses(page.locator("#tokens"), "Revoke all tokens"),
+    goTo("ai"),
     ...modelRetryPresses(page),
     ["Provider Anthropic", select(provider, { label: "Anthropic" })],
     ["Provider OpenAI-compatible URL", select(provider, { label: "OpenAI-compatible URL" })],
-    ...jump,
-    ["go to Backup", () => sections.getByRole("link", { name: "Backup" }).click()],
+    goTo("backup"),
   ]);
 };
 
@@ -285,6 +281,4 @@ export const setUp =
       ["Continue from the owner key", () => button(page, SETUP.continue).click()],
       ["Start with an empty library", () => button(page, "Start with an empty library").click()],
       wait(page, 4000),
-      ["Grid on the empty library", () => choose(page, "Layout", "Grid")],
-      ["List on the empty library", () => choose(page, "Layout", "List")],
     ]);

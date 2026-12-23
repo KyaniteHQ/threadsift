@@ -2,11 +2,13 @@ import { test } from "@playwright/test";
 import type { Browser, Page } from "@playwright/test";
 
 import { mastheadFlow } from "./access-flow.ts";
+import { checkGuardedDelete } from "./guarded-delete-flow.ts";
 import { importList, importListAgain, startStaleList } from "./import-flow.ts";
 import { openIndex, openTopicPage, phoneRailTarget } from "./index-flow.ts";
 import type { TopicCase } from "./index-flow.ts";
 import { failedLoadMore, logDaysAcrossMidnight, logFlow } from "./log-flow.ts";
 import { pageNotLoaded, unreachableInstance } from "./no-page-flow.ts";
+import { checkOlderItem } from "./older-item-flow.ts";
 import { ARTICLE_TEXT } from "./reader-items.ts";
 import { screenSteps } from "./screen-steps.ts";
 
@@ -53,7 +55,7 @@ export async function libraryScenario(page: Page, browser: Browser): Promise<voi
     logDaysAcrossMidnight(page, browser));
   await test.step("a failed Load more on the Log keeps its rows and Try again reads the next page", () =>
     failedLoadMore(page));
-  await test.step("the masthead is the only banner, names no address, leads to the three places and says how many Proposals are open, the Menu lists the other pages in order, the three places are a bar at the bottom of a phone, the Layout toggle shows words on a wide window and icons with a tooltip on a phone that Escape hides from the toggle and from the search field, a larger browser font moves the three places to the bottom bar instead of pushing the Menu button off screen, a menu left open closes when an Item covers the masthead, and a menu stays open while a page and the library list finish loading", () =>
+  await test.step("the masthead is the only banner, names no address, leads to the three places and says how many Proposals are open, the Menu lists the other pages in order, the three places are a bar at the bottom of a phone, a larger browser font moves the three places to the bottom bar instead of pushing the Menu button off screen, a menu left open closes when an Item covers the masthead, and a menu stays open while a page and the library list finish loading", () =>
     mastheadFlow(page));
   await test.step("an Instance that does not answer says so, and Try again opens the library", () =>
     unreachableInstance(page));
@@ -62,4 +64,8 @@ export async function libraryScenario(page: Page, browser: Browser): Promise<voi
   await screenSteps(page, browser);
   await test.step("the filter rail's Topic link is a 44px target on a phone", () =>
     phoneRailTarget(page, DOTTED_TOPIC));
+  await test.step("a press on Another shows another older Item, and a repeat of it changes nothing", () =>
+    checkOlderItem(page.request));
+  await test.step("a guarded delete refuses a changed Item, a passed deadline and one too far ahead, then deletes the Item once and answers a repeat as gone", () =>
+    checkGuardedDelete(page.request));
 }

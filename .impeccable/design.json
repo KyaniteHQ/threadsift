@@ -276,19 +276,19 @@
       {
         "name": "shadow",
         "value": "none",
-        "purpose": "The Sheet's side buttons and the focused skip button. Marker draws none; each Style sets its own."
+        "purpose": "The focused skip button. Marker draws none; each Style sets its own."
       },
       {
         "name": "shadow-lg",
         "value": "0 2px 4px rgb(10 12 16 / 0.12), 0 16px 36px -12px rgb(10 12 16 / 0.34)",
-        "purpose": "Floating panels, the Reader sheet and the paste card. Each Style sets its own."
+        "purpose": "Floating panels and the paste card. Each Style sets its own."
       }
     ],
     "motion": [
       {
         "name": "dur-move",
         "value": "280ms",
-        "purpose": "A card or row growing into the reader and back."
+        "purpose": "A row growing into the reader and back."
       },
       {
         "name": "ease-move",
@@ -323,10 +323,6 @@
       {
         "name": "medium",
         "value": "1080px"
-      },
-      {
-        "name": "Grid container",
-        "value": "1440px"
       }
     ]
   },
@@ -359,7 +355,7 @@
       "name": "Filter chip",
       "kind": "chip",
       "refersTo": "filter-chip",
-      "description": "A Source choice of the Grid filter bar or of the Highlights filter bar, with its count in the strip face, drawn as a neutral button; pressed fills with the accent. In forced colours a pressed chip draws Highlight with HighlightText and turns forced-colour adjustment off, so no backplate covers its text.",
+      "description": "A Source choice of the Highlights filter bar, with its count in the strip face, drawn as a neutral button; pressed fills with the accent. In forced colours a pressed chip draws Highlight with HighlightText and turns forced-colour adjustment off, so no backplate covers its text.",
       "html": "<button class=\"ds-chip\" aria-pressed=\"false\">Reddit <span class=\"ds-n\">42</span></button> <button class=\"ds-chip\" aria-pressed=\"true\">X <span class=\"ds-n\">17</span></button>",
       "css": ".ds-chip { box-sizing: border-box; display: inline-flex; align-items: center; gap: var(--s2); min-width: var(--ctl-h); min-height: var(--ctl-h); padding: 0 var(--s3); border: var(--hw) solid var(--chip-edge); border-radius: var(--r2); background: var(--btn-bg); color: var(--text); font-family: var(--f-ui); font-size: var(--t-meta); font-weight: 500; cursor: pointer; } .ds-chip:hover { background: var(--chip-hover); } .ds-chip:active { background: var(--press); } .ds-chip[aria-pressed=\"true\"] { border-color: var(--acc); background: var(--acc); color: var(--on-acc); font-weight: 600; } .ds-chip[aria-pressed=\"true\"]:active { box-shadow: inset 0 0 0 1px var(--on-acc); } .ds-n { color: var(--muted); font-family: var(--f-mono); font-size: var(--t-label); font-weight: 400; font-variant-numeric: tabular-nums; } .ds-chip[aria-pressed=\"true\"] .ds-n { color: var(--on-acc); } .ds-chip:focus-visible { outline: 2px solid var(--acc-ink); outline-offset: 2px; } @media (forced-colors: active) { .ds-chip[aria-pressed=\"true\"] { forced-color-adjust: none; border-color: Highlight; background: Highlight; color: HighlightText; } .ds-chip[aria-pressed=\"true\"] .ds-n { color: HighlightText; } .ds-chip[aria-pressed=\"true\"]:focus-visible { outline-color: CanvasText; } }"
     },
@@ -380,14 +376,6 @@
       "css": ".ds-row { box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: \"share share\" \"strip strip\" \"title media\" \"foot media\"; column-gap: var(--s3); padding: 0 var(--s4) calc(var(--s3) * var(--k)); border-bottom: var(--hw) solid var(--line); background: var(--surface); font-family: var(--f-ui); font-size: var(--t-meta); line-height: var(--lh-ui); cursor: pointer; } .ds-row:hover { background: var(--surface-2); } .ds-row:active { background: var(--press); } .ds-row.ds-row-open { background: var(--acc-soft); box-shadow: inset 0 0 0 1px var(--acc-ink); } .ds-row.ds-row-open:active { background: var(--press-soft); } .ds-row:focus-visible { outline: 2px solid var(--acc-ink); outline-offset: calc(var(--s1) / -2); } .ds-row.ds-row-open:focus-visible { outline-offset: calc(var(--s1) * -1); } .ds-share { grid-area: share; height: 3px; margin-inline: calc(var(--s4) * -1); background: linear-gradient(var(--acc), var(--acc)) 0 0 / calc(var(--kept) * 100%) 100% no-repeat; } .ds-strip { grid-area: strip; display: flex; align-items: center; gap: var(--s2); margin: 0; padding-top: calc(var(--s2) * var(--k)); color: var(--muted); font-family: var(--f-mono); font-size: var(--t-label); line-height: var(--lh-label); font-variant-numeric: tabular-nums; } .ds-row-title { grid-area: title; margin: calc(var(--s1) * var(--k)) 0 0; color: var(--text); font-family: var(--f-display); font-size: var(--t-title); font-weight: var(--dw-soft); letter-spacing: var(--display-tracking); word-spacing: var(--display-word-spacing); line-height: var(--lh-title); text-wrap: balance; } .ds-byline { grid-area: foot; margin: calc(var(--s1) * var(--k) * 1.5) 0 0; color: var(--muted); } .ds-tile { grid-area: media; align-self: start; width: var(--thumb); height: var(--thumb); margin-top: calc(var(--s1) * var(--k)); border-radius: var(--r1); background: color-mix(in oklab, oklch(var(--tag-l) var(--tag-c) 20) var(--tint), var(--surface-2)); }"
     },
     {
-      "name": "Grid card",
-      "kind": "card",
-      "refersTo": "grid-card",
-      "description": "Grid cards are flat. Cards share their hairlines. The kept bar and the Kept strip open it above the stored picture, then the title and the byline. On hover its edge darkens to the control line and it never lifts; the open card takes the soft tint and the accent-ink edge.",
-      "html": "<article class=\"ds-card\" style=\"--kept: 0.5\"><i class=\"ds-card-share\"></i><p class=\"ds-card-strip\">X &middot; @someone &middot; 4 comments · 2 kept</p><div class=\"ds-card-pic\"></div><p class=\"ds-card-title\">A saved post with a stored picture</p><p class=\"ds-card-byline\">saved today &middot; Databases</p></article>",
-      "css": ".ds-card { box-sizing: border-box; display: grid; overflow: hidden; border: 0 solid var(--line); border-width: var(--card-hw); border-radius: var(--card-r); background: var(--surface); box-shadow: var(--card-shadow); padding-bottom: var(--s4); font-family: var(--f-ui); font-size: var(--t-meta); line-height: var(--lh-ui); --img-ratio: 16 / 10; } .ds-card:hover { outline: var(--hw) solid var(--ctl-line); outline-offset: calc(var(--hw) * -1); } .ds-card:active { background: var(--press); } .ds-card-share { height: 3px; background: linear-gradient(var(--acc), var(--acc)) 0 0 / calc(var(--kept) * 100%) 100% no-repeat; } .ds-card-strip { display: flex; align-items: center; gap: var(--s2); margin: 0; padding: var(--s2) var(--s4); color: var(--muted); font-family: var(--f-mono); font-size: var(--t-label); line-height: var(--lh-label); } .ds-card-pic { aspect-ratio: var(--img-ratio); background: var(--surface-2); } .ds-card-title { margin: var(--s3) var(--s4) 0; color: var(--text); font-family: var(--f-display); font-size: var(--t-title); font-weight: var(--dw-soft); letter-spacing: var(--display-tracking); word-spacing: var(--display-word-spacing); line-height: var(--lh-title); text-wrap: balance; } .ds-card-byline { margin: calc(var(--s1) * var(--k) * 1.5) var(--s4) 0; color: var(--muted); }"
-    },
-    {
       "name": "Reader header",
       "kind": "custom",
       "refersTo": "kept-strip",
@@ -406,13 +394,13 @@
   ],
   "narrative": {
     "northStar": "The saved text leads",
-    "overview": "Threadsift is a reading library, and the saved text leads. Six Styles draw the same pages in six materials: type, colour, corners, lines and shadows. The reading column holds post and comment text at one size and one line length. The metadata, controls and lists around it are smaller and greyer than that text.\n\nThis file describes the app as built. Its last section, Brand Brief, holds the brand's visual rules and names the places where the app differs from them.\n\nEvery Look setting is a `data-*` attribute on the app root, and each option swaps a set of tokens; Theme and Layout are attributes on the same root. The sizes worked out from those tokens (the body, title, reading and display sizes, and the reading column, `--measure` and `--measure-read`) are declared again on every element where an input can change, because a custom property takes the values of the element that declares it. The tokens in this file record the default look on a wide window: the Marker Style, Light theme, Medium text size, Medium text width and the List layout. The front matter gives the Title line height for rows and cards. Related Item titles in the Reader use the text line height.",
+    "overview": "Threadsift is a reading library, and the saved text leads. Six Styles draw the same pages in six materials: type, colour, corners, lines and shadows. The reading column holds post and comment text at one size and one line length. The metadata, controls and lists around it are smaller and greyer than that text.\n\nThis file describes the app as built. Its last section, Brand Brief, holds the brand's visual rules and names the places where the app differs from them.\n\nEvery Look setting is a `data-*` attribute on the app root, and each option swaps a set of tokens; Theme is an attribute on the same root. The sizes worked out from those tokens (the body, title, reading and display sizes, and the reading column, `--measure` and `--measure-read`) are declared again on every element where an input can change, because a custom property takes the values of the element that declares it. The tokens in this file record the default look on a wide window: the Marker Style, Light theme, Medium text size and Medium text width. The front matter gives the Title line height for rows. Related Item titles in the Reader use the text line height.",
     "keyCharacteristics": [
       "Six Styles draw the same pages, each with its own Light, Dark and Sepia. Marker is the default.",
       "One reading size and one capped line length for post, comment and summary text.",
-      "Flat hairline structure in List and Grid. Grid cards share their rules. Soft shadows sit only on floating layers.",
+      "Flat hairline structure. Soft shadows sit only on floating layers.",
       "Every value is a token, except the literal values that DESIGN.md lists, and every Look option is a token swap on the app root.",
-      "The app answers to its own width, through `data-bp` and a Grid container query."
+      "The app answers to its own width, through `data-bp`."
     ],
     "rules": [
       {
@@ -447,7 +435,7 @@
       },
       {
         "name": "The Lifted Only Rule",
-        "body": "A shadow means the element sits above the page: a floating layer. Rows, Grid cards, panes and boxes inside the Reader stay flat.",
+        "body": "A shadow means the element sits above the page: a floating layer. Rows, panes and boxes inside the Reader stay flat.",
         "section": "elevation"
       }
     ],
@@ -457,7 +445,7 @@
       "**Do** keep every text and background pair at 4.5:1 or more, and every mark, icon and border a person needs to see a control or its state at 3:1 or more, in every theme with every Style.",
       "**Do** draw the edge in the control line colour (`--ctl-line`) when the edge is what shows the control, such as a field. `pnpm run check:styles` holds it to 3:1 or more. The hairline colours (`--line`, `--line-2`) are fainter in most Styles, so they only separate regions or edge a control that shows visible text.",
       "**Do** make every target at least 44px under 480px, except the width of a link or a Highlight mark in the text of a rendered post or comment (`.md`), a code block included. Each keeps the width of its text, so two marks side by side never share a tap area, and `--link-pad` sets its height. A mark that wraps a picture has the picture's size (WCAG 2.2 SC 2.5.8, [Inline exception](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html)).",
-      "**Do** mark the open row and the open Grid card with their accent-ink edge as well as their tint.",
+      "**Do** mark the open row with its accent-ink edge as well as its tint.",
       "**Do** give every animation a reduced-motion form.",
       "**Do** keep the reading column at the Text width setting's measure, and keep the Kept strip text-only, never on a picture."
     ],

@@ -5,7 +5,13 @@ export interface Entry {
   readonly back: string | null;
 }
 
+export interface Opener {
+  readonly page: string;
+  readonly link: string;
+}
+
 export interface RouteState extends Entry {
+  readonly opener: Opener | null;
   readonly visit: number;
   readonly drawn: number;
   readonly held: boolean;
@@ -38,7 +44,16 @@ function unmoved(state: RouteState): RouteStep {
 }
 
 function visited(now: RouteState, { address, back }: Entry): RouteState {
-  return { address, back, visit: now.visit + 1, drawn: now.drawn, held: false };
+  const reading = isItem(now.address) || isItem(address);
+
+  return {
+    address,
+    back,
+    opener: reading ? now.opener : null,
+    visit: now.visit + 1,
+    drawn: now.drawn,
+    held: false,
+  };
 }
 
 function arrived(now: RouteState, entry: Entry): RouteStep {
@@ -80,8 +95,13 @@ function opened(now: RouteState, to: string): RouteStep {
 
   if (undrawnItem && isItem(address)) return replaced(now, entry);
 
+  const opener = isItem(now.address) ? now.opener : { page: settled(now.address), link: address };
+
   return {
-    state: visited(now, entry),
+    state: {
+      ...visited(now, entry),
+      opener: isItem(address) || now.back === address ? opener : null,
+    },
     writes: [...(now.held ? delivered(now).writes : []), { kind: "push", ...entry }],
   };
 }
@@ -129,5 +149,8 @@ export function reduceRoute(now: RouteState, event: RouteEvent): RouteStep {
 }
 
 export function startRoute(entry: Entry): RouteStep {
-  return arrived({ address: "", back: null, visit: NO_VISIT, drawn: NO_VISIT, held: false }, entry);
+  return arrived(
+    { address: "/", back: null, opener: null, visit: NO_VISIT, drawn: NO_VISIT, held: false },
+    entry,
+  );
 }

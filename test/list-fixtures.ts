@@ -22,6 +22,7 @@ export const itemOf = (id: number, savedAt: number): Item =>
     digestOutcome: "none",
     digestFailure: null,
     readingProgress: null,
+    readToEnd: false,
     author: null,
     community: null,
     fetchedAt: null,

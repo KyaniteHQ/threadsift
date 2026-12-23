@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 
 import { ANNOUNCE_SETTLE_MS } from "./Announcement.tsx";
+import { useSilenced } from "./setting-context.ts";
 import { useAfter } from "./use-form.ts";
 
 function useSettled(text: string | null, active: boolean): string {
@@ -21,5 +22,8 @@ export function SettledAnnouncement({
   text,
   active = true,
 }: Readonly<{ text: string | null; active?: boolean }>) {
-  return <output className="vh">{useSettled(text, active)}</output>;
+  const settled = useSettled(text, active);
+  const silenced = useSilenced(settled);
+
+  return <output className="vh">{silenced ? null : settled}</output>;
 }

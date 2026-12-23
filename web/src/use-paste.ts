@@ -8,7 +8,6 @@ import { faceOf } from "./paste-card.ts";
 import type { Shown } from "./paste-card.ts";
 import type { NoticeKey } from "./text.ts";
 import { useCardRetry, useOpenShown } from "./use-card-actions.ts";
-import type { CardOrigin } from "./use-card-actions.ts";
 import { useFocusOnMount, useGuard } from "./use-form.ts";
 import { useShownCard } from "./use-shown-card.ts";
 
@@ -25,7 +24,7 @@ export interface PasteQueue {
   readonly taken: (seq: number) => void;
 }
 
-type Origin = Readonly<{ kind: "field" | "queue" }> | CardOrigin;
+type Origin = "field" | "queue" | "card";
 
 const FAILED: SaveOutcome = { kind: "notice", notice: "failed" };
 const EMPTY: SaveOutcome = { kind: "notice", notice: "empty" };
@@ -65,15 +64,14 @@ function shownOf(
     ? {
         kind: "item",
         itemId: outcome.itemId,
-        change:
-          outcome.change === "known" && origin.kind !== "field" ? "refreshed" : outcome.change,
+        change: outcome.change === "known" && origin !== "field" ? "refreshed" : outcome.change,
         url,
         seq,
       }
     : {
         kind: "notice",
         key: outcome.notice,
-        retry: origin.kind === "field" ? null : target,
+        retry: origin === "field" ? null : target,
         url,
         seq,
       };
@@ -95,7 +93,7 @@ function useSaveValue({ save, setValue, setShown, focusField, release, open }: S
   return useCallback(
     async (target: SaveTarget, origin: Origin) => {
       const { url } = target;
-      if (origin.kind !== "sheet-card") setShown(null);
+      setShown(null);
       const outcome = url === "" ? EMPTY : await attempt(save, target);
 
       if (outcome.kind === "item") {
@@ -104,20 +102,13 @@ function useSaveValue({ save, setValue, setShown, focusField, release, open }: S
       }
 
       sequence.current += 1;
-      setShown(
-        shownOf(
-          outcome,
-          origin,
-          target,
-          origin.kind === "sheet-card" ? origin.seq : sequence.current,
-        ),
-      );
+      setShown(shownOf(outcome, origin, target, sequence.current));
 
       if (now().visit !== visit) return;
 
-      if (origin.kind === "field" && outcome.kind === "item" && outcome.change !== "added") {
+      if (origin === "field" && outcome.kind === "item" && outcome.change !== "added") {
         open(outcome.itemId);
-      } else if (origin.kind === "field" || origin.kind === "card") {
+      } else if (origin !== "queue") {
         focusField();
       }
     },
@@ -142,14 +133,12 @@ function useCloseCard({
   items,
   setShown,
   focusField,
-  host,
   release,
 }: Readonly<{
   shown: Readonly<Shown> | null;
   items: ReadonlyArray<Item>;
   setShown: (shown: Shown | null) => void;
   focusField: () => void;
-  host: HTMLElement;
   release: () => void;
 }>) {
   const close = useCallback(() => {
@@ -159,10 +148,8 @@ function useCloseCard({
 
   const dismiss = useCallback(() => {
     close();
-    const sheet = host.closest("dialog:modal");
-    if (sheet === null) focusField();
-    else sheet.querySelector<HTMLElement>(".rd-back")?.focus({ preventScroll: true });
-  }, [close, focusField, host]);
+    focusField();
+  }, [close, focusField]);
 
   useCloseWhenGone(shown, items, close);
 
@@ -181,14 +168,12 @@ function usePasteSaving({
   value,
   shown,
   queue: { next, taken },
-  host,
   ...inputs
 }: Readonly<
   SaveInputs & {
     value: string;
     shown: Readonly<Shown> | null;
     queue: PasteQueue;
-    host: HTMLElement;
   }
 >) {
   const saveValue = useSaveValue(inputs);
@@ -200,18 +185,18 @@ function usePasteSaving({
       const url = value.trim();
 
       if (url !== "") {
-        guard(() => saveValue({ kind: "paste", url }, { kind: "field" }));
+        guard(() => saveValue({ kind: "paste", url }, "field"));
       } else if (!saving) {
-        void saveValue({ kind: "paste", url }, { kind: "field" });
+        void saveValue({ kind: "paste", url }, "field");
       }
     },
     [guard, saveValue, saving, value],
   );
 
-  const retry = useCardRetry(shown, host, guard, saveValue);
+  const retry = useCardRetry(shown, guard, saveValue);
 
   const run = useEffectEvent((target: SaveTarget) => {
-    guard(() => saveValue(target, { kind: "queue" }));
+    guard(() => saveValue(target, "queue"));
   });
 
   useEffect(() => {
@@ -224,10 +209,7 @@ function usePasteSaving({
   return { saving, submit, retry };
 }
 
-export function usePaste(
-  { save, focusOnMount, items, queue, open }: PasteOptions,
-  host: HTMLElement,
-) {
+export function usePaste({ save, focusOnMount, items, queue, open }: PasteOptions) {
   const { shown, setShown, value, setValue, release } = useShownCard(items);
   const field = useRef<HTMLInputElement>(null);
 
@@ -237,7 +219,7 @@ export function usePaste(
 
   useFocusOnMount(field, focusOnMount);
 
-  const card = { shown, setShown, host, focusField, release };
+  const card = { shown, setShown, focusField, release };
   const { saving, submit, retry } = usePasteSaving({ ...card, value, queue, save, setValue, open });
   const { close, dismiss } = useCloseCard({ ...card, items });
 
@@ -251,7 +233,7 @@ export function usePaste(
   );
 
   const face = shown === null ? null : faceOf(shown, items);
-  const openShown = useOpenShown(shown, close, open, host);
+  const openShown = useOpenShown(shown, close, open);
 
   return { field, value, shown, face, saving, change, close, dismiss, submit, retry, openShown };
 }

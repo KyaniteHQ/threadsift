@@ -18,7 +18,7 @@ import { admit } from "./access-steps.ts";
 import type { CallbackEnv, Ctx, OriginCheck, Plan } from "./access-steps.ts";
 import { releaseHeadBody } from "./head-body.ts";
 import { answerFailure } from "./refusals.ts";
-import { applyCache } from "./response-headers.ts";
+import { applyCache, applyClock } from "./response-headers.ts";
 import type { CacheKind } from "./response-headers.ts";
 import { callbackTask } from "./task-credential.ts";
 import { unroutedPlan } from "./unrouted.ts";
@@ -187,7 +187,10 @@ function gated<E extends Env>(
       ? await demoAnswer(c, plan, next)
       : signedOutAnswer(c, await answerOf(c, plan, cap, next), signedOutNavigation);
 
-    applyCache(answer ?? c.res, plan.cache ?? (c.get("ports").config.demoMode ? "no-store" : null));
+    const sent = answer ?? c.res;
+
+    applyCache(sent, plan.cache ?? (c.get("ports").config.demoMode ? "no-store" : null));
+    applyClock(sent);
 
     return answer;
   });

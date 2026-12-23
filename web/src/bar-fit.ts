@@ -1,6 +1,6 @@
 import { pixelsOf } from "./css-length.ts";
 
-const PARTS = ".rd-back, .rd-cm, .look-btn, .rd-act";
+const PARTS = ".rd-back, .rd-step, .rd-cm, .look-btn, .rd-act";
 const TOLERANCE = 0.5;
 const ROUNDING = 1;
 
@@ -36,12 +36,12 @@ function barOverflows(
   return false;
 }
 
-export type BarMode = "pane" | "page" | "sheet" | "phone";
+export type BarMode = "page" | "phone";
 
 interface BarStep {
   readonly labels: boolean;
   readonly back: "label" | "short" | "icon";
-  readonly comments: "full" | "short" | "count" | "digits";
+  readonly comments: "full" | "short" | "count" | "digits" | "none";
   readonly gaps: "normal" | "tight";
 }
 
@@ -56,7 +56,7 @@ export function fitBar(bar: HTMLElement, steps: BarSteps): void {
   const back = bar.querySelector(".rd-back");
   const short = bar.querySelector<HTMLElement>(".rd-back-short");
   const long = bar.querySelector<HTMLElement>(".rd-back-long");
-  const comments = bar.querySelector(".rd-cm");
+  const comments = bar.querySelector<HTMLElement>(".rd-cm");
   const full = bar.querySelector<HTMLElement>(".rd-cm-full");
   const brief = bar.querySelector<HTMLElement>(".rd-cm-short");
   const count = bar.querySelector<HTMLElement>(".rd-cm-count");
@@ -69,6 +69,7 @@ export function fitBar(bar: HTMLElement, steps: BarSteps): void {
     setHidden(long, step.back === "short");
     comments?.classList.toggle("full", step.comments === "full");
     comments?.classList.toggle("digits", step.comments === "digits");
+    setHidden(comments, step.comments === "none");
     setHidden(full, step.comments !== "full");
     setHidden(brief, step.comments !== "short");
     setHidden(count, step.comments !== "count" && step.comments !== "digits");

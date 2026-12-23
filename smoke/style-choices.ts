@@ -7,7 +7,6 @@ import { knownLook, LookRecord } from "../src/core/contract/look-contract.ts";
 import { sequence } from "../tools/readme-images/sequence.ts";
 import { pixelsOf } from "../web/src/css-length.ts";
 import { withSlowNetwork } from "./layout-shift-flow.ts";
-import { pickLayout } from "./screen-checks.ts";
 import {
   checkExtensionPages,
   checkFirstPaint,
@@ -106,7 +105,6 @@ export async function styleChoices(page: Page, browser: Browser): Promise<void> 
   await checkLegacyLook(page);
   await checkRefusedStyle(page);
   await checkFullStorage(page);
-  await pickLayout(page, "Grid", "grid");
   const opener = page.getByRole("button", { name: "Look settings", exact: true }).first();
   const panel = page.getByRole("dialog", { name: "Look settings", exact: true });
   const choose = (group: string, name: string) =>
@@ -177,7 +175,6 @@ export async function styleChoices(page: Page, browser: Browser): Promise<void> 
       },
     );
     await expect(root).toHaveAttribute("data-theme", "sepia");
-    await expect(root).toHaveAttribute("data-layout", "grid");
   };
   await expectReset();
   await page.reload();
@@ -190,6 +187,5 @@ export async function styleChoices(page: Page, browser: Browser): Promise<void> 
   await opener.click();
   await choose("Theme", "Light");
   await page.keyboard.press("Escape");
-  await pickLayout(page, "List", "list");
   expect(errors).toEqual([]);
 }

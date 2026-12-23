@@ -5,7 +5,7 @@ import { EMPTY_LIST, NOTICES } from "../web/src/text.ts";
 import { watchContext } from "./document-checks.ts";
 import { afterTwoFrames } from "./reader-side-items.ts";
 import { pasteLink } from "./saved-page-flow.ts";
-import { PHONE, pickLayout } from "./screen-checks.ts";
+import { PHONE } from "./screen-checks.ts";
 
 const SLOW_4G = {
   offline: false,
@@ -108,7 +108,6 @@ async function onSlowPhone(
     const phone = await context.newPage();
     await withSlowNetwork(phone, async () => {
       await phone.goto("/");
-      await expect(phone.locator(".app")).toHaveAttribute("data-layout", "list");
       await run(phone, shiftsOn);
       await expectNoViolations(phone);
     });
@@ -120,13 +119,8 @@ async function onSlowPhone(
 export async function emptyLibraryShifts(page: Page, browser: Browser): Promise<void> {
   await onSlowPhone(page, browser, async (phone, shiftsOn) => {
     const firstRun = phone.getByRole("heading", { name: EMPTY_LIST.heading, exact: true });
-    const list = await shiftsOn(phone, "empty List", firstRun);
-    await pickLayout(phone, "Grid", "grid");
-    expect(await shiftsOn(phone, "choose Grid", firstRun)).toEqual([]);
-    await phone.reload();
-    await expect(phone.locator(".app")).toHaveAttribute("data-layout", "grid");
-    const grid = await shiftsOn(phone, "empty Grid", firstRun);
-    expect([...list, ...grid]).toEqual([]);
+
+    expect(await shiftsOn(phone, "empty library", firstRun)).toEqual([]);
   });
 }
 
@@ -144,12 +138,12 @@ export async function populatedLibraryShifts(page: Page, browser: Browser): Prom
 
     const topic = await shiftsOn(phone, "Topic page", phone.locator(".ti-row"));
 
-    await phone.goto("/settings");
+    await phone.goto("/settings/ai");
 
     const settings = await shiftsOn(
       phone,
       "Settings",
-      phone.locator('main.st-main[aria-busy="false"] h2'),
+      phone.locator('main[aria-busy="false"] #ai h2'),
     );
 
     await phone.goto(item);

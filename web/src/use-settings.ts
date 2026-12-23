@@ -72,22 +72,17 @@ function useStoredElsewhere(changed: () => void): void {
   }, [changed]);
 }
 
-function useShownSettings(initial: Settings, onLayoutChange: () => void) {
+function useShownSettings(initial: Settings) {
   const [settings, setSettings] = useState(initial);
   const shown = useRef(initial);
 
-  const show = useCallback(
-    (choices: Readonly<Partial<Settings>>) => {
-      const next = withChoices(parseStored(readCache(), shown.current), choices);
-      if (serialize(next) === serialize(shown.current)) return;
+  const show = useCallback((choices: Readonly<Partial<Settings>>) => {
+    const next = withChoices(parseStored(readCache(), shown.current), choices);
+    if (serialize(next) === serialize(shown.current)) return;
 
-      if (next.layout !== shown.current.layout) onLayoutChange();
-
-      shown.current = next;
-      setSettings(next);
-    },
-    [onLayoutChange],
-  );
+    shown.current = next;
+    setSettings(next);
+  }, []);
 
   return { settings, show };
 }
@@ -108,8 +103,8 @@ function usePageLook(settings: Settings) {
   return { themeNote, attributes };
 }
 
-export function useSettings(onLayoutChange: () => void, initial: Settings, signedIn: boolean) {
-  const { settings, show } = useShownSettings(initial, onLayoutChange);
+export function useSettings(initial: Settings, signedIn: boolean) {
+  const { settings, show } = useShownSettings(initial);
   const { themeNote, attributes } = usePageLook(settings);
   const { pick: queue, choices, unsaved, ready } = useInstanceLook(signedIn, show);
 

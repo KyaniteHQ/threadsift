@@ -8,6 +8,7 @@ import { openingItemJob } from "../../../core/kernel/job-rows.ts";
 import { jobIs } from "../../../core/kernel/job-tables.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
 import {
+  IS_READ,
   digests,
   items,
   itemTags,
@@ -18,9 +19,14 @@ import {
 } from "../../../core/kernel/schema.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
 
-export function itemTextReplaced(db: Database, where: SQL) {
+const READING_AFTER = {
+  "other-text": { readingProgress: null, readToEnd: false },
+  "post-gone": { readingProgress: null, readToEnd: IS_READ },
+};
+
+export function itemTextReplaced(db: Database, where: SQL, by: keyof typeof READING_AFTER) {
   return [
-    db.update(items).set({ readingProgress: null, readToEnd: false }).where(where),
+    db.update(items).set(READING_AFTER[by]).where(where),
     ...STALE.itemChanged(db, where),
   ] as const;
 }

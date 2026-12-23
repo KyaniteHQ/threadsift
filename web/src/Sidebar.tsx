@@ -27,9 +27,6 @@ function FilterSlot({
   clearChosen: () => void;
   hasRows: boolean;
 }>) {
-  const bar = look.settings.layout === "grid";
-  const collapsible = bar ? look.narrow : look.medium;
-
   if (loading) return <div className="filters-slot" data-loading aria-hidden="true" />;
 
   if (counts === null || counts.total === 0) return null;
@@ -40,8 +37,8 @@ function FilterSlot({
         counts={counts}
         filters={filters}
         searching={searching}
-        collapsible={collapsible}
-        bar={bar}
+        collapsible={look.medium}
+        bar={false}
         choose={choose}
         clearChosen={clearChosen}
         hasRows={hasRows}
@@ -51,7 +48,6 @@ function FilterSlot({
 }
 
 export function Sidebar({
-  id,
   look,
   counts,
   loading,
@@ -66,7 +62,6 @@ export function Sidebar({
   queue,
   open,
 }: Readonly<{
-  id: string;
   look: Look;
   counts: FilterCounts | null;
   loading: boolean;
@@ -82,7 +77,7 @@ export function Sidebar({
   open: (id: number) => void;
 }>) {
   return (
-    <div id={id} className="lib-side">
+    <div className="lib-side">
       <OwnerOnly>
         <PasteBox save={save} focusOnMount={focusOnMount} items={items} queue={queue} open={open} />
       </OwnerOnly>

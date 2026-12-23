@@ -60,6 +60,7 @@ A choice waits in the browser until the Instance has it:
 - The Look panel is a `<dialog>` inside the app root, never a portal to `body`, so the root's `data-*` rules reach it. The Menu of the masthead is the shared Menu, an ARIA `menu` whose links keep the browser's link keys, such as Control or Command with a click.
 - A press outside closes a panel and leaves focus where the press put it. Returning focus to the button would take it from the field the owner pressed. Under `--bp-narrow` the panel or menu covers the page, so a press outside returns focus to the button.
 - The notice of open Proposals stands before the Look button. Its number comes from a read after the page shows, so it takes room that was free and moves no button. The Proposals page reports its own number after each decision, so the notice needs no second read.
+- A heading that takes focus when a page or a setting opens leaves the focus alone while a panel, a menu or a dialog is open. Base UI gives a message of the app the role `dialog` too, so the message carries `data-toast` and does not count as one. Without that mark, Show in a message would open a setting and leave the focus behind.
 - A page does not move focus to its heading while a panel is open, because the move would close the popover through its `focusout` watcher.
 - The Look panel opened from the masthead is placed from the masthead's end, not anchored to its button, because a Style changes the width of the words after it and so moves the Look button. Until the popover closes it can sit off its button. In Chromium on 2026-12-23, with a notice of 2 Proposals, the masthead showed its page links from 780px up in Ink, from 880px up in Gallery and at every width from 760px up in the other Styles, so below those widths a change of Style can also move the links between the row and the bar at the bottom.
 - `keepInWindow` and `awaitRoom` observe the bar around the containing block, not the containing block. The containing block's width changes while the masthead switches to its short form, and observing it raised a `ResizeObserver` loop error under browser zoom. On 2026-12-08 at a 16px root, in windows 220 to 900px tall, every control of the four panels could be reached by scroll, in normal and forced colours.
@@ -76,27 +77,17 @@ A choice waits in the browser until the Instance has it:
 
 ## Frame and widths
 
-- The gutter spacer `.frame::after` is pure CSS, so no script measures it, and a change between classic and overlay scrollbars, or a zoom, lays the frame out at once. Switching a classic scrollbar to none and back on a loaded page moved the last masthead button by 15px and the Grid's content by 7.5px and back, and left the wordmark where it was (Chromium 156, 2026-11-29). The Grid's first card sits 1px inside its start rule.
+- The gutter spacer `.frame::after` is pure CSS, so no script measures it, and a change between classic and overlay scrollbars, or a zoom, lays the frame out at once. Switching a classic scrollbar to none and back on a loaded page moved the last masthead button by 15px and back, and left the wordmark where it was (Chromium 156, 2026-11-29).
 - `scrollbar-gutter: stable` reserves the room of a classic scrollbar whether or not the box scrolls ([MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/scrollbar-gutter)). In Chromium 156 with scrollbars hidden (headless), it still reserves 15px while an `overflow: scroll` box measures 0, and a box with `width: 0` gets no gutter where `width: fit-content` gets 15px (2026-11-29). The spacer therefore carries the same two declarations as the scrollers.
-- Under 1080px, Grid stacks the paste box above the search row, because the search field, the Layout toggle with its words and a paste box at its width do not fit one row at 760px.
 - Base UI turns a tooltip off for touch, because touch has no hover ([Base UI, Tooltip](https://base-ui.com/react/components/tooltip)). `HelpTip` therefore also opens its tooltip on a press, and its text stays in the page as the description of the button and, where `id` is given, of the field.
 - The masthead is a subgrid over the frame's two columns, and `.pg` scrolls in the row below. The end column of the frame is as wide as a classic scrollbar, so the Menu ends on the line where the content of a scrolling page ends.
 - A Topic page always shows its scrollbar track, because its head is a band across the page and would otherwise end short of the window's edge beside an empty gutter.
 - WCAG 1.4.13 (content on hover or focus) requires that the owner can dismiss a tooltip without moving the pointer or focus. Escape therefore hides the shown tooltip and handles that key press, so no other handler acts on it.
 - With `overflow-wrap: anywhere` alone, Chromium breaks a 45-character name at 300px after 44 characters and leaves one, and `text-wrap: balance` does not balance a break that `overflow-wrap` makes. A byline name with no space therefore uses `word-break: break-all`.
 
-## List panes
-
-- The saved pane widths stay out of the settings object, because they are no Look setting and Reset look leaves them.
-- `--rail-w` and `--list-w` are registered with `@property`, because unregistered, `getComputedStyle` returns the text of the clamp and the script would read no width.
-- The maximums stay fixed at every window width, because the Source rows and a list row gain nothing from more room, so a wider window gives the extra to the Reader.
-- On `(pointer: coarse)` the handle's hit area is 41px at the rail and 40px at the list pane, and covers none of the 54 visible buttons, links, inputs, selects and pictures of the List (Chromium 156, 1080px and 1180px wide, 2026-12-11). A Playwright script on the made-up library of the README screenshots read the boxes of both `hr.split` handles and of every visible `button`, `a[href]`, `input`, `select`, `textarea` and `img`, and found no overlap.
-- The app sets no `dir="rtl"`, so the maths measures every width from the left. A right-to-left layout needs the handles' direction mirrored.
-
 ## Screen chunks
 
 - The setup, sign-in and reset screens stay in the entry chunk. Which one shows is known only after the session answer, and a lazy one would add a request before its form.
-- `narrowAt` can read the width band from the tokens when the entry module runs, because a module script runs only after the stylesheets that stand before it have loaded ([HTML Standard, The end](https://html.spec.whatwg.org/multipage/parsing.html#the-end)).
 - Set the route and the session view only inside a transition. An update outside a transition hides the current screen behind the fallback until the next screen's chunk arrives.
 - Rolldown's automatic splitting makes one common chunk per set of importers ([Rolldown, Automatic code splitting](https://rolldown.rs/in-depth/automatic-code-splitting)), and the entry loads all of them before first paint. The `shared` group therefore takes the modules the entry needs that two chunks share. Its `$initial` tag limits it to modules the entry imports statically ([Rolldown, Manual code splitting](https://rolldown.rs/in-depth/manual-code-splitting)). Without the tag the group also takes a module that only lazy chunks share, and the entry then loads it.
 - After a change to the `codeSplitting` groups or to what is lazy, run `pnpm build` and count the `modulepreload` links in the built `index.html`. Each one is a file that the first paint waits for. No test counts them. The build has 3: the Rolldown runtime, `zod` and `shared`. Measured on 2026-12-23 with `gzip -9 -c <file> | wc -c`, the entry script and these 3 files are 233.1 kB together. Base UI's Menu and Tooltip are about 51 kB of that, because the masthead needs both.
@@ -142,37 +133,56 @@ On 12 December 2026 a Chromium probe of 21 processing Items reached four concurr
 
 ## Reader
 
-### Places
+### One page over the Library
 
-The Sheet is a modal `<dialog>` that holds the Reader's slot and the Previous and Next buttons, because only a descendant of the dialog sits in the top layer above its `::backdrop`.
+- The Library stays mounted and `inert` behind the Reader, because its loaded pages and its scroll position live only in the mounted screen. Any other page is read again from its start when the Reader closes onto it.
+- A covered Library neither scrolls nor takes focus. Three late events could make it do so: a Sort change from another tab, a finished Paste and a Try again. Each does nothing while an Item is open, and closing the Reader puts the focus on the right row.
+- Escape does not close the Reader, because it belongs to the menus, dialogs and messages over it.
+- An Item that the list does not hold is read by its id whatever the list does, so an address still opens its Item when the list read fails.
+- The first detail read starts before the Reader's module arrives. It belongs to one library and one Item, because a Restore can use an Item number again. When the owner leaves the Item or the library changes, the read is dropped, and a later visit reads again.
+
+### Previous, Next and focus
+
+- The reading order is taken from the list when the Reader opens and only grows. A list that is read again or sorted differently while an Item is open would otherwise move the owner to another place. Items that leave the filters stay in the order, and deleted ones are skipped. After a refresh the order starts again from the first loaded page.
+- An Item opened from its address has no order, also when the list happens to hold it, because the owner did not come from the list.
+- For closing onto a page other than the Library, the route remembers the whole address of the link that opened the reading, because one Item can have several links on the Highlights page.
+
+### Arrivals
+
+An address with a Highlight or `?note` belongs to one visit, so Back to it reaches the place again. The reading place is safe while the arrival waits for a page of comments or a fold: closing the Reader then saves a place only when the owner scrolled. When the Highlight is gone, or a Demo visitor sees no Note, the saved place returns.
 
 ### The side column
 
 - A container query cannot decide between one column and the side column, because a query's size cannot read a custom property, and `--measure-read` changes with the Style, the Text size and the Text width. `--rd-fit` is therefore registered with `@property` as a length, and a script compares the Reader's slot with its pixel value. A browser without `@property` keeps one column.
 - A Contents entry is a button and not a link, because a hash in the address would push a history entry without a return address ([Addresses and history](#addresses-and-history)).
 - The post text's headings are read from the DOM, because only the DOM shows what `react-markdown` drew. The HTML tag names that a heading's label drops are the elements of the content sectioning, text content, inline text semantics, image and multimedia, embedded content, demarcating edits, table content and interactive groups of the [MDN element index](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements), without the script, form and document elements, plus `svg`, `path`, `center` and `font`, which READMEs still use in headings.
-- The `n` and `c` keys focus their target before they scroll to it, because the Note grows when it takes focus, and a scroll before the growth would leave its last lines below the fold.
 
 ### Freshness
 
-- The Reader reads the detail again when the list row of its Item arrives with another `revision`, another status or another Digest outcome ([Item revision](decisions-and-evidence.md#item-revision)). A Highlight kept or removed in the Reader and a Note saved in it raise the revision too. The answer of each carries the new revision as `itemRevision`, and a row that arrives with that revision starts no read, because the Reader already shows its own change. A change from elsewhere that is stored after the Reader's save gives the row a higher revision, so the Reader reads. A removal that answers 404 names no revision, so the next row with another revision starts a read. Reading progress raises nothing.
+- The Reader reads the detail again when the list row of its Item arrives with another `revision`, another status or another Digest outcome ([Item revision](decisions-and-evidence.md#item-revision)). A Highlight kept or removed in the Reader and a Note saved in it raise the revision too. The answer of each carries the new revision as `itemRevision`, and a row that arrives with that revision starts no read, because the Reader already shows its own change. A change from elsewhere that is stored after the Reader's save gives the row a higher revision, so the Reader reads. A removal that answers 404 names no revision, so the next row with another revision starts a read. A Reading progress raises nothing, and a mark as read or unread raises the revision.
 - The detail answer carries `relatedPending`, true while a Related Items pick for the Item is queued or running. While it is true, the open Reader polls `GET /api/items/{id}/related-pick`, which answers only that fact, and reads the detail again once when the answer turns false, so a slow read is never cut short by the next poll. It polls again only when a later detail answer from the Instance says another pick is pending. A Highlight kept or removed in the Reader changes the shown detail but is no such answer. A Highlight edit during that read makes the Reader drop the answer and read once more, as it does for any detail read, so the edit and the Related Items both show. The Reader polls because nothing else tells it that a pick ended: a pick that stores nothing leaves the list row as it was, the browser asks for the status only of an Item that is processing, and the Log gets a `related` entry only when a pick stores at least one Item.
 - The Reader reads the detail again when the page is shown again, and when a successful list read leaves out an open Item that the last successful list read held. A list that is loading or failed in between does not count, so a failed search and a retry that leaves the Item out still read it again. An Item deleted in another tab then closes its Reader.
 - A Note save reads the list again when a word search is active at the moment the save answers, because the search matches Note text. A search started while the save was on its way counts.
 - A Note editor with no unsaved text takes a newer Note that a read of the detail brings. An editor with unsaved text keeps it, and its save meets the usual revision conflict.
 
+### Note saves and drafts
+
+- The field is read-only while a save runs, and the save is kept outside the editor. Otherwise an owner who saves B, types A again and opens the Item once more would lose A: a read sent before the save still answers A, the draft equals it and is dropped, and then B is stored.
+- After a save with no answer, the text counts as unsaved even when it equals the last known Note, because the Instance may have stored the attempt or can still store it. A read at the revision of the attempt proves nothing. Only a read above it does, and it asks the owner when the texts differ. After a refresh the page no longer knows of the attempt.
+- A draft that `sessionStorage` refuses is held in memory, and the Note says that it is kept only while the page is open. While memory holds an entry for an Item, no read looks into storage, so an older text cannot return. The entry also remembers a removal that storage refused.
+
 ### Motion
 
 - React pairs two named `<ViewTransition>` boundaries only when one unmounts and one with the same name mounts in the same commit. Two mounted boundaries with one name get a development error, and the browser then skips the transition ([React, ViewTransition](https://react.dev/reference/react/ViewTransition)).
-- React skips view transitions that start inside a `popstate` event ([React, ViewTransition](https://react.dev/reference/react/ViewTransition), Building View Transition enabled routers). The route therefore draws the address of a `popstate` in a later task, so a browser Back that closes the Reader runs it back into its card too.
+- React skips view transitions that start inside a `popstate` event ([React, ViewTransition](https://react.dev/reference/react/ViewTransition), Building View Transition enabled routers). The route therefore draws the address of a `popstate` in a later task, so a browser Back that closes the Reader runs it back into its row too.
 - View transitions and `view-transition-class` are Baseline Newly available since 2025-10-14 ([MDN, View Transition API](https://developer.mozilla.org/en-US/docs/Web/API/View_Transition_API)). Without the API React commits at once with no motion. Chromium 111 to 124 and Safari 18.0 to 18.1 use the browser's default duration, because they support view transitions but lack [view-transition-class](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/view-transition-class).
 
 ### Reading place
 
 - A `wheel` or `touchmove` listener is passive, and the compositor can scroll the slot before the listener runs. The Reader therefore detects the owner's scroll by comparing the slot's `scrollTop` with its value at the previous `scroll` event, not at the moment of the input. The `scroll` event that the browser queues for the Reader's own reset arrives before any input, so it never counts.
 - A reading place lives in `sessionStorage`, so each tab keeps its own.
-- The movement check, the save delay and the measurement of Reading progress belong to one text revision. When a refresh replaces the text, the Reader starts again at the new revision and saves nothing until the owner scrolls, except that new text that fits on one screen gets 100 at once, as when the Reader opens it. The last save of the earlier revision carries that revision. The Instance refuses it, and the list reads again up to its loaded edge, so the row shows the stored value.
-- React removes the Sheet's dialog after the Reader's cleanup, so the slot still has layout during the final save. Closing the dialog earlier would hide the slot and clear the stored place.
+- The movement check, the save delay and the measurement of Reading progress belong to one text revision. When a refresh replaces the text, the Reader starts again at the new revision and saves nothing until the owner scrolls, except that new text that fits on one screen gets 100 at once, as when the Reader opens it. Each save also carries the newest Item revision the Reader knows: the higher of the row's and the detail's, which a Highlight or a Note saved in the Reader updates. The last save of the earlier text carries that text's revision. The Instance refuses it, and the list reads again up to its loaded edge, so the row shows the stored value.
+- React removes the Reader's slot after its cleanup, so the slot still has layout during the final save.
 - Without a scroll margin, Chromium scrolls the slot up by half its height to show a focused control of the sticky Reader bar, because the bar's controls sit inside the slot's `scroll-padding-top`. Each control of the bar therefore sets `scroll-margin-block-end` to the window's height (`--vh`) ([measurement](decisions-and-evidence.md#reading-place-at-a-close)).
 
 ### Post text renderer
@@ -183,33 +193,41 @@ The Sheet is a modal `<dialog>` that holds the Reader's slot and the Previous an
 ### Comments
 
 - Replies nest as lists inside their parent's list item (the WAI nested-list pattern), because the section is read top to bottom and holds links and buttons. The ARIA `tree` role is for a widget with arrow-key selection.
-- On a phone the Reader bar holds at most five 44px controls: Back, Comments, Look settings, Open on the Source and Delete. Below 295px it first narrows the gap between them, and below 283px it shows the Comments count without icon or side padding, because a Kept count can reach 2,000 and `1,000` needs 35px at the default size. A Playwright script narrowed a 360px viewport one pixel at a time on an Item with 5 of 64 Kept comments and read the classes of `.rd-bar` (Chromium 156, 2026-12-11).
+- On a phone the Reader bar holds up to seven 44px controls: Back, Previous, Next, Comments, Look settings, Open on the Source and More. Below 399px it narrows the gap between them, and below 379px it leaves the Comments button out, because the More menu leads to the comments too. The six that remain fit from 315px. A Playwright script narrowed the window one pixel at a time on an Item of a thread with 64 comments, opened from the middle of the list, and read the classes and the overflow of `.rd-bar` (Chromium 156, 2026-12-23).
 
 ## Live regions
 
 - A live region that is inserted together with its text is not reliably announced. A region that reports the result of a press or of a read the owner can try again therefore mounts empty first.
 - Orca 51.1 with Gecko may classify a text insertion in an alert as a system event, and its live presenter queues events classified as live-region updates. See [Orca's live region presenter](https://gitlab.gnome.org/GNOME/orca/-/blob/51.1/src/orca/live_region_presenter.py) and [the ARIA alert role](https://www.w3.org/TR/wai-aria-1.2/#alert).
-- Orca 51.1 can read the Sheet's text on entry before it speaks the live result, so the Paste card's title stays in reading order. See [Orca's dialog speech generator](https://gitlab.gnome.org/GNOME/orca/-/blob/51.1/src/orca/speech_generator.py).
 - Orca can discard a queued live message when focus interrupts speech, so a screen moves focus first and announces after focus settles. See [Orca's presentation manager](https://gitlab.gnome.org/GNOME/orca/-/blob/51.1/src/orca/presentation_manager.py) and [Orca's live region queue](https://gitlab.gnome.org/GNOME/orca/-/blob/51.1/src/orca/live_region_presenter.py).
 - The count lines of the Library list, the Highlights page and the Import screen have no live role, because a live region on them would read every change of the text, such as a typed key or a polling answer. A separate region reads the count once, after `ANNOUNCE_SETTLE_MS` (a chosen bound), when the answer matches the current search and filters.
-- The Reader's announcer stays separate from the count, because deleting an Item changes the count, and a shared region would replace "Item deleted" with that count.
+- The screen's announcer stays separate from the count, because deleting an Item changes the count, and a shared region would replace "Item deleted" with that count. It sits outside the pages, so "Item deleted" is also said when the Reader closes onto another page.
 
 ## Settings page
 
-### Load
+### One setting at a time
 
-A section's loaded height depends on its answer, so its loading placeholder cannot reserve it. Before paint, `SettingsMain` moves the scroll position by the height that a section above the one in view gained or lost, so the section in view stays where it was.
+- Every setting stays mounted, and all but one carry `hidden`. Typed text, a key or token that shows once, a running upload and a poll would otherwise end when the owner opens another setting. The address alone says which one is shown, so Back and Forward need no state of their own.
+- The page reads the setting on show first. The page sends one request for each setting, and a browser runs only a few HTTP/1.1 requests to one host at a time, so the shown one could otherwise wait behind the others.
+- `/settings` is one address for two screens: Look beside the list from `--bp-narrow` up, and the list alone below. The address stays `/settings` at every width, so a window that changes width adds no history entry and a link to it works on every screen.
 
-### Rail and sections
+### What a hidden setting may do
 
-The repository keeps a script to mark the section in view instead of `scroll-target-group` and `:target-current`, which only Chromium 140 and later supports ([MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/:target-current)).
+- Its work goes on, but it takes no key and says nothing. Escape listens on the whole page, so without this rule Escape in one setting would drop a Daily budget typed in another. A failure that arrives while its setting is hidden is on screen when the owner comes back and is never read out late.
+- A new owner key, a key whose activation got no clear answer and a new agent token show once, and leaving Settings loses them. While their setting is hidden, a message of the app with Show stands for each. It has no time limit and never holds the value.
+- The model list ignores a width of 0. A hidden setting measures 0, and storing it would replace the height that the next visit reserves.
+
+### What the list marks
+
+- The list marks only a setting that needs the owner, by the rules of `setting-exceptions.ts`. Each mark is computed from the answer that the setting's own form draws, so a repair takes it away without a reload. A failed read, a new key and a new token stay out of the list, because they belong to this visit and not to the Instance.
+- The list starts no check of its own, because a check can cost money. The Obsidian conflicts are read again only while that setting is on show, so their mark is as fresh as the last look at it.
 
 ### Model list
 
 - A typed key goes only to the Base URL it was typed for. The key field clears as soon as the Base URL text becomes another address, and a changed Provider clears it too. A saved key never reaches the browser. The Instance uses it when the Provider and Base URL equal the saved ones.
 - A list of models draws at most `MODEL_ROWS_SHOWN` matches. A keystroke in the filter took 49 to 66 ms to the next paint with 100 rows drawn, 114 ms with 300, 184 ms with 1,000, 901 ms with 3,000 and 8,961 ms with 10,000 (Chromium 1284px wide, a local `/models` answer of that many ids, one run each, 2026-11-29), which is why the cap is 100.
 
-### GitHub token section
+### GitHub token
 
 The prefilled link to GitHub's new fine-grained token page omits `target_name`, which has a known bug ([community discussion 188111](https://github.com/orgs/community/discussions/188111)).
 
@@ -234,4 +252,3 @@ The prefilled link to GitHub's new fine-grained token page omits `target_name`, 
 - After a change to the icon source in the design system, run `pnpm run build:icons`. No check compares the committed icons with the source, because the generator needs Chromium, which the CI `check` job does not install.
 - A share arrival's address only selects what to show and never saves, so a forged address writes nothing.
 - A share waits in the address of the history entry it arrived on until its card or its link was shown and used, so a refresh, a sign-in or a failed read does not lose it. No other entry gets a copy, because a shared link can hold a secret of another site. A card that shows twice is harmless, because the Instance saved the Item before it redirected.
-- In List, the first Item does not open by itself while a share waits, because it would replace the Library entry that holds the share.

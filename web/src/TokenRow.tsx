@@ -8,6 +8,8 @@ import { BudgetEdit } from "./BudgetEdit.tsx";
 import { filled } from "./filled.ts";
 import { ageLabel } from "./saved-label.ts";
 import { scopeList } from "./ScopePicker.tsx";
+import { ASK, SETTING_ACTIONS, SETTING_NOTE, SETTING_PROBLEM } from "./SettingParts.tsx";
+import { DANGER_BUTTON, QUIET_BUTTON } from "./SwapButton.tsx";
 import type { RowBudget } from "./token-budget.ts";
 import { useEscape, useFocusOnMount } from "./use-form.ts";
 
@@ -32,19 +34,10 @@ function budgetMeta({ budget }: Token): string {
       });
 }
 
-function metaOf(token: Token, now: number): string {
-  const created = filled(SETTINGS.created, { when: ageLabel(token.createdAt, now) });
-
-  const used =
-    token.lastUsedAt === null
-      ? SETTINGS.neverUsed
-      : filled(SETTINGS.lastUsed, { when: ageLabel(token.lastUsedAt, now) });
-
-  if ("kind" in token.scopes) return `${created} · ${used}`;
-
-  const scopes = filled(SETTINGS.scopesMeta, { scopes: scopeList(token.scopes) });
-
-  return `${created} · ${used} · ${scopes}`;
+function usedMeta({ lastUsedAt }: Token, now: number): string {
+  return lastUsedAt === null
+    ? SETTINGS.neverUsed
+    : filled(SETTINGS.lastUsed, { when: ageLabel(lastUsedAt, now) });
 }
 
 function Confirm({
@@ -60,20 +53,24 @@ function Confirm({
   useEscape(cancel);
 
   return (
-    <fieldset className="tok-ask" aria-labelledby={questionId}>
-      <p id={questionId}>{filled(SETTINGS.revokeAsk, { name: token.name })}</p>
-      <p className="tok-effect">{SETTINGS.revokeEffect}</p>
-      <button
-        type="button"
-        className="btn btn-danger"
-        aria-disabled={revoking ? true : undefined}
-        onClick={revoke}
-      >
-        {SETTINGS.revokeConfirm}
-      </button>
-      <button ref={cancelButton} type="button" className="btn" onClick={cancel}>
-        {SETTINGS.cancel}
-      </button>
+    <fieldset className={`${ASK} mt-s2 w-full`} aria-labelledby={questionId}>
+      <p id={questionId} className="m-0 text-body">
+        {filled(SETTINGS.revokeAsk, { name: token.name })}
+      </p>
+      <p className={SETTING_NOTE}>{SETTINGS.revokeEffect}</p>
+      <div className={SETTING_ACTIONS}>
+        <button
+          type="button"
+          className={DANGER_BUTTON}
+          aria-disabled={revoking ? true : undefined}
+          onClick={revoke}
+        >
+          {SETTINGS.revokeConfirm}
+        </button>
+        <button ref={cancelButton} type="button" className={QUIET_BUTTON} onClick={cancel}>
+          {SETTINGS.cancel}
+        </button>
+      </div>
     </fieldset>
   );
 }
@@ -136,11 +133,11 @@ function Controls({
   revokeRef: RefObject<HTMLButtonElement | null>;
 }>) {
   return (
-    <div className="ai-actions">
+    <div className={SETTING_ACTIONS}>
       <button
         type="button"
         ref={budgetRef}
-        className="btn"
+        className={QUIET_BUTTON}
         aria-label={filled(SETTINGS.budgetChangeNamed, { name: token.name })}
         onClick={edit}
       >
@@ -149,7 +146,7 @@ function Controls({
       <button
         type="button"
         ref={revokeRef}
-        className="btn"
+        className={QUIET_BUTTON}
         aria-label={filled(SETTINGS.revokeNamed, { name: token.name })}
         onClick={ask}
       >
@@ -204,6 +201,24 @@ function Aside({
   );
 }
 
+function Facts({ token, now }: Readonly<{ token: Token; now: number }>) {
+  return (
+    <div className="min-w-0 flex-1 basis-[14rem]">
+      <p className="m-0 text-body font-control wrap-anywhere">{token.name}</p>
+      {"kind" in token.scopes ? (
+        <p className={SETTING_PROBLEM}>{SETTINGS.scopesNone}</p>
+      ) : (
+        <p className={SETTING_NOTE}>{scopeList(token.scopes)}</p>
+      )}
+      <p className={SETTING_NOTE}>{usedMeta(token, now)}</p>
+      <p className={SETTING_NOTE}>{budgetMeta(token)}</p>
+      <output className="fld-err">
+        {token.budget.kind === "spent" ? SETTINGS.budgetSpent : null}
+      </output>
+    </div>
+  );
+}
+
 export function TokenRow({
   token,
   now,
@@ -231,16 +246,8 @@ export function TokenRow({
   );
 
   return (
-    <li className="tok">
-      <div className="tok-main">
-        <p className="tok-name">{token.name}</p>
-        <p className="tok-meta">{metaOf(token, now)}</p>
-        {"kind" in token.scopes ? <p className="fld-err">{SETTINGS.scopesNone}</p> : null}
-        <p className="tok-meta">{budgetMeta(token)}</p>
-        <output className="fld-err">
-          {token.budget.kind === "spent" ? SETTINGS.budgetSpent : null}
-        </output>
-      </div>
+    <li className="flex flex-wrap items-center justify-between gap-x-s5 py-s2">
+      <Facts token={token} now={now} />
       <Aside
         token={token}
         asking={asking}

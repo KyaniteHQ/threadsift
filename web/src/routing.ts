@@ -19,7 +19,7 @@ import type { Entry, RouteEvent, RouteState, RouteStep } from "./route-state.ts"
 
 export const SCREEN_TRANSITION = "navigation";
 
-export interface Route extends Pick<RouteState, "address" | "back" | "visit"> {
+export interface Route extends Pick<RouteState, "address" | "back" | "visit" | "opener"> {
   readonly path: string;
   readonly openId: number | null;
   readonly arrival: ShareArrival | null;
@@ -153,7 +153,7 @@ function useActions(live: Readonly<RefObject<RouteState>>, send: (event: RouteEv
 export function useRouting(entered: RouteState): Route {
   const { drawn, live, send } = useRouteState(entered);
   const actions = useActions(live, send);
-  const { address, back, visit } = drawn;
+  const { address, back, visit, opener } = drawn;
 
   return useMemo(() => {
     const path = pathOf(address);
@@ -162,12 +162,13 @@ export function useRouting(entered: RouteState): Route {
       address,
       back,
       visit,
+      opener,
       path,
       openId: itemIdOf(path),
       arrival: arrivalAt(address),
       ...actions,
     };
-  }, [actions, address, back, visit]);
+  }, [actions, address, back, opener, visit]);
 }
 
 export function hasModifier({

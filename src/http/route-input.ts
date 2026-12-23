@@ -4,7 +4,13 @@ import { z } from "zod";
 import { DATABASE_HEADER } from "../core/contract/access-contract.ts";
 import { CanonicalNumberTextSchema } from "../core/contract/canonical-number.ts";
 import { parseCursor as parseHighlightsCursor } from "../core/contract/highlights-page-contract.ts";
-import { DEFAULT_SORT, ITEM_SORTS, SEARCH_MAX, SOURCES } from "../core/contract/item-contract.ts";
+import {
+  DEFAULT_SORT,
+  ITEM_SORTS,
+  ITEM_VIEWS,
+  SEARCH_MAX,
+  SOURCES,
+} from "../core/contract/item-contract.ts";
 import { parseCursor as parseItemCursor } from "../core/contract/item-cursor.ts";
 import { HttpUrlSchema } from "../core/contract/item-wire.ts";
 import type { Audience } from "../core/contract/link-place.ts";
@@ -54,6 +60,10 @@ export const ItemQuerySchema = z
     q: FILTER_FIELDS.q.meta({
       description:
         "Matches Items that hold every word it contains, as the start of a word (a word of one letter matches only a whole word), in the title, the Digest's title, post text, Kept comments, Summary, Tags, a GitHub repository's description and topics, Highlights or Note.",
+    }),
+    view: z.enum(ITEM_VIEWS).optional().meta({
+      description:
+        "The Items to list by how far the owner read them: `to-read` for those that are Unread or Started, `started` for those that are Started, and `all` (the default) for every Item. An Item is Read when its `readToEnd` is true, else Started when it holds a `readingProgress`, else Unread.",
     }),
     url: HttpUrlSchema.optional(),
     sort: z.enum(ITEM_SORTS).optional().meta({

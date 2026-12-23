@@ -5,6 +5,7 @@ import type { HighlightsView } from "../../src/core/contract/highlight-contract.
 import type { ItemDetail } from "../../src/core/contract/item-detail-wire.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { fetchItemDetail, fetchRelatedPick } from "./api.ts";
+import { useLoadedDatabase } from "./database-context.ts";
 import { takeEarlyDetail } from "./item-detail-early.ts";
 import { useLatest } from "./use-latest.ts";
 import { usePolling } from "./use-polling.ts";
@@ -63,6 +64,17 @@ function settled(was: Answer | null, id: number, state: Answer["state"]): Answer
     : { id, state };
 }
 
+function changed(
+  was: Answer | null,
+  change: (detail: ItemDetail) => Readonly<{ revision: number; highlights?: HighlightsView }>,
+): Answer | null {
+  if (was?.state.status !== "ready") return was;
+
+  const { detail } = was.state;
+
+  return { id: was.id, state: { ...was.state, detail: { ...detail, ...change(detail) } } };
+}
+
 function useActions(
   setAnswer: Dispatch<SetStateAction<Answer | null>>,
   setAttempt: Dispatch<SetStateAction<number>>,
@@ -90,16 +102,12 @@ function useActions(
   const editHighlights = useCallback(
     (edit: (view: HighlightsView) => HighlightsView, itemRevision: number | null) => {
       refreshAfterEdit(itemRevision);
-      setAnswer((was) => {
-        if (was === null || was.state.status !== "ready") return was;
-
-        const { detail } = was.state;
-
-        return {
-          id: was.id,
-          state: { ...was.state, detail: { ...detail, highlights: edit(detail.highlights) } },
-        };
-      });
+      setAnswer((was) =>
+        changed(was, (detail) => ({
+          highlights: edit(detail.highlights),
+          revision: itemRevision ?? detail.revision,
+        })),
+      );
     },
     [setAnswer, refreshAfterEdit],
   );
@@ -163,9 +171,10 @@ function useRelatedPick(
 }
 
 async function earlyDetail(
+  database: string,
   request: Readonly<{ id: number; refresh: string }>,
 ): Promise<ItemDetail | null> {
-  const answer = await takeEarlyDetail(request.id);
+  const answer = await takeEarlyDetail(database, request.id);
 
   if (answer === null || answer === "gone") return null;
 
@@ -188,6 +197,7 @@ function useDetailRead(
   }>,
 ): void {
   const gone = useEffectEvent(forget);
+  const database = useLoadedDatabase();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -195,7 +205,7 @@ function useDetailRead(
 
     const read = async (): Promise<void> => {
       const found =
-        (await earlyDetail(request)) ??
+        (await earlyDetail(database, request)) ??
         (await fetchItemDetail(request.id, controller.signal).catch(() => null));
 
       if (controller.signal.aborted) return;
@@ -216,7 +226,7 @@ function useDetailRead(
     return () => {
       controller.abort();
     };
-  }, [request, edits, setAnswer, setAttempt]);
+  }, [database, request, edits, setAnswer, setAttempt]);
 }
 
 export function useItemDetail(
@@ -241,9 +251,10 @@ export function useItemDetail(
   const noteSaved = useCallback(
     (itemRevision: number) => {
       adopt(itemRevision);
+      setAnswer((was) => (was?.id === id ? changed(was, () => ({ revision: itemRevision })) : was));
       reloadSearch();
     },
-    [adopt, reloadSearch],
+    [id, adopt, reloadSearch],
   );
 
   const request = useMemo(() => ({ id, refresh, attempt }), [id, refresh, attempt]);

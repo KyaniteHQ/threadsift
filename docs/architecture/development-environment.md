@@ -45,7 +45,7 @@ The names in the made-up library cannot exist on the real sites: X handles longe
 
 The article pictures of the made-up library are generated images with no text and no logos, cropped to 1200 × 630.
 
-No capture saves reading progress. The Reader saves it shortly after a scroll, and an Item that fits on one screen saves 100 when the Reader opens it, so either could otherwise put a progress line on that Item's Grid card in one run and not in the next.
+No capture saves Reading progress or a mark. The Reader saves it shortly after a scroll, and an Item that fits on one screen saves 100 when the Reader opens it, so either could otherwise put a progress line on that Item's List row in one run and not in the next.
 
 The screenshots are not part of the gate. After a change to a screen, to the library data or to the look of the frame, run the command and commit the changed images with the change.
 
@@ -68,7 +68,7 @@ Start it with `node tools/ui-notes/serve.ts` and stop it with SIGINT or SIGTERM.
 - **The owner key.** The launcher prints the path of a mode 0600 file that holds the key of the new Instance, never the key.
 - **Notes stay in one browser, on their route.** The toolbar keeps its notes in the browser's local storage for each origin, apart for each pathname and hash, and **Copy** copies the notes of the route on screen. `show` takes the first free port from 8900, so when another publication holds 8900 at the next start, the link has another origin and shows none of the earlier notes. The app changes route with `history.pushState`, which fires no `popstate`, so `mountUiNotes` renders the toolbar with Agentation's `useHashLocation` and a `key` that follows the Navigation API's `currententrychange` event, and the toolbar starts again on each committed route. Without the key it keeps showing the first route's notes.
 - **Only this launcher loads the toolbar.** The production build, `devenv up`, the smoke, the README screenshots and the layout-shift sweep never load it.
-- **The toolbar follows the open modal.** The Sheet, the Delete dialog and the panels use `showModal()`, which makes the rest of the page inert, so the toolbar moves into the topmost open modal and back to `document.body` when the last one closes.
+- **The toolbar follows the open modal.** The Delete dialog and the panels use `showModal()`, which makes the rest of the page inert, so the toolbar moves into the topmost open modal and back to `document.body` when the last one closes.
 - **Keys.** While the toolbar is expanded, Agentation takes the single keys P and L, and once a note exists also C, H, S and X. Then the Reader's C (Contents) does nothing, so collapse the toolbar to use it. With no note, or with the toolbar collapsed, C opens Contents. Observed on 2026-12-11 with the launcher's link in Chromium.
 - **Desktop browsers only.** Agentation supports no touch browser.
 

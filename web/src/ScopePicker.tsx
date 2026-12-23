@@ -3,8 +3,9 @@ import { useCallback, useId } from "react";
 import { SCOPES } from "../../src/core/contract/agent-token-contract.ts";
 import type { Scope } from "../../src/core/contract/agent-token-contract.ts";
 import { SETTINGS } from "./access-text.ts";
-import { AssertiveNote } from "./Alert.tsx";
+import { Alert } from "./Alert.tsx";
 import { CheckOption } from "./CheckOption.tsx";
+import { NamedPart, SETTING_ERROR, SETTING_NAME } from "./SettingParts.tsx";
 
 const SCOPE_LABELS = {
   read: SETTINGS.scopeRead,
@@ -26,6 +27,8 @@ const SCOPE_HINTS = {
   reddit: SETTINGS.scopeHintReddit,
 } as const satisfies Readonly<Record<Scope, string>>;
 
+const ALL_HINTS = SCOPES.map((scope) => `${SCOPE_LABELS[scope]}: ${SCOPE_HINTS[scope]}`).join(" ");
+
 function ScopeOption({
   scope,
   checked,
@@ -36,7 +39,7 @@ function ScopeOption({
   }, [toggle, scope]);
 
   return (
-    <li className="tok-scope">
+    <li>
       <CheckOption
         label={SCOPE_LABELS[scope]}
         hint={SCOPE_HINTS[scope]}
@@ -59,12 +62,21 @@ export function ScopePicker({
   error: string | null;
 }>) {
   const errorId = useId();
+  const nameId = useId();
 
   return (
     <div className="fld">
-      <fieldset className="tok-scopes" aria-describedby={error === null ? undefined : errorId}>
-        <legend className="label">{SETTINGS.scopesLabel}</legend>
-        <ul role="list">
+      <NamedPart name={SETTINGS.scopesLabel} help={ALL_HINTS}>
+        <span id={nameId} className={SETTING_NAME}>
+          {SETTINGS.scopesLabel}
+        </span>
+      </NamedPart>
+      <fieldset
+        className="m-0 min-w-0 border-0 p-0"
+        aria-labelledby={nameId}
+        aria-describedby={error === null ? undefined : errorId}
+      >
+        <ul role="list" className="m-0 flex list-none flex-wrap gap-x-s5 p-0">
           {SCOPES.map((scope) => (
             <ScopeOption
               key={scope}
@@ -75,9 +87,7 @@ export function ScopePicker({
           ))}
         </ul>
       </fieldset>
-      <AssertiveNote id={errorId} className="fld-err">
-        {error}
-      </AssertiveNote>
+      <Alert id={errorId} className={SETTING_ERROR} text={error} />
     </div>
   );
 }

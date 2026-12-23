@@ -12,6 +12,7 @@ export interface Shell {
   readonly place: NavPage | null;
   readonly path: string;
   readonly startSignOut: StartSignOut;
+  readonly announce: (text: string) => void;
 }
 
 export const ShellContext = createContext<Shell | null>(null);

@@ -13,9 +13,8 @@ import { STORED_PICTURE_TEXT } from "../../src/core/contract/reader-url.ts";
 import { filled } from "./filled.ts";
 import { plural } from "./plural.ts";
 import { ageLabel, dateLabel } from "./saved-label.ts";
-import { CLOSE_LABEL, digestFailureText } from "./text.ts";
+import { digestFailureText } from "./text.ts";
 
-export const READER_PLACEHOLDER = "Select an item";
 export const DELETE_LABEL = "Delete";
 export const DELETE_TITLE = "Delete this item?";
 
@@ -27,9 +26,8 @@ export const DELETE_CONFIRM = "Delete item";
 export const DELETE_PENDING = "Deleting item…";
 export const DELETE_FAILED = "Couldn’t delete this item. Try again.";
 export const DELETED = "Item deleted";
-const BACK_LONG = "Back to list";
-const BACK_TO_GRID = "Back to grid";
-const BACK_SHORT = "Back";
+export const BACK_SHORT = "Back";
+export const MORE_LABEL = "More";
 export const PREVIOUS_ITEM = "Previous item";
 export const NEXT_ITEM = "Next item";
 export const READER_LOADING = "Loading item…";
@@ -132,6 +130,7 @@ export const NOTE_NEWER_EMPTY = "The newer version is empty.";
 export const NOTE_KEEP_MINE = "Save your version";
 export const NOTE_USE_NEWER = "Use newer version";
 export const NOTE_NEWER_LABEL = "Newer version";
+export const NOTE_ONLY_HERE = "This draft is kept only while this page is open.";
 
 export const FOOTNOTES_LABEL = "Footnotes";
 const FOOTNOTE_BACK = "Back to text, footnote {reference}";
@@ -236,20 +235,6 @@ export function foldShowLabel(lines: number): string {
   return filled(FOLD_SHOW, { count: String(lines) });
 }
 
-export interface Leave {
-  readonly long: string;
-  readonly short: string;
-  readonly icon: "left" | "close";
-}
-
-export function leaveOf(sheet: boolean, grid: boolean, page: string | null): Leave {
-  if (page !== null) return { long: page, short: BACK_SHORT, icon: "left" };
-
-  if (sheet) return { long: CLOSE_LABEL, short: CLOSE_LABEL, icon: "close" };
-
-  return { long: grid ? BACK_TO_GRID : BACK_LONG, short: BACK_SHORT, icon: "left" };
-}
-
 function numbers({ shown, total }: Readonly<Pick<CommentCount, "shown" | "total">>) {
   return { shown: groupedNumber(shown), total: groupedNumber(total) };
 }
@@ -280,5 +265,3 @@ export function measureLabel(comment: Readonly<Extract<CommentNode, { kind: "com
 
   return comment.points === null ? null : plural(comment.points, SCORE_ONE, SCORE_MANY);
 }
-
-export const EXPAND_READER = "Open in full-page reader";

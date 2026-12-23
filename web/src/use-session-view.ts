@@ -10,6 +10,7 @@ import {
   forgetTabDraftsOfOtherLibraries,
 } from "./database-storage.ts";
 import type { Observation } from "./database-storage.ts";
+import { forgetSaves } from "./note-saves.ts";
 import { UNREACHABLE, libraryOf, reduceSession, startSession } from "./session-state.ts";
 import type { SessionEvent, View } from "./session-state.ts";
 import { useFlow } from "./use-flow.ts";
@@ -119,6 +120,7 @@ export function useSessionView(onSignedIn: () => void, onSignedOut: () => void) 
 
       setLoginNotice(notice);
       begin(observing, "logged-out");
+      forgetSaves();
       void forgetLibraryEntries(current);
       onSignedOut();
     };

@@ -8,16 +8,9 @@ import { PROPOSALS_PAGE } from "../web/src/proposals-text.ts";
 import { EMPTY_LIST } from "../web/src/text.ts";
 import { TODAY_PAGE } from "../web/src/today-text.ts";
 import { holdListRead, listReads } from "./held-reads.ts";
-import {
-  GRID,
-  LIST,
-  atViewport,
-  openFromMasthead,
-  openFromMenu,
-  pickLayout,
-} from "./screen-checks.ts";
+import { atViewport, openFromMasthead, openFromMenu } from "./screen-checks.ts";
 
-type Target = readonly [selector: string, side: "left" | "right", measure?: "text"];
+type Target = readonly [selector: string, side: "left" | "right"];
 
 type Line = Readonly<{ wordmark: number; button: number }>;
 
@@ -28,30 +21,21 @@ const SIZES = [
 
 const WORDMARK: Target = [".masthead .wordmark", "left"];
 const BUTTON: Target = [".masthead .mh-menu", "right"];
-const LIBRARY: Target = [
-  '[data-layout="list"] .lib-side > :first-child, [data-layout="grid"] .search',
-  "left",
-];
+const LIBRARY: Target = [".lib-side > :first-child", "left"];
 const PAGE_TITLE: Target = [".pg-title", "left"];
 const PAGE_BODY: Target = [".pg-col > :first-child", "left"];
 const EMPTY_HEADING: Target = [".empty h2", "left"];
-const RAIL_TEXT: Target = [".st-rail-link", "left", "text"];
+const LIST_ICON: Target = [".st-list a > :first-child", "left"];
 
 const edgesOf = (page: Page, targets: ReadonlyArray<Target>): Promise<Array<number>> =>
   page.evaluate(
     (list) =>
-      list.map(([selector, side, measure]) => {
+      list.map(([selector, side]) => {
         const element = document.querySelector(selector);
 
         if (element === null) throw new Error(`no element matches ${selector}`);
 
-        const range = document.createRange();
-
-        range.selectNodeContents(element);
-
-        const box = (measure === "text" ? range : element).getBoundingClientRect();
-
-        return Math.round(box[side] * 10) / 10;
+        return Math.round(element.getBoundingClientRect()[side] * 10) / 10;
       }),
     targets,
   );
@@ -114,7 +98,6 @@ async function expectListFillsWindow(page: Page, line: Line, content: number): P
 
 async function inList(page: Page, line: Line, shown: Locator): Promise<number> {
   await page.goto("/");
-  await pickLayout(page, LIST, "list");
   await expect(shown).toBeVisible();
 
   const [content = Number.NaN] = await edgesOf(page, [LIBRARY]);
@@ -134,9 +117,8 @@ async function inOpenItem(page: Page, line: Line): Promise<void> {
 }
 
 async function lineOf(page: Page, width: number): Promise<Line> {
-  await page.goto("/");
-  await pickLayout(page, GRID, "grid");
-  await expect(page.locator(".lib")).toBeVisible();
+  await openFromMasthead(page, INDEX_PAGE.masthead);
+  await expect(page.locator(PAGE_TITLE[0])).toBeVisible();
 
   const shown = width - (await gutterOf(page));
   const wordmark = Math.max(EDGE_LEAST, (shown - PAGES_WIDTH) / 2);
@@ -166,7 +148,6 @@ async function expectPages(
 async function everyScreen(page: Page, width: number): Promise<void> {
   const line = await lineOf(page, width);
 
-  await expectEdges(page, [], line, line.wordmark);
   await expectPages(page, [...listedPages(page), fromMenu(page, TODAY_PAGE.masthead)], line);
   await expectPage(
     page,
@@ -180,19 +161,15 @@ async function everyScreen(page: Page, width: number): Promise<void> {
   await expectPage(page, visit(page, "/import"), line);
   await expectPages(page, [visit(page, "/settings"), visit(page, "/settings/obsidian")], line, [
     PAGE_BODY,
-    RAIL_TEXT,
+    LIST_ICON,
   ]);
   await inOpenItem(page, line);
 }
 
 async function emptyScreens(page: Page, width: number): Promise<void> {
   const line = await lineOf(page, width);
-  const heading = page.getByRole("heading", { name: EMPTY_LIST.heading, exact: true });
-
-  await expect(heading).toBeVisible();
-  await expectEdges(page, [EMPTY_HEADING], line, (await edgesOf(page, [LIBRARY]))[0] ?? Number.NaN);
   await expectPages(page, listedPages(page), line, [PAGE_BODY, EMPTY_HEADING]);
-  await inList(page, line, heading);
+  await inList(page, line, page.getByRole("heading", { name: EMPTY_LIST.heading, exact: true }));
 }
 
 async function atEverySize(

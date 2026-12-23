@@ -1,8 +1,9 @@
 import { Tooltip as Base } from "@base-ui/react/tooltip";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef } from "react";
 import type { ReactElement } from "react";
 
 import { FLOAT_CLASS, PORTAL_ROOT, floatGap } from "./float.ts";
+import { useOpenWhileShown } from "./setting-context.ts";
 import { useEscapeDismissal } from "./use-escape-dismissal.ts";
 
 const NAME_CLASS = "max-w-pop px-s2 py-s1 text-label leading-label";
@@ -19,7 +20,7 @@ export function Tooltip({
   help?: boolean;
   children: Readonly<ReactElement>;
 }>) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useOpenWhileShown();
   const pressed = useRef(false);
 
   const change = useCallback(
@@ -29,7 +30,7 @@ export function Tooltip({
       if (!next) pressed.current = false;
       setOpen(next);
     },
-    [],
+    [setOpen],
   );
 
   useEscapeDismissal(
@@ -43,7 +44,7 @@ export function Tooltip({
   const press = useCallback(() => {
     pressed.current = true;
     setOpen(true);
-  }, []);
+  }, [setOpen]);
 
   return (
     <Base.Root open={open} onOpenChange={change} disabled={disabled}>

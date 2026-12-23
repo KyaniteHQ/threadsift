@@ -22,7 +22,6 @@ export const LOOK_SETTINGS = {
   ]),
   images: setting("instance", "on", ["on", "off"]),
   width: setting("instance", "medium", ["narrow", "medium", "wide"]),
-  layout: setting("browser", "list", ["list", "grid"]),
   sort: setting("browser", DEFAULT_SORT, ITEM_SORTS),
   size: setting("browser", "medium", ["small", "medium", "large"]),
 } as const;

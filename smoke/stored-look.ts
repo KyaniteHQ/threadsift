@@ -9,7 +9,8 @@ import { sequence } from "../tools/readme-images/sequence.ts";
 import { systemCss } from "../tools/system-css.ts";
 import { LOOK_SETTINGS_LABEL, NOT_SAVED } from "../web/src/text.ts";
 import { heldGet } from "./held-reads.ts";
-import { closeSheet } from "./reading-progress-flow.ts";
+import { readerTitle } from "./reader-page-flow.ts";
+import { closeReader } from "./reading-progress-flow.ts";
 
 const LOOK = "/api/settings/look";
 const PREVIOUS_ENTRY = "threadsift.pending-look.library.1700000000000000-1-1";
@@ -132,17 +133,16 @@ export async function checkLegacyLook(page: Page): Promise<void> {
         await expect(root).toHaveAttribute("data-images", "off");
         await expect(root).toHaveAttribute("data-size", "large");
         await expect(root).toHaveAttribute("data-sort", "saved-oldest");
-        await sequence(
-          ["font", "accent", "density", "hyphenation", "justify", "tags", "comments", "open-as"],
-          (gone) => expect(root).not.toHaveAttribute(`data-${gone}`),
+        expect(new Set(await root.evaluate((app) => Object.keys(app.dataset)))).toEqual(
+          new Set(["bp", "images", "size", "sort", "style", "theme", "width"]),
         );
         expect(await page.evaluate((entry) => localStorage.getItem(entry), PREVIOUS_ENTRY)).toBe(
           null,
         );
         if (legacy.openAs === "page") {
           await page.locator("article.it .it-open").first().click();
-          await expect(page.locator("dialog.sheet:modal .rd-title:visible")).toBeVisible();
-          await closeSheet(page);
+          await expect(readerTitle(page)).toBeVisible();
+          await closeReader(page);
           await expect(page).toHaveURL(/\/$/u);
         }
       },
@@ -292,6 +292,5 @@ export async function checkOtherBrowserLook(other: Locator) {
   await expect(other).toHaveAttribute("data-theme", "sepia");
   await expect(other).toHaveAttribute("data-width", "narrow");
   await expect(other).toHaveAttribute("data-images", "off");
-  await expect(other).toHaveAttribute("data-layout", "list");
   await expect(other).toHaveAttribute("data-size", "medium");
 }

@@ -2,8 +2,9 @@ import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import { z } from "zod";
 
+import { ItemPageResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { READING_PROGRESS_MAX } from "../src/core/contract/reading-progress.ts";
-import { itemDetail, itemStatus, runOnDatabase, savedItem } from "./saved-item.ts";
+import { itemDetail, itemStatus, markedItem, runOnDatabase, savedItem } from "./saved-item.ts";
 
 export const NEVER_OPENED = {
   url: "https://reader-never-opened.invalid/guides/untouched",
@@ -27,10 +28,10 @@ const SessionSchema = z.object({ database: z.string() });
 
 const RevisionSchema = z.object({ revision: z.number() });
 
-const SHEET_SLOT = "dialog.sheet .reader-slot";
+export const readerSlot = (page: Page) => page.locator(".reader-slot");
 
-export async function closeSheet(page: Page): Promise<void> {
-  await page.locator("dialog.sheet:modal button.rd-back").click();
+export async function closeReader(page: Page): Promise<void> {
+  await readerSlot(page).locator(".rd-back").click();
 }
 
 function rowOf(page: Page, id: number): Locator {
@@ -85,8 +86,8 @@ export async function checkReadingProgress(
   }
 }
 
-async function restoredSheet(page: Page, card: Locator): Promise<Locator> {
-  const slot = page.locator(SHEET_SLOT);
+async function restoredReader(page: Page, card: Locator): Promise<Locator> {
+  const slot = readerSlot(page);
 
   await card.click();
   await slot.locator(".rd-orig .md").waitFor();
@@ -109,9 +110,9 @@ function watchedWrites(page: Page): () => ReadonlyArray<string> {
 
 async function holdOtherValue(page: Page, id: number, percent: number): Promise<void> {
   const { database } = SessionSchema.parse(await (await page.request.get("/api/session")).json());
-  const { highlights } = await itemDetail(page.request, id);
+  const { highlights, revision: itemRevision } = await itemDetail(page.request, id);
   const held = await page.request.put(`/api/items/${String(id)}/reading-progress`, {
-    data: { percent, database, revision: highlights.revisions.post },
+    data: { percent, database, revision: highlights.revisions.post, itemRevision },
     headers: { origin: new URL(page.url()).origin },
   });
 
@@ -128,9 +129,9 @@ export async function checkReopenWithoutScrolling(
   await holdOtherValue(page, id, otherBrowser);
   await page.reload();
   const writes = watchedWrites(page);
-  const slot = await restoredSheet(page, card);
+  const slot = await restoredReader(page, card);
 
-  await closeSheet(page);
+  await closeReader(page);
   await expect(slot).toHaveCount(0);
   expect(await storedProgress(page, id), "the value another browser stored").toBe(otherBrowser);
   expect(writes(), "no write for an Item opened and closed without a scroll").toEqual([]);
@@ -144,7 +145,7 @@ export async function checkTextReplaced(
   id: number,
   saved: Readonly<{ url: string; page: { title: string; markdown: string } }>,
 ): Promise<void> {
-  const slot = await restoredSheet(page, card);
+  const slot = await restoredReader(page, card);
   const stored = await storedProgress(page, id);
 
   await slot.hover();
@@ -167,7 +168,7 @@ export async function checkTextReplaced(
     document.dispatchEvent(new Event("visibilitychange"));
   });
   await expect(slot.locator(".rd-orig .md")).toContainText(LATER_COPY);
-  await closeSheet(page);
+  await closeReader(page);
   await expect(slot).toHaveCount(0);
   expect(await storedProgress(page, id), "the progress the replacement cleared").toBeNull();
   expect(
@@ -183,15 +184,50 @@ export async function checkCloseRightAfterScrolling(
   card: Locator,
   id: number,
 ): Promise<void> {
-  const slot = await restoredSheet(page, card);
+  const slot = await restoredReader(page, card);
   const target = await slot.evaluate((s) => Math.floor(0.75 * (s.scrollHeight - s.clientHeight)));
 
   await slot.hover();
   await page.mouse.wheel(0, target - (await slot.evaluate((s) => s.scrollTop)));
   await expect(slot).toHaveJSProperty("scrollTop", target);
-  await closeSheet(page);
+  await closeReader(page);
   await expect(slot).toHaveCount(0);
   await expect.poll(() => storedProgress(page, id)).toBe(75);
+}
+
+async function checkMarks(page: Page, id: number): Promise<void> {
+  const { revision } = await itemStatus(page.request, id);
+  const mark = async (read: boolean, itemRevision: number) =>
+    (await markedItem(page.request, id, { read, itemRevision })).status();
+  const stored = async () => {
+    const { readToEnd, readingProgress } = await itemStatus(page.request, id);
+
+    return { readToEnd, readingProgress };
+  };
+
+  const toRead = async () => {
+    const read = await page.request.get("/api/items?view=to-read");
+
+    return ItemPageResponseSchema.parse(await read.json()).items.some((item) => item.id === id);
+  };
+
+  await page.goto("/");
+  await expectLine(rowOf(page, id), READING_PROGRESS_MAX);
+  expect(await toRead(), "To read holds a Read Item").toBe(false);
+  expect(await mark(false, revision), "a mark as unread").toBe(200);
+  expect(await stored(), "the Item marked as unread").toEqual({
+    readToEnd: false,
+    readingProgress: null,
+  });
+  expect(await toRead(), "To read holds the Item marked as unread").toBe(true);
+  await page.reload();
+  await expectNoLine(rowOf(page, id));
+  expect(await mark(true, revision), "a mark made before the last one").toBe(409);
+  expect(await mark(true, revision + 1), "a mark as read").toBe(200);
+  expect(await stored(), "the Item marked as read").toEqual({
+    readToEnd: true,
+    readingProgress: null,
+  });
 }
 
 export async function checkMissingBodyNotRead(page: Page): Promise<void> {
@@ -225,6 +261,7 @@ export async function checkMissingBodyNotRead(page: Page): Promise<void> {
       await storedProgress(page, lost),
       "the Item whose stored text file is missing",
     ).toBeNull();
+    await checkMarks(page, short);
   } finally {
     await page.setViewportSize(viewport);
   }

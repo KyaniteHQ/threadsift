@@ -6,7 +6,8 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { insertGuard } from "../../../core/kernel/guards.ts";
 import { HOLDS_CONTENT } from "../../../core/kernel/holds-content.ts";
 import { heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
-import { itemRevisions, items } from "../../../core/kernel/schema.ts";
+import { items } from "../../../core/kernel/schema.ts";
+import { atRevision } from "../../item/core/item-revision-read.ts";
 import { holdsCheckLease } from "./x-check-lease.ts";
 import { countedRun } from "./x-check-state.ts";
 import type { Counted, Holding } from "./x-check-state.ts";
@@ -14,11 +15,7 @@ import type { Counted, Holding } from "./x-check-state.ts";
 export type Withdrawn = "withdrawn" | "held";
 
 export function unmoved(db: Database, itemId: number, revision: number) {
-  return insertGuard(
-    db,
-    sql`exists (select 1 from ${itemRevisions} where ${itemRevisions.itemId} = ${itemId} and ${itemRevisions.revision} = ${revision})`,
-    "outcome",
-  );
+  return insertGuard(db, atRevision(itemId, revision), "outcome");
 }
 
 export function awaitsWithdrawal(): SQL {

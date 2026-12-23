@@ -3,7 +3,6 @@ import type { RefObject } from "react";
 import type { SettingKey, Settings } from "../../design/system/settings-table.ts";
 import { isFiltered, isSearching } from "./filters.ts";
 import { ITEM_HEAD, headLabel } from "./head-label.ts";
-import { LayoutToggle } from "./LayoutToggle.tsx";
 import { matchedCount } from "./list-counts.ts";
 import { countsOf, readFor } from "./list-state.ts";
 import type { ListState, Ready } from "./list-state.ts";
@@ -21,7 +20,6 @@ interface ListToolsProps {
   readonly search: (text: string) => void;
   readonly query: string;
   readonly active: boolean;
-  readonly layout: Settings["layout"];
   readonly sort: Settings["sort"];
   readonly pick: (key: SettingKey, id: string) => void;
 }
@@ -43,22 +41,13 @@ function Tools({
   searchText,
   field,
   search,
-  layout,
   sort,
   pick,
   head,
 }: Readonly<Omit<ListToolsProps, "query" | "active"> & { head: string }>) {
   const counts = countsOf(list);
 
-  if (empty || (list.status === "failed" && counts === null)) {
-    return (
-      <div className="search">
-        <div className="search-row">
-          <LayoutToggle layout={layout} pick={pick} />
-        </div>
-      </div>
-    );
-  }
+  if (empty || (list.status === "failed" && counts === null)) return null;
 
   return (
     <>
@@ -68,9 +57,7 @@ function Tools({
         placeholder={SEARCH_PLACEHOLDER}
         field={field}
         search={search}
-      >
-        <LayoutToggle layout={layout} pick={pick} />
-      </SearchField>
+      />
       <ListHead label={head} loading={list.status === "loading"}>
         <SortSelect sort={sort} pick={pick} />
       </ListHead>

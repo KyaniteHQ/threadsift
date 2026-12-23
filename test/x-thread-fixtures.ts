@@ -107,10 +107,10 @@ export const CUT_CASES = [
   { name: "blank edges", text: `${" ".repeat(999_998)}X`, root: "X" },
 ];
 
-export const withQuote = (value: ReturnType<typeof thread>): Json => ({
+export const withQuote = (value: ReturnType<typeof thread>, id = QUOTE_ID): Json => ({
   ...value,
   post: {
     ...value.post,
-    quoted: [{ id: QUOTE_ID, author: "carol", text: "q", postedAt: "2026-03-04T08:00:00Z" }],
+    quoted: [{ id, author: "carol", text: "q", postedAt: "2026-03-04T08:00:00Z" }],
   },
 });

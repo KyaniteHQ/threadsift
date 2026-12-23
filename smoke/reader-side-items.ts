@@ -183,8 +183,6 @@ export const REASON = "Both cover a backup of a database file in use.";
 
 export const FIRST_NOTE = "Check the copy before trusting it.";
 
-export const SECOND_NOTE = "Check the copy before trusting it, then delete the old file.";
-
 export const reader = (page: Page) => page.locator(".reader");
 
 export const contents = (page: Page) =>

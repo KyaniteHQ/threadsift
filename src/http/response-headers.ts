@@ -1,3 +1,5 @@
+import { NOW_HEADER } from "../core/contract/access-contract.ts";
+
 export type CacheKind = "no-store" | "private" | "file";
 
 const PRIVATE_HEADERS = {
@@ -19,6 +21,10 @@ const HEADERS = {
 
 export function cacheHeaders(kind: CacheKind): Readonly<Record<string, string>> {
   return HEADERS[kind];
+}
+
+export function applyClock(response: Response): void {
+  response.headers.set(NOW_HEADER, String(Date.now()));
 }
 
 export function applyCache(response: Response, kind: CacheKind | null): void {

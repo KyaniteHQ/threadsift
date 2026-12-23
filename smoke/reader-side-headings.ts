@@ -32,7 +32,7 @@ const DEPTHS = [
   ["Verify", "2"],
 ] as const;
 
-type OpenedItem = Readonly<{ from: number; id: number; title: string }>;
+type OpenedItem = Readonly<{ id: number; title: string }>;
 
 export async function titleKeepsItsPlace(page: Page, opened: OpenedItem): Promise<void> {
   const browser = await chromium.launch({ ignoreDefaultArgs: [HIDE_SCROLLBARS] });
@@ -56,11 +56,10 @@ const scrollerOf = (page: Page) =>
     overflows: slot.scrollHeight > slot.clientHeight,
   }));
 
-async function titleKeepsItsPlaceWith(page: Page, { from, id, title }: OpenedItem): Promise<void> {
+async function titleKeepsItsPlaceWith(page: Page, { id, title }: OpenedItem): Promise<void> {
   const held = holdDetail(page, id);
 
-  await page.goto(`/items/${String(from)}`);
-  await expect(reader(page).locator(".rd-nt")).toBeVisible();
+  await page.goto("/");
   await held.hold();
 
   try {
@@ -68,7 +67,7 @@ async function titleKeepsItsPlaceWith(page: Page, { from, id, title }: OpenedIte
       const seen: Array<number> = [];
       const watch = (): void => {
         const heading = [...document.querySelectorAll(".rd-title")].find(
-          (each) => each.textContent === text,
+          (each) => each.textContent === text && each.checkVisibility(),
         );
 
         if (heading !== undefined) seen.push(Math.round(heading.getBoundingClientRect().x));

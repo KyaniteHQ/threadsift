@@ -1,42 +1,59 @@
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { CommentsButton } from "./CommentsButton.tsx";
-import { OwnerOnly } from "./database-context.ts";
-import { DeleteItem } from "./DeleteItem.tsx";
 import { Icon } from "./Icon.tsx";
 import { LookPanel } from "./LookPanel.tsx";
-import { DELETE_LABEL, EXPAND_READER, OPEN_LABELS } from "./reader-text.ts";
+import { NEXT_ITEM, OPEN_LABELS, PREVIOUS_ITEM } from "./reader-text.ts";
+import { ReaderMore } from "./ReaderMore.tsx";
+import type { Steps } from "./reading-order.ts";
 import type { SideForm } from "./side-column.ts";
 import type { PanelState } from "./use-panel.ts";
 import type { ReaderControls } from "./use-reader-controls.ts";
 import type { Look } from "./use-root.ts";
-import { useTooltipGroup } from "./use-tooltip-group.ts";
-import type { Tip } from "./use-tooltip-group.ts";
+import { useTooltip } from "./use-tooltip.ts";
 
-function ExpandReader({ expand }: Readonly<{ expand: () => void }>) {
+const STEP_BUTTONS = [
+  { direction: "previous", name: PREVIOUS_ITEM, icon: "left" },
+  { direction: "next", name: NEXT_ITEM, icon: "right" },
+] as const;
+
+function StepButton({
+  button: { direction, name, icon },
+  step,
+}: Readonly<{
+  button: (typeof STEP_BUTTONS)[number];
+  step: (direction: keyof Steps) => void;
+}>) {
+  function go(): void {
+    step(direction);
+  }
+
   return (
     <button
       type="button"
-      className="btn rd-act"
-      aria-label={EXPAND_READER}
-      title={EXPAND_READER}
-      onClick={expand}
+      className="btn btn-plain rd-step"
+      aria-label={name}
+      title={name}
+      onClick={go}
     >
-      <Icon name="expand" className="ic" />
+      <Icon name={icon} className="ic" />
     </button>
   );
 }
 
-function OriginalLink({ item, tip }: Readonly<{ item: Item; tip: Tip }>) {
+function OriginalLink({ item }: Readonly<{ item: Item }>) {
+  const label = OPEN_LABELS[item.source];
+  const tip = useTooltip(label);
+
   return (
     <a
       className="btn btn-plain rd-act"
-      aria-label={OPEN_LABELS[item.source]}
+      aria-label={label}
       {...tip}
       href={item.originalUrl}
       target="_blank"
       rel="noopener noreferrer"
     >
-      <span className="rd-act-l">{OPEN_LABELS[item.source]}</span>
+      <span className="rd-act-l">{label}</span>
       <Icon name="external" className="ic" />
     </a>
   );
@@ -44,7 +61,7 @@ function OriginalLink({ item, tip }: Readonly<{ item: Item; tip: Tip }>) {
 
 export function ReaderActions({
   item,
-  controls,
+  controls: { steps, step, remove },
   look,
   panel,
   side,
@@ -55,19 +72,20 @@ export function ReaderActions({
   panel: PanelState;
   side: SideForm;
 }>) {
-  const { mode, remove } = controls;
-  const comments = side.commentsListed ? null : item.commentCount;
-  const { actionTipFor } = useTooltipGroup();
+  const { commentCount } = item;
+  const counts = commentCount === null || commentCount.shown === 0 ? null : commentCount;
 
   return (
     <div className="rd-actions">
-      {comments === null || comments.shown === 0 ? null : <CommentsButton counts={comments} />}
-      <LookPanel key={look.reader} look={look} panel={panel} />
-      {mode === "sheet" ? <ExpandReader expand={look.expand} /> : null}
-      <OriginalLink item={item} tip={actionTipFor("open", OPEN_LABELS[item.source])} />
-      <OwnerOnly>
-        <DeleteItem item={item} remove={remove} tip={actionTipFor("delete", DELETE_LABEL)} />
-      </OwnerOnly>
+      {STEP_BUTTONS.map((button) =>
+        steps[button.direction] ? (
+          <StepButton key={button.direction} button={button} step={step} />
+        ) : null,
+      )}
+      {counts === null || side.commentsListed ? null : <CommentsButton counts={counts} />}
+      <LookPanel look={look} panel={panel} />
+      <OriginalLink item={item} />
+      <ReaderMore item={item} counts={counts} remove={remove} />
     </div>
   );
 }

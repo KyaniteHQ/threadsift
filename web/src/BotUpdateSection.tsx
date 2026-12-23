@@ -3,9 +3,12 @@ import { useState } from "react";
 import type { BotUpdateView } from "../../src/core/contract/bot-install-contract.ts";
 import { saveBotUpdate } from "./bot-update-api.ts";
 import { BOT_UPDATE_TEXT, botStateText } from "./bot-update-text.ts";
-import type { SectionSpec } from "./LoadedSection.tsx";
+import { LoadedSection } from "./LoadedSection.tsx";
 import { ageLabel } from "./saved-label.ts";
 import { SavedToggle } from "./SavedToggle.tsx";
+import { botUpdateException } from "./setting-exceptions.ts";
+import { SETTING_FORM, SETTING_NOTE, SettingFacts } from "./SettingParts.tsx";
+import type { Loaded } from "./settings-load-types.ts";
 
 const INSTALL_TEXT = {
   label: BOT_UPDATE_TEXT.installLabel,
@@ -16,6 +19,20 @@ const INSTALL_TEXT = {
   restoring: BOT_UPDATE_TEXT.saveFailed,
 } as const;
 
+function factsOf({ bot, expected }: BotUpdateView, now: number) {
+  const target = { name: BOT_UPDATE_TEXT.expectedLabel, value: expected };
+
+  if (bot.state === "unreported") {
+    return [{ name: BOT_UPDATE_TEXT.versionLabel, value: BOT_UPDATE_TEXT.unreported }, target];
+  }
+
+  return [
+    { name: BOT_UPDATE_TEXT.versionLabel, value: bot.version },
+    target,
+    { name: BOT_UPDATE_TEXT.reportedLabel, value: ageLabel(bot.reportedAt, now) },
+  ];
+}
+
 function BotUpdateRows({
   view,
   changed,
@@ -25,35 +42,34 @@ function BotUpdateRows({
 
   return (
     <>
-      <p>
-        {BOT_UPDATE_TEXT.versionLabel}:{" "}
-        {bot.state === "unreported" ? BOT_UPDATE_TEXT.unreported : bot.version}
-      </p>
-      <p>
-        {BOT_UPDATE_TEXT.expectedLabel}: {view.expected}
-      </p>
-      {bot.state === "unreported" ? null : (
-        <p>
-          {BOT_UPDATE_TEXT.reportedLabel}: {ageLabel(bot.reportedAt, now)}
-        </p>
+      <SettingFacts facts={factsOf(view, now)} />
+      {bot.state === "current" ? null : (
+        <p className={SETTING_NOTE}>{botStateText(bot.state, view.autoInstall)}</p>
       )}
-      <p>{botStateText(bot, view.autoInstall)}</p>
-      <SavedToggle
-        id="bot-install"
-        text={INSTALL_TEXT}
-        value={view.autoInstall}
-        help={view.autoInstall ? BOT_UPDATE_TEXT.helpOn : BOT_UPDATE_TEXT.helpOff}
-        save={saveBotUpdate}
-        changed={changed}
-      />
+      <div className={SETTING_FORM}>
+        <SavedToggle
+          id="bot-install"
+          text={INSTALL_TEXT}
+          value={view.autoInstall}
+          help={view.autoInstall ? BOT_UPDATE_TEXT.helpOn : BOT_UPDATE_TEXT.helpOff}
+          save={saveBotUpdate}
+          changed={changed}
+        />
+      </div>
     </>
   );
 }
 
-export const BOT_UPDATE_SECTION: SectionSpec<BotUpdateView> = {
-  id: "threadsift-bot",
-  title: BOT_UPDATE_TEXT.sectionTitle,
-  intro: BOT_UPDATE_TEXT.intro,
-  loadFailed: BOT_UPDATE_TEXT.loadFailed,
-  Form: BotUpdateRows,
-};
+export function BotUpdateSection({
+  initial,
+}: Readonly<{ initial: Loaded<BotUpdateView> | undefined }>) {
+  return (
+    <LoadedSection
+      id="threadsift-bot"
+      loadFailed={BOT_UPDATE_TEXT.loadFailed}
+      initial={initial}
+      exception={botUpdateException}
+      Form={BotUpdateRows}
+    />
+  );
+}

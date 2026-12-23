@@ -11,6 +11,7 @@ import {
   SETTINGS_PATH,
   TODAY_PATH,
   pathOf,
+  settingAt,
 } from "./address.ts";
 import type { PagePath } from "./address.ts";
 import { HIGHLIGHTS_PAGE } from "./highlights-page-text.ts";
@@ -146,13 +147,15 @@ export function pageAt(path: string): LibraryState {
 
   if (key !== null) return { name: "topic", key };
 
+  if (settingAt(path) !== null) return { name: "settings" };
+
   return { name: FIXED.find((name) => PAGE[name].path === path) ?? "library" };
 }
 
-export function pageNameAt(address: string): string | null {
+export function pageNameAt(address: string): string {
   const { name } = pageAt(pathOf(address));
 
-  return name === "library" ? null : PAGE[name].title;
+  return name === "library" ? LIBRARY_LINK : PAGE[name].title;
 }
 
 export function isOwnerOnlyPath(path: string): boolean {

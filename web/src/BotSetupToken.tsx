@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef } from "react";
 
-import { TOKENS_SETTINGS_PATH } from "./address.ts";
+import { settingPath } from "./address.ts";
 import { BOT_SETUP_TEXT } from "./bot-setup-text.ts";
 import { CheckOption } from "./CheckOption.tsx";
 import { HelpTip } from "./HelpTip.tsx";
@@ -29,7 +29,7 @@ export function BotSetupToken() {
         busyLabel: BOT_SETUP_TEXT.creatingToken,
         blocked: false,
         onClick: make,
-        secondary: true,
+        tone: "outlined",
       },
     ],
     [make],
@@ -52,7 +52,7 @@ export function BotSetupToken() {
       </div>
       <SettingsResult outcome={outcomeOf(flow)} />
       {uncertain ? (
-        <InternalLink className="fl-link" to={TOKENS_SETTINGS_PATH}>
+        <InternalLink className="fl-link" to={settingPath("tokens")}>
           {BOT_SETUP_TEXT.tokenListLink}
         </InternalLink>
       ) : null}

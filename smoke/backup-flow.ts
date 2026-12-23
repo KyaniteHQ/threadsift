@@ -16,11 +16,12 @@ import {
   atPhoneWidth,
   expectFitsPhone,
   LIVE_REGION,
-  openInstanceSettings,
   pastAnnouncements,
   shownText,
   spokenSoFar,
   watchSpoken,
+  openSetting,
+  setting,
 } from "./screen-checks.ts";
 import { readStoredZip } from "./zip-read.ts";
 
@@ -39,8 +40,7 @@ const ManifestSchema = z.object({
   tables: z.record(z.string(), z.object({ files: z.array(z.string()), rows: z.number().int() })),
 });
 
-const section = (page: Page) =>
-  page.getByRole("region", { name: EXPORT_TEXT.sectionTitle, exact: true });
+const section = (page: Page) => setting(page, "backup");
 
 const sectionButton = (page: Page, name: string) =>
   section(page).getByRole("button", { name, exact: true });
@@ -234,11 +234,7 @@ export async function backupFlow(page: Page): Promise<void> {
 
   expect(itemIds.length).toBeGreaterThan(Math.max(PAGE_SIZE, EXPORT_SLICE_ITEMS));
 
-  await openInstanceSettings(page);
-  await expect(
-    page.getByRole("heading", { name: EXPORT_TEXT.sectionTitle, exact: true }),
-  ).toBeVisible();
-  await expect(page.getByText(EXPORT_TEXT.caution, { exact: true })).toBeVisible();
+  await openSetting(page, "backup");
   await expect(sectionButton(page, EXPORT_TEXT.start)).toBeVisible();
 
   await sectionButton(page, EXPORT_TEXT.start).click();

@@ -10,6 +10,7 @@ import {
   PASTE_LABEL,
   SEARCH_LABEL,
 } from "../web/src/text.ts";
+import { addressOf, backControl, rowOf, rows } from "./address-items.ts";
 import { heldGet, listReads } from "./held-reads.ts";
 import { ownUrls, savedItem } from "./saved-item.ts";
 import { atPhoneWidth } from "./screen-checks.ts";
@@ -18,69 +19,57 @@ const NO_MATCH = "no item holds this text";
 
 const NOTE_WORD = "quillwort";
 
-const rowOf = (page: Page, title: string) =>
-  page.locator("article.it").filter({ hasText: title }).getByRole("link").first();
-
-async function noteLeavesSearch(page: Page, row: Locator): Promise<void> {
-  const note = page.getByRole("textbox", { name: NOTE_TITLE, exact: true });
-  const rows = page.locator("article.it");
-  const saved = async (text: string): Promise<void> => {
-    const answered = page.waitForResponse(
-      (answer) => answer.request().method() === "PUT" && answer.url().endsWith("/note"),
-    );
-
-    await note.fill(text);
-    await page.getByRole("button", { name: NOTE_SAVE, exact: true }).click();
-    expect((await answered).status()).toBe(200);
-  };
-  const searched = page.waitForResponse(
-    (answer) => new URL(answer.url()).searchParams.get("q") === NOTE_WORD,
-  );
-
-  await saved(`Read the ${NOTE_WORD} first.`);
-  await page.getByLabel(SEARCH_LABEL, { exact: true }).fill(NOTE_WORD);
-  await searched;
-  await expect(rows).toHaveCount(1);
-  await row.click();
-  await saved("Read the page first.");
-  await expect(rows).toHaveCount(0);
-  await page.getByRole("button", { name: CLEAR_SEARCH, exact: true }).click();
-  await row.click();
-  await saved(`Read the ${NOTE_WORD} first.`);
-  await searchedWhileSaving(page, note, rows);
-  await page.getByRole("button", { name: CLEAR_SEARCH, exact: true }).click();
-  await expect(row).toBeVisible();
-}
-
 const noteWrites = (url: URL) => url.pathname.endsWith("/note");
 
-async function searchedWhileSaving(page: Page, note: Locator, rows: Locator): Promise<void> {
-  const held = Promise.withResolvers<void>();
-  const searchedAgain = page.waitForResponse(
-    (answer) => new URL(answer.url()).searchParams.get("q") === NOTE_WORD,
+const noteSaved = (page: Page) =>
+  page.waitForResponse(
+    (answer) => answer.request().method() === "PUT" && noteWrites(new URL(answer.url())),
   );
+
+async function saveNote(page: Page, text: string): Promise<void> {
+  await page.getByRole("textbox", { name: NOTE_TITLE, exact: true }).fill(text);
+  await page.getByRole("button", { name: NOTE_SAVE, exact: true }).click();
+}
+
+const search = (page: Page) => page.getByLabel(SEARCH_LABEL, { exact: true });
+
+const clearSearch = (page: Page) =>
+  page.getByRole("button", { name: CLEAR_SEARCH, exact: true }).click();
+
+async function closedReader(page: Page): Promise<void> {
+  await backControl(page).click();
+  await expect(page.locator(".reader-slot")).toHaveCount(0);
+}
+
+async function noteLeavesSearch(page: Page): Promise<void> {
+  const answered = noteSaved(page);
+
+  await saveNote(page, `Read the ${NOTE_WORD} first.`);
+  expect((await answered).status()).toBe(200);
+  await closedReader(page);
+  await search(page).fill(NOTE_WORD);
+  await expect(rows(page)).toHaveCount(1);
+  await rows(page).getByRole("link").first().click();
+
+  const held = Promise.withResolvers<void>();
+  const changed = noteSaved(page);
 
   await page.route(noteWrites, async (route) => {
     await held.promise;
     await route.fallback();
   });
   try {
-    const answered = page.waitForResponse(
-      (answer) => answer.request().method() === "PUT" && answer.url().endsWith("/note"),
-    );
-
-    await note.fill("Read the page first.");
-    await page.getByRole("button", { name: NOTE_SAVE, exact: true }).click();
-    await page.getByLabel(SEARCH_LABEL, { exact: true }).fill(NOTE_WORD);
-    await searchedAgain;
-    await expect(rows, "a search that answered before the Note save").toHaveCount(1);
+    await saveNote(page, "Read the page first.");
+    await closedReader(page);
+    await expect(rows(page), "the results while the save is on its way").toHaveCount(1);
     held.resolve();
-    expect((await answered).status()).toBe(200);
-    await expect(rows, "the save that answered after the search").toHaveCount(0);
+    expect((await changed).status()).toBe(200);
+    await expect(rows(page), "the results once the Note is saved").toHaveCount(0);
   } finally {
     held.resolve();
     await page.unroute(noteWrites);
   }
+  await clearSearch(page);
 }
 
 export interface SavedPage {
@@ -96,33 +85,35 @@ export async function readSavedPage(page: Page, saved: Readonly<SavedPage>): Pro
     page: { markdown: saved.text, title: saved.title, author: "Ada Example" },
   });
   await page.reload();
-  await rowOf(page, saved.title).click();
+  await page
+    .locator("article.it")
+    .filter({ hasText: saved.title })
+    .getByRole("link")
+    .first()
+    .click();
   await expect(page.locator(".reader")).toContainText(saved.sentence);
 }
 
-export async function noReaderWithoutMatches(page: Page, open: Readonly<SavedPage>): Promise<void> {
-  const reader = page.locator(".reader");
-  const title = reader.getByRole("heading", { name: open.title, exact: true });
+export async function pasteOutsideTheSearch(page: Page, open: Readonly<SavedPage>): Promise<void> {
+  const title = page.locator(".reader").getByRole("heading", { name: open.title, exact: true });
   const clear = page.getByRole("button", { name: CLEAR_SEARCH, exact: true });
   const id = Number(new URL(page.url()).pathname.split("/").at(-1));
-  const address = new RegExp(`/items/${String(id)}$`, "u");
 
   await expect(title).toBeVisible();
-  await page.getByLabel(SEARCH_LABEL, { exact: true }).fill(NO_MATCH);
+  await closedReader(page);
+  await expect(rowOf(page, id).getByRole("link").first()).toBeFocused();
+  await search(page).fill(NO_MATCH);
   await expect(clear).toBeVisible();
-  await expect(reader).toHaveCount(0);
-  await expect(page.locator(".reader-ph")).toBeVisible();
-  await expect(page).toHaveURL((url) => url.searchParams.get("q") === NO_MATCH);
 
   await pasteLink(page, open.link);
   await expect(title).toBeVisible();
-  await expect(clear).toBeVisible();
-
-  await clear.click();
-  await rowOf(page, open.title).click();
-  await expect(page).toHaveURL(address);
-  await expect(title).toBeVisible();
-  await noteLeavesSearch(page, rowOf(page, open.title));
+  await expect(page).toHaveURL(addressOf(id));
+  await closedReader(page);
+  await expect(search(page)).toHaveValue(NO_MATCH);
+  await expect(page.locator("main.list")).toBeFocused();
+  await clearSearch(page);
+  await rowOf(page, id).getByRole("link").first().click();
+  await noteLeavesSearch(page);
 
   await atPhoneWidth(page, async () => {
     const pending = heldGet();
@@ -131,7 +122,7 @@ export async function noReaderWithoutMatches(page: Page, open: Readonly<SavedPag
       await page.goto("/");
       await pending.reached;
       await pasteLink(page, open.link);
-      await expect(page).toHaveURL(address);
+      await expect(page).toHaveURL(addressOf(id));
       await expect(title).toBeVisible();
     } finally {
       pending.release();
@@ -162,6 +153,7 @@ export async function pasteXLink(page: Page): Promise<void> {
   await page.reload();
   await expect(row).toContainText(X_ROW);
   await pasteLink(page, X_LINK);
+  await closedReader(page);
   await expect(
     cardTitle(page, CARD_TITLES.unchanged).or(cardTitle(page, CARD_TITLES.refreshed)),
   ).toBeVisible();

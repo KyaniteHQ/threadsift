@@ -8,7 +8,6 @@ export interface Shot {
   readonly path: (ids: Ids) => string;
   readonly width: number;
   readonly height: number;
-  readonly layout: "list" | "grid";
   readonly style: Settings["style"];
   readonly themes: ReadonlyArray<Theme>;
   readonly jumpToComments: boolean;
@@ -27,9 +26,8 @@ const itemPath = (key: string) => (ids: Ids) => `/items/${String(ids[key])}`;
 export const SHOTS: ReadonlyArray<Shot> = [
   {
     name: "library",
-    path: itemPath("four-bay"),
+    path: () => "/",
     ...WINDOW,
-    layout: "list",
     style: "marker",
     themes: ["light", "dark"],
     jumpToComments: false,
@@ -38,25 +36,14 @@ export const SHOTS: ReadonlyArray<Shot> = [
     name: "reader",
     path: itemPath("four-bay"),
     ...WINDOW,
-    layout: "grid",
     style: "marker",
     themes: ["light", "dark"],
     jumpToComments: true,
   },
   {
-    name: "grid",
-    path: () => "/",
-    ...WINDOW,
-    layout: "grid",
-    style: "marker",
-    themes: ["light", "dark"],
-    jumpToComments: false,
-  },
-  {
     name: "highlights",
     path: () => "/highlights",
     ...HIGHLIGHTS_PAGE,
-    layout: "list",
     style: "marker",
     themes: ["light", "dark"],
     jumpToComments: false,
@@ -65,7 +52,6 @@ export const SHOTS: ReadonlyArray<Shot> = [
     name: "topic",
     path: () => "/topics/home%20servers",
     ...NARROW_PAGE,
-    layout: "list",
     style: "marker",
     themes: ["light", "dark"],
     jumpToComments: false,
@@ -81,7 +67,6 @@ function styleShot(
     name: `styles-${style}`,
     path,
     ...PAGE_OF_THE_STYLES,
-    layout: "list",
     style,
     themes: [theme],
     jumpToComments: false,

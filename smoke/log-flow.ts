@@ -4,11 +4,12 @@ import type { Browser, Locator, Page } from "@playwright/test";
 import { LogPageSchema } from "../src/core/contract/log-contract.ts";
 import { PAGE_SIZE } from "../src/core/contract/paging.ts";
 import { LOG_CHANGES, LOG_PAGE } from "../web/src/log-text.ts";
-import { DELETE_CONFIRM, DELETE_LABEL } from "../web/src/reader-text.ts";
+import { DELETE_CONFIRM, MORE_LABEL } from "../web/src/reader-text.ts";
 import { dayLabel } from "../web/src/saved-label.ts";
 import { LOAD_MORE, RETRY_LABEL } from "../web/src/text.ts";
 import { savedItem } from "./saved-item.ts";
 import {
+  askToDelete,
   atPhoneWidth,
   expectNoSidewaysScroll,
   expectTarget,
@@ -135,12 +136,12 @@ async function expectSlashAddresses(page: Page, id: number): Promise<void> {
   await expect(page).toHaveURL(new RegExp(`/items/${String(id)}$`, "u"));
   await expect(page).toHaveTitle(`${LONG_TITLE}, Threadsift`);
   await expect(page.locator("head > title")).toHaveCount(1);
-  await expect(page.getByRole("button", { name: DELETE_LABEL, exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: MORE_LABEL, exact: true })).toBeVisible();
 }
 
 async function deleteAndReload(page: Page, id: number): Promise<void> {
   await page.goto(`/items/${String(id)}`);
-  await page.getByRole("button", { name: DELETE_LABEL, exact: true }).click();
+  await askToDelete(page);
   await page.getByRole("button", { name: DELETE_CONFIRM, exact: true }).click();
   await expect(page).not.toHaveURL(new RegExp(`/items/${String(id)}$`, "u"));
   await page.goto("/log");

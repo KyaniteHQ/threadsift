@@ -95,12 +95,18 @@ export function Menu({
 }
 
 export function MenuTrigger({
+  ref,
   label,
   className = "",
   children,
-}: Readonly<{ label?: string | undefined; className?: string; children: ReactNode }>) {
+}: Readonly<{
+  ref?: RefObject<HTMLButtonElement | null>;
+  label?: string | undefined;
+  className?: string;
+  children: ReactNode;
+}>) {
   return (
-    <Base.Trigger className={`btn ${className}`} aria-label={label}>
+    <Base.Trigger ref={ref} className={`btn ${className}`} aria-label={label}>
       {children}
     </Base.Trigger>
   );
@@ -143,12 +149,10 @@ export function MenuRule() {
 export function MenuLink({
   to,
   current,
-  afterFollow = NOTHING,
   children,
 }: Readonly<{
   to: string;
   current?: "page" | "true" | undefined;
-  afterFollow?: () => void;
   children: ReactNode;
 }>) {
   const navigate = useNavigate();
@@ -156,9 +160,9 @@ export function MenuLink({
 
   const follow = useInternalLink(
     useCallback(() => {
-      exitRef.current = { refocusTrigger: false, after: afterFollow };
+      exitRef.current = ELSEWHERE;
       navigate(to);
-    }, [afterFollow, exitRef, navigate, to]),
+    }, [exitRef, navigate, to]),
   );
 
   return (
@@ -179,8 +183,14 @@ export function MenuAction({
   staysOpen = false,
   children,
 }: Readonly<{ run: () => void; staysOpen?: boolean; children: ReactNode }>) {
+  const exitRef = provided(use(ExitContext), "MenuAction");
+
+  const leave = useCallback(() => {
+    exitRef.current = { refocusTrigger: false, after: run };
+  }, [exitRef, run]);
+
   return (
-    <Base.Item className={LINK_CLASS} closeOnClick={!staysOpen} onClick={run}>
+    <Base.Item className={LINK_CLASS} closeOnClick={!staysOpen} onClick={staysOpen ? run : leave}>
       {children}
     </Base.Item>
   );

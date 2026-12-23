@@ -11,7 +11,7 @@ import { removeObsidian, saveObsidian, verifyObsidian } from "./obsidian-api.ts"
 import { OBSIDIAN_TEXT as TEXT } from "./obsidian-text.ts";
 import { useField } from "./use-form.ts";
 import type { FieldState } from "./use-form.ts";
-import { runningAction, useActionForm } from "./use-settings-action.ts";
+import { useActionForm } from "./use-settings-action.ts";
 import type { Outcome, Task } from "./use-settings-action.ts";
 
 type FormFieldKey = "repository" | "branch" | "token" | "folder";
@@ -133,10 +133,18 @@ function useTasks(
   }, [fields, changed, clear, failures]);
 }
 
+export const OBSIDIAN_PROBLEM_ID = "obsidian-problem";
+
 function unwritableReason(mode: Mode, view: VaultView): string | null {
   if (mode === "folder") return view.folderAvailable ? null : TEXT.folderUnavailable;
 
   return view.token === "no-sealing-key" ? AI_TEXT["secret-missing"] : null;
+}
+
+function problemOf(mode: Mode, view: VaultView): string | null {
+  return mode === "github" && view.token === "unreadable"
+    ? TEXT.unreadable
+    : unwritableReason(mode, view);
 }
 
 function useActions(
@@ -156,13 +164,13 @@ function useActions(
       verify: unwritable,
       remove: view.mode === "none" ? TEXT.missing : null,
     },
-    showReason: unwritable !== null,
+    explainedBy: unwritable === null ? undefined : OBSIDIAN_PROBLEM_ID,
   });
 }
 
 export function useObsidian(view: VaultView, changed: (view: VaultView) => void) {
   const draft = useDraft(view);
-  const { flow, submit, buttons, busy, result } = useActions(view, draft, changed);
+  const { running, submit, buttons, busy, result } = useActions(view, draft, changed);
   const { mode, setMode, folder, repository, branch, token } = draft;
 
   return {
@@ -174,8 +182,9 @@ export function useObsidian(view: VaultView, changed: (view: VaultView) => void)
     token,
     submit,
     buttons,
+    problem: problemOf(mode, view),
     busy,
-    running: runningAction(flow),
+    running,
     outcome: result,
   };
 }

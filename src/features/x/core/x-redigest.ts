@@ -75,7 +75,7 @@ export function redigestWrites(
       .update(items)
       .set({ topicId: null, generation: next, ...fetched })
       .where(eq(items.id, itemId)),
-    ...itemTextReplaced(db, eq(items.id, itemId)),
+    ...itemTextReplaced(db, eq(items.id, itemId), "other-text"),
     ...commentPartWrites(db, eq(items.id, itemId), []),
     ...digest,
   ];

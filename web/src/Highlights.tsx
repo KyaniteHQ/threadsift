@@ -164,7 +164,9 @@ function HighlightContent({
   announce,
   children,
   editing,
+  noteShown,
 }: Readonly<{
+  noteShown: boolean;
   editing: Readonly<ReturnType<typeof useHighlightPanel>>;
   itemId: number;
   view: HighlightsView;
@@ -174,7 +176,7 @@ function HighlightContent({
 }>) {
   const { panel, dismiss, reopen, unavailable } = editing;
   const [failed, fail] = useState<string | null>(null);
-  const { reveal, show } = useReveal(view.items);
+  const { reveal, show } = useReveal(view.items, noteShown);
   const spans = useSpanIndex(view.items);
   const outcome = { announce, fail, dismiss, reopen };
   const { keep, remove } = useHighlightWrites(itemId, actions, outcome);
@@ -206,19 +208,22 @@ function HighlightContent({
   );
 }
 
-type HighlightProps = Omit<Parameters<typeof HighlightContent>[0], "editing">;
+type HighlightProps = Omit<Parameters<typeof HighlightContent>[0], "editing" | "noteShown">;
 
 const READ_ONLY = { panel: null, dismiss: NOTHING, reopen: NOTHING, unavailable: false };
 
 function EditableHighlights(props: Readonly<HighlightProps>) {
   const editing = useHighlightPanel(props.view.revisions);
-  return <HighlightContent {...props} editing={editing} />;
+  return <HighlightContent {...props} noteShown editing={editing} />;
 }
 
-export function HighlightsProvider(props: Readonly<HighlightProps>) {
+export function HighlightsProvider({
+  note,
+  ...props
+}: Readonly<HighlightProps & { note: string | null }>) {
   const visitor = useVisitor();
   return visitor ? (
-    <HighlightContent {...props} editing={READ_ONLY} />
+    <HighlightContent {...props} noteShown={note !== null} editing={READ_ONLY} />
   ) : (
     <EditableHighlights {...props} />
   );

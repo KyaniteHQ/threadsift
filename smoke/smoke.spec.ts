@@ -1,7 +1,7 @@
 import { setUp, signOutAndIn } from "./access-flow.ts";
 import { expectAnswerHeaders, watchContext } from "./document-checks.ts";
-import { gridRows } from "./grid-rows.ts";
 import { libraryScenario } from "./library-steps.ts";
+import { listRows } from "./list-rows.ts";
 import { startScenario, storeOwnerKey, test } from "./owner-session.ts";
 import { readerScenario, refusedWhileRestoreHolds } from "./reader-flows.ts";
 import { readerFreshness } from "./reader-freshness-flow.ts";
@@ -30,13 +30,13 @@ test("a new Instance is set up, signed out of and into again, refuses a Note sav
   await test.step(CSP_STEP, () => expectNoCspViolations(page));
 });
 
-test("the Reader opens an X thread with its Kept replies, keeps an earlier copy through a failed Try again, opens a saved page, shows nothing for a search with no match, moves between a card and the Sheet, and shows no Related Items without a Provider", async ({
+test("the Reader opens an X thread with its Kept replies, keeps an earlier copy through a failed Try again, opens a saved page, opens a pasted Item outside the search, grows from its row, and shows no Related Items without a Provider", async ({
   page,
 }) => {
   const expectNoCspViolations = await startScenario(page);
 
   await readerScenario(page);
-  await test.step("the open Reader shows a Related Item picked while it is open, with one read that no later poll or Highlight edit cuts short, and closes when another tab deletes its Item, on a list reload, when the page is shown again and after a failed search is retried", () =>
+  await test.step("the open Reader shows a Related Item picked while it is open, with one read that no later poll or Highlight edit cuts short, and closes when another tab deletes its Item, when the page is shown again and on a list reload", () =>
     readerFreshness(page));
   await test.step(CSP_STEP, () => expectNoCspViolations(page));
 });
@@ -51,13 +51,13 @@ test("while a restore holds the library, a Note save, a Paste and the Reddit arc
   await test.step(CSP_STEP, () => expectNoCspViolations(page));
 });
 
-test("Grid and List request the stored picture with Card images On and no picture with Off, and the window width sets the Grid columns while card titles, footers and bottom edges align", async ({
+test("the list rows show the stored picture with Card images On and request none with Off, in one column beside the filters also in a browser that kept the Grid layout", async ({
   page,
 }) => {
   const expectNoCspViolations = await startScenario(page);
 
-  await test.step("List and Grid request the stored picture with Card images On and no picture with Off, and the window width sets the Grid columns while card titles, footers and bottom edges align", () =>
-    gridRows(page));
+  await test.step("the rows request the stored picture with Card images On and none with Off, keep one column in a browser that kept the Grid layout, and show their title, Tags, Highlight line and byline at 1680px and, in every Style, at 360px", () =>
+    listRows(page));
   await test.step(CSP_STEP, () => expectNoCspViolations(page));
 });
 

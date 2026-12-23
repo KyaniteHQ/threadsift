@@ -1,5 +1,7 @@
 import { useCallback } from "react";
 
+import { useChoiceClass } from "./SettingParts.tsx";
+
 export function RadioChoice<Value>({
   id,
   name,
@@ -10,7 +12,6 @@ export function RadioChoice<Value>({
   disabled,
   inputValue,
   focusKey,
-  describedBy,
   pick,
 }: Readonly<{
   id: string;
@@ -22,15 +23,15 @@ export function RadioChoice<Value>({
   disabled?: boolean;
   inputValue?: string;
   focusKey?: string;
-  describedBy?: string | undefined;
   pick: (value: Value) => void;
 }>) {
+  const className = useChoiceClass();
   const choose = useCallback(() => {
     pick(value);
   }, [pick, value]);
 
   return (
-    <label className="st-b" htmlFor={id}>
+    <label className={className} htmlFor={id}>
       <input
         id={id}
         type="radio"
@@ -40,7 +41,6 @@ export function RadioChoice<Value>({
         data-focus-key={focusKey}
         checked={checked}
         disabled={disabled}
-        aria-describedby={describedBy}
         aria-disabled={busy || undefined}
         onChange={choose}
       />

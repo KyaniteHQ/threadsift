@@ -6,7 +6,7 @@ import { NOTE_RESTORING, NOTE_SAVE } from "../web/src/reader-text.ts";
 import { REDDIT_TEXT } from "../web/src/reddit-text.ts";
 import { PASTE_LABEL, noticeDetail } from "../web/src/text.ts";
 import { pasteLink } from "./saved-page-flow.ts";
-import { openInstanceSettings } from "./screen-checks.ts";
+import { openSetting } from "./screen-checks.ts";
 
 const HELD_NOTE = "Written while a restore holds the library.";
 
@@ -24,6 +24,8 @@ export async function heldNoteSave(page: Page): Promise<void> {
 export async function heldPaste(page: Page): Promise<void> {
   const field = page.getByRole("textbox", { name: PASTE_LABEL, exact: true });
 
+  await page.goto("/");
+
   await pasteLink(page, HELD_LINK);
   await expect(
     page.getByText(noticeDetail("restoring", "paste") ?? "", { exact: true }),
@@ -32,7 +34,7 @@ export async function heldPaste(page: Page): Promise<void> {
 }
 
 export async function heldSettingPick(page: Page): Promise<void> {
-  await openInstanceSettings(page);
+  await openSetting(page, "reddit");
 
   const choice = page.getByRole("radiogroup", { name: REDDIT_TEXT.fieldLabel, exact: true });
   const was = await choice.getByRole("radio", { checked: true }).getAttribute("id");

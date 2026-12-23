@@ -17,10 +17,6 @@ function bandsOf(width: number, limits: ReadonlyArray<number> | null): Array<str
   return limits === null ? [] : BANDS.filter((_band, index) => width < (limits[index] ?? 0));
 }
 
-export function narrowAt(width: number): boolean {
-  return bandsOf(width, readBreakpoints()).includes("narrow");
-}
-
 export function useBands(root: RefObject<HTMLElement | null>): Array<string> {
   const [bands, setBands] = useState<Array<string>>([]);
   useLayoutEffect(() => {

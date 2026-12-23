@@ -1,14 +1,11 @@
-import { lazy, use, useEffect } from "react";
+import { lazy, use } from "react";
 import type { ComponentType } from "react";
 
-import type { Settings } from "../../design/system/settings-table.ts";
 import { itemIdOf } from "../../src/core/contract/item-path.ts";
 import { NOTHING } from "../../src/core/contract/nothing.ts";
 import { pathOf } from "./address.ts";
-import { narrowAt } from "./bands.ts";
 import { once } from "./module-unavailable.ts";
 import { PAGE, pageAt } from "./pages.ts";
-import { readerPlaceOf } from "./reader-place.ts";
 
 const loadReader = () => import("./Reader.tsx").then((m) => m.Reader);
 
@@ -24,7 +21,7 @@ const readerChunk = once(() =>
   }),
 );
 
-function preloadPage(path: string): void {
+export function preloadPage(path: string): void {
   const load = itemIdOf(path) === null ? PAGE[pageAt(path).name].load : readerChunk;
 
   load?.().catch(NOTHING);
@@ -40,26 +37,7 @@ export function preloadLinked({ target }: Readonly<Pick<Event, "target">>): void
   }
 }
 
-function preloadReader(): void {
-  readerChunk().catch(NOTHING);
-}
-
-export function preloadEntry(path: string, settings: Readonly<Settings>, width: number): void {
-  preloadPage(path);
-
-  if (
-    path === PAGE.library.path &&
-    readerPlaceOf({ settings, narrow: narrowAt(width), gridAsPage: false }) === "pane"
-  ) {
-    preloadReader();
-  }
-}
-
-export function useReaderChunk(openId: number | null, beside: boolean): ReaderComponent | null {
-  useEffect(() => {
-    if (beside) preloadReader();
-  }, [beside]);
-
+export function useReaderChunk(openId: number | null): ReaderComponent | null {
   if (openId === null) return null;
 
   return loadedReader ?? use(readerChunk());

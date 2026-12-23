@@ -1,6 +1,6 @@
 import { Suspense, useCallback, useLayoutEffect, useMemo } from "react";
 
-import { LIBRARY_PATH, isItem } from "./address.ts";
+import { LIBRARY_PATH } from "./address.ts";
 import { isOwnerOnlyPath } from "./pages.ts";
 import type { RouteState } from "./route-state.ts";
 import { useRouting } from "./routing.ts";
@@ -19,14 +19,6 @@ function useSignedOut({ navigate, renew }: Route) {
   }, [navigate, renew]);
 }
 
-function useLayoutHome({ now, replace }: Route) {
-  return useCallback(() => {
-    const { address, visit } = now();
-
-    if (isItem(address)) replace(LIBRARY_PATH, visit);
-  }, [now, replace]);
-}
-
 export function App({
   entered,
   settings,
@@ -37,7 +29,7 @@ export function App({
   const { view, database, ...session } = useSessionView(route.renew, useSignedOut(route));
 
   const ownerDatabase = view.state === "signed-in" ? view.database : null;
-  const { ref, attributes, ...look } = useRoot(useLayoutHome(route), settings, path, ownerDatabase);
+  const { ref, attributes, ...look } = useRoot(settings, ownerDatabase);
 
   const visitor = database?.viewer === "visitor";
 
@@ -49,13 +41,7 @@ export function App({
   const arrived = useArrival(screen.name);
 
   return (
-    <div
-      ref={ref}
-      className="app"
-      {...attributes}
-      data-reader={look.reader}
-      data-demo={visitor || undefined}
-    >
+    <div ref={ref} className="app" {...attributes} data-demo={visitor || undefined}>
       <Suspense fallback={title}>
         {isLibraryScreen(screen) ? null : title}
         <Screen

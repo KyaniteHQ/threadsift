@@ -17,7 +17,7 @@ const IMAGE = join(ROOT, "docs", "assets", "social-preview.png");
 
 const CARD = { width: 1280, height: 640, scale: 1 } as const;
 
-const APP_WINDOW = { width: 1280, height: 800, scale: 1.5 } as const;
+const APP_WINDOW = { width: 420, height: 1000, scale: 1.5 } as const;
 
 const GITHUB_BYTE_LIMIT = 1_000_000;
 
@@ -48,18 +48,17 @@ const dataUrl = (type: string, base64: string) => `data:${type};base64,${base64}
 const fileOf = (path: string, encoding: "base64" | "utf8") =>
   readFileSync(join(ROOT, path), encoding);
 
-function captureApp(rig: Readonly<Rig>, { instance, ids }: Seeded): Promise<AppParts> {
+function captureApp(rig: Readonly<Rig>, { instance }: Seeded): Promise<AppParts> {
   return onSignedInPage(rig, instance, APP_WINDOW, DEFAULTS, async ({ page, settled }) => {
     const wordmark = page.locator(".masthead .wordmark");
     const firstRow = page.locator("main.list article").first();
 
-    await page.goto(`${instance.base}/items/${String(ids["four-bay"])}`);
+    await page.goto(instance.base);
     await wordmark.waitFor();
     await firstRow.waitFor();
     await settled();
     await page.evaluate(() => {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-      for (const handle of document.querySelectorAll(".split")) handle.remove();
     });
     const row = await firstRow.boundingBox();
 

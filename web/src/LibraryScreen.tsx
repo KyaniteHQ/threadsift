@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 
-import { useEarlyDetail } from "./item-detail-early.ts";
+import { Announcement } from "./Announcement.tsx";
 import {
   BotSetupPage,
   HighlightsPage,
@@ -12,8 +12,7 @@ import {
   TodayPage,
   TopicPage,
 } from "./lazy-pages.tsx";
-import { useLibrary } from "./library.ts";
-import { LibraryContent, LoadingLibrary } from "./Library.tsx";
+import { Library } from "./Library.tsx";
 import { ModuleBoundary } from "./ModuleBoundary.tsx";
 import { OpenProposalsProvider } from "./OpenProposals.tsx";
 import { PAGE } from "./pages.ts";
@@ -22,14 +21,8 @@ import type { Route } from "./routing.ts";
 import { screenTitle } from "./screens.ts";
 import { ShellContext } from "./shell-context.ts";
 import type { StartSignOut } from "./shell-context.ts";
-import type { LibraryContentProps } from "./use-library-view.ts";
+import { useAnnouncement } from "./use-announcement.ts";
 import type { Look } from "./use-root.ts";
-
-function Library(props: Omit<LibraryContentProps, "library">) {
-  const library = useLibrary(props.look.settings.sort);
-  useEarlyDetail(props.route.openId);
-  return props.look.ready ? <LibraryContent {...props} library={library} /> : <LoadingLibrary />;
-}
 
 function PageContent({
   screen,
@@ -72,9 +65,10 @@ export function LibraryScreen({
 
   const { name } = screen;
   const { place } = PAGE[name];
+  const { announcement, announce } = useAnnouncement();
   const shell = useMemo(
-    () => ({ look, screen: name, place, path, startSignOut }),
-    [look, name, place, path, startSignOut],
+    () => ({ look, screen: name, place, path, startSignOut, announce }),
+    [look, name, place, path, startSignOut, announce],
   );
 
   return (
@@ -85,6 +79,7 @@ export function LibraryScreen({
             {name === "library" || name === "topic" ? null : <title>{screenTitle(name)}</title>}
             <PageContent {...content} />
           </ModuleBoundary>
+          <Announcement {...announcement} />
         </div>
       </OpenProposalsProvider>
     </ShellContext>

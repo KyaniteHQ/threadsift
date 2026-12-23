@@ -180,13 +180,7 @@ export const CLOSE_LABEL = "Close";
 export const RESET_LABEL = "Reset look";
 
 export const RESET_NOTE =
-  "Other signed-in browsers get the defaults on their next load. Theme, Layout and Sort order stay the same.";
-
-export const LOOK_SECTION = {
-  title: "Look",
-  intro:
-    "How the pages look in every browser signed in to this instance. Text size stays in this browser.",
-} as const;
+  "Other signed-in browsers get the defaults on their next load. Theme and Sort order stay the same.";
 
 export const NOT_SAVED: Readonly<Record<SharedKey, string>> = {
   style: "Style was not saved. Choose it again.",
@@ -203,9 +197,6 @@ export const MATCH_SYSTEM_NOTES = {
 export const SEARCH_LABEL = "Search items";
 export const SEARCH_PLACEHOLDER = "Title, post text, summary or tags";
 export const SKIP_LABEL = "Skip to items";
-export const RESIZE_RAIL_LABEL = "Resize filters pane";
-export const RESIZE_LIST_LABEL = "Resize item list pane";
-export const paneWidthText = (pixels: number): string => `${String(pixels)} pixels`;
 
 export const FILTER_GROUPS = {
   source: "Source",
@@ -280,6 +271,7 @@ export const FIELD_TEXT = {
   legend: "Fields marked with * are required.",
   spoken: (label: string): string => `${label}: ${FIELD_TEXT.required}`,
   mark: " *",
+  saved: "Saved",
 } as const;
 
 export const LOOK_MARK = "Aa";

@@ -247,8 +247,6 @@ export function useAiForm(view: AiView, saved: (value: AiView) => void) {
   const { verifyNow, verifyReason } = useVerify(view, flow);
   const connect = useConnect(view, fields, flow);
   const savedKey = savedKeyOf(view, { provider, baseUrl: baseUrl.value });
-  const savedAddress = view.settings?.family === "http" ? view.settings.baseUrl : "";
-  const keyAtSavedAddress = savedKeyOf(view, { provider, baseUrl: savedAddress });
   const unavailable = saveUnavailable(view, provider, {
     needsSecret: !keyOptional(provider) || fields.sendable !== "" || savedKey === "applies",
   });
@@ -261,7 +259,6 @@ export function useAiForm(view: AiView, saved: (value: AiView) => void) {
     outcome: flow.outcome,
     notice: flow.notice,
     savedKey,
-    keyAtSavedAddress,
     submit,
     verifyNow,
     saveReason: unavailable,

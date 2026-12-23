@@ -4,17 +4,18 @@ import type { Page } from "@playwright/test";
 import { THREADSIFT_BOT_TEMPLATE_URL } from "../src/core/contract/grok-bot-contract.ts";
 import { BOT_SETUP_TEXT } from "../web/src/bot-setup-text.ts";
 import { GROK_BOT_TEXT } from "../web/src/grok-bot-text.ts";
-import { BOT_SETUP_NAME, helpName } from "../web/src/text.ts";
+import { BOT_SETUP_NAME, FIELD_TEXT, helpName } from "../web/src/text.ts";
 import {
   atPhoneWidth,
   expectFitsPhone,
   expectNoSidewaysScroll,
   menuEntry,
-  openInstanceSettings,
   openOwnerMenu,
   shownText,
+  openSetting,
+  setting,
 } from "./screen-checks.ts";
-import { expectCommandsFit, expectCopy, expectFirstSectionCurrent } from "./settings-rail-flow.ts";
+import { expectCommandsFit, expectCopy } from "./settings-rail-flow.ts";
 
 const ADDRESS = "https://api2.cursor.sh/automations/webhook/00000000-0000-4000-8000-000000000000";
 
@@ -22,8 +23,7 @@ const OTHER_ADDRESS = "https://example.com/automations/webhook/other";
 
 const KEY = "a-smoke-routine-key-of-one-line";
 
-const section = (page: Page) =>
-  page.getByRole("region", { name: GROK_BOT_TEXT.sectionTitle, exact: true });
+const section = (page: Page) => setting(page, "grok-bot");
 
 const button = (page: Page, name: string) =>
   section(page).getByRole("button", { name, exact: true });
@@ -33,25 +33,14 @@ const addressField = (page: Page) =>
 
 const keyField = (page: Page) => page.getByLabel(GROK_BOT_TEXT.keyLabel, { exact: true });
 
-async function openSection(page: Page): Promise<void> {
-  await openInstanceSettings(page);
-  await expect(
-    page.getByRole("heading", { name: GROK_BOT_TEXT.sectionTitle, exact: true }),
-  ).toBeVisible();
-}
-
 export async function grokBotFlow(page: Page): Promise<void> {
-  await openSection(page);
-  await expect(page.getByText(GROK_BOT_TEXT.stateNone, { exact: true })).toBeVisible();
+  await openSetting(page, "grok-bot");
   await expect(button(page, GROK_BOT_TEXT.test)).toHaveAttribute("aria-disabled", "true");
   await expect(button(page, GROK_BOT_TEXT.test)).toHaveAccessibleDescription(
-    GROK_BOT_TEXT.stateNone,
+    `${GROK_BOT_TEXT.resultNotConfigured} ${GROK_BOT_TEXT.testCost}`,
   );
   await expect(button(page, GROK_BOT_TEXT.remove)).toHaveAccessibleDescription(
-    GROK_BOT_TEXT.stateNone,
-  );
-  await expect(section(page).getByText(GROK_BOT_TEXT.removeNothing, { exact: true })).toHaveCount(
-    0,
+    GROK_BOT_TEXT.removeNothing,
   );
 
   await addressField(page).fill(ADDRESS);
@@ -69,13 +58,10 @@ export async function grokBotFlow(page: Page): Promise<void> {
   await button(page, GROK_BOT_TEXT.save).click();
   await expect(shownText(page, GROK_BOT_TEXT.saved, { exact: true })).toBeVisible();
   await xRead;
-  await page.locator(".pg").evaluate((scroller) => {
-    scroller.scrollTo(0, 0);
-  });
-  await expectFirstSectionCurrent(page);
-  await expect(page.getByText(GROK_BOT_TEXT.stateSaved, { exact: true })).toBeVisible();
-  await expect(button(page, GROK_BOT_TEXT.test)).not.toHaveAttribute("aria-describedby");
-  await expect(keyField(page)).toHaveAttribute("placeholder", GROK_BOT_TEXT.keySavedPlaceholder);
+  await expect(button(page, GROK_BOT_TEXT.test)).toHaveAccessibleDescription(
+    GROK_BOT_TEXT.testCost,
+  );
+  await expect(keyField(page)).toHaveAttribute("placeholder", FIELD_TEXT.saved);
   await expect(keyField(page)).toHaveValue("");
 
   await page.reload();
@@ -89,7 +75,9 @@ export async function grokBotFlow(page: Page): Promise<void> {
 
   await button(page, GROK_BOT_TEXT.remove).click();
   await expect(shownText(page, GROK_BOT_TEXT.removed, { exact: true })).toBeVisible();
-  await expect(page.getByText(GROK_BOT_TEXT.stateNone, { exact: true })).toBeVisible();
+  await expect(button(page, GROK_BOT_TEXT.remove)).toHaveAccessibleDescription(
+    GROK_BOT_TEXT.removeNothing,
+  );
   await expect(addressField(page)).toHaveValue("");
 
   await botSetupFlow(page);

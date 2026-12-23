@@ -6,12 +6,15 @@ import { NOTHING } from "../../src/core/contract/nothing.ts";
 import { pixelsOf } from "./css-length.ts";
 import { NO_HEADINGS } from "./post-headings.ts";
 import type { PostHeading } from "./post-headings.ts";
-import type { ReaderPlace } from "./reader-place.ts";
 import { NO_CONTENTS, contentsOf } from "./reader-sections.ts";
 import type { ContentsView } from "./reader-sections.ts";
 import type { DetailState } from "./use-item-detail.ts";
 
 const FIT_WIDTH = "--rd-fit";
+
+export const BESIDE = "beside";
+
+export const SIDE_COLUMN_BESIDE = `.rd-col[data-side="${BESIDE}"] > .rd-side`;
 
 export interface SideForm {
   readonly beside: boolean;
@@ -29,7 +32,7 @@ export interface SideSlot {
   readonly report: ReportHeadings | null;
 }
 
-function useSideBeside(col: RefObject<HTMLElement | null>, place: ReaderPlace): boolean {
+function useSideBeside(col: RefObject<HTMLElement | null>): boolean {
   const [fits, setFits] = useState(false);
 
   useLayoutEffect(() => {
@@ -59,7 +62,7 @@ function useSideBeside(col: RefObject<HTMLElement | null>, place: ReaderPlace): 
     };
   }, [col]);
 
-  return fits && place !== "sheet";
+  return fits;
 }
 
 export interface SideColumn {
@@ -69,16 +72,12 @@ export interface SideColumn {
   readonly form: SideForm;
 }
 
-export function useSideColumn(
-  place: ReaderPlace,
-  item: Readonly<Item>,
-  state: Readonly<DetailState>,
-): SideColumn {
+export function useSideColumn(item: Readonly<Item>, state: Readonly<DetailState>): SideColumn {
   const col = useRef<HTMLDivElement>(null);
   const [node, host] = useState<HTMLDivElement | null>(null);
   const [headings, report] = useState<ReadonlyArray<PostHeading>>(NO_HEADINGS);
   const [drawn, draw] = useState(false);
-  const beside = useSideBeside(col, place);
+  const beside = useSideBeside(col);
 
   const contents = useMemo(
     () => (state.status === "ready" ? contentsOf(item, state.detail, headings) : NO_CONTENTS),
