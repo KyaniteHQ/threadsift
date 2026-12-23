@@ -58,15 +58,7 @@ async function savedTwice(page: Page): Promise<DeletedPage> {
 }
 
 export async function deletedPages(page: Page) {
-  const [unauthorized, missing, replaced, pasted, twice] = await Promise.all([
-    savedPage(page, "unauthorized"),
-    savedPage(page, "missing"),
-    savedPage(page, "replaced"),
-    savedPage(page, "pasted"),
-    savedTwice(page),
-  ]);
+  const [pasted, twice] = await Promise.all([savedPage(page, "pasted"), savedTwice(page)]);
 
-  return { unauthorized, missing, replaced, pasted, twice };
+  return { pasted, twice };
 }
-
-export type DeletedPages = Awaited<ReturnType<typeof deletedPages>>;

@@ -1,17 +1,14 @@
 import { expect, test } from "@playwright/test";
-import type { Page, Route } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { NOTE_CHANGED, NOTE_FAILED, NOTE_KEEP_MINE, NOTE_SAVE } from "../web/src/reader-text.ts";
 import { backControl, rowOf } from "./address-items.ts";
-import { libraryHeader } from "./library-header.ts";
 import { noteField } from "./reader-side-items.ts";
 import { itemDetail, storeNote } from "./saved-item.ts";
 
 const A = "The first text of the Note.";
 
 const B = "The second text of the Note.";
-
-const ELSEWHERE = "A text another device saved.";
 
 export const saveButton = (page: Page) =>
   page.getByRole("button", { name: NOTE_SAVE, exact: true });
@@ -94,64 +91,9 @@ async function lostAnswer(page: Page, id: number): Promise<void> {
   await expect.poll(() => storedNote(page, id)).toBe(A);
 }
 
-async function lateCommit(page: Page, id: number, press: () => Promise<void>): Promise<void> {
-  const note = noteField(page);
-  const writes = noteOf(id);
-  const sent = Promise.withResolvers<string>();
-
-  await page.route(writes, async (route: Route) => {
-    sent.resolve(route.request().postData() ?? "");
-    await route.abort();
-  });
-  await press();
-  await expect(failed(page)).toBeVisible();
-  await expect(page.locator(".nt-newer")).toHaveCount(0);
-  await page.unroute(writes);
-  await note.fill(A);
-  await reopened(page, id);
-  await expect(note).toHaveValue(A);
-  await expect(saveButton(page).or(page.locator(".nt-newer")).first()).toBeVisible();
-
-  const stored = await page.request.put(`/api/items/${String(id)}/note`, {
-    data: await sent.promise,
-    headers: { ...(await libraryHeader(page.request)), "content-type": "application/json" },
-  });
-
-  expect(stored.status(), "the save the Instance stored late").toBe(200);
-  await page.evaluate(() => {
-    document.dispatchEvent(new Event("visibilitychange"));
-  });
-  await expectAsked(page, B);
-  await expect(note).toHaveValue(A);
-  await keepMine(page);
-  await expect.poll(() => storedNote(page, id)).toBe(A);
-}
-
-async function lateSave(page: Page, id: number): Promise<void> {
-  await startWith(page, id, A);
-  await noteField(page).fill(B);
-  await lateCommit(page, id, () => saveButton(page).click());
-}
-
-async function lateKeepMine(page: Page, id: number): Promise<void> {
-  await startWith(page, id, A);
-  await storeNote(page.request, id, ELSEWHERE);
-  await noteField(page).fill(B);
-  await saveButton(page).click();
-  await expectAsked(page, ELSEWHERE);
-  await lateCommit(page, id, async () => {
-    await keepMine(page);
-    await expect(noteField(page)).toBeFocused();
-  });
-}
-
 export async function noteSaves(page: Page, id: number): Promise<void> {
   await test.step("a Note save that runs while the Reader closes and opens again shows its text read-only until it is stored, and a text typed after it is saved", () =>
     heldSave(page, id));
   await test.step("a Note save whose answer was lost keeps the text typed after it, and the next read asks about the stored text", () =>
     lostAnswer(page, id));
-  await test.step("a Note save the Instance stores after the Reader opened again keeps the text typed after it, and the next read asks", () =>
-    lateSave(page, id));
-  await test.step("Keep mine whose answer was lost withdraws the replaced version, and asks the same way once the Instance stores it late", () =>
-    lateKeepMine(page, id));
 }

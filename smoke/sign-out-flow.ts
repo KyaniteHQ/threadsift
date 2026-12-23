@@ -98,6 +98,7 @@ export async function unansweredSaveAfterASignOutElsewhere(
   const writes = noteOf(first);
   const other = await page.context().newPage();
 
+  await page.goto("/?view=all");
   await openedFromItsRow(page, first);
   await page.route(writes, (route) => route.abort());
   await noteField(page).fill(UNANSWERED);

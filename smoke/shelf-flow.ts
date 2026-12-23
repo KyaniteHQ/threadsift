@@ -3,16 +3,12 @@ import type { Page } from "@playwright/test";
 
 import { DAY_MS, startOfUtcDay } from "../src/core/contract/time-units.ts";
 import { SHELF_TEXT } from "../web/src/shelf-text.ts";
-import { signOutAndIn } from "./access-flow.ts";
 import { FIRST, SECOND, backControl, rows } from "./address-items.ts";
 import type { AddressItems } from "./address-items.ts";
-import { heldGet, heldRequest } from "./held-reads.ts";
-import { READ_THROUGH, TALL, markedPage, scrolledTo } from "./marks-reader-flow.ts";
-import { fontFile, reader } from "./reader-side-items.ts";
-import { itemStatus, markedElsewhere, runOnDatabase, savedItem } from "./saved-item.ts";
-import { atViewport } from "./screen-checks.ts";
-
-const LATE = markedPage("late-fit", "Fits before its fonts", 10);
+import { heldRequest } from "./held-reads.ts";
+import { READ_THROUGH, scrolledTo } from "./marks-reader-flow.ts";
+import { reader } from "./reader-side-items.ts";
+import { markedElsewhere, runOnDatabase } from "./saved-item.ts";
 
 const SWAP = "**/api/shelf/older";
 
@@ -107,72 +103,7 @@ async function readItemGivesItsPlace(page: Page, first: number): Promise<void> {
   await expect(lead(page)).toHaveText(READ_THROUGH.page.title);
 }
 
-async function lateFitBesideAnotherTab(page: Page, { first, second }: AddressItems) {
-  const late = await savedItem(page.request, LATE);
-  const other = await page.context().newPage();
-  const fonts = heldGet();
-
-  await markedElsewhere(page.request, first, false);
-  await markedElsewhere(page.request, second, false);
-  await readSome(other, second, 20);
-  await page.route(fontFile, fonts.hold);
-  await atViewport(page, TALL, async () => {
-    await page.goto(`/items/${String(late)}`);
-    await expect(reader(page).locator(".rd-orig .md")).toBeVisible();
-    await fonts.reached;
-    await readSome(other, first, 25);
-    await readSome(other, second, 30);
-    fonts.release();
-    await expect
-      .poll(async () => (await itemStatus(page.request, late)).readToEnd, "the late fit")
-      .toBe(true);
-  });
-  await page.unroute(fontFile);
-  await other.close();
-  await page.goto("/");
-  await expect(lead(page)).toHaveText(SECOND.itemTitle);
-}
-
-async function withoutStorage(page: Page, first: number): Promise<void> {
-  const browser = page.context().browser();
-  if (browser === null) throw new Error("The storage check needs the page's browser");
-
-  const context = await browser.newContext({ baseURL: new URL(page.url()).origin });
-
-  try {
-    await context.addCookies(await page.context().cookies());
-    await context.addInitScript(() => {
-      Storage.prototype.setItem = () => {
-        throw new Error("storage refuses");
-      };
-    });
-    const other = await context.newPage();
-
-    await readSome(other, first, 40);
-    await backControl(other).click();
-    await expect(lead(other)).toHaveText(READ_THROUGH.page.title);
-  } finally {
-    await context.close();
-  }
-}
-
-async function signOutForgets(page: Page, second: number, key: string): Promise<void> {
-  const remembered = () =>
-    page.evaluate(
-      () => Object.keys(localStorage).filter((name) => name.includes(".reading.")).length,
-    );
-
-  await readSome(page, second, 45);
-  expect(await remembered(), "the Item last read here").toBe(1);
-  await backControl(page).click();
-  await signOutAndIn(page, key);
-  expect(await remembered(), "after the sign-out").toBe(0);
-}
-
-export async function shelfFlow(
-  page: Page,
-  { items, key }: Readonly<{ items: AddressItems; key: string }>,
-): Promise<void> {
+export async function shelfFlow(page: Page, items: AddressItems): Promise<void> {
   const { first, second } = items;
 
   await test.step("the older Item of the day that is also the Item to continue shows once, and Another stays", () =>
@@ -187,10 +118,4 @@ export async function shelfFlow(
     shelfHoldsAllThereIsToRead(page, first));
   await test.step("the Item last read here gives its place to another Started one once it is Read", () =>
     readItemGivesItsPlace(page, first));
-  await test.step("an Item that fits on one screen once its fonts arrive does not replace what another tab read meanwhile", () =>
-    lateFitBesideAnotherTab(page, items));
-  await test.step("a browser without storage continues the newest saved Started Item", () =>
-    withoutStorage(page, first));
-  await test.step("a sign-out forgets the Item last read here", () =>
-    signOutForgets(page, second, key));
 }

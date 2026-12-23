@@ -14,7 +14,7 @@ import { styleChoices } from "./style-choices.ts";
 export async function addressSteps(page: Page): Promise<void> {
   const address = await addressFlow(page);
 
-  await shelfFlow(page, address);
+  await shelfFlow(page, address.items);
   await deleteFlow(page, address);
 }
 
