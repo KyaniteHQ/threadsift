@@ -1,14 +1,12 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { deletionText } from "../web/src/delete-text.ts";
 import { HIGHLIGHTS_PAGE } from "../web/src/highlights-page-text.ts";
 import { addressOf, backControl } from "./address-items.ts";
-import { askToDelete } from "./delete-presses.ts";
+import { askToDelete, said } from "./delete-presses.ts";
 import { keptElsewhere } from "./note-editors-flow.ts";
 import { reader } from "./reader-side-items.ts";
 import { removedItem, savedItem } from "./saved-item.ts";
-import { messages } from "./screen-checks.ts";
 
 const BACK_TO_THE_FIRST_READING = -5;
 
@@ -78,7 +76,7 @@ export async function highlightsGetTheFocusBack(page: Page): Promise<void> {
   await expect(
     page.getByRole("heading", { level: 1, name: HIGHLIGHTS_PAGE.title, exact: true }),
   ).toBeFocused();
-  await expect(messages(page)).toContainText([deletionText("waiting", TWICE_KEPT.page.title)]);
+  await expect(said(page, "waiting", TWICE_KEPT.page.title)).toBeVisible();
   await expect(linkTo(second)).toHaveCount(0);
   expect(await removedItem(page.request, item)).toBe(204);
 }

@@ -154,7 +154,7 @@ On 12 December 2026 a Chromium probe of 21 processing Items reached four concurr
 
 - The Library stays mounted and `inert` behind the Reader, because its loaded pages and its scroll position live only in the mounted screen. Any other page is read again from its start when the Reader closes onto it.
 - A covered Library neither scrolls nor takes focus. Three late events could make it do so: a Sort change from another tab, a finished Paste and a Try again. Each does nothing while an Item is open, and closing the Reader puts the focus on the right row.
-- Escape does not close the Reader, because it belongs to the menus, dialogs and messages over it.
+- Escape does not close the Reader, because it belongs to the menus, dialogs and messages over it. A message takes the key last, on `window` and only when nothing prevented its default action. The browser itself uses Escape in a `<select>` and in a search field with text and prevents nothing there, so `message-escape.ts` names those two.
 - An Item that the list does not hold is read by its id whatever the list does, so an address still opens its Item when the list read fails.
 - The first detail read starts before the Reader's module arrives. It belongs to one library and one Item, because a Restore can use an Item number again. When the owner leaves the Item or the library changes, the read is dropped, and a later visit reads again.
 
@@ -171,6 +171,7 @@ On 12 December 2026 a Chromium probe of 21 processing Items reached four concurr
 - A refusal settles only the request it answers. After a request without an answer, only "deleted", "gone", "changed" or "too late" settles the delete, so a 401, a 404 or a 412 in between proves nothing. The last request leaves after the deadline, when no earlier copy can delete any more, and its answer is the truth. A read of the Item cannot take its place, because it does not know whether the deadline has passed for the database.
 - A list that leaves the Item out proves nothing either, because a filter or a page can do that. Only an answer about the Item itself makes it gone.
 - The timer counts with the wall clock, because the clock behind `performance.now()` can stand still while a device sleeps. A timer that fires more than 10 seconds late cancels the delete, because the owner may not have seen the message.
+- A message that names a title closes with the library that showed it, because the next person at the sign-in page may not be the owner. An answer that arrives later says nothing.
 - Undo stops the delete of its own tab only. A request without an answer can still land until its deadline, 30 seconds after the first one, and a page that was reloaded in between shows the Item and does not know of it.
 - An Item that is still processing can refuse its delete, perhaps more than once, because each finished job raises its revision. An exception for it could destroy a Paste that is newer than the press.
 

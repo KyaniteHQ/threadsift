@@ -1,0 +1,62 @@
+import assert from "node:assert/strict";
+import { after, before, mock } from "node:test";
+import { setImmediate as nextTurn } from "node:timers/promises";
+
+import { parseHTML } from "linkedom";
+import type { ReactNode } from "react";
+
+import type { LibraryDatabase } from "../web/src/database-context.ts";
+import { keptGlobals } from "./kept-globals.ts";
+import { LIBRARY, withFreshStorage } from "./note-storage.ts";
+
+export const DATABASE = {
+  viewer: "owner",
+  name: LIBRARY,
+  noItems: false,
+  signIn: null,
+  spentResetCodeIn: null,
+  mount: 1,
+  recheck: mock.fn(),
+  adopt: () => Promise.resolve(false),
+} as const satisfies LibraryDatabase;
+
+export async function drawn(): Promise<void> {
+  await nextTurn();
+  await nextTurn();
+  await nextTurn();
+}
+
+export async function openOn(page: Readonly<Element>, node: ReactNode) {
+  const { createRoot } = await import("react-dom/client");
+  const root = createRoot(page);
+
+  root.render(node);
+  await drawn();
+
+  return async (): Promise<void> => {
+    root.unmount();
+    await drawn();
+  };
+}
+
+export function reactPage() {
+  const restore = keptGlobals(["window", "document"]);
+  const { window, document } = parseHTML("<!doctype html><main></main>");
+  const page = document.querySelector("main");
+
+  assert.ok(page);
+  withFreshStorage();
+
+  before(() => {
+    for (const [name, value] of Object.entries({ window, document })) {
+      Object.defineProperty(globalThis, name, { configurable: true, value });
+    }
+  });
+
+  after(() => {
+    mock.restoreAll();
+    restore();
+  });
+
+  return page;
+}

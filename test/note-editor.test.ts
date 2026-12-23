@@ -1,21 +1,12 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it, mock } from "node:test";
-import { setImmediate as nextTurn } from "node:timers/promises";
-
-import { parseHTML } from "linkedom";
+import { describe, it, mock } from "node:test";
 
 import { DatabaseContext } from "../web/src/database-context.ts";
 import { keepDraft } from "../web/src/note-draft.ts";
 import { openSave, sendNote } from "../web/src/note-saves.ts";
 import { useNote } from "../web/src/use-note.ts";
-import { keptGlobals } from "./kept-globals.ts";
-import {
-  ITEM,
-  LIBRARY,
-  noteLibraryAsAnotherTab,
-  refuseAll,
-  withFreshStorage,
-} from "./note-storage.ts";
+import { ITEM, LIBRARY, noteLibraryAsAnotherTab, refuseAll } from "./note-storage.ts";
+import { DATABASE, drawn, openOn, reactPage } from "./react-page.ts";
 
 const { createElement, useLayoutEffect, useRef } = await import("react");
 
@@ -24,17 +15,6 @@ const LONGER_THAN_A_TURN_OF_REACT_MS = 20;
 const READ = { body: "A", revision: 1 };
 
 const SENT = { body: "B", revision: 1 };
-
-const DATABASE = {
-  viewer: "owner",
-  name: LIBRARY,
-  noItems: false,
-  signIn: null,
-  spentResetCodeIn: null,
-  mount: 1,
-  recheck: mock.fn(),
-  adopt: () => Promise.resolve(false),
-} as const;
 
 const ignored = mock.fn();
 
@@ -65,25 +45,11 @@ function removeRecord(): () => void {
   };
 }
 
-async function drawn(): Promise<void> {
-  await nextTurn();
-  await nextTurn();
-  await nextTurn();
-}
-
-async function openEditor(page: Readonly<Element>, beforeEffects: Draw) {
-  const { createRoot } = await import("react-dom/client");
-  const root = createRoot(page);
-
-  root.render(
+function openEditor(page: Readonly<Element>, beforeEffects: Draw) {
+  return openOn(
+    page,
     createElement(DatabaseContext, { value: DATABASE }, createElement(Editor, { beforeEffects })),
   );
-  await drawn();
-
-  return async (): Promise<void> => {
-    root.unmount();
-    await drawn();
-  };
 }
 
 async function openNote(page: Readonly<Element>) {
@@ -101,30 +67,8 @@ async function openNote(page: Readonly<Element>) {
   return { note, close };
 }
 
-function editorPage() {
-  const restore = keptGlobals(["window", "document"]);
-  const { window, document } = parseHTML("<!doctype html><main></main>");
-  const page = document.querySelector("main");
-
-  assert.ok(page);
-  withFreshStorage();
-
-  before(() => {
-    for (const [name, value] of Object.entries({ window, document })) {
-      Object.defineProperty(globalThis, name, { configurable: true, value });
-    }
-  });
-
-  after(() => {
-    mock.restoreAll();
-    restore();
-  });
-
-  return page;
-}
-
 describe("an editor of a Note whose save runs", () => {
-  const page = editorPage();
+  const page = reactPage();
 
   it("takes the answer that arrives between its first drawing and its effects", async () => {
     const { promise, reject } = Promise.withResolvers<Response>();
@@ -176,7 +120,7 @@ describe("an editor of a Note whose save runs", () => {
 });
 
 describe("an editor that could not read the stored draft of its Note", () => {
-  const page = editorPage();
+  const page = reactPage();
 
   const failures = [
     ["the browser refuses the record of the library", () => refuseAll("localStorage")],

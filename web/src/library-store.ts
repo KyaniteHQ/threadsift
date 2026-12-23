@@ -1,4 +1,4 @@
-import { createContext, use, useEffect, useMemo } from "react";
+import { createContext, use, useLayoutEffect, useMemo } from "react";
 import type { RefObject } from "react";
 
 import { useLibraryDatabase } from "./database-context.ts";
@@ -9,7 +9,7 @@ import type { ItemWrites } from "./item-writes.ts";
 import { deletingOf, libraryDeletions } from "./library-deletions.ts";
 import type { DrawnLibrary } from "./library-deletions.ts";
 import { libraryShelf } from "./library-shelf.ts";
-import { showMarkTrouble } from "./mark-messages.ts";
+import { closeMarkTrouble, showMarkTrouble } from "./mark-messages.ts";
 import { createMarks } from "./marks.ts";
 import type { Marks } from "./marks.ts";
 import { provided } from "./provided.ts";
@@ -42,6 +42,7 @@ function createLibraryStore(
     missing: () => drawn?.reload(),
     replaced: library.recheck,
     tell: showMarkTrouble,
+    silence: closeMarkTrouble,
   });
 
   const deletions = libraryDeletions(
@@ -72,15 +73,16 @@ function createLibraryStore(
 
 export const LibraryStoreContext = createContext<LibraryStore | null>(null);
 
-function useDeletionsEnd({ pageHides, leave }: Deletions): void {
-  useEffect(() => {
-    window.addEventListener("pagehide", pageHides);
+function useLibraryLeft({ deletions, marks }: LibraryStore): void {
+  useLayoutEffect(() => {
+    window.addEventListener("pagehide", deletions.pageHides);
 
     return () => {
-      window.removeEventListener("pagehide", pageHides);
-      leave();
+      window.removeEventListener("pagehide", deletions.pageHides);
+      deletions.leave();
+      marks.leave();
     };
-  }, [leave, pageHides]);
+  }, [deletions, marks]);
 }
 
 export function useNewLibraryStore(): LibraryStore {
@@ -92,7 +94,7 @@ export function useNewLibraryStore(): LibraryStore {
     [latestSignIn, name, viewer, recheck],
   );
 
-  useDeletionsEnd(store.deletions);
+  useLibraryLeft(store);
 
   return store;
 }

@@ -31,7 +31,8 @@ export async function escapeIsUndo(
 ): Promise<void> {
   await openThenPause(page, DELETED_ALONE);
   await deletedFromItsRow(page, item);
-  await undo(page).press("Escape");
+  await expect(undo(page)).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(rowOf(page, item.id).getByRole("link").first()).toBeFocused();
   await kept(page, item, sent);
 }

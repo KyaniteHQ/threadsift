@@ -1,8 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Page, Request } from "@playwright/test";
 
-import { DELETE_LABEL, UNDO_LABEL, deletionText } from "../web/src/delete-text.ts";
-import type { DeletionNotice } from "../web/src/deletions.ts";
+import { DELETE_LABEL, UNDO_LABEL } from "../web/src/delete-text.ts";
 import { MORE_LABEL } from "../web/src/reader-text.ts";
 import { rowOf } from "./address-items.ts";
 import type { DeletedPage } from "./delete-items.ts";
@@ -55,8 +54,15 @@ export function sentDeletes(page: Page): ReadonlyArray<number> {
   return sent;
 }
 
-export const said = (page: Page, notice: DeletionNotice, title: string) =>
-  messages(page).filter({ hasText: deletionText(notice, title) });
+const SAID = {
+  waiting: (title: string) => `Deleting “${title}”`,
+  sending: (title: string) => `Deleting “${title}”`,
+  changed: (title: string) => `This deletion did not go through: “${title}” has changed.`,
+  unknown: (title: string) => `It is not known yet whether “${title}” was deleted.`,
+} as const;
+
+export const said = (page: Page, notice: keyof typeof SAID, title: string) =>
+  messages(page).filter({ hasText: SAID[notice](title) });
 
 export async function askToDelete(
   page: Page,

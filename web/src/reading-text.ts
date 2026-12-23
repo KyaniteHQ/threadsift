@@ -1,5 +1,4 @@
 import type { ItemView } from "../../src/core/contract/item-contract.ts";
-import { filled } from "./filled.ts";
 import { chosenCount, isSearching, viewOf } from "./filters.ts";
 import type { Filters } from "./filters.ts";
 import type { MarkTrouble } from "./marks.ts";
@@ -14,7 +13,7 @@ export const VIEW_NAMES: Readonly<Record<ItemView, string>> = {
 
 export const MARK_LABELS = { read: "Mark as read", unread: "Mark as unread" } as const;
 
-const MARK_TROUBLE = {
+export const MARK_TROUBLE = {
   "not-marked": "“{title}” could not be marked.",
   unanswered: "No answer. “{title}” may not be marked.",
 } as const satisfies Readonly<Record<Exclude<MarkTrouble, "no-route">, string>>;
@@ -23,10 +22,6 @@ export const OTHER_VERSION = {
   text: "This page and Threadsift have different versions.",
   reload: "Reload",
 } as const;
-
-export function markTroubleText(trouble: keyof typeof MARK_TROUBLE, title: string): string {
-  return filled(MARK_TROUBLE[trouble], { title });
-}
 
 const EMPTY_VIEW = {
   "to-read": "Nothing left to read.",

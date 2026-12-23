@@ -1,15 +1,14 @@
 import type { DeletionNotice } from "./deletions.ts";
-import { filled } from "./filled.ts";
 
 export const DELETE_LABEL = "Delete";
 
 export const UNDO_LABEL = "Undo";
 
-const DELETED = "Deleted “{title}”";
+const DELETING = "Deleting “{title}”";
 
-const DELETION_TEXT = {
-  waiting: DELETED,
-  sending: DELETED,
+export const DELETION_TEXT = {
+  waiting: DELETING,
+  sending: DELETING,
   checking: "No answer yet. Checking whether “{title}” was deleted.",
   deleted: "“{title}” is deleted.",
   changed: "This deletion did not go through: “{title}” has changed.",
@@ -18,7 +17,3 @@ const DELETION_TEXT = {
   asleep: "The deletion of “{title}” was cancelled, because this tab was asleep.",
   unknown: "It is not known yet whether “{title}” was deleted.",
 } as const satisfies Readonly<Record<DeletionNotice, string>>;
-
-export function deletionText(notice: DeletionNotice, title: string): string {
-  return filled(DELETION_TEXT[notice], { title });
-}

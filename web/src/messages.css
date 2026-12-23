@@ -1,15 +1,19 @@
 .msgs {
+  --msgs-end: 0px;
   position: fixed;
-  inset: auto 0 28px;
+  inset: auto 0 var(--msgs-end);
   z-index: var(--z-popover);
   display: grid;
   justify-items: center;
   gap: var(--s2);
-  padding-inline: var(--s4);
+  max-block-size: calc(var(--vh) - var(--msgs-end));
+  padding: var(--s4) var(--s4) 28px;
+  overflow-y: auto;
   pointer-events: none;
 }
 .app:has(.mh-tabs:not([inert])) .msgs {
-  inset-block-end: calc(var(--tabs-h) + var(--s4) + env(safe-area-inset-bottom));
+  --msgs-end: calc(var(--tabs-h) + env(safe-area-inset-bottom));
+  padding-block-end: var(--s4);
 }
 .msg {
   --card: var(--text);
@@ -34,6 +38,14 @@
     min-width: 0;
     margin: 0;
     overflow-wrap: anywhere;
+  }
+  .msg-title {
+    max-width: 100%;
+    vertical-align: top;
+    overflow: clip;
+    display: -webkit-inline-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
   }
   > .btn {
     flex: none;
