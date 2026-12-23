@@ -1,5 +1,9 @@
 import { BOT_TOKEN_NAME } from "../../src/core/contract/bot-install-contract.ts";
-import { GROK_BOT_IN_FLIGHT, VERIFY_WAIT_MS } from "../../src/core/contract/grok-bot-contract.ts";
+import {
+  GROK_BOT_IN_FLIGHT,
+  SETUP_ROUTINES,
+  VERIFY_WAIT_MS,
+} from "../../src/core/contract/grok-bot-contract.ts";
 import type { GrokBotTaskResult, SetupRoutine } from "../../src/core/contract/grok-bot-contract.ts";
 import { SECOND_MS } from "../../src/core/contract/time-units.ts";
 import { AI_TEXT } from "./ai-text.ts";
@@ -10,17 +14,26 @@ const APPLY = "recreate the container or deploy the Worker";
 
 const WAIT = { seconds: String(VERIFY_WAIT_MS / SECOND_MS), cap: String(GROK_BOT_IN_FLIGHT) };
 
+const ROUTINE_NOTES = {
+  "threadsift-webhook": "Wakes the bot when this instance sends it a task.",
+  "threadsift-bookmarks":
+    "Syncs your new X bookmarks every 3 hours. It starts paused until you turn it on.",
+} as const satisfies Record<SetupRoutine, string>;
+
+const ROUTINES_HELP = `Setup in chat creates two routines. ${SETUP_ROUTINES.map(
+  (name) => `${name}: ${ROUTINE_NOTES[name]}`,
+).join(" ")}`;
+
 export const BOT_SETUP_TEXT = {
-  pageIntro: "Connect the Threadsift bot to this instance in 4 steps.",
+  loading: "Loading Bot setup…",
   step1Title: "Add the Threadsift bot",
-  step1Body:
-    "Open the template in Grok Bot, add the bot and say “set up threadsift” in its chat. The bot guides you one step at a time.",
-  routinesLead: "The template includes no routines. Setup in chat creates both.",
+  step1Body: "Add the bot from its template, then say “set up threadsift” in its chat.",
+  step1Help: ROUTINES_HELP,
   templateLabel: "Template address",
   templateOpen: "Open the template",
   step2Title: "Give the bot the address and a token",
-  step2Body:
-    "When the bot asks, enter this instance’s address in chat, then in its first secret card. Press Create token and paste the token into the second secret card. The token shows once and never goes in chat.",
+  step2Help:
+    "Enter this address in the bot’s chat, and again in its first secret card. Paste the token into the second secret card, never in chat.",
   addressLabel: "Instance address",
   addressHelp: `The bot runs in Grok’s cloud and needs a public HTTPS address. To use another address, change THREADSIFT_PUBLIC_ORIGIN in this instance’s configuration, then ${APPLY}.`,
   addressUnset: `THREADSIFT_PUBLIC_ORIGIN isn’t set. Because the bot runs in Grok’s cloud, it needs a public HTTPS address. Set THREADSIFT_PUBLIC_ORIGIN in this instance’s configuration, then ${APPLY}.`,
@@ -31,17 +44,17 @@ export const BOT_SETUP_TEXT = {
     `Creates a token named “${BOT_TOKEN_NAME}” with the ${read ? "Add and Read scopes" : "Add scope"}. Only the newest token made here can report the bot’s version to this instance. The earlier token keeps working for everything else until you revoke it.`,
   tokenRead: "Let the bot read the library",
   tokenReadHelp:
-    "Adds the Read scope, which the bot needs to search and to sync X bookmarks. Anyone who gets the token can then read every item, so leave it off unless you use those.",
+    "The bot needs this to search and to sync X bookmarks. Anyone who gets the token can then read every item.",
   tokenFailed: "Couldn’t create the token. Nothing was created. Try again.",
   tokenUncertain:
     "Couldn’t confirm whether the token was created. If a “Threadsift bot” token appears under Agent tokens in Settings, revoke it because its value can’t be shown again, then create a new one.",
   tokenListLink: "Open Agent tokens",
   step3Title: "Save the webhook",
-  step3Body:
-    "After the bot creates threadsift-webhook, paste its webhook address and sender key from Routines. Threadsift keeps the key sealed on this instance and never shows it again. Saving sends nothing to the bot, and changing the address or key clears any earlier test result.",
+  step3Help:
+    "Copy both values from threadsift-webhook under Routines in Grok, after the bot creates it. Saving sends nothing to the bot. A new address or key clears the last test result.",
   step4Title: "Send a test task",
-  step4Body: filled(
-    "Uses one bot run. Threadsift waits up to {seconds} seconds for an answer. A pass confirms that the webhook, routine, bot skill and instance address all work. Return to the bot’s chat afterward.",
+  step4Help: filled(
+    "A test uses one bot run. Threadsift waits up to {seconds} seconds for an answer. A pass confirms that the webhook, routine, bot skill and instance address all work. Return to the bot’s chat afterward.",
     WAIT,
   ),
   sendTask: "Send test task",
@@ -51,13 +64,6 @@ export const BOT_SETUP_TEXT = {
   taskFailed:
     "Couldn’t finish the test. Threadsift doesn’t know whether the bot got the task. Try again.",
 } as const;
-
-export const ROUTINE_NOTES = {
-  "threadsift-webhook":
-    "Wakes the bot when this instance sends it a task. Step 3 uses its webhook address and sender key.",
-  "threadsift-bookmarks":
-    "Syncs your new X bookmarks every 3 hours. Starts paused until you turn it on.",
-} as const satisfies Record<SetupRoutine, string>;
 
 export const TASK_RESULT_TEXT = {
   ok: "The bot answered the test task. Return to the bot’s chat to finish setup.",

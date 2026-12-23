@@ -13,10 +13,15 @@ interface Head {
   readonly ready?: boolean;
   readonly help?: string | undefined;
   readonly topicKey?: string | undefined;
-  readonly lead?: ReactNode;
 }
 
-function PageHead({ title, ready = true, help, topicKey, lead = null }: Head) {
+export function PageHead({
+  title,
+  ready = true,
+  help,
+  topicKey,
+  children = null,
+}: Readonly<Head & { children?: ReactNode }>) {
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -31,7 +36,7 @@ function PageHead({ title, ready = true, help, topicKey, lead = null }: Head) {
         </h1>
         {help === undefined ? null : <HelpTip name={title} text={help} />}
       </div>
-      {lead}
+      {children}
     </div>
   );
 }
@@ -44,11 +49,9 @@ function useShownLook(ready: boolean): boolean {
   return ready || shown;
 }
 
-export function PageFrame({
-  column = "page",
-  children,
-  ...head
-}: Readonly<Head & { column?: "page" | "settings" | "notice"; children: ReactNode }>) {
+type Column = "page" | "settings" | "notice";
+
+export function Page({ column, children }: Readonly<{ column: Column; children: ReactNode }>) {
   const { look } = useShell();
   const shown = useShownLook(look.ready);
 
@@ -58,10 +61,22 @@ export function PageFrame({
     <>
       <Masthead />
       <div className="pg" data-column={column}>
-        <PageHead {...head} />
         {children}
         {column === "notice" ? <Shelf /> : null}
       </div>
     </>
+  );
+}
+
+export function PageFrame({
+  column = "page",
+  children,
+  ...head
+}: Readonly<Head & { column?: Column; children: ReactNode }>) {
+  return (
+    <Page column={column}>
+      <PageHead {...head} />
+      {children}
+    </Page>
   );
 }

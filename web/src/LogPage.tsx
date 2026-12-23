@@ -1,45 +1,27 @@
+import { useState } from "react";
+
 import type { LogEntry } from "../../src/core/contract/log-contract.ts";
 import { EmptyState } from "./EmptyState.tsx";
 import { ListPage, ListRows } from "./ListPage.tsx";
 import { daysOf, localDate } from "./log-date.ts";
-import { LOG_COLUMNS, LOG_PAGE, logEmptyLine, logSince } from "./log-text.ts";
-import { LogRow } from "./LogRow.tsx";
+import { LOG_PAGE, logEmptyLine } from "./log-text.ts";
+import { LogRow, ROW_FOCUS } from "./LogRow.tsx";
+import { dayLabel } from "./saved-label.ts";
 import { useLogPage } from "./use-log-page.ts";
 
-function LogTable({ rows }: Readonly<{ rows: ReadonlyArray<LogEntry> }>) {
-  return (
-    <table className="lg-table">
-      <caption className="vh">{LOG_PAGE.title}</caption>
-      <thead>
-        <tr>
-          <th scope="col" className="label">
-            {LOG_COLUMNS.time}
-          </th>
-          <th scope="col" className="label">
-            {LOG_COLUMNS.change}
-          </th>
-          <th scope="col" className="label">
-            {LOG_COLUMNS.subject}
-          </th>
-          <th scope="col" className="label">
-            {LOG_COLUMNS.details}
-          </th>
-        </tr>
-      </thead>
-      {daysOf(rows).map(([date, entries]) => (
-        <tbody key={date}>
-          <tr className="lg-day">
-            <th scope="rowgroup" colSpan={4}>
-              <h3>{date}</h3>
-            </th>
-          </tr>
-          {entries.map((entry) => (
-            <LogRow key={entry.id} entry={entry} />
-          ))}
-        </tbody>
-      ))}
-    </table>
-  );
+function Days({ entries }: Readonly<{ entries: ReadonlyArray<LogEntry> }>) {
+  const [now] = useState(Date.now);
+
+  return daysOf(entries).map(([date, rows]) => (
+    <section key={date} className="lg-day">
+      <h2>{dayLabel(rows[0]?.at ?? now, now)}</h2>
+      <ul role="list">
+        {rows.map((entry) => (
+          <LogRow key={entry.id} entry={entry} />
+        ))}
+      </ul>
+    </section>
+  ));
 }
 
 export function LogPage() {
@@ -61,11 +43,10 @@ export function LogPage() {
             loadMore={loadMore}
             text={LOG_PAGE}
             count={state.entries.length}
-            head={logSince(localDate(state.startedAt))}
-            focus=".lg-link, .lg-focus"
-            row="tr.lg-row"
+            link={ROW_FOCUS}
+            row=".lg-row"
           >
-            <LogTable rows={state.entries} />
+            <Days entries={state.entries} />
           </ListRows>
         )
       }

@@ -41,7 +41,7 @@ export function RedditNote({
   if (text === null) return null;
 
   return (
-    <div className="sec imp-notice">
+    <div className="imp-notice">
       <p>{text}</p>
       {view.state === "connected" ? null : (
         <InternalLink className="fl-link" to={SETTINGS_PATH}>

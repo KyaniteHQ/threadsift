@@ -5,100 +5,61 @@ import { itemPath } from "../../src/core/contract/item-path.ts";
 import type { LogEntry } from "../../src/core/contract/log-contract.ts";
 import { topicPath } from "../../src/core/contract/topic-path.ts";
 import { InternalLink } from "./InternalLink.tsx";
-import { localTime } from "./log-date.ts";
-import { LOG_CHANGES, addedRemoved, logItemsLabel, mergeLabel } from "./log-text.ts";
-import { Tags } from "./Tags.tsx";
-import { topicLinkLabel } from "./topic-text.ts";
+import { LOG_CHANGES, mergeLabel } from "./log-text.ts";
 
-function ItemLink({ item }: Readonly<{ item: { readonly id: number; readonly title: string } }>) {
+const FOCUS_CLASS = "lg-focus";
+
+export const ROW_FOCUS = `.rl-open, .${FOCUS_CLASS}`;
+
+function Linked({ to, name }: Readonly<{ to: string; name: string }>) {
   return (
-    <InternalLink className="lg-link" to={itemPath(item.id)}>
-      <bdi dir="auto">{item.title}</bdi>
+    <InternalLink className="rl-open" to={to}>
+      <bdi dir="auto">{name}</bdi>
     </InternalLink>
   );
 }
 
-function TopicRef({ topic }: Readonly<{ topic: { readonly key: string; readonly name: string } }>) {
+function Plain({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <InternalLink
-      className="lg-link"
-      to={topicPath(topic.key)}
-      aria-label={topicLinkLabel(topic.name)}
-    >
-      <bdi dir="auto">{topic.name}</bdi>
-    </InternalLink>
+    <span className={FOCUS_CLASS} tabIndex={-1}>
+      {children}
+    </span>
   );
 }
 
-interface Cells {
-  readonly subject: ReactNode;
-  readonly details: ReactNode;
-  readonly linked: boolean;
-}
-
-function cellsOf(entry: Readonly<LogEntry>): Cells {
+function Subject({ entry }: Readonly<{ entry: LogEntry }>) {
   switch (entry.action) {
     case "ingest":
     case "digest":
-      return {
-        subject: <ItemLink item={entry.item} />,
-        details: (
-          <span className="lg-filed">
-            <TopicRef topic={entry.topic} />
-            <Tags tags={entry.tags} />
-          </span>
-        ),
-        linked: true,
-      };
-    case "topic":
-      return { subject: <TopicRef topic={entry.topic} />, details: null, linked: true };
-    case "overview":
-      return {
-        subject: <TopicRef topic={entry.topic} />,
-        details: addedRemoved(entry.added, entry.removed),
-        linked: true,
-      };
     case "related":
-      return {
-        subject: <ItemLink item={entry.item} />,
-        details: logItemsLabel(entry.picks),
-        linked: true,
-      };
+      return <Linked to={itemPath(entry.item.id)} name={entry.item.title} />;
+    case "topic":
+    case "overview":
+      return <Linked to={topicPath(entry.topic.key)} name={entry.topic.name} />;
     case "merge":
     case "merge-topic":
-      return {
-        subject: <bdi dir="auto">{mergeLabel(entry.from, entry.into)}</bdi>,
-        details: logItemsLabel(entry.items),
-        linked: false,
-      };
+      return (
+        <Plain>
+          <bdi dir="auto">{mergeLabel(entry.from, entry.into)}</bdi>
+        </Plain>
+      );
     case "vault-file-skipped":
     case "vault-file-conflict":
-      return {
-        subject: <code className="lg-path">{entry.path}</code>,
-        details: null,
-        linked: false,
-      };
+      return (
+        <Plain>
+          <code>{entry.path}</code>
+        </Plain>
+      );
     default:
       return entry satisfies never;
   }
 }
 
 export const LogRow = memo(function LogRow({ entry }: Readonly<{ entry: LogEntry }>) {
-  const { subject, details, linked } = cellsOf(entry);
-
   return (
-    <tr className="lg-row">
-      <td className="lg-time">
-        <time dateTime={new Date(entry.at).toISOString()}>{localTime(entry.at)}</time>
-      </td>
-      <td className="lg-change">{LOG_CHANGES[entry.action]}</td>
-      <td
-        className={linked ? "lg-subject" : "lg-subject lg-focus"}
-        tabIndex={linked ? undefined : -1}
-      >
-        {subject}
-      </td>
-      <td className="lg-details">{details}</td>
-    </tr>
+    <li className="lg-row">
+      <span className="lg-change">{LOG_CHANGES[entry.action]}</span>
+      <Subject entry={entry} />
+    </li>
   );
 });

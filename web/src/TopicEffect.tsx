@@ -9,12 +9,12 @@ export function TopicEffect({
   topic: Readonly<{ key: string; name: string }>;
 }>) {
   return (
-    <h3 className="rl-title pr-effect">
+    <h2 className="pr-effect" tabIndex={-1}>
       {effect.before}
-      <InternalLink className="pr-place" to={topicPath(topic.key)}>
+      <InternalLink className="pr-topic" to={topicPath(topic.key)}>
         <bdi dir="auto">{topic.name}</bdi>
       </InternalLink>
       {effect.after}
-    </h3>
+    </h2>
   );
 }

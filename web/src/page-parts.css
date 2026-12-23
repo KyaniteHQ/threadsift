@@ -13,12 +13,19 @@
   &:hover:where(:not(:disabled, [aria-disabled="true"])) {
     text-decoration-thickness: 2px;
   }
+  &:is(:disabled, [aria-disabled="true"]) {
+    border-color: transparent;
+  }
 }
 .acts {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--s3) 22px;
+
+  > button:not(.btn) {
+    margin-inline-start: -20px;
+  }
 }
 
 :where(.door, .pg:not([data-column="settings"])) {
@@ -54,6 +61,17 @@
 }
 :is([data-style="desk"], [data-style="gallery"])
   :where(.door, .pg:not([data-column="settings"]))
-  .field:has(input:focus-visible) {
+  :is(.field:has(input:focus-visible), .field-area:focus-visible) {
+  outline: none;
   box-shadow: 0 var(--hw) 0 var(--acc-ink);
+}
+.pg .noresults {
+  padding-inline: 0;
+}
+[data-style="ink"] :is(.ix-line, .tp-lines, .ti-sum, .pr-reason, .pr-side-sum) {
+  color: var(--read-text);
+  font-family: var(--f-read);
+  font-size: 1rem;
+  word-spacing: normal;
+  line-height: 1.55;
 }

@@ -29,7 +29,7 @@ async function backToTheStart(page: Page, { first, second }: AddressItems): Prom
     name: HIGHLIGHTS_PAGE.title,
     exact: true,
   });
-  const found = page.locator(".hp-it");
+  const found = page.locator(".hp-entry");
 
   await page.goto("/highlights");
   await page
@@ -37,7 +37,7 @@ async function backToTheStart(page: Page, { first, second }: AddressItems): Prom
     .fill(NOTE_WORD);
   await expect(page).toHaveURL(SEARCHED);
   await expect(found).toHaveCount(1);
-  await found.getByRole("link", { name: FIRST.itemTitle }).click();
+  await found.getByRole("link").click();
   await expect(page).toHaveURL(addressOf(first, String.raw`\?note`));
   await page.locator(".reader").getByRole("link", { name: SECOND.itemTitle }).click();
   await expect(page).toHaveURL(addressOf(second));

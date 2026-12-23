@@ -25,9 +25,7 @@ export async function importList(page: Page): Promise<void> {
   const start = page.getByRole("button", { name: IMPORT.start, exact: true });
 
   await expect(page.getByText(IMPORT.boxLabel, { exact: true })).toBeVisible();
-  await expect(page.getByText(IMPORT.boxHint, { exact: true })).toBeVisible();
-  await expect(page.getByText(IMPORT.fileLabel, { exact: true })).toBeVisible();
-  await expect(page.getByText(IMPORT.fileHint, { exact: true })).toBeVisible();
+  await expect(importBox(page)).toHaveAccessibleDescription(IMPORT.help);
   await expect(page.getByRole("button", { name: IMPORT.fileButton, exact: true })).toBeVisible();
   await expect(start).toBeVisible();
   await expect(start).toHaveAttribute("aria-disabled", "true");

@@ -9,20 +9,16 @@ import { ADDED_READ_LIMIT } from "../../src/core/contract/topic-overview-contrac
 import { filled } from "./filled.ts";
 import { HIGHLIGHTS_PAGE } from "./highlights-page-text.ts";
 import { plural } from "./plural.ts";
-import { DEMO_TEXT, NEWEST_FIRST } from "./text.ts";
+import { DEMO_TEXT } from "./text.ts";
 
 export const PROPOSALS_PAGE = {
   masthead: "Proposals",
   title: "Proposals",
   loading: "Loading proposals…",
-  loadFailed: "Couldn’t load proposals.",
   emptyHeading: "No open proposals",
   demoEmptyLine: DEMO_TEXT.proposals,
   loadMoreFailed: "Couldn’t load more proposals.",
-  sort: NEWEST_FIRST,
-  head: "Open proposals",
-  intro:
-    "Rejecting a proposal can’t be undone. The weekly check never proposes it again, and the library stays as it is.",
+  help: "Threadsift checks the library once a week. A choice here can’t be undone.",
 } as const;
 
 const EMPTY_NO_PROVIDER = "Proposals come from a weekly check. Save a provider so it can run.";
@@ -37,64 +33,82 @@ export function proposalsEmptyLine(provider: boolean, checkedDate: string | null
 
 type Wording =
   | "effect"
+  | "accept"
   | "acceptNamed"
   | "acceptRetryNamed"
   | "accepted"
+  | "reject"
   | "rejectNamed"
   | "rejectRetryNamed"
-  | "rejected";
+  | "rejected"
+  | "help";
 
 const ALREADY_DECIDED = "This proposal was already decided or is no longer in the list.";
 
 const WORDS = {
   "tag-merge": {
     effect: "Merge tag {from} into {into}",
-    acceptNamed: "Accept merging tag {from} into {into}",
-    acceptRetryNamed: "Try again to accept merging tag {from} into {into}",
+    accept: "Merge tags",
+    acceptNamed: "Merge tags: {from} into {into}",
+    acceptRetryNamed: "Try again to merge tag {from} into {into}",
     accepted: "Accepted: merge tag “{from}” into “{into}”.",
-    rejectNamed: "Reject merging tag {from} into {into}",
-    rejectRetryNamed: "Try again to reject merging tag {from} into {into}",
+    reject: "Keep both tags",
+    rejectNamed: "Keep both tags: {from} and {into}",
+    rejectRetryNamed: "Try again to keep both tags, {from} and {into}",
     rejected: "Rejected: merge tag “{from}” into “{into}”.",
+    help: "Items with the first tag get the second at once. If you keep both tags, the weekly check never proposes this pair again.",
   },
   "topic-merge": {
     effect: "Merge topic {from} into {into}",
-    acceptNamed: "Accept merging topic {from} into {into}",
-    acceptRetryNamed: "Try again to accept merging topic {from} into {into}",
+    accept: "Merge topics",
+    acceptNamed: "Merge topics: {from} into {into}",
+    acceptRetryNamed: "Try again to merge topic {from} into {into}",
     accepted: "Accepted: merge topic “{from}” into “{into}”.",
-    rejectNamed: "Reject merging topic {from} into {into}",
-    rejectRetryNamed: "Try again to reject merging topic {from} into {into}",
+    reject: "Keep both topics",
+    rejectNamed: "Keep both topics: {from} and {into}",
+    rejectRetryNamed: "Try again to keep both topics, {from} and {into}",
     rejected: "Rejected: merge topic “{from}” into “{into}”.",
+    help: "The first topic’s items move into the second at once. Threadsift deletes the first topic, and its old address opens the second topic page. If you keep both topics, the weekly check never proposes this pair again.",
   },
   "highlight-lost": {
     effect: "Remove this highlight",
-    acceptNamed: "Accept removing highlight “{quote}” from {title}",
-    acceptRetryNamed: "Try again to accept removing highlight “{quote}” from {title}",
+    accept: "Remove highlight",
+    acceptNamed: "Remove highlight “{quote}” from {title}",
+    acceptRetryNamed: "Try again to remove highlight “{quote}” from {title}",
     accepted: "Accepted: remove highlight “{quote}” from “{title}”.",
-    rejectNamed: "Reject removing highlight “{quote}” from {title}",
-    rejectRetryNamed: "Try again to reject removing highlight “{quote}” from {title}",
+    reject: "Keep highlight",
+    rejectNamed: "Keep highlight “{quote}” in {title}",
+    rejectRetryNamed: "Try again to keep highlight “{quote}” in {title}",
     rejected: "Rejected: remove highlight “{quote}” from “{title}”.",
+    help: "Threadsift removes the highlight at once.",
   },
   "overview-gap": {
     effect: "Update the overview of topic {topic}",
-    acceptNamed: "Accept updating the overview of topic {topic}",
-    acceptRetryNamed: "Try again to accept updating the overview of topic {topic}",
+    accept: "Update overview",
+    acceptNamed: "Update overview of topic {topic}",
+    acceptRetryNamed: "Try again to update the overview of topic {topic}",
     accepted: "Accepted: update the overview of topic “{topic}”.",
-    rejectNamed: "Reject updating the overview of topic {topic}",
-    rejectRetryNamed: "Try again to reject updating the overview of topic {topic}",
+    reject: "Keep overview",
+    rejectNamed: "Keep overview of topic {topic}",
+    rejectRetryNamed: "Try again to keep the overview of topic {topic}",
     rejected: "Rejected: update the overview of topic “{topic}”.",
+    help: `Threadsift writes the topic’s overview again. Each provider call covers up to ${String(ADDED_READ_LIMIT)} items, so a large topic can take several calls. The run stops if a call fails.`,
   },
   "items-disagree": {
-    effect: "Keep this disagreement in topic {topic}",
+    effect: "Two items about {topic} disagree",
+    accept: "Show this on the topic page",
     acceptNamed:
-      "Accept keeping the disagreement between {first}, “{firstSummary}”, and {second}, “{secondSummary}”",
+      "Show this on the topic page: {first}, “{firstSummary}”, and {second}, “{secondSummary}”",
     acceptRetryNamed:
-      "Try again to accept keeping the disagreement between {first}, “{firstSummary}”, and {second}, “{secondSummary}”",
+      "Try again to show the disagreement between {first}, “{firstSummary}”, and {second}, “{secondSummary}”",
     accepted: "Accepted: keep the disagreement between “{first}” and “{second}”.",
+    reject: "Dismiss",
     rejectNamed:
-      "Reject keeping the disagreement between {first}, “{firstSummary}”, and {second}, “{secondSummary}”",
+      "Dismiss the disagreement between {first}, “{firstSummary}”, and {second}, “{secondSummary}”",
     rejectRetryNamed:
-      "Try again to reject keeping the disagreement between {first}, “{firstSummary}”, and {second}, “{secondSummary}”",
+      "Try again to dismiss the disagreement between {first}, “{firstSummary}”, and {second}, “{secondSummary}”",
     rejected: "Rejected: keep the disagreement between “{first}” and “{second}”.",
+    help: "The topic page lists this pair under Known disagreements. Neither item changes.",
   },
 } as const satisfies Record<ProposalKind, Record<Wording, string>>;
 
@@ -103,7 +117,6 @@ export function isMerge(proposal: Readonly<Proposal>): proposal is MergeProposal
 }
 
 export const PROPOSAL_WORDS = {
-  accept: "Accept",
   acceptFailed: "Couldn’t accept this proposal.",
   applying: "Applying…",
   applyFailedOnce:
@@ -111,24 +124,14 @@ export const PROPOSAL_WORDS = {
   applyFailedMany:
     "Applying this merge failed {count} times. Threadsift will try again. The instance logs have a merge-unit-failed line with the error class and any database code.",
   restoring:
-    "Nothing changed during the restore. Press Accept again after it finishes, or cancel it under Backup in Settings.",
-  mergeBusy: "Another merge is already running. Press Accept again once it finishes.",
+    "Nothing changed during the restore. Try again after it finishes, or cancel it under Backup in Settings.",
+  mergeBusy: "Another merge is already running. Try again once it finishes.",
   topicOverviewEffect:
     "After the merge, Threadsift rewrites the remaining topic’s overview to include the moved items.",
-  reject: "Reject",
   rejectFailed: "Couldn’t reject this proposal.",
   alreadyDecided: ALREADY_DECIDED,
   overviewCounts: "Items not in the overview: {uncovered} of {items}",
-  overviewCost: `Accept rewrites the topic’s overview. Each provider call covers up to ${String(ADDED_READ_LIMIT)} items, so a large topic can take several calls. The run stops if a call fails.`,
-  noProvider:
-    "Nothing changed. This proposal stays in the list, and Accept works once you save a provider.",
-  mergeFinal:
-    "Accept merges the first tag into the second at once. Reject keeps both tags, and the weekly check never proposes this pair again. Neither choice can be undone.",
-  topicMergeFinal:
-    "Accept merges the first topic into the second at once, moving its items and deleting the first topic. Its old address opens the second topic page. Reject keeps both topics, and the weekly check never proposes this pair again. Neither choice can be undone.",
-  highlightRemoved: "Accept removes this highlight at once. This can’t be undone. Reject keeps it.",
-  disagreementKept:
-    "Accept keeps this pair on the topic page under Known disagreements. Neither item changes.",
+  noProvider: "Nothing changed. Save a provider, then try again.",
   reasonLabel: "Reason",
   summaryLabel: "Summary",
   sideNamed: "disagrees with {other}",
@@ -196,6 +199,20 @@ function slotsOf(proposal: Readonly<Proposal>) {
 function wordedBy(wording: Wording) {
   return (proposal: Readonly<Proposal>): string =>
     filled(WORDS[proposal.kind][wording], slotsOf(proposal));
+}
+
+export function buttonWords(proposal: Readonly<Proposal>) {
+  const { accept, reject } = WORDS[proposal.kind];
+
+  return { accept, reject };
+}
+
+export function helpText(proposal: Readonly<Proposal>, overviewFollows: boolean): string {
+  const { help } = WORDS[proposal.kind];
+
+  return proposal.kind === "topic-merge" && overviewFollows
+    ? `${help} ${PROPOSAL_WORDS.topicOverviewEffect}`
+    : help;
 }
 
 export const rejectLabel = wordedBy("rejectNamed");

@@ -36,7 +36,7 @@ export function BotSetupTask({ view }: Readonly<{ view: GrokBotView | null }>) {
         blocked: unavailable !== null,
         hint: unavailable ?? undefined,
         onClick: press,
-        secondary: false,
+        secondary: true,
       },
     ],
     [press, unavailable],

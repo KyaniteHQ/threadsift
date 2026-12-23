@@ -173,9 +173,9 @@ async function menuSurvivesAPageLoading(page: Page): Promise<void> {
   await expect(page.getByText(LOG_PAGE.loading, { exact: true })).toBeVisible();
   await openOwnerMenu(page);
   await expect(page.getByRole("menu")).toBeVisible();
-  await expect(page.locator("tr.lg-row")).toHaveCount(0);
+  await expect(page.locator(".lg-row")).toHaveCount(0);
   log.release();
-  await expect(page.locator("tr.lg-row").first()).toBeVisible();
+  await expect(page.locator(".lg-row").first()).toBeVisible();
   await expect(page.getByRole("menu")).toBeVisible();
   await page.unroute(logReads, log.hold);
 }

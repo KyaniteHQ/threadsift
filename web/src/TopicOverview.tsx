@@ -10,7 +10,7 @@ import { InternalLink } from "./InternalLink.tsx";
 import { keyed } from "./keyed.ts";
 import { PlaceLink } from "./PlaceLink.tsx";
 import { AlertRegion } from "./RetryRegions.tsx";
-import { TOPIC_PAGE, builtFromLabel, citationLabel } from "./topic-text.ts";
+import { TOPIC_PAGE, citationLabel } from "./topic-text.ts";
 
 type Cited = Overview["cited"][number];
 
@@ -104,27 +104,25 @@ function Unwritten({ overview, write }: Readonly<{ overview: Overview; write: ()
 
 export function TopicOverview({
   overview,
-  itemCount,
   write,
   writeRefused,
 }: Readonly<{
   overview: Overview;
-  itemCount: number;
   write: () => void;
   writeRefused: boolean;
 }>) {
   const visitor = useVisitor();
   if (visitor && overview.text === null) return null;
   return (
-    <section className="rd-agent tp-overview">
-      <h2 className="label">{TOPIC_PAGE.overviewHeading}</h2>
-      {overview.text === null ? null : <Lines overview={overview} />}
+    <section className="tp-overview" aria-label={TOPIC_PAGE.overviewHeading}>
+      {overview.text === null ? null : (
+        <div className="tp-lines">
+          <Lines overview={overview} />
+        </div>
+      )}
       <OwnerOnly>
         <Status overview={overview} write={write} writeRefused={writeRefused} />
       </OwnerOnly>
-      {overview.text === null ? null : (
-        <p className="rd-note">{builtFromLabel(overview.builtFrom, itemCount)}</p>
-      )}
     </section>
   );
 }

@@ -201,7 +201,7 @@ details[open] > .fl-group-h .ic { transform: rotate(180deg); }
 .it-tile { padding: calc((var(--thumb) - var(--ic)) / 2); color: var(--muted); }
 .it-tile .ic { display: block; }
 .it-tile[data-tag] { background: color-mix(in oklab, var(--tag) var(--tint), var(--surface-2)); }
-.it-strip, .fl-n, .ix-count, .pr-counts dd, .rl-row .it-meta, .hp-it .it-meta, .hp-kind time { font-family: var(--f-mono); font-size: var(--t-label); font-variant-numeric: tabular-nums; }
+.it-strip, .fl-n, .rl-row .it-meta { font-family: var(--f-mono); font-size: var(--t-label); font-variant-numeric: tabular-nums; }
 .it-strip { grid-area: meta; display: flex; align-items: flex-start; gap: var(--s2); color: var(--muted); line-height: var(--lh-label); }
 .it-src { display: flex; flex-wrap: wrap; align-items: center; gap: 0 calc(var(--s2) * 2 + var(--sep)); min-width: 0; margin: 0; overflow-x: clip; overflow-wrap: anywhere; }
 .it-src > span + span, .it-byline > * + * { position: relative; }

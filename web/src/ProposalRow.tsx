@@ -1,8 +1,7 @@
 import { memo } from "react";
 
-import type { MergeProposal } from "../../src/core/contract/proposal-contract.ts";
+import type { MergeProposal, Proposal } from "../../src/core/contract/proposal-contract.ts";
 import { OwnerOnly } from "./database-context.ts";
-import { FinalLine } from "./FinalLine.tsx";
 import { ItemsDisagreeBody } from "./ItemsDisagreeBody.tsx";
 import { LostHighlightBody } from "./LostHighlightBody.tsx";
 import { OverviewGapBody } from "./OverviewGapBody.tsx";
@@ -10,7 +9,6 @@ import { rowId } from "./proposal-dom.ts";
 import { Actions } from "./ProposalActions.tsx";
 import type { RowControls } from "./ProposalActions.tsx";
 import { PROPOSAL_WORDS, mergeEffect } from "./proposals-text.ts";
-import { itemsLabel } from "./topic-text.ts";
 
 const SLOT = /\{(from|into)\}/u;
 
@@ -32,60 +30,25 @@ function Effect({ proposal }: Readonly<{ proposal: MergeProposal }>) {
     });
 }
 
-function Count({ name, items }: Readonly<{ name: string; items: number }>) {
-  return (
-    <div>
-      <dt>
-        <bdi dir="auto">{name}</bdi>
-      </dt>
-      <dd>{itemsLabel(items)}</dd>
-    </div>
-  );
-}
-
-function MergeBody({
-  proposal,
-  overviewFollows,
-}: Readonly<{ proposal: MergeProposal; overviewFollows: boolean }>) {
-  const { from, into, reason } = proposal;
-
+function MergeBody({ proposal }: Readonly<{ proposal: MergeProposal }>) {
   return (
     <>
-      <h3 className="rl-title pr-effect">
+      <h2 className="pr-effect" tabIndex={-1}>
         <Effect proposal={proposal} />
-      </h3>
-      <dl className="rl-sum pr-counts">
-        <Count name={from.name} items={from.items} />
-        <Count name={into.name} items={into.items} />
-      </dl>
-      <p className="rl-sum pr-reason" dir="auto">
+      </h2>
+      <p className="pr-reason" dir="auto">
         <span className="vh">{PROPOSAL_WORDS.reasonLabel}: </span>
-        {reason}
+        {proposal.reason}
       </p>
-      <FinalLine
-        proposal={proposal}
-        className="pr-final"
-        text={
-          proposal.kind === "topic-merge"
-            ? PROPOSAL_WORDS.topicMergeFinal
-            : PROPOSAL_WORDS.mergeFinal
-        }
-      />
-      {proposal.kind === "topic-merge" && overviewFollows && (
-        <p className="rl-sum pr-overview">{PROPOSAL_WORDS.topicOverviewEffect}</p>
-      )}
     </>
   );
 }
 
-function ProposalBody({
-  proposal,
-  overviewFollows,
-}: Readonly<Pick<RowControls, "proposal" | "overviewFollows">>) {
+function ProposalBody({ proposal }: Readonly<{ proposal: Proposal }>) {
   switch (proposal.kind) {
     case "tag-merge":
     case "topic-merge":
-      return <MergeBody proposal={proposal} overviewFollows={overviewFollows} />;
+      return <MergeBody proposal={proposal} />;
     case "highlight-lost":
       return <LostHighlightBody proposal={proposal} />;
     case "overview-gap":
@@ -98,16 +61,14 @@ function ProposalBody({
 }
 
 export const ProposalRow = memo(function ProposalRow(controls: Readonly<RowControls>) {
-  const { proposal, overviewFollows } = controls;
+  const { proposal } = controls;
 
   return (
-    <li>
-      <article className="rl-row" id={rowId(proposal.id)}>
-        <ProposalBody proposal={proposal} overviewFollows={overviewFollows} />
-        <OwnerOnly>
-          <Actions {...controls} />
-        </OwnerOnly>
-      </article>
+    <li className="pr-row" id={rowId(proposal.id)}>
+      <ProposalBody proposal={proposal} />
+      <OwnerOnly>
+        <Actions {...controls} />
+      </OwnerOnly>
     </li>
   );
 });

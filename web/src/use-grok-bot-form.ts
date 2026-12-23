@@ -146,7 +146,7 @@ export function useWebhookSave(view: GrokBotView, changed: Changed) {
         action: "save",
         ...LABELS.save,
         blocked: unavailable !== null,
-        secondary: false,
+        secondary: true,
       },
     ],
     [unavailable],

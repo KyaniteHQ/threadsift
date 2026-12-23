@@ -1,13 +1,10 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import {
-  SETUP_ROUTINES,
-  THREADSIFT_BOT_TEMPLATE_URL,
-} from "../src/core/contract/grok-bot-contract.ts";
+import { THREADSIFT_BOT_TEMPLATE_URL } from "../src/core/contract/grok-bot-contract.ts";
 import { BOT_SETUP_TEXT } from "../web/src/bot-setup-text.ts";
 import { GROK_BOT_TEXT } from "../web/src/grok-bot-text.ts";
-import { BOT_SETUP_NAME } from "../web/src/text.ts";
+import { BOT_SETUP_NAME, helpName } from "../web/src/text.ts";
 import {
   atPhoneWidth,
   expectFitsPhone,
@@ -108,7 +105,9 @@ async function botSetupFlow(page: Page): Promise<void> {
   await expect(
     page.getByRole("link", { name: BOT_SETUP_TEXT.templateOpen, exact: true }),
   ).toHaveAttribute("href", THREADSIFT_BOT_TEMPLATE_URL);
-  await expect(page.locator(".bs-routines code")).toHaveText([...SETUP_ROUTINES]);
+  await expect(
+    page.getByRole("button", { name: helpName(BOT_SETUP_TEXT.step1Title), exact: true }),
+  ).toHaveAccessibleDescription(BOT_SETUP_TEXT.step1Help);
   await expectCopy(page, page.locator(".cmd-box").first(), THREADSIFT_BOT_TEMPLATE_URL);
   await expect(page.getByLabel(GROK_BOT_TEXT.addressLabel, { exact: true })).toHaveValue("");
   const send = page.getByRole("button", { name: BOT_SETUP_TEXT.sendTask, exact: true });

@@ -2,14 +2,17 @@ import { useCallback } from "react";
 
 import type { Proposal } from "../../src/core/contract/proposal-contract.ts";
 import { AssertiveNote } from "./Alert.tsx";
+import { HelpTip } from "./HelpTip.tsx";
 import { PlaceLink } from "./PlaceLink.tsx";
-import { ACCEPT_CLASS, REJECT_CLASS, rowDescription } from "./proposal-dom.ts";
+import { REJECT_CLASS, finalId, rowDescription } from "./proposal-dom.ts";
 import type { Busy } from "./proposals-api.ts";
 import {
   PROPOSAL_WORDS,
   acceptLabel,
   acceptRetryLabel,
   applyFailedNote,
+  buttonWords,
+  helpText,
   isMerge,
   rejectLabel,
   rejectRetryLabel,
@@ -80,7 +83,8 @@ function Notes({
   );
 }
 
-export function Actions({ proposal, row, accept, reject }: Readonly<RowControls>) {
+export function Actions({ proposal, overviewFollows, row, accept, reject }: Readonly<RowControls>) {
+  const words = buttonWords(proposal);
   const applying = proposal.state === "applying";
   const locked = row.kind === "pressing" || applying;
   const failure = row.kind === "failed" ? row.failure : undefined;
@@ -94,27 +98,34 @@ export function Actions({ proposal, row, accept, reject }: Readonly<RowControls>
   }, [locked, proposal, reject]);
 
   return (
-    <div className="pr-actions">
+    <div className="acts">
       <button
         type="button"
-        className={`btn btn-acc ${ACCEPT_CLASS}`}
+        className="btn"
         aria-label={(failure === "accept" ? acceptRetryLabel : acceptLabel)(proposal)}
         aria-describedby={rowDescription(proposal)}
         aria-disabled={locked}
         onClick={pressAccept}
       >
-        {failure === "accept" ? RETRY_LABEL : PROPOSAL_WORDS.accept}
+        {failure === "accept" ? RETRY_LABEL : words.accept}
       </button>
       <button
         type="button"
-        className={`btn ${REJECT_CLASS}`}
+        className={`btn btn-quiet ${REJECT_CLASS}`}
         aria-label={(failure === "reject" ? rejectRetryLabel : rejectLabel)(proposal)}
         aria-describedby={rowDescription(proposal)}
         aria-disabled={locked}
         onClick={pressReject}
       >
-        {failure === "reject" ? RETRY_LABEL : PROPOSAL_WORDS.reject}
+        {failure === "reject" ? RETRY_LABEL : words.reject}
       </button>
+      {proposal.state === "open" ? (
+        <HelpTip
+          id={finalId(proposal.id)}
+          name={words.accept}
+          text={helpText(proposal, overviewFollows)}
+        />
+      ) : null}
       <Notes proposal={proposal} row={row} applying={applying} />
     </div>
   );

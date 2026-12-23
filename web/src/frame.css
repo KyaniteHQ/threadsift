@@ -319,6 +319,13 @@
   --wall: clamp(230px, 24vw, 400px);
   --wall-pad: clamp(28px, 3.6vw, 60px);
 
+  & .pg-name {
+    flex-wrap: wrap;
+    row-gap: var(--s3);
+  }
+  & .pg-title + button {
+    margin-inline-start: -13px;
+  }
   &:has(.pg-head[data-topic]) {
     --wall: min(44vw, 760px);
   }

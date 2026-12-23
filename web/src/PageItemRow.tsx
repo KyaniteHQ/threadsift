@@ -18,8 +18,7 @@ export interface PageItem {
 export const PageItemRow = memo(function PageItemRow({
   item,
   now,
-  note = null,
-}: Readonly<{ item: PageItem; now: number; note?: string | null }>) {
+}: Readonly<{ item: PageItem; now: number }>) {
   const summaryId = `${useId()}-sum`;
 
   return (
@@ -39,11 +38,10 @@ export const PageItemRow = memo(function PageItemRow({
           </InternalLink>
         </h3>
         {item.summary === null ? null : (
-          <p id={summaryId} className="rl-sum tp-sum" dir="auto">
+          <p id={summaryId} className="rl-sum" dir="auto">
             {item.summary}
           </p>
         )}
-        {note === null ? null : <p className="label">{note}</p>}
       </article>
     </li>
   );
