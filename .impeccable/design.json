@@ -4,288 +4,284 @@
   "title": "Design System: Threadsift",
   "extensions": {
     "colorMeta": {
-      "moss": {
+      "accent": {
         "role": "primary",
-        "displayName": "Moss",
-        "canonical": "oklch(0.50 0.14 145)",
+        "displayName": "Accent",
+        "canonical": "#241e2b",
         "tonalRamp": [
-          "oklch(0.15 0.035 145)",
-          "oklch(0.26 0.064 145)",
-          "oklch(0.37 0.108 145)",
-          "oklch(0.48 0.14 145)",
-          "oklch(0.60 0.14 145)",
-          "oklch(0.72 0.104 145)",
-          "oklch(0.84 0.056 145)",
-          "oklch(0.95 0.035 145)"
+          "oklch(0.15 0.0064 306)",
+          "oklch(0.26 0.0115 306)",
+          "oklch(0.37 0.0192 306)",
+          "oklch(0.48 0.0257 306)",
+          "oklch(0.60 0.0257 306)",
+          "oklch(0.72 0.0192 306)",
+          "oklch(0.84 0.0103 306)",
+          "oklch(0.95 0.0064 306)"
         ]
       },
-      "moss-ink": {
+      "accent-ink": {
         "role": "primary",
-        "displayName": "Moss ink",
-        "canonical": "oklch(0.47 0.14 145)",
+        "displayName": "Accent ink",
+        "canonical": "#241e2b",
         "tonalRamp": [
-          "oklch(0.15 0.035 145)",
-          "oklch(0.26 0.064 145)",
-          "oklch(0.37 0.108 145)",
-          "oklch(0.48 0.14 145)",
-          "oklch(0.60 0.14 145)",
-          "oklch(0.72 0.104 145)",
-          "oklch(0.84 0.056 145)",
-          "oklch(0.95 0.035 145)"
+          "oklch(0.15 0.0064 306)",
+          "oklch(0.26 0.0115 306)",
+          "oklch(0.37 0.0192 306)",
+          "oklch(0.48 0.0257 306)",
+          "oklch(0.60 0.0257 306)",
+          "oklch(0.72 0.0192 306)",
+          "oklch(0.84 0.0103 306)",
+          "oklch(0.95 0.0064 306)"
         ]
       },
-      "moss-soft": {
+      "accent-soft": {
         "role": "primary",
-        "displayName": "Moss soft",
-        "canonical": "oklch(0.935 0.035 145)",
+        "displayName": "Accent soft",
+        "canonical": "#eeecf0",
         "tonalRamp": [
-          "oklch(0.15 0.009 145)",
-          "oklch(0.26 0.016 145)",
-          "oklch(0.37 0.027 145)",
-          "oklch(0.48 0.035 145)",
-          "oklch(0.60 0.035 145)",
-          "oklch(0.72 0.026 145)",
-          "oklch(0.84 0.014 145)",
-          "oklch(0.95 0.009 145)"
+          "oklch(0.15 0.0014 308)",
+          "oklch(0.26 0.0026 308)",
+          "oklch(0.37 0.0043 308)",
+          "oklch(0.48 0.0057 308)",
+          "oklch(0.60 0.0057 308)",
+          "oklch(0.72 0.0043 308)",
+          "oklch(0.84 0.0023 308)",
+          "oklch(0.95 0.0014 308)"
         ]
       },
       "on-accent": {
         "role": "primary",
         "displayName": "On accent",
-        "canonical": "oklch(0.99 0 0)",
+        "canonical": "#ffffff",
         "tonalRamp": [
-          "oklch(0.15 0.0 0)",
-          "oklch(0.26 0.0 0)",
-          "oklch(0.37 0.0 0)",
-          "oklch(0.48 0 0)",
-          "oklch(0.60 0 0)",
-          "oklch(0.72 0.0 0)",
-          "oklch(0.84 0.0 0)",
-          "oklch(0.95 0.0 0)"
+          "oklch(0.15 0.0000 90)",
+          "oklch(0.26 0.0000 90)",
+          "oklch(0.37 0.0000 90)",
+          "oklch(0.48 0.0000 90)",
+          "oklch(0.60 0.0000 90)",
+          "oklch(0.72 0.0000 90)",
+          "oklch(0.84 0.0000 90)",
+          "oklch(0.95 0.0000 90)"
         ]
       },
       "bg": {
         "role": "neutral",
         "displayName": "Page",
-        "canonical": "oklch(0.976 0.005 180)",
+        "canonical": "#fdfcff",
         "tonalRamp": [
-          "oklch(0.15 0.0013 180)",
-          "oklch(0.26 0.0025 180)",
-          "oklch(0.37 0.0037 180)",
-          "oklch(0.48 0.005 180)",
-          "oklch(0.60 0.005 180)",
-          "oklch(0.72 0.0037 180)",
-          "oklch(0.84 0.0019 180)",
-          "oklch(0.95 0.0013 180)"
+          "oklch(0.15 0.0010 301)",
+          "oklch(0.26 0.0018 301)",
+          "oklch(0.37 0.0031 301)",
+          "oklch(0.48 0.0041 301)",
+          "oklch(0.60 0.0041 301)",
+          "oklch(0.72 0.0031 301)",
+          "oklch(0.84 0.0016 301)",
+          "oklch(0.95 0.0010 301)"
         ]
       },
       "surface": {
         "role": "neutral",
         "displayName": "Surface",
-        "canonical": "oklch(0.995 0.0025 180)",
+        "canonical": "#ffffff",
         "tonalRamp": [
-          "oklch(0.15 0.0006 180)",
-          "oklch(0.26 0.0013 180)",
-          "oklch(0.37 0.0019 180)",
-          "oklch(0.48 0.0025 180)",
-          "oklch(0.60 0.0025 180)",
-          "oklch(0.72 0.0019 180)",
-          "oklch(0.84 0.0013 180)",
-          "oklch(0.95 0.0006 180)"
+          "oklch(0.15 0.0000 90)",
+          "oklch(0.26 0.0000 90)",
+          "oklch(0.37 0.0000 90)",
+          "oklch(0.48 0.0000 90)",
+          "oklch(0.60 0.0000 90)",
+          "oklch(0.72 0.0000 90)",
+          "oklch(0.84 0.0000 90)",
+          "oklch(0.95 0.0000 90)"
         ]
       },
       "surface-2": {
         "role": "neutral",
         "displayName": "Sunk surface",
-        "canonical": "oklch(0.948 0.005 180)",
+        "canonical": "#eeecf0",
         "tonalRamp": [
-          "oklch(0.15 0.0013 180)",
-          "oklch(0.26 0.0025 180)",
-          "oklch(0.37 0.0037 180)",
-          "oklch(0.48 0.005 180)",
-          "oklch(0.60 0.005 180)",
-          "oklch(0.72 0.0037 180)",
-          "oklch(0.84 0.0019 180)",
-          "oklch(0.95 0.0013 180)"
+          "oklch(0.15 0.0014 308)",
+          "oklch(0.26 0.0026 308)",
+          "oklch(0.37 0.0043 308)",
+          "oklch(0.48 0.0057 308)",
+          "oklch(0.60 0.0057 308)",
+          "oklch(0.72 0.0043 308)",
+          "oklch(0.84 0.0023 308)",
+          "oklch(0.95 0.0014 308)"
         ]
       },
       "press": {
         "role": "neutral",
         "displayName": "Press fill",
-        "canonical": "oklch(0.919 0.005 180)",
+        "canonical": "#e5e3e7",
         "tonalRamp": [
-          "oklch(0.15 0.0013 180)",
-          "oklch(0.26 0.0025 180)",
-          "oklch(0.37 0.0037 180)",
-          "oklch(0.48 0.005 180)",
-          "oklch(0.60 0.005 180)",
-          "oklch(0.72 0.0037 180)",
-          "oklch(0.84 0.0019 180)",
-          "oklch(0.95 0.0013 180)"
+          "oklch(0.15 0.0014 308)",
+          "oklch(0.26 0.0026 308)",
+          "oklch(0.37 0.0043 308)",
+          "oklch(0.48 0.0058 308)",
+          "oklch(0.60 0.0058 308)",
+          "oklch(0.72 0.0043 308)",
+          "oklch(0.84 0.0023 308)",
+          "oklch(0.95 0.0014 308)"
         ]
       },
       "line": {
         "role": "neutral",
         "displayName": "Hairline",
-        "canonical": "oklch(0.89 0.005 180)",
+        "canonical": "#ddd7e6",
         "tonalRamp": [
-          "oklch(0.15 0.0013 180)",
-          "oklch(0.26 0.0025 180)",
-          "oklch(0.37 0.0037 180)",
-          "oklch(0.48 0.005 180)",
-          "oklch(0.60 0.005 180)",
-          "oklch(0.72 0.0037 180)",
-          "oklch(0.84 0.0019 180)",
-          "oklch(0.95 0.0013 180)"
+          "oklch(0.15 0.0053 304)",
+          "oklch(0.26 0.0096 304)",
+          "oklch(0.37 0.0160 304)",
+          "oklch(0.48 0.0213 304)",
+          "oklch(0.60 0.0213 304)",
+          "oklch(0.72 0.0160 304)",
+          "oklch(0.84 0.0085 304)",
+          "oklch(0.95 0.0053 304)"
         ]
       },
       "line-2": {
         "role": "neutral",
         "displayName": "Strong hairline",
-        "canonical": "oklch(0.80 0.005 180)",
+        "canonical": "#ddd7e6",
         "tonalRamp": [
-          "oklch(0.15 0.0013 180)",
-          "oklch(0.26 0.0025 180)",
-          "oklch(0.37 0.0037 180)",
-          "oklch(0.48 0.005 180)",
-          "oklch(0.60 0.005 180)",
-          "oklch(0.72 0.0037 180)",
-          "oklch(0.84 0.0019 180)",
-          "oklch(0.95 0.0013 180)"
+          "oklch(0.15 0.0053 304)",
+          "oklch(0.26 0.0096 304)",
+          "oklch(0.37 0.0160 304)",
+          "oklch(0.48 0.0213 304)",
+          "oklch(0.60 0.0213 304)",
+          "oklch(0.72 0.0160 304)",
+          "oklch(0.84 0.0085 304)",
+          "oklch(0.95 0.0053 304)"
         ]
       },
       "ctl-line": {
         "role": "neutral",
         "displayName": "Control line",
-        "canonical": "oklch(0.60 0.005 180)",
+        "canonical": "#7d7488",
         "tonalRamp": [
-          "oklch(0.15 0.0013 180)",
-          "oklch(0.26 0.0025 180)",
-          "oklch(0.37 0.0037 180)",
-          "oklch(0.48 0.005 180)",
-          "oklch(0.60 0.005 180)",
-          "oklch(0.72 0.0037 180)",
-          "oklch(0.84 0.0019 180)",
-          "oklch(0.95 0.0013 180)"
+          "oklch(0.15 0.0080 306)",
+          "oklch(0.26 0.0144 306)",
+          "oklch(0.37 0.0240 306)",
+          "oklch(0.48 0.0320 306)",
+          "oklch(0.60 0.0320 306)",
+          "oklch(0.72 0.0240 306)",
+          "oklch(0.84 0.0128 306)",
+          "oklch(0.95 0.0080 306)"
         ]
       },
       "text": {
         "role": "neutral",
         "displayName": "Ink",
-        "canonical": "oklch(0.22 0.005 180)",
+        "canonical": "#241e2b",
         "tonalRamp": [
-          "oklch(0.15 0.0013 180)",
-          "oklch(0.26 0.0025 180)",
-          "oklch(0.37 0.0037 180)",
-          "oklch(0.48 0.005 180)",
-          "oklch(0.60 0.005 180)",
-          "oklch(0.72 0.0037 180)",
-          "oklch(0.84 0.0019 180)",
-          "oklch(0.95 0.0013 180)"
+          "oklch(0.15 0.0064 306)",
+          "oklch(0.26 0.0115 306)",
+          "oklch(0.37 0.0192 306)",
+          "oklch(0.48 0.0257 306)",
+          "oklch(0.60 0.0257 306)",
+          "oklch(0.72 0.0192 306)",
+          "oklch(0.84 0.0103 306)",
+          "oklch(0.95 0.0064 306)"
         ]
       },
       "muted": {
         "role": "neutral",
         "displayName": "Muted ink",
-        "canonical": "oklch(0.46 0.005 180)",
+        "canonical": "#5f5767",
         "tonalRamp": [
-          "oklch(0.15 0.0013 180)",
-          "oklch(0.26 0.0025 180)",
-          "oklch(0.37 0.0037 180)",
-          "oklch(0.48 0.005 180)",
-          "oklch(0.60 0.005 180)",
-          "oklch(0.72 0.0037 180)",
-          "oklch(0.84 0.0019 180)",
-          "oklch(0.95 0.0013 180)"
+          "oklch(0.15 0.0068 308)",
+          "oklch(0.26 0.0123 308)",
+          "oklch(0.37 0.0204 308)",
+          "oklch(0.48 0.0273 308)",
+          "oklch(0.60 0.0273 308)",
+          "oklch(0.72 0.0204 308)",
+          "oklch(0.84 0.0109 308)",
+          "oklch(0.95 0.0068 308)"
         ]
       },
       "ok": {
         "role": "status",
         "displayName": "Status ok",
-        "canonical": "oklch(0.47 0.12 150)",
+        "canonical": "#241e2b",
         "tonalRamp": [
-          "oklch(0.15 0.03 150)",
-          "oklch(0.26 0.055 150)",
-          "oklch(0.37 0.093 150)",
-          "oklch(0.48 0.12 150)",
-          "oklch(0.60 0.12 150)",
-          "oklch(0.72 0.089 150)",
-          "oklch(0.84 0.048 150)",
-          "oklch(0.95 0.03 150)"
+          "oklch(0.15 0.0064 306)",
+          "oklch(0.26 0.0115 306)",
+          "oklch(0.37 0.0192 306)",
+          "oklch(0.48 0.0257 306)",
+          "oklch(0.60 0.0257 306)",
+          "oklch(0.72 0.0192 306)",
+          "oklch(0.84 0.0103 306)",
+          "oklch(0.95 0.0064 306)"
         ]
       },
       "warn": {
         "role": "status",
         "displayName": "Status warn",
-        "canonical": "oklch(0.50 0.16 35)",
+        "canonical": "#a8202f",
         "tonalRamp": [
-          "oklch(0.15 0.04 35)",
-          "oklch(0.26 0.073 35)",
-          "oklch(0.37 0.123 35)",
-          "oklch(0.48 0.16 35)",
-          "oklch(0.60 0.16 35)",
-          "oklch(0.72 0.119 35)",
-          "oklch(0.84 0.064 35)",
-          "oklch(0.95 0.04 35)"
+          "oklch(0.15 0.0426 21)",
+          "oklch(0.26 0.0766 21)",
+          "oklch(0.37 0.1277 21)",
+          "oklch(0.48 0.1703 21)",
+          "oklch(0.60 0.1703 21)",
+          "oklch(0.72 0.1277 21)",
+          "oklch(0.84 0.0681 21)",
+          "oklch(0.95 0.0426 21)"
         ]
       }
     },
     "typographyMeta": {
       "display": {
         "displayName": "Display",
-        "purpose": "The Reader title and the page headings use the Font's display face at 24px in List and 30px in Grid. Under 760px the size scales to 0.85, with a floor of 1.12 times Headline (22.4px at a 16px browser font), so the Reader title stays the largest heading in the Reader and a page heading stays above the section headings on its page."
+        "purpose": "the Reader title and the page headings such as Settings and Import. The Reader title and the page headings never go under `--rd-title-min` times Headline, so the Reader title stays the largest heading in the Reader and a page heading stays above the section headings on its page, in every Style."
       },
       "wordmark": {
         "displayName": "Wordmark",
-        "purpose": "\"Threadsift\" in the masthead and on the sign-in screen, with an accent-ink rule under \"sift\". It keeps Schibsted Grotesk at weight 750 and -0.045em tracking under every Font and Style, uses the Display size of the layout with the 0.85 scale under 760px and without the Font's display factor, and has no minimum against Headline."
+        "purpose": "\"Threadsift\" in the Style's own face, size and weight. In the masthead the text is cut to its capitals and baseline, so each face sits in the middle of the bar; a browser without `text-box` centres the line box instead."
       },
       "headline": {
         "displayName": "Headline",
-        "purpose": "Reader section headings such as Original post, Comments and README, the heading of an empty state, and the heading of each sign-in and setup screen. Never under the 16px reading floor divided by --post-h-cap (about 16.84px)."
+        "purpose": "Reader section headings such as Original post, Comments and README, the heading of an empty state, and the heading of each sign-in and setup screen."
       },
       "title": {
         "displayName": "Title",
-        "purpose": "Item titles in rows and cards at line height 1.25, and Related Item titles in the Reader at line height 1.5. They use the selected Font's display face and take --dw-soft. A row with no title shows its link in the title slot on one line."
+        "purpose": "Item titles in rows and cards use `--lh-title`. Related Item titles in the Reader use the same Title role with `--lh-text` so longer titles have room to wrap."
       },
       "body": {
         "displayName": "Body",
-        "purpose": "Post, comment and summary text at the Text width measure. Library and Workbench read in Schibsted Grotesk. Broadsheet reads in Source Serif 4. The Atkinson pair uses Atkinson Hyperlegible Next for reading and Atkinson Hyperlegible Mono for the Kept strip and code."
-      },
-      "body-broadsheet": {
-        "displayName": "Body (Broadsheet Font)",
-        "purpose": "Reading text in Source Serif 4. Local Noto Serif stands in while the face loads, with adjusted size, ascent and descent."
+        "purpose": "post and comment text in the reading column, up to the measure that the Text width setting gives. The Reader's summary and key points use the same size at `--lh-text`."
       },
       "body-list": {
         "displayName": "Body list",
-        "purpose": "Interface text of fields, dialogs, page sections and the Highlights and Proposals lists; size follows Density."
+        "purpose": "the interface text of fields, dialogs, page sections and the Highlights and Proposals lists."
       },
       "meta": {
         "displayName": "Meta",
-        "purpose": "The default UI size: metadata, buttons, filters and bylines."
+        "purpose": "the app's default UI size, for metadata, buttons, filters and bylines."
       },
       "label": {
         "displayName": "Label",
-        "purpose": "Uppercase names of controls, filter groups, settings groups and data fields."
+        "purpose": "names of controls, filter groups, settings groups and data fields such as Stars and Language."
       },
       "strip": {
         "displayName": "Strip",
-        "purpose": "The Kept strip, and the counts and times around it: chip, segment and row counts of the filters, the Index's Item counts, the metadata line of a Topic page row and a Highlights page entry, Highlights and Log times, Proposal counts."
+        "purpose": "the Kept strip, and the counts and times on the pages around it: every chip, segment and row count of the filters, the Index's Item counts, the metadata line of a Topic page row and a Highlights page entry, the time of a Highlights page entry and of a Log entry, and a Proposal's counts."
       },
       "code": {
         "displayName": "Code",
-        "purpose": "Code blocks; inline code keeps the surrounding size."
+        "purpose": "code blocks. Inline code keeps the size of the text around it."
       }
     },
     "shadows": [
       {
         "name": "shadow",
-        "value": "0 1px 2px oklch(0.2 0 0 / 0.05), 0 6px 20px oklch(0.2 0 0 / 0.06)",
-        "purpose": "The Sheet's side buttons and the focused skip button. Broadsheet replaces the shadow with a 1px strong-hairline edge."
+        "value": "none",
+        "purpose": "The Sheet's side buttons and the focused skip button. Marker draws none; each Style sets its own."
       },
       {
         "name": "shadow-lg",
-        "value": "0 18px 50px oklch(0.2 0 0 / 0.22)",
-        "purpose": "Floating panels, the Reader sheet and the paste card. Broadsheet gives these layers one 1px edge and no shadow."
+        "value": "0 2px 4px rgb(10 12 16 / 0.12), 0 16px 36px -12px rgb(10 12 16 / 0.34)",
+        "purpose": "Floating panels, the Reader sheet and the paste card. Each Style sets its own."
       }
     ],
     "motion": [
@@ -372,7 +368,7 @@
       "kind": "nav",
       "refersTo": "segment-pressed",
       "description": "Settings choices; the pressed one fills with the accent.",
-      "html": "<div class=\"ds-seg\"><button class=\"ds-seg-b\" aria-pressed=\"true\">Compact</button><button class=\"ds-seg-b\" aria-pressed=\"false\">Comfortable</button></div>",
+      "html": "<div class=\"ds-seg\"><button class=\"ds-seg-b\" aria-pressed=\"true\">Narrow</button><button class=\"ds-seg-b\" aria-pressed=\"false\">Medium</button></div>",
       "css": ".ds-seg { box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 2px; min-width: 0; padding: 2px; border: var(--hw) solid var(--line-2); border-radius: var(--r2); background: var(--surface); } .ds-seg-b { flex: 1 1 auto; min-width: 0; min-height: var(--seg-h); padding: 0 var(--s2); border: 0; border-radius: var(--r1); background: transparent; color: var(--text); font-family: var(--f-ui); font-size: var(--t-meta); cursor: pointer; } .ds-seg-b:hover { background: var(--surface-2); } .ds-seg-b:active { background: var(--press); } .ds-seg-b[aria-pressed=\"true\"] { background: var(--acc); color: var(--on-acc); font-weight: 600; } .ds-seg-b[aria-pressed=\"true\"]:active { box-shadow: inset 0 0 0 1px var(--on-acc); } .ds-seg-b:focus-visible { outline: 2px solid var(--acc-ink); outline-offset: 2px; }"
     },
     {
@@ -387,7 +383,7 @@
       "name": "Grid card",
       "kind": "card",
       "refersTo": "grid-card",
-      "description": "Grid cards are flat with square corners. Compact cards share their hairlines. Comfortable cards have an outline and 8px between neighbours. The kept bar and the Kept strip open it above the stored picture, then the title and the byline. On hover its edge darkens to the control line and it never lifts; the open card takes the soft tint and the accent-ink edge.",
+      "description": "Grid cards are flat. Cards share their hairlines. The kept bar and the Kept strip open it above the stored picture, then the title and the byline. On hover its edge darkens to the control line and it never lifts; the open card takes the soft tint and the accent-ink edge.",
       "html": "<article class=\"ds-card\" style=\"--kept: 0.5\"><i class=\"ds-card-share\"></i><p class=\"ds-card-strip\">X &middot; @someone &middot; 4 comments · 2 kept</p><div class=\"ds-card-pic\"></div><p class=\"ds-card-title\">A saved post with a stored picture</p><p class=\"ds-card-byline\">saved today &middot; Databases</p></article>",
       "css": ".ds-card { box-sizing: border-box; display: grid; overflow: hidden; border: 0 solid var(--line); border-width: var(--card-hw); border-radius: var(--card-r); background: var(--surface); box-shadow: var(--card-shadow); padding-bottom: var(--s4); font-family: var(--f-ui); font-size: var(--t-meta); line-height: var(--lh-ui); --img-ratio: 16 / 10; } .ds-card:hover { outline: var(--hw) solid var(--ctl-line); outline-offset: calc(var(--hw) * -1); } .ds-card:active { background: var(--press); } .ds-card-share { height: 3px; background: linear-gradient(var(--acc), var(--acc)) 0 0 / calc(var(--kept) * 100%) 100% no-repeat; } .ds-card-strip { display: flex; align-items: center; gap: var(--s2); margin: 0; padding: var(--s2) var(--s4); color: var(--muted); font-family: var(--f-mono); font-size: var(--t-label); line-height: var(--lh-label); } .ds-card-pic { aspect-ratio: var(--img-ratio); background: var(--surface-2); } .ds-card-title { margin: var(--s3) var(--s4) 0; color: var(--text); font-family: var(--f-display); font-size: var(--t-title); font-weight: var(--dw-soft); letter-spacing: var(--display-tracking); word-spacing: var(--display-word-spacing); line-height: var(--lh-title); text-wrap: balance; } .ds-card-byline { margin: calc(var(--s1) * var(--k) * 1.5) var(--s4) 0; color: var(--muted); }"
     },
@@ -409,24 +405,19 @@
     }
   ],
   "narrative": {
-    "northStar": "The Reading Room",
-    "overview": "**Creative North Star: \"The Reading Room\"**\n\nThreadsift is a quiet library room. The saved text leads, and the interface stays in the background. Chrome is drawn in near-white surfaces, cool greys and hairlines, and one accent hue marks state. The reading column holds post and comment text at one size and one line length. The metadata, controls and lists around it are smaller and greyer than that text.\n\nThis file describes the app as built. Its last section, Brand Brief, holds the brand's visual rules and names the places where the app differs from them.\n\nThe look is not one preset. Every Look setting is a `data-*` attribute on the app root, and each option swaps a set of tokens; Theme and Layout are attributes on the same root. `design/system/tokens.css` is the source every value is read from, except the literal values its header lists, and `design/system/settings-table.ts` owns the list of settings and which option is the default. The tokens in this file record the default look: the Library Style, Light theme, the Library font pair (Schibsted Grotesk and Commit Mono), Moss accent, Medium text size, Medium text width, Compact density and the List layout. The front matter gives the Title line height for rows and cards. Related Item titles in the Reader use the text line height.\n\nDensity is compact by default, because a library with hundreds of saves needs many rows on screen, but the reading column never gets denser with it. Two looks are rejected. One is a social feed: Reddit's or X's own chrome, with vote arrows, avatars ahead of the item title, and engagement counts as the loudest thing on a row. The other is a SaaS dashboard: gradient hero cards, number tiles and icons in coloured circles.",
+    "northStar": "The saved text leads",
+    "overview": "Threadsift is a reading library, and the saved text leads. Six Styles draw the same pages in six materials: type, colour, corners, lines and shadows. The reading column holds post and comment text at one size and one line length. The metadata, controls and lists around it are smaller and greyer than that text.\n\nThis file describes the app as built. Its last section, Brand Brief, holds the brand's visual rules and names the places where the app differs from them.\n\nEvery Look setting is a `data-*` attribute on the app root, and each option swaps a set of tokens; Theme and Layout are attributes on the same root. The sizes worked out from those tokens (the body, title, reading and display sizes, and the reading column, `--measure` and `--measure-read`) are declared again on every element where an input can change, because a custom property takes the values of the element that declares it. The tokens in this file record the default look on a wide window: the Marker Style, Light theme, Medium text size, Medium text width and the List layout. The front matter gives the Title line height for rows and cards. Related Item titles in the Reader use the text line height.",
     "keyCharacteristics": [
-      "One accent hue on neutrals with almost no colour, the same in List and Grid; Sepia is the one warm Theme. The theme sets the accent's lightness and chroma.",
+      "Six Styles draw the same pages, each with its own Light, Dark and Sepia. Marker is the default.",
       "One reading size and one capped line length for post, comment and summary text.",
-      "Flat hairline structure in List and Grid: Compact Grid cards share rules and Comfortable cards have a rule on each edge. Soft shadows sit only on floating layers.",
-      "Every value is a token, except the literal values the `design/system/tokens.css` header lists, and every Look option is a token swap on the app root.",
+      "Flat hairline structure in List and Grid. Grid cards share their rules. Soft shadows sit only on floating layers.",
+      "Every value is a token, except the literal values that DESIGN.md lists, and every Look option is a token swap on the app root.",
       "The app answers to its own width, through `data-bp` and a Grid container query."
     ],
     "rules": [
       {
         "name": "The One Accent Rule",
-        "body": "The accent is the one colour that marks selection, action and state. The tag hues, the paste card's status tones, the `warn` colour of field errors, time-limit warnings, delete buttons and the failure mark on an Item row, and the accent swatches in the Look panel are the only other colours in the chrome. A full accent fill covers nothing larger than a control, a dot or a bar. A larger selected area, such as the open row, takes the soft tint.",
-        "section": "colors"
-      },
-      {
-        "name": "The Theme Owns Lightness Rule",
-        "body": "An accent sets hue only. Each theme sets the accent's lightness and chroma (`--accent-lightness`, `--accent-chroma`, `--acc-ink`), so every accent meets the contrast floor in every theme without its own per-theme values.",
+        "body": "The accent is the one colour that marks selection, action and state. The tag hues, the Topic colours, the paste card's status tones, the `warn` colour of field errors, time-limit warnings, delete buttons and the failure mark on an Item row, and the Style tiles in the Look panel are the only other colours in the chrome. A full accent fill covers nothing larger than a control, a dot or a bar. A larger selected area, such as the open row, takes the soft tint.",
         "section": "colors"
       },
       {
@@ -435,13 +426,13 @@
         "section": "typography"
       },
       {
-        "name": "The Plain Panel Rule",
-        "body": "The Look panel controls keep the Library pair. Each Style tile shows its own type, and the sample follows the selected Font.",
+        "name": "The Own Tile Rule",
+        "body": "A Style tile carries its own `data-style`, so it shows that Style's ground, ink and display face in the Theme on show. The rest of the Look panel follows the selected Style.",
         "section": "typography"
       },
       {
         "name": "The Open Word Rule",
-        "body": "Display, page and section headings and item titles take the Font's display letter and word spacing (`--display-tracking`, `--display-word-spacing`). The Library pair tightens the letters by 0.015em and opens each word space by 0.05em, so a tight grotesque title still reads as separate words. The headings of the Reader's side column are the one exception: they are labels in the label style, as the Reader's summary box draws them.",
+        "body": "Display, page and section headings and item titles take the Style's display letter and word spacing (`--display-tracking`, `--display-word-spacing`), so a tight title still reads as separate words. The headings of the Reader's side column are the one exception: they are labels in the label style, as the Reader's summary box draws them.",
         "section": "typography"
       },
       {
@@ -461,10 +452,10 @@
       }
     ],
     "dos": [
-      "**Do** take every value from a token in `design/system/tokens.css`. The only literals are the ones the header of that file lists.",
-      "**Do** add a new Look option as a `data-*` rule on the app root that lists only the tokens it changes, and add the option to the settings table in `design/system/settings-table.ts`.",
-      "**Do** keep every text and background pair at 4.5:1 or more, and every mark, icon and border a person needs to see a control or its state at 3:1 or more, in every theme with every accent and Style.",
-      "**Do** draw the edge in the control line colour (`--ctl-line`) when the edge is what shows the control, such as a field. It measures 3:1 or more against the page, the surfaces and the open row's tint, in every theme with every accent. The hairline colours (`--line`, `--line-2`) measure 1.2 to 2.1:1 against the page and both surfaces, so they only separate regions or edge a control that shows visible text. Both figures are WCAG relative-luminance ratios computed from the OKLCH values in `tokens.css`.",
+      "**Do** take every value from a token in `design/system/tokens.css` or in the [file of a Style](DESIGN.md#styles). The only literals are the [literal values](DESIGN.md#literal-values).",
+      "**Do** add a new Look option as a `data-*` rule on the app root that lists only the tokens it changes, add the option id to `LOOK_SETTINGS` in `src/core/contract/look-contract.ts`, and add its label to the settings table in `design/system/settings-table.ts`.",
+      "**Do** keep every text and background pair at 4.5:1 or more, and every mark, icon and border a person needs to see a control or its state at 3:1 or more, in every theme with every Style.",
+      "**Do** draw the edge in the control line colour (`--ctl-line`) when the edge is what shows the control, such as a field. `pnpm run check:styles` holds it to 3:1 or more. The hairline colours (`--line`, `--line-2`) are fainter in most Styles, so they only separate regions or edge a control that shows visible text.",
       "**Do** make every target at least 44px under 480px, except the width of a link or a Highlight mark in the text of a rendered post or comment (`.md`), a code block included. Each keeps the width of its text, so two marks side by side never share a tap area, and `--link-pad` sets its height. A mark that wraps a picture has the picture's size (WCAG 2.2 SC 2.5.8, [Inline exception](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html)).",
       "**Do** mark the open row and the open Grid card with their accent-ink edge as well as their tint.",
       "**Do** give every animation a reduced-motion form.",
@@ -474,9 +465,7 @@
       "**Don't** set any text under 12px.",
       "**Don't** build a social feed's chrome: vote arrows, avatars ahead of an item's title in the list, or engagement counts as the loudest thing on a row.",
       "**Don't** build a SaaS dashboard: gradient hero cards, number tiles, or icons in coloured circles.",
-      "**Don't** fill an area larger than a control with the full accent. Use the soft tint.",
-      "**Don't** scroll the app root, and don't use media queries for width. Read `data-bp` or query the app container.",
-      "**Don't** give List rows, Grid cards, panes or Reader boxes an elevation shadow."
+      "**Don't** scroll the app root, and don't use media queries for width. Read `data-bp` or query the app container."
     ]
   }
 }

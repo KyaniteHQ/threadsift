@@ -102,8 +102,6 @@
   --lh-read: 1.7;
 
   --t-brand: 1.625rem;
-  --brand-width: auto;
-  --brand-rule: 0px;
   --display-scale: 1;
   --display-base: 2.125rem;
   --t-page: 2.5rem;
@@ -160,7 +158,6 @@
 }
 
 [data-style="desk"][data-bp~="narrow"] {
-  --display-x: 1;
   --display-base: 1.75rem;
   --t-page: 2.125rem;
   --t-topic-title: 1.75rem;

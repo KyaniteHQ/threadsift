@@ -125,11 +125,17 @@ export async function expectAnswerHeaders(page: Page): Promise<void> {
     .find(({ address }) => address === "/font-licenses.txt")
     ?.response.text();
   for (const family of [
-    "schibsted-grotesk",
-    "commit-mono",
-    "source-serif-4",
     "atkinson-hyperlegible-next",
-    "atkinson-hyperlegible-mono",
+    "belleza",
+    "besley",
+    "cutive",
+    "inter",
+    "libre-caslon-condensed",
+    "libre-caslon-text",
+    "libre-franklin",
+    "literata",
+    "national-park",
+    "ysabeau-office",
   ]) {
     expect(notices).toContain(`/${family}\n`);
   }

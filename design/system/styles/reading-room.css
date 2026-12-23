@@ -99,8 +99,6 @@
   --lh-read: 1.64;
 
   --t-brand: 1.5625rem;
-  --brand-width: auto;
-  --brand-rule: 0px;
   --display-scale: 1;
   --display-base: clamp(2.0625rem, 3.4vw, 3rem);
   --t-page: 2.5rem;
@@ -161,7 +159,6 @@
 
 [data-style="reading-room"][data-bp~="narrow"] {
   --lh-display: 1.12;
-  --display-x: 1;
   --display-base: 2.0625rem;
   --t-page: 2.125rem;
   --t-topic-title: 2.25rem;

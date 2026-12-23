@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-import { STYLE_FACES } from "../design/system/font-faces.ts";
+import { LOOK_SETTINGS } from "../src/core/contract/look-contract.ts";
 import { declarationRulesOf } from "./check-font-faces-css.ts";
 import type { DeclarationRule } from "./check-font-faces-css.ts";
 import { contrastOf, resolvedColor } from "./check-styles-color.ts";
@@ -91,13 +91,19 @@ function readStyle(id: string): Style {
 }
 
 function strayRules({ id, rules }: Style): Array<string> {
-  return rules.flatMap(({ selectors }) =>
-    selectors.flatMap((selector) =>
-      selector.startsWith(selectorOf(id))
+  const isDefault = id === LOOK_SETTINGS.style.default;
+  const selectors = rules.flatMap((rule) => rule.selectors);
+
+  return [
+    ...selectors.flatMap((selector) =>
+      selector.startsWith(selectorOf(id)) || (isDefault && selector === ":root")
         ? []
         : [`${id}.css: "${selector}" applies outside ${selectorOf(id)}`],
     ),
-  );
+    ...(isDefault && !selectors.includes(":root")
+      ? [`${id}.css: the default Style does not set :root`]
+      : []),
+  ];
 }
 
 function missingNames({ id, base, sepia }: Style, names: ReadonlyArray<string>): Array<string> {
@@ -160,7 +166,7 @@ function strokeProblems(style: Style): Array<string> {
   });
 }
 
-const styles = Object.keys(STYLE_FACES).map((id) => readStyle(id));
+const styles = LOOK_SETTINGS.style.options.map((id) => readStyle(id));
 const names = [...new Set(styles.flatMap(({ base }) => Object.keys(base)))];
 
 const problems = styles.flatMap((style) => {

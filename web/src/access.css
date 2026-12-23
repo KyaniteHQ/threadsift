@@ -762,6 +762,9 @@
 .sec .st-b {
   padding-inline: var(--s4);
 }
+.sec .st-row .st-b {
+  padding-inline: var(--s2);
+}
 .sec .st-b:has(:focus-visible) {
   outline: 2px solid var(--acc-ink);
   outline-offset: 2px;
