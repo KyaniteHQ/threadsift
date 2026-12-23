@@ -115,9 +115,9 @@
   --t-h3: 1.1875rem;
   --t-day: 1.0625rem;
   --t-quote: 1.5rem;
-  --t-lede: calc(1.375rem * var(--tz));
-  --t-points: calc(1.1875rem * var(--tz));
-  --t-read-base: 1.1875rem;
+  --t-lede: calc(1.1875rem * var(--tz));
+  --t-points: calc(1.0625rem * var(--tz));
+  --t-read-base: 1.0625rem;
   --read-scale: 1;
   --char-width: 0.505;
   --t-body-base: 1rem;
