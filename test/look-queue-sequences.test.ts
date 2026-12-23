@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { after, before, it } from "node:test";
+import { after, before, describe, it } from "node:test";
 
 import { LOOK_SETTINGS, storedLook } from "../src/core/contract/look-contract.ts";
 import type { SharedKey } from "../src/core/contract/look-contract.ts";
@@ -142,19 +142,21 @@ async function checkSequence(seed: number): Promise<void> {
   }
 }
 
-let restoreBrowser: () => void;
+describe("a Look choice in generated sequences of tabs, releases and failures", () => {
+  let restoreBrowser: () => void;
 
-before(() => {
-  restoreBrowser = installBrowser();
-});
+  before(() => {
+    restoreBrowser = installBrowser();
+  });
 
-after(() => {
-  restoreBrowser();
-});
+  after(() => {
+    restoreBrowser();
+  });
 
-it("accepts the last Look choice of each setting by its own request and sends no older one after it, in generated sequences of tabs, releases and failures", async () => {
-  await inTurn(
-    Array.from({ length: SEQUENCES }, (_, index) => index + 1),
-    checkSequence,
-  );
+  it("is accepted by its own request when it is the last of its setting, and no older one is sent after it", async () => {
+    await inTurn(
+      Array.from({ length: SEQUENCES }, (_, index) => index + 1),
+      checkSequence,
+    );
+  });
 });
