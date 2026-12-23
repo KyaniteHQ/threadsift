@@ -7,10 +7,9 @@ import { useSessionDatabase } from "./database-context.ts";
 import {
   enterDatabase,
   forgetLibraryEntries,
-  forgetTabDraftsOfOtherLibraries,
+  forgetTabNotesOfOtherLibraries,
 } from "./database-storage.ts";
 import type { Observation } from "./database-storage.ts";
-import { forgetSaves } from "./note-saves.ts";
 import { UNREACHABLE, libraryOf, reduceSession, startSession } from "./session-state.ts";
 import type { SessionEvent, View } from "./session-state.ts";
 import { useFlow } from "./use-flow.ts";
@@ -109,7 +108,7 @@ export function useSessionView(onSignedIn: () => void, onSignedOut: () => void) 
   }, [observing]);
 
   useUnauthorized(unauthorized);
-  useTabDraftsFollowLibrary();
+  useTabNotesFollowLibrary();
 
   const startSignOut = useCallback(() => {
     const { signIn } = observing.read();
@@ -120,7 +119,6 @@ export function useSessionView(onSignedIn: () => void, onSignedOut: () => void) 
 
       setLoginNotice(notice);
       begin(observing, "logged-out");
-      forgetSaves();
       void forgetLibraryEntries(current);
       onSignedOut();
     };
@@ -152,12 +150,12 @@ function useUnauthorized(listener: () => void) {
   }, [listener]);
 }
 
-function useTabDraftsFollowLibrary() {
+function useTabNotesFollowLibrary() {
   useEffect(() => {
     const leaving = new AbortController();
 
     for (const kind of ["storage", "pageshow"] as const) {
-      addEventListener(kind, forgetTabDraftsOfOtherLibraries, { signal: leaving.signal });
+      addEventListener(kind, forgetTabNotesOfOtherLibraries, { signal: leaving.signal });
     }
 
     return () => {

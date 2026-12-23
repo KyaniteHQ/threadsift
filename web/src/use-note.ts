@@ -6,39 +6,42 @@ import { useLoadedDatabase } from "./database-context.ts";
 import type { OldCopy } from "./draft-memory.ts";
 import { keepDraft, recoverDraft } from "./note-draft.ts";
 import type { NoteDraft } from "./note-draft.ts";
-import { forgetUnanswered, openSave, runningSave, sendNote } from "./note-saves.ts";
+import { forgetUnanswered, openSave, sendNote } from "./note-saves.ts";
 import { noteFlags, noteReducer, noteStart, sendRevision } from "./note-state.ts";
 import type { NoteAction, NoteState } from "./note-state.ts";
+import type { NoteAnswer } from "./save-memory.ts";
 
 interface NoteHooks {
   readonly field: RefObject<HTMLTextAreaElement | null>;
   readonly saved: (itemRevision: number) => void;
 }
 
+type FoundSave = ReturnType<typeof openSave>;
+
 function useSend(
   itemId: number,
-  draft: string,
+  { draft, found }: Readonly<{ draft: string; found: FoundSave }>,
   dispatch: Dispatch<NoteAction>,
   { field, saved }: Readonly<NoteHooks>,
 ) {
   const database = useLoadedDatabase();
 
   const follow = useCallback(
-    async (sent: Readonly<NoteDraft>, resolving: boolean): Promise<void> => {
-      const answer = await runningSave(database, itemId);
+    async (sent: Readonly<NoteDraft>, answering: NoteAnswer, resolving: boolean): Promise<void> => {
+      const answer = await answering;
 
       dispatch({ kind: "answer", answer, sent });
 
       if (answer?.kind === "saved") saved(answer.itemRevision);
       if (resolving && (answer === null || answer.kind === "saved")) field.current?.focus();
     },
-    [database, dispatch, field, itemId, saved],
+    [dispatch, field, saved],
   );
 
   const resume = useEffectEvent(() => {
-    const open = openSave(database, itemId);
+    if (found === null || found.answer === null) return;
 
-    if (open?.running === true) void follow({ body: open.body, revision: open.revision }, false);
+    void follow({ body: found.body, revision: found.revision }, found.answer, false);
   });
 
   useEffect(() => {
@@ -47,13 +50,12 @@ function useSend(
 
   return useCallback(
     async (revision: number, resolving: boolean): Promise<void> => {
-      if (runningSave(database, itemId) !== null) return;
+      if (openSave(database, itemId)?.running === true) return;
 
       const sent = { body: draft, revision };
 
       dispatch({ kind: "send" });
-      sendNote(database, itemId, sent);
-      await follow(sent, resolving);
+      await follow(sent, sendNote(database, itemId, sent), resolving);
     },
     [itemId, draft, dispatch, follow, database],
   );
@@ -108,25 +110,32 @@ function useAdoptRead(read: Readonly<NoteView>, dispatch: Dispatch<NoteAction>):
 
 function useNoteState(itemId: number, read: Readonly<NoteView>) {
   const database = useLoadedDatabase();
-  const [recovery] = useState(() => recoverDraft(database, itemId));
+  const [{ recovery, found }] = useState(() => ({
+    recovery: recoverDraft(database, itemId),
+    found: openSave(database, itemId),
+  }));
   const [state, dispatch] = useReducer(noteReducer, read, (note) =>
-    noteStart(note, recovery.draft, openSave(database, itemId)),
+    noteStart(note, recovery.draft, found),
   );
-  const { unanswered } = state;
+  const { unanswered, attempt } = state;
 
   useAdoptRead(read, dispatch);
 
-  useEffect(() => {
-    if (unanswered === null) forgetUnanswered(database, itemId);
-  }, [database, itemId, unanswered]);
+  const forget = useEffectEvent(() => {
+    if (attempt !== "saving") forgetUnanswered(database, itemId);
+  });
 
-  return { recovery, state, dispatch };
+  useEffect(() => {
+    if (unanswered === null) forget();
+  }, [unanswered]);
+
+  return { recovery, found, state, dispatch };
 }
 
 export function useNote(itemId: number, read: Readonly<NoteView>, hooks: Readonly<NoteHooks>) {
   const { field } = hooks;
-  const { recovery, state, dispatch } = useNoteState(itemId, read);
-  const send = useSend(itemId, state.draft, dispatch, hooks);
+  const { recovery, found, state, dispatch } = useNoteState(itemId, read);
+  const send = useSend(itemId, { draft: state.draft, found }, dispatch, hooks);
   const shown = view(state);
   const { newer } = state;
   const revision = sendRevision(state);

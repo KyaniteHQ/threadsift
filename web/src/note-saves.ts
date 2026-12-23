@@ -1,37 +1,27 @@
+import { noteKey } from "./database-storage.ts";
 import { putNote } from "./keeping-api.ts";
 import type { NoteSaveResult } from "./keeping-api.ts";
 import { keepDraft, recoverDraft } from "./note-draft.ts";
 import type { NoteDraft } from "./note-draft.ts";
 import type { OpenSave } from "./note-state.ts";
-
-type NoteAnswer = Promise<NoteSaveResult | null>;
-
-interface Kept {
-  readonly sent: Readonly<NoteDraft>;
-  readonly answer: NoteAnswer | null;
-}
-
-const saves = new Map<string, Kept>();
-
-function keyOf(database: string, itemId: number): string {
-  return `${database}.${String(itemId)}`;
-}
+import { keptSaves } from "./save-memory.ts";
+import type { NoteAnswer } from "./save-memory.ts";
 
 async function settled(
   database: string,
   itemId: number,
   sent: Readonly<NoteDraft>,
 ): Promise<NoteSaveResult | null> {
-  const key = keyOf(database, itemId);
-  const lost = saves.get(key)?.sent;
+  const key = noteKey(database, itemId);
+  const lost = keptSaves.get(key)?.sent;
   const answer = await putNote(itemId, sent, database).catch(() => null);
 
-  if (saves.get(key)?.sent !== sent) return answer;
+  if (keptSaves.get(key)?.sent !== sent) return answer;
 
-  if (answer === null) saves.set(key, { sent, answer: null });
+  if (answer === null) keptSaves.set(key, { sent, answer: null });
   else if (answer.kind === "restoring" && lost !== undefined) {
-    saves.set(key, { sent: lost, answer: null });
-  } else saves.delete(key);
+    keptSaves.set(key, { sent: lost, answer: null });
+  } else keptSaves.delete(key);
 
   if (answer?.kind === "saved" && recoverDraft(database, itemId).draft?.body === sent.body) {
     keepDraft(database, itemId, null, null);
@@ -40,26 +30,26 @@ async function settled(
   return answer;
 }
 
-export function sendNote(database: string, itemId: number, sent: Readonly<NoteDraft>): void {
+export function sendNote(database: string, itemId: number, sent: Readonly<NoteDraft>): NoteAnswer {
   const answer = settled(database, itemId, sent);
 
-  saves.set(keyOf(database, itemId), { sent, answer });
+  keptSaves.set(noteKey(database, itemId), { sent, answer });
+
+  return answer;
 }
 
-export function forgetSaves(): void {
-  saves.clear();
+interface FollowedSave extends OpenSave {
+  readonly answer: NoteAnswer | null;
 }
 
-export function runningSave(database: string, itemId: number): NoteAnswer | null {
-  return saves.get(keyOf(database, itemId))?.answer ?? null;
-}
+export function openSave(database: string, itemId: number): FollowedSave | null {
+  const kept = keptSaves.get(noteKey(database, itemId));
 
-export function openSave(database: string, itemId: number): OpenSave | null {
-  const kept = saves.get(keyOf(database, itemId));
-
-  return kept === undefined ? null : { ...kept.sent, running: kept.answer !== null };
+  return kept === undefined
+    ? null
+    : { ...kept.sent, running: kept.answer !== null, answer: kept.answer };
 }
 
 export function forgetUnanswered(database: string, itemId: number): void {
-  if (runningSave(database, itemId) === null) saves.delete(keyOf(database, itemId));
+  if (openSave(database, itemId)?.running === false) keptSaves.delete(noteKey(database, itemId));
 }

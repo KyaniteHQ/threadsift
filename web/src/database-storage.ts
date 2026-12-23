@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { heldDraft, heldDraftKeys, holdDraft, releaseDraft } from "./draft-memory.ts";
 import type { OldCopy } from "./draft-memory.ts";
+import { keptSaves } from "./save-memory.ts";
 import { changeStorage, readStorage } from "./storage-change.ts";
 
 const NOTE_DRAFTS = "threadsift.note-draft.";
@@ -59,8 +60,16 @@ function dropText(key: string): void {
   holdDraft(key, { text: null, old: WHATEVER });
 }
 
+function dropSavesWhere(drops: (key: string) => boolean): void {
+  for (const key of keptSaves.keys()) {
+    if (drops(key)) keptSaves.delete(key);
+  }
+}
+
 function removeEntriesWhere(removes: (key: string) => boolean): void {
   const keys = new Set([...storedKeys(local), ...storedKeys(tab), ...heldDraftKeys()]);
+
+  dropSavesWhere(removes);
 
   for (const key of keys) {
     if (!removes(key)) continue;
@@ -119,10 +128,12 @@ function entering({ database, arrivedAt }: Readonly<Observation>): void {
   };
 
   if (markEntered(database, arrivedAt)) removeEntriesWhere(ofAnotherLibrary);
-  else releaseTextsWhere(ofAnotherLibrary);
+  else forgetHeldWhere(ofAnotherLibrary);
 }
 
-function releaseTextsWhere(releases: (key: string) => boolean): void {
+function forgetHeldWhere(releases: (key: string) => boolean): void {
+  dropSavesWhere(releases);
+
   for (const key of heldDraftKeys()) {
     if (releases(key)) dropText(key);
   }
@@ -161,7 +172,7 @@ export function forgetLibraryEntries(signedOut: () => boolean): Promise<void> {
   });
 }
 
-export function forgetTabDraftsOfOtherLibraries(): void {
+export function forgetTabNotesOfOtherLibraries(): void {
   const entered = enteredBefore();
 
   if (entered === null) return;
@@ -176,11 +187,15 @@ export function forgetTabDraftsOfOtherLibraries(): void {
     if (ofAnotherLibrary(key)) unstore(tab, key);
   }
 
-  releaseTextsWhere(ofAnotherLibrary);
+  forgetHeldWhere(ofAnotherLibrary);
 }
 
 function keyOf(prefix: StoragePrefix, database: string, id: number): string {
   return `${prefix}${database}.${String(id)}`;
+}
+
+export function noteKey(database: string, id: number): string {
+  return keyOf(NOTE_DRAFTS, database, id);
 }
 
 function isEntered(database: string): boolean {
@@ -221,7 +236,7 @@ interface DraftCopies {
 }
 
 export function readDrafts(database: string, id: number): DraftCopies {
-  const key = keyOf(NOTE_DRAFTS, database, id);
+  const key = noteKey(database, id);
   const inMemory = heldDraft(key);
 
   if (inMemory !== null) {
@@ -258,7 +273,7 @@ export function changeDraft(
   text: string | null,
   replaces: OldCopy | null,
 ): DraftPlace {
-  const key = keyOf(NOTE_DRAFTS, database, id);
+  const key = noteKey(database, id);
 
   if (isLeft(database)) return "dropped";
 

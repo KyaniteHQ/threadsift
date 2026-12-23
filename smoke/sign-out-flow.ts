@@ -3,11 +3,13 @@ import type { Page } from "@playwright/test";
 
 import { NOTE_TITLE } from "../src/core/contract/reader-text.ts";
 import { SETTINGS } from "../web/src/access-text.ts";
-import { libraryHeading, signIn, submitOwnerKey } from "./access-flow.ts";
+import { NOTE_FAILED } from "../web/src/reader-text.ts";
+import { libraryHeading, signIn, signOutAndIn, submitOwnerKey } from "./access-flow.ts";
 import { backControl, rowOf } from "./address-items.ts";
 import type { AddressItems } from "./address-items.ts";
 import { heldAnswer } from "./held-reads.ts";
-import { afterTwoFrames } from "./reader-side-items.ts";
+import { openedFromItsRow, saveButton } from "./note-saves-flow.ts";
+import { afterTwoFrames, noteField } from "./reader-side-items.ts";
 import { menuEntry, openOwnerMenu } from "./screen-checks.ts";
 
 const SIGN_IN_TITLE = "Sign in to Threadsift";
@@ -17,6 +19,8 @@ const LIBRARY_LOCK = "threadsift.database";
 const DRAFTS = "threadsift.note-draft.";
 
 const DRAFT = "A draft typed after the new sign-in";
+
+const UNANSWERED = "A Note whose save was never answered";
 
 const drafts = (page: Page): Promise<ReadonlyArray<string>> =>
   page.evaluate(
@@ -85,4 +89,29 @@ export async function cleanupHeldPastASignIn(page: Page, key: string): Promise<v
   await other.close();
   await expect(libraryHeading(page)).toBeVisible();
   expect(await drafts(page)).toEqual([expect.stringContaining(DRAFT)]);
+}
+
+export async function unansweredSaveAfterASignOutElsewhere(
+  page: Page,
+  { first }: AddressItems,
+  key: string,
+): Promise<void> {
+  const writes = `**/api/items/${String(first)}/note`;
+  const other = await page.context().newPage();
+
+  await openedFromItsRow(page, first);
+  await page.route(writes, (route) => route.abort());
+  await noteField(page).fill(UNANSWERED);
+  await saveButton(page).click();
+  await expect(page.getByText(NOTE_FAILED, { exact: true })).toBeVisible();
+  await page.unroute(writes);
+  await backControl(page).click();
+  await expect.poll(() => drafts(page)).toEqual([expect.stringContaining(UNANSWERED)]);
+  await other.goto("/");
+  await signOutAndIn(other, key);
+  await other.close();
+  expect(await drafts(page)).toEqual([]);
+  await openedFromItsRow(page, first);
+  await expect(noteField(page)).toHaveValue("");
+  await expect(saveButton(page)).toHaveCount(0);
 }

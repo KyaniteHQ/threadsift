@@ -7,7 +7,11 @@ import { settingPath } from "../web/src/address.ts";
 import { AI_TEXT } from "../web/src/ai-text.ts";
 import type { AddressItems } from "./address-items.ts";
 import { shownText, expectSetting, goToSetting } from "./screen-checks.ts";
-import { cleanupHeldPastASignIn, signOutAnsweredAfterASignIn } from "./sign-out-flow.ts";
+import {
+  cleanupHeldPastASignIn,
+  signOutAnsweredAfterASignIn,
+  unansweredSaveAfterASignOutElsewhere,
+} from "./sign-out-flow.ts";
 import { answersBeforeTheDrawing } from "./undrawn-flow.ts";
 
 const aiSettings = (url: URL) => url.pathname === "/api/settings/ai";
@@ -68,6 +72,8 @@ export async function lateWork(page: Page, items: AddressItems, key: string): Pr
     signOutAnsweredAfterASignIn(page, items, key));
   await test.step("the cleanup of a sign-out that waits for the library lock past a new sign-in removes no Note draft", () =>
     cleanupHeldPastASignIn(page, key));
+  await test.step("a Note save that was never answered does not come back after a sign-out in another tab", () =>
+    unansweredSaveAfterASignOutElsewhere(page, items, key));
   await test.step("OpenRouter that answers after the owner went to another setting says so there and does not leave the app", () =>
     openRouterAnsweredInAnotherSetting(page));
   await answersBeforeTheDrawing(page);
