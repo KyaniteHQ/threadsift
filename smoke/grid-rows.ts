@@ -3,7 +3,6 @@ import { writeFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import type { Page, Request } from "@playwright/test";
 
-import type { Settings } from "../design/system/settings-table.ts";
 import { STORAGE_KEY } from "../design/system/settings.ts";
 import { FILE_ROUTE } from "../src/core/contract/file-keys.ts";
 import { sequence } from "../tools/readme-images/sequence.ts";
@@ -24,7 +23,7 @@ import {
   expectPictureRequests,
   storedPng,
 } from "./grid-pictures.ts";
-import { measureRowEdges, VIEWPORTS } from "./grid-row-edges.ts";
+import { measureRowEdges, STYLES, VIEWPORTS } from "./grid-row-edges.ts";
 import { itemStatus, runOnDatabase, savedItem } from "./saved-item.ts";
 
 const LONG_TITLE =
@@ -36,7 +35,11 @@ const RECORDING_NOTES = Array.from(
     "Move the microphone away from the back wall and listen to a short recording before the next take.",
 ).join("\n\n");
 
-type CardSettings = Pick<Settings, "layout" | "style" | "images" | "density">;
+type CardSettings = Readonly<{
+  layout: "list" | "grid";
+  style: (typeof STYLES)[number];
+  images: "on" | "off";
+}>;
 
 export async function gridRows(page: Page): Promise<void> {
   const seeded = await seedGridCovers(page);
@@ -96,7 +99,7 @@ async function measureGrid(page: Page, seeded: Awaited<ReturnType<typeof seedGri
   await expect.poll(async () => (await itemStatus(page.request, illustrated)).image).not.toBeNull();
   await expect.poll(async () => (await itemStatus(page.request, failed)).status).toBe("failed");
   await page.setViewportSize({ width: 1680, height: 900 });
-  const measurements: Array<string> = ["style,images,density,width,columns,rows,maxBottomGapPx"];
+  const measurements: Array<string> = ["style,images,width,columns,rows,maxBottomGapPx"];
   const loads: Array<CardSettings & { pictures: Array<string> }> = [];
   const record = (request: Request) => {
     const { pathname } = new URL(request.url());
@@ -105,9 +108,9 @@ async function measureGrid(page: Page, seeded: Awaited<ReturnType<typeof seedGri
     }
   };
   const loadLayout = async (settings: CardSettings) => {
-    const { style, images, density } = settings;
+    const { style, images } = settings;
     const saved = await page.request.patch("/api/settings/look", {
-      data: { style, font: style, images, density },
+      data: { style, images },
     });
     expect(saved.status()).toBe(204);
     const pictures: Array<string> = [];
@@ -115,7 +118,7 @@ async function measureGrid(page: Page, seeded: Awaited<ReturnType<typeof seedGri
       ([key, value]) => {
         localStorage.setItem(key, value);
       },
-      [STORAGE_KEY, JSON.stringify({ ...settings, font: settings.style })] as const,
+      [STORAGE_KEY, JSON.stringify(settings)] as const,
     );
     loads.push({ ...settings, pictures });
     await page.goto("/", { waitUntil: "domcontentloaded" });
@@ -127,8 +130,7 @@ async function measureGrid(page: Page, seeded: Awaited<ReturnType<typeof seedGri
   page.on("request", record);
   try {
     await sequence(["off", "on"] as const, async (images) => {
-      const load = () =>
-        loadLayout({ layout: "list", style: "library", density: "compact", images });
+      const load = () => loadLayout({ layout: "list", style: "marker", images });
       const pictures =
         images === "on" ? await checkLoadingPicture(page, social, load) : await load();
       if (images === "on") await checkCardPictures(page, { social, avatar, illustrated });
@@ -142,12 +144,9 @@ async function measureGrid(page: Page, seeded: Awaited<ReturnType<typeof seedGri
       await checkListedDigest(page, false, seeded);
     });
     const covers = await expectCoverContract(page, seeded);
-    await sequence(["library", "broadsheet", "workbench"] as const, async (style) => {
-      const variants = (["compact", "comfortable"] as const).flatMap((density) =>
-        (["on", "off"] as const).map((images) => ({ density, images })),
-      );
-      await sequence(variants, async ({ density, images }) => {
-        const pictures = await loadLayout({ layout: "grid", style, images, density });
+    await sequence(STYLES, async (style) => {
+      await sequence(["on", "off"] as const, async (images) => {
+        const pictures = await loadLayout({ layout: "grid", style, images });
         await expect(page.locator(".app").first()).toHaveAttribute("data-style", style);
         const long = page.locator(".it-title").filter({ hasText: LONG_TITLE });
         await expect(long).toBeVisible();
@@ -162,7 +161,7 @@ async function measureGrid(page: Page, seeded: Awaited<ReturnType<typeof seedGri
             .locator(`article[data-key="${String(failed)}"]`)
             .getByRole("button", { name: /Try again/u }),
         ).toBeVisible();
-        if (images === "on" && style === "library") {
+        if (images === "on" && style === "marker") {
           await checkGridCovers(page, failed, covers);
           await checkCardPictures(page, { social, avatar, illustrated });
         }
@@ -177,8 +176,8 @@ async function measureGrid(page: Page, seeded: Awaited<ReturnType<typeof seedGri
                 .locator(".items")
                 .evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(" ").length),
             )
-            .toBe(viewport[density]);
-          if (width === 360 && style === "library" && images === "off") {
+            .toBe(viewport.columns);
+          if (width === 360 && style === "marker" && images === "off") {
             await checkBylines(page, bylines);
           }
           await checkListedHeadings(page, seeded);
@@ -187,21 +186,18 @@ async function measureGrid(page: Page, seeded: Awaited<ReturnType<typeof seedGri
             illustrated,
             short,
             failed,
-            columns: viewport[density],
-            gutter: density === "compact" ? 0 : 8,
+            columns: viewport.columns,
             pictures: images === "on",
             title: LONG_TITLE,
           });
-          measurements.push([style, images, density, width, columns, rows, gap].join(","));
+          measurements.push([style, images, width, columns, rows, gap].join(","));
         });
         await expectPictureRequests(page, pictures, images, illustrated);
       });
     });
     await page.setViewportSize({ width: 360, height: 900 });
-    await sequence(["compact", "comfortable"] as const, async (density) => {
-      await loadLayout({ layout: "list", style: "library", density, images: "off" });
-      await checkBylines(page, bylines);
-    });
+    await loadLayout({ layout: "list", style: "marker", images: "off" });
+    await checkBylines(page, bylines);
   } finally {
     page.off("request", record);
   }
@@ -210,6 +206,6 @@ async function measureGrid(page: Page, seeded: Awaited<ReturnType<typeof seedGri
     loads.map((load) => JSON.stringify(load)).join("\n"),
   );
   await writeFile(test.info().outputPath("grid-row-measurements.csv"), measurements.join("\n"));
-  await loadLayout({ layout: "list", style: "library", density: "compact", images: "off" });
+  await loadLayout({ layout: "list", style: "marker", images: "off" });
   await removeGridHighlights(page, thread);
 }

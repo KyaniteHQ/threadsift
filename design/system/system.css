@@ -1,2 +1,9 @@
 @import "./tokens.css" layer(components);
+@import "./styles/fallback-faces.css" layer(components);
+@import "./styles/marker.css" layer(components);
+@import "./styles/desk.css" layer(components);
+@import "./styles/ink.css" layer(components);
+@import "./styles/field.css" layer(components);
+@import "./styles/gallery.css" layer(components);
+@import "./styles/reading-room.css" layer(components);
 @import "./components.css" layer(components);

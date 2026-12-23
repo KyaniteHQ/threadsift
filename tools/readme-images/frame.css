@@ -25,7 +25,7 @@ body {
 .glow.a {
   background: radial-gradient(
     70% 90% at 0% 0%,
-    color-mix(in oklab, var(--acc) 42%, transparent),
+    color-mix(in oklab, var(--topic-4) 42%, transparent),
     transparent 70%
   );
 }
@@ -33,7 +33,7 @@ body {
 .glow.b {
   background: radial-gradient(
     70% 90% at 100% 100%,
-    color-mix(in oklab, var(--acc) 38%, transparent),
+    color-mix(in oklab, var(--topic-1) 38%, transparent),
     transparent 70%
   );
 }

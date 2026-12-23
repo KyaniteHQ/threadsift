@@ -2,20 +2,23 @@ import assert from "node:assert/strict";
 
 import type { Page } from "@playwright/test";
 
+import { LOOK_SETTINGS } from "../src/core/contract/look-contract.ts";
 import { expectTwoLines } from "./grid-covers.ts";
 
+export const STYLES = LOOK_SETTINGS.style.options;
+
 export const VIEWPORTS = [
-  { width: 360, bands: "phone narrow medium", compact: 1, comfortable: 1 },
-  { width: 479, bands: "phone narrow medium", compact: 1, comfortable: 1 },
-  { width: 480, bands: "narrow medium", compact: 2, comfortable: 2 },
-  { width: 600, bands: "narrow medium", compact: 2, comfortable: 2 },
-  { width: 759, bands: "narrow medium", compact: 2, comfortable: 2 },
-  { width: 760, bands: "medium", compact: 3, comfortable: 2 },
-  { width: 1079, bands: "medium", compact: 3, comfortable: 2 },
-  { width: 1080, bands: "", compact: 3, comfortable: 2 },
-  { width: 1439, bands: "", compact: 3, comfortable: 2 },
-  { width: 1440, bands: "", compact: 4, comfortable: 3 },
-  { width: 1680, bands: "", compact: 4, comfortable: 3 },
+  { width: 360, bands: "phone narrow medium", columns: 1 },
+  { width: 479, bands: "phone narrow medium", columns: 1 },
+  { width: 480, bands: "narrow medium", columns: 2 },
+  { width: 600, bands: "narrow medium", columns: 2 },
+  { width: 759, bands: "narrow medium", columns: 2 },
+  { width: 760, bands: "medium", columns: 3 },
+  { width: 1079, bands: "medium", columns: 3 },
+  { width: 1080, bands: "", columns: 3 },
+  { width: 1439, bands: "", columns: 3 },
+  { width: 1440, bands: "", columns: 4 },
+  { width: 1680, bands: "", columns: 4 },
 ];
 
 export async function measureRowEdges(
@@ -25,7 +28,6 @@ export async function measureRowEdges(
     short: number;
     failed: number;
     columns: number;
-    gutter: number;
     pictures: boolean;
     title: string;
   }>,
@@ -91,14 +93,8 @@ export async function measureRowEdges(
       ],
     };
   });
-  const shared = fixture.gutter === 0;
-  assert.deepEqual(
-    borders,
-    shared ? [hairline, "0px", "0px", hairline] : ["0px", "0px", "0px", "0px"],
-  );
-  const cardBorders = shared
-    ? ["0px", hairline, hairline, "0px"]
-    : [hairline, hairline, hairline, hairline];
+  assert.deepEqual(borders, [hairline, "0px", "0px", hairline]);
+  const cardBorders = ["0px", hairline, hairline, "0px"];
   for (const card of cards) {
     assert.deepEqual(card.borders, cardBorders);
     if (fixture.pictures) assert.ok(card.pictureHeight > 0);
@@ -112,11 +108,11 @@ export async function measureRowEdges(
   const gaps: Array<number> = [];
   for (const row of rows.values()) {
     const rowBottom = Math.max(...row.map((card) => card.cellBottom));
-    if (previousBottom !== undefined) assert.equal(row[0]?.top, previousBottom + fixture.gutter);
+    if (previousBottom !== undefined) assert.equal(row[0]?.top, previousBottom);
     previousBottom = rowBottom;
     for (const [index, card] of row.entries()) {
       const previous = row[index - 1];
-      if (previous) assert.equal(card.left - previous.right, fixture.gutter);
+      if (previous) assert.equal(card.left, previous.right);
     }
     const pictureBottom = Math.max(...row.map((card) => card.pictureBottom));
     const statusHeight = Math.max(...row.map((card) => card.statusHeight));

@@ -43,7 +43,7 @@ Karakeep, the closest open-source tool, has no comment-thread model, so it would
 
 ## Brand Commitments
 
-- The name is Threadsift. The masthead wordmark reads Threadsift; the Style named Library keeps its name.
+- The name is Threadsift. The masthead wordmark reads Threadsift in every Style.
 - Every text a user reads in the product follows the Interface voice below, as [Changing code](docs/agents/changing-code.md#interface-text) describes.
 
 ### Interface voice
@@ -71,7 +71,7 @@ These rules hold for every text a person reads in the web app, the browser exten
 7. **Threadsift speaks of itself in the third person, and uses "you" only for instructions or to clarify ownership.** Write "Threadsift" only when naming the actor adds clarity, and never write "we" or "I". The Threadsift bot is the one exception: it speaks in chat as itself, so it may say "I" there. Use "you" or "your" when giving an instruction or distinguishing the person's own input or account (such as an owner key or an unsaved note), never as filler on ordinary labels.
    - Bad: "We couldn’t reach your website."
    - Good: "Couldn’t reach the website."
-8. **Use ordinary sentence case, and punctuation that marks the kind of text.** Capitalize only the first word, proper nouns (such as Threadsift, Reddit, X, GitHub, Grok Bot and named styles, themes or accents like Library or Sepia) and exact UI labels when pointing to a screen or control (such as Settings, Card images or Try again). A full sentence ends with a period, or a question mark when asking; a label, button, heading, title, count or short status fragment does not. Use ’ for an apostrophe, … after an action that is still running, and · only between the parts of one inline metadata line.
+8. **Use ordinary sentence case, and punctuation that marks the kind of text.** Capitalize only the first word, proper nouns (such as Threadsift, Reddit, X, GitHub, Grok Bot and named styles or themes like Marker or Sepia) and exact UI labels when pointing to a screen or control (such as Settings, Card images or Try again). A full sentence ends with a period, or a question mark when asking; a label, button, heading, title, count or short status fragment does not. Use ’ for an apostrophe, … after an action that is still running, and · only between the parts of one inline metadata line.
    - Bad: "Load More Items."
    - Good: "Load more items", "Saving…"
 9. **Use plain words that work in every layout, theme and device.** Avoid developer jargon (such as "payload", "endpoint" or "JSON") unless the person must enter or match a technical value. Never refer to colour, screen position or input device ("green", "on the left", "above", "click", "tap"); name the control or section instead.
@@ -83,13 +83,13 @@ These rules hold for every text a person reads in the web app, the browser exten
 
 ## Brand Brief
 
-The chosen direction is Quarto, a technical monograph: one grotesque family, a ruled matrix of hairlines, and a green ink. [The design system](DESIGN.md#brand-brief) owns the brand's visual rules.
+Six Styles draw the same library, and Marker is the default. [The design system](DESIGN.md#brand-brief) owns the brand's visual rules.
 
 - **The idea.** Every Item says what the Reader shows of what was saved. As Items arrive, the agent adds them to Topic pages and updates the Index.
 - **The signature element.** The Kept strip: the monospaced text that opens every List row and Grid card. In the Reader it sits under the title, at the start of the line with the author and the date. It wraps between its parts when the space is narrow. It names where the Item came from and counts its comments in the list row's words. Before a Digest covers the thread it reads like `r/selfhosted · 184 comments · 31 shown`, the comments the Reader shows out of the thread's comments (the number its Source reports, or the number saved when that is larger), and draws no share of Kept comments. Once a Digest covers the thread it reads like `r/selfhosted · 184 comments · 9 kept`. The Comments heading uses the same count. The Comments button and Contents count visible comments, including those shown only because they hold a Highlight. A saved Reddit comment reads like `r/typesetters · Saved comment`. A Link-only Item shows only what the Instance stores for it, its Source and, when stored, its community, and no count. An Item without comments shows a fact the Instance already stores in that place, such as a repository's language or an article's domain. An engagement count never leads it. The covers belong to the signature too: what a Grid card and a List row draw for an Item with no picture to show is in [the design system's Covers](DESIGN.md#covers).
-- **What stays fixed.** A screenshot in any Style, Theme, Accent or Font is still Threadsift. The design system's Brand Brief, What no Style may change, holds the one list.
-- **A Style is a material.** It changes only the token values the design system's Brand Brief lists: never where things are or what a component is made of. Choosing a Style writes its Font and Accent into the settings, and the owner can change either afterwards. No control is disabled.
-- **Three Styles.** Library is the brand's default and is built from Quarto. Beside it sit Broadsheet, a print Style, and Workbench, a technical Style. Broadsheet has sharp corners, hairline rules, no shadows and a serif reading face. Workbench has a mono-forward face for a library of repositories and code. Dark is a Theme, so no Style is the dark one.
+- **What stays fixed.** A screenshot in any Style or Theme is still Threadsift. The design system's Brand Brief, What no Style may change, holds the one list.
+- **A Style is a material.** It changes type, colours, corners, lines and shadows, and never where things are or what a component is made of. The owner chooses a Style as a whole: no setting changes its faces or its accent.
+- **Six Styles.** Marker, Desk, Ink, Field, Gallery and Reading room. Each has its own Light, Dark and Sepia, so no Style is the dark one.
 - **The voice.** Plain, exact and quiet, like a catalogue note: a text names a count, a state or the next action in the glossary's words, and never cheers, hurries or claims. Brand Commitments, Interface voice, holds the rules written from this line.
 
 ## Evidence on Hand

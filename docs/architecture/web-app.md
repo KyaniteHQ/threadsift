@@ -36,13 +36,24 @@ Vite 8 targets Chrome and Edge 111 by default. Lightning CSS would lower `:dir(r
 
 ### Storage and the root
 
-The theme script is a hashed file that a Vite plugin links into the built page, not an inline script. The Content-Security-Policy then needs no hash and no `'unsafe-inline'` for scripts. The cost is one request before the first paint, which the immutable cache answers on every later load.
+The theme script is a hashed file that a Vite plugin links into the built page, not an inline script. The Content-Security-Policy then needs no hash and no `'unsafe-inline'` for scripts. The cost is one request before the first paint, which the immutable cache answers on every later load. The script reads the browser's copy of the look in its own `try`, so a browser that refuses `localStorage`, or holds a broken copy, still gets every attribute.
 
-The browser frame colours are copies of the Library Style's `--bg`, because a meta tag and the manifest cannot read a custom property. The two `theme-color` tags hold the Light and Dark value as hex, and the manifest's `theme_color` and `background_color` hold the Light one. A change to the Library neutrals (`--nh`, `--nc`) or to the Light or Dark `--bg` must update these four values. No check compares them.
+The browser frame colours are copies of Marker's `--bg`, because a meta tag and the manifest cannot read a custom property. The two `theme-color` tags hold the Light and Dark value as hex, and the manifest's `theme_color` and `background_color` hold the Light one. A change to Marker's Light or Dark `--bg` must update these four values. No check compares them.
 
 ### The shared Look
 
-`POST /api/settings/look/initialize` writes only the Look keys that the Instance has no row for, from the look the browser already shows, and never replaces a stored key. A new Instance has no Look rows. Without the route, its first load would show the defaults and then flip to the look the browser had kept.
+`POST /api/settings/look/initialize` writes only the Look keys that the Instance has no row for, from the look the browser already shows, and never replaces a stored key. A new Instance has no Look rows. Without the route, its first load would show the defaults and then flip to the look the browser had kept. The browser sends one request for each setting, because the Instance refuses a request that holds one unknown value, and an Instance of another release may not know a Style.
+
+A choice waits in the browser until the Instance has it:
+
+- Each choice is its own `localStorage` entry, named by its setting and its time, and each is sent alone. A Style that an older Instance refuses therefore waits by itself, and the Theme chosen beside it is saved.
+- One tab sends at a time, under a Web Lock, and it sends only the newest choice of each setting. The tab asks for the lock when the owner chooses, so an older choice of one tab cannot land after a newer choice of another. A browser without Web Locks keeps this order inside each tab only.
+- An entry goes only after the Instance took it or a later choice replaced it. A lost answer, a refusal and a closed tab leave it for the next load.
+- A choice that the browser cannot store is sent once. When the Instance does not take it, the row says that it was not saved, because nothing is left to send it later.
+- What another tab or the owner changed while the first read was on its way wins over that read.
+- An entry of a release before the six Styles is deleted unsent. It holds every setting that waited, in one value, and the Instance would refuse it for its Font or its Accent.
+- A tab of such a release writes its own Style and Font into the shared copy of the look. This release keeps the Style on show when the copy holds one that it does not know.
+- The rows of removed settings, and a stored Style that this release does not know, stay in the `instance_look` table. An earlier release then reads its own values again after a rollback.
 
 ### Masthead panels
 
@@ -50,55 +61,22 @@ The browser frame colours are copies of the Library Style's `--bg`, because a me
 - A press outside closes a panel and leaves focus where the press put it. Returning focus to the button would take it from the field the owner pressed. Under `--bp-narrow` the panel or menu covers the page, so a press outside returns focus to the button.
 - A link from Settings to one of its own sections does not mount the page again, so the hash target does not run, and a Settings entry of the Instance menu reveals its section itself. It does so once the menu has closed, because the section's heading takes focus only when nothing else holds it.
 - A page does not move focus to its heading while a panel is open, because the move would close the popover through its `focusout` watcher.
-- The Look panel opened from the masthead is placed from the masthead's end, not anchored to its button, because a Font or a Style changes the width of the Instance button and so moves the Look button. Until the popover closes it can sit off its button. Measured moves on 2026-12-08: up to 14px in 560 Font picks at 760 to 1100px with a 16px root font. With a larger root font a Font can switch the masthead between its links and its Menu button, and the button then ends 76px (20px root, 772px wide), 88px (24px, 865px) or 100px (28px, 960px) from the popover's end. A Reader bar popover moves sideways by up to 29px in a List 1080 or 1100px wide at a root font of 24px or more. These moves come from the anchor, not from the window clamp: of 1296 Font picks at 12 to 32px roots and 760 to 1100px, 31 moved a popover both with and without the clamp.
+- The Look panel opened from the masthead is placed from the masthead's end, not anchored to its button, because a Style changes the width of the Instance button and so moves the Look button. Until the popover closes it can sit off its button. In Chromium on 2026-12-23 the masthead showed its page links down to 770px in Gallery and down to 850px in Ink, so between those widths a change of Style can also switch the masthead between its links and its Menu button.
 - `keepInWindow` and `awaitRoom` observe the bar around the containing block, not the containing block. The containing block's width changes while the masthead switches to its Menu button, and observing it raised a `ResizeObserver` loop error under browser zoom. On 2026-12-08 at a 16px root, in windows 220 to 900px tall, every control of the four panels could be reached by scroll, in normal and forced colours.
-
-The Font select sits under the Style tiles and the sample, so their height must not follow the settings. The sample is at least `--sample-h` (12rem) tall. The 12rem room is sized for a 16px root font. On 2026-12-08, in windows 320, 360, 430, 600, 759, 800 and 1680px wide, over every Style, Font, Text size, Text width and Density, the console script below measured the sample's own content at 136 to 192px in Chromium and WebKit, so the Font select does not move. In Firefox the tallest setting passes the room by 0.08px at 320 and 360px. A shorter sample leaves up to 56px empty under its text.
-
-At other root fonts some settings outgrow the room, and the select moves with them. On 2026-12-08 Chromium measured these largest moves over the same settings:
-
-| Root font | Window width | The select moves by up to | Without the room |
-| --- | --- | --- | --- |
-| 12px | 320px | 15px | 24px |
-| 12px | 360 to 759px | 0px | 6px |
-| 12px | 800 and 1680px | 15px | 24px |
-| 20px | 320px | 59px | 127px |
-| 20px | 360px | 29px | 115px |
-| 20px | 430 to 1680px | 0px | 46 to 76px |
-
-More room would cost space at the default: 20px needs about 15rem, which leaves about 100px empty under a short sample at 16px.
-
-To measure the content's range again, open the Look panel, pick each Font once so that its faces load, and run this in the browser console. Reload afterwards.
-
-```js
-const app = document.querySelector(".app");
-const sample = document.querySelector(".st-sample");
-const heights = [];
-sample.style.minBlockSize = "auto";
-for (const style of ["library", "broadsheet", "workbench"])
-  for (const font of ["library", "broadsheet", "workbench", "atkinson"])
-    for (const size of ["small", "medium", "large"])
-      for (const width of ["narrow", "medium", "wide"])
-        for (const density of ["compact", "comfortable"]) {
-          Object.assign(app.dataset, { style, font, size, width, density });
-          sample.dataset.font = font;
-          heights.push(sample.getBoundingClientRect().height);
-        }
-[Math.min(...heights), Math.max(...heights)];
-```
 
 ### Fonts
 
 - The design tokens import no font host. Every face comes from a Fontsource package in the build, so a self-hosted Instance makes no third-party request.
-- The two Atkinson families use `font-display: optional`, so a late face cannot rewrap text the owner has started reading. The cost is that on a slow first load with an empty font cache, the optional faces can miss the paint, and the Reader keeps the system fallback until the next page load. On 2026-12-04 in Chromium, a one-second delay left the Reader title in DejaVu Sans after the files arrived, and a reload drew Atkinson Hyperlegible Next.
-- The masthead reserves a minimum width of 115.75 / 24 em for the wordmark. On 2026-12-05 in Chromium with Liberation Sans Bold, the fallback and Schibsted Grotesk both measured 114.14px in List at 24px, and 142.63px and 142.67px in Grid at 30px. The wordmark uses `text-rendering: geometricPrecision`, because with the browser default the fallback and brand widths differ by 1px at each size.
-- `Mono Fallback` keeps text set in Commit Mono at its width when the face arrives. In Chromium 156 on Linux, with DejaVu Sans Mono and the Commit Mono files blocked, the Source name in the first row's Kept strip measures 168px at 12px, the same as with the face loaded, and 173.39px without `Mono Fallback` (2026-12-02).
-- Vite rewrites a `<link href>` in the page source to the hashed asset address only when the link names the file by a relative path into `node_modules` (Vite docs, Features, HTML). The dev server does not rewrite it, so in development the wordmark's preload fetches the page and the browser reports an unused preload.
-- The imports keep every subset of each package, so saved text in other scripts renders in the chosen face.
+- Every face uses `font-display: swap`, so a first visit with an empty font cache draws the fallback face and then the Style's own face. With `optional`, that visit would keep the fallback until the next page load, and Marker is what a first visit shows.
+- No face is preloaded. Which faces a page needs follows the Style, and the page source cannot know the Style.
+- The imports keep every subset of each package, so saved text in another script renders in the chosen face where the face has that script. Besley, Cutive, Belleza, Libre Caslon Condensed and Libre Caslon Text have Latin and Latin Extended only, so other scripts render in a system font wherever a Style uses one of them. A browser downloads a subset only when a page draws a character from it.
+- Each face of the [six Styles](../../DESIGN.md#styles) has a fallback face with its average width and line height, cut from Arial or Times New Roman or from the Liberation or Tinos and Arimo face with the same metrics. On 2026-12-23 in Chromium on Linux with Liberation, two paragraphs of 644 and 198 characters came out within 2.5% of the width of the real face, at every weight that has a fallback face, and the line height differed by 1px at most. The browser picks the nearest weight, so a weight between two fallback faces can differ more. A system without any of those fonts skips the fallback face.
+- Fontsource gives the plain and the optical-size files of Literata one family name, so an app that loads both draws whichever loaded last. Field and Reading room therefore share the optical-size files. The Latin one is 110,080 bytes.
+- The build inlines no asset (`assetsInlineLimit: 0`), because Vite turns a small SVG or font into a `data:` address and the Content-Security-Policy allows images and fonts from the Instance only. The Extension's build keeps Vite's default.
 
 ## Frame and widths
 
-- The gutter spacer `.frame::after` is pure CSS, so no script measures it, and a change between classic and overlay scrollbars, or a zoom, lays the frame out at once. Switching a classic scrollbar to none and back on a loaded page moved the last masthead button by 15px and the Grid's content by 7.5px and back, and left the wordmark where it was (Chromium 156, 2026-11-29). In Compact, the Grid's first card sits 1px inside its start rule.
+- The gutter spacer `.frame::after` is pure CSS, so no script measures it, and a change between classic and overlay scrollbars, or a zoom, lays the frame out at once. Switching a classic scrollbar to none and back on a loaded page moved the last masthead button by 15px and the Grid's content by 7.5px and back, and left the wordmark where it was (Chromium 156, 2026-11-29). The Grid's first card sits 1px inside its start rule.
 - `scrollbar-gutter: stable` reserves the room of a classic scrollbar whether or not the box scrolls ([MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/scrollbar-gutter)). In Chromium 156 with scrollbars hidden (headless), it still reserves 15px while an `overflow: scroll` box measures 0, and a box with `width: 0` gets no gutter where `width: fit-content` gets 15px (2026-11-29). The spacer therefore carries the same two declarations as the scrollers.
 - Under 1080px, Grid stacks the paste box above the search row, because the search field, the Layout toggle with its words and a paste box at its width do not fit one row at 760px.
 - WCAG 1.4.13 (content on hover or focus) requires that the owner can dismiss a tooltip without moving the pointer or focus. Escape therefore hides the shown tooltip and handles that key press, so no other handler acts on it.
@@ -167,7 +145,7 @@ The Sheet is a modal `<dialog>` that holds the Reader's slot and the Previous an
 
 ### The side column
 
-- A container query cannot decide between one column and the side column, because a query's size cannot read a custom property, and `--measure-read` changes with the Font, the Text size and the Text width. `--rd-fit` is therefore registered with `@property` as a length, and a script compares the Reader's slot with its pixel value. A browser without `@property` keeps one column.
+- A container query cannot decide between one column and the side column, because a query's size cannot read a custom property, and `--measure-read` changes with the Style, the Text size and the Text width. `--rd-fit` is therefore registered with `@property` as a length, and a script compares the Reader's slot with its pixel value. A browser without `@property` keeps one column.
 - A Contents entry is a button and not a link, because a hash in the address would push a history entry without a return address ([Addresses and history](#addresses-and-history)).
 - The post text's headings are read from the DOM, because only the DOM shows what `react-markdown` drew. The HTML tag names that a heading's label drops are the elements of the content sectioning, text content, inline text semantics, image and multimedia, embedded content, demarcating edits, table content and interactive groups of the [MDN element index](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements), without the script, form and document elements, plus `svg`, `path`, `center` and `font`, which READMEs still use in headings.
 - The `n` and `c` keys focus their target before they scroll to it, because the Note grows when it takes focus, and a scroll before the growth would leave its last lines below the fold.
@@ -198,7 +176,6 @@ The Sheet is a modal `<dialog>` that holds the Reader's slot and the Previous an
 
 - `react-markdown` builds React elements and drops raw HTML by default, so the app has no `dangerouslySetInnerHTML` and no sanitizer of its own.
 - When the renderer chunk does not load, Try again reloads the page, which is what Vite documents for a failed dynamic import ([Vite, Load Error Handling](https://vite.dev/guide/build#load-error-handling)). A retried `import()` is not enough. In headless Chromium (2026-11-09) a second `import()` of a chunk whose first request failed sent no new request, and after a deploy only new HTML names the new chunk. The same holds for every lazy screen chunk. Not verified: Firefox, WebKit, browsers that ship the HTML Standard change that stopped caching HTTP error answers in the module map ([whatwg/html#6768](https://github.com/whatwg/html/issues/6768)), and a chunk that is missing after a deploy.
-- The page language is English, so the browser uses its English hyphenation points for the Reader post text even when the text is in another language. Without an English dictionary the browser leaves words whole.
 
 ### Comments
 

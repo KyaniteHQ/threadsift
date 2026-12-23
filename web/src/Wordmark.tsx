@@ -3,11 +3,7 @@ import { InternalLink } from "./InternalLink.tsx";
 import { WORDMARK_LINK_LABEL } from "./text.ts";
 
 export function Wordmark() {
-  return (
-    <>
-      Thread<span className="wordmark-rule">sift</span>
-    </>
-  );
+  return <>Threadsift</>;
 }
 
 export function MastheadBrand({ home }: Readonly<{ home: boolean }>) {

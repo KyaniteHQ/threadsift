@@ -51,12 +51,12 @@ test("while a restore holds the library, a Note save, a Paste and the Reddit arc
   await test.step(CSP_STEP, () => expectNoCspViolations(page));
 });
 
-test("Grid and List request the stored picture with Card images On and no picture with Off, and Grid Density sets the columns and gaps while card titles, footers and bottom edges align", async ({
+test("Grid and List request the stored picture with Card images On and no picture with Off, and the window width sets the Grid columns while card titles, footers and bottom edges align", async ({
   page,
 }) => {
   const expectNoCspViolations = await startScenario(page);
 
-  await test.step("List and Grid request the stored picture with Card images On and no picture with Off, and Grid Density sets the columns and gaps while card titles, footers and bottom edges align", () =>
+  await test.step("List and Grid request the stored picture with Card images On and no picture with Off, and the window width sets the Grid columns while card titles, footers and bottom edges align", () =>
     gridRows(page));
   await test.step(CSP_STEP, () => expectNoCspViolations(page));
 });

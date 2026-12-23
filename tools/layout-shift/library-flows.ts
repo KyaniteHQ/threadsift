@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { libraryHeader } from "../../smoke/library-header.ts";
 import { sequence } from "../readme-images/sequence.ts";
-import { measureLookApply } from "./look-apply.ts";
+import { measureStyleApply } from "./look-apply.ts";
 import { button, choose, fill, inTurn, select, wait } from "./presses.ts";
 import type { Press, Steps } from "./presses.ts";
 
@@ -185,32 +185,11 @@ export const changeLook =
       ["open Look settings", () => button(page.locator(opener), "Look settings").click()],
       pick("Text size", "Large"),
       pick("Text width", "Wide"),
-      pick("Hyphenation", "On"),
-      pick("Justification", "On"),
-      pick("Density", "Comfortable"),
       pick("Card images", "Off"),
       pick("Theme", "Dark"),
-      pick("Accent", "Cobalt"),
       [
-        "Font Workbench",
-        () =>
-          measureLookApply(
-            page,
-            tools,
-            "font",
-            "workbench",
-            select(panel.getByRole("combobox", { name: "Font" }), {
-              label: "Commit Mono + Schibsted Grotesk",
-            }),
-          ),
-      ],
-      wait(page, 3000),
-      [
-        "Style Broadsheet",
-        () =>
-          measureLookApply(page, tools, "style", "broadsheet", () =>
-            choose(panel, "Style", "Broadsheet"),
-          ),
+        "Style Desk",
+        () => measureStyleApply(page, tools, "desk", () => choose(panel, "Style", "Desk")),
       ],
       wait(page, 3000),
       ["Reset look", () => button(panel, "Reset look").click()],

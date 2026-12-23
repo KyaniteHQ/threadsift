@@ -5,6 +5,13 @@ interface Segment {
   readonly body: string | undefined;
 }
 
+type Declaration = readonly [name: string, value: string];
+
+export interface DeclarationRule {
+  readonly selectors: ReadonlyArray<string>;
+  readonly declarations: ReadonlyArray<Declaration>;
+}
+
 export interface Rule {
   readonly selectors: ReadonlyArray<string>;
   readonly stacks: ReadonlyArray<Stack>;
@@ -53,26 +60,34 @@ function familiesOf(value: string): Array<string> {
   return value.split(",").map((family) => family.trim().replace(/^(['"])(.*)\1$/u, "$2"));
 }
 
-function stacksOf(body: string, names: ReadonlyArray<string>): Array<Stack> {
+function declarationsIn(body: string): Array<Declaration> {
   return segments(body).flatMap(({ head, body: nested }) => {
     const colon = head.indexOf(":");
-    const name = head.slice(0, colon).trim();
 
-    return nested === undefined && colon > 0 && names.includes(name)
-      ? [[name, familiesOf(head.slice(colon + 1))] as const]
+    return nested === undefined && colon > 0
+      ? [[head.slice(0, colon).trim(), head.slice(colon + 1).trim()] as const]
       : [];
   });
 }
 
-export function rulesOf(css: string, names: ReadonlyArray<string>): Array<Rule> {
+export function declarationRulesOf(css: string): Array<DeclarationRule> {
   return segments(css).flatMap(({ head, body }) =>
     body === undefined
       ? []
       : [
           {
             selectors: head.split(",").map((selector) => selector.trim()),
-            stacks: stacksOf(body, names),
+            declarations: declarationsIn(body),
           },
         ],
   );
+}
+
+export function rulesOf(css: string, names: ReadonlyArray<string>): Array<Rule> {
+  return declarationRulesOf(css).map(({ selectors, declarations }) => ({
+    selectors,
+    stacks: declarations.flatMap(([name, value]) =>
+      names.includes(name) ? [[name, familiesOf(value)] as const] : [],
+    ),
+  }));
 }
