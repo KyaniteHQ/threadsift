@@ -5,10 +5,10 @@ import { NEXT_ITEM, OPEN_LABELS, PREVIOUS_ITEM } from "./reader-text.ts";
 import { ReaderMore } from "./ReaderMore.tsx";
 import type { Steps } from "./reading-order.ts";
 import { SourceLogo, hasLogo } from "./SourceLogo.tsx";
+import { Tooltip } from "./Tooltip.tsx";
 import type { PanelState } from "./use-panel.ts";
 import type { ReaderControls } from "./use-reader-controls.ts";
 import type { Look } from "./use-root.ts";
-import { useTooltip } from "./use-tooltip.ts";
 
 const STEP_BUTTONS = [
   { direction: "previous", name: PREVIOUS_ITEM, icon: "up" },
@@ -22,38 +22,38 @@ function StepButton({
   button: (typeof STEP_BUTTONS)[number];
   step: (direction: keyof Steps) => void;
 }>) {
-  const tip = useTooltip(name);
-
   function go(): void {
     step(direction);
   }
 
   return (
-    <button type="button" className="btn btn-plain rd-step" aria-label={name} {...tip} onClick={go}>
-      <Icon name={icon} className="ic" />
-    </button>
+    <Tooltip text={name}>
+      <button type="button" className="btn btn-plain rd-step" aria-label={name} onClick={go}>
+        <Icon name={icon} className="ic" />
+      </button>
+    </Tooltip>
   );
 }
 
 function OriginalLink({ item }: Readonly<{ item: Item }>) {
   const label = OPEN_LABELS[item.source];
-  const tip = useTooltip(label);
 
   return (
-    <a
-      className="btn btn-plain rd-act"
-      aria-label={label}
-      {...tip}
-      href={item.originalUrl}
-      target="_blank"
-      rel="noopener noreferrer"
-    >
-      {hasLogo(item.source) ? (
-        <SourceLogo source={item.source} />
-      ) : (
-        <Icon name="external" className="ic" />
-      )}
-    </a>
+    <Tooltip text={label}>
+      <a
+        className="btn btn-plain rd-act"
+        aria-label={label}
+        href={item.originalUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        {hasLogo(item.source) ? (
+          <SourceLogo source={item.source} />
+        ) : (
+          <Icon name="external" className="ic" />
+        )}
+      </a>
+    </Tooltip>
   );
 }
 

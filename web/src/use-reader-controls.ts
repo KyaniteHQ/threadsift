@@ -33,7 +33,6 @@ function listedIn(list: Readonly<ListState>, openId: number | null): boolean | n
 
 export interface ReaderState {
   readonly open: (id: number) => void;
-  readonly readerCard: number | null;
   readonly controls: ReaderControls;
 }
 
@@ -101,5 +100,5 @@ export function useReaderControls({
 
   useReturnFocus({ list, openId, reading, attend, pane, heirRef });
 
-  return { open: navigation.open, readerCard: navigation.readerCard, controls };
+  return { open: navigation.open, controls };
 }

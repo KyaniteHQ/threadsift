@@ -98,7 +98,7 @@
     object-fit: cover;
   }
 }
-[data-style="ink"] .it-pic {
+[data-style="ink"] :is(.it-pic, .rd-pic) {
   isolation: isolate;
   background: var(--pic-paper);
 
@@ -107,7 +107,7 @@
     mix-blend-mode: multiply;
   }
 }
-[data-style="ink"] .it-pic::after {
+[data-style="ink"] :is(.it-pic, .rd-pic)::after {
   content: "";
   position: absolute;
   inset: 0;

@@ -59,7 +59,6 @@ function LibraryList({
         clearLabel={clearLabelOf(answeredFilters(library.list, library.filters))}
         clearable={current}
         open={reader.open}
-        readerCard={reader.readerCard}
         more={library.more}
       />
     </main>

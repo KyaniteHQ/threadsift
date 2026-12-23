@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 
 import { itemIdOf, itemPath } from "../../src/core/contract/item-path.ts";
 import { pathOf } from "./address.ts";
@@ -9,24 +9,14 @@ import type { Route } from "./routing.ts";
 
 const NO_STEPS: Steps = { previous: null, next: null };
 
-function useReaderCard(openId: number | null) {
-  const [card, setCard] = useState(openId);
-
-  if (openId !== null && openId !== card) setCard(openId);
-
-  return [openId === null ? card : null, setCard] as const;
-}
-
 export function useNavigation(list: ListState, reading: Reading, route: Route) {
   const { openId, navigate, leave, now, step: stepTo } = route;
-  const [readerCard, pickCard] = useReaderCard(openId);
 
   const open = useCallback(
     (id: number) => {
-      pickCard(id);
       navigate(itemPath(id));
     },
-    [navigate, pickCard],
+    [navigate],
   );
 
   const step = useCallback(
@@ -41,5 +31,5 @@ export function useNavigation(list: ListState, reading: Reading, route: Route) {
 
   const { previous, next } = openId === null ? NO_STEPS : stepsOf(reading, list, openId);
 
-  return { open, close: leave, step, previous, next, readerCard };
+  return { open, close: leave, step, previous, next };
 }

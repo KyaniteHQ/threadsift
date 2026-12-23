@@ -321,7 +321,7 @@ On the Highlights page the Highlights and the Note of one Item that follow each 
 
 With Card images On, an Item of a Topic page and a group of the Highlights page show the picture that the Library shows for the Item. Its room has a fixed size, so nothing moves when it loads. An Item without a picture gets no box and no cover, because its title stands beside it. Ink prints the pictures in two colours. Gallery leaves them out of a Topic page above `--bp-narrow`, where the Items are a list of names beside its wall. The Index has no pictures.
 
-The Source of an Item is the logo of Reddit, X or GitHub, with no word beside it. An Article and Other keep the word, because they have no logo.
+The Source of an Item is the logo of Reddit, X or GitHub, with no word beside it, also on the Today page and in the Reader. An Article and Other keep the word, because they have no logo. In Ink the logo has the blue of the title beside it.
 
 The title of the Log, the Proposals page and Bot setup has more room under it than two entries have between them.
 
@@ -418,7 +418,7 @@ Where the app and this section differ, a change to the app follows the earlier s
 ### Covers
 
 - With Card images On, the List row of an Item with no stored picture, or with one that fails to load, shows a cover: a 40px tile in place of the picture.
-- A cover holds the Source mark and, once the Item has a Topic, the Topic tint. It holds no text, because the Kept strip and the title beside it already say what the Item is.
+- A cover holds the logo of the Source, or a plain mark for an Article or Other, and, once the Item has a Topic, the Topic tint. It holds no text, because the Kept strip and the title beside it already say what the Item is.
 - A repository's stars sit on the line under the title, with the author and the date.
 - Covers are hidden from assistive technology. The row's link names the Item.
 

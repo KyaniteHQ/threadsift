@@ -123,29 +123,6 @@
 .src-logo {
   fill: currentColor;
 }
-.rd-bar [data-tip] {
-  position: relative;
-}
-.rd-bar [data-tip]::after {
-  content: attr(data-tip) / "";
-  position: absolute;
-  z-index: var(--z-popover);
-  top: 100%;
-  left: 50%;
-  display: none;
-  padding: var(--s1) var(--s2);
-  transform: translateX(-50%);
-  border-radius: min(var(--r1), 4px);
-  background: var(--toast);
-  color: var(--on-toast);
-  font-size: var(--t-label);
-  font-weight: 500;
-  line-height: var(--lh-label);
-  white-space: nowrap;
-}
-.rd-bar [data-tip-on]::after {
-  display: block;
-}
 .rd-bar .pop-anchor {
   position: static;
 }

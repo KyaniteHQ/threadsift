@@ -7,7 +7,7 @@ import { PAGE_SIZE } from "../src/core/contract/paging.ts";
 import { sequence } from "../tools/readme-images/sequence.ts";
 import { LOAD_FAILED, RETRY_LABEL } from "../web/src/text.ts";
 import { FIRST, LIBRARY, addressOf, backControl, rowOf, rows } from "./address-items.ts";
-import { listReads } from "./held-reads.ts";
+import { heldGet, listReads } from "./held-reads.ts";
 import { reader } from "./reader-side-items.ts";
 import { PHONE, atViewport } from "./screen-checks.ts";
 
@@ -18,6 +18,8 @@ const TAB_PRESSES = 40;
 const MIDDLE_ROW = 30;
 
 const COVERED = ".masthead, .bg, .skip";
+
+const readerCode = (url: URL) => /\/assets\/Reader-[^/]+\.js$/u.test(url.pathname);
 
 export const readerTitle = (page: Page) => page.locator(".reader-slot .rd-title:visible");
 
@@ -78,6 +80,24 @@ async function secondPageItemReturns(page: Page, last: number): Promise<void> {
   expect(await listPlace(page), "the list after the Reader closed").toEqual(place);
 }
 
+async function backBeforeTheReaderLoads(page: Page): Promise<void> {
+  const code = heldGet();
+
+  await page.route(readerCode, code.hold);
+  await page.goto("/");
+
+  const link = rows(page).first().getByRole("link").first();
+
+  await link.click();
+  await code.reached;
+  await expect(page).not.toHaveURL(LIBRARY);
+  await page.goBack();
+  await expect(page).toHaveURL(LIBRARY);
+  await expect(link).toBeFocused();
+  code.release();
+  await page.unroute(readerCode, code.hold);
+}
+
 async function sortChangesWhileCovered(page: Page): Promise<void> {
   await page.goto("/");
 
@@ -130,6 +150,8 @@ export async function readerOverTheLibrary(
 
       await test.step(`${at}, an Item of the second page opens over the list: the list keeps its place, Tab never reaches it, and closing puts the focus on its row`, () =>
         secondPageItemReturns(page, last));
+      await test.step(`${at}, Back before the Reader has loaded leaves the focus on the row`, () =>
+        backBeforeTheReaderLoads(page));
       await test.step(`${at}, a Sort change from another tab neither scrolls the covered list nor takes the focus`, () =>
         sortChangesWhileCovered(page));
       await test.step(`${at}, an Item opens from its address while the list fails`, () =>

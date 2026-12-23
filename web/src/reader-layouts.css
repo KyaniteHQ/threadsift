@@ -198,21 +198,8 @@
   }
 }
 
-.app[data-style="ink"] .rd-pic {
-  isolation: isolate;
-  background: var(--pic-paper);
-}
 .app[data-style="ink"] .rd-pic img {
-  filter: grayscale(1) contrast(1.22) brightness(1.1);
-  mix-blend-mode: multiply;
   object-position: 50% 42%;
-}
-.app[data-style="ink"] .rd-pic::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: var(--pic-ink);
-  mix-blend-mode: screen;
 }
 .app[data-style="ink"] :is(.rel-reason, .nt-field) {
   color: var(--read-text);

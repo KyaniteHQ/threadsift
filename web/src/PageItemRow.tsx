@@ -5,7 +5,7 @@ import { itemPath } from "../../src/core/contract/item-path.ts";
 import { UNTITLED } from "../../src/core/contract/reader-text.ts";
 import { InternalLink } from "./InternalLink.tsx";
 import { SavedTime } from "./SavedTime.tsx";
-import { SOURCE_LABELS } from "./text.ts";
+import { SourceMark } from "./SourceMark.tsx";
 
 export interface PageItem {
   readonly id: number;
@@ -25,7 +25,9 @@ export const PageItemRow = memo(function PageItemRow({
     <li>
       <article className="rl-row">
         <p className="it-meta">
-          <span className="src">{SOURCE_LABELS[item.source]}</span>
+          <span className="src">
+            <SourceMark source={item.source} />
+          </span>
           <SavedTime savedAt={item.savedAt} now={now} />
         </p>
         <h3 dir="auto" className="rl-title">

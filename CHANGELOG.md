@@ -109,7 +109,7 @@
 - A List row, a Grid card and the Reader no longer draw the bar that showed the share of comments kept, and an Article's row no longer shows its reading time. The comment counts stay, and the Item API still carries `articleWords`.
 - The masthead leads to the Library, the Index and the Highlights. One **Menu** holds Proposals, Log, Import, Today, Bot setup, Settings and Sign out, and the arrow keys, Home and End move through it. On a phone the three places stand in a bar at the bottom of the screen. Beside the Menu, a notice tells you when Proposals wait for you.
 - Every page beside the Library and the Reader has a new layout, and each Style places the masthead and the parts of a page in its own way. A Topic page opens with its overview in the colour of the Topic, the Highlights of one Item stand together, and the Log groups its lines by day. These pages no longer show Item counts, the time of a Log line, or the Topic and Tags beside a Log line.
-- The Items of a Topic page and the groups of the Highlights page show the picture that the Library shows for the Item, and each group takes the colour of its Topic. Card images Off hides these pictures too. Reddit, X and GitHub appear there as their logos, also in the Source filter of the Highlights page.
+- The Items of a Topic page and the groups of the Highlights page show the picture that the Library shows for the Item, and each group takes the colour of its Topic. Card images Off hides these pictures too. Reddit, X and GitHub appear there, on the Today page, in the Reader and on the tile of a List row as their logos, also in the Source filter of the Highlights page.
 - The Highlights API names the key of an Item's Topic in `topicKey` and its picture in `image`, and the Topic page API carries `image` on each Item. Each is null when the Item has none.
 - Each Proposal names its two choices by their result, such as **Merge tags** and **Keep both tags**, in place of Accept and Reject.
 - Help on Import, Bot setup and Proposals, the fields of the webhook form among them, moved into a tooltip behind an info button, which opens on hover, focus or a press. The settings page of the Extension does the same for its two fields.
@@ -117,6 +117,7 @@
 
 ### Fixed
 
+- When you go Back before an Item has loaded, the focus stays on its row in the list. Before, the row lost the focus as soon as you opened it.
 - When the Instance does not answer, the page says "Can’t reach Threadsift", and when a part of a page does not load, it says "Couldn’t load this page". Both said "Couldn’t sign in" before. Each has one button, **Try again**.
 - Bot setup finds the token it made by the Instance's own mark, not by the name "Threadsift bot". After a Create token press whose answer was lost, a token that you named "Threadsift bot" under Agent tokens no longer makes the page say it could not confirm the token.
 - The Proposals page says **Accepted** when the answer of an Accept was lost and the Accept had landed. Before, it said the Proposal was already decided or no longer in the list, because an accepted Proposal was deleted and the page could not tell it from one that never existed.

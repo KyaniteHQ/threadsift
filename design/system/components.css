@@ -187,7 +187,8 @@ details[open] > .fl-group-h .ic { transform: rotate(180deg); }
 .it-media .pic[data-fit="pending"] { visibility: hidden; }
 .it-media .pic[data-fit="whole"] { object-fit: scale-down; object-position: center; }
 .it-tile { padding: calc((var(--thumb) - var(--ic)) / 2); color: var(--muted); }
-.it-tile .ic { display: block; }
+[data-style="ink"] .it-tile { color: var(--text); }
+.it-tile svg { display: block; width: var(--ic); height: var(--ic); }
 .it-tile[data-topic] { background: color-mix(in oklab, var(--topic) var(--tint), var(--surface-2)); }
 .it-strip, .fl-n, .rl-row .it-meta { font-family: var(--f-mono); font-size: var(--t-label); font-variant-numeric: tabular-nums; }
 .it-strip { grid-area: meta; display: flex; align-items: flex-start; gap: var(--s2); color: var(--muted); line-height: var(--lh-label); }

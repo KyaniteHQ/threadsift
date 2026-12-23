@@ -149,6 +149,9 @@
 [data-style="ink"] .hp-quote {
   line-height: 1.14;
 }
+[data-style="ink"] :is(.hp-item, .pg .fl-bar .fl-chip) {
+  color: var(--text);
+}
 .app[data-style="ink"]:not([data-bp~="narrow"]) .pg {
   .fl-panel {
     justify-content: center;
