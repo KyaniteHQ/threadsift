@@ -7,9 +7,10 @@ import { signOutAndIn } from "./access-flow.ts";
 import { FIRST, SECOND, backControl, rows } from "./address-items.ts";
 import type { AddressItems } from "./address-items.ts";
 import { heldGet, heldRequest } from "./held-reads.ts";
-import { READ_THROUGH, markedPage, scrolledTo } from "./marks-reader-flow.ts";
+import { READ_THROUGH, TALL, markedPage, scrolledTo } from "./marks-reader-flow.ts";
 import { fontFile, reader } from "./reader-side-items.ts";
 import { itemStatus, markedElsewhere, runOnDatabase, savedItem } from "./saved-item.ts";
+import { atViewport } from "./screen-checks.ts";
 
 const LATE = markedPage("late-fit", "Fits before its fonts", 10);
 
@@ -115,15 +116,17 @@ async function lateFitBesideAnotherTab(page: Page, { first, second }: AddressIte
   await markedElsewhere(page.request, second, false);
   await readSome(other, second, 20);
   await page.route(fontFile, fonts.hold);
-  await page.goto(`/items/${String(late)}`);
-  await expect(reader(page).locator(".rd-orig .md")).toBeVisible();
-  await fonts.reached;
-  await readSome(other, first, 25);
-  await readSome(other, second, 30);
-  fonts.release();
-  await expect
-    .poll(async () => (await itemStatus(page.request, late)).readToEnd, "the late fit")
-    .toBe(true);
+  await atViewport(page, TALL, async () => {
+    await page.goto(`/items/${String(late)}`);
+    await expect(reader(page).locator(".rd-orig .md")).toBeVisible();
+    await fonts.reached;
+    await readSome(other, first, 25);
+    await readSome(other, second, 30);
+    fonts.release();
+    await expect
+      .poll(async () => (await itemStatus(page.request, late)).readToEnd, "the late fit")
+      .toBe(true);
+  });
   await page.unroute(fontFile);
   await other.close();
   await page.goto("/");

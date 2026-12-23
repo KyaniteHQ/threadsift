@@ -28,7 +28,7 @@ export const READ_THROUGH = markedPage("read-through", "Midway through a page", 
 
 const READ_THROUGH_ALONE = "/?view=all&q=midway";
 
-const TALL = { width: 1280, height: 1200 };
+export const TALL = { width: 1280, height: 1200 };
 
 const SAVE_PAUSE_MS = 1000;
 
