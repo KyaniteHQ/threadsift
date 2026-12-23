@@ -253,6 +253,9 @@
   > .masthead .mh-row {
     gap: 14px;
   }
+  > .masthead .mh-nav {
+    margin-inline-end: 26px;
+  }
 
   .shelf-new ul {
     grid-template-columns: minmax(0, 1fr);

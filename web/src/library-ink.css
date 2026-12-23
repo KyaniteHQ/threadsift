@@ -191,6 +191,9 @@
   .it-meta > .it-progress {
     margin-block: 7px 3px;
   }
+  &:not([data-demo]) .it-meta:not(:has(> .it-progress)) {
+    padding-block-end: calc(10px + var(--reading-h-row));
+  }
   .it-title {
     margin-block-start: var(--s2);
   }
