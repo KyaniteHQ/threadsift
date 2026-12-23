@@ -71,7 +71,7 @@ test("a list of links is imported once, the Topic pages, Index and Log list what
   await test.step(CSP_STEP, () => expectNoCspViolations(page));
 });
 
-test("the back control leads to the page where the reading started, a share waits on its own history entry, and an answer that arrives after the owner moved on or signed in again changes no address and removes no draft, and the shelf holds what to read next", async ({
+test("the back control leads to the page where the reading started, a share waits on its own history entry, and an answer that arrives after the owner moved on or signed in again changes no address and removes no draft, the shelf holds what to read next, and a delete waits for its Undo", async ({
   page,
 }) => {
   const expectNoCspViolations = await startScenario(page);

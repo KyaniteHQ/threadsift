@@ -1,53 +1,43 @@
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 import type { RefObject } from "react";
 
 import type { Item } from "../../src/core/contract/item-wire.ts";
-import { useLoadedDatabase } from "./database-context.ts";
-import { forgetDrafts } from "./database-storage.ts";
-import type { Writes } from "./library.ts";
+import { useLibraryStore } from "./library-store.ts";
 import type { ListState } from "./list-state.ts";
-import { DELETED } from "./reader-text.ts";
+import { pressedOf } from "./pressed-item.ts";
 import { survivorOf } from "./reading-order.ts";
 import type { Reading } from "./reading-order.ts";
 import type { Route } from "./routing.ts";
+import { useHidden } from "./use-hidden.ts";
 import { useLatest } from "./use-latest.ts";
 import type { Heir } from "./use-return-focus.ts";
 
 export function useDeletion({
   list,
   reading,
-  route,
+  route: { openId, visit, gone },
   heirRef,
-  announce,
-  remove,
 }: Readonly<{
   list: ListState;
   reading: Reading;
   route: Route;
   heirRef: RefObject<Heir | null>;
-  announce: (text: string) => void;
-  remove: Writes["remove"];
-}>): (item: Item) => Promise<void> {
-  const { openId, visit, now, gone } = route;
-  const database = useLoadedDatabase();
+}>): (item: Item) => void {
+  const { deletions } = useLibraryStore();
   const latest = useLatest({ list, reading });
+  const hidden = useHidden();
+  const leaves = openId !== null && hidden.has(openId);
+
+  useEffect(() => {
+    if (leaves) gone(visit);
+  }, [gone, leaves, visit]);
 
   return useCallback(
-    async (item: Item): Promise<void> => {
-      announce("");
+    (item: Item): void => {
+      const id = survivorOf(latest.current.reading, latest.current.list, item.id);
 
-      await remove(item.id, () => {
-        forgetDrafts(database, item.id);
-
-        if (openId !== item.id || now().visit !== visit) return;
-
-        heirRef.current = {
-          id: survivorOf(latest.current.reading, latest.current.list, item.id),
-        };
-        gone(visit);
-        announce(DELETED);
-      });
+      if (deletions.press(pressedOf(item))) heirRef.current = { id };
     },
-    [announce, database, gone, heirRef, latest, now, openId, remove, visit],
+    [deletions, heirRef, latest],
   );
 }

@@ -78,9 +78,9 @@ These rules hold for every text a person reads in the web app, the browser exten
 9. **Use plain words that work in every layout, theme and device.** Avoid developer jargon (such as "payload", "endpoint" or "JSON") unless the person must enter or match a technical value. Never refer to colour, screen position or input device ("green", "on the left", "above", "click", "tap"); name the control or section instead.
    - Bad: "Click the green link above to check the webhook endpoint."
    - Good: "Open Settings to check the Grok Bot address."
-10. **State the impact of a permanent or destructive action plainly.** Skip "Are you sure?". Name what will be removed or changed, and say when an action cannot be undone, without drama.
-    - Bad: "Are you sure you want to delete this item?"
-    - Good: "Delete this item? Its highlights, note and saved images will be removed. This can’t be undone."
+10. **State the impact of a permanent or destructive action plainly.** Skip "Are you sure?". Name what will be removed or changed, and say when an action cannot be undone, without drama. When it can be undone, ask nothing first: say what happened and offer Undo.
+    - Bad: "Are you sure you want to revoke this token?"
+    - Good: "Revoke 1 token? Programs using it will lose access. This can’t be undone."
 
 ## Brand Brief
 

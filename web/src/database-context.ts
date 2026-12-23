@@ -15,6 +15,7 @@ export interface LibraryDatabase {
   readonly viewer: Viewer;
   readonly name: string;
   readonly noItems: boolean;
+  readonly signIn: string | null;
   readonly spentResetCodeIn: ConfigHome | null;
   readonly mount: number;
   readonly recheck: () => void;
@@ -58,6 +59,7 @@ export function useSessionDatabase(
             recheck,
             adopt,
             noItems: session.noItems,
+            signIn: session.state === "signed-in" ? (session.signIn ?? null) : null,
             spentResetCodeIn: session.state === "signed-in" ? session.spentResetCodeIn : null,
           },
     [session, mount, recheck, adopt],

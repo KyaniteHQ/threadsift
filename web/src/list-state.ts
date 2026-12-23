@@ -23,7 +23,7 @@ export type ListState =
       readonly known: ReadonlyArray<Item>;
       readonly items: ReadonlyArray<Item>;
       readonly still: ReadonlyArray<number>;
-      readonly shelved: ReadonlyArray<number>;
+      readonly undrawn: ReadonlyArray<number>;
       readonly counts: FilterCounts;
       readonly loadedAt: number;
       readonly filters: ListQuery;
@@ -49,7 +49,7 @@ export function answeredFilters(list: Readonly<ListState>, asked: Readonly<ListQ
   return list.status === "ready" ? list.filters : asked;
 }
 
-type Rows = Readonly<Pick<Ready, "items" | "still" | "shelved" | "filters">>;
+type Rows = Readonly<Pick<Ready, "items" | "still" | "undrawn" | "filters">>;
 
 export function fittingRows({ items, still, filters }: Rows): ReadonlyArray<Item> {
   return filters.view === "all"
@@ -60,7 +60,24 @@ export function fittingRows({ items, still, filters }: Rows): ReadonlyArray<Item
 export function drawnRows(list: Rows): ReadonlyArray<Item> {
   const rows = fittingRows(list);
 
-  return list.shelved.length === 0 ? rows : rows.filter(({ id }) => !list.shelved.includes(id));
+  return list.undrawn.length === 0 ? rows : rows.filter(({ id }) => !list.undrawn.includes(id));
+}
+
+export function withoutHidden(list: ListState, isHidden: (id: number) => boolean): ListState {
+  const shows = ({ id }: Readonly<Item>): boolean => !isHidden(id);
+
+  if (list.known.every(shows)) return list;
+
+  const known = list.known.filter(shows);
+
+  if (list.status !== "ready") return { ...list, known };
+
+  const hidden = list.items.filter((item) => !shows(item));
+  const { total } = list.counts;
+
+  return total > 0 && hidden.length >= total && !isFiltered(list.filters)
+    ? { ...list, known, undrawn: hidden.map(({ id }) => id) }
+    : { ...list, known, items: hidden.length === 0 ? list.items : list.items.filter(shows) };
 }
 
 export function standingStill(list: Readonly<ListState>, id: number): ListState {
@@ -151,14 +168,6 @@ export function withKnown(
     item,
     saved === "new" && list.status === "ready" && list.filters.sort === "saved-newest",
   );
-}
-
-export function withoutItem(list: Readonly<ListState>, id: number): ListState {
-  const known = list.known.filter((item) => item.id !== id);
-
-  return list.status === "ready"
-    ? { ...list, known, items: list.items.filter((item) => item.id !== id) }
-    : { ...list, known };
 }
 
 export function newerCopy(held: Readonly<Item>, copy: Readonly<Item>, origin: Origin): Item {

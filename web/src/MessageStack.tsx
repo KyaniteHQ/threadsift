@@ -21,7 +21,12 @@ function MessageCard({ message: { key, text, action } }: Readonly<{ message: Sho
     action?.run();
   }, [action, key]);
 
-  useEscapeDismissal(() => card.current?.contains(document.activeElement) === true, close);
+  const acts = action?.onEscape === true;
+
+  useEscapeDismissal(
+    () => card.current?.contains(document.activeElement) === true,
+    acts ? act : close,
+  );
 
   return (
     <div
@@ -30,18 +35,20 @@ function MessageCard({ message: { key, text, action } }: Readonly<{ message: Sho
     >
       <p className="m-0 min-w-0 grow font-[500] wrap-anywhere">{text}</p>
       {action === undefined ? null : (
-        <button type="button" className="btn min-h-target" onClick={act}>
+        <button type="button" className="btn min-h-target shrink-0" onClick={act}>
           {action.label}
         </button>
       )}
-      <button
-        type="button"
-        className="btn btn-plain btn-icon min-h-target min-w-target"
-        aria-label={CLOSE_LABEL}
-        onClick={close}
-      >
-        <Icon name="close" className="ic" />
-      </button>
+      {acts ? null : (
+        <button
+          type="button"
+          className="btn btn-plain btn-icon min-h-target min-w-target"
+          aria-label={CLOSE_LABEL}
+          onClick={close}
+        >
+          <Icon name="close" className="ic" />
+        </button>
+      )}
     </div>
   );
 }

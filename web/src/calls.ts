@@ -2,12 +2,17 @@ import type { ZodType } from "zod";
 
 import { DATABASE_HEADER } from "../../src/core/contract/access-contract.ts";
 import { within } from "../../src/core/contract/deadline.ts";
+import { hearInstanceTime } from "./instance-clock.ts";
 import { showOtherVersion } from "./version-message.ts";
 
 let unauthorized: (() => void) | null = null;
 
 export function setUnauthorizedListener(listener: (() => void) | null): void {
   unauthorized = listener;
+}
+
+export function signedOut(): void {
+  unauthorized?.();
 }
 
 type WriteMethod = "POST" | "PUT" | "PATCH" | "DELETE";
@@ -109,9 +114,9 @@ export async function call(
   const limit = signalOf(method, signal);
   const response = await fetch(path, limit === undefined ? init : { ...init, signal: limit });
 
-  if (signsOut && response.status === 401) {
-    unauthorized?.();
-  }
+  hearInstanceTime(response.headers);
+
+  if (signsOut && response.status === 401) signedOut();
 
   return response;
 }

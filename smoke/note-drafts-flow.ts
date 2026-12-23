@@ -9,7 +9,7 @@ import { openedFromItsRow, reopened, saveButton, storedNote } from "./note-saves
 import { noteField } from "./reader-side-items.ts";
 import { itemDetail, storeNote } from "./saved-item.ts";
 
-const DRAFTS = "threadsift.note-draft.";
+export const DRAFTS = "threadsift.note-draft.";
 
 const SAVED = "The saved Note.";
 
@@ -19,9 +19,9 @@ const REFUSED_DRAFT = "A draft the browser refused to store.";
 
 const NEWER = "A Note saved after the draft.";
 
-const onlyHere = (page: Page) => page.getByText(NOTE_ONLY_HERE, { exact: true });
+export const onlyHere = (page: Page) => page.getByText(NOTE_ONLY_HERE, { exact: true });
 
-const refuse = (page: Page, methods: "" | "set" | "set remove"): Promise<void> =>
+export const refuse = (page: Page, methods: "" | "set" | "set remove"): Promise<void> =>
   page.evaluate((refused) => {
     document.documentElement.dataset["refused"] = refused;
   }, methods);
@@ -33,7 +33,7 @@ declare global {
   }
 }
 
-function refusableDrafts(prefix: string): void {
+export function refusableDrafts(prefix: string): void {
   const own = Object.getOwnPropertyDescriptors(Storage.prototype);
 
   Object.defineProperties(Storage.prototype, { storeItem: own.setItem, dropItem: own.removeItem });

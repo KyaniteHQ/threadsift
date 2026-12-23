@@ -2,7 +2,6 @@ import { test } from "@playwright/test";
 import type { Browser, Page } from "@playwright/test";
 
 import { mastheadFlow } from "./access-flow.ts";
-import { checkGuardedDelete } from "./guarded-delete-flow.ts";
 import { importList, importListAgain, startStaleList } from "./import-flow.ts";
 import { openIndex, openTopicPage, phoneRailTarget } from "./index-flow.ts";
 import type { TopicCase } from "./index-flow.ts";
@@ -58,6 +57,4 @@ export async function libraryScenario(page: Page, browser: Browser): Promise<voi
   await screenSteps(page, browser);
   await test.step("the filter rail's Topic link is a 44px target on a phone", () =>
     phoneRailTarget(page, DOTTED_TOPIC));
-  await test.step("a guarded delete refuses a changed Item, a passed deadline and one too far ahead, then deletes the Item once and answers a repeat as gone", () =>
-    checkGuardedDelete(page.request));
 }

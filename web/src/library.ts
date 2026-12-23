@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import type { ItemSort } from "../../src/core/contract/item-contract.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
@@ -6,11 +6,12 @@ import type { Copies } from "./copies.ts";
 import { isSearching } from "./filters.ts";
 import { useLibraryCopies } from "./library-copies.ts";
 import { useLibraryQuery } from "./library-query.ts";
-import { useForget, useRemove, useRowMark, useSave } from "./library-upkeep.ts";
+import { useForget, useRowMark, useSave } from "./library-upkeep.ts";
 import { useReads } from "./list-reads.ts";
-import { withKnown } from "./list-state.ts";
+import { withKnown, withoutHidden } from "./list-state.ts";
 import type { ListState } from "./list-state.ts";
 import type { ProgressSender } from "./progress-sender.ts";
+import { useHidden } from "./use-hidden.ts";
 import { useLatest } from "./use-latest.ts";
 import { useShelfReads, useShelvedList } from "./use-shelf.ts";
 
@@ -20,7 +21,6 @@ export interface Writes {
   readonly confirm: Copies["confirm"];
   readonly progress: ProgressSender;
   readonly forget: (id: number) => void;
-  readonly remove: (id: number, whenGone: () => void) => Promise<void>;
 }
 
 export function useLibrary(sort: ItemSort, covered: boolean) {
@@ -30,9 +30,10 @@ export function useLibrary(sort: ItemSort, covered: boolean) {
   const latest = useLatest(list);
   const reads = useReads(setList, filters, latest, covered);
   const save = useSave(reads, setList);
-  const remove = useRemove(setList, reads);
-  const forget = useForget(setList, reads);
-  const { progress, confirm } = useLibraryCopies({ list, setList, latest }, reads, forget);
+  const forget = useForget(reads);
+  const hidden = useHidden();
+  const visible = useMemo(() => withoutHidden(list, (id) => hidden.has(id)), [hidden, list]);
+  const { progress, confirm } = useLibraryCopies({ list: visible, setList, latest }, reads, forget);
 
   useShelfReads(covered);
 
@@ -52,11 +53,11 @@ export function useLibrary(sort: ItemSort, covered: boolean) {
 
   return {
     ...asked,
-    list: useShelvedList(list, covered),
+    list: useShelvedList(visible, covered),
+    held: list.known,
     mark: useRowMark(setList),
     save,
     progress,
-    remove,
     forget,
     retry,
     know,

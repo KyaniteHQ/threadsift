@@ -12,6 +12,7 @@ import { useLatest } from "./use-latest.ts";
 import { usePolling, useVisibleAgain } from "./use-polling.ts";
 import { useReadRevision } from "./use-read-revision.ts";
 import type { ReaderControls } from "./use-reader-controls.ts";
+import { useShownDetail } from "./use-shown-detail.ts";
 
 export type Copy = "current" | "earlier" | "rereading";
 
@@ -275,5 +276,5 @@ export function useItemDetail(
   useVisibleAgain(reload);
   useRelatedPick(id, state, { reread: reload, forget });
 
-  return { state, actions };
+  return { state: useShownDetail(state), actions };
 }

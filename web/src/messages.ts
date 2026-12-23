@@ -1,6 +1,6 @@
 interface Message {
   readonly text: string;
-  readonly action?: Readonly<{ label: string; run: () => void }>;
+  readonly action?: Readonly<{ label: string; run: () => void; onEscape?: true }>;
 }
 
 export interface ShownMessage extends Message {

@@ -148,6 +148,16 @@ On 12 December 2026 a Chromium probe of 21 processing Items reached four concurr
 - An Item opened from its address has no order, also when the list happens to hold it, because the owner did not come from the list.
 - For closing onto a page other than the Library, the route remembers the whole address of the link that opened the reading, because one Item can have several links on the Highlights page.
 
+### Delete and Undo
+
+- The 8 seconds of Undo pass in the tab, and the Instance hears of the delete only after them. So a closed tab, a sign-out and a crash all keep the Item, and no deleted state has to be stored, exported or restored. The price: a second tab still shows the Item during that time.
+- Hiding is a layer over what each page has read, not a change of it. Undo and a refusal then need no copy of the Item, and a read that arrives late cannot bring back an Item that the tab knows to be gone.
+- A refusal settles only the request it answers. After a request without an answer, only "deleted", "gone", "changed" or "too late" settles the delete, so a 401, a 404 or a 412 in between proves nothing. The last request leaves after the deadline, when no earlier copy can delete any more, and its answer is the truth. A read of the Item cannot take its place, because it does not know whether the deadline has passed for the database.
+- A list that leaves the Item out proves nothing either, because a filter or a page can do that. Only an answer about the Item itself makes it gone.
+- The timer counts with the wall clock, because the clock behind `performance.now()` can stand still while a device sleeps. A timer that fires more than 10 seconds late cancels the delete, because the owner may not have seen the message.
+- Undo stops the delete of its own tab only. A request without an answer can still land until its deadline, 30 seconds after the first one, and a page that was reloaded in between shows the Item and does not know of it.
+- An Item that is still processing can refuse its delete, perhaps more than once, because each finished job raises its revision. An exception for it could destroy a Paste that is newer than the press.
+
 ### Arrivals
 
 An address with a Highlight or `?note` belongs to one visit, so Back to it reaches the place again. The reading place is safe while the arrival waits for a page of comments or a fold: closing the Reader then saves a place only when the owner scrolled. When the Highlight is gone, or a Demo visitor sees no Note, the saved place returns.
@@ -203,7 +213,7 @@ An address with a Highlight or `?note` belongs to one visit, so Back to it reach
 - Orca 51.1 with Gecko may classify a text insertion in an alert as a system event, and its live presenter queues events classified as live-region updates. See [Orca's live region presenter](https://gitlab.gnome.org/GNOME/orca/-/blob/51.1/src/orca/live_region_presenter.py) and [the ARIA alert role](https://www.w3.org/TR/wai-aria-1.2/#alert).
 - Orca can discard a queued live message when focus interrupts speech, so a screen moves focus first and announces after focus settles. See [Orca's presentation manager](https://gitlab.gnome.org/GNOME/orca/-/blob/51.1/src/orca/presentation_manager.py) and [Orca's live region queue](https://gitlab.gnome.org/GNOME/orca/-/blob/51.1/src/orca/live_region_presenter.py).
 - The count lines of the Library list, the Highlights page and the Import screen have no live role, because a live region on them would read every change of the text, such as a typed key or a polling answer. A separate region reads the count once, after `ANNOUNCE_SETTLE_MS` (a chosen bound), when the answer matches the current search and filters.
-- The screen's announcer stays separate from the count, because deleting an Item changes the count, and a shared region would replace "Item deleted" with that count. It sits outside the pages, so "Item deleted" is also said when the Reader closes onto another page.
+- The screen's announcer stays separate from the count, because a read of the list changes the count, and a shared region would replace what the Reader says with that count.
 
 ## Settings page
 

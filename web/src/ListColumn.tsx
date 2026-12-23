@@ -92,7 +92,7 @@ function LibrarySide({
       hasRows={hasRows(library.list)}
       save={view.actions.saveAndShow}
       focusOnMount={arrived}
-      items={library.list.known}
+      items={library.held}
       queue={view.actions.queue}
       open={reader.open}
     />
