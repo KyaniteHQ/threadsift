@@ -1,4 +1,3 @@
-import { SEARCH_MAX, SOURCES } from "../../src/core/contract/item-contract.ts";
 import { itemIdOf, itemPath } from "../../src/core/contract/item-path.ts";
 import {
   ConnectNoticeSchema,
@@ -9,6 +8,8 @@ import type { ConnectNotice } from "../../src/core/contract/openrouter-contract.
 import { arrivalOf, shareAddress } from "../../src/core/contract/share-address.ts";
 import type { ShareArrival } from "../../src/core/contract/share-address.ts";
 import { topicKeyOf, topicPath } from "../../src/core/contract/topic-path.ts";
+import { filtersOf, queryOf } from "./filters.ts";
+import type { Filters } from "./filters.ts";
 import { placeIn, placePath } from "./place.ts";
 import type { Place } from "./place.ts";
 
@@ -53,27 +54,18 @@ function partsOf(address: string): URL {
   return new URL(`${ORIGIN}${address}`);
 }
 
-function withSearch(path: string, ...parts: ReadonlyArray<string>): string {
-  const search = parts.filter(Boolean).join("&");
+function withShare(address: string, share: ShareArrival | null): string {
+  if (share === null) return address;
 
-  return search === "" ? path : `${path}?${search}`;
+  const names = partsOf(shareAddress(share)).search.slice(1);
+
+  if (names === "") return address;
+
+  return `${address}${address.includes("?") ? "&" : "?"}${names}`;
 }
 
-function filtersIn(search: string): string {
-  const query = new URLSearchParams(search);
-  const source = SOURCES.find((each) => each === query.get("source"));
-  const kept = new URLSearchParams();
-
-  for (const [name, value] of [
-    ["q", query.get("q")?.slice(0, SEARCH_MAX).toWellFormed()],
-    ["source", source],
-    ["topic", query.get("topic")],
-    ["tag", query.get("tag")],
-  ] as const) {
-    if (value !== undefined && value !== null && value !== "") kept.set(name, value);
-  }
-
-  return kept.toString();
+export function withFilters(path: string, filters: Readonly<Filters>): string {
+  return `${path}${queryOf(filters)}`;
 }
 
 interface Form {
@@ -105,16 +97,9 @@ function libraryForm(pathname: string, search: string): Form {
 
   if (share?.kind === "saved" && share.refreshed) return only(itemPath(share.id));
 
-  const filters = filtersIn(search);
+  const page = withFilters(LIBRARY_PATH, filtersOf(search));
 
-  return {
-    settled: withSearch(LIBRARY_PATH, filters),
-    arrived: withSearch(
-      LIBRARY_PATH,
-      filters,
-      share === null ? "" : partsOf(shareAddress(share)).search.slice(1),
-    ),
-  };
+  return { settled: page, arrived: withShare(page, share) };
 }
 
 function formOf(address: string): Form {
@@ -123,7 +108,7 @@ function formOf(address: string): Form {
 
   if (PLAIN_PATHS.some((path) => path === pathname)) return only(pathname);
 
-  if (pathname === HIGHLIGHTS_PATH) return only(withSearch(pathname, filtersIn(search)));
+  if (pathname === HIGHLIGHTS_PATH) return only(withFilters(pathname, filtersOf(search)));
 
   if (pathname === SETTINGS_PATH || pathname === OBSIDIAN_ALIAS) {
     return settingsForm({ pathname, search, hash });
@@ -170,6 +155,23 @@ export function returnAddress(candidate: string): string | null {
 
 export function arrivalAt(address: string): ShareArrival | null {
   return pathOf(address) === LIBRARY_PATH ? arrivalOf(partsOf(address).search) : null;
+}
+
+export function refined(address: string, to: string): string {
+  return withShare(settled(to), arrivalAt(address));
+}
+
+export function listAddress({
+  address,
+  back,
+}: Readonly<{ address: string; back: string | null }>): string {
+  if (!isItem(address)) return settled(address);
+
+  return back !== null && pathOf(back) === LIBRARY_PATH ? back : LIBRARY_PATH;
+}
+
+export function filtersAt(address: string): Filters {
+  return filtersOf(partsOf(address).search);
 }
 
 export function placeAt(address: string): Place | null {

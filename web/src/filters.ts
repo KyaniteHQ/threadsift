@@ -1,8 +1,6 @@
-import { useCallback, useState } from "react";
-
+import { SEARCH_MAX, SOURCES } from "../../src/core/contract/item-contract.ts";
 import type { ItemSort, Source } from "../../src/core/contract/item-contract.ts";
 import { searchTerms } from "../../src/core/contract/search-terms.ts";
-import { useAfter } from "./use-form.ts";
 
 export interface Filters {
   readonly q: string;
@@ -19,9 +17,7 @@ export type Choice =
   | { readonly facet: "source"; readonly value: Source | null }
   | { readonly facet: "topic" | "tag"; readonly value: string | null };
 
-const SEARCH_PAUSE_MS = 200;
-
-const NO_FILTERS: Filters = { q: "", source: null, topic: null, tag: null };
+export const NO_FILTERS: Filters = { q: "", source: null, topic: null, tag: null };
 
 export function chosenCount({ source, topic, tag }: Readonly<Filters>): number {
   return [source, topic, tag].filter((value) => value !== null).length;
@@ -39,7 +35,7 @@ export function isFiltered(filters: Readonly<Filters>): boolean {
   return chosenCount(filters) > 0 || isSearching(filters);
 }
 
-function withChoice(filters: Readonly<Filters>, choice: Readonly<Choice>): Filters {
+export function withChoice(filters: Readonly<Filters>, choice: Readonly<Choice>): Filters {
   switch (choice.facet) {
     case "source":
       return { ...filters, source: choice.value };
@@ -72,29 +68,19 @@ export function queryOf(
   return text === "" ? "" : `?${text}`;
 }
 
-export function useFilters() {
-  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+function nameIn(query: Readonly<Pick<URLSearchParams, "get">>, name: string): string | null {
+  const value = query.get(name);
 
-  const choose = useCallback((choice: Readonly<Choice>) => {
-    setFilters((now) => withChoice(now, choice));
-  }, []);
+  return value === "" ? null : value;
+}
 
-  const [searchText, search] = useState("");
+export function filtersOf(search: string): Filters {
+  const query = new URLSearchParams(search);
 
-  const applySearch = useCallback(() => {
-    setFilters((now) => ({ ...now, q: searchText }));
-  }, [searchText]);
-
-  useAfter(searchText !== filters.q, SEARCH_PAUSE_MS, applySearch);
-
-  const clear = useCallback(() => {
-    search("");
-    setFilters(NO_FILTERS);
-  }, []);
-
-  const clearChosen = useCallback(() => {
-    setFilters((now) => ({ ...NO_FILTERS, q: now.q }));
-  }, []);
-
-  return { filters, searchText, choose, search, clear, clearChosen };
+  return {
+    q: (query.get("q") ?? "").slice(0, SEARCH_MAX).toWellFormed(),
+    source: SOURCES.find((each) => each === query.get("source")) ?? null,
+    topic: nameIn(query, "topic"),
+    tag: nameIn(query, "tag"),
+  };
 }

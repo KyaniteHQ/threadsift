@@ -15,10 +15,13 @@ import {
   rows,
 } from "./address-items.ts";
 import type { AddressItems } from "./address-items.ts";
+import { filtersInTheAddress } from "./filter-address-flow.ts";
 import { lateWork } from "./late-work-flow.ts";
 import { storedOwnerKey } from "./owner-session.ts";
 import { atPhoneWidth } from "./screen-checks.ts";
 import { savedShare, sharedLink } from "./share-flow.ts";
+
+const SEARCHED = new RegExp(`/highlights\\?q=${NOTE_WORD}$`, "u");
 
 async function backToTheStart(page: Page, { first, second }: AddressItems): Promise<void> {
   const heading = page.getByRole("heading", {
@@ -32,6 +35,7 @@ async function backToTheStart(page: Page, { first, second }: AddressItems): Prom
   await page
     .getByRole("searchbox", { name: HIGHLIGHTS_PAGE.searchLabel, exact: true })
     .fill(NOTE_WORD);
+  await expect(page).toHaveURL(SEARCHED);
   await expect(found).toHaveCount(1);
   await found.getByRole("link", { name: FIRST.itemTitle }).click();
   await expect(page).toHaveURL(addressOf(first, String.raw`\?note`));
@@ -41,13 +45,14 @@ async function backToTheStart(page: Page, { first, second }: AddressItems): Prom
   await expect(backControl(page)).toHaveAccessibleName(HIGHLIGHTS_PAGE.title);
 
   await backControl(page).click();
-  await expect(page).toHaveURL(/\/highlights$/u);
+  await expect(page).toHaveURL(SEARCHED);
   await expect(heading).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(addressOf(second));
   await expect(page).toHaveTitle(`${SECOND.itemTitle}, Threadsift`);
   await page.goForward();
-  await expect(page).toHaveURL(/\/highlights$/u);
+  await expect(page).toHaveURL(SEARCHED);
+  await expect(found).toHaveCount(1);
   await expect(heading).toBeVisible();
 
   await page.goBack();
@@ -85,6 +90,7 @@ export async function addressFlow(page: Page): Promise<void> {
   await atPhoneWidth(page, async () => {
     await test.step("open an Item from a search on Highlights, go on to its Related Item and press the back control: it leads to Highlights, Back and Forward reach the Items again, and a reload keeps the way back", () =>
       backToTheStart(page, items));
+    await filtersInTheAddress(page);
     await test.step("the back control on a history entry of an older release leads to the Library and adds an entry", () =>
       entryOfAnOlderRelease(page, items));
     await test.step("a shared Item outside the listed page waits on its own history entry while its read fails, shows its card when the owner goes back to it, is gone after a reload, waits through a sign-in, and leaves no trace once the Item is deleted", () =>

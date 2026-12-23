@@ -7,6 +7,8 @@ import { isDocumentPath } from "../src/http/document-path.ts";
 import {
   arrivalAt,
   canonical,
+  filtersAt,
+  listAddress,
   noticeAt,
   pathOf,
   returnAddress,
@@ -22,6 +24,7 @@ const ROWS: ReadonlyArray<readonly [arrives: string, becomes: string]> = [
   ["//", "/"],
   ["/?q=&source=reddit&x=1", "/?source=reddit"],
   ["/?source=myspace", "/"],
+  ["/?view=all&topic=a", "/?topic=a"],
   ["/?tag=b&topic=a&source=x&q=red", "/?q=red&source=x&topic=a&tag=b"],
   ["/?q=" + LONG, "/?q=" + LONG.slice(0, SEARCH_MAX)],
   ["/?q=red#top", "/?q=red"],
@@ -66,6 +69,24 @@ describe("every address has one canonical form, which the Instance serves", () =
       assert.ok(isDocumentPath(pathOf(becomes)), "served as the page");
     });
   }
+});
+
+describe("the filters come from the address", () => {
+  it("reads each filter the page keeps and nothing else", () => {
+    assert.deepEqual(filtersAt("/highlights?q=red&source=x&topic=a&view=all"), {
+      q: "red",
+      source: "x",
+      topic: "a",
+      tag: null,
+    });
+  });
+
+  it("keeps the Library behind an Item at the filters the reading started from", () => {
+    assert.equal(listAddress({ address: "/?q=red&saved=3", back: null }), "/?q=red");
+    assert.equal(listAddress({ address: "/items/3", back: "/?topic=a" }), "/?topic=a");
+    assert.equal(listAddress({ address: "/items/3", back: "/highlights?topic=a" }), "/");
+    assert.equal(listAddress({ address: "/items/3", back: null }), "/");
+  });
 });
 
 describe("what waits on an entry is named apart from the page", () => {

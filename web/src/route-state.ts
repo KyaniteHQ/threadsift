@@ -1,4 +1,4 @@
-import { LIBRARY_PATH, canonical, isItem, returnAddress, settled } from "./address.ts";
+import { LIBRARY_PATH, canonical, isItem, refined, returnAddress, settled } from "./address.ts";
 
 export interface Entry {
   readonly address: string;
@@ -23,6 +23,7 @@ export type RouteEvent =
   | { readonly kind: "open"; readonly to: string }
   | { readonly kind: "step"; readonly to: string }
   | { readonly kind: "replace"; readonly to: string; readonly visit: number }
+  | { readonly kind: "refine"; readonly to: string; readonly visit: number }
   | { readonly kind: "leave" }
   | { readonly kind: "gone"; readonly visit: number }
   | { readonly kind: "deliver"; readonly visit: number }
@@ -101,6 +102,12 @@ export function reduceRoute(now: RouteState, event: RouteEvent): RouteStep {
       const address = settled(event.to);
 
       return replaced(now, { address, back: isItem(address) ? now.back : null });
+    }
+    case "refine": {
+      const entry = { address: refined(now.address, event.to), back: null };
+      const { state, writes } = replaced(now, entry);
+
+      return { state: { ...state, held: now.held }, writes };
     }
     case "leave":
       return isItem(now.address) ? opened(now, now.back ?? LIBRARY_PATH) : unmoved(now);

@@ -113,6 +113,38 @@ describe("work of an older visit changes no address", () => {
   });
 });
 
+describe("a search changes the entry it was typed on", () => {
+  it("replaces the address and starts a visit", () => {
+    const start = open(openTab("/log"), "/?topic=a");
+    const searched = send(start, {
+      kind: "refine",
+      to: "/?q=red&topic=a",
+      visit: start.state.visit,
+    });
+
+    assert.deepEqual(addressesOf(searched), ["/log", "/?q=red&topic=a"]);
+    assert.notEqual(searched.state.visit, start.state.visit);
+    assert.equal(here(travel(searched, -1)), "/log");
+  });
+
+  it("changes nothing once Back was pressed, also before the page is drawn", () => {
+    const start = open(openTab("/?q=red"), "/?q=red&source=x");
+    const back = travel(start, -1);
+
+    assert.deepEqual(
+      send(back, { kind: "refine", to: "/?q=redd&source=x", visit: start.state.visit }),
+      back,
+    );
+  });
+
+  it("keeps a share that waits on the entry", () => {
+    const waiting = openTab(LINK);
+    const searched = send(waiting, { kind: "refine", to: "/?q=red", visit: waiting.state.visit });
+
+    assert.equal(here(searched), LINK.replace("/?", "/?q=red&"));
+  });
+});
+
 describe("a share belongs to the entry it arrived on", () => {
   it("stays there and is copied into no return address and no new entry", () => {
     const left = leave(open(openTab("/?saved=7&topic=a"), "/items/3"));

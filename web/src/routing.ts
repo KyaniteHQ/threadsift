@@ -23,12 +23,13 @@ export interface Route extends Pick<RouteState, "address" | "back" | "visit"> {
   readonly path: string;
   readonly openId: number | null;
   readonly arrival: ShareArrival | null;
-  readonly now: () => Pick<RouteState, "address" | "visit">;
+  readonly now: () => Pick<RouteState, "address" | "back" | "visit">;
   readonly navigate: (to: string) => void;
   readonly step: (id: number) => void;
   readonly leave: () => void;
   readonly renew: () => void;
   readonly replace: (to: string, visit: number) => void;
+  readonly refine: (to: string, visit: number) => void;
   readonly gone: (visit: number) => void;
   readonly deliver: (visit: number) => void;
   readonly hold: (visit: number) => void;
@@ -113,10 +114,8 @@ function useRouteState(entered: RouteState) {
   return { drawn, live, send };
 }
 
-export function useRouting(entered: RouteState): Route {
-  const { drawn, live, send } = useRouteState(entered);
-
-  const actions = useMemo(
+function useActions(live: Readonly<RefObject<RouteState>>, send: (event: RouteEvent) => void) {
+  return useMemo(
     () => ({
       now: () => live.current,
       navigate: (to: string) => {
@@ -134,6 +133,9 @@ export function useRouting(entered: RouteState): Route {
       replace: (to: string, visit: number) => {
         send({ kind: "replace", to, visit });
       },
+      refine: (to: string, visit: number) => {
+        send({ kind: "refine", to, visit });
+      },
       gone: (visit: number) => {
         send({ kind: "gone", visit });
       },
@@ -146,7 +148,11 @@ export function useRouting(entered: RouteState): Route {
     }),
     [live, send],
   );
+}
 
+export function useRouting(entered: RouteState): Route {
+  const { drawn, live, send } = useRouteState(entered);
+  const actions = useActions(live, send);
   const { address, back, visit } = drawn;
 
   return useMemo(() => {
