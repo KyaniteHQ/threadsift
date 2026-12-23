@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import { array, assert as checkProperty, asyncProperty, constantFrom } from "fast-check";
 
 import { enterDatabase, forgetLibraryEntries } from "../web/src/database-storage.ts";
+import { createReadingRecord } from "../web/src/reading-record.ts";
 import { openingOf, rememberedItem } from "../web/src/remembered-item.ts";
 import { freshStorage, refused } from "./browser-storage.ts";
 
@@ -27,6 +28,13 @@ const valuesOf = (local: Storage) =>
 const reads = (id: number): void => {
   openingOf(LIBRARY, id).acted();
 };
+
+const reading = (id: number) =>
+  createReadingRecord(
+    () => ({ database: LIBRARY, revision: 1, itemRevision: 1 }),
+    { keep: () => {}, flush: () => {} },
+    openingOf(LIBRARY, id),
+  );
 
 describe("the Item last read in this browser", () => {
   it("is the one of the last action of any tab, and a late fit of an earlier opening replaces none", async () => {
@@ -53,6 +61,37 @@ describe("the Item last read in this browser", () => {
       ),
       { seed: 20_261_223, numRuns: 400 },
     );
+  });
+
+  for (const how of ["keep", "flush"] as const) {
+    it(`is the one moved last, also when a ${how} stores an earlier movement of another tab later`, async () => {
+      await browser();
+
+      const [first, second] = [reading(X), reading(Y)];
+
+      first.moved(40);
+      second.moved(50);
+      second.flush();
+      first[how]();
+      assert.equal(rememberedItem(LIBRARY), Y);
+
+      first.moved(30);
+      assert.equal(rememberedItem(LIBRARY), X);
+    });
+  }
+
+  it("is not replaced by a late fit after a movement in another tab that began before the opening", async () => {
+    await browser();
+
+    const first = reading(X);
+
+    first.moved(40);
+
+    const late = reading(Y);
+
+    first.moved(41);
+    late.fits();
+    assert.equal(rememberedItem(LIBRARY), X);
   });
 
   it("is none in a new browser, for another library, after a sign-out and for a value it did not write", async () => {

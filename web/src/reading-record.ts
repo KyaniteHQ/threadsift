@@ -53,6 +53,7 @@ class VisitRecord implements ReadingRecord {
       this.completed !== null && sameText(this.completed, at)
         ? { ...at, percent, readToEnd: true }
         : { ...at, percent };
+    this.visit.acted();
   };
 
   readonly fits = (): void => {
@@ -68,21 +69,14 @@ class VisitRecord implements ReadingRecord {
   };
 
   readonly keep = (): void => {
-    this.act();
     this.send();
   };
 
   readonly flush = (): void => {
-    this.act();
-
     const record = this.due();
 
     this.senders.flush(record, this.refusal(record));
   };
-
-  private act(): void {
-    if (this.waiting !== null) this.visit.acted();
-  }
 
   private send(): void {
     const record = this.due();

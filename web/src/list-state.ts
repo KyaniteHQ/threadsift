@@ -52,15 +52,21 @@ export function answeredFilters(list: Readonly<ListState>, asked: Readonly<ListQ
 type Rows = Readonly<Pick<Ready, "items" | "still" | "undrawn" | "filters">>;
 
 export function fittingRows({ items, still, filters }: Rows): ReadonlyArray<Item> {
-  return filters.view === "all"
-    ? items
-    : items.filter((item) => still.includes(item.id) || fitsView(filters.view, item));
+  if (filters.view === "all") return items;
+
+  const standing = new Set(still);
+
+  return items.filter((item) => standing.has(item.id) || fitsView(filters.view, item));
 }
 
 export function drawnRows(list: Rows): ReadonlyArray<Item> {
   const rows = fittingRows(list);
 
-  return list.undrawn.length === 0 ? rows : rows.filter(({ id }) => !list.undrawn.includes(id));
+  if (list.undrawn.length === 0) return rows;
+
+  const undrawn = new Set(list.undrawn);
+
+  return rows.filter(({ id }) => !undrawn.has(id));
 }
 
 export function withoutHidden(list: ListState, isHidden: (id: number) => boolean): ListState {
