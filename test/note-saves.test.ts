@@ -66,6 +66,14 @@ describe("the Note saves of a tab", () => {
     assert.equal(kept(), null);
   });
 
+  it("holds no text of a save that was sent after a sign-out in another tab", async () => {
+    noteLibraryAsAnotherTab(null);
+    forgetTabNotesOfOtherLibraries();
+    await sendHeld()();
+    await enter(LIBRARY);
+    assert.equal(kept(), null);
+  });
+
   it("holds no text of a library this tab left for another one", async () => {
     await sendHeld()();
     await enter("other");

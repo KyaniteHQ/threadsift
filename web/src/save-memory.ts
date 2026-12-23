@@ -3,7 +3,7 @@ import type { NoteSaveResult } from "./keeping-api.ts";
 
 export type NoteAnswer = Readonly<Promise<NoteSaveResult | null>>;
 
-interface KeptSave {
+export interface KeptSave {
   readonly sent: Readonly<SaveNoteRequest>;
   readonly answer: NoteAnswer | null;
 }

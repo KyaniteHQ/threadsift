@@ -1,11 +1,18 @@
-import { noteKey } from "./database-storage.ts";
+import { isLeft, noteKey } from "./database-storage.ts";
 import { putNote } from "./keeping-api.ts";
 import type { NoteSaveResult } from "./keeping-api.ts";
 import { keepDraft, recoverDraft } from "./note-draft.ts";
 import type { NoteDraft } from "./note-draft.ts";
 import type { OpenSave } from "./note-state.ts";
 import { dropSave, keepSave, keptSave } from "./save-memory.ts";
-import type { NoteAnswer } from "./save-memory.ts";
+import type { KeptSave, NoteAnswer } from "./save-memory.ts";
+
+function keep(database: string, itemId: number, save: KeptSave): void {
+  const key = noteKey(database, itemId);
+
+  if (isLeft(database)) dropSave(key);
+  else keepSave(key, save);
+}
 
 async function settled(
   database: string,
@@ -18,9 +25,9 @@ async function settled(
 
   if (keptSave(key)?.sent !== sent) return answer;
 
-  if (answer === null) keepSave(key, { sent, answer: null });
+  if (answer === null) keep(database, itemId, { sent, answer: null });
   else if (answer.kind === "restoring" && lost !== undefined) {
-    keepSave(key, { sent: lost, answer: null });
+    keep(database, itemId, { sent: lost, answer: null });
   } else dropSave(key);
 
   if (answer?.kind === "saved" && recoverDraft(database, itemId).draft?.body === sent.body) {
@@ -33,7 +40,7 @@ async function settled(
 export function sendNote(database: string, itemId: number, sent: Readonly<NoteDraft>): NoteAnswer {
   const answer = settled(database, itemId, sent);
 
-  keepSave(noteKey(database, itemId), { sent, answer });
+  keep(database, itemId, { sent, answer });
 
   return answer;
 }

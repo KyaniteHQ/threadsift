@@ -175,8 +175,8 @@ An address with a Highlight or `?note` belongs to one visit, so Back to it reach
 - The field is read-only while a save runs, and the save is kept outside the editor. Otherwise an owner who saves B, types A again and opens the Item once more would lose A: a read sent before the save still answers A, the draft equals it and is dropped, and then B is stored.
 - After a save with no answer, the text counts as unsaved even when it equals the last known Note, because the Instance may have stored the attempt or can still store it. A read at the revision of the attempt proves nothing. Only a read above it does, and it asks the owner when the texts differ. After a Keep mine with no answer, the version it was to replace leaves the screen, because Use newer would show it as saved while the Instance can hold the owner's text. After a refresh the page no longer knows of the attempt.
 - A draft that `sessionStorage` refuses is held in memory, and the Note says that it is kept only while the page is open. While memory holds an entry for an Item, no read looks into storage, so an older text cannot return. The entry also remembers a removal that storage refused.
-- A stored draft is offered unless `localStorage`, which names the library of this browser, says that the library was left. A browser can refuse or fill `localStorage` and still keep the draft in `sessionStorage`, and an editor that opened without the draft would then delete it.
-- A kept save is dropped where the drafts of a library are dropped, also in a tab that sees the sign-out of another tab. Otherwise the text would come back after the next sign-in.
+- An editor that could not read the stored draft shows the saved Note and leaves the draft stored, so the next editor that can read it offers it. Text that the owner types in between replaces it.
+- A kept save is dropped where the drafts of a library are dropped, also in a tab that sees the sign-out of another tab, and a save that is sent after that is not kept. Otherwise the text would come back after the next sign-in.
 
 ### Motion
 

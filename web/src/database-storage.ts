@@ -178,7 +178,7 @@ export function forgetTabNotesOfOtherLibraries(): void {
   };
 
   for (const key of storedKeys(tab)) {
-    if (ofAnotherLibrary(key)) unstore(tab, key);
+    if (ofAnotherLibrary(key) && !unstore(tab, key)) dropText(key);
   }
 
   forgetHeldWhere(ofAnotherLibrary);
@@ -196,7 +196,7 @@ function isEntered(database: string): boolean {
   return enteredBefore()?.database === database;
 }
 
-function isLeft(database: string): boolean {
+export function isLeft(database: string): boolean {
   const entered = enteredBefore();
 
   return entered !== null && entered.database !== database;
@@ -225,6 +225,7 @@ export interface DraftCopy {
 }
 
 interface DraftCopies {
+  readonly read: boolean;
   readonly held: boolean;
   readonly copies: ReadonlyArray<DraftCopy>;
 }
@@ -236,15 +237,20 @@ export function readDrafts(database: string, id: number): DraftCopies {
   if (inMemory !== null) {
     const { text, old } = inMemory;
 
-    return { held: text !== null, copies: text === null ? [] : [{ text, old }] };
+    return { read: true, held: text !== null, copies: text === null ? [] : [{ text, old }] };
   }
 
-  if (isLeft(database)) return { held: false, copies: [] };
+  const stored = readStorage(
+    () => ({ own: sessionStorage.getItem(key), old: localStorage.getItem(key) }),
+    null,
+  );
 
-  const own = readStorage(() => sessionStorage.getItem(key), null);
-  const old = readStorage(() => localStorage.getItem(key), null);
+  if (stored === null || !isEntered(database)) return { read: false, held: false, copies: [] };
+
+  const { own, old } = stored;
 
   return {
+    read: true,
     held: false,
     copies: [
       ...(own === null ? [] : [{ text: own, old: null }]),
@@ -272,13 +278,20 @@ export function changeDraft(
   if (isLeft(database)) return "dropped";
 
   const old = replaces ?? heldDraft(key)?.old ?? null;
-  const changed = text === null ? unstore(tab, key) : store(tab, database, key, text);
-  const oldGone = old === null || ((changed || text === null) && removeOld(key, old));
+  const removes = text === null && isEntered(database);
+  const changed = text === null ? removes && unstore(tab, key) : store(tab, database, key, text);
+  const oldGone = old === null || ((changed || removes) && removeOld(key, old));
 
   if (changed && oldGone) releaseDraft(key);
   else holdDraft(key, { text, old: oldGone ? null : old });
 
   return changed || text === null ? "stored" : "held";
+}
+
+export function dropHeldText(database: string, id: number): void {
+  const key = noteKey(database, id);
+
+  if (heldDraft(key)?.text !== null) releaseDraft(key);
 }
 
 export function forgetDrafts(database: string, id: number): void {

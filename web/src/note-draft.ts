@@ -11,21 +11,22 @@ const DraftSchema = z.object({ body: z.string(), revision: WholeCount });
 export type NoteDraft = z.infer<typeof DraftSchema>;
 
 export interface Recovery {
+  readonly read: boolean;
   readonly draft: NoteDraft | null;
   readonly old: OldCopy | null;
   readonly held: boolean;
 }
 
 export function recoverDraft(database: string, itemId: number): Recovery {
-  const { held, copies } = readDrafts(database, itemId);
+  const { read, held, copies } = readDrafts(database, itemId);
 
   for (const { text, old } of copies) {
     const draft = readStorage(() => DraftSchema.parse(JSON.parse(text)), null);
 
-    if (draft !== null) return { draft, old, held };
+    if (draft !== null) return { read, draft, old, held };
   }
 
-  return { draft: null, old: null, held: false };
+  return { read, draft: null, old: null, held: false };
 }
 
 export function keepDraft(

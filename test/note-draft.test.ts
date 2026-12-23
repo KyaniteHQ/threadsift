@@ -1,9 +1,20 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { forgetDrafts, forgetLibraryEntries } from "../web/src/database-storage.ts";
+import {
+  forgetDrafts,
+  forgetLibraryEntries,
+  forgetTabNotesOfOtherLibraries,
+} from "../web/src/database-storage.ts";
 import { keepDraft, recoverDraft } from "../web/src/note-draft.ts";
-import { ITEM, enter, refused, withFreshStorage } from "./note-storage.ts";
+import {
+  ITEM,
+  enter,
+  noteLibraryAsAnotherTab,
+  refuseAll,
+  refused,
+  withFreshStorage,
+} from "./note-storage.ts";
 
 const OLD_KEY = `threadsift.note-draft.one.${String(ITEM)}`;
 
@@ -13,15 +24,6 @@ const bodyOf = (database = "one") => recoverDraft(database, ITEM).draft?.body ??
 
 const keep = (body: string | null, old = recoverDraft("one", ITEM).old) =>
   keepDraft("one", ITEM, body === null ? null : draft(body), old);
-
-function refuseLocal(): void {
-  Object.defineProperty(globalThis, "localStorage", {
-    configurable: true,
-    get: () => {
-      throw new Error("storage refuses");
-    },
-  });
-}
 
 describe("a Note draft that the browser refuses to store", () => {
   withFreshStorage();
@@ -89,24 +91,21 @@ describe("a Note draft that the browser refuses to store", () => {
   });
 });
 
-describe("a stored Note draft when the browser refuses only the other storage", () => {
+describe("a stored Note draft while no record names its library", () => {
   withFreshStorage();
 
-  it("is offered, and stays stored until the owner saves or clears it", () => {
+  it("is neither offered nor removed, also when a save or a Delete makes it old", () => {
     keep("typed before");
-    refuseLocal();
-    assert.equal(bodyOf(), "typed before");
-    keep("typed before");
+
+    const allow = refuseAll("localStorage");
+
+    assert.equal(bodyOf(), null);
+    keep(null);
     assert.equal(sessionStorage.length, 1);
+    allow();
+    assert.equal(bodyOf(), null);
     keep(null);
     assert.equal(sessionStorage.length, 0);
-    assert.equal(bodyOf(), null);
-  });
-
-  it("is offered when the library could not be noted in a full storage", () => {
-    keep("typed before");
-    localStorage.clear();
-    assert.equal(bodyOf(), "typed before");
   });
 });
 
@@ -129,6 +128,17 @@ describe("a refused Note draft follows its library", () => {
     keep("second");
     refused.add("removeItem");
     await forgetLibraryEntries(() => true);
+    refused.clear();
+    await enter("one");
+    assert.equal(sessionStorage.length, 1);
+    assert.equal(bodyOf(), null);
+  });
+
+  it("goes at a sign-out in another tab, and a stored text that could not be removed does not return", async () => {
+    keep("first");
+    refused.add("removeItem");
+    noteLibraryAsAnotherTab(null);
+    forgetTabNotesOfOtherLibraries();
     refused.clear();
     await enter("one");
     assert.equal(sessionStorage.length, 1);

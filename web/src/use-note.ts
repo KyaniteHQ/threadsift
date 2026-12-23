@@ -3,9 +3,9 @@ import type { Dispatch, RefObject } from "react";
 
 import type { NoteView } from "../../src/core/contract/note-contract.ts";
 import { useLoadedDatabase } from "./database-context.ts";
-import type { OldCopy } from "./draft-memory.ts";
+import { dropHeldText } from "./database-storage.ts";
 import { keepDraft, recoverDraft } from "./note-draft.ts";
-import type { NoteDraft } from "./note-draft.ts";
+import type { NoteDraft, Recovery } from "./note-draft.ts";
 import { forgetUnanswered, openSave, sendNote } from "./note-saves.ts";
 import { noteFlags, noteReducer, noteStart, sendRevision } from "./note-state.ts";
 import type { NoteAction, NoteState, OpenSave } from "./note-state.ts";
@@ -27,11 +27,12 @@ function useSend(
   const follow = useCallback(
     async (sent: Readonly<NoteDraft>, answering: NoteAnswer, resolving: boolean): Promise<void> => {
       const answer = await answering;
+      const choiceStays = answer?.kind === "newer" || answer?.kind === "restoring";
 
       dispatch({ kind: "answer", answer, sent });
 
       if (answer?.kind === "saved") saved(answer.itemRevision);
-      if (resolving && (answer === null || answer.kind === "saved")) field.current?.focus();
+      if (resolving && !choiceStays) field.current?.focus();
     },
     [dispatch, field, saved],
   );
@@ -80,18 +81,27 @@ function useKeptDraft(
   itemId: number,
   { saved, draft }: Readonly<NoteState>,
   dirty: boolean,
-  { held, old }: Readonly<{ held: boolean; old: OldCopy | null }>,
+  { read, held, old }: Recovery,
 ): boolean {
   const database = useLoadedDatabase();
   const { revision } = saved;
+  const removes = useRef(read);
   const replaces = useRef(old);
   const [onlyHere, setOnlyHere] = useState(held);
 
   useEffect(() => {
-    const text = dirty ? { body: draft, revision } : null;
+    if (!dirty && !removes.current) {
+      dropHeldText(database, itemId);
+      setOnlyHere(false);
+      return;
+    }
 
-    setOnlyHere(keepDraft(database, itemId, text, replaces.current) === "held");
+    const text = dirty ? { body: draft, revision } : null;
+    const place = keepDraft(database, itemId, text, replaces.current);
+
+    if (place === "stored") removes.current = true;
     replaces.current = null;
+    setOnlyHere(place === "held");
   }, [database, itemId, dirty, draft, revision]);
 
   return onlyHere;

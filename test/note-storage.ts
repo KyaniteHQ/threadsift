@@ -61,6 +61,21 @@ export function noteLibraryAsAnotherTab(database: string | null): void {
 
 const STORES = ["sessionStorage", "localStorage"] as const;
 
+export function refuseAll(name: (typeof STORES)[number]): () => void {
+  const value = globalThis[name];
+
+  Object.defineProperty(globalThis, name, {
+    configurable: true,
+    get: () => {
+      throw new Error("storage refuses");
+    },
+  });
+
+  return () => {
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+  };
+}
+
 export function withFreshStorage(): void {
   const restore = keptGlobals(STORES);
 
