@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { beforeEach, describe, it } from "node:test";
+import { afterEach, beforeEach, describe, it } from "node:test";
 
 import { enterDatabase, forgetDrafts, forgetLibraryEntries } from "../web/src/database-storage.ts";
 import { keepDraft, recoverDraft } from "../web/src/note-draft.ts";
@@ -66,18 +66,35 @@ const keep = (body: string | null, old = recoverDraft("one", ITEM).old) =>
 let tab: Storage;
 let local: Storage;
 
-beforeEach(async () => {
-  refused.clear();
-  tab = browserStorage();
-  local = browserStorage();
-  Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: tab });
-  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: local });
-  await enter("other");
-  await enter("one");
-  forgetDrafts("one", ITEM);
-});
+const STORES = ["sessionStorage", "localStorage"] as const;
+
+function withFreshStorage(): void {
+  const before = STORES.map(
+    (name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const,
+  );
+
+  beforeEach(async () => {
+    refused.clear();
+    tab = browserStorage();
+    local = browserStorage();
+    Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: tab });
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: local });
+    await enter("other");
+    await enter("one");
+    forgetDrafts("one", ITEM);
+  });
+
+  afterEach(() => {
+    for (const [name, descriptor] of before) {
+      if (descriptor === undefined) Reflect.deleteProperty(globalThis, name);
+      else Object.defineProperty(globalThis, name, descriptor);
+    }
+  });
+}
 
 describe("a Note draft that the browser refuses to store", () => {
+  withFreshStorage();
+
   it("is what the next editor opens with, and says that only this page holds it", () => {
     assert.equal(keep("first"), "stored");
     refused.add("setItem");
@@ -142,6 +159,8 @@ describe("a Note draft that the browser refuses to store", () => {
 });
 
 describe("a refused Note draft follows its library", () => {
+  withFreshStorage();
+
   it("goes when another library is entered, which stores nothing for it", async () => {
     refused.add("setItem");
     keep("second");

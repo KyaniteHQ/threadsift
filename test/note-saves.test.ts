@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { beforeEach, describe, it, mock } from "node:test";
+import { afterEach, describe, it, mock } from "node:test";
 
 import { forgetSaves, openSave, runningSave, sendNote } from "../web/src/note-saves.ts";
 
@@ -25,7 +25,7 @@ async function lost(lose: (failure: Error) => void): Promise<void> {
 }
 
 describe("the Note saves of a tab", () => {
-  beforeEach(() => {
+  afterEach(() => {
     mock.restoreAll();
     forgetSaves();
   });
