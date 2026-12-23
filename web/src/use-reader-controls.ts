@@ -76,12 +76,14 @@ function useControls(
 
 export function useReaderControls({
   list,
+  query,
   route,
   attend,
   writes,
   pane,
 }: Readonly<{
   list: ListState;
+  query: string;
   route: Route;
   attend: (attention: Attention) => void;
   writes: Writes;
@@ -89,7 +91,7 @@ export function useReaderControls({
 }>): ReaderState {
   const { announce } = useShell();
   const { openId } = route;
-  const reading = useReading(list, route);
+  const reading = useReading(list, route, query);
   const heirRef = useRef<Heir | null>(null);
   const navigation = useNavigation(list, reading, route);
   const remove = useDeletion({ list, reading, route, heirRef, announce, remove: writes.remove });

@@ -13,6 +13,7 @@ import { z } from "zod";
 
 import { itemIdOf, itemPath } from "../../src/core/contract/item-path.ts";
 import type { ShareArrival } from "../../src/core/contract/share-address.ts";
+import { WholeCount } from "../../src/core/contract/whole-count.ts";
 import { arrivalAt, isItem, pathOf } from "./address.ts";
 import { reduceRoute, startRoute } from "./route-state.ts";
 import type { Entry, RouteEvent, RouteState, RouteStep } from "./route-state.ts";
@@ -35,18 +36,19 @@ export interface Route extends Pick<RouteState, "address" | "back" | "visit" | "
   readonly hold: (visit: number) => void;
 }
 
-const EntrySchema = z.object({ back: z.string() });
+const EntrySchema = z
+  .object({ back: z.string().nullable().catch(null), at: WholeCount.nullable().catch(null) })
+  .catch({ back: null, at: null });
 
 function entryHere(): Entry {
   const { pathname, search, hash } = window.location;
-  const kept = EntrySchema.safeParse(window.history.state);
 
-  return { address: `${pathname}${search}${hash}`, back: kept.success ? kept.data.back : null };
+  return { address: `${pathname}${search}${hash}`, ...EntrySchema.parse(window.history.state) };
 }
 
 function written({ state, writes }: RouteStep): RouteState {
-  for (const { kind, address, back } of writes) {
-    const kept = back === null ? null : { back };
+  for (const { kind, address, back, at } of writes) {
+    const kept = back === null ? { at } : { back, at };
 
     if (kind === "push") window.history.pushState(kept, "", address);
     else window.history.replaceState(kept, "", address);
@@ -106,7 +108,7 @@ function useRouteState(entered: RouteState) {
 
   useLayoutEffect(() => {
     shown.current = drawn.address;
-    send({ kind: "drawn", drawn: drawn.visit });
+    send({ kind: "drawn", drawn });
   }, [drawn, send]);
 
   usePopstate(live, draw);

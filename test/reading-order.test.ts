@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { queryOf } from "../web/src/filters.ts";
 import type { ListState } from "../web/src/list-state.ts";
 import { NO_READING, readingAfter, stepsOf, survivorOf } from "../web/src/reading-order.ts";
 import type { Reading } from "../web/src/reading-order.ts";
-import { OLDEST, itemOf, ready } from "./list-fixtures.ts";
+import { NO_SEARCH, OLDEST, itemOf, ready } from "./list-fixtures.ts";
 
 const A = itemOf(1, 900);
 const B = itemOf(2, 800);
@@ -12,13 +13,15 @@ const C = itemOf(3, 700);
 const D = itemOf(4, 600);
 const NEW = itemOf(5, 500);
 
+const QUERY = queryOf(NO_SEARCH);
+
 const openedFrom = (back: string | null, id: number, list: ListState): Reading =>
-  readingAfter(NO_READING, { openId: id, back }, list);
+  readingAfter(NO_READING, { openId: id, back, query: QUERY }, list);
 
 const opened = (id: number, list: ListState): Reading => openedFrom("/", id, list);
 
 const later = (reading: Reading, id: number, list: ListState): Reading =>
-  readingAfter(reading, { openId: id, back: "/" }, list);
+  readingAfter(reading, { openId: id, back: "/", query: QUERY }, list);
 
 const NO_STEPS = { previous: null, next: null };
 
@@ -76,8 +79,23 @@ describe("Previous and Next walk the list as it was when the reading started", (
     assert.equal(later(without, B.id, list).order, null);
   });
 
+  it("waits for the list of the filters the reading started from", () => {
+    const asked = { ...NO_SEARCH, topic: "x" };
+    const at = { openId: B.id, back: "/?topic=x", query: queryOf(asked) };
+    const waiting = readingAfter(NO_READING, at, list);
+
+    assert.deepEqual(stepsOf(waiting, list, B.id), NO_STEPS);
+
+    const topic = ready([B, D], null, asked);
+
+    assert.deepEqual(stepsOf(readingAfter(waiting, at, topic), topic, B.id), {
+      previous: null,
+      next: D.id,
+    });
+  });
+
   it("ends with the reading", () => {
-    const closed = readingAfter(reading, { openId: null, back: null }, list);
+    const closed = readingAfter(reading, { openId: null, back: null, query: QUERY }, list);
 
     assert.equal(closed.order, null);
     assert.deepEqual(opened(D.id, ready([D], null)).order?.ids, [D.id]);

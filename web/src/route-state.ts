@@ -1,8 +1,12 @@
 import { LIBRARY_PATH, canonical, isItem, refined, returnAddress, settled } from "./address.ts";
 
-export interface Entry {
+interface Place {
   readonly address: string;
   readonly back: string | null;
+}
+
+export interface Entry extends Place {
+  readonly at: number | null;
 }
 
 export interface Opener {
@@ -10,14 +14,22 @@ export interface Opener {
   readonly link: string;
 }
 
-export interface RouteState extends Entry {
+type Openers = ReadonlyArray<Readonly<{ at: number; opener: Opener }>>;
+
+interface Shown extends Place {
   readonly opener: Opener | null;
   readonly visit: number;
-  readonly drawn: number;
+}
+
+export interface RouteState extends Shown {
+  readonly at: number;
+  readonly openers: Openers;
+  readonly drawn: Shown;
+  readonly arrived: boolean;
   readonly held: boolean;
 }
 
-export type Write = Entry & { readonly kind: "push" | "replace" };
+export type Write = Place & { readonly kind: "push" | "replace"; readonly at: number };
 
 export interface RouteStep {
   readonly state: RouteState;
@@ -35,43 +47,79 @@ export type RouteEvent =
   | { readonly kind: "deliver"; readonly visit: number }
   | { readonly kind: "hold"; readonly visit: number }
   | { readonly kind: "renew" }
-  | { readonly kind: "drawn"; readonly drawn: number };
+  | { readonly kind: "drawn"; readonly drawn: Shown };
 
-const NO_VISIT = 0;
+const NOTHING_DRAWN: Shown = { address: "", back: null, opener: null, visit: 0 };
 
 function unmoved(state: RouteState): RouteStep {
   return { state, writes: [] };
 }
 
-function visited(now: RouteState, { address, back }: Entry): RouteState {
+function shownOf({ address, back, opener, visit }: Shown): Shown {
+  return { address, back, opener, visit };
+}
+
+function visited(now: RouteState, { address, back }: Place): RouteState {
   const reading = isItem(now.address) || isItem(address);
 
   return {
+    ...now,
     address,
     back,
     opener: reading ? now.opener : null,
     visit: now.visit + 1,
-    drawn: now.drawn,
+    arrived: false,
     held: false,
+  };
+}
+
+function openersAt(openers: Openers, at: number, opener: Opener | null): Openers {
+  const before = openers.filter((each) => each.at < at);
+
+  return opener === null ? before : [...before, { at, opener }];
+}
+
+function followedInPage(now: RouteState): RouteStep {
+  const { address, back, opener } = now;
+  const at = now.at + 1;
+
+  return {
+    state: { ...now, at, openers: openersAt(now.openers, at, opener) },
+    writes: [{ kind: "replace", address, back, at }],
   };
 }
 
 function arrived(now: RouteState, entry: Entry): RouteStep {
   const address = canonical(entry.address);
+  const madeByBrowser = entry.at === null && entry.back === null && entry.address !== address;
+
+  if (madeByBrowser && address === now.address) return followedInPage(now);
+
   const back = entry.back !== null && isItem(address) ? returnAddress(entry.back) : null;
+  const at = entry.at ?? 0;
+  const openers = entry.at === null ? [] : now.openers;
+  const state = { ...visited(now, { address, back }), at, openers, arrived: true };
 
   return {
-    state: visited(now, { address, back }),
-    writes: address === entry.address ? [] : [{ kind: "replace", address, back }],
+    state: isItem(address)
+      ? { ...state, opener: openers.find((each) => each.at === at)?.opener ?? null }
+      : state,
+    writes:
+      address === entry.address && entry.at !== null
+        ? []
+        : [{ kind: "replace", address, back, at }],
   };
 }
 
-function replaced(now: RouteState, entry: Entry): RouteStep {
-  return { state: visited(now, entry), writes: [{ kind: "replace", ...entry }] };
+function replaced(now: RouteState, { address, back }: Place): RouteStep {
+  return {
+    state: visited(now, { address, back }),
+    writes: [{ kind: "replace", address, back, at: now.at }],
+  };
 }
 
-function backFrom(now: RouteState): string | null {
-  return isItem(now.address) ? now.back : settled(now.address);
+function backFrom({ address, back }: Place): string | null {
+  return isItem(address) ? back : settled(address);
 }
 
 function delivered(now: RouteState): RouteStep {
@@ -81,8 +129,38 @@ function delivered(now: RouteState): RouteStep {
     ? unmoved(now)
     : {
         state: { ...now, address, held: false },
-        writes: [{ kind: "replace", address, back: now.back }],
+        writes: [{ kind: "replace", address, back: now.back, at: now.at }],
       };
+}
+
+function pushed(now: RouteState, { address, back }: Place, opener: Opener | null): RouteStep {
+  const at = now.at + 1;
+  const openers = openersAt(now.openers, at, isItem(address) ? opener : null);
+
+  return {
+    state: { ...visited(now, { address, back }), at, opener, openers },
+    writes: [...(now.held ? delivered(now).writes : []), { kind: "push", address, back, at }],
+  };
+}
+
+function pageOnScreen(now: RouteState): Shown {
+  const undrawn = now.drawn.visit !== now.visit;
+
+  return undrawn && (now.arrived || isItem(now.address)) ? now.drawn : now;
+}
+
+function openedItem(now: RouteState, address: string): RouteStep {
+  const from = pageOnScreen(now);
+  const place = { address, back: backFrom(from) };
+  const opener = isItem(from.address)
+    ? from.opener
+    : { page: settled(from.address), link: address };
+
+  if (from === now || now.arrived) return pushed(now, place, opener);
+
+  const { state, writes } = replaced(now, place);
+
+  return { state: { ...state, opener, openers: openersAt(now.openers, now.at, opener) }, writes };
 }
 
 function opened(now: RouteState, to: string): RouteStep {
@@ -90,20 +168,9 @@ function opened(now: RouteState, to: string): RouteStep {
 
   if (address === settled(now.address)) return unmoved(now);
 
-  const entry = { address, back: isItem(address) ? backFrom(now) : null };
-  const undrawnItem = isItem(now.address) && now.drawn !== now.visit;
+  if (isItem(address)) return openedItem(now, address);
 
-  if (undrawnItem && isItem(address)) return replaced(now, entry);
-
-  const opener = isItem(now.address) ? now.opener : { page: settled(now.address), link: address };
-
-  return {
-    state: {
-      ...visited(now, entry),
-      opener: isItem(address) || now.back === address ? opener : null,
-    },
-    writes: [...(now.held ? delivered(now).writes : []), { kind: "push", ...entry }],
-  };
+  return pushed(now, { address, back: null }, now.back === address ? now.opener : null);
 }
 
 export function reduceRoute(now: RouteState, event: RouteEvent): RouteStep {
@@ -142,15 +209,24 @@ export function reduceRoute(now: RouteState, event: RouteEvent): RouteStep {
     case "renew":
       return unmoved(visited(now, now));
     case "drawn":
-      return unmoved({ ...now, drawn: event.drawn });
+      return unmoved({ ...now, drawn: shownOf(event.drawn) });
     default:
       return event satisfies never;
   }
 }
 
 export function startRoute(entry: Entry): RouteStep {
-  return arrived(
-    { address: "/", back: null, opener: null, visit: NO_VISIT, drawn: NO_VISIT, held: false },
+  const { state, writes } = arrived(
+    {
+      ...NOTHING_DRAWN,
+      at: 0,
+      openers: [],
+      drawn: NOTHING_DRAWN,
+      arrived: false,
+      held: false,
+    },
     entry,
   );
+
+  return { state: { ...state, drawn: shownOf(state) }, writes };
 }

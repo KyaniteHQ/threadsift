@@ -21,11 +21,11 @@ const written = (
 ): Tab => {
   const tab = { entries: [...entries], at };
 
-  for (const { kind, address, back } of writes) {
+  for (const { kind, address, back, at: place } of writes) {
     if (kind === "push") tab.at += 1;
     tab.entries = [
       ...tab.entries.slice(0, tab.at),
-      { address, back },
+      { address, back, at: place },
       ...(kind === "push" ? [] : tab.entries.slice(tab.at + 1)),
     ];
   }
@@ -33,19 +33,31 @@ const written = (
   return { ...tab, state };
 };
 
-export const openTab = (address: string, back: string | null = null): Tab =>
-  written({ entries: [{ address, back }], at: 0 }, startRoute({ address, back }));
+export const openTab = (address: string, back: string | null = null): Tab => {
+  const entry = { address, back, at: null };
+
+  return written({ entries: [entry], at: 0 }, startRoute(entry));
+};
 
 export const send = (tab: Tab, event: RouteEvent): Tab =>
   written(tab, reduceRoute(tab.state, event));
 
-export const drawn = (tab: Tab): Tab => send(tab, { kind: "drawn", drawn: tab.state.visit });
+export const drawn = (tab: Tab): Tab => send(tab, { kind: "drawn", drawn: tab.state });
 
 export const travel = (tab: Tab, by: number): Tab => {
   const at = tab.at + by;
   const entry = entryAt(tab.entries, at);
 
   return written({ entries: tab.entries, at }, reduceRoute(tab.state, { kind: "arrive", entry }));
+};
+
+export const followFragment = ({ entries, at, state }: Tab): Tab => {
+  const entry = { address: `${entryAt(entries, at).address}#part`, back: null, at: null };
+
+  return written(
+    { entries: [...entries.slice(0, at + 1), entry], at: at + 1 },
+    reduceRoute(state, { kind: "arrive", entry }),
+  );
 };
 
 export const refreshed = (tab: Tab): Tab => written(tab, startRoute(entryAt(tab.entries, tab.at)));

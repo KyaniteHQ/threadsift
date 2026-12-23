@@ -5,8 +5,11 @@ import { HIGHLIGHTS_PAGE } from "../web/src/highlights-page-text.ts";
 import { DELETED, DELETE_CONFIRM } from "../web/src/reader-text.ts";
 import { addressOf, backControl } from "./address-items.ts";
 import { keptElsewhere } from "./note-editors-flow.ts";
+import { reader } from "./reader-side-items.ts";
 import { savedItem } from "./saved-item.ts";
 import { LIVE_REGION, askToDelete } from "./screen-checks.ts";
+
+const BACK_TO_THE_FIRST_READING = -4;
 
 const TWICE_KEPT = {
   url: "https://example.com/addresses/twice-kept",
@@ -17,7 +20,8 @@ const TWICE_KEPT = {
         { length: 12 },
         () => "A page needs a few paragraphs between two kept passages.",
       ),
-      "The second kept passage closes it.",
+      "The second kept passage closes it.[^1]",
+      "[^1]: The footnote that a reading passes through.",
     ].join("\n\n"),
     title: "A page with two Highlights",
   },
@@ -42,8 +46,17 @@ export async function highlightsGetTheFocusBack(page: Page): Promise<void> {
   await expect(linkTo(first)).toBeFocused();
   await linkTo(second).click();
   await expect(page).toHaveURL(addressOf(item, String.raw`\?highlight=${String(second)}`));
+  await reader(page).locator("[data-footnote-ref]").click();
+  await expect(page).toHaveURL(addressOf(item, String.raw`\?highlight=${String(second)}`));
+  await expect(backControl(page)).toHaveAccessibleName(HIGHLIGHTS_PAGE.title);
   await backControl(page).click();
   await expect(linkTo(second)).toBeFocused();
+  await page.evaluate((entries) => {
+    history.go(entries);
+  }, BACK_TO_THE_FIRST_READING);
+  await expect(page).toHaveURL(addressOf(item, String.raw`\?highlight=${String(first)}`));
+  await backControl(page).click();
+  await expect(linkTo(first)).toBeFocused();
 
   const search = page.getByRole("searchbox");
 
