@@ -1,5 +1,6 @@
 import { memo, useId, useRef } from "react";
 
+import { coverTextOf } from "../../src/core/contract/cover-text.ts";
 import type { ItemSort, ReadingState } from "../../src/core/contract/item-contract.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { OwnerOnly } from "./database-context.ts";
@@ -59,7 +60,7 @@ export const ItemRow = memo(function ItemRow({
       <RowText item={item} />
       <Status item={item} ids={ids} tryAgain={tryAgain} />
       <RowTopic item={item} />
-      {cardImages ? <ItemArt item={item} eager={eager} /> : null}
+      {cardImages ? <ItemArt image={item.image} cover={coverTextOf(item)} eager={eager} /> : null}
     </article>
   );
 });

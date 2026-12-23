@@ -41,7 +41,7 @@ const ITEM_IDENTITY = {
   community: items.community,
 };
 
-const READING_COLUMNS = {
+export const READING_COLUMNS = {
   revision:
     sql<number>`(select ${itemRevisions.revision} from ${itemRevisions} where ${itemRevisions.itemId} = ${items.id})`.as(
       "revision",
@@ -87,19 +87,6 @@ export function selectItems<Fields extends typeof ITEM_COLUMNS>(
     .from(items)
     .leftJoin(digests, digestOn(rule))
     .leftJoin(githubRepos, eq(githubRepos.itemId, items.id));
-}
-
-const SHELF_COLUMNS = {
-  id: items.id,
-  source: items.source,
-  savedAt: items.savedAt,
-  title: itemTitle(),
-  summary: sql<string | null>`${digests.summary}`,
-  ...READING_COLUMNS,
-};
-
-export function shelfItems(db: Database) {
-  return db.select(SHELF_COLUMNS).from(items).leftJoin(digests, digestOn("current"));
 }
 
 function listedItems(db: Database) {

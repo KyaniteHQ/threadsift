@@ -78,8 +78,18 @@ for (const target of TARGETS) {
     const { instance } = await target(t);
     const { db } = instance.core;
     const [old = 0, today = 0] = await filled(db, TODAY, [
-      { title: "Fetched", source: "other", kind: "link" },
-      { savedAt: TODAY, title: "Today", readingProgress: 100 },
+      {
+        title: "Fetched",
+        source: "other",
+        kind: "link",
+        normalizedUrl: "https://example.com/old",
+      },
+      {
+        savedAt: TODAY,
+        title: "Today",
+        normalizedUrl: "https://example.com/today",
+        readingProgress: 100,
+      },
     ]);
 
     await db.insert(digests).values({
@@ -101,7 +111,12 @@ for (const target of TARGETS) {
           id: today,
           source: "article",
           title: "Today",
+          normalizedUrl: "https://example.com/today",
           summary: null,
+          digestTopic: null,
+          digestTopicKey: null,
+          image: null,
+          cover: { kind: "quote", text: "Text." },
           savedAt: TODAY,
           revision: 0,
           readingProgress: 100,
@@ -112,7 +127,12 @@ for (const target of TARGETS) {
         id: old,
         source: "other",
         title: "Clean",
+        normalizedUrl: "https://example.com/old",
         summary: "Two lines.",
+        digestTopic: null,
+        digestTopicKey: null,
+        image: null,
+        cover: { kind: "quote", text: "Text." },
         savedAt: TODAY - 3 * DAY_MS,
         revision,
         readingProgress: null,

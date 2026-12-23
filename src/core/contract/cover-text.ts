@@ -1,11 +1,32 @@
-import { collapsed } from "../../src/core/contract/format.ts";
-import type { Item } from "../../src/core/contract/item-wire.ts";
-import { whereOf } from "../../src/core/contract/link-place.ts";
+import { z } from "zod";
+
+import { collapsed } from "./format.ts";
+import type { Item } from "./item-wire.ts";
+import { whereOf } from "./link-place.ts";
 import { shortened } from "./shortened.ts";
 
-type CoverText = Readonly<{ kind: "quote" | "place"; text: string }>;
+export const CoverTextSchema = z
+  .object({ kind: z.enum(["quote", "place"]), text: z.string() })
+  .readonly();
 
-const COVER_CHARACTERS = 40;
+export type CoverText = z.infer<typeof CoverTextSchema>;
+
+type CoverSource = Readonly<
+  Pick<
+    Item,
+    | "source"
+    | "kind"
+    | "normalizedUrl"
+    | "originalUrl"
+    | "community"
+    | "shownTitle"
+    | "excerpt"
+    | "description"
+    | "firstKept"
+  >
+>;
+
+const QUOTE_CHARACTERS = 40;
 const OPENING_LETTERS = 24;
 const FIRST_SENTENCE = /^.+?[.!?](?=\s|$)/u;
 
@@ -19,10 +40,10 @@ function openingOf(text: string): string {
 function quoteFrom(text: string): string {
   const [sentence = text] = FIRST_SENTENCE.exec(text) ?? [];
 
-  return shortened(sentence, COVER_CHARACTERS);
+  return shortened(sentence, QUOTE_CHARACTERS);
 }
 
-export function coverTextOf(item: Readonly<Item>): CoverText {
+export function coverTextOf(item: CoverSource): CoverText {
   const title = openingOf(item.shownTitle ?? "");
   const own = [item.excerpt, item.description, item.firstKept?.text]
     .map((text) => collapsed(text ?? ""))

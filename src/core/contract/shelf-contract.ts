@@ -1,7 +1,10 @@
 import { z } from "zod";
 
 import { CanonicalNumberSchema } from "./canonical-number.ts";
+import { CoverTextSchema } from "./cover-text.ts";
 import { SOURCES } from "./item-contract.ts";
+import { ItemImageSchema } from "./item-image.ts";
+import { HttpUrlSchema } from "./item-wire.ts";
 import { ReadingProgressSchema } from "./reading-progress.ts";
 import { DAY_MS } from "./time-units.ts";
 import { WholeCount } from "./whole-count.ts";
@@ -29,7 +32,19 @@ const ShelfItemSchema = z
     id: z.number().int(),
     source: z.enum(SOURCES),
     title: z.string().nullable(),
+    normalizedUrl: HttpUrlSchema,
     summary: z.string().nullable(),
+    digestTopic: z.string().nullable(),
+    digestTopicKey: z
+      .string()
+      .nullable()
+      .describe("The key of the Item's Topic, or null when the Item has no Topic."),
+    image: ItemImageSchema.nullable().describe(
+      "The picture the library shows for the Item, by the rule of the Item list.",
+    ),
+    cover: CoverTextSchema.describe(
+      "The text of the Item's Cover, which stands in place of a picture: a `quote` from the Item, or the `place` it came from.",
+    ),
     savedAt: z.number().int(),
     revision: WholeCount,
     readingProgress: ReadingProgressSchema.nullable(),

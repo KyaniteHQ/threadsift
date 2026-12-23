@@ -1,8 +1,8 @@
 import { useCallback, useState } from "react";
 import type { SyntheticEvent } from "react";
 
+import type { CoverText } from "../../src/core/contract/cover-text.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
-import { coverTextOf } from "./cover-text.ts";
 
 const SMALL_PICTURE_LONG_SIDE = 600;
 
@@ -55,9 +55,7 @@ function RowPicture({
   );
 }
 
-function Cover({ item }: Readonly<{ item: Item }>) {
-  const { kind, text } = coverTextOf(item);
-
+function Cover({ cover: { kind, text } }: Readonly<{ cover: CoverText }>) {
   return (
     <span className="it-pic it-cover" aria-hidden="true">
       <span className="it-cover-text" data-kind={kind} dir="auto">
@@ -67,12 +65,15 @@ function Cover({ item }: Readonly<{ item: Item }>) {
   );
 }
 
-export function ItemArt({ item, eager }: Readonly<{ item: Item; eager: boolean }>) {
+export function ItemArt({
+  image,
+  cover,
+  eager,
+}: Readonly<{ image: Item["image"]; cover: CoverText; eager: boolean }>) {
   const [broken, setBroken] = useState<string | null>(null);
-  const { image } = item;
 
   return image === null || image.url === broken ? (
-    <Cover item={item} />
+    <Cover cover={cover} />
   ) : (
     <RowPicture key={image.url} image={image} eager={eager} broke={setBroken} />
   );

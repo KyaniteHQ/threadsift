@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { RefObject } from "react";
 
+import { coverTextOf } from "../../src/core/contract/cover-text.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { shownUrl } from "../../src/core/contract/link-place.ts";
 import { ItemArt } from "./ItemArt.tsx";
@@ -60,7 +61,9 @@ export function WallPeek({
 
   return item === null ? null : (
     <div className="peek" data-topic={topicHue(item.digestTopicKey)} aria-hidden="true">
-      {cardImages ? <ItemArt key={item.id} item={item} eager /> : null}
+      {cardImages ? (
+        <ItemArt key={item.id} image={item.image} cover={coverTextOf(item)} eager />
+      ) : null}
       <strong dir="auto">{item.shownTitle ?? shownUrl(item.normalizedUrl)}</strong>
       {item.summary === null ? null : <p dir="auto">{item.summary}</p>}
     </div>

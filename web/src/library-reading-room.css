@@ -232,6 +232,9 @@
   .lib-main > * {
     --edge: 16px;
   }
+  .shelf {
+    display: flow-root;
+  }
   .shelf-lead {
     margin-block-start: var(--s1);
     padding: 18px 18px 14px;

@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { setImmediate } from "node:timers/promises";
 
 import type { OlderSwapRequest, Shelf, ShelfItem } from "../src/core/contract/shelf-contract.ts";
-import { drawnShelf } from "../web/src/drawn-shelf.ts";
+import { drawnShelf, shelfFace } from "../web/src/drawn-shelf.ts";
 import type { ListQuery } from "../web/src/filters.ts";
 import { createShelf, shelvedIds } from "../web/src/shelf.ts";
 import type { ShelfAnswer } from "../web/src/shelf.ts";
@@ -15,7 +15,12 @@ const itemOf = (id: number): ShelfItem => ({
   id,
   source: "article",
   title: `Item ${String(id)}`,
+  normalizedUrl: `https://example.com/${String(id)}`,
   summary: null,
+  digestTopic: null,
+  digestTopicKey: null,
+  image: null,
+  cover: { kind: "quote", text: `Item ${String(id)}` },
   savedAt: DAY - 1,
   revision: 1,
   readingProgress: null,
@@ -254,4 +259,24 @@ it("draws the shelf without a search or filter, and only while it and the librar
   assert.equal(drawnFor({ source: "reddit" }), null);
   assert.equal(drawnShelf(ready(listed, null), shelfOf(null)), null);
   assert.equal(drawnShelf({ ...ready([], null), counts: { ...COUNTS, total: 0 } }, shelf), null);
+});
+
+it("draws an Item from the shelf's answer until the list holds a newer copy of it", () => {
+  const shelved = itemOf(1);
+  const copy = { ...listedItem(1, DAY), shownTitle: null, summary: "Two lines." };
+  const image = { url: "/api/files/a.png", alt: "" };
+  const { title, summary, digestTopicKey, cover } = shelved;
+  const answered = { title, summary, digestTopicKey, cover, image };
+  const faceBeside = (...listed: ReadonlyArray<typeof copy>) =>
+    shelfFace(ready(listed, null), { ...shelved, image });
+
+  assert.deepEqual(faceBeside(), answered, "outside the loaded rows");
+  assert.deepEqual(faceBeside({ ...copy, revision: 1 }), answered, "the same revision");
+  assert.deepEqual(faceBeside({ ...copy, revision: 2 }), {
+    title: "example.com/1",
+    summary: "Two lines.",
+    digestTopicKey: null,
+    image: null,
+    cover: { kind: "place", text: "example.com" },
+  });
 });
