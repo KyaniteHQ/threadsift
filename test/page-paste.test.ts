@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { describe, it, mock } from "node:test";
+import { describe, it } from "node:test";
+import type { TestContext } from "node:test";
 
 import { NOW_HEADER } from "../src/core/contract/access-contract.ts";
 import { hearInstanceTime } from "../web/src/instance-clock.ts";
@@ -30,12 +31,12 @@ describe("a Paste in the masthead of a page that is not the Library", () => {
 
   hearInstanceTime(new Headers({ [NOW_HEADER]: "1000" }));
 
-  async function pasted() {
+  async function pasted(t: TestContext) {
     cardDrawn.mock.resetCalls();
 
     const answer = Promise.withResolvers<Response>();
 
-    mock.method(globalThis, "fetch", () => answer.promise);
+    t.mock.method(globalThis, "fetch", () => answer.promise);
 
     const { close } = await openOn(page, tabAt("/topics", [itemOf(ITEM, 1)]));
     const { route, store } = lastDrawn(tabDrawn);
@@ -59,8 +60,8 @@ describe("a Paste in the masthead of a page that is not the Library", () => {
     };
   }
 
-  it("keeps an Item that waits for its delete and opens it", async () => {
-    const { route, store, close, answers } = await pasted();
+  it("keeps an Item that waits for its delete and opens it", async (t) => {
+    const { route, store, close, answers } = await pasted(t);
 
     assert.equal(store.deletions.hidden().get(ITEM), "waiting");
     await answers(KNOWN);
@@ -70,8 +71,8 @@ describe("a Paste in the masthead of a page that is not the Library", () => {
     await close();
   });
 
-  it("goes to the Library for a new Item, which shows its card once", async () => {
-    const { route, close, answers } = await pasted();
+  it("goes to the Library for a new Item, which shows its card once", async (t) => {
+    const { route, close, answers } = await pasted(t);
 
     await answers(NEW);
 
@@ -85,8 +86,8 @@ describe("a Paste in the masthead of a page that is not the Library", () => {
 
   for (const status of [KNOWN, NEW]) {
     for (const to of ["/log", "/items/3"]) {
-      it(`stays at ${to} when the owner went there before the answer ${String(status)}, and still keeps the Item`, async () => {
-        const { route, store, close, answers } = await pasted();
+      it(`stays at ${to} when the owner went there before the answer ${String(status)}, and still keeps the Item`, async (t) => {
+        const { route, store, close, answers } = await pasted(t);
 
         route.navigate(to);
         await settledPage();

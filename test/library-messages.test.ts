@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it, mock } from "node:test";
+import type { TestContext } from "node:test";
 
 import { NOW_HEADER } from "../src/core/contract/access-contract.ts";
 import { DatabaseContext } from "../web/src/database-context.ts";
@@ -42,10 +43,10 @@ async function openLibrary(page: Readonly<Element>) {
   return { store: lastDrawn(draws), close };
 }
 
-function heldFetch() {
+function heldFetch(t: TestContext) {
   const calls: Array<Call> = [];
 
-  mock.method(globalThis, "fetch", () => {
+  t.mock.method(globalThis, "fetch", () => {
     const call = Promise.withResolvers<Response>();
 
     calls.push(call);
@@ -61,8 +62,8 @@ const lost = () => new TypeError("no connection");
 describe("the messages of a library that is left", () => {
   const page = reactPage();
 
-  it("closes the message of a mark that failed, because it holds a title", async () => {
-    const calls = heldFetch();
+  it("closes the message of a mark that failed, because it holds a title", async (t) => {
+    const calls = heldFetch(t);
     const { store, close } = await openLibrary(page);
 
     store.marks.press(PRESSED, true);
@@ -101,8 +102,8 @@ describe("the messages of a library that is left", () => {
   ] as const;
 
   for (const [end, ends] of lateEnds) {
-    it(`says nothing and sends no waiting press when the late answer of a mark ${end}`, async () => {
-      const calls = heldFetch();
+    it(`says nothing and sends no waiting press when the late answer of a mark ${end}`, async (t) => {
+      const calls = heldFetch(t);
       const { store, close } = await openLibrary(page);
       const rechecks = DATABASE.recheck.mock.callCount();
 
@@ -126,7 +127,7 @@ describe("the messages of a library that is left", () => {
     t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
     hearInstanceTime(new Headers({ [NOW_HEADER]: "1000" }));
 
-    const calls = heldFetch();
+    const calls = heldFetch(t);
     const { store, close } = await openLibrary(page);
 
     store.deletions.press(PRESSED);
@@ -145,7 +146,7 @@ describe("the message of a delete", () => {
     t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
     hearInstanceTime(new Headers({ [NOW_HEADER]: "1000" }));
 
-    const calls = heldFetch();
+    const calls = heldFetch(t);
     const { store, close } = await openLibrary(page);
 
     store.deletions.press(PRESSED);
@@ -165,7 +166,7 @@ describe("the message of a delete", () => {
     t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
     hearInstanceTime(new Headers({ [NOW_HEADER]: "1000" }));
 
-    const calls = heldFetch();
+    const calls = heldFetch(t);
     const { store, close } = await openLibrary(page);
 
     store.deletions.press(PRESSED);

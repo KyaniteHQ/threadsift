@@ -22,10 +22,10 @@ function removeRecord(): () => void {
 describe("an editor of a Note whose save runs", () => {
   const page = reactPage();
 
-  it("takes the answer that arrives between its first drawing and its effects", async () => {
+  it("takes the answer that arrives between its first drawing and its effects", async (t) => {
     const { promise, reject } = Promise.withResolvers<Response>();
 
-    mock.method(globalThis, "fetch", () => promise);
+    t.mock.method(globalThis, "fetch", () => promise);
 
     const answer = sendNote(LIBRARY, ITEM, SENT);
 
@@ -49,13 +49,13 @@ describe("an editor of a Note whose save runs", () => {
     await close();
   });
 
-  it("gives the focus to its field when the answer to Keep mine takes the pressed button away", async () => {
+  it("gives the focus to its field when the answer to Keep mine takes the pressed button away", async (t) => {
     const answers = [
       Response.json({ error: "conflict", note: { body: "C", revision: 2 } }, { status: 409 }),
       new Response(null, { status: 412 }),
     ];
 
-    mock.method(globalThis, "fetch", () => Promise.resolve(answers.shift()));
+    t.mock.method(globalThis, "fetch", () => Promise.resolve(answers.shift()));
     keepDraft(LIBRARY, ITEM, SENT, null);
 
     const { note, close } = await openNote(page);
