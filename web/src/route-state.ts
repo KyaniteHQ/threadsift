@@ -178,7 +178,11 @@ function opened(now: RouteState, to: string): RouteStep {
 
   if (toItem) return openedItem(now, address);
 
-  return pushed(now, { address, back: null }, now.back === address ? now.opener : null);
+  return pushed(
+    now,
+    { address: canonical(to), back: null },
+    now.back === address ? now.opener : null,
+  );
 }
 
 export function reduceRoute(now: RouteState, event: RouteEvent): RouteStep {

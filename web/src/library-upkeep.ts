@@ -12,7 +12,6 @@ import type { Mark } from "./use-marks.ts";
 
 export function useSave(reads: Reads, setList: SetList) {
   const database = useLoadedDatabase();
-  const { deletions } = useLibraryStore();
 
   return useCallback(
     async (target: SaveTarget): Promise<SaveResult> => {
@@ -27,13 +26,11 @@ export function useSave(reads: Reads, setList: SetList) {
         withKnown(current, result.item, result.change === "added" ? "new" : "known"),
       );
 
-      if (target.kind === "paste") deletions.keep(result.item.id);
-
       reads.reload();
 
       return result;
     },
-    [database, deletions, reads, setList],
+    [database, reads, setList],
   );
 }
 

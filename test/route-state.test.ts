@@ -238,6 +238,17 @@ describe("a share belongs to the entry it arrived on", () => {
     assert.deepEqual(addressesOf(open(waiting, "/reset")), [LINK, "/reset"]);
   });
 
+  it("reaches the Library from another page of the app and leaves the entry once it is shown", () => {
+    const sent = open(openTab("/topics"), "/?saved=7");
+
+    assert.equal(here(sent), "/?saved=7");
+
+    const shown = send(sent, { kind: "deliver", visit: sent.state.visit });
+
+    assert.deepEqual(addressesOf(shown), ["/topics", "/"]);
+    assert.equal(shown.state.visit, sent.state.visit);
+  });
+
   it("waits through a refresh, a sign-in and a link to its own page", () => {
     const waiting = openTab(LINK);
 

@@ -26,6 +26,18 @@ export async function drawn(): Promise<void> {
   await nextTurn();
 }
 
+type Draws<Value> = Readonly<{
+  mock: Readonly<{ calls: ReadonlyArray<Readonly<{ arguments: ReadonlyArray<Value> }>> }>;
+}>;
+
+export function lastDrawn<Value>(draws: Draws<Value>): NonNullable<Value> {
+  const last = draws.mock.calls.at(-1)?.arguments[0];
+
+  if (last === undefined || last === null) throw new Error("nothing was drawn");
+
+  return last;
+}
+
 export async function openOn(page: Readonly<Element>, node: ReactNode) {
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(page);
