@@ -103,7 +103,7 @@ Run no `codex` command in that home before step 2. A command that loads Codex's 
 
 Threadsift sends X links to Grok Bot, which reads the posts and replies and saves them back. The [Grok Bot README](../../bot/README.md) says how to install and update the bot.
 
-The bot runs in Grok's cloud, so it needs a public `https` address for the Instance. Set `THREADSIFT_PUBLIC_ORIGIN` to that address, then recreate the container or deploy the Worker. Then open **Bot setup** in the Instance menu and follow its 4 steps. **Send test task** costs the bot one run.
+The bot runs in Grok's cloud, so it needs a public `https` address for the Instance. Set `THREADSIFT_PUBLIC_ORIGIN` to that address, then recreate the container or deploy the Worker. Then open **Bot setup** in the **Menu** and follow its 4 steps. **Send test task** costs the bot one run.
 
 In Settings, X posts, choose the reader of pasted X links: Auto (the default), Grok Bot or X API (paid). The Auto line names the reader it would use now. Auto uses the bot when it can send. Otherwise it uses the X API when a Bearer token is saved, which spends your X API credit. With neither, the link stays a Link-only Item.
 

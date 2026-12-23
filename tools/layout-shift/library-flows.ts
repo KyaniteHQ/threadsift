@@ -211,7 +211,7 @@ export const importRun: Steps = async (page, tools) => {
       "type three links",
       () => fill(page.getByRole("textbox", { name: "Links" }), links.join("\n")),
     ],
-    ["Start import", () => button(page, "Start import").click()],
+    ["Import links", () => button(page, "Import links").click()],
     wait(page, 11_000),
     [
       "remove the imported Items",

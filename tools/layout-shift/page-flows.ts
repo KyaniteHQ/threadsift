@@ -217,7 +217,7 @@ export const highlightsActions: Steps = (page, tools) => {
     ["type a search", () => search.pressSequentially("rattle", { delay: 120 })],
     ["clear the search", () => fill(search, "")],
     ...bySource,
-    ["open a Highlight in the Reader", () => page.locator("main article a").first().click()],
+    ["open a Highlight in the Reader", () => page.locator("main .hp-open").first().click()],
   ]);
 };
 
@@ -239,15 +239,8 @@ export const pageToPage: Steps = (page, tools) => {
     ...["Index", "Highlights", "Proposals", "Log", "Library", "Index"].map((name) => go(name)),
     ["open the Menu", () => openOwnerMenu(page)],
     ["close it with Escape", () => page.keyboard.press("Escape")],
-    [
-      "open a Topic page from the Index",
-      () =>
-        main
-          .getByRole("link", { name: /topic page$/u })
-          .nth(1)
-          .click(),
-    ],
-    ["open an Item from the Topic page", () => main.locator("article a").first().click()],
+    ["open a Topic page from the Index", () => main.locator(".ix-row a").nth(1).click()],
+    ["open an Item from the Topic page", () => main.locator(".ti-row a").first().click()],
   ]);
 };
 
