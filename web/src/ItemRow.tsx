@@ -59,7 +59,9 @@ export const ItemRow = memo(function ItemRow({
       <RowText item={item} />
       <Status item={item} ids={ids} tryAgain={tryAgain} />
       <RowTopic item={item} />
-      {cardImages ? <ItemArt image={item.image} cover={coverTextOf(item)} eager={eager} /> : null}
+      {cardImages ? (
+        <ItemArt source={item.source} image={item.image} cover={coverTextOf(item)} eager={eager} />
+      ) : null}
     </article>
   );
 });

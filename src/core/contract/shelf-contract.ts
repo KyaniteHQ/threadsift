@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 import { CanonicalNumberSchema } from "./canonical-number.ts";
-import { CoverTextSchema } from "./cover-text.ts";
 import { SOURCES } from "./item-contract.ts";
 import { ItemImageSchema } from "./item-image.ts";
 import { HttpUrlSchema } from "./item-wire.ts";
@@ -44,9 +43,12 @@ const ShelfItemSchema = z
     image: ItemImageSchema.nullable().describe(
       "The picture the library shows for the Item, by the rule of the Item list.",
     ),
-    cover: CoverTextSchema.describe(
-      "The text of the Item's Cover, which stands in place of a picture: a `quote` from the Item, or the `place` it came from.",
-    ),
+    cover: z
+      .string()
+      .nullable()
+      .describe(
+        "The Item's own words that its Cover shows in place of a picture, or null when it has none and the Cover shows the mark of its Source.",
+      ),
     savedAt: z.number().int(),
     revision: WholeCount,
     readingProgress: ReadingProgressSchema.nullable(),

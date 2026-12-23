@@ -14,10 +14,7 @@ import { COVER_COLUMNS } from "./item-view-columns.ts";
 const SHELF_COLUMNS = {
   id: items.id,
   source: items.source,
-  kind: items.kind,
   normalizedUrl: items.normalizedUrl,
-  originalUrl: items.originalUrl,
-  community: items.community,
   savedAt: items.savedAt,
   title: itemTitle(),
   summary: sql<string | null>`${digests.summary}`,
@@ -40,9 +37,6 @@ export function shelfItems(db: Database) {
 export type ShelfRow = Awaited<ReturnType<typeof shelfItems>>[number];
 
 export function shelfItemOf({
-  kind,
-  originalUrl,
-  community,
   description,
   excerpt,
   firstKept,
@@ -50,12 +44,9 @@ export function shelfItemOf({
   imageAlt,
   ...item
 }: Readonly<ShelfRow>): ShelfItem {
-  const { source, normalizedUrl, title: shownTitle } = item;
-  const place = { source, kind, normalizedUrl, originalUrl, community };
-
   return {
     ...item,
     image: itemImageOf({ imageKey, imageAlt }),
-    cover: coverTextOf({ ...place, shownTitle, excerpt, description, firstKept }),
+    cover: coverTextOf({ shownTitle: item.title, excerpt, description, firstKept }),
   };
 }

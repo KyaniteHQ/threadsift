@@ -22,6 +22,11 @@ const PATHS = {
   chevron: ["M6 9l6 6 6-6"],
   person: ["M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0", "M4 21a8 8 0 0 1 16 0"],
   picture: ["M4 5h16v14H4z", "M4 16l4.5-4.5 3.5 3.5 2.5-2.5L20 17", "M15.5 9.5v0.01"],
+  article: ["M6 4h12v16H6z", "M9 8h6", "M9 12h6", "M9 16h3"],
+  link: [
+    "M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1 1",
+    "M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
+  ],
 } as const;
 
 export function Icon({

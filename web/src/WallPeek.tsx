@@ -61,7 +61,13 @@ export function WallPeek({
   return item === null ? null : (
     <div className="peek" data-topic={item.digestTopicColor ?? "none"} aria-hidden="true">
       {cardImages ? (
-        <ItemArt key={item.id} image={item.image} cover={coverTextOf(item)} eager />
+        <ItemArt
+          key={item.id}
+          source={item.source}
+          image={item.image}
+          cover={coverTextOf(item)}
+          eager
+        />
       ) : null}
       <strong dir="auto">{item.shownTitle ?? shownUrl(item.normalizedUrl)}</strong>
       {item.summary === null ? null : <p dir="auto">{item.summary}</p>}

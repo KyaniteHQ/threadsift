@@ -21,7 +21,7 @@ const itemOf = (id: number): ShelfItem => ({
   digestTopicKey: null,
   digestTopicColor: null,
   image: null,
-  cover: { kind: "quote", text: `Item ${String(id)}` },
+  cover: `Item ${String(id)}`,
   savedAt: DAY - 1,
   revision: 1,
   readingProgress: null,
@@ -278,6 +278,6 @@ it("draws an Item from the shelf's answer until the list holds a newer copy of i
     summary: "Two lines.",
     digestTopicColor: null,
     image: null,
-    cover: { kind: "place", text: "example.com" },
+    cover: null,
   });
 });

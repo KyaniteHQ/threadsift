@@ -455,6 +455,13 @@ fieldset.fl-group {
   container-type: size;
   background: var(--topic);
   color: var(--on-topic-quote);
+
+  > svg {
+    place-self: center;
+    width: clamp(24px, 30cqmin, 64px);
+    height: auto;
+    aspect-ratio: 1;
+  }
 }
 .it-cover-text {
   font-family: var(--f-display);
@@ -465,10 +472,10 @@ fieldset.fl-group {
   overflow-wrap: anywhere;
   text-wrap: balance;
 }
-.it-cover-text[data-kind="quote"]::before {
+.it-cover-text::before {
   content: "“";
 }
-.it-cover-text[data-kind="quote"]::after {
+.it-cover-text::after {
   content: "”";
 }
 

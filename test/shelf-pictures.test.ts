@@ -151,12 +151,12 @@ for (const target of TARGETS) {
     assert.deepEqual(
       shelved.map(({ cover }) => cover),
       [
-        { kind: "quote", text: "Text." },
-        { kind: "place", text: "example.com" },
-        { kind: "quote", text: "Keeps one thing in one place." },
-        { kind: "quote", text: "It runs on one small box." },
-        { kind: "place", text: "example.com" },
-        { kind: "quote", text: "The first line." },
+        "Text.",
+        null,
+        "Keeps one thing in one place.",
+        "It runs on one small box.",
+        null,
+        "The first line.",
       ],
     );
     assert.deepEqual(

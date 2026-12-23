@@ -18,10 +18,11 @@ type Pictured = Placed & Readonly<{ cardImages: boolean }>;
 
 function ContinueReading({ list, item, cardImages }: Pictured) {
   const { title, summary, digestTopicColor, image, cover } = shelfFace(list, item);
-
   return (
     <article className="shelf-lead" data-topic={digestTopicColor ?? "none"}>
-      {cardImages ? <ItemArt key={item.id} image={image} cover={cover} eager /> : null}
+      {cardImages ? (
+        <ItemArt key={item.id} source={item.source} image={image} cover={cover} eager />
+      ) : null}
       <div className="shelf-text">
         <h2 className="shelf-title">
           <ShelfTitle item={item} title={title} />
@@ -96,7 +97,9 @@ function OlderItem({
       <div className="shelf-older-item" aria-live="polite">
         {alone ? null : (
           <div className="shelf-older-row" data-topic={digestTopicColor ?? "none"}>
-            {cardImages ? <ItemArt key={item.id} image={image} cover={cover} eager /> : null}
+            {cardImages ? (
+              <ItemArt key={item.id} source={item.source} image={image} cover={cover} eager />
+            ) : null}
             <h3>
               <ShelfTitle item={item} title={title} />
             </h3>

@@ -1,8 +1,9 @@
 import { useCallback, useState } from "react";
 import type { SyntheticEvent } from "react";
 
-import type { CoverText } from "../../src/core/contract/cover-text.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
+import type { ShelfItem } from "../../src/core/contract/shelf-contract.ts";
+import { SourceSign } from "./SourceSign.tsx";
 
 const SMALL_PICTURE_LONG_SIDE = 600;
 
@@ -55,25 +56,30 @@ function RowPicture({
   );
 }
 
-function Cover({ cover: { kind, text } }: Readonly<{ cover: CoverText }>) {
+function Cover({ source, cover }: Readonly<Pick<ShelfItem, "source" | "cover">>) {
   return (
     <span className="it-pic it-cover" aria-hidden="true">
-      <span className="it-cover-text" data-kind={kind} dir="auto">
-        {text}
-      </span>
+      {cover === null ? (
+        <SourceSign source={source} />
+      ) : (
+        <span className="it-cover-text" dir="auto">
+          {cover}
+        </span>
+      )}
     </span>
   );
 }
 
 export function ItemArt({
+  source,
   image,
   cover,
   eager,
-}: Readonly<{ image: Item["image"]; cover: CoverText; eager: boolean }>) {
+}: Readonly<Pick<ShelfItem, "source" | "image" | "cover"> & { eager: boolean }>) {
   const [broken, setBroken] = useState<string | null>(null);
 
   return image === null || image.url === broken ? (
-    <Cover cover={cover} />
+    <Cover source={source} cover={cover} />
   ) : (
     <RowPicture key={image.url} image={image} eager={eager} broke={setBroken} />
   );

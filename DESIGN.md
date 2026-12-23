@@ -71,7 +71,6 @@ rounded:
   r1: "0px"
   r2: "0px"
   r3: "0px"
-  r4: "2px"
 spacing:
   s1: "4px"
   s2: "8px"
@@ -411,7 +410,7 @@ Where the app and this section differ, a change to the app follows the earlier s
 ### Covers
 
 - With Card images On, an Item in the Library with no stored picture, or with one that fails to load, shows a cover in the place and size of the picture. A Related Item, a Topic page, the Highlights page and the Reader show none.
-- A cover holds the Item's own words in the display face, in quotation marks: the first sentence of its text, else of its description, else of its first Kept comment. It takes at most 40 characters and ends at a word. Words that repeat the title are passed over, and an Item with no other words names its place, such as the community, without quotation marks.
+- A cover holds the Item's own words in the display face, in quotation marks: the first sentence of its text, else of its description, else of its first Kept comment. It takes at most 40 characters and ends at a word. Words that repeat the title are passed over, and an Item with no other words shows the mark of its Source: its logo, a page for an Article or a link for Other.
 - The cover takes the colour of the Item's Topic, and a neutral one while it has none. In Ink every cover has the Style's one ink, and in Desk it is the paper of the card.
 - Covers are hidden from assistive technology. The Item's link names the Item.
 
