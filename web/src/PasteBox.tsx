@@ -13,6 +13,7 @@ import {
 } from "./text.ts";
 import { useEscape } from "./use-form.ts";
 import type { usePaste } from "./use-paste.ts";
+import { usePressed } from "./use-pressed.ts";
 
 export type Paste = Readonly<ReturnType<typeof usePaste>>;
 
@@ -61,6 +62,8 @@ export function PasteBox({ paste, place }: Readonly<{ paste: Paste; place: Paste
   const root = useRef<HTMLDivElement>(null);
   const { value, shown, face, saving, close, dismiss, retry, openShown } = paste;
 
+  const { pressed, press, leave } = usePressed();
+
   useEscape(dismiss, root, shown !== null);
 
   return (
@@ -69,6 +72,9 @@ export function PasteBox({ paste, place }: Readonly<{ paste: Paste; place: Paste
       className="paste"
       data-place={place}
       data-held={value !== "" || saving || undefined}
+      data-pressed={pressed || undefined}
+      onPointerDown={press}
+      onBlur={leave}
     >
       <PasteForm
         paste={paste}

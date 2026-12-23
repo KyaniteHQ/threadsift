@@ -79,8 +79,12 @@ export function ItemGroups({
 }: Readonly<Omit<GroupProps, "eager"> & { ref: RefObject<HTMLDivElement | null> }>) {
   const eager = useMemo(() => items.slice(0, EAGER_ROWS).map(({ id }) => id), [items]);
   const grouped = sort === DEFAULT_SORT;
-  const groups = (grouped ? ageGroups(items, loadedAt) : [{ label: null, items }]).filter(
-    (group) => group.items.length > 0,
+  const groups = useMemo(
+    () =>
+      (grouped ? ageGroups(items, loadedAt) : [{ label: null, items }]).filter(
+        (group) => group.items.length > 0,
+      ),
+    [grouped, items, loadedAt],
   );
 
   return (

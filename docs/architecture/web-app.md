@@ -142,6 +142,7 @@ On 12 December 2026 a Chromium probe of 21 processing Items reached four concurr
 - The list keeps its loading picture until the shelf answers, one second at most, so the page changes from grey blocks to its content once. The search field and the filters stay hidden during that time, because the height of the Shelf is not known before.
 - The titles of the Shelf and the words of a cover are cut in the text and not by `line-clamp`, because a clamp in a face with a tight line height shows the top of the next line or cuts the tails of the last one.
 - The paste field reserves the room of the Proposals notice in the masthead, because the notice arrives after the page.
+- In a compact masthead a press on the paste field gives it the room of the wordmark until the focus leaves it. Focus alone does not, because the Library moves the focus to the field when the owner arrives from another page, and that would hide the page's first-level heading and move the field with no press.
 - Wide and narrow pages draw the filters from the same parts, in the page or in a dialog. The dialog mounts its copy only while it is open, so no control stands twice in the page.
 
 ## Reader

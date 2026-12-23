@@ -6,6 +6,7 @@ import { shareAddress } from "../../src/core/contract/share-address.ts";
 import { saveLink } from "./api.ts";
 import type { SaveTarget } from "./api.ts";
 import { OwnerOnly } from "./database-context.ts";
+import { useLibraryStore } from "./library-store.ts";
 import { useNavigate } from "./navigate-context.ts";
 import { PasteBox } from "./PasteBox.tsx";
 import { usePaste } from "./use-paste.ts";
@@ -16,6 +17,7 @@ const NO_QUEUE: PasteQueue = { next: null, taken: () => {} };
 
 function OwnerPaste() {
   const navigate = useNavigate();
+  const { deletions } = useLibraryStore();
 
   const save = useCallback(
     async ({ url }: SaveTarget): Promise<SaveOutcome> => {
@@ -27,11 +29,13 @@ function OwnerPaste() {
 
       if (change === "added") {
         navigate(shareAddress({ kind: "saved", id: item.id, refreshed: false }));
+      } else if (!deletions.hidden().has(item.id)) {
+        navigate(itemPath(item.id));
       }
 
       return { kind: "item", itemId: item.id, change };
     },
-    [navigate],
+    [deletions, navigate],
   );
 
   const open = useCallback(
