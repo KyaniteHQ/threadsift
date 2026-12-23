@@ -88,7 +88,7 @@ function answered(
   state: Readonly<NoteState>,
   { answer, sent }: Readonly<Extract<NoteAction, { kind: "answer" }>>,
 ): NoteState {
-  if (answer === null) return { ...state, attempt: "failed", unanswered: sent };
+  if (answer === null) return { ...state, attempt: "failed", newer: null, unanswered: sent };
 
   switch (answer.kind) {
     case "restoring":

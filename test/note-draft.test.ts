@@ -5,7 +5,6 @@ import { enterDatabase, forgetDrafts, forgetLibraryEntries } from "../web/src/da
 import { keepDraft, recoverDraft } from "../web/src/note-draft.ts";
 
 type Refusal = "setItem" | "removeItem";
-
 const refused = new Set<Refusal>();
 
 function answer(call: Refusal, change: () => void): void {
@@ -92,6 +91,15 @@ function withFreshStorage(): void {
   });
 }
 
+function refuseLocal(): void {
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    get: () => {
+      throw new Error("storage refuses");
+    },
+  });
+}
+
 describe("a Note draft that the browser refuses to store", () => {
   withFreshStorage();
 
@@ -155,6 +163,27 @@ describe("a Note draft that the browser refuses to store", () => {
     refused.clear();
     keep(null);
     assert.equal(local.getItem(OLD_KEY), null);
+  });
+});
+
+describe("a stored Note draft when the browser refuses only the other storage", () => {
+  withFreshStorage();
+
+  it("is offered, and stays stored until the owner saves or clears it", () => {
+    keep("typed before");
+    refuseLocal();
+    assert.equal(bodyOf(), "typed before");
+    keep("typed before");
+    assert.equal(tab.length, 1);
+    keep(null);
+    assert.equal(tab.length, 0);
+    assert.equal(bodyOf(), null);
+  });
+
+  it("is offered when the library could not be noted in a full storage", () => {
+    keep("typed before");
+    local.clear();
+    assert.equal(bodyOf(), "typed before");
   });
 });
 

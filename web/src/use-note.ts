@@ -29,10 +29,8 @@ function useSend(
 
       dispatch({ kind: "answer", answer, sent });
 
-      if (answer?.kind !== "saved") return;
-
-      saved(answer.itemRevision);
-      if (resolving) field.current?.focus();
+      if (answer?.kind === "saved") saved(answer.itemRevision);
+      if (resolving && (answer === null || answer.kind === "saved")) field.current?.focus();
     },
     [database, dispatch, field, itemId, saved],
   );

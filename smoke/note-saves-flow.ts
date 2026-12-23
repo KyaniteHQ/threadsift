@@ -104,6 +104,7 @@ async function lateCommit(page: Page, id: number, press: () => Promise<void>): P
   });
   await press();
   await expect(failed(page)).toBeVisible();
+  await expect(page.locator(".nt-newer")).toHaveCount(0);
   await page.unroute(writes);
   await note.fill(A);
   await reopened(page, id);
@@ -137,7 +138,10 @@ async function lateKeepMine(page: Page, id: number): Promise<void> {
   await noteField(page).fill(B);
   await saveButton(page).click();
   await expectAsked(page, ELSEWHERE);
-  await lateCommit(page, id, () => keepMine(page));
+  await lateCommit(page, id, async () => {
+    await keepMine(page);
+    await expect(noteField(page)).toBeFocused();
+  });
 }
 
 export async function noteSaves(page: Page, id: number): Promise<void> {
@@ -147,6 +151,6 @@ export async function noteSaves(page: Page, id: number): Promise<void> {
     lostAnswer(page, id));
   await test.step("a Note save the Instance stores after the Reader opened again keeps the text typed after it, and the next read asks", () =>
     lateSave(page, id));
-  await test.step("Keep mine that the Instance stores late asks the same way", () =>
+  await test.step("Keep mine whose answer was lost withdraws the replaced version, and asks the same way once the Instance stores it late", () =>
     lateKeepMine(page, id));
 }

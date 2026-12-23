@@ -230,7 +230,7 @@ export function readDrafts(database: string, id: number): DraftCopies {
     return { held: text !== null, copies: text === null ? [] : [{ text, old }] };
   }
 
-  if (!isEntered(database)) return { held: false, copies: [] };
+  if (isLeft(database)) return { held: false, copies: [] };
 
   const own = readStorage(() => sessionStorage.getItem(key), null);
   const old = readStorage(() => localStorage.getItem(key), null);

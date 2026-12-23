@@ -136,6 +136,29 @@ describe("a Note save that was never answered", () => {
     assert.equal(after(lost, read(noteAt("B", 5))).newer, null);
   });
 
+  it("withdraws the version it was to replace, until the Instance says what it holds", () => {
+    const lost = after(
+      saving,
+      { kind: "answer", answer: { kind: "newer", note: noteAt("C", 2) }, sent: SENT },
+      { kind: "send" },
+      { kind: "answer", answer: null, sent: { body: "B", revision: 2 } },
+    );
+
+    assert.deepEqual(shown(lost), {
+      draft: "B",
+      attempt: "failed",
+      newer: undefined,
+      dirty: true,
+    });
+    assert.equal(after(lost, { kind: "take-newer" }), lost);
+    assert.equal(noteFlags(lost).canSave, true);
+    assert.equal(sendRevision(lost), 2);
+
+    const stored = noteAt("B", 3);
+
+    assert.deepEqual(after(lost, read(stored)), noteStart(stored, null, null));
+  });
+
   it("stays unanswered while a restore refuses the next save", () => {
     const refused = after(
       failed,
