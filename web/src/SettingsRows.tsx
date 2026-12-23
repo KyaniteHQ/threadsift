@@ -86,7 +86,7 @@ export function Segment(props: ChoiceProps) {
   );
 }
 
-export type LookRow = (typeof LOOK_ROWS)[number];
+type LookRow = (typeof LOOK_ROWS)[number];
 
 export function choiceOf(
   { settings, pick }: Look,

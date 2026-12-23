@@ -47,7 +47,7 @@ async function idsOfUrls(request: APIRequestContext, urls: ReadonlySet<string>) 
   return found;
 }
 
-export async function writeHeaders(request: APIRequestContext) {
+async function writeHeaders(request: APIRequestContext) {
   return {
     origin: new URL(test.info().project.use.baseURL ?? "").origin,
     ...(await libraryHeader(request)),
@@ -96,11 +96,7 @@ export async function savedItem(
   return ownItem(request, SavedItemResponseSchema.parse(await saved.json()).item.id);
 }
 
-export async function markedItem(
-  request: APIRequestContext,
-  id: number,
-  mark: Readonly<ReadMarkRequest>,
-) {
+async function markedItem(request: APIRequestContext, id: number, mark: Readonly<ReadMarkRequest>) {
   return request.put(`/api/items/${String(id)}/read`, {
     data: mark,
     headers: await writeHeaders(request),

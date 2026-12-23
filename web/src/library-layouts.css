@@ -83,12 +83,14 @@
       line-height: 1.5;
     }
     .fl-group[data-facet="source"] {
-      grid-template-columns: repeat(5, auto);
+      display: flex;
+      flex-wrap: wrap;
       gap: 0 20px;
     }
     .fl-group[data-facet="source"] > .fl-h,
     .fl-group[data-facet="source"] > .fl-choice:first-of-type {
-      grid-column: 1 / -1;
+      flex: 0 0 100%;
+      justify-content: start;
     }
     .sel {
       display: grid;

@@ -10,7 +10,6 @@ import { plural } from "./plural.ts";
 import { RETRY_LABEL } from "./text.ts";
 
 export const IMPORT = {
-  settingsLink: "Import",
   title: "Import",
   boxLabel: "Links",
   help: "One link per line. A file may also be a CSV with a permalink or url column, such as saved_posts.csv from Reddit. A chosen file replaces what’s in Links.",

@@ -37,7 +37,7 @@ export async function storeOwnerKey(key: string): Promise<void> {
   await writeFile(keyFile(), key, { mode: 0o600 });
 }
 
-export async function storedOwnerKey(): Promise<string | null> {
+async function storedOwnerKey(): Promise<string | null> {
   try {
     return await readFile(keyFile(), "utf8");
   } catch (error) {

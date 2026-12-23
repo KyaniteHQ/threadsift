@@ -281,7 +281,7 @@
   word-spacing: var(--display-word-spacing);
   line-height: 1.1;
 }
-.pg-title:focus:not(:focus-visible) {
+.app .pg-title:focus {
   outline: none;
 }
 .pg-col {

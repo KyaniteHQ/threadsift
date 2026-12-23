@@ -258,6 +258,7 @@ export function EffortPicker({ fields, kind, disabled, help }: PickerProps) {
       change={fields.changeEffort}
       disabled={disabled}
       help={help}
+      error={null}
       inline
       listRef={list}
     />

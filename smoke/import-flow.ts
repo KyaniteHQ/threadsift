@@ -20,7 +20,7 @@ const importBox = (page: Page) => page.getByLabel(IMPORT.boxLabel, { exact: true
 
 export async function importList(page: Page): Promise<void> {
   await openOwnerMenu(page);
-  await menuEntry(page, IMPORT.settingsLink).click();
+  await menuEntry(page, IMPORT.title).click();
   await expect(page).toHaveTitle("Import, Threadsift");
 
   const start = page.getByRole("button", { name: IMPORT.start, exact: true });
