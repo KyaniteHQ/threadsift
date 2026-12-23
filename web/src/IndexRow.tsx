@@ -3,11 +3,15 @@ import { memo, useId } from "react";
 import type { IndexTopic } from "../../src/core/contract/topic-index-contract.ts";
 import { topicPath } from "../../src/core/contract/topic-path.ts";
 import { InternalLink } from "./InternalLink.tsx";
+import { ItemPicture } from "./ItemPicture.tsx";
 import { tagHue } from "./tag-hue.ts";
 
-export const IndexRow = memo(function IndexRow({ topic }: Readonly<{ topic: IndexTopic }>) {
+export const IndexRow = memo(function IndexRow({
+  topic,
+  picture,
+}: Readonly<{ topic: IndexTopic; picture: boolean }>) {
   const lineId = useId();
-  const { key, name, overviewLine } = topic;
+  const { key, name, overviewLine, image, cover } = topic;
 
   return (
     <li className="ix-row" data-topic={tagHue(key)}>
@@ -25,6 +29,7 @@ export const IndexRow = memo(function IndexRow({ topic }: Readonly<{ topic: Inde
           {overviewLine}
         </p>
       )}
+      {picture ? <ItemPicture image={image} cover={cover} /> : null}
     </li>
   );
 });

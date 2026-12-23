@@ -316,7 +316,7 @@ The head of a Topic page takes the colour of the Topic in Marker and Reading roo
 
 On the Highlights page the Highlights and the Note of one Item that follow each other stand in one group, and the Item is named once under them. A group takes the colour of its Item's Topic, in the stroke of Marker and the card of Reading room, and an Item without a Topic stays neutral.
 
-With Card images On, an Item of a Topic page and a group of the Highlights page show the picture that the Library shows for the Item. Its room has a fixed size, so nothing moves when it loads. An Item without a picture gets no box and no cover, because its title stands beside it. Ink prints the pictures in two colours. Gallery leaves them out of a Topic page above `--bp-narrow`, where the Items are a list of names beside its wall. The Index has no pictures.
+With Card images On, an Item of a Topic page and a group of the Highlights page show the picture that the Library shows for the Item. Its room has a fixed size, so nothing moves when it loads. An Item without a picture gets no box and no cover, because its title stands beside it. Ink prints the pictures in two colours. Gallery leaves them out of a Topic page above `--bp-narrow`, where the Items are a list of names beside its wall. On the Index a Topic shows the picture of its newest Item that has one, or else the cover of its newest Item. Reading room shows neither, because there the row itself carries the Topic's colour.
 
 The Source of an Item is the logo of Reddit, X or GitHub, with no word beside it, also in the Reader. An Article and Other keep the word, because they have no logo. In Ink the logo has the blue of the title beside it.
 
@@ -410,7 +410,7 @@ Where the app and this section differ, a change to the app follows the earlier s
 
 ### Covers
 
-- With Card images On, an Item in the Library with no stored picture, or with one that fails to load, shows a cover in the place and size of the picture. A Related Item, a Topic page, the Highlights page and the Reader show none.
+- With Card images On, an Item in the Library with no stored picture, or with one that fails to load, shows a cover in the place and size of the picture, and so does a Topic on the Index. A Related Item, a Topic page, the Highlights page and the Reader show none.
 - A cover holds the Item's own words in the display face, in quotation marks: the first sentence of its text, else of its description, else of its first Kept comment. It takes at most 40 characters and ends at a word. Words that repeat the title are passed over, and an Item with no other words names its place, such as the community, without quotation marks.
 - The cover takes the colour of the Item's Topic, and a neutral one while it has none. In Ink every cover has the Style's one ink, and in Desk it is the paper of the card.
 - Covers are hidden from assistive technology. The Item's link names the Item.
