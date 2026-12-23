@@ -29,7 +29,7 @@ export function LogPage() {
   const { loadMore } = source;
 
   return (
-    <ListPage source={source} text={LOG_PAGE}>
+    <ListPage source={source} text={LOG_PAGE} rows="days">
       {(state) =>
         state.entries.length === 0 ? (
           <EmptyState

@@ -75,3 +75,42 @@
   word-spacing: normal;
   line-height: 1.55;
 }
+
+.pg-col[data-rows="days"] {
+  padding-block-start: 22px;
+}
+.pg-col:is([data-rows="proposals"], [data-rows="steps"]) {
+  padding-block-start: 42px;
+}
+
+.it-pic {
+  position: relative;
+  display: block;
+  overflow: clip;
+  border-radius: var(--r1);
+  background: var(--surface-2);
+
+  img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+[data-style="ink"] .it-pic {
+  isolation: isolate;
+  background: var(--pic-paper);
+
+  img {
+    filter: grayscale(1) contrast(1.22) brightness(1.1);
+    mix-blend-mode: multiply;
+  }
+}
+[data-style="ink"] .it-pic::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--pic-ink);
+  mix-blend-mode: screen;
+}

@@ -25,11 +25,13 @@ export function ListPage<Page extends PagedPage>({
   source,
   text,
   help,
+  rows,
   children,
 }: Readonly<{
   source: Source<Page>;
   text: ListText;
   help?: string | undefined;
+  rows?: "days" | "proposals";
   children: (ready: PagedReady<Page>) => ReactNode;
 }>) {
   const { state, retry } = source;
@@ -43,7 +45,7 @@ export function ListPage<Page extends PagedPage>({
 
   return (
     <PageFrame title={text.title} ready={!loading} help={help}>
-      <main className="pg-col" aria-busy={loading}>
+      <main className="pg-col" data-rows={rows} aria-busy={loading}>
         {state.status === "loading" ? <Ghosts label={text.loading} /> : children(state)}
       </main>
     </PageFrame>

@@ -81,6 +81,7 @@ export function ProposalsPage() {
         source={source}
         text={PROPOSALS_PAGE}
         help={visitor ? undefined : PROPOSALS_PAGE.help}
+        rows="proposals"
       >
         {(state) => (
           <>

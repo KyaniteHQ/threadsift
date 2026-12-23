@@ -31,19 +31,15 @@
   white-space: pre-wrap;
 }
 .hp-note {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  white-space: pre-wrap;
+  padding-block: 10px;
 
   b {
-    flex: none;
-    align-self: baseline;
+    margin-inline-end: 6px;
     font-weight: 650;
+    white-space: nowrap;
   }
   span {
-    align-self: baseline;
-    min-width: 0;
+    white-space: pre-wrap;
   }
 }
 .hp-gone {
@@ -53,14 +49,32 @@
 .hp-from {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-block-size: var(--target);
-  margin-block-start: var(--s2);
+  gap: 14px;
+  min-block-size: 52px;
+  margin-block-start: var(--s3);
   line-height: 1.35;
 
   strong {
-    min-width: 0;
+    display: block;
     font-weight: 600;
+  }
+  .it-pic {
+    flex: none;
+    width: 72px;
+    height: 52px;
+  }
+  svg {
+    width: var(--ic);
+    height: var(--ic);
+    margin-block-start: var(--s1);
+  }
+}
+.hp-item {
+  min-width: 0;
+  color: var(--muted);
+
+  strong {
+    color: var(--text);
   }
 }
 .hp-open:hover .hp-quote,
@@ -75,7 +89,7 @@
     gap: var(--s1) 36px;
   }
   .fl-g {
-    gap: 0 22px;
+    gap: 0 24px;
   }
   .fl-g + .fl-g::before,
   .fl-n {
@@ -84,7 +98,7 @@
   .fl-chip {
     position: relative;
     justify-content: center;
-    min-inline-size: 22px;
+    min-inline-size: 20px;
     padding-inline: 0;
     border: 0;
     border-radius: 0;
@@ -97,7 +111,7 @@
   .fl-chip::after {
     content: "";
     position: absolute;
-    inset: 0 -11px;
+    inset: 0 -12px;
   }
   .fl-chip:hover {
     color: var(--text);
@@ -106,6 +120,15 @@
     color: var(--text);
     text-decoration: underline var(--current-w);
     text-underline-offset: 0.42em;
+  }
+  .fl-chip[aria-pressed="true"]:has(svg)::before {
+    content: "";
+    position: absolute;
+    inset: auto 0 6px;
+    border-block-end: var(--current-w) solid currentColor;
+  }
+  .fl-link {
+    padding-inline: 0;
   }
   .fl-sel {
     width: auto;
@@ -166,6 +189,9 @@
 [data-style="reading-room"] .hp-gone {
   color: inherit;
   font-weight: 600;
+}
+[data-style="reading-room"] .hp-group :is(.hp-item, strong) {
+  color: inherit;
 }
 
 .app:is([data-style="desk"], [data-style="reading-room"])[data-bp~="medium"] .hp-list {

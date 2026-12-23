@@ -1,0 +1,47 @@
+import { useId } from "react";
+
+import type { Entry } from "../../src/core/contract/highlights-page-contract.ts";
+import { NOT_FOUND } from "../../src/core/contract/reader-text.ts";
+import { HIGHLIGHTS_PAGE } from "./highlights-page-text.ts";
+import { InternalLink } from "./InternalLink.tsx";
+import { placePath } from "./place.ts";
+import { QuoteText } from "./QuoteText.tsx";
+
+function Quote({ entry }: Readonly<{ entry: Extract<Entry, { kind: "highlight" }> }>) {
+  const goneId = useId();
+
+  return (
+    <>
+      <InternalLink
+        className="hp-open"
+        to={placePath(entry.item.id, { kind: "highlight", id: entry.id })}
+        aria-describedby={entry.found ? undefined : goneId}
+      >
+        <q className="hp-quote" dir="auto">
+          <QuoteText text={entry.text} />
+        </q>
+      </InternalLink>
+      {entry.found ? null : (
+        <p id={goneId} className="hp-gone">
+          {NOT_FOUND}
+        </p>
+      )}
+    </>
+  );
+}
+
+function OwnNote({ entry }: Readonly<{ entry: Entry }>) {
+  return (
+    <InternalLink className="hp-open hp-note" to={placePath(entry.item.id, { kind: "note" })}>
+      <b>{HIGHLIGHTS_PAGE.kindNote}</b> <span dir="auto">{entry.text}</span>
+    </InternalLink>
+  );
+}
+
+export function HighlightEntry({ entry }: Readonly<{ entry: Entry }>) {
+  return (
+    <div className="hp-entry">
+      {entry.kind === "highlight" ? <Quote entry={entry} /> : <OwnNote entry={entry} />}
+    </div>
+  );
+}

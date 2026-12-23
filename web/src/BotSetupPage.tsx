@@ -30,7 +30,7 @@ export function BotSetupPage() {
 
   return (
     <PageFrame title={BOT_SETUP_NAME} ready={loaded !== null}>
-      <main className="pg-col" aria-busy={loaded === null}>
+      <main className="pg-col" data-rows="steps" aria-busy={loaded === null}>
         {loaded === null ? (
           <Ghosts label={BOT_SETUP_TEXT.loading} />
         ) : (

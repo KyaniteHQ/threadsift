@@ -1,63 +1,30 @@
-import { memo, useId } from "react";
+import { memo } from "react";
 
 import type { Entry } from "../../src/core/contract/highlights-page-contract.ts";
 import { itemPath } from "../../src/core/contract/item-path.ts";
-import { NOT_FOUND } from "../../src/core/contract/reader-text.ts";
 import { entryGroups, entryKey } from "./highlight-groups.ts";
 import type { EntryGroup } from "./highlight-groups.ts";
+import { HighlightEntry } from "./HighlightEntry.tsx";
 import { HIGHLIGHTS_PAGE } from "./highlights-page-text.ts";
-import { Icon } from "./Icon.tsx";
 import { InternalLink } from "./InternalLink.tsx";
-import { placePath } from "./place.ts";
-import { QuoteText } from "./QuoteText.tsx";
-import { SOURCE_LABELS } from "./text.ts";
-
-type HighlightEntry = Extract<Entry, { kind: "highlight" }>;
-
-function Quote({ entry }: Readonly<{ entry: HighlightEntry }>) {
-  const goneId = useId();
-
-  return (
-    <>
-      <InternalLink
-        className="hp-open"
-        to={placePath(entry.item.id, { kind: "highlight", id: entry.id })}
-        aria-describedby={entry.found ? undefined : goneId}
-      >
-        <q className="hp-quote" dir="auto">
-          <QuoteText text={entry.text} />
-        </q>
-      </InternalLink>
-      {entry.found ? null : (
-        <p id={goneId} className="hp-gone">
-          {NOT_FOUND}
-        </p>
-      )}
-    </>
-  );
-}
-
-function OwnNote({ entry }: Readonly<{ entry: Entry }>) {
-  return (
-    <InternalLink className="hp-open hp-note" to={placePath(entry.item.id, { kind: "note" })}>
-      <b>{HIGHLIGHTS_PAGE.kindNote}</b> <span dir="auto">{entry.text}</span>
-    </InternalLink>
-  );
-}
+import { ItemPicture } from "./ItemPicture.tsx";
+import { SourceMark } from "./SourceMark.tsx";
+import { tagHue } from "./tag-hue.ts";
 
 const HighlightGroup = memo(function HighlightGroup({
   group: { item, entries },
 }: Readonly<{ group: EntryGroup }>) {
   return (
-    <li className="hp-group">
+    <li className="hp-group" data-topic={item.topicKey === null ? "none" : tagHue(item.topicKey)}>
       {entries.map((entry) => (
-        <div key={entryKey(entry)} className="hp-entry">
-          {entry.kind === "highlight" ? <Quote entry={entry} /> : <OwnNote entry={entry} />}
-        </div>
+        <HighlightEntry key={entryKey(entry)} entry={entry} />
       ))}
       <InternalLink className="hp-from" to={itemPath(item.id)}>
-        <Icon name={`source-${item.source}`} className="ic" label={SOURCE_LABELS[item.source]} />
-        <strong dir="auto">{item.title ?? HIGHLIGHTS_PAGE.untitled}</strong>
+        <ItemPicture image={item.image} />
+        <span className="hp-item">
+          <strong dir="auto">{item.title ?? HIGHLIGHTS_PAGE.untitled}</strong>
+          <SourceMark source={item.source} />
+        </span>
       </InternalLink>
     </li>
   );

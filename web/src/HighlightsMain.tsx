@@ -4,7 +4,6 @@ import { highlightsHeadText } from "./head-label.ts";
 import { HighlightsBody } from "./HighlightsBody.tsx";
 import { HighlightsTools } from "./HighlightsTools.tsx";
 import { SettledAnnouncement } from "./SettledAnnouncement.tsx";
-import { tagHue } from "./tag-hue.ts";
 import type { useFilters } from "./use-filters.ts";
 import type { PageState } from "./use-highlights-page.ts";
 import type { Look } from "./use-root.ts";
@@ -26,11 +25,7 @@ export function HighlightsMain({ look, filtering, state, loadMore }: HighlightsM
   }, [clear]);
 
   return (
-    <main
-      className="pg-col"
-      aria-busy={state.status === "loading"}
-      data-topic={filters.topic === null ? "none" : tagHue(filters.topic)}
-    >
+    <main className="pg-col" aria-busy={state.status === "loading"}>
       <HighlightsTools state={state} look={look} field={field} filtering={filtering} />
       <HighlightsBody state={state} filters={filters} loadMore={loadMore} clearAll={clearAll} />
       <SettledAnnouncement

@@ -3,9 +3,9 @@ import { memo, useId } from "react";
 import { itemPath } from "../../src/core/contract/item-path.ts";
 import { UNTITLED } from "../../src/core/contract/reader-text.ts";
 import type { TopicItem } from "../../src/core/contract/topic-overview-contract.ts";
-import { Icon } from "./Icon.tsx";
 import { InternalLink } from "./InternalLink.tsx";
-import { SOURCE_LABELS } from "./text.ts";
+import { ItemPicture } from "./ItemPicture.tsx";
+import { SourceMark } from "./SourceMark.tsx";
 
 export const TopicItemRow = memo(function TopicItemRow({ item }: Readonly<{ item: TopicItem }>) {
   const summaryId = useId();
@@ -22,14 +22,14 @@ export const TopicItemRow = memo(function TopicItemRow({ item }: Readonly<{ item
         </InternalLink>
       </h3>
       <p className="ti-from">
-        <Icon name={`source-${item.source}`} className="ic" />
-        {SOURCE_LABELS[item.source]}
+        <SourceMark source={item.source} />
       </p>
       {item.summary === null ? null : (
         <p id={summaryId} className="ti-sum" dir="auto">
           {item.summary}
         </p>
       )}
+      <ItemPicture image={item.image} />
     </li>
   );
 });
