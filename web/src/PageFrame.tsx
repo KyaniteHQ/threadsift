@@ -64,6 +64,19 @@ function useShownLook(ready: boolean): boolean {
 
 type Column = "page" | "settings" | "notice";
 
+export function PageBody({
+  column,
+  inert = false,
+  children,
+}: Readonly<{ column: Column; inert?: boolean; children: ReactNode }>) {
+  return (
+    <div className="pg" data-column={column} inert={inert}>
+      {children}
+      {column === "notice" ? <Books /> : null}
+    </div>
+  );
+}
+
 export function Page({ column, children }: Readonly<{ column: Column; children: ReactNode }>) {
   const { look } = useShell();
   const shown = useShownLook(look.ready);
@@ -73,10 +86,7 @@ export function Page({ column, children }: Readonly<{ column: Column; children: 
   return (
     <>
       <Masthead>{column === "settings" ? null : <PagePaste />}</Masthead>
-      <div className="pg" data-column={column}>
-        {children}
-        {column === "notice" ? <Books /> : null}
-      </div>
+      <PageBody column={column}>{children}</PageBody>
     </>
   );
 }

@@ -1,5 +1,7 @@
+import type { RefObject } from "react";
+
 import { AuthShell } from "./AuthShell.tsx";
-import { PageFrame } from "./PageFrame.tsx";
+import { Page, PageBody, PageHead } from "./PageFrame.tsx";
 import { NO_PAGE, RETRY_LABEL } from "./text.ts";
 
 function TryAgain({ retry }: Readonly<{ retry: () => void }>) {
@@ -25,14 +27,38 @@ export function Unreachable({ retry }: Readonly<{ retry: () => void }>) {
   );
 }
 
-export function PageNotLoaded({ retry }: Readonly<{ retry: () => void }>) {
+function NotLoaded({
+  pane,
+  retry,
+}: Readonly<{ pane?: RefObject<HTMLElement | null>; retry: () => void }>) {
   return (
-    <PageFrame title={NO_PAGE.notLoaded} column="notice">
-      <main className="pg-col">
+    <>
+      <PageHead title={NO_PAGE.notLoaded} />
+      <main ref={pane} className="pg-col" tabIndex={-1}>
         <div className="acts">
           <TryAgain retry={retry} />
         </div>
       </main>
-    </PageFrame>
+    </>
+  );
+}
+
+export function PageNotLoaded({ retry }: Readonly<{ retry: () => void }>) {
+  return (
+    <Page column="notice">
+      <NotLoaded retry={retry} />
+    </Page>
+  );
+}
+
+export function LibraryNotLoaded({
+  pane,
+  covered,
+  retry,
+}: Readonly<{ pane: RefObject<HTMLElement | null>; covered: boolean; retry: () => void }>) {
+  return (
+    <PageBody column="notice" inert={covered}>
+      <NotLoaded pane={pane} retry={retry} />
+    </PageBody>
   );
 }

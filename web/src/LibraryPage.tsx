@@ -4,6 +4,7 @@ import { LibraryContents } from "./LibraryContents.tsx";
 import { readFor } from "./list-state.ts";
 import { RetryNotice } from "./RetryRegions.tsx";
 import { LOAD_FAILED } from "./text.ts";
+import { LibraryNotLoaded } from "./Unreachable.tsx";
 import type { LibraryView } from "./use-library-view.ts";
 import type { Look } from "./use-root.ts";
 
@@ -26,9 +27,13 @@ export function LibraryPage({
   look,
   openId,
 }: Readonly<{ view: LibraryView; look: Look; openId: number | null }>) {
-  const { library, covered, listPane } = view;
+  const { library, actions, covered, counts, listPane } = view;
   const { list } = library;
   const focus = useKeptItemFocus(listPane);
+
+  if (list.status === "failed" && counts === null) {
+    return <LibraryNotLoaded pane={listPane} covered={covered} retry={actions.retryAndKeepPlace} />;
+  }
 
   return (
     <div className="lib" inert={covered}>
@@ -41,7 +46,7 @@ export function LibraryPage({
       >
         <ListTrouble view={view} />
         {view.empty ? (
-          <EmptyLibrary providerSaved={view.counts?.providerSaved ?? true} />
+          <EmptyLibrary providerSaved={counts?.providerSaved ?? true} />
         ) : (
           <LibraryContents view={view} look={look} openId={openId} />
         )}
