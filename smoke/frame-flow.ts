@@ -173,6 +173,7 @@ async function everyScreen(page: Page, width: number): Promise<void> {
     async () => {
       await openFromMasthead(page, INDEX_PAGE.masthead);
       await page.locator('a[href^="/topics/"]').first().click();
+      await expect(page.locator(".pg-head[data-topic]")).toBeVisible();
     },
     line,
   );

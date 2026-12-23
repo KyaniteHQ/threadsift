@@ -30,7 +30,7 @@ const RevisionSchema = z.object({ revision: z.number() });
 const SHEET_SLOT = "dialog.sheet .reader-slot";
 
 export async function closeSheet(page: Page): Promise<void> {
-  await page.locator("dialog.sheet:modal button.rd-back").press("Enter");
+  await page.locator("dialog.sheet:modal button.rd-back").click();
 }
 
 function rowOf(page: Page, id: number): Locator {
