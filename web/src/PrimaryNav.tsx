@@ -1,6 +1,6 @@
 import { useVisitor } from "./database-context.ts";
 import { InternalLink } from "./InternalLink.tsx";
-import { MAIN_PAGES } from "./pages.ts";
+import { MAIN_PAGES, pageAt } from "./pages.ts";
 import type { NamedPage } from "./pages.ts";
 import { useShell } from "./shell-context.ts";
 import { PAGES_NAV_LABEL } from "./text.ts";
@@ -8,12 +8,15 @@ import { PAGES_NAV_LABEL } from "./text.ts";
 type Current = "page" | "true" | undefined;
 
 export function useCurrentPage(): (page: NamedPage) => Current {
-  const { place, path } = useShell();
+  const { place, path, screen } = useShell();
 
   return (page) => {
     if (page.path === path) return "page";
 
-    return page.place !== null && page.place === place ? "true" : undefined;
+    const inside =
+      pageAt(page.path).name === screen || (page.place !== null && page.place === place);
+
+    return inside ? "true" : undefined;
   };
 }
 

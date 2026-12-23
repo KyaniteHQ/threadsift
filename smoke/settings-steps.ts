@@ -20,7 +20,7 @@ export async function settingsSteps(page: Page): Promise<void> {
     grokBotFlow(page));
   await test.step("save a made-up Reddit session in Settings, see it connected after a reload, connect it again after it expired and see it leave the list, fit a phone width, disconnect it, and see read checked and Reddit unchecked for a new token", () =>
     redditAccountFlow(page));
-  await test.step("open every setting by its old hash, by its address and from the list, see one setting at a time with Tab kept in it after Back, Forward and a change of width, use the list as its own page on a phone, reach its last entry on a short window, read the shown setting first, and send a Demo visitor to the library", () =>
+  await test.step("open every setting by its old hash, by its address and from the list, see Settings marked in the Menu and the notice of an OpenRouter return whose form was still loading, see one setting at a time with Tab kept in it after Back, Forward and a change of width, use the list as its own page on a phone, reach its last entry on a short window, read the shown setting first, and send a Demo visitor to the library", () =>
     railFlow(page));
   await test.step("leave a typed Daily budget, a failed save and the stored model layout untouched while their setting is hidden", () =>
     hiddenSettings(page));

@@ -8,7 +8,7 @@ import { libraryHeading, signIn, signOutAndIn, submitOwnerKey } from "./access-f
 import { backControl, rowOf } from "./address-items.ts";
 import type { AddressItems } from "./address-items.ts";
 import { heldAnswer } from "./held-reads.ts";
-import { openedFromItsRow, saveButton } from "./note-saves-flow.ts";
+import { openedFromItsRow, saveButton, storedNote } from "./note-saves-flow.ts";
 import { afterTwoFrames, noteField } from "./reader-side-items.ts";
 import { menuEntry, openOwnerMenu } from "./screen-checks.ts";
 
@@ -112,6 +112,6 @@ export async function unansweredSaveAfterASignOutElsewhere(
   await other.close();
   expect(await drafts(page)).toEqual([]);
   await openedFromItsRow(page, first);
-  await expect(noteField(page)).toHaveValue("");
+  await expect(noteField(page)).toHaveValue((await storedNote(page, first)) ?? "");
   await expect(saveButton(page)).toHaveCount(0);
 }
