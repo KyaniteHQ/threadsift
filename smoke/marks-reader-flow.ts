@@ -117,7 +117,7 @@ async function readRowLeaves(page: Page): Promise<void> {
     await expect(reader(page).locator(".rd-orig .md")).toBeVisible();
     await expect(page.locator("article.it")).toHaveCount(0);
     await closed(page);
-    await expect(page.locator(".list")).toBeFocused();
+    await expect(page.locator(".lib-main")).toBeFocused();
   });
 }
 

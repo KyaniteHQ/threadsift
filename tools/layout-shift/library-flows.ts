@@ -2,6 +2,13 @@ import type { Page } from "@playwright/test";
 import { z } from "zod";
 
 import { libraryHeader } from "../../smoke/library-header.ts";
+import {
+  ANY_SOURCE,
+  FILTER_DIALOG,
+  FILTER_GROUPS,
+  SEARCH_LABEL,
+  SOURCE_LABELS,
+} from "../../web/src/text.ts";
 import { sequence } from "../readme-images/sequence.ts";
 import { measureStyleApply } from "./look-apply.ts";
 import { button, choose, fill, inTurn, select, wait } from "./presses.ts";
@@ -58,46 +65,22 @@ export const openAndClose: Steps = async (page, tools) => {
 };
 
 export const filterAndSearch: Steps = async (page, tools) => {
-  const filters: ReadonlyArray<Press> = tools.phone
-    ? [["Filters", () => button(page, "Filters").click()]]
-    : [];
-  const chip = (group: string, name: RegExp) => () =>
+  const inDialog = (label: string, name: string): ReadonlyArray<Press> =>
+    tools.phone ? [[label, () => button(page, name).click()]] : [];
+  const choice = (group: string, name: string) => () =>
     page.getByRole("group", { name: group }).getByRole("button", { name }).click();
-  const topic = page.getByRole("combobox", { name: "Topic" });
-  const tag = page.getByRole("combobox", { name: "Tag" });
-  const search = page.getByRole("searchbox", { name: "Search items" });
-
-  await inTurn(page, tools, filters);
-
-  const asChips = (await page.getByRole("group", { name: "Topic" }).count()) > 0;
-  const narrow: ReadonlyArray<Press> = asChips
-    ? [
-        ["Topic Home servers", chip("Topic", /^Home servers/u)],
-        [
-          "open the Tag group",
-          async () => {
-            await page.locator("summary").filter({ hasText: /^Tag$/u }).click();
-            await page.getByRole("group", { name: "Tag", exact: true }).waitFor();
-          },
-        ],
-      ]
-    : [
-        ["Topic, 2nd option", select(topic, { index: 2 })],
-        ["Tag, 2nd option", select(tag, { index: 2 })],
-      ];
-  const widen: ReadonlyArray<Press> = asChips
-    ? [["Topic off", chip("Topic", /^Home servers/u)]]
-    : [
-        ["Topic off", select(topic, { index: 0 })],
-        ["Tag off", select(tag, { index: 0 })],
-      ];
+  const tag = page.getByRole("combobox", { name: FILTER_GROUPS.tag });
+  const search = page.getByRole("searchbox", { name: SEARCH_LABEL });
 
   await inTurn(page, tools, [
-    ["Source Article", chip("Source", /^Article/u)],
-    ...narrow,
-    ["all Sources", chip("Source", /^All/u)],
-    ...widen,
-    ...filters,
+    ...inDialog("open the filters", FILTER_DIALOG.open),
+    ["Source Article", choice(FILTER_GROUPS.source, SOURCE_LABELS.article)],
+    ["Topic Home servers", choice(FILTER_GROUPS.topic, "Home servers")],
+    ["Tag, 2nd option", select(tag, { index: 2 })],
+    ["any Source", choice(FILTER_GROUPS.source, ANY_SOURCE)],
+    ["Topic off", choice(FILTER_GROUPS.topic, "Home servers")],
+    ["Tag off", select(tag, { index: 0 })],
+    ...inDialog("close the filters", FILTER_DIALOG.done),
     ["type a search", () => search.pressSequentially("backup", { delay: 120 })],
     ["search for text no Item holds", () => search.pressSequentially("zzqq", { delay: 120 })],
     ["clear the search", () => fill(search, "")],

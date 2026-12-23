@@ -24,15 +24,14 @@ const readerCode = (url: URL) => /\/assets\/Reader-[^/]+\.js$/u.test(url.pathnam
 
 export const readerTitle = (page: Page) => page.locator(".reader-slot .rd-title:visible");
 
-const listPlace = (page: Page): Promise<ReadonlyArray<number>> =>
-  page.evaluate(() =>
-    [".lib", ".list"].map((pane) => document.querySelector(pane)?.scrollTop ?? 0),
-  );
+const listPlace = (page: Page): Promise<number> =>
+  page.locator(".lib").evaluate((pane) => pane.scrollTop);
 
-async function expectPlace(page: Page, place: ReadonlyArray<number>, when: string): Promise<void> {
-  const off = (await listPlace(page)).map((top, at) => Math.abs(top - (place[at] ?? 0)));
-
-  expect(Math.max(...off), `${when}, off its place in px`).toBeLessThanOrEqual(1);
+async function expectPlace(page: Page, place: number, when: string): Promise<void> {
+  expect(
+    Math.abs((await listPlace(page)) - place),
+    `${when}, off its place in px`,
+  ).toBeLessThanOrEqual(1);
 }
 
 export async function sortedElsewhere(page: Page, sort: ItemSort): Promise<void> {
@@ -78,7 +77,7 @@ async function secondPageItemReturns(page: Page, last: number): Promise<void> {
 
   const place = await listPlace(page);
 
-  expect(Math.max(...place), "the list is scrolled").toBeGreaterThan(0);
+  expect(place, "the list is scrolled").toBeGreaterThan(0);
   await rowOf(page, last).getByRole("link").first().click();
   await expect(readerTitle(page)).toBeFocused();
   await tabStaysInTheReader(page);

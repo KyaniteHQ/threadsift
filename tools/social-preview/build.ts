@@ -51,7 +51,7 @@ const fileOf = (path: string, encoding: "base64" | "utf8") =>
 function captureApp(rig: Readonly<Rig>, { instance }: Seeded): Promise<AppParts> {
   return onSignedInPage(rig, instance, APP_WINDOW, DEFAULTS, async ({ page, settled }) => {
     const wordmark = page.locator(".masthead .wordmark");
-    const firstRow = page.locator("main.list article").first();
+    const firstRow = page.locator("article.it").first();
 
     await page.goto(instance.base);
     await wordmark.waitFor();

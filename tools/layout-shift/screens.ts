@@ -3,7 +3,6 @@ import type { Settings } from "../../design/system/settings-table.ts";
 import { choose, DEFAULTS, STORAGE_KEY } from "../../design/system/settings.ts";
 import { readInfo, sweepOutput } from "./info.ts";
 import type { BrowserInstance } from "./info.ts";
-import { thirdCountDigit, returnToLibrary } from "./library-counts.ts";
 import { changeLook, filterAndSearch, importRun, openAndClose, paste } from "./library-flows.ts";
 import { measureStyleApply, waitingLook } from "./look-apply.ts";
 import { modelRegionCase } from "./model-flows.ts";
@@ -19,6 +18,7 @@ import {
 } from "./page-flows.ts";
 import { button, choose as chooseRadio, loaded } from "./presses.ts";
 import type { Screen, SessionState, Steps } from "./presses.ts";
+import { returnToLibrary } from "./return-flow.ts";
 
 const WIDTHS = { phone: [390, 844], desktop: [1440, 900] } as const;
 
@@ -135,8 +135,6 @@ const loads = (item: ItemPath): ReadonlyArray<Screen> => [
 ];
 
 const flows = (item: ItemPath): ReadonlyArray<Screen> => [
-  screen("signed-in", "/", "Source count 99 to 100", thirdCountDigit),
-
   ...(["levels", "custom", "catalog", "failure"] as const).map((name) =>
     screen("signed-in", "/settings/ai", `Model region ${name}`, modelRegionCase(name)),
   ),

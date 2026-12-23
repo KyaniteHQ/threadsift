@@ -19,7 +19,6 @@ import {
 const PLACES = ["Library", INDEX_PAGE.masthead, HIGHLIGHTS_PAGE.masthead];
 
 const ENTRIES = [
-  "Today",
   "Proposals",
   LOG_PAGE.masthead,
   "Import",

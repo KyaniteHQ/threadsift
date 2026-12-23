@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 import type { Browser, Page } from "@playwright/test";
 
 import { INDEX_PAGE } from "../web/src/index-text.ts";
-import { FILTERS_BUTTON, FILTER_GROUPS, NO_PAGE } from "../web/src/text.ts";
+import { FILTER_DIALOG, FILTER_GROUPS, MORE_TOPICS, NO_PAGE } from "../web/src/text.ts";
 import { TOPIC_PAGE, topicLinkLabel } from "../web/src/topic-text.ts";
 import { visitSignedOut } from "./document-checks.ts";
 import { savedTopicItem } from "./saved-item.ts";
@@ -85,23 +85,21 @@ export async function openTopicPage(page: Page, topic: TopicCase, markdown: stri
   await expect(page.getByText(TOPIC_PAGE.noProvider, { exact: true })).toBeVisible();
 }
 
-export async function phoneRailTarget(page: Page, topic: TopicCase): Promise<void> {
+export async function phoneFilterTarget(page: Page, topic: TopicCase): Promise<void> {
   await atPhoneWidth(page, async () => {
     await page.goto("/?view=all");
-    await page.getByRole("button", { name: FILTERS_BUTTON, exact: true }).click();
+    await page.getByRole("button", { name: FILTER_DIALOG.open, exact: true }).click();
 
     const topics = page.getByRole("group", { name: FILTER_GROUPS.topic, exact: true });
     const choice = topics.getByRole("button", { name: topic.name });
-    const showAll = topics.getByRole("button", { name: /^Show all \d+ topics$/u });
+    const more = topics.getByRole("button", { name: MORE_TOPICS, exact: true });
 
-    await expect(choice.or(showAll).first()).toBeVisible();
-    if (!(await choice.isVisible())) await showAll.click();
+    await expect(choice.or(more).first()).toBeVisible();
+    if (!(await choice.isVisible())) await more.click();
     await choice.click();
-    const summary = page.locator("summary").filter({ hasText: FILTER_GROUPS.topic });
-    await summary.press("Space");
-    await expect(page.getByRole("group", { name: FILTER_GROUPS.topic, exact: true })).toBeHidden();
     await expectTarget(page.getByRole("link", { name: TOPIC_PAGE.openPage, exact: true }));
-    await summary.press("Enter");
-    await expect(page.getByRole("group", { name: FILTER_GROUPS.topic, exact: true })).toBeVisible();
+    await page.getByRole("button", { name: FILTER_DIALOG.done, exact: true }).click();
+    await expect(topics).toHaveCount(0);
+    await expect(page.locator("article.it").filter({ hasText: topic.itemTitle })).toBeVisible();
   });
 }

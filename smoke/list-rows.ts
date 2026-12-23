@@ -8,12 +8,12 @@ import { FILE_ROUTE } from "../src/core/contract/file-keys.ts";
 import { sequence } from "../tools/readme-images/sequence.ts";
 import { rowOf } from "./address-items.ts";
 import {
-  checkBylines,
   checkListedDigest,
   checkListedHeadings,
+  checkOrigins,
   checkRepositories,
   expectListContract,
-  expectTwoLines,
+  expectWhole,
   keepFirstComment,
   keepInstanceLook,
   seedRows,
@@ -56,7 +56,7 @@ export async function listRows(page: Page): Promise<void> {
 
 async function expectOneColumn(page: Page): Promise<void> {
   await expect(page.getByRole("radiogroup", { name: "Layout", exact: true })).toHaveCount(0);
-  await expect(page.locator(".lib-side")).toBeVisible();
+  await expect(page.locator(".rail")).toBeVisible();
 
   const edges = await page.locator("article.it").evaluateAll((rows) =>
     rows.map((row) => {
@@ -153,9 +153,9 @@ async function checkRows(page: Page, seeded: Awaited<ReturnType<typeof seedRows>
     await page.setViewportSize({ width: 360, height: 900 });
     await sequence(STYLE.options, async ({ id: style }) => {
       await loadRows({ style, images: "off" });
-      await checkBylines(page, { illustrated, unknown: avatar, rtl, thread });
+      await checkOrigins(page, { unknown: avatar, rtl, thread });
       await checkListedDigest(page, seeded);
-      await expectTwoLines(page.locator(".it-title").filter({ hasText: LONG_TITLE }));
+      await expectWhole(page.locator(".it-title").filter({ hasText: LONG_TITLE }));
       await expect(rowOf(page, failed).getByRole("button", { name: /Try again/u })).toBeVisible();
     });
   } finally {

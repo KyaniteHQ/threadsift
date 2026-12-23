@@ -7,6 +7,7 @@ import {
   ADD_LABEL,
   CARD_TITLES,
   CLEAR_SEARCH,
+  EMPTY_LIST,
   PASTE_LABEL,
   SEARCH_LABEL,
 } from "../web/src/text.ts";
@@ -14,6 +15,8 @@ import { addressOf, backControl, rowOf, rows } from "./address-items.ts";
 import { heldGet, listReads } from "./held-reads.ts";
 import { ownUrls, savedItem } from "./saved-item.ts";
 import { atPhoneWidth } from "./screen-checks.ts";
+
+const ADD_BUTTON = new RegExp(`^(${ADD_LABEL}|${EMPTY_LIST.add})$`, "u");
 
 const NO_MATCH = "no item holds this text";
 
@@ -33,8 +36,10 @@ async function saveNote(page: Page, text: string): Promise<void> {
 
 const search = (page: Page) => page.getByLabel(SEARCH_LABEL, { exact: true });
 
-const clearSearch = (page: Page) =>
-  page.getByRole("button", { name: CLEAR_SEARCH, exact: true }).click();
+const clearControl = (page: Page) =>
+  page.getByRole("search").getByRole("button", { name: CLEAR_SEARCH, exact: true });
+
+const clearSearch = (page: Page) => clearControl(page).click();
 
 async function closedReader(page: Page): Promise<void> {
   await backControl(page).click();
@@ -96,21 +101,20 @@ export async function readSavedPage(page: Page, saved: Readonly<SavedPage>): Pro
 
 export async function pasteOutsideTheSearch(page: Page, open: Readonly<SavedPage>): Promise<void> {
   const title = page.locator(".reader").getByRole("heading", { name: open.title, exact: true });
-  const clear = page.getByRole("button", { name: CLEAR_SEARCH, exact: true });
   const id = Number(new URL(page.url()).pathname.split("/").at(-1));
 
   await expect(title).toBeVisible();
   await closedReader(page);
   await expect(rowOf(page, id).getByRole("link").first()).toBeFocused();
   await search(page).fill(NO_MATCH);
-  await expect(clear).toBeVisible();
+  await expect(page.locator(".noresults")).toBeVisible();
 
   await pasteLink(page, open.link);
   await expect(title).toBeVisible();
   await expect(page).toHaveURL(addressOf(id));
   await closedReader(page);
   await expect(search(page)).toHaveValue(NO_MATCH);
-  await expect(page.locator("main.list")).toBeFocused();
+  await expect(page.locator(".lib-main")).toBeFocused();
   await clearSearch(page);
   await rowOf(page, id).getByRole("link").first().click();
   await noteLeavesSearch(page);
@@ -132,8 +136,15 @@ export async function pasteOutsideTheSearch(page: Page, open: Readonly<SavedPage
 }
 
 export async function pasteLink(page: Page, link: string): Promise<void> {
-  await page.getByRole("textbox", { name: PASTE_LABEL, exact: true }).fill(link);
-  await page.getByRole("button", { name: ADD_LABEL, exact: true }).click();
+  await page
+    .getByRole("textbox", { name: PASTE_LABEL, exact: true })
+    .and(page.locator("input:not([inert] *)"))
+    .fill(link);
+  await page
+    .getByRole("banner")
+    .or(page.locator(".zero"))
+    .getByRole("button", { name: ADD_BUTTON })
+    .click();
 }
 
 const X_LINK = "https://x.com/someone/status/1234567890";
@@ -145,14 +156,14 @@ export function cardTitle(page: Page, title: string): Locator {
 }
 
 export async function pasteXLink(page: Page): Promise<void> {
-  const row = page.locator("article.it.it-link-only");
+  const row = rows(page).filter({ hasText: X_ROW });
 
   ownUrls(page.request, [X_LINK]);
   await page.goto("/?view=all");
   await pasteLink(page, X_LINK);
-  await expect(row).toContainText(X_ROW);
+  await expect(row).toBeVisible();
   await page.reload();
-  await expect(row).toContainText(X_ROW);
+  await expect(row).toBeVisible();
   await pasteLink(page, X_LINK);
   await closedReader(page);
   await expect(

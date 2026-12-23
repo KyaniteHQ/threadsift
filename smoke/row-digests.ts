@@ -21,30 +21,31 @@ const DESCRIPTION = "Tools for recording a rehearsal.";
 const SUMMARY =
   "Compare how the room sounds from two microphone positions. Record the same quiet passage from each position, then listen for the balance of strings and the length of the room reflections before choosing where to put the stand. Listen again from the back wall to hear which placement keeps the quietest instruments clear all the way through the last phrase.";
 
-export async function expectTwoLines(text: Locator): Promise<void> {
-  const lines = await text.evaluate((node) => ({
-    visible: Math.round(
-      node.clientHeight / Number(getComputedStyle(node).lineHeight.replace("px", "")),
-    ),
-    clipped: node.scrollHeight > node.clientHeight,
+export async function expectWhole(text: Locator): Promise<void> {
+  await expect(text).toBeVisible();
+  const { wide, lines } = await text.evaluate((node) => ({
+    wide: node.scrollWidth - node.clientWidth,
+    lines:
+      (node.scrollHeight - node.clientHeight) /
+      Number(getComputedStyle(node).lineHeight.replace("px", "")),
   }));
-  expect(lines).toEqual({ visible: 2, clipped: true });
+  expect(wide).toBeLessThanOrEqual(0);
+  expect(lines).toBeLessThan(0.5);
 }
 
 type RowSeed = Awaited<ReturnType<typeof seedRows>>;
 
-export async function checkBylines(
+export async function checkOrigins(
   page: Page,
-  items: Readonly<{ illustrated: number; unknown: number; rtl: number; thread: number }>,
+  items: Readonly<{ unknown: number; rtl: number; thread: number }>,
 ): Promise<void> {
-  const long = rowOf(page, items.illustrated).locator(".it-byline");
-  expect(await long.evaluate((line) => line.scrollWidth <= line.clientWidth)).toBe(true);
-  const rtl = rowOf(page, items.rtl).locator(".it-byline");
-  await expect(rtl.locator("bdi")).toHaveCSS("direction", "rtl");
-  const unknown = rowOf(page, items.unknown).locator(".it-byline");
-  await expect(unknown.locator(":scope > *")).toHaveCount(1);
-  await expect(unknown.locator("time:only-child")).toBeVisible();
-  await expect(rowOf(page, items.thread).locator(".it-src")).toContainText("2 comments, 1 kept");
+  const place = (id: number) => rowOf(page, id).locator(".it-from");
+
+  await expect(rowOf(page, items.rtl).locator(".it-title")).toHaveCSS("direction", "rtl");
+  await expect(place(items.unknown)).toHaveText("example.com");
+  await expect(rowOf(page, items.unknown).locator(".it-fact")).toHaveCount(0);
+  await expect(place(items.thread)).toHaveText("r/recording");
+  await expect(rowOf(page, items.thread).locator(".it-fact")).toHaveText(["2 comments, 1 kept"]);
 }
 
 export async function checkListedHeadings(page: Page, seeded: RowSeed): Promise<void> {
@@ -61,12 +62,10 @@ export async function checkListedDigest(page: Page, seeded: RowSeed): Promise<vo
   const pending = rowOf(page, seeded.pending);
   await expectHighlightLine(thread, page.viewportSize()?.width === 360);
   await expect(pending.locator(".it-highlight")).toHaveCount(0);
-  const tags = thread.getByRole("list", { name: "Tags" });
-  await expect(tags).toBeVisible();
-  await expect(tags.getByRole("listitem")).toHaveText(["recording", "audio"]);
+  await expect(thread.locator(".it-sum")).toHaveText(SUMMARY);
+  await expect(thread.locator(".it-topic a")).toHaveText("Recording");
   await expect(pending).toBeVisible();
-  await expect(pending.getByRole("list", { name: "Tags" })).toHaveCount(0);
-  await expect(page.getByText(SUMMARY)).toHaveCount(0);
+  await expect(pending.locator(".it-sum, .it-topic")).toHaveCount(0);
 }
 
 const STATUS_ITEM = {
@@ -214,8 +213,8 @@ export async function checkRepositories(page: Page): Promise<void> {
     page
       .locator("article.it")
       .filter({ hasText: `rehearsal-lab/${name}` })
-      .locator(".it-src span");
+      .locator(".it-fact");
 
-  await expect(facts("room-meter")).toHaveText(["GitHub", "Rust"]);
-  await expect(facts("room-notes")).toHaveText(["GitHub"]);
+  await expect(facts("room-meter")).toHaveText(["17 stars", "Rust"]);
+  await expect(facts("room-notes")).toHaveText(["17 stars"]);
 }

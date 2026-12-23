@@ -56,7 +56,7 @@ test("the list rows show the stored picture with Card images On and request none
 }) => {
   const expectNoCspViolations = await startScenario(page);
 
-  await test.step("the rows request the stored picture with Card images On and none with Off, keep one column in a browser that kept the Grid layout, and show their title, Tags, Highlight line and byline at 1680px and, in every Style, at 360px", () =>
+  await test.step("the rows request the stored picture with Card images On and none with Off, keep one column in a browser that kept the Grid layout, and show their title, Topic, Highlight line and origin at 1680px and, in every Style, at 360px", () =>
     listRows(page));
   await test.step(CSP_STEP, () => expectNoCspViolations(page));
 });

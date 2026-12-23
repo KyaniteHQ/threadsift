@@ -5,6 +5,7 @@ import { LOOK_ROWS, STYLE } from "../design/system/settings-table.ts";
 import { DEFAULTS, STORAGE_KEY } from "../design/system/settings.ts";
 import { knownLook, LookRecord } from "../src/core/contract/look-contract.ts";
 import { sequence } from "../tools/readme-images/sequence.ts";
+import { ADD_LABEL } from "../web/src/text.ts";
 import { withSlowNetwork } from "./layout-shift-flow.ts";
 import {
   checkExtensionPages,
@@ -114,7 +115,7 @@ export async function styleChoices(page: Page, browser: Browser): Promise<void> 
   await opener.click();
   await choose("Style", "Marker");
   await page.keyboard.press("Escape");
-  await page.locator(".mh-nav").getByRole("link").last().focus();
+  await page.getByRole("button", { name: ADD_LABEL, exact: true }).focus();
   await page.keyboard.press("Tab");
   await expect(opener).toBeFocused();
   await page.keyboard.press("Enter");

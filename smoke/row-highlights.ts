@@ -13,16 +13,16 @@ const END = "Mark the position of each stand before the next take.";
 export const QUOTE_COMMENT = [OLDER_LINE, NEWEST_LINE, END].join("\n\n");
 
 export async function expectHighlightLine(row: Locator, narrow: boolean): Promise<void> {
-  const quote = row.locator(".it-heading .it-title + .it-highlight");
+  const quote = row.locator(".it-highlight > q");
   await expect(quote).toBeVisible();
   await expect(quote).toHaveText(NEWEST_LINE);
   const size = await quote.evaluate((node) => ({
     lines: Math.round(
       node.clientHeight / Number(getComputedStyle(node).lineHeight.replace("px", "")),
     ),
-    clipped: node.scrollWidth > node.clientWidth,
+    clipped: node.scrollHeight > node.clientHeight + 1,
   }));
-  expect(size.lines).toBe(1);
+  expect(size.lines).toBeLessThanOrEqual(2);
   if (narrow) expect(size.clipped).toBe(true);
 }
 

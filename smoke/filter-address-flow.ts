@@ -2,7 +2,13 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import { HIGHLIGHTS_PAGE } from "../web/src/highlights-page-text.ts";
-import { FILTERS_BUTTON, FILTER_GROUPS, SEARCH_LABEL, SOURCE_LABELS } from "../web/src/text.ts";
+import {
+  FILTERS_BUTTON,
+  FILTER_DIALOG,
+  FILTER_GROUPS,
+  SEARCH_LABEL,
+  SOURCE_LABELS,
+} from "../web/src/text.ts";
 import { ADDRESS_TAG, FIRST, NOTE_WORD, rows } from "./address-items.ts";
 
 interface Listing {
@@ -11,6 +17,8 @@ interface Listing {
   readonly label: string;
   readonly word: string;
   readonly entries: string;
+  readonly typed: readonly [first: string, longer: string];
+  readonly dialog: boolean;
 }
 
 const LIBRARY_LIST: Listing = {
@@ -19,6 +27,8 @@ const LIBRARY_LIST: Listing = {
   label: SEARCH_LABEL,
   word: "starts",
   entries: "article.it",
+  typed: ["addr", "addre"],
+  dialog: true,
 };
 
 const HIGHLIGHTS_LIST: Listing = {
@@ -27,6 +37,8 @@ const HIGHLIGHTS_LIST: Listing = {
   label: HIGHLIGHTS_PAGE.searchLabel,
   word: NOTE_WORD,
   entries: ".hp-entry",
+  typed: [NOTE_WORD.slice(0, 3), NOTE_WORD.slice(0, 4)],
+  dialog: false,
 };
 
 const TOPIC = new URLSearchParams({ topic: FIRST.name.toLowerCase() }).toString();
@@ -37,7 +49,9 @@ const PAUSE_ENDED_MS = 1000;
 
 const historyLength = (page: Page): Promise<number> => page.evaluate(() => history.length);
 
-function searchOn(page: Page, { path, label }: Listing) {
+const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
+
+function searchOn(page: Page, { path, label, dialog }: Listing) {
   const field = page.getByRole("searchbox", { name: label, exact: true });
 
   return {
@@ -48,16 +62,17 @@ function searchOn(page: Page, { path, label }: Listing) {
         .toBe(path + search);
       await expect(field).toHaveValue(text);
     },
-    chooseSource: () =>
-      page
+    openFilters: () => (dialog ? Promise.resolve() : press(page, FILTERS_BUTTON)),
+    chooseSource: async (): Promise<void> => {
+      if (dialog) await press(page, FILTER_DIALOG.open);
+      await page
         .getByRole("group", { name: FILTER_GROUPS.source, exact: true })
         .getByRole("button", { name: SOURCE_LABELS.article })
-        .click(),
+        .click();
+      if (dialog) await press(page, FILTER_DIALOG.done);
+    },
   };
 }
-
-const openFilters = (page: Page) =>
-  page.getByRole("button", { name: FILTERS_BUTTON, exact: true }).click();
 
 async function filtersSurviveARefresh(page: Page, listing: Listing): Promise<void> {
   const { path, search, word, entries } = listing;
@@ -79,34 +94,36 @@ async function filtersSurviveARefresh(page: Page, listing: Listing): Promise<voi
 }
 
 async function pauseEndsAfterBack(page: Page, listing: Listing): Promise<void> {
-  const { field, shows, chooseSource } = searchOn(page, listing);
+  const [first, longer] = listing.typed;
+  const { field, shows, openFilters, chooseSource } = searchOn(page, listing);
 
   await page.goto(listing.path);
-  await openFilters(page);
-  await field.fill("red");
-  await shows("?q=red", "red");
+  await openFilters();
+  await field.fill(first);
+  await shows(`?q=${first}`, first);
   await chooseSource();
-  await shows("?q=red&source=article", "red");
+  await shows(`?q=${first}&source=article`, first);
   await page.clock.pauseAt((await page.evaluate(() => Date.now())) + PAUSE_ENDED_MS);
-  await field.fill("redd");
+  await field.fill(longer);
   await page.evaluate(() => {
     history.back();
   });
-  await expect(page).toHaveURL(/\?q=red$/u);
+  await expect(page).toHaveURL(new RegExp(`\\?q=${first}$`, "u"));
   await page.clock.runFor(PAUSE_ENDED_MS);
   await page.clock.resume();
-  await shows("?q=red", "red");
+  await shows(`?q=${first}`, first);
 }
 
 async function choiceBeforeThePauseEnds(page: Page, listing: Listing): Promise<void> {
-  const { field, shows, chooseSource } = searchOn(page, listing);
+  const [first] = listing.typed;
+  const { field, shows, openFilters, chooseSource } = searchOn(page, listing);
 
   await page.goto(listing.path);
-  await openFilters(page);
+  await openFilters();
   await page.clock.pauseAt((await page.evaluate(() => Date.now())) + PAUSE_ENDED_MS);
-  await field.fill("red");
+  await field.fill(first);
   await chooseSource();
-  await shows("?q=red&source=article", "red");
+  await shows(`?q=${first}&source=article`, first);
   await page.clock.resume();
   await page.goBack();
   await shows("", "");

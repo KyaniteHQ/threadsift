@@ -46,7 +46,7 @@ export async function importList(page: Page): Promise<void> {
 
   await expect(
     page
-      .locator("article.it.it-link-only")
+      .locator("article.it")
       .filter({ hasText: new RegExp(`x\\.com/i/status/(${IMPORT_IDS.join("|")})`, "u") }),
   ).toHaveCount(IMPORT_IDS.length);
 }

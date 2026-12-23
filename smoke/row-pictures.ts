@@ -10,6 +10,8 @@ import { heldGet } from "./held-reads.ts";
 import { afterTwoFrames } from "./reader-side-items.ts";
 import { closeReader } from "./reading-progress-flow.ts";
 
+const ONE_PIXEL = 1.01;
+
 export function storedPng(page: Page, width: number, height: number) {
   return page.evaluate(
     ([w, h]) => {
@@ -28,7 +30,7 @@ export function storedPng(page: Page, width: number, height: number) {
 }
 
 function pictureBox(page: Page, id: number) {
-  return rowOf(page, id).locator(".it-media");
+  return rowOf(page, id).locator(".it-pic");
 }
 
 async function paintedPicture(box: Locator) {
@@ -81,10 +83,10 @@ export async function checkRowPictures(
       await expect(image).toBeVisible();
       const painted = await paintedPicture(box);
       const scale = Math.min(1, painted.width / width, painted.height / height);
-      expect(Math.abs(painted.right - painted.left + 1 - width * scale)).toBeLessThanOrEqual(1);
-      expect(Math.abs(painted.bottom - painted.top + 1 - height * scale)).toBeLessThanOrEqual(1);
-      expect(Math.abs(painted.left - (painted.width - 1 - painted.right))).toBeLessThanOrEqual(1);
-      expect(Math.abs(painted.top - (painted.height - 1 - painted.bottom))).toBeLessThanOrEqual(1);
+      expect(Math.abs(painted.right - painted.left + 1 - width * scale)).toBeLessThan(ONE_PIXEL);
+      expect(Math.abs(painted.bottom - painted.top + 1 - height * scale)).toBeLessThan(ONE_PIXEL);
+      expect(Math.abs(painted.left - (painted.width - 1 - painted.right))).toBeLessThan(ONE_PIXEL);
+      expect(Math.abs(painted.top - (painted.height - 1 - painted.bottom))).toBeLessThan(ONE_PIXEL);
       await expect(image).toHaveCSS("object-fit", "scale-down");
     },
   );
@@ -148,7 +150,7 @@ export async function expectPictureRequests(
     await page.waitForLoadState("networkidle");
     await afterTwoFrames(page);
     expect(pictures).toEqual([]);
-    await expect(page.locator("article.it .it-media")).toHaveCount(0);
+    await expect(page.locator("article.it .it-pic")).toHaveCount(0);
   }
 }
 

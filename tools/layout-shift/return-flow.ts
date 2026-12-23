@@ -2,56 +2,17 @@ import type { Page } from "@playwright/test";
 
 import { libraryHeader } from "../../smoke/library-header.ts";
 import { mainPages } from "../../smoke/screen-checks.ts";
-import {
-  ItemListResponseSchema,
-  SavedItemResponseSchema,
-} from "../../src/core/contract/item-route-wire.ts";
+import { SavedItemResponseSchema } from "../../src/core/contract/item-route-wire.ts";
 import { X_ITEMS } from "../readme-images/library-x.ts";
 import type { Steps } from "./presses.ts";
-
-export const thirdCountDigit: Steps = async (page, { phone, settle }) => {
-  let saved = 99;
-  await page.route(/\/api\/items(?:\?|$)/u, async (route) => {
-    const response = await route.fetch();
-    const body = ItemListResponseSchema.parse(await response.json());
-    const counts = {
-      ...body.counts,
-      sources: body.counts.sources.map((row, at) => (at === 0 ? { ...row, count: saved } : row)),
-    };
-    await route.fulfill({ response, json: { ...body, counts } });
-  });
-  await page.reload();
-  if (phone) await page.locator(".fl-toggle").click();
-  const segments = page.locator(".fl-src .fl-row");
-  const widths = () =>
-    segments.evaluateAll((buttons) =>
-      buttons.map((segment) => segment.getBoundingClientRect().width),
-    );
-  await segments.filter({ hasText: "99" }).waitFor();
-  await settle();
-  const before = await widths();
-  saved = 100;
-  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-  await segments.filter({ hasText: "100" }).first().waitFor();
-  await settle();
-  process.stdout.write(
-    `${JSON.stringify({ count: "99 to 100", width: page.viewportSize()?.width, before, after: await widths() })}\n`,
-  );
-};
 
 function watchLibraryDraws(page: Page) {
   return page.evaluateHandle(() => {
     const draws: Array<boolean> = [];
     const watch = new MutationObserver(() => {
-      const library = document.querySelector(".lib");
-      if (library) draws.push(library.classList.contains("is-empty"));
+      if (document.querySelector(".lib")) draws.push(document.querySelector(".zero") !== null);
     });
-    watch.observe(document.body, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ["class"],
-    });
+    watch.observe(document.body, { childList: true, subtree: true });
     return () => {
       watch.disconnect();
       return draws;
@@ -60,7 +21,7 @@ function watchLibraryDraws(page: Page) {
 }
 
 export const returnToLibrary: Steps = async (page, tools) => {
-  await page.locator(".lib.is-empty").waitFor();
+  await page.locator(".zero").waitFor();
   await mainPages(page).getByRole("link", { name: "Index", exact: true }).click();
   await page.waitForURL("**/topics");
   await tools.settle();

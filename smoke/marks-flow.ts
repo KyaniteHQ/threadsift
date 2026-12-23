@@ -101,7 +101,7 @@ async function twoBrowsersMark(page: Page, id: number): Promise<void> {
 const furtherPage = (url: URL) => listReads(url) && url.searchParams.has("cursor");
 
 const toTheListEnd = (page: Page) =>
-  page.locator(".list").evaluate((list) => {
+  page.locator(".lib").evaluate((list) => {
     list.scrollTop = list.scrollHeight;
   });
 

@@ -42,12 +42,11 @@ export async function expectLine(row: Locator, percent: number): Promise<void> {
 
   await expect(line).toHaveCount(1);
   await expect
-    .poll(async () => {
-      const [lineBox, rowBox] = await Promise.all([line.boundingBox(), row.boundingBox()]);
-
-      return lineBox === null || rowBox === null ? null : lineBox.width / rowBox.width;
-    })
+    .poll(() =>
+      line.evaluate((bar) => Number(getComputedStyle(bar).getPropertyValue("--progress"))),
+    )
     .toBeCloseTo(percent / 100, 2);
+  await expect(line).toBeVisible();
 }
 
 async function expectNoLine(row: Locator): Promise<void> {

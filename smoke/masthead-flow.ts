@@ -29,7 +29,7 @@ export async function emptyLibrary(page: Page): Promise<void> {
 }
 
 async function mastheadFits(page: Page): Promise<void> {
-  const width = 900;
+  const width = 1000;
   const nav = mainPages(page);
 
   await atViewport(page, { width, height: 800 }, async () => {

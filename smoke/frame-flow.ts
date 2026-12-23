@@ -20,7 +20,8 @@ const SIZES = [
 
 const WORDMARK: Target = [".masthead .wordmark", "left"];
 const BUTTON: Target = [".masthead .mh-menu", "right"];
-const LIBRARY: Target = [".lib-side > :first-child", "left"];
+const LIBRARY: Target = [".tools > :first-child", "left"];
+const EMPTY_LIBRARY: Target = [".zero > :first-child", "left"];
 const PAGE_TITLE: Target = [".pg-title", "left"];
 const PAGE_BODY: Target = [".pg-col > :first-child", "left"];
 const EMPTY_HEADING: Target = [".empty h2", "left"];
@@ -90,28 +91,22 @@ const fromMasthead = (page: Page, name: string) => (): Promise<void> =>
 
 const fromMenu = (page: Page, name: string) => (): Promise<void> => openFromMenu(page, name);
 
-async function expectListFillsWindow(page: Page, line: Line, content: number): Promise<void> {
-  await expectEdges(page, [LIBRARY], line, content);
+async function expectListFillsWindow(page: Page, line: Line, start: Target): Promise<void> {
+  await expectEdges(page, [start], line, line.wordmark);
   await expect.poll(() => libOverhang(page)).toEqual([0, 0]);
 }
 
-async function inList(page: Page, line: Line, shown: Locator): Promise<number> {
+async function inList(page: Page, line: Line, shown: Locator, start: Target): Promise<void> {
   await page.goto("/?view=all");
   await expect(shown).toBeVisible();
-
-  const [content = Number.NaN] = await edgesOf(page, [LIBRARY]);
-
-  await expectListFillsWindow(page, line, content);
-
-  return content;
+  await expectListFillsWindow(page, line, start);
 }
 
 async function inOpenItem(page: Page, line: Line): Promise<void> {
-  const content = await inList(page, line, page.locator("article.it").first());
-
+  await inList(page, line, page.locator("article.it").first(), LIBRARY);
   await page.locator("article.it").first().getByRole("link").first().click();
   await expect(page).toHaveURL(/\/items\/\d+$/u);
-  await expectListFillsWindow(page, line, content);
+  await expectListFillsWindow(page, line, LIBRARY);
   await page.goto("/?view=all");
 }
 
@@ -168,7 +163,12 @@ async function everyScreen(page: Page, width: number): Promise<void> {
 async function emptyScreens(page: Page, width: number): Promise<void> {
   const line = await lineOf(page, width);
   await expectPages(page, listedPages(page), line, [PAGE_BODY, EMPTY_HEADING]);
-  await inList(page, line, page.getByRole("heading", { name: EMPTY_LIST.heading, exact: true }));
+  await inList(
+    page,
+    line,
+    page.getByRole("heading", { name: EMPTY_LIST.heading, exact: true }),
+    EMPTY_LIBRARY,
+  );
 }
 
 async function atEverySize(
