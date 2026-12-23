@@ -1,6 +1,12 @@
 import type { Page } from "@playwright/test";
 
+import type { Settings } from "../../design/system/settings-table.ts";
+import { knownLook, sharedKeys } from "../../src/core/contract/look-contract.ts";
+import { choiceAfter, choiceEntry } from "../../web/src/look-storage.ts";
 import type { Tools } from "./presses.ts";
+
+export const waitingLook = (settings: Settings) =>
+  sharedKeys.map((key) => choiceEntry(choiceAfter([], key, knownLook({ [key]: settings[key] }))));
 
 function watchApply(page: Page, attribute: string, value: string) {
   return page.locator(".app").evaluateHandle(
@@ -40,15 +46,14 @@ function watchApply(page: Page, attribute: string, value: string) {
   );
 }
 
-export async function measureLookApply(
+export async function measureStyleApply(
   page: Page,
   tools: Tools,
-  setting: "font" | "style",
   value: string,
   pick: () => Promise<void>,
 ): Promise<void> {
   const app = page.locator(".app");
-  const attribute = `data-${setting}`;
+  const attribute = "data-style";
   if ((await app.getAttribute(attribute)) === value) {
     await pick();
     return;
@@ -61,14 +66,14 @@ export async function measureLookApply(
     await tools.settle();
     const result = await watch.evaluate((finish) => finish());
     const { applied, painted } = result;
-    if (applied === null || painted === null) throw new Error(`${setting} ${value} did not apply`);
+    if (applied === null || painted === null) throw new Error(`Style ${value} did not apply`);
     const before = result.entries.filter(({ at }) => at < applied);
     const atApply = result.entries.filter(({ at }) => at >= applied && at <= painted);
     const later = result.entries.filter(({ at }) => at > painted);
     process.stdout.write(
-      `${JSON.stringify({ setting, value, width: page.viewportSize()?.width, applied, painted, before, atApply, later })}\n`,
+      `${JSON.stringify({ value, width: page.viewportSize()?.width, applied, painted, before, atApply, later })}\n`,
     );
-    if (later.length > 0) throw new Error(`${setting} ${value} shifted after its first paint`);
+    if (later.length > 0) throw new Error(`Style ${value} shifted after its first paint`);
   } finally {
     await watch.dispose();
   }

@@ -1,3 +1,4 @@
+:root,
 [data-style="marker"] {
   --bg: light-dark(#fdfcff, #19151e);
   --surface: light-dark(#ffffff, #231e2a);
@@ -102,8 +103,6 @@
   --lh-read: 1.68;
 
   --t-brand: 1.625rem;
-  --brand-width: auto;
-  --brand-rule: 0px;
   --display-scale: 1;
   --display-base: 2.875rem;
   --t-page: 2.5rem;
@@ -164,7 +163,6 @@
 [data-style="marker"][data-bp~="narrow"] {
   --lh-display: 1.1;
   --lh-title: 1.36;
-  --display-x: 1;
   --display-base: 1.875rem;
   --t-page: 2.125rem;
   --t-topic-title: 1.875rem;

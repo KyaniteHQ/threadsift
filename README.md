@@ -51,13 +51,13 @@ As Items arrive, the agent writes an overview for each Topic page and picks up t
 
 ### Choose a look
 
-Settings has 3 Styles and 4 Themes: Light, Dark, Sepia and System, which follows your device. The screenshot shows the Topic page in Library and Workbench and the Reader in Broadsheet.
+Settings has 6 Styles: Marker, which is the default, Desk, Ink, Field, Gallery and Reading room. Each has its own type, colours and corners. The 4 Themes are Light, Dark, Sepia and System, which follows your device. The screenshot shows the Topic page in Marker and Reading room and the Reader in Field.
 
-| Library · Light | Broadsheet · Sepia | Workbench · Dark |
+| Marker · Light | Field · Sepia | Reading room · Dark |
 | --- | --- | --- |
-| The default Style | Serif reading text and 2px rules | Monospaced headings and controls |
+| Heavy slab serif titles and square corners | Bold sans serif titles over serif reading text | Light serif titles and round corners |
 
-<img src="docs/assets/styles.webp" alt="The Home servers Topic page in Library with Light, the Reader in Broadsheet with Sepia, and the same Topic page in Workbench with Dark.">
+<img src="docs/assets/styles.webp" alt="The Home servers Topic page in Marker with Light, the Reader in Field with Sepia, and the same Topic page in Reading room with Dark.">
 
 ## Ways to save a link
 

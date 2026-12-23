@@ -27,14 +27,14 @@ const FACTS = "Self-hosted · open source";
 
 const FACES = [
   {
-    family: "Schibsted Grotesk Variable",
+    family: "Besley Variable",
     weight: "400 900",
-    file: "@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2",
+    file: "@fontsource-variable/besley/files/besley-latin-wght-normal.woff2",
   },
   {
-    family: "Commit Mono",
-    weight: "400",
-    file: "@fontsource/commit-mono/files/commit-mono-latin-400-normal.woff2",
+    family: "Atkinson Hyperlegible Next Variable",
+    weight: "200 800",
+    file: "@fontsource-variable/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-wght-normal.woff2",
   },
 ] as const;
 
@@ -80,7 +80,7 @@ function cardPage({ wordmark, listPng }: AppParts): string {
   const styles = [systemCss(), fileOf("tools/social-preview/card.css", "utf8")];
 
   return `<!doctype html><meta charset="utf-8"><style>${[...faces, ...styles].join("\n")}</style>
-<body><div class="app card" data-theme="light" data-accent="moss">
+<body><div class="app card" data-theme="light">
 <div class="card-words">
 <img class="card-icon" src="${dataUrl("image/svg+xml", fileOf("web/public/icon.svg", "base64"))}" alt="">
 <div class="wordmark">${wordmark}</div>

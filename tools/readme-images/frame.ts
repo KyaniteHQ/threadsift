@@ -27,7 +27,7 @@ function pageOf(raws: ReadonlyArray<string>, theme: Theme): string {
     )
     .join("");
 
-  return `<!doctype html><link rel="stylesheet" href="${system}"><link rel="stylesheet" href="${style}"><body data-theme="${theme}"><div class="stage" id="stage"><div class="glow a" data-accent="moss"></div><div class="glow b" data-accent="teal"></div>${windows}</div></body>`;
+  return `<!doctype html><link rel="stylesheet" href="${system}"><link rel="stylesheet" href="${style}"><body data-theme="${theme}"><div class="stage" id="stage"><div class="glow a"></div><div class="glow b"></div>${windows}</div></body>`;
 }
 
 export function requireMagick(): void {

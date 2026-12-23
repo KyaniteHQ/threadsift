@@ -101,8 +101,6 @@
   --lh-read: 1.72;
 
   --t-brand: 3.875rem;
-  --brand-width: auto;
-  --brand-rule: 0px;
   --display-scale: 1;
   --display-base: 4rem;
   --t-page: 3.25rem;
@@ -173,7 +171,6 @@
   --lh-display: 1;
   --lh-title: 1.06;
   --t-brand: 2.125rem;
-  --display-x: 1;
   --display-base: 2.375rem;
   --t-page: 2.75rem;
   --t-topic-title: 2.375rem;

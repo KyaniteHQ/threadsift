@@ -1,6 +1,6 @@
 # Quarto brand kit
 
-This page draws Quarto, the brand direction of the Brand Brief, as a whole component kit on synthetic Items. [The design system](../../../DESIGN.md), Brand Brief, is its spec and the source of its values: the kit's tokens copy the values of the Quarto table there, so a change starts in the design system and the kit follows it. The kit is a mockup, not app code: the app takes its values from [the design system tokens](../../system/tokens.css) and builds its own components.
+This page draws Quarto, the brand that the [six Styles](../../../DESIGN.md#styles) replaced, as a whole component kit on synthetic Items. Its values live only in its own tokens. The kit is a mockup, not app code: the app takes its values from [the design system tokens](../../system/tokens.css) and builds its own components.
 
 ## Viewing
 
@@ -12,7 +12,7 @@ The kit draws a Read state mark, a Read state filter and a Mark read button, and
 
 ## How the kit is built
 
-The kit's tokens hold the custom properties a Style may set, the lightness steps of the app's Themes and the 4 Font pairs. The component styles read those properties and draw every other part of Quarto with fixed values, because no Style may change it.
+The kit's tokens hold the custom properties a Quarto Style may set, the lightness steps of its Themes and the 4 Font pairs. The component styles read those properties and draw every other part of Quarto with fixed values, because no Quarto Style may change it.
 
 ## Interface text
 

@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
 import { SCOPES } from "../src/core/contract/agent-token-contract.ts";
-import { OWNER_KEY, SETTINGS } from "../web/src/access-text.ts";
+import { SETTINGS } from "../web/src/access-text.ts";
 import { AI_TEXT } from "../web/src/ai-text.ts";
 import { pixelsOf } from "../web/src/css-length.ts";
 import { EXPORT_TEXT } from "../web/src/export-text.ts";
@@ -11,7 +11,7 @@ import { BOT_STATES, X_TEXT } from "../web/src/x-text.ts";
 import { heldGet } from "./held-reads.ts";
 import { atPhoneWidth, atViewport, expectNoSidewaysScroll, expectTarget } from "./screen-checks.ts";
 
-const SECTION_COUNT = 11;
+const SECTION_COUNT = 12;
 
 const SHORT_WINDOW = { width: 844, height: 390 };
 
@@ -28,6 +28,9 @@ const railLink = (page: Page, name: string) =>
 
 const jumpOf = (page: Page) =>
   railOf(page).getByRole("button", { name: SETTINGS.jumpLabel, exact: true });
+
+export const expectFirstSectionCurrent = (page: Page): Promise<void> =>
+  expect(railOf(page).locator("a").first()).toHaveAttribute("aria-current", "location");
 
 export const expectCurrentSection = (page: Page, name: string): Promise<void> =>
   expect(railLink(page, name)).toHaveAttribute("aria-current", "location");
@@ -161,7 +164,7 @@ async function jumpTo(page: Page, name: string): Promise<void> {
 }
 
 async function expectJumpsMarkTheirSection(page: Page): Promise<void> {
-  await expectCurrentSection(page, OWNER_KEY.title);
+  await expectFirstSectionCurrent(page);
   await jumpTo(page, "GitHub token");
   await jumpTo(page, "Backup");
   await jumpTo(page, "AI");
@@ -224,7 +227,7 @@ export async function railFlow(page: Page): Promise<void> {
   const obsidian = railLink(page, "Obsidian");
 
   await expect(links).toHaveCount(SECTION_COUNT);
-  await expectCurrentSection(page, OWNER_KEY.title);
+  await expectFirstSectionCurrent(page);
   await expect(jumpOf(page)).toBeHidden();
 
   const railWidth = await page.evaluate(() => ({
@@ -238,7 +241,7 @@ export async function railFlow(page: Page): Promise<void> {
   await obsidian.click();
   await expect(sectionHeading(page, OBSIDIAN_TEXT.title)).toBeFocused();
   await expectCurrentSection(page, "Obsidian");
-  await expect(railLink(page, OWNER_KEY.title)).not.toHaveAttribute("aria-current", "location");
+  await expect(links.first()).not.toHaveAttribute("aria-current", "location");
   await atPhoneWidth(page, async () => {
     await jumpMenuOnAPhone(page);
     await jumpMenuClosesWhenTheWindowGrows(page);

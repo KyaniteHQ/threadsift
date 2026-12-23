@@ -1,7 +1,6 @@
-import { SETTINGS } from "../../design/system/settings-table.ts";
+import { STYLE } from "../../design/system/settings-table.ts";
 import type { Settings } from "../../design/system/settings-table.ts";
 import { choose, DEFAULTS, STORAGE_KEY } from "../../design/system/settings.ts";
-import { pendingLookEntry } from "../../web/src/look-storage.ts";
 import { readInfo, sweepOutput } from "./info.ts";
 import type { BrowserInstance } from "./info.ts";
 import { thirdCountDigit, returnToLibrary } from "./library-counts.ts";
@@ -13,7 +12,7 @@ import {
   openAndClose,
   paste,
 } from "./library-flows.ts";
-import { measureLookApply } from "./look-apply.ts";
+import { measureStyleApply, waitingLook } from "./look-apply.ts";
 import { modelRegionCase } from "./model-flows.ts";
 import {
   botSetupActions,
@@ -64,7 +63,7 @@ function stateOf(
             name: STORAGE_KEY,
             value: JSON.stringify({ ...DEFAULTS, layout: variant, ...settings }),
           },
-          pendingLookEntry(instance.database, instanceLook),
+          ...waitingLook(instanceLook),
         ],
       },
     ],
@@ -81,68 +80,44 @@ const screen = (variant: Variant, path: string, name: string, steps?: Steps): Sc
 
 type ItemPath = (key: string) => string;
 
-function lookChoices(item: ItemPath): Array<Screen> {
-  return SETTINGS.flatMap((row) => {
-    const key = row.key;
-    if (key !== "style" && key !== "font") return [];
-    return [false, true].flatMap((reader) =>
-      row.options.map((option, index) => {
-        const next = row.options[index + 1] ?? row.options[0];
-        const pick: Steps = async (page, tools) => {
-          await button(page.locator(reader ? ".rd-bar" : ".mh-row"), "Look settings").click();
-          await tools.settle();
-          const panel = page.getByRole("dialog", { name: "Look settings" });
-          await measureLookApply(page, tools, key, next.id, async () => {
-            if (key === "font") {
-              await panel
-                .getByRole("combobox", { name: row.label })
-                .press(next === row.options[0] ? "Home" : "ArrowDown");
-            } else {
-              await chooseRadio(panel, row.label, next.label);
-            }
-          });
-        };
-        return {
-          ...screen(
-            "list",
-            reader ? item("four-bay") : "/",
-            `${reader ? "Reader" : "library"} stored ${row.label} ${option.id}, pick ${next.id}`,
-            pick,
-          ),
-          storageState: stateOf("list", choose(DEFAULTS, key, option.id)),
-        };
-      }),
-    );
-  });
-}
-
-function storedGrid(density: Settings["density"]): Screen {
-  return {
-    ...screen("grid", "/", `library stored Density ${density}`),
-    storageState: stateOf("grid", { ...DEFAULTS, layout: "grid", density }),
-  };
+function styleChoices(item: ItemPath): Array<Screen> {
+  return [false, true].flatMap((reader) =>
+    STYLE.options.map((option, index) => {
+      const next = STYLE.options[index + 1] ?? STYLE.options[0];
+      const pick: Steps = async (page, tools) => {
+        await button(page.locator(reader ? ".rd-bar" : ".mh-row"), "Look settings").click();
+        await tools.settle();
+        const panel = page.getByRole("dialog", { name: "Look settings" });
+        await measureStyleApply(page, tools, next.id, () =>
+          chooseRadio(panel, STYLE.label, next.label),
+        );
+      };
+      return Object.assign(
+        screen(
+          "list",
+          reader ? item("four-bay") : "/",
+          `${reader ? "Reader" : "library"} stored Style ${option.id}, pick ${next.id}`,
+          pick,
+        ),
+        { storageState: stateOf("list", choose(DEFAULTS, "style", option.id)) },
+      );
+    }),
+  );
 }
 
 const gridLoads = (): Array<Screen> => [
-  storedGrid("compact"),
-  storedGrid("comfortable"),
+  screen("grid", "/", "library"),
   {
-    ...screen("grid", "/", "library, stored Density differs from the Instance"),
+    ...screen("grid", "/", "library, stored Card images differs from the Instance"),
     storageState: stateOf(
       "grid",
       { ...DEFAULTS, layout: "grid" },
       signedIn,
-      choose(DEFAULTS, "density", "comfortable"),
+      choose(DEFAULTS, "images", "off"),
     ),
     ready: async (page) => {
       await loaded(page);
-      await page.locator('.app[data-density="comfortable"] .items article.it').first().waitFor();
-      const columns = page.viewportSize()?.width === WIDTHS.desktop[0] ? 3 : 1;
-      await page.waitForFunction((expected) => {
-        const cards = Array.from(document.querySelectorAll(".items article.it"));
-        const top = cards[0]?.getBoundingClientRect().top;
-        return cards.filter((card) => card.getBoundingClientRect().top === top).length === expected;
-      }, columns);
+      await page.locator('.app[data-images="off"] .items article.it').first().waitFor();
     },
   },
 ];
@@ -166,22 +141,14 @@ const loads = (item: ItemPath): ReadonlyArray<Screen> => [
   screen("list", "/settings", "Settings"),
   screen("list", "/settings#backup", "Settings, Backup"),
   {
-    ...screen("list", item("four-bay"), "Reader, stored Hyphenation"),
-    storageState: stateOf("list", choose(DEFAULTS, "hyphenation", "on")),
-  },
-  {
-    ...screen("list", item("four-bay"), "Reader, stored Justification"),
-    storageState: stateOf("list", choose(DEFAULTS, "justify", "on")),
-  },
-  {
     ...screen("list", item("four-bay"), "Reader, stored look differs from the Instance"),
-    storageState: stateOf("list", DEFAULTS, signedIn, choose(DEFAULTS, "style", "broadsheet")),
+    storageState: stateOf("list", DEFAULTS, signedIn, choose(DEFAULTS, "style", "desk")),
     ready: async (page) => {
       await loaded(page);
-      await page.locator('.app[data-style="broadsheet"]').first().waitFor();
+      await page.locator('.app[data-style="desk"]').first().waitFor();
     },
   },
-  ...lookChoices(item),
+  ...styleChoices(item),
   screen("signed-out", "/", "sign-in"),
   screen("signed-out", "/reset", "reset owner key"),
 ];

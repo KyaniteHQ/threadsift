@@ -27,47 +27,39 @@ export const DEFAULTS = build((row) => row.default);
 
 export const STORAGE_KEY = "threadsift.settings";
 
-function storedEntries(text: string): ReadonlyMap<string, unknown> | null {
+function storedEntries(text: string | null): ReadonlyMap<string, unknown> {
   try {
-    const parsed: unknown = JSON.parse(text);
+    const parsed: unknown = JSON.parse(text ?? "null");
 
-    return parsed instanceof Object ? new Map(Object.entries(parsed)) : null;
+    return new Map(parsed instanceof Object ? Object.entries(parsed) : []);
   } catch {
-    return null;
+    return new Map();
   }
 }
 
-export function parseStored(text: string | null): Settings | null {
-  const stored = text === null ? null : storedEntries(text);
-
-  return stored === null
-    ? null
-    : build(
-        (row) => row.options.find((option) => option.id === stored.get(row.key))?.id ?? row.default,
-      );
+function withKnown(
+  settings: Settings,
+  values: Readonly<Pick<ReadonlyMap<string, unknown>, "get">>,
+): Settings {
+  return build(
+    (row) => row.options.find(({ id }) => id === values.get(row.key))?.id ?? settings[row.key],
+  );
 }
 
-export function readStored(text: string | null): Settings {
-  return parseStored(text) ?? DEFAULTS;
+export function parseStored(text: string | null, shown: Settings = DEFAULTS): Settings {
+  return withKnown(shown, storedEntries(text));
 }
 
 export function serialize(settings: Settings): string {
   return JSON.stringify(settings);
 }
 
-export function choiceValues(key: SettingKey, id: string): Readonly<Record<string, string>> {
-  const row = SETTINGS.find((candidate) => candidate.key === key);
-  const option = row && optionOf(row, id);
-  return option ? { ...option.writes, [key]: option.id } : {};
+export function withChoices(settings: Settings, values: Readonly<Partial<Settings>>): Settings {
+  return withKnown(settings, new Map(Object.entries(values)));
 }
 
 export function choose(settings: Settings, key: SettingKey, id: string): Settings {
-  const values = choiceValues(key, id);
-  return build((row) => values[row.key] ?? settings[row.key]);
-}
-
-export function resetLook(settings: Settings): Settings {
-  return build((row) => (row.look ? row.default : settings[row.key]));
+  return withKnown(settings, new Map([[key, id]]));
 }
 
 function resolved(row: SettingRow, id: string, deviceIsDark: boolean): string {
