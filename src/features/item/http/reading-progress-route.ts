@@ -25,6 +25,7 @@ const setReadingProgressRoute = createRoute({
       changed:
         "`itemRevision` is missing or is not the `revision` of the Item any more, because its content changed or the owner marked it as read or unread after the measurement, or `revision` is not the revision of its text any more, or a percent or `readToEnd` was sent for an Item that stores no text.",
       unsaved: "the reading progress is not saved.",
+      libraryIn: "body",
     }),
   },
 });

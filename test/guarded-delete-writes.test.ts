@@ -98,7 +98,7 @@ for (const target of TARGETS) {
     const { db } = instance.core;
     const url = "https://reading.invalid/pasted-again";
     const id = await storedItem(db, { normalizedUrl: url, originalUrl: url });
-    const open = await heldOpen(t, instance, id, "fetch");
+    const open = await heldOpen(instance, id, "fetch");
 
     await keptByRevision(instance, id, "a second Paste", () =>
       sent(instance, "POST", "/api/items", { url }),
@@ -117,7 +117,7 @@ for (const target of TARGETS) {
       assert.ok(first !== null && first.created);
 
       const { id } = first.item;
-      const open = await heldOpen(t, instance, id, kind);
+      const open = await heldOpen(instance, id, kind);
 
       await keptByRevision(instance, id, `a Paste behind an open ${kind}`, async () => {
         const again = await failedUnder(instance, short);

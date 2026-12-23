@@ -187,7 +187,7 @@ Which Items the library lists by how far the owner read them: To read (every Ite
 _Avoid_: Tab, Read filter
 
 **Shelf**:
-The Items that the Instance picks for the owner to stand above the library: the Item to continue, the 3 newest Items saved since 00:00 UTC, and the older Item of the day, the same one that the Today page shows. The Item to continue is the one last read in this browser while it is Started, else the newest saved Started Item. **Another** replaces the older Item with the next eligible one. Pressed again and again, it reaches every eligible Item before it repeats one. A Demo visitor gets no Shelf.
+The Items that the Instance picks for the owner to stand above the library: the Item to continue, the 3 newest Items saved since 00:00 UTC, and the older Item of the day, the same one that the Today page shows. The Item to continue is the one last read in this browser while it is Started, else the newest saved Started Item. **Another** replaces the older Item with the next eligible one. Pressed again and again, it reaches every eligible Item, but one can come back before the last of them has shown. A Demo visitor gets no Shelf.
 _Avoid_: Recommendations, Carousel, Inbox
 
 ### Keeping

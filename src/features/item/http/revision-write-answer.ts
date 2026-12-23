@@ -9,6 +9,7 @@ import {
 } from "../../../core/contract/item-route-wire.ts";
 import { itemView } from "../../../http/item-view.ts";
 import { jsonBody, libraryChangedResponse, restoringResponse } from "../../../http/openapi.ts";
+import type { LibraryPlace } from "../../../http/openapi.ts";
 import { libraryChanged, restoring } from "../../../http/refusals.ts";
 import { audienceOf } from "../../../http/route-input.ts";
 import type { RevisionWrite } from "../core/revision-write.ts";
@@ -25,7 +26,8 @@ export function revisionWriteResponses({
   saved,
   changed,
   unsaved,
-}: Readonly<{ saved: string; changed: string; unsaved: string }>) {
+  libraryIn,
+}: Readonly<{ saved: string; changed: string; unsaved: string; libraryIn?: LibraryPlace }>) {
   return {
     200: jsonBody(ItemResponseSchema, saved),
     404: jsonBody(
@@ -36,7 +38,7 @@ export function revisionWriteResponses({
       ItemChangedSchema,
       `${changed} \`code\` is \`${ITEM_CHANGED_CODE}\` and \`item\` is the Item as it is now, with its \`revision\`. Nothing is saved.`,
     ),
-    412: libraryChangedResponse(unsaved),
+    412: libraryChangedResponse(unsaved, libraryIn),
     503: restoringResponse(unsaved),
   };
 }

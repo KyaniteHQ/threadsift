@@ -3,7 +3,7 @@ import type { SQLWrapper } from "drizzle-orm";
 
 import { DAY_MS } from "../contract/time-units.ts";
 
-export const DATABASE_NOW = sql<number>`cast((julianday('now') - 2440587.5) * 86400000 as integer)`;
+export const DATABASE_NOW = sql<number>`cast(round((julianday('now') - 2440587.5) * 86400000) as integer)`;
 
 const DAY = sql.raw(String(DAY_MS));
 

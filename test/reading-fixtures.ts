@@ -61,6 +61,9 @@ export async function storedItem(
   return row.id;
 }
 
+export const failingStatement = (db: Database) =>
+  db.run(sql`insert into items (source) values (null)`);
+
 export async function storedReading(db: Database, id: number) {
   const [row] = await db
     .select({

@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 
 import { createApp } from "../src/http/app.ts";
+import { atBatch } from "./batch-changes.ts";
 import { Instance, ORIGIN } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
+import { failingStatement } from "./reading-fixtures.ts";
 
 const NOW_HEADER = "threadsift-now";
 
@@ -79,9 +81,20 @@ it("every API answer holds the Instance's time in threadsift-now, a refusal, a f
   assert.deepEqual([read.status, read.headers.get(NOW_HEADER)], stamped(200));
   assert.deepEqual([refused.status, refused.headers.get(NOW_HEADER)], stamped(403));
 
-  const failing = t.mock.method(instance.core.db, "batch", () => Promise.reject(new Error("down")));
+  const deleted = () => asked(`/api/items/${String(id)}`, { method: "DELETE" });
+  const { db } = instance.core;
 
-  assert.deepEqual(await asked(`/api/items/${String(id)}`, { method: "DELETE" }), stamped(500));
-  failing.mock.restore();
-  assert.deepEqual(await asked(`/api/items/${String(id)}`, { method: "DELETE" }), stamped(204));
+  assert.deepEqual(
+    await atBatch(
+      t,
+      db,
+      {
+        holding: 'delete from "items"',
+        change: ([first, ...rest]) => Promise.resolve([first, ...rest, failingStatement(db)]),
+      },
+      deleted,
+    ),
+    stamped(500),
+  );
+  assert.deepEqual(await deleted(), stamped(204));
 });

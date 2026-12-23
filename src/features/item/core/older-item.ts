@@ -6,7 +6,6 @@ import { DAY_MS } from "../../../core/contract/time-units.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { holdsNoRow } from "../../../core/kernel/guards.ts";
 import { HOLDS_CONTENT } from "../../../core/kernel/holds-content.ts";
-import { itemTitle } from "../../../core/kernel/item-title.ts";
 import {
   LIBRARY_CHANGED,
   libraryChanged,
@@ -15,26 +14,11 @@ import {
 import type { LibraryChanged, ShownLibrary } from "../../../core/kernel/library-identity.ts";
 import { heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
 import type { Closed } from "../../../core/kernel/restore-hold.ts";
-import { IS_READ, databaseIdentity, digests, items } from "../../../core/kernel/schema.ts";
+import { IS_READ, databaseIdentity, items } from "../../../core/kernel/schema.ts";
 import { DATABASE_DAY } from "../../../core/kernel/sql-expressions.ts";
-import { ORDER, READING_COLUMNS } from "./item-selection.ts";
+import { ORDER, shelfItems } from "./item-selection.ts";
 
 const BY_AGE = ORDER["saved-oldest"];
-
-export const LISTED_ITEM = {
-  id: items.id,
-  source: items.source,
-  savedAt: items.savedAt,
-  title: itemTitle(),
-  summary: sql<string | null>`${digests.summary}`,
-};
-
-export function shelfItems(db: Database) {
-  return db
-    .select({ ...LISTED_ITEM, ...READING_COLUMNS })
-    .from(items)
-    .leftJoin(digests, eq(digests.itemId, items.id));
-}
 
 export function first(db: Database, where: SQL | undefined, order: ReadonlyArray<SQL>) {
   return db

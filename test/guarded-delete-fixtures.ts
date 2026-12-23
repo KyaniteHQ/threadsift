@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { DATABASE_HEADER } from "../src/core/contract/access-contract.ts";
 import { parseLink } from "../src/core/contract/links.ts";
-import { items, jobs } from "../src/core/kernel/schema.ts";
+import { itemRevisions, items, jobs } from "../src/core/kernel/schema.ts";
 import type { Saved } from "../src/features/item/core/item-rows.ts";
 import { beforeBatch } from "./batch-changes.ts";
 import type { Instance } from "./instance.ts";
@@ -112,18 +112,7 @@ export async function keptByRevision(
   assert.equal(await isStored(db, id), true, what);
 }
 
-export function quietQueue(t: TestContext, queue: Instance["core"]["jobs"]) {
-  t.mock.method(queue, "enqueue", () => Promise.resolve());
-  t.mock.method(queue, "wake", () => {});
-}
-
-export async function heldOpen(
-  t: TestContext,
-  { core: { db, jobs: queue } }: Instance,
-  id: number,
-  kind: "fetch" | "digest",
-) {
-  quietQueue(t, queue);
+export async function heldOpen({ core: { db } }: Instance, id: number, kind: "fetch" | "digest") {
   await db.insert(jobs).values({
     kind,
     itemId: id,
@@ -148,6 +137,19 @@ export async function raisedBy(
   assert.equal(saved.item.revision, revision, "the answer holds the stored revision");
 
   return revision - before;
+}
+
+export function revisionWhenQueued(t: TestContext, { core: { db, jobs: queue } }: Instance) {
+  const enqueue = queue.enqueue.bind(queue);
+  let stored: ReadonlyArray<typeof itemRevisions.$inferSelect> = [];
+
+  t.mock.method(queue, "enqueue", async (jobIds: ReadonlyArray<number>, delayMs: number) => {
+    if (stored.length === 0) stored = await db.select().from(itemRevisions);
+
+    await enqueue(jobIds, delayMs);
+  });
+
+  return (id: number) => stored.find(({ itemId }) => itemId === id)?.revision;
 }
 
 export function storedLink(db: Database, address: string): Promise<number> {

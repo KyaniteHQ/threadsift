@@ -7,7 +7,7 @@ import { DAY_MS } from "../src/core/contract/time-units.ts";
 import { items } from "../src/core/kernel/schema.ts";
 import { clockOf } from "./database-clock.ts";
 import { inOrder } from "./library-fixtures.ts";
-import { TARGETS } from "./reading-fixtures.ts";
+import { TARGETS, failingStatement } from "./reading-fixtures.ts";
 import {
   TODAY,
   atOlderWrite,
@@ -123,7 +123,7 @@ for (const target of TARGETS) {
           const [first, ...rest] = queries;
 
           statements = queries.length;
-          rest.splice(at - 1, 0, db.run(sql`insert into items (source) values (null)`));
+          rest.splice(at - 1, 0, failingStatement(db));
 
           return Promise.resolve([first, ...rest]);
         },

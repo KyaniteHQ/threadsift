@@ -76,7 +76,7 @@ const swapOlderRoute = createRoute({
     ...accessRefusals(OWNER),
     200: jsonBody(
       OlderSwapResponseSchema,
-      "The older Item of the day after the swap. It is the Item that `replaces` names when no other Item is eligible. An Item never shown comes first, then the one shown longest ago, then the Items shown the day before or swapped out today, in the order they were saved. So repeated swaps reach every eligible Item.",
+      "The older Item of the day after the swap. It is the Item that `replaces` names when no other Item is eligible. An Item never shown comes first, then the one shown longest ago, then the Items shown the day before or swapped out today, in the order they were saved. So repeated swaps reach every eligible Item, but one can come back before the last of them has shown, and the Item of the day before can return.",
     ),
     400: jsonBody(ErrorResponseSchema, "`replaces` is not an Item id, or `day` is not 00:00 UTC."),
     409: jsonBody(

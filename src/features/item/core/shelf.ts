@@ -10,8 +10,8 @@ import { heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hol
 import { databaseIdentity, items } from "../../../core/kernel/schema.ts";
 import { DATABASE_DAY, among } from "../../../core/kernel/sql-expressions.ts";
 import { shownIn } from "./item-filters.ts";
-import { ORDER } from "./item-selection.ts";
-import { first, firstPick, isPick, shelfItems } from "./older-item.ts";
+import { ORDER, shelfItems } from "./item-selection.ts";
+import { first, firstPick, isPick } from "./older-item.ts";
 
 const READS = 3;
 

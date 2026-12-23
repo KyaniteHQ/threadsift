@@ -7,8 +7,9 @@ import { startOfUtcDay } from "../../../core/contract/time-units.ts";
 import type { TodayItem } from "../../../core/contract/today-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
-import { databaseIdentity, digests, items } from "../../../core/kernel/schema.ts";
-import { LISTED_ITEM, firstPick, isPick } from "./older-item.ts";
+import { databaseIdentity, items } from "../../../core/kernel/schema.ts";
+import { todayItems } from "./item-selection.ts";
+import { firstPick, isPick } from "./older-item.ts";
 import { savedOn } from "./shelf.ts";
 
 export interface TodayRead {
@@ -29,11 +30,7 @@ export function isDayChanged(outcome: Readonly<TodayRead | DayChanged>): outcome
   return outcome === DAY_CHANGED;
 }
 
-type ListedRow = Awaited<ReturnType<typeof listed>>[number];
-
-function listed(db: Database) {
-  return db.select(LISTED_ITEM).from(items).leftJoin(digests, eq(digests.itemId, items.id));
-}
+type ListedRow = Awaited<ReturnType<typeof todayItems>>[number];
 
 function savedPage(db: Database, day: number, cursor: Readonly<SavedPosition> | null) {
   const after =
@@ -41,14 +38,14 @@ function savedPage(db: Database, day: number, cursor: Readonly<SavedPosition> | 
       ? undefined
       : sql`(${items.savedAt}, ${items.id}) < (${cursor.savedAt}, ${cursor.id})`;
 
-  return listed(db)
+  return todayItems(db)
     .where(and(savedOn(day), after))
     .orderBy(desc(items.savedAt), desc(items.id))
     .limit(PAGE_SIZE + 1);
 }
 
 function pickOf(db: Database, day: number) {
-  return listed(db).where(isPick(db, day));
+  return todayItems(db).where(isPick(db, day));
 }
 
 function noneOn(db: Database) {

@@ -4,11 +4,13 @@ import { it } from "node:test";
 import { eq, inArray } from "drizzle-orm";
 
 import { ITEM_SORTS, ITEM_VIEWS } from "../src/core/contract/item-contract.ts";
+import type { ItemSort } from "../src/core/contract/item-contract.ts";
 import {
   ItemListResponseSchema,
   ItemPageResponseSchema,
 } from "../src/core/contract/item-route-wire.ts";
 import { itemTags, items, tags, topics } from "../src/core/kernel/schema.ts";
+import { among } from "../src/core/kernel/sql-expressions.ts";
 import { fetchedPartWrites } from "../src/features/item/core/search.ts";
 import type { Instance } from "./instance.ts";
 import { inOrder } from "./library-fixtures.ts";
@@ -24,6 +26,13 @@ const STATES = [
 ] as const;
 
 type State = (typeof STATES)[number];
+
+interface Stored {
+  readonly id: number;
+  readonly at: number;
+  readonly savedAt: number;
+  readonly postedAt: number | null;
+}
 
 const SHOWN = {
   "to-read": ["Unread", "Started 40"],
@@ -44,6 +53,18 @@ const FILTERS: ReadonlyArray<Readonly<Partial<typeof COMBINED>>> = [
 
 const LIBRARY = 330;
 
+const LIBRARY_STATES: ReadonlyArray<State> = [STATES[1], ...STATES, STATES[1]];
+
+const newestId = (a: Stored, b: Stored) => b.id - a.id;
+
+const ORDERED = {
+  "saved-newest": (a, b) => b.savedAt - a.savedAt || newestId(a, b),
+  "saved-oldest": (a, b) => a.savedAt - b.savedAt || a.id - b.id,
+  "posted-newest": (a, b) =>
+    (b.postedAt ?? Number.NEGATIVE_INFINITY) - (a.postedAt ?? Number.NEGATIVE_INFINITY) ||
+    newestId(a, b),
+} as const satisfies Readonly<Record<ItemSort, (a: Stored, b: Stored) => number>>;
+
 function countOf(counts: ReadonlyArray<{ key: string; count: number }>, key: string) {
   return counts.find((entry) => entry.key === key)?.count;
 }
@@ -54,20 +75,23 @@ async function filled(instance: Instance) {
     db.insert(topics).values({ key: "one", name: "One" }).returning({ id: topics.id }),
     db.insert(tags).values({ key: "red", name: "Red" }).returning({ id: tags.id }),
   ]);
-  const stored: Array<{ id: number; at: number }> = [];
+  const stored: Array<Stored> = [];
 
   await inOrder(
     Array.from({ length: LIBRARY }, (_, at) => at),
     async (at) => {
+      const dates = {
+        savedAt: 1000 + ((at * 7) % 41),
+        postedAt: at % 3 === 0 ? null : 500 + ((at * 11) % 31),
+      };
       const id = await storedItem(db, {
-        savedAt: 1000 + ((at * 7) % 40),
-        postedAt: at % 4 === 0 ? null : 500 + ((at * 11) % 30),
+        ...dates,
         ...(at % 7 === 0 ? { source: "other", kind: "link" } : null),
         topicId: at % 5 === 0 ? null : (topic[0]?.id ?? null),
         ...stateAt(at),
       });
       const [first, ...rest] = fetchedPartWrites(db, eq(items.id, id), {
-        title: at % 3 === 0 ? "Beta" : "Alpha",
+        title: at % 11 === 0 ? "Beta" : "Alpha",
         postText: "Text.",
       });
 
@@ -75,11 +99,11 @@ async function filled(instance: Instance) {
       await db.batch([
         first,
         ...rest,
-        ...(at % 4 === 0
+        ...(at % 13 === 0
           ? []
           : [db.insert(itemTags).values({ itemId: id, tagId: tag[0]?.id ?? 0 })]),
       ]);
-      stored.push({ id, at });
+      stored.push({ id, at, ...dates });
     },
   );
 
@@ -87,15 +111,15 @@ async function filled(instance: Instance) {
 }
 
 function stateAt(at: number): State {
-  return STATES[at % STATES.length] ?? STATES[0];
+  return LIBRARY_STATES[at % LIBRARY_STATES.length] ?? STATES[0];
 }
 
 function matches(at: number, { q, source, topic, tag }: Readonly<Partial<typeof COMBINED>>) {
   return (
-    (q === undefined || at % 3 !== 0) &&
+    (q === undefined || at % 11 !== 0) &&
     (source === undefined || at % 7 !== 0) &&
     (topic === undefined || at % 5 !== 0) &&
-    (tag === undefined || at % 4 !== 0)
+    (tag === undefined || at % 13 !== 0)
   );
 }
 
@@ -142,14 +166,14 @@ for (const target of TARGETS) {
     const { db } = instance.core;
     const stored = await filled(instance);
     const reset = async () => {
-      const [first, ...rest] = STATES.map((state, index) =>
+      const [first, ...rest] = STATES.map((state) =>
         db
           .update(items)
           .set(state)
           .where(
-            inArray(
+            among(
               items.id,
-              stored.filter(({ at }) => at % STATES.length === index).map(({ id }) => id),
+              stored.filter(({ at }) => stateAt(at) === state).map(({ id }) => id),
             ),
           ),
       );
@@ -160,12 +184,13 @@ for (const target of TARGETS) {
     const walks = ITEM_VIEWS.flatMap((view) =>
       ITEM_SORTS.flatMap((sort) => FILTERS.map((filters) => ({ view, sort, filters }))),
     );
-    let pages = 0;
+    let reads = 0;
 
     await inOrder(walks, async ({ view, sort, filters }) => {
       const what = JSON.stringify({ view, sort, filters });
       const changed = new Set<number>();
       const got: Array<number> = [];
+      let pages = 0;
 
       await reset();
 
@@ -181,18 +206,19 @@ for (const target of TARGETS) {
         );
 
         pages += 1;
+        reads += 1;
         got.push(...page.items.map(({ id }) => id));
 
         if (page.next === null) return;
 
-        const picked = [page.items.at(-1)?.id, stored[(pages * 37) % LIBRARY]?.id].flatMap((id) =>
+        const picked = [page.items.at(-1)?.id, stored[(reads * 37) % LIBRARY]?.id].flatMap((id) =>
           id === undefined ? [] : [id],
         );
 
         for (const id of picked) changed.add(id);
         await db
           .update(items)
-          .set(stateAt(pages * 5 + 1))
+          .set(stateAt(reads * 5 + 1))
           .where(inArray(items.id, picked));
         await read(page.next);
       };
@@ -206,13 +232,13 @@ for (const target of TARGETS) {
       }[view];
       const want = stored
         .filter(({ at }) => shown.includes(stateAt(at)) && matches(at, filters))
+        .toSorted(ORDERED[sort])
         .map(({ id }) => id);
-      const still = (ids: ReadonlyArray<number>) =>
-        ids.filter((id) => !changed.has(id)).toSorted((a, b) => a - b);
+      const still = (ids: ReadonlyArray<number>) => ids.filter((id) => !changed.has(id));
 
+      assert.ok(pages > 1, `${what} reads a second page`);
       assert.equal(new Set(got).size, got.length, what);
       assert.deepEqual(still(got), still(want), what);
     });
-    assert.ok(pages > walks.length, "at least one walk reads a second page");
   });
 }
