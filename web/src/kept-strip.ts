@@ -1,5 +1,3 @@
-import type { CSSProperties } from "react";
-
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { whereOf } from "../../src/core/contract/link-place.ts";
 import { handleOf } from "../../src/core/contract/reader-text.ts";
@@ -25,16 +23,6 @@ function sourceLabel(item: Readonly<Item>): ReadonlyArray<string> {
 
 function stripNamesAuthor(item: Readonly<Item>): boolean {
   return item.kind === "x-post" && whereOf(item).startsWith("@");
-}
-
-function keptShare(item: Readonly<Item>): number {
-  const counts = item.commentCount;
-
-  return counts === null || counts.filter !== "kept" ? 0 : Math.min(counts.kept / counts.total, 1);
-}
-
-export function keptBarStyle(item: Readonly<Item>): CSSProperties {
-  return Object.fromEntries([["--kept", keptShare(item)]]);
 }
 
 function repositoryStrip(

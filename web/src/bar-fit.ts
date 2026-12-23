@@ -1,6 +1,6 @@
 import { pixelsOf } from "./css-length.ts";
 
-const PARTS = ".rd-back, .rd-key-hint, .rd-cm, .look-btn, .rd-act";
+const PARTS = ".rd-back, .rd-cm, .look-btn, .rd-act";
 const TOLERANCE = 0.5;
 const ROUNDING = 1;
 
@@ -39,7 +39,6 @@ function barOverflows(
 export type BarMode = "pane" | "page" | "sheet" | "phone";
 
 interface BarStep {
-  readonly hint: boolean;
   readonly labels: boolean;
   readonly back: "label" | "short" | "icon";
   readonly comments: "full" | "short" | "count" | "digits";
@@ -52,12 +51,11 @@ function setHidden(part: HTMLElement | null, hidden: boolean): void {
   if (part !== null && part.hidden !== hidden) part.hidden = hidden;
 }
 
-export function fitBar(bar: HTMLElement, steps: BarSteps): BarStep {
+export function fitBar(bar: HTMLElement, steps: BarSteps): void {
   const parts = bar.querySelectorAll<HTMLElement>(PARTS);
   const back = bar.querySelector(".rd-back");
   const short = bar.querySelector<HTMLElement>(".rd-back-short");
   const long = bar.querySelector<HTMLElement>(".rd-back-long");
-  const hint = bar.querySelector<HTMLElement>(".rd-key-hint");
   const comments = bar.querySelector(".rd-cm");
   const full = bar.querySelector<HTMLElement>(".rd-cm-full");
   const brief = bar.querySelector<HTMLElement>(".rd-cm-short");
@@ -69,7 +67,6 @@ export function fitBar(bar: HTMLElement, steps: BarSteps): BarStep {
     back?.classList.toggle("bare", step.back === "icon");
     setHidden(short, step.back !== "short");
     setHidden(long, step.back === "short");
-    setHidden(hint, !step.hint);
     comments?.classList.toggle("full", step.comments === "full");
     comments?.classList.toggle("digits", step.comments === "digits");
     setHidden(full, step.comments !== "full");
@@ -77,16 +74,12 @@ export function fitBar(bar: HTMLElement, steps: BarSteps): BarStep {
     setHidden(count, step.comments !== "count" && step.comments !== "digits");
   };
 
-  let chosen = steps[0];
-  apply(chosen);
+  apply(steps[0]);
   const edges = barEdges(bar);
 
   for (const step of steps.slice(1)) {
     if (!barOverflows(parts, edges)) break;
 
-    chosen = step;
-    apply(chosen);
+    apply(step);
   }
-
-  return chosen;
 }

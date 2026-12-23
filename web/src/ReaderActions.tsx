@@ -4,13 +4,7 @@ import { OwnerOnly } from "./database-context.ts";
 import { DeleteItem } from "./DeleteItem.tsx";
 import { Icon } from "./Icon.tsx";
 import { LookPanel } from "./LookPanel.tsx";
-import {
-  DELETE_LABEL,
-  EXPAND_READER,
-  HINT_PANE,
-  HINT_PANE_CONTENTS,
-  OPEN_LABELS,
-} from "./reader-text.ts";
+import { DELETE_LABEL, EXPAND_READER, OPEN_LABELS } from "./reader-text.ts";
 import type { SideForm } from "./side-column.ts";
 import type { PanelState } from "./use-panel.ts";
 import type { ReaderControls } from "./use-reader-controls.ts";
@@ -67,11 +61,6 @@ export function ReaderActions({
 
   return (
     <div className="rd-actions">
-      {mode === "pane" ? (
-        <p className="rd-key-hint" aria-hidden="true">
-          {side.contentsShown ? HINT_PANE_CONTENTS : HINT_PANE}
-        </p>
-      ) : null}
       {comments === null || comments.shown === 0 ? null : <CommentsButton counts={comments} />}
       <LookPanel key={look.reader} look={look} panel={panel} />
       {mode === "sheet" ? <ExpandReader expand={look.expand} /> : null}

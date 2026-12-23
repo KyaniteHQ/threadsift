@@ -63,7 +63,7 @@ export function watchPopover(refs: PanelRefs, close: Close, signal: AbortSignal)
 
 type Press = Readonly<Pick<MouseEvent, "target" | "clientX" | "clientY">>;
 
-export function watchDismissal(
+export function watchOutsidePress(
   dialog: HTMLElement,
   dismiss: () => void,
   signal: AbortSignal,
@@ -88,6 +88,25 @@ export function watchDismissal(
     },
     { signal },
   );
+}
+
+export function refuseCancel(dialog: HTMLElement, signal: AbortSignal): void {
+  dialog.addEventListener(
+    "cancel",
+    (event) => {
+      event.preventDefault();
+    },
+    { signal },
+  );
+}
+
+export function watchDismissal(
+  dialog: HTMLElement,
+  dismiss: () => void,
+  signal: AbortSignal,
+  outside?: (press: Press) => boolean,
+): void {
+  watchOutsidePress(dialog, dismiss, signal, outside);
 
   dialog.addEventListener(
     "cancel",

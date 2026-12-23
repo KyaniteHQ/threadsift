@@ -13,7 +13,7 @@ import {
   checkListedHeadings,
   expectCoverContract,
   keepInstanceLook,
-  checkReadingTime,
+  checkBylines,
   seedGridCovers,
   keepFirstComment,
 } from "./grid-covers.ts";
@@ -76,7 +76,6 @@ async function measureGrid(page: Page, seeded: Awaited<ReturnType<typeof seedGri
   const repo = "https://github.com/recording-tools/room-logo";
   await runOnDatabase(
     `update items set source='github', kind='github-repo', article_words=null, original_url='${repo}', normalized_url='${repo}' where id=${String(social)};
-     update items set article_words=null where id=${String(avatar)};
      insert into github_repos (item_id, stars, topics) values (${String(social)}, 0, '[]');`,
   );
   const failed = await savedItem(page.request, {
@@ -124,7 +123,7 @@ async function measureGrid(page: Page, seeded: Awaited<ReturnType<typeof seedGri
     await expect(page.locator(`article.it[data-key="${String(illustrated)}"]`)).toBeVisible();
     return pictures;
   };
-  const reading = { illustrated, unknown: avatar, rtl, thread };
+  const bylines = { illustrated, unknown: avatar, rtl, thread };
   page.on("request", record);
   try {
     await sequence(["off", "on"] as const, async (images) => {
@@ -180,7 +179,7 @@ async function measureGrid(page: Page, seeded: Awaited<ReturnType<typeof seedGri
             )
             .toBe(viewport[density]);
           if (width === 360 && style === "library" && images === "off") {
-            await checkReadingTime(page, reading);
+            await checkBylines(page, bylines);
           }
           await checkListedHeadings(page, seeded);
           await checkListedDigest(page, images === "off", seeded);
@@ -201,7 +200,7 @@ async function measureGrid(page: Page, seeded: Awaited<ReturnType<typeof seedGri
     await page.setViewportSize({ width: 360, height: 900 });
     await sequence(["compact", "comfortable"] as const, async (density) => {
       await loadLayout({ layout: "list", style: "library", density, images: "off" });
-      await checkReadingTime(page, reading);
+      await checkBylines(page, bylines);
     });
   } finally {
     page.off("request", record);

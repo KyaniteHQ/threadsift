@@ -1,11 +1,11 @@
 import type { ItemSort } from "../../src/core/contract/item-contract.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
-import { keptBarStyle, rowStrip } from "./kept-strip.ts";
+import { rowStrip } from "./kept-strip.ts";
 import { keyed } from "./keyed.ts";
 import { isDate } from "./saved-label.ts";
 import { PostedTime, SavedTime } from "./SavedTime.tsx";
 import { Tags } from "./Tags.tsx";
-import { processingTitle, readingProgressName, readingTimeLabel, starsLabel } from "./text.ts";
+import { processingTitle, readingProgressName, starsLabel } from "./text.ts";
 
 const UNBROKEN = /^\S+$/u;
 
@@ -39,18 +39,13 @@ export function Byline({
     <p id={id} className="it-byline">
       {handle === "" ? null : <Name text={handle} />}
       <RowDate item={item} sort={sort} now={now} />
-      {item.articleWords === null ? null : <span>{readingTimeLabel(item.articleWords)}</span>}
       {item.digestTopic === null ? null : <Name text={item.digestTopic} />}
       {item.stars === null ? null : <span>{starsLabel(item.stars)}</span>}
     </p>
   );
 }
 
-function KeptBar({ item }: Readonly<{ item: Item }>) {
-  return <span className="it-share" style={keptBarStyle(item)} aria-hidden="true" />;
-}
-
-function ReadingBar({ item }: Readonly<{ item: Item }>) {
+export function ReadingBar({ item }: Readonly<{ item: Item }>) {
   const percent = item.readingProgress;
 
   return percent === null ? null : (
@@ -66,15 +61,6 @@ export function ReadingValue({ item }: Readonly<{ item: Item }>) {
   const percent = item.readingProgress;
 
   return percent === null ? null : <span className="vh">{readingProgressName(percent)}</span>;
-}
-
-export function RowBars({ item }: Readonly<{ item: Item }>) {
-  return (
-    <>
-      <KeptBar item={item} />
-      <ReadingBar item={item} />
-    </>
-  );
 }
 
 export function showsSkeleton(item: Readonly<Item>): boolean {

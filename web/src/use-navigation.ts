@@ -49,7 +49,7 @@ export function useNavigation({
 
   useCardReturn({ list, openId, covers, attend, appOf });
 
-  const step = useStep({ list, route, attend, dom, focusTitleOf, covers });
+  const step = useStep({ list, route, attend, dom, focusTitleOf });
 
   const adjacent = neighbours(list, openId);
   const previous = adjacent.previous !== null;

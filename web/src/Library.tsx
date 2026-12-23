@@ -24,7 +24,7 @@ export function LoadingLibrary() {
 export function LibraryContent(props: LibraryContentProps) {
   const { look, arrived, route } = props;
   const view = useLibraryView(props);
-  const { root, counts, openItem, covered, side } = view;
+  const { root, counts, openItem, covered, reader: readerState } = view;
 
   const paged = covered && look.reader === "page";
   const classes = ["lib", ...(view.empty ? ["is-empty"] : []), ...(paged ? ["covered"] : [])];
@@ -33,7 +33,7 @@ export function LibraryContent(props: LibraryContentProps) {
     openItem !== null || (look.reader === "pane" && counts !== null && counts.total > 0);
 
   const sheetOpen = openItem !== null && look.reader === "sheet";
-  const { steps, step, close } = side.reader;
+  const { steps, step, close } = readerState;
   const nav = useMemo(() => ({ steps, step, close }), [steps, step, close]);
   const panes = useListPanes(root, look, hasReader);
 
@@ -50,14 +50,14 @@ export function LibraryContent(props: LibraryContentProps) {
           <ReaderPane
             reader={reader}
             item={openItem}
-            controls={side.reader.controls}
+            controls={readerState.controls}
             nav={nav}
             look={look}
             tryAgain={view.actions.retryOpened}
-            announcement={side.reader.announcement}
+            announcement={readerState.announcement}
           />
         ) : null}
-        {sheetOpen ? null : <Announcement {...side.reader.announcement} />}
+        {sheetOpen ? null : <Announcement {...readerState.announcement} />}
       </div>
     </>
   );

@@ -19,8 +19,6 @@ interface ListToolsProps {
   readonly field: RefObject<HTMLInputElement | null>;
   readonly searchText: string;
   readonly search: (text: string) => void;
-  readonly hint: string | null;
-  readonly leave: () => void;
   readonly query: string;
   readonly active: boolean;
   readonly layout: Settings["layout"];
@@ -45,8 +43,6 @@ function Tools({
   searchText,
   field,
   search,
-  hint,
-  leave,
   layout,
   sort,
   pick,
@@ -72,8 +68,6 @@ function Tools({
         placeholder={SEARCH_PLACEHOLDER}
         field={field}
         search={search}
-        hint={hint}
-        leave={leave}
       >
         <LayoutToggle layout={layout} pick={pick} />
       </SearchField>

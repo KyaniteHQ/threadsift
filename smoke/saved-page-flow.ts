@@ -116,11 +116,6 @@ export async function noReaderWithoutMatches(page: Page, open: Readonly<SavedPag
   await expect(page.locator(".reader-ph")).toBeVisible();
   await expect(page).toHaveURL(address);
 
-  await clear.focus();
-  await page.keyboard.press("Escape");
-  await expect(page.locator(".reader-ph")).toBeVisible();
-  await expect(page).toHaveURL(address);
-
   await pasteLink(page, open.link);
   await expect(title).toBeVisible();
   await expect(clear).toBeVisible();

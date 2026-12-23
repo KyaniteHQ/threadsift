@@ -7,13 +7,8 @@ import { HighlightsBody } from "./HighlightsBody.tsx";
 import { HighlightsTools } from "./HighlightsTools.tsx";
 import { RetryNotice } from "./RetryRegions.tsx";
 import { SettledAnnouncement } from "./SettledAnnouncement.tsx";
-import { useEntryKeys } from "./use-highlights-focus.ts";
 import type { useHighlightsPage } from "./use-highlights-page.ts";
 import type { Look } from "./use-root.ts";
-
-function focusFirstEntry(): void {
-  document.querySelector<HTMLElement>(".hp-open")?.focus();
-}
 
 interface HighlightsMainProps {
   readonly look: Look;
@@ -27,7 +22,6 @@ export function HighlightsMain({ look, filtering, page }: HighlightsMainProps) {
   const list = useRef<HTMLOListElement>(null);
   const [now] = useState(Date.now);
   const { filters, clear } = filtering;
-  useEntryKeys(list);
 
   const retryLoad = useCallback(() => {
     void retry();
@@ -42,13 +36,7 @@ export function HighlightsMain({ look, filtering, page }: HighlightsMainProps) {
 
   return (
     <main className="pg-col hp-col" aria-busy={state.status === "loading"}>
-      <HighlightsTools
-        state={state}
-        look={look}
-        field={field}
-        filtering={filtering}
-        leave={focusFirstEntry}
-      />
+      <HighlightsTools state={state} look={look} field={field} filtering={filtering} />
       <RetryNotice
         failed={state.status === "failed"}
         text={HIGHLIGHTS_PAGE.loadFailed}

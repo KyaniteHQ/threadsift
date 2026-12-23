@@ -5,6 +5,7 @@ import { DEFAULTS, STORAGE_KEY } from "../design/system/settings.ts";
 import { LookValuesSchema } from "../src/core/contract/look-contract.ts";
 import { sequence } from "../tools/readme-images/sequence.ts";
 import { heldGet } from "./held-reads.ts";
+import { closeSheet } from "./reading-progress-flow.ts";
 
 const LOOK = "/api/settings/look";
 
@@ -104,7 +105,7 @@ export async function checkLegacyLook(page: Page): Promise<void> {
         if (legacy.openAs === "page") {
           await page.locator("article.it .it-open").first().click();
           await expect(page.locator("dialog.sheet:modal .rd-title:visible")).toBeVisible();
-          await page.keyboard.press("Escape");
+          await closeSheet(page);
           await expect(page).toHaveURL(/\/$/u);
         }
       },

@@ -29,6 +29,10 @@ const RevisionSchema = z.object({ revision: z.number() });
 
 const SHEET_SLOT = "dialog.sheet .reader-slot";
 
+export async function closeSheet(page: Page): Promise<void> {
+  await page.locator("dialog.sheet:modal button.rd-back").press("Enter");
+}
+
 function rowOf(page: Page, id: number): Locator {
   return page.locator(`.it[data-key="${String(id)}"]`);
 }
@@ -126,7 +130,7 @@ export async function checkReopenWithoutScrolling(
   const writes = watchedWrites(page);
   const slot = await restoredSheet(page, card);
 
-  await page.keyboard.press("Escape");
+  await closeSheet(page);
   await expect(slot).toHaveCount(0);
   expect(await storedProgress(page, id), "the value another browser stored").toBe(otherBrowser);
   expect(writes(), "no write for an Item opened and closed without a scroll").toEqual([]);
@@ -163,7 +167,7 @@ export async function checkTextReplaced(
     document.dispatchEvent(new Event("visibilitychange"));
   });
   await expect(slot.locator(".rd-orig .md")).toContainText(LATER_COPY);
-  await page.keyboard.press("Escape");
+  await closeSheet(page);
   await expect(slot).toHaveCount(0);
   expect(await storedProgress(page, id), "the progress the replacement cleared").toBeNull();
   expect(
@@ -185,7 +189,7 @@ export async function checkCloseRightAfterScrolling(
   await slot.hover();
   await page.mouse.wheel(0, target - (await slot.evaluate((s) => s.scrollTop)));
   await expect(slot).toHaveJSProperty("scrollTop", target);
-  await page.keyboard.press("Escape");
+  await closeSheet(page);
   await expect(slot).toHaveCount(0);
   await expect.poll(() => storedProgress(page, id)).toBe(75);
 }

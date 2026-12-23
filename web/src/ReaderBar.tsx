@@ -15,28 +15,27 @@ import type { Look } from "./use-root.ts";
 
 const STEPS: Readonly<Record<BarMode, BarSteps>> = {
   pane: [
-    { hint: true, labels: true, back: "label", comments: "full", gaps: "normal" },
-    { hint: false, labels: true, back: "label", comments: "full", gaps: "normal" },
-    { hint: false, labels: false, back: "label", comments: "short", gaps: "normal" },
-    { hint: false, labels: false, back: "label", comments: "count", gaps: "normal" },
+    { labels: true, back: "label", comments: "full", gaps: "normal" },
+    { labels: false, back: "label", comments: "short", gaps: "normal" },
+    { labels: false, back: "label", comments: "count", gaps: "normal" },
   ],
   page: [
-    { hint: false, labels: true, back: "label", comments: "full", gaps: "normal" },
-    { hint: false, labels: false, back: "short", comments: "short", gaps: "normal" },
-    { hint: false, labels: false, back: "short", comments: "count", gaps: "normal" },
-    { hint: false, labels: false, back: "icon", comments: "count", gaps: "normal" },
+    { labels: true, back: "label", comments: "full", gaps: "normal" },
+    { labels: false, back: "short", comments: "short", gaps: "normal" },
+    { labels: false, back: "short", comments: "count", gaps: "normal" },
+    { labels: false, back: "icon", comments: "count", gaps: "normal" },
   ],
   sheet: [
-    { hint: false, labels: true, back: "label", comments: "full", gaps: "normal" },
-    { hint: false, labels: false, back: "label", comments: "short", gaps: "normal" },
-    { hint: false, labels: false, back: "label", comments: "count", gaps: "normal" },
-    { hint: false, labels: false, back: "icon", comments: "count", gaps: "normal" },
+    { labels: true, back: "label", comments: "full", gaps: "normal" },
+    { labels: false, back: "label", comments: "short", gaps: "normal" },
+    { labels: false, back: "label", comments: "count", gaps: "normal" },
+    { labels: false, back: "icon", comments: "count", gaps: "normal" },
   ],
   phone: [
-    { hint: false, labels: false, back: "icon", comments: "short", gaps: "normal" },
-    { hint: false, labels: false, back: "icon", comments: "count", gaps: "normal" },
-    { hint: false, labels: false, back: "icon", comments: "count", gaps: "tight" },
-    { hint: false, labels: false, back: "icon", comments: "digits", gaps: "tight" },
+    { labels: false, back: "icon", comments: "short", gaps: "normal" },
+    { labels: false, back: "icon", comments: "count", gaps: "normal" },
+    { labels: false, back: "icon", comments: "count", gaps: "tight" },
+    { labels: false, back: "icon", comments: "digits", gaps: "tight" },
   ],
 };
 
@@ -82,11 +81,11 @@ export function ReaderBar({
   panel: PanelState;
   side: SideForm;
 }>) {
-  const { mode, settingsKey, close, hintPlaced } = controls;
+  const { mode, settingsKey, close } = controls;
   const bar = useRef<HTMLDivElement>(null);
   const leave = leaveOf(mode === "sheet", look.settings.layout === "grid");
 
-  useBarFit(bar, STEPS[mode], fitSignature(item, mode, settingsKey, side), hintPlaced);
+  useBarFit(bar, STEPS[mode], fitSignature(item, mode, settingsKey, side));
   useProgress(bar);
 
   return (

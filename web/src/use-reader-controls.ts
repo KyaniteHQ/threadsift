@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import type { BarMode } from "./bar-fit.ts";
@@ -25,7 +25,6 @@ export interface ReaderControls {
   readonly forget: (id: number) => void;
   readonly announce: (text: string) => void;
   readonly close: () => void;
-  readonly hintPlaced: (inBar: boolean) => void;
 }
 
 function listedIn(list: Readonly<ListState>, openId: number | null): boolean | null {
@@ -43,7 +42,6 @@ export interface ReaderState {
   readonly step: (direction: 1 | -1) => void;
   readonly controls: ReaderControls;
   readonly steps: Readonly<{ previous: boolean; next: boolean }>;
-  readonly hintInBar: boolean;
   readonly announcement: Announcement;
 }
 
@@ -54,9 +52,8 @@ function useControls({
   listed,
   remove,
   announce,
-  hintPlaced,
 }: Readonly<
-  Pick<ReaderControls, "listed" | "remove" | "announce" | "hintPlaced"> & {
+  Pick<ReaderControls, "listed" | "remove" | "announce"> & {
     look: Look;
     navigation: Readonly<Pick<ReturnType<typeof useNavigation>, "close" | "titleFocus">>;
     writes: Pick<Writes, "reloadList" | "reloadSearch" | "forget" | "progress">;
@@ -79,13 +76,11 @@ function useControls({
       forget,
       announce,
       close,
-      hintPlaced,
     }),
     [
       announce,
       close,
       forget,
-      hintPlaced,
       listed,
       mode,
       progress,
@@ -113,7 +108,6 @@ export function useReaderControls({
   writes: Writes;
   dom: LibraryDom;
 }>): ReaderState {
-  const [hintInBar, setHintInBar] = useState(false);
   const { announcement, announce } = useAnnouncement();
   const remove = useDeletion({ route, attend, announce, appOf: dom.appOf, remove: writes.remove });
 
@@ -132,7 +126,6 @@ export function useReaderControls({
     writes,
     listed: listedIn(list, route.openId),
     announce,
-    hintPlaced: setHintInBar,
   });
 
   return {
@@ -142,7 +135,6 @@ export function useReaderControls({
     step: navigation.step,
     controls,
     steps: navigation.steps,
-    hintInBar,
     announcement,
   };
 }

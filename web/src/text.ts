@@ -245,13 +245,6 @@ export const SOURCE_LABELS: Readonly<Record<Source, string>> = {
   other: "Other",
 };
 
-const READING_TIME = "{minutes} min read";
-const WORDS_PER_MINUTE = 238;
-
-export function readingTimeLabel(words: number): string {
-  return filled(READING_TIME, { minutes: String(Math.ceil(words / WORDS_PER_MINUTE)) });
-}
-
 const STARS_ONE = "{count} star";
 const STARS_MANY = "{count} stars";
 

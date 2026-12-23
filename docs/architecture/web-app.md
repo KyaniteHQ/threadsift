@@ -130,8 +130,6 @@ A token budget save sends an absolute value, so one that timed out can still lan
 
 On 12 December 2026 a Chromium probe of 21 processing Items reached four concurrent status requests. With the tab hidden, no further status reads started and the ordinary poll callback stayed idle. Returning to the tab resumed reads. To repeat the check, delay each status response, count concurrent requests, then switch tabs while another Item is due. Run `document.addEventListener("visibilitychange", () => console.log(document.hidden))` in the Chromium console before switching tabs. Dispatching a visibility event alone leaves the tab visible.
 
-An Article's reading time uses 238 words per minute (`WORDS_PER_MINUTE`), the mean for adults reading English nonfiction silently in [Brysbaert's reading-rate study](https://doi.org/10.1016/j.jml.2019.104047). The estimate rounds up to a whole minute, as in [Hugo's reading-time example](https://gohugo.io/methods/page/readingtime/).
-
 ### Pages and the cursor
 
 - A saved-order cursor stays valid between reads because an Item id is never reused, `saved_at` is written once at insert, and a Restore keeps both. A change to either rule breaks every open cursor.

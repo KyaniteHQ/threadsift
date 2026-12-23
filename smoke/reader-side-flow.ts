@@ -8,20 +8,12 @@ import {
   SECTION_TITLES,
   SUMMARY_LABEL,
 } from "../src/core/contract/reader-text.ts";
-import {
-  HINT_PANE,
-  HINT_PANE_CONTENTS,
-  NO_HIGHLIGHTS,
-  NOTE_SAVE,
-  RELATED,
-} from "../web/src/reader-text.ts";
+import { NO_HIGHLIGHTS, NOTE_SAVE, RELATED } from "../web/src/reader-text.ts";
 import { heldGet } from "./held-reads.ts";
 import {
   draftKeptPerEditor,
   headingsListed,
   headingsWithinBudget,
-  keysFocusNoteAndContents,
-  noteKeyScrolls,
   oneSectionHasNoContents,
   titleKeepsItsPlace,
 } from "./reader-side-headings.ts";
@@ -42,7 +34,6 @@ import {
   contents,
   entry,
   heightOf,
-  hint,
   holdDetail,
   noteField,
   openFromList,
@@ -143,12 +134,10 @@ async function barWaitsForContents(page: Page, id: number): Promise<void> {
     await answered;
     await afterTwoFrames(page);
     await expect(button).toBeVisible();
-    await expect(hint(page)).toHaveText(HINT_PANE);
     await expect(contents(page)).toHaveCount(0);
     held.release();
     await expect(contents(page)).toBeVisible();
     await expect(button).toHaveCount(0);
-    await expect(hint(page)).toHaveText(HINT_PANE_CONTENTS);
   } finally {
     held.release();
     await page.unroute(postTextModule, held.hold);
@@ -261,7 +250,7 @@ export async function readerSideColumn(page: Page): Promise<void> {
     await test.step("the bar's Comments button, pressed while the Item loads, still reaches the comments once Contents takes its place", () =>
       commentsJumpWhileLoading(page, { from: article, id: thread, title: THREAD.digest.title }));
 
-    await test.step("the bar keeps its Comments button and its key hint until Contents is drawn, while the text's module loads", () =>
+    await test.step("the bar keeps its Comments button until Contents is drawn, while the text's module loads", () =>
       barWaitsForContents(page, thread));
     await test.step("a Contents entry chosen before the saved place returns keeps the Reader where the jump put it", () =>
       jumpKeepsItsPlace(page, place));
@@ -270,8 +259,6 @@ export async function readerSideColumn(page: Page): Promise<void> {
       await test.step("a page's headings are listed under its text by their text, each deeper level indented and scrolled to without changing the address, and an empty Note is one line", () =>
         headingsListed(page, headed));
 
-    await test.step("the keys n and c focus the Note and the marked Contents entry, and the key hint names them", () =>
-      keysFocusNoteAndContents(page));
     await test.step("a level of headings is listed whole, a deeper level only within 12 entries, and Contents scrolls in its own box", () =>
       headingsWithinBudget(page, many));
     await test.step("an Item with one section shows no Contents and keeps the bar's Comments button", () =>
@@ -286,8 +273,6 @@ export async function readerSideColumn(page: Page): Promise<void> {
       draftKeptPerEditor(page, many));
     await test.step("the Sheet keeps one column with the bar's Comments button and the Highlights list after the comments", () =>
       inSheet(page, () => expectOneColumn(page, thread)));
-    await test.step("the key n scrolls the whole Note into view in the Sheet", () =>
-      inSheet(page, () => noteKeyScrolls(page, place)));
     await test.step("a thread's Contents lists Comments with its counts after the Related Items and the bar has no Comments button", () =>
       contentsListsComments(page, thread));
   });

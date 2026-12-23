@@ -5,12 +5,10 @@ import type { NoteView } from "../../src/core/contract/note-contract.ts";
 import { NOTE_TITLE } from "../../src/core/contract/reader-text.ts";
 import { AssertiveNote } from "./Alert.tsx";
 import { useNoteArrival } from "./place-arrival.ts";
-import { SHORTCUTS } from "./reader-shortcuts.ts";
 import {
   NOTE_CHANGED,
   NOTE_FAILED,
   NOTE_KEEP_MINE,
-  NOTE_KEYS,
   NOTE_NEWER_EMPTY,
   NOTE_NEWER_LABEL,
   NOTE_REPLACED,
@@ -86,34 +84,22 @@ function Refusals({
   );
 }
 
-function useKeys(save: () => void) {
-  return useCallback(
-    (event: KeyboardEvent<HTMLTextAreaElement>): void => {
-      if (event.defaultPrevented) return;
-
-      if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
-        event.preventDefault();
-        save();
-      } else if (event.key === "Escape") {
-        event.preventDefault();
-        event.currentTarget.blur();
-      }
-    },
-    [save],
-  );
+function blurOnEscape(event: KeyboardEvent<HTMLTextAreaElement>): void {
+  if (!event.defaultPrevented && event.key === "Escape") {
+    event.preventDefault();
+    event.currentTarget.blur();
+  }
 }
 
 function Actions({
   offered,
   canSave,
   justSaved,
-  keys,
   save,
 }: Readonly<{
   offered: boolean;
   canSave: boolean;
   justSaved: boolean;
-  keys: string;
   save: () => void;
 }>) {
   return (
@@ -129,11 +115,6 @@ function Actions({
         </span>
       ) : null}
       <SettledAnnouncement text={justSaved ? NOTE_SAVED : ""} />
-      {offered ? (
-        <span id={keys} className="nt-msg nt-keys">
-          {NOTE_KEYS}
-        </span>
-      ) : null}
     </div>
   );
 }
@@ -168,20 +149,16 @@ function useSaveButton(
 
 function useNoteField(
   field: RefObject<HTMLTextAreaElement | null>,
-  { edit, save }: Readonly<{ edit: (text: string) => void; save: () => void }>,
+  { edit }: Readonly<{ edit: (text: string) => void }>,
 ) {
-  const press = useKeys(save);
-
   useNoteArrival(field);
 
-  const change = useCallback(
+  return useCallback(
     (event: ChangeEvent<HTMLTextAreaElement>): void => {
       edit(event.currentTarget.value);
     },
     [edit],
   );
-
-  return { change, press };
 }
 
 function useNoteBox({
@@ -192,18 +169,17 @@ function useNoteBox({
   const field = useRef<HTMLTextAreaElement>(null);
   const note = useNote(itemId, read, { field, saved });
   const offered = note.dirty && !note.pending && !note.replaced;
-  const { change, press } = useNoteField(field, note);
+  const change = useNoteField(field, note);
   const saveFromButton = useSaveButton(note, offered, field);
 
-  return { field, note, offered, change, press, saveFromButton };
+  return { field, note, offered, change, saveFromButton };
 }
 
 export function NoteBox(
   props: Readonly<{ itemId: number; read: NoteView; saved: (itemRevision: number) => void }>,
 ) {
   const heading = useId();
-  const keys = useId();
-  const { field, note, offered, change, press, saveFromButton } = useNoteBox(props);
+  const { field, note, offered, change, saveFromButton } = useNoteBox(props);
 
   return (
     <section className="rd-nt">
@@ -215,19 +191,16 @@ export function NoteBox(
         className="nt-field"
         dir="auto"
         aria-labelledby={heading}
-        aria-describedby={offered ? keys : undefined}
-        aria-keyshortcuts={`${SHORTCUTS.note} Control+Enter Meta+Enter`}
         data-quiet={note.bare ? "" : undefined}
         rows={1}
         value={note.draft}
         onChange={change}
-        onKeyDown={press}
+        onKeyDown={blurOnEscape}
       />
       <Actions
         offered={offered}
         canSave={note.canSave}
         justSaved={note.justSaved}
-        keys={keys}
         save={saveFromButton}
       />
       <Refusals

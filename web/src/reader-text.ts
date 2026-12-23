@@ -32,10 +32,6 @@ const BACK_TO_GRID = "Back to grid";
 const BACK_SHORT = "Back";
 export const PREVIOUS_ITEM = "Previous item";
 export const NEXT_ITEM = "Next item";
-export const HINT_LIST = "j k move · Enter open · / search";
-export const HINT_PANE = "j k move · Enter open · n note · / search · Esc close";
-export const HINT_PANE_CONTENTS =
-  "j k move · Enter open · n note · c contents · / search · Esc close";
 export const READER_LOADING = "Loading item…";
 export const READER_FAILED = "Couldn’t load this item.";
 export const READER_STALE = "Couldn’t reload this item. Showing an earlier copy.";
@@ -135,7 +131,6 @@ export const NOTE_CHANGED = "This note changed in another tab or device.";
 export const NOTE_NEWER_EMPTY = "The newer version is empty.";
 export const NOTE_KEEP_MINE = "Save your version";
 export const NOTE_USE_NEWER = "Use newer version";
-export const NOTE_KEYS = "Ctrl+Enter or Cmd+Enter to save";
 export const NOTE_NEWER_LABEL = "Newer version";
 
 export const FOOTNOTES_LABEL = "Footnotes";

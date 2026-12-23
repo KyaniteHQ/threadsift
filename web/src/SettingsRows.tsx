@@ -258,7 +258,6 @@ export function SettingsRows({
       />
       {"panel" in row && row.panel === "sample" ? (
         <div className="st-sample" data-font={settings.font}>
-          <span className="it-share" aria-hidden="true" />
           <div className="st-sample-row">
             <Icon name="picture" className="ic" />
             <span>{LOOK_SAMPLE_TITLE}</span>

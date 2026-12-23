@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 
 import { useFieldAnnouncementsIn } from "./FieldAnnouncer.tsx";
 import { Icon } from "./Icon.tsx";
-import { watchDismissal } from "./panel-dismissal.ts";
+import { refuseCancel, watchOutsidePress } from "./panel-dismissal.ts";
 import { NEXT_ITEM, PREVIOUS_ITEM } from "./reader-text.ts";
 import { attachHost } from "./surface-host.ts";
 import { useModalDialog } from "./use-modal-dialog.ts";
@@ -20,14 +20,12 @@ const SIDES = {
     direction: -1,
     className: "side-nav side-prev",
     name: PREVIOUS_ITEM,
-    keys: "ArrowLeft k",
     icon: "left",
   },
   next: {
     direction: 1,
     className: "side-nav side-next",
     name: NEXT_ITEM,
-    keys: "ArrowRight j",
     icon: "right",
   },
 } as const;
@@ -41,7 +39,7 @@ function SideButton({
   enabled: boolean;
   step: (direction: 1 | -1) => void;
 }>) {
-  const { direction, className, name, keys, icon } = SIDES[side];
+  const { direction, className, name, icon } = SIDES[side];
 
   function go(): void {
     step(direction);
@@ -53,7 +51,6 @@ function SideButton({
       className={className}
       aria-label={name}
       title={name}
-      aria-keyshortcuts={keys}
       disabled={!enabled}
       onClick={go}
     >
@@ -69,13 +66,14 @@ function useSheet(close: () => void, modal: boolean) {
     dialog,
     close,
     (element, signal, latest) => {
-      watchDismissal(
+      watchOutsidePress(
         element,
         () => {
           latest()();
         },
         signal,
       );
+      refuseCancel(element, signal);
     },
     modal,
   );

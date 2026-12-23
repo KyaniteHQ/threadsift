@@ -19,9 +19,7 @@
    root: --d (a comment's depth, inline style on .cm), --tag-h (a tag's hue,
    from the data-tag of a tag or of a List row's Topic tile), --progress
    (how far the reader has scrolled, 0 to 1, set on .rd-bar by script),
-   --kept (the ratio the kept strip's count reads, shown over total, 0 to 1,
-   inline style on .it-share and .rd-share), --fade-to (the colour a
-   sideways-scrolling box fades into, set on its wrapper), --pop-room (the
+   --fade-to (the colour a sideways-scrolling box fades into, set on its wrapper), --pop-room (the
    height a Highlight popover may take, set on .hl-pop by script), --pop-end
    (the masthead Look popover's end offset), --pop-shift (a panel popover's
    shift to the right), --pop-fit (the height below its anchor), --pop-least
@@ -48,10 +46,9 @@
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
   --target: 44px;
   --ctl-h: 34px; --field-h: 40px; --seg-h: 30px; --count-w: 2ch; --import-help-w: 9em; --model-list-max: calc(var(--target) * 7); --settings-loading-height: calc(var(--target) * 7); --row-h: 32px; --link-pad: 0px;
-  --mark: 8px; --bullet: 6px; --kept-h: 3px; --sep: 2px; --tint: 9%; --ind: 22px; --ind-max: 25%; --media-max: 560px;
+  --mark: 8px; --bullet: 6px; --sep: 2px; --tint: 9%; --ind: 22px; --ind-max: 25%; --media-max: 560px;
   --ic-s: 15px; --ic: 18px; --ic-m: 20px; --ic-l: 24px; --ic-xl: 40px;
   --avatar: 40px;
-  --strip-share: 0.65;
   --pop-w: 25rem;
   --pop-end: 0px;
   --pop-shift: 0px;

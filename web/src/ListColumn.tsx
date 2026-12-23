@@ -5,7 +5,6 @@ import { ListBody, LoadingItems } from "./ListBody.tsx";
 import { ListTools } from "./ListTools.tsx";
 import { PaneSplitOf } from "./PaneSplit.tsx";
 import type { ListPanes } from "./PaneSplit.tsx";
-import { HINT_LIST } from "./reader-text.ts";
 import { RetryNotice } from "./RetryRegions.tsx";
 import { Sidebar } from "./Sidebar.tsx";
 import { CLEAR_ALL, CLEAR_FILTERS, CLEAR_SEARCH, LOAD_FAILED } from "./text.ts";
@@ -34,7 +33,7 @@ function LibraryList({
   openId,
   id,
 }: Readonly<{ view: LibraryView; look: Look; openId: number | null; id: string }>) {
-  const { library, actions, side, listPane } = view;
+  const { library, actions, reader, listPane } = view;
   const current = readFor(library.list, library.query);
 
   return (
@@ -65,8 +64,8 @@ function LibraryList({
         clearAll={view.clearAll}
         clearLabel={clearLabelOf(answeredFilters(library.list, library.filters))}
         clearable={current}
-        open={side.reader.open}
-        readerCard={side.reader.readerCard}
+        open={reader.open}
+        readerCard={reader.readerCard}
         more={library.more}
       />
     </main>
@@ -79,7 +78,7 @@ function LibrarySide({
   arrived,
   id,
 }: Readonly<{ view: LibraryView; look: Look; arrived: boolean; id: string }>) {
-  const { library, side } = view;
+  const { library, reader } = view;
 
   return (
     <Sidebar
@@ -96,7 +95,7 @@ function LibrarySide({
       focusOnMount={arrived}
       items={library.list.known}
       queue={view.actions.queue}
-      open={side.reader.open}
+      open={reader.open}
     />
   );
 }
@@ -114,7 +113,7 @@ export function ListColumn({
   openId: number | null;
   panes: ListPanes;
 }>) {
-  const { library, side, covered, openItem, searchField } = view;
+  const { library, covered, searchField } = view;
 
   return (
     <div className="bg" inert={covered}>
@@ -128,10 +127,6 @@ export function ListColumn({
         field={searchField}
         searchText={library.searchText}
         search={library.search}
-        hint={
-          look.reader !== "pane" || (openItem !== null && side.reader.hintInBar) ? null : HINT_LIST
-        }
-        leave={side.leaveSearch}
         layout={look.settings.layout}
         sort={look.settings.sort}
         pick={look.pick}

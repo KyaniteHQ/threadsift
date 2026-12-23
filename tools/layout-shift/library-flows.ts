@@ -48,11 +48,18 @@ export const openAndClose =
   (variant: string): Steps =>
   async (page, tools) => {
     const rows = page.locator(ROWS);
+    const sheet = variant === "grid" && !tools.phone;
+    const next: ReadonlyArray<Press> = sheet
+      ? [["next Item", () => page.getByRole("button", { name: "Next item", exact: true }).click()]]
+      : [];
     const second: ReadonlyArray<Press> =
       variant === "list" && !tools.phone
         ? [["open the 6th Item", () => rows.nth(5).click()]]
         : [
-            ["close the Item with Escape", () => page.keyboard.press("Escape")],
+            [
+              "close the Item with the first control of the bar",
+              () => page.locator(".rd-bar button").first().click(),
+            ],
             ["open the 1st Item again", () => rows.nth(0).click()],
             [
               "close with the first control of the bar",
@@ -62,7 +69,7 @@ export const openAndClose =
 
     await inTurn(page, tools, [
       ["open the 3rd Item", () => rows.nth(2).click()],
-      ["next Item with j", () => page.keyboard.press("j")],
+      ...next,
       ...second,
     ]);
   };
@@ -124,11 +131,20 @@ export const paste =
       await fill(page.getByRole("textbox", { name: "Link to add" }), text);
       await button(page, "Add").click();
     };
+    const closeKnown: ReadonlyArray<Press> =
+      variant === "list" && !tools.phone
+        ? []
+        : [
+            [
+              "close the Item the known link opened",
+              () => page.locator(".rd-bar button").first().press("Enter"),
+            ],
+          ];
     const overSheet: ReadonlyArray<Press> =
       variant === "grid" && !tools.phone
         ? [
             ["open an Item while the Paste card shows", () => page.locator(ROWS).nth(3).click()],
-            ["close the Sheet", () => page.keyboard.press("Escape")],
+            ["close the Sheet", () => page.locator(".rd-bar button").first().press("Enter")],
           ]
         : [];
 
@@ -137,7 +153,7 @@ export const paste =
       wait(page, 8000),
       ["paste the same link again", add(link)],
       wait(page, 8000),
-      ["close the Item the known link opened", () => page.keyboard.press("Escape")],
+      ...closeKnown,
       ["paste text that is no link", add("not a link")],
       wait(page, 7000),
       ["paste a link that cannot be fetched", add(unreachable)],

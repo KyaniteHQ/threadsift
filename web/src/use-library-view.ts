@@ -9,8 +9,8 @@ import { countsOf } from "./list-state.ts";
 import { scrollToTop } from "./reveal.ts";
 import type { Route } from "./routing.ts";
 import { useListActions } from "./use-list-actions.ts";
+import type { ReaderState } from "./use-reader-controls.ts";
 import { useReaderSide } from "./use-reader-side.ts";
-import type { ReaderSide } from "./use-reader-side.ts";
 import type { Look } from "./use-root.ts";
 import { useStaleSelection } from "./use-stale-selection.ts";
 
@@ -20,7 +20,7 @@ export interface LibraryView {
   readonly searchField: RefObject<HTMLInputElement | null>;
   readonly library: Readonly<ReturnType<typeof useLibrary>>;
   readonly actions: Readonly<ReturnType<typeof useListActions>>;
-  readonly side: ReaderSide;
+  readonly reader: ReaderState;
   readonly clearAll: () => void;
   readonly openItem: Item | null;
   readonly covered: boolean;
@@ -62,20 +62,13 @@ export function useLibraryView(props: LibraryContentProps): LibraryView {
   const openItem = held ? null : (list.known.find((item) => item.id === route.openId) ?? null);
   const covered = look.reader !== "pane" && openItem !== null;
 
-  const focusSearch = useCallback(() => {
-    searchField.current?.focus();
-  }, []);
-
-  const side = useReaderSide({
+  const reader = useReaderSide({
     list,
     look,
     route,
     writes: library,
     attend: actions.attend,
     root,
-    focusSearch,
-    covered,
-    held,
     reveal,
   });
 
@@ -92,7 +85,7 @@ export function useLibraryView(props: LibraryContentProps): LibraryView {
     searchField,
     library,
     actions,
-    side,
+    reader,
     clearAll,
     openItem,
     covered,

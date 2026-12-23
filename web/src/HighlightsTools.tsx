@@ -13,13 +13,11 @@ export function HighlightsTools({
   look,
   field,
   filtering,
-  leave,
 }: Readonly<{
   state: PageState;
   look: Look;
   field: RefObject<HTMLInputElement | null>;
   filtering: Readonly<ReturnType<typeof useFilters>>;
-  leave: () => void;
 }>) {
   if (state.status === "failed" || (state.status === "ready" && state.counts.total === 0)) {
     return null;
@@ -33,8 +31,6 @@ export function HighlightsTools({
         placeholder={HIGHLIGHTS_PAGE.searchPlaceholder}
         field={field}
         search={filtering.search}
-        hint={null}
-        leave={leave}
       />
       <div
         className="filters-slot"

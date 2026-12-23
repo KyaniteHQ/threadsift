@@ -34,22 +34,18 @@ type GridSeed = Awaited<ReturnType<typeof seedGridCovers>>;
 
 const card = (page: Page, id: number) => page.locator(`article.it[data-key="${String(id)}"]`);
 
-export async function checkReadingTime(
+export async function checkBylines(
   page: Page,
   items: Readonly<{ illustrated: number; unknown: number; rtl: number; thread: number }>,
 ): Promise<void> {
   const long = card(page, items.illustrated).locator(".it-byline");
-  await expect(long.getByText("1 min read", { exact: true })).toBeVisible();
   expect(await long.evaluate((line) => line.scrollWidth <= line.clientWidth)).toBe(true);
   const rtl = card(page, items.rtl).locator(".it-byline");
   await expect(rtl.locator("bdi")).toHaveCSS("direction", "rtl");
-  await expect(rtl.getByText("1 min read", { exact: true })).toBeVisible();
   const unknown = card(page, items.unknown).locator(".it-byline");
   await expect(unknown.locator(":scope > *")).toHaveCount(1);
   await expect(unknown.locator("time:only-child")).toBeVisible();
-  await expect(card(page, items.thread).locator(".it-byline")).not.toContainText("min read");
   await expect(card(page, items.thread).locator(".it-src")).toContainText("2 comments · 1 kept");
-  await expect(card(page, items.thread).locator(".it-share")).toHaveCSS("--kept", "0.5");
 }
 
 export async function checkListedHeadings(page: Page, seeded: GridSeed): Promise<void> {

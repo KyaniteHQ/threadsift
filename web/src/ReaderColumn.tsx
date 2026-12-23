@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import type { ItemDetail } from "../../src/core/contract/item-detail-wire.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { shownUrl } from "../../src/core/contract/link-place.ts";
-import { keptBarStyle, readerStrip } from "./kept-strip.ts";
+import { readerStrip } from "./kept-strip.ts";
 import { keyed } from "./keyed.ts";
 import { DIGEST_PENDING, READER_LOADING, digestFailureNote, postedLabel } from "./reader-text.ts";
 import { HeadNote, Note } from "./ReaderNote.tsx";
@@ -62,7 +62,6 @@ export function ReaderHead({
 
   return (
     <header className="rd-head" inert={loading}>
-      <i className="rd-share" style={keptBarStyle(item)} aria-hidden="true" />
       <SharedTitle>
         <h2 ref={title} id={titleId} className="rd-title" dir="auto" tabIndex={-1}>
           {name ?? shownUrl(item.normalizedUrl)}

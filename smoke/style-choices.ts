@@ -81,7 +81,7 @@ export async function styleChoices(page: Page, browser: Browser): Promise<void> 
   const sample = panel.locator(".st-sample");
   const paragraph = sample.locator("p");
   const row = sample.locator(".st-sample-row");
-  const strip = sample.locator(".it-share");
+  const mark = row.locator(".ic");
   const beforeSize = await paragraph.evaluate((p) => getComputedStyle(p).fontSize);
   const beforePadding = await row.evaluate((r) => getComputedStyle(r).paddingBlockStart);
   await expect(row.locator(".ic")).toBeVisible();
@@ -123,7 +123,6 @@ export async function styleChoices(page: Page, browser: Browser): Promise<void> 
   await expect(paragraph).not.toHaveCSS("font-size", beforeSize);
   await expect(row).not.toHaveCSS("padding-block-start", beforePadding);
   await expect(row.locator(".ic")).toBeHidden();
-  await expect(strip).toBeVisible();
   const font = panel.getByRole("combobox", { name: "Font" });
   await style.getByRole("radio", { name: "Library" }).check();
   const check = async (
@@ -150,9 +149,9 @@ export async function styleChoices(page: Page, browser: Browser): Promise<void> 
     await font.selectOption(override);
     await expect(root).toHaveAttribute("data-font", override);
     await expect(paragraph).toHaveCSS("font-family", new RegExp(textFace, "u"));
-    const moss = await strip.evaluate((bar) => getComputedStyle(bar).backgroundImage);
+    const moss = await mark.evaluate((icon) => getComputedStyle(icon).color);
     await panel.getByRole("radio", { name: "Cobalt" }).check();
-    await expect(strip).not.toHaveCSS("background-image", moss);
+    await expect(mark).not.toHaveCSS("color", moss);
     await expect(root).toHaveCSS("--f-read", new RegExp(textFace, "u"));
     await expect(root).toHaveCSS("--accent-hue", "258");
     await expect(root).toHaveAttribute("data-accent", "cobalt");

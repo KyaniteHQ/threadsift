@@ -13,6 +13,7 @@ import {
   checkMissingBodyNotRead,
   checkReopenWithoutScrolling,
   checkTextReplaced,
+  closeSheet,
   storedProgress,
 } from "./reading-progress-flow.ts";
 import { ownUrls, removedItem, savedItem, whileRestoreHolds } from "./saved-item.ts";
@@ -72,7 +73,7 @@ async function expandGridReader(page: Page, card: Locator): Promise<void> {
   await page.goForward();
   await expect(page).toHaveURL(address);
   await expect(page.locator("dialog.sheet:modal .rd-title")).toBeVisible();
-  await page.keyboard.press("Escape");
+  await closeSheet(page);
   await expect(page).toHaveURL(/\/$/u);
   await resize(viewport.width);
 }
@@ -178,17 +179,17 @@ async function pasteOverSheet(page: Page, opener: Locator): Promise<void> {
   expect(await paste.boundingBox()).toEqual(before);
   await retry.focus();
   await expect(retry).toBeFocused();
-  await page.keyboard.press("Escape");
+  await closeSheet(page);
   await expect(opener).toBeFocused();
   await expect(paste).toBeVisible();
 
   await retryWhileOpen(page, opener, sheet, paste);
-  await page.keyboard.press("Escape");
+  await closeSheet(page);
   await expect(opener).toBeFocused();
   await pasteLink(page, MOTION_ITEM.url);
   await sheet.getByRole("button", { name: PASTE_OPEN, exact: true }).click();
   await expect(sheet.locator(".rd-title")).toBeFocused();
-  await page.keyboard.press("Escape");
+  await closeSheet(page);
 }
 
 async function retryWhileOpen(page: Page, opener: Locator, sheet: Locator, paste: Locator) {
@@ -242,7 +243,7 @@ async function checkGridMotion(
   await page.addInitScript(watchMotion);
   await page.goto("/");
   const opened = await motionOf(page, () => card.click(), 1);
-  const escaped = await motionOf(page, () => page.keyboard.press("Escape"), 0);
+  const escaped = await motionOf(page, () => closeSheet(page), 0);
   await motionOf(page, () => card.click(), 1);
   const backed = await motionOf(
     page,
@@ -254,7 +255,7 @@ async function checkGridMotion(
 
   for (const [action, runs] of [
     ["open", opened],
-    ["Escape", escaped],
+    ["Close", escaped],
     ["Back", backed],
   ] as const) {
     expect(

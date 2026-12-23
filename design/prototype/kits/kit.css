@@ -94,10 +94,6 @@ svg.ic { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor
 .mark[data-read="true"]::before { background: transparent; border-color: var(--ctl-line); }
 .mark:focus-visible { outline-offset: 3px; }
 
-.share {
-  display: block; height: 3px; flex: none;
-  background: linear-gradient(var(--acc), var(--acc)) 0 0 / calc(var(--kept, 0) * 100%) 3px no-repeat, linear-gradient(var(--share-rule, var(--line)), var(--share-rule, var(--line))) 0 0 / 100% var(--hw) no-repeat;
-}
 .strip {
   display: flex; align-items: flex-start; gap: var(--s2); padding-block: calc((1.5rem - 1.3em) / 2);
   font: 400 max(var(--t-floor-ui), 0.75rem) / 1.3 var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums;
@@ -162,7 +158,6 @@ svg.ic { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor
 .list-head .count { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .rows { overflow: auto; flex: 1; }
 .row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--s1) * var(--k) * 1.5); padding: calc(var(--s3) * var(--k)) var(--s4) calc(var(--s3) * var(--k) + 2px) var(--s4); border-bottom: var(--hw) solid var(--line); }
-.row .share { margin: calc(var(--s3) * var(--k) * -1) calc(var(--s4) * -1) var(--s1); }
 .row:hover { background: var(--surface-2); }
 .row[aria-current="true"] { background: var(--acc-soft); box-shadow: inset 0 0 0 1px var(--acc-ink); }
 .row-main { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s3); align-items: start; }
@@ -189,7 +184,6 @@ svg.ic { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor
 .card {
   position: relative; display: flex; flex-direction: column; min-width: 0; overflow: hidden;
   background: var(--surface); border: 0 solid var(--line); border-width: 0 var(--hw) var(--hw) 0;
-  --share-rule: transparent;
 }
 .card:hover { outline: var(--hw) solid var(--ctl-line); outline-offset: calc(var(--hw) * -1); }
 .card .strip { padding: var(--s2) var(--s4); }

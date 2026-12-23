@@ -285,7 +285,7 @@ The accent button is for a main action, such as the Add button beside the paste 
 - **Settings rail:** the section in view is marked as the open List row is, and carries `aria-current="location"`. The rows hang into the frame's padding, so their text starts on the page's content line.
 - **Command:** a copyable command is a code box that wraps and never scrolls sideways.
 - **Page head:** a page's heading takes focus when the page opens.
-- **Reader bar:** one row that sticks to the top of the Reader. As it narrows it drops, in order, the key hint, the button labels, the comments total and the word on Back. While the labels are dropped, Open and Delete show their word in the Layout toggle's tooltip, one at a time. Escape hides it until the pointer or focus enters a control again, without closing the Reader. The bar leaves out the Comments button while Contents shows and lists the comments.
+- **Reader bar:** one row that sticks to the top of the Reader. As it narrows it drops, in order, the button labels, the comments total and the word on Back. While the labels are dropped, Open and Delete show their word in the Layout toggle's tooltip, one at a time. Escape hides it until the pointer or focus enters a control again. The bar leaves out the Comments button while Contents shows and lists the comments.
 
 ### Pane handle
 A handle parts the filter rail from the list pane, and the list pane from the Reader, in List from `--bp-medium` (1080px) up. It stays on screen at every width from 1080px up, also when its pane cannot move, and there is none under 1080px.
@@ -297,7 +297,7 @@ On a touch device (`pointer: coarse`) the hit area spans only the padding of the
 The rail never goes under its smallest width: the widest Source row on one line at two count digits, measured by the layout, plus the rail's padding, edge and a classic scrollbar's room, so no Source row wraps in any Style, Font, Text size, Density or count. A pane the owner never moved is at its default, `--rail-w` or `--list-w`, which follows the window; a reset returns to it, and a moved pane keeps its width through a resize. When the room is short the list pane shrinks first, then the rail, and the Reader shrinks below `--reader-min` only when both are at their smallest width. At the list pane's smallest width the search field's placeholder ends in an ellipsis; no other field has one.
 
 ### List row (signature)
-A List row opens with the kept bar and the Kept strip. A Reddit Item whose community is known names the community without the Source. The strip wraps between its parts and is never cut, and no wrapped line of the strip or the byline starts with a square. The byline does not name the author when the strip already names it, as for an X post whose link names its author. With no stored picture and Card images On, the row shows the tile that [Covers](DESIGN.md#covers) describes.
+A List row opens with the Kept strip. A Reddit Item whose community is known names the community without the Source. The strip wraps between its parts and is never cut, and no wrapped line of the strip or the byline starts with a square. The byline does not name the author when the strip already names it, as for an X post whose link names its author. With no stored picture and Card images On, the row shows the tile that [Covers](DESIGN.md#covers) describes.
 
 The open row takes the soft accent tint and an accent-ink edge round the whole row, so shape tells it apart from hover. A focused row draws its ring inside its own edge, because the pane that scrolls the list clips anything drawn outside a row; on the open row the ring sits just in from the edge, so both stay visible.
 
@@ -305,7 +305,7 @@ The open row takes the soft accent tint and an accent-ink edge round the whole r
 A Grid card holds the same parts as a List row in a column. Cards in one row align their Kept strips, pictures, title cells, Tags, Summaries and bylines. A stored picture up to 600px on its longer side appears whole and centred on the sunk surface. It shrinks to fit and never grows beyond its original size. Larger pictures fill the box from the top left. While a new picture loads, only the sunk surface shows. Even a large picture appears in one piece when it finishes loading.
 
 ### Reader (signature)
-The Reader header opens with the kept bar's rule, so the List row and the Reader draw the same ratio. For an X Item with a stored author, the meta line under the title names that author and no place, so a handle in the link that differs from the author, or an `x.com/i/status` link, never shows. A long unbroken word in the Topic, the Summary or a Key point wraps inside the column. Under forced colours the kept rule is a full line with no share, because forced colours drop the gradient that draws the share; the strip's count still says it.
+For an X Item with a stored author, the meta line under the title names that author and no place, so a handle in the link that differs from the author, or an `x.com/i/status` link, never shows. A long unbroken word in the Topic, the Summary or a Key point wraps inside the column.
 
 The X byline is one profile link for the picture, the display name and the @handle. The official X logo uses `--x-logo`, black on Light and Sepia and white on Dark.
 
@@ -388,7 +388,7 @@ Quarto's neutral hue and chroma, faces, default accent, corners, hairlines, shad
 ### Shape language
 
 - Controls, fields, cards, boxes and panels are square or nearly square: every corner is 0 to 4px (`--r1` to `--r3`). No control, Tag, mark or swatch is a stadium, a shape whose corner is half its height, so the brand draws no pills.
-- Hairlines draw the structure: a row divider, a card edge, the rule above the Kept strip. Tone (page, surface, sunk surface) separates regions where a line would be noise.
+- Hairlines draw the structure: a row divider, a card edge. Tone (page, surface, sunk surface) separates regions where a line would be noise.
 - Marks are squares: the Accent swatch and a Tag's colour mark.
 - A selected or open row, card or box never shows that state with a bar down one side. It uses its fill, its text weight or an edge round the whole part. A rule that marks content stays: beside a quote, beside the newest Highlight on a row or card, and beside a deep reply on a phone.
 
@@ -422,7 +422,7 @@ Quarto's neutral hue and chroma, faces, default accent, corners, hairlines, shad
 - The description, the post text and the comment lose an opening that repeats the title, and when nothing is left, the next step applies. The host and pathname stay even when they repeat the fallback title of a Link-only Item.
 - The text takes three faces: the reading face for the description, the post text and the comment, the UI face for the comment's author, and the monospaced face for the host and pathname.
 - A cover draws no strip of its own. The Kept strip of the card already names the community or the Source, the handle, the language or the domain, and counts a thread's comments.
-- A repository's stars and an Article's reading time sit on the card's line under the title, with the author and the date.
+- A repository's stars sit on the card's line under the title, with the author and the date.
 - Covers omit query strings, vote arrows and like counts. Cover text stays at least 12px.
 - Covers are hidden from assistive technology. The card link names the Item and the Reader supplies the full text and comments.
 
@@ -489,7 +489,7 @@ The table below is the Theme's lightness steps at Quarto's neutral hue and chrom
 - **Shadows:** none on the page. The Look panel, the Instance menu and the Reader sheet keep a 1px strong-hairline edge and the brand's soft high shadow.
 - **Buttons:** a neutral button has no fill and a 1px control-line outline, and takes the sunk fill on hover. The main action is a solid accent fill.
 - **Tags:** an 8px square in the Tag's hue before the name, in muted ink.
-- **Kept strip:** Commit Mono at 12px in muted ink. It opens a List row and a Grid card, under a top rule that holds a 3px bar. Once a Digest covers the thread, the accent part of the bar is the ratio the strip's count reads (Kept comments over total, where total is the larger of the count the source reports and the comments saved), and the rest is hairline. Before that, and on an Item without comments, the rule is all hairline. In the Reader the header opens with the same rule and then the title, and the strip sits under the title, at the start of the line with the author and the date, because the `impeccable` craft floor bans a label above a heading and the design check would otherwise need an exception.
+- **Kept strip:** Commit Mono at 12px in muted ink. It opens a List row and a Grid card. In the Reader the header opens with the title, and the strip sits under it, at the start of the line with the author and the date, because the `impeccable` craft floor bans a label above a heading and the design check would otherwise need an exception.
 - **Covers:** the cover of the Covers section above, with the Topic tint mixed at 9% into the sunk surface.
 - **Room for the other Styles:** Broadsheet sets 0 corners, the 2px hairline, no shadow on floating layers and a serif reading face, Source Serif 4. Workbench sets Commit Mono for the UI face and chroma 0.
 - **Sources:** the grey 1px line that organizes the whole page comes from [Exhibition Magazine](https://styles.refero.design/style/597355de-6167-4f37-8f14-b3897919a94c). Depth from tonal steps instead of shadows, and small mono metadata, come from [Vercel](https://styles.refero.design/style/f24daf3a-d43f-4dec-85a9-8ac1d5148a03). Small squared buttons with a hairline outline variant come from [Stripe](https://styles.refero.design/style/48e5de76-05d5-4c4e-a269-c7c245b291ec). Cards with no radius and thin borders come from [Nofilter.space](https://styles.refero.design/style/4235ebdc-a070-46ef-abbf-692151449bea).

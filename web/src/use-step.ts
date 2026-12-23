@@ -4,7 +4,6 @@ import { itemIdOf } from "../../src/core/contract/item-path.ts";
 import type { Attention } from "./ItemRow.tsx";
 import { neighbours } from "./list-state.ts";
 import type { ListState } from "./list-state.ts";
-import { focusNeighbourCard } from "./reveal.ts";
 import { currentPath } from "./routing.ts";
 import type { Route } from "./routing.ts";
 
@@ -19,7 +18,6 @@ type Stepping = Readonly<{
   attend: (attention: Attention) => void;
   dom: LibraryDom;
   focusTitleOf: (id: number | null) => void;
-  covers: boolean;
 }>;
 
 function useGoTo({
@@ -42,25 +40,16 @@ function useGoTo({
   );
 }
 
-export function useStep({ list, route, attend, dom, focusTitleOf, covers }: Stepping) {
-  const { appOf } = dom;
+export function useStep({ list, route, attend, dom, focusTitleOf }: Stepping) {
   const goTo = useGoTo({ route, attend, dom, focusTitleOf });
 
   return useCallback(
     (direction: 1 | -1) => {
-      const shownId = itemIdOf(currentPath());
-
-      if (shownId === null && covers) {
-        focusNeighbourCard(appOf(), direction);
-
-        return;
-      }
-
-      const { previous, next } = neighbours(list, shownId);
+      const { previous, next } = neighbours(list, itemIdOf(currentPath()));
       const id = direction > 0 ? next : previous;
 
       if (id !== null) goTo(id);
     },
-    [appOf, covers, goTo, list],
+    [goTo, list],
   );
 }
