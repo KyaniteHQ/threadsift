@@ -1,8 +1,6 @@
 import { AssertiveNote } from "./Alert.tsx";
 import type { Announcement as AnnouncementState } from "./use-announcement.ts";
 
-export const ANNOUNCE_SETTLE_MS = 500;
-
 export function Announcement({
   text,
   failed,

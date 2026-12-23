@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 
-import { ANNOUNCE_SETTLE_MS } from "./Announcement.tsx";
 import { Icon } from "./Icon.tsx";
 import { SequencedAnnouncement } from "./SequencedAnnouncement.tsx";
 import { SETTING_NOTE } from "./SettingParts.tsx";
+import { ANNOUNCE_SETTLE_MS } from "./use-announcement.ts";
 
 export function BackupState({
   text,

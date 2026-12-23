@@ -1,8 +1,9 @@
 import { use, useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 
-import { ANNOUNCE_SETTLE_MS, Announcement } from "./Announcement.tsx";
+import { Announcement } from "./Announcement.tsx";
 import { FieldVoiceContext } from "./field-voice-context.ts";
+import { ANNOUNCE_SETTLE_MS } from "./use-announcement.ts";
 import { useAfter } from "./use-form.ts";
 
 interface Voice {

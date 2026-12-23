@@ -5,12 +5,12 @@ import { z } from "zod";
 import { COMMENTS_TITLE } from "../src/core/contract/reader-text.ts";
 import { SETTING_IDS, settingPath } from "../web/src/address.ts";
 import type { SettingId } from "../web/src/address.ts";
-import { ANNOUNCE_SETTLE_MS } from "../web/src/Announcement.tsx";
 import { PAGE } from "../web/src/pages.ts";
 import { MORE_LABEL } from "../web/src/reader-text.ts";
 import { EXCEPTION_TEXT } from "../web/src/setting-exceptions.ts";
 import { SETTING_TITLES, SETTINGS_PAGE } from "../web/src/settings-text.ts";
 import { MENU_LABEL, MESSAGES_LABEL, PAGES_NAV_LABEL } from "../web/src/text.ts";
+import { ANNOUNCE_SETTLE_MS } from "../web/src/use-announcement.ts";
 
 export const PHONE = { width: 390, height: 844 };
 

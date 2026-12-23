@@ -41,7 +41,7 @@ export const returnToLibrary: Steps = async (page, tools) => {
   try {
     const layouts = await watchLibraryDraws(page);
     await page.goBack();
-    await page.locator("article.it").first().waitFor();
+    await page.locator('.lib a[href^="/items/"]').first().waitFor();
     await tools.settle();
     const draws = await layouts.evaluate((read) => read());
     process.stdout.write(

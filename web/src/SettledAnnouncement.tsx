@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 
-import { ANNOUNCE_SETTLE_MS } from "./Announcement.tsx";
 import { useSilenced } from "./setting-context.ts";
+import { ANNOUNCE_SETTLE_MS } from "./use-announcement.ts";
 import { useAfter } from "./use-form.ts";
 
 function useSettled(text: string | null, active: boolean): string {

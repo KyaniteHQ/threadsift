@@ -1,3 +1,4 @@
+import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
 import { sequence } from "../readme-images/sequence.ts";
@@ -86,7 +87,7 @@ export const select =
     }, option);
     const keys = ["Home", ...Array.from({ length: target.downs }, () => "ArrowDown"), "Enter"];
     await sequence(keys, (key) => list.page().keyboard.press(key));
-    if ((await list.inputValue()) !== target.value) throw new Error("The pick did not apply");
+    await expect(list).toHaveValue(target.value);
   };
 
 export async function fill(box: Locator, text: string): Promise<void> {
@@ -100,7 +101,10 @@ export const wait = (page: Page, ms: number): Press => [
 ];
 
 export async function loaded(page: Page): Promise<void> {
-  await page.locator("main:visible, form:visible, .reader:visible").first().waitFor();
+  await page
+    .locator("main:visible, form:visible, .reader:visible, .st-list:visible")
+    .first()
+    .waitFor();
   await page.waitForFunction(
     () => document.querySelector('main[aria-busy="true"], .pg-ghost, .it-ghost') === null,
   );
