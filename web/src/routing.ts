@@ -14,7 +14,7 @@ import { z } from "zod";
 import { itemIdOf, itemPath } from "../../src/core/contract/item-path.ts";
 import type { ShareArrival } from "../../src/core/contract/share-address.ts";
 import { WholeCount } from "../../src/core/contract/whole-count.ts";
-import { arrivalAt, isItem, pathOf } from "./address.ts";
+import { addressIn, arrivalAt, isItem, pathOf } from "./address.ts";
 import { reduceRoute, startRoute } from "./route-state.ts";
 import type { Entry, RouteEvent, RouteState, RouteStep } from "./route-state.ts";
 
@@ -41,9 +41,7 @@ const EntrySchema = z
   .catch({ back: null, at: null });
 
 function entryHere(): Entry {
-  const { pathname, search, hash } = window.location;
-
-  return { address: `${pathname}${search}${hash}`, ...EntrySchema.parse(window.history.state) };
+  return { address: addressIn(window.location), ...EntrySchema.parse(window.history.state) };
 }
 
 function written({ state, writes }: RouteStep): RouteState {

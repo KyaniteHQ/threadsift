@@ -1,3 +1,4 @@
+import { addressIn } from "../web/src/address.ts";
 import { reduceRoute, startRoute } from "../web/src/route-state.ts";
 import type { Entry, RouteEvent, RouteState, RouteStep } from "../web/src/route-state.ts";
 
@@ -51,8 +52,9 @@ export const travel = (tab: Tab, by: number): Tab => {
   return written({ entries: tab.entries, at }, reduceRoute(tab.state, { kind: "arrive", entry }));
 };
 
-export const followFragment = ({ entries, at, state }: Tab): Tab => {
-  const entry = { address: `${entryAt(entries, at).address}#part`, back: null, at: null };
+export const followFragment = ({ entries, at, state }: Tab, fragment: "#" | "#part"): Tab => {
+  const followed = new URL(`${entryAt(entries, at).address}${fragment}`, "https://app.test");
+  const entry = { address: addressIn(followed), back: null, at: null };
 
   return written(
     { entries: [...entries.slice(0, at + 1), entry], at: at + 1 },

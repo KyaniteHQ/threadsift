@@ -32,9 +32,8 @@ type Step =
   | Move
   | { readonly kind: "step"; readonly page: string }
   | { readonly kind: "rush"; readonly first: Move; readonly page: string }
-  | {
-      readonly kind: "gone" | "deliver" | "leave" | "work" | "refresh" | "sign" | "fragment";
-    };
+  | { readonly kind: "fragment"; readonly fragment: "#" | "#part" }
+  | { readonly kind: "gone" | "deliver" | "leave" | "work" | "refresh" | "sign" };
 
 interface Kept {
   readonly page: string;
@@ -85,14 +84,15 @@ function pressing(world: World, page: string, { page: screen, began, link }: Kep
     : { page, began: screen, link: page, share: false };
 }
 
-function opening(world: World, page: string, screen = keptIn(world)): World {
-  return page === keptIn(world).page
-    ? world
-    : adding(
-        moved(world, send(world.tab, { kind: "open", to: page })),
-        pressing(world, page, screen),
-      );
+function pressed(world: World, page: string, screen = keptIn(world)): World {
+  return adding(
+    moved(world, send(world.tab, { kind: "open", to: page })),
+    pressing(world, page, screen),
+  );
 }
+
+const opening = (world: World, page: string): World =>
+  page === keptIn(world).page ? world : pressed(world, page);
 
 function moving(world: World, move: Move): World {
   if (move.kind === "open") return opening(world, move.page);
@@ -105,14 +105,15 @@ function moving(world: World, move: Move): World {
 function rushing(world: World, first: Move, page: string): World {
   const undrawn = moving(world, first);
 
-  if (undrawn === world || keptIn(undrawn).page === page) return undrawn;
+  if (undrawn === world) return undrawn;
 
-  const pressed = send(undrawn.tab, { kind: "open", to: page });
+  if (first.kind === "travel") return pressed(undrawn, page, keptIn(world));
 
-  if (first.kind === "travel") return opening(undrawn, page, keptIn(world));
-
-  return isItem(first.page)
-    ? replacing(moved(undrawn, pressed), pressing(world, page, keptIn(world)))
+  return isItem(first.page) && page !== first.page
+    ? replacing(
+        moved(undrawn, send(undrawn.tab, { kind: "open", to: page })),
+        pressing(world, page, keptIn(world)),
+      )
     : opening(undrawn, page);
 }
 
@@ -171,7 +172,7 @@ function after(world: World, step: Step): World {
     case "sign":
       return moved(world, send(tab, { kind: "renew" }));
     case "fragment":
-      return adding({ ...world, tab: followFragment(tab) }, now);
+      return adding({ ...world, tab: followFragment(tab, step.fragment) }, now);
     default:
       return step satisfies never;
   }
@@ -200,7 +201,10 @@ const step = oneof(
       page: to,
     })),
   },
-  { weight: 2, arbitrary: constant<Step>({ kind: "fragment" }) },
+  {
+    weight: 2,
+    arbitrary: constantFrom("#", "#part").map((fragment): Step => ({ kind: "fragment", fragment })),
+  },
   {
     weight: 8,
     arbitrary: constantFrom("leave", "leave", "work", "work", "gone", "deliver").map(

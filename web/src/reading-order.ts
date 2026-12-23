@@ -67,7 +67,7 @@ export function readingAfter(was: Reading, at: OpenAt, list: ListState): Reading
   if (!reading.decided) {
     if (!readFor(list, query)) return reading;
 
-    const holds = list.items.some(({ id }) => id === openId);
+    const holds = list.items.some(({ id }) => id === reading.start);
 
     return { ...reading, decided: true, order: holds ? orderOf(list) : null };
   }

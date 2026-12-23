@@ -94,6 +94,16 @@ describe("Previous and Next walk the list as it was when the reading started", (
     });
   });
 
+  it("is decided by the Item the reading started with, also when a Related Item is open by then", () => {
+    const asked = { ...NO_SEARCH, topic: "x" };
+    const at = { openId: B.id, back: "/?topic=x", query: queryOf(asked) };
+    const topic = ready([B, D], null, asked);
+    const aside = readingAfter(readingAfter(NO_READING, at, list), { ...at, openId: NEW.id }, list);
+    const again = readingAfter(readingAfter(aside, { ...at, openId: NEW.id }, topic), at, topic);
+
+    assert.deepEqual(stepsOf(again, topic, B.id), { previous: null, next: D.id });
+  });
+
   it("ends with the reading", () => {
     const closed = readingAfter(reading, { openId: null, back: null, query: QUERY }, list);
 

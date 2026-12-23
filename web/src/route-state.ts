@@ -143,10 +143,16 @@ function pushed(now: RouteState, { address, back }: Place, opener: Opener | null
   };
 }
 
-function pageOnScreen(now: RouteState): Shown {
-  const undrawn = now.drawn.visit !== now.visit;
+function isUndrawn({ drawn, visit }: RouteState): boolean {
+  return drawn.visit !== visit;
+}
 
-  return undrawn && (now.arrived || isItem(now.address)) ? now.drawn : now;
+function isArriving(now: RouteState): boolean {
+  return now.arrived && isUndrawn(now);
+}
+
+function pageOnScreen(now: RouteState): Shown {
+  return isUndrawn(now) && (now.arrived || isItem(now.address)) ? now.drawn : now;
 }
 
 function openedItem(now: RouteState, address: string): RouteStep {
@@ -166,9 +172,11 @@ function openedItem(now: RouteState, address: string): RouteStep {
 function opened(now: RouteState, to: string): RouteStep {
   const address = settled(to);
 
-  if (address === settled(now.address)) return unmoved(now);
+  const toItem = isItem(address);
 
-  if (isItem(address)) return openedItem(now, address);
+  if (address === settled(now.address) && !(toItem && isArriving(now))) return unmoved(now);
+
+  if (toItem) return openedItem(now, address);
 
   return pushed(now, { address, back: null }, now.back === address ? now.opener : null);
 }
@@ -182,7 +190,7 @@ export function reduceRoute(now: RouteState, event: RouteEvent): RouteStep {
     case "open":
       return opened(now, event.to);
     case "step":
-      return isItem(now.address)
+      return isItem(now.address) && !isArriving(now)
         ? replaced(now, { address: settled(event.to), back: now.back })
         : unmoved(now);
     case "replace": {
@@ -197,7 +205,9 @@ export function reduceRoute(now: RouteState, event: RouteEvent): RouteStep {
       return { state: { ...state, held: now.held }, writes };
     }
     case "leave":
-      return isItem(now.address) ? opened(now, now.back ?? LIBRARY_PATH) : unmoved(now);
+      return isItem(now.address) && !isArriving(now)
+        ? opened(now, now.back ?? LIBRARY_PATH)
+        : unmoved(now);
     case "gone":
       return isItem(now.address)
         ? replaced(now, { address: now.back ?? LIBRARY_PATH, back: null })
