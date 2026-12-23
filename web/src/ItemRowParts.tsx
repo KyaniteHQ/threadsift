@@ -17,6 +17,7 @@ export type RowIds = Readonly<{
   byline: string;
   open: string;
   retry: string;
+  dot: string;
 }>;
 
 export function rowIds(base: string): RowIds {
@@ -26,6 +27,7 @@ export function rowIds(base: string): RowIds {
     byline: `${base}-byline`,
     open: `${base}-open`,
     retry: `${base}-retry`,
+    dot: `${base}-dot`,
   };
 }
 

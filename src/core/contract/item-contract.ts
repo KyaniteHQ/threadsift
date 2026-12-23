@@ -35,6 +35,19 @@ export const VIEW_STATES: Readonly<Record<ItemView, ReadonlyArray<ReadingState>>
   all: READING_STATES,
 };
 
+export function readingStateOf({
+  readToEnd,
+  readingProgress,
+}: Readonly<{ readToEnd: boolean; readingProgress: number | null }>): ReadingState {
+  if (readToEnd) return "read";
+
+  return readingProgress === null ? "unread" : "started";
+}
+
+export function fitsView(view: ItemView, item: Parameters<typeof readingStateOf>[0]): boolean {
+  return VIEW_STATES[view].includes(readingStateOf(item));
+}
+
 export const SEARCH_MAX = 200;
 
 const ITEM_STATUSES = ["processing", "ready", "failed"] as const;

@@ -1,6 +1,6 @@
 import { libraryBack } from "./address.ts";
 import { queryOf } from "./filters.ts";
-import { readFor } from "./list-state.ts";
+import { drawnRows, readFor } from "./list-state.ts";
 import type { ListState, Ready } from "./list-state.ts";
 
 interface Order {
@@ -29,8 +29,10 @@ export interface Steps {
   readonly next: number | null;
 }
 
-function orderOf({ items, filters, loadedAt, next }: Ready): Order {
-  return { ids: items.map(({ id }) => id), query: queryOf(filters), loadedAt, next };
+function orderOf(list: Ready): Order {
+  const { filters, loadedAt, next } = list;
+
+  return { ids: drawnRows(list).map(({ id }) => id), query: queryOf(filters), loadedAt, next };
 }
 
 function isFurtherPage(order: Order, list: Ready): boolean {
@@ -44,7 +46,7 @@ function grown(order: Order, list: Ready): Order {
 
   const held = new Set(order.ids);
   const added = isFurtherPage(order, list)
-    ? list.items.flatMap(({ id }) => (held.has(id) ? [] : [id]))
+    ? drawnRows(list).flatMap(({ id }) => (held.has(id) ? [] : [id]))
     : [];
 
   return { ...order, ids: [...order.ids, ...added], loadedAt, next };
@@ -64,7 +66,7 @@ export function readingAfter(was: Reading, at: OpenAt, list: ListState): Reading
   if (list.status !== "ready") return reading;
 
   if (!reading.decided) {
-    const holds = list.items.some(({ id }) => id === openId);
+    const holds = drawnRows(list).some(({ id }) => id === openId);
 
     return { ...reading, decided: true, order: holds ? orderOf(list) : null };
   }
@@ -94,7 +96,7 @@ export function stepsOf({ order }: Reading, list: ListState, openId: number): St
 }
 
 export function survivorOf({ order }: Reading, list: ListState, id: number): number | null {
-  const rows = list.status === "ready" ? list.items.map((item) => item.id) : [];
+  const rows = list.status === "ready" ? drawnRows(list).map((item) => item.id) : [];
   const { next, previous } = stepsAlong(order?.ids ?? rows, list, id);
 
   return next ?? previous;

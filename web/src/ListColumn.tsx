@@ -1,7 +1,8 @@
 import { chosenCount, isSearching } from "./filters.ts";
 import type { Filters } from "./filters.ts";
 import { answeredFilters, hasRows, readFor } from "./list-state.ts";
-import { ListBody, LoadingItems } from "./ListBody.tsx";
+import { ListBody } from "./ListBody.tsx";
+import { LoadingItems } from "./ListParts.tsx";
 import { ListTools } from "./ListTools.tsx";
 import { RetryNotice } from "./RetryRegions.tsx";
 import { Sidebar } from "./Sidebar.tsx";
@@ -60,6 +61,7 @@ function LibraryList({
         clearable={current}
         open={reader.open}
         more={library.more}
+        mark={library.mark}
       />
     </main>
   );
@@ -115,6 +117,7 @@ export function ListColumn({
         field={searchField}
         searchText={library.searchText}
         search={library.search}
+        chosen={library.chosen}
         sort={look.settings.sort}
         pick={look.pick}
       />

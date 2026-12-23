@@ -1,9 +1,9 @@
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 
 export function useLatest<Value>(value: Value) {
   const latest = useRef(value);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     latest.current = value;
   }, [value]);
 

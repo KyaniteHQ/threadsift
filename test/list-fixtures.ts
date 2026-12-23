@@ -61,6 +61,7 @@ export const COUNTS: FilterCounts = {
 };
 
 export const NO_SEARCH: ListQuery = {
+  view: "all",
   q: "",
   source: null,
   topic: null,
@@ -78,12 +79,28 @@ export const ready = (
   status: "ready",
   known: items,
   items,
+  still: [],
   counts: COUNTS,
   loadedAt: 0,
   filters,
   next,
   more: "idle",
 });
+
+export function heldList(initial: ListState) {
+  let list = initial;
+
+  return {
+    latest: {
+      get current() {
+        return list;
+      },
+    },
+    setList: (change: (now: ListState) => ListState) => {
+      list = change(list);
+    },
+  };
+}
 
 export function readyOf(list: Readonly<ListState>): Readonly<Ready> {
   if (list.status !== "ready") assert.fail(`the list is ${list.status}`);
@@ -93,3 +110,8 @@ export function readyOf(list: Readonly<ListState>): Readonly<Ready> {
 
 export const idsOf = (list: Readonly<ListState>): ReadonlyArray<number> =>
   readyOf(list).items.map(({ id }) => id);
+
+export const since = ({ known }: Readonly<ListState>, ...written: ReadonlyArray<number>) => ({
+  known,
+  written: (id: number) => written.includes(id),
+});

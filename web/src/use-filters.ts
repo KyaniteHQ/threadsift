@@ -75,11 +75,11 @@ export function useFilters() {
 
   const clear = useCallback(() => {
     forget();
-    change(() => NO_FILTERS);
+    change(({ view }) => ({ ...NO_FILTERS, view }));
   }, [change, forget]);
 
   const clearChosen = useCallback(() => {
-    change(({ q }) => ({ ...NO_FILTERS, q }));
+    change(({ view, q }) => ({ ...NO_FILTERS, view, q }));
   }, [change]);
 
   return { filters, searchText, choose, search, clear, clearChosen };

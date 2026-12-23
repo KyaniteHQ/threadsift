@@ -2,10 +2,10 @@ import { use, useEffect } from "react";
 
 import { NOTHING } from "../../src/core/contract/nothing.ts";
 import { settingPath } from "./address.ts";
+import { MESSAGES } from "./messages.ts";
 import { useNavigate } from "./navigate-context.ts";
 import { SettingContext } from "./setting-context.ts";
 import { SETTINGS_PAGE } from "./settings-text.ts";
-import { showToast } from "./Toast.tsx";
 
 export function useHiddenResult(text: string): void {
   const setting = use(SettingContext);
@@ -19,6 +19,10 @@ export function useHiddenResult(text: string): void {
       navigate(settingPath(hiddenId));
     };
 
-    return showToast({ text, timeoutMs: 0, action: { label: SETTINGS_PAGE.show, run: show } });
+    MESSAGES.show(hiddenId, { text, action: { label: SETTINGS_PAGE.show, run: show } });
+
+    return () => {
+      MESSAGES.close(hiddenId);
+    };
   }, [hiddenId, navigate, text]);
 }

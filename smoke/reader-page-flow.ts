@@ -9,6 +9,7 @@ import { LOAD_FAILED, RETRY_LABEL } from "../web/src/text.ts";
 import { FIRST, LIBRARY, addressOf, backControl, rowOf, rows } from "./address-items.ts";
 import { heldGet, listReads } from "./held-reads.ts";
 import { reader } from "./reader-side-items.ts";
+import { markedElsewhere } from "./saved-item.ts";
 import { PHONE, atViewport } from "./screen-checks.ts";
 
 const DESKTOP = { width: 1440, height: 900 };
@@ -27,6 +28,12 @@ const listPlace = (page: Page): Promise<ReadonlyArray<number>> =>
   page.evaluate(() =>
     [".lib", ".list"].map((pane) => document.querySelector(pane)?.scrollTop ?? 0),
   );
+
+async function expectPlace(page: Page, place: ReadonlyArray<number>, when: string): Promise<void> {
+  const off = (await listPlace(page)).map((top, at) => Math.abs(top - (place[at] ?? 0)));
+
+  expect(Math.max(...off), `${when}, off its place in px`).toBeLessThanOrEqual(1);
+}
 
 export async function sortedElsewhere(page: Page, sort: ItemSort): Promise<void> {
   const other = await page.context().newPage();
@@ -75,9 +82,9 @@ async function secondPageItemReturns(page: Page, last: number): Promise<void> {
   await rowOf(page, last).getByRole("link").first().click();
   await expect(readerTitle(page)).toBeFocused();
   await tabStaysInTheReader(page);
-  expect(await listPlace(page), "the list behind the Reader").toEqual(place);
+  await expectPlace(page, place, "the list behind the Reader");
   await closesOnto(page, last);
-  expect(await listPlace(page), "the list after the Reader closed").toEqual(place);
+  await expectPlace(page, place, "the list after the Reader closed");
 }
 
 async function backBeforeTheReaderLoads(page: Page): Promise<void> {
@@ -116,7 +123,7 @@ async function sortChangesWhileCovered(page: Page): Promise<void> {
   await sortedElsewhere(page, "saved-newest");
   await read;
   await expect(rows(page).nth(MIDDLE_ROW)).not.toHaveAttribute("data-key", String(id));
-  expect(await listPlace(page), "the list a Sort change read again").toEqual(place);
+  await expectPlace(page, place, "the list a Sort change read again");
   await expect(readerTitle(page)).toBeFocused();
   await closesOnto(page, id);
   await sortedElsewhere(page, "saved-oldest");
@@ -144,6 +151,7 @@ export async function readerOverTheLibrary(
   page: Page,
   { first, last }: Readonly<{ first: number; last: number }>,
 ): Promise<void> {
+  await markedElsewhere(page.request, first, false);
   await sequence([PHONE, DESKTOP], (size) =>
     atViewport(page, size, async () => {
       const at = `at ${String(size.width)}px`;

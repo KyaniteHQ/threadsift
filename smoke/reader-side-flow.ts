@@ -31,6 +31,7 @@ import {
   afterTwoFrames,
   contents,
   entry,
+  fontFile,
   heightOf,
   holdDetail,
   noteField,
@@ -112,11 +113,7 @@ async function savedNoteKeepsItsBox(page: Page, open: number): Promise<void> {
 
 const POST_TEXT_MODULE = /\/assets\/PostText-[^/]+\.js$/u;
 
-const FONT_FILES = /\.woff2$/u;
-
 const postTextModule = (url: URL) => POST_TEXT_MODULE.test(url.pathname);
-
-const fontFile = (url: URL) => FONT_FILES.test(url.pathname);
 
 async function contentsWaitsForTheText(page: Page, id: number): Promise<void> {
   const held = heldGet();

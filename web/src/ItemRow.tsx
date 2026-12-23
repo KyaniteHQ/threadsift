@@ -1,21 +1,24 @@
 import { memo, useCallback, useEffect, useId, useRef, useState } from "react";
 import type { RefObject, SyntheticEvent } from "react";
 
-import type { ItemSort } from "../../src/core/contract/item-contract.ts";
+import type { ItemSort, ReadingState } from "../../src/core/contract/item-contract.ts";
 import { itemPath } from "../../src/core/contract/item-path.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { shownUrl } from "../../src/core/contract/link-place.ts";
 import { ItemCover } from "./ItemCover.tsx";
-import { KeptStrip, ReadingBar } from "./ItemRowLines.tsx";
+import { ReadingBar } from "./ItemRowLines.tsx";
 import { Status, linkName, rowIds } from "./ItemRowParts.tsx";
 import type { RowIds } from "./ItemRowParts.tsx";
 import { revealInPane } from "./reveal.ts";
 import { useInternalLink } from "./routing.ts";
+import { RowStrip } from "./RowStrip.tsx";
 import { Tags } from "./Tags.tsx";
+import type { Mark } from "./use-marks.ts";
 
-function rowClasses(item: Readonly<Item>): string {
+function rowClasses(item: Readonly<Item>, state: ReadingState): string {
   return [
     "it",
+    ...(state === "read" ? ["it-read"] : []),
     ...(item.linkOnly ? ["it-link-only"] : []),
     ...(item.linkOnly && item.title === null ? ["it-bare"] : []),
     ...(item.status === "processing" ? ["it-proc"] : []),
@@ -153,6 +156,8 @@ function RowTitle({
 
 export const ItemRow = memo(function ItemRow({
   item,
+  state,
+  mark,
   sort,
   now,
   cardImages,
@@ -164,6 +169,8 @@ export const ItemRow = memo(function ItemRow({
   open,
 }: Readonly<{
   item: Item;
+  state: ReadingState;
+  mark: Mark;
   sort: ItemSort;
   now: number;
   cardImages: boolean;
@@ -182,11 +189,9 @@ export const ItemRow = memo(function ItemRow({
   useAttention(row, link, attention, attended);
 
   return (
-    <article ref={row} className={rowClasses(item)} data-key={item.id}>
+    <article ref={row} className={rowClasses(item, state)} data-key={item.id}>
       <ReadingBar item={item} />
-      <div className="it-strip">
-        <KeptStrip item={item} id={ids.meta} />
-      </div>
+      <RowStrip item={item} state={state} mark={mark} ids={ids} />
       <RowTitle item={item} ids={ids} link={link} isOpen={isOpen} open={open} />
       <Tags tags={item.tags} />
       {image === null ? (

@@ -4,9 +4,11 @@ import { filled } from "./filled.ts";
 import { isFiltered, isSearching } from "./filters.ts";
 import type { Filters } from "./filters.ts";
 import { matchedCount } from "./list-counts.ts";
+import { drawnRows } from "./list-state.ts";
+import type { Ready } from "./list-state.ts";
 import { plural } from "./plural.ts";
 
-export const ITEM_HEAD = {
+const ITEM_HEAD = {
   one: "1 item",
   many: "{total} items",
   matching: "{shown} of {total} items",
@@ -51,7 +53,7 @@ function matchLabel(
   return filled(matchTemplate(words, counts.total, text), values);
 }
 
-export function headLabel(
+function headLabel(
   words: HeadWords,
   counts: Readonly<{ total: number; shown: number | null }>,
   text: string,
@@ -61,6 +63,18 @@ export function headLabel(
   if (shown !== null) return matchLabel(words, { total, shown }, text);
 
   return filled(total === 1 ? words.one : words.many, { total: groupedNumber(total) });
+}
+
+export function itemsHeadText(list: Readonly<Ready>): string {
+  if (list.counts.total === 0) return "";
+
+  const { filters } = list;
+
+  const shown = list.next === null ? drawnRows(list).length : matchedCount(list.counts, filters);
+  const text = isSearching(filters) ? filters.q.trim() : "";
+  const partial = filters.view !== "all" || isFiltered(filters);
+
+  return headLabel(ITEM_HEAD, { ...list.counts, shown: partial ? shown : null }, text);
 }
 
 function kindTotals({

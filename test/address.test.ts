@@ -27,7 +27,11 @@ const ROWS: ReadonlyArray<readonly [arrives: string, becomes: string]> = [
   ["//", "/"],
   ["/?q=&source=reddit&x=1", "/?source=reddit"],
   ["/?source=myspace", "/"],
-  ["/?view=all&topic=a", "/?topic=a"],
+  ["/?topic=a&view=all", "/?view=all&topic=a"],
+  ["/?view=started&saved=12", "/?view=started&saved=12"],
+  ["/?view=to-read&topic=a", "/?topic=a"],
+  ["/?view=read", "/"],
+  ["/highlights?view=all&q=red", "/highlights?q=red"],
   ["/?tag=b&topic=a&source=x&q=red", "/?q=red&source=x&topic=a&tag=b"],
   ["/?q=" + LONG, "/?q=" + LONG.slice(0, SEARCH_MAX)],
   ["/?q=red#top", "/?q=red"],
@@ -86,6 +90,7 @@ describe("every address has one canonical form, which the Instance serves", () =
 describe("the filters come from the address", () => {
   it("reads each filter the page keeps and nothing else", () => {
     assert.deepEqual(filtersAt("/highlights?q=red&source=x&topic=a&view=all"), {
+      view: null,
       q: "red",
       source: "x",
       topic: "a",

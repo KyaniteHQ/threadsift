@@ -1,22 +1,16 @@
 import { useCallback } from "react";
-import type { RefObject } from "react";
 import { flushSync } from "react-dom";
 
 import { itemIdOf } from "../../src/core/contract/item-path.ts";
-import type { Item } from "../../src/core/contract/item-wire.ts";
 import { pathOf } from "./address.ts";
 import { removeItem } from "./api.ts";
-import { useLoadedDatabase, useVisitor } from "./database-context.ts";
-import { useItemPolling } from "./item-polling.ts";
+import { useLoadedDatabase } from "./database-context.ts";
 import type { Reads } from "./list-reads.ts";
-import { processingIds, staleAfter, withRead, withoutItem } from "./list-state.ts";
-import type { ListState, SetList } from "./list-state.ts";
+import { standingStill, withoutItem } from "./list-state.ts";
+import type { SetList } from "./list-state.ts";
 import { useRoute } from "./navigate-context.ts";
-
-export interface Upkeep {
-  readonly reads: Reads;
-  readonly latest: RefObject<ListState>;
-}
+import { useMark } from "./use-marks.ts";
+import type { Mark } from "./use-marks.ts";
 
 export function useRemove(setList: SetList, reads: Reads) {
   const database = useLoadedDatabase();
@@ -52,25 +46,14 @@ export function useForget(setList: SetList, reads: Reads) {
   );
 }
 
-export function usePolling(
-  list: Readonly<ListState>,
-  setList: SetList,
-  upkeep: Readonly<Upkeep>,
-  onGone: (id: number) => void,
-): void {
-  const { reads, latest } = upkeep;
+export function useRowMark(setList: SetList): Mark {
+  const mark = useMark();
 
-  const onRead = useCallback(
-    (read: Readonly<Item>) => {
-      const stale = staleAfter(latest.current, read);
-
-      if (stale !== null) reads.refresh(stale);
-
-      setList((current) => withRead(current, read));
+  return useCallback(
+    (item, read) => {
+      setList((current) => standingStill(current, item.id));
+      mark(item, read);
     },
-    [latest, reads, setList],
+    [mark, setList],
   );
-
-  const visitor = useVisitor();
-  useItemPolling(visitor ? "" : processingIds(list), onRead, onGone, reads.ticket);
 }

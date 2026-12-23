@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import type { RefObject } from "react";
 
 import type { Attention } from "./ItemRow.tsx";
+import { drawnRows } from "./list-state.ts";
 import type { ListState } from "./list-state.ts";
 import type { Reading } from "./reading-order.ts";
 
@@ -35,7 +36,7 @@ export function useReturnFocus({
     const deleted = heirRef.current;
     heirRef.current = null;
 
-    const rows = list.status === "ready" ? list.items : [];
+    const rows = list.status === "ready" ? drawnRows(list) : [];
     const row = [deleted?.id, left.id, left.start]
       .map((id) => rows.find((item) => item.id === id))
       .find((item) => item !== undefined);

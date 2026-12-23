@@ -17,6 +17,7 @@ import type { Heir } from "./use-return-focus.ts";
 export interface ReaderControls {
   readonly reloadList: Writes["reloadList"];
   readonly reloadSearch: Writes["reloadSearch"];
+  readonly confirm: Writes["confirm"];
   readonly listed: boolean | null;
   readonly progress: Writes["progress"];
   readonly remove: (item: Item) => Promise<void>;
@@ -37,7 +38,7 @@ export interface ReaderState {
 }
 
 function useControls(
-  { reloadList, reloadSearch, forget, progress }: Writes,
+  { reloadList, reloadSearch, confirm, forget, progress }: Writes,
   { close, step, previous, next }: Readonly<ReturnType<typeof useNavigation>>,
   { listed, remove }: Readonly<Pick<ReaderControls, "listed" | "remove">>,
 ): ReaderControls {
@@ -49,6 +50,7 @@ function useControls(
     () => ({
       reloadList,
       reloadSearch,
+      confirm,
       listed,
       progress,
       remove,
@@ -61,6 +63,7 @@ function useControls(
     [
       announce,
       close,
+      confirm,
       forget,
       hasNext,
       hasPrevious,

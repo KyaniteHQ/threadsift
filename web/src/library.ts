@@ -1,25 +1,27 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useState } from "react";
 
 import type { ItemSort } from "../../src/core/contract/item-contract.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { regenerateDigest, saveLink } from "./api.ts";
 import type { SaveTarget, SaveResult } from "./api.ts";
+import type { Copies } from "./copies.ts";
 import { useLoadedDatabase } from "./database-context.ts";
-import { isSearching, queryOf } from "./filters.ts";
-import type { ListQuery } from "./filters.ts";
-import { useForget, usePolling, useRemove } from "./library-upkeep.ts";
+import { isSearching } from "./filters.ts";
+import { useLibraryCopies } from "./library-copies.ts";
+import { useLibraryQuery } from "./library-query.ts";
+import { useForget, useRemove, useRowMark } from "./library-upkeep.ts";
 import { useReads } from "./list-reads.ts";
 import type { Reads } from "./list-reads.ts";
 import { withKnown } from "./list-state.ts";
 import type { ListState, SetList } from "./list-state.ts";
-import { useFilters } from "./use-filters.ts";
+import type { ProgressSender } from "./progress-sender.ts";
 import { useLatest } from "./use-latest.ts";
-import { useProgressSender } from "./use-progress-sender.ts";
 
 export interface Writes {
   readonly reloadList: () => void;
   readonly reloadSearch: () => void;
-  readonly progress: ReturnType<typeof useProgressSender>;
+  readonly confirm: Copies["confirm"];
+  readonly progress: ProgressSender;
   readonly forget: (id: number) => void;
   readonly remove: (id: number, whenGone: () => void) => Promise<void>;
 }
@@ -47,18 +49,16 @@ function useSave(reads: Reads, setList: SetList) {
   );
 }
 
-export function useLibrary(sort: ItemSort) {
+export function useLibrary(sort: ItemSort, covered: boolean) {
   const [list, setList] = useState<ListState>({ status: "loading", known: [] });
-  const { filters: chosen, ...changes } = useFilters();
-  const filters = useMemo<ListQuery>(() => ({ ...chosen, sort }), [chosen, sort]);
+  const asked = useLibraryQuery(sort);
+  const { filters } = asked;
   const latest = useLatest(list);
-  const reads = useReads(setList, filters, latest);
-  const upkeep = { reads, latest };
+  const reads = useReads(setList, filters, latest, covered);
   const save = useSave(reads, setList);
-  const progress = useProgressSender(setList, reads.reload);
   const remove = useRemove(setList, reads);
   const forget = useForget(setList, reads);
-  usePolling(list, setList, upkeep, forget);
+  const { progress, confirm } = useLibraryCopies({ list, setList, latest }, reads, forget);
 
   const searching = useLatest(isSearching(filters));
   const reloadSearch = useCallback(() => {
@@ -75,8 +75,9 @@ export function useLibrary(sort: ItemSort) {
   }, []);
 
   return {
+    ...asked,
     list,
-    filters,
+    mark: useRowMark(setList),
     save,
     progress,
     remove,
@@ -85,8 +86,7 @@ export function useLibrary(sort: ItemSort) {
     know,
     reloadList: reads.reload,
     reloadSearch,
+    confirm,
     more: reads.more,
-    ...changes,
-    query: queryOf(filters),
   };
 }

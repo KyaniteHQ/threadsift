@@ -4,7 +4,7 @@ import type { Filters } from "./filters.ts";
 import { Ghosts } from "./Ghosts.tsx";
 import { HighlightGroups } from "./HighlightGroups.tsx";
 import { HIGHLIGHTS_PAGE } from "./highlights-page-text.ts";
-import { Notice } from "./ListBody.tsx";
+import { Notice } from "./ListParts.tsx";
 import { LoadMore } from "./LoadMore.tsx";
 import { CLEAR_ALL, DEMO_TEXT } from "./text.ts";
 import { canLoadMore } from "./use-highlights-page.ts";

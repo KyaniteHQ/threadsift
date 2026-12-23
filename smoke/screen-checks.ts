@@ -10,7 +10,7 @@ import { PAGE } from "../web/src/pages.ts";
 import { DELETE_LABEL, MORE_LABEL } from "../web/src/reader-text.ts";
 import { EXCEPTION_TEXT } from "../web/src/setting-exceptions.ts";
 import { SETTING_TITLES, SETTINGS_PAGE } from "../web/src/settings-text.ts";
-import { MENU_LABEL, PAGES_NAV_LABEL } from "../web/src/text.ts";
+import { MENU_LABEL, MESSAGES_LABEL, PAGES_NAV_LABEL } from "../web/src/text.ts";
 
 export const PHONE = { width: 390, height: 844 };
 
@@ -92,9 +92,25 @@ export async function atPhoneWidth(page: Page, steps: () => Promise<void>): Prom
 
 const MENU_NAME = new RegExp(`^${MENU_LABEL}\\b`, "u");
 
+export const messages = (page: Page) =>
+  page.getByRole("region", { name: MESSAGES_LABEL, exact: true }).locator(":scope > div");
+
 const masthead = (page: Page) => page.getByRole("banner");
 
 export const menuButton = (page: Page) => masthead(page).getByRole("button", { name: MENU_NAME });
+
+export async function asDemoVisitor(page: Page): Promise<() => Promise<void>> {
+  const session = "**/api/session";
+
+  await page.route(session, async (route) => {
+    const response = await route.fetch();
+    const read: unknown = await response.json();
+
+    await route.fulfill({ response, json: Object.assign({}, read, { state: "demo" }) });
+  });
+
+  return () => page.unroute(session);
+}
 
 export async function openOwnerMenu(page: Page): Promise<void> {
   await menuButton(page).click();
