@@ -9,7 +9,6 @@ import { RowMeta, RowText, RowTopic } from "./ItemRowLines.tsx";
 import { Status, rowIds } from "./ItemRowParts.tsx";
 import { RowTitle } from "./ItemRowTitle.tsx";
 import { ReadDot } from "./ReadDot.tsx";
-import { topicHue } from "./tag-hue.ts";
 import { useAttention } from "./use-attention.ts";
 import type { Attention } from "./use-attention.ts";
 import type { Mark } from "./use-marks.ts";
@@ -50,7 +49,7 @@ export const ItemRow = memo(function ItemRow({
       ref={row}
       className={state === "read" ? "it it-read" : "it"}
       data-key={item.id}
-      data-topic={topicHue(item.digestTopicKey)}
+      data-topic={item.digestTopicColor ?? "none"}
     >
       <OwnerOnly>
         <ReadDot item={item} state={state} mark={mark} ids={ids} />

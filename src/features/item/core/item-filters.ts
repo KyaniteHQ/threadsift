@@ -3,7 +3,7 @@ import type { SQL } from "drizzle-orm";
 import type { BatchItem, BatchResponse } from "drizzle-orm/batch";
 
 import { catalogKey } from "../../../core/contract/catalog-key.ts";
-import type { CountedName, FilterCounts } from "../../../core/contract/filter-counts-contract.ts";
+import type { FilterCounts } from "../../../core/contract/filter-counts-contract.ts";
 import {
   DEFAULT_VIEW,
   READING_STATES,
@@ -18,7 +18,14 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { namedItem, namingOf } from "../../../core/kernel/link-naming.ts";
 import type { Naming } from "../../../core/kernel/link-naming.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
-import { IS_READ, itemTags, items, tags, topics } from "../../../core/kernel/schema.ts";
+import {
+  TOPIC_COLOR,
+  IS_READ,
+  itemTags,
+  items,
+  tags,
+  topics,
+} from "../../../core/kernel/schema.ts";
 import { matching, pendingRead } from "./search.ts";
 
 export interface ItemFilters {
@@ -150,15 +157,18 @@ function tagCounts(db: Database, filters: Readonly<ItemScope>, unit: Unit) {
     .groupBy(itemTags.tagId);
 }
 
-function catalogRows(db: Database, facet: "topic" | "tag") {
-  const table = facet === "topic" ? topics : tags;
-
-  const uses = facet === "topic" ? TOPIC_USES : TAG_USES;
-
+function topicRows(db: Database) {
   return db
-    .select({ id: table.id, key: table.key, name: table.name })
-    .from(table)
-    .orderBy(desc(uses), asc(table.id));
+    .select({ id: topics.id, key: topics.key, name: topics.name, color: TOPIC_COLOR })
+    .from(topics)
+    .orderBy(desc(TOPIC_USES), asc(topics.id));
+}
+
+function tagRows(db: Database) {
+  return db
+    .select({ id: tags.id, key: tags.key, name: tags.name })
+    .from(tags)
+    .orderBy(desc(TAG_USES), asc(tags.id));
 }
 
 function totals(db: Database) {
@@ -173,9 +183,9 @@ function totals(db: Database) {
 export function facetQueries(db: Database, filters: Readonly<ItemScope>, unit: Unit) {
   return [
     sourceCounts(db, filters, unit),
-    catalogRows(db, "topic"),
+    topicRows(db),
     topicCounts(db, filters, unit),
-    catalogRows(db, "tag"),
+    tagRows(db),
     tagCounts(db, filters, unit),
   ] as const;
 }
@@ -201,28 +211,29 @@ interface IdCount {
   readonly count: number;
 }
 
-interface IdName {
+interface TagRow {
   readonly id: number;
   readonly key: string;
   readonly name: string;
 }
 
+interface TopicRow extends TagRow {
+  readonly color: number;
+}
+
 type CountResults = readonly [
   ReadonlyArray<Totals>,
   ReadonlyArray<KeyCount<Source>>,
-  ReadonlyArray<IdName>,
+  ReadonlyArray<TopicRow>,
   ReadonlyArray<IdCount>,
-  ReadonlyArray<IdName>,
+  ReadonlyArray<TagRow>,
   ReadonlyArray<IdCount>,
 ];
 
-function named(
-  rows: ReadonlyArray<IdName>,
-  counted: ReadonlyArray<IdCount>,
-): ReadonlyArray<CountedName> {
-  const byId = new Map(counted.map((row) => [row.id, row.count]));
+function countsById(rows: ReadonlyArray<IdCount>): (id: number) => number {
+  const byId = new Map(rows.map((row) => [row.id, row.count]));
 
-  return rows.map(({ id, key, name }) => ({ key, name, count: byId.get(id) ?? 0 }));
+  return (id) => byId.get(id) ?? 0;
 }
 
 function tally<Key extends string>(
@@ -236,17 +247,25 @@ function tally<Key extends string>(
 
 type FacetResults = readonly [
   ReadonlyArray<KeyCount<Source>>,
-  ReadonlyArray<IdName>,
+  ReadonlyArray<TopicRow>,
   ReadonlyArray<IdCount>,
-  ReadonlyArray<IdName>,
+  ReadonlyArray<TagRow>,
   ReadonlyArray<IdCount>,
 ];
 
 export function facetCounts([sources, topicList, topicCounted, tagList, tagCounted]: FacetResults) {
+  const topicCount = countsById(topicCounted);
+  const tagCount = countsById(tagCounted);
+
   return {
     sources: tally(SOURCES, sources),
-    topics: named(topicList, topicCounted),
-    tags: named(tagList, tagCounted),
+    topics: topicList.map(({ id, key, name, color }) => ({
+      key,
+      name,
+      color,
+      count: topicCount(id),
+    })),
+    tags: tagList.map(({ id, key, name }) => ({ key, name, count: tagCount(id) })),
   };
 }
 

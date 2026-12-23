@@ -5,7 +5,6 @@ import { coverTextOf } from "../../src/core/contract/cover-text.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { shownUrl } from "../../src/core/contract/link-place.ts";
 import { ItemArt } from "./ItemArt.tsx";
-import { topicHue } from "./tag-hue.ts";
 
 const ROW = ".it[data-key]";
 
@@ -60,7 +59,7 @@ export function WallPeek({
   const item = items.find(({ id }) => id === attended) ?? resting;
 
   return item === null ? null : (
-    <div className="peek" data-topic={topicHue(item.digestTopicKey)} aria-hidden="true">
+    <div className="peek" data-topic={item.digestTopicColor ?? "none"} aria-hidden="true">
       {cardImages ? (
         <ItemArt key={item.id} image={item.image} cover={coverTextOf(item)} eager />
       ) : null}

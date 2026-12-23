@@ -127,6 +127,7 @@ const drawn = ({ id, title, normalizedUrl, image, cover, ...item }: ShelfItem) =
   summary: item.summary,
   digestTopic: item.digestTopic,
   digestTopicKey: item.digestTopicKey,
+  digestTopicColor: item.digestTopicColor,
   image,
   cover,
 });
@@ -175,7 +176,8 @@ for (const target of TARGETS) {
 
         assert.ok(listed);
 
-        const { normalizedUrl, summary, digestTopic, digestTopicKey, image } = listed;
+        const { normalizedUrl, summary, digestTopic, digestTopicKey, digestTopicColor, image } =
+          listed;
         const cover = coverTextOf(listed);
 
         return {
@@ -185,6 +187,7 @@ for (const target of TARGETS) {
           summary,
           digestTopic,
           digestTopicKey,
+          digestTopicColor,
           image,
           cover,
         };

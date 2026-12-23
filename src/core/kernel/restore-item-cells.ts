@@ -1,11 +1,8 @@
 import { z } from "zod";
 
 import { codePointCount } from "../contract/code-points.ts";
-import {
-  ArticleWordsSchema,
-  DigestFailureSchema,
-  ReadingProgressSchema,
-} from "../contract/item-wire.ts";
+import { DigestFailureSchema } from "../contract/digest-failure.ts";
+import { ArticleWordsSchema, ReadingProgressSchema } from "../contract/item-wire.ts";
 import {
   OPEN_WORK_FIELD,
   OpenOperationsSchema,

@@ -1,12 +1,11 @@
 import { useCallback, useId, useMemo } from "react";
 
-import type { CountedName } from "../../src/core/contract/filter-counts-contract.ts";
+import type { CountedTopic } from "../../src/core/contract/filter-counts-contract.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { shortRows, visibleRows } from "./FilterGroups.tsx";
 import type { Filtering } from "./Filters.tsx";
 import { Icon } from "./Icon.tsx";
 import { MoreTopics } from "./MoreTopics.tsx";
-import { tagHue } from "./tag-hue.ts";
 import { FILTER_GROUPS } from "./text.ts";
 import { TopicPageLink } from "./TopicLink.tsx";
 import { useToggle } from "./use-toggle.ts";
@@ -24,12 +23,12 @@ function topicPictures(items: Pictures): ReadonlyMap<string, string> {
 }
 
 function TopicCover({
-  topic: { key, name, count },
+  topic: { key, name, color, count },
   picture,
   chosen,
   choose,
 }: Readonly<{
-  topic: CountedName;
+  topic: CountedTopic;
   picture: string | null;
   chosen: boolean;
   choose: Filtering["choose"];
@@ -42,7 +41,7 @@ function TopicCover({
     <button
       type="button"
       className="tc"
-      data-topic={tagHue(key)}
+      data-topic={color}
       aria-pressed={chosen}
       disabled={count === 0 && !chosen}
       onClick={press}

@@ -13,6 +13,7 @@ import { PAGE_SIZE, pageTail } from "../../../core/contract/paging.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { itemTitle } from "../../../core/kernel/item-title.ts";
 import {
+  TOPIC_COLOR,
   digests,
   highlights,
   items,
@@ -127,6 +128,7 @@ function pageQuery(
       title: itemTitle(),
       savedAt: items.savedAt,
       topicKey: topics.key,
+      topicColor: TOPIC_COLOR,
       ...IMAGE_VIEW_COLUMNS,
     })
     .from(page)
@@ -144,6 +146,7 @@ function entryOf(row: Readonly<Row>): Entry {
     source: row.source,
     title: row.title,
     topicKey: row.topicKey,
+    topicColor: row.topicColor,
     image: itemImageOf(row),
     savedAt: row.savedAt,
   };

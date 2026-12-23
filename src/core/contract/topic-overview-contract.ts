@@ -6,6 +6,7 @@ import { DigestIdSchema } from "./digest-schema.ts";
 import { splitLines } from "./format.ts";
 import { SOURCES } from "./item-contract.ts";
 import { ItemImageSchema } from "./item-image.ts";
+import { TopicColorSchema } from "./topic-color.ts";
 
 export const TopicKeyParamSchema = z.object({ key: z.string().min(1).max(CATALOG_KEY_MAX) });
 
@@ -141,7 +142,12 @@ const KnownDisagreementSchema = z
 export const TopicPageSchema = z
   .object({
     topic: z
-      .object({ key: z.string(), name: z.string(), itemCount: z.number().int().min(0) })
+      .object({
+        key: z.string(),
+        name: z.string(),
+        color: TopicColorSchema,
+        itemCount: z.number().int().min(0),
+      })
       .readonly(),
     overview: OverviewSchema,
     disagreements: z.array(KnownDisagreementSchema).readonly(),

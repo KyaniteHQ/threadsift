@@ -1,16 +1,16 @@
 import { z } from "zod";
 
 import { CommentCountSchema } from "./comment-view.ts";
-import { DigestFailureSchema } from "./digest-failure.ts";
+import { DIGEST_FIELDS } from "./digest-fields.ts";
 import { FETCH_RESULTS } from "./fetch-results.ts";
-import { DIGEST_OUTCOMES, KINDS, SOURCES } from "./item-contract.ts";
+import { KINDS, SOURCES } from "./item-contract.ts";
 import { ItemImageSchema } from "./item-image.ts";
 import { WAIT_REASONS } from "./job-contract.ts";
 import { ReadingProgressSchema } from "./reading-progress.ts";
 import { withShownStatus } from "./shown-status.ts";
 import { X_READ_NOTES } from "./x-read-note.ts";
 
-export { DigestFailureSchema, ReadingProgressSchema };
+export { ReadingProgressSchema };
 
 export const HttpUrlSchema = z.url({ protocol: /^https?$/u });
 
@@ -47,16 +47,7 @@ export const ItemBaseSchema = z.object({
     .describe(
       "The title the library shows for the Item: `digestTitle`, or `title` when the Item has no Digest title. Null when it has neither.",
     ),
-  digestTitle: z.string().nullable(),
-  digestTopic: z.string().nullable(),
-  digestTopicKey: z
-    .string()
-    .nullable()
-    .describe(
-      "The key the Instance stores the Item's Topic under, which is the address of its Topic page, or null when the Item has no Topic.",
-    ),
-  digestOutcome: z.enum(DIGEST_OUTCOMES),
-  digestFailure: DigestFailureSchema.nullable(),
+  ...DIGEST_FIELDS,
   author: z.string().nullable(),
   community: z.string().nullable(),
   fetchedAt: z.number().int().nullable(),

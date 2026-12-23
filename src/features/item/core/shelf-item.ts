@@ -23,6 +23,7 @@ const SHELF_COLUMNS = {
   summary: sql<string | null>`${digests.summary}`,
   digestTopic: DIGEST_VIEW_COLUMNS.digestTopic,
   digestTopicKey: DIGEST_VIEW_COLUMNS.digestTopicKey,
+  digestTopicColor: DIGEST_VIEW_COLUMNS.digestTopicColor,
   ...COVER_COLUMNS,
   ...IMAGE_VIEW_COLUMNS,
   ...READING_COLUMNS,

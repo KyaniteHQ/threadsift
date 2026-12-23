@@ -12,16 +12,15 @@ import type { Ready } from "./list-state.ts";
 import { SHELF_TEXT } from "./shelf-text.ts";
 import type { ShownShelf } from "./shelf.ts";
 import { ShelfTitle } from "./ShelfTitle.tsx";
-import { topicHue } from "./tag-hue.ts";
 
 type Placed = Readonly<{ list: Ready; item: ShelfItem }>;
 type Pictured = Placed & Readonly<{ cardImages: boolean }>;
 
 function ContinueReading({ list, item, cardImages }: Pictured) {
-  const { title, summary, digestTopicKey, image, cover } = shelfFace(list, item);
+  const { title, summary, digestTopicColor, image, cover } = shelfFace(list, item);
 
   return (
-    <article className="shelf-lead" data-topic={topicHue(digestTopicKey)}>
+    <article className="shelf-lead" data-topic={digestTopicColor ?? "none"}>
       {cardImages ? <ItemArt key={item.id} image={image} cover={cover} eager /> : null}
       <div className="shelf-text">
         <h2 className="shelf-title">
@@ -62,10 +61,10 @@ function Place({
 }
 
 function NewItem({ list, item }: Placed) {
-  const { title, digestTopicKey } = shelfFace(list, item);
+  const { title, digestTopicColor } = shelfFace(list, item);
 
   return (
-    <li data-topic={topicHue(digestTopicKey)}>
+    <li data-topic={digestTopicColor ?? "none"}>
       <ShelfTitle item={item} title={title} />
     </li>
   );
@@ -90,13 +89,13 @@ function OlderItem({
   alone,
   another,
 }: Pictured & Readonly<{ alone: boolean; another: ShownShelf["another"] }>) {
-  const { title, digestTopicKey, image, cover } = shelfFace(list, item);
+  const { title, digestTopicColor, image, cover } = shelfFace(list, item);
 
   return (
     <Place className="shelf-older" heading={SHELF_TEXT.older}>
       <div className="shelf-older-item" aria-live="polite">
         {alone ? null : (
-          <div className="shelf-older-row" data-topic={topicHue(digestTopicKey)}>
+          <div className="shelf-older-row" data-topic={digestTopicColor ?? "none"}>
             {cardImages ? <ItemArt key={item.id} image={image} cover={cover} eager /> : null}
             <h3>
               <ShelfTitle item={item} title={title} />

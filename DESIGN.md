@@ -214,7 +214,7 @@ The paste card floats under the paste field at every width, so no row moves when
 
 ## Shapes
 
-Corners follow size: `r1` for small parts, `r4` for marks (Tag marks), `r2` for controls and `r3` for large containers. The Style sets all four. Edges are hairlines of the Style's weight (`--hw`), and dashed hairlines mark placeholders and items still being processed.
+Corners follow size: `r1` for small parts, `r2` for controls and `r3` for large containers. The Style sets all three. Edges are hairlines of the Style's weight (`--hw`), and dashed hairlines mark placeholders and items still being processed.
 
 ## Components
 
@@ -312,7 +312,7 @@ The Topic page, the Index, the Log, the Highlights page, the Proposals page, Set
 
 Only a saved Item is a card, so the Items of a Topic page and the groups of the Highlights page are cards in Desk and Reading room, and plain rows or columns in the other Styles. Lists and filters have no boxes, no lines between entries and no counts. A whole row leads to its page, and its name is underlined on hover.
 
-The head of a Topic page takes the colour of the Topic in Marker and Reading room, the band in Field and the wall in Gallery. The Index gives each Topic that colour too: a pen stroke behind the name in Marker, and the row itself in Reading room.
+The head of a Topic page takes the colour of the Topic in Marker and Reading room, the band in Field and the wall in Gallery. The Index gives each Topic that colour too: a pen stroke behind the name in Marker, and the row itself in Reading room. There are eight Topic colours, given to the Topics in the order they were made, so two Topics can share one from the ninth on.
 
 On the Highlights page the Highlights and the Note of one Item that follow each other stand in one group, and the Item is named once under them. A group takes the colour of its Item's Topic, in the stroke of Marker and the card of Reading room, and an Item without a Topic stays neutral.
 

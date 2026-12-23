@@ -12,7 +12,7 @@ import { useTopicPage } from "./use-topic-page.ts";
 
 type Read = Readonly<ReturnType<typeof useTopicPage>>;
 
-function Topic({ page, topicKey }: Readonly<{ page: Read; topicKey: string }>) {
+function Topic({ page }: Readonly<{ page: Read }>) {
   const { state, retry, loadMore, writeOverview, writeRefused } = page;
 
   if (state.status === "missing") return <MissingPage />;
@@ -26,7 +26,7 @@ function Topic({ page, topicKey }: Readonly<{ page: Read; topicKey: string }>) {
       <PageHead
         title={ready?.topic.name ?? ""}
         ready={ready !== null}
-        topicKey={ready?.topic.key ?? topicKey}
+        topic={ready?.topic.color ?? "none"}
       >
         {ready === null ? (
           <Ghosts label={TOPIC_PAGE.loading} />
@@ -57,7 +57,7 @@ export function TopicPage({ topicKey, route }: Readonly<{ topicKey: string; rout
   return (
     <>
       <title>{titleOf("topic", state.status === "ready" ? state.topic.name : "")}</title>
-      <Topic page={page} topicKey={topicKey} />
+      <Topic page={page} />
     </>
   );
 }

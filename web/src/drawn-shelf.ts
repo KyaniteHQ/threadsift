@@ -27,7 +27,7 @@ export function drawnShelf(list: Ready, shelf: Shelf | null): Shelf | null {
 }
 
 type ShelfFace = Readonly<
-  Pick<ShelfItem, "summary" | "digestTopicKey" | "image" | "cover"> & { title: string }
+  Pick<ShelfItem, "summary" | "digestTopicColor" | "image" | "cover"> & { title: string }
 >;
 
 export function shelfFace(list: Ready, item: ShelfItem): ShelfFace {
@@ -36,7 +36,7 @@ export function shelfFace(list: Ready, item: ShelfItem): ShelfFace {
     copy !== undefined && copy.revision > item.revision
       ? { ...copy, title: copy.shownTitle, cover: coverTextOf(copy) }
       : item;
-  const { title, normalizedUrl, summary, digestTopicKey, image, cover } = newest;
+  const { title, normalizedUrl, summary, digestTopicColor, image, cover } = newest;
 
-  return { title: title ?? shownUrl(normalizedUrl), summary, digestTopicKey, image, cover };
+  return { title: title ?? shownUrl(normalizedUrl), summary, digestTopicColor, image, cover };
 }

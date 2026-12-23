@@ -59,31 +59,42 @@ function SourceFacet({
   return <ChoiceGroup facet="source" choices={choices} chosen={filters.source} pick={pick} />;
 }
 
-function NamedFacet({
-  facet,
-  control: Control,
+function TopicFacet({
+  topics,
   counts,
   filters,
   searching,
   choose,
-}: Readonly<
-  Pick<Filtering, "counts" | "filters" | "searching" | "choose"> & {
-    facet: "topic" | "tag";
-    control: typeof NamedSelect;
-  }
->) {
+}: Readonly<Filtering & { topics: Exclude<TopicControl, "none"> }>) {
   const pick = useCallback(
     (value: string | null) => {
-      choose({ facet, value });
+      choose({ facet: "topic", value });
     },
-    [choose, facet],
+    [choose],
+  );
+  const named = { rows: counts.topics, chosen: filters.topic, searching, pick };
+
+  return (
+    <>
+      {topics === "select" ? <NamedSelect facet="topic" {...named} /> : <TopicGroup {...named} />}
+      {filters.topic === null ? null : <TopicPageLink topicKey={filters.topic} />}
+    </>
+  );
+}
+
+function TagFacet({ counts, filters, searching, choose }: Filtering) {
+  const pick = useCallback(
+    (value: string | null) => {
+      choose({ facet: "tag", value });
+    },
+    [choose],
   );
 
   return (
-    <Control
-      facet={facet}
-      rows={facet === "topic" ? counts.topics : counts.tags}
-      chosen={filters[facet]}
+    <NamedSelect
+      facet="tag"
+      rows={counts.tags}
+      chosen={filters.tag}
       searching={searching}
       pick={pick}
     />
@@ -103,22 +114,11 @@ export function FilterPanel({
   id,
   filtering,
 }: Readonly<{ topics: TopicControl; id?: string; filtering: Filtering }>) {
-  const { filters } = filtering;
-
   return (
     <div id={id} className="fl">
       <SourceFacet {...filtering} />
-      {topics === "none" ? null : (
-        <>
-          <NamedFacet
-            facet="topic"
-            control={topics === "select" ? NamedSelect : TopicGroup}
-            {...filtering}
-          />
-          {filters.topic === null ? null : <TopicPageLink topicKey={filters.topic} />}
-        </>
-      )}
-      <NamedFacet facet="tag" control={NamedSelect} {...filtering} />
+      {topics === "none" ? null : <TopicFacet topics={topics} {...filtering} />}
+      <TagFacet {...filtering} />
       <ClearFilters filtering={filtering} />
     </div>
   );

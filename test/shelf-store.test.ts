@@ -19,6 +19,7 @@ const itemOf = (id: number): ShelfItem => ({
   summary: null,
   digestTopic: null,
   digestTopicKey: null,
+  digestTopicColor: null,
   image: null,
   cover: { kind: "quote", text: `Item ${String(id)}` },
   savedAt: DAY - 1,
@@ -265,8 +266,8 @@ it("draws an Item from the shelf's answer until the list holds a newer copy of i
   const shelved = itemOf(1);
   const copy = { ...listedItem(1, DAY), shownTitle: null, summary: "Two lines." };
   const image = { url: "/api/files/a.png", alt: "" };
-  const { title, summary, digestTopicKey, cover } = shelved;
-  const answered = { title, summary, digestTopicKey, cover, image };
+  const { title, summary, digestTopicColor, cover } = shelved;
+  const answered = { title, summary, digestTopicColor, cover, image };
   const faceBeside = (...listed: ReadonlyArray<typeof copy>) =>
     shelfFace(ready(listed, null), { ...shelved, image });
 
@@ -275,7 +276,7 @@ it("draws an Item from the shelf's answer until the list holds a newer copy of i
   assert.deepEqual(faceBeside({ ...copy, revision: 2 }), {
     title: "example.com/1",
     summary: "Two lines.",
-    digestTopicKey: null,
+    digestTopicColor: null,
     image: null,
     cover: { kind: "place", text: "example.com" },
   });
