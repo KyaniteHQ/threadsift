@@ -160,7 +160,7 @@ Each Style brings its own faces, sizes, weights and line heights. The names and 
 
 ### Hierarchy
 - **Wordmark** (`--t-brand`): "Threadsift" in the Style's own face, size and weight.
-- **Display** (`--t-display`): the Reader title. It never goes under `--rd-title-min` times Headline, so it stays the largest heading in the Reader in every Style. The title of the Item to continue on the Shelf (`--t-lead`) is as large.
+- **Display** (`--t-display`): the Reader title, the largest heading in the Reader in every Style. The title of the Item to continue on the Shelf (`--t-lead`) is as large.
 - **Page heading** (`--t-page`, and `--t-topic-title` on a Topic page): the one heading at the top of a page, in the display face. The names on the Index take `--t-index`.
 - **Title** (`--t-title`): Item titles in rows, at `--lh-title`.
 - **Body** (`--t-read`): post and comment text in the reading column, up to the measure that the Text width setting gives. At Medium the measure holds about 74 characters, at Narrow 62 and at Wide 86.

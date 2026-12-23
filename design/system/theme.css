@@ -11,10 +11,8 @@
   --color-acc: var(--acc);
   --color-acc-hover: var(--acc-hover);
   --color-acc-ink: var(--acc-ink);
-  --color-acc-soft: var(--acc-soft);
   --color-on-acc: var(--on-acc);
   --color-press: var(--press);
-  --color-press-soft: var(--press-soft);
   --color-ok: var(--ok);
   --color-warn: var(--warn);
   --color-scrim: var(--scrim);
@@ -23,12 +21,10 @@
   --color-notice: var(--notice);
   --color-notice-bg: var(--notice-bg);
   --color-reading: var(--reading);
-  --color-reading-track: var(--reading-track);
   --color-highlight: var(--highlight);
   --color-on-highlight: var(--on-highlight);
   --color-highlight-flash: var(--highlight-flash);
   --color-selection: var(--selection);
-  --color-skeleton: var(--skeleton);
   --color-topic: var(--topic);
   --color-on-topic: var(--on-topic);
   --color-on-topic-muted: var(--on-topic-muted);
@@ -41,11 +37,6 @@
   --color-on-band-acc: var(--on-band-acc);
   --color-band-warn: var(--band-warn);
   --color-band-reading: var(--band-reading);
-  --color-band-track: var(--band-track);
-  --color-band-tick: var(--band-tick);
-  --color-band-skeleton: var(--band-skeleton);
-  --color-pic-ink: var(--pic-ink);
-  --color-pic-paper: var(--pic-paper);
 
   --font-brand: var(--f-brand);
   --font-display: var(--f-display);
@@ -56,16 +47,8 @@
   --font-quote: var(--f-quote);
   --font-day: var(--f-day);
   --font-points: var(--f-points);
-  --font-weight-lede: var(--w-lede);
-  --font-weight-quote: var(--w-quote);
-  --font-weight-day: var(--w-day);
-  --font-weight-index: var(--w-index);
-  --font-weight-body: var(--w-body);
   --font-weight-control: var(--w-ctl);
-  --font-weight-brand: var(--brand-w);
   --font-weight-heading: var(--dw);
-  --font-weight-heading-soft: var(--dw-soft);
-  --font-weight-heading-strong: var(--dw-strong);
 
   --text-label: var(--t-label);
   --text-meta: var(--t-meta);
@@ -77,7 +60,6 @@
   --text-display: var(--t-display);
   --text-brand: var(--t-brand);
   --text-page: var(--t-page);
-  --text-topic-title: var(--t-topic-title);
   --text-index: var(--t-index);
   --text-lead: var(--t-lead);
   --text-h3: var(--t-h3);
@@ -112,30 +94,21 @@
   --spacing-s6: var(--s6);
   --spacing-target: var(--target);
   --spacing-ctl-h: var(--ctl-h);
-  --spacing-field-h: var(--field-h);
-  --spacing-bar-h: var(--bar-h);
-  --spacing-mast-h: var(--mast-h);
-  --spacing-frame-pad: var(--frame-pad);
 
   --container-pop: var(--pop-w);
   --container-menu: var(--menu-w);
   --container-help: var(--help-w);
-  --container-measure: var(--measure);
   --container-measure-read: var(--measure-read);
 
   --radius-r1: var(--r1);
-  --radius-r2: var(--r2);
   --radius-r3: var(--r3);
-  --radius-r4: var(--r4);
   --radius-card: var(--card-r);
   --radius-field: var(--field-r);
   --radius-lead: var(--lead-r);
-  --shadow-raised: var(--shadow);
   --shadow-float: var(--shadow-lg);
   --shadow-card: var(--card-shadow);
   --shadow-pic: var(--pic-shadow);
   --ease-move: var(--ease-move);
-  --default-border-width: var(--hw);
 }
 
 @custom-variant medium (&:where(.app[data-bp~="medium"] *));
