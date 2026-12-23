@@ -338,7 +338,7 @@ Opening an Item in a Reader that covers the library (every Reader in Grid, and e
 ## Do's and Don'ts
 
 ### Do:
-- **Do** take every value from a token in `design/system/tokens.css`. The only literals are the [literal values](DESIGN.md#literal-values).
+- **Do** take every value from a token in `design/system/tokens.css` or in the [file of a Style](DESIGN.md#styles-with-their-own-file). The only literals are the [literal values](DESIGN.md#literal-values).
 - **Do** add a new Look option as a `data-*` rule on the app root that lists only the tokens it changes, add the option id to `LOOK_SETTINGS` in `src/core/contract/look-contract.ts`, and add its label to the settings table in `design/system/settings-table.ts`.
 - **Do** keep every text and background pair at 4.5:1 or more, and every mark, icon and border a person needs to see a control or its state at 3:1 or more, in every theme with every accent and Style.
 - **Do** draw the edge in the control line colour (`--ctl-line`) when the edge is what shows the control, such as a field. It measures 3:1 or more against the page, the surfaces and the open row's tint, in every theme with every accent. The hairline colours (`--line`, `--line-2`) measure 1.2 to 2.1:1 against the page and both surfaces, so they only separate regions or edge a control that shows visible text. Both figures are WCAG relative-luminance ratios computed from the OKLCH values in `tokens.css`.
@@ -377,7 +377,7 @@ Chosen direction: Quarto. Its default accent, Moss, is one of the five Accent hu
 
 The app differs from this section in these places:
 
-- **Contrast check.** No check measures every combination of Style, Theme, Accent and Font ([Testing](docs/testing.md#what-no-check-covers)). That check is still a target.
+- **Contrast check.** No check measures every combination of Library, Broadsheet and Workbench with a Theme, Accent and Font ([Testing](docs/testing.md#what-no-check-covers)). That check is still a target.
 - **Selected state.** The current entry of the Instance menu, and in the Menu button's menu the current page's link, carry a 2px accent-ink line at their start (Components, Navigation).
 - **Agent work.** A processing List row or Grid card shows an indeterminate progress line at its foot. The line sits outside the row's flow, so it never changes the row's height, and it sits above the Item's reading progress bar, never over it. Measured on 15 December 2026 from the resolved tokens across all 3 Themes, 3 Styles and 5 Accents, accent ink measures 4.2:1 or more against the track and 4.8:1 or more against the page, the surface, the sunk surface and the selected-row tint. A processing Item with no title and no wait, of any Source but X, also shows its status words beside a spinner, with the geometry of the failure line for "Couldn’t reach the website", so that the network failure replaces it in place. Other processing rows keep their status words hidden unless the Item is waiting. A Digest, a refresh and an X success keep the row's height too when the content stays the same. A longer failure message, the GitHub token refusal and every X failure take their own height.
 
@@ -456,6 +456,25 @@ A setting still changes what it names. With Card images Off, a List row and a Gr
 | `--seg-bg`, `--seg-lift` | the ground and hover fill of segmented controls | the surface or the sunk fill |
 
 A Style also writes a Font and an Accent into the settings. These are setting values, not tokens. Every other token belongs to the brand or to a Theme, and the lightness of every neutral and of the accent belongs to the Theme. The contrast floor applies to every combination of Style, Theme, Accent and Font.
+
+### Styles with their own file
+
+Marker, Desk, Ink, Field, Gallery and Reading room each have a file in `design/system/styles/`. No setting offers them yet, so they change no page. What no Style may change and the table above hold for Library, Broadsheet and Workbench. Each of the six instead sets every colour in Light, Dark and Sepia, its own wordmark, faces, type sizes, weights, corners, line weights and shadows. The Font and Accent settings change nothing under them.
+
+All six set the same names, so a component picks a name by its meaning and never asks which Style is on. These names exist only there:
+
+| Names | Meaning |
+|---|---|
+| `--topic`, `--on-topic`, `--on-topic-muted`, `--on-topic-quote` | The colour of a Topic, and the text, small text and quotation on it. Put `data-topic` on the element: the number that `tagHue` gives for the Topic's key, or `none` for an Item without a Topic. |
+| `--stroke` | The pen stroke that Marker draws behind a title, in the colour of the same `data-topic`. The other five set `none`. |
+| `--band`, `--on-band` and the other `--band-` names | The coloured region that opens a page, and what sits on it. A Style without such a region gives them the page's own colours. |
+| `--reading`, `--reading-track`, `--reading-h` | The Reading progress line. `-lead` and `-row` are its heights on the lead Item and on a List row. |
+| `--highlight`, `--on-highlight`, `--highlight-flash` | A Highlight, the text on it, and the wash that marks the one the Reader jumps to. |
+| `--notice`, `--notice-bg` | A count that waits for the owner, such as open Proposals. |
+| `--pic-ink`, `--pic-paper` | The two colours in which Ink prints a picture. The other five set `transparent`. |
+| `--f-lede`, `--f-points`, `--f-quote`, `--f-day` | The faces of the Summary, the Key points, a listed Highlight and a day heading. |
+
+`pnpm run check:styles` holds the six to one list of names and to the contrast floor in every Theme: text on the page grounds, on the band and on each Topic colour at 4.5:1, control edges and the Reading progress line at 3:1. It also compares the fill of each pen stroke with its Topic colour, because a stylesheet cannot recolour an SVG image.
 
 ### Quarto
 

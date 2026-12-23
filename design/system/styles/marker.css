@@ -1,0 +1,219 @@
+[data-style="marker"] {
+  --bg: light-dark(#fdfcff, #19151e);
+  --surface: light-dark(#ffffff, #231e2a);
+  --surface-2: color-mix(in srgb, var(--text) 7%, var(--bg));
+  --reader-bg: var(--bg);
+  --card-read: var(--bg);
+  --line: light-dark(#ddd7e6, #3d3547);
+  --line-2: var(--line);
+  --ctl-line: light-dark(#7d7488, #8b8097);
+  --text: light-dark(#241e2b, #f5f1fa);
+  --read-text: var(--text);
+  --muted: light-dark(#5f5767, #b9afc3);
+  --acc: light-dark(#241e2b, #f5f1fa);
+  --acc-hover: color-mix(in srgb, var(--acc) 84%, #bbaaf9);
+  --acc-ink: var(--text);
+  --acc-soft: var(--surface-2);
+  --on-acc: light-dark(#ffffff, #19151e);
+  --ok: var(--text);
+  --warn: light-dark(#a8202f, #ff9aa5);
+  --notice: var(--on-highlight);
+  --notice-bg: var(--highlight);
+  --reading: var(--acc);
+  --reading-track: var(--line);
+  --highlight: #d9eb68;
+  --on-highlight: #241e2b;
+  --highlight-flash: light-dark(color-mix(in srgb, var(--highlight) 50%, transparent), #3d4420);
+  --selection: light-dark(
+    color-mix(in srgb, var(--highlight) 55%, transparent),
+    color-mix(in srgb, var(--highlight) 30%, transparent)
+  );
+  --skeleton: light-dark(#e9e4f0, #2c2634);
+  --toast: var(--text);
+  --on-toast: var(--bg);
+  --scrim: rgb(12 12 16 / 0.5);
+  --topic-0: #d9eb68;
+  --topic-1: #8fc9ff;
+  --topic-2: #ffb28d;
+  --topic-3: #bbaaf9;
+  --topic-4: #77dac1;
+  --topic-5: #ffd45c;
+  --topic-6: #ff9fbf;
+  --topic-7: #a9d3a0;
+  --topic-none: #d6cfe0;
+  --on-topic: #241e2b;
+  --on-topic-muted: #3d3350;
+  --on-topic-quote: var(--on-topic);
+  --band: #d9eb68;
+  --on-band: #241e2b;
+  --band-muted: #3b3a24;
+  --band-ctl-line: #5b5c33;
+  --band-acc: #241e2b;
+  --on-band-acc: #ffffff;
+  --band-warn: #8f1320;
+  --band-reading: var(--on-band);
+  --band-track: color-mix(in srgb, var(--band) 78%, var(--on-band));
+  --band-tick: transparent;
+  --band-skeleton: var(--band-track);
+  --pic-ink: transparent;
+  --pic-paper: transparent;
+  --btn-bg: transparent;
+  --shadow: none;
+  --shadow-lg: 0 2px 4px rgb(10 12 16 / 0.12), 0 16px 36px -12px rgb(10 12 16 / 0.34);
+  --card-shadow: none;
+  --pic-shadow: none;
+  --stroke: url("./stroke-0.svg");
+
+  --f-brand: "Besley Variable", "Besley Fallback", serif;
+  --f-display: "Besley Variable", "Besley Fallback", serif;
+  --f-ui: "Atkinson Hyperlegible Next Variable", "Atkinson Hyperlegible Next Fallback", sans-serif;
+  --f-read: "Besley Variable", "Besley Fallback", serif;
+  --f-lede: "Besley Variable", "Besley Fallback", serif;
+  --f-quote: "Besley Variable", "Besley Fallback", serif;
+  --f-day: "Atkinson Hyperlegible Next Variable", "Atkinson Hyperlegible Next Fallback", sans-serif;
+  --f-points: "Besley Variable", "Besley Fallback", serif;
+  --f-mono: ui-monospace, Menlo, monospace;
+  --brand-w: 850;
+  --dw: 850;
+  --dw-strong: 850;
+  --dw-soft: 800;
+  --w-lede: 600;
+  --w-quote: 700;
+  --w-day: 700;
+  --w-index: 750;
+  --w-body: 400;
+  --w-ctl: 700;
+  --brand-ls: -0.03em;
+  --display-tracking: -0.036em;
+  --heading-tracking: -0.025em;
+  --title-tracking: -0.022em;
+  --day-tracking: 0em;
+  --quote-tracking: -0.025em;
+  --lede-tracking: -0.016em;
+  --display-word-spacing: 0em;
+  --body-word-spacing: 0em;
+  --ls-label: 0em;
+  --lh-display: 1.06;
+  --lh-heading: 1.2;
+  --lh-title: 1.4;
+  --lh-lede: 1.45;
+  --lh-text: 1.5;
+  --lh-ui: 1.5;
+  --lh-read: 1.68;
+
+  --t-brand: 1.625rem;
+  --brand-width: auto;
+  --brand-rule: 0px;
+  --display-scale: 1;
+  --display-base: 2.875rem;
+  --t-page: 2.5rem;
+  --t-topic-title: 2.875rem;
+  --t-index: clamp(2rem, 3.2vw, 3rem);
+  --t-lead: 2.625rem;
+  --t-title-base: 1.4375rem;
+  --t-h2: max(var(--t-floor), 1.625rem);
+  --t-h3: 1.1875rem;
+  --t-day: 1.0625rem;
+  --t-quote: 1.5rem;
+  --t-lede: calc(1.375rem * var(--tz));
+  --t-points: calc(1.1875rem * var(--tz));
+  --t-read-base: 1.1875rem;
+  --read-scale: 1;
+  --char-width: 0.505;
+  --t-body-base: 1rem;
+  --t-meta: max(var(--t-floor-ui), 0.9375rem);
+  --t-label: max(var(--t-floor-ui), 0.875rem);
+  --t-code: max(var(--t-floor-ui), 1rem);
+
+  --r1: 0px;
+  --r2: 0px;
+  --r3: 0px;
+  --r4: 2px;
+  --card-r: 0px;
+  --field-r: 0px;
+  --lead-r: 0px;
+  --hw: 1px;
+  --ctl-hw: 1.5px;
+  --current-w: 3px;
+  --reading-h: 6px;
+  --reading-h-lead: 8px;
+  --reading-h-row: 4px;
+}
+
+[data-style="marker"][data-theme="sepia"] {
+  --bg: #f7eedc;
+  --surface: #fcf6ea;
+  --line: #dfd1b8;
+  --ctl-line: #867253;
+  --text: #2f2419;
+  --muted: #65543f;
+  --acc: #2f2419;
+  --on-acc: #fcf6ea;
+  --warn: #9c1f2b;
+  --skeleton: #ebdfc8;
+  --topic-1: #9fcdf0;
+  --topic-3: #c6b3ee;
+}
+
+[data-style="marker"][data-bp~="medium"] {
+  --t-topic-title: 2.375rem;
+  --display-base: 2.375rem;
+  --t-lead: 1.875rem;
+}
+
+[data-style="marker"][data-bp~="narrow"] {
+  --lh-display: 1.1;
+  --lh-title: 1.36;
+  --display-x: 1;
+  --display-base: 1.875rem;
+  --t-page: 2.125rem;
+  --t-topic-title: 1.875rem;
+  --t-index: 1.625rem;
+  --t-lead: 1.375rem;
+  --t-title-base: 1.1875rem;
+  --t-quote: 1.3125rem;
+}
+
+[data-style="marker"] [data-topic="0"] {
+  --stroke: url("./stroke-0.svg");
+}
+
+[data-style="marker"] [data-topic="1"] {
+  --stroke: url("./stroke-1.svg");
+}
+
+[data-style="marker"] [data-topic="2"] {
+  --stroke: url("./stroke-2.svg");
+}
+
+[data-style="marker"] [data-topic="3"] {
+  --stroke: url("./stroke-3.svg");
+}
+
+[data-style="marker"] [data-topic="4"] {
+  --stroke: url("./stroke-4.svg");
+}
+
+[data-style="marker"] [data-topic="5"] {
+  --stroke: url("./stroke-5.svg");
+}
+
+[data-style="marker"] [data-topic="6"] {
+  --stroke: url("./stroke-6.svg");
+}
+
+[data-style="marker"] [data-topic="7"] {
+  --stroke: url("./stroke-7.svg");
+}
+
+[data-style="marker"] [data-topic="none"] {
+  --stroke: url("./stroke-none.svg");
+}
+
+[data-style="marker"][data-theme="sepia"] [data-topic="1"] {
+  --stroke: url("./stroke-1-sepia.svg");
+}
+
+[data-style="marker"][data-theme="sepia"] [data-topic="3"] {
+  --stroke: url("./stroke-3-sepia.svg");
+}

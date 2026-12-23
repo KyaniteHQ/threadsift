@@ -17,8 +17,9 @@
 
    Per-element variables, set by a component on one element, never on the
    root: --d (a comment's depth, inline style on .cm), --tag-h (a tag's hue,
-   from the data-tag of a tag or of a List row's Topic tile), --progress
-   (how far the reader has scrolled, 0 to 1, set on .rd-bar by script),
+   from the data-tag of a tag or of a List row's Topic tile), --topic and --stroke
+   (the colour of a Topic and the pen stroke in it, from data-topic: 0 to 7, or
+   none), --progress (how far the reader has scrolled, 0 to 1, set on .rd-bar by script),
    --fade-to (the colour a sideways-scrolling box fades into, set on its wrapper), --pop-room (the
    height a Highlight popover may take, set on .hl-pop by script), --pop-end
    (the masthead Look popover's end offset), --pop-shift (a panel popover's
@@ -170,6 +171,16 @@
 [data-tag="5"] { --tag-h: 240; }
 [data-tag="6"] { --tag-h: 285; }
 [data-tag="7"] { --tag-h: 330; }
+
+[data-topic] { --topic: var(--topic-none); }
+[data-topic="0"] { --topic: var(--topic-0); }
+[data-topic="1"] { --topic: var(--topic-1); }
+[data-topic="2"] { --topic: var(--topic-2); }
+[data-topic="3"] { --topic: var(--topic-3); }
+[data-topic="4"] { --topic: var(--topic-4); }
+[data-topic="5"] { --topic: var(--topic-5); }
+[data-topic="6"] { --topic: var(--topic-6); }
+[data-topic="7"] { --topic: var(--topic-7); }
 
 :root, [data-images] { --card-media: block; }
 [data-images="off"] { --card-media: none; }

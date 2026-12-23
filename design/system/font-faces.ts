@@ -16,6 +16,37 @@ export const FACES = {
       import("@fontsource-variable/source-serif-4/opsz.css"),
       import("@fontsource-variable/source-serif-4/opsz-italic.css"),
     ]),
+  belleza: () => import("@fontsource/belleza/400.css"),
+  besley: () =>
+    Promise.all([
+      import("@fontsource-variable/besley/wght.css"),
+      import("@fontsource-variable/besley/wght-italic.css"),
+    ]),
+  cutive: () => import("@fontsource/cutive/400.css"),
+  inter: () => import("@fontsource-variable/inter/wght.css"),
+  "libre-caslon-condensed": () => import("@fontsource-variable/libre-caslon-condensed/wght.css"),
+  "libre-caslon-text": () =>
+    Promise.all([
+      import("@fontsource/libre-caslon-text/400.css"),
+      import("@fontsource/libre-caslon-text/400-italic.css"),
+      import("@fontsource/libre-caslon-text/700.css"),
+    ]),
+  "libre-franklin": () =>
+    Promise.all([
+      import("@fontsource-variable/libre-franklin/wght.css"),
+      import("@fontsource-variable/libre-franklin/wght-italic.css"),
+    ]),
+  literata: () =>
+    Promise.all([
+      import("@fontsource-variable/literata/opsz.css"),
+      import("@fontsource-variable/literata/opsz-italic.css"),
+    ]),
+  "national-park": () => import("@fontsource-variable/national-park/wght.css"),
+  "ysabeau-office": () =>
+    Promise.all([
+      import("@fontsource-variable/ysabeau-office/wght.css"),
+      import("@fontsource-variable/ysabeau-office/wght-italic.css"),
+    ]),
 } as const;
 
 export type FaceId = keyof typeof FACES;
@@ -60,6 +91,15 @@ export const FONT_FACES: Readonly<Record<Settings["font"], Font>> = {
     ],
   },
 };
+
+export const STYLE_FACES = {
+  marker: { faces: ["besley", "atkinson-hyperlegible-next"] },
+  desk: { faces: ["cutive", "libre-franklin"] },
+  ink: { faces: ["libre-caslon-condensed", "libre-caslon-text"] },
+  field: { faces: ["national-park", "literata"] },
+  gallery: { faces: ["belleza", "ysabeau-office"] },
+  "reading-room": { faces: ["literata", "inter"] },
+} as const satisfies Readonly<Record<string, Font>>;
 
 const pickedFaces = new Map<string, FontFace>();
 

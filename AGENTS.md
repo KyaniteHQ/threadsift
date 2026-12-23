@@ -32,7 +32,7 @@ The docs hold only what the code, the tests, the config and `git log` cannot sho
 | Working in an Amp orb, or changing `.agents/setup` or `.agents/resume` | `docs/architecture/development-environment.md`, Amp orbs |
 | Before making the README screenshots again | `docs/architecture/development-environment.md`, README screenshots |
 | Before screen work: who the product is for, then the look, the components and the do's and don'ts every screen follows | `PRODUCT.md`, then `DESIGN.md` |
-| Any colour, size, spacing, font or setting value | `design/system/tokens.css`, the one source for every value; `LOOK_SETTINGS` in `src/core/contract/look-contract.ts` owns each setting's option ids, default and where it is kept; `design/system/settings-table.ts` owns its label, attribute and Look flag |
+| Any colour, size, spacing, font or setting value | `design/system/tokens.css` and, for a Style with its own file, `design/system/styles/`, the one source for every value; `LOOK_SETTINGS` in `src/core/contract/look-contract.ts` owns each setting's option ids, default and where it is kept; `design/system/settings-table.ts` owns its label, attribute and Look flag |
 | How a screen behaves (reader bar fitting, comment folds, reading place, settings panel) | `design/prototype/`, served as its `README.md` (Viewing) shows |
 
 ## Testing

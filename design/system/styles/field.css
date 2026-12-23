@@ -1,0 +1,177 @@
+[data-style="field"] {
+  --bg: light-dark(#eef0e8, #172519);
+  --surface: light-dark(#f8f9f3, #22331f);
+  --surface-2: color-mix(in srgb, var(--text) 7%, var(--bg));
+  --reader-bg: var(--bg);
+  --card-read: var(--bg);
+  --line: light-dark(#c5cdbf, #364a32);
+  --line-2: var(--line);
+  --ctl-line: light-dark(#6f7e69, #7c8f76);
+  --text: light-dark(#0f1f10, #eef3e6);
+  --read-text: var(--text);
+  --muted: light-dark(#47564a, #b0c0aa);
+  --acc: light-dark(#0f1f10, #c6f19d);
+  --acc-hover: color-mix(in srgb, var(--acc) 84%, light-dark(#c6f19d, #0f1f10));
+  --acc-ink: var(--text);
+  --acc-soft: var(--surface-2);
+  --on-acc: light-dark(#eef0e8, #0f1f10);
+  --ok: var(--text);
+  --warn: light-dark(#a01c2a, #ff9aa5);
+  --notice: var(--text);
+  --notice-bg: transparent;
+  --reading: light-dark(#2f7a1c, #c6f19d);
+  --reading-track: light-dark(#cdd5c6, #364a32);
+  --highlight: #c6f19d;
+  --on-highlight: #0f1f10;
+  --highlight-flash: light-dark(color-mix(in srgb, var(--highlight) 50%, transparent), #33502a);
+  --selection: light-dark(
+    color-mix(in srgb, var(--highlight) 55%, transparent),
+    color-mix(in srgb, var(--highlight) 30%, transparent)
+  );
+  --skeleton: light-dark(#dbe0d3, #25372a);
+  --toast: light-dark(var(--text), #c6f19d);
+  --on-toast: light-dark(var(--bg), #0f1f10);
+  --scrim: rgb(12 12 16 / 0.5);
+  --topic-0: #1f4a33;
+  --topic-1: #1d4150;
+  --topic-2: #54431a;
+  --topic-3: #3b4d17;
+  --topic-4: #4f344f;
+  --topic-5: #583426;
+  --topic-6: #2f3e63;
+  --topic-7: #5a2f3a;
+  --topic-none: light-dark(#33402f, #40503b);
+  --on-topic: #d3f3b4;
+  --on-topic-muted: var(--on-topic);
+  --on-topic-quote: var(--on-topic);
+  --band: light-dark(#0f1f10, #0a140a);
+  --on-band: #f3f5ec;
+  --band-muted: #b0c0aa;
+  --band-ctl-line: #7d917a;
+  --band-acc: #c6f19d;
+  --on-band-acc: #0f1f10;
+  --band-warn: #ff9aa5;
+  --band-reading: var(--band-acc);
+  --band-track: #3a4d36;
+  --band-tick: #8fa58a;
+  --band-skeleton: #22361f;
+  --pic-ink: transparent;
+  --pic-paper: transparent;
+  --btn-bg: transparent;
+  --shadow: none;
+  --shadow-lg: 0 2px 4px rgb(10 12 16 / 0.12), 0 16px 36px -12px rgb(10 12 16 / 0.34);
+  --card-shadow: none;
+  --pic-shadow: none;
+  --stroke: none;
+
+  --f-brand: "National Park Variable", "National Park Fallback", sans-serif;
+  --f-display: "National Park Variable", "National Park Fallback", sans-serif;
+  --f-ui: "National Park Variable", "National Park Fallback", sans-serif;
+  --f-read: "Literata Variable", "Literata Fallback", serif;
+  --f-lede: "National Park Variable", "National Park Fallback", sans-serif;
+  --f-quote: "Literata Variable", "Literata Fallback", serif;
+  --f-day: "National Park Variable", "National Park Fallback", sans-serif;
+  --f-points: "National Park Variable", "National Park Fallback", sans-serif;
+  --f-mono: ui-monospace, Menlo, monospace;
+  --brand-w: 800;
+  --dw: 700;
+  --dw-strong: 800;
+  --dw-soft: 700;
+  --w-lede: 600;
+  --w-quote: 500;
+  --w-day: 800;
+  --w-index: 700;
+  --w-body: 400;
+  --w-ctl: 700;
+  --brand-ls: -0.01em;
+  --display-tracking: -0.022em;
+  --heading-tracking: -0.012em;
+  --title-tracking: -0.006em;
+  --day-tracking: 0em;
+  --quote-tracking: 0em;
+  --lede-tracking: 0em;
+  --display-word-spacing: 0em;
+  --body-word-spacing: 0em;
+  --ls-label: 0em;
+  --lh-display: 1.03;
+  --lh-heading: 1.2;
+  --lh-title: 1.24;
+  --lh-lede: 1.42;
+  --lh-text: 1.42;
+  --lh-ui: 1.5;
+  --lh-read: 1.68;
+
+  --t-brand: 1.5rem;
+  --brand-width: auto;
+  --brand-rule: 0px;
+  --display-scale: 1;
+  --display-base: 3rem;
+  --t-page: 2.5rem;
+  --t-topic-title: 3rem;
+  --t-index: clamp(2rem, 3.2vw, 3rem);
+  --t-lead: 2.875rem;
+  --t-title-base: 1.3125rem;
+  --t-h2: max(var(--t-floor), 1.5rem);
+  --t-h3: 1.125rem;
+  --t-day: 1.125rem;
+  --t-quote: 1.5rem;
+  --t-lede: calc(1.3125rem * var(--tz));
+  --t-points: calc(1.0625rem * var(--tz));
+  --t-read-base: 1.1875rem;
+  --read-scale: 1;
+  --char-width: 0.477;
+  --t-body-base: 1rem;
+  --t-meta: max(var(--t-floor-ui), 0.9375rem);
+  --t-label: max(var(--t-floor-ui), 0.875rem);
+  --t-code: max(var(--t-floor-ui), 1rem);
+
+  --r1: 6px;
+  --r2: 6px;
+  --r3: 10px;
+  --r4: 50%;
+  --card-r: 0px;
+  --field-r: 8px;
+  --lead-r: 0px;
+  --hw: 1px;
+  --ctl-hw: 1.5px;
+  --current-w: 3px;
+  --reading-h: 14px;
+  --reading-h-lead: 38px;
+  --reading-h-row: 4px;
+}
+
+[data-style="field"][data-theme="sepia"] {
+  --bg: #f3e9d2;
+  --surface: #fbf4e2;
+  --line: #d9cba9;
+  --ctl-line: #7c7650;
+  --text: #1d2412;
+  --muted: #57563b;
+  --acc: #1d2412;
+  --on-acc: #fbf4e2;
+  --warn: #981b28;
+  --reading: #3b7318;
+  --reading-track: #ddd0ae;
+  --highlight: #cdeb9c;
+  --skeleton: #e4d8bb;
+  --band: #1a2a16;
+}
+
+[data-style="field"][data-bp~="medium"] {
+  --t-topic-title: 2.375rem;
+  --display-base: 2.375rem;
+  --t-lead: 1.75rem;
+}
+
+[data-style="field"][data-bp~="narrow"] {
+  --lh-display: 1.08;
+  --display-x: 1;
+  --display-base: 1.875rem;
+  --t-page: 2.125rem;
+  --t-topic-title: 1.875rem;
+  --t-index: 1.625rem;
+  --t-lead: 1.4375rem;
+  --t-title-base: 1.1875rem;
+  --t-quote: 1.3125rem;
+  --reading-h-lead: 16px;
+}

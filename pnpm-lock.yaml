@@ -284,13 +284,43 @@ importers:
       '@fontsource-variable/atkinson-hyperlegible-next':
         specifier: 5.3.1
         version: 5.3.1
+      '@fontsource-variable/besley':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource-variable/inter':
+        specifier: 5.3.2
+        version: 5.3.2
+      '@fontsource-variable/libre-caslon-condensed':
+        specifier: 5.3.2
+        version: 5.3.2
+      '@fontsource-variable/libre-franklin':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource-variable/literata':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource-variable/national-park':
+        specifier: 5.3.1
+        version: 5.3.1
       '@fontsource-variable/schibsted-grotesk':
         specifier: 5.3.1
         version: 5.3.1
       '@fontsource-variable/source-serif-4':
         specifier: 5.3.2
         version: 5.3.2
+      '@fontsource-variable/ysabeau-office':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/belleza':
+        specifier: 5.3.1
+        version: 5.3.1
       '@fontsource/commit-mono':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/cutive':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/libre-caslon-text':
         specifier: 5.3.1
         version: 5.3.1
       '@modelcontextprotocol/client':
@@ -968,14 +998,44 @@ packages:
   '@fontsource-variable/atkinson-hyperlegible-next@5.3.1':
     resolution: {integrity: sha512-5WrRLGrLfPmNgLWayN2e5PF7VUk6UE9D1FhQ0QVWZJ4vvCyet5+4n0egqBYTtituEr6JGl/L3DUk2Rd11sl3uA==}
 
+  '@fontsource-variable/besley@5.3.1':
+    resolution: {integrity: sha512-DEOf6CiIKUJfkiq8CRxTryBik7EYlaSRySL+84daXJv5JUYLVtkpNkzVIO6gyjTdwkVu0OZq6a+gn/U6ViJ2/g==}
+
+  '@fontsource-variable/inter@5.3.2':
+    resolution: {integrity: sha512-uCZvVMkXSHx/ZIfx4ahVFFH1iyI+Lm2utPI5X12NXXfoAjWBm50tC6N9clm5vBrAl0Fm0sa5Vrnr1qYGcEs67A==}
+
+  '@fontsource-variable/libre-caslon-condensed@5.3.2':
+    resolution: {integrity: sha512-vVpMIzOT0+CReyLkGkg2XOvR5pfjfMoCikXbsuaffH5rpJNtwuoNf+s9WBpnLri3noU/+TUpv3soxRz86GyMLQ==}
+
+  '@fontsource-variable/libre-franklin@5.3.1':
+    resolution: {integrity: sha512-pjWTrc/QID+z7QxHO8mwSiOnRJyu1fPNm85fOQjbtOQjPRl5keeoHryOqu5zeeUx8pf45FfaImVsBzJNgvAQJg==}
+
+  '@fontsource-variable/literata@5.3.1':
+    resolution: {integrity: sha512-7RoXGs8zRVm1XR8YIkRrc07hTm+63elDGzMLqBpxI4k99USlITpRBhAYUK7gpl/rNY1ZrMGAdHbi9yg7omPthA==}
+
+  '@fontsource-variable/national-park@5.3.1':
+    resolution: {integrity: sha512-JAEkPaRo0Ngx5vWjc0f0TOyIMPKha1dPNY6o5ZUM4hqTJRiu4h4d2nP/WSB6NpnI8a76+7EAwGdFsygN+0gzFA==}
+
   '@fontsource-variable/schibsted-grotesk@5.3.1':
     resolution: {integrity: sha512-DGwLap+tg8ssTRMU7ih/qbg9HKKWTe9AXGTbrJS9ikk/6YWUpSSiWPhTK0DpaQoTAuMlPoJEmn9RKP7fioBgSQ==}
 
   '@fontsource-variable/source-serif-4@5.3.2':
     resolution: {integrity: sha512-Ln8jJcT7PsLnzDs2t3VdebJxi6VLGaRdHSpeuKq5rAj3i4hBLloJtC66t087eMi3SolETmmXKEh8XsmdmLopAg==}
 
+  '@fontsource-variable/ysabeau-office@5.3.1':
+    resolution: {integrity: sha512-e29UGn+ZQblGFaZYQPMtODObQ7p3EsNAm2x3B9lQ/8XDM3QbP0rYRfLlXLrv572XeplMxAE6AKEqL7ar/T5oHQ==}
+
+  '@fontsource/belleza@5.3.1':
+    resolution: {integrity: sha512-hz/sr4vVxLuQ8zPAAtUcazAMuh+KdWsDAtz4eRinOy9AHV02M9T2CW+Pg8FGJdQ5FajeyYN8XPysCKTspbl13g==}
+
   '@fontsource/commit-mono@5.3.1':
     resolution: {integrity: sha512-NKZnGWGsKk3mm53dTQLOCbIPMc2jzSWSvViMzW1YzzAFTBRWUNcS0WaFKU3oq6vq0WnSO86U4SSxNof2ZW7zCQ==}
+
+  '@fontsource/cutive@5.3.1':
+    resolution: {integrity: sha512-rVkD56C6GypI+IKx9syi2fQqJBKUeEOTzkNZ71r+WjHjnOwq/kTtLuqAN0txaypO03HyLdgGJ2O7GqZE9g0t6A==}
+
+  '@fontsource/libre-caslon-text@5.3.1':
+    resolution: {integrity: sha512-avwhEHOaj5FuB4negxYOcmOKw9qehZw/KVqZKbxhT5cQEm7XRzttv3f5+eJKVPlxYvMcOW3pCDZPle9K69XzIw==}
 
   '@fregante/relaxed-json@2.0.0':
     resolution: {integrity: sha512-PyUXQWB42s4jBli435TDiYuVsadwRHnMc27YaLouINktvTWsL3FcKrRMGawTayFk46X+n5bE23RjUTWQwrukWw==}
@@ -4819,11 +4879,31 @@ snapshots:
 
   '@fontsource-variable/atkinson-hyperlegible-next@5.3.1': {}
 
+  '@fontsource-variable/besley@5.3.1': {}
+
+  '@fontsource-variable/inter@5.3.2': {}
+
+  '@fontsource-variable/libre-caslon-condensed@5.3.2': {}
+
+  '@fontsource-variable/libre-franklin@5.3.1': {}
+
+  '@fontsource-variable/literata@5.3.1': {}
+
+  '@fontsource-variable/national-park@5.3.1': {}
+
   '@fontsource-variable/schibsted-grotesk@5.3.1': {}
 
   '@fontsource-variable/source-serif-4@5.3.2': {}
 
+  '@fontsource-variable/ysabeau-office@5.3.1': {}
+
+  '@fontsource/belleza@5.3.1': {}
+
   '@fontsource/commit-mono@5.3.1': {}
+
+  '@fontsource/cutive@5.3.1': {}
+
+  '@fontsource/libre-caslon-text@5.3.1': {}
 
   '@fregante/relaxed-json@2.0.0': {}
 
