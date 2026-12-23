@@ -95,7 +95,7 @@
   height: 84px;
 }
 .app[data-style] .ix-row > .it-cover {
-  align-items: end;
+  align-items: start;
 }
 .app[data-style="desk"] .ix-row > .it-cover {
   background: var(--surface);

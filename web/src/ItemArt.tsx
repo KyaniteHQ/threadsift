@@ -58,8 +58,8 @@ function RowPicture({
 export function Cover({ cover: { kind, text } }: Readonly<{ cover: CoverText }>) {
   return (
     <span className="it-pic it-cover" aria-hidden="true">
-      <span className="it-cover-text" data-kind={kind} dir="auto">
-        {text}
+      <span className="it-cover-text" dir="auto">
+        {kind === "quote" ? `“${text}”` : text}
       </span>
     </span>
   );

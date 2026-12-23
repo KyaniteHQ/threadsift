@@ -465,12 +465,6 @@ fieldset.fl-group {
   overflow-wrap: anywhere;
   text-wrap: balance;
 }
-.it-cover-text[data-kind="quote"]::before {
-  content: "“";
-}
-.it-cover-text[data-kind="quote"]::after {
-  content: "”";
-}
 
 .it-day {
   font-family: var(--f-day);
