@@ -15,17 +15,6 @@ import { plural } from "./plural.ts";
 import { ageLabel, dateLabel } from "./saved-label.ts";
 import { digestFailureText } from "./text.ts";
 
-export const DELETE_LABEL = "Delete";
-export const DELETE_TITLE = "Delete this item?";
-
-export const DELETE_DESCRIPTION =
-  "Its highlights, note, digest, saved content, images and log entries will be removed. This can’t be undone.";
-
-export const CANCEL_LABEL = "Cancel";
-export const DELETE_CONFIRM = "Delete item";
-export const DELETE_PENDING = "Deleting item…";
-export const DELETE_FAILED = "Couldn’t delete this item. Try again.";
-export const DELETED = "Item deleted";
 export const BACK_SHORT = "Back";
 export const MORE_LABEL = "More";
 export const PREVIOUS_ITEM = "Previous item";

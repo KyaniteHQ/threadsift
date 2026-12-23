@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
-import { drawnShelf } from "./drawn-shelf.ts";
+import type { Shelf } from "../../src/core/contract/shelf-contract.ts";
+import { drawnShelf, visibleShelf } from "./drawn-shelf.ts";
 import { useLibraryStore } from "./library-store.ts";
 import type { ListState } from "./list-state.ts";
 import { shelvedIds } from "./shelf.ts";
 import type { ShownShelf } from "./shelf.ts";
 import { useAfter } from "./use-form.ts";
+import { useHidden } from "./use-hidden.ts";
 import { useVisibleAgain } from "./use-polling.ts";
 
 const FIRST_WAIT_MS = 1000;
@@ -16,8 +18,15 @@ function useShown<Part>(partOf: (shown: ShownShelf) => Part): Part {
   return useSyncExternalStore(shelf.subscribe, () => partOf(shelf.shown()));
 }
 
-export function useShelf(): ShownShelf {
-  return useShown((shown) => shown);
+function useVisibleShelf(): Shelf | null {
+  const shelf = useShown((shown) => shown.shelf);
+  const hidden = useHidden();
+
+  return useMemo(() => visibleShelf(shelf, hidden), [hidden, shelf]);
+}
+
+export function useShelf(): Pick<ShownShelf, "shelf" | "another"> {
+  return { shelf: useVisibleShelf(), another: useShown((shown) => shown.another) };
 }
 
 export function useShelfReads(covered: boolean): void {
@@ -45,7 +54,7 @@ function useWaited(waits: boolean): boolean {
 }
 
 export function useShelvedList(list: ListState, covered: boolean): ListState {
-  const shelf = useShown((shown) => shown.shelf);
+  const shelf = useVisibleShelf();
   const settled = useShown((shown) => shown.settled);
   const waited = useWaited(!settled);
   const holds = !settled && !waited && !covered;
@@ -57,7 +66,7 @@ export function useShelvedList(list: ListState, covered: boolean): ListState {
     if (holds) return { status: "loading", known: list.known };
 
     return list.filters.view === "to-read" && drawnShelf(list, shelf) !== null
-      ? { ...list, shelved }
+      ? { ...list, undrawn: [...list.undrawn, ...shelved] }
       : list;
   }, [holds, list, shelf, shelved]);
 }

@@ -26,7 +26,7 @@ export async function addressFlow(page: Page) {
     await test.step("a shared link stays in the field through a reload and leaves its entry when the owner opens an Item", () =>
       sharedLink(page));
   });
-  await readerFlow(page, items, key);
+  await readerFlow(page, items);
   await marksFlow(page);
   await lateWork(page, items, key);
 

@@ -25,7 +25,6 @@ import type { Overview, TopicPage } from "../../src/core/contract/topic-overview
 import { topicApiPath } from "../../src/core/contract/topic-path.ts";
 import {
   callOk,
-  del,
   parsedBody,
   parsedFrom,
   parsedOrGone,
@@ -166,13 +165,6 @@ export async function saveLink(url: string): Promise<SaveResult> {
   if (response.status === 201) return { kind: "item", change: "added", item };
 
   return { kind: "item", change: refreshedOf(true, item.fetch) ? "refreshed" : "known", item };
-}
-
-export async function removeItem(id: number, database: string): Promise<void> {
-  await callOk(del(DATABASE_WRITE_DEADLINE_MS), `/api/items/${id}`, {
-    tolerates: [404],
-    database,
-  });
 }
 
 export async function regenerateDigest(id: number, database: string): Promise<SaveResult> {

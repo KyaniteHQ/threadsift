@@ -3,12 +3,14 @@ import type { ChangeEvent, Dispatch, SetStateAction, SubmitEvent } from "react";
 
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import type { ItemChange, SaveTarget } from "./api.ts";
+import { useLibraryStore } from "./library-store.ts";
 import { useRoute } from "./navigate-context.ts";
-import { faceOf } from "./paste-card.ts";
-import type { Shown } from "./paste-card.ts";
+import type { Face, Shown } from "./paste-card.ts";
+import { shownFace } from "./shown-face.ts";
 import type { NoticeKey } from "./text.ts";
 import { useCardRetry, useOpenShown } from "./use-card-actions.ts";
 import { useFocusOnMount, useGuard } from "./use-form.ts";
+import { useHidden } from "./use-hidden.ts";
 import { useShownCard } from "./use-shown-card.ts";
 
 export type SaveOutcome =
@@ -88,6 +90,7 @@ type SaveInputs = Readonly<{
 
 function useSaveValue({ save, setValue, setShown, focusField, release, open }: SaveInputs) {
   const sequence = useRef(0);
+  const { deletions } = useLibraryStore();
   const { now, visit } = useRoute();
 
   return useCallback(
@@ -106,22 +109,24 @@ function useSaveValue({ save, setValue, setShown, focusField, release, open }: S
 
       if (now().visit !== visit) return;
 
-      if (origin === "field" && outcome.kind === "item" && outcome.change !== "added") {
-        open(outcome.itemId);
+      const known = outcome.kind === "item" && outcome.change !== "added" ? outcome.itemId : null;
+
+      if (origin === "field" && known !== null && !deletions.hidden().has(known)) {
+        open(known);
       } else if (origin !== "queue") {
         focusField();
       }
     },
-    [focusField, now, open, release, save, setShown, setValue, visit],
+    [deletions, focusField, now, open, release, save, setShown, setValue, visit],
   );
 }
 
 function useCloseWhenGone(
   shown: Readonly<Shown> | null,
-  items: ReadonlyArray<Item>,
+  face: Readonly<Face> | null,
   close: () => void,
 ): void {
-  const gone = shown?.kind === "item" && !items.some((each) => each.id === shown.itemId);
+  const gone = shown !== null && face === null;
 
   useEffect(() => {
     if (gone) close();
@@ -130,13 +135,13 @@ function useCloseWhenGone(
 
 function useCloseCard({
   shown,
-  items,
+  face,
   setShown,
   focusField,
   release,
 }: Readonly<{
   shown: Readonly<Shown> | null;
-  items: ReadonlyArray<Item>;
+  face: Readonly<Face> | null;
   setShown: (shown: Shown | null) => void;
   focusField: () => void;
   release: () => void;
@@ -151,7 +156,7 @@ function useCloseCard({
     focusField();
   }, [close, focusField]);
 
-  useCloseWhenGone(shown, items, close);
+  useCloseWhenGone(shown, face, close);
 
   return { close, dismiss };
 }
@@ -211,6 +216,8 @@ function usePasteSaving({
 
 export function usePaste({ save, focusOnMount, items, queue, open }: PasteOptions) {
   const { shown, setShown, value, setValue, release } = useShownCard(items);
+  const hidden = useHidden();
+  const face = shownFace(shown, { items, hidden });
   const field = useRef<HTMLInputElement>(null);
 
   const focusField = useCallback(() => {
@@ -220,8 +227,15 @@ export function usePaste({ save, focusOnMount, items, queue, open }: PasteOption
   useFocusOnMount(field, focusOnMount);
 
   const card = { shown, setShown, focusField, release };
-  const { saving, submit, retry } = usePasteSaving({ ...card, value, queue, save, setValue, open });
-  const { close, dismiss } = useCloseCard({ ...card, items });
+  const { saving, submit, retry } = usePasteSaving({
+    ...card,
+    value,
+    queue,
+    save,
+    setValue,
+    open,
+  });
+  const { close, dismiss } = useCloseCard({ ...card, face });
 
   const change = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
@@ -232,7 +246,6 @@ export function usePaste({ save, focusOnMount, items, queue, open }: PasteOption
     [release, setShown, setValue],
   );
 
-  const face = shown === null ? null : faceOf(shown, items);
   const openShown = useOpenShown(shown, close, open);
 
   return { field, value, shown, face, saving, change, close, dismiss, submit, retry, openShown };

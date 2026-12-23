@@ -23,6 +23,8 @@ export const GuardedDeleteRequestSchema = z.object({
   ),
 });
 
+export type GuardedDeleteRequest = z.infer<typeof GuardedDeleteRequestSchema>;
+
 export const GuardedDeleteResponseSchema = z.object({ outcome: z.enum(["deleted", "gone"]) });
 
 export const DeleteRefusedSchema = z.union([

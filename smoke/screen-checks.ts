@@ -5,7 +5,8 @@ import { z } from "zod";
 import { SETTING_IDS, settingPath } from "../web/src/address.ts";
 import type { SettingId } from "../web/src/address.ts";
 import { ANNOUNCE_SETTLE_MS } from "../web/src/Announcement.tsx";
-import { DELETE_LABEL, MORE_LABEL } from "../web/src/reader-text.ts";
+import { DELETE_LABEL } from "../web/src/delete-text.ts";
+import { MORE_LABEL } from "../web/src/reader-text.ts";
 import { EXCEPTION_TEXT } from "../web/src/setting-exceptions.ts";
 import { SETTING_TITLES, SETTINGS_PAGE } from "../web/src/settings-text.ts";
 import { INSTANCE_LABEL, MENU_LABEL, MESSAGES_LABEL } from "../web/src/text.ts";
@@ -117,14 +118,22 @@ export async function openPhoneMenu(page: Page): Promise<void> {
   await masthead(page).getByRole("button", { name: MENU_LABEL, exact: true }).click();
 }
 
-export async function askToDelete(page: Page): Promise<void> {
-  await page.getByRole("button", { name: MORE_LABEL, exact: true }).click();
-  await menuEntry(page, DELETE_LABEL).click();
+export async function askToDelete(
+  page: Page,
+  passes: () => Promise<void> = () => Promise.resolve(),
+): Promise<void> {
+  await page.getByRole("button", { name: MORE_LABEL, exact: true }).press("Enter");
+  await passes();
+  await menuEntry(page, DELETE_LABEL).press("Enter");
+}
+
+export async function followMasthead(page: Page, name: string): Promise<void> {
+  await masthead(page).getByRole("link", { name, exact: true }).click();
 }
 
 export async function openFromMasthead(page: Page, name: string): Promise<void> {
   await page.goto("/");
-  await masthead(page).getByRole("link", { name, exact: true }).click();
+  await followMasthead(page, name);
 }
 
 export async function expectNoSidewaysScroll(page: Page): Promise<void> {

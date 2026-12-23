@@ -1,5 +1,6 @@
 import {
   OlderSwapResponseSchema,
+  SHELF_WITHOUT_MAX,
   ShelfResponseSchema,
 } from "../../src/core/contract/shelf-contract.ts";
 import type { OlderSwapRequest, ShelfItem } from "../../src/core/contract/shelf-contract.ts";
@@ -10,9 +11,17 @@ import { DATABASE_WRITE_DEADLINE_MS } from "./write-deadlines.ts";
 
 const SHELF_PATH = "/api/shelf";
 
-export async function readShelf(database: string, signal: AbortSignal): Promise<ShelfAnswer> {
+export async function readShelf(
+  database: string,
+  deleting: ReadonlyArray<number>,
+  signal: AbortSignal,
+): Promise<ShelfAnswer> {
   const reading = rememberedItem(database);
-  const path = reading === null ? SHELF_PATH : `${SHELF_PATH}?reading=${String(reading)}`;
+  const query = new URLSearchParams([
+    ...(reading === null ? [] : [["reading", String(reading)]]),
+    ...(deleting.length === 0 ? [] : [["without", deleting.slice(0, SHELF_WITHOUT_MAX).join(",")]]),
+  ]);
+  const path = query.size === 0 ? SHELF_PATH : `${SHELF_PATH}?${query.toString()}`;
   const response = await callOk("GET", path, { signal, database, tolerates: [404, 412] });
 
   if (response.status === 404) return { kind: "no-route" };

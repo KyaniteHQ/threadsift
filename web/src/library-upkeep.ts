@@ -1,20 +1,18 @@
 import { useCallback } from "react";
-import { flushSync } from "react-dom";
 
-import { itemIdOf } from "../../src/core/contract/item-path.ts";
-import { pathOf } from "./address.ts";
-import { regenerateDigest, removeItem, saveLink } from "./api.ts";
+import { regenerateDigest, saveLink } from "./api.ts";
 import type { SaveResult, SaveTarget } from "./api.ts";
 import { useLoadedDatabase } from "./database-context.ts";
+import { useLibraryStore } from "./library-store.ts";
 import type { Reads } from "./list-reads.ts";
-import { standingStill, withKnown, withoutItem } from "./list-state.ts";
+import { standingStill, withKnown } from "./list-state.ts";
 import type { SetList } from "./list-state.ts";
-import { useRoute } from "./navigate-context.ts";
 import { useMark } from "./use-marks.ts";
 import type { Mark } from "./use-marks.ts";
 
 export function useSave(reads: Reads, setList: SetList) {
   const database = useLoadedDatabase();
+  const { deletions } = useLibraryStore();
 
   return useCallback(
     async (target: SaveTarget): Promise<SaveResult> => {
@@ -28,45 +26,26 @@ export function useSave(reads: Reads, setList: SetList) {
       setList((current) =>
         withKnown(current, result.item, result.change === "added" ? "new" : "known"),
       );
+
+      if (target.kind === "paste") deletions.keep(result.item.id);
+
       reads.reload();
 
       return result;
     },
-    [database, reads, setList],
+    [database, deletions, reads, setList],
   );
 }
 
-export function useRemove(setList: SetList, reads: Reads) {
-  const database = useLoadedDatabase();
-
-  return useCallback(
-    async (id: number, whenGone: () => void): Promise<void> => {
-      await removeItem(id, database);
-
-      flushSync(() => {
-        setList((current) => withoutItem(current, id));
-        whenGone();
-      });
-
-      reads.reload();
-    },
-    [database, reads, setList],
-  );
-}
-
-export function useForget(setList: SetList, reads: Reads) {
-  const { now, gone } = useRoute();
+export function useForget(reads: Reads) {
+  const { deletions } = useLibraryStore();
 
   return useCallback(
     (id: number) => {
-      const { address, visit } = now();
-
-      setList((current) => withoutItem(current, id));
+      deletions.missing(id);
       reads.reload();
-
-      if (itemIdOf(pathOf(address)) === id) gone(visit);
     },
-    [gone, now, reads, setList],
+    [deletions, reads],
   );
 }
 

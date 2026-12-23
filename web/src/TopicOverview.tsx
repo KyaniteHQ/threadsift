@@ -11,6 +11,7 @@ import { keyed } from "./keyed.ts";
 import { PlaceLink } from "./PlaceLink.tsx";
 import { AlertRegion } from "./RetryRegions.tsx";
 import { TOPIC_PAGE, builtFromLabel, citationLabel } from "./topic-text.ts";
+import { useHidden } from "./use-hidden.ts";
 
 type Cited = Overview["cited"][number];
 
@@ -34,6 +35,8 @@ function Line({
   line: string;
   cited: Overview["cited"];
 }>) {
+  const hidden = useHidden();
+
   return (
     <p className="tp-line" dir="auto">
       {keyed(overviewTokens(line)).map(({ key, text }) => {
@@ -43,7 +46,9 @@ function Line({
 
         const source = cited.find((candidate) => candidate.id === id);
 
-        return source === undefined ? null : <Citation key={key} source={source} />;
+        return source === undefined || hidden.has(id) ? null : (
+          <Citation key={key} source={source} />
+        );
       })}
     </p>
   );
