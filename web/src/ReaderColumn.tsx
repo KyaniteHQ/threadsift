@@ -4,7 +4,13 @@ import type { ItemDetail } from "../../src/core/contract/item-detail-wire.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { shownUrl } from "../../src/core/contract/link-place.ts";
 import { readerFacts } from "./kept-strip.ts";
-import { DIGEST_PENDING, READER_LOADING, digestFailureNote, postedLabel } from "./reader-text.ts";
+import {
+  DIGEST_PENDING,
+  READER_LOADING,
+  WHOLE_PICTURE,
+  digestFailureNote,
+  postedLabel,
+} from "./reader-text.ts";
 import { HeadNote, Note } from "./ReaderNote.tsx";
 import { DigestWait, ReaderFiled, ReaderSummary } from "./ReaderSummary.tsx";
 import { isDate, savedLabel } from "./saved-label.ts";
@@ -39,6 +45,14 @@ function HeadPicture({ image: { url, alt } }: Readonly<{ image: NonNullable<Item
   return failed ? null : (
     <div className="rd-pic">
       <img src={url} alt={alt} decoding="async" onError={fail} />
+      <a
+        className="rd-whole"
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={WHOLE_PICTURE}
+        title={WHOLE_PICTURE}
+      />
     </div>
   );
 }

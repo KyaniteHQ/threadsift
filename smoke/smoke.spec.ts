@@ -51,7 +51,7 @@ test("while a restore holds the library, a Note save, a Paste and the Reddit arc
   await test.step(CSP_STEP, () => expectNoCspViolations(page));
 });
 
-test("the list rows show the stored picture with Card images On and request none with Off, in one column beside the filters also in a browser that kept the Grid layout", async ({
+test("the list rows show the stored picture with Card images On and request none with Off, in one column beside the filters also in a browser that kept the Grid layout, and an article's Reader shows its first picture once", async ({
   page,
 }) => {
   const expectNoCspViolations = await startScenario(page);

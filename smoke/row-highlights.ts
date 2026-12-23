@@ -81,4 +81,5 @@ export async function removeRowHighlights(page: Page, id: number): Promise<void>
   await expect(row.locator(".it-highlight")).toHaveText(OLDER_LINE);
   await entries.first().locator(".hl-remove").click();
   await expect(row.locator(".it-highlight")).toHaveCount(0);
+  await closeReader(page);
 }

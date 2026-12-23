@@ -51,6 +51,7 @@
   --line-2: var(--band-ctl-line);
   --surface-2: color-mix(in srgb, var(--on-band) 12%, var(--band));
   --btn-bg: transparent;
+  --rd-mat: var(--band);
   background: var(--band);
 }
 .app[data-style="marker"] .rd-topic {
@@ -220,7 +221,7 @@
   line-height: 1.55;
   word-spacing: 0;
 }
-.app[data-style="ink"] .rd-orig .md p:not(:has(.rd-media)) + p {
+.app[data-style="ink"] .rd-orig .md p:not(:has(.rd-media)) + p:not(:has(.rd-media)) {
   margin-top: 0;
   text-indent: 1.6em;
 }

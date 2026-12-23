@@ -5,6 +5,7 @@ import { isImageRouteOf } from "../../src/core/contract/file-keys.ts";
 import { TEXT, imageText, projectTree } from "../../src/core/contract/text-projection.ts";
 import type { HastNode, Piece } from "../../src/core/contract/text-projection.ts";
 import { idsAttribute } from "./highlight-ids.ts";
+import { rehypeLeadPicture } from "./lead-picture.ts";
 import { rehypeDirection } from "./post-direction.ts";
 import type { QuoteLines } from "./x-quote-lines.ts";
 
@@ -171,8 +172,10 @@ export function markPlugins(
   spans: ReadonlyArray<MarkSpan>,
   itemId: number | null,
   quotes?: QuoteLines | null,
+  headPicture: string | null = null,
 ): PluggableList {
   const plugins: PluggableList = [[rehypeDirection, quotes]];
   if (spans.length > 0) plugins.push([rehypeMarks, { spans, itemId }]);
+  if (headPicture !== null) plugins.push([rehypeLeadPicture, headPicture]);
   return plugins;
 }

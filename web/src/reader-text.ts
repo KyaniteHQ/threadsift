@@ -91,6 +91,7 @@ export const ALL_REMOVED =
 export const AUTHOR_LABEL = "Author";
 export const SHOW_FULL_COMMENT = "Show full comment";
 export const SHOW_LESS = "Show less";
+export const WHOLE_PICTURE = "Open the whole picture";
 export const HIGHLIGHT_LABEL = "Highlight";
 export const COPY_FAILED = "Couldn’t copy";
 export const REMOVE_LABEL = "Remove";

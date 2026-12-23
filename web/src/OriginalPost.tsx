@@ -1,3 +1,4 @@
+import { ARTICLE_KIND } from "../../src/core/contract/item-contract.ts";
 import type { ItemDetail } from "../../src/core/contract/item-detail-wire.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { statusIdOf } from "../../src/core/contract/links.ts";
@@ -38,6 +39,7 @@ export function OriginalPost({
         targetKey={POST_KEY}
         itemId={item.id}
         images={detail.images}
+        headPicture={item.kind === ARTICLE_KIND ? (item.image?.url ?? null) : null}
         onHeadings={onHeadings}
       />
     </section>

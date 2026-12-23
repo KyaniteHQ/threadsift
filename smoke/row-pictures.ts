@@ -4,9 +4,11 @@ import type { Locator, Page } from "@playwright/test";
 import type { Settings } from "../design/system/settings-table.ts";
 import { isImageRouteOf } from "../src/core/contract/file-keys.ts";
 import { sequence } from "../tools/readme-images/sequence.ts";
+import { HIGHLIGHT_LABEL, WHOLE_PICTURE } from "../web/src/reader-text.ts";
 import { rowOf } from "./address-items.ts";
 import { heldGet } from "./held-reads.ts";
 import { afterTwoFrames } from "./reader-side-items.ts";
+import { closeReader } from "./reading-progress-flow.ts";
 
 export function storedPng(page: Page, width: number, height: number) {
   return page.evaluate(
@@ -148,4 +150,52 @@ export async function expectPictureRequests(
     expect(pictures).toEqual([]);
     await expect(page.locator("article.it .it-media")).toHaveCount(0);
   }
+}
+
+async function opened(page: Page, id: number): Promise<void> {
+  await rowOf(page, id).locator(".it-open").click();
+  await expect(page.locator(".reader .rd-orig .md > p").last()).toBeVisible();
+}
+
+const inText = (page: Page) => page.locator(".rd-orig .rd-media img");
+
+const whole = (page: Page) => page.getByRole("link", { name: WHOLE_PICTURE, exact: true });
+
+const firstParagraph = (page: Page) => page.locator(".rd-orig .md > p:visible").first();
+
+export async function checkLeadPicture(
+  page: Page,
+  { plain, captioned }: Readonly<{ plain: number; captioned: number }>,
+): Promise<void> {
+  await opened(page, plain);
+  await expect(page.locator(".rd-pic img")).toBeVisible();
+  await expect(inText(page)).toBeHidden();
+  const address = await page.locator(".rd-pic img").getAttribute("src");
+  await expect(whole(page)).toHaveAttribute("href", address ?? "");
+  const text = await firstParagraph(page).innerText();
+  await firstParagraph(page).selectText();
+  await page.getByRole("button", { name: HIGHLIGHT_LABEL, exact: true }).click();
+  await expect(firstParagraph(page).locator("mark")).toHaveText(text);
+  await page.reload();
+  await expect(firstParagraph(page).locator("mark")).toHaveText(text);
+  await expect(inText(page)).toBeHidden();
+  await page.locator(".reader .hl-remove").click();
+  await expect(page.locator(".reader .hl-entry")).toHaveCount(0);
+
+  const pictures = (url: URL) => isImageRouteOf(url.pathname, plain);
+  await page.route(pictures, (route) => route.abort());
+  try {
+    await page.reload();
+    await expect(page.locator(".rd-orig .md > p").first(), "the picture's link").toBeVisible();
+    await expect(whole(page)).toHaveCount(0);
+  } finally {
+    await page.unroute(pictures);
+  }
+  await closeReader(page);
+
+  await opened(page, captioned);
+  await expect(page.locator(".rd-pic img")).toBeVisible();
+  await expect(inText(page)).toBeVisible();
+  await expect(whole(page)).toHaveCount(0);
+  await closeReader(page);
 }

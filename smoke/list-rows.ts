@@ -20,6 +20,7 @@ import {
 } from "./row-digests.ts";
 import { keepRowHighlights, removeRowHighlights } from "./row-highlights.ts";
 import {
+  checkLeadPicture,
   checkLoadingPicture,
   checkRowPictures,
   expectPictureRequests,
@@ -81,7 +82,7 @@ async function checkRows(page: Page, seeded: Awaited<ReturnType<typeof seedRows>
     url: "https://example.com/room-avatar",
     page: {
       title: "Room avatar",
-      markdown: `![Avatar](${await storedPng(page, 64, 64)})\n\n${RECORDING_NOTES}`,
+      markdown: `![Avatar](${await storedPng(page, 64, 64)})\n\nThe rehearsal room at night\n\n${RECORDING_NOTES}`,
     },
   });
   const social = await savedItem(page.request, {
@@ -160,4 +161,5 @@ async function checkRows(page: Page, seeded: Awaited<ReturnType<typeof seedRows>
     page.off("request", record);
   }
   await removeRowHighlights(page, thread);
+  await checkLeadPicture(page, { plain: illustrated, captioned: avatar });
 }

@@ -280,7 +280,7 @@ For an X Item with a stored author, the meta line under the title names that aut
 
 The X byline is one profile link for the picture, the display name and the @handle. The official X logo uses `--x-logo`, black on Light and Sepia and white on Dark.
 
-The head holds the title, the line with the Source, the author, the date and the comment counts, then the Topic and the Tags, and the picture. The facts on a line stand apart by space, never by a separator. An Item with no picture gets no cover in the Reader, and its head closes up.
+The head holds the title, the line with the Source, the author, the date and the comment counts, then the Topic and the Tags, and the picture. The facts on a line stand apart by space, never by a separator. An Item with no picture gets no cover in the Reader, and its head closes up. When an article's text opens with the picture in the head, the text leaves it out, and the one in the head is a link to the whole picture, because the head crops it. The text keeps a picture that has a caption, carries a Highlight or stands later, and the first one too when the head cannot load it.
 
 While an Item's first Digest is being written and no retry is offered, the Summary section holds the pending message and the waiting line. In every other pending case, such as a later Digest, the pending message is a note with no waiting line, after the earlier Digest when there is one. Reader notes are upright, never italic.
 
