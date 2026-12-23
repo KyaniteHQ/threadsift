@@ -11,12 +11,19 @@ import {
   staleDuring,
   withKnown,
   withMore,
-  withRead,
-  withReadingProgress,
-  withoutItem,
+  withCopy,
 } from "../web/src/list-state.ts";
 import type { ListState, Ready } from "../web/src/list-state.ts";
-import { COUNTS, NO_SEARCH, OLDEST, idsOf, itemOf, ready, readyOf } from "./list-fixtures.ts";
+import {
+  COUNTS,
+  NO_SEARCH,
+  OLDEST,
+  idsOf,
+  itemOf,
+  ready,
+  readyOf,
+  since,
+} from "./list-fixtures.ts";
 
 const FIVE = itemOf(5, 500);
 const FOUR = itemOf(4, 400);
@@ -35,10 +42,11 @@ const postedOf = (id: number, savedAt: number, postedAt: number | null): Item =>
 });
 
 const placing = (list: Ready, item: Item): ListState =>
-  withRead(withKnown(list, item), { ...item, title: "Item, renamed" });
+  withCopy(withKnown(list, item), { ...item, title: "Item, renamed" }, "read");
 const moving = (list: Ready, item: Item): ListState =>
-  withRead(withKnown(list, item), { ...item, source: "x" });
-const renaming = (list: Ready): ListState => withRead(list, { ...FIVE, title: "Item 5, renamed" });
+  withCopy(withKnown(list, item), { ...item, source: "x" }, "read");
+const renaming = (list: Ready): ListState =>
+  withCopy(list, { ...FIVE, title: "Item 5, renamed" }, "read");
 const page = (items: ReadonlyArray<Item>, next: string | null) => ({ items, next });
 
 describe("a changed Item that the list holds only apart is placed by its saved date and id", () => {
@@ -102,28 +110,30 @@ describe("a changed Item keeps the rows and the counts true", () => {
     assert.deepEqual(idsOf(list), [5, 4]);
     assert.equal(readyOf(list).items[0]?.title, "Item 5, renamed");
     const separate = { ...readyOf(list), known: [FOUR, FIVE] };
-    const progressed = readyOf(withReadingProgress(separate, 5, 40));
+    const progressed = readyOf(withCopy(separate, { ...FIVE, readingProgress: 40 }, "write"));
     assert.equal(progressed.items[0]?.readingProgress, 40);
     assert.equal(progressed.known.find((item) => item.id === 5)?.readingProgress, 40);
     assert.deepEqual(progressed.items[1], FOUR);
     const processing = { ...FIVE, status: "processing", reason: null, retry: null } as const;
     const pending = ready([processing, FOUR], null, SEARCH_A);
     const waiting = { ...processing, wait: { reason: "reddit-limit", retryAt: 900 } } as const;
-    const advanced = withReadingProgress(pending, 5, 75);
-    const polled = readyOf(withRead(advanced, { ...waiting, readingProgress: 10 }));
+    const advanced = withCopy(pending, { ...processing, readingProgress: 75 }, "write");
+    const polled = readyOf(
+      withCopy(advanced, { ...waiting, readingProgress: 10 }, "outdated-read"),
+    );
     assert.equal(polled.items[0]?.readingProgress, 75);
     const old = { ...pending, items: [{ ...processing, readingProgress: 10 }] };
-    const slow = readyOf(loaded(polled, old, pending.known));
+    const slow = readyOf(loaded(polled, old, since(pending, 5)));
     assert.equal(slow.items[0]?.readingProgress, 75);
     assert.deepEqual(slow.items[0]?.wait, waiting.wait);
     assert.equal(staleAfter(pending, waiting), null);
-    assert.deepEqual(readyOf(withRead(pending, waiting)).items[0]?.wait, waiting.wait);
+    assert.deepEqual(readyOf(withCopy(pending, waiting, "read")).items[0]?.wait, waiting.wait);
     assert.equal(staleAfter(pending, { ...processing, readingProgress: 50 }), null);
     assert.equal(staleAfter(pending, FIVE), "pages");
   });
 
   it("moves the Source counts of an unfiltered list", () => {
-    const list = withRead(ready([FIVE, FOUR], null), { ...FIVE, source: "x" });
+    const list = withCopy(ready([FIVE, FOUR], null), { ...FIVE, source: "x" }, "read");
 
     assert.deepEqual(readyOf(list).counts.sources, [
       { key: "reddit", count: 1 },
@@ -136,7 +146,7 @@ describe("a changed Item keeps the rows and the counts true", () => {
     const digested = { ...FIVE, digestTitle: "Digest 5", shownTitle: "Digest 5", summary: "Sum" };
     const sorted = { ...digested, digestTopic: "Topic", digestTopicKey: "topic", tags: ["a"] };
 
-    assert.deepEqual(readyOf(withRead(list, sorted)).items[0], sorted);
+    assert.deepEqual(readyOf(withCopy(list, sorted, "read")).items[0], sorted);
     assert.equal(staleAfter(list, digested), "row");
     assert.equal(staleAfter(list, sorted), "counts");
     assert.equal(staleAfter(list, { ...FIVE, postedAt: 700 }), "row");
@@ -166,14 +176,14 @@ describe("a changed Item keeps the rows and the counts true", () => {
 
   it("leaves the list as it is when a read of the counts alone fails, and marks a failed read of the pages", () => {
     const list = ready([FIVE, FOUR], "400.4");
-    const failed = { answer: null, filters: NO_SEARCH, before: list.known };
+    const failed = { answer: null, filters: NO_SEARCH, since: since(list) };
 
     assert.equal(taken(list, { ...failed, stale: "counts" }), list);
     assert.equal(moreOf(taken(list, { ...failed, stale: "pages" })), "reload-failed");
   });
 
   it("leaves the counts of a filtered list to the next read, because the server counts them", () => {
-    const list = withRead(ready([FIVE, FOUR], null, SEARCH_A), { ...FIVE, source: "x" });
+    const list = withCopy(ready([FIVE, FOUR], null, SEARCH_A), { ...FIVE, source: "x" }, "read");
 
     assert.deepEqual(readyOf(list).counts, COUNTS);
   });
@@ -188,8 +198,8 @@ describe("a changed Item keeps the rows and the counts true", () => {
   it("changes nothing for an Item the list does not know or for an answer equal to what it holds", () => {
     const list = ready([FIVE, FOUR], null);
 
-    assert.equal(withRead(list, itemOf(8, 800)), list);
-    assert.equal(withRead(list, FIVE), list);
+    assert.equal(withCopy(list, itemOf(8, 800), "read"), list);
+    assert.equal(withCopy(list, FIVE, "read"), list);
   });
 });
 
@@ -201,7 +211,7 @@ describe("the pages the browser reads join the list without repeating or skippin
       list,
       page(overlap, null),
       { query: QUERY_A, cursor: "400.4" },
-      list.known,
+      since(list),
     );
 
     assert.deepEqual(idsOf(next), [5, 4, 3]);
@@ -211,45 +221,37 @@ describe("the pages the browser reads join the list without repeating or skippin
 
     const opened = { ...itemOf(3, 300), readingProgress: 20 };
     const reading = { ...list, known: [...list.known, opened] };
-    const saved = readyOf(withReadingProgress(reading, 3, 80));
+    const saved = readyOf(withCopy(reading, { ...opened, readingProgress: 80 }, "write"));
     const late = appended(
       saved,
       page([opened], null),
       { query: QUERY_A, cursor: "400.4" },
-      reading.known,
+      since(reading, 3),
     );
 
     assert.equal(readyOf(late).items[2]?.readingProgress, 80);
     assert.equal(late.known.find((item) => item.id === 3)?.readingProgress, 80);
   });
 
-  it("keeps the status a poll read for an Item outside the rows when an older page that holds it arrives", () => {
-    const stored = itemOf(3, 300);
-    const processing = { ...stored, status: "processing", reason: null, retry: null } as const;
-    const list = ready([FIVE, FOUR], "400.4", SEARCH_A);
-    const asking = { ...list, known: [...list.known, processing] };
-    const polled = withRead(asking, stored);
-    const next = appended(
-      polled,
-      page([processing], null),
-      { query: QUERY_A, cursor: "400.4" },
-      asking.known,
-    );
-
-    assert.equal(polled.known.find((item) => item.id === 3)?.status, "ready");
-    assert.equal(readyOf(next).items[2]?.status, "ready");
-    assert.equal(next.known.find((item) => item.id === 3)?.status, "ready");
-  });
-
   it("drops a page that was read for another query or another cursor", () => {
     const list = ready([FIVE, FOUR], "400.4", SEARCH_A);
 
     assert.equal(
-      appended(list, page([itemOf(3, 300)], null), { query: QUERY_B, cursor: "400.4" }, list.known),
+      appended(
+        list,
+        page([itemOf(3, 300)], null),
+        { query: QUERY_B, cursor: "400.4" },
+        since(list),
+      ),
       list,
     );
     assert.equal(
-      appended(list, page([itemOf(3, 300)], null), { query: QUERY_A, cursor: "300.3" }, list.known),
+      appended(
+        list,
+        page([itemOf(3, 300)], null),
+        { query: QUERY_A, cursor: "300.3" },
+        since(list),
+      ),
       list,
     );
   });
@@ -267,12 +269,16 @@ describe("the pages the browser reads join the list without repeating or skippin
     const apart = itemOf(9, 450);
     const before = withKnown(ready([FIVE, FOUR], null), apart);
     const edited = { ...FIVE, title: "Item 5, renamed" };
-    const after = loaded(before, {
-      items: [edited],
-      counts: COUNTS,
-      next: null,
-      filters: SEARCH_A,
-    });
+    const after = loaded(
+      before,
+      {
+        items: [edited],
+        counts: COUNTS,
+        next: null,
+        filters: SEARCH_A,
+      },
+      since(before),
+    );
 
     assert.deepEqual(idsOf(after), [5]);
     assert.deepEqual(
@@ -284,17 +290,5 @@ describe("the pages the browser reads join the list without repeating or skippin
       ],
     );
     assert.equal(readFor(after, QUERY_A), true);
-  });
-});
-
-describe("deleting an Item takes it out of the rows and of the Items the list knows", () => {
-  it("removes it from both at once", () => {
-    const list = withoutItem(ready([FIVE, FOUR], null), 5);
-
-    assert.deepEqual(idsOf(list), [4]);
-    assert.deepEqual(
-      list.known.map(({ id }) => id),
-      [4],
-    );
   });
 });

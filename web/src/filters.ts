@@ -1,5 +1,5 @@
-import { SEARCH_MAX, SOURCES } from "../../src/core/contract/item-contract.ts";
-import type { ItemSort, Source } from "../../src/core/contract/item-contract.ts";
+import { DEFAULT_VIEW, SEARCH_MAX, SOURCES } from "../../src/core/contract/item-contract.ts";
+import type { ItemSort, ItemView, Source } from "../../src/core/contract/item-contract.ts";
 import { searchTerms } from "../../src/core/contract/search-terms.ts";
 
 export interface Filters {
@@ -10,6 +10,7 @@ export interface Filters {
 }
 
 export interface ListQuery extends Filters {
+  readonly view: ItemView;
   readonly sort: ItemSort;
 }
 
@@ -18,6 +19,10 @@ export type Choice =
   | { readonly facet: "topic" | "tag"; readonly value: string | null };
 
 export const NO_FILTERS: Filters = { q: "", source: null, topic: null, tag: null };
+
+export function listQuery(filters: Readonly<Filters>, sort: ItemSort): ListQuery {
+  return { ...filters, view: DEFAULT_VIEW, sort };
+}
 
 export function chosenCount({ source, topic, tag }: Readonly<Filters>): number {
   return [source, topic, tag].filter((value) => value !== null).length;

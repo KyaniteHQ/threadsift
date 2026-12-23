@@ -1,17 +1,19 @@
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 
-import type { ItemList, ItemPage } from "../../src/core/contract/item-route-wire.ts";
+import { readingStateOf } from "../../src/core/contract/item-contract.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
-import { fetchItems, fetchItemsAfter } from "./api.ts";
 import { queryOf } from "./filters.ts";
 import type { ListQuery } from "./filters.ts";
-import { taken } from "./list-answers.ts";
+import { createItemWrites } from "./item-writes.ts";
+import type { ItemWrites } from "./item-writes.ts";
+import { sinceNow, taken } from "./list-answers.ts";
+import { readFresh } from "./list-fetch.ts";
+import type { Refresh } from "./list-fetch.ts";
 import { useMore } from "./list-more.ts";
-import { precedes, reaches } from "./list-paging.ts";
-import { readFor, staleDuring } from "./list-state.ts";
+import { isPaging, joinsUnloaded, staleDuring } from "./list-state.ts";
 import type { Change, ListState, SetList, Stale, Wiring } from "./list-state.ts";
-import { readThrough } from "./read-through.ts";
+import { useLatest } from "./use-latest.ts";
 import { useTicket } from "./use-ticket.ts";
 import type { Ticket } from "./use-ticket.ts";
 
@@ -19,127 +21,122 @@ export interface Reads {
   readonly more: () => void;
   readonly reload: () => void;
   readonly refresh: (change: Change) => void;
+  readonly restated: (before: Item, after: Item) => void;
   readonly ticket: Ticket;
+  readonly writes: ItemWrites;
 }
 
-interface Refresh {
-  readonly stale: Stale;
-  readonly signal: AbortSignal;
-  readonly latest: Readonly<RefObject<ListState>>;
-  again: Stale | null;
+interface Reading {
+  readonly refresh: (change: Change, invalidate?: boolean) => void;
+  readonly restated: (before: Item, after: Item) => void;
+  readonly uncovered: () => void;
 }
 
-function edgeOf(list: Readonly<ListState>, asked: string): Item | undefined {
-  return readFor(list, asked) ? list.items.at(-1) : undefined;
-}
-
-async function readItems(
+function startReading(
   filters: Readonly<ListQuery>,
-  asked: string,
-  refresh: Readonly<Refresh>,
-): Promise<ItemList | null> {
-  const { signal, latest } = refresh;
-  const first = await fetchItems(filters, signal);
-  const covers = (page: Readonly<ItemPage>) =>
-    signal.aborted ||
-    refresh.again !== null ||
-    reaches(
-      (left, right) => precedes(filters.sort, left, right),
-      page,
-      edgeOf(latest.current, asked),
-    );
-  if (first.next === null || covers(first)) return first;
-
-  const rows = new Map(first.items.map((item) => [item.id, item]));
-  const last = await readThrough<ItemPage, ItemPage>(first, {
-    read: (cursor) => fetchItemsAfter(filters, cursor, signal),
-    covers,
-    joined: (_, page) => {
-      for (const item of page.items) {
-        rows.delete(item.id);
-        rows.set(item.id, item);
-      }
-      return page;
-    },
-  });
-
-  if (last === null) return null;
-  return { ...first, items: [...rows.values()], next: last.next };
-}
-
-function readFresh(
-  filters: Readonly<ListQuery>,
-  asked: string,
-  refresh: Readonly<Refresh>,
-): Promise<ItemList | null> {
-  return refresh.stale === "pages"
-    ? readItems(filters, asked, refresh)
-    : fetchItems(filters, refresh.signal);
-}
-
-function useListRead(
-  filters: Readonly<ListQuery>,
-  { setList, ticket }: Readonly<Wiring>,
+  { setList, ticket, writes }: Readonly<Wiring>,
   latest: Readonly<RefObject<ListState>>,
-) {
-  const request = useRef<((change: Change) => void) | null>(null);
-  useEffect(() => {
-    const asked = queryOf(filters);
-    let active: Refresh | null = null;
-    const read = async (stale: Stale): Promise<void> => {
-      const signal = stale === "pages" ? ticket.take() : ticket.current();
-      const refresh: Refresh = { stale, signal, latest, again: null };
-      active = refresh;
-      const before = latest.current.known;
-      const answer = await readFresh(filters, asked, refresh).catch(() => null);
+  covered: Readonly<RefObject<boolean>>,
+): Reading {
+  const asked = queryOf(filters);
+  let active: Refresh | null = null;
+  let owed = false;
 
-      if (signal.aborted) return;
-      active = null;
-      if (refresh.again === null) {
-        setList((current) => taken(current, { stale, answer, filters, before }));
-      } else {
-        void read(refresh.again);
-      }
-    };
+  const read = async (stale: Stale): Promise<void> => {
+    const signal = stale === "pages" ? ticket.take() : ticket.current();
+    const refresh: Refresh = { stale, signal, latest, again: null };
+    active = refresh;
+    if (stale === "pages") owed = false;
+    const since = sinceNow(latest.current, writes);
+    const answer = await readFresh(filters, asked, refresh).catch(() => null);
 
-    const refreshList = (change: Change, invalidate: boolean) => {
+    if (signal.aborted) return;
+    active = null;
+    if (refresh.again === null) {
+      setList((current) => taken(current, { stale, answer, filters, since }));
+    } else {
+      void read(refresh.again);
+    }
+  };
+
+  return {
+    refresh: (change, invalidate = true) => {
       if (active === null && change !== "row") void read(change);
       else if (active !== null && invalidate) {
         active.again = staleDuring(active.stale, active.again, change);
       }
-    };
-    request.current = (change) => {
-      refreshList(change, true);
-    };
+    },
+    restated: (before, after) => {
+      if (readingStateOf(before) === readingStateOf(after)) return;
+
+      const running = active !== null || isPaging(latest.current);
+
+      if (!running && !joinsUnloaded(latest.current, before, after)) return;
+
+      if (running || !covered.current) void read("pages");
+      else owed = true;
+    },
+    uncovered: () => {
+      if (owed) void read("pages");
+    },
+  };
+}
+
+function useListRead(
+  filters: Readonly<ListQuery>,
+  { setList, ticket, writes }: Readonly<Wiring>,
+  latest: Readonly<RefObject<ListState>>,
+  covered: boolean,
+): Readonly<RefObject<Reading | null>> {
+  const reading = useRef<Reading | null>(null);
+  const coveredNow = useLatest(covered);
+
+  useEffect(() => {
+    const started = startReading(filters, { setList, ticket, writes }, latest, coveredNow);
     let hidden = document.hidden;
     const visible = () => {
-      if (!document.hidden) refreshList("pages", hidden);
+      if (!document.hidden) started.refresh("pages", hidden);
       hidden = document.hidden;
     };
 
+    reading.current = started;
     document.addEventListener("visibilitychange", visible);
-    void read("pages");
+    started.refresh("pages");
+
     return () => {
-      request.current = null;
+      reading.current = null;
       document.removeEventListener("visibilitychange", visible);
     };
-  }, [filters, latest, ticket, setList]);
+  }, [coveredNow, filters, latest, setList, ticket, writes]);
 
-  return useCallback((change: Change) => request.current?.(change), []);
+  useEffect(() => {
+    if (!covered) reading.current?.uncovered();
+  }, [covered]);
+
+  return reading;
 }
 
 export function useReads(
   setList: SetList,
   filters: Readonly<ListQuery>,
   latest: Readonly<RefObject<ListState>>,
+  covered: boolean,
 ): Reads {
   const ticket = useTicket();
-  const wiring = { setList, ticket };
-  const refresh = useListRead(filters, wiring, latest);
-  const reload = useCallback(() => {
-    refresh("pages");
-  }, [refresh]);
+  const [writes] = useState(createItemWrites);
+  const wiring = { setList, ticket, writes };
+  const reading = useListRead(filters, wiring, latest, covered);
   const more = useMore(wiring, filters, latest);
 
-  return useMemo(() => ({ more, reload, refresh, ticket }), [more, reload, refresh, ticket]);
+  return useMemo(
+    () => ({
+      more,
+      ticket,
+      writes,
+      reload: () => reading.current?.refresh("pages"),
+      refresh: (change) => reading.current?.refresh(change),
+      restated: (before, after) => reading.current?.restated(before, after),
+    }),
+    [more, reading, ticket, writes],
+  );
 }

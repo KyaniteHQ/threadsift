@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { readStatus } from "./item-reads.ts";
+import type { ItemRead } from "./item-reads.ts";
+import type { ItemWrites, Written } from "./item-writes.ts";
 import type { Ticket } from "./use-ticket.ts";
 
 const POLL_MS = 1000;
@@ -27,7 +29,8 @@ function pauseAfter({ reads, wait }: Pick<Pending, "reads" | "wait">): number {
 
 interface Polled {
   readonly ticket: Ticket;
-  readonly onRead: (item: Readonly<Item>) => void;
+  readonly since: ItemWrites["since"];
+  readonly onRead: (item: Readonly<Item>, written: Written) => void;
   readonly onGone: (id: number) => void;
 }
 
@@ -65,12 +68,16 @@ class ItemPolling {
 
   private async read(id: number, started: Pending): Promise<void> {
     const mine = this.callbacks.ticket.current();
+    const written = this.callbacks.since();
     const wanted = () => this.pending.get(id) === started && !document.hidden;
     const answer = await readStatus(id, wanted, mine).catch(() => FAILED);
     this.running -= 1;
 
     if (this.pending.get(id) === started) {
-      this.complete(id, started, answer === null || !mine.aborted ? answer : FAILED);
+      this.complete(id, started, {
+        answer: answer === null || !mine.aborted ? answer : FAILED,
+        written,
+      });
     }
     this.schedule();
   }
@@ -78,7 +85,7 @@ class ItemPolling {
   private complete(
     id: number,
     started: Pending,
-    answer: Item | "gone" | typeof FAILED | null,
+    { answer, written }: Readonly<{ answer: ItemRead | typeof FAILED | null; written: Written }>,
   ): void {
     this.pending.delete(id);
     if (answer === null) {
@@ -94,7 +101,7 @@ class ItemPolling {
       wait: answer === FAILED ? started.wait : answer.wait,
     };
     this.pending.set(id, { ...item, due: Date.now() + pauseAfter(item) });
-    if (answer !== FAILED) this.callbacks.onRead(answer);
+    if (answer !== FAILED) this.callbacks.onRead(answer, written);
   }
 
   update(ids: string, polled: Polled): void {
@@ -123,14 +130,12 @@ class ItemPolling {
 
 export function useItemPolling(
   ids: string,
-  onRead: Polled["onRead"],
-  onGone: Polled["onGone"],
-  ticket: Ticket,
+  { onRead, onGone, ticket, since }: Readonly<Polled>,
 ): void {
-  const [polling] = useState(() => new ItemPolling({ onRead, onGone, ticket }));
+  const [polling] = useState(() => new ItemPolling({ onRead, onGone, ticket, since }));
 
   useEffect(() => polling.listen(), [polling]);
   useEffect(() => {
-    polling.update(ids, { onRead, onGone, ticket });
-  }, [polling, ids, onRead, onGone, ticket]);
+    polling.update(ids, { onRead, onGone, ticket, since });
+  }, [polling, ids, onRead, onGone, ticket, since]);
 }

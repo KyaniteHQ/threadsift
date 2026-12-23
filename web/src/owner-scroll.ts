@@ -2,6 +2,8 @@ import { watchNavigation } from "./reading-place.ts";
 
 export interface Movement {
   readonly moved: () => boolean;
+  readonly moving: () => boolean;
+  readonly unseen: () => boolean;
   readonly driven: () => boolean;
   readonly placed: () => void;
 }
@@ -42,6 +44,7 @@ function watchOwnerInput(slot: HTMLElement, signal: AbortSignal, arm: () => void
 export function watchOwnerScroll(slot: HTMLElement, signal: AbortSignal): Movement {
   let armed = false;
   let moved = false;
+  let moving = false;
   let driven = false;
   let seenAt = slot.scrollTop;
   let layoutKey = layoutKeyOf(slot);
@@ -58,7 +61,8 @@ export function watchOwnerScroll(slot: HTMLElement, signal: AbortSignal): Moveme
   slot.addEventListener(
     "scroll",
     () => {
-      moved ||= scrolledByOwner();
+      moving = scrolledByOwner();
+      moved ||= moving;
       driven = scrolledInPlace() || (driven && sameLayout());
       armed &&= sameLayout();
       seenAt = slot.scrollTop;
@@ -73,6 +77,8 @@ export function watchOwnerScroll(slot: HTMLElement, signal: AbortSignal): Moveme
 
   return {
     moved: () => moved || scrolledByOwner(),
+    moving: () => moving || scrolledByOwner(),
+    unseen: scrolledByOwner,
     driven: () => (driven && sameLayout()) || scrolledInPlace(),
     placed: () => {
       armed = false;

@@ -181,7 +181,24 @@ async function earlyDetail(
   return refreshKey(answer) === request.refresh ? answer : null;
 }
 
-type ListControls = Pick<ReaderControls, "forget" | "reloadList" | "reloadSearch" | "listed">;
+type ListControls = Pick<
+  ReaderControls,
+  "forget" | "reloadList" | "reloadSearch" | "listed" | "confirm"
+>;
+
+function useNewerRow(
+  id: number,
+  listed: number,
+  shown: DetailState,
+  confirm: ListControls["confirm"],
+): void {
+  const revision = shown.status === "ready" ? shown.detail.revision : listed;
+  const newer = revision > listed ? revision : null;
+
+  useEffect(() => {
+    if (newer !== null) void confirm(id);
+  }, [confirm, id, newer]);
+}
 
 function useDetailRead(
   request: Readonly<{ id: number; refresh: string; attempt: number }>,
@@ -231,7 +248,7 @@ function useDetailRead(
 
 export function useItemDetail(
   { id, revision, status, digestOutcome }: Row,
-  { forget, reloadList, reloadSearch, listed }: Readonly<ListControls>,
+  { forget, reloadList, reloadSearch, listed, confirm }: Readonly<ListControls>,
 ) {
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -265,6 +282,7 @@ export function useItemDetail(
   const actions = useActions(setAnswer, setAttempt, { refreshAfterEdit, noteSaved }, state);
   const { reload } = actions;
 
+  useNewerRow(id, revision, state, confirm);
   useListDrop(id, listed, reload);
   useVisibleAgain(reload);
   useRelatedPick(id, state, { reread: reload, forget });

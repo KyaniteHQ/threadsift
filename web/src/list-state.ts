@@ -1,10 +1,11 @@
 import type { Dispatch, SetStateAction } from "react";
 
 import type { FilterCounts } from "../../src/core/contract/filter-counts-contract.ts";
+import { fitsView } from "../../src/core/contract/item-contract.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
-import type { ReadingProgress } from "../../src/core/contract/reading-progress.ts";
 import { isEmptyResult, isFiltered, queryOf } from "./filters.ts";
 import type { ListQuery } from "./filters.ts";
+import type { ItemWrites, Origin } from "./item-writes.ts";
 import { countedWith } from "./list-counts.ts";
 import { precedes } from "./list-paging.ts";
 import type { More } from "./list-paging.ts";
@@ -21,6 +22,7 @@ export type ListState =
       readonly status: "ready";
       readonly known: ReadonlyArray<Item>;
       readonly items: ReadonlyArray<Item>;
+      readonly still: ReadonlyArray<number>;
       readonly counts: FilterCounts;
       readonly loadedAt: number;
       readonly filters: ListQuery;
@@ -35,6 +37,7 @@ export type SetList = Dispatch<SetStateAction<ListState>>;
 export interface Wiring {
   readonly setList: SetList;
   readonly ticket: Ticket;
+  readonly writes: ItemWrites;
 }
 
 export function readFor(list: Readonly<ListState>, query: string): list is Ready {
@@ -45,8 +48,40 @@ export function answeredFilters(list: Readonly<ListState>, asked: Readonly<ListQ
   return list.status === "ready" ? list.filters : asked;
 }
 
+export function drawnRows({ items, still, filters }: Readonly<Ready>): ReadonlyArray<Item> {
+  return filters.view === "all"
+    ? items
+    : items.filter((item) => still.includes(item.id) || fitsView(filters.view, item));
+}
+
+export function standingStill(list: Readonly<ListState>, id: number): ListState {
+  return list.status === "ready" && !list.still.includes(id)
+    ? { ...list, still: [...list.still, id] }
+    : list;
+}
+
+export function isPaging(list: Readonly<ListState>): boolean {
+  return list.status === "ready" && list.more === "loading";
+}
+
+export function joinsUnloaded(
+  list: Readonly<ListState>,
+  before: Readonly<Item>,
+  after: Readonly<Item>,
+): boolean {
+  if (list.status !== "ready" || list.items.some(({ id }) => id === after.id)) return false;
+
+  const { view } = list.filters;
+
+  return !fitsView(view, before) && fitsView(view, after);
+}
+
 export function hasRows(list: Readonly<ListState>): boolean {
-  return list.status !== "ready" || !isEmptyResult(list.items.length, list.next);
+  return list.status !== "ready" || !isEmptyResult(drawnRows(list).length, list.next);
+}
+
+export function knownRow({ known }: Readonly<ListState>, id: number): Item | undefined {
+  return known.find((item) => item.id === id);
 }
 
 function replaced(items: ReadonlyArray<Item>, item: Readonly<Item>): ReadonlyArray<Item> {
@@ -80,7 +115,7 @@ function withItem(
 
   if (list.status !== "ready") return { ...list, known };
 
-  const insert = place && !isFiltered(list.filters);
+  const insert = place && !isFiltered(list.filters) && fitsView(list.filters.view, item);
   const items =
     list.items === list.known && before !== undefined
       ? known
@@ -103,7 +138,7 @@ export function withKnown(
 ): ListState {
   return withItem(
     list,
-    list.known.find((known) => known.id === item.id),
+    knownRow(list, item.id),
     item,
     saved === "new" && list.status === "ready" && list.filters.sort === "saved-newest",
   );
@@ -117,24 +152,26 @@ export function withoutItem(list: Readonly<ListState>, id: number): ListState {
     : { ...list, known };
 }
 
-export function withRead(list: Readonly<ListState>, read: Readonly<Item>): ListState {
-  const current = list.known.find((item) => item.id === read.id);
+export function newerCopy(held: Readonly<Item>, copy: Readonly<Item>, origin: Origin): Item {
+  if (copy.revision !== held.revision) return copy.revision > held.revision ? copy : held;
 
-  if (current === undefined) return list;
-  const row = { ...read, readingProgress: current.readingProgress };
-  return sameItem(current, row) ? list : withItem(list, current, row, true);
+  return origin === "outdated-read"
+    ? { ...copy, readingProgress: held.readingProgress, readToEnd: held.readToEnd }
+    : copy;
 }
 
-export function withReadingProgress(
+export function withCopy(
   list: Readonly<ListState>,
-  id: number,
-  readingProgress: ReadingProgress | null,
+  copy: Readonly<Item>,
+  origin: Origin,
 ): ListState {
-  const current = list.known.find((item) => item.id === id);
+  const held = knownRow(list, copy.id);
 
-  if (current === undefined || current.readingProgress === readingProgress) return list;
+  if (held === undefined) return list;
 
-  return withItem(list, current, { ...current, readingProgress }, false);
+  const row = newerCopy(held, copy, origin);
+
+  return sameItem(held, row) ? list : withItem(list, held, row, origin !== "write");
 }
 
 function sameItem(left: Readonly<Item>, right: Readonly<Item>): boolean {
@@ -146,11 +183,13 @@ export type Stale = "pages" | "counts";
 export type Change = Stale | "row";
 
 export function staleAfter(list: Readonly<ListState>, read: Readonly<Item>): Change | null {
-  const was = list.known.find((item) => item.id === read.id);
+  const was = knownRow(list, read.id);
 
   if (was === undefined) return "pages";
 
-  if (sameItem(was, { ...read, wait: was.wait, readingProgress: was.readingProgress })) return null;
+  const { wait, revision, readingProgress, readToEnd } = was;
+
+  if (sameItem(was, { ...read, wait, revision, readingProgress, readToEnd })) return null;
 
   if (list.status !== "ready" || isFiltered(list.filters)) return "pages";
 
