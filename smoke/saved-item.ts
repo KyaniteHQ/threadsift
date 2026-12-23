@@ -61,21 +61,27 @@ export async function removedItem(request: APIRequestContext, id: number): Promi
   return removed.status();
 }
 
-export async function removeOwnItems(request: APIRequestContext): Promise<void> {
-  const urls = ownedUrls.get(request) ?? new Set<string>();
-  const ids = new Set([...(ownedBy.get(request) ?? []), ...(await idsOfUrls(request, urls))]);
+export async function removeOwnItems(
+  owner: APIRequestContext,
+  request: APIRequestContext,
+): Promise<void> {
+  const urls = ownedUrls.get(owner) ?? new Set<string>();
+  const ids = new Set([...(ownedBy.get(owner) ?? []), ...(await idsOfUrls(request, urls))]);
 
   const headers = await writeHeaders(request);
 
-  ownedBy.delete(request);
-  ownedUrls.delete(request);
-  await Promise.all(
+  ownedBy.delete(owner);
+  ownedUrls.delete(owner);
+
+  const removals = await Promise.allSettled(
     [...ids].map(async (id) => {
       const removed = await request.delete(`/api/items/${String(id)}`, { headers });
 
       expect([204, 404], `the delete of Item ${String(id)}`).toContain(removed.status());
     }),
   );
+
+  for (const removal of removals) if (removal.status === "rejected") throw removal.reason;
 }
 
 export async function savedItem(

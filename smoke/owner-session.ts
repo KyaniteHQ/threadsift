@@ -9,6 +9,8 @@ import { watchContext } from "./document-checks.ts";
 import { OWNER_KEY_FOLDER } from "./owner-key-folder.ts";
 import { removeOwnItems } from "./saved-item.ts";
 
+const REQUEST_DEADLINE_MS = 30_000;
+
 function keyFile(): string {
   const folder = process.env[OWNER_KEY_FOLDER];
   if (folder === undefined) {
@@ -19,9 +21,13 @@ function keyFile(): string {
 
 export const test = base.extend<{ ownItems: void }>({
   ownItems: [
-    async ({ page }, use) => {
+    async ({ page, playwright }, use) => {
       await use();
-      await removeOwnItems(page.request);
+      await using request = await playwright.request.newContext({
+        storageState: { cookies: await page.context().cookies(), origins: [] },
+        timeout: REQUEST_DEADLINE_MS,
+      });
+      await removeOwnItems(page.request, request);
     },
     { auto: true },
   ],
