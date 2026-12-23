@@ -6,6 +6,7 @@ import { importList, importListAgain, startStaleList } from "./import-flow.ts";
 import { openIndex, openTopicPage, phoneRailTarget } from "./index-flow.ts";
 import type { TopicCase } from "./index-flow.ts";
 import { failedLoadMore, logDaysAcrossMidnight, logFlow } from "./log-flow.ts";
+import { checkOlderItem } from "./older-item-flow.ts";
 import { ARTICLE_TEXT } from "./reader-items.ts";
 import { screenSteps } from "./screen-steps.ts";
 
@@ -57,4 +58,6 @@ export async function libraryScenario(page: Page, browser: Browser): Promise<voi
   await screenSteps(page, browser);
   await test.step("the filter rail's Topic link is a 44px target on a phone", () =>
     phoneRailTarget(page, DOTTED_TOPIC));
+  await test.step("a press on Another shows another older Item, and a repeat of it changes nothing", () =>
+    checkOlderItem(page.request));
 }

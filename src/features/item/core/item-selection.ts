@@ -41,14 +41,18 @@ const ITEM_IDENTITY = {
   community: items.community,
 };
 
-const ITEM_FETCHED = {
-  fetchedAt: items.fetchedAt,
+export const READING_COLUMNS = {
   revision:
     sql<number>`(select ${itemRevisions.revision} from ${itemRevisions} where ${itemRevisions.itemId} = ${items.id})`.as(
       "revision",
     ),
   readingProgress: items.readingProgress,
   readToEnd: IS_READ.mapWith(Boolean).as("is_read"),
+};
+
+const ITEM_FETCHED = {
+  fetchedAt: items.fetchedAt,
+  ...READING_COLUMNS,
   reason: items.reason,
   fetch: items.fetch,
   xNote: items.xNote,
@@ -101,7 +105,7 @@ export async function itemWhere(db: Database, at: SQL): Promise<ListedItemRow | 
   return item;
 }
 
-const ORDER = {
+export const ORDER = {
   "saved-newest": [desc(items.savedAt), desc(items.id)],
   "saved-oldest": [asc(items.savedAt), asc(items.id)],
   "posted-newest": [desc(items.postedAt), desc(items.id)],

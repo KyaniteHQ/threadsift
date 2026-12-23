@@ -47,7 +47,7 @@ async function idsOfUrls(request: APIRequestContext, urls: ReadonlySet<string>) 
   return found;
 }
 
-async function writeHeaders(request: APIRequestContext) {
+export async function writeHeaders(request: APIRequestContext) {
   return {
     origin: new URL(test.info().project.use.baseURL ?? "").origin,
     ...(await libraryHeader(request)),
