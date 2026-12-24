@@ -1,5 +1,18 @@
-import { and, asc, eq, getTableColumns, inArray, lt, lte, notExists, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  getTableColumns,
+  inArray,
+  lt,
+  lte,
+  notExists,
+  notInArray,
+  or,
+  sql,
+} from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
+import { unionAll } from "drizzle-orm/sqlite-core";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 
 import { CLAIM_MARGIN_MS, JOB_KINDS, jobKindsAbout } from "../contract/job-contract.ts";
@@ -8,7 +21,7 @@ import { logFailure } from "../kernel/failure-log.ts";
 import { claimedRow } from "../kernel/job-outcome.ts";
 import type { ClaimedRow, JobPorts } from "../kernel/job-outcome.ts";
 import { isSpent, retryDelayMs } from "../kernel/job-retry.ts";
-import { ATTEMPT_FILES, hasOpenJob } from "../kernel/job-rows.ts";
+import { ATTEMPT_FILES, openJobsOfKinds } from "../kernel/job-rows.ts";
 import type { InputFact, JobSpec, Specs } from "../kernel/job-spec.ts";
 import { jobIs } from "../kernel/job-tables.ts";
 import { heldOff, holdsNoRestore } from "../kernel/restore-hold.ts";
@@ -57,20 +70,25 @@ function fragmentsOf(specs: Specs): Fragments {
 
 const RUN_JOB_KINDS = [...jobKindsAbout("export"), ...jobKindsAbout("restore")];
 
-function isDue(specs: Specs, db: Database, now: number) {
+function waited(now: number) {
+  return and(jobIs("queued"), lte(jobs.nextAttemptAt, now));
+}
+
+function expired(now: number) {
+  return and(jobIs("running"), lt(jobs.claimExpires, now));
+}
+
+function isFree(specs: Specs, db: Database) {
+  const blocked = JOB_KINDS.filter((kind) => specs[kind].blockedBy.length > 0);
+
   return and(
     or(inArray(jobs.kind, RUN_JOB_KINDS), holdsNoRestore(db)),
     or(
-      and(jobIs("queued"), lte(jobs.nextAttemptAt, now)),
-      and(jobIs("running"), lt(jobs.claimExpires, now)),
-    ),
-    or(
-      ...JOB_KINDS.map((kind) =>
+      notInArray(jobs.kind, blocked),
+      ...blocked.map((kind) =>
         and(
           eq(jobs.kind, kind),
-          ...specs[kind].blockedBy.map((blocker) =>
-            notExists(hasOpenJob(blocker, sql`${jobs.itemId}`)),
-          ),
+          notExists(openJobsOfKinds(specs[kind].blockedBy, sql`${jobs.itemId}`)),
         ),
       ),
     ),
@@ -78,11 +96,21 @@ function isDue(specs: Specs, db: Database, now: number) {
 }
 
 function dueIds(specs: Specs, db: Database, now: number, limit: number) {
+  const first = (which: SQL | undefined) =>
+    db
+      .select({ id: jobs.id, nextAttemptAt: jobs.nextAttemptAt })
+      .from(jobs)
+      .where(and(which, isFree(specs, db)))
+      .orderBy(asc(jobs.nextAttemptAt), asc(jobs.id))
+      .limit(limit);
+  const queued = db.select().from(first(waited(now)).as("queued"));
+  const abandoned = db.select().from(first(expired(now)).as("abandoned"));
+  const due = unionAll(queued, abandoned).as("due");
+
   return db
-    .select({ id: jobs.id })
-    .from(jobs)
-    .where(isDue(specs, db, now))
-    .orderBy(asc(jobs.nextAttemptAt), asc(jobs.id))
+    .select({ id: due.id })
+    .from(due)
+    .orderBy(asc(due.nextAttemptAt), asc(due.id))
     .limit(limit);
 }
 
@@ -90,7 +118,7 @@ async function claim(
   specs: Specs,
   { leaseMs, inputVersion, suppliedInput }: Readonly<Fragments>,
   db: Database,
-  which: (now: number) => SQL,
+  which: (now: number) => SQL | undefined,
 ): Promise<ClaimedRow | null> {
   const now = Date.now();
 
@@ -104,7 +132,7 @@ async function claim(
       attemptSupplied: suppliedInput,
       waitReason: null,
     })
-    .where(and(which(now), isDue(specs, db, now)))
+    .where(which(now))
     .returning({
       ...getTableColumns(jobs),
       attemptKey: sql<string | null>`${ATTEMPT_FILES.postText}`,
@@ -165,7 +193,9 @@ export function jobEngine(specs: Specs) {
   return {
     claimDue: (db: Database, jobId?: number) =>
       claim(specs, fragments, db, (now) =>
-        jobId === undefined ? inArray(jobs.id, dueIds(specs, db, now, 1)) : eq(jobs.id, jobId),
+        jobId === undefined
+          ? inArray(jobs.id, dueIds(specs, db, now, 1))
+          : and(eq(jobs.id, jobId), or(waited(now), expired(now)), isFree(specs, db)),
       ),
     executeClaimed: (ports: JobPorts, job: Readonly<ClaimedRow>) =>
       attempted(ports, job, specs[job.kind]),
