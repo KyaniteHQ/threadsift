@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 
+import { z } from "zod";
+
 import { base64url } from "../src/core/contract/encoding.ts";
 import { VaultResultSchema, VaultViewSchema } from "../src/core/contract/vault-contract.ts";
 import { resealedOnce } from "../src/core/kernel/sealed-reseal.ts";
@@ -131,6 +133,25 @@ describe("a GitHub Vault mirror whose saved token is sealed again while a write 
 
     assert.equal(instance.database.rowCount("vault_settings", "sealed_token like 'v2.%'"), 1);
     assert.equal(await lease.current(), true);
+  });
+
+  it("stores a saved token sealed", async () => {
+    await instance.read("PUT", SETTINGS, VaultResultSchema, {
+      ...TARGET,
+      token: "github_pat_typed",
+    });
+
+    const [row] = instance.database.rows(
+      z.object({ sealed_token: z.string() }),
+      "select sealed_token from vault_settings",
+    );
+    const sealed = row?.sealed_token ?? "";
+
+    assert.ok(!sealed.includes("github_pat"));
+    assert.equal(
+      await instance.core.secrets?.open(sealed, SEALED_AS.vaultToken),
+      "github_pat_typed",
+    );
   });
 
   it("does not make a new token wait for the limit that a write with the token before it met", async () => {

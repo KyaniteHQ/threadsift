@@ -5,7 +5,9 @@ import { utf8Length } from "../src/core/contract/encoding.ts";
 import { INLINE_TEXT_BYTES } from "../src/core/contract/limits.ts";
 import type { Judged } from "../src/core/contract/x-verdict.ts";
 import type { XReply, XThreadValue } from "../src/core/contract/x-wire.ts";
+import { networkResponseOf, wireResponseOf } from "../src/core/kernel/network.ts";
 import { progressOf, sliceOf, startingJudged } from "../src/features/x/core/x-verify-state.ts";
+import { askedSlice } from "../src/features/x/core/x-verify.ts";
 
 const ROOT = "3100000000000000011";
 const FIRST = "3100000000000000101";
@@ -39,6 +41,24 @@ const thread = (replies: ReadonlyArray<XReply>, reported: number | null = replie
 const CHAIN = thread([reply(FIRST, ROOT), reply(SECOND, FIRST), reply(THIRD, SECOND)]);
 
 const idsOf = (value: XThreadValue) => value.replies.map(({ id }) => id);
+
+describe("a post that X cannot answer for yet", () => {
+  it("is left unjudged, not stored as rejected, when X answers with a rate limit or a server error", async () => {
+    for (const status of [429, 503]) {
+      const answer = () =>
+        Promise.resolve(networkResponseOf(wireResponseOf(new Response(null, { status }))));
+      // oxlint-disable-next-line eslint/no-await-in-loop -- one status at a time keeps a failure readable.
+      const slice = await askedSlice(
+        { get: answer, post: answer },
+        thread([]),
+        {},
+        AbortSignal.timeout(5000),
+      );
+
+      assert.deepEqual([slice.added, slice.unavailable], [{}, true], String(status));
+    }
+  });
+});
 
 describe("a thread is shown only as far as every post of it was judged", () => {
   it("asks for the posts not judged yet, root first, and shows nothing while one is pending", () => {

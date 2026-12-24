@@ -1,9 +1,14 @@
 import assert from "node:assert/strict";
 import type { TestContext } from "node:test";
 
+import {
+  X_API_DAY_LIMIT_MICROS,
+  X_API_ITEM_LIMIT_MICROS,
+  X_API_POST_MICROS,
+  X_API_PROBLEMS,
+} from "../src/core/contract/x-api-contract.ts";
 import { sealedSecrets } from "../src/core/kernel/sealed-secret.ts";
-import { SECRET_KEY } from "./instance.ts";
-import type { Instance } from "./instance.ts";
+import { Instance, SECRET_KEY } from "./instance.ts";
 import { listening } from "./loopback-server.ts";
 import { absent } from "./x-api-fixtures.ts";
 import { xAddressOf } from "./x-intake-fixtures.ts";
@@ -16,6 +21,7 @@ export async function xAnswering(
   t: TestContext,
   instance: Instance,
   removed: ReadonlyArray<string>,
+  unreadable: ReadonlyArray<string> = [],
 ) {
   const server = await listening((request: Request) => {
     const url = new URL(request.url);
@@ -24,8 +30,19 @@ export async function xAnswering(
       const asked = url.searchParams.get("ids")?.split(",") ?? [];
       const gone = asked.filter((id) => removed.includes(id));
 
+      const failed = asked.filter((id) => unreadable.includes(id));
+
       return Response.json({
-        errors: gone.flatMap((id) => absent(id, "resource-not-found").errors),
+        data: asked
+          .filter((id) => !gone.includes(id) && !failed.includes(id))
+          .map((id) => ({ id })),
+        errors: [
+          ...gone.flatMap((id) => absent(id, "resource-not-found").errors),
+          ...failed.map((id) => ({
+            type: `${X_API_PROBLEMS}resource-unavailable`,
+            resource_id: id,
+          })),
+        ],
       });
     }
 
@@ -50,6 +67,32 @@ export async function xAnswering(
     (await instance.send("PUT", "/api/settings/x-api", { token: "synthetic" })).status,
     200,
   );
+}
+
+export async function checkedInstance(
+  t: TestContext,
+  {
+    removed = [],
+    unreadable = [],
+  }: Readonly<{ removed?: ReadonlyArray<string>; unreadable?: ReadonlyArray<string> }> = {},
+) {
+  const instance = await Instance.start({ secretKey: SECRET_KEY });
+
+  t.after(() => instance.close());
+  await instance.setUp();
+  await xAnswering(t, instance, removed, unreadable);
+
+  return instance;
+}
+
+export async function limitedToOnePost(instance: Instance) {
+  const saved = await instance.send("PUT", "/api/settings/x-api/limits", {
+    checkLimitMicros: X_API_POST_MICROS,
+    itemLimitMicros: X_API_ITEM_LIMIT_MICROS,
+    dayLimitMicros: X_API_DAY_LIMIT_MICROS,
+  });
+
+  assert.equal(saved.status, 200, saved.body);
 }
 
 export async function savedPost(
