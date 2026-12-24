@@ -15,7 +15,7 @@ RUN --mount=type=tmpfs,target=/root --mount=type=tmpfs,target=/tmp \
     pnpm install --frozen-lockfile --filter threadsift --store-dir /pnpm-store \
     && rm -r /pnpm-store
 COPY --parents tsconfig.json vite.config.ts design/system/*.css design/system/*.ts design/system/fonts design/system/styles tools/theme-script.ts tools/worker-headers.ts src/core/contract src/http/web-headers.ts web ./
-RUN pnpm exec vite build && test -e planted-fault
+RUN pnpm exec vite build
 
 FROM node
 LABEL org.opencontainers.image.source=https://github.com/KyaniteHQ/threadsift
