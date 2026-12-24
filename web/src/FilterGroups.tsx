@@ -7,7 +7,7 @@ import { PlainSelect } from "./PlainSelect.tsx";
 import { SourceLogo } from "./SourceLogo.tsx";
 import type { LogoSource } from "./SourceLogo.tsx";
 import { tagHue } from "./tag-hue.ts";
-import { ANY_TAG, FILTER_GROUPS, NO_ROWS } from "./text.ts";
+import { ANY_TAG, FILTER_GROUPS, NO_TOPICS } from "./text.ts";
 import { Tooltip } from "./Tooltip.tsx";
 import { useToggle } from "./use-toggle.ts";
 
@@ -123,7 +123,7 @@ export function TopicGroup({ rows, chosen, searching, pick }: Readonly<NamedProp
 
   return (
     <ChoiceGroup facet="topic" choices={choices} chosen={chosen} pick={pick}>
-      {rows.length === 0 ? <p className="fl-empty">{NO_ROWS.topic}</p> : null}
+      {rows.length === 0 ? <p className="fl-empty">{NO_TOPICS}</p> : null}
       {visible.length > SHOWN_ROWS ? <MoreTopics all={all} toggle={toggleAll} /> : null}
     </ChoiceGroup>
   );

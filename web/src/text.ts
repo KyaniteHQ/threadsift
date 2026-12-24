@@ -230,7 +230,7 @@ export function removeFilterLabel(name: string): string {
   return filled(REMOVE_FILTER, { name });
 }
 
-export const NO_ROWS = { topic: "No topics yet", tag: "No tags yet" } as const;
+export const NO_TOPICS = "No topics yet";
 
 export const AI_SETTINGS_LINK = "AI settings";
 export const CLEAR_ALL = "Clear search and filters";
