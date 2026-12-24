@@ -92,7 +92,6 @@
   border-radius: var(--field-r);
 }
 .app .door .reveal-value {
-  height: auto;
   padding: var(--s2) 0;
   border: 0;
   background: transparent;
@@ -111,9 +110,21 @@
 .app[data-bp~="narrow"] .door {
   align-content: start;
 }
-.app:is([data-style="marker"], [data-style="desk"], [data-style="field"])[data-bp~="narrow"]
+.app:is(
+    [data-style="marker"],
+    [data-style="desk"],
+    [data-style="field"],
+    [data-style="reading-room"]
+  )[data-bp~="narrow"] {
   :is(.door, .pg[data-column="notice"]) {
-  --door-lead: min(2.75rem, calc((100vw - 2 * var(--edge)) / 7.6));
+    container-type: inline-size;
+  }
+  .door {
+    --door-lead: min(2.75rem, calc(100cqw / 7.6));
+  }
+  .pg[data-column="notice"] {
+    --door-lead: min(2.75rem, calc((100cqw - 2 * var(--edge)) / 7.6));
+  }
 }
 
 [data-style="ink"] .door {

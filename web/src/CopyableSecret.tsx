@@ -8,7 +8,7 @@ import { OUTLINED_BUTTON } from "./SwapButton.tsx";
 import { useCopyText } from "./use-copy-text.ts";
 import { useFocusOnMount } from "./use-form.ts";
 
-const SECRET_BOX = `${SETTING_BOX} h-target w-full resize-none border-solid border-ctl-line py-[calc((var(--target)_-_1lh_-_var(--hw)_*_2)_/_2)] font-mono text-label text-text break-all phone:h-auto phone:py-s2 phone:text-code`;
+const SECRET_BOX = `${SETTING_BOX} min-w-0 flex-[1_1_20rem] field-sizing-content resize-none border-solid border-ctl-line py-[calc((var(--target)_-_1lh_-_var(--hw)_*_2)_/_2)] font-mono text-label text-text break-all phone:py-s2 phone:text-code`;
 
 export function CopyableSecret({
   value,
@@ -38,7 +38,7 @@ export function CopyableSecret({
 
   return (
     <>
-      <div className={inSetting ? "flex flex-col items-start gap-s3" : "reveal-row"}>
+      <div className={inSetting ? "flex flex-wrap items-start gap-s3" : "reveal-row"}>
         <textarea
           ref={field}
           className={inSetting ? SECRET_BOX : "reveal-value"}

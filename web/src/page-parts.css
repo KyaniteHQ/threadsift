@@ -76,10 +76,13 @@
   line-height: 1.55;
 }
 
-.pg-col[data-rows="days"]:not(:has(.empty)) {
+.pg-col[data-rows="days"] > :nth-child(1 of :not(.vh, .empty)) {
   padding-block-start: 22px;
 }
-.pg-col:is([data-rows="proposals"], [data-rows="steps"]):not(:has(.empty)) {
+.pg-col[data-rows="proposals"] > :nth-child(1 of :not(.vh, .empty)) {
+  padding-block-start: 42px;
+}
+.pg-col[data-rows="steps"] {
   padding-block-start: 42px;
 }
 

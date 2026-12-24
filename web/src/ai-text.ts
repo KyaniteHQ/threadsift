@@ -158,7 +158,9 @@ export const AI_TEXT = {
   connectActivationPending:
     "The key is saved. OpenRouter hasn’t activated it yet, so digests for older items didn’t start. Wait about a minute, press Verify to check the key, then press Save to start those digests.",
   connectIncomplete:
-    "Threadsift couldn’t confirm the OpenRouter connection. Press Verify to check the saved key. If no key is saved, choose OpenRouter as the Provider and press Connect again.",
+    "Threadsift couldn’t confirm the OpenRouter connection. Choose OpenRouter as the Provider and press Connect again.",
+  connectIncompleteSaved:
+    "Threadsift couldn’t confirm the OpenRouter connection. Press Verify to check the saved key.",
   connectSettingsChanged:
     "AI settings changed while you were on OpenRouter, so nothing was saved. Choose OpenRouter as the Provider and press Connect again.",
   connectPossibleOrphan:
