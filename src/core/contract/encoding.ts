@@ -2,8 +2,14 @@ import type { Crypto } from "./crypto.ts";
 
 const encoder = new TextEncoder();
 
+const UNIT_BYTES_MAX = 3;
+
+const scratch = new Uint8Array(65_536 * UNIT_BYTES_MAX);
+
 export function utf8Length(text: string): number {
-  return encoder.encode(text).length;
+  return text.length * UNIT_BYTES_MAX <= scratch.length
+    ? encoder.encodeInto(text, scratch).written
+    : encoder.encode(text).length;
 }
 
 export function prefixWithin(text: string, bytes: number): string {
