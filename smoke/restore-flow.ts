@@ -1,129 +1,108 @@
-import { expect } from "@playwright/test";
-import type { Page, Response } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import type { APIRequestContext, Page } from "@playwright/test";
 
-import { DATABASE_HEADER } from "../src/core/contract/access-contract.ts";
+import { EXPORT_SLICE_ITEMS } from "../src/core/contract/export-contract.ts";
 import {
-  EXPORT_DOWNLOAD_PATH,
-  ExportStatusSchema,
-  StartedExportSchema,
-} from "../src/core/contract/export-contract.ts";
+  ItemListResponseSchema,
+  ItemPageResponseSchema,
+} from "../src/core/contract/item-route-wire.ts";
 import { NOTE_TITLE } from "../src/core/contract/reader-text.ts";
-import {
-  NOTE_KEEP_MINE,
-  NOTE_REPLACED,
-  NOTE_SAVE,
-  NOTE_USE_NEWER,
-} from "../web/src/reader-text.ts";
-import { libraryHeader } from "./library-header.ts";
-import { RESTORE_MS, restoredInAnotherTab, withRestoreTab } from "./restore-run.ts";
-import { itemDetail, itemStatus, removedItem, savedItem } from "./saved-item.ts";
+import { NOTE_REPLACED, NOTE_SAVE } from "../web/src/reader-text.ts";
+import { exportedThroughScreen, restoredThroughScreen } from "./backup-screen.ts";
+import { ARTICLE_LENGTH_FILLER, itemDetail, readyItem, removedItem } from "./saved-item.ts";
+import { keepParagraph } from "./saved-page-flow.ts";
 
-const EXPORTED_NOTE = "Kept in the export.";
+const SAVED_ITEMS = EXPORT_SLICE_ITEMS + 5;
 
-const RESTORING_TAB_NOTE = "Saved from the tab that ran the restore, without a reload.";
+const HIGHLIGHTED = "The paragraph that the owner keeps.";
 
 const TYPED_NOTE = "Typed in a tab that read the library before the restore.";
 
-async function exportedZip(page: Page): Promise<Buffer> {
-  const headers = { origin: new URL(page.url()).origin };
-  const started = await page.request.post("/api/export", { headers });
+const ownLine = (at: number): string => `Saved page ${String(at)} keeps this line of its own.`;
 
-  expect(started.status(), "the start of the export").toBe(202);
+const itemOf = (at: number) => ({
+  url: `https://example.com/restore/${String(at)}`,
+  page: {
+    title: `Saved page ${String(at)}`,
+    markdown: `${HIGHLIGHTED}\n\n${ownLine(at)}\n\n${ARTICLE_LENGTH_FILLER}`,
+  },
+});
 
-  const { id } = StartedExportSchema.parse(await started.json());
+async function savedLibrary(request: APIRequestContext) {
+  const first = ItemListResponseSchema.parse(await (await request.get("/api/items")).json());
+  const found = [...first.items];
+  async function collect(cursor: string | null): Promise<void> {
+    if (cursor === null) return;
+    const read = await request.get("/api/items", { params: { cursor } });
+    const batch = ItemPageResponseSchema.parse(await read.json());
+    found.push(...batch.items);
+    await collect(batch.next);
+  }
+  await collect(first.next);
 
-  await expect
-    .poll(
-      async () =>
-        ExportStatusSchema.parse(await (await page.request.get("/api/export")).json()).state,
-      {
-        timeout: RESTORE_MS,
-      },
-    )
-    .toBe("ready");
-
-  const zip = await (
-    await page.request.get(EXPORT_DOWNLOAD_PATH.replace("{id}", String(id)))
-  ).body();
-
-  expect((await page.request.delete("/api/export", { headers })).status()).toBe(204);
-
-  return zip;
+  return found
+    .map(({ id, originalUrl, title }) => ({ id, originalUrl, title }))
+    .toSorted((a, b) => a.id - b.id);
 }
 
-async function savedNote(page: Page, text: string): Promise<Response> {
-  const answer = page.waitForResponse(
-    (response) =>
-      response.request().method() === "PUT" && new URL(response.url()).pathname.endsWith("/note"),
-  );
-
-  await page.getByRole("textbox", { name: NOTE_TITLE, exact: true }).fill(text);
-  await page.getByRole("button", { name: NOTE_SAVE, exact: true }).click();
-
-  return answer;
-}
-
-async function savedInRestoringTab(other: Page, id: number): Promise<void> {
-  await other
-    .getByRole("navigation", { name: "Main pages", exact: true })
-    .getByRole("link", { name: "Library", exact: true })
-    .click();
-  await other
-    .locator(`main a[href="/items/${String(id)}"]`)
-    .first()
-    .click();
-
-  const saved = await savedNote(other, RESTORING_TAB_NOTE);
-
-  expect(saved.status(), "the Note save from the tab that ran the restore").toBe(200);
-  expect(saved.request().headers()[DATABASE_HEADER]).toBe(
-    (await libraryHeader(other.request))[DATABASE_HEADER],
-  );
-}
-
-export async function staleTabAfterRestore(page: Page): Promise<void> {
-  const id = await savedItem(page.request, {
-    url: "https://example.com/guides/open-when-a-restore-ran",
-    page: {
-      markdown: "# Open when a restore ran\n\nThis page was open in a tab.\n",
-      title: "Open when a restore ran",
-    },
-  });
-  const noted = await page.request.put(`/api/items/${String(id)}/note`, {
-    headers: await libraryHeader(page.request),
-    data: { body: EXPORTED_NOTE, revision: 0 },
-  });
-
-  expect(noted.status()).toBe(200);
-  await expect.poll(async () => (await itemStatus(page.request, id)).status).toBe("ready");
-
-  const zip = await exportedZip(page);
+export async function exportDeleteRestore(page: Page): Promise<void> {
+  const highlights = page.locator(".reader .hl-entry");
   const note = page.getByRole("textbox", { name: NOTE_TITLE, exact: true });
 
-  await page.goto(`/items/${String(id)}`);
-  await expect(note).toHaveValue(EXPORTED_NOTE);
-  expect(await removedItem(page.request, id)).toBe(204);
+  const ids = await test.step("save more Items than one slice of the export holds", () =>
+    Array.from({ length: SAVED_ITEMS }, (_unused, at) => at).reduce<Promise<Array<number>>>(
+      async (saved, at) => [...(await saved), await readyItem(page.request, itemOf(at))],
+      Promise.resolve([]),
+    ));
+  const [first = 0] = ids;
+  const last = ids.at(-1) ?? first;
+  const textsOfBothEnds = () =>
+    Promise.all([first, last].map(async (id) => (await itemDetail(page.request, id)).postText));
+  await test.step("keep a Highlight", async () => {
+    await page.goto(`/items/${String(first)}`);
+    await keepParagraph(page, 0);
+    await expect(highlights).toHaveCount(1);
+  });
+  const before = await savedLibrary(page.request);
 
-  await withRestoreTab(page, async (other) => {
-    await restoredInAnotherTab(other, zip);
+  expect(before).toHaveLength(SAVED_ITEMS);
 
-    const refused = await savedNote(page, TYPED_NOTE);
+  const texts = await textsOfBothEnds();
 
-    expect(refused.status(), "the Note save from the tab that read the earlier library").toBe(412);
-    await expect(page.getByText(NOTE_REPLACED, { exact: true })).toBeVisible();
-    await expect(note).toHaveValue(TYPED_NOTE);
+  expect(texts[0]).toContain(ownLine(0));
+  expect(texts[1]).toContain(ownLine(SAVED_ITEMS - 1));
 
-    await Promise.all(
-      [NOTE_SAVE, NOTE_KEEP_MINE, NOTE_USE_NEWER].map((name) =>
-        expect(page.getByRole("button", { name, exact: true })).toHaveCount(0),
-      ),
+  const zip = await test.step("export through the screen and download the zip", () =>
+    exportedThroughScreen(page));
+  await test.step("delete every Item while a tab has one open", async () => {
+    await page.goto(`/items/${String(first)}`);
+    await expect(note).toBeVisible();
+    const removed = await Promise.all(before.map(({ id }) => removedItem(page, id)));
+
+    expect(removed.filter((status) => status !== 204)).toEqual([]);
+    expect(await savedLibrary(page.request)).toEqual([]);
+  });
+  const other = await page.context().newPage();
+
+  await test.step("restore the zip in a second tab: every Item and the Highlight are back", async () => {
+    await restoredThroughScreen(other, zip);
+    expect(await savedLibrary(page.request)).toEqual(before);
+    expect(await textsOfBothEnds(), "the text of the first and last Items").toEqual(texts);
+    await other.goto(`/items/${String(first)}`);
+    await expect(other.locator(".reader .hl-entry")).toContainText(HIGHLIGHTED);
+  });
+  await test.step("the first tab, which read the earlier library, is refused", async () => {
+    const answered = page.waitForResponse(
+      (answer) =>
+        answer.request().method() === "PUT" && new URL(answer.url()).pathname.endsWith("/note"),
     );
 
-    expect((await itemDetail(page.request, id)).note.body).toBe(EXPORTED_NOTE);
-    await savedInRestoringTab(other, id);
-    expect((await itemDetail(page.request, id)).note.body).toBe(RESTORING_TAB_NOTE);
-    expect(await removedItem(page.request, id)).toBe(204);
+    await note.fill(TYPED_NOTE);
+    await page.getByRole("button", { name: NOTE_SAVE, exact: true }).click();
+    expect((await answered).status(), "the Note save from the first tab").toBe(412);
+    await expect(page.getByText(NOTE_REPLACED, { exact: true })).toBeVisible();
+    await expect(note).toHaveValue(TYPED_NOTE);
+    expect((await itemDetail(page.request, first)).note.body, "the restored Note").toBeNull();
   });
-
-  await page.goto("/?view=all");
+  await other.close();
 }

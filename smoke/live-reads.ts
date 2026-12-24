@@ -18,41 +18,12 @@ export function digestStates(request: APIRequestContext, ids: ReadonlyArray<numb
   );
 }
 
-export async function digestedTopic(
-  request: APIRequestContext,
-  ids: ReadonlyArray<number>,
-): Promise<string> {
-  const topics = await Promise.all(
-    ids.map(async (id) => (await itemDetail(request, id)).digestTopic),
-  );
-
-  const topic = topics.find((name) => name !== null);
-
-  if (topic === undefined || topic === null) throw new Error("no Item holds a Digest with a Topic");
-
-  return topic;
-}
-
 export async function readTopicPage(request: APIRequestContext, topic: string) {
   const answer = await request.get(topicApiPath(catalogKey(topic)));
 
   expect(answer.status(), `the Topic page of ${topic}`).toBe(200);
 
   return TopicPageSchema.parse(await answer.json());
-}
-
-export async function overviewText(
-  request: APIRequestContext,
-  topic: string,
-): Promise<string | null> {
-  return (await readTopicPage(request, topic)).overview.text;
-}
-
-export async function relatedOf(
-  request: APIRequestContext,
-  id: number,
-): Promise<ReadonlyArray<number>> {
-  return (await itemDetail(request, id)).related.map((entry) => entry.id);
 }
 
 async function pasteAndSettle(

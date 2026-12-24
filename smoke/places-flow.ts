@@ -1,112 +1,55 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { ProposalPageSchema } from "../src/core/contract/proposal-contract.ts";
 import { SETTINGS } from "../web/src/access-text.ts";
-import { HIGHLIGHTS_PAGE } from "../web/src/highlights-page-text.ts";
-import { INDEX_PAGE } from "../web/src/index-text.ts";
-import { LOG_PAGE } from "../web/src/log-text.ts";
-import {
-  PHONE,
-  atPhoneWidth,
-  expectTarget,
-  mainPages,
-  menuButton,
-  openInstanceSettings,
-  openOwnerMenu,
-} from "./screen-checks.ts";
+import { IMPORT } from "../web/src/import-text.ts";
+import { PAGE } from "../web/src/pages.ts";
+import { PROPOSALS_PAGE } from "../web/src/proposals-text.ts";
+import { THREAD_TITLE, THREAD_TOPIC } from "./reader-items.ts";
+import type { Kept } from "./saved-page-flow.ts";
+import { mainPages, menuEntry, openOwnerMenu, setting, settingEntry } from "./screen-checks.ts";
 
-const PLACES = ["Library", INDEX_PAGE.masthead, HIGHLIGHTS_PAGE.masthead];
+const titled = (name: string): string => `${name}, Threadsift`;
 
-const ENTRIES = [
-  "Proposals",
-  LOG_PAGE.masthead,
-  "Import",
-  "Bot setup",
-  "Settings",
-  SETTINGS.signOut,
-];
+async function fromMainPages(page: Page, name: string, title: string): Promise<void> {
+  await mainPages(page).getByRole("link", { name, exact: true }).click();
+  await expect(page).toHaveTitle(title);
+}
 
-const TWO_OPEN = ProposalPageSchema.parse({
-  proposals: ["Caches", "Queues"].map((name, id) => ({
-    id,
-    kind: "overview-gap",
-    state: "open",
-    topic: { key: name.toLowerCase(), name, uncovered: 1, items: 2 },
-  })),
-  checkedAt: null,
-  provider: true,
-  next: null,
-});
-
-const banner = (page: Page) => page.getByRole("banner");
-
-async function menuLeadsToThePages(page: Page): Promise<void> {
-  const host = new URL(page.url()).host;
-
-  await page.goto("/");
-  await expect(banner(page)).toHaveCount(1);
-  await expect(banner(page)).not.toContainText(host);
-  await expect(mainPages(page).getByRole("link")).toHaveText(PLACES);
+async function fromMenu(page: Page, name: string): Promise<void> {
   await openOwnerMenu(page);
-  await expect(page.getByRole("menu").getByRole("menuitem")).toHaveText(ENTRIES);
-  await page.keyboard.press("Escape");
-  await expect(menuButton(page)).toBeFocused();
-  await openInstanceSettings(page);
-  await expect(page).toHaveURL(/\/settings$/u);
-  await expect(banner(page)).toHaveCount(1);
+  await menuEntry(page, name).click();
+  await expect(page).toHaveTitle(titled(name));
 }
 
-async function placesOnAPhone(page: Page): Promise<void> {
-  await page.goto("/log");
+export async function everyPage(page: Page, kept: Readonly<Kept>): Promise<void> {
+  const main = page.getByRole("main");
+  const heading = (name: string) => page.getByRole("heading", { level: 1, name, exact: true });
 
-  const inBanner = banner(page).getByRole("navigation");
+  await page.goto("/?view=all");
+  await fromMainPages(page, PAGE.index.label, titled(PAGE.index.title));
+  await expect(main.getByRole("link", { name: THREAD_TOPIC })).toBeVisible();
+  await fromMainPages(page, PAGE.highlights.label, titled(PAGE.highlights.title));
+  await expect(main).toContainText(kept.quote);
+  await expect(main).toContainText(kept.note);
+  await fromMainPages(page, PAGE.library.label, PAGE.library.title);
+  await expect(main).toContainText(THREAD_TITLE);
+  await fromMenu(page, PROPOSALS_PAGE.masthead);
+  await expect(heading(PROPOSALS_PAGE.title)).toBeVisible();
+  await fromMenu(page, PAGE.log.label);
+  await expect(main).toContainText(THREAD_TITLE);
+  await fromMenu(page, IMPORT.title);
+  await expect(page.getByLabel(IMPORT.boxLabel, { exact: true })).toBeVisible();
+  await fromMenu(page, PAGE["bot-setup"].label);
+  await expect(heading(PAGE["bot-setup"].title)).toBeVisible();
+  await fromMenu(page, PAGE.settings.label);
+  await settingEntry(page, "tokens").click();
 
-  await expect(inBanner).toBeVisible();
-  await atPhoneWidth(page, async () => {
-    const places = mainPages(page);
-    const links = places.getByRole("link");
-
-    await expect(places).toHaveCount(1);
-    await expect(inBanner).toHaveCount(0);
-    await expect(links).toHaveText(PLACES);
-    await Promise.all((await links.all()).map((link) => expectTarget(link)));
-
-    const box = await places.boundingBox();
-
-    expect((box?.y ?? 0) + (box?.height ?? 0)).toBe(PHONE.height);
-    expect(box?.width).toBe(PHONE.width);
-
-    await links.nth(1).click();
-    await expect(page).toHaveURL(/\/topics$/u);
-    await expect(links.nth(1)).toHaveAttribute("aria-current", "page");
-    await expect(links.first()).not.toHaveAttribute("aria-current");
+  const scopes = setting(page, "tokens").getByRole("group", {
+    name: SETTINGS.scopesLabel,
+    exact: true,
   });
-}
 
-const proposalReads = (url: URL) => url.pathname === "/api/proposals";
-
-async function noticeOfProposals(page: Page): Promise<void> {
-  const notice = banner(page).getByRole("link", { name: "2 proposals", exact: true });
-
-  await page.goto("/");
-  await expect(menuButton(page)).toHaveAccessibleName("Menu");
-  await expect(notice).toHaveCount(0);
-  await page.route(proposalReads, (route) => route.fulfill({ json: TWO_OPEN }));
-  await page.goto("/");
-  await expect(notice).toBeVisible();
-  await page.goto("/topics");
-  await atPhoneWidth(page, async () => {
-    await expect(notice).toBeHidden();
-    await expect(menuButton(page)).toHaveAccessibleName("Menu, 2 proposals");
-  });
-  await notice.click();
-  await expect(page).toHaveURL(/\/proposals$/u);
-  await page.unroute(proposalReads);
-}
-
-export async function placesFlow(page: Page): Promise<void> {
-  await menuLeadsToThePages(page);
-  await placesOnAPhone(page);
-  await noticeOfProposals(page);
+  await expect(scopes.getByRole("checkbox", { name: SETTINGS.scopeRead })).toBeChecked();
+  await expect(scopes.getByRole("checkbox", { name: SETTINGS.scopeReddit })).not.toBeChecked();
 }

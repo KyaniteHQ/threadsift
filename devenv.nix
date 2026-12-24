@@ -203,7 +203,7 @@ in
     };
     "live:worker" = {
       after = [ "web:build" ];
-      exec = playwright "THREADSIFT_TARGET=worker" "live";
+      exec = playwright "THREADSIFT_LIVE=1 THREADSIFT_TARGET=worker" "live";
     };
     "live:container" = {
       after = [

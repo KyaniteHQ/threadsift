@@ -1,44 +1,55 @@
-import { test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import type { AddressItems } from "./address-items.ts";
-import { draftSurvives } from "./delete-answers-flow.ts";
-import { deletedPages, disagreeing } from "./delete-items.ts";
-import {
-  escapeIsUndo,
-  leavingKeeps,
-  pasteKeeps,
-  signOutKeeps,
-  undoOfAnItemGone,
-} from "./delete-keeps-flow.ts";
-import { onlyItemWaits } from "./delete-only-item-flow.ts";
-import { hiddenEverywhereUntilUndo } from "./delete-places-flow.ts";
-import { sentDeletes } from "./delete-presses.ts";
-import { markedElsewhere } from "./saved-item.ts";
+import { DELETE_LABEL, UNDO_LABEL } from "../web/src/delete-text.ts";
+import { MORE_LABEL } from "../web/src/reader-text.ts";
+import { readyItem } from "./saved-item.ts";
+import { menuEntry, messages } from "./screen-checks.ts";
 
-export async function deleteFlow(
-  page: Page,
-  { items, key }: Readonly<{ items: AddressItems; key: string }>,
-): Promise<void> {
-  const { pasted, twice } = await deletedPages(page);
-  const sent = sentDeletes(page);
+const PAST_THE_UNDO_WINDOW_MS = 9000;
 
-  await markedElsewhere(page.request, items.first, false);
-  await markedElsewhere(page.request, items.second, false);
-  await disagreeing(page, items, twice.id);
-  await test.step("a deleted Item leaves the shelf, the Library, its Topic page, the Related Items, Highlights, the Log and Proposals at once, and Undo brings it back to all of them with the focus on its link", () =>
-    hiddenEverywhereUntilUndo(page, items, sent));
-  await test.step("Escape in the message is Undo", () => escapeIsUndo(page, pasted, sent));
-  await test.step("a Paste of the deleted link keeps the Item and opens it", () =>
-    pasteKeeps(page, pasted, sent));
-  await test.step("a page that is left or reloaded before the end keeps the Item", () =>
-    leavingKeeps(page, pasted, sent));
-  await test.step("a sign-out before the end keeps the Item", () =>
-    signOutKeeps(page, { item: pasted, key }, sent));
-  await test.step("an Undo after another browser deleted the Item shows the list without it", () =>
-    undoOfAnItemGone(page, twice));
-  await test.step("a Note draft that the browser refuses to store outlives an Undo, a refused delete and three lost answers", () =>
-    draftSurvives(page, items.first));
-  await test.step("while the only Item waits for its delete the Library shows no list and no empty state", () =>
-    onlyItemWaits(page, items.second));
+const DELETED = {
+  url: "https://example.com/guides/to-delete",
+  page: { markdown: "A page the owner deletes.", title: "A page to delete" },
+};
+
+export async function deleteWithUndo(page: Page): Promise<void> {
+  const id = await readyItem(page.request, DELETED);
+  const path = `/api/items/${String(id)}/delete`;
+  const row = page.locator(`article.it[data-key="${String(id)}"]`);
+  const notice = messages(page).filter({ hasText: `Deleting “${DELETED.page.title}”` });
+  const sent: Array<string> = [];
+
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+
+    if (pathname.endsWith("/delete")) sent.push(pathname);
+  });
+
+  async function askToDelete(): Promise<void> {
+    await row.getByRole("link").first().click();
+    await page.getByRole("button", { name: MORE_LABEL, exact: true }).click();
+    await menuEntry(page, DELETE_LABEL).click();
+    await expect(notice).toBeVisible();
+    await expect(row).toHaveCount(0);
+  }
+
+  await page.clock.install();
+  await page.goto("/?view=all");
+  await askToDelete();
+  await messages(page).getByRole("button", { name: UNDO_LABEL, exact: true }).click();
+  await expect(row).toBeVisible();
+  await page.clock.runFor(PAST_THE_UNDO_WINDOW_MS);
+  expect(sent, "no delete is sent after Undo").toEqual([]);
+  await askToDelete();
+
+  const answered = page.waitForResponse((answer) => new URL(answer.url()).pathname === path);
+
+  await page.clock.runFor(PAST_THE_UNDO_WINDOW_MS);
+  expect((await answered).status()).toBe(200);
+  expect(sent, "the deletes sent: none for the press that was undone").toEqual([path]);
+  await page.reload();
+  await expect(row).toHaveCount(0);
+  await expect(page.locator("article.it").first()).toBeVisible();
+  expect((await page.request.get(`/api/items/${String(id)}`)).status()).toBe(404);
 }
