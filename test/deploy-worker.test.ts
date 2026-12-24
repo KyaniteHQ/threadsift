@@ -156,7 +156,7 @@ function deployed(command: string, args: ReadonlyArray<string>, folder: string) 
     (call) => call.includes("deploy --keep-vars") && !call.includes("--dry-run"),
   );
 
-  return { migrated, published };
+  return { migrated, published, made };
 }
 
 describe("a Worker deploy brings the database up to date before the new code serves it", () => {
@@ -184,12 +184,14 @@ describe("a Worker deploy brings the database up to date before the new code ser
 
   it("applies the D1 migrations before it deploys the live Worker", () => {
     using folder = mkdtempDisposableSync(join(tmpdir(), "threadsift-deploy-"));
-    const { migrated, published } = deployed(
+    const { migrated, published, made } = deployed(
       "bash",
       [join(REPOSITORY, "tools", "live-deploy.sh")],
       folder.path,
     );
 
     assert.ok(migrated >= 0 && migrated < published, `${String(migrated)} ${String(published)}`);
+    assert.match(made[migrated] ?? "", / --env live(?: |$)/u);
+    assert.match(made[published] ?? "", / --env live(?: |$)/u);
   });
 });

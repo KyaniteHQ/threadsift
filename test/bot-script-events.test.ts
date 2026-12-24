@@ -46,6 +46,24 @@ const CURL = [
   'cp -- "$file" "$2" && printf 200',
 ].join("\n");
 
+const INSTALLED = {
+  "CHANGELOG.md": "CHANGELOG.md",
+  "SKILL.md": "skill/SKILL.md",
+  "setup.md": "setup.md",
+  "threadsift-bookmarks.md": "routines/threadsift-bookmarks.md",
+  "threadsift-webhook.md": "routines/threadsift-webhook.md",
+  "threadsift.sh": "threadsift.sh",
+  "update.md": "update.md",
+};
+
+function installedIn(folder: string) {
+  return Object.values(INSTALLED).map((path) => {
+    const file = join(folder, path);
+
+    return existsSync(file) ? readFileSync(file, "utf8") : null;
+  });
+}
+
 function served(folder: string) {
   const sums = Object.entries(RELEASED).map(([name, path]) => {
     const file = join(folder, path);
@@ -84,7 +102,7 @@ describe("the script updates itself only with files that match the release check
     served(release);
     writeFileSync(join(script.path, "VERSION"), "bot-v14\n");
 
-    const installed = readFileSync(join(script.path, "threadsift.sh"), "utf8");
+    const earlier = installedIn(script.path);
     const update = async () =>
       (
         await script.run(["update"], {
@@ -97,11 +115,16 @@ describe("the script updates itself only with files that match the release check
 
     writeFileSync(join(release, "bot", "update.md"), "changed after the release\n");
     assert.equal(await update(), "refused bot-v15");
-    assert.equal(readFileSync(join(script.path, "threadsift.sh"), "utf8"), installed);
+    assert.deepEqual(installedIn(script.path), earlier);
     assert.equal(readFileSync(join(script.path, "VERSION"), "utf8"), "bot-v14\n");
 
     served(release);
     assert.equal(await update(), "installed bot-v15");
+    assert.deepEqual(
+      installedIn(script.path),
+      Object.keys(INSTALLED).map((name) => `${name} of bot-v15\n`),
+    );
+    assert.equal(readFileSync(join(script.path, "VERSION"), "utf8"), "bot-v15\n");
   });
 });
 

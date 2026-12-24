@@ -129,6 +129,7 @@ it("refuses a further Check now once the day's spend reached the check limit", a
 
   await savedPost(instance, GONE);
   await limitedToOnePost(instance);
+  t.mock.timers.enable({ apis: ["Date"], now: new Date().setUTCHours(12, 0, 0, 0) });
   assert.equal((await checkedNow(instance))?.state, "done");
 
   const second = await checkedNow(instance);
@@ -139,17 +140,22 @@ it("refuses a further Check now once the day's spend reached the check limit", a
 it("starts the Daily check again on the next UTC day after one finished, and not before", async (t) => {
   const instance = await checkedInstance(t);
   const { core } = instance;
-  const today = Date.now();
-  const tomorrow = today + 86_400_000;
-  const finished = { ...SCHEDULED, startedAt: today, touchedAt: today, endedAt: today };
+  const beforeMidnight = Date.UTC(2030, 0, 1, 23, 58);
+  const afterMidnight = Date.UTC(2030, 0, 2, 0, 1);
+  const finished = {
+    ...SCHEDULED,
+    startedAt: beforeMidnight,
+    touchedAt: beforeMidnight,
+    endedAt: beforeMidnight,
+  };
 
   await savedPost(instance, GONE);
   await core.db.insert(xChecks).values({ ...finished, state: "done" });
-  await runXCheck(core, today);
+  await runXCheck(core, Date.UTC(2030, 0, 1, 23, 59));
   assert.equal((await checkRow(core.db, "schedule"))?.run, SCHEDULED.run);
 
-  await runXCheck(core, tomorrow);
-  assert.equal((await checkRow(core.db, "schedule"))?.startedAt, tomorrow);
+  await runXCheck(core, afterMidnight);
+  assert.equal((await checkRow(core.db, "schedule"))?.startedAt, afterMidnight);
 });
 
 for (const target of TARGETS) {

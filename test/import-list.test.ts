@@ -33,7 +33,7 @@ describe("an Import that the web app runs against the Instance", () => {
       many,
       "list-0123456789abcdef",
       { seen: { kind: "fresh" }, counts: { added: 0, known: 0, refused: 0 }, uncounted: 0 },
-      { report: () => {}, waiting: () => {}, signal: AbortSignal.timeout(5000) },
+      { report: () => {}, waiting: () => {}, signal: new AbortController().signal },
     );
 
     assert.equal(outcome.ending.kind, "finished");

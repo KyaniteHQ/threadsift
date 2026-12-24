@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 
+import { z } from "zod";
+
 import { base64url } from "../src/core/contract/encoding.ts";
 import { VaultResultSchema, VaultViewSchema } from "../src/core/contract/vault-contract.ts";
 import { resealedOnce } from "../src/core/kernel/sealed-reseal.ts";
@@ -139,12 +141,16 @@ describe("a GitHub Vault mirror whose saved token is sealed again while a write 
       token: "github_pat_typed",
     });
 
+    const [row] = instance.database.rows(
+      z.object({ sealed_token: z.string() }),
+      "select sealed_token from vault_settings",
+    );
+    const sealed = row?.sealed_token ?? "";
+
+    assert.ok(!sealed.includes("github_pat"));
     assert.equal(
-      instance.database.rowCount(
-        "vault_settings",
-        "sealed_token like 'v2.%' and instr(sealed_token, 'github_pat') = 0",
-      ),
-      1,
+      await instance.core.secrets?.open(sealed, SEALED_AS.vaultToken),
+      "github_pat_typed",
     );
   });
 

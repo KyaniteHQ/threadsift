@@ -54,6 +54,8 @@ describe("the task credential is kept only as a digest and ends at a resend", ()
 
     assert.equal(headers?.["x-automation-key"], KEY);
     assert.ok(lines.every((line) => !line.includes(resent)));
+    assert.equal(renewed.callback_hash, digestOfToken(resent));
+    assert.ok(!main.includes(resent));
 
     assert.ok(renewed.callback_hash !== null && renewed.callback_hash.length > 0);
     assert.ok(main.includes(renewed.callback_hash));
