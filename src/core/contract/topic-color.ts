@@ -8,7 +8,7 @@ export const TopicColorSchema = z
   .min(0)
   .max(TOPIC_COLORS - 1)
   .describe(
-    `The colour of the Topic, one of ${String(TOPIC_COLORS)}. The first ${String(TOPIC_COLORS)} Topics of an Instance each have their own.`,
+    `The colour of the Topic, one of ${String(TOPIC_COLORS)}. New Topics take them in turn.`,
   );
 
 export function topicColor(topicId: number): number {
