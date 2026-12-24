@@ -3,10 +3,11 @@ import type { RefObject } from "react";
 import { KnownDisagreements } from "./KnownDisagreements.tsx";
 import { useShell } from "./shell-context.ts";
 import { stylePartsOf } from "./style-parts.ts";
+import type { TopicReady } from "./topic-state.ts";
 import { TopicItemsSection } from "./TopicItemsSection.tsx";
 import { TopicOverview } from "./TopicOverview.tsx";
 import { TopicWall } from "./TopicWall.tsx";
-import type { TopicReady, useTopicPage } from "./use-topic-page.ts";
+import type { useTopicPage } from "./use-topic-page.ts";
 
 type Read = Readonly<ReturnType<typeof useTopicPage>>;
 
