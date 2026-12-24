@@ -30,6 +30,13 @@ const settledPage = async () => {
   await drawn();
 };
 
+const pasteLink = async () => {
+  lastDrawn(pasteDrawn).change({ target: { value: LINK } });
+  await drawn();
+  lastDrawn(pasteDrawn).submit(NO_WAIT);
+  await drawn();
+};
+
 describe("a Paste in the masthead of a page that is not the Library", () => {
   const page = reactPage();
 
@@ -46,10 +53,7 @@ describe("a Paste in the masthead of a page that is not the Library", () => {
     const { route, store } = lastDrawn(tabDrawn);
 
     store.deletions.press(waited);
-    lastDrawn(pasteDrawn).change({ target: { value: LINK } });
-    await drawn();
-    lastDrawn(pasteDrawn).submit(NO_WAIT);
-    await drawn();
+    await pasteLink();
 
     return {
       route,
@@ -128,20 +132,21 @@ describe("a Paste in the masthead of a page that is not the Library", () => {
     store.deletions.press(waited);
     t.mock.timers.tick(8000);
 
-    if (unanswered) {
-      call("delete").reject(new TypeError("no connection"));
+    const loses = async (kind: string) => {
+      call(kind).reject(new TypeError("no connection"));
       await settledPage();
-    }
+    };
 
-    lastDrawn(pasteDrawn).change({ target: { value: LINK } });
-    await drawn();
-    lastDrawn(pasteDrawn).submit(NO_WAIT);
-    await drawn();
+    if (unanswered) await loses("delete");
+
+    await pasteLink();
     assert.equal(store.deletions.hidden().get(ITEM), "sending");
 
     return {
       route,
       close,
+      sent: (kind: string) => calls.has(kind),
+      loses,
       face: () => {
         const { shown, face } = lastDrawn(pasteDrawn);
 
@@ -201,6 +206,19 @@ describe("a Paste in the masthead of a page that is not the Library", () => {
     t.mock.timers.tick(3000);
     await answers("status", { item: known });
     assert.deepEqual(face(), WITHOUT_OPEN);
+    await close();
+  });
+
+  it("reads that Item no more once the next Paste failed", async (t) => {
+    const { close, face, answers, loses, sent } = await pastedWhileDeleting(t, false);
+
+    await answers("items", stored({ ...known, status: "processing" }));
+    await pasteLink();
+    await loses("items");
+    assert.equal(face().shown, "notice");
+    t.mock.timers.tick(9000);
+    await settledPage();
+    assert.equal(sent("status"), false);
     await close();
   });
 

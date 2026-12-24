@@ -77,7 +77,10 @@ export function usePagePaste() {
     toCard,
   });
 
-  usePolling(paste.face !== null && item?.status === "processing", read);
+  const { shown, face } = paste;
+  const onCard = face !== null && shown?.kind === "item";
+
+  usePolling(onCard && item?.status === "processing", read);
 
   return paste;
 }
