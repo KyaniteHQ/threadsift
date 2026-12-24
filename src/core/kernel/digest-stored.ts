@@ -5,6 +5,7 @@ import type { DigestFailure } from "../contract/digest-failure.ts";
 import type { DigestOutcome } from "../contract/item-contract.ts";
 import { NameListSchema } from "../contract/item-wire.ts";
 import { INTAKE_JOB_KINDS } from "../contract/job-contract.ts";
+import { topicColor } from "../contract/topic-color.ts";
 import type { Database } from "./database.ts";
 import { hasDigestSource } from "./digest-source.ts";
 import { hasOpenJob, openJobsOfKinds } from "./job-rows.ts";
@@ -105,6 +106,9 @@ export const DIGEST_VIEW_COLUMNS = {
   >`(select ${topics.key} from ${topics} where ${topics.id} = ${items.topicId})`.as(
     "digest_topic_key",
   ),
+  digestTopicColor: sql<number | null>`${items.topicId}`
+    .mapWith(topicColor)
+    .as("digest_topic_color"),
   digestOutcome:
     sql<DigestOutcome>`case when ${DIGEST_ACTIVITY} in ('none', 'pending') then ${DIGEST_ACTIVITY} else 'failed' end`.as(
       "digest_outcome",

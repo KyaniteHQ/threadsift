@@ -1,19 +1,19 @@
 import { useCallback } from "react";
 
 import type { SaveTarget } from "./api.ts";
-import type { Shown } from "./paste-card.ts";
+import type { Origin, Shown } from "./shown.ts";
 import type { useGuard } from "./use-form.ts";
 
 export function useCardRetry(
   shown: Shown | null,
   guard: ReturnType<typeof useGuard>["guard"],
-  saveValue: (target: SaveTarget, origin: "card") => Promise<void>,
+  saveValue: (target: SaveTarget, origin: Origin) => Promise<void>,
 ) {
   return useCallback(() => {
-    if (shown !== null) {
-      const target = shown.kind === "notice" ? shown.retry : null;
-
-      guard(() => saveValue(target ?? { kind: "paste", url: shown.url }, "card"));
+    if (shown?.kind === "item") {
+      guard(() => saveValue({ kind: "paste", url: shown.url }, "card"));
+    } else if (shown !== null) {
+      guard(() => saveValue(shown.target, shown.origin === "field" ? "field" : "card"));
     }
   }, [guard, saveValue, shown]);
 }

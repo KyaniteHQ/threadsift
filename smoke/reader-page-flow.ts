@@ -5,7 +5,7 @@ import { STORAGE_KEY } from "../design/system/settings.ts";
 import type { ItemSort } from "../src/core/contract/item-contract.ts";
 import { PAGE_SIZE } from "../src/core/contract/paging.ts";
 import { sequence } from "../tools/readme-images/sequence.ts";
-import { LOAD_FAILED, RETRY_LABEL } from "../web/src/text.ts";
+import { NO_PAGE, RETRY_LABEL } from "../web/src/text.ts";
 import { FIRST, LIBRARY, addressOf, backControl, rowOf, rows } from "./address-items.ts";
 import { heldGet, listReads } from "./held-reads.ts";
 import { reader } from "./reader-side-items.ts";
@@ -136,11 +136,9 @@ async function openWhileTheListFails(page: Page, first: number): Promise<void> {
   await backControl(page).click();
   await expect(page).toHaveURL(LIBRARY);
 
-  const failed = page.locator(".notice-slot", { hasText: LOAD_FAILED });
-
-  await expect(failed).toBeVisible();
+  await expect(page.getByRole("heading", { name: NO_PAGE.notLoaded, exact: true })).toBeVisible();
   await page.unroute(listReads);
-  await failed.getByRole("button", { name: RETRY_LABEL, exact: true }).click();
+  await page.getByRole("main").getByRole("button", { name: RETRY_LABEL, exact: true }).click();
   await expect(rows(page)).toHaveCount(PAGE_SIZE);
   await page.goto(`/items/${String(first)}`);
   await expect(page).toHaveURL(addressOf(first));

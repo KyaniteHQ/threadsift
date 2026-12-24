@@ -16,7 +16,8 @@ import { heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hol
 import type { Closed } from "../../../core/kernel/restore-hold.ts";
 import { IS_READ, databaseIdentity, items } from "../../../core/kernel/schema.ts";
 import { DATABASE_DAY } from "../../../core/kernel/sql-expressions.ts";
-import { ORDER, shelfItems } from "./item-selection.ts";
+import { ORDER } from "./item-selection.ts";
+import { shelfItemOf, shelfItems } from "./shelf-item.ts";
 
 const BY_AGE = ORDER["saved-oldest"];
 
@@ -136,7 +137,7 @@ export async function swapOlder(
   );
   const older = isClosed(swapped) ? undefined : swapped?.[3][0];
 
-  if (older !== undefined) return { kind: "swapped", older };
+  if (older !== undefined) return { kind: "swapped", older: shelfItemOf(older) };
 
   if (await libraryChanged(db, shown)) return LIBRARY_CHANGED;
 

@@ -19,6 +19,7 @@ export const itemOf = (id: number, savedAt: number): Item =>
     digestTitle: null,
     digestTopic: null,
     digestTopicKey: null,
+    digestTopicColor: null,
     digestOutcome: "none",
     digestFailure: null,
     readingProgress: null,

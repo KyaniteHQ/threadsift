@@ -521,6 +521,9 @@
   }
 }
 
+.app[data-style="reading-room"] :is(.rd-summary, .rel-link, .md .h) {
+  word-spacing: var(--display-word-spacing);
+}
 .app[data-style="reading-room"]:not([data-bp~="phone"]) .reader-slot {
   --rd-row-h: 64px;
 }

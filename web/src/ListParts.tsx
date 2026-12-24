@@ -78,9 +78,9 @@ function GhostOlder() {
       <p className="shelf-heading">
         <i />
       </p>
-      <div className="shelf-older-item">
-        <div className="shelf-older-row">
-          <span className="it-pic" />
+      <div className="shelf-older-row">
+        <span className="it-pic" />
+        <div className="shelf-older-item">
           <GhostTitle />
         </div>
       </div>

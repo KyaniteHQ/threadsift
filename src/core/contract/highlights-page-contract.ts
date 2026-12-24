@@ -4,6 +4,7 @@ import { CanonicalNumberTextSchema } from "./canonical-number.ts";
 import { SOURCES } from "./item-contract.ts";
 import { ItemImageSchema } from "./item-image.ts";
 import { joinCursor, parseCursor as parseFields } from "./paging.ts";
+import { TopicColorSchema } from "./topic-color.ts";
 
 const ENTRY_KINDS = ["highlight", "note"] as const;
 
@@ -14,6 +15,7 @@ const ItemRefSchema = z.object({
   source: z.enum(SOURCES),
   title: z.string().nullable(),
   topicKey: z.string().nullable(),
+  topicColor: TopicColorSchema.nullable(),
   image: ItemImageSchema.nullable(),
   savedAt: z.number().int(),
 });

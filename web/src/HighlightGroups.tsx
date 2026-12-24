@@ -9,13 +9,12 @@ import { HIGHLIGHTS_PAGE } from "./highlights-page-text.ts";
 import { InternalLink } from "./InternalLink.tsx";
 import { ItemPicture } from "./ItemPicture.tsx";
 import { SourceMark } from "./SourceMark.tsx";
-import { topicHue } from "./tag-hue.ts";
 
 const HighlightGroup = memo(function HighlightGroup({
   group: { item, entries },
 }: Readonly<{ group: EntryGroup }>) {
   return (
-    <li className="hp-group" data-topic={topicHue(item.topicKey)}>
+    <li className="hp-group" data-topic={item.topicColor ?? "none"}>
       {entries.map((entry) => (
         <HighlightEntry key={entryKey(entry)} entry={entry} />
       ))}

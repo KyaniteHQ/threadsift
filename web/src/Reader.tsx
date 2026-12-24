@@ -6,7 +6,6 @@ import { DemoNotice } from "./DemoNotice.tsx";
 import { ReaderBar } from "./ReaderBar.tsx";
 import { ReaderBody } from "./ReaderBody.tsx";
 import { ReaderHead, ReaderLoading } from "./ReaderColumn.tsx";
-import { tagHue } from "./tag-hue.ts";
 import { useContents } from "./use-contents.ts";
 import type { ContentsList } from "./use-contents.ts";
 import { useFocusMoved } from "./use-focus-moved.ts";
@@ -108,7 +107,7 @@ export function Reader({
 }>) {
   const { state, actions } = useItemDetail(item, controls);
   const contents = useContents(item, state, !look.wide);
-  const topic = item.digestTopicKey === null ? "none" : tagHue(item.digestTopicKey);
+  const topic = item.digestTopicColor ?? "none";
 
   return (
     <section className="reader" aria-labelledby={titleId} data-topic={topic}>

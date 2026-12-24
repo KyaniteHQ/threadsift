@@ -1,12 +1,11 @@
 import { useCallback, useId, useMemo } from "react";
 import type { ReactNode } from "react";
 
-import type { CountedName } from "../../src/core/contract/filter-counts-contract.ts";
+import type { CountedName, CountedTopic } from "../../src/core/contract/filter-counts-contract.ts";
 import { MoreTopics } from "./MoreTopics.tsx";
 import { PlainSelect } from "./PlainSelect.tsx";
 import { SourceLogo } from "./SourceLogo.tsx";
 import type { LogoSource } from "./SourceLogo.tsx";
-import { tagHue } from "./tag-hue.ts";
 import { ANY_CHOICE, FILTER_GROUPS, NO_ROWS } from "./text.ts";
 import { Tooltip } from "./Tooltip.tsx";
 import { useToggle } from "./use-toggle.ts";
@@ -17,12 +16,12 @@ interface Choice<Key extends string> {
   readonly key: Key | null;
   readonly label: string;
   readonly logo?: LogoSource | undefined;
-  readonly hue?: number | undefined;
+  readonly color?: number | undefined;
   readonly count: number;
 }
 
 function ChoiceButton<Key extends string>({
-  choice: { key, label, logo, hue, count },
+  choice: { key, label, logo, color, count },
   pressed,
   pick,
 }: Readonly<{ choice: Choice<Key>; pressed: boolean; pick: (key: Key | null) => void }>) {
@@ -34,7 +33,7 @@ function ChoiceButton<Key extends string>({
     <button
       type="button"
       className="fl-choice"
-      data-topic={hue}
+      data-topic={color}
       aria-pressed={pressed}
       aria-label={logo === undefined ? undefined : label}
       disabled={count === 0 && !pressed}
@@ -80,29 +79,29 @@ export function ChoiceGroup<Key extends string>({
   );
 }
 
-interface NamedProps {
-  readonly rows: ReadonlyArray<CountedName>;
+interface NamedProps<Row extends CountedName = CountedName> {
+  readonly rows: ReadonlyArray<Row>;
   readonly chosen: string | null;
   readonly searching: boolean;
   readonly pick: (key: string | null) => void;
 }
 
-export function visibleRows({
+export function visibleRows<Row extends CountedName>({
   rows,
   chosen,
   searching,
-}: Readonly<Omit<NamedProps, "pick">>): ReadonlyArray<CountedName> {
+}: Readonly<Omit<NamedProps<Row>, "pick">>): ReadonlyArray<Row> {
   return searching ? rows.filter((row) => row.count > 0 || row.key === chosen) : rows;
 }
 
-export function shortRows(
-  rows: ReadonlyArray<CountedName>,
+export function shortRows<Row extends CountedName>(
+  rows: ReadonlyArray<Row>,
   chosen: string | null,
-): ReadonlyArray<CountedName> {
+): ReadonlyArray<Row> {
   return rows.filter((row, index) => index < SHOWN_ROWS || row.key === chosen);
 }
 
-export function TopicGroup({ rows, chosen, searching, pick }: Readonly<NamedProps>) {
+export function TopicGroup({ rows, chosen, searching, pick }: Readonly<NamedProps<CountedTopic>>) {
   const [all, toggleAll] = useToggle(false);
 
   const visible = useMemo(
@@ -112,10 +111,10 @@ export function TopicGroup({ rows, chosen, searching, pick }: Readonly<NamedProp
 
   const choices = useMemo(
     () =>
-      (all ? visible : shortRows(visible, chosen)).map(({ key, name, count }) => ({
+      (all ? visible : shortRows(visible, chosen)).map(({ key, name, color, count }) => ({
         key,
         label: name,
-        hue: tagHue(key),
+        color,
         count,
       })),
     [all, chosen, visible],

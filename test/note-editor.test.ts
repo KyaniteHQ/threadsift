@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it, mock } from "node:test";
+import { after, afterEach, before, describe, it, mock } from "node:test";
 import { setImmediate as nextTurn } from "node:timers/promises";
 
 import { parseHTML } from "linkedom";
@@ -115,10 +115,11 @@ function editorPage() {
     }
   });
 
-  after(() => {
+  afterEach(() => {
     mock.restoreAll();
-    restore();
   });
+
+  after(restore);
 
   return page;
 }

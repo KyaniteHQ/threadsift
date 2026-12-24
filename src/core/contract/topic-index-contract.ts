@@ -1,9 +1,12 @@
 import { z } from "zod";
 
+import { TopicColorSchema } from "./topic-color.ts";
+
 const IndexTopicSchema = z
   .object({
     key: z.string(),
     name: z.string(),
+    color: TopicColorSchema,
     itemCount: z.number().int().min(0),
     overviewLine: z.string().nullable(),
   })

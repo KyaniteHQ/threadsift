@@ -1,6 +1,7 @@
 import { count, eq, sql } from "drizzle-orm";
 
 import type { SavedPosition } from "../../../core/contract/item-cursor.ts";
+import { topicColor } from "../../../core/contract/topic-color.ts";
 import { overviewState } from "../../../core/contract/topic-overview-contract.ts";
 import type {
   BuiltFrom,
@@ -85,7 +86,12 @@ export async function readTopicPage(
   const built = new Map(builtFrom.map(({ item, digest }) => [item, digest]));
 
   return {
-    topic: { key: topic.key, name: topic.name, itemCount: total },
+    topic: {
+      key: topic.key,
+      name: topic.name,
+      color: topicColor(topic.id),
+      itemCount: total,
+    },
     overview,
     disagreements,
     items: page.items.map(({ digest, ...item }) => ({

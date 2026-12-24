@@ -1,5 +1,5 @@
+import { coverTextOf } from "../../src/core/contract/cover-text.ts";
 import { shownUrl } from "../../src/core/contract/link-place.ts";
-import { UNTITLED } from "../../src/core/contract/reader-text.ts";
 import type { Shelf, ShelfItem } from "../../src/core/contract/shelf-contract.ts";
 import type { Hidden } from "./deletions.ts";
 import { isFiltered } from "./filters.ts";
@@ -26,12 +26,17 @@ export function drawnShelf(list: Ready, shelf: Shelf | null): Shelf | null {
   return draws ? shelf : null;
 }
 
-type Texts = Readonly<{ title: string; summary: string | null }>;
+type ShelfFace = Readonly<
+  Pick<ShelfItem, "summary" | "digestTopicColor" | "image" | "cover"> & { title: string }
+>;
 
-export function shelfTexts(list: Ready, { id, title, summary, revision }: ShelfItem): Texts {
-  const copy = knownRow(list, id);
+export function shelfFace(list: Ready, item: ShelfItem): ShelfFace {
+  const copy = knownRow(list, item.id);
+  const newest =
+    copy !== undefined && copy.revision > item.revision
+      ? { ...copy, title: copy.shownTitle, cover: coverTextOf(copy) }
+      : item;
+  const { title, normalizedUrl, summary, digestTopicColor, image, cover } = newest;
 
-  return copy === undefined || copy.revision < revision
-    ? { title: title ?? UNTITLED, summary }
-    : { title: copy.shownTitle ?? shownUrl(copy.normalizedUrl), summary: copy.summary };
+  return { title: title ?? shownUrl(normalizedUrl), summary, digestTopicColor, image, cover };
 }

@@ -5,7 +5,7 @@ import type { TopicIndex } from "../../../core/contract/topic-index-contract.ts"
 import { overviewLine } from "../../../core/contract/topic-overview-contract.ts";
 import { TOPIC_USES } from "../../../core/kernel/catalog-uses.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { topicPages, topics } from "../../../core/kernel/schema.ts";
+import { TOPIC_COLOR, topicPages, topics } from "../../../core/kernel/schema.ts";
 
 export function topicIndexRows(db: Database, cursor: string | null, limit: number) {
   return db
@@ -13,6 +13,7 @@ export function topicIndexRows(db: Database, cursor: string | null, limit: numbe
       id: topics.id,
       key: topics.key,
       name: topics.name,
+      color: TOPIC_COLOR,
       itemCount: TOPIC_USES,
       overview: topicPages.overview,
     })
@@ -32,9 +33,10 @@ export async function readTopicIndex(db: Database, cursor: string | null): Promi
   const { items, next } = pageTail(rows, PAGE_SIZE, ({ key }) => key);
 
   return {
-    topics: items.map(({ key, name, itemCount, overview }) => ({
+    topics: items.map(({ key, name, color, itemCount, overview }) => ({
       key,
       name,
+      color,
       itemCount,
       overviewLine: overview === null ? null : overviewLine(overview),
     })),

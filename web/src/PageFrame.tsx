@@ -7,7 +7,6 @@ import { InternalLink } from "./InternalLink.tsx";
 import { Masthead } from "./Masthead.tsx";
 import { PagePaste } from "./PagePaste.tsx";
 import { useShell } from "./shell-context.ts";
-import { tagHue } from "./tag-hue.ts";
 import { useArrivalFocus } from "./use-arrival-focus.ts";
 
 interface Back {
@@ -21,7 +20,7 @@ interface Head {
   readonly ready?: boolean;
   readonly back?: Back | undefined;
   readonly help?: string | undefined;
-  readonly topicKey?: string | undefined;
+  readonly topic?: number | "none" | undefined;
 }
 
 export function PageHead({
@@ -30,7 +29,7 @@ export function PageHead({
   ready = true,
   back,
   help,
-  topicKey,
+  topic,
   children = null,
 }: Readonly<Head & { children?: ReactNode }>) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -38,7 +37,7 @@ export function PageHead({
   useArrivalFocus(heading, ready);
 
   return (
-    <div className="pg-head" data-topic={topicKey === undefined ? undefined : tagHue(topicKey)}>
+    <div className="pg-head" data-topic={topic}>
       {back === undefined ? null : (
         <InternalLink className="fl-link pg-back inline-flex items-center gap-s2" to={back.to}>
           {back.label}
@@ -65,6 +64,19 @@ function useShownLook(ready: boolean): boolean {
 
 type Column = "page" | "settings" | "notice";
 
+export function PageBody({
+  column,
+  inert = false,
+  children,
+}: Readonly<{ column: Column; inert?: boolean; children: ReactNode }>) {
+  return (
+    <div className="pg" data-column={column} inert={inert}>
+      {children}
+      {column === "notice" ? <Books /> : null}
+    </div>
+  );
+}
+
 export function Page({ column, children }: Readonly<{ column: Column; children: ReactNode }>) {
   const { look } = useShell();
   const shown = useShownLook(look.ready);
@@ -74,10 +86,7 @@ export function Page({ column, children }: Readonly<{ column: Column; children: 
   return (
     <>
       <Masthead>{column === "settings" ? null : <PagePaste />}</Masthead>
-      <div className="pg" data-column={column}>
-        {children}
-        {column === "notice" ? <Books /> : null}
-      </div>
+      <PageBody column={column}>{children}</PageBody>
     </>
   );
 }

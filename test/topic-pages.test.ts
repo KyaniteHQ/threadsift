@@ -92,7 +92,7 @@ describe("a Topic page lists the Items of one Topic with their Summary lines, wh
   it("answers the Topic's Items with their Summary lines, newest saved first", async () => {
     const { topic, items } = await page("istanbul");
 
-    assert.deepEqual(topic, { key: "istanbul", name: "İstanbul", itemCount: 2 });
+    assert.deepEqual(topic, { key: "istanbul", name: "İstanbul", color: 1, itemCount: 2 });
     assert.deepEqual(
       items.map(({ id, title, summary }) => [id, title, summary]),
       [

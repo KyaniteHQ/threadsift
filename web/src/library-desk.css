@@ -21,7 +21,10 @@
     background: var(--card-read);
   }
   .it-cover {
-    background: none;
+    background: var(--bg);
+  }
+  .shelf-older-row > .it-cover {
+    background: var(--surface);
   }
   .it-cover-text {
     letter-spacing: -0.03em;
@@ -76,12 +79,10 @@
   .shelf-older-row > .it-pic {
     margin-block-start: var(--s1);
   }
-  .shelf-older-row > .it-cover {
-    background: var(--surface);
-  }
 
   .lib-body {
     display: grid;
+    margin-block-start: var(--s4);
     grid-template-columns: 212px minmax(0, 1fr);
     gap: 0 var(--s6);
   }
@@ -166,7 +167,7 @@
     margin-block-start: 14px;
   }
   .it > .it-pic {
-    --cover-pad: 8px 18px;
+    --cover-pad: 16px 18px;
     --cover-size: min(9cqi, 2rem);
     height: 132px;
     margin-inline: -18px;
@@ -238,11 +239,7 @@
     margin: 0;
   }
   .it-cover {
-    --cover-pad: 0;
+    --cover-pad: 8px 10px;
     --cover-size: 13.5cqi;
-  }
-  .shelf-older-row > .it-cover {
-    --cover-pad: 8px;
-    background: var(--surface);
   }
 }

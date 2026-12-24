@@ -22,6 +22,8 @@ export type NoticeKey =
   | "empty"
   | "invalid"
   | "failed"
+  | "unreachable"
+  | "unanswered"
   | "restoring"
   | "title-kept"
   | XNoticeKey
@@ -29,10 +31,14 @@ export type NoticeKey =
 
 export const INPUT_ERRORS: ReadonlySet<NoticeKey> = new Set(["empty", "invalid", "private"]);
 
+const UNREACHABLE = "Can’t reach Threadsift";
+
 export const NOTICES: Readonly<Record<NoticeKey, string>> = {
   empty: "Paste a link first.",
   invalid: "Links must start with https:// or http://.",
   failed: "Couldn’t save this link.",
+  unreachable: UNREACHABLE,
+  unanswered: "Threadsift didn’t answer in time",
   restoring: "Couldn’t save during a restore",
   refused: "Saved without a title. This address isn’t reachable from the public internet.",
   unsupported: "Saved without a title. This link redirected to an address that isn’t a web page.",
@@ -51,26 +57,19 @@ export const NOTICES: Readonly<Record<NoticeKey, string>> = {
   private: "Can’t save this link",
 };
 
-const RESTORING_DETAILS = {
-  paste:
-    "Nothing was saved. Press Add again after the restore finishes, or cancel it under Backup in Settings.",
-  retry:
-    "Nothing was saved. Press Try again after the restore finishes, or cancel it under Backup in Settings.",
-} as const;
-
-export type Press = keyof typeof RESTORING_DETAILS;
-
-export function noticeDetail(key: NoticeKey, press: Press): string | null {
-  return key === "restoring" ? RESTORING_DETAILS[press] : (NOTICE_DETAILS[key] ?? null);
+export function noticeDetail(key: NoticeKey): string | null {
+  return NOTICE_DETAILS[key] ?? null;
 }
 
-export function noticeLine(key: NoticeKey, press: Press): string {
-  const detail = noticeDetail(key, press);
+export function noticeLine(key: NoticeKey): string {
+  const detail = noticeDetail(key);
 
   return detail === null ? NOTICES[key] : `${NOTICES[key]}. ${detail}`;
 }
 
 const NOTICE_DETAILS: Readonly<Partial<Record<NoticeKey, string>>> = {
+  restoring:
+    "Nothing was saved. Press Try again after the restore finishes, or cancel it under Backup in Settings.",
   private: "Its address can’t be reached from the public internet, so the instance won’t fetch it.",
 };
 
@@ -83,7 +82,7 @@ export const DISMISS_LABEL = "Dismiss";
 export const RETRY_LABEL = "Try again";
 
 export const NO_PAGE = {
-  unreachable: "Can’t reach Threadsift",
+  unreachable: UNREACHABLE,
   notLoaded: "Couldn’t load this page",
   missing: "This page does not exist",
   toLibrary: "Go to the library",

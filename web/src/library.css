@@ -455,6 +455,13 @@ fieldset.fl-group {
   container-type: size;
   background: var(--topic);
   color: var(--on-topic-quote);
+
+  > svg {
+    place-self: center;
+    width: clamp(24px, 30cqmin, 64px);
+    height: auto;
+    aspect-ratio: 1;
+  }
 }
 .it-cover-text {
   font-family: var(--f-display);
@@ -465,10 +472,10 @@ fieldset.fl-group {
   overflow-wrap: anywhere;
   text-wrap: balance;
 }
-.it-cover-text[data-kind="quote"]::before {
+.it-cover-text::before {
   content: "“";
 }
-.it-cover-text[data-kind="quote"]::after {
+.it-cover-text::after {
   content: "”";
 }
 
@@ -537,9 +544,41 @@ fieldset.fl-group {
 .shelf-lead .btn {
   align-self: flex-start;
 }
-.shelf-older .btn {
+.shelf-older-row {
+  display: grid;
+  grid-template:
+    "t" auto
+    "b" minmax(var(--target), 1fr)
+    / minmax(0, 1fr);
+  gap: 0 var(--s4);
   min-width: 0;
-  justify-items: start;
+
+  &:has(> .it-pic) {
+    grid-template:
+      "p t" auto
+      "p b" minmax(var(--target), 1fr)
+      / var(--older-pic, 112px) minmax(0, 1fr);
+  }
+  > .it-pic {
+    --cover-pad: 8px 10px;
+    grid-area: p;
+    align-self: start;
+    height: 84px;
+  }
+  > .shelf-older-item {
+    grid-area: t;
+    min-width: 0;
+  }
+  > :is(.btn, .shelf-end) {
+    grid-area: b;
+    align-self: start;
+    justify-self: start;
+    justify-items: start;
+    min-width: 0;
+  }
+  & .shelf-link {
+    align-items: flex-end;
+  }
 }
 .shelf-end {
   display: flex;
@@ -669,14 +708,17 @@ fieldset.fl-group {
     gap: 18px;
     padding: 0;
     border: 0;
-    outline: none;
 
+    &:has(> input:focus-visible) {
+      outline: none;
+    }
     > input {
       width: 100%;
       min-height: 48px;
-      padding-inline: 14px;
-      border: 1.5px solid var(--ctl-line);
-      border-radius: var(--field-r);
+      padding-inline: var(--lined-pad, 0px);
+      border: solid var(--ctl-line);
+      border-width: var(--lined-edge, 0 0 1.5px);
+      border-radius: var(--lined-r, 0px);
     }
     > input:focus-visible {
       outline: 2px solid var(--acc-ink);
@@ -813,9 +855,6 @@ fieldset.fl-group {
 }
 .tcs-ghost {
   padding-block-end: var(--target);
-}
-.shelf-older-row > .shelf-link {
-  flex: 1;
 }
 .shelf-bones {
   flex: 1;

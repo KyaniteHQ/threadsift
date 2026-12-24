@@ -21,7 +21,7 @@
    --vh is the app's visible height: 100dvh unless a host that draws the app
    inside a frame or scaled sets it. */
 :root {
-  --rd-title-min: 1.12; --t-floor: 16px; --t-floor-ui: 12px;
+  --t-floor: 16px; --t-floor-ui: 12px;
   --lh-label: 1.4; --lh-code: 1.5; --lh-tile: 1.5rem;
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
   --target: 44px;
@@ -97,7 +97,7 @@
 [data-topic="7"] { --topic: var(--topic-7); }
 
 :root, [data-style] {
-  --press: color-mix(in oklab, var(--text) 4%, var(--surface-2)); --press-soft: color-mix(in oklab, var(--text) 4%, var(--acc-soft));
+  --press: color-mix(in oklab, var(--text) 4%, var(--surface-2));
   --t-body: max(var(--t-floor-ui), calc(var(--t-body-base) * var(--tz)));
   --t-title: max(var(--t-floor-ui), calc(var(--t-title-base) * var(--display-scale) * var(--tz)));
   --t-read: max(var(--t-floor), calc(var(--t-read-base) * var(--read-scale) * var(--tz)));
@@ -106,8 +106,6 @@
   --measure-read: calc(var(--chars) * var(--char-width) * var(--t-read));
   --measure-help: calc(var(--help-chars) * var(--char-width) * 1em);
 }
-
-:root, .app { --frame-w: calc(1920px + var(--hw) + var(--frame-pad) * 2); }
 
 :root {
   --bp-phone: 480px; --bp-narrow: 760px; --bp-single: 860px; --bp-medium: 1080px; --bp-wide: 1200px;

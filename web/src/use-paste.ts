@@ -5,8 +5,9 @@ import type { Item } from "../../src/core/contract/item-wire.ts";
 import type { ItemChange, SaveTarget } from "./api.ts";
 import { useLibraryStore } from "./library-store.ts";
 import { useRoute } from "./navigate-context.ts";
-import type { Face, Shown } from "./paste-card.ts";
+import type { Face } from "./paste-card.ts";
 import { shownFace } from "./shown-face.ts";
+import type { Origin, Shown } from "./shown.ts";
 import type { NoticeKey } from "./text.ts";
 import { useCardRetry, useOpenShown } from "./use-card-actions.ts";
 import { useFocusOnMount, useGuard } from "./use-form.ts";
@@ -26,9 +27,6 @@ export interface PasteQueue {
   readonly taken: (seq: number) => void;
 }
 
-type Origin = "field" | "queue" | "card";
-
-const FAILED: SaveOutcome = { kind: "notice", notice: "failed" };
 const EMPTY: SaveOutcome = { kind: "notice", notice: "empty" };
 
 export function retryTargetOf({ retry, originalUrl, id }: Readonly<Item>): SaveTarget | null {
@@ -50,12 +48,16 @@ export function retryTargetOf({ retry, originalUrl, id }: Readonly<Item>): SaveT
 export async function attempt(save: Save, target: SaveTarget): Promise<SaveOutcome> {
   try {
     return await save(target);
-  } catch {
-    return FAILED;
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "TimeoutError") {
+      return { kind: "notice", notice: "unanswered" };
+    }
+
+    return { kind: "notice", notice: error instanceof TypeError ? "unreachable" : "failed" };
   }
 }
 
-function shownOf(
+export function shownOf(
   outcome: Readonly<SaveOutcome>,
   origin: Origin,
   target: SaveTarget,
@@ -73,7 +75,8 @@ function shownOf(
     : {
         kind: "notice",
         key: outcome.notice,
-        retry: origin === "field" ? null : target,
+        origin,
+        target,
         url,
         seq,
       };

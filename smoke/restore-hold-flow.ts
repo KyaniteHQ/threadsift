@@ -27,9 +27,7 @@ export async function heldPaste(page: Page): Promise<void> {
   await page.goto("/?view=all");
 
   await pasteLink(page, HELD_LINK);
-  await expect(
-    page.getByText(noticeDetail("restoring", "paste") ?? "", { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText(noticeDetail("restoring") ?? "", { exact: true })).toBeVisible();
   await expect(field).toHaveValue(HELD_LINK);
 }
 

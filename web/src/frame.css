@@ -390,6 +390,9 @@
     --edge: var(--wall-pad);
     margin-inline-start: var(--wall);
   }
+  > .pg[data-column="notice"] > .pg-head {
+    --acc-ink: inherit;
+  }
 }
 .app[data-style="gallery"][data-bp~="medium"]:not([data-bp~="narrow"])
   .frame:has(> .pg:not([data-column="settings"])) {
