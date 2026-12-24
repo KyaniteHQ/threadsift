@@ -10,30 +10,54 @@ import { useField } from "./use-form.ts";
 const NO_TOKENS: ReadonlyArray<Token> = [];
 
 function useTokens(initial: Loaded<ReadonlyArray<Token>>) {
-  const [tokens, setTokens] = useState(initial.kind === "ready" ? initial.view : NO_TOKENS);
+  const [tokens, setList] = useState(initial.kind === "ready" ? initial.view : NO_TOKENS);
   const failed = initial.kind === "failed";
+  const writes = useRef(0);
+
+  const adopt = useCallback((list: ReadonlyArray<Token>) => {
+    writes.current += 1;
+    setList(list);
+  }, []);
 
   const add = useCallback((token: Token) => {
-    setTokens((current) => [token, ...current]);
+    writes.current += 1;
+    setList((current) => [token, ...current]);
   }, []);
 
   const remove = useCallback((id: number) => {
-    setTokens((current) => current.filter((token) => token.id !== id));
+    writes.current += 1;
+    setList((current) => current.filter((token) => token.id !== id));
   }, []);
 
   const replace = useCallback((changed: Token) => {
-    setTokens((current) => current.map((token) => (token.id === changed.id ? changed : token)));
+    writes.current += 1;
+    setList((current) => current.map((token) => (token.id === changed.id ? changed : token)));
+  }, []);
+
+  const read = useCallback(async () => {
+    const started = writes.current;
+    const list = await fetchTokens();
+
+    return writes.current === started ? list : null;
   }, []);
 
   const reread = useCallback(() => {
-    fetchTokens().then(setTokens, () => null);
-  }, []);
+    read().then(
+      (list) => {
+        if (list !== null) setList(list);
 
-  return { failed, tokens, setTokens, add, remove, replace, reread };
+        return null;
+      },
+      () => null,
+    );
+  }, [read]);
+
+  return { failed, tokens, adopt, read, add, remove, replace, reread };
 }
 
 function useBulkRevocation(
   tokens: ReadonlyArray<Token>,
+  read: () => Promise<ReadonlyArray<Token> | null>,
   setTokens: (tokens: ReadonlyArray<Token>) => void,
 ) {
   const [state, setState] = useState<"idle" | "pending" | "done">("idle");
@@ -45,7 +69,11 @@ function useBulkRevocation(
     setState("pending");
     try {
       const result = await revokeAllTokens(ids).catch(() => "unconfirmed" as const);
-      const current = await fetchTokens();
+      const current = await read();
+      if (current === null) {
+        setState("idle");
+        return "changed" as const;
+      }
       setTokens(current);
       if (result === "revoked" || current.length === 0) {
         setState("done");
@@ -64,7 +92,7 @@ function useBulkRevocation(
       setState("idle");
       throw error;
     }
-  }, [setTokens, tokens]);
+  }, [read, setTokens, tokens]);
   return { pending: state === "pending", done: state === "done", run, created };
 }
 
@@ -142,9 +170,9 @@ export function useTokenSection(initial: Loaded<ReadonlyArray<Token>>) {
   const [creating, setCreating] = useState(false);
   const name = useField();
 
-  const { failed, tokens, setTokens, add, remove, replace, reread } = useTokens(initial);
-  const reveal = useReveal(setTokens);
-  const bulk = useBulkRevocation(tokens, reveal.adopt);
+  const { failed, tokens, adopt, read, add, remove, replace, reread } = useTokens(initial);
+  const reveal = useReveal(adopt);
+  const bulk = useBulkRevocation(tokens, read, reveal.adopt);
   const attempt = useFailedAttempt(tokens);
   const { show, withdrawn } = reveal;
 

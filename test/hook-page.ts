@@ -69,6 +69,25 @@ export async function behind(t: TestContext) {
   return { instance, swap: standIn(t, (path, init) => instance.request(path, init)) };
 }
 
+export async function losingAnswersOf(t: TestContext, posts: ReadonlyArray<string>) {
+  const { instance, swap } = await behind(t);
+
+  swap(async (path, init) => {
+    const answer = await instance.request(path, init);
+
+    if (init.method === "POST" && posts.includes(path)) throw new TypeError("the answer was lost");
+
+    return answer;
+  });
+
+  return {
+    instance,
+    answerAgain: () => {
+      swap((path, init) => instance.request(path, init));
+    },
+  };
+}
+
 export async function instanceBehind(t: TestContext) {
   return (await behind(t)).instance;
 }

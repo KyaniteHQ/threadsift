@@ -8,15 +8,18 @@ const LOCK_PREFIX = "threadsift.unsaved.";
 export type UnsavedNotes = number | "unknown";
 
 const holding = new Map<string, () => void>();
+const unlocked = new Set<string>();
 
 function hold(key: string): void {
   const { promise, resolve } = Promise.withResolvers<void>();
 
   holding.set(key, resolve);
+  unlocked.delete(key);
   navigator.locks
     .request(LOCK_PREFIX + key, { mode: "shared" }, () => promise)
     .catch(() => {
       holding.delete(key);
+      unlocked.add(key);
     });
 }
 
@@ -42,6 +45,10 @@ export function reconcileDrafts(): void {
     holding.delete(key);
   }
 
+  for (const key of unlocked) {
+    if (!present.has(key)) unlocked.delete(key);
+  }
+
   for (const key of present) {
     if (!holding.has(key)) hold(key);
   }
@@ -62,9 +69,13 @@ async function lockedKeys(): Promise<ReadonlySet<string> | null> {
 
 export async function countUnsavedNotes(): Promise<UnsavedNotes> {
   const locked = await lockedKeys();
+  const here = draftKeysHere();
 
-  if (locked === null) return "unknown";
+  if (locked === null || [...unlocked].some((key) => here.has(key))) return "unknown";
 
-  return new Set([...locked, ...storedKeys(local).filter((key) => key.startsWith(NOTE_DRAFTS))])
-    .size;
+  return new Set([
+    ...locked,
+    ...here,
+    ...storedKeys(local).filter((key) => key.startsWith(NOTE_DRAFTS)),
+  ]).size;
 }

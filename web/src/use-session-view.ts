@@ -10,7 +10,7 @@ import {
   forgetTabNotesOfOtherLibraries,
 } from "./database-storage.ts";
 import type { Observation } from "./database-storage.ts";
-import { settleActivation } from "./held-activation.ts";
+import { settleActivation, stopActivation } from "./held-activation.ts";
 import { UNREACHABLE, libraryOf, reduceSession, startSession } from "./session-state.ts";
 import type { SessionEvent, View } from "./session-state.ts";
 import { reconcileDrafts } from "./unsaved-notes.ts";
@@ -103,22 +103,12 @@ export function useSessionView(onSignedIn: () => void, onSignedOut: () => void) 
     begin(observing, "signed-in");
   }, [observing, onSignedIn]);
 
-  const unauthorized = useCallback(() => {
-    const swap = async () => {
-      if (await settleActivation()) return;
-
-      const check = new AbortController();
-
-      if (observing.send({ kind: "unauthorized", check })) follow(observing, check);
-    };
-
-    void swap();
-  }, [observing]);
-
-  useUnauthorized(unauthorized);
+  useUnauthorizedAnswer(observing);
   useTabNotesFollowLibrary();
 
   const startSignOut = useCallback(() => {
+    stopActivation();
+
     const { signIn } = observing.read();
     const current = () => observing.read().signIn === signIn;
 
@@ -146,6 +136,22 @@ function useAdopt(flow: Readonly<Flow>) {
       ),
     [flow],
   );
+}
+
+function useUnauthorizedAnswer(observing: Readonly<Flow>) {
+  const unauthorized = useCallback(() => {
+    const swap = async () => {
+      if (await settleActivation()) return;
+
+      const check = new AbortController();
+
+      if (observing.send({ kind: "unauthorized", check })) follow(observing, check);
+    };
+
+    void swap();
+  }, [observing]);
+
+  useUnauthorized(unauthorized);
 }
 
 function useUnauthorized(listener: () => void) {

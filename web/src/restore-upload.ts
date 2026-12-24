@@ -56,7 +56,7 @@ function resumed(
 
   const match = matchFingerprint(database, id, file);
 
-  if (match === "unknown") return { kind: "stop", outcome: failure(RESTORE_TEXT.unknownFile) };
+  if (match === "unknown") return { kind: "stop", outcome: null };
 
   if (file.size !== view.bytes || match === "other") {
     return { kind: "stop", outcome: failure(RESTORE_TEXT.wrongFile) };

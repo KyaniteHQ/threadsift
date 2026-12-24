@@ -71,4 +71,25 @@ describe("what a Settings form keeps when its request does not save", () => {
     assert.equal(form().key.value, "typed-key");
     await close();
   });
+
+  it("empties the address of a removed webhook that was never edited, and keeps the key", async (t) => {
+    answering(t, () => Response.json({ configured: false, webhookUrl: null, key: "none" }));
+
+    const { form, close } = await drawnHook(page, () =>
+      useGrokBotForm(
+        { configured: true, webhookUrl: "https://bot.example/hook", key: "saved" },
+        mock.fn(),
+      ),
+    );
+
+    assert.equal(form().address.value, "https://bot.example/hook");
+    form().key.set("typed-key");
+    await drawn();
+    pressed(form().buttons, "remove");
+    await drawn();
+    await drawn();
+    assert.equal(form().address.value, "");
+    assert.equal(form().key.value, "typed-key");
+    await close();
+  });
 });

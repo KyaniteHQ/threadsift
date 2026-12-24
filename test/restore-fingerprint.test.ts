@@ -61,7 +61,7 @@ describe("an interrupted Restore upload", () => {
 
     const outcome = await uploadZip(view.database, zipNamed("library.zip"), view, run);
 
-    assert.deepEqual(outcome, { kind: "error", text: RESTORE_TEXT.unknownFile });
+    assert.equal(outcome, null);
     assert.equal(run.follow.mock.callCount(), 0);
     assert.deepEqual(await received(instance), []);
   });

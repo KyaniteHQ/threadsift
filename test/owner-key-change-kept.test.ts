@@ -1,40 +1,34 @@
 import assert from "node:assert/strict";
 import { describe, it, mock } from "node:test";
-import { fileURLToPath } from "node:url";
 
-import { runnerImport } from "vite";
-
-import type { ChangeOwnerKeyForm as Form } from "../web/src/ChangeOwnerKeyForm.tsx";
-import { instanceBehind } from "./hook-page.ts";
-import { keptGlobals } from "./kept-globals.ts";
+import type { ChangeOwnerKeyForm as KeyForm } from "../web/src/ChangeOwnerKeyForm.tsx";
+import { component, givenElement } from "./component.ts";
+import { behind } from "./hook-page.ts";
 import { drawn, openOn, reactPage } from "./react-page.ts";
 import { typeInto } from "./typing.ts";
+import { until } from "./until.ts";
 
 const { createElement } = await import("react");
 
-const path = fileURLToPath(new URL("../web/src/ChangeOwnerKeyForm.tsx", import.meta.url));
-
-const { NODE_ENV } = process.env;
-
-const { module } = await runnerImport<{ ChangeOwnerKeyForm: typeof Form }>(path, {
-  configFile: false,
-  logLevel: "error",
-});
-
-if (NODE_ENV === undefined) delete process.env["NODE_ENV"];
+const { ChangeOwnerKeyForm: Form } = await component<{ ChangeOwnerKeyForm: typeof KeyForm }>(
+  "ChangeOwnerKeyForm.tsx",
+);
 
 describe("the current owner key that was typed to change it", () => {
   const page = reactPage();
 
   it("stays in its field when the Instance refuses it", async (t) => {
-    t.after(keptGlobals(["Element"]));
-    Object.defineProperty(globalThis, "Element", { configurable: true, value: window.Element });
-    await instanceBehind(t);
+    givenElement(t);
+    const { instance, swap } = await behind(t);
+    const held = Promise.withResolvers<void>();
 
-    const { close } = await openOn(
-      page,
-      createElement(module.ChangeOwnerKeyForm, { issued: mock.fn() }),
-    );
+    swap(async (path, init) => {
+      await held.promise;
+
+      return instance.request(path, init);
+    });
+
+    const { close } = await openOn(page, createElement(Form, { issued: mock.fn() }));
     const input = page.querySelector<HTMLInputElement>("input[name=owner-key]");
 
     assert.ok(input);
@@ -44,7 +38,16 @@ describe("the current owner key that was typed to change it", () => {
       .querySelector("form")
       ?.dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
     await drawn();
-    await drawn();
+    assert.equal(
+      page.querySelector<HTMLInputElement>("input[name=owner-key]")?.hasAttribute("readOnly"),
+      true,
+    );
+    held.resolve();
+    await until(
+      () =>
+        page.querySelector<HTMLInputElement>("input[name=owner-key]")?.hasAttribute("readOnly") ===
+        false,
+    );
     assert.equal(
       page.querySelector<HTMLInputElement>("input[name=owner-key]")?.value,
       "a-wrong-owner-key",

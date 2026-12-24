@@ -82,6 +82,20 @@ describe("the Notes that signing out would remove", () => {
     assert.equal(await countUnsavedNotes(), 0);
   });
 
+  it("is unknown when the lock of this tab's own draft could not be requested", async (t) => {
+    t.mock.method(navigator.locks, "request", () => Promise.reject(new Error("no lock")));
+    typed(ITEM);
+    await nextTurn();
+    assert.equal(await countUnsavedNotes(), "unknown");
+  });
+
+  it("counts this tab's own draft before its lock is granted", async (t) => {
+    t.mock.method(navigator.locks, "request", () => new Promise(() => {}));
+    typed(ITEM);
+    await nextTurn();
+    assert.equal(await countUnsavedNotes(), 1);
+  });
+
   it("is unknown when the browser cannot list its locks", async (t) => {
     t.mock.method(navigator.locks, "query", () => Promise.reject(new Error("no locks")));
     assert.equal(await countUnsavedNotes(), "unknown");

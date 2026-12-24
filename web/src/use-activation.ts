@@ -7,41 +7,50 @@ import { useTicket } from "./use-ticket.ts";
 
 export type Activation = "ready" | "sending" | "waiting" | "unconfirmed" | "changed" | "expired";
 
+type Ended = Activation | "done" | "stopped";
+
 function activationAfter(kind: string): Activation {
   if (kind === "reset-expired") return "expired";
 
   return kind === "owner-key-changed" ? "changed" : "unconfirmed";
 }
 
-function useHeldActivation(activation: Activation, attempt: () => Promise<boolean>) {
-  const holds =
-    activation === "sending" || activation === "waiting" || activation === "unconfirmed";
+function useHeldActivation(holds: boolean, settle: () => Promise<boolean>) {
+  const hold = useRef<ReturnType<typeof holdActivation> | null>(null);
 
   useEffect(() => {
-    holdActivation(holds ? attempt : null);
+    const mine = holdActivation();
+
+    hold.current = mine;
 
     return () => {
-      holdActivation(null);
+      mine.release();
     };
-  }, [holds, attempt]);
+  }, []);
+
+  useEffect(() => {
+    hold.current?.arm(holds, settle);
+  }, [holds, settle]);
 }
 
-function useSingleFlight(run: () => Promise<boolean>) {
-  const running = useRef<Promise<boolean> | null>(null);
-
-  return useCallback(() => {
+function useSingleFlight(run: () => Promise<Ended>) {
+  const running = useRef<Promise<Ended> | null>(null);
+  const start = useCallback(() => {
     running.current ??= run().finally(() => {
       running.current = null;
     });
 
     return running.current;
   }, [run]);
+  const joins = useCallback(() => running.current !== null, []);
+
+  return { start, joins };
 }
 
 export function useActivation(value: string, done: () => void, patient: boolean, saved: boolean) {
   const ticket = useTicket();
   const [activation, setActivation] = useState<Activation>("ready");
-  const activate = useCallback(async (): Promise<boolean> => {
+  const activate = useCallback(async (): Promise<Ended> => {
     const signal = ticket.take();
     setActivation("sending");
     const result = await activateWhenSaved({
@@ -53,24 +62,36 @@ export function useActivation(value: string, done: () => void, patient: boolean,
       },
     });
 
-    if (result === "stopped" || signal.aborted) return false;
+    if (result === "stopped" || signal.aborted) return "stopped";
 
     if (result.kind === "ok") {
       done();
-      return true;
+      return "done";
     }
 
-    setActivation(activationAfter(result.kind));
+    const ended = activationAfter(result.kind);
 
-    return false;
+    setActivation(ended);
+
+    return ended;
   }, [done, patient, ticket, value]);
-  const attempt = useSingleFlight(activate);
+  const { start, joins } = useSingleFlight(activate);
   const blocked = activation === "changed" || activation === "expired";
   const press = useCallback(async () => {
-    await attempt();
-  }, [attempt]);
+    await start();
+  }, [start]);
+  const settle = useCallback(async () => {
+    const joined = joins();
+    const first = await start();
 
-  useHeldActivation(activation, attempt);
+    if (first === "unconfirmed" && joined) return (await start()) === "done";
+
+    return first === "done";
+  }, [joins, start]);
+  const holds =
+    saved && (activation === "sending" || activation === "waiting" || activation === "unconfirmed");
+
+  useHeldActivation(holds, settle);
 
   return { activation, blocked, onSubmit: useSubmit(press, blocked || !saved).onSubmit };
 }

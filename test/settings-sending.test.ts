@@ -1,35 +1,25 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { fileURLToPath } from "node:url";
 
-import { runnerImport } from "vite";
-
+import type { BudgetEdit as Edit } from "../web/src/BudgetEdit.tsx";
 import type { useBudgetField as BudgetHook } from "../web/src/BudgetField.tsx";
 import type { TokenFormFields as FormFields } from "../web/src/TokenFormFields.tsx";
 import { useField } from "../web/src/use-form.ts";
 import { useScopes } from "../web/src/use-token-create.ts";
-import { keptGlobals } from "./kept-globals.ts";
+import { component, givenElement } from "./component.ts";
 import { drawn, openOn, reactPage } from "./react-page.ts";
 
 const { createElement } = await import("react");
-
-async function component<Module>(name: string): Promise<Module> {
-  const path = fileURLToPath(new URL(`../web/src/${name}`, import.meta.url));
-
-  return (await runnerImport<Module>(path, { configFile: false, logLevel: "error" })).module;
-}
-
-const { NODE_ENV } = process.env;
 
 const { TokenFormFields } = await component<{ TokenFormFields: typeof FormFields }>(
   "TokenFormFields.tsx",
 );
 
+const { BudgetEdit } = await component<{ BudgetEdit: typeof Edit }>("BudgetEdit.tsx");
+
 const { useBudgetField } = await component<{ useBudgetField: typeof BudgetHook }>(
   "BudgetField.tsx",
 );
-
-if (NODE_ENV === undefined) delete process.env["NODE_ENV"];
 
 function Screen({ sending }: Readonly<{ sending: boolean }>) {
   const name = useField("typed");
@@ -43,8 +33,7 @@ describe("the fields of a form while it sends its request", () => {
   const page = reactPage();
 
   it("accept no change, whatever the owner types or ticks", async (t) => {
-    t.after(keptGlobals(["Element"]));
-    Object.defineProperty(globalThis, "Element", { configurable: true, value: window.Element });
+    givenElement(t);
 
     const { draw, close } = await openOn(page, createElement(Screen, { sending: true }));
     const texts = [...page.querySelectorAll("input:not([type=checkbox])")];
@@ -72,6 +61,31 @@ describe("the fields of a form while it sends its request", () => {
       ),
       texts.map(() => false),
     );
+    await close();
+  });
+
+  it("keeps the Daily budget editor read-only while its change is sent", async (t) => {
+    givenElement(t);
+
+    const token = {
+      id: 1,
+      name: "Reader",
+      scopes: ["read"],
+      createdAt: 1,
+      lastUsedAt: null,
+      budget: { kind: "unlimited", added: 0 },
+      botInstall: false,
+    } as const;
+    const props = { token, failed: false, save: () => {}, cancel: () => {} };
+    const { draw, close } = await openOn(
+      page,
+      createElement(BudgetEdit, { ...props, saving: true }),
+    );
+    const field = () => page.querySelector("input");
+
+    assert.equal(field()?.hasAttribute("readOnly"), true);
+    await draw(createElement(BudgetEdit, { ...props, saving: false }));
+    assert.equal(field()?.hasAttribute("readOnly"), false);
     await close();
   });
 });

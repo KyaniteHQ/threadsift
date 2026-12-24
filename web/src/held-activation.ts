@@ -1,9 +1,33 @@
-let held: (() => Promise<boolean>) | null = null;
+type Settle = () => Promise<boolean>;
 
-export function holdActivation(next: (() => Promise<boolean>) | null): void {
-  held = next;
+interface Held {
+  armed: boolean;
+  stopped: boolean;
+  settle: Settle;
+}
+
+let held: Held | null = null;
+
+export function holdActivation() {
+  const mine: Held = { armed: false, stopped: false, settle: () => Promise.resolve(false) };
+
+  held = mine;
+
+  return {
+    arm(armed: boolean, settle: Settle): void {
+      mine.armed = armed;
+      mine.settle = settle;
+    },
+    release(): void {
+      if (held === mine) held = null;
+    },
+  };
+}
+
+export function stopActivation(): void {
+  if (held !== null) held.stopped = true;
 }
 
 export function settleActivation(): Promise<boolean> {
-  return held === null ? Promise.resolve(false) : held();
+  return held !== null && held.armed && !held.stopped ? held.settle() : Promise.resolve(false);
 }
