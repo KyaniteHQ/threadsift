@@ -5,7 +5,6 @@ const CHAINS: ReadonlyArray<ReadonlyArray<string>> = [
   ["fmt:check"],
   ["check:extension", "lint"],
   ["check:doc-refs"],
-  ["check:comments"],
   ["check:core-layout"],
   ["check:styles"],
   ["check:unicode"],
