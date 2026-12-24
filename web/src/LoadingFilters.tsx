@@ -1,26 +1,16 @@
-import { SOURCES } from "../../src/core/contract/item-contract.ts";
-import { SourceFacet } from "./Filters.tsx";
-import type { Filtering } from "./Filters.tsx";
+import { Ghosts } from "./Ghosts.tsx";
+import { FILTERS_LOADING } from "./text.ts";
 
-const TOPICS = [0, 1, 2, 3, 4] as const;
+const BARS = [0, 1, 2, 3, 4] as const;
 
-const COUNTS = { sources: SOURCES.map((key) => ({ key, count: 1 })), topics: [], tags: [] };
-
-export function LoadingFilters({
-  dialog,
-  filters,
-  choose,
-}: Readonly<Pick<Filtering, "filters" | "choose"> & { dialog: boolean }>) {
-  return dialog ? null : (
-    <div className="rail">
-      <div className="fl">
-        <SourceFacet counts={COUNTS} filters={filters} choose={choose} />
-        <div className="fl-group fl-bones bones" aria-hidden="true">
-          {TOPICS.map((at) => (
-            <i key={at} />
-          ))}
-        </div>
+export function LoadingFilters() {
+  return (
+    <Ghosts label={FILTERS_LOADING}>
+      <div className="fl-group fl-bones bones" aria-hidden="true">
+        {BARS.map((at) => (
+          <i key={at} />
+        ))}
       </div>
-    </div>
+    </Ghosts>
   );
 }

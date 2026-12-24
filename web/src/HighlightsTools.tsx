@@ -6,7 +6,7 @@ import { FilterRow } from "./FilterRow.tsx";
 import { isEmptyResult, isSearching } from "./filters.ts";
 import type { Filtering } from "./Filters.tsx";
 import { HIGHLIGHTS_PAGE } from "./highlights-page-text.ts";
-import { LoadingFilters } from "./LoadingFilters.tsx";
+import { loadingFiltering } from "./loading-filtering.ts";
 import { SearchField } from "./SearchField.tsx";
 import { stylePartsOf } from "./style-parts.ts";
 import type { useFilters } from "./use-filters.ts";
@@ -17,10 +17,7 @@ type PageFilters = Readonly<ReturnType<typeof useFilters>>;
 
 type Shown = Exclude<PageState, { status: "failed" }>;
 
-function useFiltering(
-  state: Shown,
-  { filters, choose, clearChosen }: PageFilters,
-): Filtering | null {
+function useFiltering(state: Shown, { filters, choose, clearChosen }: PageFilters): Filtering {
   return useMemo(
     () =>
       state.status === "ready"
@@ -31,8 +28,9 @@ function useFiltering(
             choose,
             clearChosen,
             hasRows: !isEmptyResult(state.entries.length, state.next),
+            loading: false,
           }
-        : null,
+        : loadingFiltering({ filters, choose, clearChosen }),
     [choose, clearChosen, filters, state],
   );
 }
@@ -75,11 +73,7 @@ export function HighlightsTools({
           </FilterDialog>
         ) : null}
       </div>
-      {filtering === null ? (
-        <LoadingFilters dialog={filterDialog} filters={page.filters} choose={page.choose} />
-      ) : (
-        <FilterRow dialog={filterDialog} topics filtering={filtering} button={button} />
-      )}
+      <FilterRow dialog={filterDialog} topics filtering={filtering} button={button} />
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { FilterRow } from "./FilterRow.tsx";
 import type { Filtering } from "./Filters.tsx";
 import type { ListState } from "./list-state.ts";
 import { ListTools } from "./ListTools.tsx";
+import { loadingFiltering } from "./loading-filtering.ts";
 import { SortSelect } from "./SortSelect.tsx";
 import { stylePartsOf } from "./style-parts.ts";
 import type { LibraryView } from "./use-library-view.ts";
@@ -22,12 +23,14 @@ export function LibraryTools({
   button: RefObject<HTMLButtonElement | null>;
 }>) {
   const { filterDialog, topicCovers } = stylePartsOf(look);
+  const { library } = view;
+  const known = filtering ?? (library.list.status === "loading" ? loadingFiltering(library) : null);
   const sort = <SortSelect sort={look.settings.sort} pick={look.pick} />;
 
   return (
     <ListTools view={view}>
       {filterDialog ? (
-        <FilterDialog filtering={filtering} topics={!topicCovers} button={button}>
+        <FilterDialog filtering={known} topics={!topicCovers} button={button}>
           {look.single ? sort : null}
         </FilterDialog>
       ) : null}
