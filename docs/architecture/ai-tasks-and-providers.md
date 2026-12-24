@@ -10,8 +10,7 @@
 
 - No prompt is kept (owner's decision): `ai_tasks.inputs` is emptied when the wait ends. A new task kind that sends an Item's Digest sends it as an object with `id` and `summary`, or the Daily check's withdrawal misses that copy.
 - The insert of a task repeats the publish condition (`holds`, `promptCurrent`), so text that the Daily check removed is never sent afterwards.
-- A task row does not prove that a request was sent or billed. Only a refusal marked `undispatched` certainly sent nothing.
-
+- A task row does not prove that a request was sent or billed.
 ## When a Digest opens
 
 A fetch that finds the same text and thread opens no Digest, or a token with the `add` scope could bill the Provider with every Paste of a known link. For the same reason `POST /api/items/{id}/digest` works only while the Item has no good Digest.

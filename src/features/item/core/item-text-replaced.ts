@@ -4,9 +4,6 @@ import type { SQL } from "drizzle-orm";
 import type { Database } from "../../../core/kernel/database.ts";
 import { hasDigest } from "../../../core/kernel/digest-stored.ts";
 import { closeMatchingJobs } from "../../../core/kernel/job-close.ts";
-import { openingItemJob } from "../../../core/kernel/job-rows.ts";
-import { jobIs } from "../../../core/kernel/job-tables.ts";
-import { providerSet } from "../../../core/kernel/provider-saved.ts";
 import {
   IS_READ,
   digests,
@@ -60,39 +57,25 @@ function explanationChanged(published: PublishedDigest, role: "candidate" | "sou
   return sql`exists (select 1 from ${digests} where ${digests.itemId} = ${itemId} and (${sql.join(differs, sql` or `)}))`;
 }
 
-export function replacedTextDigested(db: Database, published: PublishedDigest, now: number) {
+export function replacedTextDigested(db: Database, published: PublishedDigest) {
   const { itemId, generation } = published;
   const unverified = not(hasDigest(itemId));
   const replaced = sql`exists (select 1 from ${digests} where ${digests.itemId} = ${itemId} and ${lt(digests.generation, generation)})`;
   const outdated = or(unverified, replaced, explanationChanged(published, "candidate")) ?? sql`0`;
   const revised = or(unverified, explanationChanged(published, "source")) ?? sql`0`;
-  const linking = (source: SQL) =>
+  const linking =
     and(
-      sql`${source} in (select ${relatedItems.itemId} from ${relatedItems} where ${relatedItems.relatedId} = ${itemId})`,
+      sql`${items.id} in (select ${relatedItems.itemId} from ${relatedItems} where ${relatedItems.relatedId} = ${itemId})`,
       outdated,
     ) ?? sql`0`;
 
   return [
     ...closeMatchingJobs(
       db,
-      and(
-        eq(jobs.kind, "related_pick"),
-        sql`not (${jobIs("queued")} and ${jobs.singleCall} is null and ${jobs.waitReason} is null)`,
-        linking(sql`${jobs.itemId}`),
-      ) ?? sql`0`,
-    ),
-    ...closeMatchingJobs(
-      db,
       and(eq(jobs.kind, "related_pick"), eq(jobs.itemId, itemId), isNotNull(jobs.singleCall)) ??
         sql`0`,
     ),
-    openingItemJob(db, {
-      kind: "related_pick",
-      now,
-      singleCall: "unspent",
-      where: and(providerSet(), linking(sql`${items.id}`)) ?? sql`0`,
-    }),
-    ...STALE.itemChanged(db, linking(sql`${items.id}`)),
+    ...STALE.itemChanged(db, linking),
     db.delete(relatedItems).where(and(eq(relatedItems.relatedId, itemId), outdated)),
     db.delete(relatedItems).where(and(eq(relatedItems.itemId, itemId), revised)),
   ] as const;

@@ -83,5 +83,3 @@ export type JobState = (typeof JOB_STATES)[number];
 export type IntakeJobKind = (typeof INTAKE_JOB_KINDS)[number];
 
 export type WaitReason = (typeof WAIT_REASONS)[number];
-
-export type SingleCall = (typeof SINGLE_CALLS)[number];

@@ -6,7 +6,8 @@ The agent keeps the wiki from Digests: the Topic pages, the Related Items, the I
 
 - A Digest id is never given out again. So an overview, a Related Items pick and the Pin of a disagreement name the Digest they read, and stop holding when another replaces it.
 - A Related Item shows only on the Item it was picked for. A Digest that changes a title, Topic or Summary removes the links that relied on the old one.
-- A pick made because a link was lost sends at most one request, retries included, so a pick that keeps failing cannot bill again and again.
+- The Items that lose a link get no new pick, or one changed Digest could bill a call for each of them.
+- A `related_pick` job with `jobs.single_call` set was queued by an earlier release and makes at most one paid model call.
 
 ## Proposals
 

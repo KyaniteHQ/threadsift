@@ -155,7 +155,7 @@ export abstract class SlottedCli implements CliRunner {
 
     const done = await inSlot(this.slots, stop, () => this.attempt(task, stop));
 
-    if (done === null) return { ...refusedAi("timeout"), undispatched: true };
+    if (done === null) return refusedAi("timeout");
 
     const result =
       done.result.kind === SIGN_IN_UNKNOWN.kind ? await this.signInRefusal(stop) : done.result;
