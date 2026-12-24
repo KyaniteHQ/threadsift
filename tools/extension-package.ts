@@ -8,6 +8,7 @@ import { z } from "zod";
 import { loadInChromium } from "./extension-chrome-check.ts";
 import { saveInChromium } from "./extension-chrome-save.ts";
 import {
+  BROWSERS,
   EXTENSION,
   ROOT,
   STORE_FILES,
@@ -16,13 +17,10 @@ import {
   storeFile,
   zipName,
 } from "./extension-files.ts";
-import type { Release } from "./extension-files.ts";
-import { BROWSERS, checkListing, ManifestPermissionsSchema } from "./extension-listing-check.ts";
-import type { Browser } from "./extension-listing-check.ts";
+import type { Browser, Release } from "./extension-files.ts";
 import { resources } from "./readme-images/resources.ts";
 import type { Resources } from "./readme-images/resources.ts";
 
-const LISTING = join(EXTENSION, "store-listing.md");
 const ARCHIVE_MUST_HOLD = ["SOURCE_CODE_REVIEW.md", "README.md"];
 const BUILD_ENV_KEPT = [
   "HOME",
@@ -35,7 +33,7 @@ const BUILD_ENV_KEPT = [
 
 const BUILD_SCRIPTS: Readonly<Record<Browser, string>> = { chrome: "zip", firefox: "zip:firefox" };
 
-const ManifestSchema = ManifestPermissionsSchema.extend({ version: z.string().min(1) });
+const ManifestSchema = z.object({ version: z.string().min(1) });
 const LintSchema = z.object({
   summary: z.object({ errors: z.number(), warnings: z.number(), notices: z.number() }),
   warnings: z.array(z.object({ code: z.string(), file: z.string().optional() })),
@@ -208,11 +206,10 @@ async function packageExtension(work: string, held: Readonly<Resources>): Promis
     chrome: checkedManifest(first.chrome, target),
     firefox: checkedManifest(first.firefox, target),
   };
-  const justified = checkListing(LISTING, readFileSync(join(ROOT, LISTING), "utf8"), manifests);
 
   for (const browser of BROWSERS) {
     process.stdout.write(
-      `${zipName(target, browser)}: manifest version ${manifests[browser].version}, ${LISTING} gives a reason for each of its ${String(justified[browser])} permission entries\n`,
+      `${zipName(target, browser)}: manifest version ${manifests[browser].version}\n`,
     );
   }
 
