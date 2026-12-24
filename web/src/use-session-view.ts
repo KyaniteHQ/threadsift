@@ -8,6 +8,7 @@ import {
   enterDatabase,
   forgetLibraryEntries,
   forgetTabNotesOfOtherLibraries,
+  whenLater,
 } from "./database-storage.ts";
 import type { Observation } from "./database-storage.ts";
 import { resumeActivation, settleActivation, stopActivation } from "./held-activation.ts";
@@ -48,17 +49,19 @@ async function answer(check: Readonly<AbortController>, flow: Readonly<Flow>) {
   const arrivedAt = Date.now();
   const event = { kind: "answer", check, view, startedAt, arrivedAt } as const;
 
-  if (view.state !== "signed-in") {
+  if (view.state !== "signed-in" && view.state !== "signed-out") {
     flow.send(event);
     return;
   }
 
-  const { database } = view;
-  const entered = await enterDatabase({ database, startedAt, arrivedAt }, () =>
-    shows(flow, event, database),
-  );
+  const taken =
+    view.state === "signed-out"
+      ? await whenLater({ database: "", startedAt, arrivedAt }, () => flow.send(event))
+      : await enterDatabase({ database: view.database, startedAt, arrivedAt }, () =>
+          shows(flow, event, view.database),
+        );
 
-  if (!entered && flow.live.current === check) begin(flow, "check");
+  if (!taken && flow.live.current === check) begin(flow, "check");
 }
 
 function begin(flow: Readonly<Flow>, kind: "check" | "logged-out" | "signed-in") {

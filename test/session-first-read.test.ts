@@ -29,27 +29,37 @@ const signedIn = (database: string) =>
 describe("the first session read of a page load", () => {
   const page = reactPage();
 
-  it("is dated from the start of the page, so a library another tab entered since then wins", async (t) => {
-    const draws = mock.fn<(session: Session) => void>();
-    const answers = ["before-the-restore", "after-the-restore"];
-    const asked = t.mock.method(globalThis, "fetch", () =>
-      Promise.resolve(signedIn(answers.shift() ?? "after-the-restore")),
-    );
+  const firstAnswers = [
+    { name: "of the Library before it", first: () => signedIn("before-the-restore") },
+    {
+      name: "of a signed-out browser",
+      first: () => Response.json({ state: "signed-out", needsOwnerKey: false, resetWay: "log" }),
+    },
+  ];
 
-    t.after(keptGlobals(["addEventListener"]));
-    Object.defineProperty(globalThis, "addEventListener", { configurable: true, value: ignored });
-    noteLibraryAsAnotherTab("after-the-restore");
-    await pause(5);
+  for (const { name, first } of firstAnswers) {
+    it(`gives way to a Library another tab entered since the page started: an answer ${name}`, async (t) => {
+      const draws = mock.fn<(session: Session) => void>();
+      const answers = [first];
+      const asked = t.mock.method(globalThis, "fetch", () =>
+        Promise.resolve(answers.shift()?.() ?? signedIn("after-the-restore")),
+      );
 
-    const { close } = await openOn(page, createElement(Screen, { draws }));
+      t.after(keptGlobals(["addEventListener"]));
+      Object.defineProperty(globalThis, "addEventListener", { configurable: true, value: ignored });
+      noteLibraryAsAnotherTab("after-the-restore");
+      await pause(5);
 
-    await drawn();
-    await drawn();
+      const { close } = await openOn(page, createElement(Screen, { draws }));
 
-    const { view } = lastDrawn(draws);
+      await drawn();
+      await drawn();
 
-    assert.equal(view.state === "signed-in" && view.database, "after-the-restore");
-    assert.equal(asked.mock.callCount(), 2);
-    await close();
-  });
+      const { view } = lastDrawn(draws);
+
+      assert.equal(view.state === "signed-in" && view.database, "after-the-restore");
+      assert.equal(asked.mock.callCount(), 2);
+      await close();
+    });
+  }
 });
