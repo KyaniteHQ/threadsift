@@ -8,6 +8,8 @@
 - The app sends no HSTS header. Whoever ends TLS sets it.
 - The Worker configuration leaves `not_found_handling` unset, because single-page mode answers a missing asset with HTML and 200.
 - There is no service worker.
+- The `vendor` chunk holds the packages the first page needs, so a release that changes only app code leaves its address, and the browser's copy, as they are.
+- The page preloads `/api/session`, because nothing draws before that answer. So the first session read of a page is dated from the start of the page, or an old answer could pass for a newer one after a Restore in another tab.
 - A lazy chunk that failed to load needs a page reload, because Chromium sends no request for a repeated `import()`.
 
 ## CSS

@@ -8,6 +8,7 @@ import {
   enterDatabase,
   forgetLibraryEntries,
   forgetTabNotesOfOtherLibraries,
+  libraryEnteredSince,
 } from "./database-storage.ts";
 import type { Observation } from "./database-storage.ts";
 import { resumeActivation, settleActivation, stopActivation } from "./held-activation.ts";
@@ -33,6 +34,7 @@ interface Flow {
   readonly send: (event: SessionEvent) => boolean;
   readonly read: () => Readonly<{ view: View; signIn: number }>;
   readonly live: RefObject<Readonly<AbortController> | null>;
+  readonly askedAt: () => number;
 }
 
 function shows(flow: Readonly<Flow>, event: SessionEvent, library: string): boolean {
@@ -42,13 +44,14 @@ function shows(flow: Readonly<Flow>, event: SessionEvent, library: string): bool
 }
 
 async function answer(check: Readonly<AbortController>, flow: Readonly<Flow>) {
-  const startedAt = Date.now();
+  const startedAt = flow.askedAt();
   const view = await readSession(check);
   const arrivedAt = Date.now();
   const event = { kind: "answer", check, view, startedAt, arrivedAt } as const;
 
   if (view.state !== "signed-in") {
-    flow.send(event);
+    if (view.state !== "signed-out" || !libraryEnteredSince(startedAt)) flow.send(event);
+    else if (flow.live.current === check) begin(flow, "check");
     return;
   }
 
@@ -73,10 +76,23 @@ function follow(flow: Readonly<Flow>, check: Readonly<AbortController>) {
   void answer(check, flow);
 }
 
+function useAskedAt() {
+  const preloaded = useRef(true);
+
+  return useCallback(() => {
+    const askedAt = preloaded.current ? Math.round(performance.timeOrigin) : Date.now();
+
+    preloaded.current = false;
+
+    return askedAt;
+  }, []);
+}
+
 function useObserving() {
   const [flow, send, read] = useFlow(reduceSession, startSession(), true);
   const live = useRef<Readonly<AbortController> | null>(null);
-  const observing = useMemo(() => ({ send, read, live }), [send, read]);
+  const askedAt = useAskedAt();
+  const observing = useMemo(() => ({ send, read, live, askedAt }), [send, read, askedAt]);
 
   useEffect(
     () => () => {

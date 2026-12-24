@@ -50,6 +50,12 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             { name: "zod", test: /(node_modules\/zod\/|zod-jitless)/u, priority: 2 },
+            {
+              name: "vendor",
+              test: /node_modules\/.*\.[cm]?js$/u,
+              priority: 1,
+              tags: ["$initial"],
+            },
             { name: "shared", test: SHARED, minShareCount: 2, tags: ["$initial"] },
           ],
         },

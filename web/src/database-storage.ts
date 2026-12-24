@@ -156,6 +156,12 @@ export function forgetLibraryEntries(signedOut: () => boolean): Promise<void> {
   });
 }
 
+export function libraryEnteredSince(startedAt: number): boolean {
+  const entered = enteredBefore();
+
+  return entered !== null && entered.database !== null && startedAt <= entered.enteredAt;
+}
+
 export function signedOutInAnotherTab(): boolean {
   return enteredBefore()?.database === null;
 }
