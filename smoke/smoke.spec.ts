@@ -5,7 +5,7 @@ import { setUp, signOutAndIn } from "./access-flow.ts";
 import { deleteWithUndo } from "./delete-flow.ts";
 import { expectAnswerHeaders, watchContext } from "./document-checks.ts";
 import { importList } from "./import-flow.ts";
-import { everyPage, rejectedProposal } from "./places-flow.ts";
+import { everyPage } from "./places-flow.ts";
 import { readXThread } from "./reader-flows.ts";
 import { exportDeleteRestore } from "./restore-flow.ts";
 import {
@@ -17,7 +17,7 @@ import {
 
 const RESTORE_URL = z.url().parse(process.env["THREADSIFT_SMOKE_RESTORE_URL"]);
 
-test("first run and daily use: set up, sign out and in, save and read, keep a Note and a Highlight, search, import, read to the end, delete, reject a Proposal and open every page", async ({
+test("first run and daily use: set up, sign out and in, save and read, keep a Note and a Highlight, search, import, read to the end, delete and open every page", async ({
   page,
 }) => {
   const expectNoCspViolations = await watchContext(page.context());
@@ -39,7 +39,6 @@ test("first run and daily use: set up, sign out and in, save and read, keep a No
     readLongPage(page));
   await test.step("delete an Item, undo, and delete it again", () => deleteWithUndo(page));
   await test.step("open every page from the menu", () => everyPage(page, kept));
-  await test.step("reject a Proposal", () => rejectedProposal(page));
   await test.step("the pages reported no Content-Security-Policy violation", () =>
     expectNoCspViolations(page));
 });

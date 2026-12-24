@@ -18,11 +18,13 @@ const HIGHLIGHTED = "The paragraph that the owner keeps.";
 
 const TYPED_NOTE = "Typed in a tab that read the library before the restore.";
 
+const ownLine = (at: number): string => `Saved page ${String(at)} keeps this line of its own.`;
+
 const itemOf = (at: number) => ({
   url: `https://example.com/restore/${String(at)}`,
   page: {
     title: `Saved page ${String(at)}`,
-    markdown: `${HIGHLIGHTED}\n\n${ARTICLE_LENGTH_FILLER}`,
+    markdown: `${HIGHLIGHTED}\n\n${ownLine(at)}\n\n${ARTICLE_LENGTH_FILLER}`,
   },
 });
 
@@ -47,13 +49,15 @@ export async function exportDeleteRestore(page: Page): Promise<void> {
   const highlights = page.locator(".reader .hl-entry");
   const note = page.getByRole("textbox", { name: NOTE_TITLE, exact: true });
 
-  const first = await test.step("save more Items than one slice of the export holds", async () => {
-    const [id = 0] = await Promise.all(
-      Array.from({ length: SAVED_ITEMS }, (_unused, at) => readyItem(page.request, itemOf(at))),
-    );
-
-    return id;
-  });
+  const ids = await test.step("save more Items than one slice of the export holds", () =>
+    Array.from({ length: SAVED_ITEMS }, (_unused, at) => at).reduce<Promise<Array<number>>>(
+      async (saved, at) => [...(await saved), await readyItem(page.request, itemOf(at))],
+      Promise.resolve([]),
+    ));
+  const [first = 0] = ids;
+  const last = ids.at(-1) ?? first;
+  const textsOfBothEnds = () =>
+    Promise.all([first, last].map(async (id) => (await itemDetail(page.request, id)).postText));
   await test.step("keep a Highlight", async () => {
     await page.goto(`/items/${String(first)}`);
     await keepParagraph(page, 0);
@@ -62,6 +66,11 @@ export async function exportDeleteRestore(page: Page): Promise<void> {
   const before = await savedLibrary(page.request);
 
   expect(before).toHaveLength(SAVED_ITEMS);
+
+  const texts = await textsOfBothEnds();
+
+  expect(texts[0]).toContain(ownLine(0));
+  expect(texts[1]).toContain(ownLine(SAVED_ITEMS - 1));
 
   const zip = await test.step("export through the screen and download the zip", () =>
     exportedThroughScreen(page));
@@ -78,6 +87,7 @@ export async function exportDeleteRestore(page: Page): Promise<void> {
   await test.step("restore the zip in a second tab: every Item and the Highlight are back", async () => {
     await restoredThroughScreen(other, zip);
     expect(await savedLibrary(page.request)).toEqual(before);
+    expect(await textsOfBothEnds(), "the text of the first and last Items").toEqual(texts);
     await other.goto(`/items/${String(first)}`);
     await expect(other.locator(".reader .hl-entry")).toContainText(HIGHLIGHTED);
   });

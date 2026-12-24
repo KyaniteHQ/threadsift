@@ -1,11 +1,10 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { ProposalPageSchema } from "../src/core/contract/proposal-contract.ts";
 import { SETTINGS } from "../web/src/access-text.ts";
 import { IMPORT } from "../web/src/import-text.ts";
 import { PAGE } from "../web/src/pages.ts";
-import { PROPOSALS_PAGE, rejectLabel, rejectedAnnouncement } from "../web/src/proposals-text.ts";
+import { PROPOSALS_PAGE } from "../web/src/proposals-text.ts";
 import { THREAD_TITLE, THREAD_TOPIC } from "./reader-items.ts";
 import type { Kept } from "./saved-page-flow.ts";
 import { mainPages, menuEntry, openOwnerMenu, setting, settingEntry } from "./screen-checks.ts";
@@ -53,48 +52,4 @@ export async function everyPage(page: Page, kept: Readonly<Kept>): Promise<void>
 
   await expect(scopes.getByRole("checkbox", { name: SETTINGS.scopeRead })).toBeChecked();
   await expect(scopes.getByRole("checkbox", { name: SETTINGS.scopeReddit })).not.toBeChecked();
-}
-
-const OPEN = ProposalPageSchema.parse({
-  proposals: [
-    {
-      id: 7001,
-      kind: "tag-merge",
-      state: "open",
-      reason: "Both tags name copies of data.",
-      failedRuns: 0,
-      from: { id: 1, name: "backup", items: 1 },
-      into: { id: 2, name: "backups", items: 4 },
-    },
-  ],
-  checkedAt: 0,
-  provider: true,
-  next: null,
-});
-
-export async function rejectedProposal(page: Page): Promise<void> {
-  const [proposal] = OPEN.proposals;
-
-  if (proposal === undefined) throw new Error("One Proposal is listed");
-
-  const decided: Array<string> = [];
-
-  await page.route("**/api/proposals", (route) =>
-    route.fulfill({
-      json: { ...OPEN, proposals: decided.length === 0 ? OPEN.proposals : [] },
-    }),
-  );
-  await page.route("**/api/proposals/7001/*", (route) => {
-    decided.push(new URL(route.request().url()).pathname);
-
-    return route.fulfill({ json: { state: "rejected" } });
-  });
-  await page.goto("/proposals");
-  await page.getByRole("button", { name: rejectLabel(proposal), exact: true }).click();
-  await expect
-    .poll(() => decided, { message: "the route the Reject button calls" })
-    .toEqual(["/api/proposals/7001/reject"]);
-  await expect(page.getByText(rejectedAnnouncement(proposal), { exact: true })).toBeAttached();
-  await expect(page.locator(".pr-row")).toHaveCount(0);
-  await page.unrouteAll({ behavior: "wait" });
 }

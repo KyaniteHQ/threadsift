@@ -103,7 +103,7 @@ jobs:
     needs: changes
     if: *full-gate
     runs-on: ubuntu-26.04
-    timeout-minutes: 12
+    timeout-minutes: 8
     strategy:
       fail-fast: false
       matrix:

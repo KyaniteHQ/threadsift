@@ -71,15 +71,22 @@ const FIRST_INSTANCE = serverOf(PORT, ".wrangler/smoke");
 
 export default defineConfig({
   testDir: "smoke",
-  workers: 1,
+  workers: 2,
   expect: { timeout: 20_000 },
   reporter: "list",
   use: { baseURL: urlOf(PORT), trace: "retain-on-failure" },
   projects: [
-    { name: "smoke", testMatch: "smoke.spec.ts", timeout: 180_000 },
+    {
+      name: "smoke",
+      testMatch: "smoke.spec.ts",
+      timeout: 180_000,
+      fullyParallel: true,
+      use: { actionTimeout: 20_000 },
+    },
     {
       name: "live",
       testMatch: "live.spec.ts",
+      workers: 1,
       timeout: 1_200_000,
       use: { trace: "off" },
     },

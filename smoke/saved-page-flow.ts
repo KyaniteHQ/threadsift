@@ -5,7 +5,7 @@ import { NOTE_TITLE } from "../src/core/contract/reader-text.ts";
 import { READING_PROGRESS_MAX } from "../src/core/contract/reading-progress.ts";
 import { HIGHLIGHT_LABEL, NOTE_SAVE } from "../web/src/reader-text.ts";
 import { ADD_LABEL, CARD_TITLES, EMPTY_LIST, PASTE_LABEL, SEARCH_LABEL } from "../web/src/text.ts";
-import { ARTICLE_LENGTH_FILLER, itemStatus, readyItem } from "./saved-item.ts";
+import { ARTICLE_LENGTH_FILLER, itemDetail, itemStatus, readyItem } from "./saved-item.ts";
 
 const ADD_BUTTON = new RegExp(`^(${ADD_LABEL}|${EMPTY_LIST.add})$`, "u");
 
@@ -25,6 +25,8 @@ const PARAGRAPHS = [
 ];
 
 const NOTE_WORD = "quillwort";
+
+const UNSAVED_NOTE = "Typed and not saved yet.";
 
 const LONG_PAGE = {
   url: "https://example.com/guides/a-long-read",
@@ -106,15 +108,20 @@ export async function keepParagraph(page: Page, at: number): Promise<void> {
 export async function keptNoteAndHighlight(page: Page): Promise<Kept> {
   const note = `Read the ${NOTE_WORD} first, then the rest.`;
   const [removed = "", quote = ""] = PARAGRAPHS;
-  await readyItem(page.request, {
+  const id = await readyItem(page.request, {
     url: SAVED_PAGE.url,
     page: { markdown: PARAGRAPHS.join("\n\n"), title: SAVED_PAGE.title, author: "Ada Example" },
   });
   const highlights = page.locator(".reader .hl-entry");
+  const field = page.getByRole("textbox", { name: NOTE_TITLE, exact: true });
 
   await page.goto("/?view=all");
   await openRow(page, SAVED_PAGE.title);
   await expect(page.locator(".reader")).toContainText(removed);
+  await field.fill(UNSAVED_NOTE);
+  await page.reload();
+  await expect(field, "the Note draft after a reload").toHaveValue(UNSAVED_NOTE);
+  expect((await itemDetail(page.request, id)).note.body, "the Note before a save").toBeNull();
   await saveNote(page, `Read the ${NOTE_WORD} first.`);
   await saveNote(page, note);
   await keepParagraph(page, 0);
@@ -126,7 +133,7 @@ export async function keptNoteAndHighlight(page: Page): Promise<Kept> {
   await page.reload();
   await expect(highlights).toHaveCount(1);
   await expect(highlights).toContainText(quote);
-  await expect(page.getByRole("textbox", { name: NOTE_TITLE, exact: true })).toHaveValue(note);
+  await expect(field).toHaveValue(note);
 
   return { note, quote };
 }
@@ -144,6 +151,8 @@ export async function readLongPage(page: Page): Promise<void> {
   const slot = page.locator(".reader-slot");
   const text = slot.locator(".rd-orig .md");
   const progress = async () => (await itemStatus(page.request, id)).readingProgress;
+  const place = () =>
+    slot.evaluate((element) => element.scrollTop / (element.scrollHeight - element.clientHeight));
 
   await page.goto("/?view=all");
   await row.getByRole("link").first().click();
@@ -156,6 +165,9 @@ export async function readLongPage(page: Page): Promise<void> {
   await slot.hover();
   await page.mouse.wheel(0, half);
   await expect(slot).toHaveJSProperty("scrollTop", half);
+
+  const left = await place();
+
   await closeReader(page);
   await expect.poll(progress, { message: "the progress part way down" }).toBeGreaterThan(0);
 
@@ -166,7 +178,7 @@ export async function readLongPage(page: Page): Promise<void> {
   await expect(row.locator(".it-progress")).toHaveCount(1);
   await row.getByRole("link").first().click();
   await expect(text).toBeVisible();
-  await expect(slot, "the reading place of before").not.toHaveJSProperty("scrollTop", 0);
+  await expect.poll(place, { message: "the reading place of before" }).toBeCloseTo(left, 1);
   expect(await progress(), "the progress after reopening").toBe(kept);
   await slot.hover();
   await page.mouse.wheel(0, 100_000);

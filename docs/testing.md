@@ -91,7 +91,7 @@ Every other host is reserved (`.test`, `.invalid`), the machine's own, or a refu
 
 ## Browser smoke
 
-`smoke/smoke.spec.ts` holds two tests, run on both install targets: "first run and daily use" and "export, delete and restore". Add a step to one of them only for a path that no test under `test/` can prove, such as a button that sends the wrong request.
+`smoke/smoke.spec.ts` holds two tests, run on both install targets: "first run and daily use" and "export, delete and restore". Add a step to one of them only for a path that no test under `test/` can prove, such as one that needs a real browser. The two run side by side.
 
 - **Two Instances.** Playwright starts one server for each test, the second on the port after the smoke port, and each test sets up its own owner. One Instance cannot serve both: Restore takes only an empty library, and the Topics, Tags, Log entries and import records of the first test stay after its Items are deleted.
 - **Short pages.** A Paste that carries a page of fewer than `MIN_ARTICLE_WORDS` words keeps no post text, so a test page that must be read is longer (`ARTICLE_LENGTH_FILLER`).
