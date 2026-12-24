@@ -63,7 +63,16 @@ typography:
     fontWeight: 600
     lineHeight: 1.4
   code:
-    fontFamily: "ui-monospace, Menlo, monospace"
+    fontFamily: "'Geist Hex', 'Geist Mono Fallback', ui-monospace, Menlo, monospace"
+    fontSize: "16px"
+    fontWeight: 400
+    lineHeight: 1.5
+  code-inline:
+    fontFamily: "'Geist Hex Shortcuts', 'Geist Mono Fallback', ui-monospace, Menlo, monospace"
+    fontSize: "0.88em"
+    fontWeight: 400
+  note:
+    fontFamily: "'Geist Markdown', 'Geist Fallback', 'Atkinson Hyperlegible Next Variable', sans-serif"
     fontSize: "16px"
     fontWeight: 400
     lineHeight: 1.5
@@ -144,11 +153,11 @@ Sepia is the one warm Theme. Every Style draws it on warm paper.
 ### Named Rules
 **The Topic Name Rule.** Two Topics can share a colour, so where the colour has to tell Topics apart, the Topic's name stands with it.
 
-**The One Accent Rule.** The accent is the one colour that marks selection, action and state. The tag hues, the Topic colours, the paste card's status tones, the `warn` colour of field errors, time-limit warnings, delete buttons and the failure mark on an Item row, and the Style tiles in the Look panel are the only other colours in the chrome. A full accent fill covers nothing larger than a control, a dot or a bar. A larger selected area takes the soft tint.
+**The One Accent Rule.** The accent is the one colour that marks selection, action and state. The tag hues, the Topic colours, the paste card's status tones, the `warn` colour of field errors, time-limit warnings, delete buttons and the failure mark on an Item row, the Style tiles in the Look panel, and the ticked boxes and code that Geist Markdown draws in the Note field are the only other colours in the chrome. A full accent fill covers nothing larger than a control, a dot or a bar. A larger selected area takes the soft tint.
 
 ## Typography
 
-Each Style brings its own faces, sizes, weights and line heights. The names and what each is for are the same in every Style.
+Each Style brings its own faces, sizes, weights and line heights. The names and what each is for are the same in every Style. Code in the Reader and the Note field take the same faces in every Style, as Faces says.
 
 ### Hierarchy
 - **Wordmark** (`--t-brand`): "Threadsift" in the Style's own face, size and weight.
@@ -161,7 +170,7 @@ Each Style brings its own faces, sizes, weights and line heights. The names and 
 - **Meta** (`--t-meta`): the app's default UI size, for the Kept strip, other metadata, buttons and filters.
 - **Label** (`--t-label`): names of controls, filter groups, settings groups and data fields such as Stars and Language, in sentence case and at weight 600. No text is set in capitals.
 - **Quote** (`--t-quote`, `--f-quote`): a Highlight on the Highlights page. The quote marks around it come from the page, not from the saved text.
-- **Code** (`--t-code`): code blocks. Inline code keeps the size of the text around it.
+- **Code** (`--t-code`): code blocks. Inline code is 0.88 times the size of the text around it.
 
 Type sizes are in rem, so the browser's own font size scales them, and the pixel values above are the ones at its default of 16px. Reading text and Headline never go under 16px (`--t-floor`), at Small too. Label and meta text never scale with Text size, and every text size keeps a 12px floor (`--t-floor-ui`), so no text is under 12px at any browser font. Under 480px the text of the paste field and selects is at least 16px, because iOS Safari zooms the page when a focused field's text is smaller.
 
@@ -385,7 +394,8 @@ Where the app and this section differ, a change to the app follows the earlier s
 ### Faces
 
 - Three roles: a UI face for titles, labels and controls; a reading face for post, comment and summary text, which may be the UI face; and a monospaced face for code.
-- Every bundled font is served from the Instance, so its licence must allow self-hosting: each bundled face is under the SIL Open Font License 1.1 and is published on Fontsource, where the app takes its faces from. The monospaced face is the device's own.
+- Three faces draw what the text says, in every Style, and never change the text. In the Reader, code blocks take Geist Hex (`--f-code`), which draws the `#` of a hex colour as a dot of that colour. Inline code takes Geist Hex Shortcuts (`--f-code-inline`), which draws the dot too and draws a shortcut such as `Ctrl+Shift+P` as keys. The Note field takes Geist Markdown (`--f-note`), which formats Markdown as the owner types. A Note is stored as typed, and every other place shows it as plain text.
+- Every bundled font is served from the Instance, so its licence must allow self-hosting: each bundled face is under the SIL Open Font License 1.1. The faces of the Styles come from Fontsource, and the three Geist faces from [smart-fonts](https://github.com/blakecyze/smart-fonts). Code outside the Reader takes the device's own monospaced face, and forced colours put the device's face and the UI face back in the Reader too.
 - Marker, the default Style, takes Atkinson Hyperlegible Next for its interface text, from [Google Fonts](https://github.com/google/fonts).
 
 ### Motion

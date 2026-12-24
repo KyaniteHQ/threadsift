@@ -5,7 +5,7 @@ This page holds the reasons behind product decisions and the measured or sourced
 ## Product decisions
 
 - **Name.** Threadsift was picked from 26 checked names for free `.app` and `.dev` domains and no app or real repository of the same name.
-- **Licence.** AGPL-3.0-only, so a rival hosted copy must publish its changes. A licence check reads `pnpm licenses list --dev` as well as `--prod`, because the web assets ship the font files of the Fontsource packages, which are development dependencies.
+- **Licence.** AGPL-3.0-only, so a rival hosted copy must publish its changes. A licence check reads `pnpm licenses list --dev` as well as `--prod`, because the web assets ship the font files of the Fontsource packages, which are development dependencies. No package lists the fonts in `design/system/fonts`; their licence is the file beside them, and the build adds it to `font-licenses.txt`.
 - **pnpm on Node, not Bun.** Vite, oxlint, Playwright and wrangler run on Node anyway, so Bun would be a third runtime to test.
 - **Build or adopt.** The app is its own. Karakeep, Linkwarden, Shiori and Raindrop were rejected as the base. Karakeep was the closest, but it crawls the links it is given and has no comment-thread model, so a saved thread would become flat text, and its open issues report blocked Reddit crawling ([#2885](https://github.com/karakeep-app/karakeep/issues/2885)) and ask for saving X threads ([#1468](https://github.com/karakeep-app/karakeep/issues/1468)). Its repository and docs were read on 2026-11-03.
 - **A public address.** Grok Bot's MCP connections run on Cursor's servers, so the app needs a public HTTPS address. Only Grok Bot stated this. No xAI doc and no run confirms it.

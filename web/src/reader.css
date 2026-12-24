@@ -807,6 +807,7 @@
   background: transparent;
   color: var(--text);
   font: inherit;
+  font-family: var(--f-note);
   font-size: max(var(--t-floor), var(--t-body));
   line-height: 1.5;
   resize: vertical;

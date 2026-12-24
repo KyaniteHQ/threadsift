@@ -69,7 +69,11 @@ A choice waits in the browser until the Instance has it:
 
 ### Fonts
 
-- The design tokens import no font host. Every face comes from a Fontsource package in the build, so a self-hosted Instance makes no third-party request.
+- The design tokens import no font host. Every face is a file in the build, from a Fontsource package or from `design/system/fonts`, so a self-hosted Instance makes no third-party request.
+- `design/system/fonts` holds files of [smart-fonts](https://github.com/blakecyze/smart-fonts) at commit `e411a337237bb3b5b87166998970bffef927ca0d`. Geist Hex and Geist Markdown are its published files. A browser draws a run of text in one face, so inline code needs one file with both effects: `python source/build.py --mix hex shortcuts --mono --name "Geist Hex Shortcuts"` in that commit builds it, byte for byte.
+- `override-colors` in `smart-faces.css` names colours by their place in the file, so a new build of a face needs them read again. They darken or lighten the greys of the faces to the contrast floor. Any `letter-spacing` but 0 turns the effects off.
+- The smart-fonts faces have Western European letters only. Another letter, such as `ş`, comes from the fallback face, and formatting in the Note field skips it.
+- `web/src/app.css` imports `smart-faces.css`, not `system.css`, because the Extension loads `system.css` and would ship the files unused.
 - Every face uses `font-display: swap`, so a first visit with an empty font cache draws the fallback face and then the Style's own face. With `optional`, that visit would keep the fallback until the next page load, and Marker is what a first visit shows.
 - No face is preloaded. Which faces a page needs follows the Style, and the page source cannot know the Style.
 - The imports keep every subset of each package, so saved text in another script renders in the chosen face where the face has that script. Besley, Cutive and Belleza have Latin and Latin Extended only, so other scripts render in a system font wherever a Style uses one of them. A browser downloads a subset only when a page draws a character from it.
