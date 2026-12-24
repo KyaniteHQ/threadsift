@@ -1,25 +1,24 @@
 # Demo library
 
-The public demo starts with an empty library. The owner chooses each link and approves the list in its pull request, and looks at the seeded Items before the demo's address becomes public.
+The seed list of the public demo, approved by the owner. A new link needs his approval in its pull request.
 
 ## Which links qualify
 
-- **GitHub.** The repository must be unarchived and offer its README text under MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, CC0-1.0 or Unlicense. Check the repository with `gh api repos/<owner>/<name> --jq '.license.spdx_id, .archived'` and its licence file with `gh api repos/<owner>/<name>/license --jq .license.spdx_id`. Both must return a listed licence and the archive flag must be `false`. Read the README for separate terms.
-- **Articles.** The owner wrote the article, or its own page states CC BY, CC BY-SA or CC0 for the text. An NC or ND licence rules it out.
-- **X.** Only the owner's posts qualify. Omit anyone else's replies and quoted posts. X requires the author's permission for promotional use and has given no public answer on showing other authors' posts in a product demo. [X developer terms](architecture/decisions-and-evidence.md#x-developer-terms)
-- **Reddit.** The [Reddit User Agreement](https://redditinc.com/policies/user-agreement) requires a written agreement to host Reddit content. The demo's sample thread is written for the demo with invented handles, marked as a sample in its title and listed here once it exists.
+- **GitHub.** The repository is not archived, and its README is under MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, CC0-1.0 or Unlicense. Check `gh api repos/<owner>/<name> --jq '.license.spdx_id, .archived'`, the licence file, and the README for separate terms.
+- **Articles.** The owner wrote it, or its own page states CC BY, CC BY-SA or CC0 for the text. NC and ND rule it out.
+- **X.** Only the owner's own posts, without replies or quoted posts of others ([X developer terms](architecture/decisions-and-evidence.md#x-developer-terms)).
+- **Reddit.** Only a sample thread written for the demo, with invented handles and marked as a sample in its title, because Reddit requires a written agreement to host its content.
 
-## Credits in the Reader
+## Credits
 
-A GitHub Item's Note carries the applicable copyright, licence and other required notices for its README text. Social cards, avatars and README pictures are not stored. Check their rights separately before storing any. The code licence gives no permission to use project logos or trademarks as branding.
+Credits go in the Item's Note, because the Reader shows it beside the text.
 
-Each Wikipedia article footer says, “Text is available under the Creative Commons Attribution-ShareAlike 4.0 License; additional terms may apply.” The demo follows the article-link attribution option in the [Wikimedia Terms of Use, section 7](https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use#7._Licensing_of_Content).
-
-Use one Note per Wikipedia Item. Credit the article to its Wikipedia contributors, link its checked revision and link the [CC BY-SA 4.0 licence](https://creativecommons.org/licenses/by-sa/4.0/). In the same Note, mark the clean title, Summary, Key points and Topic page overview that follow the article as adaptations and offer them under CC BY-SA 4.0. Include any Related Item reason or Known disagreement that adapts the article.
+- **GitHub.** The copyright, licence and other required notices of the README. Store no social card, avatar or README picture: the code licence does not cover them.
+- **Wikipedia.** Credit the Wikipedia contributors, and link the checked revision and the [CC BY-SA 4.0 licence](https://creativecommons.org/licenses/by-sa/4.0/). Say that the title, Summary, Key points, Topic page overview, and any Related Item reason or Known disagreement that follow the article are adaptations under the same licence.
 
 ### Article pictures
 
-Keep only pictures with a documented free licence or public-domain basis. Drop every other picture, including one whose rights are unknown. Each picture kept needs its own row here. In the Item's Note, give its file link, author, licence link and any changes. Keep any adaptation of a ShareAlike picture under its applicable licence.
+Store only a picture with a documented free licence or in the public domain, each with a row here. The Note gives its file link, author, licence link and any changes.
 
 | Article | File and rights statement | Author | Licence or public-domain basis |
 |---|---|---|---|
@@ -29,7 +28,7 @@ Keep only pictures with a documented free licence or public-domain basis. Drop e
 | Small multiple | [Utah elections.png](https://commons.wikimedia.org/wiki/File:Utah_elections.png) | Bplewe | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Static site generator | [ServerSideTemplates.gif](https://commons.wikimedia.org/wiki/File:ServerSideTemplates.gif) | Krauss | [CC BY-SA 2.5](https://creativecommons.org/licenses/by-sa/2.5/) |
 
-The headings from Command-line tools to Personal publishing give each link's expected Topic. The repository archive flags, licence files, article revisions, footer statements and picture credits were checked on 2026-12-04.
+The headings from Command-line tools to Personal publishing give each link's expected Topic.
 
 ## Command-line tools
 
@@ -86,8 +85,6 @@ The headings from Command-line tools to Personal publishing give each link's exp
 | [hexojs/hexo](https://github.com/hexojs/hexo) | GitHub | [MIT](https://github.com/hexojs/hexo/blob/36e6a73058cef7502291a69171f052b83eae42dd/LICENSE) |
 
 ## The owner's own posts and writing
-
-The owner wrote each post below on their own X account. Neither is a reply, and neither quotes another post: the data X serves to its embed widget for each post was read on 2026-12-05 and names no reply target and no quoted post.
 
 | Link | Source | Rights |
 |---|---|---|

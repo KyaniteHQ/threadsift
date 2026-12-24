@@ -12,10 +12,6 @@ import {
 } from "./doc-lines.ts";
 import type { DocLine, PathRef, Repository } from "./doc-lines.ts";
 
-const OTHER_PROJECT_SPANS: ReadonlyMap<string, ReadonlyArray<string>> = new Map([
-  ["docs/architecture/access-owner-login-agent-tokens-mcp.md", ["tools/list"]],
-]);
-
 const OTHER_PROJECT_SYMBOLS: ReadonlySet<string> = new Set(["env.AI.run"]);
 
 const PRODUCT_FILE = /^(?:src|web|extension)\//u;
@@ -102,11 +98,7 @@ function checkSymbol(
 
 for (const doc of docPaths(repository)) {
   for (const line of docLines(doc, repository)) {
-    const exempt = OTHER_PROJECT_SPANS.get(doc) ?? [];
-
-    for (const ref of line.refs) {
-      if (!exempt.includes(ref.span)) checkPath(line, ref, repository);
-    }
+    for (const ref of line.refs) checkPath(line, ref, repository);
 
     for (const pair of line.pairs) {
       checkSymbol(line, pair.symbol, pair.ref, repository);

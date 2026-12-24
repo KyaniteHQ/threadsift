@@ -398,7 +398,7 @@
   ],
   "narrative": {
     "northStar": "The saved text leads",
-    "overview": "Threadsift is a reading library, and the saved text leads. Four Styles draw the same pages in four materials: type, colour, corners, lines and shadows. Each Style also places the frame and the parts of a page in its own way, over one markup. The reading column holds post and comment text at one size and one line length. The metadata, controls and lists around it are smaller and greyer than that text.\n\nThis file describes the app as built. Its last section, Brand Brief, holds the brand's visual rules and names the places where the app differs from them.\n\nEvery Look setting is a `data-*` attribute on the app root, and each option swaps a set of tokens; Theme is an attribute on the same root. The sizes worked out from those tokens (the body, title, reading and display sizes, and the reading column, `--measure` and `--measure-read`) are declared again on every element where an input can change, because a custom property takes the values of the element that declares it. The tokens in this file record the default look on a wide window: the Marker Style, Light theme, Medium text size and Medium text width. The front matter gives the Title line height for rows. A Related Item title in the Reader takes a face, a size and a weight of its own (`--f-rel`, `--t-rel`, `--w-rel`).",
+    "overview": "The saved text leads, and everything around it is smaller and quieter. Four Styles draw the same pages over one markup. A Style changes type, colour, corners, lines, shadows and placement. It never changes what a page holds, its reading or keyboard order, the parts of a component, or what a control does.\n\nEach Look setting is a `data-*` attribute on the app root that swaps tokens. A size derived from a token that a setting changes is declared again on every element whose input can change, because a custom property takes the values of the element that declares it. The front matter records the default look.",
     "keyCharacteristics": [
       "Four Styles draw the same pages, each with its own Light, Dark and Sepia. Marker is the default.",
       "One reading size and one capped line length for post, comment and summary text.",
@@ -408,65 +408,51 @@
     ],
     "rules": [
       {
-        "name": "The Topic Name Rule",
-        "body": "Two Topics can share a colour, so where the colour has to tell Topics apart, the Topic's name stands with it.",
+        "name": "The One Accent Rule",
+        "body": "The accent marks selection, action and state only, and an accent fill never covers more than a control. A larger selected area takes the soft tint.",
         "section": "colors"
       },
       {
-        "name": "The One Accent Rule",
-        "body": "The accent is the one colour that marks selection, action and state. The tag hues, the Topic colours, the paste card's status tones, the `warn` colour of field errors, time-limit warnings, delete buttons and the failure mark on an Item row, and the Style tiles in the Look panel are the only other colours in the chrome. A full accent fill covers nothing larger than a control, a dot or a bar. A larger selected area takes the soft tint.",
+        "name": "The Topic Name Rule",
+        "body": "Topic colours repeat after eight, so where a colour must tell Topics apart, show the name too.",
         "section": "colors"
       },
       {
         "name": "The One Reading Size Rule",
-        "body": "Post text takes `--t-read`, and everything drawn with it takes a fixed share of that size: a comment 0.92, a quotation in a post 1.12, a heading in a post 1.25 or 1.08. They grow together with Text size, and a heading in a post stays under the Reader's section headings (`--t-h2`), so the page reads in outline order.",
-        "section": "typography"
-      },
-      {
-        "name": "The Own Tile Rule",
-        "body": "A Style tile carries its own `data-style`, so it shows that Style's ground, ink and display face in the Theme on show. The rest of the Look panel follows the selected Style.",
-        "section": "typography"
-      },
-      {
-        "name": "The Open Word Rule",
-        "body": "Display, page and section headings and item titles take the Style's display letter and word spacing (`--display-tracking`, `--display-word-spacing`), so a tight title still reads as separate words.",
+        "body": "Post and comment text scale together from `--t-read`. A heading inside a post stays smaller than the Reader's section headings, so the page reads in outline order.",
         "section": "typography"
       },
       {
         "name": "The Still Root Rule",
-        "body": "The app root never scrolls. The page under the masthead scrolls itself, and keeping an Item in view scrolls only that page.",
+        "body": "The app root never scrolls. Only the page under the masthead does.",
         "section": "layout"
       },
       {
         "name": "The Own Width Rule",
-        "body": "Layout responds to the app's width through `data-bp` or a container query.",
+        "body": "Layout follows the app's width through `data-bp` or a container query, never a media query for width, so a preview can draw the phone form in a wide window.",
         "section": "layout"
       },
       {
         "name": "The Lifted Only Rule",
-        "body": "A shadow means the element sits above the page: a floating layer. Rows and the parts of the Reader stay flat. Two Styles draw a material that has depth: Desk lays a saved Item, the Item to continue and the Reader's text on paper (`--card-shadow`), and Gallery hangs its picture on a wall (`--pic-shadow`).",
+        "body": "A shadow means the element floats above the page. Only Desk's paper and Gallery's hung picture are raised too.",
         "section": "elevation"
       }
     ],
     "dos": [
-      "**Do** take every colour, face, text size and corner from a token in `design/system/tokens.css` or in the [file of a Style](DESIGN.md#styles). The only literals are the [literal values](DESIGN.md#literal-values).",
-      "**Do** add a new Look option as a `data-*` rule on the app root that lists only the tokens it changes, add the option id to `LOOK_SETTINGS` in `src/core/contract/look-contract.ts`, and add its label to the settings table in `design/system/settings-table.ts`.",
-      "**Do** keep every text and background pair at 4.5:1 or more, and every mark, icon and border a person needs to see a control or its state at 3:1 or more, in every theme with every Style.",
-      "**Do** draw the edge in the control line colour (`--ctl-line`) when the edge is what shows the control, such as a field. `pnpm run check:styles` holds it to 3:1 or more. The hairline colours (`--line`, `--line-2`) are fainter in most Styles, so they only separate regions or edge a control that shows visible text.",
-      "**Do** make every target at least 44px under 480px, except the width of a link or a Highlight mark in the text of a rendered post or comment (`.md`), a code block included. Each keeps the width of its text, so two marks side by side never share a tap area, and `--link-pad` sets its height. A mark that wraps a picture has the picture's size (WCAG 2.2 SC 2.5.8, [Inline exception](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html)).",
-      "**Do** give every animation a reduced-motion form.",
-      "**Do** keep the reading column at the Text width setting's measure, and keep the Kept strip text-only, never on a picture."
+      "**Do** take every colour, face, text size and corner from a token in `design/system/tokens.css` or in the file of a [Style](DESIGN.md#styles), except the [literal values](DESIGN.md#literal-values).",
+      "**Do** add a Look option as a `data-*` rule that lists only the tokens it changes, with its id in `LOOK_SETTINGS` and its label in the design system's settings table.",
+      "**Do** hold text at 4.5:1, and control edges, state marks and the Reading progress line at 3:1, in every Style and Theme. `pnpm run check:styles` measures the token pairs it lists and nothing else.",
+      "**Do** make every target at least 44px under 480px, and every control on a page or a sign-in screen 44px at any width. A link or a Highlight mark inside saved text keeps the width of its text."
     ],
     "donts": [
-      "**Don't** set any text under 12px.",
-      "**Don't** build a social feed's chrome: vote arrows, avatars ahead of an item's title in the list, or engagement counts as the loudest thing on a row.",
-      "**Don't** build a SaaS dashboard: gradient hero cards, number tiles, or icons in coloured circles.",
-      "**Don't** scroll the app root, and don't use media queries for width. Read `data-bp` or query the app container."
+      "**Don't** show selection with a bar down one side. Use the fill, the weight, an underline or an edge round the whole part.",
+      "**Don't** build a social feed: vote arrows, avatars before titles, or loud engagement counts.",
+      "**Don't** build a dashboard: gradient heroes, number tiles, or icons in coloured circles."
     ]
   },
   "designMdFingerprint": {
     "algorithm": "sha256",
     "normalization": "lf-v1",
-    "digest": "8599c047e2eb72bda9b5f6c843f134b1f6919255604ea57f75531f741bc8e6ba"
+    "digest": "7d3f764fc21c970a77081fd7f31a5684c7ebcff2b13e81cf2df542a36ef77a29"
   }
 }
