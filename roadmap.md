@@ -28,6 +28,8 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
 4. **Drop the old search index and the pre-release update path.** Nothing released depends on them.
    - One migration drops `search_index` and its triggers and refuses a search part with no folded text.
    - Take the Deploy to Cloudflare button and the two-step update out of the README until v1.0.0 moves `release`.
+   - Start the migrations again from one baseline and delete the code that serves older builds. It rewrites the migration records of every real database, so it needs the owner's yes, and a fresh Export has to restore before the old one is thrown away.
+   - Delete the one-call cap of Related picks (`jobs.single_call`) once `select count(*) from jobs where single_call is not null and state <> 'done'` gives 0 on every Instance. Nothing sets it any more.
    - Delete the proof and scratch copies after a check of the account, the names and that they hold only test data. That is the repository, Worker, D1 database, R2 bucket, Queue, `UPDATE_TOKEN` and GitHub App access of each; the names of the #601 copy are in item 10 of the earlier roadmap.
 
    **Done when** both targets migrate a populated database, a word search finds its Item, and every resource of the copies is gone.
@@ -51,7 +53,7 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
    **Done when** the address answers 200 with the read-only notice, a Paste and the AI settings fail for an anonymous caller, a burst is refused, the zone rules read back as set, `workers.dev` and preview addresses are off and do not answer, and the Daily check removes a deleted test post.
 
 7. **Release candidate** `v1.0.0-rc.1`. It does not wait for the landing page.
-   - Publish the current Bot template first; it changes the owner's Bot, so it needs his yes. Follow [Publish the template](bot/README.md#publish-the-template).
+   - Publish the current Bot template first; it changes the owner's Bot, so it needs his yes. Follow [Publish the template](bot/README.md#publish-the-template). Let the script in it look for an update when it gets a ping. Once the Bot reports that version, a release sends the ping instead of a Digest task for a sample text whose answer is thrown away.
    - Tag, update the demo and run the live check on that commit.
    - On real Providers: one Digest and one Topic overview each, Workers AI only within [Spending](AGENTS.md#spending); one X link through each reader; one Reddit thread through the Extension in Chrome and in Firefox.
 
@@ -102,6 +104,6 @@ The list is in [Ask the owner only before](AGENTS.md#ask-the-owner-only-before).
 
 - **Budget of this roadmap:** 20 USD in total, the owner's limit. Probes, seeding, candidate reads and scheduled checks on proof Instances count. The recorded spend is 0.23 USD (Daily check proofs, 2026-12-06). Add each later run here.
 - **Balance of the account:** 80 USD left, as the owner said on 2026-12-24. It is no permission to spend more than the budget.
-- **Spending limit in X's console:** not set. Until it is, `x-api:probe` keeps its own cap.
+- **Spending limit in X's console:** not set. Until it is, `x-api:probe` keeps its own cap. After it, the probe tool goes.
 
 The OAuth 1.0a user token of the test posts stays active (decided 2026-12-09).
