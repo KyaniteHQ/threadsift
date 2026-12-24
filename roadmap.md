@@ -22,7 +22,7 @@ The owner builds the landing page. The demo can proceed independently. Use the C
 
 - [ ] 1. **Land the redesign of the web app.** **WAITING (owner).** **Screen** Every page of the web app.
   - One PR brings six Styles with a layout each, reading as a full page, the Shelf, the Views, delete with Undo and five Look settings. [Decisions and evidence](docs/architecture/decisions-and-evidence.md#the-look-and-the-reading-page) holds the reasons.
-  - WAITS: The owner approves the screenshots of every page in the six Styles and in Light, Dark and Sepia, at 360 and 1680 px. Waiting since 2026-12-24. No PR is open.
+  - WAITS: The owner approves the screenshots of every page in the six Styles and in Light, Dark and Sepia, at 360 and 1680 px. Waiting since 2026-12-24.
   - **Check** The gate, `smoke:worker` and `smoke:container` pass on the commit that lands. The README pictures, the pictures of the Style tiles and the [social preview](docs/assets/social-preview.png) show the finished pages. After the landing, the owner uploads the social preview in the repository's settings.
 
 - [ ] 2. **Publish the landing page.** **WAITING (owner builds it).** **Screen** Landing page. The orchestrator verifies the owner's work.
