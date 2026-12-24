@@ -262,6 +262,11 @@ Run the steps from a checkout of the commit that adds `migrations/0000_baseline.
 
 The D1 commands name the binding `DB` of the top-level `wrangler.jsonc`, the database that `pnpm run deploy` migrates and publishes to, so a copy's owner uses them as written. The live demo's database is `threadsift-live` in the `live` environment: for the live demo only, add `--env live` to each `wrangler d1` command. Before step 4, run `pnpm exec wrangler d1 info <database_name>` with the `database_name` of the `DB` binding, and check that its `uuid` is the database that the Instance's Worker binds in the Cloudflare dashboard, because a command that reaches another database rewrites that database's ledger.
 
+The update through the 29 files (step 1) has three traps:
+- 0013 stops at a thread of `reddit_comments` that holds both `t1_x` and `x` (the container exits, D1 keeps the earlier files applied): find such a pair first, and the owner decides which comment goes.
+- 0026 drops the password, so the owner resets the owner key with the operator code; agent tokens keep working.
+- An Export made before the update no longer restores, because a Restore takes only an archive of the running migration: export again afterwards.
+
 1. **Check the precondition.** The ledger lists exactly the 29 old names. `SELECT count(*), min(name), max(name) FROM d1_migrations` returns `29`, `0000_schema.sql` and `0028_x_reader_grok_cli_removed.sql`, and the names equal the output of `git ls-tree --name-only "$(git log --diff-filter=A --format=%H -1 -- migrations/0000_baseline.sql)^:migrations/" | grep '\.sql$'`. A database that lists fewer names runs an older release. Update it to the last commit before the one that adds `migrations/0000_baseline.sql`, so the 29 files apply, and then start here.
 2. **Compare it with the baseline.** Build a scratch database from the baseline: `sqlite3 baseline.sqlite < migrations/0000_baseline.sql`, or for D1 `pnpm exec wrangler d1 migrations apply DB --local --persist-to <folder>`. The `sqlite3` must be 3.42 or newer, because the baseline seeds `log_start` with `unixepoch('subsec')` and an older `sqlite3` fails at that row. Read both databases with this query and compare the output; the outputs must be equal. The query reads the schema only, so a database that holds rows compares equal to a fresh one.
 
