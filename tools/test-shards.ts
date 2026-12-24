@@ -26,6 +26,7 @@ const SummarySchema = z.object({
   failures: z.string(),
   duration_ms: z.number().nonnegative(),
   seconds: SecondsSchema,
+  proven: z.array(z.string()),
 });
 type Summary = z.infer<typeof SummarySchema>;
 
@@ -223,16 +224,19 @@ async function runShard(files: ReadonlyArray<string>, index: number) {
     status = String(error);
   }
 
+  const unproven = summary ? files.filter((file) => !summary.proven.includes(file)) : [];
   const passed =
+    unproven.length === 0 &&
     code === 0 &&
     !shutdown.signal.aborted &&
     summary?.success === true &&
     summary.counts.failed === 0 &&
     summary.counts.cancelled === 0;
   const reported = summary?.failures ?? "";
+  const unprovenLines = unproven.map((file) => `${file}: no test passed\n`).join("");
   const failure = passed
     ? null
-    : `Shard ${shard} failed (${status})\n${reported === "" ? output.join("") : ""}${summary === undefined ? "Missing test summary" : reported}\n`;
+    : `Shard ${shard} failed (${status})\n${unprovenLines}${reported === "" ? output.join("") : ""}${summary === undefined ? "Missing test summary" : reported}\n`;
   if (failure !== null && junitDir !== undefined) {
     await writeFile(join(junitDir, `shard-${String(index + 1)}.txt`), failure);
   }
@@ -254,10 +258,6 @@ for (const { failure } of results) {
 const totals = fields.options.map((field) => {
   const total = results.reduce((sum, { summary }) => sum + (summary?.counts[field] ?? 0), 0);
   const label = field === "passed" ? "pass" : field === "failed" ? "fail" : field;
-  if (field === "tests" && total === 0) {
-    process.stderr.write("No completed tests reported.\n");
-    process.exitCode = 1;
-  }
   return `${label} ${String(total)}`;
 });
 const wall = ((performance.now() - started) / 1000).toFixed(2);

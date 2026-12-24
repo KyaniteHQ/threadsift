@@ -11,6 +11,11 @@ const passing = 'import { it } from "node:test";\nit("passes", () => {});\n';
 const failing =
   'import { it } from "node:test";\nit("fails", () => {\n  throw new Error("boom");\n});\n';
 
+const skipped =
+  'import { it } from "node:test";\nit("skips", { skip: true }, () => {});\nit("waits", { todo: true }, () => {});\n';
+const emptyTable =
+  'import { describe, it } from "node:test";\ndescribe("cases", () => {\n  for (const name of []) it(name, () => {});\n});\n';
+
 function exitOfTwoShards(second: string): number | null {
   using folder = mkdtempDisposableSync(join(tmpdir(), "threadsift-shards-exit-"));
 
@@ -27,5 +32,12 @@ function exitOfTwoShards(second: string): number | null {
 describe("the test command", () => {
   it("exits 0 when every shard passes and 1 when one shard fails", () => {
     assert.deepEqual([exitOfTwoShards(passing), exitOfTwoShards(failing)], [0, 1]);
+  });
+
+  it("exits 1 when no test of a file passes: no tests, only skipped ones, or an empty table", () => {
+    assert.deepEqual(
+      [exitOfTwoShards(""), exitOfTwoShards(skipped), exitOfTwoShards(emptyTable)],
+      [1, 1, 1],
+    );
   });
 });
