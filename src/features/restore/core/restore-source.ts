@@ -20,33 +20,23 @@ interface UploadedZip {
   readonly partBytes: number;
 }
 
-async function* sliced(
+async function* complete(
   body: ReadableStream<Uint8Array>,
-  from: number,
-  count: number,
+  length: number,
 ): AsyncGenerator<Uint8Array> {
-  let skipped = 0;
   let given = 0;
 
   for await (const chunk of body) {
-    const start = Math.max(from - skipped, 0);
-
-    skipped += chunk.length;
-
-    if (start < chunk.length) {
-      const piece = chunk.subarray(start, start + count - given);
-
-      given += piece.length;
-      yield piece;
-    }
-
-    if (given === count) return;
+    given += chunk.length;
+    yield chunk;
   }
 
-  throw new RestoreRefused(
-    "incomplete-upload",
-    "An uploaded part is shorter than it was announced",
-  );
+  if (given !== length) {
+    throw new RestoreRefused(
+      "incomplete-upload",
+      "An uploaded part is shorter than it was announced",
+    );
+  }
 }
 
 async function* readFrom(
@@ -58,15 +48,15 @@ async function* readFrom(
   if (at >= end) return;
 
   const part = Math.floor(at / zip.partBytes) + 1;
-  const within = at - (part - 1) * zip.partBytes;
-  const take = Math.min(end - at, partLength(zip, part) - within);
+  const offset = at - (part - 1) * zip.partBytes;
+  const length = Math.min(end - at, partLength(zip, part) - offset);
   const key = selected.get(part);
-  const body = key === undefined ? null : await files.get(key);
+  const body = key === undefined ? null : await files.get(key, { offset, length });
 
   if (body === null) throw new RestoreRefused("incomplete-upload", "An uploaded part is missing");
 
-  yield* sliced(body, within, take);
-  yield* readFrom(files, zip, selected, { at: at + take, end });
+  yield* complete(body, length);
+  yield* readFrom(files, zip, selected, { at: at + length, end });
 }
 
 export function partSource(files: Pick<FileStore, "get">, zip: Readonly<UploadedZip>): ZipSource {

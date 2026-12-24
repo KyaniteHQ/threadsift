@@ -15,9 +15,11 @@ import {
 import type { StoreKey, StoreRoot } from "../../core/contract/file-keys.ts";
 import { bestEffort, errnoCodeOf } from "../../core/kernel/failure-log.ts";
 import { checkedFileStore } from "../../core/kernel/file-store.ts";
-import type { FilePage, FileStore } from "../../core/kernel/file-store.ts";
+import type { ByteRange, FilePage, FileStore } from "../../core/kernel/file-store.ts";
 
 const CHUNK_BYTES = 65_536;
+
+const WHOLE_FILE: ByteRange = { offset: 0, length: Number.POSITIVE_INFINITY };
 
 const HANDLE_NOT_CLOSED = { event: "file-handle-not-closed", fields: {} } as const;
 
@@ -183,7 +185,10 @@ async function openLeaf(path: string): Promise<FileHandle | null> {
   }
 }
 
-async function readable(path: string): Promise<ReadableStream<Uint8Array> | null> {
+async function readable(
+  path: string,
+  { offset, length }: Readonly<ByteRange>,
+): Promise<ReadableStream<Uint8Array> | null> {
   const handle = await openLeaf(path);
 
   if (handle === null) return null;
@@ -197,15 +202,20 @@ async function readable(path: string): Promise<ReadableStream<Uint8Array> | null
     throw error;
   }
 
+  let given = 0;
+
   return new ReadableStream<Uint8Array>({
     pull: async (controller) => {
       try {
+        const wanted = Math.min(CHUNK_BYTES, length - given);
         const { bytesRead, buffer } = await handle.read(
-          new Uint8Array(CHUNK_BYTES),
+          new Uint8Array(wanted),
           0,
-          CHUNK_BYTES,
-          null,
+          wanted,
+          offset + given,
         );
+
+        given += bytesRead;
 
         if (bytesRead === 0) {
           controller.close();
@@ -258,10 +268,10 @@ export function dataFileStore(dataDir: string): FileStore {
 
       await writeAtomically(temporary, leaf, bytes);
     },
-    get: async (key) => {
+    get: async (key, range = WHOLE_FILE) => {
       const { leaf, present } = await folder.locate(key);
 
-      return present ? readable(leaf) : null;
+      return present ? readable(leaf, range) : null;
     },
     delete: async (parsed) => {
       const located = await Promise.all(parsed.map((one) => folder.locate(one)));

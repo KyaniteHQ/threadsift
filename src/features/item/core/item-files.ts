@@ -1,4 +1,5 @@
 import type { CommentNode } from "../../../core/contract/comment-view.ts";
+import type { ReaderDigest } from "../../../core/contract/digest-schema.ts";
 import { itemFileOf, parseFileKey } from "../../../core/contract/file-keys.ts";
 import { isRestorableFile } from "../../../core/contract/file-references.ts";
 import type { ItemDetail } from "./item-detail.ts";
@@ -18,12 +19,15 @@ type NotedItem = Readonly<
     | "fetchedAt"
     | "digestTopic"
     | "shownTitle"
-    | "digest"
-    | "highlights"
-    | "note"
     | "postText"
   >
->;
+> & {
+  readonly digest: Readonly<Pick<ReaderDigest, "summary" | "keyPoints" | "tags">> | null;
+  readonly highlights: Readonly<{
+    items: ReadonlyArray<Readonly<{ selector: Readonly<{ exact: string }>; status: string }>>;
+  }>;
+  readonly note: Readonly<{ body: string | null }>;
+};
 
 interface PlannedRead {
   readonly item: NotedItem;
