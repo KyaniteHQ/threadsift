@@ -64,11 +64,6 @@ export async function signedIn({ cli }: Readonly<AiRuntime>): Promise<ReadonlyAr
   return states.flatMap(([runner, isSignedIn]) => (isSignedIn ? [runner.provider] : []));
 }
 
-export type AiRunner = <Result>(
-  task: AiTaskRequest<Result>,
-  signal: AbortSignal,
-) => Promise<AiExecution<Result>>;
-
 export async function runAi<Result>(
   ai: Readonly<AiRuntime>,
   task: AiTaskRequest<Result>,

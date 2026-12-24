@@ -32,7 +32,7 @@ export interface Settings {
 
 export const FlagSchema = z.enum(["true", "false"]);
 
-export function unsetWhenEmpty(value: string | undefined): string | undefined {
+function unsetWhenEmpty(value: string | undefined): string | undefined {
   return value === "" ? undefined : value;
 }
 

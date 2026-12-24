@@ -116,7 +116,7 @@ function promised<T>(work: () => T): Promise<T> {
   });
 }
 
-export function proxyTo(sqlite: DatabaseSync): RemoteCallback {
+function proxyTo(sqlite: DatabaseSync): RemoteCallback {
   return (sql, params, method) => promised(() => execute(sqlite, { sql, params, method }, "query"));
 }
 

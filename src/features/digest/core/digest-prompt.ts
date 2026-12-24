@@ -133,7 +133,7 @@ export function digestPrompt(
   };
 }
 
-export function digestOutputTokens(submitted: ReadonlyArray<string>): number {
+function digestOutputTokens(submitted: ReadonlyArray<string>): number {
   return Math.min(MAX_OUTPUT_TOKENS, BASE_OUTPUT_TOKENS + utf8Length(JSON.stringify(submitted)));
 }
 
