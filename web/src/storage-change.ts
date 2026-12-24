@@ -18,6 +18,10 @@ export function changeStorage(change: () => void): boolean {
 
 export type StorageOf = () => Storage;
 
+export const local: StorageOf = () => localStorage;
+
+export const tab: StorageOf = () => sessionStorage;
+
 export function unstore(storageOf: StorageOf, key: string): boolean {
   return changeStorage(() => {
     storageOf().removeItem(key);

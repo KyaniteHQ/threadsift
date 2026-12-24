@@ -1,30 +1,67 @@
-import { useCallback, useState } from "react";
+import { useCallback, useId, useRef } from "react";
 
-import { logOut } from "./access-api.ts";
 import { SETTINGS } from "./access-text.ts";
 import { Alert } from "./Alert.tsx";
 import { MenuAction } from "./Menu.tsx";
 import { useShell } from "./shell-context.ts";
+import { lossText } from "./sign-out-ask.ts";
+import type { UnsavedNotes } from "./unsaved-notes.ts";
+import { useFocusOnMount } from "./use-form.ts";
+import { useSignOut } from "./use-sign-out.ts";
 
-export function SignOut() {
-  const { startSignOut } = useShell();
-  const [failed, setFailed] = useState(false);
+function Asked({
+  unsaved,
+  busy,
+  confirm,
+  cancel,
+}: Readonly<{ unsaved: UnsavedNotes; busy: boolean; confirm: () => void; cancel: () => void }>) {
+  const sentenceId = useId();
+  const cancelButton = useRef<HTMLDivElement>(null);
 
-  const press = useCallback(() => {
-    const finish: () => void = startSignOut();
-    setFailed(false);
-    logOut().then(finish, () => {
-      setFailed(true);
-    });
-  }, [startSignOut]);
+  useFocusOnMount(cancelButton);
 
   return (
     <>
-      <MenuAction run={press} staysOpen>
-        {SETTINGS.signOut}
+      <div id={sentenceId} className="block px-s5 text-body">
+        {lossText(unsaved)}
+      </div>
+      <MenuAction run={confirm} staysOpen describedBy={sentenceId}>
+        {busy ? SETTINGS.signingOut : SETTINGS.signOut}
+      </MenuAction>
+      <MenuAction ref={cancelButton} run={cancel} staysOpen describedBy={sentenceId}>
+        {SETTINGS.cancel}
+      </MenuAction>
+    </>
+  );
+}
+
+export function SignOut() {
+  const { signOut: owner } = useShell();
+  const { ask, send, cancel, busy } = useSignOut(owner);
+  const signOut = useRef<HTMLDivElement>(null);
+
+  const press = useCallback(() => {
+    send(0);
+  }, [send]);
+  const confirm = useCallback(() => {
+    if (ask.kind === "asking") {
+      send(ask.unsaved);
+    }
+  }, [ask, send]);
+
+  useFocusOnMount(signOut, ask.kind === "cancelled");
+
+  if (ask.kind === "asking") {
+    return <Asked unsaved={ask.unsaved} busy={busy} confirm={confirm} cancel={cancel} />;
+  }
+
+  return (
+    <>
+      <MenuAction ref={signOut} run={press} staysOpen>
+        {busy ? SETTINGS.signingOut : SETTINGS.signOut}
       </MenuAction>
       <div className="px-s4">
-        <Alert text={failed ? SETTINGS.signOutFailed : null} />
+        <Alert text={ask.kind === "failed" ? SETTINGS.signOutFailed : null} />
       </div>
     </>
   );

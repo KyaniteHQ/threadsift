@@ -3,7 +3,8 @@ import type { Page } from "@playwright/test";
 
 import { NOTE_TITLE } from "../src/core/contract/reader-text.ts";
 import { SETTINGS } from "../web/src/access-text.ts";
-import { libraryHeading, signIn, signOutAndIn, submitOwnerKey } from "./access-flow.ts";
+import { lossText } from "../web/src/sign-out-ask.ts";
+import { libraryHeading, signIn, submitOwnerKey } from "./access-flow.ts";
 import { backControl, rowOf } from "./address-items.ts";
 import type { AddressItems } from "./address-items.ts";
 import { heldAnswer } from "./held-reads.ts";
@@ -18,6 +19,8 @@ const LIBRARY_LOCK = "threadsift.database";
 const DRAFTS = "threadsift.note-draft.";
 
 const DRAFT = "A draft typed after the new sign-in";
+
+const ANOTHER_PAGE_DRAFT = "A Note begun in another page";
 
 const UNANSWERED = "A Note whose save was never answered";
 
@@ -60,7 +63,36 @@ export async function signOutAnsweredAfterASignIn(
   await page.unroute("**/api/logout");
 }
 
-export async function cleanupHeldPastASignIn(page: Page, key: string): Promise<void> {
+async function askedBeforeSigningOut(page: Page, text: string): Promise<void> {
+  await openOwnerMenu(page);
+  await menuEntry(page, SETTINGS.signOut).click();
+  await expect(page.getByRole("menu").getByText(text, { exact: true })).toBeVisible();
+}
+
+function unsavedLocks(page: Page): Promise<number> {
+  return page.evaluate(async () => {
+    const { held = [] } = await navigator.locks.query();
+
+    return held.filter(({ name }) => name?.startsWith("threadsift.unsaved.") === true).length;
+  });
+}
+
+async function noteBegunInAnotherPage(page: Page, item: number): Promise<Page> {
+  const another = await page.context().newPage();
+
+  await another.goto(`/items/${String(item)}`);
+  await noteField(another).fill(ANOTHER_PAGE_DRAFT);
+  await expect.poll(() => unsavedLocks(page)).toBe(2);
+
+  return another;
+}
+
+export async function cleanupHeldPastASignIn(
+  page: Page,
+  { second }: AddressItems,
+  key: string,
+): Promise<void> {
+  const another = await noteBegunInAnotherPage(page, second);
   const other = await page.context().newPage();
 
   await other.goto("/api/session");
@@ -76,7 +108,13 @@ export async function cleanupHeldPastASignIn(page: Page, key: string): Promise<v
     LIBRARY_LOCK,
   );
   await backControl(page).click();
-  await openOwnerMenu(page);
+  await askedBeforeSigningOut(page, lossText(2));
+  await menuEntry(page, SETTINGS.cancel).click();
+  await expect(menuEntry(page, SETTINGS.signOut)).toBeFocused();
+  await another.close();
+  await expect.poll(() => unsavedLocks(page)).toBe(1);
+  await menuEntry(page, SETTINGS.signOut).click();
+  await expect(page.getByRole("menu").getByText(lossText(1), { exact: true })).toBeVisible();
   await menuEntry(page, SETTINGS.signOut).click();
   await expect(page).toHaveTitle(SIGN_IN_TITLE);
   expect(await drafts(page)).toHaveLength(1);
@@ -108,7 +146,10 @@ export async function unansweredSaveAfterASignOutElsewhere(
   await backControl(page).click();
   await expect.poll(() => drafts(page)).toEqual([expect.stringContaining(UNANSWERED)]);
   await other.goto("/");
-  await signOutAndIn(other, key);
+  await askedBeforeSigningOut(other, lossText(1));
+  await menuEntry(other, SETTINGS.signOut).click();
+  await expect(other).toHaveTitle(SIGN_IN_TITLE);
+  await signIn(other, key);
   await other.close();
   expect(await drafts(page)).toEqual([]);
   await openedFromItsRow(page, first);

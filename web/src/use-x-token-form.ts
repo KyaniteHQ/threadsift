@@ -60,7 +60,6 @@ function useTokenSave(
         token.fail(copy.invalidToken);
         return null;
       }
-      token.clear();
       token.fail(null);
       let result;
       try {
@@ -70,6 +69,7 @@ function useTokenSave(
         return { kind: "error", text: copy.saveUnconfirmed };
       }
       if ("kind" in result) return { kind: "error", text: copy.missingSecret };
+      token.clear();
       patch({ spend: result });
       void refreshReader();
       return { kind: "ok", text: copy.savedToken };
@@ -91,8 +91,6 @@ export function useXTokenForm({ view, patch, refreshReader, reload, run }: Reado
     unavailable: removeReason,
     task: async () => {
       const result = await removeXToken();
-      token.clear();
-      token.fail(null);
       patch({ spend: result });
       void refreshReader();
       return { kind: "ok", text: copy.removedToken };

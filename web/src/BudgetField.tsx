@@ -18,7 +18,7 @@ export const DEFAULT_BUDGET_TEXT = String(DEFAULT_TOKEN_BUDGET);
 
 export function useBudgetField(initial: string) {
   const field = useField(initial);
-  const { value, fail, set } = field;
+  const { value, fail } = field;
 
   const read = useCallback(() => {
     const budget = parseBudget(value);
@@ -28,11 +28,7 @@ export function useBudgetField(initial: string) {
     return budget;
   }, [fail, value]);
 
-  const reset = useCallback(() => {
-    set(initial);
-  }, [initial, set]);
-
-  return { field, read, reset };
+  return { field, read };
 }
 
 export function BudgetField({ field }: Readonly<{ field: FieldState }>) {

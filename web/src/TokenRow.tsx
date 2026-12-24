@@ -121,12 +121,14 @@ function useRowFocus(revoke: boolean, budget: boolean) {
 
 function Controls({
   token,
+  markId,
   edit,
   ask,
   budgetRef,
   revokeRef,
 }: Readonly<{
   token: Token;
+  markId: string | undefined;
   edit: () => void;
   ask: () => void;
   budgetRef: RefObject<HTMLButtonElement | null>;
@@ -148,6 +150,7 @@ function Controls({
         ref={revokeRef}
         className={QUIET_BUTTON}
         aria-label={filled(SETTINGS.revokeNamed, { name: token.name })}
+        aria-describedby={markId}
         onClick={ask}
       >
         {SETTINGS.revoke}
@@ -158,6 +161,7 @@ function Controls({
 
 function Aside({
   token,
+  markId,
   asking,
   revoking,
   budget,
@@ -167,6 +171,7 @@ function Aside({
   revokeRef,
 }: Readonly<{
   token: Token;
+  markId: string | undefined;
   asking: boolean;
   revoking: boolean;
   budget: RowBudget;
@@ -185,6 +190,7 @@ function Aside({
   return budget === "idle" ? (
     <Controls
       token={token}
+      markId={markId}
       edit={editThis}
       ask={askThis}
       budgetRef={budgetRef}
@@ -201,7 +207,11 @@ function Aside({
   );
 }
 
-function Facts({ token, now }: Readonly<{ token: Token; now: number }>) {
+function Facts({
+  token,
+  now,
+  markId,
+}: Readonly<{ token: Token; now: number; markId: string | undefined }>) {
   return (
     <div className="min-w-0 flex-1 basis-[14rem]">
       <p className="m-0 text-body font-control wrap-anywhere">{token.name}</p>
@@ -212,6 +222,11 @@ function Facts({ token, now }: Readonly<{ token: Token; now: number }>) {
       )}
       <p className={SETTING_NOTE}>{usedMeta(token, now)}</p>
       <p className={SETTING_NOTE}>{budgetMeta(token)}</p>
+      {markId === undefined ? null : (
+        <p id={markId} className={SETTING_NOTE}>
+          {SETTINGS.tokenFromFailedAttempt}
+        </p>
+      )}
       <output className="fld-err">
         {token.budget.kind === "spent" ? SETTINGS.budgetSpent : null}
       </output>
@@ -221,6 +236,7 @@ function Facts({ token, now }: Readonly<{ token: Token; now: number }>) {
 
 export function TokenRow({
   token,
+  marked,
   now,
   asking,
   revoking,
@@ -231,6 +247,7 @@ export function TokenRow({
   budgetActions,
 }: Readonly<{
   token: Token;
+  marked: boolean;
   now: number;
   asking: boolean;
   revoking: boolean;
@@ -244,12 +261,15 @@ export function TokenRow({
     focusRevoke && !asking,
     focusBudget && budget === "idle",
   );
+  const markId = useId();
+  const mark = marked ? markId : undefined;
 
   return (
     <li className="flex flex-wrap items-center justify-between gap-x-s5 py-s2">
-      <Facts token={token} now={now} />
+      <Facts token={token} now={now} markId={mark} />
       <Aside
         token={token}
+        markId={mark}
         asking={asking}
         revoking={revoking}
         budget={budget}

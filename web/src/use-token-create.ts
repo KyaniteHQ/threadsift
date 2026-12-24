@@ -19,24 +19,27 @@ export function useScopes() {
     );
   }, []);
 
-  const reset = useCallback(() => {
-    setSelected(DEFAULT_SCOPES);
-  }, []);
+  return { selected, error, toggle, refuse: setError };
+}
 
-  return { selected, error, toggle, reset, refuse: setError };
+export interface Attempting {
+  readonly begin: (sent: Readonly<{ name: string; scopes: ReadonlyArray<Scope> }>) => void;
+  readonly lost: () => void;
+}
+
+interface Creating extends Attempting {
+  readonly created: (token: CreatedToken, value: string) => void;
+  readonly reread: () => void;
 }
 
 export function useTokenCreate(
   name: FieldState,
   scopes: Readonly<ReturnType<typeof useScopes>>,
   budget: Readonly<ReturnType<typeof useBudgetField>>,
-  {
-    created,
-    reread,
-  }: Readonly<{ created: (token: CreatedToken, value: string) => void; reread: () => void }>,
+  { created, reread, begin, lost }: Readonly<Creating>,
 ) {
   const { value, fail, clear } = name;
-  const { selected, refuse, reset } = scopes;
+  const { selected, refuse } = scopes;
 
   return useCallback(async () => {
     const trimmed = value.trim();
@@ -59,15 +62,20 @@ export function useTokenCreate(
 
     if (limit === undefined) return;
 
-    try {
-      const result = await createToken(trimmed, selected, limit.dailyBudget);
+    begin({ name: trimmed, scopes: selected });
+
+    const result = await createToken(trimmed, selected, limit.dailyBudget);
+
+    if (result.kind === "created") {
       clear();
-      reset();
-      budget.reset();
-      created(result.token, result.value);
-    } catch {
-      fail(SETTINGS.tokenCreateFailed);
-      reread();
+      created(result.made.token, result.made.value);
+
+      return;
     }
-  }, [budget, clear, created, fail, reread, refuse, reset, selected, value]);
+
+    if (result.kind === "unconfirmed") lost();
+
+    fail(result.kind === "unconfirmed" ? SETTINGS.tokenUnconfirmed : SETTINGS.tokenCreateFailed);
+    reread();
+  }, [begin, budget, clear, created, fail, lost, reread, refuse, selected, value]);
 }

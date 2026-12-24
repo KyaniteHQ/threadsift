@@ -30,7 +30,7 @@ function total(counts: Counts): number {
   return Object.values(counts).reduce((sum, count) => sum + count, 0);
 }
 
-function statusLine(view: RestoreStatus, progress: Progress | null): string | null {
+function statusLine(view: RestoreStatus, progress: Progress | null, known: boolean): string | null {
   if (progress?.kind === "sending") return uploadingLabel(progress.sent, progress.parts);
 
   if (progress?.kind === "checking") return RESTORE_TEXT.checking;
@@ -45,7 +45,9 @@ function statusLine(view: RestoreStatus, progress: Progress | null): string | nu
     case "cancelled":
       return view.libraryEmpty ? RESTORE_TEXT.cancelled : RESTORE_TEXT.cancelledKept;
     case "uploading":
-      return view.legacyUpload === true ? refusalLabel("legacy-upload") : null;
+      if (view.legacyUpload === true) return refusalLabel("legacy-upload");
+
+      return known ? null : RESTORE_TEXT.unknownFile;
     case "none":
     case "paused":
     case "cancel-failed":
@@ -90,7 +92,11 @@ function DoneDetail({ view }: Readonly<{ view: Extract<RestoreStatus, { state: "
   );
 }
 
-function Detail({ view, progress }: Readonly<{ view: RestoreStatus; progress: Progress | null }>) {
+function Detail({
+  view,
+  progress,
+  known,
+}: Readonly<{ view: RestoreStatus; progress: Progress | null; known: boolean }>) {
   const waitId = view.state === "running" && view.fileWait !== null ? view.id : null;
   const [initialWait, setInitialWait] = useState(waitId);
   if (initialWait !== null && initialWait !== waitId) setInitialWait(null);
@@ -98,7 +104,7 @@ function Detail({ view, progress }: Readonly<{ view: RestoreStatus; progress: Pr
 
   switch (view.state) {
     case "uploading":
-      if (view.legacyUpload === true) return null;
+      if (view.legacyUpload === true || !known) return null;
       return <p className={SETTING_NOTE}>{interruptedLabel(view.received.length, view.parts)}</p>;
     case "running":
       if (view.fileWait !== null) {
@@ -201,7 +207,7 @@ function Picker({
   );
 }
 
-function offersPicker(view: RestoreStatus): boolean {
+function offersPicker(view: RestoreStatus, known: boolean): boolean {
   if (!view.libraryEmpty) return false;
 
   switch (view.state) {
@@ -213,7 +219,7 @@ function offersPicker(view: RestoreStatus): boolean {
     case "failed":
       return !view.holdsLibrary;
     case "uploading":
-      return view.legacyUpload !== true;
+      return view.legacyUpload !== true && known;
     case "none":
     case "done":
     case "cancelled":
@@ -226,14 +232,14 @@ function offersPicker(view: RestoreStatus): boolean {
 export function RestoreBlock({
   restore,
 }: Readonly<{ restore: Readonly<ReturnType<typeof useRestore>> }>) {
-  const { view, loadFailed, progress, acting, result, choose, cancel, resume } = restore;
+  const { view, loadFailed, progress, acting, result, known, choose, cancel, resume } = restore;
   const busy = acting !== null;
 
   if (view === null) return <Alert text={loadFailed ? RESTORE_TEXT.loadFailed : null} />;
 
   if (view.state === "none" && !view.libraryEmpty && !busy) return null;
 
-  const line = statusLine(view, progress);
+  const line = statusLine(view, progress, known);
   const working = progress !== null || view.state === "running" || view.state === "cancelling";
 
   return (
@@ -248,12 +254,12 @@ export function RestoreBlock({
           value={progress.sent}
         />
       ) : null}
-      <Detail view={view} progress={progress} />
+      <Detail view={view} progress={progress} known={known} />
       <BackupFailure text={progress === null ? failureLabel(view) : null} />
       {progress === null ? (
         <Actions view={view} acting={acting} cancel={cancel} resume={resume} />
       ) : null}
-      {offersPicker(view) ? <Picker acting={acting} choose={choose} /> : null}
+      {offersPicker(view, known) ? <Picker acting={acting} choose={choose} /> : null}
       <SettingsResult outcome={result} />
     </div>
   );

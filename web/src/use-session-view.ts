@@ -10,8 +10,11 @@ import {
   forgetTabNotesOfOtherLibraries,
 } from "./database-storage.ts";
 import type { Observation } from "./database-storage.ts";
+import { resumeActivation, settleActivation, stopActivation } from "./held-activation.ts";
 import { UNREACHABLE, libraryOf, reduceSession, startSession } from "./session-state.ts";
 import type { SessionEvent, View } from "./session-state.ts";
+import type { SignOutOwner, SignOutRun } from "./shell-context.ts";
+import { reconcileDrafts } from "./unsaved-notes.ts";
 import { useFlow } from "./use-flow.ts";
 
 const CHECK_DEADLINE_MS = 10_000;
@@ -101,33 +104,58 @@ export function useSessionView(onSignedIn: () => void, onSignedOut: () => void) 
     begin(observing, "signed-in");
   }, [observing, onSignedIn]);
 
-  const unauthorized = useCallback(() => {
-    const check = new AbortController();
-
-    if (observing.send({ kind: "unauthorized", check })) follow(observing, check);
-  }, [observing]);
-
-  useUnauthorized(unauthorized);
+  useUnauthorizedAnswer(observing);
   useTabNotesFollowLibrary();
 
-  const startSignOut = useCallback(() => {
-    const { signIn } = observing.read();
-    const current = () => observing.read().signIn === signIn;
-
-    return (notice?: string) => {
-      if (!current()) return;
-
-      setLoginNotice(notice);
-      begin(observing, "logged-out");
-      void forgetLibraryEntries(current);
-      onSignedOut();
-    };
-  }, [observing, onSignedOut]);
+  const signOut = useSigningOut(observing, setLoginNotice, onSignedOut);
 
   const adopt = useAdopt(observing);
   const database = useSessionDatabase(flow, { recheck: refresh, adopt });
 
-  return { view: flow.view, loginNotice, database, refresh, signedIn, startSignOut };
+  return { view: flow.view, loginNotice, database, refresh, signedIn, signOut };
+}
+
+function useSigningOut(
+  observing: Readonly<Flow>,
+  setLoginNotice: (notice: string | undefined) => void,
+  onSignedOut: () => void,
+): SignOutOwner {
+  const [running, setRunning] = useState(false);
+  const outstanding = useRef(false);
+
+  const start = useCallback((): SignOutRun | null => {
+    if (outstanding.current) return null;
+
+    outstanding.current = true;
+    setRunning(true);
+    stopActivation();
+
+    const { signIn } = observing.read();
+    const current = () => observing.read().signIn === signIn;
+    const settle = () => {
+      outstanding.current = false;
+      setRunning(false);
+    };
+
+    return {
+      finish: (notice) => {
+        settle();
+
+        if (!current()) return;
+
+        setLoginNotice(notice);
+        begin(observing, "logged-out");
+        void forgetLibraryEntries(current);
+        onSignedOut();
+      },
+      fail: () => {
+        settle();
+        resumeActivation();
+      },
+    };
+  }, [observing, onSignedOut, setLoginNotice]);
+
+  return useMemo(() => ({ running, start }), [running, start]);
 }
 
 function useAdopt(flow: Readonly<Flow>) {
@@ -138,6 +166,22 @@ function useAdopt(flow: Readonly<Flow>) {
       ),
     [flow],
   );
+}
+
+function useUnauthorizedAnswer(observing: Readonly<Flow>) {
+  const unauthorized = useCallback(() => {
+    const swap = async () => {
+      if (await settleActivation()) return;
+
+      const check = new AbortController();
+
+      if (observing.send({ kind: "unauthorized", check })) follow(observing, check);
+    };
+
+    void swap();
+  }, [observing]);
+
+  useUnauthorized(unauthorized);
 }
 
 function useUnauthorized(listener: () => void) {
@@ -153,6 +197,8 @@ function useUnauthorized(listener: () => void) {
 function useTabNotesFollowLibrary() {
   useEffect(() => {
     const leaving = new AbortController();
+
+    reconcileDrafts();
 
     for (const kind of ["storage", "pageshow"] as const) {
       addEventListener(kind, forgetTabNotesOfOtherLibraries, { signal: leaving.signal });

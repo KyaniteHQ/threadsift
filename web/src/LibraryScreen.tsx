@@ -18,7 +18,7 @@ import { PAGE } from "./pages.ts";
 import type { LibraryState } from "./pages.ts";
 import type { Route } from "./routing.ts";
 import { screenTitle } from "./screens.ts";
-import type { StartSignOut } from "./shell-context.ts";
+import type { SignOutOwner } from "./shell-context.ts";
 import { useAnnouncement } from "./use-announcement.ts";
 import type { Look } from "./use-root.ts";
 
@@ -53,9 +53,9 @@ function PageContent({
 }
 
 export function LibraryScreen({
-  startSignOut,
+  signOut,
   ...content
-}: Readonly<Parameters<typeof PageContent>[0] & { startSignOut: StartSignOut }>) {
+}: Readonly<Parameters<typeof PageContent>[0] & { signOut: SignOutOwner }>) {
   const { screen, look, route } = content;
   const { path } = route;
 
@@ -63,8 +63,8 @@ export function LibraryScreen({
   const { place } = PAGE[name];
   const { announcement, announce } = useAnnouncement();
   const shell = useMemo(
-    () => ({ look, screen: name, place, path, startSignOut, announce }),
-    [look, name, place, path, startSignOut, announce],
+    () => ({ look, screen: name, place, path, signOut, announce }),
+    [look, name, place, path, signOut, announce],
   );
 
   return (

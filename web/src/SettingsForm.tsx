@@ -3,6 +3,7 @@ import type { ReactNode, SubmitEvent } from "react";
 
 import { joined } from "./FormField.tsx";
 import { HelpTip } from "./HelpTip.tsx";
+import { SendingContext } from "./sending-context.ts";
 import { SequencedAnnouncement } from "./SequencedAnnouncement.tsx";
 import { useInSetting } from "./setting-context.ts";
 import { SETTING_ACTIONS, SETTING_FORM } from "./SettingParts.tsx";
@@ -39,7 +40,7 @@ export function SettingsForm({
       aria-busy={busy}
       noValidate={noValidate}
     >
-      {children}
+      <SendingContext value={busy}>{children}</SendingContext>
     </form>
   );
 }

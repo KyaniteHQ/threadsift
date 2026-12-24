@@ -5,6 +5,7 @@ import { SETTINGS } from "./access-text.ts";
 import { Alert } from "./Alert.tsx";
 import { BudgetField, useBudgetField } from "./BudgetField.tsx";
 import { filled } from "./filled.ts";
+import { SendingContext } from "./sending-context.ts";
 import { ASK, SETTING_ACTIONS } from "./SettingParts.tsx";
 import { QUIET_BUTTON, SwapButton } from "./SwapButton.tsx";
 import { SAVING_LABEL } from "./text.ts";
@@ -52,7 +53,9 @@ export function BudgetEdit({
         <p id={questionId} className="m-0 text-body">
           {filled(SETTINGS.budgetChangeNamed, { name: token.name })}
         </p>
-        <BudgetField field={field} />
+        <SendingContext value={saving}>
+          <BudgetField field={field} />
+        </SendingContext>
         <div className={SETTING_ACTIONS}>
           <SwapButton
             label={SETTINGS.budgetSave}

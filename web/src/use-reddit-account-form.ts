@@ -124,16 +124,12 @@ function useReconnect(changed: Changed): Task {
   }, [changed]);
 }
 
-function useDisconnect(session: FieldState, changed: Changed): Task {
-  const { fail, clear } = session;
-
+function useDisconnect(changed: Changed): Task {
   return useCallback(async () => {
     changed(await removeRedditAccount());
-    clear();
-    fail(null);
 
     return { kind: "ok", text: REDDIT_ACCOUNT_TEXT.disconnected };
-  }, [fail, clear, changed]);
+  }, [changed]);
 }
 
 const CREDENTIAL_OF = {
@@ -197,7 +193,7 @@ export function useRedditAccountForm(view: RedditAccountView, changed: Changed) 
     tasks: {
       save: useConnect(session, changed),
       verify: useVerify(changed),
-      remove: useDisconnect(session, changed),
+      remove: useDisconnect(changed),
     },
     labels: LABELS,
     unavailable: unavailableOf(view),

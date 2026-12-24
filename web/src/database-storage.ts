@@ -3,10 +3,9 @@ import { z } from "zod";
 import { heldDraft, heldDraftKeys, holdDraft, releaseDraft } from "./draft-memory.ts";
 import type { OldCopy } from "./draft-memory.ts";
 import { dropSavesWhere } from "./save-memory.ts";
-import { changeStorage, readStorage, storedKeys, unstore } from "./storage-change.ts";
+import { changeStorage, local, readStorage, storedKeys, tab, unstore } from "./storage-change.ts";
 import type { StorageOf } from "./storage-change.ts";
-
-const NOTE_DRAFTS = "threadsift.note-draft.";
+import { NOTE_DRAFTS, reconcileDrafts } from "./unsaved-notes.ts";
 
 export const RESTORE_FINGERPRINTS = "threadsift.restore.";
 
@@ -41,10 +40,6 @@ function databaseOfKey(key: string): string | null | undefined {
   return database ?? null;
 }
 
-const local: StorageOf = () => localStorage;
-
-const tab: StorageOf = () => sessionStorage;
-
 const WHATEVER: OldCopy = { holding: null };
 
 function dropText(key: string): void {
@@ -64,6 +59,8 @@ function removeEntriesWhere(removes: (key: string) => boolean): void {
     if (!removed.includes(false)) releaseDraft(key);
     else if (key.startsWith(NOTE_DRAFTS)) dropText(key);
   }
+
+  reconcileDrafts();
 }
 
 type Entered = z.output<typeof EnteredSchema>;
@@ -122,6 +119,8 @@ function forgetHeldWhere(releases: (key: string) => boolean): void {
   for (const key of heldDraftKeys()) {
     if (releases(key)) dropText(key);
   }
+
+  reconcileDrafts();
 }
 
 export function enterDatabase(
@@ -155,6 +154,10 @@ export function forgetLibraryEntries(signedOut: () => boolean): Promise<void> {
   return acrossTabs(() => {
     if (signedOut()) forget();
   });
+}
+
+export function signedOutInAnotherTab(): boolean {
+  return enteredBefore()?.database === null;
 }
 
 export function forgetTabNotesOfOtherLibraries(): void {
@@ -276,6 +279,8 @@ export function changeDraft(
   if (changed && oldGone) releaseDraft(key);
   else holdDraft(key, { text, old: oldGone ? null : old });
 
+  reconcileDrafts();
+
   return changed || text === null ? "stored" : "held";
 }
 
@@ -283,6 +288,8 @@ export function dropHeldText(database: string, id: number): void {
   const key = noteKey(database, id);
 
   if (heldDraft(key)?.text !== null) releaseDraft(key);
+
+  reconcileDrafts();
 }
 
 export function forgetDrafts(database: string, id: number): void {

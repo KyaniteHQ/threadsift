@@ -1,24 +1,15 @@
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 
-import { TOKEN_NAME_MAX } from "../../src/core/contract/access-wire.ts";
 import type { CreatedToken } from "../../src/core/contract/access-wire.ts";
 import { SETTINGS } from "./access-text.ts";
-import { BudgetField, DEFAULT_BUDGET_TEXT, useBudgetField } from "./BudgetField.tsx";
-import { FormField } from "./FormField.tsx";
-import { ScopePicker } from "./ScopePicker.tsx";
+import { DEFAULT_BUDGET_TEXT, useBudgetField } from "./BudgetField.tsx";
 import { SETTING_FORM } from "./SettingParts.tsx";
 import { SwapButton } from "./SwapButton.tsx";
-import { useSubmit } from "./use-form.ts";
+import { TokenFormFields } from "./TokenFormFields.tsx";
+import { useFocusOnMount, useSubmit } from "./use-form.ts";
 import type { FieldState } from "./use-form.ts";
 import { useScopes, useTokenCreate } from "./use-token-create.ts";
-
-const NAME_INPUT = {
-  name: "token-name",
-  type: "text",
-  required: true,
-  autoComplete: "off",
-  maxLength: TOKEN_NAME_MAX,
-} as const;
+import type { Attempting } from "./use-token-create.ts";
 
 type TokenFormProps = Readonly<{
   blocked: boolean;
@@ -26,22 +17,24 @@ type TokenFormProps = Readonly<{
   name: FieldState;
   created: (token: CreatedToken, value: string) => void;
   reread: () => void;
+  attempt: Attempting;
+  refocus: boolean;
 }>;
 
-export function TokenForm({ name, creating, blocked, created, reread }: TokenFormProps) {
+export function TokenForm({
+  name,
+  creating,
+  blocked,
+  created,
+  reread,
+  attempt,
+  refocus,
+}: TokenFormProps) {
   const scopes = useScopes();
   const budget = useBudgetField(DEFAULT_BUDGET_TEXT);
-  const [round, setRound] = useState(0);
+  useFocusOnMount(name.ref, refocus);
 
-  const finished = useCallback(
-    (token: CreatedToken, value: string) => {
-      setRound((current) => current + 1);
-      created(token, value);
-    },
-    [created],
-  );
-
-  const create = useTokenCreate(name, scopes, budget, { created: finished, reread });
+  const create = useTokenCreate(name, scopes, budget, { created, reread, ...attempt });
   const run = useCallback(async () => {
     creating(true);
     try {
@@ -54,9 +47,7 @@ export function TokenForm({ name, creating, blocked, created, reread }: TokenFor
 
   return (
     <form inert={blocked} noValidate className={SETTING_FORM} onSubmit={onSubmit}>
-      <FormField key={round} field={name} label={SETTINGS.tokenName} kind={NAME_INPUT} />
-      <ScopePicker selected={scopes.selected} toggle={scopes.toggle} error={scopes.error} />
-      <BudgetField field={budget.field} />
+      <TokenFormFields name={name} scopes={scopes} budget={budget} sending={busy} />
       <div>
         <SwapButton
           label={SETTINGS.createToken}

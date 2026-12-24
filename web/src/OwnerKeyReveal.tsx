@@ -1,13 +1,13 @@
 import { useId, useRef } from "react";
 
 import { OWNER_KEY, RESET } from "./access-text.ts";
+import { ActivateKey } from "./ActivateKey.tsx";
 import { Alert } from "./Alert.tsx";
 import type { Deadline } from "./clock-deadline.ts";
 import { CountdownLine, KeyNotActivated } from "./Countdown.tsx";
 import { useInSetting } from "./setting-context.ts";
 import { SETTING_REVEAL } from "./SettingParts.tsx";
 import { ShownOwnerKey } from "./ShownOwnerKey.tsx";
-import { SwapButton } from "./SwapButton.tsx";
 import { useFocusOnMount } from "./use-form.ts";
 import { useKeyActivation } from "./use-key-activation.ts";
 
@@ -27,6 +27,10 @@ type RevealProps = Readonly<{
   expiry?: KeyExpiry | undefined;
 }>;
 
+function useRevealIds() {
+  return { titleId: useId(), errorId: useId(), timeId: useId() };
+}
+
 export function OwnerKeyReveal({
   value,
   title,
@@ -37,13 +41,12 @@ export function OwnerKeyReveal({
   patient = false,
   expiry,
 }: RevealProps) {
-  const titleId = useId();
-  const errorId = useId();
-  const timeId = useId();
+  const { titleId, errorId, timeId } = useRevealIds();
   const heading = useRef<HTMLHeadingElement>(null);
   useFocusOnMount(heading);
   const activation = useKeyActivation(value, done, patient, expiry?.deadline ?? null);
-  const { busy, blocked, onSubmit, error, waiting, countdown, ending } = activation;
+  const { busy, blocked, onSubmit, error, waiting, countdown, ending, saved, setSaved } =
+    activation;
   const inSetting = useInSetting();
 
   if (expiry !== undefined && ending !== null) {
@@ -65,11 +68,13 @@ export function OwnerKeyReveal({
       <ShownOwnerKey value={value} />
       {blocked ? null : <CountdownLine id={timeId} countdown={countdown} />}
       <Alert id={errorId} className={error === null ? "vh" : "fld-err"} text={error} />
-      <SwapButton
+      <ActivateKey
         label={label}
         busyLabel={waiting ? RESET.secretWaiting : OWNER_KEY.activating}
         busy={busy}
         blocked={blocked}
+        saved={saved}
+        setSaved={setSaved}
         describedBy={error === null ? (countdown === null ? undefined : timeId) : errorId}
       />
     </form>

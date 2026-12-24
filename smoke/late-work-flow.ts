@@ -70,7 +70,7 @@ export async function lateWork(page: Page, items: AddressItems, key: string): Pr
   await test.step("a sign-out that answers after the owner signed in again keeps the address, the new session and its Note draft", () =>
     signOutAnsweredAfterASignIn(page, items, key));
   await test.step("the cleanup of a sign-out that waits for the library lock past a new sign-in removes no Note draft", () =>
-    cleanupHeldPastASignIn(page, key));
+    cleanupHeldPastASignIn(page, items, key));
   await test.step("a Note save that was never answered does not come back after a sign-out in another tab", () =>
     unansweredSaveAfterASignOutElsewhere(page, items, key));
   await test.step("OpenRouter that answers after the owner went to another setting says so there and does not leave the app", () =>

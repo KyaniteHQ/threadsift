@@ -1,54 +1,16 @@
-import { useCallback, useState } from "react";
+import { useState } from "react";
 
 import { KEY_TIME, OWNER_KEY, RESET } from "./access-text.ts";
 import type { Deadline } from "./clock-deadline.ts";
 import { useAnnounceWhile } from "./field-voice-context.ts";
-import { activateWhenSaved } from "./reset-retry.ts";
 import { SETTINGS_PAGE } from "./settings-text.ts";
+import { useActivation } from "./use-activation.ts";
+import type { Activation } from "./use-activation.ts";
 import { useCountdown } from "./use-countdown.ts";
 import type { Countdown } from "./use-countdown.ts";
-import { useSubmit } from "./use-form.ts";
 import { useHiddenResult } from "./use-hidden-result.ts";
 import { useSayOnce } from "./use-say-once.ts";
 import type { SpokenLine } from "./use-say-once.ts";
-import { useTicket } from "./use-ticket.ts";
-
-type Activation = "ready" | "sending" | "waiting" | "unconfirmed" | "changed" | "expired";
-
-function activationAfter(kind: string): Activation {
-  if (kind === "reset-expired") return "expired";
-
-  return kind === "owner-key-changed" ? "changed" : "unconfirmed";
-}
-
-function useActivation(value: string, done: () => void, patient: boolean) {
-  const ticket = useTicket();
-  const [activation, setActivation] = useState<Activation>("ready");
-  const activate = useCallback(async () => {
-    const signal = ticket.take();
-    setActivation("sending");
-    const result = await activateWhenSaved({
-      key: value,
-      signal,
-      patient,
-      waiting: () => {
-        setActivation("waiting");
-      },
-    });
-
-    if (result === "stopped" || signal.aborted) return;
-
-    if (result.kind === "ok") {
-      done();
-      return;
-    }
-
-    setActivation(activationAfter(result.kind));
-  }, [done, patient, ticket, value]);
-  const blocked = activation === "changed" || activation === "expired";
-
-  return { activation, blocked, onSubmit: useSubmit(activate, blocked).onSubmit };
-}
 
 function errorOf(activation: Activation, late: boolean): string | null {
   if (activation === "unconfirmed") {
@@ -78,7 +40,8 @@ export function useKeyActivation(
   patient: boolean,
   deadline: Deadline | null,
 ) {
-  const { activation, blocked, onSubmit } = useActivation(value, done, patient);
+  const [saved, setSaved] = useState(false);
+  const { activation, blocked, onSubmit } = useActivation(value, done, patient, saved);
   const countdown = useCountdown(deadline, KEY_TIME);
   const late = countdown?.phase === "ended";
   const ending = deadline === null ? null : endingOf(activation, late);
@@ -91,6 +54,8 @@ export function useKeyActivation(
   );
 
   return {
+    saved,
+    setSaved,
     onSubmit,
     blocked,
     waiting,

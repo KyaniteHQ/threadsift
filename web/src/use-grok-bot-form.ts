@@ -93,29 +93,20 @@ const test: Task = async () => {
   return { kind: result === "ok" ? "ok" : "error", text: RESULT_TEXT[result] };
 };
 
-function useForget({ address, key }: Readonly<Fields>): () => void {
-  const { fail: failAddress, set: setAddress } = address;
-  const { fail: failKey, clear: clearKey } = key;
+function useRemove(view: Readonly<GrokBotView>, address: FieldState, changed: Changed): Task {
+  const { value, set } = address;
 
-  return useCallback(() => {
-    setAddress("");
-    clearKey();
-    failAddress(null);
-    failKey(null);
-  }, [setAddress, clearKey, failAddress, failKey]);
-}
-
-function useRemove(forget: () => void, changed: Changed): Task {
   return useCallback(async () => {
     const removed = await removeGrokBot();
 
     if (removed.kind === "in-use") return { kind: "error", text: GROK_BOT_TEXT.removeInUse };
 
     changed(removed.view);
-    forget();
+
+    if (view.webhookUrl !== null && grokBotAddressOf(value) === view.webhookUrl) set("");
 
     return { kind: "ok", text: GROK_BOT_TEXT.removed };
-  }, [forget, changed]);
+  }, [changed, set, value, view.webhookUrl]);
 }
 
 export function keyProblem({ key }: Readonly<GrokBotView>): string | null {
@@ -133,9 +124,8 @@ function useWebhookFields(view: GrokBotView, changed: Changed) {
   const key = useField();
   const fields = { address, key };
   const save = useSave(view, fields, changed);
-  const forget = useForget(fields);
 
-  return { address, key, keyRequired: keyIsRequired(view, address.value), save, forget };
+  return { address, key, keyRequired: keyIsRequired(view, address.value), save };
 }
 
 export function useWebhookSave(view: GrokBotView, changed: Changed) {
@@ -174,7 +164,7 @@ export function useGrokBotForm(view: GrokBotView, changed: Changed) {
   const form = useActionForm({
     check: "test",
     failed: FAILED,
-    tasks: { save: webhook.save, test, remove: useRemove(webhook.forget, changed) },
+    tasks: { save: webhook.save, test, remove: useRemove(view, webhook.address, changed) },
     labels: LABELS,
     unavailable: {
       save: view.key === "no-sealing-key" ? KEY_STATES["no-sealing-key"] : null,

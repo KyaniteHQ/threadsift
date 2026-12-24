@@ -2,16 +2,35 @@ import { RESTORE_FINGERPRINTS, readEntry, writeEntry } from "./database-storage.
 
 type Chosen = Readonly<Pick<File, "name" | "size" | "lastModified">>;
 
+export type FingerprintMatch = "match" | "other" | "unknown";
+
+const inPage = new Map<string, string>();
+
 function fingerprintOf({ name, size, lastModified }: Chosen): string {
   return `${name}|${String(size)}|${String(lastModified)}`;
 }
 
-export function rememberFingerprint(database: string, id: number, file: Chosen): void {
-  writeEntry(RESTORE_FINGERPRINTS, database, id, fingerprintOf(file));
+function storedFingerprint(database: string, id: number): string | null {
+  return (
+    readEntry(RESTORE_FINGERPRINTS, database, id) ?? inPage.get(`${database}.${String(id)}`) ?? null
+  );
 }
 
-export function matchesFingerprint(database: string, id: number, file: Chosen): boolean {
-  const stored = readEntry(RESTORE_FINGERPRINTS, database, id);
+export function rememberFingerprint(database: string, id: number, file: Chosen): void {
+  const fingerprint = fingerprintOf(file);
 
-  return stored === null || stored === fingerprintOf(file);
+  inPage.set(`${database}.${String(id)}`, fingerprint);
+  writeEntry(RESTORE_FINGERPRINTS, database, id, fingerprint);
+}
+
+export function knowsFingerprint(database: string, id: number): boolean {
+  return storedFingerprint(database, id) !== null;
+}
+
+export function matchFingerprint(database: string, id: number, file: Chosen): FingerprintMatch {
+  const stored = storedFingerprint(database, id);
+
+  if (stored === null) return "unknown";
+
+  return stored === fingerprintOf(file) ? "match" : "other";
 }

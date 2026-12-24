@@ -1,7 +1,7 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { Scope } from "../../src/core/contract/agent-token-contract.ts";
-import { fetchTokens } from "./access-api.ts";
+import { SETTINGS } from "./access-text.ts";
 import { BOT_SETUP_TEXT } from "./bot-setup-text.ts";
 import { createBotToken } from "./bot-update-api.ts";
 import { useAction, useActionFlow } from "./use-settings-action.ts";
@@ -17,59 +17,44 @@ interface Revealed {
   readonly scopes: ReadonlyArray<Scope>;
 }
 
-type Attempt =
-  | { readonly kind: "created"; readonly revealed: Revealed }
-  | { readonly kind: "failed"; readonly uncertain: boolean };
-
-async function attempt(read: boolean): Promise<Attempt> {
-  const before = await fetchTokens();
-
-  try {
-    const { token, value } = await createBotToken(read);
-
-    return { kind: "created", revealed: { name: token.name, value, scopes: token.scopes } };
-  } catch {
-    const after = await fetchTokens().catch(() => null);
-
-    return {
-      kind: "failed",
-      uncertain:
-        after === null ||
-        after.some(({ id, botInstall }) => botInstall && !before.some((known) => known.id === id)),
-    };
-  }
-}
-
 export function useBotToken() {
   const [revealed, setRevealed] = useState<Revealed | null>(null);
-  const [uncertain, setUncertain] = useState(false);
+  const [unconfirmed, setUnconfirmed] = useState(false);
+  const [refocus, setRefocus] = useState(false);
   const [read, setRead] = useState(false);
   const { flow, run } = useActionFlow<Action>(FAILED);
+  const container = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (refocus) container.current?.querySelector<HTMLButtonElement>(".ai-actions button")?.focus();
+  }, [refocus]);
 
   const task = useCallback<Task>(async () => {
-    setRevealed(null);
-    setUncertain(false);
+    setUnconfirmed(false);
+    setRefocus(false);
 
-    const made = await attempt(read);
+    const made = await createBotToken(read);
 
     if (made.kind === "created") {
-      setRevealed(made.revealed);
+      const { token, value } = made.made;
+      setRevealed({ name: token.name, value, scopes: token.scopes });
 
       return null;
     }
 
-    setUncertain(made.uncertain);
+    setUnconfirmed(made.kind === "unconfirmed");
 
     return {
       kind: "error",
-      text: made.uncertain ? BOT_SETUP_TEXT.tokenUncertain : BOT_SETUP_TEXT.tokenFailed,
+      text: made.kind === "unconfirmed" ? SETTINGS.tokenUnconfirmed : BOT_SETUP_TEXT.tokenFailed,
     };
   }, [read]);
 
   const make = useAction({ run, action: "token", task });
   const dismiss = useCallback(() => {
     setRevealed(null);
+    setRefocus(true);
   }, []);
 
-  return { flow, make, revealed, uncertain, dismiss, read, setRead };
+  return { flow, make, revealed, unconfirmed, container, dismiss, read, setRead };
 }

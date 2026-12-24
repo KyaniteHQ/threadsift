@@ -162,8 +162,16 @@ export function MenuLink({
 export function MenuAction({
   run,
   staysOpen = false,
+  describedBy,
+  ref,
   children,
-}: Readonly<{ run: () => void; staysOpen?: boolean; children: ReactNode }>) {
+}: Readonly<{
+  run: () => void;
+  staysOpen?: boolean;
+  describedBy?: string;
+  ref?: RefObject<HTMLDivElement | null>;
+  children: ReactNode;
+}>) {
   const exitRef = provided(use(ExitContext), "MenuAction");
 
   const leave = useCallback(() => {
@@ -171,7 +179,13 @@ export function MenuAction({
   }, [exitRef, run]);
 
   return (
-    <Base.Item className={LINK_CLASS} closeOnClick={!staysOpen} onClick={staysOpen ? run : leave}>
+    <Base.Item
+      ref={ref}
+      className={LINK_CLASS}
+      closeOnClick={!staysOpen}
+      aria-describedby={describedBy}
+      onClick={staysOpen ? run : leave}
+    >
       {children}
     </Base.Item>
   );

@@ -10,7 +10,7 @@ import type { Route } from "./routing.ts";
 import { isLibraryScreen } from "./screens.ts";
 import type { ScreenState } from "./screens.ts";
 import { SetupScreen } from "./SetupScreen.tsx";
-import type { StartSignOut } from "./shell-context.ts";
+import type { SignOutOwner } from "./shell-context.ts";
 import { Unreachable } from "./Unreachable.tsx";
 import type { Look } from "./use-root.ts";
 
@@ -18,7 +18,7 @@ interface SessionActions {
   readonly loginNotice: string | undefined;
   readonly refresh: () => void;
   readonly signedIn: () => void;
-  readonly startSignOut: StartSignOut;
+  readonly signOut: SignOutOwner;
 }
 
 function ScreenContent({
@@ -43,7 +43,7 @@ function ScreenContent({
         look={look}
         arrived={arrived}
         route={route}
-        startSignOut={session.startSignOut}
+        signOut={session.signOut}
       />
     );
   }

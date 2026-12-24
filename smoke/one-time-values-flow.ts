@@ -91,6 +91,7 @@ async function keyAndTokenTogether(page: Page, key: string): Promise<void> {
   await page.route("**/api/owner-key/activate", (route) => route.abort());
   await goToSetting(page, "owner-key");
   await expect(shownKey).toHaveValue(value);
+  await section.getByLabel(OWNER_KEY.keySaved, { exact: true }).check();
   await section.getByRole("button", { name: OWNER_KEY.activate, exact: true }).click();
   await expect(section.getByText(OWNER_KEY.activationFailed, { exact: true })).toBeVisible();
   await goToSetting(page, "look");

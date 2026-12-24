@@ -264,6 +264,10 @@ export const setUp =
   (page, tools) =>
     inTurn(page, tools, [
       ...codePresses(page, code),
+      [
+        "Confirm that the owner key is saved",
+        () => page.getByLabel(OWNER_KEY.keySaved, { exact: true }).check(),
+      ],
       ["Continue from the owner key", () => button(page, SETUP.continue).click()],
       ["Start with an empty library", () => button(page, "Start with an empty library").click()],
       wait(page, 4000),
