@@ -14,12 +14,6 @@ type Refused<Context, Result, Basis, Job extends AiJob> = Readonly<{
   result: Readonly<AiRefused & { readonly taskId: number | null }>;
 }>;
 
-function noRequestSent(
-  result: Readonly<{ kind: string; taskId?: number | null; undispatched?: true | undefined }>,
-): boolean {
-  return result.kind === "run-again" || result.taskId === null || result.undispatched === true;
-}
-
 async function refusedOutcome<Context, Result, Basis, Job extends AiJob>(
   db: Database,
   { declaration, job, context, result }: Refused<Context, Result, Basis, Job>,
@@ -30,7 +24,6 @@ async function refusedOutcome<Context, Result, Basis, Job extends AiJob>(
     result,
     current: declaration.current(context),
     label: declaration.label,
-    final: job.singleCall !== null && !noRequestSent(result),
     writes: refusal?.writes ?? [],
   });
 

@@ -74,7 +74,6 @@ export async function refusalOutcome(
     result,
     current,
     label,
-    final = false,
     writes = [],
     cleanup = [],
   }: Readonly<
@@ -82,15 +81,13 @@ export async function refusalOutcome(
       result: Readonly<AiRefused & { readonly taskId: number | null }>;
       current: Readonly<SQLWrapper>;
       label: string;
-      final?: boolean;
     }
   >,
 ): Promise<JobOutcome> {
   const retriable = retriesAi(result);
   const { taskId } = result;
   const outcome = guardedOutcome(db, current, { taskId, writes, cleanup });
-  const retries = retriable && !final;
-  const waitUntil = retries ? retryAfterDue(job.attempts, result.retryAt, Date.now()) : null;
+  const waitUntil = retriable ? retryAfterDue(job.attempts, result.retryAt, Date.now()) : null;
 
   if (waitUntil !== null) {
     return {
@@ -101,7 +98,7 @@ export async function refusalOutcome(
     };
   }
 
-  if (retries && !isLastAttempt(job.attempts)) {
+  if (retriable && !isLastAttempt(job.attempts)) {
     if (!(await outcome.currency.current())) return lostOutcome(db, { taskId, cleanup });
 
     throw new Error(`${label} ${result.reason}`);

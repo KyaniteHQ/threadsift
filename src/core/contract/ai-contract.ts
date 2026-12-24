@@ -52,7 +52,6 @@ export const AiRefusedSchema = z.object({
   reason: AiRefusalSchema,
   status: z.number().int().nullable(),
   levels: z.array(z.string()).readonly().optional(),
-  undispatched: z.literal(true).optional(),
 });
 
 export type AiRefused = z.infer<typeof AiRefusedSchema> & { readonly retryAt?: number };

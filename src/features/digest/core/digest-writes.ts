@@ -39,7 +39,7 @@ export function digestWrites(
   };
 
   return [
-    ...replacedTextDigested(db, published, Date.now()),
+    ...replacedTextDigested(db, published),
     ...publishedLinks(db, itemId, entries, title),
     db.delete(digests).where(eq(digests.itemId, itemId)),
     db.insert(digests).values(stored),

@@ -12,7 +12,6 @@ import type {
   JobKind,
   JobKindAbout,
   JobState,
-  SingleCall,
   WaitReason,
 } from "../contract/job-contract.ts";
 import type { Database } from "./database.ts";
@@ -120,12 +119,11 @@ interface Queued {
   readonly kind: JobKind;
   readonly nextAttemptAt: number;
   readonly address?: string | Readonly<SQLWrapper> | undefined;
-  readonly singleCall?: SingleCall | undefined;
 }
 
 function queuedRow(
   { itemId, topicId, exportId, restoreId }: Readonly<Subject>,
-  { kind, nextAttemptAt, address, singleCall }: Readonly<Queued>,
+  { kind, nextAttemptAt, address }: Readonly<Queued>,
 ) {
   return {
     id: sql<null>`null`.as("id"),
@@ -143,7 +141,7 @@ function queuedRow(
     nextAttemptAt: sql<number>`${nextAttemptAt}`.as("next_attempt_at"),
     claimExpires: sql<null>`null`.as("claim_expires"),
     waitReason: sql<WaitReason | null>`null`.as("wait_reason"),
-    singleCall: sql<SingleCall | null>`${singleCall ?? null}`.as("single_call"),
+    singleCall: sql<null>`null`.as("single_call"),
   };
 }
 
@@ -152,7 +150,6 @@ type ItemOpening =
   | {
       readonly kind: Exclude<JobKindAbout<"item">, IntakeJobKind>;
       readonly address?: undefined;
-      readonly singleCall?: SingleCall | undefined;
     };
 
 interface Opening {

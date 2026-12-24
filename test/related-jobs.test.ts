@@ -4,7 +4,7 @@ import { after, before, describe, it } from "node:test";
 import { z } from "zod";
 
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { paste, saveProvider } from "./library-fixtures.ts";
+import { paste, saveProvider, until } from "./library-fixtures.ts";
 import { entryCount } from "./log-fixtures.ts";
 import { pairsOf, seedPair } from "./related-fixtures.ts";
 import { firstPickTask, pickJobs } from "./related-pick-tasks.ts";
@@ -73,5 +73,20 @@ describe("a failed pick leaves the earlier set and the Item untouched and record
     assert.equal((await instance.settledItem(id)).status, "ready");
     assert.equal(openPicks(instance, id), 1);
     assert.equal(entryCount(instance, "related"), 0);
+  });
+
+  it("removes another Item's link to a changed Digest and queues no pick for that Item", async () => {
+    seedPair(instance, other, id, 0, "A link to the source");
+
+    await paste(instance, "source", { title: "Pulsar timing", tags: ["quasar"] });
+    await until(
+      "the changed Digest is stored",
+      () =>
+        instance.database.count("select count(*) as n from digests where title = 'Pulsar timing'"),
+      (stored) => stored === 1,
+    );
+
+    assert.deepEqual(pairsOf(instance, other), []);
+    assert.deepEqual(pickJobs(instance, other), []);
   });
 });
