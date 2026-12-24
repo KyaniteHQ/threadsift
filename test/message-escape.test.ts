@@ -3,21 +3,17 @@ import { after, afterEach, before, describe, it, mock } from "node:test";
 
 import { parseHTML } from "linkedom";
 
+import { clearOnEscape } from "../web/src/clear-on-escape.ts";
 import { escapeNewest } from "../web/src/message-escape.ts";
 import { MESSAGES } from "../web/src/messages.ts";
 import { keptGlobals } from "./kept-globals.ts";
 import { closeMessages } from "./shown-messages.ts";
 
-const { document, HTMLInputElement, HTMLSelectElement } = parseHTML(
-  `<!doctype html><main><button></button><input type="search" id="empty"><input type="search" id="typed" value="dotwork"><input id="link" value="https://"><select></select></main>`,
-);
-
-const PLACES = { document, HTMLInputElement, HTMLSelectElement };
+const { document } = parseHTML("<!doctype html><main></main>");
 
 const above = { kind: "nothing" };
 
 function press(
-  selector: string,
   event: Readonly<{
     repeat?: true;
     isComposing?: true;
@@ -32,7 +28,6 @@ function press(
     repeat: false,
     isComposing: false,
     defaultPrevented: false,
-    target: document.documentElement.querySelector(selector),
     preventDefault,
     ...event,
   });
@@ -43,12 +38,10 @@ function press(
 const shown = () => MESSAGES.shown().map(({ key }) => key);
 
 describe("Escape on a page that shows messages", () => {
-  const restore = keptGlobals(Object.keys(PLACES));
+  const restore = keptGlobals(["document"]);
 
   before(() => {
-    for (const [name, value] of Object.entries(PLACES)) {
-      Object.defineProperty(globalThis, name, { configurable: true, value });
-    }
+    Object.defineProperty(globalThis, "document", { configurable: true, value: document });
     mock.method(document, "querySelector", (selector: string) =>
       selector.includes(above.kind) ? document.documentElement : null,
     );
@@ -69,40 +62,28 @@ describe("Escape on a page that shows messages", () => {
 
     MESSAGES.show("old", { text: "old" });
     MESSAGES.show("undone", { text: "new", action: { label: "Undo", run: undo, onEscape: true } });
-    assert.equal(press("main"), true);
+    assert.equal(press(), true);
     assert.equal(undo.mock.callCount(), 1);
     assert.deepEqual(shown(), ["old"]);
-    assert.equal(press("main"), true);
+    assert.equal(press(), true);
     assert.deepEqual(shown(), []);
-    assert.equal(press("main"), false);
+    assert.equal(press(), false);
   });
 
   it("closes a message whose button is not the way back, without pressing the button", () => {
     const run = mock.fn();
 
     MESSAGES.show("changed", { text: "changed", action: { label: "Delete", run } });
-    press("button");
+    press();
     assert.deepEqual(shown(), []);
     assert.equal(run.mock.callCount(), 0);
   });
 
-  const free = ["button", "#empty", "#link"];
-
-  for (const place of free) {
-    it(`acts from ${place}`, () => {
-      MESSAGES.show("one", { text: "one" });
-      assert.equal(press(place), true);
-      assert.deepEqual(shown(), []);
-    });
-  }
-
   const taken = [
-    ["a search field with text", () => press("#typed")],
-    ["a select", () => press("select")],
-    ["a menu, a panel or a field that took it", () => press("main", { defaultPrevented: true })],
-    ["the input method", () => press("#empty", { isComposing: true })],
-    ["the held key of an earlier press", () => press("main", { repeat: true })],
-    ["another key", () => press("main", { key: "Enter" })],
+    ["a menu, a panel or a field that took it", () => press({ defaultPrevented: true })],
+    ["the input method", () => press({ isComposing: true })],
+    ["the held key of an earlier press", () => press({ repeat: true })],
+    ["another key", () => press({ key: "Enter" })],
     ...[
       ["an open dialog", "dialog:modal"] as const,
       ["the open panel of a Highlight", "[popover=auto]:popover-open"] as const,
@@ -113,7 +94,7 @@ describe("Escape on a page that shows messages", () => {
           () => {
             above.kind = kind;
 
-            return press("main");
+            return press();
           },
         ] as const,
     ),
@@ -124,6 +105,26 @@ describe("Escape on a page that shows messages", () => {
       MESSAGES.show("one", { text: "one" });
       assert.equal(presses(), false);
       assert.deepEqual(shown(), ["one"]);
+    });
+  }
+
+  const fields = [
+    ["with text", "dotwork", "Escape", false, true],
+    ["without text", "", "Escape", false, false],
+    ["with text at another key", "dotwork", "a", false, false],
+    ["with text while the input method writes", "dotwork", "Escape", true, false],
+  ] as const;
+
+  for (const [field, value, key, isComposing, takes] of fields) {
+    it(`${takes ? "clears" : "leaves"} a search field ${field}${takes ? " and takes the key from the message" : ""}`, () => {
+      const [clear, preventDefault] = [mock.fn(), mock.fn()];
+
+      clearOnEscape(
+        { key, currentTarget: { value }, nativeEvent: { isComposing }, preventDefault },
+        clear,
+      );
+      assert.equal(clear.mock.callCount(), takes ? 1 : 0);
+      assert.equal(preventDefault.mock.callCount(), takes ? 1 : 0);
     });
   }
 });

@@ -222,6 +222,7 @@ export const FILTER_DIALOG = {
   title: "Filter and sort",
   done: "Show items",
 } as const;
+export const FILTERS_LOADING = "Loading filters…";
 export const CLEAR_FILTERS = "Clear filters";
 const REMOVE_FILTER = "Remove {name}";
 

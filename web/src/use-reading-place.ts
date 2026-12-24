@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo } from "react";
+import { useLayoutEffect, useRef } from "react";
 import type { RefObject } from "react";
 
 import type { ItemDetail } from "../../src/core/contract/item-detail-wire.ts";
@@ -177,18 +177,24 @@ export function useReadingPlace(
   const readable = shown.status === "ready" && holdsText(shown.detail);
   const itemRevision = shown.status === "ready" ? Math.max(listed, shown.detail.revision) : listed;
   const known = useLatest({ progress, itemRevision });
-  const records = useMemo(
-    () => recordsOf(database, itemId, () => known.current.progress),
-    [database, itemId, known],
-  );
+  const records = useRef<ReturnType<typeof recordsOf> | null>(null);
+
+  useLayoutEffect(() => {
+    records.current = recordsOf(database, itemId, () => known.current.progress);
+  }, [database, itemId, known]);
 
   useLayoutEffect(() => {
     const element = slot.current;
-    const recordOf = (text: number) =>
-      records(() => ({ database, revision: text, itemRevision: known.current.itemRevision }));
+    const open = records.current;
 
-    return element === null || revision === null
+    return element === null || revision === null || open === null
       ? undefined
-      : watchVisit(element, { database, itemId }, arrival, recordOf(revision), readable);
-  }, [slot, database, itemId, readable, arrival, known, records, revision]);
+      : watchVisit(
+          element,
+          { database, itemId },
+          arrival,
+          open(() => ({ database, revision, itemRevision: known.current.itemRevision })),
+          readable,
+        );
+  }, [slot, database, itemId, readable, arrival, known, revision]);
 }

@@ -96,6 +96,50 @@ describe("the Item last read in this browser", () => {
     assert.equal(rememberedItem(LIBRARY), X);
   });
 
+  it("is one that fits also when another tab opened an Item meanwhile and did nothing in it", async () => {
+    await browser();
+    reads(Z);
+
+    const short = reading(X);
+
+    reading(Y);
+    short.fits();
+    assert.equal(rememberedItem(LIBRARY), X);
+  });
+
+  it("is written once for each opening and first movement, however far the owner scrolls", async () => {
+    const local = await browser();
+    const written: Array<string> = [];
+    const watch = () => {
+      const value = valuesOf(local).find((each) => each.includes(".reading.")) ?? "";
+
+      if (written.at(-1) !== value) written.push(value);
+    };
+    const first = reading(X);
+
+    for (let percent = 1; percent <= 40; percent += 1) {
+      first.moved(percent);
+      watch();
+    }
+    assert.equal(written.length, 1);
+
+    const second = reading(Y);
+
+    watch();
+    assert.equal(rememberedItem(LIBRARY), X, "an opening changes no Item");
+    first.moved(41);
+    watch();
+    second.fits();
+    watch();
+    assert.equal(rememberedItem(LIBRARY), X);
+    assert.equal(written.length, 3);
+    second.moved(10);
+    second.moved(20);
+    watch();
+    assert.equal(rememberedItem(LIBRARY), Y);
+    assert.equal(written.length, 4);
+  });
+
   it("is none in a new browser, for another library, after a sign-out and for a value it did not write", async () => {
     const local = await browser();
 

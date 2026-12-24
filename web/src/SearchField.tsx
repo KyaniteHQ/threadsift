@@ -1,7 +1,8 @@
-import type { ChangeEvent, RefObject } from "react";
+import type { ChangeEvent, KeyboardEvent, RefObject } from "react";
 import { useCallback, useId } from "react";
 
 import { SEARCH_MAX } from "../../src/core/contract/item-contract.ts";
+import { clearOnEscape } from "./clear-on-escape.ts";
 import { Icon } from "./Icon.tsx";
 import { CLEAR_SEARCH } from "./text.ts";
 
@@ -28,6 +29,13 @@ export function SearchField({ value, label, placeholder, field, search }: Search
     field.current?.focus();
   }, [field, search]);
 
+  const escape = useCallback(
+    (event: KeyboardEvent<HTMLInputElement>) => {
+      clearOnEscape(event, clear);
+    },
+    [clear],
+  );
+
   return (
     <search className="lined search">
       <label className="vh" htmlFor={id}>
@@ -46,6 +54,7 @@ export function SearchField({ value, label, placeholder, field, search }: Search
         maxLength={SEARCH_MAX}
         value={value}
         onChange={type}
+        onKeyDown={escape}
       />
       {value === "" ? null : (
         <button type="button" className="lined-x" aria-label={CLEAR_SEARCH} onClick={clear}>

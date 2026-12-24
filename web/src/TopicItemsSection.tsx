@@ -1,19 +1,18 @@
 import { EmptyState } from "./EmptyState.tsx";
 import { isEmptyResult } from "./filters.ts";
 import { LoadMore } from "./LoadMore.tsx";
+import { topicItemIds } from "./topic-state.ts";
+import type { TopicReady } from "./topic-state.ts";
 import { TOPIC_PAGE } from "./topic-text.ts";
 import { TopicItemRow } from "./TopicItemRow.tsx";
 import { useShownRows } from "./use-hidden.ts";
 import { useLoadMoreFocus } from "./use-load-more-focus.ts";
-import type { TopicReady } from "./use-topic-page.ts";
-
-const itemOf = ({ id }: Readonly<TopicReady["items"][number]>) => [id];
 
 export function TopicItemsSection({
   state,
   loadMore,
 }: Readonly<{ state: TopicReady; loadMore: () => boolean }>) {
-  const items = useShownRows(state.items, itemOf);
+  const items = useShownRows(state.items, topicItemIds);
   const { list, more } = useLoadMoreFocus(loadMore, {
     count: items.length,
     more: state.more,

@@ -11,15 +11,20 @@ const IndexTopicSchema = z
     color: TopicColorSchema,
     itemCount: z.number().int().min(0),
     overviewLine: z.string().nullable(),
+    itemId: z
+      .number()
+      .int()
+      .nullable()
+      .describe(
+        "The newest Item of the Topic that has a picture, or its newest Item when none has one. Null for a Topic without Items.",
+      ),
     image: ItemImageSchema.nullable().describe(
-      "The picture the library shows for the newest Item of the Topic that has one, or null when none has.",
+      "The picture the library shows for that Item, or null when it has none.",
     ),
     source: z
       .enum(SOURCES)
       .nullable()
-      .describe(
-        "The Source of that Item, or of the newest Item when none has a picture. Null for a Topic without Items.",
-      ),
+      .describe("The Source of that Item. Null for a Topic without Items."),
     cover: z
       .string()
       .nullable()

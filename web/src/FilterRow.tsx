@@ -15,6 +15,8 @@ export function FilterRow({
   filtering: Filtering;
   button: RefObject<HTMLButtonElement | null>;
 }>) {
+  if (dialog && filtering.loading) return null;
+
   return dialog ? (
     <FilterChips filtering={filtering} topics={topics} after={button} />
   ) : (

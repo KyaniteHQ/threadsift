@@ -5,6 +5,7 @@ import type { Source } from "../../src/core/contract/item-contract.ts";
 import { ChoiceGroup, TagSelect, TopicGroup } from "./FilterGroups.tsx";
 import { chosenCount } from "./filters.ts";
 import type { Choice, Filters } from "./filters.ts";
+import { LoadingFilters } from "./LoadingFilters.tsx";
 import { hasLogo } from "./SourceLogo.tsx";
 import { ANY_SOURCE, CLEAR_FILTERS, SOURCE_LABELS } from "./text.ts";
 import { TopicPageLink } from "./TopicLink.tsx";
@@ -18,9 +19,10 @@ export interface Filtering {
   readonly choose: (choice: Choice) => void;
   readonly clearChosen: () => void;
   readonly hasRows: boolean;
+  readonly loading: boolean;
 }
 
-export function SourceFacet({
+function SourceFacet({
   counts,
   filters,
   choose,
@@ -88,11 +90,17 @@ export function FilterPanel({
   filtering,
 }: Readonly<{ topics: boolean; filtering: Filtering }>) {
   return (
-    <div className="fl">
+    <div className="fl" aria-busy={filtering.loading}>
       <SourceFacet {...filtering} />
-      {topics ? <TopicFacet {...filtering} /> : null}
-      <TagFacet {...filtering} />
-      <ClearFilters filtering={filtering} />
+      {filtering.loading ? (
+        <LoadingFilters />
+      ) : (
+        <>
+          {topics ? <TopicFacet {...filtering} /> : null}
+          <TagFacet {...filtering} />
+          <ClearFilters filtering={filtering} />
+        </>
+      )}
     </div>
   );
 }

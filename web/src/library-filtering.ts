@@ -14,7 +14,7 @@ export function useFiltering({ library, counts }: LibraryView): Filtering | null
     () =>
       counts === null || counts.total === 0
         ? null
-        : { counts, filters, searching, choose, clearChosen, hasRows: rows },
+        : { counts, filters, searching, choose, clearChosen, hasRows: rows, loading: false },
     [choose, clearChosen, counts, filters, rows, searching],
   );
 }

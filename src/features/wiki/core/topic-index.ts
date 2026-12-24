@@ -58,7 +58,12 @@ export async function readTopicIndex(db: Database, cursor: string | null): Promi
 
   return {
     topics: page.items.map(({ key, name, color, itemCount, overview }) => {
-      const { image = null, source = null, cover = null } = faceOf.get(key) ?? {};
+      const {
+        id: itemId = null,
+        image = null,
+        source = null,
+        cover = null,
+      } = faceOf.get(key) ?? {};
 
       return {
         key,
@@ -66,6 +71,7 @@ export async function readTopicIndex(db: Database, cursor: string | null): Promi
         color,
         itemCount,
         overviewLine: overview === null ? null : overviewLine(overview),
+        itemId,
         image,
         source,
         cover,

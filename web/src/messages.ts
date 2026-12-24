@@ -8,10 +8,12 @@ interface Message {
 
 export interface ShownMessage extends Message {
   readonly key: string;
+  readonly opened: number;
 }
 
 interface Messages {
   readonly show: (key: string, message: Message) => void;
+  readonly showLast: (key: string, message: Message) => void;
   readonly close: (key: string) => void;
   readonly closeTitled: () => void;
   readonly shown: () => ReadonlyArray<ShownMessage>;
@@ -27,22 +29,31 @@ export function partsOf({ text, title }: Pick<Message, "text" | "title">) {
 function createMessages(): Messages {
   let shown: ReadonlyArray<ShownMessage> = [];
   const listeners = new Set<() => void>();
+  let openings = 0;
 
   const change = (next: ReadonlyArray<ShownMessage>): void => {
     shown = next;
     for (const changed of listeners) changed();
   };
 
+  const showLast: Messages["showLast"] = (key, message) => {
+    openings += 1;
+    change([...shown.filter((each) => each.key !== key), { ...message, key, opened: openings }]);
+  };
+
   return {
     show: (key, message) => {
-      const next = { ...message, key };
+      const held = shown.find((each) => each.key === key);
 
-      change(
-        shown.some((each) => each.key === key)
-          ? shown.map((each) => (each.key === key ? next : each))
-          : [...shown, next],
-      );
+      if (held === undefined) {
+        showLast(key, message);
+      } else {
+        change(
+          shown.map((each) => (each === held ? { ...message, key, opened: held.opened } : each)),
+        );
+      }
     },
+    showLast,
     close: (key) => {
       if (shown.some((each) => each.key === key)) change(shown.filter((each) => each.key !== key));
     },

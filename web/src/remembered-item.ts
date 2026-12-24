@@ -7,10 +7,15 @@ function stored(database: string): string | null {
   return readEntry(READING_ITEM, database, SLOT);
 }
 
-function remember(database: string, id: number): void {
+function storedWithMark(database: string, value: string): string | null {
   const [mark = 0] = crypto.getRandomValues(new Uint32Array(1));
+  const marked = `${value}.${String(mark)}`;
 
-  writeEntry(READING_ITEM, database, SLOT, `${String(id)}.${String(mark)}`);
+  return writeEntry(READING_ITEM, database, SLOT, marked) ? marked : null;
+}
+
+function actionOf(value: string | null): string | null {
+  return value?.split(".").slice(0, 2).join(".") ?? null;
 }
 
 export function rememberedItem(database: string): number | null {
@@ -25,14 +30,17 @@ export interface Opening {
 }
 
 export function openingOf(database: string, id: number): Opening {
-  const noted = stored(database);
+  const before = actionOf(stored(database));
+  let own: string | null = null;
+
+  if (before !== null && rememberedItem(database) !== null) storedWithMark(database, before);
 
   return {
     acted: () => {
-      remember(database, id);
+      if (own === null || stored(database) !== own) own = storedWithMark(database, String(id));
     },
     fitted: () => {
-      if (stored(database) === noted) remember(database, id);
+      if (actionOf(stored(database)) === before) storedWithMark(database, String(id));
     },
   };
 }

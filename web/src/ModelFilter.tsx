@@ -3,6 +3,7 @@ import type { ChangeEvent, KeyboardEvent } from "react";
 
 import type { ModelOption } from "../../src/core/contract/ai-settings-contract.ts";
 import { AI_TEXT, modelMatchCount } from "./ai-text.ts";
+import { clearOnEscape } from "./clear-on-escape.ts";
 import { filled } from "./filled.ts";
 import { SETTING_BOX, SETTING_NOTE } from "./SettingParts.tsx";
 
@@ -43,8 +44,12 @@ export function useModelMatches(
   }, [options, searchable, query]);
 }
 
-function keepFormOnEnter(event: KeyboardEvent<HTMLInputElement>): void {
+function takeKey(event: KeyboardEvent<HTMLInputElement>, change: (query: string) => void): void {
   if (event.key === "Enter") event.preventDefault();
+
+  clearOnEscape(event, () => {
+    change("");
+  });
 }
 
 function countText(matches: number, shown: number): string {
@@ -77,6 +82,13 @@ export function ModelFilter({
     [change],
   );
 
+  const press = useCallback(
+    (event: KeyboardEvent<HTMLInputElement>) => {
+      takeKey(event, change);
+    },
+    [change],
+  );
+
   return (
     <div className="fld">
       <div className={`field ${SETTING_BOX}`}>
@@ -91,7 +103,7 @@ export function ModelFilter({
           autoCorrect="off"
           value={query}
           onChange={edit}
-          onKeyDown={keepFormOnEnter}
+          onKeyDown={press}
         />
       </div>
       <output className={matches === 0 || matches > shown ? SETTING_NOTE : "vh"} htmlFor={id}>

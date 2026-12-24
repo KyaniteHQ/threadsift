@@ -12,5 +12,5 @@ export const TopicColorSchema = z
   );
 
 export function topicColor(topicId: number): number {
-  return topicId % TOPIC_COLORS;
+  return ((topicId % TOPIC_COLORS) + TOPIC_COLORS) % TOPIC_COLORS;
 }
