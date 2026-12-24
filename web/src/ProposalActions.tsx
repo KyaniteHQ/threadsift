@@ -109,23 +109,25 @@ export function Actions({ proposal, overviewFollows, row, accept, reject }: Read
       >
         {failure === "accept" ? RETRY_LABEL : words.accept}
       </button>
-      <button
-        type="button"
-        className={`btn btn-quiet ${REJECT_CLASS}`}
-        aria-label={(failure === "reject" ? rejectRetryLabel : rejectLabel)(proposal)}
-        aria-describedby={rowDescription(proposal)}
-        aria-disabled={locked}
-        onClick={pressReject}
-      >
-        {failure === "reject" ? RETRY_LABEL : words.reject}
-      </button>
-      {proposal.state === "open" ? (
-        <HelpTip
-          id={finalId(proposal.id)}
-          name={words.accept}
-          text={helpText(proposal, overviewFollows)}
-        />
-      ) : null}
+      <span className="flex items-center">
+        <button
+          type="button"
+          className={`btn btn-quiet ${REJECT_CLASS}`}
+          aria-label={(failure === "reject" ? rejectRetryLabel : rejectLabel)(proposal)}
+          aria-describedby={rowDescription(proposal)}
+          aria-disabled={locked}
+          onClick={pressReject}
+        >
+          {failure === "reject" ? RETRY_LABEL : words.reject}
+        </button>
+        {proposal.state === "open" ? (
+          <HelpTip
+            id={finalId(proposal.id)}
+            name={words.accept}
+            text={helpText(proposal, overviewFollows)}
+          />
+        ) : null}
+      </span>
       <Notes proposal={proposal} row={row} applying={applying} />
     </div>
   );
