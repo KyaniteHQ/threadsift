@@ -30,27 +30,12 @@ function touched(topicId: Readonly<SQLWrapper>): SQL {
   return sql`${digestedCount(topicId)} >= 2 and ${membersOf(topicId)} is not (select ${topicChecks.members} from ${topicChecks} where ${topicChecks.topicId} = ${topicId})`;
 }
 
-interface Place {
-  readonly id: number;
-  readonly newest: number;
-}
-
-function topicsAfter(db: Database, place: Readonly<Place> | null) {
-  const newest = newestDigestAt(topics.id);
-
+function touchedTopics(db: Database) {
   return db
-    .select({ id: topics.id, newest: sql<number>`${newest}`.as("newest") })
+    .select({ id: topics.id })
     .from(topics)
-    .where(
-      and(
-        touched(topics.id),
-        place === null
-          ? undefined
-          : sql`(${newest} < ${place.newest} or (${newest} = ${place.newest} and ${topics.id} > ${place.id}))`,
-      ),
-    )
-    .orderBy(desc(sql`newest`), asc(topics.id))
-    .limit(TOPICS_PAGE);
+    .where(touched(topics.id))
+    .orderBy(desc(newestDigestAt(topics.id)), asc(topics.id));
 }
 
 function newestItemsOf(db: Database, topicIds: ReadonlyArray<number>) {
@@ -109,14 +94,11 @@ function candidateOf(rows: ReadonlyArray<Readonly<ReadRow>>): ReadTopic | null {
 async function withPage(
   db: Database,
   fill: DisagreementFill,
-  page: ReadonlyArray<Readonly<Place>>,
+  topicIds: ReadonlyArray<number>,
 ): Promise<DisagreementFill> {
-  const rows = await newestItemsOf(
-    db,
-    page.map(({ id }) => id),
-  );
+  const rows = await newestItemsOf(db, topicIds);
 
-  const found = page.flatMap(({ id }) => {
+  const found = topicIds.flatMap((id) => {
     const candidate = candidateOf(rows.filter(({ topicId }) => topicId === id));
 
     return candidate === null ? [] : [candidate];
@@ -133,20 +115,18 @@ async function withPage(
 async function gather(
   db: Database,
   fill: DisagreementFill,
-  place: Readonly<Place> | null,
+  topicIds: ReadonlyArray<number>,
 ): Promise<DisagreementFill> {
-  const page = await topicsAfter(db, place);
-  const last = page.at(-1);
+  if (topicIds.length === 0 || hasNoRoomForAnother(fill)) return fill;
 
-  if (last === undefined) return fill;
+  const next = await withPage(db, fill, topicIds.slice(0, TOPICS_PAGE));
 
-  const next = await withPage(db, fill, page);
-
-  return page.length < TOPICS_PAGE || hasNoRoomForAnother(next) ? next : gather(db, next, last);
+  return gather(db, next, topicIds.slice(TOPICS_PAGE));
 }
 
 export async function readDisagreementInput(db: Database) {
-  const fill = await gather(db, EMPTY_FILL, null);
+  const touchedIds = (await touchedTopics(db)).map(({ id }) => id);
+  const fill = await gather(db, EMPTY_FILL, touchedIds);
   const sent = sentOf(fill);
 
   return sent.length === 0 ? null : { input: disagreementInput(fill), inputRevision: 0, sent };

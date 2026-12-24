@@ -5,6 +5,7 @@ import { bestEffort } from "../../core/kernel/failure-log.ts";
 import { PageReadTimeout } from "../../core/kernel/page-read-timeout.ts";
 import { pageReaderOver } from "../../core/kernel/page-reader.ts";
 import type {
+  PageAnswer,
   PageReader,
   PageRequest,
   PageSource,
@@ -20,10 +21,8 @@ const TERMINATION_FAILURE = { event: "page-thread-termination-failed", fields: {
 
 const MAX_HTML_BYTES = 5 * 1024 * 1024;
 
-type Answered = string | Readonly<ArticleReading>;
-
 export type Reply =
-  | { readonly ok: true; readonly value: string | ArticleReading }
+  | { readonly ok: true; readonly value: PageAnswer }
   | { readonly ok: false; readonly unreadable: boolean; readonly message: string };
 
 class PageThreads implements PageSource {
@@ -67,11 +66,12 @@ class PageThreads implements PageSource {
   }
 
   ask(request: Readonly<RequestsAnswering<string>>, deadline: AbortSignal): Promise<string>;
+  ask(request: Readonly<RequestsAnswering<number>>, deadline: AbortSignal): Promise<number>;
   ask(
     request: Readonly<RequestsAnswering<ArticleReading>>,
     deadline: AbortSignal,
   ): Promise<ArticleReading>;
-  async ask(request: Readonly<PageRequest>, deadline: AbortSignal): Promise<Answered> {
+  async ask(request: Readonly<PageRequest>, deadline: AbortSignal): Promise<PageAnswer> {
     const signal = AbortSignal.any([deadline, this.shutdown.signal]);
     const release = await this.slots.acquire(signal);
 
