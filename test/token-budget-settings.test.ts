@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { Instance } from "./instance.ts";
 import type { Json } from "./instance.ts";
@@ -11,12 +12,12 @@ describe("the owner sets each agent token's daily budget when making it and afte
   const change = (id: number, body: Json) =>
     instance.send("PATCH", `/api/tokens/${String(id)}`, body);
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start();
     await instance.setUp();
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("answers 404 for a token that does not exist, and 403 to an agent token", async () => {
     const token = await makeToken(instance, 3);

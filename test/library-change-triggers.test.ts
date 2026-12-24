@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
 
+import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
 import { BACKUP_TABLES } from "../src/core/kernel/backup-tables.ts";
@@ -27,12 +27,12 @@ describe("the library logs the key of every changed row of an exported table whi
       "select distinct table_name, row_key from library_changes order by table_name, row_key",
     );
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start();
     await instance.setUp();
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("has the generated triggers on every exported table, on pending_pages and on jobs, and no other trigger that logs a change", () => {
     const generated = libraryChangeTriggers().toSorted((left, right) =>
@@ -101,12 +101,12 @@ describe("the library logs the key of every changed row of an exported table whi
 describe("the database raises an Item's revision with each stored change to what the Item shows", () => {
   let instance: Instance;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start();
     await instance.setUp();
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("has the generated triggers on items and on every table that holds a part of an Item, and no other trigger that writes a revision", () => {
     const generated = itemRevisionTriggers().toSorted((left, right) =>

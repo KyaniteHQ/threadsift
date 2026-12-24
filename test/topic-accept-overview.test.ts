@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { TopicPageSchema } from "../src/core/contract/topic-overview-contract.ts";
 import { accept } from "./accept-fixtures.ts";
@@ -10,7 +11,7 @@ import { proposeTopics } from "./topic-accept-fixtures.ts";
 describe("the address of a merged-away Topic opens the Topic it was merged into", () => {
   let instance: Instance;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start({ secretKey: SECRET_KEY });
     await instance.setUp();
     await pasteTopics(instance, {
@@ -24,10 +25,10 @@ describe("the address of a merged-away Topic opens the Topic it was merged into"
     );
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   describe("after both merges", () => {
-    before(async () => {
+    beforeAll(async () => {
       assert.equal(
         (
           await accept(

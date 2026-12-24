@@ -125,7 +125,6 @@ export async function until<Value>(
 
   try {
     for (;;) {
-      // oxlint-disable-next-line eslint/no-await-in-loop -- Each read waits for the previous poll to end.
       const value = await Promise.race([read(), expired]);
 
       if (value === EXPIRED) assert.fail(unmet());
@@ -136,7 +135,6 @@ export async function until<Value>(
 
       if (over) assert.fail(unmet());
 
-      // oxlint-disable-next-line eslint/no-await-in-loop -- Each read waits for the previous poll to end.
       await delay(POLL_MS);
     }
   } finally {

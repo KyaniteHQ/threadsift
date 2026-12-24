@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, beforeEach, describe, it } from "node:test";
 
+import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
 import { z } from "zod";
 
 import { readOf, readTask, readWorld } from "./ai-task-read-http.ts";
@@ -13,7 +13,7 @@ import { sentIntake } from "./x-intake-fixtures.ts";
 describe("the task read answers what the bot has to do to the task's own credential and changes nothing", () => {
   let world: ReadWorld;
 
-  before(async () => {
+  beforeAll(async () => {
     world = await readWorld();
   });
 
@@ -21,7 +21,7 @@ describe("the task read answers what the bot has to do to the task's own credent
     retireTasks(world.instance);
   });
 
-  after(() => world.instance.close());
+  afterAll(() => world.instance.close());
 
   it("reads a result task with its kind, instructions, input and schema, and a second read is the same", async () => {
     const task = await taskAfterStart(world.instance, world.library.source);

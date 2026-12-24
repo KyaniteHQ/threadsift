@@ -1,5 +1,5 @@
-import type { TestContext } from "node:test";
-
+import { vi } from "vitest";
+import type { TestContext } from "vitest";
 import { z } from "zod";
 
 import type { RunJobKind } from "../src/core/kernel/job-rows.ts";
@@ -85,10 +85,10 @@ export function untilRetried<Value>(
 }
 
 export function loggedAttempts(t: TestContext, kind: string): () => ReadonlyArray<number> {
-  const logged = t.mock.method(console, "error", () => {});
+  const logged = vi.spyOn(console, "error").mockImplementation(() => {});
 
   return () =>
-    logged.mock.calls.flatMap(({ arguments: args }) => {
+    logged.mock.calls.flatMap((args) => {
       const line = AttemptLineSchema.safeParse(JSON.parse(String(args[0])));
 
       return line.success && line.data.kind === kind ? [line.data.attempt] : [];

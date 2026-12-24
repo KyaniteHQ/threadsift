@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { it } from "node:test";
 
+import { it, vi } from "vitest";
 import { z } from "zod";
 
 import { Instance, SECRET_KEY } from "./instance.ts";
@@ -18,9 +18,12 @@ import { redditAddressOf } from "./reader-thread-fixtures.ts";
 const SavedSettingsSchema = z.object({ key: z.string() });
 
 it("saving a Provider wakes the queued Digests for older Items with a candidate source and skips Items without one", async (t) => {
-  t.mock.timers.enable({ apis: ["setInterval"] });
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  t.onTestFinished(() => {
+    vi.useRealTimers();
+  });
   const instance = await Instance.start({ secretKey: SECRET_KEY });
-  t.after(() => instance.close());
+  t.onTestFinished(() => instance.close());
   await instance.setUp();
   seedGithubCooldown(instance);
   const tools = toolsOf(instance);

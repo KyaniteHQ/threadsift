@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
 
+import { afterAll, beforeAll, describe, it } from "vitest";
 import type { z } from "zod";
 
 import { BatchInvalidSchema, BatchResponseSchema } from "../src/core/contract/batch-wire.ts";
@@ -30,14 +30,14 @@ describe("a routine saves many links in one call and keeps a cursor on the Insta
     };
   };
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start({
       fetchers: new URL("./fetchers/batch.mts", import.meta.url).href,
     });
     await instance.setUp();
   });
 
-  after(async () => {
+  afterAll(async () => {
     try {
       await instance.close();
     } finally {
@@ -73,7 +73,6 @@ describe("a routine saves many links in one call and keeps a cursor on the Insta
     for (const result of first.results) {
       if ("item" in result) {
         assert.equal(result.url, `/items/${String(result.item.id)}`);
-        // oxlint-disable-next-line eslint/no-await-in-loop -- one settle after another keeps the poll light.
         await instance.settledItem(result.item.id);
       }
     }

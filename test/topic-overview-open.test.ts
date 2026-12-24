@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { catalogKey } from "../src/core/contract/catalog-key.ts";
 import { TopicPageSchema } from "../src/core/contract/topic-overview-contract.ts";
@@ -11,12 +12,12 @@ import { failureOf, storePage } from "./overview-gap-fixtures.ts";
 describe("a published Digest opens the Topic overview run when a Provider is saved", () => {
   let instance: Instance;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start({ secretKey: SECRET_KEY });
     await instance.setUp();
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("shows the overview as pending after publication", async () => {
     await saveProvider(instance);
@@ -44,12 +45,12 @@ async function deleteItem(instance: Instance, id: number): Promise<void> {
 describe("deleting an Item with no Provider saved", () => {
   let instance: Instance;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start({ secretKey: SECRET_KEY });
     await instance.setUp();
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("clears the overview and removes the stored page when the last Item leaves", async () => {
     const kept = await saveAndPublish(instance, "kept");

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { Instance, SECRET_KEY } from "./instance.ts";
 import type { Json } from "./instance.ts";
@@ -9,12 +10,12 @@ import { DIGEST } from "./x-thread-client.ts";
 describe("the Reader links the address a Reddit link post points at", () => {
   let instance: Instance;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start({ secretKey: SECRET_KEY });
     await instance.setUp();
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   const { paste: send } = readerOf(() => instance);
 

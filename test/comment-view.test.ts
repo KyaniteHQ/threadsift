@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { selectorIn } from "./highlight-selector.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
@@ -10,12 +11,12 @@ import { DIGEST } from "./x-thread-client.ts";
 describe("the Reader shows the comments that pass the script's first step until a Digest covers the thread, then the Kept ones", () => {
   let instance: Instance;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start({ secretKey: SECRET_KEY });
     await instance.setUp();
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   const { paste: send, listed, nodes, view } = readerOf(() => instance);
 

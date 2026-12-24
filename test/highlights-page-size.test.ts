@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { keepEach, pageAfter, pageOf } from "./highlights-page-fixtures.ts";
 import { Instance } from "./instance.ts";
@@ -15,7 +16,7 @@ describe("the Highlights page answers 50 entries and a cursor, and the 51st on a
   const fifty = tokens(50);
   const fiftyFirst = "token50";
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start();
     await instance.setUp();
     itemId = await paste(instance, "fifty", {
@@ -25,7 +26,7 @@ describe("the Highlights page answers 50 entries and a cursor, and the 51st on a
     await keepEach(instance, itemId, fifty);
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("answers 50 entries and a cursor, then the 51st, when the library holds 51", async () => {
     const last = await keepPassage(instance, itemId, fiftyFirst);

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { it } from "node:test";
+
+import { it, vi } from "vitest";
 
 import { xChecks } from "../src/core/kernel/schema.ts";
 import { checkRow } from "../src/features/x/core/x-check-state.ts";
@@ -95,7 +96,10 @@ it("refuses a further Check now once the day's spend reached the check limit", a
 
   await savedPost(instance, GONE);
   await limitedToOnePost(instance);
-  t.mock.timers.enable({ apis: ["Date"], now: new Date().setUTCHours(12, 0, 0, 0) });
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date().setUTCHours(12, 0, 0, 0) });
+  t.onTestFinished(() => {
+    vi.useRealTimers();
+  });
   assert.equal((await checkedNow(instance))?.state, "done");
 
   const second = await checkedNow(instance);

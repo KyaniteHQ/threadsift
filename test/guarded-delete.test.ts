@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { it } from "node:test";
 
 import { sql } from "drizzle-orm";
+import { it, vi } from "vitest";
 
 import { SOON_MS, deletePress, everyRow, isStored, signInOf } from "./guarded-delete-fixtures.ts";
 import type { Press } from "./guarded-delete-fixtures.ts";
@@ -51,14 +51,14 @@ for (const target of TARGETS) {
       ["another sign-in", id, { signIn: "another" }, otherSignIn],
     ];
     const before = await everyRow(db);
-    const started = t.mock.method(jobs, "enqueue");
-    const woken = t.mock.method(jobs, "wake");
+    const started = vi.spyOn(jobs, "enqueue");
+    const woken = vi.spyOn(jobs, "wake");
 
     await inOrder(REFUSED, async ([what, asked, press, want]) => {
       assert.deepEqual(await deletePress(instance, asked, { ...shown, ...press }), want, what);
     });
     assert.deepEqual(await everyRow(db), before);
-    assert.deepEqual([started.mock.callCount(), woken.mock.callCount()], [0, 0]);
+    assert.deepEqual([started.mock.calls.length, woken.mock.calls.length], [0, 0]);
     assert.deepEqual(await deletePress(instance, id, shown), { status: 200, outcome: "deleted" });
   });
 }

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { RestoreStatusSchema } from "../src/core/contract/restore-contract.ts";
 import type { RestoreRefusal } from "../src/core/contract/restore-contract.ts";
@@ -18,7 +19,7 @@ describe("the check refuses a zip it cannot trust before it writes a record", ()
   let entries: Entries;
   let zip: Uint8Array;
 
-  before(async () => {
+  beforeAll(async () => {
     source = await Instance.start();
     await source.setUp();
     await savedLibrary(source, { inlineText: 3, fileText: 0 });
@@ -28,7 +29,7 @@ describe("the check refuses a zip it cannot trust before it writes a record", ()
     await target.setUp();
   });
 
-  after(async () => {
+  afterAll(async () => {
     await source.close();
     await target.close();
   });

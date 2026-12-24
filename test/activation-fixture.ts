@@ -1,16 +1,17 @@
-import { mock } from "node:test";
-import type { TestContext } from "node:test";
+import { vi } from "vitest";
+import type { TestContext } from "vitest";
 
 import { OwnerKeyResponseSchema } from "../src/core/contract/access-wire.ts";
 import { useActivation } from "../web/src/use-activation.ts";
 import { useSessionView } from "../web/src/use-session-view.ts";
+import { fetchStandIn } from "./fetch-stand-in.ts";
 import { Instance, ORIGIN } from "./instance.ts";
 import { keptGlobals } from "./kept-globals.ts";
 import { until } from "./until.ts";
 
 const { createElement, useLayoutEffect } = await import("react");
 
-const ignored = mock.fn();
+const ignored = vi.fn<() => void>();
 
 export interface Seen {
   readonly session: ReturnType<typeof useSessionView>;
@@ -57,7 +58,7 @@ export const formShown = () => until(() => window.document.querySelector("form")
 export async function owner(t: TestContext) {
   const instance = await Instance.start({ fresh: true });
 
-  t.after(() => instance.close());
+  t.onTestFinished(() => instance.close());
 
   const current = await instance.setUp();
   const issued = await instance.send("POST", "/api/owner-key", { currentKey: current });
@@ -77,9 +78,9 @@ interface Answers {
 export function browserOf(t: TestContext, instance: Instance, answers: Answers) {
   const jar = { cookie: instance.ownerCookie };
 
-  t.after(keptGlobals(["addEventListener"]));
+  t.onTestFinished(keptGlobals(["addEventListener"]));
   Object.defineProperty(globalThis, "addEventListener", { configurable: true, value: ignored });
-  t.mock.method(globalThis, "fetch", async (path: string, init: RequestInit = {}) => {
+  fetchStandIn(async (path, init) => {
     const headers = new Headers(init.headers);
 
     headers.set("cookie", jar.cookie);

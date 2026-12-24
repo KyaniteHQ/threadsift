@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import type { TestContext } from "node:test";
+
+import type { TestContext } from "vitest";
 
 import type { Item } from "../src/core/contract/item-wire.ts";
 import { DatabaseContext } from "../web/src/database-context.ts";
@@ -7,6 +8,7 @@ import { useNewLibraryStore } from "../web/src/library-store.ts";
 import { ArrivalContext, NO_ARRIVAL } from "../web/src/place-arrival.ts";
 import { useProgressSender } from "../web/src/use-progress-sender.ts";
 import { useReadingPlace } from "../web/src/use-reading-place.ts";
+import { fetchStandIn } from "./fetch-stand-in.ts";
 import type { Instance } from "./instance.ts";
 import { DATABASE, drawn, giveWindow, openOn } from "./react-page.ts";
 import { storedItem, storedReading } from "./reading-fixtures.ts";
@@ -99,7 +101,7 @@ export class ReadingNetwork {
   private readonly answers = new Set<Promise<unknown>>();
 
   constructor(t: TestContext, instance: Instance) {
-    t.mock.method(globalThis, "fetch", (path: string, init: RequestInit) => {
+    fetchStandIn((path, init) => {
       const answer = instance.request(path, init);
 
       this.answers.add(answer);

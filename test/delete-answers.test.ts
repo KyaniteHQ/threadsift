@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { afterEach, describe, it } from "node:test";
+
+import { afterEach, describe, it } from "vitest";
 
 import { keepDraft, recoverDraft } from "../web/src/note-draft.ts";
 import { deletingPage } from "./deleting-page.ts";

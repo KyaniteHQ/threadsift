@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, beforeEach, describe, it } from "node:test";
 
+import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
 import { z } from "zod";
 
 import type { Instance } from "./instance.ts";
@@ -26,7 +26,7 @@ describe("the weekly Tag check checks the merges it gets back", () => {
 
   const id = (name: string): number => tagId(instance, name);
 
-  before(async () => {
+  beforeAll(async () => {
     model = await mergeModel();
     instance = await libraryWithout();
     await paste(instance, "one", { title: "One", tags: ["ml", "machine learning", "llm"] });
@@ -41,7 +41,7 @@ describe("the weekly Tag check checks the merges it gets back", () => {
     model.script.answer = () => [];
   });
 
-  after(async () => {
+  afterAll(async () => {
     await instance.close();
     await model.stop();
   });

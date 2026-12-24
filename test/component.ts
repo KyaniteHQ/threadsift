@@ -1,7 +1,7 @@
-import type { TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { runnerImport } from "vite";
+import type { TestContext } from "vitest";
 
 import { keptGlobals } from "./kept-globals.ts";
 
@@ -16,6 +16,6 @@ export async function component<Module>(name: string): Promise<Module> {
 }
 
 export function givenElement(t: TestContext): void {
-  t.after(keptGlobals(["Element"]));
+  t.onTestFinished(keptGlobals(["Element"]));
   Object.defineProperty(globalThis, "Element", { configurable: true, value: window.Element });
 }

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { Instance } from "./instance.ts";
@@ -10,7 +11,7 @@ describe("an agent adds a link through /mcp as POST /api/items adds it", () => {
   let instance: Instance;
   let agents: Agents;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start();
     await instance.setUp();
     agents = await connectBoth(
@@ -19,7 +20,7 @@ describe("an agent adds a link through /mcp as POST /api/items adds it", () => {
     );
   });
 
-  after(async () => {
+  afterAll(async () => {
     await agents.legacy.close();
     await agents.modern.close();
     await instance.close();

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { executeClaimed } from "../src/core/compose/jobs.ts";
 import { replyDroppedAfterAnswer } from "./bot-digest-drop-fixtures.ts";
@@ -14,11 +15,11 @@ describe("an answer whose guard moved between the send and the answer is accepte
       describe(`${kindCase.kind} after ${name}`, () => {
         let instance: Instance;
 
-        before(async () => {
+        beforeAll(async () => {
           instance = await botInstance();
         });
 
-        after(() => instance.close());
+        afterAll(() => instance.close());
 
         it("writes nothing, fails the task stale and requeues the job without an attempt", async () => {
           const owner = await kindCase.library(instance);

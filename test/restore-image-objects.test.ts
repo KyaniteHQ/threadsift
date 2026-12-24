@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { it } from "node:test";
+
+import { it } from "vitest";
 
 import { cleanFiles } from "../src/core/compose/file-cleanup.ts";
 import { exportedZip } from "./export-restore-fixtures.ts";

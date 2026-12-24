@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { after, before, describe, it } from "node:test";
 
+import { afterAll, beforeAll, describe, it, vi } from "vitest";
 import { z } from "zod";
 
 import { answerOf, picksFor, relatedLibrary, saveBot } from "./bot-task-fixtures.ts";
@@ -18,18 +18,18 @@ describe("the task credential is kept only as a digest and ends at a resend", ()
   let instance: Instance;
   let library: BotLibrary;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start({ secretKey: SECRET_KEY });
     await instance.setUp();
     await saveBot(instance);
     library = await relatedLibrary(instance);
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
-  it("stores a digest, holds the value in no database file, and replaces the digest at a resend so the first credential answers 401", async (t) => {
-    const logged = t.mock.method(console, "warn");
-    const posted = t.mock.method(instance.core.network, "post");
+  it("stores a digest, holds the value in no database file, and replaces the digest at a resend so the first credential answers 401", async () => {
+    const logged = vi.spyOn(console, "warn");
+    const posted = vi.spyOn(instance.core.network, "post");
     const { job, id, token } = await taskAfterStart(instance, library.source);
     const issued = taskRow(instance, id);
 
@@ -48,8 +48,8 @@ describe("the task credential is kept only as a digest and ends at a resend", ()
     );
 
     const main = await readFile(instance.databaseFile);
-    const lines = logged.mock.calls.map(({ arguments: args }) => String(args[0]));
-    const [, body = "", , headers] = posted.mock.calls[0]?.arguments ?? [];
+    const lines = logged.mock.calls.map((args) => String(args[0]));
+    const [, body = "", , headers] = posted.mock.calls[0] ?? [];
     const resent = SentSchema.parse(JSON.parse(body)).callbackToken;
 
     assert.equal(headers?.["x-automation-key"], KEY);

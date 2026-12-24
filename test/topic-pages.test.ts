@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it, vi } from "vitest";
 
 import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { TopicPageSchema } from "../src/core/contract/topic-overview-contract.ts";
@@ -66,7 +67,7 @@ describe("a Topic page lists the Items of one Topic with their Summary lines, wh
   let instance: Instance;
   const saved: Record<string, number> = {};
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start();
     await instance.setUp();
 
@@ -92,7 +93,7 @@ describe("a Topic page lists the Items of one Topic with their Summary lines, wh
     Object.assign(saved, await saveInOrder(instance, digests));
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   const page = (key: string) => instance.read("GET", topicApiPath(key), TopicPageSchema);
 
@@ -161,7 +162,7 @@ describe("a Topic page the owner scrolls down", () => {
       );
     });
 
-    const shown = t.mock.fn<(form: ReturnType<typeof useTopicPage>) => void>();
+    const shown = vi.fn<(form: ReturnType<typeof useTopicPage>) => void>();
 
     function Topic() {
       shown(useTopicPage("reading", route));

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
 
+import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
 import { HighlightsPageResponseSchema } from "../src/core/contract/highlights-page-wire.ts";
@@ -30,12 +30,12 @@ const partsOf = (instance: Instance, highlightId: number) =>
 describe("Accept of a lost-Highlight row", () => {
   let instance: Instance;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start({ secretKey: SECRET_KEY });
     await instance.setUp();
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("removes the Highlight and its search part, keeps the Proposal as accepted, and leaves the Item, its Note and its other Highlights", async () => {
     const lost = await keepLostHighlight(instance, "removal", "gone", "the first passage");

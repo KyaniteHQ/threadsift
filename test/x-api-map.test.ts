@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+
+import { describe, it } from "vitest";
 
 import { factsOf, threadOf } from "../src/features/x/core/x-api-map.ts";
 import type { XApiReads } from "../src/features/x/core/x-api-map.ts";

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { HighlightResponseSchema } from "../src/core/contract/highlight-contract.ts";
 import {
@@ -51,12 +52,12 @@ const PAGE = {
 describe("a link the owner pastes reaches the library, and the owner finds, reads and removes it", () => {
   let instance: Instance;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start();
     await instance.setUp();
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   const paste = (url: string, supplied: Supplied) =>
     instance.read("POST", "/api/items", SavedItemResponseSchema, { url, ...supplied });

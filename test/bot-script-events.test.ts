@@ -3,7 +3,8 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { ITEM_REQUEST_BYTES } from "../src/core/contract/limits.ts";
 import { until } from "./bot-script-run.ts";
@@ -108,7 +109,7 @@ describe("the script updates itself only with files that match the release check
     const script = new ScriptFolder();
     const release = mkdtempSync(join(tmpdir(), "threadsift-served-"));
 
-    t.after(() => {
+    t.onTestFinished(() => {
       script.remove();
       rmSync(release, { recursive: true });
     });
@@ -151,11 +152,11 @@ describe("the script takes a webhook event only as a file it parses itself, and 
 
   const entries = () => world.folder.tree();
 
-  before(async () => {
+  beforeAll(async () => {
     world = await ScriptWorld.start();
   });
 
-  after(() => world.close());
+  afterAll(() => world.close());
 
   it("answers bad-input for an event whose fields hold shell syntax, quotes, newlines, a path or a task id with a leading zero, and creates nothing outside the folders of tasks", async () => {
     const words = await Promise.all(

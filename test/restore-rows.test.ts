@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { after, afterEach, before, describe, it } from "node:test";
 
+import { afterAll, afterEach, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
 import { ItemListResponseSchema } from "../src/core/contract/item-route-wire.ts";
@@ -23,7 +23,7 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
   let threadId: number;
   let waitingId: number;
 
-  before(async () => {
+  beforeAll(async () => {
     source = await Instance.start();
     await source.setUp();
     library = await savedLibrary(source, { inlineText: 3, fileText: 1 });
@@ -40,7 +40,7 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
     entries = await entriesOf(await exportedZip(source));
   });
 
-  after(() => source.close());
+  afterAll(() => source.close());
 
   afterEach(() => target.close());
 

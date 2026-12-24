@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { CreatedTokenResponseSchema } from "../src/core/contract/access-wire.ts";
 import { botInstance } from "./bot-task-fixtures.ts";
@@ -14,7 +15,7 @@ describe("an X link answer with the task's credential is stored once and only fo
   let instance: Instance;
   let agentToken = "";
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await botInstance();
     ({ value: agentToken } = await instance.read(
       "POST",
@@ -24,7 +25,7 @@ describe("an X link answer with the task's credential is stored once and only fo
     ));
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("stores the thread for verification without showing it, keeps the Digest for the Item, closes the task and the job, and answers a repeat with 409 and no change", async () => {
     const task = await sentIntake(instance);

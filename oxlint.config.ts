@@ -140,7 +140,14 @@ export default defineConfig({
       files: ["test/**", "test-worker/**", "smoke/**"],
       rules: {
         "typescript/no-floating-promises": "off",
+        "vitest/expect-expect": "off",
+        "vitest/no-conditional-in-test": "off",
+        "vitest/valid-title": "off",
       },
+    },
+    {
+      files: ["test/**", "test-worker/**", "smoke/**", "tools/**"],
+      rules: { "eslint/no-await-in-loop": "off" },
     },
     {
       files: ["src/**"],

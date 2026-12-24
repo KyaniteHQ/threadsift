@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { OwnerKeyResponseSchema, SessionStateSchema } from "../src/core/contract/access-wire.ts";
 import { ErrorResponseSchema } from "../src/core/contract/error-wire.ts";
@@ -13,11 +14,11 @@ describe("the owner takes a new Instance from first run to a signed-in session w
   let database: string;
   let key: string;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start({ fresh: true });
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   const sessionState = async () =>
     (await instance.read("GET", "/api/session", SessionStateSchema)).state;

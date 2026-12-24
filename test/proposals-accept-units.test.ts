@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { accept, linkVolume, mergeLines, seedVolume } from "./accept-fixtures.ts";
 import { Instance } from "./instance.ts";
@@ -8,7 +9,7 @@ import { headsOf, seedProposal } from "./proposal-seed.ts";
 describe("Accept on a Tag with more Items than one unit holds", () => {
   let instance: Instance;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start();
     await instance.setUp();
     instance.database.exec(
@@ -22,7 +23,7 @@ describe("Accept on a Tag with more Items than one unit holds", () => {
     seedProposal(instance, "tag-merge", { fromTagId: 1, intoTagId: 3 }, { reason: "Other." });
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("moves all links over several units, keeps one link for an Item that had both, and counts the links moved", async () => {
     const answer = await accept(instance, 1);

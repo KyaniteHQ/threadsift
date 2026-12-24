@@ -1,10 +1,11 @@
-import type { TestContext } from "node:test";
+import type { TestContext } from "vitest";
 
 import { NOW_HEADER } from "../src/core/contract/access-contract.ts";
 import { setUnauthorizedListener } from "../web/src/calls.ts";
 import { hearInstanceTime } from "../web/src/instance-clock.ts";
 import { libraryDeletions } from "../web/src/library-deletions.ts";
 import type { PressedItem } from "../web/src/pressed-item.ts";
+import { fetchStandIn } from "./fetch-stand-in.ts";
 import { signInOf } from "./guarded-delete-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { keptGlobals } from "./kept-globals.ts";
@@ -30,8 +31,8 @@ async function reachedBy(
   const server = await listening((request) => instance.fetch(request));
   const send = globalThis.fetch;
 
-  t.after(() => server.stop());
-  t.mock.method(globalThis, "fetch", (path: string, init: RequestInit) => {
+  t.onTestFinished(() => server.stop());
+  fetchStandIn((path, init) => {
     const headers = new Headers(init.headers);
 
     headers.set("cookie", cookie);
@@ -45,7 +46,7 @@ function pageTimers(t: TestContext): Map<number, () => void> {
   const timers = new Map<number, () => void>();
   let next = 0;
 
-  t.after(keptGlobals(["window"]));
+  t.onTestFinished(keptGlobals(["window"]));
   Object.defineProperty(globalThis, "window", {
     configurable: true,
     value: {
@@ -67,7 +68,7 @@ function pageTimers(t: TestContext): Map<number, () => void> {
 export async function deletingPage(t: TestContext, way: Way = {}) {
   const instance = await Instance.start();
 
-  t.after(() => instance.close());
+  t.onTestFinished(() => instance.close());
   await instance.setUp();
 
   const id = await storedItem(instance.core.db, { title: TITLE });
@@ -82,7 +83,7 @@ export async function deletingPage(t: TestContext, way: Way = {}) {
   await reachedBy(t, instance, way);
   hearInstanceTime(new Headers({ [NOW_HEADER]: String(Date.now() + (way.aheadMs ?? 0)) }));
   setUnauthorizedListener(notes("signed out"));
-  t.after(() => {
+  t.onTestFinished(() => {
     setUnauthorizedListener(null);
   });
 

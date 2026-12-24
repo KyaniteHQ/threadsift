@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { after, before, describe, it } from "node:test";
 
+import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
 import { ScriptWorld } from "./bot-script-world.ts";
@@ -42,11 +42,11 @@ describe("the script checks the connection, saves, searches and lists topics, an
     (await read("/api/items", SentLinksSchema)).items.find(({ originalUrl }) => originalUrl === url)
       ?.id;
 
-  before(async () => {
+  beforeAll(async () => {
     world = await ScriptWorld.start();
   });
 
-  after(() => world.close());
+  afterAll(() => world.close());
 
   it("answers not-configured before any request when the address or the token is missing or the address is more than an origin", async () => {
     const options = { PATH: process.env["PATH"] ?? "" };
@@ -143,7 +143,7 @@ describe("the script checks the connection, saves, searches and lists topics, an
 
     const release = await world.folder.lockedElsewhere(lock);
 
-    t.after(() => {
+    t.onTestFinished(() => {
       release();
       writeFileSync(script, released);
     });

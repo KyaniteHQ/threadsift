@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+
+import { describe, it, vi } from "vitest";
 
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { listening } from "./loopback-server.ts";
@@ -15,11 +16,11 @@ describe("a read through the X API that stops short", () => {
         : new Response(null, { status: 503 }),
     );
 
-    t.after(() => server.stop());
+    t.onTestFinished(() => server.stop());
 
     const instance = await Instance.start({ secretKey: SECRET_KEY, xApiOrigin: server.url });
 
-    t.after(() => instance.close());
+    t.onTestFinished(() => instance.close());
     await instance.setUp();
     await instance.send("PUT", "/api/settings/x-api", { token: "synthetic" });
 
@@ -33,15 +34,15 @@ describe("a read through the X API that stops short", () => {
   });
 
   it("keeps the X API Bearer token out of the line it logs for a request that failed", async (t) => {
-    const logged = t.mock.method(console, "error", () => {});
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     const instance = await Instance.start({ secretKey: SECRET_KEY });
 
-    t.after(() => instance.close());
+    t.onTestFinished(() => instance.close());
     await instance.setUp();
     await instance.send("PUT", "/api/settings/x-api", { token: "synthetic-bearer" });
     await instance.send("POST", "/api/settings/x-api/verify");
 
-    const lines = logged.mock.calls.map(({ arguments: args }) => String(args));
+    const lines = logged.mock.calls.map(String);
 
     assert.ok(lines.some((line) => line.includes("x-api-request-failed")));
     assert.ok(lines.every((line) => !line.includes("synthetic-bearer")));

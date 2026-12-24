@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { TokenListResponseSchema } from "../src/core/contract/access-wire.ts";
 import { UNREADABLE_SCOPES } from "../src/core/contract/agent-token-contract.ts";
@@ -167,14 +168,14 @@ describe("an agent token calls only what its scopes allow", () => {
     });
   };
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start({ secretKey: SECRET_KEY });
     await instance.setUp();
     await saveProvider(instance);
     await paste(instance, "topic", { title: "A Topic page to read", topic: "Scopes" });
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   for (const [index, row] of TOKENS.entries()) tokenCases(row, index);
 
@@ -213,12 +214,12 @@ describe("a token whose stored scopes are unreadable", () => {
     instance.database.exec("update agent_tokens set scopes = ? where id = ?", scopes, id);
   };
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start();
     await instance.setUp();
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("lists its scopes as unreadable, and each call answers the 403 of a token that lacks the scope", async () => {
     const lacking = await createAgentToken(instance, "lacks read", ["add"]);

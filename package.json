@@ -22,7 +22,7 @@
     "lint": "oxlint --format=agent",
     "lint:fix": "oxlint --fix --fix-suggestions",
     "package:extension": "node tools/extension-package.ts",
-    "test": "node tools/test-shards.ts",
+    "test": "vitest run",
     "test:worker": "node tools/build-worker.ts && vitest run --config vitest.worker.config.ts"
   },
   "dependencies": {

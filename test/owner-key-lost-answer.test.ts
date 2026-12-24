@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-import { describe, it, mock } from "node:test";
-import type { TestContext } from "node:test";
+
+import { describe, it, vi } from "vitest";
+import type { TestContext } from "vitest";
 
 import { call } from "../web/src/calls.ts";
 import { Screen, browserOf, formShown, owner, quiet, submit } from "./activation-fixture.ts";
@@ -15,8 +16,8 @@ describe("the activation of an owner key", () => {
   it("sends nothing until the owner confirms that the key is saved", async (t) => {
     const { instance, fresh } = await owner(t);
     const answers = quiet(0);
-    const draws = mock.fn<(seen: Seen) => void>();
-    const done = mock.fn();
+    const draws = vi.fn<(seen: Seen) => void>();
+    const done = vi.fn<() => void>();
 
     browserOf(t, instance, answers);
 
@@ -25,14 +26,14 @@ describe("the activation of an owner key", () => {
       createElement(Screen, { draws, ownerKey: fresh, done, saved: false }),
     );
 
-    t.after(close);
+    t.onTestFinished(close);
     await formShown();
     page
       .querySelector("form")
       ?.dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
     await drawn();
     assert.equal(lastDrawn(draws).activation?.activation, "ready");
-    assert.equal(done.mock.callCount(), 0);
+    assert.equal(done.mock.calls.length, 0);
     assert.equal((await instance.send("POST", "/api/login", { key: fresh })).status, 403);
   });
 });
@@ -44,12 +45,12 @@ describe("an owner key whose activation answer was lost", () => {
     const { instance, current, fresh } = await owner(t);
     const answers = quiet(lost);
     const jar = browserOf(t, instance, answers);
-    const draws = mock.fn<(seen: Seen) => void>();
-    const done = mock.fn();
+    const draws = vi.fn<(seen: Seen) => void>();
+    const done = vi.fn<() => void>();
     const props = { draws, ownerKey: fresh, done };
     const { draw, close } = await openOn(page, createElement(Screen, props));
 
-    t.after(close);
+    t.onTestFinished(close);
     await drawn();
     await formShown();
     assert.equal(lastDrawn(draws).session.view.state, "signed-in");
@@ -67,7 +68,7 @@ describe("an owner key whose activation answer was lost", () => {
     assert.equal((await call("GET", "/api/tokens")).status, 401);
     await drawn();
     await drawn();
-    assert.equal(done.mock.callCount(), 1);
+    assert.equal(done.mock.calls.length, 1);
     assert.equal(lastDrawn(draws).session.view.state, "signed-in");
     assert.notEqual(jar.cookie, stale);
     assert.equal((await call("GET", "/api/tokens")).status, 200);

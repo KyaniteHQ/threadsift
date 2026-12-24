@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import type { TestContext } from "node:test";
+
+import { describe, it, vi } from "vitest";
 
 import { NOW_HEADER } from "../src/core/contract/access-contract.ts";
 import { hearInstanceTime } from "../web/src/instance-clock.ts";
@@ -38,12 +38,12 @@ describe("a Paste in the masthead of a page that is not the Library", () => {
 
   hearInstanceTime(new Headers({ [NOW_HEADER]: "1000" }));
 
-  async function pasted(t: TestContext) {
-    cardDrawn.mock.resetCalls();
+  async function pasted() {
+    cardDrawn.mockClear();
 
     const answer = Promise.withResolvers<Response>();
 
-    t.mock.method(globalThis, "fetch", () => answer.promise);
+    vi.spyOn(globalThis, "fetch").mockImplementation(() => answer.promise);
 
     const { close } = await openOn(page, tabAt("/topics", [itemOf(ITEM, 1)]));
     const { route, store } = lastDrawn(tabDrawn);
@@ -64,8 +64,8 @@ describe("a Paste in the masthead of a page that is not the Library", () => {
     };
   }
 
-  it("keeps an Item that waits for its delete and opens it", async (t) => {
-    const { route, store, close, answers } = await pasted(t);
+  it("keeps an Item that waits for its delete and opens it", async () => {
+    const { route, store, close, answers } = await pasted();
 
     assert.equal(store.deletions.hidden().get(ITEM), "waiting");
     await answers(KNOWN);
@@ -75,8 +75,8 @@ describe("a Paste in the masthead of a page that is not the Library", () => {
     await close();
   });
 
-  it("goes to the Library for a new Item, which shows its card once", async (t) => {
-    const { route, close, answers } = await pasted(t);
+  it("goes to the Library for a new Item, which shows its card once", async () => {
+    const { route, close, answers } = await pasted();
 
     await answers(NEW);
 

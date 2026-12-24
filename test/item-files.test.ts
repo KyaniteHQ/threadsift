@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
 
+import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
 import { Instance } from "./instance.ts";
@@ -119,7 +119,7 @@ describe("an Article's inline images are stored when the declared type and the b
     return png;
   };
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start();
     await instance.setUp();
 
@@ -139,7 +139,7 @@ describe("an Article's inline images are stored when the declared type and the b
     );
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("stores each image whose declared type matches its bytes, and no other", () => {
     assert.deepEqual(

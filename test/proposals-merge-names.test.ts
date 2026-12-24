@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
 
+import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
 import { AI_INPUT_BYTES } from "../src/core/contract/ai-contract.ts";
@@ -16,14 +16,14 @@ describe("a library whose names fit one request", () => {
   let instance: Instance;
   let model: MergeModel;
 
-  before(async () => {
+  beforeAll(async () => {
     model = await mergeModel();
     instance = await libraryWithout();
     await paste(instance, "one", { title: "One", tags: ["postgres", "postgresql"] });
     await saveModel(instance, model);
   });
 
-  after(async () => {
+  afterAll(async () => {
     await instance.close();
     await model.stop();
   });
@@ -41,7 +41,7 @@ describe("a library whose names do not fit one request", () => {
   let instance: Instance;
   let model: MergeModel;
 
-  before(async () => {
+  beforeAll(async () => {
     model = await mergeModel();
     instance = await libraryWithout();
     await paste(instance, "one", { title: "One" });
@@ -60,7 +60,7 @@ describe("a library whose names do not fit one request", () => {
     await saveModel(instance, model);
   });
 
-  after(async () => {
+  afterAll(async () => {
     await instance.close();
     await model.stop();
   });

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+
+import { describe, it } from "vitest";
 
 import type { ListQuery } from "../web/src/filters.ts";
 import { drawnRows, newerCopy, standingStill, withCopy } from "../web/src/list-state.ts";

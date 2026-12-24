@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { until } from "./library-fixtures.ts";
@@ -23,12 +24,12 @@ const PASTED = "1000000000000000005";
 describe("a thread waits as stored state until every post of it was judged, and is shown only then", () => {
   let instance: Instance;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start();
     await instance.setUp();
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("publishes the verified thread and its Digest, and leaves a rejected reply as a stub", async () => {
     await using cleanup = new AsyncDisposableStack();

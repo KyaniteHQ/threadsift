@@ -142,7 +142,6 @@ function wireOf(token: string): Wire {
 
 async function polledUntilEnd(wire: Wire, id: string) {
   for (;;) {
-    // oxlint-disable-next-line eslint/no-await-in-loop -- The job is polled every 20 s until X ends it or the deadline passes.
     const answer = await wire.send("poll", readJobCall(id));
     const job = jobOf("poll", answer.status, answer.text);
 
@@ -151,7 +150,6 @@ async function polledUntilEnd(wire: Wire, id: string) {
       throw new Unfinished(`the job ended ${job.status}`);
     }
     if (wire.waitedMs() > DEADLINE_MS) throw new Unfinished("the job was not complete in 45 min");
-    // oxlint-disable-next-line eslint/no-await-in-loop -- The job is polled every 20 s until X ends it or the deadline passes.
     await sleep(POLL_MS);
   }
 }

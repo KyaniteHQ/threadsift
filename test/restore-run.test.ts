@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { ItemListResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { restoreAnswerSchema } from "../src/core/contract/restore-contract.ts";
@@ -37,7 +38,7 @@ describe("a Restore of an Export that took several slices brings the library bac
   let entries: Entries;
   let topId: number;
 
-  before(async () => {
+  beforeAll(async () => {
     source = await Instance.start();
     await source.setUp();
     library = await savedLibrary(source, EXPORT_LIBRARY);
@@ -50,7 +51,7 @@ describe("a Restore of an Export that took several slices brings the library bac
     entries = await entriesOf(zip);
   });
 
-  after(() => source.close());
+  afterAll(() => source.close());
 
   describe("a Restore of the whole zip", () => {
     let target: Instance;
@@ -58,7 +59,7 @@ describe("a Restore of an Export that took several slices brings the library bac
     let done: Awaited<ReturnType<typeof restoredDone>>;
     let databaseBefore: string;
 
-    before(async () => {
+    beforeAll(async () => {
       target = await Instance.start({ secretKey: SECRET_KEY });
       await target.setUp();
       databaseBefore = await databaseNameOf(target);
@@ -73,7 +74,7 @@ describe("a Restore of an Export that took several slices brings the library bac
       });
     });
 
-    after(() => target.close());
+    afterAll(() => target.close());
 
     it("ends done with each table's rows restored, no row dropped and each stored file put back", () => {
       const manifest = manifestOf(entries);

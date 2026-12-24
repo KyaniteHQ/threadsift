@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { it } from "node:test";
 
 import { eq, sql } from "drizzle-orm";
+import { it } from "vitest";
 
 import { logEntries } from "../src/core/kernel/schema.ts";
 import type { Instance } from "./instance.ts";

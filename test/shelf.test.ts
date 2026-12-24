@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { it } from "node:test";
+
+import { it } from "vitest";
 
 import { items } from "../src/core/kernel/schema.ts";
 import { TARGETS, marked, storedReading } from "./reading-fixtures.ts";

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { executeClaimed } from "../src/core/compose/jobs.ts";
 import { readOf } from "./ai-task-read-http.ts";
@@ -12,11 +13,11 @@ import { paste } from "./library-fixtures.ts";
 describe("a Grok Bot merge task that has ended", () => {
   let instance: Instance;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await botInstance();
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("keeps no names, whether it was answered or timed out, and reads as closed", async () => {
     const itemId = await caseOf("proposals").library(instance);

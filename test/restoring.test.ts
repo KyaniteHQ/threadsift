@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { ImportStateSchema } from "../src/core/contract/import-contract.ts";
 import { Instance } from "./instance.ts";
@@ -13,12 +14,12 @@ const xLink = (id: number): string => `https://x.com/someone/status/${String(id)
 describe("a batch refused while a Restore holds the library keeps its old cursor", () => {
   let instance: Instance;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start();
     await instance.setUp();
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("answers 503 for every link, saves none and leaves the cursor where it was", async () => {
     const link = xLink(3_500_000_001);
@@ -49,13 +50,13 @@ describe("an Item is refused through every door while a Restore holds the librar
   let instance: Instance;
   let agentToken: string;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start();
     await instance.setUp();
     agentToken = (await createAgentToken(instance, "agent")).value;
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("answers 503 restoring and stores nothing through each door", async () => {
     const known = xLink(3_600_000_010);
@@ -106,7 +107,6 @@ describe("an Item is refused through every door while a Restore holds the librar
     ];
 
     for (const { door, send } of doors) {
-      // oxlint-disable-next-line eslint/no-await-in-loop -- Each door answers on its own, in the order listed.
       const answer = await send();
 
       assert.deepEqual(refusal(answer), PASTE_HELD, door);

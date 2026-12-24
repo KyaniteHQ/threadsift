@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+
+import { describe, it } from "vitest";
 
 import type { Judged } from "../src/core/contract/x-verdict.ts";
 import type { XReply, XThreadValue } from "../src/core/contract/x-wire.ts";
@@ -45,7 +46,6 @@ describe("a post that X cannot answer for yet", () => {
     for (const status of [429, 503]) {
       const answer = () =>
         Promise.resolve(networkResponseOf(wireResponseOf(new Response(null, { status }))));
-      // oxlint-disable-next-line eslint/no-await-in-loop -- one status at a time keeps a failure readable.
       const slice = await askedSlice(
         { get: answer, post: answer },
         thread([]),

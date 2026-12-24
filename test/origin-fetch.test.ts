@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
 
 import { Hono } from "hono";
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { originFetch } from "../src/core/kernel/origin-fetch.ts";
 import { listening } from "./loopback-server.ts";
@@ -10,14 +10,14 @@ import type { Listening } from "./loopback-server.ts";
 describe("the origin fetch follows no redirect", () => {
   let server: Listening;
 
-  before(async () => {
+  beforeAll(async () => {
     const app = new Hono();
 
     app.get("/moved", (context) => context.redirect("/elsewhere", 302));
     server = await listening(app.fetch);
   });
 
-  after(async () => {
+  afterAll(async () => {
     await server.stop();
   });
 

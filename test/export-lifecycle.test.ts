@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, afterEach, before, describe, it } from "node:test";
+
+import { afterAll, afterEach, beforeAll, describe, it } from "vitest";
 
 import { ExportStatusSchema, StartedExportSchema } from "../src/core/contract/export-contract.ts";
 import {
@@ -45,7 +46,7 @@ describe("one Export exists at a time and a stopped slice is retried, then given
     return { id: started.id, status: await failed() };
   };
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start();
     await instance.setUp();
     library = await savedLibrary(instance, { inlineText: 1, linkOnly: 39, fileText: 1 });
@@ -56,7 +57,7 @@ describe("one Export exists at a time and a stopped slice is retried, then given
     await instance.core.files.put(key(), text);
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("answers 503 restoring to a start while a Restore holds the library and does not replace the ready Export", async () => {
     const ready = await readyExport(instance);

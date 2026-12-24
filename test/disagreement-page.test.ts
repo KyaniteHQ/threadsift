@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { disagreementRows, pasteItems, proposeDisagreement } from "./disagreement-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
@@ -8,7 +9,7 @@ import { saveProvider } from "./library-fixtures.ts";
 describe("deleting an Item that a disagreement row names", () => {
   let instance: Instance;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start({ secretKey: SECRET_KEY });
     await instance.setUp();
     await pasteItems(
@@ -20,7 +21,7 @@ describe("deleting an Item that a disagreement row names", () => {
     await saveProvider(instance);
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("removes the rows that name either Item and leaves the other rows", async () => {
     assert.equal((await instance.send("DELETE", "/api/items/1")).status, 204);

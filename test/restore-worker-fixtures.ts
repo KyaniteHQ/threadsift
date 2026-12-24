@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { mkdtempDisposableSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { TestContext } from "node:test";
 
 import { sql } from "drizzle-orm";
+import type { TestContext } from "vitest";
 import { getPlatformProxy } from "wrangler";
 import { z } from "zod";
 
@@ -36,7 +36,7 @@ async function schema(db: Database) {
 
 export async function workerRestore(t: TestContext) {
   const cleanup = new AsyncDisposableStack();
-  t.after(() => cleanup.disposeAsync());
+  t.onTestFinished(() => cleanup.disposeAsync());
   const folder = cleanup.use(mkdtempDisposableSync(join(tmpdir(), "threadsift-restore-")));
   const configPath = join(folder.path, "wrangler.json");
   writeFileSync(

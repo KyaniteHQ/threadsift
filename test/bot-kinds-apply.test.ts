@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { executeClaimed } from "../src/core/compose/jobs.ts";
 import { KIND_CASES } from "./bot-kinds-cases.ts";
@@ -12,11 +13,11 @@ describe("an answered bot task of each kind applies once, and a run of the finis
     describe(kindCase.kind, () => {
       let instance: Instance;
 
-      before(async () => {
+      beforeAll(async () => {
         instance = await botInstance();
       });
 
-      after(() => instance.close());
+      afterAll(() => instance.close());
 
       it("writes the answer, completes the task and closes the job, and a second run of that job writes nothing", async () => {
         const owner = await kindCase.library(instance);

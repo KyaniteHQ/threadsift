@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { ItemDetailResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { NoteConflictSchema, NoteResponseSchema } from "../src/core/contract/note-contract.ts";
@@ -19,13 +20,13 @@ describe("a Note is saved against the revision the owner loaded, and a save of a
     return paste(instance, `note-${String(pasted)}`, { title: "With a note", noDigest: true });
   };
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start();
     await instance.setUp();
     itemId = await freshItem();
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   const put = (id: number, body: string, revision: number) =>
     instance.send("PUT", `/api/items/${String(id)}/note`, { body, revision });
@@ -122,12 +123,12 @@ describe("a Note is saved against the revision the owner loaded, and a save of a
 describe("a Highlight and a Reading progress are saved against the revision of the text the Reader loaded", () => {
   let instance: Instance;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start();
     await instance.setUp();
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("accepts both from a Reader that loaded the text before the same page was pasted again", async () => {
     const passage = "The passage the Reader keeps in view.";

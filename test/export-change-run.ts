@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-import type { TestContext } from "node:test";
 
+import { vi } from "vitest";
+import type { TestContext } from "vitest";
 import { z } from "zod";
 
 import { ExportStatusSchema, StartedExportSchema } from "../src/core/contract/export-contract.ts";
@@ -36,20 +37,24 @@ export async function exportChanging(
   const put = files.put.bind(files);
   let changes = 0;
   let tails = 0;
-  const mocked = t.mock.method(files, "put", async (key: string, bytes: Uint8Array) => {
-    const piece = key.startsWith(EXPORT_ROOT);
-    const due =
-      moment === "every" ? PART.test(key) : changes === 0 && (moment === "first" || TAIL.test(key));
+  const mocked = vi
+    .spyOn(files, "put")
+    .mockImplementation(async (key: string, bytes: Uint8Array) => {
+      const piece = key.startsWith(EXPORT_ROOT);
+      const due =
+        moment === "every"
+          ? PART.test(key)
+          : changes === 0 && (moment === "first" || TAIL.test(key));
 
-    tails += piece && TAIL.test(key) ? 1 : 0;
+      tails += piece && TAIL.test(key) ? 1 : 0;
 
-    if (piece && due) {
-      changes += 1;
-      await change();
-    }
+      if (piece && due) {
+        changes += 1;
+        await change();
+      }
 
-    await put(key, bytes);
-  });
+      await put(key, bytes);
+    });
 
   try {
     const { id } = await instance.read("POST", "/api/export", StartedExportSchema);
@@ -62,7 +67,7 @@ export async function exportChanging(
 
     return { id, status, changes, tails };
   } finally {
-    mocked.mock.restore();
+    mocked.mockRestore();
   }
 }
 

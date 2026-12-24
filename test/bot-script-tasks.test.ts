@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import { after, before, beforeEach, describe, it } from "node:test";
+
+import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
 
 import { TaskReadSchema } from "../src/features/bot/core/ai-task-read.ts";
 import { ScriptWorld } from "./bot-script-world.ts";
@@ -16,7 +17,7 @@ describe("the script opens, answers and reports a task and prints one word for e
   const run = async (args: ReadonlyArray<string>, env = world.env()) =>
     (await world.folder.run(args, env)).word;
 
-  before(async () => {
+  beforeAll(async () => {
     world = await ScriptWorld.start();
   });
 
@@ -24,7 +25,7 @@ describe("the script opens, answers and reports a task and prints one word for e
     world.reset();
   });
 
-  after(() => world.close());
+  afterAll(() => world.close());
 
   it("opens a task from its event into task.json and answers unauthorized or forbidden for a credential that is not the task's", async () => {
     const task = await world.result();

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { placePostText } from "../src/features/thread/core/post-text-files.ts";
 import { itemTextAt } from "./file-store-fixtures.ts";
@@ -15,13 +16,13 @@ describe("a post text over 1,000,000 UTF-8 bytes is stored as a file, and a shor
   const placed = (text?: string | null) =>
     placePostText(instance.core, { itemId, attemptKey: attemptKey() }, text);
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start();
     await instance.setUp();
     itemId = await paste(instance, "long-text", { title: "A long text", noDigest: true });
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("gives the Reader the whole text from the file the Item names", async () => {
     const text = `${"The long post text. ".repeat(60_000)}The end.`;

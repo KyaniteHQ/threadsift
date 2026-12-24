@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { after, before, mock } from "node:test";
 import { setImmediate as nextTurn } from "node:timers/promises";
 
 import { parseHTML } from "linkedom";
 import type { ReactNode } from "react";
+import { afterAll, beforeAll, vi } from "vitest";
 
 import type { LibraryDatabase } from "../web/src/database-context.ts";
 import { keptGlobals } from "./kept-globals.ts";
@@ -16,7 +16,7 @@ export const DATABASE = {
   signIn: null,
   spentResetCodeIn: null,
   mount: 1,
-  recheck: mock.fn(),
+  recheck: vi.fn<() => void>(),
   adopt: () => Promise.resolve(false),
 } as const satisfies LibraryDatabase;
 
@@ -29,11 +29,11 @@ export async function drawn(): Promise<void> {
 }
 
 type Draws<Value> = Readonly<{
-  mock: Readonly<{ calls: ReadonlyArray<Readonly<{ arguments: ReadonlyArray<Value> }>> }>;
+  mock: Readonly<{ calls: ReadonlyArray<ReadonlyArray<Value>> }>;
 }>;
 
 export function lastDrawn<Value>(draws: Draws<Value>): NonNullable<Value> {
-  const last = draws.mock.calls.at(-1)?.arguments[0];
+  const last = draws.mock.calls.at(-1)?.[0];
 
   if (last === undefined || last === null) throw new Error("nothing was drawn");
 
@@ -74,16 +74,13 @@ export function reactPage() {
   assert.ok(page);
   withFreshStorage();
 
-  before(() => {
+  beforeAll(() => {
     for (const [name, value] of Object.entries({ window: { __proto__: window }, document })) {
       Object.defineProperty(globalThis, name, { configurable: true, value });
     }
   });
 
-  after(() => {
-    mock.restoreAll();
-    restore();
-  });
+  afterAll(restore);
 
   return page;
 }

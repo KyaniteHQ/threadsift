@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
 
+import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
 import { Instance, SECRET_KEY } from "./instance.ts";
@@ -16,12 +16,12 @@ function openPicks(instance: Instance, itemId: number): number {
 describe("the pick job opens only when a Provider is saved, once for each Item, and not for an older Digest", () => {
   let instance: Instance;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start({ secretKey: SECRET_KEY });
     await instance.setUp();
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("opens one job after a caller-sent Digest once a Provider is saved, behind the Item's Digest job", async () => {
     const older = await paste(instance, "older", { title: "Before the Provider" });
@@ -50,7 +50,7 @@ describe("a failed pick leaves the earlier set and the Item untouched and record
   let id: number;
   let other: number;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start({ secretKey: SECRET_KEY });
     await instance.setUp();
     id = await paste(instance, "source", { title: "Quasar lattice decoder", tags: ["quasar"] });
@@ -60,7 +60,7 @@ describe("a failed pick leaves the earlier set and the Item untouched and record
     id = await paste(instance, "source", { title: "Quasar lattice decoder", tags: ["quasar"] });
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("fails the AI task, keeps the set, leaves the Item ready and writes no related entry", async () => {
     const task = await firstPickTask(instance, id);

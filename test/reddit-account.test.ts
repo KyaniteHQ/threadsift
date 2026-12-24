@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { CreatedTokenResponseSchema } from "../src/core/contract/access-wire.ts";
 import { SEALED_AS } from "../src/core/kernel/sealed-secret.ts";
@@ -20,7 +21,7 @@ describe("the Reddit account settings are reached only by the signed-in owner", 
   let instance: Instance;
   let token = "";
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await accountInstance();
     ({ value: token } = await instance.read("POST", "/api/tokens", CreatedTokenResponseSchema, {
       name: "reddit-account-access",
@@ -28,7 +29,7 @@ describe("the Reddit account settings are reached only by the signed-in owner", 
     }));
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   const calls = [
     ["GET", PATH],
@@ -61,11 +62,11 @@ const CONNECTED = { state: "connected", readPath: "account", secretReady: true }
 describe("the owner connects and disconnects a Reddit account", () => {
   let instance: Instance;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await accountInstance();
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("reads none before anything is saved, and verify says not-configured", async () => {
     assert.deepEqual(await view(instance), { state: "none", readPath: "archive" });
@@ -123,11 +124,11 @@ const withToken =
 describe("an agent token reaches the Reddit account only through the reddit scope", () => {
   let instance: Instance;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await accountInstance();
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("lets a token with read and reddit read, write and remove, and the owner session do the same", async () => {
     const { value } = await createAgentToken(instance, "extension", ["read", "reddit"]);

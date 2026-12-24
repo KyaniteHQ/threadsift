@@ -73,11 +73,9 @@ async function waitedForStart(
       );
     }
     const remaining = Math.max(1, deadline - Date.now());
-    // oxlint-disable-next-line eslint/no-await-in-loop -- The start is polled once a second until the app answers.
     const answering = listening() && (await answersSession({ origin, deadlineMs: remaining }));
 
     if (answering && ended() === null) return;
-    // oxlint-disable-next-line eslint/no-await-in-loop -- The start is polled once a second until the app answers.
     await sleep(POLL_MS);
   }
   throw new Error(`the app did not answer within ${START_MS / 1000} s`);

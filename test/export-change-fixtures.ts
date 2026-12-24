@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import type { TestContext } from "node:test";
+
+import type { TestContext } from "vitest";
 
 import { NoteResponseSchema } from "../src/core/contract/note-contract.ts";
 import { assertRestoredAlike, exportChanging, readyEntries } from "./export-change-run.ts";

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, beforeEach, describe, it } from "node:test";
+
+import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
 
 import { readWorld } from "./ai-task-read-http.ts";
 import type { ReadWorld } from "./ai-task-read-http.ts";
@@ -17,7 +18,7 @@ describe("the result route answers each status of its contract and writes nothin
   const valid = () => answerOf(picksFor(candidate));
   const fresh = () => taskAfterStart(instance, library.source);
 
-  before(async () => {
+  beforeAll(async () => {
     ({ instance, library, agentToken } = await readWorld());
     [candidate] = library.candidates;
   });
@@ -26,7 +27,7 @@ describe("the result route answers each status of its contract and writes nothin
     retireTasks(instance);
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("stores an accepted answer on the task, leaves it running and makes the owning job due", async () => {
     const task = await fresh();

@@ -1,4 +1,4 @@
-import { mock } from "node:test";
+import { vi } from "vitest";
 
 import type { NoteView } from "../src/core/contract/note-contract.ts";
 import { DatabaseContext } from "../web/src/database-context.ts";
@@ -10,7 +10,7 @@ const { createElement, useLayoutEffect, useRef } = await import("react");
 
 const READ = { body: "A", revision: 1 } as const satisfies NoteView;
 
-const ignored = mock.fn();
+const ignored = vi.fn<() => void>();
 
 type Draw = (note: Readonly<ReturnType<typeof useNote>>) => void;
 
@@ -54,7 +54,7 @@ const openEditor = (page: Readonly<Element>, beforeEffects: Draw = ignored, plac
   openOn(page, editorAt(place, beforeEffects));
 
 export async function openNote(page: Readonly<Element>, place: Place = PLACE) {
-  const draws = mock.fn<Draw>();
+  const draws = vi.fn<Draw>();
   const { draw, close } = await openEditor(page, draws, place);
 
   return {

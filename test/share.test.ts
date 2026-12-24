@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { Instance, ORIGIN } from "./instance.ts";
 import { createAgentToken } from "./mcp-client.ts";
@@ -17,14 +18,14 @@ describe("a share from the installed app saves the link only for a signed-in own
   let ownerCookie: string;
   let tokenValue: string;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start();
     await instance.setUp();
     ownerCookie = instance.ownerCookie;
     tokenValue = (await createAgentToken(instance, "shares", ["read", "add"])).value;
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   const share = async (
     fields: Readonly<Record<string, string>>,

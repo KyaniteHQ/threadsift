@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { Instance } from "./instance.ts";
@@ -17,13 +18,13 @@ describe("/mcp admits only a valid agent token sent in the Authorization header,
 
   const cookie = () => ({ cookie: instance.ownerCookie });
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start({ fresh: true });
     ownerKey = await instance.setUp();
     token = await createAgentToken(instance, "mcp access");
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("answers 401 to an unknown token or the owner key, even with the owner's cookie", async () => {
     const unknown = { authorization: "Bearer tsa_unknownunknownunknownunknownunknown" };
@@ -91,7 +92,7 @@ describe("an agent token calls an /mcp tool only with the scope the tool needs",
   const answered = async (answers: ReturnType<typeof call>) =>
     (await Promise.all(answers)).map(({ isError }) => isError === true);
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start();
     await instance.setUp();
     itemId = (
@@ -101,7 +102,7 @@ describe("an agent token calls an /mcp tool only with the scope the tool needs",
     ).item.id;
   });
 
-  after(async () => {
+  afterAll(async () => {
     await Promise.all(connected.flatMap(({ legacy, modern }) => [legacy.close(), modern.close()]));
     await instance.close();
   });

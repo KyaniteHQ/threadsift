@@ -58,12 +58,10 @@ async function settledItem(app: Readonly<App>, id: number): Promise<Item> {
   const deadline = Date.now() + SETTLE_MS;
 
   while (Date.now() < deadline) {
-    // oxlint-disable-next-line eslint/no-await-in-loop -- The Item is polled every 2 s until its fetch settles.
     const read = await app.call("GET", `/api/items/${String(id)}/status`);
     const { item } = bodyOf(ItemResponseSchema, read, "the Item status");
 
     if (item.status !== "processing" || item.wait !== null) return item;
-    // oxlint-disable-next-line eslint/no-await-in-loop -- The Item is polled every 2 s until its fetch settles.
     await sleep(POLL_MS);
   }
   throw new Unread(`the Item did not settle within ${SETTLE_MS / 1000} s`);

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
 
+import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
 import { ItemReadResponseSchema } from "../src/core/contract/item-route-wire.ts";
@@ -19,12 +19,12 @@ const CHILD = "1000000000000000012";
 describe("an X thread is stored like a Reddit thread, read in the Reader and rebuilt by a newer Paste", () => {
   let instance: Instance;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start({ secretKey: SECRET_KEY });
     await instance.setUp();
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   const nodeIds = async (id: number) =>
     (await instance.detail(id)).comments.nodes.map((node) => node.id);

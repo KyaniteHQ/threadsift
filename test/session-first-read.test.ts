@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { describe, it, mock } from "node:test";
+
+import { describe, it, vi } from "vitest";
 
 import { useSessionView } from "../web/src/use-session-view.ts";
 import { keptGlobals } from "./kept-globals.ts";
@@ -11,7 +12,7 @@ const { createElement, useLayoutEffect } = await import("react");
 
 type Session = ReturnType<typeof useSessionView>;
 
-const ignored = mock.fn();
+const ignored = vi.fn<() => void>();
 
 function Screen({ draws }: Readonly<{ draws: (session: Session) => void }>) {
   const session = useSessionView(ignored, ignored);
@@ -33,12 +34,12 @@ describe("the first session read of a page load", () => {
   const page = reactPage();
 
   it("shows the sign-in page while another tab holds the storage lock", async (t) => {
-    const draws = mock.fn<(session: Session) => void>();
+    const draws = vi.fn<(session: Session) => void>();
     const held = Promise.withResolvers<void>();
     const holder = navigator.locks.request("threadsift.database", {}, () => held.promise);
 
-    t.mock.method(globalThis, "fetch", () => Promise.resolve(signedOut()));
-    t.after(keptGlobals(["addEventListener"]));
+    vi.spyOn(globalThis, "fetch").mockImplementation(() => Promise.resolve(signedOut()));
+    t.onTestFinished(keptGlobals(["addEventListener"]));
     Object.defineProperty(globalThis, "addEventListener", { configurable: true, value: ignored });
 
     const { close } = await openOn(page, createElement(Screen, { draws }));
@@ -61,13 +62,15 @@ describe("the first session read of a page load", () => {
 
   for (const { name, first } of firstAnswers) {
     it(`gives way to a Library another tab entered since the page started: an answer ${name}`, async (t) => {
-      const draws = mock.fn<(session: Session) => void>();
+      const draws = vi.fn<(session: Session) => void>();
       const answers = [first];
-      const asked = t.mock.method(globalThis, "fetch", () =>
-        Promise.resolve(answers.shift()?.() ?? signedIn("after-the-restore")),
-      );
+      const asked = vi
+        .spyOn(globalThis, "fetch")
+        .mockImplementation(() =>
+          Promise.resolve(answers.shift()?.() ?? signedIn("after-the-restore")),
+        );
 
-      t.after(keptGlobals(["addEventListener"]));
+      t.onTestFinished(keptGlobals(["addEventListener"]));
       Object.defineProperty(globalThis, "addEventListener", { configurable: true, value: ignored });
       noteLibraryAsAnotherTab("after-the-restore");
       await pause(5);
@@ -80,7 +83,7 @@ describe("the first session read of a page load", () => {
       const { view } = lastDrawn(draws);
 
       assert.equal(view.state === "signed-in" && view.database, "after-the-restore");
-      assert.equal(asked.mock.callCount(), 2);
+      assert.equal(asked.mock.calls.length, 2);
       await close();
     });
   }

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { VaultResultSchema, VaultViewSchema } from "../src/core/contract/vault-contract.ts";
 import { Instance } from "./instance.ts";
@@ -53,7 +54,7 @@ describe("the Folder Vault mirror writes the library under Threadsift in a mount
     return seen.conflicts;
   };
 
-  before(async () => {
+  beforeAll(async () => {
     scratch = mkdtempDisposableSync(`${tmpdir()}/threadsift-vault-`);
     vault = scratch.path;
     outside = mkdtempDisposableSync(`${tmpdir()}/threadsift-vault-outside-`);
@@ -64,7 +65,7 @@ describe("the Folder Vault mirror writes the library under Threadsift in a mount
     mirrored = await paste(instance, "mirrored", { title: "Mirrored", postText });
   });
 
-  after(async () => {
+  afterAll(async () => {
     await instance.close();
     scratch.remove();
     outside.remove();

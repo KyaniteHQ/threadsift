@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { LookValuesSchema } from "../src/core/contract/look-contract.ts";
 import { exportedZip } from "./export-restore-fixtures.ts";
@@ -16,12 +17,12 @@ describe("the shared Look settings an Instance keeps", () => {
   const saved = (body: Json) => instance.send("PATCH", LOOK, body);
   const shown = () => instance.read("GET", LOOK, LookValuesSchema);
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start();
     await instance.setUp();
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("refuses a Style and a setting that this release does not have, keeps nothing of the refused choice, and takes a Theme alone", async () => {
     const refused = await Promise.all([

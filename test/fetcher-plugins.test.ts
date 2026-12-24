@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import {
   ItemReadResponseSchema,
@@ -20,12 +21,12 @@ const PLUGIN_LIST = ["first.mts", "flaky.mts"].map((name) => fetcherFile(name)).
 describe("a self-hoster's fetcher plug-in reads the links it claims, and only those", () => {
   let instance: Instance;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start({ fetchers: PLUGIN_LIST });
     await instance.setUp();
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   const paste = (url: string, supplied: Supplied = {}) =>
     instance.read("POST", "/api/items", SavedItemResponseSchema, { url, ...supplied });

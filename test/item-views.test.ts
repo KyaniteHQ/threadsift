@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { it } from "node:test";
 
 import { eq, inArray } from "drizzle-orm";
+import { it } from "vitest";
 
 import { ITEM_SORTS, ITEM_VIEWS } from "../src/core/contract/item-contract.ts";
 import type { ItemSort } from "../src/core/contract/item-contract.ts";

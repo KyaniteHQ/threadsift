@@ -157,7 +157,6 @@ async function runPlan(run: Run): Promise<RunState> {
       stop ??= { kind: "cap", label: request.label };
       continue;
     }
-    // oxlint-disable-next-line eslint/no-await-in-loop -- Requests go one at a time, so each balance read follows the requests before it and each cap check counts every earlier answer.
     const done = await sentBy(run, index, request);
 
     sent.push(done);

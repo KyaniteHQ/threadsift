@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+
+import { describe, it } from "vitest";
 
 import { queryOf } from "../web/src/filters.ts";
 import type { Filters } from "../web/src/filters.ts";
