@@ -1,10 +1,6 @@
-import { use, useEffect, useState } from "react";
-
-import { NOTHING } from "../../src/core/contract/nothing.ts";
 import type { Counts, RestoreStatus } from "../../src/core/contract/restore-contract.ts";
 import { Alert } from "./Alert.tsx";
 import { BackupFailure, BackupState } from "./BackupState.tsx";
-import { FieldVoiceContext } from "./field-voice-context.ts";
 import {
   RESTORE_TEXT,
   doneLabel,
@@ -37,7 +33,7 @@ function statusLine(view: RestoreStatus, progress: Progress | null, known: boole
 
   switch (view.state) {
     case "running":
-      return view.fileWait === null ? RESTORE_TEXT.running : RESTORE_TEXT.waitingStatus;
+      return RESTORE_TEXT.running;
     case "cancelling":
       return RESTORE_TEXT.cancellingStatus;
     case "done":
@@ -45,9 +41,9 @@ function statusLine(view: RestoreStatus, progress: Progress | null, known: boole
     case "cancelled":
       return view.libraryEmpty ? RESTORE_TEXT.cancelled : RESTORE_TEXT.cancelledKept;
     case "uploading":
-      if (view.legacyUpload === true) return refusalLabel("legacy-upload");
-
       return known ? null : RESTORE_TEXT.unknownFile;
+    case "older-version":
+      return refusalLabel("older-version");
     case "none":
     case "paused":
     case "cancel-failed":
@@ -56,21 +52,6 @@ function statusLine(view: RestoreStatus, progress: Progress | null, known: boole
     default:
       return view satisfies never;
   }
-}
-
-function FileWait({ text, entered }: Readonly<{ text: string; entered: boolean }>) {
-  const voice = use(FieldVoiceContext);
-  const announce = voice?.announce;
-  const retract = voice?.retract;
-  const [first] = useState(text);
-
-  useEffect(() => {
-    if (!entered) return NOTHING;
-    announce?.(first);
-    return () => retract?.(first);
-  }, [announce, retract, first, entered]);
-
-  return <p className={SETTING_NOTE}>{text}</p>;
 }
 
 function DoneDetail({ view }: Readonly<{ view: Extract<RestoreStatus, { state: "done" }> }>) {
@@ -97,22 +78,13 @@ function Detail({
   progress,
   known,
 }: Readonly<{ view: RestoreStatus; progress: Progress | null; known: boolean }>) {
-  const waitId = view.state === "running" && view.fileWait !== null ? view.id : null;
-  const [initialWait, setInitialWait] = useState(waitId);
-  if (initialWait !== null && initialWait !== waitId) setInitialWait(null);
   if (progress !== null) return null;
 
   switch (view.state) {
     case "uploading":
-      if (view.legacyUpload === true || !known) return null;
+      if (!known) return null;
       return <p className={SETTING_NOTE}>{interruptedLabel(view.received.length, view.parts)}</p>;
     case "running":
-      if (view.fileWait !== null) {
-        return (
-          <FileWait entered={initialWait !== view.id} key={view.id} text={runningLabel(view)} />
-        );
-      }
-
       return (
         <p className={SETTING_NOTE}>
           {runningLabel(view)}
@@ -127,6 +99,7 @@ function Detail({
     case "cancel-failed":
     case "failed":
     case "cancelled":
+    case "older-version":
       return null;
     default:
       return view satisfies never;
@@ -146,7 +119,8 @@ function Actions({ view, acting, cancel, resume }: Ending) {
     view.state === "running" ||
     view.state === "paused" ||
     view.state === "cancel-failed" ||
-    view.state === "failed";
+    view.state === "failed" ||
+    view.state === "older-version";
 
   if (!canCancel) return null;
 
@@ -215,11 +189,12 @@ function offersPicker(view: RestoreStatus, known: boolean): boolean {
     case "paused":
     case "cancelling":
     case "cancel-failed":
+    case "older-version":
       return false;
     case "failed":
       return !view.holdsLibrary;
     case "uploading":
-      return view.legacyUpload !== true && known;
+      return known;
     case "none":
     case "done":
     case "cancelled":

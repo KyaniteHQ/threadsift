@@ -100,7 +100,7 @@ export async function checkUnit(
       );
     }
 
-    return steppedUnit(db, run, entering("tables", run.generationFiles), noted);
+    return steppedUnit(db, run, entering("tables"), noted);
   } catch (error) {
     const refusal = restoreRefusalOf(error);
 

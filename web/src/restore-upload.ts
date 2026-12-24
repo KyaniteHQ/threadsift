@@ -50,10 +50,6 @@ function resumed(
     return { kind: "stop", outcome: failure(refusalLabel("restore-open")) };
   }
 
-  if (view.legacyUpload === true) {
-    return { kind: "stop", outcome: null };
-  }
-
   const match = matchFingerprint(database, id, file);
 
   if (match === "unknown") return { kind: "stop", outcome: null };
@@ -129,14 +125,6 @@ async function sendMissing(
   return { kind: "sent" };
 }
 
-function legacyNotice(current: StatusRead) {
-  return (
-    current.kind === "read" &&
-    current.view.state === "uploading" &&
-    current.view.legacyUpload === true
-  );
-}
-
 async function startedFrom(
   { id }: Target,
   { refresh, reconcile }: UploadSteps,
@@ -151,7 +139,6 @@ async function startedFrom(
     return null;
   }
 
-  if (legacyNotice(next)) return null;
   return failure(refusalLabel(started.code));
 }
 
@@ -177,7 +164,7 @@ export async function uploadZip(
   const sent = await sendMissing(file, target, steps.progress);
 
   if (sent.kind !== "sent") {
-    if (legacyNotice(await steps.refresh())) return null;
+    await steps.refresh();
 
     return failure(sent.kind === "refused" ? refusalLabel(sent.code) : RESTORE_TEXT.uploadFailed);
   }

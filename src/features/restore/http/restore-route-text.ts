@@ -4,11 +4,9 @@ import {
   COPY_RESTORE_PHASES,
   RESTORE_ANCHOR_BYTES,
   RESTORE_REFUSALS,
-  RESTORE_SETTLE_MS,
   RUN_COUNTS,
 } from "../../../core/contract/restore-contract.ts";
 import type { RunningPhase } from "../../../core/contract/restore-contract.ts";
-import { MINUTE_MS } from "../../../core/contract/time-units.ts";
 import { codeList } from "../../../http/openapi.ts";
 
 const PHASE_WORK = {
@@ -16,7 +14,7 @@ const PHASE_WORK = {
     "reads the whole zip first (a refusal shows in `GET /api/restore` as `failed` with a `failure` code, deletes the parts and writes nothing to the library)",
   tables:
     "restores the records in foreign key order, one bounded unit after another, and keeps the ids of the zip",
-  files: `puts the stored files back, after waiting up to ${String(RESTORE_SETTLE_MS / MINUTE_MS)} minutes from the last update of an older Restore that may have written files and, for a legacy Restore only, deleting any file left under \`items/\``,
+  files: "puts the stored files back",
   search: "rebuilds the search index",
   highlights: "anchors each Highlight again in the restored text",
   finish:
@@ -58,9 +56,9 @@ export const LIBRARY_NOT_EMPTY =
 export const OPEN =
   "Another restore is waiting for its upload or holds the library: it is running, paused or cancelling, its cancel stopped, or it failed after it wrote records.";
 
-export const LEGACY_UPLOAD = {
-  error: "This upload started before the update. Cancel it and upload the zip again.",
-  code: "legacy-upload" as const,
+export const OLDER_VERSION = {
+  error: "An older version of Threadsift started this restore. Cancel it and upload the zip again.",
+  code: "older-version" as const,
 };
 
 export const PAST_UPLOAD = {
@@ -83,7 +81,7 @@ export const SUPERSEDED = {
   code: "superseded" as const,
 };
 
-export const STATUS_DESCRIPTION = `The newest restore, or \`{ "state": "none" }\`. \`libraryEmpty\` is true when the library holds no Item, Topic, Tag, Log entry, Proposal, Pin or Import cursor and no bookmark window of the Threadsift bot; a restore can start only then, and only while no other restore is open, which means it waits for its upload or holds the library. \`database\` is the library the Instance holds now, as in GET /api/session; it changes when a restore inserts its first records and again when it finishes (a cancel keeps it), so the browser that runs the restore sends it in \`threadsift-database\` from then on. \`uploading\` lists the \`received\` parts, so a client that reloaded sends the missing ones. When \`legacyUpload\` is true, cancel the upload and choose the zip again instead. \`running\` carries the \`phase\` (${PHASE_NAMES}) and the counts ${COUNTS}. While files wait for an older restore, \`fileWait\` gives the deadline \`until\` in Unix milliseconds and \`minutesLeft\` rounded up. Otherwise \`fileWait\` is null. \`cancelling\` has no counts. \`done\` carries the same counts and \`unfinished\` (${UNFINISHED_MEANING}). \`paused\` is a run that stopped after a unit failed ${String(MAX_ATTEMPTS)} times. It holds the library until it is resumed or cancelled, and \`resumable\` is true while every part of the zip is still stored. \`cancel-failed\` is a cancel that stopped the same way. It holds the library, and a cancel again continues it. \`failed\` is a refusal of the zip and carries a \`failure\` code (${REFUSAL_NAMES}). \`holdsLibrary\` is true while the failed run still holds the library, after a refusal that came once records were written; the library then takes no Paste and no second upload until the run is cancelled. A refusal leaves no part to resume from: its parts are deleted, at once or later by the restore sweep. \`cancelled\` has no counts.`;
+export const STATUS_DESCRIPTION = `The newest restore, or \`{ "state": "none" }\`. \`libraryEmpty\` is true when the library holds no Item, Topic, Tag, Log entry, Proposal, Pin or Import cursor and no bookmark window of the Threadsift bot; a restore can start only then, and only while no other restore is open, which means it waits for its upload or holds the library. \`database\` is the library the Instance holds now, as in GET /api/session; it changes when a restore inserts its first records and again when it finishes (a cancel keeps it), so the browser that runs the restore sends it in \`threadsift-database\` from then on. \`uploading\` lists the \`received\` parts, so a client that reloaded sends the missing ones. \`running\` carries the \`phase\` (${PHASE_NAMES}) and the counts ${COUNTS}. \`cancelling\` has no counts. \`done\` carries the same counts and \`unfinished\` (${UNFINISHED_MEANING}). \`paused\` is a run that stopped after a unit failed ${String(MAX_ATTEMPTS)} times. It holds the library until it is resumed or cancelled, and \`resumable\` is true while every part of the zip is still stored. \`cancel-failed\` is a cancel that stopped the same way. It holds the library, and a cancel again continues it. \`failed\` is a refusal of the zip and carries a \`failure\` code (${REFUSAL_NAMES}). \`holdsLibrary\` is true while the failed run still holds the library, after a refusal that came once records were written; the library then takes no Paste and no second upload until the run is cancelled. A refusal leaves no part to resume from: its parts are deleted, at once or later by the restore sweep. \`cancelled\` has no counts. \`older-version\` is an open restore that an older version of Threadsift started. It cannot continue: it takes no part, start or resume, and no job writes for it. Cancel it, then upload the zip again.`;
 
 export const START_DESCRIPTION = `The restore was waiting for its start, the library is still empty and every part has arrived, so it is \`running\` in its \`check\` phase. Jobs go through the phases ${PHASES} \`POST /api/items\` and \`POST /api/items/batch\` answer 503 while it holds the library: while it is running, paused, cancelling or \`cancel-failed\`, and while it is \`failed\` after it wrote records, until it is resumed or cancelled.`;
 
@@ -96,6 +94,9 @@ export const TOO_MANY_ENTRIES = {
   error: "The zip lists more entries than this install target restores",
   code: "too-many-entries" as const,
 };
+
+export const RESUME_WITHOUT_PARTS =
+  "`code` is `incomplete-upload`: the zip's parts are past the 24 hours they are kept for a resume, measured at the newest sweep, or a part is gone, so the restore cannot continue. Cancel it and upload the zip again.";
 
 export const PARTS_GONE = {
   error: "Some parts of the upload are gone",

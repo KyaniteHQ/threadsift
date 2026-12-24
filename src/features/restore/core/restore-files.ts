@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 
-import { ITEM_FILES_ROOT, parseFileKey } from "../../../core/contract/file-keys.ts";
+import { parseFileKey } from "../../../core/contract/file-keys.ts";
 import {
   FilesCursorSchema,
   MISSING_FILES,
@@ -9,7 +9,6 @@ import {
   entering,
 } from "../../../core/contract/restore-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { removeUnder } from "../../../core/kernel/file-pages.ts";
 import type { FileStore } from "../../../core/kernel/file-store.ts";
 import { physicalKey, publication, reserveFiles } from "../../../core/kernel/item-file-objects.ts";
 import type { JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
@@ -21,8 +20,7 @@ import type { Named } from "./named-files.ts";
 import { fileWindow } from "./restore-file-window.ts";
 import type { StoredFile } from "./restore-file-window.ts";
 import type { Release } from "./restore-source.ts";
-import { olderFilesAt, waitAfter } from "./restore-state.ts";
-import { afterOlderUnits, snapshotted, steppedUnit, tallied } from "./restore-unit.ts";
+import { snapshotted, steppedUnit, tallied } from "./restore-unit.ts";
 import type { UnitFence } from "./restore-unit.ts";
 
 function namedAfter(db: Database, after: Readonly<Named>) {
@@ -99,24 +97,11 @@ export async function filesUnit(
   release: Readonly<Release>,
   fence: UnitFence,
 ): Promise<JobOutcome> {
-  const olderAt = await olderFilesAt(db, run);
-  const wait = waitAfter(olderAt);
-
-  if (wait !== null) {
-    return { deferredUntil: wait.until, wait: null, countsAttempt: false };
-  }
-
   const after = FilesCursorSchema.parse(JSON.parse(run.cursor));
-
-  if (!run.generationFiles && after.owner === 0 && after.key === "") {
-    await afterOlderUnits(olderAt);
-    await removeUnder(files, ITEM_FILES_ROOT, () => fence("the cleanup"));
-  }
-
   const window = fileWindow(release.directory, await namedAfter(db, after));
 
   if (window === null) {
-    return steppedUnit(db, run, entering("search", run.generationFiles));
+    return steppedUnit(db, run, entering("search"));
   }
 
   const set = {
@@ -125,15 +110,8 @@ export async function filesUnit(
     dropped: tallied("dropped", [[MISSING_FILES, window.missing.length]]),
   };
   const repairs = repairedMissing(db, window.missing);
-  const input = { files, source, directory: release.directory };
-
-  if (!run.generationFiles) {
-    await putWindow(input, window.stored, fence);
-    return steppedUnit(db, run, set, repairs);
-  }
-
   const { rows, targets } = await reservedWindow(db, run, window);
-  await putWindow(input, targets, fence);
+  await putWindow({ files, source, directory: release.directory }, targets, fence);
   const publish = publication(db, run, rows);
   const outcome = {
     ...steppedUnit(db, run, set, [...publish.writes, ...repairs]),

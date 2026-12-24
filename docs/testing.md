@@ -111,7 +111,7 @@ The sweep measures every screen and flow for layout shift. It runs only when the
 
 ## What no check covers
 
-- No automated browser test opens Settings with an upload from before the update, cancels it and checks that the file picker returns.
+- No automated browser test opens Settings with a Restore that an older version started, cancels it and checks that the file picker returns.
 
 - The Extension in a real browser, beyond the package command's two runs in Chromium. The second run saves from a copy of the zip through a loopback Node Instance. It leaves out:
   - The toolbar click. `chrome.action.openPopup()` opened no popup page in headless Chromium in a run on 2026-12-13, so the check opens the popup page in a background tab.

@@ -2,7 +2,6 @@ import { and, eq, exists, inArray, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { ElapsedDeadline } from "../../../core/contract/deadline.ts";
-import { pause } from "../../../core/contract/pause.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { JobOutcome, JobWrites, SettledOutcome } from "../../../core/kernel/job-outcome.ts";
 import { openingRunJob } from "../../../core/kernel/job-rows.ts";
@@ -55,10 +54,6 @@ export function unitFence(
 
     seenAt = sentAt;
   };
-}
-
-export function afterOlderUnits(olderAt: number | null): Promise<void> {
-  return olderAt === null ? Promise.resolve() : pause(FENCE_MS);
 }
 
 export function tallied(

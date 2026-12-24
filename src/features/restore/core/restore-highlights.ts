@@ -97,7 +97,7 @@ export async function highlightsUnit(
   const owners = await ownersAfter(db, after);
 
   if (owners.length === 0) {
-    return steppedUnit(db, run, entering("finish", run.generationFiles));
+    return steppedUnit(db, run, entering("finish"));
   }
 
   const { writes, holds, last, kept } = await anchored(ports, owners, after);

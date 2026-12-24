@@ -136,7 +136,7 @@ export async function searchUnit(
   const rows = await itemsToIndex(db, gt(items.id, after), RESTORE_INDEX_ITEMS);
 
   if (rows.length === 0) {
-    return steppedUnit(db, run, entering("highlights", run.generationFiles));
+    return steppedUnit(db, run, entering("highlights"));
   }
 
   const writes: Array<JobWrites[number]> = [];

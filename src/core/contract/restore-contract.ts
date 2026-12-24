@@ -2,11 +2,10 @@ import { z } from "zod";
 
 import { INSTALL_TARGETS } from "./access-contract.ts";
 import type { InstallTarget } from "./access-contract.ts";
-import { CLAIM_MARGIN_MS } from "./job-contract.ts";
 import { RESTORE_PART_BYTES } from "./limits.ts";
 import { START_CHECK } from "./restore-check-contract.ts";
 import type { CheckCursor } from "./restore-check-contract.ts";
-import { DAY_MS, MINUTE_MS } from "./time-units.ts";
+import { DAY_MS } from "./time-units.ts";
 import { WholeCount } from "./whole-count.ts";
 
 export const COPY_RESTORE_PHASES = [
@@ -53,8 +52,6 @@ export const RESTORE_MAX_BYTES = 50_000_000_000;
 const RESTORE_MAX_PARTS = Math.ceil(RESTORE_MAX_BYTES / RESTORE_PART_BYTES);
 
 export const RESTORE_UNIT_DEADLINE_MS = 600_000;
-
-export const RESTORE_SETTLE_MS = RESTORE_UNIT_DEADLINE_MS + CLAIM_MARGIN_MS;
 
 export const RESTORE_PARTS_KEEP_MS = DAY_MS;
 
@@ -135,7 +132,7 @@ const RESTORE_ERROR_CODES = [
   ...RESTORE_REFUSALS,
   "library-not-empty",
   "restore-open",
-  "legacy-upload",
+  "older-version",
   "not-uploading",
   "vault-busy",
 ] as const;
@@ -205,9 +202,9 @@ const PHASE_STARTS = {
     | UndoCursor;
 };
 
-export function entering(phase: keyof typeof PHASE_STARTS, generationFiles = false) {
+export function entering(phase: keyof typeof PHASE_STARTS) {
   return {
-    phase: generationFiles && phase !== "undoing" ? generationPhase(phase) : phase,
+    phase: phase === "undoing" ? phase : generationPhase(phase),
     cursor: JSON.stringify(PHASE_STARTS[phase]),
   };
 }
@@ -238,7 +235,6 @@ export const RestoreStatusSchema = z.discriminatedUnion("state", [
     bytes: WholeCount,
     parts: WholeCount,
     partBytes: WholeCount,
-    legacyUpload: z.literal(true).optional(),
     received: z.array(Id).readonly(),
   }),
   z.object({
@@ -246,18 +242,9 @@ export const RestoreStatusSchema = z.discriminatedUnion("state", [
     ...Library,
     id: Id,
     phase: CopyPhaseSchema,
-    fileWait: z
-      .object({
-        until: z.number().int(),
-        minutesLeft: z
-          .number()
-          .int()
-          .positive()
-          .max(RESTORE_SETTLE_MS / MINUTE_MS),
-      })
-      .nullable(),
     ...RUN_COUNTS,
   }),
+  z.object({ state: z.literal("older-version"), ...Library, id: Id }),
   z.object({ state: z.literal("paused"), ...Library, id: Id, resumable: z.boolean() }),
   z.object({ state: z.literal("cancelling"), ...Library, id: Id }),
   z.object({ state: z.literal("cancel-failed"), ...Library, id: Id }),

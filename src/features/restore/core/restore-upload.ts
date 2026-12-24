@@ -10,7 +10,7 @@ import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { restoreGuard, whileOpen } from "../../../core/kernel/restore-hold.ts";
 import { restoreRuns } from "../../../core/kernel/schema.ts";
 import { selectedParts } from "./restore-manifest.ts";
-import { libraryIsEmpty, restoreById } from "./restore-state.ts";
+import { libraryIsEmpty, restoreById, startedByOlderVersion } from "./restore-state.ts";
 
 const ONE_OPEN_RESTORE = /UNIQUE constraint failed: (?:index 'restores_one_open'|restores\.)/u;
 
@@ -67,7 +67,7 @@ export async function createRestore(
 type StoredPart =
   | { readonly kind: "stored" }
   | { readonly kind: "missing" }
-  | { readonly kind: "legacy-upload" }
+  | { readonly kind: "older-version" }
   | { readonly kind: "not-uploading" }
   | { readonly kind: "wrong-length" };
 
@@ -104,7 +104,7 @@ export async function storePart(
   if (run === null || part > run.parts) return { kind: "missing" };
 
   if (run.state !== "uploading") return { kind: "not-uploading" };
-  if (run.partManifest === null) return { kind: "legacy-upload" };
+  if (startedByOlderVersion(run)) return { kind: "older-version" };
 
   if (bytes.length !== partLength(run, part)) return { kind: "wrong-length" };
 
