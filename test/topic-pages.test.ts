@@ -4,8 +4,16 @@ import { after, before, describe, it } from "node:test";
 import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { TopicPageSchema } from "../src/core/contract/topic-overview-contract.ts";
 import { topicApiPath } from "../src/core/contract/topic-path.ts";
+import { DatabaseContext } from "../web/src/database-context.ts";
+import { LibraryStoreContext, useNewLibraryStore } from "../web/src/library-store.ts";
+import { useTopicPage } from "../web/src/use-topic-page.ts";
+import { answering } from "./hook-page.ts";
 import { Instance } from "./instance.ts";
 import type { Json } from "./instance.ts";
+import { DATABASE, lastDrawn, openOn, reactPage } from "./react-page.ts";
+import { until } from "./until.ts";
+
+const { createElement } = await import("react");
 
 function digestFor(topic: string, title: string, summary: string): Json {
   return { title, topic, tags: ["notes"], summary, keyPoints: [`${title} in one line`] };
@@ -111,5 +119,82 @@ describe("a Topic page lists the Items of one Topic with their Summary lines, wh
     assert.deepEqual(await page("İstanbul"), lower);
     assert.deepEqual(await page("I\u0307stanbul"), lower);
     assert.deepEqual(await page("  ISTANBUL "), lower);
+  });
+});
+
+const answerOf = (id: number, next: string | null) =>
+  TopicPageSchema.parse({
+    topic: { key: "reading", name: "Reading", color: 1, itemCount: 3 },
+    overview: {
+      state: "idle",
+      text: null,
+      cited: [],
+      builtFrom: 0,
+      provider: false,
+      failure: null,
+    },
+    disagreements: [],
+    items: [
+      {
+        id,
+        source: "article",
+        title: "A page",
+        summary: "A line.",
+        image: null,
+        savedAt: id,
+        inOverview: false,
+      },
+    ],
+    next,
+  });
+
+describe("a Topic page the owner scrolls down", () => {
+  const page = reactPage();
+  const route = { replace: () => {}, visit: 0 };
+
+  it("adds each further page once, in order, until no page is left", async (t) => {
+    answering(t, (path) => {
+      if (path.endsWith("cursor=third")) return Response.json(answerOf(1, null));
+
+      return Response.json(
+        path.endsWith("cursor=second") ? answerOf(2, "third") : answerOf(3, "second"),
+      );
+    });
+
+    const shown = t.mock.fn<(form: ReturnType<typeof useTopicPage>) => void>();
+
+    function Topic() {
+      shown(useTopicPage("reading", route));
+
+      return null;
+    }
+
+    function Library() {
+      return createElement(
+        LibraryStoreContext,
+        { value: useNewLibraryStore() },
+        createElement(Topic),
+      );
+    }
+
+    const { close } = await openOn(
+      page,
+      createElement(DatabaseContext, { value: DATABASE }, createElement(Library)),
+    );
+    const listed = () => {
+      const { state } = lastDrawn(shown);
+
+      return state.status === "ready" ? state.items.map(({ id }) => id) : [];
+    };
+
+    await until(() => listed().length === 1);
+    lastDrawn(shown).loadMore();
+    await until(() => listed().length === 2);
+    lastDrawn(shown).loadMore();
+    await until(() => listed().length === 3);
+
+    assert.deepEqual(listed(), [3, 2, 1]);
+    assert.equal(lastDrawn(shown).loadMore(), false, "no page is left");
+    await close();
   });
 });

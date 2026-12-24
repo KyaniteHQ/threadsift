@@ -6,6 +6,7 @@ import {
   ItemReadResponseSchema,
   SavedItemResponseSchema,
 } from "../src/core/contract/item-route-wire.ts";
+import { parseLink } from "../src/core/contract/links.ts";
 import { NoteResponseSchema } from "../src/core/contract/note-contract.ts";
 import { SaveRefusalSchema } from "../src/core/contract/save-wire.ts";
 import { itemTextAt, postTextKey } from "./file-store-fixtures.ts";
@@ -125,6 +126,10 @@ describe("a link the owner pastes reaches the library, and the owner finds, read
     assert.equal(first.item.kind, "x-post");
     assert.equal((await instance.settledItem(first.item.id)).fetch, "not-requested");
     assert.deepEqual(await listed("?source=x"), [first.item.id]);
+
+    const elsewhere = "https://example.com/search?s=sqlite&si=2&t=90";
+
+    assert.equal(parseLink(elsewhere).normalizedUrl, elsewhere);
   });
 
   it("refreshes the same Item with the new page when an article link is pasted again with tracking added", async () => {

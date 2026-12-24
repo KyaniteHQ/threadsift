@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 
 import { OwnerKeyResponseSchema, SessionStateSchema } from "../src/core/contract/access-wire.ts";
 import { digestOf } from "../src/core/contract/encoding.ts";
+import { DAY_MS } from "../src/core/contract/time-units.ts";
 import { withCleanup } from "../src/core/kernel/failure-log.ts";
 import { Instance, ORIGIN, SECRET_KEY } from "./instance.ts";
 
@@ -16,6 +17,7 @@ const signedInCookie = async (instance: Instance, key: string): Promise<string> 
   const [cookie] = response.headers.getSetCookie();
   assert.ok(cookie !== undefined, "the sign-in sets a session cookie");
   assert.match(cookie, /; HttpOnly(?:;|$)/u);
+  assert.match(cookie, /; Max-Age=2592000(?:;|$)/u);
 
   return cookie.split(";")[0] ?? "";
 };
@@ -87,7 +89,7 @@ describe("the Instance refuses a session cookie with 401 as soon as the owner en
 });
 
 describe("the Instance refuses a session cookie with 401 from the moment the session expires", () => {
-  it("refuses the expired session cookie and keeps another browser signed in", () =>
+  it("refuses the expired session cookie and keeps another browser signed in for 30 days", (t) =>
     withOwner(async (instance, key) => {
       const { core, database } = instance;
       const expired = instance.ownerCookie;
@@ -112,5 +114,12 @@ describe("the Instance refuses a session cookie with 401 from the moment the ses
           [200, "signed-in"],
         ],
       );
+
+      let now = expiresAt + 29 * DAY_MS;
+
+      t.mock.method(Date, "now", () => now);
+      assert.equal(await itemsStatusWith(instance, live), 200);
+      now += 2 * DAY_MS;
+      assert.equal(await itemsStatusWith(instance, live), 401);
     }));
 });

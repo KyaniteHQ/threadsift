@@ -3,11 +3,15 @@ import { after, afterEach, before, describe, it } from "node:test";
 
 import { z } from "zod";
 
+import { ItemListResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { exportedZip, firstLongText, savedLibrary } from "./export-restore-fixtures.ts";
 import type { SavedLibrary } from "./export-restore-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
+import { paste, saveProvider } from "./library-fixtures.ts";
 import { missingTextRestored } from "./missing-text-fixtures.ts";
+import { readerOf, threadOf } from "./reader-thread-fixtures.ts";
 import { restoredDone, startedRestore } from "./restore-fixtures.ts";
+import { DIGEST } from "./x-thread-client.ts";
 import { entriesOf, manifestOf, withRecordLines, zipOf } from "./zip-fixtures.ts";
 import type { Entries } from "./zip-fixtures.ts";
 
@@ -16,11 +20,19 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
   let library: SavedLibrary;
   let entries: Entries;
   let target: Instance;
+  let threadId: number;
+  let waitingId: number;
 
   before(async () => {
     source = await Instance.start();
     await source.setUp();
     library = await savedLibrary(source, { inlineText: 3, fileText: 1 });
+    threadId = await readerOf(() => source).paste("kept", {
+      content: threadOf("kept"),
+      digest: { ...DIGEST, keptComments: ["c6"] },
+    });
+    await source.settledItem(threadId);
+    waitingId = await paste(source, "waiting", { title: "unused", noDigest: true });
     assert.equal(
       (await source.send("PUT", "/api/settings/reddit", { archiveFill: false })).status,
       200,
@@ -51,7 +63,7 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
     change: (lines: ReadonlyArray<string>) => ReadonlyArray<string>,
   ) => withRecordLines(entries, table, change);
 
-  it("leaves out an Item and a Log entry whose Topic the zip lacks, the Log entry of that Item, a duplicate Log entry and an orphan Note, and counts them in dropped", async () => {
+  it("leaves out an Item and a Log entry whose Topic the zip lacks, the Log entry of that Item, a duplicate Log entry and an orphan Note, counts them in dropped, finds an Item by a Kept comment and queues the Digest an Item waits for", async () => {
     const orphan = withLines("notes", (lines) =>
       lines.map((line) =>
         line.replace(`"item_id":${String(library.highlightedId)}`, '"item_id":9999'),
@@ -72,7 +84,7 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
       });
       return [entry, ...rest, entry];
     });
-    const done = await restored(withLog);
+    const done = await restored(withLog, saveProvider);
 
     const { tables } = manifestOf(entries);
 
@@ -86,6 +98,22 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
     );
     assert.deepEqual([done.restored["notes"], done.dropped["notes"]], [0, 1]);
     assert.equal(target.database.rowCount("items", "id = ?", library.highlightedId), 0);
+
+    const queued = target.database.rowCount(
+      "jobs",
+      "kind = 'digest' and item_id = ? and state in ('queued', 'running')",
+      waitingId,
+    );
+    const found = await Promise.all(
+      ["sixth", "third"].map(async (word) =>
+        (await target.read("GET", `/api/items?q=${word}`, ItemListResponseSchema)).items.map(
+          ({ id }) => id,
+        ),
+      ),
+    );
+
+    assert.deepEqual([done.queuedDigests, queued], [1, 1]);
+    assert.deepEqual(found, [[threadId], []]);
   });
 
   it("counts a stored file the zip lacks as missing, keeps the Item and shows it with no text", async () => {
