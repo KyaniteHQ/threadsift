@@ -239,7 +239,7 @@
     margin: 0;
   }
   .it-cover {
-    --cover-pad: 8px 10px;
+    --cover-pad: 6px;
     --cover-size: 13.5cqi;
   }
 }

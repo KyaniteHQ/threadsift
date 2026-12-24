@@ -1,5 +1,3 @@
-import { Fragment } from "react";
-
 import type { ItemSort, ReadingState } from "../../src/core/contract/item-contract.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { rowFacts } from "./kept-strip.ts";
@@ -8,6 +6,7 @@ import { postedLabel } from "./reader-text.ts";
 import { dayLabel, isDate, savedLabel } from "./saved-label.ts";
 import { readingProgressName } from "./text.ts";
 import { TopicLink } from "./TopicLink.tsx";
+import { WithBreaks } from "./WithBreaks.tsx";
 
 function shownDate(
   { savedAt, postedAt }: Readonly<Pick<Item, "savedAt" | "postedAt">>,
@@ -46,12 +45,7 @@ const PLACE_BREAKS = /(?<=_)|(?=\.)/u;
 function Place({ name }: Readonly<{ name: string }>) {
   return (
     <bdi dir="auto">
-      {keyed(name.split(PLACE_BREAKS)).map(({ key, text }) => (
-        <Fragment key={key}>
-          <wbr />
-          {text}
-        </Fragment>
-      ))}
+      <WithBreaks text={name} at={PLACE_BREAKS} />
     </bdi>
   );
 }

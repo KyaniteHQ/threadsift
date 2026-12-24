@@ -223,7 +223,7 @@
     padding-block-start: 16px;
   }
   .it {
-    --cover-pad: 8px;
+    --cover-pad: 6px;
     display: grid;
     grid-template:
       "m m" auto

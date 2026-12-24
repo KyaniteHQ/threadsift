@@ -6,6 +6,9 @@ import type { Item } from "../../src/core/contract/item-wire.ts";
 import { shownUrl } from "../../src/core/contract/link-place.ts";
 import type { RowIds } from "./ItemRowParts.tsx";
 import { useInternalLink } from "./routing.ts";
+import { WithBreaks } from "./WithBreaks.tsx";
+
+const URL_BREAKS = /(?<=\/)/u;
 
 export function RowTitle({
   item,
@@ -34,7 +37,9 @@ export function RowTitle({
         href={itemPath(item.id)}
         onClick={choose}
       >
-        <span className="it-name">{item.shownTitle ?? shownUrl(item.normalizedUrl)}</span>
+        <span className="it-name">
+          {item.shownTitle ?? <WithBreaks text={shownUrl(item.normalizedUrl)} at={URL_BREAKS} />}
+        </span>
       </a>
     </h3>
   );
