@@ -76,10 +76,10 @@
   line-height: 1.55;
 }
 
-.pg-col[data-rows="days"] {
+.pg-col[data-rows="days"]:not(:has(.empty)) {
   padding-block-start: 22px;
 }
-.pg-col:is([data-rows="proposals"], [data-rows="steps"]) {
+.pg-col:is([data-rows="proposals"], [data-rows="steps"]):not(:has(.empty)) {
   padding-block-start: 42px;
 }
 

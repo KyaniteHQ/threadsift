@@ -8,7 +8,7 @@ import { OUTLINED_BUTTON } from "./SwapButton.tsx";
 import { useCopyText } from "./use-copy-text.ts";
 import { useFocusOnMount } from "./use-form.ts";
 
-const SECRET_BOX = `${SETTING_BOX} w-full resize-none border-solid border-ctl-line py-s2 font-mono text-code text-text break-all`;
+const SECRET_BOX = `${SETTING_BOX} h-target w-full resize-none border-solid border-ctl-line py-[calc((var(--target)_-_1lh_-_var(--hw)_*_2)_/_2)] font-mono text-label text-text break-all phone:h-auto phone:py-s2 phone:text-code`;
 
 export function CopyableSecret({
   value,

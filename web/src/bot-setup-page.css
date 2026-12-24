@@ -59,6 +59,7 @@
 .bs-token,
 .bs-task {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s3);
 }
 .app[data-bp~="narrow"] .bs-steps {

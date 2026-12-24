@@ -6,7 +6,7 @@ export const SETTING_FORM = "flex max-w-(--settings-form) flex-col gap-s2";
 
 export const SETTING_REVEAL = "flex max-w-(--settings-form) flex-col items-start gap-s3 *:m-0";
 
-export const SETTING_ACTIONS = "flex flex-wrap items-center gap-x-s4 gap-y-s2";
+export const SETTING_ACTIONS = "flex flex-wrap items-center gap-x-s4 gap-y-s2 phone:gap-x-s3";
 
 export const SETTING_H3 =
   "m-0 font-display text-h3 leading-heading font-heading tracking-heading wrap-anywhere";

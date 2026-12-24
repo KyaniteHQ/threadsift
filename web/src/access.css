@@ -32,7 +32,7 @@
 .stack .btn {
   align-self: flex-start;
 }
-.app[data-bp~="phone"] .stack .btn {
+.app[data-bp~="phone"] .stack .field .btn {
   align-self: stretch;
 }
 
@@ -49,6 +49,10 @@
   border: var(--hw) solid var(--line-2);
   border-radius: var(--r3);
   background: var(--acc-soft);
+}
+[data-style="reading-room"] .reveal .btn-block {
+  --button-rest: var(--bg);
+  --button-over: var(--bg);
 }
 .reveal-title {
   margin: 0;
@@ -72,7 +76,7 @@
   background: var(--surface);
   color: var(--text);
   font-family: var(--f-mono);
-  font-size: var(--t-code);
+  font-size: var(--t-label);
   word-break: break-all;
   resize: none;
 }
@@ -80,7 +84,6 @@
   flex: 0 1 auto;
   height: var(--field-h);
   padding: calc((var(--field-h) - 1lh - var(--hw) * 2) / 2) var(--s2);
-  font-size: var(--t-label);
 }
 .reveal-row .btn {
   min-height: var(--field-h);
@@ -169,6 +172,9 @@
   gap: var(--s2);
   margin: 0;
   padding-inline-start: 1.3em;
+}
+.gh-steps .reveal-row {
+  margin-block-start: var(--s2);
 }
 
 .pg-ghost {
