@@ -38,7 +38,12 @@ function Topic({ page }: Readonly<{ page: Read }>) {
           <TopicHead ready={ready} page={page} pane={pane} />
         )}
       </PageHead>
-      <main ref={pane} className="pg-col" aria-busy={ready === null}>
+      <main
+        key={ready === null ? "ghost" : "list"}
+        ref={pane}
+        className="pg-col"
+        aria-busy={ready === null}
+      >
         {ready === null ? (
           <LoadingTopicItems />
         ) : (

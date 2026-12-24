@@ -132,11 +132,31 @@ export async function populatedLibraryShifts(page: Page, browser: Browser): Prom
 
     await phone.goto("/topics");
 
-    const index = await shiftsOn(phone, "Index", phone.locator(".ix-row"));
+    const index = await shiftsOn(phone, "Index", phone.locator('main[aria-busy="false"] .ix-row'));
 
-    await phone.goto(await addressOf(phone.locator(".ix-row a").first(), /^\/topics\/./u));
+    const topicAddress = await addressOf(phone.locator(".ix-row a").first(), /^\/topics\/./u);
 
-    const topic = await shiftsOn(phone, "Topic page", phone.locator(".ti-row"));
+    let held = false;
+
+    await phone.route(
+      "**/api/topics/**",
+      async (route) => {
+        await expect(phone.locator('main[aria-busy="true"] .ti-row').first()).toBeVisible();
+        await afterTwoFrames(phone);
+        held = true;
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    await phone.goto(topicAddress);
+
+    const topic = await shiftsOn(
+      phone,
+      "Topic page",
+      phone.locator('main[aria-busy="false"] .ti-row'),
+    );
+
+    expect(held).toBe(true);
 
     await phone.goto("/settings/ai");
 
