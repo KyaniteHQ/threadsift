@@ -5,6 +5,7 @@ import type { BatchItem } from "drizzle-orm/batch";
 import type { AiRefusal } from "../../../core/contract/ai-contract.ts";
 import { GROK_BOT_WAIT } from "../../../core/contract/job-contract.ts";
 import {
+  ENDED_TEXT,
   GROK_BOT_EXECUTOR,
   NOT_SENT,
   REPORTED,
@@ -122,7 +123,7 @@ export async function chargedReport(
   await guardedBatch(db, holding(job), [
     db
       .update(aiTasks)
-      .set({ ...TEXT_DROPPED, state: "failed" })
+      .set({ ...ENDED_TEXT, state: "failed" })
       .where(and(eq(aiTasks.id, taskId), REPORTED)),
   ]);
 }
@@ -142,7 +143,7 @@ export async function timedOutTask(
     [
       db
         .update(aiTasks)
-        .set({ ...TEXT_DROPPED, state: "failed", result: null, refusal: "timeout", status: null })
+        .set({ ...ENDED_TEXT, state: "failed", result: null, refusal: "timeout", status: null })
         .where(expired),
     ],
   );
@@ -156,7 +157,7 @@ function abandoned(db: Database, ...unless: ReadonlyArray<SQL>) {
   return db
     .update(aiTasks)
     .set({
-      ...TEXT_DROPPED,
+      ...ENDED_TEXT,
       state: "failed",
       result: null,
       refusal: ABANDONED_REFUSAL,

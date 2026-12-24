@@ -21,16 +21,16 @@ type TaskReading =
   | { readonly kind: "unsupported" }
   | { readonly kind: "closed" };
 
-function describedTask(task: Readonly<Pick<AiTaskRow, "kind" | "purpose" | "context">>) {
-  return describerOf(task)?.describe(task.context ?? "") ?? null;
-}
-
 export async function readableTask(db: Database, task: Readonly<AiTaskRow>): Promise<TaskReading> {
-  const described = describedTask(task);
+  const describer = describerOf(task);
 
-  if (described === null) return { kind: "unsupported" };
+  if (describer === null) return { kind: "unsupported" };
 
   if (!(await guardHolds(db, acceptsAnswer(task)))) return { kind: "closed" };
+
+  const described = describer.describe(task.context ?? "");
+
+  if (described === null) return { kind: "unsupported" };
 
   return {
     kind: "open",

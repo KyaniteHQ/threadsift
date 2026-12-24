@@ -73,7 +73,7 @@ export async function sentTask(
   return {
     id: task.id,
     token,
-    context: task.context ?? "",
+    context: taskRow(instance, task.id).context ?? "",
     job: await reclaimedJob(instance, job),
   };
 }
