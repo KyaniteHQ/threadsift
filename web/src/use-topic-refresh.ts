@@ -3,7 +3,7 @@ import { fetchTopicPage } from "./api.ts";
 import { newerSaved, reaches } from "./list-paging.ts";
 import { readThrough } from "./read-through.ts";
 import { foundPage } from "./topic-state.ts";
-import type { SetTopicState, TopicReady, TopicState } from "./topic-state.ts";
+import type { SetTopicState, TopicState } from "./topic-state.ts";
 import { useHidden } from "./use-hidden.ts";
 import { useLatest } from "./use-latest.ts";
 import { usePolling } from "./use-polling.ts";
@@ -26,19 +26,6 @@ async function freshRead(
         joined,
         covers: (shown) => reaches(newerSaved, shown, last),
       });
-}
-
-function applyRefresh(
-  now: TopicState,
-  { page, loaded }: Readonly<{ page: Readonly<TopicPage>; loaded: Readonly<TopicReady> }>,
-): TopicState {
-  const unchanged =
-    now.status === "ready" &&
-    now.more !== "loading" &&
-    now.next === loaded.next &&
-    now.items.length === loaded.items.length;
-
-  return unchanged ? { ...now, ...page } : now;
 }
 
 export function useTopicRefresh(
@@ -65,7 +52,7 @@ export function useTopicRefresh(
     const page = await freshRead(key, { last: loaded.items.at(-1), signal }).catch(() => null);
 
     if (page !== null && !signal.aborted) {
-      setState((now) => applyRefresh(now, { page, loaded }));
+      setState((now) => (now === loaded ? { ...loaded, ...page } : now));
     }
   });
 }
