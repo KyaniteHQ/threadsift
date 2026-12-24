@@ -1,7 +1,9 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 
 import { FACES, STYLE_FACES } from "../design/system/font-faces.ts";
-import { declarationRulesOf, rulesOf } from "./check-font-faces-css.ts";
+import type { FaceId } from "../design/system/font-faces.ts";
+import { rulesOf } from "./check-font-faces-css.ts";
+import { smartFaceProblems, smartStacksOf } from "./check-smart-faces.ts";
 
 const STACKS = [
   "--f-display",
@@ -16,9 +18,7 @@ const STACKS = [
 ];
 
 const STACK_DECLARATION = new RegExp(`(${STACKS.join("|")})\\s*:`, "gu");
-const SMART_STACKS = ["--f-code", "--f-code-inline", "--f-note"];
-const SMART_FOLDER = "../design/system";
-const FONT_FILE = /url\("\.(\/[^"]+)"\)/gu;
+const SMART_SHEET = "../design/system/smart-faces.css";
 const SYSTEM_FAMILY = "ui-monospace";
 const FALLBACK_SHEET = "../design/system/styles/fallback-faces.css";
 const STYLESHEET = /["'](@fontsource(?:-variable)?\/([^/"']+)\/[^"']+\.css)["']/gu;
@@ -26,7 +26,7 @@ const FONT_FAMILY = /font-family:\s*(['"]?)([^;'"]+)\1\s*;/gu;
 
 interface Choice {
   readonly label: string;
-  readonly faces: ReadonlyArray<string>;
+  readonly faces: ReadonlyArray<FaceId>;
   readonly stacks: Readonly<Record<string, ReadonlyArray<string>>>;
 }
 
@@ -46,34 +46,10 @@ function styleChoices(): Array<Choice> {
   }));
 }
 
-function smartFamilies(sheet: string): Array<string> {
-  return declarationRulesOf(sheet)
-    .filter(({ selectors }) => selectors.includes("@font-face"))
-    .flatMap(({ declarations }) => declarations)
-    .flatMap(([name, value]) => (name === "font-family" ? [value.replaceAll('"', "")] : []));
-}
-
-function smartChoice(tokens: string, families: ReadonlyArray<string>): Choice {
-  return {
-    label: "tokens.css",
-    faces: families,
-    stacks: Object.fromEntries(
-      rulesOf(tokens, SMART_STACKS)
-        .filter((rule) => rule.selectors.includes("[data-style]"))
-        .flatMap((rule) => rule.stacks),
-    ),
-  };
-}
-
-function missingFiles(sheet: string): Array<string> {
-  return [...sheet.matchAll(FONT_FILE)].flatMap(([, path = ""]) =>
-    existsSync(new URL(`${SMART_FOLDER}${path}`, import.meta.url))
-      ? []
-      : [`smart-faces.css: names .${path}, which does not exist`],
-  );
-}
-
-function missingFallbacks(choice: Choice, fallbacks: ReadonlyArray<string>): Array<string> {
+function missingFallbacks(
+  choice: Pick<Choice, "label" | "stacks">,
+  fallbacks: ReadonlyArray<string>,
+): Array<string> {
   return Object.entries(choice.stacks).flatMap(([stack, [first, second = ""]]) =>
     first === SYSTEM_FAMILY || fallbacks.includes(second)
       ? []
@@ -165,10 +141,7 @@ function unusedFaces(
 const css = readSource("../design/system/tokens.css").replaceAll(/\/\*[\s\S]*?\*\//gu, "");
 const entryImports = readSource("../web/src/main.tsx");
 const styles = styleChoices();
-const smartSheet = readSource(`${SMART_FOLDER}/smart-faces.css`);
-const smart = smartFamilies(smartSheet);
-const smartStacks = smartChoice(css, smart);
-const choices = [...styles, smartStacks];
+const smartStacks = { label: "tokens.css", stacks: smartStacksOf(css) };
 const fallbacks = [...readSource(FALLBACK_SHEET).matchAll(FONT_FAMILY)].map(
   (match) => match[2] ?? "",
 );
@@ -177,22 +150,25 @@ const faces = Object.entries(FACES).map(
   ([face, load]) => [face, declaredFamilies(face, String(load), entryImports)] as const,
 );
 
-const declared = Object.fromEntries([
-  ...faces.map(([face, { families }]) => [face, families] as const),
-  ...smart.map((family) => [family, [family]] as const),
-]);
+const declared = Object.fromEntries(faces.map(([face, { families }]) => [face, families]));
 
 const problems = [
   ...faces.flatMap(([, { problems: found }]) => found),
   ...[...css.matchAll(STACK_DECLARATION)].map(
     ([, stack = ""]) => `tokens.css: sets ${stack}, which only a Style file may set`,
   ),
-  ...missingFiles(smartSheet),
+  ...smartFaceProblems({
+    tokens: css,
+    sheet: readSource(SMART_SHEET),
+    hasFile: (path) =>
+      statSync(new URL(path, new URL(SMART_SHEET, import.meta.url)), {
+        throwIfNoEntry: false,
+      })?.isFile() === true,
+  }),
   ...styles.flatMap((style) => missingStacks(style, STACKS)),
-  ...missingStacks(smartStacks, SMART_STACKS),
-  ...choices.flatMap((choice) => missingFallbacks(choice, fallbacks)),
-  ...choices.flatMap((choice) => wrongFirstFamilies(choice, declared)),
-  ...choices.flatMap((choice) => unusedFaces(choice, declared)),
+  ...[...styles, smartStacks].flatMap((choice) => missingFallbacks(choice, fallbacks)),
+  ...styles.flatMap((choice) => wrongFirstFamilies(choice, declared)),
+  ...styles.flatMap((choice) => unusedFaces(choice, declared)),
 ];
 
 if (problems.length > 0) {
@@ -201,5 +177,5 @@ if (problems.length > 0) {
 }
 
 process.stdout.write(
-  `Font faces: ${styles.length} Styles match their stacks, ${smart.length} smart faces match theirs\n`,
+  `Font faces: ${styles.length} Styles match their stacks, ${Object.keys(smartStacks.stacks).length} smart faces match theirs\n`,
 );

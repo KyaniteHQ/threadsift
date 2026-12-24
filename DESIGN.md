@@ -72,7 +72,7 @@ typography:
     fontSize: "0.88em"
     fontWeight: 400
   note:
-    fontFamily: "'Geist Markdown', 'Geist Fallback', 'Atkinson Hyperlegible Next Variable', sans-serif"
+    fontFamily: "'Geist Markdown', 'Geist Fallback', 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next Fallback', sans-serif"
     fontSize: "16px"
     fontWeight: 400
     lineHeight: 1.5
