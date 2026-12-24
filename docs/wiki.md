@@ -108,7 +108,7 @@ Accept leaves no Pin, because a Pin keeps a regeneration from undoing a correcti
 
 **Who runs the units.** The Accept route and the `merges` sweep stage call one function, because a Topic unit that opens an overview job must wake the runner.
 
-**A unit that keeps failing.** No `failed` state exists, because a merge cannot go back to `open` once its Pin committed. A unit that keeps failing therefore holds the merge lock, and `merge-busy` refuses every other merge Accept until a later run commits the unit. A failure of the first unit hands the row back to `open`, so the owner can press Accept again. A request that ends after the claim and before the first unit commits leaves the run at revision 0, and the `merges` stage runs the first unit on the next tick. The page points the owner to the `merge-unit-failed` log line.
+**A unit that keeps failing.** No `failed` state exists, because a merge cannot go back to `open` once its Pin committed. A unit that keeps failing therefore holds the merge lock, and `merge-busy` refuses every other merge Accept until a later run commits the unit. A failure of the first unit hands the row back to `open`, so the owner can press Accept again. A request that ends after the claim and before the first unit commits leaves the run at revision 0, and the `merges` stage runs the first unit on the next tick. The page says that the merge failed and will be tried again. The `merge-unit-failed` log line holds the error class and any database code.
 
 **Query budget.** These numbers are why a Tag unit moves up to 100 Items, a Topic unit up to 500 Items and 500 Log entries, and one request runs up to 50 units.
 
