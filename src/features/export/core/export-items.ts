@@ -9,9 +9,9 @@ import type { FileStore } from "../../../core/kernel/file-store.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { readAgainOnce } from "../../../core/kernel/read-again.ts";
 import { items } from "../../../core/kernel/schema.ts";
-import type { ItemFilePlan, StoredFile } from "../../item/core/item-files.ts";
+import type { ItemFilePlan, PlannedItemFiles, StoredFile } from "../../item/core/item-files.ts";
 import { itemNote, noteFileName } from "../../item/core/item-note.ts";
-import { readPlannedItem } from "../../item/core/plan-source.ts";
+import { readItemPlans, readPlannedItem } from "../../item/core/plan-source.ts";
 import type { ZipFile } from "./zip.ts";
 
 const TEXT = new TextEncoder();
@@ -128,18 +128,46 @@ type Gathered =
       readonly written: ReadonlyArray<string> | null;
     };
 
+type PlanOf = (itemId: number) => Promise<PlannedItemFiles | null>;
+
+const PLANS_AT_ONCE = 10;
+
+function plansOf(ports: Readonly<ItemPorts>, itemIds: ReadonlyArray<number>): PlanOf {
+  const held: { plans: Awaited<ReturnType<typeof readItemPlans>>; end: number } = {
+    plans: new Map(),
+    end: 0,
+  };
+  const used = new Set<number>();
+
+  return async (itemId) => {
+    if (used.has(itemId)) return (await readPlannedItem(ports, itemId))?.planned ?? null;
+
+    const at = itemIds.indexOf(itemId);
+
+    if (at >= held.end) {
+      held.end = at + PLANS_AT_ONCE;
+      held.plans = await readItemPlans(ports, itemIds.slice(at, held.end));
+    }
+
+    used.add(itemId);
+
+    return (await held.plans.get(itemId)?.()) ?? null;
+  };
+}
+
 async function gather(
   ports: Readonly<ItemPorts>,
+  planOf: PlanOf,
   itemId: number,
   place: Readonly<Place>,
 ): Promise<Gathered> {
-  const read = await readPlannedItem(ports, itemId);
+  const planned = await planOf(itemId);
 
-  if (read === null) return { kind: "gone" };
+  if (planned === null) return { kind: "gone" };
 
-  if (read.planned.kind === "missing") return read.planned;
+  if (planned.kind === "missing") return planned;
 
-  const chosen = choose(read.planned.plan, place);
+  const chosen = choose(planned.plan, place);
   const images = await readEach(ports.files, chosen.stored, []);
 
   return images.kind === "missing"
@@ -149,11 +177,12 @@ async function gather(
 
 async function itemEntries(
   ports: Readonly<ItemPorts>,
+  planOf: PlanOf,
   itemId: number,
   place: Readonly<Place>,
 ): Promise<Exclude<Gathered, { kind: "missing" }>> {
   const settled = await readAgainOnce(
-    () => gather(ports, itemId, place),
+    () => gather(ports, planOf, itemId, place),
     ({ kind }) => kind === "missing",
   );
 
@@ -216,6 +245,7 @@ interface TakenItems {
 interface Taker {
   readonly root: string;
   readonly resume: PartialItem | null;
+  readonly planOf: PlanOf;
 }
 
 async function takeEach(
@@ -229,7 +259,7 @@ async function takeEach(
   if (id === undefined) return taking;
 
   const resume = taker.resume?.id === id ? taker.resume : null;
-  const gathered = await itemEntries(ports, id, placeOf(resume, taking.usedBytes));
+  const gathered = await itemEntries(ports, taker.planOf, id, placeOf(resume, taking.usedBytes));
 
   if (gathered.kind === "gone") {
     return takeEach(ports, taker, rest, { ...taking, count: taking.count + 1, last: id });
@@ -279,12 +309,16 @@ export async function takeItems(
     .orderBy(asc(items.id))
     .limit(limit);
 
-  const taken = await takeEach(
-    ports,
-    { root, resume },
-    listed.map(({ id }) => id),
-    { files: [], count: 0, last: after, partial: null, done: false, full: false, usedBytes: used },
-  );
+  const itemIds = listed.map(({ id }) => id);
+  const taken = await takeEach(ports, { root, resume, planOf: plansOf(ports, itemIds) }, itemIds, {
+    files: [],
+    count: 0,
+    last: after,
+    partial: null,
+    done: false,
+    full: false,
+    usedBytes: used,
+  });
 
   return { ...taken, done: !taken.full && listed.length < limit };
 }
