@@ -54,7 +54,7 @@ function restrictImports(patterns: ReadonlyArray<ImportPattern>): DummyRuleMap {
 }
 
 const BASE64_BASELINE =
-  "Uint8Array base64 methods are Baseline newly available (2025-09-05), not widely available, so the web app does not call them (docs/agents/changing-code.md).";
+  "Uint8Array base64 methods are Baseline newly available (2025-09-05), not widely available, so the web app does not call them.";
 
 const WEB_FETCH = {
   name: "fetch",

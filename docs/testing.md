@@ -4,20 +4,16 @@ Read this page before you write, change or delete a test. It overrides broader t
 
 ## Policy
 
-- Tests run the real code on a real database and real runtimes. Use no mocks, stubs, fakes, replayed network exchanges or test-only seams in place of production behaviour. A vendor's own local runtime (`wrangler dev` with local D1, R2 and Queues, Podman, Chromium) counts as real.
-- A test may capture warnings, control the clock, pass a captured response body to a parser, and wrap a real function to read its arguments or count its calls, when only that shows the requirement.
-- Prove a change by running the real program the way its caller does, and keep the command and its output as the artifact.
-- Prove a bug fix with one reproduction that fails before the fix and passes after it. A new test proves its repair only when it fails with that one repair undone in the final tree. A failure at the base because a module does not exist yet is no proof.
+- The suite should catch about 80% of problems for about 20% of the effort. It covers lost or corrupted saved data, sign-in and secrets, migrations, Export and Restore, saving links, and the main things the owner does in the app. Delete a test that protects none of these.
+- Add a test without asking when it covers one of those, reproduces a bug there, or proves a serious review finding. Extend the closest case first.
+- Tests run the real code on a real database and real runtimes, with no mocks, stubs, replayed network exchanges or test-only seams. A vendor's local runtime (`wrangler dev` with local D1, R2 and Queues, Podman, Chromium) counts as real. A test may capture warnings, control the clock, pass a captured response body to a parser, or wrap a real function to read its arguments or count its calls.
+- A test of a repair fails with that repair undone and passes with it.
 - Fix the cause of a flaky run in the test, because a retry or a sleep hides it.
-- The owner authorizes the regression and generated tests required under [State transitions](#state-transitions). Otherwise a new case or test file requires the owner's request. Adding an assertion or request to repair an existing case needs no further approval. A change to a requirement that a core test or a smoke test names updates that test.
+- A pull request's checks take 3 minutes at the median. Over 4 minutes, making them faster is the next task.
 
 ## State transitions
 
-For each [affected machine](agents/state-machines.md), exercise the allowed path and try to violate each invariant. Keep permanent regression coverage. Extend existing cases when they cover the same behavior. Add the missing cases without waiting for a separate request.
-
-Cover applicable competing writes, duplicates, reordered or late replies, cancellation at intermediate states, deadlines, ownership expiry, restart, interrupted cleanup, replacement, partial writes and historical data. Force the order on real runtimes. Verify the effect and the next legal action. Include a control that reaches the intended guard. Explain exclusions in the analysis.
-
-When a high-risk machine has interacting events, retries or recovery paths that individual examples cannot cover, also generate event sequences with property-based or model-based tests. Derive expected behavior from the contract independently of the implementation. Check invariants after each step and recovery at the end. Record the seed and minimized failing sequence for replay. Keep a deterministic regression for each confirmed failure.
+For a change to a lease, a deletion, Restore, a migration, or a state with more than one writer, test the allowed path and the one interleaving or interrupted write that could lose data. Force the order on real runtimes.
 
 ## Commands
 
@@ -122,7 +118,7 @@ The sweep measures every screen and flow for layout shift. It runs only when the
 
 ## Oracles
 
-An oracle checks one rule of the product against a small model written from the rule alone. The `oracles-design` skill of `@tanstack/oracles` asks for the laws as an opening comment; here [No comments](agents/changing-code.md#no-comments) wins, and what the `law` options do not say goes in this section. The search oracle owns the Item list's `q` parameter ([Search](architecture/database-and-search.md#search)). The X read plan oracle owns what a pasted X link makes the X API reader take from X and what the Item then says ([X API](architecture/fetchers.md#x-api)).
+An oracle checks one rule of the product against a small model written from the rule alone. The `oracles-design` skill of `@tanstack/oracles` asks for the laws as an opening comment; here the lint rule `threadsift/no-comments` wins, and what the `law` options do not say goes in this section. The search oracle owns the Item list's `q` parameter ([Search](architecture/database-and-search.md#search)). The X read plan oracle owns what a pasted X link makes the X API reader take from X and what the Item then says ([X API](architecture/fetchers.md#x-api)).
 
 - **Why they exist.** The search oracle found five classes of bug that the example tests had not: a soft hyphen or a zero-width space inside a stored word hid it, a capital that SQLite does not lower-case (Georgian, Cherokee) did not find its lower-case word, `i`, `I`, `ı` and `İ` did not find each other, the decomposed `İ` (`I` or `i` and U+0307) did not find what the composed one finds, and a Thai or Devanagari word was not found by its start. A test checks the spellings its author thought of. A generated history reaches spellings that nobody listed, and the model comes from the rule, not from production code.
 - **Run the oracle tests.** `direnv exec . pnpm exec vitest run --config vitest.oracle.config.ts` runs 317 tests: 81 of the search oracle and 236 of the X read plan oracle; name a file after the command to run one. On 2026-12-17 the search file took 101 s. The X read plan oracle took 826 s on 2026-12-17 (822 s and 897 s in earlier runs that day). Most of the time is the 1 s that a search waits after the one before it.

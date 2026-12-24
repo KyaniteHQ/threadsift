@@ -49,8 +49,7 @@ export const noCommentsRule = defineRule({
   meta: {
     type: "suggestion",
     docs: {
-      description:
-        "Disallow prose comments; names, types and structure carry the meaning (docs/agents/changing-code.md, No comments).",
+      description: "Disallow prose comments; names, types and structure carry the meaning.",
     },
     messages: {
       comment:

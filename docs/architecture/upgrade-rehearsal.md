@@ -1,6 +1,6 @@
 # Upgrade rehearsal
 
-`node tools/upgrade-rehearsal.ts --work <new folder outside the repository> [--items <n>] [--target container|d1|all]` rehearses the [two-step update](../../roadmap.md#update-a-copy-from-before-the-baseline) on disposable databases. Run it before a release that adds a migration, and after any change to a historical migration.
+`node tools/upgrade-rehearsal.ts --work <new folder outside the repository> [--items <n>] [--target container|d1|all]` rehearses the two-step update of a copy from before the baseline ([Moving a database onto the baseline](ci-releases-and-rollback.md#moving-a-database-onto-the-baseline)) on disposable databases. Run it before a release that adds a migration, and after any change to a historical migration.
 
 ## Scope
 

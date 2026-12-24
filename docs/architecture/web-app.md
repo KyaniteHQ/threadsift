@@ -120,7 +120,7 @@ The Instance may have stored the change, may not have, or may have stopped half 
 
 On Cloudflare, `request.signal` aborts on a client disconnect only for a compatibility date of 2026-11-17 or later or with the `enable_request_signal` flag ([Workers, Request](https://developers.cloudflare.com/workers/runtime-apis/request/)). The Worker's compatibility date is later, so it needs no flag. The abort on a deployed Worker is not verified ([Open items and unverified claims](open-items-and-unverified-claims.md), Deploy and update on Cloudflare).
 
-A token budget save sends an absolute value, so one that timed out can still land after a later one and leave the stored value different from the screen until the next read. That needs an Instance that holds one request for more than 20 s and answers the next one first. [Changing code](../agents/changing-code.md) says how a repeated write accepts the answer of its first try.
+A token budget save sends an absolute value, so one that timed out can still land after a later one and leave the stored value different from the screen until the next read. That needs an Instance that holds one request for more than 20 s and answers the next one first. [Traps](../../AGENTS.md#traps) says how a repeated write accepts the answer of its first try.
 
 ## Library list
 

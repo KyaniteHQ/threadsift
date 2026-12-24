@@ -38,7 +38,7 @@ The Drizzle schema lists every column, index and constraint. This page holds wha
 - A Highlight quotes the projected text the owner reads, not the Markdown. A stored picture with empty alt text projects as the single character U+FFFC, never as its address. The address holds the fetch attempt, so a refresh of an unchanged Article stores the same picture under a new address, and a quote across the picture must not hold it.
 - A Reader component that draws an element of the Markdown tree as another element must write a marker from the projection markers module. Without the marker, the DOM adapter projects different text from the Instance, or misses an element the projection skips.
 - The selector follows the W3C Web Annotation [`TextQuoteSelector`](https://www.w3.org/TR/annotation-model/#text-quote-selector). Offsets are in code points, so a browser, `node:sqlite` and D1 agree on text with emoji.
-- The Reader draws Highlights with `mark` elements, not the CSS Custom Highlight API. [Changing code](../agents/changing-code.md) asks for Baseline Widely available features, and that API is only Newly available.
+- The Reader draws Highlights with `mark` elements, not the CSS Custom Highlight API. The browser target is Baseline Widely available, and that API is only Newly available.
 
 ## Media
 

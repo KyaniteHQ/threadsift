@@ -87,7 +87,7 @@ export const noAwaitBeforeRethrowRule = defineRule({
     type: "problem",
     docs: {
       description:
-        "Refuse an await that runs before a catch block throws the caught error, and an await in a finally block: a failing await replaces the error the caller needs (docs/agents/changing-code.md, State, writes and failures).",
+        "Refuse an await that runs before a catch block throws the caught error, and an await in a finally block: a failing await replaces the error the caller needs.",
     },
     messages: {
       awaitBeforeRethrow:

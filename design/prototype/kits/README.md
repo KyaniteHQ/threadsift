@@ -16,7 +16,7 @@ The kit's tokens hold the custom properties a Quarto Style may set, the lightnes
 
 ## Interface text
 
-Where the app already has a text for the same state, the kit uses the app's text. The other texts are mockup text that exists only in the kit. A text that moves into the app is rewritten to follow the Interface voice before it moves ([Changing code](../../../docs/agents/changing-code.md), Interface text).
+Where the app already has a text for the same state, the kit uses the app's text. The other texts are mockup text that exists only in the kit. A text that moves into the app is rewritten to follow the Interface voice before it moves ([the product brief](../../../PRODUCT.md#interface-voice)).
 
 ## Synthetic Items
 

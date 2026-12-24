@@ -100,7 +100,7 @@ Workers AI bills by use, so its row recorded `workers-ai-credentials-missing` an
 
 ## The hosted product
 
-Comparable hosted services cost $3 to $13 a month (Karakeep $4, Linkwarden $3, Readwise Reader $7.99, mymind $7.99 to $12.99, from their pricing pages). Threadsift's price is not decided. The rules that bind the hosted product are in [the roadmap](../../roadmap.md#hosted-product-after-the-first-release).
+Comparable hosted services cost $3 to $13 a month (Karakeep $4, Linkwarden $3, Readwise Reader $7.99, mymind $7.99 to $12.99, from their pricing pages). Threadsift's price is not decided. The rules that bind the hosted product are in [the roadmap](../../roadmap.md#hosted-product).
 
 ## The Grok CLI X reader is removed
 

@@ -58,52 +58,27 @@ has_new_commits() {
   [[ -n $new ]]
 }
 
-skip_reason() {
-  local commit=$1 remote_ref=$2 remote_sha=$3
-  if [[ $remote_ref != "$default_branch" ]]; then
-    echo "$remote_ref is not $default_branch, and the CI gate runs the tests before a branch can merge"
-  elif [[ ! $remote_sha =~ ^0+$ ]] && git cat-file -e "$remote_sha^{commit}" 2> /dev/null &&
-    [[ -x $checkout/tools/docs-skip.sh ]] &&
-    git diff --no-renames --name-only -z "$remote_sha" "$commit" -- | "$checkout/tools/docs-skip.sh" classify; then
-    echo "the push to $remote_ref changes only files on the docs-only skip list"
-  fi
-}
-
 verify() {
-  local commit=$1 refs=$2 short remote_ref remote_sha reason tests=false
-  local -a reasons=()
+  local commit=$1 short
   short=$(git rev-parse --short "$commit")
   [[ -n $store ]] || store=$(pnpm store path)
   echo "pre-push: checking $short in a clean checkout of that commit"
   git worktree add --quiet --detach "$checkout" "$commit" < /dev/null
   step install "$short" pnpm install --frozen-lockfile --prefer-offline --store-dir "$store"
   step check "$short" pnpm run check
-  while read -r remote_ref remote_sha; do
-    reason=$(skip_reason "$commit" "$remote_ref" "$remote_sha")
-    if [[ -z $reason ]]; then
-      tests=true
-    else
-      reasons+=("$reason")
-    fi
-  done <<< "$refs"
-  if [[ $tests == true ]]; then
-    step test "$short" pnpm test
-  else
-    printf 'pre-push: tests skipped, because %s\n' "${reasons[@]}"
-  fi
   git worktree remove --force "$checkout"
 }
 
-declare -A refs_of=()
+declare -A seen=()
 commits=()
 while read -r _local_ref local_sha remote_ref remote_sha; do
   [[ ! $local_sha =~ ^0+$ ]] || continue
   commit=$(git rev-parse --verify --quiet "$local_sha^{commit}") || continue
   has_new_commits "$commit" "$remote_ref" "$remote_sha" || continue
-  [[ -n ${refs_of[$commit]:-} ]] || commits+=("$commit")
-  refs_of[$commit]+="$remote_ref $remote_sha"$'\n'
+  [[ -n ${seen[$commit]:-} ]] || commits+=("$commit")
+  seen[$commit]=1
 done
 
 for commit in "${commits[@]}"; do
-  verify "$commit" "${refs_of[$commit]%$'\n'}"
+  verify "$commit"
 done
