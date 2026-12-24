@@ -9,7 +9,6 @@ Why Threadsift is built this way, and the vendor facts behind it, where the code
 - **The Vault mirror is one-way.** The owner reads in Obsidian and edits in Threadsift.
 - **An Export start during a Restore is refused, not queued.** Cancel empties the restored tables, so a queued Export would zip an empty library.
 - **No crawler reads an Instance.** `/robots.txt` answers 404 on purpose: a crawler that robots.txt keeps out never reads the `noindex` header.
-- **Sign-in hashes with SHA-256.** The owner key is generated with 256 random bits, so a slow hash adds no safety, and scrypt costs the Worker about 200 ms of CPU for each sign-in.
 
 ## Screens
 
@@ -98,4 +97,4 @@ The Agentation toolbar is under PolyForm Shield, which conflicts with the AGPL, 
 
 - The GitHub token link asks for 365 days, because GitHub refuses 366.
 - `projectScopedOptionalPeers` keeps the Extension's `eslint` and `jiti` peers out of the root tools' resolution.
-- The `css-what` and `domutils` overrides name exact parent versions. After a parent moves, run `pnpm why -r` and remove an override that matches nothing.
+- The `overrides` name exact parent versions. After a parent moves, run `pnpm why -r` and remove an override that matches nothing.

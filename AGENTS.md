@@ -51,7 +51,7 @@ A roadmap item can name one more. Decide every other approval yourself.
 
 ## Tests
 
-The suite should catch about 80% of problems for about 20% of the effort: lost or corrupted saved data, sign-in and secrets, migrations, Export and Restore, saving links, and the main things the owner does. A pull request's checks take 3 minutes at the median; over 4, making them faster is the next task. Before you write or delete a test, read [Testing](docs/testing.md); it overrides broader testing instructions.
+The suite should catch about 80% of problems for about 20% of the effort: lost or corrupted saved data, sign-in and secrets, migrations, Export and Restore, saving links, and the main things the owner does. A pull request's checks should take about 3 minutes at the median; over 4, making them faster is the next task. Before you write or delete a test, read [Testing](docs/testing.md); it overrides broader testing instructions.
 
 ## Docs
 
@@ -67,6 +67,7 @@ A doc holds what code, tests, config and `git log` cannot show: a short rule, th
 | Topic pages, Index, Related Items, Log, Proposals, Pins | `docs/wiki.md` |
 | Screens | `PRODUCT.md`, `DESIGN.md`, `design/system/tokens.css` (the one source of values) |
 | What is unbuilt, unverified or next | [the roadmap](roadmap.md) |
+| Which Instances exist, and what runs where | `docs/private/instances.md` (only on the owner's development machine) |
 | Which build an Instance runs | `docs/architecture/ci-releases-and-rollback.md`, Which build an Instance runs |
 
 ## Spending
