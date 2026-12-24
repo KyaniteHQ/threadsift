@@ -4,94 +4,32 @@ on:
     branches: [claude/project-thread-v8e1yc]
 permissions:
   contents: read
+env:
+  IMAGE: ghcr.io/kyanitehq/threadsift
 jobs:
-  caches:
+  podman:
     runs-on: ubuntu-26.04
-    timeout-minutes: 6
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
-      - name: cold install, no cache
-        run: |
-          time npm install --global corepack@0.36.0
-          corepack enable pnpm
-          echo "pnpm_config_store_dir=$RUNNER_TEMP/pnpm-store" >> "$GITHUB_ENV"
-          export pnpm_config_store_dir=$RUNNER_TEMP/pnpm-store
-          time pnpm --version
-          time pnpm install --frozen-lockfile
-          du -sh $RUNNER_TEMP/pnpm-store node_modules ~/.cache/node/corepack ~/.local/share/pnpm || true
-          find ~ -maxdepth 6 -name '*pnpm*' -not -path '*/work/*' | head -20
-      - name: sizes
-        run: |
-          time tar -C "$RUNNER_TEMP" -cf - pnpm-store | zstd -T0 -3 | wc -c
-          time tar -cf - node_modules extension/node_modules | zstd -T0 -3 | wc -c
-      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: node_modules
-          key: exp-nm-${{ hashFiles('pnpm-lock.yaml') }}-1
-        continue-on-error: true
-      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/pnpm-store
-          key: exp-store-${{ hashFiles('pnpm-lock.yaml') }}-1
-        continue-on-error: true
-  restore:
-    needs: caches
-    runs-on: ubuntu-26.04
-    timeout-minutes: 6
+    timeout-minutes: 8
     strategy:
       fail-fast: false
       matrix:
-        what: [nm, store]
+        cache: ["", ghcr.io/kyanitehq/threadsift]
         n: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: matrix.what == 'nm'
-        with:
-          path: node_modules
-          key: exp-nm-${{ hashFiles('pnpm-lock.yaml') }}-1
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: matrix.what == 'store'
-        with:
-          path: ${{ runner.temp }}/pnpm-store
-          key: exp-store-${{ hashFiles('pnpm-lock.yaml') }}-1
-      - run: |
-          npm install --global corepack@0.36.0
-          corepack enable pnpm
-          export pnpm_config_store_dir=$RUNNER_TEMP/pnpm-store
-          time pnpm --version
-          time pnpm install --frozen-lockfile
-          time pnpm exec oxlint --version
-          time pnpm exec playwright install --only-shell chromium
-          time pnpm run check
-  podman:
-    runs-on: ubuntu-26.04
-    timeout-minutes: 8
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
       - uses: ./.github/actions/setup-podman
-      - name: diagnose
-        env:
-          THREADSIFT_CACHE_FROM: ghcr.io/kyanitehq/threadsift
+      - name: first podman call
         run: |
-          df -h / /mnt; podman --version; nproc; free -m
-          time podman info > info.txt; grep -A12 'graphDriver\|graphRoot' info.txt
-          time podman image exists foo || true
-          time tools/image-build.sh localhost/threadsift:smoke 2>&1 | ts '%.s' | cut -c1-200
+          time podman --log-level=debug info 2>&1 | grep -v '^ '
+          time podman info | grep -A8 graph
+      - name: build
+        env:
+          THREADSIFT_CACHE_FROM: ${{ matrix.cache }}
+        run: time tools/image-build.sh localhost/threadsift:smoke
+      - name: start
+        run: |
           for i in 1 2; do
             start=$(date +%s%3N)
             podman run -d --rm --name t$i --publish 127.0.0.1:880$i:8080 --env SETUP_CODE=ssssssssssssssssssssssssssssssssssss --env THREADSIFT_SECRET_KEY=$(openssl rand -hex 32) localhost/threadsift:smoke
@@ -100,7 +38,53 @@ jobs:
             echo "ready $(( $(date +%s%3N) - start ))"
           done
           podman history localhost/threadsift:smoke
-      - name: build without the registry cache
-        run: |
-          podman rm -af; podman rmi -af
-          time tools/image-build.sh localhost/threadsift:smoke 2>&1 | ts '%.s' | cut -c1-200
+  smoke:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [worker, container]
+        n: [1, 2]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-podman
+      - uses: ./.github/actions/setup-pnpm
+      - run: pnpm exec playwright install --only-shell chromium
+      - if: matrix.target == 'worker'
+        run: pnpm run build
+      - if: matrix.target == 'container'
+        run: tools/image-build.sh localhost/threadsift:smoke
+        env:
+          THREADSIFT_CACHE_FROM: ${{ env.IMAGE }}
+      - run: DEBUG=pw:webserver pnpm exec playwright test --project=smoke --reporter=json > r.json; node -e 'const r=require("./r.json");const w=(s,d)=>{console.log(" ".repeat(d)+s.duration+" "+s.title);for(const x of s.steps||[])w(x,d+2)};const f=s=>{(s.specs||[]).forEach(p=>p.tests.forEach(t=>t.results.forEach(x=>{console.log(x.status,x.startTime,x.duration,p.title);(x.steps||[]).forEach(y=>w(y,2))})));(s.suites||[]).forEach(f)};r.suites.forEach(f);console.log(r.stats)'
+        env:
+          THREADSIFT_TARGET: ${{ matrix.target }}
+          THREADSIFT_IMAGE: localhost/threadsift:smoke
+  core:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 6
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1/1, 1/3, 2/3, 3/3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-pnpm
+      - run: pnpm test --shard=${{ matrix.shard }} --reporter=junit --outputFile=/tmp/core.xml
+      - run: grep '<testsuite ' /tmp/core.xml | sed -E 's/.*name="([^"]*)".* time="([^"]*)".*/T \2 \1/' | sort -k2 -rn | head -160
+  extension:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-pnpm
+      - run: pnpm exec playwright install --no-shell chromium
+      - run: pnpm run package:extension
+      - run: lscpu | head -20; cat /etc/fstab; mount | grep -w '/'

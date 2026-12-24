@@ -67,6 +67,10 @@ function serverOf(port: number, state: string) {
 
 process.env["THREADSIFT_SMOKE_RESTORE_URL"] = urlOf(RESTORE_PORT);
 
+function startedBeside({ url: _url, ...server }: ReturnType<typeof serverOf>) {
+  return server;
+}
+
 const FIRST_INSTANCE = serverOf(PORT, ".wrangler/smoke");
 
 export default defineConfig({
@@ -93,5 +97,5 @@ export default defineConfig({
   ],
   webServer: LIVE
     ? [FIRST_INSTANCE]
-    : [FIRST_INSTANCE, serverOf(RESTORE_PORT, ".wrangler/smoke-restore")],
+    : [startedBeside(serverOf(RESTORE_PORT, ".wrangler/smoke-restore")), FIRST_INSTANCE],
 });

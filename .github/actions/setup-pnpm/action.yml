@@ -13,11 +13,6 @@ runs:
         npm install --global corepack@0.36.0
         corepack enable pnpm
         echo "pnpm_config_store_dir=$RUNNER_TEMP/pnpm-store" >> "$GITHUB_ENV"
-    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: ${{ runner.temp }}/pnpm-store
-        key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-        restore-keys: pnpm-store-${{ runner.os }}-
     - name: Install the dependencies
       shell: bash
       run: pnpm install --frozen-lockfile
