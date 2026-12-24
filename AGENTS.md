@@ -75,7 +75,7 @@ A doc holds what code, tests, config and `git log` cannot show: a short rule, th
 Workers AI and the X API bill the owner by use, so no test, smoke, gate, workflow or comparison run calls either.
 
 - Workers AI: only a proof by hand on a scratch Worker Instance, after reading the account's Neurons for the UTC day, within the free 10,000 ([pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/)). Never save it as the Provider of the owner's Instance.
-- X API: only `x-api:probe` or a hand run that a check needs. State its cap first; its worst-case cost must fit what is left of the limit in [the roadmap](roadmap.md#what-waits-for-the-owners-yes).
+- X API: only a hand run that a check needs. State its cap first; its worst-case cost must fit what is left of the limit in [the roadmap](roadmap.md#what-waits-for-the-owners-yes).
 
 ## Data and private values
 

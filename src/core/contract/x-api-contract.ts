@@ -18,7 +18,7 @@ export const X_API_USER_MICROS = 10_000;
 
 export const X_API_USAGE_READ_MICROS = 200_000;
 
-export const X_REFERENCE_TYPES = 3;
+const X_REFERENCE_TYPES = 3;
 
 export const X_API_LOOKUP_WORST = {
   posts: 1 + X_REFERENCE_TYPES,

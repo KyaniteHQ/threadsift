@@ -74,16 +74,6 @@ Only collaborators can open a pull request today (a repository setting).
 - The container run installs Claude Code with the 3-day wait, so a release that breaks the executor fails the check only days later.
 - When the owner's plan is at its usage limit, Verify fails with `provider-busy`. That is not a fault of the build.
 
-## X API probe
-
-`devenv tasks run x-api:probe` spends the owner's X credit. Only the owner or the roadmap's orchestrator runs it, by hand, within [Spending](../../AGENTS.md#spending).
-
-- Measured on 2026-11-26: the users and quoted posts in `includes` are billed. A lookup of a deleted, protected or suspended post answers 200 with an `errors` entry, never 404, and cost nothing. A protected and a suspended post look the same. The price of a usage read is unknown.
-- A balance lags by up to 60 s and has 2 decimals, so a spend is exact only to 0.01 USD.
-- X bills a post or user once per UTC day. Run S5 on the same UTC day as S4, and give S2 and S3 posts that nothing read that day.
-- X allows one active compliance job, so a job left by a killed run makes the next create answer 409.
-- The probe sends with `https.request`, because Node's `fetch` repeats a request after a 421, and X could bill it twice.
-
 ## Which build an Instance runs
 
 An Instance reports no build, and its image label `org.opencontainers.image.version` holds only the release version. Every step below only reads.

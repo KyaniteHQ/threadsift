@@ -103,7 +103,7 @@ One agent takes one item from start to live by [Ship a change](AGENTS.md#ship-a-
 The list is in [Ask the owner only before](AGENTS.md#ask-the-owner-only-before). Three X API figures are different things:
 
 - **Budget of this roadmap:** 20 USD in total, the owner's limit. Probes, seeding, candidate reads and scheduled checks on proof Instances count. The recorded spend is 0.23 USD (Daily check proofs, 2026-12-06). Add each later run here.
-- **Balance of the account:** 80 USD left, as the owner said on 2026-12-24. It is no permission to spend more than the budget.
-- **Spending limit in X's console:** not set. Until it is, `x-api:probe` keeps its own cap. After it, the probe tool goes.
+- **Balance of the account:** 80.67 USD of free credits on 2026-12-25, which expire on 2027-08-30. It is no permission to spend more than the budget.
+- **Spend cap in X's console:** 20 USD for each billing cycle, set on 2026-12-25. It covers everything that uses the account, the owner's Instance included, and X refuses every request once it is reached, until the next cycle. It starts again each cycle, so it does not replace the budget.
 
 The OAuth 1.0a user token of the test posts stays active (decided 2026-12-09).
