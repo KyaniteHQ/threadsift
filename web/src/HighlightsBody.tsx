@@ -4,6 +4,7 @@ import { Ghosts } from "./Ghosts.tsx";
 import { HIGHLIGHTS_PAGE } from "./highlights-page-text.ts";
 import { HighlightsList } from "./HighlightsList.tsx";
 import type { ListedProps } from "./HighlightsList.tsx";
+import { LoadingHighlights } from "./LoadingPages.tsx";
 import { DEMO_TEXT } from "./text.ts";
 import { useShownRows } from "./use-hidden.ts";
 import type { PageState, Ready } from "./use-highlights-page.ts";
@@ -30,7 +31,9 @@ export function HighlightsBody({ state, ...listed }: Readonly<ListedProps & { st
   if (state.status === "failed") return null;
 
   return state.status === "loading" ? (
-    <Ghosts label={HIGHLIGHTS_PAGE.loading} />
+    <Ghosts label={HIGHLIGHTS_PAGE.loading}>
+      <LoadingHighlights />
+    </Ghosts>
   ) : (
     <LoadedEntries state={state} {...listed} />
   );

@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 
 import { HelpTip } from "./HelpTip.tsx";
-import { useInSetting } from "./setting-context.ts";
 
 export const SETTING_FORM = "flex max-w-(--settings-form) flex-col gap-s2";
 
@@ -28,16 +27,12 @@ export const SETTING_PROBLEM = "m-0 max-w-(--settings-form) text-meta text-warn"
 export const SETTING_LINK =
   "inline-flex min-h-target items-center self-start text-body text-text underline underline-offset-[0.28em] hover:decoration-2";
 
-export const CHOICES = "flex flex-wrap gap-x-s5 phone:gap-x-s4";
+export const CHOICES = "flex flex-wrap gap-x-s4 phone:gap-x-s3";
 
 export const CHOICE =
-  "relative inline-flex min-h-target min-w-target cursor-pointer items-center justify-center text-body text-muted underline-offset-[0.42em] decoration-(length:--current-w) hover:text-text has-checked:text-text has-checked:underline has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-acc-ink";
+  "relative inline-flex min-h-target min-w-target cursor-pointer items-center text-body text-muted underline-offset-[0.42em] decoration-(length:--current-w) hover:text-text has-checked:text-text has-checked:underline has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-acc-ink";
 
 export const ASK = "m-0 flex min-w-0 flex-col items-stretch gap-s2 border-0 p-0";
-
-export function useChoiceClass(): string {
-  return useInSetting() ? CHOICE : "st-b";
-}
 
 export function Choices({
   labelledBy,

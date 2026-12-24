@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 
-import { useChoiceClass } from "./SettingParts.tsx";
+import { CHOICE } from "./SettingParts.tsx";
 
 export function RadioChoice<Value>({
   id,
@@ -25,13 +25,12 @@ export function RadioChoice<Value>({
   focusKey?: string;
   pick: (value: Value) => void;
 }>) {
-  const className = useChoiceClass();
   const choose = useCallback(() => {
     pick(value);
   }, [pick, value]);
 
   return (
-    <label className={className} htmlFor={id}>
+    <label className={CHOICE} htmlFor={id}>
       <input
         id={id}
         type="radio"

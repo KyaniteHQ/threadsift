@@ -101,6 +101,7 @@
       "search-rebuild.ts",
       "search.ts",
       "settle.ts",
+      "shelf-item.ts",
       "supplied-publish.ts"
     ],
     "wiki": [

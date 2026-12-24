@@ -204,6 +204,9 @@ fieldset.fl-group {
   display: flex;
   flex-wrap: wrap;
   gap: 0 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .chip {
   display: inline-flex;
@@ -471,12 +474,6 @@ fieldset.fl-group {
   line-height: 1.16;
   overflow-wrap: anywhere;
   text-wrap: balance;
-}
-.it-cover-text::before {
-  content: "“";
-}
-.it-cover-text::after {
-  content: "”";
 }
 
 .it-day {
@@ -816,7 +813,7 @@ fieldset.fl-group {
   border-radius: 0;
 }
 
-:is(.it-ghost, .shelf-ghost, .it-day) i {
+:is(.it-ghost, .shelf-ghost, .it-day, .bones) i {
   display: block;
   height: 0.72lh;
   margin-block: 0.14lh;
@@ -824,7 +821,7 @@ fieldset.fl-group {
   background: var(--skeleton);
 }
 @media (prefers-reduced-motion: no-preference) {
-  :is(.it-ghost, .shelf-ghost, .it-day) i {
+  :is(.it-ghost, .shelf-ghost, .it-day, .bones) i {
     animation: shimmer var(--loop-pulse) ease-in-out infinite;
   }
 }
@@ -849,7 +846,7 @@ fieldset.fl-group {
 .shelf-ghost .shelf-heading i {
   width: 120px;
 }
-:is(.it-ghost, .shelf-ghost) .it-pic,
+:is(.it-ghost, .shelf-ghost, .bones) .it-pic,
 .tcs-ghost .tc {
   background: var(--skeleton);
 }

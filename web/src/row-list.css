@@ -33,6 +33,39 @@
   margin: 0;
 }
 
+.bones :is(.ix-row, .ti-row, .hp-group) {
+  min-width: 0;
+}
+[data-style="reading-room"] .bones :is(.ix-row, .ti-row, .hp-group) {
+  background: color-mix(in srgb, var(--skeleton) 50%, var(--bg));
+}
+.bones :is(.ix-name, .ix-line, .ti-name, .ti-from, .ti-sum, .hp-quote, .hp-item) {
+  display: block;
+  margin-block: 0;
+}
+.app .bones .hp-quote {
+  background: none;
+}
+.app .bones .it-pic::after {
+  content: none;
+}
+.bones .hp-item {
+  flex: 1;
+}
+.bones :is(.ix-name, .ti-name) i {
+  width: 60%;
+}
+.bones .ti-from i {
+  width: 72px;
+}
+.bones :is(.ix-line, .tp-line, .ti-sum, .hp-quote, .hp-item) i:last-child {
+  width: 60%;
+}
+.pg-title:empty {
+  width: min(9em, 60%);
+  background: linear-gradient(var(--skeleton) 0 0) 0 50% / 100% 0.7em no-repeat;
+}
+
 .ghosts {
   display: grid;
   gap: var(--s6);

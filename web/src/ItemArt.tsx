@@ -56,14 +56,14 @@ function RowPicture({
   );
 }
 
-function Cover({ source, cover }: Readonly<Pick<ShelfItem, "source" | "cover">>) {
+export function Cover({ source, cover }: Readonly<Pick<ShelfItem, "source" | "cover">>) {
   return (
     <span className="it-pic it-cover" aria-hidden="true">
       {cover === null ? (
         <SourceSign source={source} />
       ) : (
         <span className="it-cover-text" dir="auto">
-          {cover}
+          {`“${cover}”`}
         </span>
       )}
     </span>

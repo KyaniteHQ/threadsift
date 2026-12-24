@@ -42,7 +42,9 @@
   }
 
   &:is([data-style="marker"], [data-style="ink"], [data-style="reading-room"]) .rail .fl-h,
-  &:is([data-style="marker"], [data-style="ink"], [data-style="reading-room"]) .rail .sel > .label {
+  &:is([data-style="marker"], [data-style="ink"], [data-style="reading-room"]) .rail .sel > .label,
+  .hp-tools .rail .fl-h,
+  .hp-tools .rail .sel > .label {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -50,7 +52,7 @@
     clip-path: inset(50%);
   }
 
-  &:is([data-style="desk"], [data-style="field"]) .rail {
+  &:is([data-style="desk"], [data-style="field"]) .lib .rail {
     position: sticky;
     inset-block-start: 0;
     align-self: start;

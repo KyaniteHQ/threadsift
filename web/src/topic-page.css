@@ -28,23 +28,16 @@
   overflow-wrap: anywhere;
 }
 .tp-cite {
-  display: inline-block;
-  max-inline-size: 14em;
-  margin-inline: calc(var(--s1) / 2);
-  overflow: clip;
+  margin-inline-end: var(--s2);
   color: inherit;
   text-decoration: underline 1px;
-  text-overflow: ellipsis;
   text-underline-offset: 0.2em;
-  vertical-align: bottom;
-  white-space: nowrap;
 }
 .app[data-bp~="phone"] .tp-cite {
-  display: block;
-  max-inline-size: 100%;
+  display: flex;
+  align-items: center;
   min-block-size: var(--target);
-  margin-inline: 0;
-  line-height: var(--target);
+  margin-inline-end: 0;
 }
 .tp-status {
   display: flex;
@@ -238,6 +231,14 @@ a.fl-link {
   grid-template-columns: minmax(0, 1fr);
   gap: var(--s3);
   color: var(--band-muted);
+}
+[data-style="gallery"] .pg-head[data-topic] > .it-pic {
+  flex: 0 1 auto;
+  aspect-ratio: 1200 / 630;
+  min-height: 180px;
+  max-height: calc(var(--vh) * 0.42);
+  margin-block-start: 18px;
+  box-shadow: var(--pic-shadow);
 }
 [data-style="gallery"] .ti-list {
   gap: 20px;

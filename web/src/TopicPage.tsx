@@ -1,19 +1,21 @@
+import { useRef } from "react";
+
 import { Ghosts } from "./Ghosts.tsx";
-import { KnownDisagreements } from "./KnownDisagreements.tsx";
+import { LoadingOverview, LoadingTopicItems } from "./LoadingPages.tsx";
 import { MissingPage } from "./MissingPage.tsx";
 import { Page, PageHead } from "./PageFrame.tsx";
 import type { Route } from "./routing.ts";
 import { titleOf } from "./screens.ts";
 import { TOPIC_PAGE } from "./topic-text.ts";
-import { TopicItemsSection } from "./TopicItemsSection.tsx";
-import { TopicOverview } from "./TopicOverview.tsx";
+import { TopicHead, TopicMain } from "./TopicParts.tsx";
 import { PageNotLoaded } from "./Unreachable.tsx";
 import { useTopicPage } from "./use-topic-page.ts";
 
 type Read = Readonly<ReturnType<typeof useTopicPage>>;
 
 function Topic({ page }: Readonly<{ page: Read }>) {
-  const { state, retry, loadMore, writeOverview, writeRefused } = page;
+  const { state, retry } = page;
+  const pane = useRef<HTMLElement>(null);
 
   if (state.status === "missing") return <MissingPage />;
 
@@ -29,21 +31,18 @@ function Topic({ page }: Readonly<{ page: Read }>) {
         topic={ready?.topic.color ?? "none"}
       >
         {ready === null ? (
-          <Ghosts label={TOPIC_PAGE.loading} />
+          <Ghosts label={TOPIC_PAGE.loading}>
+            <LoadingOverview />
+          </Ghosts>
         ) : (
-          <TopicOverview
-            overview={ready.overview}
-            write={writeOverview}
-            writeRefused={writeRefused}
-          />
+          <TopicHead ready={ready} page={page} pane={pane} />
         )}
       </PageHead>
-      <main className="pg-col" aria-busy={ready === null}>
-        {ready === null ? null : (
-          <>
-            <KnownDisagreements disagreements={ready.disagreements} />
-            <TopicItemsSection state={ready} loadMore={loadMore} />
-          </>
+      <main ref={pane} className="pg-col" aria-busy={ready === null}>
+        {ready === null ? (
+          <LoadingTopicItems />
+        ) : (
+          <TopicMain ready={ready} loadMore={page.loadMore} />
         )}
       </main>
     </Page>

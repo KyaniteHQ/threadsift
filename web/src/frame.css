@@ -89,7 +89,7 @@
   text-decoration: underline var(--current-w);
   text-underline-offset: 0.42em;
 }
-.masthead :is(a, button):focus-visible,
+.masthead :is(a, button):not(.st-pop *):focus-visible,
 .mh-tabs a:focus-visible {
   outline-color: var(--mh-current);
 }

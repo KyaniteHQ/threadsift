@@ -70,7 +70,7 @@ export const UNFILTERED_NOTES = {
     "Showing comments without a digest. A digest is running. Only kept comments will show once it’s ready.",
   failed: "Showing comments without a digest. The last run failed.",
   "no-provider": "Showing comments without a digest. Save a provider to make one.",
-  "not-run": "Showing comments without a digest. No run is queued.",
+  "not-run": "Showing comments without a digest.",
   older: "Showing comments without the digest. It used earlier text.",
 } as const satisfies Record<UnfilteredCause, string>;
 

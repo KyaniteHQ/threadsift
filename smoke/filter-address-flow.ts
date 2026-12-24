@@ -2,13 +2,7 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import { HIGHLIGHTS_PAGE } from "../web/src/highlights-page-text.ts";
-import {
-  FILTERS_BUTTON,
-  FILTER_DIALOG,
-  FILTER_GROUPS,
-  SEARCH_LABEL,
-  SOURCE_LABELS,
-} from "../web/src/text.ts";
+import { FILTER_DIALOG, FILTER_GROUPS, SEARCH_LABEL, SOURCE_LABELS } from "../web/src/text.ts";
 import { ADDRESS_TAG, FIRST, NOTE_WORD, rows } from "./address-items.ts";
 
 interface Listing {
@@ -18,7 +12,7 @@ interface Listing {
   readonly word: string;
   readonly entries: string;
   readonly typed: readonly [first: string, longer: string];
-  readonly dialog: boolean;
+  readonly done: string;
 }
 
 const LIBRARY_LIST: Listing = {
@@ -28,7 +22,7 @@ const LIBRARY_LIST: Listing = {
   word: "starts",
   entries: "article.it",
   typed: ["addr", "addre"],
-  dialog: true,
+  done: FILTER_DIALOG.done,
 };
 
 const HIGHLIGHTS_LIST: Listing = {
@@ -38,7 +32,7 @@ const HIGHLIGHTS_LIST: Listing = {
   word: NOTE_WORD,
   entries: ".hp-entry",
   typed: [NOTE_WORD.slice(0, 3), NOTE_WORD.slice(0, 4)],
-  dialog: false,
+  done: HIGHLIGHTS_PAGE.showFiltered,
 };
 
 const TOPIC = new URLSearchParams({ topic: FIRST.name.toLowerCase() }).toString();
@@ -51,7 +45,7 @@ const historyLength = (page: Page): Promise<number> => page.evaluate(() => histo
 
 const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
 
-function searchOn(page: Page, { path, label, dialog }: Listing) {
+function searchOn(page: Page, { path, label, done }: Listing) {
   const field = page.getByRole("searchbox", { name: label, exact: true });
 
   return {
@@ -62,14 +56,13 @@ function searchOn(page: Page, { path, label, dialog }: Listing) {
         .toBe(path + search);
       await expect(field).toHaveValue(text);
     },
-    openFilters: () => (dialog ? Promise.resolve() : press(page, FILTERS_BUTTON)),
     chooseSource: async (): Promise<void> => {
-      if (dialog) await press(page, FILTER_DIALOG.open);
+      await press(page, FILTER_DIALOG.open);
       await page
         .getByRole("group", { name: FILTER_GROUPS.source, exact: true })
         .getByRole("button", { name: SOURCE_LABELS.article })
         .click();
-      if (dialog) await press(page, FILTER_DIALOG.done);
+      await press(page, done);
     },
   };
 }
@@ -95,10 +88,9 @@ async function filtersSurviveARefresh(page: Page, listing: Listing): Promise<voi
 
 async function pauseEndsAfterBack(page: Page, listing: Listing): Promise<void> {
   const [first, longer] = listing.typed;
-  const { field, shows, openFilters, chooseSource } = searchOn(page, listing);
+  const { field, shows, chooseSource } = searchOn(page, listing);
 
   await page.goto(listing.path);
-  await openFilters();
   await field.fill(first);
   await shows(`?q=${first}`, first);
   await chooseSource();
@@ -116,10 +108,9 @@ async function pauseEndsAfterBack(page: Page, listing: Listing): Promise<void> {
 
 async function choiceBeforeThePauseEnds(page: Page, listing: Listing): Promise<void> {
   const [first] = listing.typed;
-  const { field, shows, openFilters, chooseSource } = searchOn(page, listing);
+  const { field, shows, chooseSource } = searchOn(page, listing);
 
   await page.goto(listing.path);
-  await openFilters();
   await page.clock.pauseAt((await page.evaluate(() => Date.now())) + PAUSE_ENDED_MS);
   await field.fill(first);
   await chooseSource();

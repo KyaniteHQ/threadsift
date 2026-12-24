@@ -1,7 +1,7 @@
 import { Alert } from "./Alert.tsx";
+import { notesOf } from "./look-row.ts";
+import type { RowProps } from "./look-row.ts";
 import { SETTING_NOTE, SETTING_PROBLEM } from "./SettingParts.tsx";
-import { notesOf } from "./SettingsRows.tsx";
-import type { RowProps } from "./SettingsRows.tsx";
 
 export function LookNotes({ row, look, labelId }: RowProps) {
   return notesOf(row, look).map(({ id, text, failed }) => {

@@ -34,15 +34,17 @@ export const X_API_TEXT = {
   checkingNow: "Checking…",
   checkNeed:
     "Stored posts: {posts}; the daily check reserves {batchNeed}, and Check now costs at most {need}.",
-  dailyLabel: "Daily check",
-  stateRunning: "Waiting for X to finish.",
-  stateProgress: "Checked {looked} of {ids} so far.",
-  stateDone: "Finished {when}: {ids} checked, {removed} removed, {refreshed} refreshed.",
-  stateFailed: "Stopped {when}. {reason}",
+  lastCheck: "Last check",
+  stateWaiting: "The daily check is waiting for X to finish.",
+  stateProgress: "Check now: {looked} of {ids} posts so far",
+  stateDone: "{name}: {day}",
+  stateFailed: "{name}: stopped {day}.",
+  doneDetail: "{ids} checked, {removed} removed, {refreshed} refreshed. Finished {when}.",
+  failedDetail: "Stopped {when}.",
   partOld:
-    "X didn’t finish one batch in time, so the daily check runs in two parts. This run checks posts older than a year.",
+    "X didn’t finish in time, so the daily check runs in two parts. This one checked posts older than a year.",
   partRecent:
-    "X didn’t finish one batch in time, so the daily check runs in two parts. This run checks posts newer than a year.",
+    "X didn’t finish in time, so the daily check runs in two parts. This one checked posts newer than a year.",
   retryHourly: "The daily check tries again within the hour.",
   checkRestoring:
     "Check now couldn’t start during a restore. Try again after the restore finishes, or cancel it under Backup in Settings.",

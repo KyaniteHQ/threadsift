@@ -119,10 +119,8 @@ export function isMerge(proposal: Readonly<Proposal>): proposal is MergeProposal
 export const PROPOSAL_WORDS = {
   acceptFailed: "Couldn’t accept this proposal.",
   applying: "Applying…",
-  applyFailedOnce:
-    "Applying this merge failed once. Threadsift will try again. The instance logs have a merge-unit-failed line with the error class and any database code.",
-  applyFailedMany:
-    "Applying this merge failed {count} times. Threadsift will try again. The instance logs have a merge-unit-failed line with the error class and any database code.",
+  applyFailedOnce: "Applying this merge failed once. Threadsift will try again.",
+  applyFailedMany: "Applying this merge failed {count} times. Threadsift will try again.",
   restoring:
     "Nothing changed during the restore. Try again after it finishes, or cancel it under Backup in Settings.",
   mergeBusy: "Another merge is already running. Try again once it finishes.",

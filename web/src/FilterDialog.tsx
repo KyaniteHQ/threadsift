@@ -4,18 +4,20 @@ import type { ReactNode, RefObject } from "react";
 
 import { SheetDialog } from "./Dialog.tsx";
 import { FilterPanel } from "./Filters.tsx";
-import type { Filtering, TopicControl } from "./Filters.tsx";
+import type { Filtering } from "./Filters.tsx";
 import { FILTER_DIALOG } from "./text.ts";
 
 export function FilterDialog({
   filtering,
   topics,
   button,
+  done = FILTER_DIALOG.done,
   children,
 }: Readonly<{
   filtering: Filtering | null;
-  topics: TopicControl;
+  topics: boolean;
   button: RefObject<HTMLButtonElement | null>;
+  done?: string;
   children: ReactNode;
 }>) {
   const [open, setOpen] = useState(false);
@@ -46,7 +48,7 @@ export function FilterDialog({
           {filtering === null ? null : <FilterPanel topics={topics} filtering={filtering} />}
         </div>
         <div className="sheet-foot">
-          <Base.Close className="btn btn-acc">{FILTER_DIALOG.done}</Base.Close>
+          <Base.Close className="btn btn-acc">{done}</Base.Close>
         </div>
       </SheetDialog>
     </>

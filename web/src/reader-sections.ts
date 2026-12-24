@@ -47,6 +47,15 @@ const CONTENTS_MIN = 2;
 
 const HEADING_BUDGET = 12;
 
+const COLUMN_MIN = 8;
+
+export function needsColumn(entries: ReadonlyArray<ContentsEntry>): boolean {
+  return (
+    entries.length >= COLUMN_MIN ||
+    entries.some((entry) => entry.kind === "heading" && entry.depth > 1)
+  );
+}
+
 export interface CommentsSection {
   readonly note: string | null;
   readonly action: "digest" | "provider" | null;

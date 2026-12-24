@@ -106,11 +106,6 @@ components:
     rounded: "{rounded.r2}"
     padding: "0 12px"
     height: "40px"
-  segment-pressed:
-    backgroundColor: "{colors.accent}"
-    textColor: "{colors.on-accent}"
-    rounded: "{rounded.r1}"
-    height: "30px"
   kept-strip:
     textColor: "{colors.text}"
     typography: "{typography.meta}"
@@ -135,7 +130,7 @@ Every Look setting is a `data-*` attribute on the app root, and each option swap
 Each Style sets every colour in Light, Dark and Sepia. The names below mean the same in all six. The accent carries every selected, focused and linked state.
 
 ### Primary
-- **Accent** (`accent`, `--acc`): the fill of the main button and of a checked segment.
+- **Accent** (`accent`, `--acc`): the fill of the main button.
 - **Accent ink** (`accent-ink`, `--acc-ink`): the accent as text and outline (links, the focus ring, the focused field's border), because it holds 4.5:1 as text. The accent fill does not in every Style: Desk's is orange.
 - **Accent soft** (`accent-soft`, `--acc-soft`): the pale tint of selected areas, such as the current entry of the Menu.
 - **On accent** (`on-accent`): text and icons on a full accent fill.
@@ -143,7 +138,7 @@ Each Style sets every colour in Light, Dark and Sepia. The names below mean the 
 ### Neutral
 - **Page** (`bg`), **Surface** (`surface`) and **Sunk surface** (`surface-2`): the app background; controls, cards and boxes; and hover fills, code and the ground of a picture that is still loading.
 - **Press fill** (`press`): the fill of a control while it is pressed, one step past the hover fill.
-- **Hairline** (`line`) and **Strong hairline** (`line-2`): container edges; the heavier lines (segmented control frames, the Look panel, the Menu and the paste card).
+- **Hairline** (`line`) and **Strong hairline** (`line-2`): container edges; the heavier lines (the Look panel, the Menu and the paste card).
 - **Control line** (`ctl-line`): the edge of buttons, fields and selects, and the outline of a field.
 - **Ink** (`text`) and **Muted ink** (`muted`): primary text; metadata, counts, labels, hints and placeholders.
 - **Status** (`ok`, `warn`): the paste card's done and failed tones, used as text colour only. A saved Item that carries a note, such as a missing title, uses the warn tone and icon instead of the done check.
@@ -220,7 +215,7 @@ Corners follow size: `r1` for small parts, `r2` for controls and `r3` for large 
 ## Components
 
 ### Buttons
-The accent button is for a main action, such as Continue reading on the Shelf, the main button of a paste card or of a form, Show items in the filter dialog and the Save button in the Reader's Note box. A page has one accent button at most. Add in the masthead is a quiet button, and it is the accent button only in a Library with no Item yet, where no Shelf shows. Its other actions are neutral buttons, or a quiet button: bold text with an underline and a 44px target. On Proposals no choice weighs more than another, so each Proposal has a neutral and a quiet button and the page has no accent button. On the pages and the doors every control is at least 44px tall. Changing Theme switches the fill together with the text so the label keeps its contrast. A press fills a neutral button with the press fill; an accent-filled button and a checked segment keep their fill and show a 1px inner ring in the text colour of the fill. The danger button keeps the hover fill and shows a 1px inner ring, because its mark loses contrast on the press fill. In forced colours, a checked segment draws `Highlight` with `HighlightText` and turns forced-colour adjustment off, because Chromium otherwise draws a backplate in the page colour behind its text, and keyboard focus on it draws its ring in `CanvasText`. Disabled buttons show no press. The names ending in pressed in the front matter mean the toggled state, and button-press means the moment of the press.
+The accent button is for a main action, such as Continue reading on the Shelf, the main button of a paste card or of a form, the button that closes the filter dialog and the Save button in the Reader's Note box. A page has one accent button at most. Add in the masthead is a quiet button, and it is the accent button only in a Library with no Item yet, where no Shelf shows. Its other actions are neutral buttons, or a quiet button: bold text with an underline and a 44px target. On Proposals no choice weighs more than another, so each Proposal has a neutral and a quiet button and the page has no accent button. On the pages and the doors every control is at least 44px tall. Changing Theme switches the fill together with the text so the label keeps its contrast. A press fills a neutral button with the press fill; an accent-filled button and a checked segment keep their fill and show a 1px inner ring in the text colour of the fill. The danger button keeps the hover fill and shows a 1px inner ring, because its mark loses contrast on the press fill. In forced colours, a checked segment draws `Highlight` with `HighlightText` and turns forced-colour adjustment off, because Chromium otherwise draws a backplate in the page colour behind its text, and keyboard focus on it draws its ring in `CanvasText`. Disabled buttons show no press. The names ending in pressed in the front matter mean the toggled state, and button-press means the moment of the press.
 
 ### Chips
 - **Filter chips:** where the filters stand in a dialog, each chosen Source, Topic and Tag shows as a chip under the search field. A press removes it, and the focus moves to the next chip or to Filter.
@@ -236,12 +231,12 @@ The accent button is for a main action, such as Continue reading on the Shelf, t
 
 ### Navigation
 - **Filters:** three groups in one order: Source, Topic and Tag. No group has a box, a separator or a count. Reddit, X and GitHub are their logos, with the name in a tooltip. A chosen Source or Topic is underlined, and a press on it takes it off again. A choice that no Item of the list on show fits is faint and cannot be pressed. The first 5 Topics show, and More topics shows the rest. The Topic filter says its colour with a square in Marker.
-- **Filters on the Highlights page:** the same parts in a row under the search field, with a select for the Topic too. Under `--bp-narrow` they fold behind Filters.
+- **Filters on the Highlights page:** the parts of the Library, with the same words. Where the Library opens the filters in a dialog, this page does too. In the other widths they stand in one row under the search field, without the names of the groups. The page has no Topic covers, so in Reading room the Topics are words.
 - **Views:** To read, Started and All are plain links after the search field, with no count and no box. The current one takes the text colour and an accent line under it. Each link is a 44px target. A list never says how much is left to read.
 - **Sort order:** a select at the end of the row that holds the search field and the Views. In one column it stands in the filter dialog, whose name is then Filter and sort. Only a screen reader hears how many Items the list holds. The Highlights page shows its count there: it holds two lines for the count, which then ends in an ellipsis, so a longer count moves neither the "Newest first" label nor the list. Where the count would get too little room beside the label, as on a 320px phone or with enlarged text, the count takes the whole first row and the label sits under it. The page holds the two lines only under `--bp-narrow`: on a wider screen a very long search can add a line and move its list.
 - **Masthead:** the current page's link carries an underline, or a pen stroke in Marker, and keeps that mark in forced-colours mode. The bar at the bottom of a phone marks it the same way.
 - **Menu:** it holds the pages that are not in the masthead and the sign-out. A Demo visitor sees neither the owner's pages nor the sign-out. The entry of the page on show carries an accent-ink line at its start as well as the accent tint and weight 600, because the tint alone measures under 3:1 against the surface. Where the row keeps no notice, a dot on the Menu button says that Proposals are open, and the button's accessible name gives their number.
-- **Look panel:** it holds no page links. The masthead popover stays where it opened until it closes, so a Style that moves the button does not move the choices under the pointer. An open popover stays inside the window, and where the room under its bar cannot hold its footer and one row of controls, it opens as the sheet instead. The Menu opens under its button at every width and scrolls inside when the window is shorter than it. Look in Settings holds the same choices. There each Style is a picture of a page in that Style, and the other rows are words. When the browser could not keep a choice and the Instance did not take it, a line under that setting says so. A focused control that a shorter panel would hide scrolls back into view, and it keeps focus when the panel changes between popover and sheet.
+- **Look panel:** it holds no page links. The masthead popover stays where it opened until it closes, so a Style that moves the button does not move the choices under the pointer. An open popover stays inside the window, and where the room under its bar cannot hold its footer and one row of controls, it opens as the sheet instead. The Menu opens under its button at every width and scrolls inside when the window is shorter than it. Look in Settings holds the same choices in the same rows of words, each beside its label. Only a Style differs: a small tile in the panel, and a picture of a page in that Style in Settings. When the browser could not keep a choice and the Instance did not take it, a line under that setting says so. A focused control that a shorter panel would hide scrolls back into view, and it keeps focus when the panel changes between popover and sheet.
 - **Settings list:** the settings in five short groups, each with a mark or a neutral icon and its name. The setting on show keeps its weight and is marked as the Style marks an open page: the marker stroke in Marker, an underline in the others. It carries `aria-current="page"`. The end of a row stays empty until a setting needs the owner, and then says what is wrong in two or three words in the warning colour. Under `--bp-narrow` the list is a page of its own.
 - **Setting:** one heading, then fields with their name above them, with no box round a group. One button per form is filled and the rest are words with an underline. Help sits in a tooltip beside the name it explains. A fact that needs the owner is a line of text in the form, in the warning colour.
 - **Command:** a copyable command is a code box that wraps and never scrolls sideways.
@@ -303,7 +298,7 @@ From 860px a Style gives the Reader its own layout, in `web/src/reader-layouts.c
 
 From 860px to 1199px no Contents shows, because its column would take the width the text needs. In one column the order is head, Summary, text, comments, Highlights, Note, Related Items.
 
-Contents underlines the entry being read and keeps its weight. Where a side part stays in view under the Reader bar, it scrolls in its own box when it is taller than the visible area, and Contents keeps the marked entry in view. A column keeps its track while the Item loads, so the title never moves.
+Contents underlines the entry being read and keeps its weight. In Field and Gallery a short Contents is a row that wraps. From 8 entries, or as soon as one entry stands under another, every entry has a line of its own, as in the other Styles. In Gallery that list scrolls at the foot of the wall, so the wall keeps the title and the picture in view. Where a side part stays in view under the Reader bar, it scrolls in its own box when it is taller than the visible area, and Contents keeps the marked entry in view. A column keeps its track while the Item loads, so the title never moves.
 
 The Reader's title takes the focus when an Item opens and draws no focus ring, because the owner did not move there by keyboard. Every control keeps its ring, except a field that is a line.
 
@@ -318,7 +313,7 @@ The head of a Topic page takes the colour of the Topic in Marker and Reading roo
 
 On the Highlights page the Highlights and the Note of one Item that follow each other stand in one group, and the Item is named once under them. A group takes the colour of its Item's Topic, in the stroke of Marker and the card of Reading room, and an Item without a Topic stays neutral.
 
-With Card images On, an Item of a Topic page and a group of the Highlights page show the picture that the Library shows for the Item. Its room has a fixed size, so nothing moves when it loads. An Item without a picture gets no box and no cover, because its title stands beside it. Ink prints the pictures in two colours. Gallery leaves them out of a Topic page above `--bp-narrow`, where the Items are a list of names beside its wall. The Index has no pictures.
+With Card images On, an Item of a Topic page and a group of the Highlights page show the picture that the Library shows for the Item. Its room has a fixed size, so nothing moves when it loads. An Item without a picture gets no box and no cover, because its title stands beside it. Ink prints the pictures in two colours. Above `--bp-narrow` the Items of a Topic page are a list of names in Gallery, and its wall shows the picture of the first Item that has one, or of the Item under the pointer or the keyboard focus. On the Index a Topic shows the picture of its newest Item that has one, or else the cover of its newest Item. Reading room shows neither, because there the row itself carries the Topic's colour.
 
 The Source of an Item is the logo of Reddit, X or GitHub, with no word beside it, also in the Reader. An Article and Other keep the word, because they have no logo. In Ink the logo has the blue of the title beside it.
 
@@ -407,9 +402,9 @@ Where the app and this section differ, a change to the app follows the earlier s
 
 ### Covers
 
-- With Card images On, an Item in the Library with no stored picture, or with one that fails to load, shows a cover in the place and size of the picture. A Related Item, a Topic page, the Highlights page and the Reader show none.
+- With Card images On, an Item in the Library with no stored picture, or with one that fails to load, shows a cover in the place and size of the picture, and so does a Topic on the Index. A Related Item, a Topic page, the Highlights page and the Reader show none.
 - A cover holds the Item's own words in the display face, in quotation marks: the first sentence of its text, else of its description, else of its first Kept comment. It takes at most 40 characters and ends at a word. Words that repeat the title are passed over, and an Item with no other words shows the mark of its Source: its logo, a page for an Article or a link for Other.
-- The cover takes the colour of the Item's Topic, and a neutral one while it has none. In Ink every cover has the Style's one ink, and in Desk it is the grey of the page.
+- The cover takes the colour of the Item's Topic, and a neutral one while it has none. In Ink every cover has the Style's one ink, and in Desk it is the grey of the page on a card, and the paper of a card on the page itself.
 - Covers are hidden from assistive technology. The Item's link names the Item.
 
 ### What no Style may change

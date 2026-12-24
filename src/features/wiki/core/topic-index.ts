@@ -1,11 +1,15 @@
-import { asc, count, eq, gt } from "drizzle-orm";
+import { asc, count, desc, eq, gt, inArray, sql } from "drizzle-orm";
 
 import { PAGE_SIZE, pageTail } from "../../../core/contract/paging.ts";
 import type { TopicIndex } from "../../../core/contract/topic-index-contract.ts";
 import { overviewLine } from "../../../core/contract/topic-overview-contract.ts";
 import { TOPIC_USES } from "../../../core/kernel/catalog-uses.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { TOPIC_COLOR, topicPages, topics } from "../../../core/kernel/schema.ts";
+import { TOPIC_COLOR, items, topicPages, topics } from "../../../core/kernel/schema.ts";
+import { shelfItemOf, shelfItems } from "../../item/core/shelf-item.ts";
+import { HAS_IMAGE } from "../../media/core/media-reads.ts";
+
+const after = (cursor: string | null) => (cursor === null ? undefined : gt(topics.key, cursor));
 
 export function topicIndexRows(db: Database, cursor: string | null, limit: number) {
   return db
@@ -19,28 +23,55 @@ export function topicIndexRows(db: Database, cursor: string | null, limit: numbe
     })
     .from(topics)
     .leftJoin(topicPages, eq(topicPages.topicId, topics.id))
-    .where(cursor === null ? undefined : gt(topics.key, cursor))
+    .where(after(cursor))
     .orderBy(asc(topics.key))
     .limit(limit);
 }
 
+function facesOfPage(db: Database, cursor: string | null) {
+  const face = db
+    .select({ id: items.id })
+    .from(items)
+    .where(eq(items.topicId, topics.id))
+    .orderBy(desc(HAS_IMAGE), desc(items.savedAt), desc(items.id))
+    .limit(1);
+
+  const faces = db
+    .select({ id: sql<number | null>`${face}` })
+    .from(topics)
+    .where(after(cursor))
+    .orderBy(asc(topics.key))
+    .limit(PAGE_SIZE);
+
+  return shelfItems(db).where(inArray(items.id, faces));
+}
+
 export async function readTopicIndex(db: Database, cursor: string | null): Promise<TopicIndex> {
-  const [rows, [totals]] = await db.batch([
+  const [rows, faces, [totals]] = await db.batch([
     topicIndexRows(db, cursor, PAGE_SIZE + 1),
+    facesOfPage(db, cursor),
     db.select({ total: count() }).from(topics),
   ]);
 
-  const { items, next } = pageTail(rows, PAGE_SIZE, ({ key }) => key);
+  const page = pageTail(rows, PAGE_SIZE, ({ key }) => key);
+  const faceOf = new Map(faces.map((row) => [row.digestTopicKey, shelfItemOf(row)]));
 
   return {
-    topics: items.map(({ key, name, color, itemCount, overview }) => ({
-      key,
-      name,
-      color,
-      itemCount,
-      overviewLine: overview === null ? null : overviewLine(overview),
-    })),
+    topics: page.items.map(({ key, name, color, itemCount, overview }) => {
+      const { image = null, source = null, cover = null } = faceOf.get(key) ?? {};
+
+      return {
+        key,
+        name,
+        color,
+        itemCount,
+        overviewLine: overview === null ? null : overviewLine(overview),
+        image,
+        source,
+        cover,
+      };
+    }),
     total: totals?.total ?? 0,
-    next,
+    next: page.next,
   };
 }

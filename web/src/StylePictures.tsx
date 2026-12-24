@@ -1,8 +1,7 @@
-import { STYLE } from "../../design/system/settings-table.ts";
-import { LookNotes } from "./LookNotes.tsx";
-import { choiceOf, describedBy, inputIdOf, TileInput } from "./SettingsRows.tsx";
-import type { ChoiceProps } from "./SettingsRows.tsx";
+import { inputIdOf } from "./look-row.ts";
+import type { ChoiceProps } from "./look-row.ts";
 import { STYLE_PICTURES } from "./style-pictures.ts";
+import { StyleGroup, StyleInput } from "./StyleGroup.tsx";
 import type { Look } from "./use-root.ts";
 
 function StylePicture({ choice, picture }: Readonly<{ choice: ChoiceProps; picture: string }>) {
@@ -11,7 +10,7 @@ function StylePicture({ choice, picture }: Readonly<{ choice: ChoiceProps; pictu
       className="group relative grid cursor-pointer content-start gap-s3 has-focus-visible:outline-2 has-focus-visible:outline-offset-8 has-focus-visible:outline-acc-ink"
       htmlFor={inputIdOf(choice)}
     >
-      <TileInput {...choice} />
+      <StyleInput {...choice} />
       <img
         className="block h-auto w-full rounded-[min(var(--r3),12px)] outline outline-line group-has-checked:outline-3 group-has-checked:outline-offset-3 group-has-checked:outline-acc-ink"
         src={picture}
@@ -27,27 +26,18 @@ function StylePicture({ choice, picture }: Readonly<{ choice: ChoiceProps; pictu
   );
 }
 
+function drawPicture(choice: ChoiceProps, id: keyof typeof STYLE_PICTURES) {
+  return <StylePicture key={id} choice={choice} picture={STYLE_PICTURES[id]} />;
+}
+
 export function StylePictures({ look, labelId }: Readonly<{ look: Look; labelId: string }>) {
   return (
-    <div>
-      <span id={labelId} className="vh">
-        {STYLE.label}
-      </span>
-      <div
-        role="radiogroup"
-        className="grid grid-cols-3 gap-x-s5 gap-y-s5 medium:grid-cols-2"
-        aria-labelledby={labelId}
-        aria-describedby={describedBy({ row: STYLE, look, labelId })}
-      >
-        {STYLE.options.map((option) => (
-          <StylePicture
-            key={option.id}
-            choice={choiceOf(look, STYLE, option, labelId)}
-            picture={STYLE_PICTURES[option.id]}
-          />
-        ))}
-      </div>
-      <LookNotes row={STYLE} look={look} labelId={labelId} />
-    </div>
+    <StyleGroup
+      look={look}
+      labelId={labelId}
+      labelClass="vh"
+      className="grid grid-cols-3 gap-x-s5 gap-y-s5 medium:grid-cols-2"
+      draw={drawPicture}
+    />
   );
 }

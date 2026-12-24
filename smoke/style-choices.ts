@@ -40,7 +40,7 @@ export async function checkTextWidth(page: Page): Promise<void> {
   await reader.getByRole("button", { name: "Look settings" }).click();
   const narrow = await widthAt("Narrow");
   expect(await widthAt("Wide")).toBeGreaterThan(narrow);
-  await panel.getByRole("button", { name: "Reset look" }).click();
+  await panel.getByRole("button", { name: "Reset look", exact: true }).click();
   await page.keyboard.press("Escape");
 }
 
@@ -166,7 +166,7 @@ export async function styleChoices(page: Page, browser: Browser): Promise<void> 
   await page.reload();
   await expect(root).toHaveAttribute("data-style", "desk");
   await opener.click();
-  await panel.getByRole("button", { name: "Reset look" }).click();
+  await panel.getByRole("button", { name: "Reset look", exact: true }).click();
   const expectReset = async () => {
     await sequence(
       LOOK_ROWS.filter((setting) => setting.look),
