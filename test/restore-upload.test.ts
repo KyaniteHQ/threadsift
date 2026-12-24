@@ -3,7 +3,10 @@ import { after, before, describe, it } from "node:test";
 
 import { RestoreErrorSchema, StartedRestoreSchema } from "../src/core/contract/restore-contract.ts";
 import { listedKeys } from "../src/core/kernel/file-pages.ts";
+import { rememberFingerprint } from "../web/src/restore-fingerprint.ts";
+import { uploadZip } from "../web/src/restore-upload.ts";
 import { exportedZip, readyExport, savedLibrary } from "./export-restore-fixtures.ts";
+import { answering } from "./hook-page.ts";
 import { Instance } from "./instance.ts";
 import { putPart, restoreStatus, settledRestore, startedOnCloudflare } from "./restore-fixtures.ts";
 
@@ -94,14 +97,43 @@ describe("an upload that is not whole or not allowed is refused before the check
     await cancelled(large.id);
   });
 
-  it("accepts the same part twice and starts once", async () => {
-    const id = await created();
+  it("accepts the same part twice, resumes the upload with the bytes of the parts it lacks and starts once", async (t) => {
+    const partBytes = Math.ceil(zip.length / 3);
+    const now = Date.now();
 
-    assert.equal((await putPart(target, id, zip)).status, 204);
-    assert.equal((await putPart(target, id, zip)).status, 204);
+    target.database.exec(
+      "insert into restores (state, part_manifest, bytes, parts, part_bytes, created_at, updated_at) values ('uploading', '{}', ?, 3, ?, ?, ?)",
+      zip.length,
+      partBytes,
+      now,
+      now,
+    );
+
+    const view = await restoreStatus(target);
+
+    assert.ok(view.state === "uploading");
+
+    const { id } = view;
+    const first = zip.subarray(0, partBytes);
+
+    assert.equal((await putPart(target, id, first)).status, 204);
+    assert.equal((await putPart(target, id, first)).status, 204);
 
     assert.deepEqual(await receivedParts(), [1]);
-    assert.equal((await target.send("POST", `/api/restore/${String(id)}/start`)).status, 202);
+
+    const file = new File([zip.slice()], "export.zip");
+
+    answering(t, (path, init) => target.request(path, init));
+    rememberFingerprint(view.database, id, file);
+
+    const refused = await uploadZip(view.database, file, await restoreStatus(target), {
+      progress: () => {},
+      refresh: async () => ({ kind: "read", view: await restoreStatus(target) }),
+      follow: () => {},
+      reconcile: () => {},
+    });
+
+    assert.equal(refused, null);
     assert.equal((await target.send("POST", `/api/restore/${String(id)}/start`)).status, 409);
     assert.equal((await settledRestore(target, ["done"])).state, "done");
   });
