@@ -2,6 +2,8 @@ import { relative } from "node:path";
 import type { TestEvent } from "node:test/reporters";
 import { inspect } from "node:util";
 
+const TOTAL = /^(?:tests|suites|pass|fail|cancelled|skipped|todo|duration_ms) [\d.]+$/u;
+
 export default async function* report(events: AsyncIterable<TestEvent>) {
   const failures: Array<string> = [];
   const seconds: Record<string, number> = {};
@@ -12,6 +14,9 @@ export default async function* report(events: AsyncIterable<TestEvent>) {
       failures.push(
         `${file ?? ""}:${String(line)} ${name}\n${inspect(details.error.cause ?? details.error)}`,
       );
+    }
+    if (event.type === "test:diagnostic" && !TOTAL.test(event.data.message)) {
+      failures.push(event.data.message);
     }
     if (
       (event.type === "test:pass" || event.type === "test:fail") &&
