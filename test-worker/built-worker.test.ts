@@ -71,10 +71,12 @@ describe("the built Worker", () => {
     const jobs = await env.DB.prepare("select kind, state from jobs").all();
     const detail = await answerOf(await call("GET", path), DetailSchema);
     const found = await answerOf(await call("GET", "/api/items?q=quokka"), ListSchema);
+    const missed = await answerOf(await call("GET", "/api/items?q=wombat"), ListSchema);
 
     expect((await status()).item.title).toBe("A quokka article");
     expect(detail.item.postText).toContain("A saved sentence about the quokka");
     expect(found.items).toStrictEqual([{ id: item.id }]);
+    expect(missed.items).toStrictEqual([]);
     expect(jobs.results).toStrictEqual([{ kind: "fetch", state: "done" }]);
     await expect(receivedBy("article.test")).resolves.toStrictEqual([
       { url: ARTICLE_URL, authorization: null },
@@ -97,6 +99,10 @@ describe("the built Worker", () => {
       kind: "refused",
       reason: "api-unreachable",
       status: null,
+    });
+    await expect(receivedBy("x-api.test")).resolves.toContainEqual({
+      url: "https://x-api.test/2/usage/credits",
+      authorization: "Bearer unreachable-token",
     });
   });
 });
