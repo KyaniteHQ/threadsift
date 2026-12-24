@@ -11,6 +11,9 @@
   overflow-y: auto;
   pointer-events: none;
 }
+.msgs:empty {
+  padding: 0;
+}
 .app:has(.mh-tabs:not([inert])) .msgs {
   --msgs-end: calc(var(--tabs-h) + env(safe-area-inset-bottom));
   padding-block-end: var(--s4);
