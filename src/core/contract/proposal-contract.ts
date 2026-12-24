@@ -30,6 +30,8 @@ export const WEEKLY_TASK = {
 
 export type WeeklyTask = (typeof WEEKLY_TASK)[ProposalKind];
 
+export const MERGES_PER_ANSWER = 60;
+
 const SubjectRefSchema = z
   .object({ id: z.number().int(), name: z.string(), items: z.number().int().min(0) })
   .readonly();

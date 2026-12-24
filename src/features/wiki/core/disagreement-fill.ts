@@ -1,7 +1,7 @@
 import { fitsAiInput } from "../../../core/contract/ai-contract.ts";
 import type { DigestId } from "../../../core/contract/digest-schema.ts";
 import type { SentTopic } from "./disagreement-task.ts";
-import { pairKey } from "./proposal-candidates.ts";
+import { pairKey } from "./pair-key.ts";
 
 type DecidedPair = readonly [number, number];
 

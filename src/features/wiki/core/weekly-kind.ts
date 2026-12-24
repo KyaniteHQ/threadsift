@@ -26,6 +26,7 @@ export interface WeeklyRun<Sent, Result> {
   readonly current: (sent: Sent) => SQL;
   readonly holds?: ((sent: Sent) => SQL) | undefined;
   readonly stored: (db: Database, done: Readonly<{ sent: Sent; result: Result }>) => JobWrites;
+  readonly recorded?: (done: Readonly<{ sent: Sent; result: Result }>) => Result;
 }
 
 export function storedField<Value = unknown>(path: string): SQL<Value> {
@@ -56,6 +57,7 @@ export function weeklyKind<Sent, Result>(run: Readonly<WeeklyRun<Sent, Result>>)
     refused: () => ({ event: run.event }),
     publish: (db, { context, result }) => ({
       writes: run.stored(db, { sent: context, result }),
+      result: run.recorded?.({ sent: context, result }),
     }),
   });
 }

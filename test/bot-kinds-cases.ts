@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import type { IntakeJobKind } from "../src/core/contract/job-contract.ts";
 import { SentTopicsSchema } from "../src/features/wiki/core/disagreement-task.ts";
-import { SentPairsSchema } from "../src/features/wiki/core/proposal-sent.ts";
+import { SentNamesSchema } from "../src/features/wiki/core/proposal-sent.ts";
 import type { BotJobKind } from "./bot-task-fixtures.ts";
 import { seedDigested, seedTopics } from "./disagreement-fixtures.ts";
 import type { Instance, Json } from "./instance.ts";
@@ -34,11 +34,13 @@ export const DIGEST_ANSWER = {
 const PROPOSAL_REASON = "Both names are one concept.";
 
 function firstPair(context: string) {
-  const [pair] = SentPairsSchema.parse(JSON.parse(context));
+  const [first, second] = SentNamesSchema.parse(JSON.parse(context)).names;
 
-  if (pair === undefined) throw new Error("no pair was sent");
+  if (first === undefined || second === undefined) {
+    throw new Error("fewer than two names were sent");
+  }
 
-  return { from: pair.low.id, into: pair.high.id, reason: PROPOSAL_REASON };
+  return { from: first.id, into: second.id, reason: PROPOSAL_REASON };
 }
 
 function secondItemSent(context: string): number {

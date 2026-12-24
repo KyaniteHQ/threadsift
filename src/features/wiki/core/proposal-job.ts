@@ -4,8 +4,8 @@ import type { MergeKind } from "../../../core/contract/proposal-contract.ts";
 import { defineJob } from "../../../core/kernel/job-spec.ts";
 import { readCatalogVersion } from "./catalog.ts";
 import { MERGE } from "./merge-kinds.ts";
-import { proposalsInput, readProposalPairs } from "./proposal-input.ts";
-import { SentPairsSchema } from "./proposal-sent.ts";
+import { readProposalNames } from "./proposal-input.ts";
+import { SentNamesSchema } from "./proposal-sent.ts";
 import type { Sent } from "./proposal-sent.ts";
 import { sentExist, storedMerges } from "./proposal-stored.ts";
 import { proposalsTask } from "./proposal-task.ts";
@@ -18,17 +18,18 @@ function runOf(kind: MergeKind): WeeklyRun<Sent, ProposalsResult> {
     kind: WEEKLY_TASK[kind],
     label: MERGE[kind].label,
     event: MERGE[kind].event,
-    sent: SentPairsSchema,
+    sent: SentNamesSchema,
     maxOutputTokens: AI_LIST_OUTPUT_TOKENS,
     read: async (db) => {
       const inputRevision = await readCatalogVersion(db);
-      const { input, sent } = proposalsInput(await readProposalPairs(db, kind));
+      const read = await readProposalNames(db, kind);
 
-      return sent.length === 0 ? null : { input, inputRevision, sent };
+      return read === null ? null : { ...read, inputRevision };
     },
     task: (sent) => proposalsTask(kind, sent),
     current: (sent) => sentExist(kind, sent),
-    stored: (db, { sent, result }) => storedMerges(db, kind, sent, result.merges),
+    stored: (db, { result }) => storedMerges(db, kind, result.merges),
+    recorded: ({ sent, result }) => ({ ...result, newestId: sent.newestId }),
   };
 }
 
