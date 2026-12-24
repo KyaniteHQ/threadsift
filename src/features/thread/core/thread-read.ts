@@ -14,6 +14,7 @@ import { NOT_FAILED } from "../../../core/kernel/item-status.ts";
 import { hasOpenJob } from "../../../core/kernel/job-rows.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
 import { digests, items, threadComments, threads } from "../../../core/kernel/schema.ts";
+import { among } from "../../../core/kernel/sql-expressions.ts";
 import type { StoredThread } from "./stored-thread.ts";
 import { digestCoversThread, latestGeneration, readGeneration } from "./thread-generation.ts";
 import { commentReadable, keptByDigest } from "./thread-store.ts";
@@ -124,6 +125,46 @@ export function commentsOf(
   });
 }
 
+export const STORED_THREAD_COLUMNS = {
+  hasThread: sql<boolean>`${readGeneration(items.id, "stored")} is not null`
+    .mapWith(Boolean)
+    .as("has_thread"),
+  threadPublished: sql<boolean>`${digestCoversThread(items.id, "stored")}`
+    .mapWith(Boolean)
+    .as("thread_published"),
+};
+
+export function keptRowsOfItems(db: Database, itemIds: ReadonlyArray<number>) {
+  const kept = keptByDigest("stored");
+
+  return db
+    .select({
+      itemId: threadComments.itemId,
+      source: threadComments.source,
+      id: threadComments.id,
+      parentId: threadComments.parentId,
+      depth: threadComments.depth,
+      kind: threadComments.kind,
+      eligible: threadComments.eligible,
+      kept: threadComments.kept,
+      author: sql<string | null>`case when ${kept} then ${threadComments.author} end`,
+      byAuthor: threadComments.byAuthor,
+      body: sql<string | null>`case when ${kept} then ${threadComments.body} end`,
+      score: threadComments.score,
+      postedAt: threadComments.postedAt,
+    })
+    .from(items)
+    .innerJoin(
+      threadComments,
+      and(
+        eq(threadComments.itemId, items.id),
+        sql`${threadComments.generation} = ${readGeneration(items.id, "stored")}`,
+      ),
+    )
+    .where(among(items.id, itemIds))
+    .orderBy(asc(items.id), asc(threadComments.position));
+}
+
 function readableWhenKept(row: CommentRow): CommentRow {
   return { ...row, readable: row.kept };
 }
@@ -134,6 +175,21 @@ export function keptNodesOf(...args: Readonly<Parameters<typeof commentsOf>>) {
   return commentsOf(
     rows.map((row) => readableWhenKept(row)),
     ...rest,
+  ).nodes;
+}
+
+export function keptNodesOfItem(
+  rows: ReadonlyArray<Omit<CommentRow, "readable">>,
+  published: boolean,
+) {
+  return commentsViewOf(
+    rows.map((row) => ({ ...row, readable: row.kept })),
+    {
+      reported: null,
+      archive: null,
+      published,
+      digest: { outcome: "none", stored: published, provider: false, eligible: false },
+    },
   ).nodes;
 }
 

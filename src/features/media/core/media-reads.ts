@@ -5,6 +5,7 @@ import { readerUrl } from "../../../core/contract/reader-url.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { resolvedFile } from "../../../core/kernel/item-file-objects.ts";
 import { items, media } from "../../../core/kernel/schema.ts";
+import { among } from "../../../core/kernel/sql-expressions.ts";
 
 const FIRST_STORED = sql`from ${media} where ${media.itemId} = ${items.id} and ${media.role} = 'photo' and ${media.outcome} = 'stored' order by ${media.position} limit 1`;
 
@@ -48,6 +49,19 @@ export function sizedImagesOf(rows: ReadonlyArray<SizedRow>) {
       ? []
       : [{ url: fileRouteOf(key), width, height, sourceUrl: readerUrl(sourceUrl) }],
   );
+}
+
+export function storedFilesOfItems(db: Database, itemIds: ReadonlyArray<number>) {
+  return db
+    .select({
+      itemId: media.itemId,
+      key: media.fileKey,
+      location: resolvedFile(media.fileKey).as("location"),
+      size: media.size,
+    })
+    .from(media)
+    .where(and(among(media.itemId, itemIds), eq(media.outcome, "stored"), isNotNull(media.fileKey)))
+    .orderBy(asc(media.itemId), asc(media.position));
 }
 
 export function storedFileRows(db: Database, itemId: number) {
