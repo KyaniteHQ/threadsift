@@ -89,7 +89,7 @@ Done when all five pass on the final version of every changed file.
 
 ## Review
 
-Each change gets one review from an agent that did not write it: the owner's global `code-reviewer` agent, which also runs a Codex review of the same change and merges both into one list. Where that agent is not installed, a Claude Opus session that did not write the change reviews it. The review runs on the owner's machine, never in CI ([CI, releases and rollback](../architecture/ci-releases-and-rollback.md), Secrets and forks). The session that owns the change runs step 1 before the review and steps 5 and 6 after it; the reviewer edits nothing and runs steps 2 to 4.
+Each change gets one review from an agent that did not write it: the owner's global `code-reviewer` agent. Where that agent is not installed, a session on a model line that no implementer used reviews it. The review runs on the owner's machine, never in CI ([CI, releases and rollback](../architecture/ci-releases-and-rollback.md), Secrets and forks). The session that owns the change runs step 1 before the review and steps 5 and 6 after it; the reviewer edits nothing and runs steps 2 to 4.
 
 1. **Clean up the diff** for reuse, simplification, efficiency and altitude (`/simplify` in Claude Code, the `tidy` skill in Codex), and keep the cleanups that pass `devenv tasks run ci:gate`.
 2. **Judge the diff in its final shape** with the `thermo-nuclear-code-quality-review` skill. Without it, check that the diff deletes layers instead of moving them, keeps files under 1000 lines, adds no special case to a shared path, types its boundaries, keeps logic in the module that owns its concept, and runs independent work in parallel.
@@ -109,4 +109,4 @@ Each change gets one review from an agent that did not write it: the owner's glo
 
    When you find a fault once, search the diff and the modules beside it for the same shape and list each match.
 5. **Fix every finding**, low ones included, and every comment verdict, then compare the fixed change with the reviewed one with `git range-diff`. Repeat review for changed transitions or proofs. Other fixes need no second review.
-6. **Check screens.** Check screenshots of each changed part in every theme before landing, as the pull request template asks. The `agent-browser` skill, Images on GitHub, says how to attach them to the pull request.
+6. **Check screens.** Check screenshots of each changed part in every theme before landing, as the pull request template asks. Attach the image in the PR's comment box in a signed-in browser, copy its `user-attachments` address into the PR body, and clear the box without posting.
