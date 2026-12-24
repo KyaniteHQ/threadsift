@@ -46,7 +46,16 @@ export function pressed(
 
 type Answer = (path: string, init: RequestInit) => Promise<Response>;
 
+let installed = false;
+
 function standIn(t: TestContext, first: Answer) {
+  if (installed) throw new Error("A fetch stand-in is already installed. Change its answer.");
+
+  installed = true;
+  t.after(() => {
+    installed = false;
+  });
+
   let current = first;
 
   t.mock.method(globalThis, "fetch", (path: string, init: RequestInit) => current(path, init));
@@ -56,8 +65,14 @@ function standIn(t: TestContext, first: Answer) {
   };
 }
 
-export function answering(t: TestContext, answer: () => Response | Promise<Response>) {
-  standIn(t, () => Promise.resolve(answer()));
+type Plain = (path: string, init: RequestInit) => Response | Promise<Response>;
+
+export function answering(t: TestContext, answer: Plain) {
+  const swap = standIn(t, (path, init) => Promise.resolve(answer(path, init)));
+
+  return (next: Plain) => {
+    swap((path, init) => Promise.resolve(next(path, init)));
+  };
 }
 
 export async function behind(t: TestContext) {

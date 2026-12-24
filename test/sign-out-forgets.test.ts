@@ -51,7 +51,9 @@ describe("the sign-out of the owner", () => {
     openingOf(LIBRARY, ITEM).acted();
     keepDraft(LIBRARY, ITEM, { body: "A text the owner typed.", revision: 1 }, null);
 
-    const finish = lastDrawn(draws).startSignOut();
+    const finish = lastDrawn(draws).signOut.start()?.finish;
+
+    assert.ok(finish);
 
     assert.equal(rememberedItem(LIBRARY), ITEM);
     session = SIGNED_OUT;
@@ -78,7 +80,9 @@ describe("the sign-out of the owner", () => {
     await drawn();
     keepDraft(LIBRARY, ITEM, { body: "A text the owner typed.", revision: 1 }, null);
 
-    const finish = lastDrawn(draws).startSignOut();
+    const finish = lastDrawn(draws).signOut.start()?.finish;
+
+    assert.ok(finish);
 
     lastDrawn(draws).signedIn();
     await drawn();

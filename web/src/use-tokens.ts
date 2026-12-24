@@ -13,11 +13,7 @@ function useTokens(initial: Loaded<ReadonlyArray<Token>>) {
   const [tokens, setList] = useState(initial.kind === "ready" ? initial.view : NO_TOKENS);
   const failed = initial.kind === "failed";
   const writes = useRef(0);
-
-  const adopt = useCallback((list: ReadonlyArray<Token>) => {
-    writes.current += 1;
-    setList(list);
-  }, []);
+  const newest = useRef<Promise<ReadonlyArray<Token>> | null>(null);
 
   const add = useCallback((token: Token) => {
     writes.current += 1;
@@ -34,30 +30,25 @@ function useTokens(initial: Loaded<ReadonlyArray<Token>>) {
     setList((current) => current.map((token) => (token.id === changed.id ? changed : token)));
   }, []);
 
-  const read = useCallback(async () => {
-    const started = writes.current;
-    const list = await fetchTokens();
+  const read = useCallback(function read(): Promise<ReadonlyArray<Token>> {
+    const before = writes.current;
+    const mine: Promise<ReadonlyArray<Token>> = fetchTokens().then((list) => {
+      if (newest.current !== mine) return newest.current ?? list;
 
-    return writes.current === started ? list : null;
+      return writes.current === before ? list : read();
+    });
+
+    newest.current = mine;
+
+    return mine;
   }, []);
 
-  const reread = useCallback(() => {
-    read().then(
-      (list) => {
-        if (list !== null) setList(list);
-
-        return null;
-      },
-      () => null,
-    );
-  }, [read]);
-
-  return { failed, tokens, adopt, read, add, remove, replace, reread };
+  return { failed, tokens, setList, read, add, remove, replace };
 }
 
 function useBulkRevocation(
   tokens: ReadonlyArray<Token>,
-  read: () => Promise<ReadonlyArray<Token> | null>,
+  read: () => Promise<ReadonlyArray<Token>>,
   setTokens: (tokens: ReadonlyArray<Token>) => void,
 ) {
   const [state, setState] = useState<"idle" | "pending" | "done">("idle");
@@ -70,10 +61,6 @@ function useBulkRevocation(
     try {
       const result = await revokeAllTokens(ids).catch(() => "unconfirmed" as const);
       const current = await read();
-      if (current === null) {
-        setState("idle");
-        return "changed" as const;
-      }
       setTokens(current);
       if (result === "revoked" || current.length === 0) {
         setState("done");
@@ -166,15 +153,33 @@ function useReveal(setTokens: (tokens: ReadonlyArray<Token>) => void) {
   return { revealed, refocus, show, dismiss, withdrawn, adopt };
 }
 
+function useReread(
+  read: () => Promise<ReadonlyArray<Token>>,
+  adopt: (list: ReadonlyArray<Token>) => void,
+) {
+  return useCallback(() => {
+    read().then(
+      (list) => {
+        adopt(list);
+
+        return null;
+      },
+      () => null,
+    );
+  }, [adopt, read]);
+}
+
 export function useTokenSection(initial: Loaded<ReadonlyArray<Token>>) {
   const [creating, setCreating] = useState(false);
   const name = useField();
 
-  const { failed, tokens, adopt, read, add, remove, replace, reread } = useTokens(initial);
-  const reveal = useReveal(adopt);
+  const { failed, tokens, setList, read, add, remove, replace } = useTokens(initial);
+  const reveal = useReveal(setList);
   const bulk = useBulkRevocation(tokens, read, reveal.adopt);
   const attempt = useFailedAttempt(tokens);
-  const { show, withdrawn } = reveal;
+  const { show, withdrawn, adopt } = reveal;
+
+  const reread = useReread(read, adopt);
 
   const created = useCallback(
     (token: CreatedToken, value: string) => {

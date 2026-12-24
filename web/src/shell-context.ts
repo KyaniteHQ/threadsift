@@ -4,14 +4,22 @@ import type { NavPage, LibraryState } from "./pages.ts";
 import { provided } from "./provided.ts";
 import type { Look } from "./use-root.ts";
 
-export type StartSignOut = () => (notice?: string) => void;
+export interface SignOutRun {
+  readonly finish: (notice?: string) => void;
+  readonly fail: () => void;
+}
+
+export interface SignOutOwner {
+  readonly running: boolean;
+  readonly start: () => SignOutRun | null;
+}
 
 export interface Shell {
   readonly look: Look;
   readonly screen: LibraryState["name"];
   readonly place: NavPage | null;
   readonly path: string;
-  readonly startSignOut: StartSignOut;
+  readonly signOut: SignOutOwner;
   readonly announce: (text: string) => void;
 }
 

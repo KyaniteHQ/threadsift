@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 
 import { logOut } from "./access-api.ts";
-import { askAgain } from "./sign-out-ask.ts";
+import type { SignOutOwner } from "./shell-context.ts";
+import { useRecount } from "./sign-out-ask.ts";
 import type { UnsavedNotes } from "./unsaved-notes.ts";
 import { useGuard } from "./use-form.ts";
 
@@ -13,46 +14,46 @@ export type Ask =
 
 export const READY: Ask = { kind: "ready" };
 
-export function useSignOut(startSignOut: () => (notice?: string) => void) {
+export function useSignOut({ running, start }: Readonly<SignOutOwner>) {
   const [ask, setAsk] = useState<Ask>(READY);
   const { busy, guard } = useGuard();
-  const open = useRef(true);
-
-  useEffect(() => {
-    open.current = true;
-
-    return () => {
-      open.current = false;
-    };
-  }, []);
+  const { recount, cancel: voidRecount } = useRecount();
 
   const send = useCallback(
     (asked: UnsavedNotes) => {
       guard(async () => {
-        const unsaved = await askAgain(asked);
+        const recounted = await recount(asked);
 
-        if (!open.current) return;
+        if (recounted.kind === "void") return;
 
-        if (unsaved !== null) {
-          setAsk({ kind: "asking", unsaved });
+        if (recounted.kind === "more") {
+          setAsk({ kind: "asking", unsaved: recounted.unsaved });
 
           return;
         }
 
-        const finish: () => void = startSignOut();
+        const run = start();
+
+        if (run === null) return;
 
         setAsk(READY);
 
         try {
           await logOut();
-          finish();
+          run.finish();
         } catch {
+          run.fail();
           setAsk({ kind: "failed" });
         }
       });
     },
-    [guard, startSignOut],
+    [guard, recount, start],
   );
 
-  return { ask, setAsk, send, busy };
+  const cancel = useCallback(() => {
+    voidRecount();
+    setAsk({ kind: "cancelled" });
+  }, [voidRecount]);
+
+  return { ask, send, cancel, busy: busy || running };
 }

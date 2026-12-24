@@ -36,8 +36,8 @@ function Asked({
 }
 
 export function SignOut() {
-  const { startSignOut } = useShell();
-  const { ask, setAsk, send, busy } = useSignOut(startSignOut);
+  const { signOut: owner } = useShell();
+  const { ask, send, cancel, busy } = useSignOut(owner);
   const signOut = useRef<HTMLDivElement>(null);
 
   const press = useCallback(() => {
@@ -48,9 +48,6 @@ export function SignOut() {
       send(ask.unsaved);
     }
   }, [ask, send]);
-  const cancel = useCallback(() => {
-    setAsk({ kind: "cancelled" });
-  }, [setAsk]);
 
   useFocusOnMount(signOut, ask.kind === "cancelled");
 

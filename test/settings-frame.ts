@@ -6,7 +6,7 @@ import { DatabaseContext } from "../web/src/database-context.ts";
 import { NavigateContext } from "../web/src/navigate-context.ts";
 import { SettingsViewContext } from "../web/src/setting-context.ts";
 import { ShellContext } from "../web/src/shell-context.ts";
-import type { StartSignOut } from "../web/src/shell-context.ts";
+import type { SignOutOwner } from "../web/src/shell-context.ts";
 import { DATABASE } from "./react-page.ts";
 
 const LOOK = {
@@ -24,7 +24,7 @@ const LOOK = {
 
 export function inSettings(
   shownId: "tokens" | "owner-key",
-  startSignOut: StartSignOut,
+  signOut: SignOutOwner,
   children: ReactNode,
 ) {
   const shell = {
@@ -32,7 +32,7 @@ export function inSettings(
     screen: "settings",
     place: null,
     path: "/settings",
-    startSignOut,
+    signOut,
     announce: () => {},
   } as const;
 

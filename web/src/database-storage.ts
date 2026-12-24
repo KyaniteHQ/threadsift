@@ -156,6 +156,10 @@ export function forgetLibraryEntries(signedOut: () => boolean): Promise<void> {
   });
 }
 
+export function signedOutInAnotherTab(event: Readonly<Pick<StorageEvent, "key">>): boolean {
+  return event.key === ENTERED && enteredBefore()?.database === null;
+}
+
 export function forgetTabNotesOfOtherLibraries(): void {
   const entered = enteredBefore();
 

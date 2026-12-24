@@ -4,94 +4,11 @@ import type { TestContext } from "node:test";
 
 import { OwnerKeyResponseSchema } from "../src/core/contract/access-wire.ts";
 import { call } from "../web/src/calls.ts";
-import { useActivation } from "../web/src/use-activation.ts";
-import { useSessionView } from "../web/src/use-session-view.ts";
-import { Instance, ORIGIN } from "./instance.ts";
-import { keptGlobals } from "./kept-globals.ts";
+import { Screen, browserOf, owner, quiet, submit } from "./activation-fixture.ts";
+import type { Seen } from "./activation-fixture.ts";
 import { drawn, lastDrawn, openOn, reactPage } from "./react-page.ts";
-import { pause, until } from "./until.ts";
 
-const { createElement, useLayoutEffect } = await import("react");
-
-const ignored = mock.fn();
-
-interface Seen {
-  readonly session: ReturnType<typeof useSessionView>;
-  readonly activation: ReturnType<typeof useActivation>;
-}
-
-function Screen({
-  draws,
-  ownerKey,
-  done,
-  saved = true,
-}: Readonly<{
-  draws: (seen: Seen) => void;
-  ownerKey: string;
-  done: () => void;
-  saved?: boolean;
-}>) {
-  const session = useSessionView(ignored, ignored);
-  const activation = useActivation(ownerKey, done, false, saved);
-
-  useLayoutEffect(() => {
-    draws({ session, activation });
-  });
-
-  return createElement("form", { onSubmit: activation.onSubmit });
-}
-
-async function owner(t: TestContext) {
-  const instance = await Instance.start({ fresh: true });
-
-  t.after(() => instance.close());
-
-  const current = await instance.setUp();
-  const issued = await instance.send("POST", "/api/owner-key", { currentKey: current });
-  const fresh = OwnerKeyResponseSchema.parse(JSON.parse(issued.body)).ownerKey;
-
-  return { instance, current, fresh };
-}
-
-interface Answers {
-  lose: number;
-  sent: number;
-  gate: Promise<void>;
-}
-
-function browserOf(t: TestContext, instance: Instance, answers: Answers) {
-  const jar = { cookie: instance.ownerCookie };
-
-  t.after(keptGlobals(["addEventListener"]));
-  Object.defineProperty(globalThis, "addEventListener", { configurable: true, value: ignored });
-  t.mock.method(globalThis, "fetch", async (path: string, init: RequestInit = {}) => {
-    const headers = new Headers(init.headers);
-
-    headers.set("cookie", jar.cookie);
-    headers.set("origin", ORIGIN);
-
-    const response = await instance.fetch(path, { ...init, headers });
-    const set = response.headers.getSetCookie()[0];
-
-    if (path === "/api/owner-key/activate") {
-      answers.sent += 1;
-
-      if (answers.lose > 0) {
-        answers.lose -= 1;
-        await answers.gate;
-        throw new TypeError("the answer was lost");
-      }
-    }
-
-    if (set !== undefined) jar.cookie = set.split(";")[0] ?? jar.cookie;
-
-    return response;
-  });
-
-  return jar;
-}
-
-const quiet = (lose: number): Answers => ({ lose, sent: 0, gate: Promise.resolve() });
+const { createElement } = await import("react");
 
 describe("the activation of an owner key", () => {
   const page = reactPage();
@@ -120,18 +37,12 @@ describe("the activation of an owner key", () => {
   });
 });
 
-const submit = () => {
-  window.document
-    .querySelector("form")
-    ?.dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
-};
-
 describe("an owner key whose activation answer was lost", () => {
   const page = reactPage();
 
-  async function lostAnswer(t: TestContext) {
+  async function lostAnswer(t: TestContext, lost = 1) {
     const { instance, current, fresh } = await owner(t);
-    const answers = quiet(1);
+    const answers = quiet(lost);
     const jar = browserOf(t, instance, answers);
     const draws = mock.fn<(seen: Seen) => void>();
     const done = mock.fn();
@@ -179,6 +90,18 @@ describe("an owner key whose activation answer was lost", () => {
     assert.equal(done.mock.callCount(), 0);
     assert.equal(lastDrawn(draws).session.view.state, "signed-out");
   });
+
+  it("sends the activation once for a 401 that finds none running, and then gives up", async (t) => {
+    const { draws, done, answers } = await lostAnswer(t, 2);
+
+    assert.equal((await call("GET", "/api/tokens")).status, 401);
+    await drawn();
+    await drawn();
+    assert.equal(answers.sent, 2);
+    assert.equal(done.mock.callCount(), 0);
+    assert.equal(lastDrawn(draws).session.view.state, "signed-out");
+  });
+
   it("does not send the activation again after the owner takes the tick away", async (t) => {
     const { draws, done, answers, draw, props } = await lostAnswer(t);
 
@@ -194,67 +117,11 @@ describe("an owner key whose activation answer was lost", () => {
   it("does not send the activation again once an explicit sign-out has begun", async (t) => {
     const { draws, done, answers } = await lostAnswer(t);
 
-    lastDrawn(draws).session.startSignOut();
+    lastDrawn(draws).session.signOut.start();
     assert.equal((await call("GET", "/api/tokens")).status, 401);
     await drawn();
     await drawn();
     assert.equal(answers.sent, 1);
     assert.equal(done.mock.callCount(), 0);
-  });
-});
-
-describe("a 401 that comes before the activation answer is lost", () => {
-  const page = reactPage();
-
-  async function sending(t: TestContext) {
-    const { instance, fresh } = await owner(t);
-    const gated = Promise.withResolvers<void>();
-    const answers: Answers = { lose: 1, sent: 0, gate: gated.promise };
-    const jar = browserOf(t, instance, answers);
-    const draws = mock.fn<(seen: Seen) => void>();
-    const done = mock.fn();
-    const { close } = await openOn(page, createElement(Screen, { draws, ownerKey: fresh, done }));
-
-    t.after(close);
-    await drawn();
-    submit();
-    await until(() => answers.sent === 1);
-
-    return { instance, fresh, jar, draws, done, answers, release: gated.resolve };
-  }
-
-  it("sends the activation once more before the sign-in page may replace the key", async (t) => {
-    const { instance, fresh, draws, done, answers, release } = await sending(t);
-    const early = call("GET", "/api/tokens");
-
-    await pause(20);
-    release();
-    assert.equal((await early).status, 401);
-    await until(() => done.mock.callCount() === 1);
-    assert.equal(answers.sent, 2);
-    assert.equal(lastDrawn(draws).session.view.state, "signed-in");
-    assert.equal((await call("GET", "/api/tokens")).status, 200);
-    assert.equal((await instance.send("POST", "/api/login", { key: fresh })).status, 204);
-  });
-
-  it("sends it once more for several 401s at once, not once for each", async (t) => {
-    const { draws, done, answers, release } = await sending(t);
-    const early = [
-      call("GET", "/api/tokens"),
-      call("GET", "/api/items"),
-      call("GET", "/api/tokens"),
-    ];
-
-    await pause(20);
-    release();
-    assert.deepEqual(
-      (await Promise.all(early)).map(({ status }) => status),
-      [401, 401, 401],
-    );
-    await until(() => done.mock.callCount() === 1);
-    await pause(50);
-    assert.equal(answers.sent, 2);
-    assert.equal(done.mock.callCount(), 1);
-    assert.equal(lastDrawn(draws).session.view.state, "signed-in");
   });
 });

@@ -9,7 +9,7 @@ import { answering } from "./hook-page.ts";
 import { ITEM, LIBRARY } from "./note-storage.ts";
 import { openOn, reactPage } from "./react-page.ts";
 import type { SignOutAllScreen as Screen } from "./screens-owner.ts";
-import { until } from "./until.ts";
+import { pause, until } from "./until.ts";
 
 const { createElement } = await import("react");
 
@@ -44,7 +44,9 @@ describe("Sign out of every browser", () => {
 
     const { close } = await openOn(
       page,
-      createElement(SignOutAllScreen, { startSignOut: () => finish }),
+      createElement(SignOutAllScreen, {
+        signOut: { running: false, start: () => ({ finish, fail: () => {} }) },
+      }),
     );
 
     press("trigger");
@@ -66,12 +68,52 @@ describe("Sign out of every browser", () => {
 
     const { close } = await openOn(
       page,
-      createElement(SignOutAllScreen, { startSignOut: () => () => {} }),
+      createElement(SignOutAllScreen, {
+        signOut: { running: false, start: () => ({ finish: () => {}, fail: () => {} }) },
+      }),
     );
 
     press("trigger");
     await until(() => shown(SETTINGS.signOutAsk));
     assert.equal(shown("unsaved"), false);
     await close();
+  });
+
+  it("sends nothing when the screen is left while the second count is on its way", async (t) => {
+    givenElement(t);
+
+    const logout = mock.fn();
+    const start = mock.fn(() => ({ finish: () => {}, fail: () => {} }));
+    const counted = Promise.withResolvers<void>();
+    const query = navigator.locks.query.bind(navigator.locks);
+    let counts = 0;
+
+    answering(t, () => {
+      logout();
+
+      return new Response(null, { status: 204 });
+    });
+    t.mock.method(navigator.locks, "query", async () => {
+      counts += 1;
+
+      if (counts > 1) await counted.promise;
+
+      return query();
+    });
+
+    const { close } = await openOn(
+      page,
+      createElement(SignOutAllScreen, { signOut: { running: false, start } }),
+    );
+
+    press("trigger");
+    await until(() => shown(SETTINGS.signOutAsk));
+    press("confirm");
+    await until(() => counts === 2);
+    await close();
+    counted.resolve();
+    await pause(50);
+    assert.equal(logout.mock.callCount(), 0);
+    assert.equal(start.mock.callCount(), 0);
   });
 });

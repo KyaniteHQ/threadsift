@@ -1,10 +1,11 @@
 import { createElement } from "react";
 
 import { BotSetupToken } from "../web/src/BotSetupToken.tsx";
+import type { SignOutOwner } from "../web/src/shell-context.ts";
 import { TokensSection } from "../web/src/TokensSection.tsx";
 import { inSettings } from "./settings-frame.ts";
 
-const NO_SIGN_OUT = () => () => {};
+const NO_SIGN_OUT: SignOutOwner = { running: false, start: () => null };
 
 export function TokensScreen() {
   return inSettings(

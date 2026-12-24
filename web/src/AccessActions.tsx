@@ -5,32 +5,44 @@ import { LOGIN, SETTINGS } from "./access-text.ts";
 import { ConfirmAccessAction } from "./ConfirmAccessAction.tsx";
 import { plural } from "./plural.ts";
 import { useShell } from "./shell-context.ts";
-import { askAgain, lossText } from "./sign-out-ask.ts";
+import { lossText, useRecount } from "./sign-out-ask.ts";
 import { countUnsavedNotes } from "./unsaved-notes.ts";
 import type { UnsavedNotes } from "./unsaved-notes.ts";
 
 export function SignOutAll() {
-  const { startSignOut } = useShell();
+  const { signOut } = useShell();
+  const { recount } = useRecount();
   const [asked, setAsked] = useState<UnsavedNotes>(0);
   const prepare = useCallback(async () => {
     setAsked(await countUnsavedNotes());
   }, []);
   const endSessions = useCallback(async () => {
-    const now = await askAgain(asked);
+    const recounted = await recount(asked);
 
-    if (now !== null) {
-      setAsked(now);
+    if (recounted.kind === "void") return "changed" as const;
+
+    if (recounted.kind === "more") {
+      setAsked(recounted.unsaved);
 
       return "changed" as const;
     }
 
-    const finish = startSignOut();
-    const result = await logOutEveryBrowser();
+    const run = signOut.start();
 
-    finish(result === "expired" ? LOGIN.signOutAllExpired : undefined);
+    if (run === null) return "done" as const;
+
+    const result = await logOutEveryBrowser().catch(() => null);
+
+    if (result === null) {
+      run.fail();
+
+      throw new Error("Signing out of every browser was not confirmed");
+    }
+
+    run.finish(result === "expired" ? LOGIN.signOutAllExpired : undefined);
 
     return "done" as const;
-  }, [asked, startSignOut]);
+  }, [asked, recount, signOut]);
 
   return (
     <ConfirmAccessAction

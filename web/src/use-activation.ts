@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { holdActivation } from "./held-activation.ts";
+import type { Outcome } from "./held-activation.ts";
 import { activateWhenSaved } from "./reset-retry.ts";
 import { useSubmit } from "./use-form.ts";
 import { useTicket } from "./use-ticket.ts";
@@ -15,7 +16,13 @@ function activationAfter(kind: string): Activation {
   return kind === "owner-key-changed" ? "changed" : "unconfirmed";
 }
 
-function useHeldActivation(holds: boolean, settle: () => Promise<boolean>) {
+function outcomeOf(ended: Ended): Outcome {
+  if (ended === "done" || ended === "unconfirmed") return ended;
+
+  return "other";
+}
+
+function useHeldActivation(holds: boolean, send: () => Promise<Outcome>, sending: () => boolean) {
   const hold = useRef<ReturnType<typeof holdActivation> | null>(null);
 
   useEffect(() => {
@@ -29,8 +36,8 @@ function useHeldActivation(holds: boolean, settle: () => Promise<boolean>) {
   }, []);
 
   useEffect(() => {
-    hold.current?.arm(holds, settle);
-  }, [holds, settle]);
+    hold.current?.arm(holds, send, sending);
+  }, [holds, send, sending]);
 }
 
 function useSingleFlight(run: () => Promise<Ended>) {
@@ -80,18 +87,11 @@ export function useActivation(value: string, done: () => void, patient: boolean,
   const press = useCallback(async () => {
     await start();
   }, [start]);
-  const settle = useCallback(async () => {
-    const joined = joins();
-    const first = await start();
-
-    if (first === "unconfirmed" && joined) return (await start()) === "done";
-
-    return first === "done";
-  }, [joins, start]);
+  const send = useCallback(async () => outcomeOf(await start()), [start]);
   const holds =
     saved && (activation === "sending" || activation === "waiting" || activation === "unconfirmed");
 
-  useHeldActivation(holds, settle);
+  useHeldActivation(holds, send, joins);
 
   return { activation, blocked, onSubmit: useSubmit(press, blocked || !saved).onSubmit };
 }

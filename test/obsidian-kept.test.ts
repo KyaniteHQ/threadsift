@@ -21,15 +21,15 @@ describe("what the Obsidian form keeps when it sends", () => {
   withFreshStorage();
 
   it("keeps a typed Git token through a folder save and through a removal", async (t) => {
-    let answer: unknown = {
-      mode: "folder",
-      folderAvailable: true,
-      folder: "/vault",
-      conflicts: [],
-      token: "none",
-    };
-
-    answering(t, () => Response.json(answer));
+    const answerWith = answering(t, () =>
+      Response.json({
+        mode: "folder",
+        folderAvailable: true,
+        folder: "/vault",
+        conflicts: [],
+        token: "none",
+      }),
+    );
 
     const { form, close } = await drawnHook(page, () => useObsidian(GITHUB, mock.fn()));
 
@@ -41,7 +41,7 @@ describe("what the Obsidian form keeps when it sends", () => {
     await drawn();
     await drawn();
     assert.equal(form().token.value, "typed-git-token");
-    answer = NONE;
+    answerWith(() => Response.json(NONE));
     pressed(form().buttons, "remove");
     await drawn();
     await drawn();

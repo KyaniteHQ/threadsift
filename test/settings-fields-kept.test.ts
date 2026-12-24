@@ -17,7 +17,7 @@ describe("what a Settings form keeps when its request does not save", () => {
   withFreshStorage();
 
   it("keeps the GitHub token after a removal and clears it after its own save", async (t) => {
-    answering(t, () => Response.json(NOTHING_SAVED));
+    const answerWith = answering(t, () => Response.json(NOTHING_SAVED));
 
     const { form, close } = await drawnHook(page, () => useGithubForm(SAVED, mock.fn()));
 
@@ -27,7 +27,7 @@ describe("what a Settings form keeps when its request does not save", () => {
     await drawn();
     await drawn();
     assert.equal(form().token.value, "typed-github-token");
-    answering(t, () => Response.json(SAVED));
+    answerWith(() => Response.json(SAVED));
     form().submit();
     await drawn();
     await drawn();
