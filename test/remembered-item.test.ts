@@ -107,6 +107,25 @@ describe("the Item last read in this browser", () => {
     assert.equal(rememberedItem(LIBRARY), X);
   });
 
+  it("is not replaced by a late fit whose opening could not be stored", async () => {
+    await browser();
+
+    const first = reading(X);
+
+    first.moved(40);
+    refused.add("setItem");
+
+    const late = reading(Y);
+
+    refused.clear();
+    first.moved(41);
+    late.fits();
+    assert.equal(rememberedItem(LIBRARY), X);
+
+    late.moved(10);
+    assert.equal(rememberedItem(LIBRARY), Y);
+  });
+
   it("is written once for each opening and first movement, however far the owner scrolls", async () => {
     const local = await browser();
     const written: Array<string> = [];

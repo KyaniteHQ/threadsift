@@ -31,16 +31,18 @@ export interface Opening {
 
 export function openingOf(database: string, id: number): Opening {
   const before = actionOf(stored(database));
+  const seen =
+    before === null ||
+    rememberedItem(database) === null ||
+    storedWithMark(database, before) !== null;
   let own: string | null = null;
-
-  if (before !== null && rememberedItem(database) !== null) storedWithMark(database, before);
 
   return {
     acted: () => {
       if (own === null || stored(database) !== own) own = storedWithMark(database, String(id));
     },
     fitted: () => {
-      if (actionOf(stored(database)) === before) storedWithMark(database, String(id));
+      if (seen && actionOf(stored(database)) === before) storedWithMark(database, String(id));
     },
   };
 }
