@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import type { ItemSort } from "../../../core/contract/item-contract.ts";
@@ -130,10 +130,14 @@ function afterCursor(cursor: Readonly<ItemCursor>): SQL {
 }
 
 function pageQuery(db: Database, filters: Readonly<ItemScope>, sort: ItemSort, position?: SQL) {
-  return listedItems(db)
+  const shown = db
+    .select({ id: items.id })
+    .from(items)
     .where(and(itemConditions(filters), position))
     .orderBy(...ORDER[sort])
     .limit(PAGE_SIZE + 1);
+
+  return itemRead(db, inArray(items.id, shown)).orderBy(...ORDER[sort]);
 }
 
 function itemPage(rows: ReadonlyArray<ListedItemRow>, sort: ItemSort) {
