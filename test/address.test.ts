@@ -7,7 +7,7 @@ import { canonical, pathOf, returnAddress } from "../web/src/address.ts";
 
 const ROWS: ReadonlyArray<readonly [arrives: string, becomes: string]> = [
   ["/", "/"],
-  ["//", "/"],
+  ["//", "/planted-fault"],
   ["/?q=&source=reddit&x=1", "/?source=reddit"],
   ["/?source=myspace", "/"],
   ["/?topic=a&view=all", "/?view=all&topic=a"],
