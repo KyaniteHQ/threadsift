@@ -23,6 +23,7 @@ export async function setUp(page: Page): Promise<string> {
   const reveal = ownerKeyField(page);
   await expect(reveal).toHaveValue(OWNER_KEY_PATTERN);
   const key = await reveal.inputValue();
+  await page.getByLabel(OWNER_KEY.keySaved, { exact: true }).check();
   await page.getByRole("button", { name: SETUP.continue, exact: true }).click();
   await expect(reveal).toHaveCount(0);
   await expect(

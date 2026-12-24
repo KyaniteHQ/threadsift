@@ -78,7 +78,7 @@ export async function grokBotFlow(page: Page): Promise<void> {
   await expect(button(page, GROK_BOT_TEXT.remove)).toHaveAccessibleDescription(
     GROK_BOT_TEXT.removeNothing,
   );
-  await expect(addressField(page)).toHaveValue("");
+  await expect(addressField(page)).toHaveValue(OTHER_ADDRESS);
 
   await botSetupFlow(page);
 }

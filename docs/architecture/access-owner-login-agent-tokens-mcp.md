@@ -20,7 +20,7 @@ The setup code keeps a stranger from claiming a fresh public Instance.
 
 The 2026-12-10 setup check uses a fresh Node Instance and fresh profiles in headed browsers on KDE Wayland.
 
-- Chromium 158.0.8127.107 opens its **Save password?** prompt automatically after **Continue** on the setup reveal. The prompt fills in the username `Threadsift` and the owner key.
+- Chromium 158.0.8127.107 opens its **Save password?** prompt automatically after **Continue** on the setup reveal. The prompt fills in the username `Threadsift` and the owner key. **Continue** and **Activate key** stay blocked until the owner ticks **This key is saved**, so the prompt opens only after the owner has had the time to copy the key or save it by hand.
 - Firefox 161.0.1, with `signon.rememberSignons` set to `true`, shows no save prompt or key icon after a trusted click on **Continue**. In Firefox, use **Copy** before **Continue** to keep the owner key. The reveal tells every owner to save the key in a password manager.
 
 ## Owner login and sessions
@@ -44,6 +44,8 @@ A wrong key or code answers 403. RFC 9110 §15.5.2 requires a `WWW-Authenticate`
 Setup, reset and Settings issue a pending key, and an interrupted issuance can be repeated with the original proof. Each flow has one pending slot. The slots are local access state and stay outside Exports. Setup and reset bind the pending key to the code that proved the call, and Settings binds it to the session that requests the key. Activating a change clears its own slot so the operator's pending reset remains usable. Activating setup or reset clears every pending slot.
 
 A reset spends its code at activation. A retry with the active key signs the browser in and preserves other sessions. The owner can therefore repeat activation if its response is lost.
+
+- A lost activation answer leaves the browser on a session the activation ended: its next request answers 401, the old key answers 403 and the new key signs in (checked on 2026-12-24 against the Instance of the test suite). While an activation is sending, waiting or unconfirmed, the web app answers such a 401 by sending the activation once more, and only a refusal of that retry shows the sign-in page. A retry that succeeds keeps the tab signed in with the session it brings. An activation that the owner has not started has nothing to resend, so a 401 then shows the sign-in page as before.
 
 - Activating a reset replaces every session. Revoking agent tokens is optional because programs may need to keep running during recovery.
 - The `resetWay` field of the signed-out `GET /api/session` answer tells a stranger only the install target and whether the log reset is on, and a `workers.dev` address already shows the target.

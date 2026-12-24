@@ -1,0 +1,45 @@
+import { useId } from "react";
+
+import { OWNER_KEY } from "./access-text.ts";
+import { CheckOption } from "./CheckOption.tsx";
+import { joined } from "./FormField.tsx";
+import { SwapButton } from "./SwapButton.tsx";
+
+export function ActivateKey({
+  label,
+  busyLabel,
+  busy,
+  blocked,
+  saved,
+  setSaved,
+  describedBy,
+}: Readonly<{
+  label: string;
+  busyLabel: string;
+  busy: boolean;
+  blocked: boolean;
+  saved: boolean;
+  setSaved: (saved: boolean) => void;
+  describedBy: string | undefined;
+}>) {
+  const savedId = useId();
+
+  return (
+    <>
+      <CheckOption
+        label={OWNER_KEY.keySaved}
+        labelId={savedId}
+        checked={saved}
+        disabled={busy}
+        onChange={setSaved}
+      />
+      <SwapButton
+        label={label}
+        busyLabel={busyLabel}
+        busy={busy}
+        blocked={blocked || !saved}
+        describedBy={joined(savedId, describedBy)}
+      />
+    </>
+  );
+}

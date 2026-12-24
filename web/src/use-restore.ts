@@ -7,7 +7,7 @@ import type { Publish } from "./database-context.ts";
 import { whenLater } from "./database-storage.ts";
 import { cancelRestore, fetchRestoreStatus, resumeRestore } from "./restore-api.ts";
 import { RESTORE_TEXT } from "./restore-text.ts";
-import { uploadZip } from "./restore-upload.ts";
+import { uploadKnown, uploadZip } from "./restore-upload.ts";
 import type { Progress, StatusRead } from "./restore-upload.ts";
 import { useLatest } from "./use-latest.ts";
 import { usePolling } from "./use-polling.ts";
@@ -252,6 +252,7 @@ export function useRestore() {
   const latest = useLatest(view);
   const { cancel, resume } = useEnding(latest, refresh, run, follow, reconcile);
   const database = useRestoredLibrary(observed, followed);
+  const known = uploadKnown(view);
 
   useReconciled(observed, reconciling, database, settle);
 
@@ -283,10 +284,11 @@ export function useRestore() {
       progress,
       acting: runningAction(flow),
       result: outcomeOf(flow),
+      known,
       choose,
       cancel,
       resume,
     }),
-    [view, loadFailed, refresh, progress, flow, choose, cancel, resume],
+    [view, loadFailed, refresh, progress, flow, known, choose, cancel, resume],
   );
 }

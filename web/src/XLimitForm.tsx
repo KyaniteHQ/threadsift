@@ -34,6 +34,14 @@ interface Draft {
   readonly checkLimit?: string;
 }
 
+function limitsOf({
+  itemLimitMicros,
+  dayLimitMicros,
+  checkLimitMicros,
+}: Readonly<XApiLimits>): XApiLimits {
+  return { itemLimitMicros, dayLimitMicros, checkLimitMicros };
+}
+
 function toMicros(value: string) {
   const decimal = value.replace(",", ".");
   return /^\d*(?:\.\d{0,6})?$/u.test(decimal)
@@ -53,6 +61,7 @@ function limitErrors(issues: ReadonlyArray<{ readonly path: ReadonlyArray<Proper
 
 function useLimits({ view, patch, run }: Readonly<XControls>) {
   const { itemLimitMicros, dayLimitMicros, checkLimitMicros } = view.spend;
+  const current = limitsOf(view.spend);
   const [draft, setDraft] = useState<Draft | null>(null);
   const item = useField();
   const day = useField();
@@ -62,11 +71,7 @@ function useLimits({ view, patch, run }: Readonly<XControls>) {
   const checkValue = draft?.checkLimit ?? String(checkLimitMicros / MICROS_PER_USD);
   const edit = (event: ChangeEvent<HTMLInputElement>) => {
     const { name, value } = event.target;
-    setDraft((current) => ({
-      previous: { itemLimitMicros, dayLimitMicros, checkLimitMicros },
-      ...current,
-      [name]: value,
-    }));
+    setDraft((held) => ({ previous: current, ...held, [name]: value }));
   };
   const submit = () => {
     void run("limits", async () => {
@@ -80,13 +85,15 @@ function useLimits({ view, patch, run }: Readonly<XControls>) {
       day.fail(dayError, itemError === null);
       check.fail(checkError, itemError === null && dayError === null);
       if (!input.success) return null;
-      const previous = draft?.previous ?? { itemLimitMicros, dayLimitMicros, checkLimitMicros };
-      const saved = await saveXLimits({ ...input.data, previous });
-      setDraft(null);
+      const saved = await saveXLimits({ ...input.data, previous: draft?.previous ?? current });
       if ("reason" in saved) {
+        setDraft((held) =>
+          held === null ? null : { ...held, previous: limitsOf(saved.settings) },
+        );
         patch({ spend: saved.settings });
         return { kind: "error", text: copy.limitsChanged };
       }
+      setDraft(null);
       patch({ spend: saved });
       return { kind: "ok", text: copy.savedLimits };
     });

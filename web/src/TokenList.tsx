@@ -124,12 +124,14 @@ function useBudget(changed: (token: Token) => void, reread: () => void) {
 
 export function TokenList({
   tokens,
+  marked,
   removed,
   changed,
   reread,
   nameField,
 }: Readonly<{
   tokens: ReadonlyArray<Token>;
+  marked: ReadonlyArray<number>;
   removed: (id: number) => void;
   changed: (token: Token) => void;
   reread: () => void;
@@ -153,6 +155,7 @@ export function TokenList({
             <TokenRow
               key={token.id}
               token={token}
+              marked={marked.includes(token.id)}
               now={now}
               asking={asking === token.id}
               revoking={flow.kind === "revoking"}

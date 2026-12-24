@@ -58,16 +58,12 @@ const verify: Task = async () => {
     : { kind: "error", text: refusalText(response) };
 };
 
-function useRemove(token: FieldState, changed: Changed): Task {
-  const { fail, clear } = token;
-
+function useRemove(changed: Changed): Task {
   return useCallback(async () => {
     changed(await removeGithubToken());
-    clear();
-    fail(null);
 
     return { kind: "ok", text: GITHUB_TEXT.removed };
-  }, [changed, clear, fail]);
+  }, [changed]);
 }
 
 const WORDS = {
@@ -83,7 +79,7 @@ export function useGithubForm(view: GithubSettingsView, changed: Changed) {
   const form = useActionForm({
     check: "verify",
     failed: FAILED,
-    tasks: { save: useSave(token, changed), verify, remove: useRemove(token, changed) },
+    tasks: { save: useSave(token, changed), verify, remove: useRemove(changed) },
     labels: LABELS,
     unavailable: credentialReasons(view.token, WORDS),
     explainedBy: TOKEN_PROBLEMS[view.token] === null ? undefined : GITHUB_STATE_ID,

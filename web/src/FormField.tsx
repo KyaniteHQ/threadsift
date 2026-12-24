@@ -3,6 +3,7 @@ import type { ChangeEvent, ReactNode, SyntheticEvent } from "react";
 
 import { useRequiredVoice } from "./FieldAnnouncer.tsx";
 import { FieldTop } from "./FieldTop.tsx";
+import { useSending } from "./sending-context.ts";
 import { SequencedAnnouncement } from "./SequencedAnnouncement.tsx";
 import { useInSetting } from "./setting-context.ts";
 import { SETTING_BOX, SETTING_ERROR, SETTING_NOTE, SETTING_PROBLEM } from "./SettingParts.tsx";
@@ -84,6 +85,7 @@ function Input({
   left: (() => void) | undefined;
 }>) {
   const { ref, value, error, change } = field;
+  const sending = useSending();
   const { edit, blur } = useFieldEvents(browser, voice, change, field.left, left);
 
   return (
@@ -101,6 +103,7 @@ function Input({
       inputMode={kind.inputMode}
       placeholder={kind.placeholder}
       required={kind.required}
+      readOnly={sending}
       pattern={kind.pattern}
       value={value}
       aria-invalid={error !== null || browser.rejected}

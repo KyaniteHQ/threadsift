@@ -15,6 +15,8 @@ import type { Scope } from "../../src/core/contract/agent-token-contract.ts";
 import { ErrorResponseSchema } from "../../src/core/contract/error-wire.ts";
 import { call, callOk, del, parsedFrom, patch, post } from "./calls.ts";
 import type { JsonBody } from "./calls.ts";
+import { attemptCreation } from "./creation-attempt.ts";
+import type { Creation } from "./creation-attempt.ts";
 import { DATABASE_WRITE_DEADLINE_MS } from "./write-deadlines.ts";
 
 export type Session = z.infer<typeof SessionStateSchema>;
@@ -136,10 +138,8 @@ export function createToken(
   name: string,
   scopes: ReadonlyArray<Scope>,
   dailyBudget: number | null,
-): Promise<CreatedToken> {
-  return parsedFrom(post(DATABASE_WRITE_DEADLINE_MS), "/api/tokens", CreatedTokenResponseSchema, {
-    json: { name, scopes, dailyBudget },
-  });
+): Promise<Creation<CreatedToken>> {
+  return attemptCreation("/api/tokens", { name, scopes, dailyBudget }, CreatedTokenResponseSchema);
 }
 
 export async function changeBudget(id: number, dailyBudget: number | null): Promise<Token> {

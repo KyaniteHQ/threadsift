@@ -31,7 +31,7 @@ When set, `SETUP_CODE` and `OWNER_RESET_CODE` must each be at least 32 character
 
 If an upgrade asks for an owner key at sign-in, use the same reset. The upgrade keeps your library and the owner account.
 
-Choose **Reset owner key** on the sign-in screen. The screen shows the steps for your install. Save the new key, then choose **Activate key and open library** to activate it and sign out other browsers. Agent tokens keep working unless you check **Also revoke every agent token**.
+Choose **Reset owner key** on the sign-in screen. The screen shows the steps for your install. Save the new key, tick **This key is saved**, then choose **Activate key and open library** to activate it and sign out other browsers. Agent tokens keep working unless you check **Also revoke every agent token**.
 
 - **Container with `THREADSIFT_RESET_CODE_IN_LOG=true`.** Choose **Write reset code to log**, open the container in your container tool, choose **Logs**, and copy the code from the line that starts with `Owner reset code:` and ends with the time the screen names, or run `podman logs threadsift` in a terminal. A code works once and can start a reset for 15 minutes, and any unused code in the log that has not expired works. Activate the new key within 10 minutes of the reset. The screen shows the time left. When the screen says that the key was not activated, choose **Write a new reset code**. The README's quick start sets the variable. Remove it when people who must not run the Instance can read the container's log, such as a log shipper or a shared dashboard, because anyone who reads the log and opens the sign-in page can then reset the key. The reset screen then shows the next path.
 - **Container without it.** The screen shows an `OWNER_RESET_CODE=<code>` line with a code that your browser made. Add the line to `~/threadsift.env`, recreate the container, and choose **Reset owner key**. Afterwards delete the line and recreate the container. Settings reminds you until you do.
@@ -199,7 +199,7 @@ Use a Cloudflare account on the Workers Paid plan, Node 26 or later, pnpm, and `
    pnpm run deploy --secrets-file "$HOME/threadsift-secrets.json"
    ```
 
-6. Open the Worker URL that Wrangler prints. Enter the `SETUP_CODE` from your secrets file, save the owner key and choose **Continue** to activate it. Back up the file, so the Instance can still read its saved keys after a redeploy.
+6. Open the Worker URL that Wrangler prints. Enter the `SETUP_CODE` from your secrets file, save the owner key, tick **This key is saved** and choose **Continue** to activate it. Back up the file, so the Instance can still read its saved keys after a redeploy.
 
 ## Update an Instance on Cloudflare
 

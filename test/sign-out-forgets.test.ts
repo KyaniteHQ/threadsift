@@ -65,4 +65,27 @@ describe("the sign-out of the owner", () => {
     assert.equal(rememberedItem(LIBRARY), null);
     assert.equal(recoverDraft(LIBRARY, ITEM).draft, null);
   });
+
+  it("leaves the Note drafts alone when a later sign-in has replaced the session its answer belongs to", async (t) => {
+    const draws = mock.fn<(session: Session) => void>();
+
+    t.after(keptGlobals(["addEventListener"]));
+    Object.defineProperty(globalThis, "addEventListener", { configurable: true, value: ignored });
+    t.mock.method(globalThis, "fetch", () => Promise.resolve(Response.json(SIGNED_IN)));
+
+    const { close } = await openOn(page, createElement(Screen, { draws }));
+
+    await drawn();
+    keepDraft(LIBRARY, ITEM, { body: "A text the owner typed.", revision: 1 }, null);
+
+    const finish = lastDrawn(draws).startSignOut();
+
+    lastDrawn(draws).signedIn();
+    await drawn();
+    finish();
+    await drawn();
+    assert.equal(lastDrawn(draws).view.state, "signed-in");
+    assert.equal(recoverDraft(LIBRARY, ITEM).draft?.body, "A text the owner typed.");
+    await close();
+  });
 });

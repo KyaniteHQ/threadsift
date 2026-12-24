@@ -53,6 +53,7 @@ export const OWNER_KEY = {
   needsReset: "This instance needs a new owner key.",
   resetAfterSignOut: "Sign out to open the reset page.",
   save: "Save this key in your password manager to sign in again. It’s shown only once.",
+  keySaved: "This key is saved",
   activate: "Activate key",
   activating: "Activating…",
   activationFailed: "Couldn’t confirm activation. Try again.",
@@ -65,6 +66,12 @@ export const OWNER_KEY = {
   refused:
     "This instance refused the key, so it won’t work. Another reset or a restart can cause this. If you saved the key, delete it from your password manager.",
   copyFailed: "The browser blocked copying. Copy the selected key from the field.",
+} as const;
+
+export const SIGN_OUT_LOSS = {
+  one: "Signing out removes 1 unsaved note. This can’t be undone.",
+  many: "Signing out removes {count} unsaved notes. This can’t be undone.",
+  unknown: "Signing out removes unsaved notes. This can’t be undone.",
 } as const;
 
 export const RESET = {
@@ -172,6 +179,8 @@ export const SETTINGS = {
   createToken: "Create token",
   creatingToken: "Creating…",
   tokenCreateFailed: "Couldn’t create the token. Try again.",
+  tokenUnconfirmed: "Creation wasn’t confirmed. Check the token list before you try again.",
+  tokenFromFailedAttempt: "May be from the failed attempt",
   tokensLoadFailed: "Couldn’t load agent tokens. Reload the page to try again.",
   revealTitleNamed: "New token: {name}",
   revealScopes: "This token has these scopes: {scopes}.",

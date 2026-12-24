@@ -16,6 +16,8 @@ export const RESTORE_TEXT = {
   uploadingButton: "Uploading…",
   uploadProgress: "Upload progress",
   wrongFile: "That file isn’t the zip you started uploading. Choose the same zip.",
+  unknownFile:
+    "This browser doesn’t know which zip started this upload. Cancel restore, then choose the zip again.",
   uploadFailed: "Couldn’t upload a part of the zip. Choose the same zip to continue.",
   checking: "Checking the zip…",
   running: "Restoring…",

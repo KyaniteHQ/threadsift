@@ -1,0 +1,70 @@
+import { heldDraft, heldDraftKeys } from "./draft-memory.ts";
+import { local, storedKeys, tab } from "./storage-change.ts";
+
+export const NOTE_DRAFTS = "threadsift.note-draft.";
+
+const LOCK_PREFIX = "threadsift.unsaved.";
+
+export type UnsavedNotes = number | "unknown";
+
+const holding = new Map<string, () => void>();
+
+function hold(key: string): void {
+  const { promise, resolve } = Promise.withResolvers<void>();
+
+  holding.set(key, resolve);
+  navigator.locks
+    .request(LOCK_PREFIX + key, { mode: "shared" }, () => promise)
+    .catch(() => {
+      holding.delete(key);
+    });
+}
+
+function draftKeysHere(): ReadonlySet<string> {
+  const keys = new Set(storedKeys(tab).filter((key) => key.startsWith(NOTE_DRAFTS)));
+
+  for (const key of heldDraftKeys()) {
+    if (key.startsWith(NOTE_DRAFTS) && (heldDraft(key)?.text ?? null) !== null) keys.add(key);
+  }
+
+  return keys;
+}
+
+export function reconcileDrafts(): void {
+  if (!("locks" in navigator)) return;
+
+  const present = draftKeysHere();
+
+  for (const [key, release] of holding) {
+    if (present.has(key)) continue;
+
+    release();
+    holding.delete(key);
+  }
+
+  for (const key of present) {
+    if (!holding.has(key)) hold(key);
+  }
+}
+
+async function lockedKeys(): Promise<ReadonlySet<string> | null> {
+  try {
+    const { held = [], pending = [] } = await navigator.locks.query();
+    const names = [...held, ...pending].flatMap(({ name }) =>
+      name?.startsWith(LOCK_PREFIX) === true ? [name.slice(LOCK_PREFIX.length)] : [],
+    );
+
+    return new Set(names);
+  } catch {
+    return null;
+  }
+}
+
+export async function countUnsavedNotes(): Promise<UnsavedNotes> {
+  const locked = await lockedKeys();
+
+  if (locked === null) return "unknown";
+
+  return new Set([...locked, ...storedKeys(local).filter((key) => key.startsWith(NOTE_DRAFTS))])
+    .size;
+}

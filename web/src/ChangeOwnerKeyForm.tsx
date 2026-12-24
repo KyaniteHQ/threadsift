@@ -3,6 +3,7 @@ import { useCallback, useState } from "react";
 import { changeOwnerKey } from "./access-api.ts";
 import { OWNER_KEY } from "./access-text.ts";
 import { OwnerKeyField, UsernameHint, useOwnerKeyVisibility } from "./OwnerKeyField.tsx";
+import { SendingContext } from "./sending-context.ts";
 import { SETTING_FORM, SETTING_NOTE, SETTING_PROBLEM } from "./SettingParts.tsx";
 import { SwapButton } from "./SwapButton.tsx";
 import { useField, useSubmit } from "./use-form.ts";
@@ -22,7 +23,6 @@ export function ChangeOwnerKeyForm({ issued }: Readonly<{ issued: (key: string) 
     }
 
     hide();
-    current.clear();
     if (result.kind === "owner-key-required") {
       setNeedsReset(true);
     } else {
@@ -38,8 +38,10 @@ export function ChangeOwnerKeyForm({ issued }: Readonly<{ issued: (key: string) 
     </div>
   ) : (
     <form className={SETTING_FORM} method="post" onSubmit={onSubmit}>
-      <UsernameHint />
-      <OwnerKeyField field={current} label={OWNER_KEY.current} shown={shown} toggle={toggle} />
+      <SendingContext value={busy}>
+        <UsernameHint />
+        <OwnerKeyField field={current} label={OWNER_KEY.current} shown={shown} toggle={toggle} />
+      </SendingContext>
       <div>
         <SwapButton label={OWNER_KEY.change} busyLabel={OWNER_KEY.changing} busy={busy} />
       </div>

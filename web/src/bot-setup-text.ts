@@ -46,8 +46,6 @@ export const BOT_SETUP_TEXT = {
   tokenReadHelp:
     "The bot needs this to search and to sync X bookmarks. Anyone who gets the token can then read every item.",
   tokenFailed: "Couldn’t create the token. Nothing was created. Try again.",
-  tokenUncertain:
-    "Couldn’t confirm whether the token was created. If a “Threadsift bot” token appears under Agent tokens in Settings, revoke it because its value can’t be shown again, then create a new one.",
   tokenListLink: "Open Agent tokens",
   step3Title: "Save the webhook",
   step3Help:

@@ -1,3 +1,5 @@
+import type { ComponentProps } from "react";
+
 import type { Token } from "../../src/core/contract/access-wire.ts";
 import { SETTINGS } from "./access-text.ts";
 import { RevokeAll } from "./AccessActions.tsx";
@@ -9,6 +11,7 @@ import { TokenForm } from "./TokenForm.tsx";
 import { TokenList } from "./TokenList.tsx";
 import { TokenReveal } from "./TokenReveal.tsx";
 import { useTokenSection } from "./use-tokens.ts";
+import type { Revealed } from "./use-tokens.ts";
 
 type Tokens = Loaded<ReadonlyArray<Token>>;
 
@@ -20,51 +23,52 @@ export function TokensSection({ initial }: Readonly<{ initial: Tokens | undefine
   );
 }
 
+type NewTokenProps = ComponentProps<typeof TokenForm> &
+  Readonly<{ revealed: Revealed | null; dismiss: () => void }>;
+
+function NewToken({ revealed, dismiss, ...form }: NewTokenProps) {
+  if (revealed !== null) {
+    return (
+      <TokenReveal
+        key={revealed.value}
+        name={revealed.name}
+        value={revealed.value}
+        scopes={revealed.scopes}
+        done={dismiss}
+      />
+    );
+  }
+
+  return <TokenForm {...form} />;
+}
+
 function TokenControls({ initial }: Readonly<{ initial: Tokens }>) {
-  const {
-    creating,
-    setCreating,
-    name,
-    revealed,
-    nameRef,
-    failed,
-    tokens,
-    remove,
-    replace,
-    reread,
-    bulk,
-    created,
-    dismiss,
-    revokeAll,
-  } = useTokenSection(initial);
+  const section = useTokenSection(initial);
+  const { creating, failed, tokens, bulk, attempt, reveal } = section;
   const allRevoked = bulk.done && tokens.length === 0;
   return (
     <>
-      <TokenForm
-        creating={setCreating}
+      <NewToken
+        revealed={reveal.revealed}
+        dismiss={reveal.dismiss}
+        refocus={reveal.refocus}
+        creating={section.setCreating}
         blocked={bulk.pending}
-        name={name}
-        created={created}
-        reread={reread}
+        name={section.name}
+        created={section.created}
+        reread={section.reread}
+        attempt={attempt}
       />
-      {revealed === null ? null : (
-        <TokenReveal
-          key={revealed.value}
-          name={revealed.name}
-          value={revealed.value}
-          scopes={revealed.scopes}
-          done={dismiss}
-        />
-      )}
       <Alert text={failed ? SETTINGS.tokensLoadFailed : null} />
       <TokenList
         tokens={tokens}
-        removed={remove}
-        changed={replace}
-        reread={reread}
-        nameField={nameRef}
+        marked={attempt.marked}
+        removed={section.revoked}
+        changed={section.replace}
+        reread={section.reread}
+        nameField={section.name.ref}
       />
-      {creating || tokens.length === 0 ? null : <RevokeAll count={tokens.length} act={revokeAll} />}
+      {creating || tokens.length === 0 ? null : <RevokeAll count={tokens.length} act={bulk.run} />}
       {allRevoked ? <span aria-hidden="true">{SETTINGS.revokedAll}</span> : null}
       <SettledAnnouncement text={allRevoked ? SETTINGS.revokedAll : ""} />
     </>

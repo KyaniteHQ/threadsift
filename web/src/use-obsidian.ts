@@ -213,7 +213,7 @@ async function performObsidian(
     return { kind: "ok", text: fields.mode === "folder" ? TEXT.folderVerified : TEXT.verified };
   }
   changed(result);
-  clear();
+  if (action === "save") clear();
   return { kind: "ok", text: action === "remove" ? TEXT.removed : TEXT.saved };
 }
 

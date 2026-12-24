@@ -71,8 +71,7 @@ export const X_API_TEXT = {
     "Enter an item limit from 0.10 to 10 USD. Use a period or comma, with up to 6 decimal places.",
   dayError:
     "Enter a UTC day limit from 0.30 to 100 USD that is at least the item limit. Use a period or comma, with up to 6 decimal places.",
-  limitsChanged:
-    "Couldn’t save the limits because they changed after this form opened. The form now shows the current values. Check them and save again.",
+  limitsChanged: "The limits changed in another tab or device. Check the values and save again.",
   saveUnconfirmed:
     "Couldn’t confirm whether the token was saved. Check the saved token state before trying again.",
   savingToken: "Saving token…",

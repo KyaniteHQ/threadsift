@@ -10,7 +10,9 @@ import { useEscape, useFocusOnMount } from "./use-form.ts";
 
 type Action = () => Promise<void | "done" | "changed">;
 
-function useConfirmation(act: Action) {
+const READY = () => Promise.resolve();
+
+function useConfirmation(act: Action, prepare: () => Promise<void>) {
   const [flow, send] = useFlow(reduceConfirm, CLOSED);
   const cancelButton = useRef<HTMLButtonElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -23,8 +25,13 @@ function useConfirmation(act: Action) {
     }
   }, [flow.kind]);
   const ask = useCallback(() => {
-    send({ kind: "ask" });
-  }, [send]);
+    const open = async () => {
+      await prepare();
+      send({ kind: "ask" });
+    };
+
+    void open();
+  }, [prepare, send]);
   const cancel = useCallback(() => {
     if (send({ kind: "cancel" })) restoreFocus.current = true;
   }, [send]);
@@ -89,9 +96,10 @@ export function ConfirmAccessAction({
   busyLabel,
   failure,
   act,
-}: Texts & { readonly act: Action }) {
+  prepare = READY,
+}: Texts & { readonly act: Action; readonly prepare?: () => Promise<void> }) {
   const title = useId();
-  const asked = useConfirmation(act);
+  const asked = useConfirmation(act, prepare);
   const { flow, trigger, group, ask, pending } = asked;
 
   return (

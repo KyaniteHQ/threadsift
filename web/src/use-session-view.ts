@@ -10,8 +10,10 @@ import {
   forgetTabNotesOfOtherLibraries,
 } from "./database-storage.ts";
 import type { Observation } from "./database-storage.ts";
+import { settleActivation } from "./held-activation.ts";
 import { UNREACHABLE, libraryOf, reduceSession, startSession } from "./session-state.ts";
 import type { SessionEvent, View } from "./session-state.ts";
+import { reconcileDrafts } from "./unsaved-notes.ts";
 import { useFlow } from "./use-flow.ts";
 
 const CHECK_DEADLINE_MS = 10_000;
@@ -102,9 +104,15 @@ export function useSessionView(onSignedIn: () => void, onSignedOut: () => void) 
   }, [observing, onSignedIn]);
 
   const unauthorized = useCallback(() => {
-    const check = new AbortController();
+    const swap = async () => {
+      if (await settleActivation()) return;
 
-    if (observing.send({ kind: "unauthorized", check })) follow(observing, check);
+      const check = new AbortController();
+
+      if (observing.send({ kind: "unauthorized", check })) follow(observing, check);
+    };
+
+    void swap();
   }, [observing]);
 
   useUnauthorized(unauthorized);
@@ -153,6 +161,8 @@ function useUnauthorized(listener: () => void) {
 function useTabNotesFollowLibrary() {
   useEffect(() => {
     const leaving = new AbortController();
+
+    reconcileDrafts();
 
     for (const kind of ["storage", "pageshow"] as const) {
       addEventListener(kind, forgetTabNotesOfOtherLibraries, { signal: leaving.signal });

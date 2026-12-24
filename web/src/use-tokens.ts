@@ -1,8 +1,10 @@
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 
 import type { CreatedToken, Token } from "../../src/core/contract/access-wire.ts";
 import { fetchTokens, revokeAllTokens } from "./access-api.ts";
 import type { Loaded } from "./settings-load-types.ts";
+import { markedIds } from "./token-marks.ts";
+import type { Attempt } from "./token-marks.ts";
 import { useField } from "./use-form.ts";
 
 const NO_TOKENS: ReadonlyArray<Token> = [];
@@ -66,55 +68,115 @@ function useBulkRevocation(
   return { pending: state === "pending", done: state === "done", run, created };
 }
 
-interface Revealed {
+export interface Revealed {
+  readonly id: number;
   readonly name: string;
   readonly value: string;
   readonly scopes: CreatedToken["scopes"];
 }
 
+function useFailedAttempt(tokens: ReadonlyArray<Token>) {
+  const pending = useRef<Attempt | null>(null);
+  const [attempt, setAttempt] = useState<Attempt | null>(null);
+
+  const begin = useCallback(
+    ({ name, scopes }: Readonly<Pick<Attempt, "name" | "scopes">>) => {
+      pending.current = { name, scopes, before: tokens.map(({ id }) => id) };
+      setAttempt(null);
+    },
+    [tokens],
+  );
+
+  const lost = useCallback(() => {
+    setAttempt(pending.current);
+  }, []);
+
+  const marked = useMemo(() => markedIds(tokens, attempt), [attempt, tokens]);
+
+  return { begin, lost, marked };
+}
+
+interface Shown {
+  readonly revealed: Revealed | null;
+  readonly refocus: boolean;
+}
+
+const NOTHING_SHOWN: Shown = { revealed: null, refocus: false };
+
+const CLOSED: Shown = { revealed: null, refocus: true };
+
+function useReveal(setTokens: (tokens: ReadonlyArray<Token>) => void) {
+  const [{ revealed, refocus }, setShown] = useState(NOTHING_SHOWN);
+
+  const show = useCallback((token: CreatedToken, value: string) => {
+    setShown({
+      revealed: { id: token.id, name: token.name, value, scopes: token.scopes },
+      refocus: false,
+    });
+  }, []);
+
+  const dismiss = useCallback(() => {
+    setShown(CLOSED);
+  }, []);
+
+  const withdrawn = useCallback((id: number) => {
+    setShown((current) => (current.revealed?.id === id ? CLOSED : current));
+  }, []);
+
+  const adopt = useCallback(
+    (list: ReadonlyArray<Token>) => {
+      setTokens(list);
+      setShown((current) =>
+        current.revealed !== null && !list.some(({ id }) => id === current.revealed?.id)
+          ? CLOSED
+          : current,
+      );
+    },
+    [setTokens],
+  );
+
+  return { revealed, refocus, show, dismiss, withdrawn, adopt };
+}
+
 export function useTokenSection(initial: Loaded<ReadonlyArray<Token>>) {
   const [creating, setCreating] = useState(false);
   const name = useField();
-  const [revealed, setRevealed] = useState<Revealed | null>(null);
-  const { ref: nameRef } = name;
 
   const { failed, tokens, setTokens, add, remove, replace, reread } = useTokens(initial);
-  const bulk = useBulkRevocation(tokens, setTokens);
+  const reveal = useReveal(setTokens);
+  const bulk = useBulkRevocation(tokens, reveal.adopt);
+  const attempt = useFailedAttempt(tokens);
+  const { show, withdrawn } = reveal;
 
   const created = useCallback(
     (token: CreatedToken, value: string) => {
       bulk.created();
       add(token);
-      setRevealed({ name: token.name, value, scopes: token.scopes });
+      show(token, value);
     },
-    [add, bulk],
+    [add, bulk, show],
   );
 
-  const dismiss = useCallback(() => {
-    setRevealed(null);
-    nameRef.current?.focus();
-  }, [nameRef]);
-
-  const revokeAll = useCallback(async () => {
-    const result = await bulk.run();
-    if (result === "done") dismiss();
-    return result;
-  }, [bulk, dismiss]);
+  const revoked = useCallback(
+    (id: number) => {
+      remove(id);
+      withdrawn(id);
+    },
+    [remove, withdrawn],
+  );
 
   return {
     creating,
     setCreating,
     name,
-    revealed,
-    nameRef,
     failed,
     tokens,
-    remove,
+    revoked,
     replace,
     reread,
     bulk,
     created,
-    dismiss,
-    revokeAll,
+    reveal,
+    attempt,
   };
 }

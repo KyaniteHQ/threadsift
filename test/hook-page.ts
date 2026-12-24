@@ -1,0 +1,74 @@
+import assert from "node:assert/strict";
+import type { TestContext } from "node:test";
+
+import { Instance } from "./instance.ts";
+import { DATABASE, openOn } from "./react-page.ts";
+
+const { createElement } = await import("react");
+const { DatabaseContext } = await import("../web/src/database-context.ts");
+
+export async function drawnHook<Form>(
+  page: Readonly<Element>,
+  useForm: () => Form,
+): Promise<{ readonly form: () => Form; readonly close: () => Promise<void> }> {
+  let latest: Form | undefined;
+
+  function Probe() {
+    latest = useForm();
+
+    return null;
+  }
+
+  const { close } = await openOn(
+    page,
+    createElement(DatabaseContext, { value: DATABASE }, createElement(Probe)),
+  );
+
+  return {
+    form: () => {
+      if (latest === undefined) throw new Error("the hook was not drawn");
+
+      return latest;
+    },
+    close,
+  };
+}
+
+export function pressed(
+  buttons: ReadonlyArray<Readonly<{ action: string; onClick?: (() => void) | undefined }>>,
+  action: string,
+): void {
+  const button = buttons.find((each) => each.action === action);
+
+  assert.ok(button?.onClick, `no ${action} button`);
+  button.onClick();
+}
+
+type Answer = (path: string, init: RequestInit) => Promise<Response>;
+
+function standIn(t: TestContext, first: Answer) {
+  let current = first;
+
+  t.mock.method(globalThis, "fetch", (path: string, init: RequestInit) => current(path, init));
+
+  return (next: Answer) => {
+    current = next;
+  };
+}
+
+export function answering(t: TestContext, answer: () => Response | Promise<Response>) {
+  standIn(t, () => Promise.resolve(answer()));
+}
+
+export async function behind(t: TestContext) {
+  const instance = await Instance.start();
+
+  t.after(() => instance.close());
+  await instance.setUp();
+
+  return { instance, swap: standIn(t, (path, init) => instance.request(path, init)) };
+}
+
+export async function instanceBehind(t: TestContext) {
+  return (await behind(t)).instance;
+}

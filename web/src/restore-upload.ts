@@ -2,7 +2,7 @@ import { partsOf } from "../../src/core/contract/restore-contract.ts";
 import type { RestoreStatus } from "../../src/core/contract/restore-contract.ts";
 import { createRestore, sendPart, startRestore } from "./restore-api.ts";
 import type { Refused } from "./restore-api.ts";
-import { matchesFingerprint, rememberFingerprint } from "./restore-fingerprint.ts";
+import { knowsFingerprint, matchFingerprint, rememberFingerprint } from "./restore-fingerprint.ts";
 import { RESTORE_TEXT, refusalLabel } from "./restore-text.ts";
 import type { Outcome } from "./use-settings-action.ts";
 
@@ -54,7 +54,11 @@ function resumed(
     return { kind: "stop", outcome: null };
   }
 
-  if (file.size !== view.bytes || !matchesFingerprint(database, id, file)) {
+  const match = matchFingerprint(database, id, file);
+
+  if (match === "unknown") return { kind: "stop", outcome: failure(RESTORE_TEXT.unknownFile) };
+
+  if (file.size !== view.bytes || match === "other") {
     return { kind: "stop", outcome: failure(RESTORE_TEXT.wrongFile) };
   }
 
@@ -149,6 +153,10 @@ async function startedFrom(
 
   if (legacyNotice(next)) return null;
   return failure(refusalLabel(started.code));
+}
+
+export function uploadKnown(view: Readonly<RestoreStatus> | null): boolean {
+  return view?.state !== "uploading" || knowsFingerprint(view.database, view.id);
 }
 
 export async function uploadZip(
