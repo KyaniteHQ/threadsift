@@ -117,7 +117,7 @@ A change the agent suggests in the weekly check, which the owner accepts or reje
 _Avoid_: Suggestion, lint, fix
 
 **Declined pair**:
-Two Tags, or two Topics, that the agent did not judge to be the same, kept so that no check asks again. The owner never sees it.
+Two Tags, or two Topics, that an older build's check did not judge to be the same. Export and Restore carry the pair, and no check reads or adds one. The owner never sees it.
 _Avoid_: Declined Proposal, rejected pair, verdict
 
 **Proposals page**:

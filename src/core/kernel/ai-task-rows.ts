@@ -5,6 +5,7 @@ import type { AiConnection, AiRefusal } from "../contract/ai-contract.ts";
 import type { Provider } from "../contract/provider-families.ts";
 import {
   ANSWERED,
+  ENDED_TEXT,
   LEFTOVER_TEXT,
   OPEN,
   REPORTED,
@@ -75,7 +76,7 @@ export function completedAiTask<Result>(db: Database, task: Readonly<CompletedTa
   return db
     .update(aiTasks)
     .set({
-      ...TEXT_DROPPED,
+      ...ENDED_TEXT,
       state: "done",
       result: JSON.stringify(task.result),
       refusal: null,
@@ -88,7 +89,7 @@ type Failure = Readonly<{ reason: AiRefusal | "stale" | "lease-lost"; status: nu
 
 function failingAiTask(db: Database, failure: Failure) {
   return db.update(aiTasks).set({
-    ...TEXT_DROPPED,
+    ...ENDED_TEXT,
     state: "failed",
     result: null,
     refusal: sql`case when ${REPORTED} then ${aiTasks.refusal} else ${failure.reason} end`,

@@ -1,6 +1,7 @@
-import { and, eq, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
+import { MERGE_KINDS, WEEKLY_TASK } from "../contract/proposal-contract.ts";
 import { DAY_MS } from "../contract/time-units.ts";
 import { aiTasks } from "./schema.ts";
 import { DATABASE_NOW } from "./sql-expressions.ts";
@@ -42,6 +43,13 @@ export function stateOf(
 }
 
 export const TEXT_DROPPED = { inputs: "" } as const;
+
+const NAME_LIST_TASKS: ReadonlyArray<string> = MERGE_KINDS.map((kind) => WEEKLY_TASK[kind]);
+
+export const ENDED_TEXT = {
+  ...TEXT_DROPPED,
+  context: sql`case when ${inArray(aiTasks.kind, NAME_LIST_TASKS)} then null else ${aiTasks.context} end`,
+} as const;
 
 export const RUNNING = sql`${aiTasks.state} = 'running'`;
 

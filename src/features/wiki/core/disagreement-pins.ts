@@ -5,7 +5,7 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { currentDisagreementPin } from "../../../core/kernel/disagreement-sql.ts";
 import { disagreementPins, itemsDisagreeProposals } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
-import { pairKey } from "./proposal-candidates.ts";
+import { pairKey } from "./pair-key.ts";
 
 export function pairPinned(first: Readonly<SQLWrapper>, second: Readonly<SQLWrapper>): SQL {
   return sql`exists (select 1 from ${disagreementPins} where ${currentDisagreementPin()} and ${disagreementPins.lowItemId} = min(${first}, ${second}) and ${disagreementPins.highItemId} = max(${first}, ${second}))`;

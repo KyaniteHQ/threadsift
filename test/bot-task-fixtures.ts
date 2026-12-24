@@ -117,7 +117,7 @@ export function acceptedByBot(instance: Instance, taskId: number) {
   const credential = newCallbackCredential(instance.core.crypto);
 
   instance.database.exec(
-    "update ai_tasks set state = 'running', refusal = null, status = null, inputs = (select text from sent_texts where task_id = ai_tasks.id), sent_at = ?, callback_hash = ? where id = ?",
+    "update ai_tasks set state = 'running', refusal = null, status = null, inputs = (select text from sent_texts where task_id = ai_tasks.id), context = (select context from sent_texts where task_id = ai_tasks.id), sent_at = ?, callback_hash = ? where id = ?",
     Date.now(),
     credential.hash,
     taskId,

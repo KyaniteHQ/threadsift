@@ -5,7 +5,7 @@ import type { AiTaskDefinition } from "../../../core/contract/ai-contract.ts";
 import { DigestIdSchema } from "../../../core/contract/digest-schema.ts";
 import { plainText } from "../../../core/contract/plain-text.ts";
 import { WEEKLY_TASK } from "../../../core/contract/proposal-contract.ts";
-import { pairKey } from "./proposal-candidates.ts";
+import { pairKey } from "./pair-key.ts";
 
 export const DISAGREEMENT_ITEMS = 12;
 

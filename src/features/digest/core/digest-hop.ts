@@ -99,7 +99,7 @@ async function linkedPageOf(
   return page;
 }
 
-export async function readLinkedPage(ports: HopPorts, url: string) {
+async function readLinkedPage(ports: HopPorts, url: string) {
   const fetched = await fetchedHop(ports, url);
   const read = fetched === null ? null : pageTextOf(fetched);
   const found = read === null || read.text.trim() === "" ? null : read;
