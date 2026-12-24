@@ -108,17 +108,17 @@ function answersOf(t: TestContext, instance: Instance) {
   return {
     asked,
     hold: (path: string) => {
-      const read = Promise.withResolvers<null>();
       const release = Promise.withResolvers<null>();
 
-      late.set(path, () => {
-        read.resolve(null);
-
-        return release.promise;
-      });
+      late.set(path, () => release.promise);
 
       return {
-        read: read.promise,
+        read: () =>
+          until(
+            `the page read ${path} while its answer was held`,
+            () => ({ waiting: late.has(path), asked }),
+            ({ waiting }) => !waiting,
+          ),
         release: () => {
           release.resolve(null);
         },

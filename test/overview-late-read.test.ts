@@ -45,7 +45,7 @@ describe("the read of a Topic page after a delete", () => {
     const late = hold(topicApiPath(TOPIC));
 
     await readsAgain();
-    await late.read;
+    await late.read();
     await saveHeldProvider({ instance, held });
     lastDrawn(topicDrawn).writeOverview();
     await shows("pending");
