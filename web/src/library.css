@@ -618,7 +618,7 @@ fieldset.fl-group {
   &:has(> img) > .tc-name {
     max-width: 62%;
   }
-  &:disabled {
+  &:is(:disabled, [aria-disabled="true"]) {
     cursor: default;
     opacity: 0.45;
   }
@@ -645,7 +645,7 @@ fieldset.fl-group {
   inset-inline-start: 16px;
 }
 @media (hover: hover) {
-  .tc:not(:disabled, [aria-pressed="true"]):hover .tc-name {
+  .tc:not(:disabled, [aria-disabled="true"], [aria-pressed="true"]):hover .tc-name {
     text-decoration: underline 1px;
     text-underline-offset: 0.2em;
   }

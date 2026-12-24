@@ -112,7 +112,7 @@ A choice waits in the browser until the Instance has it:
 - The Import batch size and deadline are arithmetic from their source constants, not runs of slow short links. A short link with more hops, or a link that waits on the full fetch deadline, can still pass the deadline. The screen then reads the saved cursor again.
 - Only the Restore part uploads and the Restore start call use `NO_DEADLINE`, because a part's time depends on the owner's link.
 - Two tabs that press Import links at the same moment read the same cursor, and one of them ends as `stopped`. The cursor never moves back.
-- `useGuard` sets a ref before its first await, so a second press in the same frame does nothing while the first request is on its way. A `busy` state alone is still false until the next render. A button the guard blocks keeps `aria-disabled` instead of `disabled`, so focus stays on it. A Source or Topic choice of the filters whose count turns to 0 does the same while it holds the focus, because Chromium takes the focus from a button that becomes `disabled`.
+- `useGuard` sets a ref before its first await, so a second press in the same frame does nothing while the first request is on its way. A `busy` state alone is still false until the next render. A button the guard blocks keeps `aria-disabled` instead of `disabled`, so focus stays on it. A Source choice, a Topic choice or a Topic cover whose count turns to 0 does the same while it holds the focus, because Chromium takes the focus from a button that becomes `disabled`.
 
 ### What a failed state after a write means
 

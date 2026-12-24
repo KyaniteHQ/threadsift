@@ -8,6 +8,7 @@ import { Icon } from "./Icon.tsx";
 import { MoreTopics } from "./MoreTopics.tsx";
 import { FILTER_GROUPS } from "./text.ts";
 import { TopicPageLink } from "./TopicLink.tsx";
+import { useOffChoice } from "./use-off-choice.ts";
 import { useToggle } from "./use-toggle.ts";
 
 type Pictures = ReadonlyArray<Item> | null;
@@ -37,15 +38,10 @@ function TopicCover({
     choose({ facet: "topic", value: chosen ? null : key });
   }, [choose, chosen, key]);
 
+  const off = useOffChoice(count === 0 && !chosen, press);
+
   return (
-    <button
-      type="button"
-      className="tc"
-      data-topic={color}
-      aria-pressed={chosen}
-      disabled={count === 0 && !chosen}
-      onClick={press}
-    >
+    <button type="button" className="tc" data-topic={color} aria-pressed={chosen} {...off}>
       <span className="tc-name">
         <bdi dir="auto">{name}</bdi>
       </span>
