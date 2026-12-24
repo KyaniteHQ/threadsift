@@ -23,7 +23,7 @@ describe("a 401 that comes before the activation answer is lost", () => {
   async function sending(t: TestContext) {
     const { instance, fresh } = await owner(t);
     const gated = Promise.withResolvers<void>();
-    const answers: Answers = { lose: 1, sent: 0, gate: gated.promise, down: false };
+    const answers: Answers = { lose: 1, sent: 0, gate: gated.promise, down: false, checked: 0 };
     const jar = browserOf(t, instance, answers);
     const draws = mock.fn<(seen: Seen) => void>();
     const done = mock.fn();
@@ -130,6 +130,26 @@ describe("a 401 that comes before the activation answer is lost", () => {
     assert.equal(await settleActivation(), false);
     assert.equal(answers.sent, 2);
     assert.equal(done.mock.callCount(), 1);
+  });
+
+  it("sends nothing more after a sign-out stopped the recovery and then failed, when the session check cannot be reached", async (t) => {
+    const { draws, answers, release } = await sending(t);
+
+    answers.down = true;
+    assert.equal((await call("GET", "/api/tokens")).status, 401);
+
+    const run = lastDrawn(draws).session.signOut.start();
+
+    release();
+    await until(() => answers.checked === 1);
+    await until(() => lastDrawn(draws).activation?.activation === "unconfirmed");
+    assert.equal(answers.sent, 1);
+    run?.fail();
+    assert.equal((await call("GET", "/api/tokens")).status, 401);
+    await until(() => answers.checked === 2 || answers.sent > 1);
+    await pause(100);
+    assert.equal(answers.sent, 1);
+    assert.equal(lastDrawn(draws).session.view.state, "signed-in");
   });
 
   it("runs once for each press of the owner when the session check cannot be reached", async (t) => {

@@ -70,7 +70,8 @@ export interface Answers {
   lose: number;
   sent: number;
   gate: Promise<void>;
-  down?: boolean;
+  down: boolean;
+  checked: number;
 }
 
 export function browserOf(t: TestContext, instance: Instance, answers: Answers) {
@@ -87,7 +88,11 @@ export function browserOf(t: TestContext, instance: Instance, answers: Answers) 
     const response = await instance.fetch(path, { ...init, headers });
     const set = response.headers.getSetCookie()[0];
 
-    if (path === "/api/session" && answers.down === true) throw new TypeError("unreachable");
+    if (path === "/api/session" && answers.down) {
+      answers.checked += 1;
+
+      throw new TypeError("unreachable");
+    }
 
     if (path === "/api/owner-key/activate") {
       answers.sent += 1;
@@ -107,7 +112,13 @@ export function browserOf(t: TestContext, instance: Instance, answers: Answers) 
   return jar;
 }
 
-export const quiet = (lose: number): Answers => ({ lose, sent: 0, gate: Promise.resolve() });
+export const quiet = (lose: number): Answers => ({
+  lose,
+  sent: 0,
+  gate: Promise.resolve(),
+  down: false,
+  checked: 0,
+});
 
 export const submit = () => {
   window.document
