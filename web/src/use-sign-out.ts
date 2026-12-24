@@ -21,6 +21,8 @@ export function useSignOut({ running, start }: Readonly<SignOutOwner>) {
 
   const send = useCallback(
     (asked: UnsavedNotes) => {
+      if (running) return;
+
       guard(async () => {
         const recounted = await recount(asked);
 
@@ -47,7 +49,7 @@ export function useSignOut({ running, start }: Readonly<SignOutOwner>) {
         }
       });
     },
-    [guard, recount, start],
+    [guard, recount, running, start],
   );
 
   const cancel = useCallback(() => {

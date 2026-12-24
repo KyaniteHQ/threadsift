@@ -116,4 +116,28 @@ describe("Sign out of every browser", () => {
     assert.equal(logout.mock.callCount(), 0);
     assert.equal(start.mock.callCount(), 0);
   });
+
+  it("says it failed, and sends nothing, when a sign-out already runs", async (t) => {
+    givenElement(t);
+
+    const logout = mock.fn();
+
+    answering(t, () => {
+      logout();
+
+      return new Response(null, { status: 204 });
+    });
+
+    const { close } = await openOn(
+      page,
+      createElement(SignOutAllScreen, { signOut: { running: true, start: () => null } }),
+    );
+
+    press("trigger");
+    await until(() => shown(SETTINGS.signOutAsk));
+    press("confirm");
+    await until(() => shown(SETTINGS.signOutAllFailed));
+    assert.equal(logout.mock.callCount(), 0);
+    await close();
+  });
 });

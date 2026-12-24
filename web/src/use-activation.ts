@@ -38,6 +38,10 @@ function useHeldActivation(holds: boolean, send: () => Promise<Outcome>, sending
   useEffect(() => {
     hold.current?.arm(holds, send, sending);
   }, [holds, send, sending]);
+
+  return useCallback(() => {
+    hold.current?.renew();
+  }, []);
 }
 
 function useSingleFlight(run: () => Promise<Ended>) {
@@ -84,14 +88,14 @@ export function useActivation(value: string, done: () => void, patient: boolean,
   }, [done, patient, ticket, value]);
   const { start, joins } = useSingleFlight(activate);
   const blocked = activation === "changed" || activation === "expired";
-  const press = useCallback(async () => {
-    await start();
-  }, [start]);
   const send = useCallback(async () => outcomeOf(await start()), [start]);
   const holds =
     saved && (activation === "sending" || activation === "waiting" || activation === "unconfirmed");
-
-  useHeldActivation(holds, send, joins);
+  const renew = useHeldActivation(holds, send, joins);
+  const press = useCallback(async () => {
+    renew();
+    await start();
+  }, [renew, start]);
 
   return { activation, blocked, onSubmit: useSubmit(press, blocked || !saved).onSubmit };
 }

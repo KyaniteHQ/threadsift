@@ -1,9 +1,11 @@
+import { signedOutInAnotherTab } from "./database-storage.ts";
+
 export type Outcome = "done" | "unconfirmed" | "other";
 
 interface Hold {
   armed: boolean;
   signingOut: boolean;
-  left: boolean;
+  spent: boolean;
   send: () => Promise<Outcome>;
   sending: () => boolean;
 }
@@ -16,7 +18,7 @@ export function holdActivation() {
   const mine: Hold = {
     armed: false,
     signingOut: false,
-    left: false,
+    spent: false,
     send: () => Promise.resolve("other"),
     sending: () => false,
   };
@@ -29,6 +31,9 @@ export function holdActivation() {
       mine.send = send;
       mine.sending = sending;
     },
+    renew(): void {
+      mine.spent = false;
+    },
     release(): void {
       if (held === mine) held = null;
     },
@@ -36,10 +41,10 @@ export function holdActivation() {
 }
 
 function live(hold: Readonly<Hold>): boolean {
-  return held === hold && hold.armed && !hold.signingOut && !hold.left;
+  return held === hold && hold.armed && !hold.signingOut && !hold.spent && !signedOutInAnotherTab();
 }
 
-async function recover(hold: Readonly<Hold>): Promise<boolean> {
+async function attempt(hold: Readonly<Hold>): Promise<boolean> {
   const joined = hold.sending();
   const first = await hold.send();
 
@@ -58,16 +63,24 @@ export function resumeActivation(): void {
   if (held !== null) held.signingOut = false;
 }
 
-export function leaveActivation(): void {
-  if (held !== null) held.left = true;
-}
-
 export function settleActivation(): Promise<boolean> {
-  if (held === null || !live(held)) return Promise.resolve(false);
+  const hold = held;
 
-  recovering ??= recover(held).finally(() => {
-    recovering = null;
-  });
+  if (hold === null || !live(hold)) return Promise.resolve(false);
 
-  return recovering;
+  if (recovering !== null) return recovering;
+
+  const mine = attempt(hold)
+    .then((recovered) => {
+      if (!recovered) hold.spent = true;
+
+      return recovered;
+    })
+    .finally(() => {
+      recovering = null;
+    });
+
+  recovering = mine;
+
+  return mine;
 }

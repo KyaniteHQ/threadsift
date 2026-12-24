@@ -4,9 +4,18 @@ import { SignOutAll } from "../web/src/AccessActions.tsx";
 import { RestoreBlock } from "../web/src/RestoreBlock.tsx";
 import type { SignOutOwner } from "../web/src/shell-context.ts";
 import type { useRestore } from "../web/src/use-restore.ts";
+import { useSessionView } from "../web/src/use-session-view.ts";
 import { inSettings } from "./settings-frame.ts";
 
 const IDLE: SignOutOwner = { running: false, start: () => null };
+
+const NOTHING = () => {};
+
+export function SessionSignOutAllScreen() {
+  const session = useSessionView(NOTHING, NOTHING);
+
+  return createElement(SignOutAllScreen, { signOut: session.signOut });
+}
 
 export function SignOutAllScreen({ signOut }: Readonly<{ signOut: SignOutOwner }>) {
   return inSettings("owner-key", signOut, createElement(SignOutAll));

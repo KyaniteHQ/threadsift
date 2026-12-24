@@ -96,6 +96,41 @@ describe("a read of the token list that a later write or read overtook", () => {
     assert.deepEqual(ids(form().tokens), [second.token.id]);
   });
 
+  it("is read again when a creation came after the later read that it took its list from answered", async (t) => {
+    const { form, reads } = await held(t);
+
+    form().reread();
+    await until(() => reads.length === 1);
+    form().reread();
+    await until(() => reads.length === 2);
+    reads[1]?.();
+    await drawn();
+
+    const second = await made("Second");
+
+    form().created(second.token, second.value);
+    reads[0]?.();
+    await until(() => reads.length === 3);
+    reads[2]?.();
+    await until(() => ids(form().tokens).join() === String(second.token.id));
+    assert.equal(form().reveal.revealed?.value, second.value);
+  });
+
+  it("leaves a token once in the list when a read showed it before its creation answered", async (t) => {
+    const { form, state } = await held(t);
+
+    state.holding = false;
+
+    const second = await made("Second");
+
+    form().reread();
+    await until(() => ids(form().tokens).length === 1);
+    form().created(second.token, second.value);
+    await drawn();
+    assert.deepEqual(ids(form().tokens), [second.token.id]);
+    assert.equal(form().reveal.revealed?.value, second.value);
+  });
+
   it("leaves a Revoke all with the rows the Instance holds when a creation came during it", async (t) => {
     const { form, reads, state } = await held(t);
 

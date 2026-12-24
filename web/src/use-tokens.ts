@@ -17,7 +17,7 @@ function useTokens(initial: Loaded<ReadonlyArray<Token>>) {
 
   const add = useCallback((token: Token) => {
     writes.current += 1;
-    setList((current) => [token, ...current]);
+    setList((current) => [token, ...current.filter(({ id }) => id !== token.id)]);
   }, []);
 
   const remove = useCallback((id: number) => {
@@ -33,9 +33,9 @@ function useTokens(initial: Loaded<ReadonlyArray<Token>>) {
   const read = useCallback(function read(): Promise<ReadonlyArray<Token>> {
     const before = writes.current;
     const mine: Promise<ReadonlyArray<Token>> = fetchTokens().then((list) => {
-      if (newest.current !== mine) return newest.current ?? list;
+      if (writes.current !== before) return read();
 
-      return writes.current === before ? list : read();
+      return newest.current === mine ? list : (newest.current ?? list);
     });
 
     newest.current = mine;

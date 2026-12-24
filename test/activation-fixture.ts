@@ -55,18 +55,11 @@ export interface Answers {
   gate: Promise<void>;
 }
 
-export const storageListeners: Array<(event: Readonly<{ key: string }>) => void> = [];
-
-const listening = (kind: string, listener: (event: Readonly<{ key: string }>) => void) => {
-  if (kind === "storage") storageListeners.push(listener);
-};
-
 export function browserOf(t: TestContext, instance: Instance, answers: Answers) {
   const jar = { cookie: instance.ownerCookie };
 
   t.after(keptGlobals(["addEventListener"]));
-  storageListeners.length = 0;
-  Object.defineProperty(globalThis, "addEventListener", { configurable: true, value: listening });
+  Object.defineProperty(globalThis, "addEventListener", { configurable: true, value: ignored });
   t.mock.method(globalThis, "fetch", async (path: string, init: RequestInit = {}) => {
     const headers = new Headers(init.headers);
 

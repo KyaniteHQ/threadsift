@@ -83,6 +83,63 @@ describe("the Sign out entry of the menu", () => {
     await close();
   });
 
+  it("sends nothing from a reopened menu while the first request runs, also when that request fails", async (t) => {
+    t.after(keptGlobals(["addEventListener"]));
+    Object.defineProperty(globalThis, "addEventListener", { configurable: true, value: ignored });
+
+    const logout = mock.fn();
+    const failing = Promise.withResolvers<void>();
+
+    answering(t, async (path) => {
+      if (path !== "/api/logout") return Response.json(SIGNED_IN);
+
+      logout();
+      await failing.promise;
+
+      return new Response(null, { status: 500 });
+    });
+
+    const seen = mock.fn<(form: Form) => void>();
+    const { draw, close } = await openOn(page, createElement(Page, { open: true, seen }));
+
+    await drawn();
+    lastDrawn(seen).send(0);
+    await until(() => logout.mock.callCount() === 1);
+    await draw(createElement(Page, { open: false, seen }));
+    await draw(createElement(Page, { open: true, seen }));
+    await until(() => lastDrawn(seen).busy);
+
+    const counted = Promise.withResolvers<void>();
+
+    t.mock.method(navigator.locks, "query", async () => {
+      await counted.promise;
+
+      return { held: [], pending: [] };
+    });
+    lastDrawn(seen).send(0);
+    failing.resolve();
+    await pause(50);
+    counted.resolve();
+    await pause(50);
+    assert.equal(logout.mock.callCount(), 1);
+    await close();
+  });
+
+  it("gives the sign-out to one run at a time, and to the next run after a failure", async (t) => {
+    t.after(keptGlobals(["addEventListener"]));
+    Object.defineProperty(globalThis, "addEventListener", { configurable: true, value: ignored });
+    answering(t, () => Response.json(SIGNED_IN));
+
+    const { form, close } = await drawnHook(page, () => useSessionView(ignored, ignored));
+    const first = form().signOut.start();
+
+    assert.ok(first);
+    assert.equal(form().signOut.start(), null);
+    first.fail();
+    assert.notEqual(form().signOut.start(), null);
+    await close();
+  });
+
   it("drops a count that is still on its way when the menu is closed", async (t) => {
     const logout = mock.fn();
     const counted = Promise.withResolvers<void>();

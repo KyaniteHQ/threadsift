@@ -29,7 +29,7 @@ export function SignOutAll() {
 
     const run = signOut.start();
 
-    if (run === null) return "done" as const;
+    if (run === null) throw new Error("A sign-out is already running");
 
     const result = await logOutEveryBrowser().catch(() => null);
 

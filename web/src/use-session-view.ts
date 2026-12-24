@@ -8,15 +8,9 @@ import {
   enterDatabase,
   forgetLibraryEntries,
   forgetTabNotesOfOtherLibraries,
-  signedOutInAnotherTab,
 } from "./database-storage.ts";
 import type { Observation } from "./database-storage.ts";
-import {
-  leaveActivation,
-  resumeActivation,
-  settleActivation,
-  stopActivation,
-} from "./held-activation.ts";
+import { resumeActivation, settleActivation, stopActivation } from "./held-activation.ts";
 import { UNREACHABLE, libraryOf, reduceSession, startSession } from "./session-state.ts";
 import type { SessionEvent, View } from "./session-state.ts";
 import type { SignOutOwner, SignOutRun } from "./shell-context.ts";
@@ -112,7 +106,6 @@ export function useSessionView(onSignedIn: () => void, onSignedOut: () => void) 
 
   useUnauthorizedAnswer(observing);
   useTabNotesFollowLibrary();
-  useActivationLeavesWithAnotherTab();
 
   const signOut = useSigningOut(observing, setLoginNotice, onSignedOut);
 
@@ -163,24 +156,6 @@ function useSigningOut(
   }, [observing, onSignedOut, setLoginNotice]);
 
   return useMemo(() => ({ running, start }), [running, start]);
-}
-
-function useActivationLeavesWithAnotherTab() {
-  useEffect(() => {
-    const leaving = new AbortController();
-
-    addEventListener(
-      "storage",
-      (event) => {
-        if (signedOutInAnotherTab(event)) leaveActivation();
-      },
-      { signal: leaving.signal },
-    );
-
-    return () => {
-      leaving.abort();
-    };
-  }, []);
 }
 
 function useAdopt(flow: Readonly<Flow>) {

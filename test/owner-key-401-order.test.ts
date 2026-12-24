@@ -3,7 +3,7 @@ import { describe, it, mock } from "node:test";
 import type { TestContext } from "node:test";
 
 import { call } from "../web/src/calls.ts";
-import { Screen, browserOf, owner, storageListeners, submit } from "./activation-fixture.ts";
+import { Screen, browserOf, owner, submit } from "./activation-fixture.ts";
 import type { Answers, Seen } from "./activation-fixture.ts";
 import { noteLibraryAsAnotherTab, withFreshStorage } from "./note-storage.ts";
 import { drawn, lastDrawn, openOn, reactPage } from "./react-page.ts";
@@ -80,13 +80,21 @@ describe("a 401 that comes before the activation answer is lost", () => {
 
     assert.equal((await call("GET", "/api/tokens")).status, 401);
     noteLibraryAsAnotherTab(null);
-
-    for (const listener of storageListeners) listener({ key: "threadsift.database" });
-
     release();
     await pause(100);
     assert.equal(answers.sent, 1);
     assert.equal(done.mock.callCount(), 0);
+  });
+
+  it("sends nothing for a 401 when another tab had already signed out", async (t) => {
+    const { draws, answers, release } = await sending(t);
+
+    release();
+    await until(() => lastDrawn(draws).activation.activation === "unconfirmed");
+    noteLibraryAsAnotherTab(null);
+    assert.equal((await call("GET", "/api/tokens")).status, 401);
+    await pause(100);
+    assert.equal(answers.sent, 1);
   });
 
   it("sends it again after a sign-out that failed, and sends nothing more for a 401 during the retry", async (t) => {
@@ -106,5 +114,27 @@ describe("a 401 that comes before the activation answer is lost", () => {
     await pause(100);
     assert.equal(answers.sent, 2);
     assert.equal(done.mock.callCount(), 0);
+  });
+
+  it("runs once for each press of the owner, and again after the owner presses", async (t) => {
+    const { draws, done, answers, release } = await sending(t);
+
+    answers.lose = 2;
+    assert.equal((await call("GET", "/api/tokens")).status, 401);
+    release();
+    await until(() => answers.sent === 2);
+    await pause(100);
+    assert.equal((await call("GET", "/api/tokens")).status, 401);
+    assert.equal((await call("GET", "/api/items")).status, 401);
+    await pause(100);
+    assert.equal(answers.sent, 2);
+    assert.equal(done.mock.callCount(), 0);
+    answers.lose = 1;
+    await until(() => lastDrawn(draws).activation.activation === "unconfirmed");
+    submit();
+    await until(() => answers.sent === 3);
+    assert.equal((await call("GET", "/api/tokens")).status, 401);
+    await until(() => done.mock.callCount() === 1);
+    assert.equal(answers.sent, 4);
   });
 });
