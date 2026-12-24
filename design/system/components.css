@@ -10,6 +10,7 @@
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes shimmer { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
 :where(.app) button, :where(.app) input, :where(.app) select { font: inherit; color: inherit; }
+:where(.app) code { font-family: var(--f-mono); }
 .app :focus-visible { outline: 2px solid var(--acc-ink); outline-offset: 2px; }
 .label { margin: 0; color: var(--text); font-family: var(--f-ui); font-size: var(--t-meta); font-weight: 600; letter-spacing: 0; line-height: var(--lh-label); }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-width: var(--ctl-h); min-height: var(--ctl-h); padding: 0 var(--s3); border: var(--hw) solid var(--ctl-line); border-radius: var(--r2); --button-rest: var(--btn-bg); --button-over: var(--surface-2); background: color-mix(in oklab, var(--button-over) var(--button-hover), var(--button-rest)); color: var(--text); cursor: pointer; font-size: var(--t-meta); font-weight: 500; text-decoration: none; white-space: nowrap; }
@@ -38,12 +39,11 @@
 .fld > * { grid-column: 1 / -1; }
 .fld > .field { grid-column: 1; color: var(--text); }
 .fld-help { margin: 0; max-inline-size: var(--measure-help); color: var(--muted); font-size: var(--t-meta); }
-.fld-help code { color: var(--text); font-family: var(--f-mono); font-size: var(--t-code); white-space: nowrap; }
+.fld-help code { color: var(--text); font-size: var(--t-code); white-space: nowrap; }
 .fld-err { overflow-wrap: anywhere; margin: 0; color: var(--warn); font-size: var(--t-meta); font-weight: 500; }
 [role="alert"]:empty, [aria-live="assertive"]:empty, output:empty { position: absolute; }
 .field input.mono { font-family: var(--f-mono); font-size: var(--t-code); }
 .cmd { margin: 0; padding: var(--code-pad-y) var(--code-pad-x); border: var(--hw) solid var(--line-2); border-radius: var(--r2); background: var(--surface-2); color: var(--text); font-family: var(--f-mono); font-size: var(--t-code); line-height: var(--lh-code); overflow-wrap: anywhere; white-space: pre-wrap; }
-.cmd code { font: inherit; }
 .btn-block { align-self: flex-start; }
 .app[data-bp~="phone"] .btn-block { align-self: stretch; }
 .tags { display: inline-flex; flex-wrap: wrap; gap: var(--s1) var(--s2); max-width: 100%; }
