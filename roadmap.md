@@ -20,9 +20,9 @@ Ship the self-hosted web app first. Each Instance has one owner. Release the con
 
 The owner builds the landing page. The demo can proceed independently. Use the Cloudflare account that owns the active `threadsift.app` zone and holds `threadsift-live` for both [Custom Domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/). Whichever ships first records the account choice and zone plan in [Decisions and evidence](docs/architecture/decisions-and-evidence.md). The zone was on Free at the 2026-12-10 API check.
 
-- [ ] 1. **Land the redesign of the web app.** **WAITING (owner).** **Screen** Every page of the web app.
+- [x] 1. **Land the redesign of the web app.** **Screen** Every page of the web app.
   - One PR brings six Styles with a layout each, reading as a full page, the Shelf, the Views, delete with Undo and five Look settings. [Decisions and evidence](docs/architecture/decisions-and-evidence.md#the-look-and-the-reading-page) holds the reasons.
-  - WAITS: The owner approves the screenshots of every page in the six Styles and in Light, Dark and Sepia, at 360 and 1680 px. Waiting since 2026-12-24.
+  - The owner approved the screenshots of every page in the six Styles and in Light, Dark and Sepia, at 360 and 1680 px, on 2026-12-24: 12 pages before [PR #1140](https://github.com/KyaniteHQ/threadsift/pull/1140) landed, and the other pages with [PR #1142](https://github.com/KyaniteHQ/threadsift/pull/1142), which repaired their visual faults. The social preview is set in the repository's settings.
   - **Check** The gate, `smoke:worker` and `smoke:container` pass on the commit that lands. The README pictures, the pictures of the Style tiles and the [social preview](docs/assets/social-preview.png) show the finished pages. After the landing, the owner uploads the social preview in the repository's settings.
 
 - [ ] 2. **Publish the landing page.** **WAITING (owner builds it).** **Screen** Landing page. The orchestrator verifies the owner's work.
