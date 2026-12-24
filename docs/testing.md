@@ -18,7 +18,7 @@ For a change to a lease, a deletion, Restore, a migration, or a state with more 
 ## Commands
 
 - `devenv tasks run ci:gate` is the gate without the browser smoke. `devenv test` is not the gate, because it starts the dev `processes`.
-- `pnpm test N` runs the core tests in `N` shards. It splits the files by the weights that `THREADSIFT_WEIGH_TESTS=1 pnpm test 4` writes to `tools/test-weights.json`. When shard `i/N` fails, run it with the same `N`, the same test files and the same weights to reproduce its layout. A weigh run that passes changes the weights without a commit. `pnpm test 1` checks that all files can share one process.
+- `pnpm test N` runs the core tests in `N` shards. It splits the files by the weights that `THREADSIFT_WEIGH_TESTS=1 pnpm test 4` writes to `tools/test-weights.json`. When shard `i/N` fails, run it with the same `N`, the same test files and the same weights to reproduce its layout. A weigh run that passes changes the weights without a commit. To weigh from a GitHub run instead, download its timings with `gh run download <run id> -n core-tests -D <folder>` and run `node tools/test-weights.ts <folder>`. `pnpm test 1` checks that all files can share one process.
 - A weight is the sum of the durations that the runner reports for a file's top-level tests and suites. It leaves out the time to load the file and the top-level work outside them, so a file with a slow import or a slow top-level step weighs too little. Write the table again when one shard takes much longer than the others. No check finds a stale table: a new slow file weighs 1 s until someone writes the table again.
 - The runner finds the files that `node --test` finds by default in the `test/` folder, so a failing file such as `test-prefix.mjs` still fails the run. It stops on a `--test-global-setup` in `NODE_OPTIONS`, because `run()` skips that setup without an error.
 - Each shard gets its files through `run({ files })`, because `node --test` reads a file argument as a glob pattern. On 2026-12-14 with Node 26.15.0 it dropped files such as `[bracket].test.mjs` and `{a,b}.test.mjs` from a run that passed, and it still dropped the second with each special character in a character class.
@@ -87,7 +87,7 @@ Every other host is reserved (`.test`, `.invalid`), the machine's own, or a refu
 
 ## Built Worker tests
 
-`pnpm run test:worker` builds `dist/worker-modules` and then runs `test-worker/` against it in Cloudflare's local runtime, so no test loads a missing or half-written build. The tests load the built Worker because loading the source picks another HTML converter and fails. `answerFromOutside` answers every request the Worker sends out, and the runtime has no AI binding and no remote binding, so no test reaches a paid service. The check job runs it after `ci:build`, which writes `dist` too; `ci:gate` does not run it.
+`pnpm run test:worker` builds `dist/worker-modules` and then runs `test-worker/` against it in Cloudflare's local runtime, so no test loads a missing or half-written build. The tests load the built Worker because loading the source picks another HTML converter and fails. `answerFromOutside` answers every request the Worker sends out, and the runtime has no AI binding and no remote binding, so no test reaches a paid service. The `core` job of the `check` workflow runs it after the builds, which write `dist` too; `ci:gate` does not run it.
 
 ## Browser smoke
 

@@ -18,31 +18,16 @@ let
   ];
   withNode = pkgs.writeShellScript "with-node" ''PATH=${lib.makeBinPath nodeTools}:$PATH exec "$@"'';
   bin = cmd: "${withNode} ./node_modules/.bin/${cmd}";
-  podmanPolicy = pkgs.writeText "policy.json" (
-    builtins.toJSON { default = [ { type = "insecureAcceptAnything"; } ]; }
-  );
   smokeLabel = "io.threadsift.smoke=true";
   checkoutEnv = ''
     slot=$(printf %s "$DEVENV_ROOT" | sha256sum | cut -c1-12)
     export THREADSIFT_IMAGE=localhost/threadsift:smoke-$slot
     export THREADSIFT_SMOKE_PORT=$((20000 + 0x$slot % 10000))
   '';
-  buildImage = ''
-    pull=(--pull=never)
-    while read -r image; do
-      if [[ $image != *@sha256:* ]] || ! podman image exists "$image"; then pull=(); fi
-    done < <(awk '$1 == "FROM" { for (i = 2; $i ~ /^--/; i++); if (!($i in stages)) print $i; stages[$(i + 2)] }' Containerfile)
-    podman build "''${pull[@]}" --jobs 0 --signature-policy ${podmanPolicy} "''${labels[@]}" \
-      ''${THREADSIFT_CACHE_FROM:+--cache-from "$THREADSIFT_CACHE_FROM"} \
-      ''${THREADSIFT_CACHE_TO:+--cache-to "$THREADSIFT_CACHE_TO"} \
-      --tag "$tag" --file Containerfile .
-  '';
   containerBuild = ''
     set -euo pipefail
     ${checkoutEnv}
-    tag=$THREADSIFT_IMAGE
-    labels=(--label ${smokeLabel})
-    ${buildImage}
+    tools/image-build.sh "$THREADSIFT_IMAGE" ${smokeLabel}
     podman image prune --force --filter label=${smokeLabel} > /dev/null || echo "podman image prune failed" >&2
   '';
   playwright = env: project: ''
@@ -111,15 +96,7 @@ in
 
   scripts.worker-local = {
     description = "Apply the D1 migrations and start wrangler dev --local: worker-local <state dir> <port> [wrangler dev flags]";
-    exec = ''
-      set -e
-      export WRANGLER_HIDE_BANNER=true
-      state=''${1:?usage: worker-local <state dir> <port> [wrangler dev flags]}
-      port=''${2:?usage: worker-local <state dir> <port> [wrangler dev flags]}
-      shift 2
-      pnpm exec wrangler d1 migrations apply DB --local --persist-to "$state"
-      exec pnpm exec wrangler dev --local --port "$port" --persist-to "$state" "$@"
-    '';
+    exec = ''exec "$DEVENV_ROOT/tools/worker-local.sh" "$@"'';
   };
 
   processes = {
@@ -215,12 +192,7 @@ in
       exec = containerBuild;
     };
     "image:build" = {
-      exec = ''
-        set -euo pipefail
-        tag=localhost/threadsift:publish
-        labels=()
-        ${buildImage}
-      '';
+      exec = "tools/image-build.sh localhost/threadsift:publish";
     };
     "live:image" = {
       exec = ''

@@ -1,0 +1,10 @@
+name: Set up rootless Podman
+description: Allow the unprivileged user namespaces rootless Podman needs on Ubuntu, and give the runner's Podman the empty storage configuration the devenv shell uses.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        sudo sysctl --write kernel.apparmor_restrict_unprivileged_userns=0
+        printf '[storage]\n' > "$RUNNER_TEMP/storage.conf"
+        echo "CONTAINERS_STORAGE_CONF=$RUNNER_TEMP/storage.conf" >> "$GITHUB_ENV"
