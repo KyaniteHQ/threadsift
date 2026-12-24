@@ -10,7 +10,13 @@ import { checkRow } from "../src/features/x/core/x-check-state.ts";
 import { runXCheck } from "../src/features/x/core/x-check.ts";
 import type { Instance } from "./instance.ts";
 import { TARGETS, marked, readingState, storePercent, storedReading } from "./reading-fixtures.ts";
-import { JOB, savedPost, xAnswering } from "./x-check-fixtures.ts";
+import {
+  JOB,
+  checkedInstance,
+  limitedToOnePost,
+  savedPost,
+  xAnswering,
+} from "./x-check-fixtures.ts";
 
 const GONE = "1000000000000000801";
 const BUSY = { post: "1000000000000000811", quoted: "1000000000000000711" };
@@ -89,6 +95,62 @@ const STARTS = {
     },
   },
 } as const;
+
+async function checkedNow(instance: Instance) {
+  assert.equal((await instance.send("POST", "/api/settings/x-api/check")).status, 200);
+
+  return checkRow(instance.core.db, "manual");
+}
+
+it("keeps the owner's Note when the Daily check removes the post of the Item", async (t) => {
+  const instance = await checkedInstance(t, { removed: REMOVED });
+  const item = await savedPost(instance, GONE);
+  const note = { body: "Mine, not X content.", revision: 0 };
+
+  assert.equal((await instance.send("PUT", `/api/items/${String(item)}/note`, note)).status, 200);
+  await STARTS["Daily check"].start(instance, Date.now());
+
+  const { postText, note: kept } = await instance.detail(item);
+
+  assert.deepEqual([postText, kept.body], [null, note.body]);
+});
+
+it("keeps a post that X answers Check now about with another error than a removal", async (t) => {
+  const instance = await checkedInstance(t, { unreadable: [GONE] });
+  const item = await savedPost(instance, GONE);
+  const ended = await checkedNow(instance);
+
+  assert.deepEqual([ended?.state, ended?.looked, ended?.removed], ["done", 1, 0]);
+  assert.notEqual((await instance.detail(item)).postText, null);
+});
+
+it("refuses a further Check now once the day's spend reached the check limit", async (t) => {
+  const instance = await checkedInstance(t);
+
+  await savedPost(instance, GONE);
+  await limitedToOnePost(instance);
+  assert.equal((await checkedNow(instance))?.state, "done");
+
+  const second = await checkedNow(instance);
+
+  assert.deepEqual([second?.state, second?.reason], ["failed", "over-limit"]);
+});
+
+it("starts the Daily check again on the next UTC day after one finished, and not before", async (t) => {
+  const instance = await checkedInstance(t);
+  const { core } = instance;
+  const today = Date.now();
+  const tomorrow = today + 86_400_000;
+  const finished = { ...SCHEDULED, startedAt: today, touchedAt: today, endedAt: today };
+
+  await savedPost(instance, GONE);
+  await core.db.insert(xChecks).values({ ...finished, state: "done" });
+  await runXCheck(core, today);
+  assert.equal((await checkRow(core.db, "schedule"))?.run, SCHEDULED.run);
+
+  await runXCheck(core, tomorrow);
+  assert.equal((await checkRow(core.db, "schedule"))?.startedAt, tomorrow);
+});
 
 for (const target of TARGETS) {
   for (const [name, { trigger, start }] of Object.entries(STARTS)) {

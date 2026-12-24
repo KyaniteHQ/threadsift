@@ -10,7 +10,36 @@ import {
   resumeOf,
 } from "../src/core/contract/import-list.ts";
 import { BODY_LIMIT_BYTES } from "../src/core/contract/limits.ts";
+import { runImport } from "../web/src/import-run.ts";
 import { skippedNotices } from "../web/src/import-skipped.ts";
+import { IMPORT_BATCH_LINKS } from "../web/src/write-deadlines.ts";
+import { Instance } from "./instance.ts";
+
+describe("an Import that the web app runs against the Instance", () => {
+  it("saves every link when the list needs more than one batch", async (t) => {
+    const instance = await Instance.start();
+
+    t.after(() => instance.close());
+    await instance.setUp();
+    t.mock.method(globalThis, "fetch", (path: string, init: RequestInit) =>
+      instance.request(path, init),
+    );
+
+    const many = Array.from(
+      { length: IMPORT_BATCH_LINKS + 1 },
+      (_, index) => `https://held.test/${String(index)}`,
+    );
+    const outcome = await runImport(
+      many,
+      "list-0123456789abcdef",
+      { seen: { kind: "fresh" }, counts: { added: 0, known: 0, refused: 0 }, uncounted: 0 },
+      { report: () => {}, waiting: () => {}, signal: AbortSignal.timeout(5000) },
+    );
+
+    assert.equal(outcome.ending.kind, "finished");
+    assert.equal(instance.database.rowCount("items"), many.length);
+  });
+});
 
 describe("the Import list parser turns literal text into the links the batch call takes", () => {
   it("reads a Reddit saved_posts.csv with relative and absolute permalinks", () => {

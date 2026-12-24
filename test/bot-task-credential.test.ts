@@ -2,12 +2,17 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { after, before, describe, it } from "node:test";
 
+import { z } from "zod";
+
 import { answerOf, picksFor, relatedLibrary, saveBot } from "./bot-task-fixtures.ts";
 import type { BotLibrary } from "./bot-task-fixtures.ts";
 import { answered } from "./bot-task-http.ts";
 import { step, taskAfterStart } from "./bot-task-lifecycle.ts";
 import { digestOfToken, taskRow } from "./bot-task-rows.ts";
+import { KEY } from "./grok-bot-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
+
+const SentSchema = z.object({ callbackToken: z.string() });
 
 describe("the task credential is kept only as a digest and ends at a resend", () => {
   let instance: Instance;
@@ -24,6 +29,7 @@ describe("the task credential is kept only as a digest and ends at a resend", ()
 
   it("stores a digest, holds the value in no database file, and replaces the digest at a resend so the first credential answers 401", async (t) => {
     const logged = t.mock.method(console, "warn");
+    const posted = t.mock.method(instance.core.network, "post");
     const { job, id, token } = await taskAfterStart(instance, library.source);
     const issued = taskRow(instance, id);
 
@@ -43,6 +49,11 @@ describe("the task credential is kept only as a digest and ends at a resend", ()
 
     const main = await readFile(instance.databaseFile);
     const lines = logged.mock.calls.map(({ arguments: args }) => String(args[0]));
+    const [, body = "", , headers] = posted.mock.calls[0]?.arguments ?? [];
+    const resent = SentSchema.parse(JSON.parse(body)).callbackToken;
+
+    assert.equal(headers?.["x-automation-key"], KEY);
+    assert.ok(lines.every((line) => !line.includes(resent)));
 
     assert.ok(renewed.callback_hash !== null && renewed.callback_hash.length > 0);
     assert.ok(main.includes(renewed.callback_hash));

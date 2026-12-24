@@ -53,6 +53,7 @@ describe("a Restore of an Export that took several slices brings the library bac
     assert.equal((await source.send("DELETE", `/api/items/${String(topId)}`)).status, 204);
     assert.equal((await source.send("PATCH", "/api/settings/look", { theme: "dark" })).status, 204);
     merges = proposedMerges(source);
+    source.database.exec("update items set read_to_end = 1 where id = ?", library.highlightedId);
     zip = await exportedZip(source);
     entries = await entriesOf(zip);
   });

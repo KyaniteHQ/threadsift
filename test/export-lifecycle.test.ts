@@ -155,6 +155,26 @@ describe("one Export exists at a time and a stopped slice is retried, then given
     );
   });
 
+  it("fails rather than finish without a stored image it cannot read", async () => {
+    const staged = imagesOf(firstLongText(library).id, 912, 1, 1024);
+
+    await storeImages(instance, staged);
+    await instance.core.files.delete(staged.images.map((image) => image.key));
+    await instance.send("DELETE", "/api/export");
+    assert.equal((await instance.send("POST", "/api/export")).status, 202);
+
+    const end = await untilRetried(
+      instance,
+      "export",
+      "the Export has ended",
+      status,
+      ({ state }) => state !== "running",
+    );
+
+    instance.database.exec("delete from media");
+    assert.equal(end.state, "failed");
+  });
+
   it("starts a new Export that completes after a failed one", async () => {
     const { id } = await failedExport();
 

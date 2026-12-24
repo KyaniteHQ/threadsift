@@ -133,6 +133,21 @@ describe("a GitHub Vault mirror whose saved token is sealed again while a write 
     assert.equal(await lease.current(), true);
   });
 
+  it("stores a saved token sealed", async () => {
+    await instance.read("PUT", SETTINGS, VaultResultSchema, {
+      ...TARGET,
+      token: "github_pat_typed",
+    });
+
+    assert.equal(
+      instance.database.rowCount(
+        "vault_settings",
+        "sealed_token like 'v2.%' and instr(sealed_token, 'github_pat') = 0",
+      ),
+      1,
+    );
+  });
+
   it("does not make a new token wait for the limit that a write with the token before it met", async () => {
     const save = (token: string) =>
       instance.read("PUT", SETTINGS, VaultResultSchema, { ...TARGET, token });

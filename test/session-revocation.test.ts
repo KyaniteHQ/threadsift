@@ -22,6 +22,7 @@ const signedInCookie = async (instance: Instance, key: string): Promise<string> 
   assert.equal(response.status, 204);
   const [cookie] = response.headers.getSetCookie();
   assert.ok(cookie !== undefined, "the sign-in sets a session cookie");
+  assert.match(cookie, /; HttpOnly(?:;|$)/u);
 
   return cookie.split(";")[0] ?? "";
 };
