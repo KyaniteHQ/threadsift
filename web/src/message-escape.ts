@@ -3,26 +3,16 @@ import type { ShownMessage } from "./messages.ts";
 
 const CLOSED_BY_THE_BROWSER = "dialog:modal, [popover=auto]:popover-open";
 
-function takesEscape(target: EventTarget | null): boolean {
-  if (target instanceof HTMLSelectElement) return true;
-
-  return target instanceof HTMLInputElement && target.type === "search" && target.value !== "";
-}
-
 type Press = Readonly<
-  Pick<
-    KeyboardEvent,
-    "key" | "repeat" | "isComposing" | "defaultPrevented" | "target" | "preventDefault"
-  >
+  Pick<KeyboardEvent, "key" | "repeat" | "isComposing" | "defaultPrevented" | "preventDefault">
 >;
 
-function isFree({ key, repeat, isComposing, defaultPrevented, target }: Press): boolean {
+function isFree({ key, repeat, isComposing, defaultPrevented }: Press): boolean {
   return (
     key === "Escape" &&
     !repeat &&
     !isComposing &&
     !defaultPrevented &&
-    !takesEscape(target) &&
     document.querySelector(CLOSED_BY_THE_BROWSER) === null
   );
 }

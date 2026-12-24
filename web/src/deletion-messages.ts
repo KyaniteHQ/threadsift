@@ -30,7 +30,10 @@ export function tellDeletion(
   };
 
   if (notice === "waiting") {
-    MESSAGES.show(keyOf(id), { ...said, action: { label: UNDO_LABEL, run: undo, onEscape: true } });
+    MESSAGES.showLast(keyOf(id), {
+      ...said,
+      action: { label: UNDO_LABEL, run: undo, onEscape: true },
+    });
   } else if (OFFERS_DELETE.has(notice)) {
     MESSAGES.show(keyOf(id), { ...said, action: { label: DELETE_LABEL, run: again } });
   } else {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 
 import { Icon } from "./Icon.tsx";
@@ -9,6 +9,7 @@ import { QUIET_BUTTON } from "./SwapButton.tsx";
 import { CLOSE_LABEL, MESSAGES_LABEL } from "./text.ts";
 import { useTopmostModal } from "./topmost-modal.ts";
 import { useEscapeDismissal } from "./use-escape-dismissal.ts";
+import { useRevealed } from "./use-revealed.ts";
 
 function MessageText({ message }: Readonly<{ message: ShownMessage }>) {
   const { before, title, after } = partsOf(message);
@@ -27,16 +28,14 @@ function MessageText({ message }: Readonly<{ message: ShownMessage }>) {
 }
 
 function MessageCard({ message }: Readonly<{ message: ShownMessage }>) {
-  const { key, action } = message;
+  const { key, action, opened } = message;
   const card = useRef<HTMLDivElement>(null);
 
   const close = useCallback(() => {
     MESSAGES.close(key);
   }, [key]);
 
-  useLayoutEffect(() => {
-    card.current?.scrollIntoView({ block: "nearest" });
-  }, []);
+  useRevealed(card, opened);
 
   const press = useCallback(() => {
     act(message);
