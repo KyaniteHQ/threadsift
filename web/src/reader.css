@@ -205,12 +205,6 @@
 .rd-main {
   grid-area: main;
 }
-.rd-dig {
-  grid-area: dig;
-}
-.rd-text {
-  grid-area: text;
-}
 .rd-mine {
   grid-area: mine;
 }
