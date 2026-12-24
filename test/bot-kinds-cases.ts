@@ -134,17 +134,7 @@ export const KIND_CASES: ReadonlyArray<KindCase> = [
     fits: (context) => ({ merges: [firstPair(context)] }),
     wrote: (instance) =>
       instance.database.count("select count(*) as n from proposals where kind = 'tag-merge'") > 0,
-    moves: [
-      {
-        name: "a deleted sent Tag",
-        move: (instance, context) => {
-          const { from } = firstPair(context);
-
-          instance.database.exec("delete from item_tags where tag_id = ?", from);
-          instance.database.exec("delete from tags where id = ?", from);
-        },
-      },
-    ],
+    moves: [],
   },
   {
     kind: "topic_proposals",
@@ -152,19 +142,7 @@ export const KIND_CASES: ReadonlyArray<KindCase> = [
     fits: (context) => ({ merges: [firstPair(context)] }),
     wrote: (instance) =>
       instance.database.count("select count(*) as n from proposals where kind = 'topic-merge'") > 0,
-    moves: [
-      {
-        name: "a deleted sent Topic",
-        move: (instance, context) => {
-          const { from } = firstPair(context);
-
-          instance.database.exec("update items set topic_id = null where topic_id = ?", from);
-          instance.database.exec("delete from log_entries where topic_id = ?", from);
-          instance.database.exec("delete from topic_pages where topic_id = ?", from);
-          instance.database.exec("delete from topics where id = ?", from);
-        },
-      },
-    ],
+    moves: [],
   },
   {
     kind: "disagreement_proposals",

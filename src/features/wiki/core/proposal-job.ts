@@ -7,7 +7,7 @@ import { MERGE } from "./merge-kinds.ts";
 import { readProposalNames } from "./proposal-input.ts";
 import { SentNamesSchema } from "./proposal-sent.ts";
 import type { Sent } from "./proposal-sent.ts";
-import { sentExist, storedMerges } from "./proposal-stored.ts";
+import { storedMerges } from "./proposal-stored.ts";
 import { proposalsTask } from "./proposal-task.ts";
 import type { ProposalsResult } from "./proposal-task.ts";
 import { weeklyKind } from "./weekly-kind.ts";
@@ -20,15 +20,14 @@ function runOf(kind: MergeKind): WeeklyRun<Sent, ProposalsResult> {
     event: MERGE[kind].event,
     sent: SentNamesSchema,
     maxOutputTokens: AI_LIST_OUTPUT_TOKENS,
-    read: async (db) => {
+    read: async (db, job) => {
       const inputRevision = await readCatalogVersion(db);
-      const read = await readProposalNames(db, kind);
+      const read = await readProposalNames(db, kind, job);
 
       return read === null ? null : { ...read, inputRevision };
     },
     task: (sent) => proposalsTask(kind, sent),
-    current: (sent) => sentExist(kind, sent),
-    stored: (db, { result }) => storedMerges(db, kind, result.merges),
+    stored: (db, { sent, result }) => storedMerges(db, kind, sent, result.merges),
     recorded: ({ sent, result }) => ({ ...result, newestId: sent.newestId }),
   };
 }

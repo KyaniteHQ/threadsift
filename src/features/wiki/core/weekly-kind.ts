@@ -7,6 +7,7 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { guardedOutcome } from "../../../core/kernel/guarded-outcome.ts";
 import { settled } from "../../../core/kernel/job-outcome.ts";
 import type { JobWrites } from "../../../core/kernel/job-outcome.ts";
+import type { AiJob } from "../../ai/core/ai-kind-types.ts";
 import { defineAiKind } from "../../ai/core/ai-kind.ts";
 
 interface WeeklyRead<Sent> {
@@ -21,9 +22,9 @@ export interface WeeklyRun<Sent, Result> {
   readonly label: string;
   readonly event: string;
   readonly maxOutputTokens: number;
-  readonly read: (db: Database) => Promise<WeeklyRead<Sent> | null>;
+  readonly read: (db: Database, job: AiJob) => Promise<WeeklyRead<Sent> | null>;
   readonly task: (sent: Sent) => AiTaskDefinition<Result>;
-  readonly current: (sent: Sent) => SQL;
+  readonly current?: ((sent: Sent) => SQL) | undefined;
   readonly holds?: ((sent: Sent) => SQL) | undefined;
   readonly stored: (db: Database, done: Readonly<{ sent: Sent; result: Result }>) => JobWrites;
   readonly recorded?: (done: Readonly<{ sent: Sent; result: Result }>) => Result;
@@ -39,10 +40,10 @@ export function weeklyKind<Sent, Result>(run: Readonly<WeeklyRun<Sent, Result>>)
     context: run.sent,
     label: run.label,
     task: run.task,
-    current: run.current,
+    current: run.current ?? (() => sql`1`),
     holds: run.holds,
-    prepare: async ({ db }) => {
-      const read = await run.read(db);
+    prepare: async ({ db }, job: AiJob) => {
+      const read = await run.read(db, job);
 
       if (read === null) return settled(guardedOutcome(db, sql`1`));
 

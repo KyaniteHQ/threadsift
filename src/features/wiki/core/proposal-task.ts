@@ -21,6 +21,10 @@ const MergeSchema = z
   })
   .readonly();
 
+export function keptMerges(merges: ProposalsResult["merges"]): ProposalsResult["merges"] {
+  return merges.slice(0, MERGES_PER_ANSWER);
+}
+
 function mergesStandAlone(merges: ProposalsResult["merges"], { names }: Sent): boolean {
   const sent = new Set(names.map(({ id }) => id));
   const losers = new Set(merges.map(({ from }) => from));
@@ -37,8 +41,8 @@ export function proposalsTask(kind: MergeKind, sent: Sent): AiTaskDefinition<Pro
     instructions: MERGE[kind].instructions,
     prepareInput: (input) => input,
     schema: z
-      .object({ merges: z.array(MergeSchema).max(MERGES_PER_ANSWER).readonly() })
-      .refine(({ merges }) => mergesStandAlone(merges, sent), {
+      .object({ merges: z.array(MergeSchema).readonly() })
+      .refine(({ merges }) => mergesStandAlone(keptMerges(merges), sent), {
         error:
           "merges: from and into must be ids that were sent, no from may repeat, and no into may also be a from",
       }),
