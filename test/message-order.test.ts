@@ -110,8 +110,10 @@ describe("the message of a delete that the owner presses again", () => {
     assert.deepEqual(sent, [first.id, second.id]);
   });
 
-  it("is scrolled into view when it opens and when it opens again, and not when only its text changes", async () => {
+  it("is scrolled into view when it opens and when it opens again, and not when only its text changes", async (t) => {
     const seen: Array<ScrollIntoViewOptions> = [];
+
+    t.after(() => Reflect.deleteProperty(window.HTMLElement.prototype, "scrollIntoView"));
 
     Object.defineProperty(window.HTMLElement.prototype, "scrollIntoView", {
       configurable: true,
