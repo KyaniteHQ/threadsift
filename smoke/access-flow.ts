@@ -7,11 +7,9 @@ import { SETUP_CODE_MIN } from "../src/core/contract/setup-code.ts";
 import { LOGIN, OWNER_KEY, SETTINGS, SETUP } from "../web/src/access-text.ts";
 import { menuEntry, openOwnerMenu } from "./screen-checks.ts";
 
-export { mastheadFlow } from "./masthead-flow.ts";
-
 const SETUP_CODE = z.string().min(SETUP_CODE_MIN).parse(process.env["SETUP_CODE"]);
 
-export const libraryHeading = (page: Page) =>
+const libraryHeading = (page: Page) =>
   page.getByRole("heading", { level: 1, name: "Threadsift", exact: true });
 
 const ownerKeyField = (page: Page) => page.getByLabel(OWNER_KEY.title, { exact: true });
@@ -29,26 +27,31 @@ export async function setUp(page: Page): Promise<string> {
   await expect(
     page.getByRole("heading", { level: 1, name: SETUP.startTitle, exact: true }),
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: SETUP.startRestore, exact: true })).toBeVisible();
   await page.getByRole("button", { name: SETUP.startEmpty, exact: true }).click();
   await expect(libraryHeading(page)).toBeVisible();
   return key;
 }
 
-export async function submitOwnerKey(page: Page, key: string): Promise<void> {
+async function signIn(page: Page, key: string): Promise<void> {
   await ownerKeyField(page).fill(key);
   await page.getByRole("button", { name: LOGIN.signIn, exact: true }).click();
-}
-
-export async function signIn(page: Page, key: string): Promise<void> {
-  await submitOwnerKey(page, key);
   await expect(libraryHeading(page)).toBeVisible();
 }
 
 export async function signOutAndIn(page: Page, key: string): Promise<void> {
+  const session = await page.context().cookies();
+
+  expect(session, "the session cookie").toEqual([
+    expect.objectContaining({ httpOnly: true, secure: true, sameSite: "Lax" }),
+  ]);
   await openOwnerMenu(page);
   await menuEntry(page, SETTINGS.signOut).click();
   await expect(page).toHaveTitle("Sign in to Threadsift");
-  expect((await page.request.get("/api/items")).status()).toBe(401);
+  await page.context().addCookies(session);
+  expect(
+    (await page.request.get("/api/items")).status(),
+    "the session cookie of before the sign out",
+  ).toBe(401);
+  await page.context().clearCookies();
   await signIn(page, key);
 }

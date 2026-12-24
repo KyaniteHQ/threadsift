@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 
-import { readStoredZip } from "../smoke/zip-read.ts";
 import { ExportStatusSchema } from "../src/core/contract/export-contract.ts";
 import { BACKUP_TABLES, backupTable } from "../src/core/kernel/backup-tables.ts";
 import {
@@ -39,6 +38,7 @@ import {
   recordLines,
   rootOf,
 } from "./zip-fixtures.ts";
+import { readStoredZip } from "./zip-read.ts";
 
 const SLICE_BYTES = 8_388_608;
 

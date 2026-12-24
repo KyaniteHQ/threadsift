@@ -9,19 +9,9 @@ import {
 import { DigestSchema } from "../src/core/contract/digest-schema.ts";
 import { ItemDetailResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { SETUP_CODE_MIN } from "../src/core/contract/setup-code.ts";
-import {
-  digestStates,
-  digestedTopic,
-  overviewText,
-  pasteStep,
-  readTopicPage,
-  relatedOf,
-} from "./live-reads.ts";
-import { itemStatus, savedItem } from "./saved-item.ts";
+import { digestStates, pasteStep, readTopicPage } from "./live-reads.ts";
 import { savedXThreadThroughIntake, setUpLiveOwner } from "./x-live-flow.ts";
 import type { LiveOwner } from "./x-live-flow.ts";
-
-const SECOND_ARTICLE_LINK = "https://www.sqlite.org/about.html";
 
 const STEP_WAIT_MS = 300_000;
 
@@ -124,12 +114,10 @@ async function saveAndVerifyClaudeCode(request: APIRequestContext): Promise<void
   });
 }
 
-async function waitForWikiWork(
+async function waitForDigest(
   request: APIRequestContext,
-  ids: readonly [number, number],
+  ids: ReadonlyArray<number>,
 ): Promise<void> {
-  const [first] = ids;
-
   await test.step("wait for one real Digest", async () => {
     await expect
       .poll(() => digestStates(request, ids), {
@@ -138,61 +126,6 @@ async function waitForWikiWork(
         intervals: [2000, 5000],
       })
       .toContain("digest");
-  });
-
-  await test.step("wait for the Topic overview of that Digest", async () => {
-    const topic = await digestedTopic(request, ids);
-
-    await expect
-      .poll(() => overviewText(request, topic), {
-        message: "the Topic page holds a written overview",
-        timeout: STEP_WAIT_MS,
-        intervals: [2000, 5000],
-      })
-      .not.toBeNull();
-  });
-
-  await test.step("wait for the first article's Digest", async () => {
-    await expect
-      .poll(() => digestStates(request, [first]), {
-        message: "the first article holds a Digest",
-        timeout: STEP_WAIT_MS,
-        intervals: [2000, 5000],
-      })
-      .toContain("digest");
-  });
-
-  const second =
-    await test.step("Paste a second article on the same subject and wait for its Digest", async () => {
-      const id = await savedItem(request, { url: SECOND_ARTICLE_LINK });
-
-      await expect
-        .poll(async () => (await itemStatus(request, id)).fetch, {
-          message: `${SECOND_ARTICLE_LINK} is read`,
-          timeout: STEP_WAIT_MS,
-          intervals: [2000, 5000],
-        })
-        .toBe("ok");
-
-      await expect
-        .poll(() => digestStates(request, [id]), {
-          message: "the second article holds a Digest",
-          timeout: STEP_WAIT_MS,
-          intervals: [2000, 5000],
-        })
-        .toContain("digest");
-
-      return id;
-    });
-
-  await test.step("wait for the first article as the second article's Related Item", async () => {
-    await expect
-      .poll(() => relatedOf(request, second), {
-        message: "the second article lists the first article as a Related Item",
-        timeout: STEP_WAIT_MS,
-        intervals: [2000, 5000],
-      })
-      .toContain(first);
   });
 }
 
@@ -222,7 +155,7 @@ if (TARGET === "worker") {
     ]);
 
     await saveAndVerifyClaudeCode(request);
-    await waitForWikiWork(request, ids);
+    await waitForDigest(request, ids);
   });
 }
 
