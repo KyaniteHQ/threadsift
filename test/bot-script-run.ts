@@ -1,19 +1,18 @@
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { once } from "node:events";
 import {
   copyFileSync,
-  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
   rmSync,
-  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
 import { z } from "zod";
@@ -22,7 +21,7 @@ const SCRIPT = join(import.meta.dirname, "..", "bot", "scripts", "threadsift.sh"
 
 const ExitSchema = z.object({ code: z.number() });
 
-export interface Ran {
+interface Ran {
   readonly word: string;
   readonly reasons: string;
   readonly code: number;
@@ -35,17 +34,7 @@ export const until = async (reached: () => boolean, what: string, tries = 250): 
   await until(reached, what, tries - 1);
 };
 
-const BLOCKED = /^\d+:\s+->\s.*\s[0-9a-f]+:[0-9a-f]+:(\d+)\s/u;
-
-const blockedOn = (file: string): number => {
-  const inode = String(statSync(file).ino);
-
-  return readFileSync("/proc/locks", "utf8")
-    .split("\n")
-    .filter((line) => BLOCKED.exec(line)?.[1] === inode).length;
-};
-
-export interface Launched {
+interface Launched {
   readonly pid: () => number;
   readonly signal: (name: NodeJS.Signals) => void;
   readonly ended: () => boolean;
@@ -131,45 +120,14 @@ export class ScriptFolder {
     return { delimiter, ran: await this.script(command, name.replace("<hex>", hex)) };
   }
 
-  async holding(
-    lock: string,
-    watched: string,
-  ): Promise<{ readonly holder: Promise<Ran>; readonly release: () => void }> {
-    const held = join(this.path, "held");
-    const released = join(this.path, "released");
+  async lockedElsewhere(lock: string): Promise<() => void> {
+    const holder = spawn("flock", [lock, "sh", "-c", "echo held; read -r line"]);
 
-    rmSync(held, { force: true });
-    rmSync(released, { force: true });
-    mkdirSync(dirname(lock), { recursive: true });
+    await once(holder.stdout, "data");
 
-    const holder = this.executed(
-      "flock",
-      [
-        lock,
-        "bash",
-        "-c",
-        'set -e; : > "$1"; until [ -e "$2" ] || [ "$SECONDS" -ge 30 ]; do sleep 0.05; done; if [ -e "$3" ]; then echo present; else echo absent; fi',
-        "holding",
-        held,
-        released,
-        watched,
-      ],
-      {},
-      "",
-    );
-
-    await until(() => existsSync(held), `the lock ${lock} was taken`);
-
-    return {
-      holder,
-      release: () => {
-        writeFileSync(released, "");
-      },
+    return () => {
+      holder.stdin.end();
     };
-  }
-
-  blockedOn(lock: string, waiters: number): Promise<void> {
-    return until(() => blockedOn(lock) >= waiters, `${String(waiters)} runs waited for ${lock}`);
   }
 
   launched(args: ReadonlyArray<string>, env: Readonly<Record<string, string>>): Launched {

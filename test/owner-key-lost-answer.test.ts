@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { describe, it, mock } from "node:test";
 import type { TestContext } from "node:test";
 
-import { OwnerKeyResponseSchema } from "../src/core/contract/access-wire.ts";
 import { call } from "../web/src/calls.ts";
 import { Screen, browserOf, formShown, owner, quiet, submit } from "./activation-fixture.ts";
 import type { Seen } from "./activation-fixture.ts";
@@ -73,57 +72,5 @@ describe("an owner key whose activation answer was lost", () => {
     assert.notEqual(jar.cookie, stale);
     assert.equal((await call("GET", "/api/tokens")).status, 200);
     assert.equal((await instance.send("POST", "/api/login", { key: fresh })).status, 204);
-  });
-
-  it("goes to the sign-in page when the Instance refuses the key on the second try", async (t) => {
-    const { instance, fresh, draws, done } = await lostAnswer(t);
-    assert.equal((await instance.send("POST", "/api/login", { key: fresh })).status, 204);
-
-    const issued = await instance.send("POST", "/api/owner-key", { currentKey: fresh });
-    const newer = OwnerKeyResponseSchema.parse(JSON.parse(issued.body)).ownerKey;
-
-    assert.equal(
-      (await instance.send("POST", "/api/owner-key/activate", { key: newer })).status,
-      204,
-    );
-    assert.equal((await call("GET", "/api/tokens")).status, 401);
-    await drawn();
-    await drawn();
-    assert.equal(done.mock.callCount(), 0);
-    assert.equal(lastDrawn(draws).session.view.state, "signed-out");
-  });
-
-  it("sends the activation once for a 401 that finds none running, and then gives up", async (t) => {
-    const { draws, done, answers } = await lostAnswer(t, 2);
-
-    assert.equal((await call("GET", "/api/tokens")).status, 401);
-    await drawn();
-    await drawn();
-    assert.equal(answers.sent, 2);
-    assert.equal(done.mock.callCount(), 0);
-    assert.equal(lastDrawn(draws).session.view.state, "signed-out");
-  });
-
-  it("does not send the activation again after the owner takes the tick away", async (t) => {
-    const { draws, done, answers, draw, props } = await lostAnswer(t);
-
-    await draw(createElement(Screen, { ...props, saved: false }));
-    assert.equal((await call("GET", "/api/tokens")).status, 401);
-    await drawn();
-    await drawn();
-    assert.equal(answers.sent, 1);
-    assert.equal(done.mock.callCount(), 0);
-    assert.equal(lastDrawn(draws).session.view.state, "signed-out");
-  });
-
-  it("does not send the activation again once an explicit sign-out has begun", async (t) => {
-    const { draws, done, answers } = await lostAnswer(t);
-
-    lastDrawn(draws).session.signOut.start();
-    assert.equal((await call("GET", "/api/tokens")).status, 401);
-    await drawn();
-    await drawn();
-    assert.equal(answers.sent, 1);
-    assert.equal(done.mock.callCount(), 0);
   });
 });

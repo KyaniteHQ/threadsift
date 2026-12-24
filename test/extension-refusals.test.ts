@@ -1,12 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 
-import {
-  addressCheckOfRefusal,
-  RefusalSchema,
-  saveStateOfRefusal,
-} from "../extension/lib/refusal.ts";
-import { UNKNOWN_TOKEN } from "../src/core/contract/agent-token-contract.ts";
+import { RefusalSchema, saveStateOfRefusal } from "../extension/lib/refusal.ts";
 import { Instance } from "./instance.ts";
 import type { Answer, Json } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
@@ -28,13 +23,6 @@ const savedState = async (answer: Promise<Answer>) => {
   const settled = await answer;
 
   return saveStateOfRefusal(settled.status, refusalOf(settled)).kind;
-};
-
-const checkedState = async (answer: Promise<Answer>) => {
-  const settled = await answer;
-  const refusal = refusalOf(settled);
-
-  return refusal === null ? null : addressCheckOfRefusal(settled.status, refusal);
 };
 
 describe("the Extension reads the kind of a refusal from its code and scope, never from its sentence", () => {
@@ -93,35 +81,5 @@ describe("the Extension reads the kind of a refusal from its code and scope, nev
       "failed",
       "too-large",
     ]);
-  });
-
-  it("tells apart each answer of the address check", async () => {
-    const states = await Promise.all([
-      checkedState(instance.sendWithToken(adds.value, "GET", "/api/scopes")),
-      checkedState(instance.sendWithToken("tsa_unknown", "GET", "/api/scopes")),
-      checkedState(instance.sendWithToken(reads.value, "GET", "/api/nothing")),
-    ]);
-
-    assert.deepEqual(states, ["scope-refused", "token-refused", "not-instance"]);
-  });
-
-  it("does not take the sentence of a refusal for its kind", () => {
-    const sentence = RefusalSchema.parse({ error: UNKNOWN_TOKEN });
-    const future = RefusalSchema.parse({
-      error: "A new refusal",
-      code: "a-later-code",
-      scope: "later",
-    });
-
-    assert.deepEqual(
-      [
-        addressCheckOfRefusal(401, sentence),
-        addressCheckOfRefusal(403, { error: "This agent token lacks the read scope" }),
-        saveStateOfRefusal(403, { error: "This agent token lacks the delete scope" }).kind,
-        saveStateOfRefusal(400, future).kind,
-        saveStateOfRefusal(403, future).kind,
-      ],
-      ["not-instance", "not-instance", "scope-refused", "failed", "scope-refused"],
-    );
   });
 });

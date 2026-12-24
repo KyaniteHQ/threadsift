@@ -4,14 +4,13 @@ import { BatchResponseSchema } from "../src/core/contract/batch-wire.ts";
 import { ExportStatusSchema, StartedExportSchema } from "../src/core/contract/export-contract.ts";
 import { INLINE_TEXT_BYTES } from "../src/core/contract/limits.ts";
 import { NoteResponseSchema } from "../src/core/contract/note-contract.ts";
-import { bytesOfKey, exportKeys, movedToFile } from "./file-store-fixtures.ts";
+import { movedToFile } from "./file-store-fixtures.ts";
 import type { Instance } from "./instance.ts";
 import { SETTLE_DEADLINE_MS, inOrder, pasteInOrder, until } from "./library-fixtures.ts";
 import { keepPassage, textHolding } from "./lost-highlight-fixtures.ts";
-import { FACT, comment, redditAddressOf, threadOf } from "./reader-thread-fixtures.ts";
-import { directoryOf, entriesOf, manifestOf } from "./zip-fixtures.ts";
+import { entriesOf, manifestOf } from "./zip-fixtures.ts";
 
-export const MARKED_PASSAGE = "quartz seam";
+const MARKED_PASSAGE = "quartz seam";
 
 const LONG_LINE = "A long line of post text that fills the file stored beside the Item.\n\n";
 
@@ -150,150 +149,4 @@ export async function exportedZip(instance: Instance): Promise<Uint8Array> {
   const { id } = await readyExport(instance);
 
   return downloadedZip(instance, id);
-}
-
-export async function exportWithPostText(instance: Instance, postKey: string, textBytes: number) {
-  await instance.core.files.put(postKey, new TextEncoder().encode("x".repeat(textBytes)));
-
-  const ready = await readyExport(instance);
-  const zip = await downloadedZip(instance, ready.id);
-
-  return { zip, slices: await sliceEntries(instance, ready.id, zip) };
-}
-
-const PIECE_NAME = /\/(part|dir|tail)-(\d+)/u;
-
-export async function exportPieces(instance: Instance, id: number) {
-  const pieces = (await exportKeys(instance, id))
-    .map((key) => {
-      const [, stem = "", number = ""] = PIECE_NAME.exec(key) ?? [];
-
-      return { key, stem, number: Number(number) };
-    })
-    .toSorted((left, right) => left.number - right.number);
-
-  const keysOf = (stem: "part" | "dir" | "tail") =>
-    pieces.filter((piece) => piece.stem === stem).map(({ key }) => key);
-
-  return { parts: keysOf("part"), directories: keysOf("dir"), tails: keysOf("tail") };
-}
-
-export interface SliceEntry {
-  readonly name: string;
-  readonly size: number;
-}
-
-export async function sliceEntries(
-  instance: Instance,
-  id: number,
-  zip: Uint8Array,
-): Promise<ReadonlyArray<ReadonlyArray<SliceEntry>>> {
-  const { parts } = await exportPieces(instance, id);
-
-  const lengths = await Promise.all(
-    parts.map(async (key) => (await bytesOfKey(instance, key)).length),
-  );
-  let start = 0;
-  const bounds = lengths.map((length) => {
-    const bound = { start, end: start + length };
-
-    start = bound.end;
-
-    return bound;
-  });
-  const { entries } = await directoryOf(zip);
-
-  return bounds.map((bound) =>
-    entries
-      .filter(
-        ({ headerOffset, name }) =>
-          headerOffset >= bound.start &&
-          headerOffset < bound.end &&
-          !name.endsWith("/threadsift.json"),
-      )
-      .map(({ name, size }) => ({ name, size })),
-  );
-}
-
-export const sizeSum = (entries: ReadonlyArray<SliceEntry>) =>
-  entries.reduce((total, { size }) => total + size, 0);
-
-export const isEntry = (entry: SliceEntry | undefined, pattern: RegExp) =>
-  entry !== undefined && pattern.test(entry.name);
-
-export function firstTwo(slices: ReadonlyArray<ReadonlyArray<SliceEntry>>) {
-  const [first, second] = slices;
-
-  assert.ok(first !== undefined && second !== undefined, "the Export holds two slices");
-
-  return { first, second };
-}
-
-export function assertWithinCap(slice: ReadonlyArray<SliceEntry>, cap: number, label: string) {
-  const [head, ...rest] = slice;
-
-  assert.ok(head !== undefined, `${label} holds an entry`);
-
-  let total = head.size;
-
-  for (const { name, size } of rest) {
-    assert.ok(total + size <= cap, `${name} passes the slice cap`);
-    total += size;
-  }
-}
-
-export async function exactFitBytes(instance: Instance, postKey: string, cap: number) {
-  const base = 1_000_000;
-  const {
-    slices: [single],
-  } = await exportWithPostText(instance, postKey, base);
-
-  assert.ok(single !== undefined, "the Export holds a slice");
-
-  return base + cap - sizeSum(single.filter(({ name }) => !name.endsWith(`/${postKey}`)));
-}
-
-const AHEAD_REPLY = `${FACT} Second.`;
-
-export function aheadThread(selftext: string, reply: string, title = "Post q7") {
-  const post = { title, is_self: true, url: redditAddressOf("q7"), selftext, num_comments: 2 };
-
-  return threadOf("q7", post, [
-    comment("c1", "t3_q7", "first", `${FACT} First garnet.`),
-    comment("c2", "t3_q7", "second", reply),
-  ]);
-}
-
-export async function libraryAhead(instance: Instance) {
-  const [id, articleId] = await pasteInOrder(instance, [
-    [
-      "ahead",
-      {
-        title: "The beryl thread",
-        url: redditAddressOf("q7"),
-        content: aheadThread("The first text of the post.", AHEAD_REPLY),
-        kept: ["c1"],
-        summary: "The zircon Summary.",
-        tags: ["tourmaline"],
-      },
-    ],
-    [
-      "ahead-article",
-      {
-        title: "An article",
-        url: "https://ahead.invalid/article",
-        postText: "An article whose Digest is ahead of it.",
-        tags: ["onyx"],
-      },
-    ],
-  ]);
-
-  assert.ok(id !== undefined && articleId !== undefined);
-  instance.database.exec(
-    "insert into disagreement_pins (low_item_id, high_item_id, low_digest, high_digest, reason, created_at) select low.item_id, high.item_id, low.id, high.id, 'The spinel reason.', 1 from digests as low, digests as high where low.item_id = min(?1, ?2) and high.item_id = max(?1, ?2)",
-    id,
-    articleId,
-  );
-
-  return { id, articleId };
 }

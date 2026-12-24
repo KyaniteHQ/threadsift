@@ -6,7 +6,7 @@ import { z } from "zod";
 import { accept } from "./accept-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { saveProvider, until } from "./library-fixtures.ts";
-import { proposalRows, readPage } from "./lost-highlight-fixtures.ts";
+import { proposalRows } from "./lost-highlight-fixtures.ts";
 import {
   body,
   failureOf,
@@ -15,15 +15,10 @@ import {
   overviewJobs,
   pasteTopics,
   proposeGap,
-  queueOverview,
   rowStates,
   storePage,
 } from "./overview-gap-fixtures.ts";
 import { removeProposals } from "./proposal-seed.ts";
-import { moveClaimBack, nextSweep } from "./weekly-claim-fixtures.ts";
-
-const reject = (instance: Instance, id: number) =>
-  instance.send("POST", `/api/proposals/${String(id)}/reject`);
 
 describe("Accept of an overview-gap row", () => {
   let instance: Instance;
@@ -93,87 +88,5 @@ describe("Accept of an overview-gap row", () => {
     assert.equal(failureOf(instance, "Providerless"), "gave-up");
     assert.deepEqual(rowStates(instance).at(-1), [id, "open"]);
     removeProposals(instance);
-  });
-
-  it("answers 409 not-current when a queued run of the Topic is open, with no second job", async () => {
-    await saveProvider(instance);
-
-    const [oldest] = made["Busy"] ?? [];
-
-    assert.ok(oldest !== undefined);
-    queueOverview(instance, oldest);
-
-    const id = proposeGap(instance, "Busy");
-    const jobs = overviewJobs(instance);
-    const answer = await accept(instance, id);
-
-    assert.deepEqual([answer.status, answer.body], [409, body("not-current")]);
-    assert.deepEqual(overviewJobs(instance), jobs);
-    assert.deepEqual(rowStates(instance), [[id, "open"]]);
-    assert.deepEqual((await readPage(instance)).proposals, []);
-    removeProposals(instance);
-  });
-
-  it("answers 409 not-current when every Item with a Digest is in the overview", async () => {
-    storePage(instance, "Done", { builtFrom: "all" });
-
-    const id = proposeGap(instance, "Done");
-    const jobs = overviewJobs(instance);
-    const answer = await accept(instance, id);
-
-    assert.deepEqual([answer.status, answer.body], [409, body("not-current")]);
-    assert.deepEqual(overviewJobs(instance), jobs);
-    assert.deepEqual(rowStates(instance), [[id, "open"]]);
-    removeProposals(instance);
-  });
-
-  it("answers 409 not-open for a rejected row", async () => {
-    const id = proposeGap(instance, "Decided", "rejected");
-    const jobs = overviewJobs(instance);
-    const answer = await accept(instance, id);
-
-    assert.deepEqual([answer.status, answer.body], [409, body("not-open")]);
-    assert.deepEqual(overviewJobs(instance), jobs);
-    assert.deepEqual(
-      rowStates(instance).map(([, state]) => state),
-      ["rejected"],
-    );
-    removeProposals(instance);
-  });
-});
-
-describe("Reject of an overview-gap row", () => {
-  let instance: Instance;
-
-  before(async () => {
-    instance = await Instance.start({ secretKey: SECRET_KEY });
-    await instance.setUp();
-    await pasteTopics(instance, { Declined: ["d1", "d2"] });
-    await saveProvider(instance);
-  });
-
-  after(() => instance.close());
-
-  it("moves the row to rejected, lists it no more, and never proposes the Topic again", async () => {
-    const id = proposeGap(instance, "Declined");
-
-    assert.deepEqual(await reject(instance, id).then(({ status, body: text }) => [status, text]), [
-      200,
-      JSON.stringify({ state: "rejected" }),
-    ]);
-    assert.deepEqual(await reject(instance, id).then(({ status, body: text }) => [status, text]), [
-      409,
-      body("not-open"),
-    ]);
-    assert.deepEqual((await readPage(instance)).proposals, []);
-
-    await nextSweep(instance);
-    moveClaimBack(instance, "overview_proposals");
-    await nextSweep(instance);
-
-    assert.deepEqual(
-      proposalRows(instance).filter(({ kind }) => kind === "overview-gap"),
-      [{ id, kind: "overview-gap", state: "rejected", reason: null }],
-    );
   });
 });

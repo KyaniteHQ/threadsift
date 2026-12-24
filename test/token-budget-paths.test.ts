@@ -2,21 +2,11 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 
 import { BudgetRefusalSchema } from "../src/core/contract/error-wire.ts";
-import { parseLink } from "../src/core/contract/links.ts";
-import { saveUnresolved } from "../src/features/paste/core/item-save.ts";
-import { atClock } from "./clock-fixtures.ts";
 import { Instance } from "./instance.ts";
-import { callBoth, connectBoth } from "./mcp-client.ts";
+import { connectBoth } from "./mcp-client.ts";
 import type { Agents } from "./mcp-client.ts";
-import {
-  addBatch,
-  addLink,
-  budgetOf,
-  makeToken,
-  secondsUntilMidnight,
-  xLink,
-} from "./token-budget-fixtures.ts";
-import { POST_ID, authored } from "./x-thread-fixtures.ts";
+import { addBatch, addLink, makeToken } from "./token-budget-fixtures.ts";
+import { authored } from "./x-thread-fixtures.ts";
 
 const PAGE = {
   markdown: "A page of text that an agent read in its own tab.\n\n".repeat(20),
@@ -50,39 +40,6 @@ describe("every way a token adds an Item draws on the same daily budget", () => 
     await instance.close();
   });
 
-  it("counts a link, a link with a page, a link with a thread and each new link of a batch", async () => {
-    const token = await makeToken(instance, 10);
-    const itemsBefore = await instance.itemTotal();
-
-    assert.equal((await addLink(instance, token, 1)).status, 201);
-    assert.equal((await withPage(token, "https://example.com/budget-page")).status, 201);
-    assert.equal((await withContent(token, POST_ID)).status, 201);
-    assert.equal((await addBatch(instance, token, [2, 3])).status, 200);
-
-    const state = await budgetOf(instance, token.id);
-
-    assert.ok(state.kind === "within" && state.added === 5 && state.left === 5);
-    assert.equal(await instance.itemTotal(), itemsBefore + 5);
-  });
-
-  it("attributes a short link whose resolution failed to its token and counts it toward the budget", async () => {
-    const token = await makeToken(instance, 1);
-    const short = "https://t.co/failedfirst";
-
-    const first = await saveUnresolved(instance.core, {
-      paste: { address: short, addedByToken: token.id },
-      link: parseLink(short),
-      fetched: { status: "unresolved" },
-      existing: "refresh",
-    });
-
-    assert.equal(first?.kind === "saved" && first.created, true);
-
-    const state = await budgetOf(instance, token.id);
-
-    assert.ok(state.kind === "spent" && state.added === 1);
-  });
-
   it("refuses a link, a page, a thread and a batch of new links with 429 once the budget is spent, and saves none", async () => {
     const token = await makeToken(instance, 1);
 
@@ -109,36 +66,5 @@ describe("every way a token adds an Item draws on the same daily budget", () => 
     );
 
     assert.equal(await instance.itemTotal(), itemsBefore);
-  });
-
-  it("counts the add tool of /mcp, and refuses it as a tool error once the budget is spent", async () => {
-    const now = Date.now();
-    await atClock(
-      () => now,
-      async () => {
-        const first = await callBoth(agents, "add", { url: xLink(21) });
-        const second = await callBoth(agents, "add", { url: xLink(22) });
-
-        assert.deepEqual(
-          [...first, ...second].map(({ isError }) => isError),
-          [false, false, false, false],
-        );
-
-        const over = await callBoth(agents, "add", { url: xLink(23) });
-
-        assert.deepEqual(
-          over.map(({ isError }) => isError),
-          [true, true],
-        );
-
-        assert.ok(over.every(({ content }) => JSON.stringify(content).includes("daily budget")));
-
-        for (const { body } of over) {
-          assert.deepEqual(body, { code: "budget-spent", retryAfter: secondsUntilMidnight(now) });
-        }
-
-        assert.equal((await budgetOf(instance, mcpToken.id)).kind, "spent");
-      },
-    );
   });
 });

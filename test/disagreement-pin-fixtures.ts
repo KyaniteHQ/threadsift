@@ -36,11 +36,3 @@ export const acceptStatus = async (instance: Instance, id: number) => {
 
   return [answer.status, JSON.parse(answer.body)] as const;
 };
-
-export const digestTokenStatements = (itemId: number, token: number): ReadonlyArray<string> => [
-  `update digests set id = ${String(token)} where item_id = ${String(itemId)}`,
-];
-
-export function replaceDigestToken(instance: Instance, itemId: number, token: number): void {
-  for (const statement of digestTokenStatements(itemId, token)) instance.database.exec(statement);
-}

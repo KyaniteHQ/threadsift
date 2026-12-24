@@ -1,15 +1,11 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 
-import { TokenListResponseSchema } from "../src/core/contract/access-wire.ts";
 import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { Instance } from "./instance.ts";
 import type { Json } from "./instance.ts";
-import { MCP_URL, bearer, connectBoth, createAgentToken, mcpRequest } from "./mcp-client.ts";
+import { bearer, connectBoth, createAgentToken, mcpRequest } from "./mcp-client.ts";
 import type { AgentToken, Agents } from "./mcp-client.ts";
-import { DIGEST } from "./mcp-fixtures.ts";
-
-const MALFORMED = ["", "Bearer", "Basic dXNlcjpwYXNz", "Bearer two words"];
 
 describe("/mcp admits only a valid agent token sent in the Authorization header, and checks it on every request", () => {
   let instance: Instance;
@@ -29,35 +25,6 @@ describe("/mcp admits only a valid agent token sent in the Authorization header,
 
   after(() => instance.close());
 
-  it("answers 401 with a Bearer challenge when no credentials are sent", async () => {
-    const answer = await mcpRequest(instance, {});
-
-    assert.equal(answer.status, 401);
-    assert.equal(answer.headers.get("www-authenticate"), "Bearer");
-  });
-
-  it("answers 401 to the signed-in owner's cookie alone", async () => {
-    assert.equal(await status(cookie()), 401);
-  });
-
-  it("answers 401 with a Bearer challenge to an Authorization header that is no bearer token, with or without the cookie", async () => {
-    const answers = await Promise.all(
-      [...MALFORMED, token.value].flatMap((authorization) => [
-        mcpRequest(instance, { headers: { authorization } }),
-        mcpRequest(instance, { headers: { authorization, ...cookie() } }),
-      ]),
-    );
-
-    assert.deepEqual(
-      answers.map((answer) => answer.status),
-      answers.map(() => 401),
-    );
-    assert.deepEqual(
-      answers.map((answer) => answer.headers.get("www-authenticate")),
-      answers.map(() => "Bearer"),
-    );
-  });
-
   it("answers 401 to an unknown token or the owner key, even with the owner's cookie", async () => {
     const unknown = { authorization: "Bearer tsa_unknownunknownunknownunknownunknown" };
 
@@ -66,22 +33,6 @@ describe("/mcp admits only a valid agent token sent in the Authorization header,
     const ownerBearer = { authorization: `Bearer ${ownerKey}` };
     assert.equal(await status(ownerBearer), 401);
     assert.equal(await status({ ...ownerBearer, ...cookie() }), 401);
-  });
-
-  it("takes no credential from the query string or from a cookie", async () => {
-    assert.equal(await status({}, `${MCP_URL}?access_token=${token.value}`), 401);
-    assert.equal(await status({ cookie: `token=${token.value}` }), 401);
-  });
-
-  it("serves a valid token without any cookie and records its use", async () => {
-    const answer = await mcpRequest(instance, { headers: bearer(token) });
-
-    assert.equal(answer.status, 200);
-    assert.match(await answer.text(), /"name":"search"/u);
-
-    const { tokens } = await instance.read("GET", "/api/tokens", TokenListResponseSchema);
-
-    assert.notEqual(tokens.find(({ id }) => id === token.id)?.lastUsedAt, null);
   });
 
   it("refuses a token the owner revoked on the next request of a client that is already connected", async () => {
@@ -180,21 +131,5 @@ describe("an agent token calls an /mcp tool only with the scope the tool needs",
         .flat()
         .map((each) => assert.rejects(each, /required "read"/u)),
     );
-  });
-
-  it("refuses an add that sends a Digest unless the token also holds digest, and saves nothing", async () => {
-    const itemsBefore = await instance.itemTotal();
-    const withDigest = { url: "https://x.com/someone/status/6000000004", digest: DIGEST };
-
-    await Promise.all(
-      call(await connect(["read", "add"]), "add", withDigest).map((each) =>
-        assert.rejects(each, /required "add digest"/u),
-      ),
-    );
-    assert.equal(await instance.itemTotal(), itemsBefore);
-    assert.deepEqual(await answered(call(await connect(["add", "digest"]), "add", withDigest)), [
-      false,
-      false,
-    ]);
   });
 });

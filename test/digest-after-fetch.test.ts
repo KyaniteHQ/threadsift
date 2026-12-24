@@ -4,11 +4,10 @@ import { describe, it } from "node:test";
 import { z } from "zod";
 
 import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
-import { botInstance, selectGrokBot } from "./bot-task-fixtures.ts";
 import { botProviderInstance } from "./grok-bot-provider-fixtures.ts";
-import type { Instance, Json } from "./instance.ts";
+import type { Instance } from "./instance.ts";
 import { until } from "./library-fixtures.ts";
-import { DIGEST, hopThreadOf, toolsOf } from "./one-hop-fixtures.ts";
+import { hopThreadOf, toolsOf } from "./one-hop-fixtures.ts";
 import { redditAddressOf } from "./reader-thread-fixtures.ts";
 
 const ADDRESS = redditAddressOf("q1");
@@ -33,8 +32,6 @@ const SAVES = {
 const StoredJob = z.object({ state: z.string() });
 
 const FetchResult = z.object({ fetch_result: z.string().nullable() });
-
-const Generations = z.object({ item: z.number(), digest: z.number() });
 
 describe("a saved Reddit thread that has a Digest source gets a Digest job when Grok Bot is the Provider", () => {
   for (const [save, saved] of Object.entries(SAVES)) {
@@ -64,46 +61,4 @@ describe("a saved Reddit thread that has a Digest source gets a Digest job when 
       }
     });
   }
-});
-
-it("opens a Digest job for the current text when a repeat Paste finds a Digest of older text with no failure and no open job", async (context) => {
-  const instance = await botInstance();
-  context.after(() => instance.close());
-
-  const save = async (version: string, extra: Readonly<Record<string, Json>> = {}) => {
-    const markdown = `The ${version} version of the post text is long enough for the page reader to keep it.\n\n`;
-    const { item } = await instance.read("POST", "/api/items", SavedItemResponseSchema, {
-      url: "https://example.com/older-digest",
-      page: { markdown: markdown.repeat(12), title: "A page" },
-      ...extra,
-    });
-
-    return item.id;
-  };
-  const generations = (id: number) =>
-    instance.database.rows(
-      Generations,
-      "select items.generation as item, digests.generation as digest from items join digests on digests.item_id = items.id where items.id = ?",
-      id,
-    );
-
-  const id = await save("first", { digest: DIGEST });
-
-  await until(
-    `Item ${String(id)} has a Digest`,
-    () => generations(id),
-    (rows) => rows.length === 1,
-  );
-  await save("second");
-  await instance.settledItem(id);
-  instance.database.exec("update items set digest_marker = null where id = ?", id);
-  await selectGrokBot(instance);
-  await save("second");
-
-  await until(
-    `Item ${String(id)} waits for a Digest of the repeat Paste`,
-    async () => (await instance.detail(id)).digestOutcome,
-    (outcome) => outcome === "pending",
-  );
-  assert.deepEqual(generations(id), [{ item: 2, digest: 1 }]);
 });

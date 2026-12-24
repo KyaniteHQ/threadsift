@@ -10,7 +10,6 @@ import {
   entryOf,
   nameEndingWith,
   recordLines,
-  rootOf,
   withChangeLines,
   withEntry,
   withManifest,
@@ -117,29 +116,4 @@ export const MANIFEST_VARIANTS: ReadonlyArray<readonly [RestoreRefusal, string, 
     "a manifest without the count of items with open work",
     (entries) => zipOf(withoutOpenItems(entries)),
   ],
-];
-
-const LISTED_CHANGE = { pass: 1, table: "topics", files: 1, rows: 1 };
-
-const changedPath = (entries: Entries) => `${rootOf(entries)}changes/1/records/topics.1.jsonl`;
-
-export const CHANGE_REFUSALS: ReadonlyArray<(entries: Entries) => Uint8Array> = [
-  (entries) =>
-    zipOf(withManifest(entries, (manifest) => ({ ...manifest, changes: [LISTED_CHANGE] }))),
-  (entries) => zipOf(withEntry(entries, changedPath(entries), TEXT.encode(""))),
-  (entries) => zipOf(withChangeLines(entries, 1, "topics", ["[1,2]"])),
-  (entries) =>
-    zipOf(
-      withManifest(withChangeLines(entries, 1, "topics", ["[1]"]), (manifest) => ({
-        ...manifest,
-        changes: [...manifest.changes, ...manifest.changes],
-      })),
-    ),
-  (entries) =>
-    zipOf(
-      withManifest(withChangeLines(entries, 1, "topics", ["[1]"]), (manifest) => ({
-        ...manifest,
-        changes: [{ ...LISTED_CHANGE, rows: 2 }],
-      })),
-    ),
 ];

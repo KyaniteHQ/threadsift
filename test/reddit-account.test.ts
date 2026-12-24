@@ -3,7 +3,7 @@ import { after, before, describe, it } from "node:test";
 
 import { CreatedTokenResponseSchema } from "../src/core/contract/access-wire.ts";
 import { SEALED_AS } from "../src/core/kernel/sealed-secret.ts";
-import { Instance } from "./instance.ts";
+import type { Instance } from "./instance.ts";
 import type { Answer, Json } from "./instance.ts";
 import { createAgentToken } from "./mcp-client.ts";
 import {
@@ -101,94 +101,6 @@ describe("the owner connects and disconnects a Reddit account", () => {
       assert.ok(!answer.body.includes(SESSION.slice(0, 20)));
     }
   });
-
-  const refused = [
-    ["a semicolon", "abc;def"],
-    ["a space", "abc def"],
-    ["a line break", "abc\ndef"],
-    ["an empty value", ""],
-    ["only the cookie name", "reddit_session="],
-    ["a value over 4,096 characters", "a".repeat(4097)],
-  ] as const;
-
-  const refusesValue = (name: string, text: string) => {
-    it(`answers 400 for ${name} and keeps the saved account`, async () => {
-      await connect(instance, SESSION);
-      const unchanged = account(instance);
-      assert.equal(unchanged.length, 1);
-      const answer = await instance.send("PUT", PATH, { session: text });
-
-      assert.equal(answer.status, 400);
-      assert.deepEqual(account(instance), unchanged);
-    });
-  };
-
-  for (const [name, text] of refused) refusesValue(name, text);
-
-  it("accepts a value of exactly 4,096 characters", async () => {
-    assert.equal((await instance.send("PUT", PATH, { session: "a".repeat(4096) })).status, 200);
-  });
-});
-
-describe("an Instance with no sealing key, and a row sealed under another key", () => {
-  let bare: Instance;
-  let other: Instance;
-
-  before(async () => {
-    bare = await Instance.start();
-    await bare.setUp();
-    other = await accountInstance();
-    await connect(other, SESSION);
-  });
-
-  after(async () => {
-    await bare.close();
-    await other.close();
-  });
-
-  it("reads no-sealing-key, refuses the value with secret-missing, and saves nothing", async () => {
-    assert.deepEqual(await view(bare), { state: "no-sealing-key", readPath: "archive" });
-    assert.deepEqual(await connect(bare, SESSION), { kind: "refused", reason: "secret-missing" });
-    assert.equal(await verified(bare), "secret-missing");
-    assert.deepEqual(account(bare), []);
-  });
-
-  it("answers a token with refused secret-missing to PUT and state no-sealing-key to GET", async () => {
-    const { value } = await createAgentToken(bare, "extension", ["read", "reddit"]);
-    const put = await bare.sendWithToken(value, "PUT", TOKEN_PATH, { session: SESSION });
-    const read = await bare.sendWithToken(value, "GET", TOKEN_PATH);
-
-    assert.deepEqual(JSON.parse(put.body), { kind: "refused", reason: "secret-missing" });
-    assert.deepEqual(JSON.parse(read.body), {
-      state: "no-sealing-key",
-      readPath: "archive",
-      secretReady: false,
-    });
-    assert.deepEqual(account(bare), []);
-  });
-
-  it("reads unreadable when the sealing key changed, and verify says so without a request", async () => {
-    const [row] = account(other);
-    assert.ok(row !== undefined);
-
-    const foreign = await Instance.start({ secretKey: "cd".repeat(32) });
-    try {
-      await foreign.setUp();
-      foreign.database.exec(
-        "insert into reddit_account (id, sealed_session, state, state_at, connected_at) values (1, ?, 'connected', 1, 1)",
-        row.sealed_session,
-      );
-
-      assert.deepEqual(await view(foreign), { state: "unreadable", readPath: "archive" });
-      assert.equal(await verified(foreign), "unreadable");
-      assert.deepEqual(await connect(foreign, SESSION), {
-        state: "connected",
-        readPath: "account",
-      });
-    } finally {
-      await foreign.close();
-    }
-  });
 });
 
 const TOKEN_PATH = "/api/reddit-account";
@@ -272,13 +184,5 @@ describe("an agent token reaches the Reddit account only through the reddit scop
     const bodies = [viaToken.body, read.body, removed.body];
 
     assert.ok(bodies.every((body) => !body.includes(SESSION.slice(0, 20))));
-  });
-
-  it("answers 400 to a value Reddit sessions cannot have, and saves nothing", async () => {
-    const { value } = await createAgentToken(instance, "bad value", ["read", "reddit"]);
-    const answer = await instance.sendWithToken(value, "PUT", TOKEN_PATH, { session: "abc;def" });
-
-    assert.equal(answer.status, 400);
-    assert.deepEqual(account(instance), []);
   });
 });

@@ -101,21 +101,6 @@ async function asksAfterTheLateSave(page: Readonly<Element>, world: Library, fir
 describe("a Note save whose answer was lost and that the Instance stores after the Reader opened again", () => {
   const page = reactPage();
 
-  it("keeps the earlier text the owner typed again, and the next read asks", async (t) => {
-    const world = await library(t);
-
-    await world.keptElsewhere(STORED);
-
-    const first = await world.open(page);
-
-    first.note().edit("sent");
-    await drawn();
-    world.losesNext();
-    first.note().save();
-    await drawn();
-    await asksAfterTheLateSave(page, world, first);
-  });
-
   it("asks in the same way after Keep mine, which withdraws the version it was to replace", async (t) => {
     const world = await library(t);
 

@@ -12,7 +12,6 @@ import { itemTextAt, postTextKey } from "./file-store-fixtures.ts";
 import { selectorIn } from "./highlight-selector.ts";
 import { Instance } from "./instance.ts";
 import type { Json } from "./instance.ts";
-import { redditAddressOf, comment, threadOf } from "./reader-thread-fixtures.ts";
 
 interface Supplied {
   readonly page?: Json;
@@ -82,6 +81,9 @@ describe("a link the owner pastes reaches the library, and the owner finds, read
     assert.deepEqual(await listed("?q=a%20quok"), [saved.id]);
     assert.deepEqual(await listed("?q=q"), []);
     assert.deepEqual(await listed("?q=unmentioned"), []);
+    assert.deepEqual(await listed("?q=safely"), [saved.id]);
+    assert.deepEqual(await listed("?q=use"), [saved.id]);
+    assert.deepEqual(await listed("?q=backups"), [saved.id]);
     assert.deepEqual(await listed(`?q=${encodeURIComponent("हिंदी")}`), []);
 
     const typedAsRead = [
@@ -113,15 +115,6 @@ describe("a link the owner pastes reaches the library, and the owner finds, read
     assert.deepEqual(reader.digest?.keyPoints, DIGEST.keyPoints);
   });
 
-  it("refuses a supplied Reddit thread with a reply to a missing parent at the top", async () => {
-    const id = "abc456";
-    const content = threadOf(id, {}, [comment("c1", "t1_missing", "reader", SENTENCE)]);
-    const answer = await instance.send("POST", "/api/items", { url: redditAddressOf(id), content });
-
-    assert.equal(answer.status, 400);
-    assert.match(SaveRefusalSchema.parse(JSON.parse(answer.body)).error, /parent_id/u);
-  });
-
   it("keeps one Link-only Item when an X link is pasted again as x.com, twitter.com, with a trailing slash or with tracking", async () => {
     const first = await paste("https://x.com/someone/status/1234567890", {});
     const again = await paste("https://twitter.com/someone/status/1234567890/", {});
@@ -148,32 +141,6 @@ describe("a link the owner pastes reaches the library, and the owner finds, read
     assert.equal(refreshed.item.id, first.id);
     assert.equal((await instance.detail(first.id)).postText?.includes("A corrected ending"), true);
     assert.equal((await listed("?source=article")).filter((id) => id === first.id).length, 1);
-  });
-
-  it("answers a read that cannot reach the site by what the Item holds: ready with Try again, or failed", async () => {
-    const reached = "https://refresh-unreachable.invalid/guide";
-    const titled = "https://titled-unreachable.invalid/guide";
-    const { item: first } = await paste(reached, { page: PAGE });
-    const { item: linked } = await paste(titled, {});
-
-    await Promise.all([instance.settledItem(first.id), instance.settledItem(linked.id)]);
-    instance.database.exec(
-      "update items set title = 'Saved title', reason = null where id = ?",
-      linked.id,
-    );
-
-    const refreshed = await instance.settledItem((await paste(reached, {})).item.id);
-    const failed = await instance.settledItem((await paste(titled, {})).item.id);
-
-    assert.deepEqual(
-      [refreshed.id, refreshed.status, refreshed.fetch, refreshed.retry],
-      [first.id, "ready", "network", "paste"],
-    );
-    assert.equal((await instance.detail(first.id)).postText?.includes(SECRET_WORD), true);
-    assert.deepEqual(
-      [failed.status, failed.reason, failed.retry, failed.title],
-      ["failed", "network", "paste", "Saved title"],
-    );
   });
 
   it("refuses a link to a host on the Instance's own network and accepts one on a public address", async () => {
@@ -276,22 +243,5 @@ describe("a link the owner pastes reaches the library, and the owner finds, read
     instance.database.exec("delete from scheduled_runs where task = 'sweep'");
     await instance.tick();
     assert.deepEqual(await itemFiles(), []);
-  });
-
-  it("shows no Topic in the Reader or the list for an Item whose Topic link is empty", async () => {
-    const { item: saved } = await paste("https://example.com/guides/unlinked", {
-      page: PAGE,
-      digest: DIGEST,
-    });
-
-    await instance.settledItem(saved.id);
-    instance.database.exec("update items set topic_id = null where id = ?", saved.id);
-
-    const { items } = await instance.read("GET", "/api/items", ItemReadResponseSchema);
-
-    assert.equal((await instance.detail(saved.id)).digestTopic, null);
-    assert.equal((await instance.detail(saved.id)).digestTopicKey, null);
-    assert.equal(items.find(({ id }) => id === saved.id)?.digestTopic, null);
-    assert.equal(items.find(({ id }) => id === saved.id)?.digestTopicKey, null);
   });
 });

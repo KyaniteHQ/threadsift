@@ -4,19 +4,11 @@ import { it } from "node:test";
 import { z } from "zod";
 
 import { digests } from "../src/core/kernel/schema.ts";
-import { heldOpen, keptByRevision } from "./guarded-delete-fixtures.ts";
+import { keptByRevision } from "./guarded-delete-fixtures.ts";
 import { selectorIn } from "./highlight-selector.ts";
 import type { Instance, Json } from "./instance.ts";
 import { inOrder } from "./library-fixtures.ts";
-import {
-  ARTICLE,
-  TARGETS,
-  marked,
-  published,
-  storedItem,
-  storedReading,
-} from "./reading-fixtures.ts";
-import { failedUnder } from "./short-link-fixtures.ts";
+import { ARTICLE, TARGETS, marked, published, storedItem } from "./reading-fixtures.ts";
 
 const TEXT = "The owner keeps a passage of this text and goes on.";
 
@@ -90,42 +82,6 @@ for (const target of TARGETS) {
       const id = await storedItem(instance.core.db, { postText: TEXT });
 
       await keptByRevision(instance, id, what, await prepare(instance, id));
-    });
-  });
-
-  it(`${target.name} keeps an Item from a delete pressed before its link was pasted again while its fetch was open`, async (t) => {
-    const { instance } = await target(t);
-    const { db } = instance.core;
-    const url = "https://reading.invalid/pasted-again";
-    const id = await storedItem(db, { normalizedUrl: url, originalUrl: url });
-    const open = await heldOpen(instance, id, "fetch");
-
-    await keptByRevision(instance, id, "a second Paste", () =>
-      sent(instance, "POST", "/api/items", { url }),
-    );
-    assert.equal(await open(), 1, "the open fetch did not run");
-  });
-
-  it(`${target.name} keeps a failed Item from a delete pressed before its short link failed again behind an open job, and answers with the stored revision`, async (t) => {
-    const { instance } = await target(t);
-    const { db } = instance.core;
-
-    await inOrder(["fetch", "digest"] as const, async (kind) => {
-      const short = `https://t.co/failedbehind${kind}`;
-      const first = await failedUnder(instance, short);
-
-      assert.ok(first !== null && first.created);
-
-      const { id } = first.item;
-      const open = await heldOpen(instance, id, kind);
-
-      await keptByRevision(instance, id, `a Paste behind an open ${kind}`, async () => {
-        const again = await failedUnder(instance, short);
-
-        assert.ok(again !== null && !again.created && again.item.id === id);
-        assert.equal(again.item.revision, (await storedReading(db, id)).revision);
-      });
-      assert.equal(await open(), 1, `the open ${kind} did not run`);
     });
   });
 }

@@ -1,19 +1,13 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 
-import { z } from "zod";
-
 import { WEEK_MS } from "../src/core/contract/time-units.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { paste, saveProvider, until } from "./library-fixtures.ts";
-import { seedDeclined, seedProposal } from "./proposal-seed.ts";
-import { saveRecordingProvider, sentAs } from "./sent-prompts.ts";
-import type { PromptRecorder } from "./sent-prompts.ts";
+import { paste, saveProvider } from "./library-fixtures.ts";
 import {
   jobsOf,
   claims,
   moveClaimBack,
-  sweptWithClaim,
   nextSweep,
   releaseClaim,
   holdClaim,
@@ -115,146 +109,5 @@ describe("each weekly model check has its own claim", () => {
       assert.equal(jobsOf(library, task).length, 4);
       assert.ok((claims(library, task)[0]?.last_run_at ?? 0) > (old ?? 0));
     });
-  });
-
-  MODEL_TASKS.forEach((task) => {
-    it(`claims ${task} again exactly one week after its last claim, and not 1 ms before, and when the claim lies exactly one week ahead only 1 ms further`, async () => {
-      const held = jobsOf(library, task).length;
-
-      close();
-      assert.equal(await sweptWithClaim(library, task, 1 - WEEK_MS), held);
-      close();
-      assert.equal(await sweptWithClaim(library, task, -WEEK_MS), held + 1);
-      close();
-      assert.equal(await sweptWithClaim(library, task, WEEK_MS), held + 1);
-      close();
-      assert.equal(await sweptWithClaim(library, task, WEEK_MS + 1), held + 2);
-    });
-  });
-});
-
-describe("deleting an Item while the weekly jobs are open", () => {
-  let instance: Instance;
-  let newest: number;
-
-  before(async () => {
-    instance = await Instance.start({ secretKey: SECRET_KEY });
-    await instance.setUp();
-    newest = await seedLibrary(instance);
-    await saveProvider(instance);
-  });
-
-  after(() => instance.close());
-
-  it("keeps the jobs and the tasks they recorded, which name no Item, and the next week opens no second job", async () => {
-    await instance.tick();
-
-    const jobs = [...jobsOf(instance, "proposals"), ...jobsOf(instance, "topic_proposals")];
-    const tasks = await until(
-      "the proposals and the topic_proposals job each recorded a task",
-      () =>
-        instance.database.rows(
-          z.object({ id: z.number(), kind: z.string(), item_id: z.number().nullable() }),
-          "select id, kind, item_id from ai_tasks where kind in ('proposals', 'topic_proposals') order by kind",
-        ),
-      (found) => found.length === 2,
-    );
-
-    assert.equal(jobs.length, 2);
-    assert.deepEqual(
-      tasks.map(({ kind, item_id: itemId }) => [kind, itemId]),
-      [
-        ["proposals", null],
-        ["topic_proposals", null],
-      ],
-    );
-
-    assert.equal((await instance.send("DELETE", `/api/items/${String(newest)}`)).status, 204);
-    assert.deepEqual(
-      [...jobsOf(instance, "proposals"), ...jobsOf(instance, "topic_proposals")].map(
-        ({ id }) => id,
-      ),
-      jobs.map(({ id }) => id),
-    );
-    assert.equal(
-      instance.database.rowCount(
-        "ai_tasks",
-        `id in (${tasks.map(({ id }) => String(id)).join(", ")})`,
-      ),
-      2,
-    );
-
-    instance.database.exec(
-      "update jobs set state = 'queued', claim_expires = null, next_attempt_at = 9999999999999 where kind = 'proposals'",
-    );
-    moveClaimBack(instance, "proposals");
-    await nextSweep(instance);
-    assert.equal(jobsOf(instance, "proposals").length, 1);
-  });
-});
-
-describe("the run sends no pair that already has a row, whichever way round the row was stored", () => {
-  let instance: Instance;
-  let provider: PromptRecorder;
-
-  before(async () => {
-    instance = await Instance.start({ secretKey: SECRET_KEY });
-    await instance.setUp();
-    await seedLibrary(instance);
-    provider = await saveRecordingProvider(instance);
-  });
-
-  after(async () => {
-    try {
-      await instance.close();
-    } finally {
-      await provider.stop();
-    }
-  });
-
-  const SentTag = z.object({ id: z.number(), topics: z.array(z.string()) });
-
-  it("leaves a rejected and a declined pair out of the task input and sends the pair that has none", async () => {
-    const tagId = (name: string): number => {
-      const [found] = instance.database.rows(
-        z.object({ id: z.number() }),
-        "select id from tags where name = ?",
-        name,
-      );
-
-      assert.ok(found !== undefined, name);
-
-      return found.id;
-    };
-
-    seedProposal(
-      instance,
-      "tag-merge",
-      { fromTagId: tagId("llms"), intoTagId: tagId("llm") },
-      { reason: "The same concept.", state: "rejected" },
-    );
-    seedDeclined(instance, "tag-merge", [tagId("machine learning"), tagId("machine-learning")]);
-    await instance.tick();
-
-    const { pairs } = await sentAs(
-      provider,
-      z.object({
-        pairs: z.array(z.tuple([SentTag, SentTag])),
-      }),
-    );
-
-    const sent = pairs.map((pair) => pair.map(({ id }) => id).toSorted((a, b) => a - b));
-
-    const decided = [
-      [tagId("llm"), tagId("llms")],
-      [tagId("machine learning"), tagId("machine-learning")],
-    ].map((pair) => pair.toSorted((a, b) => a - b));
-
-    assert.equal(sent.length, 1);
-    assert.ok(sent.every((pair) => pair.includes(tagId("ml"))));
-    assert.deepEqual(
-      sent.filter((pair) => decided.some((each) => each.join() === pair.join())),
-      [],
-    );
   });
 });

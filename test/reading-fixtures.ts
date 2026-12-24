@@ -8,11 +8,9 @@ import { DATABASE_HEADER } from "../src/core/contract/access-contract.ts";
 import { itemRevisions, items, mirrorNotes, vaultSettings } from "../src/core/kernel/schema.ts";
 import { publishFetched } from "../src/features/item/core/item-publish.ts";
 import type { FetchedContent } from "../src/features/item/core/item-publish.ts";
-import { underCheckLease } from "../src/features/x/core/x-check-lease.ts";
 import { Instance } from "./instance.ts";
 import type { Answer } from "./instance.ts";
 import { workerRestore } from "./restore-worker-fixtures.ts";
-import { UNRECORDED_RUN, appliedBy } from "./x-lease-apply.ts";
 
 type Database = Instance["core"]["db"];
 
@@ -60,9 +58,6 @@ export async function storedItem(
 
   return row.id;
 }
-
-export const failingStatement = (db: Database) =>
-  db.run(sql`insert into items (source) values (null)`);
 
 export async function storedReading(db: Database, id: number) {
   const [row] = await db
@@ -145,36 +140,6 @@ export async function measured(
 
 type Found = Extract<FetchedContent["concluded"], { status: "ok" }>["found"];
 
-export const THREAD = {
-  kind: "thread",
-  thread: {
-    source: "reddit",
-    title: "A thread",
-    author: "asker",
-    community: "science",
-    postText: null,
-    postedAt: 1,
-    reported: 0,
-    nodes: [],
-    linkedUrl: null,
-    postLink: null,
-    archivedAt: null,
-  },
-} as const satisfies Found["content"];
-
-export const REPOSITORY = {
-  kind: "github-repo",
-  readme: null,
-  repository: {
-    description: null,
-    stars: 1,
-    language: null,
-    license: null,
-    topics: [],
-    pushedAt: null,
-  },
-} as const satisfies Found["content"];
-
 export const ARTICLE = {
   kind: "article",
   postText: "Other words.",
@@ -215,16 +180,6 @@ export const vaultOn = (db: Database) =>
 
 export const queuedNote = (db: Database, id: number) =>
   db.$count(mirrorNotes, sql`kind = 'item' and subject_key = ${id}`);
-
-export function withdrawnByX(instance: Instance, post: string) {
-  const now = Date.now();
-
-  return underCheckLease(
-    instance.core.db,
-    now,
-    appliedBy(instance, [{ id: post, action: "delete" }], now, UNRECORDED_RUN),
-  );
-}
 
 export function storePercent(db: Database, id: number, readingProgress: number) {
   return db.update(items).set({ readingProgress }).where(eq(items.id, id));

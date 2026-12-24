@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { RestoreRefusal } from "../src/core/contract/restore-contract.ts";
 import type { ZipDirectory } from "../src/features/export/core/zip-read.ts";
 import { CATALOG_VARIANTS, X_POST_VARIANTS } from "./restore-catalog-variants.ts";
-import { CHANGE_REFUSALS, MANIFEST_VARIANTS } from "./restore-manifest-variants.ts";
+import { MANIFEST_VARIANTS } from "./restore-manifest-variants.ts";
 import { WINDOW_VARIANTS } from "./restore-window-variants.ts";
 import {
   centralRecordOf,
@@ -16,9 +16,7 @@ import {
   rootOf,
   withEntry,
   withManifest,
-  withMovedLine,
   withThreadLine,
-  recordLines,
   withRecordLines,
   withoutEntry,
   zipOf,
@@ -286,12 +284,4 @@ export const VARIANTS: ReadonlyArray<readonly [RestoreRefusal, string, Variant]>
   ...X_POST_VARIANTS,
   ...WINDOW_VARIANTS,
   ...MANIFEST_VARIANTS,
-];
-
-const firstId = (entries: Entries, table: string) =>
-  Number(RowSchema.parse(JSON.parse(recordLines(entries, table)[0] ?? "{}"))["id"]);
-
-export const REFUSED_ZIPS: ReadonlyArray<(entries: Entries) => Uint8Array> = [
-  ...CHANGE_REFUSALS,
-  (entries) => zipOf(withMovedLine(entries, "topics", firstId(entries, "topics"))),
 ];

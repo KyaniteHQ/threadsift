@@ -1,15 +1,9 @@
-import { sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { refusedAi } from "../src/core/contract/ai-contract.ts";
 import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
-import { DAY_MS, MINUTE_MS } from "../src/core/contract/time-units.ts";
-import { refusalOutcome } from "../src/core/kernel/guarded-outcome.ts";
-import type { ClaimedItemJob } from "../src/core/kernel/job-outcome.ts";
+import { MINUTE_MS } from "../src/core/contract/time-units.ts";
 import type { Instance, Json } from "./instance.ts";
 import { redditAddressOf, listing, postListing } from "./reader-thread-fixtures.ts";
-
-export { supplyDigest } from "./supplied-digest-fixtures.ts";
 
 export const DIGEST = {
   title: "A linked page",
@@ -23,18 +17,18 @@ const COOLDOWN_MS = 30 * MINUTE_MS;
 
 export const LINKED = "https://github.com/threadsift-test/linked-repository";
 
-export interface PostFields {
+interface PostFields {
   readonly selftext?: string;
   readonly url?: Json;
 }
 
-export function postOf(id: string, { selftext = "", url }: PostFields): Json {
+function postOf(id: string, { selftext = "", url }: PostFields): Json {
   const fields = { selftext, num_comments: 1 };
 
   return postListing(id, url === undefined ? fields : { ...fields, url });
 }
 
-export function commentsOf(postId: string): Json {
+function commentsOf(postId: string): Json {
   return listing([
     {
       kind: "t1",
@@ -150,11 +144,3 @@ export function seedGithubCooldown(instance: Instance): void {
 
 export const hopResults = (warnings: ReadonlyArray<string>) =>
   hopLines(warnings).map((line) => z.object({ result: z.string() }).parse(JSON.parse(line)).result);
-
-export function retryAfterDeferral(instance: Instance, job: Readonly<ClaimedItemJob>) {
-  return refusalOutcome(instance.core.db, job, {
-    result: { ...refusedAi("provider-busy", 429), retryAt: Date.now() + DAY_MS, taskId: null },
-    current: sql`1`,
-    label: "digest",
-  });
-}

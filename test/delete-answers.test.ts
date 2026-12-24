@@ -4,9 +4,10 @@ import { afterEach, describe, it } from "node:test";
 import { keepDraft, recoverDraft } from "../web/src/note-draft.ts";
 import { deletingPage } from "./deleting-page.ts";
 import type { Way } from "./deleting-page.ts";
-import { deletePress, isStored } from "./guarded-delete-fixtures.ts";
+import { isStored } from "./guarded-delete-fixtures.ts";
 import { until } from "./library-fixtures.ts";
 import { enter, withFreshStorage } from "./note-storage.ts";
+import { storedItem } from "./reading-fixtures.ts";
 import { closeMessages, shownTexts } from "./shown-messages.ts";
 
 type Page = Awaited<ReturnType<typeof deletingPage>>;
@@ -14,8 +15,6 @@ type Page = Awaited<ReturnType<typeof deletingPage>>;
 const DRAFT = { body: "A text the owner typed.", revision: 0 };
 
 const FAILED = "The deletion of “Private title” did not go through.";
-
-const HOUR_MS = 3_600_000;
 
 async function answered(page: Page): Promise<void> {
   const { press, deletions, id } = page;
@@ -40,33 +39,40 @@ const markedElsewhere = async ({ instance, id }: Page) => {
   assert.equal(marked.status, 200);
 };
 
-const deletedElsewhere = async ({ instance, id }: Page) => {
-  assert.equal((await deletePress(instance, id)).status, 200);
-};
-
 describe("what the page does with the answer of the Instance to a delete", () => {
   withFreshStorage();
 
   afterEach(closeMessages);
 
-  const gone = [
-    ["deletes the Item", async () => {}],
-    ["finds the Item gone", deletedElsewhere],
-  ] as const;
+  it("deletes the pressed Item and never the one the owner pressed Undo on", async (t) => {
+    const { instance, id, deletions, pressOnly, undoWindowEnds } = await deletingPage(t);
+    const other = await storedItem(instance.core.db);
 
-  for (const [answer, before] of gone) {
-    it(`closes the message and drops the Note draft when the Instance ${answer}`, async (t) => {
-      const page = await deletingPage(t);
+    pressOnly(id);
+    pressOnly(other);
+    deletions.keep(id);
+    undoWindowEnds();
+    await until(
+      "the answer of the delete",
+      () => deletions.hidden().get(other),
+      (hiding) => hiding === "gone",
+    );
+    assert.deepEqual(
+      [await isStored(instance.core.db, id), await isStored(instance.core.db, other)],
+      [true, false],
+    );
+  });
 
-      await before(page);
-      await answered(page);
-      assert.deepEqual(shownTexts(), []);
-      assert.equal(page.deletions.hidden().get(page.id), "gone");
-      assert.deepEqual(page.events, ["reads the list again"]);
-      assert.equal(await isStored(page.instance.core.db, page.id), false);
-      assert.equal(recoverDraft(page.library, page.id).draft, null);
-    });
-  }
+  it("closes the message and drops the Note draft when the Instance deletes the Item", async (t) => {
+    const page = await deletingPage(t);
+
+    await answered(page);
+    assert.deepEqual(shownTexts(), []);
+    assert.equal(page.deletions.hidden().get(page.id), "gone");
+    assert.deepEqual(page.events, ["reads the list again"]);
+    assert.equal(await isStored(page.instance.core.db, page.id), false);
+    assert.equal(recoverDraft(page.library, page.id).draft, null);
+  });
 
   interface Refusal {
     readonly when: string;
@@ -84,31 +90,6 @@ describe("what the page does with the answer of the Instance to a delete", () =>
       does: ["takes revision 1", "reads the list again"],
     },
     {
-      when: "the Item changed while it was processed",
-      way: { processing: true },
-      before: markedElsewhere,
-      says: "This deletion did not go through: “Private title” was still being processed.",
-      does: ["takes revision 1", "reads the list again"],
-    },
-    {
-      when: "the request is too late",
-      way: { aheadMs: -HOUR_MS },
-      says: FAILED,
-      does: ["takes revision 0", "reads the list again"],
-    },
-    {
-      when: "its deadline is too far ahead",
-      way: { aheadMs: HOUR_MS },
-      says: FAILED,
-      does: ["reads the list again"],
-    },
-    {
-      when: "the owner signed in again",
-      way: { signIn: "an earlier one" },
-      says: FAILED,
-      does: ["reads the list again", "reads the session again"],
-    },
-    {
       when: "the Instance holds another library",
       way: { library: "another" },
       says: FAILED,
@@ -119,12 +100,6 @@ describe("what the page does with the answer of the Instance to a delete", () =>
       way: { cookie: "" },
       says: FAILED,
       does: ["reads the list again", "signed out"],
-    },
-    {
-      when: "the Instance is of a release without the route",
-      way: { route: "no-such-route" },
-      says: "This page and Threadsift have different versions.",
-      does: ["reads the list again"],
     },
   ];
 

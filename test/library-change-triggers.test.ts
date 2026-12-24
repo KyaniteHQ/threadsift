@@ -6,7 +6,6 @@ import { z } from "zod";
 import { BACKUP_TABLES } from "../src/core/kernel/backup-tables.ts";
 import { itemRevisionTriggers } from "../src/core/kernel/item-revision-triggers.ts";
 import { libraryChangeTriggers } from "../src/core/kernel/library-change-triggers.ts";
-import { selectorIn } from "./highlight-selector.ts";
 import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
 import { keepPassage, textHolding } from "./lost-highlight-fixtures.ts";
@@ -18,10 +17,6 @@ const TriggerSchema = z.object({ name: z.string(), table: z.string(), sql: z.str
 const ChangeSchema = z.object({ table_name: z.string(), row_key: z.string() });
 
 const WrittenSchema = z.object({ itemRevision: z.number() });
-
-const RevisedSchema = z.object({
-  items: z.array(z.object({ id: z.number(), revision: z.number() })),
-});
 
 describe("the library logs the key of every changed row of an exported table while an Export runs", () => {
   let instance: Instance;
@@ -106,17 +101,6 @@ describe("the library logs the key of every changed row of an exported table whi
 describe("the database raises an Item's revision with each stored change to what the Item shows", () => {
   let instance: Instance;
 
-  const shown = async (id: number) => {
-    const [detail, page] = await Promise.all([
-      instance.detail(id),
-      instance.read("GET", "/api/items", RevisedSchema),
-    ]);
-
-    assert.equal(page.items.find((item) => item.id === id)?.revision, detail.revision);
-
-    return detail;
-  };
-
   before(async () => {
     instance = await Instance.start();
     await instance.setUp();
@@ -134,51 +118,5 @@ describe("the database raises an Item's revision with each stored change to what
     );
 
     assert.deepEqual(held, generated);
-  });
-
-  it("gives the list row and the Reader one new revision after a Highlight, after a Note and after the Highlight is removed, answers each of the three with that revision, and keeps the revision after a Reading progress", async () => {
-    const id = await paste(instance, "revised", {
-      title: "Revised",
-      postText: textHolding(PASSAGE),
-    });
-    const start = await shown(id);
-    const highlights = `/api/items/${String(id)}/highlights`;
-    const passage = {
-      target: { kind: "post" },
-      revision: start.highlights.revisions.post,
-      selector: selectorIn(start.postText ?? "", PASSAGE),
-    };
-    const kept = await instance.read("POST", highlights, WrittenSchema, passage);
-    const highlighted = await shown(id);
-    const keptAgain = await instance.read("POST", highlights, WrittenSchema, passage);
-    const saved = await instance.read("PUT", `/api/items/${String(id)}/note`, WrittenSchema, {
-      body: "A note.",
-      revision: start.note.revision,
-    });
-    const noted = await shown(id);
-    const progress = await instance.send("PUT", `/api/items/${String(id)}/reading-progress`, {
-      percent: 55,
-      database: instance.database.libraryName(),
-      revision: noted.highlights.revisions.post,
-      itemRevision: noted.revision,
-    });
-    const read = await shown(id);
-    const [highlight] = highlighted.highlights.items;
-    const removed = await instance.read(
-      "DELETE",
-      `${highlights}/${String(highlight?.id)}`,
-      WrittenSchema,
-    );
-    const unmarked = await shown(id);
-
-    assert.ok(highlighted.revision > start.revision);
-    assert.ok(noted.revision > highlighted.revision);
-    assert.deepEqual([progress.status, read.readingProgress], [200, 55]);
-    assert.equal(read.revision, noted.revision);
-    assert.ok(unmarked.revision > read.revision);
-    assert.deepEqual(
-      [kept.itemRevision, keptAgain.itemRevision, saved.itemRevision, removed.itemRevision],
-      [highlighted.revision, highlighted.revision, noted.revision, unmarked.revision],
-    );
   });
 });

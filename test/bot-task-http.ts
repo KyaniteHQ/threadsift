@@ -7,7 +7,7 @@ export interface Credential {
   readonly token: string | null;
 }
 
-export function answerTo(
+function answerTo(
   instance: Instance,
   who: Readonly<Credential>,
   body: Json,
@@ -16,7 +16,7 @@ export function answerTo(
   return rawAnswerTo(instance, who, JSON.stringify(body), extra);
 }
 
-export function rawAnswerTo(
+function rawAnswerTo(
   instance: Instance,
   { id, token }: Readonly<Credential>,
   body: string,

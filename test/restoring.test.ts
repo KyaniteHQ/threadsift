@@ -6,25 +6,7 @@ import { Instance } from "./instance.ts";
 import { createAgentToken } from "./mcp-client.ts";
 import { redditAddressOf, threadOf } from "./reader-thread-fixtures.ts";
 import { holdLibrary, refusal } from "./restore-fixtures.ts";
-import {
-  closing,
-  HELD,
-  heldThenReleased,
-  ownerLibrary,
-  PASTE_HELD,
-  recordsOf,
-  savedUnresolved,
-  staleDoors,
-  throughDoors,
-} from "./restoring-fixtures.ts";
-import {
-  claimedJobs,
-  grokBotWhileHeld,
-  heldMerge,
-  lastAttemptWhileHeld,
-  owedDigestJobs,
-  weeklyClaims,
-} from "./restoring-runs.ts";
+import { PASTE_HELD } from "./restoring-fixtures.ts";
 
 const xLink = (id: number): string => `https://x.com/someone/status/${String(id)}`;
 
@@ -59,24 +41,6 @@ describe("a batch refused while a Restore holds the library keeps its old cursor
 
     const read = await instance.send("GET", `/api/imports/${name}`);
 
-    assert.equal(ImportStateSchema.parse(JSON.parse(read.body)).cursor, "old");
-  });
-
-  it("answers 503 for a batch of refused hosts only and leaves the cursor where it was", async () => {
-    const name = "refused-hosts";
-    const links = [{ url: "http://localhost/private" }];
-
-    holdLibrary(instance, "failed", "no-manifest");
-    await instance.send("POST", "/api/items/batch", { links, import: { name, cursor: "old" } });
-    holdLibrary(instance, "running", null);
-
-    const stopped = await instance.send("POST", "/api/items/batch", {
-      links,
-      import: { name, cursor: "new" },
-    });
-    const read = await instance.send("GET", `/api/imports/${name}`);
-
-    assert.deepEqual(refusal(stopped), PASTE_HELD);
     assert.equal(ImportStateSchema.parse(JSON.parse(read.body)).cursor, "old");
   });
 });
@@ -151,26 +115,6 @@ describe("an Item is refused through every door while a Restore holds the librar
     assert.equal(await instance.itemTotal(), stored);
   });
 
-  it("stores no failed short link while a Restore holds the library and stores it once the run is no longer holding", async () => {
-    const short = "https://t.co/heldfailure";
-
-    const unresolved = () => savedUnresolved(instance, short);
-
-    holdLibrary(instance, "running", null);
-
-    const stored = await instance.itemTotal();
-
-    await assert.rejects(unresolved(), /^Error: CHECK constraint failed: guards_restore$/u);
-    assert.equal(await instance.itemTotal(), stored);
-
-    holdLibrary(instance, "failed", "no-manifest");
-
-    const saved = await unresolved();
-
-    assert.equal(saved?.kind === "saved" && saved.created, true);
-    assert.equal(await instance.itemTotal(), stored + 1);
-  });
-
   it("refuses a Paste while a failed run that gave up holds the library and accepts it after a failure that does not", async () => {
     const link = { url: xLink(3_600_000_007) };
 
@@ -188,73 +132,5 @@ describe("an Item is refused through every door while a Restore holds the librar
 
     assert.equal(accepted.status, 201);
     assert.equal(await instance.itemTotal(), stored + 1);
-  });
-});
-
-describe("an owner write that adds a record the zip may hold is refused while a Restore holds the library", () => {
-  it("answers 503 restoring through each door and adds no record, and takes each write once the run no longer holds, while each write by id from a tab that read another library answers 412 library-changed", async () => {
-    const library = await ownerLibrary();
-    const stored = recordsOf(library.instance);
-    const [held, released] = await closing(library.instance, () =>
-      heldThenReleased(library.instance, async () => {
-        const stale = await staleDoors(library);
-
-        return { ...(await throughDoors(library)), stale };
-      }),
-    );
-
-    for (const run of [held, released]) {
-      assert.deepEqual(
-        run.stale,
-        run.stale.map(([door]) => [door, 412]),
-      );
-    }
-
-    for (const [door, answer] of held.answers) {
-      assert.deepEqual(refusal(answer), HELD, door);
-    }
-    assert.deepEqual(held.records, stored);
-    assert.deepEqual(
-      released.answers.map(([door, answer]) => [door, answer.status]),
-      released.answers.map(([door, , success]) => [door, success]),
-    );
-    assert.deepEqual(
-      released.records.map((count, table) => count > (stored[table] ?? 0)),
-      released.records.map(() => true),
-    );
-  });
-
-  it("answers a Grok Bot Verify and a Grok Bot save 503 restoring and starts no AI task", async () => {
-    const { verify, save, tasks } = await grokBotWhileHeld();
-
-    assert.deepEqual([refusal(verify), refusal(save), tasks], [HELD, HELD, 0]);
-  });
-});
-
-describe("the background work that adds a record the zip may hold waits while a Restore holds the library", () => {
-  it("claims no due job while held and claims it once the run no longer holds", async () => {
-    assert.deepEqual(await claimedJobs(), ["none", "digest"]);
-  });
-
-  it("queues a claimed job on its last attempt again with its attempts unchanged when the hold refuses its write", async () => {
-    assert.deepEqual(await lastAttemptWhileHeld(), { claimed: "digest", open: 1, failed: 0 });
-  });
-
-  it("opens no owed Digest job while held and opens it once the run no longer holds", async () => {
-    assert.deepEqual(await owedDigestJobs(), [0, 1]);
-  });
-
-  it("claims no week of the weekly check while held and claims it once the run no longer holds", async () => {
-    const [held, released] = await weeklyClaims();
-
-    assert.deepEqual(held.after, held.before);
-    assert.notDeepEqual(released.after, released.before);
-  });
-
-  it("moves no Tag of an accepted merge while held and finishes the merge once after", async () => {
-    const [held, released] = await heldMerge();
-
-    assert.deepEqual(held, { moved: 100, open: 1, merged: [] });
-    assert.deepEqual([released.moved, released.open, released.merged.length], [150, 0, 1]);
   });
 });

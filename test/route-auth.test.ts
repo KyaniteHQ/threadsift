@@ -57,12 +57,17 @@ describe("the callback route is credential-only and every other route stays clos
           headers: { "content-type": "application/json" },
         });
 
-        return [method, path, response.status, response.headers.get("www-authenticate")];
+        const dated = response.headers.has("threadsift-now");
+
+        return [method, path, response.status, response.headers.get("www-authenticate"), dated];
       }),
     );
 
     assert.deepEqual(
-      answers.filter(([, , status, challenge]) => status !== 401 || challenge !== "Bearer"),
+      answers.filter(
+        ([, , status, challenge, dated]) =>
+          status !== 401 || challenge !== "Bearer" || dated !== true,
+      ),
       [],
     );
     assert.deepEqual(Object.keys(document.paths["/api/ai-tasks/{id}/result"] ?? {}), ["post"]);

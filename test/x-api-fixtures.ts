@@ -8,7 +8,7 @@ export const AUTHOR_ID = "71";
 
 export const AUTHOR = "reader_one";
 
-export interface PostFields {
+interface PostFields {
   readonly id: string;
   readonly authorId?: string;
   readonly text?: string;

@@ -6,7 +6,7 @@ import { z } from "zod";
 import { CreatedTokenResponseSchema } from "../src/core/contract/access-wire.ts";
 import type { Instance, Json } from "./instance.ts";
 
-export const MCP_URL = "http://localhost/mcp";
+const MCP_URL = "http://localhost/mcp";
 
 export interface AgentToken {
   readonly id: number;
@@ -33,7 +33,7 @@ export async function createAgentToken(
   return { id: token.id, value };
 }
 
-export async function connectAgent(
+async function connectAgent(
   instance: Instance,
   token: AgentToken,
   negotiation: "legacy" | "modern" = "legacy",
@@ -66,7 +66,7 @@ export function bearer(token: AgentToken) {
 
 const TOOLS_LIST = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" });
 
-export function mcpHeaders(extra: Readonly<Record<string, string>> = {}) {
+function mcpHeaders(extra: Readonly<Record<string, string>> = {}) {
   return {
     "content-type": "application/json",
     accept: "application/json, text/event-stream",

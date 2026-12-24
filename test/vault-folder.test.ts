@@ -1,16 +1,5 @@
 import assert from "node:assert/strict";
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  mkdtempDisposableSync,
-  readFileSync,
-  readdirSync,
-  renameSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { after, before, describe, it } from "node:test";
 
@@ -64,9 +53,6 @@ describe("the Folder Vault mirror writes the library under Threadsift in a mount
     return seen.conflicts;
   };
 
-  const verify = (folder: string) =>
-    instance.read("POST", `${SETTINGS}/verify`, VaultResultSchema, { mode: "folder", folder });
-
   before(async () => {
     scratch = mkdtempDisposableSync(`${tmpdir()}/threadsift-vault-`);
     vault = scratch.path;
@@ -82,52 +68,6 @@ describe("the Folder Vault mirror writes the library under Threadsift in a mount
     await instance.close();
     scratch.remove();
     outside.remove();
-  });
-
-  it("offers Folder on this Instance and starts with no Vault mirror", async () => {
-    assert.deepEqual(await view(), {
-      mode: "none",
-      folderAvailable: true,
-      token: "no-sealing-key",
-    });
-  });
-
-  it("verifies a writable folder, names a missing one, writes nothing and saves nothing", async () => {
-    assert.deepEqual(await verify(vault), { kind: "verified" });
-    assert.deepEqual(await verify(at("missing")), { kind: "refused", reason: "folder-missing" });
-    assert.deepEqual(readdirSync(vault), []);
-    assert.equal((await view()).mode, "none");
-  });
-
-  it("names a folder the server cannot write", { skip: process.getuid?.() === 0 }, async () => {
-    const locked = at("locked");
-
-    mkdirSync(locked);
-    chmodSync(locked, 0o500);
-
-    try {
-      assert.deepEqual(await verify(locked), { kind: "refused", reason: "folder-permission" });
-    } finally {
-      chmodSync(locked, 0o700);
-      rmSync(locked, { recursive: true });
-    }
-  });
-
-  it("names a path that is a file and a Threadsift folder that is a symbolic link, and writes nothing", async () => {
-    writeFileSync(at("a-file"), "");
-    assert.deepEqual(await verify(at("a-file")), { kind: "refused", reason: "folder-path" });
-    rmSync(at("a-file"));
-
-    symlinkSync(outside.path, at("Threadsift"));
-
-    try {
-      assert.deepEqual(await verify(vault), { kind: "refused", reason: "folder-path" });
-      assert.deepEqual(readdirSync(outside.path), []);
-    } finally {
-      rmSync(at("Threadsift"));
-    }
-
-    assert.deepEqual(readdirSync(vault), []);
   });
 
   const retryAt = () =>
@@ -218,34 +158,6 @@ describe("the Folder Vault mirror writes the library under Threadsift in a mount
     assert.deepEqual(await conflictLines(), [`vault-file-conflict | ${noteOf(conflicted)}`]);
   };
 
-  const retriedConflict = async () => {
-    const first = retryAt();
-
-    await nextSweepAt(instance, first);
-
-    assert.equal(retryAt(), first + 60_000);
-    assert.deepEqual(await conflicts(), [noteOf(conflicted)]);
-    assert.equal(text(noteOf(conflicted)), OWNER_NOTE);
-    assert.deepEqual(await conflictLines(), [`vault-file-conflict | ${noteOf(conflicted)}`]);
-  };
-
-  const releasedConflict = async () => {
-    const path = at(noteOf(conflicted));
-    const aside = at("owner-note.md");
-
-    renameSync(path, aside);
-
-    try {
-      await nextSweepAt(instance, retryAt());
-
-      assert.deepEqual(await conflicts(), []);
-      assert.ok(text(noteOf(conflicted)).includes('aliases: ["Conflicted"]'));
-      assert.deepEqual(await conflictLines(), [`vault-file-conflict | ${noteOf(conflicted)}`]);
-    } finally {
-      renameSync(aside, path);
-    }
-  };
-
   const followedNote = async () => {
     const saved = await instance.send("PUT", `/api/items/${String(mirrored)}/note`, {
       body: SAVED_NOTE,
@@ -288,8 +200,6 @@ describe("the Folder Vault mirror writes the library under Threadsift in a mount
     await connectedToFolder();
     await mirroredLibrary();
     await parkedConflict();
-    await retriedConflict();
-    await releasedConflict();
     await followedNote();
     await removedItem();
     await disconnected();

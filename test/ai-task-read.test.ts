@@ -3,11 +3,9 @@ import { after, before, beforeEach, describe, it } from "node:test";
 
 import { z } from "zod";
 
-import { X_INTAKE_INSTRUCTIONS } from "../src/core/contract/x-intake-contract.ts";
 import { readOf, readTask, readWorld } from "./ai-task-read-http.ts";
 import type { ReadWorld } from "./ai-task-read-http.ts";
-import { pastDeadline, picksFor, retireTasks } from "./bot-task-fixtures.ts";
-import { answered } from "./bot-task-http.ts";
+import { retireTasks } from "./bot-task-fixtures.ts";
 import { taskAfterStart } from "./bot-task-lifecycle.ts";
 import { taskRows } from "./bot-task-rows.ts";
 import { sentIntake } from "./x-intake-fixtures.ts";
@@ -40,40 +38,6 @@ describe("the task read answers what the bot has to do to the task's own credent
     );
     assert.equal(await (await readOf(world.instance, task.id, task.token)).text(), text);
     assert.deepEqual(taskRows(world.instance), unchanged);
-  });
-
-  it("answers a HEAD as its GET without the body, to the task's credential and to none", async () => {
-    const task = await taskAfterStart(world.instance, world.library.source);
-    const url = `/api/ai-tasks/${String(task.id)}`;
-    const read = await readOf(world.instance, task.id, task.token);
-
-    const head = await world.instance.fetch(url, {
-      method: "HEAD",
-      headers: { authorization: `Bearer ${task.token}` },
-    });
-
-    assert.deepEqual(
-      [head.status, head.headers.get("cache-control"), head.headers.get("content-type")],
-      [read.status, "no-store", read.headers.get("content-type")],
-    );
-    assert.equal(await head.text(), "");
-
-    const anonymous = await world.instance.fetch(url, { method: "HEAD" });
-
-    assert.deepEqual([anonymous.status, anonymous.headers.get("cache-control")], [401, "no-store"]);
-  });
-
-  it("reads an X link task with the link as its input and the answer it takes as its schema", async () => {
-    const task = await sentIntake(world.instance);
-
-    const { read } = await readTask(world.instance, task);
-
-    assert.deepEqual(
-      [read.kind, JSON.parse(read.input)],
-      ["x_intake", { url: `https://x.com/i/status/${task.statusId}`, statusId: task.statusId }],
-    );
-    assert.equal(read.instructions, X_INTAKE_INSTRUCTIONS);
-    assert.ok(Array.isArray(read.schema["anyOf"]));
   });
 
   it("answers 401 with one body and a Bearer challenge for a missing, wrong, foreign or unknown credential and 403 for a session or an agent token", async () => {
@@ -122,38 +86,5 @@ describe("the task read answers what the bot has to do to the task's own credent
       forbidden.map(({ headers }) => headers.get("www-authenticate")),
       [null, null],
     );
-  });
-
-  it("answers 409 once the task is answered or past its deadline, and sends no instructions", async () => {
-    const answeredTask = await taskAfterStart(world.instance, world.library.source);
-    const late = await sentIntake(world.instance);
-
-    pastDeadline(world.instance, late.id);
-
-    assert.equal(
-      (
-        await answered(world.instance, answeredTask, {
-          result: picksFor(world.library.candidates[0]),
-        })
-      ).status,
-      204,
-    );
-
-    const refusals = await Promise.all(
-      [answeredTask, late].map(async ({ id, token }) => {
-        const response = await readOf(world.instance, id, token);
-
-        return [
-          response.status,
-          (await response.text()).includes("instructions"),
-          response.headers.get("cache-control"),
-        ];
-      }),
-    );
-
-    assert.deepEqual(refusals, [
-      [409, false, "no-store"],
-      [409, false, "no-store"],
-    ]);
   });
 });

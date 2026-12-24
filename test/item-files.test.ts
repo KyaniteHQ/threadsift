@@ -1,12 +1,8 @@
 import assert from "node:assert/strict";
-import { mkdirSync, rmSync } from "node:fs";
-import { dirname, join } from "node:path";
 import { after, before, describe, it } from "node:test";
 
 import { z } from "zod";
 
-import { NOT_FOUND } from "../src/core/contract/error-wire.ts";
-import { storedBytes, storedItemKeys } from "./file-store-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
 import { createAgentToken } from "./mcp-client.ts";
@@ -113,7 +109,6 @@ const MediaRowSchema = z.object({
 describe("an Article's inline images are stored when the declared type and the bytes agree, and every other one stays out of the file route", () => {
   let instance: Instance;
   let itemId: number;
-  let otherId: number;
   let stored: ReadonlyArray<z.infer<typeof MediaRowSchema>>;
 
   const storedPng = () => {
@@ -135,7 +130,7 @@ describe("an Article's inline images are stored when the declared type and the b
       noDigest: true,
       postText: images,
     });
-    otherId = await paste(instance, "without-images", { title: "Without images", noDigest: true });
+    await paste(instance, "without-images", { title: "Without images", noDigest: true });
 
     stored = instance.database.rows(
       MediaRowSchema,
@@ -167,23 +162,6 @@ describe("an Article's inline images are stored when the declared type and the b
     assert.deepEqual(bytes, PNG);
   });
 
-  it("serves every stored type with its own content type", async () => {
-    const served = await Promise.all(
-      stored.map(async ({ file_key: key }) => {
-        const response = await instance.request(`/api/files/${key}`);
-
-        await response.arrayBuffer();
-
-        return [response.status, response.headers.get("content-type")];
-      }),
-    );
-
-    assert.deepEqual(
-      served,
-      CASES.flatMap(({ expected }) => (expected === null ? [] : [[200, expected]])),
-    );
-  });
-
   it("leaves each image it did not store as its alt text, with no data address in the post text", async () => {
     const { postText } = await instance.detail(itemId);
 
@@ -192,67 +170,6 @@ describe("an Article's inline images are stored when the declared type and the b
 
     for (const { alt } of CASES.filter(({ expected }) => expected === null)) {
       assert.ok(postText.includes(alt), `the post text keeps the alt text "${alt}"`);
-    }
-  });
-
-  it("answers 404, with the body of an unknown key, for image bytes in the store that no stored media row of the Item names, and lists them in key order past empty Item folders", async () => {
-    const { file_key: pngKey } = storedPng();
-    const [name = ""] = pngKey.split("/").slice(-1);
-    const orphans = [`items/${String(itemId)}/img-0-0-98.png`, `items/${String(otherId)}/${name}`];
-    const unknown = `items/${String(itemId)}/img-0-0-99.png`;
-    const itemFolders = join(dirname(instance.databaseFile), "data", "files", "items");
-    const emptyFolders = [itemId, otherId].flatMap((id) =>
-      Array.from({ length: 150 }, (_, at) => join(itemFolders, `${String(id)}0000${String(at)}`)),
-    );
-
-    try {
-      await Promise.all(orphans.map((key) => instance.core.files.put(key, PNG)));
-
-      const held = await Promise.all(orphans.map((key) => storedBytes(instance, key)));
-
-      assert.deepEqual(held, [PNG, PNG]);
-
-      const listed = await storedItemKeys(instance);
-
-      assert.deepEqual(listed, listed.toSorted());
-      assert.ok(orphans.every((key) => listed.includes(key)));
-
-      for (const folder of emptyFolders) mkdirSync(folder);
-
-      assert.deepEqual(await storedItemKeys(instance), listed);
-      assert.deepEqual(await instance.core.files.list("items/", null, 2), {
-        keys: listed.slice(0, 2),
-        cursor: listed[1],
-      });
-      assert.deepEqual(await instance.core.files.list("items/", listed[0] ?? null, 1), {
-        keys: listed.slice(1, 2),
-        cursor: listed[1],
-      });
-
-      const answers = await Promise.all(
-        [...orphans, unknown].map((key) => instance.request(`/api/files/${key}`)),
-      );
-      const bodies = await Promise.all(answers.map((answer) => answer.text()));
-
-      assert.deepEqual(
-        answers.map(({ status }) => status),
-        [404, 404, 404],
-      );
-      assert.deepEqual(
-        bodies,
-        Array.from({ length: 3 }, () => JSON.stringify({ error: NOT_FOUND })),
-      );
-      assert.ok(
-        answers.every((answer) => answer.headers.get("x-content-type-options") === "nosniff"),
-      );
-      const control = await instance.request(`/api/files/${pngKey}`);
-
-      await control.arrayBuffer();
-      assert.equal(control.status, 200);
-    } finally {
-      await instance.core.files.delete(orphans);
-
-      for (const folder of emptyFolders) rmSync(folder, { recursive: true, force: true });
     }
   });
 

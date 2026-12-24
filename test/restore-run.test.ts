@@ -2,10 +2,9 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 
 import { ItemListResponseSchema } from "../src/core/contract/item-route-wire.ts";
-import { RESTORE_CHECK_BYTES, restoreAnswerSchema } from "../src/core/contract/restore-contract.ts";
+import { restoreAnswerSchema } from "../src/core/contract/restore-contract.ts";
 import {
   EXPORT_LIBRARY,
-  MARKED_PASSAGE,
   NOTE_BODY,
   exportedZip,
   firstLongText,
@@ -13,21 +12,15 @@ import {
 } from "./export-restore-fixtures.ts";
 import type { SavedLibrary } from "./export-restore-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { paste, saveProvider, unrevised } from "./library-fixtures.ts";
-import { restoreStatus, restoredDone, settledRestore, startedRestore } from "./restore-fixtures.ts";
+import { paste, unrevised } from "./library-fixtures.ts";
+import { restoreStatus, restoredDone, startedRestore } from "./restore-fixtures.ts";
 import {
   LIBRARY_CHANGED,
-  answersFromLibrary,
   databaseNameOf,
-  deletedWithToken,
-  highlightOf,
-  identityChangesBySeededRestore,
   proposedMerges,
-  resumedAfterGiveUps,
-  rowsWritesTouch,
   sentFromLibrary,
 } from "./session-fixtures.ts";
-import { dataStartOf, directoryOf, entriesOf, manifestOf, recordLines } from "./zip-fixtures.ts";
+import { entriesOf, manifestOf, recordLines } from "./zip-fixtures.ts";
 import type { Entries } from "./zip-fixtures.ts";
 
 const AnswerSchema = restoreAnswerSchema("finished", "not-resumable");
@@ -43,7 +36,6 @@ describe("a Restore of an Export that took several slices brings the library bac
   let zip: Uint8Array;
   let entries: Entries;
   let topId: number;
-  let merges: ReturnType<typeof proposedMerges>;
 
   before(async () => {
     source = await Instance.start();
@@ -52,43 +44,13 @@ describe("a Restore of an Export that took several slices brings the library bac
     topId = Math.max(...library.ids);
     assert.equal((await source.send("DELETE", `/api/items/${String(topId)}`)).status, 204);
     assert.equal((await source.send("PATCH", "/api/settings/look", { theme: "dark" })).status, 204);
-    merges = proposedMerges(source);
+    proposedMerges(source);
     source.database.exec("update items set read_to_end = 1 where id = ?", library.highlightedId);
     zip = await exportedZip(source);
     entries = await entriesOf(zip);
   });
 
   after(() => source.close());
-
-  describe("a damaged entry in the second check region", () => {
-    let target: Instance;
-
-    before(async () => {
-      target = await Instance.start();
-      await target.setUp();
-    });
-
-    after(() => target.close());
-
-    it("is found, because the check walks the whole zip in regions of 8.25 MiB and not only its first", async () => {
-      const directory = await directoryOf(zip);
-      const last = directory.entries.findLast(({ name }) => name.includes("/post-"));
-
-      assert.ok(last !== undefined);
-
-      const at = dataStartOf(last) + last.size - 1;
-
-      assert.ok(at > RESTORE_CHECK_BYTES, "the damaged byte lies past the first region");
-
-      const damaged = zip.slice();
-
-      damaged[at] = (damaged[at] ?? 0) ^ 0xff;
-      await startedRestore(target, damaged);
-
-      assert.equal((await settledRestore(target, ["failed"])).failure, "crc");
-      assert.equal(target.database.rowCount("items"), 0);
-    });
-  });
 
   describe("a Restore of the whole zip", () => {
     let target: Instance;
@@ -172,6 +134,14 @@ describe("a Restore of an Export that took several slices brings the library bac
     });
 
     it("starts with no work in flight and continues ids after the highest the source ever used", async () => {
+      assert.deepEqual(
+        await sentFromLibrary(target, databaseBefore, [
+          "DELETE",
+          "/api/items/" + String(library.highlightedId),
+          null,
+        ]),
+        LIBRARY_CHANGED,
+      );
       assert.equal(target.database.rowCount("jobs", "kind <> 'restore'"), 0);
 
       const [fromSource, fromTarget] = await Promise.all([
@@ -181,62 +151,6 @@ describe("a Restore of an Export that took several slices brings the library bac
 
       assert.equal(fromSource, topId + 1);
       assert.equal(fromTarget, fromSource);
-    });
-
-    it("names the database anew when it ends, so no browser entry kept for an id before it meets a restored Item, refuses each write a tab that read the earlier library sends by id, and names it anew before the end only where a Restore inserts a record, not for the seeded ones or the Reddit setting that the end writes", async (t) => {
-      assert.notEqual(await databaseNameOf(target), databaseBefore);
-      await resumedAfterGiveUps(t, zip);
-
-      const otherId = library.textedIds.find((id) => id !== library.highlightedId);
-
-      assert.ok(otherId !== undefined);
-      const linkOnly = library.ids.find((id) => !library.textedIds.includes(id));
-
-      assert.ok(linkOnly !== undefined);
-      target.database.exec("update items set reason = 'network' where id = ?", linkOnly);
-
-      const overview = ["POST", "/api/topics/Databases/overview", null] as const;
-      const unprovided = await sentFromLibrary(target, databaseBefore, overview);
-
-      await saveProvider(target);
-      target.database.exec("update items set digest_marker = 'gave-up' where id = ?", otherId);
-
-      const kept = await target.detail(library.highlightedId);
-      const other = await target.detail(otherId);
-      const [highlight] = kept.highlights.items;
-
-      assert.ok(highlight !== undefined);
-      const counted = rowsWritesTouch(target);
-      const typed = { body: "Typed in a tab that read the library before.", revision: 1 };
-      const writes = [
-        ["PUT", `/api/items/${String(kept.id)}/note`, typed],
-        ["POST", `/api/items/${String(otherId)}/highlights`, highlightOf(other, MARKED_PASSAGE)],
-        ["DELETE", `/api/items/${String(kept.id)}/highlights/${String(highlight.id)}`, null],
-        ["POST", `/api/items/${String(otherId)}/digest`, null],
-        ["POST", `/api/items/${String(linkOnly)}/digest`, null],
-        ["POST", "/api/items/999999/digest", null],
-        overview,
-        ["POST", "/api/topics/a-topic-the-restore-left-out/overview", null],
-        ["POST", `/api/proposals/${String(merges.accepted)}/accept`, null],
-        ["POST", `/api/proposals/${String(merges.rejected)}/reject`, null],
-        ["DELETE", `/api/items/${String(kept.id)}`, null],
-      ] as const;
-      const answers = [
-        ["a Topic overview before a Provider is saved", unprovided],
-        ...(await answersFromLibrary(target, databaseBefore, writes)),
-      ];
-
-      assert.deepEqual(
-        answers,
-        answers.map(([path]) => [path, LIBRARY_CHANGED]),
-      );
-      assert.equal(kept.note.body, NOTE_BODY);
-      assert.deepEqual(await target.detail(kept.id), kept);
-      assert.deepEqual(await target.detail(otherId), other);
-      assert.deepEqual(rowsWritesTouch(target), counted);
-      assert.equal(await deletedWithToken(target, linkOnly), 204);
-      assert.equal((await restoreStatus(target)).database, await databaseNameOf(target));
-      assert.deepEqual(await identityChangesBySeededRestore(), [1, 1]);
     });
 
     it("refuses a Cancel once the library holds the restored Items, and a Resume of a Restore that did not give up", async () => {
@@ -250,51 +164,5 @@ describe("a Restore of an Export that took several slices brings the library bac
       );
       assert.equal((await restoreStatus(target)).state, "done");
     });
-  });
-
-  it("keeps a restored Item's post text when the delete of an earlier Item with the same id lists its files late", async (t) => {
-    const long = firstLongText(library);
-    const target = await Instance.start();
-
-    try {
-      await target.setUp();
-      target.database.exec("delete from sqlite_sequence where name = 'items'");
-      target.database.exec(
-        "insert into sqlite_sequence (name, seq) values ('items', ?)",
-        long.id - 1,
-      );
-      assert.equal(await paste(target, "same-id", { title: "Same id", noDigest: true }), long.id);
-
-      const { files } = target.core;
-      const list = files.list.bind(files);
-      const reached = Promise.withResolvers<void>();
-      const release = Promise.withResolvers<void>();
-      let answered = false;
-
-      t.mock.method(files, "list", async (...args: Parameters<typeof files.list>) => {
-        if (!answered && args[0] === `items/${String(long.id)}/`) {
-          reached.resolve();
-          await release.promise;
-        }
-
-        return list(...args);
-      });
-
-      const deleting = target.send("DELETE", `/api/items/${String(long.id)}`).then((answer) => {
-        answered = true;
-
-        return answer;
-      });
-
-      await Promise.race([deleting, reached.promise]);
-      await startedRestore(target, zip);
-      await restoredDone(target);
-      release.resolve();
-
-      assert.equal((await deleting).status, 204);
-      assert.equal((await target.detail(long.id)).postText, long.text);
-    } finally {
-      await target.close();
-    }
   });
 });

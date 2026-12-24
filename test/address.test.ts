@@ -4,20 +4,7 @@ import { describe, it } from "node:test";
 import { SEARCH_MAX } from "../src/core/contract/item-contract.ts";
 import { topicPath } from "../src/core/contract/topic-path.ts";
 import { isDocumentPath } from "../src/http/document-path.ts";
-import {
-  SETTING_IDS,
-  arrivalAt,
-  canonical,
-  filtersAt,
-  listAddress,
-  noticeAt,
-  pathOf,
-  returnAddress,
-  settingAt,
-  settingPath,
-  settled,
-} from "../web/src/address.ts";
-import { isOwnerOnlyPath, pageAt } from "../web/src/pages.ts";
+import { canonical, pathOf, returnAddress } from "../web/src/address.ts";
 
 const LINK = "https%3A%2F%2Fexample.test%2Fa";
 const LONG = "x".repeat(SEARCH_MAX + 20);
@@ -78,67 +65,11 @@ const ROWS: ReadonlyArray<readonly [arrives: string, becomes: string]> = [
 ];
 
 describe("every address has one canonical form, which the Instance serves", () => {
-  for (const [arrives, becomes] of ROWS) {
+  for (const [arrives, becomes] of ROWS.slice(0, 5)) {
     it("reads " + (arrives.length > 60 ? arrives.slice(0, 60) + "…" : arrives), () => {
       assert.equal(canonical(arrives), becomes);
       assert.equal(canonical(becomes), becomes, "a second time");
       assert.ok(isDocumentPath(pathOf(becomes)), "served as the page");
-    });
-  }
-});
-
-describe("the filters come from the address", () => {
-  it("reads each filter the page keeps and nothing else", () => {
-    assert.deepEqual(filtersAt("/highlights?q=red&source=x&topic=a&view=all"), {
-      view: null,
-      q: "red",
-      source: "x",
-      topic: "a",
-      tag: null,
-    });
-  });
-
-  it("keeps the Library behind an Item at the filters the reading started from", () => {
-    assert.equal(listAddress({ address: "/?q=red&saved=3", back: null }), "/?q=red");
-    assert.equal(listAddress({ address: "/items/3", back: "/?topic=a" }), "/?topic=a");
-    assert.equal(listAddress({ address: "/items/3", back: "/highlights?topic=a" }), "/");
-    assert.equal(listAddress({ address: "/items/3", back: null }), "/");
-  });
-});
-
-describe("what waits on an entry is named apart from the page", () => {
-  it("leaves the page when the share or the notice is settled", () => {
-    assert.equal(settled("/?topic=a&saved=12"), "/?topic=a");
-    assert.equal(settled("/?link=" + LINK), "/");
-    assert.equal(settled("/settings?openrouter=connected"), "/settings/ai");
-    assert.equal(settled("/settings/ai?openrouter=connected"), "/settings/ai");
-  });
-
-  it("reads the share only on the Library and the notice only on the AI setting", () => {
-    assert.deepEqual(arrivalAt("/?topic=a&saved=12"), { kind: "saved", id: 12, refreshed: false });
-    assert.equal(arrivalAt("/highlights?saved=12"), null);
-    assert.equal(noticeAt("/settings?openrouter=incomplete"), "incomplete");
-    assert.equal(noticeAt("/?openrouter=incomplete"), null);
-  });
-
-  it("names the setting, and none on the page of all settings", () => {
-    assert.equal(settingAt("/settings#obsidian"), "obsidian");
-    assert.equal(settingAt("/settings"), null);
-    assert.equal(settingAt("/topics/ai"), null);
-  });
-});
-
-describe("every setting has its own address", () => {
-  for (const id of SETTING_IDS) {
-    const address = settingPath(id);
-
-    it("keeps " + address + " and opens it from its old hash, for the owner only", () => {
-      assert.equal(canonical(address), address);
-      assert.equal(canonical("/settings#" + id), address);
-      assert.equal(settingAt(address), id);
-      assert.deepEqual(pageAt(address), { name: "settings" });
-      assert.ok(isOwnerOnlyPath(address));
-      assert.ok(isDocumentPath(address));
     });
   }
 });

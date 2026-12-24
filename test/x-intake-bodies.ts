@@ -31,14 +31,3 @@ export function largeThreadOf(statusId: string) {
 
   return thread(entries.toReversed(), { id: statusId });
 }
-
-export const oversizedAnswerOf = (statusId: string) => ({
-  content: JSON.stringify(
-    thread(
-      Array.from({ length: 20 }, (_, index) =>
-        reply(BigInt(statusId) + BigInt(index + 1), statusId, { text: LONG_TEXT.repeat(3) }),
-      ),
-      { id: statusId },
-    ),
-  ),
-});

@@ -2,18 +2,16 @@ import assert from "node:assert/strict";
 
 import { eq } from "drizzle-orm";
 
-import { exportFilesPrefix } from "../src/core/contract/file-keys.ts";
 import { listedKeys } from "../src/core/kernel/file-pages.ts";
 import { items } from "../src/core/kernel/schema.ts";
 import { fetchedPartWrites } from "../src/features/item/core/search.ts";
 import { placePostText } from "../src/features/thread/core/post-text-files.ts";
 import type { Instance } from "./instance.ts";
-import { readLocation } from "./restore-file-location.ts";
 import type { Entries } from "./zip-fixtures.ts";
 
 export const postTextKey = (id: number): string => `items/${String(id)}/post-1-1.md`;
 
-export async function storedBytes(instance: Instance, key: string): Promise<Uint8Array | null> {
+async function storedBytes(instance: Instance, key: string): Promise<Uint8Array | null> {
   const body = await instance.core.files.get(key);
 
   return body === null ? null : new Uint8Array(await new Response(body).arrayBuffer());
@@ -25,12 +23,6 @@ export async function bytesOfKey(instance: Instance, key: string): Promise<Uint8
   assert.ok(bytes !== null, `${key} is stored`);
 
   return bytes;
-}
-
-export async function restoredBytes(instance: Instance, key: string) {
-  const location = await readLocation(instance.core.db, key);
-  assert.ok(location !== null && location.startsWith("objects/"));
-  return bytesOfKey(instance, location);
 }
 
 export function itemTextAt(instance: Instance, id: number, key: string): void {
@@ -59,20 +51,12 @@ export async function movedToFile(instance: Instance, id: number, text: string):
 export const storedItemKeys = (instance: Instance): Promise<ReadonlyArray<string>> =>
   listedKeys(instance.core.files, "items/");
 
-export const exportKeys = (instance: Instance, id: number): Promise<ReadonlyArray<string>> =>
-  listedKeys(instance.core.files, exportFilesPrefix(id));
-
-export const strayExportObject = (instance: Instance, id: number): Promise<void> =>
-  instance.core.files.put(`${exportFilesPrefix(id)}part-9-9`, new Uint8Array(1));
-
-export const MIB = 1024 * 1024;
-
 interface StagedImage {
   readonly key: string;
   readonly bytes: Uint8Array;
 }
 
-export interface StagedImages {
+interface StagedImages {
   readonly itemId: number;
   readonly images: ReadonlyArray<StagedImage>;
 }

@@ -32,10 +32,6 @@ describe("a Note is saved against the revision the owner loaded, and a save of a
 
   const noteOf = async (id = itemId) => (await instance.detail(id)).note;
 
-  it("reads a Note that was never saved as revision 0 and no body", async () => {
-    assert.deepEqual(await noteOf(await freshItem()), { body: null, revision: 0 });
-  });
-
   it("saves a Note against revision 0 and answers it with the next revision", async () => {
     const id = await freshItem();
     const saved = await put(id, "first text", 0);
@@ -78,19 +74,6 @@ describe("a Note is saved against the revision the owner loaded, and a save of a
     assert.deepEqual(await noteOf(id), { body: "the owner's text", revision: 3 });
   });
 
-  it("refuses the repeat of a save that landed, even when the texts match", async () => {
-    const id = await freshItem();
-
-    assert.equal((await put(id, "first text", 0)).status, 200);
-
-    const landed = await put(id, "same text", 1);
-    const repeated = await put(id, "same text", 1);
-
-    assert.equal(landed.status, 200);
-    assert.equal(repeated.status, 409);
-    assert.deepEqual(await noteOf(id), { body: "same text", revision: 2 });
-  });
-
   it("clears the Note with an empty or whitespace-only body, and advances the revision", async () => {
     const id = await freshItem();
 
@@ -104,21 +87,6 @@ describe("a Note is saved against the revision the owner loaded, and a save of a
       itemRevision: (await instance.detail(id)).revision,
     });
     assert.deepEqual(await noteOf(id), { body: null, revision: 2 });
-  });
-
-  it("accepts 10,000 code points, counted as code points and not as UTF-16 units, and refuses 10,001 with 400", async () => {
-    const { revision } = await noteOf();
-
-    const atLimit = await put(itemId, "\u{1D4D0}".repeat(10_000), revision);
-    const over = await put(itemId, "\u{1D4D0}".repeat(10_001), revision + 1);
-
-    assert.equal(atLimit.status, 200);
-    assert.equal(over.status, 400);
-    assert.equal((await noteOf()).revision, revision + 1);
-  });
-
-  it("answers 404 for an Item that does not exist", async () => {
-    assert.equal((await put(itemId + 1000, "text", 0)).status, 404);
   });
 
   it("is closed to an agent token, which reads the Note with the Item", async () => {

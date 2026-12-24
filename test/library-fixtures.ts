@@ -1,16 +1,9 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempDisposableSync, readFileSync, readdirSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { inspect } from "node:util";
 
-import { z } from "zod";
-
 import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import type { Instance, Json } from "./instance.ts";
-import { silent } from "./loopback-server.ts";
-import { nextSweep } from "./weekly-claim-fixtures.ts";
 
 export const SETTLE_DEADLINE_MS = 20_000;
 
@@ -78,57 +71,16 @@ interface Fixture {
   readonly url?: string;
 }
 
-const ListedSchema = z.object({
-  items: z.array(
-    z.object({
-      id: z.number(),
-      summary: z.unknown(),
-      tags: z.unknown(),
-      commentCount: z.unknown(),
-    }),
-  ),
-});
-
-export function itemsListed(instance: Instance, query: string) {
-  return instance.read("GET", `/api/items${query}`, ListedSchema);
-}
-
 export function unrevised<Shown extends { readonly revision: number }>(
   items: ReadonlyArray<Shown>,
 ) {
   return items.map(({ revision: _revision, ...shown }) => shown);
 }
 
-export function openDigestJobs(instance: Instance, itemId: number): number {
-  return instance.database.rowCount(
-    "jobs",
-    "item_id = ? and kind = 'digest' and state <> 'done'",
-    itemId,
-  );
-}
-
 export async function saveProvider(instance: Instance): Promise<void> {
   const saved = await instance.send("PUT", "/api/settings/ai", {
     provider: "openai-compatible",
     baseUrl: REFUSED_ADDRESS,
-    model: "offline",
-    key: "not-used",
-  });
-
-  assert.equal(saved.status, 200);
-}
-
-export async function saveHeldProvider({
-  instance,
-  held,
-}: Readonly<{ instance: Instance; held: AsyncDisposableStack }>): Promise<void> {
-  const provider = await silent();
-
-  held.defer(() => provider.stop());
-
-  const saved = await instance.send("PUT", "/api/settings/ai", {
-    provider: "openai-compatible",
-    baseUrl: `${provider.url}/v1`,
     model: "offline",
     key: "not-used",
   });
@@ -248,51 +200,4 @@ export async function paste(instance: Instance, slug: string, fixture: Fixture):
   }
 
   return item.id;
-}
-
-export async function folderMirror(instance: Instance) {
-  using cleanup = new DisposableStack();
-  const folder = cleanup.use(mkdtempDisposableSync(join(tmpdir(), "threadsift-vault-")));
-  const saved = await instance.send("PUT", "/api/settings/obsidian", {
-    mode: "folder",
-    folder: folder.path,
-  });
-
-  assert.equal(saved.status, 200, saved.body);
-
-  const topics = join(folder.path, "Threadsift", "topics");
-  const topicPages = async () => {
-    await nextSweep(instance);
-
-    return existsSync(topics)
-      ? readdirSync(topics)
-          .map((name) => readFileSync(join(topics, name), "utf8"))
-          .join("\n")
-      : "";
-  };
-  const held = cleanup.move();
-
-  return {
-    async storedBytes(key: string) {
-      const path = join(folder.path, "Threadsift", key);
-      await until(
-        "the restored picture reaches the Vault",
-        async () => {
-          await nextSweep(instance);
-          return existsSync(path);
-        },
-        Boolean,
-      );
-      return new Uint8Array(readFileSync(path));
-    },
-    topicPagesListing: (title: string, listed: boolean) =>
-      until(
-        `the Topic pages ${listed ? "list" : "leave out"} ${title}`,
-        topicPages,
-        (pages) => pages !== "" && pages.includes(title) === listed,
-      ),
-    [Symbol.dispose]: () => {
-      held.dispose();
-    },
-  };
 }

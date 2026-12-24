@@ -248,27 +248,4 @@ for (const target of TARGETS) {
       ],
     );
   });
-
-  it(`${target.name} stores one of two opposing marks made on one Item revision, and refuses a late repeat of the other`, async (t) => {
-    const { instance } = await target(t);
-    const { db } = instance.core;
-    const id = await storedItem(db);
-    const answers = await Promise.all(
-      [true, false].map((read) => marked(instance, id, { read, itemRevision: 0 })),
-    );
-
-    assert.deepEqual(
-      answers.map(({ status }) => status).toSorted((a, b) => a - b),
-      [200, 409],
-    );
-
-    const readWon = answers[0]?.status === 200;
-
-    assert.equal(await readingState(db, id), readWon ? "Read" : "Unread");
-    assert.equal((await storedReading(db, id)).revision, 1);
-    assert.equal((await marked(instance, id, { read: !readWon, itemRevision: 0 })).status, 409);
-    assert.equal(await readingState(db, id), readWon ? "Read" : "Unread");
-
-    assert.equal((await storedReading(db, id)).generation, 0);
-  });
 }

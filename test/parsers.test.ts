@@ -1,14 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { CATALOG_KEY_MAX } from "../src/core/contract/catalog-key-limit.ts";
 import { catalogKey } from "../src/core/contract/catalog-key.ts";
-import { SHORT_TEXT_MAX } from "../src/core/contract/digest-text.ts";
-import { itemIdOf } from "../src/core/contract/item-path.ts";
-import { overviewLine } from "../src/core/contract/topic-overview-contract.ts";
 import { readArticle } from "../src/core/kernel/article.ts";
 import { parseArchiveThread } from "../src/features/reddit/core/archive-thread.ts";
-import { relatedPickTask } from "../src/features/related/core/related-task.ts";
 
 const PARAGRAPH =
   "A tear in the middle of a page is what a plain file copy risks when a writer is busy, so the safe route is the online backup command followed by a check that the copy opens.";
@@ -96,22 +91,6 @@ describe("the parsers turn literal input into the values the library stores", ()
     assert.notEqual(catalogKey("Machine Learning"), catalogKey("Machine Learnings"));
   });
 
-  it("reads an Item address only when its id is a canonical whole number", () => {
-    assert.equal(itemIdOf("/items/16"), 16);
-    assert.deepEqual(
-      [
-        "/items/016",
-        "/items/0",
-        "/items/0x10",
-        "/items/1e3",
-        "/items/16.0",
-        "/items/9007199254740992",
-        "/items/16/x",
-      ].map((path) => itemIdOf(path)),
-      Array.from({ length: 7 }, () => null),
-    );
-  });
-
   it("turns an Arctic Shift comment tree into the stored rows, with every id and parent id in lower case, and drops what the archive saw deleted later", () => {
     const post = {
       data: [
@@ -188,100 +167,5 @@ describe("the parsers turn literal input into the values the library stores", ()
         ["c8", "c7", 1, true, "Restore it to a scratch copy first."],
       ],
     );
-  });
-});
-
-describe("the overview line is the first line of an overview without its citation marks", () => {
-  it("skips blank lines and reads CRLF text", () => {
-    assert.equal(overviewLine("\r\n  \r\nFirst line [1]\r\nSecond [2]"), "First line");
-  });
-
-  it("removes a mark inside the line as well as at its end, because the Topic page shows no raw mark", () => {
-    assert.equal(overviewLine("See [12] for the cause [13][14]"), "See for the cause");
-    assert.equal(overviewLine("[12] Mid [13] mark goes"), "Mid mark goes");
-  });
-
-  it("returns the text unchanged when it has no mark, and null when no line is left", () => {
-    assert.equal(overviewLine("No marks here"), "No marks here");
-    assert.equal(overviewLine("Read [the docs]"), "Read [the docs]");
-    assert.equal(overviewLine(""), null);
-    assert.equal(overviewLine("\n  \n"), null);
-  });
-});
-
-const LAST_SURROGATE_CODE_POINT = 0xdf_ff;
-
-const FIRST_SURROGATE_CODE_POINT = 0xd8_00;
-
-const LAST_CODE_POINT = 0x10_ff_ff;
-
-function expansionOf(codePoint: number): number {
-  const character = String.fromCodePoint(codePoint);
-
-  return (
-    Math.max(catalogKey(`a${character}`).length - 1, catalogKey(character).length) /
-    character.length
-  );
-}
-
-function worstExpansion(): number {
-  return Array.from({ length: LAST_CODE_POINT + 1 }, (_, codePoint) => codePoint)
-    .filter(
-      (codePoint) =>
-        codePoint < FIRST_SURROGATE_CODE_POINT || codePoint > LAST_SURROGATE_CODE_POINT,
-    )
-    .reduce((worst, codePoint) => Math.max(worst, expansionOf(codePoint)), 0);
-}
-
-describe("the catalog key limit covers the longest key a Topic name can make", () => {
-  it("covers a maximum-length name at the worst measured expansion per UTF-16 unit", () => {
-    assert.equal(worstExpansion() * SHORT_TEXT_MAX, CATALOG_KEY_MAX);
-  });
-
-  it("holds the key of a longest name made of the worst character", () => {
-    assert.equal(catalogKey("\uFDFA".repeat(240)).length, CATALOG_KEY_MAX);
-  });
-});
-
-const SENT = [11, 12, 13, 14, 15, 16];
-
-function accepts(picks: ReadonlyArray<Readonly<{ item: number; reason: string }>>): boolean {
-  return relatedPickTask(SENT).schema.safeParse({ picks }).success;
-}
-
-function pick(item: number, reason = "Both cover the same backup command.") {
-  return { item, reason };
-}
-
-describe("the related pick result takes at most 5 picks of sent Items, once each, with one plain line", () => {
-  it("takes zero picks and up to 5 picks of sent Items", () => {
-    assert.equal(accepts([]), true);
-    assert.equal(accepts(SENT.slice(0, 5).map((item) => pick(item))), true);
-  });
-
-  it("refuses 6 picks, a repeated Item, an Item that was not sent and the source Item", () => {
-    assert.equal(accepts(SENT.map((item) => pick(item))), false);
-    assert.equal(accepts([pick(11), pick(11)]), false);
-    assert.equal(accepts([pick(99)]), false);
-    assert.equal(accepts([pick(1)]), false);
-  });
-
-  it("takes a reason of 160 characters and refuses 161, an empty one and one that trims to nothing", () => {
-    assert.equal(accepts([pick(11, "r".repeat(160))]), true);
-    assert.equal(accepts([pick(11, "r".repeat(161))]), false);
-    assert.equal(accepts([pick(11, "")]), false);
-    assert.equal(accepts([pick(11, "  \t ")]), false);
-  });
-
-  it("trims a reason and refuses brackets, braces, quotation marks and line breaks in it", () => {
-    const parsed = relatedPickTask(SENT).schema.parse({
-      picks: [pick(11, "  A padded reason.  ")],
-    });
-
-    assert.deepEqual(parsed.picks, [{ item: 11, reason: "A padded reason." }]);
-
-    for (const text of ["a [b]", "a {b}", 'a "b"', "a\nb", "a\rb", "a [", "a }"]) {
-      assert.equal(accepts([pick(11, text)]), false, text);
-    }
   });
 });

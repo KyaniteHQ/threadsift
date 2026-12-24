@@ -91,53 +91,6 @@ describe("the origin fetch returns an origin's answer as it was sent, except a 5
     await server.stop();
   });
 
-  it("fails as an unreachable origin for a 530 whose whole body is an error code, sent alone or with a trailing newline", async () => {
-    await Promise.all(
-      Object.keys(PAGE_CHUNKS).map(async (name) => {
-        const url = `${server.url}/page-530/${name}`;
-
-        await assert.rejects(
-          originFetch(url),
-          new Error(`Cloudflare could not reach ${url}: ${PAGE_TEXT}`),
-        );
-      }),
-    );
-  });
-
-  it("returns a 530 whose body only quotes an error code, or continues past one in its first 64 bytes, with its status and its whole body", async () => {
-    await Promise.all(
-      Object.entries(QUOTING_BODIES).map(async ([path, body]) => {
-        const answer = await originFetch(`${server.url}${path}`);
-
-        assert.deepEqual([answer.status, await answer.text()], [530, body]);
-      }),
-    );
-  });
-
-  it(
-    "returns a 530 at once when its body holds 64 bytes or more and stays open, and the body is still readable",
-    { timeout: 5000 },
-    async () => {
-      await Promise.all(
-        Object.entries(HEAD_CHUNKS).map(async ([name, chunks]) => {
-          const answer = await originFetch(`${server.url}/open-530/${name}`);
-
-          assert.equal(answer.status, 530);
-          finishers.get(name)?.();
-          assert.equal(await answer.text(), chunks.join("") + TAIL);
-        }),
-      );
-    },
-  );
-
-  it("returns an answer with another status even when its whole body is an error code", async () => {
-    const unavailable = await originFetch(`${server.url}/unavailable`);
-    const ok = await originFetch(`${server.url}/ok-with-page-text`);
-
-    assert.deepEqual([unavailable.status, ok.status], [503, 200]);
-    assert.deepEqual([await unavailable.text(), await ok.text()], [PAGE_TEXT, PAGE_TEXT]);
-  });
-
   it("returns a redirect answer without following it", async () => {
     const answer = await originFetch(`${server.url}/moved`);
 

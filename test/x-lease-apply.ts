@@ -1,20 +1,15 @@
-import { z } from "zod";
-
 import { appliedResults } from "../src/features/x/core/x-check-apply.ts";
 import type { Applied } from "../src/features/x/core/x-check-apply.ts";
 import { underCheckLease } from "../src/features/x/core/x-check-lease.ts";
-import type { CheckLease } from "../src/features/x/core/x-check-lease.ts";
 import type { Fence } from "../src/features/x/core/x-check-state.ts";
 import type { Instance } from "./instance.ts";
 
-export const LEASE_CALLS = 2;
-
-export interface Counts {
+interface Counts {
   readonly removed: number;
   readonly refreshed: number;
 }
 
-export interface CountedRun {
+interface CountedRun {
   readonly fence: Fence;
   counts(): Counts;
   end(): void;
@@ -44,35 +39,6 @@ export function startedRun(instance: Instance): CountedRun {
   );
 
   return runOf(instance, run);
-}
-
-export function manualRun(instance: Instance): CountedRun {
-  const [row] = instance.database.rows(
-    z.object({ run: z.string() }),
-    "select run from x_checks where id = 2",
-  );
-
-  if (row === undefined) throw new Error("no manual run of the Daily check is stored");
-
-  return runOf(instance, row.run);
-}
-
-export const UNRECORDED_RUN: Fence = { trigger: "manual", run: "no run is stored under this id" };
-
-export function appliedBy(
-  instance: Instance,
-  results: Parameters<typeof appliedResults>[1],
-  now: number,
-  fence: Readonly<Fence>,
-) {
-  return (lease: Readonly<CheckLease>) =>
-    appliedResults(
-      instance.core,
-      results,
-      now,
-      { fence, lease, deadline: Date.now() + 20_000 },
-      null,
-    );
 }
 
 export async function appliedUnderLease(

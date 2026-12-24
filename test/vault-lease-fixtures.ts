@@ -1,7 +1,4 @@
 import assert from "node:assert/strict";
-import type { TestContext } from "node:test";
-
-import { z } from "zod";
 
 import type { Database } from "../src/core/kernel/database.ts";
 import { vaultSettings } from "../src/core/kernel/vault-tables.ts";
@@ -14,24 +11,6 @@ import {
 import { instanceDatabase } from "./instance-database.ts";
 
 const LEASE_MS = 60_000;
-
-const ParkedLineSchema = z.object({
-  event: z.literal("vault-note-parked"),
-  kind: z.string(),
-  subjectKey: z.number().optional(),
-  reason: z.string(),
-});
-
-export function parkedNotes(t: TestContext) {
-  const logged = t.mock.method(console, "warn", () => {});
-
-  return () =>
-    logged.mock.calls.flatMap(({ arguments: [line] }) => {
-      const parked = ParkedLineSchema.safeParse(JSON.parse(String(line)));
-
-      return parked.success ? [parked.data] : [];
-    });
-}
 
 export async function claimedLease(db: Database) {
   const lease = await claimVaultLease(db, { started: Date.now(), deadlineMs: LEASE_MS });

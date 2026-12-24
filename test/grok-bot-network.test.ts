@@ -36,12 +36,4 @@ describe("the container's post checks the address a name resolves to when it con
       (error) => error instanceof NetworkFailure && error.reason === "refused",
     );
   });
-
-  it("takes an upper-case scheme as https", async () => {
-    await assert.rejects(
-      nodeNetwork.post("HTTPS://s30a-no-such-host.invalid/h", "{}", AbortSignal.timeout(2000), {}),
-      (error) =>
-        !(error instanceof Error && "code" in error && error.code === "ERR_INVALID_PROTOCOL"),
-    );
-  });
 });

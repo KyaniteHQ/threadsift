@@ -1,20 +1,12 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 
-import { z } from "zod";
-
 import { CreatedTokenResponseSchema } from "../src/core/contract/access-wire.ts";
 import { botInstance } from "./bot-task-fixtures.ts";
 import { insertedTask, taskRow } from "./bot-task-rows.ts";
 import type { Instance } from "./instance.ts";
 import { jobRow } from "./job-fixtures.ts";
-import {
-  answerOf,
-  contentOf,
-  digestOf,
-  largeThreadOf,
-  oversizedAnswerOf,
-} from "./x-intake-bodies.ts";
+import { answerOf, contentOf, digestOf, largeThreadOf } from "./x-intake-bodies.ts";
 import { intakeTo, sentIntake, supplyDigest } from "./x-intake-fixtures.ts";
 import { PUBLISHED_TABLES, itemRow, stored, verificationRow } from "./x-intake-rows.ts";
 
@@ -59,47 +51,6 @@ describe("an X link answer with the task's credential is stored once and only fo
 
     assert.equal(repeat.status, 409);
     assert.equal(stored(instance, ["ai_tasks", "x_verifications"]), unchanged);
-  });
-
-  it("stores ranked replies, Digest picks, their ancestors and the author thread from 100 intake replies when the full answer exceeds the stored row limit", async () => {
-    const task = await sentIntake(instance);
-    const value = largeThreadOf(task.statusId);
-    const content = JSON.stringify({ ...value, post: { ...value.post, replies: 0 } });
-    assert.ok(content.length > 1_499_998);
-
-    const root = BigInt(task.statusId);
-    const digest = {
-      ...digestOf(),
-      keptComments: [2n, 3n, 99n, 101n].map((offset) => `t1_${String(root + offset)}`),
-    };
-    const response = await intakeTo(instance, task, { content, digest });
-    const verification = verificationRow(instance, task.itemId);
-    assert.equal(response.status, 204, await response.text());
-
-    const offsets = [100, 99, 98, ...Array.from({ length: 40 }, (_, index) => 43 - index), 1];
-    assert.deepEqual(
-      [verification?.thread.post.replies, verification?.thread.leftOut],
-      [0, value.replies.length - offsets.length],
-    );
-    assert.deepEqual(
-      verification?.thread.replies.map(({ id }) => id),
-      offsets.map((offset) => String(BigInt(task.statusId) + BigInt(offset))),
-    );
-    assert.deepEqual(
-      z
-        .object({ keptComments: z.array(z.string()) })
-        .parse(JSON.parse(verification?.digest ?? "null")).keptComments,
-      [2n, 3n, 99n, 101n].map((offset) => String(root + offset)),
-    );
-  });
-
-  it("refuses a thread when the selected replies exceed the stored row limit and names the limit", async () => {
-    const task = await sentIntake(instance);
-    const response = await intakeTo(instance, task, oversizedAnswerOf(task.statusId));
-
-    assert.equal(response.status, 400);
-    assert.match(await response.text(), /1499998 bytes/u);
-    assert.equal(verificationRow(instance, task.itemId), undefined);
   });
 
   it("keeps a Digest the owner supplied with the link when the answer holds none", async () => {

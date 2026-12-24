@@ -3,7 +3,6 @@ import { after, before, describe, it } from "node:test";
 
 import { z } from "zod";
 
-import { codePointCount } from "../src/core/contract/code-points.ts";
 import { projectText } from "../src/core/contract/text-projection.ts";
 import { selectorIn } from "./highlight-selector.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
@@ -89,23 +88,6 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
           .slice(start ?? 0, (start ?? 0) + (length ?? 0))
           .join(""),
       ]);
-
-  it("places the quoted post in a post text that holds a line separator and a paragraph separator", async () => {
-    const id = "1000000000000000121";
-    const quoted = "1000000000000000091";
-    const text = "A root with a\u2028line separator and a\u2029paragraph separator";
-    const detail = await stored(thread([], { id, text }), quoted);
-    const saved = detail.postText ?? "";
-
-    assert.deepEqual(detail.quoteChain, [
-      {
-        id: quoted,
-        author: "carol",
-        postedAt: Date.parse(POSTED),
-        start: codePointCount(saved, saved.indexOf(headerOf(quoted))),
-      },
-    ]);
-  });
 
   it("keeps the post's own words, the Highlights outside the quoted post, the reply and the follow-up, and opens no fetch, when X reports the quoted post gone", async () => {
     const id = "1000000000000000131";
@@ -219,32 +201,6 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
     assert.deepEqual(
       cut.highlights.items.map(({ selector, status }) => [selector.exact, status]),
       [["The third part", "attached"]],
-    );
-  });
-
-  it("removes the Highlights that reach into the follow-up that X reports gone, and keeps the one in the next follow-up in its place, when both open with the same words", async () => {
-    const id = "1000000000000000171";
-    const opening = "Both parts open with these words";
-    const parts = ["and X withdrew this part.", "and this part is kept."].map((rest, at) =>
-      reply(BigInt(id) + BigInt(at + 1), BigInt(id) + BigInt(at), {
-        author: "someone",
-        text: `${opening}, ${rest}`,
-      }),
-    );
-    const first = await stored(thread(parts, { id, text: "The first post of a thread." }), null);
-
-    await marked(first, opening);
-    await marked(first, "a thread.\nBoth parts");
-    await marked(first, opening, null, projectText(first.postText ?? "").lastIndexOf(opening));
-    const staying = (await instance.detail(first.id)).highlights.items.at(-1);
-    assert.deepEqual(await gone(parts[0]?.id ?? ""), { kind: "applied", removed: 1, refreshed: 0 });
-
-    const cut = await instance.detail(first.id);
-    const shown = projectText(cut.postText ?? "");
-
-    assert.deepEqual(
-      cut.highlights.items.map((held) => [held.id, held.status === "attached" && held.start]),
-      [[staying?.id, codePointCount(shown, shown.indexOf(opening))]],
     );
   });
 

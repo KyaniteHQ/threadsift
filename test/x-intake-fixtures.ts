@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { z } from "zod";
 
 import type { ClaimOf } from "../src/core/kernel/job-outcome.ts";
-import { botStep } from "../src/features/ai/core/bot-step.ts";
 import { sendBotTask } from "../src/features/ai/core/bot-task-send.ts";
 import { ownerOf, startBotTask } from "../src/features/ai/core/bot-task-start.ts";
 import { xIntakeKind } from "../src/features/x/core/x-intake.ts";
@@ -25,7 +24,7 @@ let nextStatus = 2_000_000_000_000_000_000n;
 
 export const xAddressOf = (statusId: string) => `https://x.com/someone/status/${statusId}`;
 
-export function claimedFetchJob(
+function claimedFetchJob(
   instance: Instance,
   itemId: number,
   address: string,
@@ -51,7 +50,7 @@ export function insertedXItem(instance: Instance, statusId: string): number {
   return row.id;
 }
 
-export async function failedIntake(instance: Instance): Promise<IntakeTask> {
+async function failedIntake(instance: Instance): Promise<IntakeTask> {
   nextStatus += 1n;
 
   const statusId = String(nextStatus);
@@ -92,31 +91,6 @@ export function intakeTo(
     headers,
     body: JSON.stringify(body),
   });
-}
-
-export function advancedContent(instance: Instance, itemId: number): void {
-  instance.database.exec("update items set generation = generation + 1 where id = ?", itemId);
-}
-
-export function closedJob(instance: Instance, jobId: number): void {
-  instance.database.exec(
-    "update jobs set state = 'done', claim_expires = null where id = ?",
-    jobId,
-  );
-}
-
-export function openJobIds(instance: Instance, itemId: number): ReadonlyArray<number> {
-  return instance.database
-    .rows(
-      z.object({ id: z.number() }),
-      "select id from jobs where item_id = ? and state <> 'done'",
-      itemId,
-    )
-    .map(({ id }) => id);
-}
-
-export function stepOf(instance: Instance, job: Readonly<ClaimOf<"fetch">>) {
-  return botStep(instance.core, job, xIntakeKind);
 }
 
 export async function waitingIntake(instance: Instance): Promise<IntakeTask> {

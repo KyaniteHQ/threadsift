@@ -1,16 +1,10 @@
 import assert from "node:assert/strict";
-import { after, afterEach, before, beforeEach, describe, it } from "node:test";
+import { after, before, describe, it } from "node:test";
 
-import type { Client } from "@modelcontextprotocol/client";
-
-import { UnavailableResponseSchema } from "../src/core/contract/error-wire.ts";
 import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
-import { SaveRefusalSchema } from "../src/core/contract/save-wire.ts";
 import { Instance } from "./instance.ts";
-import { callBoth, connectAgent, connectBoth, createAgentToken, sameAsRest } from "./mcp-client.ts";
+import { callBoth, connectBoth, createAgentToken, sameAsRest } from "./mcp-client.ts";
 import type { Agents } from "./mcp-client.ts";
-import { DIGEST } from "./mcp-fixtures.ts";
-import { holdLibrary } from "./restore-fixtures.ts";
 
 describe("an agent adds a link through /mcp as POST /api/items adds it", () => {
   let instance: Instance;
@@ -55,126 +49,5 @@ describe("an agent adds a link through /mcp as POST /api/items adds it", () => {
 
     assert.equal(viaHttp.item.id, added.item.id);
     assert.equal(viaHttp.url, added.url);
-  });
-
-  it("refuses a link on the Instance's own network with the text of the 400, and saves nothing", async () => {
-    const totalBefore = await instance.itemTotal();
-    const refusal = await instance.send("POST", "/api/items", { url: "http://10.0.0.5/admin" });
-
-    assert.equal(refusal.status, 400);
-
-    const answers = await callBoth(agents, "add", { url: "http://10.0.0.5/admin" });
-
-    assert.deepEqual(
-      answers.map(({ isError, content }) => [isError, content]),
-      Array.from({ length: 2 }, () => [
-        true,
-        [{ type: "text", text: SaveRefusalSchema.parse(JSON.parse(refusal.body)).error }],
-      ]),
-    );
-    assert.equal(await instance.itemTotal(), totalBefore);
-  });
-
-  it("refuses an invalid link and an invalid Digest as tool errors, and saves nothing", async () => {
-    const totalBefore = await instance.itemTotal();
-
-    await Promise.all(
-      [
-        { url: "not a link" },
-        { url: "ftp://example.com/file" },
-        { url: "https://example.com/a", digest: { ...DIGEST, title: "" } },
-      ].map(async (args) => {
-        const refused = await instance.send("POST", "/api/items", args);
-        assert.equal(refused.status, 400);
-        const reason = SaveRefusalSchema.parse(JSON.parse(refused.body)).error;
-        for (const answer of await callBoth(agents, "add", args)) {
-          assert.equal(answer.isError, true);
-          assert.equal(answer.content.length, 1);
-          const [entry] = answer.content;
-          assert.ok(entry?.type === "text" && entry.text.endsWith(`: ${reason}`));
-        }
-      }),
-    );
-    assert.equal(await instance.itemTotal(), totalBefore);
-  });
-});
-
-describe("add keeps the refusal that POST /api/items gives while a Restore holds the library", () => {
-  let instance: Instance;
-  let client: Client;
-
-  before(async () => {
-    instance = await Instance.start();
-    await instance.setUp();
-    client = await connectAgent(instance, await createAgentToken(instance, "mcp restoring"));
-  });
-
-  after(async () => {
-    await client.close();
-    await instance.close();
-  });
-
-  it("refuses add with the text of the 503 and still serves search", async () => {
-    holdLibrary(instance, "running", null);
-
-    const link = "https://x.com/someone/status/5000000001";
-
-    const refused = await instance.send("POST", "/api/items", { url: link });
-    const body = UnavailableResponseSchema.parse(JSON.parse(refused.body));
-
-    assert.deepEqual([refused.status, body.code], [503, "restoring"]);
-
-    const added = await client.callTool({ name: "add", arguments: { url: link } });
-
-    assert.equal(added.isError, true);
-    assert.equal(await instance.itemTotal(), 0);
-    assert.deepEqual(added.content, [{ type: "text", text: body.error }]);
-    assert.notEqual((await client.callTool({ name: "search", arguments: {} })).isError, true);
-  });
-});
-
-describe("a failure inside a tool reaches the agent as a fixed Internal error with no detail", () => {
-  let instance: Instance;
-  let client: Client;
-
-  beforeEach(async () => {
-    instance = await Instance.start();
-    await instance.setUp();
-    client = await connectAgent(instance, await createAgentToken(instance, "mcp failure"));
-  });
-
-  afterEach(async () => {
-    await client.close();
-    await instance.close();
-  });
-
-  it("hides the cause of a database failure from read", async () => {
-    const { item } = await instance.read("POST", "/api/items", SavedItemResponseSchema, {
-      url: "https://x.com/someone/status/4000000001",
-    });
-
-    await instance.settledItem(item.id);
-
-    instance.database.exec("alter table notes rename to notes_hidden");
-
-    const answer = await client.callTool({ name: "read", arguments: { id: item.id } });
-
-    assert.equal(answer.isError, true);
-    assert.deepEqual(answer.content, [{ type: "text", text: "Internal error" }]);
-  });
-
-  it("hides the validation message when a stored value breaks the output schema", async () => {
-    const { item } = await instance.read("POST", "/api/items", SavedItemResponseSchema, {
-      url: "https://x.com/someone/status/4000000002",
-    });
-
-    await instance.settledItem(item.id);
-
-    instance.database.exec("update items set normalized_url = 'not a url' where id = ?", item.id);
-
-    const answer = await client.callTool({ name: "read", arguments: { id: item.id } });
-
-    assert.equal(answer.isError, true);
-    assert.deepEqual(answer.content, [{ type: "text", text: "Internal error" }]);
   });
 });

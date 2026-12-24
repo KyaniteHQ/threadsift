@@ -3,9 +3,7 @@ import assert from "node:assert/strict";
 import { applyOutcome } from "../src/core/compose/job-finish.ts";
 import { HANDLERS } from "../src/core/compose/job-handlers.ts";
 import type { ClaimedRow, JobOutcome } from "../src/core/kernel/job-outcome.ts";
-import { holding } from "../src/core/kernel/job-rows.ts";
 import { botStep } from "../src/features/ai/core/bot-step.ts";
-import { sendBotTask } from "../src/features/ai/core/bot-task-send.ts";
 import { ownerOf, startBotTask } from "../src/features/ai/core/bot-task-start.ts";
 import { relatedKind } from "../src/features/related/core/related-kind.ts";
 import { acceptedByBot, openJob, selectGrokBot } from "./bot-task-fixtures.ts";
@@ -14,7 +12,7 @@ import { until } from "./library-fixtures.ts";
 
 type ClaimedJob = Awaited<ReturnType<typeof openJob>>;
 
-export async function startedTask(
+async function startedTask(
   instance: Instance,
   job: Readonly<ClaimedJob>,
 ): Promise<{ readonly id: number; readonly token: string }> {
@@ -57,25 +55,4 @@ export function applied(
   outcome: JobOutcome,
 ): Promise<void> {
   return applyOutcome(instance.core, job, outcome, HANDLERS[job.kind]);
-}
-
-export async function settle(
-  instance: Instance,
-  job: Readonly<ClaimedJob>,
-  holder: Readonly<ClaimedRow> = job,
-): Promise<void> {
-  await applied(instance, holder, await step(instance, job));
-}
-
-export function sendFor(
-  instance: Instance,
-  {
-    job,
-    task,
-    token,
-  }: Readonly<
-    { job: Readonly<ClaimedJob> } & Pick<Parameters<typeof sendBotTask>[1], "task" | "token">
-  >,
-) {
-  return sendBotTask(instance.core, { kind: relatedKind, claim: holding(job), task, token });
 }

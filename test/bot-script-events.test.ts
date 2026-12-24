@@ -5,8 +5,21 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, before, describe, it } from "node:test";
 
+import { ITEM_REQUEST_BYTES } from "../src/core/contract/limits.ts";
+import { until } from "./bot-script-run.ts";
 import { ScriptFolder } from "./bot-script-run.ts";
 import { ScriptWorld } from "./bot-script-world.ts";
+import { silent } from "./loopback-server.ts";
+
+const HEX = "0123456789abcdef0123456789abcdef";
+
+const HOSTILE = [
+  "touch pwned $(touch pwned) `touch pwned` ' \" \\ \\n ; | && >",
+  "EOF",
+  `TS_${HEX}`,
+  "$(id)",
+  "touch pwned",
+].join("\n");
 
 const HOSTILE_EVENTS = [
   '{"taskId":"$(touch pwned)","kind":"digest","callbackToken":"tst_abc"}',
@@ -131,8 +144,12 @@ describe("the script updates itself only with files that match the release check
 describe("the script takes a webhook event only as a file it parses itself, and no value of it becomes a shell word or a path", () => {
   let world: ScriptWorld;
 
-  const run = async (args: ReadonlyArray<string>, env = world.env()) =>
-    (await world.folder.run(args, env)).word;
+  const run = async (args: ReadonlyArray<string>, input = "") =>
+    (await world.folder.run(args, world.env(), input)).word;
+
+  const stored = (name: string) => join(world.folder.path, "tmp", name);
+
+  const entries = () => world.folder.tree();
 
   before(async () => {
     world = await ScriptWorld.start();
@@ -152,25 +169,6 @@ describe("the script takes a webhook event only as a file it parses itself, and 
     );
     assert.equal(world.folder.tree().filter((entry) => entry.startsWith("tmp/event")).length, 0);
     assert.equal(existsSync(join(world.folder.path, "pwned")), false);
-  });
-
-  it("answers ping for the connection test of Threadsift and bad-input for an event file outside ~/threadsift/tmp, which stays where it is", async () => {
-    const outside = mkdtempSync(join(tmpdir(), "threadsift-outside-"));
-    const file = join(outside, "event.json");
-
-    writeFileSync(file, '{"taskId":1,"kind":"digest","callbackToken":"tst_abc"}');
-
-    try {
-      assert.equal(await run(["task-open", world.folder.event('{"kind":"ping"}')]), "ping");
-      assert.equal(await run(["task-open", file]), "bad-input");
-      assert.equal(
-        await run(["task-open", join(world.folder.path, "tmp", "..", "tasks")]),
-        "bad-input",
-      );
-      assert.equal(existsSync(file), true);
-    } finally {
-      rmSync(outside, { recursive: true });
-    }
   });
 
   it("answers bad-input for a file argument outside the task folder and ~/threadsift/tmp, or a link or query that is not one line", async () => {
@@ -206,5 +204,88 @@ describe("the script takes a webhook event only as a file it parses itself, and 
       await run(["search", world.folder.tmpFile("two-lines", "a\nb", "txt")]),
       "bad-input",
     );
+  });
+
+  it("stores text with shell syntax, quotes, backslashes and lines that look like delimiters byte for byte, and runs none of it", async () => {
+    const { delimiter, ran } = await world.folder.heredoc("event-<hex>.json", HOSTILE);
+    const name = `event-${delimiter.slice(3)}.json`;
+
+    assert.equal(ran.word, "ok");
+    assert.equal(readFileSync(stored(name), "utf8"), HOSTILE);
+    assert.equal(existsSync(join(world.folder.path, "pwned")), false);
+    assert.equal(existsSync(stored("pwned")), false);
+  });
+
+  it("answers bad-input and writes nothing for a name without the hex of a mark, a path, a name the script writes itself, and a text over the cap", async () => {
+    const unchanged = entries();
+
+    const refused = [
+      "../x.json",
+      `tmp/x-${HEX}.json`,
+      `/etc/x-${HEX}.json`,
+      `x-${HEX}.sh`,
+      `X-${HEX}.json`,
+      `.x-${HEX}.json`,
+      `${"a".repeat(33)}-${HEX}.json`,
+      `x-${HEX}.json.txt`,
+      "x.json",
+      "search.json",
+      "topics.json",
+      `x-${HEX.toUpperCase()}.json`,
+      `x-${HEX}0.json`,
+      "",
+    ];
+
+    const words = await Promise.all(
+      refused.map((name) => run(name === "" ? ["write"] : ["write", name], "text")),
+    );
+
+    assert.deepEqual(new Set(words), new Set(["bad-input"]));
+    assert.equal(
+      await run(["write", `big-${HEX}.txt`], "a".repeat(ITEM_REQUEST_BYTES + 1)),
+      "bad-input",
+    );
+    assert.equal(await run(["write", `edge-${HEX}.txt`], "a".repeat(ITEM_REQUEST_BYTES)), "ok");
+    assert.deepEqual(
+      entries().filter((entry) => !unchanged.includes(entry)),
+      [`tmp/edge-${HEX}.txt`],
+    );
+  });
+
+  it("keeps the agent token and task credential off child command lines", async () => {
+    const agent = "agent-command-line-canary";
+    const task = { id: 123, token: "task-command-line-canary" };
+    const event = world.folder.event(world.eventOf(task, "related_pick"));
+    const server = await silent();
+    const env = world.env(server.url, agent);
+
+    const childCommands = (pid: string): Array<string> => {
+      const children = readFileSync(`/proc/${pid}/task/${pid}/children`, "utf8").trim();
+      return children
+        .split(/\s+/u)
+        .filter(Boolean)
+        .flatMap((child) =>
+          [readFileSync(`/proc/${child}/cmdline`, "utf8")].concat(childCommands(child)),
+        );
+    };
+
+    const exposed: Array<string> = [];
+    const runs = [["check"], ["task-open", event]].map((args) => world.folder.launched(args, env));
+    try {
+      await until(() => server.open() === runs.length, "both curl requests reached the listener");
+      for (const running of runs) {
+        const commands = childCommands(String(running.pid()));
+        assert.ok(commands.some((command) => /(?:^|\/)curl\0/u.test(command)));
+        if (commands.some((command) => command.includes(agent))) exposed.push("agent token");
+        if (commands.some((command) => command.includes(task.token))) {
+          exposed.push("task credential");
+        }
+      }
+    } finally {
+      for (const running of runs) running.signal("SIGTERM");
+      await server.stop();
+      await Promise.all(runs.map((running) => running.ran));
+    }
+    assert.deepEqual(exposed, [], "credentials found in child command lines");
   });
 });

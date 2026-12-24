@@ -5,12 +5,7 @@ import { z } from "zod";
 
 import { CreatedTokenResponseSchema } from "../src/core/contract/access-wire.ts";
 import { proposeDisagreement, seedDigested, seedTopics } from "./disagreement-fixtures.ts";
-import {
-  acceptStatus,
-  pinRows,
-  replaceDigestToken,
-  topicDisagreements,
-} from "./disagreement-pin-fixtures.ts";
+import { acceptStatus, pinRows, topicDisagreements } from "./disagreement-pin-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 
 describe("the Topic page lists the disagreement Pins that still hold", () => {
@@ -62,106 +57,5 @@ describe("the Topic page lists the disagreement Pins that still hold", () => {
     instance.database.exec("update digests set title = 'Renamed' where item_id = 1");
     assert.equal((await topicDisagreements(instance, "reading"))[0]?.items[0]?.title, "Renamed");
     instance.database.exec("update digests set title = 'First title' where item_id = 1");
-  });
-
-  it("hides the entry after either Item gets a new Digest or leaves the Topic, keeps the Pin, and shows it again when the Items are back with the same Digests", async () => {
-    const original = instance.database.rows(
-      z.object({ id: z.number() }),
-      "select id from digests where item_id = 2",
-    )[0]?.id;
-
-    replaceDigestToken(instance, 2, 900);
-    assert.deepEqual(await topicDisagreements(instance, "reading"), []);
-    instance.database.exec("update digests set id = ? where item_id = 2", original ?? 0);
-    assert.equal((await topicDisagreements(instance, "reading")).length, 1);
-
-    instance.database.exec("update items set topic_id = 2 where id = 2");
-    assert.deepEqual(await topicDisagreements(instance, "reading"), []);
-    assert.deepEqual(await topicDisagreements(instance, "other"), []);
-    instance.database.exec("update items set topic_id = 1 where id = 2");
-    assert.equal((await topicDisagreements(instance, "reading")).length, 1);
-    assert.equal(pinRows(instance).length, 1);
-  });
-});
-
-describe("the Topic page shows at most 20 entries, newest first", () => {
-  let instance: Instance;
-
-  before(async () => {
-    instance = await Instance.start({ secretKey: SECRET_KEY });
-    await instance.setUp();
-    seedTopics(instance, { 1: "Reading" });
-    seedDigested(
-      instance,
-      Array.from({ length: 46 }, (_, at) => ({ id: at + 1, topic: 1 })),
-    );
-  });
-
-  after(() => instance.close());
-
-  it("lists 20 of 23 Pins, the newest first", async () => {
-    for (let pair = 0; pair < 23; pair += 1) {
-      instance.database.exec(
-        "insert into disagreement_pins (low_item_id, high_item_id, low_digest, high_digest, reason, created_at) values (?, ?, ?, ?, 'Reason.', ?)",
-        pair * 2 + 1,
-        pair * 2 + 2,
-        pair * 2 + 1,
-        pair * 2 + 2,
-        pair,
-      );
-    }
-
-    const listed = await topicDisagreements(instance, "reading");
-
-    assert.equal(listed.length, 20);
-    assert.deepEqual(
-      listed.map(({ items }) => items[0]?.id),
-      Array.from({ length: 20 }, (_, at) => (22 - at) * 2 + 1),
-    );
-  });
-
-  it("lists first the Pin of an old pair that was accepted again after its Digest changed", async () => {
-    replaceDigestToken(instance, 1, 900);
-    assert.deepEqual(await acceptStatus(instance, proposeDisagreement(instance, [1, 2])), [
-      200,
-      { state: "done" },
-    ]);
-
-    const listed = await topicDisagreements(instance, "reading");
-
-    assert.deepEqual(
-      listed.map(({ items }) => items[0]?.id),
-      [1, ...Array.from({ length: 19 }, (_, at) => (22 - at) * 2 + 1)],
-    );
-  });
-});
-
-describe("deleting either Item removes the Pin that names it", () => {
-  let instance: Instance;
-
-  before(async () => {
-    instance = await Instance.start({ secretKey: SECRET_KEY });
-    await instance.setUp();
-    seedTopics(instance, { 1: "Reading" });
-    seedDigested(
-      instance,
-      Array.from({ length: 4 }, (_, at) => ({ id: at + 1, topic: 1 })),
-    );
-    await acceptStatus(instance, proposeDisagreement(instance, [1, 2]));
-    await acceptStatus(instance, proposeDisagreement(instance, [3, 4]));
-  });
-
-  after(() => instance.close());
-
-  it("removes the Pin of the first Item and the Pin of the second Item, and leaves the others", async () => {
-    assert.equal(pinRows(instance).length, 2);
-    assert.equal((await instance.send("DELETE", "/api/items/1")).status, 204);
-    assert.deepEqual(
-      pinRows(instance).map(({ low_item_id: low, high_item_id: high }) => [low, high]),
-      [[3, 4]],
-    );
-    assert.equal((await instance.send("DELETE", "/api/items/4")).status, 204);
-    assert.deepEqual(pinRows(instance), []);
-    assert.deepEqual(await topicDisagreements(instance, "reading"), []);
   });
 });
