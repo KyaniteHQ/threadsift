@@ -33,16 +33,18 @@ async function retriedDownload(
   row: Readonly<CheckRow>,
   reason: XCheckFailure,
 ): Promise<void> {
-  if (!TRANSIENT.has(reason) || row.attempts + 1 >= MAX_DOWNLOAD_ATTEMPTS) {
-    return endedBatch(batch, { kind: "failed", reason });
+  if (TRANSIENT.has(reason) && row.attempts + 1 < MAX_DOWNLOAD_ATTEMPTS) {
+    await recordedRun(
+      batch.ports.db,
+      batch.fence,
+      { now: Date.now(), attempts: row.attempts + 1 },
+      batch.lease,
+    );
+
+    return;
   }
 
-  await recordedRun(
-    batch.ports.db,
-    batch.fence,
-    { now: Date.now(), attempts: row.attempts + 1 },
-    batch.lease,
-  );
+  return endedBatch(batch, { kind: "failed", reason });
 }
 
 async function downloadedBatch(
@@ -86,7 +88,7 @@ async function downloadedBatch(
 
   if (applied.kind === "held") return;
 
-  await endedBatch(batch, {
+  return endedBatch(batch, {
     kind: "done",
     counts: { looked: row.ids },
   });
@@ -106,7 +108,7 @@ async function uploadedAgain(
 
   const ids = await storedPostIds(batch.ports.db, { slice: row.slice, bound: row.bound });
 
-  await uploadedBatch(batch, opened, ids.slice(0, row.ids));
+  return uploadedBatch(batch, opened, ids.slice(0, row.ids));
 }
 
 async function steppedJob(
@@ -117,13 +119,13 @@ async function steppedJob(
 ): Promise<void> {
   const { status } = opened.job;
 
-  if (status === "created") return uploadedAgain(batch, row, opened, now);
-
-  if (status === "in_progress") return;
-
-  if (status === "complete") return downloadedBatch(batch, row, opened, now);
-
-  await endedBatch(batch, { kind: "failed", reason: "job-failed" });
+  if (status === "created") {
+    await uploadedAgain(batch, row, opened, now);
+  } else if (status === "complete") {
+    await downloadedBatch(batch, row, opened, now);
+  } else if (status !== "in_progress") {
+    await endedBatch(batch, { kind: "failed", reason: "job-failed" });
+  }
 }
 
 export async function steppedBatch(
@@ -151,5 +153,5 @@ export async function steppedBatch(
     return TRANSIENT.has(read.reason) ? undefined : endedBatch(batch, read);
   }
 
-  await steppedJob({ ...batch, token }, row, read.opened, now);
+  return steppedJob({ ...batch, token }, row, read.opened, now);
 }

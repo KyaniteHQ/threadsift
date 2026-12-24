@@ -26,7 +26,9 @@ export async function checkedUnderLease(
 
   if (row?.state === "running") return steppedBatch(ports, row, now, lease);
 
-  if (due(row, now)) await startedBatch(ports, now, lease);
+  if (!due(row, now)) return;
+
+  return startedBatch(ports, now, lease);
 }
 
 export async function runXCheck(ports: Readonly<CheckPorts>, now: number): Promise<void> {

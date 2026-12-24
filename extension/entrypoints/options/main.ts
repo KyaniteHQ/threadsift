@@ -53,11 +53,8 @@ function renderFill(state: Readonly<FillState>): void {
       labelFill(state.on);
       say(fillNote, TEXT.fillFailed, "warn");
       break;
-    default: {
-      const exhaustive: never = state;
-
-      return exhaustive;
-    }
+    default:
+      state satisfies never;
   }
 }
 

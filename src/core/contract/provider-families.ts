@@ -31,7 +31,7 @@ export const CliPreferenceSchema = z.discriminatedUnion("choice", [
   z
     .strictObject({ choice: z.literal("custom"), model: CliModel, effort: Effort })
     .refine(({ model, effort }) => model !== undefined || effort !== undefined, {
-      message: "Custom requires a model or effort.",
+      error: "Custom requires a model or effort.",
     }),
 ]);
 

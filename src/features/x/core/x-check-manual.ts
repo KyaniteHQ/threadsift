@@ -84,7 +84,9 @@ async function lookedThrough(
     lease,
   );
 
-  if (kept) await lookedThrough(looking, rest.slice(looked.chunk.length));
+  if (!kept) return;
+
+  return lookedThrough(looking, rest.slice(looked.chunk.length));
 }
 
 export async function startedManual(

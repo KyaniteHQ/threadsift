@@ -171,11 +171,8 @@ function renderSettings(state: Readonly<SettingsState>): void {
       if (!changedSinceSubmit()) showStored(state.stored);
       say(result, FAILURE_TEXT[state.step], "warn");
       break;
-    default: {
-      const exhaustive: never = state;
-
-      return exhaustive;
-    }
+    default:
+      state satisfies never;
   }
 }
 

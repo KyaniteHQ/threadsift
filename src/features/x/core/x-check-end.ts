@@ -78,7 +78,7 @@ export async function uploadedBatch(
 
   if (refused === null) return;
 
-  await failedBatchJob(
+  return failedBatchJob(
     batch,
     opened.job.id,
     refused.kind === "expired" ? "upload-expired" : refused.reason,

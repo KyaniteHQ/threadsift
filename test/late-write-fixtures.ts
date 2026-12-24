@@ -68,7 +68,11 @@ export function heldWrite(t: TestContext, instance: Instance, holds: (key: strin
   t.mock.method(files, "put", async (key: string, bytes: Uint8Array) => {
     started.push(key);
 
-    if (held || !holds(key)) return stored(key, bytes);
+    if (held || !holds(key)) {
+      await stored(key, bytes);
+
+      return;
+    }
 
     held = true;
     reached.resolve();

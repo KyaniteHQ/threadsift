@@ -164,7 +164,10 @@ async function upload(session: Readonly<Session>): Promise<void> {
   const answer = await attempted(call);
   if (!answer.ok) throw refusal(call, answer);
   const stored = UploadSchema.parse(JSON.parse(answer.text));
-  if (stored.uploadState === "IN_PROGRESS") return waitForUpload(session);
+  if (stored.uploadState === "IN_PROGRESS") {
+    await waitForUpload(session);
+    return;
+  }
   if (stored.uploadState !== "SUCCEEDED") {
     throw new ReleaseError(`the upload answered ${stored.uploadState}`);
   }
