@@ -80,8 +80,8 @@ export async function startRestore(ports: JobPorts, id: number): Promise<Started
 
   if (run === null) return { kind: "missing" };
 
-  if (run.state !== "uploading") return { kind: "not-uploading" };
   if (startedByOlderVersion(run)) return { kind: "older-version" };
+  if (run.state !== "uploading") return { kind: "not-uploading" };
 
   if (!(await libraryIsEmpty(db))) {
     return refusedWhileUploading(db, id, { kind: "library-not-empty" });

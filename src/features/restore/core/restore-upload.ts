@@ -103,8 +103,8 @@ export async function storePart(
 
   if (run === null || part > run.parts) return { kind: "missing" };
 
-  if (run.state !== "uploading") return { kind: "not-uploading" };
   if (startedByOlderVersion(run)) return { kind: "older-version" };
+  if (run.state !== "uploading") return { kind: "not-uploading" };
 
   if (bytes.length !== partLength(run, part)) return { kind: "wrong-length" };
 
