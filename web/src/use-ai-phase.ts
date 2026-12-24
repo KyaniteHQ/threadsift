@@ -46,14 +46,14 @@ type Event =
 const START: FormState = { phase: "idle", outcome: null, notice: null };
 
 function reduce(state: FormState, event: Event): FormState {
-  if (event.kind === "begin") return { phase: event.phase, outcome: null, notice: null };
+  if (event.kind === "begin") return { ...state, phase: event.phase, outcome: null };
 
   if (event.kind === "leave") return { ...state, phase: "leaving" };
 
-  if (event.kind === "settle") return { ...state, phase: "idle", outcome: event.outcome };
+  if (event.kind === "settle") return { phase: "idle", outcome: event.outcome, notice: null };
 
   if (event.kind === "refuse") {
-    return state.phase === "idle" ? { ...state, outcome: event.outcome } : state;
+    return state.phase === "idle" ? { ...state, outcome: event.outcome, notice: null } : state;
   }
 
   if (event.kind === "clear") {

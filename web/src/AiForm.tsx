@@ -34,6 +34,7 @@ export function AiForm({
 
   return (
     <>
+      <ConnectNotice view={view} notice={form.notice} />
       <SettingsForm action="/api/settings/ai" busy={phase !== "idle"} submit={submit}>
         <AiFields
           fields={fields}
@@ -47,7 +48,6 @@ export function AiForm({
           buttons={aiButtons(view, form, { saveReasonId, removesId })}
         />
       </SettingsForm>
-      <ConnectNotice view={view} notice={form.notice} />
       <AiOutcome outcome={form.outcome} />
     </>
   );

@@ -1,4 +1,5 @@
 .app:not([data-style="gallery"]) .door {
+  accent-color: var(--acc);
   --bg: var(--band);
   --surface: var(--band);
   --surface-2: color-mix(in srgb, var(--on-band) 8%, var(--band));
@@ -10,6 +11,12 @@
   --acc-ink: var(--on-band);
   --on-acc: var(--on-band-acc);
   --warn: var(--band-warn);
+}
+.app[data-style="marker"] .door {
+  color-scheme: light;
+}
+.app[data-style="field"] .door :is(input, textarea) {
+  color-scheme: dark;
 }
 .door {
   --door-title: clamp(2rem, 3.4vw, 3rem);
@@ -76,7 +83,6 @@
   margin-block: -1px;
 }
 .door .reveal-row {
-  flex-wrap: nowrap;
   align-items: center;
   gap: var(--s3);
   padding-inline: var(--field-pad);
@@ -86,12 +92,16 @@
   border-radius: var(--field-r);
 }
 .app .door .reveal-value {
-  flex: 1;
-  height: auto;
   padding: var(--s2) 0;
   border: 0;
   background: transparent;
   font-size: var(--t-code);
+}
+.app:not([data-bp~="phone"]) .door .reveal-row {
+  flex-wrap: nowrap;
+}
+.app:not([data-bp~="phone"]) .door .reveal-value {
+  flex: 1;
 }
 .books {
   display: none;
@@ -99,6 +109,22 @@
 
 .app[data-bp~="narrow"] .door {
   align-content: start;
+}
+.app:is(
+    [data-style="marker"],
+    [data-style="desk"],
+    [data-style="field"],
+    [data-style="reading-room"]
+  )[data-bp~="narrow"] {
+  :is(.door, .pg[data-column="notice"]) {
+    container-type: inline-size;
+  }
+  .door {
+    --door-lead: min(2.75rem, calc(100cqw / 7.6));
+  }
+  .pg[data-column="notice"] {
+    --door-lead: min(2.75rem, calc((100cqw - 2 * var(--edge)) / 7.6));
+  }
 }
 
 [data-style="ink"] .door {

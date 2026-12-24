@@ -122,6 +122,8 @@ export function TopicGroup({ rows, chosen, searching, pick }: Readonly<NamedProp
     [all, chosen, visible],
   );
 
+  if (rows.length > 0 && visible.length === 0) return null;
+
   return (
     <ChoiceGroup facet="topic" choices={choices} chosen={chosen} pick={pick}>
       {rows.length === 0 ? <p className="fl-empty">{NO_TOPICS}</p> : null}

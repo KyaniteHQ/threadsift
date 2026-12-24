@@ -59,7 +59,11 @@
 .bs-token,
 .bs-task {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s3);
+}
+.app[data-bp~="phone"] .bs-step :is(.ai-actions, .reveal) > .btn {
+  align-self: flex-start;
 }
 .app[data-bp~="narrow"] .bs-steps {
   gap: 40px;

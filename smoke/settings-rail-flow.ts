@@ -80,7 +80,7 @@ async function everyAddress(page: Page): Promise<void> {
   await page.goto(`${settingPath("obsidian")}#tokens`);
   await expectSetting(page, "tokens");
   await page.goto(`${SETTINGS_PATH}?openrouter=incomplete#ai`);
-  await expect(page.getByText(AI_TEXT.connectIncomplete, { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(AI_TEXT.connectUnavailable, { exact: true }).first()).toBeVisible();
   await expectDisplayed(page, "ai");
   await sequence(SETTING_IDS, (id) => goToSetting(page, id));
   await page.reload();
@@ -115,9 +115,7 @@ async function noticeWaitsForItsForm(page: Page): Promise<void> {
   ).toBeAttached();
   await page.goBack();
   await expectSetting(page, "ai");
-  await expect(
-    page.getByText(AI_TEXT.connectPossibleOrphan, { exact: true }).first(),
-  ).toBeVisible();
+  await expect(page.getByText(AI_TEXT.connectUnavailable, { exact: true }).first()).toBeVisible();
   await page.unroute(aiSettings);
 }
 

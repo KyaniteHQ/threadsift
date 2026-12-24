@@ -39,7 +39,7 @@ export function PageHead({
   return (
     <div className="pg-head" data-topic={topic}>
       {back === undefined ? null : (
-        <InternalLink className="fl-link pg-back inline-flex items-center gap-s2" to={back.to}>
+        <InternalLink className="fl-link pg-back inline-flex items-center gap-s2 px-0" to={back.to}>
           {back.label}
         </InternalLink>
       )}

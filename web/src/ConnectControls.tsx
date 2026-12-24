@@ -27,12 +27,16 @@ export function ConnectNotice({ view, notice }: Readonly<{ view: AiView; notice:
     return <output>{AI_TEXT.connectActivationPending}</output>;
   }
 
+  if (!view.connect) return <Alert text={AI_TEXT.connectUnavailable} />;
+
+  const failure = notice === "connected" || notice === "activation-pending" ? "incomplete" : notice;
+
   return (
     <Alert
       text={
-        FAILURE_TEXT[
-          notice === "connected" || notice === "activation-pending" ? "incomplete" : notice
-        ]
+        failure === "incomplete" && holdsOpenRouterKey(view)
+          ? AI_TEXT.connectIncompleteSaved
+          : FAILURE_TEXT[failure]
       }
     />
   );

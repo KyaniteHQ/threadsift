@@ -296,6 +296,10 @@
 .app[data-bp~="narrow"] .pg-head {
   padding-block: 18px 14px;
 }
+.app[data-bp~="narrow"] .pg-back {
+  min-block-size: var(--target);
+  margin-block: calc((var(--ctl-h) - var(--target)) / 2);
+}
 .app[data-bp~="narrow"] .pg-col {
   padding-block-end: var(--s6);
 }
