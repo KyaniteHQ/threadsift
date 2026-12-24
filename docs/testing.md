@@ -147,7 +147,7 @@ The Restore test on local D1 and R2 runs the Worker storage adapters with the No
   - The browser's permission prompt. The copy's manifest grants the two loopback hosts, and the shipped manifest stays unchanged.
   - A popup closed before the answer, and the badge the worker sets then, because whether the answer arrives first depends on timing.
   - Reddit threads and Firefox.
-- Contrast in a browser. The static `impeccable detect` check runs, `pnpm run check:styles` measures the token pairs of every Style, and the smoke spec measures some touch targets against 44px on a phone.
+- Contrast in a browser. `pnpm run check:styles` measures the token pairs of every Style, and the smoke spec measures some touch targets against 44px on a phone.
 - Layout shift outside the smoke's layout shift step: at any width but 390px, with a Style other than the default, in the Model field of Settings once a saved Provider's model list arrives, after any press but a refused Paste, and in the AI section when a press's result wraps past its one reserved line.
 - Every Provider but Claude Code, which runs on the container only, so no check runs OpenRouter, any other HTTP Provider or the Codex executor.
 - The answer of the Grok Bot's webhook. The settings route accepts only a public https address and the Node network refuses a private host, so a test that needs a sent task runs the real send, which fails, and marks the task accepted with `acceptedByBot`, which also puts back the text that the failed send emptied.

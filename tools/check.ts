@@ -7,6 +7,7 @@ const CHAINS: ReadonlyArray<ReadonlyArray<string>> = [
   ["check:doc-refs"],
   ["check:core-layout"],
   ["check:styles"],
+  ["check:faces"],
   ["check:unicode"],
   ["check:versions"],
 ];
