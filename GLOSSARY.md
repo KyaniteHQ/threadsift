@@ -159,7 +159,7 @@ The line of an Item in the Library that names where the Item came from and, for 
 _Avoid_: Meta line, badge, header
 
 **Cover**:
-What an Item in the Library shows in the place of its picture when it has none: a few of its own words on the colour of its Topic.
+What an Item in the Library, or a Topic on the Index, shows in the place of its picture when it has none: a few of the Item's own words, or the mark of its Source, on the colour of its Topic.
 _Avoid_: Placeholder, generated image, thumbnail
 
 **Author thread**:

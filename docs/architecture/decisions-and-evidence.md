@@ -30,18 +30,18 @@ The owner made these choices.
 
 Base UI supplies the behaviour of the Menu, the tooltips and the dialogs: focus, dismissal, placement and the ARIA roles. It brings no look, so the Styles draw it as they draw everything else. Tailwind CSS places the parts of a screen beside their markup and reads its values from the tokens.
 
-Each file of the production build, compressed with `gzipSync` of Node 26 and added up, in kB (1,000 bytes), on 2026-12-23. The base is `40dc1833`, the last commit before the six Styles. The first page is the entry script, the scripts it imports statically and the stylesheet that `index.html` links.
+Each file of the production build, compressed with `gzipSync` of Node 26 and added up, in kB (1,000 bytes), on 2026-12-24. The base is `40dc1833`, the last commit before the six Styles. The first page is the entry script, the scripts it imports statically and the stylesheet that `index.html` links.
 
 | | Base | Six Styles |
 | --- | ---: | ---: |
-| JavaScript, first page | 187.1 | 248.4 |
-| JavaScript, whole app | 337.5 | 400.1 |
-| CSS, first page | 21.0 | 37.0 |
-| CSS, whole app | 22.1 | 45.3 |
+| JavaScript, first page | 187.1 | 249.4 |
+| JavaScript, whole app | 337.5 | 402.2 |
+| CSS, first page | 21.0 | 37.1 |
+| CSS, whole app | 22.1 | 45.4 |
 
-- Builds that leave out one part at a time put Base UI at 51.3 kB of the first page. The Menu alone is 12.9 kB, the Tooltip 3.8 and the Dialog 2.4. The rest is code that any one of the three needs.
+- Builds that leave out one part at a time put Base UI at 51.3 kB of the first page. The Menu alone is 13.0 kB, the Tooltip 3.8 and the Dialog 2.4. The rest is code that any one of the three needs.
 - Tailwind CSS adds 1.9 kB of CSS and no JavaScript.
-- The Menu stays on the first page. Loading it on the first press would save 12.9 kB, and it would need a trigger of its own, a wait, the keyboard opening and a message for a failed load.
+- The Menu stays on the first page. Loading it on the first press would save 13.0 kB, and it would need a trigger of its own, a wait, the keyboard opening and a message for a failed load.
 
 ## Design review
 

@@ -30,7 +30,7 @@ export function SettingsSection({
           <div className="mb-s4 flex min-h-target items-center">
             <h2
               id={headingId(id)}
-              className="m-0 font-display text-h2 leading-heading font-heading tracking-heading"
+              className="m-0 font-display text-h2 leading-heading font-heading tracking-heading focus:outline-none"
               tabIndex={-1}
             >
               {title}

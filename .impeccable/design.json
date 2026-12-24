@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-15T06:53:17.132Z",
+  "generatedAt": "2026-12-24T00:50:00.000Z",
   "title": "Design System: Threadsift",
   "extensions": {
     "colorMeta": {
@@ -233,39 +233,35 @@
     "typographyMeta": {
       "display": {
         "displayName": "Display",
-        "purpose": "the Reader title and the page headings such as Settings and Import. The Reader title and the page headings never go under `--rd-title-min` times Headline, so the Reader title stays the largest heading in the Reader and a page heading stays above the section headings on its page, in every Style."
+        "purpose": "the Reader title, the largest heading in the Reader in every Style, and the title of the Item to continue on the Shelf."
       },
       "wordmark": {
         "displayName": "Wordmark",
-        "purpose": "\"Threadsift\" in the Style's own face, size and weight. In the masthead the text is cut to its capitals and baseline, so each face sits in the middle of the bar; a browser without `text-box` centres the line box instead."
+        "purpose": "\"Threadsift\" in the Style's own face, size and weight."
       },
       "headline": {
         "displayName": "Headline",
-        "purpose": "Reader section headings such as Original post, Comments and README, the heading of an empty state, and the heading of each sign-in and setup screen."
+        "purpose": "Reader section headings such as Summary and Comments, the heading of an empty state, and the heading of each sign-in and setup screen."
       },
       "title": {
         "displayName": "Title",
-        "purpose": "Item titles in rows and cards use `--lh-title`. Related Item titles in the Reader use the same Title role with `--lh-text` so longer titles have room to wrap."
+        "purpose": "Item titles in rows and cards, at `--lh-title`."
       },
       "body": {
         "displayName": "Body",
-        "purpose": "post and comment text in the reading column, up to the measure that the Text width setting gives. The Reader's summary and key points use the same size at `--lh-text`."
+        "purpose": "post and comment text in the reading column, up to the measure that the Text width setting gives."
       },
       "body-list": {
         "displayName": "Body list",
-        "purpose": "the interface text of fields, dialogs, page sections and the Highlights and Proposals lists."
+        "purpose": "the interface text of fields, dialogs and pages."
       },
       "meta": {
         "displayName": "Meta",
-        "purpose": "the app's default UI size, for metadata, buttons, filters and bylines."
+        "purpose": "the app's default UI size, for the Kept strip, other metadata, buttons and filters."
       },
       "label": {
         "displayName": "Label",
-        "purpose": "names of controls, filter groups, settings groups and data fields such as Stars and Language."
-      },
-      "strip": {
-        "displayName": "Strip",
-        "purpose": "the Kept strip, and the counts and times on the pages around it: every chip, segment and row count of the filters, the Index's Item counts, the metadata line of a Topic page row and a Highlights page entry, the time of a Highlights page entry and of a Log entry, and a Proposal's counts."
+        "purpose": "names of controls, filter groups, settings groups and data fields such as Stars and Language, in sentence case."
       },
       "code": {
         "displayName": "Code",
@@ -288,17 +284,17 @@
       {
         "name": "dur-move",
         "value": "280ms",
-        "purpose": "A row growing into the reader and back."
+        "purpose": "A row growing into the Reader and back."
       },
       {
         "name": "ease-move",
         "value": "cubic-bezier(0.2, 0.7, 0.2, 1)",
-        "purpose": "Easing for the grow into the reader."
+        "purpose": "Easing for the grow into the Reader."
       },
       {
         "name": "dur-fade",
         "value": "200ms",
-        "purpose": "Every fade and small turn, such as the filter chevron."
+        "purpose": "Every fade and small turn."
       },
       {
         "name": "loop-spin",
@@ -321,8 +317,16 @@
         "value": "760px"
       },
       {
+        "name": "single",
+        "value": "860px"
+      },
+      {
         "name": "medium",
         "value": "1080px"
+      },
+      {
+        "name": "wide",
+        "value": "1200px"
       }
     ]
   },
@@ -339,54 +343,62 @@
       "name": "Accent button",
       "kind": "button",
       "refersTo": "button-accent",
-      "description": "The save button beside the paste box and the main action in a paste card.",
-      "html": "<button class=\"ds-btn-acc\">Save</button>",
+      "description": "The one main action of a page, such as Continue reading on the Shelf, and the main button of a paste card or a form.",
+      "html": "<button class=\"ds-btn-acc\">Continue reading</button>",
       "css": ".ds-btn-acc { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-width: var(--ctl-h); min-height: var(--ctl-h); padding: 0 var(--s3); border: var(--hw) solid var(--acc); border-radius: var(--r2); background: var(--acc); color: var(--on-acc); font-family: var(--f-ui); font-size: var(--t-meta); font-weight: 600; white-space: nowrap; cursor: pointer; } .ds-btn-acc:hover { border-color: var(--acc-hover); background: var(--acc-hover); filter: var(--acc-lift); } .ds-btn-acc:active { box-shadow: inset 0 0 0 1px var(--on-acc); } .ds-btn-acc:focus-visible { outline: 2px solid var(--acc-ink); outline-offset: 2px; }"
+    },
+    {
+      "name": "Link field",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "The link field of the masthead and the search field. In Marker, Desk and Gallery they are a line, and focus draws that line thicker and in the text colour. In the other Styles they are a box or a pill with the focus ring.",
+      "html": "<label class=\"ds-line\"><input placeholder=\"Search your library\"></label>",
+      "css": ".ds-line { box-sizing: border-box; display: flex; align-items: center; min-width: 0; min-height: 46px; border: solid var(--ctl-line); border-width: 0 0 1.5px; color: var(--text); } .ds-line:has(input:focus-visible) { border-color: var(--text); box-shadow: 0 2px 0 var(--text); } .ds-line input { flex: 1; align-self: stretch; min-width: 0; padding: 0; border: 0; background: transparent; color: inherit; font-family: var(--f-ui); font-size: var(--t-body-base); outline: none; } .ds-line input::placeholder { color: var(--muted); opacity: 1; } @media (forced-colors: active) { .ds-line:has(input:focus-visible) { outline: 2px solid CanvasText; outline-offset: 2px; } }"
     },
     {
       "name": "Field",
       "kind": "input",
       "refersTo": "field",
-      "description": "The search and paste fields; under the phone band (480px of app width, `data-bp`) the field text is at least 16px (`--t-floor`).",
-      "html": "<label class=\"ds-field\"><input placeholder=\"Search the library\"></label>",
+      "description": "A field of a form, such as those in Settings. Under the phone band (480px of app width, `data-bp`) the field text is at least 16px (`--t-floor`).",
+      "html": "<label class=\"ds-field\"><input placeholder=\"https://example.com\"></label>",
       "css": ".ds-field { box-sizing: border-box; display: flex; align-items: center; min-height: var(--field-h); padding: 0 var(--s3); border: var(--hw) solid var(--ctl-line); border-radius: var(--r2); background: var(--surface); } .ds-field:has(input:focus-visible) { border-color: var(--acc-ink); box-shadow: 0 0 0 1px var(--acc-ink); } .ds-field input { flex: 1; align-self: stretch; min-width: 0; margin: calc(var(--hw) * -1) 0; padding: 0; border: 0; background: transparent; color: var(--text); font-family: var(--f-ui); font-size: var(--t-body); outline: none; } .ds-field input::placeholder { color: var(--muted); opacity: 1; } @media (forced-colors: active) { .ds-field:has(input:focus-visible) { outline: 2px solid CanvasText; outline-offset: 2px; } }"
     },
     {
-      "name": "Filter chip",
+      "name": "Filter choice",
       "kind": "chip",
-      "refersTo": "filter-chip",
-      "description": "A Source choice of the Highlights filter bar, with its count in the strip face, drawn as a neutral button; pressed fills with the accent. In forced colours a pressed chip draws Highlight with HighlightText and turns forced-colour adjustment off, so no backplate covers its text.",
-      "html": "<button class=\"ds-chip\" aria-pressed=\"false\">Reddit <span class=\"ds-n\">42</span></button> <button class=\"ds-chip\" aria-pressed=\"true\">X <span class=\"ds-n\">17</span></button>",
-      "css": ".ds-chip { box-sizing: border-box; display: inline-flex; align-items: center; gap: var(--s2); min-width: var(--ctl-h); min-height: var(--ctl-h); padding: 0 var(--s3); border: var(--hw) solid var(--chip-edge); border-radius: var(--r2); background: var(--btn-bg); color: var(--text); font-family: var(--f-ui); font-size: var(--t-meta); font-weight: 500; cursor: pointer; } .ds-chip:hover { background: var(--chip-hover); } .ds-chip:active { background: var(--press); } .ds-chip[aria-pressed=\"true\"] { border-color: var(--acc); background: var(--acc); color: var(--on-acc); font-weight: 600; } .ds-chip[aria-pressed=\"true\"]:active { box-shadow: inset 0 0 0 1px var(--on-acc); } .ds-n { color: var(--muted); font-family: var(--f-mono); font-size: var(--t-label); font-weight: 400; font-variant-numeric: tabular-nums; } .ds-chip[aria-pressed=\"true\"] .ds-n { color: var(--on-acc); } .ds-chip:focus-visible { outline: 2px solid var(--acc-ink); outline-offset: 2px; } @media (forced-colors: active) { .ds-chip[aria-pressed=\"true\"] { forced-color-adjust: none; border-color: Highlight; background: Highlight; color: HighlightText; } .ds-chip[aria-pressed=\"true\"] .ds-n { color: HighlightText; } .ds-chip[aria-pressed=\"true\"]:focus-visible { outline-color: CanvasText; } }"
+      "refersTo": "button-plain",
+      "description": "One Source, Topic or View, as a plain word with a 44px target and no box and no count. The chosen one takes the text colour and an underline. In Marker a square shows the colour of a Topic. A choice that fits no Item of the list is faint and cannot be pressed.",
+      "html": "<button class=\"ds-choice\" aria-pressed=\"true\">Any source</button> <button class=\"ds-choice\" aria-pressed=\"false\"><i class=\"ds-topic\"></i>Home servers</button> <button class=\"ds-choice\" aria-pressed=\"false\" disabled>Other</button>",
+      "css": ".ds-choice { display: inline-flex; align-items: center; min-width: var(--target); min-height: var(--target); margin-inline-end: 18px; padding: 0; border: 0; background: none; color: var(--muted); font-family: var(--f-ui); font-size: var(--t-body); text-underline-offset: 0.42em; cursor: pointer; } .ds-choice[aria-pressed=\"true\"] { color: var(--text); text-decoration: underline var(--current-w); } .ds-choice:not([aria-pressed=\"true\"], :disabled):hover { color: var(--text); text-decoration: underline 1px; } .ds-choice:disabled { cursor: default; opacity: 0.45; } .ds-choice:focus-visible { outline: 2px solid var(--acc-ink); outline-offset: 2px; } .ds-topic { width: 14px; height: 14px; margin-inline-end: var(--s2); background: var(--topic-7); }"
     },
     {
-      "name": "List row",
-      "kind": "custom",
-      "refersTo": "list-row-open",
-      "description": "A List row opens with the kept bar (3px of accent, as wide as the ratio the Kept strip's count reads once a Digest covers the thread) and the Kept strip: the Source, the place and the comment count in the mono face. The title follows, then the byline (author, saved time, or the posted time under Newest posted, Topic, stars), with the 40px picture or, with no stored picture, a tile of the Topic tint and the Source mark beside them. The open row takes the soft tint and a 1px accent-ink edge all round; a focused row draws its accent-ink ring inside its edge.",
-      "html": "<div class=\"ds-row ds-row-open\" tabindex=\"0\" style=\"--kept: 0.33\"><i class=\"ds-share\"></i><p class=\"ds-strip\">r/selfhosted &middot; 9 comments · 3 kept</p><p class=\"ds-row-title\">A title of a saved thread</p><p class=\"ds-byline\">u/someone &middot; saved today &middot; Home servers</p><i class=\"ds-tile\"></i></div><div class=\"ds-row\" tabindex=\"0\" style=\"--kept: 0\"><i class=\"ds-share\"></i><p class=\"ds-strip\">Article &middot; example.com</p><p class=\"ds-row-title\">An article</p><p class=\"ds-byline\">saved 2 weeks ago</p><i class=\"ds-tile\"></i></div>",
-      "css": ".ds-row { box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: \"share share\" \"strip strip\" \"title media\" \"foot media\"; column-gap: var(--s3); padding: 0 var(--s4) calc(var(--s3) * var(--k)); border-bottom: var(--hw) solid var(--line); background: var(--surface); font-family: var(--f-ui); font-size: var(--t-meta); line-height: var(--lh-ui); cursor: pointer; } .ds-row:hover { background: var(--surface-2); } .ds-row:active { background: var(--press); } .ds-row.ds-row-open { background: var(--acc-soft); box-shadow: inset 0 0 0 1px var(--acc-ink); } .ds-row.ds-row-open:active { background: var(--press-soft); } .ds-row:focus-visible { outline: 2px solid var(--acc-ink); outline-offset: calc(var(--s1) / -2); } .ds-row.ds-row-open:focus-visible { outline-offset: calc(var(--s1) * -1); } .ds-share { grid-area: share; height: 3px; margin-inline: calc(var(--s4) * -1); background: linear-gradient(var(--acc), var(--acc)) 0 0 / calc(var(--kept) * 100%) 100% no-repeat; } .ds-strip { grid-area: strip; display: flex; align-items: center; gap: var(--s2); margin: 0; padding-top: calc(var(--s2) * var(--k)); color: var(--muted); font-family: var(--f-mono); font-size: var(--t-label); line-height: var(--lh-label); font-variant-numeric: tabular-nums; } .ds-row-title { grid-area: title; margin: calc(var(--s1) * var(--k)) 0 0; color: var(--text); font-family: var(--f-display); font-size: var(--t-title); font-weight: var(--dw-soft); letter-spacing: var(--display-tracking); word-spacing: var(--display-word-spacing); line-height: var(--lh-title); text-wrap: balance; } .ds-byline { grid-area: foot; margin: calc(var(--s1) * var(--k) * 1.5) 0 0; color: var(--muted); } .ds-tile { grid-area: media; align-self: start; width: var(--thumb); height: var(--thumb); margin-top: calc(var(--s1) * var(--k)); border-radius: var(--r1); background: color-mix(in oklab, oklch(var(--tag-l) var(--tag-c) 20) var(--tint), var(--surface-2)); }"
-    },
-    {
-      "name": "Reader header",
+      "name": "Library row",
       "kind": "custom",
       "refersTo": "kept-strip",
-      "description": "The Reader header opens with the kept bar's rule (a hairline holding the 3px accent share), then the title, then one muted meta line: the Kept strip's parts in the mono face, the author, the posted time and the saved time, parted by small squares. The Topic link and the Tags follow on their own line.",
-      "html": "<header class=\"ds-rh\" style=\"--kept: 0.08\"><i class=\"ds-rh-share\"></i><h2 class=\"ds-rh-title\">A title of a saved thread</h2><p class=\"ds-rh-meta\"><span class=\"ds-rh-part ds-rh-st\">r/selfhosted</span><span class=\"ds-rh-part ds-rh-st\">64 comments · 5 kept</span><span class=\"ds-rh-part\"><bdi dir=\"auto\">u/someone</bdi></span><span class=\"ds-rh-part\">saved today</span></p><p class=\"ds-rh-filed\"><a class=\"ds-rh-topic\" href=\"#\">Home servers</a><span>power draw</span></p></header>",
-      "css": ".ds-rh { display: flex; flex-direction: column; gap: var(--s3); font-family: var(--f-ui); font-size: var(--t-meta); } .ds-rh-share { display: block; height: var(--kept-h); background: linear-gradient(var(--acc), var(--acc)) 0 0 / calc(var(--kept) * 100%) var(--kept-h) no-repeat, linear-gradient(var(--line), var(--line)) 0 0 / 100% var(--hw) no-repeat; } .ds-rh-title { margin: 0; color: var(--text); font-family: var(--f-display); font-size: var(--t-display); font-weight: var(--dw); letter-spacing: var(--display-tracking); word-spacing: var(--display-word-spacing); line-height: var(--lh-display); overflow-wrap: anywhere; } .ds-rh-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 calc(var(--s2) * 2 + var(--sep)); margin: 0; overflow-x: clip; color: var(--muted); line-height: var(--lh-ui); } .ds-rh-part { position: relative; min-width: 0; overflow-wrap: anywhere; } .ds-rh-part + .ds-rh-part::before { content: ''; position: absolute; inset-block-start: calc((1lh - var(--sep)) / 2); inset-inline-start: calc((var(--s2) + var(--sep)) * -1); width: var(--sep); height: var(--sep); background: currentColor; } .ds-rh-st { font-family: var(--f-mono); font-size: var(--t-label); font-variant-numeric: tabular-nums; } .ds-rh-filed { display: flex; flex-wrap: wrap; gap: 0 var(--s3); margin: 0; } .ds-rh-topic { color: var(--text); font-weight: 600; text-underline-offset: 2px; }"
+      "description": "An Item in the Library, as Marker draws it: its dot and Kept strip, its title over a pen stroke in the colour of the Topic, its Summary and its Topic, and its picture or cover. The dot is full while the Item is Unread, half full once it is Started and a ring once it is Read, and the title of a Read Item is muted. The facts of the Kept strip stand apart by space. Each other Style places the same parts in its own way.",
+      "html": "<article class=\"ds-it\"><p class=\"ds-it-meta\"><i class=\"ds-it-dot\"></i><b>r/selfhosted</b> <span>64 comments, 5 kept</span></p><h3 class=\"ds-it-title\"><span>A title of a saved thread</span></h3><p class=\"ds-it-sum\">Two lines that say what the thread holds and what its Kept comments concluded.</p><p class=\"ds-it-topic\">Home servers</p><span class=\"ds-it-cover\">“Every switch still registers cleanly.”</span></article>",
+      "css": ".ds-it { display: grid; grid-template: \"m h p\" auto \"m s p\" auto \"m t p\" 1fr / 150px minmax(0, 1fr) 160px; gap: 0 24px; color: var(--text); font-family: var(--f-ui); overflow-wrap: anywhere; } .ds-it p, .ds-it h3 { margin: 0; } .ds-it-meta { position: relative; grid-area: m; display: grid; align-content: start; gap: 2px; padding: 5px 0 0 28px; color: var(--muted); font-size: var(--t-meta); } .ds-it-meta b { color: var(--text); font-weight: 600; } .ds-it-dot { position: absolute; inset: 8px auto auto 0; box-sizing: border-box; width: 16px; height: 16px; border: 1.5px solid var(--text); border-radius: 2px; background: var(--topic-7); } .ds-it-title { grid-area: h; font-family: var(--f-display); font-size: var(--t-title); font-weight: var(--dw-soft); letter-spacing: var(--title-tracking); line-height: var(--lh-title); } .ds-it-title span { background: linear-gradient(var(--topic-7), var(--topic-7)) 0 100% / 100% 0.28em no-repeat; box-decoration-break: clone; } .ds-it-sum { grid-area: s; margin-block-start: var(--s1) !important; font-family: var(--f-read); font-size: var(--t-body); line-height: 1.55; } .ds-it-topic { grid-area: t; font-size: var(--t-meta); text-decoration: underline 1px var(--ctl-line); text-underline-offset: 0.22em; } .ds-it-cover { grid-area: p; height: 124px; box-sizing: border-box; padding: 12px; overflow: hidden; background: var(--topic-7); color: var(--on-topic); font-family: var(--f-display); font-size: 1rem; line-height: 1.3; }"
     },
     {
-      "name": "Summary box",
-      "kind": "card",
-      "refersTo": "summary-box",
-      "description": "The Reader's summary box: a flat surface box with a hairline edge, labelled Summary and Key points, each key point opening with a 6px accent square. While the Digest is being written the box is dashed and holds a 1px line with a sweeping accent part. Topic and Tags sit in the header above it.",
-      "html": "<section class=\"ds-agent\"><h3 class=\"ds-label\">Summary</h3><p class=\"ds-text\">A two-line summary of what the thread says and what the kept comments add.</p><h3 class=\"ds-label\">Key points</h3><ul class=\"ds-points\"><li>The fix is a one-line change to the compose file.</li><li>Two commenters confirm it on version 2.4.</li></ul></section>",
-      "css": ".ds-agent { display: flex; flex-direction: column; gap: var(--s3); padding: var(--s4) var(--s5); border: var(--hw) solid var(--line); border-radius: var(--r3); background: var(--surface); color: var(--text); } .ds-label { margin: 0; color: var(--muted); font-family: var(--f-ui); font-size: var(--t-label); font-weight: 600; letter-spacing: var(--ls-label); line-height: var(--lh-label); text-transform: uppercase; } .ds-text { margin: 0; font-family: var(--f-read); font-size: var(--t-read); line-height: var(--lh-text); } .ds-points { display: flex; flex-direction: column; gap: var(--s2); margin: 0; padding-inline-start: 1.2em; list-style: none; font-family: var(--f-read); font-size: var(--t-read); line-height: var(--lh-text); text-wrap: pretty; } .ds-points li { position: relative; } .ds-points li::before { content: ''; position: absolute; inset-block-start: calc((1lh - var(--bullet)) / 2); inset-inline-start: -1.2em; width: var(--bullet); height: var(--bullet); background: var(--acc); }"
+      "name": "Reader head",
+      "kind": "custom",
+      "refersTo": "kept-strip",
+      "description": "The title of the Item, then one line with its Source, its author, its date and its comment counts, then its Topic and its Tags. The facts stand apart by space, never by a separator.",
+      "html": "<header class=\"ds-rh\"><h1 class=\"ds-rh-title\">A title of a saved thread</h1><p class=\"ds-rh-meta\"><b>r/selfhosted</b><bdi>u/someone</bdi><span>saved today</span><span>64 comments, 5 kept</span></p><p class=\"ds-rh-meta\"><a class=\"ds-rh-topic\" href=\"#\">Home servers</a><span>power draw</span></p></header>",
+      "css": ".ds-rh { color: var(--text); font-family: var(--f-ui); font-size: var(--t-meta); } .ds-rh-title { margin: 0; font-family: var(--f-display); font-size: var(--t-display); font-weight: var(--dw); letter-spacing: var(--display-tracking); line-height: var(--lh-display); overflow-wrap: anywhere; text-wrap: balance; } .ds-rh-meta { display: flex; flex-wrap: wrap; gap: 0 18px; margin: 18px 0 0; color: var(--muted); } .ds-rh-meta + .ds-rh-meta { margin-top: var(--s2); } .ds-rh-meta b { color: var(--text); font-weight: 600; } .ds-rh-topic { color: var(--text); text-underline-offset: 0.22em; }"
+    },
+    {
+      "name": "Summary and Key points",
+      "kind": "custom",
+      "refersTo": "kept-strip",
+      "description": "The agent's part of the Reader: a heading, the Summary in the lede face and the Key points as a list. It stands on the page with no box round it, beside the text from 860px in the Styles that have room.",
+      "html": "<section class=\"ds-dig\"><h2 class=\"ds-dig-h\">Summary</h2><p class=\"ds-dig-sum\">A two-line summary of what the thread says and what the kept comments add.</p><ul class=\"ds-dig-points\"><li>The fix is a one-line change to the compose file.</li><li>Two commenters confirm it on version 2.4.</li></ul></section>",
+      "css": ".ds-dig { color: var(--read-text); overflow-wrap: anywhere; text-wrap: pretty; } .ds-dig-h { margin: 0; color: var(--text); font-family: var(--f-display); font-size: var(--t-h2); font-weight: var(--dw-strong); letter-spacing: var(--heading-tracking); line-height: var(--lh-heading); } .ds-dig-sum { margin: var(--s3) 0 0; font-family: var(--f-lede); font-size: var(--t-lede); font-weight: var(--w-lede); letter-spacing: var(--lede-tracking); line-height: var(--lh-lede); } .ds-dig-points { display: grid; gap: 10px; margin: 18px 0 0; padding-inline-start: 1.2em; font-family: var(--f-points); font-size: var(--t-points); line-height: var(--lh-text); }"
     }
   ],
   "narrative": {
     "northStar": "The saved text leads",
-    "overview": "Threadsift is a reading library, and the saved text leads. Six Styles draw the same pages in six materials: type, colour, corners, lines and shadows. The reading column holds post and comment text at one size and one line length. The metadata, controls and lists around it are smaller and greyer than that text.\n\nThis file describes the app as built. Its last section, Brand Brief, holds the brand's visual rules and names the places where the app differs from them.\n\nEvery Look setting is a `data-*` attribute on the app root, and each option swaps a set of tokens; Theme is an attribute on the same root. The sizes worked out from those tokens (the body, title, reading and display sizes, and the reading column, `--measure` and `--measure-read`) are declared again on every element where an input can change, because a custom property takes the values of the element that declares it. The tokens in this file record the default look on a wide window: the Marker Style, Light theme, Medium text size and Medium text width. The front matter gives the Title line height for rows. Related Item titles in the Reader use the text line height.",
+    "overview": "Threadsift is a reading library, and the saved text leads. Six Styles draw the same pages in six materials: type, colour, corners, lines and shadows. Each Style also places the frame and the parts of a page in its own way, over one markup. The reading column holds post and comment text at one size and one line length. The metadata, controls and lists around it are smaller and greyer than that text.\n\nThis file describes the app as built. Its last section, Brand Brief, holds the brand's visual rules and names the places where the app differs from them.\n\nEvery Look setting is a `data-*` attribute on the app root, and each option swaps a set of tokens; Theme is an attribute on the same root. The sizes worked out from those tokens (the body, title, reading and display sizes, and the reading column, `--measure` and `--measure-read`) are declared again on every element where an input can change, because a custom property takes the values of the element that declares it. The tokens in this file record the default look on a wide window: the Marker Style, Light theme, Medium text size and Medium text width. The front matter gives the Title line height for rows. A Related Item title in the Reader takes a face, a size and a weight of its own (`--f-rel`, `--t-rel`, `--w-rel`).",
     "keyCharacteristics": [
       "Six Styles draw the same pages, each with its own Light, Dark and Sepia. Marker is the default.",
       "One reading size and one capped line length for post, comment and summary text.",
@@ -396,13 +408,18 @@
     ],
     "rules": [
       {
+        "name": "The Topic Name Rule",
+        "body": "Two Topics can share a colour, so where the colour has to tell Topics apart, the Topic's name stands with it.",
+        "section": "colors"
+      },
+      {
         "name": "The One Accent Rule",
-        "body": "The accent is the one colour that marks selection, action and state. The tag hues, the Topic colours, the paste card's status tones, the `warn` colour of field errors, time-limit warnings, delete buttons and the failure mark on an Item row, and the Style tiles in the Look panel are the only other colours in the chrome. A full accent fill covers nothing larger than a control, a dot or a bar. A larger selected area, such as the open row, takes the soft tint.",
+        "body": "The accent is the one colour that marks selection, action and state. The tag hues, the Topic colours, the paste card's status tones, the `warn` colour of field errors, time-limit warnings, delete buttons and the failure mark on an Item row, and the Style tiles in the Look panel are the only other colours in the chrome. A full accent fill covers nothing larger than a control, a dot or a bar. A larger selected area takes the soft tint.",
         "section": "colors"
       },
       {
         "name": "The One Reading Size Rule",
-        "body": "Post, comment and summary text share one size (`--t-read`). Headings inside a post render at that same size, but never over `--post-h-cap` (0.95) times Headline, so the Reader's section headings (`--t-h2`) always outrank them, at a Large Text size too, and the page reads in outline order.",
+        "body": "Post text takes `--t-read`, and everything drawn with it takes a fixed share of that size: a comment 0.92, a quotation in a post 1.12, a heading in a post 1.25 or 1.08. They grow together with Text size, and a heading in a post stays under the Reader's section headings (`--t-h2`), so the page reads in outline order.",
         "section": "typography"
       },
       {
@@ -412,12 +429,12 @@
       },
       {
         "name": "The Open Word Rule",
-        "body": "Display, page and section headings and item titles take the Style's display letter and word spacing (`--display-tracking`, `--display-word-spacing`), so a tight title still reads as separate words. The headings of the Reader's side column are the one exception: they are labels in the label style, as the Reader's summary box draws them.",
+        "body": "Display, page and section headings and item titles take the Style's display letter and word spacing (`--display-tracking`, `--display-word-spacing`), so a tight title still reads as separate words.",
         "section": "typography"
       },
       {
         "name": "The Still Root Rule",
-        "body": "The app root never scrolls. Each pane scrolls itself, and keeping an item in view scrolls only its own pane.",
+        "body": "The app root never scrolls. The page under the masthead scrolls itself, and keeping an Item in view scrolls only that page.",
         "section": "layout"
       },
       {
@@ -427,17 +444,16 @@
       },
       {
         "name": "The Lifted Only Rule",
-        "body": "A shadow means the element sits above the page: a floating layer. Rows, panes and boxes inside the Reader stay flat.",
+        "body": "A shadow means the element sits above the page: a floating layer. Rows and the parts of the Reader stay flat. Two Styles draw a material that has depth: Desk lays a saved Item, the Item to continue and the Reader's text on paper (`--card-shadow`), and Gallery hangs its picture on a wall (`--pic-shadow`).",
         "section": "elevation"
       }
     ],
     "dos": [
-      "**Do** take every value from a token in `design/system/tokens.css` or in the [file of a Style](DESIGN.md#styles). The only literals are the [literal values](DESIGN.md#literal-values).",
+      "**Do** take every colour, face, text size and corner from a token in `design/system/tokens.css` or in the [file of a Style](DESIGN.md#styles). The only literals are the [literal values](DESIGN.md#literal-values).",
       "**Do** add a new Look option as a `data-*` rule on the app root that lists only the tokens it changes, add the option id to `LOOK_SETTINGS` in `src/core/contract/look-contract.ts`, and add its label to the settings table in `design/system/settings-table.ts`.",
       "**Do** keep every text and background pair at 4.5:1 or more, and every mark, icon and border a person needs to see a control or its state at 3:1 or more, in every theme with every Style.",
       "**Do** draw the edge in the control line colour (`--ctl-line`) when the edge is what shows the control, such as a field. `pnpm run check:styles` holds it to 3:1 or more. The hairline colours (`--line`, `--line-2`) are fainter in most Styles, so they only separate regions or edge a control that shows visible text.",
       "**Do** make every target at least 44px under 480px, except the width of a link or a Highlight mark in the text of a rendered post or comment (`.md`), a code block included. Each keeps the width of its text, so two marks side by side never share a tap area, and `--link-pad` sets its height. A mark that wraps a picture has the picture's size (WCAG 2.2 SC 2.5.8, [Inline exception](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html)).",
-      "**Do** mark the open row with its accent-ink edge as well as its tint.",
       "**Do** give every animation a reduced-motion form.",
       "**Do** keep the reading column at the Text width setting's measure, and keep the Kept strip text-only, never on a picture."
     ],
