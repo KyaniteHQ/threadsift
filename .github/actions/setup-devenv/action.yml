@@ -1,5 +1,5 @@
 name: Set up devenv
-description: Install Nix and devenv, and cache the pnpm store and the Nix fetch cache between runs.
+description: Install Nix and devenv, and cache the pnpm store between runs.
 inputs:
   cache-pnpm:
     description: Cache the pnpm store, keyed on pnpm-lock.yaml.
