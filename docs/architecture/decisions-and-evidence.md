@@ -77,7 +77,7 @@ Build the ports for each request, never once for each isolate. Cloudflare reuses
 
 ## Worker startup
 
-Wrangler's default bundling compiles dynamic imports at startup, so the Worker's own build splits its modules, and a static import of the handlers in the entry makes startup too slow. The start-up check must not reach Cloudflare or need a token. Wrangler's `createTestHarness` opens a remote session for the `AI` binding, so do not use it there.
+Wrangler's default bundling compiles dynamic imports at startup, so the Worker's own build splits its modules, and a static import of the handlers in the entry makes startup too slow. No check measures the startup time. Cloudflare refuses an upload that starts too slowly, and the deploy uploads after it has applied the live migrations. `pnpm run build:worker` must not reach Cloudflare or need a token.
 
 ## Speed
 
