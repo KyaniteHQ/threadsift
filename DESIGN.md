@@ -287,12 +287,12 @@ From 860px a Style gives the Reader its own layout, in `web/src/reader-layouts.c
 |---|---|---|
 | Marker | A band in the Topic's colour across the page, the picture at its end | Contents, the text, Highlights and Note |
 | Desk | On the sheet, a small picture beside the title | Contents on the desk, the sheet, Highlights and Note on the desk |
-| Field | A dark band with a ruler, the picture at its end | The text, then Summary, Contents, Highlights and Note |
+| Field | A dark band with a ruler, the picture at its end | Summary and text in one column, then Contents, Highlights and Note |
 | Gallery | A dark wall that stays in view, the picture hung on it, Contents at its foot | The wall, then everything else |
 
 From 860px to 1199px no Contents shows, because its column would take the width the text needs. In one column the order is head, Summary, text, comments, Highlights, Note, Related Items.
 
-Contents underlines the entry being read and keeps its weight. In Field and Gallery a short Contents is a row that wraps. From 8 entries, or as soon as one entry stands under another, every entry has a line of its own, as in the other Styles. In Gallery that list scrolls at the foot of the wall, so the wall keeps the title and the picture in view. Where a side part stays in view under the Reader bar, it scrolls in its own box when it is taller than the visible area, and Contents keeps the marked entry in view. A column keeps its track while the Item loads, so the title never moves.
+Contents underlines the entry being read and keeps its weight. In Gallery a short Contents is a row that wraps. From 8 entries, or as soon as one entry stands under another, every entry has a line of its own, as in the other Styles. In Gallery that list scrolls at the foot of the wall, so the wall keeps the title and the picture in view. Where a side part stays in view under the Reader bar, it scrolls in its own box when it is taller than the visible area, and Contents keeps the marked entry in view. A column keeps its track while the Item loads, so the title never moves.
 
 The Reader's title takes the focus when an Item opens and draws no focus ring, because the owner did not move there by keyboard. Every control keeps its ring, except a field that is a line.
 
