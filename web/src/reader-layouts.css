@@ -212,16 +212,10 @@
     grid-template:
       "head head head head head" auto
       ". state state state ." auto
-      ". text . dig ." auto
-      ". text . toc ." auto
-      ". text . mine ." 1fr
+      ". main . toc ." auto
+      ". main . mine ." 1fr
       ". last . mine ." auto
-      / var(--rd-edge) minmax(0, var(--measure-read)) minmax(40px, 88px) minmax(0, 1fr) var(
-        --rd-edge
-      );
-  }
-  .rd-main {
-    display: contents;
+      / var(--rd-edge) minmax(0, var(--measure-read)) minmax(40px, 1fr) 300px var(--rd-edge);
   }
   .rd-head {
     min-height: 250px;
@@ -237,23 +231,17 @@
     inset-inline-end: 0;
     width: 38%;
   }
-  .rd-dig + .rd-text {
-    padding-top: var(--rd-lead-gap);
+  :is(.rd-contents, .rd-mine) {
+    margin-top: var(--rd-lead-gap);
   }
-  .rd-contents {
-    padding-top: 28px;
-  }
-  .rd-contents:not([data-column]) ul {
-    display: flex;
-    flex-wrap: wrap;
-    column-gap: 18px;
-  }
-  .rd-mine {
+  .rd-contents ~ .rd-mine {
     margin-top: 24px;
   }
 }
 .app[data-style="field"][data-bp~="wide"]:not([data-bp~="single"]) .rd-col {
-  grid-template-columns: var(--rd-edge) minmax(0, 1fr) 32px 262px var(--rd-edge);
+  grid-template-columns:
+    var(--rd-edge) minmax(0, var(--measure-read)) minmax(32px, 1fr) 262px
+    var(--rd-edge);
 }
 
 .app[data-style="gallery"][data-bp~="single"] {
