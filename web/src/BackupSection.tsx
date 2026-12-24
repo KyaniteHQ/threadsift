@@ -1,171 +1,38 @@
 import { useState } from "react";
 
 import type { ExportStatus } from "../../src/core/contract/export-contract.ts";
-import { BackupFailure, BackupNote, BackupState } from "./BackupState.tsx";
-import { exportDownloadAddress } from "./export-api.ts";
-import {
-  EXPORT_TEXT,
-  failureLabel,
-  openItemsLabel,
-  oversizeLabel,
-  progressLabel,
-  readyDetailLabel,
-} from "./export-text.ts";
-import type { SectionSpec } from "./LoadedSection.tsx";
+import { Alert } from "./Alert.tsx";
+import { EXPORT_TEXT } from "./export-text.ts";
+import { ExportForm } from "./ExportForm.tsx";
+import { SettingException } from "./LoadedSection.tsx";
 import { useRestoreFlow } from "./restore-context.tsx";
 import { RestoreBlock } from "./RestoreBlock.tsx";
-import { BACKUP_ID } from "./routing.ts";
-import { SettingsResult } from "./SettingsForm.tsx";
-import { SwapButton } from "./SwapButton.tsx";
-import { useBackup } from "./use-backup.ts";
+import { backupException } from "./setting-exceptions.ts";
+import { BACKUP_PART, SettingHeading } from "./SettingParts.tsx";
+import type { Loaded } from "./settings-load-types.ts";
+import { SettingsSection } from "./SettingsSection.tsx";
 
-const STATUS_TEXT = {
-  none: null,
-  running: EXPORT_TEXT.running,
-  ready: EXPORT_TEXT.ready,
-  failed: null,
-} as const satisfies Record<ExportStatus["state"], string | null>;
-
-const STOP = { label: EXPORT_TEXT.stop, busyLabel: EXPORT_TEXT.stopping } as const;
-
-const DELETE = { label: EXPORT_TEXT.remove, busyLabel: EXPORT_TEXT.removing } as const;
-
-function detailOf(view: ExportStatus): string | null {
-  switch (view.state) {
-    case "none":
-    case "failed":
-      return null;
-    case "running":
-      return progressLabel(view.entries, view.dataBytes);
-    case "ready":
-      return readyDetailLabel(view.entries, view.zipBytes);
-    default:
-      return view satisfies never;
-  }
-}
-
-function openOf(view: ExportStatus): string | null {
-  switch (view.state) {
-    case "none":
-    case "failed":
-      return null;
-    case "running":
-      return openItemsLabel(view.openItems);
-    case "ready":
-      return (
-        openItemsLabel(view.openItems) ??
-        (view.suppliedDigests || view.pendingPages ? EXPORT_TEXT.pendingInput : null)
-      );
-    default:
-      return view satisfies never;
-  }
-}
-
-function warningsOf(view: ExportStatus): ReadonlyArray<string> {
-  const oversize = view.state === "ready" ? oversizeLabel(view.entries, view.zipBytes) : null;
-
-  return oversize === null ? [] : [oversize];
-}
-
-function State({ view }: Readonly<{ view: ExportStatus }>) {
-  const detail = detailOf(view);
-  const open = openOf(view);
-  const status = STATUS_TEXT[view.state];
-  const warnings = warningsOf(view);
-
-  return (
-    <>
-      <BackupState
-        phase={view.state}
-        working={view.state === "running"}
-        text={status}
-        spoken={status === null ? null : [status, ...warnings].join(" ")}
-      >
-        {(announced) => (
-          <>
-            {detail === null ? null : <p className="ai-meta">{detail}</p>}
-            {open === null ? null : <p className="ai-meta">{open}</p>}
-            {warnings.map((warning) => (
-              <p key={warning} className="ai-meta" aria-hidden={announced || undefined}>
-                {warning}
-              </p>
-            ))}
-          </>
-        )}
-      </BackupState>
-      <BackupFailure text={view.state === "failed" ? failureLabel(view.failure) : null} />
-    </>
-  );
-}
-
-function DownloadLink({ id, onPress }: Readonly<{ id: number; onPress: (id: number) => void }>) {
-  return (
-    <a
-      className="btn btn-acc"
-      href={exportDownloadAddress(id)}
-      download
-      onClick={() => {
-        onPress(id);
-      }}
-    >
-      {EXPORT_TEXT.download}
-    </a>
-  );
-}
-
-function BackupForm({
-  view,
-  changed,
-}: Readonly<{ view: ExportStatus; changed: (view: ExportStatus) => void }>) {
+export function BackupSection({
+  initial,
+}: Readonly<{ initial: Loaded<ExportStatus> | undefined }>) {
   const restore = useRestoreFlow();
-  const { busy, result, start, stop, remove } = useBackup(view, changed, restore.refresh);
-  const [pressed, setPressed] = useState<number | null>(null);
-  const downloading = view.state === "ready" && view.id === pressed;
-  const blocked = busy !== null;
-  const startable = view.state === "none" || view.state === "failed";
-  const removable = view.state === "ready" || view.state === "failed";
-  const running = view.state === "running";
-  const ending = running ? STOP : DELETE;
+  const [saved, setSaved] = useState<ExportStatus | null>(null);
+  const view = saved ?? (initial?.kind === "ready" ? initial.view : null);
 
   return (
-    <>
-      <State view={view} />
-      <div className="ai-actions">
-        {startable ? (
-          <SwapButton
-            label={EXPORT_TEXT.start}
-            busyLabel={EXPORT_TEXT.starting}
-            busy={busy === "start"}
-            blocked={blocked}
-            type="button"
-            onClick={start}
-          />
-        ) : null}
-        {view.state === "ready" ? <DownloadLink id={view.id} onPress={setPressed} /> : null}
-        {running || removable ? (
-          <SwapButton
-            label={ending.label}
-            busyLabel={ending.busyLabel}
-            busy={busy === (running ? "stop" : "remove")}
-            blocked={blocked}
-            type="button"
-            onClick={running ? stop : remove}
-            secondary
-          />
-        ) : null}
+    <SettingsSection id="backup" pending={initial === undefined}>
+      <SettingException exception={backupException(restore.view, view)} />
+      <div className="grid grid-cols-2 items-start gap-x-s6 gap-y-s5 medium:grid-cols-1">
+        <div className={BACKUP_PART}>
+          <SettingHeading name={EXPORT_TEXT.partTitle} help={EXPORT_TEXT.help} />
+          {view === null ? (
+            <Alert text={EXPORT_TEXT.loadFailed} />
+          ) : (
+            <ExportForm view={view} changed={setSaved} />
+          )}
+        </div>
+        <RestoreBlock restore={restore} />
       </div>
-      <BackupNote text={downloading ? EXPORT_TEXT.downloading : null} />
-      <SettingsResult outcome={result} />
-      <RestoreBlock restore={restore} />
-    </>
+    </SettingsSection>
   );
 }
-
-export const BACKUP_SECTION: SectionSpec<ExportStatus> = {
-  id: BACKUP_ID,
-  title: EXPORT_TEXT.sectionTitle,
-  intro: EXPORT_TEXT.intro,
-  loadFailed: EXPORT_TEXT.loadFailed,
-  lead: <p>{EXPORT_TEXT.caution}</p>,
-  Form: BackupForm,
-};

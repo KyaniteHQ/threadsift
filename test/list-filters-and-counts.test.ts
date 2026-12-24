@@ -11,7 +11,7 @@ import {
 import type { Filters } from "../web/src/filters.ts";
 import { matchedCount } from "../web/src/list-counts.ts";
 
-const NONE: Filters = { q: "", source: null, topic: null, tag: null };
+const NONE: Filters = { view: null, q: "", source: null, topic: null, tag: null };
 
 const requestOf = (query: string) => {
   const url = new URL(`/api/items${query}`, "http://threadsift.test");
@@ -25,6 +25,7 @@ describe("the library's search and filters ask the Item list the way the HTTP in
     assert.deepEqual(
       requestOf(
         queryOf({
+          ...NONE,
           q: "online backup",
           source: "reddit",
           topic: "Databases",
@@ -71,7 +72,7 @@ describe("the library tells a search, a chosen filter and an empty result apart"
   it("counts the chosen filters without the search", () => {
     assert.equal(chosenCount({ ...NONE, q: "sqlite" }), 0);
     assert.equal(chosenCount({ ...NONE, source: "x", topic: "Databases" }), 2);
-    assert.equal(chosenCount({ q: "", source: "x", topic: "t", tag: "g" }), 3);
+    assert.equal(chosenCount({ view: "all", q: "", source: "x", topic: "t", tag: "g" }), 3);
   });
 
   it("counts a search or a chosen filter as filtering", () => {

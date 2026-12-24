@@ -23,6 +23,8 @@ const LIST_READ_HOLD_MS = 1500;
 
 export const listReads = (url: URL) => url.pathname === "/api/items";
 
+export const aiSettings = (url: URL) => url.pathname === "/api/settings/ai";
+
 export async function holdListRead(route: Route): Promise<void> {
   if (route.request().method() === "GET") {
     await new Promise<void>((wait) => {
@@ -33,7 +35,7 @@ export async function holdListRead(route: Route): Promise<void> {
   await route.fallback();
 }
 
-export function heldGet() {
+export function heldRequest(method: string) {
   const reached = Promise.withResolvers<void>();
   const { promise, resolve } = Promise.withResolvers<void>();
 
@@ -41,12 +43,45 @@ export function heldGet() {
     reached: reached.promise,
     release: resolve,
     hold: async (route: Route): Promise<void> => {
-      if (route.request().method() === "GET") {
+      if (route.request().method() === method) {
         reached.resolve();
         await promise;
       }
 
       await route.fallback();
+    },
+  };
+}
+
+export const heldGet = () => heldRequest("GET");
+
+export function heldAnswer(method: string) {
+  const reached = Promise.withResolvers<void>();
+  const answered = Promise.withResolvers<void>();
+  const { promise, resolve } = Promise.withResolvers<void>();
+
+  return {
+    reached: reached.promise,
+    release: async (): Promise<void> => {
+      resolve();
+      await answered.promise;
+    },
+    hold: async (route: Route): Promise<void> => {
+      if (route.request().method() !== method) {
+        await route.fallback();
+
+        return;
+      }
+
+      const response = await route.fetch();
+      const headers = Object.fromEntries(
+        Object.entries(response.headers()).filter(([name]) => name !== "set-cookie"),
+      );
+
+      reached.resolve();
+      await promise;
+      await route.fulfill({ response, headers });
+      answered.resolve();
     },
   };
 }

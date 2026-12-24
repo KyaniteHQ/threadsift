@@ -1,110 +1,156 @@
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { READING_PROGRESS_MAX } from "../../src/core/contract/reading-progress.ts";
 import type { ReadingProgressRequest } from "../../src/core/contract/reading-progress.ts";
+import type { ItemWrites, Origin, WriteAnswer } from "./item-writes.ts";
 
-type Request = Readonly<ReadingProgressRequest>;
-
-type How = Readonly<{ keepalive: boolean; signal: AbortSignal | undefined }>;
-
-type Put = (id: number, request: Request, how: How) => Promise<Item | "stale">;
+export type Measurement = Readonly<ReadingProgressRequest> & { readonly itemRevision: number };
 
 export interface ProgressSender {
-  readonly keep: (id: number, request: Request) => void;
-  readonly flush: (id: number, request: Request) => void;
-  readonly pending: (id: number) => boolean;
+  readonly keep: (id: number, record: Measurement, refused: () => void) => void;
+  readonly flush: (id: number, record: Measurement | null, refused: () => void) => void;
 }
 
 export interface ProgressOutcome {
-  readonly answered: (item: Readonly<Item>) => void;
-  readonly reconcile: () => void;
+  readonly answered: (item: Item, origin: Origin) => void;
+  readonly lost: () => void;
+  readonly confirm: (id: number) => Promise<boolean>;
+}
+
+interface Sending {
+  readonly record: Measurement;
+  readonly refused: () => void;
 }
 
 interface Lane {
-  writing: AbortController;
-  inFlight: Request;
-  latest: Request | null;
+  open: number;
+  overlapped: boolean;
+  confirming: boolean;
+  latest: Sending | null;
 }
 
-function completes({ percent, readToEnd }: Request): boolean {
-  return percent === READING_PROGRESS_MAX || readToEnd === true;
-}
-
-function carrying(earlier: Request | null, next: Request): Request {
-  if (earlier === null || !completes(earlier) || completes(next)) return next;
-
-  return earlier.database === next.database && earlier.revision === next.revision
-    ? { ...next, readToEnd: true }
-    : next;
-}
+type Put = (id: number, record: Measurement) => Promise<WriteAnswer>;
 
 export const NO_PROGRESS_SENDER: ProgressSender = {
   keep: () => {},
   flush: () => {},
-  pending: () => false,
 };
 
-async function delivered(
-  put: Put,
-  { answered, reconcile }: Readonly<ProgressOutcome>,
-  id: number,
-  request: Request,
-  how: How,
-): Promise<void> {
-  try {
-    const reply = await put(id, request, how);
+function completes({ percent, readToEnd }: Measurement): boolean {
+  return percent === READING_PROGRESS_MAX || readToEnd === true;
+}
 
-    if (reply === "stale") reconcile();
-    else answered(reply);
-  } catch {
-    if (how.signal?.aborted !== true) reconcile();
+export type Identity = Pick<Measurement, "database" | "revision" | "itemRevision">;
+
+export function sameText(left: Identity, right: Identity): boolean {
+  return (
+    left.database === right.database &&
+    left.revision === right.revision &&
+    left.itemRevision === right.itemRevision
+  );
+}
+
+function carrying(waiting: Sending | null, next: Sending): Sending {
+  return waiting !== null &&
+    completes(waiting.record) &&
+    !completes(next.record) &&
+    sameText(waiting.record, next.record)
+    ? { ...next, record: { ...next.record, readToEnd: true } }
+    : next;
+}
+
+class ProgressLanes implements ProgressSender {
+  private readonly lanes = new Map<number, Lane>();
+  private readonly put: Put;
+  private readonly writes: ItemWrites;
+  private readonly outcome: ProgressOutcome;
+
+  constructor(put: Put, writes: ItemWrites, outcome: ProgressOutcome) {
+    this.put = put;
+    this.writes = writes;
+    this.outcome = outcome;
+  }
+
+  readonly keep: ProgressSender["keep"] = (id, record, refused) => {
+    const lane = this.laneOf(id);
+    const sending = carrying(lane.latest, { record, refused });
+
+    if (lane.open > 0) lane.latest = sending;
+    else void this.send(id, sending);
+  };
+
+  readonly flush: ProgressSender["flush"] = (id, record, refused) => {
+    const lane = this.lanes.get(id);
+    const waiting = lane?.latest ?? null;
+    const final = record === null ? waiting : carrying(waiting, { record, refused });
+
+    if (lane !== undefined) lane.latest = null;
+    if (final !== null) void this.send(id, final);
+  };
+
+  private laneOf(id: number): Lane {
+    const lane = this.lanes.get(id) ?? {
+      open: 0,
+      overlapped: false,
+      confirming: false,
+      latest: null,
+    };
+
+    this.lanes.set(id, lane);
+
+    return lane;
+  }
+
+  private async send(id: number, { record, refused }: Sending): Promise<void> {
+    const lane = this.laneOf(id);
+
+    lane.overlapped ||= lane.open > 0;
+    lane.open += 1;
+
+    const write = this.writes.leave(id);
+    const answer = await this.put(id, record).catch(() => null);
+    const origin = this.writes.settle(write, answer === null ? "lost" : "answered");
+
+    lane.open -= 1;
+
+    if (answer?.kind !== "stored") refused();
+
+    if (answer === null) {
+      this.outcome.lost();
+    } else {
+      this.outcome.answered(answer.item, origin);
+
+      if (lane.latest !== null && lane.latest.record.itemRevision < answer.item.revision) {
+        lane.latest = null;
+      }
+    }
+
+    await this.proceed(id);
+  }
+
+  private async proceed(id: number): Promise<void> {
+    const lane = this.laneOf(id);
+
+    if (lane.open > 0 || lane.confirming) return;
+
+    const { latest } = lane;
+
+    if (latest !== null) {
+      lane.latest = null;
+      await this.send(id, latest);
+    } else if (lane.overlapped) {
+      lane.confirming = true;
+      const confirmed = await this.outcome.confirm(id);
+      lane.confirming = false;
+      lane.overlapped = !confirmed || lane.open > 0;
+      await this.proceed(id);
+    } else this.lanes.delete(id);
   }
 }
 
-export function createProgressSender(put: Put, outcome: Readonly<ProgressOutcome>): ProgressSender {
-  const lanes = new Map<number, Lane>();
-
-  const drain = async (id: number, request: Request): Promise<void> => {
-    const signal = lanes.get(id)?.writing.signal;
-
-    await delivered(put, outcome, id, request, { keepalive: false, signal });
-
-    const lane = lanes.get(id);
-    const next = lane?.latest ?? null;
-
-    if (lane === undefined || next === null) {
-      lanes.delete(id);
-      return;
-    }
-
-    lane.latest = null;
-    lane.inFlight = next;
-    lane.writing = new AbortController();
-
-    return drain(id, next);
-  };
-
-  return {
-    keep: (id, request) => {
-      const lane = lanes.get(id);
-
-      if (lane === undefined) {
-        lanes.set(id, { writing: new AbortController(), inFlight: request, latest: null });
-        void drain(id, request);
-      } else {
-        lane.latest = carrying(lane.latest ?? lane.inFlight, request);
-      }
-    },
-    flush: (id, request) => {
-      const lane = lanes.get(id);
-
-      lane?.writing.abort();
-
-      const final = lane === undefined ? request : carrying(lane.latest ?? lane.inFlight, request);
-
-      if (lane !== undefined) lane.latest = null;
-
-      void delivered(put, outcome, id, final, { keepalive: true, signal: undefined });
-    },
-    pending: (id) => lanes.has(id),
-  };
+export function createProgressSender(
+  put: Put,
+  writes: ItemWrites,
+  outcome: ProgressOutcome,
+): ProgressSender {
+  return new ProgressLanes(put, writes, outcome);
 }

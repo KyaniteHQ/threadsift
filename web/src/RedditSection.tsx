@@ -1,16 +1,17 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useState } from "react";
 
+import type { RedditAccountView } from "../../src/core/contract/reddit-account-contract.ts";
 import type { RedditSettings } from "../../src/core/contract/reddit-contract.ts";
-import { sectionFor } from "./LoadedSection.tsx";
-import type { SectionSpec } from "./LoadedSection.tsx";
+import { LoadedPart } from "./LoadedSection.tsx";
+import { REDDIT_ACCOUNT_TEXT } from "./reddit-account-text.ts";
 import { saveRedditSettings } from "./reddit-api.ts";
 import { REDDIT_TEXT } from "./reddit-text.ts";
-import { ArchiveFillPickContext, REDDIT_ACCOUNT_SECTION } from "./RedditAccountSection.tsx";
+import { ArchiveFillPickContext, RedditAccountForm } from "./RedditAccountForm.tsx";
 import { SavedToggle } from "./SavedToggle.tsx";
-import { SectionList } from "./SectionList.tsx";
-import type { SettingsLoad } from "./settings-load-types.ts";
-import { linksOf } from "./settings-part.ts";
-import type { SectionEntry } from "./settings-part.ts";
+import { redditException } from "./setting-exceptions.ts";
+import { SETTING_FORM } from "./SettingParts.tsx";
+import type { Loaded } from "./settings-load-types.ts";
+import { SettingsSection } from "./SettingsSection.tsx";
 
 const saveArchiveFill = (archiveFill: boolean) => saveRedditSettings({ archiveFill });
 
@@ -28,49 +29,52 @@ function ArchiveFillRow({
   changed,
 }: Readonly<{ view: RedditSettings; changed: (view: RedditSettings) => void }>) {
   return (
-    <SavedToggle
-      id="reddit-archive"
-      text={ARCHIVE_TEXT}
-      value={view.archiveFill}
-      help={view.archiveFill ? REDDIT_TEXT.stateOn : REDDIT_TEXT.stateOff}
-      save={saveArchiveFill}
-      changed={changed}
-    />
+    <div className={SETTING_FORM}>
+      <SavedToggle
+        id="reddit-archive"
+        text={ARCHIVE_TEXT}
+        value={view.archiveFill}
+        help={REDDIT_TEXT.help}
+        save={saveArchiveFill}
+        changed={changed}
+      />
+    </div>
   );
 }
 
-const REDDIT_SECTION: SectionSpec<RedditSettings> = {
-  id: "reddit",
-  title: REDDIT_TEXT.sectionTitle,
-  intro: REDDIT_TEXT.intro,
-  loadFailed: REDDIT_TEXT.loadFailed,
-  Form: ArchiveFillRow,
-};
-
-interface RedditState {
-  readonly loaded: SettingsLoad;
-  readonly picked: (view: RedditSettings) => void;
-}
-
-const REDDIT_ENTRIES: ReadonlyArray<SectionEntry<RedditState>> = [
-  sectionFor("reddit", REDDIT_SECTION, (state) => state.picked),
-  sectionFor("redditAccount", REDDIT_ACCOUNT_SECTION),
-];
-
-export const REDDIT_SECTIONS = linksOf(REDDIT_ENTRIES);
-
-export function RedditSections({ loaded }: Readonly<{ loaded: SettingsLoad }>) {
+export function RedditSection({
+  archive,
+  account,
+}: Readonly<{
+  archive: Loaded<RedditSettings> | undefined;
+  account: Loaded<RedditAccountView> | undefined;
+}>) {
   const [pick, setPick] = useState<boolean>();
 
   const picked = useCallback((view: RedditSettings) => {
     setPick(view.archiveFill);
   }, []);
 
-  const state = useMemo(() => ({ loaded, picked }), [loaded, picked]);
-
   return (
-    <ArchiveFillPickContext value={pick}>
-      <SectionList entries={REDDIT_ENTRIES} state={state} />
-    </ArchiveFillPickContext>
+    <SettingsSection
+      id="reddit"
+      help={REDDIT_ACCOUNT_TEXT.help}
+      pending={archive === undefined || account === undefined}
+    >
+      <ArchiveFillPickContext value={pick}>
+        <LoadedPart
+          initial={account}
+          loadFailed={REDDIT_ACCOUNT_TEXT.loadFailed}
+          exception={redditException}
+          Form={RedditAccountForm}
+        />
+      </ArchiveFillPickContext>
+      <LoadedPart
+        initial={archive}
+        loadFailed={REDDIT_TEXT.loadFailed}
+        after={picked}
+        Form={ArchiveFillRow}
+      />
+    </SettingsSection>
   );
 }

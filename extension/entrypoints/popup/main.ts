@@ -2,7 +2,7 @@ import { browser } from "wxt/browser";
 
 import { logFailure } from "../../lib/log.ts";
 import { newestRequest } from "../../lib/newest-request.ts";
-import { button, element, replaceControls, say } from "../../lib/page-look.ts";
+import { button, element, mainButton, replaceControls, say } from "../../lib/page-look.ts";
 import { SAVE_PORT } from "../../lib/ports.ts";
 import {
   loadReddit,
@@ -52,9 +52,9 @@ function actions(state: Readonly<SaveState>): Array<HTMLElement> {
 
   switch (action) {
     case "settings":
-      return [button(TEXT.openSettings, () => void browser.runtime.openOptionsPage())];
+      return [mainButton(TEXT.openSettings, () => void browser.runtime.openOptionsPage())];
     case "retry":
-      return [button(TEXT.tryAgain, () => void saveAndOffer())];
+      return [mainButton(TEXT.tryAgain, () => void saveAndOffer())];
     case "none":
       return [];
     default:

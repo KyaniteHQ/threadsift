@@ -1,8 +1,7 @@
-import { and, count, desc, eq, sql } from "drizzle-orm";
+import { count, eq, sql } from "drizzle-orm";
 
-import { formatCursor } from "../../../core/contract/item-cursor.ts";
 import type { SavedPosition } from "../../../core/contract/item-cursor.ts";
-import { PAGE_SIZE, pageTail } from "../../../core/contract/paging.ts";
+import { topicColor } from "../../../core/contract/topic-color.ts";
 import { overviewState } from "../../../core/contract/topic-overview-contract.ts";
 import type {
   BuiltFrom,
@@ -14,29 +13,8 @@ import { providerSet } from "../../../core/kernel/provider-saved.ts";
 import { digests, items, topicPages } from "../../../core/kernel/schema.ts";
 import { readDisagreements } from "./known-disagreements.ts";
 import { hasOpenOverview, notBuiltFrom } from "./topic-coverage.ts";
+import { topicItems } from "./topic-items.ts";
 import { citedTitles, topicOfKey } from "./topic-lookup.ts";
-
-function pageQuery(db: Database, topicId: number, cursor: Readonly<SavedPosition> | null) {
-  const after =
-    cursor === null
-      ? undefined
-      : sql`(${items.savedAt}, ${items.id}) < (${cursor.savedAt}, ${cursor.id})`;
-
-  return db
-    .select({
-      id: items.id,
-      source: items.source,
-      savedAt: items.savedAt,
-      title: digests.title,
-      summary: digests.summary,
-      digest: digests.id,
-    })
-    .from(items)
-    .innerJoin(digests, eq(digests.itemId, items.id))
-    .where(and(eq(items.topicId, topicId), after))
-    .orderBy(desc(items.savedAt), desc(items.id))
-    .limit(PAGE_SIZE + 1);
-}
 
 function overviewReads(db: Database, topicId: number) {
   return db.batch([
@@ -99,28 +77,26 @@ export async function readTopicPage(
 
   if (topic === null) return undefined;
 
-  const [rows, { overview, total, builtFrom }, disagreements] = await Promise.all([
-    pageQuery(db, topic.id, cursor),
+  const [page, { overview, total, builtFrom }, disagreements] = await Promise.all([
+    topicItems(db, topic.id, cursor),
     readTopicOverview(db, topic.id),
     readDisagreements(db, topic.id),
   ]);
 
   const built = new Map(builtFrom.map(({ item, digest }) => [item, digest]));
-  const page = pageTail(rows, PAGE_SIZE, ({ savedAt, id }) =>
-    formatCursor({ sort: "saved-newest", savedAt, id }),
-  );
 
   return {
-    topic: { key: topic.key, name: topic.name, itemCount: total },
+    topic: {
+      key: topic.key,
+      name: topic.name,
+      color: topicColor(topic.id),
+      itemCount: total,
+    },
     overview,
     disagreements,
-    items: page.items.map((row) => ({
-      id: row.id,
-      source: row.source,
-      title: row.title,
-      summary: row.summary,
-      savedAt: row.savedAt,
-      inOverview: built.get(row.id) === row.digest,
+    items: page.items.map(({ digest, ...item }) => ({
+      ...item,
+      inOverview: built.get(item.id) === digest,
     })),
     next: page.next,
   };

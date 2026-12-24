@@ -2,8 +2,8 @@ import type { z } from "zod";
 
 import { commentCountOf } from "../core/contract/comment-view.ts";
 import type { CommentCount, CountColumns } from "../core/contract/comment-view.ts";
-import { fileRouteOf } from "../core/contract/file-keys.ts";
-import type { ItemImageSchema } from "../core/contract/item-image.ts";
+import { itemImageOf } from "../core/contract/item-image.ts";
+import type { ImageColumns, ItemImage } from "../core/contract/item-image.ts";
 import { itemPath } from "../core/contract/item-path.ts";
 import type { WaitSchema } from "../core/contract/item-wire.ts";
 import type { WaitReason } from "../core/contract/job-contract.ts";
@@ -12,18 +12,6 @@ import type { Audience } from "../core/contract/link-place.ts";
 import { shownStatus } from "../core/contract/shown-status.ts";
 import type { ShownStatus, ShownStatusInput } from "../core/contract/shown-status.ts";
 import type { ItemRow } from "../core/kernel/schema.ts";
-
-interface ImageColumns {
-  readonly imageKey: string | null;
-  readonly imageAlt: string | null;
-}
-
-function imageOf({
-  imageKey,
-  imageAlt,
-}: Readonly<ImageColumns>): z.infer<typeof ItemImageSchema> | null {
-  return imageKey === null ? null : { url: fileRouteOf(imageKey), alt: imageAlt ?? "" };
-}
 
 interface ViewInputs
   extends Pick<ShownStatusInput, "digestSource" | "linkOnly">, ImageColumns, CountColumns {
@@ -53,7 +41,7 @@ export function itemView<Row extends StatusRow>(
   ShownStatus & {
     readonly wait: Wait | null;
     readonly commentCount: CommentCount | null;
-    readonly image: z.infer<typeof ItemImageSchema> | null;
+    readonly image: ItemImage | null;
     readonly linkOnly: boolean;
   } {
   const { inputs, ...view } = row;
@@ -67,7 +55,7 @@ export function itemView<Row extends StatusRow>(
       audience === "public" ? itemAddressFor(row.normalizedUrl, audience) : row.normalizedUrl,
     ...shownStatus(read),
     wait: waitOf(read),
-    image: imageOf(inputs),
+    image: itemImageOf(inputs),
     commentCount: commentCountOf(inputs),
     linkOnly: inputs.linkOnly,
   };

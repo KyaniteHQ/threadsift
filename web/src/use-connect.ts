@@ -3,6 +3,7 @@ import { useCallback } from "react";
 import { startConnect } from "./ai-api.ts";
 import type { AiView } from "./ai-api.ts";
 import { AI_TEXT } from "./ai-text.ts";
+import { useRoute } from "./navigate-context.ts";
 import { LEAVING } from "./use-ai-phase.ts";
 import type { AiPhase, Outcome } from "./use-ai-phase.ts";
 import type { FieldState } from "./use-form.ts";
@@ -41,6 +42,7 @@ export function useConnect(
   const { value: modelValue, fail: failModel } = model;
   const { clear: clearKey } = key;
   const { key: credential, revision } = view;
+  const { now, visit } = useRoute();
   const noSealingKey = credential === "no-sealing-key";
 
   return useCallback(() => {
@@ -64,10 +66,12 @@ export function useConnect(
 
       if ("failure" in started) return failure(started.failure);
 
+      if (now().visit !== visit) return { kind: "ok", text: AI_TEXT.connectReady };
+
       clearKey();
       window.location.assign(started.url);
 
       return LEAVING;
     });
-  }, [noSealingKey, modelValue, revision, failModel, clearKey, run, refuse, clear]);
+  }, [noSealingKey, modelValue, revision, failModel, clearKey, run, refuse, clear, now, visit]);
 }

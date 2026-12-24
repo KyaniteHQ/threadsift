@@ -3,10 +3,12 @@ import { whereOf } from "../../src/core/contract/link-place.ts";
 import { isRetryable, readOutcomeOf } from "../../src/core/contract/read-outcome.ts";
 import type { ReadCause } from "../../src/core/contract/read-outcome.ts";
 import { isXStoppedReadNote } from "../../src/core/contract/x-read-note.ts";
-import type { ItemChange, SaveTarget } from "./api.ts";
+import type { ItemChange } from "./api.ts";
+import type { Shown } from "./shown.ts";
 import {
   CARD_TITLES,
   digestFailureText,
+  INPUT_ERRORS,
   NOTICES,
   failureTitleOf,
   noticeDetail,
@@ -16,12 +18,6 @@ import type { NoticeKey } from "./text.ts";
 import { waitText } from "./wait-text.ts";
 import { X_API_KEPT_NOTICES } from "./x-api-text.ts";
 import { X_COPY_RESULT } from "./x-text.ts";
-
-export type Shown = Readonly<{ seq: number; url: string }> &
-  (
-    | { readonly kind: "notice"; readonly key: NoticeKey; readonly retry: SaveTarget | null }
-    | { readonly kind: "item"; readonly itemId: number; readonly change: ItemChange }
-  );
 
 export interface Face {
   readonly icon: "spin" | "check" | "refresh" | "warn";
@@ -272,12 +268,12 @@ export function faceOf(shown: Readonly<Shown>, items: ReadonlyArray<Item>): Face
       tone: "tone-warn",
       title: NOTICES[shown.key],
       name: null,
-      note: noticeDetail(shown.key, shown.retry === null ? "paste" : "retry"),
+      note: noticeDetail(shown.key),
       wait: null,
       itemTitle: null,
       alert: true,
       closes: false,
-      actions: shown.retry === null ? "dismiss" : "retry",
+      actions: INPUT_ERRORS.has(shown.key) ? "dismiss" : "retry",
     };
   }
 

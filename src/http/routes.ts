@@ -12,12 +12,14 @@ import { registerBotInstallRoutes } from "../features/bot/http/bot-install-route
 import { registerExportRoutes } from "../features/export/http/export-routes.ts";
 import { registerGithubRoutes } from "../features/github/http/github-routes.ts";
 import { registerDeleteItemRoute } from "../features/item/http/delete-item-route.ts";
+import { registerGuardedDeleteRoute } from "../features/item/http/guarded-delete-route.ts";
 import { registerHighlightRoutes } from "../features/item/http/highlight-routes.ts";
 import { registerItemDetailRoute } from "../features/item/http/item-detail-route.ts";
 import { registerItemRoutes } from "../features/item/http/item-routes.ts";
 import { registerNoteRoutes } from "../features/item/http/note-routes.ts";
+import { registerReadMarkRoute } from "../features/item/http/read-mark-route.ts";
 import { registerReadingProgressRoute } from "../features/item/http/reading-progress-route.ts";
-import { registerTodayRoute } from "../features/item/http/today-route.ts";
+import { registerShelfRoutes } from "../features/item/http/shelf-routes.ts";
 import { registerFileRoutes } from "../features/media/http/file-routes.ts";
 import { registerBatchRoutes } from "../features/paste/http/batch-routes.ts";
 import { registerBookmarkWindowRoute } from "../features/paste/http/bookmark-window-route.ts";
@@ -47,7 +49,8 @@ export function registerRoutes(
     registerSaveRoute,
     registerItemRoutes,
     registerReadingProgressRoute,
-    registerTodayRoute,
+    registerReadMarkRoute,
+    registerShelfRoutes,
     registerItemDetailRoute,
     registerHighlightRoutes,
     registerNoteRoutes,
@@ -55,6 +58,7 @@ export function registerRoutes(
     registerBookmarkWindowRoute,
     registerImportRoute,
     registerDeleteItemRoute,
+    registerGuardedDeleteRoute,
     registerExportRoutes,
     registerLogRoute,
     registerProposalRoutes,

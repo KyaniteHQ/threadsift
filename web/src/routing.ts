@@ -4,228 +4,169 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
-import type { MouseEvent } from "react";
+import type { MouseEvent, RefObject } from "react";
 import { z } from "zod";
 
 import { itemIdOf, itemPath } from "../../src/core/contract/item-path.ts";
+import type { ShareArrival } from "../../src/core/contract/share-address.ts";
+import { WholeCount } from "../../src/core/contract/whole-count.ts";
+import { addressIn, arrivalAt, isItem, pathOf } from "./address.ts";
+import { reduceRoute, startRoute } from "./route-state.ts";
+import type { Entry, RouteEvent, RouteState, RouteStep } from "./route-state.ts";
 
 export const SCREEN_TRANSITION = "navigation";
 
-export const SETTINGS_PATH = "/settings";
-export const AI_SETTINGS_PATH = `${SETTINGS_PATH}#ai`;
-export const TOKENS_ID = "tokens";
-export const BACKUP_ID = "backup";
-export const TOKENS_SETTINGS_PATH = `${SETTINGS_PATH}#${TOKENS_ID}`;
-export const BACKUP_SETTINGS_PATH = `${SETTINGS_PATH}#${BACKUP_ID}`;
-
-export const OBSIDIAN_ID = "obsidian";
-
-const OBSIDIAN_ALIAS = "/settings/obsidian";
-
-export const HIGHLIGHTS_PATH = "/highlights";
-
-export const IMPORT_PATH = "/import";
-
-export const BOT_SETUP_PATH = "/bot-setup";
-
-export const INDEX_PATH = "/topics";
-
-export const LOG_PATH = "/log";
-
-export const PROPOSALS_PATH = "/proposals";
-
-export const TODAY_PATH = "/today";
-
-export const RESET_PATH = "/reset";
-
-export type ItemWrite = "open" | "step";
-
-export interface Route {
+export interface Route extends Pick<RouteState, "address" | "back" | "visit" | "opener"> {
   readonly path: string;
   readonly openId: number | null;
+  readonly arrival: ShareArrival | null;
+  readonly now: () => Pick<RouteState, "address" | "back" | "visit">;
   readonly navigate: (to: string) => void;
-  readonly replace: (to: string) => void;
-  readonly openItem: (id: number, write: ItemWrite) => void;
+  readonly step: (id: number) => void;
   readonly leave: () => void;
+  readonly renew: () => void;
+  readonly replace: (to: string, visit: number) => void;
+  readonly refine: (to: string, visit: number) => void;
+  readonly gone: (visit: number) => void;
+  readonly deliver: (visit: number) => void;
+  readonly hold: (visit: number) => void;
 }
 
-export const LIBRARY_PATH = "/";
+const EntrySchema = z
+  .object({ back: z.string().nullable().catch(null), at: WholeCount.nullable().catch(null) })
+  .catch({ back: null, at: null });
 
-const TRAVERSAL_WAIT_MS = 1000;
-
-interface Leaving {
-  readonly address: string;
-  readonly at: number;
+function entryHere(): Entry {
+  return { address: addressIn(window.location), ...EntrySchema.parse(window.history.state) };
 }
 
-function waiting(leaving: Leaving | null): leaving is Leaving {
-  return leaving !== null && performance.now() - leaving.at < TRAVERSAL_WAIT_MS;
-}
-
-function withoutTrailingSlash(pathname: string): string {
-  return pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
-}
-
-function pageOf(pathname: string): string {
-  const path = withoutTrailingSlash(pathname);
-
-  return path === OBSIDIAN_ALIAS ? SETTINGS_PATH : path;
-}
-
-export function currentPath(): string {
-  return pageOf(window.location.pathname);
-}
-
-export function onItem(): boolean {
-  return itemIdOf(currentPath()) !== null;
-}
-
-export function pathOf(to: string): string {
-  return pageOf(new URL(to, window.location.origin).pathname);
-}
-
-export function sectionOf(to: string): string {
-  const { pathname, hash } = new URL(to, window.location.origin);
-
-  return hash === "" && withoutTrailingSlash(pathname) === OBSIDIAN_ALIAS
-    ? OBSIDIAN_ID
-    : hash.slice(1);
-}
-
-export function settleSectionAddress(): void {
-  const { pathname, search, hash } = window.location;
-
-  if (withoutTrailingSlash(pathname) === OBSIDIAN_ALIAS) {
-    window.history.replaceState(
-      window.history.state,
-      "",
-      `${SETTINGS_PATH}${search}${hash === "" ? `#${OBSIDIAN_ID}` : hash}`,
-    );
+function written({ state, writes }: RouteStep): RouteState {
+  for (const { kind, address, back, at } of writes) {
+    if (kind === "push") window.history.pushState({ back, at }, "", address);
+    else window.history.replaceState({ back, at }, "", address);
   }
+
+  return state;
 }
 
-function addressOf(to: string): string {
-  const { search, hash } = new URL(to, window.location.origin);
-
-  return `${pathOf(to)}${search}${hash}`;
+export function enterRoute(): RouteState {
+  return written(startRoute(entryHere()));
 }
 
-const EntrySchema = z.object({ from: z.string() });
-
-function openedFromLibrary(): boolean {
-  const entry = EntrySchema.safeParse(window.history.state);
-
-  return entry.success && entry.data.from === LIBRARY_PATH;
-}
-
-function usePopstate(show: (path: string) => void): void {
+function usePopstate(live: RefObject<RouteState>, draw: () => void): void {
   useEffect(() => {
     let pending: number | undefined;
 
-    const update = () => {
+    const arrive = () => {
+      live.current = written(reduceRoute(live.current, { kind: "arrive", entry: entryHere() }));
       window.clearTimeout(pending);
       // React renders a transition that starts inside a popstate event synchronously, which shows a Suspense fallback: https://github.com/react/react/blob/v19.3.1/packages/react-dom-bindings/src/client/ReactFiberConfigDOM.js#L788
-      pending = window.setTimeout(() => {
-        show(currentPath());
-      }, 0);
+      pending = window.setTimeout(draw, 0);
     };
 
-    window.addEventListener("popstate", update);
+    window.addEventListener("popstate", arrive);
 
     return () => {
       window.clearTimeout(pending);
-      window.removeEventListener("popstate", update);
+      window.removeEventListener("popstate", arrive);
     };
-  }, [show]);
+  }, [draw, live]);
 }
 
-function useClosing(replace: Route["replace"], setPath: (path: string) => void) {
-  const leaving = useRef<Leaving | null>(null);
+function useRouteState(entered: RouteState) {
+  const [drawn, setDrawn] = useState(entered);
+  const live = useRef(entered);
+  const shown = useRef(entered.address);
 
-  const arrive = useCallback(
-    (arrived: string) => {
-      const wasLeaving = waiting(leaving.current);
-      leaving.current = null;
+  const draw = useCallback(() => {
+    const next = live.current;
 
-      if (wasLeaving && itemIdOf(arrived) !== null) replace(LIBRARY_PATH);
-      else setPath(arrived);
-    },
-    [replace, setPath],
-  );
-
-  const closeItem = useCallback(() => {
-    if (onItem()) replace(LIBRARY_PATH);
-  }, [replace]);
-
-  const leave = useCallback(() => {
-    const pending = leaving.current;
-
-    if (!onItem() || (waiting(pending) && pending.address === window.location.href)) return;
-
-    if (openedFromLibrary()) {
-      leaving.current = { address: window.location.href, at: performance.now() };
-      window.history.back();
-      setPath(LIBRARY_PATH);
-    } else {
-      replace(LIBRARY_PATH);
-    }
-  }, [replace, setPath]);
-
-  return { arrive, closeItem, leave };
-}
-
-export function usePath() {
-  const [path, show] = useState(currentPath);
-  const shown = useRef(path);
-
-  useLayoutEffect(() => {
-    shown.current = path;
-  }, [path]);
-
-  const setPath = useCallback((next: string) => {
     startTransition(() => {
-      if ((itemIdOf(shown.current) === null) !== (itemIdOf(next) === null)) {
-        addTransitionType(SCREEN_TRANSITION);
-      }
-      show(next);
+      if (isItem(shown.current) !== isItem(next.address)) addTransitionType(SCREEN_TRANSITION);
+      setDrawn(next);
     });
   }, []);
 
-  const navigate = useCallback(
-    (to: string) => {
-      if (addressOf(to) === addressOf(window.location.href)) return;
+  const send = useCallback(
+    (event: RouteEvent) => {
+      const before = live.current;
+      const next = written(reduceRoute(before, event));
+      live.current = next;
 
-      window.history.pushState({ from: window.location.pathname }, "", to);
-      setPath(pathOf(to));
+      if (next.visit !== before.visit || next.address !== before.address) draw();
     },
-    [setPath],
+    [draw],
   );
 
-  const replace = useCallback(
-    (to: string) => {
-      window.history.replaceState(window.history.state, "", to);
-      setPath(pathOf(to));
-    },
-    [setPath],
+  useLayoutEffect(() => {
+    shown.current = drawn.address;
+    send({ kind: "drawn", drawn });
+  }, [drawn, send]);
+
+  usePopstate(live, draw);
+
+  return { drawn, live, send };
+}
+
+function useActions(live: Readonly<RefObject<RouteState>>, send: (event: RouteEvent) => void) {
+  return useMemo(
+    () => ({
+      now: () => live.current,
+      navigate: (to: string) => {
+        send({ kind: "open", to });
+      },
+      step: (id: number) => {
+        send({ kind: "step", to: itemPath(id) });
+      },
+      leave: () => {
+        send({ kind: "leave" });
+      },
+      renew: () => {
+        send({ kind: "renew" });
+      },
+      replace: (to: string, visit: number) => {
+        send({ kind: "replace", to, visit });
+      },
+      refine: (to: string, visit: number) => {
+        send({ kind: "refine", to, visit });
+      },
+      gone: (visit: number) => {
+        send({ kind: "gone", visit });
+      },
+      deliver: (visit: number) => {
+        send({ kind: "deliver", visit });
+      },
+      hold: (visit: number) => {
+        send({ kind: "hold", visit });
+      },
+    }),
+    [live, send],
   );
+}
 
-  const openItem = useCallback(
-    (id: number, write: ItemWrite) => {
-      const unseen = itemIdOf(shown.current) === null;
+export function useRouting(entered: RouteState): Route {
+  const { drawn, live, send } = useRouteState(entered);
+  const actions = useActions(live, send);
+  const { address, back, visit, opener } = drawn;
 
-      if (onItem() && (write === "step" || unseen)) replace(itemPath(id));
-      else navigate(itemPath(id));
-    },
-    [navigate, replace],
-  );
-  const { arrive, closeItem, leave } = useClosing(replace, setPath);
+  return useMemo(() => {
+    const path = pathOf(address);
 
-  usePopstate(arrive);
-
-  return { path, navigate, replace, openItem, leave, closeItem };
+    return {
+      address,
+      back,
+      visit,
+      opener,
+      path,
+      openId: itemIdOf(path),
+      arrival: arrivalAt(address),
+      ...actions,
+    };
+  }, [actions, address, back, opener, visit]);
 }
 
 export function hasModifier({

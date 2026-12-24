@@ -7,6 +7,7 @@ import {
 } from "../../src/core/contract/highlights-page-wire.ts";
 import type { ItemDetail } from "../../src/core/contract/item-detail-wire.ts";
 import {
+  ItemChangedSchema,
   ItemDetailResponseSchema,
   ItemListResponseSchema,
   ItemPageResponseSchema,
@@ -15,7 +16,6 @@ import {
   SavedItemResponseSchema,
 } from "../../src/core/contract/item-route-wire.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
-import type { ReadingProgressRequest } from "../../src/core/contract/reading-progress.ts";
 import { SaveRefusalSchema } from "../../src/core/contract/save-wire.ts";
 import {
   OverviewRetryResponseSchema,
@@ -25,7 +25,6 @@ import type { Overview, TopicPage } from "../../src/core/contract/topic-overview
 import { topicApiPath } from "../../src/core/contract/topic-path.ts";
 import {
   callOk,
-  del,
   parsedBody,
   parsedFrom,
   parsedOrGone,
@@ -36,6 +35,8 @@ import {
 } from "./calls.ts";
 import { queryOf } from "./filters.ts";
 import type { Filters, ListQuery } from "./filters.ts";
+import type { WriteAnswer } from "./item-writes.ts";
+import type { Measurement } from "./progress-sender.ts";
 import { RESTORING, callUnlessRestoring, isRestoring } from "./unavailable.ts";
 import type { Restoring } from "./unavailable.ts";
 import { DATABASE_WRITE_DEADLINE_MS, PASTE_DEADLINE_MS } from "./write-deadlines.ts";
@@ -65,23 +66,22 @@ export function fetchRelatedPick(id: number, signal: AbortSignal): Promise<boole
   );
 }
 
-export async function putReadingProgress(
-  id: number,
-  request: Readonly<ReadingProgressRequest>,
-  { keepalive, signal }: Readonly<{ keepalive: boolean; signal: AbortSignal | undefined }>,
-): Promise<Item | "stale"> {
+async function writeAnswerOf(response: Response): Promise<WriteAnswer> {
+  if (response.status === 409) {
+    return { kind: "changed", item: (await parsedBody(response, ItemChangedSchema)).item };
+  }
+
+  return { kind: "stored", item: (await parsedBody(response, ItemResponseSchema)).item };
+}
+
+export async function putReadingProgress(id: number, record: Measurement): Promise<WriteAnswer> {
   const response = await callOk(
     put(DATABASE_WRITE_DEADLINE_MS),
     `/api/items/${id}/reading-progress`,
-    {
-      json: request,
-      keepalive,
-      signal,
-      tolerates: [409],
-    },
+    { json: record, keepalive: true, tolerates: [409] },
   );
 
-  return response.status === 409 ? "stale" : (await parsedBody(response, ItemResponseSchema)).item;
+  return writeAnswerOf(response);
 }
 
 function filteredReads<Query extends Filters>() {
@@ -165,13 +165,6 @@ export async function saveLink(url: string): Promise<SaveResult> {
   if (response.status === 201) return { kind: "item", change: "added", item };
 
   return { kind: "item", change: refreshedOf(true, item.fetch) ? "refreshed" : "known", item };
-}
-
-export async function removeItem(id: number, database: string): Promise<void> {
-  await callOk(del(DATABASE_WRITE_DEADLINE_MS), `/api/items/${id}`, {
-    tolerates: [404],
-    database,
-  });
 }
 
 export async function regenerateDigest(id: number, database: string): Promise<SaveResult> {

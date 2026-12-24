@@ -2,11 +2,15 @@ import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import { z } from "zod";
 
-import { LAYOUT } from "../design/system/settings-table.ts";
-import type { Settings } from "../design/system/settings-table.ts";
-import { SETTINGS } from "../web/src/access-text.ts";
-import { ANNOUNCE_SETTLE_MS } from "../web/src/Announcement.tsx";
-import { INSTANCE_LABEL, MENU_LABEL } from "../web/src/text.ts";
+import { COMMENTS_TITLE } from "../src/core/contract/reader-text.ts";
+import { SETTING_IDS, settingPath } from "../web/src/address.ts";
+import type { SettingId } from "../web/src/address.ts";
+import { PAGE } from "../web/src/pages.ts";
+import { MORE_LABEL } from "../web/src/reader-text.ts";
+import { EXCEPTION_TEXT } from "../web/src/setting-exceptions.ts";
+import { SETTING_TITLES, SETTINGS_PAGE } from "../web/src/settings-text.ts";
+import { MENU_LABEL, MESSAGES_LABEL, PAGES_NAV_LABEL } from "../web/src/text.ts";
+import { ANNOUNCE_SETTLE_MS } from "../web/src/use-announcement.ts";
 
 export const PHONE = { width: 390, height: 844 };
 
@@ -47,14 +51,6 @@ export async function spokenSoFar(scope: Locator): Promise<ReadonlyArray<string>
   return z.array(z.string()).parse(JSON.parse((await scope.getAttribute("data-spoken")) ?? "[]"));
 }
 
-function layoutLabel(id: Settings["layout"]) {
-  const option = LAYOUT.options.find((candidate) => candidate.id === id);
-  if (option === undefined) throw new Error(`the Layout setting has no option ${id}`);
-  return option.label;
-}
-
-export const [LIST, GRID] = [layoutLabel("list"), layoutLabel("grid")];
-
 const TARGET_PX = 44;
 
 export async function expectTarget(target: Locator): Promise<void> {
@@ -94,25 +90,60 @@ export async function atPhoneWidth(page: Page, steps: () => Promise<void>): Prom
   await expect(app(page)).not.toHaveAttribute("data-bp", IN_PHONE_BAND);
 }
 
+const MENU_NAME = new RegExp(`^${MENU_LABEL}\\b`, "u");
+
+export const messages = (page: Page) =>
+  page.getByRole("region", { name: MESSAGES_LABEL, exact: true }).locator(":scope > div");
+
 const masthead = (page: Page) => page.getByRole("banner");
 
-export async function openOwnerMenu(page: Page): Promise<void> {
-  await masthead(page).getByRole("button", { name: INSTANCE_LABEL, exact: true }).click();
+export const menuButton = (page: Page) => masthead(page).getByRole("button", { name: MENU_NAME });
+
+export async function asDemoVisitor(page: Page): Promise<() => Promise<void>> {
+  const session = "**/api/session";
+
+  await page.route(session, async (route) => {
+    const response = await route.fetch();
+    const read: unknown = await response.json();
+
+    await route.fulfill({ response, json: Object.assign({}, read, { state: "demo" }) });
+  });
+
+  return () => page.unroute(session);
 }
 
-export async function openPhoneMenu(page: Page): Promise<void> {
-  await masthead(page).getByRole("button", { name: MENU_LABEL, exact: true }).click();
+export async function openOwnerMenu(page: Page): Promise<void> {
+  await menuButton(page).click();
+}
+
+export const menuEntry = (page: Page, name: string) =>
+  page.getByRole("menu").getByRole("menuitem", { name, exact: true });
+
+export const mainPages = (page: Page) =>
+  page.getByRole("navigation", { name: PAGES_NAV_LABEL, exact: true });
+
+export async function openReaderMenu(page: Page): Promise<void> {
+  await page.getByRole("button", { name: MORE_LABEL, exact: true }).click();
+}
+
+export async function jumpToComments(page: Page): Promise<void> {
+  await openReaderMenu(page);
+  await menuEntry(page, COMMENTS_TITLE).click();
 }
 
 export async function openFromMasthead(page: Page, name: string): Promise<void> {
   await page.goto("/");
-  await masthead(page).getByRole("link", { name, exact: true }).click();
+  await mainPages(page).getByRole("link", { name, exact: true }).click();
+}
+
+export async function openFromMenu(page: Page, name: string): Promise<void> {
+  await page.goto("/");
+  await openOwnerMenu(page);
+  await menuEntry(page, name).click();
 }
 
 export async function openInstanceSettings(page: Page): Promise<void> {
-  await page.goto("/");
-  await openOwnerMenu(page);
-  await page.getByRole("link", { name: SETTINGS.instanceSettings, exact: true }).click();
+  await openFromMenu(page, PAGE.settings.label);
 }
 
 export async function expectNoSidewaysScroll(page: Page): Promise<void> {
@@ -151,10 +182,55 @@ export async function expectScrollEnded(scroller: Locator): Promise<void> {
     .toBe(0);
 }
 
-export const layoutGroup = (page: Page) =>
-  page.getByRole("radiogroup", { name: LAYOUT.label, exact: true });
+export const settingList = (page: Page) =>
+  page.getByRole("navigation", { name: SETTINGS_PAGE.title, exact: true });
 
-export async function pickLayout(page: Page, name: string, id: string): Promise<void> {
-  await layoutGroup(page).getByRole("radio", { name, exact: true }).check();
-  await expect(page.locator(".app")).toHaveAttribute("data-layout", id);
+export const settingEntry = (page: Page, id: SettingId) =>
+  settingList(page).locator(`a[href="${settingPath(id)}"]`);
+
+export const setting = (page: Page, id: SettingId) =>
+  page.getByRole("region", { name: SETTING_TITLES[id], exact: true });
+
+export const settingHeading = (page: Page, id: SettingId) =>
+  page.getByRole("heading", { level: 2, name: SETTING_TITLES[id], exact: true });
+
+const displayedSettings = (page: Page): Promise<ReadonlyArray<string>> =>
+  page.evaluate(
+    (ids) =>
+      ids.filter((id) => {
+        const section = document.querySelector(`#${id}`);
+
+        return section?.checkVisibility() === true;
+      }),
+    SETTING_IDS,
+  );
+
+export async function expectDisplayed(page: Page, id: SettingId | null): Promise<void> {
+  await expect.poll(() => displayedSettings(page)).toEqual(id === null ? [] : [id]);
+}
+
+export async function expectSetting(page: Page, id: SettingId): Promise<void> {
+  await expect(page).toHaveURL(new RegExp(`${settingPath(id)}$`, "u"));
+  await expect(settingHeading(page, id)).toBeFocused();
+  await expectDisplayed(page, id);
+}
+
+export async function goToSetting(page: Page, id: SettingId): Promise<void> {
+  await settingEntry(page, id).click();
+  await expectSetting(page, id);
+}
+
+export async function openSetting(page: Page, id: SettingId): Promise<void> {
+  await page.goto(settingPath(id));
+  await expectSetting(page, id);
+}
+
+export async function expectException(
+  page: Page,
+  id: SettingId,
+  exception: keyof typeof EXCEPTION_TEXT | null,
+): Promise<void> {
+  const words = exception === null ? "" : EXCEPTION_TEXT[exception];
+
+  await expect(settingEntry(page, id)).toHaveText(`${SETTING_TITLES[id]}${words}`);
 }

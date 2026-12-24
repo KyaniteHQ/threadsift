@@ -12,6 +12,8 @@ export interface PostHeading {
   readonly title: string;
 }
 
+export type ReportHeadings = (headings: ReadonlyArray<PostHeading>) => void;
+
 export const HEADING_LEVELS: ReadonlyArray<HeadingLevel> = Object.values(HEADING_TAGS);
 
 export const NO_HEADINGS: ReadonlyArray<PostHeading> = [];

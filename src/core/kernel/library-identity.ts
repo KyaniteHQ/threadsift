@@ -4,7 +4,7 @@ import type { BatchItem } from "drizzle-orm/batch";
 
 import { LIBRARY_CHANGED_CODE } from "../contract/access-contract.ts";
 import type { Database } from "./database.ts";
-import { guardHolds, guardedWrites, unlessRefused } from "./guards.ts";
+import { guardHolds, guardedResults } from "./guards.ts";
 import { isClosed } from "./restore-hold.ts";
 import { databaseIdentity } from "./schema.ts";
 
@@ -52,9 +52,5 @@ export async function showingLibrary(
   shown: ShownLibrary,
   writes: ReadonlyArray<BatchItem<"sqlite">>,
 ): Promise<ReadonlyArray<unknown> | LibraryChanged> {
-  const results = await unlessRefused(() =>
-    db.batch(guardedWrites(db, showsLibrary(shown), writes)),
-  );
-
-  return results === null ? LIBRARY_CHANGED : results.slice(1, -1);
+  return (await guardedResults(db, showsLibrary(shown), writes)) ?? LIBRARY_CHANGED;
 }

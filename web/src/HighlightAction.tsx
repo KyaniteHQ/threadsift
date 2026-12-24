@@ -10,8 +10,6 @@ import { placePopover, placementOf } from "./place-popover.ts";
 import { QuoteText } from "./QuoteText.tsx";
 import {
   ELLIPSIS,
-  KEEP_GROUP,
-  KEEP_LABEL,
   REMOVE_GROUP,
   REMOVE_LABEL,
   contextTail,
@@ -19,6 +17,7 @@ import {
   removeNamed,
 } from "./reader-text.ts";
 import { readerTitleOf } from "./reveal.ts";
+import { CopyAction, SelectionActions } from "./SelectionActions.tsx";
 
 function placedWhileShown(element: HTMLElement, panel: Readonly<Panel>): () => void {
   if (!element.matches(":popover-open")) element.showPopover();
@@ -84,7 +83,14 @@ function RemoveButton({
   id,
   label,
   described,
-}: Readonly<{ panel: RemovePanel; id: number; label: string; described?: string }>) {
+  children,
+}: Readonly<{
+  panel: RemovePanel;
+  id: number;
+  label?: string;
+  described?: string;
+  children: string;
+}>) {
   const { remove } = useHighlights();
   const button = useRef<HTMLButtonElement>(null);
 
@@ -107,12 +113,12 @@ function RemoveButton({
     <button
       ref={button}
       type="button"
-      className="btn"
+      className="hl-act"
       aria-label={label}
       aria-describedby={described}
       onClick={removeIt}
     >
-      {REMOVE_LABEL}
+      {children}
     </button>
   );
 }
@@ -122,7 +128,7 @@ function RowPart({
   className,
   whole,
   children,
-}: Readonly<{ id: string; className: string; whole: string | null; children: ReactNode }>) {
+}: Readonly<{ id: string; className?: string; whole: string | null; children: ReactNode }>) {
   return whole === null ? (
     <span id={id} className={className}>
       {children}
@@ -150,7 +156,7 @@ function RemoveRow({ panel, highlight }: Readonly<{ panel: RemovePanel; highligh
     <li className="hl-pop-row">
       <span className="hl-quote" dir="auto">
         <span>
-          <RowPart id={parts[0]} className="hl-ctx" whole={before === prefix ? null : prefix}>
+          <RowPart id={parts[0]} whole={before === prefix ? null : prefix}>
             <QuoteText text={before} />
           </RowPart>
           <RowPart id={parts[1]} className="hl-exact" whole={tail === null ? null : exact}>
@@ -162,7 +168,7 @@ function RemoveRow({ panel, highlight }: Readonly<{ panel: RemovePanel; highligh
               </>
             )}
           </RowPart>
-          <span id={parts[2]} className="hl-ctx">
+          <span id={parts[2]}>
             <QuoteText text={suffix} />
           </span>
         </span>
@@ -172,7 +178,9 @@ function RemoveRow({ panel, highlight }: Readonly<{ panel: RemovePanel; highligh
         id={highlight.id}
         label={removeNamed(exact)}
         described={parts.join(" ")}
-      />
+      >
+        {REMOVE_LABEL}
+      </RemoveButton>
     </li>
   );
 }
@@ -194,7 +202,12 @@ function RemoveAction({
   }
 
   return only === undefined ? null : (
-    <RemoveButton panel={panel} id={only.id} label={REMOVE_GROUP} />
+    <div className="hl-acts">
+      <RemoveButton panel={panel} id={only.id}>
+        {REMOVE_GROUP}
+      </RemoveButton>
+      <CopyAction text={only.selector.exact} />
+    </div>
   );
 }
 
@@ -218,7 +231,7 @@ function usePlacedPopover(panel: Readonly<Panel>): RefObject<HTMLDivElement | nu
 }
 
 function Popover({ panel }: Readonly<{ panel: Panel }>) {
-  const { keep, dismiss, items } = useHighlights();
+  const { dismiss, items } = useHighlights();
 
   const rows = useMemo(
     () => (panel.kind === "remove" ? items.filter(({ id }) => panel.ids.includes(id)) : NO_ROWS),
@@ -240,18 +253,12 @@ function Popover({ panel }: Readonly<{ panel: Panel }>) {
     [dismiss],
   );
 
-  const keepIt = useCallback((): void => {
-    if (panel.kind === "keep") keep(panel.draft);
-  }, [panel, keep]);
-
   if (lost) return null;
 
   return (
     <div ref={popover} popover="auto" className="hl-pop" onToggle={closed}>
       {panel.kind === "keep" ? (
-        <button type="button" className="btn btn-acc" aria-label={KEEP_GROUP} onClick={keepIt}>
-          {KEEP_LABEL}
-        </button>
+        <SelectionActions draft={panel.draft} />
       ) : (
         <RemoveAction panel={panel} rows={rows} />
       )}

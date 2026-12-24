@@ -32,6 +32,20 @@ function indexThread(nodes: ReadonlyArray<CommentNode>) {
   return { positions, first, next, parentOf };
 }
 
+function replyCounts(nodes: ReadonlyArray<CommentNode>): ReadonlyMap<string, number> {
+  const counts = new Map<string, number>();
+
+  for (const { id, kind, parentId } of nodes.toReversed()) {
+    if (parentId !== null) {
+      const own = kind === "comment" ? 1 : 0;
+
+      counts.set(parentId, (counts.get(parentId) ?? 0) + (counts.get(id) ?? 0) + own);
+    }
+  }
+
+  return counts;
+}
+
 function commentPages(nodes: ReadonlyArray<CommentNode>) {
   const { positions, first, next, parentOf } = indexThread(nodes);
 
@@ -87,6 +101,7 @@ export function useCommentPages(nodes: ReadonlyArray<CommentNode>, itemId: numbe
   const database = useLoadedDatabase();
   const { reveal } = useHighlights();
   const thread = useMemo(() => commentPages(nodes), [nodes]);
+  const counts = useMemo(() => replyCounts(nodes), [nodes]);
   const [pages, setPages] = useState(() => {
     const anchor = placeOf({ database, itemId });
     const target =
@@ -106,5 +121,5 @@ export function useCommentPages(nodes: ReadonlyArray<CommentNode>, itemId: numbe
 
   if (reveal !== null && !pages.has(thread.pageOf(reveal.key))) load(reveal.key);
   const branches = useMemo(() => thread.branches(pages), [thread, pages]);
-  return { branches, load };
+  return { branches, counts, load };
 }

@@ -1,0 +1,219 @@
+.app:not([data-style="gallery"]) .door {
+  --bg: var(--band);
+  --surface: var(--band);
+  --surface-2: color-mix(in srgb, var(--on-band) 8%, var(--band));
+  --text: var(--on-band);
+  --muted: var(--band-muted);
+  --ctl-line: var(--band-ctl-line);
+  --acc: var(--band-acc);
+  --acc-hover: color-mix(in srgb, var(--band-acc) 84%, var(--on-band-acc));
+  --acc-ink: var(--on-band);
+  --on-acc: var(--on-band-acc);
+  --warn: var(--band-warn);
+}
+.door {
+  --door-title: clamp(2rem, 3.4vw, 3rem);
+  --door-lead: clamp(2.75rem, 5vw, 4.5rem);
+  position: relative;
+  display: grid;
+  align-content: safe center;
+  gap: 28px;
+  height: 100%;
+  overflow-y: auto;
+  padding: 96px var(--edge) var(--s6);
+  background: var(--bg);
+  color: var(--text);
+  font-size: var(--t-body);
+}
+.door-brand {
+  position: absolute;
+  inset-block-start: var(--s4);
+  inset-inline-start: var(--edge);
+}
+.door-brand .wordmark {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--target);
+  margin: 0;
+}
+.door-form {
+  width: min(480px, 100%);
+  min-width: 0;
+}
+.door .stack {
+  gap: 22px;
+}
+.door-title {
+  margin: 0;
+  font-family: var(--f-display);
+  font-size: var(--door-title);
+  font-weight: var(--dw);
+  letter-spacing: var(--display-tracking);
+  word-spacing: var(--display-word-spacing);
+  line-height: 1.1;
+  text-wrap: balance;
+}
+.app .door-title:focus {
+  outline: none;
+}
+.door-lead,
+.pg[data-column="notice"] .pg-title {
+  font-size: var(--door-lead);
+}
+.door-help {
+  display: grid;
+  gap: var(--s1);
+}
+.door-help code {
+  font-family: var(--f-mono);
+  font-size: var(--t-code);
+}
+.door-choice {
+  display: inline-flex;
+  align-items: center;
+}
+.door .field .btn-quiet {
+  margin-block: -1px;
+}
+.door .reveal-row {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--s3);
+  padding-inline: var(--field-pad);
+  border-style: solid;
+  border-color: var(--ctl-line);
+  border-width: var(--field-edge);
+  border-radius: var(--field-r);
+}
+.app .door .reveal-value {
+  flex: 1;
+  height: auto;
+  padding: var(--s2) 0;
+  border: 0;
+  background: transparent;
+  font-size: var(--t-code);
+}
+.books {
+  display: none;
+}
+
+.app[data-bp~="narrow"] .door {
+  align-content: start;
+}
+
+[data-style="ink"] .door {
+  --door-title: clamp(2.25rem, 4vw, 3.5rem);
+}
+[data-style="ink"] :is(.door, .pg[data-column="notice"]) {
+  --door-lead: clamp(3rem, 6vw, 5.5rem);
+}
+[data-style="ink"] .door-brand .wordmark {
+  font-size: 3rem;
+}
+
+.app[data-style="gallery"] .door {
+  --wall: min(44vw, 760px);
+  --wall-pad: clamp(28px, 3.6vw, 60px);
+  padding-inline: calc(var(--wall) + var(--wall-pad)) var(--wall-pad);
+  background: linear-gradient(var(--band) 0 0) 0 0 / var(--wall) 100% no-repeat local var(--bg);
+}
+.app[data-style="gallery"][data-bp~="medium"] .door {
+  --wall: 38vw;
+  --wall-pad: 26px;
+}
+.app[data-style="gallery"] .door-brand {
+  inset-inline-start: var(--wall-pad);
+  color: var(--on-band);
+}
+.app[data-style="gallery"][data-bp~="narrow"] .door {
+  --wall: 0px;
+  --wall-pad: var(--edge);
+  padding-block-start: 108px;
+  background-size: 100% 76px;
+}
+
+.pg[data-column="notice"] {
+  --door-lead: clamp(2.75rem, 5vw, 4.5rem);
+  display: grid;
+  align-content: safe center;
+  height: min(620px, 78%);
+}
+.pg[data-column="notice"] .pg-head {
+  padding-block: 0 22px;
+}
+.pg[data-column="notice"] .pg-col {
+  padding-block-end: 0;
+}
+.app[data-bp~="narrow"] .pg[data-column="notice"] {
+  height: 60%;
+}
+
+[data-style="reading-room"] .books {
+  display: flex;
+  align-items: end;
+  gap: var(--s2);
+  height: min(560px, 62vh);
+  padding-inline: 40px;
+  border-radius: var(--lead-r);
+  background: var(--surface-2);
+}
+.pg[data-column="notice"] .books i:nth-child(n + 4) {
+  visibility: hidden;
+}
+.app[data-style="reading-room"]:not([data-bp~="narrow"]) .door {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  align-items: center;
+  column-gap: 64px;
+}
+.app[data-style="reading-room"]:not([data-bp~="narrow"]) .pg[data-column="notice"] {
+  --shelf-w: calc((100% - var(--edge) * 2 - 64px) * 0.512);
+  position: relative;
+}
+.app[data-style="reading-room"]:not([data-bp~="narrow"])
+  .pg[data-column="notice"]
+  > :is(.pg-head, .pg-col) {
+  padding-inline-end: calc(var(--edge) + var(--shelf-w) + 64px);
+}
+.app[data-style="reading-room"]:not([data-bp~="narrow"]) .pg[data-column="notice"] > .books {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: var(--edge);
+  width: var(--shelf-w);
+  margin-block: auto;
+}
+.app[data-style="reading-room"][data-bp~="narrow"] .books {
+  height: 200px;
+  padding-inline: 20px;
+}
+.app[data-style="reading-room"][data-bp~="narrow"] .pg[data-column="notice"] {
+  align-content: start;
+  height: auto;
+  padding-block-start: var(--s4);
+}
+.app[data-style="reading-room"][data-bp~="narrow"] .pg[data-column="notice"] > .books {
+  margin: 28px var(--edge) 0;
+}
+.books i {
+  flex: 1;
+  height: 70%;
+  border-radius: var(--s3) var(--s3) 0 0;
+  background: var(--topic);
+}
+.books i:nth-child(2) {
+  height: 85%;
+}
+.books i:nth-child(3) {
+  height: 58%;
+}
+.books i:nth-child(4) {
+  height: 77%;
+}
+.books i:nth-child(5) {
+  height: 66%;
+}
+.books i:nth-child(6) {
+  height: 89%;
+}
+.books i:nth-child(7) {
+  height: 63%;
+}

@@ -15,7 +15,7 @@ const OUTSIDE_DOCUMENT = new Set(["GET /api/openapi.json", "ALL /api/*"]);
 
 const OperationSchema = z.object({
   description: z.string().optional(),
-  responses: z.record(z.string(), z.unknown()),
+  responses: z.record(z.string(), z.object({ description: z.string() })),
 });
 
 const DocumentSchema = z.object({
@@ -239,5 +239,19 @@ describe("the served OpenAPI document", () => {
         assert.equal(refused.status, 403, key);
       }),
     );
+  });
+
+  const refusalOf = (key: string) =>
+    operations.find(({ method, path }) => `${method} ${path}` === key)?.operation.responses["412"]
+      ?.description ?? "";
+
+  it("says in the 412 of a write to an Item where that request names the library", () => {
+    const progress = refusalOf("PUT /api/items/{id}/reading-progress");
+    const mark = refusalOf("PUT /api/items/{id}/read");
+
+    assert.match(progress, /in `database` of its body/u);
+    assert.doesNotMatch(progress, /threadsift-database/u);
+    assert.match(mark, /in `threadsift-database`/u);
+    assert.doesNotMatch(mark, /of its body/u);
   });
 });

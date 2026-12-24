@@ -1,39 +1,27 @@
-import { Fragment } from "react";
-
-import { BACKUP_SECTION } from "./BackupSection.tsx";
-import { LoadedSection } from "./LoadedSection.tsx";
-import { OBSIDIAN_SECTION, ObsidianSection } from "./ObsidianSection.tsx";
-import { OWNER_KEY_LINK, OwnerKeySection } from "./OwnerKeySection.tsx";
-import { PROVIDER_LINKS, ProviderSections } from "./ProviderSections.tsx";
-import { REDDIT_SECTIONS, RedditSections } from "./RedditSection.tsx";
+import { AiSection } from "./AiSection.tsx";
+import { BotUpdateSection } from "./BotUpdateSection.tsx";
+import { GithubSection } from "./GithubSection.tsx";
+import { GrokBotSection } from "./GrokBotSection.tsx";
+import { LibrarySections } from "./LibrarySections.tsx";
+import { LookSection } from "./LookSection.tsx";
+import { RedditSection } from "./RedditSection.tsx";
 import type { SettingsLoad } from "./settings-load-types.ts";
-import type { SectionLink, SettingsPart } from "./settings-part.ts";
-import { TOKENS_LINK, TokensSection } from "./TokensSection.tsx";
-
-const SETTINGS_PARTS: ReadonlyArray<SettingsPart> = [
-  { links: [OWNER_KEY_LINK], draw: () => <OwnerKeySection /> },
-  { links: PROVIDER_LINKS, draw: (loaded) => <ProviderSections loaded={loaded} /> },
-  { links: REDDIT_SECTIONS, draw: (loaded) => <RedditSections loaded={loaded} /> },
-  {
-    links: [{ ...TOKENS_LINK, read: "tokens" }],
-    draw: ({ tokens }) => <TokensSection initial={tokens} />,
-  },
-  {
-    links: [{ ...OBSIDIAN_SECTION, read: "obsidian" }],
-    draw: ({ obsidian }) => <ObsidianSection initial={obsidian} />,
-  },
-  {
-    links: [{ ...BACKUP_SECTION, read: "backup" }],
-    draw: ({ backup }) => <LoadedSection {...BACKUP_SECTION} initial={backup} />,
-  },
-];
-
-export const SETTINGS_LINKS: ReadonlyArray<SectionLink> = SETTINGS_PARTS.flatMap(
-  ({ links }) => links,
-);
+import { useXSettings } from "./use-x-settings.ts";
+import { XSection } from "./XSection.tsx";
 
 export function SettingsSections({ loaded }: Readonly<{ loaded: SettingsLoad }>) {
-  return SETTINGS_PARTS.map(({ links, draw }) => (
-    <Fragment key={links.map(({ id }) => id).join(" ")}>{draw(loaded)}</Fragment>
-  ));
+  const x = useXSettings(loaded.x);
+
+  return (
+    <>
+      <LookSection />
+      <AiSection initial={loaded.ai} />
+      <GrokBotSection initial={loaded.grokBot} after={x.reload} />
+      <BotUpdateSection initial={loaded.botUpdate} />
+      <XSection {...x} />
+      <RedditSection archive={loaded.reddit} account={loaded.redditAccount} />
+      <GithubSection initial={loaded.github} />
+      <LibrarySections loaded={loaded} />
+    </>
+  );
 }

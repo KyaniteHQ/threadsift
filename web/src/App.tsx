@@ -1,60 +1,60 @@
-import { Suspense, useLayoutEffect, useMemo } from "react";
+import { Suspense, useCallback, useLayoutEffect, useMemo } from "react";
 
-import { itemIdOf } from "../../src/core/contract/item-path.ts";
+import { LIBRARY_PATH } from "./address.ts";
+import { MessageStack } from "./MessageStack.tsx";
 import { isOwnerOnlyPath } from "./pages.ts";
-import { LIBRARY_PATH, usePath } from "./routing.ts";
+import type { RouteState } from "./route-state.ts";
+import { useRouting } from "./routing.ts";
+import type { Route } from "./routing.ts";
 import { Screen } from "./Screen.tsx";
 import { isLibraryScreen, screenOf, screenTitle } from "./screens.ts";
-import { ShareContext, useShareHandoff } from "./share-handoff.ts";
 import { useArrival } from "./use-arrival.ts";
 import { useRoot } from "./use-root.ts";
 import type { Look } from "./use-root.ts";
 import { useSessionView } from "./use-session-view.ts";
 
-export function App({ settings }: Readonly<{ settings: Look["settings"] }>) {
-  const { path, navigate, replace, openItem, leave, closeItem } = usePath();
+function useSignedOut({ navigate, renew }: Route) {
+  return useCallback(() => {
+    navigate(LIBRARY_PATH);
+    renew();
+  }, [navigate, renew]);
+}
 
-  const { view, database, ...session } = useSessionView();
+export function App({
+  entered,
+  settings,
+}: Readonly<{ entered: RouteState; settings: Look["settings"] }>) {
+  const route = useRouting(entered);
+  const { path, visit, replace } = route;
+
+  const { view, database, ...session } = useSessionView(route.renew, useSignedOut(route));
 
   const ownerDatabase = view.state === "signed-in" ? view.database : null;
-  const { ref, attributes, ...look } = useRoot(closeItem, settings, path, ownerDatabase);
-
-  const route = useMemo(
-    () => ({ path, openId: itemIdOf(path), navigate, replace, openItem, leave }),
-    [path, navigate, replace, openItem, leave],
-  );
+  const { ref, attributes, ...look } = useRoot(settings, ownerDatabase);
 
   const visitor = database?.viewer === "visitor";
 
   useLayoutEffect(() => {
-    if (visitor && isOwnerOnlyPath(path)) replace(LIBRARY_PATH);
-  }, [path, replace, visitor]);
+    if (visitor && isOwnerOnlyPath(path)) replace(LIBRARY_PATH, visit);
+  }, [path, replace, visit, visitor]);
   const screen = screenOf(view, path);
   const title = useMemo(() => <title>{screenTitle(screen.name)}</title>, [screen.name]);
   const arrived = useArrival(screen.name);
-  const handoff = useShareHandoff();
 
   return (
-    <div
-      ref={ref}
-      className="app"
-      {...attributes}
-      data-reader={look.reader}
-      data-demo={visitor || undefined}
-    >
-      <ShareContext value={handoff}>
-        <Suspense fallback={title}>
-          {isLibraryScreen(screen) ? null : title}
-          <Screen
-            screen={screen}
-            look={look}
-            arrived={arrived}
-            session={session}
-            route={route}
-            database={database}
-          />
-        </Suspense>
-      </ShareContext>
+    <div ref={ref} className="app" {...attributes} data-demo={visitor || undefined}>
+      <Suspense fallback={title}>
+        {isLibraryScreen(screen) ? null : title}
+        <Screen
+          screen={screen}
+          look={look}
+          arrived={arrived}
+          session={session}
+          route={route}
+          database={database}
+        />
+      </Suspense>
+      <MessageStack />
     </div>
   );
 }

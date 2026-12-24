@@ -8,28 +8,23 @@ v1 is not released, so do not use Threadsift for real yet.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/library-dark.webp">
-  <img src="docs/assets/library-light.webp" alt="The library in the List layout. Filters sit on the left, the Item list in the middle, and the Reader on the right shows a Reddit thread about moving a media server, with its Summary and Key points.">
+  <img src="docs/assets/library-light.webp" alt="The library. It opens with the Item to continue, the newest Items of today and an older one. Under them stand the search field, the filters and the Items, each with its title, its Summary and a picture or a few of its own words.">
 </picture>
 
 ## What it does
 
 ### Read the Summary and Kept comments
 
-An agent writes a Digest for each Item that has text: a clean title, a Topic, up to 3 Tags, a two-line Summary and Key points. For a Reddit or X thread, the agent also keeps only the comments that add something. A Kept comment adds a fact, a fix, a working link or command, first-hand experience or a real counterargument. Once a thread has a Digest, the Kept strip reads like `64 comments · 5 kept`. Comments you highlighted stay visible even if the agent skipped them.
+An agent writes a Digest for each Item that has text: a clean title, a Topic, up to 3 Tags, a two-line Summary and Key points. For a Reddit or X thread, the agent also keeps only the comments that add something. A Kept comment adds a fact, a fix, a working link or command, first-hand experience or a real counterargument. Once a thread has a Digest, its Item in the library counts them, such as `64 comments, 5 kept`. Comments you highlighted stay visible even if the agent skipped them.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/reader-dark.webp">
   <img src="docs/assets/reader-light.webp" alt="The Reader of a Reddit thread, scrolled to its comments. Five Kept comments show, and a line marks a comment the Digest did not keep.">
 </picture>
 
-### Browse as a List or a Grid
+### Search and filter the library
 
-Search covers the title, the post text, the Kept comments, the Summary, the Tags, your Highlights and your Notes. Filter by Source, Topic and Tag, and order the list by newest saved, oldest saved or newest posted. Choose the List layout for three panes, or the Grid layout for cards. In Grid, cards open as a full page or as a sheet. The Today page lists the Items you saved since 00:00 UTC and one older Item you did not read to the end.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/grid-dark.webp">
-  <img src="docs/assets/grid-light.webp" alt="The library in the Grid layout: filters above a grid of cards, each card with its Kept strip, its title and, for an article, a picture.">
-</picture>
+Search covers the title, the post text, the Kept comments, the Summary, the Tags, your Highlights and your Notes. The library opens with the Items you still have to read, and its other views show the ones you started and all of them. Filter by Source, Topic and Tag, and order the list by newest saved, oldest saved or newest posted. An Item opens as a full page, and Back returns you to your place in the list. Above the list stand the Item you were reading, the newest Items of today and one older Item you have not read.
 
 ### Highlights and Notes
 
@@ -51,13 +46,22 @@ As Items arrive, the agent writes an overview for each Topic page and picks up t
 
 ### Choose a look
 
-Settings has 3 Styles and 4 Themes: Light, Dark, Sepia and System, which follows your device. The screenshot shows the Topic page in Library and Workbench and the Reader in Broadsheet.
+Settings has 6 Styles. Each has its own layout, type and colours.
 
-| Library · Light | Broadsheet · Sepia | Workbench · Dark |
-| --- | --- | --- |
-| The default Style | Serif reading text and 2px rules | Monospaced headings and controls |
+| Style | What it looks like |
+| --- | --- |
+| Marker (default) | Heavy slab serif titles and pen strokes in the colour of the Topic |
+| Desk | Paper cards on a grey desk |
+| Ink | One blue ink on cream paper, set in columns |
+| Field | Bold sans serif titles under a dark green band |
+| Gallery | The Item to continue on a dark wall, beside a list of titles |
+| Reading room | Round panels and cards in the colours of the Topics |
 
-<img src="docs/assets/styles.webp" alt="The Home servers Topic page in Library with Light, the Reader in Broadsheet with Sepia, and the same Topic page in Workbench with Dark.">
+<img src="docs/assets/styles.webp" alt="The library in Light in six Styles. From the top left: Marker, Desk, Ink, Field, Gallery and Reading room.">
+
+The 4 Themes are Light, Dark, Sepia and System, which follows your device. You can also set the text size, the text width and the card images. Every page fits a phone, where Library, Index and Highlights stand in a bar at the bottom.
+
+<img src="docs/assets/phone.webp" alt="Three phone screens: the library in Marker with Light, an article in Field with Dark, and the Home servers Topic page in Reading room with Sepia.">
 
 ## Ways to save a link
 
@@ -120,7 +124,7 @@ Install [Podman](https://podman.io/docs/installation). On macOS and Windows, sta
    Until you set up the owner, the Instance logs a new `Setup code: <code>` line each time it starts. Only the newest code works. If the line is not there yet, run the command again after a few seconds.
 
 4. Open http://127.0.0.1:8080 in your browser. Enter the setup code, save the owner key and choose **Continue** to activate it.
-5. Open Settings and choose a Provider. If it needs an API key, Claude Code or Codex on the container, or Grok Bot, follow the [Provider setup guide](docs/guides/providers.md). Press **Save**, then press **Verify**. Verify writes one small real Digest without adding an Item.
+5. Open Settings, then AI Provider, and choose a Provider. If it needs an API key, Claude Code or Codex on the container, or Grok Bot, follow the [Provider setup guide](docs/guides/providers.md). Press **Save**, then press **Verify**. Verify writes one small real Digest without adding an Item.
 6. Paste your first link.
 
 The Instance responds only on this machine, over plain HTTP. To reach it from other devices, read [Run Threadsift on your own server](docs/guides/self-hosting.md).

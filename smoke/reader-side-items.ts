@@ -183,7 +183,7 @@ export const REASON = "Both cover a backup of a database file in use.";
 
 export const FIRST_NOTE = "Check the copy before trusting it.";
 
-export const SECOND_NOTE = "Check the copy before trusting it, then delete the old file.";
+export const fontFile = (url: URL) => url.pathname.endsWith(".woff2");
 
 export const reader = (page: Page) => page.locator(".reader");
 
@@ -202,8 +202,6 @@ export const headingEntry = (page: Page, name: string) =>
 
 export const heightOf = (field: Locator) =>
   field.evaluate((element) => element.getBoundingClientRect().height);
-
-export const hint = (page: Page) => reader(page).locator(".rd-key-hint");
 
 export function holdDetail(page: Page, id: number) {
   const held = heldGet();

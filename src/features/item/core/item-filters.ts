@@ -1,11 +1,16 @@
-import { and, asc, count, desc, eq, isNotNull, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { BatchItem, BatchResponse } from "drizzle-orm/batch";
 
 import { catalogKey } from "../../../core/contract/catalog-key.ts";
-import type { CountedName, FilterCounts } from "../../../core/contract/filter-counts-contract.ts";
-import { SOURCES } from "../../../core/contract/item-contract.ts";
-import type { Source } from "../../../core/contract/item-contract.ts";
+import type { FilterCounts } from "../../../core/contract/filter-counts-contract.ts";
+import {
+  DEFAULT_VIEW,
+  READING_STATES,
+  SOURCES,
+  VIEW_STATES,
+} from "../../../core/contract/item-contract.ts";
+import type { ItemView, ReadingState, Source } from "../../../core/contract/item-contract.ts";
 import { SearchIndexing } from "../../../core/contract/search-indexing.ts";
 import { searchTerms } from "../../../core/contract/search-terms.ts";
 import { TAG_USES, TOPIC_USES } from "../../../core/kernel/catalog-uses.ts";
@@ -13,11 +18,19 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { namedItem, namingOf } from "../../../core/kernel/link-naming.ts";
 import type { Naming } from "../../../core/kernel/link-naming.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
-import { itemTags, items, tags, topics } from "../../../core/kernel/schema.ts";
+import {
+  TOPIC_COLOR,
+  IS_READ,
+  itemTags,
+  items,
+  tags,
+  topics,
+} from "../../../core/kernel/schema.ts";
 import { matching, pendingRead } from "./search.ts";
 
 export interface ItemFilters {
   readonly terms: ReadonlyArray<string>;
+  readonly view: ItemView;
   readonly source: Source | undefined;
   readonly topic: string | undefined;
   readonly tag: string | undefined;
@@ -28,11 +41,14 @@ export type ItemScope = Omit<ItemFilters, "terms"> & { readonly match: SQL | und
 
 interface TypedFilters {
   readonly q?: string | undefined;
+  readonly view?: ItemView | undefined;
   readonly source?: Source | undefined;
   readonly topic?: string | undefined;
   readonly tag?: string | undefined;
   readonly url?: string | undefined;
 }
+
+const READING_STATE = sql<ReadingState>`case when ${IS_READ} then 'read' when ${items.readingProgress} is null then 'unread' else 'started' end`;
 
 type Facet = "source" | "topic" | "tag";
 
@@ -48,6 +64,7 @@ export async function itemFilters(
 ): Promise<ItemFilters> {
   return {
     terms: searchTerms(typed.q ?? ""),
+    view: typed.view ?? DEFAULT_VIEW,
     source: typed.source,
     topic: keyOf(typed.topic),
     tag: keyOf(typed.tag),
@@ -94,6 +111,12 @@ function facetConditions(filters: Readonly<ItemScope>): Readonly<Record<Facet, S
   };
 }
 
+export function shownIn(view: ItemView): SQL | undefined {
+  const states = VIEW_STATES[view];
+
+  return states.length === READING_STATES.length ? undefined : inArray(READING_STATE, states);
+}
+
 export function itemConditions(filters: Readonly<ItemScope>, skipping?: Facet): SQL | undefined {
   const chosen = Object.entries(facetConditions(filters))
     .filter(([facet]) => facet !== skipping)
@@ -101,6 +124,7 @@ export function itemConditions(filters: Readonly<ItemScope>, skipping?: Facet): 
 
   return and(
     filters.match,
+    shownIn(filters.view),
     filters.link === undefined ? undefined : namedItem(filters.link),
     ...chosen,
   );
@@ -133,15 +157,18 @@ function tagCounts(db: Database, filters: Readonly<ItemScope>, unit: Unit) {
     .groupBy(itemTags.tagId);
 }
 
-function catalogRows(db: Database, facet: "topic" | "tag") {
-  const table = facet === "topic" ? topics : tags;
-
-  const uses = facet === "topic" ? TOPIC_USES : TAG_USES;
-
+function topicRows(db: Database) {
   return db
-    .select({ id: table.id, key: table.key, name: table.name })
-    .from(table)
-    .orderBy(desc(uses), asc(table.id));
+    .select({ id: topics.id, key: topics.key, name: topics.name, color: TOPIC_COLOR })
+    .from(topics)
+    .orderBy(desc(TOPIC_USES), asc(topics.id));
+}
+
+function tagRows(db: Database) {
+  return db
+    .select({ id: tags.id, key: tags.key, name: tags.name })
+    .from(tags)
+    .orderBy(desc(TAG_USES), asc(tags.id));
 }
 
 function totals(db: Database) {
@@ -156,9 +183,9 @@ function totals(db: Database) {
 export function facetQueries(db: Database, filters: Readonly<ItemScope>, unit: Unit) {
   return [
     sourceCounts(db, filters, unit),
-    catalogRows(db, "topic"),
+    topicRows(db),
     topicCounts(db, filters, unit),
-    catalogRows(db, "tag"),
+    tagRows(db),
     tagCounts(db, filters, unit),
   ] as const;
 }
@@ -184,28 +211,29 @@ interface IdCount {
   readonly count: number;
 }
 
-interface IdName {
+interface TagRow {
   readonly id: number;
   readonly key: string;
   readonly name: string;
 }
 
+interface TopicRow extends TagRow {
+  readonly color: number;
+}
+
 type CountResults = readonly [
   ReadonlyArray<Totals>,
   ReadonlyArray<KeyCount<Source>>,
-  ReadonlyArray<IdName>,
+  ReadonlyArray<TopicRow>,
   ReadonlyArray<IdCount>,
-  ReadonlyArray<IdName>,
+  ReadonlyArray<TagRow>,
   ReadonlyArray<IdCount>,
 ];
 
-function named(
-  rows: ReadonlyArray<IdName>,
-  counted: ReadonlyArray<IdCount>,
-): ReadonlyArray<CountedName> {
-  const byId = new Map(counted.map((row) => [row.id, row.count]));
+function countsById(rows: ReadonlyArray<IdCount>): (id: number) => number {
+  const byId = new Map(rows.map((row) => [row.id, row.count]));
 
-  return rows.map(({ id, key, name }) => ({ key, name, count: byId.get(id) ?? 0 }));
+  return (id) => byId.get(id) ?? 0;
 }
 
 function tally<Key extends string>(
@@ -219,17 +247,25 @@ function tally<Key extends string>(
 
 type FacetResults = readonly [
   ReadonlyArray<KeyCount<Source>>,
-  ReadonlyArray<IdName>,
+  ReadonlyArray<TopicRow>,
   ReadonlyArray<IdCount>,
-  ReadonlyArray<IdName>,
+  ReadonlyArray<TagRow>,
   ReadonlyArray<IdCount>,
 ];
 
 export function facetCounts([sources, topicList, topicCounted, tagList, tagCounted]: FacetResults) {
+  const topicCount = countsById(topicCounted);
+  const tagCount = countsById(tagCounted);
+
   return {
     sources: tally(SOURCES, sources),
-    topics: named(topicList, topicCounted),
-    tags: named(tagList, tagCounted),
+    topics: topicList.map(({ id, key, name, color }) => ({
+      key,
+      name,
+      color,
+      count: topicCount(id),
+    })),
+    tags: tagList.map(({ id, key, name }) => ({ key, name, count: tagCount(id) })),
   };
 }
 

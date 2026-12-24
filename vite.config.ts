@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 
+import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { Features } from "lightningcss";
 import { defineConfig } from "vite";
@@ -17,6 +18,7 @@ export default defineConfig({
   css: { lightningcss: { exclude: Features.DirSelector } },
   plugins: [
     react(),
+    tailwindcss({ optimize: false }),
     themeScriptPlugin(),
     workerHeadersPlugin(),
     {
@@ -37,21 +39,10 @@ export default defineConfig({
         });
       },
     },
-    {
-      name: "threadsift-atkinson-font-display",
-      enforce: "pre",
-      transform: {
-        filter: { id: /\/@fontsource-variable\/atkinson-hyperlegible-(?:next|mono)\/[^/]+\.css$/u },
-        handler(css, id) {
-          const optional = css.replaceAll(/font-display:\s*swap\b/gu, "font-display: optional");
-          if (optional === css) throw new Error(`No font-display: swap declaration in ${id}`);
-          return optional;
-        },
-      },
-    },
   ],
   build: {
     outDir: "../dist/web",
+    assetsInlineLimit: 0,
     emptyOutDir: true,
     rolldownOptions: {
       output: {

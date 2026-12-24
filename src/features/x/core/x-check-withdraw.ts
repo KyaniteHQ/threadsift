@@ -109,7 +109,7 @@ export async function withdrawnPost(
     ...derivedWrites(db, itemId, now),
     ...contentWrites(db, itemId),
     clearedItem(db, itemId, after),
-    ...itemTextReplaced(db, eq(items.id, itemId)),
+    ...itemTextReplaced(db, eq(items.id, itemId), after === "absent" ? "post-gone" : "other-text"),
     ...refetch,
   ] as const;
   const guards = after === "absent" ? [] : [unmoved(db, itemId, after.revision)];

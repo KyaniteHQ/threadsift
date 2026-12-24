@@ -1,18 +1,15 @@
 import { z } from "zod";
 
 import { codePointCount } from "../contract/code-points.ts";
-import {
-  ArticleWordsSchema,
-  DigestFailureSchema,
-  ReadingProgressSchema,
-} from "../contract/item-wire.ts";
+import { DigestFailureSchema } from "../contract/digest-failure.ts";
+import { ArticleWordsSchema, ReadingProgressSchema } from "../contract/item-wire.ts";
 import {
   OPEN_WORK_FIELD,
   OpenOperationsSchema,
   PENDING_PAGE_ADDRESS_FIELD,
   PENDING_PAGE_FIELD,
 } from "../contract/open-work.ts";
-import { ResurfacedOnSchema } from "../contract/today-contract.ts";
+import { ResurfacedOnSchema } from "../contract/shelf-contract.ts";
 import { StatusIdSchema, XHandle, X_NAME_MAX } from "../contract/x-wire.ts";
 import { isStoredPage, takesPage } from "./captured-page.ts";
 

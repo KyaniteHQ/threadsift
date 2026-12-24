@@ -1,5 +1,6 @@
 import { Alert } from "./Alert.tsx";
 import { RadioChoice } from "./RadioChoice.tsx";
+import { Choices, SETTING_STATUS, SettingRow } from "./SettingParts.tsx";
 import type { Restoring } from "./unavailable.ts";
 import { useSaveOnPick } from "./use-save-on-pick.ts";
 
@@ -36,28 +37,24 @@ export function SavedToggle<View extends object>({
   ] as const;
 
   return (
-    <div className="stack" aria-busy={form.busy}>
-      <span id={labelId} className="label">
-        {text.label}
-      </span>
-      <div role="radiogroup" className="st-seg" aria-labelledby={labelId} aria-describedby={helpId}>
-        {choices.map(({ choice, label, key }) => (
-          <RadioChoice
-            key={key}
-            id={`${id}-${key}`}
-            name={labelId}
-            value={choice}
-            label={label}
-            checked={value === choice}
-            busy={form.busy}
-            pick={form.pick}
-          />
-        ))}
-      </div>
-      <p id={helpId} className="fld-help">
-        {help}
-      </p>
-      <output>{form.busy ? text.saving : null}</output>
+    <div aria-busy={form.busy}>
+      <SettingRow id={labelId} name={text.label} help={help} helpId={helpId}>
+        <Choices labelledBy={labelId} describedBy={helpId}>
+          {choices.map(({ choice, label, key }) => (
+            <RadioChoice
+              key={key}
+              id={`${id}-${key}`}
+              name={labelId}
+              value={choice}
+              label={label}
+              checked={value === choice}
+              busy={form.busy}
+              pick={form.pick}
+            />
+          ))}
+        </Choices>
+      </SettingRow>
+      <output className={SETTING_STATUS}>{form.busy ? text.saving : null}</output>
       <Alert text={form.error} />
     </div>
   );

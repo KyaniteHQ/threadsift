@@ -4,7 +4,7 @@ import type { RefObject } from "react";
 import { fetchItemsAfter } from "./api.ts";
 import { queryOf } from "./filters.ts";
 import type { ListQuery } from "./filters.ts";
-import { appended } from "./list-answers.ts";
+import { appended, sinceNow } from "./list-answers.ts";
 import { continues, withMore } from "./list-state.ts";
 import type { ListState, Wiring } from "./list-state.ts";
 import { useLatest } from "./use-latest.ts";
@@ -15,14 +15,14 @@ interface MoreWiring extends Wiring {
 }
 
 async function readNext(
-  { setList, ticket, latest }: Readonly<MoreWiring>,
+  { setList, ticket, latest, writes }: Readonly<MoreWiring>,
   asked: Readonly<ListQuery>,
   query: string,
   cursor: string,
 ): Promise<void> {
   setList((now) => withMore(now, query, cursor, "loading"));
   const signal = ticket.current();
-  const before = latest.current.known;
+  const since = sinceNow(latest.current, writes);
   const page = await fetchItemsAfter(asked, cursor, signal).catch(() => null);
 
   if (signal.aborted) return;
@@ -33,7 +33,7 @@ async function readNext(
     return;
   }
 
-  setList((now) => appended(now, page, { query, cursor }, before));
+  setList((now) => appended(now, page, { query, cursor }, since));
 }
 
 function startNext(paging: Readonly<MoreWiring>): void {
@@ -51,13 +51,13 @@ function startNext(paging: Readonly<MoreWiring>): void {
 }
 
 export function useMore(
-  { setList, ticket }: Readonly<Wiring>,
+  { setList, ticket, writes }: Readonly<Wiring>,
   filters: Readonly<ListQuery>,
   latest: Readonly<RefObject<ListState>>,
 ) {
   const filtersNow = useLatest(filters);
 
   return useCallback(() => {
-    startNext({ setList, ticket, latest, filtersNow });
-  }, [filtersNow, latest, setList, ticket]);
+    startNext({ setList, ticket, writes, latest, filtersNow });
+  }, [filtersNow, latest, setList, ticket, writes]);
 }

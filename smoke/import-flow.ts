@@ -4,7 +4,8 @@ import type { Page } from "@playwright/test";
 import { IMPORT, countLabel } from "../web/src/import-text.ts";
 import { LIBRARY_LINK } from "../web/src/text.ts";
 import { libraryHeading } from "./access-flow.ts";
-import { openOwnerMenu } from "./screen-checks.ts";
+import { viewLink } from "./marks-flow.ts";
+import { menuEntry, openOwnerMenu } from "./screen-checks.ts";
 
 const IMPORT_IDS = ["2000000001", "2000000002", "2000000003"];
 
@@ -19,15 +20,13 @@ const importBox = (page: Page) => page.getByLabel(IMPORT.boxLabel, { exact: true
 
 export async function importList(page: Page): Promise<void> {
   await openOwnerMenu(page);
-  await page.getByRole("link", { name: IMPORT.settingsLink, exact: true }).click();
+  await menuEntry(page, IMPORT.title).click();
   await expect(page).toHaveTitle("Import, Threadsift");
 
   const start = page.getByRole("button", { name: IMPORT.start, exact: true });
 
   await expect(page.getByText(IMPORT.boxLabel, { exact: true })).toBeVisible();
-  await expect(page.getByText(IMPORT.boxHint, { exact: true })).toBeVisible();
-  await expect(page.getByText(IMPORT.fileLabel, { exact: true })).toBeVisible();
-  await expect(page.getByText(IMPORT.fileHint, { exact: true })).toBeVisible();
+  await expect(importBox(page)).toHaveAccessibleDescription(IMPORT.help);
   await expect(page.getByRole("button", { name: IMPORT.fileButton, exact: true })).toBeVisible();
   await expect(start).toBeVisible();
   await expect(start).toHaveAttribute("aria-disabled", "true");
@@ -43,10 +42,11 @@ export async function importList(page: Page): Promise<void> {
   await expect(page.getByText(IMPORT.finished, { exact: true })).toBeVisible();
   await page.getByRole("banner").getByRole("link", { name: LIBRARY_LINK, exact: true }).click();
   await expect(libraryHeading(page)).toBeVisible();
+  await viewLink(page, "all").click();
 
   await expect(
     page
-      .locator("article.it.it-link-only")
+      .locator("article.it")
       .filter({ hasText: new RegExp(`x\\.com/i/status/(${IMPORT_IDS.join("|")})`, "u") }),
   ).toHaveCount(IMPORT_IDS.length);
 }

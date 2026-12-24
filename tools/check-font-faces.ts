@@ -1,15 +1,24 @@
 import { existsSync, readFileSync } from "node:fs";
 
-import { FACES, FONT_FACES } from "../design/system/font-faces.ts";
+import { FACES, STYLE_FACES } from "../design/system/font-faces.ts";
 import type { FaceId } from "../design/system/font-faces.ts";
 import { rulesOf } from "./check-font-faces-css.ts";
-import type { Rule } from "./check-font-faces-css.ts";
 
-const STACKS = ["--f-display", "--f-ui", "--f-read", "--f-mono"] as const;
+const STACKS = [
+  "--f-display",
+  "--f-ui",
+  "--f-read",
+  "--f-mono",
+  "--f-brand",
+  "--f-lede",
+  "--f-quote",
+  "--f-day",
+  "--f-points",
+];
 
-const STACK_DECLARATION = new RegExp(`(?:${STACKS.join("|")})\\s*:`, "gu");
-const BRAND_STACK = "--f-brand";
-const BRAND_DECLARATION = /--f-brand\s*:/gu;
+const STACK_DECLARATION = new RegExp(`(${STACKS.join("|")})\\s*:`, "gu");
+const SYSTEM_FAMILY = "ui-monospace";
+const FALLBACK_SHEET = "../design/system/styles/fallback-faces.css";
 const STYLESHEET = /["'](@fontsource(?:-variable)?\/([^/"']+)\/[^"']+\.css)["']/gu;
 const FONT_FAMILY = /font-family:\s*(['"]?)([^;'"]+)\1\s*;/gu;
 
@@ -23,40 +32,26 @@ function readSource(path: string): string {
   return readFileSync(new URL(path, import.meta.url), "utf8");
 }
 
-function choicesOf(rules: ReadonlyArray<Rule>): Array<Choice> {
-  return Object.entries(FONT_FACES).map(([id, { faces }]) => ({
-    label: `Font ${id}`,
+function styleChoices(): Array<Choice> {
+  return Object.entries(STYLE_FACES).map(([id, faces]) => ({
+    label: `Style ${id}`,
     faces,
     stacks: Object.fromEntries(
-      rules
-        .filter(
-          (rule) =>
-            rule.selectors.includes("[data-font]") ||
-            rule.selectors.includes(`[data-font="${id}"]`),
-        )
+      rulesOf(readSource(`../design/system/styles/${id}.css`), STACKS)
+        .filter((rule) => rule.selectors.includes(`[data-style="${id}"]`))
         .flatMap((rule) => rule.stacks),
     ),
   }));
 }
 
-function unmodeledStacks(css: string, rules: ReadonlyArray<Rule>): Array<string> {
-  const known = new Set([
-    ":root",
-    "[data-font]",
-    ...Object.keys(FONT_FACES).map((id) => `[data-font="${id}"]`),
-  ]);
-
-  const modeled = rules
-    .filter((rule) => rule.selectors.every((selector) => known.has(selector)))
-    .reduce((count, rule) => count + rule.stacks.length, 0);
-
-  const found = css.match(STACK_DECLARATION)?.length ?? 0;
-
-  return found === modeled
-    ? []
-    : [
-        `tokens.css: ${found - modeled} of ${found} font stack declarations sit outside a top-level rule of :root, [data-font] or [data-font="id"], which the check does not model`,
-      ];
+function missingFallbacks(choice: Choice, fallbacks: ReadonlyArray<string>): Array<string> {
+  return Object.entries(choice.stacks).flatMap(([stack, [first, second = ""]]) =>
+    first === SYSTEM_FAMILY || fallbacks.includes(second)
+      ? []
+      : [
+          `${choice.label}: ${stack} names "${second}" after its face, and fallback-faces.css has no such face`,
+        ],
+  );
 }
 
 function stylesheetsOf(face: string, text: string): Array<string> {
@@ -101,8 +96,8 @@ function declaredFamilies(face: string, load: string, entryImports: string): Fac
   return { families: [...families], problems };
 }
 
-function missingStacks(choice: Choice): Array<string> {
-  return STACKS.flatMap((stack) =>
+function missingStacks(choice: Choice, stacks: ReadonlyArray<string>): Array<string> {
+  return stacks.flatMap((stack) =>
     stack in choice.stacks ? [] : [`${choice.label}: no block sets ${stack}`],
   );
 }
@@ -117,7 +112,7 @@ function wrongFirstFamilies(
   return Object.entries(choice.stacks).flatMap(([stack, families]) => {
     const first = families[0] ?? "";
 
-    if (provided.has(first)) return [];
+    if (provided.has(first) || first === SYSTEM_FAMILY) return [];
 
     return everyFamily.has(first)
       ? [`${choice.label}: ${stack} starts with "${first}", which none of its faces provide`]
@@ -138,30 +133,12 @@ function unusedFaces(
   );
 }
 
-function brandProblems(tokens: string, entry: string): Array<string> {
-  const found = tokens.match(BRAND_DECLARATION)?.length ?? 0;
-  const onRoot = rulesOf(tokens, [BRAND_STACK]).flatMap((rule) =>
-    rule.selectors.join(",") === ":root" ? rule.stacks : [],
-  );
-  const [first = ""] = onRoot[0]?.[1] ?? [];
-  const loaded = [...entry.matchAll(STYLESHEET)].flatMap((hit) => familiesIn(hit[1] ?? "") ?? []);
-
-  if (found !== 1 || onRoot.length !== 1) {
-    return [
-      `tokens.css: ${String(found)} ${BRAND_STACK} declarations, ${String(onRoot.length)} in a top-level :root rule; the wordmark needs exactly one, on :root, so no Font or Style changes it`,
-    ];
-  }
-
-  return loaded.includes(first)
-    ? []
-    : [`tokens.css: main.tsx loads no "${first}" for ${BRAND_STACK}`];
-}
-
 const css = readSource("../design/system/tokens.css").replaceAll(/\/\*[\s\S]*?\*\//gu, "");
 const entryImports = readSource("../web/src/main.tsx");
-const rules = rulesOf(css, STACKS);
-
-const choices = choicesOf(rules);
+const styles = styleChoices();
+const fallbacks = [...readSource(FALLBACK_SHEET).matchAll(FONT_FAMILY)].map(
+  (match) => match[2] ?? "",
+);
 
 const faces = Object.entries(FACES).map(
   ([face, load]) => [face, declaredFamilies(face, String(load), entryImports)] as const,
@@ -171,13 +148,13 @@ const declared = Object.fromEntries(faces.map(([face, { families }]) => [face, f
 
 const problems = [
   ...faces.flatMap(([, { problems: found }]) => found),
-  ...unmodeledStacks(css, rules),
-  ...brandProblems(css, entryImports),
-  ...choices.flatMap((choice) => [
-    ...missingStacks(choice),
-    ...wrongFirstFamilies(choice, declared),
-    ...unusedFaces(choice, declared),
-  ]),
+  ...[...css.matchAll(STACK_DECLARATION)].map(
+    ([, stack = ""]) => `tokens.css: sets ${stack}, which only a Style file may set`,
+  ),
+  ...styles.flatMap((style) => missingStacks(style, STACKS)),
+  ...styles.flatMap((style) => missingFallbacks(style, fallbacks)),
+  ...styles.flatMap((choice) => wrongFirstFamilies(choice, declared)),
+  ...styles.flatMap((choice) => unusedFaces(choice, declared)),
 ];
 
 if (problems.length > 0) {
@@ -185,6 +162,4 @@ if (problems.length > 0) {
   process.exit(1);
 }
 
-process.stdout.write(
-  `Font faces: ${choices.length} Fonts, and the wordmark, match the stacks in tokens.css\n`,
-);
+process.stdout.write(`Font faces: ${styles.length} Styles match their stacks\n`);

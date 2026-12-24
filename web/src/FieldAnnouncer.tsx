@@ -1,10 +1,9 @@
-import { use, useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
-import type { ReactNode, RefObject } from "react";
-import { createPortal } from "react-dom";
+import { use, useCallback, useEffect, useMemo, useState } from "react";
+import type { ReactNode } from "react";
 
-import { NOTHING } from "../../src/core/contract/nothing.ts";
-import { ANNOUNCE_SETTLE_MS, Announcement } from "./Announcement.tsx";
+import { Announcement } from "./Announcement.tsx";
 import { FieldVoiceContext } from "./field-voice-context.ts";
+import { ANNOUNCE_SETTLE_MS } from "./use-announcement.ts";
 import { useAfter } from "./use-form.ts";
 
 interface Voice {
@@ -17,7 +16,6 @@ const SILENT: Voice = { said: "", next: null, failed: false };
 
 export function FieldAnnouncer({ children }: Readonly<{ children: ReactNode }>) {
   const [voice, setVoice] = useState(SILENT);
-  const [surface, setSurface] = useState<HTMLElement | null>(null);
   const { next } = voice;
 
   const announce = useCallback((text: string, failed = false) => {
@@ -34,22 +32,12 @@ export function FieldAnnouncer({ children }: Readonly<{ children: ReactNode }>) 
 
   useAfter(next !== null, ANNOUNCE_SETTLE_MS, say);
 
-  const mount = useCallback((element: HTMLElement | null) => {
-    setSurface(element);
-    setVoice(SILENT);
-  }, []);
-
-  const api = useMemo(
-    () => ({ announce, retract, mount, surface }),
-    [announce, mount, retract, surface],
-  );
-
-  const announcement = <Announcement text={voice.said} failed={voice.failed} />;
+  const api = useMemo(() => ({ announce, retract }), [announce, retract]);
 
   return (
     <FieldVoiceContext value={api}>
       {children}
-      {surface === null ? announcement : createPortal(announcement, surface)}
+      <Announcement text={voice.said} failed={voice.failed} />
     </FieldVoiceContext>
   );
 }
@@ -69,21 +57,4 @@ export function useRequiredVoice(missing: boolean, spoken: string | null) {
     },
     [missing, spoken, voice],
   );
-}
-
-export function useFieldAnnouncementsIn(
-  dialog: RefObject<HTMLDialogElement | null>,
-  modal: boolean,
-) {
-  const voice = use(FieldVoiceContext);
-  const mount = voice?.mount;
-
-  useLayoutEffect(() => {
-    if (!modal) return NOTHING;
-    mount?.(dialog.current);
-
-    return () => {
-      mount?.(null);
-    };
-  }, [dialog, modal, mount]);
 }

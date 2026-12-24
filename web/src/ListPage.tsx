@@ -1,20 +1,18 @@
-import { useCallback, useRef } from "react";
-import type { MouseEvent, ReactNode } from "react";
+import { useCallback } from "react";
+import type { ReactNode } from "react";
 
-import { Skeleton } from "./ListBody.tsx";
+import { Ghosts } from "./Ghosts.tsx";
 import { LoadMore } from "./LoadMore.tsx";
 import { PageFrame } from "./PageFrame.tsx";
 import type { PagedPage } from "./read-through.ts";
-import { RetryNotice } from "./RetryRegions.tsx";
-import { useFocusNewRows } from "./use-focus-new-rows.ts";
+import { PageNotLoaded } from "./Unreachable.tsx";
+import { useLoadMoreFocus } from "./use-load-more-focus.ts";
 import type { Paged, PagedReady } from "./use-paged-read.ts";
 
 interface ListText {
   readonly title: string;
   readonly loading: string;
-  readonly loadFailed: string;
   readonly loadMoreFailed: string;
-  readonly sort: string;
 }
 
 interface Source<Page extends PagedPage> {
@@ -26,12 +24,16 @@ interface Source<Page extends PagedPage> {
 export function ListPage<Page extends PagedPage>({
   source,
   text,
-  notice = null,
+  help,
+  rows,
+  ghost: Ghost,
   children,
 }: Readonly<{
   source: Source<Page>;
   text: ListText;
-  notice?: string | null;
+  help?: string | undefined;
+  rows?: "days" | "proposals";
+  ghost?: () => ReactNode;
   children: (ready: PagedReady<Page>) => ReactNode;
 }>) {
   const { state, retry } = source;
@@ -41,13 +43,16 @@ export function ListPage<Page extends PagedPage>({
     void retry();
   }, [retry]);
 
+  if (state.status === "failed") return <PageNotLoaded retry={retryLoad} />;
+
   return (
-    <PageFrame title={text.title} ready={!loading}>
-      <main className="pg-col rl-col" aria-busy={loading}>
-        {notice === null ? null : <p className="rd-note">{notice}</p>}
-        <RetryNotice failed={state.status === "failed"} text={text.loadFailed} action={retryLoad} />
-        {loading ? <Skeleton label={text.loading} row="rl-row" title="rl-title" /> : null}
-        {state.status === "ready" ? children(state) : null}
+    <PageFrame title={text.title} ready={!loading} help={help}>
+      <main className="pg-col" data-rows={rows} aria-busy={loading}>
+        {state.status === "loading" ? (
+          <Ghosts label={text.loading}>{Ghost === undefined ? null : <Ghost />}</Ghosts>
+        ) : (
+          children(state)
+        )}
       </main>
     </PageFrame>
   );
@@ -58,38 +63,27 @@ export function ListRows({
   loadMore,
   text,
   count,
-  head,
-  focus,
-  row = ".rl-list > *",
+  link = ".rl-open",
+  row,
   children,
 }: Readonly<{
   ready: PagedReady<PagedPage>;
   loadMore: Source<PagedPage>["loadMore"];
   text: ListText;
   count: number;
-  head: string;
-  focus: string;
-  row?: string;
+  link?: string;
+  row: string;
   children: ReactNode;
 }>) {
-  const list = useRef<HTMLElement>(null);
-  const expectFocus = useFocusNewRows(list, { count, more: ready.more }, { link: focus, row });
-
-  const more = useCallback(
-    (event: MouseEvent<HTMLButtonElement>) => {
-      if (loadMore()) expectFocus(event.detail === 0 ? count : null);
-    },
-    [expectFocus, count, loadMore],
-  );
+  const { list, more } = useLoadMoreFocus<HTMLDivElement>(loadMore, {
+    count,
+    more: ready.more,
+    row,
+    link,
+  });
 
   return (
-    <section className="rl-items" ref={list}>
-      <header className="list-head">
-        <h2 className="results" tabIndex={-1}>
-          {head}
-        </h2>
-        <p className="label">{text.sort}</p>
-      </header>
+    <div ref={list}>
       {children}
       {ready.next === null ? null : (
         <LoadMore
@@ -99,6 +93,6 @@ export function ListRows({
           loadMore={more}
         />
       )}
-    </section>
+    </div>
   );
 }

@@ -1,0 +1,174 @@
+[data-style="desk"] {
+  --bg: light-dark(#d9d8d1, #20282a);
+  --surface: light-dark(#fbfaf6, #2c3538);
+  --surface-2: color-mix(in srgb, var(--text) 7%, var(--surface));
+  --reader-bg: var(--surface);
+  --card-read: color-mix(in srgb, var(--surface) 62%, var(--bg));
+  --line: light-dark(#c4c2b8, #445054);
+  --line-2: var(--line);
+  --ctl-line: light-dark(#74766f, #87928f);
+  --text: light-dark(#1f2423, #f1efe7);
+  --read-text: var(--text);
+  --muted: light-dark(#555954, #b9bfba);
+  --acc: #ff6a00;
+  --acc-hover: color-mix(in srgb, var(--acc) 84%, var(--on-acc));
+  --acc-ink: var(--text);
+  --acc-soft: var(--surface-2);
+  --on-acc: #1a1206;
+  --ok: var(--text);
+  --warn: light-dark(#a01c2a, #ff9aa5);
+  --notice: light-dark(#963c00, #ff9a55);
+  --notice-bg: transparent;
+  --reading: light-dark(#cc5200, #ff8a3a);
+  --reading-track: light-dark(#e3e0d5, #4a5659);
+  --highlight: light-dark(#ffcf9e, #8a4a12);
+  --on-highlight: light-dark(#1f2423, #fff3e4);
+  --highlight-flash: light-dark(color-mix(in srgb, var(--highlight) 50%, transparent), #5a3a1c);
+  --selection: color-mix(in srgb, var(--highlight) 55%, transparent);
+  --skeleton: light-dark(#cbc9c0, #36403f);
+  --toast: var(--text);
+  --on-toast: var(--bg);
+  --scrim: rgb(12 12 16 / 0.5);
+  --topic-0: var(--surface);
+  --topic-1: var(--surface);
+  --topic-2: var(--surface);
+  --topic-3: var(--surface);
+  --topic-4: var(--surface);
+  --topic-5: var(--surface);
+  --topic-6: var(--surface);
+  --topic-7: var(--surface);
+  --topic-none: var(--surface);
+  --on-topic: var(--text);
+  --on-topic-muted: var(--muted);
+  --on-topic-quote: var(--text);
+  --band: var(--bg);
+  --on-band: var(--text);
+  --band-muted: var(--muted);
+  --band-ctl-line: var(--ctl-line);
+  --band-acc: var(--acc);
+  --on-band-acc: var(--on-acc);
+  --band-warn: var(--warn);
+  --band-reading: var(--reading);
+  --band-track: color-mix(in srgb, var(--text) 16%, var(--bg));
+  --band-tick: transparent;
+  --band-skeleton: var(--skeleton);
+  --pic-ink: transparent;
+  --pic-paper: transparent;
+  --btn-bg: transparent;
+  --shadow: none;
+  --shadow-lg: 0 2px 4px rgb(10 12 16 / 0.12), 0 16px 36px -12px rgb(10 12 16 / 0.34);
+  --card-shadow:
+    0 1px 1px light-dark(rgb(40 36 20 / 0.16), rgb(0 0 0 / 0.3)),
+    0 3px 8px light-dark(rgb(40 36 20 / 0.14), transparent),
+    0 4px 10px light-dark(transparent, rgb(0 0 0 / 0.28));
+  --pic-shadow: none;
+  --stroke: none;
+
+  --f-brand: "Cutive", "Cutive Fallback", serif;
+  --f-display: "Cutive", "Cutive Fallback", serif;
+  --f-ui: "Libre Franklin Variable", "Libre Franklin Fallback", sans-serif;
+  --f-read: "Libre Franklin Variable", "Libre Franklin Fallback", sans-serif;
+  --f-lede: "Cutive", "Cutive Fallback", serif;
+  --f-quote: "Cutive", "Cutive Fallback", serif;
+  --f-day: "Cutive", "Cutive Fallback", serif;
+  --f-points: "Libre Franklin Variable", "Libre Franklin Fallback", sans-serif;
+  --f-mono: ui-monospace, Menlo, monospace;
+  --brand-w: 400;
+  --dw: 400;
+  --dw-strong: 400;
+  --dw-soft: 400;
+  --w-lede: 400;
+  --w-quote: 400;
+  --w-day: 400;
+  --w-index: 400;
+  --w-body: 400;
+  --w-ctl: 650;
+  --brand-ls: -0.04em;
+  --display-tracking: -0.025em;
+  --heading-tracking: -0.025em;
+  --title-tracking: -0.025em;
+  --day-tracking: -0.025em;
+  --quote-tracking: -0.025em;
+  --lede-tracking: -0.025em;
+  --display-word-spacing: -0.01em;
+  --body-word-spacing: 0em;
+  --lh-display: 1.12;
+  --lh-heading: 1.2;
+  --lh-title: 1.24;
+  --lh-lede: 1.42;
+  --lh-text: 1.5;
+  --lh-ui: 1.5;
+  --lh-read: 1.7;
+
+  --t-brand: 1.625rem;
+  --display-scale: 1;
+  --display-base: 2.125rem;
+  --t-page: 2.5rem;
+  --t-topic-title: clamp(2.75rem, 5.4vw, 4.75rem);
+  --t-index: clamp(2rem, 3.2vw, 3rem);
+  --t-lead: 2.3125rem;
+  --t-title-base: 1.3125rem;
+  --t-h2: max(var(--t-floor), 1.5rem);
+  --t-h3: 1.25rem;
+  --t-day: 1.25rem;
+  --t-quote: 1.5rem;
+  --t-lede: calc(1.375rem * var(--tz));
+  --t-points: calc(1.125rem * var(--tz));
+  --f-rel: var(--f-ui);
+  --t-rel: calc(var(--t-body) * 1.0625);
+  --w-rel: var(--w-ctl);
+  --rel-tracking: normal;
+  --t-read-base: 1.125rem;
+  --read-scale: 1;
+  --char-width: 0.465;
+  --t-body-base: 1rem;
+  --t-meta: max(var(--t-floor-ui), 0.875rem);
+  --t-label: max(var(--t-floor-ui), 0.875rem);
+  --t-code: max(var(--t-floor-ui), 1rem);
+
+  --r1: 6px;
+  --r2: 10px;
+  --r3: 10px;
+  --card-r: 10px;
+  --field-r: 0px;
+  --field-edge: 0 0 var(--hw);
+  --field-pad: 0px;
+  --lead-r: 10px;
+  --hw: 1px;
+  --mast-h: 80px;
+  --ctl-hw: 1.5px;
+  --current-w: 2px;
+  --reading-h: 4px;
+  --reading-h-lead: 6px;
+  --reading-h-row: 5px;
+}
+
+[data-style="desk"][data-theme="sepia"] {
+  --bg: #e6d5b4;
+  --surface: #fbf3e0;
+  --line: #cdb990;
+  --ctl-line: #7d6a48;
+  --text: #31271a;
+  --muted: #5f4f39;
+  --warn: #981b28;
+  --notice: #8c3800;
+  --reading: #c24e00;
+  --reading-track: #ecdfc3;
+  --on-highlight: #31271a;
+  --skeleton: #d8c5a0;
+}
+
+[data-style="desk"][data-bp~="medium"] {
+  --t-lead: 1.625rem;
+}
+
+[data-style="desk"][data-bp~="narrow"] {
+  --display-base: 1.75rem;
+  --t-page: 2.125rem;
+  --t-topic-title: 1.75rem;
+  --t-index: 1.625rem;
+  --t-lead: 1.25rem;
+  --t-title-base: 1.1875rem;
+  --t-quote: 1.3125rem;
+  --t-meta: max(var(--t-floor-ui), 0.9375rem);
+}

@@ -1,56 +1,28 @@
-import type { ItemSort } from "../../src/core/contract/item-contract.ts";
+import type { ItemSort, ReadingState } from "../../src/core/contract/item-contract.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
-import { keptBarStyle, rowStrip } from "./kept-strip.ts";
+import { rowFacts } from "./kept-strip.ts";
 import { keyed } from "./keyed.ts";
-import { isDate } from "./saved-label.ts";
-import { PostedTime, SavedTime } from "./SavedTime.tsx";
-import { Tags } from "./Tags.tsx";
-import { processingTitle, readingProgressName, readingTimeLabel, starsLabel } from "./text.ts";
+import { postedLabel } from "./reader-text.ts";
+import { dayLabel, isDate, savedLabel } from "./saved-label.ts";
+import { readingProgressName } from "./text.ts";
+import { TopicLink } from "./TopicLink.tsx";
+import { WithBreaks } from "./WithBreaks.tsx";
 
-const UNBROKEN = /^\S+$/u;
+function shownDate(
+  { savedAt, postedAt }: Readonly<Pick<Item, "savedAt" | "postedAt">>,
+  sort: ItemSort,
+  now: number,
+): Readonly<{ at: number; text: string }> {
+  if (sort !== "posted-newest") return { at: savedAt, text: dayLabel(savedAt, now) };
 
-function Name({ text }: Readonly<{ text: string }>) {
-  return (
-    <span className={UNBROKEN.test(text) ? "it-name" : undefined}>
-      <bdi dir="auto">{text}</bdi>
-    </span>
-  );
+  return isDate(postedAt)
+    ? { at: postedAt, text: postedLabel(postedAt, now) }
+    : { at: savedAt, text: savedLabel(savedAt, now) };
 }
 
-function RowDate({ item, sort, now }: Readonly<{ item: Item; sort: ItemSort; now: number }>) {
-  const { postedAt } = item;
+type Reached = Readonly<{ item: Pick<Item, "readingProgress"> }>;
 
-  return sort === "posted-newest" && isDate(postedAt) ? (
-    <PostedTime postedAt={postedAt} now={now} />
-  ) : (
-    <SavedTime savedAt={item.savedAt} now={now} />
-  );
-}
-
-export function Byline({
-  item,
-  sort,
-  now,
-  id,
-}: Readonly<{ item: Item; sort: ItemSort; now: number; id: string }>) {
-  const handle = rowStrip(item).author;
-
-  return (
-    <p id={id} className="it-byline">
-      {handle === "" ? null : <Name text={handle} />}
-      <RowDate item={item} sort={sort} now={now} />
-      {item.articleWords === null ? null : <span>{readingTimeLabel(item.articleWords)}</span>}
-      {item.digestTopic === null ? null : <Name text={item.digestTopic} />}
-      {item.stars === null ? null : <span>{starsLabel(item.stars)}</span>}
-    </p>
-  );
-}
-
-function KeptBar({ item }: Readonly<{ item: Item }>) {
-  return <span className="it-share" style={keptBarStyle(item)} aria-hidden="true" />;
-}
-
-function ReadingBar({ item }: Readonly<{ item: Item }>) {
+export function ReadingBar({ item }: Reached) {
   const percent = item.readingProgress;
 
   return percent === null ? null : (
@@ -62,49 +34,80 @@ function ReadingBar({ item }: Readonly<{ item: Item }>) {
   );
 }
 
-export function ReadingValue({ item }: Readonly<{ item: Item }>) {
+export function ReadingValue({ item }: Reached) {
   const percent = item.readingProgress;
 
   return percent === null ? null : <span className="vh">{readingProgressName(percent)}</span>;
 }
 
-export function RowBars({ item }: Readonly<{ item: Item }>) {
+const PLACE_BREAKS = /(?<=_)|(?=\.)/u;
+
+function Place({ name }: Readonly<{ name: string }>) {
   return (
-    <>
-      <KeptBar item={item} />
-      <ReadingBar item={item} />
-    </>
+    <bdi dir="auto">
+      <WithBreaks text={name} at={PLACE_BREAKS} />
+    </bdi>
   );
 }
 
-export function showsSkeleton(item: Readonly<Item>): boolean {
-  return item.status === "processing" && item.title === null && item.wait === null;
-}
+export function RowMeta({
+  item,
+  state,
+  sort,
+  now,
+  id,
+}: Readonly<{ item: Item; state: ReadingState; sort: ItemSort; now: number; id: string }>) {
+  const { from, facts } = rowFacts(item);
+  const date = shownDate(item, sort, now);
 
-export function showsPendingLine(item: Readonly<Item>): boolean {
-  return showsSkeleton(item) && item.source !== "x";
-}
-
-export function KeptStrip({ item, id }: Readonly<{ item: Item; id: string }>) {
   return (
-    <p id={id} className="it-src">
-      {keyed(rowStrip(item).parts).map(({ key, text }) => (
-        <span key={key}>{text}</span>
-      ))}
-      {item.status === "processing" ? <span className="vh">{processingTitle(item)}</span> : null}
-    </p>
+    <div className="it-meta">
+      <p id={id} className="it-facts">
+        <span className="it-from">
+          <Place name={from} />
+        </span>{" "}
+        {keyed(facts).map(({ key, text }) => (
+          <span key={key} className="it-fact">
+            {text}{" "}
+          </span>
+        ))}
+        <time className="it-when" dateTime={new Date(date.at).toISOString()}>
+          {date.text}
+        </time>
+      </p>
+      {state === "read" ? null : (
+        <>
+          <ReadingBar item={item} />
+          <ReadingValue item={item} />
+        </>
+      )}
+    </div>
   );
 }
 
-export function RowDigest({ item, showSummary }: Readonly<{ item: Item; showSummary: boolean }>) {
+export function RowText({ item }: Readonly<{ item: Item }>) {
   return (
     <>
-      <Tags tags={item.tags} />
-      {showSummary && item.summary !== null && (
-        <p className="it-summary" dir="auto">
+      {item.summary === null ? null : (
+        <p className="it-sum" dir="auto">
           {item.summary}
         </p>
       )}
+      {item.highlightLine === null ? null : (
+        <p className="it-highlight" dir="auto">
+          <q>{item.highlightLine}</q>
+        </p>
+      )}
     </>
+  );
+}
+
+export function RowTopic({
+  item: { digestTopic, digestTopicKey },
+}: Readonly<{ item: Pick<Item, "digestTopic" | "digestTopicKey"> }>) {
+  return digestTopic === null || digestTopicKey === null ? null : (
+    <p className="it-topic">
+      <TopicLink className="it-topic-link" name={digestTopic} topicKey={digestTopicKey} />
+    </p>
   );
 }

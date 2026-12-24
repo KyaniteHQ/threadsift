@@ -148,7 +148,7 @@ export function TokenList({
     <>
       <Alert text={revokeFailure(tokens, flow)} />
       {tokens.length === 0 ? null : (
-        <ul role="list" className="toks">
+        <ul role="list" className="m-0 flex max-w-(--settings-form) list-none flex-col gap-s4 p-0">
           {tokens.map((token) => (
             <TokenRow
               key={token.id}

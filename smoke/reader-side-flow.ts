@@ -1,27 +1,19 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { STORAGE_KEY } from "../design/system/settings.ts";
 import {
   COMMENTS_TITLE,
   NOTE_TITLE,
   SECTION_TITLES,
   SUMMARY_LABEL,
 } from "../src/core/contract/reader-text.ts";
-import {
-  HINT_PANE,
-  HINT_PANE_CONTENTS,
-  NO_HIGHLIGHTS,
-  NOTE_SAVE,
-  RELATED,
-} from "../web/src/reader-text.ts";
+import { DELETE_LABEL } from "../web/src/delete-text.ts";
+import { NO_HIGHLIGHTS, NOTE_SAVE, RELATED } from "../web/src/reader-text.ts";
 import { heldGet } from "./held-reads.ts";
 import {
   draftKeptPerEditor,
   headingsListed,
   headingsWithinBudget,
-  keysFocusNoteAndContents,
-  noteKeyScrolls,
   oneSectionHasNoContents,
   titleKeepsItsPlace,
 } from "./reader-side-headings.ts";
@@ -35,22 +27,23 @@ import {
   PLACE_PAGE,
   REASON,
   REPLY,
-  SECOND_NOTE,
   THREAD,
   SIDE_VIEWPORT,
   afterTwoFrames,
   contents,
   entry,
+  fontFile,
   heightOf,
-  hint,
   holdDetail,
   noteField,
   openFromList,
   reader,
 } from "./reader-side-items.ts";
-import { relatedItem, savedItem } from "./saved-item.ts";
-import { atViewport } from "./screen-checks.ts";
-import { checkPostReadingOptions } from "./style-choices.ts";
+import { itemStatus, relatedItem, savedItem } from "./saved-item.ts";
+import { atViewport, jumpToComments, menuEntry, openReaderMenu } from "./screen-checks.ts";
+import { checkTextWidth } from "./style-choices.ts";
+
+const ONE_COLUMN_VIEWPORT = { width: 900, height: 800 };
 
 async function contentsFollowsReading(page: Page, id: number): Promise<void> {
   await page.goto(`/items/${String(id)}`);
@@ -64,7 +57,7 @@ async function contentsFollowsReading(page: Page, id: number): Promise<void> {
   ]);
   await expect(entry(page, SUMMARY_LABEL)).toHaveAttribute(...CURRENT);
   await expect(related).not.toBeInViewport();
-  await expect(reader(page).locator(".rd-side")).toContainText(NO_HIGHLIGHTS);
+  await expect(reader(page).locator(".rd-mine")).toContainText(NO_HIGHLIGHTS);
 
   const address = page.url();
 
@@ -97,18 +90,17 @@ async function noteSaveWhileSaving(page: Page, id: number): Promise<void> {
   try {
     await save.click();
     await expect(save).toHaveCount(0);
-    await note.fill(SECOND_NOTE);
-    await expect(save).toHaveCount(0);
+    await expect(note).toBeFocused();
+    await expect(note).toHaveJSProperty("readOnly", true);
+    await page.keyboard.type("typed during the save");
     held.resolve();
-    await expect(save).toBeVisible();
-    await expect(note).toHaveValue(SECOND_NOTE);
+    await expect(note).toHaveJSProperty("readOnly", false);
+    await expect(note).toHaveValue(FIRST_NOTE);
+    await expect(save).toHaveCount(0);
   } finally {
     held.resolve();
     await page.unroute(writes);
   }
-
-  await note.fill(FIRST_NOTE);
-  await expect(save).toHaveCount(0);
 }
 
 async function savedNoteKeepsItsBox(page: Page, open: number): Promise<void> {
@@ -122,15 +114,10 @@ async function savedNoteKeepsItsBox(page: Page, open: number): Promise<void> {
 
 const POST_TEXT_MODULE = /\/assets\/PostText-[^/]+\.js$/u;
 
-const FONT_FILES = /\.woff2$/u;
-
 const postTextModule = (url: URL) => POST_TEXT_MODULE.test(url.pathname);
 
-const fontFile = (url: URL) => FONT_FILES.test(url.pathname);
-
-async function barWaitsForContents(page: Page, id: number): Promise<void> {
+async function contentsWaitsForTheText(page: Page, id: number): Promise<void> {
   const held = heldGet();
-  const button = reader(page).locator(".rd-bar .rd-cm");
 
   const answered = page.waitForResponse(
     (answer) => new URL(answer.url()).pathname === `/api/items/${String(id)}`,
@@ -142,13 +129,9 @@ async function barWaitsForContents(page: Page, id: number): Promise<void> {
     await page.goto(`/items/${String(id)}`);
     await answered;
     await afterTwoFrames(page);
-    await expect(button).toBeVisible();
-    await expect(hint(page)).toHaveText(HINT_PANE);
     await expect(contents(page)).toHaveCount(0);
     held.release();
     await expect(contents(page)).toBeVisible();
-    await expect(button).toHaveCount(0);
-    await expect(hint(page)).toHaveText(HINT_PANE_CONTENTS);
   } finally {
     held.release();
     await page.unroute(postTextModule, held.hold);
@@ -181,22 +164,18 @@ async function jumpKeepsItsPlace(page: Page, id: number): Promise<void> {
 
 async function commentsJumpWhileLoading(
   page: Page,
-  opened: Readonly<{ from: number; id: number; title: string }>,
+  opened: Readonly<{ id: number; title: string }>,
 ): Promise<void> {
   const held = holdDetail(page, opened.id);
-  const button = reader(page).locator(".rd-bar .rd-cm");
 
-  await page.goto(`/items/${String(opened.from)}`);
-  await expect(reader(page).locator(".rd-nt")).toBeVisible();
+  await page.goto("/?view=all");
   await held.hold();
 
   try {
     await openFromList(page, opened.title);
-    await expect(button).toBeVisible();
-    await button.click();
+    await jumpToComments(page);
     held.release();
     await expect(reader(page).locator(".rd-comments h3")).toBeFocused();
-    await expect(button).toHaveCount(0);
   } finally {
     await held.drop();
   }
@@ -205,10 +184,17 @@ async function commentsJumpWhileLoading(
 async function contentsListsComments(page: Page, id: number): Promise<void> {
   await page.goto(`/items/${String(id)}`);
 
-  await expect(entry(page, COMMENTS_TITLE)).toContainText("2 of 3");
-  await expect(reader(page).locator(".rd-cm")).toHaveCount(0);
-  await expect(reader(page).locator(".rel, .rd-comments").first()).toHaveClass("rel");
-  await checkPostReadingOptions(page);
+  await expect(contents(page).getByRole("button")).toHaveText([
+    SUMMARY_LABEL,
+    SECTION_TITLES["x-post"],
+    COMMENTS_TITLE,
+    RELATED.title,
+  ]);
+  await openReaderMenu(page);
+  await expect(menuEntry(page, DELETE_LABEL)).toBeVisible();
+  await expect(menuEntry(page, COMMENTS_TITLE)).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await checkTextWidth(page);
   await entry(page, COMMENTS_TITLE).focus();
 }
 
@@ -216,33 +202,16 @@ async function expectOneColumn(page: Page, id: number): Promise<void> {
   await page.goto(`/items/${String(id)}`);
 
   await expect(reader(page).locator(".rd-comments")).toContainText(REPLY);
-  await expect(reader(page).locator(".rd-cm")).toHaveCount(1);
   await expect(contents(page)).toHaveCount(0);
-  await expect(reader(page).locator(".rd-comments, .rd-hl").last()).toHaveClass("rd-hl");
+  await openReaderMenu(page);
+  await expect(menuEntry(page, COMMENTS_TITLE)).toBeVisible();
+  await page.keyboard.press("Escape");
 }
 
-async function inSheet(page: Page, steps: () => Promise<void>): Promise<void> {
-  const stored = await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY);
-
-  await page.evaluate(
-    ([key, value]) => {
-      localStorage.setItem(key, value);
-    },
-    [STORAGE_KEY, JSON.stringify({ layout: "grid" })] as const,
-  );
-
-  try {
-    await steps();
-  } finally {
-    await page.evaluate(
-      ([key, value]) => {
-        if (value === null) localStorage.removeItem(key);
-        else localStorage.setItem(key, value);
-      },
-      [STORAGE_KEY, stored] as const,
-    );
-  }
-}
+const digestHeld = (page: Page, id: number): Promise<void> =>
+  expect
+    .poll(async () => (await itemStatus(page.request, id)).digestTitle, "the title of the Digest")
+    .not.toBeNull();
 
 export async function readerSideColumn(page: Page): Promise<void> {
   const article = await savedItem(page.request, LONG_PAGE);
@@ -252,47 +221,44 @@ export async function readerSideColumn(page: Page): Promise<void> {
   const bare = await savedItem(page.request, BARE_THREAD);
   const place = await savedItem(page.request, PLACE_PAGE);
 
+  await Promise.all([article, thread].map((id) => digestHeld(page, id)));
+
   await relatedItem(article, thread, REASON);
   await relatedItem(thread, article, REASON);
 
   await atViewport(page, SIDE_VIEWPORT, async () => {
     await test.step("the title of an Item opened from its row keeps its place while the detail loads and the text makes the Reader scroll", () =>
-      titleKeepsItsPlace(page, { from: thread, id: article, title: LONG_PAGE.digest.title }));
-    await test.step("the bar's Comments button, pressed while the Item loads, still reaches the comments once Contents takes its place", () =>
-      commentsJumpWhileLoading(page, { from: article, id: thread, title: THREAD.digest.title }));
+      titleKeepsItsPlace(page, { id: article, title: LONG_PAGE.digest.title }));
+    await test.step("Comments, chosen in the More menu while the Item loads, reaches the comments once they arrive", () =>
+      commentsJumpWhileLoading(page, { id: thread, title: THREAD.digest.title }));
 
-    await test.step("the bar keeps its Comments button and its key hint until Contents is drawn, while the text's module loads", () =>
-      barWaitsForContents(page, thread));
+    await test.step("Contents waits for the text's module, so it never lists sections the Reader has not drawn", () =>
+      contentsWaitsForTheText(page, thread));
     await test.step("a Contents entry chosen before the saved place returns keeps the Reader where the jump put it", () =>
       jumpKeepsItsPlace(page, place));
 
     const open =
-      await test.step("a page's headings are listed under its text by their text, each deeper level indented and scrolled to without changing the address, and an empty Note is one line", () =>
+      await test.step("a page's headings are listed under its text by their text, each deeper level indented and scrolled to without changing the address, and an empty Note keeps its height when it takes the focus", () =>
         headingsListed(page, headed));
 
-    await test.step("the keys n and c focus the Note and the marked Contents entry, and the key hint names them", () =>
-      keysFocusNoteAndContents(page));
     await test.step("a level of headings is listed whole, a deeper level only within 12 entries, and Contents scrolls in its own box", () =>
       headingsWithinBudget(page, many));
-    await test.step("an Item with one section shows no Contents and keeps the bar's Comments button", () =>
+    await test.step("an Item with one section shows no Contents and keeps Comments in the More menu", () =>
       oneSectionHasNoContents(page, bare));
     await test.step("Contents lists a long page's sections with the Related Items last, marks the one being read and moves to a section without changing the address", () =>
       contentsFollowsReading(page, article));
-    await test.step("a Note's Save shows only for unsaved text and returns for text typed during a save, and a saved Note keeps its box", async () => {
+    await test.step("a Note's Save shows only for unsaved text, the field takes no text during a save, and a saved Note keeps its box", async () => {
       await noteSaveWhileSaving(page, article);
       await savedNoteKeepsItsBox(page, open);
     });
     await test.step("a Reader's unsaved Note text comes back after a reload when a second Reader opened from it goes back to the saved Note, and a read again shows a newer Note in a clean editor and keeps unsaved text in another, whose save then meets the newer Note", () =>
       draftKeptPerEditor(page, many));
-    await test.step("the Sheet keeps one column with the bar's Comments button and the Highlights list after the comments", () =>
-      inSheet(page, () => expectOneColumn(page, thread)));
-    await test.step("the key n scrolls the whole Note into view in the Sheet", () =>
-      inSheet(page, () => noteKeyScrolls(page, place)));
-    await test.step("a thread's Contents lists Comments with its counts after the Related Items and the bar has no Comments button", () =>
+    await test.step("a thread's Contents lists Comments before the Related Items, and the More menu leaves Comments out", () =>
       contentsListsComments(page, thread));
   });
-  await test.step("a focused Contents entry gives focus to the bar's first button when the window narrows", async () => {
-    await expect(reader(page).locator(".rd-act").first()).toBeFocused();
-    await expectOneColumn(page, thread);
-  });
+  await test.step("a focused Contents entry gives focus to the bar's first button when the window narrows", () =>
+    atViewport(page, ONE_COLUMN_VIEWPORT, async () => {
+      await expect(reader(page).locator(".rd-act").first()).toBeFocused();
+      await expectOneColumn(page, thread);
+    }));
 }

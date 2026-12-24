@@ -1,4 +1,3 @@
-import type { CommentCount } from "../../src/core/contract/comment-view.ts";
 import type { ItemDetail } from "../../src/core/contract/item-detail-wire.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import {
@@ -13,7 +12,6 @@ import {
   NONE_KEPT,
   RELATED,
   UNFILTERED_NOTES,
-  commentsButtonLabels,
   commentsReadLabel,
 } from "./reader-text.ts";
 
@@ -37,7 +35,6 @@ export type ContentsEntry =
       readonly kind: "section";
       readonly section: keyof SectionIds;
       readonly title: string;
-      readonly count: string | null;
     }
   | {
       readonly kind: "heading";
@@ -50,8 +47,16 @@ const CONTENTS_MIN = 2;
 
 const HEADING_BUDGET = 12;
 
+const COLUMN_MIN = 8;
+
+export function needsColumn(entries: ReadonlyArray<ContentsEntry>): boolean {
+  return (
+    entries.length >= COLUMN_MIN ||
+    entries.some((entry) => entry.kind === "heading" && entry.depth > 1)
+  );
+}
+
 export interface CommentsSection {
-  readonly counts: CommentCount | null;
   readonly note: string | null;
   readonly action: "digest" | "provider" | null;
 }
@@ -64,10 +69,9 @@ export function commentsSectionOf({
     case "absent":
       return null;
     case "removed":
-      return { counts: null, note: ALL_REMOVED, action: null };
+      return { note: ALL_REMOVED, action: null };
     case "unfiltered":
       return {
-        counts: view.count,
         note: UNFILTERED_NOTES[view.cause],
         action: view.action ?? null,
       };
@@ -75,7 +79,7 @@ export function commentsSectionOf({
     case "nothing-kept": {
       const read = commentsReadLabel(digest?.commentsRead, received);
       const note = view.filter === "kept" ? read : [NONE_KEPT, read].filter(Boolean).join(" ");
-      return { counts: view.count, note, action: null };
+      return { note, action: null };
     }
     default: {
       const exhaustive: never = view;
@@ -89,22 +93,12 @@ export function postTextOf(detail: Readonly<ItemDetail>): string | null {
   return detail.postText === null || detail.postText.trim() === "" ? null : detail.postText;
 }
 
-function sectionEntry(
-  section: keyof SectionIds,
-  title: string,
-  count: string | null = null,
-): ContentsEntry {
-  return { kind: "section", section, title, count };
+function sectionEntry(section: keyof SectionIds, title: string): ContentsEntry {
+  return { kind: "section", section, title };
 }
 
 function commentsEntry(detail: Readonly<ItemDetail>): ReadonlyArray<ContentsEntry> {
-  const section = commentsSectionOf(detail);
-
-  if (section === null) return [];
-
-  const count = section.counts === null ? null : commentsButtonLabels(section.counts).short;
-
-  return [sectionEntry("comments", COMMENTS_TITLE, count)];
+  return commentsSectionOf(detail) === null ? [] : [sectionEntry("comments", COMMENTS_TITLE)];
 }
 
 function shownLevels(headings: ReadonlyArray<PostHeading>): ReadonlyArray<HeadingLevel> {
@@ -138,13 +132,11 @@ export function contentsOf(
     postTextOf(detail) === null
       ? []
       : [sectionEntry("post", SECTION_TITLES[item.kind]), ...headingEntries(headings)],
-    detail.related.length === 0 ? [] : [sectionEntry("related", RELATED.title)],
     comments,
+    detail.related.length === 0 ? [] : [sectionEntry("related", RELATED.title)],
   ].flat();
 
-  return {
-    entries,
-    shown: entries.length >= CONTENTS_MIN,
-    listsComments: comments.length > 0,
-  };
+  const shown = entries.length >= CONTENTS_MIN;
+
+  return { entries, shown, listsComments: shown && comments.length > 0 };
 }

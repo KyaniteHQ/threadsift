@@ -1,0 +1,193 @@
+.lined {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 46px;
+  padding-inline: var(--lined-pad, 0px);
+  border: solid var(--ctl-line);
+  border-width: var(--lined-edge, 0 0 1.5px);
+  border-radius: var(--lined-r, 0px);
+  color: inherit;
+  font-size: var(--t-body-base);
+
+  > input {
+    flex: 1;
+    align-self: stretch;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    outline: none;
+    background: none;
+    color: inherit;
+    text-overflow: ellipsis;
+  }
+  > input::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+  > input::-webkit-search-cancel-button {
+    display: none;
+  }
+  &:has(> input:focus-visible) {
+    outline: 2px solid var(--acc-ink);
+    outline-offset: 2px;
+  }
+}
+.app .lined > input:focus-visible {
+  outline: none;
+}
+.app[data-bp~="phone"] .lined > input {
+  font-size: max(var(--t-floor), var(--t-body-base));
+}
+:is([data-style="marker"], [data-style="desk"], [data-style="gallery"])
+  :is(.lined:not(.zero .lined):has(> input:focus-visible), .zero .lined > input:focus-visible) {
+  border-color: var(--lined-current, var(--text));
+  outline-color: transparent;
+  box-shadow: 0 2px 0 var(--lined-current, var(--text));
+}
+.lined-x {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--target);
+  height: var(--target);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+[data-style="ink"] {
+  --lined-edge: 1px;
+  --lined-pad: 12px 0;
+  --lined-btn-end: 14px;
+}
+[data-style="field"] {
+  --lined-edge: 1.5px;
+  --lined-r: 8px;
+  --lined-pad: 14px 2px;
+  --lined-btn-end: 10px;
+}
+[data-style="reading-room"] {
+  --lined-edge: 1px;
+  --lined-r: 23px;
+  --lined-pad: 18px 4px;
+  --lined-btn-end: 10px;
+}
+
+.mh-row > .paste {
+  flex: 0 1 340px;
+  container-type: inline-size;
+  min-width: 168px;
+  margin-inline: auto var(--notice-room, 100px);
+  white-space: normal;
+
+  + .mh-end {
+    margin-inline-start: 0;
+  }
+}
+.mh-row:not([data-compact]) > .paste + .mh-end > .mh-notice {
+  position: absolute;
+  inset-inline-end: calc(100% + var(--s3));
+}
+.paste {
+  position: relative;
+  min-width: 0;
+}
+.paste-row {
+  gap: var(--s3);
+
+  > .btn {
+    font-size: inherit;
+  }
+}
+@container (max-width: 210px) {
+  .masthead .paste-row:not(:focus-within) > .btn {
+    display: none;
+  }
+}
+.masthead .paste-row {
+  --lined-current: var(--mh-current);
+  border-color: var(--mh-line, var(--ctl-line));
+
+  &:has(> input:focus-visible) {
+    outline-color: var(--mh-current);
+  }
+  > .btn {
+    margin-inline-end: var(--lined-btn-end, 0px);
+    color: inherit;
+  }
+}
+.mh-row[data-compact] {
+  position: relative;
+  gap: 14px;
+
+  > .paste {
+    position: static;
+    flex: 1 1 120px;
+    min-width: 0;
+    margin-inline: 0;
+  }
+  .paste:not([data-held], [data-pressed]) .paste-row > .btn {
+    display: none;
+  }
+  &:has(> .paste[data-pressed]) > .wordmark {
+    display: none;
+  }
+}
+.paste-card {
+  position: absolute;
+  inset-block-start: calc(100% + var(--s2));
+  inset-inline-end: 0;
+  z-index: var(--z-paste-card);
+  width: clamp(300px, 100%, 440px);
+  max-block-size: calc(var(--vh) - var(--mast-h) - var(--s6));
+  overflow-y: auto;
+}
+.mh-row[data-compact] .paste-card {
+  inset-block-start: calc(100% + var(--s1));
+  inset-inline: 20px;
+  width: auto;
+}
+.ps {
+  display: grid;
+  gap: var(--s2);
+  padding: 18px;
+  border: var(--float-edge) solid var(--line-2);
+  border-radius: var(--r3);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  color: var(--text);
+  font-size: var(--t-meta);
+  line-height: var(--lh-label);
+  overflow-wrap: anywhere;
+}
+.ps p {
+  margin: 0;
+}
+.ps-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+}
+.ps-head .ic {
+  margin-block-start: calc((1lh - var(--ic)) / 2);
+}
+.ps-title {
+  font-weight: 600;
+}
+.ps :is(.ps-url, .ps-sub) {
+  color: var(--text);
+}
+.ps-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2) 22px;
+
+  .btn {
+    min-height: var(--target);
+  }
+  .btn-quiet {
+    color: inherit;
+  }
+}

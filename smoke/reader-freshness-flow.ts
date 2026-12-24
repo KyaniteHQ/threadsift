@@ -3,13 +3,13 @@ import type { Page, Request } from "@playwright/test";
 
 import { POLL_MS } from "../web/src/poll-interval.ts";
 import { RELATED, REMOVE_GROUP } from "../web/src/reader-text.ts";
-import { LOAD_FAILED, RETRY_LABEL, SEARCH_LABEL } from "../web/src/text.ts";
+import { LIBRARY, rowOf } from "./address-items.ts";
 import { heldGet, listReads, savedThenListed } from "./held-reads.ts";
 import { libraryHeader } from "./library-header.ts";
 import { keptElsewhere } from "./note-editors-flow.ts";
 import { FIRST_COPY, FIRST_TEXT } from "./reader-items.ts";
-import { ownUrls, relatedItem, runOnDatabase, savedItem } from "./saved-item.ts";
-import { pasteLink } from "./saved-page-flow.ts";
+import { sortedElsewhere } from "./reader-page-flow.ts";
+import { relatedItem, runOnDatabase, savedItem } from "./saved-item.ts";
 
 const freshItem = (slug: string, title: string) => ({
   url: `https://reader-freshness.invalid/${slug}`,
@@ -27,13 +27,7 @@ const FRESH_SOURCE = freshItem("source", "A page that gains a link while it is o
 
 const FRESH_OTHER = freshItem("other", "A page another tab deletes while it is open");
 
-const FRESH_THIRD = freshItem("third", "A page a failed search leaves open");
-
-const FRESH_KEPT = freshItem("kept", "A page a retried search still lists");
-
-const RETRIED_WORD = "retried";
-
-const NEW_LINK = "https://reader-freshness.invalid/pasted";
+const FRESH_THIRD = freshItem("third", "A page a changed Sort order reads again");
 
 const titledIn = (page: Page, title: string) =>
   page.locator(".reader .rd-title", { hasText: title }).filter({ visible: true });
@@ -162,26 +156,15 @@ async function shownAgainDropsDeleted(page: Page, other: number): Promise<void> 
   }
 }
 
-const retriedSearch = (url: URL) =>
-  url.pathname === "/api/items" && url.searchParams.get("q") === RETRIED_WORD;
-
-async function failedSearchDropsDeleted(page: Page, open: number): Promise<void> {
-  const failed = page.locator(".notice-slot", { hasText: LOAD_FAILED });
-
-  await page.goto(`/items/${String(open)}`);
+async function listReloadDropsDeleted(page: Page, open: number): Promise<void> {
+  await page.goto("/?view=all");
+  await rowOf(page, open).getByRole("link").first().click();
   await expect(shownText(page)).toBeVisible();
-  await page.route(retriedSearch, (route) => route.abort());
-  try {
-    await page.getByLabel(SEARCH_LABEL, { exact: true }).fill(RETRIED_WORD);
-    await expect(failed).toBeVisible();
-    await deletedElsewhere(page, open);
-  } finally {
-    await page.unroute(retriedSearch);
-  }
-  await failed.getByRole("button", { name: RETRY_LABEL, exact: true }).click();
-  await expect(page.locator("article.it", { hasText: FRESH_KEPT.page.title })).toBeVisible();
+  await deletedElsewhere(page, open);
+  await sortedElsewhere(page, "saved-oldest");
   await expect(titledIn(page, FRESH_THIRD.page.title)).toHaveCount(0);
-  await page.getByLabel(SEARCH_LABEL, { exact: true }).fill("");
+  await expect(page).toHaveURL(LIBRARY);
+  await sortedElsewhere(page, "saved-newest");
 }
 
 export async function readerFreshness(page: Page): Promise<void> {
@@ -190,10 +173,6 @@ export async function readerFreshness(page: Page): Promise<void> {
 
   await pickShowsWhileOpen(page, source, other);
   await deletedElsewhere(page, source);
-  ownUrls(page.request, [NEW_LINK]);
-  await pasteLink(page, NEW_LINK);
-  await expect(titledIn(page, FRESH_SOURCE.page.title)).toHaveCount(0);
   await shownAgainDropsDeleted(page, other);
-  await savedItem(page.request, FRESH_KEPT);
-  await failedSearchDropsDeleted(page, await savedItem(page.request, FRESH_THIRD));
+  await listReloadDropsDeleted(page, await savedItem(page.request, FRESH_THIRD));
 }

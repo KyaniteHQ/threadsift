@@ -48,10 +48,18 @@ export function screenOf(view: View, path: string): ScreenState {
   }
 }
 
+function titled(name: string): string {
+  return `${name}, ${PAGE.library.title}`;
+}
+
 export function screenTitle(name: ScreenName): string {
-  return isPageName(name) ? PAGE[name].title : FRAME_TITLES[name];
+  if (!isPageName(name)) return FRAME_TITLES[name];
+
+  const { title } = PAGE[name];
+
+  return name === "library" ? title : titled(title);
 }
 
 export function titleOf(screen: "library" | "topic", name: string): string {
-  return name === "" ? screenTitle(screen) : `${name}, ${screenTitle("library")}`;
+  return name === "" ? screenTitle(screen) : titled(name);
 }

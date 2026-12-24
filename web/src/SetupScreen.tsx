@@ -2,12 +2,12 @@ import { useCallback, useState } from "react";
 
 import type { SetupCodeProblem } from "../../src/core/contract/setup-code.ts";
 import { SETUP } from "./access-text.ts";
+import { LIBRARY_PATH, settingPath } from "./address.ts";
 import { AssertiveNote } from "./Alert.tsx";
 import { AuthShell } from "./AuthShell.tsx";
 import { CodeStep } from "./CodeStep.tsx";
 import { useNavigate } from "./navigate-context.ts";
 import { OwnerKeyReveal } from "./OwnerKeyReveal.tsx";
-import { BACKUP_SETTINGS_PATH, LIBRARY_PATH } from "./routing.ts";
 import { StartStep } from "./StartStep.tsx";
 
 type SetupStep =
@@ -19,7 +19,7 @@ type SetupStep =
 function UnavailableBlock({ reason }: Readonly<{ reason: SetupCodeProblem }>) {
   return (
     <AssertiveNote as="div" className="stack">
-      <h1 className="auth-title">{reason === "missing" ? SETUP.missingTitle : SETUP.shortTitle}</h1>
+      <h1 className="door-title">{reason === "missing" ? SETUP.missingTitle : SETUP.shortTitle}</h1>
       <p>{reason === "missing" ? SETUP.missingHelp : SETUP.shortHelp}</p>
     </AssertiveNote>
   );
@@ -64,7 +64,7 @@ export function SetupScreen({ problem, refresh, signedIn }: SetupScreenProps) {
         <OwnerKeyReveal
           value={step.value}
           heading="h1"
-          className="auth-title"
+          className="door-title"
           title={SETUP.keyTitle}
           label={SETUP.continue}
           done={showStart}
@@ -73,7 +73,7 @@ export function SetupScreen({ problem, refresh, signedIn }: SetupScreenProps) {
       {step.name === "start" ? (
         <StartStep
           startEmpty={leaveTo(LIBRARY_PATH)}
-          startRestore={leaveTo(BACKUP_SETTINGS_PATH)}
+          startRestore={leaveTo(settingPath("backup"))}
         />
       ) : null}
     </AuthShell>

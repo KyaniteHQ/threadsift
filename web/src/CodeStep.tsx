@@ -49,14 +49,14 @@ export function CodeStep({
 
   return (
     <form className="stack" method="post" aria-labelledby={titleId} onSubmit={onSubmit}>
-      <h1 id={titleId} className="auth-title">
+      <h1 id={titleId} className="door-title">
         {SETUP.codeTitle}
       </h1>
-      <div className="help-pair">
-        <p className="fld-help">
+      <div className="door-help">
+        <p>
           <CodeText text={SETUP.codeWhereContainer} />
         </p>
-        <p className="fld-help">
+        <p>
           <CodeText text={SETUP.codeWhereWorker} />
         </p>
       </div>

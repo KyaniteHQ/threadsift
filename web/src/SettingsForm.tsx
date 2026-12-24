@@ -1,7 +1,11 @@
 import { useCallback, useId, useState } from "react";
 import type { ReactNode, SubmitEvent } from "react";
 
+import { joined } from "./FormField.tsx";
+import { HelpTip } from "./HelpTip.tsx";
 import { SequencedAnnouncement } from "./SequencedAnnouncement.tsx";
+import { useInSetting } from "./setting-context.ts";
+import { SETTING_ACTIONS, SETTING_FORM } from "./SettingParts.tsx";
 import { SwapButton } from "./SwapButton.tsx";
 import type { ActionButton, Outcome } from "./use-settings-action.ts";
 
@@ -30,13 +34,48 @@ export function SettingsForm({
     <form
       method="post"
       action={action}
-      className="stack ai-form"
+      className={useInSetting() ? SETTING_FORM : "stack ai-form"}
       onSubmit={onSubmit}
       aria-busy={busy}
       noValidate={noValidate}
     >
       {children}
     </form>
+  );
+}
+
+function ActionControl<Action extends string>({
+  button: { action, label, busyLabel, blocked, hint, reasonId, onClick, tone, tip },
+  running,
+  hintId,
+}: Readonly<{
+  button: ActionButton<Action>;
+  running: Action | null;
+  hintId: string | undefined;
+}>) {
+  const tipId = useId();
+
+  const control = (
+    <SwapButton
+      label={label}
+      busyLabel={busyLabel}
+      busy={running === action}
+      blocked={running !== null || blocked}
+      type={onClick === undefined ? "submit" : "button"}
+      onClick={hint === undefined ? onClick : undefined}
+      tone={tone}
+      describedBy={joined(hintId ?? reasonId, tip === undefined ? null : tipId)}
+      reason={hint}
+    />
+  );
+
+  return tip === undefined ? (
+    control
+  ) : (
+    <span className="inline-flex items-center">
+      {control}
+      <HelpTip id={tipId} name={label} text={tip} />
+    </span>
   );
 }
 
@@ -48,39 +87,24 @@ export function SettingsActions<Action extends string>({
   buttons: ReadonlyArray<ActionButton<Action>>;
 }>) {
   const baseId = useId();
+  const inSetting = useInSetting();
   const reasons = [...new Set(buttons.flatMap(({ hint }) => (hint === undefined ? [] : [hint])))];
-  const reasonId = (reason: string) => `${baseId}-hint-${String(reasons.indexOf(reason))}`;
+  const hintId = (reason: string) => `${baseId}-hint-${String(reasons.indexOf(reason))}`;
 
   return (
     <>
-      <div className="ai-actions">
-        {buttons.map(
-          ({
-            action,
-            label,
-            busyLabel,
-            blocked,
-            hint,
-            reasonId: shownReason,
-            onClick,
-            secondary,
-          }) => (
-            <SwapButton
-              key={action}
-              label={label}
-              busyLabel={busyLabel}
-              busy={running === action}
-              blocked={running !== null || blocked}
-              type={onClick === undefined ? "submit" : "button"}
-              onClick={hint === undefined ? onClick : undefined}
-              secondary={secondary}
-              describedBy={hint === undefined ? shownReason : reasonId(hint)}
-            />
-          ),
-        )}
+      <div className={inSetting ? SETTING_ACTIONS : "ai-actions"}>
+        {buttons.map((button) => (
+          <ActionControl
+            key={button.action}
+            button={button}
+            running={running}
+            hintId={button.hint === undefined ? undefined : hintId(button.hint)}
+          />
+        ))}
       </div>
       {reasons.map((reason) => (
-        <p key={reason} id={reasonId(reason)} className="fld-help">
+        <p key={reason} id={hintId(reason)} className={inSetting ? "vh" : "fld-help"}>
           {reason}
         </p>
       ))}

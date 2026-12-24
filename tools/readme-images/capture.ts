@@ -3,14 +3,15 @@ import type { Page } from "@playwright/test";
 import type { Settings } from "../../design/system/settings-table.ts";
 import { choose, DEFAULTS, STORAGE_KEY } from "../../design/system/settings.ts";
 import { knownLook } from "../../src/core/contract/look-contract.ts";
-import { EXPAND_READER } from "../../web/src/reader-text.ts";
+import { COMMENTS_TITLE } from "../../src/core/contract/reader-text.ts";
+import { HIGHLIGHT_LABEL } from "../../web/src/reader-text.ts";
 import type { Instance } from "./instance.ts";
 import { HIGHLIGHTS } from "./library-articles.ts";
 import { SCALE } from "./rig.ts";
 import type { Rig, View } from "./rig.ts";
-import type { Ids } from "./seed.ts";
+import type { Ids } from "./seed-types.ts";
 import { sequence } from "./sequence.ts";
-import type { Shot, Theme } from "./views.ts";
+import type { Shot } from "./views.ts";
 
 function cookieOf(instance: Readonly<Instance>) {
   const at = instance.cookie.indexOf("=");
@@ -24,6 +25,13 @@ function cookieOf(instance: Readonly<Instance>) {
     httpOnly: true,
     sameSite: "Lax" as const,
   };
+}
+
+function withoutScrollbarRoom(): void {
+  const sheet = new CSSStyleSheet();
+
+  sheet.replaceSync("* { scrollbar-gutter: auto !important; }");
+  document.adoptedStyleSheets = [sheet];
 }
 
 async function animationsDone(): Promise<void> {
@@ -79,7 +87,7 @@ export async function onSignedInPage<Result>(
   await instance.send("PATCH", "/api/settings/look", knownLook(settings));
 
   return rig.inContext(view, async (context) => {
-    await context.route("**/reading-progress", (route) => route.abort());
+    await context.route(/\/api\/items\/\d+\/(?:read|reading-progress)$/u, (route) => route.abort());
     await context.addCookies([cookieOf(instance)]);
     await context.addInitScript(
       ([key, value]) => {
@@ -87,6 +95,7 @@ export async function onSignedInPage<Result>(
       },
       [STORAGE_KEY, JSON.stringify(settings)],
     );
+    await context.addInitScript(withoutScrollbarRoom);
     const page = await context.newPage();
 
     const settled = async () => {
@@ -104,20 +113,18 @@ export async function capture(
   instance: Readonly<Instance>,
   ids: Ids,
   shot: Readonly<Shot>,
-  theme: Theme,
   file: string,
 ): Promise<void> {
   await onSignedInPage(
     rig,
     instance,
-    { width: shot.width, height: shot.height, scale: SCALE },
-    { ...choose(DEFAULTS, "style", shot.style), theme, layout: shot.layout },
+    { width: shot.width, height: shot.height, scale: SCALE, phone: shot.phone },
+    { ...choose(DEFAULTS, "style", shot.style), theme: shot.theme },
     async ({ page, settled }) => {
       await page.goto(`${instance.base}${shot.path(ids)}`);
       await settled();
       if (shot.jumpToComments) {
-        await page.getByRole("button", { name: EXPAND_READER }).click();
-        await page.getByRole("button", { name: /^Comments/u }).click();
+        await page.getByRole("button", { name: COMMENTS_TITLE, exact: true }).click();
         await page.locator(".rd-comments h3").evaluate(stoppedMoving);
         await settled();
       }
@@ -164,9 +171,11 @@ export async function keepHighlights(
             }
           }
         }, exact);
-        await page.getByRole("button", { name: /Keep/u }).evaluate((button) => {
-          button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-        });
+        await page
+          .getByRole("button", { name: HIGHLIGHT_LABEL, exact: true })
+          .evaluate((button) => {
+            button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+          });
         await page.getByRole("button", { name: "Remove" }).first().waitFor({ state: "attached" });
       });
     },

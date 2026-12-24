@@ -33,14 +33,13 @@ export function ReaderSummary({
 
   return (
     <aside id={id} className="rd-agent" aria-labelledby={labelId}>
-      <h3 id={labelId} className="label" tabIndex={-1}>
+      <h3 id={labelId} className="rd-h" tabIndex={-1}>
         {SUMMARY_LABEL}
       </h3>
       <p className="rd-summary" dir="auto">
         {digest.summary}
       </p>
-      <h3 className="label">{KEY_POINTS_LABEL}</h3>
-      <ul role="list" className="rd-points">
+      <ul role="list" className="rd-points" aria-label={KEY_POINTS_LABEL}>
         {keyed(digest.keyPoints).map(({ key, text }) => (
           <li key={key} dir="auto">
             {text}
@@ -53,8 +52,8 @@ export function ReaderSummary({
 
 export function DigestWait() {
   return (
-    <div className="rd-wait">
-      <p className="label">{SUMMARY_LABEL}</p>
+    <div className="rd-dig rd-wait">
+      <h3 className="rd-h">{SUMMARY_LABEL}</h3>
       <p className="rd-note">{DIGEST_PENDING}</p>
       <i className="rd-wait-line" aria-hidden="true" />
     </div>

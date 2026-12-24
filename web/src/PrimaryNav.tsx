@@ -1,41 +1,44 @@
-import { NOTHING } from "../../src/core/contract/nothing.ts";
 import { useVisitor } from "./database-context.ts";
 import { InternalLink } from "./InternalLink.tsx";
-import { NAV } from "./pages.ts";
-import type { NavPage } from "./pages.ts";
+import { MAIN_PAGES, pageAt } from "./pages.ts";
+import type { NamedPage } from "./pages.ts";
+import { useShell } from "./shell-context.ts";
 import { PAGES_NAV_LABEL } from "./text.ts";
 
-function currentOf(
-  page: Readonly<{ place: NavPage; path: string }>,
-  place: NavPage | null,
-  path: string,
-) {
-  const kind = page.path === path ? "page" : "true";
+type Current = "page" | "true" | undefined;
 
-  return page.place === place ? kind : undefined;
+export function useCurrentPage(): (page: NamedPage) => Current {
+  const { place, path, screen } = useShell();
+
+  return (page) => {
+    if (page.path === path) return "page";
+
+    const inside =
+      pageAt(page.path).name === screen || (page.place !== null && page.place === place);
+
+    return inside ? "true" : undefined;
+  };
+}
+
+export function useShownPages(pages: ReadonlyArray<NamedPage>): ReadonlyArray<NamedPage> {
+  const visitor = useVisitor();
+
+  return pages.filter((page) => !visitor || !page.owner);
 }
 
 export function PrimaryNav({
-  place,
-  path,
   className,
-  onFollow = NOTHING,
-}: Readonly<{ place: NavPage | null; path: string; className: string; onFollow?: () => void }>) {
-  const visitor = useVisitor();
-  const shown = NAV.filter((page) => !visitor || !page.owner);
+  inert = false,
+}: Readonly<{ className: string; inert?: boolean }>) {
+  const pages = useShownPages(MAIN_PAGES);
+  const currentOf = useCurrentPage();
 
   return (
-    <nav className={className} aria-label={PAGES_NAV_LABEL}>
+    <nav className={className} aria-label={PAGES_NAV_LABEL} inert={inert}>
       <ul role="list">
-        {shown.map((page) => (
-          <li key={page.place}>
-            <InternalLink
-              className="nav-link"
-              to={page.path}
-              aria-current={currentOf(page, place, path)}
-              data-focus-key={page.path}
-              onFollow={onFollow}
-            >
+        {pages.map((page) => (
+          <li key={page.path}>
+            <InternalLink className="mh-link" to={page.path} aria-current={currentOf(page)}>
               {page.label}
             </InternalLink>
           </li>

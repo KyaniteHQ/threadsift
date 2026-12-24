@@ -45,7 +45,6 @@ const RETRYABLE: ReadonlySet<string> = new Set(["unreachable", "failed"]);
 interface PickerProps {
   readonly fields: Fields;
   readonly kind: TextKind;
-  readonly marked: boolean;
   readonly disabled: boolean;
   readonly help: string | undefined;
 }
@@ -171,7 +170,6 @@ function ListedModels({
   typed,
   list,
   kind,
-  marked,
   disabled,
   help,
 }: PickerProps & {
@@ -193,26 +191,20 @@ function ListedModels({
         disabled={disabled}
         help={joined(listed.source === "fixed" ? AI_TEXT.modelsFromDocs : undefined, help)}
         error={typed ? null : fields.model.error}
-        marked={marked && kind.required === true}
         required={kind.required === true}
         listRef={list}
       >
         {filter}
       </ChoiceList>
       {typed ? (
-        <FormField
-          field={fields.model}
-          label={AI_TEXT.otherModelLabel}
-          kind={kind}
-          marked={marked}
-        />
+        <FormField field={fields.model} label={AI_TEXT.otherModelLabel} kind={kind} />
       ) : null}
     </>
   );
 }
 
 export function ModelPicker(props: PickerProps) {
-  const { fields, kind, marked, help } = props;
+  const { fields, kind, help } = props;
   const { view, retry } = fields.models;
   const listed = view.kind === "listed" ? view : null;
   const typed = listed !== null && typedModel(fields.model.value, fields.modelTyped, listed.models);
@@ -228,7 +220,6 @@ export function ModelPicker(props: PickerProps) {
         field={fields.model}
         label={AI_TEXT.model}
         kind={kind}
-        marked={marked}
         help={help}
         status={statusOf(view, fields.provider, tryAgain)}
       />
@@ -245,7 +236,7 @@ function effortChoices(levels: ReadonlyArray<string>): ReadonlyArray<Choice> {
   ];
 }
 
-export function EffortPicker({ fields, kind, marked, disabled, help }: PickerProps) {
+export function EffortPicker({ fields, kind, disabled, help }: PickerProps) {
   const levels = levelsShown(fields);
   const list = useRef<HTMLDivElement>(null);
 
@@ -255,15 +246,7 @@ export function EffortPicker({ fields, kind, marked, disabled, help }: PickerPro
   });
 
   if (levels === undefined) {
-    return (
-      <FormField
-        field={fields.effort}
-        label={AI_TEXT.effort}
-        kind={kind}
-        marked={marked}
-        help={help}
-      />
-    );
+    return <FormField field={fields.effort} label={AI_TEXT.effort} kind={kind} help={help} />;
   }
 
   return (
@@ -275,6 +258,8 @@ export function EffortPicker({ fields, kind, marked, disabled, help }: PickerPro
       change={fields.changeEffort}
       disabled={disabled}
       help={help}
+      error={null}
+      inline
       listRef={list}
     />
   );

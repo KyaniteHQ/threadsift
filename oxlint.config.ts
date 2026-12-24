@@ -127,7 +127,7 @@ export default defineConfig({
           { from: "lib", name: "Document" },
           {
             from: "file",
-            name: ["Database", "DigestId", "Look", "LogMonth", "InputKind", "Slots", "PaneSplits"],
+            name: ["Database", "DigestId", "Look", "LogMonth", "InputKind", "Slots"],
           },
           { from: "package", name: ["ZodError", "ZodObject", "ZodType"], package: "zod" },
           {

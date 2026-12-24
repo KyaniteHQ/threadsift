@@ -17,16 +17,12 @@ export const AI_TEXT = {
 
   publicUrlHelp:
     "Use a public HTTPS address. A private address, such as Ollama on your home network, works only in a container install.",
-  title: "AI",
   saveDigests:
     "Starts digests for older readable items with no digest. Provider charges may apply.",
   fixedRedirect:
     "The provider answered with a redirect. Try again later or choose another provider.",
   redirected: "The Base URL redirected. Enter the final address instead.",
-  noProvider:
-    "No provider is saved. Save one so new readable items get digests. Link-only items have no content for a digest.",
-  intro:
-    "Choose a provider and save, then press Verify to run a real digest on a short sample. It doesn’t add an item.",
+  help: "New readable items get digests from the saved provider. Verify runs a real digest on a short sample and adds no item.",
   provider: "Provider",
   compatible: "OpenAI-compatible URL",
   openrouter: "OpenRouter",
@@ -37,13 +33,12 @@ export const AI_TEXT = {
   claudeCode: "Claude Code in this container",
   codex: "Codex in this container",
   grokBot: "Grok Bot",
-  grokBotHelp: "Grok Bot runs every AI task for the library. No other fields are needed.",
   grokBotFirst: GROK_BOT_FIRST,
   grokBotKeyUnreadable:
     "This instance can’t open the saved Grok Bot key. Save the address with a new key in the Grok Bot section first.",
-  grokBotLink: "Go to the Grok Bot section",
+  grokBotLink: "Grok Bot address and key",
   grokBotKey:
-    "No API key is needed here. Threadsift uses the address and key saved in the Grok Bot section.",
+    "Grok Bot runs every AI task for the library. Threadsift uses the address and key saved in the Grok Bot section.",
   grokBotReplaces: "Saving Grok Bot removes the saved provider and any API key saved for it.",
   verifyingBot: "Waiting for Grok Bot…",
   botTimeout: `The Grok Bot didn’t answer within ${String(VERIFY_WAIT_MS / SECOND_MS)} seconds. Check that its routine in Grok is on, then press Verify again.`,
@@ -140,8 +135,6 @@ export const AI_TEXT = {
     "This model rejected that effort level. Accepted levels: {levels}. Enter one or clear Effort, then save again.",
   noEfforts: "This model doesn’t accept effort levels. Clear Effort and save again.",
   key: "API key",
-  keySet: "An API key is saved on this instance.",
-  keyMissing: "No API key is saved yet.",
   keyChanged: "Enter an API key to save changes to Provider or Base URL.",
   keyDropped:
     "Threadsift cleared the key because Base URL changed. Enter it again for the new address.",
@@ -153,6 +146,7 @@ export const AI_TEXT = {
     "Leave blank to keep the saved key while Provider stays the same. Enter a key if you change Provider.",
   connect: "Connect",
   connecting: "Connecting…",
+  connectReady: "OpenRouter is ready. Press Connect again.",
   connectHelp:
     "Opens OpenRouter to create a key for this instance. Threadsift saves it like a key entered by hand.",
   connectUnavailable:

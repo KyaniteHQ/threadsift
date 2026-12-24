@@ -93,6 +93,8 @@ export const items = sqliteTable(
   ],
 );
 
+export const IS_READ = sql<boolean>`(${items.readToEnd} or coalesce(${items.readingProgress} = ${READING_PROGRESS_MAX}, 0))`;
+
 export const githubRepos = sqliteTable("github_repos", {
   itemId: integer("item_id")
     .primaryKey()

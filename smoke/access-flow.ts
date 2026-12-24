@@ -5,7 +5,7 @@ import { z } from "zod";
 import { OWNER_KEY_PATTERN } from "../src/core/contract/access-contract.ts";
 import { SETUP_CODE_MIN } from "../src/core/contract/setup-code.ts";
 import { LOGIN, OWNER_KEY, SETTINGS, SETUP } from "../web/src/access-text.ts";
-import { openOwnerMenu } from "./screen-checks.ts";
+import { menuEntry, openOwnerMenu } from "./screen-checks.ts";
 
 export { mastheadFlow } from "./masthead-flow.ts";
 
@@ -34,15 +34,19 @@ export async function setUp(page: Page): Promise<string> {
   return key;
 }
 
-export async function signIn(page: Page, key: string): Promise<void> {
+export async function submitOwnerKey(page: Page, key: string): Promise<void> {
   await ownerKeyField(page).fill(key);
   await page.getByRole("button", { name: LOGIN.signIn, exact: true }).click();
+}
+
+export async function signIn(page: Page, key: string): Promise<void> {
+  await submitOwnerKey(page, key);
   await expect(libraryHeading(page)).toBeVisible();
 }
 
 export async function signOutAndIn(page: Page, key: string): Promise<void> {
   await openOwnerMenu(page);
-  await page.getByRole("button", { name: SETTINGS.signOut, exact: true }).click();
+  await menuEntry(page, SETTINGS.signOut).click();
   await expect(page).toHaveTitle("Sign in to Threadsift");
   expect((await page.request.get("/api/items")).status()).toBe(401);
   await signIn(page, key);

@@ -3,17 +3,28 @@ import type { RefObject } from "react";
 
 import type { ItemSort } from "../../src/core/contract/item-contract.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
+import { isItem } from "./address.ts";
 import type { SaveResult, SaveTarget } from "./api.ts";
-import type { Attention } from "./ItemRow.tsx";
-import { readFor } from "./list-state.ts";
+import { useLibraryStore } from "./library-store.ts";
+import { drawnRows, readFor } from "./list-state.ts";
 import type { ListState } from "./list-state.ts";
 import { focusListStart, scrollToTop } from "./reveal.ts";
 import type { Route } from "./routing.ts";
-import { useLookup } from "./use-lookup.ts";
+import type { Attention } from "./use-attention.ts";
+import { useLookup, useSharedRead } from "./use-lookup.ts";
 import { attempt, retryTargetOf } from "./use-paste.ts";
 import type { PasteQueue, PasteRequest, SaveOutcome } from "./use-paste.ts";
 
-function useKeptPlace(list: ListState, retry: () => void, pane: RefObject<HTMLElement | null>) {
+function isCovered(now: Route["now"]): boolean {
+  return isItem(now().address);
+}
+
+function useKeptPlace(
+  list: ListState,
+  retry: () => void,
+  pane: RefObject<HTMLElement | null>,
+  now: Route["now"],
+) {
   const retried = useRef(false);
 
   const retryAndKeepPlace = useCallback(() => {
@@ -24,9 +35,9 @@ function useKeptPlace(list: ListState, retry: () => void, pane: RefObject<HTMLEl
   useEffect(() => {
     if (retried.current && list.status !== "loading" && pane.current !== null) {
       retried.current = false;
-      focusListStart(pane.current);
+      if (!isCovered(now)) focusListStart(pane.current);
     }
-  }, [list.status, pane]);
+  }, [list.status, now, pane]);
 
   return retryAndKeepPlace;
 }
@@ -36,19 +47,19 @@ function lostRow(list: ListState, query: string, attention: Attention): boolean 
 
   const reloading = attention.focus && !readFor(list, query);
 
-  return !reloading && !list.items.some((item) => item.id === attention.id);
+  return !reloading && !drawnRows(list).some((item) => item.id === attention.id);
 }
 
-function useOpenItem(list: ListState, query: string, { openId }: Route) {
-  const [attention, setAttention] = useState<Attention>(
-    openId === null ? null : { id: openId, focus: true },
-  );
+function useRowAttention(list: ListState, query: string, { openId }: Route) {
+  const [attention, setAttention] = useState<Attention>(null);
 
   const attended = useCallback(() => {
     setAttention(null);
   }, []);
 
-  if (lostRow(list, query, attention)) setAttention(null);
+  const covered = attention !== null && openId !== null;
+
+  if (covered || lostRow(list, query, attention)) setAttention(null);
 
   return { attention, attend: setAttention, attended };
 }
@@ -57,6 +68,7 @@ function useSaveAndShow(
   save: (target: SaveTarget) => Promise<SaveResult>,
   pane: RefObject<HTMLElement | null>,
   sort: ItemSort,
+  now: Route["now"],
 ) {
   return useCallback(
     async (target: SaveTarget): Promise<SaveOutcome> => {
@@ -64,13 +76,13 @@ function useSaveAndShow(
 
       if (result.kind !== "item") return { kind: "notice", notice: result.kind };
 
-      if (result.change === "added" && sort === "saved-newest" && pane.current !== null) {
-        scrollToTop(pane.current);
-      }
+      const listedFirst = result.change === "added" && sort === "saved-newest";
+
+      if (listedFirst && pane.current !== null && !isCovered(now)) scrollToTop(pane.current);
 
       return { kind: "item", itemId: result.item.id, change: result.change };
     },
-    [pane, save, sort],
+    [now, pane, save, sort],
   );
 }
 
@@ -102,7 +114,9 @@ function usePasteQueue() {
 export type RetryOpened = (target: SaveTarget) => Promise<SaveOutcome>;
 
 function useRetryOpened(save: RetryOpened): RetryOpened {
-  return useCallback((target: SaveTarget) => attempt(save, target), [save]);
+  const { keep } = useLibraryStore().deletions;
+
+  return useCallback((target: SaveTarget) => attempt(save, target, keep), [keep, save]);
 }
 
 export function useListActions(
@@ -117,11 +131,13 @@ export function useListActions(
   pane: RefObject<HTMLElement | null>,
   route: Route,
 ) {
-  const { attention, attend, attended } = useOpenItem(list, actions.query, route);
+  const { attention, attend, attended } = useRowAttention(list, actions.query, route);
   const { lookupFailed, lookAgain } = useLookup(list, route, actions.know);
 
+  useSharedRead(list, route, actions.know);
+
   const { queue, retryItem } = usePasteQueue();
-  const saveAndShow = useSaveAndShow(actions.save, pane, actions.filters.sort);
+  const saveAndShow = useSaveAndShow(actions.save, pane, actions.filters.sort, route.now);
 
   const tryAgain = useCallback(
     (item: Item) => {
@@ -141,6 +157,6 @@ export function useListActions(
     tryAgain,
     retryOpened: useRetryOpened(saveAndShow),
     saveAndShow,
-    retryAndKeepPlace: useKeptPlace(list, actions.retry, pane),
+    retryAndKeepPlace: useKeptPlace(list, actions.retry, pane, route.now),
   };
 }

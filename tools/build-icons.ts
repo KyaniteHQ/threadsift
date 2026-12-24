@@ -28,12 +28,8 @@ function replacedOnce(text: string, pattern: string, replacement: string): strin
   return text.replace(new RegExp(pattern, "u"), replacement);
 }
 
-function themedPage(source: string): string {
-  const tokens = readFileSync(resolve(root, "design/system/tokens.css"), "utf8");
-
-  return `<!doctype html><style>${tokens}
-.ground { fill: var(--acc-soft); } .mark { fill: var(--text); }</style>
-<div class="app" data-theme="light" data-accent="moss">${source}</div>`;
+function filledPage(source: string): string {
+  return `<!doctype html><style>.ground { fill: oklch(0.935 0.035 145); } .mark { fill: oklch(0.22 0.005 180); }</style>${source}`;
 }
 
 async function checkMaskable({
@@ -78,7 +74,7 @@ const browser = await chromium.launch();
 
 try {
   const page = await browser.newPage();
-  await page.setContent(themedPage(source));
+  await page.setContent(filledPage(source));
 
   const fill = (selector: string) =>
     page.locator(selector).evaluate((element) => getComputedStyle(element).fill);

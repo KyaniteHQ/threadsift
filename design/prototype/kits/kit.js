@@ -166,7 +166,6 @@ function textCover(it) {
 const pictureBox = (it, cls = "") => `<div class="cover ${cls}">${pictureSVG(it)}</div>`;
 const media = (it) => (it.picture ? pictureBox(it) : textCover(it));
 const thumb = (it) => (it.picture ? pictureBox(it, "thumb") : `<div class="cover thumb ltile" ${tint(it)}>${sourceMark(it)}</div>`);
-const keptShare = (it) => (it.digest && it.savedComments ? (drawnComments(it.comments) / it.savedComments).toFixed(3) : 0);
 
 const markLabel = (it) => `${it.read ? "Mark as unread" : "Mark as read"} ${it.title}`;
 const readLabel = (it) => (it.read ? "Mark unread" : "Mark read");
@@ -174,7 +173,7 @@ function markBtn(it) {
   return `<button class="mark" type="button" data-read="${it.read}" aria-label="${esc(markLabel(it))}" data-act="read" data-id="${it.id}"></button>`;
 }
 function strip(it) {
-  return `<div class="share" style="--kept:${keptShare(it)}"></div><div class="strip">${markBtn(it)}${stripText(it)}</div>`;
+  return `<div class="strip">${markBtn(it)}${stripText(it)}</div>`;
 }
 const SEP = '<span class="sep" aria-hidden="true">·</span><wbr>';
 function byline(it, last = it.topic) {
@@ -183,7 +182,6 @@ function byline(it, last = it.topic) {
 }
 function cardFact(it) {
   if (it.source === "github") return it.stars ? `${it.stars} stars` : null;
-  if (it.source === "article" || it.source === "other") return it.readingTime ? `${it.readingTime} read` : null;
   return null;
 }
 const readerMeta = (it) => `<p class="meta rd-meta">${stripText(it, markBtn(it))}${SEP}${byline(it)}</p>`;
@@ -227,7 +225,7 @@ function summaryBox(it) {
 
 function readerHead(it, level = 2, titleId = "") {
   const desc = it.source === "github" && it.description ? `<p class="rd-desc">${esc(it.description)}</p>` : "";
-  return `<header class="rd-head ${it.read ? "" : "unread"}" data-id="${it.id}"><div class="share" style="--kept:${keptShare(it)}"></div><h${level} class="rd-title"${titleId ? ` id="${titleId}"` : ""}>${esc(it.title)}</h${level}>${readerMeta(it)}${desc}${tagList(it)}${it.picture ? pictureBox(it, "rd-cover") : ""}</header>`;
+  return `<header class="rd-head ${it.read ? "" : "unread"}" data-id="${it.id}"><h${level} class="rd-title"${titleId ? ` id="${titleId}"` : ""}>${esc(it.title)}</h${level}>${readerMeta(it)}${desc}${tagList(it)}${it.picture ? pictureBox(it, "rd-cover") : ""}</header>`;
 }
 
 const SECTION_TITLES = { reddit: "Original post", x: "Original post", github: "README", article: "Article", other: "Page text", comment: "Saved comment" };
@@ -404,7 +402,7 @@ const COVER_KINDS = [
   { id: "mini-pc", name: "Reddit post", shows: "The post's first lines, or the first Kept comment when the post has no text. The kept strip above names the community and counts the comments." },
   { id: "x-short", name: "X post", shows: "The post text that the title does not already hold. The kept strip above names the handle and counts the replies." },
   { id: "tidepool", name: "GitHub repository", shows: "The description, then the first README lines. The kept strip above names the language, and the line under the title holds owner/name and the stars." },
-  { id: "long-threads", name: "Article with no picture", shows: "The first paragraph. The kept strip above names the domain, and the line under the title holds the reading time." },
+  { id: "long-threads", name: "Article with no picture", shows: "The first paragraph. The kept strip above names the domain." },
   { id: "stabilizers", name: "Link-only Item", shows: "The host in the mono face and the path under it. The kept strip above names the community." },
 ];
 

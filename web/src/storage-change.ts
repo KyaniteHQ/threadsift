@@ -15,3 +15,15 @@ export function changeStorage(change: () => void): boolean {
     return false;
   }
 }
+
+export type StorageOf = () => Storage;
+
+export function unstore(storageOf: StorageOf, key: string): boolean {
+  return changeStorage(() => {
+    storageOf().removeItem(key);
+  });
+}
+
+export function storedKeys(storageOf: StorageOf): ReadonlyArray<string> {
+  return readStorage(() => Object.keys(storageOf()), []);
+}

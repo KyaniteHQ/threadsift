@@ -28,7 +28,7 @@ export function readStatus(
   return inQueue(id, () => (proceed() && !signal.aborted ? fetchItem(id, signal) : null));
 }
 
-export async function lookUp(id: number, signal: AbortSignal): Promise<ItemRead | "failed"> {
+export async function lookUp(id: number, signal?: AbortSignal): Promise<ItemRead | "failed"> {
   try {
     return await inQueue(id, () => fetchItem(id, signal));
   } catch {

@@ -10,6 +10,8 @@ import { pictureText } from "./reader-url.ts";
 
 interface HastProperties extends GeneratedProperties {
   readonly alt?: unknown;
+  readonly title?: unknown;
+  readonly className?: unknown;
   readonly src?: unknown;
   readonly href?: unknown;
   readonly dataHighlights?: unknown;

@@ -6,9 +6,9 @@ import type { Route } from "./routing.ts";
 export function useSurvivorAddress(
   answeredKey: string | null,
   topicKey: string,
-  replace: Route["replace"],
+  { replace, visit }: Pick<Route, "replace" | "visit">,
 ) {
   useEffect(() => {
-    if (answeredKey !== null && answeredKey !== topicKey) replace(topicPath(answeredKey));
-  }, [answeredKey, replace, topicKey]);
+    if (answeredKey !== null && answeredKey !== topicKey) replace(topicPath(answeredKey), visit);
+  }, [answeredKey, replace, topicKey, visit]);
 }

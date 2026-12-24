@@ -34,6 +34,11 @@
       "groupSlug": "vite-lightningcss"
     },
     {
+      "matchPackageNames": ["tailwindcss", "@tailwindcss/vite"],
+      "groupName": "Tailwind CSS",
+      "groupSlug": "tailwindcss"
+    },
+    {
       "description": "oxlint and @oxlint/plugins must stay on the same exact version, so they move together even across a major; @cloudflare/oxlint-config moves with them, so a preset update that turns on new rules fails only this PR and not the weekly npm group",
       "matchPackageNames": ["oxlint", "@oxlint/plugins", "@cloudflare/oxlint-config"],
       "groupName": "oxlint",

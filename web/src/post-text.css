@@ -1,0 +1,203 @@
+.md {
+  --mark-bg: var(--highlight) content-box;
+  min-width: 0;
+  color: var(--read-text);
+  font-family: var(--f-read);
+  font-size: var(--t-read);
+  letter-spacing: normal;
+  line-height: var(--lh-read);
+  overflow-wrap: break-word;
+  word-spacing: 0;
+}
+.md :is(p, ul, ol, blockquote, .code, .sxw) {
+  margin: 1em 0 0;
+}
+.md > :first-child,
+.md blockquote > :first-child,
+.md li > :is(p, ul, ol):first-child {
+  margin-top: 0;
+}
+.md li > :is(ul, ol) {
+  margin-top: 0.4em;
+}
+.md :is(p, li, blockquote) {
+  text-wrap: pretty;
+}
+.rd-orig .md :is(table, .code) {
+  text-align: start;
+}
+.md .h {
+  margin: 1.7em 0 0;
+  color: var(--text);
+  font-family: var(--f-display);
+  font-weight: var(--dw-soft);
+  letter-spacing: var(--heading-tracking);
+  line-height: 1.25;
+  scroll-margin-top: var(--s5);
+  text-wrap: balance;
+}
+.md .h + * {
+  margin-top: 0.4em;
+}
+.md .h-2 {
+  font-size: 1.25em;
+}
+.md .h-3 {
+  font-size: 1.08em;
+}
+.app .md .h:focus {
+  outline: none;
+}
+.md hr {
+  height: 0;
+  margin: 1.7em 0;
+  border: 0;
+  border-top: var(--hw) solid var(--line);
+}
+.md hr:has(+ .h) {
+  display: none;
+}
+.md li {
+  margin-inline-start: 1.3em;
+  padding-inline-start: 0.2em;
+}
+.md li + li {
+  margin-top: 0.4em;
+}
+.md [data-task-box] {
+  font-kerning: none;
+}
+.md blockquote {
+  padding-inline-start: 1.3em;
+  font-size: 1.12em;
+}
+.md blockquote blockquote {
+  font-size: 1em;
+}
+.md :is(.code, .tblw) {
+  direction: ltr;
+}
+.md :dir(rtl) :is(.il-code, [data-address]) {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.il-a {
+  padding-block: var(--link-pad);
+  color: var(--acc-ink);
+  overflow-wrap: anywhere;
+  text-underline-offset: 0.15em;
+}
+.il-code {
+  padding: 0.1em 0.3em;
+  border-radius: min(var(--r1), 4px);
+  background: var(--surface-2);
+  font-family: var(--f-mono);
+  font-size: 0.88em;
+  overflow-wrap: anywhere;
+}
+.md .sxw {
+  position: relative;
+}
+.md .sxw[data-clipped-end]::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  right: 0;
+  width: calc(var(--s6) + var(--s4));
+  border-radius: 0 var(--r1) var(--r1) 0;
+  background: linear-gradient(to right, transparent, var(--fade-to));
+  pointer-events: none;
+}
+.md .code .sxw {
+  --fade-to: var(--surface-2);
+  margin: 0;
+}
+.md pre {
+  --code-pad-y: 14px;
+  --code-pad-x: 16px;
+  margin: 0;
+  padding: var(--code-pad-y) var(--code-pad-x);
+  overflow-x: auto;
+  border-radius: var(--r1);
+  background: var(--surface-2);
+  font-family: var(--f-mono);
+  font-size: var(--t-code);
+  line-height: var(--lh-code);
+}
+.md pre code {
+  overflow-wrap: normal;
+  white-space: pre;
+}
+.md .code.folded pre {
+  max-height: calc(var(--t-code) * var(--lh-code) * var(--code-fold-lines) + var(--code-pad-y) * 2);
+  overflow-y: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 75%, transparent);
+  mask-image: linear-gradient(to bottom, #000 75%, transparent);
+}
+.md .code.folded .sxw:has(.sx:focus-visible) {
+  outline: 2px solid var(--acc-ink);
+  outline-offset: 2px;
+}
+.app .md .code.folded .sx:focus-visible {
+  outline: none;
+}
+.md .tblw {
+  --fade-to: var(--reader-bg);
+}
+.md .tbl {
+  overflow-x: auto;
+}
+.md table {
+  min-width: min-content;
+  border-collapse: collapse;
+  font-family: var(--f-ui);
+  font-size: max(var(--t-floor), 0.92em);
+  line-height: 1.5;
+}
+.md :is(th, td) {
+  padding: var(--s2) var(--s4) var(--s2) 0;
+  border-bottom: var(--hw) solid var(--line);
+  overflow-wrap: normal;
+  text-align: start;
+  vertical-align: top;
+  word-break: normal;
+}
+.md :is(th, td) :is(.il-a, .il-code) {
+  overflow-wrap: normal;
+}
+.md .rd-media {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  overflow: clip;
+  border-radius: var(--r2);
+  background: var(--surface-2);
+}
+.md .rd-media .pic {
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: var(--media-max);
+  object-fit: contain;
+  object-position: center top;
+}
+.md .rd-media + .rd-media {
+  margin-top: var(--s3);
+}
+.md mark[data-highlights] {
+  padding: max(0.1em, var(--link-pad)) 0;
+  border-radius: 0;
+  background: var(--mark-bg);
+  color: var(--on-highlight);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  cursor: pointer;
+}
+@media (forced-colors: active) {
+  .md mark[data-highlights] {
+    forced-color-adjust: none;
+    background: Mark;
+    color: MarkText;
+  }
+}

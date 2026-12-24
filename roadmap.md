@@ -20,12 +20,17 @@ Ship the self-hosted web app first. Each Instance has one owner. Release the con
 
 The owner builds the landing page. The demo can proceed independently. Use the Cloudflare account that owns the active `threadsift.app` zone and holds `threadsift-live` for both [Custom Domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/). Whichever ships first records the account choice and zone plan in [Decisions and evidence](docs/architecture/decisions-and-evidence.md). The zone was on Free at the 2026-12-10 API check.
 
-- [ ] 1. **Publish the landing page.** **WAITING (owner builds it).** **Screen** Landing page. The orchestrator verifies the owner's work.
+- [ ] 1. **Land the redesign of the web app.** **WAITING (owner).** **Screen** Every page of the web app.
+  - One PR brings six Styles with a layout each, reading as a full page, the Shelf, the Views, delete with Undo and five Look settings. [Decisions and evidence](docs/architecture/decisions-and-evidence.md#the-look-and-the-reading-page) holds the reasons.
+  - WAITS: The owner approves the screenshots of every page in the six Styles and in Light, Dark and Sepia, at 360 and 1680 px. Waiting since 2026-12-24.
+  - **Check** The gate, `smoke:worker` and `smoke:container` pass on the commit that lands. The README pictures, the pictures of the Style tiles and the [social preview](docs/assets/social-preview.png) show the finished pages. After the landing, the owner uploads the social preview in the repository's settings.
+
+- [ ] 2. **Publish the landing page.** **WAITING (owner builds it).** **Screen** Landing page. The orchestrator verifies the owner's work.
   - Build static files in `site/` independently of any Instance. Deploy Cloudflare static assets at `https://threadsift.app/` on demand and on changes to `site/` on `main`. Run the workflow only in `KyaniteHQ/threadsift`. Record why the future hosted service rules out [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits).
   - Keep the following order and follow the [product brief](PRODUCT.md#interface-voice).
     1. Describe Threadsift in one line and say v1 is not released yet.
     2. Show the README screenshots of synthetic Items.
-    3. Once item 2 passes, show **Try the demo** with a note that the sample library is read-only. Until then omit the button.
+    3. Once item 3 passes, show **Try the demo** with a note that the sample library is read-only. Until then omit the button.
     4. Explain sifted threads and the library wiki.
     5. Give both installs equal weight. Podman or Docker needs a PC or server, a data volume and a secret key. Put “needs Workers Paid, 5 USD a month” beside the Cloudflare button.
     6. List Providers by install target. Explain one Digest call per new Item unless its Paste includes a Digest, plus calls for Topic overviews, Related Items and Proposals.
@@ -37,7 +42,7 @@ The owner builds the landing page. The demo can proceed independently. Use the C
   - Verify the gate fails on a broken site build. Document `site/` in [Repository layout](docs/architecture/repository-layout.md) and the workflow in [CI, releases and rollback](docs/architecture/ci-releases-and-rollback.md).
   - Verify `curl -sI https://threadsift.app/` returns 200, both cards appear and a wording change on `main` publishes automatically. Disable or redirect `workers.dev`. Check `gh repo view --json homepageUrl --jq .homepageUrl`, the README, Extension listings and bot README all point to `https://threadsift.app/`.
 
-- [ ] 2. **Publish the read-only demo.** Use `https://demo.threadsift.app/`, a separate empty database and file store, an owner key and no Provider.
+- [ ] 3. **Publish the read-only demo.** Use `https://demo.threadsift.app/`, a separate empty database and file store, an owner key and no Provider.
   - **Seed** The orchestrator loads only the approved [demo library](docs/demo-library.md) with demo mode off. Supply a prepared Digest with every Paste. Keep the owner's library private. Link articles to their sources and repositories to their licences and source repositories.
   - Before reading X, name the public demo in the X developer app description. Use only the X API reader. Follow X display requirements and retain the daily check. Paste the content of the invented Reddit sample thread directly.
   - **Before public access** Verify that `/api/settings/ai` shows no Provider with the demo owner session, then enable demo mode. The owner approved the list on 2026-12-05 and must approve the seeded Items separately. Disable the Worker's `workers.dev` and preview addresses.
@@ -46,22 +51,22 @@ The owner builds the landing page. The demo can proceed independently. Use the C
   - **Check** Verify the account decision, owner approval and seeding requirements above, including `x-api` on every X Item. A scheduled daily check removes a deleted owner test post. Observe `curl -sI https://demo.threadsift.app/` returning 200 and the library showing its read-only notice. Anonymous AI settings access and a Paste via curl fail. The zone blocks the Paste. Confirm both alternate addresses are off via the API and `workers.dev` does not answer.
   - From one address, exceed the binding rate below the zone threshold and observe the Worker's refusal, allowing for Cloudflare's documented lag. Read back both zone rules and `bot_management`. Expect `fight_mode=false`, `ai_training=block` and `ai_search`, `ai_user` and `ai_bots_protection` disabled. Record expressions, limits, reasons and candidate and stable update steps in [CI, releases and rollback](docs/architecture/ci-releases-and-rollback.md).
 
-- [ ] 3. **Link the demo.** **Needs 2.** **WAITING (owner, button only).** Land the README link on its own as soon as item 2 passes. It changes no screen. Leave this checkbox open until the owner's button passes on the live page in item 1.
+- [ ] 4. **Link the demo.** **Needs 3.** **WAITING (owner, button only).** Land the README link on its own as soon as item 3 passes. It changes no screen. Leave this checkbox open until the owner's button passes on the live page in item 2.
   - **Check** The README names and links the demo. **Try the demo** opens it from the published page beside the read-only sample library note.
 
-- [ ] 4. **Compare alternatives.** **Needs 1.** **Screen** Comparison page.
+- [ ] 5. **Compare alternatives.** **Needs 2.** **Screen** Comparison page.
   - **Check** Publish a short comparison on the landing site from `site/` with Karakeep, Readwise Reader and Raindrop. Source each claim on the day it is written. The orchestrator writes and reads back the launch fact sheet in the [private requests folder](roadmap.md#how-the-list-is-run). Include install routes, Providers, demo address, licence and each comparison claim with source and date.
 
-- [ ] 5. **Check the docs against the product.** **Needs 1–4.** Exclude only parts waiting solely on a store or another external party. The owner's landing page is required.
+- [ ] 6. **Check the docs against the product.** **Needs 1–5.** Exclude only parts waiting solely on a store or another external party. The owner's landing page is required.
   - **Check** Apply the [docs rules](docs/agents/changing-code.md#docs-commit-messages-and-pr-bodies) to all changed behaviour, including removed items. Each [open claim](docs/architecture/open-items-and-unverified-claims.md) has a named proof run or stays open.
   - The self-hosting update guide explains that [Restore requires the same database migration](docs/architecture/export-backup-and-restore.md). An Export from before a migration cannot be restored after it.
   - Read every match from `rg -ni 'password_reset_code|password' docs README.md PRODUCT.md GLOSSARY.md web/src package.json`. Remove obsolete owner password, password sign-in and `PASSWORD_RESET_CODE` references. Run `node tools/doc-refs.ts` and require exit 0.
 
 ## Release and launch
 
-Follow [Releases](docs/architecture/ci-releases-and-rollback.md#releases) for versioning, image tags, titles and notes. **Immediately after ticking item 7, ask the owner to send both requests in items 13 and 14 before starting item 8.** Continue while the replies are pending.
+Follow [Releases](docs/architecture/ci-releases-and-rollback.md#releases) for versioning, image tags, titles and notes. **Immediately after ticking item 8, ask the owner to send both requests in items 14 and 15 before starting item 9.** Continue while the replies are pending.
 
-- [ ] 6. **Publish and verify the candidate.** **Needs 1–5** with the same external-wait exception as item 5.
+- [ ] 7. **Publish and verify the candidate.** **Needs 1–6** with the same external-wait exception as item 6.
   - Before tagging, verify the expected `bot-v` release with `tools/bot-release.sh published`. The owner pushes any missing [Bot tag](docs/architecture/extension-and-threadsift-bot.md#release) before continuing. With owner approval follow [Publish the template](bot/README.md#publish-the-template), steps 2–7. In a fresh session verify the public template carries the expected setup skill and confirm removal of the setup copy from the owner's library.
   - With approval tag `v1.0.0-rc.1` and update the demo. Dispatch the live check while `main` is at the tag. Verify the workflow checked out that commit.
   - Run one Digest and one Topic overview on each Provider with a key. Restrict Workers AI to manual proof on a scratch Worker within [Spending](AGENTS.md#spending). Exercise every AI task kind through the owner's Grok Bot and the Extension on a Reddit thread.
@@ -71,81 +76,81 @@ Follow [Releases](docs/architecture/ci-releases-and-rollback.md#releases) for ve
   - On the fresh candidate deployment, verify and record the output of three checks: a word search during a Tag merge, a Restore with a post text over 1,000,000 bytes, and a Daily check on a stored reply that no Digest kept, that has an attached Highlight and that the Daily check reports gone. The parent post stays available and no other withdrawal sends the Item through a full refresh. The Daily check removes the reply, the Highlight and its search part and keeps unrelated content. Record setup failures and other errors separately.
   - On the scratch copy, during its second update, verify a word search in the window between the D1 migration and the Worker publish. Record evidence that migration 0004 applied, the previous Worker still served, and the search returned a known synthetic Item before the candidate Worker took traffic.
 
-- [ ] 7. **Release v1.** **Needs 6.** Obtain approval for the `v1.0.0` tag and store uploads. Update the demo.
+- [ ] 8. **Release v1.** **Needs 7.** Obtain approval for the `v1.0.0` tag and store uploads. Update the demo.
   - **Check** Verify `gh release view v1.0.0`, both image platforms and `release` at the tagged commit. The store summary shows Chrome `PENDING_REVIEW` or `PUBLISHED` and a new listed Firefox version for `1.0.0`. The owner's Bot reports the expected release and the demo answers with `1.0.0`.
 
-- [ ] 8. **Drop the old search index.** **Needs 7.** In the first release after `v1.0.0`, write and land the next migration. It drops `search_index` and its triggers and refuses an insert of a search part with no folded text, which closes the window in which the previous release can write a pending part ([Deploying beside the previous release](docs/architecture/database-and-search.md#deploying-beside-the-previous-release), [Migrations](docs/architecture/database-and-search.md#migrations)). Landing the PR waits for the owner's yes ([What waits for the owner's yes](roadmap.md#what-waits-for-the-owners-yes)).
+- [ ] 9. **Drop the old search index.** **Needs 8.** In the first release after `v1.0.0`, write and land the next migration. It drops `search_index` and its triggers and refuses an insert of a search part with no folded text, which closes the window in which the previous release can write a pending part ([Deploying beside the previous release](docs/architecture/database-and-search.md#deploying-beside-the-previous-release), [Migrations](docs/architecture/database-and-search.md#migrations)). Landing the PR waits for the owner's yes ([What waits for the owner's yes](roadmap.md#what-waits-for-the-owners-yes)).
   - The release notes say that a release with that migration replaces only a release that carries every migration before it, and that a Cloudflare copy still on a release before `v1.0.0` updates through `v1.0.0` first.
   - **Check** On the container and on local D1, start from a database migrated through every earlier migration that holds an Item whose distinctive word sits only in a pending part, one with no folded text. Verify in this order: a word search for that word answers 503. Applying the new migration leaves the pending part in place. An insert of a part with the folded text omitted or `NULL` is refused, and one with folded text or an empty folded string is accepted. The real indexing sweep leaves no part pending, and the same search then answers 200 with that Item. `search_index` and its triggers are gone, and the `search_words` integrity check passes. Verify the release notes carry both statements above.
 
-- [ ] 9. **Update and retire the proof copies.** **Needs 7.** Run the [two-step update](roadmap.md#update-a-copy-from-before-the-baseline) on the proof copy from #601. Once `release` carries a later release than `v1.0.0`, its second update ref is `refs/tags/v1.0.0`, because a Worker from before the baseline cannot serve a database that carries item 8's migration. Before then, or when the update runs before that release, it follows `release`.
-  - **Check** Record one of two outcomes before cleanup. If the update ran, verify the workflow opened the `v1.0.0` PR, the new database ID survived and the manual deploy reports that version. Add the result and manual deploy to item 6's `RECORD:` line. If the update could not run, record the blocker here instead.
+- [ ] 10. **Update and retire the proof copies.** **Needs 8.** Run the [two-step update](roadmap.md#update-a-copy-from-before-the-baseline) on the proof copy from #601. Once `release` carries a later release than `v1.0.0`, its second update ref is `refs/tags/v1.0.0`, because a Worker from before the baseline cannot serve a database that carries item 9's migration. Before then, or when the update runs before that release, it follows `release`.
+  - **Check** Record one of two outcomes before cleanup. If the update ran, verify the workflow opened the `v1.0.0` PR, the new database ID survived and the manual deploy reports that version. Add the result and manual deploy to item 7's `RECORD:` line. If the update could not run, record the blocker here instead.
   - In either case, after owner approval delete both copies and verify each removal. For #601 remove the private repository, Worker and D1 database named `threadsift-601-proof`, bucket `threadsift-files-601-proof`, Queue `threadsift-jobs-601-proof`, the copy's fine-grained `UPDATE_TOKEN` and repository access in the Cloudflare Workers and Pages GitHub App. Remove the scratch copy's repository, Worker, D1 database, R2 bucket, Queue and token too.
 
-- [ ] 10. **Announce v1 on the landing page.** **Needs 1 and 7.** **Screen** Landing page.
+- [ ] 11. **Announce v1 on the landing page.** **Needs 2 and 8.** **Screen** Landing page.
   - **Check** In one PR update the landing page, README and [agent instructions](AGENTS.md). Verify the published page names the release and removes “not released”. The container card and pull command must use the stable release tag instead of `main`. Verify the package API lists that tag and the Cloudflare button stays on `release`.
 
-- [ ] 11. **Verify store updates and listings.** **Needs 7.** **WAITING (stores, then owner).** Wait for both public listings and the daily status run. The owner controls the developer accounts.
+- [ ] 12. **Verify store updates and listings.** **Needs 8.** **WAITING (stores, then owner).** Wait for both public listings and the daily status run. The owner controls the developer accounts.
   - **Check** Record dates and browser versions under “Extension in real browsers” in [Open items and unverified claims](docs/architecture/open-items-and-unverified-claims.md). Update Chrome and Firefox from `0.9.0` to `1.0.0`. If Firefox never published `0.9.0`, verify its first update after `1.0.0`.
   - Both Extensions stay enabled without a permission warning before the click. Record any store review hold. Check each listing for the description, data disclosure and justification of every permission, including cookies and `webRequest`. Change only the named docs and add any defect to the roadmap.
 
-- [ ] 12. **Publish the launch materials.** **Needs 4, 7 and 10.** **WAITING (owner).** The owner writes and submits all four from the owner's accounts, one at a time. Where allowed, the orchestrator and agy CLI assist. Use item 4's fact sheet and keep drafts in the private requests folder.
+- [ ] 13. **Publish the launch materials.** **Needs 5, 8 and 11.** **WAITING (owner).** The owner writes and submits all four from the owner's accounts, one at a time. Where allowed, the orchestrator and agy CLI assist. Use item 5's fact sheet and keep drafts in the private requests folder.
   - For [Show HN](https://news.ycombinator.com/newsguidelines.html) and [awesome-selfhosted](https://github.com/awesome-selfhosted/awesome-selfhosted-data/blob/master/CONTRIBUTING.md), agents only check facts, rules and eligibility. The owner writes both texts. Wait at least four months after `v1.0.0` for the owner to open the awesome-selfhosted PR.
   - For r/selfhosted, check the current rules. Projects under three months use a top-level comment in the submission week's New Project Megathread, as in [this example](https://www.reddit.com/r/selfhosted/comments/1yc85dd/new_project_megathread_week_of_03_dec_2026/). [Disclose AI involvement](https://www.reddit.com/r/selfhosted/comments/1sey9ch/quarter_2_update_revisiting_rules_again/) in either format.
   - **Check** Record URLs for Show HN, the Reddit post or comment and the PR here. Add the Grok Bot directory URL or submission confirmation.
 
-- [ ] 13. **Obtain Reddit's terms in writing.** **Needs 7.** **WAITING (owner, then Reddit).**
-  - WAITS: The draft is in the private requests folder. The owner sends it immediately after item 7.
+- [ ] 14. **Obtain Reddit's terms in writing.** **Needs 8.** **WAITING (owner, then Reddit).**
+  - WAITS: The draft is in the private requests folder. The owner sends it immediately after item 8.
   - Ask what a paid service may store and whether a free public demo may show real threads with or without the Data API. Cover the Extension, Arctic Shift, connected accounts, posts and comments, Provider Digests, Topic overviews, Export and source deletion. Check [Developer Terms section 4.1](https://redditinc.com/policies/developer-terms) for browser-supplied content too. Keep the demo sample until permission arrives.
   - **Check** Record the sent date and written answer or latest follow-up date in [Decisions and evidence](docs/architecture/decisions-and-evidence.md). Update the [hosted rules](roadmap.md#hosted-product-after-the-first-release) from the answer.
 
-- [ ] 14. **Obtain X's terms in writing.** **Needs 7.** **WAITING (owner, then X).** Use the four questions listed in item 22 to draft the request in the private requests folder. Do not wait for that review. The owner sends them immediately after release.
+- [ ] 15. **Obtain X's terms in writing.** **Needs 8.** **WAITING (owner, then X).** Use the four questions listed in item 23 to draft the request in the private requests folder. Do not wait for that review. The owner sends them immediately after release.
   - **Check** Record the sent date and answer or latest follow-up date in [Decisions and evidence](docs/architecture/decisions-and-evidence.md). Record each answer and update the [hosted rules](roadmap.md#hosted-product-after-the-first-release) accordingly.
 
-- [ ] 15. **Decide whether to build the hosted product.** **Needs 7.** **WAITING (owner).** The owner invites an estimated 5–10 people to self-host for about four weeks. Use reports and public numbers without adding telemetry.
+- [ ] 16. **Decide whether to build the hosted product.** **Needs 8.** **WAITING (owner).** The owner invites an estimated 5–10 people to self-host for about four weeks. Use reports and public numbers without adding telemetry.
   - **Check** Record dates, invite and response counts, anonymous reports on installation, continued saving and reading, trust in Digests and wiki use. Include dated stars, issues, Extension store user counts and container pulls in [Decisions and evidence](docs/architecture/decisions-and-evidence.md).
-  - Record the owner's dated decision. Tick on **build** or **do not build**. For the latter mark items 24–30 `DROPPED:`. On **later**, leave this item and those items waiting. The owner can repeat the trial.
+  - Record the owner's dated decision. Tick on **build** or **do not build**. For the latter mark items 25–31 `DROPPED:`. On **later**, leave this item and those items waiting. The owner can repeat the trial.
 
 ### Update a copy from before the baseline
 
-For items 6 and 9, verify the copy's target database ID before the workflow runs. Get approval before merging any PR containing a migration, including in a copy. Keep Workers Builds disconnected. The proof repository uses a different Cloudflare account from its original [GitHub integration](https://developers.cloudflare.com/workers/ci-cd/builds/git-integration/github-integration/). Deploy each merge manually with `pnpm run deploy` from the copy's clone. Verify neither merge has a Workers Builds check.
+For items 7 and 10, verify the copy's target database ID before the workflow runs. Get approval before merging any PR containing a migration, including in a copy. Keep Workers Builds disconnected. The proof repository uses a different Cloudflare account from its original [GitHub integration](https://developers.cloudflare.com/workers/ci-cd/builds/git-integration/github-integration/). Deploy each merge manually with `pnpm run deploy` from the copy's clone. Verify neither merge has a Workers Builds check.
 
-1. The owner creates a fine-grained token for that repository alone, with read and write access to Contents, Pull requests and Workflows. Save it and any replacement as that repository's `UPDATE_TOKEN`. The original #601 token expires on 2027-02-23. If expired, the owner replaces it and deletes the old one. Record only the replacement's name under item 9.
+1. The owner creates a fine-grained token for that repository alone, with read and write access to Contents, Pull requests and Workflows. Save it and any replacement as that repository's `UPDATE_TOKEN`. The original #601 token expires on 2027-02-23. If expired, the owner replaces it and deletes the old one. Record only the replacement's name under item 10.
 2. In the copy's workflow, fetch the last commit before the baseline for the first update. Before deploying, compare the migration names at that commit (`git ls-tree -r --name-only <ref> migrations`) with the names in the copy's `d1_migrations`. Merge the update PR and verify the deploy applies exactly the missing files and that the ledger then holds all 29 pre-baseline names, as [Upgrade rehearsal](docs/architecture/upgrade-rehearsal.md) and the precondition of [Moving a database onto the baseline](docs/architecture/ci-releases-and-rollback.md#moving-a-database-onto-the-baseline) describe.
 3. From the baseline checkout follow [Moving a database onto the baseline](docs/architecture/ci-releases-and-rollback.md#moving-a-database-onto-the-baseline). Confirm the copy's database again before the ledger step. Never use `--env live`. Verify `d1_migrations` contains only `0000_baseline.sql`.
-4. Fetch the second ref specified by the item, merge the second PR and deploy. Check the version and retained data before cleanup in item 9.
+4. Fetch the second ref specified by the item, merge the second PR and deploy. Check the version and retained data before cleanup in item 10.
 
 ## After v1
 
-Every item here **needs 7**. Rewrite each against the current code just before building it.
+Every item here **needs 8**. Rewrite each against the current code just before building it.
 
-- [ ] 16. **List and end sessions.** **Screen** Settings. Record browser name, sign-in and last use. Keep the [30-day expiry](docs/architecture/access-owner-login-agent-tokens-mcp.md) and exclude sessions from Export. Omit visitor addresses because proxies make them unreliable.
+- [ ] 17. **List and end sessions.** **Screen** Settings. Record browser name, sign-in and last use. Keep the [30-day expiry](docs/architecture/access-owner-login-agent-tokens-mcp.md) and exclude sessions from Export. Omit visitor addresses because proxies make them unreliable.
   - **Check** Sign in on two browsers. Each lists both sessions and marks its own. A call on a later day changes last use. **Sign out** on the other row removes it and the other browser's next call returns 401.
 
-- [ ] 17. **Add passkey sign-in.** **Screen** Settings and sign-in. Let the owner add, name and remove multiple passkeys. Keep owner-key sign-in and [operator or container log reset](docs/architecture/access-owner-login-agent-tokens-mcp.md#change-and-reset-the-owner-key) without email.
+- [ ] 18. **Add passkey sign-in.** **Screen** Settings and sign-in. Let the owner add, name and remove multiple passkeys. Keep owner-key sign-in and [operator or container log reset](docs/architecture/access-owner-login-agent-tokens-mcp.md#change-and-reset-the-owner-key) without email.
   - **Check** On both targets use a browser with a virtual authenticator. Add a passkey and sign in. Refuse a removed passkey. Offer passkey sign-in only while one is stored. Verify operator reset after losing every passkey.
 
-- [ ] 18. **Import bookmark HTML.** **Screen** Import. Parse in the browser without a new dependency.
+- [ ] 19. **Import bookmark HTML.** **Screen** Import. Parse in the browser without a new dependency.
   - **Check** Import desktop Chrome and Firefox exports. The Links box contains every bookmarked web address and nothing else. Skip folders, `javascript:` and `place:` entries. Verify CSV with a `url` column still works and apply [Interface voice](PRODUCT.md#interface-voice).
 
-- [ ] 19. **Import X bookmarks.** **Screen** Settings. Check whether a migration is needed. Use OAuth 2.0 with PKCE, scopes `tweet.read users.read bookmark.read offline.access` and a guarded write for each single-use refresh token. Define probe S6 in [X API probe](docs/architecture/ci-releases-and-rollback.md#x-api-probe).
+- [ ] 20. **Import X bookmarks.** **Screen** Settings. Check whether a migration is needed. Use OAuth 2.0 with PKCE, scopes `tweet.read users.read bookmark.read offline.access` and a guarded write for each single-use refresh token. Define probe S6 in [X API probe](docs/architecture/ci-releases-and-rollback.md#x-api-probe).
   - **Owner account limit** S6 and every check read only the first page with `max_results` at most 5. Probes and checks must not import anything into the owner's library. The owner chooses and pastes bookmarks to keep. Use a test account for a full import or leave that run to the owner. Recheck [X pricing](https://docs.x.com/x-api/getting-started/pricing) before setting the cap.
   - **Check** S6 connects and reads within both caps. Two simultaneous Connect attempts leave one working token. On a test account verify root posts first, replies later and a stop at the daily limit. Record reasons and limits in [Fetchers](docs/architecture/fetchers.md) and update the key guide.
 
-- [ ] 20. **Offer API verification of Grok Bot answers.** **Needs 19.** **Screen** Settings. Add a switch in the same X section, off by default and visible only with a saved Bearer token. Define a new `x-api:probe` case.
+- [ ] 21. **Offer API verification of Grok Bot answers.** **Needs 20.** **Screen** Settings. Add a switch in the same X section, off by default and visible only with a saved Bearer token. Define a new `x-api:probe` case.
   - **Check** With a token and the switch off, verify through oEmbed and observe zero spend. With it on, verify one answer through X and observe one post charged against the reader limits. Record the reason and measurements in [Fetchers](docs/architecture/fetchers.md) and update the key guide.
 
 ## The hosted product
 
-Every item here **needs 7**. Items 21–23 can proceed while item 15 waits. Use `cloud.threadsift.app` and one Instance per customer with no shared tables. Apply the [hosted rules](roadmap.md#hosted-product-after-the-first-release).
+Every item here **needs 8**. Items 22–24 can proceed while item 16 waits. Use `cloud.threadsift.app` and one Instance per customer with no shared tables. Apply the [hosted rules](roadmap.md#hosted-product-after-the-first-release).
 
-- Items **24–30** also need **13, 14, 22 and 23**, including the waiting items. A follow-up date alone does not settle permission to store content.
-- Items **24–29** also need **15** with a **build** decision. Rewrite each against the current code before implementation. Run the paid pilot last. Change the Chrome Web Store publisher declaration to trader before selling.
+- Items **25–31** also need **14, 15, 23 and 24**, including the waiting items. A follow-up date alone does not settle permission to store content.
+- Items **25–30** also need **16** with a **build** decision. Rewrite each against the current code before implementation. Run the paid pilot last. Change the Chrome Web Store publisher declaration to trader before selling.
 
-- [ ] 21. **Choose the seller.** **WAITING (owner).** Choose between the owner in Türkiye through a merchant of record and a partner's EU business through its own payment account.
+- [ ] 22. **Choose the seller.** **WAITING (owner).** Choose between the owner in Türkiye through a merchant of record and a partner's EU business through its own payment account.
   - **Check** Record the seller and decision date here.
 
-- [ ] 22. **Record the legal review.** **Needs 21.** Use the seller's country and the source-checked review of 2026-11-25 in the private requests folder. The owner has no lawyer available. Treat the model's research as product guidance and take the cautious choice where uncertain.
+- [ ] 23. **Record the legal review.** **Needs 22.** Use the seller's country and the source-checked review of 2026-11-25 in the private requests folder. The owner has no lawyer available. Treat the model's research as product guidance and take the cautious choice where uncertain.
   - Review all eight questions for the seller.
     1. Under GDPR Article 2(2)(c) and Recital 18, is the host a processor or controller for other people's posts in a household library?
     2. Under GDPR Article 27, does a non-EU seller offering subscriptions need an EU representative? Does the occasional-processing exception apply?
@@ -160,41 +165,41 @@ Every item here **needs 7**. Items 21–23 can proceed while item 15 waits. Use 
     2. When does pay-per-use require Enterprise access?
     3. Does a customer's own Grok Bot change who is bound?
     4. Must the service look up a post before display?
-  - **Check** Record dated answers, sources, confidence and cautious choices in [Decisions and evidence](docs/architecture/decisions-and-evidence.md). Explicitly identify any unanswered seller question. For every required contract, registration or document outside item 28, add and name a prerequisite item before the pilot.
+  - **Check** Record dated answers, sources, confidence and cautious choices in [Decisions and evidence](docs/architecture/decisions-and-evidence.md). Explicitly identify any unanswered seller question. For every required contract, registration or document outside item 29, add and name a prerequisite item before the pilot.
 
-- [ ] 23. **Get payment approval.** **Needs 21.** **WAITING (owner, then payment company).** Explain content storage and transfer to AI vendors.
+- [ ] 24. **Get payment approval.** **Needs 22.** **WAITING (owner, then payment company).** Explain content storage and transfer to AI vendors.
   - WAITS: Since 2026-11-25 the owner has held the Paddle draft in the private requests folder until this stage.
   - For Türkiye apply to Paddle first, then [Polar](https://polar.sh/docs/merchant-of-record/supported-countries) if refused. Verify current eligibility and fees. For an EU business use its own payment account.
   - **Check** Record the sent date and dated written approval of both the product and bank payouts in the seller's country in [Decisions and evidence](docs/architecture/decisions-and-evidence.md). For Türkiye keep the accountant's invoice and tax advice in private notes. Record only its existence publicly.
 
-- [ ] 24. **Provision isolated Instances.** Give each customer a database, file store, secrets and address. Choose separate or shared Workers using [D1 limits](https://developers.cloudflare.com/d1/platform/limits/), item 22's storage rules and measured cost for 100 Instances. Record the decision.
+- [ ] 25. **Provision isolated Instances.** Give each customer a database, file store, secrets and address. Choose separate or shared Workers using [D1 limits](https://developers.cloudflare.com/d1/platform/limits/), item 23's storage rules and measured cost for 100 Instances. Record the decision.
   - **Check** Create two Instances by command. Both answer `/api/session` on their own addresses. The first Instance's session and agent token get 401 from the second. Its image is inaccessible through the second. Update both to a new release with one command, run migrations and retain their Items. Delete the first by command and verify its database and file store are gone while the second still answers.
 
-- [ ] 25. **Cap hosted usage.** **Needs 24.** **Screen** Settings. Cap monthly AI tasks including retries and cap stored bytes for owner sessions and agent tokens. The Daily budget alone misses work that adds no Item. Give each cap a refusal code and reset information. Disable trusted container [fetcher plug-ins](docs/architecture/fetchers.md) on hosted Instances.
+- [ ] 26. **Cap hosted usage.** **Needs 25.** **Screen** Settings. Cap monthly AI tasks including retries and cap stored bytes for owner sessions and agent tokens. The Daily budget alone misses work that adds no Item. Give each cap a refusal code and reset information. Disable trusted container [fetcher plug-ins](docs/architecture/fetchers.md) on hosted Instances.
   - **Check** With a spent cap an owner Paste gets the correct refusal and starts no AI task. Count weekly Proposals and Topic overviews. Refuse plug-ins and show usage against both caps.
 
-- [ ] 26. **Register hosted customers and recover access.** **Needs 24 and 17.** **Screen** Registration. Allow owner-key replacement through a passkey or a code sent to the customer's email. Define the purpose, retention and deletion of each personal field for item 28.
+- [ ] 27. **Register hosted customers and recover access.** **Needs 25 and 18.** **Screen** Registration. Allow owner-key replacement through a passkey or a code sent to the customer's email. Define the purpose, retention and deletion of each personal field for item 29.
   - **Check** Registration opens an empty Instance. Recover a key without operator help. Account deletion removes the Instance and email address. Self-hosted builds retain setup and both reset methods with no registration or email request.
 
-- [ ] 27. **Remove content withdrawn at its source.** The owner drops this item only if neither Reddit nor X permits stored threads. Cite the answers from items 13, 14 and 22. Otherwise retain X removal and extend it to Reddit and other Sources where storage is permitted.
+- [ ] 28. **Remove content withdrawn at its source.** The owner drops this item only if neither Reddit nor X permits stored threads. Cite the answers from items 14, 15 and 23. Otherwise retain X removal and extend it to Reddit and other Sources where storage is permitted.
   - **Check** After source removal the content disappears from storage and the Vault mirror. No Related Item names it. Each affected Topic with remaining Items receives a clean overview revision with a Provider, or loses its overview without one.
 
-- [ ] 28. **Publish terms, privacy and reporting.** **Needs 26.** **Screen** New pages and form. Use item 22's answers and sources. Obtain the owner's approval of each text before publication. Publish before the first payment. The owner signs the contracts and completes registrations before the first payment.
+- [ ] 29. **Publish terms, privacy and reporting.** **Needs 27.** **Screen** New pages and form. Use item 23's answers and sources. Obtain the owner's approval of each text before publication. Publish before the first payment. The owner signs the contracts and completes registrations before the first payment.
   - Cover service scope, permitted content, AI limits, subscriptions, cancellation, refunds, suspension, Export and deletion. Explain personal data, recipients, purposes, foreign transfers and rights. In Türkiye keep the notice separate from consent under Law No. 6698 Article 10.
   - Provide authority and user contacts and public illegal-content reporting with reasoned answers under Digital Services Act Articles 11, 12, 16 and 17. Arrange required EU representatives and, if applicable, [US Copyright Office registration](https://www.copyright.gov/about/fees.html).
   - **Check** Registration links to `https://cloud.threadsift.app/terms` and `https://cloud.threadsift.app/privacy`. Both return 200. Verify a report reaches the owner and receives a reasoned reply. Match all actual data recipients against the notice. Record contract and registration dates privately.
 
-- [ ] 29. **Manage subscriptions.** **Needs 24 and 26.** A first payment creates the Instance. Failed renewal or cancellation suspends it. State the delay before deleting the Instance and backups. Make cancellation as easy as purchase and refund unused fees as local law requires.
+- [ ] 30. **Manage subscriptions.** **Needs 25 and 27.** A first payment creates the Instance. Failed renewal or cancellation suspends it. State the delay before deleting the Instance and backups. Make cancellation as easy as purchase and refund unused fees as local law requires.
   - **Check** In payment test mode verify purchase, suspension and timed deletion. Suspended customers can sign in and download an Export but cannot save. Deliver a payment event twice and verify one Instance. Reject an invalid signature without changing state.
 
-- [ ] 30. **Run a paid pilot and set the price.** **WAITING (owner).** **Needs 24–29 and every prerequisite added by item 22.** Invite customers for a stated period at a test price with their own Providers.
+- [ ] 31. **Run a paid pilot and set the price.** **WAITING (owner).** **Needs 25–30 and every prerequisite added by item 23.** Invite customers for a stated period at a test price with their own Providers.
   - **Check** Measure hosting cost, stored bytes, AI tasks, support time and refunds per customer. The owner sets the price. Record costs and the resulting price in [Decisions and evidence](docs/architecture/decisions-and-evidence.md#the-hosted-product). Update the hosted rules below and successfully restore one customer's Instance from backup.
 
 ### Hosted product (after the first release)
 
 - Offer API keys, OpenRouter Connect and the customer's own Grok Bot. Exclude OpenAI-compatible URLs, server CLI logins, Workers AI and [Claude plan login](docs/architecture/decisions-and-evidence.md#ai-providers). Require vendor permission for Sign in with ChatGPT and xAI plan login.
 - Keep Reddit Items Link-only until written permission covers paid use. Exclude Extension threads, archive fill and connected accounts.
-- Keep X Items Link-only pending the [unanswered X questions](docs/architecture/decisions-and-evidence.md#x-developer-terms) in item 22.
+- Keep X Items Link-only pending the [unanswered X questions](docs/architecture/decisions-and-evidence.md#x-developer-terms) in item 23.
 - Price is undecided until the pilot.
 
 ## Later ideas

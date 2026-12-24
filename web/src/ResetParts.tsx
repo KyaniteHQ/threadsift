@@ -2,9 +2,9 @@ import { useId, useRef } from "react";
 import type { ReactNode, SubmitEvent } from "react";
 
 import { RESET } from "./access-text.ts";
+import { LIBRARY_PATH } from "./address.ts";
 import { AssertiveNote } from "./Alert.tsx";
 import { InternalLink } from "./InternalLink.tsx";
-import { LIBRARY_PATH } from "./routing.ts";
 import { SwapButton } from "./SwapButton.tsx";
 import { useFocusOnMount } from "./use-form.ts";
 
@@ -34,6 +34,14 @@ export function StampedText({ text }: Readonly<{ text: string }>) {
   );
 }
 
+export function ResetBack() {
+  return (
+    <InternalLink className="btn btn-quiet" to={LIBRARY_PATH}>
+      {RESET.back}
+    </InternalLink>
+  );
+}
+
 export function ResetFrame({
   onSubmit,
   focusTitle = false,
@@ -49,13 +57,10 @@ export function ResetFrame({
 
   return (
     <form className="stack" method="post" aria-labelledby={titleId} onSubmit={onSubmit}>
-      <h1 id={titleId} ref={title} tabIndex={-1} className="auth-title">
+      <h1 id={titleId} ref={title} tabIndex={-1} className="door-title">
         {RESET.heading}
       </h1>
       {children}
-      <InternalLink className="btn btn-plain btn-flush" to={LIBRARY_PATH}>
-        {RESET.back}
-      </InternalLink>
     </form>
   );
 }
@@ -70,8 +75,7 @@ export function ResetChoices({
   disabled: boolean;
 }>) {
   return (
-    <>
-      <p className="fld-help">{RESET.effect}</p>
+    <div>
       <label className="tok-scope-name">
         <input
           type="checkbox"
@@ -81,7 +85,8 @@ export function ResetChoices({
         />
         {RESET.resetRevoke}
       </label>
-    </>
+      <p className="fld-help">{RESET.effect}</p>
+    </div>
   );
 }
 
@@ -92,7 +97,10 @@ export function ResetSubmit({
 }: Readonly<{ notice: string | null; busy: boolean; busyLabel: string }>) {
   return (
     <>
-      <SwapButton label={RESET.button} busyLabel={busyLabel} busy={busy} />
+      <div className="acts">
+        <SwapButton label={RESET.button} busyLabel={busyLabel} busy={busy} />
+        <ResetBack />
+      </div>
       <AssertiveNote className={notice === null ? "vh" : "fld-err"}>{notice}</AssertiveNote>
     </>
   );

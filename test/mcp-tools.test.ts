@@ -66,6 +66,7 @@ describe("an agent searches and reads Items through /mcp with the same answers a
           "topic",
           "tag",
           "source",
+          "view",
           "url",
           "sort",
           "cursor",

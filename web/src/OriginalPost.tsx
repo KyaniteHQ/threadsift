@@ -1,10 +1,11 @@
+import { ARTICLE_KIND } from "../../src/core/contract/item-contract.ts";
 import type { ItemDetail } from "../../src/core/contract/item-detail-wire.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { statusIdOf } from "../../src/core/contract/links.ts";
 import { SECTION_TITLES } from "../../src/core/contract/reader-text.ts";
 import { POST_KEY } from "./highlight-target.ts";
+import type { ReportHeadings } from "./post-headings.ts";
 import { PostTextView } from "./post-text-module.tsx";
-import type { ReportHeadings } from "./side-column.ts";
 import { XPostByline } from "./XPostByline.tsx";
 
 export function OriginalPost({
@@ -38,6 +39,7 @@ export function OriginalPost({
         targetKey={POST_KEY}
         itemId={item.id}
         images={detail.images}
+        headPicture={item.kind === ARTICLE_KIND ? (item.image?.url ?? null) : null}
         onHeadings={onHeadings}
       />
     </section>

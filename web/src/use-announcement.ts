@@ -1,5 +1,7 @@
 import { useCallback, useState } from "react";
 
+export const ANNOUNCE_SETTLE_MS = 500;
+
 export type Announcement = Readonly<{ text: string; failed: boolean }>;
 
 export function useAnnouncement() {

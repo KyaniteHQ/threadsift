@@ -41,7 +41,6 @@ body { margin: 0; }
 :where(.app) button, :where(.app) input, :where(.app) select { font: inherit; color: inherit; }
 .app :focus-visible { outline: 2px solid var(--acc-ink); outline-offset: 2px; }
 .label { margin: 0; color: var(--muted); font-family: var(--f-ui); font-size: var(--t-label); font-weight: 600; letter-spacing: var(--ls-label); line-height: var(--lh-label); text-transform: uppercase; }
-.kbd { padding: 0 var(--s1); border: 1px solid var(--line-2); border-radius: var(--r1); color: var(--muted); font-family: var(--f-mono); font-size: var(--t-label); line-height: var(--lh-label); }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-width: var(--ctl-h); min-height: var(--ctl-h); padding: 0 var(--s3); border: 1px solid var(--ctl-line); border-radius: var(--r2); background: var(--surface); color: var(--text); cursor: pointer; font-size: var(--t-meta); font-weight: 500; text-decoration: none; white-space: nowrap; }
 .btn:hover { background: var(--surface-2); }
 .btn-acc { border-color: var(--acc); background: var(--acc); color: var(--on-acc); font-weight: 600; }
@@ -76,7 +75,6 @@ body { margin: 0; }
 .paste-row { display: flex; gap: var(--s2); min-width: 0; }
 .paste-row .field { flex: 1 1 auto; min-width: 0; }
 .search, .filters-slot { min-width: 0; }
-.app[data-bp~="narrow"] .search .kbd { display: none; }
 .list-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s1) var(--s3); }
 .list-head p { margin: 0; }
 .results { color: var(--muted); }
@@ -135,7 +133,6 @@ body { margin: 0; }
 .L-rows .mast { grid-column: 1; grid-row: 1 / -1; position: sticky; top: 0; height: var(--vh); overflow-y: auto; padding: var(--s5) var(--s4); border-right: 1px solid var(--line); background: var(--surface-2); }
 .L-rows .brand { padding: 0 var(--s2); }
 .L-rows .search { grid-column: 2; grid-row: 1; position: sticky; top: 0; z-index: var(--z-sticky); padding: var(--s4) var(--s4) var(--s2); background: var(--bg); }
-.list-hint { margin: var(--s2) 0 0; color: var(--muted); font-size: var(--t-label); line-height: var(--lh-label); }   /* List's keys, when the reader bar has no room for them */
 .L-rows .list-head { grid-column: 2; grid-row: 2; padding: var(--s1) var(--s4) var(--s2); border-bottom: 1px solid var(--line); }
 .L-rows .list { grid-column: 2; grid-row: 3; display: flex; flex-direction: column; }
 .L-rows .search, .L-rows .list-head, .L-rows .list { border-right: 1px solid var(--line); }
@@ -220,7 +217,7 @@ body { margin: 0; }
 </div>
 
 <sc-if value="{{showList}}" hint-placeholder-val="{{ true }}">
-<div class="search"><label class="field"><span class="vh">Search</span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg><input type="search" placeholder="Search everything" autocomplete="off" aria-keyshortcuts="/" value="{{q}}" onChange="{{onSearch}}"><span class="kbd" aria-hidden="true">/</span></label><sc-if value="{{listHint}}" hint-placeholder-val="{{ false }}"><p class="list-hint" aria-hidden="true">{{listHint}}</p></sc-if></div>
+<div class="search"><label class="field"><span class="vh">Search</span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg><input type="search" placeholder="Search everything" autocomplete="off" value="{{q}}" onChange="{{onSearch}}"></label></div>
 <div class="list-head"><p class="results" aria-live="polite">{{resultsLabel}}</p><p class="label">Newest saved first</p></div>
 </sc-if>
 
@@ -252,7 +249,7 @@ body { margin: 0; }
 <sc-if value="{{placeholder}}" hint-placeholder-val="{{ false }}"><div class="reader-ph"><svg class="ic ic-xl" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h10l4 4v12H5z"></path><path d="M9 12h6M9 16h4"></path></svg><span>Select an item</span></div></sc-if>
 <sc-if value="{{scrim}}" hint-placeholder-val="{{ false }}"><button type="button" class="scrim" tabindex="-1" aria-hidden="true" onClick="{{close}}"></button></sc-if>
 <sc-if value="{{hasReader}}" hint-placeholder-val="{{ false }}"><div class="reader-slot"><dc-import name="Reader" item="{{openItem}}" read="{{openRead}}" on-toggle-read="{{toggleOpenRead}}" ui="{{ui}}" cut="{{cut}}" as-of="{{asOf}}" hint-size="100%,480px"></dc-import></div></sc-if>
-<sc-if value="{{sideNav}}" hint-placeholder-val="{{ false }}"><button type="button" class="side-nav side-prev" aria-label="Previous item" title="Previous item (← or k)" aria-keyshortcuts="ArrowLeft k" disabled="{{ui.noPrev}}" onClick="{{prev}}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button><button type="button" class="side-nav side-next" aria-label="Next item" title="Next item (→ or j)" aria-keyshortcuts="ArrowRight j" disabled="{{ui.noNext}}" onClick="{{next}}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></button></sc-if>
+<sc-if value="{{sideNav}}" hint-placeholder-val="{{ false }}"><button type="button" class="side-nav side-prev" aria-label="Previous item" title="Previous item" disabled="{{ui.noPrev}}" onClick="{{prev}}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button><button type="button" class="side-nav side-next" aria-label="Next item" title="Next item" disabled="{{ui.noNext}}" onClick="{{next}}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></button></sc-if>
 </div>
 </div>
 </x-dc>
@@ -272,8 +269,7 @@ body { margin: 0; }
      request       { n, screen }, { n, paste } or { n, settings } from Tweaks; each n is applied once
      onReport      gets { open, by, empty, screen, canCut, pasteMode, settings } whenever one changes
    Widths come from the breakpoints in tokens.css (LIB.bpOf); every style value from tokens.css,
-   picked by the attributes and classes this script sets on the app's root.
-   1. Layouts and their rules   2. The key hint   3. Look   4. Component */
+   picked by the attributes and classes this script sets on the app's root. */
 
 /* 1. Layouts. One row for each way the app shows the list and an item; the settings pick the
    row: Layout, Open items as (Grid only) and, under the narrow breakpoint (--bp-narrow, 760px),
@@ -297,30 +293,15 @@ var LAYOUTS = {
   'grid-narrow': { layout: 'grid', list: 'cards', reader: 'page',  back: BACK.grid,  nav: 'bar',   autoOpen: false }
 };
 function rowKey(set, bp) { return bp.is.narrow ? set.layout + '-narrow' : set.layout === 'list' ? 'list' : 'grid-' + set.openAs; }
-/* The row's rules, worked out once from the row and the width.
-   listHidden  an open item covers the list (page)
-   covers      the list can't be used while an item is open (page, or behind the sheet)
-   modal       the reader is a dialog over the dimmed grid
-   animated    opening and closing grow the card into the reader and back
-   placeholder an empty reader pane says what to do
-   filterStyle rail (List) or bar (Grid); filtersCollapse: behind a Filters button at this width
-   hintMode    where the key hint goes (section 2) */
 function layoutRules(D, bp) {
   var page = D.reader === 'page', sheet = D.reader === 'sheet';
   return {
     listHidden: page, covers: page || sheet, modal: sheet, animated: page || sheet,
     autoOpen: D.autoOpen, placeholder: D.reader === 'pane',
     filterStyle: D.list === 'rows' ? 'rail' : 'bar', filtersCollapse: !!(bp.is.narrow || (D.list === 'rows' && bp.is.medium)),
-    nav: D.nav, back: D.back, hintMode: sheet ? 'edge' : page ? 'page' : 'pane'
+    nav: D.nav, back: D.back
   };
 }
-
-/* 2. The key hint. The reader measures its own bar (Reader.dc.html) and puts the hint in it
-   when everything fits; otherwise the hint goes under the item header (a page at least
-   760px wide), under the search field (List's reader beside the list, which tells the app
-   through onHintPlaced) or nowhere. The sheet always pins it to its bottom edge. */
-var HINTS = { list: 'j k move · Enter open · m read · / search', reader: 'j k or ← → move · m read · Esc back', readerNoArrows: 'j k move · m read · Esc back' };
-function hintFor(R) { return !R.covers ? HINTS.list : R.nav === 'none' ? HINTS.readerNoArrows : HINTS.reader; }   // List under 760px has no arrow keys
 
 function lookAttrs(set) {
   return { style: set.style, font: set.font, width: set.width, density: set.density, accent: set.accent, comments: set.comments, tags: set.tags, images: set.images ? 'on' : 'off' };
@@ -347,7 +328,6 @@ function reducedMotion() { try { return window.matchMedia('(prefers-reduced-moti
 function darkQuery() { try { return window.matchMedia('(prefers-color-scheme: dark)'); } catch (e) { return null; } }
 var uidCount = 0;
 
-/* 4. Component */
 class Component extends DCLogic {
   constructor(props) {
     super(props);
@@ -360,7 +340,7 @@ class Component extends DCLogic {
       open: props.initialOpen || '', by: props.initialOpen ? (props.initialBy === 'auto' ? 'auto' : 'user') : '', empty: !!props.initialEmpty, autoDone: false,
       q: '', f: Object.assign({}, NO_FILTERS), readOv: {}, pasteInput: '',
       paste: { mode: 'idle', url: '', key: '', reason: '' },
-      vt: '', highlight: '', hintInBar: false, sidesAt: 0, tokens: !!LIB.breakpoints()
+      vt: '', highlight: '', sidesAt: 0, tokens: !!LIB.breakpoints()
     };
     var self = this;
     this.onKey = function (e) { self.handleKey(e); };
@@ -378,7 +358,6 @@ class Component extends DCLogic {
     this.setSetting = function (k, v) { var p = {}; p[k] = v; self.setSettings(p); };
     // Reset look: the look settings go back to their defaults; Layout, Open items as and Theme stay.
     this.resetLook = function () { var p = {}; LIB.LOOK_KEYS.forEach(function (k) { p[k] = LIB.SETTINGS_DEFAULT[k]; }); self.setSettings(p); };
-    this.hintPlaced = function (inBar) { if (inBar !== self.state.hintInBar) self.setState({ hintInBar: inBar }); };
     this.close = function () { self.go('', 'close'); };
     this.prev = function () { self.step(-1); };
     this.next = function () { self.step(1); };
@@ -731,49 +710,12 @@ class Component extends DCLogic {
     if (el && el.getClientRects().length) { try { el.focus({ preventScroll: true }); } catch (e) { /* focus refused */ } return; }
     if (tries > 0) requestAnimationFrame(function () { self.focusIn(sel, tries - 1); });
   }
-  moveFocus(dir) {   // j and k over the cards (or rows) while nothing is open
-    var root = this.root(), btns = root ? Array.prototype.slice.call(root.querySelectorAll('.list .it-open')) : [];
-    if (!btns.length) return;
-    var cur = document.activeElement && document.activeElement.closest ? document.activeElement.closest('.it') : null;
-    var i = cur ? btns.indexOf(cur.querySelector('.it-open')) : -1;
-    var next = btns[Math.max(0, Math.min(btns.length - 1, i < 0 ? 0 : i + dir))];
-    next.focus({ preventScroll: true });
-    this.nearest(next.closest('.it').getAttribute('data-key'));
-  }
-
-  /* ----- keys: only those pressed inside this app (or on the page itself, with pageKeys),
-     and none from inside the settings popover, which handles its own ----- */
   handleKey(e) {
     var st = this.state, root = this.root(), t = e.target;
-    if (!root || !st.data) return;
+    if (e.key !== 'Tab' || !root || !st.data) return;
     if (!(root.contains(t) || (this.props.pageKeys && (t === document.body || t === document.documentElement)))) return;
     if (t.closest && t.closest('.st-pop')) return;
-    var R = this.rules(), open = !!this.openItem(), covered = open && R.covers;
-    if (e.key === 'Tab' && open && R.modal) { this.trapTab(e); return; }
-    var tag = t && t.tagName ? t.tagName.toLowerCase() : '';
-    if (tag === 'input' || tag === 'textarea' || tag === 'select' || (t && t.isContentEditable)) return;
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
-    var mine = function () { e.preventDefault(); e.stopPropagation(); };
-    var k = e.key;
-    if (k === '/') { var q = root.querySelector('.search input'); if (q && !covered) { mine(); q.focus(); } return; }
-    if ((k === 'ArrowLeft' || k === 'ArrowRight') && open && R.nav !== 'none') {
-      if (t.closest && t.closest('pre, .tbl')) return;   // a code block or table scrolls sideways with the arrows
-      mine(); this.step(k === 'ArrowRight' ? 1 : -1); return;
-    }
-    if (k === 'j' || k === 'k') {
-      mine();
-      var dir = k === 'j' ? 1 : -1;
-      if (open || !R.covers) this.step(dir);   // something open, or List's reader beside the list: the next item
-      else this.moveFocus(dir);                // the grid with nothing open: the next card
-      return;
-    }
-    if (k === 'm' || k === 'M') {
-      var row = !covered && document.activeElement && document.activeElement.closest ? document.activeElement.closest('.it[data-key]') : null;
-      var key = row ? row.getAttribute('data-key') : st.open;
-      if (key) { mine(); this.toggleRead(key); }
-      return;
-    }
-    if (k === 'Escape' && covered) { mine(); this.go('', 'close'); }
+    if (this.openItem() && this.rules().modal) this.trapTab(e);
   }
   trapTab(e) {   // the sheet holds focus: its own controls and the side buttons, nothing else
     var root = this.root(), slot = root && root.querySelector('.reader-slot');
@@ -852,7 +794,6 @@ class Component extends DCLogic {
       showList: !!data && !empty, facets: data ? this.facetCounts(L) : null, f: st.f, searching: tokens.length > 0,
       setFilter: this.setFilter, clearFilters: this.clearFilters, filterStyle: R.filterStyle, filtersCollapse: R.filtersCollapse,
       q: st.q, onSearch: this.onSearch,
-      listHint: data && D.list === 'rows' && !bp.is.narrow && !(isOpen && st.hintInBar) ? HINTS.list : '',
       resultsLabel: tokens.length || any ? shown.length + ' of ' + L.all.length + (st.q.trim() ? ' for “' + st.q.trim() + '”' : '') : L.all.length + ' items · ' + unread + ' unread',
       rows: shown.map(function (x) {
         var o = isOpen && it.key === x.key;
@@ -868,7 +809,6 @@ class Component extends DCLogic {
         role: R.modal ? 'dialog' : 'region', modal: LIB.pressed(R.modal), back: R.back, nav: R.nav,
         pos: (at + 1) + ' of ' + shown.length, prev: this.prev, next: this.next, noPrev: at <= 0, noNext: at < 0 || at >= shown.length - 1,
         close: this.close, phone: !!bp.is.phone, titleId: this.uid + '-title',
-        hint: hintFor(R), hintMode: R.hintMode, hintBelowOK: !bp.is.narrow, onHintPlaced: this.hintPlaced,
         // a reader over the list carries the settings gear, since the header's is behind it
         settings: R.covers ? { value: set, narrow: !!bp.is.narrow, resolved: theme, onChange: this.setSetting, onReset: this.resetLook } : null
       }

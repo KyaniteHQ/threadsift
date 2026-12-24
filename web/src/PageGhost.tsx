@@ -1,6 +1,6 @@
 export function PageGhost() {
   return (
-    <div className="pg-ghost it-ghost" aria-hidden="true">
+    <div className="pg-ghost bones" aria-hidden="true">
       <i />
       <i />
       <i />

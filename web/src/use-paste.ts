@@ -1,15 +1,17 @@
-import { useCallback, useContext, useEffect, useEffectEvent, useRef, useState } from "react";
-import type { ChangeEvent, Dispatch, SetStateAction, SubmitEvent } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef } from "react";
+import type { Dispatch, SetStateAction } from "react";
 
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import type { ItemChange, SaveTarget } from "./api.ts";
-import { faceOf } from "./paste-card.ts";
-import type { Shown } from "./paste-card.ts";
-import { ShareContext } from "./share-handoff.ts";
+import { useLibraryStore } from "./library-store.ts";
+import { useRoute } from "./navigate-context.ts";
+import type { Face } from "./paste-card.ts";
+import { shownFace } from "./shown-face.ts";
+import type { Origin, Shown } from "./shown.ts";
 import type { NoticeKey } from "./text.ts";
 import { useCardRetry, useOpenShown } from "./use-card-actions.ts";
-import type { CardOrigin } from "./use-card-actions.ts";
 import { useFocusOnMount, useGuard } from "./use-form.ts";
+import { useHidden } from "./use-hidden.ts";
 import { useShownCard } from "./use-shown-card.ts";
 
 export type SaveOutcome =
@@ -25,9 +27,8 @@ export interface PasteQueue {
   readonly taken: (seq: number) => void;
 }
 
-type Origin = Readonly<{ kind: "field" | "queue" }> | CardOrigin;
+type ToCard = ((id: number) => void) | null;
 
-const FAILED: SaveOutcome = { kind: "notice", notice: "failed" };
 const EMPTY: SaveOutcome = { kind: "notice", notice: "empty" };
 
 export function retryTargetOf({ retry, originalUrl, id }: Readonly<Item>): SaveTarget | null {
@@ -46,15 +47,27 @@ export function retryTargetOf({ retry, originalUrl, id }: Readonly<Item>): SaveT
   }
 }
 
-export async function attempt(save: Save, target: SaveTarget): Promise<SaveOutcome> {
+export async function attempt(
+  save: Save,
+  target: SaveTarget,
+  keep: (id: number) => void,
+): Promise<SaveOutcome> {
   try {
-    return await save(target);
-  } catch {
-    return FAILED;
+    const outcome = await save(target);
+
+    if (outcome.kind === "item" && target.kind === "paste") keep(outcome.itemId);
+
+    return outcome;
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "TimeoutError") {
+      return { kind: "notice", notice: "unanswered" };
+    }
+
+    return { kind: "notice", notice: error instanceof TypeError ? "unreachable" : "failed" };
   }
 }
 
-function shownOf(
+export function shownOf(
   outcome: Readonly<SaveOutcome>,
   origin: Origin,
   target: SaveTarget,
@@ -65,18 +78,28 @@ function shownOf(
     ? {
         kind: "item",
         itemId: outcome.itemId,
-        change:
-          outcome.change === "known" && origin.kind !== "field" ? "refreshed" : outcome.change,
+        change: outcome.change === "known" && origin !== "field" ? "refreshed" : outcome.change,
         url,
         seq,
       }
     : {
         kind: "notice",
         key: outcome.notice,
-        retry: origin.kind === "field" ? null : target,
+        origin,
+        target,
         url,
         seq,
       };
+}
+
+function wayTo(
+  change: ItemChange,
+  origin: Origin,
+  { open, toCard }: Readonly<Pick<PasteOptions, "open" | "toCard">>,
+): ToCard {
+  if (change === "added") return toCard;
+
+  return origin === "field" || toCard !== null ? open : null;
 }
 
 type SaveInputs = Readonly<{
@@ -86,16 +109,19 @@ type SaveInputs = Readonly<{
   focusField: () => void;
   release: () => void;
   open: (id: number) => void;
+  toCard: ToCard;
 }>;
 
-function useSaveValue({ save, setValue, setShown, focusField, release, open }: SaveInputs) {
+function useSaveValue({ save, setValue, setShown, focusField, release, open, toCard }: SaveInputs) {
   const sequence = useRef(0);
+  const { deletions } = useLibraryStore();
+  const { now, visit } = useRoute();
 
   return useCallback(
     async (target: SaveTarget, origin: Origin) => {
       const { url } = target;
-      if (origin.kind !== "sheet-card") setShown(null);
-      const outcome = url === "" ? EMPTY : await attempt(save, target);
+      setShown(null);
+      const outcome = url === "" ? EMPTY : await attempt(save, target, deletions.keep);
 
       if (outcome.kind === "item") {
         setValue((current) => (current.trim() === url ? "" : current));
@@ -103,31 +129,28 @@ function useSaveValue({ save, setValue, setShown, focusField, release, open }: S
       }
 
       sequence.current += 1;
-      setShown(
-        shownOf(
-          outcome,
-          origin,
-          target,
-          origin.kind === "sheet-card" ? origin.seq : sequence.current,
-        ),
-      );
+      setShown(shownOf(outcome, origin, target, sequence.current));
 
-      if (origin.kind === "field" && outcome.kind === "item" && outcome.change !== "added") {
-        open(outcome.itemId);
-      } else if (origin.kind === "field" || origin.kind === "card") {
+      if (now().visit !== visit) return;
+
+      const way = outcome.kind === "item" ? wayTo(outcome.change, origin, { open, toCard }) : null;
+
+      if (outcome.kind === "item" && way !== null && !deletions.hidden().has(outcome.itemId)) {
+        way(outcome.itemId);
+      } else if (origin !== "queue") {
         focusField();
       }
     },
-    [focusField, open, release, save, setShown, setValue],
+    [deletions, focusField, now, open, release, save, setShown, setValue, toCard, visit],
   );
 }
 
 function useCloseWhenGone(
   shown: Readonly<Shown> | null,
-  items: ReadonlyArray<Item>,
+  face: Readonly<Face> | null,
   close: () => void,
 ): void {
-  const gone = shown?.kind === "item" && !items.some((each) => each.id === shown.itemId);
+  const gone = shown !== null && face === null;
 
   useEffect(() => {
     if (gone) close();
@@ -136,17 +159,15 @@ function useCloseWhenGone(
 
 function useCloseCard({
   shown,
-  items,
+  face,
   setShown,
   focusField,
-  host,
   release,
 }: Readonly<{
   shown: Readonly<Shown> | null;
-  items: ReadonlyArray<Item>;
+  face: Readonly<Face> | null;
   setShown: (shown: Shown | null) => void;
   focusField: () => void;
-  host: HTMLElement;
   release: () => void;
 }>) {
   const close = useCallback(() => {
@@ -156,12 +177,10 @@ function useCloseCard({
 
   const dismiss = useCallback(() => {
     close();
-    const sheet = host.closest("dialog:modal");
-    if (sheet === null) focusField();
-    else sheet.querySelector<HTMLElement>(".rd-back")?.focus({ preventScroll: true });
-  }, [close, focusField, host]);
+    focusField();
+  }, [close, focusField]);
 
-  useCloseWhenGone(shown, items, close);
+  useCloseWhenGone(shown, face, close);
 
   return { close, dismiss };
 }
@@ -172,43 +191,42 @@ export type PasteOptions = Readonly<{
   items: ReadonlyArray<Item>;
   queue: PasteQueue;
   open: (id: number) => void;
+  toCard: ToCard;
 }>;
 
 function usePasteSaving({
   value,
   shown,
   queue: { next, taken },
-  host,
   ...inputs
 }: Readonly<
   SaveInputs & {
     value: string;
     shown: Readonly<Shown> | null;
     queue: PasteQueue;
-    host: HTMLElement;
   }
 >) {
   const saveValue = useSaveValue(inputs);
   const { busy: saving, guard } = useGuard();
 
   const submit = useCallback(
-    (event: SubmitEvent<HTMLFormElement>) => {
+    (event: Readonly<Pick<Event, "preventDefault">>) => {
       event.preventDefault();
       const url = value.trim();
 
       if (url !== "") {
-        guard(() => saveValue({ kind: "paste", url }, { kind: "field" }));
+        guard(() => saveValue({ kind: "paste", url }, "field"));
       } else if (!saving) {
-        void saveValue({ kind: "paste", url }, { kind: "field" });
+        void saveValue({ kind: "paste", url }, "field");
       }
     },
     [guard, saveValue, saving, value],
   );
 
-  const retry = useCardRetry(shown, host, guard, saveValue);
+  const retry = useCardRetry(shown, guard, saveValue);
 
   const run = useEffectEvent((target: SaveTarget) => {
-    guard(() => saveValue(target, { kind: "queue" }));
+    guard(() => saveValue(target, "queue"));
   });
 
   useEffect(() => {
@@ -221,14 +239,10 @@ function usePasteSaving({
   return { saving, submit, retry };
 }
 
-export function usePaste(
-  { save, focusOnMount, items, queue, open }: PasteOptions,
-  host: HTMLElement,
-) {
-  const handoff = useContext(ShareContext);
-  const { release } = handoff;
-  const { shown, show: setShown, prefill } = useShownCard(handoff, items);
-  const [value, setValue] = useState(prefill);
+export function usePaste({ save, focusOnMount, items, queue, open, toCard }: PasteOptions) {
+  const { shown, setShown, value, setValue, release } = useShownCard(items);
+  const hidden = useHidden();
+  const face = shownFace(shown, { items, hidden });
   const field = useRef<HTMLInputElement>(null);
 
   const focusField = useCallback(() => {
@@ -237,21 +251,28 @@ export function usePaste(
 
   useFocusOnMount(field, focusOnMount);
 
-  const card = { shown, setShown, host, focusField, release };
-  const { saving, submit, retry } = usePasteSaving({ ...card, value, queue, save, setValue, open });
-  const { close, dismiss } = useCloseCard({ ...card, items });
+  const card = { shown, setShown, focusField, release };
+  const { saving, submit, retry } = usePasteSaving({
+    ...card,
+    value,
+    queue,
+    save,
+    setValue,
+    open,
+    toCard,
+  });
+  const { close, dismiss } = useCloseCard({ ...card, face });
 
   const change = useCallback(
-    (event: ChangeEvent<HTMLInputElement>) => {
+    (event: Readonly<{ target: Readonly<{ value: string }> }>) => {
       setValue(event.target.value);
       setShown(null);
       release();
     },
-    [release, setShown],
+    [release, setShown, setValue],
   );
 
-  const face = shown === null ? null : faceOf(shown, items);
-  const openShown = useOpenShown(shown, close, open, host);
+  const openShown = useOpenShown(shown, close, open);
 
   return { field, value, shown, face, saving, change, close, dismiss, submit, retry, openShown };
 }

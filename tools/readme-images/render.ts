@@ -4,35 +4,42 @@ import { capture } from "./capture.ts";
 import { frame } from "./frame.ts";
 import type { Instance } from "./instance.ts";
 import type { Rig } from "./rig.ts";
-import type { Ids } from "./seed.ts";
+import type { Ids } from "./seed-types.ts";
 import { sequence } from "./sequence.ts";
-import { SHOTS, STYLE_SHOTS } from "./views.ts";
+import { shrink } from "./shrink.ts";
+import { PAGE_SHOTS, PHONE_SHOTS, STYLE_SHOTS } from "./views.ts";
+import type { Shot } from "./views.ts";
+
+const STYLES_FRAME = { columns: 2, width: 640 } as const;
+
+export interface Folders {
+  readonly assets: string;
+  readonly stylePictures: string;
+}
 
 export async function renderAll(
   rig: Readonly<Rig>,
   instance: Readonly<Instance>,
   ids: Ids,
-  out: string,
+  { assets, stylePictures }: Folders,
 ): Promise<void> {
-  await sequence(
-    SHOTS.flatMap((shot) => shot.themes.map((theme) => ({ shot, theme }))),
-    async ({ shot, theme }) => {
-      const raw = join(rig.scratch, `${shot.name}-${theme}.png`);
+  const raw = ({ name }: Shot) => join(rig.scratch, `${name}.png`);
 
-      await capture(rig, instance, ids, shot, theme, raw);
-      await frame(rig, [raw], theme, join(out, `${shot.name}-${theme}.webp`));
-    },
+  await sequence([...PAGE_SHOTS, ...STYLE_SHOTS, ...PHONE_SHOTS], (shot) =>
+    capture(rig, instance, ids, shot, raw(shot)),
   );
-
-  const styled = STYLE_SHOTS.flatMap((shot) =>
-    shot.themes.map((theme) => ({ shot, theme, raw: join(rig.scratch, `${shot.name}.png`) })),
+  await sequence(PAGE_SHOTS, (shot) =>
+    frame(rig, { raws: [raw(shot)], theme: shot.theme }, join(assets, `${shot.name}.webp`)),
   );
-
-  await sequence(styled, ({ shot, theme, raw }) => capture(rig, instance, ids, shot, theme, raw));
   await frame(
     rig,
-    styled.map(({ raw }) => raw),
-    "light",
-    join(out, "styles.webp"),
+    { raws: STYLE_SHOTS.map((shot) => raw(shot)), theme: "light", ...STYLES_FRAME },
+    join(assets, "styles.webp"),
   );
+  await frame(
+    rig,
+    { raws: PHONE_SHOTS.map((shot) => raw(shot)), theme: "light", columns: PHONE_SHOTS.length },
+    join(assets, "phone.webp"),
+  );
+  for (const shot of STYLE_SHOTS) shrink(raw(shot), join(stylePictures, `${shot.name}.webp`));
 }

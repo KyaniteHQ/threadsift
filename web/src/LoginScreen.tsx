@@ -1,8 +1,8 @@
 import { LOGIN, OWNER_KEY } from "./access-text.ts";
+import { RESET_PATH } from "./address.ts";
 import { AuthShell } from "./AuthShell.tsx";
 import { InternalLink } from "./InternalLink.tsx";
 import { OwnerKeyField, UsernameHint } from "./OwnerKeyField.tsx";
-import { RESET_PATH } from "./routing.ts";
 import { SwapButton } from "./SwapButton.tsx";
 import { useFocusOnMount } from "./use-form.ts";
 import { useLogin } from "./use-login.ts";
@@ -23,12 +23,19 @@ export function LoginScreen({
   return (
     <AuthShell>
       <div className="stack">
-        <h1 className="auth-title">{LOGIN.heading}</h1>
+        <h1 className="door-title door-lead">{LOGIN.heading}</h1>
         {notice === undefined ? null : <output>{notice}</output>}
         {needsKey ? (
-          <p aria-live="polite" aria-atomic="true">
-            {LOGIN.needsKey}
-          </p>
+          <>
+            <p aria-live="polite" aria-atomic="true">
+              {LOGIN.needsKey}
+            </p>
+            <div className="acts">
+              <InternalLink className="btn btn-acc" to={RESET_PATH}>
+                {LOGIN.lost}
+              </InternalLink>
+            </div>
+          </>
         ) : (
           <form className="stack" method="post" onSubmit={onSubmit}>
             <UsernameHint />
@@ -38,15 +45,14 @@ export function LoginScreen({
               shown={visibility.shown}
               toggle={visibility.toggle}
             />
-            <SwapButton label={LOGIN.signIn} busyLabel={LOGIN.signingIn} busy={busy} />
+            <div className="acts">
+              <SwapButton label={LOGIN.signIn} busyLabel={LOGIN.signingIn} busy={busy} />
+              <InternalLink className="btn btn-quiet" to={RESET_PATH}>
+                {LOGIN.lost}
+              </InternalLink>
+            </div>
           </form>
         )}
-        <InternalLink
-          className={needsKey ? "btn btn-acc" : "btn btn-plain btn-flush"}
-          to={RESET_PATH}
-        >
-          {LOGIN.lost}
-        </InternalLink>
       </div>
     </AuthShell>
   );

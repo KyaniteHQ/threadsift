@@ -1,6 +1,6 @@
-import { useCallback, useMemo } from "react";
+import { useMemo } from "react";
 
-import { useEarlyDetail } from "./item-detail-early.ts";
+import { Announcement } from "./Announcement.tsx";
 import {
   BotSetupPage,
   HighlightsPage,
@@ -9,26 +9,18 @@ import {
   LogPage,
   ProposalsPage,
   SettingsPage,
-  TodayPage,
   TopicPage,
 } from "./lazy-pages.tsx";
-import { useLibrary } from "./library.ts";
-import { LibraryContent, LoadingLibrary } from "./Library.tsx";
+import { Library } from "./Library.tsx";
+import { LibraryProviders } from "./LibraryProviders.tsx";
 import { ModuleBoundary } from "./ModuleBoundary.tsx";
 import { PAGE } from "./pages.ts";
 import type { LibraryState } from "./pages.ts";
-import { LIBRARY_PATH } from "./routing.ts";
 import type { Route } from "./routing.ts";
 import { screenTitle } from "./screens.ts";
-import { ShellContext } from "./shell-context.ts";
-import type { LibraryContentProps } from "./use-library-view.ts";
+import type { StartSignOut } from "./shell-context.ts";
+import { useAnnouncement } from "./use-announcement.ts";
 import type { Look } from "./use-root.ts";
-
-function Library(props: Omit<LibraryContentProps, "library">) {
-  const library = useLibrary(props.look.settings.sort);
-  useEarlyDetail(props.route.openId);
-  return props.look.ready ? <LibraryContent {...props} library={library} /> : <LoadingLibrary />;
-}
 
 function PageContent({
   screen,
@@ -51,8 +43,6 @@ function PageContent({
       return <LogPage />;
     case "proposals":
       return <ProposalsPage />;
-    case "today":
-      return <TodayPage />;
     case "topic":
       return <TopicPage key={screen.key} topicKey={screen.key} route={route} />;
     case "library":
@@ -63,35 +53,29 @@ function PageContent({
 }
 
 export function LibraryScreen({
-  loggedOut,
+  startSignOut,
   ...content
-}: Readonly<Parameters<typeof PageContent>[0] & { loggedOut: (notice?: string) => void }>) {
+}: Readonly<Parameters<typeof PageContent>[0] & { startSignOut: StartSignOut }>) {
   const { screen, look, route } = content;
-  const { navigate, path } = route;
-
-  const signedOut = useCallback(
-    (notice?: string) => {
-      navigate(LIBRARY_PATH);
-      loggedOut(notice);
-    },
-    [navigate, loggedOut],
-  );
+  const { path } = route;
 
   const { name } = screen;
   const { place } = PAGE[name];
+  const { announcement, announce } = useAnnouncement();
   const shell = useMemo(
-    () => ({ look, screen: name, place, path, signedOut }),
-    [look, name, place, path, signedOut],
+    () => ({ look, screen: name, place, path, startSignOut, announce }),
+    [look, name, place, path, startSignOut, announce],
   );
 
   return (
-    <ShellContext value={shell}>
+    <LibraryProviders shell={shell}>
       <div className="frame">
         <ModuleBoundary>
           {name === "library" || name === "topic" ? null : <title>{screenTitle(name)}</title>}
           <PageContent {...content} />
         </ModuleBoundary>
+        <Announcement {...announcement} />
       </div>
-    </ShellContext>
+    </LibraryProviders>
   );
 }

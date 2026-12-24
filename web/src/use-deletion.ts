@@ -1,54 +1,43 @@
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
+import type { RefObject } from "react";
 
 import type { Item } from "../../src/core/contract/item-wire.ts";
-import { useLoadedDatabase } from "./database-context.ts";
-import type { Attention } from "./ItemRow.tsx";
-import type { Writes } from "./library.ts";
-import { forgetDrafts } from "./note-draft.ts";
-import { DELETED } from "./reader-text.ts";
+import { useLibraryStore } from "./library-store.ts";
+import type { ListState } from "./list-state.ts";
+import { pressedOf } from "./pressed-item.ts";
+import { survivorOf } from "./reading-order.ts";
+import type { Reading } from "./reading-order.ts";
 import type { Route } from "./routing.ts";
+import { useHidden } from "./use-hidden.ts";
 import { useLatest } from "./use-latest.ts";
-
-const PASTE_FIELD = ".paste-row input";
+import type { Heir } from "./use-return-focus.ts";
 
 export function useDeletion({
-  route,
-  attend,
-  announce,
-  appOf,
-  remove,
+  list,
+  reading,
+  route: { openId, visit, gone },
+  heirRef,
 }: Readonly<{
+  list: ListState;
+  reading: Reading;
   route: Route;
-  attend: (attention: Attention) => void;
-  announce: (text: string) => void;
-  appOf: () => Element | null;
-  remove: Writes["remove"];
-}>): (item: Item) => Promise<void> {
-  const { leave } = route;
-  const opened = useLatest(route.openId);
-  const database = useLoadedDatabase();
+  heirRef: RefObject<Heir | null>;
+}>): (item: Item) => void {
+  const { deletions } = useLibraryStore();
+  const latest = useLatest({ list, reading });
+  const hidden = useHidden();
+  const leaves = openId !== null && hidden.has(openId);
+
+  useEffect(() => {
+    if (leaves) gone(visit);
+  }, [gone, leaves, visit]);
 
   return useCallback(
-    async (item: Item): Promise<void> => {
-      announce("");
+    (item: Item): void => {
+      const id = survivorOf(latest.current.reading, latest.current.list, item.id);
 
-      let left = false;
-
-      const survivor = await remove(item.id, (next) => {
-        forgetDrafts(database, item.id);
-
-        if (opened.current !== item.id) return;
-
-        left = true;
-        leave();
-        attend(next === null ? null : { id: next, focus: true });
-        announce(DELETED);
-      });
-
-      if (survivor === null && left) {
-        appOf()?.querySelector<HTMLElement>(PASTE_FIELD)?.focus();
-      }
+      if (deletions.press(pressedOf(item))) heirRef.current = { id };
     },
-    [announce, appOf, attend, database, leave, opened, remove],
+    [deletions, heirRef, latest],
   );
 }

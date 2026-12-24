@@ -52,22 +52,22 @@ function offsets(page: Page) {
       return node ? node.getBoundingClientRect().top - top : null;
     };
     return {
-      actions: relative(".ai-actions"),
+      actions: relative('button[type="submit"]'),
       model: relative('input[name="model"]'),
-      effort: relative(".model-slot:nth-child(2)"),
+      effort: relative('[data-slot="effort"]'),
     };
   });
 }
 
 function metricsOf(page: Page) {
-  return page.locator("#ai .model-field").evaluate((field) => ({
+  return page.locator('#ai div:has(> [data-slot="model"])').evaluate((field) => ({
     filter: field.querySelector('input[type="search"]') !== null,
     choices: field.querySelectorAll('input[name="modelChoice"]').length,
     effortChoices: field.querySelectorAll('input[name="effort"][type="radio"]').length,
-    unused: [...field.querySelectorAll(".model-slot")].map(
+    unused: [...field.querySelectorAll("[data-slot]")].map(
       (slot) =>
         slot.getBoundingClientRect().height -
-        (slot.querySelector(".model-controls")?.getBoundingClientRect().height ?? 0),
+        (slot.lastElementChild?.getBoundingClientRect().height ?? 0),
     ),
     overflow: getComputedStyle(field).overflowY,
   }));
@@ -110,13 +110,13 @@ async function sample(
   });
   try {
     await Promise.all([page.waitForRequest(path), page.reload()]);
-    await page.locator('#ai .model-field input[name="model"]').waitFor();
+    await page.locator('#ai [data-slot="model"] input[name="model"]').waitFor();
     const before = await offsets(page);
     release.resolve();
     const target =
       list.kind === "listed"
         ? page.locator('#ai input[name="modelChoice"]').first()
-        : page.locator("#ai .model-field").getByRole("button", { name: "Try again" });
+        : page.locator('#ai [data-slot="model"]').getByRole("button", { name: "Try again" });
     await target.waitFor({ state: "attached" });
     await settle();
     const after = await offsets(page);

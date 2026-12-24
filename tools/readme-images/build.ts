@@ -8,18 +8,27 @@ import { buildApp, inScratch } from "./scratch.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 
-const ASSETS = join(ROOT, "docs", "assets");
+const TARGETS = {
+  assets: join(ROOT, "docs", "assets"),
+  stylePictures: join(ROOT, "web", "src", "style-pictures"),
+} as const;
 
 requireMagick();
 requireDaysInYear();
 buildApp(ROOT);
 
 await inScratch("threadsift-readme-images-", async (scratch, held) => {
-  const out = join(scratch, "out");
+  const out = {
+    assets: join(scratch, "assets"),
+    stylePictures: join(scratch, "style-pictures"),
+  } as const;
 
-  mkdirSync(out);
+  for (const folder of Object.values(out)) mkdirSync(folder);
   await produce(ROOT, scratch, out, held);
   requireDaysInYear();
-  mkdirSync(ASSETS, { recursive: true });
-  for (const name of readdirSync(out)) copyFileSync(join(out, name), join(ASSETS, name));
+  for (const kind of ["assets", "stylePictures"] as const) {
+    for (const name of readdirSync(out[kind])) {
+      copyFileSync(join(out[kind], name), join(TARGETS[kind], name));
+    }
+  }
 });

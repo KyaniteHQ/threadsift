@@ -35,6 +35,8 @@ Threadsift departs from three requirements of NIST SP 800-63B-4:
 
 Sessions expire 30 days after sign-in, following NIST's AAL1 recommendation for the overall reauthentication timeout. The Instance fixes the expiry at sign-in and never renews it. Chromium keeps the `Secure` `__Host-` cookie over `http://127.0.0.1`, so the local suite runs the real cookie. [NIST AAL1 reauthentication](https://pages.nist.gov/800-63-4/sp800-63b.html#aal1reauth).
 
+The signed-in answer of `GET /api/session` carries `signIn`, a digest of the session id under a prefix of its own (`signInOf`). A page can hold it and send it back to say under which sign-in the owner pressed a button. It is neither the cookie nor the digest that the database stores, so it signs nobody in.
+
 A wrong key or code answers 403. RFC 9110 §15.5.2 requires a `WWW-Authenticate` challenge in every 401, and a secret sent in JSON has no scheme to challenge with. For a wrong current key, 403 also keeps the browser signed in. [RFC 9110 §15.5.2](https://www.rfc-editor.org/rfc/rfc9110.html#name-401-unauthorized).
 
 ## Change and reset the owner key
@@ -69,7 +71,7 @@ A route added later stays closed to everyone until its `access(...)` gate names 
 
 - A mounted app sets no `onError`, because Hono wraps its handlers and the check would then find no gate.
 - An agent token gets 403 on every `owner` route, because Highlights, the Note, Settings, Export, Restore and the Proposal decisions are the owner's.
-- `POST /api/settings/ai/models`, Verify and the Test calls of the Settings sections answer every outcome of the vendor inside HTTP 200, so a 401 from a Provider, the bot or Reddit never signs the owner out. A Restore hold still answers 503.
+- `POST /api/settings/ai/models`, Verify and the Test calls of Settings answer every outcome of the vendor inside HTTP 200, so a 401 from a Provider, the bot or Reddit never signs the owner out. A Restore hold still answers 503.
 
 ### Gate order
 

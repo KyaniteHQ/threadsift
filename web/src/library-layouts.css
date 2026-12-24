@@ -1,0 +1,285 @@
+.app:is([data-style="field"], [data-style="gallery"][data-bp~="single"]) .shelf,
+.app[data-style="gallery"]:not([data-bp~="single"])
+  :is(.shelf-lead, .peek, .zero h2, .zero > p:first-of-type) {
+  --text: var(--on-band);
+  --muted: var(--band-muted);
+  --ctl-line: var(--band-ctl-line);
+  --line-2: var(--band-ctl-line);
+  --on-acc: var(--on-band-acc);
+  --skeleton: var(--band-skeleton);
+  background: var(--band);
+  color: var(--on-band);
+}
+
+.app[data-bp] .shelf-lead:not(:has(> .it-pic)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.app .lib-body > .noresults {
+  padding-inline: 0;
+}
+
+.app:not([data-bp~="single"]) {
+  .tools {
+    padding: 20px var(--edge) 0;
+  }
+  .lib-body {
+    padding: 0 var(--edge) 72px;
+  }
+  .items {
+    margin-block-start: var(--s2);
+  }
+  .chips,
+  .rail {
+    margin-block-start: 6px;
+  }
+  .shelf-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .shelf-progress {
+    margin-block-start: auto;
+  }
+
+  &:is([data-style="marker"], [data-style="ink"], [data-style="reading-room"]) .rail .fl-h,
+  &:is([data-style="marker"], [data-style="ink"], [data-style="reading-room"]) .rail .sel > .label,
+  .hp-tools .rail .fl-h,
+  .hp-tools .rail .sel > .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  &:is([data-style="desk"], [data-style="field"]) .lib .rail {
+    position: sticky;
+    inset-block-start: 0;
+    align-self: start;
+    max-height: calc(var(--vh) - var(--mast-h));
+    margin-block-start: 0;
+    margin-inline: calc(var(--s1) * -1);
+    padding: 10px var(--s1);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+
+    .fl {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      justify-items: start;
+      gap: 14px;
+    }
+    .fl-group {
+      display: grid;
+      justify-items: start;
+    }
+    .fl-h,
+    .sel > .label {
+      font-family: var(--f-display);
+      font-size: var(--t-h3);
+      font-weight: var(--dw-strong);
+      letter-spacing: var(--heading-tracking);
+      line-height: 1.5;
+    }
+    .fl-group[data-facet="source"] {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 20px;
+    }
+    .fl-group[data-facet="source"] > .fl-h,
+    .fl-group[data-facet="source"] > .fl-choice:first-of-type {
+      flex: 0 0 100%;
+      justify-content: start;
+    }
+    .sel {
+      display: grid;
+      gap: 0;
+    }
+    .sel-box select {
+      max-width: 100%;
+    }
+  }
+}
+
+.app:where([data-style="marker"], [data-style="field"]):not([data-bp~="single"]) {
+  .it-facts {
+    line-height: 1.45;
+  }
+  .it-facts > * {
+    display: block;
+  }
+  .it-groups:not([data-dated]) .it-when {
+    display: none;
+  }
+}
+
+.app:where([data-style="desk"], [data-style="field"], [data-style="reading-room"]) {
+  &[data-bp~="wide"] {
+    --older-pic: 84px;
+  }
+}
+.app:where([data-style="desk"], [data-style="field"])[data-bp~="wide"]:not([data-bp~="single"])
+  .lib-body {
+  display: block;
+}
+
+.app[data-bp~="single"] {
+  .shelf {
+    padding-inline: var(--edge);
+  }
+  .shelf-ghost {
+    min-height: calc(var(--vh) - var(--mast-h) - var(--tabs-h));
+  }
+  .shelf-ghost ~ .lib-body {
+    visibility: hidden;
+  }
+  .shelf-lead {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 104px;
+    gap: 0 16px;
+    padding-block: 18px 14px;
+  }
+  .shelf-text {
+    display: contents;
+  }
+  .shelf-lead > .it-pic {
+    grid-area: 1 / 2;
+    height: 92px;
+    border-radius: var(--r1);
+  }
+  .shelf-title {
+    grid-area: 1 / 1;
+    align-self: start;
+  }
+  .shelf-sum {
+    display: none;
+  }
+  .shelf-progress {
+    grid-column: 1 / -1;
+    margin-block-start: 14px;
+  }
+  .shelf-lead .btn {
+    grid-column: 1 / -1;
+    justify-self: start;
+    margin-block-start: 10px;
+  }
+  .shelf-new {
+    padding-block: 14px 4px;
+  }
+  .shelf-older {
+    padding-block: 12px;
+  }
+  .shelf-older-row:has(> .it-pic) {
+    grid-template:
+      "t p" auto
+      "b p" minmax(var(--target), 1fr)
+      / minmax(0, 1fr) 104px;
+  }
+
+  .tools {
+    flex-wrap: wrap;
+    gap: 4px 18px;
+    padding: 12px var(--edge) 0;
+  }
+  .tools > .search {
+    flex: 1 0 100%;
+  }
+  .fl-open {
+    margin-inline-start: auto;
+  }
+  .lib-body {
+    padding: 0 var(--edge) var(--s6);
+  }
+  .tcs {
+    padding-block-start: 0;
+  }
+  .tc-list {
+    display: flex;
+    overflow-x: auto;
+    gap: 12px;
+    padding: 8px var(--edge);
+    scrollbar-width: none;
+
+    > li {
+      flex: 0 0 150px;
+    }
+  }
+  .tc-list[data-all] {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    overflow: visible;
+  }
+  .tc {
+    min-height: 80px;
+  }
+  .tc-name {
+    font-size: 1.0625rem;
+  }
+  .tc-more {
+    padding-inline: var(--edge);
+  }
+
+  .it-day {
+    padding-block-start: 16px;
+  }
+  .it {
+    --cover-pad: 6px;
+    display: grid;
+    grid-template:
+      "m m" auto
+      "h p" auto
+      "s p" auto
+      "q p" auto
+      "n n" auto
+      / minmax(0, 1fr) 104px;
+    gap: 0 16px;
+    padding-block: 14px 16px;
+  }
+  .it > .it-pic {
+    height: 84px;
+    margin-block-start: var(--s2);
+  }
+  .it-dot {
+    inset-block-start: 7px;
+    inset-inline-start: -15px;
+  }
+  .it-meta {
+    line-height: 1.35;
+  }
+  .it-facts {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: center;
+    gap: 0 12px;
+    min-height: 30px;
+    padding-inline-start: 26px;
+  }
+  &[data-demo] .it-facts {
+    padding-inline-start: 0;
+  }
+  .it-meta > .it-progress {
+    margin-block: var(--s1);
+  }
+  .it-title {
+    margin-block-start: var(--s1);
+  }
+  .it-sum {
+    display: -webkit-box;
+    overflow: hidden;
+    margin-block-start: var(--s1);
+    font-size: calc(var(--t-body) * 0.9375);
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  .it-highlight {
+    margin-block-start: var(--s1);
+    font-size: calc(var(--t-body) * 0.9375);
+  }
+  .it-topic {
+    display: none;
+  }
+  &[data-images="off"] .it {
+    grid-template-columns: minmax(0, 1fr) 0;
+    column-gap: 0;
+  }
+}

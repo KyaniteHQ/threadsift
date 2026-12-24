@@ -1,59 +1,79 @@
+import { useMemo, useRef } from "react";
 import type { RefObject } from "react";
 
+import { FilterDialog } from "./FilterDialog.tsx";
+import { FilterRow } from "./FilterRow.tsx";
 import { isEmptyResult, isSearching } from "./filters.ts";
-import type { useFilters } from "./filters.ts";
-import { FilterPane } from "./Filters.tsx";
+import type { Filtering } from "./Filters.tsx";
 import { HIGHLIGHTS_PAGE } from "./highlights-page-text.ts";
+import { loadingFiltering } from "./loading-filtering.ts";
 import { SearchField } from "./SearchField.tsx";
+import { stylePartsOf } from "./style-parts.ts";
+import type { useFilters } from "./use-filters.ts";
 import type { PageState } from "./use-highlights-page.ts";
 import type { Look } from "./use-root.ts";
+
+type PageFilters = Readonly<ReturnType<typeof useFilters>>;
+
+type Shown = Exclude<PageState, { status: "failed" }>;
+
+function useFiltering(state: Shown, { filters, choose, clearChosen }: PageFilters): Filtering {
+  return useMemo(
+    () =>
+      state.status === "ready"
+        ? {
+            counts: state.counts,
+            filters,
+            searching: isSearching(state.query),
+            choose,
+            clearChosen,
+            hasRows: !isEmptyResult(state.entries.length, state.next),
+            loading: false,
+          }
+        : loadingFiltering({ filters, choose, clearChosen }),
+    [choose, clearChosen, filters, state],
+  );
+}
 
 export function HighlightsTools({
   state,
   look,
   field,
-  filtering,
-  leave,
+  filtering: page,
 }: Readonly<{
-  state: PageState;
+  state: Shown;
   look: Look;
   field: RefObject<HTMLInputElement | null>;
-  filtering: Readonly<ReturnType<typeof useFilters>>;
-  leave: () => void;
+  filtering: PageFilters;
 }>) {
-  if (state.status === "failed" || (state.status === "ready" && state.counts.total === 0)) {
-    return null;
-  }
+  const button = useRef<HTMLButtonElement>(null);
+  const filtering = useFiltering(state, page);
+  const { filterDialog } = stylePartsOf(look);
+
+  if (state.status === "ready" && state.counts.total === 0) return null;
 
   return (
-    <>
-      <SearchField
-        value={filtering.searchText}
-        label={HIGHLIGHTS_PAGE.searchLabel}
-        placeholder={HIGHLIGHTS_PAGE.searchPlaceholder}
-        field={field}
-        search={filtering.search}
-        hint={null}
-        leave={leave}
-      />
-      <div
-        className="filters-slot"
-        data-loading={state.status === "loading" ? true : undefined}
-        aria-hidden={state.status === "loading" ? true : undefined}
-      >
-        {state.status === "ready" ? (
-          <FilterPane
-            counts={state.counts}
-            filters={filtering.filters}
-            searching={isSearching(state.query)}
-            collapsible={look.narrow}
-            bar
-            choose={filtering.choose}
-            clearChosen={filtering.clearChosen}
-            hasRows={!isEmptyResult(state.entries.length, state.next)}
-          />
+    <div className="hp-tools">
+      <div className="tools">
+        <SearchField
+          value={page.searchText}
+          label={HIGHLIGHTS_PAGE.searchLabel}
+          placeholder={HIGHLIGHTS_PAGE.searchPlaceholder}
+          field={field}
+          search={page.search}
+        />
+        {filterDialog ? (
+          <FilterDialog
+            filtering={filtering}
+            topics
+            button={button}
+            done={HIGHLIGHTS_PAGE.showFiltered}
+          >
+            {null}
+          </FilterDialog>
         ) : null}
       </div>
-    </>
+      <FilterRow dialog={filterDialog} topics filtering={filtering} button={button} />
+    </div>
   );
 }

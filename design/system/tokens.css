@@ -1,77 +1,50 @@
-/* The app's script only sets attributes on the app's root, and in List the two
-   widths --rail-w and --list-w.
+/* The app's script only sets attributes on the app's root.
 
    The app's root carries every attribute, built from the settings table:
-   data-layout, data-sort, data-style, data-theme, data-font, data-size,
-   data-width, data-hyphenation, data-justify, data-density, data-accent and
-   data-images; and two the app works out: data-reader (pane, page or sheet:
-   from the layout, width and Sheet expansion) and data-bp (every width
-   band the app is under: "narrow medium" at 600px). While a List
-   pane's handle is dragged, the root also carries data-resizing (rail or
-   list). --rail-w and --list-w are the panes' default widths, a clamp that follows
-   the window and is registered as a length. In the List layout from
-   --bp-medium up the library's script sets both on the root, in pixels: the
-   width the owner chose for a pane, or its default, held between its minimum
-   and maximum (--rail-max, --list-max) and to the room the Reader keeps
-   (--reader-min). The item list's minimum is --list-min.
+   data-sort, data-style, data-theme, data-size, data-width and data-images;
+   and one the app works out: data-bp (every width band the app is under:
+   "narrow single medium wide" at 600px).
 
    Per-element variables, set by a component on one element, never on the
    root: --d (a comment's depth, inline style on .cm), --tag-h (a tag's hue,
-   from the data-tag of a tag or of a List row's Topic tile), --progress
-   (how far the reader has scrolled, 0 to 1, set on .rd-bar by script),
-   --kept (the ratio the kept strip's count reads, shown over total, 0 to 1,
-   inline style on .it-share and .rd-share), --fade-to (the colour a
-   sideways-scrolling box fades into, set on its wrapper), --pop-room (the
+   from the data-tag of a tag), --tag (the colour of that hue), --topic and --stroke
+   (the colour of a Topic and the pen stroke in it, from data-topic: 0 to 7, or
+   none), --progress (how far the reader has scrolled, 0 to 1, set on .rd-bar by script),
+   --fade-to (the colour a sideways-scrolling box fades into, set on its wrapper), --pop-room (the
    height a Highlight popover may take, set on .hl-pop by script), --pop-end
    (the masthead Look popover's end offset), --pop-shift (a panel popover's
    shift to the right), --pop-fit (the height below its anchor), --pop-least
    (the height it needs) and --pop-row (its scroll area's least height), set
-   on .st-pop by script, and, on a List pane's resize handle (.split),
-   --split-back and --split-ahead (how far its hit area reaches back over the pane
-   before the divider and ahead over the pane after it), --split-x (where the divider
-   sits inside it), --grip-ink and --edge-ink (the colours of its grip and its line), and, on
-   .reader, --rd-wide (the reading column, the column gap and the side column together),
-   --rd-fit (--rd-wide and the side padding: the width a Reader needs for its side
-   column, registered as a length so script reads it in pixels), --paste-left,
-   --paste-bottom and --paste-width (the paste box's place, set on .paste-surface by
-   script), and --field-bleed (how far a
-   field's input reaches over the field's border, set on .field input).
+   on .st-pop by script, and --field-bleed (how far a field's input reaches
+   over the field's border, set on .field input).
 
    --vh is the app's visible height: 100dvh unless a host that draws the app
    inside a frame or scaled sets it. */
 :root {
-  --t-label: max(var(--t-floor-ui), 0.75rem); --t-meta: max(var(--t-floor-ui), 0.8125rem); --t-code: max(var(--t-floor-ui), 0.875rem); --t-h2: max(1.25rem, calc(var(--t-floor) / var(--post-h-cap))); --post-h-cap: 0.95; --rd-title-min: 1.12; --t-read-base: 1.0625rem; --t-floor: 16px; --t-floor-ui: 12px;
-  --lh-display: 1.15; --lh-title: 1.25; --lh-label: 1.4; --lh-ui: 1.45; --lh-text: 1.5; --lh-read: 1.6; --lh-code: 1.5; --lh-tile: 1.5rem;
-  --ls-label: 0.06em;
-  --f-brand: 'Schibsted Grotesk Variable', 'Schibsted Grotesk', 'Schibsted Grotesk Fallback', system-ui, sans-serif; --brand-w: 750; --brand-ls: -0.045em; --brand-rule: 0.12em; --brand-width: calc(115.75em / 24);
-  --look-mark-w: 600; --look-mark-ls: -0.015em;
+  --t-floor: 16px; --t-floor-ui: 12px;
+  --lh-label: 1.4; --lh-code: 1.5; --lh-tile: 1.5rem;
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
   --target: 44px;
-  --ctl-h: 34px; --field-h: 40px; --seg-h: 30px; --count-w: 2ch; --import-help-w: 9em; --model-list-max: calc(var(--target) * 7); --settings-loading-height: calc(var(--target) * 7); --row-h: 32px; --link-pad: 0px;
-  --mark: 8px; --bullet: 6px; --kept-h: 3px; --sep: 2px; --tint: 9%; --ind: 22px; --ind-max: 25%; --media-max: 560px;
-  --ic-s: 15px; --ic: 18px; --ic-m: 20px; --ic-l: 24px; --ic-xl: 40px;
+  --ctl-h: 34px; --field-h: 40px; --model-list-max: calc(var(--target) * 7); --link-pad: 0px;
+  --mark: 8px; --ind: 32px; --media-max: 560px;
+  --ic-s: 15px; --ic: 18px; --ic-m: 20px;
   --avatar: 40px;
-  --strip-share: 0.65;
-  --pop-w: 25rem;
+  --pop-w: 28rem;
   --pop-end: 0px;
   --pop-shift: 0px;
   --pop-fit: 100dvh;
   --pop-least: 0px;
   --pop-row: 0px;
-  --sample-h: 12rem;
-  --hw-plain: 1px;
-  --menu-w: 17rem;
-  --confirm-w: 26rem;
-  --sel-w: 8rem;
-  --tag-c: 0.13;
-  --reader-pad: var(--s6); --code-pad-y: 10px; --code-pad-x: 12px;
-  --bar-h: 56px; --reader-bar-w: 960px; --side-w: 320px;
-  --mast-h: 48px;
-  --page-col: 880px; --page-settings: 1120px;
-  --settings-rail: 200px; --sec-head-w: 280px; --sec-name-w: 140px; --help-chars: 75;
-  --frame-pad: var(--s5);
+  --menu-w: 13.5rem; --help-w: 18rem;
+  --tag-c: 0.13; --x-logo: light-dark(oklch(0 0 0), oklch(1 0 0));
+  --rd-row-h: 60px; --rd-gutter: 40px; --rd-gutter-s: 20px; --rd-max: 1320px;
+  --code-pad-y: 10px; --code-pad-x: 12px;
+  --bar-h: 56px;
+  --tabs-h: 60px;
+  --page-settings: 1320px;
+  --settings-rail: 280px; --settings-gap: 56px; --settings-form: 30rem; --help-chars: 75;
+  --frame-pad: var(--s5); --edge: max(40px, calc((100% - 1320px) / 2));
   --comment-fold-lines: 6;
-  --note-lines: 3; --contents-rows: 4;
   --code-fold-lines: 14;
 
   --dur-move: 280ms; --dur-fade: 200ms; --ease-move: cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -80,91 +53,28 @@
   --z-link-overlay: 1;
   --z-above-link-overlay: 2;
   --z-sticky: 3;
-  --z-split: 4;
   --z-paste-card: 6;
   --z-mast: 10;
   --z-reader: 20;
-  --z-scrim: 20;
-  --z-sheet: 21;
-  --z-sheet-nav: 22;
   --float-edge: 1px;
   --z-popover: 40;
   --vh: 100dvh;
-}
-@font-face { font-family: 'Schibsted Grotesk Fallback'; src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('LiberationSans-Bold'), local('Arimo Bold'), local('Arimo-Bold'); font-weight: 600; size-adjust: 102.9%; ascent-override: 94.95%; descent-override: 25.07%; line-gap-override: 0%; }
-@font-face { font-family: 'Schibsted Grotesk Fallback'; src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('LiberationSans-Bold'), local('Arimo Bold'), local('Arimo-Bold'); font-weight: 750; size-adjust: 107.72%; ascent-override: 90.70%; descent-override: 23.95%; line-gap-override: 0%; }
-@font-face { font-family: 'Source Serif 4 Fallback'; src: local('Noto Serif'), local('NotoSerif-Regular'); size-adjust: 94.5%; ascent-override: 109.63%; descent-override: 35.45%; line-gap-override: 0%; }
-@font-face { font-family: 'Mono Fallback'; src: local('Menlo'), local('Menlo-Regular'), local('DejaVu Sans Mono'), local('DejaVuSansMono'); font-weight: 100 900; size-adjust: 99.66%; ascent-override: 90.31%; descent-override: 20.07%; line-gap-override: 0%; }
-
-:root, .app, [data-style] {
-  --nh: 180; --nc: 0.005;
-  --r1: 2px; --r2: 2px; --r3: 2px; --r4: 2px; --hw: var(--hw-plain);
-  --btn-bg: transparent; --acc-lift: none; --off-edge: dashed;
-  --lg-w: 400; --lg-link-w: 600;
-  --chip-edge: var(--ctl-line); --chip-hover: var(--surface-2); --chip-w: 500;
-  --seg-bg: var(--surface); --seg-lift: var(--surface-2); --seg-pull: calc(var(--hw-plain) - var(--hw));
-  --grid-align: stretch; --card-r: 0px; --card-shadow: 0 0 0 0 transparent;
+  --off-edge: dashed; --acc-lift: none;
 }
 
-:root, [data-font] {
-  --f-display: 'Schibsted Grotesk Variable', 'Schibsted Grotesk', system-ui, sans-serif; --f-ui: 'Schibsted Grotesk Variable', 'Schibsted Grotesk', system-ui, sans-serif;
-  --f-read: 'Schibsted Grotesk Variable', 'Schibsted Grotesk', system-ui, sans-serif; --f-mono: 'Commit Mono', 'Mono Fallback', 'Courier New', ui-monospace, monospace;
-  --dw: 600; --dw-soft: 560; --dw-strong: 700; --display-scale: 1; --display-tracking: -0.015em; --display-word-spacing: 0.05em; --read-scale: 1; --char-width: 0.47;
-}
-[data-font="broadsheet"] {
-  --f-read: 'Source Serif 4 Variable', 'Source Serif 4', 'Source Serif 4 Fallback', Georgia, serif;
-  --read-scale: 1.04; --char-width: 0.44;
-}
-[data-font="workbench"] {
-  --f-display: 'Commit Mono', 'Mono Fallback', 'Courier New', ui-monospace, monospace;
-  --f-ui: 'Commit Mono', 'Mono Fallback', 'Courier New', ui-monospace, monospace;
-  --dw: 700; --dw-soft: 500; --display-scale: 0.92; --display-word-spacing: 0em; --display-tracking: -0.02em;
-}
-[data-font="atkinson"] {
-  --f-display: 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif;
-  --f-ui: 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif;
-  --f-read: 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif;
-  --f-mono: 'Atkinson Hyperlegible Mono Variable', 'Atkinson Hyperlegible Mono', ui-monospace, monospace;
-  --dw: 650; --dw-strong: 750; --char-width: 0.49; --display-word-spacing: 0em; --display-tracking: -0.01em;
-}
+:root, [data-theme] { color-scheme: light; }
+[data-theme="dark"] { color-scheme: dark; }
+[data-theme="system"] { color-scheme: light dark; }
 
 :root, [data-size] { --tz: 1; }
 [data-size="small"] { --tz: 0.9; }
 [data-size="large"] { --tz: 1.15; }
 
-:root, [data-width] { --chars: 62; }
-[data-width="narrow"] { --chars: 56; }
-[data-width="wide"] { --chars: 68; }
+:root, [data-width] { --chars: 74; }
+[data-width="narrow"] { --chars: 62; }
+[data-width="wide"] { --chars: 86; }
 
-:root, [data-hyphenation] { --post-hyphens: manual; }
-[data-hyphenation="on"] { --post-hyphens: auto; }
-
-:root, [data-justify] { --post-align: start; }
-[data-justify="on"] { --post-align: justify; }
-
-:root, [data-density] {
-  --k: 0.75; --t-body-base: 0.84375rem; --t-title-base: 0.9375rem;
-  --grid-wide: 3; --grid-full: 4; --grid-gap: 0px;
-  --grid-rule: var(--hw); --card-hw: 0 var(--hw) var(--hw) 0;
-}
-[data-density="comfortable"] {
-  --k: 1; --t-body-base: 0.90625rem; --t-title-base: 1.03125rem;
-  --grid-wide: 2; --grid-full: 3; --grid-gap: var(--s2);
-  --grid-rule: 0px; --card-hw: var(--hw);
-}
-
-:root, [data-accent] { --accent-hue: 145; }
-[data-accent="cobalt"] { --accent-hue: 258; }
-[data-accent="rust"] { --accent-hue: 42; }
-[data-accent="iris"] { --accent-hue: 300; }
-[data-accent="teal"] { --accent-hue: 200; }
-
-:root, .app {
-  --cm-guide: repeating-linear-gradient(to right, var(--line-2) 0 1px, transparent 1px var(--ind)); --cm-guide-x: var(--s1);
-  --cm-pad: var(--s3) 0 var(--s3) var(--s3); --cm-stub-pad: var(--s2) 0 var(--s2) var(--s3);
-  --cm-split: var(--hw) solid var(--line); --cm-split-gap: var(--s2);
-}
-
+[data-tag] { --tag: light-dark(oklch(0.62 var(--tag-c) var(--tag-h)), oklch(0.72 var(--tag-c) var(--tag-h))); }
 [data-tag="0"] { --tag-h: 20; }
 [data-tag="1"] { --tag-h: 60; }
 [data-tag="2"] { --tag-h: 105; }
@@ -174,125 +84,30 @@
 [data-tag="6"] { --tag-h: 285; }
 [data-tag="7"] { --tag-h: 330; }
 
-:root, [data-images] { --card-media: block; }
-[data-images="off"] { --card-media: none; }
+[data-topic] { --topic: var(--topic-none); }
+[data-topic="0"] { --topic: var(--topic-0); }
+[data-topic="1"] { --topic: var(--topic-1); }
+[data-topic="2"] { --topic: var(--topic-2); }
+[data-topic="3"] { --topic: var(--topic-3); }
+[data-topic="4"] { --topic: var(--topic-4); }
+[data-topic="5"] { --topic: var(--topic-5); }
+[data-topic="6"] { --topic: var(--topic-6); }
+[data-topic="7"] { --topic: var(--topic-7); }
 
-:root, .app, [data-theme], [data-accent] { --acc: oklch(var(--accent-lightness) var(--accent-chroma) var(--accent-hue)); --press: color-mix(in oklab, var(--text) 4%, var(--surface-2)); --acc-hover: color-mix(in oklab, var(--acc) 90%, var(--text)); --press-soft: color-mix(in oklab, var(--text) 4%, var(--acc-soft)); }
-
-:root, .app, [data-layout], [data-theme], [data-font], [data-size], [data-width], [data-density], [data-accent] {
+:root, [data-style] {
+  --press: color-mix(in oklab, var(--text) 4%, var(--surface-2));
   --t-body: max(var(--t-floor-ui), calc(var(--t-body-base) * var(--tz)));
   --t-title: max(var(--t-floor-ui), calc(var(--t-title-base) * var(--display-scale) * var(--tz)));
   --t-read: max(var(--t-floor), calc(var(--t-read-base) * var(--read-scale) * var(--tz)));
-  --t-display: max(var(--t-floor-ui), calc(var(--display-base) * var(--display-scale) * var(--display-x)));
-  --t-brand: max(var(--t-floor-ui), calc(var(--display-base) * var(--display-x)));
+  --t-display: max(var(--t-floor-ui), calc(var(--display-base) * var(--display-scale)));
   --measure: calc(var(--chars) * var(--char-width) * 1em);
   --measure-read: calc(var(--chars) * var(--char-width) * var(--t-read));
   --measure-help: calc(var(--help-chars) * var(--char-width) * 1em);
 }
 
-@property --rail-w { syntax: '<length>'; inherits: true; initial-value: 0px; }
-@property --list-w { syntax: '<length>'; inherits: true; initial-value: 0px; }
-@property --rd-fit { syntax: '<length>'; inherits: true; initial-value: 0px; }
-
-:root, [data-layout] {
-  --display-base: 1.5rem;
-  --thumb: 40px; --rail-w: clamp(264px, 12.5vw, 320px); --list-min: 300px; --list-w: clamp(420px, 22vw, 560px);
-  --rail-max: 400px; --list-max: 640px; --reader-min: 480px;
-  --split-ahead: 8px; --split-line: 2px; --grip-dot: 4px; --grip-gap: 3px;
-  --search-w: 720px; --paste-min: 280px; --paste-w: 420px;
-  --grid-max: calc(1920px + var(--hw));
-  --frame-w: calc(var(--grid-max) + var(--frame-pad) * 2);
-}
-[data-layout="grid"] {
-  --display-base: 1.875rem;
-  --cover-inset: clamp(var(--s3), 5cqi, var(--s5));
-  --cover-size: clamp(var(--t-meta), 4.5cqi, var(--t-floor));
-  --cover-host-size: calc(var(--cover-size) * 1.15);
-  --cover-line: calc(var(--cover-size) * var(--lh-text));
-  --img-ratio: 16 / 10;
-
-  --sheet-w: 760px; --side-gap: calc(var(--target) + var(--s3) + var(--s4));
-  --sheet-now: min(var(--sheet-w), calc(100% - var(--side-gap) * 2));
-  --side-nav-x: calc((100% - var(--sheet-now)) / 2 - var(--target) - var(--s3));
-}
-
-:root, [data-theme] {
-  color-scheme: light;
-  --x-logo: oklch(0 0 0);
-  --bg: oklch(0.976 var(--nc) var(--nh)); --surface: oklch(0.995 calc(var(--nc) * 0.5) var(--nh)); --surface-2: oklch(0.948 var(--nc) var(--nh));
-  --line: oklch(0.89 var(--nc) var(--nh)); --line-2: oklch(0.80 var(--nc) var(--nh)); --ctl-line: oklch(0.60 var(--nc) var(--nh));
-  --text: oklch(0.22 var(--nc) var(--nh)); --muted: oklch(0.46 var(--nc) var(--nh));
-  --accent-lightness: 0.50; --accent-chroma: 0.14; --acc-ink: oklch(0.47 0.14 var(--accent-hue)); --on-acc: oklch(0.99 0 0); --acc-soft: oklch(0.935 0.035 var(--accent-hue));
-  --ok: oklch(0.47 0.12 150); --warn: oklch(0.50 0.16 35);
-  --shadow: 0 1px 2px oklch(0.2 0 0 / 0.05), 0 6px 20px oklch(0.2 0 0 / 0.06); --shadow-lg: 0 18px 50px oklch(0.2 0 0 / 0.22);
-  --scrim: oklch(0.2 0.01 var(--nh) / 0.42); --tag-l: 0.62;
-  --reader-bg: var(--bg);
-}
-[data-theme="dark"], [data-theme="system"] {
-  --dark-x-logo: oklch(1 0 0);
-  --dark-bg: oklch(0.175 var(--nc) var(--nh)); --dark-surface: oklch(0.215 var(--nc) var(--nh)); --dark-surface-2: oklch(0.25 var(--nc) var(--nh));
-  --dark-line: oklch(0.31 var(--nc) var(--nh)); --dark-line-2: oklch(0.40 var(--nc) var(--nh)); --dark-ctl-line: oklch(0.60 var(--nc) var(--nh));
-  --dark-text: oklch(0.94 var(--nc) var(--nh)); --dark-muted: oklch(0.74 var(--nc) var(--nh));
-  --dark-accent-lightness: 0.75; --dark-accent-chroma: 0.12; --dark-acc-ink: oklch(0.79 0.11 var(--accent-hue)); --dark-on-acc: oklch(0.19 0.02 var(--accent-hue)); --dark-acc-soft: oklch(0.31 0.05 var(--accent-hue));
-  --dark-ok: oklch(0.78 0.12 150); --dark-warn: oklch(0.78 0.13 50);
-  --dark-shadow: 0 1px 2px oklch(0 0 0 / 0.3), 0 8px 24px oklch(0 0 0 / 0.3); --dark-shadow-lg: 0 18px 50px oklch(0 0 0 / 0.5);
-  --dark-scrim: oklch(0.05 0 0 / 0.7); --dark-tag-l: 0.72;
-}
-[data-theme="dark"] {
-  color-scheme: dark;
-  --x-logo: var(--dark-x-logo);
-  --bg: var(--dark-bg); --surface: var(--dark-surface); --surface-2: var(--dark-surface-2);
-  --line: var(--dark-line); --line-2: var(--dark-line-2); --ctl-line: var(--dark-ctl-line);
-  --text: var(--dark-text); --muted: var(--dark-muted);
-  --accent-lightness: var(--dark-accent-lightness); --accent-chroma: var(--dark-accent-chroma); --acc-ink: var(--dark-acc-ink); --on-acc: var(--dark-on-acc); --acc-soft: var(--dark-acc-soft);
-  --ok: var(--dark-ok); --warn: var(--dark-warn);
-  --shadow: var(--dark-shadow); --shadow-lg: var(--dark-shadow-lg);
-  --scrim: var(--dark-scrim); --tag-l: var(--dark-tag-l);
-}
-@media (prefers-color-scheme: dark) {
-  [data-theme="system"] {
-    color-scheme: dark;
-    --x-logo: var(--dark-x-logo);
-    --bg: var(--dark-bg); --surface: var(--dark-surface); --surface-2: var(--dark-surface-2);
-    --line: var(--dark-line); --line-2: var(--dark-line-2); --ctl-line: var(--dark-ctl-line);
-    --text: var(--dark-text); --muted: var(--dark-muted);
-    --accent-lightness: var(--dark-accent-lightness); --accent-chroma: var(--dark-accent-chroma); --acc-ink: var(--dark-acc-ink); --on-acc: var(--dark-on-acc); --acc-soft: var(--dark-acc-soft);
-    --ok: var(--dark-ok); --warn: var(--dark-warn);
-    --shadow: var(--dark-shadow); --shadow-lg: var(--dark-shadow-lg);
-    --scrim: var(--dark-scrim); --tag-l: var(--dark-tag-l);
-  }
-}
-
-[data-theme="sepia"] {
-  color-scheme: light;
-  --x-logo: oklch(0 0 0);
-  --bg: oklch(0.948 0.026 84); --surface: oklch(0.972 0.019 86); --surface-2: oklch(0.918 0.03 82);
-  --line: oklch(0.86 0.032 78); --line-2: oklch(0.77 0.035 74); --ctl-line: oklch(0.57 0.04 68);
-  --text: oklch(0.27 0.035 58); --muted: oklch(0.44 0.04 60);
-  --accent-lightness: 0.47; --accent-chroma: 0.13; --acc-ink: oklch(0.445 0.13 var(--accent-hue)); --on-acc: oklch(0.985 0.01 86);
-  --acc-soft: color-mix(in oklab, oklch(0.895 0.03 var(--accent-hue)) 45%, var(--surface-2));
-  --ok: oklch(0.44 0.11 150); --warn: oklch(0.47 0.15 35);
-  --shadow: 0 1px 2px oklch(0.3 0.04 60 / 0.08), 0 6px 20px oklch(0.3 0.04 60 / 0.08); --shadow-lg: 0 18px 50px oklch(0.3 0.04 60 / 0.25);
-  --scrim: oklch(0.25 0.03 60 / 0.4); --tag-l: 0.6;
-  --reader-bg: var(--bg);
-}
-
 :root {
-  --bp-phone: 480px; --bp-narrow: 760px; --bp-medium: 1080px;
-  --display-x: 1;
+  --bp-phone: 480px; --bp-narrow: 760px; --bp-single: 860px; --bp-medium: 1080px; --bp-wide: 1200px;
 }
-.app[data-layout="grid"] { container: library / inline-size; }
-.items { --grid-columns: var(--grid-full); }
-@container library (width < 1440px) {
-  .items { --grid-columns: var(--grid-wide); }
-}
-.app[data-bp~="narrow"] .items { --grid-columns: 2; }
-.app[data-bp~="phone"] .items { --grid-columns: 1; }
-.app[data-bp~="narrow"] { --reader-pad: var(--s4); --frame-pad: var(--s4); --display-x: 0.85; }
-.app[data-bp~="phone"] { --ctl-h: var(--target); --field-h: var(--target); --seg-h: var(--target); --row-h: var(--target); --link-pad: 13px; --ind: 8px; --ind-max: 16px; }
-
-[data-style="broadsheet"] {
-  --r1: 0px; --r2: 0px; --r3: 0px; --r4: 0px; --hw: 2px;
-  --shadow: none; --shadow-lg: none;
-}
-[data-style="workbench"] { --nc: 0; }
+.app[data-bp~="medium"] { --settings-rail: 240px; --settings-gap: 36px; }
+.app[data-bp~="narrow"] { --frame-pad: var(--s4); --edge: 20px; --mast-h: 64px; }
+.app[data-bp~="phone"] { --ctl-h: var(--target); --field-h: var(--target); --link-pad: 13px; --ind: 20px; --rd-row-h: 56px; }

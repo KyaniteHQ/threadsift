@@ -1,67 +1,35 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback } from "react";
 
-import type { Attention } from "./ItemRow.tsx";
-import { neighbours } from "./list-state.ts";
+import { itemIdOf, itemPath } from "../../src/core/contract/item-path.ts";
+import { pathOf } from "./address.ts";
 import type { ListState } from "./list-state.ts";
+import { stepsOf } from "./reading-order.ts";
+import type { Reading, Steps } from "./reading-order.ts";
 import type { Route } from "./routing.ts";
-import { useSharedArrival } from "./share-handoff.ts";
-import { useCardReturn } from "./use-card-return.ts";
-import { useStep } from "./use-step.ts";
-import type { LibraryDom } from "./use-step.ts";
 
-function useReaderCard(openId: number | null) {
-  const [card, setCard] = useState(openId);
+const NO_STEPS: Steps = { previous: null, next: null };
 
-  if (openId !== null && openId !== card) setCard(openId);
-
-  return [openId === null ? card : null, setCard] as const;
-}
-
-export function useNavigation({
-  list,
-  route,
-  attend,
-  dom,
-  covers,
-}: Readonly<{
-  list: ListState;
-  route: Route;
-  attend: (attention: Attention) => void;
-  dom: LibraryDom;
-  covers: boolean;
-}>) {
-  const { openId, openItem, leave } = route;
-  const { appOf } = dom;
-  const [titleFocus, focusTitleOf] = useState<number | null>(null);
-  const [readerCard, pickCard] = useReaderCard(openId);
+export function useNavigation(list: ListState, reading: Reading, route: Route) {
+  const { openId, navigate, leave, now, step: stepTo } = route;
 
   const open = useCallback(
     (id: number) => {
-      focusTitleOf(null);
-      attend({ id, focus: !covers });
-      pickCard(id);
-      openItem(id, "open");
+      navigate(itemPath(id));
     },
-    [attend, covers, openItem, pickCard],
+    [navigate],
   );
 
-  useSharedArrival(list.status === "ready", open);
+  const step = useCallback(
+    (direction: keyof Steps) => {
+      const from = itemIdOf(pathOf(now().address));
+      const id = from === null ? null : stepsOf(reading, list, from)[direction];
 
-  useCardReturn({ list, openId, covers, attend, appOf });
+      if (id !== null) stepTo(id);
+    },
+    [list, now, reading, stepTo],
+  );
 
-  const step = useStep({ list, route, attend, dom, focusTitleOf, covers });
+  const { previous, next } = openId === null ? NO_STEPS : stepsOf(reading, list, openId);
 
-  const adjacent = neighbours(list, openId);
-  const previous = adjacent.previous !== null;
-  const next = adjacent.next !== null;
-  const steps = useMemo(() => ({ previous, next }), [previous, next]);
-
-  return {
-    open,
-    close: leave,
-    step,
-    titleFocus,
-    steps,
-    readerCard: covers ? readerCard : null,
-  };
+  return { open, close: leave, step, previous, next };
 }

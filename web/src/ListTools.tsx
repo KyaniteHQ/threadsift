@@ -1,97 +1,58 @@
-import type { RefObject } from "react";
+import { useMemo } from "react";
+import type { ReactNode } from "react";
 
-import type { SettingKey, Settings } from "../../design/system/settings-table.ts";
-import { isFiltered, isSearching } from "./filters.ts";
-import { ITEM_HEAD, headLabel } from "./head-label.ts";
-import { LayoutToggle } from "./LayoutToggle.tsx";
-import { matchedCount } from "./list-counts.ts";
-import { countsOf, readFor } from "./list-state.ts";
-import type { ListState, Ready } from "./list-state.ts";
-import { ListHead } from "./ListBody.tsx";
+import { itemsHeadText } from "./head-label.ts";
+import { readFor } from "./list-state.ts";
+import { RESULTS_ID } from "./ListParts.tsx";
 import { SearchField } from "./SearchField.tsx";
 import { SettledAnnouncement } from "./SettledAnnouncement.tsx";
-import { SortSelect } from "./SortSelect.tsx";
 import { LOADING_LABEL, SEARCH_LABEL, SEARCH_PLACEHOLDER } from "./text.ts";
-
-interface ListToolsProps {
-  readonly empty: boolean;
-  readonly list: ListState;
-  readonly field: RefObject<HTMLInputElement | null>;
-  readonly searchText: string;
-  readonly search: (text: string) => void;
-  readonly hint: string | null;
-  readonly leave: () => void;
-  readonly query: string;
-  readonly active: boolean;
-  readonly layout: Settings["layout"];
-  readonly sort: Settings["sort"];
-  readonly pick: (key: SettingKey, id: string) => void;
-}
-
-function headText(list: Readonly<Ready>): string {
-  if (list.counts.total === 0) return "";
-
-  const { filters } = list;
-
-  const shown = list.next === null ? list.items.length : matchedCount(list.counts, filters);
-  const text = isSearching(filters) ? filters.q.trim() : "";
-
-  return headLabel(ITEM_HEAD, { ...list.counts, shown: isFiltered(filters) ? shown : null }, text);
-}
+import type { LibraryView } from "./use-library-view.ts";
+import { ViewLinks } from "./ViewLinks.tsx";
 
 function Tools({
-  empty,
-  list,
-  searchText,
-  field,
-  search,
-  hint,
-  leave,
-  layout,
-  sort,
-  pick,
+  view: { library, searchField },
   head,
-}: Readonly<Omit<ListToolsProps, "query" | "active"> & { head: string }>) {
-  const counts = countsOf(list);
-
-  if (empty || (list.status === "failed" && counts === null)) {
-    return (
-      <div className="search">
-        <div className="search-row">
-          <LayoutToggle layout={layout} pick={pick} />
-        </div>
-      </div>
-    );
-  }
+  children,
+}: Readonly<{ view: LibraryView; head: string; children: ReactNode }>) {
+  const { chosen, searchText, search } = library;
+  const typed = useMemo(() => ({ ...chosen, q: searchText }), [chosen, searchText]);
 
   return (
-    <>
+    <div className="tools">
       <SearchField
         value={searchText}
         label={SEARCH_LABEL}
         placeholder={SEARCH_PLACEHOLDER}
-        field={field}
+        field={searchField}
         search={search}
-        hint={hint}
-        leave={leave}
-      >
-        <LayoutToggle layout={layout} pick={pick} />
-      </SearchField>
-      <ListHead label={head} loading={list.status === "loading"}>
-        <SortSelect sort={sort} pick={pick} />
-      </ListHead>
-    </>
+      />
+      <p id={RESULTS_ID} className="vh">
+        {head}
+      </p>
+      <ViewLinks filters={typed} />
+      {children}
+    </div>
   );
 }
 
-export function ListTools({ query, active, ...tools }: Readonly<ListToolsProps>) {
-  const { list } = tools;
-  const head = readFor(list, query) ? headText(list) : null;
+export function ListTools({
+  view,
+  children,
+}: Readonly<{ view: LibraryView; children: ReactNode }>) {
+  const { list, query } = view.library;
+  const head = readFor(list, query) ? itemsHeadText(list) : null;
+  const unread = list.status === "failed" && (view.counts?.total ?? 0) === 0;
+  const shown = !view.empty && !unread;
 
   return (
     <>
-      <Tools {...tools} head={head ?? (list.status === "ready" ? LOADING_LABEL : "")} />
-      <SettledAnnouncement text={head} active={active} />
+      {shown ? (
+        <Tools view={view} head={head ?? (list.status === "ready" ? LOADING_LABEL : "")}>
+          {children}
+        </Tools>
+      ) : null}
+      <SettledAnnouncement text={head} active={!view.covered} />
     </>
   );
 }

@@ -3,7 +3,7 @@ import type { RefObject } from "react";
 
 import { pixelsOf } from "./css-length.ts";
 
-const BANDS = ["phone", "narrow", "medium"] as const;
+const BANDS = ["phone", "narrow", "single", "medium", "wide"] as const;
 
 function readBreakpoints(): Array<number> | null {
   const style = getComputedStyle(document.documentElement);
@@ -15,10 +15,6 @@ function readBreakpoints(): Array<number> | null {
 
 function bandsOf(width: number, limits: ReadonlyArray<number> | null): Array<string> {
   return limits === null ? [] : BANDS.filter((_band, index) => width < (limits[index] ?? 0));
-}
-
-export function narrowAt(width: number): boolean {
-  return bandsOf(width, readBreakpoints()).includes("narrow");
 }
 
 export function useBands(root: RefObject<HTMLElement | null>): Array<string> {

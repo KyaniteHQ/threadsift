@@ -12,6 +12,7 @@ import {
   ItemResponseSchema,
   SavedItemResponseSchema,
 } from "../src/core/contract/item-route-wire.ts";
+import type { ReadMarkRequest } from "../src/core/contract/reading-progress.ts";
 import type { SaveItemInput } from "../src/core/contract/save-wire.ts";
 import { libraryHeader } from "./library-header.ts";
 
@@ -95,6 +96,13 @@ export async function savedItem(
   return ownItem(request, SavedItemResponseSchema.parse(await saved.json()).item.id);
 }
 
+async function markedItem(request: APIRequestContext, id: number, mark: Readonly<ReadMarkRequest>) {
+  return request.put(`/api/items/${String(id)}/read`, {
+    data: mark,
+    headers: await writeHeaders(request),
+  });
+}
+
 async function readItem<Read>(
   request: APIRequestContext,
   path: string,
@@ -111,6 +119,23 @@ export function itemDetail(request: APIRequestContext, id: number) {
 
 export function itemStatus(request: APIRequestContext, id: number) {
   return readItem(request, `/api/items/${String(id)}/status`, ItemResponseSchema);
+}
+
+export async function markedElsewhere(
+  request: APIRequestContext,
+  id: number,
+  read: boolean,
+): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        const { revision } = await itemStatus(request, id);
+
+        return (await markedItem(request, id, { read, itemRevision: revision })).status();
+      },
+      { message: "the mark from another browser" },
+    )
+    .toBe(200);
 }
 
 export const savedTopicItem = (
@@ -192,4 +217,18 @@ export async function whileRestoreHolds(act: () => Promise<void>): Promise<void>
   } finally {
     await runOnDatabase(`delete from restores where id = ${id}`);
   }
+}
+
+export async function storeNote(
+  request: APIRequestContext,
+  id: number,
+  body: string,
+): Promise<void> {
+  const { note } = await itemDetail(request, id);
+  const stored = await request.put(`/api/items/${String(id)}/note`, {
+    headers: await writeHeaders(request),
+    data: { body, revision: note.revision },
+  });
+
+  expect(stored.status(), "the Note stored through the API").toBe(200);
 }

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
-import { OP_LABEL, READER_STALE, RELATED } from "../web/src/reader-text.ts";
+import { AUTHOR_LABEL, READER_STALE, RELATED, repliesLabel } from "../web/src/reader-text.ts";
 import { RETRY_LABEL } from "../web/src/text.ts";
 import { refuseLater } from "./held-reads.ts";
 import { expectGardenBlocks, expectReaderTextStart } from "./reader-direction.ts";
@@ -33,19 +33,19 @@ import {
   savedTopicItem,
   whileRestoreHolds,
 } from "./saved-item.ts";
-import { noReaderWithoutMatches, readSavedPage } from "./saved-page-flow.ts";
+import { pasteOutsideTheSearch, readSavedPage } from "./saved-page-flow.ts";
 
 const HELD_ITEM_LINK = "https://example.com/guides/read-while-a-restore-holds";
 
 const HELD_ITEM_TITLE = "A page open while a restore holds the library";
 
 async function expectStoredAuthor(page: Page, title: string): Promise<void> {
-  await page.goto("/");
+  await page.goto("/?view=all");
   await page.locator("article.it").filter({ hasText: title }).getByRole("link").first().click();
 
   const meta = page.locator(".reader .rd-meta").filter({ visible: true });
 
-  await expect(meta.locator(".rd-part", { hasText: /^@someone$/u })).toHaveCount(1);
+  await expect(meta.locator(".rd-from")).toHaveText("@someone");
   await expect(meta).not.toContainText("oldname");
   await expect(meta).not.toContainText("x.com");
 }
@@ -70,7 +70,7 @@ async function readerWithoutProvider(
     keyPoint: "No Provider is saved",
   });
 
-  await page.goto("/");
+  await page.goto("/?view=all");
   await page
     .locator("article.it")
     .filter({ hasText: topic.itemTitle })
@@ -81,6 +81,19 @@ async function readerWithoutProvider(
   await expect(page.getByRole("heading", { name: RELATED.title, exact: true })).toHaveCount(0);
 
   expect((await itemDetail(page.request, item)).related).toEqual([]);
+}
+
+async function repliesFold(reader: Locator): Promise<void> {
+  const fold = reader.getByRole("button", { name: /^Replies to /u });
+  const answer = reader.getByRole("paragraph").filter({ hasText: "That also works from Python." });
+
+  await expect(answer).toBeVisible();
+  await fold.click();
+  await expect(fold).toHaveAttribute("aria-expanded", "false");
+  await expect(answer).toHaveCount(0);
+  await expect(reader).toContainText(repliesLabel(1));
+  await fold.click();
+  await expect(answer).toBeVisible();
 }
 
 async function readXThread(page: Page): Promise<void> {
@@ -96,22 +109,22 @@ async function readXThread(page: Page): Promise<void> {
       keptComments: ["3000000000000000011", "3000000000000000012"],
     },
   });
-  await page.goto("/");
+  await page.goto("/?view=all");
 
   const row = page.locator("article.it").filter({ hasText: THREAD_TITLE });
 
-  await expect(row).toContainText("3 comments · 2 kept");
+  await expect(row).toContainText("3 comments, 2 kept");
   await row.getByRole("link").first().click();
 
   const reader = page.locator(".reader");
 
   await expect(reader).toContainText(FACT);
-  await expect(reader).toContainText("Likes: 2");
   await expect(reader.getByRole("link", { name: "@bob", exact: true })).toHaveAttribute(
     "href",
     "https://x.com/bob",
   );
-  await expect(reader.locator(".op")).toHaveText(OP_LABEL);
+  await expect(reader.locator(".cm-by")).toHaveText(AUTHOR_LABEL);
+  await repliesFold(reader);
   await expect(reader).not.toContainText("Arctic Shift");
   await expectReaderTextStart(reader, "ltr");
   await expectStoredAuthor(page, THREAD_TITLE);
@@ -167,7 +180,7 @@ async function retryStaleReader(page: Page): Promise<void> {
     document.dispatchEvent(new Event("visibilitychange"));
   });
 
-  const staleLine = reader.locator(".rd-orig").filter({ hasText: READER_STALE });
+  const staleLine = reader.locator(".rd-notice").filter({ hasText: READER_STALE });
   const retry = staleLine.getByRole("button", { name: RETRY_LABEL });
 
   await expect(retry).toBeVisible();
@@ -209,7 +222,7 @@ export async function refusedWhileRestoreHolds(page: Page): Promise<void> {
     await heldPaste(page);
     await heldSettingPick(page);
   });
-  await page.goto("/");
+  await page.goto("/?view=all");
 }
 
 export async function readerScenario(page: Page): Promise<void> {
@@ -218,9 +231,9 @@ export async function readerScenario(page: Page): Promise<void> {
     retryStaleReader(page));
   await test.step("save a page through the API and read its text in the Reader", () =>
     readSavedPage(page, ARTICLE));
-  await test.step("search for text no Item holds: the Reader pane shows no Item and the keys act on nothing, pasting a known link opens it, clearing the search brings the same Item back at the same address, and a Note saved without the searched word takes its Item out of the results, also when the search answered while the save was on its way", () =>
-    noReaderWithoutMatches(page, ARTICLE));
-  await test.step("open a card in Grid with Sheet: the card grows into the Reader, Escape and Back run it back into the same card, and reduced motion cross-fades in place", () =>
+  await test.step("paste a known link while a search finds nothing: the Item opens and closing it leads to the empty results, and a Note saved without the searched word takes its Item out of the results, also when the owner closed the Reader before the save answered", () =>
+    pasteOutsideTheSearch(page, ARTICLE));
+  await test.step("open a row: the row grows into the Reader, the back control and Back run it back into the same row, and reduced motion cross-fades in place", () =>
     readerMotion(page));
   await test.step("a Pasted Item with a Digest and no Provider shows no Related Items section", () =>
     readerWithoutProvider(page, {

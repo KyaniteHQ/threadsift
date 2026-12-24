@@ -1,17 +1,64 @@
-import { LOGIN } from "./access-text.ts";
-import { AssertiveNote } from "./Alert.tsx";
+import type { RefObject } from "react";
+
 import { AuthShell } from "./AuthShell.tsx";
-import { RETRY_LABEL } from "./text.ts";
+import { Page, PageBody, PageHead } from "./PageFrame.tsx";
+import { NO_PAGE, RETRY_LABEL } from "./text.ts";
+
+function TryAgain({ retry }: Readonly<{ retry: () => void }>) {
+  return (
+    <button type="button" className="btn btn-acc" onClick={retry}>
+      {RETRY_LABEL}
+    </button>
+  );
+}
 
 export function Unreachable({ retry }: Readonly<{ retry: () => void }>) {
   return (
     <AuthShell>
       <div className="stack">
-        <AssertiveNote>{LOGIN.failed}</AssertiveNote>
-        <button type="button" className="btn btn-acc" onClick={retry}>
-          {RETRY_LABEL}
-        </button>
+        <div role="alert">
+          <h1 className="door-title door-lead">{NO_PAGE.unreachable}</h1>
+        </div>
+        <div className="acts">
+          <TryAgain retry={retry} />
+        </div>
       </div>
     </AuthShell>
+  );
+}
+
+function NotLoaded({
+  pane,
+  retry,
+}: Readonly<{ pane?: RefObject<HTMLElement | null>; retry: () => void }>) {
+  return (
+    <>
+      <PageHead title={NO_PAGE.notLoaded} />
+      <main ref={pane} className="pg-col" tabIndex={-1}>
+        <div className="acts">
+          <TryAgain retry={retry} />
+        </div>
+      </main>
+    </>
+  );
+}
+
+export function PageNotLoaded({ retry }: Readonly<{ retry: () => void }>) {
+  return (
+    <Page column="notice">
+      <NotLoaded retry={retry} />
+    </Page>
+  );
+}
+
+export function LibraryNotLoaded({
+  pane,
+  covered,
+  retry,
+}: Readonly<{ pane: RefObject<HTMLElement | null>; covered: boolean; retry: () => void }>) {
+  return (
+    <PageBody column="notice" inert={covered}>
+      <NotLoaded pane={pane} retry={retry} />
+    </PageBody>
   );
 }

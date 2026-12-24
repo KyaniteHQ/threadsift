@@ -27,23 +27,26 @@ const SessionSchema = z.object({ database: z.string() });
 
 const RevisionSchema = z.object({ revision: z.number() });
 
-const SHEET_SLOT = "dialog.sheet .reader-slot";
+export const readerSlot = (page: Page) => page.locator(".reader-slot");
+
+export async function closeReader(page: Page): Promise<void> {
+  await readerSlot(page).locator(".rd-back").click();
+}
 
 function rowOf(page: Page, id: number): Locator {
   return page.locator(`.it[data-key="${String(id)}"]`);
 }
 
-async function expectLine(row: Locator, percent: number): Promise<void> {
+export async function expectLine(row: Locator, percent: number): Promise<void> {
   const line = row.locator(".it-progress");
 
   await expect(line).toHaveCount(1);
   await expect
-    .poll(async () => {
-      const [lineBox, rowBox] = await Promise.all([line.boundingBox(), row.boundingBox()]);
-
-      return lineBox === null || rowBox === null ? null : lineBox.width / rowBox.width;
-    })
+    .poll(() =>
+      line.evaluate((bar) => Number(getComputedStyle(bar).getPropertyValue("--progress"))),
+    )
     .toBeCloseTo(percent / 100, 2);
+  await expect(line).toBeVisible();
 }
 
 async function expectNoLine(row: Locator): Promise<void> {
@@ -73,7 +76,7 @@ export async function checkReadingProgress(
   try {
     await context.addCookies(await page.context().cookies());
     const other = await context.newPage();
-    await other.goto("/");
+    await other.goto("/?view=all");
     await expectLine(rowOf(other, ids.opened), percent);
     await expectNoLine(rowOf(other, ids.unopened));
   } finally {
@@ -81,8 +84,8 @@ export async function checkReadingProgress(
   }
 }
 
-async function restoredSheet(page: Page, card: Locator): Promise<Locator> {
-  const slot = page.locator(SHEET_SLOT);
+async function restoredReader(page: Page, card: Locator): Promise<Locator> {
+  const slot = readerSlot(page);
 
   await card.click();
   await slot.locator(".rd-orig .md").waitFor();
@@ -105,9 +108,9 @@ function watchedWrites(page: Page): () => ReadonlyArray<string> {
 
 async function holdOtherValue(page: Page, id: number, percent: number): Promise<void> {
   const { database } = SessionSchema.parse(await (await page.request.get("/api/session")).json());
-  const { highlights } = await itemDetail(page.request, id);
+  const { highlights, revision: itemRevision } = await itemDetail(page.request, id);
   const held = await page.request.put(`/api/items/${String(id)}/reading-progress`, {
-    data: { percent, database, revision: highlights.revisions.post },
+    data: { percent, database, revision: highlights.revisions.post, itemRevision },
     headers: { origin: new URL(page.url()).origin },
   });
 
@@ -124,9 +127,9 @@ export async function checkReopenWithoutScrolling(
   await holdOtherValue(page, id, otherBrowser);
   await page.reload();
   const writes = watchedWrites(page);
-  const slot = await restoredSheet(page, card);
+  const slot = await restoredReader(page, card);
 
-  await page.keyboard.press("Escape");
+  await closeReader(page);
   await expect(slot).toHaveCount(0);
   expect(await storedProgress(page, id), "the value another browser stored").toBe(otherBrowser);
   expect(writes(), "no write for an Item opened and closed without a scroll").toEqual([]);
@@ -140,7 +143,7 @@ export async function checkTextReplaced(
   id: number,
   saved: Readonly<{ url: string; page: { title: string; markdown: string } }>,
 ): Promise<void> {
-  const slot = await restoredSheet(page, card);
+  const slot = await restoredReader(page, card);
   const stored = await storedProgress(page, id);
 
   await slot.hover();
@@ -163,7 +166,7 @@ export async function checkTextReplaced(
     document.dispatchEvent(new Event("visibilitychange"));
   });
   await expect(slot.locator(".rd-orig .md")).toContainText(LATER_COPY);
-  await page.keyboard.press("Escape");
+  await closeReader(page);
   await expect(slot).toHaveCount(0);
   expect(await storedProgress(page, id), "the progress the replacement cleared").toBeNull();
   expect(
@@ -179,13 +182,13 @@ export async function checkCloseRightAfterScrolling(
   card: Locator,
   id: number,
 ): Promise<void> {
-  const slot = await restoredSheet(page, card);
+  const slot = await restoredReader(page, card);
   const target = await slot.evaluate((s) => Math.floor(0.75 * (s.scrollHeight - s.clientHeight)));
 
   await slot.hover();
   await page.mouse.wheel(0, target - (await slot.evaluate((s) => s.scrollTop)));
   await expect(slot).toHaveJSProperty("scrollTop", target);
-  await page.keyboard.press("Escape");
+  await closeReader(page);
   await expect(slot).toHaveCount(0);
   await expect.poll(() => storedProgress(page, id)).toBe(75);
 }

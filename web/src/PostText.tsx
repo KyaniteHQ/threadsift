@@ -26,6 +26,7 @@ export const PostText = memo(function PostText({
   spans,
   itemId = null,
   images = NO_IMAGES,
+  headPicture = null,
   onHeadings = null,
 }: Readonly<{
   text: string;
@@ -33,6 +34,7 @@ export const PostText = memo(function PostText({
   spans: ReadonlyArray<MarkSpan>;
   itemId?: number | null;
   images?: SizedImages;
+  headPicture?: string | null;
   onHeadings?: ((headings: ReadonlyArray<PostHeading>) => void) | null;
 }>) {
   const root = useRef<HTMLDivElement>(null);
@@ -42,7 +44,10 @@ export const PostText = memo(function PostText({
   const pictures = usePictures(itemId, images);
 
   const options = useMemo(() => ({ ...FOOTNOTES, clobberPrefix: `${scope}-` }), [scope]);
-  const rehype = useMemo(() => markPlugins(spans, itemId, quotes), [spans, itemId, quotes]);
+  const rehype = useMemo(
+    () => markPlugins(spans, itemId, quotes, headPicture),
+    [spans, itemId, quotes, headPicture],
+  );
 
   usePostTextRoot(root, onHeadings);
 

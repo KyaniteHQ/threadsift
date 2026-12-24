@@ -3,12 +3,10 @@ import type { Dispatch } from "react";
 import { flushSync } from "react-dom";
 
 import type { Digest } from "../../src/core/contract/digest-schema.ts";
-import {
-  ConnectNoticeSchema,
-  NOTICE_PARAMETER,
-} from "../../src/core/contract/openrouter-contract.ts";
 import type { ConnectNotice } from "../../src/core/contract/openrouter-contract.ts";
+import { noticeAt } from "./address.ts";
 import { AI_TEXT } from "./ai-text.ts";
+import { useRoute } from "./navigate-context.ts";
 import { useAfter, useGuard } from "./use-form.ts";
 
 export type Outcome =
@@ -42,17 +40,10 @@ type Event =
   | { readonly kind: "settle"; readonly outcome: Outcome }
   | { readonly kind: "refuse"; readonly outcome: Outcome }
   | { readonly kind: "clear" }
-  | { readonly kind: "return" };
+  | { readonly kind: "return" }
+  | { readonly kind: "notice"; readonly notice: ConnectNotice };
 
-function noticeOf(search: string): ConnectNotice | null {
-  const parsed = ConnectNoticeSchema.safeParse(new URLSearchParams(search).get(NOTICE_PARAMETER));
-
-  return parsed.success ? parsed.data : null;
-}
-
-function start(): FormState {
-  return { phase: "idle", outcome: null, notice: noticeOf(window.location.search) };
-}
+const START: FormState = { phase: "idle", outcome: null, notice: null };
 
 function reduce(state: FormState, event: Event): FormState {
   if (event.kind === "begin") return { phase: event.phase, outcome: null, notice: null };
@@ -72,6 +63,8 @@ function reduce(state: FormState, event: Event): FormState {
   if (event.kind === "return") {
     return state.phase === LEAVING ? { ...state, phase: "idle" } : state;
   }
+
+  if (event.kind === "notice") return { ...state, outcome: null, notice: event.notice };
 
   const exhaustive: never = event;
 
@@ -129,14 +122,18 @@ function useLeaveExit(leaving: boolean, dispatch: Dispatch<Event>): () => void {
 }
 
 export function useAiPhase() {
-  const [state, dispatch] = useReducer(reduce, undefined, start);
+  const { address, visit, deliver } = useRoute();
+  const [state, dispatch] = useReducer(reduce, START);
   const { phase, notice } = state;
   const { guard } = useGuard(phase === LEAVING);
-  const noticed = notice !== null;
+  const arriving = noticeAt(address);
 
   useEffect(() => {
-    if (noticed) window.history.replaceState(null, "", window.location.pathname);
-  }, [noticed]);
+    if (arriving === null) return;
+
+    dispatch({ kind: "notice", notice: arriving });
+    deliver(visit);
+  }, [arriving, deliver, visit]);
 
   const stayOnPage = useLeaveExit(phase === LEAVING, dispatch);
 

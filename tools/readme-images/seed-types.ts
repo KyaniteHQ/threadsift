@@ -1,5 +1,7 @@
 import type { PictureName } from "./pictures.ts";
 
+export type Ids = Readonly<Record<string, number>>;
+
 type Digest = {
   readonly title: string;
   readonly topic: string;

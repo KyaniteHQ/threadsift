@@ -1,6 +1,19 @@
 import { z } from "zod";
 
+import { fileRouteOf } from "./file-keys.ts";
+
 export const ItemImageSchema = z.object({ url: z.string(), alt: z.string() });
+
+export type ItemImage = z.infer<typeof ItemImageSchema>;
+
+export interface ImageColumns {
+  readonly imageKey: string | null;
+  readonly imageAlt: string | null;
+}
+
+export function itemImageOf({ imageKey, imageAlt }: Readonly<ImageColumns>): ItemImage | null {
+  return imageKey === null ? null : { url: fileRouteOf(imageKey), alt: imageAlt ?? "" };
+}
 
 export const SizedImageSchema = z.object({
   url: z.string(),

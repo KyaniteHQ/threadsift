@@ -5,11 +5,14 @@ import type { HighlightsView } from "../../src/core/contract/highlight-contract.
 import type { ItemDetail } from "../../src/core/contract/item-detail-wire.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { fetchItemDetail, fetchRelatedPick } from "./api.ts";
+import { useLoadedDatabase } from "./database-context.ts";
 import { takeEarlyDetail } from "./item-detail-early.ts";
+import { useLibraryStore } from "./library-store.ts";
 import { useLatest } from "./use-latest.ts";
-import { usePolling } from "./use-polling.ts";
+import { usePolling, useVisibleAgain } from "./use-polling.ts";
 import { useReadRevision } from "./use-read-revision.ts";
 import type { ReaderControls } from "./use-reader-controls.ts";
+import { useShownDetail } from "./use-shown-detail.ts";
 
 export type Copy = "current" | "earlier" | "rereading";
 
@@ -63,6 +66,17 @@ function settled(was: Answer | null, id: number, state: Answer["state"]): Answer
     : { id, state };
 }
 
+function changed(
+  was: Answer | null,
+  change: (detail: ItemDetail) => Readonly<{ revision: number; highlights?: HighlightsView }>,
+): Answer | null {
+  if (was?.state.status !== "ready") return was;
+
+  const { detail } = was.state;
+
+  return { id: was.id, state: { ...was.state, detail: { ...detail, ...change(detail) } } };
+}
+
 function useActions(
   setAnswer: Dispatch<SetStateAction<Answer | null>>,
   setAttempt: Dispatch<SetStateAction<number>>,
@@ -90,16 +104,12 @@ function useActions(
   const editHighlights = useCallback(
     (edit: (view: HighlightsView) => HighlightsView, itemRevision: number | null) => {
       refreshAfterEdit(itemRevision);
-      setAnswer((was) => {
-        if (was === null || was.state.status !== "ready") return was;
-
-        const { detail } = was.state;
-
-        return {
-          id: was.id,
-          state: { ...was.state, detail: { ...detail, highlights: edit(detail.highlights) } },
-        };
-      });
+      setAnswer((was) =>
+        changed(was, (detail) => ({
+          highlights: edit(detail.highlights),
+          revision: itemRevision ?? detail.revision,
+        })),
+      );
     },
     [setAnswer, refreshAfterEdit],
   );
@@ -123,20 +133,6 @@ function useListDrop(id: number, listed: boolean | null, reread: () => void): vo
       if (was.listed === true && !listed) reread();
     }
   }, [id, listed, reread]);
-}
-
-function useVisibleAgain(reread: () => void): void {
-  useEffect(() => {
-    const visible = (): void => {
-      if (!document.hidden) reread();
-    };
-
-    document.addEventListener("visibilitychange", visible);
-
-    return () => {
-      document.removeEventListener("visibilitychange", visible);
-    };
-  }, [reread]);
 }
 
 function useRelatedPick(
@@ -163,16 +159,34 @@ function useRelatedPick(
 }
 
 async function earlyDetail(
+  database: string,
   request: Readonly<{ id: number; refresh: string }>,
 ): Promise<ItemDetail | null> {
-  const answer = await takeEarlyDetail(request.id);
+  const answer = await takeEarlyDetail(database, request.id);
 
   if (answer === null || answer === "gone") return null;
 
   return refreshKey(answer) === request.refresh ? answer : null;
 }
 
-type ListControls = Pick<ReaderControls, "forget" | "reloadList" | "reloadSearch" | "listed">;
+type ListControls = Pick<
+  ReaderControls,
+  "forget" | "reloadList" | "reloadSearch" | "listed" | "confirm"
+>;
+
+function useNewerRow(
+  id: number,
+  listed: number,
+  shown: DetailState,
+  confirm: ListControls["confirm"],
+): void {
+  const revision = shown.status === "ready" ? shown.detail.revision : listed;
+  const newer = revision > listed ? revision : null;
+
+  useEffect(() => {
+    if (newer !== null) void confirm(id);
+  }, [confirm, id, newer]);
+}
 
 function useDetailRead(
   request: Readonly<{ id: number; refresh: string; attempt: number }>,
@@ -188,6 +202,7 @@ function useDetailRead(
   }>,
 ): void {
   const gone = useEffectEvent(forget);
+  const database = useLoadedDatabase();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -195,7 +210,7 @@ function useDetailRead(
 
     const read = async (): Promise<void> => {
       const found =
-        (await earlyDetail(request)) ??
+        (await earlyDetail(database, request)) ??
         (await fetchItemDetail(request.id, controller.signal).catch(() => null));
 
       if (controller.signal.aborted) return;
@@ -216,17 +231,18 @@ function useDetailRead(
     return () => {
       controller.abort();
     };
-  }, [request, edits, setAnswer, setAttempt]);
+  }, [database, request, edits, setAnswer, setAttempt]);
 }
 
 export function useItemDetail(
   { id, revision, status, digestOutcome }: Row,
-  { forget, reloadList, reloadSearch, listed }: Readonly<ListControls>,
+  { forget, reloadList, reloadSearch, listed, confirm }: Readonly<ListControls>,
 ) {
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [attempt, setAttempt] = useState(0);
   const edits = useRef(0);
-  const { read, adopt } = useReadRevision(id, revision);
+  const { marks } = useLibraryStore();
+  const { read, adopt } = useReadRevision(id, revision, marks.raised(id));
   const refresh = refreshKey({ revision: read, status, digestOutcome });
 
   const refreshAfterEdit = useCallback(
@@ -241,9 +257,10 @@ export function useItemDetail(
   const noteSaved = useCallback(
     (itemRevision: number) => {
       adopt(itemRevision);
+      setAnswer((was) => (was?.id === id ? changed(was, () => ({ revision: itemRevision })) : was));
       reloadSearch();
     },
-    [adopt, reloadSearch],
+    [id, adopt, reloadSearch],
   );
 
   const request = useMemo(() => ({ id, refresh, attempt }), [id, refresh, attempt]);
@@ -254,9 +271,10 @@ export function useItemDetail(
   const actions = useActions(setAnswer, setAttempt, { refreshAfterEdit, noteSaved }, state);
   const { reload } = actions;
 
+  useNewerRow(id, revision, state, confirm);
   useListDrop(id, listed, reload);
   useVisibleAgain(reload);
   useRelatedPick(id, state, { reread: reload, forget });
 
-  return { state, actions };
+  return { state: useShownDetail(state), actions };
 }

@@ -1,8 +1,7 @@
 import { chromium, expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { SECTION_TITLES, SUMMARY_LABEL } from "../src/core/contract/reader-text.ts";
-import { HINT_PANE, HINT_PANE_CONTENTS } from "../web/src/reader-text.ts";
+import { COMMENTS_TITLE, SECTION_TITLES, SUMMARY_LABEL } from "../src/core/contract/reader-text.ts";
 import { newerNoteReadAgain } from "./note-editors-flow.ts";
 import {
   BARE_COMMENT,
@@ -14,19 +13,14 @@ import {
   contents,
   headingEntry,
   heightOf,
-  hint,
   holdDetail,
   noteField,
   openFromList,
   reader,
 } from "./reader-side-items.ts";
-import { atViewport } from "./screen-checks.ts";
-
-const CURRENT_ENTRY = `[${CURRENT[0]}="${CURRENT[1]}"]`;
+import { atViewport, menuEntry, openReaderMenu } from "./screen-checks.ts";
 
 const HIDE_SCROLLBARS = "--hide-scrollbars";
-
-const WHOLE = 0.99;
 
 const ROWS = 4;
 
@@ -38,7 +32,7 @@ const DEPTHS = [
   ["Verify", "2"],
 ] as const;
 
-type OpenedItem = Readonly<{ from: number; id: number; title: string }>;
+type OpenedItem = Readonly<{ id: number; title: string }>;
 
 export async function titleKeepsItsPlace(page: Page, opened: OpenedItem): Promise<void> {
   const browser = await chromium.launch({ ignoreDefaultArgs: [HIDE_SCROLLBARS] });
@@ -62,11 +56,10 @@ const scrollerOf = (page: Page) =>
     overflows: slot.scrollHeight > slot.clientHeight,
   }));
 
-async function titleKeepsItsPlaceWith(page: Page, { from, id, title }: OpenedItem): Promise<void> {
+async function titleKeepsItsPlaceWith(page: Page, { id, title }: OpenedItem): Promise<void> {
   const held = holdDetail(page, id);
 
-  await page.goto(`/items/${String(from)}`);
-  await expect(reader(page).locator(".rd-nt")).toBeVisible();
+  await page.goto("/?view=all");
   await held.hold();
 
   try {
@@ -74,7 +67,7 @@ async function titleKeepsItsPlaceWith(page: Page, { from, id, title }: OpenedIte
       const seen: Array<number> = [];
       const watch = (): void => {
         const heading = [...document.querySelectorAll(".rd-title")].find(
-          (each) => each.textContent === text,
+          (each) => each.textContent === text && each.checkVisibility(),
         );
 
         if (heading !== undefined) seen.push(Math.round(heading.getBoundingClientRect().x));
@@ -124,7 +117,6 @@ export async function headingsListed(page: Page, id: number): Promise<number> {
     1,
   );
   await expect(reader(page).getByRole("heading", { name: "Array<T>", exact: true })).toHaveCount(1);
-  await expect(hint(page)).toHaveText(HINT_PANE_CONTENTS);
   await Promise.all(
     DEPTHS.map(([name, depth]) =>
       expect(
@@ -153,15 +145,11 @@ export async function headingsListed(page: Page, id: number): Promise<number> {
   expect(await ink("Back up"), "a hovered entry that is not marked stays muted").toBe(atRest);
   await page.mouse.move(0, 0);
 
-  const quiet = await heightOf(note);
-
-  await note.focus();
-
   const open = await heightOf(note);
 
-  expect(quiet, "an empty Note is one line").toBeLessThan(open);
+  await note.focus();
+  expect(await heightOf(note), "an empty Note keeps its height when it takes the focus").toBe(open);
   await page.keyboard.press("Escape");
-  expect(await heightOf(note)).toBe(quiet);
   await note.fill("A draft that is not saved.");
   await page.keyboard.press("Escape");
   expect(await heightOf(note)).toBeGreaterThanOrEqual(open);
@@ -169,32 +157,6 @@ export async function headingsListed(page: Page, id: number): Promise<number> {
   await page.keyboard.press("Escape");
 
   return open;
-}
-
-export async function keysFocusNoteAndContents(page: Page): Promise<void> {
-  const note = noteField(page);
-  const current = contents(page).locator(CURRENT_ENTRY);
-
-  await expect(note).toHaveAttribute("aria-keyshortcuts", /\bN\b/u);
-  await expect(current).toHaveAttribute("aria-keyshortcuts", "C");
-  await page.keyboard.press("Shift+N");
-  await expect(note).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(note).not.toBeFocused();
-  await page.keyboard.press("n");
-  await expect(note).toBeFocused();
-  await expect(note).toHaveValue("");
-  await page.keyboard.type("c");
-  await expect(note).toBeFocused();
-  await expect(note).toHaveValue("c");
-  await note.fill("");
-  await page.keyboard.press("Escape");
-  await page.keyboard.press("c");
-  await expect(current).toBeFocused();
-  await note.focus();
-  await page.keyboard.press("Escape");
-  await page.keyboard.press("Control+c");
-  await expect(current).not.toBeFocused();
 }
 
 export async function headingsWithinBudget(page: Page, id: number): Promise<void> {
@@ -245,22 +207,8 @@ export async function oneSectionHasNoContents(page: Page, id: number): Promise<v
   await page.goto(`/items/${String(id)}`);
   await expect(reader(page).locator(".rd-comments")).toContainText(BARE_COMMENT);
   await expect(contents(page)).toHaveCount(0);
-  await expect(reader(page).locator(".rd-bar .rd-cm")).toBeVisible();
-  await expect(hint(page)).toHaveText(HINT_PANE);
-  await page.keyboard.press("c");
-  await expect(noteField(page)).not.toBeFocused();
-  await page.keyboard.press("n");
-  await expect(noteField(page)).toBeFocused();
-  await page.keyboard.press("Escape");
-}
-
-export async function noteKeyScrolls(page: Page, id: number): Promise<void> {
-  await page.goto(`/items/${String(id)}`);
-  await expect(reader(page).locator(".rd-comments, .rd-hl").last()).toHaveClass("rd-hl");
-  await expect(noteField(page)).not.toBeInViewport();
-  await page.keyboard.press("n");
-  await expect(noteField(page)).toBeFocused();
-  await expect(noteField(page)).toBeInViewport({ ratio: WHOLE });
+  await openReaderMenu(page);
+  await expect(menuEntry(page, COMMENTS_TITLE)).toBeVisible();
 }
 
 export async function draftKeptPerEditor(page: Page, id: number): Promise<void> {

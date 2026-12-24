@@ -2,62 +2,63 @@ import { useCallback, useEffect, useState } from "react";
 
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import type { ShareArrival } from "../../src/core/contract/share-address.ts";
-import type { Shown } from "./paste-card.ts";
-import type { ShareHandoff } from "./share-handoff.ts";
+import { useRoute } from "./navigate-context.ts";
+import type { Shown } from "./shown.ts";
 
-type SavedArrival = Extract<ShareArrival, { readonly kind: "saved" }>;
-
-interface Prefilled {
-  readonly value: string;
-  readonly shown: Shown | null;
+function prefilledCard({
+  value: url,
+  notice: key,
+}: Extract<ShareArrival, { readonly kind: "prefill" }>): Shown | null {
+  return key === null
+    ? null
+    : { kind: "notice", key, origin: "field", target: { kind: "paste", url }, url, seq: 0 };
 }
 
-function prefilledBy(arrival: Readonly<ShareArrival> | null): Prefilled {
-  if (arrival?.kind !== "prefill") {
-    return { value: "", shown: null };
+function savedCard({ id: itemId, originalUrl: url }: Readonly<Item>): Shown {
+  return { kind: "item", itemId, change: "added", url, seq: 0 };
+}
+
+interface Taken {
+  readonly visit: number | null;
+  readonly filled: boolean;
+}
+
+export function useShownCard(items: ReadonlyArray<Item>) {
+  const { arrival, visit, deliver, hold } = useRoute();
+  const [value, setValue] = useState("");
+  const [shown, setShown] = useState<Shown | null>(null);
+  const [taken, setTaken] = useState<Taken>({ visit: null, filled: false });
+  const here = taken.visit === visit;
+  const filled = here && taken.filled;
+
+  if (arrival !== null && !here) {
+    if (arrival.kind === "prefill") {
+      const free = value === "" || value === arrival.value;
+      setTaken({ visit, filled: free });
+
+      if (free) {
+        setValue(arrival.value);
+        setShown(prefilledCard(arrival));
+      }
+    }
+
+    const saved =
+      arrival.kind === "saved" ? items.find((item) => item.id === arrival.id) : undefined;
+
+    if (saved !== undefined) {
+      setTaken({ visit, filled: false });
+      setShown(savedCard(saved));
+    }
   }
 
-  const { value, notice } = arrival;
-
-  return {
-    value,
-    shown:
-      notice === null ? null : { kind: "notice", key: notice, retry: null, url: value, seq: 0 },
-  };
-}
-
-function sharedCard(arrival: SavedArrival | null, items: ReadonlyArray<Item>): Shown | null {
-  const item = arrival === null ? undefined : items.find((each) => each.id === arrival.id);
-
-  return arrival === null || item === undefined
-    ? null
-    : {
-        kind: "item",
-        itemId: item.id,
-        change: arrival.refreshed ? "refreshed" : "added",
-        url: item.originalUrl,
-        seq: 0,
-      };
-}
-
-export function useShownCard(
-  { arrival, release }: Readonly<ShareHandoff>,
-  items: ReadonlyArray<Item>,
-) {
-  const [prefilled] = useState(() => prefilledBy(arrival));
-  const [saved, setSaved] = useState(() => (arrival?.kind === "saved" ? arrival : null));
-  const [own, setOwn] = useState(prefilled.shown);
-
   useEffect(() => {
-    if (arrival?.kind === "saved") {
-      release();
-    }
-  }, [arrival, release]);
+    if (arrival?.kind === "saved" && here) deliver(visit);
+    if (arrival?.kind === "prefill" && filled) hold(visit);
+  }, [arrival, deliver, filled, here, hold, visit]);
 
-  const show = useCallback((next: Shown | null) => {
-    setSaved(null);
-    setOwn(next);
-  }, []);
+  const release = useCallback(() => {
+    if (filled) deliver(visit);
+  }, [deliver, filled, visit]);
 
-  return { shown: own ?? sharedCard(saved, items), show, prefill: prefilled.value };
+  return { shown, setShown, value, setValue, release };
 }

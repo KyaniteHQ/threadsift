@@ -179,10 +179,12 @@ describe("a Highlight and a Reading progress are saved against the revision of t
       revision,
       selector: selectorIn(loaded.postText ?? "", passage),
     });
+    const { revision: itemRevision } = await instance.detail(id);
     const progress = await instance.send("PUT", `/api/items/${String(id)}/reading-progress`, {
       percent: 55,
       database: instance.database.libraryName(),
       revision,
+      itemRevision,
     });
 
     assert.deepEqual([highlight.status, progress.status], [201, 200]);

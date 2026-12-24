@@ -1,8 +1,7 @@
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import type { FocusEvent } from "react";
 
 import { shownUrl } from "../../src/core/contract/link-place.ts";
-import { ANNOUNCE_SETTLE_MS } from "./Announcement.tsx";
 import { Icon } from "./Icon.tsx";
 import type { Face } from "./paste-card.ts";
 import { PASTE_OPEN } from "./reader-text.ts";
@@ -54,36 +53,30 @@ function Actions({
   return (
     <div className="ps-acts">
       {actions === "open" || actions === "open-retry" ? (
-        <button type="button" className="btn btn-acc" onClick={open}>
+        <button type="button" className="btn" onClick={open}>
           {PASTE_OPEN}
         </button>
       ) : null}
       {actions === "retry" || actions === "open-retry" ? (
-        <button type="button" className="btn btn-acc" onClick={retry}>
+        <button type="button" className="btn" onClick={retry}>
           {RETRY_LABEL}
         </button>
       ) : null}
-      <button type="button" className="btn btn-plain" onClick={dismiss}>
+      <button type="button" className="btn btn-quiet" onClick={dismiss}>
         {DISMISS_LABEL}
       </button>
     </div>
   );
 }
 
-function CardTitle({ face, id, modal }: Readonly<{ face: Face; id: string; modal: boolean }>) {
-  const [entered, setEntered] = useState(false);
-  const reveal = useCallback(() => {
-    setEntered(true);
-  }, []);
-  if (!modal && entered) setEntered(false);
-  useAfter(modal && !entered, ANNOUNCE_SETTLE_MS, reveal);
+function CardTitle({ face, id }: Readonly<{ face: Face; id: string }>) {
   return (
     <p className="ps-head">
       <Icon
         name={face.icon}
         className={face.icon === "spin" ? `ic ${face.tone} spin` : `ic ${face.tone}`}
       />
-      <span id={id} className="ps-title" aria-hidden={(modal && !entered) || undefined}>
+      <span id={id} className="ps-title">
         {face.title}
       </span>
     </p>
@@ -94,7 +87,6 @@ export function PasteCard({
   titleId,
   url,
   face,
-  modal,
   saving,
   close,
   dismiss,
@@ -105,7 +97,6 @@ export function PasteCard({
   url: string;
   face: Face;
   saving: boolean;
-  modal: boolean;
   close: () => void;
   dismiss: () => void;
   retry: () => void;
@@ -115,14 +106,8 @@ export function PasteCard({
   useAfter(face.closes && !saving && !held, CLOSE_MS, close);
 
   return (
-    <div
-      role="group"
-      aria-label={face.name ?? undefined}
-      className="ps paste-card"
-      tabIndex={modal ? -1 : undefined}
-      {...handlers}
-    >
-      <CardTitle face={face} id={titleId} modal={modal} />
+    <div role="group" aria-label={face.name ?? undefined} className="ps paste-card" {...handlers}>
+      <CardTitle face={face} id={titleId} />
       {face.itemTitle === null ? null : <p className="ps-item">{face.itemTitle}</p>}
       {url === "" ? null : <p className="ps-url">{shownUrl(url)}</p>}
       {face.wait === null ? null : (

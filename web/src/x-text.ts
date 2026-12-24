@@ -3,11 +3,9 @@ import type { XBotState, XReaderChoice } from "../../src/core/contract/x-setting
 import { X_API_NOTICES, X_API_TEXT } from "./x-api-text.ts";
 
 export const X_TEXT = {
-  sectionTitle: "X posts",
-  intro:
-    "The chosen reader fetches each pasted X post link. The item shows the post and its replies like a Reddit thread. Links to X profiles and other X pages stay link-only items.",
+  help: "The chosen reader fetches each pasted X post link. The item shows the post and its replies like a Reddit thread. Links to X profiles and other X pages stay link-only items.",
   readerLabel: "Read X links with",
-  botLabel: "Grok Bot",
+  botState: "Grok Bot: {state}.",
   failed: "Couldn’t save the setting. Try again.",
   loadFailed: "Couldn’t load these settings. Reload the page.",
 } as const;

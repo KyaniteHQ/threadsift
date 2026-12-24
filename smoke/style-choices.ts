@@ -1,43 +1,46 @@
 import { expect } from "@playwright/test";
-import type { Browser, CDPSession, Locator, Page } from "@playwright/test";
+import type { Browser, CDPSession, Page } from "@playwright/test";
 
-import { SETTINGS } from "../design/system/settings-table.ts";
-import { DEFAULTS } from "../design/system/settings.ts";
-import { knownLook } from "../src/core/contract/look-contract.ts";
+import { LOOK_ROWS, STYLE } from "../design/system/settings-table.ts";
+import { DEFAULTS, STORAGE_KEY } from "../design/system/settings.ts";
+import { knownLook, LookRecord } from "../src/core/contract/look-contract.ts";
 import { sequence } from "../tools/readme-images/sequence.ts";
+import { ADD_LABEL } from "../web/src/text.ts";
 import { withSlowNetwork } from "./layout-shift-flow.ts";
-import { pickLayout } from "./screen-checks.ts";
-import { checkOtherBrowserLook, checkLegacyLook } from "./stored-look.ts";
+import {
+  checkExtensionPages,
+  checkFirstPaint,
+  checkFullStorage,
+  checkLegacyLook,
+  checkOtherBrowserLook,
+  checkRefusedStyle,
+} from "./stored-look.ts";
 
-const pickReading = (panel: Locator, group: string, value: string) =>
-  panel
-    .getByRole("radiogroup", { name: group })
-    .getByRole("radio", { name: value, exact: true })
-    .check();
+const DISPLAY_FACES = {
+  marker: "Besley Variable",
+  desk: "Cutive",
+  ink: "Libre Caslon Condensed Variable",
+  field: "National Park Variable",
+  gallery: "Belleza",
+  "reading-room": "Literata Variable",
+} as const;
 
-async function expectReadingText(text: Locator, hyphens: string, align: string): Promise<void> {
-  await expect(text).toHaveCSS("hyphens", hyphens);
-  await expect(text).toHaveCSS("text-align", align);
-}
-
-export async function checkPostReadingOptions(page: Page): Promise<void> {
+export async function checkTextWidth(page: Page): Promise<void> {
   const panel = page.getByRole("dialog", { name: "Look settings", exact: true });
   const reader = page.locator(".reader");
-  const post = reader.locator(".rd-orig .md p").first();
-  const comment = reader.locator(".rd-comments .md p").first();
+  const text = reader.locator(".rd-orig");
+  const widthAt = async (name: string) => {
+    await panel
+      .getByRole("radiogroup", { name: "Text width" })
+      .getByRole("radio", { name, exact: true })
+      .check();
+    await expect(page.locator(".app").first()).toHaveAttribute("data-width", name.toLowerCase());
+    return text.evaluate((element) => element.getBoundingClientRect().width);
+  };
   await reader.getByRole("button", { name: "Look settings" }).click();
-  await sequence(["Narrow", "Wide"], async (width) => {
-    await pickReading(panel, "Text width", width);
-    await pickReading(panel, "Justification", "Off");
-    await pickReading(panel, "Hyphenation", "On");
-    await expectReadingText(post, "auto", "start");
-    await expectReadingText(comment, "manual", "start");
-    await pickReading(panel, "Hyphenation", "Off");
-    await pickReading(panel, "Justification", "On");
-    await expectReadingText(post, "manual", "justify");
-    await expectReadingText(comment, "manual", "start");
-  });
-  await panel.getByRole("button", { name: "Reset look" }).click();
+  const narrow = await widthAt("Narrow");
+  expect(await widthAt("Wide")).toBeGreaterThan(narrow);
+  await panel.getByRole("button", { name: "Reset look", exact: true }).click();
   await page.keyboard.press("Escape");
 }
 
@@ -49,135 +52,111 @@ async function drawnFaces(session: CDPSession, selector: string): Promise<Array<
   return fonts.filter((face) => face.isCustomFont).map((face) => face.familyName);
 }
 
+async function checkEveryStyle(page: Page): Promise<void> {
+  const root = page.locator(".app").first();
+  const group = page.getByRole("radiogroup", { name: "Style", exact: true });
+  await sequence(STYLE.options, async ({ id, label }) => {
+    const face = DISPLAY_FACES[id];
+    const tile = group.locator(`.st-tile[data-style="${id}"]`);
+    await expect(tile.locator(".st-letter")).toHaveCSS(
+      "font-family",
+      new RegExp(`^"?${face}`, "u"),
+    );
+    await group.getByRole("radio", { name: label, exact: true }).check();
+    await expect(root).toHaveAttribute("data-style", id);
+    await expect(page.locator("html")).toHaveAttribute("data-style", id);
+    await expect(root).toHaveCSS("--f-display", new RegExp(`^"${face}"`, "u"));
+  });
+}
+
+async function keepsStyleBesideAnOlderTab(page: Page): Promise<void> {
+  const older = await page.context().newPage();
+  try {
+    await older.goto("/icon.svg");
+    const cached = await older.evaluate((key) => localStorage.getItem(key), STORAGE_KEY);
+    const kept = LookRecord.parse(JSON.parse(cached ?? "{}"));
+    await older.evaluate(
+      ([key, look]) => {
+        localStorage.setItem(key, look);
+      },
+      [
+        STORAGE_KEY,
+        JSON.stringify({ ...kept, style: "library", font: "library", size: "small" }),
+      ] as const,
+    );
+    const root = page.locator(".app").first();
+    await expect(root).toHaveAttribute("data-size", "small");
+    await expect(root).toHaveAttribute("data-style", "desk");
+  } finally {
+    await older.close();
+  }
+}
+
 export async function styleChoices(page: Page, browser: Browser): Promise<void> {
   const errors: Array<Error> = [];
   page.on("pageerror", (error) => errors.push(error));
-  expect(
-    (
-      await page.request.patch("/api/settings/look", {
-        data: { ...knownLook(DEFAULTS), accent: "rust" },
-      })
-    ).ok(),
-  ).toBe(true);
+  expect((await page.request.patch("/api/settings/look", { data: knownLook(DEFAULTS) })).ok()).toBe(
+    true,
+  );
   await page.goto("/");
   const root = page.locator(".app").first();
-  await expect(root).toHaveAttribute("data-hyphenation", "off");
-  await expect(root).toHaveAttribute("data-justify", "off");
+  await checkFirstPaint(page, browser);
+  await checkExtensionPages(browser);
   await checkLegacyLook(page);
-  await pickLayout(page, "Grid", "grid");
+  await checkRefusedStyle(page);
+  await checkFullStorage(page);
   const opener = page.getByRole("button", { name: "Look settings", exact: true }).first();
   const panel = page.getByRole("dialog", { name: "Look settings", exact: true });
-  await page.locator(".mh-nav").getByRole("link").last().focus();
+  const choose = (group: string, name: string) =>
+    panel
+      .getByRole("radiogroup", { name: group })
+      .getByRole("radio", { name, exact: true })
+      .check();
+  await opener.click();
+  await choose("Style", "Marker");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: ADD_LABEL, exact: true }).focus();
   await page.keyboard.press("Tab");
   await expect(opener).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(panel.getByRole("radio", { name: "Library" })).toBeFocused();
+  await expect(panel.getByRole("radio", { name: "Marker" })).toBeFocused();
   await page.keyboard.press("ArrowRight");
-  await expect(root).toHaveAttribute("data-style", "broadsheet");
+  await expect(root).toHaveAttribute("data-style", "desk");
   await page.keyboard.press("Escape");
   await expect(opener).toBeFocused();
   await page.keyboard.press("Enter");
-  const style = panel.getByRole("radiogroup", { name: "Style", exact: true });
-  const sample = panel.locator(".st-sample");
-  const paragraph = sample.locator("p");
-  const row = sample.locator(".st-sample-row");
-  const strip = sample.locator(".it-share");
-  const beforeSize = await paragraph.evaluate((p) => getComputedStyle(p).fontSize);
-  const beforePadding = await row.evaluate((r) => getComputedStyle(r).paddingBlockStart);
-  await expect(row.locator(".ic")).toBeVisible();
-  await sequence(
-    [
-      ["library", /Schibsted Grotesk/u, /Schibsted Grotesk/u],
-      ["broadsheet", /Source Serif 4/u, /Schibsted Grotesk/u],
-      ["workbench", /Schibsted Grotesk/u, /Commit Mono/u],
-    ] as const,
-    async ([id, reading, display]) => {
-      const tile = style.locator(`.st-tile[data-style="${id}"]`);
-      await expect(tile).toHaveCSS("font-family", reading);
-      await expect(tile.locator(".st-letter")).toHaveCSS("font-family", display);
-    },
-  );
+  await checkEveryStyle(page);
+  const title = page.locator(".it-title").first();
+  const sizeOf = () => title.evaluate((element) => getComputedStyle(element).fontSize);
+  const medium = await sizeOf();
   await sequence(
     [
       ["Theme", "Sepia", "data-theme", "sepia"],
       ["Text size", "Large", "data-size", "large"],
       ["Text width", "Narrow", "data-width", "narrow"],
-      ["Hyphenation", "On", "data-hyphenation", "on"],
-      ["Density", "Comfortable", "data-density", "comfortable"],
       ["Card images", "Off", "data-images", "off"],
     ] as const,
     async ([label, name, attribute, value]) => {
-      await panel
-        .getByRole("radiogroup", { name: label })
-        .getByRole("radio", { name, exact: true })
-        .check();
+      await choose(label, name);
       await expect(root).toHaveAttribute(attribute, value);
     },
   );
-  await expectReadingText(paragraph, "auto", "start");
-  await pickReading(panel, "Hyphenation", "Off");
-  await pickReading(panel, "Justification", "On");
-  await expect(root).toHaveAttribute("data-justify", "on");
-  await expectReadingText(paragraph, "manual", "justify");
-  await pickReading(panel, "Hyphenation", "On");
-  await expect(paragraph).not.toHaveCSS("font-size", beforeSize);
-  await expect(row).not.toHaveCSS("padding-block-start", beforePadding);
-  await expect(row.locator(".ic")).toBeHidden();
-  await expect(strip).toBeVisible();
-  const font = panel.getByRole("combobox", { name: "Font" });
-  await style.getByRole("radio", { name: "Library" }).check();
-  const check = async (
-    material: string,
-    override: string,
-    readingFace: string,
-    textFace: string,
-  ) => {
-    const expectMaterial = async () => {
-      await expect(root).toHaveAttribute("data-style", material);
-      await expect(root).toHaveCSS("--hw", material === "broadsheet" ? "2px" : "1px");
-      await expect(root).toHaveCSS("--r2", material === "broadsheet" ? "0px" : "2px");
-      await expect(root).toHaveCSS("--nc", material === "workbench" ? "0" : /^0?\.005$/u);
-    };
-    await style.locator(`input[value="${material}"]`).check();
-    await expectMaterial();
-    await expect(font).toHaveValue(material);
-    await expect(root).toHaveCSS(
-      "--f-display",
-      material === "workbench" ? /Commit Mono/u : /Schibsted Grotesk/u,
-    );
-    await expect(root).toHaveCSS("--f-read", new RegExp(readingFace, "u"));
-    await expect(root).toHaveCSS("--accent-hue", "145");
-    await font.selectOption(override);
-    await expect(root).toHaveAttribute("data-font", override);
-    await expect(paragraph).toHaveCSS("font-family", new RegExp(textFace, "u"));
-    const moss = await strip.evaluate((bar) => getComputedStyle(bar).backgroundImage);
-    await panel.getByRole("radio", { name: "Cobalt" }).check();
-    await expect(strip).not.toHaveCSS("background-image", moss);
-    await expect(root).toHaveCSS("--f-read", new RegExp(textFace, "u"));
-    await expect(root).toHaveCSS("--accent-hue", "258");
-    await expect(root).toHaveAttribute("data-accent", "cobalt");
-    await expectMaterial();
-  };
-  await expect(font.getByRole("option")).toHaveCount(4);
+  await expect(title).not.toHaveCSS("font-size", medium);
   await withSlowNetwork(page, async (network) => {
     await network.send("DOM.enable");
     await network.send("CSS.enable");
-    await check("workbench", "atkinson", "Schibsted Grotesk", "Atkinson Hyperlegible Next");
+    await choose("Style", "Desk");
     await expect
-      .poll(() => drawnFaces(network, ".st-sample p"))
-      .toContain("Atkinson Hyperlegible Next");
-    await expect
-      .poll(() => drawnFaces(network, ".it-strip .it-src span"))
-      .toContain("Atkinson Hyperlegible Mono ExtraLight");
+      .poll(() => drawnFaces(network, ".masthead .wordmark"))
+      .toContain(DISPLAY_FACES.desk);
   });
-  await check("broadsheet", "library", "Source Serif 4", "Schibsted Grotesk");
-  await check("workbench", "broadsheet", "Schibsted Grotesk", "Source Serif 4");
+  await keepsStyleBesideAnOlderTab(page);
+  await choose("Text size", "Large");
   const context = await browser.newContext({ baseURL: new URL(page.url()).origin });
   await context.addCookies(await page.context().cookies());
   const second = await context.newPage();
   const other = second.locator(".app").first();
   await second.goto("/");
-  await second.reload();
   await checkOtherBrowserLook(other);
   await second.getByRole("button", { name: "Look settings", exact: true }).first().click();
   await second
@@ -185,37 +164,28 @@ export async function styleChoices(page: Page, browser: Browser): Promise<void> 
     .getByRole("radio", { name: "Small" })
     .check();
   await page.reload();
-  await expect(root).toHaveAttribute("data-style", "workbench");
-  await expect(root).toHaveAttribute("data-font", "broadsheet");
-  await expect(root).toHaveCSS("--accent-hue", "258");
-  await page.getByRole("button", { name: "Look settings", exact: true }).first().click();
-  await panel.getByRole("button", { name: "Reset look" }).click();
-  await expectReadingText(paragraph, "manual", "start");
+  await expect(root).toHaveAttribute("data-style", "desk");
+  await opener.click();
+  await panel.getByRole("button", { name: "Reset look", exact: true }).click();
   const expectReset = async () => {
     await sequence(
-      SETTINGS.filter((setting) => setting.look),
+      LOOK_ROWS.filter((setting) => setting.look),
       async ({ attribute, key }) => {
         await expect(root).toHaveAttribute(attribute, DEFAULTS[key]);
       },
     );
     await expect(root).toHaveAttribute("data-theme", "sepia");
-    await expect(root).toHaveAttribute("data-layout", "grid");
-    await expect(root).toHaveCSS("--accent-hue", "145");
   };
   await expectReset();
   await page.reload();
   await expectReset();
   await second.reload();
-  await expect(other).toHaveAttribute("data-style", "library");
-  await expect(other).toHaveAttribute("data-hyphenation", "off");
-  await expect(other).toHaveAttribute("data-justify", "off");
-  await expect(other).toHaveAttribute("data-accent", "moss");
+  await expect(other).toHaveAttribute("data-style", DEFAULTS.style);
   await expect(other).toHaveAttribute("data-theme", "sepia");
   await expect(other).toHaveAttribute("data-size", "small");
   await context.close();
   await opener.click();
-  await panel.getByRole("radio", { name: "Light", exact: true }).check();
+  await choose("Theme", "Light");
   await page.keyboard.press("Escape");
-  await pickLayout(page, "List", "list");
   expect(errors).toEqual([]);
 }

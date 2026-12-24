@@ -2,6 +2,8 @@ import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import { z } from "zod";
 
+import { NEXT_ITEM, PREVIOUS_ITEM } from "../web/src/reader-text.ts";
+
 const MotionsSchema = z.array(
   z.object({
     done: z.boolean(),
@@ -118,7 +120,7 @@ export async function checkReducedMotion(
   const step = await motionOf(
     page,
     async () => {
-      await page.keyboard.press("j");
+      await page.getByRole("button", { name: NEXT_ITEM, exact: true }).click();
       await expect(title).not.toHaveText(itemTitle);
     },
     1,
@@ -127,6 +129,6 @@ export async function checkReducedMotion(
     step.every((run) => run.moved.length === 0 && run.faded.length === 0),
     "a reduced-motion step stays still",
   ).toBe(true);
-  await page.keyboard.press("k");
+  await page.getByRole("button", { name: PREVIOUS_ITEM, exact: true }).click();
   await expect(title).toHaveText(itemTitle);
 }

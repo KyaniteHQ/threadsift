@@ -1,18 +1,15 @@
 import { UNTITLED } from "../../src/core/contract/reader-text.ts";
-import { NEWEST_FIRST } from "./text.ts";
 
 export const HIGHLIGHTS_PAGE = {
   masthead: "Highlights",
   title: "Highlights",
   searchLabel: "Search highlights and notes",
   searchPlaceholder: "Word or phrase",
+  showFiltered: "Show highlights",
   loading: "Loading highlights and notes…",
-  loadFailed: "Couldn’t load highlights and notes.",
   emptyHeading: "No highlights or notes yet",
-  emptyLine: "Select a passage in the reader and choose Keep, or write in the Note box.",
-  sort: NEWEST_FIRST,
+  emptyLine: "Select text in the reader and choose Highlight, or write a note.",
   noResults: "No highlights or notes match",
-  kindHighlight: "Highlight",
   kindNote: "Note",
   untitled: UNTITLED,
   loadMoreFailed: "Couldn’t load more highlights and notes.",

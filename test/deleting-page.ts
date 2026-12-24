@@ -1,0 +1,113 @@
+import type { TestContext } from "node:test";
+
+import { NOW_HEADER } from "../src/core/contract/access-contract.ts";
+import { setUnauthorizedListener } from "../web/src/calls.ts";
+import { hearInstanceTime } from "../web/src/instance-clock.ts";
+import { libraryDeletions } from "../web/src/library-deletions.ts";
+import type { PressedItem } from "../web/src/pressed-item.ts";
+import { signInOf } from "./guarded-delete-fixtures.ts";
+import { Instance } from "./instance.ts";
+import { keptGlobals } from "./kept-globals.ts";
+import { listening } from "./loopback-server.ts";
+import { storedItem } from "./reading-fixtures.ts";
+
+const TITLE = "Private title";
+
+export interface Way {
+  readonly library?: string;
+  readonly signIn?: string;
+  readonly cookie?: string;
+  readonly route?: string;
+  readonly aheadMs?: number;
+  readonly processing?: true;
+}
+
+async function reachedBy(
+  t: TestContext,
+  instance: Instance,
+  { cookie = instance.ownerCookie, route = "delete" }: Way,
+): Promise<void> {
+  const server = await listening((request) => instance.fetch(request));
+  const send = globalThis.fetch;
+
+  t.after(() => server.stop());
+  t.mock.method(globalThis, "fetch", (path: string, init: RequestInit) => {
+    const headers = new Headers(init.headers);
+
+    headers.set("cookie", cookie);
+    headers.set("origin", server.url);
+
+    return send(`${server.url}${path.replace(/delete$/u, route)}`, { ...init, headers });
+  });
+}
+
+function pageTimers(t: TestContext): ReadonlyArray<() => void> {
+  const timers: Array<() => void> = [];
+
+  t.after(keptGlobals(["window"]));
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: {
+      setTimeout: (run: () => void) => {
+        timers.push(run);
+      },
+      clearTimeout: () => {},
+    },
+  });
+
+  return timers;
+}
+
+export async function deletingPage(t: TestContext, way: Way = {}) {
+  const instance = await Instance.start();
+
+  t.after(() => instance.close());
+  await instance.setUp();
+
+  const id = await storedItem(instance.core.db, { title: TITLE });
+  const signIn = way.signIn ?? (await signInOf(instance));
+  const library = way.library ?? instance.database.libraryName();
+  const events: Array<string> = [];
+  const notes = (event: string) => () => {
+    events.push(event);
+  };
+  const timers = pageTimers(t);
+
+  await reachedBy(t, instance, way);
+  hearInstanceTime(new Headers({ [NOW_HEADER]: String(Date.now() + (way.aheadMs ?? 0)) }));
+  setUnauthorizedListener(notes("signed out"));
+  t.after(() => {
+    setUnauthorizedListener(null);
+  });
+
+  const deletions = libraryDeletions(
+    { name: library, recheck: notes("reads the session again") },
+    { current: signIn },
+    () => ({
+      take: ({ revision }) => {
+        events.push(`takes revision ${String(revision)}`);
+      },
+      confirm: () => Promise.resolve(true),
+      reload: notes("reads the list again"),
+    }),
+    () => {},
+  );
+  const pressed: PressedItem = {
+    id,
+    revision: 0,
+    title: TITLE,
+    processing: way.processing ?? false,
+  };
+
+  return {
+    instance,
+    id,
+    library,
+    events,
+    deletions,
+    press: () => {
+      deletions.press(pressed);
+      timers.at(-1)?.();
+    },
+  };
+}

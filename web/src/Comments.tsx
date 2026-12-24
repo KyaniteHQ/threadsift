@@ -1,15 +1,17 @@
-import { useRef } from "react";
+import { useCallback, useRef } from "react";
 import type { CSSProperties } from "react";
 
 import type { CommentNode } from "../../src/core/contract/comment-view.ts";
 import type { ItemDetail } from "../../src/core/contract/item-detail-wire.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
-import { COMMENTS_TITLE, CONTEXT_LABEL, STUB_TEXTS } from "../../src/core/contract/reader-text.ts";
+import { COMMENTS_TITLE, STUB_TEXTS } from "../../src/core/contract/reader-text.ts";
+import { useOpenOnReveal } from "./highlights-context.ts";
+import { Icon } from "./Icon.tsx";
 import { KeptComment } from "./KeptComment.tsx";
 import { LoadComments } from "./LoadComments.tsx";
 import { commentsSectionOf } from "./reader-sections.ts";
 import type { CommentsSection } from "./reader-sections.ts";
-import { countLabel } from "./reader-text.ts";
+import { repliesLabel, repliesToggleLabel } from "./reader-text.ts";
 import { CommentNote } from "./ReaderNote.tsx";
 import { useCommentPages } from "./use-comment-pages.ts";
 import type { Branch } from "./use-comment-pages.ts";
@@ -20,16 +22,7 @@ function depthStyle(depth: number): CSSProperties {
 }
 
 function Stub({ kind }: Readonly<{ kind: keyof typeof STUB_TEXTS }>) {
-  const text = STUB_TEXTS[kind];
-
-  return (
-    <div className="cm-stub">
-      {kind === "more" ? null : <span className="cm-ctx">{CONTEXT_LABEL}</span>}
-      <span className="cm-prev" title={text}>
-        {text}
-      </span>
-    </div>
-  );
+  return <p className="cm-stub">{STUB_TEXTS[kind]}</p>;
 }
 
 function Node({ node, source }: Readonly<{ node: CommentNode; source: Item["source"] }>) {
@@ -48,52 +41,100 @@ function Node({ node, source }: Readonly<{ node: CommentNode; source: Item["sour
   }
 }
 
-function classesOf(node: Readonly<CommentNode>, first: boolean): string {
-  return [
-    "cm",
-    ...(node.depth === 0 && !first ? ["top"] : []),
-    ...(node.depth > 2 ? ["deep"] : []),
-  ].join(" ");
+type RowProps = Readonly<{
+  branch: Branch;
+  load: (id: string) => void;
+  source: Item["source"];
+}>;
+
+function Row({ branch: { node, deferred }, load, source }: RowProps) {
+  return deferred ? (
+    <LoadComments id={node.id} load={load} />
+  ) : (
+    <Node node={node} source={source} />
+  );
 }
 
-function Branches({
+function Replies({
   branches,
   load,
-  owner,
-  first,
-}: Readonly<{
-  branches: ReadonlyArray<Branch>;
-  load: (id: string) => void;
-  owner: Readonly<Pick<Item, "source">>;
-  first: boolean;
-}>) {
+  source,
+}: Readonly<{ branches: ReadonlyArray<Branch> } & Omit<RowProps, "branch">>) {
+  if (branches.length === 0) return null;
+
   return (
     <ol role="list" className="tree">
-      {branches.map(({ node, deferred, replies }, index) => (
-        <li
-          key={node.id}
-          className={classesOf(node, first && index === 0)}
-          style={depthStyle(node.depth)}
-        >
+      {branches.map((branch) => (
+        <li key={branch.node.id} className="cm" style={depthStyle(branch.node.depth)}>
           <div className="cm-row" tabIndex={-1}>
-            {deferred ? (
-              <LoadComments id={node.id} load={load} />
-            ) : (
-              <Node node={node} source={owner.source} />
-            )}
+            <Row branch={branch} load={load} source={source} />
           </div>
-          {replies.length === 0 ? null : (
-            <Branches load={load} branches={replies} owner={owner} first={false} />
-          )}
+          <Replies branches={branch.replies} load={load} source={source} />
         </li>
       ))}
     </ol>
   );
 }
 
+function holds({ node, replies }: Readonly<Branch>, id: string): boolean {
+  return node.id === id || replies.some((reply) => holds(reply, id));
+}
+
+function FoldButton({
+  node,
+  open,
+  toggle,
+}: Readonly<{ node: CommentNode; open: boolean; toggle: () => void }>) {
+  const author = node.kind === "comment" ? node.author : null;
+
+  return (
+    <button
+      type="button"
+      className="cm-toggle"
+      aria-expanded={open}
+      aria-label={repliesToggleLabel(author)}
+      onClick={toggle}
+    >
+      <Icon name={open ? "minus" : "plus"} className="ic" />
+    </button>
+  );
+}
+
+function Thread({
+  branch,
+  load,
+  source,
+  count,
+}: Readonly<{
+  branch: Branch;
+  load: (id: string) => void;
+  source: Item["source"];
+  count: number;
+}>) {
+  const { node, deferred, replies } = branch;
+  const [open, setOpen] = useOpenOnReveal(({ key }) => holds(branch, key), true);
+
+  const toggle = useCallback(() => {
+    setOpen((now) => !now);
+  }, [setOpen]);
+
+  const folds = !deferred && count > 0;
+
+  return (
+    <li className={open ? "cm cm-thread" : "cm cm-thread shut"} style={depthStyle(node.depth)}>
+      <div className="cm-row" tabIndex={-1}>
+        <Row branch={branch} load={load} source={source} />
+        {open ? null : <p className="cm-hidden">{repliesLabel(count)}</p>}
+        {folds ? <FoldButton node={node} open={open} toggle={toggle} /> : null}
+      </div>
+      {open ? <Replies branches={replies} load={load} source={source} /> : null}
+    </li>
+  );
+}
+
 function CommentTree({
   item,
-  section: { counts, note, action },
+  section: { note, action },
   announce,
   tryAgain,
   nodes,
@@ -107,16 +148,13 @@ function CommentTree({
   id: string;
 }>) {
   const heading = useRef<HTMLHeadingElement>(null);
-  const { branches, load } = useCommentPages(nodes, item.id);
+  const { branches, counts, load } = useCommentPages(nodes, item.id);
 
   return (
     <section id={id} className="rd-comments">
-      <div className="rd-sec-h">
-        <h3 ref={heading} className="rd-h" tabIndex={-1}>
-          {COMMENTS_TITLE}
-        </h3>
-        {counts === null ? null : <p className="rd-count">{countLabel(counts)}</p>}
-      </div>
+      <h3 ref={heading} className="rd-h" tabIndex={-1}>
+        {COMMENTS_TITLE}
+      </h3>
       <CommentNote
         item={item}
         note={note}
@@ -126,7 +164,17 @@ function CommentTree({
         tryAgain={tryAgain}
       />
       {branches.length === 0 ? null : (
-        <Branches load={load} branches={branches} owner={item} first />
+        <ol role="list" className="tree">
+          {branches.map((branch) => (
+            <Thread
+              key={branch.node.id}
+              branch={branch}
+              load={load}
+              source={item.source}
+              count={counts.get(branch.node.id) ?? 0}
+            />
+          ))}
+        </ol>
       )}
     </section>
   );

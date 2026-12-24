@@ -1,16 +1,16 @@
 import { z } from "zod";
 
 import { CommentCountSchema } from "./comment-view.ts";
-import { DigestFailureSchema } from "./digest-failure.ts";
+import { DIGEST_FIELDS } from "./digest-fields.ts";
 import { FETCH_RESULTS } from "./fetch-results.ts";
-import { DIGEST_OUTCOMES, KINDS, SOURCES } from "./item-contract.ts";
+import { KINDS, SOURCES } from "./item-contract.ts";
 import { ItemImageSchema } from "./item-image.ts";
 import { WAIT_REASONS } from "./job-contract.ts";
 import { ReadingProgressSchema } from "./reading-progress.ts";
 import { withShownStatus } from "./shown-status.ts";
 import { X_READ_NOTES } from "./x-read-note.ts";
 
-export { DigestFailureSchema, ReadingProgressSchema };
+export { ReadingProgressSchema };
 
 export const HttpUrlSchema = z.url({ protocol: /^https?$/u });
 
@@ -47,16 +47,7 @@ export const ItemBaseSchema = z.object({
     .describe(
       "The title the library shows for the Item: `digestTitle`, or `title` when the Item has no Digest title. Null when it has neither.",
     ),
-  digestTitle: z.string().nullable(),
-  digestTopic: z.string().nullable(),
-  digestTopicKey: z
-    .string()
-    .nullable()
-    .describe(
-      "The key the Instance stores the Item's Topic under, which is the address of its Topic page, or null when the Item has no Topic.",
-    ),
-  digestOutcome: z.enum(DIGEST_OUTCOMES),
-  digestFailure: DigestFailureSchema.nullable(),
+  ...DIGEST_FIELDS,
   author: z.string().nullable(),
   community: z.string().nullable(),
   fetchedAt: z.number().int().nullable(),
@@ -65,11 +56,16 @@ export const ItemBaseSchema = z.object({
     .int()
     .nonnegative()
     .describe(
-      "Rises with every stored change to what the Item shows: its link, text, thread, images, repository, Digest, Tags, Topic, Related Items, Highlights and Note. A change to the title of an Item among its Related Items raises it too. Reading progress does not raise it.",
+      "Rises with every stored change to what the Item shows: its link, text, thread, images, repository, Digest, Tags, Topic, Related Items, Highlights and Note. A change to the title of an Item among its Related Items raises it too. A mark as read or unread raises it, and so does a Paste that stores a short link for the Item or finds its short link failing again. Reading progress does not.",
     ),
   fetch: z.enum(FETCH_RESULTS).nullable(),
   xNote: z.enum(X_READ_NOTES).nullable(),
   readingProgress: ReadingProgressSchema.nullable(),
+  readToEnd: z
+    .boolean()
+    .describe(
+      "True when the Item is Read: the owner read it to its end or marked it as read. An Item that is not Read and holds a `readingProgress` is Started, and one without is Unread.",
+    ),
   stars: z.number().int().nonnegative().nullable(),
   commentCount: CommentCountSchema.nullable(),
   wait: WaitSchema.nullable(),

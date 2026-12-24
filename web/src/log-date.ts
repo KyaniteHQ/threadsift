@@ -8,12 +8,6 @@ export function localDate(at: number): string {
   return calendarDate(new Date(at));
 }
 
-export function localTime(at: number): string {
-  const day = new Date(at);
-
-  return `${pad(day.getHours())}:${pad(day.getMinutes())}`;
-}
-
 export function daysOf<Row extends Readonly<{ at: number }>>(
   rows: ReadonlyArray<Row>,
 ): ReadonlyArray<readonly [string, ReadonlyArray<Row>]> {

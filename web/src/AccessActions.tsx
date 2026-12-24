@@ -7,11 +7,12 @@ import { plural } from "./plural.ts";
 import { useShell } from "./shell-context.ts";
 
 export function SignOutAll() {
-  const { signedOut } = useShell();
+  const { startSignOut } = useShell();
   const endSessions = useCallback(async () => {
+    const finish = startSignOut();
     const result = await logOutEveryBrowser();
-    signedOut(result === "expired" ? LOGIN.signOutAllExpired : undefined);
-  }, [signedOut]);
+    finish(result === "expired" ? LOGIN.signOutAllExpired : undefined);
+  }, [startSignOut]);
   return (
     <ConfirmAccessAction
       label={SETTINGS.signOutAll}

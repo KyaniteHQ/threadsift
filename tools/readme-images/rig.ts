@@ -14,6 +14,7 @@ export interface View {
   readonly width: number;
   readonly height: number;
   readonly scale: number;
+  readonly phone?: boolean;
 }
 
 type CaptureContext = Readonly<
@@ -54,10 +55,12 @@ export async function launchRig(scratch: string): Promise<LaunchedRig> {
   return {
     rig: {
       scratch,
-      inContext: async ({ width, height, scale }, work) => {
+      inContext: async ({ width, height, scale, phone = false }, work) => {
         const context = await browser.newContext({
           viewport: { width, height },
           deviceScaleFactor: scale,
+          isMobile: phone,
+          hasTouch: phone,
           timezoneId: "UTC",
           locale: "en-US",
         });

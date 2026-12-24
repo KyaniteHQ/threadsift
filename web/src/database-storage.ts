@@ -1,6 +1,10 @@
 import { z } from "zod";
 
-import { changeStorage, readStorage } from "./storage-change.ts";
+import { heldDraft, heldDraftKeys, holdDraft, releaseDraft } from "./draft-memory.ts";
+import type { OldCopy } from "./draft-memory.ts";
+import { dropSavesWhere } from "./save-memory.ts";
+import { changeStorage, readStorage, storedKeys, unstore } from "./storage-change.ts";
+import type { StorageOf } from "./storage-change.ts";
 
 const NOTE_DRAFTS = "threadsift.note-draft.";
 
@@ -8,9 +12,11 @@ export const RESTORE_FINGERPRINTS = "threadsift.restore.";
 
 export const MODEL_LAYOUTS = "threadsift.model-layouts.";
 
-type StoragePrefix = typeof NOTE_DRAFTS | typeof RESTORE_FINGERPRINTS | typeof MODEL_LAYOUTS;
+export const READING_ITEM = "threadsift.reading.";
 
-const PREFIXES: ReadonlyArray<StoragePrefix> = [NOTE_DRAFTS, RESTORE_FINGERPRINTS, MODEL_LAYOUTS];
+const PREFIXES = [NOTE_DRAFTS, RESTORE_FINGERPRINTS, MODEL_LAYOUTS, READING_ITEM] as const;
+
+type StoragePrefix = (typeof PREFIXES)[number];
 
 const ENTERED = "threadsift.database";
 
@@ -35,25 +41,29 @@ function databaseOfKey(key: string): string | null | undefined {
   return database ?? null;
 }
 
-type StorageOf = () => Storage;
-
 const local: StorageOf = () => localStorage;
 
 const tab: StorageOf = () => sessionStorage;
 
-function removeKeysWhere(storageOf: StorageOf, removes: (key: string) => boolean): void {
-  changeStorage(() => {
-    const storage = storageOf();
+const WHATEVER: OldCopy = { holding: null };
 
-    for (const key of Object.keys(storage)) {
-      if (removes(key)) storage.removeItem(key);
-    }
-  });
+function dropText(key: string): void {
+  holdDraft(key, { text: null, old: WHATEVER });
 }
 
 function removeEntriesWhere(removes: (key: string) => boolean): void {
-  removeKeysWhere(local, removes);
-  removeKeysWhere(tab, removes);
+  const keys = new Set([...storedKeys(local), ...storedKeys(tab), ...heldDraftKeys()]);
+
+  dropSavesWhere(removes);
+
+  for (const key of keys) {
+    if (!removes(key)) continue;
+
+    const removed = [local, tab].map((storageOf) => unstore(storageOf, key));
+
+    if (!removed.includes(false)) releaseDraft(key);
+    else if (key.startsWith(NOTE_DRAFTS)) dropText(key);
+  }
 }
 
 type Entered = z.output<typeof EnteredSchema>;
@@ -96,14 +106,21 @@ function markEntered(database: string | null, enteredAt: number): boolean {
 }
 
 function entering({ database, arrivedAt }: Readonly<Observation>): void {
-  const written = markEntered(database, arrivedAt);
+  const ofAnotherLibrary = (key: string): boolean => {
+    const owner = databaseOfKey(key);
 
-  if (written) {
-    removeEntriesWhere((key) => {
-      const owner = databaseOfKey(key);
+    return owner !== undefined && owner !== database;
+  };
 
-      return owner !== undefined && owner !== database;
-    });
+  if (markEntered(database, arrivedAt)) removeEntriesWhere(ofAnotherLibrary);
+  else forgetHeldWhere(ofAnotherLibrary);
+}
+
+function forgetHeldWhere(releases: (key: string) => boolean): void {
+  dropSavesWhere(releases);
+
+  for (const key of heldDraftKeys()) {
+    if (releases(key)) dropText(key);
   }
 }
 
@@ -134,28 +151,46 @@ function forget(): void {
   removeEntriesWhere((key) => PREFIXES.some((prefix) => key.startsWith(prefix)));
 }
 
-export function forgetLibraryEntries(): Promise<void> {
-  return acrossTabs(forget);
+export function forgetLibraryEntries(signedOut: () => boolean): Promise<void> {
+  return acrossTabs(() => {
+    if (signedOut()) forget();
+  });
 }
 
-export function forgetTabDraftsOfOtherLibraries(): void {
+export function forgetTabNotesOfOtherLibraries(): void {
   const entered = enteredBefore();
 
   if (entered === null) return;
 
-  removeKeysWhere(tab, (key) => {
+  const ofAnotherLibrary = (key: string): boolean => {
     const owner = databaseOfKey(key);
 
     return key.startsWith(NOTE_DRAFTS) && owner !== undefined && owner !== entered.database;
-  });
+  };
+
+  for (const key of storedKeys(tab)) {
+    if (ofAnotherLibrary(key) && !unstore(tab, key)) dropText(key);
+  }
+
+  forgetHeldWhere(ofAnotherLibrary);
 }
 
 function keyOf(prefix: StoragePrefix, database: string, id: number): string {
   return `${prefix}${database}.${String(id)}`;
 }
 
+export function noteKey(database: string, id: number): string {
+  return keyOf(NOTE_DRAFTS, database, id);
+}
+
 function isEntered(database: string): boolean {
   return enteredBefore()?.database === database;
+}
+
+export function isLeft(database: string): boolean {
+  const entered = enteredBefore();
+
+  return entered !== null && entered.database !== database;
 }
 
 function store(storageOf: StorageOf, database: string, key: string, text: string): boolean {
@@ -167,12 +202,6 @@ function store(storageOf: StorageOf, database: string, key: string, text: string
   );
 }
 
-function unstore(storageOf: StorageOf, key: string): boolean {
-  return changeStorage(() => {
-    storageOf().removeItem(key);
-  });
-}
-
 export function readEntry(prefix: StoragePrefix, database: string, id: number): string | null {
   return readStorage(() => localStorage.getItem(keyOf(prefix, database, id)), null);
 }
@@ -181,33 +210,81 @@ export function writeEntry(prefix: StoragePrefix, database: string, id: number, 
   return store(local, database, keyOf(prefix, database, id), text);
 }
 
-export function readOldDraft(database: string, id: number): string | null {
-  return isEntered(database) ? readEntry(NOTE_DRAFTS, database, id) : null;
+export interface DraftCopy {
+  readonly text: string;
+  readonly old: OldCopy | null;
 }
 
-export function removeOldDraft(database: string, id: number, holding?: string): boolean {
-  const key = keyOf(NOTE_DRAFTS, database, id);
+interface DraftCopies {
+  readonly read: boolean;
+  readonly held: boolean;
+  readonly copies: ReadonlyArray<DraftCopy>;
+}
 
-  return (
-    isEntered(database) &&
-    changeStorage(() => {
-      if (holding === undefined || localStorage.getItem(key) === holding) {
-        localStorage.removeItem(key);
-      }
-    })
+export function readDrafts(database: string, id: number): DraftCopies {
+  const key = noteKey(database, id);
+  const inMemory = heldDraft(key);
+
+  if (inMemory !== null) {
+    const { text, old } = inMemory;
+
+    return { read: true, held: text !== null, copies: text === null ? [] : [{ text, old }] };
+  }
+
+  const stored = readStorage(
+    () => ({ own: sessionStorage.getItem(key), old: localStorage.getItem(key) }),
+    null,
   );
+
+  if (stored === null || !isEntered(database)) return { read: false, held: false, copies: [] };
+
+  const { own, old } = stored;
+
+  return {
+    read: true,
+    held: false,
+    copies: [
+      ...(own === null ? [] : [{ text: own, old: null }]),
+      ...(old === null ? [] : [{ text: old, old: { holding: old } }]),
+    ],
+  };
 }
 
-export function readTabDraft(database: string, id: number): string | null {
-  return isEntered(database)
-    ? readStorage(() => sessionStorage.getItem(keyOf(NOTE_DRAFTS, database, id)), null)
-    : null;
+function removeOld(key: string, { holding }: OldCopy): boolean {
+  return changeStorage(() => {
+    if (holding === null || localStorage.getItem(key) === holding) localStorage.removeItem(key);
+  });
 }
 
-export function writeTabDraft(database: string, id: number, text: string): boolean {
-  return store(tab, database, keyOf(NOTE_DRAFTS, database, id), text);
+export type DraftPlace = "stored" | "held" | "dropped";
+
+export function changeDraft(
+  database: string,
+  id: number,
+  text: string | null,
+  replaces: OldCopy | null,
+): DraftPlace {
+  const key = noteKey(database, id);
+
+  if (isLeft(database)) return "dropped";
+
+  const old = replaces ?? heldDraft(key)?.old ?? null;
+  const removes = text === null && isEntered(database);
+  const changed = text === null ? removes && unstore(tab, key) : store(tab, database, key, text);
+  const oldGone = old === null || ((changed || removes) && removeOld(key, old));
+
+  if (changed && oldGone) releaseDraft(key);
+  else holdDraft(key, { text, old: oldGone ? null : old });
+
+  return changed || text === null ? "stored" : "held";
 }
 
-export function removeTabDraft(database: string, id: number): boolean {
-  return isEntered(database) && unstore(tab, keyOf(NOTE_DRAFTS, database, id));
+export function dropHeldText(database: string, id: number): void {
+  const key = noteKey(database, id);
+
+  if (heldDraft(key)?.text !== null) releaseDraft(key);
+}
+
+export function forgetDrafts(database: string, id: number): void {
+  changeDraft(database, id, null, WHATEVER);
 }

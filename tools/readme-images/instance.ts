@@ -21,6 +21,8 @@ const SESSION_POLL_MS = 250;
 
 const STDERR_TAIL = 1500;
 
+const DATA_FOLDER = "data";
+
 const SessionSchema = z.object({ state: z.string() });
 
 const LibrarySchema = z.object({ database: z.string().min(1) });
@@ -40,6 +42,8 @@ export interface Instance {
   readonly send: (method: string, path: string, body?: Json, signal?: AbortSignal) => Promise<Json>;
   readonly cookie: string;
   readonly ownerKey: string;
+  readonly library: string;
+  readonly databaseFile: string;
 }
 
 interface Server {
@@ -94,7 +98,7 @@ function serverEnv(where: {
 }
 
 function spawnServer(root: string, scratch: string, port: number, code: string): Server {
-  const dataDir = join(scratch, "data");
+  const dataDir = join(scratch, DATA_FOLDER);
   const home = join(scratch, "home");
 
   mkdirSync(dataDir);
@@ -230,6 +234,8 @@ export async function startInstance(
     base,
     cookie,
     ownerKey,
+    library: database,
+    databaseFile: join(scratch, DATA_FOLDER, "threadsift.db"),
     send: (method, path, body, signal) => call(base, session, method, path, body, signal),
   };
 }

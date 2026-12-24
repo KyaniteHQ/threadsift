@@ -86,12 +86,19 @@ export { xVerifications } from "./x-verification-tables.ts";
 
 export { aiTasks } from "./ai-task-tables.ts";
 
-export { catalogVersionRow, catalogVersion, tags, topics } from "./catalog-tables.ts";
+export { TOPIC_COLOR, catalogVersionRow, catalogVersion, tags, topics } from "./catalog-tables.ts";
 
 export { digestXPosts, digests } from "./digest-tables.ts";
 
 export { suppliedDigests } from "./supplied-digest-tables.ts";
 
-export { type ItemRow, githubRepos, itemRevisions, itemTags, items } from "./item-tables.ts";
+export {
+  IS_READ,
+  type ItemRow,
+  githubRepos,
+  itemRevisions,
+  itemTags,
+  items,
+} from "./item-tables.ts";
 
 export { type JobClaim, type JobRow, fileCleaning, jobs, scheduledRuns } from "./job-tables.ts";

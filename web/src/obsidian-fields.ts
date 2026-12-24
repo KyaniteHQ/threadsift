@@ -1,5 +1,6 @@
 import { SECRET_INPUT_MAX } from "../../src/core/contract/secret-input.ts";
 import { VAULT_FOLDER_MAX, VAULT_NAME_MAX } from "../../src/core/contract/vault-contract.ts";
+import { FIELD_TEXT } from "./text.ts";
 
 const FIELD = {
   type: "text",
@@ -21,3 +22,5 @@ export const TOKEN = {
   required: true,
   maxLength: SECRET_INPUT_MAX,
 } as const;
+
+export const SAVED_TOKEN = { ...TOKEN, placeholder: FIELD_TEXT.saved } as const;

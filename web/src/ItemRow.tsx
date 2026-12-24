@@ -1,205 +1,67 @@
-import { memo, useCallback, useEffect, useId, useRef, useState } from "react";
-import type { RefObject, SyntheticEvent } from "react";
+import { memo, useId, useRef } from "react";
 
-import type { Settings } from "../../design/system/settings-table.ts";
-import type { ItemSort } from "../../src/core/contract/item-contract.ts";
-import { itemPath } from "../../src/core/contract/item-path.ts";
+import { coverTextOf } from "../../src/core/contract/cover-text.ts";
+import type { ItemSort, ReadingState } from "../../src/core/contract/item-contract.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
-import { shownUrl } from "../../src/core/contract/link-place.ts";
-import { ItemCover } from "./ItemCover.tsx";
-import { KeptStrip, RowBars, RowDigest } from "./ItemRowLines.tsx";
-import { Status, linkName, rowIds } from "./ItemRowParts.tsx";
-import type { RowIds } from "./ItemRowParts.tsx";
-import { revealInPane } from "./reveal.ts";
-import { useInternalLink } from "./routing.ts";
-import { SharedTitle } from "./SharedItem.tsx";
+import { OwnerOnly } from "./database-context.ts";
+import { ItemArt } from "./ItemArt.tsx";
+import { RowMeta, RowText, RowTopic } from "./ItemRowLines.tsx";
+import { Status, rowIds } from "./ItemRowParts.tsx";
+import { RowTitle } from "./ItemRowTitle.tsx";
+import { ReadDot } from "./ReadDot.tsx";
+import { useAttention } from "./use-attention.ts";
+import type { Attention } from "./use-attention.ts";
+import type { Mark } from "./use-marks.ts";
 
-function rowClasses(item: Readonly<Item>): string {
-  return [
-    "it",
-    ...(item.linkOnly ? ["it-link-only"] : []),
-    ...(item.linkOnly && item.title === null ? ["it-bare"] : []),
-    ...(item.status === "processing" ? ["it-proc"] : []),
-  ].join(" ");
-}
-
-function shownImage(item: Readonly<Item>, wanted: boolean, broken: string | null): Item["image"] {
-  const { image } = item;
-
-  return wanted && image !== null && image.url !== broken ? image : null;
-}
-
-const SMALL_PICTURE_LONG_SIDE = 600;
-
-function CardImage({
-  image,
-  eager,
-  broke,
-}: Readonly<{
-  image: NonNullable<Item["image"]>;
-  eager: boolean;
-  broke: (url: string) => void;
-}>) {
-  const [fit, setFit] = useState<"whole" | "crop" | null>(null);
-  const measure = useCallback(
-    (
-      node: Readonly<Pick<HTMLImageElement, "complete" | "naturalWidth" | "naturalHeight">> | null,
-    ) => {
-      if (node !== null && node.complete && node.naturalWidth > 0) {
-        const longSide = Math.max(node.naturalWidth, node.naturalHeight);
-        setFit(longSide <= SMALL_PICTURE_LONG_SIDE ? "whole" : "crop");
-      }
-    },
-    [],
-  );
-  const loaded = useCallback(
-    ({ currentTarget }: SyntheticEvent<HTMLImageElement>) => {
-      measure(currentTarget);
-    },
-    [measure],
-  );
-  const fail = useCallback(() => {
-    broke(image.url);
-  }, [broke, image.url]);
-
-  return (
-    <div className="it-media">
-      <img
-        className="pic"
-        ref={measure}
-        data-fit={fit ?? "pending"}
-        onLoad={loaded}
-        src={image.url}
-        alt={image.alt}
-        loading={eager ? "eager" : "lazy"}
-        decoding="async"
-        onError={fail}
-      />
-    </div>
-  );
-}
-
-export type Attention = Readonly<{ id: number; focus: boolean }> | null;
-
-function useAttention(
-  row: RefObject<HTMLElement | null>,
-  link: RefObject<HTMLAnchorElement | null>,
-  attention: Attention,
-  attended: () => void,
-) {
-  useEffect(() => {
-    const element = row.current;
-
-    if (attention !== null && element !== null) {
-      const reveal = (): void => {
-        revealInPane(element);
-      };
-
-      reveal();
-
-      if (attention.focus) {
-        link.current?.focus({ preventScroll: true });
-      }
-
-      void document.fonts.ready.then(reveal);
-      attended();
-    }
-  }, [attended, attention, link, row]);
-}
-
-function RowTitle({
-  item,
-  ids,
-  link,
-  isOpen,
-  open,
-}: Readonly<{
-  item: Item;
-  ids: RowIds;
-  link: RefObject<HTMLAnchorElement | null>;
-  isOpen: boolean;
-  open: (id: number) => void;
-}>) {
-  const choose = useInternalLink(
-    useCallback(() => {
-      open(item.id);
-    }, [item.id, open]),
-  );
-
-  const title = item.shownTitle;
-
-  return (
-    <div className="it-heading">
-      <SharedTitle>
-        <h2 dir="auto" id={ids.title} className="it-title" aria-labelledby={ids.title}>
-          <a
-            ref={link}
-            id={ids.open}
-            className="it-open"
-            aria-labelledby={linkName(ids)}
-            href={itemPath(item.id)}
-            aria-current={isOpen ? "true" : undefined}
-            onClick={choose}
-          >
-            {title ?? shownUrl(item.normalizedUrl)}
-          </a>
-        </h2>
-      </SharedTitle>
-      {item.highlightLine !== null && (
-        <p className="it-highlight" dir="auto">
-          {item.highlightLine}
-        </p>
-      )}
-    </div>
-  );
-}
-
-export const ItemRow = memo(function ItemRow({
-  item,
-  sort,
-  now,
-  cardImages,
-  layout,
-  eager,
-  isOpen,
-  attention,
-  attended,
-  tryAgain,
-  open,
-}: Readonly<{
-  item: Item;
-  sort: ItemSort;
-  now: number;
-  layout: Settings["layout"];
-  cardImages: boolean;
-  eager: boolean;
-  isOpen: boolean;
-  attention: Attention;
+export type RowActions = Readonly<{
   attended: () => void;
   tryAgain: (item: Item) => void;
   open: (id: number) => void;
+  mark: Mark;
+}>;
+
+export const ItemRow = memo(function ItemRow({
+  item,
+  state,
+  sort,
+  now,
+  cardImages,
+  eager,
+  attention,
+  actions: { attended, tryAgain, open, mark },
+}: Readonly<{
+  item: Item;
+  state: ReadingState;
+  sort: ItemSort;
+  now: number;
+  cardImages: boolean;
+  eager: boolean;
+  attention: Attention;
+  actions: RowActions;
 }>) {
   const row = useRef<HTMLElement>(null);
   const link = useRef<HTMLAnchorElement>(null);
   const ids = rowIds(useId());
-  const [broken, setBroken] = useState<string | null>(null);
-  const image = shownImage(item, cardImages, broken);
   useAttention(row, link, attention, attended);
 
   return (
-    <article ref={row} className={rowClasses(item)} data-key={item.id}>
-      <RowBars item={item} />
-      <div className="it-strip">
-        <KeptStrip item={item} id={ids.meta} />
-      </div>
-      <RowTitle item={item} ids={ids} link={link} isOpen={isOpen} open={open} />
-      <RowDigest item={item} showSummary={layout === "grid" && !cardImages} />
-      {image === null ? (
-        cardImages && <ItemCover item={item} layout={layout} />
-      ) : (
-        <CardImage key={image.url} image={image} eager={eager} broke={setBroken} />
-      )}
-      <Status item={item} sort={sort} now={now} ids={ids} tryAgain={tryAgain} />
+    <article
+      ref={row}
+      className={state === "read" ? "it it-read" : "it"}
+      data-key={item.id}
+      data-topic={item.digestTopicColor ?? "none"}
+    >
+      <OwnerOnly>
+        <ReadDot item={item} state={state} mark={mark} ids={ids} />
+      </OwnerOnly>
+      <RowTitle item={item} ids={ids} link={link} open={open} />
+      <RowMeta item={item} state={state} sort={sort} now={now} id={ids.meta} />
+      <RowText item={item} />
+      <Status item={item} ids={ids} tryAgain={tryAgain} />
+      <RowTopic item={item} />
+      {cardImages ? (
+        <ItemArt source={item.source} image={item.image} cover={coverTextOf(item)} eager={eager} />
+      ) : null}
     </article>
   );
 });

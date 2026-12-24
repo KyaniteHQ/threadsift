@@ -6,72 +6,47 @@ import { INDEX_PAGE } from "../web/src/index-text.ts";
 import { LOG_PAGE } from "../web/src/log-text.ts";
 import { PROPOSALS_PAGE } from "../web/src/proposals-text.ts";
 import { EMPTY_LIST } from "../web/src/text.ts";
-import { TODAY_PAGE } from "../web/src/today-text.ts";
 import { holdListRead, listReads } from "./held-reads.ts";
-import { GRID, LIST, atViewport, openFromMasthead, pickLayout } from "./screen-checks.ts";
+import { atViewport, openFromMasthead, openFromMenu } from "./screen-checks.ts";
 
-type Target = readonly [selector: string, side: "left" | "right", measure?: "text"];
+type Target = readonly [selector: string, side: "left" | "right"];
 
-type Line = Readonly<{ wordmark: number; button: number; content: number }>;
+type Line = Readonly<{ wordmark: number; button: number }>;
 
-type Scene = Readonly<{ size: Readonly<{ width: number; height: number }>; framed: boolean }>;
-
-const WIDER_THAN_THE_FRAME: Scene = { size: { width: 2560, height: 800 }, framed: true };
-const NOT_WIDER: Scene = { size: { width: 1280, height: 800 }, framed: false };
+const SIZES = [
+  { width: 2560, height: 800 },
+  { width: 1280, height: 800 },
+] as const;
 
 const WORDMARK: Target = [".masthead .wordmark", "left"];
-const BUTTON: Target = [".masthead .om-btn", "right"];
-const LIBRARY: Target = [
-  '[data-layout="list"] .lib-side > :first-child, [data-layout="grid"] .search',
-  "left",
-];
+const BUTTON: Target = [".masthead .mh-menu", "right"];
+const LIBRARY: Target = [".tools > :first-child", "left"];
+const EMPTY_LIBRARY: Target = [".zero > :first-child", "left"];
 const PAGE_TITLE: Target = [".pg-title", "left"];
 const PAGE_BODY: Target = [".pg-col > :first-child", "left"];
 const EMPTY_HEADING: Target = [".empty h2", "left"];
-const RAIL_TEXT: Target = [".st-rail-link", "left", "text"];
+const LIST_ICON: Target = [".st-list a > :first-child", "left"];
 
 const edgesOf = (page: Page, targets: ReadonlyArray<Target>): Promise<Array<number>> =>
   page.evaluate(
     (list) =>
-      list.map(([selector, side, measure]) => {
+      list.map(([selector, side]) => {
         const element = document.querySelector(selector);
 
         if (element === null) throw new Error(`no element matches ${selector}`);
 
-        const range = document.createRange();
-
-        range.selectNodeContents(element);
-
-        const box = (measure === "text" ? range : element).getBoundingClientRect();
-
-        return Math.round(box[side] * 10) / 10;
+        return Math.round(element.getBoundingClientRect()[side] * 10) / 10;
       }),
     targets,
   );
 
-type Rule = Readonly<{ pad: number; gutter: number; width: number }>;
+const EDGE_LEAST = 40;
+const PAGES_WIDTH = 1320;
 
-const ruleOf = (page: Page): Promise<Rule> =>
-  page.evaluate(() => {
-    const frame = document.querySelector(".frame");
-
-    if (frame === null) throw new Error("no element matches .frame");
-
-    const probe = document.createElement("div");
-
-    probe.style.width = "var(--frame-pad)";
-    frame.append(probe);
-
-    const pad = probe.getBoundingClientRect().width;
-
-    probe.remove();
-
-    return {
-      pad,
-      gutter: Number(getComputedStyle(frame, "::after").width.replace("px", "")),
-      width: document.documentElement.clientWidth,
-    };
-  });
+const gutterOf = (page: Page): Promise<number> =>
+  page
+    .locator(".frame")
+    .evaluate((frame) => Number(getComputedStyle(frame, "::after").width.replace("px", "")));
 
 const libOverhang = (page: Page): Promise<[number, number]> =>
   page.evaluate(() => {
@@ -104,7 +79,7 @@ async function expectPage(
   await Promise.all(
     body.map(([selector]) => expect(page.locator(selector).first()).toBeAttached()),
   );
-  await expectEdges(page, [PAGE_TITLE, ...body], line, line.content);
+  await expectEdges(page, [PAGE_TITLE, ...body], line, line.wordmark);
 }
 
 const visit = (page: Page, path: string) => async (): Promise<void> => {
@@ -114,76 +89,42 @@ const visit = (page: Page, path: string) => async (): Promise<void> => {
 const fromMasthead = (page: Page, name: string) => (): Promise<void> =>
   openFromMasthead(page, name);
 
-async function expectListFillsWindow(page: Page, line: Line): Promise<void> {
-  await expectEdges(page, [LIBRARY], line, line.wordmark);
+const fromMenu = (page: Page, name: string) => (): Promise<void> => openFromMenu(page, name);
+
+async function expectListFillsWindow(page: Page, line: Line, start: Target): Promise<void> {
+  await expectEdges(page, [start], line, line.wordmark);
   await expect.poll(() => libOverhang(page)).toEqual([0, 0]);
 }
 
-async function inList(page: Page, line: Line, shown: Locator): Promise<void> {
-  await page.goto("/");
-  await pickLayout(page, LIST, "list");
+async function inList(page: Page, line: Line, shown: Locator, start: Target): Promise<void> {
+  await page.goto("/?view=all");
   await expect(shown).toBeVisible();
-  await expectListFillsWindow(page, line);
+  await expectListFillsWindow(page, line, start);
 }
 
 async function inOpenItem(page: Page, line: Line): Promise<void> {
-  await inList(page, line, page.locator("article.it").first());
+  await inList(page, line, page.locator("article.it").first(), LIBRARY);
   await page.locator("article.it").first().getByRole("link").first().click();
   await expect(page).toHaveURL(/\/items\/\d+$/u);
-  await expectListFillsWindow(page, line);
-  await page.goto("/");
+  await expectListFillsWindow(page, line, LIBRARY);
+  await page.goto("/?view=all");
 }
 
-function breaksTheRule(
-  { wordmark, button, content }: Line,
-  { pad, gutter, width }: Rule,
-  { framed }: Scene,
-): Array<string> {
-  const problems: Array<string> = [];
+async function lineOf(page: Page, width: number): Promise<Line> {
+  await openFromMasthead(page, INDEX_PAGE.masthead);
+  await expect(page.locator(PAGE_TITLE[0])).toBeVisible();
 
-  if (wordmark !== pad) problems.push(`wordmark ${wordmark} is not the frame padding ${pad}`);
+  const shown = width - (await gutterOf(page));
+  const wordmark = Math.max(EDGE_LEAST, (shown - PAGES_WIDTH) / 2);
 
-  if (button !== width - gutter - pad) {
-    problems.push(`last button ${button} is not ${width} - ${gutter} - ${pad}`);
-  }
-
-  if (framed ? content <= wordmark : content !== wordmark) {
-    problems.push(`content ${content} against wordmark ${wordmark}, framed ${framed}`);
-  }
-
-  return problems;
-}
-
-async function lineOfGrid(page: Page, scene: Scene): Promise<Line> {
-  await page.goto("/");
-  await pickLayout(page, GRID, "grid");
-  await expect(page.locator(".lib")).toBeVisible();
-
-  let line: Line | undefined;
-
-  await expect
-    .poll(async () => {
-      const [wordmark = Number.NaN, button = Number.NaN, content = Number.NaN] = await edgesOf(
-        page,
-        [WORDMARK, BUTTON, LIBRARY],
-      );
-
-      line = { wordmark, button, content };
-
-      return breaksTheRule(line, await ruleOf(page), scene);
-    })
-    .toEqual([]);
-
-  if (line === undefined) throw new Error("the Library in Grid was never measured");
-
-  return line;
+  return { wordmark, button: shown - wordmark };
 }
 
 const listedPages = (page: Page): ReadonlyArray<() => Promise<void>> => [
   fromMasthead(page, INDEX_PAGE.masthead),
   fromMasthead(page, HIGHLIGHTS_PAGE.masthead),
-  fromMasthead(page, PROPOSALS_PAGE.masthead),
-  fromMasthead(page, LOG_PAGE.masthead),
+  fromMenu(page, PROPOSALS_PAGE.masthead),
+  fromMenu(page, LOG_PAGE.masthead),
 ];
 
 async function expectPages(
@@ -198,45 +139,54 @@ async function expectPages(
   await expectPages(page, more, line, body);
 }
 
-async function everyScreen(page: Page, scene: Scene): Promise<void> {
-  const line = await lineOfGrid(page, scene);
+async function everyScreen(page: Page, width: number): Promise<void> {
+  const line = await lineOf(page, width);
 
-  await expectEdges(page, [LIBRARY], line, line.content);
-  await expectPages(page, [...listedPages(page), fromMasthead(page, TODAY_PAGE.masthead)], line);
+  await expectPages(page, listedPages(page), line);
   await expectPage(
     page,
     async () => {
       await openFromMasthead(page, INDEX_PAGE.masthead);
       await page.locator('a[href^="/topics/"]').first().click();
+      await expect(page.locator(".pg-head[data-topic]")).toBeVisible();
     },
     line,
   );
   await expectPage(page, visit(page, "/import"), line);
   await expectPages(page, [visit(page, "/settings"), visit(page, "/settings/obsidian")], line, [
     PAGE_BODY,
-    RAIL_TEXT,
+    LIST_ICON,
   ]);
   await inOpenItem(page, line);
 }
 
-async function emptyScreens(page: Page, scene: Scene): Promise<void> {
-  const line = await lineOfGrid(page, scene);
-  const heading = page.getByRole("heading", { name: EMPTY_LIST.heading, exact: true });
-
-  await expect(heading).toBeVisible();
-  await expectEdges(page, [EMPTY_HEADING], line, line.content);
+async function emptyScreens(page: Page, width: number): Promise<void> {
+  const line = await lineOf(page, width);
   await expectPages(page, listedPages(page), line, [PAGE_BODY, EMPTY_HEADING]);
-  await inList(page, line, heading);
+  await inList(
+    page,
+    line,
+    page.getByRole("heading", { name: EMPTY_LIST.heading, exact: true }),
+    EMPTY_LIBRARY,
+  );
+}
+
+async function atEverySize(
+  page: Page,
+  steps: (page: Page, width: number) => Promise<void>,
+): Promise<void> {
+  const [wide, narrow] = SIZES;
+
+  await atViewport(page, wide, () => steps(page, wide.width));
+  await atViewport(page, narrow, () => steps(page, narrow.width));
 }
 
 export async function emptyScreensStayPut(page: Page): Promise<void> {
   await page.route(listReads, holdListRead);
-  await atViewport(page, WIDER_THAN_THE_FRAME.size, () => emptyScreens(page, WIDER_THAN_THE_FRAME));
-  await atViewport(page, NOT_WIDER.size, () => emptyScreens(page, NOT_WIDER));
+  await atEverySize(page, emptyScreens);
   await page.unroute(listReads, holdListRead);
 }
 
 export async function frameStaysPut(page: Page): Promise<void> {
-  await atViewport(page, WIDER_THAN_THE_FRAME.size, () => everyScreen(page, WIDER_THAN_THE_FRAME));
-  await atViewport(page, NOT_WIDER.size, () => everyScreen(page, NOT_WIDER));
+  await atEverySize(page, everyScreen);
 }

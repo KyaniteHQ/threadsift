@@ -1,10 +1,22 @@
-import type { ChangeEvent, KeyboardEvent, ReactNode, RefObject } from "react";
+import type { ChangeEvent, KeyboardEvent, RefObject } from "react";
 import { useCallback, useId } from "react";
 
 import { SEARCH_MAX } from "../../src/core/contract/item-contract.ts";
+import { clearOnEscape } from "./clear-on-escape.ts";
 import { Icon } from "./Icon.tsx";
+import { CLEAR_SEARCH } from "./text.ts";
 
-function useHandlers(search: (text: string) => void, leave: () => void) {
+type SearchFieldProps = Readonly<{
+  value: string;
+  label: string;
+  placeholder: string;
+  field: RefObject<HTMLInputElement | null>;
+  search: (text: string) => void;
+}>;
+
+export function SearchField({ value, label, placeholder, field, search }: SearchFieldProps) {
+  const id = useId();
+
   const type = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
       search(event.target.value);
@@ -12,45 +24,23 @@ function useHandlers(search: (text: string) => void, leave: () => void) {
     [search],
   );
 
+  const clear = useCallback(() => {
+    search("");
+    field.current?.focus();
+  }, [field, search]);
+
   const escape = useCallback(
     (event: KeyboardEvent<HTMLInputElement>) => {
-      if (event.key === "Escape" && !event.defaultPrevented) {
-        event.preventDefault();
-        event.stopPropagation();
-        leave();
-      }
+      clearOnEscape(event, clear);
     },
-    [leave],
+    [clear],
   );
-
-  return { type, escape };
-}
-
-function SearchHint({ hint }: Readonly<{ hint: string | null }>) {
-  return hint === null ? null : (
-    <p className="list-keys" aria-hidden="true">
-      {hint}
-    </p>
-  );
-}
-
-type BoxProps = Readonly<{
-  value: string;
-  label: string;
-  placeholder: string;
-  field: RefObject<HTMLInputElement | null>;
-  search: (text: string) => void;
-  leave: () => void;
-}>;
-
-function SearchBox({ value, label, placeholder, field, search, leave }: BoxProps) {
-  const { type, escape } = useHandlers(search, leave);
-  const id = useId();
 
   return (
-    <label className="field" htmlFor={id}>
-      <span className="vh">{label}</span>
-      <Icon name="search" className="ic" />
+    <search className="lined search">
+      <label className="vh" htmlFor={id}>
+        {label}
+      </label>
       <input
         ref={field}
         id={id}
@@ -63,26 +53,14 @@ function SearchBox({ value, label, placeholder, field, search, leave }: BoxProps
         autoCorrect="off"
         maxLength={SEARCH_MAX}
         value={value}
-        aria-keyshortcuts="/"
         onChange={type}
         onKeyDown={escape}
       />
-    </label>
-  );
-}
-
-export function SearchField({
-  hint,
-  children = null,
-  ...box
-}: BoxProps & Readonly<{ hint: string | null; children?: ReactNode }>) {
-  return (
-    <search className="search">
-      <div className="search-row">
-        <SearchBox {...box} />
-        {children}
-      </div>
-      <SearchHint hint={hint} />
+      {value === "" ? null : (
+        <button type="button" className="lined-x" aria-label={CLEAR_SEARCH} onClick={clear}>
+          <Icon name="close" className="ic ic-s" />
+        </button>
+      )}
     </search>
   );
 }

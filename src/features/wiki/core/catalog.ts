@@ -121,12 +121,25 @@ export function retired(db: Database, table: CatalogTable, id: number, gone: SQL
   return [bumpedWhen(db, gone, sql`1`), db.delete(table).where(and(eq(table.id, id), gone))];
 }
 
+function newTopic(db: Database, { key, name }: CatalogEntries["topic"]) {
+  return db.insert(topics).select(
+    db
+      .select({
+        id: sql<null>`null`.as("id"),
+        key: sql<string>`${key}`.as("key"),
+        name: sql<string>`${name}`.as("name"),
+      })
+      .from(sql`(select 1)`)
+      .where(sql`not exists (select 1 from ${topics} where key = ${key})`),
+  );
+}
+
 function linkingDigest(db: Database, itemId: number, entries: CatalogEntries, title: string) {
   const keys = entries.tagKeys;
   const nextTopic = sql`(select id from ${topics} where key = ${entries.topic.key})`;
 
   return [
-    db.insert(topics).values(entries.topic).onConflictDoNothing({ target: topics.key }),
+    newTopic(db, entries.topic),
     bumpVersion(db),
     ...loggedTopic(db, entries.topic.key),
     ...departingOverview(db, itemId, nextTopic),

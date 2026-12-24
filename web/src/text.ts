@@ -2,6 +2,7 @@ import type { FetchFailure } from "../../src/core/contract/fetch-results.ts";
 import type { FailureReason, Source } from "../../src/core/contract/item-contract.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import type { WaitReason } from "../../src/core/contract/job-contract.ts";
+import type { SharedKey } from "../../src/core/contract/look-contract.ts";
 import type { XReadNote } from "../../src/core/contract/x-read-note.ts";
 import { filled } from "./filled.ts";
 import { plural } from "./plural.ts";
@@ -21,6 +22,8 @@ export type NoticeKey =
   | "empty"
   | "invalid"
   | "failed"
+  | "unreachable"
+  | "unanswered"
   | "restoring"
   | "title-kept"
   | XNoticeKey
@@ -28,10 +31,14 @@ export type NoticeKey =
 
 export const INPUT_ERRORS: ReadonlySet<NoticeKey> = new Set(["empty", "invalid", "private"]);
 
+const UNREACHABLE = "Can’t reach Threadsift";
+
 export const NOTICES: Readonly<Record<NoticeKey, string>> = {
   empty: "Paste a link first.",
   invalid: "Links must start with https:// or http://.",
   failed: "Couldn’t save this link.",
+  unreachable: UNREACHABLE,
+  unanswered: "Threadsift didn’t answer in time",
   restoring: "Couldn’t save during a restore",
   refused: "Saved without a title. This address isn’t reachable from the public internet.",
   unsupported: "Saved without a title. This link redirected to an address that isn’t a web page.",
@@ -50,26 +57,19 @@ export const NOTICES: Readonly<Record<NoticeKey, string>> = {
   private: "Can’t save this link",
 };
 
-const RESTORING_DETAILS = {
-  paste:
-    "Nothing was saved. Press Add again after the restore finishes, or cancel it under Backup in Settings.",
-  retry:
-    "Nothing was saved. Press Try again after the restore finishes, or cancel it under Backup in Settings.",
-} as const;
-
-export type Press = keyof typeof RESTORING_DETAILS;
-
-export function noticeDetail(key: NoticeKey, press: Press): string | null {
-  return key === "restoring" ? RESTORING_DETAILS[press] : (NOTICE_DETAILS[key] ?? null);
+export function noticeDetail(key: NoticeKey): string | null {
+  return NOTICE_DETAILS[key] ?? null;
 }
 
-export function noticeLine(key: NoticeKey, press: Press): string {
-  const detail = noticeDetail(key, press);
+export function noticeLine(key: NoticeKey): string {
+  const detail = noticeDetail(key);
 
   return detail === null ? NOTICES[key] : `${NOTICES[key]}. ${detail}`;
 }
 
 const NOTICE_DETAILS: Readonly<Partial<Record<NoticeKey, string>>> = {
+  restoring:
+    "Nothing was saved. Press Try again after the restore finishes, or cancel it under Backup in Settings.",
   private: "Its address can’t be reached from the public internet, so the instance won’t fetch it.",
 };
 
@@ -80,6 +80,13 @@ export const TOKEN_REFUSED = {
 
 export const DISMISS_LABEL = "Dismiss";
 export const RETRY_LABEL = "Try again";
+
+export const NO_PAGE = {
+  unreachable: UNREACHABLE,
+  notLoaded: "Couldn’t load this page",
+  missing: "This page does not exist",
+  toLibrary: "Go to the library",
+} as const;
 
 export const CARD_TITLES = {
   reading: "Reading the link…",
@@ -149,12 +156,12 @@ export function processingTitle({
   return digestOutcome === "pending" ? CARD_TITLES.digesting : CARD_TITLES.reading;
 }
 
-export const TOPIC_SORT_LABEL = "Newest saved first";
 export const LOADING_LABEL = "Loading items…";
 
-export const LOAD_MORE = "Load more";
+export const ITEMS_LABEL = "Items";
+
+export const LOAD_MORE = "Show more";
 export const LOADING_MORE = "Loading more…";
-export const NEWEST_FIRST = "Newest first";
 export const LOAD_FAILED = "Couldn’t load items.";
 
 export const LOOK_SETTINGS_LABEL = "Look settings";
@@ -162,24 +169,26 @@ export const LIBRARY_LINK = "Library";
 export const PAGES_NAV_LABEL = "Main pages";
 export const MENU_LABEL = "Menu";
 export const WORDMARK_LINK_LABEL = "Threadsift, Library";
-export const INSTANCE_LABEL = "Instance";
 export const BOT_SETUP_NAME = "Bot setup";
 
-const SIGNED_IN_LINE = "Signed in to {host}";
+const HELP_NAME = "About {name}";
 
-export function signedInLine(host: string): string {
-  return filled(SIGNED_IN_LINE, { host });
+export function helpName(name: string): string {
+  return filled(HELP_NAME, { name });
 }
 
 export const CLOSE_LABEL = "Close";
 export const RESET_LABEL = "Reset look";
 
-export const FONT_LOAD_FAILED = "Couldn’t load that font. Try choosing it again.";
-export const LOOK_SAMPLE_TITLE = "How old documents stay readable";
-export const LOOK_SAMPLE_TEXT =
-  "A plain text file still opens 20 years later without the program that wrote it.";
 export const RESET_NOTE =
-  "Other signed-in browsers get the defaults on their next load. Theme, Layout and Sort order stay the same.";
+  "Other signed-in browsers get the defaults on their next load. Theme and Sort order stay the same.";
+
+export const NOT_SAVED: Readonly<Record<SharedKey, string>> = {
+  style: "Style was not saved. Choose it again.",
+  theme: "Theme was not saved. Choose it again.",
+  width: "Text width was not saved. Choose it again.",
+  images: "The Card images setting was not saved. Choose it again.",
+};
 
 export const MATCH_SYSTEM_NOTES = {
   dark: "Using Dark now",
@@ -187,11 +196,9 @@ export const MATCH_SYSTEM_NOTES = {
 } as const;
 
 export const SEARCH_LABEL = "Search items";
-export const SEARCH_PLACEHOLDER = "Title, post text, summary or tags";
+export const SEARCH_PLACEHOLDER = "Search your library";
+export const MESSAGES_LABEL = "Messages";
 export const SKIP_LABEL = "Skip to items";
-export const RESIZE_RAIL_LABEL = "Resize filters pane";
-export const RESIZE_LIST_LABEL = "Resize item list pane";
-export const paneWidthText = (pixels: number): string => `${String(pixels)} pixels`;
 
 export const FILTER_GROUPS = {
   source: "Source",
@@ -199,12 +206,8 @@ export const FILTER_GROUPS = {
   tag: "Tag",
 } as const;
 
-export const ALL_CHOICE = "All";
-
-export const ALL_SOURCES = {
-  one: "All, 1 item, any source",
-  many: "All, {count} items, any source",
-} as const;
+export const ANY_SOURCE = "Any source";
+export const ANY_TAG = "Any tag";
 
 const READING_PROGRESS_LABEL = "Reached {percent}%";
 
@@ -212,19 +215,22 @@ export function readingProgressName(percent: number): string {
   return filled(READING_PROGRESS_LABEL, { percent: String(percent) });
 }
 
-export const ALL_ROWS = { topic: "Show all {count} topics", tag: "Show all {count} tags" } as const;
-export const SHOW_FEWER = "Show fewer";
-export const FILTERS_BUTTON = "Filters";
-export const FILTERS_BUTTON_ACTIVE = "Filters ({count})";
+export const MORE_TOPICS = "More topics";
+export const FEWER_TOPICS = "Fewer topics";
+export const FILTER_DIALOG = {
+  open: "Filter",
+  title: "Filter and sort",
+  done: "Show items",
+} as const;
+export const FILTERS_LOADING = "Loading filters…";
 export const CLEAR_FILTERS = "Clear filters";
-export const ANY_CHOICE = { topic: "Any topic", tag: "Any tag" } as const;
-const NAMED_OPTION = "{name} ({count})";
+const REMOVE_FILTER = "Remove {name}";
 
-export function namedOption(name: string, count: number): string {
-  return filled(NAMED_OPTION, { name, count: String(count) });
+export function removeFilterLabel(name: string): string {
+  return filled(REMOVE_FILTER, { name });
 }
 
-export const NO_ROWS = { topic: "No topics yet", tag: "No tags yet" } as const;
+export const NO_TOPICS = "No topics yet";
 
 export const AI_SETTINGS_LINK = "AI settings";
 export const CLEAR_ALL = "Clear search and filters";
@@ -232,8 +238,8 @@ export const CLEAR_SEARCH = "Clear search";
 
 export const EMPTY_LIST = {
   heading: "No items yet",
-  line: "Paste a link to keep it for reading.",
-  firstRun: "Paste a link to keep it for reading. Digests need a provider.",
+  line: "Paste a link to a Reddit post, an X post, a GitHub repository or an article.",
+  add: "Add a link",
   noProvider: "Links can be saved now, but digests need a provider.",
 } as const;
 
@@ -244,13 +250,6 @@ export const SOURCE_LABELS: Readonly<Record<Source, string>> = {
   article: "Article",
   other: "Other",
 };
-
-const READING_TIME = "{minutes} min read";
-const WORDS_PER_MINUTE = 238;
-
-export function readingTimeLabel(words: number): string {
-  return filled(READING_TIME, { minutes: String(Math.ceil(words / WORDS_PER_MINUTE)) });
-}
 
 const STARS_ONE = "{count} star";
 const STARS_MANY = "{count} stars";
@@ -273,6 +272,7 @@ export const FIELD_TEXT = {
   legend: "Fields marked with * are required.",
   spoken: (label: string): string => `${label}: ${FIELD_TEXT.required}`,
   mark: " *",
+  saved: "Saved",
 } as const;
 
 export const LOOK_MARK = "Aa";

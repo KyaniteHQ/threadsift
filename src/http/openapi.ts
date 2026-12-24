@@ -75,10 +75,26 @@ export function budgetRefusal<Schema extends ZodType>(whatIsSaved: string, schem
   };
 }
 
-export function libraryChangedResponse(whatIsSaved: string) {
+const OTHER_LIBRARY = {
+  header: {
+    named: `The owner's session named another library in \`${DATABASE_HEADER}\` than the one the Instance holds now, because a Restore replaced it, or named none`,
+    held: "The header holds `database` of GET /api/session; an agent token sends none.",
+  },
+  body: {
+    named:
+      "The request named another library in `database` of its body than the one the Instance holds now, because a Restore replaced it",
+    held: "The field holds `database` of GET /api/session.",
+  },
+} as const;
+
+export type LibraryPlace = keyof typeof OTHER_LIBRARY;
+
+export function libraryChangedResponse(whatIsSaved: string, place: LibraryPlace = "header") {
+  const { named, held } = OTHER_LIBRARY[place];
+
   return jsonBody(
     LibraryChangedSchema,
-    `The owner's session named another library in \`${DATABASE_HEADER}\` than the one the Instance holds now, because a Restore replaced it, or named none (\`code\` is \`${LIBRARY_CHANGED_CODE}\`). So ${whatIsSaved} The header holds \`database\` of GET /api/session; an agent token sends none.`,
+    `${named} (\`code\` is \`${LIBRARY_CHANGED_CODE}\`). So ${whatIsSaved} ${held}`,
   );
 }
 

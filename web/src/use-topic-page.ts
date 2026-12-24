@@ -1,40 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
-import type { Dispatch, SetStateAction } from "react";
 
-import type {
-  Overview,
-  TopicItem,
-  TopicPage,
-} from "../../src/core/contract/topic-overview-contract.ts";
+import type { Overview, TopicPage } from "../../src/core/contract/topic-overview-contract.ts";
 import { fetchTopicPage, retryTopicOverview } from "./api.ts";
-import type { TopicRead } from "./api.ts";
 import { useLoadedDatabase } from "./database-context.ts";
-import { newerSaved, reaches } from "./list-paging.ts";
-import type { More } from "./list-paging.ts";
-import { readThrough } from "./read-through.ts";
 import type { Route } from "./routing.ts";
+import { foundPage } from "./topic-state.ts";
+import type { SetTopicState, TopicReady, TopicState } from "./topic-state.ts";
 import { useGuard } from "./use-form.ts";
 import { useLatest } from "./use-latest.ts";
-import { usePolling } from "./use-polling.ts";
 import { useSurvivorAddress } from "./use-survivor-address.ts";
 import { useTicket } from "./use-ticket.ts";
 import type { Ticket } from "./use-ticket.ts";
-
-export interface TopicReady {
-  readonly status: "ready";
-  readonly topic: TopicPage["topic"];
-  readonly overview: Overview;
-  readonly disagreements: TopicPage["disagreements"];
-  readonly items: ReadonlyArray<TopicItem>;
-  readonly next: string | null;
-  readonly more: More;
-}
-
-export type TopicState =
-  | { readonly status: "loading" }
-  | { readonly status: "failed" }
-  | { readonly status: "missing" }
-  | TopicReady;
+import { useTopicRefresh } from "./use-topic-refresh.ts";
 
 const LOADING: TopicState = { status: "loading" };
 
@@ -50,29 +27,6 @@ function attempt(key: string, cursor: string | null, signal: AbortSignal) {
   return fetchTopicPage(key, cursor, signal).catch(() => null);
 }
 
-function foundPage(read: TopicRead | null): TopicPage | null {
-  return read?.outcome === "found" ? read.page : null;
-}
-
-function joined(shown: Readonly<TopicPage>, added: Readonly<TopicPage>): TopicPage {
-  return { ...added, items: [...shown.items, ...added.items] };
-}
-
-async function freshRead(
-  key: string,
-  { last, signal }: Readonly<{ last: Readonly<TopicItem> | undefined; signal: AbortSignal }>,
-) {
-  const first = foundPage(await fetchTopicPage(key, null, signal));
-
-  return first === null
-    ? null
-    : readThrough(first, {
-        read: async (cursor) => foundPage(await fetchTopicPage(key, cursor, signal)),
-        joined,
-        covers: (shown) => reaches(newerSaved, shown, last),
-      });
-}
-
 function appended(now: TopicState, page: Readonly<TopicPage> | null): TopicState {
   if (now.status !== "ready") return now;
 
@@ -81,9 +35,7 @@ function appended(now: TopicState, page: Readonly<TopicPage> | null): TopicState
     : { ...now, items: [...now.items, ...page.items], next: page.next, more: "idle" };
 }
 
-type SetState = Dispatch<SetStateAction<TopicState>>;
-
-function useFirstRead(key: string, setState: SetState, ticket: Ticket) {
+function useFirstRead(key: string, setState: SetTopicState, ticket: Ticket) {
   return useCallback(async () => {
     const signal = ticket.take();
     const read = await attempt(key, null, signal);
@@ -97,7 +49,11 @@ function useFirstRead(key: string, setState: SetState, ticket: Ticket) {
 
 function useLoadMore(
   key: string,
-  { setState, ticket, state }: Readonly<{ setState: SetState; ticket: Ticket; state: TopicState }>,
+  {
+    setState,
+    ticket,
+    state,
+  }: Readonly<{ setState: SetTopicState; ticket: Ticket; state: TopicState }>,
 ) {
   const latest = useLatest(state);
 
@@ -121,47 +77,13 @@ function useLoadMore(
   }, [key, latest, setState, ticket]);
 }
 
-function applyRefresh(
-  now: TopicState,
-  { page, loaded }: Readonly<{ page: Readonly<TopicPage>; loaded: Readonly<TopicReady> }>,
-): TopicState {
-  const unchanged =
-    now.status === "ready" &&
-    now.more !== "loading" &&
-    now.next === loaded.next &&
-    now.items.length === loaded.items.length;
-
-  return unchanged ? { ...now, ...page } : now;
-}
-
-function useOverviewPoll(
-  key: string,
-  { setState, ticket, state }: Readonly<{ setState: SetState; ticket: Ticket; state: TopicState }>,
-) {
-  const latest = useLatest(state);
-  const pending = state.status === "ready" && state.overview.state === "pending";
-
-  usePolling(pending, async () => {
-    const loaded = latest.current;
-    const signal = ticket.current();
-
-    if (loaded.status !== "ready" || loaded.more === "loading") return;
-
-    const page = await freshRead(key, { last: loaded.items.at(-1), signal }).catch(() => null);
-
-    if (page !== null && !signal.aborted) {
-      setState((now) => applyRefresh(now, { page, loaded }));
-    }
-  });
-}
-
 function useWriteOverview(
   key: string,
   {
     setState,
     state,
     reload,
-  }: Readonly<{ setState: SetState; state: TopicState; reload: () => Promise<void> }>,
+  }: Readonly<{ setState: SetTopicState; state: TopicState; reload: () => Promise<void> }>,
 ) {
   const { guard } = useGuard();
   const database = useLoadedDatabase();
@@ -205,7 +127,7 @@ function useWriteOverview(
   return { write, refused: state.status === "ready" && state.overview === refusedFor };
 }
 
-export function useTopicPage(key: string, replace: Route["replace"]) {
+export function useTopicPage(key: string, route: Pick<Route, "replace" | "visit">) {
   const [state, setState] = useState<TopicState>(LOADING);
   const ticket = useTicket();
   const first = useFirstRead(key, setState, ticket);
@@ -225,8 +147,8 @@ export function useTopicPage(key: string, replace: Route["replace"]) {
     void first();
   }, [first]);
 
-  useOverviewPoll(key, { setState, ticket, state });
-  useSurvivorAddress(state.status === "ready" ? state.topic.key : null, key, replace);
+  useTopicRefresh(key, { setState, ticket, state });
+  useSurvivorAddress(state.status === "ready" ? state.topic.key : null, key, route);
 
   return { state, retry, loadMore, writeOverview, writeRefused };
 }

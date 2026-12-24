@@ -1,11 +1,12 @@
 import { useId } from "react";
 import type { RefObject } from "react";
 
-import { DEFAULTS } from "../../design/system/settings.ts";
+import { STYLE } from "../../design/system/settings-table.ts";
+import { LookChoices, ResetLook } from "./LookChoices.tsx";
 import { PANEL_CLASS } from "./panel-dom.ts";
 import { PanelHead } from "./PanelHead.tsx";
-import { SettingsRows } from "./SettingsRows.tsx";
-import { LOOK_MARK, LOOK_SETTINGS_LABEL, RESET_LABEL, RESET_NOTE } from "./text.ts";
+import { StyleTiles } from "./StyleTiles.tsx";
+import { LOOK_MARK, LOOK_SETTINGS_LABEL } from "./text.ts";
 import { usePanel } from "./use-panel.ts";
 import type { PanelState } from "./use-panel.ts";
 import type { Look } from "./use-root.ts";
@@ -38,35 +39,19 @@ function LookButton({
   );
 }
 
-function Footer({ noteId, reset }: Readonly<{ noteId: string; reset: () => void }>) {
-  return (
-    <div className="st-foot">
-      <button
-        type="button"
-        className="btn st-reset"
-        data-focus-key="reset"
-        aria-describedby={noteId}
-        onClick={reset}
-      >
-        {RESET_LABEL}
-      </button>
-      <p className="st-foot-note" id={noteId}>
-        {RESET_NOTE}
-      </p>
-    </div>
-  );
-}
-
 export function LookPanel({
   look,
   panel: state,
   masthead,
 }: Readonly<{ look: Look; panel: PanelState; masthead?: RefObject<HTMLDivElement | null> }>) {
-  const { settings, themeNote, fontPick, narrow, pick: choose, reset } = look;
   const idBase = useId();
   const panelId = `${idBase}-panel`;
   const titleId = `${idBase}-title`;
-  const { open, modal, toggle, closeToOpener, opener, panel } = usePanel(narrow, state, masthead);
+  const { open, modal, toggle, closeToOpener, opener, panel } = usePanel(
+    look.narrow,
+    state,
+    masthead,
+  );
 
   return (
     <div className="pop-anchor">
@@ -77,7 +62,6 @@ export function LookPanel({
           id={panelId}
           className={masthead ? `${PANEL_CLASS} st-held` : PANEL_CLASS}
           aria-labelledby={titleId}
-          data-font={DEFAULTS.font}
         >
           <PanelHead
             modal={modal}
@@ -86,15 +70,12 @@ export function LookPanel({
             close={closeToOpener}
           />
           <div className="st-body">
-            <SettingsRows
-              settings={settings}
-              fontPick={fontPick}
-              themeNote={themeNote}
-              idBase={idBase}
-              choose={choose}
-            />
+            <StyleTiles look={look} labelId={`${idBase}-${STYLE.key}`} />
+            <LookChoices look={look} idBase={idBase} />
           </div>
-          <Footer noteId={`${idBase}-reset-note`} reset={reset} />
+          <div className="st-foot">
+            <ResetLook look={look} idBase={idBase} />
+          </div>
         </dialog>
       ) : null}
     </div>

@@ -53,30 +53,3 @@ export function focusListStart(pane: HTMLElement): void {
 
   (start ?? pane).focus();
 }
-
-interface Cards {
-  readonly links: string;
-  readonly row: string;
-  readonly link: string;
-}
-
-const LIBRARY_CARDS: Cards = { links: ".list .it-open", row: "article.it", link: ".it-open" };
-
-export function focusNeighbour(
-  scope: Element | null,
-  direction: 1 | -1,
-  { links, row, link }: Readonly<Cards>,
-): boolean {
-  const all = [...(scope?.querySelectorAll<HTMLElement>(links) ?? [])];
-  const focused = document.activeElement?.closest(row)?.querySelector<HTMLElement>(link) ?? null;
-  const at = focused === null ? -1 : all.indexOf(focused);
-  const next = at < 0 ? (direction > 0 ? all.at(0) : all.at(-1)) : all[at + direction];
-
-  next?.focus();
-
-  return next !== undefined;
-}
-
-export function focusNeighbourCard(scope: Element | null, direction: 1 | -1): boolean {
-  return focusNeighbour(scope, direction, LIBRARY_CARDS);
-}

@@ -27,12 +27,12 @@ body {
 }
 
 .card-words .wordmark {
-  font-size: calc(var(--display-base) * 3.5);
+  font-size: calc(var(--t-brand) * 3);
 }
 
 .card-headline {
   font-family: var(--f-display);
-  font-size: calc(var(--t-h2) * 2);
+  font-size: calc(var(--t-h2) * 1.5);
   font-weight: var(--dw);
   line-height: var(--lh-display);
   letter-spacing: var(--display-tracking);
@@ -45,11 +45,11 @@ body {
   border-block-start: var(--hw) solid var(--line);
   padding-block-start: var(--s5);
   color: var(--muted);
-  font-family: var(--f-mono);
+  font-family: var(--f-ui);
   font-size: calc(var(--t-meta) * 2);
 }
 
-.card-list {
+.card-shelf {
   position: absolute;
   inset-block: var(--card-top) 0;
   inset-inline-end: calc(var(--s6) * 2);
@@ -59,6 +59,6 @@ body {
   background: var(--surface);
 }
 
-.card-list img {
+.card-shelf img {
   display: block;
 }
