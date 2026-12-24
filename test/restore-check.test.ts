@@ -52,23 +52,7 @@ describe("the check refuses a zip it cannot trust before it writes a record", ()
     assert.equal(await target.itemTotal(), 0);
   };
 
-  [
-    ...VARIANTS.filter(([, name]) =>
-      [
-        "bytes that are not a zip",
-        "a zip with its end record cut off",
-        "an entry that is not stored",
-        "an entry whose name climbs to a parent folder",
-        "a zip with no manifest",
-        "a manifest that is not JSON",
-        "a manifest that counts more rows than the record files hold",
-        "a note whose bytes changed after the checksum was written",
-        "a manifest from another migration",
-        "a record with a column the table lacks",
-      ].includes(name),
-    ),
-    ...VARIANTS.filter(([code]) => code === "other-build").slice(0, 1),
-  ].forEach(([code, name, variant]) => {
+  VARIANTS.forEach(([code, name, variant]) => {
     it(`fails with ${code} for ${name}, deletes the parts and leaves the library empty`, async () => {
       const bytes = await variant(entries, zip);
 

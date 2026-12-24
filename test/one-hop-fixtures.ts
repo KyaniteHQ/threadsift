@@ -87,32 +87,10 @@ export function toolsOf(instance: Instance) {
       itemId,
     );
 
-  const digestTasks = (itemId: number) =>
-    instance.database.rows(
-      z.object({ executor: z.string() }),
-      "select executor from ai_tasks where item_id = ? and kind = 'digest'",
-      itemId,
-    );
-
   const suppliedDigests = (itemId: number) =>
     instance.database.rowCount("supplied_digests", "item_id = ?", itemId);
 
-  const askForDigest = async (itemId: number) => {
-    await instance.send("POST", `/api/items/${String(itemId)}/digest`);
-
-    return instance.settledItem(itemId);
-  };
-
-  return {
-    paste,
-    stored,
-    candidates,
-    digestJobs,
-    aiTasks,
-    digestTasks,
-    suppliedDigests,
-    askForDigest,
-  };
+  return { paste, stored, digestJobs, aiTasks, suppliedDigests };
 }
 
 export async function warningsDuring<Value>(

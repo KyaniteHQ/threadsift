@@ -3,7 +3,6 @@ import { it } from "node:test";
 import type { TestContext } from "node:test";
 
 import { cleanFiles } from "../src/core/compose/file-cleanup.ts";
-import { entering } from "../src/core/contract/restore-contract.ts";
 import { listedKeys } from "../src/core/kernel/file-pages.ts";
 import {
   archiveOff,
@@ -34,7 +33,7 @@ async function paused(t: TestContext) {
   fail.mock.restore();
   assert.equal(status.resumable, true);
   assert.equal(names.size, 3);
-  return { target, path, item, names, files, id };
+  return { target, path, item, names, files };
 }
 
 it("resumes with fresh files after three lost acknowledgements and collects only failed attempts", async (t) => {
@@ -66,26 +65,15 @@ it("undo retires every reservation and a late write cannot reappear in the libra
   assert.deepEqual(await listedKeys(files, "objects/"), []);
 });
 
-for (const phase of ["files"] as const) {
-  it("refuses a migration change before resuming versioned " + phase, async (t) => {
-    const { target, path, files, names, id } = await paused(t);
-    if (phase !== "files") {
-      const moved = entering(phase, true);
-      target.database.exec(
-        "update restores set phase=?,cursor=? where id=?",
-        moved.phase,
-        moved.cursor,
-        id,
-      );
-    }
-    target.database.exec("insert into d1_migrations (name) values ('9999_newer.sql')");
-    assert.equal((await target.send("POST", path + "/resume")).status, 202);
-    const failed = await settledRestore(target, ["failed"]);
-    assert.equal(failed.failure, "other-release");
-    assert.equal(failed.holdsLibrary, true);
-    assert.deepEqual(new Set(await listedKeys(files, "objects/")), names);
-    assert.equal((await target.send("DELETE", path)).status, 202);
-    await settledRestore(target, ["cancelled"]);
-    assert.deepEqual(await listedKeys(files, "objects/"), []);
-  });
-}
+it("refuses a migration change before resuming versioned files", async (t) => {
+  const { target, path, files, names } = await paused(t);
+  target.database.exec("insert into d1_migrations (name) values ('9999_newer.sql')");
+  assert.equal((await target.send("POST", path + "/resume")).status, 202);
+  const failed = await settledRestore(target, ["failed"]);
+  assert.equal(failed.failure, "other-release");
+  assert.equal(failed.holdsLibrary, true);
+  assert.deepEqual(new Set(await listedKeys(files, "objects/")), names);
+  assert.equal((await target.send("DELETE", path)).status, 202);
+  await settledRestore(target, ["cancelled"]);
+  assert.deepEqual(await listedKeys(files, "objects/"), []);
+});

@@ -26,8 +26,6 @@ const JobSchema = z.object({ address: z.string(), state: z.string() });
 export const redditPost = (code: string) =>
   `https://www.reddit.com/r/library/comments/${code}/a_post/`;
 
-export const redditComment = (code: string, comment: string) => `${redditPost(code)}${comment}/`;
-
 export const resolvedTo = (address: string): ShortLinkResolution => ({ kind: "resolved", address });
 
 export const aliasRow = (short: string, address: string, itemId: number) => ({

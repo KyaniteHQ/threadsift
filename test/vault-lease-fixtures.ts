@@ -2,12 +2,7 @@ import assert from "node:assert/strict";
 
 import type { Database } from "../src/core/kernel/database.ts";
 import { vaultSettings } from "../src/core/kernel/vault-tables.ts";
-import {
-  claimVaultLease,
-  currentVaultLease,
-  fenceVault,
-  finishVaultLease,
-} from "../src/features/vault/core/vault-state.ts";
+import { claimVaultLease, currentVaultLease } from "../src/features/vault/core/vault-state.ts";
 import { instanceDatabase } from "./instance-database.ts";
 
 const LEASE_MS = 60_000;
@@ -17,14 +12,7 @@ export async function claimedLease(db: Database) {
 
   assert.ok(lease !== null, "the Vault lease is claimed");
 
-  return {
-    current: () => currentVaultLease(db, lease),
-    fence: async () => {
-      await fenceVault(db);
-    },
-    finish: (backoff: Parameters<typeof finishVaultLease>[2]) =>
-      finishVaultLease(db, lease, backoff),
-  };
+  return { current: () => currentVaultLease(db, lease) };
 }
 
 export async function heldFolderLease(folder: string) {

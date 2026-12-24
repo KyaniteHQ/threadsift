@@ -9,7 +9,6 @@ import {
   aliasesAt,
   fetchJobsOf,
   fetchesAt,
-  redditComment,
   redditPost,
   repasted,
   resolvedTo,
@@ -28,15 +27,9 @@ describe("a short link whose alias ends at a Reddit share link is resolved again
 
   const MOVES = [
     { existing: "refresh", address: redditPost("movesrefresh"), kind: "reddit-post", fetches: 1 },
-    {
-      existing: "keep",
-      address: redditComment("moveskeep", "c1"),
-      kind: "reddit-comment",
-      fetches: 0,
-    },
   ] as const;
 
-  MOVES.slice(0, 1).forEach(({ existing, address, kind, fetches }) => {
+  MOVES.forEach(({ existing, address, kind, fetches }) => {
     it(`moves the Item to the ${kind} a ${existing} Paste resolves to, closes the fetch job still open at the share link, and queues ${String(fetches)} fetch at the new address`, async () => {
       const short = `https://t.co/moves${existing}`;
       const stale = await stagedStaleAlias(instance, short);

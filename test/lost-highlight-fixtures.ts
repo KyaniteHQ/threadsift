@@ -110,11 +110,7 @@ export async function keepLostHighlight(
 
 const IdSchema = z.object({ id: z.number() });
 
-export async function proposeLost(
-  instance: Instance,
-  highlightId: number,
-  state: "open" | "rejected" = "open",
-): Promise<number> {
+export async function proposeLost(instance: Instance, highlightId: number): Promise<number> {
   await saveProvider(instance);
   holdClaim(instance, "overview_proposals");
   releaseClaim(instance, "highlight_proposals");
@@ -127,13 +123,6 @@ export async function proposeLost(
   );
 
   if (row === undefined) throw new Error("the weekly check stored no Proposal for the Highlight");
-
-  if (state === "rejected") {
-    assert.equal(
-      (await instance.send("POST", `/api/proposals/${String(row.id)}/reject`)).status,
-      200,
-    );
-  }
 
   return row.id;
 }

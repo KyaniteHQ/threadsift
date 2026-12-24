@@ -30,21 +30,17 @@ describe("the Threadsift bot syncs synthetic bookmark pages into a real Instance
     assert.notEqual(await idOf(postUrl(post(7))), undefined);
   });
 
-  for (const added of [true]) {
-    it(`keeps a deleted Item out after a page-one removal${added ? " following an addition" : ""}`, async () => {
-      const env = await unlimited();
-      const old = descending(500, 250);
-      await bookmarkPages(pagesOf(old), "all", env);
-      const current = added ? [post(600), ...old] : old;
-      assert.deepEqual(await bookmarkPages(pagesOf(current), "page", env), [
-        added ? "ok 1 0 0 stop" : "ok 0 0 0 stop",
-      ]);
-      await removeItem(descendingId(350));
-      const reduced = current.filter((value) => value !== current[49]);
-      assert.deepEqual(await bookmarkPages(pagesOf(reduced), "page", env), ["ok 0 0 0 stop"]);
-      assert.equal(await idOf(postUrl(descendingId(350))), undefined);
-    });
-  }
+  it("keeps a deleted Item out after a page-one removal following an addition", async () => {
+    const env = await unlimited();
+    const old = descending(500, 250);
+    await bookmarkPages(pagesOf(old), "all", env);
+    const current = [post(600), ...old];
+    assert.deepEqual(await bookmarkPages(pagesOf(current), "page", env), ["ok 1 0 0 stop"]);
+    await removeItem(descendingId(350));
+    const reduced = current.filter((value) => value !== current[49]);
+    assert.deepEqual(await bookmarkPages(pagesOf(reduced), "page", env), ["ok 0 0 0 stop"]);
+    assert.equal(await idOf(postUrl(descendingId(350))), undefined);
+  });
 
   it("keeps the clean revision after the Instance refuses a page for lack of budget", async () => {
     await bookmarkPages([[post(0)]], "all");

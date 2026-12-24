@@ -87,7 +87,7 @@ describe("the Instance refuses a session cookie with 401 as soon as the owner en
 });
 
 describe("the Instance refuses a session cookie with 401 from the moment the session expires", () => {
-  it("answers from a read, keeps another browser signed in, and leaves the expired session to the next sign-in and its OpenRouter attempt to the sweep", () =>
+  it("refuses the expired session cookie and keeps another browser signed in", () =>
     withOwner(async (instance, key) => {
       const { core, database } = instance;
       const expired = instance.ownerCookie;

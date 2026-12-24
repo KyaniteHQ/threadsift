@@ -15,24 +15,6 @@ function filesOf(instance: Instance, itemId: number) {
 
   return {
     text: `${folder}post-1-1.md`,
-    published: `${folder}post-2-1.md`,
-    images: [`${folder}img-1-1-0.png`, `${folder}img-1-1-1.png`] as const,
-    late: `${folder}post-9-1.md`,
-    named: (key: string) =>
-      instance.database.count(
-        "select count(*) as n from items where id = ? and post_text_key = ?",
-        itemId,
-        key,
-      ) === 1,
-    nameImage: (key: string, position: number) => {
-      instance.database.exec(
-        "insert into media (item_id, kind, source_url, position, outcome, file_key, content_type, size) values (?, 'image', ?, ?, 'stored', ?, 'image/png', 1)",
-        itemId,
-        `https://example.com/withdrawn-${String(position)}.png`,
-        position,
-        key,
-      );
-    },
     nameText: (key: string) => {
       instance.database.exec(
         "update items set post_text = null, post_text_key = ? where id = ?",

@@ -192,25 +192,6 @@ export function withRecordLines(
   }));
 }
 
-export function withThreadLine(
-  entries: Entries,
-  change: Readonly<{ source: string; x_api_read?: number; linked_url?: string }>,
-): Entries {
-  return withRecordLines(entries, "threads", (lines) => [
-    ...lines,
-    JSON.stringify({
-      item_id: 1,
-      generation: 1,
-      reported: null,
-      archived_at: null,
-      linked_url: null,
-      post_link: null,
-      x_api_read: 0,
-      ...change,
-    }),
-  ]);
-}
-
 export function assertSameBytes(actual: Uint8Array, expected: Uint8Array, what: string): void {
   if (Buffer.compare(actual, expected) === 0) return;
 
