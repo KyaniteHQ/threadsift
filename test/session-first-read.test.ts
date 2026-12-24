@@ -26,15 +26,37 @@ function Screen({ draws }: Readonly<{ draws: (session: Session) => void }>) {
 const signedIn = (database: string) =>
   Response.json({ state: "signed-in", database, noItems: false, spentResetCodeIn: null });
 
+const signedOut = () =>
+  Response.json({ state: "signed-out", needsOwnerKey: false, resetWay: "log" });
+
 describe("the first session read of a page load", () => {
   const page = reactPage();
 
+  it("shows the sign-in page while another tab holds the storage lock", async (t) => {
+    const draws = mock.fn<(session: Session) => void>();
+    const held = Promise.withResolvers<void>();
+    const holder = navigator.locks.request("threadsift.database", {}, () => held.promise);
+
+    t.mock.method(globalThis, "fetch", () => Promise.resolve(signedOut()));
+    t.after(keptGlobals(["addEventListener"]));
+    Object.defineProperty(globalThis, "addEventListener", { configurable: true, value: ignored });
+
+    const { close } = await openOn(page, createElement(Screen, { draws }));
+
+    await drawn();
+    await drawn();
+
+    const { state } = lastDrawn(draws).view;
+
+    held.resolve();
+    await holder;
+    assert.equal(state, "signed-out");
+    await close();
+  });
+
   const firstAnswers = [
     { name: "of the Library before it", first: () => signedIn("before-the-restore") },
-    {
-      name: "of a signed-out browser",
-      first: () => Response.json({ state: "signed-out", needsOwnerKey: false, resetWay: "log" }),
-    },
+    { name: "of a signed-out browser", first: signedOut },
   ];
 
   for (const { name, first } of firstAnswers) {

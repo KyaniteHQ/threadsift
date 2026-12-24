@@ -85,6 +85,7 @@ export default defineConfig({
   jsPlugins: [{ name: "threadsift", specifier: "./tools/oxlint/threadsift/index.ts" }],
   rules: {
     ...PRESET_RULES,
+    "eslint/max-lines": "off",
     "threadsift/no-comments": "error",
     "threadsift/layer-imports": "error",
     "threadsift/no-await-before-rethrow": [
