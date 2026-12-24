@@ -17,6 +17,8 @@ export function SignOutAll() {
     setAsked(await countUnsavedNotes());
   }, []);
   const endSessions = useCallback(async () => {
+    if (signOut.running) throw new Error("A sign-out is already running");
+
     const recounted = await recount(asked);
 
     if (recounted.kind === "void") return "changed" as const;

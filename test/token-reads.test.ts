@@ -5,6 +5,8 @@ import { drawn, reactPage } from "./react-page.ts";
 import { drawnSection, heldReads, made } from "./token-fixture.ts";
 import { until } from "./until.ts";
 
+const sorted = (list: ReadonlyArray<number>) => list.toSorted((a, b) => a - b);
+
 const ids = (tokens: ReadonlyArray<{ readonly id: number }>) => tokens.map(({ id }) => id);
 
 describe("a read of the token list that a later write or read overtook", () => {
@@ -25,12 +27,16 @@ describe("a read of the token list that a later write or read overtook", () => {
     const second = await made("Second");
 
     form().created(second.token, second.value);
+
+    const third = await made("Third");
+
     reads[0]?.();
     await until(() => reads.length === 2);
     await drawn();
     assert.deepEqual(ids(form().tokens), [second.token.id]);
     reads[1]?.();
-    await until(() => ids(form().tokens).join() === String(second.token.id));
+    await until(() => ids(form().tokens).includes(third.token.id));
+    assert.deepEqual(sorted(ids(form().tokens)), sorted([second.token.id, third.token.id]));
     assert.equal(form().reveal.revealed?.value, second.value);
   });
 
@@ -109,10 +115,14 @@ describe("a read of the token list that a later write or read overtook", () => {
     const second = await made("Second");
 
     form().created(second.token, second.value);
+
+    const third = await made("Third");
+
     reads[0]?.();
     await until(() => reads.length === 3);
     reads[2]?.();
-    await until(() => ids(form().tokens).join() === String(second.token.id));
+    await until(() => ids(form().tokens).includes(third.token.id));
+    assert.deepEqual(sorted(ids(form().tokens)), sorted([second.token.id, third.token.id]));
     assert.equal(form().reveal.revealed?.value, second.value);
   });
 
@@ -128,6 +138,45 @@ describe("a read of the token list that a later write or read overtook", () => {
     form().created(second.token, second.value);
     await drawn();
     assert.deepEqual(ids(form().tokens), [second.token.id]);
+    assert.equal(form().reveal.revealed?.value, second.value);
+  });
+
+  it("neither adds the row nor shows the value when the token was revoked before its creation answered", async (t) => {
+    const { form, instance, state } = await held(t);
+
+    state.holding = false;
+
+    const second = await made("Second");
+
+    form().reread();
+    await until(() => ids(form().tokens).length === 1);
+    assert.equal(
+      (await instance.send("DELETE", `/api/tokens/${String(second.token.id)}`)).status,
+      204,
+    );
+    form().revoked(second.token.id);
+    form().created(second.token, second.value);
+    await drawn();
+    assert.deepEqual(ids(form().tokens), []);
+    assert.equal(form().reveal.revealed, null);
+  });
+
+  it("keeps the row the list holds when a change of the token came before its creation answered", async (t) => {
+    const { form, state } = await held(t);
+
+    state.holding = false;
+
+    const second = await made("Second");
+
+    form().reread();
+    await until(() => ids(form().tokens).length === 1);
+    form().replace({ ...second.token, name: "Renamed" });
+    form().created(second.token, second.value);
+    await drawn();
+    assert.deepEqual(
+      form().tokens.map(({ name }) => name),
+      ["Renamed"],
+    );
     assert.equal(form().reveal.revealed?.value, second.value);
   });
 

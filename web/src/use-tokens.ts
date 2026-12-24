@@ -14,13 +14,21 @@ function useTokens(initial: Loaded<ReadonlyArray<Token>>) {
   const failed = initial.kind === "failed";
   const writes = useRef(0);
   const newest = useRef<Promise<ReadonlyArray<Token>> | null>(null);
+  const revoked = useRef(new Set<number>());
 
   const add = useCallback((token: Token) => {
+    if (revoked.current.has(token.id)) return false;
+
     writes.current += 1;
-    setList((current) => [token, ...current.filter(({ id }) => id !== token.id)]);
+    setList((current) =>
+      current.some(({ id }) => id === token.id) ? current : [token, ...current],
+    );
+
+    return true;
   }, []);
 
   const remove = useCallback((id: number) => {
+    revoked.current.add(id);
     writes.current += 1;
     setList((current) => current.filter((token) => token.id !== id));
   }, []);
@@ -183,8 +191,9 @@ export function useTokenSection(initial: Loaded<ReadonlyArray<Token>>) {
 
   const created = useCallback(
     (token: CreatedToken, value: string) => {
+      if (!add(token)) return;
+
       bulk.created();
-      add(token);
       show(token, value);
     },
     [add, bulk, show],

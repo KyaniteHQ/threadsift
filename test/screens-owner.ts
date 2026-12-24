@@ -11,8 +11,12 @@ const IDLE: SignOutOwner = { running: false, start: () => null };
 
 const NOTHING = () => {};
 
-export function SessionSignOutAllScreen() {
+export function SessionSignOutAllScreen({
+  seen,
+}: Readonly<{ seen: (owner: SignOutOwner) => void }>) {
   const session = useSessionView(NOTHING, NOTHING);
+
+  seen(session.signOut);
 
   return createElement(SignOutAllScreen, { signOut: session.signOut });
 }

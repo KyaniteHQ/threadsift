@@ -116,6 +116,37 @@ describe("a 401 that comes before the activation answer is lost", () => {
     assert.equal(done.mock.callCount(), 0);
   });
 
+  it("sends nothing more for a 401 that comes after the recovery succeeded", async (t) => {
+    const { jar, done, answers, release } = await sending(t);
+    const stale = jar.cookie;
+
+    assert.equal((await call("GET", "/api/tokens")).status, 401);
+    release();
+    await until(() => done.mock.callCount() === 1);
+    assert.equal(answers.sent, 2);
+    jar.cookie = stale;
+    assert.equal((await call("GET", "/api/tokens")).status, 401);
+    await pause(100);
+    assert.equal(answers.sent, 2);
+    assert.equal(done.mock.callCount(), 1);
+  });
+
+  it("runs again after a sign-out that stopped it before its retry has failed", async (t) => {
+    const { draws, done, answers, release } = await sending(t);
+
+    assert.equal((await call("GET", "/api/tokens")).status, 401);
+
+    const run = lastDrawn(draws).session.signOut.start();
+
+    release();
+    await pause(100);
+    assert.equal(answers.sent, 1);
+    run?.fail();
+    assert.equal((await call("GET", "/api/tokens")).status, 401);
+    await until(() => done.mock.callCount() === 1);
+    assert.equal(answers.sent, 2);
+  });
+
   it("runs once for each press of the owner, and again after the owner presses", async (t) => {
     const { draws, done, answers, release } = await sending(t);
 

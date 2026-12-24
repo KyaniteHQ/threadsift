@@ -44,15 +44,17 @@ function live(hold: Readonly<Hold>): boolean {
   return held === hold && hold.armed && !hold.signingOut && !hold.spent && !signedOutInAnotherTab();
 }
 
-async function attempt(hold: Readonly<Hold>): Promise<boolean> {
+async function attempt(hold: Readonly<Hold>): Promise<"done" | "failed" | "stopped"> {
   const joined = hold.sending();
   const first = await hold.send();
 
-  if (first === "done") return true;
+  if (first === "done") return "done";
 
-  if (first !== "unconfirmed" || !joined || !live(hold)) return false;
+  if (first !== "unconfirmed" || !joined) return "failed";
 
-  return (await hold.send()) === "done";
+  if (!live(hold)) return "stopped";
+
+  return (await hold.send()) === "done" ? "done" : "failed";
 }
 
 export function stopActivation(): void {
@@ -71,10 +73,10 @@ export function settleActivation(): Promise<boolean> {
   if (recovering !== null) return recovering;
 
   const mine = attempt(hold)
-    .then((recovered) => {
-      if (!recovered) hold.spent = true;
+    .then((ended) => {
+      if (ended !== "stopped") hold.spent = true;
 
-      return recovered;
+      return ended === "done";
     })
     .finally(() => {
       recovering = null;
