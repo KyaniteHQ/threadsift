@@ -6,6 +6,7 @@ import { useActivation } from "../web/src/use-activation.ts";
 import { useSessionView } from "../web/src/use-session-view.ts";
 import { Instance, ORIGIN } from "./instance.ts";
 import { keptGlobals } from "./kept-globals.ts";
+import { until } from "./until.ts";
 
 const { createElement, useLayoutEffect } = await import("react");
 
@@ -13,21 +14,23 @@ const ignored = mock.fn();
 
 export interface Seen {
   readonly session: ReturnType<typeof useSessionView>;
-  readonly activation: ReturnType<typeof useActivation>;
+  readonly activation: ReturnType<typeof useActivation> | null;
 }
 
-export function Screen({
+interface Props {
+  readonly draws: (seen: Seen) => void;
+  readonly ownerKey: string;
+  readonly done: () => void;
+  readonly saved?: boolean;
+}
+
+function Reveal({
+  session,
   draws,
   ownerKey,
   done,
   saved = true,
-}: Readonly<{
-  draws: (seen: Seen) => void;
-  ownerKey: string;
-  done: () => void;
-  saved?: boolean;
-}>) {
-  const session = useSessionView(ignored, ignored);
+}: Readonly<Props & { session: Seen["session"] }>) {
   const activation = useActivation(ownerKey, done, false, saved);
 
   useLayoutEffect(() => {
@@ -36,6 +39,20 @@ export function Screen({
 
   return createElement("form", { onSubmit: activation.onSubmit });
 }
+
+export function Screen(props: Readonly<Props>) {
+  const session = useSessionView(ignored, ignored);
+  const signedIn = session.view.state === "signed-in";
+  const { draws } = props;
+
+  useLayoutEffect(() => {
+    if (!signedIn) draws({ session, activation: null });
+  });
+
+  return signedIn ? createElement(Reveal, { ...props, session }) : null;
+}
+
+export const formShown = () => until(() => window.document.querySelector("form") !== null);
 
 export async function owner(t: TestContext) {
   const instance = await Instance.start({ fresh: true });
@@ -53,6 +70,7 @@ export interface Answers {
   lose: number;
   sent: number;
   gate: Promise<void>;
+  down?: boolean;
 }
 
 export function browserOf(t: TestContext, instance: Instance, answers: Answers) {
@@ -68,6 +86,8 @@ export function browserOf(t: TestContext, instance: Instance, answers: Answers) 
 
     const response = await instance.fetch(path, { ...init, headers });
     const set = response.headers.getSetCookie()[0];
+
+    if (path === "/api/session" && answers.down === true) throw new TypeError("unreachable");
 
     if (path === "/api/owner-key/activate") {
       answers.sent += 1;

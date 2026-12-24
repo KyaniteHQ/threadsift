@@ -4,7 +4,7 @@ import type { TestContext } from "node:test";
 
 import { OwnerKeyResponseSchema } from "../src/core/contract/access-wire.ts";
 import { call } from "../web/src/calls.ts";
-import { Screen, browserOf, owner, quiet, submit } from "./activation-fixture.ts";
+import { Screen, browserOf, formShown, owner, quiet, submit } from "./activation-fixture.ts";
 import type { Seen } from "./activation-fixture.ts";
 import { drawn, lastDrawn, openOn, reactPage } from "./react-page.ts";
 
@@ -27,11 +27,12 @@ describe("the activation of an owner key", () => {
     );
 
     t.after(close);
+    await formShown();
     page
       .querySelector("form")
       ?.dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
     await drawn();
-    assert.equal(lastDrawn(draws).activation.activation, "ready");
+    assert.equal(lastDrawn(draws).activation?.activation, "ready");
     assert.equal(done.mock.callCount(), 0);
     assert.equal((await instance.send("POST", "/api/login", { key: fresh })).status, 403);
   });
@@ -51,10 +52,11 @@ describe("an owner key whose activation answer was lost", () => {
 
     t.after(close);
     await drawn();
+    await formShown();
     assert.equal(lastDrawn(draws).session.view.state, "signed-in");
     submit();
     await drawn();
-    assert.equal(lastDrawn(draws).activation.activation, "unconfirmed");
+    assert.equal(lastDrawn(draws).activation?.activation, "unconfirmed");
 
     return { instance, current, fresh, jar, draws, done, answers, draw, props };
   }
