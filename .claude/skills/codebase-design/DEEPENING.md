@@ -32,6 +32,6 @@ Third-party services (Stripe, Twilio, etc.) you don't control. The deepened modu
 ## Testing strategy: replace, don't layer
 
 - Old unit tests on shallow modules become waste once the deepened module is proven through its interface; delete them.
-- Prove the deepened module through its interface. The **interface is the test surface**: the end-to-end run by default, and a unit test only when the owner asks for one (`docs/testing.md`).
+- Prove the deepened module through its interface. The **interface is the test surface**: a test through a route or a screen by default, and a direct call only in the cases `docs/testing.md` lists.
 - Tests assert on observable outcomes through the interface, not internal state.
 - Tests should survive internal refactors, since they describe behaviour, not implementation. If a test has to change when the implementation changes, it's testing past the interface.
