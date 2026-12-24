@@ -1,17 +1,14 @@
 import type { ReaderDigest } from "../../../core/contract/digest-schema.ts";
-import type { Database } from "../../../core/kernel/database.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
+import { readAgainOnce } from "../../../core/kernel/read-again.ts";
 import { sizedImagesOf } from "../../media/core/media-reads.ts";
 import { postTextOf } from "../../thread/core/post-text.ts";
-import { commentsOf, keptNodesOf } from "../../thread/core/thread-read.ts";
+import { commentsOf } from "../../thread/core/thread-read.ts";
 import { detailReads } from "./detail-reads.ts";
 import { highlightsViewOf } from "./highlights.ts";
 import { noteViewOf } from "./notes.ts";
 
-type DetailResults =
-  Awaited<ReturnType<typeof detailReads>> extends readonly [...infer Shared, unknown]
-    ? Shared
-    : never;
+type DetailResults = Awaited<ReturnType<typeof detailReads>>;
 
 type StoredRow = Readonly<Pick<ReaderDigest, "summary" | "keyPoints">> & {
   readonly commentsRead: number | null;
@@ -34,21 +31,11 @@ function readerDigest(
 }
 
 function readerColumns(row: DetailResults[0][number]) {
-  const {
-    postRevision: _revision,
-    postTextKey: _key,
-    textLocation: _location,
-    topicId: _topic,
-    ...columns
-  } = row;
+  const { postRevision: _revision, postTextKey: _key, textLocation: _location, ...columns } = row;
   return columns;
 }
 
-export async function readDetail<Extra extends ReadonlyArray<unknown>>(
-  { db, files }: Readonly<Pick<Ports, "db" | "files">>,
-  id: number,
-  read: (db: Database, id: number) => Promise<readonly [...DetailResults, ...Extra]>,
-) {
+async function readDetail({ db, files }: Readonly<Pick<Ports, "db" | "files">>, id: number) {
   const [
     [row],
     [stored],
@@ -60,8 +47,8 @@ export async function readDetail<Extra extends ReadonlyArray<unknown>>(
     [note],
     sizes,
     related,
-    ...extra
-  ] = await read(db, id);
+    openPick,
+  ] = await detailReads(db, id);
 
   if (row === undefined) return row;
 
@@ -71,9 +58,6 @@ export async function readDetail<Extra extends ReadonlyArray<unknown>>(
   const digest = { outcome: columns.digestOutcome, stored: stored !== undefined };
 
   return {
-    row,
-    extra,
-    keptNodes: () => keptNodesOf(threadRows, threadReport, postRevision, digest),
     textLost: postText === null && postTextKey !== null,
     item: {
       ...columns,
@@ -89,6 +73,7 @@ export async function readDetail<Extra extends ReadonlyArray<unknown>>(
       }),
       note: noteViewOf(note),
       related,
+      relatedPending: openPick.length > 0,
     },
   };
 }
@@ -96,12 +81,10 @@ export async function readDetail<Extra extends ReadonlyArray<unknown>>(
 export type ItemDetail = NonNullable<Awaited<ReturnType<typeof getItem>>>;
 
 export async function getItem(ports: Readonly<Pick<Ports, "db" | "files">>, id: number) {
-  const first = await readDetail(ports, id, detailReads);
-  const read = first?.textLost === true ? await readDetail(ports, id, detailReads) : first;
+  const read = await readAgainOnce(
+    () => readDetail(ports, id),
+    (detail) => detail?.textLost === true,
+  );
 
-  if (read === undefined) return read;
-
-  const [openPick] = read.extra;
-
-  return { ...read.item, relatedPending: openPick.length > 0 };
+  return read?.item;
 }

@@ -6,7 +6,7 @@ import { vaultFileSize } from "../../../core/kernel/vault-target.ts";
 import type { VaultFile, VaultTarget } from "../../../core/kernel/vault-target.ts";
 import type { ItemFilePlan } from "../../item/core/item-files.ts";
 import { itemNote } from "../../item/core/item-note.ts";
-import { readPlannedItem } from "../../item/core/plan-source.ts";
+import type { ItemPlanner } from "../../item/core/plan-source.ts";
 import { itemWikiSections } from "./vault-markdown.ts";
 import { vaultFilePath, vaultNotePath } from "./vault-paths.ts";
 import { vaultWikiContent } from "./vault-wiki.ts";
@@ -17,6 +17,7 @@ export interface Reader {
   readonly ports: JobPorts;
   readonly target: VaultTarget;
   readonly signal: AbortSignal;
+  readonly planOf: ItemPlanner;
 }
 
 interface SubjectFiles {
@@ -58,20 +59,20 @@ function assetFiles({
 async function itemFiles(reader: Reader, item: number): Promise<SubjectFiles> {
   reader.signal.throwIfAborted();
   const source = await readAgainOnce(
-    () => readPlannedItem(reader.ports, item),
-    (read) => read?.planned.kind === "missing",
+    () => reader.planOf(item),
+    (read) => read?.files.kind === "missing",
     reader.signal,
   );
   reader.signal.throwIfAborted();
   if (source === null) return { files: [], oversized: [] };
-  const { read, planned } = source;
+  const { links, files: planned } = source;
   if (planned.kind !== "planned") throw new VaultNoteFailure("file-missing");
   const { skipAbove } = reader.target;
   const assets = withoutOversized(skipAbove, assetFiles(planned.plan));
   const omittedImages = assets.oversized.flatMap((file) =>
     file.kind === "binary" ? [file.key] : [],
   );
-  const text = itemNote(planned.plan.note, { links: itemWikiSections(read), omittedImages });
+  const text = itemNote(planned.plan.note, { links: itemWikiSections(links), omittedImages });
   const page = withoutOversized(skipAbove, [
     {
       path: vaultNotePath({ kind: "item", item }),
