@@ -50,10 +50,10 @@ function packed(listed: string) {
   const sent: Array<SentName> = [];
   let bytes = utf8Length(JSON.stringify({ [listed]: sent }));
 
-  const add = ({ id, name }: UsedName): boolean => {
+  const add = ({ id, name }: UsedName, limit = AI_INPUT_BYTES): boolean => {
     const more = utf8Length(JSON.stringify({ id, name })) + (sent.length === 0 ? 0 : 1);
 
-    if (bytes + more > AI_INPUT_BYTES) return false;
+    if (bytes + more > limit) return false;
 
     sent.push({ id, name });
     bytes += more;
@@ -70,23 +70,23 @@ function proposalsInput(listed: string, used: ReadonlyArray<UsedName>, checkedId
   if (used.length < 2 || fresh.length === 0) return null;
 
   const { sent: fitted, add } = packed(listed);
-  let newestId = checkedId;
 
   for (const name of fresh) {
-    if (!add(name)) break;
-
-    newestId = name.id;
+    if (!add(name, AI_INPUT_BYTES / 2)) break;
   }
 
-  if (newestId === fresh.at(-1)?.id) {
-    const checked = used.filter(({ id }) => id <= checkedId);
+  const added = new Set(fitted.map(({ id }) => id));
 
-    for (const name of checked.toSorted(
-      (first, second) => second.items - first.items || first.id - second.id,
-    )) {
-      add(name);
-    }
+  for (const name of used
+    .filter(({ id }) => !added.has(id))
+    .toSorted((one, other) => other.items - one.items || one.id - other.id)) {
+    add(name);
   }
+
+  const chosen = new Set(fitted.map(({ id }) => id));
+  const leftOut = fresh.find(({ id }) => !chosen.has(id));
+  const checked = fresh.filter(({ id }) => leftOut === undefined || id < leftOut.id);
+  const newestId = checked.at(-1)?.id ?? checkedId;
 
   const names = fitted.toSorted((first, second) => first.id - second.id);
   const sent: Sent = { newestId, names };

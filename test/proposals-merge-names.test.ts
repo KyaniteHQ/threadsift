@@ -65,28 +65,27 @@ describe("a library whose names do not fit one request", () => {
     await model.stop();
   });
 
-  it("works through more new names than fit, oldest first, and then adds the most used ones", async () => {
+  it("sends every new name in the end, each time beside the most used ones", async () => {
     const all = instance.database
       .rows(z.object({ name: z.string() }), "select name from tags order by id")
       .map(({ name }) => name);
-    const sentNames = () => model.asked.at(-1)?.sent.map(({ name }) => name) ?? [];
+    const met = new Set<string>();
 
-    assert.equal(await weeklyCheck(instance), "done");
+    const checked = async (checks: number): Promise<number> => {
+      if ((await weeklyCheck(instance)) === "not asked") return checks;
 
-    const first = sentNames();
-    const input = model.asked.at(-1)?.input ?? "";
+      const { input = "", sent = [] } = model.asked.at(-1) ?? {};
+      const names = sent.map(({ name }) => name);
 
-    assert.ok(utf8Length(input) <= AI_INPUT_BYTES);
-    assert.ok(utf8Length(input) > AI_INPUT_BYTES - 60);
-    assert.deepEqual(first, all.slice(0, first.length));
+      assert.ok(checks < 4);
+      assert.ok(utf8Length(input) <= AI_INPUT_BYTES);
+      assert.ok(all.slice(400).every((name) => names.includes(name)));
+      for (const name of names) met.add(name);
 
-    assert.equal(await weeklyCheck(instance), "done");
+      return checked(checks + 1);
+    };
 
-    const second = sentNames();
-    const backlog = all.slice(first.length);
-
-    assert.deepEqual(second.slice(-backlog.length), backlog);
-    assert.ok(second.length > backlog.length);
-    assert.equal(await weeklyCheck(instance), "not asked");
+    assert.ok((await checked(0)) > 1);
+    assert.equal(met.size, all.length);
   });
 });

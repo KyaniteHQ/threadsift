@@ -12,6 +12,5 @@ The agent keeps the wiki from Digests: the Topic pages, the Related Items, the I
 
 - A merge runs in units (`merge_runs`) and cannot go back once its Pin commits. A unit that keeps failing holds the answer at `merge-busy` until it succeeds. No action undoes a merge.
 - The weekly merge checks give the model the ids and names of the Tags or Topics that Items use, and nothing else, so that no rule in code decides which names are worth comparing.
-- A check asks only when a name is new since the last finished one. When the names do not fit one request, about 450, the new ones go first, oldest first, and the most used fill what is left. New names that do not fit stay new, so a big import is worked off week by week.
-- A week whose new names fill the request compares them only with each other, so a pair split between two such weeks is never compared.
+- A check asks only when a name is new since the last finished one. When the names do not fit one request, about 450, new names take up to half of it, oldest first, and the most used names the rest. New names that do not fit stay new, so a big import is worked off week by week. Two little used names that are never in one request are never compared.
 - A rejected Proposal stays stored, and it is what keeps its pair from being offered again.
