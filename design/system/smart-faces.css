@@ -1,0 +1,15 @@
+@font-face { font-family: "Geist Hex"; src: url("./fonts/GeistHex.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Geist Hex Shortcuts"; src: url("./fonts/GeistHexShortcuts.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Geist Markdown"; src: url("./fonts/GeistMarkdown.woff2") format("woff2"); font-display: swap; }
+
+@font-palette-values --smart-light { font-family: "Geist Hex Shortcuts"; base-palette: 0; override-colors: 4100 #525b6d; }
+@font-palette-values --smart-dark { font-family: "Geist Hex Shortcuts"; base-palette: 1; override-colors: 4100 #a9b2c1; }
+@font-palette-values --smart-light { font-family: "Geist Markdown"; base-palette: 0; override-colors: 0 #525b6d, 3 #0b7a4b, 5 #525b6d, 6 #525b6d; }
+@font-palette-values --smart-dark { font-family: "Geist Markdown"; base-palette: 1; override-colors: 0 #a9b2c1; }
+
+:root, [data-theme], .md mark[data-highlights] { font-palette: --smart-light; }
+[data-theme="dark"] { font-palette: --smart-dark; }
+
+@media (forced-colors: active) {
+  :root, [data-style] { --f-code: var(--f-mono); --f-code-inline: var(--f-mono); --f-note: var(--f-ui); }
+}

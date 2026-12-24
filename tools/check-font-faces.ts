@@ -1,8 +1,9 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 
 import { FACES, STYLE_FACES } from "../design/system/font-faces.ts";
 import type { FaceId } from "../design/system/font-faces.ts";
 import { rulesOf } from "./check-font-faces-css.ts";
+import { smartFaceProblems, smartStacksOf } from "./check-smart-faces.ts";
 
 const STACKS = [
   "--f-display",
@@ -17,6 +18,7 @@ const STACKS = [
 ];
 
 const STACK_DECLARATION = new RegExp(`(${STACKS.join("|")})\\s*:`, "gu");
+const SMART_SHEET = "../design/system/smart-faces.css";
 const SYSTEM_FAMILY = "ui-monospace";
 const FALLBACK_SHEET = "../design/system/styles/fallback-faces.css";
 const STYLESHEET = /["'](@fontsource(?:-variable)?\/([^/"']+)\/[^"']+\.css)["']/gu;
@@ -44,7 +46,10 @@ function styleChoices(): Array<Choice> {
   }));
 }
 
-function missingFallbacks(choice: Choice, fallbacks: ReadonlyArray<string>): Array<string> {
+function missingFallbacks(
+  choice: Pick<Choice, "label" | "stacks">,
+  fallbacks: ReadonlyArray<string>,
+): Array<string> {
   return Object.entries(choice.stacks).flatMap(([stack, [first, second = ""]]) =>
     first === SYSTEM_FAMILY || fallbacks.includes(second)
       ? []
@@ -136,6 +141,7 @@ function unusedFaces(
 const css = readSource("../design/system/tokens.css").replaceAll(/\/\*[\s\S]*?\*\//gu, "");
 const entryImports = readSource("../web/src/main.tsx");
 const styles = styleChoices();
+const smartStacks = { label: "tokens.css", stacks: smartStacksOf(css) };
 const fallbacks = [...readSource(FALLBACK_SHEET).matchAll(FONT_FAMILY)].map(
   (match) => match[2] ?? "",
 );
@@ -151,8 +157,16 @@ const problems = [
   ...[...css.matchAll(STACK_DECLARATION)].map(
     ([, stack = ""]) => `tokens.css: sets ${stack}, which only a Style file may set`,
   ),
+  ...smartFaceProblems({
+    tokens: css,
+    sheet: readSource(SMART_SHEET),
+    hasFile: (path) =>
+      statSync(new URL(path, new URL(SMART_SHEET, import.meta.url)), {
+        throwIfNoEntry: false,
+      })?.isFile() === true,
+  }),
   ...styles.flatMap((style) => missingStacks(style, STACKS)),
-  ...styles.flatMap((style) => missingFallbacks(style, fallbacks)),
+  ...[...styles, smartStacks].flatMap((choice) => missingFallbacks(choice, fallbacks)),
   ...styles.flatMap((choice) => wrongFirstFamilies(choice, declared)),
   ...styles.flatMap((choice) => unusedFaces(choice, declared)),
 ];
@@ -162,4 +176,6 @@ if (problems.length > 0) {
   process.exit(1);
 }
 
-process.stdout.write(`Font faces: ${styles.length} Styles match their stacks\n`);
+process.stdout.write(
+  `Font faces: ${styles.length} Styles match their stacks, ${Object.keys(smartStacks.stacks).length} smart faces match theirs\n`,
+);

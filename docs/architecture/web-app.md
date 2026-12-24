@@ -3,7 +3,7 @@
 ## Delivery and headers
 
 - `zod-jitless` stays the first import of the web entry. Without it Zod probes `new Function`, and the Content-Security-Policy reports a violation on every load.
-- The policy allows no inline script, inline style or foreign host. So the theme script is a linked file, `assetsInlineLimit` is 0, fonts come from Fontsource and Base UI runs with `disableStyleElements`.
+- The policy allows no inline script, inline style or foreign host. So the theme script is a linked file, `assetsInlineLimit` is 0, fonts are files of the build and Base UI runs with `disableStyleElements`.
 - The page sends `Referrer-Policy: same-origin`, because `no-referrer` makes a form posted to this origin send `Origin: null`. `Cross-Origin-Opener-Policy` allows popups for OpenRouter Connect.
 - The app sends no HSTS header. Whoever ends TLS sets it.
 - The Worker configuration leaves `not_found_handling` unset, because single-page mode answers a missing asset with HTML and 200.
@@ -19,6 +19,13 @@
 - A layout rule starts with `.app[data-style=…]`, because `html` carries `data-style` too and has no `data-bp`.
 - Floating parts draw into the app root or the topmost modal `<dialog>`, never into `body`. There the `data-*` rules do not reach them, and an open dialog makes them inert.
 - A change to Marker's `--bg` also changes the two `theme-color` tags and the manifest's `theme_color` and `background_color`. An icon change needs `pnpm run build:icons`. No check covers either.
+
+## smart-fonts faces
+
+- `design/system/fonts` holds files of [smart-fonts](https://github.com/blakecyze/smart-fonts) at commit `e411a337237bb3b5b87166998970bffef927ca0d`. Geist Hex and Geist Markdown are its published files. A browser draws a run of text in one face, so inline code needs one file with both effects: `python source/build.py --mix hex shortcuts --mono --name "Geist Hex Shortcuts"` in that commit builds it, byte for byte.
+- `override-colors` in `smart-faces.css` names colours by their place in the file, so a new build of a face needs them read again. Any `letter-spacing` but 0 turns the effects off.
+- The faces have Western European letters only. Another letter, such as `ş`, comes from the fallback face, and formatting in the Note field skips it.
+- The import of `smart-faces.css` is in `web/src/app.css` and not in `system.css`, because the Extension also loads `system.css` and would ship the files unused.
 
 ## Read and write deadlines
 

@@ -95,6 +95,9 @@
 [data-topic="7"] { --topic: var(--topic-7); }
 
 :root, [data-style] {
+  --f-code: "Geist Hex", "Geist Mono Fallback", var(--f-mono);
+  --f-code-inline: "Geist Hex Shortcuts", "Geist Mono Fallback", var(--f-mono);
+  --f-note: "Geist Markdown", "Geist Fallback", var(--f-ui);
   --press: color-mix(in oklab, var(--text) 4%, var(--surface-2));
   --t-body: max(var(--t-floor-ui), calc(var(--t-body-base) * var(--tz)));
   --t-title: max(var(--t-floor-ui), calc(var(--t-title-base) * var(--display-scale) * var(--tz)));

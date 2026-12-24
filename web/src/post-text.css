@@ -92,7 +92,9 @@
   padding: 0.1em 0.3em;
   border-radius: min(var(--r1), 4px);
   background: var(--surface-2);
+  font-family: var(--f-code-inline);
   font-size: 0.88em;
+  letter-spacing: normal;
   overflow-wrap: anywhere;
 }
 .md .sxw {
@@ -120,11 +122,12 @@
   overflow-x: auto;
   border-radius: var(--r1);
   background: var(--surface-2);
-  font-family: var(--f-mono);
+  font-family: var(--f-code);
   font-size: var(--t-code);
   line-height: var(--lh-code);
 }
 .md pre code {
+  font-family: inherit;
   overflow-wrap: normal;
   white-space: pre;
 }

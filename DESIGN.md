@@ -63,7 +63,16 @@ typography:
     fontWeight: 600
     lineHeight: 1.4
   code:
-    fontFamily: "ui-monospace, Menlo, monospace"
+    fontFamily: "'Geist Hex', 'Geist Mono Fallback', ui-monospace, Menlo, monospace"
+    fontSize: "16px"
+    fontWeight: 400
+    lineHeight: 1.5
+  code-inline:
+    fontFamily: "'Geist Hex Shortcuts', 'Geist Mono Fallback', ui-monospace, Menlo, monospace"
+    fontSize: "0.88em"
+    fontWeight: 400
+  note:
+    fontFamily: "'Geist Markdown', 'Geist Fallback', 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next Fallback', sans-serif"
     fontSize: "16px"
     fontWeight: 400
     lineHeight: 1.5
@@ -121,7 +130,7 @@ Each Look setting is a `data-*` attribute on the app root that swaps tokens. A s
 
 ## Colors
 
-- **The One Accent Rule.** The accent marks selection, action and state only, and an accent fill never covers more than a control. A larger selected area takes the soft tint.
+- **The One Accent Rule.** The accent marks selection, action and state only, and an accent fill never covers more than a control. A larger selected area takes the soft tint. Geist Markdown draws ticked boxes and code in the Note field in colours of its own.
 - Accent as text or as an outline uses `--acc-ink`, because the accent fill fails the contrast floor in Desk.
 - Use `--ctl-line` where the edge is what shows the control. The hairlines are fainter, so they only separate.
 - **The Topic Name Rule.** Topic colours repeat after eight, so where a colour must tell Topics apart, show the name too.
@@ -199,7 +208,9 @@ Only these stay literal: tracks and gaps of one layout, widths of edges and focu
 ## Brand Brief
 
 - Keep the wordmark, and the icon: a bracket that gathers two lines, inside the safe circle of a maskable icon and the same in every Style.
-- Every bundled font is under the SIL Open Font License and comes from Fontsource, because the Instance serves it itself.
+- Every bundled font is under the SIL Open Font License, because the Instance serves it itself. The faces of the Styles come from Fontsource, and three faces from [smart-fonts](https://github.com/blakecyze/smart-fonts).
+- The smart-fonts faces draw what the text says, in every Style, and never change the text. In the Reader, code blocks take Geist Hex, which draws the `#` of a hex colour as a dot of that colour. Inline code, at 0.88 times the size of the text around it, takes Geist Hex Shortcuts, which draws the dot too and draws a shortcut such as `Ctrl+Shift+P` as keys. The Note field takes Geist Markdown, which formats Markdown as the owner types. Every other place shows a Note as plain text.
+- Code outside the Reader takes the device's own monospaced face. Forced colours put the device's face and the UI face back in the Reader too.
 
 ### Covers
 

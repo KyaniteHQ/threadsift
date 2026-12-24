@@ -1,5 +1,6 @@
 @layer components, utilities;
 @import "../../design/system/system.css";
+@import "../../design/system/smart-faces.css" layer(components);
 @import "../../design/system/theme.css";
 @import "./frame.css" layer(components);
 @import "./page.css" layer(components);

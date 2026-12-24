@@ -24,7 +24,7 @@ export default defineConfig({
     {
       name: "threadsift-font-licenses",
       generateBundle() {
-        const notices = Object.keys(manifest.devDependencies)
+        const fontsource = Object.keys(manifest.devDependencies)
           .filter(
             (name) => name.startsWith("@fontsource/") || name.startsWith("@fontsource-variable/"),
           )
@@ -32,10 +32,11 @@ export default defineConfig({
             const license = readFileSync(new URL(import.meta.resolve(`${name}/LICENSE`)), "utf8");
             return `${name}\n\n${license}`;
           });
+        const smartFonts = `smart-fonts, https://github.com/blakecyze/smart-fonts\n\n${readFileSync(new URL("design/system/fonts/LICENSE", import.meta.url), "utf8")}`;
         this.emitFile({
           type: "asset",
           fileName: "font-licenses.txt",
-          source: notices.join("\n\n"),
+          source: [...fontsource, smartFonts].join("\n\n"),
         });
       },
     },
