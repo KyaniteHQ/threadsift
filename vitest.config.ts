@@ -10,6 +10,7 @@ const junitDir = z.string().min(1).safeParse(process.env["THREADSIFT_JUNIT_DIR"]
 export default defineConfig({
   test: {
     dir: "test",
+    include: ["**/*.test.*", "**/*[-_]test.*", "**/test-*.*"],
     isolate: false,
     maxWorkers: "100%",
     execArgv: ["--disable-warning=ExperimentalWarning"],
