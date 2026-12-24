@@ -201,7 +201,7 @@ export default defineConfig({
     },
     { files: ["*.config.ts", "tools/**"], env: { node: true } },
     {
-      files: ["test/**", "smoke/**"],
+      files: ["test/**", "test-worker/**", "smoke/**"],
       rules: {
         "eslint/max-lines-per-function": "off",
         "typescript/no-floating-promises": "off",

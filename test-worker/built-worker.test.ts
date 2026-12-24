@@ -1,0 +1,102 @@
+import { env } from "cloudflare:workers";
+import { beforeAll, describe, expect, it } from "vitest";
+import { z } from "zod";
+
+import { answerOf, signedInOwner } from "./instance.ts";
+import type { Call } from "./instance.ts";
+
+const JOB_WAIT_MS = 15_000;
+
+const ARTICLE_URL = "https://article.test/quokka";
+
+const ItemSchema = z.object({
+  item: z.object({ id: z.number(), status: z.string(), title: z.string().nullable() }),
+});
+
+const DetailSchema = z.object({ item: z.object({ postText: z.string().nullable() }) });
+
+const ListSchema = z.object({ items: z.array(z.object({ id: z.number() })) });
+
+const ProvidersSchema = z.object({ providers: z.array(z.string()) });
+
+const VerifiedSchema = z.object({
+  kind: z.string(),
+  reason: z.string(),
+  status: z.number().nullable(),
+});
+
+const ReceivedSchema = z.array(z.object({ url: z.string(), authorization: z.string().nullable() }));
+
+async function receivedBy(host: string) {
+  const all = await answerOf(await fetch("https://recorder.test/"), ReceivedSchema);
+
+  return all.filter(({ url }) => new URL(url).host === host);
+}
+
+async function verifiedXApiToken(call: Call, token: string) {
+  const saved = await call("PUT", "/api/settings/x-api", { token });
+
+  expect(saved.status).toBe(200);
+
+  return answerOf(await call("POST", "/api/settings/x-api/verify"), VerifiedSchema);
+}
+
+describe("the built Worker", () => {
+  let call: Call;
+
+  beforeAll(async () => {
+    call = await signedInOwner();
+  });
+
+  it("has no Workers AI, so no test can spend on it", async () => {
+    const settings = await answerOf(await call("GET", "/api/settings/ai"), ProvidersSchema);
+
+    expect(env.AI).toBeUndefined();
+    expect(settings.providers).not.toContain("workers-ai");
+  });
+
+  it("saves a pasted link, fetching it in a job that goes through the queue", async () => {
+    const pasted = await call("POST", "/api/items", { url: ARTICLE_URL });
+
+    expect(pasted.status).toBe(201);
+
+    const { item } = await answerOf(pasted, ItemSchema);
+    const path = `/api/items/${String(item.id)}`;
+    const status = async () => answerOf(await call("GET", `${path}/status`), ItemSchema);
+
+    await expect
+      .poll(async () => (await status()).item.status, { timeout: JOB_WAIT_MS })
+      .toBe("ready");
+
+    const jobs = await env.DB.prepare("select kind, state from jobs").all();
+    const detail = await answerOf(await call("GET", path), DetailSchema);
+    const found = await answerOf(await call("GET", "/api/items?q=quokka"), ListSchema);
+
+    expect((await status()).item.title).toBe("A quokka article");
+    expect(detail.item.postText).toContain("A saved sentence about the quokka");
+    expect(found.items).toStrictEqual([{ id: item.id }]);
+    expect(jobs.results).toStrictEqual([{ kind: "fetch", state: "done" }]);
+    await expect(receivedBy("article.test")).resolves.toStrictEqual([
+      { url: ARTICLE_URL, authorization: null },
+    ]);
+  });
+
+  it("does not follow a redirect, so a token never reaches the second host", async () => {
+    const answer = await verifiedXApiToken(call, "redirected-token");
+
+    await expect(receivedBy("elsewhere.test")).resolves.toStrictEqual([]);
+    await expect(receivedBy("x-api.test")).resolves.toContainEqual({
+      url: "https://x-api.test/2/usage/credits",
+      authorization: "Bearer redirected-token",
+    });
+    expect(answer).toStrictEqual({ kind: "refused", reason: "api-refused", status: 302 });
+  });
+
+  it("takes Cloudflare's 530 page as an origin it could not reach, not as its answer", async () => {
+    await expect(verifiedXApiToken(call, "unreachable-token")).resolves.toStrictEqual({
+      kind: "refused",
+      reason: "api-unreachable",
+      status: null,
+    });
+  });
+});
