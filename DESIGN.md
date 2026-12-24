@@ -424,7 +424,7 @@ The icon is a square with an ink bracket that gathers two lines of a kept passag
 
 ### Styles
 
-Marker, Desk, Field and Gallery each have a file in `design/system/styles/`. Marker is the default, so its values also stand on `:root`, and a page without a chosen Style, such as each Extension page, draws Marker. A Style sets every colour in Light, Dark and Sepia, its own wordmark, faces, type sizes, weights, corners, line weights and shadows.
+Marker, Desk, Field and Gallery each have a file in `design/system/styles/`. Marker (`design/system/styles/marker.css`) is the default, so its values also stand on `:root`, and a page without a chosen Style, such as each Extension page, draws Marker. A Style sets every colour in Light, Dark and Sepia, its own wordmark, faces, type sizes, weights, corners, line weights and shadows.
 
 All four set the same names, so a component picks a name by its meaning and never asks which Style is on. Among them are these, which the design system adds for the pages of the Styles:
 

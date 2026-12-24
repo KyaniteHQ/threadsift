@@ -391,7 +391,7 @@
       "name": "Summary and Key points",
       "kind": "custom",
       "refersTo": "kept-strip",
-      "description": "The agent's part of the Reader: a heading, the Summary in the lede face and the Key points as a list. It stands on the page with no box round it, beside the text from 860px in the Styles that have room.",
+      "description": "The agent's part of the Reader: a heading, the Summary in the lede face and the Key points as a list. It stands on the page with no box round it, above the text.",
       "html": "<section class=\"ds-dig\"><h2 class=\"ds-dig-h\">Summary</h2><p class=\"ds-dig-sum\">A two-line summary of what the thread says and what the kept comments add.</p><ul class=\"ds-dig-points\"><li>The fix is a one-line change to the compose file.</li><li>Two commenters confirm it on version 2.4.</li></ul></section>",
       "css": ".ds-dig { color: var(--read-text); overflow-wrap: anywhere; text-wrap: pretty; } .ds-dig-h { margin: 0; color: var(--text); font-family: var(--f-display); font-size: var(--t-h2); font-weight: var(--dw-strong); letter-spacing: var(--heading-tracking); line-height: var(--lh-heading); } .ds-dig-sum { margin: var(--s3) 0 0; font-family: var(--f-lede); font-size: var(--t-lede); font-weight: var(--w-lede); letter-spacing: var(--lede-tracking); line-height: var(--lh-lede); } .ds-dig-points { display: grid; gap: 10px; margin: 18px 0 0; padding-inline-start: 1.2em; font-family: var(--f-points); font-size: var(--t-points); line-height: var(--lh-text); }"
     }
@@ -463,5 +463,10 @@
       "**Don't** build a SaaS dashboard: gradient hero cards, number tiles, or icons in coloured circles.",
       "**Don't** scroll the app root, and don't use media queries for width. Read `data-bp` or query the app container."
     ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "8599c047e2eb72bda9b5f6c843f134b1f6919255604ea57f75531f741bc8e6ba"
   }
 }
