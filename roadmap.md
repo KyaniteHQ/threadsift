@@ -27,7 +27,7 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
 4. **Drop the old search index and the pre-release update path.** Nothing released depends on them.
    - One migration drops `search_index` and its triggers and refuses a search part with no folded text.
    - Take the Deploy to Cloudflare button and the two-step update out of the README until v1.0.0 moves `release`.
-   - Delete the proof and scratch copies after a check that they hold only test data.
+   - Delete the proof and scratch copies after a check of the account, the names and that they hold only test data. That is the repository, Worker, D1 database, R2 bucket, Queue, `UPDATE_TOKEN` and GitHub App access of each; the names of the #601 copy are in item 10 of the earlier roadmap.
 
    **Done when** both targets migrate a populated database, a word search finds its Item, and every resource of the copies is gone.
 
@@ -41,11 +41,11 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
    - A word search on a fresh Cloudflare deploy during a Tag merge.
 
 6. **Publish the read-only demo** at `https://demo.threadsift.app/`, so people can try it without an install. It has its own database and files, an owner key and no Provider.
-   - Seed only the approved [demo library](docs/demo-library.md): X posts through the X API reader, each Paste with its own Digest, and the invented Reddit sample thread pasted directly. The owner looks at the seeded Items before the demo opens. Name the demo in the X developer app description first, and check X's policy on the oEmbed check.
-   - Allow only GET and HEAD at the zone and limit anonymous reads per address. The zone's rate rule covers `/api/` on every proxied host, the owner's home server included, so do not limit it by mistake. Turn off `workers.dev` and preview addresses. Keep Bot Fight Mode off, because it challenges API calls.
+   - Seed only the approved [demo library](docs/demo-library.md): X posts through the X API reader, each Paste with its own Digest, and the invented Reddit sample thread pasted directly. Before demo mode goes on, the owner looks at the seeded Items, and `/api/settings/ai` with the owner session shows no Provider, because demo mode publishes the library. Name the demo in the X developer app description first, and check X's policy on the oEmbed check.
+   - Allow only GET and HEAD at the zone and limit anonymous reads per address. The zone's rate rule covers `/api/` on every proxied host, the owner's home server included, so do not limit it by mistake. Change only the demo's own zone rules: the home server's token rule, the Free Managed Ruleset and Browser Integrity Check stay on. Keep Bot Fight Mode off, because it challenges API calls.
    - Link it from the README.
 
-   **Done when** the address answers 200 with the read-only notice, a Paste and the AI settings fail for an anonymous caller, a burst is refused, and the Daily check removes a deleted test post.
+   **Done when** the address answers 200 with the read-only notice, a Paste and the AI settings fail for an anonymous caller, a burst is refused, the zone rules read back as set, `workers.dev` and preview addresses are off and do not answer, and the Daily check removes a deleted test post.
 
 7. **Release candidate** `v1.0.0-rc.1`. It does not wait for the landing page.
    - Publish the current Bot template first; it changes the owner's Bot, so it needs his yes. Follow [Publish the template](bot/README.md#publish-the-template).
@@ -76,14 +76,14 @@ Rewrite each against the code before building it.
 - **Session list in Settings**, with sign out of one. Done when two browsers see each other and a removed one gets 401.
 - **Passkey sign-in** beside the owner key. Done when a passkey signs in on both targets, a removed one is refused, and operator reset works with all of them lost.
 - **Bookmark HTML import.** Done when Chrome and Firefox exports fill the Links box with every web address and nothing else.
-- **X bookmark import** through the X API. Done when it imports a test account's bookmarks up to the Daily budget. A check on the owner's account reads at most 5 and saves nothing.
+- **X bookmark import** through the X API. Done when it imports a test account's bookmarks up to the Daily budget. Guard the single-use refresh token, so two Connect attempts at once leave one working token. A check on the owner's account reads one page of at most 5 and saves nothing; read X's prices before setting its cap.
 - **Optional X API check of Grok Bot answers**, off by default. Done when off spends nothing and on charges one post.
 
 ## Hosted product
 
 About four weeks after 5 to 10 invited people self-host it, decide to build it or not. Ask them, because there is no telemetry.
 
-If built: first the seller (the owner in Türkiye through a merchant of record, or a partner's EU company), Reddit's and X's written terms on stored content, a legal review (GDPR, the Digital Services Act, Turkish data and consumer law, refunds, the CLA) and payment approval. Then `cloud.threadsift.app` with one isolated Instance per customer, caps on AI tasks and stored bytes, registration and recovery, terms, privacy and reporting pages, subscriptions, and a paid pilot that sets the price. Reddit and X Items stay Link-only until the terms allow more. Providers are API keys, OpenRouter Connect and the customer's own Grok Bot; no server CLI login, custom address or Workers AI. The drafts are in the private requests folder.
+If built: first the seller (the owner in Türkiye through a merchant of record, or a partner's EU company), Reddit's and X's written terms on stored content, a legal review (GDPR, the Digital Services Act, Turkish data and consumer law, refunds, the CLA) and payment approval. Then `cloud.threadsift.app` with one isolated Instance per customer, caps on AI tasks and stored bytes, registration and recovery, terms, privacy and reporting pages, subscriptions, and a paid pilot that sets the price. Reddit and X Items stay Link-only until the terms allow more. Providers are API keys, OpenRouter Connect and the customer's own Grok Bot; no server CLI login, custom address or Workers AI. The safety checks of items 25 to 31 in the earlier roadmap still apply: isolation between customers, caps that refuse before work starts, no fetcher plug-ins, signed payment events, Export while suspended, a stated delay before deletion, removal of withdrawn content and a restore from backup. The drafts are in the private requests folder.
 
 ## Later ideas
 
