@@ -114,5 +114,13 @@ export async function storeMedia(
     deadline,
   );
 
-  return withContent(fetched, { ...content, postText: plan.postText }, plan);
+  const { postText } = plan;
+
+  return withContent(
+    fetched,
+    content.kind === "article"
+      ? { ...content, postText, articleWords: await ports.pages.words(postText) }
+      : { ...content, postText },
+    plan,
+  );
 }

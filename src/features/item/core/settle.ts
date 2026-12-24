@@ -107,7 +107,9 @@ export function settle(
           ...settled,
           ...contentFields(content),
           articleWords:
-            content.kind === "article" ? articleWordCount(content.postText) || null : null,
+            content.kind === "article"
+              ? (content.articleWords ?? articleWordCount(content.postText)) || null
+              : null,
         };
   }
 

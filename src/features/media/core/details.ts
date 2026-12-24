@@ -33,7 +33,7 @@ interface PageText {
 }
 
 export type Content =
-  | ({ readonly kind: "article" } & PageText)
+  | ({ readonly kind: "article"; readonly articleWords?: number } & PageText)
   | ({ readonly kind: "page" } & PageText)
   | { readonly kind: "empty-page" }
   | { readonly kind: "thread"; readonly thread: StoredThread }
