@@ -6,7 +6,8 @@ What the workflow files and tools do not show: why they work as they do, and the
 
 - `main` requires the checks `gate` and `cla`. Give no workflow a `paths` filter at its top level, because a skipped workflow leaves its required check pending.
 - A docs-only push to `main` takes only the docs checks when the push run of the commit before it had succeeded. Otherwise the full gate runs, so docs cannot overtake an unfinished deploy.
-- The core, smoke, deploy and image jobs delete the files of the skip list in `tools/docs-skip.sh` first. When one of them fails because such a file is missing, take that path off the list. The `static` job keeps every file, because the source archive of the Extension needs the README.
+- A pull request always takes the full gate, also when it changes only docs, because a job that sorts the changes first would hold up every other job by about 15 seconds.
+- The core, worker, smoke, deploy and image jobs delete the files of the skip list in `tools/docs-skip.sh` first. When one of them fails because such a file is missing, take that path off the list. The `static` job keeps every file, because the source archive of the Extension needs the README.
 - A push that reuses its pull request's result also reuses that run's dependency audit, whatever its age.
 - An environment that holds a secret admits only `main` (`live`, `post-merge`), or `main` and `v*` tags (`extension-stores`). This is a repository setting.
 - No review of a change runs in CI with a ChatGPT sign-in, because the repository is public.
@@ -16,6 +17,11 @@ What the workflow files and tools do not show: why they work as they do, and the
 The jobs of a pull request and of a push to `main` use no Nix, so a broken devenv setup does not fail them. It shows locally, in the live check, in the store workflow or at a release, which do use Nix. The devenv tasks and the gate share `tools/image-build.sh` and `tools/worker-local.sh`.
 
 - pnpm 12 reads `pnpm_config_store_dir` and ignores `npm_config_store_dir`.
+- `setup-pnpm` reuses `node_modules` only on an exact match of the lockfile and the files beside it. A key that falls back to an older entry makes the cache grow with every update, until unpacking it takes longer than a fresh install. The `extension` and `deploy` jobs switch the cache off: the first so that every pull request proves an install from the registry, the second because it holds the Cloudflare token.
+- GitHub lets a pull request read only its own caches and those of `main`. A push that reuses a pull request's result runs no check, so the `caches` job fills the caches of `main`.
+- `migrated-d1` saves the wait for Wrangler, which applies each migration in a new runtime. `tools/worker-local.sh` still applies the migrations to the copy, so a missing one would run.
+- Playwright installs without `--with-deps`, because the runner already has every library Chromium needs and the `apt` step takes 10 to 30 seconds. When a new runner image lacks one, Chromium fails to start and names it.
+- The smoke job builds the image in memory and as a single layer, from the same `Containerfile`. The image job keeps the layers, because it fills the layer cache.
 - Do not cache the devenv closure: measured, it made every job slower.
 - An HTTP 429 on a Nix input download is a throttle, not the hourly quota. Rerun the job.
 - The image and smoke jobs stay on a pinned runner version, because rootless Podman depends on its kernel setting and `COPY --parents` needs a newer Podman than Ubuntu 24.04 ships.
