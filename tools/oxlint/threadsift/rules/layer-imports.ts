@@ -108,13 +108,11 @@ export const layerImportsRule = defineRule({
     type: "problem",
     docs: {
       description:
-        "Keep the import order of src/core, src/features and src/http, and each feature's entries in tools/core-layout.json (docs/architecture/repository-layout.md, The tree under src).",
+        "Keep the import order of src/core, src/features and src/http (docs/architecture/repository-layout.md, The tree under src).",
     },
     messages: {
       higher:
         "{{importer}} is in {{from}} and cannot import {{target}} in {{to}}, which ranks higher in the import order: contract, kernel, the core halves of the features in the order of tools/core-layout.json, compose, src/http, the http halves of the features, then routes.ts and app.ts. Move the declaration this import needs into {{from}} or a folder before it.",
-      hidden:
-        "{{target}} is not an entry of {{to}}. Code outside src/features/{{to}}/ imports only the entries listed for it in tools/core-layout.json; import an entry, or add this module to entries (testEntries when only test/, tools/ or smoke/ import it) when the callers need it.",
       sibling:
         "{{importer}} is in {{from}} and {{target}} is in {{to}}. The http halves of two features never import each other; move the shared module to src/http.",
       routeList:

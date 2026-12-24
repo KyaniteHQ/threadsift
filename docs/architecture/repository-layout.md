@@ -8,7 +8,7 @@ Imports go one way, from right to left:
 contract < kernel < core halves of the features < compose < src/http < http halves of the features < route list and app
 ```
 
-`tools/core-layout.json` holds the order of the features and the entries of each: the modules of its core half that other code may import. Before you add an entry, check whether an existing one serves.
+`tools/core-layout.json` holds the order of the features and the owner of each state.
 
 ## Where a module goes
 
