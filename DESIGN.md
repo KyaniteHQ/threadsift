@@ -264,7 +264,7 @@ An Item shows its dot, its title, its Kept strip, its Summary, its newest Highli
 
 The dot is full while the Item is Unread, half full while it is Started and a ring once it is Read, and pressing it marks the Item. Its target is 44px. The title of a Read Item is muted. The line of the Reading progress stands with the Kept strip, or along the edge of a card.
 
-The Kept strip names the place first: the community of a Reddit Item, the author of an X post, the repository, or the domain. It breaks at a dot or an underscore when it is too long, and it is never cut, except in the head of a card in Desk. The facts on it stand apart by space, never by a separator.
+The Kept strip names the place first: the community of a Reddit Item, the author of an X post, the repository, or the domain. It breaks at a dot or an underscore when it is too long, and it is never cut, except in the head of a card in Desk. An Item without a title is named by its link, which breaks after a slash. The facts on it stand apart by space, never by a separator.
 
 A stored picture up to 600px on its longer side appears whole and centred on the sunk surface, and never grows beyond its original size. A larger picture fills its room from the top left. The room has a fixed size, so nothing moves when the picture arrives. While it loads, only the sunk surface shows. An Item without a picture shows its [cover](DESIGN.md#covers).
 
