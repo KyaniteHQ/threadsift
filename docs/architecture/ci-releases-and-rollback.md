@@ -5,41 +5,28 @@ The workflows build, publish and check Threadsift, and one keeps a Cloudflare co
 ## Gate
 
 - On `main`, a docs-only push takes the docs checks only when the push run of the previous tip succeeded. Otherwise the full gate runs, so docs cannot overtake an unfinished code deployment.
-- The core workflow runs `extension:package` before it removes the files on the docs-only skip list, because the package command archives the tracked files and the source archive must hold the README the store reviewer reads. If a job that docs mode skips fails because it needs a missing file, remove that path from the list.
+- The `static` job of the `check` workflow keeps every file, because the Extension package command archives the tracked files and the source archive must hold the README the store reviewer reads. The `core`, smoke, deploy and image jobs first remove the files on the docs-only skip list. If a job that docs mode skips fails because it needs a missing file, remove that path from the list.
 - A push that reuses a matching pull request gate trusts that run's dependency audit and container smoke results, whatever the run's age. The next full gate checks current advisories and runs container smoke with the layers available then.
-- The test runner's shard deadline is one minute for each file of an even split, and at least 10 minutes ([Testing](../testing.md#commands)). With the 4 shards of a hosted runner it is longer than the `check` job's 20-minute limit, so the job limit ends a hung shard before the runner does.
-- The core tests share the `check` job with the build, audit and design check. Container smoke finished last among the jobs that `gate` waits for in each of three hosted runs on 2026-11-21, so a separate core test job would not shorten the gate.
+- The test runner's shard deadline is one minute for each file of an even split, and at least 10 minutes ([Testing](../testing.md#commands)). With the 4 shards of a hosted runner it is longer than the `core` job's 15-minute limit, so the job limit ends a hung shard before the runner does.
+- The `gate` job prints the time of its run and the median of the last 20 successful pull request runs, and warns when the median is over 240 s. It never fails for it.
 
-The hosted runs on 2026-11-21 measured these wall times, in seconds. The core test task is part of `check`.
+## Jobs without Nix
 
-| Gate run | `check` | Core test task | Container smoke | Worker smoke |
-|---|---|---|---|---|
-| [44931363097](https://github.com/KyaniteHQ/threadsift/actions/runs/44931363097) | 167 | 87.5 | 171 | 98 |
-| [44934357522](https://github.com/KyaniteHQ/threadsift/actions/runs/44934357522) | 139 | 61.4 | 159 | 100 |
-| [44934665337](https://github.com/KyaniteHQ/threadsift/actions/runs/44934665337) | 167 | 91.4 | 198 | 109 |
+The `check` workflow and the `docs`, smoke, `deploy` and `image` jobs of the `gate` workflow use no Nix. `setup-pnpm` installs the Node of `.node-version` and the pnpm that `packageManager` pins, through Corepack. `setup-podman` prepares the runner's own Podman, and the smoke jobs take the Chromium of the installed `@playwright/test` from Playwright's download. The devenv tasks and the gate share `tools/image-build.sh` and `tools/worker-local.sh`. The release, live check and store workflows and local work keep Nix, so a broken devenv setup does not fail a pull request; it shows locally or at a release.
 
-On 2026-11-21, Playwright reported 1.1 minutes in each of two local runs of `devenv tasks run smoke:container`. Both runs used the same 5 s job-loop poll.
+## Setup actions and caches
 
-## Setup action and caches
-
-- pnpm store. pnpm 12 reads `pnpm_config_store_dir` for the cached store and ignores `npm_config_store_dir`.
-- Nix store. The setup action uses binary caches and caches no devenv closure. Restoring a cached closure increased the median setup time in every job in five alternating pairs of manual gate runs on 2026-11-21. Each pair ran the [action without a store cache](https://github.com/KyaniteHQ/threadsift/actions/runs/44926470981) at `039827b4` and the [cached variant](https://github.com/KyaniteHQ/threadsift/actions/runs/44926483697) on a branch that adds only the closure cache to that action. Every restore hit the cache.
-
-| Hosted setup step | Binary caches alone, median (range) | With cached closure, median (range) |
-|---|---|---|
-| `check` | 53 s (40 to 61 s) | 58 s (54 to 68 s) |
-| Container smoke | 52 s (43 to 69 s) | 57 s (53 to 68 s) |
-| Worker smoke | 55 s (50 to 60 s) | 61 s (48 to 79 s) |
+- pnpm store. pnpm 12 reads `pnpm_config_store_dir` for the cached store and ignores `npm_config_store_dir`. `pnpm install --frozen-lockfile` checks every package against the integrity hash of `pnpm-lock.yaml`, so jobs that hold a secret restore it too.
+- Nix store. `setup-devenv` uses binary caches and caches no devenv closure: in five alternating pairs of manual gate runs on 2026-11-21, restoring a cached closure raised the median setup time of every job ([without](https://github.com/KyaniteHQ/threadsift/actions/runs/44926470981), [with](https://github.com/KyaniteHQ/threadsift/actions/runs/44926483697)).
+- A cache made by a pull request run is visible only to that pull request's merge-ref runs, and a run on any branch restores the default branch's caches ([GitHub dependency caching](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching#restrictions-for-accessing-a-cache)).
+- Only a full `static` job on `main` seeds the design-check engine cache there. Changing the engine's version therefore requires a full push gate.
 
 ## Nix input downloads
 
-A cold runner downloads each locked GitHub input as a tarball from `api.github.com`, and these downloads can meet HTTP 429. With `cache-nix: "true"`, the setup action caches `~/.cache/nix`, Nix's tarball and fetcher caches (about 108 MB compressed), so a warm runner makes none.
+A cold runner downloads each locked GitHub input as a tarball from `api.github.com`, and these downloads can meet HTTP 429.
 
-- A cache is not signed, and any run on the default branch can write the one that a later run restores ([GitHub dependency caching](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching), cache poisoning). The `cache-nix` input of the setup action is therefore off by default, and only a job that holds no secret and no write token sets it to `"true"`: the `core` job of `check`, and the `docs` and `smoke` jobs of the `gate` workflow. The other jobs download their inputs cold. Those jobs can meet the 429 below, and a rerun is the answer. The pnpm store cache stays on in most of them, because `pnpm install --frozen-lockfile` checks every package against the integrity hash of `pnpm-lock.yaml`.
-- The action installs `devenv` from the locked `nixpkgs` revision with that input's `narHash` in the flake reference, so Nix refuses a tree that differs from the one `devenv.lock` records, whatever the fetch cache holds ([flake references](https://nix.dev/manual/nix/stable/command-ref/new-cli/nix3-flake.html)). A wrong `narHash` fails with `NAR hash mismatch`.
+- The action installs `devenv` from the locked `nixpkgs` revision with that input's `narHash` in the flake reference, so Nix refuses a tree that differs from the one `devenv.lock` records ([flake references](https://nix.dev/manual/nix/stable/command-ref/new-cli/nix3-flake.html)). A wrong `narHash` fails with `NAR hash mismatch`.
 - The 429 is not the hourly quota. The workflow token's `GET /rate_limit` read a `limit` of 5000 with 54 used (2026-11-08), and [another author](https://www.d12frosted.io/posts/2026-06-29-chasing-a-github-429) got the same 429 with 0 of 5000 used. The cause may be GitHub's anti-abuse limit on the addresses that runners share. This is an inference, because GitHub shows no counter for it.
-- A cache made by a pull request run is visible only to that pull request's merge-ref runs, and a run on any branch restores the default branch's caches ([GitHub dependency caching](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching#restrictions-for-accessing-a-cache)).
-- Only a full core check on `main` seeds the design-check engine cache there. Changing the engine's version therefore requires a full push gate.
 - Retries. Nix makes up to 5 attempts at a throttled download, then fails the job. The action adds no retry, because a retry on the same address hides a throttle and does not avoid it. Rerun the job.
 
 ## Merging
@@ -54,7 +41,8 @@ A cold runner downloads each locked GitHub input as a tarball from `api.github.c
 - Renovate's `nix` manager reads only `flake.nix` and `flake.lock`, and Renovate has no devenv manager, so `devenv.lock` moves by hand. The `devenv` CLI that the CI workflows install comes from the `nixpkgs` input that `devenv.lock` pins, so the CLI version moves with the lock too:
   1. Run `devenv update`.
   2. Set `@playwright/test` to the version of the new `playwright-driver`.
-  3. Run the gate and both smoke targets (`devenv tasks run ci:gate`, `devenv tasks run smoke:worker`, `devenv tasks run smoke:container`).
+  3. Set `.node-version` to the new Node, and the Corepack version in the `setup-pnpm` action to the new `pkgs.corepack`.
+  4. Run the gate and both smoke targets (`devenv tasks run ci:gate`, `devenv tasks run smoke:worker`, `devenv tasks run smoke:container`).
 
 ## Secrets and forks
 
@@ -170,7 +158,7 @@ An Instance reports no build. No route, screen or log line names a commit, and t
    Put the whole `sha256:` value in the placeholder. The `gh` login needs the `read:packages` scope ([List package versions for a package owned by an organization](https://docs.github.com/en/rest/packages/packages#list-package-versions-for-a-package-owned-by-an-organization)). Keep `--paginate`: each build writes several package versions, so one page of 100 reaches back only a few builds.
 3. Read the tags. Each `sha-<commit>` tag names a commit whose `image` job pushed this image. Ignore `main` and the bare 64-character hexadecimal tags, which are layer cache entries that `--cache-to` writes. A docs-only commit gets no `sha-` tag when the run of the commit before it had succeeded before the push (otherwise the full gate runs and it can get one), and neither does a commit whose `image` job skipped its steps because `main` had moved on.
 
-   A digest can carry several `sha-` tags. The build reads and writes that layer cache in the same repository, and a commit that changes nothing the build reads (the Containerfile, the image build flags in `devenv.nix` and the files it copies) reuses every layer, so its image keeps the digest of the last image built before it. A build without the cache can give another digest for the same files, because layers keep file times: two builds of one context that differed only in a file's time gave two digests (`podman build --no-cache`, Podman 6.1.4, 2026-12-20).
+   A digest can carry several `sha-` tags. The build reads and writes that layer cache in the same repository, and a commit that changes nothing the build reads (the Containerfile, the image build flags in `tools/image-build.sh` and the files it copies) reuses every layer, so its image keeps the digest of the last image built before it. A build without the cache can give another digest for the same files, because layers keep file times: two builds of one context that differed only in a file's time gave two digests (`podman build --no-cache`, Podman 6.1.4, 2026-12-20).
 4. To learn whether the image holds a change, run `git merge-base --is-ancestor <commit of the change> <oldest commit among the tags>`. Exit code 0 means it does. Use the oldest commit, because the others change nothing the build reads. A change that touches nothing the build reads is in no image.
 5. Cross-check the commit against the database. The container keeps its database in `$DATA_DIR/threadsift.db`. Read the newest migration name that the Instance applied, read-only ([`DatabaseSync` options](https://nodejs.org/docs/latest-v26.x/api/sqlite.html), `readOnly`, for the Node 26 of the Containerfile):
 

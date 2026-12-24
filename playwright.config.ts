@@ -20,7 +20,7 @@ const WORKER = [
   "umask 077",
   `mkdir -p ${STATE}`,
   `printf 'SETUP_CODE=%s\\nTHREADSIFT_SECRET_KEY=%s\\n' "$SETUP_CODE" "$THREADSIFT_SECRET_KEY" > ${STATE}/env`,
-  `exec worker-local ${STATE}/state ${PORT} --ip 127.0.0.1 --inspector-port 0 --env-file ${STATE}/env`,
+  `exec bash tools/worker-local.sh ${STATE}/state ${PORT} --ip 127.0.0.1 --inspector-port 0 --env-file ${STATE}/env`,
 ].join(" && ");
 
 const NODE = [

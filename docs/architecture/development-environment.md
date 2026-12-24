@@ -24,6 +24,8 @@ You need Nix, devenv and direnv. Run `direnv allow` once for each clone or workt
 
 Corepack comes from the unmodified `pkgs.corepack`, whose launcher uses Node 24. `cache.nixos.org` serves the unmodified package, so a cold runner skips its build and install checks. Overriding Corepack to use Node 26 changes its derivation and loses that.
 
+The CI jobs that run without Nix take Node from `.node-version`, which names the version `devenv.lock` resolves ([CI, releases and rollback](ci-releases-and-rollback.md#jobs-without-nix)).
+
 ## Playwright browsers
 
 The override that turns off Firefox and WebKit cuts the profile's closure by about 1 GiB.

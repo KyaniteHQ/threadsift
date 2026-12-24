@@ -83,16 +83,14 @@ jobs:
   docs:
     needs: changes
     if: needs.changes.outputs.mode == 'docs'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    runs-on: ubuntu-26.04
+    timeout-minutes: 4
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup-devenv
-        with:
-          cache-nix: "true"
-      - run: devenv tasks run ci:check
+      - uses: ./.github/actions/setup-pnpm
+      - run: pnpm run check
 
   check:
     needs: changes
@@ -104,8 +102,8 @@ jobs:
   smoke:
     needs: changes
     if: *full-gate
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    runs-on: ubuntu-26.04
+    timeout-minutes: 12
     strategy:
       fail-fast: false
       matrix:
@@ -115,13 +113,19 @@ jobs:
         with:
           persist-credentials: false
       - run: tools/docs-skip.sh delete
-      - uses: ./.github/actions/setup-devenv
-        with:
-          cache-nix: "true"
-          unprivileged-userns: "true"
-      - run: devenv tasks run smoke:${{ matrix.target }} --show-output
+      - uses: ./.github/actions/setup-podman
+      - uses: ./.github/actions/setup-pnpm
+      - run: pnpm exec playwright install --with-deps --only-shell chromium
+      - if: matrix.target == 'worker'
+        run: pnpm run build
+      - if: matrix.target == 'container'
+        run: tools/image-build.sh localhost/threadsift:smoke
         env:
-          THREADSIFT_CACHE_FROM: ${{ matrix.target == 'container' && env.IMAGE || '' }}
+          THREADSIFT_CACHE_FROM: ${{ env.IMAGE }}
+      - run: pnpm exec playwright test --project=smoke
+        env:
+          THREADSIFT_TARGET: ${{ matrix.target }}
+          THREADSIFT_IMAGE: localhost/threadsift:smoke
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
@@ -135,7 +139,8 @@ jobs:
     if: always() && github.repository == 'KyaniteHQ/threadsift'
     runs-on: ubuntu-latest
     timeout-minutes: 2
-    permissions: {}
+    permissions:
+      actions: read
     steps:
       - env:
           RESULTS: ${{ toJSON(needs) }}
@@ -151,6 +156,25 @@ jobs:
               $jobs == ["skipped", "skipped", "skipped"]
             end
           ' <<<"$RESULTS"
+      - name: Report how long the checks take
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          started=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq '.run_started_at | fromdateiso8601')
+          total=$(($(date +%s) - started))
+          median=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/gate.yml/runs?event=pull_request&status=success&per_page=20" --jq '
+            [.workflow_runs[] | (.updated_at | fromdateiso8601) - (.run_started_at | fromdateiso8601)] | sort |
+            if length == 0 then empty else (.[(length - 1) / 2 | floor] + .[length / 2 | floor]) / 2 | floor end
+          ')
+          [[ -n "$median" ]]
+          report="This run has taken $total s so far. The median of the last 20 successful pull request runs is $median s."
+          echo "$report" | tee -a "$GITHUB_STEP_SUMMARY"
+          if ((median > 240)); then
+            echo "::warning title=Checks are slow::The median is $median s, over 240 s. Making the checks faster is the next task."
+          fi
 
   deploy:
     needs: [changes, gate]
@@ -158,7 +182,7 @@ jobs:
       !cancelled() && needs.gate.result == 'success' &&
       needs.changes.outputs.mode != 'docs' &&
       github.repository == 'KyaniteHQ/threadsift' && github.event_name == 'push'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     environment: live
     concurrency:
@@ -173,15 +197,15 @@ jobs:
       - id: head
         uses: ./.github/actions/main-head
       - if: steps.head.outputs.current == 'true'
-        uses: ./.github/actions/setup-devenv
+        uses: ./.github/actions/setup-pnpm
       - if: steps.head.outputs.current == 'true'
-        run: devenv tasks run web:build
+        run: pnpm run build
       - if: steps.head.outputs.current == 'true'
         name: Migrate the live database and deploy the live Worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: devenv shell -- tools/live-deploy.sh
+        run: tools/live-deploy.sh
 
   image:
     needs: [changes, gate]
@@ -222,10 +246,7 @@ jobs:
           fi
 
       - if: steps.mode.outputs.current == 'true'
-        uses: ./.github/actions/setup-devenv
-        with:
-          cache-pnpm: "false"
-          unprivileged-userns: "true"
+        uses: ./.github/actions/setup-podman
       - if: steps.mode.outputs.current == 'true' && env.PUBLISH == 'true'
         name: Log in to ghcr.io
         shell: bash
@@ -243,10 +264,10 @@ jobs:
         env:
           THREADSIFT_CACHE_FROM: ${{ env.PUBLISH == 'true' && github.ref == 'refs/heads/main' && env.IMAGE || '' }}
           THREADSIFT_CACHE_TO: ${{ env.PUBLISH == 'true' && github.ref == 'refs/heads/main' && env.IMAGE || '' }}
-        run: devenv tasks run image:build --show-output
+        run: tools/image-build.sh localhost/threadsift:publish
       - if: steps.mode.outputs.current == 'true' && env.PUBLISH != 'true'
         name: Start check on the local image
-        run: devenv shell -- tools/start-check.sh localhost/threadsift:publish
+        run: tools/start-check.sh localhost/threadsift:publish
       - id: checked
         if: steps.mode.outputs.current == 'true' && env.PUBLISH == 'true'
         name: Push the image unless this commit has one, and start check on its digest
@@ -256,12 +277,12 @@ jobs:
         run: |
           if [ -z "$DIGEST" ]; then
             ref=$IMAGE:sha-$GITHUB_SHA
-            devenv shell -- podman tag localhost/threadsift:publish "$ref"
-            devenv shell -- podman push --digestfile "$RUNNER_TEMP/pushed-digest" "$ref"
+            podman tag localhost/threadsift:publish "$ref"
+            podman push --digestfile "$RUNNER_TEMP/pushed-digest" "$ref"
             DIGEST=$(cat "$RUNNER_TEMP/pushed-digest")
           fi
-          devenv shell -- podman image prune --all --force
-          devenv shell -- tools/start-check.sh "$IMAGE@$DIGEST"
+          podman image prune --all --force
+          tools/start-check.sh "$IMAGE@$DIGEST"
           echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
       - id: publish-head
         if: steps.mode.outputs.current == 'true' && env.PUBLISH == 'true'
