@@ -191,7 +191,7 @@ fieldset.fl-group {
 .fl-group .sel > .label {
   font-size: var(--t-body);
 }
-:is(.fl, .tc-more) .fl-link {
+.fl .fl-link {
   min-height: var(--target);
   padding: 0;
   color: inherit;
@@ -584,78 +584,6 @@ fieldset.fl-group {
   color: var(--muted);
 }
 
-.tcs {
-  padding-block-start: 18px;
-}
-.tc-list {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 14px;
-}
-.tc {
-  position: relative;
-  display: flex;
-  justify-content: space-between;
-  width: 100%;
-  min-height: 88px;
-  padding: 0;
-  overflow: hidden;
-  border: 0;
-  border-radius: 20px;
-  background: var(--topic);
-  color: var(--on-topic);
-  cursor: pointer;
-  text-align: start;
-
-  > img {
-    position: absolute;
-    inset-block: 0;
-    inset-inline-end: 0;
-    width: 38%;
-    height: 100%;
-    object-fit: cover;
-  }
-  &:has(> img) > .tc-name {
-    max-width: 62%;
-  }
-  &:is(:disabled, [aria-disabled="true"]) {
-    cursor: default;
-    opacity: 0.45;
-  }
-  &[aria-pressed="true"] {
-    outline: 3px solid var(--text);
-    outline-offset: 3px;
-  }
-  &:focus-visible {
-    outline-offset: 3px;
-  }
-}
-.tc-name {
-  min-width: 0;
-  padding: 14px 10px 14px 16px;
-  font-family: var(--f-display);
-  font-size: 1.1875rem;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
-  overflow-wrap: anywhere;
-}
-.tc-check {
-  position: absolute;
-  inset-block-end: 12px;
-  inset-inline-start: 16px;
-}
-@media (hover: hover) {
-  .tc:not(:disabled, [aria-disabled="true"], [aria-pressed="true"]):hover .tc-name {
-    text-decoration: underline 1px;
-    text-underline-offset: 0.2em;
-  }
-}
-.tc-more {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 22px;
-}
-
 .lib .noresults h2,
 .zero h2 {
   color: var(--text);
@@ -846,12 +774,8 @@ fieldset.fl-group {
 .shelf-ghost .shelf-heading i {
   width: 120px;
 }
-:is(.it-ghost, .shelf-ghost, .bones) .it-pic,
-.tcs-ghost .tc {
+:is(.it-ghost, .shelf-ghost, .bones) .it-pic {
   background: var(--skeleton);
-}
-.tcs-ghost {
-  padding-block-end: var(--target);
 }
 .shelf-bones {
   flex: 1;

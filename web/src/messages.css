@@ -67,7 +67,7 @@
 .app[data-bp~="phone"] .msg {
   width: 100%;
 }
-.app:is([data-style="ink"], [data-style="field"]) .msg {
+.app[data-style="field"] .msg {
   --card: var(--acc);
   --on-card: var(--on-acc);
 }

@@ -18,8 +18,8 @@ This page holds the reasons behind product decisions and the measured or sourced
 
 The owner made these choices.
 
-- **Six Styles, each with its own layout.** A Style that only changes faces and colours looks like the others from across the room, so each Style also places the Shelf, the list and the Reader in its own way. The markup is one, and [the CSS of the Style](web-app.md#one-markup-for-six-styles) makes the difference.
-- **Five Look settings.** Style, Theme, Text size, Text width and Card images. Font, Accent, Density, Hyphenation and Justification multiplied into looks that nobody had seen. Six Styles in Light, Dark and Sepia are 18 looks, and `pnpm run check:styles` measures the contrast of each one. No setting changes the faces or the accent of a Style.
+- **Four Styles, each with its own layout.** They are a trial. The owner compares them on real pages, and in the end one stays. A Style that only changes faces and colours looks like the others from across the room, so each Style also places the Shelf, the list and the Reader in its own way. The markup is one, and [the CSS of the Style](web-app.md#one-markup-for-every-style) makes the difference.
+- **Five Look settings.** Style, Theme, Text size, Text width and Card images. Font, Accent, Density, Hyphenation and Justification multiplied into looks that nobody had seen. Four Styles in Light, Dark and Sepia are 12 looks, and `pnpm run check:styles` measures the contrast of each one. No setting changes the faces or the accent of a Style.
 - **Reading is a full page at every width.** One way to read needs one address, one Back and one layout for each Style. A list beside the text or under it takes width and attention from the text.
 - **Delete at once, with Undo.** A question before every delete asks also when the owner is sure. The 8 seconds of Undo pass in the tab, before the Instance hears of the delete. Each request carries a deadline that the database checks in the batch that deletes, so a copy that arrives late deletes nothing. [Delete and Undo](web-app.md#delete-and-undo) and [Deleting an Item](data-model-outline.md#deleting-an-item) hold the hazards.
 - **No keyboard shortcuts.** The keys that a browser and a screen reader give to a control stay. A single letter as a command clashes with typing and with assistive software.
@@ -30,14 +30,14 @@ The owner made these choices.
 
 Base UI supplies the behaviour of the Menu, the tooltips and the dialogs: focus, dismissal, placement and the ARIA roles. It brings no look, so the Styles draw it as they draw everything else. Tailwind CSS places the parts of a screen beside their markup and reads its values from the tokens.
 
-Each file of the production build, compressed with `gzipSync` of Node 26 and added up, in kB (1,000 bytes), on 2026-12-24. The base is `40dc1833`, the last commit before the six Styles. The first page is the entry script, the scripts it imports statically and the stylesheet that `index.html` links.
+Each file of the production build, compressed with `gzipSync` of Node 26 and added up, in kB (1,000 bytes), on 2026-12-24. The base is `40dc1833`, the last commit before the Styles of today. The first page is the entry script, the scripts it imports statically and the stylesheet that `index.html` links.
 
-| | Base | Six Styles |
+| | Base | Four Styles |
 | --- | ---: | ---: |
-| JavaScript, first page | 187.1 | 249.4 |
-| JavaScript, whole app | 337.5 | 402.2 |
-| CSS, first page | 21.0 | 37.1 |
-| CSS, whole app | 22.1 | 45.4 |
+| JavaScript, first page | 187.5 | 251.8 |
+| JavaScript, whole app | 337.9 | 405.1 |
+| CSS, first page | 21.0 | 31.6 |
+| CSS, whole app | 22.1 | 37.8 |
 
 - Builds that leave out one part at a time put Base UI at 51.3 kB of the first page. The Menu alone is 13.0 kB, the Tooltip 3.8 and the Dialog 2.4. The rest is code that any one of the three needs.
 - Tailwind CSS adds 1.9 kB of CSS and no JavaScript.

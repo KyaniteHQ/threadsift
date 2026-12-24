@@ -95,66 +95,6 @@
 }
 
 @font-face {
-  font-family: "Libre Caslon Condensed Fallback";
-  src:
-    local("Times New Roman"), local("TimesNewRomanPSMT"), local("Liberation Serif"),
-    local("LiberationSerif"), local("Tinos"), local("Tinos-Regular");
-  font-weight: 400;
-  size-adjust: 93.8%;
-  ascent-override: 109.92%;
-  descent-override: 28.79%;
-  line-gap-override: 0%;
-}
-
-@font-face {
-  font-family: "Libre Caslon Condensed Fallback";
-  src:
-    local("Times New Roman"), local("TimesNewRomanPSMT"), local("Liberation Serif"),
-    local("LiberationSerif"), local("Tinos"), local("Tinos-Regular");
-  font-weight: 480;
-  size-adjust: 95.81%;
-  ascent-override: 107.61%;
-  descent-override: 28.18%;
-  line-gap-override: 0%;
-}
-
-@font-face {
-  font-family: "Libre Caslon Condensed Fallback";
-  src:
-    local("Times New Roman Bold"), local("TimesNewRomanPS-BoldMT"), local("Liberation Serif Bold"),
-    local("LiberationSerif-Bold"), local("Tinos Bold"), local("Tinos-Bold");
-  font-weight: 650;
-  size-adjust: 94.09%;
-  ascent-override: 109.58%;
-  descent-override: 28.7%;
-  line-gap-override: 0%;
-}
-
-@font-face {
-  font-family: "Libre Caslon Text Fallback";
-  src:
-    local("Times New Roman"), local("TimesNewRomanPSMT"), local("Liberation Serif"),
-    local("LiberationSerif"), local("Tinos"), local("Tinos-Regular");
-  font-weight: 400;
-  size-adjust: 117.13%;
-  ascent-override: 82.81%;
-  descent-override: 22.2%;
-  line-gap-override: 0%;
-}
-
-@font-face {
-  font-family: "Libre Caslon Text Fallback";
-  src:
-    local("Times New Roman Bold"), local("TimesNewRomanPS-BoldMT"), local("Liberation Serif Bold"),
-    local("LiberationSerif-Bold"), local("Tinos Bold"), local("Tinos-Bold");
-  font-weight: 700;
-  size-adjust: 120.35%;
-  ascent-override: 80.6%;
-  descent-override: 21.6%;
-  line-gap-override: 0%;
-}
-
-@font-face {
   font-family: "National Park Fallback";
   src:
     local("Arial"), local("ArialMT"), local("Liberation Sans"), local("LiberationSans"),
@@ -259,41 +199,5 @@
   size-adjust: 89.19%;
   ascent-override: 118.17%;
   descent-override: 32.4%;
-  line-gap-override: 0%;
-}
-
-@font-face {
-  font-family: "Inter Fallback";
-  src:
-    local("Arial"), local("ArialMT"), local("Liberation Sans"), local("LiberationSans"),
-    local("Arimo"), local("Arimo-Regular");
-  font-weight: 400;
-  size-adjust: 106.9%;
-  ascent-override: 90.65%;
-  descent-override: 22.55%;
-  line-gap-override: 0%;
-}
-
-@font-face {
-  font-family: "Inter Fallback";
-  src:
-    local("Arial"), local("ArialMT"), local("Liberation Sans"), local("LiberationSans"),
-    local("Arimo"), local("Arimo-Regular");
-  font-weight: 500;
-  size-adjust: 107.88%;
-  ascent-override: 89.82%;
-  descent-override: 22.34%;
-  line-gap-override: 0%;
-}
-
-@font-face {
-  font-family: "Inter Fallback";
-  src:
-    local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold"),
-    local("LiberationSans-Bold"), local("Arimo Bold"), local("Arimo-Bold");
-  font-weight: 600;
-  size-adjust: 101.22%;
-  ascent-override: 95.73%;
-  descent-override: 23.81%;
   line-gap-override: 0%;
 }

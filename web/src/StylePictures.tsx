@@ -36,7 +36,7 @@ export function StylePictures({ look, labelId }: Readonly<{ look: Look; labelId:
       look={look}
       labelId={labelId}
       labelClass="vh"
-      className="grid grid-cols-3 gap-x-s5 gap-y-s5 medium:grid-cols-2"
+      className="grid grid-cols-4 gap-x-s5 gap-y-s5 medium:grid-cols-2"
       draw={drawPicture}
     />
   );

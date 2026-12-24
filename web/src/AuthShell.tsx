@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 
-import { Books } from "./Books.tsx";
 import { Wordmark } from "./Wordmark.tsx";
 
 export function AuthShell({ children }: Readonly<{ children: ReactNode }>) {
@@ -12,7 +11,6 @@ export function AuthShell({ children }: Readonly<{ children: ReactNode }>) {
         </p>
       </header>
       <main className="door-form">{children}</main>
-      <Books />
     </div>
   );
 }

@@ -231,7 +231,7 @@ The settings that change only appearance: Style, Text size, Text width and Card 
 _Avoid_: Preferences, theme settings
 
 **Style**:
-One of six ways to draw the pages: Marker (the default), Desk, Ink, Field, Gallery or Reading room. A Style sets the type, colours, corners, lines and shadows, and its colours follow the Theme.
+One of four ways to draw the pages: Marker (the default), Desk, Field or Gallery. A Style sets the type, colours, corners, lines and shadows, and its colours follow the Theme.
 _Avoid_: Skin, preset
 
 **Reset look**:

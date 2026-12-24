@@ -12,14 +12,14 @@ const named = (rows: ReadonlyArray<CountedName>, key: string): string =>
 
 type Chip = Readonly<{ choice: Choice; name: string }>;
 
-function chipsOf({ counts, filters }: Filtering, topics: boolean): ReadonlyArray<Chip> {
+function chipsOf({ counts, filters }: Filtering): ReadonlyArray<Chip> {
   const { source, topic, tag } = filters;
 
   return [
     ...(source === null
       ? []
       : [{ choice: { facet: "source", value: null }, name: SOURCE_LABELS[source] } as const]),
-    ...(topic === null || !topics
+    ...(topic === null
       ? []
       : [{ choice: { facet: "topic", value: null }, name: named(counts.topics, topic) } as const]),
     ...(tag === null
@@ -61,15 +61,13 @@ function ChipButton({
 
 export function FilterChips({
   filtering,
-  topics,
   after,
 }: Readonly<{
   filtering: Filtering;
-  topics: boolean;
   after: RefObject<HTMLElement | null>;
 }>) {
   const row = useRef<HTMLUListElement>(null);
-  const chips = chipsOf(filtering, topics);
+  const chips = chipsOf(filtering);
 
   return chips.length === 0 ? null : (
     <ul ref={row} role="list" className="chips">

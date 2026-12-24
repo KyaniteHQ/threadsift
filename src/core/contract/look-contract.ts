@@ -12,14 +12,7 @@ function setting<const Id extends string, const Kept extends "instance" | "brows
 
 export const LOOK_SETTINGS = {
   theme: setting("instance", "light", ["light", "dark", "sepia", "system"]),
-  style: setting("instance", "marker", [
-    "marker",
-    "desk",
-    "ink",
-    "field",
-    "gallery",
-    "reading-room",
-  ]),
+  style: setting("instance", "marker", ["marker", "desk", "field", "gallery"]),
   images: setting("instance", "on", ["on", "off"]),
   width: setting("instance", "medium", ["narrow", "medium", "wide"]),
   sort: setting("browser", DEFAULT_SORT, ITEM_SORTS),

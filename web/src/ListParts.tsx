@@ -1,12 +1,8 @@
-import { stylePartsOf } from "./style-parts.ts";
 import { LOADING_LABEL } from "./text.ts";
-import type { Look } from "./use-root.ts";
 
 const GHOST_ROWS = [0, 1, 2, 3, 4, 5, 6, 7] as const;
 
 const GHOST_LINKS = [0, 1, 2] as const;
-
-const GHOST_COVERS = [0, 1, 2, 3, 4] as const;
 
 export const RESULTS_ID = "results";
 
@@ -105,33 +101,13 @@ function GhostNew() {
   );
 }
 
-function GhostCovers() {
+export function GhostTop() {
   return (
-    <div className="tcs tcs-ghost" aria-hidden="true">
-      <ul className="tc-list">
-        {GHOST_COVERS.map((at) => (
-          <li key={at}>
-            <span className="tc" />
-          </li>
-        ))}
-      </ul>
+    <div className="shelf shelf-ghost" aria-hidden="true" data-lead data-new data-older>
+      <GhostLead />
+      <GhostNew />
+      <GhostOlder />
     </div>
-  );
-}
-
-export function GhostTop({ look }: Readonly<{ look: Look }>) {
-  const { newFirst, topicCovers } = stylePartsOf(look);
-
-  return (
-    <>
-      <div className="shelf shelf-ghost" aria-hidden="true" data-lead data-new data-older>
-        {newFirst ? <GhostNew /> : null}
-        <GhostLead />
-        {newFirst ? null : <GhostNew />}
-        <GhostOlder />
-      </div>
-      {topicCovers ? <GhostCovers /> : null}
-    </>
   );
 }
 

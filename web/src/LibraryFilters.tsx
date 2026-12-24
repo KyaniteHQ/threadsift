@@ -22,7 +22,7 @@ export function LibraryTools({
   filtering: Filtering | null;
   button: RefObject<HTMLButtonElement | null>;
 }>) {
-  const { filterDialog, topicCovers } = stylePartsOf(look);
+  const { filterDialog } = stylePartsOf(look);
   const { library } = view;
   const known = filtering ?? (library.list.status === "loading" ? loadingFiltering(library) : null);
   const sort = <SortSelect sort={look.settings.sort} pick={look.pick} />;
@@ -30,7 +30,7 @@ export function LibraryTools({
   return (
     <ListTools view={view}>
       {filterDialog ? (
-        <FilterDialog filtering={known} topics={!topicCovers} button={button}>
+        <FilterDialog filtering={known} button={button}>
           {look.single ? sort : null}
         </FilterDialog>
       ) : null}
@@ -50,7 +50,7 @@ export function FilterRail({
   filtering: Filtering | null;
   button: RefObject<HTMLButtonElement | null>;
 }>) {
-  const { filterDialog, topicCovers } = stylePartsOf(look);
+  const { filterDialog } = stylePartsOf(look);
 
   if (filtering === null) {
     return list.status === "loading" && !filterDialog ? (
@@ -58,7 +58,5 @@ export function FilterRail({
     ) : null;
   }
 
-  return (
-    <FilterRow dialog={filterDialog} topics={!topicCovers} filtering={filtering} button={button} />
-  );
+  return <FilterRow dialog={filterDialog} filtering={filtering} button={button} />;
 }

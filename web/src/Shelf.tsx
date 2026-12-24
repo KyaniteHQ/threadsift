@@ -117,20 +117,12 @@ export function Shelf({
   shelf: { reading, newToday, older },
   another,
   cardImages,
-  newFirst,
 }: Readonly<{
   list: Ready;
   shelf: Places;
   another: ShownShelf["another"];
   cardImages: boolean;
-  newFirst: boolean;
 }>) {
-  const lead =
-    reading === null ? null : (
-      <ContinueReading key="lead" list={list} item={reading} cardImages={cardImages} />
-    );
-  const fresh = newToday.length === 0 ? null : <NewToday key="new" list={list} items={newToday} />;
-
   return (
     <section
       className="shelf"
@@ -139,7 +131,10 @@ export function Shelf({
       data-new={newToday.length > 0 || undefined}
       data-older={older !== null || undefined}
     >
-      {newFirst ? [fresh, lead] : [lead, fresh]}
+      {reading === null ? null : (
+        <ContinueReading list={list} item={reading} cardImages={cardImages} />
+      )}
+      {newToday.length === 0 ? null : <NewToday list={list} items={newToday} />}
       {older === null ? null : (
         <OlderItem
           list={list}

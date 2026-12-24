@@ -25,7 +25,6 @@
   font-size: var(--t-body);
   font-weight: var(--w-body);
   line-height: var(--lh-ui);
-  word-spacing: var(--body-word-spacing);
 }
 .app[data-bp~="single"] .reader {
   --rd-edge: max(var(--rd-gutter-s), calc((100% - var(--measure-read)) / 2));

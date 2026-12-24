@@ -107,9 +107,9 @@ describe("a Look choice that storage refuses", () => {
     assert.deepEqual(queueOf(tab).unsaved(), ["style"]);
     await picks(world, tab, { style: "marker" });
     world.server = "current";
-    await picks(world, tab, { style: "ink" });
+    await picks(world, tab, { style: "field" });
     assert.deepEqual(queueOf(tab).unsaved(), []);
-    assert.equal(world.rows.get("style"), "ink");
+    assert.equal(world.rows.get("style"), "field");
   });
 
   it("replaces an older one that storage refuses to remove, and neither is sent until the older one is gone", async () => {

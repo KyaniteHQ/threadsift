@@ -85,10 +85,7 @@ function ClearFilters({ filtering }: Readonly<{ filtering: Filtering }>) {
   ) : null;
 }
 
-export function FilterPanel({
-  topics,
-  filtering,
-}: Readonly<{ topics: boolean; filtering: Filtering }>) {
+export function FilterPanel({ filtering }: Readonly<{ filtering: Filtering }>) {
   return (
     <div className="fl" aria-busy={filtering.loading}>
       <SourceFacet {...filtering} />
@@ -96,7 +93,7 @@ export function FilterPanel({
         <LoadingFilters />
       ) : (
         <>
-          {topics ? <TopicFacet {...filtering} /> : null}
+          <TopicFacet {...filtering} />
           <TagFacet {...filtering} />
           <ClearFilters filtering={filtering} />
         </>

@@ -201,32 +201,6 @@
   background: var(--text);
 }
 
-[data-style="ink"] :is(.masthead, .mh-tabs) {
-  font-size: 1.25rem;
-}
-[data-style="ink"] .masthead {
-  border-block-end: var(--hw) solid var(--line);
-}
-[data-style="ink"] .mh-row:not([data-compact]) {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-}
-[data-style="ink"] .mh-row:not([data-compact]) > * {
-  grid-row: 1;
-}
-[data-style="ink"] .mh-row:not([data-compact]) > .wordmark {
-  grid-column: 2;
-}
-[data-style="ink"] .mh-row:not([data-compact]) > .mh-nav {
-  grid-column: 1;
-}
-[data-style="ink"] .mh-row:not([data-compact]) > .mh-end {
-  grid-column: 3;
-}
-[data-style="ink"] .mh-row[data-compact] .wordmark {
-  font-size: 2.125rem;
-}
-
 [data-style="field"] .masthead {
   --mh-bg: var(--band);
   --mh-ink: var(--on-band);
@@ -315,10 +289,6 @@
 .pg[data-column="page"] {
   --ctl-h: var(--target);
   --field-h: 46px;
-}
-
-.app[data-style="ink"]:not([data-bp~="narrow"]) .pg[data-column="page"] .pg-name {
-  justify-content: center;
 }
 
 .app[data-style="gallery"][data-bp~="narrow"] .pg:not([data-column="notice"]) > .pg-head {

@@ -67,10 +67,8 @@ export const STYLE = setting({
   options: {
     marker: { label: "Marker" },
     desk: { label: "Desk" },
-    ink: { label: "Ink" },
     field: { label: "Field" },
     gallery: { label: "Gallery" },
-    "reading-room": { label: "Reading room" },
   },
 });
 

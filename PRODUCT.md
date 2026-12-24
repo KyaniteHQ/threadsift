@@ -84,13 +84,13 @@ These rules hold for every text a person reads in the web app, the browser exten
 
 ## Brand Brief
 
-Six Styles draw the same library, and Marker is the default. [The design system](DESIGN.md#brand-brief) owns the brand's visual rules.
+Four Styles draw the same library, and Marker is the default. [The design system](DESIGN.md#brand-brief) owns the brand's visual rules.
 
 - **The idea.** Every Item says what the Reader shows of what was saved. As Items arrive, the agent adds them to Topic pages and updates the Index.
 - **The signature element.** The Kept strip: the line on every Item in the Library that names where the Item came from and counts its comments. Its parts stand apart by space, with no separator. Before a Digest covers the thread it counts like `184 comments, 31 shown`, the comments the Reader shows out of the thread's comments (the number its Source reports, or the number saved when that is larger), and draws no share of Kept comments. Once a Digest covers the thread it counts like `184 comments, 9 kept`. The line under the Reader's title says the same facts, with the Source's logo, and no other part of the Reader repeats the counts. A saved Reddit comment says `Saved comment` in place of the count. A Link-only Item shows only its place, and no count. An Item without comments shows a fact the Instance already stores in that place, such as a repository's stars and language. An engagement count never leads it. The covers belong to the signature too: what the Library draws for an Item with no picture to show is in [the design system's Covers](DESIGN.md#covers).
 - **What stays fixed.** A screenshot in any Style or Theme is still Threadsift. The design system's Brand Brief, What no Style may change, holds the one list.
 - **A Style is a material.** It changes type, colours, corners, lines and shadows, and places the masthead, the page heading and the parts of a page in its own way. It never changes what a page holds, the order in which its parts are read, or what a component is made of. The owner chooses a Style as a whole: no setting changes its faces or its accent.
-- **Six Styles.** Marker, Desk, Ink, Field, Gallery and Reading room. Each has its own Light, Dark and Sepia, so no Style is the dark one.
+- **Four Styles.** Marker, Desk, Field and Gallery. Each has its own Light, Dark and Sepia, so no Style is the dark one.
 - **The voice.** Plain, exact and quiet, like a catalogue note: a text names a count, a state or the next action in the glossary's words, and never cheers, hurries or claims. Brand Commitments, Interface voice, holds the rules written from this line.
 
 ## Evidence on Hand

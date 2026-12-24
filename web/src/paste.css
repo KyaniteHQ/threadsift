@@ -57,21 +57,10 @@
   background: none;
   cursor: pointer;
 }
-[data-style="ink"] {
-  --lined-edge: 1px;
-  --lined-pad: 12px 0;
-  --lined-btn-end: 14px;
-}
 [data-style="field"] {
   --lined-edge: 1.5px;
   --lined-r: 8px;
   --lined-pad: 14px 2px;
-  --lined-btn-end: 10px;
-}
-[data-style="reading-room"] {
-  --lined-edge: 1px;
-  --lined-r: 23px;
-  --lined-pad: 18px 4px;
   --lined-btn-end: 10px;
 }
 

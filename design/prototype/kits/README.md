@@ -1,6 +1,6 @@
 # Quarto brand kit
 
-This page draws Quarto, the brand that the [six Styles](../../../DESIGN.md#styles) replaced, as a whole component kit on synthetic Items. Its values live only in its own tokens. The kit is a mockup, not app code: the app takes its values from [the design system tokens](../../system/tokens.css) and builds its own components.
+This page draws Quarto, the brand that the [Styles](../../../DESIGN.md#styles) of the app replaced, as a whole component kit on synthetic Items. Its values live only in its own tokens. The kit is a mockup, not app code: the app takes its values from [the design system tokens](../../system/tokens.css) and builds its own components.
 
 ## Viewing
 

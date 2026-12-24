@@ -113,26 +113,6 @@
   text-decoration: none;
 }
 
-[data-style="reading-room"] {
-  .ix-list {
-    gap: 6px;
-  }
-  .ix-row {
-    column-gap: var(--s6);
-    min-block-size: 104px;
-    padding: 14px 28px;
-    border-radius: 20px;
-    background: var(--topic);
-    color: var(--on-topic);
-  }
-  .ix-line {
-    color: inherit;
-  }
-}
-.app[data-style="reading-room"][data-bp~="narrow"] .ix-row {
-  padding: var(--s4) 20px;
-}
-
 [data-style="gallery"] .ix-row {
   grid-template-columns: minmax(0, 1fr);
   align-content: center;

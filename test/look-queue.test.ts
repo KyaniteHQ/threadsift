@@ -124,7 +124,7 @@ describe("a Look choice of this browser", () => {
     const world = startWorld(10);
     world.fails.add("theme");
     const tab = await opened(world);
-    await picks(world, tab, { theme: "dark", width: "wide", images: "off", style: "ink" });
+    await picks(world, tab, { theme: "dark", width: "wide", images: "off", style: "field" });
     assert.deepEqual([...world.rows.keys()].toSorted(), ["images", "style", "width"]);
     assert.equal(shown(tab).theme, "dark");
     world.rows.set("theme", "light");

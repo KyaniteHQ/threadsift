@@ -9,13 +9,11 @@ import { FILTER_DIALOG } from "./text.ts";
 
 export function FilterDialog({
   filtering,
-  topics,
   button,
   done = FILTER_DIALOG.done,
   children,
 }: Readonly<{
   filtering: Filtering | null;
-  topics: boolean;
   button: RefObject<HTMLButtonElement | null>;
   done?: string;
   children: ReactNode;
@@ -45,7 +43,7 @@ export function FilterDialog({
       >
         <div className="sheet-body">
           {children}
-          {filtering === null ? null : <FilterPanel topics={topics} filtering={filtering} />}
+          {filtering === null ? null : <FilterPanel filtering={filtering} />}
         </div>
         <div className="sheet-foot">
           <Base.Close className="btn btn-acc">{done}</Base.Close>

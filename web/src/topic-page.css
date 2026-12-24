@@ -109,7 +109,7 @@ a.fl-link {
   align-items: center;
 }
 
-:is([data-style="marker"], [data-style="reading-room"]) .pg-head[data-topic] {
+[data-style="marker"] .pg-head[data-topic] {
   --text: var(--on-topic);
   --muted: var(--on-topic-muted);
   --ctl-line: var(--on-topic);
@@ -158,20 +158,18 @@ a.fl-link {
   font-family: var(--f-read);
 }
 
-:is([data-style="desk"], [data-style="reading-room"]) .ti-list {
+[data-style="desk"] .ti-list {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
   gap: var(--s4) 20px;
 }
-:is([data-style="desk"], [data-style="reading-room"]) .ti-row {
+[data-style="desk"] .ti-row {
   gap: var(--s2);
   border-radius: var(--card-r);
-}
-[data-style="desk"] .ti-row {
   padding: 14px 18px 18px;
   background: var(--surface);
   box-shadow: var(--card-shadow);
 }
-:is([data-style="desk"], [data-style="ink"]) .ti-from {
+[data-style="desk"] .ti-from {
   grid-row: 1;
 }
 [data-style="desk"] .ti-row > .it-pic {
@@ -179,22 +177,6 @@ a.fl-link {
   height: 132px;
   margin: 0 -18px var(--s1);
   border-radius: 0;
-}
-
-[data-style="ink"] .ti-list {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
-  gap: 36px 40px;
-}
-[data-style="ink"] .ti-row:has(> .it-pic) > .ti-from {
-  grid-row: 2;
-}
-[data-style="ink"] .ti-row > .it-pic {
-  grid-row: 1;
-  height: 150px;
-  margin-block-end: var(--s2);
-}
-.app[data-style="ink"]:not([data-bp~="narrow"]) .tp-status {
-  justify-content: center;
 }
 
 :is([data-style="field"], [data-style="gallery"]) .pg-head[data-topic] {
@@ -248,26 +230,6 @@ a.fl-link {
   display: none;
 }
 
-[data-style="reading-room"] .pg-head[data-topic] {
-  margin: var(--s1) var(--edge) 28px;
-  padding: 28px 32px;
-  border-radius: var(--lead-r);
-}
-[data-style="reading-room"] .ti-row {
-  padding: 20px 22px 22px;
-  background: var(--topic);
-  color: var(--on-topic);
-}
-[data-style="reading-room"] .ti-sum {
-  color: inherit;
-}
-[data-style="reading-room"] .ti-row > .it-pic {
-  grid-row: 1;
-  height: 164px;
-  margin: -20px -22px 6px;
-  border-radius: var(--card-r) var(--card-r) 0 0;
-}
-
 .app[data-bp~="narrow"] .pg-head[data-topic] {
   padding-block: 22px;
 }
@@ -299,8 +261,4 @@ a.fl-link {
     margin: var(--s1) 0 0;
     border-radius: var(--r1);
   }
-}
-.app[data-style="reading-room"][data-bp~="narrow"] .pg-head[data-topic] {
-  margin-block-end: 20px;
-  padding: 20px;
 }

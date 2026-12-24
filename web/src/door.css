@@ -103,19 +103,11 @@
 .app:not([data-bp~="phone"]) .door .reveal-value {
   flex: 1;
 }
-.books {
-  display: none;
-}
 
 .app[data-bp~="narrow"] .door {
   align-content: start;
 }
-.app:is(
-    [data-style="marker"],
-    [data-style="desk"],
-    [data-style="field"],
-    [data-style="reading-room"]
-  )[data-bp~="narrow"] {
+.app:is([data-style="marker"], [data-style="desk"], [data-style="field"])[data-bp~="narrow"] {
   :is(.door, .pg[data-column="notice"]) {
     container-type: inline-size;
   }
@@ -125,16 +117,6 @@
   .pg[data-column="notice"] {
     --door-lead: min(2.75rem, calc((100cqw - 2 * var(--edge)) / 7.6));
   }
-}
-
-[data-style="ink"] .door {
-  --door-title: clamp(2.25rem, 4vw, 3.5rem);
-}
-[data-style="ink"] :is(.door, .pg[data-column="notice"]) {
-  --door-lead: clamp(3rem, 6vw, 5.5rem);
-}
-[data-style="ink"] .door-brand .wordmark {
-  font-size: 3rem;
 }
 
 .app[data-style="gallery"] .door {
@@ -172,74 +154,4 @@
 }
 .app[data-bp~="narrow"] .pg[data-column="notice"] {
   height: 60%;
-}
-
-[data-style="reading-room"] .books {
-  display: flex;
-  align-items: end;
-  gap: var(--s2);
-  height: min(560px, 62vh);
-  padding-inline: 40px;
-  border-radius: var(--lead-r);
-  background: var(--surface-2);
-}
-.pg[data-column="notice"] .books i:nth-child(n + 4) {
-  visibility: hidden;
-}
-.app[data-style="reading-room"]:not([data-bp~="narrow"]) .door {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
-  align-items: center;
-  column-gap: 64px;
-}
-.app[data-style="reading-room"]:not([data-bp~="narrow"]) .pg[data-column="notice"] {
-  --shelf-w: calc((100% - var(--edge) * 2 - 64px) * 0.512);
-  position: relative;
-}
-.app[data-style="reading-room"]:not([data-bp~="narrow"])
-  .pg[data-column="notice"]
-  > :is(.pg-head, .pg-col) {
-  padding-inline-end: calc(var(--edge) + var(--shelf-w) + 64px);
-}
-.app[data-style="reading-room"]:not([data-bp~="narrow"]) .pg[data-column="notice"] > .books {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-end: var(--edge);
-  width: var(--shelf-w);
-  margin-block: auto;
-}
-.app[data-style="reading-room"][data-bp~="narrow"] .books {
-  height: 200px;
-  padding-inline: 20px;
-}
-.app[data-style="reading-room"][data-bp~="narrow"] .pg[data-column="notice"] {
-  align-content: start;
-  height: auto;
-  padding-block-start: var(--s4);
-}
-.app[data-style="reading-room"][data-bp~="narrow"] .pg[data-column="notice"] > .books {
-  margin: 28px var(--edge) 0;
-}
-.books i {
-  flex: 1;
-  height: 70%;
-  border-radius: var(--s3) var(--s3) 0 0;
-  background: var(--topic);
-}
-.books i:nth-child(2) {
-  height: 85%;
-}
-.books i:nth-child(3) {
-  height: 58%;
-}
-.books i:nth-child(4) {
-  height: 77%;
-}
-.books i:nth-child(5) {
-  height: 66%;
-}
-.books i:nth-child(6) {
-  height: 89%;
-}
-.books i:nth-child(7) {
-  height: 63%;
 }

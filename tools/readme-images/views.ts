@@ -81,5 +81,5 @@ const onPhone = (style: Settings["style"], theme: Theme, path: Shot["path"]): Sh
 export const PHONE_SHOTS: ReadonlyArray<Shot> = [
   onPhone("marker", "light", () => "/"),
   onPhone("field", "dark", itemPath("ups")),
-  onPhone("reading-room", "sepia", () => TOPIC_PATH),
+  onPhone("gallery", "sepia", () => TOPIC_PATH),
 ];
