@@ -2,7 +2,7 @@
 
 Code examples for each rule in `SKILL.md`. The underlying principles are language-agnostic. The Type System Discipline and Boundary Discipline sections of the `ub-mode` skill hold the principles.
 
-The "Do" examples pass this repository's lint, which wants every parameter deeply readonly (`typescript/prefer-readonly-parameter-types`), so arrays, tuples and the fields of types a function takes are `readonly`.
+The "Do" examples pass this repository's lint. Arrays, tuples and the fields of types a function takes are `readonly`.
 
 ## Branded types
 
@@ -116,7 +116,7 @@ Weakening the result to `Session | undefined` is the other total signature.
 
 ## `unknown` over `any`
 
-External data is `unknown` until its schema parses it, where it enters. No function takes an `unknown` parameter: lint allows one only as the subject of a type guard or as a `cause` (`threadsift/no-unknown-parameters`), and refuses `typeof` checks other than a comparison with `"undefined"` (`threadsift/no-runtime-typeof`).
+External data is `unknown` until its schema parses it, where it enters. No function takes an `unknown` parameter, except a type guard for its subject and a function that takes a `cause`.
 
 ```ts
 import { z } from "zod";

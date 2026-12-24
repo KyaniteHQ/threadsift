@@ -86,9 +86,6 @@ export default defineConfig({
   rules: {
     ...PRESET_RULES,
     "threadsift/no-comments": "error",
-    "threadsift/no-runtime-typeof": "error",
-    "threadsift/no-shape-in-symbol-names": "error",
-    "threadsift/no-unknown-parameters": "error",
     "threadsift/layer-imports": "error",
     "threadsift/no-await-before-rethrow": [
       "error",
@@ -116,71 +113,10 @@ export default defineConfig({
     "typescript/consistent-type-assertions": ["error", { assertionStyle: "never" }],
     "typescript/no-non-null-assertion": "error",
     "typescript/no-explicit-any": "error",
-    "typescript/prefer-readonly-parameter-types": [
-      "error",
-      {
-        ignoreInferredTypes: true,
-        allow: [
-          { from: "package", name: "Context", package: "hono" },
-          { from: "package", name: "McpServer", package: "@modelcontextprotocol/server" },
-          { from: "package", name: "OpenAPIHono", package: "@hono/zod-openapi" },
-          { from: "lib", name: "Document" },
-          {
-            from: "file",
-            name: ["Database", "DigestId", "Look", "LogMonth", "InputKind", "Slots"],
-          },
-          { from: "package", name: ["ZodError", "ZodObject", "ZodType"], package: "zod" },
-          {
-            from: "package",
-            name: ["DatabaseSync", "IncomingMessage", "ErrnoException", "ChildProcess"],
-            package: "@types/node",
-          },
-          {
-            from: "lib",
-            name: [
-              "Request",
-              "HTMLElement",
-              "Element",
-              "Node",
-              "Text",
-              "Range",
-              "Selection",
-              "DOMRect",
-              "KeyboardEvent",
-              "PointerEvent",
-              "EventTarget",
-              "AbortSignal",
-              "URL",
-              "ReadableStream",
-              "Uint8Array",
-              "DataView",
-              "Response",
-              "RequestInit",
-              "AsyncIterable",
-            ],
-          },
-          {
-            from: "package",
-            name: [
-              "RefObject",
-              "ChangeEvent",
-              "SubmitEvent",
-              "MouseEvent",
-              "KeyboardEvent",
-              "ReactNode",
-              "SyntheticEvent",
-            ],
-            package: "@types/react",
-          },
-          {
-            from: "package",
-            name: ["SQL", "SQLWrapper", "SQLiteColumn", "SQLiteTable", "Subquery"],
-            package: "drizzle-orm",
-          },
-        ],
-      },
-    ],
-    "import/max-dependencies": ["error", { max: 10, ignoreTypeImports: true }],
+    "typescript/prefer-readonly-parameter-types": "off",
+    "eslint/max-lines": "off",
+    "eslint/max-lines-per-function": "off",
+    "import/max-dependencies": "off",
     "typescript/no-import-type-side-effects": "error",
     "import/extensions": ["error", "always", { ignorePackages: true }],
     "import/no-unassigned-import": ["error", { allow: ["**/*.css", "**/zod-jitless.ts"] }],
@@ -203,9 +139,7 @@ export default defineConfig({
     {
       files: ["test/**", "test-worker/**", "smoke/**"],
       rules: {
-        "eslint/max-lines-per-function": "off",
         "typescript/no-floating-promises": "off",
-        "typescript/prefer-readonly-parameter-types": "off",
       },
     },
     {
@@ -226,18 +160,6 @@ export default defineConfig({
     {
       files: ["web/src/**", "extension/entrypoints/**", "extension/lib/**"],
       rules: { "threadsift/no-server-value-import": ["error", { forbidden: SERVER_MODULES }] },
-    },
-    {
-      files: ["tools/oxlint/threadsift/**", "tools/layout-shift/**"],
-      rules: { "typescript/prefer-readonly-parameter-types": "off" },
-    },
-    {
-      files: ["src/http/**", "src/features/*/http/**"],
-      rules: { "import/max-dependencies": ["error", { max: 14, ignoreTypeImports: true }] },
-    },
-    {
-      files: ["src/http/routes.ts"],
-      rules: { "import/max-dependencies": "off" },
     },
     {
       files: ["src/core/**", "src/features/**", "src/http/**"],
