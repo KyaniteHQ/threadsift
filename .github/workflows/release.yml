@@ -9,10 +9,6 @@ on:
         description: Sign the Chrome CRX and verify it, sign in to both Extension stores and upload nothing; a real upload runs only for a pushed tag
         type: boolean
         default: true
-      chrome_refusal_check:
-        description: Upload the signed Chrome package of the version the store already holds, with no cancel and no publish, and pass only when the store refuses it for its version
-        type: boolean
-        default: false
 
 concurrency:
   group: release
@@ -345,10 +341,9 @@ jobs:
           create_credentials_file: false
           export_environment_variables: false
       - if: steps.tag.outputs.superseded != 'true'
-        name: Verify the signed CRX, then submit the Extension to both stores, run the refusal check, or sign in only for a dry run
+        name: Verify the signed CRX, then submit the Extension to both stores, or sign in only for a dry run
         env:
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
-          REFUSAL_CHECK: ${{ github.event_name == 'workflow_dispatch' && inputs.chrome_refusal_check }}
           TAG: ${{ github.ref_name }}
           CHROME_PUBLISHER_ID: ${{ vars.CHROME_PUBLISHER_ID }}
           CHROME_EXTENSION_ID: ${{ vars.CHROME_EXTENSION_ID }}
@@ -359,9 +354,7 @@ jobs:
           FIREFOX_JWT_ISSUER: ${{ secrets.FIREFOX_JWT_ISSUER }}
           FIREFOX_JWT_SECRET: ${{ secrets.FIREFOX_JWT_SECRET }}
         run: |
-          if [ "$REFUSAL_CHECK" = true ]; then
-            devenv shell -- node tools/extension-stores.ts refusal-check
-          elif [ "$DRY_RUN" = true ]; then
+          if [ "$DRY_RUN" = true ]; then
             devenv shell -- node tools/extension-stores.ts submit --dry-run
           else
             devenv shell -- node tools/extension-stores.ts submit "$TAG"

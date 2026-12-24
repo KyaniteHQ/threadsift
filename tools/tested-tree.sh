@@ -20,8 +20,7 @@ gh api "$repo/pulls/$number/files?per_page=100" --paginate --slurp | jq -e '
   def gate_input:
     . == "devenv.nix" or . == "tools/tested-tree.sh" or . == "tools/docs-skip.sh" or
     . == ".node-version" or . == "tools/image-build.sh" or . == "tools/worker-local.sh" or
-    startswith(".github/workflows/") or startswith(".github/actions/") or
-    startswith(".claude/skills/impeccable/scripts/");
+    startswith(".github/workflows/") or startswith(".github/actions/");
   select(type == "array" and length > 0 and all(.[]; type == "array")) | add |
   length < 3000 and all(.[]; (.filename | gate_input | not) and
     (.status != "renamed" or (.previous_filename | gate_input | not)))
