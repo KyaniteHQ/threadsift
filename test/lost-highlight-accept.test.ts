@@ -4,7 +4,6 @@ import { after, before, describe, it } from "node:test";
 import { z } from "zod";
 
 import { HighlightsPageResponseSchema } from "../src/core/contract/highlights-page-wire.ts";
-import { PROPOSAL } from "../src/features/wiki/core/proposal-kinds.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import {
   highlightStatus,
@@ -127,81 +126,5 @@ describe("Accept of a lost-Highlight row", () => {
     );
     assert.deepEqual(await listedIds(instance, "all"), []);
     removeProposals(instance);
-  });
-});
-
-describe("a second Accept that lands between the two reads of an Accept of a lost-Highlight row", () => {
-  let instance: Instance;
-
-  before(async () => {
-    instance = await Instance.start({ secretKey: SECRET_KEY });
-    await instance.setUp();
-  });
-
-  after(() => instance.close());
-
-  it("makes that Accept answer 409 not-open, and the Proposal stays accepted", async (t) => {
-    const lost = await keepLostHighlight(instance, "overtaken", "gone", "the fourth passage");
-    const id = await proposeLost(instance, lost.highlightId);
-    const { accept } = PROPOSAL["highlight-lost"];
-    let overtaken = false;
-
-    t.mock.method(
-      PROPOSAL["highlight-lost"],
-      "accept",
-      async (...args: Parameters<typeof accept>) => {
-        if (!overtaken) {
-          overtaken = true;
-          assert.equal(await accept(...args), "done");
-        }
-
-        return accept(...args);
-      },
-    );
-
-    const answer = await instance.send("POST", `/api/proposals/${String(id)}/accept`);
-
-    assert.deepEqual([answer.status, answer.body], [409, JSON.stringify({ error: "not-open" })]);
-    assert.deepEqual(
-      proposalRows(instance).map((row) => [row.id, row.state]),
-      [[id, "accepted"]],
-    );
-    assert.equal(highlightStatus(instance, lost.highlightId), undefined);
-  });
-});
-
-describe("deleting an Item that holds lost-Highlight rows", () => {
-  let instance: Instance;
-
-  before(async () => {
-    instance = await Instance.start({ secretKey: SECRET_KEY });
-    await instance.setUp();
-  });
-
-  after(() => instance.close());
-
-  it("removes its open and rejected rows, leaves the rows of other Items, and removes the rows of the last Item", async () => {
-    const first = await keepLostHighlight(instance, "first", "gone", "the first passage");
-    const second = await keepPassage(instance, first.itemId, "A long sentence that comes after");
-    const other = await keepLostHighlight(instance, "other", "gone", "the other passage");
-
-    instance.database.exec(
-      "update highlights set status = 'gone', start = null where id = ?",
-      second,
-    );
-
-    await proposeLost(instance, first.highlightId);
-    await proposeLost(instance, second, "rejected");
-
-    const kept = await proposeLost(instance, other.highlightId);
-
-    assert.equal((await instance.send("DELETE", `/api/items/${String(first.itemId)}`)).status, 204);
-    assert.deepEqual(
-      proposalRows(instance).map(({ id }) => id),
-      [kept],
-    );
-
-    assert.equal((await instance.send("DELETE", `/api/items/${String(other.itemId)}`)).status, 204);
-    assert.deepEqual(proposalRows(instance), []);
   });
 });

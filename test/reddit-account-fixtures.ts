@@ -56,7 +56,7 @@ export const account = (instance: Instance) =>
     "select sealed_session, state, busy_until, busy_job, queue_head, last_request_at, refused_count, limited_until, window_remaining, window_resets_at from reddit_account",
   );
 
-export const jobs = (instance: Instance) =>
+const jobs = (instance: Instance) =>
   instance.database.rows(
     JobRowSchema,
     "select id, state, wait_reason, next_attempt_at, attempts from jobs order by id",

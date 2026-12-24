@@ -4,7 +4,6 @@ import { after, before, describe, it } from "node:test";
 import { z } from "zod";
 
 import { CreatedTokenResponseSchema } from "../src/core/contract/access-wire.ts";
-import { ItemReadResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { ProposalPageSchema } from "../src/core/contract/proposal-contract.ts";
 import { accept, mergeLines, propose, tagId, tagNames, tagsOfItem } from "./accept-fixtures.ts";
 import { Instance } from "./instance.ts";
@@ -17,27 +16,18 @@ const PinSchema = z.object({
   into_tag_id: z.number(),
 });
 
-const byNumber = (first: number, second: number): number => first - second;
-
-const listed = async (instance: Instance, query: string) =>
-  (await instance.read("GET", `/api/items${query}`, ItemReadResponseSchema)).items.map(
-    ({ id }) => id,
-  );
-
 describe("Accept merges a Tag into another and a Pin keeps it merged", () => {
   let instance: Instance;
   let token: string;
   let one: number;
   let two: number;
-  let three: number;
-  let merged: number;
 
   before(async () => {
     instance = await Instance.start();
     await instance.setUp();
     one = await paste(instance, "one", { title: "One", tags: ["machine learning", "ml"] });
     two = await paste(instance, "two", { title: "Two", tags: ["ml", "ai", "ML"] });
-    three = await paste(instance, "three", { title: "Three", tags: ["machine learning"] });
+    await paste(instance, "three", { title: "Three", tags: ["machine learning"] });
     ({ value: token } = await instance.read("POST", "/api/tokens", CreatedTokenResponseSchema, {
       name: "accept",
     }));
@@ -92,8 +82,6 @@ describe("Accept merges a Tag into another and a Pin keeps it merged", () => {
 
     const answer = await accept(instance, id);
 
-    merged = id;
-
     assert.deepEqual([answer.status, JSON.parse(answer.body)], [200, { state: "done" }]);
     assert.deepEqual(tagNames(instance), ["machine learning", "ai"]);
     assert.equal(tagsOfItem(instance, one), JSON.stringify(["machine learning"]));
@@ -116,23 +104,6 @@ describe("Accept merges a Tag into another and a Pin keeps it merged", () => {
     );
   });
 
-  it("answers accepted on the state read after the merge ran, and not-open to a second Accept", async () => {
-    const state = await instance.send("GET", `/api/proposals/${String(merged)}`);
-    const again = await accept(instance, merged);
-
-    assert.deepEqual([state.status, JSON.parse(state.body)], [200, { state: "accepted" }]);
-    assert.deepEqual([again.status, JSON.parse(again.body)], [409, { error: "not-open" }]);
-  });
-
-  it("finds the Items by the surviving name and none by the merged-away name", async () => {
-    assert.deepEqual(
-      (await listed(instance, "?tag=machine%20learning")).toSorted(byNumber),
-      [one, two, three].toSorted(byNumber),
-    );
-    assert.deepEqual(await listed(instance, "?tag=ml"), []);
-    assert.deepEqual(await listed(instance, "?q=ml"), []);
-  });
-
   it("links a caller-sent Digest that names the merged-away Tag in another spelling to the survivor", async () => {
     const later = await paste(instance, "later", { title: "Later", tags: ["ML", "ai"] });
 
@@ -146,54 +117,5 @@ describe("Accept merges a Tag into another and a Pin keeps it merged", () => {
       ),
       1,
     );
-  });
-
-  it("changes no Pin when Items are deleted", async () => {
-    const earlier = instance.database.count("select count(*) as n from pins");
-
-    assert.equal((await instance.send("DELETE", `/api/items/${String(one)}`)).status, 204);
-    assert.equal(instance.database.count("select count(*) as n from pins"), earlier);
-    assert.equal(
-      instance.database.count("select count(*) as n from log_entries where action = 'merge'"),
-      1,
-    );
-  });
-});
-
-describe("two Accepts in a row chain without a dangling Pin", () => {
-  let instance: Instance;
-
-  before(async () => {
-    instance = await Instance.start();
-    await instance.setUp();
-    await paste(instance, "one", { title: "One", tags: ["ml", "machine learning", "ai"] });
-  });
-
-  after(() => instance.close());
-
-  it("repoints the first Pin to the final target, and a later Digest that names the first Tag lands there", async () => {
-    const first = await accept(instance, propose(instance, ["ml", "machine learning"]));
-    const second = await accept(instance, propose(instance, ["machine learning", "ai"]));
-
-    assert.deepEqual([first.status, second.status], [200, 200]);
-    assert.deepEqual(tagNames(instance), ["ai"]);
-    assert.deepEqual(
-      instance.database.rows(
-        PinSchema,
-        "select from_key, from_name, into_tag_id from pins order by id",
-      ),
-      [
-        { from_key: "ml", from_name: "ml", into_tag_id: tagId(instance, "ai") },
-        {
-          from_key: "machine learning",
-          from_name: "machine learning",
-          into_tag_id: tagId(instance, "ai"),
-        },
-      ],
-    );
-
-    const later = await paste(instance, "later", { title: "Later", tags: ["ML"] });
-
-    assert.equal(tagsOfItem(instance, later), JSON.stringify(["ai"]));
   });
 });

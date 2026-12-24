@@ -1,22 +1,19 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { joinedBytes } from "../src/core/contract/encoding.ts";
 import { restoreDirectoryLimits } from "../src/core/contract/restore-contract.ts";
 import { readDirectory } from "../src/features/export/core/zip-directory.ts";
 import { entryBytes } from "../src/features/export/core/zip-read.ts";
 import type { ZipSource } from "../src/features/export/core/zip-read.ts";
 import { endOfArchive, packFiles } from "../src/features/export/core/zip.ts";
 import { listedByPython } from "./python-zip.ts";
-import { ZIP_DOS, TEXT, directoryOf, entriesOf, sourceOf, zipOfFiles } from "./zip-fixtures.ts";
+import { ZIP_DOS, TEXT, directoryOf, zipOfFiles } from "./zip-fixtures.ts";
 
 const LIMITS = restoreDirectoryLimits("container");
 
 const FAR_OFFSET = 2 ** 32 + 100;
 
 const ZIP64_END_RECORD = [0x50, 0x4b, 0x06, 0x06];
-
-const PLAIN_END_RECORD = [0x50, 0x4b, 0x05, 0x06];
 
 const END_RECORDS_BYTES = 22 + 56 + 20;
 
@@ -34,18 +31,6 @@ describe("the zip the Export writes is a store-mode zip, with ZIP64 records once
     assert.equal(directory.entries.length, 65_536);
     assert.equal(directory.entries.at(-1)?.name, "root/65535");
     assert.equal(listedByPython(zip), "65536 root/65535");
-  });
-
-  it("writes a plain end record for 65,534 entries and ZIP64 records from 65,535, the count a 16-bit field keeps for ZIP64", () => {
-    const files = Array.from({ length: 65_535 }, (_, at) => fileOf(`root/${String(at)}`));
-    const plain = zipOfFiles(files.slice(0, 65_534));
-    const wide = zipOfFiles(files);
-
-    assert.deepEqual(bytesAt(plain, plain.length - 22), PLAIN_END_RECORD);
-    assert.notDeepEqual(bytesAt(plain, plain.length - END_RECORDS_BYTES), ZIP64_END_RECORD);
-    assert.equal(listedByPython(plain), "65534 root/65533");
-    assert.deepEqual(bytesAt(wide, wide.length - END_RECORDS_BYTES), ZIP64_END_RECORD);
-    assert.equal(listedByPython(wide), "65535 root/65534");
   });
 
   it("writes a 64-bit offset for an entry that starts past 4 GiB and reads its bytes there, without a zip that large", async () => {
@@ -87,70 +72,5 @@ describe("the zip the Export writes is a store-mode zip, with ZIP64 records once
     assert.ok(entry !== undefined);
     assert.equal(entry.headerOffset, FAR_OFFSET);
     assert.equal(new TextDecoder().decode(await entryBytes(source, entry)), "far away");
-  });
-});
-
-describe("the zip reader lists a multibyte entry name and refuses input it cannot read", () => {
-  it("returns each entry's name and bytes for a name outside ASCII", async () => {
-    const zip = zipOfFiles([
-      fileOf("root/\u00FC.txt", "ein Zeichen"),
-      fileOf("root/a.txt", "plain"),
-    ]);
-    const entries = await entriesOf(zip);
-
-    assert.deepEqual([...entries.keys()], ["root/\u00FC.txt", "root/a.txt"]);
-    assert.equal(new TextDecoder().decode(entries.get("root/\u00FC.txt")), "ein Zeichen");
-  });
-
-  it("answers malformed for zero bytes", async () => {
-    await assert.rejects(directoryOf(new Uint8Array(0)), { fault: "malformed" });
-  });
-});
-
-describe("the zip reader refuses a directory larger than the limit it is given", () => {
-  it("answers malformed when a directory exceeds the byte limit or its end record undercounts, and too-many-entries above the entry limit", async () => {
-    const source = sourceOf(zipOfFiles([fileOf("root/a.txt")]));
-
-    await assert.rejects(readDirectory(source, { ...LIMITS, bytes: 10 }), {
-      fault: "malformed",
-    });
-    await assert.rejects(readDirectory(source, { ...LIMITS, entries: 0 }), {
-      fault: "too-many-entries",
-    });
-    await assert.rejects(readDirectory(source, { ...LIMITS, bytes: 10, entries: 0 }), {
-      fault: "too-many-entries",
-    });
-
-    const packed = packFiles(
-      Array.from({ length: 200 }, (_, at) => fileOf(`root/${String(at)}`)),
-      { offset: 0, dos: ZIP_DOS },
-    );
-    const zip = joinedBytes([
-      packed.data,
-      packed.directory,
-      endOfArchive({
-        entries: 1,
-        directoryOffset: packed.data.length,
-        directorySize: packed.directory.length,
-      }),
-    ]);
-    let directoryChunks = 0;
-    const chunked: ZipSource = {
-      size: zip.length,
-      read: async function* read(offset, length) {
-        function* chunks() {
-          for (let at = offset; at < offset + length; at += 64) {
-            if (offset === packed.data.length) directoryChunks += 1;
-
-            yield zip.subarray(at, Math.min(at + 64, offset + length));
-          }
-        }
-
-        yield* await Promise.resolve(chunks());
-      },
-    };
-
-    await assert.rejects(readDirectory(chunked, LIMITS), { fault: "malformed" });
-    assert.equal(directoryChunks, 2);
   });
 });

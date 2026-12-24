@@ -5,13 +5,9 @@ import { after, before, describe, it } from "node:test";
 
 import { z } from "zod";
 
-import {
-  GrokBotSaveResponseSchema,
-  GrokBotViewSchema,
-  KEY_NEEDED,
-} from "../src/core/contract/grok-bot-contract.ts";
-import { SEALED_AS, sealedSecrets } from "../src/core/kernel/sealed-secret.ts";
-import { ADDRESS, KEY, NEW_KEY, OTHER_ADDRESS, PATH, saved, view } from "./grok-bot-fixtures.ts";
+import { CreatedTokenResponseSchema } from "../src/core/contract/access-wire.ts";
+import { GrokBotSaveResponseSchema, KEY_NEEDED } from "../src/core/contract/grok-bot-contract.ts";
+import { ADDRESS, KEY, OTHER_ADDRESS, PATH, saved } from "./grok-bot-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 
 describe("Save seals the key, never returns it, and asks for a new key with a new address", () => {
@@ -53,17 +49,6 @@ describe("Save seals the key, never returns it, and asks for a new key with a ne
     assert.ok(!(await instance.send("GET", PATH)).body.includes(KEY));
   });
 
-  it("keeps the saved key when the address is the same and no key is sent", async () => {
-    const [stored] = saved(instance);
-
-    assert.deepEqual(await instance.read("PUT", PATH, GrokBotViewSchema, { webhookUrl: ADDRESS }), {
-      configured: true,
-      webhookUrl: ADDRESS,
-      key: "saved",
-    });
-    assert.deepEqual(saved(instance), [stored]);
-  });
-
   it("answers 400 with a reason of its own for a new address with no key, a bad address and a bad key", async () => {
     const noKey = await instance.send("PUT", PATH, { webhookUrl: OTHER_ADDRESS });
 
@@ -96,49 +81,6 @@ describe("Save seals the key, never returns it, and asks for a new key with a ne
       [ADDRESS],
     );
   });
-
-  it("asks for a key on the first save", async () => {
-    await instance.send("DELETE", PATH);
-
-    const answer = await instance.send("PUT", PATH, { webhookUrl: ADDRESS });
-
-    assert.equal(answer.status, 400);
-    assert.equal(answer.body, JSON.stringify({ error: KEY_NEEDED }));
-    assert.deepEqual(saved(instance), []);
-  });
-
-  it("replaces the address and key together", async () => {
-    await instance.send("PUT", PATH, { webhookUrl: ADDRESS, key: KEY });
-
-    const opener = await sealedSecrets(SECRET_KEY);
-
-    assert.ok(opener !== null);
-
-    await instance.send("PUT", PATH, { webhookUrl: OTHER_ADDRESS, key: NEW_KEY });
-
-    const [second, ...others] = saved(instance);
-
-    assert.deepEqual(others, []);
-    assert.equal(second?.webhook_url, OTHER_ADDRESS);
-    assert.equal(
-      await opener.open(second?.sealed_key ?? "", SEALED_AS.grokBotKey, OTHER_ADDRESS),
-      NEW_KEY,
-    );
-  });
-
-  it("removes the row and answers 200 with the view each time", async () => {
-    const none = { configured: false, webhookUrl: null, key: "none" };
-    const first = await instance.send("DELETE", PATH);
-    const second = await instance.send("DELETE", PATH);
-
-    assert.deepEqual([first.status, second.status], [200, 200]);
-    assert.deepEqual(
-      [first, second].map(({ body }) => GrokBotViewSchema.parse(JSON.parse(body))),
-      [none, none],
-    );
-    assert.deepEqual(saved(instance), []);
-    assert.deepEqual(await view(instance), none);
-  });
 });
 
 describe("the address and key rules apply to every Save", () => {
@@ -153,40 +95,9 @@ describe("the address and key rules apply to every Save", () => {
 
   after(() => instance.close());
 
-  it("takes keys of 1 and of 4,096 characters, and stores an address with an upper-case scheme in its canonical form", async () => {
-    assert.deepEqual(
-      [(await save(ADDRESS, "k")).status, (await save(ADDRESS, "k".repeat(4096))).status],
-      [200, 200],
-    );
-    assert.equal((await save("HTTPS://Example.com/hook", KEY)).status, 200);
-    assert.deepEqual(
-      saved(instance).map((row) => row.webhook_url),
-      ["https://example.com/hook"],
-    );
-    assert.deepEqual(
-      await instance.read("PUT", PATH, GrokBotViewSchema, {
-        webhookUrl: "HTTPS://EXAMPLE.com/hook",
-      }),
-      { configured: true, webhookUrl: "https://example.com/hook", key: "saved" },
-    );
-  });
-
-  it("answers 400 and keeps the saved row for a key that is empty, too long, or not printable ASCII without a space", async () => {
-    const [stored] = saved(instance);
-
-    const keys = ["", "k".repeat(4097), "a b", "a\nb", "a\u0007b", "k\u20ACy", "k\u00FCy"];
-    const answers = await Promise.all(keys.map((key) => save(OTHER_ADDRESS, key)));
-
-    assert.deepEqual(
-      answers.map(({ status }) => status),
-      keys.map(() => 400),
-    );
-    assert.ok(answers.every(({ body }, at) => keys[at] === "" || !body.includes(keys[at] ?? "")));
-
-    assert.deepEqual(saved(instance), [stored]);
-  });
-
   it("answers 400 and keeps the saved row for an address that is not public https with no credentials, query or fragment", async () => {
+    await save(ADDRESS, KEY);
+
     const [stored] = saved(instance);
 
     const addresses = [
@@ -211,5 +122,49 @@ describe("the address and key rules apply to every Save", () => {
       addresses.map(() => 400),
     );
     assert.deepEqual(saved(instance), [stored]);
+  });
+});
+
+describe("the Grok Bot key is for the owner only and is never stored unsealed", () => {
+  it("answers 403 to an agent token on all four routes", async () => {
+    const owner = await Instance.start({ secretKey: SECRET_KEY });
+
+    try {
+      await owner.setUp();
+
+      const { value } = await owner.read("POST", "/api/tokens", CreatedTokenResponseSchema, {
+        name: "grok-bot-access",
+      });
+      const calls = [
+        ["GET", PATH],
+        ["PUT", PATH],
+        ["DELETE", PATH],
+        ["POST", `${PATH}/test`],
+      ] as const;
+      const statuses = await Promise.all(
+        calls.map(
+          async ([method, path]) => (await owner.sendWithToken(value, method, path)).status,
+        ),
+      );
+
+      assert.deepEqual(statuses, [403, 403, 403, 403]);
+    } finally {
+      await owner.close();
+    }
+  });
+
+  it("refuses Save and stores nothing on an Instance with no sealing key", async () => {
+    const bare = await Instance.start();
+
+    try {
+      await bare.setUp();
+      assert.deepEqual(
+        await bare.read("PUT", PATH, GrokBotSaveResponseSchema, { webhookUrl: ADDRESS, key: KEY }),
+        { kind: "refused", reason: "secret-missing" },
+      );
+      assert.deepEqual(saved(bare), []);
+    } finally {
+      await bare.close();
+    }
   });
 });

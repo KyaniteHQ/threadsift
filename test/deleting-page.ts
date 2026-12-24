@@ -41,17 +41,23 @@ async function reachedBy(
   });
 }
 
-function pageTimers(t: TestContext): ReadonlyArray<() => void> {
-  const timers: Array<() => void> = [];
+function pageTimers(t: TestContext): Map<number, () => void> {
+  const timers = new Map<number, () => void>();
+  let next = 0;
 
   t.after(keptGlobals(["window"]));
   Object.defineProperty(globalThis, "window", {
     configurable: true,
     value: {
       setTimeout: (run: () => void) => {
-        timers.push(run);
+        next += 1;
+        timers.set(next, run);
+
+        return next;
       },
-      clearTimeout: () => {},
+      clearTimeout: (timer: number) => {
+        timers.delete(timer);
+      },
     },
   });
 
@@ -107,7 +113,12 @@ export async function deletingPage(t: TestContext, way: Way = {}) {
     deletions,
     press: () => {
       deletions.press(pressed);
-      timers.at(-1)?.();
+      [...timers.values()].at(-1)?.();
+    },
+    pressOnly: (item: number) => deletions.press({ ...pressed, id: item }),
+    undoWindowEnds: () => {
+      for (const run of Array.from(timers.values())) run();
+      timers.clear();
     },
   };
 }

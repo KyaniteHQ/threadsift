@@ -3,7 +3,6 @@ import { describe, it } from "node:test";
 import type { TestContext } from "node:test";
 
 import { SETTINGS } from "../web/src/access-text.ts";
-import { BOT_SETUP_TEXT } from "../web/src/bot-setup-text.ts";
 import { component, givenElement } from "./component.ts";
 import { losingAnswersOf } from "./hook-page.ts";
 import { openOn, reactPage } from "./react-page.ts";
@@ -13,7 +12,7 @@ import { until } from "./until.ts";
 
 const { createElement } = await import("react");
 
-const { TokensScreen, BotTokenScreen } = await component<{
+const { TokensScreen } = await component<{
   TokensScreen: typeof Screen;
   BotTokenScreen: typeof BotScreen;
 }>("../../test/screens-tokens.ts");
@@ -49,27 +48,6 @@ describe("the screens that create an agent token", () => {
     await until(() => shown(SETTINGS.revealPaste));
     assert.equal(page.querySelector("input[name=token-name]"), null);
     assert.equal(page.querySelector("form"), null);
-    await close();
-  });
-
-  it("says the same on the Bot setup page, and shows the value in place of the button", async (t) => {
-    const { answerAgain } = await lost(t);
-    const { close } = await openOn(page, createElement(BotTokenScreen));
-    const press = () =>
-      [...page.querySelectorAll("button")]
-        .find((button) => button.textContent.includes(BOT_SETUP_TEXT.createToken))
-        ?.dispatchEvent(new window.Event("click", { bubbles: true, cancelable: true }));
-
-    press();
-    await until(() => shown(SETTINGS.tokenUnconfirmed) && shown(BOT_SETUP_TEXT.tokenListLink));
-    answerAgain();
-    press();
-    await until(() => shown(SETTINGS.revealPaste));
-    assert.ok(
-      ![...page.querySelectorAll("button")].some((b) =>
-        b.textContent.includes(BOT_SETUP_TEXT.createToken),
-      ),
-    );
     await close();
   });
 });

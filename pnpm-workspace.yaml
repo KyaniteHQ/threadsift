@@ -15,8 +15,6 @@ allowBuilds:
 permissions:
   "@cloudflare/oxlint-config":
     skills: false
-  "@tanstack/oracles":
-    skills: false
   ai:
     skills: false
 minimumReleaseAge: 4320

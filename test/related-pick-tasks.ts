@@ -4,11 +4,6 @@ import { z } from "zod";
 
 import type { Instance } from "./instance.ts";
 import { until } from "./library-fixtures.ts";
-import { sentAs } from "./sent-prompts.ts";
-import type { PromptRecorder } from "./sent-prompts.ts";
-
-export { saveRecordingProvider } from "./sent-prompts.ts";
-export type { PromptRecorder } from "./sent-prompts.ts";
 
 const TaskSchema = z.object({
   id: z.number(),
@@ -18,7 +13,7 @@ const TaskSchema = z.object({
   item_id: z.number(),
 });
 
-export function pickTasks(instance: Instance, itemId: number) {
+function pickTasks(instance: Instance, itemId: number) {
   return instance.database.rows(
     TaskSchema,
     "select id, input_revision, state, refusal, item_id from ai_tasks where kind = 'related_pick' and item_id = ? order by id",
@@ -37,22 +32,6 @@ export async function firstPickTask(instance: Instance, itemId: number) {
 
   return task;
 }
-
-const InputSchema = z.object({
-  source: z.object({
-    id: z.number(),
-    title: z.string(),
-    topic: z.string(),
-    tags: z.array(z.string()),
-    summary: z.string(),
-  }),
-  candidates: z.array(
-    z.object({ id: z.number(), title: z.string(), topic: z.string(), summary: z.string() }),
-  ),
-});
-
-export const sentPick = (provider: PromptRecorder, itemId: number) =>
-  sentAs(provider, InputSchema, ({ source }) => source.id === itemId);
 
 const JobSchema = z.object({
   id: z.number(),

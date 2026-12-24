@@ -24,7 +24,9 @@ const SummarySchema = z.object({
   success: z.boolean(),
   counts: z.looseRecord(fields, z.int().nonnegative()),
   failures: z.string(),
+  duration_ms: z.number().nonnegative(),
   seconds: SecondsSchema,
+  proven: z.array(z.string()),
 });
 type Summary = z.infer<typeof SummarySchema>;
 
@@ -181,6 +183,14 @@ function startShard(index: number, files: ReadonlyArray<string>, destination: st
   return { child, ended };
 }
 
+function countsLine(
+  { tests, passed, failed, cancelled, skipped }: Readonly<Record<z.infer<typeof fields>, number>>,
+  milliseconds: number,
+): string {
+  const seconds = (milliseconds / 1000).toFixed(1);
+  return `${String(tests)} tests, ${String(passed)} pass, ${String(failed)} fail, ${String(cancelled)} cancelled, ${String(skipped)} skipped, ${seconds} s`;
+}
+
 async function runShard(files: ReadonlyArray<string>, index: number) {
   const shard = `${String(index + 1)}/${String(count)}`;
   const output: Array<string> = [];
@@ -214,19 +224,24 @@ async function runShard(files: ReadonlyArray<string>, index: number) {
     status = String(error);
   }
 
+  const unproven = summary ? files.filter((file) => !summary.proven.includes(file)) : [];
   const passed =
+    unproven.length === 0 &&
     code === 0 &&
     !shutdown.signal.aborted &&
     summary?.success === true &&
     summary.counts.failed === 0 &&
     summary.counts.cancelled === 0;
+  const reported = summary?.failures ?? "";
+  const unprovenLines = unproven.map((file) => `${file}: no test passed\n`).join("");
   const failure = passed
     ? null
-    : `Shard ${shard} failed (${status})\n${summary?.failures ?? "Missing test summary"}\n`;
+    : `Shard ${shard} failed (${status})\n${unprovenLines}${reported === "" ? output.join("") : ""}${summary === undefined ? "Missing test summary" : reported}\n`;
   if (failure !== null && junitDir !== undefined) {
     await writeFile(join(junitDir, `shard-${String(index + 1)}.txt`), failure);
   }
-  process.stdout.write(`\nShard ${shard}\n${output.join("")}${failure ?? ""}`);
+  const line = summary ? countsLine(summary.counts, summary.duration_ms) : `no summary (${status})`;
+  process.stdout.write(`shard ${shard}: ${line}\n`);
   return { summary, failure };
 }
 
@@ -240,16 +255,13 @@ for (const { failure } of results) {
     process.exitCode = 1;
   }
 }
-for (const field of fields.options) {
+const totals = fields.options.map((field) => {
   const total = results.reduce((sum, { summary }) => sum + (summary?.counts[field] ?? 0), 0);
   const label = field === "passed" ? "pass" : field === "failed" ? "fail" : field;
-  process.stdout.write(`${label} ${String(total)}\n`);
-  if (field === "tests" && total === 0) {
-    process.stderr.write("No completed tests reported.\n");
-    process.exitCode = 1;
-  }
-}
-process.stdout.write(`wall ${((performance.now() - started) / 1000).toFixed(2)} s\n`);
+  return `${label} ${String(total)}`;
+});
+const wall = ((performance.now() - started) / 1000).toFixed(2);
+process.stdout.write(`total: ${totals.join(", ")}, wall ${wall} s\n`);
 if (process.env["THREADSIFT_WEIGH_TESTS"] !== undefined && process.exitCode === undefined) {
   const weights = results
     .flatMap(({ summary }) => Object.entries(summary?.seconds ?? {}))

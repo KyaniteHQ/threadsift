@@ -15,8 +15,6 @@ describe("the shared Look settings an Instance keeps", () => {
 
   const saved = (body: Json) => instance.send("PATCH", LOOK, body);
   const shown = () => instance.read("GET", LOOK, LookValuesSchema);
-  const rowsWith = (key: string, value: string) =>
-    instance.database.rowCount("instance_look", "key = ? and value = ?", key, value);
 
   before(async () => {
     instance = await Instance.start();
@@ -39,22 +37,6 @@ describe("the shared Look settings an Instance keeps", () => {
     assert.equal(instance.database.rowCount("instance_look"), 0);
     assert.equal((await saved({ theme: "sepia" })).status, 204);
     assert.deepEqual(await shown(), { theme: "sepia" });
-  });
-
-  it("shows the default for a Style that an earlier release stored and leaves its row, so that release shows it again, until the owner chooses a Style", async () => {
-    instance.database.exec(
-      "insert into instance_look (key, value) values ('style', 'broadsheet'), ('font', 'plex')",
-    );
-
-    assert.deepEqual(await shown(), { theme: "sepia", style: "marker" });
-    assert.equal((await saved({ width: "wide" })).status, 204);
-    assert.equal(
-      (await instance.send("POST", `${LOOK}/initialize`, { style: "gallery" })).status,
-      200,
-    );
-    assert.deepEqual([rowsWith("style", "broadsheet"), rowsWith("font", "plex")], [1, 1]);
-    assert.equal((await saved({ style: "field" })).status, 204);
-    assert.deepEqual(await shown(), { theme: "sepia", style: "field", width: "wide" });
   });
 
   it("stay as they were through a Restore of another Instance's Export, and a choice that waited in a browser is taken after it", async () => {

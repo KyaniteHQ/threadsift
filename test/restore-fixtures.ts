@@ -1,70 +1,26 @@
 import assert from "node:assert/strict";
-import type { TestContext } from "node:test";
 
 import { z } from "zod";
 
 import {
   RestoreStatusSchema,
   StartedRestoreSchema,
-  entering,
   partsOf,
   restoreDirectoryLimits,
 } from "../src/core/contract/restore-contract.ts";
 import type { RestoreStatus } from "../src/core/contract/restore-contract.ts";
 import { startRestore } from "../src/features/restore/core/restore-start.ts";
-import { exportedZip } from "./export-restore-fixtures.ts";
 import type { Answer, Instance } from "./instance.ts";
-import { loggedAttempts, untilRetried } from "./job-fixtures.ts";
+import { untilRetried } from "./job-fixtures.ts";
 import { until } from "./library-fixtures.ts";
-import { blockItemFiles, runningLegacyRestore } from "./restore-legacy.ts";
 import { zipOfFiles } from "./zip-fixtures.ts";
 
-export { folderMirror } from "./library-fixtures.ts";
-
-export const RESTORE_DEADLINE_MS = 600_000;
-
-const ProgressSchema = z.object({
-  state: z.string(),
-  phase: z.string(),
-  cursor: z.string(),
-  restored: z.string(),
-  dropped: z.string(),
-  finished_at: z.number().nullable(),
-});
-
-export function restoreProgress(instance: Instance, id: number) {
-  const [row] = instance.database.rows(
-    ProgressSchema,
-    "select state, phase, cursor, restored, dropped, finished_at from restores where id = ?",
-    id,
-  );
-
-  assert.ok(row !== undefined, "the Restore row exists");
-
-  return row;
-}
-
-const ArchiveSettingSchema = z.object({ archiveFill: z.boolean() });
-
-export function archiveSetting(instance: Instance) {
-  return instance.read("GET", "/api/settings/reddit", ArchiveSettingSchema);
-}
+const RESTORE_DEADLINE_MS = 600_000;
 
 export async function archiveOff(instance: Instance): Promise<void> {
   const saved = await instance.send("PUT", "/api/settings/reddit", { archiveFill: false });
 
   assert.equal(saved.status, 200);
-}
-
-export type MovedPhase = "tables" | "search" | "highlights" | "finish";
-
-export function movedToPhase(instance: Instance, id: number, phase: MovedPhase): void {
-  instance.database.exec(
-    "update restores set phase = ?, cursor = ? where id = ?",
-    phase,
-    entering(phase).cursor,
-    id,
-  );
 }
 
 export function putPart(
@@ -169,33 +125,6 @@ export async function restoredDone(instance: Instance) {
   return status;
 }
 
-export { runningLegacyRestore, unblockItemFiles } from "./restore-legacy.ts";
-
-export async function restoredLegacy(instance: Instance, zip: Uint8Array) {
-  await runningLegacyRestore(instance, zip);
-  return restoredDone(instance);
-}
-
-export function talliedByEarlierTables(instance: Instance, id: number): void {
-  instance.database.exec(
-    "update restores set restored = json_set(restored, '$.reddit_settings', 1) where id = ?",
-    id,
-  );
-}
-
-export async function gaveUpInFiles(t: TestContext, instance: Instance, bytes: Uint8Array) {
-  const attempts = loggedAttempts(t, "restore");
-  blockItemFiles(instance);
-  const id = await runningLegacyRestore(instance, bytes);
-
-  const paused = await settledAfterRetries(instance, "paused");
-
-  assert.equal(paused.resumable, true, JSON.stringify(paused));
-  assert.deepEqual(attempts(), [1, 2, 3]);
-
-  return id;
-}
-
 export function holdLibrary(
   instance: Instance,
   state: "running" | "paused" | "failed",
@@ -212,7 +141,7 @@ export function holdLibrary(
   );
 }
 
-export function releaseLibrary(instance: Instance): void {
+function releaseLibrary(instance: Instance): void {
   instance.database.exec("delete from restores where id = 1");
 }
 
@@ -239,12 +168,4 @@ const RefusalBodySchema = z.object({ error: z.string(), code: z.string() });
 
 export function refusal(answer: Answer) {
   return { status: answer.status, body: RefusalBodySchema.parse(JSON.parse(answer.body)) };
-}
-
-export async function restoreLibrary({
-  from,
-  into,
-}: Readonly<{ from: Instance; into: Instance }>): Promise<void> {
-  await startedRestore(into, await exportedZip(from));
-  await restoredDone(into);
 }

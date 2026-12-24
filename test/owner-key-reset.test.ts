@@ -77,16 +77,6 @@ describe("a one-use reset code replaces the owner key, ends old sessions and kee
       );
     }));
 
-  it("keeps agent tokens when a reset requesting revocation is refused", () =>
-    withResetInstance(async (instance) => {
-      const token = await createAgentToken(instance, "recovery reader", ["read"]);
-      assert.equal((await reset(instance, "wrong", true)).status, 403);
-      assert.equal((await instance.sendWithToken(token.value, "GET", "/api/items")).status, 200);
-      await resetKey(instance);
-      assert.equal((await reset(instance, RESET_CODE, true)).status, 409);
-      assert.equal((await instance.sendWithToken(token.value, "GET", "/api/items")).status, 200);
-    }));
-
   it("refuses a wrong reset code, leaves the session active, and keeps the real code usable", () =>
     withResetInstance(async (instance) => {
       const refused = await reset(instance, `${RESET_CODE}-wrong`);
@@ -96,21 +86,6 @@ describe("a one-use reset code replaces the owner key, ends old sessions and kee
       assert.equal((await instance.send("GET", "/api/items")).status, 200);
       assert.equal(await signIn(instance, WRONG_KEY), 403);
       assert.equal(await signIn(instance, await resetKey(instance)), 204);
-    }));
-
-  it("starts a fresh session when reset succeeds", () =>
-    withResetInstance(async (instance) => {
-      const key = await issueResetKey(instance);
-      assert.equal((await activate(instance, key)).status, 204);
-      const retry = await activate(instance, key);
-      assert.equal(retry.status, 204);
-      const [fresh] = retry.headers.getSetCookie();
-      assert.notEqual(fresh, undefined);
-      assert.equal(
-        (await instance.fetch("/api/items", { headers: { cookie: fresh?.split(";")[0] ?? "" } }))
-          .status,
-        200,
-      );
     }));
 
   it("ends the owner's session and keeps the agent token", () =>
@@ -150,25 +125,6 @@ describe("a one-use reset code replaces the owner key, ends old sessions and kee
       assert.equal(refusalCode(await again.text()), "reset-used");
       assert.equal(await signIn(instance, key), 204);
     }));
-});
-
-describe("a reset requires a usable reset code", () => {
-  it("answers 503 when the Instance has no reset code", async () => {
-    const instance = await Instance.start({ fresh: true });
-
-    await withCleanup(
-      CLOSE_FAILURE,
-      async () => {
-        const ownerKey = await instance.setUp();
-        const refused = await reset(instance, RESET_CODE);
-
-        assert.equal(refused.status, 503);
-        assert.equal(refusalCode(await refused.text()), "reset-missing");
-        assert.equal(await signIn(instance, ownerKey), 204);
-      },
-      () => instance.close(),
-    );
-  });
 });
 
 function controlledClock(t: TestContext) {

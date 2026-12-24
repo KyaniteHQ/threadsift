@@ -16,13 +16,11 @@ import { jobRow, taskRow, taskRows } from "./bot-task-rows.ts";
 import type { Instance, Json } from "./instance.ts";
 import { requeued } from "./job-fixtures.ts";
 
-export { sentInputOf } from "./bot-sent-texts.ts";
-
 export { botInstance, selectGrokBot } from "./bot-task-fixtures.ts";
 
 export { jobRow, taskRow };
 
-export interface Sent {
+interface Sent {
   readonly id: number;
   readonly token: string;
   readonly context: string;
@@ -86,13 +84,11 @@ export async function answeredAs(
     kindCase,
     job,
     counters,
-    empty = false,
     between,
   }: Readonly<{
     kindCase: KindCase;
     job: Readonly<ClaimedRow>;
     counters?: Readonly<Partial<Counters>>;
-    empty?: boolean;
     between?: (context: string) => void;
   }>,
 ): Promise<Sent> {
@@ -100,9 +96,9 @@ export async function answeredAs(
 
   between?.(sent.context);
 
-  const result = empty ? kindCase.empty?.(sent.context) : kindCase.fits(sent.context);
+  const result = kindCase.fits(sent.context);
 
-  await postResult(instance, sent, result ?? null);
+  await postResult(instance, sent, result);
   return sent;
 }
 

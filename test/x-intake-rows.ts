@@ -1,8 +1,3 @@
-import { AsyncLocalStorage } from "node:async_hooks";
-import { DatabaseSync } from "node:sqlite";
-import type { TestContext } from "node:test";
-
-import { sql } from "drizzle-orm";
 import { z } from "zod";
 
 import type { Instance } from "./instance.ts";
@@ -95,66 +90,4 @@ export function refusalsIn(lines: ReadonlyArray<string>) {
   return lines.flatMap((line) =>
     line.includes("grok-bot-answer-refused") ? [LoggedSchema.parse(JSON.parse(line))] : [],
   );
-}
-
-const CONNECTIONS = new WeakMap<Instance, DatabaseSync>();
-
-export async function instanceConnection(
-  t: TestContext,
-  instance: Instance,
-): Promise<DatabaseSync> {
-  const known = CONNECTIONS.get(instance);
-
-  if (known !== undefined) return known;
-
-  const opened = t.mock.method(DatabaseSync.prototype, "prepare");
-  await instance.core.db.run(sql`select 1`);
-  const connection = opened.mock.calls.at(-1)?.this;
-  opened.mock.restore();
-
-  if (!(connection instanceof DatabaseSync)) {
-    throw new TypeError("The Instance's database was not reached");
-  }
-
-  CONNECTIONS.set(instance, connection);
-
-  return connection;
-}
-
-export async function countedDatabaseCalls(t: TestContext, instance: Instance) {
-  const connection = await instanceConnection(t, instance);
-  const inside = new AsyncLocalStorage<true>();
-  const prepare = connection.prepare.bind(connection);
-  const exec = connection.exec.bind(connection);
-  const { jobs } = instance.core;
-  const enqueue = jobs.enqueue.bind(jobs);
-  const wake = jobs.wake.bind(jobs);
-  const counted = () => inside.getStore() === true;
-  let calls = 0;
-
-  t.mock.method(connection, "prepare", (...args: Parameters<typeof prepare>) => {
-    if (counted() && !connection.isTransaction) calls += 1;
-
-    return prepare(...args);
-  });
-  t.mock.method(connection, "exec", (...args: Parameters<typeof exec>) => {
-    if (counted() && args[0] === "BEGIN") calls += 1;
-
-    exec(...args);
-  });
-  t.mock.method(jobs, "enqueue", (...args: Parameters<typeof enqueue>) =>
-    inside.exit(() => enqueue(...args)),
-  );
-  t.mock.method(jobs, "wake", (...args: Parameters<typeof wake>) => {
-    inside.exit(() => {
-      wake(...args);
-    });
-  });
-
-  return async <Value>(work: () => Promise<Value>) => {
-    const before = calls;
-    const value = await inside.run(true, work);
-
-    return { value, calls: calls - before };
-  };
 }

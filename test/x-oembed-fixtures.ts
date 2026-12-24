@@ -14,7 +14,7 @@ export const CUT_BARE_ID = "3100000000000000011";
 export const recorded = (name: string) =>
   readFileSync(new URL(`x-oembed/${name}`, import.meta.url), "utf8");
 
-export const postOf = (name: string) => {
+const postOf = (name: string) => {
   const answer = oembedAnswerOf(200, recorded(name));
 
   assert.equal(answer.kind, "post", name);
@@ -24,7 +24,7 @@ export const postOf = (name: string) => {
   return answer.post;
 };
 
-export const answerJson = (name: string) => AnswerSchema.parse(JSON.parse(recorded(name)));
+const answerJson = (name: string) => AnswerSchema.parse(JSON.parse(recorded(name)));
 
 export const withParagraph = (name: string, html: string): string =>
   JSON.stringify({ ...answerJson(name), html: `<blockquote><p>${html}</p></blockquote>` });
@@ -90,7 +90,7 @@ export const TWO_LINKS_ID = "3100000000000000034";
 export const TWO_LINKS_HEAD =
   "Two reading lists for the winter:https://t.co/Tt1Ab6Cc4O and the follow-up with notes on every title:https://t.co/Tt2Ab6Cc4P\n\nThe short version: start with the first, keep the second beside it, and skip anything that needs a long setup before the third page. More below, with";
 
-export const BAND_LINK = "https://t.co/Bb1Ab6Cc4K";
+const BAND_LINK = "https://t.co/Bb1Ab6Cc4K";
 
 export const BAND_RESOLVED: Resolved = new Map([
   [BAND_LINK, "https://northpier.example/BlueAndLoud"],
@@ -102,18 +102,7 @@ export const BAND = (text: string, resolved = BAND_RESOLVED) =>
 export const SHORT = (text: string) =>
   verdict("reply-short.json", "3100000000000000016", "quiet_reader", text);
 
-export const typed = (text: string) =>
-  verdict("typed-ellipsis.json", "3100000000000000023", "CatboyDemo", text);
-
 const MEDIA_ID = "3100000000000000022";
-
-export const verdictOf = (body: string, id: string, author: string, text: string): Judgement => {
-  const answer = oembedAnswerOf(200, body);
-
-  if (answer.kind !== "post") throw new Error(answer.kind);
-
-  return checked(replyPost(id, author, text), answer.post, NOTHING_RESOLVED).judgement;
-};
 
 export const mediaOnly = (text: string) =>
   verdict("reply-media-only.json", MEDIA_ID, "mossy_reply", text);

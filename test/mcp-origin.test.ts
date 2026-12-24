@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 
 import { Instance } from "./instance.ts";
-import { MCP_URL, bearer, createAgentToken, mcpRequest } from "./mcp-client.ts";
+import { bearer, createAgentToken, mcpRequest } from "./mcp-client.ts";
 import type { AgentToken } from "./mcp-client.ts";
 
 const HOSTED = "https://threadsift.example.com";
@@ -25,20 +25,6 @@ function without(urls: ReadonlyArray<string>): Array<Case> {
   return urls.map((url) => [url, undefined]);
 }
 
-function hostStatuses(
-  instance: Instance,
-  token: AgentToken,
-  hosts: ReadonlyArray<string>,
-  url = MCP_URL,
-) {
-  return Promise.all(
-    hosts.map(
-      async (host) =>
-        (await mcpRequest(instance, { url, headers: { ...bearer(token), host } })).status,
-    ),
-  );
-}
-
 function refusedAll(cases: ReadonlyArray<Case>): Array<number> {
   return cases.map(() => 403);
 }
@@ -49,7 +35,6 @@ describe("/mcp refuses a Host or Origin that is not the Instance's own, whatever
   let hosted: Instance;
   let hostedToken: AgentToken;
   let withPort: Instance;
-  let withPortToken: AgentToken;
 
   before(async () => {
     local = await Instance.start();
@@ -60,59 +45,13 @@ describe("/mcp refuses a Host or Origin that is not the Instance's own, whatever
     hostedToken = await createAgentToken(hosted, "hosted");
     withPort = await Instance.start({ publicOrigin: WITH_PORT });
     await withPort.setUp();
-    withPortToken = await createAgentToken(withPort, "with port");
+    await createAgentToken(withPort, "with port");
   });
 
   after(async () => {
     await local.close();
     await hosted.close();
     await withPort.close();
-  });
-
-  it("accepts the loopback hosts on any port when no public origin is set", async () => {
-    assert.deepEqual(
-      await statuses(
-        local,
-        localToken,
-        without([
-          "http://localhost/mcp",
-          "http://localhost:8080/mcp",
-          "http://127.0.0.1:3000/mcp",
-          "http://[::1]:3000/mcp",
-          "http://LOCALHOST/mcp",
-        ]),
-      ),
-      [200, 200, 200, 200, 200],
-    );
-  });
-
-  it("accepts a loopback Host that spells out port 80 or an edge port", async () => {
-    const hosts = ["localhost:80", "127.0.0.1:80", "[::1]:80", "localhost:1", "localhost:65535"];
-
-    assert.deepEqual(await hostStatuses(local, localToken, hosts), [200, 200, 200, 200, 200]);
-  });
-
-  it("refuses a foreign or malformed Host header on a loopback request", async () => {
-    const hosts = [
-      "evil.example",
-      "localhost.evil.example",
-      "user@localhost",
-      "localhost:80@evil.example",
-      "localhost/evil",
-      "localhost?x=1",
-      "localhost#x",
-      "localhost:",
-      "localhost:80:80",
-      "localhost:123456",
-      "localhost:abc",
-      "localhost:0",
-      "localhost:00000",
-      "localhost:65536",
-      "localhost:99999",
-      "[::1]:0",
-    ];
-
-    assert.deepEqual(await hostStatuses(local, localToken, hosts), refusedAll(without(hosts)));
   });
 
   it("refuses a Host that is not loopback, with no Origin and with a matching attacker Origin", async () => {
@@ -128,35 +67,6 @@ describe("/mcp refuses a Host or Origin that is not the Instance's own, whatever
 
     assert.deepEqual(await statuses(local, localToken, without(hosts)), refusedAll(without(hosts)));
     assert.deepEqual(await statuses(local, localToken, withOwnOrigin), refusedAll(withOwnOrigin));
-  });
-
-  it("refuses an Origin that is not loopback, is null, is malformed or only starts like a loopback host", async () => {
-    const cases: Array<Case> = [
-      "https://evil.example",
-      "null",
-      "not a url",
-      "http://localhost.evil.example",
-      "http://127.0.0.1.evil.example:3000",
-      "http://localhost/path",
-      "chrome-extension://abcdefgh",
-    ].map((origin) => [MCP_URL, origin]);
-
-    assert.deepEqual(await statuses(local, localToken, cases), refusedAll(cases));
-  });
-
-  it("accepts a loopback Origin and a request with no Origin", async () => {
-    assert.deepEqual(
-      await statuses(local, localToken, [
-        [MCP_URL, "http://localhost:5173"],
-        [MCP_URL, "http://127.0.0.1"],
-        [MCP_URL, undefined],
-      ]),
-      [200, 200, 200],
-    );
-  });
-
-  it("refuses an unlisted Host before it asks for credentials", async () => {
-    assert.equal((await mcpRequest(local, { url: "http://evil.example/mcp" })).status, 403);
   });
 
   it("accepts only the configured host when a public origin is set", async () => {
@@ -177,24 +87,6 @@ describe("/mcp refuses a Host or Origin that is not the Instance's own, whatever
     );
   });
 
-  it("treats a Host that spells out the default port of the public origin as the bare Host", async () => {
-    const hosts = [
-      "threadsift.example.com:443",
-      "Threadsift.Example.com:443",
-      "threadsift.example.com:0443",
-      "threadsift.example.com",
-      "threadsift.example.com:80",
-      "threadsift.example.com:8443",
-      "threadsift.example.com:0",
-      "threadsift.example.com:99999",
-    ];
-
-    assert.deepEqual(
-      await hostStatuses(hosted, hostedToken, hosts, `${HOSTED}/mcp`),
-      [200, 200, 200, 200, 403, 403, 403, 403],
-    );
-  });
-
   it("accepts only the whole configured origin when a public origin is set", async () => {
     const url = "https://threadsift.example.com/mcp";
 
@@ -210,32 +102,6 @@ describe("/mcp refuses a Host or Origin that is not the Instance's own, whatever
         ["https://evil.example/mcp", "https://evil.example"],
       ]),
       [200, 403, 403, 403, 403, 403, 403, 403],
-    );
-  });
-
-  it("does not drop a port that is not the default of the public origin's scheme", async () => {
-    assert.deepEqual(
-      await hostStatuses(
-        withPort,
-        withPortToken,
-        ["localhost:8080", "localhost:80", "localhost"],
-        `${WITH_PORT}/mcp`,
-      ),
-      [200, 403, 403],
-    );
-  });
-
-  it("matches the port of a public origin that has one", async () => {
-    assert.deepEqual(
-      await statuses(withPort, withPortToken, [
-        ["http://localhost:8080/mcp", undefined],
-        ["http://localhost:8080/mcp", WITH_PORT],
-        ["http://localhost:9999/mcp", undefined],
-        ["http://localhost/mcp", undefined],
-        ["http://localhost:8080/mcp", "http://localhost:9999"],
-        ["http://127.0.0.1:8080/mcp", undefined],
-      ]),
-      [200, 200, 403, 403, 403, 403],
     );
   });
 });

@@ -1,4 +1,3 @@
-import assert from "node:assert/strict";
 import type { TestContext } from "node:test";
 
 import { Instance } from "./instance.ts";
@@ -34,16 +33,6 @@ export async function drawnHook<Form>(
   };
 }
 
-export function pressed(
-  buttons: ReadonlyArray<Readonly<{ action: string; onClick?: (() => void) | undefined }>>,
-  action: string,
-): void {
-  const button = buttons.find((each) => each.action === action);
-
-  assert.ok(button?.onClick, `no ${action} button`);
-  button.onClick();
-}
-
 type Answer = (path: string, init: RequestInit) => Promise<Response>;
 
 let installed = false;
@@ -75,7 +64,7 @@ export function answering(t: TestContext, answer: Plain) {
   };
 }
 
-export async function behind(t: TestContext) {
+async function behind(t: TestContext) {
   const instance = await Instance.start();
 
   t.after(() => instance.close());
@@ -101,8 +90,4 @@ export async function losingAnswersOf(t: TestContext, posts: ReadonlyArray<strin
       swap((path, init) => instance.request(path, init));
     },
   };
-}
-
-export async function instanceBehind(t: TestContext) {
-  return (await behind(t)).instance;
 }

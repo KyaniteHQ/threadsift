@@ -10,14 +10,7 @@ import {
 } from "../src/core/contract/restore-contract.ts";
 import { postTextKey } from "./file-store-fixtures.ts";
 import type { Instance } from "./instance.ts";
-import {
-  entryOf,
-  recordLines,
-  rootOf,
-  withEntry,
-  withRecordLines,
-  withoutEntry,
-} from "./zip-fixtures.ts";
+import { recordLines, rootOf, withRecordLines, withoutEntry } from "./zip-fixtures.ts";
 import type { Entries } from "./zip-fixtures.ts";
 
 const RowSchema = z.looseObject({});
@@ -25,8 +18,6 @@ const RowSchema = z.looseObject({});
 const LONG_KEY_IDS = Array.from({ length: RESTORE_FILE_ENTRIES }, (_, at) => 9000 + at);
 
 const longKey = (id: number) => `items/${String(id)}/post-1-${"7".repeat(2100)}.md`;
-
-const unstorableKey = (id: number) => `items/${String(id)}/post-1-${"7".repeat(300)}.md`;
 
 const PAIR_BYTES = utf8Length(JSON.stringify([9999, longKey(9999)])) + 1;
 
@@ -124,34 +115,4 @@ export async function missingTextRestored(
   const second = await restoredInto(withLongKeyItems(entries));
 
   repairedInBoundUnits(second.into, second.done.missingFiles);
-}
-
-export async function unstorableTextRestored(
-  entries: Entries,
-  id: number,
-  restore: Restore,
-): Promise<void> {
-  const root = rootOf(entries);
-  const key = postTextKey(id);
-  const moved = withEntry(
-    withoutEntry(entries, `${root}${key}`),
-    `${root}${unstorableKey(id)}`,
-    entryOf(entries, `${root}${key}`),
-  );
-  const held: Array<Instance> = [];
-  const done = await restore(
-    withRecordLines(moved, "items", (lines) =>
-      lines.map((line) => line.replace(key, unstorableKey(id))),
-    ),
-    (into) => {
-      held.push(into);
-
-      return Promise.resolve();
-    },
-  );
-  const [into] = held;
-
-  assert.ok(into !== undefined);
-  assert.deepEqual([done.missingFiles, done.files], [1, 0]);
-  await noTextStored(into, id);
 }

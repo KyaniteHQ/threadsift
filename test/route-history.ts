@@ -1,4 +1,3 @@
-import { addressIn } from "../web/src/address.ts";
 import { reduceRoute, startRoute } from "../web/src/route-state.ts";
 import type { Entry, RouteEvent, RouteState, RouteStep } from "../web/src/route-state.ts";
 
@@ -40,8 +39,7 @@ export const openTab = (address: string, back: string | null = null): Tab => {
   return written({ entries: [entry], at: 0 }, startRoute(entry));
 };
 
-export const send = (tab: Tab, event: RouteEvent): Tab =>
-  written(tab, reduceRoute(tab.state, event));
+const send = (tab: Tab, event: RouteEvent): Tab => written(tab, reduceRoute(tab.state, event));
 
 export const drawn = (tab: Tab): Tab => send(tab, { kind: "drawn", drawn: tab.state });
 
@@ -51,20 +49,6 @@ export const travel = (tab: Tab, by: number): Tab => {
 
   return written({ entries: tab.entries, at }, reduceRoute(tab.state, { kind: "arrive", entry }));
 };
-
-export const followFragment = ({ entries, at, state }: Tab, fragment: "#" | "#part"): Tab => {
-  const followed = new URL(`${entryAt(entries, at).address}${fragment}`, "https://app.test");
-  const entry = { address: addressIn(followed), back: null, at: null };
-
-  return written(
-    { entries: [...entries.slice(0, at + 1), entry], at: at + 1 },
-    reduceRoute(state, { kind: "arrive", entry }),
-  );
-};
-
-export const refreshed = (tab: Tab): Tab => written(tab, startRoute(entryAt(tab.entries, tab.at)));
-
-export const canTravel = (tab: Tab, by: number): boolean => tab.entries[tab.at + by] !== undefined;
 
 export const open = (tab: Tab, to: string): Tab => drawn(send(tab, { kind: "open", to }));
 

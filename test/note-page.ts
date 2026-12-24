@@ -8,7 +8,7 @@ import { DATABASE, lastDrawn, openOn } from "./react-page.ts";
 
 const { createElement, useLayoutEffect, useRef } = await import("react");
 
-export const READ = { body: "A", revision: 1 } as const satisfies NoteView;
+const READ = { body: "A", revision: 1 } as const satisfies NoteView;
 
 const ignored = mock.fn();
 
@@ -50,11 +50,8 @@ const editorAt = ({ library, item, read }: Place, beforeEffects: Draw) =>
     createElement(Editor, { item, read, beforeEffects }),
   );
 
-export const openEditor = (
-  page: Readonly<Element>,
-  beforeEffects: Draw = ignored,
-  place: Place = PLACE,
-) => openOn(page, editorAt(place, beforeEffects));
+const openEditor = (page: Readonly<Element>, beforeEffects: Draw = ignored, place: Place = PLACE) =>
+  openOn(page, editorAt(place, beforeEffects));
 
 export async function openNote(page: Readonly<Element>, place: Place = PLACE) {
   const draws = mock.fn<Draw>();

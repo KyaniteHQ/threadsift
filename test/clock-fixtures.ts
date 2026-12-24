@@ -11,9 +11,3 @@ export async function atClock<Result>(
     Date.now = real;
   }
 }
-
-export function steppingClock(start: number): () => number {
-  let calls = 0;
-
-  return () => start + calls++;
-}

@@ -89,23 +89,6 @@ export const ready = (
   more: "idle",
 });
 
-export const NO_OPENING = { acted: () => {}, fitted: () => {} } as const;
-
-export function heldList(initial: ListState) {
-  let list = initial;
-
-  return {
-    latest: {
-      get current() {
-        return list;
-      },
-    },
-    setList: (change: (now: ListState) => ListState) => {
-      list = change(list);
-    },
-  };
-}
-
 export function readyOf(list: Readonly<ListState>): Readonly<Ready> {
   if (list.status !== "ready") assert.fail(`the list is ${list.status}`);
 

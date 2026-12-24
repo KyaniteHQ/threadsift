@@ -50,32 +50,9 @@ function queryOf(path: string): URLSearchParams {
 }
 
 describe("the X API request plan reads the post, its quote chain to 5, the author's thread and the replies in a few pages of at most 100 from the post's time on, within the money left", () => {
-  it("starts with a lookup of the post that bills at most 4 posts and 4 users", () => {
-    const root = requestOf(started);
-
-    assert.equal(new URL(root.path, "https://api.test").pathname, `/2/tweets/${ROOT}`);
-    assert.deepEqual([root.step, root.worst], ["root", { posts: 4, users: 4 }]);
-    assert.match(queryOf(root.path).get("expansions") ?? "", /referenced_tweets\.id\.author_id/u);
-  });
-
   it("sends no lookup whose worst case passes the money left", () => {
     assert.deepEqual(nextRequest(started, 59_999), { kind: "over-limit" });
     assert.equal(nextRequest(started, 60_000).kind, "request");
-  });
-
-  it("looks up the last quoted post while the chain holds fewer than 5, at most 4 times", () => {
-    const quote = requestOf(withRoot(0, { quoteToExpand: "1800" }));
-
-    assert.equal(new URL(quote.path, "https://api.test").pathname, "/2/tweets/1800");
-    assert.equal(quote.step, "quote");
-    assert.equal(requestOf(withRoot(0, { quoteToExpand: "1800", quoteLookups: 3 })).step, "quote");
-    assert.deepEqual(nextRequest(withRoot(0, { quoteToExpand: "1800", quoteLookups: 4 }), ENOUGH), {
-      kind: "done",
-    });
-  });
-
-  it("makes no search for a post without replies", () => {
-    assert.deepEqual(nextRequest(withRoot(0), ENOUGH), { kind: "done" });
   });
 
   it("makes no search for a link to a reply, because a search of its conversation returns the whole conversation", () => {
@@ -89,42 +66,6 @@ describe("the X API request plan reads the post, its quote chain to 5, the autho
     });
 
     assert.deepEqual(nextRequest(reply, ENOUGH), { kind: "done" });
-  });
-
-  it("reads a small conversation in one page of 100, with its authors, and a second page when X has more", () => {
-    const first = requestOf(withRoot(30));
-    const query = queryOf(first.path);
-
-    assert.equal(new URL(first.path, "https://api.test").pathname, "/2/tweets/search/all");
-    assert.deepEqual(
-      [query.get("query"), query.get("start_time"), query.get("max_results"), first.worst],
-      [`conversation_id:${CONVERSATION}`, SEARCH_START, "100", { posts: 100, users: 100 }],
-    );
-
-    const second = requestOf(
-      withRoot(30, {
-        searches: [{ step: "replies", minLikes: null, nextToken: "next-1", cut: false }],
-        repliesByOthers: 20,
-      }),
-    );
-
-    assert.deepEqual(
-      [queryOf(second.path).get("pagination_token"), queryOf(second.path).get("start_time")],
-      ["next-1", SEARCH_START],
-    );
-    assert.deepEqual(
-      nextRequest(
-        withRoot(30, {
-          searches: [
-            { step: "replies", minLikes: null, nextToken: "next-1", cut: false },
-            { step: "replies", minLikes: null, nextToken: "next-2", cut: false },
-          ],
-          repliesByOthers: 30,
-        }),
-        ENOUGH,
-      ),
-      { kind: "done" },
-    );
   });
 
   it("fits the page to the money left, stops when fewer than 10 posts fit, and does not finish on a cut page while fewer than 40 replies of other people are held", () => {

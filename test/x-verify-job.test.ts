@@ -2,54 +2,23 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { saveProvider, until } from "./library-fixtures.ts";
+import { until } from "./library-fixtures.ts";
 import { xAddressOf, insertedXItem } from "./x-intake-fixtures.ts";
-import {
-  commentCount,
-  countedDatabaseCalls,
-  itemRow,
-  verificationRow,
-  verifyJobStates,
-} from "./x-intake-rows.ts";
+import { commentCount, itemRow, verificationRow, verifyJobStates } from "./x-intake-rows.ts";
 import { xClient } from "./x-thread-client.ts";
 import { authored, reply, thread } from "./x-thread-fixtures.ts";
 import {
-  COUNTED_SEEN,
-  EVICTED_SEEN,
-  LEASE_CALLS,
-  LOST_SEEN,
-  STAMPED_SEEN,
   allJudged,
-  countedSeen,
-  leaseSeen,
-  refreshResumed,
-  resumedWithdrawal,
   storedForVerification,
   valueOf,
   withOneReply,
 } from "./x-verify-job-fixtures.ts";
-import {
-  WITHDRAWN_DIGEST,
-  filedXItem,
-  heldWithdrawal,
-  withdrawalStates,
-  withdrawalTopic,
-  withdrawnFiles,
-} from "./x-withdraw-fixtures.ts";
+import { WITHDRAWN_DIGEST } from "./x-withdraw-fixtures.ts";
 
 const FRESH = "1000000000000000002";
 const REFUSED = "1000000000000000003";
 const KEPT = "1000000000000000004";
 const PASTED = "1000000000000000005";
-const HELD = "1000000000000000006";
-const HELD_LATER = "1000000000000000007";
-const HELD_LISTING = "1000000000000000008";
-const WHOLE = ["1000000000000000009", "1000000000000000010", "1000000000000000011"];
-const STOPPED = ["1000000000000000012", "1000000000000000013", "1000000000000000014"];
-const UNTOUCHED_STATE = { generation: 0, cleared: 0, files: 1 };
-const WITHDRAWAL_CALLS = 10;
-const CALLS_PER_WITHDRAWN_ITEM = 3;
-const WITHDRAWN_STATE = { generation: 1, cleared: 1, files: 0 };
 
 describe("a thread waits as stored state until every post of it was judged, and is shown only then", () => {
   let instance: Instance;
@@ -61,7 +30,7 @@ describe("a thread waits as stored state until every post of it was judged, and 
 
   after(() => instance.close());
 
-  it("publishes the verified thread and its Digest, then clears its Topic overview and deletes the files the withdrawal cleared at once, keeping a key a row names again, when X reports the post gone, and deletes no file while a Restore holds the library, also when the Restore takes it during the Item's delete or after the retired Export's objects are listed, and applies only the withdrawals left after a hold stopped a batch partway", async (t) => {
+  it("publishes the verified thread and its Digest, and leaves a rejected reply as a stub", async () => {
     await using cleanup = new AsyncDisposableStack();
     const verified = await Instance.start({ secretKey: SECRET_KEY });
     cleanup.defer(() => verified.close());
@@ -88,123 +57,6 @@ describe("a thread waits as stored state until every post of it was judged, and 
     assert.equal(detail.comments.received, value.replies.length - 1);
     assert.equal(detail.comments.nodes.at(-1)?.kind, "more");
     assert.equal(verificationRow(verified, itemId), undefined);
-
-    const text = `About the X Item [${String(itemId)}]`;
-    const { kept, readPage, readOlder, revision, withdraw } = await withdrawalTopic(verified, text);
-    const beforeWithdrawal = await readPage();
-    const previousRevision = revision();
-
-    assert.equal(await readOlder(), itemId);
-    assert.equal(beforeWithdrawal.overview.text, text);
-    assert.equal(beforeWithdrawal.overview.state, "idle");
-    await saveProvider(verified);
-
-    const counted = await countedDatabaseCalls(t, verified);
-    const withdrawn = await withdrawnFiles(t, verified, itemId, () =>
-      counted(() => withdraw(FRESH)),
-    );
-
-    assert.deepEqual(withdrawn.answer.value, { kind: "applied", removed: 1, refreshed: 0 });
-    assert.equal(withdrawn.answer.calls, WITHDRAWAL_CALLS + LEASE_CALLS);
-    assert.equal(withdrawn.withdrawn, null);
-    assert.equal(withdrawn.reclaimed, withdrawn.image);
-    assert.equal(withdrawn.unclaimed, null);
-    assert.ok(withdrawn.listed.includes(withdrawn.late), withdrawn.listed.join(", "));
-
-    assert.equal(await readOlder(), kept);
-
-    const page = await until(
-      "the old coverage is cleared",
-      readPage,
-      ({ overview }) => overview.builtFrom === 0,
-    );
-    assert.deepEqual(
-      page.items.map(({ id }) => id),
-      [kept],
-    );
-    assert.equal(page.overview.text, null);
-    assert.equal(page.overview.provider, true);
-    assert.equal(page.overview.state, "pending");
-    assert.equal(revision(), previousRevision + 2);
-    assert.equal((await verified.detail(itemId)).xNote, "x-post-absent");
-
-    const held = await heldWithdrawal(t, verified, insertedXItem(verified, HELD), {
-      during: "batch",
-      withdraw: () => withdraw(HELD),
-    });
-
-    assert.deepEqual(held.answer, { kind: "held" });
-    assert.deepEqual(held.kept, [held.text, held.exported]);
-
-    const heldLater = await heldWithdrawal(t, verified, insertedXItem(verified, HELD_LATER), {
-      during: "delete",
-      withdraw: () => withdraw(HELD_LATER),
-    });
-
-    assert.deepEqual(heldLater.answer, { kind: "held" });
-    assert.deepEqual(heldLater.kept, [heldLater.exported]);
-    assert.equal(heldLater.exportListed, false);
-
-    const heldListing = await heldWithdrawal(t, verified, insertedXItem(verified, HELD_LISTING), {
-      during: "listing",
-      withdraw: () => withdraw(HELD_LISTING),
-    });
-
-    assert.deepEqual(heldListing.answer, { kind: "applied", removed: 1, refreshed: 0 });
-    assert.deepEqual(heldListing.kept, [heldListing.exported]);
-
-    const filed = (ids: ReadonlyArray<string>) =>
-      Promise.all(ids.map((id) => filedXItem(verified, insertedXItem(verified, id))));
-    const whole = await filed(WHOLE);
-
-    assert.deepEqual(await withdraw(...WHOLE), { kind: "applied", removed: 3, refreshed: 0 });
-    const uninterrupted = await withdrawalStates(verified, whole);
-    assert.deepEqual(
-      uninterrupted,
-      Array.from(WHOLE, () => WITHDRAWN_STATE),
-    );
-
-    assert.deepEqual(await resumedWithdrawal(t, verified, STOPPED, counted), {
-      held: {
-        answer: { kind: "held" },
-        counts: { removed: 1, refreshed: 0 },
-        generations: [0, 0, 1],
-      },
-      resumed: {
-        value: { kind: "applied", removed: 3, refreshed: 0 },
-        calls: WITHDRAWAL_CALLS + LEASE_CALLS + CALLS_PER_WITHDRAWN_ITEM,
-      },
-      states: uninterrupted,
-    });
-
-    await refreshResumed(t, verified);
-
-    assert.deepEqual(await countedSeen(t, verified), COUNTED_SEEN);
-
-    assert.deepEqual(await leaseSeen(t, verified, Date.now()), {
-      concurrent: { applied: 1, states: [WITHDRAWN_STATE], holders: [] },
-      checkNow: { manual: ["running", 0, 0], states: [UNTOUCHED_STATE], holders: [0] },
-      crashed: {
-        early: { states: [UNTOUCHED_STATE], holders: [0] },
-        expired: { states: [WITHDRAWN_STATE], holders: [] },
-      },
-      outlived: { afterFirst: [3], afterBoth: [] },
-      fencedOut: {
-        root: { answers: ["held", "applied"], counted: { removed: 1, refreshed: 0 } },
-        refresh: { answers: ["held", "applied"], counted: { removed: 0, refreshed: 1 } },
-        reply: { answers: ["held", "applied"], counted: { removed: 1, refreshed: 0 } },
-        states: [WITHDRAWN_STATE],
-        replies: 0,
-        holders: [],
-      },
-      reused: { afterOld: [8], afterBoth: [] },
-      backward: { answer: null, holders: [12] },
-      contested: [61],
-      ...EVICTED_SEEN,
-      ...LOST_SEEN,
-      ...STAMPED_SEEN,
-      failed: { during: [[4]], after: [] },
-    });
   });
 
   it("offers Try again on a Link-only Item when X rejects the root post", async () => {

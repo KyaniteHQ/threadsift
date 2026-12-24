@@ -11,23 +11,10 @@ export const ITEM = 7;
 export const enter = (database: string) =>
   enterDatabase({ database, startedAt: Date.now() + 1, arrivedAt: Date.now() }, () => true);
 
-export function noteLibraryAsAnotherTab(database: string | null): void {
-  localStorage.setItem("threadsift.database", JSON.stringify({ database, askedAt: Date.now() }));
-}
-
 const STORES = ["sessionStorage", "localStorage"] as const;
 
-export function refuseAll(name: (typeof STORES)[number]): () => void {
-  const allow = keptGlobals([name]);
-
-  Object.defineProperty(globalThis, name, {
-    configurable: true,
-    get: () => {
-      throw new Error("storage refuses");
-    },
-  });
-
-  return allow;
+export function noteLibraryAsAnotherTab(database: string | null): void {
+  localStorage.setItem("threadsift.database", JSON.stringify({ database, askedAt: Date.now() }));
 }
 
 export function withFreshStorage(): void {

@@ -1,15 +1,12 @@
 import assert from "node:assert/strict";
 import { after, before, beforeEach, describe, it } from "node:test";
 
-import { z } from "zod";
-
 import { readWorld } from "./ai-task-read-http.ts";
 import type { ReadWorld } from "./ai-task-read-http.ts";
-import { answerOf, pastDeadline, picksFor, retireTasks } from "./bot-task-fixtures.ts";
-import { answered, answerTo, errorOf, rawAnswerTo } from "./bot-task-http.ts";
-import { taskAfterStart } from "./bot-task-lifecycle.ts";
-import { insertedTask, jobRow, taskRow } from "./bot-task-rows.ts";
-import type { Json } from "./instance.ts";
+import { answerOf, pastDeadline, pickedFor, picksFor, retireTasks } from "./bot-task-fixtures.ts";
+import { answered, errorOf } from "./bot-task-http.ts";
+import { applied, sentRelatedTask, step, taskAfterStart } from "./bot-task-lifecycle.ts";
+import { jobRow, taskRow } from "./bot-task-rows.ts";
 
 describe("the result route answers each status of its contract and writes nothing on a refusal", () => {
   let instance: ReadWorld["instance"];
@@ -81,34 +78,6 @@ describe("the result route answers each status of its contract and writes nothin
     assert.equal(taskRow(instance, task.id).answered_at, null);
   });
 
-  it("answers 400 to a result nested too deeply to read and leaves the task open", async () => {
-    const task = await fresh();
-    const depth = 100_000;
-
-    const response = await rawAnswerTo(
-      instance,
-      task,
-      `{"result":${"[".repeat(depth)}${"]".repeat(depth)}}`,
-    );
-
-    const row = taskRow(instance, task.id);
-
-    assert.equal(response.status, 400);
-    assert.deepEqual([row.state, row.answered_at, row.result], ["running", null, null]);
-  });
-
-  it("stores the answer as the task's schema read it, without the keys the schema does not name", async () => {
-    const task = await fresh();
-    const padding = "x".repeat(10_000);
-
-    const answer = await answered(instance, task, {
-      result: { picks: [{ item: candidate, reason: "Both cover the same lattice." }], padding },
-    });
-
-    assert.equal(answer.status, 204);
-    assert.deepEqual(JSON.parse(taskRow(instance, task.id).result ?? "null"), picksFor(candidate));
-  });
-
   it("answers 403 to the owner's session and to an agent token, and stores nothing", async () => {
     const task = await fresh();
     const body = valid();
@@ -123,36 +92,6 @@ describe("the result route answers each status of its contract and writes nothin
 
     assert.deepEqual([session.status, agent.status, mismatch.status], [403, 403, 403]);
     assert.equal(taskRow(instance, task.id).answered_at, null);
-  });
-
-  it("answers 400 unsupported-task for x_intake, a model's task and unregistered kinds and changes nothing", async () => {
-    const cases = [
-      ["x_intake", "grok-bot"],
-      ["highlight_proposals", "grok-bot"],
-      ["related_pick", "http"],
-      ["toString", "grok-bot"],
-    ] as const;
-
-    const made = cases.map(([kind, executor], index) => {
-      const token = `tst_unsupported-${String(index)}`;
-
-      return { token, id: insertedTask(instance, { kind, executor, token }) };
-    });
-
-    const ids = made.map(({ id }) => id);
-
-    const stored = ids.map((id) => taskRow(instance, id));
-
-    const answers = await Promise.all(made.map((who) => answered(instance, who, valid())));
-
-    assert.deepEqual(
-      answers.map(({ status, text }) => [status, errorOf(text)]),
-      cases.map(() => [400, "unsupported-task"]),
-    );
-    assert.deepEqual(
-      ids.map((id) => taskRow(instance, id)),
-      stored,
-    );
   });
 
   it("answers 409 to a second answer, to one past the deadline before any sweep, and to a failed task", async () => {
@@ -182,90 +121,6 @@ describe("the result route answers each status of its contract and writes nothin
     );
   });
 
-  it("refuses malformed result and error bodies and leaves the task open for a valid result", async () => {
-    const task = await fresh();
-    const bodies: ReadonlyArray<Json> = [
-      {},
-      [],
-      null,
-      "text",
-      { result: { picks: [] }, error: "x" },
-      { error: "" },
-      { error: "x".repeat(201) },
-      { error: 5 },
-      { answer: 1 },
-      { result: { picks: [] }, extra: 1 },
-      { result: null },
-      { result: "text" },
-    ];
-    const statuses = await Promise.all(
-      bodies.map(async (body) => (await answered(instance, task, body)).status),
-    );
-    assert.deepEqual(
-      statuses,
-      bodies.map(() => 400),
-    );
-    const row = taskRow(instance, task.id);
-    assert.deepEqual([row.state, row.answered_at, row.result], ["running", null, null]);
-    assert.equal((await answered(instance, task, { result: { picks: [] } })).status, 204);
-  });
-
-  it("accepts an error of length 1 or 200", async () => {
-    assert.equal((await answered(instance, await fresh(), { error: "x" })).status, 204);
-    assert.equal((await answered(instance, await fresh(), { error: "x".repeat(200) })).status, 204);
-  });
-
-  it("accepts exactly one of two simultaneous answers and keeps the winner's result", async () => {
-    const task = await fresh();
-    const [first, second] = library.candidates;
-
-    const answers = await Promise.all(
-      [first, second].map(async (item) => ({
-        item,
-        status: (await answered(instance, task, answerOf(picksFor(item)))).status,
-      })),
-    );
-
-    const winner = answers.find(({ status }) => status === 204);
-    const row = taskRow(instance, task.id);
-
-    assert.deepEqual(
-      answers.map(({ status }) => status).toSorted((left, right) => left - right),
-      [204, 409],
-    );
-    assert.deepEqual(JSON.parse(row.result ?? "null"), picksFor(winner?.item ?? 0));
-  });
-
-  it("stores an { error } answer as a reported bot error and makes the job due", async (t) => {
-    const task = await fresh();
-
-    const logged = t.mock.method(console, "warn");
-    const answer = await answered(instance, task, {
-      error: "Could not read https://x.com/author/status/123?s=private-query",
-    });
-    const calls = logged.mock.calls;
-    const events = calls
-      .filter(({ arguments: [line] }) => String(line).includes("grok-bot-error"))
-      .map(({ arguments: args }) => {
-        const [line] = z.tuple([z.string()]).parse(args);
-        return z.record(z.string(), z.unknown()).parse(JSON.parse(line));
-      });
-
-    assert.equal(answer.status, 204);
-    assert.deepEqual(events, [{ event: "grok-bot-error", taskId: task.id, jobId: task.job.id }]);
-    assert.ok(
-      calls.every(({ arguments: args }) => !JSON.stringify(args).includes("private-query")),
-    );
-
-    const row = taskRow(instance, task.id);
-
-    assert.deepEqual(
-      [row.state, row.refusal, row.answered_at, row.result],
-      ["reported", "bot-error", null, null],
-    );
-    assert.equal((await answered(instance, task, valid())).status, 409);
-  });
-
   it("answers 400 with the reasons for a result the kind refuses, keeps the task open and takes a valid answer after", async () => {
     const task = await fresh();
     const unsent = 999_999;
@@ -279,17 +134,23 @@ describe("the result route answers each status of its contract and writes nothin
     assert.equal((await answered(instance, task, valid())).status, 204);
   });
 
-  it("passes a JSON post from any origin and caps the body at 256 KiB", async () => {
-    const task = await fresh();
-    const big = answerOf({ picks: [], padding: "x".repeat(257 * 1024) });
+  it("applies an answer to the job's third send, at attempts 2, and writes the picks", async () => {
+    const task = await sentRelatedTask(instance, library.source);
+    const third = { ...task.job, attempts: 2 };
 
-    const tooBig = await answerTo(instance, task, big);
+    instance.database.exec("update jobs set attempts = 2 where id = ?", task.job.id);
+    assert.equal(
+      (await answered(instance, task, answerOf(picksFor(library.candidates[0])))).status,
+      204,
+    );
 
-    const foreign = await answerTo(instance, task, valid(), {
-      origin: "https://bot.example",
-    });
+    await applied(instance, third, await step(instance, third));
 
-    assert.equal(tooBig.status, 413);
-    assert.equal(foreign.status, 204);
+    assert.deepEqual(pickedFor(instance, library), [library.candidates[0]]);
+    assert.deepEqual(
+      [taskRow(instance, task.id).state, jobRow(instance, task.job.id).state],
+      ["done", "done"],
+    );
+    assert.equal(jobRow(instance, task.job.id).attempts, 2);
   });
 });

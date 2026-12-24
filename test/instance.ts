@@ -182,10 +182,6 @@ export class Instance {
     return { head, get, bytes };
   }
 
-  get routes() {
-    return this.app.routes;
-  }
-
   get core(): Ports {
     return this.ports;
   }

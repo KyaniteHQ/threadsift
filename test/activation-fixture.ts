@@ -66,7 +66,7 @@ export async function owner(t: TestContext) {
   return { instance, current, fresh };
 }
 
-export interface Answers {
+interface Answers {
   lose: number;
   sent: number;
   gate: Promise<void>;

@@ -24,7 +24,7 @@ interface Seed {
 
 const MERGES: ReadonlySet<ProposalKind> = new Set(MERGE_KINDS);
 
-export function seedReason(kind: ProposalKind, state: SeedState = "open"): string | null {
+function seedReason(kind: ProposalKind, state: SeedState = "open"): string | null {
   return MERGES.has(kind) || (kind === "items-disagree" && state !== "accepted")
     ? "A reason."
     : null;
@@ -35,7 +35,7 @@ const DECLINED_TABLE = {
   "topic-merge": "declined_topic_pairs",
 } as const satisfies Readonly<Record<MergeKind, string>>;
 
-export function subjectTable(kind: ProposalKind): string {
+function subjectTable(kind: ProposalKind): string {
   return getTableName(SUBJECT_TABLE[kind]);
 }
 
@@ -99,18 +99,6 @@ export function seedDeclined(
     Math.min(first, second),
     Math.max(first, second),
   );
-}
-
-export function declinedPairs(
-  instance: Instance,
-  kind: MergeKind,
-): ReadonlyArray<readonly [number, number]> {
-  using database = new DatabaseSync(instance.databaseFile, { readOnly: true });
-
-  return database
-    .prepare(`select low_id, high_id from ${DECLINED_TABLE[kind]} order by low_id, high_id`)
-    .all()
-    .map((row) => [Number(row["low_id"]), Number(row["high_id"])] as const);
 }
 
 export function headsOf(instance: Instance): ReadonlyArray<readonly [number, string]> {

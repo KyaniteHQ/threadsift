@@ -32,10 +32,6 @@ export function jobRow(instance: Instance, id: number) {
   return row;
 }
 
-export function dueNow(instance: Instance, id: number): void {
-  instance.database.exec("update jobs set next_attempt_at = 0 where id = ?", id);
-}
-
 export function requeued(instance: Instance, id: number, attempts?: number): void {
   instance.database.exec(
     "update jobs set state = 'queued', attempts = coalesce(?, attempts), next_attempt_at = 0, claim_expires = null where id = ?",
@@ -43,13 +39,6 @@ export function requeued(instance: Instance, id: number, attempts?: number): voi
     id,
   );
 }
-
-export const jobAfterAttempts = (instance: Instance, id: number, attempts: number) =>
-  until(
-    `job ${String(id)} has spent ${String(attempts)} attempts`,
-    () => jobRow(instance, id),
-    (row) => row.attempts === attempts,
-  );
 
 function retryNow(instance: Instance, kind: RunJobKind): void {
   instance.database.exec(

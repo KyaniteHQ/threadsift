@@ -53,11 +53,6 @@
       "description": ".node-version names the Node that nixpkgs' nodejs_26 resolves to, so it moves by hand with the devenv.lock update",
       "matchManagers": ["nodenv"],
       "enabled": false
-    },
-    {
-      "description": "@tanstack/oracles declares the peer range fast-check ^4.0.0, so fast-check stays on 4.x until a release of oracles accepts 5",
-      "matchPackageNames": ["fast-check"],
-      "allowedVersions": "<5.0.0"
     }
   ]
 }

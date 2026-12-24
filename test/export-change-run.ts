@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { ExportStatusSchema, StartedExportSchema } from "../src/core/contract/export-contract.ts";
 import { exportFilesPrefix } from "../src/core/contract/file-keys.ts";
-import { downloadedZip, firstLongText, savedLibrary } from "./export-restore-fixtures.ts";
+import { downloadedZip } from "./export-restore-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { until } from "./library-fixtures.ts";
 import { settledRestore, startedRestore } from "./restore-fixtures.ts";
@@ -25,16 +25,6 @@ const Row = z.record(z.string(), z.unknown());
 type Moment = "first" | "tail" | "every";
 
 type Settled = Awaited<ReturnType<typeof settledRestore>>;
-
-export async function instanceWithLongText() {
-  const instance = await Instance.start();
-
-  await instance.setUp();
-
-  const library = await savedLibrary(instance, { inlineText: 1, fileText: 1 });
-
-  return { instance, itemId: firstLongText(library).id };
-}
 
 export async function exportChanging(
   t: TestContext,
@@ -84,7 +74,7 @@ export async function readyEntries(instance: Instance, { id, status }: Changed):
   return entriesOf(await downloadedZip(instance, id));
 }
 
-export async function restoredCopy(
+async function restoredCopy(
   entries: Entries,
   check: (into: Instance, status: Settled) => Promise<void> | void,
 ): Promise<void> {
@@ -99,7 +89,7 @@ export async function restoredCopy(
   }
 }
 
-export const rowsOf = (instance: Instance, queries: ReadonlyArray<string>) =>
+const rowsOf = (instance: Instance, queries: ReadonlyArray<string>) =>
   queries.map((query) => instance.database.rows(Row, query));
 
 export async function assertRestoredAlike(

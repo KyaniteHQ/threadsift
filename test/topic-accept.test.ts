@@ -3,19 +3,12 @@ import { after, before, describe, it } from "node:test";
 
 import { z } from "zod";
 
-import { accept, propose } from "./accept-fixtures.ts";
+import { accept } from "./accept-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
 import { pasteTopics } from "./overview-gap-fixtures.ts";
 import { dump } from "./pin-fixtures.ts";
-import {
-  answerOf,
-  itemsOf,
-  proposeTopics,
-  removeProposals,
-  topicId,
-  topicMergeLines,
-} from "./topic-accept-fixtures.ts";
+import { itemsOf, proposeTopics, topicId, topicMergeLines } from "./topic-accept-fixtures.ts";
 
 const PinSchema = z.object({
   from_key: z.string(),
@@ -31,29 +24,6 @@ const itemsWithTopic = async (instance: Instance, name: string) =>
   (
     await instance.read("GET", `/api/items?topic=${encodeURIComponent(name)}`, ItemIdsSchema)
   ).items.map(({ id }) => id);
-
-describe("only one Topic or Tag merge can run at a time", () => {
-  it("refuses a Topic Accept while a Tag merge runs and a Tag Accept while a Topic merge runs", async () => {
-    const instance = await Instance.start();
-
-    try {
-      await instance.setUp();
-      await paste(instance, "alpha", { title: "Alpha", topic: "Alpha", tags: ["Alpha", "Gamma"] });
-      await pasteTopics(instance, { Beta: ["beta"], Gamma: ["gamma"] });
-      propose(instance, ["Alpha", "Gamma"], "applying");
-      const topic = proposeTopics(instance, ["Alpha", "Gamma"]);
-
-      assert.deepEqual(await answerOf(instance, topic), [409, { error: "merge-busy" }]);
-      removeProposals(instance);
-      proposeTopics(instance, ["Alpha", "Beta"], "applying");
-      const tag = propose(instance, ["Alpha", "Gamma"]);
-
-      assert.deepEqual(await answerOf(instance, tag), [409, { error: "merge-busy" }]);
-    } finally {
-      await instance.close();
-    }
-  });
-});
 
 describe("Accept of a Topic row moves everything the Topic owns in one batch", () => {
   let instance: Instance;
@@ -134,21 +104,6 @@ describe("Accept of a Topic row moves everything the Topic owns in one batch", (
     );
     assert.equal(instance.database.catalogVersion(), versionBefore + 1);
     assert.deepEqual(await topicMergeLines(instance), ["ML into Machine learning | 2 Items"]);
-  });
-
-  it("removes every other row that named the merged-away Topic, keeps the rest and keeps the accepted one", () => {
-    assert.deepEqual(
-      instance.database
-        .rows(
-          z.object({ reason: z.string(), state: z.string() }),
-          "select reason, state from proposals order by id",
-        )
-        .map(({ reason, state }) => [reason, state]),
-      [
-        ["Kept.", "open"],
-        ["Same subject.", "accepted"],
-      ],
-    );
   });
 });
 

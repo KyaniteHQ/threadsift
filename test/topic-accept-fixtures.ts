@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 import { LogPageSchema } from "../src/core/contract/log-contract.ts";
-import { continueMerges } from "../src/features/wiki/core/merge-accept.ts";
 import { accept } from "./accept-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { pasteTopics } from "./overview-gap-fixtures.ts";
@@ -9,7 +8,7 @@ import { seedTopicItems } from "./pin-fixtures.ts";
 import { seedProposal } from "./proposal-seed.ts";
 import type { SeedState } from "./proposal-seed.ts";
 
-export { headsOf, removeProposals } from "./proposal-seed.ts";
+export { headsOf } from "./proposal-seed.ts";
 
 const IdSchema = z.object({ id: z.number() });
 
@@ -45,9 +44,6 @@ export const topicMergeLines = async (instance: Instance): Promise<ReadonlyArray
 export const itemsOf = (instance: Instance, topic: number): number =>
   instance.database.count("select count(*) as n from items where topic_id = ?", topic);
 
-export const pinsFrom = (instance: Instance, key: string): number =>
-  instance.database.count("select count(*) as n from pins where from_key = ?", key);
-
 export const answerOf = async (
   instance: Instance,
   id: number,
@@ -57,29 +53,6 @@ export const answerOf = async (
   return [status, JSON.parse(body)];
 };
 
-export const runMergesStage = (instance: Instance): Promise<void> => continueMerges(instance.core);
-
-export function beforeFirstBatch(instance: Instance, staged: () => Promise<void>): () => boolean {
-  const { db } = instance.core;
-  const real = db.batch.bind(db);
-  let ran = false;
-
-  Object.defineProperty(db, "batch", {
-    configurable: true,
-    value: async (queries: Parameters<typeof real>[0]) => {
-      if (!ran) {
-        ran = true;
-        Reflect.deleteProperty(db, "batch");
-        await staged();
-      }
-
-      return real(queries);
-    },
-  });
-
-  return () => ran;
-}
-
 export interface Library {
   readonly instance: Instance;
   readonly loser: number;
@@ -87,7 +60,7 @@ export interface Library {
   readonly proposal: number;
 }
 
-export const withInstance = async (run: (instance: Instance) => Promise<void>): Promise<void> => {
+const withInstance = async (run: (instance: Instance) => Promise<void>): Promise<void> => {
   const instance = await Instance.start();
 
   try {

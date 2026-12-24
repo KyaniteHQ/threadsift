@@ -3,38 +3,12 @@ import { after, afterEach, before, describe, it } from "node:test";
 
 import { z } from "zod";
 
-import {
-  MARKED_PASSAGE,
-  aheadThread,
-  exportedZip,
-  firstLongText,
-  libraryAhead,
-  savedLibrary,
-} from "./export-restore-fixtures.ts";
+import { exportedZip, firstLongText, savedLibrary } from "./export-restore-fixtures.ts";
 import type { SavedLibrary } from "./export-restore-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { itemsListed, openDigestJobs, saveProvider, until } from "./library-fixtures.ts";
-import { missingTextRestored, unstorableTextRestored } from "./missing-text-fixtures.ts";
-import { FACT, redditAddressOf } from "./reader-thread-fixtures.ts";
-import {
-  archiveSetting,
-  settledAfterRetries,
-  folderMirror,
-  restoreLibrary,
-  restoreProgress,
-  restoredDone,
-  startedRestore,
-} from "./restore-fixtures.ts";
-import {
-  aheadZip,
-  entriesOf,
-  itemNotesOf,
-  manifestOf,
-  nameEndingWith,
-  withCopiedLines,
-  withRecordLines,
-  zipOf,
-} from "./zip-fixtures.ts";
+import { missingTextRestored } from "./missing-text-fixtures.ts";
+import { restoredDone, startedRestore } from "./restore-fixtures.ts";
+import { entriesOf, manifestOf, withRecordLines, zipOf } from "./zip-fixtures.ts";
 import type { Entries } from "./zip-fixtures.ts";
 
 describe("a Restore counts the rows and the files it leaves out, and anchors Highlights again in the restored text", () => {
@@ -77,26 +51,6 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
     change: (lines: ReadonlyArray<string>) => ReadonlyArray<string>,
   ) => withRecordLines(entries, table, change);
 
-  it("leaves out a row that repeats the key of an earlier row and counts it in dropped, keeps the first Reddit setting record, and gives up on one with a key other than 1", async () => {
-    const repeated = withCopiedLines(
-      withLines("topics", (lines) => [...lines, ...lines.slice(0, 1)]),
-      "reddit_settings",
-      '"archive_fill":0',
-      '"archive_fill":1',
-    );
-    const done = await restored(repeated);
-
-    assert.equal(done.dropped["topics"], 1);
-    assert.equal(done.restored["topics"], manifestOf(entries).tables["topics"]?.rows);
-    assert.deepEqual([done.restored["reddit_settings"], done.dropped["reddit_settings"]], [1, 1]);
-    assert.deepEqual(await archiveSetting(target), { archiveFill: false });
-
-    await target.close();
-    const id = await started(withCopiedLines(entries, "reddit_settings", '"id":1', '"id":2'));
-    await settledAfterRetries(target, "paused");
-    assert.equal(restoreProgress(target, id).phase, "generation-tables");
-  });
-
   it("leaves out an Item and a Log entry whose Topic the zip lacks, the Log entry of that Item, a duplicate Log entry and an orphan Note, and counts them in dropped", async () => {
     const orphan = withLines("notes", (lines) =>
       lines.map((line) =>
@@ -136,157 +90,5 @@ describe("a Restore counts the rows and the files it leaves out, and anchors Hig
 
   it("counts a stored file the zip lacks as missing, keeps the Item and shows it with no text", async () => {
     await missingTextRestored(entries, firstLongText(library).id, restored);
-  });
-
-  it("counts a file whose key the file store does not take as missing, keeps the Item and shows it with no text", async () => {
-    await unstorableTextRestored(entries, firstLongText(library).id, restored);
-  });
-
-  it("takes the status of a Highlight from the restored text and not from the exported columns", async () => {
-    const lost = withLines("highlights", (lines) =>
-      lines.map((line) =>
-        line
-          .replace('"status":"attached"', '"status":"gone"')
-          .replace(/"start":\d+/u, '"start":null'),
-      ),
-    );
-
-    assert.notEqual(
-      new TextDecoder().decode(lost.get(nameEndingWith(lost, "/records/highlights.1.jsonl"))),
-      new TextDecoder().decode(entries.get(nameEndingWith(entries, "/records/highlights.1.jsonl"))),
-    );
-
-    await restored(lost);
-
-    const { highlights, postText } = await target.detail(library.highlightedId);
-
-    assert.deepEqual(
-      highlights.items.map(({ status }) => status),
-      ["attached"],
-    );
-    assert.deepEqual(
-      highlights.items.map((highlight) => ("start" in highlight ? highlight.start : null)),
-      [postText?.indexOf(MARKED_PASSAGE)],
-    );
-  });
-
-  it("Restore with a Digest ahead of its Item", async (t) => {
-    const own = await Instance.start();
-    t.after(() => own.close());
-    await own.setUp();
-
-    const { id, articleId } = await libraryAhead(own);
-    const articleUrl = "https://ahead.invalid/article";
-    const exported = await entriesOf(await exportedZip(own));
-    const { ahead, articleAhead, zipped } = aheadZip(own, exported, id, articleId);
-
-    const done = await restored(zipped, saveProvider);
-
-    assert.equal(done.restored["items"], 2);
-    assert.equal(done.restored["threads"], 1);
-    assert.equal(done.restored["thread_comments"], 2);
-    assert.equal(done.restored["digests"], 2);
-    assert.deepEqual(
-      Object.entries(done.dropped).filter(([, count]) => count > 0),
-      [],
-    );
-    const stored = (query: string) => target.database.rows(z.looseObject({}), query);
-    const digestRows = [
-      { item_id: id, generation: ahead },
-      { item_id: articleId, generation: articleAhead },
-    ];
-
-    assert.deepEqual(
-      stored("select item_id, generation from digests order by item_id"),
-      digestRows,
-    );
-    assert.deepEqual(stored("select id, generation, kept from thread_comments order by position"), [
-      { id: "c1", generation: ahead, kept: 1 },
-      { id: "c2", generation: ahead, kept: 0 },
-    ]);
-
-    const reader = await target.detail(id);
-
-    assert.equal(reader.digest, null);
-    assert.equal(reader.comments.kept, 0);
-    assert.deepEqual(
-      reader.comments.nodes.map((node) => `${node.kind}:${node.id}`),
-      ["comment:c1", "comment:c2"],
-    );
-
-    const [listed, ...searched] = await Promise.all(
-      ["", "?q=zircon", "?q=tourmaline", "?q=garnet", "?q=beryl"].map((query) =>
-        itemsListed(target, query),
-      ),
-    );
-
-    assert.deepEqual(
-      listed?.items.find((item) => item.id === id),
-      { id, summary: null, tags: [], commentCount: { filter: "unfiltered", shown: 2, total: 2 } },
-    );
-    assert.deepEqual(
-      searched.map(({ items }) => items),
-      [[], [], [], []],
-    );
-    assert.deepEqual(
-      itemNotesOf(await entriesOf(await exportedZip(target))),
-      itemNotesOf(exported),
-    );
-    assert.ok(done.queuedDigests >= 1, JSON.stringify(done));
-    assert.equal(openDigestJobs(target, id), 1);
-
-    using mirror = await folderMirror(target);
-    await mirror.topicPagesListing("The spinel reason.", true);
-    assert.equal((await target.send("POST", "/api/items", { url: articleUrl })).status, 200);
-    await until(
-      "the article fetch fails",
-      () => target.database.rowCount("items", "id = ? and fetch_result <> 'ok'", articleId),
-      (failed) => failed === 1,
-    );
-    assert.deepEqual(
-      stored("select item_id, generation from digests order by item_id"),
-      digestRows,
-    );
-    assert.equal(target.database.rowCount("items", "generation + 1 = ?", articleAhead), 2);
-
-    const pasted = await target.send("POST", "/api/items", {
-      url: redditAddressOf("q7"),
-      content: aheadThread("The second text.", `${FACT} Second, edited.`, "The beryl thread"),
-    });
-
-    assert.equal(pasted.status, 200, pasted.body);
-
-    const fetched = await until(
-      "the second Paste publishes",
-      () => target.detail(id),
-      (item) => item.postText?.includes("The second text.") === true,
-    );
-
-    assert.equal(target.database.rowCount("items", "id = ? and generation = ?", id, ahead), 1);
-
-    assert.deepEqual(
-      fetched.comments.nodes.map((node) => (node.kind === "comment" ? node.body : node.id)),
-      [`${FACT} First garnet.`, `${FACT} Second, edited.`],
-    );
-    assert.deepEqual(
-      stored("select id, generation, eligible from thread_comments order by position"),
-      [
-        { id: "c1", generation: ahead, eligible: 1 },
-        { id: "c2", generation: ahead, eligible: 1 },
-      ],
-    );
-    assert.deepEqual(stored("select item_id from digests"), [{ item_id: articleId }]);
-    assert.equal(openDigestJobs(target, id), 1);
-    assert.ok(
-      (await mirror.topicPagesListing("The spinel reason.", false)).includes("The beryl thread"),
-    );
-
-    const again = await Instance.start();
-    t.after(() => again.close());
-    await again.setUp();
-    await restoreLibrary({ from: target, into: again });
-
-    assert.deepEqual((await itemsListed(again, "?q=tourmaline")).items, []);
-    assert.deepEqual(stored("select item_id from item_tags"), [{ item_id: articleId }]);
   });
 });

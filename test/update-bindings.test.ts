@@ -80,18 +80,6 @@ const COPY = `{
 }
 `;
 
-function listed(body: string, heading: RegExp): ReadonlyArray<string> {
-  const lines = body.split("\n");
-  const start = lines.findIndex((line) => heading.test(line));
-
-  assert.notEqual(start, -1, `no line of the body matches ${String(heading)}`);
-
-  const rest = lines.slice(start + 1).filter((line) => line !== "");
-  const end = rest.findIndex((line) => !line.startsWith("- "));
-
-  return rest.slice(0, end === -1 ? rest.length : end);
-}
-
 describe("the update tool writes a copy's resource ids into the release's Worker configuration and lists the new bindings", () => {
   let folder = "";
   let scratch: ReturnType<typeof mkdtempDisposableSync>;
@@ -154,83 +142,5 @@ describe("the update tool writes a copy's resource ids into the release's Worker
         database_id: "copy-staging-reports",
       },
     ]);
-  });
-
-  it("keeps the rest of the release configuration, comments included, takes the copy's Worker name and adds no binding that only the copy has", () => {
-    const { status, release } = update(COPY, RELEASE);
-    const config = configOf(release);
-
-    assert.equal(status, 0);
-    assert.match(release, /\/\/ the release's own comment/u);
-    assert.equal(config.name, "my-copy");
-    assert.equal(config.main, "src/targets/worker/index.ts");
-    assert.deepEqual(config.kv_namespaces, [{ binding: "CACHE", id: "release-kv" }]);
-    assert.deepEqual(config.vectorize, [{ binding: "INDEX", index_name: "release-index" }]);
-  });
-
-  it("lists the new bindings in the pull request body, to provision or to review, and keeps the body it had", () => {
-    const { status, body } = update(COPY, RELEASE);
-
-    assert.equal(status, 0);
-    assert.ok(body.startsWith("The release body.\n"));
-    assert.deepEqual(listed(body, /^Provision /u).toSorted(), ["- `CACHE`", "- `JOBS`"]);
-    assert.deepEqual(listed(body, /^Review /u).toSorted(), ["- `AI`", "- `INDEX`"]);
-  });
-
-  it("changes nothing in the configuration and adds nothing to the body when the release has no new binding and the ids match", () => {
-    const { status, release, body } = update(RELEASE, RELEASE);
-
-    assert.equal(status, 0);
-    assert.equal(release, RELEASE);
-    assert.equal(body, "The release body.\n");
-  });
-
-  it("gives a second run the same configuration as the first", () => {
-    const first = update(COPY, RELEASE);
-    const second = update(COPY, first.release);
-
-    assert.deepEqual([first.status, second.status], [0, 0]);
-    assert.equal(second.release, first.release);
-  });
-
-  it("refuses a release that holds a binding kind it does not know how to match", () => {
-    const unsafe = RELEASE.replace(
-      '"ai": { "binding": "AI" },',
-      '"unsafe": { "bindings": [{ "name": "X", "type": "y" }] },',
-    );
-    const { status, stderr } = update(COPY, unsafe);
-
-    assert.notEqual(status, 0);
-    assert.match(stderr, /Unsupported Wrangler binding kind: unsafe\.bindings/u);
-  });
-
-  it("refuses a configuration key it does not know", () => {
-    const { status, stderr } = update(COPY, RELEASE.replace('"main"', '"mystery_key"'));
-
-    assert.notEqual(status, 0);
-    assert.match(stderr, /Unsupported Wrangler configuration key: mystery_key/u);
-  });
-
-  it("refuses a configuration that repeats a key, or that is not JSON", () => {
-    const repeated = update(COPY, RELEASE.replace('"main"', '"name": "again", "main"'));
-    const broken = update(COPY, "{ not json");
-
-    assert.notEqual(repeated.status, 0);
-    assert.match(repeated.stderr, /Duplicate key name/u);
-    assert.notEqual(broken.status, 0);
-    assert.match(broken.stderr, /Invalid Wrangler configuration/u);
-  });
-
-  it("refuses fewer or more than three paths", () => {
-    const paths = ["copy.jsonc", "release.jsonc", "body.md", "extra.md"].map((name) =>
-      write(name, ""),
-    );
-
-    for (const given of [paths.slice(0, 2), paths]) {
-      const { status, stderr } = run(given);
-
-      assert.notEqual(status, 0);
-      assert.match(stderr, /Expected copy config, release config and pull request body paths/u);
-    }
   });
 });

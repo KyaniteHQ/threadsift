@@ -15,7 +15,6 @@ import {
   packFiles,
 } from "../src/features/export/core/zip.ts";
 import type { ZipFile } from "../src/features/export/core/zip.ts";
-import type { Instance } from "./instance.ts";
 
 export const TEXT = new TextEncoder();
 
@@ -34,7 +33,7 @@ type Manifest = z.infer<typeof ManifestSchema>;
 
 export type Entries = ReadonlyMap<string, Uint8Array>;
 
-export function sourceOf(bytes: Uint8Array): ZipSource {
+function sourceOf(bytes: Uint8Array): ZipSource {
   return {
     size: bytes.length,
     read: async function* read(offset, length) {
@@ -109,16 +108,6 @@ export function zipOfFiles(files: ReadonlyArray<ZipFile>): Uint8Array {
 
 export function zipOf(entries: Entries): Uint8Array {
   return zipOfFiles([...entries].map(([name, bytes]) => ({ name, bytes })));
-}
-
-export function itemNotesOf(entries: Entries): ReadonlyArray<readonly [string, string]> {
-  const root = rootOf(entries);
-
-  return [...entries].flatMap(([name, bytes]) =>
-    name.startsWith(`${root}items/`) && name.endsWith(".md")
-      ? [[name.slice(root.length), new TextDecoder().decode(bytes)] as const]
-      : [],
-  );
 }
 
 export function nameEndingWith(entries: Entries, ending: string): string {
@@ -201,74 +190,6 @@ export function withRecordLines(
       },
     },
   }));
-}
-
-export function withThreadLine(
-  entries: Entries,
-  change: Readonly<{ source: string; x_api_read?: number; linked_url?: string }>,
-): Entries {
-  return withRecordLines(entries, "threads", (lines) => [
-    ...lines,
-    JSON.stringify({
-      item_id: 1,
-      generation: 1,
-      reported: null,
-      archived_at: null,
-      linked_url: null,
-      post_link: null,
-      x_api_read: 0,
-      ...change,
-    }),
-  ]);
-}
-
-export function withMovedLine(entries: Entries, table: string, id: number): Entries {
-  const name = nameEndingWith(entries, `/records/${table}.1.jsonl`);
-  const lines = linesOf(entryOf(entries, name));
-  const moved = lines.filter((line) => z.looseObject({}).parse(JSON.parse(line))["id"] === id);
-  assert.equal(moved.length, 1, `the records of ${table} hold the line ${String(id)}`);
-
-  return new Map(
-    [...entries].flatMap(([held, bytes]) =>
-      held === name
-        ? [
-            [name, encoded(lines.filter((line) => !moved.includes(line)))] as const,
-            [`${name.slice(0, -"1.jsonl".length)}2.jsonl/`, encoded(moved)] as const,
-          ]
-        : [[held, bytes] as const],
-    ),
-  );
-}
-
-export function withCopiedLines(entries: Entries, table: string, from: string, to: string) {
-  return withRecordLines(entries, table, (lines) => [
-    ...lines,
-    ...lines.map((line) => {
-      assert.ok(line.includes(from), line);
-
-      return line.replace(from, to);
-    }),
-  ]);
-}
-
-export function aheadZip(own: Instance, exported: Entries, id: number, articleId: number) {
-  const aheadOf = (itemId: number) =>
-    own.database.count("select generation + 1 as n from items where id = ?", itemId);
-  const ahead = aheadOf(id);
-  const articleAhead = aheadOf(articleId);
-  const raised = (lines: ReadonlyArray<string>) =>
-    lines.map((line) => {
-      const row = z.looseObject({ item_id: z.number() }).parse(JSON.parse(line));
-      return [id, articleId].includes(row.item_id)
-        ? JSON.stringify({ ...row, generation: aheadOf(row.item_id) })
-        : line;
-    });
-  const zipped = ["threads", "thread_comments", "digests"].reduce<Entries>(
-    (changed, table) => withRecordLines(changed, table, raised),
-    exported,
-  );
-
-  return { ahead, articleAhead, zipped };
 }
 
 export function assertSameBytes(actual: Uint8Array, expected: Uint8Array, what: string): void {

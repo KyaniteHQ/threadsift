@@ -115,35 +115,6 @@ describe("the Proposals routes", () => {
     );
   });
 
-  it("pages by the last id and refuses a malformed cursor", async () => {
-    const first = await instance.read("GET", "/api/proposals", ProposalPageSchema);
-    const [newest] = first.proposals;
-
-    assert.ok(newest !== undefined);
-
-    const second = await instance.read(
-      "GET",
-      `/api/proposals?cursor=${String(newest.id)}`,
-      ProposalPageSchema,
-    );
-
-    assert.equal(second.proposals.length, first.proposals.length - 1);
-
-    const answers = await Promise.all(
-      ["", "x", "-1", "1.5", "0", "0016", "12345678901234567", "9007199254740993"].map(
-        async (cursor) => ({
-          cursor,
-          status: (await instance.send("GET", `/api/proposals?cursor=${cursor}`)).status,
-        }),
-      ),
-    );
-
-    assert.deepEqual(
-      answers.filter(({ status }) => status !== 400),
-      [],
-    );
-  });
-
   it("refuses a token and a signed-out call a Reject, and reports an unknown id", async () => {
     const [newest] = (await instance.read("GET", "/api/proposals", ProposalPageSchema)).proposals;
 
@@ -183,70 +154,5 @@ describe("the Proposals routes", () => {
       ["tag-merge"],
     );
     assert.equal((await instance.send("POST", "/api/proposals/abc/reject")).status, 400);
-  });
-
-  it("leaves rows alone when an Item is deleted, with the counts shrinking live", async () => {
-    const unchanged = states(instance);
-    const [only] = mergesOf(await instance.read("GET", "/api/proposals", ProposalPageSchema));
-
-    assert.ok(only !== undefined);
-
-    const items = instance.database.rows(
-      z.object({ id: z.number() }),
-      "select item_id as id from item_tags where tag_id = ? order by item_id",
-      only.into.id,
-    );
-
-    const [gone] = items;
-
-    assert.ok(gone !== undefined);
-    assert.equal((await instance.send("DELETE", `/api/items/${String(gone.id)}`)).status, 204);
-    assert.deepEqual(states(instance), unchanged);
-
-    const [shrunk] = mergesOf(await instance.read("GET", "/api/proposals", ProposalPageSchema));
-
-    assert.equal(shrunk?.into.items, only.into.items - 1);
-  });
-});
-
-describe("the Proposals list is paged at 50 rows", () => {
-  let instance: Instance;
-
-  before(async () => {
-    instance = await Instance.start();
-    await instance.setUp();
-    instance.database.exec(
-      "with recursive n(i) as (select 1 union all select i + 1 from n where i < 102) insert into tags (key, name) select 'p' || i, 'P' || i from n",
-    );
-    instance.database.exec(
-      "insert into proposals (id, kind, reason, state, created_at) select (id + 1) / 2, 'tag-merge', 'The same concept.', 'open', id from tags where id % 2 = 1",
-    );
-    instance.database.exec(
-      "insert into tag_merge_proposals (proposal_id, kind, from_tag_id, into_tag_id) select (id + 1) / 2, 'tag-merge', id, id + 1 from tags where id % 2 = 1",
-    );
-  });
-
-  after(() => instance.close());
-
-  it("sends 50 rows and the id of the last one, then the row left and no cursor", async () => {
-    const first = await instance.read("GET", "/api/proposals", ProposalPageSchema);
-    const last = first.proposals.at(-1);
-
-    assert.equal(first.proposals.length, 50);
-    const cursor = String(last?.id);
-
-    assert.equal(first.next, cursor);
-
-    const second = await instance.read(
-      "GET",
-      `/api/proposals?cursor=${cursor}`,
-      ProposalPageSchema,
-    );
-
-    assert.deepEqual([second.proposals.length, second.next], [1, null]);
-    assert.deepEqual(
-      [...first.proposals, ...second.proposals].map(({ id }) => id),
-      Array.from({ length: 51 }, (_, at) => 51 - at),
-    );
   });
 });

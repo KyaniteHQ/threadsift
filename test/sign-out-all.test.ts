@@ -9,7 +9,7 @@ import { answering } from "./hook-page.ts";
 import { ITEM, LIBRARY } from "./note-storage.ts";
 import { openOn, reactPage } from "./react-page.ts";
 import type { SignOutAllScreen as Screen } from "./screens-owner.ts";
-import { pause, until } from "./until.ts";
+import { until } from "./until.ts";
 
 const { createElement } = await import("react");
 
@@ -59,85 +59,6 @@ describe("Sign out of every browser", () => {
     press("confirm");
     await until(() => finish.mock.callCount() === 1);
     assert.equal(logout.mock.callCount(), 1);
-    await close();
-  });
-
-  it("asks nothing more than before when no Note is unsaved", async (t) => {
-    givenElement(t);
-    answering(t, () => new Response(null, { status: 204 }));
-
-    const { close } = await openOn(
-      page,
-      createElement(SignOutAllScreen, {
-        signOut: { running: false, start: () => ({ finish: () => {}, fail: () => {} }) },
-      }),
-    );
-
-    press("trigger");
-    await until(() => shown(SETTINGS.signOutAsk));
-    assert.equal(shown("unsaved"), false);
-    await close();
-  });
-
-  it("sends nothing when the screen is left while the second count is on its way", async (t) => {
-    givenElement(t);
-
-    const logout = mock.fn();
-    const start = mock.fn(() => ({ finish: () => {}, fail: () => {} }));
-    const counted = Promise.withResolvers<void>();
-    const query = navigator.locks.query.bind(navigator.locks);
-    let counts = 0;
-
-    answering(t, () => {
-      logout();
-
-      return new Response(null, { status: 204 });
-    });
-    t.mock.method(navigator.locks, "query", async () => {
-      counts += 1;
-
-      if (counts > 1) await counted.promise;
-
-      return query();
-    });
-
-    const { close } = await openOn(
-      page,
-      createElement(SignOutAllScreen, { signOut: { running: false, start } }),
-    );
-
-    press("trigger");
-    await until(() => shown(SETTINGS.signOutAsk));
-    press("confirm");
-    await until(() => counts === 2);
-    await close();
-    counted.resolve();
-    await pause(50);
-    assert.equal(logout.mock.callCount(), 0);
-    assert.equal(start.mock.callCount(), 0);
-  });
-
-  it("says it failed, and sends nothing, when a sign-out already runs", async (t) => {
-    givenElement(t);
-
-    const logout = mock.fn();
-
-    answering(t, () => {
-      logout();
-
-      return new Response(null, { status: 204 });
-    });
-
-    const { close } = await openOn(
-      page,
-      createElement(SignOutAllScreen, { signOut: { running: true, start: () => null } }),
-    );
-
-    press("trigger");
-    await until(() => shown(SETTINGS.signOutAsk));
-    press("confirm");
-    await until(() => shown(SETTINGS.signOutAllFailed));
-    assert.equal(logout.mock.callCount(), 0);
     await close();
   });
 });

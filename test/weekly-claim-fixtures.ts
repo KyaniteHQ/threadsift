@@ -1,8 +1,6 @@
 import { z } from "zod";
 
-import { WEEKLY_TASK } from "../src/core/contract/proposal-contract.ts";
 import { WEEK_MS } from "../src/core/contract/time-units.ts";
-import { weeklyStages } from "../src/features/wiki/core/proposal-kinds.ts";
 import { atClock } from "./clock-fixtures.ts";
 import type { Instance } from "./instance.ts";
 
@@ -29,13 +27,6 @@ export const nextSweepAt = (instance: Instance, now: number): Promise<void> =>
     () => nextSweep(instance),
   );
 
-export async function sweptWith(instance: Instance, write: (now: number) => void): Promise<void> {
-  const now = Date.now();
-
-  write(now);
-  await nextSweepAt(instance, now);
-}
-
 const RunSchema = z.object({ last_run_at: z.number() });
 
 export const claims = (instance: Instance, task: string) =>
@@ -55,26 +46,3 @@ export const jobsOf = (instance: Instance, kind: string) =>
     "select id, state from jobs where kind = ? order by id",
     kind,
   );
-
-export async function sweptWithClaim(
-  instance: Instance,
-  task: string,
-  claimOffsetMs: number,
-): Promise<number> {
-  await sweptWith(instance, (now) => {
-    holdClaim(instance, task, now + claimOffsetMs);
-  });
-
-  return jobsOf(instance, task).length;
-}
-
-export async function weeklyStageClaims(instance: Instance) {
-  const snapshot = () =>
-    Object.values(WEEKLY_TASK).map((task) => ({ task, rows: claims(instance, task) }));
-  const before = snapshot();
-  for (const [, run] of weeklyStages(instance.core, Date.now())) {
-    // oxlint-disable-next-line eslint/no-await-in-loop -- The sweep runs its stages in order.
-    await run();
-  }
-  return { before, after: snapshot() };
-}

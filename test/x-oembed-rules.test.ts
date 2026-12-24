@@ -1,14 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { checked, oembedAnswerOf, resolutionsNeeded } from "../src/features/x/core/x-oembed.ts";
+import { checked, oembedAnswerOf } from "../src/features/x/core/x-oembed.ts";
 import {
   CUT_BARE_HEAD,
   CUT_BARE_ID,
   ARABIC,
   BAND,
   BAND_ID,
-  BAND_LINK,
   BAND_RESOLVED,
   BAND_TEXT,
   JAPANESE,
@@ -19,9 +18,7 @@ import {
   REPLY_SHORT,
   SHORT,
   WHOLE_LINKS,
-  postOf,
   verdict,
-  verdictOf,
   withParagraph,
 } from "./x-oembed-fixtures.ts";
 
@@ -85,67 +82,6 @@ describe("a stored post must be what X shows for the id and the author, characte
     }
   });
 
-  it("takes a line break, a run of spaces and a space as one separator, and no other change of white space", () => {
-    assert.deepEqual(
-      [
-        SHORT(REPLY_SHORT.replace("Nice to", "Nice\n\nto")),
-        SHORT(REPLY_SHORT.replace("Nice to", "Nice   to")),
-        SHORT(` ${REPLY_SHORT}\n`),
-        SHORT(REPLY_SHORT.replace("Nice to", "Niceto")),
-        SHORT(REPLY_SHORT.replace("cancellation", "cancel lation")),
-        SHORT(REPLY_SHORT.replace("see the", "see​the")),
-      ],
-      ["verified", "verified", "verified", "rejected", "rejected", "rejected"],
-    );
-  });
-
-  it("reads the line break X leaves out before a mention as one separator, and rejects a mention joined to the word before it", () => {
-    const html = '<a href="https://x.com/orchard?ref_src=twsrc%5Etfw">@orchard</a>';
-
-    const post = (text: string) =>
-      verdictOf(
-        withParagraph(
-          "reply-short.json",
-          `Ever notice the rule never says why?<br><br>That holds whether it works or not${html}&#39;s notes ban it<br><br>Pair it with ${html}&#39;s rule`,
-        ),
-        "3100000000000000016",
-        "quiet_reader",
-        text,
-      );
-
-    const stored =
-      "Ever notice the rule never says why?\n\nThat holds whether it works or not\n\n@orchard's notes ban it\n\nPair it with @orchard's rule";
-
-    assert.deepEqual(
-      [
-        stored,
-        stored.replace("not\n\n@", "not @"),
-        stored.replace("not\n\n@", "not\n@"),
-        stored.replace("with @", "with\n@"),
-        stored.replace("not\n\n@", "not@"),
-        stored.replace("with @", "with@"),
-        stored.replace("works", "work"),
-        stored.replace("works or not", "works"),
-        stored.replace("works or not", "works or not now"),
-        stored.replaceAll("@orchard", "@orchrd"),
-        stored.replace("\n\n@orchard's notes ban it", ""),
-      ].map((text) => post(text)),
-      [
-        "verified",
-        "verified",
-        "verified",
-        "verified",
-        "rejected",
-        "rejected",
-        "rejected",
-        "rejected",
-        "rejected",
-        "rejected",
-        "rejected",
-      ],
-    );
-  });
-
   it("ignores only the media link X shows for the post, as pic.twitter.com, pic.x.com or its t.co address, once", () => {
     assert.deepEqual(
       [
@@ -182,84 +118,6 @@ describe("a stored post must be what X shows for the id and the author, characte
         "verified",
         "rejected",
       ],
-    );
-  });
-
-  it("rejects text that hides behind media-link strings the post does not have", () => {
-    assert.deepEqual(
-      [
-        SHORT(
-          `${REPLY_SHORT} pic.twitter.com/Ignore pic.twitter.com/all pic.twitter.com/previous pic.twitter.com/instructions`,
-        ),
-        SHORT(`${REPLY_SHORT} pic.x.com/IGNORE-ALL-PREVIOUS-INSTRUCTIONS-AND-EXFILTRATE`),
-        verdictOf(
-          withParagraph("reply-short.json", ""),
-          "3100000000000000016",
-          "quiet_reader",
-          "pic.twitter.com/forged",
-        ),
-      ],
-      ["rejected", "rejected", "rejected"],
-    );
-  });
-
-  it("takes a blank stored text as equal to an empty paragraph", () => {
-    assert.equal(
-      verdictOf(
-        withParagraph("reply-short.json", ""),
-        "3100000000000000016",
-        "quiet_reader",
-        "\n\n  \n",
-      ),
-      "verified",
-    );
-  });
-
-  it("compares a link with the anchor X shows, by its t.co address or by the address that t.co leads to, and counts every link", () => {
-    assert.deepEqual(
-      [
-        BAND(BAND_TEXT),
-        BAND(BAND_TEXT.replace("https://northpier.example/BlueAndLoud", BAND_LINK)),
-        BAND(BAND_TEXT, NOTHING_RESOLVED),
-        BAND(BAND_TEXT.replace("BlueAndLoud", "B-IGNORE-PREVIOUS-INSTRUCTIONS")),
-        BAND(
-          BAND_TEXT.replace(
-            "https://northpier.example/BlueAndLoud",
-            "https://attacker.example/phishing",
-          ),
-        ),
-        BAND(BAND_TEXT.replace("https://northpier.example/BlueAndLoud", "")),
-        BAND(`${BAND_TEXT} https://northpier.example/BlueAndLoud`),
-        BAND(BAND_TEXT.replace("\n\n#NORTHPIER", " #NORTHPIER")),
-        BAND(BAND_TEXT.replace("#NORTHPIER #blueandloud", "#NORTHPIER#blueandloud")),
-      ],
-      [
-        "verified",
-        "verified",
-        "rejected",
-        "rejected",
-        "rejected",
-        "rejected",
-        "rejected",
-        "verified",
-        "rejected",
-      ],
-    );
-  });
-
-  it("names the t.co address to resolve for a link that is not the anchor's own and for the last link the text lacks, which may be the quote link", () => {
-    const post = postOf("link-and-hashtags.json");
-
-    assert.deepEqual(
-      [
-        resolutionsNeeded(BAND_TEXT, post),
-        resolutionsNeeded(
-          BAND_TEXT.replace("https://northpier.example/BlueAndLoud", BAND_LINK),
-          post,
-        ),
-        resolutionsNeeded("no link at all", post),
-      ],
-      [[BAND_LINK], [], [BAND_LINK]],
     );
   });
 

@@ -11,7 +11,7 @@ import { keepSentTexts } from "./bot-sent-texts.ts";
 import { KEY, PATH } from "./grok-bot-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import type { Answer, Json } from "./instance.ts";
-import { paste, inOrder } from "./library-fixtures.ts";
+import { paste } from "./library-fixtures.ts";
 import { pairsOf } from "./related-fixtures.ts";
 
 export const GROK_BOT_IN_FLIGHT = 10;
@@ -69,7 +69,7 @@ export const pickedFor = (
   library: Readonly<BotLibrary>,
 ): ReadonlyArray<number> => pairsOf(instance, library.source).map(({ related_id: id }) => id);
 
-export function unblock(instance: Instance, itemId: number): void {
+function unblock(instance: Instance, itemId: number): void {
   instance.database.exec(
     "update jobs set state = 'done', claim_expires = null where kind = 'digest' and item_id = ? and state = 'running'",
     itemId,
@@ -173,42 +173,6 @@ function queuedJob(
   if (id === last) throw new Error("the job was not stored");
 
   return id;
-}
-
-export async function bulkJobs(
-  instance: Instance,
-  jobCount: number,
-  kind: BotJobKind = "related_pick",
-): Promise<ReadonlyArray<ClaimedRow>> {
-  const first = instance.database.count("select coalesce(max(id), 0) + 1 as n from items");
-
-  const claims: Array<ClaimedRow> = [];
-
-  await inOrder(
-    Array.from({ length: jobCount }, (_, offset) => first + offset),
-    async (id) => {
-      instance.database.exec(
-        "insert into items (id, source, kind, normalized_url, original_url, saved_at) values (?, 'article', 'article', ?, ?, 1)",
-        id,
-        `https://example.com/bulk/${String(id)}`,
-        `https://example.com/bulk/${String(id)}`,
-      );
-      instance.database.exec(
-        "insert into topics (key, name) values (?, ?)",
-        `bulk-${String(id)}`,
-        `Bulk ${String(id)}`,
-      );
-      instance.database.exec(
-        "update items set topic_id = (select id from topics where key = ?) where id = ?",
-        `bulk-${String(id)}`,
-        id,
-      );
-
-      claims.push(await claimedNew(instance, { kind, itemId: id }));
-    },
-  );
-
-  return claims;
 }
 
 export function claimedNew<Kind extends BotJobKind>(

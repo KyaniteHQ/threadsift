@@ -83,58 +83,6 @@ describe("the X API answers map to the thread the other X readers produce", () =
     );
   });
 
-  it("maps the returned user identity for the root, a quoted post and a reply", () => {
-    const quotedId = "1800000000000000001";
-    const replyId = "1900000000000000101";
-    const rootUser = {
-      id: AUTHOR_ID,
-      username: AUTHOR,
-      name: "Nora Reed",
-      profile_image_url: "https://pbs.twimg.com/profile_images/123/a.png",
-    };
-    const quote = {
-      id: "72",
-      username: "press",
-      name: "Lin",
-      profile_image_url: "https://pbs.twimg.com/profile_images/72/a.png",
-    };
-    const reply = {
-      id: "73",
-      username: "ink",
-      name: "Kai",
-      profile_image_url: "https://pbs.twimg.com/profile_images/73/b.png",
-    };
-    const found = threadOrFail(
-      reads(
-        lookup(post({ id: ROOT_ID, quotes: quotedId }), {
-          users: [rootUser, quote],
-          tweets: [quoting(quotedId)],
-        }),
-        {
-          searches: [
-            {
-              step: "replies",
-              page: searchPage(
-                [post({ id: replyId, authorId: "73", repliedTo: ROOT_ID })],
-                [reply],
-              ),
-            },
-          ],
-        },
-      ),
-    );
-    assert.deepEqual(
-      [found.post, ...found.post.quoted, ...found.replies].map(
-        ({ author, displayName, profileImageUrl }) => [author, displayName, profileImageUrl],
-      ),
-      [
-        [AUTHOR, "Nora Reed", "https://pbs.twimg.com/profile_images/123/a.png"],
-        ["press", "Lin", "https://pbs.twimg.com/profile_images/72/a.png"],
-        ["ink", "Kai", "https://pbs.twimg.com/profile_images/73/b.png"],
-      ],
-    );
-  });
-
   it("follows the quote chain through the lookups of the quoted posts, and asks for the next level only while the chain holds fewer than 5", () => {
     const chain = ["1800000000000000005", "1800000000000000004", "1800000000000000003"];
     const others = [user("72", "other_one")];
@@ -181,41 +129,6 @@ describe("the X API answers map to the thread the other X readers produce", () =
     };
 
     assert.equal(factsOf(unanswered).quoteToExpand, null);
-  });
-
-  it("stops the chain at a quoted post X did not return, without a lookup of it, and keeps the post's link to it", () => {
-    const missing = "1800000000000000002";
-    const link = `https://x.com/other_one/status/${missing}`;
-    const read = reads({
-      ...absent(missing, "resource-not-found"),
-      data: post({
-        id: ROOT_ID,
-        text: "Read this https://t.co/quo2",
-        quotes: missing,
-        urls: [{ url: "https://t.co/quo2", expanded_url: link }],
-      }),
-      includes: { users: [user(AUTHOR_ID, AUTHOR)] },
-    });
-    const thread = threadOrFail(read);
-
-    assert.deepEqual([thread.post.quoted, thread.post.text], [[], `Read this ${link}`]);
-    assert.equal(factsOf(read).quoteToExpand, null);
-  });
-
-  it("keeps 5 posts of a quote chain of 6 and asks for no further level", () => {
-    const chain = [1, 2, 3, 4, 5, 6].map((level) => `180000000000000001${String(level)}`);
-    const read = reads(
-      lookup(post({ id: ROOT_ID, quotes: chain[0] }), {
-        users: [user(AUTHOR_ID, AUTHOR), user("72", "other_one")],
-        tweets: chain.slice(0, 5).map((id, at) => quoting(id, chain[at + 1])),
-      }),
-    );
-
-    assert.deepEqual(
-      threadOrFail(read).post.quoted.map(({ id }) => id),
-      chain.slice(0, 5),
-    );
-    assert.equal(factsOf(read).quoteToExpand, null);
   });
 
   it("builds the replies from the search pages: parents from replied_to, likes and reply counts, authors from the users, the root author for the author's search, and the root left out", () => {

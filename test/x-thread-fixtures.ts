@@ -1,11 +1,8 @@
-import { utf8Length } from "../src/core/contract/encoding.ts";
 import type { Json } from "./instance.ts";
 
-export const POST_ID = "1000000000000000001";
+const POST_ID = "1000000000000000001";
 
-export const X_LINK = `https://x.com/someone/status/${POST_ID}`;
-
-export const SQLITE_FACT =
+const SQLITE_FACT =
   "Run sqlite3 app.db '.backup copy.db' while writers are busy, then open copy.db and run PRAGMA integrity_check before you trust it.";
 
 export const SECOND_FACT =
@@ -76,36 +73,7 @@ export const authored = (postId = POST_ID): ReturnType<typeof thread> =>
     { id: postId },
   );
 
-export const CUT_LINE =
-  "\n\nThe end of the post, author follow-up posts and quoted posts were not saved.";
-
-export const ROOM = 1_000_000 - utf8Length(CUT_LINE);
-
-export const LEFT_OUT = "LEFT-OUT-FOLLOW-UP";
-
-export const QUOTE_ID = "1000000000000000100";
-
-export const QUOTED_BLOCK = `\n\n> [@carol \u00B7 2026-03-04 08:00 UTC](https://x.com/carol/status/${QUOTE_ID})\n>\n> q`;
-
-export const CUT_CASES = [
-  { name: "ASCII characters", text: "a".repeat(999_999), root: "a".repeat(ROOM) },
-  {
-    name: "3-byte characters",
-    text: "\u20AC".repeat(333_333),
-    root: "\u20AC".repeat(Math.floor(ROOM / 3)),
-  },
-  {
-    name: "4-byte characters",
-    text: "\u{1F600}".repeat(249_999),
-    root: "\u{1F600}".repeat(Math.floor(ROOM / 4)),
-  },
-  {
-    name: "a cut inside a link",
-    text: `${"a".repeat(999_000)} https://example.com/${"p".repeat(978)}`,
-    root: "a".repeat(999_000),
-  },
-  { name: "blank edges", text: `${" ".repeat(999_998)}X`, root: "X" },
-];
+const QUOTE_ID = "1000000000000000100";
 
 export const withQuote = (value: ReturnType<typeof thread>, id = QUOTE_ID): Json => ({
   ...value,

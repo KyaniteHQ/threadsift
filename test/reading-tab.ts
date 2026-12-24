@@ -8,7 +8,6 @@ import { ArrivalContext, NO_ARRIVAL } from "../web/src/place-arrival.ts";
 import { useProgressSender } from "../web/src/use-progress-sender.ts";
 import { useReadingPlace } from "../web/src/use-reading-place.ts";
 import type { Instance } from "./instance.ts";
-import { until } from "./library-fixtures.ts";
 import { DATABASE, drawn, giveWindow, openOn } from "./react-page.ts";
 import { storedItem, storedReading } from "./reading-fixtures.ts";
 
@@ -18,21 +17,17 @@ type Detail = Awaited<ReturnType<Instance["detail"]>>;
 
 const WINDOW_PX = 100;
 
-const LONGEST_PAUSE_MS = 1000;
+const PAGE_PX = 10 * WINDOW_PX;
 
-interface Drawn {
-  readonly slot: HTMLElement;
-  readonly mark: (read: boolean) => void;
-}
+const LONGEST_PAUSE_MS = 1000;
 
 interface Shown {
   readonly start: Item;
   readonly detail: Detail;
-  readonly heightPx: number;
-  readonly draws: (reader: Drawn) => void;
+  readonly draws: (slot: HTMLElement) => void;
 }
 
-function Reader({ start, detail, heightPx, draws }: Shown) {
+function Reader({ start, detail, draws }: Shown) {
   const [item, setItem] = useState(start);
   const slot = useRef<HTMLDivElement>(null);
   const store = useNewLibraryStore();
@@ -58,10 +53,10 @@ function Reader({ start, detail, heightPx, draws }: Shown) {
     assert.ok(element);
     Object.defineProperties(element, {
       clientHeight: { configurable: true, value: WINDOW_PX },
-      scrollHeight: { configurable: true, value: heightPx },
+      scrollHeight: { configurable: true, value: PAGE_PX },
       scrollTop: { configurable: true, writable: true, value: 0 },
     });
-  }, [heightPx]);
+  }, []);
 
   useReadingPlace(
     slot,
@@ -72,12 +67,7 @@ function Reader({ start, detail, heightPx, draws }: Shown) {
 
   useLayoutEffect(() => {
     assert.ok(slot.current);
-    draws({
-      slot: slot.current,
-      mark: (read) => {
-        store.marks.press({ id: item.id, revision: item.revision, title: "A page" }, read);
-      },
-    });
+    draws(slot.current);
   });
 
   return createElement("div", { ref: slot });
@@ -107,41 +97,15 @@ function pagePauses() {
 
 export class ReadingNetwork {
   private readonly answers = new Set<Promise<unknown>>();
-  private gate: Promise<void> | null = null;
-  private refuses = false;
 
   constructor(t: TestContext, instance: Instance) {
     t.mock.method(globalThis, "fetch", (path: string, init: RequestInit) => {
-      const answer = this.answer(path, () => instance.request(path, init));
+      const answer = instance.request(path, init);
 
       this.answers.add(answer);
 
       return answer;
     });
-  }
-
-  private async answer(path: string, send: () => Promise<Response>): Promise<Response> {
-    if (!path.endsWith("/reading-progress")) return send();
-
-    const { gate, refuses } = this;
-
-    this.gate = null;
-    this.refuses = false;
-    await gate;
-
-    return refuses ? new Response(null, { status: 503 }) : send();
-  }
-
-  holdNext(): () => void {
-    const { promise, resolve } = Promise.withResolvers<void>();
-
-    this.gate = promise;
-
-    return resolve;
-  }
-
-  refuseNext(): void {
-    this.refuses = true;
   }
 
   async quiet(): Promise<void> {
@@ -153,16 +117,12 @@ export class ReadingNetwork {
   }
 }
 
-export async function openReader(
-  page: Readonly<Element>,
-  instance: Instance,
-  { heightPx = 10 * WINDOW_PX, read = false }: Readonly<{ heightPx?: number; read?: boolean }> = {},
-) {
+export async function openReader(page: Readonly<Element>, instance: Instance) {
   const { db } = instance.core;
-  const id = await storedItem(db, { readToEnd: read });
+  const id = await storedItem(db, { readToEnd: false });
   const detail = await instance.detail(id);
   const pause = pagePauses();
-  let reader: Drawn | null = null;
+  let slot: HTMLElement | null = null;
 
   const { close } = await openOn(
     page,
@@ -175,41 +135,31 @@ export async function openReader(
         createElement(Reader, {
           start: await instance.settledItem(id),
           detail,
-          heightPx,
-          draws: (next: Drawn) => {
-            reader = next;
+          draws: (next: HTMLElement) => {
+            slot = next;
           },
         }),
       ),
     ),
   );
 
-  const here = (): Drawn => reader ?? assert.fail("no Reader was drawn");
+  const here = (): HTMLElement => slot ?? assert.fail("no Reader was drawn");
 
   return {
     id,
     close,
     pause,
-    mark: (to: boolean) => {
-      here().mark(to);
-    },
     scrollTo: (percent: number) => {
-      const { slot } = here();
+      const element = here();
 
-      slot.dispatchEvent(new window.Event("wheel"));
-      slot.scrollTop = (percent / 100) * (heightPx - WINDOW_PX);
-      slot.dispatchEvent(new window.Event("scroll"));
+      element.dispatchEvent(new window.Event("wheel"));
+      element.scrollTop = (percent / 100) * (PAGE_PX - WINDOW_PX);
+      element.dispatchEvent(new window.Event("scroll"));
     },
-    markStored: () =>
-      until(
-        "the mark is stored",
-        () => storedReading(db, id),
-        ({ revision }) => revision > detail.revision,
-      ),
     stored: async () => {
-      const { percent, read: readToEnd } = await storedReading(db, id);
+      const { percent, read } = await storedReading(db, id);
 
-      return { percent, read: readToEnd };
+      return { percent, read };
     },
   };
 }

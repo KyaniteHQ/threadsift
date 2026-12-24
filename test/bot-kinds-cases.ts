@@ -8,16 +8,12 @@ import { seedDigested, seedTopics } from "./disagreement-fixtures.ts";
 import type { Instance, Json } from "./instance.ts";
 import { REDDIT_THREAD, paste } from "./library-fixtures.ts";
 
-export { declinedPairs } from "./proposal-seed.ts";
-
 export type BotKindName = Exclude<BotJobKind, IntakeJobKind | "related_pick">;
 
 export interface KindCase {
   readonly kind: BotKindName;
   readonly library: (instance: Instance) => Promise<number>;
   readonly fits: (context: string) => Json;
-  readonly breaks: { readonly result: (context: string) => Json; readonly reason: RegExp };
-  readonly empty: ((context: string) => Json) | null;
   readonly wrote: (instance: Instance, owner: number) => boolean;
   readonly moves: ReadonlyArray<{
     readonly name: string;
@@ -45,17 +41,6 @@ function firstPair(context: string) {
   return { from: pair.low.id, into: pair.high.id, reason: PROPOSAL_REASON };
 }
 
-export const MERGE_RUNS = [
-  ["proposals", "tag-merge"],
-  ["topic_proposals", "topic-merge"],
-] as const;
-
-export function pairsSent(context: string): ReadonlyArray<readonly [number, number]> {
-  return SentPairsSchema.parse(JSON.parse(context))
-    .map(({ low, high }) => [low.id, high.id] as const)
-    .toSorted((first, second) => first[0] - second[0] || first[1] - second[1]);
-}
-
 function secondItemSent(context: string): number {
   const [topic] = SentTopicsSchema.parse(JSON.parse(context));
   const second = topic?.items[1];
@@ -63,17 +48,6 @@ function secondItemSent(context: string): number {
   if (second === undefined) throw new Error("fewer than two Items were sent");
 
   return second.id;
-}
-
-function mergesBreakingRules(context: string): Json {
-  const { from, into } = firstPair(context);
-
-  return {
-    merges: [
-      { from, into, reason: PROPOSAL_REASON },
-      { from: into, into: 987_654, reason: PROPOSAL_REASON },
-    ],
-  };
 }
 
 function oneTopic(instance: Instance, items: readonly [number, ...Array<number>]): number {
@@ -112,11 +86,6 @@ export const KIND_CASES: ReadonlyArray<KindCase> = [
         noDigest: true,
       }),
     fits: () => ({ ...DIGEST_ANSWER, keptComments: ["t1_c1"] }),
-    breaks: {
-      result: () => ({ ...DIGEST_ANSWER, tags: ["a", "b", "c", "d"] }),
-      reason: /tags/u,
-    },
-    empty: null,
     wrote: (instance, owner) =>
       instance.database.count("select count(*) as n from digests where item_id = ?", owner) === 1,
     moves: [
@@ -138,14 +107,6 @@ export const KIND_CASES: ReadonlyArray<KindCase> = [
       lines: [{ text: "Alpha covers two lattices.", items: [101, 102] }],
       unchanged: false,
     }),
-    breaks: {
-      result: () => ({
-        lines: [{ text: "Alpha covers a lattice.", items: [999] }],
-        unchanged: false,
-      }),
-      reason: /lines/u,
-    },
-    empty: null,
     wrote: (instance) =>
       instance.database.count(
         "select count(*) as n from topic_pages where topic_id = 1 and revision = 1",
@@ -169,8 +130,6 @@ export const KIND_CASES: ReadonlyArray<KindCase> = [
     kind: "proposals",
     library: tagLibrary,
     fits: (context) => ({ merges: [firstPair(context)] }),
-    breaks: { result: mergesBreakingRules, reason: /merges/u },
-    empty: () => ({ merges: [] }),
     wrote: (instance) =>
       instance.database.count("select count(*) as n from proposals where kind = 'tag-merge'") > 0,
     moves: [
@@ -189,8 +148,6 @@ export const KIND_CASES: ReadonlyArray<KindCase> = [
     kind: "topic_proposals",
     library: topicLibrary,
     fits: (context) => ({ merges: [firstPair(context)] }),
-    breaks: { result: mergesBreakingRules, reason: /merges/u },
-    empty: () => ({ merges: [] }),
     wrote: (instance) =>
       instance.database.count("select count(*) as n from proposals where kind = 'topic-merge'") > 0,
     moves: [
@@ -213,13 +170,6 @@ export const KIND_CASES: ReadonlyArray<KindCase> = [
     fits: () => ({
       disagreements: [{ a: 201, b: 202, reason: "They recommend opposite things." }],
     }),
-    breaks: {
-      result: () => ({
-        disagreements: [{ a: 201, b: 999, reason: "They recommend opposite things." }],
-      }),
-      reason: /disagreements/u,
-    },
-    empty: () => ({ disagreements: [] }),
     wrote: (instance) =>
       instance.database.count(
         "select count(*) as n from proposals where kind = 'items-disagree'",

@@ -6,10 +6,10 @@ import type { XThreadValue } from "../src/core/contract/x-wire.ts";
 import type { Instance } from "./instance.ts";
 import { digestOf } from "./x-intake-bodies.ts";
 import { insertedXItem } from "./x-intake-fixtures.ts";
-import { reply, thread } from "./x-thread-fixtures.ts";
+import { thread } from "./x-thread-fixtures.ts";
 import { allJudged, storedForVerification } from "./x-verify-stored-fixtures.ts";
 
-export const PNG_BASE64 =
+const PNG_BASE64 =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 
 const PNG = Uint8Array.fromBase64(PNG_BASE64);
@@ -88,10 +88,14 @@ export async function picturesOf(instance: Instance, itemId: number) {
   };
 }
 
-export const replied = (root: string, authors: ReadonlyArray<string>) =>
-  XThreadSchema.parse(
-    thread(
-      authors.map((author, at) => reply(BigInt(root) + BigInt(at + 1), root, { author })),
-      { id: root },
-    ),
-  );
+export function quoting(statusId: string, quoted: string) {
+  const read = thread([], { id: statusId });
+
+  return XThreadSchema.parse({
+    ...read,
+    post: {
+      ...read.post,
+      quoted: [{ id: quoted, author: "carol", text: "The quoted words.", postedAt: null }],
+    },
+  });
+}

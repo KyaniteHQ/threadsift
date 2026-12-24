@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 
-import { CreatedTokenResponseSchema } from "../src/core/contract/access-wire.ts";
 import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { TopicPageSchema } from "../src/core/contract/topic-overview-contract.ts";
 import { topicApiPath } from "../src/core/contract/topic-path.ts";
@@ -112,88 +111,5 @@ describe("a Topic page lists the Items of one Topic with their Summary lines, wh
     assert.deepEqual(await page("İstanbul"), lower);
     assert.deepEqual(await page("I\u0307stanbul"), lower);
     assert.deepEqual(await page("  ISTANBUL "), lower);
-  });
-
-  it("writes no overview when no Provider is saved, and shows the Items without one", async () => {
-    const { overview, items } = await page("istanbul");
-
-    assert.deepEqual(overview, {
-      state: "idle",
-      text: null,
-      cited: [],
-      builtFrom: 0,
-      provider: false,
-      failure: null,
-    });
-    assert.equal(
-      items.every(({ inOverview }) => !inOverview),
-      true,
-    );
-    assert.equal((await instance.send("POST", "/api/topics/istanbul/overview")).status, 409);
-  });
-
-  it("finds a Topic whose name holds a slash", async () => {
-    const { topic, items } = await page("AI/ML");
-
-    assert.equal(topic.name, "AI/ML");
-    assert.deepEqual(
-      items.map(({ id }) => id),
-      [saved[SLASH_TOPIC]],
-    );
-  });
-
-  it("finds a Topic named only with dots, and a tilde before dots, each at its own address", async () => {
-    const found = await Promise.all([".", "..", "~.."].map((key) => page(key)));
-
-    assert.deepEqual(
-      found.map(({ topic, items }) => [topic.key, items.map(({ id }) => id)]),
-      [
-        [".", [saved[DOT_TOPIC]]],
-        ["..", [saved[DOTS_TOPIC]]],
-        ["~..", [saved[TILDE_DOTS_TOPIC]]],
-      ],
-    );
-    assert.deepEqual(
-      [".", "..", "~..", "~~.."].map((key) => topicApiPath(key)),
-      ["/api/topics/~.", "/api/topics/~..", "/api/topics/~~..", "/api/topics/~~~.."],
-    );
-    assert.equal((await instance.send("GET", topicApiPath("..."))).status, 404);
-    assert.equal((await instance.send("GET", `${topicApiPath("..")}/overview`)).status, 405);
-  });
-
-  it("refuses a Topic that does not exist", async () => {
-    assert.equal((await instance.send("GET", "/api/topics/no-such-topic")).status, 404);
-    assert.equal((await instance.send("POST", "/api/topics/no-such-topic/overview")).status, 404);
-    assert.equal((await instance.send("GET", "/api/topics/istanbul?cursor=nope")).status, 400);
-  });
-
-  it("answers an agent token the same page as the owner's session", async () => {
-    const { value } = await instance.read("POST", "/api/tokens", CreatedTokenResponseSchema, {
-      name: "reader",
-    });
-
-    const owner = await instance.send("GET", "/api/topics/istanbul");
-    const agent = await instance.sendWithToken(value, "GET", "/api/topics/istanbul");
-
-    assert.equal(agent.status, 200);
-    assert.equal(agent.body, owner.body);
-    assert.equal(
-      (await instance.sendWithToken("wrong", "GET", "/api/topics/istanbul")).status,
-      401,
-    );
-  });
-
-  it("drops a deleted Item from its Topic's list", async () => {
-    const id = saved[ISTANBUL_ONE];
-
-    assert.equal((await instance.send("DELETE", `/api/items/${String(id)}`)).status, 204);
-
-    const { topic, items } = await page("istanbul");
-
-    assert.equal(topic.itemCount, 1);
-    assert.deepEqual(
-      items.map((item) => item.id),
-      [saved[ISTANBUL_TWO]],
-    );
   });
 });

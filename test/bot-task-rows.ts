@@ -43,14 +43,6 @@ export function taskRow(instance: Instance, id: number) {
   return row;
 }
 
-export function reclaimed(instance: Instance, job: Readonly<{ id: number }>): void {
-  instance.database.exec(
-    "update jobs set state = 'running', claim_expires = ? where id = ?",
-    Date.now() + HOUR_MS,
-    job.id,
-  );
-}
-
 export function insertedTask(
   instance: Instance,
   { kind, executor, token }: Readonly<{ kind: string; executor: string; token: string }>,
@@ -104,24 +96,6 @@ export function libraryDump(instance: Instance, jobId: number): string {
       jobId,
     ),
   ]);
-}
-
-const PageSchema = z.object({
-  overview: z.string(),
-  revision: z.number(),
-  built_from: z.array(z.object({ item: z.number(), digest: z.number() })),
-});
-
-export function topicPage(instance: Instance, topicId: number) {
-  const [page] = instance.database.rows(
-    z.object({ overview: z.string(), revision: z.number(), built_from: z.string() }),
-    "select overview, revision, built_from from topic_pages where topic_id = ?",
-    topicId,
-  );
-
-  return page === undefined
-    ? null
-    : PageSchema.parse({ ...page, built_from: z.json().parse(JSON.parse(page.built_from)) });
 }
 
 interface AnsweredPick {

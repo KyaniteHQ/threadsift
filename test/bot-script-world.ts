@@ -1,5 +1,3 @@
-import { utimesSync } from "node:fs";
-
 import { CreatedTokenResponseSchema } from "../src/core/contract/access-wire.ts";
 import { ScriptFolder } from "./bot-script-run.ts";
 import { intakeExample } from "./bot-skills-examples.ts";
@@ -11,22 +9,6 @@ import { listening } from "./loopback-server.ts";
 import type { Listening } from "./loopback-server.ts";
 import { sentIntake } from "./x-intake-fixtures.ts";
 import type { IntakeTask } from "./x-intake-fixtures.ts";
-
-const MINUTE = 60;
-export const HOUR = 60 * MINUTE;
-export const DAY = 24 * HOUR;
-
-const CUTOFF_MARGIN = MINUTE / 2;
-
-export const justPast = (period: number) => period + CUTOFF_MARGIN;
-
-export const justBefore = (period: number) => period - CUTOFF_MARGIN;
-
-export const ageBy = (file: string, seconds: number) => {
-  const then = Date.now() / 1000 - seconds;
-
-  utimesSync(file, then, then);
-};
 
 interface Servers {
   readonly real: Listening;

@@ -1,22 +1,16 @@
 import assert from "node:assert/strict";
-import type { TestContext } from "node:test";
 
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { DATABASE_HEADER } from "../src/core/contract/access-contract.ts";
-import { parseLink } from "../src/core/contract/links.ts";
-import { itemRevisions, items, jobs } from "../src/core/kernel/schema.ts";
-import type { Saved } from "../src/features/item/core/item-rows.ts";
-import { beforeBatch } from "./batch-changes.ts";
+import { items } from "../src/core/kernel/schema.ts";
 import type { Instance } from "./instance.ts";
-import { storedItem, storedReading } from "./reading-fixtures.ts";
+import { storedReading } from "./reading-fixtures.ts";
 
 type Database = Instance["core"]["db"];
 
 export const SOON_MS = 30_000;
-
-const HELD_MS = 3_600_000;
 
 const SignInSchema = z.object({ signIn: z.string().default("") });
 
@@ -64,15 +58,6 @@ export async function isStored(db: Database, id: number): Promise<boolean> {
   return (await db.$count(items, eq(items.id, id))) === 1;
 }
 
-export function beforeItemDelete<Result>(
-  t: TestContext,
-  db: Database,
-  event: () => Promise<void>,
-  act: () => Promise<Result>,
-): Promise<Result> {
-  return beforeBatch(t, db, { holding: 'delete from "items"', event }, act);
-}
-
 export async function everyRow(db: Database) {
   const tables = await db
     .select({ name: sql<string>`name` })
@@ -110,50 +95,4 @@ export async function keptByRevision(
   );
   assert.notEqual(revision, itemRevision, what);
   assert.equal(await isStored(db, id), true, what);
-}
-
-export async function heldOpen({ core: { db } }: Instance, id: number, kind: "fetch" | "digest") {
-  await db.insert(jobs).values({
-    kind,
-    itemId: id,
-    state: "queued",
-    address: kind === "fetch" ? "https://reading.invalid/held" : null,
-    nextAttemptAt: Date.now() + HELD_MS,
-  });
-
-  return () => db.$count(jobs, sql`item_id = ${id} and kind = ${kind} and state = 'queued'`);
-}
-
-export async function raisedBy(
-  { core: { db } }: Instance,
-  id: number,
-  save: () => Promise<Saved | null>,
-): Promise<number> {
-  const { revision: before } = await storedReading(db, id);
-  const saved = await save();
-  const { revision } = await storedReading(db, id);
-
-  assert.ok(saved !== null && saved.item.id === id && !saved.created);
-  assert.equal(saved.item.revision, revision, "the answer holds the stored revision");
-
-  return revision - before;
-}
-
-export function revisionWhenQueued(t: TestContext, { core: { db, jobs: queue } }: Instance) {
-  const enqueue = queue.enqueue.bind(queue);
-  let stored: ReadonlyArray<typeof itemRevisions.$inferSelect> = [];
-
-  t.mock.method(queue, "enqueue", async (jobIds: ReadonlyArray<number>, delayMs: number) => {
-    if (stored.length === 0) stored = await db.select().from(itemRevisions);
-
-    await enqueue(jobIds, delayMs);
-  });
-
-  return (id: number) => stored.find(({ itemId }) => itemId === id)?.revision;
-}
-
-export function storedLink(db: Database, address: string): Promise<number> {
-  const { source, kind, normalizedUrl } = parseLink(address);
-
-  return storedItem(db, { source, kind, normalizedUrl, originalUrl: address });
 }

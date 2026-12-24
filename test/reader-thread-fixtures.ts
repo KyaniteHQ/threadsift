@@ -1,4 +1,3 @@
-import type { CommentsView } from "../src/core/contract/comment-view.ts";
 import {
   ItemReadResponseSchema,
   SavedItemResponseSchema,
@@ -10,7 +9,7 @@ export const TARGET = "http://127.0.0.1:9/page";
 export const FACT =
   "Run sqlite3 app.db '.backup copy.db' while writers are busy, then check the copy.";
 
-export const comment = (
+const comment = (
   id: string,
   parent: string,
   author: string,
@@ -101,8 +100,4 @@ export function readerOf(current: () => Instance) {
   const view = async (id: number) => (await current().detail(id)).comments.view;
 
   return { paste, listed, nodes, view };
-}
-
-export function causeOf(view: CommentsView["view"]) {
-  return view?.filter === "unfiltered" ? view.cause : null;
 }
