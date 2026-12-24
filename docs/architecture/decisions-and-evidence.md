@@ -45,7 +45,7 @@ Each file of the production build, compressed with `gzipSync` of Node 26 and add
 
 ## Design review
 
-Impeccable Reviews is a GitHub App in closed beta, and its hosted pull request reviews do not run without per-PR previews. A sign-in to the Impeccable reviews app on 2026-11-19 answered "Paused for maintenance". So Impeccable runs local-only in this repository, and no Impeccable session is renewed, because only a hosted review would use one. The project config's `"telemetry": false` leaves three account features on: the block Impeccable writes into each agent's user rule file, the Pro engine and the fetch of the account's design preferences. The Claude Code and Codex settings turn each of them off with its own variable.
+Impeccable Reviews is a GitHub App in closed beta, and its hosted pull request reviews do not run without per-PR previews. A sign-in to the Impeccable reviews app on 2026-11-19 answered "Paused for maintenance". So Impeccable runs local-only in this repository, and no Impeccable session is renewed, because only a hosted review would use one. The project config's `"telemetry": false` leaves four account features on: the block Impeccable writes into each agent's user rule file, the Pro engine, the fetch of the account's design preferences, and the lines that send design rounds to Impeccable's hosted Loop and Studio. The Claude Code and Codex settings turn each of them off with its own variable. On a signed-in machine the engine still reads the account's plan about once a day, and no variable but `CI` stops that.
 
 ## Search engines
 

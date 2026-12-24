@@ -5,6 +5,7 @@
     "deny": ["mcp__x-docs__submit_feedback"]
   },
   "env": {
+    "IMPECCABLE_NO_SIGN_IN_OFFER": "1",
     "IMPECCABLE_NO_SWITCH_SYNC": "1",
     "IMPECCABLE_NO_TASTE": "1",
     "IMPECCABLE_PRO": "off"
