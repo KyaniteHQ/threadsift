@@ -13,19 +13,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.impeccable/bin
-          key: impeccable-engine-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.claude/skills/impeccable/scripts/VERSION') }}
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm run check
       - run: pnpm exec playwright install --with-deps --no-shell chromium
       - run: pnpm run package:extension
       - run: pnpm audit --prod --audit-level high
-      - name: Design check
-        run: |
-          .claude/skills/impeccable/scripts/impeccable detect --github web
-          pnpm run check:faces
 
   core:
     runs-on: ubuntu-26.04

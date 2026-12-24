@@ -14,7 +14,7 @@ export const noRestrictedImportTypesRule = defineRule({
     type: "problem",
     docs: {
       description:
-        "Refuse an import() type, such as type T = import('x') or typeof import('x'), whose source matches a pattern that eslint/no-restricted-imports refuses on the same path, because that rule does not visit it (docs/architecture/lint-and-format.md).",
+        "Refuse an import() type, such as type T = import('x') or typeof import('x'), whose source matches a pattern that eslint/no-restricted-imports refuses on the same path, because that rule does not visit it.",
     },
     messages: { restricted: "{{message}}" },
     schema: [z.toJSONSchema(OptionsSchema, { target: "draft-4", io: "input" })],

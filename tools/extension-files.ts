@@ -3,12 +3,15 @@ import { join, resolve } from "node:path";
 
 import { z } from "zod";
 
-import type { Browser } from "./extension-listing-check.ts";
 import { ReleaseError } from "./release-versions.ts";
 
 export const ROOT = resolve(import.meta.dirname, "..");
 export const EXTENSION = "extension";
 export const WXT_OUTPUT = join(EXTENSION, ".output");
+
+export const BROWSERS = ["chrome", "firefox"] as const;
+
+export type Browser = (typeof BROWSERS)[number];
 
 export type StoreFile = Browser | "sources";
 

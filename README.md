@@ -136,7 +136,7 @@ The [roadmap](roadmap.md) lists the work before the first release and what is no
 - [Decisions and evidence](docs/architecture/decisions-and-evidence.md): why Threadsift is built the way it is.
 - [The glossary](GLOSSARY.md): the words the project uses, such as Item, Digest and Provider.
 - [The guides](docs/guides/): the guides for running and setting up an Instance.
-- [The design folder](design/) and [the design system](DESIGN.md): the prototype, the tokens, and the look and components every screen follows.
+- [The design folder](design/) and [the design system](DESIGN.md): the tokens, and the look and components every screen follows.
 
 ## License
 

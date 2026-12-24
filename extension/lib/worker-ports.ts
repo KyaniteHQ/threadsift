@@ -23,7 +23,6 @@ type Answer = ConfigView | ChangeAnswer | RedditAnswer;
 
 type Port = Browser.runtime.Port;
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a browser Port holds mutable listener state, so it cannot be deeply readonly.
 async function serve(port: Port, compute: () => Promise<Answer>): Promise<void> {
   try {
     port.postMessage(await compute());
@@ -60,7 +59,6 @@ function fromOwnPage(url: string | undefined): boolean {
   return URL.parse(url ?? "")?.origin === new URL(browser.runtime.getURL("/")).origin;
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a browser Port holds mutable listener state, so it cannot be deeply readonly.
 export function servePort(port: Port): void {
   const { sender } = port;
 

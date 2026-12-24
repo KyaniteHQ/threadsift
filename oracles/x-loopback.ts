@@ -1,4 +1,3 @@
-/* oxlint-disable typescript/prefer-readonly-parameter-types -- The loopback handler takes the platform's Request and fills a tally as X's answers go out. */
 import { X_API_POST_MICROS, X_API_USER_MICROS } from "../src/core/contract/x-api-contract.ts";
 import { listening } from "../test/loopback-server.ts";
 import { LOOKUP_WORST_MICROS, jsonOf, userOf, worldOf } from "./x-conversation.ts";

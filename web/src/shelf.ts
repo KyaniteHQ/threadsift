@@ -98,11 +98,8 @@ class OwnerShelf implements ShelfStore {
       case "failed":
         this.change({ settled: true });
         break;
-      default: {
-        const exhaustive: never = answer;
-
-        return exhaustive;
-      }
+      default:
+        answer satisfies never;
     }
   }
 

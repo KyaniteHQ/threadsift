@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { appendFileSync, existsSync } from "node:fs";
 import { parseArgs } from "node:util";
 
-import { probeChromeRefusal, publishChromeCrx, refusalReport } from "./extension-chrome-upload.ts";
+import { publishChromeCrx } from "./extension-chrome-upload.ts";
 import { verifyCrx } from "./extension-crx-verify.ts";
 import {
   EXTENSION,
@@ -21,7 +21,7 @@ import { newestStableTag, stableVersion, supersedingTag, tagged } from "./extens
 import { ReleaseError } from "./release-versions.ts";
 
 const USAGE =
-  "usage: node tools/extension-stores.ts submit --dry-run | submit v<X.Y.Z> | superseded v<X.Y.Z> | refusal-check | status [v<X.Y.Z>] | newest";
+  "usage: node tools/extension-stores.ts submit --dry-run | submit v<X.Y.Z> | superseded v<X.Y.Z> | status [v<X.Y.Z>] | newest";
 const SIGNING_KEY_NAME = "CHROME_CRX_SIGNING_KEY";
 const OTHER_STORES = /^(?:CHROME|EDGE|OPERA)_/u;
 
@@ -201,25 +201,6 @@ async function submit(tag: string | undefined): Promise<boolean> {
   return healthy;
 }
 
-async function refusalCheck(): Promise<boolean> {
-  const release = extensionRelease();
-  if (
-    process.env["GITHUB_EVENT_NAME"] !== "workflow_dispatch" ||
-    process.env["GITHUB_REF"] !== "refs/heads/main"
-  ) {
-    throw new ReleaseError(
-      "the refusal check runs only in the release workflow's manual run on main",
-    );
-  }
-  checkStoreFiles(release);
-  checkSignedPackage(release);
-  const result = await probeChromeRefusal(storeAccess(), crxFile(release), release.version);
-  const text = `${refusalReport(result, release.version)}\n`;
-  process.stdout.write(text);
-  toRunFile("GITHUB_STEP_SUMMARY", `${text}\n`);
-  return result.outcome === "refused-for-version";
-}
-
 function reportNewest(): void {
   const tag = newestStableTag();
   const text = `Newest stable release tag: ${tag ?? "none, so no store holds a release of this workflow yet"}\n`;
@@ -245,9 +226,6 @@ async function main(): Promise<boolean> {
   const [command, tag, ...rest] = positionals;
   const dryRun = values["dry-run"];
   refuseSigningKey();
-  if (rest.length === 0 && command === "refusal-check" && tag === undefined && !dryRun) {
-    return refusalCheck();
-  }
   if (rest.length === 0 && command === "submit" && dryRun === (tag === undefined)) {
     return submit(tag);
   }

@@ -55,7 +55,9 @@ async function openedBatch(
     return;
   }
 
-  if (opened.job.status === "created") await uploadedBatch(batch, opened, ids);
+  if (opened.job.status !== "created") return;
+
+  return uploadedBatch(batch, opened, ids);
 }
 
 export async function startedBatch(
@@ -102,5 +104,5 @@ export async function startedBatch(
   if (reserved === "superseded") return;
 
   report("x-check", { phase: "started", trigger: "schedule", slice: claim.slice, ids: ids.length });
-  await openedBatch(batch, ids, jobName);
+  return openedBatch(batch, ids, jobName);
 }

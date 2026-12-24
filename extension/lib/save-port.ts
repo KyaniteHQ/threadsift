@@ -17,7 +17,6 @@ async function showBadge(text: string): Promise<void> {
   }
 }
 
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a browser Port holds mutable listener state, so it cannot be deeply readonly.
 export async function serveSave(port: Browser.runtime.Port): Promise<void> {
   const isNewest = trackSave();
   void showBadge("");

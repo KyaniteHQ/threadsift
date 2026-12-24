@@ -1,4 +1,3 @@
-/* oxlint-disable eslint/max-lines, typescript/prefer-readonly-parameter-types -- One file holds the grammar, the driver and the three laws of this oracle, and its parameters are the test Instance and the framework's Observation. */
 import { differs, oracleProperty, pass, violation } from "@tanstack/oracles";
 import type { Observation, Verdict } from "@tanstack/oracles";
 import { array, boolean, constant, constantFrom, integer, nat, oneof, record } from "fast-check";

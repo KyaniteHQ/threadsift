@@ -34,7 +34,6 @@ export interface ThreadTab {
   readonly url: string;
 }
 
-// oxlint-disable-next-line eslint/max-lines-per-function -- executeScript serializes this function alone into the tab, so it cannot call a helper.
 async function readInTab(
   address: string,
   deadlineMs: number,

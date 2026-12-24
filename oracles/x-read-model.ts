@@ -1,4 +1,3 @@
-/* oxlint-disable eslint/max-lines, typescript/prefer-readonly-parameter-types -- The model of an oracle writes the documented rule in one file, and it reads the generated conversation and fills the tally of the one read that owns it. */
 import { X_REPLIES_KEPT_MAX, X_REPLIES_MIN } from "../src/core/contract/limits.ts";
 import { X_API_POST_MICROS, X_API_USER_MICROS } from "../src/core/contract/x-api-contract.ts";
 import {

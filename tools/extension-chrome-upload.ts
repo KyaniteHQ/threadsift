@@ -12,14 +12,9 @@ import {
   readChromeItem,
 } from "./extension-chrome-item.ts";
 import type { ChromeItem } from "./extension-chrome-item.ts";
-import { judgeUpload } from "./extension-chrome-refusal.ts";
-import type { RefusalResult } from "./extension-chrome-refusal.ts";
 import { attempted, chromeAuthorization, refusal, sent } from "./extension-store-access.ts";
-import type { StoreAccess, StoreAnswer, StoreCall } from "./extension-store-access.ts";
-import { describeAnswer } from "./extension-store-error.ts";
+import type { StoreAccess, StoreCall } from "./extension-store-access.ts";
 import { ReleaseError, compare, parseVersion } from "./release-versions.ts";
-
-export { type RefusalResult, refusalReport } from "./extension-chrome-refusal.ts";
 
 const POLL_MS = 5000;
 const UPLOAD_WAIT_MS = 120_000;
@@ -164,7 +159,10 @@ async function upload(session: Readonly<Session>): Promise<void> {
   const answer = await attempted(call);
   if (!answer.ok) throw refusal(call, answer);
   const stored = UploadSchema.parse(JSON.parse(answer.text));
-  if (stored.uploadState === "IN_PROGRESS") return waitForUpload(session);
+  if (stored.uploadState === "IN_PROGRESS") {
+    await waitForUpload(session);
+    return;
+  }
   if (stored.uploadState !== "SUCCEEDED") {
     throw new ReleaseError(`the upload answered ${stored.uploadState}`);
   }
@@ -236,40 +234,4 @@ export async function publishChromeCrx(
     );
   }
   say(`${basename(crx)} uploaded and submitted; the store shows ${describe(polled.value)}`);
-}
-
-async function settleUpload(
-  session: Readonly<Session>,
-  answer: Readonly<StoreAnswer>,
-): Promise<RefusalResult> {
-  const polled = await awaitUpload(session);
-  const state = polled.value.lastUpload ?? "no state";
-  const later = polled.settled
-    ? `the upload then read ${state}`
-    : `the upload was still IN_PROGRESS when the ${String(UPLOAD_WAIT_MS / 1000)} s wait ended`;
-  return {
-    outcome: polled.settled && state === "SUCCEEDED" ? "accepted" : "inconclusive",
-    detail: `${describeAnswer(answer)}; ${later}, and fetchStatus gives no reason for it`,
-  };
-}
-
-export async function probeChromeRefusal(
-  access: Readonly<StoreAccess>,
-  crx: string,
-  version: string,
-): Promise<RefusalResult> {
-  const session = {
-    access,
-    authorization: await chromeAuthorization(access.chromeSignIn, "write"),
-    version,
-    crx,
-  };
-  const item = await read(session);
-  if (!holdsVersion(item, version)) {
-    throw new ReleaseError(
-      `${CHROME}: the store does not hold ${version} (${describe(item)}), and the refusal check needs a version the store already holds; nothing was uploaded`,
-    );
-  }
-  const answer = await attempted(uploadCall(session));
-  return judgeUpload(answer) ?? settleUpload(session, answer);
 }

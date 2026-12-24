@@ -15,7 +15,7 @@ export const ImportNameSchema = z
     `1 to ${String(IMPORT_NAME_MAX)} letters, digits, \`.\`, \`_\` and \`-\``,
   )
   .refine((name) => name !== BOOKMARK_IMPORT, {
-    message: "This name is reserved for the bookmark window",
+    error: "This name is reserved for the bookmark window",
   });
 
 export const ImportSchema = z.object({

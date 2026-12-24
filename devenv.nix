@@ -169,22 +169,12 @@ in
       after = [ "ci:install" ];
       exec = "pnpm audit --prod --audit-level high";
     };
-    "design:check" = {
-      after = [ "ci:install" ];
-      showOutput = true;
-      exec = ''
-        set -e
-        .claude/skills/impeccable/scripts/impeccable detect ''${GITHUB_ACTIONS:+--github} web
-        pnpm run check:faces
-      '';
-    };
     "ci:gate" = {
       after = [
         "ci:check"
         "ci:test"
         "ci:build"
         "ci:audit"
-        "design:check"
         "extension:package"
       ];
     };

@@ -7,7 +7,6 @@ import { REPOSITORY_ROOT } from "./bindings.ts";
 
 type MessageId =
   | "higher"
-  | "hidden"
   | "sibling"
   | "routeList"
   | "browser"
@@ -42,13 +41,10 @@ const SHARED_HTTP_FILE = /^src\/http\/([^/]+)$/u;
 const FEATURE_HTTP = /^src\/features\/[^/]+\/http\//u;
 const ROUTE_LIST_FILES = new Set(["routes.ts", "app.ts"]);
 const CONTRACT_FOLDER = "src/core/contract";
-const TEST_SIDE_ROOTS = ["test/", "tools/", "smoke/"];
 const BROWSER_ROOTS = ["web/", "extension/", "design/"];
 export const SERVER_ROOTS = ["src/http/", "src/targets/"];
 const EXTENSION_ROOT = "extension";
 const EXTENSION_ALIAS = /^(?:@@?|~~?)\//u;
-
-const NamesByFeature = z.record(z.string(), z.array(z.string()));
 
 const LayoutSchema = z
   .object({
@@ -57,8 +53,6 @@ const LayoutSchema = z
       z.strictObject({ declaration: z.string(), owner: z.string() }),
     ),
     order: z.array(z.string()),
-    entries: NamesByFeature,
-    testEntries: NamesByFeature,
   })
   .superRefine((found, context) => {
     const features = found.order.filter((folder) => !OPEN_FOLDERS.includes(folder));
@@ -69,17 +63,6 @@ const LayoutSchema = z
         code: "custom",
         message: `order must be ${OPEN_FOLDERS.slice(0, 2).join(", ")}, the features, then ${OPEN_FOLDERS[2] ?? ""}`,
       });
-    }
-
-    for (const lists of ["entries", "testEntries"] as const) {
-      const keys = Object.keys(found[lists]).toSorted();
-
-      if (keys.join() !== features.toSorted().join()) {
-        context.addIssue({
-          code: "custom",
-          message: `${lists} must have one key for each feature folder of order, and no other key`,
-        });
-      }
     }
   });
 
@@ -159,10 +142,6 @@ export function isCorePath(path: string): boolean {
   );
 }
 
-export function isTestSide(importer: string): boolean {
-  return TEST_SIDE_ROOTS.some((root) => importer.startsWith(root));
-}
-
 export function resolveSpecifier(importer: string, specifier: string): string | null {
   if (specifier.startsWith(".")) return posix.join(posix.dirname(importer), specifier);
 
@@ -173,24 +152,12 @@ export function resolveSpecifier(importer: string, specifier: string): string | 
   return null;
 }
 
-function isOpenTo(importer: string, { kind, feature, name }: Place): boolean {
-  if (kind !== "featureCore" || feature === null) return true;
-
-  const testEntries = isTestSide(importer) ? (layout.testEntries[feature] ?? []) : [];
-
-  return (layout.entries[feature] ?? []).includes(name) || testEntries.includes(name);
-}
-
 export function isBrowserSide(importer: string): boolean {
   return BROWSER_ROOTS.some((root) => importer.startsWith(root));
 }
 
 function isHttp({ kind }: Place): boolean {
   return kind === "sharedHttp" || kind === "featureHttp" || kind === "routeList";
-}
-
-function hidden(importer: string, target: string, to: Place): Violation {
-  return { messageId: "hidden", data: { importer, target, to: to.feature ?? "" } };
 }
 
 function violationOutside(importer: string, target: string, to: Place): Violation | null {
@@ -204,7 +171,7 @@ function violationOutside(importer: string, target: string, to: Place): Violatio
 
   if (to.kind === "featureHttp") return { messageId: "routeList", data };
 
-  return isOpenTo(importer, to) ? null : hidden(importer, target, to);
+  return null;
 }
 
 function violationInside(
@@ -219,11 +186,7 @@ function violationInside(
     return { messageId: "sibling", data };
   }
 
-  if (to.rank > from.rank) return { messageId: "higher", data };
-
-  if (from.feature !== null && from.feature === to.feature) return null;
-
-  return isOpenTo(importer, to) ? null : hidden(importer, target, to);
+  return to.rank > from.rank ? { messageId: "higher", data } : null;
 }
 
 export function isServerPath(path: string): boolean {

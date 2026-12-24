@@ -1,4 +1,3 @@
-/* oxlint-disable eslint/max-lines, typescript/prefer-readonly-parameter-types -- One file holds the model, the driver and the laws of the oracle, and its parameters are the test Instance and the framework's Observation. */
 import { AssertionError } from "node:assert";
 
 import { differs, oracleProperty, pass, violation } from "@tanstack/oracles";

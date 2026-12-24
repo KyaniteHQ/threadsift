@@ -4,7 +4,6 @@
   "sortImports": true,
   "ignorePatterns": [
     "**/*.md",
-    "design/prototype/**",
     "design/system/*.css",
     ".claude/skills/**",
     ".agents/skills/impeccable/**",

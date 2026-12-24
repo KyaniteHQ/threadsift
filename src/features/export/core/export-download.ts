@@ -47,8 +47,9 @@ export function zipStream(
 
     if (done) {
       current = null;
+      await pull(controller);
 
-      return pull(controller);
+      return;
     }
 
     controller.enqueue(value);
