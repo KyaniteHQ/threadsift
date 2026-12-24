@@ -50,10 +50,6 @@
   border-radius: var(--r3);
   background: var(--acc-soft);
 }
-[data-style="reading-room"] .reveal .btn-block {
-  --button-rest: var(--bg);
-  --button-over: var(--bg);
-}
 .reveal-title {
   margin: 0;
   font-size: var(--t-body);

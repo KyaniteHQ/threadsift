@@ -206,6 +206,7 @@ Every item here **needs 8**. Items 22–24 can proceed while item 16 waits. Use 
 
 Only the owner can promote an idea to a numbered item with a Check.
 
+- Keep one Style: the owner picks it, and the other Styles go. Then Tailwind CSS can take over more of the hand-written CSS, because one Style needs no layout rules by `data-style`.
 - Desktop and mobile apps.
 - Grok Bot plugin catalog listing once the submission route is known. Requires OAuth on the MCP endpoint.
 - Native Raindrop, Pocket and Karakeep export imports.

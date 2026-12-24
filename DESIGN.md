@@ -115,7 +115,7 @@ components:
 
 ## Overview
 
-Threadsift is a reading library, and the saved text leads. Six Styles draw the same pages in six materials: type, colour, corners, lines and shadows. Each Style also places the frame and the parts of a page in its own way, over one markup. The reading column holds post and comment text at one size and one line length. The metadata, controls and lists around it are smaller and greyer than that text.
+Threadsift is a reading library, and the saved text leads. Four Styles draw the same pages in four materials: type, colour, corners, lines and shadows. Each Style also places the frame and the parts of a page in its own way, over one markup. The reading column holds post and comment text at one size and one line length. The metadata, controls and lists around it are smaller and greyer than that text.
 
 This file describes the app as built. Its last section, Brand Brief, holds the brand's visual rules and names the places where the app differs from them.
 
@@ -123,7 +123,7 @@ Every Look setting is a `data-*` attribute on the app root, and each option swap
 
 ## Colors
 
-Each Style sets every colour in Light, Dark and Sepia. The names below mean the same in all six. The accent carries every selected, focused and linked state.
+Each Style sets every colour in Light, Dark and Sepia. The names below mean the same in every Style. The accent carries every selected, focused and linked state.
 
 ### Primary
 - **Accent** (`accent`, `--acc`): the fill of the main button.
@@ -148,7 +148,7 @@ Sepia is the one warm Theme. Every Style draws it on warm paper.
 
 ## Typography
 
-Each Style brings its own faces, sizes, weights and line heights. The names and what each is for are the same in all six.
+Each Style brings its own faces, sizes, weights and line heights. The names and what each is for are the same in every Style.
 
 ### Hierarchy
 - **Wordmark** (`--t-brand`): "Threadsift" in the Style's own face, size and weight.
@@ -174,7 +174,7 @@ Type sizes are in rem, so the browser's own font size scales them, and the pixel
 
 ## Layout
 
-The masthead is one row at the top of every page: the wordmark, the links to the Library, the Index and the Highlights, and at its end the notice of open Proposals, the Look button and the Menu. Settings has no Look button, because its Look section holds the same choices. Each Style places the parts. Ink centres a large wordmark between the links and the end, Field draws the row on its dark band, and Gallery puts the wordmark on a wall that also holds the page heading. The parts of a row never move while a page loads: the notice stands before the Look button, so its late arrival takes free room.
+The masthead is one row at the top of every page: the wordmark, the links to the Library, the Index and the Highlights, and at its end the notice of open Proposals, the Look button and the Menu. Settings has no Look button, because its Look section holds the same choices. Each Style places the parts. Field draws the row on its dark band, and Gallery puts the wordmark on a wall that also holds the page heading. The parts of a row never move while a page loads: the notice stands before the Look button, so its late arrival takes free room.
 
 Under `--bp-narrow` the three links stand in a bar at the bottom of the window, `--tabs-h` tall, and the row keeps the wordmark and the Menu. The same happens at any wider width where the row does not fit, because the row is measured and not given a pixel width. The Look button stays there while the app is wider than `--bp-narrow`.
 
@@ -197,7 +197,7 @@ Layout follows the width of the app, not of the window, so a preview can draw th
 
 ## Elevation & Depth
 
-The system is flat with tonal layering, plus soft ambient shadows on things that sit above the page. Rows and regions are flat and separated by space and tone. The focused skip button carries the low shadow (`--shadow`). The Look panel, the Menu, the dialogs and the floating paste card carry the high shadow (`--shadow-lg`), over a dimming scrim where they cover the page. The masthead has no shadow. Only Ink draws a hairline under it.
+The system is flat with tonal layering, plus soft ambient shadows on things that sit above the page. Rows and regions are flat and separated by space and tone. The focused skip button carries the low shadow (`--shadow`). The Look panel, the Menu, the dialogs and the floating paste card carry the high shadow (`--shadow-lg`), over a dimming scrim where they cover the page. The masthead has no shadow.
 
 The paste card floats under the paste field at every width, so no row moves when it opens or closes. It covers whatever sits under the field while it shows. An open Reader covers the card. The card is no taller than the window under the masthead and scrolls inside.
 
@@ -229,7 +229,7 @@ The accent button is for a main action, such as Continue reading on the Shelf, t
 
 ### Navigation
 - **Filters:** three groups in one order: Source, Topic and Tag. No group has a box, a separator or a count. Reddit, X and GitHub are their logos, with the name in a tooltip. A chosen Source or Topic is underlined, and a press on it takes it off again. A choice that no Item of the list on show fits is faint and cannot be pressed. The first 5 Topics show, and More topics shows the rest. The Topic filter says its colour with a square in Marker.
-- **Filters on the Highlights page:** the parts of the Library, with the same words. Where the Library opens the filters in a dialog, this page does too. In the other widths they stand in one row under the search field, without the names of the groups. The page has no Topic covers, so in Reading room the Topics are words.
+- **Filters on the Highlights page:** the parts of the Library, with the same words. Where the Library opens the filters in a dialog, this page does too. In the other widths they stand in one row under the search field, without the names of the groups.
 - **Views:** To read, Started and All are plain links after the search field, with no count and no box. The current one takes the text colour and an accent line under it. Each link is a 44px target. A list never says how much is left to read.
 - **Sort order:** a select at the end of the row that holds the search field and the Views. In one column it stands in the filter dialog, whose name is then Filter and sort. Only a screen reader hears how many Items the list holds.
 - **Masthead:** the current page's link carries an underline, or a pen stroke in Marker, and keeps that mark in forced-colours mode. The bar at the bottom of a phone marks it the same way.
@@ -238,21 +238,19 @@ The accent button is for a main action, such as Continue reading on the Shelf, t
 - **Settings list:** the settings in five short groups, each with a mark or a neutral icon and its name. The setting on show keeps its weight and is marked as the Style marks an open page: the marker stroke in Marker, an underline in the others. It carries `aria-current="page"`. The end of a row stays empty until a setting needs the owner, and then says what is wrong in two or three words in the warning colour. Under `--bp-narrow` the list is a page of its own.
 - **Setting:** one heading, then fields with their name above them, with no box round a group. One button per form is filled and the rest are words with an underline. Help sits in a tooltip beside the name it explains. A fact that needs the owner is a line of text in the form, in the warning colour.
 - **Command:** a copyable command is a code box that wraps and never scrolls sideways.
-- **Message:** a card in the text colour, or in the accent colour in Ink and Field, at the bottom of the window, above the page links of a phone and above every page and panel, with one sentence, at most one action and a Close button. A title in it takes two lines at most and is whole for a screen reader. Messages that do not fit the window scroll in their stack, the newest in view. A message covers no more than it needs and moves nothing. Escape closes the newest one from anywhere on the page, unless a menu, a dialog, a panel, a tooltip or a field takes the key, and Escape with the focus in a message closes that one. The message about a deleted Item holds Undo and no Close button while the Item can still come back, and Escape is Undo there.
+- **Message:** a card in the text colour, or in the accent colour in Field, at the bottom of the window, above the page links of a phone and above every page and panel, with one sentence, at most one action and a Close button. A title in it takes two lines at most and is whole for a screen reader. Messages that do not fit the window scroll in their stack, the newest in view. A message covers no more than it needs and moves nothing. Escape closes the newest one from anywhere on the page, unless a menu, a dialog, a panel, a tooltip or a field takes the key, and Escape with the focus in a message closes that one. The message about a deleted Item holds Undo and no Close button while the Item can still come back, and Escape is Undo there.
 - **Page head:** the heading of a page or of a setting takes focus when it opens, and draws no focus ring, as the Reader's title. A page that could not load, an Item or Topic that is not there and an Instance that does not answer each show one heading and one action in place of the page.
 - **Reader bar:** one row that sticks to the top of the Reader, the same at every width: the back control with the name of the page it leads to, Previous and Next, Look settings, the logo of the Source as the link to the original, and More. More holds the mark as read or unread, Delete, and Comments while no Contents lists them. Previous or Next is absent when no Item is left in that direction. A control without a word shows its name in a tooltip on hover or keyboard focus. Escape hides it until the pointer or focus enters the control again. The line along the bar's lower edge fills with the Reading progress.
 
 ### Library (signature)
-The Library holds the Shelf, the search field, the Views, the Sort order, the filters and the Items, in one markup for the six Styles. Under Newest saved the Items stand in groups by age, and under another Sort order they stand in one list. Each Style places the parts in a file of its own, such as `web/src/library-marker.css`, and `web/src/library-layouts.css` holds what several Styles share. From 860px:
+The Library holds the Shelf, the search field, the Views, the Sort order, the filters and the Items, in one markup for all Styles. Under Newest saved the Items stand in groups by age, and under another Sort order they stand in one list. Each Style places the parts in a file of its own, such as `web/src/library-marker.css`, and `web/src/library-layouts.css` holds what several Styles share. From 860px:
 
 | Style | Shelf | Filters | Items |
 |---|---|---|---|
 | Marker | A band in the Topic's colour with the picture beside it, New today at its end, From further back in a row under both | A row under the search field | Rows with the origin before the title, and the title over a pen stroke |
 | Desk | One sheet of paper on the desk, New today and From further back beside it | A column before the Items | Cards of paper in columns |
-| Ink | Three columns: New today, the Item to continue, From further back | A row under the search field | Columns of pictures in one ink |
 | Field | The dark band, with a ruler for the Reading progress | A column after the Items | Rows with the origin after the title |
 | Gallery | A dark wall that stays in view with the Item to continue | A dialog | A list of titles; the picture of a title under the pointer or the focus takes the wall's place |
-| Reading room | A panel in the Topic's colour, then a row of Topics in their colours | A row under the search field, without the Topics | Cards in the Topic's colour |
 
 Between 860px and 1199px, and in one column, Filter opens a dialog with the filters. A Style that reads its parts in another order than Marker changes the order in the page too, so the keyboard and a screen reader follow what the eye sees.
 
@@ -289,10 +287,8 @@ From 860px a Style gives the Reader its own layout, in `web/src/reader-layouts.c
 |---|---|---|
 | Marker | A band in the Topic's colour across the page, the picture at its end | Contents, the text, Highlights and Note |
 | Desk | On the sheet, a small picture beside the title | Contents on the desk, the sheet, Highlights and Note on the desk |
-| Ink | Centred, the picture in one ink under it | Summary, the text between two rules, Contents with Highlights and Note |
 | Field | A dark band with a ruler, the picture at its end | The text, then Summary, Contents, Highlights and Note |
 | Gallery | A dark wall that stays in view, the picture hung on it, Contents at its foot | The wall, then everything else |
-| Reading room | A rounded panel in the Topic's colour | The text, then Contents, Highlights and Note |
 
 From 860px to 1199px no Contents shows, because its column would take the width the text needs. In one column the order is head, Summary, text, comments, Highlights, Note, Related Items.
 
@@ -305,15 +301,15 @@ Selecting text opens a small dark menu with Highlight and Copy, above the select
 ### Pages
 The Topic page, the Index, the Log, the Highlights page, the Proposals page, Settings, Import and Bot setup share one shell: the masthead, then the page heading over one column.
 
-Only a saved Item is a card, so the Items of a Topic page and the groups of the Highlights page are cards in Desk and Reading room, and plain rows or columns in the other Styles. Lists and filters have no boxes, no lines between entries and no counts. A whole row leads to its page, and its name is underlined on hover.
+Only a saved Item is a card, so the Items of a Topic page and the groups of the Highlights page are cards in Desk, and plain rows or columns in the other Styles. Lists and filters have no boxes, no lines between entries and no counts. A whole row leads to its page, and its name is underlined on hover.
 
-The head of a Topic page takes the colour of the Topic in Marker and Reading room, the band in Field and the wall in Gallery. The Index gives each Topic that colour too: a pen stroke behind the name in Marker, and the row itself in Reading room. There are eight Topic colours, given to the Topics in the order they were made, so two Topics can share one from the ninth on, and sooner in a library that an earlier release began.
+The head of a Topic page takes the colour of the Topic in Marker, the band in Field and the wall in Gallery. The Index gives each Topic that colour too, as a pen stroke behind the name in Marker. There are eight Topic colours, given to the Topics in the order they were made, so two Topics can share one from the ninth on, and sooner in a library that an earlier release began.
 
-On the Highlights page the Highlights and the Note of one Item that follow each other stand in one group, and the Item is named once under them. A group takes the colour of its Item's Topic, in the stroke of Marker and the card of Reading room, and an Item without a Topic stays neutral.
+On the Highlights page the Highlights and the Note of one Item that follow each other stand in one group, and the Item is named once under them. In Marker the stroke of a group takes the colour of its Item's Topic, and an Item without a Topic stays neutral.
 
-With Card images On, an Item of a Topic page and a group of the Highlights page show the picture that the Library shows for the Item. Its room has a fixed size, so nothing moves when it loads. An Item without a picture gets no box and no cover, because its title stands beside it. Ink prints the pictures in two colours. Above `--bp-narrow` the Items of a Topic page are a list of names in Gallery, and its wall shows the picture of the first Item that has one, or of the Item under the pointer or the keyboard focus. On the Index a Topic shows the picture of its newest Item that has one, or else the cover of its newest Item. Reading room shows neither, because there the row itself carries the Topic's colour.
+With Card images On, an Item of a Topic page and a group of the Highlights page show the picture that the Library shows for the Item. Its room has a fixed size, so nothing moves when it loads. An Item without a picture gets no box and no cover, because its title stands beside it. Above `--bp-narrow` the Items of a Topic page are a list of names in Gallery, and its wall shows the picture of the first Item that has one, or of the Item under the pointer or the keyboard focus. On the Index a Topic shows the picture of its newest Item that has one, or else the cover of its newest Item.
 
-The Source of an Item is the logo of Reddit, X or GitHub, with no word beside it, also in the Reader. An Article and Other keep the word, because they have no logo. In Ink the logo has the blue of the title beside it.
+The Source of an Item is the logo of Reddit, X or GitHub, with no word beside it, also in the Reader. An Article and Other keep the word, because they have no logo.
 
 The title of the Log, the Proposals page and Bot setup has more room under it than two entries have between them.
 
@@ -327,7 +323,7 @@ Import links stays on the screen as an unavailable button while the list holds n
 An empty state is one heading at Headline size, one line and, where a place helps, one link. It is left-aligned on its column's start edge, with no icon and no centring. A Library with no Item yet holds the paste field itself, with its one filled button, and a link to Import, so the masthead holds none.
 
 ### Doors
-Sign-in, first setup, the owner key reset and the page for an Instance that does not answer have no masthead. They share one layout: the wordmark, one heading, one form and one main button. The page is drawn on the band of the Style, except in Gallery, where the wall holds the wordmark and the form stands beside it. Reading room draws a shelf of Topic colours beside the form. A field keeps the room for its error, so the button does not move when a key is refused.
+Sign-in, first setup, the owner key reset and the page for an Instance that does not answer have no masthead. They share one layout: the wordmark, one heading, one form and one main button. The page is drawn on the band of the Style, except in Gallery, where the wall holds the wordmark and the form stands beside it. A field keeps the room for its error, so the button does not move when a key is refused.
 
 ### Comment tree (signature)
 A reply sits one indent (`--ind`) deeper than its parent, up to 4 levels, so deep threads stay readable. The indent alone shows the depth: no guide lines and no boxes. The author's name opens a comment, with "Author" after the name of the post's author. A comment with replies has a control at its end that folds them to one line of the comment and their count. Context stubs are muted and one line.
@@ -360,7 +356,7 @@ These values stay as literals in the component styles, on purpose. A value that 
 - **Edges.** The width and the offset of focus rings and outlines, the 1px ring of a focused, invalid, pressed or disabled control, the lines under a current link, and the offset of an underline.
 - **Sizes that follow the text.** The `em` and `lh` values that keep a mark, an indent or a margin in step with the text beside it, such as the space between the blocks of a post.
 - **Shares.** Percentages of the box around a part, such as the lines of a loading placeholder, the height of a phone panel and the fade at the end of folded text.
-- **Strengths.** SVG stroke widths, opacity, brightness, and the share of each colour in a `color-mix()`. The two mixes in the panels of Reading room take black and its own dark ink, so that a control on a Topic colour keeps its contrast.
+- **Strengths.** SVG stroke widths, opacity, brightness, and the share of each colour in a `color-mix()`.
 - **Hidden text.** The 1px box that hides text kept for screen readers.
 
 ## Brand Brief
@@ -376,8 +372,8 @@ Where the app and this section differ, a change to the app follows the earlier s
 
 ### Shape language
 
-- Corners belong to the Style: square in Marker, Ink and Gallery, and round in Reading room.
-- Space and tone (page, surface, band, sunk surface) separate regions. A hairline stays only where a Style has one as its material, as between the columns of Ink's Shelf.
+- Corners belong to the Style, such as the square ones of Marker and Gallery.
+- Space and tone (page, surface, band, sunk surface) separate regions. A hairline stays only where a Style has one as its material.
 - A Tag's colour mark is an 8px square in the Tag's hue before the name, and the name is in muted ink.
 - A selected row, card or box never shows that state with a bar down one side. It uses its fill, its text weight, an underline or an edge round the whole part. The newest Highlight of an Item stands on the Highlight colour. In the Reader a quote is set in and larger, with no line.
 
@@ -402,7 +398,7 @@ Where the app and this section differ, a change to the app follows the earlier s
 
 - With Card images On, an Item in the Library with no stored picture, or with one that fails to load, shows a cover in the place and size of the picture, and so does a Topic on the Index. A Related Item, a Topic page, the Highlights page and the Reader show none.
 - A cover holds the Item's own words in the display face, in quotation marks: the first sentence of its text, else of its description, else of its first Kept comment. It takes at most 40 characters and ends at a word. Words that repeat the title are passed over, and an Item with no other words shows the mark of its Source: its logo, a page for an Article or a link for Other.
-- The cover takes the colour of the Item's Topic, and a neutral one while it has none. In Ink every cover has the Style's one ink, and in Desk it is the grey of the page on a card, and the paper of a card on the page itself.
+- The cover takes the colour of the Item's Topic, and a neutral one while it has none. In Desk it is the grey of the page on a card, and the paper of a card on the page itself.
 - Covers are hidden from assistive technology. The Item's link names the Item.
 
 ### What no Style may change
@@ -428,19 +424,18 @@ The icon is a square with an ink bracket that gathers two lines of a kept passag
 
 ### Styles
 
-Marker, Desk, Ink, Field, Gallery and Reading room each have a file in `design/system/styles/`. Marker is the default, so its values also stand on `:root`, and a page without a chosen Style, such as each Extension page, draws Marker. A Style sets every colour in Light, Dark and Sepia, its own wordmark, faces, type sizes, weights, corners, line weights and shadows.
+Marker, Desk, Field and Gallery each have a file in `design/system/styles/`. Marker is the default, so its values also stand on `:root`, and a page without a chosen Style, such as each Extension page, draws Marker. A Style sets every colour in Light, Dark and Sepia, its own wordmark, faces, type sizes, weights, corners, line weights and shadows.
 
-All six set the same names, so a component picks a name by its meaning and never asks which Style is on. Among them are these, which the design system adds for the pages of the Styles:
+All four set the same names, so a component picks a name by its meaning and never asks which Style is on. Among them are these, which the design system adds for the pages of the Styles:
 
 | Names | Meaning |
 |---|---|
 | `--topic`, `--on-topic`, `--on-topic-muted`, `--on-topic-quote` | The colour of a Topic, and the text, small text and quotation on it. Put `data-topic` on the element: the number that `tagHue` gives for the Topic's key, or `none` for an Item without a Topic. |
-| `--stroke` | The pen stroke that Marker draws behind a title, in the colour of the same `data-topic`. The other five set `none`. |
+| `--stroke` | The pen stroke that Marker draws behind a title, in the colour of the same `data-topic`. The other three set `none`. |
 | `--band`, `--on-band` and the other `--band-` names | The coloured region that opens a page, and what sits on it. A Style without such a region gives them the page's own colours. |
 | `--reading`, `--reading-track`, `--reading-h` | The Reading progress line. `-lead` and `-row` are its heights on the lead Item and on a List row. |
 | `--highlight`, `--on-highlight`, `--highlight-flash` | A Highlight, the text on it, and the wash that marks the one the Reader jumps to. |
 | `--notice`, `--notice-bg` | A count that waits for the owner, such as open Proposals. |
-| `--pic-ink`, `--pic-paper` | The two colours in which Ink prints a picture. The other five set `transparent`. |
 | `--f-lede`, `--f-points`, `--f-quote`, `--f-day` | The faces of the Summary, the Key points, a listed Highlight and a day heading. |
 
-`pnpm run check:styles` holds the six to one list of names and to the contrast floor in every Theme: text on the page grounds, on the band and on each Topic colour at 4.5:1, control edges and the Reading progress line at 3:1. It also compares the fill of each pen stroke with its Topic colour, because a stylesheet cannot recolour an SVG image.
+`pnpm run check:styles` holds the four to one list of names and to the contrast floor in every Theme: text on the page grounds, on the band and on each Topic colour at 4.5:1, control edges and the Reading progress line at 3:1. It also compares the fill of each pen stroke with its Topic colour, because a stylesheet cannot recolour an SVG image.

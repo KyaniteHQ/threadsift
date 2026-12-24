@@ -31,10 +31,6 @@
   }
 }
 
-.app[data-style="ink"]:not([data-bp~="narrow"]) .pg[data-column="settings"] > .pg-head {
-  align-items: center;
-}
-
 .app[data-style="gallery"]:not([data-bp~="narrow"]) .st-list,
 [data-style="gallery"] .pg[data-column="settings"] > .pg-head:has(.pg-title) {
   --text: var(--on-band);

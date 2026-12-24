@@ -48,7 +48,10 @@ describe("the shared Look settings an Instance keeps", () => {
 
     assert.deepEqual(await shown(), { theme: "sepia", style: "marker" });
     assert.equal((await saved({ width: "wide" })).status, 204);
-    assert.equal((await instance.send("POST", `${LOOK}/initialize`, { style: "ink" })).status, 200);
+    assert.equal(
+      (await instance.send("POST", `${LOOK}/initialize`, { style: "gallery" })).status,
+      200,
+    );
     assert.deepEqual([rowsWith("style", "broadsheet"), rowsWith("font", "plex")], [1, 1]);
     assert.equal((await saved({ style: "field" })).status, 204);
     assert.deepEqual(await shown(), { theme: "sepia", style: "field", width: "wide" });
@@ -66,7 +69,7 @@ describe("the shared Look settings an Instance keeps", () => {
       );
 
       const zip = await exportedZip(source);
-      const kept = { theme: "sepia", style: "ink", images: "off", width: "narrow" };
+      const kept = { theme: "sepia", style: "field", images: "off", width: "narrow" };
 
       assert.equal((await saved(kept)).status, 204);
       await startedRestore(instance, zip);

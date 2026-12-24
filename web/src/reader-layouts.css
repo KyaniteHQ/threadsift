@@ -1,4 +1,4 @@
-.app:is([data-style="ink"], [data-style="field"], [data-style="reading-room"]) .rd-col {
+.app[data-style="field"] .rd-col {
   flex: none;
 }
 .app:not([data-bp~="single"]) :is(.rd-contents, .rd-mine) {
@@ -7,10 +7,7 @@
   align-self: start;
   max-height: calc(var(--vh) - var(--rd-bar-h) - var(--s5) * 2);
 }
-.app:is([data-style="ink"], [data-style="field"], [data-style="reading-room"]):not(
-    [data-bp~="single"]
-  )
-  .rd-contents {
+.app[data-style="field"]:not([data-bp~="single"]) .rd-contents {
   position: static;
   max-height: none;
 }
@@ -27,7 +24,7 @@
   --band-track: color-mix(in srgb, var(--topic) 78%, var(--on-topic));
   --band-reading: var(--on-topic);
 }
-:is(.app[data-style="marker"], .app[data-style="reading-room"]) .rd-head {
+.app[data-style="marker"] .rd-head {
   --band: var(--topic);
   --on-band: var(--on-topic);
   --band-muted: var(--on-topic);
@@ -35,13 +32,7 @@
   --band-acc: var(--on-topic);
   --band-ctl-line: var(--on-topic);
 }
-:is(
-    .app[data-style="marker"],
-    .app[data-style="field"],
-    .app[data-style="gallery"],
-    .app[data-style="reading-room"]
-  )
-  .rd-head,
+:is(.app[data-style="marker"], .app[data-style="field"], .app[data-style="gallery"]) .rd-head,
 .app[data-style="gallery"]:not([data-bp~="single"]) .rd-contents {
   --text: var(--on-band);
   --muted: var(--band-muted);
@@ -195,135 +186,6 @@
   }
   :is(.rd-head, .rd-state, .rd-main, .rel) {
     padding-inline: 40px;
-  }
-}
-
-.app[data-style="ink"] .rd-pic img {
-  object-position: 50% 42%;
-}
-.app[data-style="ink"] :is(.rel-reason, .nt-field) {
-  color: var(--read-text);
-  font-family: var(--f-read);
-  font-size: max(var(--t-floor), calc(1rem * var(--tz)));
-  line-height: 1.55;
-  word-spacing: 0;
-}
-.app[data-style="ink"] .rd-orig .md p:not(:has(.rd-media)) + p:not(:has(.rd-media)) {
-  margin-top: 0;
-  text-indent: 1.6em;
-}
-.app[data-style="ink"] .md {
-  --mark-bg:
-    linear-gradient(var(--text), var(--text)) 0 100% / 100% 2px no-repeat content-box,
-    var(--highlight) content-box;
-}
-.app[data-style="ink"][data-bp~="single"] .rd-pic {
-  order: 0;
-  aspect-ratio: auto;
-  height: 150px;
-  margin: 14px var(--rd-edge) 0;
-}
-.app[data-style="ink"]:not([data-bp~="single"]) {
-  .reader {
-    --rd-lead-gap: 26px;
-    --rd-part-gap: 44px;
-  }
-  .rd-col {
-    grid-template:
-      "head head head" auto
-      "state state state" auto
-      "dig text toc" auto
-      "dig text mine" 1fr
-      "dig last mine" auto
-      / minmax(calc(17rem * var(--tz)), 1fr) minmax(0, calc(var(--measure-read) + 74px))
-      minmax(calc(17rem * var(--tz)), 1fr);
-    padding-inline: var(--rd-edge);
-  }
-  .rd-main {
-    display: contents;
-  }
-  .rd-head {
-    display: flex;
-    flex-direction: column;
-    padding-top: 30px;
-  }
-  .rd-head:not(:has(.rd-pic)) {
-    padding-bottom: 26px;
-    border-bottom: 1px solid var(--line);
-  }
-  .rd-head-text {
-    align-items: center;
-    text-align: center;
-  }
-  .rd-title {
-    max-width: 15.5em;
-  }
-  :is(.rd-meta, .rd-filed, .rd-filed .tags) {
-    justify-content: center;
-    font-size: 1.25rem;
-  }
-  .rd-meta {
-    margin-top: 14px;
-  }
-  .rd-pic {
-    height: 220px;
-    margin-top: 20px;
-  }
-  .rd-dig {
-    align-self: start;
-    padding-inline-end: 28px;
-  }
-  .rd-dig + .rd-text {
-    padding-top: var(--rd-lead-gap);
-  }
-  :is(.rd-text, .rel) {
-    padding-inline: 36px;
-    border-inline: 1px solid var(--line);
-  }
-  .rd-contents {
-    margin-top: 26px;
-    padding-inline-start: 28px;
-  }
-  .rd-mine {
-    margin-top: 26px;
-    margin-inline-start: calc(28px - var(--s3));
-  }
-}
-.app[data-style="ink"]:not([data-bp~="single"], [data-bp~="wide"])
-  .rd-col:not(:has(> .rd-main > .rd-dig))
-  :is(.rd-text, .rel) {
-  border-inline-start: 0;
-}
-@media (min-height: 48em) {
-  .app[data-style="ink"]:not([data-bp~="wide"]) .rd-dig {
-    position: sticky;
-    top: var(--rd-bar-h);
-    max-height: calc(var(--vh) - var(--rd-bar-h));
-    overflow-y: auto;
-  }
-}
-.app[data-style="ink"][data-bp~="wide"]:not([data-bp~="single"]) {
-  .rd-col {
-    grid-template:
-      "head head" auto
-      "state state" auto
-      "dig text" auto
-      "mine text" 1fr
-      "mine last" auto
-      / minmax(0, 1fr) minmax(0, 2fr);
-  }
-  .rd-pic {
-    height: 180px;
-  }
-  :is(.rd-text, .rel) {
-    padding-inline: 28px 0;
-    border-inline-end: 0;
-  }
-  .rd-dig {
-    padding-inline-end: var(--s5);
-  }
-  .rd-mine {
-    margin-inline: calc(var(--s3) * -1) var(--s3);
   }
 }
 
@@ -524,78 +386,4 @@
     grid-template-columns: minmax(0, 1fr);
     gap: var(--s5);
   }
-}
-
-.app[data-style="reading-room"] :is(.rd-summary, .rel-link, .md .h) {
-  word-spacing: var(--display-word-spacing);
-}
-.app[data-style="reading-room"]:not([data-bp~="phone"]) .reader-slot {
-  --rd-row-h: 64px;
-}
-.app[data-style="reading-room"] .rd-head {
-  overflow: hidden;
-  border-radius: var(--lead-r);
-}
-.app[data-style="reading-room"][data-bp~="single"] {
-  .reader {
-    --rd-lead-gap: 26px;
-  }
-  .rd-head {
-    width: calc(100% - (var(--rd-edge) - 8px) * 2);
-    margin-inline: auto;
-    border-radius: 24px;
-  }
-  .rd-head-text {
-    padding-inline: var(--rd-gutter-s);
-  }
-}
-.app[data-style="reading-room"]:not([data-bp~="single"]) {
-  .reader {
-    --rd-in: clamp(0px, calc((100% - 1240px) / 2), 100px);
-    --rd-bar-side: calc(var(--rd-edge) + var(--rd-in));
-    --rd-part-gap: 48px;
-  }
-  .rd-progress {
-    inset-inline: var(--rd-bar-side);
-    border-radius: 2px;
-  }
-  .rd-col {
-    grid-template:
-      "head head" auto
-      "state state" auto
-      "main toc" auto
-      "main mine" 1fr
-      "last mine" auto
-      / minmax(0, var(--measure-read)) 272px;
-    justify-content: space-between;
-    column-gap: 48px;
-    padding: 14px calc(var(--rd-edge) + var(--rd-in) + 40px) 72px;
-  }
-  .rd-head {
-    display: grid;
-    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
-    column-gap: 32px;
-    margin-inline: -40px;
-    padding-inline-start: 40px;
-  }
-  .rd-head:not(:has(.rd-pic)) {
-    grid-template-columns: minmax(0, 1fr);
-    padding-inline-end: 40px;
-  }
-  .rd-head-text {
-    padding-block: 34px 30px;
-  }
-  .rd-pic {
-    min-height: 260px;
-  }
-  .rd-contents {
-    margin-top: var(--rd-lead-gap);
-  }
-  .rd-mine {
-    margin-top: 28px;
-  }
-}
-.app[data-style="reading-room"][data-bp~="wide"]:not([data-bp~="single"]) .rd-col {
-  grid-template-columns: minmax(0, 1fr) 230px;
-  column-gap: 32px;
 }

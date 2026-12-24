@@ -36,9 +36,6 @@
 .bones :is(.ix-row, .ti-row, .hp-group) {
   min-width: 0;
 }
-[data-style="reading-room"] .bones :is(.ix-row, .ti-row, .hp-group) {
-  background: color-mix(in srgb, var(--skeleton) 50%, var(--bg));
-}
 .bones :is(.ix-name, .ix-line, .ti-name, .ti-from, .ti-sum, .hp-quote, .hp-item) {
   display: block;
   margin-block: 0;

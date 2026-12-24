@@ -46,22 +46,20 @@ As Items arrive, the agent writes an overview for each Topic page and picks up t
 
 ### Choose a look
 
-Settings has 6 Styles. Each has its own layout, type and colours.
+Settings has 4 Styles. Each has its own layout, type and colours.
 
 | Style | What it looks like |
 | --- | --- |
 | Marker (default) | Heavy slab serif titles and pen strokes in the colour of the Topic |
 | Desk | Paper cards on a grey desk |
-| Ink | One blue ink on cream paper, set in columns |
 | Field | Bold sans serif titles under a dark green band |
 | Gallery | The Item to continue on a dark wall, beside a list of titles |
-| Reading room | Round panels and cards in the colours of the Topics |
 
-<img src="docs/assets/styles.webp" alt="The library in Light in six Styles. From the top left: Marker, Desk, Ink, Field, Gallery and Reading room.">
+<img src="docs/assets/styles.webp" alt="The library in Light in four Styles. From the top left: Marker, Desk, Field and Gallery.">
 
 The 4 Themes are Light, Dark, Sepia and System, which follows your device. You can also set the text size, the text width and the card images. Every page fits a phone, where Library, Index and Highlights stand in a bar at the bottom.
 
-<img src="docs/assets/phone.webp" alt="Three phone screens: the library in Marker with Light, an article in Field with Dark, and the Home servers Topic page in Reading room with Sepia.">
+<img src="docs/assets/phone.webp" alt="Three phone screens: the library in Marker with Light, an article in Field with Dark, and the Home servers Topic page in Gallery with Sepia.">
 
 ## Ways to save a link
 

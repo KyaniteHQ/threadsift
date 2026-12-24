@@ -63,17 +63,12 @@ export function HighlightsTools({
           search={page.search}
         />
         {filterDialog ? (
-          <FilterDialog
-            filtering={filtering}
-            topics
-            button={button}
-            done={HIGHLIGHTS_PAGE.showFiltered}
-          >
+          <FilterDialog filtering={filtering} button={button} done={HIGHLIGHTS_PAGE.showFiltered}>
             {null}
           </FilterDialog>
         ) : null}
       </div>
-      <FilterRow dialog={filterDialog} topics filtering={filtering} button={button} />
+      <FilterRow dialog={filterDialog} filtering={filtering} button={button} />
     </div>
   );
 }

@@ -25,7 +25,7 @@ const VALUES = {
   width: ["narrow", "medium", "wide"],
   images: ["on", "off"],
 } as const;
-const STYLES = ["marker", "desk", "ink", "field"] as const;
+const STYLES = ["marker", "desk", "gallery", "field"] as const;
 const KEYS = ["theme", "width", "images", "style"] as const;
 const SEQUENCES = 400;
 const STEPS = 24;

@@ -88,7 +88,7 @@ interface NamedProps<Row extends CountedName = CountedName> {
   readonly pick: (key: string | null) => void;
 }
 
-export function visibleRows<Row extends CountedName>({
+function visibleRows<Row extends CountedName>({
   rows,
   chosen,
   searching,
@@ -96,7 +96,7 @@ export function visibleRows<Row extends CountedName>({
   return searching ? rows.filter((row) => row.count > 0 || row.key === chosen) : rows;
 }
 
-export function shortRows<Row extends CountedName>(
+function shortRows<Row extends CountedName>(
   rows: ReadonlyArray<Row>,
   chosen: string | null,
 ): ReadonlyArray<Row> {

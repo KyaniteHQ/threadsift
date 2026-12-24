@@ -165,18 +165,18 @@ export async function checkRefusedStyle(page: Page): Promise<void> {
   });
   try {
     await opener(page).click();
-    await pick(page, "Ink");
+    await pick(page, "Field");
     await pick(page, "Dark");
     await expect.poll(() => storedLook(page)).toMatchObject({ theme: "dark", style: "marker" });
     await expect(lookPanel(page).getByRole("alert")).toHaveCount(0);
     await page.reload();
-    await expect(root).toHaveAttribute("data-style", "ink");
+    await expect(root).toHaveAttribute("data-style", "field");
     await expect(root).toHaveAttribute("data-theme", "dark");
   } finally {
     await page.unroute(pattern);
   }
   await page.reload();
-  await expect.poll(() => storedLook(page)).toMatchObject({ theme: "dark", style: "ink" });
+  await expect.poll(() => storedLook(page)).toMatchObject({ theme: "dark", style: "field" });
 }
 
 export async function checkFullStorage(page: Page): Promise<void> {

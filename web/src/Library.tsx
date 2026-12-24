@@ -41,9 +41,5 @@ export function Library(props: Omit<LibraryContentProps, "library">) {
 
   useEarlyDetail(props.route.openId);
 
-  return props.look.ready ? (
-    <LibraryContent {...props} library={library} />
-  ) : (
-    <LoadingLibrary look={props.look} />
-  );
+  return props.look.ready ? <LibraryContent {...props} library={library} /> : <LoadingLibrary />;
 }

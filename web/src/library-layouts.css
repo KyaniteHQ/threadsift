@@ -41,8 +41,8 @@
     margin-block-start: auto;
   }
 
-  &:is([data-style="marker"], [data-style="ink"], [data-style="reading-room"]) .rail .fl-h,
-  &:is([data-style="marker"], [data-style="ink"], [data-style="reading-room"]) .rail .sel > .label,
+  &[data-style="marker"] .rail .fl-h,
+  &[data-style="marker"] .rail .sel > .label,
   .hp-tools .rail .fl-h,
   .hp-tools .rail .sel > .label {
     position: absolute;
@@ -113,7 +113,7 @@
   }
 }
 
-.app:where([data-style="desk"], [data-style="field"], [data-style="reading-room"]) {
+.app:where([data-style="desk"], [data-style="field"]) {
   &[data-bp~="wide"] {
     --older-pic: 84px;
   }
@@ -189,34 +189,6 @@
   }
   .lib-body {
     padding: 0 var(--edge) var(--s6);
-  }
-  .tcs {
-    padding-block-start: 0;
-  }
-  .tc-list {
-    display: flex;
-    overflow-x: auto;
-    gap: 12px;
-    padding: 8px var(--edge);
-    scrollbar-width: none;
-
-    > li {
-      flex: 0 0 150px;
-    }
-  }
-  .tc-list[data-all] {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-    overflow: visible;
-  }
-  .tc {
-    min-height: 80px;
-  }
-  .tc-name {
-    font-size: 1.0625rem;
-  }
-  .tc-more {
-    padding-inline: var(--edge);
   }
 
   .it-day {

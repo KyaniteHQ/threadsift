@@ -65,7 +65,7 @@ export function LibraryContents({
 
   return (
     <>
-      <LibraryTop view={view} look={look} filtering={filtering} />
+      <LibraryTop view={view} look={look} />
       <LibraryTools view={view} look={look} filtering={filtering} button={filterButton} />
       <div key={list.status === "loading" ? "ghost" : "list"} className="lib-body">
         {railLast ? [body, rail] : [rail, body]}

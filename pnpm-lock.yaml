@@ -284,12 +284,6 @@ importers:
       '@fontsource-variable/besley':
         specifier: 5.3.1
         version: 5.3.1
-      '@fontsource-variable/inter':
-        specifier: 5.3.2
-        version: 5.3.2
-      '@fontsource-variable/libre-caslon-condensed':
-        specifier: 5.3.2
-        version: 5.3.2
       '@fontsource-variable/libre-franklin':
         specifier: 5.3.1
         version: 5.3.1
@@ -306,9 +300,6 @@ importers:
         specifier: 5.3.1
         version: 5.3.1
       '@fontsource/cutive':
-        specifier: 5.3.1
-        version: 5.3.1
-      '@fontsource/libre-caslon-text':
         specifier: 5.3.1
         version: 5.3.1
       '@modelcontextprotocol/client':
@@ -986,12 +977,6 @@ packages:
   '@fontsource-variable/besley@5.3.1':
     resolution: {integrity: sha512-DEOf6CiIKUJfkiq8CRxTryBik7EYlaSRySL+84daXJv5JUYLVtkpNkzVIO6gyjTdwkVu0OZq6a+gn/U6ViJ2/g==}
 
-  '@fontsource-variable/inter@5.3.2':
-    resolution: {integrity: sha512-uCZvVMkXSHx/ZIfx4ahVFFH1iyI+Lm2utPI5X12NXXfoAjWBm50tC6N9clm5vBrAl0Fm0sa5Vrnr1qYGcEs67A==}
-
-  '@fontsource-variable/libre-caslon-condensed@5.3.2':
-    resolution: {integrity: sha512-vVpMIzOT0+CReyLkGkg2XOvR5pfjfMoCikXbsuaffH5rpJNtwuoNf+s9WBpnLri3noU/+TUpv3soxRz86GyMLQ==}
-
   '@fontsource-variable/libre-franklin@5.3.1':
     resolution: {integrity: sha512-pjWTrc/QID+z7QxHO8mwSiOnRJyu1fPNm85fOQjbtOQjPRl5keeoHryOqu5zeeUx8pf45FfaImVsBzJNgvAQJg==}
 
@@ -1009,9 +994,6 @@ packages:
 
   '@fontsource/cutive@5.3.1':
     resolution: {integrity: sha512-rVkD56C6GypI+IKx9syi2fQqJBKUeEOTzkNZ71r+WjHjnOwq/kTtLuqAN0txaypO03HyLdgGJ2O7GqZE9g0t6A==}
-
-  '@fontsource/libre-caslon-text@5.3.1':
-    resolution: {integrity: sha512-avwhEHOaj5FuB4negxYOcmOKw9qehZw/KVqZKbxhT5cQEm7XRzttv3f5+eJKVPlxYvMcOW3pCDZPle9K69XzIw==}
 
   '@fregante/relaxed-json@2.0.0':
     resolution: {integrity: sha512-PyUXQWB42s4jBli435TDiYuVsadwRHnMc27YaLouINktvTWsL3FcKrRMGawTayFk46X+n5bE23RjUTWQwrukWw==}
@@ -4855,10 +4837,6 @@ snapshots:
 
   '@fontsource-variable/besley@5.3.1': {}
 
-  '@fontsource-variable/inter@5.3.2': {}
-
-  '@fontsource-variable/libre-caslon-condensed@5.3.2': {}
-
   '@fontsource-variable/libre-franklin@5.3.1': {}
 
   '@fontsource-variable/literata@5.3.1': {}
@@ -4870,8 +4848,6 @@ snapshots:
   '@fontsource/belleza@5.3.1': {}
 
   '@fontsource/cutive@5.3.1': {}
-
-  '@fontsource/libre-caslon-text@5.3.1': {}
 
   '@fregante/relaxed-json@2.0.0': {}
 

@@ -19,10 +19,8 @@ import {
 const DISPLAY_FACES = {
   marker: "Besley Variable",
   desk: "Cutive",
-  ink: "Libre Caslon Condensed Variable",
   field: "National Park Variable",
   gallery: "Belleza",
-  "reading-room": "Literata Variable",
 } as const;
 
 export async function checkTextWidth(page: Page): Promise<void> {

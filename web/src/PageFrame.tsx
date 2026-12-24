@@ -1,7 +1,6 @@
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 
-import { Books } from "./Books.tsx";
 import { HelpTip } from "./HelpTip.tsx";
 import { InternalLink } from "./InternalLink.tsx";
 import { Masthead } from "./Masthead.tsx";
@@ -72,7 +71,6 @@ export function PageBody({
   return (
     <div className="pg" data-column={column} inert={inert}>
       {children}
-      {column === "notice" ? <Books /> : null}
     </div>
   );
 }
