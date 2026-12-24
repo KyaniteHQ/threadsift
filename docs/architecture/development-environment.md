@@ -55,6 +55,6 @@ No check covers these images. After a change to a screen they show, to the made-
 
 ## Cloud sessions
 
-- **Claude Code on the web.** The setup script is in the environment settings on claude.ai, not in this repository. It installs `threadsift-task`, which runs `gate`, `smoke:worker`, `container:build` and `smoke:container`. Keep its Podman at version 5, because the VM has only cgroups v1 and Podman 6 refuses them.
+- **Claude Code on the web.** The setup script is in the environment settings on claude.ai, not in this repository. It installs `threadsift-task`, which runs `gate`, `smoke:worker`, `container:build` and `smoke:container`. It uses no Nix or devenv, and `smoke:container` runs on the VM's own Docker: the VM has only cgroups v1, which Podman 6 refuses, and Ubuntu's Podman 4 cannot build the `Containerfile` and removes Docker when it is installed. It installs the push hook but no commit hook.
 - **Amp orb.** `.agents/setup` and `.agents/resume` prepare it. Leave the pre-setup script in the Amp project settings empty, because the one stored there overwrote `.agents/resume`. The agent's shell has no devenv environment, so use `devenv shell -- <command>`. `smoke:container` does not run in a self-hosted orb, which refuses new user namespaces.
 - **Do not delete two odd lines.** `.gitignore` re-includes `.envrc`, because Amp ignores `.env*` and the Extension package refuses an ignored file. The 1 MiB file that `.agents/resume` writes keeps the tests off a `/dev/shm` that forbids running scripts.
