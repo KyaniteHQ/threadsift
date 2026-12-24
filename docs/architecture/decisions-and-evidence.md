@@ -34,7 +34,7 @@ Each file of the production build, compressed with `gzipSync` of Node 26 and add
 
 | | Base | Four Styles |
 | --- | ---: | ---: |
-| JavaScript, first page | 187.5 | 251.8 |
+| JavaScript, first page | 187.1 | 251.5 |
 | JavaScript, whole app | 337.9 | 405.1 |
 | CSS, first page | 21.0 | 31.6 |
 | CSS, whole app | 22.1 | 37.8 |

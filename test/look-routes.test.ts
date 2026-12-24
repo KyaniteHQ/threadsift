@@ -69,7 +69,7 @@ describe("the shared Look settings an Instance keeps", () => {
       );
 
       const zip = await exportedZip(source);
-      const kept = { theme: "sepia", style: "gallery", images: "off", width: "narrow" };
+      const kept = { theme: "sepia", style: "field", images: "off", width: "narrow" };
 
       assert.equal((await saved(kept)).status, 204);
       await startedRestore(instance, zip);

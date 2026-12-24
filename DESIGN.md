@@ -123,7 +123,7 @@ Every Look setting is a `data-*` attribute on the app root, and each option swap
 
 ## Colors
 
-Each Style sets every colour in Light, Dark and Sepia. The names below mean the same in all six. The accent carries every selected, focused and linked state.
+Each Style sets every colour in Light, Dark and Sepia. The names below mean the same in every Style. The accent carries every selected, focused and linked state.
 
 ### Primary
 - **Accent** (`accent`, `--acc`): the fill of the main button.
@@ -148,7 +148,7 @@ Sepia is the one warm Theme. Every Style draws it on warm paper.
 
 ## Typography
 
-Each Style brings its own faces, sizes, weights and line heights. The names and what each is for are the same in all six.
+Each Style brings its own faces, sizes, weights and line heights. The names and what each is for are the same in every Style.
 
 ### Hierarchy
 - **Wordmark** (`--t-brand`): "Threadsift" in the Style's own face, size and weight.
