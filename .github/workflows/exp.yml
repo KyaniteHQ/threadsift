@@ -1,0 +1,106 @@
+name: exp
+on:
+  push:
+    branches: [claude/project-thread-v8e1yc]
+permissions:
+  contents: read
+jobs:
+  caches:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: cold install, no cache
+        run: |
+          time npm install --global corepack@0.36.0
+          corepack enable pnpm
+          echo "pnpm_config_store_dir=$RUNNER_TEMP/pnpm-store" >> "$GITHUB_ENV"
+          export pnpm_config_store_dir=$RUNNER_TEMP/pnpm-store
+          time pnpm --version
+          time pnpm install --frozen-lockfile
+          du -sh $RUNNER_TEMP/pnpm-store node_modules ~/.cache/node/corepack ~/.local/share/pnpm || true
+          find ~ -maxdepth 6 -name '*pnpm*' -not -path '*/work/*' | head -20
+      - name: sizes
+        run: |
+          time tar -C "$RUNNER_TEMP" -cf - pnpm-store | zstd -T0 -3 | wc -c
+          time tar -cf - node_modules extension/node_modules | zstd -T0 -3 | wc -c
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules
+          key: exp-nm-${{ hashFiles('pnpm-lock.yaml') }}-1
+        continue-on-error: true
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/pnpm-store
+          key: exp-store-${{ hashFiles('pnpm-lock.yaml') }}-1
+        continue-on-error: true
+  restore:
+    needs: caches
+    runs-on: ubuntu-26.04
+    timeout-minutes: 6
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [nm, store]
+        n: [1, 2]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: matrix.what == 'nm'
+        with:
+          path: node_modules
+          key: exp-nm-${{ hashFiles('pnpm-lock.yaml') }}-1
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: matrix.what == 'store'
+        with:
+          path: ${{ runner.temp }}/pnpm-store
+          key: exp-store-${{ hashFiles('pnpm-lock.yaml') }}-1
+      - run: |
+          npm install --global corepack@0.36.0
+          corepack enable pnpm
+          export pnpm_config_store_dir=$RUNNER_TEMP/pnpm-store
+          time pnpm --version
+          time pnpm install --frozen-lockfile
+          time pnpm exec oxlint --version
+          time pnpm exec playwright install --only-shell chromium
+          time pnpm run check
+  podman:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-podman
+      - name: diagnose
+        env:
+          THREADSIFT_CACHE_FROM: ghcr.io/kyanitehq/threadsift
+        run: |
+          df -h / /mnt; podman --version; nproc; free -m
+          time podman info > info.txt; grep -A12 'graphDriver\|graphRoot' info.txt
+          time podman image exists foo || true
+          time tools/image-build.sh localhost/threadsift:smoke 2>&1 | ts '%.s' | cut -c1-200
+          for i in 1 2; do
+            start=$(date +%s%3N)
+            podman run -d --rm --name t$i --publish 127.0.0.1:880$i:8080 --env SETUP_CODE=ssssssssssssssssssssssssssssssssssss --env THREADSIFT_SECRET_KEY=$(openssl rand -hex 32) localhost/threadsift:smoke
+            echo "run returned $(( $(date +%s%3N) - start ))"
+            until curl -sf -o /dev/null http://127.0.0.1:880$i/api/session; do sleep 0.05; done
+            echo "ready $(( $(date +%s%3N) - start ))"
+          done
+          podman history localhost/threadsift:smoke
+      - name: build without the registry cache
+        run: |
+          podman rm -af; podman rmi -af
+          time tools/image-build.sh localhost/threadsift:smoke 2>&1 | ts '%.s' | cut -c1-200
