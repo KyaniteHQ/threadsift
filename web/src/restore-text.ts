@@ -21,7 +21,6 @@ export const RESTORE_TEXT = {
   uploadFailed: "Couldn’t upload a part of the zip. Choose the same zip to continue.",
   checking: "Checking the zip…",
   running: "Restoring…",
-  waitingStatus: "Waiting to restore files…",
   done: "Restore finished",
   enterAgain:
     "The zip holds no provider key, owner key or agent tokens. This instance keeps its owner key and any saved provider. You can add a provider and create agent tokens in Settings.",
@@ -57,12 +56,6 @@ const PHASE_TEXT = {
   highlights: "Checking highlights…",
   finish: "Finishing…",
 } as const satisfies Record<RunningPhase, string>;
-
-const FILE_WAIT_ONE =
-  "The wait has up to {minutes} minute left. An earlier restore may still be writing files.";
-
-const FILE_WAIT_MANY =
-  "The wait has up to {minutes} minutes left. An earlier restore may still be writing files.";
 
 const SO_FAR = "{records} so far";
 
@@ -117,8 +110,8 @@ const REFUSAL_TEXT = {
     "This instance already holds items or other library records. A restore needs an empty library.",
   "restore-open":
     "Another restore is waiting for an upload, running, or stopped after a failed step. Reload the page to finish or cancel it first.",
-  "legacy-upload":
-    "This upload started before the update and can’t continue. After cancellation, choose the zip again in an empty library.",
+  "older-version":
+    "This restore was started by an older version of Threadsift, so it can’t continue.",
   "not-uploading":
     "The restore is already past its upload. This attempt stopped. Check the restore status.",
   "vault-busy":
@@ -194,6 +187,7 @@ export function failureLabel(view: Readonly<RestoreStatus>): string | null {
     case "cancelling":
     case "done":
     case "cancelled":
+    case "older-version":
       return null;
     default:
       return view satisfies never;
@@ -210,13 +204,8 @@ export function interruptedLabel(received: number, parts: number): string {
 
 export function runningLabel({
   phase,
-  fileWait,
 }: Readonly<Extract<RestoreStatus, { state: "running" }>>): string {
-  return fileWait === null
-    ? PHASE_TEXT[phase]
-    : plural(fileWait.minutesLeft, FILE_WAIT_ONE, FILE_WAIT_MANY, {
-        minutes: groupedNumber(fileWait.minutesLeft),
-      });
+  return PHASE_TEXT[phase];
 }
 
 export function soFarLabel(records: number): string {

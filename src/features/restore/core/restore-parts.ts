@@ -1,11 +1,6 @@
 import { and, eq, inArray, lt, or, sql } from "drizzle-orm";
 
-import {
-  RESTORE_FILES_ROOT,
-  finalKeyOf,
-  ownerIdOf,
-  restoreFilesPrefix,
-} from "../../../core/contract/file-keys.ts";
+import { RESTORE_FILES_ROOT, finalKeyOf, ownerIdOf } from "../../../core/contract/file-keys.ts";
 import { RESTORE_PARTS_KEEP_MS } from "../../../core/contract/restore-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
@@ -19,14 +14,7 @@ import { selectedParts } from "./restore-manifest.ts";
 import { KEPT_FOR_RESUME } from "./restore-state.ts";
 
 export async function removeParts(files: FileStore, run: Readonly<RestoreRow>) {
-  if (run.partManifest !== null) {
-    await files.delete(Array.from(selectedParts(run).values()));
-    return;
-  }
-
-  await deleteMatching(files, restoreFilesPrefix(run.id), (keys) =>
-    Promise.resolve(keys.filter((key) => /\/part-[1-9][0-9]*$/u.test(key))),
-  );
+  await files.delete(Array.from(selectedParts(run).values()));
 }
 
 type PartPorts = Pick<JobPorts, "db" | "files">;

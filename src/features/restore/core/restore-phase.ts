@@ -30,7 +30,7 @@ export function phaseUnit(
   source: Readonly<ZipSource>,
   fence: UnitFence,
 ): Promise<JobOutcome> {
-  const phase = run.phase === "undoing" ? "undoing" : copyPhase(run.phase, run.generationFiles);
+  const phase = run.phase === "undoing" ? "undoing" : copyPhase(run.phase);
 
   switch (phase) {
     case "check":

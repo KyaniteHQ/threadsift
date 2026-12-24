@@ -1,4 +1,4 @@
-import { and, desc, eq, lt, notInArray, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 
 import {
   CountsSchema,
@@ -11,11 +11,9 @@ import {
   generationPhase,
   FinishedAtSchema,
   RESTORE_PARTS_KEEP_MS,
-  RESTORE_SETTLE_MS,
   RestoreRefusalSchema,
 } from "../../../core/contract/restore-contract.ts";
 import type { RestoreStatus, RunningPhase } from "../../../core/contract/restore-contract.ts";
-import { MINUTE_MS } from "../../../core/contract/time-units.ts";
 import { BACKUP_TABLES, backupTable } from "../../../core/kernel/backup-tables.ts";
 import { rowWithHighestId, rowById } from "../../../core/kernel/database.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -52,6 +50,19 @@ export async function isNewestRestore(db: Database, id: number): Promise<boolean
 
 export function restoreById(db: Database, id: number): Promise<RestoreRow | null> {
   return rowById(db, restoreRuns, id);
+}
+
+export function startedByOlderVersion({
+  state,
+  partManifest,
+}: Readonly<Pick<RestoreRow, "state" | "partManifest">>): boolean {
+  return (
+    partManifest === null &&
+    (state === "uploading" ||
+      state === "running" ||
+      state === "paused" ||
+      state === "cancel-failed")
+  );
 }
 
 const SWEEP_CLAIMED_AT = sql`coalesce((select ${scheduledRuns.lastRunAt} from ${scheduledRuns} where ${scheduledRuns.task} = ${SWEEP_TASK}), 0)`;
@@ -141,71 +152,24 @@ async function uploadingStatus(
     bytes: run.bytes,
     parts: run.parts,
     partBytes: run.partBytes,
-    ...(run.partManifest === null ? { legacyUpload: true as const } : null),
     received: (await receivedParts(files, run)).toSorted((left, right) => left - right),
   };
 }
 
-export async function olderFilesAt(
-  db: Database,
-  run: Pick<RestoreRow, "id" | "generationFiles">,
-): Promise<number | null> {
-  const [older] = await db
-    .select({ at: sql<number | null>`max(${restoreRuns.updatedAt})` })
-    .from(restoreRuns)
-    .where(
-      and(
-        lt(restoreRuns.id, run.id),
-        run.generationFiles ? eq(restoreRuns.generationFiles, false) : undefined,
-        notInArray(restoreRuns.phase, [
-          "upload",
-          "check",
-          "tables",
-          generationPhase("check"),
-          generationPhase("tables"),
-        ]),
-      ),
-    );
+export function copyPhase(phase: string): RunningPhase {
+  const match = COPY_RESTORE_PHASES.find((name) => phase === generationPhase(name));
 
-  return older?.at ?? null;
-}
-
-export function waitAfter(olderAt: number | null) {
-  if (olderAt === null) return null;
-
-  const now = Date.now();
-  const until = Math.min(olderAt, now) + RESTORE_SETTLE_MS;
-  return until > now ? { until, minutesLeft: Math.ceil((until - now) / MINUTE_MS) } : null;
-}
-
-async function fileWait(db: Database, run: Readonly<RestoreRow>) {
-  return waitAfter(await olderFilesAt(db, run));
-}
-
-export function copyPhase(phase: string, generationFiles: boolean): RunningPhase {
-  const match = COPY_RESTORE_PHASES.find(
-    (name) => phase === (generationFiles ? generationPhase(name) : name),
-  );
-
-  if (match === undefined) throw new Error("The Restore phase does not match its file layout");
+  if (match === undefined) throw new Error("The Restore phase is not a copy phase");
 
   return match;
 }
 
-async function runningStatus(
-  db: Database,
-  run: Readonly<RestoreRow>,
-  library: LibraryState,
-): Promise<RestoreStatus> {
-  const phase = copyPhase(run.phase, run.generationFiles);
-  const fileWaiting = phase === "files" ? await fileWait(db, run) : null;
-
+function runningStatus(run: Readonly<RestoreRow>, library: LibraryState): RestoreStatus {
   return {
     state: "running",
     ...library,
     id: run.id,
-    phase,
-    fileWait: fileWaiting,
+    phase: copyPhase(run.phase),
     ...countsOf(run).counts,
   };
 }
@@ -230,11 +194,13 @@ export async function restoreStatus(ports: StatusPorts): Promise<RestoreStatus> 
 
   const { id } = run;
 
+  if (startedByOlderVersion(run)) return { state: "older-version", ...library, id };
+
   switch (run.state) {
     case "uploading":
       return uploadingStatus(ports, run, library);
     case "running":
-      return runningStatus(ports.db, run, library);
+      return runningStatus(run, library);
     case "paused":
       return { state: "paused", ...library, id, resumable: await keepsEveryPart(ports, run) };
     case "cancelling":

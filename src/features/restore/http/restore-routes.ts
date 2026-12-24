@@ -35,7 +35,8 @@ import {
   OPEN,
   PARTS_GONE,
   PARTS_MISSING,
-  LEGACY_UPLOAD,
+  RESUME_WITHOUT_PARTS,
+  OLDER_VERSION,
   PAST_UPLOAD,
   START_DESCRIPTION,
   STATUS_DESCRIPTION,
@@ -101,8 +102,8 @@ const partRoute = createRoute({
     ...accessRefusals(PART_OWNER),
     404: jsonBody(ErrorResponseSchema, "No restore has this id, or it has no such part."),
     409: jsonBody(
-      restoreAnswerSchema("legacy-upload", "not-uploading"),
-      "`code` is `not-uploading`: the upload closed before this part could be selected. Or `legacy-upload`: cancel the upload from before the update and upload the zip again.",
+      restoreAnswerSchema("older-version", "not-uploading"),
+      "`code` is `not-uploading`: the upload closed before this part could be selected. Or `older-version`: an older version of Threadsift started the restore. Cancel it and upload the zip again.",
     ),
     413: jsonBody(TooLargeResponseSchema, "The limit is the `partBytes` of the restore."),
   },
@@ -123,8 +124,8 @@ const startRoute = createRoute({
     ...accessRefusals(OWNER),
     404: jsonBody(ErrorResponseSchema, "No restore has this id."),
     409: jsonBody(
-      restoreAnswerSchema("legacy-upload", "library-not-empty", "not-uploading", "vault-busy"),
-      `\`code\` is \`library-not-empty\`: ${LIBRARY_NOT_EMPTY} Or \`not-uploading\`: the restore is past its upload, because it is running, paused, cancelling, failed, cancelled or done. Or \`vault-busy\`: the Vault mirror holds a write lease. The uploaded parts stay available for retry. Or \`legacy-upload\`: cancel the upload from before the update and upload the zip again.`,
+      restoreAnswerSchema("older-version", "library-not-empty", "not-uploading", "vault-busy"),
+      `\`code\` is \`library-not-empty\`: ${LIBRARY_NOT_EMPTY} Or \`not-uploading\`: the restore is past its upload, because it is running, paused, cancelling, failed, cancelled or done. Or \`vault-busy\`: the Vault mirror holds a write lease. The uploaded parts stay available for retry. Or \`older-version\`: an older version of Threadsift started the restore. Cancel it and upload the zip again.`,
     ),
   },
 });
@@ -163,15 +164,12 @@ const resumeRoute = createRoute({
       StartedRestoreSchema.pick({ id: true }),
       `The restore was \`paused\` (a unit failed ${String(MAX_ATTEMPTS)} times), so it is \`running\` again and a job continues from the cursor of its last committed unit. It ends \`done\` with the rows an uninterrupted run writes.`,
     ),
-    400: jsonBody(
-      RestoreErrorSchema,
-      "`code` is `incomplete-upload`: the zip's parts are past the 24 hours they are kept for a resume, measured at the newest sweep, or a part is gone, so the restore cannot continue. Cancel it and upload the zip again.",
-    ),
+    400: jsonBody(RestoreErrorSchema, RESUME_WITHOUT_PARTS),
     ...accessRefusals(OWNER),
     404: jsonBody(ErrorResponseSchema, "No restore has this id."),
     409: jsonBody(
-      restoreAnswerSchema("not-resumable", "superseded"),
-      "`code` is `not-resumable`: the restore is not `paused`. A refusal of the check and a cancel cannot be resumed. Or `superseded`: a newer restore exists, so only that one can be resumed.",
+      restoreAnswerSchema("older-version", "not-resumable", "superseded"),
+      "`code` is `not-resumable`: the restore is not `paused`. A refusal of the check and a cancel cannot be resumed. Or `superseded`: a newer restore exists, so only that one can be resumed. Or `older-version`: an older version of Threadsift started the restore, so it cannot continue. Cancel it and upload the zip again.",
     ),
   },
 });
@@ -208,9 +206,9 @@ function registerUploadRoutes(app: OpenAPIHono, ports: Ports): void {
         return c.body(null, 204);
       case "missing":
         return notFound(c);
-      case "legacy-upload":
+      case "older-version":
       case "not-uploading":
-        return c.json(stored.kind === "legacy-upload" ? LEGACY_UPLOAD : PAST_UPLOAD, 409);
+        return c.json(stored.kind === "older-version" ? OLDER_VERSION : PAST_UPLOAD, 409);
       case "wrong-length":
         return c.json({ error: "The body is not the length this part must have" }, 400);
       default:
@@ -231,9 +229,9 @@ function registerRunRoutes(app: OpenAPIHono, ports: Ports): void {
         return c.json({ id }, 202);
       case "missing":
         return notFound(c);
-      case "legacy-upload":
+      case "older-version":
       case "not-uploading":
-        return c.json(started.kind === "legacy-upload" ? LEGACY_UPLOAD : PAST_UPLOAD, 409);
+        return c.json(started.kind === "older-version" ? OLDER_VERSION : PAST_UPLOAD, 409);
       case "library-not-empty":
         return c.json({ error: LIBRARY_NOT_EMPTY, code: "library-not-empty" as const }, 409);
       case "vault-busy":
@@ -280,6 +278,8 @@ function registerResumeRoute(app: OpenAPIHono, ports: Ports): void {
         return c.json({ id }, 202);
       case "missing":
         return notFound(c);
+      case "older-version":
+        return c.json(OLDER_VERSION, 409);
       case "not-resumable":
         return c.json(NOT_RESUMABLE, 409);
       case "superseded":
