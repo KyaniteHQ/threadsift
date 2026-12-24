@@ -20,7 +20,7 @@ async function failing(error: Error) {
     throw error;
   });
 
-  return face(await attempt(save, TARGET));
+  return face(await attempt(save, TARGET, () => {}));
 }
 
 describe("the message of a link that could not be saved from the link field", () => {

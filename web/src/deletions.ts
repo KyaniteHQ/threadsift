@@ -106,8 +106,6 @@ class TabDeletions implements Deletions {
 
   readonly leave: Deletions["leave"] = () => {
     for (const deletion of this.running.values()) deletion.stop();
-    for (const id of this.told) this.silence(id);
-
     this.running.clear();
     this.publish();
   };

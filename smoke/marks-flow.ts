@@ -9,7 +9,6 @@ import {
   VIEWS_LABEL,
   VIEW_NAMES,
   emptyViewText,
-  markTroubleText,
   wholeLibraryLabel,
 } from "../web/src/reading-text.ts";
 import { rowOf } from "./address-items.ts";
@@ -75,13 +74,12 @@ async function markFails(page: Page, id: number): Promise<void> {
 
   await page.route(marks, (route) => route.abort());
   await dot.click();
-  await expect(messages(page)).toContainText([markTroubleText("unanswered", title)]);
+  await expect(messages(page)).toContainText([`No answer. “${title}” may not be marked.`]);
   await expect(dot).toHaveAttribute("data-state", "unread");
   await page.unroute(marks);
   await page.route(marks, (route) => route.fulfill({ status: 404, body: "Not found" }));
   await dot.click();
   await expect(messages(page)).toContainText([OTHER_VERSION.text]);
-  await messages(page).getByRole("button", { name: OTHER_VERSION.reload, exact: true }).focus();
   await page.keyboard.press("Escape");
   await expect(messages(page)).toHaveCount(0);
   await expect(dot).toHaveAttribute("data-state", "unread");
@@ -91,7 +89,7 @@ async function markFails(page: Page, id: number): Promise<void> {
 async function twoBrowsersMark(page: Page, id: number): Promise<void> {
   await markedElsewhere(page.request, id, true);
   await dotOf(page, id).click();
-  await expect(messages(page)).toContainText([markTroubleText("not-marked", LISTED.page.title)]);
+  await expect(messages(page)).toContainText([`“${LISTED.page.title}” could not be marked.`]);
   await expect(dotOf(page, id)).toHaveAttribute("data-state", "read");
   await dotOf(page, id).click();
   await expect(messages(page)).toHaveCount(0);

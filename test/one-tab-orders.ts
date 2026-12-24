@@ -7,7 +7,7 @@ import { inOrder } from "./library-fixtures.ts";
 import { OneTab } from "./one-tab.ts";
 import type { Plan } from "./one-tab.ts";
 
-const CALM: Plan = {
+export const CALM: Plan = {
   presses: 0,
   moves: [],
   foreign: 0,

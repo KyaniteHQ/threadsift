@@ -28,6 +28,7 @@ export interface Marks {
   readonly press: (item: Pressed, read: boolean) => void;
   readonly wishes: () => Wishes;
   readonly raised: (id: number) => number | null;
+  readonly leave: () => void;
   readonly subscribe: (changed: () => void) => () => void;
 }
 
@@ -39,7 +40,7 @@ interface Waiting {
 }
 
 class MarkLanes implements Marks {
-  private readonly lanes = new Map<number, Waiting | null>();
+  private lanes = new Map<number, Waiting | null>();
   private readonly revisions = new Map<number, number>();
   private readonly listeners = new Set<() => void>();
   private readonly put: Put;
@@ -66,6 +67,11 @@ class MarkLanes implements Marks {
 
   readonly raised: Marks["raised"] = (id) => this.revisions.get(id) ?? null;
 
+  readonly leave: Marks["leave"] = () => {
+    this.lanes = new Map();
+    this.publish(new Map());
+  };
+
   readonly subscribe: Marks["subscribe"] = (changed) => {
     this.listeners.add(changed);
 
@@ -80,14 +86,19 @@ class MarkLanes implements Marks {
     if (read === null) next.delete(id);
     else next.set(id, read);
 
-    this.wished = next;
+    this.publish(next);
+  }
+
+  private publish(wished: Readonly<Wishes>): void {
+    this.wished = wished;
     for (const changed of this.listeners) changed();
   }
 
   private async send(item: Pressed, read: boolean): Promise<void> {
     const { id, revision } = item;
+    const { lanes } = this;
 
-    this.lanes.set(id, null);
+    lanes.set(id, null);
 
     const write = this.writes.leave(id);
     const answer = await this.put(id, { read, itemRevision: revision }).catch(() => null);
@@ -95,10 +106,12 @@ class MarkLanes implements Marks {
     const held = answer?.kind === "stored" || answer?.kind === "changed" ? answer.item : null;
     const origin = this.writes.settle(write, held === null ? "lost" : "answered");
 
+    if (lanes !== this.lanes) return;
+
     if (stored !== null) this.revisions.set(id, stored);
     if (held !== null) this.outcome.answered(held, origin);
 
-    const waiting = this.lanes.get(id) ?? null;
+    const waiting = lanes.get(id) ?? null;
 
     if (stored !== null && waiting !== null) {
       await this.send({ id, revision: stored, title: waiting.title }, waiting.read);
@@ -106,7 +119,7 @@ class MarkLanes implements Marks {
       return;
     }
 
-    this.lanes.delete(id);
+    lanes.delete(id);
     this.wish(id, null);
     this.tell({ id, title: waiting?.title ?? item.title }, answer);
   }

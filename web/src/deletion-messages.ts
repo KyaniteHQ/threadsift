@@ -1,6 +1,6 @@
 import { flushSync } from "react-dom";
 
-import { DELETE_LABEL, UNDO_LABEL, deletionText } from "./delete-text.ts";
+import { DELETE_LABEL, DELETION_TEXT, UNDO_LABEL } from "./delete-text.ts";
 import type { DeletionNotice, Deletions } from "./deletions.ts";
 import { focusKeptItem } from "./item-focus.ts";
 import { MESSAGES } from "./messages.ts";
@@ -17,8 +17,8 @@ export function tellDeletion(
   item: PressedItem,
   notice: DeletionNotice,
 ): void {
-  const { id } = item;
-  const text = deletionText(notice, item.title);
+  const { id, title } = item;
+  const said = { text: DELETION_TEXT[notice], title };
   const undo = () => {
     flushSync(() => {
       deletions.keep(id);
@@ -30,11 +30,11 @@ export function tellDeletion(
   };
 
   if (notice === "waiting") {
-    MESSAGES.show(keyOf(id), { text, action: { label: UNDO_LABEL, run: undo, onEscape: true } });
+    MESSAGES.show(keyOf(id), { ...said, action: { label: UNDO_LABEL, run: undo, onEscape: true } });
   } else if (OFFERS_DELETE.has(notice)) {
-    MESSAGES.show(keyOf(id), { text, action: { label: DELETE_LABEL, run: again } });
+    MESSAGES.show(keyOf(id), { ...said, action: { label: DELETE_LABEL, run: again } });
   } else {
-    MESSAGES.show(keyOf(id), { text });
+    MESSAGES.show(keyOf(id), said);
   }
 }
 

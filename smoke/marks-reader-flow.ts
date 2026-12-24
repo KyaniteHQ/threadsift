@@ -115,6 +115,9 @@ async function readRowLeaves(page: Page): Promise<void> {
 
 async function closesDuringAWrite(page: Page, id: number): Promise<void> {
   const first = heldRequest("PUT");
+  const held = page.waitForRequest(
+    (request) => request.method() === "PUT" && progressOf(id)(new URL(request.url())),
+  );
 
   await page.route(progressOf(id), first.hold, { times: 1 });
   await openRow(page, id);
@@ -123,16 +126,16 @@ async function closesDuringAWrite(page: Page, id: number): Promise<void> {
   await scrolledTo(page, 70);
   await closed(page);
   await expect.poll(() => storedProgress(page, id)).toBe(70);
+
+  const confirmed = page.waitForResponse(
+    (answer) => new URL(answer.url()).pathname === `/api/items/${String(id)}/status`,
+  );
+
   first.release();
-  await expect
-    .poll(async () => {
-      const percent = await storedProgress(page, id);
-
-      await expectLine(rowOf(page, id), percent ?? 0);
-
-      return percent;
-    })
-    .not.toBeNull();
+  expect((await (await held).response())?.status(), "the write that lands last").toBe(200);
+  await confirmed;
+  expect(await storedProgress(page, id)).toBe(50);
+  await expectLine(rowOf(page, id), 50);
 }
 
 async function lateRecordReachesStarted(page: Page, id: number): Promise<void> {

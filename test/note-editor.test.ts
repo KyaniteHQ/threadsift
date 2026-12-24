@@ -1,61 +1,15 @@
 import assert from "node:assert/strict";
-import { after, afterEach, before, describe, it, mock } from "node:test";
-import { setImmediate as nextTurn } from "node:timers/promises";
+import { describe, it, mock } from "node:test";
 
-import { parseHTML } from "linkedom";
-
-import { DatabaseContext } from "../web/src/database-context.ts";
 import { keepDraft } from "../web/src/note-draft.ts";
 import { openSave, sendNote } from "../web/src/note-saves.ts";
-import { useNote } from "../web/src/use-note.ts";
-import { keptGlobals } from "./kept-globals.ts";
-import {
-  ITEM,
-  LIBRARY,
-  noteLibraryAsAnotherTab,
-  refuseAll,
-  withFreshStorage,
-} from "./note-storage.ts";
-
-const { createElement, useLayoutEffect, useRef } = await import("react");
+import { READ, openEditor, openNote } from "./note-page.ts";
+import { ITEM, LIBRARY, noteLibraryAsAnotherTab, refuseAll } from "./note-storage.ts";
+import { drawn, reactPage } from "./react-page.ts";
 
 const LONGER_THAN_A_TURN_OF_REACT_MS = 20;
 
-const READ = { body: "A", revision: 1 };
-
 const SENT = { body: "B", revision: 1 };
-
-const DATABASE = {
-  viewer: "owner",
-  name: LIBRARY,
-  noItems: false,
-  signIn: null,
-  spentResetCodeIn: null,
-  mount: 1,
-  recheck: mock.fn(),
-  adopt: () => Promise.resolve(false),
-} as const;
-
-const ignored = mock.fn();
-
-type Draw = (note: Readonly<ReturnType<typeof useNote>>) => void;
-
-function Editor({ beforeEffects }: Readonly<{ beforeEffects: Draw }>) {
-  const field = useRef(null);
-  const note = useNote(ITEM, READ, { field, saved: ignored });
-  const { draft, pending, failed } = note;
-
-  useLayoutEffect(() => {
-    beforeEffects(note);
-  });
-
-  return createElement(
-    "p",
-    null,
-    `${draft} ${pending ? "saving" : ""}${failed ? "failed" : ""}`,
-    createElement("textarea", { ref: field }),
-  );
-}
 
 function removeRecord(): () => void {
   localStorage.clear();
@@ -65,72 +19,13 @@ function removeRecord(): () => void {
   };
 }
 
-async function drawn(): Promise<void> {
-  await nextTurn();
-  await nextTurn();
-  await nextTurn();
-}
-
-async function openEditor(page: Readonly<Element>, beforeEffects: Draw) {
-  const { createRoot } = await import("react-dom/client");
-  const root = createRoot(page);
-
-  root.render(
-    createElement(DatabaseContext, { value: DATABASE }, createElement(Editor, { beforeEffects })),
-  );
-  await drawn();
-
-  return async (): Promise<void> => {
-    root.unmount();
-    await drawn();
-  };
-}
-
-async function openNote(page: Readonly<Element>) {
-  const draw = mock.fn<Draw>();
-  const close = await openEditor(page, draw);
-
-  const note = () => {
-    const last = draw.mock.calls.at(-1)?.arguments[0];
-
-    assert.ok(last);
-
-    return last;
-  };
-
-  return { note, close };
-}
-
-function editorPage() {
-  const restore = keptGlobals(["window", "document"]);
-  const { window, document } = parseHTML("<!doctype html><main></main>");
-  const page = document.querySelector("main");
-
-  assert.ok(page);
-  withFreshStorage();
-
-  before(() => {
-    for (const [name, value] of Object.entries({ window, document })) {
-      Object.defineProperty(globalThis, name, { configurable: true, value });
-    }
-  });
-
-  afterEach(() => {
-    mock.restoreAll();
-  });
-
-  after(restore);
-
-  return page;
-}
-
 describe("an editor of a Note whose save runs", () => {
-  const page = editorPage();
+  const page = reactPage();
 
-  it("takes the answer that arrives between its first drawing and its effects", async () => {
+  it("takes the answer that arrives between its first drawing and its effects", async (t) => {
     const { promise, reject } = Promise.withResolvers<Response>();
 
-    mock.method(globalThis, "fetch", () => promise);
+    t.mock.method(globalThis, "fetch", () => promise);
 
     const answer = sendNote(LIBRARY, ITEM, SENT);
 
@@ -142,7 +37,10 @@ describe("an editor of a Note whose save runs", () => {
       while (performance.now() < until);
     };
 
-    const close = await openEditor(page, mock.fn(ignored, loseAnswer, { times: 1 }));
+    const { close } = await openEditor(
+      page,
+      mock.fn(() => {}, loseAnswer, { times: 1 }),
+    );
 
     await answer;
     await drawn();
@@ -151,13 +49,13 @@ describe("an editor of a Note whose save runs", () => {
     await close();
   });
 
-  it("gives the focus to its field when the answer to Keep mine takes the pressed button away", async () => {
+  it("gives the focus to its field when the answer to Keep mine takes the pressed button away", async (t) => {
     const answers = [
       Response.json({ error: "conflict", note: { body: "C", revision: 2 } }, { status: 409 }),
       new Response(null, { status: 412 }),
     ];
 
-    mock.method(globalThis, "fetch", () => Promise.resolve(answers.shift()));
+    t.mock.method(globalThis, "fetch", () => Promise.resolve(answers.shift()));
     keepDraft(LIBRARY, ITEM, SENT, null);
 
     const { note, close } = await openNote(page);
@@ -177,7 +75,7 @@ describe("an editor of a Note whose save runs", () => {
 });
 
 describe("an editor that could not read the stored draft of its Note", () => {
-  const page = editorPage();
+  const page = reactPage();
 
   const failures = [
     ["the browser refuses the record of the library", () => refuseAll("localStorage")],
@@ -190,12 +88,12 @@ describe("an editor that could not read the stored draft of its Note", () => {
       keepDraft(LIBRARY, ITEM, SENT, null);
 
       const allow = fail();
-      const close = await openEditor(page, allow);
+      const { close } = await openEditor(page, allow);
 
       assert.equal(page.textContent, "A ");
       await close();
 
-      const closeNext = await openEditor(page, ignored);
+      const { close: closeNext } = await openEditor(page);
 
       assert.equal(page.textContent, "B ");
       await closeNext();
@@ -220,7 +118,7 @@ describe("an editor that could not read the stored draft of its Note", () => {
     await close();
     allow();
 
-    const closeNext = await openEditor(page, ignored);
+    const { close: closeNext } = await openEditor(page);
 
     assert.equal(page.textContent, "B ");
     await closeNext();

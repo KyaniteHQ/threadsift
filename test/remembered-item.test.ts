@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { setImmediate } from "node:timers/promises";
 
 import { array, assert as checkProperty, asyncProperty, constantFrom } from "fast-check";
 
 import { enterDatabase, forgetLibraryEntries } from "../web/src/database-storage.ts";
+import { libraryShelf } from "../web/src/library-shelf.ts";
+import { createReadingRecord } from "../web/src/reading-record.ts";
 import { openingOf, rememberedItem } from "../web/src/remembered-item.ts";
 import { freshStorage, refused } from "./browser-storage.ts";
 
@@ -27,6 +30,13 @@ const valuesOf = (local: Storage) =>
 const reads = (id: number): void => {
   openingOf(LIBRARY, id).acted();
 };
+
+const reading = (id: number) =>
+  createReadingRecord(
+    () => ({ database: LIBRARY, revision: 1, itemRevision: 1 }),
+    { keep: () => {}, flush: () => {} },
+    openingOf(LIBRARY, id),
+  );
 
 describe("the Item last read in this browser", () => {
   it("is the one of the last action of any tab, and a late fit of an earlier opening replaces none", async () => {
@@ -55,6 +65,37 @@ describe("the Item last read in this browser", () => {
     );
   });
 
+  for (const how of ["keep", "flush"] as const) {
+    it(`is the one moved last, also when a ${how} stores an earlier movement of another tab later`, async () => {
+      await browser();
+
+      const [first, second] = [reading(X), reading(Y)];
+
+      first.moved(40);
+      second.moved(50);
+      second.flush();
+      first[how]();
+      assert.equal(rememberedItem(LIBRARY), Y);
+
+      first.moved(30);
+      assert.equal(rememberedItem(LIBRARY), X);
+    });
+  }
+
+  it("is not replaced by a late fit after a movement in another tab that began before the opening", async () => {
+    await browser();
+
+    const first = reading(X);
+
+    first.moved(40);
+
+    const late = reading(Y);
+
+    first.moved(41);
+    late.fits();
+    assert.equal(rememberedItem(LIBRARY), X);
+  });
+
   it("is none in a new browser, for another library, after a sign-out and for a value it did not write", async () => {
     const local = await browser();
 
@@ -81,6 +122,28 @@ describe("the Item last read in this browser", () => {
     reads(X);
     await enter("two", Date.now() + 1);
     assert.ok(!valuesOf(local).some((value) => value.includes(`=${String(X)}.`)));
+  });
+
+  it("is what the Shelf asks to continue, and without storage the Shelf asks for no Item", async (t) => {
+    const asked: Array<string> = [];
+
+    t.mock.method(globalThis, "fetch", (path: string) => {
+      asked.push(path);
+
+      return Promise.resolve(new Response(null, { status: 503 }));
+    });
+
+    const shelf = libraryShelf({ name: LIBRARY, viewer: "owner", recheck: () => {} }, () => []);
+
+    await browser();
+    refused.add("setItem");
+    reads(X);
+    shelf.read();
+    refused.clear();
+    reads(X);
+    shelf.read();
+    assert.deepEqual(asked, ["/api/shelf", `/api/shelf?reading=${String(X)}`]);
+    await setImmediate();
   });
 
   it("is none without storage, and the Reader goes on", async () => {

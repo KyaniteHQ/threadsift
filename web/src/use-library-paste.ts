@@ -30,6 +30,7 @@ export function useLibraryPaste(
     items: library.held,
     queue: actions.queue,
     open: reader.open,
+    toCard: null,
   });
 
   useFollowedField(paste.field, empty, paste.value !== "");

@@ -5,6 +5,7 @@ import type { ItemSort } from "../../src/core/contract/item-contract.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { isItem } from "./address.ts";
 import type { SaveResult, SaveTarget } from "./api.ts";
+import { useLibraryStore } from "./library-store.ts";
 import { drawnRows, readFor } from "./list-state.ts";
 import type { ListState } from "./list-state.ts";
 import { focusListStart, scrollToTop } from "./reveal.ts";
@@ -113,7 +114,9 @@ function usePasteQueue() {
 export type RetryOpened = (target: SaveTarget) => Promise<SaveOutcome>;
 
 function useRetryOpened(save: RetryOpened): RetryOpened {
-  return useCallback((target: SaveTarget) => attempt(save, target), [save]);
+  const { keep } = useLibraryStore().deletions;
+
+  return useCallback((target: SaveTarget) => attempt(save, target, keep), [keep, save]);
 }
 
 export function useListActions(

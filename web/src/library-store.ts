@@ -1,4 +1,4 @@
-import { createContext, use, useEffect, useMemo } from "react";
+import { createContext, use, useLayoutEffect, useMemo } from "react";
 import type { RefObject } from "react";
 
 import { useLibraryDatabase } from "./database-context.ts";
@@ -8,12 +8,11 @@ import { createItemWrites } from "./item-writes.ts";
 import type { ItemWrites } from "./item-writes.ts";
 import { deletingOf, libraryDeletions } from "./library-deletions.ts";
 import type { DrawnLibrary } from "./library-deletions.ts";
+import { libraryMarks } from "./library-marks.ts";
 import { libraryShelf } from "./library-shelf.ts";
-import { showMarkTrouble } from "./mark-messages.ts";
-import { createMarks } from "./marks.ts";
 import type { Marks } from "./marks.ts";
+import { MESSAGES } from "./messages.ts";
 import { provided } from "./provided.ts";
-import { putReadMark } from "./read-mark-api.ts";
 import type { ShelfStore } from "./shelf.ts";
 import { useLatest } from "./use-latest.ts";
 
@@ -34,15 +33,7 @@ function createLibraryStore(
   const writes = createItemWrites();
   let drawn: DrawnLibrary | null = null;
 
-  const marks = createMarks((id, request) => putReadMark(library.name, id, request), writes, {
-    answered: (item, origin) => drawn?.take(item, origin),
-    confirm: (id) => {
-      void drawn?.confirm(id);
-    },
-    missing: () => drawn?.reload(),
-    replaced: library.recheck,
-    tell: showMarkTrouble,
-  });
+  const marks = libraryMarks(library, writes, () => drawn);
 
   const deletions = libraryDeletions(
     library,
@@ -72,15 +63,17 @@ function createLibraryStore(
 
 export const LibraryStoreContext = createContext<LibraryStore | null>(null);
 
-function useDeletionsEnd({ pageHides, leave }: Deletions): void {
-  useEffect(() => {
-    window.addEventListener("pagehide", pageHides);
+function useLibraryLeft({ deletions, marks }: LibraryStore): void {
+  useLayoutEffect(() => {
+    window.addEventListener("pagehide", deletions.pageHides);
 
     return () => {
-      window.removeEventListener("pagehide", pageHides);
-      leave();
+      window.removeEventListener("pagehide", deletions.pageHides);
+      deletions.leave();
+      marks.leave();
+      MESSAGES.closeTitled();
     };
-  }, [leave, pageHides]);
+  }, [deletions, marks]);
 }
 
 export function useNewLibraryStore(): LibraryStore {
@@ -92,7 +85,7 @@ export function useNewLibraryStore(): LibraryStore {
     [latestSignIn, name, viewer, recheck],
   );
 
-  useDeletionsEnd(store.deletions);
+  useLibraryLeft(store);
 
   return store;
 }

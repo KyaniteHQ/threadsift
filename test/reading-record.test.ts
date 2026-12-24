@@ -58,7 +58,7 @@ describe("a visit measures only what the owner did on the revision of that momen
     assert.deepEqual(still.kept, [{ ...OPENED, percent: 100 }]);
     assert.deepEqual(
       [still, changed, scrolled].map(({ noted }) => noted),
-      [["fitted"], [], []],
+      [["fitted"], [], ["acted"]],
     );
     assert.deepEqual(changed.kept, []);
     assert.deepEqual(scrolled.kept, []);

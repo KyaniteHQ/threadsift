@@ -1,5 +1,8 @@
+const TITLE = "“{title}”";
+
 interface Message {
   readonly text: string;
+  readonly title?: string;
   readonly action?: Readonly<{ label: string; run: () => void; onEscape?: true }>;
 }
 
@@ -10,8 +13,15 @@ export interface ShownMessage extends Message {
 interface Messages {
   readonly show: (key: string, message: Message) => void;
   readonly close: (key: string) => void;
+  readonly closeTitled: () => void;
   readonly shown: () => ReadonlyArray<ShownMessage>;
   readonly subscribe: (changed: () => void) => () => void;
+}
+
+export function partsOf({ text, title }: Pick<Message, "text" | "title">) {
+  const [before = "", after = ""] = title === undefined ? [text] : text.split(TITLE);
+
+  return { before, title: title === undefined ? null : `“${title}”`, after };
 }
 
 function createMessages(): Messages {
@@ -36,6 +46,9 @@ function createMessages(): Messages {
     close: (key) => {
       if (shown.some((each) => each.key === key)) change(shown.filter((each) => each.key !== key));
     },
+    closeTitled: () => {
+      change(shown.filter(({ title }) => title === undefined));
+    },
     shown: () => shown,
     subscribe: (changed) => {
       listeners.add(changed);
@@ -48,3 +61,8 @@ function createMessages(): Messages {
 }
 
 export const MESSAGES = createMessages();
+
+export function act({ key, action }: ShownMessage): void {
+  MESSAGES.close(key);
+  action?.run();
+}
