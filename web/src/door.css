@@ -72,7 +72,6 @@
   gap: var(--s1);
 }
 .door-help code {
-  font-family: var(--f-mono);
   font-size: var(--t-code);
 }
 .door-choice {
