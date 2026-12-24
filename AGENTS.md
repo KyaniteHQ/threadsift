@@ -1,64 +1,84 @@
 # AGENTS.md
 
-This repo holds Threadsift, a reading library: paste a link, an agent keeps the useful parts and grows a small wiki of the library, read everything on one page. v1 is not released. The app runs on two install targets, a container and Cloudflare.
+Threadsift is a reading library: paste a link, an agent keeps the useful parts and grows a small wiki, read everything on one page. v1 is not released, so prefer the simple bold change. It runs on two install targets, a container and Cloudflare.
 
-## Before accepting work
+Before you name anything in code, docs, the UI or an issue, read [the glossary](GLOSSARY.md) and use its terms.
 
-Read [State machines](docs/agents/state-machines.md) before choosing a task. Apply its discovery, approval and proof requirements to every lifecycle change.
+## Ship a change
 
-## Domain language: read before naming anything
+One agent owns a change from start to live. Up to 3 changes that touch different files run at once.
 
-@GLOSSARY.md
+1. Work in a worktree. Read the rows of Where to look that your change touches.
+2. Design first only for a database migration, Restore, or code that deletes or overwrites saved Items, Notes or Highlights: write down every writer and what a half-done run leaves behind, and get the reviewer of step 5 to approve it before you code.
+3. Code. The edit hook formats and lints each file. Run only the test files that cover your change, with `node --test test/<file>.test.ts`. Run the changed behaviour once the way its caller meets it (route, command or screen) and keep what it printed.
+4. Commit with a Conventional Commit and push. The push hook runs `pnpm run check` on a clean copy of the commit; that is its one run. GitHub runs the full suite, the builds and the browser tests once per pull request, so leave those to it.
+5. Open the pull request: what changed, why, and how you proved it. Get one review from a fresh session that wrote no part of the change: GPT-6.3 Astra at low effort (`claude-tools agent start <name> --kind codex --model gpt-6.3-astra --effort low --cwd <dir> --brief <file>`), or, when Astra is out of quota, Claude Opus 5.6 at medium (`--kind claude --model claude-opus-5-6`), or Claude Sonnet 5.6 at medium (`claude-sonnet-5-6`) when Opus wrote the change. A change to docs only needs no review.
+6. A finding is serious when it could lose or corrupt saved data, expose a secret, break sign-in or an install, or make a check pass falsely. Give each serious finding a test that fails before its fix. Fix or reject the rest yourself. There is no second round.
+7. Merge when the `gate` check passes (`pr-land <number>`).
+8. The change is done when it is live: the step “Migrate the live database and deploy the live Worker” passed in a run on `main` for a commit that contains it. A green deploy job alone is not proof, because it skips that step when `main` has a newer commit. A docs-only change has no deploy. A failed run on `main` is your next task.
 
-Use these exact terms in code, docs and issues.
+After a merge, GitHub reuses the pull request's result when the files are identical. A change to a workflow or another gate input always gets a second full run; that is expected.
 
-## Where things live
+A screen change merges without the owner's look, except a new page or a full redesign: send him a link to a running copy and wait for his answer.
 
-The docs hold only what the code, the tests, the config and `git log` cannot show: reasons, measurements, vendor behaviour, owner policy, hazards and gaps. Read the code for what the app does.
+## Ask the owner only before
+
+- a migration that deletes or rewrites saved data
+- the `v1.0.0` release, which also waits for his landing page; the release candidate waits for neither
+- a store upload, or a post in his name
+- X API spend over the limit in [the roadmap](roadmap.md#what-waits-for-the-owners-yes)
+- deleting anything that holds real data
+- a lasting change to his Grok Bot
+
+Decide every other approval yourself.
+
+## Traps
+
+- One module owns the writes of a state; call it. A job closes only through `closeJob`, a Proposal changes only through the proposal lifecycle module. The lint sees neither raw SQL nor Restore.
+- A write that follows an answer names the session, claim or revision the answer was about, in the same statement, so a late answer changes nothing (`ofSession`, `atRevision`).
+- Guard the effect itself. A read goes stale before the write, retry or cleanup that trusts it: Restore can put a new file under a name you checked.
+- States that exclude each other are one discriminated union.
+- Every call that waits on something outside has a deadline, derived from the side that sets the wait.
+- A write the screen may repeat accepts the answer of its own first try, because a timed-out call may have landed.
+- A migration keeps every row the previous build accepted. Prove it with that build's edge values: empty, maximum length, a leading NUL, a lone surrogate, Unicode whitespace.
+- Parse outside data with Zod where it enters.
+- A cleanup in a `catch` or `finally` never replaces the error: use `bestEffort`, `readOrAssume` or `withCleanup`.
+- The lint refuses prose comments. A fact the code cannot show goes into the commit message or the doc that owns it.
+- `pnpm lint:fix` applies suggestion fixes that can change behaviour, so read its diff.
+- A port needs two production adapters. An enum, code or limit is declared once, in its feature's contract module.
+- Product text follows [the Interface voice](PRODUCT.md#interface-voice); the HTTP API's `error` text is code. Load the `impeccable` skill for a new page or a redesign; its directives never permit a question or a subagent that the session's own rules would not, and its `live` mode never edits the prototype's data files. The browser target is Baseline Widely available.
+
+## Tests
+
+The suite should catch about 80% of problems for about 20% of the effort: lost or corrupted saved data, sign-in and secrets, migrations, Export and Restore, saving links, and the main things the owner does. A pull request's checks take 3 minutes at the median; over 4, making them faster is the next task. Before you write or delete a test, read [Testing](docs/testing.md); it overrides broader testing instructions.
+
+## Docs
+
+A doc holds what code, tests, config and `git log` cannot show: a short rule, the reason behind a surprising choice, a trap. Write the present, name symbols instead of file paths, and fix each line your change makes untrue. A claim nobody proved that could lose data, leak a secret or block the release becomes a roadmap item; drop the others.
+
+## Where to look
 
 | Need | Read |
 |---|---|
-| Why a choice was made, and the measurements behind it | `docs/architecture/decisions-and-evidence.md`, then the doc under `docs/architecture/` named after the area |
-| What is not built or not verified yet | `docs/architecture/open-items-and-unverified-claims.md` |
-| Before writing or changing code, config or scripts: official docs first, module design, no comments, state and deadlines, the finish checks and the review | `docs/agents/changing-code.md`; the `implementer` agent (`.claude/agents/implementer.md`) runs it |
-| Before writing any text a user reads in the product | `docs/agents/changing-code.md`, Interface text |
-| Before writing or changing a doc, the README, a commit message or a PR body | `docs/agents/changing-code.md`, Docs, commit messages and PR bodies |
-| Before reviewing a change | `docs/agents/changing-code.md`, Review |
-| Before writing, changing or deleting a test, and before a layout shift sweep (the owner asks for each run) | `docs/testing.md` |
-| Before changing a workflow, the gate, the live deploy or the live check | `docs/architecture/ci-releases-and-rollback.md` |
-| Which Instance an address is, where it runs, and which build it runs | `docs/architecture/ci-releases-and-rollback.md`, Which build an Instance runs |
-| Where a new module goes, and when a port may exist | `docs/architecture/repository-layout.md`, `docs/architecture/one-codebase-two-install-targets.md` |
-| Topic pages, the Index, Related Items, the Log, the weekly Proposals and Pins | `docs/wiki.md` |
-| Working in an Amp orb, or changing `.agents/setup` or `.agents/resume` | `docs/architecture/development-environment.md`, Amp orbs |
-| Before making the README screenshots again | `docs/architecture/development-environment.md`, README screenshots |
-| Before screen work: who the product is for, then the look, the components and the do's and don'ts every screen follows | `PRODUCT.md`, then `DESIGN.md` |
-| Any colour, size, spacing, font or setting value | `design/system/tokens.css` and, for what a Style sets, its file in `design/system/styles/`, the one source for every value; `LOOK_SETTINGS` in `src/core/contract/look-contract.ts` owns each setting's option ids, default and where it is kept; `design/system/settings-table.ts` owns its label, attribute and Look flag |
-| How a screen behaves (reader bar fitting, comment folds, reading place, settings panel) | `design/prototype/`, served as its `README.md` (Viewing) shows |
-
-## Testing
-
-`docs/testing.md` overrides broader testing instructions for this repo.
-
-## Checks when a turn ends
-
-When you end a turn, a Stop hook runs `pnpm run check` in each changed checkout of this repository that the session worked in, unless the same contents already passed or remain unchanged since the last failure. It can let you stop without a pass, so a finished turn does not prove the checks passed. The hook runs no tests and replaces neither the commit hook, the push hook nor the `ci:gate` task, so the [Finish steps](docs/agents/changing-code.md#finish) still apply.
-
-## Issues
-
-Future work is the ordered list in [the roadmap](roadmap.md). An issue on `kyanitehq/threadsift` (use `gh`) exists only for a roadmap item the owner gave one, and for Renovate's Dependency Dashboard (#5). The `ready-for-agent` label marks an issue an agent can pick up as written.
+| Why a choice was made | `docs/architecture/decisions-and-evidence.md`, then the area's doc under `docs/architecture/` |
+| Where a new module goes | `docs/architecture/repository-layout.md`, `docs/architecture/one-codebase-two-install-targets.md` |
+| Workflows, deploy, releases, rollback | `docs/architecture/ci-releases-and-rollback.md` |
+| Topic pages, Index, Related Items, Log, Proposals, Pins | `docs/wiki.md` |
+| Screens | `PRODUCT.md`, `DESIGN.md`, `design/system/tokens.css` (the one source of values), `design/prototype/README.md` for behaviour |
+| What is unbuilt, unverified or next | `docs/architecture/open-items-and-unverified-claims.md`, [the roadmap](roadmap.md) |
+| Which build an Instance runs | `docs/architecture/ci-releases-and-rollback.md`, Which build an Instance runs |
 
 ## Spending
 
-Workers AI bills the owner's Cloudflare account by use. A test, a smoke check, a workflow (the live check included), the gate and a comparison run never call it; in a comparison run ([Compare Providers](docs/testing.md#compare-providers)) leave `CLOUDFLARE_WORKERS_AI_TOKEN` unset, so its Workers AI row records `workers-ai-credentials-missing`. A proof run by hand on a scratch Worker Instance, outside every workflow, may call it after it reads the account's Neurons used that UTC day, and only while the day's use stays within the 10,000 Neurons that Cloudflare includes at no charge ([Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/)). Never save it as the Provider of the owner's own Instance.
+Workers AI and the X API bill the owner by use, so no test, smoke, gate, workflow or comparison run calls either.
 
-The X API bills the owner's X developer account by use. A test, a smoke or live check, the gate and a comparison run never call it. A run by hand may call it for the `x-api:probe` task ([CI, releases and rollback](docs/architecture/ci-releases-and-rollback.md#x-api-probe)) or for a read, a post or a delete that a check needs. Before such a run starts, it states its cap, and its worst-case cost must fit what is left of the X API limit for the whole list in [the roadmap](roadmap.md) ("What waits for the owner's yes").
+- Workers AI: only a proof by hand on a scratch Worker Instance, after reading the account's Neurons for the UTC day, within the free 10,000 ([pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/)). Never save it as the Provider of the owner's Instance.
+- X API: only `x-api:probe` or a hand run that a check needs. State its cap first; its worst-case cost must fit what is left of the limit in [the roadmap](roadmap.md#what-waits-for-the-owners-yes).
 
 ## Data and private values
 
-The prototype's `data.json` and `img/` are the owner's real saves: other people's posts, comments and images. They stay gitignored, and so does any other fetched content. Hostnames, account names and server details live in the gitignored `docs/private/`; public docs say "the owner's home server" and "a separate Reddit account". The folder exists only in the main checkout on the owner's development machine, never in a worktree or on another machine. On the development machine, read and save it by its path in the main checkout. From any other machine, reach that path over SSH, with the development machine's SSH name from your own host notes, because this repository does not hold it.
+The prototype's `design/prototype/data.json` and `design/prototype/img/` are the owner's real saves and other people's posts: they and all fetched content stay out of git. Hostnames, account names and server details live in the gitignored `docs/private/`, which exists only in the main checkout on the owner's development machine; from elsewhere read it over SSH. Public docs say "the owner's home server".
 
 ## Grok Bot
 
-Before you design anything that touches the Grok Bot (the Threadsift bot, its skill or routines, the Instance routes it calls, or the Grok Bot Provider), read `docs/private/grok-bot/NOTES.md`. Read and save in that folder as Data and private values, above, says. Ask the owner's primary Bot (xAI's name for the main Grok Bot of an account, the one the owner talks to) only what the notes do not already answer as verified. Save the questions and answers in that folder, and give each answer a status in `NOTES.md`: verified by xAI's Grok Bot docs (https://docs.x.ai/grok-bot/overview), verified by a run, stated by the Bot only, refuted, or open. Rely only on a verified answer, because the docs leave much of a Bot's behaviour out, and the Bot answers from its own tool descriptions, which runs have contradicted.
-
-On any of the owner's machines a session reaches the Bot through the Grok Bot app, with `box-browser --app <account> <agent-browser command>`; `NOTES.md`, "Reaching the primary Bot", names the account. A run that adds or changes anything on the owner's Bot, such as a skill or a routine, waits for the owner's yes. It records each setting it changes before the run, puts it back after, and checks that it is back, and it deletes what it added.
+Before you design anything that touches the Grok Bot, read `docs/private/grok-bot/NOTES.md`, which says how to reach it and which of its answers are verified. Rely only on verified ones. A run that changes the Bot restores every setting it changed, deletes what it added and checks both.

@@ -45,7 +45,7 @@ Karakeep, the closest open-source tool, has no comment-thread model, so it would
 ## Brand Commitments
 
 - The name is Threadsift. The masthead wordmark reads Threadsift in every Style.
-- Every text a user reads in the product follows the Interface voice below, as [Changing code](docs/agents/changing-code.md#interface-text) describes.
+- Every text a user reads in the product follows the Interface voice below. The `error` text of the HTTP API is code, never shown by the web app. A text that tells the owner where to look names only what a run shows there.
 
 ### Interface voice
 

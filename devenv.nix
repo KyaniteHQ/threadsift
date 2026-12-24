@@ -79,7 +79,6 @@ let
       { THREADSIFT_HOOKS_CONFIG = config.git-hooks.configFile; };
   prePushHook = checkedScript "pre-push" (
     nodeTools
-    ++ testTools
     ++ [
       config.git-hooks.gitPackage
       pkgs.coreutils

@@ -4,10 +4,7 @@ Source: https://github.com/pbakaus/impeccable
 
 Release: `skill-v4.13.20`, commit `d2467a4db581015a38ace64c73ed188ce4e1fd00`
 
-Installed with `npx impeccable install --project --providers=claude -y` (npm `impeccable` 4.13.20), which copied these paths unchanged from that commit:
-
-- `.claude/skills/impeccable/` (this folder), except `scripts/bin/`
-- `.claude/agents/`: the agents `impeccable-asset-producer`, `impeccable-documenter`, `impeccable-finish-reviewer`, `impeccable-manual-edit-applier` and `impeccable-motion-reviewer`, one `<name>.md` file each
+Installed with `npx impeccable install --project --providers=claude -y` (npm `impeccable` 4.13.20), which copied `.claude/skills/impeccable/` (this folder) unchanged from that commit, except `scripts/bin/`. The installer also writes five `impeccable-*` agents into `.claude/agents/`. They are not kept here; delete them again after an update.
 
 `LICENSE` (Apache-2.0) and `NOTICE.md` come from the repository root at the same commit. `NOTICE.md` names the third-party work that the skill's references and the upstream browser extension use; the extension is not part of this copy.
 

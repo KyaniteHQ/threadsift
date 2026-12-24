@@ -34,7 +34,7 @@ The ban on `fetch` outside the web app's call module does not see a destructured
 
 A direct update can skip the transition guard even when the caller can legally import the table. Declare tables with a single writer in `stateOwners` in `tools/core-layout.json`. The Job table has several writers. Review its individual transitions, including every call that closes a Job.
 
-The rule checks direct insert, update and delete calls under `src`. It treats a matching method call on a protected table as a write even on a collection. It can miss type assertions, mutable or destructured aliases, tables passed through containers, arbitrary re-exports, dynamic arguments, generic Restore writes and raw SQL. Trace these in [the independent review](../agents/state-machines.md#before-delivery).
+The rule checks direct insert, update and delete calls under `src`. It treats a matching method call on a protected table as a write even on a collection. It can miss type assertions, mutable or destructured aliases, tables passed through containers, arbitrary re-exports, dynamic arguments, generic Restore writes and raw SQL. The review of the change traces these.
 
 ### `threadsift/no-item-insert`
 

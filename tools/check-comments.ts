@@ -102,7 +102,7 @@ for (const path of [...readRepository().tracked].toSorted()) {
 if (failures.length > 0) {
   console.error(failures.join("\n"));
   console.error(
-    `${String(failures.length)} comments outside the kept kinds (docs/agents/changing-code.md, No comments)`,
+    `${String(failures.length)} comments outside the kept kinds (kept: a directive a tool reads, an SPDX licence line, and one line that names an outside constraint and ends with its https:// link)`,
   );
   process.exitCode = 1;
 }

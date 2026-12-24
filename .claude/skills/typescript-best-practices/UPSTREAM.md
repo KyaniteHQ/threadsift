@@ -8,7 +8,7 @@ Commit: `bb68f2365eceafa0cb2d253112f675acf5f144cc`
 
 Local changes:
 
-- `SKILL.md` drops `disable-model-invocation`, so Claude loads the skill on its own for `.ts` files and the implementer agent can preload it.
+- `SKILL.md` drops `disable-model-invocation`, so Claude loads the skill on its own for `.ts` files.
 - The pointers to pstack's type-system and boundary principle skills point at the matching sections of the vendored `ub-mode` skill.
 - The rows and the "Do" examples follow this repository's lint (`oxlint.config.ts`), checked by running oxlint on them:
   - every `as` except `as const` is refused, so `as` leaves the narrowing hierarchy;

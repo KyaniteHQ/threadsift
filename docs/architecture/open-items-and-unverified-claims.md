@@ -419,4 +419,4 @@ Each entry names the doc that makes the claim and how to check it.
 
 ## Product
 
-The hosted price, and whether it includes AI, are not decided ([Hosted product](../../roadmap.md#hosted-product-after-the-first-release)). Three points of X's developer terms have no published answer: whether a Digest and a Topic page overview must go when their post is deleted on X, whether a shown X post needs a lookup first, and whether a public demo of other authors' posts fits pay-per-use ([Decisions and evidence](decisions-and-evidence.md#x-developer-terms)).
+The hosted price, and whether it includes AI, are not decided ([Hosted product](../../roadmap.md#hosted-product)). Three points of X's developer terms have no published answer: whether a Digest and a Topic page overview must go when their post is deleted on X, whether a shown X post needs a lookup first, and whether a public demo of other authors' posts fits pay-per-use ([Decisions and evidence](decisions-and-evidence.md#x-developer-terms)).
