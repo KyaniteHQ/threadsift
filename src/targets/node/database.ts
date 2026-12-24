@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import type { StatementSync } from "node:sqlite";
 
 import type { AsyncBatchRemoteCallback, RemoteCallback } from "drizzle-orm/sqlite-proxy";
 import { drizzle } from "drizzle-orm/sqlite-proxy";
@@ -75,39 +76,86 @@ interface RemoteQuery {
   readonly method: "run" | "all" | "values" | "get";
 }
 
-function refuseUnkeyable(names: ReadonlyArray<string>): void {
+function unkeyableColumns(statement: StatementSync): string | null {
+  const names = statement.columns().map(({ name }) => name);
   const keys = Object.keys(Object.fromEntries(names.map((name) => [name, null])));
 
-  if (keys.length !== names.length || keys.some((key, at) => key !== names[at])) {
-    throw new Error(
-      `A D1 batch returns each row as an object, which cannot keep the columns ${names.join(", ")}`,
-    );
-  }
+  return keys.length === names.length && keys.every((key, at) => key === names[at])
+    ? null
+    : names.join(", ");
 }
 
-function execute(
-  sqlite: DatabaseSync,
-  { sql, params, method }: Readonly<RemoteQuery>,
-  from: "query" | "batch",
-) {
-  const statement = sqlite.prepare(sql);
+interface Prepared {
+  readonly statement: StatementSync;
+  readonly unkeyable: string | null;
+}
 
-  if (from === "batch") refuseUnkeyable(statement.columns().map(({ name }) => name));
+const STATEMENTS_KEPT = 500;
 
-  statement.setReturnArrays(true);
-  const bound = SqlParamsSchema.parse(params);
+class Connection {
+  private readonly sqlite: DatabaseSync;
+  private readonly kept = new Map<string, Prepared>();
 
-  if (method === "run") {
-    statement.run(...bound);
-
-    return { rows: [] };
+  constructor(sqlite: DatabaseSync) {
+    this.sqlite = sqlite;
   }
 
-  if (method === "get") {
-    throw new Error("The sqlite-proxy get method is not supported; use all");
+  query(query: Readonly<RemoteQuery>) {
+    return this.execute(this.prepared(query.sql), query);
   }
 
-  return { rows: statement.all(...bound) };
+  batch(queries: ReadonlyArray<RemoteQuery>) {
+    return inTransaction(this.sqlite, () =>
+      queries.map((query) => {
+        const prepared = this.prepared(query.sql);
+
+        if (prepared.unkeyable !== null) {
+          throw new Error(
+            `A D1 batch returns each row as an object, which cannot keep the columns ${prepared.unkeyable}`,
+          );
+        }
+
+        return this.execute(prepared, query);
+      }),
+    );
+  }
+
+  private prepared(sql: string): Prepared {
+    const known = this.kept.get(sql);
+
+    if (known !== undefined) {
+      this.kept.delete(sql);
+      this.kept.set(sql, known);
+
+      return known;
+    }
+
+    const statement = this.sqlite.prepare(sql);
+    const prepared = { statement, unkeyable: unkeyableColumns(statement) };
+    statement.setReturnArrays(true);
+
+    const [oldest] = this.kept.keys();
+    if (this.kept.size >= STATEMENTS_KEPT && oldest !== undefined) this.kept.delete(oldest);
+    this.kept.set(sql, prepared);
+
+    return prepared;
+  }
+
+  private execute({ statement }: Prepared, { params, method }: Readonly<RemoteQuery>) {
+    const bound = SqlParamsSchema.parse(params);
+
+    if (method === "run") {
+      statement.run(...bound);
+
+      return { rows: [] };
+    }
+
+    if (method === "get") {
+      throw new Error("The sqlite-proxy get method is not supported; use all");
+    }
+
+    return { rows: statement.all(...bound) };
+  }
 }
 
 function promised<T>(work: () => T): Promise<T> {
@@ -116,15 +164,12 @@ function promised<T>(work: () => T): Promise<T> {
   });
 }
 
-function proxyTo(sqlite: DatabaseSync): RemoteCallback {
-  return (sql, params, method) => promised(() => execute(sqlite, { sql, params, method }, "query"));
+function proxyTo(connection: Connection): RemoteCallback {
+  return (sql, params, method) => promised(() => connection.query({ sql, params, method }));
 }
 
-function batchTo(sqlite: DatabaseSync): AsyncBatchRemoteCallback {
-  return (queries) =>
-    promised(() =>
-      inTransaction(sqlite, () => queries.map((query) => execute(sqlite, query, "batch"))),
-    );
+function batchTo(connection: Connection): AsyncBatchRemoteCallback {
+  return (queries) => promised(() => connection.batch(queries));
 }
 
 const BUSY_TIMEOUT_MS = 5000;
@@ -133,9 +178,10 @@ export function openDatabase(file: string, migrationsDir: string): OpenDatabase 
   mkdirSync(dirname(file), { recursive: true });
   const sqlite = new DatabaseSync(file, { timeout: BUSY_TIMEOUT_MS });
   applyMigrations(sqlite, migrationsDir);
+  const connection = new Connection(sqlite);
 
   return {
-    db: drizzle(proxyTo(sqlite), batchTo(sqlite)),
+    db: drizzle(proxyTo(connection), batchTo(connection)),
     close: () => {
       sqlite.close();
     },
