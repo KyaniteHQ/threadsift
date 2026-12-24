@@ -13,6 +13,14 @@ You need Nix, devenv and direnv. Run `direnv allow` once for each clone or workt
 - **The push hook** checks a clean checkout of each pushed commit, so a push needs nothing from the checkout and unstaged or untracked files never decide the result.
 - **A checkout older than these hooks** installs prek's hook shims again when its shell loads. prek then keeps these hooks as `pre-commit.legacy` and `pre-push.legacy` and runs them first, and the next shell load in a current checkout puts these hooks back.
 
+## Lint and format
+
+- oxfmt skips Markdown, so `oxfmt --check` on a doc alone checks nothing and exits 2.
+- A preset update can silently turn a rule off. Compare `oxlint --print-config` before and after it, and restore each removed or loosened rule in `tools/oxlint/preset-adjustments.ts`.
+- `threadsift/state-owner` and `threadsift/no-item-insert` miss aliased tables, raw SQL and Restore's generic writes, so the review traces those.
+- Run `check:extension` before `oxlint --fix` on Extension files: with a missing or empty `.wxt` tsconfig the fixer deleted valid suppressions.
+- A shell edit, and every Codex edit, is first linted at the commit hook.
+
 ## Dependency check before a run
 
 `verifyDepsBeforeRun: error` in `pnpm-workspace.yaml` makes `pnpm run` and `pnpm exec` stop with "Run pnpm install" when `node_modules` is out of date, where pnpm's default installs first ([verifyDepsBeforeRun](https://pnpm.io/settings/build#verifydepsbeforerun)). On 2026-12-09 with pnpm 12.24.0, the default install in a checkout whose `node_modules` was a symlink to another checkout's pointed every package link of the other checkout into its own folder, and removing that checkout broke the other one in the middle of its test run.
