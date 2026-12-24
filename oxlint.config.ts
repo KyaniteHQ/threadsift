@@ -207,12 +207,7 @@ export default defineConfig({
       ]),
     },
   ],
-  ignorePatterns: [
-    ...cloudflare.ignorePatterns,
-    "design/prototype/**",
-    ".claude/**",
-    ".agents/skills/impeccable/**",
-  ],
+  ignorePatterns: [...cloudflare.ignorePatterns, ".claude/**", ".agents/skills/impeccable/**"],
   options: {
     typeAware: true,
     typeCheck: true,
