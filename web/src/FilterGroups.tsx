@@ -8,6 +8,7 @@ import { SourceLogo } from "./SourceLogo.tsx";
 import type { LogoSource } from "./SourceLogo.tsx";
 import { ANY_TAG, FILTER_GROUPS, NO_TOPICS } from "./text.ts";
 import { Tooltip } from "./Tooltip.tsx";
+import { useOffChoice } from "./use-off-choice.ts";
 import { useToggle } from "./use-toggle.ts";
 
 const SHOWN_ROWS = 5;
@@ -29,6 +30,8 @@ function ChoiceButton<Key extends string>({
     pick(pressed ? null : key);
   }, [key, pick, pressed]);
 
+  const off = useOffChoice(count === 0 && !pressed, press);
+
   const button = (
     <button
       type="button"
@@ -36,8 +39,7 @@ function ChoiceButton<Key extends string>({
       data-topic={color}
       aria-pressed={pressed}
       aria-label={logo === undefined ? undefined : label}
-      disabled={count === 0 && !pressed}
-      onClick={press}
+      {...off}
     >
       {logo === undefined ? <bdi dir="auto">{label}</bdi> : <SourceLogo source={logo} />}
     </button>

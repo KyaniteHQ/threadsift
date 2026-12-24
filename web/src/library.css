@@ -111,7 +111,7 @@
     width: 20px;
     height: 20px;
   }
-  &:disabled {
+  &:is(:disabled, [aria-disabled="true"]) {
     cursor: default;
     opacity: 0.45;
   }
@@ -124,7 +124,7 @@
 }
 @media (hover: hover) {
   .view-link:not([aria-current]):hover,
-  .fl-choice:not([aria-pressed="true"], :disabled):hover {
+  .fl-choice:not([aria-pressed="true"], :disabled, [aria-disabled="true"]):hover {
     color: var(--text);
     text-decoration: underline 1px;
   }
