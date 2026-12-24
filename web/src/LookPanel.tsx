@@ -1,9 +1,11 @@
 import { useId } from "react";
 import type { RefObject } from "react";
 
+import { STYLE } from "../../design/system/settings-table.ts";
+import { LookChoices, ResetLook } from "./LookChoices.tsx";
 import { PANEL_CLASS } from "./panel-dom.ts";
 import { PanelHead } from "./PanelHead.tsx";
-import { ResetLook, SettingsRows } from "./SettingsRows.tsx";
+import { StyleTiles } from "./StyleTiles.tsx";
 import { LOOK_MARK, LOOK_SETTINGS_LABEL } from "./text.ts";
 import { usePanel } from "./use-panel.ts";
 import type { PanelState } from "./use-panel.ts";
@@ -68,7 +70,8 @@ export function LookPanel({
             close={closeToOpener}
           />
           <div className="st-body">
-            <SettingsRows look={look} idBase={idBase} />
+            <StyleTiles look={look} labelId={`${idBase}-${STYLE.key}`} />
+            <LookChoices look={look} idBase={idBase} />
           </div>
           <div className="st-foot">
             <ResetLook look={look} idBase={idBase} />

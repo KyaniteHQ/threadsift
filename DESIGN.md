@@ -107,11 +107,6 @@ components:
     rounded: "{rounded.r2}"
     padding: "0 12px"
     height: "40px"
-  segment-pressed:
-    backgroundColor: "{colors.accent}"
-    textColor: "{colors.on-accent}"
-    rounded: "{rounded.r1}"
-    height: "30px"
   kept-strip:
     textColor: "{colors.text}"
     typography: "{typography.meta}"
@@ -136,7 +131,7 @@ Every Look setting is a `data-*` attribute on the app root, and each option swap
 Each Style sets every colour in Light, Dark and Sepia. The names below mean the same in all six. The accent carries every selected, focused and linked state.
 
 ### Primary
-- **Accent** (`accent`, `--acc`): the fill of the main button and of a checked segment.
+- **Accent** (`accent`, `--acc`): the fill of the main button.
 - **Accent ink** (`accent-ink`, `--acc-ink`): the accent as text and outline (links, the focus ring, the focused field's border), because it holds 4.5:1 as text. The accent fill does not in every Style: Desk's is orange.
 - **Accent soft** (`accent-soft`, `--acc-soft`): the pale tint of selected areas, such as the current entry of the Menu.
 - **On accent** (`on-accent`): text and icons on a full accent fill.
@@ -144,7 +139,7 @@ Each Style sets every colour in Light, Dark and Sepia. The names below mean the 
 ### Neutral
 - **Page** (`bg`), **Surface** (`surface`) and **Sunk surface** (`surface-2`): the app background; controls, cards and boxes; and hover fills, code and the ground of a picture that is still loading.
 - **Press fill** (`press`): the fill of a control while it is pressed, one step past the hover fill.
-- **Hairline** (`line`) and **Strong hairline** (`line-2`): container edges; the heavier lines (segmented control frames, the Look panel, the Menu and the paste card).
+- **Hairline** (`line`) and **Strong hairline** (`line-2`): container edges; the heavier lines (the Look panel, the Menu and the paste card).
 - **Control line** (`ctl-line`): the edge of buttons, fields and selects, and the outline of a field.
 - **Ink** (`text`) and **Muted ink** (`muted`): primary text; metadata, counts, labels, hints and placeholders.
 - **Status** (`ok`, `warn`): the paste card's done and failed tones, used as text colour only. A saved Item that carries a note, such as a missing title, uses the warn tone and icon instead of the done check.
@@ -239,7 +234,7 @@ The accent button is for a main action, such as Continue reading on the Shelf, t
 - **Sort order:** a select at the end of the row that holds the search field and the Views. In one column it stands in the filter dialog, whose name is then Filter and sort. Only a screen reader hears how many Items the list holds. The Highlights page shows its count there: it holds two lines for the count, which then ends in an ellipsis, so a longer count moves neither the "Newest first" label nor the list. Where the count would get too little room beside the label, as on a 320px phone or with enlarged text, the count takes the whole first row and the label sits under it. The page holds the two lines only under `--bp-narrow`: on a wider screen a very long search can add a line and move its list.
 - **Masthead:** the current page's link carries an underline, or a pen stroke in Marker, and keeps that mark in forced-colours mode. The bar at the bottom of a phone marks it the same way.
 - **Menu:** it holds the pages that are not in the masthead and the sign-out. A Demo visitor sees neither the owner's pages nor the sign-out. The entry of the page on show carries an accent-ink line at its start as well as the accent tint and weight 600, because the tint alone measures under 3:1 against the surface. Where the row keeps no notice, a dot on the Menu button says that Proposals are open, and the button's accessible name gives their number.
-- **Look panel:** it holds no page links. The masthead popover stays where it opened until it closes, so a Style that moves the button does not move the choices under the pointer. An open popover stays inside the window, and where the room under its bar cannot hold its footer and one row of controls, it opens as the sheet instead. The Menu opens under its button at every width and scrolls inside when the window is shorter than it. Look in Settings holds the same choices. There each Style is a picture of a page in that Style, and the other rows are words. When the browser could not keep a choice and the Instance did not take it, a line under that setting says so. A focused control that a shorter panel would hide scrolls back into view, and it keeps focus when the panel changes between popover and sheet.
+- **Look panel:** it holds no page links. The masthead popover stays where it opened until it closes, so a Style that moves the button does not move the choices under the pointer. An open popover stays inside the window, and where the room under its bar cannot hold its footer and one row of controls, it opens as the sheet instead. The Menu opens under its button at every width and scrolls inside when the window is shorter than it. Look in Settings holds the same choices in the same rows of words, each beside its label. Only a Style differs: a small tile in the panel, and a picture of a page in that Style in Settings. When the browser could not keep a choice and the Instance did not take it, a line under that setting says so. A focused control that a shorter panel would hide scrolls back into view, and it keeps focus when the panel changes between popover and sheet.
 - **Settings list:** the settings in five short groups, each with a mark or a neutral icon and its name. The setting on show keeps its weight and is marked as the Style marks an open page: the marker stroke in Marker, an underline in the others. It carries `aria-current="page"`. The end of a row stays empty until a setting needs the owner, and then says what is wrong in two or three words in the warning colour. Under `--bp-narrow` the list is a page of its own.
 - **Setting:** one heading, then fields with their name above them, with no box round a group. One button per form is filled and the rest are words with an underline. Help sits in a tooltip beside the name it explains. A fact that needs the owner is a line of text in the form, in the warning colour.
 - **Command:** a copyable command is a code box that wraps and never scrolls sideways.
@@ -361,12 +356,12 @@ Opening an Item grows its row into the Reader over `--dur-move` with `--ease-mov
 
 These literal values stay in the component styles, on purpose:
 
-- The 1px rings (a box-shadow) of a focused, invalid, pressed or disabled control, and the 2px focus ring, its offset, the 2px edge of a row's dot and its 4px hover ring, the 2px line under the current View, the progress line, the line at the start of the Menu's current entry, and the segmented controls' inset.
+- The 1px rings (a box-shadow) of a focused, invalid, pressed or disabled control, and the 2px focus ring, its offset, the 2px edge of a row's dot and its 4px hover ring, the 2px line under the current View, the progress line, and the line at the start of the Menu's current entry.
 - In `web/src/library.css`, `web/src/paste.css`, `web/src/library-layouts.css` and the file of each Style, such as `web/src/library-marker.css`: the sizes of the pictures and covers, the column tracks and gaps of each Style, and the steps from Body to the sizes of a card. A Style's layout is the only place that reads them.
-- The 2px inner ring of the chosen Style tile of the Look panel and its 3px double border under forced colours, the 3px outline of the chosen Style picture in Settings and its offset, the 1.15 step from Meta to the "Aa" of the Look button, and the 24rem panel width under which the Look panel stacks each label above its control.
+- The 2px inner ring of the chosen Style tile of the Look panel and its 3px double border under forced colours, the 3px outline of the chosen Style picture in Settings and its offset, and the 1.15 step from Meta to the "Aa" of the Look button.
 - Font weights (400 to 750), SVG stroke widths (1.8, and 1.4 on the large empty-state icons), opacity and brightness steps (0.45, 0.9).
 - Geometry: 100%, 50%, -50%, rotations, grid line numbers, the 85% height of a phone panel sheet and the fade-out stops of folded text.
-- Text-relative sizes in em: the Markdown rhythm in post text (0.2em to 1.8em), list indents (1.2em, 1.3em), the position text's width (4.6em), the settings label column (6em), the empty-state width (34em), the 14em flex basis of a text block that wraps under its neighbour (the footnote of the Look panel, and in rem a token row's name).
+- Text-relative sizes in em: the Markdown rhythm in post text (0.2em to 1.8em), list indents (1.2em, 1.3em), the position text's width (4.6em), the label column of the look choices (6em), the empty-state width (34em). In rem, the 14rem flex basis of a token row's name, which wraps above its buttons.
 - 1lh, the height of one line of text: a ghost row's line, the margin that centres the dot on the first line beside it, the padding that centres the revealed token in a field-high box, the margin that centres a tag's dot on the first line of its name.
 - 100vw in the maximum width of the Look panel and the Menu.
 - The 2px underline offset of links and text buttons, and the 1px side padding of a highlighted match.

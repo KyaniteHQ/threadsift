@@ -25,7 +25,7 @@
   --lh-label: 1.4; --lh-code: 1.5; --lh-tile: 1.5rem;
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
   --target: 44px;
-  --ctl-h: 34px; --field-h: 40px; --seg-h: 30px; --model-list-max: calc(var(--target) * 7); --link-pad: 0px;
+  --ctl-h: 34px; --field-h: 40px; --model-list-max: calc(var(--target) * 7); --link-pad: 0px;
   --mark: 8px; --ind: 32px; --media-max: 560px;
   --ic-s: 15px; --ic: 18px; --ic-m: 20px;
   --avatar: 40px;
@@ -35,7 +35,6 @@
   --pop-fit: 100dvh;
   --pop-least: 0px;
   --pop-row: 0px;
-  --hw-plain: 1px;
   --menu-w: 13.5rem; --help-w: 18rem;
   --tag-c: 0.13; --x-logo: light-dark(oklch(0 0 0), oklch(1 0 0));
   --rd-row-h: 60px; --rd-gutter: 40px; --rd-gutter-s: 20px; --rd-max: 1320px;
@@ -61,7 +60,6 @@
   --z-popover: 40;
   --vh: 100dvh;
   --off-edge: dashed; --acc-lift: none;
-  --seg-bg: var(--surface); --seg-lift: var(--surface-2); --seg-pull: calc(var(--hw-plain) - var(--hw));
 }
 
 :root, [data-theme] { color-scheme: light; }
@@ -112,4 +110,4 @@
 }
 .app[data-bp~="medium"] { --settings-rail: 240px; --settings-gap: 36px; }
 .app[data-bp~="narrow"] { --frame-pad: var(--s4); --edge: 20px; --mast-h: 64px; }
-.app[data-bp~="phone"] { --ctl-h: var(--target); --field-h: var(--target); --seg-h: var(--target); --link-pad: 13px; --ind: 20px; --rd-row-h: 56px; }
+.app[data-bp~="phone"] { --ctl-h: var(--target); --field-h: var(--target); --link-pad: 13px; --ind: 20px; --rd-row-h: 56px; }
