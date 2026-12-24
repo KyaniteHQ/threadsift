@@ -5,7 +5,7 @@ import { z } from "zod";
 
 const PORT = z.coerce.number().int().default(8799).parse(process.env["THREADSIFT_SMOKE_PORT"]);
 
-const RESTORE_PORT = PORT + 10_000;
+const RESTORE_PORT = PORT + 1;
 
 const urlOf = (port: number): string => `http://127.0.0.1:${port}`;
 

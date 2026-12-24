@@ -40,6 +40,7 @@ export async function deleteWithUndo(page: Page): Promise<void> {
   await messages(page).getByRole("button", { name: UNDO_LABEL, exact: true }).click();
   await expect(row).toBeVisible();
   await page.clock.runFor(PAST_THE_UNDO_WINDOW_MS);
+  expect(sent, "no delete is sent after Undo").toEqual([]);
   await askToDelete();
 
   const answered = page.waitForResponse((answer) => new URL(answer.url()).pathname === path);

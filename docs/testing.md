@@ -93,13 +93,13 @@ Every other host is reserved (`.test`, `.invalid`), the machine's own, or a refu
 
 `smoke/smoke.spec.ts` holds two tests, run on both install targets: "first run and daily use" and "export, delete and restore". Add a step to one of them only for a path that no test under `test/` can prove, such as a button that sends the wrong request.
 
-- **Two Instances.** Playwright starts one server for each test, the second on the smoke port plus 10000, and each test sets up its own owner. One Instance cannot serve both: Restore takes only an empty library, and the Topics, Tags, Log entries and import records of the first test stay after its Items are deleted.
+- **Two Instances.** Playwright starts one server for each test, the second on the port after the smoke port, and each test sets up its own owner. One Instance cannot serve both: Restore takes only an empty library, and the Topics, Tags, Log entries and import records of the first test stay after its Items are deleted.
 - **Short pages.** A Paste that carries a page of fewer than `MIN_ARTICLE_WORDS` words keeps no post text, so a test page that must be read is longer (`ARTICLE_LENGTH_FILLER`).
 - **Time.** Playwright gives each test 180 seconds. A run takes under a minute, the build and the server start included (measured on 2026-12-24 on a busy 16-thread host).
 - **One at a time.** Run one local smoke at a time on a host, across all worktrees. Each checkout derives its ports from its path.
 - **Traces.** The trace of a failed test, which CI uploads, holds the owner key that the run typed. The key belongs to an Instance the run starts and stops, so it opens nothing after the run.
 - **Node launcher.** After `devenv tasks run web:build`, `THREADSIFT_TARGET=node pnpm exec playwright test --project=smoke` runs the same tests with no Podman image and no Wrangler. It does not replace `smoke:worker` or `smoke:container`.
-- **Images.** Each checkout builds and serves its own image and port, derived from its path. Two checkouts can pick the same port (about 1 in 10,000), and the second run then fails to start. The image prune of `container:build` removes only labelled images that no tag points to and no container uses, so a checkout cannot remove another checkout's image, even when two tags share an image ID. A removed worktree leaves its tagged image behind: list them with `podman images --filter reference='localhost/threadsift:smoke-*'` and remove the ones you no longer need with `podman rmi <image>`.
+- **Images.** Each checkout builds and serves its own image and port, derived from its path. Two checkouts can pick the same or neighbouring ports (about 3 in 10,000), and the second run then fails to start. The image prune of `container:build` removes only labelled images that no tag points to and no container uses, so a checkout cannot remove another checkout's image, even when two tags share an image ID. A removed worktree leaves its tagged image behind: list them with `podman images --filter reference='localhost/threadsift:smoke-*'` and remove the ones you no longer need with `podman rmi <image>`.
 
 ## Live check
 
