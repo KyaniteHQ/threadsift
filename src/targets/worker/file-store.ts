@@ -1,7 +1,7 @@
 import { parseStoredKey, storeKeyText, storePrefixText } from "../../core/contract/file-keys.ts";
 import { batchesOf } from "../../core/kernel/batches.ts";
 import { checkedFileStore } from "../../core/kernel/file-store.ts";
-import type { FilePage, FileStore } from "../../core/kernel/file-store.ts";
+import type { ByteRange, FilePage, FileStore } from "../../core/kernel/file-store.ts";
 
 interface BucketObject {
   readonly key: string;
@@ -20,7 +20,10 @@ interface ListOptions {
 }
 
 export interface FilesBucket {
-  readonly get: (key: string) => Promise<Readonly<{ body: ReadableStream<Uint8Array> }> | null>;
+  readonly get: (
+    key: string,
+    options?: Readonly<{ range: ByteRange }>,
+  ) => Promise<Readonly<{ body: ReadableStream<Uint8Array> }> | null>;
   readonly put: (key: string, value: Uint8Array) => Promise<BucketObject | null>;
   readonly delete: (keys: ReadonlyArray<string>) => Promise<void>;
   readonly list: (options: Readonly<ListOptions>) => Promise<BucketListing>;
@@ -33,7 +36,12 @@ export function r2FileStore(bucket: FilesBucket): FileStore {
     put: async (key, bytes) => {
       await bucket.put(storeKeyText(key), bytes);
     },
-    get: async (key) => (await bucket.get(storeKeyText(key)))?.body ?? null,
+    get: async (key, range) => {
+      const name = storeKeyText(key);
+      const object = await (range === undefined ? bucket.get(name) : bucket.get(name, { range }));
+
+      return object?.body ?? null;
+    },
     delete: async (keys) => {
       await Promise.all(
         batchesOf(
