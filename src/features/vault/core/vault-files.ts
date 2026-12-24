@@ -11,6 +11,7 @@ import type {
   VaultHeld,
   VaultProgress,
 } from "../../../core/kernel/vault-target.ts";
+import { itemPlanner } from "../../item/core/plan-source.ts";
 import { vaultContent } from "./vault-content.ts";
 import { vaultNotePath } from "./vault-paths.ts";
 import { subjectFiles } from "./vault-subject-files.ts";
@@ -191,10 +192,14 @@ async function take(
 }
 
 export function vaultFiles(
-  input: Readonly<Reader & { pending: ReadonlyArray<PendingVaultNote> }>,
+  input: Readonly<Omit<Reader, "planOf"> & { pending: ReadonlyArray<PendingVaultNote> }>,
 ): Promise<VaultBatch> {
+  const itemIds = input.pending.flatMap(({ subject }) =>
+    subject.kind === "item" ? [subject.item] : [],
+  );
+
   return take(
-    input,
+    { ...input, planOf: itemPlanner(input.ports, itemIds) },
     input.pending,
     { pending: [], complete: [], files: [], progress: [], oversized: [], logMonthsChanged: false },
     0,

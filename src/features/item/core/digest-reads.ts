@@ -2,12 +2,12 @@ import { and, asc, eq } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import { digestOn, ITEM_TAG_ORDER } from "../../../core/kernel/digest-stored.ts";
-import type { DigestRule } from "../../../core/kernel/digest-stored.ts";
 import { itemTitle } from "../../../core/kernel/item-title.ts";
 import { jobOpen } from "../../../core/kernel/job-tables.ts";
 import { digests, items, jobs, relatedItems, itemTags, tags } from "../../../core/kernel/schema.ts";
+import { among } from "../../../core/kernel/sql-expressions.ts";
 
-export function digestRows(db: Database, itemId: number, rule: DigestRule) {
+export function digestRows(db: Database, itemId: number) {
   return db
     .select({
       summary: digests.summary,
@@ -15,11 +15,11 @@ export function digestRows(db: Database, itemId: number, rule: DigestRule) {
       commentsRead: digests.commentsRead,
     })
     .from(digests)
-    .innerJoin(items, digestOn(rule))
+    .innerJoin(items, digestOn("current"))
     .where(eq(digests.itemId, itemId));
 }
 
-export function relatedRows(db: Database, itemId: number, rule: DigestRule) {
+export function relatedRows(db: Database, itemId: number) {
   return db
     .select({
       id: items.id,
@@ -29,9 +29,24 @@ export function relatedRows(db: Database, itemId: number, rule: DigestRule) {
     })
     .from(relatedItems)
     .innerJoin(items, eq(items.id, relatedItems.relatedId))
-    .leftJoin(digests, digestOn(rule))
+    .leftJoin(digests, digestOn("current"))
     .where(eq(relatedItems.itemId, itemId))
     .orderBy(asc(relatedItems.position));
+}
+
+export function relatedOfItems(db: Database, itemIds: ReadonlyArray<number>) {
+  return db
+    .select({
+      itemId: relatedItems.itemId,
+      id: items.id,
+      title: itemTitle(),
+      reason: relatedItems.reason,
+    })
+    .from(relatedItems)
+    .innerJoin(items, eq(items.id, relatedItems.relatedId))
+    .leftJoin(digests, digestOn("stored"))
+    .where(among(relatedItems.itemId, itemIds))
+    .orderBy(asc(relatedItems.itemId), asc(relatedItems.position));
 }
 
 export function openRelatedPick(db: Database, itemId: number) {

@@ -9,7 +9,6 @@ import type {
 } from "../../../core/contract/comment-view.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { eligibleDigest } from "../../../core/kernel/digest-opening.ts";
-import type { DigestRule } from "../../../core/kernel/digest-stored.ts";
 import { NOT_FAILED } from "../../../core/kernel/item-status.ts";
 import { hasOpenJob } from "../../../core/kernel/job-rows.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
@@ -41,8 +40,8 @@ export function readableBody(
     );
 }
 
-function threadRows(db: Database, itemId: number, rule: DigestRule) {
-  const readable = commentReadable(rule);
+function threadRows(db: Database, itemId: number) {
+  const readable = commentReadable();
 
   return db
     .select({
@@ -52,7 +51,7 @@ function threadRows(db: Database, itemId: number, rule: DigestRule) {
       depth: threadComments.depth,
       kind: threadComments.kind,
       eligible: threadComments.eligible,
-      kept: sql<boolean>`${keptByDigest(rule)}`.mapWith(Boolean),
+      kept: sql<boolean>`${keptByDigest()}`.mapWith(Boolean),
       readable: sql<boolean>`${readable}`.mapWith(Boolean),
       author: sql<string | null>`case when ${readable} then ${threadComments.author} end`,
       byAuthor: sql<boolean>`(${readable} and ${threadComments.byAuthor} = 1)`.mapWith(Boolean),
@@ -64,19 +63,19 @@ function threadRows(db: Database, itemId: number, rule: DigestRule) {
     .where(
       and(
         eq(threadComments.itemId, itemId),
-        sql`${threadComments.generation} = ${readGeneration(itemId, rule)}`,
+        sql`${threadComments.generation} = ${readGeneration(itemId)}`,
       ),
     )
     .orderBy(asc(threadComments.position));
 }
 
-function threadReport(db: Database, itemId: number, rule: DigestRule) {
+function threadReport(db: Database, itemId: number) {
   return db
     .select({
       reported: threads.reported,
       archivedAt: threads.archivedAt,
       generation: threads.generation,
-      published: sql<boolean>`${digestCoversThread(itemId, rule)}`.mapWith(Boolean),
+      published: sql<boolean>`${digestCoversThread(itemId)}`.mapWith(Boolean),
       eligible:
         sql<boolean>`exists (select 1 from ${items} where ${items.id} = ${itemId} and ${eligibleDigest(sql`${NOT_FAILED} and not exists ${hasOpenJob()}`)})`.mapWith(
           Boolean,
@@ -87,13 +86,11 @@ function threadReport(db: Database, itemId: number, rule: DigestRule) {
       >`(select newest.post_link from ${threads} as newest where newest.item_id = ${threads}.item_id order by newest.generation desc limit 1)`,
     })
     .from(threads)
-    .where(
-      and(eq(threads.itemId, itemId), sql`${threads.generation} = ${readGeneration(itemId, rule)}`),
-    );
+    .where(and(eq(threads.itemId, itemId), sql`${threads.generation} = ${readGeneration(itemId)}`));
 }
 
-export function threadReads(db: Database, itemId: number, rule: DigestRule) {
-  return [threadRows(db, itemId, rule), threadReport(db, itemId, rule)] as const;
+export function threadReads(db: Database, itemId: number) {
+  return [threadRows(db, itemId), threadReport(db, itemId)] as const;
 }
 
 export function commentsOf(
@@ -163,19 +160,6 @@ export function keptRowsOfItems(db: Database, itemIds: ReadonlyArray<number>) {
     )
     .where(among(items.id, itemIds))
     .orderBy(asc(items.id), asc(threadComments.position));
-}
-
-function readableWhenKept(row: CommentRow): CommentRow {
-  return { ...row, readable: row.kept };
-}
-
-export function keptNodesOf(...args: Readonly<Parameters<typeof commentsOf>>) {
-  const [rows, ...rest] = args;
-
-  return commentsOf(
-    rows.map((row) => readableWhenKept(row)),
-    ...rest,
-  ).nodes;
 }
 
 export function keptNodesOfItem(
