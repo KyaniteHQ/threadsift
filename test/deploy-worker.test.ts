@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempDisposableSync, writeFileSync } from "node:fs";
+import { mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
@@ -116,4 +116,82 @@ describe("the deploy tool refuses a secrets file the Instance could not use, bef
       });
     });
   }
+});
+
+const FAKE_PNPM = [
+  "#!/bin/sh",
+  'echo "$*" >> "$CALLS"',
+  'case "$*" in',
+  "  *'deployments status'*) exit 1 ;;",
+  "  *--dry-run*) ;;",
+  '  *"wrangler deploy"* | *" deploy --keep-vars"*)',
+  '    [ -z "$WRANGLER_OUTPUT_FILE_PATH" ] ||',
+  `      echo '{"type":"deploy","targets":["https://live.example"]}' > "$WRANGLER_OUTPUT_FILE_PATH" ;;`,
+  "esac",
+].join("\n");
+
+function deployed(command: string, args: ReadonlyArray<string>, folder: string) {
+  const calls = join(folder, "calls");
+
+  writeFileSync(join(folder, "pnpm"), FAKE_PNPM, { mode: 0o755 });
+  writeFileSync(join(folder, "curl"), "#!/bin/sh\nprintf 200\n", { mode: 0o755 });
+
+  const { status, stderr } = spawnSync(command, args, {
+    cwd: folder,
+    encoding: "utf8",
+    env: {
+      HOME: folder,
+      CALLS: calls,
+      PATH: `${folder}:${process.env["PATH"] ?? ""}`,
+      GITHUB_RUN_ID: "1",
+      GITHUB_RUN_ATTEMPT: "1",
+    },
+  });
+
+  assert.equal(status, 0, stderr);
+
+  const made = readFileSync(calls, "utf8").split("\n");
+  const migrated = made.findIndex((call) => call.includes("d1 migrations apply DB --remote"));
+  const published = made.findIndex(
+    (call) => call.includes("deploy --keep-vars") && !call.includes("--dry-run"),
+  );
+
+  return { migrated, published, made };
+}
+
+describe("a Worker deploy brings the database up to date before the new code serves it", () => {
+  it("applies the D1 migrations before it deploys with pnpm run deploy, also for a database named by its id", () => {
+    using folder = mkdtempDisposableSync(join(tmpdir(), "threadsift-deploy-"));
+    const secrets = join(folder.path, "secrets.json");
+
+    writeFileSync(secrets, JSON.stringify(USABLE));
+    writeFileSync(
+      join(folder.path, "wrangler.jsonc"),
+      JSON.stringify({
+        name: "threadsift",
+        d1_databases: [{ binding: "DB", database_name: "copy", database_id: "0".repeat(32) }],
+      }),
+    );
+
+    const { migrated, published } = deployed(
+      process.execPath,
+      [join(REPOSITORY, "tools", "deploy-worker.ts"), "--secrets-file", secrets],
+      folder.path,
+    );
+
+    assert.ok(migrated >= 0 && migrated < published, `${String(migrated)} ${String(published)}`);
+  });
+
+  it("applies the D1 migrations before it deploys the live Worker", () => {
+    using folder = mkdtempDisposableSync(join(tmpdir(), "threadsift-deploy-"));
+    const { migrated, published, made } = deployed(
+      "bash",
+      [join(REPOSITORY, "tools", "live-deploy.sh")],
+      folder.path,
+    );
+
+    assert.ok(migrated >= 0 && migrated < published, `${String(migrated)} ${String(published)}`);
+    assert.match(made[migrated] ?? "", / --env live(?: |$)/u);
+    assert.match(made[published] ?? "", / --env live(?: |$)/u);
+  });
 });

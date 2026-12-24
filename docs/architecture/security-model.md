@@ -1,59 +1,36 @@
 # Security model
 
-This page is the threat model of one Instance on either install target: the assets it treats as critical, the attackers it defends against and the limits the owner accepts. A security review ranks its findings against this page. Each control is described where it is built, and this page links there.
+The threat model of one Instance on either install target. A security review ranks a finding higher when an attacker in scope reaches a critical asset.
 
-## What an Instance protects
+## Critical assets
 
-1. **The library and its Export.** Saved links, post text, comments, images, Highlights, Notes, Digests and the wiki show what the owner reads. An Export holds every library record and file.
-2. **Credentials and the owner's authority.** The owner key, the session cookie, the setup code and the reset code, agent tokens, task callback credentials, the secrets saved in the database, and the secret key of the Instance, which seals those secrets. On the container, also the sign-in state of the CLIs, which the operator keeps on the host.
-3. **The host and its private network.** A fetch that the Instance makes for a pasted link must not reach a service on the host or on its private network.
-4. **Job capacity and the Provider's spend.** Each new Item costs fetch work and one Digest call.
+1. The library and its Export.
+2. Credentials and the owner's authority: the owner key, sessions, setup and reset codes, agent tokens, task callback credentials, the saved secrets and the secret key that seals them, and the sign-ins of the CLIs.
+3. The host and its private network.
 
-## Who can reach an Instance
+Provider spend and job capacity are protected, but they are not critical.
 
-- **A demo visitor** reads the public library ([Read-only demo](access-owner-login-agent-tokens-mcp.md#read-only-demo)). The owner accepts that exposure in demo mode.
-- **Anyone on the network, the owner's session, an agent token and a task callback credential** reach what their route class allows ([Access](access-owner-login-agent-tokens-mcp.md)).
-- **A site, a redirect or an integration** has no route under its own identity. Its content, metadata and images enter the library, and later the model's input, when an allowed caller saves or imports a link.
-- **The operator** holds the start-up configuration, the secrets, the stored data and the plug-ins of the Instance.
-- **The upstream release pipeline** makes the published image and the release that an Instance installs.
+## Attackers in scope
 
-## Where content and credentials cross a boundary
+- An anonymous caller. Public reading is intended in demo mode.
+- Someone who holds a stolen agent token, task callback credential, owner session or owner key.
+- A hostile site, redirect or author of saved content. Saved content stays untrusted after it is stored, and so does a Digest, because that content drives the model.
+- A compromised integration.
+- A compromised release pipeline or operator. The app cannot stop either, so report what they can do and which findings have no fix in the app.
 
-- **Saved content reaches the owner's browser.** Post text and comments come from other people, and a Digest is model output that they drive. All of it stays untrusted after it is stored ([Web app](web-app.md#caching-and-headers)). Item notes in an Export or Vault mirror escape raw HTML and Obsidian embeds in saved Markdown.
-- **A link makes the Instance fetch.** A Paste, an Import, an Extension save and each redirect send the Instance to an address that someone else chose. Every built-in fetch of such an address goes through one guard ([Fetchers](fetchers.md#private-addresses)). On Cloudflare the guard checks literal addresses and `localhost` only, because a deployed Worker cannot reach the owner's network.
-- **Some calls go to a fixed host with a credential and skip the guard.** They are the Reddit account's requests, the Provider calls, the send to the Grok Bot, the X API reader's requests and the Vault mirror's GitHub calls.
-- **A plug-in is the operator's code.** A module runs with the rights of the Instance, and its own network calls skip the guard ([Fetchers](fetchers.md#plug-ins)).
-- **The Extension sends what the owner's browser holds.** It keeps an agent token and sends the page captured in the owner's tab, so text that only the signed-in owner can see enters the library and the Provider's input ([Fetchers](fetchers.md#supplied-page)). Connect Reddit reads the browser's Reddit session cookie and sends it to the Instance ([Extension and Threadsift bot](extension-and-threadsift-bot.md#connect-reddit)).
-- **Saved content reaches the Provider.** On the container the owner may point an OpenAI-compatible Provider at a private address. The container runs the Claude Code and Codex CLIs with no tools and a reduced environment, and Codex in a read-only sandbox, because every Digest call reads other people's posts ([AI tasks and Providers](ai-tasks-and-providers.md#cli-executors)).
-- **A pasted X link reaches xAI or X.** The X API reader can spend the owner's X credit under the spend limits.
-- **The database stores secrets encrypted.** A copy of the database alone does not open the saved secrets. [Secrets at rest](access-owner-login-agent-tokens-mcp.md#secrets-at-rest) says what a sealed value is bound to and what someone who writes the database can still do.
-- **An Export leaves the Instance, and a Restore enters it.** The zip holds all private library content and none of the Instance's credentials. A Restore reads an uploaded zip from outside the Instance ([Export, backup and restore](export-backup-and-restore.md)).
-- **The Vault mirror writes outside the Instance,** into a local folder on the container or a GitHub repository whose visibility the owner sets. It never imports the destination back ([Vault mirror](vault-mirror.md)).
-- **The upstream pipeline publishes, and the operator deploys** ([CI, releases and rollback](ci-releases-and-rollback.md)).
+## Calls that carry a credential
 
-## The scope of a security review
-
-A security review ranks a finding higher when it touches a critical asset and an attacker in scope reaches it.
-
-- **Critical.** The library and its Export, the credentials and the owner's authority, and the host and its private network. The fourth asset, job capacity and the Provider's spend, is protected but not critical.
-- **Attackers in scope.** An anonymous caller on the network (public reading is intentional in demo mode), a caller who uses a stolen agent token or task callback credential, a caller who holds a stolen owner session or the owner key, a hostile site, redirect or author of saved content, and a compromised integration. A compromised upstream release pipeline and a hostile or compromised operator are in scope too. The app cannot stop an operator who holds the secrets, the stored data and the host, so a review reports what such an operator or a bad release can do and names the findings that have no fix inside the app.
-- **Accepted risk.** The owner accepts the limits under [Known limits](#known-limits) and no other risk.
+They skip `guardedFetch`. Reddit, X and GitHub calls go to fixed hosts. The Grok Bot webhook and the base URL of an OpenAI-compatible Provider are addresses the owner saves, so they are checked at Save. A POST also refuses a literal private address before it sends.
 
 ## Known limits
 
-Other sections record these limits, and the owner accepts each one.
+The owner accepts these limits and no others.
 
-- An owner key can be phished. Setup, sign-in and reset have no failure lock, so an operator who chooses a guessable code gives up protection against online guessing. [Access](access-owner-login-agent-tokens-mcp.md#owner-login-and-sessions).
-- A plug-in runs without isolation ([Fetchers](fetchers.md#deadline)).
-- A public address that NAT or a floating address routes back to the host stays reachable when no interface visible to the container holds it ([Fetchers](fetchers.md#private-addresses)).
-- The Worker cannot check the address that a public name resolves to, and the local Worker has no name check ([Open items and unverified claims](open-items-and-unverified-claims.md#fetching-links)).
-- Deleting an Item frees its place, so the Daily budget does not bound how many new Items a token with both `add` and `delete` can save in a day. Requests of one token at the same moment cannot pass it together, because each Item insert checks the count and refuses a token that no longer exists ([Access](access-owner-login-agent-tokens-mcp.md#daily-budget)).
-- On the container, someone with a stolen owner session can direct the OpenAI-compatible Provider, its model list and Verify to services the container can reach on the host or its private network.
-- With `THREADSIFT_RESET_CODE_IN_LOG=true`, anyone who can read the container's log and open the sign-in page can reset the owner key. On a plain Docker or Podman host the log reader already controls the host, which is why the README quick start turns it on. A log shipper, a hosting dashboard or a shared Portainer view widens the readers, so those installs leave it off. See [Change and reset the owner key](access-owner-login-agent-tokens-mcp.md#change-and-reset-the-owner-key).
-- The Threadsift bot's model reads other people's text (task input, X posts and replies, saved links) in the same run as a shell that holds `THREADSIFT_AGENT_TOKEN` and the open task's callback credential. The skill's rule that this text is data is a request to the model, and nothing in the Instance or the script enforces it. A Grok Bot shell reaches any internet host unless an enterprise team policy limits it ("Teams without a policy default to allow-all", [Grok Bot security](https://docs.grok.com/grok-bot/security)), and the script cannot tell a run that handles a task from any other run, so it cannot refuse a command by run. A model that obeys injected text can therefore send both secrets out, and the owner's connected X plugin is held back only by the skill's prose. The Instance bounds what a leaked token can do. The token that Bot setup makes holds `add` only, so a leaked token saves Items within its Daily budget and reads no post text, comment, Summary, Highlight or Note, and the callback credential answers one task. One answer still reads: `POST /api/items` for a link the library already holds answers 200 with the Item's list fields (its title, Digest title and Topic, author, community, Source, saved time, posted time, Reading progress, whether it is Read, stars, comment count, image and fetch state), so a leaked token can tell whether a link is saved and read those fields. The Extension and the bot script read only `url` and `item.id` from that answer. A receipt without the other fields for a token without `read` would need a second answer shape chosen by scope, which the route does not have. An owner who checks "Let the bot read the library" accepts that a leaked token reads the whole library.
-
-## What this page does not settle
-
-- **Exposure.** Whether an Instance sits behind a reverse proxy or a tunnel, and how that one is configured, is the operator's choice and outside the repository.
-- **Enabled integrations.** Which Provider, which X reader and whether the Vault mirror is on differ for each Instance.
-- **The hosted product.** It is not built. This page describes one owner on one Instance.
+- An owner key can be phished, and nothing locks out guessing.
+- A plug-in runs with the rights of the Instance.
+- A public address that NAT routes back to the host stays reachable.
+- The Worker cannot check the address that a name resolves to.
+- Deleting an Item frees its place, so a token with `add` and `delete` can save more new Items in a day than its Daily budget.
+- On the container, someone with a stolen owner session can point the OpenAI-compatible Provider at services on the host or its private network.
+- With `THREADSIFT_RESET_CODE_IN_LOG` on, anyone who reads the container's log can reset the owner key.
+- The Threadsift bot's model reads hostile text beside a shell that holds the agent token and the callback credential, and only the skill's prose keeps it from sending them out. The callback credential answers one task. A leaked token with `add` alone saves Items within its Daily budget and can learn whether a link is saved and read that Item's list fields. With `read` it reads the whole library.

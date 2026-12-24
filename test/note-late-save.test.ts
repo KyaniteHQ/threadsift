@@ -136,6 +136,59 @@ describe("a Note save whose answer was lost and that the Instance stores after t
   });
 });
 
+describe("Note text the owner typed and did not save", () => {
+  const page = reactPage();
+
+  it("stays when a read brings a Note that another device saved", async (t) => {
+    const world = await library(t);
+    const editor = await world.open(page);
+
+    editor.note().edit("typed");
+    await drawn();
+    await world.keptElsewhere("of another device");
+    await editor.reads(await world.noteNow());
+    assert.equal(editor.note().draft, "typed");
+    await editor.close();
+  });
+
+  it("comes back in the next editor after its save was refused", async (t) => {
+    const world = await library(t);
+    const first = await world.open(page);
+
+    first.note().edit("typed");
+    await drawn();
+    await world.keptElsewhere("of another device");
+    first.note().save();
+    await world.answered();
+    await first.close();
+
+    const again = await world.open(page);
+
+    assert.equal(again.note().draft, "typed");
+    await again.close();
+  });
+
+  it("is saved against the revision it was typed on, so a Note of another device is not overwritten", async (t) => {
+    const world = await library(t);
+    const first = await world.open(page);
+
+    first.note().edit("typed");
+    await drawn();
+    await first.close();
+    await world.keptElsewhere("of another device");
+
+    const again = await world.open(page);
+
+    again.note().save();
+    await world.answered();
+    assert.deepEqual(
+      [(await world.noteNow()).body, again.note().newer?.body],
+      ["of another device", "of another device"],
+    );
+    await again.close();
+  });
+});
+
 describe("a Note draft that the browser refuses to store", () => {
   const page = reactPage();
 

@@ -65,7 +65,7 @@ A doc holds what code, tests, config and `git log` cannot show: a short rule, th
 | Workflows, deploy, releases, rollback | `docs/architecture/ci-releases-and-rollback.md` |
 | Topic pages, Index, Related Items, Log, Proposals, Pins | `docs/wiki.md` |
 | Screens | `PRODUCT.md`, `DESIGN.md`, `design/system/tokens.css` (the one source of values), `design/prototype/README.md` for behaviour |
-| What is unbuilt, unverified or next | `docs/architecture/open-items-and-unverified-claims.md`, [the roadmap](roadmap.md) |
+| What is unbuilt, unverified or next | [the roadmap](roadmap.md) |
 | Which build an Instance runs | `docs/architecture/ci-releases-and-rollback.md`, Which build an Instance runs |
 
 ## Spending

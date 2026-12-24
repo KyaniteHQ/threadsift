@@ -129,11 +129,11 @@ The Instance responds only on this machine, over plain HTTP. To reach it from ot
 
 ## Status
 
-The [roadmap](roadmap.md) lists the work before the first release, and [Open items and unverified claims](docs/architecture/open-items-and-unverified-claims.md) lists what is not built or not verified yet.
+The [roadmap](roadmap.md) lists the work before the first release and what is not verified yet.
 
 ## Find your way around
 
-- [Decisions and evidence](docs/architecture/decisions-and-evidence.md): why Threadsift is built the way it is, with the measurements behind each choice.
+- [Decisions and evidence](docs/architecture/decisions-and-evidence.md): why Threadsift is built the way it is.
 - [The glossary](GLOSSARY.md): the words the project uses, such as Item, Digest and Provider.
 - [The guides](docs/guides/): the guides for running and setting up an Instance.
 - [The design folder](design/) and [the design system](DESIGN.md): the prototype, the tokens, and the look and components every screen follows.
