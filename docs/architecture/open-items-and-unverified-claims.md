@@ -321,6 +321,7 @@ No run has covered these Proposal cases:
   - A pasted link's failure line still adds height when its message is longer than the network failure's, for the GitHub token refusal, for every X failure and for a Digest failure.
   - A Settings field message or field status that wraps adds its extra lines and moves what is below it. On Bot setup at 390 px wide, the address error of the Grok Bot step wraps to a second line.
   - On the Highlights page from 760 px wide, a search long enough to wrap the count moves the list.
+  - A server answer that comes after its page is drawn. At 390 px wide, a Topic without an overview then moves its list of Items up by about 115 px (0.0782), because the loading state is taller, and an answer for the Shelf that comes after the list moves the list (0.3749). On a busy host this fails the smoke's layout shift step (measured on 2026-12-24 with those answers held back for 4 s). One smoke run on a busy host also reported a shift of 0.0020 on a Summary in the library, and no later run reproduced it.
 
 ## Export and Restore
 
