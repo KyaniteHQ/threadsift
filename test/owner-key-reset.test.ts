@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import type { TestContext } from "node:test";
+
+import { describe, it, vi } from "vitest";
+import type { TestContext } from "vitest";
 
 import {
   OwnerKeyResponseSchema,
@@ -127,22 +128,22 @@ describe("a one-use reset code replaces the owner key, ends old sessions and kee
     }));
 });
 
-function controlledClock(t: TestContext) {
+function controlledClock() {
   let monotonic = performance.now();
-  t.mock.method(performance, "now", () => monotonic);
-  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  vi.spyOn(performance, "now").mockImplementation(() => monotonic);
+  vi.useFakeTimers({ toFake: ["Date"], now: Date.now() });
 
   return (ms: number) => {
     monotonic += ms;
-    t.mock.timers.tick(ms);
+    vi.advanceTimersByTime(ms);
   };
 }
 
 function logCodeWriter(t: TestContext, instance: Instance) {
-  const logged = t.mock.method(console, "log", () => {});
+  const logged = vi.spyOn(console, "log").mockImplementation(() => {});
 
   return async (): Promise<string> => {
-    const earlier = logged.mock.callCount();
+    const earlier = logged.mock.calls.length;
     const response = await instance.fetch("/api/owner-key/reset-code", {
       method: "POST",
       headers: { origin: ORIGIN },
@@ -153,9 +154,7 @@ function logCodeWriter(t: TestContext, instance: Instance) {
       .slice(earlier)
       .map(
         (call) =>
-          /^Owner reset code: (?<code>\S+) written /u.exec(String(call.arguments[0]))?.groups?.[
-            "code"
-          ],
+          /^Owner reset code: (?<code>\S+) written /u.exec(String(call[0]))?.groups?.["code"],
       )
       .find((found) => found !== undefined);
     assert.ok(code !== undefined);
@@ -171,7 +170,7 @@ it("a log code starts a reset for 15 minutes, and its key activates for 10 minut
     async () => {
       await instance.setUp();
       const writeCode = logCodeWriter(t, instance);
-      const moveClock = controlledClock(t);
+      const moveClock = controlledClock();
 
       const expiredCode = await writeCode();
       moveClock(15 * MINUTE_MS);
@@ -199,7 +198,8 @@ it("a log code starts a reset for 15 minutes, and its key activates for 10 minut
       assert.equal(await signIn(instance, lateKey), 403);
     },
     async () => {
-      t.mock.reset();
+      vi.useRealTimers();
+      vi.restoreAllMocks();
       await instance.close();
     },
   );

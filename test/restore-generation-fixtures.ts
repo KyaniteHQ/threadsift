@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import type { TestContext } from "node:test";
+
+import type { TestContext } from "vitest";
 
 import { RESTORE_PART_BYTES } from "../src/core/contract/limits.ts";
 import { restoreRuns } from "../src/core/kernel/schema.ts";
@@ -49,7 +50,7 @@ export async function restoredVersion(instance: Instance, zip: Uint8Array) {
 
 export async function fresh(t: TestContext) {
   const instance = await Instance.start();
-  t.after(() => instance.close());
+  t.onTestFinished(() => instance.close());
   await instance.setUp();
   return instance;
 }

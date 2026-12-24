@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { SECOND_MS } from "../src/core/contract/time-units.ts";
 import { keepAt, keepNote, pageOf, entryLines } from "./highlights-page-fixtures.ts";
@@ -19,7 +20,7 @@ describe("the Highlights page lists every Highlight and every Item Note newest f
 
   const instantOf = (step: number) => start + step * SECOND_MS;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start();
     await instance.setUp();
 
@@ -60,7 +61,7 @@ describe("the Highlights page lists every Highlight and every Item Note newest f
     await keepNote(instance, instantOf(7), { itemId: thread, body: "gamma pickles", revision: 0 });
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("lists each Highlight and each Note newest first with its Item's Source, title and saved date, counts each kind, and has no entry for a cleared Note", async () => {
     const page = await pageOf(instance);

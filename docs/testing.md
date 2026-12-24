@@ -18,15 +18,13 @@ For a change to a lease, a deletion, Restore, a migration, or a state with more 
 
 ## Commands
 
-- One file: `node --test test/<file>.test.ts`. All core tests: `pnpm test`. The built Worker: `pnpm run test:worker`.
+- One file: `pnpm test test/<file>.test.ts`. All core tests: `pnpm test`. The built Worker: `pnpm run test:worker`.
 - `devenv tasks run ci:gate` is the gate without the browser smoke and the built Worker tests. `devenv test` is not the gate, because it starts the dev processes.
-- `pnpm test N` splits the files into `N` shards by the times in `tools/test-weights.json`. To repeat a failed shard, use the same `N`, files and times.
-- No check finds stale times, and a new file counts as 1 second. When one shard takes much longer than the others, run `THREADSIFT_WEIGH_TESTS=1 pnpm test 4`, or `gh run download <run id> -n core-tests -D <folder>` and `node tools/test-weights.ts <folder>`.
-- A test ends after 120 seconds. A test file in which no test passes fails the run.
+- A test or hook ends after 120 seconds. A test stuck in a loop ends only at the time limit of the CI job. A test file in which no test passes fails the run, except under `-t`.
 
 ## Core tests
 
-- Files share one process. Close every resource, restore each global and `fetch` stand-in, and keep fixtures to their own file. `linkedom` shares its element classes between documents, so also remove a property you set on `window.HTMLElement.prototype`.
+- Files share worker processes. Close every resource, restore each global and `fetch` stand-in, and keep fixtures to their own file. `linkedom` shares its element classes between documents, so also remove a property you set on `window.HTMLElement.prototype`.
 - Save several Items one after another. Saved together, they wait behind each other, and the wait of the last one runs out under load.
 - Every wait on a Restore takes `RESTORE_DEADLINE_MS`, because other tests keep the machine busy.
 - A test that needs an open job holds it open until the test acts, because polling can miss a short job.

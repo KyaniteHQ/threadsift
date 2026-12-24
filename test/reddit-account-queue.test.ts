@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, afterEach, before, beforeEach, describe, it } from "node:test";
+
+import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from "vitest";
 
 import type { ClaimedRow } from "../src/core/kernel/job-outcome.ts";
 import { takeTurn } from "../src/features/reddit/core/reddit-account-queue.ts";
@@ -35,7 +36,7 @@ describe("one fill takes the Reddit account at a time, oldest first", () => {
     return takeTurn(database(), await claimed(id), now);
   }
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await accountInstance();
   });
 
@@ -52,7 +53,7 @@ describe("one fill takes the Reddit account at a time, oldest first", () => {
     instance.database.exec("update jobs set next_attempt_at = ?", LATER);
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("holds the turn for the job that has it and refuses every other job until it ends", async () => {
     const now = Date.now();

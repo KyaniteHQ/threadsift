@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { fetcherFile, recordOf } from "./fetcher-record.ts";
@@ -11,12 +12,12 @@ const MODULE = fetcherFile("private-host.mts");
 describe("a link whose host resolves only to addresses the Instance may not reach is refused before any plug-in is asked", () => {
   let instance: Instance;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start({ fetchers: MODULE });
     await instance.setUp();
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("answers refused for this machine's own host name and asks no plug-in", async () => {
     const name = await ownRefusedHostName();

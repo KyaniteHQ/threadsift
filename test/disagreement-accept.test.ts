@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import {
   disagreementRows,
@@ -14,7 +15,7 @@ import { proposalRows, readPage } from "./lost-highlight-fixtures.ts";
 describe("Accept of a disagreement keeps the pair as a Pin", () => {
   let instance: Instance;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start({ secretKey: SECRET_KEY });
     await instance.setUp();
     seedTopics(instance, { 1: "Reading", 2: "Other" });
@@ -26,7 +27,7 @@ describe("Accept of a disagreement keeps the pair as a Pin", () => {
     ]);
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("stores one Pin with the pair, the reason and both Digest tokens, keeps the Proposal as accepted with no reason, lists it no more and answers 409 not-open the second time, with no Provider saved", async () => {
     const id = proposeDisagreement(instance, [1, 2]);

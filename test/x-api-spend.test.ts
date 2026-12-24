@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { chargeOf } from "../src/features/x/core/x-api-metered.ts";
@@ -11,12 +12,12 @@ const answered = (status: number, text: string) => ({ kind: "answered", status, 
 describe("the X API spend counter keeps the counted spend of each UTC day and refuses a request that could pass the day's limit", () => {
   let instance: Instance;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start();
     await instance.setUp();
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("reserves a worst case that fits the day's limit and refuses one that could pass it, leaving the day as it was", async () => {
     const { db } = instance.core;

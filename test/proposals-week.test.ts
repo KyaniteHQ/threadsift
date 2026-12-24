@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { WEEK_MS } from "../src/core/contract/time-units.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
@@ -28,7 +29,7 @@ const MODEL_TASKS = ["proposals", "topic_proposals", "disagreement_proposals"] a
 describe("each weekly model check has its own claim", () => {
   let library: Instance;
 
-  before(async () => {
+  beforeAll(async () => {
     const withoutDigest = await Instance.start({ secretKey: SECRET_KEY });
     try {
       await withoutDigest.setUp();
@@ -54,7 +55,7 @@ describe("each weekly model check has its own claim", () => {
     await nextSweep(library);
   });
 
-  after(() => library.close());
+  afterAll(() => library.close());
 
   const close = () => {
     library.database.exec(

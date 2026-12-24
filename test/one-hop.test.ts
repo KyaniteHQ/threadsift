@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { Instance } from "./instance.ts";
 import {
@@ -16,13 +17,13 @@ describe("a Reddit post that links to a page stores one candidate link for the D
   let instance: Instance;
   let tools: ReturnType<typeof toolsOf>;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start();
     await instance.setUp();
     tools = toolsOf(instance);
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("takes the target of a link post", async () => {
     assert.equal(

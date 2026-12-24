@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { botInstance } from "./bot-task-fixtures.ts";
 import { taskRow } from "./bot-task-rows.ts";
@@ -12,11 +13,11 @@ import { PUBLISHED_TABLES, itemRow, stored } from "./x-intake-rows.ts";
 describe("an answer the task no longer takes publishes nothing, and an unavailable post closes the task with no thread", () => {
   let instance: Instance;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await botInstance();
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("keeps content that was supplied after the task was sent", async () => {
     const task = await sentIntake(instance);

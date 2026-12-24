@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
 
+import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
 import { base64url } from "../src/core/contract/encoding.ts";
@@ -32,7 +32,7 @@ async function sealedBeforeBinding(plain: string): Promise<string> {
 describe("a GitHub Vault mirror whose saved token is sealed again while a write holds the lease", () => {
   let instance: Instance;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start({ secretKey: SECRET_KEY });
     await instance.setUp();
     instance.database.exec(
@@ -43,7 +43,7 @@ describe("a GitHub Vault mirror whose saved token is sealed again while a write 
     );
   });
 
-  after(async () => {
+  afterAll(async () => {
     await instance.close();
   });
 

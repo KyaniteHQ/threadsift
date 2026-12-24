@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { Instance } from "./instance.ts";
 import { bearer, createAgentToken, mcpRequest } from "./mcp-client.ts";
@@ -36,7 +37,7 @@ describe("/mcp refuses a Host or Origin that is not the Instance's own, whatever
   let hostedToken: AgentToken;
   let withPort: Instance;
 
-  before(async () => {
+  beforeAll(async () => {
     local = await Instance.start();
     await local.setUp();
     localToken = await createAgentToken(local, "local");
@@ -48,7 +49,7 @@ describe("/mcp refuses a Host or Origin that is not the Instance's own, whatever
     await createAgentToken(withPort, "with port");
   });
 
-  after(async () => {
+  afterAll(async () => {
     await local.close();
     await hosted.close();
     await withPort.close();

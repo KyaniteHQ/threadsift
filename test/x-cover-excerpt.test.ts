@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { getListedItem } from "../src/features/item/core/item-selection.ts";
 import { upgradedDatabase } from "./instance-database.ts";
@@ -8,12 +9,12 @@ import { Instance, SECRET_KEY } from "./instance.ts";
 describe("the cover of an X Item shows the post's own words and leaves out the Quote chain", () => {
   let instance: Instance;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start({ secretKey: SECRET_KEY });
     await instance.setUp();
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("stops at the line that says quoted posts were not saved in an Item saved before the update that stores the place of each post", async () => {
     const own = "The post's own words, before the quote.";

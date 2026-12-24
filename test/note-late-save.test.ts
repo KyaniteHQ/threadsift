@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import type { TestContext } from "node:test";
+
+import { describe, it } from "vitest";
+import type { TestContext } from "vitest";
 
 import { refused } from "./browser-storage.ts";
+import { fetchStandIn } from "./fetch-stand-in.ts";
 import { Instance } from "./instance.ts";
 import { openNote } from "./note-page.ts";
 import { enter } from "./note-storage.ts";
@@ -21,7 +23,7 @@ const storedDrafts = () =>
 async function library(t: TestContext) {
   const instance = await Instance.start();
 
-  t.after(() => instance.close());
+  t.onTestFinished(() => instance.close());
   await instance.setUp();
 
   const item = await storedItem(instance.core.db);
@@ -32,7 +34,7 @@ async function library(t: TestContext) {
   let loses = false;
 
   await enter(name);
-  t.mock.method(globalThis, "fetch", (_: string, init: RequestInit) => {
+  fetchStandIn((_, init) => {
     if (loses) {
       loses = false;
       late = init;

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { RestoreErrorSchema, StartedRestoreSchema } from "../src/core/contract/restore-contract.ts";
 import { listedKeys } from "../src/core/kernel/file-pages.ts";
@@ -17,7 +18,7 @@ describe("an upload that is not whole or not allowed is refused before the check
   let target: Instance;
   let zip: Uint8Array;
 
-  before(async () => {
+  beforeAll(async () => {
     source = await Instance.start();
     await source.setUp();
     await savedLibrary(source, { inlineText: 2, fileText: 0 });
@@ -26,14 +27,14 @@ describe("an upload that is not whole or not allowed is refused before the check
     await target.setUp();
   });
 
-  after(async () => {
+  afterAll(async () => {
     await source.close();
     await target.close();
   });
 
   it("answers 409 library-not-empty for an Instance that holds only an Item without a Digest", async (t) => {
     const held = await Instance.start();
-    t.after(() => held.close());
+    t.onTestFinished(() => held.close());
     await held.setUp();
     const item = { url: "https://held.test/a", page: { title: "Held", markdown: "Held." } };
     assert.equal((await held.send("POST", "/api/items", item)).status, 201);

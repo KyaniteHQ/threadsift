@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { runJob } from "../src/core/compose/jobs.ts";
 import { MAX_ATTEMPTS } from "../src/core/contract/job-contract.ts";
@@ -12,11 +13,11 @@ import { sentIntake } from "./x-intake-fixtures.ts";
 describe("an X link task that the bot did not answer ends with its fetch job", () => {
   let instance: Instance;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await botInstance();
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("fails the running task as a timeout when the fetch job gives up, and ends the Item as gave-up", async () => {
     const task = await sentIntake(instance);

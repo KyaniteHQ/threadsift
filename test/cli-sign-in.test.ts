@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+
+import { describe, it } from "vitest";
 
 import { loginStatusOf } from "../src/targets/node/codex-protocol.ts";
 import { signInFrom } from "../src/targets/node/slotted-cli.ts";

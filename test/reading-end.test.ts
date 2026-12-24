@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { beforeEach, describe, it } from "node:test";
+
+import { beforeEach, describe, it } from "vitest";
 
 import { Instance } from "./instance.ts";
 import { enter } from "./note-storage.ts";
@@ -16,7 +17,7 @@ describe("a long page that the owner scrolls to its end", () => {
   it("leaves the Item Read", async (t) => {
     const instance = await Instance.start();
 
-    t.after(() => instance.close());
+    t.onTestFinished(() => instance.close());
     await instance.setUp();
     await enter(instance.database.libraryName());
 

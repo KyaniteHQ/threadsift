@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { reclaimedJob, pickedFor } from "./bot-task-fixtures.ts";
 import { applied, step } from "./bot-task-lifecycle.ts";
@@ -15,12 +16,12 @@ import { Instance } from "./instance.ts";
 describe("the update that stores a Digest in columns keeps a Related pick that the Grok Bot answered before it", () => {
   let instance: Instance;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start({ snapshot: picksAnsweredBeforeDigestColumns() });
     await instance.setUp();
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   const settled = async ({ job }: Readonly<typeof ANSWERED_PICK>) => {
     const claimed = await reclaimedJob(instance, { id: job });

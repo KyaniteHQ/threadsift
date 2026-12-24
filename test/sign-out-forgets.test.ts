@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { describe, it, mock } from "node:test";
+
+import { describe, it, vi } from "vitest";
 
 import { keepDraft, recoverDraft } from "../web/src/note-draft.ts";
 import { openingOf, rememberedItem } from "../web/src/remembered-item.ts";
@@ -21,7 +22,7 @@ const SIGNED_IN = {
 
 const SIGNED_OUT = { state: "signed-out", needsOwnerKey: false, resetWay: "log" } as const;
 
-const ignored = mock.fn();
+const ignored = vi.fn<() => void>();
 
 function Screen({ draws }: Readonly<{ draws: (session: Session) => void }>) {
   const session = useSessionView(ignored, ignored);
@@ -37,12 +38,12 @@ describe("the sign-out of the owner", () => {
   const page = reactPage();
 
   it("makes this browser forget the Item last read and the Note drafts of the library", async (t) => {
-    const draws = mock.fn<(session: Session) => void>();
+    const draws = vi.fn<(session: Session) => void>();
     let session: object = SIGNED_IN;
 
-    t.after(keptGlobals(["addEventListener"]));
+    t.onTestFinished(keptGlobals(["addEventListener"]));
     Object.defineProperty(globalThis, "addEventListener", { configurable: true, value: ignored });
-    t.mock.method(globalThis, "fetch", () => Promise.resolve(Response.json(session)));
+    vi.spyOn(globalThis, "fetch").mockImplementation(() => Promise.resolve(Response.json(session)));
 
     const { close } = await openOn(page, createElement(Screen, { draws }));
 
@@ -69,11 +70,13 @@ describe("the sign-out of the owner", () => {
   });
 
   it("leaves the Note drafts alone when a later sign-in has replaced the session its answer belongs to", async (t) => {
-    const draws = mock.fn<(session: Session) => void>();
+    const draws = vi.fn<(session: Session) => void>();
 
-    t.after(keptGlobals(["addEventListener"]));
+    t.onTestFinished(keptGlobals(["addEventListener"]));
     Object.defineProperty(globalThis, "addEventListener", { configurable: true, value: ignored });
-    t.mock.method(globalThis, "fetch", () => Promise.resolve(Response.json(SIGNED_IN)));
+    vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+      Promise.resolve(Response.json(SIGNED_IN)),
+    );
 
     const { close } = await openOn(page, createElement(Screen, { draws }));
 

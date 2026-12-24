@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { parseLink } from "../src/core/contract/links.ts";
 import { DAY_MS } from "../src/core/contract/time-units.ts";
@@ -18,12 +19,12 @@ import {
 describe("a short link whose alias ends at a Reddit share link is resolved again, and its Link-only Item follows it to the post", () => {
   let instance: Instance;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start();
     await instance.setUp();
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   const MOVES = [
     { existing: "refresh", address: redditPost("movesrefresh"), kind: "reddit-post", fetches: 1 },

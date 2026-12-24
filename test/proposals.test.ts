@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
 
+import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
 import { CreatedTokenResponseSchema } from "../src/core/contract/access-wire.ts";
@@ -51,7 +51,7 @@ describe("the Proposals routes", () => {
     return found;
   };
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start();
     await instance.setUp();
     await paste(instance, "one", { title: "One", tags: ["machine learning", "ml", "llm"] });
@@ -66,7 +66,7 @@ describe("the Proposals routes", () => {
     }));
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("answers an empty list to the owner, and 401 signed out", async () => {
     const owner = await instance.read("GET", "/api/proposals", ProposalPageSchema);

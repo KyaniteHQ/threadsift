@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { VerifyResultSchema } from "../src/core/contract/ai-settings-contract.ts";
 import {
@@ -22,13 +23,13 @@ import type { Instance } from "./instance.ts";
 describe("Verify with Grok Bot waits for the answer the bot posts and reads the task row", () => {
   let instance: Instance;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await botInstance();
 
     assert.equal((await chooseGrokBot(instance)).status, 200);
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("returns the Digest and completes the task when the bot answers while Verify waits", async (t) => {
     const task = await sentVerifyTask(instance);

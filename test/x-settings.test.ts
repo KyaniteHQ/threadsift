@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { CreatedTokenResponseSchema } from "../src/core/contract/access-wire.ts";
 import { XApiSettingsViewSchema } from "../src/core/contract/x-api-contract.ts";
@@ -13,7 +14,7 @@ describe("the X settings report the reader of X links and let the owner choose i
   let instance: Instance;
   let token = "";
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start({ secretKey: SECRET_KEY });
     await instance.setUp();
     ({ value: token } = await instance.read("POST", "/api/tokens", CreatedTokenResponseSchema, {
@@ -21,7 +22,7 @@ describe("the X settings report the reader of X links and let the owner choose i
     }));
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("answers 403 to an agent token, for the read and for the change", async () => {
     const savedReader = (await instance.read("GET", PATH, XSettingsViewSchema)).reader;

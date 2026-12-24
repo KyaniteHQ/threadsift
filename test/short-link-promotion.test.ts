@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { parseLink } from "../src/core/contract/links.ts";
 import { Instance } from "./instance.ts";
@@ -15,12 +16,12 @@ import { xLink } from "./token-budget-fixtures.ts";
 describe("a short link is kept as an alias of the Item it made or reached, and a failed Item under the short link becomes the Item the link resolves to", () => {
   let instance: Instance;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start();
     await instance.setUp();
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   const failedAt = async (short: string) => {
     const saved = await failedUnder(instance, short);

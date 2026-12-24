@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import {
   ItemDetailResponseSchema,
@@ -26,7 +27,7 @@ describe("an agent searches and reads Items through /mcp with the same answers a
       await sameAsRest(instance, agents, `/api/items/${String(id)}`, "read", { id }),
     ).item;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start();
     await instance.setUp();
     agents = await connectBoth(instance, await createAgentToken(instance, "mcp tools"));
@@ -40,7 +41,7 @@ describe("an agent searches and reads Items through /mcp with the same answers a
     );
   });
 
-  after(async () => {
+  afterAll(async () => {
     await agents.legacy.close();
     await agents.modern.close();
     await instance.close();

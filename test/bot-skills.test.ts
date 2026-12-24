@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+
+import { describe, it } from "vitest";
 
 import { assertExamplesAccepted } from "./bot-skills-examples.ts";
 import { DOC_PATHS, SKILL_PATH, botFile, proseOf, spansOf } from "./bot-skills-reader.ts";

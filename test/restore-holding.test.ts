@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { afterEach, beforeEach, describe, it } from "node:test";
 
+import { afterEach, beforeEach, describe, it } from "vitest";
 import { z } from "zod";
 
 import { RestoreErrorSchema, RestoreStatusSchema } from "../src/core/contract/restore-contract.ts";
@@ -55,7 +55,7 @@ const JobSchema = z.object({ state: z.string(), attempts: z.number() });
 
 it("writes and deletes no file for a running Restore that an older version started, and keeps the files under items/ when the owner cancels it", async (t) => {
   const instance = await Instance.start();
-  t.after(() => instance.close());
+  t.onTestFinished(() => instance.close());
   await instance.setUp();
   const zip = await exportedZip(instance);
   const { files } = instance.core;

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
-import { it } from "node:test";
+
+import { it } from "vitest";
 
 import { snapshotBefore, instanceDatabase } from "./instance-database.ts";
 

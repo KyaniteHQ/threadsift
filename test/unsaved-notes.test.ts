@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
 import { setImmediate as nextTurn } from "node:timers/promises";
+
+import { describe, it } from "vitest";
 
 import { keepDraft } from "../web/src/note-draft.ts";
 import { NOTE_DRAFTS, countUnsavedNotes } from "../web/src/unsaved-notes.ts";

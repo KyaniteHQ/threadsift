@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
 
+import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
 import { accept } from "./accept-fixtures.ts";
@@ -24,7 +24,7 @@ describe("Accept of an overview-gap row", () => {
   let instance: Instance;
   let made: Readonly<Record<string, ReadonlyArray<number>>>;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start({ secretKey: SECRET_KEY });
     await instance.setUp();
     made = await pasteTopics(instance, {
@@ -36,7 +36,7 @@ describe("Accept of an overview-gap row", () => {
     });
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("starts one run for the Topic, keeps the Proposal as accepted, and the run reaches no model and its task fails as unreachable", async () => {
     const [first] = made["Started"] ?? [];

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { describe, it, mock } from "node:test";
+
+import { describe, it, vi } from "vitest";
 
 import { SETTINGS } from "../web/src/access-text.ts";
 import { keepDraft } from "../web/src/note-draft.ts";
@@ -32,8 +33,8 @@ describe("Sign out of every browser", () => {
   it("says how many Notes go, and asks again when another one began meanwhile", async (t) => {
     givenElement(t);
 
-    const logout = mock.fn();
-    const finish = mock.fn();
+    const logout = vi.fn<() => void>();
+    const finish = vi.fn<() => void>();
 
     answering(t, () => {
       logout();
@@ -54,11 +55,11 @@ describe("Sign out of every browser", () => {
     typed(ITEM + 1);
     press("confirm");
     await until(() => shown(lossText(2)));
-    assert.equal(logout.mock.callCount(), 0);
-    assert.equal(finish.mock.callCount(), 0);
+    assert.equal(logout.mock.calls.length, 0);
+    assert.equal(finish.mock.calls.length, 0);
     press("confirm");
-    await until(() => finish.mock.callCount() === 1);
-    assert.equal(logout.mock.callCount(), 1);
+    await until(() => finish.mock.calls.length === 1);
+    assert.equal(logout.mock.calls.length, 1);
     await close();
   });
 });

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import type { TestContext } from "node:test";
 import { setImmediate } from "node:timers/promises";
 
+import type { TestContext } from "vitest";
 import { z } from "zod";
 
 import { HOUR_MS } from "../src/core/contract/time-units.ts";
@@ -83,7 +83,7 @@ export async function verifyingTask(
     asVerified,
   );
 
-  t.after(async () => {
+  t.onTestFinished(async () => {
     caller.abort();
     await result;
   });

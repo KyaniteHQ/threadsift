@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+
+import { describe, it } from "vitest";
 
 import { AiSettingsViewSchema } from "../src/core/contract/ai-settings-contract.ts";
 import { SEALED_AS, sealedSecrets } from "../src/core/kernel/sealed-secret.ts";

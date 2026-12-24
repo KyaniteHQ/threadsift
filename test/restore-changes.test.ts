@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
 
+import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
 import { exportedZip, savedLibrary } from "./export-restore-fixtures.ts";
@@ -18,7 +18,7 @@ describe("a Restore brings back each record as the last pass of the Export wrote
   let library: SavedLibrary;
   let entries: Entries;
 
-  before(async () => {
+  beforeAll(async () => {
     source = await Instance.start();
     await source.setUp();
     library = await savedLibrary(source, { inlineText: 1, fileText: 1 });
@@ -31,7 +31,7 @@ describe("a Restore brings back each record as the last pass of the Export wrote
     await target.setUp();
   });
 
-  after(async () => {
+  afterAll(async () => {
     await source.close();
     await target.close();
   });

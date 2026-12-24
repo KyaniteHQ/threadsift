@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
 
+import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
 import { Instance, SECRET_KEY } from "./instance.ts";
@@ -29,12 +29,12 @@ const CALLBACK_NEIGHBOURS: ReadonlyArray<readonly [string, string]> = [
 describe("the callback route is credential-only and every other route stays closed", () => {
   let instance: Instance;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start({ secretKey: SECRET_KEY });
     await instance.setUp();
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("answers 401 with a Bearer challenge to every documented route that is not public and to the paths beside the task routes, and documents the result route once", async () => {
     const document = z

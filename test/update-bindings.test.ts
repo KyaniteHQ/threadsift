@@ -3,9 +3,9 @@ import { spawnSync } from "node:child_process";
 import { mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, it } from "node:test";
 
 import { parse } from "jsonc-parser";
+import { afterEach, beforeEach, describe, it } from "vitest";
 import { z } from "zod";
 
 const Bindings = z.array(z.record(z.string(), z.string()));

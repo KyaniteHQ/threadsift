@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import type { TestContext } from "node:test";
+
+import type { TestContext } from "vitest";
 
 import {
   X_API_DAY_LIMIT_MICROS,
@@ -57,7 +58,7 @@ export async function xAnswering(
       : new Response(null, { status: 500 });
   });
 
-  t.after(() => server.stop());
+  t.onTestFinished(() => server.stop());
 
   const { config } = instance.core;
 
@@ -78,7 +79,7 @@ export async function checkedInstance(
 ) {
   const instance = await Instance.start({ secretKey: SECRET_KEY });
 
-  t.after(() => instance.close());
+  t.onTestFinished(() => instance.close());
   await instance.setUp();
   await xAnswering(t, instance, removed, unreadable);
 

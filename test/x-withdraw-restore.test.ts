@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { it } from "node:test";
 
 import { is } from "drizzle-orm";
 import { SQLiteDeleteBase } from "drizzle-orm/sqlite-core";
+import { it, vi } from "vitest";
 
 import { exportedZip } from "./export-restore-fixtures.ts";
 import { Instance } from "./instance.ts";
@@ -13,13 +13,13 @@ import { filedXItem } from "./x-withdraw-fixtures.ts";
 
 it("refuses a planned root withdrawal after Restore reuses the Item id", async (t) => {
   const source = await Instance.start();
-  t.after(() => source.close());
+  t.onTestFinished(() => source.close());
   await source.setUp();
   const replacement = "1010000000000000044";
   const restored = await filedXItem(source, insertedXItem(source, replacement));
   const zip = await exportedZip(source);
   const target = await Instance.start();
-  t.after(() => target.close());
+  t.onTestFinished(() => target.close());
   await target.setUp();
   const original = "1010000000000000045";
   const id = insertedXItem(target, original);
@@ -31,7 +31,7 @@ it("refuses a planned root withdrawal after Restore reuses the Item id", async (
   const batch = db.batch.bind(db);
   let replaced = false;
 
-  t.mock.method(db, "batch", async (...args: Parameters<typeof batch>) => {
+  vi.spyOn(db, "batch").mockImplementation(async (...args: Parameters<typeof batch>) => {
     if (
       !replaced &&
       args[0].some(

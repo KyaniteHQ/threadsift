@@ -3,8 +3,8 @@ import { mkdtempDisposableSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { after, before, describe, it } from "node:test";
 
+import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
 import {
@@ -131,7 +131,7 @@ describe("a database migrated from scratch has no table and no column of an incl
   const namesOf = (sql: string): Array<string> =>
     NamesSchema.parse(database.prepare(sql).all()).map((row) => row.name);
 
-  before(() => {
+  beforeAll(() => {
     const folder = cleanup.use(mkdtempDisposableSync(join(tmpdir(), "threadsift-backup-tables-")));
     const file = join(folder.path, "threadsift.db");
 
@@ -139,7 +139,7 @@ describe("a database migrated from scratch has no table and no column of an incl
     database = cleanup.use(new DatabaseSync(file, { readOnly: true }));
   });
 
-  after(() => {
+  afterAll(() => {
     cleanup.dispose();
   });
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
 
+import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
 import { CreatedTokenResponseSchema } from "../src/core/contract/access-wire.ts";
@@ -22,7 +22,7 @@ describe("Accept merges a Tag into another and a Pin keeps it merged", () => {
   let one: number;
   let two: number;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start();
     await instance.setUp();
     one = await paste(instance, "one", { title: "One", tags: ["machine learning", "ml"] });
@@ -33,7 +33,7 @@ describe("Accept merges a Tag into another and a Pin keeps it merged", () => {
     }));
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("refuses an agent token and a signed-out caller, and answers 404 for an unknown id", async () => {
     const id = propose(instance, ["ml", "machine learning"]);

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { basename, dirname } from "node:path";
-import { after, before, describe, it } from "node:test";
 
+import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
 import { CreatedTokenResponseSchema } from "../src/core/contract/access-wire.ts";
@@ -13,12 +13,12 @@ import { Instance, SECRET_KEY } from "./instance.ts";
 describe("Save seals the key, never returns it, and asks for a new key with a new address", () => {
   let instance: Instance;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start({ secretKey: SECRET_KEY });
     await instance.setUp();
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("stores the address and a sealed key, and answers a view that holds no key", async () => {
     const answer = await instance.send("PUT", PATH, { webhookUrl: ADDRESS, key: KEY });
@@ -88,12 +88,12 @@ describe("the address and key rules apply to every Save", () => {
 
   const save = (webhookUrl: string, key: string) => instance.send("PUT", PATH, { webhookUrl, key });
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start({ secretKey: SECRET_KEY });
     await instance.setUp();
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("answers 400 and keeps the saved row for an address that is not public https with no credentials, query or fragment", async () => {
     await save(ADDRESS, KEY);

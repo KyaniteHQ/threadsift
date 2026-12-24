@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
 
+import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
 import { accept } from "./accept-fixtures.ts";
@@ -34,7 +34,7 @@ describe("Accept of a Topic row moves everything the Topic owns in one batch", (
   let linkedLogCount = 0;
   let decision: Awaited<ReturnType<typeof accept>>;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start();
     await instance.setUp();
     ids = [
@@ -60,7 +60,7 @@ describe("Accept of a Topic row moves everything the Topic owns in one batch", (
     decision = await accept(instance, proposeTopics(instance, ["ML", "Machine learning"]));
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("answers 200 done for the accepted merge", () => {
     assert.deepEqual([decision.status, JSON.parse(decision.body)], [200, { state: "done" }]);
@@ -116,7 +116,7 @@ describe("the Topic Pin an Accept records keeps a merged Topic merged and follow
   let later = 0;
   let second = 0;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start();
     await instance.setUp();
     const library = await pasteTopics(instance, {
@@ -134,7 +134,7 @@ describe("the Topic Pin an Accept records keeps a merged Topic merged and follow
     later = await paste(instance, "later", { title: "Later", topic: "ALPHA" });
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("links a caller-sent Digest that names the merged-away Topic in another spelling to the survivor and creates no Topic", () => {
     assert.equal(
@@ -152,7 +152,7 @@ describe("the Topic Pin an Accept records keeps a merged Topic merged and follow
   });
 
   describe("after the second Accept", () => {
-    before(async () => {
+    beforeAll(async () => {
       assert.equal((await accept(instance, second)).status, 200);
     });
 

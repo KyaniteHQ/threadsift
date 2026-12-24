@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { BudgetRefusalSchema } from "../src/core/contract/error-wire.ts";
 import { atClock } from "./clock-fixtures.ts";
@@ -16,12 +17,12 @@ import {
 describe("an agent token adds up to its daily budget of Items and no more", () => {
   let instance: Instance;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start();
     await instance.setUp();
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("answers 429 with the budget-spent code when the budget is spent, saves nothing, and still answers a link the library holds", async () => {
     const now = Date.now();

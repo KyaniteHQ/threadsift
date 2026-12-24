@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { appliedUnderLease } from "./x-lease-apply.ts";
@@ -10,12 +11,12 @@ const idAt = (offset: number) => String(1_900_000_000_000_000_100n + BigInt(offs
 describe("the Daily check removes the picture of an author whose post X reports gone", () => {
   let instance: Instance;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start({ secretKey: SECRET_KEY });
     await instance.setUp();
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   const gone = (id: string) => appliedUnderLease(instance, [{ id, action: "delete" }], Date.now());
 

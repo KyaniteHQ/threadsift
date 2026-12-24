@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
@@ -14,7 +15,7 @@ describe("an Item's Related Items are read through the API and leave with either
   let fourth: number;
   let last: number;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start({ secretKey: SECRET_KEY });
     await instance.setUp();
     source = await paste(instance, "source", { title: "The source" });
@@ -35,7 +36,7 @@ describe("an Item's Related Items are read through the API and leave with either
     seedPair(instance, source, digestless, 1, "Reason of the second");
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   const readRelated = async (id: number) => (await instance.detail(id)).related;
 

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { BudgetRefusalSchema } from "../src/core/contract/error-wire.ts";
 import { Instance } from "./instance.ts";
@@ -27,14 +28,14 @@ describe("every way a token adds an Item draws on the same daily budget", () => 
       content: [JSON.stringify(authored(postId))],
     });
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start();
     await instance.setUp();
     mcpToken = await makeToken(instance, 2, "mcp budget");
     agents = await connectBoth(instance, mcpToken);
   });
 
-  after(async () => {
+  afterAll(async () => {
     await agents.legacy.close();
     await agents.modern.close();
     await instance.close();

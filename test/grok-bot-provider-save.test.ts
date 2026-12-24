@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { AiSettingsViewSchema } from "../src/core/contract/ai-settings-contract.ts";
 import { saveBot, AI_PATH, chooseGrokBot } from "./bot-task-fixtures.ts";
@@ -10,13 +11,13 @@ import { REFUSED_ADDRESS, saveProvider } from "./library-fixtures.ts";
 describe("Grok Bot is selected as the Provider only when the Grok Bot settings can send, and then replaces the stored Provider", () => {
   let instance: Instance;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start({ secretKey: SECRET_KEY });
     await instance.setUp();
     await saveProvider(instance);
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("stores Grok Bot as the one Provider row and counts a revision once the settings are usable, and lists the Provider", async () => {
     instance.database.exec("delete from grok_bot_settings");

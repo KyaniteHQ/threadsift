@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+
+import { describe, it, vi } from "vitest";
 
 import { OwnerKeyResponseSchema, SessionStateSchema } from "../src/core/contract/access-wire.ts";
 import { digestOf } from "../src/core/contract/encoding.ts";
@@ -89,7 +90,7 @@ describe("the Instance refuses a session cookie with 401 as soon as the owner en
 });
 
 describe("the Instance refuses a session cookie with 401 from the moment the session expires", () => {
-  it("refuses the expired session cookie and keeps another browser signed in for 30 days", (t) =>
+  it("refuses the expired session cookie and keeps another browser signed in for 30 days", () =>
     withOwner(async (instance, key) => {
       const { core, database } = instance;
       const expired = instance.ownerCookie;
@@ -117,7 +118,7 @@ describe("the Instance refuses a session cookie with 401 from the moment the ses
 
       let now = expiresAt + 29 * DAY_MS;
 
-      t.mock.method(Date, "now", () => now);
+      vi.spyOn(Date, "now").mockImplementation(() => now);
       assert.equal(await itemsStatusWith(instance, live), 200);
       now += 2 * DAY_MS;
       assert.equal(await itemsStatusWith(instance, live), 401);

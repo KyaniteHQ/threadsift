@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { it } from "node:test";
+
+import { it } from "vitest";
 
 import { listedKeys } from "../src/core/kernel/file-pages.ts";
 import { cleanRestoreParts } from "../src/features/restore/core/restore-parts.ts";

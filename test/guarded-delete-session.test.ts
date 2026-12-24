@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { it } from "node:test";
+
+import { it } from "vitest";
 
 import { SessionStateSchema } from "../src/core/contract/access-wire.ts";
 import { sessions } from "../src/core/kernel/schema.ts";

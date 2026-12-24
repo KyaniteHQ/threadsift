@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { propose } from "./accept-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
@@ -19,7 +20,7 @@ describe("lost-Highlight Proposals beside Tag and Topic rows", () => {
   let ambiguous: { itemId: number; highlightId: number };
   let lostIds: ReadonlyArray<number>;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start({ secretKey: SECRET_KEY });
     await instance.setUp();
     await paste(instance, "one", { title: "One", topic: "ML", tags: ["ml", "llm"] });
@@ -56,7 +57,7 @@ describe("lost-Highlight Proposals beside Tag and Topic rows", () => {
     ];
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("gives a lost Highlight its quote and its Item, and no reason", async () => {
     const [newest] = (await readPage(instance)).proposals;

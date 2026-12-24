@@ -1,5 +1,6 @@
-import type { TestContext } from "node:test";
+import type { TestContext } from "vitest";
 
+import { fetchStandIn } from "./fetch-stand-in.ts";
 import { Instance } from "./instance.ts";
 import { DATABASE, openOn } from "./react-page.ts";
 
@@ -41,13 +42,13 @@ function standIn(t: TestContext, first: Answer) {
   if (installed) throw new Error("A fetch stand-in is already installed. Change its answer.");
 
   installed = true;
-  t.after(() => {
+  t.onTestFinished(() => {
     installed = false;
   });
 
   let current = first;
 
-  t.mock.method(globalThis, "fetch", (path: string, init: RequestInit) => current(path, init));
+  fetchStandIn((path, init) => current(path, init));
 
   return (next: Answer) => {
     current = next;
@@ -67,7 +68,7 @@ export function answering(t: TestContext, answer: Plain) {
 async function behind(t: TestContext) {
   const instance = await Instance.start();
 
-  t.after(() => instance.close());
+  t.onTestFinished(() => instance.close());
   await instance.setUp();
 
   return { instance, swap: standIn(t, (path, init) => instance.request(path, init)) };

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { Instance } from "./instance.ts";
 import { mergesOf, readPage } from "./lost-highlight-fixtures.ts";
@@ -61,12 +62,12 @@ describe("Accept of a Topic row hands back a failed first unit", () => {
 describe("the sweep stage records failed Topic merge units", () => {
   let instance: Instance;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start();
     await instance.setUp();
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("counts each run of the merges stage whose unit fails, shows the count on the Proposals page, and finishes once the cause is gone", async () => {
     const { proposal: second } = await applyingProposal(instance);

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { TopicIndexSchema } from "../src/core/contract/topic-index-contract.ts";
@@ -41,7 +42,7 @@ describe("the Index lists every Topic once, ascending by key, with its Item coun
   let instance: Instance;
   let ferries = 0;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start();
     await instance.setUp();
 
@@ -62,7 +63,7 @@ describe("the Index lists every Topic once, ascending by key, with its Item coun
     });
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("gives İstanbul and istanbul one row, in the order of the keys", async () => {
     const { topics, total, next } = await read(instance);

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
 
+import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
 import {
@@ -33,7 +33,7 @@ describe("the GitHub token is sealed on the Instance, never returned, and cannot
   let withoutKey: Instance;
   let sealer: NonNullable<Awaited<ReturnType<typeof sealedSecrets>>>;
 
-  before(async () => {
+  beforeAll(async () => {
     const opener = await sealedSecrets(SECRET_KEY);
 
     assert.ok(opener !== null);
@@ -44,7 +44,7 @@ describe("the GitHub token is sealed on the Instance, never returned, and cannot
     await Promise.all([instance.setUp(), withoutKey.setUp()]);
   });
 
-  after(async () => {
+  afterAll(async () => {
     await instance.close();
     await withoutKey.close();
   });
@@ -89,7 +89,7 @@ describe("a GitHub token the Instance cannot open is reported, does not block a 
   let instance: Instance;
   let foreignSeal: string;
 
-  before(async () => {
+  beforeAll(async () => {
     const other = await sealedSecrets("ab".repeat(32));
 
     assert.ok(other !== null);
@@ -99,7 +99,7 @@ describe("a GitHub token the Instance cannot open is reported, does not block a 
     await instance.setUp();
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   const seedForeign = () => {
     instance.database.exec(

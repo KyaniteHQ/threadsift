@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import type { TestContext } from "node:test";
 
 import { eq, sql } from "drizzle-orm";
+import type { TestContext } from "vitest";
 import { z } from "zod";
 
 import { DATABASE_HEADER } from "../src/core/contract/access-contract.ts";
@@ -22,7 +22,7 @@ interface Target {
 async function container(t: TestContext): Promise<Target> {
   const instance = await Instance.start();
 
-  t.after(() => instance.close());
+  t.onTestFinished(() => instance.close());
   await instance.setUp();
 
   return { instance, refresh: () => Promise.resolve() };

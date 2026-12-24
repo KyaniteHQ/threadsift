@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
 
+import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
 import { projectText } from "../src/core/contract/text-projection.ts";
@@ -27,12 +27,12 @@ const PostRow = z.object({
 describe("the posts of an X Item are placed in its post text, and one that X reports gone leaves the rest of the Item", () => {
   let instance: Instance;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start({ secretKey: SECRET_KEY });
     await instance.setUp();
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   const stored = async (value: ReturnType<typeof thread>, quoted: string | null, words = "q") => {
     const item = await xClient(instance).saved({

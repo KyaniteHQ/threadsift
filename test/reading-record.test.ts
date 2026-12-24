@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+
+import { describe, it } from "vitest";
 
 import type { Measurement } from "../web/src/progress-sender.ts";
 import { createReadingRecord } from "../web/src/reading-record.ts";

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { it } from "node:test";
 
 import { is } from "drizzle-orm";
 import { SQLiteSelectBase } from "drizzle-orm/sqlite-core";
+import { it, vi } from "vitest";
 
 import type { Instance } from "./instance.ts";
 import { appliedUnderLease } from "./x-lease-apply.ts";
@@ -26,7 +26,7 @@ export function passageRaces(
   marked: (detail: Detail, passage: string) => Promise<void>,
   fetches: (id: number) => number,
 ): void {
-  it("keeps a replacement Highlight when Paste lands during the removal of a quoted post", async (t) => {
+  it("keeps a replacement Highlight when Paste lands during the removal of a quoted post", async () => {
     const instance = current();
     const id = "1000000000000000190";
     const quoted = "1000000000000000080";
@@ -36,7 +36,7 @@ export function passageRaces(
     const batch = db.batch.bind(db);
     let replaced = false;
 
-    t.mock.method(db, "batch", async (...args: Parameters<typeof batch>) => {
+    vi.spyOn(db, "batch").mockImplementation(async (...args: Parameters<typeof batch>) => {
       const rows = await batch(...args);
 
       if (!replaced && passageRead(args[0])) {

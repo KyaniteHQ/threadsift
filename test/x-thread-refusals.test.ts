@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { Instance, SECRET_KEY } from "./instance.ts";
 import type { Json } from "./instance.ts";
@@ -42,12 +43,12 @@ const REFUSALS: ReadonlyArray<Refusal> = [
 describe("an X post sent with a Paste is refused with its own reason, and nothing is stored", () => {
   let instance: Instance;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start({ secretKey: SECRET_KEY });
     await instance.setUp();
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("answers 400 with the reason of each broken request", async () => {
     const { refused } = xClient(instance);

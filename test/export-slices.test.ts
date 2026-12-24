@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { assertKeptWhileExporting } from "./export-change-fixtures.ts";
 import {
@@ -20,7 +21,7 @@ describe("an Export of a library too big for one slice is one complete zip", () 
   let zip: Uint8Array;
   let parts: number;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start();
     await instance.setUp();
     library = await savedLibrary(instance, EXPORT_LIBRARY);
@@ -31,7 +32,7 @@ describe("an Export of a library too big for one slice is one complete zip", () 
     parts = ready.status.parts;
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("reads back the same under an independent zip reader and the Restore reader, with one root folder", async () => {
     assert.ok(parts >= 3, `${String(parts)} slices`);
@@ -92,12 +93,12 @@ describe("an Export of a library too big for one slice is one complete zip", () 
 describe("a change made while an Export runs is in its zip, and a Restore brings it back", () => {
   let instance: Instance;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start();
     await instance.setUp();
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("brings back a Highlight and a Note added after a slice read their tables", async (t) => {
     await assertKeptWhileExporting(t, instance);

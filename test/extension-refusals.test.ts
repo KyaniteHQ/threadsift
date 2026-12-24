@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { RefusalSchema, saveStateOfRefusal } from "../extension/lib/refusal.ts";
 import { Instance } from "./instance.ts";
@@ -30,14 +31,14 @@ describe("the Extension reads the kind of a refusal from its code and scope, nev
   let reads: AgentToken;
   let adds: AgentToken;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start();
     await instance.setUp();
     reads = await createAgentToken(instance, "reads", ["read"]);
     adds = await createAgentToken(instance, "adds", ["add"]);
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   const saveWith = (token: string, body: Json) =>
     instance.sendWithToken(token, "POST", "/api/items", body);

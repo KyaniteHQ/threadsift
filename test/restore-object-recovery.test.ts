@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-import { it } from "node:test";
-import type { TestContext } from "node:test";
+
+import { it, vi } from "vitest";
+import type { TestContext } from "vitest";
 
 import { cleanFiles } from "../src/core/compose/file-cleanup.ts";
 import { listedKeys } from "../src/core/kernel/file-pages.ts";
@@ -21,16 +22,18 @@ async function paused(t: TestContext) {
   const { files } = target.core;
   const put = files.put.bind(files);
   const names = new Set<string>();
-  const fail = t.mock.method(files, "put", async (...args: Parameters<typeof put>) => {
-    await put(...args);
-    if (args[0].startsWith("objects/")) {
-      names.add(args[0]);
-      throw new Error("Write acknowledgement lost");
-    }
-  });
+  const fail = vi
+    .spyOn(files, "put")
+    .mockImplementation(async (...args: Parameters<typeof put>) => {
+      await put(...args);
+      if (args[0].startsWith("objects/")) {
+        names.add(args[0]);
+        throw new Error("Write acknowledgement lost");
+      }
+    });
   assert.equal((await target.send("POST", path + "/start")).status, 202);
   const status = await settledAfterRetries(target, "paused");
-  fail.mock.restore();
+  fail.mockRestore();
   assert.equal(status.resumable, true);
   assert.equal(names.size, 3);
   return { target, path, item, names, files };

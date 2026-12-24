@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, afterEach, before, beforeEach, describe, it } from "node:test";
+
+import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from "vitest";
 
 import { listedKeys } from "../src/core/kernel/file-pages.ts";
 import { exportedZip, firstLongText, savedLibrary } from "./export-restore-fixtures.ts";
@@ -19,7 +20,7 @@ describe("the owner cancels, resumes and undoes a Restore", () => {
   let zip: Uint8Array;
   let target: Instance;
 
-  before(async () => {
+  beforeAll(async () => {
     source = await Instance.start();
     await source.setUp();
 
@@ -31,7 +32,7 @@ describe("the owner cancels, resumes and undoes a Restore", () => {
     zip = await exportedZip(source);
   });
 
-  after(() => source.close());
+  afterAll(() => source.close());
 
   beforeEach(async () => {
     target = await Instance.start();

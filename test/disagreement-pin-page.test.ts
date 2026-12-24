@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
 
+import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
 import { CreatedTokenResponseSchema } from "../src/core/contract/access-wire.ts";
@@ -12,7 +12,7 @@ describe("the Topic page lists the disagreement Pins that still hold", () => {
   let instance: Instance;
   let token: string;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start({ secretKey: SECRET_KEY });
     await instance.setUp();
     seedTopics(instance, { 1: "Reading", 2: "Other", 3: "Empty" });
@@ -27,7 +27,7 @@ describe("the Topic page lists the disagreement Pins that still hold", () => {
     await acceptStatus(instance, proposeDisagreement(instance, [1, 2]));
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("lists the Pin with live titles to the owner and to an agent token, and an empty list for a Topic with none", async () => {
     const [pin] = pinRows(instance);

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
-import { after, before, describe, it } from "node:test";
 
+import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
 import { SCOPES } from "../src/core/contract/agent-token-contract.ts";
@@ -27,7 +27,7 @@ describe("the served OpenAPI document", () => {
     operation: z.infer<typeof OperationSchema>;
   }>;
 
-  before(async () => {
+  beforeAll(async () => {
     instance = await Instance.start();
     await instance.setUp();
     const { paths } = await instance.read("GET", "/api/openapi.json", DocumentSchema);
@@ -41,7 +41,7 @@ describe("the served OpenAPI document", () => {
     );
   });
 
-  after(() => instance.close());
+  afterAll(() => instance.close());
 
   it("refuses every documented demo write before changing storage", async () => {
     const token = await makeToken(instance, null, "demo reader", SCOPES);

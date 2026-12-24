@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+
+import { describe, it } from "vitest";
 
 import { nextRequest } from "../src/features/x/core/x-api-plan.ts";
 import type { PlanFacts } from "../src/features/x/core/x-api-plan.ts";

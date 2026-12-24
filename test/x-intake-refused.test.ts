@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { afterEach, beforeEach, describe, it } from "node:test";
+
+import { afterEach, beforeEach, describe, it, vi } from "vitest";
 
 import { botInstance } from "./bot-task-fixtures.ts";
 import { contentOf } from "./x-intake-bodies.ts";
@@ -14,10 +15,8 @@ const OTHER_POST = "987654321987654321";
 
 const SECRET_NESTED = "tst_secret_nested_key";
 
-function warned(
-  calls: ReadonlyArray<Readonly<{ arguments: ReadonlyArray<unknown> }>>,
-): ReadonlyArray<string> {
-  return calls.map(({ arguments: args }) => String(args[0]));
+function warned(calls: ReadonlyArray<ReadonlyArray<unknown>>): ReadonlyArray<string> {
+  return calls.map((args) => String(args[0]));
 }
 
 describe("refusing an X link answer records its reason and wakes the job after two refusals", () => {
@@ -29,8 +28,8 @@ describe("refusing an X link answer records its reason and wakes the job after t
 
   afterEach(() => instance.close());
 
-  it("logs each refusal with the task, the Item, the count and issue codes, and no text the bot chose", async (t) => {
-    const logged = t.mock.method(console, "warn");
+  it("logs each refusal with the task, the Item, the count and issue codes, and no text the bot chose", async () => {
+    const logged = vi.spyOn(console, "warn");
     const task = await waitingIntake(instance);
     const keyed = await waitingIntake(instance);
     const nested = await waitingIntake(instance);
@@ -59,7 +58,7 @@ describe("refusing an X link answer records its reason and wakes the job after t
 
     const lines = warned(logged.mock.calls);
 
-    logged.mock.restore();
+    logged.mockRestore();
 
     const refusals = refusalsIn(lines);
 

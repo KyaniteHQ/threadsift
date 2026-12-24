@@ -1,4 +1,4 @@
-import { mock } from "node:test";
+import { vi } from "vitest";
 
 import type { Item } from "../src/core/contract/item-wire.ts";
 import { DatabaseContext } from "../web/src/database-context.ts";
@@ -21,11 +21,11 @@ type Paste = ReturnType<typeof usePagePaste>;
 
 type Card = ReturnType<typeof useShownCard>["shown"];
 
-export const pasteDrawn = mock.fn<(paste: Paste) => void>();
+export const pasteDrawn = vi.fn<(paste: Paste) => void>();
 
-export const tabDrawn = mock.fn<(tab: Tab) => void>();
+export const tabDrawn = vi.fn<(tab: Tab) => void>();
 
-export const cardDrawn = mock.fn<(card: Card) => void>();
+export const cardDrawn = vi.fn<(card: Card) => void>();
 
 function OtherPage() {
   const paste = usePagePaste();
@@ -76,7 +76,7 @@ function Pages({
 export function tabAt(address: string, items: ReadonlyArray<Item>) {
   const { state } = startRoute({ address, back: null, at: 0 });
 
-  giveWindow("history", { pushState: mock.fn(), replaceState: mock.fn() });
+  giveWindow("history", { pushState: vi.fn<() => void>(), replaceState: vi.fn<() => void>() });
 
   return createElement(
     DatabaseContext,
