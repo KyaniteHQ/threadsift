@@ -1,0 +1,41 @@
+name: exp
+on:
+  push:
+    branches: [claude/project-thread-v8e1yc]
+permissions:
+  contents: read
+jobs:
+  c:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        v: [now, layers, cold, serial]
+        n: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: tools/docs-skip.sh delete
+      - uses: ./.github/actions/setup-podman
+        with:
+          storage: memory
+      - if: matrix.v == 'serial'
+        run: sed -i 's/--jobs 0/--jobs 2/' tools/image-build.sh
+      - name: Build the image
+        background: true
+        run: tools/image-build.sh localhost/threadsift:smoke
+        env:
+          THREADSIFT_SINGLE_LAYER: ${{ matrix.v != 'layers' && '1' || '' }}
+          THREADSIFT_CACHE_FROM: ${{ matrix.v == 'layers' && 'ghcr.io/kyanitehq/threadsift' || '' }}
+      - uses: ./.github/actions/setup-pnpm
+        with:
+          cache: ${{ matrix.v != 'cold' }}
+      - run: pnpm exec playwright install --only-shell chromium
+        background: true
+      - wait-all:
+      - run: pnpm exec playwright test --project=smoke
+        env:
+          THREADSIFT_TARGET: container
+          THREADSIFT_IMAGE: localhost/threadsift:smoke

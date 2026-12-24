@@ -7,7 +7,7 @@ What the workflow files and tools do not show: why they work as they do, and the
 - `main` requires the checks `gate` and `cla`. Give no workflow a `paths` filter at its top level, because a skipped workflow leaves its required check pending.
 - A docs-only push to `main` takes only the docs checks when the push run of the commit before it had succeeded. Otherwise the full gate runs, so docs cannot overtake an unfinished deploy.
 - A pull request always takes the full gate, also when it changes only docs, because a job that sorts the changes first would hold up every other job by about 15 seconds.
-- The core, worker, smoke, deploy and image jobs delete the files of the skip list in `tools/docs-skip.sh` first. When one of them fails because such a file is missing, take that path off the list. The `static` job keeps every file, because the source archive of the Extension needs the README.
+- The core, worker, smoke, deploy and image jobs delete the files of the skip list in `tools/docs-skip.sh` first. When one of them fails because such a file is missing, take that path off the list. The `static` and `extension` jobs keep every file, because the source archive of the Extension needs the README.
 - A push that reuses its pull request's result also reuses that run's dependency audit, whatever its age.
 - An environment that holds a secret admits only `main` (`live`, `post-merge`), or `main` and `v*` tags (`extension-stores`). This is a repository setting.
 - No review of a change runs in CI with a ChatGPT sign-in, because the repository is public.
