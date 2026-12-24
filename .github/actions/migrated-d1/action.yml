@@ -1,0 +1,13 @@
+name: Migrate a local D1
+description: Apply the migrations to an empty local D1 in .wrangler/migrated, or reuse the one an earlier run made from the same migrations and Wrangler.
+runs:
+  using: composite
+  steps:
+    - id: state
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .wrangler/migrated
+        key: migrated-d1-${{ runner.os }}-${{ hashFiles('migrations/**', 'wrangler.jsonc', 'pnpm-lock.yaml', '.node-version') }}
+    - if: steps.state.outputs.cache-hit != 'true'
+      shell: bash
+      run: pnpm exec wrangler d1 migrations apply DB --local --persist-to .wrangler/migrated

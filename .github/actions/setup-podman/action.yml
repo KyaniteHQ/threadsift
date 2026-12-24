@@ -1,10 +1,19 @@
 name: Set up rootless Podman
 description: Allow the unprivileged user namespaces rootless Podman needs on Ubuntu, and give the runner's Podman the empty storage configuration the devenv shell uses.
+inputs:
+  storage:
+    description: Where images live. disk, or memory for a job that keeps no image, which skips most of the wait for the runner's cold disk.
+    default: disk
 runs:
   using: composite
   steps:
     - shell: bash
+      env:
+        STORAGE: ${{ inputs.storage }}
       run: |
         sudo sysctl --write kernel.apparmor_restrict_unprivileged_userns=0
         printf '[storage]\n' > "$RUNNER_TEMP/storage.conf"
+        if [[ $STORAGE == memory ]]; then
+          printf 'driver = "overlay"\ngraphroot = "/dev/shm/containers"\nrunroot = "/run/user/%s/containers"\n' "$UID" >> "$RUNNER_TEMP/storage.conf"
+        fi
         echo "CONTAINERS_STORAGE_CONF=$RUNNER_TEMP/storage.conf" >> "$GITHUB_ENV"
