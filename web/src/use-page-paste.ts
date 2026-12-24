@@ -1,23 +1,51 @@
-import { useCallback } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import { itemPath } from "../../src/core/contract/item-path.ts";
 import type { Item } from "../../src/core/contract/item-wire.ts";
 import { shareAddress } from "../../src/core/contract/share-address.ts";
-import { saveLink } from "./api.ts";
+import { fetchItem, saveLink } from "./api.ts";
 import type { SaveTarget } from "./api.ts";
-import { useNavigate } from "./navigate-context.ts";
+import { useLibraryStore } from "./library-store.ts";
+import { useNavigate, useRoute } from "./navigate-context.ts";
 import { usePaste } from "./use-paste.ts";
 import type { PasteQueue, SaveOutcome } from "./use-paste.ts";
+import { usePolling } from "./use-polling.ts";
 
 const NO_ITEMS: ReadonlyArray<Item> = [];
 const NO_QUEUE: PasteQueue = { next: null, taken: () => {} };
 
-async function save({ url }: SaveTarget): Promise<SaveOutcome> {
-  const result = await saveLink(url);
+type Saved = Readonly<{ visit: number; item: Item }>;
 
-  return result.kind === "item"
-    ? { kind: "item", itemId: result.item.id, change: result.change }
-    : { kind: "notice", notice: result.kind };
+function useSavedHere() {
+  const { visit } = useRoute();
+  const { deletions } = useLibraryStore();
+  const [saved, setSaved] = useState<Saved | null>(null);
+  const item = saved?.visit === visit ? saved.item : null;
+
+  const save = useCallback(
+    async ({ url }: SaveTarget): Promise<SaveOutcome> => {
+      const result = await saveLink(url);
+
+      if (result.kind !== "item") return { kind: "notice", notice: result.kind };
+
+      const { id } = result.item;
+
+      if (deletions.hidden().get(id) === "sending") setSaved({ visit, item: result.item });
+
+      return { kind: "item", itemId: id, change: result.change };
+    },
+    [deletions, visit],
+  );
+
+  const read = async (signal: AbortSignal): Promise<void> => {
+    if (item === null) return;
+
+    const found = await fetchItem(item.id, signal);
+
+    if (!signal.aborted) setSaved(found === "gone" ? null : { visit, item: found });
+  };
+
+  return { item, save, read };
 }
 
 export function usePagePaste() {
@@ -37,12 +65,19 @@ export function usePagePaste() {
     [navigate],
   );
 
-  return usePaste({
+  const { item, save, read } = useSavedHere();
+  const items = useMemo(() => (item === null ? NO_ITEMS : [item]), [item]);
+
+  const paste = usePaste({
     save,
     focusOnMount: false,
-    items: NO_ITEMS,
+    items,
     queue: NO_QUEUE,
     open,
     toCard,
   });
+
+  usePolling(paste.face !== null && item?.status === "processing", read);
+
+  return paste;
 }
