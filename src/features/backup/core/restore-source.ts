@@ -1,4 +1,3 @@
-import type { InstallTarget } from "../../../core/contract/access-contract.ts";
 import { partLength, restoreDirectoryLimits } from "../../../core/contract/restore-contract.ts";
 import type { FileStore } from "../../../core/kernel/file-store.ts";
 import type { Manifest } from "./export-format.ts";
@@ -70,17 +69,17 @@ export function partSource(files: Pick<FileStore, "get">, zip: Readonly<Uploaded
 
 export function readRestoreDirectory(
   source: Readonly<ZipSource>,
-  target: InstallTarget,
+  entryLimit: number,
 ): Promise<ZipDirectory> {
-  return readDirectory(source, restoreDirectoryLimits(target));
+  return readDirectory(source, restoreDirectoryLimits(entryLimit));
 }
 
 export async function listsTooManyEntries(
   source: Readonly<ZipSource>,
-  target: InstallTarget,
+  entryLimit: number,
 ): Promise<boolean> {
   try {
-    await checkedPlacement(source, restoreDirectoryLimits(target));
+    await checkedPlacement(source, restoreDirectoryLimits(entryLimit));
 
     return false;
   } catch (error) {

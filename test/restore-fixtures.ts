@@ -6,7 +6,7 @@ import {
   RestoreStatusSchema,
   StartedRestoreSchema,
   partsOf,
-  restoreDirectoryLimits,
+  RESTORE_DIRECTORY_ENTRIES,
 } from "../src/core/contract/restore-contract.ts";
 import type { RestoreStatus } from "../src/core/contract/restore-contract.ts";
 import type { Database } from "../src/core/kernel/database.ts";
@@ -60,7 +60,7 @@ export async function uploadedRestore(instance: Instance, bytes: Uint8Array): Pr
 export async function startedOnCloudflare(instance: Instance) {
   const empty = new Uint8Array(0);
   const zip = zipOfFiles(
-    Array.from({ length: restoreDirectoryLimits("cloudflare").entries + 1 }, (_, at) => ({
+    Array.from({ length: RESTORE_DIRECTORY_ENTRIES.cloudflare + 1 }, (_, at) => ({
       name: `threadsift-export/items/${String(at)}/post-1-1.md`,
       bytes: empty,
     })),
@@ -68,7 +68,10 @@ export async function startedOnCloudflare(instance: Instance) {
   const id = await uploadedRestore(instance, zip);
   const { core } = instance;
   const started = await startRestore(
-    { ...core, config: { ...core.config, installTarget: "cloudflare" } },
+    {
+      ...core,
+      config: { ...core.config, restoreEntryLimit: RESTORE_DIRECTORY_ENTRIES.cloudflare },
+    },
     id,
   );
 

@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 
 import { describe, it } from "vitest";
 
-import { restoreDirectoryLimits } from "../src/core/contract/restore-contract.ts";
+import {
+  RESTORE_DIRECTORY_ENTRIES,
+  restoreDirectoryLimits,
+} from "../src/core/contract/restore-contract.ts";
 import { readDirectory } from "../src/features/backup/core/zip-directory.ts";
 import { entryBytes } from "../src/features/backup/core/zip-read.ts";
 import type { ZipSource } from "../src/features/backup/core/zip-read.ts";
@@ -10,7 +13,7 @@ import { endOfArchive, packFiles } from "../src/features/backup/core/zip.ts";
 import { listedByPython } from "./python-zip.ts";
 import { ZIP_DOS, TEXT, directoryOf, zipOfFiles } from "./zip-fixtures.ts";
 
-const LIMITS = restoreDirectoryLimits("container");
+const LIMITS = restoreDirectoryLimits(RESTORE_DIRECTORY_ENTRIES.container);
 
 const FAR_OFFSET = 2 ** 32 + 100;
 

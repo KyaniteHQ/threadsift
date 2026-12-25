@@ -1,5 +1,5 @@
 import { resealedOnce } from "../../core/compose/sealed-reseal.ts";
-import type { InstallTarget } from "../../core/contract/access-contract.ts";
+import type { InstanceConfig } from "../../core/contract/instance-config.ts";
 import type { AiRuntime } from "../../core/kernel/ai-runtime.ts";
 import type { Ports } from "../../core/kernel/ports.ts";
 import { sealedSecrets } from "../../core/kernel/sealed-secret.ts";
@@ -9,7 +9,7 @@ import type { Settings } from "./settings.ts";
 
 export interface TargetAdapters extends Omit<Ports, "config" | "secrets" | "crypto" | "ai"> {
   readonly ai: Omit<AiRuntime, "zeroOpenRouterPrice">;
-  readonly installTarget: InstallTarget;
+  readonly limits: Pick<InstanceConfig, "configHome" | "restoreEntryLimit">;
 }
 
 export async function portsOf(
@@ -21,7 +21,7 @@ export async function portsOf(
     botReleaseOrigin,
     ...plain
   }: Readonly<Settings>,
-  { installTarget, ...adapters }: Readonly<TargetAdapters>,
+  { limits, ...adapters }: Readonly<TargetAdapters>,
 ): Promise<Ports> {
   const ports: Ports = {
     ...adapters,
@@ -34,7 +34,7 @@ export async function portsOf(
     crypto: nodeCrypto,
     config: {
       ...plain,
-      installTarget,
+      ...limits,
       publicOrigin: publicOriginOf(publicOrigin),
       xApiOrigin: xApiOriginOf(xApiOrigin),
       botReleaseOrigin: botReleaseOriginOf(botReleaseOrigin),

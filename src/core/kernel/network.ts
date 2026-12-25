@@ -1,6 +1,8 @@
 import { ClassifiedError } from "../contract/classified-error.ts";
 import type { GuardFailure } from "../contract/fetch-results.ts";
 
+export type Fetch = typeof globalThis.fetch;
+
 export interface RateLimitHeaders {
   readonly retryAfter: string | null;
   readonly remaining: string | null;

@@ -8,11 +8,11 @@ import type { Readable, Transform } from "node:stream";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 
 import { HOP_DEADLINE_MS } from "../../core/contract/request-waits.ts";
-import { networkOver } from "../../core/kernel/network-transport.ts";
-import type { Exchange } from "../../core/kernel/network-transport.ts";
 import { NetworkFailure, REQUEST_HEADERS, withCallerHeaders } from "../../core/kernel/network.ts";
 import type { Network, RequestHeaders, WireResponse } from "../../core/kernel/network.ts";
 import { assertPublicHost, publicAddressesOf } from "../../core/kernel/public-host.ts";
+import { networkOver } from "../shared/network-transport.ts";
+import type { Exchange } from "../shared/network-transport.ts";
 
 const ACCEPT_ENCODING = "gzip, deflate, br";
 const IDENTITY = "identity";

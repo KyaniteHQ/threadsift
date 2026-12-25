@@ -1,6 +1,7 @@
 import { AiRedirected } from "../../../core/contract/ai-url.ts";
+import type { Fetch } from "../../../core/kernel/network.ts";
 
-export function aiTransport(request: typeof fetch): typeof fetch {
+export function aiTransport(request: Fetch): Fetch {
   return async (input, init) => {
     const outgoing = new Request(input, init);
 

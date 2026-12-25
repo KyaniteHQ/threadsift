@@ -3,10 +3,10 @@ import {
   REQUEST_HEADERS,
   networkResponseOf,
   withCallerHeaders,
-} from "./network.ts";
-import type { Network, RequestHeaders, WireResponse } from "./network.ts";
+} from "../../core/kernel/network.ts";
+import type { Network, RequestHeaders, WireResponse } from "../../core/kernel/network.ts";
+import { assertPublicHost } from "../../core/kernel/public-host.ts";
 import { originFetch } from "./origin-fetch.ts";
-import { assertPublicHost } from "./public-host.ts";
 
 type Method = "GET" | "POST";
 

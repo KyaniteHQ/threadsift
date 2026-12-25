@@ -1,7 +1,8 @@
-import type { InstallTarget } from "./access-contract.ts";
+import type { ConfigHome } from "./access-contract.ts";
 
 export interface InstanceConfig {
-  readonly installTarget: InstallTarget;
+  readonly configHome: ConfigHome;
+  readonly restoreEntryLimit: number;
   readonly demoMode: boolean;
   readonly setupCode: string | undefined;
   readonly resetCode: string | undefined;

@@ -97,14 +97,14 @@ export const RESTORE_MANIFEST_BYTES = 4 * 1024 * 1024;
 
 const RESTORE_DIRECTORY_BYTES = 256 * 1024 * 1024;
 
-const RESTORE_DIRECTORY_ENTRIES = { container: 2_000_000, cloudflare: 100_000 } as const;
+export const RESTORE_DIRECTORY_ENTRIES = { container: 2_000_000, cloudflare: 100_000 } as const;
 
 export const RESTORE_ID_LIMIT = 2 ** 48;
 
 export const RESTORE_SEQUENCE_WRITE_LIMIT = RESTORE_ID_LIMIT / 2;
 
-export function restoreDirectoryLimits(target: InstallTarget) {
-  return { bytes: RESTORE_DIRECTORY_BYTES, entries: RESTORE_DIRECTORY_ENTRIES[target] } as const;
+export function restoreDirectoryLimits(entries: number) {
+  return { bytes: RESTORE_DIRECTORY_BYTES, entries } as const;
 }
 
 export function restoringTargets({

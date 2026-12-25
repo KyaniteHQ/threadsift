@@ -20,7 +20,7 @@ async function readRelease(
   source: Readonly<ZipSource>,
 ): Promise<Release> {
   const [directory, migration] = await Promise.all([
-    readRestoreDirectory(source, config.installTarget),
+    readRestoreDirectory(source, config.restoreEntryLimit),
     appliedMigration(db),
   ]);
   const manifest = await readManifest(source, directory, migration);

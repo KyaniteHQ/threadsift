@@ -1,3 +1,5 @@
+import { existsSync, readdirSync } from "node:fs";
+
 import cloudflare from "@cloudflare/oxlint-config";
 import { defineConfig } from "oxlint";
 import type { DummyRuleMap } from "oxlint";
@@ -33,6 +35,20 @@ const PORT_PATTERNS = [
       "src/core/, src/features/ and src/http/ never import an adapter; the target entry passes ports in through createApp(ports).",
   },
 ];
+const DATABASE_DRIVERS = readdirSync(new URL("node_modules/drizzle-orm/", import.meta.url)).filter(
+  (folder) => existsSync(new URL(`node_modules/drizzle-orm/${folder}/driver.js`, import.meta.url)),
+);
+const DATABASE_DRIVER_PATTERN = {
+  regex: `^drizzle-orm/(${DATABASE_DRIVERS.join("|")})(/|$)`,
+  message:
+    "The core gets its database through the Database port; the target opens it with a driver of Drizzle under src/targets/.",
+};
+const GLOBAL_OBJECTS = ["globalThis", "window", "self"];
+const CORE_FETCH = {
+  name: "fetch",
+  message:
+    "The core sends requests through the network port (ports.network) or ports.ai.request, which hold the rules for hosts and redirects.",
+};
 const VAULT_QUEUE_PATTERN = {
   regex: String.raw`(^|/)vault-queue\.ts$`,
   message:
@@ -172,20 +188,39 @@ export default defineConfig({
       files: ["src/core/**", "src/features/**", "src/http/**"],
       rules: {
         "threadsift/static-import-source": "error",
-        ...restrictImports([...PORT_PATTERNS, VAULT_QUEUE_PATTERN]),
+        ...restrictImports([...PORT_PATTERNS, DATABASE_DRIVER_PATTERN, VAULT_QUEUE_PATTERN]),
       },
     },
     {
       files: ["src/core/**", "src/features/*/core/**"],
-      rules: restrictImports([...PORT_PATTERNS, HONO_PATTERN, VAULT_QUEUE_PATTERN]),
+      rules: restrictImports([
+        ...PORT_PATTERNS,
+        HONO_PATTERN,
+        DATABASE_DRIVER_PATTERN,
+        VAULT_QUEUE_PATTERN,
+      ]),
     },
     {
       files: ["src/core/*/vault-*.ts", "src/features/*/core/vault-*.ts"],
-      rules: restrictImports([...PORT_PATTERNS, HONO_PATTERN]),
+      rules: restrictImports([...PORT_PATTERNS, HONO_PATTERN, DATABASE_DRIVER_PATTERN]),
     },
     {
       files: ["src/core/**", "src/features/**", "src/http/**", "web/**"],
       rules: { "eslint/no-restricted-globals": ["error", ...NODE_GLOBALS] },
+    },
+    {
+      files: ["src/core/**", "src/features/**", "src/http/**"],
+      rules: {
+        "eslint/no-restricted-globals": ["error", ...NODE_GLOBALS, CORE_FETCH],
+        "eslint/no-restricted-properties": [
+          "error",
+          ...GLOBAL_OBJECTS.map((object) => ({
+            object,
+            property: CORE_FETCH.name,
+            message: CORE_FETCH.message,
+          })),
+        ],
+      },
     },
     {
       files: ["web/**"],
@@ -194,7 +229,7 @@ export default defineConfig({
         "eslint/no-restricted-globals": ["error", ...NODE_GLOBALS, WEB_FETCH],
         "eslint/no-restricted-properties": [
           "error",
-          ...["globalThis", "window", "self"].map((object) => ({
+          ...GLOBAL_OBJECTS.map((object) => ({
             object,
             property: WEB_FETCH.name,
             message: WEB_FETCH.message,

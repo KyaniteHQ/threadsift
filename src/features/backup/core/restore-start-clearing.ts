@@ -24,7 +24,7 @@ export async function endedOverEntryLimit(
   { db, files, config }: Pick<JobPorts, "db" | "files" | "config">,
   run: Readonly<RestoreRow>,
 ): Promise<boolean> {
-  if (!(await listsTooManyEntries(partSource(files, run), config.installTarget))) return false;
+  if (!(await listsTooManyEntries(partSource(files, run), config.restoreEntryLimit))) return false;
 
   const ended = await db
     .update(restoreRuns)
