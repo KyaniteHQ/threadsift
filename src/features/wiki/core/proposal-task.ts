@@ -15,9 +15,9 @@ export interface ProposalsResult {
 
 const MergeSchema = z
   .object({
+    reason: plainText(AI_REASON_MAX),
     from: z.number().int().positive(),
     into: z.number().int().positive(),
-    reason: plainText(AI_REASON_MAX),
   })
   .readonly();
 

@@ -24,6 +24,8 @@ For Claude Code and Codex, use **Model and effort** in Settings to choose what r
 Anthropic, xAI and OpenRouter show an **Effort** list under **Model** when the Provider's model list reports levels for the chosen model. OpenAI's model list reports no levels, so OpenAI and an OpenAI-compatible URL show no Effort list.
 
 - Press **Verify** after you save a level. **Save** does not ask the Provider, so a level the Provider has stopped reporting fails only at **Verify** or at the next AI task. To clear it, choose **Model default**, or type a model name in **Model** and save again.
+- Current Claude models think before they answer, and Anthropic counts the thinking against the output limit. Threadsift adds 16,000 tokens to the limit for it. When a Digest still ends as `cut-off`, choose a lower level.
+- Opus 5.6 needs an Anthropic organization that keeps data for 30 days, which is the standard setting. Under zero data retention it can refuse every call ([data retention](https://platform.claude.com/docs/en/models/opus-5-6/migration-guide#data-retention)).
 - A higher level can raise what the Provider bills. Anthropic ties effort to the tokens Claude spends ([Effort](https://platform.claude.com/docs/en/build-with-claude/effort)), xAI bills reasoning tokens as part of the consumption ([Reasoning](https://docs.x.ai/developers/model-capabilities/text/reasoning)), and OpenRouter charges reasoning tokens as output tokens and counts them against the output limit ([Reasoning tokens](https://openrouter.ai/docs/guides/best-practices/reasoning-tokens)). On OpenRouter a long reasoning can leave no room for the answer, and the Digest then ends as `cut-off`.
 - **none** and **Model default** differ. **none** is a level that xAI and OpenRouter report for some models, and it turns reasoning off. **Model default** sends no effort setting, so the Provider runs the model's own default, which can reason.
 
@@ -57,7 +59,7 @@ Anthropic, xAI and OpenRouter show an **Effort** list under **Model** when the P
 
 4. Open **Settings**, then **AI Provider**. Choose "Claude Code in this container" as the Provider, press **Save**, then press **Verify**.
 
-Installing, updating or removing Claude Code needs a restart. Until the Instance finds the `claude` program on its `PATH`, Settings lists Claude Code under "Not available on this instance" and says so. [Claude Code's model configuration](https://code.claude.com/docs/en/model-config#model-aliases) gives the minimum version for Sonnet 5.5.
+Installing, updating or removing Claude Code needs a restart. Until the Instance finds the `claude` program on its `PATH`, Settings lists Claude Code under "Not available on this instance" and says so. [Claude Code's model configuration](https://code.claude.com/docs/en/model-config#model-aliases) gives the minimum version for Sonnet 5.6.
 
 npm 12 skips the install script unless you allow it. On npm 12, run `podman exec -it <container> npm config set "allow-scripts=@anthropic-ai/claude-code" --location=user` first.
 

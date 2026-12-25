@@ -189,6 +189,8 @@ export const AI_LIST_OUTPUT_TOKENS = 4096;
 
 export const AI_REASON_MAX = 160;
 
+export const AI_REASON_RULE = `one short plain sentence of about 110 characters, never more than ${String(AI_REASON_MAX)}, without square brackets, braces or quotation marks`;
+
 export const BASE_OUTPUT_TOKENS = 2048;
 
 export const MAX_OUTPUT_TOKENS = 8192;

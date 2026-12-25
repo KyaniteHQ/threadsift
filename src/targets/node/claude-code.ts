@@ -28,21 +28,21 @@ export interface ClaudeEnvironment {
 }
 
 const BINARY = "claude";
-const SONNET_5_5_VERSION = /^(\d+)\.(\d+)\.(\d+) \(Claude Code\)\s*$/u;
-const RECOMMENDED = { model: "claude-sonnet-5-5", effort: "medium" } as const;
+const VERSION_OUTPUT = /^(\d+)\.(\d+)\.(\d+) \(Claude Code\)\s*$/u;
+const RECOMMENDED = { model: "claude-sonnet-5-6", effort: "medium" } as const;
 const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 const ALIASES = ["fable", "opus", "sonnet", "haiku"] as const;
 const VERSION_UNKNOWN = "claude-version-unknown";
 
-function supportsSonnet55(stdout: string): boolean | null {
-  const parts = SONNET_5_5_VERSION.exec(stdout);
+function supportsSonnet56(stdout: string): boolean | null {
+  const parts = VERSION_OUTPUT.exec(stdout);
   if (parts === null) return null;
 
   const major = Number(parts[1]);
   const minor = Number(parts[2]);
   const patch = Number(parts[3]);
 
-  return major > 2 || (major === 2 && (minor > 1 || (minor === 1 && patch >= 284)));
+  return major > 2 || (major === 2 && (minor > 1 || (minor === 1 && patch >= 354)));
 }
 
 const EnvelopeSchema = z.object({
@@ -191,7 +191,7 @@ function spawnClaude(
 async function recommendationOf(binary: string) {
   const version = await spawnClaude(binary, ["--version"], {}, "", AbortSignal.timeout(PROBE_MS));
   const supports =
-    version.kind === "exited" && version.code === 0 ? supportsSonnet55(version.stdout) : null;
+    version.kind === "exited" && version.code === 0 ? supportsSonnet56(version.stdout) : null;
   if (supports === null) report(VERSION_UNKNOWN, { kind: version.kind, exit: exitCode(version) });
 
   return supports === true ? RECOMMENDED : undefined;
