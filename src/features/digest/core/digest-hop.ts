@@ -4,7 +4,7 @@ import { report } from "../../../core/kernel/failure-log.ts";
 import type { ClaimedItemJob, JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { loadAiConfig } from "../../ai/core/ai-load.ts";
-import { fetchLink } from "../../fetch/core/fetch-link.ts";
+import { fetchLink } from "../../fetch/core/source-readers.ts";
 import type { Fetched } from "../../media/core/details.ts";
 import { staleOutcome } from "./digest-input.ts";
 import type { DigestInput } from "./digest-input.ts";

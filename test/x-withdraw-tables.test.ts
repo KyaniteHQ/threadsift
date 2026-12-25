@@ -64,7 +64,7 @@ function tablesUnderItems(references: ReadonlyArray<Reference>): ReadonlySet<str
   return found;
 }
 
-it("removes or names every table that can hold a withdrawn X post", () => {
+it("removes or names every table with rows of an Item when its X post is withdrawn", () => {
   using instance = instanceDatabase();
   const references = databaseOf(instance.file).rows(
     ReferenceSchema,

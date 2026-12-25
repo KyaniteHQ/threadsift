@@ -288,10 +288,3 @@ export function isRedditOrXLink(absoluteUrl: string): boolean {
 
   return host === "redd.it" || isRedditHost(host) || X_HOSTS.has(host);
 }
-
-export type LinkRoute =
-  | { readonly kind: "reddit"; readonly link: Link; readonly ref: RedditRef }
-  | { readonly kind: "x" }
-  | { readonly kind: "unrequested" }
-  | { readonly kind: "github"; readonly link: Link }
-  | { readonly kind: "page"; readonly link: Link };
