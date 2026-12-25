@@ -14,7 +14,33 @@ import { keepPassage, textHolding } from "./lost-highlight-fixtures.ts";
 const PASSAGE = "quartz seam";
 
 const TRIGGER_WRITE =
-  /\b(?:insert\s+(?:or\s+\w+\s+)?into|update|delete\s+from)\s+[`"]?(?<written>\w+)[`"]?(?=\s+(?:\(|set|where|select|values)|\()/giu;
+  /\b(?:insert(?:\s+or\s+\w+)?\s+into|replace\s+into|update(?:\s+or\s+\w+)?|delete\s+from)\s+(?:main\.)?["`]?(?!set\b)(?<written>\w+)/giu;
+
+const EXPORTED = "every exported table";
+
+function tablesWritten(trigger: string): ReadonlyArray<string> {
+  const body = trigger.slice(trigger.search(/\bbegin\b/iu));
+
+  return Array.from(body.matchAll(TRIGGER_WRITE), ({ groups }) => groups?.["written"] ?? "");
+}
+
+it("reads the written table from each form of a write in a trigger", () => {
+  const forms = [
+    "delete from held;",
+    "delete from held\n",
+    "replace into held (a) values (1);",
+    "update or ignore held set a = 1;",
+    "update main.held set a = 1;",
+    "insert or replace into `held` default values;",
+    "insert into held with x as (select 1) select * from x;",
+    "insert into held (a) values (1) on conflict do update set a = 2;",
+  ];
+
+  assert.deepEqual(
+    forms.map((form) => tablesWritten(`create trigger t after update on other begin ${form} end`)),
+    forms.map(() => ["held"]),
+  );
+});
 
 const TriggerSchema = z.object({ name: z.string(), table: z.string(), sql: z.string() });
 
@@ -113,30 +139,31 @@ describe("the database raises an Item's revision with each stored change to what
   afterAll(() => instance.close());
 
   it("writes by trigger only the tables that triggerWrites lists, after changes of the tables it lists", () => {
-    const written = instance.database
-      .rows(
-        TriggerSchema,
-        "select name, tbl_name as \"table\", sql from sqlite_master where type = 'trigger'",
-      )
-      .flatMap(({ table, sql }) =>
-        Array.from(
-          sql.matchAll(TRIGGER_WRITE),
-          ({ groups }) => [groups?.["written"] ?? "", table] as const,
-        ),
-      );
-    const sources = Map.groupBy(written, ([table]) => table);
-    const { library_changes: logged, ...listed } = layout.triggerWrites;
+    const triggers = instance.database.rows(
+      TriggerSchema,
+      "select name, tbl_name as \"table\", sql from sqlite_master where type = 'trigger'",
+    );
+    const sources = Map.groupBy(
+      triggers.flatMap(({ table, sql }) =>
+        tablesWritten(sql).map((written) => ({ written, table })),
+      ),
+      ({ written }) => written,
+    );
+    const { library_changes: logged = [], ...listed } = layout.triggerWrites;
 
-    assert.ok(logged !== undefined);
     assert.deepEqual(
       Object.fromEntries(
-        [...sources].flatMap(([table, rows]) =>
-          table === "library_changes"
-            ? []
-            : [[table, [...new Set(rows.map(([, source]) => source))].toSorted()]],
-        ),
+        Array.from(sources, ([written, from]) => [
+          written,
+          [...new Set(from.map(({ table }) => table))].toSorted(),
+        ]),
       ),
-      listed,
+      {
+        ...listed,
+        library_changes: logged
+          .flatMap((source) => (source === EXPORTED ? Object.keys(BACKUP_TABLES) : [source]))
+          .toSorted(),
+      },
     );
   });
 

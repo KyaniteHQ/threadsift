@@ -79,7 +79,8 @@ function checkPlaces(): void {
   }
 }
 
-const SCHEMA_IMPORT = /\bimport (?:type )?\{(?<names>[^}]*)\} from "[^"]*\/schema\/[^"]+"/gu;
+const SCHEMA_IMPORT =
+  /\b(?:import|export) (?:type )?\{(?<names>[^}]*)\} from "[^"]*\/schema\/[^"]+"/gu;
 
 const ModuleExports = z.record(z.string(), z.unknown());
 

@@ -75,6 +75,26 @@ new RuleTester({ languageOptions: { sourceType: "module", parserOptions: { lang:
         errors: [{ messageId: "unnamed" }],
       },
       {
+        code: "function dropped(store: Readonly<Database>, table) { return store.delete(table); }",
+        filename: inX,
+        errors: [{ messageId: "unnamed" }],
+      },
+      {
+        code: "function dropped({ db: store }: { db: Database }, table) { return store.delete(table); }",
+        filename: inX,
+        errors: [{ messageId: "unnamed" }],
+      },
+      {
+        code: 'function dropped(store: Ports["db"], table) { return store.delete(table); }',
+        filename: inX,
+        errors: [{ messageId: "unnamed" }],
+      },
+      {
+        code: "const { db: store } = ports; store.delete(table);",
+        filename: inX,
+        errors: [{ messageId: "unnamed" }],
+      },
+      {
         code: "const store = ports.db; store.delete(table);",
         filename: inX,
         errors: [{ messageId: "unnamed" }],

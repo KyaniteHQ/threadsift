@@ -110,29 +110,45 @@ function writesRaw(text: string): boolean {
   return RAW_WRITE.test(text) || RAW_WRITE_AFTER_WITH.test(text);
 }
 
-function namesDatabaseType(annotation: ESTree.TSTypeAnnotation | null | undefined): boolean {
-  const type = annotation?.typeAnnotation;
+function isDatabaseType(type: ESTree.TSType | undefined): boolean {
+  if (type?.type === "TSIndexedAccessType") {
+    const { indexType } = type;
+    return (
+      indexType.type === "TSLiteralType" &&
+      indexType.literal.type === "Literal" &&
+      indexType.literal.value === DATABASE_NAME
+    );
+  }
+  if (type?.type !== "TSTypeReference" || type.typeName.type !== "Identifier") return false;
+  return type.typeName.name === "Readonly"
+    ? isDatabaseType(type.typeArguments?.params[0])
+    : type.typeName.name === DATABASE_TYPE;
+}
+
+function bindsDatabase(pattern: ESTree.Node, name: string): boolean {
+  if (pattern.type === "Identifier") {
+    return pattern.name === name && isDatabaseType(pattern.typeAnnotation?.typeAnnotation);
+  }
   return (
-    type?.type === "TSTypeReference" &&
-    type.typeName.type === "Identifier" &&
-    type.typeName.name === DATABASE_TYPE
+    pattern.type === "ObjectPattern" &&
+    pattern.properties.some(
+      (property) =>
+        property.type === "Property" &&
+        property.key.type === "Identifier" &&
+        property.key.name === DATABASE_NAME &&
+        property.value.type === "Identifier" &&
+        property.value.name === name,
+    )
   );
 }
 
 function isTypedDatabase(definition: Definition | null, name: string): boolean {
   if (definition === null) return false;
   const { node } = definition;
-  if (node.type === "VariableDeclarator") {
-    return node.id.type === "Identifier" && namesDatabaseType(node.id.typeAnnotation);
-  }
+  if (node.type === "VariableDeclarator") return bindsDatabase(node.id, name);
   if (!("params" in node) || !Array.isArray(node.params)) return false;
   const parameters: ReadonlyArray<ESTree.Node> = node.params;
-  return parameters.some(
-    (parameter) =>
-      parameter.type === "Identifier" &&
-      parameter.name === name &&
-      namesDatabaseType(parameter.typeAnnotation),
-  );
+  return parameters.some((parameter) => bindsDatabase(parameter, name));
 }
 
 function isDatabase(context: Context, receiver: ESTree.Expression | ESTree.Super): boolean {
