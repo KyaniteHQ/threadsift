@@ -23,6 +23,7 @@ dist/
 .cloudflare/
 .data/
 test-results/
+.env
 .dev.vars*
 !.dev.vars.example
 !/.envrc
