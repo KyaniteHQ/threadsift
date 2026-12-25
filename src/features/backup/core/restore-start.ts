@@ -1,6 +1,5 @@
 import { eq, sql } from "drizzle-orm";
 
-import { entering } from "../../../core/contract/restore-contract.ts";
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { enqueueRows } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -8,11 +7,10 @@ import { guardedWrite } from "../../../core/kernel/guards.ts";
 import { restoreRuns } from "../../../core/schema/schema.ts";
 import type { RestoreRow } from "../../../core/schema/schema.ts";
 import { fencedVaultAfter, vaultIdleAt } from "../../vault/core/vault-state.ts";
-import { sameUpload } from "./restore-manifest.ts";
+import { restoreResumed, restoreStarted } from "./restore-lifecycle.ts";
 import { clearedAtStart, endedOverEntryLimit } from "./restore-start-clearing.ts";
 import {
   EMPTY_LIBRARY,
-  KEPT_FOR_RESUME,
   holdsEveryPart,
   isNewestRestore,
   keepsEveryPart,
@@ -41,26 +39,15 @@ type ResumedRestore =
   | { readonly kind: "incomplete-upload" };
 
 function opened(db: Database, run: Readonly<RestoreRow>) {
-  const now = Date.now();
-  const restore = eq(restoreRuns.id, run.id);
-  const idle = vaultIdleAt(now);
-  const ready = sql`${sameUpload(run)} and ${EMPTY_LIBRARY} and ${idle}`;
-  const starting = sql`exists (select 1 from ${restoreRuns} where ${ready})`;
+  const { holds, write } = restoreStarted(
+    db,
+    run,
+    sql`${EMPTY_LIBRARY} and ${vaultIdleAt(Date.now())}`,
+  );
 
-  return guardedWrite(db, starting, openingRestoreJob(db, restore), [
+  return guardedWrite(db, holds, openingRestoreJob(db, eq(restoreRuns.id, run.id)), [
     ...clearedAtStart(db, sql`true`),
-    ...fencedVaultAfter(
-      db,
-      db
-        .update(restoreRuns)
-        .set({
-          state: "running",
-          generationFiles: true,
-          ...entering("check"),
-          updatedAt: now,
-        })
-        .where(restore),
-    ),
+    ...fencedVaultAfter(db, write),
   ]);
 }
 
@@ -135,14 +122,11 @@ export async function resumeRestore(ports: JobPorts, id: number): Promise<Resume
 
   if (refused !== null) return refused;
 
-  const waiting = sql`${restoreRuns.id} = ${id} and ${KEPT_FOR_RESUME}`;
+  const { holds, write } = restoreResumed(db, id);
 
-  const written = await guardedWrite(
-    db,
-    sql`exists (select 1 from ${restoreRuns} where ${waiting})`,
-    openingRestoreJob(db, waiting),
-    [db.update(restoreRuns).set({ state: "running", updatedAt: Date.now() }).where(waiting)],
-  );
+  const written = await guardedWrite(db, holds, openingRestoreJob(db, eq(restoreRuns.id, id)), [
+    write,
+  ]);
 
   if (written === null) return (await resumeRefusal(ports, id)) ?? { kind: "not-resumable" };
 

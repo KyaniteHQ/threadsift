@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import {
@@ -19,6 +19,7 @@ import { RENAMED_TALLY, restoreRuns } from "../../../core/schema/schema.ts";
 import type { RestoreRow } from "../../../core/schema/schema.ts";
 import { resetCheckProgress } from "../../x/core/x-check.ts";
 import { survivingRows } from "./restore-changes.ts";
+import { libraryWritten, restoreTallied, tallied } from "./restore-lifecycle.ts";
 import { rowsOf, completeLines } from "./restore-lines.ts";
 import type { Lines, Row } from "./restore-lines.ts";
 import { firstRecordFile } from "./restore-record-entries.ts";
@@ -26,7 +27,7 @@ import type { RecordFile } from "./restore-record-entries.ts";
 import type { TableSpec } from "./restore-registry.ts";
 import { checkedOneRow, insertRows, knownTable, openRows, restoredPages } from "./restore-rows.ts";
 import type { Release } from "./restore-source.ts";
-import { steppedUnit, tallied } from "./restore-unit.ts";
+import { steppedUnit } from "./restore-unit.ts";
 import { bytesAt, entrySpan } from "./zip-read.ts";
 import type { ZipSource } from "./zip-read.ts";
 
@@ -103,14 +104,7 @@ function renamedLibrary(run: Readonly<RestoreRow>): boolean {
 }
 
 function renaming(db: Database, run: Readonly<RestoreRow>, inserts: SQL) {
-  return [
-    libraryRenamed(db, inserts),
-    db
-      .update(restoreRuns)
-      .set({ restored: tallied("restored", [[RENAMED_TALLY, sql`changes()`]]), wrote: true })
-      .where(eq(restoreRuns.id, run.id)),
-    resetCheckProgress(db, inserts),
-  ];
+  return [libraryRenamed(db, inserts), libraryWritten(db, run), resetCheckProgress(db, inserts)];
 }
 
 function namedWrites(
@@ -157,13 +151,10 @@ function recordWrites(
 
   return [
     insertRows(db, spec, records),
-    db
-      .update(restoreRuns)
-      .set({
-        restored: tallied("restored", counts),
-        dropped: tallied("dropped", [[spec.name, sql`${records.length} - changes()`]]),
-      })
-      .where(eq(restoreRuns.id, run.id)),
+    restoreTallied(db, run, {
+      restored: tallied("restored", counts),
+      dropped: tallied("dropped", [[spec.name, sql`${records.length} - changes()`]]),
+    }),
   ];
 }
 

@@ -17,14 +17,6 @@ import { restoreRuns } from "../schema/schema.ts";
 
 export const NEWEST_RESTORE = sql`${restoreRuns.id} = (select max(${restoreRuns.id}) from ${restoreRuns})`;
 
-export const RESUMABLE_RESTORE = sql`${restoreRuns.state} = 'paused'`;
-
-export const UNWRITTEN_RESTORE = sql`${restoreRuns.state} in ('running', 'paused', 'failed', 'cancel-failed') and ${restoreRuns.wrote} = 0`;
-
-export const UNDOABLE_RESTORE = sql`${restoreRuns.state} in ('running', 'paused', 'failed', 'cancel-failed') and ${restoreRuns.wrote} = 1`;
-
-export const UNDOING_RESTORE = sql`${restoreRuns.state} = 'cancelling'`;
-
 export const HOLDS_LIBRARY = sql`(${restoreRuns.state} in (${listed(HOLDING_RESTORE_STATES)}) or (${restoreRuns.state} = 'failed' and ${restoreRuns.wrote} = 1)) and ${NEWEST_RESTORE}`;
 
 export function libraryHoldRead(db: Database) {

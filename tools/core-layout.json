@@ -73,18 +73,7 @@
       "src/features/backup/core/restore-start-clearing.ts",
       "src/features/backup/core/restore-unit.ts"
     ],
-    "restoreRuns": [
-      "src/features/backup/core/restore-cancel.ts",
-      "src/features/backup/core/restore-finish.ts",
-      "src/features/backup/core/restore-job.ts",
-      "src/features/backup/core/restore-parts.ts",
-      "src/features/backup/core/restore-records.ts",
-      "src/features/backup/core/restore-singletons.ts",
-      "src/features/backup/core/restore-start-clearing.ts",
-      "src/features/backup/core/restore-start.ts",
-      "src/features/backup/core/restore-unit.ts",
-      "src/features/backup/core/restore-upload.ts"
-    ],
+    "restoreRuns": ["src/features/backup/core/restore-lifecycle.ts"],
     "databaseIdentity": ["src/core/library-hold/library-identity.ts"],
     "exportRuns": ["src/core/export-runs/export-state.ts"],
     "githubSettings": ["src/features/github/core/"],

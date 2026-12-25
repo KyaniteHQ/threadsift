@@ -79,7 +79,7 @@ function refusedUnit(
 ): JobOutcome {
   logFailure("restore-check-refused", { restoreId: run.id, failure: code, message }, cause);
 
-  return endedUnit(db, run, { state: "failed", failure: code, updatedAt: Date.now() });
+  return endedUnit(db, run, { move: "refuse", failure: code });
 }
 
 export interface UnitInput {

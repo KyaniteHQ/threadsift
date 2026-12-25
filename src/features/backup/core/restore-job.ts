@@ -22,6 +22,7 @@ import type { RestoreRow } from "../../../core/schema/schema.ts";
 import { migrationRead } from "./export-format.ts";
 import { openedZip } from "./restore-check-unit.ts";
 import type { OpenedZip } from "./restore-check-unit.ts";
+import { attemptsExhausted } from "./restore-lifecycle.ts";
 import { phaseUnit } from "./restore-phase.ts";
 import { startedByOlderVersion } from "./restore-state.ts";
 import { openingRestoreJob, unitFence, working } from "./restore-unit.ts";
@@ -143,14 +144,5 @@ async function attemptUnits(ports: JobPorts, job: RestoreJob): Promise<JobOutcom
 export const restoreHandler = defineJob("restore", {
   deadlineMs: RESTORE_UNIT_DEADLINE_MS,
   attempt: attemptUnits,
-  exhausted: (db, { restoreId }) => [
-    db
-      .update(restoreRuns)
-      .set({ state: "paused", updatedAt: Date.now() })
-      .where(and(eq(restoreRuns.id, restoreId), eq(restoreRuns.state, "running"))),
-    db
-      .update(restoreRuns)
-      .set({ state: "cancel-failed", updatedAt: Date.now() })
-      .where(and(eq(restoreRuns.id, restoreId), eq(restoreRuns.state, "cancelling"))),
-  ],
+  exhausted: (db, { restoreId }) => attemptsExhausted(db, restoreId),
 });

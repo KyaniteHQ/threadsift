@@ -1,9 +1,7 @@
-import { sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { restoreFilesPrefix, restorePartKey } from "../../../core/contract/file-keys.ts";
 import type { FileStore } from "../../../core/kernel/file-store.ts";
-import { restoreRuns } from "../../../core/schema/schema.ts";
 import type { RestoreRow } from "../../../core/schema/schema.ts";
 import { listedKeys } from "../../../core/stored-files/file-pages.ts";
 
@@ -27,11 +25,6 @@ export function selectedParts(run: Upload): ReadonlyMap<number, string> {
   }
 
   return parts;
-}
-
-export function sameUpload(run: Readonly<RestoreRow>) {
-  return sql`${restoreRuns.id} = ${run.id} and ${restoreRuns.createdAt} = ${run.createdAt}
-    and ${restoreRuns.state} = 'uploading' and ${restoreRuns.partManifest} is ${run.partManifest}`;
 }
 
 export async function receivedParts(

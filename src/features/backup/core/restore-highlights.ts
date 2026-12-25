@@ -16,8 +16,9 @@ import type { RestoreRow } from "../../../core/schema/schema.ts";
 import { anchoredOutcome } from "../../item/core/highlight-publish.ts";
 import { commentDisplay, postDisplay } from "./restore-anchor-display.ts";
 import type { Note } from "./restore-anchor-display.ts";
-import { snapshotted, steppedUnit, tallied } from "./restore-unit.ts";
-import type { RestoreSet } from "./restore-unit.ts";
+import { tallied } from "./restore-lifecycle.ts";
+import type { RunProgress } from "./restore-lifecycle.ts";
+import { snapshotted, steppedUnit } from "./restore-unit.ts";
 
 function anchorItem(ports: JobPorts, itemId: number, note: Note) {
   return anchoredOutcome(
@@ -106,7 +107,7 @@ export async function highlightsUnit(
   }
 
   const { writes, holds, last, kept } = await anchored(ports, owners, after);
-  const set: RestoreSet = { cursor: JSON.stringify({ after: last }) };
+  const progress: RunProgress = { cursor: JSON.stringify({ after: last }) };
 
   return snapshotted(
     ports,
@@ -114,7 +115,9 @@ export async function highlightsUnit(
     steppedUnit(
       db,
       run,
-      kept === 0 ? set : { ...set, dropped: tallied("dropped", [[KEPT_HIGHLIGHTS, kept]]) },
+      kept === 0
+        ? progress
+        : { ...progress, dropped: tallied("dropped", [[KEPT_HIGHLIGHTS, kept]]) },
       writes,
     ),
     holds,
