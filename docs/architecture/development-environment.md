@@ -28,12 +28,11 @@ The `hooks:install` task links this repository's own hook scripts when the shell
 ## The Worker with `cf`
 
 - `cf` refuses to run in the root of a pnpm workspace that does not list the root, so `pnpm-workspace.yaml` lists `.`.
-- `cf` applies local migrations only to a database id, and `cf dev` finds that database only when the configuration names the same id. So the mode `local` gives the binding `DB` the id that `tools/worker-local.sh` migrates.
-- The mode `local` declares no secret, because `cf dev` then ignores every other name in the file of local variables.
-- `cf dev` takes the flags of its server, such as `--persist-to`, only after `--`.
-- `cf` builds with Wrangler, so `wrangler.config.ts` holds the build settings and Wrangler stays a development dependency.
-
-Three warnings of `cf dev` are expected: that `unsafe` fields are experimental, that the `AI` binding always reaches remote resources, and that cron triggers do not run by themselves. Do not set `remote: true` to silence the second, because nobody has shown that `--local` then stays offline, and Workers AI bills the owner.
+- `cf` builds and serves the Worker with the Cloudflare Vite plugin, which `vite.config.ts` adds to the web app of `vite.web.config.ts`. The container and the Node Instance build the web app alone, with `pnpm run build:web`.
+- `cf dev` runs the Worker from its source and reloads it on a change. It takes the flags of Vite, such as `--port`, only after `--`. It reads secrets from `.dev.vars` and keeps its data in `.cloudflare/state`.
+- The mode `development`, which `cf dev` uses, declares no secret, because it then ignores every other name in `.dev.vars`.
+- Keep `remoteBindings: false`: without it a local Worker reaches Workers AI, which bills the owner.
+- Wrangler stays a development dependency only for the local bindings of the Restore tests.
 
 ## Load the Extension in Firefox unattended
 

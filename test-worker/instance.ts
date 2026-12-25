@@ -1,4 +1,3 @@
-import { applyD1Migrations } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import { z } from "zod";
 
@@ -18,8 +17,6 @@ export async function answerOf<Answer>(
 }
 
 export async function signedInOwner(): Promise<Call> {
-  await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
-
   const kept: Record<string, string> = { origin: ORIGIN };
 
   const call: Call = (method, path, body) => {

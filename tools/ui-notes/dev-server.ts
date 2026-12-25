@@ -18,12 +18,13 @@ const PROXIED_PATHS = ["/api", "/share"];
 const SIGN_OUT_PATHS: ReadonlySet<string> = new Set(["/api/logout", "/api/logout/all"]);
 
 const PRIVATE_PATHS = [
+  "**/.dev.vars*",
   "**/docs/private/**",
   "**/design/prototype/data.json",
   "**/design/prototype/img/**",
 ];
 
-const ENTRY = "/src/app/ui-notes.tsx";
+const ENTRY = "/web/src/app/ui-notes.tsx";
 
 function uiNotesEntry(): Plugin {
   const script = `import { mountUiNotes } from ${JSON.stringify(ENTRY)};
@@ -135,11 +136,11 @@ export async function startDevServer(
   instance: { readonly base: string; readonly cookie: string },
   allowedHost: string,
 ): Promise<Stoppable> {
-  const deny = [...(await denied(join(root, "web")))];
+  const deny = [...(await denied(root))];
   const server = await withoutExitHook(() =>
     createServer({
-      configFile: join(root, "vite.config.ts"),
-      root: join(root, "web"),
+      configFile: join(root, "vite.web.config.ts"),
+      root,
       plugins: [uiNotesEntry(), proxyGuard()],
       server: {
         host: APP_HOST,

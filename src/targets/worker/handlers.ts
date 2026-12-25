@@ -8,6 +8,7 @@ import { isServerPath } from "../../http/document-path.ts";
 import { failedRequest } from "../../http/refusals.ts";
 import { portsOf } from "../shared/ports.ts";
 import { settingVariablesOf, settingsOf } from "../shared/settings.ts";
+import { migrate } from "./migrate.ts";
 import { refusedHost, serveDocument, unindexed } from "./own-answers.ts";
 import { workerAdapters } from "./ports.ts";
 import type { Env } from "./ports.ts";
@@ -27,7 +28,9 @@ export interface ScheduledController {
 
 const JobBodySchema = z.object({ jobId: z.number().int() });
 
-function build(env: Env): Promise<Ports> {
+async function build(env: Env): Promise<Ports> {
+  await migrate(env.DB);
+
   return portsOf(settingsOf(settingVariablesOf(env)), workerAdapters(env));
 }
 

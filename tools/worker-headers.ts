@@ -15,6 +15,7 @@ function rule(path: string, headers: Readonly<Record<string, string>>): string {
 export function workerHeadersPlugin(): Plugin {
   return {
     name: "threadsift-worker-headers",
+    applyToEnvironment: ({ name }) => name === "client",
     generateBundle() {
       this.emitFile({
         type: "asset",

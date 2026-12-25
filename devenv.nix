@@ -100,11 +100,6 @@ in
   ]
   ++ testTools;
 
-  scripts.worker-local = {
-    description = "Apply the D1 migrations and start cf dev: worker-local <state dir> <port> [cf dev flags]";
-    exec = ''exec "$DEVENV_ROOT/tools/worker-local.sh" "$@"'';
-  };
-
   processes = {
     server = {
       ports.http.allocate = 8080;
@@ -112,13 +107,11 @@ in
     };
     web = {
       ports.http.allocate = 5173;
-      exec = "THREADSIFT_API_URL=http://127.0.0.1:${port "server"} vite --port ${port "web"} --strictPort";
+      exec = "THREADSIFT_API_URL=http://127.0.0.1:${port "server"} vite --config vite.web.config.ts --port ${port "web"} --strictPort";
     };
     worker = {
       ports.http.allocate = 8787;
-      ports.inspector.allocate = 9229;
-      after = [ "web:build" ];
-      exec = "worker-local .cloudflare/state ${port "worker"} --inspector-port ${toString config.processes.worker.ports.inspector.value}";
+      exec = "CF_SEND_TELEMETRY=false cf dev -- --port ${port "worker"} --strictPort";
     };
   };
 
@@ -162,13 +155,14 @@ in
     };
     "web:build" = {
       after = [ "ci:install" ];
+      exec = "pnpm run build:web";
+    };
+    "worker:build" = {
+      after = [ "ci:install" ];
       exec = "pnpm run build";
     };
     "ci:build" = {
-      after = [
-        "ci:install"
-        "web:build"
-      ];
+      after = [ "ci:install" ];
       exec = "pnpm run build:worker";
     };
     "ci:audit" = {
@@ -197,7 +191,7 @@ in
       '';
     };
     "smoke:worker" = {
-      after = [ "web:build" ];
+      after = [ "worker:build" ];
       exec = playwright "THREADSIFT_TARGET=worker" "smoke";
     };
     "smoke:container" = {
@@ -208,7 +202,7 @@ in
       exec = playwright "THREADSIFT_TARGET=container" "smoke";
     };
     "live:worker" = {
-      after = [ "web:build" ];
+      after = [ "worker:build" ];
       exec = playwright "THREADSIFT_LIVE=1 THREADSIFT_TARGET=worker" "live";
     };
     "live:container" = {

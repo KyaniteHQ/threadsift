@@ -33,7 +33,7 @@ For a change to a lease, a deletion, Restore, a migration, or a state with more 
 
 ## Built Worker tests
 
-`test-worker/` runs against the built Worker, because loading the source picks another HTML converter and fails. `answerFromOutside` answers every request the Worker sends out, and no binding is remote, so no test reaches a paid service. Keep both.
+`test-worker/` runs against the built Worker, the files that a deploy uploads. `answerFromOutside` answers every request the Worker sends out, and no binding is remote, so no test reaches a paid service. Keep both.
 
 ## Browser smoke
 

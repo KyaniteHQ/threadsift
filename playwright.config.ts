@@ -20,8 +20,8 @@ function workerCommand(port: number, state: string): string {
     `rm -rf ${state}`,
     "umask 077",
     `mkdir -p ${state}`,
-    `printf 'SETUP_CODE=%s\\nTHREADSIFT_SECRET_KEY=%s\\n' "$SETUP_CODE" "$THREADSIFT_SECRET_KEY" > ${state}/env`,
-    `exec bash tools/worker-local.sh ${state}/state ${port} --ip 127.0.0.1 --inspector-port 0 --env-file ${state}/env`,
+    `printf 'SETUP_CODE=%s\\nTHREADSIFT_SECRET_KEY=%s\\n' "$SETUP_CODE" "$THREADSIFT_SECRET_KEY" > ${state}/.dev.vars`,
+    `exec node smoke/worker-server.ts --port ${port} --state ${state}`,
   ].join(" && ");
 }
 
