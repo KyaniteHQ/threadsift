@@ -17,6 +17,7 @@ const SqlParamsSchema = z.array(
 
 interface OpenDatabase {
   readonly db: Database;
+  readonly jobsDb: Database;
   close(): void;
 }
 
@@ -175,6 +176,11 @@ const TURN_MS = 10;
 
 type Take = <T>(work: () => T) => Promise<T>;
 
+const atOnce: Take = (work) =>
+  new Promise((resolve) => {
+    resolve(work());
+  });
+
 function sharingTheThread(): Take {
   let startedAt: number | null = null;
 
@@ -211,10 +217,11 @@ export function openDatabase(file: string, migrationsDir: string): OpenDatabase 
   const sqlite = new DatabaseSync(file, { timeout: BUSY_TIMEOUT_MS });
   applyMigrations(sqlite, migrationsDir);
   const connection = new Connection(sqlite);
-  const take = sharingTheThread();
+  const databaseOf = (take: Take) => drizzle(proxyTo(connection, take), batchTo(connection, take));
 
   return {
-    db: drizzle(proxyTo(connection, take), batchTo(connection, take)),
+    db: databaseOf(atOnce),
+    jobsDb: databaseOf(sharingTheThread()),
     close: () => {
       sqlite.close();
     },

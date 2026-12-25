@@ -137,7 +137,10 @@ export class Instance {
       ...variables,
     });
 
-    const node = await startNode(wrapDatabase(database.db), environment);
+    const node = await startNode(
+      { db: wrapDatabase(database.db), jobsDb: wrapDatabase(database.jobsDb) },
+      environment,
+    );
     cleanup.defer(() => node.stop());
     const app = createApp(node.ports, node.logRecovery);
     const resources = cleanup.move();

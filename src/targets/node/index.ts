@@ -25,7 +25,7 @@ app.use("*", compress());
 
 app.use("*", answerAfterBody);
 
-const node = await startNode(database.db, environment);
+const node = await startNode(database, environment);
 
 app.route("/", createApp(node.ports, node.logRecovery));
 
