@@ -7,7 +7,14 @@ import { join } from "node:path";
 import { describe, it } from "vitest";
 
 const TOOL = join(import.meta.dirname, "..", "tools", "update-names.sh");
-const RELEASE = { worker: "threadsift", database: "threadsift", archive: "threadsift-archive" };
+const RELEASE = {
+  worker: "threadsift",
+  database: "threadsift",
+  bucket: "threadsift-files",
+  queue: "threadsift-jobs",
+  archive: "threadsift-archive",
+};
+const COPY = { worker: "mine", database: "my-db", bucket: "my-files", queue: "my-jobs" };
 
 function update(copy: unknown) {
   using folder = mkdtempDisposableSync(join(tmpdir(), "threadsift-update-names-"));
@@ -30,21 +37,24 @@ function update(copy: unknown) {
 
 describe("an update keeps the names of the copy's own resources", () => {
   it("keeps each name of the copy, takes a new one from the release and lists it", () => {
-    const { status, names, body } = update({ worker: "mine", database: "my-db", gone: "old" });
+    const { status, names, body } = update({ ...COPY, gone: "old" });
 
     assert.equal(status, 0);
-    assert.deepEqual(names, {
-      worker: "mine",
-      database: "my-db",
-      archive: "threadsift-archive",
-    });
+    assert.deepEqual(names, { ...COPY, archive: "threadsift-archive" });
     assert.match(body, /^The release body\.\n[^]*\n- `archive`: `threadsift-archive`\n$/u);
   });
 
-  it("stops at a name that is empty, so the update never points the copy at another database", () => {
-    const { status, names } = update({ worker: "mine", database: "" });
+  const { queue, ...withoutQueue } = COPY;
 
-    assert.equal(status, 1);
-    assert.deepEqual(names, RELEASE);
-  });
+  for (const { name, copy } of [
+    { name: "empty", copy: { ...COPY, database: "" } },
+    { name: "misspelled", copy: { ...withoutQueue, Queue: queue } },
+  ]) {
+    it(`stops at a name that is ${name}, so the update never points the copy at another resource`, () => {
+      const { status, names } = update(copy);
+
+      assert.equal(status, 1);
+      assert.deepEqual(names, RELEASE);
+    });
+  }
 });

@@ -58,6 +58,7 @@ describe("the deploy tool refuses a secrets file the Instance could not use, bef
 
 const DATABASE = "11111111-1111-4111-8111-111111111111";
 const EARLIER = "22222222-2222-4222-8222-222222222222";
+const OTHER = "44444444-4444-4444-8444-444444444444";
 const FAILED = "33333333-3333-4333-8333-333333333333";
 
 const FAKE_PNPM = String.raw`#!/bin/sh
@@ -66,7 +67,10 @@ deployment() {
   printf '{"id":"%s","created_on":"2026-12-25T10:00:00.5Z","annotations":{"workers/message":"%s"},"versions":[{"version_id":"%s","percentage":100}]}' "$@"
 }
 case "$*" in
-  *"secrets list"*) echo '[]' ;;
+  *"secrets list"*)
+    [ -z "$NO_WORKER" ] || { echo '{"error":{"errors":[{"code":10007}]}}' >&2; exit 1; }
+    echo '[]' ;;
+  *"d1 create"*) echo '{"uuid":"${DATABASE}"}' ;;
   *"d1 list"*) [ -z "$NO_DATABASE" ] || { echo '[]'; exit; }
     echo '[{"uuid":"other","name":"threadsift-old"},{"uuid":"${DATABASE}","name":"threadsift"},{"uuid":"${DATABASE}","name":"threadsift-live"}]' ;;
   *"d1 query"*) echo "[{\"success\":true,\"results\":[{\"latest\":$MIGRATED_AT}]}]" ;;
@@ -74,6 +78,7 @@ case "$*" in
   *"deployments list"*)
     printf '{"deployments":['
     [ ! -e restored ] || { deployment c 'Rollback' ${EARLIER}; printf ,; }
+    [ -z "$OTHER_DEPLOY" ] || [ ! -e live ] || { deployment d 'By hand' ${OTHER}; printf ,; }
     [ ! -e live ] || { deployment b 'GitHub Actions 1/1' ${FAILED}; printf ,; }
     deployment a 'GitHub Actions 0/1' ${EARLIER}
     printf ']}' ;;
@@ -92,7 +97,13 @@ function deployed(
   command: string,
   args: ReadonlyArray<string>,
   folder: string,
-  { curl = HEALTHY, migratedAt = "2026-12-25T09:00:00Z", noDatabase = "" } = {},
+  {
+    curl = HEALTHY,
+    migratedAt = "2026-12-25T09:00:00Z",
+    noDatabase = "",
+    noWorker = "",
+    otherDeploy = "",
+  } = {},
 ) {
   const calls = join(folder, "calls");
 
@@ -107,6 +118,8 @@ function deployed(
       HOME: folder,
       CALLS: calls,
       NO_DATABASE: noDatabase,
+      NO_WORKER: noWorker,
+      OTHER_DEPLOY: otherDeploy,
       MIGRATED_AT: String(Date.parse(migratedAt) / 1000),
       PATH: `${folder}:${process.env["PATH"] ?? ""}`,
       GITHUB_RUN_ID: "1",
@@ -139,6 +152,24 @@ describe("a Worker deploy brings the database up to date before the new code ser
     assert.equal(status, 0, stderr);
     assert.ok(migrated >= 0 && migrated < published, `${String(migrated)} ${String(published)}`);
     assert.match(made[published] ?? "", /secrets=.*\bOWNER_RESET_CODE\b/u);
+  });
+
+  it("creates the database of a first install and migrates it before the deploy", () => {
+    using folder = mkdtempDisposableSync(join(tmpdir(), "threadsift-deploy-"));
+    const secrets = join(folder.path, "secrets.json");
+
+    writeFileSync(secrets, JSON.stringify(USABLE));
+
+    const { status, stderr, migrated, published, made } = deployed(
+      process.execPath,
+      [join(REPOSITORY, "tools", "deploy-worker.ts"), "--secrets-file", secrets],
+      folder.path,
+      { noDatabase: "yes", noWorker: "yes" },
+    );
+    const created = made.findIndex((call) => call.includes("d1 create --name threadsift"));
+
+    assert.equal(status, 0, stderr);
+    assert.ok(created >= 0 && created < migrated && migrated < published);
   });
 
   it("stops when the Worker exists without its database, so a wrong name does not start an empty library", () => {
@@ -190,6 +221,14 @@ describe("the live deploy puts the earlier Worker back when the new one does not
     assert.equal(status, 1);
     assert.match(stderr, /Restored the earlier Worker version and \/api\/session answered 200/u);
     assert.match(restored ?? "", new RegExp(`"version_id":"${EARLIER}","percentage":100`, "u"));
+  });
+
+  it("does not undo a deployment that somebody else made meanwhile", () => {
+    const { status, stderr, restored } = live({ curl: HEALTHY_AFTER_ROLLBACK, otherDeploy: "yes" });
+
+    assert.equal(status, 1);
+    assert.match(stderr, /does not confirm this attempt immediately followed/u);
+    assert.equal(restored, undefined);
   });
 
   it("does not go back past a migration, because the earlier code may not read the new schema", () => {

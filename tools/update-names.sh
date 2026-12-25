@@ -13,6 +13,11 @@ for file in "$copy" "$release"; do
   }
 done
 
+jq -e 'has("worker") and has("database") and has("bucket") and has("queue")' "$copy" >/dev/null || {
+  echo "The copy must name its worker, database, bucket and queue" >&2
+  exit 1
+}
+
 merged=$(jq -n --slurpfile copy "$copy" --slurpfile release "$release" \
   '$release[0] | with_entries(.value = ($copy[0][.key] // .value))')
 added=$(jq -nr --slurpfile copy "$copy" --slurpfile release "$release" \

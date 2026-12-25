@@ -36,6 +36,14 @@ describe("a deploy keeps what an owner set on the Worker outside the configurati
   });
 });
 
+describe("only the newest version of a Worker is reachable", () => {
+  for (const mode of [undefined, "live"]) {
+    it(`turns Version URLs off with the mode ${mode ?? "unset"}, because Access does not guard them`, () => {
+      assert.equal(workerOf(mode).previewUrls, false);
+    });
+  }
+});
+
 describe("the live demo and an owner's Worker never share a resource", () => {
   it("names other resources in the mode live", () => {
     const own = new Set(namesOf());

@@ -193,7 +193,7 @@ Use a Cloudflare account on the Workers Paid plan, Node 26 or later, pnpm, and `
 
 ## Update an Instance on Cloudflare
 
-To update an Instance that you deployed from a checkout, run `git pull`, `pnpm install --frozen-lockfile` and `pnpm run deploy`. If your checkout still has a Wrangler configuration of your own, first [write its names into `cloudflare.names.json`](#move-an-older-github-copy-to-cf).
+To update an Instance that you deployed from a checkout, run `git pull`, `pnpm install --frozen-lockfile` and `pnpm run deploy`. Sign in once with `pnpm exec cf auth login` if you signed in only with Wrangler before. If your checkout still has a Wrangler configuration of your own, first [write its names into `cloudflare.names.json`](#move-an-older-github-copy-to-cf).
 
 An Instance that Cloudflare builds from your own GitHub copy updates through a pull request in that copy:
 
@@ -209,7 +209,7 @@ The **Update from upstream** workflow runs weekly. To check sooner, select it in
 
 A copy with the old Wrangler configuration, a file in its root whose name starts with "wrangler", cannot update by itself, because the release no longer has that file. Its update workflow fails, and the copy keeps running as it is. Move it once:
 
-1. On the default branch of your copy, add `cloudflare.names.json` with the names from your Wrangler configuration. Copy each one exactly.
+1. On the default branch of your copy, add `cloudflare.names.json` with the names from your Wrangler configuration. Copy each one exactly, and check that they are the resources your Worker uses under **Bindings** in the Cloudflare dashboard. A resource identifier is not carried over. A bucket or database with a jurisdiction does not work this way, so do not move such a copy.
 
    ```json
    {

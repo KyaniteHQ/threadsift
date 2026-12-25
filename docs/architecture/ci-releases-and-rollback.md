@@ -114,7 +114,7 @@ An Instance reports no build, and its image label `org.opencontainers.image.vers
 
 ### The live demo Worker
 
-The build is the commit of the newest gate run on `main` whose deploy step succeeded. Read it from the runs, because a local command against `--env live` is forbidden ([Live deployment guard](../testing.md#live-deployment-guard)):
+The build is the commit of the newest gate run on `main` whose deploy step succeeded. Read it from the runs, because a local command against `--mode live` is forbidden ([Live deployment guard](../testing.md#live-deployment-guard)):
 
 ```sh
 found=
@@ -171,7 +171,7 @@ Since 2026-12-07 Chrome accepts only a CRX signed with the key in the secret `CH
 
 Finish these steps before the new image starts or the deploy runs. Work from a checkout, with its packages installed, of the commit that adds the baseline, which `git log --diff-filter=A --format=%H -1 -- migrations/0000_baseline.sql` prints, because a later migration fails steps 2 and 5. The later migrations apply after step 6.
 
-The D1 commands take a database id and reach the real database unless they have `--local`. `npx cf@1.3.0 d1 list --name <database name>` prints the id as `uuid`. The checkout of that commit has no `cf` of its own, so `npx` fetches it. Before step 4, check that the id is the database that the Instance's Worker binds in the Cloudflare dashboard, because a command that reaches another database rewrites that ledger.
+The D1 commands take a database id and reach the real database unless they have `--local`. `npx cf@1.3.0 d1 list --name <database name>` prints the id as `uuid`. The checkout of that commit has no `cf` of its own, so `npx` fetches it. Sign in first with `npx cf@1.3.0 auth login`. Before step 4, check that the id is the database that the Instance's Worker binds in the Cloudflare dashboard, because a command that reaches another database rewrites that ledger.
 
 An older database first updates through the 29 files (step 1), which has three traps:
 - 0013 stops at a thread of `reddit_comments` that holds both `t1_x` and `x` (the container exits, D1 keeps the earlier files applied). Find such a pair first. The owner decides which comment goes.
@@ -202,7 +202,14 @@ To undo the move, restore the backup of step 3: copy the backup file over the da
 
 ## Rollback
 
-A container can run an older image tag, and `cf workers deployments create`, as `tools/live-deploy.sh` runs it, sends all traffic to an older Worker version. Neither undoes a migration. "Before you update" in the changelog names the oldest build that works with the newest migrations.
+A container can run an older image tag, and an older Worker version can take all traffic again. Neither undoes a migration. "Before you update" in the changelog names the oldest build that works with the newest migrations.
+
+For a Worker, find the `version_id` in the first command's output and pass it to the second:
+
+```sh
+pnpm exec cf workers deployments list --worker <your Worker>
+pnpm exec cf workers deployments create --worker <your Worker> --strategy percentage --versions '[{"version_id":"<version id>","percentage":100}]' --bypass-deployment-checks
+```
 
 - **The older build fails on the new schema.** This happens after a migration that adds a `NOT NULL` column or a key, or that renames or drops a table, column or trigger the older build uses. Go back to the data from before the migration, and lose every later write. On a container, put back the copy of the database file made before the update. On D1, run `pnpm exec cf d1 time-travel restore <database id> --timestamp <a minute before the migration>`. Time Travel reaches back 30 days on Workers Paid and 7 on Free, and does not cover the files in R2.
 - **A migration narrowed a CHECK.** The older build can save a value that the CHECK refuses, so undo the schema. The migration's changes to data stay.
