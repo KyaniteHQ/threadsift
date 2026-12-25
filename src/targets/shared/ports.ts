@@ -1,7 +1,7 @@
+import { resealedOnce } from "../../core/compose/sealed-reseal.ts";
 import type { InstallTarget } from "../../core/contract/access-contract.ts";
 import type { AiRuntime } from "../../core/kernel/ai-runtime.ts";
 import type { Ports } from "../../core/kernel/ports.ts";
-import { resealedOnce } from "../../core/kernel/sealed-reseal.ts";
 import { sealedSecrets } from "../../core/kernel/sealed-secret.ts";
 import { nodeCrypto } from "./crypto.ts";
 import { botReleaseOriginOf, publicOriginOf, xApiOriginOf } from "./public-origin.ts";

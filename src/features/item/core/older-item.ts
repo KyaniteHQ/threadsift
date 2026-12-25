@@ -5,7 +5,6 @@ import type { OlderSwapRequest, ShelfItem } from "../../../core/contract/shelf-c
 import { DAY_MS } from "../../../core/contract/time-units.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { holdsNoRow } from "../../../core/kernel/guards.ts";
-import { HOLDS_CONTENT } from "../../../core/kernel/holds-content.ts";
 import {
   LIBRARY_CHANGED,
   libraryChanged,
@@ -16,6 +15,7 @@ import { heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hol
 import type { Closed } from "../../../core/kernel/restore-hold.ts";
 import { IS_READ, databaseIdentity, items } from "../../../core/kernel/schema.ts";
 import { DATABASE_DAY } from "../../../core/kernel/sql-expressions.ts";
+import { HOLDS_CONTENT } from "./holds-content.ts";
 import { ORDER } from "./item-selection.ts";
 import { shelfItemOf, shelfItems } from "./shelf-item.ts";
 

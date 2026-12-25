@@ -14,7 +14,6 @@ import {
   RestoreRefusalSchema,
 } from "../../../core/contract/restore-contract.ts";
 import type { RestoreStatus, RunningPhase } from "../../../core/contract/restore-contract.ts";
-import { BACKUP_TABLES, backupTable } from "../../../core/kernel/backup-tables.ts";
 import { rowWithHighestId, rowById } from "../../../core/kernel/database.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { FileStore } from "../../../core/kernel/file-store.ts";
@@ -29,6 +28,7 @@ import {
 } from "../../../core/kernel/schema.ts";
 import type { RestoreRow } from "../../../core/kernel/schema.ts";
 import { SWEEP_TASK } from "../../../core/kernel/sweep-claim.ts";
+import { BACKUP_TABLES, backupTable } from "../../archive/core/backup-tables.ts";
 import { receivedParts } from "./restore-manifest.ts";
 
 export const EMPTY_LIBRARY = sql.join(

@@ -4,11 +4,11 @@ import {
   DigestIdSchema,
   KeyPointsSchema,
   SuppliedCommentIdsSchema,
-} from "../contract/digest-schema.ts";
-import { STORED_TEXT } from "../contract/digest-text.ts";
-import { parseJsonText } from "../contract/json-text.ts";
-import { RESTORE_ID_LIMIT } from "../contract/restore-contract.ts";
-import { WholeCount } from "../contract/whole-count.ts";
+} from "../../../core/contract/digest-schema.ts";
+import { STORED_TEXT } from "../../../core/contract/digest-text.ts";
+import { parseJsonText } from "../../../core/contract/json-text.ts";
+import { RESTORE_ID_LIMIT } from "../../../core/contract/restore-contract.ts";
+import { WholeCount } from "../../../core/contract/whole-count.ts";
 
 function jsonCell(schema: z.ZodType) {
   return z.string().refine((text) => parseJsonText(schema, text)?.success === true);

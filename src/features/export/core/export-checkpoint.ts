@@ -3,9 +3,9 @@ import { and, eq, exists, gt, notExists, sql } from "drizzle-orm";
 import { rowById } from "../../../core/kernel/database.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { JobWrites } from "../../../core/kernel/job-outcome.ts";
-import { clearedLibraryChanges } from "../../../core/kernel/library-changes.ts";
 import { exportRuns, libraryChanges } from "../../../core/kernel/schema.ts";
 import type { ExportRow } from "../../../core/kernel/schema.ts";
+import { clearedLibraryChanges } from "../../archive/core/library-changes.ts";
 import type { BuiltSlice } from "./export-slice.ts";
 import type { PackedSlice } from "./export-zip.ts";
 

@@ -1,7 +1,7 @@
 import { getTableName, is } from "drizzle-orm";
 import { SQLiteTable } from "drizzle-orm/sqlite-core";
 
-import * as schema from "./schema.ts";
+import * as schema from "../../../core/kernel/schema.ts";
 
 export const SCHEMA_TABLES: ReadonlyMap<string, SQLiteTable> = new Map(
   Object.values(schema).flatMap((value) =>

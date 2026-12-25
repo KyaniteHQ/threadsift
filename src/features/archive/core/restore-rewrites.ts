@@ -1,10 +1,10 @@
 import { sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
-import type { DigestFailure } from "../contract/digest-failure.ts";
-import { INTAKE_JOB_KINDS } from "../contract/job-contract.ts";
-import type { JobKind } from "../contract/job-contract.ts";
-import { OPEN_WORK_FIELD, PENDING_PAGE_FIELD } from "../contract/open-work.ts";
+import type { DigestFailure } from "../../../core/contract/digest-failure.ts";
+import { INTAKE_JOB_KINDS } from "../../../core/contract/job-contract.ts";
+import type { JobKind } from "../../../core/contract/job-contract.ts";
+import { OPEN_WORK_FIELD, PENDING_PAGE_FIELD } from "../../../core/contract/open-work.ts";
 
 export type Extract = (column: string) => SQL;
 

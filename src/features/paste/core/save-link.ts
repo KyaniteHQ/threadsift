@@ -2,7 +2,6 @@ import type { Digest } from "../../../core/contract/digest-schema.ts";
 import { aliasAnswers } from "../../../core/contract/links.ts";
 import { FETCH_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
 import { aliasedItem, namingOf } from "../../../core/kernel/link-naming.ts";
-import type { Refused } from "../../../core/kernel/paste-outcome.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { tokenIdOf } from "../../access/core/caller.ts";
 import type { Caller } from "../../access/core/caller.ts";
@@ -10,6 +9,7 @@ import { resolveShortLink } from "../../fetch/core/short-link-resolve.ts";
 import { refusedHost } from "./admission.ts";
 import { saveLinked, saveResolution } from "./item-save.ts";
 import type { Existing, Saved, ShortLinkPaste } from "./item-save.ts";
+import type { Refused } from "./paste-outcome.ts";
 
 export type SaveResult = Saved | Refused;
 

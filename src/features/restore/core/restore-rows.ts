@@ -11,10 +11,10 @@ import {
 import { RESTORE_BIND_BYTES } from "../../../core/contract/restore-contract.ts";
 import { pagesRestored } from "../../../core/kernel/captured-page.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import type { Extract } from "../../../core/kernel/restore-rewrites.ts";
-import { isAbsent } from "../../../core/kernel/restore-rules.ts";
 import { items } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
+import type { Extract } from "../../archive/core/restore-rewrites.ts";
+import { isAbsent } from "../../archive/core/restore-rules.ts";
 import type { Row } from "./restore-lines.ts";
 import { tableSpec } from "./restore-registry.ts";
 import type { TableSpec } from "./restore-registry.ts";

@@ -4,9 +4,9 @@ import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import { insertGuard } from "../../../core/kernel/guards.ts";
-import { HOLDS_CONTENT } from "../../../core/kernel/holds-content.ts";
 import { heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
 import { items } from "../../../core/kernel/schema.ts";
+import { HOLDS_CONTENT } from "../../item/core/holds-content.ts";
 import { atRevision } from "../../item/core/item-revision-read.ts";
 import { holdsCheckLease } from "./x-check-lease.ts";
 import { countedRun } from "./x-check-state.ts";

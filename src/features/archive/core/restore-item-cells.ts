@@ -1,17 +1,17 @@
 import { z } from "zod";
 
-import { codePointCount } from "../contract/code-points.ts";
-import { DigestFailureSchema } from "../contract/digest-failure.ts";
-import { ArticleWordsSchema, ReadingProgressSchema } from "../contract/item-wire.ts";
+import { codePointCount } from "../../../core/contract/code-points.ts";
+import { DigestFailureSchema } from "../../../core/contract/digest-failure.ts";
+import { ArticleWordsSchema, ReadingProgressSchema } from "../../../core/contract/item-wire.ts";
 import {
   OPEN_WORK_FIELD,
   OpenOperationsSchema,
   PENDING_PAGE_ADDRESS_FIELD,
   PENDING_PAGE_FIELD,
-} from "../contract/open-work.ts";
-import { ResurfacedOnSchema } from "../contract/shelf-contract.ts";
-import { StatusIdSchema, XHandle, X_NAME_MAX } from "../contract/x-wire.ts";
-import { isStoredPage, takesPage } from "./captured-page.ts";
+} from "../../../core/contract/open-work.ts";
+import { ResurfacedOnSchema } from "../../../core/contract/shelf-contract.ts";
+import { StatusIdSchema, XHandle, X_NAME_MAX } from "../../../core/contract/x-wire.ts";
+import { isStoredPage, takesPage } from "../../../core/kernel/captured-page.ts";
 
 export const ITEM_CELLS = {
   article_words: ArticleWordsSchema,

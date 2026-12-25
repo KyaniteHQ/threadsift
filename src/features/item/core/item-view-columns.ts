@@ -3,7 +3,6 @@ import { sql } from "drizzle-orm";
 import { COVER_CHARACTERS, FirstKeptSchema } from "../../../core/contract/item-wire.ts";
 import type { Item } from "../../../core/contract/item-wire.ts";
 import { DIGEST_SOURCE_COLUMNS, linkedTagNames } from "../../../core/kernel/digest-stored.ts";
-import { HOLDS_CONTENT } from "../../../core/kernel/holds-content.ts";
 import { WAIT_VIEW_COLUMNS } from "../../../core/kernel/job-waiting.ts";
 import { digests, githubRepos, highlights, items } from "../../../core/kernel/schema.ts";
 import { IMAGE_VIEW_COLUMNS } from "../../media/core/media-reads.ts";
@@ -15,6 +14,7 @@ import {
   coverExcerptOfPair,
   firstHighlightLine,
 } from "./cover-excerpt.ts";
+import { HOLDS_CONTENT } from "./holds-content.ts";
 
 export const COVER_COLUMNS = {
   description: githubRepos.description,
