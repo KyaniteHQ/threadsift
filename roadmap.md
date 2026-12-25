@@ -14,14 +14,17 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
    - One outside review of the withdrawal code on `main`: `digest_x_posts`, the removal of lost Highlights, the blanking of AI task text and the current-Digest check.
    - Refuse a caller-sent Digest that keeps a comment that is gone, and take the words of a removed reply out of search when a caller sends the Digest (`digest-publish.ts`).
    - Make a Digest again when it repeats about 8 words of a removed reply (decided 2026-12-17).
-   - A cut removes only the gone passage, also around footnotes, link references and HTML blocks, never the whole Item and its Highlights.
+   - A cut removes only the gone passage, never the whole Item and its Highlights. Today a footnote or a link reference in the post text clears an Item that holds a Highlight there.
    - An Item stored before `x_posts` existed loses all its Highlights when a quoted post or follow-up is gone. Decide whether to read such Items again first.
    - Treat an edit of a quoted post that a refresh left out like any other edit, and remove lost Highlights whichever Digest the Item carries.
-   - Check that Tag and Topic names from a withdrawn Digest do not stay in the stored inputs of the merge checks.
+   - Let the hourly cleanup of sent text also clear the `context` of old Grok Bot tasks. A Tag or Topic merge task that ended before #1166 keeps names there, and a disagreement task from before #1092 keeps titles and Summaries, also of Items the owner deleted since.
 
-   **Done when** each fix has a test that fails without it, one with a removed reply that holds a Highlight. Then close #1093 after moving its remaining agent items here.
+   **Done when** each fix has a test that fails without it, one with a removed reply that holds a Highlight.
 
-3. **Fix two confirmed faults.** The web address filter runs before the page of results is cut (`item-filters.ts`), so a filtered list can come up short. Related Items can mix an old and a new Digest.
+3. **Fix three confirmed faults.**
+   - The web address filter runs before the page of results is cut (`item-filters.ts`), so a filtered list can come up short.
+   - Related Items can mix an old and a new Digest.
+   - The Reader misses a change from another browser that is stored just before its own save (`use-read-revision.ts`). It has to read the Item again when the revision its save returns is more than one step past the one it held.
 
    **Done when** each has a test that fails without the fix.
 
@@ -29,6 +32,8 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
    - One migration drops `search_index` and its triggers and refuses a search part with no folded text.
    - Take the Deploy to Cloudflare button and the two-step update out of the README until v1.0.0 moves `release`.
    - Start the migrations again from one baseline and delete the code that serves older builds. It rewrites the migration records of every real database, so it needs the owner's yes, and a fresh Export has to restore before the old one is thrown away.
+   - In the same change, because it makes older zips unusable anyway: list the file passes in the Export manifest, so Restore refuses a forged pass folder, and let the `proposals_reason` CHECK measure a value past a NUL.
+   - Add a check to the gate that fails when `migrations/meta` holds more than one snapshot.
    - Delete the one-call cap of Related picks (`jobs.single_call`) once `select count(*) from jobs where single_call is not null and state <> 'done'` gives 0 on every Instance. Nothing sets it any more.
    - Delete the proof and scratch copies after a check of the account, the names and that they hold only test data. That is the repository, Worker, D1 database, R2 bucket, Queue, `UPDATE_TOKEN` and GitHub App access of each; the names of the #601 copy are in item 10 of the earlier roadmap.
 
@@ -68,7 +73,7 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
 
 9. **Release v1.0.0.** Needs 1 to 8 and the owner's yes for the tag and the store uploads.
 
-   **Done when** `gh release view v1.0.0` shows it, both image platforms and `release` are at the tagged commit, the README button is back, both stores show 1.0.0 submitted or published, and the demo and the Bot report 1.0.0. Then take "not released" out of the landing page, the README and AGENTS.md.
+   **Done when** `gh release view v1.0.0` shows it, both image platforms and `release` are at the tagged commit, the README button is back, the `stores` job looked for a newer stable tag before it signed (that order has never run on GitHub), both stores show 1.0.0 submitted or published, and the demo and the Bot report 1.0.0. Then take "not released" out of the landing page, the README and AGENTS.md.
 
 10. **Launch.** The owner writes and posts: Show HN, r/selfhosted (check its current rules and disclose AI involvement), the Grok Bot directory, and awesome-selfhosted no earlier than four months after v1.0.0. A short sourced comparison with Karakeep, Readwise Reader and Raindrop goes on the site. When both stores have published 1.0.0, check that an installed 0.9.0 updates without a permission warning.
 
