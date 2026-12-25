@@ -2,7 +2,9 @@ import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
 import { definitionOf, repositoryPath } from "../shared/bindings.ts";
-import { layout, resolveSpecifier } from "../shared/core-layout.ts";
+import { layout, ownsTable, resolveSpecifier } from "../shared/core-layout.ts";
+
+const TABLES_ROOT = "src/core/kernel/";
 
 const WRITES = new Set(["insert", "update", "delete"]);
 
@@ -56,8 +58,11 @@ function tableOf(
 export const stateOwnerRule = defineRule({
   meta: {
     type: "problem",
-    docs: { description: "Keep direct lifecycle writes in the module that checks the transition." },
-    messages: { owner: "Write {{table}} through {{owner}} so the transition guard runs." },
+    docs: { description: "Keep the writes of a table in the module that owns it." },
+    messages: {
+      owner:
+        "Only {{owners}} may write {{table}} (tableOwners in tools/core-layout.json). Call a function of its owner, or add one there.",
+    },
   },
   createOnce(context) {
     return {
@@ -74,18 +79,13 @@ export const stateOwnerRule = defineRule({
         }
         const table = tableOf(context, first);
         if (table === null) return;
-        const entry = layout.stateOwners[table.name];
-        if (
-          entry === undefined ||
-          (table.source !== entry.declaration && table.source !== "src/core/kernel/schema.ts")
-        ) {
-          return;
-        }
-        if (repositoryPath(context.filename) !== entry.owner) {
+        const owners = table.source.startsWith(TABLES_ROOT) ? layout.tableOwners[table.name] : null;
+        if (owners === undefined || owners === null) return;
+        if (!ownsTable(owners, repositoryPath(context.filename))) {
           context.report({
             node,
             messageId: "owner",
-            data: { table: table.name, owner: entry.owner },
+            data: { table: table.name, owners: owners.join(", ") },
           });
         }
       },

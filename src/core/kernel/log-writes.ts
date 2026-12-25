@@ -63,6 +63,10 @@ function appended<Action extends LogAction>(
   return [write, ...STALE.logAppended(db, at)] as const;
 }
 
+export function itemLogDropped(db: Database, itemId: number) {
+  return db.delete(logEntries).where(eq(logEntries.itemId, itemId));
+}
+
 const TOPIC_ROW = { id: topics.id, name: topics.name };
 
 export function loggedDigest(

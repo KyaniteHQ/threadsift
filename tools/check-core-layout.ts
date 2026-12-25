@@ -1,3 +1,5 @@
+import { is } from "drizzle-orm";
+import { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
 
 import { readRepository } from "./doc-lines.ts";
@@ -5,6 +7,7 @@ import {
   OPEN_FOLDERS,
   isMisplaced,
   layout,
+  ownsTable,
   placeOf,
 } from "./oxlint/threadsift/shared/core-layout.ts";
 import type { Place } from "./oxlint/threadsift/shared/core-layout.ts";
@@ -69,29 +72,35 @@ function checkPlaces(): void {
 
 const ModuleExports = z.record(z.string(), z.unknown());
 
-async function checkStateOwners(): Promise<void> {
+function checkOwner(table: string, owner: string): void {
+  const written = [...repository.files].some((path) => ownsTable([owner], path));
+
+  if (!owner.startsWith("src/") || !written) {
+    failures.push(`tableOwners lists ${owner} for ${table}, and no module is there`);
+  }
+}
+
+async function checkTableOwners(): Promise<void> {
   const schema = ModuleExports.parse(await import("../src/core/kernel/schema.ts"));
-  await Promise.all(
-    Object.entries(layout.stateOwners).map(async ([table, { declaration, owner }]) => {
-      if (places.get(declaration)?.folder === "src/core/kernel") {
-        const tables = ModuleExports.parse(await import(`../${declaration}`));
-        if (tables[table] === undefined || tables[table] !== schema[table]) {
-          failures.push(
-            `stateOwners expects ${table} from ${declaration} to be exported by the shared schema`,
-          );
-        }
-      } else {
-        failures.push(`stateOwners lists ${declaration} for ${table}, expected a kernel module`);
-      }
-      if (places.get(owner)?.kind !== "featureCore") {
-        failures.push(`stateOwners lists ${table} under ${owner}, expected a feature core module`);
-      }
-    }),
-  );
+  const tables = Object.keys(schema).filter((name) => is(schema[name], SQLiteTable));
+
+  for (const table of tables) {
+    if (layout.tableOwners[table] === undefined) {
+      failures.push(`${table} has no owner; list the modules that write it in tableOwners`);
+    }
+  }
+
+  for (const [table, owners] of Object.entries(layout.tableOwners)) {
+    if (!tables.includes(table)) {
+      failures.push(`tableOwners lists ${table}, which src/core/kernel/schema.ts does not export`);
+    }
+
+    for (const owner of owners) checkOwner(table, owner);
+  }
 }
 
 checkPlaces();
-await checkStateOwners();
+await checkTableOwners();
 
 if (failures.length > 0) {
   process.stderr.write(

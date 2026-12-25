@@ -48,10 +48,7 @@ const EXTENSION_ALIAS = /^(?:@@?|~~?)\//u;
 
 const LayoutSchema = z
   .object({
-    stateOwners: z.record(
-      z.string().min(1),
-      z.strictObject({ declaration: z.string(), owner: z.string() }),
-    ),
+    tableOwners: z.record(z.string().min(1), z.array(z.string().min(1)).min(1)),
     order: z.array(z.string()),
   })
   .superRefine((found, context) => {
@@ -134,6 +131,10 @@ export function isMisplaced(path: string): boolean {
   );
 
   return underTree && placeOf(path) === null;
+}
+
+export function ownsTable(owners: ReadonlyArray<string>, path: string): boolean {
+  return owners.some((owner) => (owner.endsWith("/") ? path.startsWith(owner) : path === owner));
 }
 
 export function isCorePath(path: string): boolean {

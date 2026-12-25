@@ -72,6 +72,10 @@ export function aheadDigestDeletes(
   ] as const;
 }
 
+export function digestDropped(db: Database, itemId: number) {
+  return db.delete(digests).where(eq(digests.itemId, itemId));
+}
+
 export function digestStillOwed(): SQL {
   return or(not(hasCurrentDigest(items.id)), isNotNull(items.digestMarker)) ?? sql`0`;
 }

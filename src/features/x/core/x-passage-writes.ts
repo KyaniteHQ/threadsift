@@ -1,13 +1,15 @@
-import { and, eq, getTableColumns, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, eq, getTableColumns, isNotNull, isNull } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import { fileRouteOf } from "../../../core/contract/file-keys.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { highlights, items, media, searchParts, xPosts } from "../../../core/kernel/schema.ts";
+import { highlights, items, media, xPosts } from "../../../core/kernel/schema.ts";
 import type { HighlightRow } from "../../../core/kernel/schema.ts";
-import { among } from "../../../core/kernel/sql-expressions.ts";
 import { reanchoredPost } from "../../item/core/highlight-publish.ts";
+import { highlightsDropped } from "../../item/core/highlight-removal.ts";
 import { fetchedPartWrites } from "../../item/core/search.ts";
+import { mediaDropped } from "../../media/core/media-removal.ts";
+import { xPostsCut } from "../../thread/core/thread-removal.ts";
 import { authorWithdrawal } from "./x-author-withdraw.ts";
 import type { AuthorsShown } from "./x-author-withdraw.ts";
 import { postTitle } from "./x-joined-post.ts";
@@ -44,15 +46,6 @@ interface Passage {
   readonly keys: ReadonlyArray<string>;
 }
 
-function removedHighlights(db: Database, itemId: number, ids: ReadonlyArray<number>) {
-  return [
-    db
-      .delete(searchParts)
-      .where(and(eq(searchParts.itemId, itemId), among(searchParts.highlightId, ids))),
-    db.delete(highlights).where(and(eq(highlights.itemId, itemId), among(highlights.id, ids))),
-  ];
-}
-
 function highlightWrites(
   db: Database,
   itemId: number,
@@ -69,23 +62,7 @@ function highlightWrites(
   const staying = new Set(kept.map(({ id }) => id));
   const doomed = held.filter(({ id }) => !staying.has(id)).map(({ id }) => id);
 
-  return [...removedHighlights(db, itemId, doomed), ...reanchoredPost(db, kept, projection)];
-}
-
-function postWrites(db: Database, itemId: number, cut: Readonly<PassageCut>) {
-  return [
-    db.delete(xPosts).where(and(eq(xPosts.itemId, itemId), among(xPosts.id, cut.removed))),
-    db
-      .update(xPosts)
-      .set({
-        start: sql`json_extract(place.value, '$.start')`,
-        length: sql`json_extract(place.value, '$.length')`,
-      })
-      .from(sql`json_each(${JSON.stringify(cut.kept)}) as place`)
-      .where(
-        sql`${xPosts.itemId} = ${itemId} and ${xPosts.id} = json_extract(place.value, '$.id')`,
-      ),
-  ];
+  return [...highlightsDropped(db, itemId, doomed), ...reanchoredPost(db, kept, projection)];
 }
 
 function withdrawnPhotos(
@@ -128,17 +105,13 @@ function cutWrites(
     removed: cut.removed.length,
     keys: [...photos.map(({ key }) => key), ...authors.keys],
     writes: [
-      ...postWrites(db, itemId, cut),
+      ...xPostsCut(db, itemId, cut),
       ...marks,
       ...authors.writes,
-      db.delete(media).where(
-        and(
-          eq(media.itemId, itemId),
-          among(
-            media.id,
-            photos.map(({ id }) => id),
-          ),
-        ),
+      mediaDropped(
+        db,
+        itemId,
+        photos.map(({ id }) => id),
       ),
       ...fetchedPartWrites(db, item, { title, postText: text }),
     ],
@@ -155,7 +128,7 @@ export function passageWrites(
   if (gone.size === 0) {
     const lost = stored.held.filter(({ start }) => start === null).map(({ id }) => id);
 
-    return { fetched: null, removed: 0, keys: [], writes: removedHighlights(db, itemId, lost) };
+    return { fetched: null, removed: 0, keys: [], writes: highlightsDropped(db, itemId, lost) };
   }
 
   return before === null ? null : cutWrites(db, itemId, before, gone, stored);

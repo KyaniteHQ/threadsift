@@ -1,10 +1,12 @@
-import { and, eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
 import { utf8Length } from "../../../core/contract/encoding.ts";
 import { ITEM_FILES_ROOT } from "../../../core/contract/file-keys.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { items, media } from "../../../core/kernel/schema.ts";
+import { postTextFilesMissing } from "../../item/core/item-rows.ts";
+import { authorPicturesMissing } from "../../media/core/media-removal.ts";
 
 export const NAMED_FILES = sql`(select ${media.fileKey} as key, ${media.itemId} as owner from ${media} where ${media.fileKey} is not null union select ${items.postTextKey}, ${items.id} from ${items} where ${items.postTextKey} is not null)`;
 
@@ -31,19 +33,7 @@ export function repairedMissing(db: Database, missing: ReadonlyArray<Readonly<Na
   return missing.length === 0
     ? []
     : [
-        db
-          .update(items)
-          .set({ postTextKey: null, articleWords: null })
-          .where(named(items.id, items.postTextKey)),
-        db
-          .update(media)
-          .set({
-            outcome: "failed",
-            reason: "file-missing",
-            fileKey: null,
-            contentType: null,
-            size: null,
-          })
-          .where(and(eq(media.role, "author-picture"), named(media.itemId, media.fileKey))),
+        postTextFilesMissing(db, named(items.id, items.postTextKey)),
+        authorPicturesMissing(db, named(media.itemId, media.fileKey)),
       ];
 }

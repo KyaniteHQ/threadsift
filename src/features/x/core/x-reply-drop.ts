@@ -1,10 +1,12 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import { copiesOf, capturedFiles } from "../../../core/kernel/item-file-objects.ts";
-import { highlights, items, searchParts, threadComments } from "../../../core/kernel/schema.ts";
+import { items, threadComments } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
+import { commentHighlightsDropped } from "../../item/core/highlight-removal.ts";
+import { xRepliesDropped, xRepliesOf } from "../../thread/core/thread-removal.ts";
 import { authorReads, authorWithdrawal } from "./x-author-withdraw.ts";
 import type { AuthorsShown } from "./x-author-withdraw.ts";
 import type { WithdrawPorts } from "./x-check-withdraw.ts";
@@ -15,14 +17,6 @@ import { redigestReads, redigestWrites } from "./x-redigest.ts";
 import type { Withdrawn } from "./x-reply-withdraw.ts";
 import { deletedFilesQuietly } from "./x-withdraw-files.ts";
 
-function repliesOf(itemId: number) {
-  return and(
-    eq(threadComments.itemId, itemId),
-    eq(threadComments.source, "x"),
-    eq(threadComments.kind, "comment"),
-  );
-}
-
 function dropWrites(
   db: Database,
   itemId: number,
@@ -30,20 +24,14 @@ function dropWrites(
   shown: Readonly<AuthorsShown>,
   olderThreads: boolean,
 ) {
-  const held = and(eq(highlights.itemId, itemId), among(highlights.commentId, replyIds));
   const people = authorWithdrawal(db, itemId, shown, { ids: new Set(replyIds), olderThreads });
 
   return {
     keys: people.keys,
     writes: [
       ...STALE.itemChanged(db, eq(items.id, itemId)),
-      db
-        .delete(searchParts)
-        .where(
-          sql`${searchParts.highlightId} in ${db.select({ id: highlights.id }).from(highlights).where(held)}`,
-        ),
-      db.delete(highlights).where(held),
-      db.delete(threadComments).where(and(repliesOf(itemId), among(threadComments.id, replyIds))),
+      ...commentHighlightsDropped(db, itemId, replyIds),
+      xRepliesDropped(db, itemId, replyIds),
       ...people.writes,
     ],
   };
@@ -57,7 +45,7 @@ function replySnapshot(db: Database, itemId: number) {
     db
       .select({ id: threadComments.id, body: threadComments.body, kept: threadComments.kept })
       .from(threadComments)
-      .where(repliesOf(itemId))
+      .where(xRepliesOf(itemId))
       .orderBy(threadComments.position),
     ...authorReads(db, itemId),
   ] as const);
@@ -79,7 +67,7 @@ async function attempted(
 
   if (item === undefined || dropped.length === 0) return "withdrawn";
 
-  const rows = and(repliesOf(itemId), among(threadComments.id, replyIds));
+  const rows = and(xRepliesOf(itemId), among(threadComments.id, replyIds));
   const redigest = dropped.some(({ kept }) => kept)
     ? redigestWrites(db, itemId, { generation: item.generation, now, comments: { held, staying } })
     : null;
