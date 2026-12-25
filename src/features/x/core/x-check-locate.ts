@@ -7,7 +7,7 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { jsonArrays } from "../../../core/kernel/json-arrays.ts";
 import { amongJson } from "../../../core/kernel/sql-expressions.ts";
 import { digestXPosts, items, threadComments, xPosts } from "../../../core/schema/schema.ts";
-import { awaitsWithdrawal } from "./x-reply-withdraw.ts";
+import { awaitsWithdrawal } from "../../item/core/content-withdraw.ts";
 
 async function inChunks<Row>(
   values: ReadonlyArray<string | number>,

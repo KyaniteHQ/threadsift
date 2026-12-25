@@ -1,10 +1,12 @@
 import { and, eq, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import { written } from "../../../core/library-hold/change.ts";
-import { media, threadComments, xAuthors, xPosts } from "../../../core/schema/schema.ts";
+import { items, media, threadComments, xAuthors, xPosts } from "../../../core/schema/schema.ts";
 import type { HighlightRow } from "../../../core/schema/schema.ts";
+import { HOLDS_CONTENT } from "./holds-content.ts";
 import {
   emptiedItem,
   itemContentDropped,
@@ -104,6 +106,10 @@ function authorsWithdrawn(
 interface ContentGone {
   readonly keys: ReadonlyArray<string>;
   readonly writes: ReadonlyArray<BatchItem<"sqlite">>;
+}
+
+export function awaitsWithdrawal(): SQL {
+  return sql`(${items.xNote} is not 'x-post-absent' or ${HOLDS_CONTENT})`;
 }
 
 export function contentWithdrawn(db: Database, itemId: number, after: "absent" | "refetch") {

@@ -4,11 +4,11 @@ import { enqueueItemJobs } from "../../../core/jobs/job-rows.ts";
 import { answeringRefusal, insertGuard } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { commit, sequence, written } from "../../../core/library-hold/change.ts";
+import { holdsNoContent } from "../../item/core/holds-content.ts";
 import { queuedPage } from "../../item/core/pasted-item.ts";
 import { hasNoThread } from "../../item/core/thread-store.ts";
 import { itemAt, knownItem, writeQueued } from "./item-queue.ts";
 import type { Around, Existing, Paste, Saved } from "./item-queue.ts";
-import { withoutContent } from "./thread-requirements.ts";
 import type { ContentPolicy } from "./thread-requirements.ts";
 import { holdsNoItem, holdsShortAddress } from "./unresolved-save.ts";
 
@@ -55,7 +55,7 @@ export async function savePaged(
   const { normalizedUrl } = link;
   const policyGuard =
     policy === "only-without-content"
-      ? withoutContent(normalizedUrl)
+      ? holdsNoContent(normalizedUrl)
       : link.source === "reddit"
         ? hasNoThread(normalizedUrl)
         : undefined;
