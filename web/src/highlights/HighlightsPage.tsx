@@ -1,10 +1,10 @@
 import { useCallback } from "react";
 
 import { HIGHLIGHTS_PAGE } from "../base/highlights-page-text.ts";
-import { useFilters } from "../data/use-filters.ts";
 import { PageFrame } from "../frame/PageFrame.tsx";
 import { PageNotLoaded } from "../frame/Unreachable.tsx";
 import type { Look } from "../look/look.ts";
+import { useFilters } from "../store/use-filters.ts";
 import { HighlightsMain } from "./HighlightsMain.tsx";
 import { useHighlightsPage } from "./use-highlights-page.ts";
 

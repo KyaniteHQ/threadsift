@@ -5,15 +5,15 @@ import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { RETRY_LABEL, noticeLine } from "../base/text.ts";
 import type { NoticeKey } from "../base/text.ts";
 import { useGuard } from "../base/use-form.ts";
-import type { SaveTarget } from "../data/api.ts";
 import { useVisitor } from "../data/database-context.ts";
-import { MAKE_DIGEST, UNFILTERED_NOTES } from "../data/reader-text.ts";
 import { AlertRegion } from "../frame/RetryRegions.tsx";
 import type { RetryOpened } from "../frame/use-list-actions.ts";
 import { PlaceLink } from "../kit/PlaceLink.tsx";
 import { WaitText } from "../kit/WaitText.tsx";
 import { fetchNote, offersFetchRetry, rejectsToken } from "../paste/paste-card.ts";
 import { retryTargetOf } from "../paste/use-paste.ts";
+import type { SaveTarget } from "../store/api.ts";
+import { MAKE_DIGEST, UNFILTERED_NOTES } from "./reader-text.ts";
 
 function noteTextOf(item: Readonly<Item>): string | null {
   if (rejectsToken(item)) return null;

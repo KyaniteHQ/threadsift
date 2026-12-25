@@ -17,22 +17,7 @@ import {
 } from "../../../src/core/contract/item-route-wire.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { SaveRefusalSchema } from "../../../src/core/contract/save-wire.ts";
-import {
-  OverviewRetryResponseSchema,
-  TopicPageSchema,
-} from "../../../src/core/contract/topic-overview-contract.ts";
-import type { Overview, TopicPage } from "../../../src/core/contract/topic-overview-contract.ts";
-import { topicApiPath } from "../../../src/core/contract/topic-path.ts";
-import {
-  callOk,
-  parsedBody,
-  parsedFrom,
-  parsedOrGone,
-  parsedOrNull,
-  post,
-  put,
-  withCursor,
-} from "../base/calls.ts";
+import { callOk, parsedBody, parsedFrom, parsedOrGone, post, put } from "../base/calls.ts";
 import { queryOf } from "../base/filters.ts";
 import type { Filters, ListQuery } from "../base/filters.ts";
 import { RESTORING, callUnlessRestoring, isRestoring } from "../base/unavailable.ts";
@@ -104,47 +89,6 @@ export const { first: fetchHighlights, after: fetchHighlightsAfter } = filteredR
   HighlightsListResponseSchema,
   HighlightsPageResponseSchema,
 );
-
-export type TopicRead =
-  | { readonly outcome: "found"; readonly page: TopicPage }
-  | { readonly outcome: "missing" };
-
-export async function fetchTopicPage(
-  key: string,
-  cursor: string | null,
-  signal: AbortSignal,
-): Promise<TopicRead> {
-  const page = await parsedOrNull(
-    "GET",
-    withCursor(topicApiPath(key), cursor),
-    TopicPageSchema,
-    404,
-    { signal },
-  );
-
-  return page === null ? { outcome: "missing" } : { outcome: "found", page };
-}
-
-type OverviewRetry =
-  | { readonly kind: "started"; readonly overview: Overview }
-  | { readonly kind: "refused" }
-  | Restoring;
-
-export async function retryTopicOverview(key: string, database: string): Promise<OverviewRetry> {
-  const response = await callUnlessRestoring(
-    post(DATABASE_WRITE_DEADLINE_MS),
-    `${topicApiPath(key)}/overview`,
-    { tolerates: [409], database },
-  );
-
-  if (isRestoring(response)) return RESTORING;
-
-  if (response.status === 409) return { kind: "refused" };
-
-  const { overview } = await parsedBody(response, OverviewRetryResponseSchema);
-
-  return { kind: "started", overview };
-}
 
 export async function saveLink(url: string): Promise<SaveResult> {
   const response = await callUnlessRestoring(post(PASTE_DEADLINE_MS), "/api/items", {

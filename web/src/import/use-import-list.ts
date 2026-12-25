@@ -2,7 +2,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "rea
 
 import { importNameOf, parseImportList, resumeOf } from "../../../src/core/contract/import-list.ts";
 import type { Resume } from "../../../src/core/contract/import-list.ts";
-import { readImportState } from "../data/import-api.ts";
+import { readImportState } from "./import-api.ts";
 import { skippedNotices } from "./import-skipped.ts";
 import type { LinksBox } from "./use-import-input.ts";
 

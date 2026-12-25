@@ -2,8 +2,8 @@ import { groupedNumber } from "../../../src/core/contract/format.ts";
 import type { ItemDetail } from "../../../src/core/contract/item-detail-wire.ts";
 import { keyed } from "../base/keyed.ts";
 import { ageLabel } from "../base/saved-label.ts";
-import { GITHUB_TOPICS_LABEL, REPOSITORY_LABELS } from "../data/reader-text.ts";
 import { DescriptionRow } from "./DescriptionRow.tsx";
+import { GITHUB_TOPICS_LABEL, REPOSITORY_LABELS } from "./reader-text.ts";
 
 export function RepositoryBlock({
   repository: { description, stars, language, license, pushedAt, topics },

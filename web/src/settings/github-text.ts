@@ -2,7 +2,7 @@ import { groupedNumber } from "../../../src/core/contract/format.ts";
 import type { GithubRefused } from "../../../src/core/contract/github-contract.ts";
 import { SECRET_INPUT_MAX } from "../../../src/core/contract/secret-input.ts";
 import { filled } from "../base/filled.ts";
-import { AI_TEXT } from "../data/ai-text.ts";
+import { AI_TEXT } from "./ai-text.ts";
 
 export const GITHUB_TEXT = {
   help: "A token is optional. Without one, GitHub allows 60 requests an hour for this instance’s internet address. With one, it allows 5,000.",

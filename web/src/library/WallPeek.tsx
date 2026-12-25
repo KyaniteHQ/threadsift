@@ -3,8 +3,8 @@ import type { RefObject } from "react";
 import { coverTextOf } from "../../../src/core/contract/cover-text.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { shownUrl } from "../../../src/core/contract/link-place.ts";
-import { useAttendedRow } from "../data/use-attended-row.ts";
 import { ItemArt } from "../frame/ItemArt.tsx";
+import { useAttendedRow } from "../store/use-attended-row.ts";
 
 export function WallPeek({
   items,

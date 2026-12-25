@@ -1,10 +1,10 @@
 import { LIBRARY_PATH } from "../base/address.ts";
 import { useRoute } from "../base/navigate-context.ts";
 import { pageNameAt } from "../base/pages.ts";
-import { READER_FAILED } from "../data/reader-text.ts";
 import { AlertRegion } from "../frame/RetryRegions.tsx";
 import { DemoNotice } from "../kit/DemoNotice.tsx";
 import { BackControl } from "./BackControl.tsx";
+import { READER_FAILED } from "./reader-text.ts";
 import { ReaderLoading } from "./ReaderColumn.tsx";
 
 export function ReaderUnread({

@@ -1,8 +1,8 @@
 import { GROK_BOT_PROVIDER } from "../../../src/core/contract/provider-families.ts";
 import type { AiView } from "../data/ai-api.ts";
-import { AI_TEXT } from "../data/ai-text.ts";
 import { joined } from "../kit/FormField.tsx";
 import type { ActionButton } from "../kit/use-settings-action.ts";
+import { AI_TEXT } from "./ai-text.ts";
 import type { useAiForm } from "./use-ai-form.ts";
 
 type Form = Readonly<ReturnType<typeof useAiForm>>;

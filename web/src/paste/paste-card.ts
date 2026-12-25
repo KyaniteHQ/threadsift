@@ -16,7 +16,7 @@ import type { NoticeKey } from "../base/text.ts";
 import { waitText } from "../base/wait-text.ts";
 import { X_API_KEPT_NOTICES } from "../base/x-api-text.ts";
 import { X_COPY_RESULT } from "../base/x-text.ts";
-import type { ItemChange } from "../data/api.ts";
+import type { ItemChange } from "../store/api.ts";
 import type { Shown } from "./shown.ts";
 
 export interface Face {

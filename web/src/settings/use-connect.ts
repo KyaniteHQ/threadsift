@@ -4,7 +4,7 @@ import { useRoute } from "../base/navigate-context.ts";
 import type { FieldState } from "../base/use-form.ts";
 import { startConnect } from "../data/ai-api.ts";
 import type { AiView } from "../data/ai-api.ts";
-import { AI_TEXT } from "../data/ai-text.ts";
+import { AI_TEXT } from "./ai-text.ts";
 import { LEAVING } from "./use-ai-phase.ts";
 import type { AiPhase, Outcome } from "./use-ai-phase.ts";
 

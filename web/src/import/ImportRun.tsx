@@ -1,7 +1,10 @@
 import { useId } from "react";
 
 import type { ImportList, Resume } from "../../../src/core/contract/import-list.ts";
-import type { Outcome, Progress } from "../data/import-run.ts";
+import { Alert } from "../kit/Alert.tsx";
+import { HelpTip } from "../kit/HelpTip.tsx";
+import { SettledAnnouncement } from "../kit/SettledAnnouncement.tsx";
+import type { Outcome, Progress } from "./import-run.ts";
 import {
   IMPORT,
   countLabel,
@@ -11,10 +14,7 @@ import {
   resumePartialLabel,
   stoppedLabel,
   uncountedLabel,
-} from "../data/import-text.ts";
-import { Alert } from "../kit/Alert.tsx";
-import { HelpTip } from "../kit/HelpTip.tsx";
-import { SettledAnnouncement } from "../kit/SettledAnnouncement.tsx";
+} from "./import-text.ts";
 import type { Check } from "./use-import-list.ts";
 import { NOT_STARTED } from "./use-import-run.ts";
 import type { ImportRun, RunState } from "./use-import-run.ts";

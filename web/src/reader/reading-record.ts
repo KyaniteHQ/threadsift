@@ -1,9 +1,9 @@
 import { READING_PROGRESS_MAX } from "../../../src/core/contract/reading-progress.ts";
 import type { ReadingProgress } from "../../../src/core/contract/reading-progress.ts";
-import { sameText } from "../data/progress-sender.ts";
-import type { Identity, Measurement, ProgressSender } from "../data/progress-sender.ts";
-import { openingOf } from "../data/remembered-item.ts";
-import type { Opening } from "../data/remembered-item.ts";
+import { sameText } from "../store/progress-sender.ts";
+import type { Identity, Measurement, ProgressSender } from "../store/progress-sender.ts";
+import { openingOf } from "../store/remembered-item.ts";
+import type { Opening } from "../store/remembered-item.ts";
 
 export interface Senders {
   readonly keep: (record: Measurement, refused: () => void) => void;

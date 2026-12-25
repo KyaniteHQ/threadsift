@@ -4,8 +4,8 @@ import { TopicIndexSchema } from "../../../src/core/contract/topic-index-contrac
 import type { IndexTopic, TopicIndex } from "../../../src/core/contract/topic-index-contract.ts";
 import { parsedFrom, withCursor } from "../base/calls.ts";
 import { usePolling } from "../base/use-polling.ts";
-import { useHidden } from "../data/use-hidden.ts";
 import { samePages, usePagedRead } from "../kit/use-paged-read.ts";
+import { useHidden } from "../store/use-hidden.ts";
 
 function fetchTopicIndex(cursor: string | null, signal: AbortSignal): Promise<TopicIndex> {
   return parsedFrom("GET", withCursor("/api/topics", cursor), TopicIndexSchema, { signal });

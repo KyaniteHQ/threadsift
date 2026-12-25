@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useId, useRef } from "react";
 import type { RefObject } from "react";
 
-import { CONTENTS_TITLE } from "../data/reader-text.ts";
 import { focusHeir } from "./focus-heir.ts";
 import { scrollInto } from "./jump-to-comments.ts";
 import { postHeadingElements } from "./post-headings.ts";
 import { needsColumn } from "./reader-sections.ts";
 import type { ContentsEntry, SectionIds } from "./reader-sections.ts";
+import { CONTENTS_TITLE } from "./reader-text.ts";
 import { READER_SECTIONS, useSectionInView } from "./use-section-in-view.ts";
 import type { Located } from "./use-section-in-view.ts";
 

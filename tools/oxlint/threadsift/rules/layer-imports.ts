@@ -142,6 +142,8 @@ export const layerImportsRule = defineRule({
         "{{importer}} is in {{from}} and cannot import {{target}} in {{to}}, which comes later in the order of tools/web-layout.json. Move the declaration this import needs into {{from}} or a folder before it.",
       webSibling:
         "{{importer}} is in {{from}} and {{target}} is in {{to}}. Folders of one level in tools/web-layout.json never import each other; move the shared module to a folder before them.",
+      webDoor:
+        "{{importer}} imports {{target}}, an inner module of {{to}}. Import one of its front doors ({{doors}}). If none does what you need, add the function to the door that owns it; name a new door under doors in tools/web-layout.json only for a new part of the interface.",
       webUnplaced:
         "{{importer}} sits where the web layout has no place for it. Move it into a folder that order in tools/web-layout.json lists, directly under web/src.",
       computedWeb:

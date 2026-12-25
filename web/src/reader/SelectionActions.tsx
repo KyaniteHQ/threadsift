@@ -2,11 +2,11 @@ import { useCallback } from "react";
 
 import { NOTHING } from "../../../src/core/contract/nothing.ts";
 import { SETTINGS } from "../base/access-text.ts";
-import { COPY_FAILED, HIGHLIGHT_LABEL } from "../data/reader-text.ts";
 import { SettledAnnouncement } from "../kit/SettledAnnouncement.tsx";
 import { useCopyText } from "../kit/use-copy-text.ts";
 import { useHighlights } from "./highlights-context.ts";
 import type { Panel } from "./highlights-context.ts";
+import { COPY_FAILED, HIGHLIGHT_LABEL } from "./reader-text.ts";
 
 function copyLabel(copied: boolean, failed: boolean): string {
   if (copied) return SETTINGS.copied;

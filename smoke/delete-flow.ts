@@ -1,8 +1,8 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { DELETE_LABEL, UNDO_LABEL } from "../web/src/data/delete-text.ts";
-import { MORE_LABEL } from "../web/src/data/reader-text.ts";
+import { MORE_LABEL } from "../web/src/reader/reader-text.ts";
+import { DELETE_LABEL, UNDO_LABEL } from "../web/src/store/delete-text.ts";
 import { readyItem } from "./saved-item.ts";
 import { menuEntry, messages } from "./screen-checks.ts";
 

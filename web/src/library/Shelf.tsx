@@ -3,11 +3,11 @@ import type { ReactNode } from "react";
 
 import { itemPath } from "../../../src/core/contract/item-path.ts";
 import type { Shelf as Places, ShelfItem } from "../../../src/core/contract/shelf-contract.ts";
-import { shelfFace } from "../data/drawn-shelf.ts";
-import type { Ready } from "../data/list-state.ts";
-import type { ShownShelf } from "../data/shelf.ts";
 import { ItemArt } from "../frame/ItemArt.tsx";
 import { InternalLink } from "../kit/InternalLink.tsx";
+import { shelfFace } from "../store/drawn-shelf.ts";
+import type { Ready } from "../store/list-state.ts";
+import type { ShownShelf } from "../store/shelf.ts";
 import { AnotherButton } from "./AnotherButton.tsx";
 import { ReadingBar, ReadingValue } from "./ItemRowLines.tsx";
 import { SHELF_TEXT } from "./shelf-text.ts";

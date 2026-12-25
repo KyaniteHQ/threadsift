@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 
 import type { useGuard } from "../base/use-form.ts";
-import type { SaveTarget } from "../data/api.ts";
+import type { SaveTarget } from "../store/api.ts";
 import type { Origin, Shown } from "./shown.ts";
 
 export function useCardRetry(

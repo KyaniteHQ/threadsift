@@ -1,5 +1,5 @@
 import type { Item } from "../../../src/core/contract/item-wire.ts";
-import type { Hidden } from "../data/deletions.ts";
+import type { Hidden } from "../store/deletions.ts";
 import { faceOf } from "./paste-card.ts";
 import type { Face } from "./paste-card.ts";
 import type { Shown } from "./shown.ts";

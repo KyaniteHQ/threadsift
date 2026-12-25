@@ -3,14 +3,14 @@ import { createContext, use, useEffect, useRef, useState } from "react";
 import type { RedditAccountView } from "../../../src/core/contract/reddit-account-contract.ts";
 import { FIELD_TEXT } from "../base/text.ts";
 import { fetchRedditAccount } from "../data/reddit-account-api.ts";
+import { FormField } from "../kit/FormField.tsx";
+import { KeyProblem, SettingGuide } from "../kit/SettingParts.tsx";
+import type { Outcome } from "../kit/use-settings-action.ts";
 import {
   accountProblem,
   REDDIT_ACCOUNT_GUIDE_URL,
   REDDIT_ACCOUNT_TEXT,
-} from "../data/reddit-account-text.ts";
-import { FormField } from "../kit/FormField.tsx";
-import { KeyProblem, SettingGuide } from "../kit/SettingParts.tsx";
-import type { Outcome } from "../kit/use-settings-action.ts";
+} from "./reddit-account-text.ts";
 import { SettingsActions, SettingsForm, SettingsResult } from "./SettingsForm.tsx";
 import { REDDIT_ACCOUNT_STATE_ID, useRedditAccountForm } from "./use-reddit-account-form.ts";
 

@@ -6,14 +6,14 @@ import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { isItem } from "../base/address.ts";
 import { focusListStart, scrollToTop } from "../base/reveal.ts";
 import type { Route } from "../base/routing.ts";
-import type { SaveResult, SaveTarget } from "../data/api.ts";
-import { useLibraryStore } from "../data/library-store.ts";
-import { drawnRows, readFor } from "../data/list-state.ts";
-import type { ListState } from "../data/list-state.ts";
-import type { Attention } from "../data/use-attention.ts";
-import { useLookup, useSharedRead } from "../data/use-lookup.ts";
 import { attempt, retryTargetOf } from "../paste/use-paste.ts";
 import type { PasteQueue, PasteRequest, SaveOutcome } from "../paste/use-paste.ts";
+import type { SaveResult, SaveTarget } from "../store/api.ts";
+import { useLibraryStore } from "../store/library-store.ts";
+import { drawnRows, readFor } from "../store/list-state.ts";
+import type { ListState } from "../store/list-state.ts";
+import type { Attention } from "../store/use-attention.ts";
+import { useLookup, useSharedRead } from "../store/use-lookup.ts";
 
 function isCovered(now: Route["now"]): boolean {
   return isItem(now().address);

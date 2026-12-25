@@ -5,11 +5,11 @@ import type { Highlight } from "../../../src/core/contract/highlight-contract.ts
 import { HIGHLIGHTS_TITLE, NOT_FOUND } from "../../../src/core/contract/reader-text.ts";
 import { reloadPage } from "../base/module-unavailable.ts";
 import { OwnerOnly } from "../data/database-context.ts";
-import { NO_HIGHLIGHTS, REMOVE_GROUP, removeNamed } from "../data/reader-text.ts";
 import { AlertRegion } from "../frame/RetryRegions.tsx";
 import { Icon } from "../kit/Icon.tsx";
 import { QuoteText } from "../kit/QuoteText.tsx";
 import { useHighlights } from "./highlights-context.ts";
+import { NO_HIGHLIGHTS, REMOVE_GROUP, removeNamed } from "./reader-text.ts";
 import { removeAndRefocus } from "./remove-and-refocus.ts";
 
 function Entry({ highlight }: Readonly<{ highlight: Highlight }>) {

@@ -78,6 +78,9 @@ export const TOKEN_REFUSED = {
   link: "Open Settings",
 } as const;
 
+export const PASTE_OPEN = "Open";
+export const IMPORT_START = "Import links";
+
 export const DISMISS_LABEL = "Dismiss";
 export const RETRY_LABEL = "Try again";
 

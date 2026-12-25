@@ -2,10 +2,10 @@ import { useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { z } from "zod";
 
-import { AI_TEXT } from "../data/ai-text.ts";
 import { useDatabase } from "../data/database-context.ts";
 import { MODEL_LAYOUTS, readEntry, writeEntry } from "../data/database-storage.ts";
 import { NamedPart, SETTING_ERROR } from "../kit/SettingParts.tsx";
+import { AI_TEXT } from "./ai-text.ts";
 import type { ListView } from "./use-model-list.ts";
 
 const MAX_MODEL_LAYOUT_TARGETS = 12;

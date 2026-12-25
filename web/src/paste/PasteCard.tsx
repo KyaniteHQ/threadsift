@@ -3,8 +3,8 @@ import type { FocusEvent } from "react";
 
 import { shownUrl } from "../../../src/core/contract/link-place.ts";
 import { DISMISS_LABEL, RETRY_LABEL } from "../base/text.ts";
+import { PASTE_OPEN } from "../base/text.ts";
 import { useAfter } from "../base/use-form.ts";
-import { PASTE_OPEN } from "../data/reader-text.ts";
 import { Icon } from "../kit/Icon.tsx";
 import { WaitText } from "../kit/WaitText.tsx";
 import type { Face } from "./paste-card.ts";

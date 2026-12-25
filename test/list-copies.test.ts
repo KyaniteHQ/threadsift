@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 
 import type { ListQuery } from "../web/src/base/filters.ts";
-import { drawnRows, newerCopy, standingStill, withCopy } from "../web/src/data/list-state.ts";
-import type { Ready } from "../web/src/data/list-state.ts";
+import { drawnRows, newerCopy, standingStill, withCopy } from "../web/src/store/list-state.ts";
+import type { Ready } from "../web/src/store/list-state.ts";
 import { NO_SEARCH, idsOf, itemOf, ready, readyOf } from "./list-fixtures.ts";
 
 const TO_READ: ListQuery = { ...NO_SEARCH, view: "to-read" };

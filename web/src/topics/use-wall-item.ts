@@ -1,8 +1,8 @@
 import type { RefObject } from "react";
 
 import type { TopicItem } from "../../../src/core/contract/topic-overview-contract.ts";
-import { useAttendedRow } from "../data/use-attended-row.ts";
-import { useShownRows } from "../data/use-hidden.ts";
+import { useAttendedRow } from "../store/use-attended-row.ts";
+import { useShownRows } from "../store/use-hidden.ts";
 import { topicItemIds } from "./topic-state.ts";
 
 export function useWallItem(

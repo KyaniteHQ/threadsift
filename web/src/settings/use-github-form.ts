@@ -4,9 +4,9 @@ import { GithubTokenInputSchema } from "../../../src/core/contract/github-contra
 import type { GithubSettingsView } from "../../../src/core/contract/github-contract.ts";
 import { useField } from "../base/use-form.ts";
 import type { FieldState } from "../base/use-form.ts";
-import { AI_TEXT } from "../data/ai-text.ts";
 import { useActionForm } from "../kit/use-settings-action.ts";
 import type { Task } from "../kit/use-settings-action.ts";
+import { AI_TEXT } from "./ai-text.ts";
 import { credentialReasons } from "./credential-reasons.ts";
 import { removeGithubToken, saveGithubToken, verifyGithubToken } from "./github-api.ts";
 import { GITHUB_TEXT, TOKEN_PROBLEMS, refusalText, verifiedText } from "./github-text.ts";

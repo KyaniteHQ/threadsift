@@ -1,5 +1,5 @@
 import { CanonicalNumberTextSchema } from "../../../src/core/contract/canonical-number.ts";
-import { READING_ITEM, readEntry, writeEntry } from "./database-storage.ts";
+import { READING_ITEM, readEntry, writeEntry } from "../data/database-storage.ts";
 
 const SLOT = 1;
 

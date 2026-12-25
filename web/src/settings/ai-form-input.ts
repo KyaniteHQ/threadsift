@@ -1,7 +1,7 @@
 import { AiSettingsInputSchema } from "../../../src/core/contract/ai-settings-contract.ts";
 import { PROVIDERS, isCliProvider } from "../../../src/core/contract/provider-families.ts";
 import { FIELD_TEXT } from "../base/text.ts";
-import { AI_TEXT } from "../data/ai-text.ts";
+import { AI_TEXT } from "./ai-text.ts";
 import { effortToSend } from "./model-levels.ts";
 import type { useAiFields } from "./use-ai-fields.ts";
 

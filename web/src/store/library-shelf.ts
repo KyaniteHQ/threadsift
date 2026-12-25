@@ -1,5 +1,5 @@
 import { showOtherVersion } from "../base/version-message.ts";
-import type { LibraryDatabase } from "./database-context.ts";
+import type { LibraryDatabase } from "../data/database-context.ts";
 import { readShelf, swapOlder } from "./shelf-api.ts";
 import { NO_SHELF, createShelf } from "./shelf.ts";
 import type { ShelfStore } from "./shelf.ts";

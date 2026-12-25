@@ -5,9 +5,9 @@ import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { shareAddress } from "../../../src/core/contract/share-address.ts";
 import { useNavigate, useRoute } from "../base/navigate-context.ts";
 import { usePolling } from "../base/use-polling.ts";
-import { fetchItem, saveLink } from "../data/api.ts";
-import type { SaveTarget } from "../data/api.ts";
-import { useLibraryStore } from "../data/library-store.ts";
+import { fetchItem, saveLink } from "../store/api.ts";
+import type { SaveTarget } from "../store/api.ts";
+import { useLibraryStore } from "../store/library-store.ts";
 import { usePaste } from "./use-paste.ts";
 import type { PasteQueue, SaveOutcome } from "./use-paste.ts";
 

@@ -3,15 +3,15 @@ import type { RefObject } from "react";
 
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import type { Route } from "../base/routing.ts";
-import type { Writes } from "../data/library.ts";
-import type { ListState } from "../data/list-state.ts";
-import type { Steps } from "../data/reading-order.ts";
-import type { Attention } from "../data/use-attention.ts";
-import { useDeletion } from "../data/use-deletion.ts";
-import { useNavigation } from "../data/use-navigation.ts";
-import { useReading } from "../data/use-open-item.ts";
-import { useReturnFocus } from "../data/use-return-focus.ts";
-import type { Heir } from "../data/use-return-focus.ts";
+import type { Writes } from "../store/library.ts";
+import type { ListState } from "../store/list-state.ts";
+import type { Steps } from "../store/reading-order.ts";
+import type { Attention } from "../store/use-attention.ts";
+import { useDeletion } from "../store/use-deletion.ts";
+import { useNavigation } from "../store/use-navigation.ts";
+import { useReading } from "../store/use-open-item.ts";
+import { useReturnFocus } from "../store/use-return-focus.ts";
+import type { Heir } from "../store/use-return-focus.ts";
 import { useShell } from "./shell-context.ts";
 
 export interface ReaderControls {

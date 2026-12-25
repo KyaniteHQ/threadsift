@@ -1,6 +1,6 @@
 import { isFiltered } from "../base/filters.ts";
 import type { ListQuery } from "../base/filters.ts";
-import { emptyViewText, wholeLibraryLabel } from "../data/reading-text.ts";
+import { emptyViewText, wholeLibraryLabel } from "../store/reading-text.ts";
 import { ViewLink } from "./ViewLinks.tsx";
 
 export function EmptyResult({

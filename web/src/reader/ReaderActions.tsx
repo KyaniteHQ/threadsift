@@ -1,6 +1,4 @@
 import type { Item } from "../../../src/core/contract/item-wire.ts";
-import { NEXT_ITEM, OPEN_LABELS, PREVIOUS_ITEM } from "../data/reader-text.ts";
-import type { Steps } from "../data/reading-order.ts";
 import { SourceLogo, hasLogo } from "../frame/SourceLogo.tsx";
 import type { ReaderControls } from "../frame/use-reader-controls.ts";
 import { Icon } from "../kit/Icon.tsx";
@@ -8,6 +6,8 @@ import { Tooltip } from "../kit/Tooltip.tsx";
 import type { PanelState } from "../kit/use-panel.ts";
 import type { Look } from "../look/look.ts";
 import { LookPanel } from "../look/LookPanel.tsx";
+import type { Steps } from "../store/reading-order.ts";
+import { NEXT_ITEM, OPEN_LABELS, PREVIOUS_ITEM } from "./reader-text.ts";
 import { ReaderMore } from "./ReaderMore.tsx";
 
 const STEP_BUTTONS = [

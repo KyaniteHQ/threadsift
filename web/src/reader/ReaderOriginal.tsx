@@ -1,13 +1,13 @@
 import type { ItemDetail } from "../../../src/core/contract/item-detail-wire.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { processingTitle } from "../base/text.ts";
-import { FILL_NOTE, NO_POST_TEXT, NO_README, archiveNote } from "../data/reader-text.ts";
 import type { RetryOpened } from "../frame/use-list-actions.ts";
 import { Comments, drawsCommentText } from "./Comments.tsx";
 import { OriginalPost } from "./OriginalPost.tsx";
 import type { ReportHeadings } from "./post-headings.ts";
 import { postTextOf } from "./reader-sections.ts";
 import type { SectionIds } from "./reader-sections.ts";
+import { FILL_NOTE, NO_POST_TEXT, NO_README, archiveNote } from "./reader-text.ts";
 import { ReaderTokenRefused } from "./ReaderTokenRefused.tsx";
 import { RepositoryBlock } from "./RepositoryBlock.tsx";
 

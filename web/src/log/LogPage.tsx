@@ -5,10 +5,10 @@ import { isEmptyResult } from "../base/filters.ts";
 import { daysOf, localDate } from "../base/log-date.ts";
 import { LOG_PAGE, logEmptyLine } from "../base/log-text.ts";
 import { dayLabel } from "../base/saved-label.ts";
-import { useShownRows } from "../data/use-hidden.ts";
 import { ListPage, ListRows } from "../frame/ListPage.tsx";
 import { EmptyState } from "../kit/EmptyState.tsx";
 import type { PagedReady } from "../kit/use-paged-read.ts";
+import { useShownRows } from "../store/use-hidden.ts";
 import { LogRow, ROW_FOCUS } from "./LogRow.tsx";
 import { useLogPage } from "./use-log-page.ts";
 

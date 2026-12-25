@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import { STORED_PICTURE_TEXT } from "../../../src/core/contract/reader-url.ts";
-import { PICTURE_LABEL } from "../data/reader-text.ts";
+import { PICTURE_LABEL } from "../data/item-text.ts";
 import { Icon } from "./Icon.tsx";
 
 function Picture() {

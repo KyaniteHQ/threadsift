@@ -6,11 +6,11 @@ import type { ItemDetail } from "../../../src/core/contract/item-detail-wire.ts"
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { useLatest } from "../base/use-latest.ts";
 import { usePolling, useVisibleAgain } from "../base/use-polling.ts";
-import { fetchItemDetail, fetchRelatedPick } from "../data/api.ts";
 import { useLoadedDatabase } from "../data/database-context.ts";
-import { takeEarlyDetail } from "../data/item-detail-early.ts";
-import { useLibraryStore } from "../data/library-store.ts";
 import type { ReaderControls } from "../frame/use-reader-controls.ts";
+import { fetchItemDetail, fetchRelatedPick } from "../store/api.ts";
+import { takeEarlyDetail } from "../store/item-detail-early.ts";
+import { useLibraryStore } from "../store/library-store.ts";
 import type { DetailState } from "./detail-state.ts";
 import { useReadRevision } from "./use-read-revision.ts";
 import { useShownDetail } from "./use-shown-detail.ts";

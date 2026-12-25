@@ -1,8 +1,8 @@
 import { useMemo } from "react";
 
 import { isSearching } from "../base/filters.ts";
-import { answeredFilters, hasRows } from "../data/list-state.ts";
 import type { Filtering } from "../frame/Filters.tsx";
+import { answeredFilters, hasRows } from "../store/list-state.ts";
 import type { LibraryView } from "./use-library-view.ts";
 
 export function useFiltering({ library, counts }: LibraryView): Filtering | null {

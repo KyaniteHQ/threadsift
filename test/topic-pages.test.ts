@@ -6,7 +6,7 @@ import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts
 import { TopicPageSchema } from "../src/core/contract/topic-overview-contract.ts";
 import { topicApiPath } from "../src/core/contract/topic-path.ts";
 import { DatabaseContext } from "../web/src/data/database-context.ts";
-import { LibraryStoreContext, useNewLibraryStore } from "../web/src/data/library-store.ts";
+import { LibraryStoreContext, useNewLibraryStore } from "../web/src/store/library-store.ts";
 import { useTopicPage } from "../web/src/topics/use-topic-page.ts";
 import { answering } from "./hook-page.ts";
 import { Instance } from "./instance.ts";

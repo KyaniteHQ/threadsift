@@ -18,7 +18,7 @@ import {
   resolveSpecifier,
 } from "./oxlint/threadsift/shared/core-layout.ts";
 import type { Place } from "./oxlint/threadsift/shared/core-layout.ts";
-import { WEB_FOLDERS, webFolderOf } from "./oxlint/threadsift/shared/web-layout.ts";
+import { WEB_DOORS, WEB_FOLDERS, webFolderOf } from "./oxlint/threadsift/shared/web-layout.ts";
 
 const repository = readRepository();
 const failures: Array<string> = [];
@@ -156,6 +156,32 @@ function checkWebFolders(): void {
   }
 }
 
+function checkWebDoors(): void {
+  const crossed = new Set<string>();
+
+  for (const path of repository.files) {
+    const from = webFolderOf(path);
+
+    if (from === null) continue;
+
+    for (const { groups } of readFileSync(join(REPOSITORY_ROOT, path), "utf8").matchAll(IMPORTED)) {
+      const target = resolveSpecifier(path, groups?.["specifier"] ?? groups?.["loaded"] ?? "");
+
+      if (target !== null && webFolderOf(target) !== from) crossed.add(target);
+    }
+  }
+
+  for (const [folder, names] of Object.entries(WEB_DOORS)) {
+    for (const name of names) {
+      const path = `web/src/${folder}/${name}`;
+
+      if (!crossed.has(path)) {
+        failures.push(`doors lists ${path}, and no other folder imports it; remove the door`);
+      }
+    }
+  }
+}
+
 const CHECKED_FOR_CYCLES = /^(?:src|web\/src)\/.+\.tsx?$/u;
 
 function checkCycles(): void {
@@ -182,6 +208,7 @@ checkCycles();
 checkUnnamedWrites();
 checkDoors();
 checkWebFolders();
+checkWebDoors();
 await checkTableOwners();
 
 if (failures.length > 0) {

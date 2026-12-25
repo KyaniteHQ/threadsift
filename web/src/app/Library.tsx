@@ -1,5 +1,3 @@
-import { useEarlyDetail } from "../data/item-detail-early.ts";
-import { useLibrary } from "../data/library.ts";
 import { titleOf } from "../frame/screens.ts";
 import { LibraryMasthead } from "../library/LibraryMasthead.tsx";
 import { LibraryPage } from "../library/LibraryPage.tsx";
@@ -8,6 +6,8 @@ import { LoadingLibrary } from "../library/LoadingLibrary.tsx";
 import { useLibraryView } from "../library/use-library-view.ts";
 import type { LibraryContentProps } from "../library/use-library-view.ts";
 import { ReaderPane } from "../reader/ReaderPane.tsx";
+import { useEarlyDetail } from "../store/item-detail-early.ts";
+import { useLibrary } from "../store/library.ts";
 import { useReaderChunk } from "./lazy-pages.tsx";
 
 function LibraryContent(props: LibraryContentProps) {

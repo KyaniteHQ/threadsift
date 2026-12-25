@@ -5,7 +5,7 @@ import { settingPath } from "../web/src/base/address.ts";
 import type { SettingId } from "../web/src/base/address.ts";
 import { SETTING_TITLES, SETTINGS_PAGE } from "../web/src/base/settings-text.ts";
 import { MENU_LABEL, MESSAGES_LABEL, PAGES_NAV_LABEL } from "../web/src/base/text.ts";
-import { MORE_LABEL } from "../web/src/data/reader-text.ts";
+import { MORE_LABEL } from "../web/src/reader/reader-text.ts";
 
 export function shownText(
   scope: Locator | Page,

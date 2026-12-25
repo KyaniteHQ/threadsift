@@ -3,8 +3,8 @@ import { useId } from "react";
 import type { ItemDetail } from "../../../src/core/contract/item-detail-wire.ts";
 import { KEY_POINTS_LABEL, SUMMARY_LABEL } from "../../../src/core/contract/reader-text.ts";
 import { keyed } from "../base/keyed.ts";
-import { DIGEST_PENDING } from "../data/reader-text.ts";
 import { TopicLink } from "../frame/TopicLink.tsx";
+import { DIGEST_PENDING } from "./reader-text.ts";
 import { Tags } from "./Tags.tsx";
 
 const NO_TAGS: ReadonlyArray<string> = [];

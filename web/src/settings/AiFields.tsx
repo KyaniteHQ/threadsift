@@ -4,11 +4,11 @@ import {
   PROVIDERS,
   isCliProvider,
 } from "../../../src/core/contract/provider-families.ts";
-import { AI_TEXT, CLI_TEXT } from "../data/ai-text.ts";
 import { FormField, joined } from "../kit/FormField.tsx";
 import type { FieldStatus } from "../kit/FormField.tsx";
 import { kindFor } from "./ai-field-kinds.ts";
 import type { FIELD_KINDS } from "./ai-field-kinds.ts";
+import { AI_TEXT, CLI_TEXT } from "./ai-text.ts";
 import { EffortPicker, ModelPicker } from "./AiModelFields.tsx";
 import { AiProviderPicker, CliChoicePicker } from "./AiProviderFields.tsx";
 import { effortShown } from "./model-levels.ts";

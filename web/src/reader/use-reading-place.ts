@@ -8,7 +8,7 @@ import type { ReadingProgress } from "../../../src/core/contract/reading-progres
 import { READ_DEADLINE_MS } from "../base/calls.ts";
 import { useLatest } from "../base/use-latest.ts";
 import { useLoadedDatabase } from "../data/database-context.ts";
-import type { ProgressSender } from "../data/progress-sender.ts";
+import type { ProgressSender } from "../store/progress-sender.ts";
 import type { DetailState } from "./detail-state.ts";
 import { watchOwnerScroll } from "./owner-scroll.ts";
 import type { Movement } from "./owner-scroll.ts";

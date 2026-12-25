@@ -1,8 +1,8 @@
 import { itemPath } from "../../../src/core/contract/item-path.ts";
 import type { TopicPage } from "../../../src/core/contract/topic-overview-contract.ts";
 import { TOPIC_PAGE } from "../base/topic-text.ts";
-import { useShownRows } from "../data/use-hidden.ts";
 import { InternalLink } from "../kit/InternalLink.tsx";
+import { useShownRows } from "../store/use-hidden.ts";
 
 type Disagreement = TopicPage["disagreements"][number];
 
