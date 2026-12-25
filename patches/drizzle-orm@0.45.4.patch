@@ -1,0 +1,127 @@
+diff --git a/entity.js b/entity.js
+index d940b54e243fc7cc9046c5411e47781d37a2b451..84650f47207c0485bf624cce5138ebd9d737e14a 100644
+--- a/entity.js
++++ b/entity.js
+@@ -1,5 +1,14 @@
+ const entityKind = Symbol.for("drizzle:entityKind");
+ const hasOwnEntityKind = Symbol.for("drizzle:hasOwnEntityKind");
++const kindsByConstructor = /* @__PURE__ */ new WeakMap();
++function collectKinds(ctor) {
++  const kinds = /* @__PURE__ */ new Set();
++  for (let cls = ctor; cls; cls = Object.getPrototypeOf(cls)) {
++    if (entityKind in cls) kinds.add(cls[entityKind]);
++  }
++  kindsByConstructor.set(ctor, kinds);
++  return kinds;
++}
+ function is(value, type) {
+   if (!value || typeof value !== "object") {
+     return false;
+@@ -12,16 +21,11 @@ function is(value, type) {
+       `Class "${type.name ?? "<unknown>"}" doesn't look like a Drizzle entity. If this is incorrect and the class is provided by Drizzle, please report this as a bug.`
+     );
+   }
+-  let cls = Object.getPrototypeOf(value).constructor;
+-  if (cls) {
+-    while (cls) {
+-      if (entityKind in cls && cls[entityKind] === type[entityKind]) {
+-        return true;
+-      }
+-      cls = Object.getPrototypeOf(cls);
+-    }
++  const ctor = Object.getPrototypeOf(value)?.constructor;
++  if (typeof ctor !== "function") {
++    return false;
+   }
+-  return false;
++  return (kindsByConstructor.get(ctor) ?? collectKinds(ctor)).has(type[entityKind]);
+ }
+ export {
+   entityKind,
+diff --git a/sql/sql.js b/sql/sql.js
+index b5645d336dd04583b262b46b35bac635107fa133..64b575f1a568846ebe7532953920a55850d77a9d 100644
+--- a/sql/sql.js
++++ b/sql/sql.js
+@@ -35,11 +35,24 @@ class StringChunk {
+     return new SQL([this]);
+   }
+ }
++const chunkClassByConstructor = /* @__PURE__ */ new WeakMap();
++function classifyChunk(chunk, ctor) {
++  const chunkClass = [StringChunk, Name, SQL, Table, Column, View, Param].find((type) => is(chunk, type)) ?? null;
++  chunkClassByConstructor.set(ctor, chunkClass);
++  return chunkClass;
++}
++function chunkClassOf(chunk) {
++  if (!chunk || typeof chunk !== "object") return null;
++  const ctor = Object.getPrototypeOf(chunk)?.constructor;
++  if (typeof ctor !== "function") return null;
++  const known = chunkClassByConstructor.get(ctor);
++  return known === void 0 ? classifyChunk(chunk, ctor) : known;
++}
+ class SQL {
+   constructor(queryChunks) {
+     this.queryChunks = queryChunks;
+     for (const chunk of queryChunks) {
+-      if (is(chunk, Table)) {
++      if (chunkClassOf(chunk) === Table) {
+         const schemaName = chunk[Table.Symbol.Schema];
+         this.usedTables.push(
+           schemaName === void 0 ? chunk[Table.Symbol.Name] : schemaName + "." + chunk[Table.Symbol.Name]
+@@ -81,10 +94,11 @@ class SQL {
+       paramStartIndex
+     } = config;
+     return mergeQueries(chunks.map((chunk) => {
+-      if (is(chunk, StringChunk)) {
++      const chunkClass = chunkClassOf(chunk);
++      if (chunkClass === StringChunk) {
+         return { sql: chunk.value.join(""), params: [] };
+       }
+-      if (is(chunk, Name)) {
++      if (chunkClass === Name) {
+         return { sql: escapeName(chunk.value), params: [] };
+       }
+       if (chunk === void 0) {
+@@ -101,13 +115,13 @@ class SQL {
+         result.push(new StringChunk(")"));
+         return this.buildQueryFromSourceParams(result, config);
+       }
+-      if (is(chunk, SQL)) {
++      if (chunkClass === SQL) {
+         return this.buildQueryFromSourceParams(chunk.queryChunks, {
+           ...config,
+           inlineParams: inlineParams || chunk.shouldInlineParams
+         });
+       }
+-      if (is(chunk, Table)) {
++      if (chunkClass === Table) {
+         const schemaName = chunk[Table.Symbol.Schema];
+         const tableName = chunk[Table.Symbol.Name];
+         return {
+@@ -115,7 +129,7 @@ class SQL {
+           params: []
+         };
+       }
+-      if (is(chunk, Column)) {
++      if (chunkClass === Column) {
+         const columnName = casing.getColumnCasing(chunk);
+         if (_config.invokeSource === "indexes") {
+           return { sql: escapeName(columnName), params: [] };
+@@ -126,7 +140,7 @@ class SQL {
+           params: []
+         };
+       }
+-      if (is(chunk, View)) {
++      if (chunkClass === View) {
+         const schemaName = chunk[ViewBaseConfig].schema;
+         const viewName = chunk[ViewBaseConfig].name;
+         return {
+@@ -134,7 +148,7 @@ class SQL {
+           params: []
+         };
+       }
+-      if (is(chunk, Param)) {
++      if (chunkClass === Param) {
+         if (is(chunk.value, Placeholder)) {
+           return { sql: escapeParam(paramStartIndex.value++, chunk), params: [chunk], typings: ["none"] };
+         }

@@ -2,7 +2,7 @@ FROM docker.io/library/node:26-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be190
 
 FROM node AS base
 WORKDIR /app
-COPY --parents package.json pnpm-lock.yaml pnpm-workspace.yaml extension/package.json ./
+COPY --parents package.json pnpm-lock.yaml pnpm-workspace.yaml patches extension/package.json ./
 RUN spec="$(node -e 'const field = require("./package.json").packageManager; const pinned = typeof field === "string" ? /^pnpm@(\d+\.\d+\.\d+)\+sha512\.([0-9a-f]{128})$/.exec(field) : null; if (pinned === null) throw new Error("packageManager is not pnpm@<version>+sha512.<128 hex>"); console.log(pinned[1], pinned[2]);')" \
     && version="${spec% *}" && hash="${spec#* }" \
     && npm pack "pnpm@$version" --loglevel=error --no-update-notifier --pack-destination /tmp \
@@ -32,7 +32,7 @@ RUN --mount=type=bind,from=base,source=/app,target=/mnt/manifests \
     --mount=type=tmpfs,target=/root --mount=type=tmpfs,target=/tmp \
     cp -r /mnt/manifests/. . \
     && /mnt/pnpm/pnpm install --frozen-lockfile --prod --filter threadsift --store-dir /pnpm-store \
-    && rm -r /pnpm-store pnpm-lock.yaml pnpm-workspace.yaml extension
+    && rm -r /pnpm-store pnpm-lock.yaml pnpm-workspace.yaml patches extension
 COPY --parents src migrations ./
 COPY --from=web-build /app/dist/web dist/web
 USER node
