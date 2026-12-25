@@ -6,7 +6,8 @@ import { it, vi } from "vitest";
 import { SOON_MS, deletePress, everyRow, isStored, signInOf } from "./guarded-delete-fixtures.ts";
 import type { Press } from "./guarded-delete-fixtures.ts";
 import { inOrder } from "./library-fixtures.ts";
-import { TARGETS, queuedNote, storedItem, vaultOn } from "./reading-fixtures.ts";
+import { queuedNote, storedItem, vaultOn } from "./reading-fixtures.ts";
+import { TARGETS } from "./reading-targets.ts";
 
 const BOUND_MS = 60_000;
 

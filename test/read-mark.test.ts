@@ -7,7 +7,6 @@ import { logEntries } from "../src/core/kernel/schema.ts";
 import type { Instance } from "./instance.ts";
 import { inOrder } from "./library-fixtures.ts";
 import {
-  TARGETS,
   marked,
   measured,
   queuedNote,
@@ -16,6 +15,7 @@ import {
   storedReading,
   vaultOn,
 } from "./reading-fixtures.ts";
+import { TARGETS } from "./reading-targets.ts";
 import { HOLD_LIBRARY, RELEASE_LIBRARY } from "./x-withdraw-fixtures.ts";
 
 const START = {

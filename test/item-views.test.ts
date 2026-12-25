@@ -14,7 +14,7 @@ import { among } from "../src/core/kernel/sql-expressions.ts";
 import { fetchedPartWrites } from "../src/features/item/core/search.ts";
 import type { Instance } from "./instance.ts";
 import { inOrder } from "./library-fixtures.ts";
-import { TARGETS, readingState, storedItem } from "./reading-fixtures.ts";
+import { container, readingState, storedItem } from "./reading-fixtures.ts";
 
 const STATES = [
   { readingProgress: null, readToEnd: false },
@@ -123,7 +123,7 @@ function matches(at: number, { q, source, topic, tag }: Readonly<Partial<typeof 
   );
 }
 
-for (const target of TARGETS.slice(0, 1)) {
+for (const target of [container]) {
   it(`${target.name} lists and counts each pair of percent and mark in the views it belongs to, and refuses another view`, async (t) => {
     const { instance } = await target(t);
     const { db } = instance.core;
