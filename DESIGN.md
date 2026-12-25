@@ -161,7 +161,7 @@ The rules for distance, grouping and rank come from the [Atlassian Design System
 | `--s3` to `--s5` | 12 to 24px | things side by side in a group, and the padding of a card, a field or a panel |
 | `--s6` to `--s10` | 32 to 80px | sections, columns and the edges of a page |
 
-Three older tokens are off the scale: `--settings-gap`, `--code-pad-y` and `--link-pad`, which fills a link up to the size of a target. Take none of them as a model.
+One token is off the scale: `--link-pad`, which fills a link up to the size of a target. Do not take it as a model.
 
 - **The Nearest Belongs Rule.** The space inside a group is smaller than the space around it, and a heading sits closer to what it names than to what it follows. The same relation takes the same step on every page of a Style.
 - **The One Edge Rule.** In a column, plain text, pictures, fields and text buttons start on one line. A filled or outlined button, a field and a card put their box on that line. A touch area wider than its label reaches out on both sides and moves nothing.

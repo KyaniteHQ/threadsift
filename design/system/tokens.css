@@ -47,11 +47,11 @@
   --menu-w: 13.5rem; --help-w: 18rem;
   --tag-c: 0.13; --x-logo: light-dark(oklch(0 0 0), oklch(1 0 0));
   --rd-row-h: 60px; --rd-gutter: 40px; --rd-gutter-s: 20px; --rd-max: var(--page-max);
-  --code-pad-y: 10px; --code-pad-x: 12px;
+  --code-pad-y: var(--s3); --code-pad-x: var(--s3);
   --bar-h: 56px;
   --tabs-h: 60px;
   --page-settings: var(--page-max);
-  --settings-rail: 280px; --settings-gap: 56px; --settings-form: 30rem; --help-chars: 75;
+  --settings-rail: 280px; --settings-gap: var(--s9); --settings-form: 30rem; --help-chars: 75;
   --frame-pad: var(--s5); --edge: max(var(--s7), calc((100% - var(--page-max)) / 2));
   --comment-fold-lines: 6;
   --code-fold-lines: 14;
@@ -120,6 +120,6 @@
 :root {
   --bp-phone: 480px; --bp-narrow: 760px; --bp-single: 860px; --bp-medium: 1080px; --bp-wide: 1200px;
 }
-.app[data-bp~="medium"] { --settings-rail: 240px; --settings-gap: 36px; }
+.app[data-bp~="medium"] { --settings-rail: 240px; --settings-gap: var(--s7); }
 .app[data-bp~="narrow"] { --frame-pad: var(--s4); --edge: 20px; --mast-h: 64px; }
 .app[data-bp~="phone"] { --ctl-h: var(--target); --field-h: var(--target); --link-pad: 13px; --ind: 20px; --rd-row-h: 56px; }
