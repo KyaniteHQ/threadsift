@@ -73,23 +73,31 @@ export async function sentVerifyTask(instance: Instance) {
   return acceptedByBot(instance, started.id);
 }
 
-export async function verifyingTask(
+export async function startedWait(
   t: TestContext,
   instance: Instance,
   { id }: Readonly<{ id: number }>,
 ) {
   const caller = new AbortController();
-  const result = awaitVerifiedDigest(instance.core.db, { taskId: id, signal: caller.signal }).then(
-    asVerified,
-  );
+  const verdict = awaitVerifiedDigest(instance.core.db, { taskId: id, signal: caller.signal });
 
   t.onTestFinished(async () => {
     caller.abort();
-    await result;
+    await verdict;
   });
   await setImmediate();
 
-  return { result, caller };
+  return { verdict, caller };
+}
+
+export async function verifyingTask(
+  t: TestContext,
+  instance: Instance,
+  task: Readonly<{ id: number }>,
+) {
+  const { verdict, caller } = await startedWait(t, instance, task);
+
+  return { result: verdict.then(asVerified), caller };
 }
 
 export function occupyBot(instance: Instance, places: number): void {
