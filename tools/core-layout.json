@@ -29,13 +29,22 @@
     "digestXPosts": ["src/features/item/core/"],
     "media": ["src/features/item/core/"],
     "itemFileObjects": ["src/core/stored-files/item-file-objects.ts"],
-    "digests": ["src/core/digest-state/", "src/features/digest/core/"],
+    "digests": [
+      "src/core/digest-state/digest-opening.ts",
+      "src/core/digest-state/digest-stored.ts",
+      "src/core/digest-state/digest-withdraw.ts",
+      "src/features/digest/core/"
+    ],
     "suppliedDigests": ["src/core/digest-state/supplied-digest.ts"],
     "relatedItems": ["src/features/related/core/"],
     "topics": ["src/features/wiki/core/"],
     "tags": ["src/features/wiki/core/"],
     "catalogVersion": ["src/features/wiki/core/"],
-    "itemTags": ["src/core/digest-state/", "src/features/wiki/core/"],
+    "itemTags": [
+      "src/core/digest-state/digest-stored.ts",
+      "src/core/digest-state/digest-withdraw.ts",
+      "src/features/wiki/core/"
+    ],
     "topicPages": ["src/features/wiki/core/"],
     "topicChecks": ["src/features/wiki/core/"],
     "pins": ["src/features/wiki/core/"],
