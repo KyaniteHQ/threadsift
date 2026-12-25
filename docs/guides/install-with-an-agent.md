@@ -146,16 +146,17 @@ Then the person deletes `~/threadsift.env`.
 
 Run these in the checkout. Its `.env` may hold another name than `threadsift`, so read it first and use that name in every command. `--force` answers the question that each command asks before it deletes.
 
-1. Find the IDs of the database and the Queue. Take the entries whose name matches exactly.
+1. Find the ID of the database, and the ID of the Queue with its `consumer_id`. Take the entries whose name matches exactly.
 
    ```sh
    pnpm exec cf d1 list --name threadsift
    pnpm exec cf queues list --name threadsift-jobs
    ```
 
-2. Delete the Worker first, so that nothing writes to the rest, and then the Queue and the database:
+2. Disconnect the Worker from the Queue, because Cloudflare refuses to delete a Worker that still reads one. Then delete the Worker, so that nothing writes to the rest, and after it the Queue and the database. These commands print nothing when they succeed.
 
    ```sh
+   pnpm exec cf queues consumers delete <consumer ID> --queue-id <Queue ID> --force
    pnpm exec cf workers delete threadsift --force
    pnpm exec cf queues delete <Queue ID> --force
    pnpm exec cf d1 delete <database ID> --force
