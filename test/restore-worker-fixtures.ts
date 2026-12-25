@@ -1,11 +1,8 @@
 import assert from "node:assert/strict";
-import { mkdtempDisposableSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 
 import { sql } from "drizzle-orm";
+import { Miniflare } from "miniflare";
 import type { TestContext } from "vitest";
-import { getPlatformProxy } from "wrangler";
 import { z } from "zod";
 
 import { workerAdapters } from "../src/targets/worker/ports.ts";
@@ -37,31 +34,29 @@ async function schema(binding: Env["DB"]) {
 export async function workerRestore(t: TestContext) {
   const cleanup = new AsyncDisposableStack();
   t.onTestFinished(() => cleanup.disposeAsync());
-  const folder = cleanup.use(mkdtempDisposableSync(join(tmpdir(), "threadsift-restore-")));
-  const configPath = join(folder.path, "wrangler.json");
-  writeFileSync(
-    configPath,
-    JSON.stringify({
-      name: "restore-test",
-      compatibility_date: "2026-11-19",
-      d1_databases: [{ binding: "DB", database_name: "restore", database_id: "local" }],
-      r2_buckets: [{ binding: "FILES", bucket_name: "restore" }],
-    }),
-  );
-  const previous = process.env["CLOUDFLARE_CF_FETCH_ENABLED"];
-  process.env["CLOUDFLARE_CF_FETCH_ENABLED"] = "false";
-  cleanup.defer(() => {
-    if (previous === undefined) delete process.env["CLOUDFLARE_CF_FETCH_ENABLED"];
-    else process.env["CLOUDFLARE_CF_FETCH_ENABLED"] = previous;
+  const runtime = new Miniflare({
+    cf: false,
+    workers: [
+      {
+        config: {
+          name: "restore-test",
+          compatibilityDate: "2026-11-19",
+          env: {
+            DB: { type: "d1", name: "restore", id: "local" },
+            FILES: { type: "r2", name: "restore" },
+          },
+          manifest: {
+            mainModule: "index.js",
+            modules: { "index.js": { type: "esm", contents: "export default {}" } },
+          },
+        },
+      },
+    ],
   });
-  const proxy = await getPlatformProxy<Env>({
-    configPath,
-    persist: false,
-    envFiles: [],
-  });
-  const { db, files } = workerAdapters(proxy.env);
-  cleanup.defer(() => proxy.dispose());
-  await schema(proxy.env.DB);
+  cleanup.defer(() => runtime.dispose());
+  const env = await runtime.getBindings<Env>();
+  const { db, files } = workerAdapters(env);
+  await schema(env.DB);
   const target = await Instance.start({ fresh: true, wrapDatabase: () => db });
   cleanup.defer(() => target.close());
   let identity = "first";
@@ -72,5 +67,5 @@ export async function workerRestore(t: TestContext) {
     const row = await db.get(sql`select value from database_identity where id=1`);
     identity = z.object({ value: z.string() }).parse(row).value;
   }
-  return { target, refresh, bucket: proxy.env.FILES };
+  return { target, refresh, bucket: env.FILES };
 }
