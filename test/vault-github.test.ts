@@ -9,12 +9,12 @@ import { VaultResultSchema } from "../src/core/contract/vault-contract.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import type { Json } from "./instance.ts";
 import { pasteInOrder } from "./library-fixtures.ts";
-import { BRANCH, GithubRepository, REPOSITORY } from "./vault-github-fixtures.ts";
+import { BRANCH, GithubRepository, REPOSITORY, TOKEN } from "./vault-github-fixtures.ts";
 import { nextSweep } from "./weekly-claim-fixtures.ts";
 
 const SETTINGS = "/api/settings/obsidian";
 
-const GITHUB = { mode: "github", repository: REPOSITORY, branch: BRANCH, token: "github_pat_test" };
+const GITHUB = { mode: "github", repository: REPOSITORY, branch: BRANCH, token: TOKEN };
 
 const SWEEPS_MAX = 12;
 
@@ -28,8 +28,19 @@ const FOREIGN = {
   "Threadsift/mine.md": "Inside it, and not the mirror's.",
 };
 
-const refusal = (status: number, headers: Readonly<Record<string, string>> = {}) =>
-  Response.json({ message: "Refused" }, { status, headers });
+const usedUp = (resetAt: number) => ({
+  "x-ratelimit-remaining": "0",
+  "x-ratelimit-reset": String(resetAt),
+});
+
+const refusedRequest = (resetAt: number) =>
+  Response.json({ message: "API rate limit exceeded" }, { status: 403, headers: usedUp(resetAt) });
+
+const refusedQuery = (resetAt: number) =>
+  Response.json(
+    { errors: [{ type: "RATE_LIMITED", message: "API rate limit exceeded" }] },
+    { headers: usedUp(resetAt) },
+  );
 
 const cut = () => {
   throw new Error("The connection was lost");
@@ -126,28 +137,31 @@ describe("the GitHub Vault mirror", () => {
 
   it("writes nothing while GitHub refuses, asks again only after the wait, and then writes every file", async () => {
     const expected = await mirrored();
-    const resetAt = Math.ceil(github.now / 1000) + 1800;
+    const limits = [refusedQuery, refusedRequest].map((answer, at) => ({
+      answer,
+      resetAt: Math.ceil(github.now / 1000) + (at + 1) * 900,
+    }));
 
     await connect(GITHUB);
 
     const untouched = github.text();
     const notes = waiting();
 
-    github.before = (method) =>
-      method === "POST"
-        ? () => refusal(403, { "x-ratelimit-remaining": "0", "x-ratelimit-reset": String(resetAt) })
-        : null;
-    await nextSweep(instance);
+    for (const { answer, resetAt } of limits) {
+      github.before = (method) => (method === "POST" ? () => answer(resetAt) : null);
+      await nextSweep(instance);
+
+      const asked = github.requests;
+
+      assert.equal(waitsUntil(), resetAt * 1000);
+      await nextSweep(instance);
+      assert.equal(github.requests, asked, "GitHub is left alone until the limit is over");
+      waitIsOver();
+    }
 
     const asked = github.requests;
 
-    assert.ok(asked > 0);
-    assert.equal(waitsUntil(), resetAt * 1000);
-    await nextSweep(instance);
-    assert.equal(github.requests, asked, "GitHub is left alone until the limit is over");
-
-    github.before = () => () => refusal(401);
-    waitIsOver();
+    github.before = () => () => new Response(null, { status: 401 });
     await nextSweep(instance);
     assert.ok(github.requests > asked);
     assert.deepEqual(github.text(), untouched);
@@ -182,12 +196,15 @@ describe("the GitHub Vault mirror", () => {
     await sweptUntilDone();
     assert.deepEqual(github.text(), expected);
 
-    const items = github.commits
-      .flatMap(({ put }) => put)
-      .filter((path) => /\/items\//u.test(path));
+    const [first, second, ...later] = github.commits.map(({ put }) => put);
+    const again = new Set(later.flat());
 
-    assert.equal(items.length, ids.length);
-    assert.deepEqual(new Set(items), new Set(ids.map((id) => itemNote(id))));
+    assert.deepEqual(new Set(first), new Set(ids.map((id) => itemNote(id))));
+    assert.ok(second !== undefined && second.length > 0);
+    assert.deepEqual(
+      [...(first ?? []), ...second].filter((path) => again.has(path)),
+      [],
+    );
   });
 
   it("keeps the commit of another writer that lands during a sweep, and writes on top of it", async () => {

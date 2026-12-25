@@ -10,6 +10,7 @@ const API = "https://api.github.com";
 
 export const REPOSITORY = "owner/vault";
 export const BRANCH = "main";
+export const TOKEN = "github_pat_test";
 
 const REPOSITORY_API = `${API}/repos/${REPOSITORY}`;
 
@@ -37,6 +38,8 @@ export type Answer = () => Response;
 
 type Answering = (method: "GET" | "POST", commits: number) => Answer | null;
 
+const NOT_FOUND = () => Response.json({ message: "Not Found" }, { status: 404 });
+
 const sha = (kind: string, content: Buffer | string) =>
   createHash("sha1")
     .update(`${kind} ${String(Buffer.byteLength(content))}\0`)
@@ -63,11 +66,13 @@ export class GithubRepository {
 
   serve(instance: Instance): void {
     vi.spyOn(Date, "now").mockImplementation(() => this.now);
-    vi.spyOn(instance.core.network, "get").mockImplementation((url) =>
-      this.answered("GET", () => this.read(url)),
+    vi.spyOn(instance.core.network, "get").mockImplementation((url, _signal, headers) =>
+      this.answered("GET", headers, () => this.read(url)),
     );
-    vi.spyOn(instance.core.network, "post").mockImplementation((_url, body) =>
-      this.answered("POST", () => this.commit(body)),
+    vi.spyOn(instance.core.network, "post").mockImplementation((url, body, _signal, headers) =>
+      this.answered("POST", headers, () =>
+        url === `${API}/graphql` ? this.commit(body) : NOT_FOUND(),
+      ),
     );
   }
 
@@ -77,11 +82,12 @@ export class GithubRepository {
     );
   }
 
-  private answered(method: "GET" | "POST", answer: Answer) {
+  private answered(method: "GET" | "POST", headers: HeadersInit | undefined, answer: Answer) {
     this.requests += 1;
 
     const refused = this.before(method, this.commits.length);
-    const given = refused === null ? answer() : refused();
+    const known = new Headers(headers).get("authorization") === `Bearer ${TOKEN}`;
+    const given = refused === null ? (known ? answer() : NOT_FOUND()) : refused();
     const lost = this.after(method, this.commits.length);
 
     return Promise.resolve(networkResponseOf(wireResponseOf(lost === null ? given : lost())));
@@ -125,9 +131,7 @@ export class GithubRepository {
 
     const tree = this.trees.get(url.slice(`${REPOSITORY_API}/git/trees/`.length));
 
-    return tree === undefined
-      ? Response.json({ message: "Not Found" }, { status: 404 })
-      : Response.json({ truncated: false, tree });
+    return tree === undefined ? NOT_FOUND() : Response.json({ truncated: false, tree });
   }
 
   private commit(body: string): Response {
