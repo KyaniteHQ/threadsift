@@ -168,6 +168,8 @@ describe("the Folder Vault mirror holds every file of the library, and none that
   });
 
   it("removes the page of a merged Topic, and lists a month in the Log once it has a page", async () => {
+    const pasted = Date.now();
+
     await paste(instance, "stone", { title: "Stone", topic: "Stones" });
     await paste(instance, "rock", { title: "Rock", topic: "Rocks" });
     await connected();
@@ -181,7 +183,7 @@ describe("the Folder Vault mirror holds every file of the library, and none that
     assert.ok(holds(merged));
 
     const proposal = proposeTopics(instance, ["Rocks", "Stones"]);
-    const earlier = Date.now() - 2 * MONTH_MS;
+    const earlier = pasted - 2 * MONTH_MS;
     const decided = await atClock(
       () => earlier,
       () => accept(instance, proposal),
@@ -193,7 +195,7 @@ describe("the Folder Vault mirror holds every file of the library, and none that
     assert.equal(holds(merged), false);
     assert.ok(text(kept).includes("Rock"));
 
-    for (const at of [earlier, Date.now()]) {
+    for (const at of [earlier, pasted]) {
       const month = new Date(at).toISOString().slice(0, "2026-11".length);
 
       assert.ok(holds(`Threadsift/log/${month}.md`), month);
