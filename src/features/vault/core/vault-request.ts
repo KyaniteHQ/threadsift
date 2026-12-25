@@ -13,6 +13,8 @@ const RESPONSE_BYTES = 8 * 1024 * 1024;
 
 const MUTATION_GAP_MS = 1000;
 
+const DEADLINES_MS = { get: HOP_DEADLINE_MS, post: 60_000 };
+
 const REFUSALS: ReadonlyMap<number, VaultRefusal["reason"]> = new Map([
   [401, "wrong-token"],
   [403, "permission"],
@@ -96,7 +98,7 @@ export function vaultRequest(
   let lastWrite = 0;
 
   async function exchange(request: Exchange): Promise<string> {
-    const deadline = AbortSignal.any([signal, AbortSignal.timeout(HOP_DEADLINE_MS)]);
+    const deadline = AbortSignal.any([signal, AbortSignal.timeout(DEADLINES_MS[request.method])]);
     let response: NetworkResponse;
     let text: string;
     try {

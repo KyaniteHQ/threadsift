@@ -1,5 +1,5 @@
 import { pause } from "../../../core/contract/pause.ts";
-import { VAULT_DEADLINE_MS, VAULT_NOTE_LIMIT } from "../../../core/contract/vault-contract.ts";
+import { VAULT_DEADLINE_MS } from "../../../core/contract/vault-contract.ts";
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { bestEffort, logFailure, report } from "../../../core/kernel/failure-log.ts";
 import { VaultFileConflict } from "../../../core/kernel/vault-target.ts";
@@ -25,7 +25,7 @@ const TOPIC_NOTE_LIMIT = 4;
 const SHARED_NOTE_LIMIT = 4;
 const ITEM_NOTE_LIMITS = {
   folder: 100,
-  github: VAULT_NOTE_LIMIT - TOPIC_NOTE_LIMIT - SHARED_NOTE_LIMIT,
+  github: 50,
 };
 const FAILURE_WAIT_MS = 60_000;
 const REBUILD_WAIT_MS = 1000;
