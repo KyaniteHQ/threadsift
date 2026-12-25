@@ -59,36 +59,45 @@ interface Part {
   readonly counted: Counted;
 }
 
+export function partChanges(
+  db: Database,
+  itemId: number,
+  { address, dropped, dependents, redigest }: Readonly<Omit<Part, "revision" | "counted">>,
+  now: number,
+) {
+  const restarted = restartedItemRead(db, itemId, { address, now });
+
+  return {
+    dependents: together(dependents),
+    part: sequence({
+      dropped,
+      fetch: { before: [], writes: restarted.writes, read: restarted.opened },
+      digest: redigest ?? written([]),
+    }),
+  };
+}
+
 export async function partWithdrawn(
   ports: Readonly<Pick<Ports, "db" | "jobs">>,
   itemId: number,
-  { address, revision, dropped, dependents, redigest, counted }: Readonly<Part>,
+  part: Readonly<Part>,
   { now, holding }: Readonly<{ now: number; holding: Readonly<Holding> }>,
 ): Promise<Withdrawn> {
   const { db } = ports;
-  const restarted = restartedItemRead(db, itemId, { address, now });
   const committed = await committedUnlessHeld(
     db,
-    {
-      unmoved: unmoved(db, itemId, revision),
-      dependents: together(dependents),
-      part: sequence({
-        dropped,
-        read: { before: [], writes: restarted.writes, read: restarted.opened },
-        redigest: redigest ?? written([]),
-      }),
-    },
+    { unmoved: unmoved(db, itemId, part.revision), ...partChanges(db, itemId, part, now) },
     holding,
-    counted,
+    part.counted,
   );
 
   if (committed === "held") return "held";
 
-  const { read, redigest: digest } = committed.part;
+  const { fetch, digest } = committed.part;
 
   await enqueueRows(ports, [
     ...Object.values(committed.dependents).flatMap((opened) => opened ?? []),
-    ...read,
+    ...fetch,
     ...(digest ?? []),
   ]);
 

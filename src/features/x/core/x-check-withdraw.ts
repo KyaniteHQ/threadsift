@@ -23,7 +23,7 @@ type After =
   | "absent"
   | { readonly kind: "refresh"; readonly address: string; readonly revision: number };
 
-function readRestarted(
+function jobsRestarted(
   db: Database,
   itemId: number,
   after: After,
@@ -47,7 +47,7 @@ export function postDataWithdrawn(db: Database, itemId: number, after: After, no
   return {
     ...dependentsWithdrawn(db, itemId, now),
     digest: digestWithdrawn(db, itemId),
-    read: readRestarted(db, itemId, after, now),
+    jobs: jobsRestarted(db, itemId, after, now),
     content: written(itemContentDropped(db, itemId)),
     thread: written(itemThreadDropped(db, itemId)),
     media: written([itemMediaDropped(db, itemId)]),
@@ -90,7 +90,7 @@ export async function withdrawnPost(
 
   if (committed === "held") return "held";
 
-  await enqueueRows(ports, [...committed.topic, ...committed.read]);
+  await enqueueRows(ports, [...committed.topic, ...committed.jobs]);
   await deletedFilesQuietly(ports, itemId, committed.files);
 
   return "withdrawn";

@@ -35,23 +35,12 @@ interface Pasted {
 }
 
 interface Queued {
-  readonly created: boolean;
   readonly item: ListedItemRow | undefined;
   readonly opened: OpenedJobs;
 }
 
-export function queuedItem(
-  db: Database,
-  pasted: Readonly<Pasted>,
-  link: Readonly<Link>,
-): Change<Queued> {
-  const { insert, queued } = queuedSteps(db, pasted, link);
-  const both = sequence({ insert, queued });
-
-  return {
-    ...both,
-    read: (resultOf) => ({ created: insert.read(resultOf), ...queued.read(resultOf) }),
-  };
+export function queuedItem(db: Database, pasted: Readonly<Pasted>, link: Readonly<Link>) {
+  return sequence(queuedSteps(db, pasted, link));
 }
 
 function queuedSteps(
@@ -64,7 +53,7 @@ function queuedSteps(
   const opening = openingItemJob(db, { kind: "fetch", address, now, where: itemKey });
   const read = itemRead(db, itemKey);
 
-  const queued: Change<Omit<Queued, "created">> = {
+  const queued: Change<Queued> = {
     before: [],
     writes: [
       reopenedFetch(db, itemKey),
@@ -76,7 +65,7 @@ function queuedSteps(
     read: (resultOf) => ({ item: resultOf(read)[0], opened: resultOf(opening) }),
   };
 
-  return { insert: itemInsert(db, { link, originalUrl, savedAt: now, addedByToken }), queued };
+  return { created: itemInsert(db, { link, originalUrl, savedAt: now, addedByToken }), queued };
 }
 
 export function queuedPage(
@@ -87,10 +76,10 @@ export function queuedPage(
 ) {
   const { normalizedUrl } = link;
   const { address } = pasted;
-  const { insert, queued } = queuedSteps(db, pasted, link);
+  const { created, queued } = queuedSteps(db, pasted, link);
 
   return sequence({
-    created: insert,
+    created,
     closed: written([
       staleDigestCleared(db, eq(items.normalizedUrl, normalizedUrl), page),
       ...closeItemJobs(db, ownerOf(normalizedUrl).id),

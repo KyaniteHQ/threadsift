@@ -37,7 +37,7 @@ function readEach(changes: Changes, resultOf: ResultOf): object {
   );
 }
 
-function inOrder({ before, writes }: Change): Statements {
+export function statementsOf({ before, writes }: Change): Statements {
   return [...before, ...writes];
 }
 
@@ -66,7 +66,7 @@ export function sequence<Steps extends Changes>(steps: Steps): Change<ResultsOf<
 
   return {
     before: first?.before ?? [],
-    writes: [...(first?.writes ?? []), ...rest.flatMap((step) => inOrder(step))],
+    writes: [...(first?.writes ?? []), ...rest.flatMap((step) => statementsOf(step))],
     read: (resultOf) => readEach(steps, resultOf),
   };
 }
@@ -77,7 +77,7 @@ export async function commit<Named extends Changes>(
   condition?: Readonly<SQLWrapper>,
 ): Promise<ResultsOf<Named> | null> {
   const all = together(changes);
-  const statements = inOrder(all);
+  const statements = statementsOf(all);
   const results = await heldBatch(db, statements, condition);
 
   return results === null ? null : all.read(resultsOf(statements, results));

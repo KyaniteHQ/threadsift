@@ -3,6 +3,7 @@ import type { SQLWrapper } from "drizzle-orm";
 
 import { departingOverview } from "../../features/wiki/core/topic-departure.ts";
 import { resultsOf } from "../kernel/batch-results.ts";
+import { statementsOf } from "../kernel/change.ts";
 import { guardedResults } from "../kernel/guards.ts";
 import { enqueueRows } from "../kernel/job-rows.ts";
 import { wokenBotWaits } from "../kernel/job-waiting.ts";
@@ -21,7 +22,7 @@ export async function deletedWhile(
   const departure = departingOverview(db, id, sql`null`);
   const deleting = db.delete(items).where(eq(items.id, id)).returning({ id: items.id });
   const writes = [
-    ...departure.before,
+    ...statementsOf(departure),
     ...STALE.itemDeleted(db, id),
     wokenBotWaits(db, {
       moved: { kind: "library" },

@@ -70,8 +70,7 @@ export async function savePaged(
     LONG_SAVED_LINK,
   );
 
-  if (typeof saved === "string") return LONG_SAVED_LINK;
-  if (saved === null) return null;
+  if (saved === LONG_SAVED_LINK || saved === null) return saved;
 
   return savedItem(ports, normalizedUrl, saved.saving.page.created);
 }

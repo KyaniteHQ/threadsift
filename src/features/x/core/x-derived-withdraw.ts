@@ -53,6 +53,6 @@ export function replyCopiesWithdrawn(
 ) {
   return {
     exports: beforeWrites(retiredExports(db, now)),
-    sent: written([sentRepliesCleared(db, itemId, gone)]),
+    sent: beforeWrites([sentRepliesCleared(db, itemId, gone)]),
   };
 }

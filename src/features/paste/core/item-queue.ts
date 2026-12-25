@@ -66,7 +66,7 @@ export async function writeQueued(
     {
       paste: sequence({
         promoted: written(around?.promoted ?? []),
-        queued: queuedItem(db, paste, link),
+        inserted: queuedItem(db, paste, link),
         recorded: written(around?.recorded ?? []),
       }),
     },
@@ -75,7 +75,10 @@ export async function writeQueued(
 
   if (saved === null) return null;
 
-  const { item, opened, created } = saved.paste.queued;
+  const {
+    created,
+    queued: { item, opened },
+  } = saved.paste.inserted;
 
   await enqueueRows(ports, opened);
 
