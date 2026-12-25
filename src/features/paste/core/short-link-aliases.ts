@@ -5,6 +5,7 @@ import { alias } from "drizzle-orm/sqlite-core";
 import { spellingOf } from "../../../core/contract/link-place.ts";
 import { parseLink } from "../../../core/contract/links.ts";
 import type { Link } from "../../../core/contract/links.ts";
+import type { ResultOf } from "../../../core/kernel/batch-results.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { holdsNoRow } from "../../../core/kernel/guards.ts";
 import { closeItemJobs } from "../../../core/kernel/job-close.ts";
@@ -127,17 +128,22 @@ export function promotionMovingFirstRead(
   const { promotable, closing, promoting } = promotion(db, short, link);
   const changed = sql`(${items.source}, ${items.kind}) is not (${link.source}, ${link.kind})`;
 
-  return [
-    ...STALE.itemChanged(db, sql`${promotable} and ${changed}`),
-    ...closing,
-    openingItemJob(db, {
-      kind: "fetch",
-      address,
-      now,
-      where: sql`${promotable} and ${isNull(items.fetch)}`,
-    }),
-    promoting,
-  ] as const;
+  const opening = openingItemJob(db, {
+    kind: "fetch",
+    address,
+    now,
+    where: sql`${promotable} and ${isNull(items.fetch)}`,
+  });
+
+  return {
+    writes: [
+      ...STALE.itemChanged(db, sql`${promotable} and ${changed}`),
+      ...closing,
+      opening,
+      promoting,
+    ] as const,
+    opened: (resultOf: ResultOf) => resultOf(opening),
+  };
 }
 
 export function aliasRaised(

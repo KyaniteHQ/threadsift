@@ -1,5 +1,6 @@
 import { and, eq, gt, lte, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import { guardHolds, guardedBatch } from "../../../core/kernel/guards.ts";
@@ -55,11 +56,13 @@ export function vaultFolderIdleAt(at: number | Readonly<SQLWrapper>) {
   return sql<number>`not exists (select 1 from ${vaultSettings} where ${vaultSettings.mode} = 'folder' and ${leaseLiveAt(at)})`;
 }
 
-export function fenceVault(db: Database) {
-  return db
+export function fencedVaultAfter(db: Database, write: BatchItem<"sqlite">) {
+  const fenced = db
     .update(vaultSettings)
     .set({ leaseClaim: NEW_VAULT_CLAIM, leaseUntil: 0 })
     .where(sql`changes() > 0`);
+
+  return [write, fenced] as const;
 }
 
 export function vaultHolding(lease: Readonly<VaultLease>) {

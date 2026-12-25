@@ -1,15 +1,16 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
+import { resultsOf } from "../../../core/kernel/batch-results.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { closeItemJobs } from "../../../core/kernel/job-close.ts";
-import { enqueueRows, openedRows, openingItemJob } from "../../../core/kernel/job-rows.ts";
+import { enqueueRows, openedBy, openingItemJob } from "../../../core/kernel/job-rows.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { items, xVerifications } from "../../../core/kernel/schema.ts";
 import { emptiedItem, itemContentDropped } from "../../item/core/item-withdrawal.ts";
 import { itemMediaDropped } from "../../media/core/media-removal.ts";
 import { itemThreadDropped } from "../../thread/core/thread-removal.ts";
-import { departedJobRows, departingOverview } from "../../wiki/core/topic-departure.ts";
+import { departingOverview } from "../../wiki/core/topic-departure.ts";
 import type { Counted, Holding } from "./x-check-state.ts";
 import { derivedWrites } from "./x-derived-withdraw.ts";
 import { awaitsWithdrawal, batchedUnlessHeld, unmoved } from "./x-reply-withdraw.ts";
@@ -71,29 +72,29 @@ export async function withdrawnPost(
           }),
         ];
   const departure = departingOverview(db, itemId, sql`null`);
+  const files = itemFileReads(db, itemId);
+  const guards = after === "absent" ? [] : [unmoved(db, itemId, after.revision)];
   const writes = [
-    ...departure,
+    ...files,
+    ...guards,
+    ...departure.writes,
     ...postDataDropped(db, itemId, now),
     ...emptiedItem(db, itemId, after === "absent" ? "absent" : "refetch"),
     ...refetch,
   ] as const;
-  const guards = after === "absent" ? [] : [unmoved(db, itemId, after.revision)];
   const written = await batchedUnlessHeld(
     db,
-    [...itemFileReads(db, itemId), ...guards, ...writes] as const,
+    writes,
     holding,
     countedWithdrawal(db, itemId, after),
   );
 
   if (written === "held") return "held";
 
-  const [copies, texts, images, ...rest] = written;
-  const results = rest.slice(guards.length);
+  const [copies, texts, images] = written;
+  const resultOf = resultsOf(writes, written);
 
-  await enqueueRows(ports, [
-    ...departedJobRows(results, departure),
-    ...openedRows(results, writes.length - 1, refetch.length),
-  ]);
+  await enqueueRows(ports, [...departure.opened(resultOf), ...openedBy(refetch, resultOf)]);
   await deletedFilesQuietly(ports, itemId, keysRead(copies, texts, images));
 
   return "withdrawn";

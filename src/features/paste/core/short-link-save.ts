@@ -2,6 +2,7 @@ import { eq, sql } from "drizzle-orm";
 
 import { parseLink, redditRefOf } from "../../../core/contract/links.ts";
 import type { Link } from "../../../core/contract/links.ts";
+import { resultsOf } from "../../../core/kernel/batch-results.ts";
 import { enqueueRows } from "../../../core/kernel/job-rows.ts";
 import { storedLink } from "../../../core/kernel/link-naming.ts";
 import type { AliasedItem } from "../../../core/kernel/link-naming.ts";
@@ -47,32 +48,30 @@ export interface ShortLinkPaste {
   readonly addedByToken: Paste["addedByToken"];
 }
 
-const MOVED_READ = 5;
-
-const PROMOTED_ITEM = 9;
-
-const KEPT_ITEM = 0;
-
 async function promotedAndKept(ports: Ports, resolved: Readonly<Resolved>): Promise<Saved | null> {
   const { paste, link } = resolved;
   const { db } = ports;
   const noRival = holdsNoRival(db, resolved, link);
-  const promoted = await heldBatch(
-    db,
-    [
-      ...promotionMovingFirstRead(db, resolved, link, { address: paste.address, now: Date.now() }),
-      aliasRaised(db, resolved, paste.address, link),
-      recordAlias(db, resolved, paste.address, link),
-      itemRead(db, eq(items.normalizedUrl, link.normalizedUrl)),
-    ] as const,
-    noRival,
-  );
+  const promotion = promotionMovingFirstRead(db, resolved, link, {
+    address: paste.address,
+    now: Date.now(),
+  });
+  const read = itemRead(db, eq(items.normalizedUrl, link.normalizedUrl));
+  const writes = [
+    ...promotion.writes,
+    aliasRaised(db, resolved, paste.address, link),
+    recordAlias(db, resolved, paste.address, link),
+    read,
+  ];
+  const promoted = await heldBatch(db, writes, noRival);
 
   if (promoted === null) return null;
 
-  await enqueueRows(ports, promoted[MOVED_READ]);
+  const resultOf = resultsOf(writes, promoted);
 
-  const item = promoted[PROMOTED_ITEM][0];
+  await enqueueRows(ports, promotion.opened(resultOf));
+
+  const [item] = resultOf(read);
 
   return item === undefined ? null : { kind: "saved", item, created: false };
 }
@@ -119,7 +118,7 @@ async function saveKept(
 
   const kept = await heldBatch(db, [itemRead(db, eq(items.id, stale.id))] as const, holds);
 
-  const item = kept?.[KEPT_ITEM][0];
+  const [[item] = []] = kept ?? [];
 
   return item === undefined ? null : { kind: "saved", item, created: false };
 }

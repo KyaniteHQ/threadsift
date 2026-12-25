@@ -1,5 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import type { z } from "zod";
 
@@ -90,13 +91,15 @@ export function loggedDigest(
   );
 }
 
-export function loggedTopic(db: Database, topicKey: string) {
-  return appended(
+export function loggedTopic(db: Database, topicKey: string, added: BatchItem<"sqlite">) {
+  const logged = appended(
     db,
     "topic",
     { from: topics, where: sql`${topics.key} = ${topicKey} and changes() > 0` },
     { topic: TOPIC_ROW },
   );
+
+  return [added, ...logged] as const;
 }
 
 export function loggedOverview(

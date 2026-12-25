@@ -1,6 +1,8 @@
 import { eq } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
+import { resultsOf } from "../../../core/kernel/batch-results.ts";
+import type { ResultOf } from "../../../core/kernel/batch-results.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { answeringRefusal } from "../../../core/kernel/guards.ts";
 import { restartedItemRead } from "../../../core/kernel/job-close.ts";
@@ -50,7 +52,7 @@ export async function onceUnmoved(
 
 interface Opening {
   readonly writes: ReadonlyArray<BatchItem<"sqlite">>;
-  readonly opened: (results: ReadonlyArray<unknown>) => ReadonlyArray<Readonly<{ id: number }>>;
+  readonly opened: (resultOf: ResultOf) => ReadonlyArray<Readonly<{ id: number }>>;
 }
 
 interface Part {
@@ -69,22 +71,19 @@ export async function partWithdrawn(
 ): Promise<Withdrawn> {
   const { db } = ports;
   const read = restartedItemRead(db, itemId, { address, now });
-  const head = [unmoved(db, itemId, revision), ...writes];
-  const written = await batchedUnlessHeld(
-    db,
-    [...head, ...read.writes, ...(redigest?.writes ?? [])],
-    holding,
-    counted,
-  );
+  const batch = [
+    unmoved(db, itemId, revision),
+    ...writes,
+    ...read.writes,
+    ...(redigest?.writes ?? []),
+  ];
+  const written = await batchedUnlessHeld(db, batch, holding, counted);
 
   if (written === "held") return "held";
 
-  const after = written.slice(head.length);
+  const resultOf = resultsOf(batch, written);
 
-  await enqueueRows(ports, [
-    ...read.opened(after),
-    ...(redigest?.opened(after.slice(read.writes.length)) ?? []),
-  ]);
+  await enqueueRows(ports, [...read.opened(resultOf), ...(redigest?.opened(resultOf) ?? [])]);
 
   return "withdrawn";
 }

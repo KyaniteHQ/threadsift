@@ -4,10 +4,11 @@ import type { BatchItem } from "drizzle-orm/batch";
 
 import { INTAKE_JOB_KINDS } from "../contract/job-contract.ts";
 import { givenUpTasks, supersededTasks } from "./ai-task-rows.ts";
+import type { ResultOf } from "./batch-results.ts";
 import { pageDiscarded } from "./captured-page.ts";
 import type { Database } from "./database.ts";
 import type { JobCurrency } from "./job-outcome.ts";
-import { jobsOfRun, openedRows, openingItemJob } from "./job-rows.ts";
+import { jobsOfRun, openingItemJob } from "./job-rows.ts";
 import type { RunJobKind } from "./job-rows.ts";
 import { jobOpen } from "./job-tables.ts";
 import { aiTasks, items, jobs, xVerifications } from "./schema.ts";
@@ -69,28 +70,22 @@ export function closeItemJobs(
   ] as const;
 }
 
-const REOPENED_FETCH = 2;
-
 export function restartedItemRead(
   db: Database,
   itemId: number,
   { address, now }: Readonly<{ address: string; now: number }>,
 ) {
   const [superseded, closed, ...discarded] = closeItemJobs(db, sql`${itemId}`);
+  const reopened = openingItemJob(db, {
+    kind: "fetch",
+    address,
+    now,
+    where: sql`${items.id} = ${itemId} and changes() > 0`,
+  });
 
   return {
-    writes: [
-      superseded,
-      closed,
-      openingItemJob(db, {
-        kind: "fetch",
-        address,
-        now,
-        where: sql`${items.id} = ${itemId} and changes() > 0`,
-      }),
-      ...discarded,
-    ] as const,
-    opened: (results: ReadonlyArray<unknown>) => openedRows(results, REOPENED_FETCH, 1),
+    writes: [superseded, closed, reopened, ...discarded] as const,
+    opened: (resultOf: ResultOf) => resultOf(reopened),
   };
 }
 

@@ -3,6 +3,7 @@ import type { SQLWrapper } from "drizzle-orm";
 
 import type { Link } from "../../../core/contract/links.ts";
 import { PAGE_LINK_BYTES } from "../../../core/contract/supplied-page.ts";
+import { resultsOf } from "../../../core/kernel/batch-results.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { holdsNoRow, unlessRefused } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
@@ -11,7 +12,7 @@ import { itemAliases, items } from "../../../core/kernel/schema.ts";
 import { itemWhere } from "../../item/core/item-selection.ts";
 import { failedItemAgain, failedNewItem } from "../../item/core/pasted-item.ts";
 import type { Concluded } from "../../media/core/details.ts";
-import { foundItem, insertResults, knownItem } from "./item-queue.ts";
+import { foundItem, knownItem } from "./item-queue.ts";
 import type { Existing, Paste, Saved } from "./item-queue.ts";
 
 type FailedFetch = Exclude<Concluded, { status: "ok" }>;
@@ -31,25 +32,22 @@ interface Failure {
   readonly addedByToken: Paste["addedByToken"];
 }
 
-const REFRESHED_ITEM = 3;
-
 async function insertedFailure(
   db: Database,
   noAlias: Readonly<SQLWrapper>,
   failure: Readonly<Failure>,
 ): Promise<Saved | null> {
   const { normalizedUrl } = failure.link;
+  const { writes, read } = failedNewItem(db, failure);
   const inserted = await heldBatch(
     db,
-    failedNewItem(db, failure),
+    writes,
     sql`${noAlias} and ${holdsNoItem(db, normalizedUrl)}`,
   );
 
   if (inserted === null) return null;
 
-  const {
-    rest: [[item]],
-  } = insertResults(inserted);
+  const [item] = resultsOf(writes, inserted)(read);
 
   return { kind: "saved", item: foundItem(item, normalizedUrl), created: true };
 }
@@ -63,9 +61,12 @@ async function refreshedFailure(
 
   if (known === undefined) return null;
 
-  const refreshed = await heldBatch(db, failedItemAgain(db, known.id, fetched, now), noAlias);
+  const { writes, read } = failedItemAgain(db, known.id, fetched, now);
+  const refreshed = await heldBatch(db, writes, noAlias);
 
-  const [item] = refreshed?.[REFRESHED_ITEM] ?? [];
+  if (refreshed === null) return null;
+
+  const [item] = resultsOf(writes, refreshed)(read);
 
   return item === undefined ? null : { kind: "saved", item, created: false };
 }

@@ -157,8 +157,8 @@ export const STALE = {
 
   overviewLine: (db: Database) => [indexNote(db, sql`1`)] as const,
 
-  disagreementAccepted: (db: Database, itemId: number) =>
-    [topicNotes(db, sql`${topics.id} = ${topicOfItem(itemId)} and changes() > 0`)] as const,
+  disagreementAccepted: (db: Database, itemId: number, kept: BatchItem<"sqlite">) =>
+    [kept, topicNotes(db, sql`${topics.id} = ${topicOfItem(itemId)} and changes() > 0`)] as const,
 
   itemDeleted: (db: Database, itemId: number) =>
     [itemNotes(db, eq(items.id, itemId)), ...dependentsOfItem(db, itemId)] as const,

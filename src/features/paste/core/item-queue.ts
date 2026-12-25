@@ -4,8 +4,8 @@ import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Digest } from "../../../core/contract/digest-schema.ts";
 import type { Link } from "../../../core/contract/links.ts";
+import { resultsOf } from "../../../core/kernel/batch-results.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import type { closeItemJobs } from "../../../core/kernel/job-close.ts";
 import { enqueueRows } from "../../../core/kernel/job-rows.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { heldBatch } from "../../../core/kernel/restore-hold.ts";
@@ -13,6 +13,8 @@ import { items } from "../../../core/kernel/schema.ts";
 import { itemWhere } from "../../item/core/item-selection.ts";
 import type { ListedItemRow } from "../../item/core/item-selection.ts";
 import { queuedItem } from "../../item/core/pasted-item.ts";
+
+type Statements = ReadonlyArray<BatchItem<"sqlite">>;
 
 export type Existing = "refresh" | "keep";
 
@@ -37,29 +39,16 @@ export function foundItem(item: ListedItemRow | undefined, normalizedUrl: string
   return item;
 }
 
-type InsertResults<Rest extends ReadonlyArray<unknown>> = readonly [
-  budget: unknown,
-  inserted: ReadonlyArray<Readonly<{ id: number }>>,
-  ...rest: Rest,
-];
-
-export function insertResults<Rest extends ReadonlyArray<unknown>>([
-  ,
-  inserted,
-  ...rest
-]: InsertResults<Rest>) {
-  return { inserted, rest };
-}
-
 export async function guardedItemWrite(
   db: Database,
   condition: Readonly<SQLWrapper> | undefined,
-  insert: readonly [BatchItem<"sqlite">, BatchItem<"sqlite">],
-  rest: ReadonlyArray<BatchItem<"sqlite">>,
+  { guarded, inserted }: ReturnType<typeof queuedItem>["insert"],
+  rest: Statements,
 ) {
-  const written = await heldBatch(db, [...insert, ...rest] as const, condition);
+  const writes = [...guarded, ...rest];
+  const written = await heldBatch(db, writes, condition);
 
-  return written === null ? null : insertResults(written).inserted;
+  return written === null ? null : resultsOf(writes, written)(inserted);
 }
 
 export async function itemAt(db: Database, normalizedUrl: string): Promise<ListedItemRow> {
@@ -72,72 +61,33 @@ export async function knownItem(db: Database, normalizedUrl: string): Promise<Sa
   return item === undefined ? null : { kind: "saved", item, created: false };
 }
 
-type Statements = ReadonlyArray<BatchItem<"sqlite">>;
-
-type AsBatchItems<Tuple extends ReadonlyArray<unknown>> = {
-  readonly [Index in keyof Tuple]: BatchItem<"sqlite">;
-};
-
-type Promotion = readonly [...AsBatchItems<ReturnType<typeof closeItemJobs>>, BatchItem<"sqlite">];
-
 export interface Around {
   readonly guard: Readonly<SQLWrapper>;
-  readonly before?: readonly [] | Promotion;
+  readonly before?: Statements;
   readonly after: Statements;
-}
-
-type QueuedResults = readonly [
-  reopened: unknown,
-  opened: ReadonlyArray<Readonly<{ id: number }>>,
-  read: ReadonlyArray<Readonly<ListedItemRow>>,
-  ...rest: Array<unknown>,
-];
-
-async function writtenFrom(
-  ports: Ports,
-  link: Readonly<Link>,
-  written: InsertResults<QueuedResults> | null,
-): Promise<Saved | null> {
-  if (written === null) return null;
-
-  const {
-    inserted,
-    rest: [, opened, [item]],
-  } = insertResults(written);
-
-  await enqueueRows(ports, opened);
-
-  return { kind: "saved", item: foundItem(item, link.normalizedUrl), created: inserted.length > 0 };
 }
 
 export async function writeQueued(
   ports: Ports,
   paste: Readonly<Paste>,
   link: Readonly<Link>,
-  around?: Readonly<Around>,
+  { guard, before = [], after = [] }: Readonly<Partial<Around>> = {},
 ): Promise<Saved | null> {
   const { db } = ports;
-  const { insert, rest } = queuedItem(db, paste, link);
+  const { insert, opening, read, rest } = queuedItem(db, paste, link);
+  const writes = [...before, ...insert.guarded, ...rest, ...after];
+  const written = await heldBatch(db, writes, guard);
 
-  if (around === undefined) {
-    return writtenFrom(ports, link, await heldBatch(db, [...insert, ...rest] as const));
-  }
+  if (written === null) return null;
 
-  const { guard, before = [], after } = around;
+  const resultOf = resultsOf(writes, written);
+  const [item] = resultOf(read);
 
-  if (before.length === 0) {
-    return writtenFrom(
-      ports,
-      link,
-      await heldBatch(db, [...insert, ...rest, ...after] as const, guard),
-    );
-  }
+  await enqueueRows(ports, resultOf(opening));
 
-  const written = await heldBatch(db, [...before, ...insert, ...rest, ...after] as const, guard);
-
-  if (written === null) return writtenFrom(ports, link, null);
-
-  const [, , , , , ...results] = written;
-
-  return writtenFrom(ports, link, results);
+  return {
+    kind: "saved",
+    item: foundItem(item, link.normalizedUrl),
+    created: resultOf(insert.inserted).length > 0,
+  };
 }
