@@ -159,7 +159,11 @@ export type CliSelection =
   | (AiRefused & { readonly reason: "invalid-effort" | "model-not-found" | "not-configured" });
 
 export type AiExecution<Result> =
-  | { readonly kind: "done"; readonly result: Result }
+  | {
+      readonly kind: "done";
+      readonly result: Result;
+      readonly answeredBy?: ReadonlyArray<string>;
+    }
   | (AiRefused & { readonly reason: z.infer<typeof AiExecutionRefusalSchema> });
 
 export interface AiTaskDefinition<Result> {

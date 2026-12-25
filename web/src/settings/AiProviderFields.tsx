@@ -7,6 +7,7 @@ import {
   isCliProvider,
   PROVIDERS,
 } from "../../../src/core/contract/provider-families.ts";
+import { filled } from "../base/filled.ts";
 import { AI_TEXT, CLI_TEXT, unavailableSentence } from "../data/ai-text.ts";
 import { FieldTop } from "../kit/FieldTop.tsx";
 import { joined } from "../kit/FormField.tsx";
@@ -75,22 +76,19 @@ export function CliChoicePicker({
     (choice) => choice !== "recommended" || recommendation !== undefined,
   );
   const help = fallsBack ? AI_TEXT.recommendationFallback : AI_TEXT.cliChoices[cliChoice].help;
+  const named = (text: string) => filled(text, { ...recommendation });
   return (
     <AiSelect
       name="cliChoice"
       label={AI_TEXT.cliChoice}
       value={cliChoice}
-      help={
-        recommendation === undefined
-          ? help
-          : help.replace("{model}", recommendation.model).replace("{effort}", recommendation.effort)
-      }
+      help={named(help)}
       disabled={disabled}
       change={fields.changeCliChoice}
     >
       {options.map((choice) => (
         <option key={choice} value={choice}>
-          {AI_TEXT.cliChoices[choice].label}
+          {named(AI_TEXT.cliChoices[choice].label)}
         </option>
       ))}
     </AiSelect>

@@ -59,6 +59,8 @@ export const AI_TEXT = {
   claudeCodeSignInCommand: "claude auth login",
   claudeCodeRejected:
     "Claude Code rejected its sign-in. Run {command} in the container or replace the token in CLAUDE_CODE_OAUTH_TOKEN, then press Verify again.",
+  claudeCodeCatalogHelp:
+    "After a Claude Code update, a listed name can run a newer model. To stay on one version, choose Other… and enter its full name.",
   codexKeyNotNeeded: "No API key is needed. Codex uses its own sign-in in this container.",
   codexModelHelp:
     "If you choose only an effort, Threadsift uses the first visible model in Codex’s bundled catalog.",
@@ -88,7 +90,7 @@ export const AI_TEXT = {
     "The installed CLI doesn’t support the recommended model and effort. It uses its defaults until it does.",
   cliChoices: {
     recommended: {
-      label: "Recommended",
+      label: "Recommended ({model})",
       help: "Threadsift uses {model} with {effort} effort.",
     },
     "cli-defaults": {
@@ -172,6 +174,7 @@ export const AI_TEXT = {
   verify: "Verify",
   verifying: "Verifying…",
   verified: "Digest received",
+  verifiedBy: "Digest received from {model}",
   loadFailed: "Couldn’t load AI settings. Reload the page to try again.",
   saveFailed: "Couldn’t save provider settings. Try again.",
   saveRestoring:
@@ -205,7 +208,7 @@ export const CLI_TEXT = {
   "claude-code": {
     keyNotNeeded: AI_TEXT.claudeCodeKeyNotNeeded,
     modelHelp: AI_TEXT.claudeCodeModelHelp,
-    catalogHelp: undefined,
+    catalogHelp: AI_TEXT.claudeCodeCatalogHelp,
     signedOut: AI_TEXT.claudeCodeSignedOut,
     signInCommand: AI_TEXT.claudeCodeSignInCommand,
     rejected: AI_TEXT.claudeCodeRejected,

@@ -42,6 +42,7 @@ export type ListView =
       readonly models: ReadonlyArray<ModelOption>;
       readonly source: "provider" | "cli" | "fixed";
       readonly unset: UnsetModel | undefined;
+      readonly typedEfforts: ReadonlyArray<string> | undefined;
     }
   | { readonly kind: "unlisted"; readonly reason: ModelUnlistedReason | "failed" };
 
@@ -127,7 +128,9 @@ function viewOf(
 
   if (answer.kind === "unlisted") return { kind: "unlisted", reason: answer.reason };
 
-  return { kind: "listed", models: answer.models, source: answer.source, unset: answer.unset };
+  const { models, source, unset, typedEfforts } = answer;
+
+  return { kind: "listed", models, source, unset, typedEfforts };
 }
 
 function sameSnapshot(first: Readonly<Snapshot>, second: Readonly<Snapshot>): boolean {

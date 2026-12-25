@@ -23,6 +23,7 @@ import type { OwningJob } from "./bot-task-start.ts";
 interface DoneTask<Result> {
   readonly kind: "done";
   readonly result: Result;
+  readonly answeredBy?: ReadonlyArray<string>;
   readonly taskId: number;
   readonly provider: Provider;
   readonly model: string | null;

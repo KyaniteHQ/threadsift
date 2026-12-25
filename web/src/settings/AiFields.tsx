@@ -18,6 +18,8 @@ import { listIdOf } from "./use-model-list.ts";
 
 type Fields = ReturnType<typeof useAiForm>["fields"];
 
+const CLAUDE_CODE_ROWS = 6;
+
 const KEY_HELP = {
   applies: AI_TEXT.keyHelp,
   changed: AI_TEXT.keyChanged,
@@ -149,6 +151,7 @@ export function AiFields({
           target={cacheable ? target : null}
           view={fields.models.view}
           hasTarget={!typesAddress || fields.baseUrl.value.trim() !== ""}
+          knownRows={fields.provider === "claude-code" ? CLAUDE_CODE_ROWS : undefined}
           offersEffort={"effort" in PROVIDERS[fields.provider].fields}
           model={part("model")}
           effort={names.some((name) => name === "effort") ? part("effort") : null}

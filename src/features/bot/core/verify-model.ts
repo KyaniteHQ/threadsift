@@ -50,5 +50,10 @@ export async function verifyAi(ports: AiPorts, ai: ModelAi, attempt: AbortSignal
 
   if (!completed) return { ...refusedAi("timeout"), taskId: result.taskId };
 
-  return { kind: result.kind, digest, taskId: result.taskId };
+  return {
+    kind: result.kind,
+    digest,
+    taskId: result.taskId,
+    ...(result.answeredBy === undefined ? null : { answeredBy: result.answeredBy }),
+  };
 }

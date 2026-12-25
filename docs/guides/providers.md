@@ -8,7 +8,7 @@ The container image ships no AI command-line tool. Everything you install or sig
 
 ## Choose a model and effort
 
-For Claude Code and Codex, use **Model and effort** in Settings to choose what runs. The saved choice applies to Verify and to every other AI task.
+For Claude Code and Codex, use **Model and effort** in Settings to choose what runs. The saved choice applies to Verify and to every other AI task. When the Provider reports which model answered, Verify names it.
 
 | Choice | What runs | Fields |
 |---|---|---|
@@ -17,7 +17,7 @@ For Claude Code and Codex, use **Model and effort** in Settings to choose what r
 | Custom | The Model, the Effort, or both. | Model, Effort |
 
 - Codex offers the visible models of its bundled catalog. Run `podman exec <container> codex debug models --bundled` to see them, with `supported_reasoning_levels` and `default_reasoning_level`.
-- Claude Code has no command that lists models, so Threadsift offers the aliases of [Claude Code's model configuration](https://code.claude.com/docs/en/model-config). That page lists fewer levels for some models, such as Opus 4.6 and Sonnet 4.6, which have no `xhigh`. When a model does not support a level, Claude Code runs the highest level that model supports below it.
+- Claude Code offers the models that the installed program lists when the Instance starts, each with the version it runs. The list calls no model. A listed name is an alias, so after an update of Claude Code and a restart it can run a newer model. To stay on one version, choose **Other…** and enter its full name, such as `claude-opus-5-6`. When the program gives no list, Threadsift offers the aliases of [Claude Code's model configuration](https://code.claude.com/docs/en/model-config) without a version. That page lists fewer levels for some models, such as Opus 4.6 and Sonnet 4.6, which have no `xhigh`. When a model does not support a level, Claude Code runs the highest level that model supports below it.
 
 ### Effort for an API Provider
 

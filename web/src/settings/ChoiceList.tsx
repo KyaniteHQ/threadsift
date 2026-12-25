@@ -93,7 +93,7 @@ function ChoiceRow({
         aria-disabled={disabled || undefined}
         onChange={change}
       />
-      <span className="flex min-w-0 flex-col wrap-anywhere">
+      <span className="flex min-w-0 flex-wrap items-baseline gap-x-s3 wrap-anywhere">
         <span>{choice.name}</span>
         {choice.detail === undefined ? null : (
           <span className="font-mono text-code text-muted">{choice.detail}</span>

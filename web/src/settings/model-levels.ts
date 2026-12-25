@@ -29,7 +29,9 @@ export function levelsShown(fields: Fields): ReadonlyArray<string> | undefined {
 
   const { value } = fields.model;
 
-  return typedModel(value, fields.modelTyped, view.models) ? undefined : effortsFor(view, value);
+  return typedModel(value, fields.modelTyped, view.models)
+    ? view.typedEfforts
+    : effortsFor(view, value);
 }
 
 export function effortShown(fields: Fields): boolean {

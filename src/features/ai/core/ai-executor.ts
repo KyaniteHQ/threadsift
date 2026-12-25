@@ -115,7 +115,13 @@ export async function runHttp<Result>(
 
     const unusable = unusableFinish(result.finishReason);
 
-    return unusable ?? { kind: "done", result: result.output };
+    return (
+      unusable ?? {
+        kind: "done",
+        result: result.output,
+        answeredBy: [result.finalStep.response.modelId],
+      }
+    );
   } catch (error) {
     if (signal.aborted) return refusedAi("timeout");
 
