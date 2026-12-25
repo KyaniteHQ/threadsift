@@ -7,12 +7,9 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { holdsNoRow, unlessRefused } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { heldBatch } from "../../../core/kernel/restore-hold.ts";
-import { itemAliases, itemRevisions, items } from "../../../core/kernel/schema.ts";
-import { STALE } from "../../../core/kernel/vault-stale.ts";
-import { itemInsert } from "../../item/core/item-rows.ts";
-import { itemRead, itemWhere } from "../../item/core/item-selection.ts";
-import { revisionRaised } from "../../item/core/revision-write.ts";
-import { settle, settledWhileIdle } from "../../item/core/settle.ts";
+import { itemAliases, items } from "../../../core/kernel/schema.ts";
+import { itemWhere } from "../../item/core/item-selection.ts";
+import { failedItemAgain, failedNewItem } from "../../item/core/pasted-item.ts";
 import type { Concluded } from "../../media/core/details.ts";
 import { foundItem, insertResults, knownItem } from "./item-queue.ts";
 import type { Existing, Paste, Saved } from "./item-queue.ts";
@@ -39,24 +36,13 @@ const REFRESHED_ITEM = 3;
 async function insertedFailure(
   db: Database,
   noAlias: Readonly<SQLWrapper>,
-  { address, link, fetched, now, addedByToken }: Readonly<Failure>,
+  failure: Readonly<Failure>,
 ): Promise<Saved | null> {
-  const { normalizedUrl } = link;
-  const missing = holdsNoItem(db, normalizedUrl);
-  const itemKey = eq(items.normalizedUrl, normalizedUrl);
-
-  const insert = itemInsert(db, {
-    link,
-    originalUrl: address,
-    savedAt: now,
-    addedByToken,
-    fetched: settle(fetched, now, "new"),
-  });
-
+  const { normalizedUrl } = failure.link;
   const inserted = await heldBatch(
     db,
-    [...insert, itemRead(db, itemKey), ...STALE.itemChanged(db, itemKey)] as const,
-    sql`${noAlias} and ${missing}`,
+    failedNewItem(db, failure),
+    sql`${noAlias} and ${holdsNoItem(db, normalizedUrl)}`,
   );
 
   if (inserted === null) return null;
@@ -77,15 +63,7 @@ async function refreshedFailure(
 
   if (known === undefined) return null;
 
-  const refreshed = await heldBatch(
-    db,
-    [
-      ...settledWhileIdle(db, known.id, settle(fetched, now)),
-      revisionRaised(db, eq(itemRevisions.itemId, known.id)),
-      itemRead(db, eq(items.id, known.id)),
-    ] as const,
-    noAlias,
-  );
+  const refreshed = await heldBatch(db, failedItemAgain(db, known.id, fetched, now), noAlias);
 
   const [item] = refreshed?.[REFRESHED_ITEM] ?? [];
 

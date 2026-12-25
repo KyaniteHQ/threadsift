@@ -11,7 +11,7 @@ import { enqueueQuietly, jobIsOpen } from "../../../core/kernel/job-rows.ts";
 import { wokenJob } from "../../../core/kernel/job-waiting.ts";
 import { items, jobs } from "../../../core/kernel/schema.ts";
 import { answeredTask, countedRefusal } from "../../ai/core/bot-task-rows.ts";
-import { withdrawnFetch } from "../../item/core/settle.ts";
+import { withdrawnFetch } from "../../item/core/fetch-result.ts";
 import { queuedVerification } from "./x-verify-store.ts";
 
 export type IntakeTask = Readonly<

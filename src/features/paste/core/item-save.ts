@@ -1,15 +1,11 @@
-import { eq } from "drizzle-orm";
-
 import type { Link } from "../../../core/contract/links.ts";
 import type { SuppliedPage } from "../../../core/contract/supplied-page.ts";
 import { answeringRefusal, insertGuard } from "../../../core/kernel/guards.ts";
-import { closeItemJobs } from "../../../core/kernel/job-close.ts";
 import { enqueueItemJobs } from "../../../core/kernel/job-rows.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { items } from "../../../core/kernel/schema.ts";
-import { staleDigestCleared } from "../../item/core/settle.ts";
-import { hasNoThread, ownerOf } from "../../thread/core/thread-store.ts";
-import { guardedItemWrite, itemAt, knownItem, queuedRows, writeQueued } from "./item-queue.ts";
+import { queuedPage } from "../../item/core/pasted-item.ts";
+import { hasNoThread } from "../../thread/core/thread-store.ts";
+import { guardedItemWrite, itemAt, knownItem, writeQueued } from "./item-queue.ts";
 import type { Around, Existing, Paste, Saved } from "./item-queue.ts";
 import { withoutContent } from "./thread-requirements.ts";
 import type { ContentPolicy } from "./thread-requirements.ts";
@@ -56,13 +52,7 @@ export async function savePaged(
 ): Promise<Saved | null | typeof LONG_SAVED_LINK> {
   const { db } = ports;
   const { normalizedUrl } = link;
-  const stored = JSON.stringify(page);
-  const { insert, rest } = queuedRows(db, paste, link, stored);
-  const writes = [
-    staleDigestCleared(db, eq(items.normalizedUrl, normalizedUrl), stored),
-    ...closeItemJobs(db, ownerOf(normalizedUrl).id),
-    ...rest,
-  ];
+  const { insert, rest } = queuedPage(db, paste, link, JSON.stringify(page));
 
   const policyGuard =
     policy === "only-without-content"
@@ -73,7 +63,7 @@ export async function savePaged(
   const shortLink = insertGuard(db, holdsShortAddress(db, normalizedUrl), "outcome");
   const inserted = await answeringRefusal(
     "outcome",
-    () => guardedItemWrite(db, policyGuard, insert, [shortLink, ...writes]),
+    () => guardedItemWrite(db, policyGuard, insert, [shortLink, ...rest]),
     LONG_SAVED_LINK,
   );
 

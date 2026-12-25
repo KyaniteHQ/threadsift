@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 
+import type { Link } from "../../../core/contract/links.ts";
 import { settledInOrder } from "../../../core/kernel/in-order.ts";
 import { closeItemJobs } from "../../../core/kernel/job-close.ts";
 import { NO_FILES } from "../../../core/kernel/job-outcome.ts";
@@ -11,11 +12,17 @@ import { itemMediaDropped } from "../../media/core/media-removal.ts";
 import type { StoredThread } from "../../thread/core/stored-thread.ts";
 import { ownerOf, threadWrites } from "../../thread/core/thread-store.ts";
 import { anchorSnapshot } from "./highlight-publish.ts";
+import { itemInsert } from "./item-insert.ts";
 import { storedSequence } from "./publish-sequence.ts";
 import type { ItemAt } from "./publish-sequence.ts";
 import { fetchedThread, settle, staleDigestCleared } from "./settle.ts";
 import { NOT_STORED, compared } from "./text-compared.ts";
 import type { Compared } from "./text-compared.ts";
+
+interface SuppliedPlace extends Link {
+  readonly address: string;
+  readonly addedByToken: number | null;
+}
 
 async function storedCompared(
   ports: Readonly<Pick<Ports, "db" | "files">>,
@@ -32,9 +39,9 @@ async function storedCompared(
     : compared(ports, stored.id, { postText: thread.postText, thread, description: null });
 }
 
-export async function publishSupplied(
+async function suppliedOutcome(
   ports: Readonly<Pick<Ports, "db" | "files">>,
-  place: Readonly<{ normalizedUrl: string }>,
+  place: Readonly<SuppliedPlace>,
   thread: Readonly<StoredThread>,
   supplied: Readonly<SuppliedChange>,
 ): Promise<AnchoredOutcome> {
@@ -70,7 +77,24 @@ export async function publishSupplied(
       afterParts: [],
       files: NO_FILES,
     },
-    () => publishSupplied(ports, place, thread, supplied),
+    () => suppliedOutcome(ports, place, thread, supplied),
     snapshot,
   );
+}
+
+export async function publishSupplied(
+  ports: Readonly<Pick<Ports, "db" | "files">>,
+  place: Readonly<SuppliedPlace>,
+  thread: Readonly<StoredThread>,
+  supplied: Readonly<SuppliedChange>,
+) {
+  return {
+    insert: itemInsert(ports.db, {
+      link: place,
+      originalUrl: place.address,
+      savedAt: Date.now(),
+      addedByToken: place.addedByToken,
+    }),
+    outcome: await suppliedOutcome(ports, place, thread, supplied),
+  };
 }

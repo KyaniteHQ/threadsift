@@ -1,21 +1,15 @@
-import { and, eq, notExists, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
-import type { SuppliedDigest } from "../../../core/contract/digest-schema.ts";
 import { SOURCE_OF_KIND } from "../../../core/contract/item-contract.ts";
 import { isRetryable } from "../../../core/contract/read-outcome.ts";
 import { articleWordCount } from "../../../core/contract/text-projection.ts";
 import type { XReadNote } from "../../../core/contract/x-read-note.ts";
-import { capturedPageOf, pageCaptured } from "../../../core/kernel/captured-page.ts";
+import { capturedPageOf } from "../../../core/kernel/captured-page.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { hasOpenJob } from "../../../core/kernel/job-rows.ts";
 import { items } from "../../../core/kernel/schema.ts";
 import type { ItemRow } from "../../../core/kernel/schema.ts";
-import {
-  suppliedChangeOf,
-  suppliedChanged,
-  suppliedDropped,
-} from "../../../core/kernel/supplied-digest.ts";
+import { suppliedDropped } from "../../../core/kernel/supplied-digest.ts";
 import type { Concluded, Content } from "../../media/core/details.ts";
 import type { StoredThread } from "../../thread/core/stored-thread.ts";
 import { HOLDS_CONTENT } from "./holds-content.ts";
@@ -142,61 +136,8 @@ export function fetchedThread(
   return note === null ? { status: "ok", found } : { status: "ok", found, note };
 }
 
-export function withdrawnFetch(
-  db: Database,
-  itemId: number,
-  fetch: "status" | "unreadable",
-  xNote: XReadNote | null,
-) {
-  return [
-    db.update(items).set({ fetch, xNote, reason: null }).where(eq(items.id, itemId)),
-    suppliedDropped(db, eq(items.id, itemId)),
-  ] as const;
-}
-
 export function reopenedFetch(db: Database, where: SQL) {
   return db.update(items).set({ reason: null }).where(where);
-}
-
-export function clearedForRefetch(db: Database, where: SQL) {
-  return [suppliedDropped(db, where), reopenedFetch(db, where)] as const;
-}
-
-export function heldInput(
-  db: Database,
-  { normalizedUrl, address }: Readonly<{ normalizedUrl: string; address: string }>,
-  {
-    page,
-    digest,
-  }: Readonly<{ page: string | undefined; digest: Readonly<SuppliedDigest> | undefined }>,
-) {
-  return [
-    ...(page === undefined ? [] : [pageCaptured(db, { normalizedUrl, address, page })]),
-    ...suppliedChanged(db, eq(items.normalizedUrl, normalizedUrl), suppliedChangeOf(digest)),
-  ];
-}
-
-export function settledWhileIdle(db: Database, itemId: number, settled: Readonly<Settled>) {
-  return [
-    suppliedDropped(db, and(eq(items.id, itemId), notExists(hasOpenJob("digest"))) ?? sql`0`),
-    db
-      .update(items)
-      .set(settled)
-      .where(and(eq(items.id, itemId), notExists(hasOpenJob()))),
-  ] as const;
-}
-
-export function failedFetch(
-  db: Database,
-  itemId: number,
-  reason: "gave-up" | "rate-limited",
-  xNote: XReadNote | SQL<XReadNote | null> | null,
-  keepsSupplied: Readonly<SQLWrapper> = sql`0`,
-) {
-  return [
-    db.update(items).set({ reason, xNote }).where(eq(items.id, itemId)),
-    suppliedDropped(db, sql`${items.id} = ${itemId} and not (${keepsSupplied})`),
-  ] as const;
 }
 
 export function staleDigestCleared(

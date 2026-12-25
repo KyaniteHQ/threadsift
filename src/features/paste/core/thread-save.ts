@@ -5,7 +5,6 @@ import { guardHolds } from "../../../core/kernel/guards.ts";
 import type { AnchoredOutcome } from "../../../core/kernel/job-outcome.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import type { SuppliedChange } from "../../../core/kernel/supplied-digest.ts";
-import { itemInsert } from "../../item/core/item-rows.ts";
 import { publishSupplied } from "../../item/core/supplied-publish.ts";
 import type { StoredThread } from "../../thread/core/stored-thread.ts";
 import { guardedItemWrite } from "./item-queue.ts";
@@ -16,7 +15,7 @@ type Published = { readonly kind: "published"; readonly created: boolean } | Ref
 
 async function commit(
   db: Database,
-  place: Readonly<ThreadPlace>,
+  insert: Awaited<ReturnType<typeof publishSupplied>>["insert"],
   requirement: Readonly<Requirement> | undefined,
   { writes, precondition }: Readonly<AnchoredOutcome>,
 ): Promise<Published> {
@@ -25,17 +24,7 @@ async function commit(
       ? precondition.holds
       : sql`(${precondition.holds}) and (${requirement.holds})`;
 
-  const inserted = await guardedItemWrite(
-    db,
-    holds,
-    itemInsert(db, {
-      link: place,
-      originalUrl: place.address,
-      savedAt: Date.now(),
-      addedByToken: place.addedByToken,
-    }),
-    writes,
-  );
+  const inserted = await guardedItemWrite(db, holds, insert, writes);
 
   if (inserted !== null) return { kind: "published", created: inserted.length > 0 };
 
@@ -43,7 +32,7 @@ async function commit(
     return requirement.refusal;
   }
 
-  return commit(db, place, requirement, await precondition.rebuild());
+  return commit(db, insert, requirement, await precondition.rebuild());
 }
 
 export async function publishThread(
@@ -58,7 +47,7 @@ export async function publishThread(
     policy: ThreadPolicy;
   }>,
 ): Promise<Published> {
-  const publication = await publishSupplied(ports, place, thread, supplied);
+  const { insert, outcome } = await publishSupplied(ports, place, thread, supplied);
 
-  return commit(ports.db, place, requirementOf(place, thread, policy), publication);
+  return commit(ports.db, insert, requirementOf(place, thread, policy), outcome);
 }

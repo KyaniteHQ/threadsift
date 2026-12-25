@@ -6,15 +6,13 @@ import type { Digest } from "../../../core/contract/digest-schema.ts";
 import type { Link } from "../../../core/contract/links.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { closeItemJobs } from "../../../core/kernel/job-close.ts";
-import { enqueueRows, openingItemJob } from "../../../core/kernel/job-rows.ts";
+import { enqueueRows } from "../../../core/kernel/job-rows.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { heldBatch } from "../../../core/kernel/restore-hold.ts";
 import { items } from "../../../core/kernel/schema.ts";
-import { STALE } from "../../../core/kernel/vault-stale.ts";
-import { itemInsert } from "../../item/core/item-rows.ts";
-import { itemRead, itemWhere } from "../../item/core/item-selection.ts";
+import { itemWhere } from "../../item/core/item-selection.ts";
 import type { ListedItemRow } from "../../item/core/item-selection.ts";
-import { heldInput, reopenedFetch } from "../../item/core/settle.ts";
+import { queuedItem } from "../../item/core/pasted-item.ts";
 
 export type Existing = "refresh" | "keep";
 
@@ -74,32 +72,6 @@ export async function knownItem(db: Database, normalizedUrl: string): Promise<Sa
   return item === undefined ? null : { kind: "saved", item, created: false };
 }
 
-export function queuedRows(
-  db: Database,
-  { originalUrl, address, digest, addedByToken }: Readonly<Paste>,
-  link: Readonly<Link>,
-  page?: string,
-) {
-  const { normalizedUrl } = link;
-  const now = Date.now();
-
-  return {
-    insert: itemInsert(db, { link, originalUrl, savedAt: now, addedByToken }),
-    rest: [
-      reopenedFetch(db, eq(items.normalizedUrl, normalizedUrl)),
-      openingItemJob(db, {
-        kind: "fetch",
-        address,
-        now,
-        where: eq(items.normalizedUrl, normalizedUrl),
-      }),
-      itemRead(db, eq(items.normalizedUrl, normalizedUrl)),
-      ...STALE.itemChanged(db, eq(items.normalizedUrl, normalizedUrl)),
-      ...heldInput(db, { normalizedUrl, address }, { page, digest }),
-    ] as const,
-  };
-}
-
 type Statements = ReadonlyArray<BatchItem<"sqlite">>;
 
 type AsBatchItems<Tuple extends ReadonlyArray<unknown>> = {
@@ -145,7 +117,7 @@ export async function writeQueued(
   around?: Readonly<Around>,
 ): Promise<Saved | null> {
   const { db } = ports;
-  const { insert, rest } = queuedRows(db, paste, link);
+  const { insert, rest } = queuedItem(db, paste, link);
 
   if (around === undefined) {
     return writtenFrom(ports, link, await heldBatch(db, [...insert, ...rest] as const));

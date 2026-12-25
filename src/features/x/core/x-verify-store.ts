@@ -11,7 +11,7 @@ import { closeVerifyJob } from "../../../core/kernel/job-close.ts";
 import type { JobWrites, SettledOutcome } from "../../../core/kernel/job-outcome.ts";
 import { openingItemJob } from "../../../core/kernel/job-rows.ts";
 import { items, xVerifications } from "../../../core/kernel/schema.ts";
-import { withdrawnFetch } from "../../item/core/settle.ts";
+import { withdrawnFetch } from "../../item/core/fetch-result.ts";
 import { startingJudged } from "./x-verify-state.ts";
 
 export function reopened(db: Database, itemId: number, address: string) {
