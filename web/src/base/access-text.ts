@@ -156,7 +156,7 @@ export const SPENT_RESET_CODE = {
 export const SETTINGS = {
   title: "Settings",
   tokensHelp:
-    "Create a separate token for each program, such as the browser extension, Grok Bot or an MCP client. Tokens let programs use the library without your owner key, within the scopes you pick.",
+    "Create a separate token for each program, such as the browser extension, Grok Bot or an MCP client. Tokens let programs use the library without your owner key, within the scopes you choose.",
   tokenName: "Token name",
   tokenNameRequired: "Enter a token name.",
   scopesLabel: "Scopes",
@@ -173,7 +173,7 @@ export const SETTINGS = {
   scopeHintDelete: "Deletes an item or replaces its saved content.",
   scopeHintReddit:
     "Connects and disconnects your Reddit account for the browser extension. A token can never read the saved session.",
-  scopesRequired: "Select at least one scope.",
+  scopesRequired: "Choose at least one scope.",
   scopesNone:
     "This token has no access because its scopes can’t be read. Revoke it and create a new one.",
   createToken: "Create token",
@@ -181,7 +181,7 @@ export const SETTINGS = {
   tokenCreateFailed: "Couldn’t create the token. Try again.",
   tokenUnconfirmed: "Creation wasn’t confirmed. Check the token list before you try again.",
   tokenFromFailedAttempt: "May be from the failed attempt",
-  tokensLoadFailed: "Couldn’t load agent tokens. Reload the page to try again.",
+  tokensLoadFailed: "Couldn’t load the agent tokens. Reload the page.",
   revealTitleNamed: "New token: {name}",
   revealScopes: "Scopes: {scopes}.",
   revealPaste: "Copy this token into the program’s settings now. It won’t be shown again.",
@@ -195,7 +195,7 @@ export const SETTINGS = {
   neverUsed: "Never used",
   revoke: "Revoke",
   revokeAllFailed:
-    "Couldn’t confirm whether all tokens were revoked. Try again or reload the page to check.",
+    "Couldn’t confirm whether all tokens were revoked. Reload the page to check, or try again.",
   revokedAll: "All tokens revoked",
   revoking: "Revoking…",
   revokeManyAsk:

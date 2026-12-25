@@ -61,7 +61,7 @@ export const BOT_SETUP_TEXT = {
   sendTask: "Send test task",
   sendingTask: "Sending…",
   taskRestoring:
-    "Can’t send a test task during a restore. Try again after the restore finishes, or cancel it under Backup in Settings.",
+    "Can’t send a test task during a restore. Try again after it finishes, or cancel it under Backup in Settings.",
   taskFailed:
     "Couldn’t finish the test. Threadsift doesn’t know whether the bot got the task. Try again.",
 } as const;

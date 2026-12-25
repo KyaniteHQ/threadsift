@@ -61,7 +61,7 @@ export const OBSIDIAN_TEXT = {
   permission:
     "GitHub refused access to the repository or branch. Check that the token has Contents read and write permission and that branch protection allows pushes.",
   rateLimited: "GitHub is limiting requests. Wait a few minutes and try again.",
-  unreachable: "Couldn’t reach GitHub. Check the connection and try again.",
-  githubError: "GitHub returned an error. Try again.",
-  timeout: "GitHub timed out. Try again.",
+  unreachable: "Couldn’t reach GitHub. Check the network connection and try again.",
+  githubError: "GitHub answered with an error. Try again.",
+  timeout: "GitHub didn’t answer in time. Try again.",
 } as const;

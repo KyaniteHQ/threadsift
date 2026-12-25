@@ -37,7 +37,7 @@ For every text a person reads: web app, Extension, Threadsift bot, landing page,
 2. **Name a count, a state or the next action** ("6 items").
 3. **Never cheer, hurry or claim.** No exclamation marks, emoji or praise, no "just", "simply", "instantly" or "seamless", and no promised time or result.
 4. **An error says what failed, why when known, and what to do next,** unless a button beside it already says that. It never blames the person and shows no error code or raw message: "GitHub rejected the saved token. Replace or remove it in Settings." One exception: a refused import shows the HTTP status, so the owner can find the fault, except while a restore holds the library.
-5. **A control names its result or destination:** "Clear filters", "Open on Reddit", never "OK" or "Click here". A label names what goes in the field. A placeholder gives a short example and never replaces the label.
+5. **A control names its result or destination:** "Clear filters", "Open on Reddit", never "OK" or "Click here". A label names what goes in the field. A placeholder gives a short example and never replaces the label. An instruction says “press” for a button and “choose” for an option.
 6. **Say each fact once,** one idea to a sentence. Do not repeat the heading or button beside the text.
 7. **Threadsift speaks in the third person,** never "we" or "I" ("Couldn’t reach the website."). Only the bot says "I", because it speaks in chat as itself. Use "you" for an instruction or to show whose thing it is.
 8. **Sentence case.** Only a full sentence ends with a period. Use ’ for an apostrophe, … after an action that still runs, and · only between the parts of an inline metadata line.

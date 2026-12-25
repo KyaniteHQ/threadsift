@@ -6,6 +6,6 @@ export const REDDIT_TEXT = {
   loadFailed: "Couldn’t load the Reddit archive fill setting. Reload the page.",
   failed: "Couldn’t save the setting. Try again.",
   restoring:
-    "Couldn’t save the setting during a restore. Pick On or Off again after it finishes, or cancel it under Backup in Settings.",
+    "Couldn’t save the setting during a restore. Choose On or Off again after it finishes, or cancel it under Backup in Settings.",
   saving: "Saving…",
 } as const;

@@ -46,7 +46,7 @@ export const GROK_BOT_TEXT = {
   resultRefused:
     "Threadsift won’t send to this address. It must be a public HTTPS address. Save a different one.",
   resultNotConfigured: "Save an address and key first.",
-  loadFailed: "Couldn’t load Grok Bot settings. Reload the page.",
+  loadFailed: "Couldn’t load the Grok Bot settings. Reload the page.",
   saveFailed: "Couldn’t save Grok Bot. Try again.",
   testFailed:
     "Couldn’t finish the test. Threadsift doesn’t know whether a ping reached Grok Bot. Try again.",

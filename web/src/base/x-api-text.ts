@@ -46,7 +46,7 @@ export const X_API_TEXT = {
     "X didn’t finish in time, so the daily check runs in two parts. This one checked posts newer than a year.",
   retryHourly: "The daily check tries again within the hour.",
   checkRestoring:
-    "Check now couldn’t start during a restore. Try again after the restore finishes, or cancel it under Backup in Settings.",
+    "Check now couldn’t start during a restore. Try again after it finishes, or cancel it under Backup in Settings.",
   checkReplaced:
     "A restore replaced the library, so this check stopped. Press Check now to check the restored posts.",
   nowRunning: "Check now is already running.",
@@ -102,7 +102,7 @@ export const X_API_NOTICES = {
     "Couldn’t read this X post because the paid X API refused the request. Check your X developer account or try again later.",
   "api-unreachable": "Couldn’t reach the paid X API to read this X post. Try again later.",
   "api-answer-unreadable":
-    "Couldn’t read this X post because the paid X API returned an unreadable response. Try again later.",
+    "Couldn’t read this X post because the paid X API gave no readable answer. Try again later.",
   "api-replies-over-limit":
     "The X post was saved without some of its replies or quoted posts because the paid X API limit was reached. The day limit resets at 00:00 UTC. If the item limit was reached, raise it under X posts in Settings.",
   "api-replies-rate-limited":
@@ -117,15 +117,15 @@ export const X_API_NOTICES = {
 
 export const X_API_KEPT_NOTICES = {
   "api-replies-over-limit":
-    "Couldn’t refresh this X post because the paid X API limit was reached. Threadsift kept the earlier copy. The day limit resets at 00:00 UTC. If the item limit was reached, raise it under X posts in Settings.",
+    "Couldn’t refresh this X post because the paid X API limit was reached. Threadsift kept the saved copy. The day limit resets at 00:00 UTC. If the item limit was reached, raise it under X posts in Settings.",
   "api-replies-rate-limited":
-    "Couldn’t refresh this X post because X limited requests. Threadsift kept the earlier copy.",
+    "Couldn’t refresh this X post because X limited requests. Threadsift kept the saved copy.",
   "api-replies-out-of-credits":
-    "Couldn’t refresh this X post because your X account ran out of credits or hit its spending limit. Threadsift kept the earlier copy. Add credits or raise the limit on X.",
+    "Couldn’t refresh this X post because your X account ran out of credits or hit its spending limit. Threadsift kept the saved copy. Add credits or raise the limit on X.",
   "api-replies-refused":
-    "Couldn’t refresh this X post because the paid X API refused a request. Threadsift kept the earlier copy. Check the saved token under X posts in Settings and your X developer account.",
+    "Couldn’t refresh this X post because the paid X API refused a request. Threadsift kept the saved copy. Check the saved token under X posts in Settings and your X developer account.",
   "api-replies-unanswered":
-    "Couldn’t refresh this X post because the paid X API gave no readable answer. Threadsift kept the earlier copy.",
+    "Couldn’t refresh this X post because the paid X API gave no readable answer. Threadsift kept the saved copy.",
 } as const satisfies Readonly<Record<XStoppedReadNote, string>>;
 
 export const USD = new Intl.NumberFormat("en-US", {
@@ -154,9 +154,9 @@ export const VERIFY_REFUSALS = {
   "api-rate-limited": "X is limiting requests. Try Verify token again later.",
   "api-refused":
     "X refused the balance request. Check your developer app’s access in X’s developer console.",
-  "api-unreachable": "Couldn’t reach X. Check the connection and try again.",
+  "api-unreachable": "Couldn’t reach X. Check the network connection and try again.",
   "api-answer-refused":
-    "Threadsift couldn’t read X’s balance response. Try Verify token again later.",
+    "Threadsift couldn’t read X’s balance answer. Try Verify token again later.",
   "day-limit":
     "Today’s UTC spend limit has no room left for Verify token. Raise the limit or try again on another UTC day.",
 } as const satisfies Readonly<Record<XApiVerifyRefusal, string>>;
