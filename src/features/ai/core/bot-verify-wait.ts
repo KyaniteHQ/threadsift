@@ -11,7 +11,7 @@ import { pause } from "../../../core/contract/pause.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import { aiTasks } from "../../../core/schema/schema.ts";
-import { stateOf } from "../../ai/core/ai-task-progress.ts";
+import { stateOf } from "./ai-task-progress.ts";
 
 const VERIFY_POLL_MS = 1000;
 

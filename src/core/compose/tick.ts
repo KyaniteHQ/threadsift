@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 
-import { wakeBotForRelease } from "../../features/bot/core/bot-release-wake.ts";
+import { wakeBotForRelease } from "../../features/ai/core/bot-release-wake.ts";
 import { mirrorVault } from "../../features/vault/core/vault-mirror.ts";
 import { readXApiUsage } from "../../features/x/core/x-api-usage.ts";
 import { runXCheck } from "../../features/x/core/x-check.ts";
@@ -8,6 +8,7 @@ import type { JobPorts } from "../jobs/job-outcome.ts";
 import { claimingRun } from "../jobs/scheduled-run.ts";
 import { SWEEP_TASK } from "../jobs/sweep-claim.ts";
 import { bestEffort } from "../kernel/failure-log.ts";
+import { BOT_TASKS } from "./bot-task-list.ts";
 import { cleanupInDemo } from "./sweep-cleanups.ts";
 import { sweep } from "./sweep.ts";
 
@@ -39,7 +40,10 @@ async function sweepWhenDue(ports: JobPorts): Promise<void> {
 }
 
 export async function tick(ports: JobPorts): Promise<void> {
-  const [swept] = await Promise.allSettled([sweepWhenDue(ports), wakeBotForRelease(ports)]);
+  const [swept] = await Promise.allSettled([
+    sweepWhenDue(ports),
+    wakeBotForRelease(ports, BOT_TASKS.sample),
+  ]);
   if (swept.status === "rejected") throw swept.reason;
 }
 

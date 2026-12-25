@@ -2,9 +2,9 @@ import { GROK_BOT_PING_KIND } from "../../../core/contract/grok-bot-contract.ts"
 import type { GrokBotResult } from "../../../core/contract/grok-bot-contract.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { postToGrokBot } from "../../ai/core/grok-bot-post.ts";
-import { grokBotConnection } from "../../ai/core/grok-bot-ready.ts";
-import type { GrokBotPorts } from "../../ai/core/grok-bot-settings.ts";
+import { postToGrokBot } from "./grok-bot-post.ts";
+import { grokBotConnection } from "./grok-bot-ready.ts";
+import type { GrokBotPorts } from "./grok-bot-settings.ts";
 
 type PingPorts = GrokBotPorts & Pick<Ports, "network">;
 

@@ -4,9 +4,9 @@ import type { Digest } from "../../../core/contract/digest-schema.ts";
 import { logFailure } from "../../../core/kernel/failure-log.ts";
 import type { AiPorts } from "../../../core/kernel/ports.ts";
 import { aiTasks } from "../../../core/schema/ai-task-tables.ts";
-import { completedAiTask } from "../../ai/core/ai-task-writes.ts";
-import { failTask, runAiTask } from "../../ai/core/ai-tasks.ts";
-import { DIGEST_TASK } from "../../digest/core/digest-task.ts";
+import { completedAiTask } from "./ai-task-writes.ts";
+import { failTask, runAiTask } from "./ai-tasks.ts";
+import type { SampleTask } from "./bot-tasks.ts";
 
 async function completedVerify(
   ports: AiPorts,
@@ -23,11 +23,16 @@ async function completedVerify(
   }
 }
 
-export async function verifyAi(ports: AiPorts, ai: ModelAi, attempt: AbortSignal) {
+export async function verifyAi(
+  ports: AiPorts,
+  ai: ModelAi,
+  sample: SampleTask,
+  attempt: AbortSignal,
+) {
   const result = await runAiTask(
     ports,
     ai,
-    DIGEST_TASK,
+    sample,
     { text: VERIFY_INPUT, inputRevision: 1, attempts: 1, maxOutputTokens: BASE_OUTPUT_TOKENS },
     null,
     attempt,

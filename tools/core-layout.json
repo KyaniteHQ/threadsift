@@ -11,7 +11,7 @@
     "aiTasks": ["src/core/ai-tasks/ai-task-rows.ts", "src/features/ai/core/"],
     "grokBotSettings": ["src/features/ai/core/"],
     "openrouterConnectTransactions": ["src/features/ai/core/"],
-    "threadsiftBot": ["src/features/bot/core/"],
+    "threadsiftBot": ["src/features/ai/core/"],
     "items": ["src/core/digest-state/digest-marker.ts", "src/features/item/core/"],
     "itemRevisions": ["src/features/item/core/"],
     "githubRepos": ["src/features/item/core/"],
@@ -152,15 +152,11 @@
       "ai-load.ts",
       "ai-task-progress.ts",
       "ai-task-writes.ts",
-      "ai-tasks.ts",
-      "bot-task-answering.ts",
+      "bot-release-wake.ts",
       "bot-task-rows.ts",
-      "bot-task-send.ts",
-      "bot-task-start.ts",
+      "bot-tasks.ts",
       "callback-credential.ts",
-      "grok-bot-post.ts",
       "grok-bot-ready.ts",
-      "grok-bot-settings.ts",
       "guarded-outcome.ts",
       "openrouter-connect.ts"
     ],
@@ -262,15 +258,7 @@
     "fetch": ["fetch-job.ts", "page-answer.ts", "short-link-resolve.ts", "source-readers.ts"],
     "digest": ["digest-job.ts", "digest-kind.ts", "digest-retry.ts", "digest-task.ts"],
     "paste": ["paste-refusal.ts", "paste.ts"],
-    "restore": ["restore-job.ts", "restore-parts.ts"],
-    "bot": [
-      "ai-task-read.ts",
-      "bot-answer.ts",
-      "bot-release-wake.ts",
-      "bot-verify.ts",
-      "grok-bot-ping.ts",
-      "grok-bot-task-test.ts"
-    ]
+    "restore": ["restore-job.ts", "restore-parts.ts"]
   },
   "coreModules": [
     "library-hold",
@@ -309,7 +297,6 @@
     "digest",
     "paste",
     "restore",
-    "bot",
     "compose"
   ]
 }

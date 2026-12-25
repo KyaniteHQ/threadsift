@@ -1,5 +1,6 @@
 import type { GrokBotTaskResult } from "../../../core/contract/grok-bot-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
+import type { SampleTask } from "./bot-tasks.ts";
 import type { BotVerdict } from "./bot-verify-wait.ts";
 import { verifyGrokBot } from "./bot-verify.ts";
 
@@ -43,9 +44,10 @@ function resultOf(verdict: Readonly<BotVerdict>): GrokBotTaskResult {
 
 export async function testGrokBotTask(
   ports: Readonly<TestPorts>,
+  sample: SampleTask,
   signal: AbortSignal,
 ): Promise<TaskTest> {
-  const verdict = await verifyGrokBot(ports, signal);
+  const verdict = await verifyGrokBot(ports, sample, signal);
 
   return verdict.kind === "restoring"
     ? { kind: "restoring" }

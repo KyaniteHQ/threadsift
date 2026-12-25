@@ -4,13 +4,14 @@ import { join } from "node:path";
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from "vitest";
 
+import { BOT_TASKS } from "../src/core/compose/bot-task-list.ts";
 import { CreatedTokenResponseSchema } from "../src/core/contract/access-wire.ts";
 import {
   BOT_RELEASE_PREFIX,
   BotUpdateViewSchema,
   releaseNumber,
 } from "../src/core/contract/bot-install-contract.ts";
-import { wakeBotForRelease } from "../src/features/bot/core/bot-release-wake.ts";
+import { wakeBotForRelease } from "../src/features/ai/core/bot-release-wake.ts";
 import { botInstance } from "./bot-task-fixtures.ts";
 import type { Instance } from "./instance.ts";
 import { outsideServer } from "./outside-server.ts";
@@ -60,7 +61,8 @@ describe("a bot that runs an older release is woken once when the expected relea
     assert.equal(answer.status, 200, answer.body);
   };
 
-  const wake = () => wakeBotForRelease({ ...instance.core, network: outside.network });
+  const wake = () =>
+    wakeBotForRelease({ ...instance.core, network: outside.network }, BOT_TASKS.sample);
 
   const wakes = () =>
     outside.asked.filter(({ url }) => url.includes("/automations/webhook/")).length;
