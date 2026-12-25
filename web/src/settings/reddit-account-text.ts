@@ -8,7 +8,7 @@ import { MULTIPLE_REDDIT_SESSIONS } from "../../../src/core/contract/reddit-rela
 import type { RedditConnectState } from "../../../src/core/contract/reddit-relay-contract.ts";
 import { REQUEST_DEADLINE_MS } from "../../../src/core/contract/request-waits.ts";
 import { SECOND_MS } from "../../../src/core/contract/time-units.ts";
-import { unusedAccountText } from "../data/reddit-unused-text.ts";
+import { unusedAccountText } from "../base/reddit-unused-text.ts";
 import { AI_TEXT } from "./ai-text.ts";
 
 export const REDDIT_ACCOUNT_GUIDE_URL =
