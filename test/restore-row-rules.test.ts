@@ -320,6 +320,7 @@ function rowsOf({ base, groups }: Cases): ReadonlyArray<Row> {
 
 const TableSchema = z.object({ sql: z.string() });
 
+const CHECK = /\bcheck\s*\(/giu;
 const CHECK_NAME = /constraint\s+["`]?(\w+)["`]?\s+check/giu;
 const CHECK_FAILED = /^CHECK constraint failed: (\w+)/u;
 
@@ -362,11 +363,13 @@ describe("Restore accepts a row exactly when the CHECKs of its table do", () => 
   };
 
   it.each(Object.keys(BACKUP_TABLES))("%s", (table) => {
-    const declared = z
+    const definitions = z
       .array(TableSchema)
       .parse(database.prepare("select sql from sqlite_master where name = ?").all(table))
-      .flatMap(({ sql }) => Array.from(sql.matchAll(CHECK_NAME), ([, name = ""]) => name))
-      .filter((name) => NOT_COMPARED[name] === undefined);
+      .map(({ sql }) => sql)
+      .join("\n");
+    const names = Array.from(definitions.matchAll(CHECK_NAME), ([, name = ""]) => name);
+    const declared = names.filter((name) => NOT_COMPARED[name] === undefined);
     const rows = CASES[table] === undefined ? [] : rowsOf(CASES[table]);
     const spec = knownTable(table);
     const failed = new Set<string>();
@@ -380,6 +383,11 @@ describe("Restore accepts a row exactly when the CHECKs of its table do", () => 
       return (check === null) === (verdict === "valid") ? [] : [{ row, check, verdict }];
     });
 
+    assert.equal(
+      names.length,
+      Array.from(definitions.matchAll(CHECK)).length,
+      "each CHECK needs a constraint name, or this test cannot see it",
+    );
     assert.deepEqual(differing, []);
     assert.deepEqual(
       declared.filter((name) => !failed.has(name)),

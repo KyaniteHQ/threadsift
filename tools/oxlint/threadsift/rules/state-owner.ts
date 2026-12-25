@@ -12,7 +12,7 @@ const DATABASE_NAME = "db";
 
 const RAW_WRITE = /^\s*(?:insert\s+(?:or\s+\w+\s+)?into|replace\s+into|update|delete\s+from)\b/iu;
 
-const RAW_RUNNERS = new Set(["exec", "prepare", "raw"]);
+const RAW_RUNNERS = new Set(["all", "exec", "get", "prepare", "raw", "run", "values"]);
 
 function keyOf(member: ESTree.MemberExpression): string | null {
   const { property, computed } = member;
@@ -81,6 +81,12 @@ function openingText(expression: ESTree.Expression): string {
     : "";
 }
 
+function isDatabase(receiver: ESTree.Expression | ESTree.Super): boolean {
+  return receiver.type === "Identifier"
+    ? receiver.name === DATABASE_NAME
+    : receiver.type === "MemberExpression" && keyOf(receiver) === DATABASE_NAME;
+}
+
 function isListedHere(context: Context): boolean {
   return layout.unnamedTableWrites.includes(repositoryPath(context.filename));
 }
@@ -126,9 +132,9 @@ export const stateOwnerRule = defineRule({
             ? layout.tableOwners[table.name]
             : undefined;
         if (table === null || owners === undefined) {
-          const { object } = callee;
-          const onDatabase = object.type === "Identifier" && object.name === DATABASE_NAME;
-          if (onDatabase && !isListedHere(context)) context.report({ node, messageId: "unnamed" });
+          if (isDatabase(callee.object) && !isListedHere(context)) {
+            context.report({ node, messageId: "unnamed" });
+          }
           return;
         }
         if (!ownsTable(owners, repositoryPath(context.filename))) {
