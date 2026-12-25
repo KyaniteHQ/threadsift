@@ -150,10 +150,12 @@ export function tableOfOtherBuild({ tables }: Readonly<Pick<Manifest, "tables">>
   return other?.[0] ?? null;
 }
 
-export async function appliedMigration(db: Database): Promise<string | null> {
-  const [migration] = await db
-    .select({ name: sql<string | null>`max(name)` })
-    .from(sql`d1_migrations`);
+export function migrationRead(db: Database) {
+  return db.select({ name: sql<string | null>`max(name)` }).from(sql`d1_migrations`);
+}
+
+async function appliedMigration(db: Database): Promise<string | null> {
+  const [migration] = await migrationRead(db);
 
   return migration?.name ?? null;
 }
