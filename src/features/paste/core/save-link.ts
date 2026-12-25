@@ -7,7 +7,7 @@ import type { Ports } from "../../../core/kernel/ports.ts";
 import { tokenIdOf } from "../../access/core/caller.ts";
 import type { Caller } from "../../access/core/caller.ts";
 import { resolveShortLink } from "../../fetch/core/short-link-resolve.ts";
-import { refusedHost } from "../../item/core/admission.ts";
+import { refusedHost } from "./admission.ts";
 import { saveLinked, saveResolution } from "./item-save.ts";
 import type { Existing, Saved, ShortLinkPaste } from "./item-save.ts";
 

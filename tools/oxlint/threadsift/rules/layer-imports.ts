@@ -117,6 +117,7 @@ export const layerImportsRule = defineRule({
         "{{importer}} is in {{from}} and {{target}} is in {{to}}. The http halves of two features never import each other; move the shared module to src/http.",
       routeList:
         "{{importer}} imports {{target}}, a module of {{to}}. Outside its own http half, only src/http/routes.ts and src/http/app.ts import an http half; register the route there, and reach it through createApp from anywhere else.",
+      door: "{{importer}} imports {{target}}, an inner module of {{to}}. Import one of its front doors ({{doors}}). If none does what you need, add the function to the door that owns it; name a new door under doors in tools/core-layout.json only for a new part of the interface.",
       browser:
         "{{importer}} runs in the browser or the Extension, which import only src/core/contract; {{target}} is in {{to}}. Move the declaration both sides read into src/core/contract.",
       server:

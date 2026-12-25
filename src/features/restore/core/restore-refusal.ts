@@ -1,7 +1,7 @@
 import { ClassifiedError } from "../../../core/contract/classified-error.ts";
 import type { RestoreRefusal } from "../../../core/contract/restore-contract.ts";
-import { ZipRefused } from "../../export/core/zip-read.ts";
-import type { ZipFault } from "../../export/core/zip-read.ts";
+import { ZipRefused } from "../../archive/core/zip-read.ts";
+import type { ZipFault } from "../../archive/core/zip-read.ts";
 
 export class RestoreRefused extends ClassifiedError<RestoreRefusal> {
   get code(): RestoreRefusal {

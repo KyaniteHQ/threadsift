@@ -1,5 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 
+import { CommentId } from "../../../core/contract/comment-id.ts";
 import type { Digest, ModelDigest } from "../../../core/contract/digest-schema.ts";
 import { supersededTasks } from "../../../core/kernel/ai-task-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -14,7 +15,6 @@ import {
   eligibleAmong,
   highlightedComments,
   selectedBodies,
-  submittedAmong,
 } from "../../thread/core/thread-selection.ts";
 import { catalogCurrent, pinnedCatalog, storedTagNames } from "../../wiki/core/catalog.ts";
 import { generationCurrent } from "./digest-input.ts";
@@ -147,6 +147,15 @@ function catalogGuard(rule: CatalogRule, entries: Parameters<typeof catalogCurre
       return exhaustive;
     }
   }
+}
+
+function submittedAmong(
+  ids: ReadonlyArray<string>,
+  submitted: ReadonlyArray<string>,
+): ReadonlyArray<string> {
+  const allowed = new Set(submitted);
+
+  return [...new Set(ids)].filter((id) => allowed.has(id) && CommentId.safeParse(id).success);
 }
 
 function digestOrigin(

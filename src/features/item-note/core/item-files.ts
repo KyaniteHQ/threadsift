@@ -2,7 +2,7 @@ import type { CommentNode } from "../../../core/contract/comment-view.ts";
 import type { ReaderDigest } from "../../../core/contract/digest-schema.ts";
 import { itemFileOf, parseFileKey } from "../../../core/contract/file-keys.ts";
 import { isRestorableFile } from "../../../core/contract/file-references.ts";
-import type { ItemDetail } from "./item-detail.ts";
+import type { ItemDetail } from "../../item/core/item-detail.ts";
 import type { ItemNoteInput } from "./item-note.ts";
 
 type NotedItem = Readonly<

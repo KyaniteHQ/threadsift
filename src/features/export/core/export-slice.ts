@@ -10,14 +10,14 @@ import type { ExportTally, PartialItem } from "../../../core/contract/export-con
 import type { Database } from "../../../core/kernel/database.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import type { ExportRow } from "../../../core/kernel/schema.ts";
+import { exportRootName } from "../../archive/core/export-format.ts";
+import type { ZipFile } from "../../archive/core/zip.ts";
 import { changesOfSlice } from "./export-changes.ts";
-import { exportRootName } from "./export-format.ts";
 import { ITEM_STATEMENTS, takeItems } from "./export-items.ts";
 import { tablePage } from "./export-pages.ts";
 import { recordFiles, takenBytes, takenFrom } from "./export-record-files.ts";
 import type { Taken } from "./export-record-files.ts";
 import { STREAMS, STREAM_LIST } from "./export-records.ts";
-import type { ZipFile } from "./zip.ts";
 
 const FIRST_PAGE_ROWS = 20;
 

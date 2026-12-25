@@ -7,7 +7,7 @@ import { parseLink } from "../src/core/contract/links.ts";
 import { aliasedItem } from "../src/core/kernel/link-naming.ts";
 import type { AliasedItem } from "../src/core/kernel/link-naming.ts";
 import type { ShortLinkResolution } from "../src/features/fetch/core/short-link-resolve.ts";
-import type { Existing } from "../src/features/item/core/item-rows.ts";
+import type { Existing } from "../src/features/paste/core/item-queue.ts";
 import {
   saveResolution,
   saveResolved,

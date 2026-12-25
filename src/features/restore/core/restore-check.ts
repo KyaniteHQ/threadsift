@@ -10,10 +10,10 @@ import {
   manifestName,
   recordPath,
   recordTableOf,
-} from "../../export/core/export-format.ts";
-import type { Manifest } from "../../export/core/export-format.ts";
-import { entryBytes } from "../../export/core/zip-read.ts";
-import type { ZipDirectory, ZipSource } from "../../export/core/zip-read.ts";
+} from "../../archive/core/export-format.ts";
+import type { Manifest } from "../../archive/core/export-format.ts";
+import { entryBytes } from "../../archive/core/zip-read.ts";
+import type { ZipDirectory, ZipSource } from "../../archive/core/zip-read.ts";
 import { parsedJsonBytes } from "./restore-lines.ts";
 import { isFolderEntry, recordLayout, streamKey } from "./restore-record-entries.ts";
 import type { RecordLayout } from "./restore-record-entries.ts";

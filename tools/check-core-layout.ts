@@ -1,14 +1,19 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { is } from "drizzle-orm";
 import { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
 
 import { readRepository } from "./doc-lines.ts";
+import { REPOSITORY_ROOT } from "./oxlint/threadsift/shared/bindings.ts";
 import {
   OPEN_FOLDERS,
   isMisplaced,
   layout,
   ownsTable,
   placeOf,
+  resolveSpecifier,
 } from "./oxlint/threadsift/shared/core-layout.ts";
 import type { Place } from "./oxlint/threadsift/shared/core-layout.ts";
 
@@ -99,7 +104,43 @@ async function checkTableOwners(): Promise<void> {
   }
 }
 
+const IMPORTED = /\bfrom "(?<specifier>\.[^"]+)"|\bimport\("(?<loaded>\.[^"]+)"\)/gu;
+
+function importedAcrossFeatures(): ReadonlySet<string> {
+  const crossed = new Set<string>();
+
+  for (const path of repository.files) {
+    if (!path.startsWith("src/") || !path.endsWith(".ts")) continue;
+
+    for (const { groups } of readFileSync(join(REPOSITORY_ROOT, path), "utf8").matchAll(IMPORTED)) {
+      const target = resolveSpecifier(path, groups?.["specifier"] ?? groups?.["loaded"] ?? "");
+      const to = target === null ? null : placeOf(target);
+
+      if (target !== null && to?.kind === "featureCore" && to.feature !== placeOf(path)?.feature) {
+        crossed.add(target);
+      }
+    }
+  }
+
+  return crossed;
+}
+
+function checkDoors(): void {
+  const crossed = importedAcrossFeatures();
+
+  for (const [feature, names] of Object.entries(layout.doors)) {
+    for (const name of names) {
+      const path = `src/features/${feature}/core/${name}`;
+
+      if (!crossed.has(path)) {
+        failures.push(`doors lists ${path}, and no other module imports it; remove the door`);
+      }
+    }
+  }
+}
+
 checkPlaces();
+checkDoors();
 await checkTableOwners();
 
 if (failures.length > 0) {

@@ -1,9 +1,9 @@
 import { parseFileKey } from "../../../core/contract/file-keys.ts";
 import { ITEM_FILE_BYTES, restorableFileOf } from "../../../core/contract/file-references.ts";
 import { RESTORE_BIND_BYTES, RESTORE_FILE_BYTES } from "../../../core/contract/restore-contract.ts";
-import { storedFileOf } from "../../export/core/export-format.ts";
-import { entryKey, extentWith } from "../../export/core/zip-read.ts";
-import type { ReadExtent, ZipDirectory, ZipEntry } from "../../export/core/zip-read.ts";
+import { storedFileOf } from "../../archive/core/export-format.ts";
+import { entryKey, extentWith } from "../../archive/core/zip-read.ts";
+import type { ReadExtent, ZipDirectory, ZipEntry } from "../../archive/core/zip-read.ts";
 import { repairBytes } from "./named-files.ts";
 import type { Named } from "./named-files.ts";
 

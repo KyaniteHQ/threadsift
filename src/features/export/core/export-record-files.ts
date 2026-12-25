@@ -1,9 +1,9 @@
 import { joinedBytes } from "../../../core/contract/encoding.ts";
 import { EXPORT_ENTRY_BYTES } from "../../../core/contract/export-contract.ts";
 import type { ExportTally } from "../../../core/contract/export-contract.ts";
-import { recordPath } from "./export-format.ts";
+import { recordPath } from "../../archive/core/export-format.ts";
+import type { ZipFile } from "../../archive/core/zip.ts";
 import type { RecordRow } from "./export-records.ts";
-import type { ZipFile } from "./zip.ts";
 
 const TEXT = new TextEncoder();
 
