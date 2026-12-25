@@ -1,0 +1,132 @@
+import assert from "node:assert/strict";
+
+import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
+
+import { GITHUB_WAIT } from "../src/core/contract/job-contract.ts";
+import { fetchedOfRepository } from "../src/features/github/core/github-fetch.ts";
+import { verifyGithubToken } from "../src/features/github/core/github-token.ts";
+import { Instance, SECRET_KEY } from "./instance.ts";
+import { outsideServer } from "./outside-server.ts";
+
+const API = "https://api.github.com";
+const ELSEWHERE = "https://elsewhere.example";
+const TOKEN = "github_pat_token_of_the_owner";
+const BEARER = `Bearer ${TOKEN}`;
+const DEADLINE_MS = 10_000;
+const MINUTE_MS = 60_000;
+
+const RESET_SECONDS = Math.floor(Date.now() / 1000) + 600;
+
+const refused = (message: string, headers: Readonly<Record<string, string>> = {}) =>
+  Response.json({ message }, { status: 403, headers });
+
+const USED_UP = { "x-ratelimit-remaining": "0", "x-ratelimit-reset": String(RESET_SECONDS) };
+
+const ANSWERS: Readonly<Record<string, () => Response>> = {
+  [`${API}/repos/owner/moved`]: () => Response.redirect(`${ELSEWHERE}/moved`, 301),
+  [`${ELSEWHERE}/moved`]: () => refused("API rate limit exceeded", USED_UP),
+  [`${API}/repos/owner/used-up`]: () => refused("API rate limit exceeded", USED_UP),
+  [`${API}/repos/owner/too-fast`]: () => refused("You have exceeded a secondary rate limit."),
+  [`${API}/repos/owner/forbidden`]: () => refused("Resource not accessible"),
+  [`${API}/repos/owner/revoked`]: () => new Response(null, { status: 401 }),
+  [`${API}/rate_limit`]: () => new Response(null, { status: 401 }),
+  [`${API}/repos/owner/private`]: () =>
+    Response.json({
+      name: "private",
+      owner: { login: "owner" },
+      full_name: "owner/private",
+      description: "Not for the library",
+      stargazers_count: 0,
+      language: null,
+      license: null,
+      pushed_at: null,
+      private: true,
+    }),
+};
+
+describe("answers of GitHub decide where the token goes, how long to wait and what is stored", () => {
+  let instance: Instance;
+  let github: Awaited<ReturnType<typeof outsideServer>>;
+
+  beforeAll(async () => {
+    instance = await Instance.start({ secretKey: SECRET_KEY });
+    await instance.setUp();
+    github = await outsideServer((url) => ANSWERS[url]?.() ?? new Response(null, { status: 404 }));
+    assert.equal(
+      (await instance.send("PUT", "/api/settings/github", { token: TOKEN })).status,
+      200,
+    );
+  });
+
+  beforeEach(() => {
+    github.asked.length = 0;
+    instance.database.exec("delete from github_cooldown");
+  });
+
+  afterAll(async () => {
+    await github.stop();
+    await instance.close();
+  });
+
+  const ports = () => ({ ...instance.core, network: github.network });
+
+  const fetched = (name: string) =>
+    fetchedOfRepository(
+      ports(),
+      0,
+      `https://github.com/owner/${name}`,
+      AbortSignal.timeout(DEADLINE_MS),
+    );
+
+  const cooldowns = () => instance.database.rowCount("github_cooldown");
+
+  it("sends the token to the API only, and takes no rate limit from another host", async () => {
+    assert.deepEqual(await fetched("moved"), { status: "status" });
+    assert.deepEqual(
+      github.asked.map(({ url, authorization }) => [url, authorization]),
+      [
+        [`${API}/repos/owner/moved`, BEARER],
+        [`${ELSEWHERE}/moved`, null],
+      ],
+    );
+    assert.equal(cooldowns(), 0);
+  });
+
+  it("asks nothing more until the reset that GitHub named, or until the owner saves a token", async () => {
+    const until = RESET_SECONDS * 1000;
+    const wait = { status: "waiting", until, wait: GITHUB_WAIT };
+
+    assert.deepEqual(await fetched("used-up"), { ...wait, limited: true });
+    assert.deepEqual(await fetched("private"), { ...wait, limited: false });
+    assert.equal(github.asked.length, 1);
+
+    await instance.send("PUT", "/api/settings/github", { token: TOKEN });
+    assert.equal(cooldowns(), 0);
+  });
+
+  it("waits a minute after a secondary limit without a time, and not after another refusal", async () => {
+    const before = Date.now();
+    const limited = await fetched("too-fast");
+
+    assert.ok(limited.status === "waiting");
+    assert.ok(limited.until >= before + MINUTE_MS && limited.until <= Date.now() + MINUTE_MS);
+
+    instance.database.exec("delete from github_cooldown");
+    assert.deepEqual(await fetched("forbidden"), { status: "status" });
+    assert.equal(cooldowns(), 0);
+  });
+
+  it("names the token when GitHub rejects it", async () => {
+    assert.deepEqual(await fetched("revoked"), { status: "github-token" });
+    assert.deepEqual(await verifyGithubToken(ports(), AbortSignal.timeout(DEADLINE_MS)), {
+      kind: "refused",
+      reason: "wrong-token",
+      status: 401,
+    });
+  });
+
+  it("stores nothing of a private repository that the token can read", async () => {
+    assert.deepEqual(await fetched("private"), { status: "status" });
+    assert.equal(github.asked.length, 1);
+  });
+});
