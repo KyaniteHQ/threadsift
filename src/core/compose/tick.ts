@@ -2,11 +2,11 @@ import { sql } from "drizzle-orm";
 
 import { wakeBotForRelease } from "../../features/bot/core/bot-release-wake.ts";
 import { mirrorVault } from "../../features/vault/core/vault-mirror.ts";
-import { claimingRun } from "../../features/wiki/core/scheduled-claim.ts";
 import { readXApiUsage } from "../../features/x/core/x-api-usage.ts";
 import { runXCheck } from "../../features/x/core/x-check.ts";
 import { bestEffort } from "../kernel/failure-log.ts";
 import type { JobPorts } from "../kernel/job-outcome.ts";
+import { claimingRun } from "../kernel/scheduled-run.ts";
 import { SWEEP_TASK } from "../kernel/sweep-claim.ts";
 import { cleanupInDemo } from "./sweep-cleanups.ts";
 import { sweep } from "./sweep.ts";

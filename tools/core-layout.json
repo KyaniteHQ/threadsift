@@ -70,10 +70,7 @@
       "src/core/compose/job-finish.ts",
       "src/core/compose/jobs.ts"
     ],
-    "scheduledRuns": [
-      "src/features/wiki/core/scheduled-claim.ts",
-      "src/features/x/core/x-check-lease.ts"
-    ],
+    "scheduledRuns": ["src/core/kernel/scheduled-run.ts", "src/features/x/core/x-check-lease.ts"],
     "fileCleaning": ["src/core/compose/file-cleanup.ts"],
     "guards": [
       "src/core/kernel/guards.ts",
@@ -181,7 +178,6 @@
       "proposal-job.ts",
       "proposal-kinds.ts",
       "proposal-retire.ts",
-      "scheduled-claim.ts",
       "topic-departure.ts",
       "topic-index.ts",
       "topic-lookup.ts",
@@ -190,7 +186,7 @@
       "wiki-restored.ts"
     ],
     "github": ["github-api-wire.ts", "github-rate-limit.ts", "github-reader.ts"],
-    "vault": ["vault-failure.ts", "vault-mirror.ts", "vault-paths.ts", "vault-state.ts"],
+    "vault": ["vault-mirror.ts", "vault-state.ts"],
     "x": [
       "x-api-usage.ts",
       "x-check.ts",

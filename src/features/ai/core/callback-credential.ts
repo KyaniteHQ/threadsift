@@ -1,8 +1,8 @@
 import { and, eq } from "drizzle-orm";
 
 import { CanonicalNumberTextSchema } from "../../../core/contract/canonical-number.ts";
-import type { Crypto } from "../../../core/contract/crypto.ts";
 import { digestOf, randomSecret } from "../../../core/contract/encoding.ts";
+import type { SyncCrypto } from "../../../core/contract/sync-crypto.ts";
 import type { AiTaskRow } from "../../../core/kernel/ai-task-state.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { aiTasks } from "../../../core/kernel/schema.ts";
@@ -24,14 +24,14 @@ interface Presented {
   readonly authorization: string | undefined;
 }
 
-export function newCallbackCredential(crypto: Crypto): CallbackCredential {
-  const value = `${CALLBACK_PREFIX}${randomSecret(crypto, CALLBACK_BYTES)}`;
+export function newCallbackCredential(crypto: SyncCrypto): CallbackCredential {
+  const value = `${CALLBACK_PREFIX}${randomSecret(CALLBACK_BYTES)}`;
 
   return { value, hash: digestOf(crypto, value) };
 }
 
 export async function callbackTaskOf(
-  { db, crypto }: Readonly<{ db: Database; crypto: Crypto }>,
+  { db, crypto }: Readonly<{ db: Database; crypto: SyncCrypto }>,
   { id, authorization }: Readonly<Presented>,
 ): Promise<AiTaskRow | null> {
   const bearer = authorization === undefined ? null : bearerOf(authorization, "callback");

@@ -8,7 +8,7 @@ import { nodeCrypto } from "../shared/crypto.ts";
 const GENERATED_CODE_BYTES = 32;
 
 function printGeneratedCode(): string {
-  const generated = randomSecret(nodeCrypto, GENERATED_CODE_BYTES);
+  const generated = randomSecret(GENERATED_CODE_BYTES);
   console.log(`Setup code: ${generated}`);
 
   return generated;

@@ -54,7 +54,7 @@ async function issueKey(
   unchangedOwner?: Readonly<SQLWrapper>,
 ) {
   const { db, crypto } = ports;
-  const ownerKey = OWNER_KEY_PREFIX + randomSecret(crypto, OWNER_KEY_BYTES);
+  const ownerKey = OWNER_KEY_PREFIX + randomSecret(OWNER_KEY_BYTES);
   const saved = { ...proof, keyDigest: digestOf(crypto, ownerKey) };
   const issued = await guardedBatch(db, guard, [
     ...(unchangedOwner === undefined ? [] : [insertGuard(db, unchangedOwner, "outcome")]),

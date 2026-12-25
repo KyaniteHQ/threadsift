@@ -1,4 +1,4 @@
-import type { Link } from "./links.ts";
+import type { Kind } from "./item-contract.ts";
 
 export const YOUTUBE_HOSTS: ReadonlySet<string> = new Set([
   "youtube.com",
@@ -59,7 +59,9 @@ export function youtubeAddress(address: string): string {
   return url.href;
 }
 
-export function storedAddressPaths(link: Readonly<Link>): ReadonlyArray<string> {
+export function storedAddressPaths(
+  link: Readonly<{ normalizedUrl: string; kind: Kind }>,
+): ReadonlyArray<string> {
   const url = new URL(link.normalizedUrl);
   const root = link.kind === "github-repo" && /^\/[^/]+\/[^/]+$/u.test(url.pathname);
 

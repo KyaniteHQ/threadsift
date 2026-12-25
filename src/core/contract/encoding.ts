@@ -1,4 +1,4 @@
-import type { Crypto } from "./crypto.ts";
+import type { SyncCrypto } from "./sync-crypto.ts";
 
 const encoder = new TextEncoder();
 
@@ -42,14 +42,14 @@ export function fromBase64url(text: string): Uint8Array {
   return Uint8Array.fromBase64(text, { alphabet: "base64url" });
 }
 
-export function digestOf(crypto: Crypto, value: string): string {
+export function digestOf(crypto: SyncCrypto, value: string): string {
   return hex(crypto.sha256(value));
 }
 
-export function digestMatches(crypto: Crypto, value: string, stored: string): boolean {
+export function digestMatches(crypto: SyncCrypto, value: string, stored: string): boolean {
   return crypto.equal(crypto.sha256(value), Uint8Array.fromHex(stored));
 }
 
-export function randomSecret(crypto: Crypto, bytes: number): string {
-  return base64url(crypto.randomBytes(bytes));
+export function randomSecret(bytes: number): string {
+  return base64url(crypto.getRandomValues(new Uint8Array(bytes)));
 }

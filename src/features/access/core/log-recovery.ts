@@ -9,8 +9,8 @@ import {
   LOG_RESET_CODE_WINDOW_MS,
   logResetStamp,
 } from "../../../core/contract/access-contract.ts";
-import type { Crypto } from "../../../core/contract/crypto.ts";
 import { digestOf, randomSecret } from "../../../core/contract/encoding.ts";
+import type { SyncCrypto } from "../../../core/contract/sync-crypto.ts";
 import { DATABASE_NOW } from "../../../core/kernel/sql-expressions.ts";
 
 export interface LiveLogCode {
@@ -68,7 +68,7 @@ function activationRecord(): Pick<
   };
 }
 
-export function logRecovery(crypto: Crypto, announce: (line: string) => void): LogRecovery {
+export function logRecovery(crypto: SyncCrypto, announce: (line: string) => void): LogRecovery {
   let codes: ReadonlyArray<WrittenCode> = [];
 
   const live = () =>
@@ -98,7 +98,7 @@ export function logRecovery(crypto: Crypto, announce: (line: string) => void): L
         return { kind: "recent", nextAt: newest.issuedAt + LOG_RESET_CODE_WINDOW_MS };
       }
 
-      const code = randomSecret(crypto, LOG_RESET_CODE_BYTES);
+      const code = randomSecret(LOG_RESET_CODE_BYTES);
       const issuedAt = Date.now();
       const until = performance.now() + LOG_RESET_CODE_LIFETIME_MS;
       codes = [...codes, { proofDigest: digestOf(crypto, code), issuedAt, until }];

@@ -107,7 +107,7 @@ export async function createToken(
     alongside?: (digest: string) => ReadonlyArray<BatchItem<"sqlite">>;
   }>,
 ): Promise<CreatedToken> {
-  const value = `${TOKEN_PREFIX}${randomSecret(ports.crypto, TOKEN_BYTES)}`;
+  const value = `${TOKEN_PREFIX}${randomSecret(TOKEN_BYTES)}`;
 
   const digest = digestOf(ports.crypto, value);
 

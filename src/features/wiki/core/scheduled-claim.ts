@@ -1,38 +1,13 @@
 import { sql } from "drizzle-orm";
-import type { SQL, SQLWrapper } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
 import type { WeeklyTask } from "../../../core/contract/proposal-contract.ts";
 import { WEEK_MS } from "../../../core/contract/time-units.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
 import { holdsNoRestore } from "../../../core/kernel/restore-hold.ts";
+import { claimingRun } from "../../../core/kernel/scheduled-run.ts";
 import { digests, scheduledRuns } from "../../../core/kernel/schema.ts";
-
-export function claimingRun(
-  db: Database,
-  task: string,
-  now: number,
-  spacingMs: number,
-  when: Readonly<SQLWrapper>,
-) {
-  return db
-    .insert(scheduledRuns)
-    .select(
-      db
-        .select({
-          task: sql<string>`${task}`.as("task"),
-          lastRunAt: sql<number>`${now}`.as("last_run_at"),
-        })
-        .from(sql`(select 1) as one`)
-        .where(sql`${when}`),
-    )
-    .onConflictDoUpdate({
-      target: scheduledRuns.task,
-      set: { lastRunAt: now },
-      setWhere: sql`${scheduledRuns.lastRunAt} <= ${now - spacingMs} or ${scheduledRuns.lastRunAt} > ${now + spacingMs}`,
-    })
-    .returning({ task: scheduledRuns.task });
-}
 
 export function claimingWeek(db: Database, now: number, task: WeeklyTask) {
   return claimingRun(
