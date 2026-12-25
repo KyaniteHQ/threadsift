@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import { batchesOf } from "../../../core/kernel/batches.ts";
 import { enqueueRows, openedRows, openingItemJob } from "../../../core/kernel/job-rows.ts";
 import { items } from "../../../core/kernel/schema.ts";
-import { clearedForRefetch } from "../../item/core/settle.ts";
+import { clearedForRefetch } from "../../item/core/fetch-result.ts";
 import { unrefreshed, unrefreshedItemsOf } from "./x-check-locate.ts";
 import type { Holding } from "./x-check-state.ts";
 import type { WithdrawPorts } from "./x-check-withdraw.ts";

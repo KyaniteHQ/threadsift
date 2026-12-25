@@ -151,7 +151,7 @@ export default defineConfig({
     },
     {
       files: ["src/**"],
-      excludeFiles: ["src/features/item/core/item-rows.ts"],
+      excludeFiles: ["src/features/item/core/item-insert.ts"],
       rules: { "threadsift/no-item-insert": "error" },
     },
     {

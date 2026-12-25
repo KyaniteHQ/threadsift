@@ -2,7 +2,7 @@ import type { Database } from "../../../core/kernel/database.ts";
 import type { ClaimedIntakeJob, JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { isLastAttempt } from "../../../core/kernel/job-retry.ts";
 import { settledFetch } from "../../item/core/fetch-content.ts";
-import { failedFetch } from "../../item/core/settle.ts";
+import { failedFetch } from "../../item/core/fetch-result.ts";
 import type { Fetched } from "../../media/core/details.ts";
 
 function rateLimitGaveUp(db: Database, job: Readonly<ClaimedIntakeJob>): JobOutcome {
