@@ -64,6 +64,7 @@
 
 ### Changed
 
+- The recommended choice for Claude Code is Sonnet 5.6 at medium effort, and it needs Claude Code 2.1.354 or later. With an older version the recommended choice runs the CLI's own defaults, so update Claude Code in the container and restart it.
 - When a Digest changes, another Item that loses a Related Items link to that Item gets no new pick, so one change no longer starts a paid call for each Item that linked to it. Its list stays shorter until its own next Digest.
 - Code in the Reader shows a hex colour such as `#ff4500` with a dot of that colour in place of the `#`. Inline code also draws a keyboard shortcut such as `Ctrl+Shift+P` as keys. The Note field formats Markdown as you type it. The text stays as it was in each case, so a copy, a search and the stored Note hold what was typed, and other places show a Note as plain text. A number such as `#1149` gets a dot too.
 - The library is one list, and the choice between List and Grid is gone. Each Style gives it a layout of its own: rows, cards or a wall with the Item to continue. An Item opens on a page of its own at every width, not in a pane or over the Grid, and Back returns you to your place in the list. Under Newest saved the Items stand in groups by age. A row shows the Item's Summary, and an Item without a picture shows a few of its own words on the colour of its Topic. The filters no longer show counts, and on a narrow window they open in a dialog.
@@ -109,6 +110,7 @@
 
 ### Fixed
 
+- Claude models that always think, such as Opus 5.6 and Sonnet 5.6, get 16,000 more output tokens on the Anthropic Provider, because thinking counts against the limit and could cut the answer off. The prompts for Related Items, Topic overviews and the weekly checks aim below the length limits, so one long sentence loses fewer answers.
 - When you go Back before an Item has loaded, the focus stays on its row in the list. Before, the row lost the focus as soon as you opened it.
 - When the Instance does not answer, the page says "Can’t reach Threadsift", and when a part of a page does not load, it says "Couldn’t load this page". Both said "Couldn’t sign in" before. Each has one button, **Try again**.
 - After a Create token press in Bot setup whose answer was lost, the page says it could not confirm the token and does not guess from the token list, so a token that you named "Threadsift bot" under Agent tokens cannot change what it says.

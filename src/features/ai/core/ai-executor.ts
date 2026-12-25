@@ -26,6 +26,8 @@ const AI_CALL_OPTIONS = {
   telemetry: { isEnabled: false, recordInputs: false, recordOutputs: false },
 } as const;
 
+const ANTHROPIC_THINKING_TOKENS = 16_000;
+
 const ZERO_OPENROUTER_PRICE = {
   provider: {
     max_price: { prompt: "0", completion: "0", request: "0", image: "0", audio: "0" },
@@ -60,6 +62,10 @@ function providerOptions(
       return exhaustive;
     }
   }
+}
+
+function outputLimit({ provider }: Readonly<HttpAiConnection>, answerTokens: number): number {
+  return provider === "anthropic" ? answerTokens + ANTHROPIC_THINKING_TOKENS : answerTokens;
 }
 
 function languageModel(config: Readonly<HttpAiConnection>, request: typeof fetch) {
@@ -102,7 +108,7 @@ export async function runHttp<Result>(
       instructions: task.instructions,
       prompt: task.input,
       abortSignal: signal,
-      maxOutputTokens: task.maxOutputTokens,
+      maxOutputTokens: outputLimit(config, task.maxOutputTokens),
       providerOptions: providerOptions(config, zeroOpenRouterPrice),
       ...AI_CALL_OPTIONS,
     });

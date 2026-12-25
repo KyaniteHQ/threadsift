@@ -5,7 +5,7 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
 ## Before the release candidate
 
 1. **Close the open work.** Unlanded branches rot.
-   - `chore/claude-5-6-models`: rebase it, drop its `roadmap.md` part and its version test, and land the model change.
+   - `chore/claude-5-6-models`: delete it, because `main` has the model change.
    - `fix/daily-check-withdrawal`: delete it once item 2 has taken its two remaining points.
 
    **Done when** `gh pr list` shows only Renovate and no branch is finished or abandoned.
