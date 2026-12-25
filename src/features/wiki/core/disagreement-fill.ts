@@ -78,13 +78,22 @@ function withFirstFitting(
   topic: Readonly<ReadTopic>,
   decided: Readonly<ReadonlySet<string>>,
 ): DisagreementFill {
-  for (let count = topic.items.length; count >= MIN_ITEMS; count -= 1) {
-    const grown = [...fill, heldTopic({ ...topic, items: topic.items.slice(0, count) }, decided)];
+  const grownBy = (count: number): DisagreementFill => [
+    ...fill,
+    heldTopic({ ...topic, items: topic.items.slice(0, count) }, decided),
+  ];
+
+  const smallest = grownBy(MIN_ITEMS);
+
+  if (!fitsAiInput(disagreementInput(smallest))) return fill;
+
+  for (let count = topic.items.length; count > MIN_ITEMS; count -= 1) {
+    const grown = grownBy(count);
 
     if (fitsAiInput(disagreementInput(grown))) return grown;
   }
 
-  return fill;
+  return smallest;
 }
 
 export function extendFill(
