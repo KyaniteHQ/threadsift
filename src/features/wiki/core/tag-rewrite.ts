@@ -1,11 +1,10 @@
-import { and, asc, eq, gt, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import { linkedTagIds } from "../../../core/digest-state/digest-stored.ts";
 import { itemTagsMerged } from "../../../core/digest-state/item-tags.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { among } from "../../../core/kernel/sql-expressions.ts";
 import { items, itemTags, relatedItems, tags as tagRows } from "../../../core/schema/schema.ts";
 import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 import { itemTagsIndexed } from "../../item/core/search-tags.ts";
@@ -28,12 +27,19 @@ interface LinkedTag {
   readonly name: string;
 }
 
-function linkedTags(db: Database, itemIds: ReadonlyArray<number>) {
+function linkedTags(db: Database, tagId: number, after: number) {
+  const linked = db
+    .select({ itemId: itemTags.itemId })
+    .from(itemTags)
+    .where(and(eq(itemTags.tagId, tagId), gt(itemTags.itemId, after)))
+    .orderBy(asc(itemTags.itemId))
+    .limit(REWRITE_UNIT_ITEMS);
+
   return db
     .select({ itemId: itemTags.itemId, tagId: itemTags.tagId, name: tagRows.name })
     .from(itemTags)
     .innerJoin(tagRows, eq(tagRows.id, itemTags.tagId))
-    .where(among(itemTags.itemId, itemIds))
+    .where(inArray(itemTags.itemId, linked))
     .orderBy(asc(itemTags.itemId), asc(itemTags.tagId));
 }
 
@@ -86,16 +92,8 @@ export async function readRewrite(
   db: Database,
   { from, into, after }: Readonly<{ from: Side; into: Side; after: number }>,
 ): Promise<RewriteUnit> {
-  const linked = await db
-    .select({ itemId: itemTags.itemId })
-    .from(itemTags)
-    .where(and(eq(itemTags.tagId, from.id), gt(itemTags.itemId, after)))
-    .orderBy(asc(itemTags.itemId))
-    .limit(REWRITE_UNIT_ITEMS);
-
-  const itemIds = linked.map(({ itemId }) => itemId);
-
-  const links = itemIds.length === 0 ? [] : await linkedTags(db, itemIds);
+  const links = await linkedTags(db, from.id, after);
+  const itemIds = [...new Set(links.map(({ itemId }) => itemId))];
 
   const unchanged = linksUnchanged(links, itemIds);
   const moving = sql`select ${itemTags.itemId} from ${itemTags} where ${itemTags.tagId} = ${from.id} and ${unchanged(itemTags.itemId)}`;
