@@ -57,11 +57,10 @@ function walkPending(roots: ReadonlyArray<Pending>): ReadonlyArray<Walked> {
 
     const { data } = child;
 
-    checkedMetadata({
-      [`the id of comment ${data.id}`]: data.id,
-      [`the author of comment ${data.id}`]: data.author,
-      [`the parent_id of comment ${data.id}`]: data.parent_id,
-    });
+    checkedMetadata(
+      { "the id": data.id, "the author": data.author, "the parent_id": data.parent_id },
+      ` of comment ${data.id}`,
+    );
     checkedText(data.body, `the body of comment ${data.id}`);
     walked.push({ comment: data, children: [], parentId, depth });
 
