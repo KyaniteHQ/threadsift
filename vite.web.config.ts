@@ -11,6 +11,17 @@ import { workerHeadersPlugin } from "./tools/worker-headers.ts";
 
 const apiUrl = process.env["THREADSIFT_API_URL"] ?? "http://127.0.0.1:8080";
 
+const VITE_DENIES = [".env", ".env.*", "*.{crt,pem}", "**/.git/**"];
+
+const PRIVATE_FILES = [
+  "**/.dev.vars*",
+  "**/.data/**",
+  "**/.cloudflare/**",
+  "**/docs/private/**",
+  "**/design/prototype/data.json",
+  "**/design/prototype/img/**",
+];
+
 const SHARED = /\/(web\/src|design\/system|src\/core\/contract)\//u;
 
 export default defineConfig({
@@ -65,6 +76,7 @@ export default defineConfig({
     },
   },
   server: {
+    fs: { deny: [...VITE_DENIES, ...PRIVATE_FILES] },
     proxy: { "/api": apiUrl, "/share": apiUrl },
   },
 });
