@@ -1,15 +1,17 @@
 import { sql } from "drizzle-orm";
 
 import { spellingOf } from "../../../core/contract/link-place.ts";
-import { resultsOf } from "../../../core/kernel/batch-results.ts";
 import { batchesOf } from "../../../core/kernel/batches.ts";
-import { enqueueRows, openedBy, openingItemJob } from "../../../core/kernel/job-rows.ts";
+import { eachOf } from "../../../core/kernel/change.ts";
+import type { Change } from "../../../core/kernel/change.ts";
+import { enqueueRows, openingItemJob } from "../../../core/kernel/job-rows.ts";
+import type { OpenedJobs } from "../../../core/kernel/job-rows.ts";
 import { items } from "../../../core/kernel/schema.ts";
 import { clearedForRefetch } from "../../item/core/fetch-result.ts";
 import { unrefreshed, unrefreshedItemsOf } from "./x-check-locate.ts";
 import type { Holding } from "./x-check-state.ts";
 import type { WithdrawPorts } from "./x-check-withdraw.ts";
-import { batchedUnlessHeld, inTurn } from "./x-reply-withdraw.ts";
+import { committedUnlessHeld, inTurn } from "./x-reply-withdraw.ts";
 import type { Withdrawn } from "./x-reply-withdraw.ts";
 
 const REFRESH_BATCH_ITEMS = 20;
@@ -33,30 +35,28 @@ async function refreshedBatch(
     })
     .from(items)
     .where(listed);
-  const refreshes = rows.map((row) => ({
-    cleared: clearedForRefetch(db, stillUnrefreshed(row.itemId)),
-    opening: openingItemJob(db, {
+  const refreshes = rows.map((row): Change<OpenedJobs> => {
+    const opening = openingItemJob(db, {
       kind: "fetch",
       address: spellingOf(row),
       now,
       where: stillUnrefreshed(row.itemId),
-    }),
-  }));
-  const writes = refreshes.flatMap(({ cleared, opening }) => [...cleared, opening]);
-  const results = await batchedUnlessHeld(db, writes, holding, {
+    });
+
+    return {
+      before: [],
+      writes: [...clearedForRefetch(db, stillUnrefreshed(row.itemId)), opening],
+      read: (resultOf) => resultOf(opening),
+    };
+  });
+  const committed = await committedUnlessHeld(db, { refreshed: eachOf(refreshes) }, holding, {
     removed: 0,
     refreshed: db.$count(items, sql`${listed} and ${unrefreshed(downloadedAt)}`),
   });
 
-  if (results === "held") return "held";
+  if (committed === "held") return "held";
 
-  await enqueueRows(
-    ports,
-    openedBy(
-      refreshes.map(({ opening }) => opening),
-      resultsOf(writes, results),
-    ),
-  );
+  await enqueueRows(ports, committed.refreshed.flat());
 
   return "withdrawn";
 }

@@ -2,7 +2,7 @@ import { eq, sql } from "drizzle-orm";
 
 import { parseLink, redditRefOf } from "../../../core/contract/links.ts";
 import type { Link } from "../../../core/contract/links.ts";
-import { resultsOf } from "../../../core/kernel/batch-results.ts";
+import { commit, sequence, written } from "../../../core/kernel/change.ts";
 import { enqueueRows } from "../../../core/kernel/job-rows.ts";
 import { storedLink } from "../../../core/kernel/link-naming.ts";
 import type { AliasedItem } from "../../../core/kernel/link-naming.ts";
@@ -57,21 +57,28 @@ async function promotedAndKept(ports: Ports, resolved: Readonly<Resolved>): Prom
     now: Date.now(),
   });
   const read = itemRead(db, eq(items.normalizedUrl, link.normalizedUrl));
-  const writes = [
-    ...promotion.writes,
-    aliasRaised(db, resolved, paste.address, link),
-    recordAlias(db, resolved, paste.address, link),
-    read,
-  ];
-  const promoted = await heldBatch(db, writes, noRival);
+  const promoted = await commit(
+    db,
+    {
+      paste: sequence({
+        opened: promotion,
+        alias: written([
+          aliasRaised(db, resolved, paste.address, link),
+          recordAlias(db, resolved, paste.address, link),
+        ]),
+        items: { before: [], writes: [read], read: (resultOf) => resultOf(read) },
+      }),
+    },
+    noRival,
+  );
 
   if (promoted === null) return null;
 
-  const resultOf = resultsOf(writes, promoted);
+  const { opened, items: found } = promoted.paste;
 
-  await enqueueRows(ports, promotion.opened(resultOf));
+  await enqueueRows(ports, opened);
 
-  const [item] = resultOf(read);
+  const [item] = found;
 
   return item === undefined ? null : { kind: "saved", item, created: false };
 }
@@ -82,8 +89,8 @@ function promotedOnRefresh(ports: Ports, resolved: Readonly<Resolved>): Promise<
 
   return writeQueued(ports, paste, link, {
     guard: holdsNoRival(db, resolved, link),
-    before: promotionClosingJobs(db, resolved, link),
-    after: [recordAlias(db, resolved, paste.address, link)],
+    promoted: promotionClosingJobs(db, resolved, link),
+    recorded: [recordAlias(db, resolved, paste.address, link)],
   });
 }
 
@@ -99,7 +106,7 @@ export async function saveResolved(
 
   const added = await writeQueued(ports, paste, link, {
     guard: sql`${noRival} and ${holdsNoItem(db, link.normalizedUrl)} and ${holdsNoUnresolvedItem(db, resolved)}`,
-    after: [recordAlias(db, resolved, paste.address, link)],
+    recorded: [recordAlias(db, resolved, paste.address, link)],
   });
 
   return added ?? promotedAndKept(ports, resolved);
@@ -113,7 +120,7 @@ async function saveKept(
   const holds = holdsAlias(db, shortLink, stale);
 
   if (existing === "refresh") {
-    return writeQueued(ports, paste, stale, { guard: holds, after: [] });
+    return writeQueued(ports, paste, stale, { guard: holds });
   }
 
   const kept = await heldBatch(db, [itemRead(db, eq(items.id, stale.id))] as const, holds);

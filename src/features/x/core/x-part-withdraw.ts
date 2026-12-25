@@ -1,18 +1,18 @@
 import { eq } from "drizzle-orm";
-import type { BatchItem } from "drizzle-orm/batch";
 
-import { resultsOf } from "../../../core/kernel/batch-results.ts";
-import type { ResultOf } from "../../../core/kernel/batch-results.ts";
+import { sequence, together, written } from "../../../core/kernel/change.ts";
+import type { Change } from "../../../core/kernel/change.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { answeringRefusal } from "../../../core/kernel/guards.ts";
 import { restartedItemRead } from "../../../core/kernel/job-close.ts";
 import { enqueueRows } from "../../../core/kernel/job-rows.ts";
+import type { OpenedJobs } from "../../../core/kernel/job-rows.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { libraryHoldRead } from "../../../core/kernel/restore-hold.ts";
 import { itemRevisions, items } from "../../../core/kernel/schema.ts";
 import { sameLibraryOpen } from "./x-check-lease.ts";
 import type { Counted, Holding } from "./x-check-state.ts";
-import { batchedUnlessHeld, unmoved } from "./x-reply-withdraw.ts";
+import { committedUnlessHeld, unmoved } from "./x-reply-withdraw.ts";
 import type { Withdrawn } from "./x-reply-withdraw.ts";
 
 export function storedState(db: Database, itemId: number) {
@@ -50,40 +50,56 @@ export async function onceUnmoved(
   return answeringRefusal("outcome", attempt, "held" as const);
 }
 
-interface Opening {
-  readonly writes: ReadonlyArray<BatchItem<"sqlite">>;
-  readonly opened: (resultOf: ResultOf) => ReadonlyArray<Readonly<{ id: number }>>;
-}
-
 interface Part {
   readonly address: string;
   readonly revision: number;
-  readonly writes: ReadonlyArray<BatchItem<"sqlite">>;
-  readonly redigest: Readonly<Opening> | null;
+  readonly dropped: Change;
+  readonly dependents: Readonly<Record<string, Change<OpenedJobs | null>>>;
+  readonly redigest: Change<OpenedJobs> | null;
   readonly counted: Counted;
+}
+
+export function partChanges(
+  db: Database,
+  itemId: number,
+  { address, dropped, dependents, redigest }: Readonly<Omit<Part, "revision" | "counted">>,
+  now: number,
+) {
+  const restarted = restartedItemRead(db, itemId, { address, now });
+
+  return {
+    dependents: together(dependents),
+    part: sequence({
+      dropped,
+      fetch: { before: [], writes: restarted.writes, read: restarted.opened },
+      digest: redigest ?? written([]),
+    }),
+  };
 }
 
 export async function partWithdrawn(
   ports: Readonly<Pick<Ports, "db" | "jobs">>,
   itemId: number,
-  { address, revision, writes, redigest, counted }: Readonly<Part>,
+  part: Readonly<Part>,
   { now, holding }: Readonly<{ now: number; holding: Readonly<Holding> }>,
 ): Promise<Withdrawn> {
   const { db } = ports;
-  const read = restartedItemRead(db, itemId, { address, now });
-  const batch = [
-    unmoved(db, itemId, revision),
-    ...writes,
-    ...read.writes,
-    ...(redigest?.writes ?? []),
-  ];
-  const written = await batchedUnlessHeld(db, batch, holding, counted);
+  const committed = await committedUnlessHeld(
+    db,
+    { unmoved: unmoved(db, itemId, part.revision), ...partChanges(db, itemId, part, now) },
+    holding,
+    part.counted,
+  );
 
-  if (written === "held") return "held";
+  if (committed === "held") return "held";
 
-  const resultOf = resultsOf(batch, written);
+  const { fetch, digest } = committed.part;
 
-  await enqueueRows(ports, [...read.opened(resultOf), ...(redigest?.opened(resultOf) ?? [])]);
+  await enqueueRows(ports, [
+    ...Object.values(committed.dependents).flatMap((opened) => opened ?? []),
+    ...fetch,
+    ...(digest ?? []),
+  ]);
 
   return "withdrawn";
 }

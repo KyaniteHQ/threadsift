@@ -1,11 +1,12 @@
 import type { Link } from "../../../core/contract/links.ts";
 import type { SuppliedPage } from "../../../core/contract/supplied-page.ts";
+import { commit, sequence, written } from "../../../core/kernel/change.ts";
 import { answeringRefusal, insertGuard } from "../../../core/kernel/guards.ts";
 import { enqueueItemJobs } from "../../../core/kernel/job-rows.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { queuedPage } from "../../item/core/pasted-item.ts";
 import { hasNoThread } from "../../thread/core/thread-store.ts";
-import { guardedItemWrite, itemAt, knownItem, writeQueued } from "./item-queue.ts";
+import { itemAt, knownItem, writeQueued } from "./item-queue.ts";
 import type { Around, Existing, Paste, Saved } from "./item-queue.ts";
 import { withoutContent } from "./thread-requirements.ts";
 import type { ContentPolicy } from "./thread-requirements.ts";
@@ -36,7 +37,7 @@ export async function saveLinked(
   const { db } = ports;
 
   const around: Around | undefined =
-    existing === "keep" ? { guard: holdsNoItem(db, link.normalizedUrl), after: [] } : undefined;
+    existing === "keep" ? { guard: holdsNoItem(db, link.normalizedUrl) } : undefined;
 
   return (await writeQueued(ports, paste, link, around)) ?? knownItem(db, link.normalizedUrl);
 }
@@ -52,8 +53,6 @@ export async function savePaged(
 ): Promise<Saved | null | typeof LONG_SAVED_LINK> {
   const { db } = ports;
   const { normalizedUrl } = link;
-  const { insert, rest } = queuedPage(db, paste, link, JSON.stringify(page));
-
   const policyGuard =
     policy === "only-without-content"
       ? withoutContent(normalizedUrl)
@@ -61,13 +60,17 @@ export async function savePaged(
         ? hasNoThread(normalizedUrl)
         : undefined;
   const shortLink = insertGuard(db, holdsShortAddress(db, normalizedUrl), "outcome");
-  const inserted = await answeringRefusal(
+  const saving = sequence({
+    page: queuedPage(db, paste, link, JSON.stringify(page)),
+    shortLink: written([shortLink]),
+  });
+  const saved = await answeringRefusal(
     "outcome",
-    () => guardedItemWrite(db, policyGuard, insert, [shortLink, ...rest]),
+    () => commit(db, { saving }, policyGuard),
     LONG_SAVED_LINK,
   );
 
-  if (inserted === LONG_SAVED_LINK || inserted === null) return inserted;
+  if (saved === LONG_SAVED_LINK || saved === null) return saved;
 
-  return savedItem(ports, normalizedUrl, inserted.length > 0);
+  return savedItem(ports, normalizedUrl, saved.saving.page.created);
 }

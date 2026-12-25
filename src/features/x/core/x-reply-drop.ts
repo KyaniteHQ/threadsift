@@ -1,6 +1,7 @@
 import { and } from "drizzle-orm";
 
 import { spellingOf } from "../../../core/contract/link-place.ts";
+import { written } from "../../../core/kernel/change.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { copiesOf, capturedFiles } from "../../../core/kernel/item-file-objects.ts";
 import { threadComments } from "../../../core/kernel/schema.ts";
@@ -10,10 +11,10 @@ import { xRepliesDropped, xRepliesOf } from "../../thread/core/thread-removal.ts
 import { authorReads, authorWithdrawal } from "./x-author-withdraw.ts";
 import type { AuthorsShown } from "./x-author-withdraw.ts";
 import type { WithdrawPorts } from "./x-check-withdraw.ts";
-import { replyCopyWrites } from "./x-derived-withdraw.ts";
+import { dependentsWithdrawn, replyCopiesWithdrawn } from "./x-derived-withdraw.ts";
 import type { TimedHolding } from "./x-part-withdraw.ts";
 import { onceUnmoved, partWithdrawn, storedState } from "./x-part-withdraw.ts";
-import { redigestWrites } from "./x-redigest.ts";
+import { redigested } from "./x-redigest.ts";
 import type { Withdrawn } from "./x-reply-withdraw.ts";
 import { deletedFilesQuietly } from "./x-withdraw-files.ts";
 
@@ -74,7 +75,7 @@ async function attempted(
 
   const rows = and(xRepliesOf(itemId), among(threadComments.id, replyIds));
   const redigest = dropped.some(({ kept }) => kept)
-    ? redigestWrites(db, itemId, { generation: item.generation, now, comments: { held, staying } })
+    ? redigested(db, itemId, { generation: item.generation, comments: { held, staying } })
     : null;
   const kept = stored.flatMap(({ id, kept: isKept, body }) =>
     isKept && !gone.has(id) && body !== null ? [body] : [],
@@ -89,10 +90,11 @@ async function attempted(
   const part = {
     address: spellingOf(item),
     revision: item.revision,
-    writes: [
-      ...drop.writes,
-      ...(redigest === null ? replyCopyWrites(db, itemId, replyIds, now) : []),
-    ],
+    dropped: written(drop.writes),
+    dependents:
+      redigest === null
+        ? replyCopiesWithdrawn(db, itemId, replyIds, now)
+        : dependentsWithdrawn(db, itemId, now),
     redigest,
     counted: { removed: db.$count(threadComments, rows), refreshed: 0 },
   };

@@ -5,6 +5,7 @@ import { catalogKey } from "../../../core/contract/catalog-key.ts";
 import type { Digest } from "../../../core/contract/digest-schema.ts";
 import type { CatalogTable } from "../../../core/kernel/catalog-tables.ts";
 import { TAG_USES, TOPIC_USES } from "../../../core/kernel/catalog-uses.ts";
+import { statementsOf } from "../../../core/kernel/change.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { loggedDigest, loggedTopic } from "../../../core/kernel/log-writes.ts";
 import {
@@ -145,7 +146,7 @@ function linkingDigest(db: Database, itemId: number, entries: CatalogEntries, ti
   return [
     newTopic(db, entries.topic),
     ...loggedTopic(db, entries.topic.key, bumpVersion(db)),
-    ...departingOverview(db, itemId, nextTopic).writes,
+    ...statementsOf(departingOverview(db, itemId, nextTopic)),
     ...STALE.digestLinked(db, { itemId, title, topicKey: entries.topic.key }),
     db
       .insert(tags)

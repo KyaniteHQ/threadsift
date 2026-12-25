@@ -4,11 +4,10 @@ import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Digest } from "../../../core/contract/digest-schema.ts";
 import type { Link } from "../../../core/contract/links.ts";
-import { resultsOf } from "../../../core/kernel/batch-results.ts";
+import { commit, sequence, written } from "../../../core/kernel/change.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { enqueueRows } from "../../../core/kernel/job-rows.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { heldBatch } from "../../../core/kernel/restore-hold.ts";
 import { items } from "../../../core/kernel/schema.ts";
 import { itemWhere } from "../../item/core/item-selection.ts";
 import type { ListedItemRow } from "../../item/core/item-selection.ts";
@@ -39,18 +38,6 @@ export function foundItem(item: ListedItemRow | undefined, normalizedUrl: string
   return item;
 }
 
-export async function guardedItemWrite(
-  db: Database,
-  condition: Readonly<SQLWrapper> | undefined,
-  { guarded, inserted }: ReturnType<typeof queuedItem>["insert"],
-  rest: Statements,
-) {
-  const writes = [...guarded, ...rest];
-  const written = await heldBatch(db, writes, condition);
-
-  return written === null ? null : resultsOf(writes, written)(inserted);
-}
-
 export async function itemAt(db: Database, normalizedUrl: string): Promise<ListedItemRow> {
   return foundItem(await itemWhere(db, eq(items.normalizedUrl, normalizedUrl)), normalizedUrl);
 }
@@ -63,8 +50,8 @@ export async function knownItem(db: Database, normalizedUrl: string): Promise<Sa
 
 export interface Around {
   readonly guard: Readonly<SQLWrapper>;
-  readonly before?: Statements;
-  readonly after: Statements;
+  readonly promoted?: Statements;
+  readonly recorded?: Statements;
 }
 
 export async function writeQueued(
@@ -74,20 +61,30 @@ export async function writeQueued(
   around?: Readonly<Around>,
 ): Promise<Saved | null> {
   const { db } = ports;
-  const { insert, opening, read, rest } = queuedItem(db, paste, link);
-  const writes = [...(around?.before ?? []), ...insert.guarded, ...rest, ...(around?.after ?? [])];
-  const written = await heldBatch(db, writes, around?.guard);
+  const saved = await commit(
+    db,
+    {
+      paste: sequence({
+        promoted: written(around?.promoted ?? []),
+        inserted: queuedItem(db, paste, link),
+        recorded: written(around?.recorded ?? []),
+      }),
+    },
+    around?.guard,
+  );
 
-  if (written === null) return null;
+  if (saved === null) return null;
 
-  const resultOf = resultsOf(writes, written);
-  const [item] = resultOf(read);
+  const {
+    created,
+    queued: { item, opened },
+  } = saved.paste.inserted;
 
-  await enqueueRows(ports, resultOf(opening));
+  await enqueueRows(ports, opened);
 
   return {
     kind: "saved",
     item: foundItem(item, link.normalizedUrl),
-    created: resultOf(insert.inserted).length > 0,
+    created,
   };
 }

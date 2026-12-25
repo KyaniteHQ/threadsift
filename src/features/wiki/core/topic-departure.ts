@@ -1,11 +1,12 @@
 import { and, eq, isNotNull, or, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
-import type { ResultOf } from "../../../core/kernel/batch-results.ts";
+import type { Change } from "../../../core/kernel/change.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { bestEffort } from "../../../core/kernel/failure-log.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { enqueueRows, openingTopicJob } from "../../../core/kernel/job-rows.ts";
+import type { OpenedJobs } from "../../../core/kernel/job-rows.ts";
 import { jobOpen } from "../../../core/kernel/job-tables.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
 import { items, jobs, topicPages, topics } from "../../../core/kernel/schema.ts";
@@ -31,7 +32,11 @@ export function restoredOverviews(db: Database) {
   return openingOverview(db, topics.id, coverageGaps(topics.id));
 }
 
-export function departingOverview(db: Database, itemId: number, nextTopic: SQL) {
+export function departingOverview(
+  db: Database,
+  itemId: number,
+  nextTopic: SQL,
+): Change<OpenedJobs> {
   const topic = topicOf(itemId);
   const leaving = sql`${topic} is not ${nextTopic}`;
   const emptied = sql`not exists (select 1 from ${items} as member where member.topic_id = ${topic} and member.id <> ${itemId})`;
@@ -42,16 +47,16 @@ export function departingOverview(db: Database, itemId: number, nextTopic: SQL) 
     topic,
     sql`${leaving} and (${hasBuiltItem(topic, itemId)} or exists (${removedItemIds(topic)}))`,
   );
-  const writes = [
+  const before = [
     db.delete(topicPages).where(and(pageLeft, emptied)),
     db
       .update(topicPages)
       .set({ overview: null, revision: sql`${topicPages.revision} + 1` })
       .where(and(pageLeft, isNotNull(topicPages.overview))),
     opening,
-  ] as const;
+  ];
 
-  return { writes, opened: (resultOf: ResultOf) => resultOf(opening) };
+  return { before, writes: [], read: (resultOf) => resultOf(opening) };
 }
 
 export async function enqueueOverviewsOf(ports: JobPorts, itemId: number): Promise<void> {

@@ -5,11 +5,12 @@ import { alias } from "drizzle-orm/sqlite-core";
 import { spellingOf } from "../../../core/contract/link-place.ts";
 import { parseLink } from "../../../core/contract/links.ts";
 import type { Link } from "../../../core/contract/links.ts";
-import type { ResultOf } from "../../../core/kernel/batch-results.ts";
+import type { Change } from "../../../core/kernel/change.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { holdsNoRow } from "../../../core/kernel/guards.ts";
 import { closeItemJobs } from "../../../core/kernel/job-close.ts";
 import { openingItemJob } from "../../../core/kernel/job-rows.ts";
+import type { OpenedJobs } from "../../../core/kernel/job-rows.ts";
 import type { AliasedItem } from "../../../core/kernel/link-naming.ts";
 import { itemAliases, itemRevisions, items } from "../../../core/kernel/schema.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
@@ -124,7 +125,7 @@ export function promotionMovingFirstRead(
   short: Readonly<ShortLinkAlias>,
   link: Readonly<Link>,
   { address, now }: Readonly<{ address: string; now: number }>,
-) {
+): Change<OpenedJobs> {
   const { promotable, closing, promoting } = promotion(db, short, link);
   const changed = sql`(${items.source}, ${items.kind}) is not (${link.source}, ${link.kind})`;
 
@@ -136,13 +137,14 @@ export function promotionMovingFirstRead(
   });
 
   return {
+    before: [],
     writes: [
       ...STALE.itemChanged(db, sql`${promotable} and ${changed}`),
       ...closing,
       opening,
       promoting,
-    ] as const,
-    opened: (resultOf: ResultOf) => resultOf(opening),
+    ],
+    read: (resultOf) => resultOf(opening),
   };
 }
 

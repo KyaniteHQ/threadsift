@@ -3,9 +3,12 @@ import { and, eq, notExists, sql } from "drizzle-orm";
 import type { SuppliedDigest } from "../../../core/contract/digest-schema.ts";
 import type { Link } from "../../../core/contract/links.ts";
 import { pageCaptured } from "../../../core/kernel/captured-page.ts";
+import { sequence, written } from "../../../core/kernel/change.ts";
+import type { Change } from "../../../core/kernel/change.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { closeItemJobs } from "../../../core/kernel/job-close.ts";
 import { hasOpenJob, openingItemJob } from "../../../core/kernel/job-rows.ts";
+import type { OpenedJobs } from "../../../core/kernel/job-rows.ts";
 import { itemRevisions, items } from "../../../core/kernel/schema.ts";
 import {
   suppliedChangeOf,
@@ -17,6 +20,7 @@ import type { Concluded } from "../../media/core/details.ts";
 import { ownerOf } from "../../thread/core/thread-store.ts";
 import { itemInsert } from "./item-insert.ts";
 import { itemRead } from "./item-selection.ts";
+import type { ListedItemRow } from "./item-selection.ts";
 import { revisionRaised } from "./revision-write.ts";
 import { reopenedFetch, settle, staleDigestCleared } from "./settle.ts";
 import type { Settled } from "./settle.ts";
@@ -30,7 +34,16 @@ interface Pasted {
   readonly addedByToken: number | null;
 }
 
-export function queuedItem(
+interface Queued {
+  readonly item: ListedItemRow | undefined;
+  readonly opened: OpenedJobs;
+}
+
+export function queuedItem(db: Database, pasted: Readonly<Pasted>, link: Readonly<Link>) {
+  return sequence(queuedSteps(db, pasted, link));
+}
+
+function queuedSteps(
   db: Database,
   { originalUrl, address, digest, addedByToken }: Readonly<Pasted>,
   link: Readonly<Link>,
@@ -40,18 +53,19 @@ export function queuedItem(
   const opening = openingItemJob(db, { kind: "fetch", address, now, where: itemKey });
   const read = itemRead(db, itemKey);
 
-  return {
-    insert: itemInsert(db, { link, originalUrl, savedAt: now, addedByToken }),
-    opening,
-    read,
-    rest: [
+  const queued: Change<Queued> = {
+    before: [],
+    writes: [
       reopenedFetch(db, itemKey),
       opening,
       read,
       ...STALE.itemChanged(db, itemKey),
       ...suppliedChanged(db, itemKey, suppliedChangeOf(digest)),
-    ] as const,
+    ],
+    read: (resultOf) => ({ item: resultOf(read)[0], opened: resultOf(opening) }),
   };
+
+  return { created: itemInsert(db, { link, originalUrl, savedAt: now, addedByToken }), queued };
 }
 
 export function queuedPage(
@@ -62,17 +76,17 @@ export function queuedPage(
 ) {
   const { normalizedUrl } = link;
   const { address } = pasted;
-  const { insert, rest } = queuedItem(db, pasted, link);
+  const { created, queued } = queuedSteps(db, pasted, link);
 
-  return {
-    insert,
-    rest: [
+  return sequence({
+    created,
+    closed: written([
       staleDigestCleared(db, eq(items.normalizedUrl, normalizedUrl), page),
       ...closeItemJobs(db, ownerOf(normalizedUrl).id),
-      ...rest,
-      pageCaptured(db, { normalizedUrl, address, page }),
-    ] as const,
-  };
+    ]),
+    queued,
+    captured: written([pageCaptured(db, { normalizedUrl, address, page })]),
+  });
 }
 
 function settledWhileIdle(db: Database, itemId: number, settled: Readonly<Settled>) {
@@ -100,11 +114,11 @@ export function failedNewItem(
     fetched: Readonly<FailedFetch>;
     now: number;
   }>,
-) {
+): Change<ListedItemRow | undefined> {
   const itemKey = eq(items.normalizedUrl, link.normalizedUrl);
 
   const read = itemRead(db, itemKey);
-  const { guarded } = itemInsert(db, {
+  const insert = itemInsert(db, {
     link,
     originalUrl: address,
     savedAt: now,
@@ -112,7 +126,11 @@ export function failedNewItem(
     fetched: settle(fetched, now, "new"),
   });
 
-  return { writes: [...guarded, read, ...STALE.itemChanged(db, itemKey)] as const, read };
+  return {
+    before: [],
+    writes: [...insert.writes, read, ...STALE.itemChanged(db, itemKey)],
+    read: (resultOf) => resultOf(read)[0],
+  };
 }
 
 export function failedItemAgain(
@@ -120,15 +138,16 @@ export function failedItemAgain(
   itemId: number,
   fetched: Readonly<FailedFetch>,
   now: number,
-) {
+): Change<ListedItemRow | undefined> {
   const read = itemRead(db, eq(items.id, itemId));
 
   return {
+    before: [],
     writes: [
       ...settledWhileIdle(db, itemId, settle(fetched, now)),
       revisionRaised(db, eq(itemRevisions.itemId, itemId)),
       read,
-    ] as const,
-    read,
+    ],
+    read: (resultOf) => resultOf(read)[0],
   };
 }

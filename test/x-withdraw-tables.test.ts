@@ -5,7 +5,8 @@ import { SQLiteDeleteBase } from "drizzle-orm/sqlite-core";
 import { it } from "vitest";
 import { z } from "zod";
 
-import { postDataDropped } from "../src/features/x/core/x-check-withdraw.ts";
+import { together } from "../src/core/kernel/change.ts";
+import { postDataWithdrawn } from "../src/features/x/core/x-check-withdraw.ts";
 import { databaseOf, instanceDatabase } from "./instance-database.ts";
 
 const REMOVED = [
@@ -72,7 +73,8 @@ it("removes or names every table with rows of an Item when its X post is withdra
      from sqlite_master child, pragma_foreign_key_list(child.name) reference
      where child.type = 'table'`,
   );
-  const deletes = postDataDropped(instance.db, 1, 0).flatMap((write) =>
+  const { before, writes } = together(postDataWithdrawn(instance.db, 1, "absent", 0));
+  const deletes = [...before, ...writes].flatMap((write) =>
     is(write, SQLiteDeleteBase) ? [write.toSQL().sql] : [],
   );
 

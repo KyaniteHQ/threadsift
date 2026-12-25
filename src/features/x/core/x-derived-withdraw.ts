@@ -1,11 +1,11 @@
 import { and, eq, or, sql } from "drizzle-orm";
-import type { BatchItem } from "drizzle-orm/batch";
 
 import {
   deletedUndigestedTasks,
   sentRepliesCleared,
   sentTextCleared,
 } from "../../../core/kernel/ai-task-rows.ts";
+import { beforeWrites, written } from "../../../core/kernel/change.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { markerCleared } from "../../../core/kernel/digest-marker.ts";
 import { digestDropped } from "../../../core/kernel/digest-stored.ts";
@@ -18,33 +18,41 @@ import { suppliedDropped } from "../../../core/kernel/supplied-digest.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
 import { itemTagsUnlinked } from "../../wiki/core/catalog.ts";
 import { retiredAbout } from "../../wiki/core/proposal-retire.ts";
+import { departingOverview } from "../../wiki/core/topic-departure.ts";
 
-export function derivedWrites(
-  db: Database,
-  itemId: number,
-  now: number,
-): ReadonlyArray<BatchItem<"sqlite">> {
-  return [
-    ...STALE.itemDependents(db, itemId),
-    itemLogDropped(db, itemId),
-    relatedRowsDropped(db, or(eq(relatedItems.itemId, itemId), eq(relatedItems.relatedId, itemId))),
+export function dependentsWithdrawn(db: Database, itemId: number, now: number) {
+  const linked = or(eq(relatedItems.itemId, itemId), eq(relatedItems.relatedId, itemId));
+  const picking = and(eq(jobs.itemId, itemId), eq(jobs.kind, "related_pick")) ?? sql`0`;
+
+  return {
+    topic: departingOverview(db, itemId, sql`null`),
+    vault: beforeWrites(STALE.itemDependents(db, itemId)),
+    proposals: beforeWrites(retiredAbout(db, itemId)),
+    exports: beforeWrites(retiredExports(db, now)),
+    log: written([itemLogDropped(db, itemId)]),
+    related: written([relatedRowsDropped(db, linked), ...closeMatchingJobs(db, picking)]),
+  };
+}
+
+export function digestWithdrawn(db: Database, itemId: number) {
+  return written([
     itemTagsUnlinked(db, itemId),
     digestDropped(db, itemId),
     suppliedDropped(db, eq(items.id, itemId)),
     markerCleared(db, itemId),
     deletedUndigestedTasks(db, eq(aiTasks.itemId, itemId)),
     ...sentTextCleared(db, itemId),
-    ...closeMatchingJobs(db, and(eq(jobs.itemId, itemId), eq(jobs.kind, "related_pick")) ?? sql`0`),
-    ...retiredAbout(db, itemId),
-    ...retiredExports(db, now),
-  ];
+  ]);
 }
 
-export function replyCopyWrites(
+export function replyCopiesWithdrawn(
   db: Database,
   itemId: number,
   gone: ReadonlyArray<string>,
   now: number,
-): ReadonlyArray<BatchItem<"sqlite">> {
-  return [sentRepliesCleared(db, itemId, gone), ...retiredExports(db, now)];
+) {
+  return {
+    exports: beforeWrites(retiredExports(db, now)),
+    sent: beforeWrites([sentRepliesCleared(db, itemId, gone)]),
+  };
 }

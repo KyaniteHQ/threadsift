@@ -3,19 +3,9 @@ import assert from "node:assert/strict";
 import { afterAll, beforeAll, it } from "vitest";
 import { z } from "zod";
 
-import { projectText } from "../src/core/contract/text-projection.ts";
-import { selectorIn } from "./highlight-selector.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { supplyDigest } from "./supplied-digest-fixtures.ts";
 import { appliedUnderLease } from "./x-lease-apply.ts";
-import { DIGEST, xClient } from "./x-thread-client.ts";
-import { reply, thread } from "./x-thread-fixtures.ts";
-
-const OWN = "The own words of the post.";
-const QUOTED = "The quoted words of carol.";
-const FOLLOW_UP = "The later words of the author.";
-const KEPT = "The kept words of bob.";
-const PLAIN = "The plain words of dave.";
+import { fullXItem } from "./x-withdraw-item.ts";
 
 const COUNTED = {
   digests: 1,
@@ -113,62 +103,6 @@ beforeAll(async () => {
 
 afterAll(() => instance.close());
 
-async function marked(itemId: number, text: string, words: string, commentId?: string) {
-  const { revisions } = (await instance.detail(itemId)).highlights;
-  const answer = await instance.send("POST", `/api/items/${String(itemId)}/highlights`, {
-    target: commentId === undefined ? { kind: "post" } : { kind: "comment", commentId },
-    revision: commentId === undefined ? revisions.post : revisions.comments,
-    selector: selectorIn(projectText(text), words),
-  });
-
-  assert.equal(answer.status, 201, answer.body);
-}
-
-async function fullItem(post: bigint) {
-  const id = String(post);
-  const [quoted, followUp, kept, plain] = [post - 1n, post + 2n, post + 3n, post + 4n].map(String);
-
-  assert.ok(quoted !== undefined && followUp !== undefined);
-  assert.ok(kept !== undefined && plain !== undefined);
-
-  const value = thread(
-    [
-      reply(post + 2n, id, { author: "someone", text: FOLLOW_UP }),
-      reply(post + 3n, id, { text: KEPT }),
-      reply(post + 4n, id, { author: "dave", text: PLAIN }),
-    ],
-    { id, text: OWN },
-  );
-  const paste = {
-    url: `https://x.com/someone/status/${id}`,
-    content: JSON.stringify({
-      ...value,
-      post: {
-        ...value.post,
-        quoted: [{ id: quoted, author: "carol", text: QUOTED, postedAt: "2026-03-04T08:00:00Z" }],
-      },
-    }),
-  };
-  const { saved } = xClient(instance);
-  const { id: itemId } = await saved(paste);
-  const text = (await instance.detail(itemId)).postText ?? "";
-
-  await marked(itemId, text, "own words");
-  await marked(itemId, text, "quoted words");
-  await marked(itemId, text, "later words");
-  await marked(itemId, KEPT, "kept words", kept);
-  await marked(itemId, PLAIN, "plain words", plain);
-  await saved({ ...paste, digest: { ...DIGEST, keptComments: [kept] } });
-  await instance.settledItem(itemId);
-  await supplyDigest(instance, itemId, { ...DIGEST, keptComments: [] });
-
-  const path = `/api/items/${String(itemId)}/note`;
-
-  assert.equal((await instance.send("PUT", path, { body: "Mine.", revision: 0 })).status, 200);
-
-  return { itemId, id, quoted, followUp, kept, plain };
-}
-
 function rowsOf(itemId: number) {
   const { rows } = instance.database;
   const tables = rows(
@@ -215,9 +149,9 @@ it.each<Removal>(REMOVALS)(
   async ({ part, action = "delete", unplaced = false, lost }) => {
     post += 100n;
 
-    const item = await fullItem(post);
+    const item = await fullXItem(instance, post);
     const { itemId } = item;
-    const beside = await fullItem(post + 50n);
+    const beside = await fullXItem(instance, post + 50n);
     const untouched = rowsOf(beside.itemId);
     const full = left(itemId);
 

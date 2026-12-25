@@ -111,7 +111,7 @@ export function refusedByGuard(cause: unknown): boolean {
   return refusalOf(cause) !== null;
 }
 
-export async function answeringRefusal<Result, Answer>(
+export async function answeringRefusal<Result, const Answer>(
   refusal: Refusal,
   run: () => Promise<Result>,
   answer: Answer,

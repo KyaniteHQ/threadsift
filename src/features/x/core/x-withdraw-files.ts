@@ -1,5 +1,6 @@
 import { and, eq, isNotNull } from "drizzle-orm";
 
+import type { Change } from "../../../core/kernel/change.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { removedExportObjects, retiredExportRuns } from "../../../core/kernel/export-retire.ts";
 import { bestEffort } from "../../../core/kernel/failure-log.ts";
@@ -16,28 +17,26 @@ async function libraryOpen(db: Database): Promise<void> {
   if (await restoreHoldsLibrary(db)) throw new LibraryHeld("A Restore holds the library");
 }
 
-export function itemFileReads(db: Database, itemId: number) {
-  return [
-    copiesOf(db, itemId),
-    db
-      .select({ key: items.postTextKey })
-      .from(items)
-      .where(and(eq(items.id, itemId), isNotNull(items.postTextKey))),
-    db
-      .select({ key: media.fileKey })
-      .from(media)
-      .where(and(eq(media.itemId, itemId), isNotNull(media.fileKey))),
-  ] as const;
-}
+export function itemFileKeys(db: Database, itemId: number): Change<ReadonlyArray<string>> {
+  const copies = copiesOf(db, itemId);
+  const texts = db
+    .select({ key: items.postTextKey })
+    .from(items)
+    .where(and(eq(items.id, itemId), isNotNull(items.postTextKey)));
+  const images = db
+    .select({ key: media.fileKey })
+    .from(media)
+    .where(and(eq(media.itemId, itemId), isNotNull(media.fileKey)));
 
-export function keysRead(
-  copies: Parameters<typeof capturedFiles>[1],
-  ...reads: ReadonlyArray<ReadonlyArray<Readonly<{ key: string | null }>>>
-): ReadonlyArray<string> {
-  return capturedFiles(
-    reads.flat().flatMap(({ key }) => (key === null ? [] : [key])),
-    copies,
-  );
+  return {
+    before: [copies, texts, images],
+    writes: [],
+    read: (resultOf) =>
+      capturedFiles(
+        [...resultOf(texts), ...resultOf(images)].flatMap(({ key }) => key ?? []),
+        resultOf(copies),
+      ),
+  };
 }
 
 export async function deletedFilesQuietly(
