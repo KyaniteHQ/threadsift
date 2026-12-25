@@ -8,7 +8,7 @@ import {
   parseFileKey,
 } from "../contract/file-keys.ts";
 import type { Database } from "../kernel/database.ts";
-import { HOLDS_LIBRARY } from "../library-hold/restore-hold.ts";
+import { HOLDS_LIBRARY, holdsNoRestore } from "../library-hold/restore-hold.ts";
 import { itemFileObjects, restoreRuns } from "../schema/schema.ts";
 import type { RestoreRow } from "../schema/schema.ts";
 
@@ -109,7 +109,6 @@ export function publication(
   };
 }
 
-const NO_HOLD = sql`not exists (select 1 from ${restoreRuns} where ${HOLDS_LIBRARY})`;
 const ABANDONED = sql<number>`(published = 0 or restore_id is not (
   select id from restores where id = ${CURRENT_RUN} and generation_files = 1 and state <> 'cancelled')
   or (not exists (select 1 from items where post_text_key = item_file_objects.key)
@@ -117,7 +116,9 @@ const ABANDONED = sql<number>`(published = 0 or restore_id is not (
 
 export function retireObjects(db: Database, rows: ReadonlyArray<ObjectRow>, undoRun?: number) {
   const eligible =
-    undoRun === undefined ? and(NO_HOLD, ABANDONED) : eq(itemFileObjects.restoreId, undoRun);
+    undoRun === undefined
+      ? and(holdsNoRestore(db), ABANDONED)
+      : eq(itemFileObjects.restoreId, undoRun);
   return db
     .delete(itemFileObjects)
     .where(
@@ -162,7 +163,7 @@ export async function abandonedObjects(db: Database, after: string | null, limit
       key: itemFileObjects.key,
       restoreId: itemFileObjects.restoreId,
       absent: itemFileObjects.absent,
-      free: sql<number>`${NO_HOLD}`.as("free"),
+      free: sql<number>`${holdsNoRestore(db)}`.as("free"),
       abandoned: ABANDONED.as("abandoned"),
     })
     .from(itemFileObjects)

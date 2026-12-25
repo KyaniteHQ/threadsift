@@ -11,7 +11,7 @@ import type { VaultLease } from "./vault-state.ts";
 export async function requeueItemNotes(db: Database, lease: Readonly<VaultLease>): Promise<void> {
   if (lease.itemNoteFormat >= ITEM_NOTE_FORMAT) return;
 
-  await guardedBatch(db, activeVault(lease), [
+  await guardedBatch(db, activeVault(db, lease), [
     ...STALE.itemChanged(db, sql`1`),
     db.update(vaultSettings).set({ itemNoteFormat: ITEM_NOTE_FORMAT }).where(vaultHolding(lease)),
   ]);
