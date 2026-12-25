@@ -182,7 +182,7 @@ export const VerifyResultSchema = z.discriminatedUnion("kind", [
       .readonly()
       .optional()
       .describe(
-        "The models that the Provider reported for this answer. Absent when it reports none.",
+        "The models that answered, as the Provider reported them. An HTTP Provider that reports none has the requested model here. Absent for Codex, Workers AI and Grok Bot.",
       ),
   }),
   AiRefusedSchema,
