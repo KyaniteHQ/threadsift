@@ -131,12 +131,13 @@ function deployed(
   });
   const made = readFileSync(calls, "utf8").split("\n");
   const migrated = made.findIndex((call) => call.includes(`d1 migrations apply ${DATABASE}`));
+  const built = made.findIndex((call) => call.includes("cf build"));
   const published = made.findIndex(
-    (call) => call.includes("cf deploy") && !call.includes("--dry-run"),
+    (call) => call.includes("cf deploy --prebuilt") && !call.includes("--dry-run"),
   );
   const restored = made.find((call) => call.includes("deployments create"));
 
-  return { status, stderr, migrated, published, restored, made };
+  return { status, stderr, built, migrated, published, restored, made };
 }
 
 describe("a Worker deploy brings the database up to date before the new code serves it", () => {
@@ -146,15 +147,15 @@ describe("a Worker deploy brings the database up to date before the new code ser
 
     writeFileSync(secrets, JSON.stringify({ ...USABLE, OWNER_RESET_CODE: "r".repeat(32) }));
 
-    const { status, stderr, migrated, published, made } = deployed(
+    const { status, stderr, built, migrated, published, made } = deployed(
       process.execPath,
       [join(REPOSITORY, "tools", "deploy-worker.ts"), "--secrets-file", secrets],
       folder.path,
     );
 
     assert.equal(status, 0, stderr);
-    assert.ok(migrated >= 0 && migrated < published, `${String(migrated)} ${String(published)}`);
-    assert.match(made[published] ?? "", /secrets=.*\bOWNER_RESET_CODE\b/u);
+    assert.ok(built >= 0 && built < migrated && migrated < published, made.join("\n"));
+    assert.match(made[built] ?? "", /secrets=.*\bOWNER_RESET_CODE\b/u);
   });
 
   it("creates the database of a first install and migrates it before the deploy", () => {
@@ -194,6 +195,24 @@ describe("a Worker deploy brings the database up to date before the new code ser
     assert.ok(!made.some((call) => call.includes("d1 create")));
   });
 
+  it("leaves the database as it is when the build of pnpm run deploy fails", () => {
+    using folder = mkdtempDisposableSync(join(tmpdir(), "threadsift-deploy-"));
+    const secrets = join(folder.path, "secrets.json");
+
+    writeFileSync(secrets, JSON.stringify(USABLE));
+
+    const { status, migrated, published } = deployed(
+      process.execPath,
+      [join(REPOSITORY, "tools", "deploy-worker.ts"), "--secrets-file", secrets],
+      folder.path,
+      { brokenBuild: "yes" },
+    );
+
+    assert.equal(status, 1);
+    assert.equal(migrated, -1);
+    assert.equal(published, -1);
+  });
+
   it("leaves the live database as it is when the build fails", () => {
     const { status, migrated, published } = live({ brokenBuild: "yes" });
 
@@ -218,10 +237,11 @@ function live(options?: Parameters<typeof deployed>[3]) {
 
 describe("the live deploy puts the earlier Worker back when the new one does not answer", () => {
   it("applies the D1 migrations first and leaves a Worker that answers", () => {
-    const { status, stderr, migrated, published, restored, made } = live();
+    const { status, stderr, built, migrated, published, restored, made } = live();
 
     assert.equal(status, 0, stderr);
-    assert.ok(migrated >= 0 && migrated < published, `${String(migrated)} ${String(published)}`);
+    assert.ok(built >= 0 && built < migrated && migrated < published, made.join("\n"));
+    assert.match(made[built] ?? "", / --mode live /u);
     assert.match(made[published] ?? "", / --mode live /u);
     assert.equal(restored, undefined);
   });
