@@ -58,9 +58,9 @@ export const REDDIT_ACCOUNT_TEXT = {
   reconnectExtension: "Reconnect with the extension",
   reconnectingExtension: "Reconnecting with the extension…",
   extensionMissing:
-    "The extension didn’t answer; it may not be installed or turned on. Use Connect Reddit in Threadsift extension settings, or paste the cookie into Session cookie.",
+    "The extension didn’t answer; it may not be installed or turned on. Press Connect Reddit in Threadsift extension settings, or paste the cookie into Session cookie.",
   extensionNoAccess:
-    "The extension is missing a browser permission, so nothing was sent. In Threadsift extension settings, use Connect Reddit to allow access to cookies and reddit.com, or Save settings to allow access to the Threadsift address.",
+    "The extension is missing a browser permission, so nothing was sent. In Threadsift extension settings, press Connect Reddit to allow access to cookies and reddit.com, or Save settings to allow access to the Threadsift address.",
   extensionSignedOut: "This browser isn’t signed in to Reddit. Sign in and try again.",
   extensionScopeRefused:
     "The extension’s agent token needs the Read and Reddit scopes. Create one with Read, Add and Reddit under Agent tokens, then enter it in Threadsift extension settings.",

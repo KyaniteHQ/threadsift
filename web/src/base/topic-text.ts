@@ -8,7 +8,7 @@ export const TOPIC_PAGE = {
     "Couldn’t write the overview during a restore. Press Write overview again after it finishes, or cancel it under Backup in Settings.",
   overviewNone: "No overview yet",
   writeOverview: "Write overview",
-  noProvider: "Save a provider to write an overview. This topic’s items still show on this page.",
+  noProvider: "Save a provider to write an overview.",
   loading: "Loading topic…",
   itemsHeading: "Items",
   emptyHeading: "No items in this topic",

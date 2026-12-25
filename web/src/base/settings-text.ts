@@ -5,7 +5,7 @@ export const SETTINGS_PAGE = {
   show: "Show",
   about: "About {name}",
   keyReady: "Your new owner key is ready",
-  keyUnconfirmed: "The new owner key was not confirmed",
+  keyUnconfirmed: "Couldn’t confirm the new owner key",
   tokenReady: "Your new agent token is ready",
 } as const;
 

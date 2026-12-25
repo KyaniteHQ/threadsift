@@ -24,13 +24,14 @@ export const EXPORT_TEXT = {
   removing: "Deleting…",
   download: "Download",
   downloading:
-    "Your browser shows the download’s progress. A download that breaks off has to start again from the beginning.",
+    "Your browser shows the download’s progress. An interrupted download has to start over.",
   running: "Exporting…",
   ready: "Export ready",
   startFailed: "Couldn’t start the export. Try again.",
-  pendingInput: "This zip holds a digest or a page from your browser that wasn’t published yet.",
+  pendingInput:
+    "This zip includes a digest or a page from your browser that Threadsift hadn’t finished adding.",
   startRestoring:
-    "Couldn’t start the export during a restore. Try again after it finishes, or use Resume restore or Cancel restore if it stopped.",
+    "Couldn’t start the export during a restore. Try again after it finishes, or press Resume restore or Cancel restore if it stopped.",
   stopFailed: "Couldn’t stop the export. It may still be running. Try again.",
   removeFailed: "Couldn’t delete the export. Try again.",
 } as const;
@@ -58,14 +59,14 @@ const NO_RESTORE = "No instance can restore this zip.";
 const WORKER_DOWNLOAD = "On Cloudflare, downloading a zip this large hasn’t been tested.";
 
 const FAILURE_TEXT = {
-  "gave-up": `The export failed after ${String(MAX_ATTEMPTS)} tries on one step. Start export runs it from the beginning.`,
+  "gave-up": `The export failed after ${String(MAX_ATTEMPTS)} tries on one step. Press Start export to run it from the beginning.`,
   "list-changed": "The export stopped because this instance was updated while it ran.",
   "record-refused":
     "The export stopped because one item holds a saved page that a restore could not read back.",
   "library-busy":
-    "The export stopped because the library kept changing while it ran. Wait until imports and digests have finished, then use Start export.",
+    "The export stopped because the library kept changing while it ran. Wait until imports and digests have finished, then press Start export.",
   "x-post-removed":
-    "The export was deleted because it included a post X required Threadsift to remove. Copies you already downloaded and the vault mirror’s Git history still hold it, but you can start a new export without it.",
+    "The export was deleted because it included a post X required Threadsift to remove. Copies you already downloaded and the vault mirror’s Git history still hold it. You can start a new export without it.",
 } as const satisfies Record<ShownExportFailure, string>;
 
 const UNITS = ["B", "kB", "MB", "GB", "TB"] as const;

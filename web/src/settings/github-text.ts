@@ -5,7 +5,7 @@ import { filled } from "../base/filled.ts";
 import { AI_TEXT } from "../data/ai-text.ts";
 
 export const GITHUB_TEXT = {
-  help: "A token is optional. Without one, GitHub allows 60 requests an hour for this instance’s internet address. With a token, GitHub allows 5,000 an hour.",
+  help: "A token is optional. Without one, GitHub allows 60 requests an hour for this instance’s internet address. With one, it allows 5,000.",
   createLink: "Create a token on GitHub",
   fieldLabel: "Token",
   tokenUnreadable: "This instance can’t read the saved token. Save a new one or remove it.",
@@ -22,7 +22,7 @@ export const GITHUB_TEXT = {
   removing: "Removing token…",
   removed: "Token removed",
   removeNothing: "No token saved",
-  invalidToken: `Enter at most ${groupedNumber(SECRET_INPUT_MAX)} characters, using ASCII letters, digits and punctuation only. Spaces, line breaks and non-ASCII characters aren’t allowed.`,
+  invalidToken: `Enter at most ${groupedNumber(SECRET_INPUT_MAX)} characters: ASCII letters, digits and punctuation, with no spaces or line breaks.`,
   notConfigured: "Save a token first.",
   wrongToken: "GitHub rejected the token. Check it and save again.",
   unreachable: "Couldn’t reach GitHub. Check the connection and try again.",

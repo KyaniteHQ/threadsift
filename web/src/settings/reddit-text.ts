@@ -1,5 +1,5 @@
 export const REDDIT_TEXT = {
-  help: "For Reddit links added without the extension, Threadsift can fill the post and its comments from the public Arctic Shift archive. It sends the archive only the post’s id. A connected Reddit account reads those links instead, and saving with the extension replaces the archive copy.",
+  help: "For Reddit links added without the extension, Threadsift can fill the post and its comments from the public Arctic Shift archive. It sends the archive only the post’s ID. A connected Reddit account reads those links instead, and saving with the extension replaces the archive copy.",
   fieldLabel: "Fill new Reddit links",
   optionOn: "On",
   optionOff: "Off",

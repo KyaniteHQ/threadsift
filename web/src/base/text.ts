@@ -70,7 +70,7 @@ export function noticeLine(key: NoticeKey): string {
 const NOTICE_DETAILS: Readonly<Partial<Record<NoticeKey, string>>> = {
   restoring:
     "Nothing was saved. Press Try again after the restore finishes, or cancel it under Backup in Settings.",
-  private: "Its address can’t be reached from the public internet, so the instance won’t fetch it.",
+  private: "This address isn’t reachable from the public internet, so Threadsift won’t fetch it.",
 };
 
 export const TOKEN_REFUSED = {
@@ -84,7 +84,7 @@ export const RETRY_LABEL = "Try again";
 export const NO_PAGE = {
   unreachable: UNREACHABLE,
   notLoaded: "Couldn’t load this page",
-  missing: "This page does not exist",
+  missing: "This page doesn’t exist",
   toLibrary: "Go to the library",
 } as const;
 
@@ -184,10 +184,10 @@ export const RESET_NOTE =
   "Other signed-in browsers get the defaults on their next load. Theme and Sort order stay the same.";
 
 export const NOT_SAVED: Readonly<Record<SharedKey, string>> = {
-  style: "Style was not saved. Choose it again.",
-  theme: "Theme was not saved. Choose it again.",
-  width: "Text width was not saved. Choose it again.",
-  images: "The Card images setting was not saved. Choose it again.",
+  style: "Couldn’t save Style. Choose it again.",
+  theme: "Couldn’t save Theme. Choose it again.",
+  width: "Couldn’t save Text width. Choose it again.",
+  images: "Couldn’t save Card images. Choose it again.",
 };
 
 export const MATCH_SYSTEM_NOTES = {
@@ -240,7 +240,7 @@ export const EMPTY_LIST = {
   heading: "No items yet",
   line: "Paste a link to a Reddit post, an X post, a GitHub repository or an article.",
   add: "Add a link",
-  noProvider: "Links can be saved now, but digests need a provider.",
+  noProvider: "You can save links now, but digests need a provider.",
 } as const;
 
 export const SOURCE_LABELS: Readonly<Record<Source, string>> = {
@@ -285,6 +285,6 @@ export const DEMO_TEXT = {
 } as const;
 
 export const OTHER_VERSION = {
-  text: "This page and Threadsift have different versions.",
+  text: "This page is from a different version of Threadsift.",
   reload: "Reload",
 } as const;

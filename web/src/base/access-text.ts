@@ -52,7 +52,7 @@ export const OWNER_KEY = {
   failed: "Couldn’t create a new owner key. Try again.",
   needsReset: "This instance needs a new owner key.",
   resetAfterSignOut: "Sign out to open the reset page.",
-  save: "Save this key in your password manager to sign in again. It’s shown only once.",
+  save: "Save this key in your password manager. You need it to sign in, and it’s shown only once.",
   keySaved: "This key is saved",
   activate: "Activate key",
   activating: "Activating…",
@@ -62,9 +62,9 @@ export const OWNER_KEY = {
     "Couldn’t confirm activation, and the time ran out. Try again to check whether this key is active.",
   overTitle: "Key not activated",
   expired:
-    "The time to activate this key ran out, so it won’t work. If you saved the key, delete it from your password manager.",
+    "This key wasn’t activated in time, so it won’t work. If you saved it, delete it from your password manager.",
   refused:
-    "This instance refused the key, so it won’t work. Another reset or a restart can cause this. If you saved the key, delete it from your password manager.",
+    "This instance refused the key, so it won’t work. Another reset or a restart can cause this. If you saved it, delete it from your password manager.",
   copyFailed: "The browser blocked copying. Copy the selected key from the field.",
 } as const;
 
@@ -118,10 +118,10 @@ export const RESET = {
   codeWrongLog: "That reset code is wrong or expired. Write a new one to the log.",
   usedLog: "That reset code was already used. Write a new one to the log.",
   notYetEnvironment:
-    "This instance does not have that code. Check that the line is in the container’s environment and that the container was recreated.",
+    "This instance doesn’t have that code. Check that the line is in the container’s environment and that the container was recreated.",
   notYetSecret:
-    "This instance does not have that code yet. Check that the secret is saved and deployed, then try again.",
-  notYetOwn: "This instance does not have that code. Check OWNER_RESET_CODE and try again.",
+    "This instance doesn’t have that code yet. Check that the secret is saved and deployed, then try again.",
+  notYetOwn: "This instance doesn’t have that code. Check OWNER_RESET_CODE and try again.",
   usedAutomatic: "That reset code was already used. This page made a new one.",
   usedOwn: "That reset code was already used. Set a new one or use the code made for you.",
   short: `This instance’s reset code is shorter than ${String(RESET_CODE_MIN)} characters. Use a longer one.`,
@@ -136,21 +136,21 @@ export const TIME_LEFT = {
 
 export const KEY_TIME = {
   running: "{left} left to activate this key.",
-  warning: "{left} left. Activate the key before then, or it won’t work.",
+  warning: "{left} left. After that, the key won’t work.",
   unknown: "The time left to activate this key isn’t known.",
 } as const;
 
 export const CODE_TIME = {
   running: "{left} left to use this code.",
-  warning: "{left} left. Reset the owner key before then.",
+  warning: "{left} left. After that, the code won’t work.",
   unknown: "The time left to use this code isn’t known.",
 } as const;
 
 export const SPENT_RESET_CODE = {
   secret:
-    "OWNER_RESET_CODE still holds a reset code that was already used. In the Cloudflare dashboard, open the Worker’s Settings, find OWNER_RESET_CODE under Runtime variables and secrets, choose Delete, then choose Delete & Deploy.",
+    "OWNER_RESET_CODE still holds a used reset code. In the Cloudflare dashboard, open the Worker’s Settings, find OWNER_RESET_CODE under Runtime variables and secrets, choose Delete, then choose Delete & Deploy.",
   environment:
-    "OWNER_RESET_CODE still holds a reset code that was already used. Delete it from the container’s environment and recreate the container.",
+    "OWNER_RESET_CODE still holds a used reset code. Delete it from the container’s environment and recreate the container.",
 } as const;
 
 export const SETTINGS = {
@@ -169,10 +169,10 @@ export const SETTINGS = {
     "Searches and opens items, topic pages, the Index, the Log, the Proposals page, the Highlights page and stored images.",
   scopeHintAdd: "Saves one link or a batch of links.",
   scopeHintDigest:
-    "Queues a digest or topic page overview again. With Add, a token can also send its own digest with a link.",
-  scopeHintDelete: "Removes an item.",
+    "Runs a digest or topic page overview again. With Add, a token can also send its own digest with a link.",
+  scopeHintDelete: "Deletes an item or replaces its saved content.",
   scopeHintReddit:
-    "Connects and disconnects your Reddit account for the browser extension. A token can never read the session back.",
+    "Connects and disconnects your Reddit account for the browser extension. A token can never read the saved session.",
   scopesRequired: "Select at least one scope.",
   scopesNone:
     "This token has no access because its scopes can’t be read. Revoke it and create a new one.",
@@ -183,8 +183,8 @@ export const SETTINGS = {
   tokenFromFailedAttempt: "May be from the failed attempt",
   tokensLoadFailed: "Couldn’t load agent tokens. Reload the page to try again.",
   revealTitleNamed: "New token: {name}",
-  revealScopes: "This token has these scopes: {scopes}.",
-  revealPaste: "This token won’t be shown again. Copy and paste it into the program’s settings.",
+  revealScopes: "Scopes: {scopes}.",
+  revealPaste: "Copy this token into the program’s settings now. It won’t be shown again.",
   tokenValue: "Token value",
   copy: "Copy",
   copied: "Copied",
@@ -203,8 +203,7 @@ export const SETTINGS = {
   revokeOneAsk: "Revoke 1 token? Programs using it will lose access. This can’t be undone.",
   revokeAll: "Revoke all tokens",
   revokeNamed: "Revoke {name}",
-  revokeEffect:
-    "This deletes the token at once. Programs using it will lose access. This can’t be undone.",
+  revokeEffect: "Programs using this token will lose access. This can’t be undone.",
   revokeAsk: "Revoke {name}?",
   revokeConfirm: "Revoke token",
   cancel: "Cancel",

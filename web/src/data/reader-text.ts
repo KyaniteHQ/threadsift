@@ -52,7 +52,7 @@ export const NO_README = "This repository has no Markdown README.";
 export const GITHUB_TOPICS_LABEL = "Topics on GitHub";
 export const PASTE_OPEN = "Open";
 export const FOLD_HIDE = "Show fewer lines";
-const READ_ONE = "The agent did not read the saved comment.";
+const READ_ONE = "The agent didn’t read the saved comment.";
 const READ_MANY = "The agent read {read} of the {count} saved comments.";
 
 export function commentsReadLabel(read: number | undefined, saved: number): string | null {
@@ -71,7 +71,7 @@ export const UNFILTERED_NOTES = {
   failed: "Showing comments without a digest. The last run failed.",
   "no-provider": "Showing comments without a digest. Save a provider to make one.",
   "not-run": "Showing comments without a digest.",
-  older: "Showing comments without the digest. It used earlier text.",
+  older: "Showing comments without the digest because it was made from earlier text.",
 } as const satisfies Record<UnfilteredCause, string>;
 
 export const ALL_REMOVED =
@@ -95,7 +95,8 @@ export const KEEP_RESTORING =
   "Couldn’t keep this highlight during a restore. Press Highlight again after it finishes, or cancel it under Backup in Settings.";
 export const KEEP_REFUSED =
   "Couldn’t keep this highlight. Select a smaller passage without pictures, footnotes or code.";
-export const SELECT_FAILED = "Can’t keep passages right now because part of the page didn’t load.";
+export const SELECT_FAILED =
+  "Can’t highlight text because part of the page didn’t load. Reload the page.";
 export const REMOVE_FAILED = "Couldn’t remove this highlight. Try again.";
 
 export const KEEP_STALE =
@@ -106,11 +107,11 @@ export const NOTE_SAVE = "Save";
 export const NOTE_SAVED = "Saved";
 export const NOTE_FAILED = "Couldn’t save this note. Your text is still in the field. Try again.";
 export const NOTE_RESTORING =
-  "Couldn’t save your note during a restore; your text stays in the field. Press Save again after it finishes, or cancel it under Backup in Settings.";
+  "Couldn’t save your note during a restore. Your text is still in the field. Press Save again after it finishes, or cancel it under Backup in Settings.";
 export const NOTE_REPLACED =
   "Couldn’t save your note because a restore replaced the library after this page loaded. Copy your text from the field, then reload the page.";
 export const NOTE_TOO_LONG = `This note is over the limit of ${groupedNumber(NOTE_MAX_CODE_POINTS)} characters. Shorten it to save.`;
-export const NOTE_CHANGED = "This note changed in another tab or device.";
+export const NOTE_CHANGED = "This note changed in another tab or on another device.";
 export const NOTE_NEWER_EMPTY = "The newer version is empty.";
 export const NOTE_KEEP_MINE = "Save your version";
 export const NOTE_USE_NEWER = "Use newer version";

@@ -13,16 +13,16 @@ import { plural } from "../base/plural.ts";
 export const AI_TEXT = {
   "key-needed":
     "An API key is needed on the first save or after changing Provider or Base URL. Enter a key and save again.",
-  "provider-busy": "The provider is busy or failing. Try Verify later.",
+  "provider-busy": "The provider is busy or failing. Try Verify again later.",
 
   publicUrlHelp:
     "Use a public HTTPS address. A private address, such as Ollama on your home network, works only in a container install.",
   saveDigests:
-    "Starts digests for older readable items with no digest. Provider charges may apply.",
+    "Also makes digests for older items that have text but no digest. Provider charges may apply.",
   fixedRedirect:
     "The provider answered with a redirect. Try again later or choose another provider.",
   redirected: "The Base URL redirected. Enter the final address instead.",
-  help: "New readable items get digests from the saved provider. Verify runs a real digest on a short sample and adds no item.",
+  help: "The saved provider makes a digest for each new item that has text. Verify makes one from a short sample and adds no item.",
   provider: "Provider",
   compatible: "OpenAI-compatible URL",
   openrouter: "OpenRouter",
@@ -35,19 +35,19 @@ export const AI_TEXT = {
   grokBot: "Grok Bot",
   grokBotFirst: GROK_BOT_FIRST,
   grokBotKeyUnreadable:
-    "This instance can’t open the saved Grok Bot key. Save the address with a new key in the Grok Bot section first.",
+    "This instance can’t open the saved Grok Bot key. Save the address with a new key under Grok Bot in Settings first.",
   grokBotLink: "Grok Bot address and key",
   grokBotKey:
-    "Grok Bot runs every AI task for the library. Threadsift uses the address and key saved in the Grok Bot section.",
+    "Grok Bot runs every AI task for the library. Threadsift uses the address and key saved under Grok Bot in Settings.",
   grokBotReplaces: "Saving Grok Bot removes the saved provider and any API key saved for it.",
   verifyingBot: "Waiting for Grok Bot…",
-  botTimeout: `The Grok Bot didn’t answer within ${String(VERIFY_WAIT_MS / SECOND_MS)} seconds. Check that its routine in Grok is on, then press Verify again.`,
+  botTimeout: `Grok Bot didn’t answer within ${String(VERIFY_WAIT_MS / SECOND_MS)} seconds. Check that its routine in Grok is on, then press Verify again.`,
   botWrongKey:
-    "The Grok Bot rejected the saved key or address. Check them with Test in the Grok Bot section, then press Verify again.",
+    "Grok Bot rejected the saved key or address. Check them with Test under Grok Bot in Settings, then press Verify again.",
   botUnreachable:
-    "Couldn’t send the task to the Grok Bot. It didn’t answer, returned an error or has no routine at that address. Run Test in the Grok Bot section, then press Verify again.",
+    "Couldn’t send the task to Grok Bot. It didn’t answer, returned an error or has no routine at that address. Run Test under Grok Bot in Settings, then press Verify again.",
   botRefused:
-    "Threadsift rejected the saved Grok Bot address, so nothing was sent. Change it in the Grok Bot section to a public HTTPS address with no username, password, query or fragment.",
+    "Threadsift rejected the saved Grok Bot address, so nothing was sent. Change it under Grok Bot in Settings to a public HTTPS address with no username, password, query or fragment.",
   workersAiHelp:
     "Workers AI runs on this instance’s Cloudflare account. It needs no URL or API key.",
   claudeCodeKeyNotNeeded:
@@ -76,7 +76,7 @@ export const AI_TEXT = {
   codexMissing:
     "Codex isn’t available: the codex program isn’t on this instance’s PATH. Install it in the container, then restart the container.",
   codexHomeRefused:
-    "Codex isn’t available: AGENTS.md, AGENTS.override.md or skills in its home folder holds content. Remove it, then restart the container.",
+    "Codex isn’t available: its home folder has content in AGENTS.md, AGENTS.override.md or skills. Remove it, then restart the container.",
   codexCatalogRefused:
     "Codex isn’t available: codex debug models --bundled returned no usable model catalog. Run it in the container to see why, then restart the container.",
   codexNotStarted:
@@ -87,7 +87,7 @@ export const AI_TEXT = {
   cliChoice: "Model and effort",
   customMissing: "Choose a model or an effort.",
   recommendationFallback:
-    "The installed CLI doesn’t support the recommended model and effort. It uses its defaults until it does.",
+    "The installed CLI doesn’t support the recommended model and effort yet, so it uses its own defaults.",
   cliChoices: {
     recommended: {
       label: "Recommended ({model})",
@@ -143,9 +143,9 @@ export const AI_TEXT = {
   keyUnreadable:
     "This instance can’t open the saved API key. Enter it again and save to replace it, or restore the original THREADSIFT_SECRET_KEY and reload this page.",
   optionalKeyHelp:
-    "A key is optional. Leave blank to keep a saved key for the same Provider and Base URL. If either changes, the old key isn’t sent.",
+    "A key is optional. Leave empty to keep a saved key for the same Provider and Base URL. If either changes, the old key isn’t sent.",
   keyHelp:
-    "Leave blank to keep the saved key while Provider stays the same. Enter a key if you change Provider.",
+    "Leave empty to keep the saved key while Provider stays the same. Enter a key if you change Provider.",
   connect: "Connect",
   connecting: "Connecting…",
   connectReady: "OpenRouter is ready. Press Connect again.",
@@ -198,8 +198,8 @@ export const AI_TEXT = {
   refusedPublic: "Enter a public HTTPS address with no username, password, query or fragment.",
   "not-configured": "Save a provider first.",
   "bot-error":
-    "The Grok Bot took the task and reported an error instead of an answer. Check the bot in Grok, then press Verify again.",
-  "bot-busy": `The Grok Bot already has ${String(GROK_BOT_IN_FLIGHT)} tasks waiting, so Threadsift sent none. Try Verify later.`,
+    "Grok Bot took the task but reported an error. Check the bot in Grok, then press Verify again.",
+  "bot-busy": `Grok Bot already has ${String(GROK_BOT_IN_FLIGHT)} tasks waiting, so Threadsift sent none. Try Verify again later.`,
   "provider-unavailable":
     "This provider isn’t available on this instance. Choose another provider.",
 } as const;

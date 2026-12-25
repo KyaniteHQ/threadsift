@@ -15,7 +15,7 @@ type Page = Awaited<ReturnType<typeof deletingPage>>;
 
 const DRAFT = { body: "A text the owner typed.", revision: 0 };
 
-const FAILED = "The deletion of “Private title” did not go through.";
+const FAILED = "Couldn’t delete “Private title”.";
 
 async function answered(page: Page): Promise<void> {
   const { press, deletions, id } = page;
@@ -87,7 +87,7 @@ describe("what the page does with the answer of the Instance to a delete", () =>
     {
       when: "the Item changed",
       before: markedElsewhere,
-      says: "This deletion did not go through: “Private title” has changed.",
+      says: "Couldn’t delete “Private title” because it changed.",
       does: ["takes revision 1", "reads the list again"],
     },
     {

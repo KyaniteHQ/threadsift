@@ -1,28 +1,28 @@
 export const TEXT = {
   saving: "Saving…",
   saved: "Saved",
-  savedIncomplete: "The thread was saved. Some replies weren’t included.",
+  savedIncomplete: "The thread was saved without some of its replies.",
   savedPage: "Couldn’t read the thread. The item was saved without comments.",
   openItem: "Open in Threadsift",
   notConfigured: "Add your Threadsift address and agent token to save pages.",
   openSettings: "Open settings",
   accessMissing:
-    "The extension doesn’t have permission to reach your Threadsift address. Select Save settings in Threadsift extension settings so your browser asks for access.",
+    "The extension doesn’t have permission to reach your Threadsift address. Press Save settings in Threadsift extension settings so your browser asks for access.",
   nonWebTab: "This tab isn’t a web page. Open one to save it.",
   unsupportedShort:
     "The extension can’t save a short link or Reddit share link. Open the destination page and save it.",
   unsupportedGithub: "The extension can’t save a GitHub page. Paste its link in Threadsift.",
   unsupportedX: "The extension can’t save an X page. Paste its link in Threadsift.",
   unsupportedReddit:
-    "The extension can’t save a Reddit page other than a post or comment. Paste its link in Threadsift.",
+    "On Reddit, the extension saves only posts and comments. Paste this page’s link in Threadsift.",
   pageBlocked:
-    "The extension couldn’t read this page. The page or browser blocked access. Paste the link in Threadsift.",
+    "Couldn’t read this page because the page or browser blocked access. Paste the link in Threadsift.",
   tokenRefused:
     "Threadsift rejected the saved agent token because it’s wrong or revoked. Create a new one under Agent tokens in Threadsift’s Settings, then enter it in Threadsift extension settings.",
   deleteRefused:
-    "Couldn’t replace this item because the agent token lacks Delete, so the saved item stays unchanged. Create a token with Read, Add and Delete under Agent tokens in Threadsift’s Settings and enter it in Threadsift extension settings. Delete is needed only for replacement.",
+    "The saved item is unchanged because replacing it needs the Delete scope. Create a token with Read, Add and Delete under Agent tokens in Threadsift’s Settings, then enter it in Threadsift extension settings.",
   scopeRefused:
-    "Couldn’t save this page. The saved agent token needs the Read and Add scopes. Create a token with them under Agent tokens in Threadsift’s Settings, then enter it in Threadsift extension settings.",
+    "Couldn’t save this page because the agent token needs the Read and Add scopes. Create a token with both under Agent tokens in Threadsift’s Settings, then enter it in Threadsift extension settings.",
   tooLarge: "The text on this page is too long to save.",
   privateLink: "This page can’t be saved. Its address isn’t reachable from the public internet.",
   unsupportedLink:
@@ -57,11 +57,11 @@ export const TEXT = {
   saveSettings: "Save settings",
   checkWorks: "Settings saved. Your Threadsift instance answered, and the agent token works.",
   checkNameNotFound:
-    "Settings saved. The browser couldn’t find that address. Check its spelling and your network connection, then try Save settings again.",
+    "Settings saved. The browser couldn’t find that address. Check its spelling and your network connection, then press Save settings again.",
   checkConnectionRefused:
     "Settings saved. Nothing at that address accepted the connection. Check that Threadsift is running there and the port in the address is right.",
   checkTimedOut:
-    "Settings saved. The address didn’t answer in time. Check the address and your connection, then try Save settings again.",
+    "Settings saved. The address didn’t answer in time. Check the address and your connection, then press Save settings again.",
   checkSecureConnection:
     "Settings saved. The browser couldn’t make a secure connection: the address doesn’t support HTTPS or its certificate was rejected. Check that your instance serves HTTPS with a valid certificate.",
   checkUnreachable:
@@ -71,11 +71,11 @@ export const TEXT = {
   checkTokenRefused:
     "Settings saved. Threadsift rejected the agent token because it’s wrong or revoked. Enter a new one.",
   checkScopeRefused:
-    "Settings saved. The agent token needs the Read and Add scopes. Create a token with them under Agent tokens in Threadsift’s Settings, then enter it here.",
+    "Settings saved. The agent token needs the Read and Add scopes. Create a token with both under Agent tokens in Threadsift’s Settings, then enter it here.",
   checkFailed:
-    "Settings saved. Couldn’t finish checking the address. Try Save settings again later.",
+    "Settings saved. Couldn’t finish checking the address. Press Save settings again later.",
   checkStale:
-    "Settings saved. You edited the fields during the check, so the result is out of date. Select Save settings again to save and check the current values.",
+    "Settings saved. You edited the fields during the check, so the result is out of date. Press Save settings again to save and check the current values.",
   settingsNotSaved: "Couldn’t save the settings, so nothing changed. Try again.",
   accessNotRemoved:
     "The browser couldn’t remove the extension’s access to the previous address. You can remove it in the browser’s extension settings.",
@@ -112,7 +112,7 @@ export const TEXT = {
     "Reddit stopped accepting the saved session. Sign in to Reddit in a normal browser window first.",
   redditUnreadable: "Threadsift can’t open the saved Reddit session.",
   redditMissing:
-    "This Threadsift instance has no secret key to seal a session. You can’t connect a Reddit account until the instance owner sets one.",
+    "This Threadsift instance has no secret key to encrypt a session. You can’t connect a Reddit account until the instance owner sets one.",
   redditNoAccess:
     "Permissions weren’t granted, so nothing was sent. Connecting Reddit needs access to cookies, reddit.com and your saved Threadsift address. Allow them to try again.",
   redditSignedOut:
@@ -124,7 +124,7 @@ export const TEXT = {
     "Couldn’t reach your Threadsift address. Check the address and your connection.",
   redditReadFailed: "Couldn’t check whether a Reddit account is connected. Reload the page.",
   redditAccessKept:
-    "Your Reddit account was removed from Threadsift, but the browser kept the extension’s cookie access. Select Disconnect again to remove it.",
+    "Your Reddit account was removed from Threadsift, but the browser kept the extension’s cookie access. Press Disconnect again to remove it.",
   manifestDescription:
     "Save the current page, or a Reddit thread with its comments, to your Threadsift reading library.",
   actionTitle: "Save to Threadsift",

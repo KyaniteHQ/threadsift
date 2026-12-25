@@ -20,7 +20,7 @@ const WAIT = { seconds: String(VERIFY_WAIT_MS / SECOND_MS), cap: String(GROK_BOT
 const ROUTINE_NOTES = {
   "threadsift-webhook": "Wakes the bot when this instance sends it a task.",
   "threadsift-bookmarks":
-    "Syncs your new X bookmarks every 3 hours. It starts paused until you turn it on.",
+    "Syncs your new X bookmarks every 3 hours. It stays paused until you turn it on.",
 } as const satisfies Record<SetupRoutine, string>;
 
 const ROUTINES_HELP = `Setup in chat creates two routines. ${SETUP_ROUTINES.map(
@@ -44,11 +44,11 @@ export const BOT_SETUP_TEXT = {
   createToken: "Create token",
   creatingToken: "Creating…",
   tokenHelp: (read: boolean) =>
-    `Creates a token named “${BOT_TOKEN_NAME}” with the ${read ? "Add and Read scopes" : "Add scope"}. Only the newest token made here can report the bot’s version to this instance. The earlier token keeps working for everything else until you revoke it.`,
+    `Creates a token named “${BOT_TOKEN_NAME}” with the ${read ? "Add and Read scopes" : "Add scope"}. Only the newest token made here can report the bot’s version to this instance. An earlier token keeps working for everything else until you revoke it.`,
   tokenRead: "Let the bot read the library",
   tokenReadHelp:
     "The bot needs this to search and to sync X bookmarks. Anyone who gets the token can then read every item.",
-  tokenFailed: "Couldn’t create the token. Nothing was created. Try again.",
+  tokenFailed: "Couldn’t create the token. Try again.",
   tokenListLink: "Open Agent tokens",
   step3Title: "Save the webhook",
   step3Help:
@@ -72,8 +72,7 @@ export const TASK_RESULT_TEXT = {
     "The bot rejected the webhook address or sender key. Copy both from threadsift-webhook under Routines, save in step 3 and try again.",
   unreachable:
     "The bot didn’t answer the webhook. Check the address in step 3 and the network connection.",
-  "send-timeout":
-    "Sending the task to the webhook ran out of time before the bot took it. Check the address in step 3 or try again.",
+  "send-timeout": "The bot didn’t take the task in time. Check the address in step 3 or try again.",
   timeout: filled(
     "The bot took the task, but posted no answer within {seconds} seconds. Check the bot’s chat, the instance address and the agent token, then try again.",
     WAIT,
@@ -85,9 +84,8 @@ export const TASK_RESULT_TEXT = {
     WAIT,
   ),
   "bot-error":
-    "The bot took the task and reported an error instead of an answer. Check the bot in Grok Bot, then try again.",
-  "bad-answer":
-    "The bot’s answer wasn’t a readable digest, and it didn’t correct it. Check the bot in Grok Bot, then try again.",
+    "The bot took the task but reported an error. Check the bot in Grok, then try again.",
+  "bad-answer": "The bot didn’t send a readable digest. Check the bot in Grok, then try again.",
   "not-configured": GROK_BOT_TEXT.resultNotConfigured,
   "secret-missing": AI_TEXT["secret-missing"],
 } as const satisfies Record<GrokBotTaskResult, string>;
