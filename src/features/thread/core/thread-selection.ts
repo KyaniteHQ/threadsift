@@ -68,6 +68,21 @@ export function keptBodies(
   return bodiesWhere(db, snapshot, eq(threadComments.kept, true));
 }
 
+export function keptBodiesOfItems(db: Database, itemIds: ReadonlyArray<number>) {
+  return db
+    .select({ itemId: threadComments.itemId, body: sql<string>`${threadComments.body}` })
+    .from(threadComments)
+    .where(
+      and(
+        among(threadComments.itemId, itemIds),
+        sql`${threadComments.generation} = ${currentDigestGeneration(threadComments.itemId)}`,
+        eq(threadComments.kept, true),
+        isNotNull(threadComments.body),
+      ),
+    )
+    .orderBy(asc(threadComments.itemId), asc(threadComments.position));
+}
+
 export function highlightedComments(
   db: Database,
   snapshot: Readonly<{ itemId: number; generation: number }>,
