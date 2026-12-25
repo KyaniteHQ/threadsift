@@ -6,7 +6,12 @@ const X_STOPPED_READ_NOTES = [
   "api-replies-unanswered",
 ] as const;
 
-const X_FETCH_RETRY_NOTES = ["bot-timed-out", "x-unconfirmed", ...X_STOPPED_READ_NOTES] as const;
+const X_FETCH_RETRY_NOTES = [
+  "bot-timed-out",
+  "x-unconfirmed",
+  "api-not-repeated",
+  ...X_STOPPED_READ_NOTES,
+] as const;
 
 export const X_READ_NOTES = [
   "bot-not-set-up",

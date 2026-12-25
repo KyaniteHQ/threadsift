@@ -23,7 +23,9 @@ function chargedMicros(
   row: Readonly<Pick<CheckRow, "balanceMicros" | "reservedMicros">>,
   after: number | null,
 ): number {
-  if (row.balanceMicros === null || after === null) return row.reservedMicros;
+  if (row.balanceMicros === null || after === null || after > row.balanceMicros) {
+    return row.reservedMicros;
+  }
 
   const measured = row.balanceMicros - after + X_API_USAGE_READ_MICROS;
 

@@ -7,6 +7,7 @@ import { pluginsAlwaysFirst } from "../../source/core/source-reader.ts";
 import type { ClaimingReader, SourceRead } from "../../source/core/source-reader.ts";
 import { apiPublished } from "./x-api-publish.ts";
 import { fetchedByXApi } from "./x-api-read.ts";
+import { itemSpentOn, utcDayOf } from "./x-api-spend.ts";
 import { botFailureNote } from "./x-intake-state.ts";
 import { xIntakeKind } from "./x-intake.ts";
 import { xRouteOf } from "./x-reader.ts";
@@ -14,12 +15,23 @@ import type { XRoute } from "./x-reader.ts";
 
 type ApiRoute = Extract<XRoute, { readonly kind: typeof X_READER_API }>;
 
+async function paidReadLost(
+  { db }: Readonly<Pick<JobPorts, "db">>,
+  { attempts, itemId }: Readonly<Pick<ClaimedIntakeJob, "attempts" | "itemId">>,
+): Promise<boolean> {
+  return attempts > 0 && (await itemSpentOn(db, itemId, utcDayOf(Date.now()))) > 0;
+}
+
 async function readByApi(
   ports: JobPorts,
   job: Readonly<ClaimedIntakeJob>,
   route: Readonly<ApiRoute>,
   deadline: AbortSignal,
 ): Promise<SourceRead> {
+  if (await paidReadLost(ports, job)) {
+    return { kind: "fetched", fetched: { status: "unreadable", note: "api-not-repeated" } };
+  }
+
   const fetched = await fetchedByXApi(ports, job, route, deadline);
 
   return fetched.status === "x-api"

@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 
 import { deletedUndigestedTasks, sentTextCleared } from "../ai-tasks/ai-task-rows.ts";
+import { wokenBotWaits } from "../jobs/job-waiting.ts";
 import type { Database } from "../kernel/database.ts";
 import { written } from "../library-hold/change.ts";
 import { aiTasks, digests, items } from "../schema/schema.ts";
@@ -10,6 +11,7 @@ import { suppliedDropped } from "./supplied-digest.ts";
 
 export function digestWithdrawn(db: Database, itemId: number) {
   return written([
+    wokenBotWaits(db, { moved: { kind: "item-content", itemId }, now: Date.now() }),
     itemTagsRemoved(db, itemId),
     db.delete(digests).where(eq(digests.itemId, itemId)),
     suppliedDropped(db, eq(items.id, itemId)),

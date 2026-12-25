@@ -42,17 +42,14 @@ export function departingOverview(
   const emptied = sql`not exists (select 1 from ${items} as member where member.topic_id = ${topic} and member.id <> ${itemId})`;
   const pageLeft = and(eq(topicPages.topicId, topic), leaving);
 
-  const opening = openingOverview(
-    db,
-    topic,
-    sql`${leaving} and (${hasBuiltItem(topic, itemId)} or exists (${removedItemIds(topic)}))`,
-  );
+  const outdated = sql`(${hasBuiltItem(topic, itemId)} or exists (${removedItemIds(topic)}))`;
+  const opening = openingOverview(db, topic, sql`${leaving} and ${outdated}`);
   const before = [
     db.delete(topicPages).where(and(pageLeft, emptied)),
     db
       .update(topicPages)
       .set({ overview: null, revision: sql`${topicPages.revision} + 1` })
-      .where(and(pageLeft, isNotNull(topicPages.overview))),
+      .where(and(pageLeft, isNotNull(topicPages.overview), outdated)),
     opening,
   ];
 

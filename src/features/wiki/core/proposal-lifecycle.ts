@@ -1,4 +1,4 @@
-import { and, eq, exists, getTableColumns, inArray, sql } from "drizzle-orm";
+import { and, eq, exists, getTableColumns, inArray, notExists, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper, Subquery } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
@@ -74,11 +74,36 @@ export function handedBack(db: Database, id: number) {
   ]);
 }
 
+export function resumedMerge(db: Database, kind: MergeKind, pinned: SQL) {
+  return db
+    .insert(mergeRuns)
+    .select(
+      db
+        .select({
+          proposalId: proposals.id,
+          kind: sql<MergeKind>`${kind}`.as("kind"),
+          cursor: sql<null>`null`.as("cursor"),
+          moved: sql<number>`0`.as("moved"),
+          revision: sql<number>`1`.as("revision"),
+          failedRuns: sql<number>`0`.as("failed_runs"),
+        })
+        .from(proposals)
+        .where(and(eq(proposals.state, MOVES.accept.to), whereSubject(kind, pinned))),
+    )
+    .onConflictDoNothing();
+}
+
 export function reopenedMerges(db: Database) {
   return db
     .update(proposals)
     .set({ state: MOVES.handBack.to })
-    .where(and(eq(proposals.state, MOVES.handBack.from), hasSubject()));
+    .where(
+      and(
+        eq(proposals.state, MOVES.handBack.from),
+        hasSubject(),
+        notExists(runOf(db, proposals.id)),
+      ),
+    );
 }
 
 export function rejection(db: Database, id: number) {
