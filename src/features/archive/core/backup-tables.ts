@@ -1,4 +1,4 @@
-import { DIGEST_TAGS_MAX } from "../contract/digest-text.ts";
+import { DIGEST_TAGS_MAX } from "../../../core/contract/digest-text.ts";
 import { ITEMS_TABLE } from "./backup-item-table.ts";
 import { PROPOSAL_TABLES } from "./backup-proposal-tables.ts";
 import type { BackupTable, Singleton } from "./backup-table-types.ts";

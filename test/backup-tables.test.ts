@@ -12,8 +12,8 @@ import {
   PENDING_PAGE_ADDRESS_FIELD,
   PENDING_PAGE_FIELD,
 } from "../src/core/contract/open-work.ts";
-import type { BackupTable } from "../src/core/kernel/backup-table-types.ts";
-import { BACKUP_TABLES } from "../src/core/kernel/backup-tables.ts";
+import type { BackupTable } from "../src/features/archive/core/backup-table-types.ts";
+import { BACKUP_TABLES } from "../src/features/archive/core/backup-tables.ts";
 import { openMigrated } from "./instance-database.ts";
 
 type ExclusionReason =

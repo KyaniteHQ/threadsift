@@ -1,6 +1,6 @@
 import { EXPORT_PAGE_ROWS, EXPORT_SLICE_BYTES } from "../../../core/contract/export-contract.ts";
-import { BACKUP_TABLES } from "../../../core/kernel/backup-tables.ts";
 import { libraryChanges } from "../../../core/kernel/schema.ts";
+import { BACKUP_TABLES } from "../../archive/core/backup-tables.ts";
 import { hasRoom, within } from "./export-change-slice.ts";
 import type { ChangeSlice, Pass, Staged } from "./export-change-slice.ts";
 import { changedPage } from "./export-pages.ts";

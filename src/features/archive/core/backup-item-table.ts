@@ -1,4 +1,4 @@
-import { OPEN_WORK_FIELDS } from "../contract/open-work.ts";
+import { OPEN_WORK_FIELDS } from "../../../core/contract/open-work.ts";
 import type { BackupTable } from "./backup-table-types.ts";
 import { ITEM_CELLS } from "./restore-item-cells.ts";
 import { ITEM_REWRITES } from "./restore-rewrites.ts";

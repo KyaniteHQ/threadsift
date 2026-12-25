@@ -1,13 +1,13 @@
 import { z } from "zod";
 
-import { codePointCount } from "../contract/code-points.ts";
-import { utf8Length } from "../contract/encoding.ts";
-import { ExactSchema, HighlightContextSchema } from "../contract/highlight-contract.ts";
-import { BookmarkWindowSchema } from "../contract/import-contract.ts";
-import { NameListSchema } from "../contract/item-wire.ts";
-import { parseJsonText } from "../contract/json-text.ts";
-import { exceedsNoteLimit } from "../contract/note-contract.ts";
-import { RELATED_MAX } from "../contract/related-contract.ts";
+import { codePointCount } from "../../../core/contract/code-points.ts";
+import { utf8Length } from "../../../core/contract/encoding.ts";
+import { ExactSchema, HighlightContextSchema } from "../../../core/contract/highlight-contract.ts";
+import { BookmarkWindowSchema } from "../../../core/contract/import-contract.ts";
+import { NameListSchema } from "../../../core/contract/item-wire.ts";
+import { parseJsonText } from "../../../core/contract/json-text.ts";
+import { exceedsNoteLimit } from "../../../core/contract/note-contract.ts";
+import { RELATED_MAX } from "../../../core/contract/related-contract.ts";
 
 const DESCRIPTION_MAX_CODE_POINTS = 10_000;
 const TOPICS_MAX_BYTES = 100_000;

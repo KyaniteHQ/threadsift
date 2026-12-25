@@ -4,9 +4,9 @@ import { z } from "zod";
 
 import { EXPORT_SLICE_ITEMS } from "../../../core/contract/export-contract.ts";
 import { resolvedFile } from "../../../core/kernel/item-file-objects.ts";
-import { FILE_CHANGES, ITEM_KEYED_TABLES } from "../../../core/kernel/library-changes.ts";
 import { items, libraryChanges, media } from "../../../core/kernel/schema.ts";
 import { passFolder } from "../../archive/core/export-format.ts";
+import { FILE_CHANGES, ITEM_KEYED_TABLES } from "../../archive/core/library-changes.ts";
 import { hasRoom, within } from "./export-change-slice.ts";
 import type { ChangeSlice, Pass, Staged } from "./export-change-slice.ts";
 import { ITEM_STATEMENTS, currentNote, missingFile, storedRead } from "./export-items.ts";

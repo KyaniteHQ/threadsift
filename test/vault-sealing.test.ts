@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
+import { resealedOnce } from "../src/core/compose/sealed-reseal.ts";
 import { base64url } from "../src/core/contract/encoding.ts";
 import { VaultResultSchema, VaultViewSchema } from "../src/core/contract/vault-contract.ts";
-import { resealedOnce } from "../src/core/kernel/sealed-reseal.ts";
 import { SEALED_AS } from "../src/core/kernel/sealed-secret.ts";
 import { openMigrated } from "./instance-database.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";

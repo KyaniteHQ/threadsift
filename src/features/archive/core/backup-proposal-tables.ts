@@ -1,4 +1,4 @@
-import type { ProposalKind } from "../contract/proposal-contract.ts";
+import type { ProposalKind } from "../../../core/contract/proposal-contract.ts";
 import type { BackupTable } from "./backup-table-types.ts";
 import {
   DECLINED_PAIR_RULE,

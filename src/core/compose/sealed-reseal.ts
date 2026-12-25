@@ -1,17 +1,17 @@
 import { sql } from "drizzle-orm";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 
-import { settings } from "./ai-settings-tables.ts";
-import type { Database } from "./database.ts";
-import { githubSettings } from "./github-tables.ts";
-import { grokBotSettings } from "./grok-bot-tables.ts";
-import { openrouterConnectTransactions } from "./openrouter-tables.ts";
-import type { Ports } from "./ports.ts";
-import { redditAccount } from "./reddit-account-tables.ts";
-import { LEGACY_SEAL_TAG, SEALED_AS } from "./sealed-secret.ts";
-import type { Binding, DestinationSealed, SealedAs, Sealer } from "./sealed-secret.ts";
-import { vaultSettings } from "./vault-tables.ts";
-import { xApiSettings } from "./x-api-tables.ts";
+import { settings } from "../kernel/ai-settings-tables.ts";
+import type { Database } from "../kernel/database.ts";
+import { githubSettings } from "../kernel/github-tables.ts";
+import { grokBotSettings } from "../kernel/grok-bot-tables.ts";
+import { openrouterConnectTransactions } from "../kernel/openrouter-tables.ts";
+import type { Ports } from "../kernel/ports.ts";
+import { redditAccount } from "../kernel/reddit-account-tables.ts";
+import { LEGACY_SEAL_TAG, SEALED_AS } from "../kernel/sealed-secret.ts";
+import type { Binding, DestinationSealed, SealedAs, Sealer } from "../kernel/sealed-secret.ts";
+import { vaultSettings } from "../kernel/vault-tables.ts";
+import { xApiSettings } from "../kernel/x-api-tables.ts";
 
 type Place =
   | {

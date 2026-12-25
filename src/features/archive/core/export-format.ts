@@ -7,8 +7,8 @@ import {
 } from "../../../core/contract/export-contract.ts";
 import type { ExportTally } from "../../../core/contract/export-contract.ts";
 import { WholeCount } from "../../../core/contract/whole-count.ts";
-import { BACKUP_TABLES, backupTable } from "../../../core/kernel/backup-tables.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { BACKUP_TABLES, backupTable } from "./backup-tables.ts";
 import type { ZipDirectory } from "./zip-read.ts";
 import type { ZipFile } from "./zip.ts";
 

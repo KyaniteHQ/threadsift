@@ -1,4 +1,4 @@
-import type { PageRefusal } from "../contract/supplied-page.ts";
+import type { PageRefusal } from "../../../core/contract/supplied-page.ts";
 
 export interface Refused {
   readonly kind: "refused";

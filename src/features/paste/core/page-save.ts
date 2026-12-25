@@ -11,13 +11,13 @@ import {
 } from "../../../core/contract/supplied-page.ts";
 import type { SuppliedPage } from "../../../core/contract/supplied-page.ts";
 import { storedLink } from "../../../core/kernel/link-naming.ts";
-import type { Invalid, Refused, ThreadKept, TooLarge } from "../../../core/kernel/paste-outcome.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { tokenIdOf } from "../../access/core/caller.ts";
 import type { Caller } from "../../access/core/caller.ts";
 import { refusedHost } from "./admission.ts";
 import { LONG_SAVED_LINK, savePaged } from "./item-save.ts";
 import type { Saved } from "./item-save.ts";
+import type { Invalid, Refused, ThreadKept, TooLarge } from "./paste-outcome.ts";
 import type { ContentPolicy, NeedsDelete } from "./thread-requirements.ts";
 
 export type PageSaveResult =

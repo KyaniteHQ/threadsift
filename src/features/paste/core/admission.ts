@@ -1,11 +1,11 @@
 import { isRefusedLink } from "../../../core/contract/links.ts";
-import type { Refused } from "../../../core/kernel/paste-outcome.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { whileOpen } from "../../../core/kernel/restore-hold.ts";
 import type { Closed } from "../../../core/kernel/restore-hold.ts";
 import { withinBudget } from "../../access/core/agent-token-budget.ts";
 import type { Budgeted } from "../../access/core/agent-token-budget.ts";
 import type { Caller } from "../../access/core/caller.ts";
+import type { Refused } from "./paste-outcome.ts";
 
 type OwnerCaller = Extract<Caller, { readonly kind: "owner" }>;
 

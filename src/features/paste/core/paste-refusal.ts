@@ -12,16 +12,10 @@ import { PASTE_RESTORING_REFUSAL } from "../../../core/contract/restore-contract
 import type { RESTORING_CODE } from "../../../core/contract/restore-contract.ts";
 import { PAGE_BYTES } from "../../../core/contract/supplied-page.ts";
 import type { PageRefusal } from "../../../core/contract/supplied-page.ts";
-import type {
-  Invalid,
-  NotWaiting,
-  Refused,
-  ThreadKept,
-  TooLarge,
-} from "../../../core/kernel/paste-outcome.ts";
 import type { Closed } from "../../../core/kernel/restore-hold.ts";
 import { retryAfterSeconds } from "../../access/core/agent-token-budget.ts";
 import type { UnknownToken } from "../../access/core/agent-token-budget.ts";
+import type { Invalid, NotWaiting, Refused, ThreadKept, TooLarge } from "./paste-outcome.ts";
 import type { NeedsDelete } from "./thread-requirements.ts";
 
 const REFUSED_HOST = codedRefusal("refused-host", "url: the host is not globally reachable");

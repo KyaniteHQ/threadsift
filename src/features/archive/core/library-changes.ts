@@ -2,12 +2,12 @@ import { is, notExists, sql } from "drizzle-orm";
 import { SQLiteColumn, getTableConfig } from "drizzle-orm/sqlite-core";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 
-import { fileReferenceOf } from "../contract/file-references.ts";
+import { fileReferenceOf } from "../../../core/contract/file-references.ts";
+import type { Database } from "../../../core/kernel/database.ts";
+import { JOB_DONE } from "../../../core/kernel/job-tables.ts";
+import { exportRuns, libraryChanges } from "../../../core/kernel/schema.ts";
 import { BACKUP_TABLES, backupTable } from "./backup-tables.ts";
-import type { Database } from "./database.ts";
-import { JOB_DONE } from "./job-tables.ts";
 import { SCHEMA_TABLES } from "./schema-tables.ts";
-import { exportRuns, libraryChanges } from "./schema.ts";
 
 export const FILE_CHANGES = "files";
 

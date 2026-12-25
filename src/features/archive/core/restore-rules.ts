@@ -1,15 +1,18 @@
 import { z } from "zod";
 
-import { catalogKey } from "../contract/catalog-key.ts";
-import { ShortText } from "../contract/digest-text.ts";
-import { ARTICLE_KIND, KINDS, SOURCE_OF_KIND } from "../contract/item-contract.ts";
-import { PENDING_PAGE_ADDRESS_FIELD, PENDING_PAGE_FIELD } from "../contract/open-work.ts";
-import { MERGE_KINDS } from "../contract/proposal-contract.ts";
-import type { ProposalKind } from "../contract/proposal-contract.ts";
-import { WholeCount } from "../contract/whole-count.ts";
-import { QuotedPostSchema, X_POST_ROLES } from "../contract/x-post-contract.ts";
-import { capturesItem } from "./captured-page.ts";
-import { PATH_ACTIONS } from "./log-tables.ts";
+import { catalogKey } from "../../../core/contract/catalog-key.ts";
+import { ShortText } from "../../../core/contract/digest-text.ts";
+import { ARTICLE_KIND, KINDS, SOURCE_OF_KIND } from "../../../core/contract/item-contract.ts";
+import {
+  PENDING_PAGE_ADDRESS_FIELD,
+  PENDING_PAGE_FIELD,
+} from "../../../core/contract/open-work.ts";
+import { MERGE_KINDS } from "../../../core/contract/proposal-contract.ts";
+import type { ProposalKind } from "../../../core/contract/proposal-contract.ts";
+import { WholeCount } from "../../../core/contract/whole-count.ts";
+import { QuotedPostSchema, X_POST_ROLES } from "../../../core/contract/x-post-contract.ts";
+import { capturesItem } from "../../../core/kernel/captured-page.ts";
+import { PATH_ACTIONS } from "../../../core/kernel/log-tables.ts";
 
 const RuleRowSchema = z.record(z.string(), z.unknown()).readonly();
 
