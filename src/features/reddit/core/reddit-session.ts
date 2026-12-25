@@ -9,8 +9,7 @@ import {
   networkResponseOf,
   wireResponseOf,
 } from "../../../core/kernel/network.ts";
-import type { NetworkResponse, RequestHeaders } from "../../../core/kernel/network.ts";
-import { originFetch } from "../../../core/kernel/origin-fetch.ts";
+import type { Network, NetworkResponse, RequestHeaders } from "../../../core/kernel/network.ts";
 
 const REDDIT_HOST = "www.reddit.com";
 
@@ -35,6 +34,7 @@ async function* boundedBody(body: Readonly<AsyncIterable<Uint8Array>>): AsyncGen
 }
 
 export async function redditSessionGet(
+  network: Network,
   path: string,
   cookie: string,
   signal: AbortSignal,
@@ -42,7 +42,7 @@ export async function redditSessionGet(
   if (!path.startsWith("/")) throw new TypeError("the path does not start with /");
 
   const wire = wireResponseOf(
-    await originFetch(`https://${REDDIT_HOST}${path}`, {
+    await network.request(`https://${REDDIT_HOST}${path}`, {
       headers: redditSessionHeaders(cookie),
       signal,
     }),

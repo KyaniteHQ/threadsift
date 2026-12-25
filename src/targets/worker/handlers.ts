@@ -52,10 +52,7 @@ async function runMessage(env: Env, message: Readonly<JobMessage>): Promise<void
   const body = JobBodySchema.safeParse(message.body);
 
   try {
-    if (body.success) {
-      const ports = await build(env);
-      if (!ports.config.demoMode) await runJob(ports, body.data.jobId);
-    }
+    if (body.success) await runJob(await build(env), body.data.jobId);
   } finally {
     message.ack();
   }
