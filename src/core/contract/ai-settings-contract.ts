@@ -134,6 +134,7 @@ const ModelOptionSchema = z
   .object({
     id: z.string().min(1).max(AI_MODEL_MAX),
     label: z.string().min(1).optional(),
+    runs: z.string().min(1).max(AI_MODEL_MAX).optional(),
     efforts: z.array(z.string().min(1)).readonly().optional(),
   })
   .readonly();
@@ -156,6 +157,7 @@ export const ModelListSchema = z.union([
       source: z.enum(MODEL_LIST_SOURCES),
       models: z.array(ModelOptionSchema).readonly(),
       unset: UnsetModelSchema.optional(),
+      typedEfforts: z.array(z.string().min(1)).readonly().optional(),
     })
     .readonly(),
   z.object({ kind: z.literal("unlisted"), reason: z.enum(MODEL_UNLISTED_REASONS) }).readonly(),
@@ -171,6 +173,17 @@ export const ModelListRequestSchema = z.union([
 export type ModelListRequest = z.infer<typeof ModelListRequestSchema>;
 
 export const VerifyResultSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("done"), taskId: z.number().int(), digest: DigestSchema }),
+  z.object({
+    kind: z.literal("done"),
+    taskId: z.number().int(),
+    digest: DigestSchema,
+    answeredBy: z
+      .array(z.string())
+      .readonly()
+      .optional()
+      .describe(
+        "The models that answered, as the Provider reported them. An HTTP Provider that reports none has the requested model here. Absent for Codex, Workers AI and Grok Bot.",
+      ),
+  }),
   AiRefusedSchema,
 ]);

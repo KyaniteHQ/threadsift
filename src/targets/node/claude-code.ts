@@ -9,6 +9,13 @@ import { PROBE_MS } from "../../core/contract/request-waits.ts";
 import type { RunnerTask } from "../../core/kernel/ai-runtime.ts";
 import { readOrAssume, report } from "../../core/kernel/failure-log.ts";
 import { parsedJson } from "../../core/kernel/parsed-json.ts";
+import {
+  CLAUDE_EFFORTS,
+  DOCUMENTED_MODELS,
+  MODELS_REQUEST,
+  claudeModelsOf,
+} from "./claude-models.ts";
+import type { ClaudeModels } from "./claude-models.ts";
 import { findBinary, inEmptyFolder, runProcess } from "./cli-process.ts";
 import type { Slots } from "./slots.ts";
 import {
@@ -30,9 +37,8 @@ export interface ClaudeEnvironment {
 const BINARY = "claude";
 const VERSION_OUTPUT = /^(\d+)\.(\d+)\.(\d+) \(Claude Code\)\s*$/u;
 const RECOMMENDED = { model: "claude-sonnet-5-6", effort: "medium" } as const;
-const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
-const ALIASES = ["fable", "opus", "sonnet", "haiku"] as const;
 const VERSION_UNKNOWN = "claude-version-unknown";
+const MODELS_UNKNOWN = "claude-models-unknown";
 
 function supportsSonnet56(stdout: string): boolean | null {
   const parts = VERSION_OUTPUT.exec(stdout);
@@ -49,6 +55,7 @@ const EnvelopeSchema = z.object({
   is_error: z.boolean(),
   api_error_status: z.number().int().nullable().default(null),
   structured_output: z.unknown().optional(),
+  modelUsage: z.record(z.string(), z.unknown()).catch({}).default({}),
 });
 
 const StatusSchema = z.object({ loggedIn: z.boolean() });
@@ -56,6 +63,27 @@ const StatusSchema = z.object({ loggedIn: z.boolean() });
 function present(name: string, value: string | undefined): Array<[string, string]> {
   return value === undefined ? [] : [[name, value]];
 }
+
+const ISOLATED = [
+  "--safe-mode",
+  "--tools",
+  "",
+  "--disable-slash-commands",
+  "--strict-mcp-config",
+  "--setting-sources",
+  "",
+  "--no-session-persistence",
+] as const;
+
+const MODELS_ARGUMENTS = [
+  "-p",
+  "--input-format",
+  "stream-json",
+  "--output-format",
+  "stream-json",
+  "--verbose",
+  ...ISOLATED,
+] as const;
 
 function taskArguments(
   schema: string,
@@ -67,18 +95,11 @@ function taskArguments(
     "json",
     "--json-schema",
     schema,
-    "--safe-mode",
-    "--tools",
-    "",
-    "--disable-slash-commands",
-    "--strict-mcp-config",
-    "--setting-sources",
-    "",
+    ...ISOLATED,
     "--permission-mode",
     "dontAsk",
     "--permission-prompts",
     "none",
-    "--no-session-persistence",
     ...(effort === undefined ? [] : ["--effort", effort]),
     ...(model === null ? [] : [`--model=${model}`]),
   ];
@@ -88,8 +109,9 @@ class ClaudeCode extends SlottedCli {
   readonly provider = PROVIDERS["claude-code"].id;
   readonly recommendation;
   readonly models;
-  readonly listSource = "fixed";
+  readonly listSource;
   readonly unset;
+  readonly typedEfforts = CLAUDE_EFFORTS;
   private readonly binary: string;
   private readonly environment: Readonly<ClaudeEnvironment>;
 
@@ -98,18 +120,20 @@ class ClaudeCode extends SlottedCli {
     environment: Readonly<ClaudeEnvironment>,
     slots: Slots,
     recommendation: typeof RECOMMENDED | undefined,
+    { models, listSource }: ClaudeModels,
   ) {
     super(slots);
     this.binary = binary;
     this.environment = environment;
     this.recommendation = recommendation;
 
-    this.models = ALIASES.map((id) => ({ id, efforts: EFFORTS }));
-    this.unset = { id: recommendation?.model, efforts: EFFORTS };
+    this.models = models;
+    this.listSource = listSource;
+    this.unset = { id: recommendation?.model, efforts: CLAUDE_EFFORTS };
   }
 
   protected modelChoice(slug: string | null) {
-    return { slug, levels: EFFORTS } as const;
+    return { slug, levels: CLAUDE_EFFORTS } as const;
   }
 
   protected async probe(signal: AbortSignal): Promise<SignIn> {
@@ -140,19 +164,7 @@ class ClaudeCode extends SlottedCli {
   }
 
   private spawn(args: ReadonlyArray<string>, stdin: string, signal: AbortSignal) {
-    return spawnClaude(this.binary, args, this.childEnvironment(), stdin, signal);
-  }
-
-  private childEnvironment() {
-    const { configDir, token } = this.environment;
-
-    return Object.fromEntries([
-      ["HOME", homedir()],
-      ["CLAUDE_CODE_DISABLE_ATTACHMENTS", "1"],
-      ["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1"],
-      ...present("CLAUDE_CONFIG_DIR", configDir),
-      ...present("CLAUDE_CODE_OAUTH_TOKEN", token),
-    ]);
+    return spawnClaude(this.binary, args, childEnvironment(this.environment), stdin, signal);
   }
 
   private answerOf<Result>(
@@ -166,11 +178,23 @@ class ClaudeCode extends SlottedCli {
     if (!envelope.is_error) {
       const parsed = schema.safeParse(envelope.structured_output);
 
-      return parsed.success ? { kind: "done", result: parsed.data } : refusedAi("no-json");
+      return parsed.success
+        ? { kind: "done", result: parsed.data, answeredBy: Object.keys(envelope.modelUsage) }
+        : refusedAi("no-json");
     }
 
     return envelope.api_error_status === null ? null : apiRefusal(envelope.api_error_status);
   }
+}
+
+function childEnvironment({ configDir, token }: Readonly<ClaudeEnvironment>) {
+  return Object.fromEntries([
+    ["HOME", homedir()],
+    ["CLAUDE_CODE_DISABLE_ATTACHMENTS", "1"],
+    ["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1"],
+    ...present("CLAUDE_CONFIG_DIR", configDir),
+    ...present("CLAUDE_CODE_OAUTH_TOKEN", token),
+  ]);
 }
 
 function spawnClaude(
@@ -197,6 +221,23 @@ async function recommendationOf(binary: string) {
   return supports === true ? RECOMMENDED : undefined;
 }
 
+async function modelsOf(
+  binary: string,
+  environment: Readonly<ClaudeEnvironment>,
+): Promise<ClaudeModels> {
+  const end = await spawnClaude(
+    binary,
+    MODELS_ARGUMENTS,
+    childEnvironment(environment),
+    MODELS_REQUEST,
+    AbortSignal.timeout(PROBE_MS),
+  );
+  const listed = end.kind === "exited" ? claudeModelsOf(end.stdout) : null;
+  if (listed === null) report(MODELS_UNKNOWN, { kind: end.kind, exit: exitCode(end) });
+
+  return listed ?? DOCUMENTED_MODELS;
+}
+
 export async function claudeCode(environment: Readonly<ClaudeEnvironment>, slots: Slots) {
   const binary = await findBinary(environment.path, BINARY);
 
@@ -204,9 +245,12 @@ export async function claudeCode(environment: Readonly<ClaudeEnvironment>, slots
     return { provider: PROVIDERS["claude-code"].id, reason: "binary-missing" } as const;
   }
 
-  const recommendation = await readOrAssume(undefined, { event: VERSION_UNKNOWN, fields: {} }, () =>
-    recommendationOf(binary),
-  );
+  const [recommendation, models] = await Promise.all([
+    readOrAssume(undefined, { event: VERSION_UNKNOWN, fields: {} }, () => recommendationOf(binary)),
+    readOrAssume(DOCUMENTED_MODELS, { event: MODELS_UNKNOWN, fields: {} }, () =>
+      modelsOf(binary, environment),
+    ),
+  ]);
 
-  return new ClaudeCode(binary, environment, slots, recommendation);
+  return new ClaudeCode(binary, environment, slots, recommendation, models);
 }

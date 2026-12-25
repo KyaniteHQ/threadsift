@@ -61,11 +61,11 @@ function statusOf(view: ListView, provider: Fields["provider"], retry: () => voi
   return { text, kind: "stopped", retry: { label: AI_TEXT.modelsTryAgain, run: retry } };
 }
 
-function choiceOf({ id, label }: Readonly<ModelOption>): Choice {
+function choiceOf({ id, label, runs = id }: Readonly<ModelOption>): Choice {
   return {
     value: id,
     name: label ?? id,
-    detail: label === undefined || label === id ? undefined : id,
+    detail: label === undefined || label === runs ? undefined : runs,
   };
 }
 
@@ -77,7 +77,7 @@ function unsetChoice(
 
   if (id === undefined) return { value: "", name: AI_TEXT.defaultModel };
 
-  const name = options.find((option) => option.id === id)?.label ?? id;
+  const name = options.find((option) => option.id === id || option.runs === id)?.label ?? id;
 
   return { value: "", name: filled(AI_TEXT.unsetModel, { model: name }) };
 }

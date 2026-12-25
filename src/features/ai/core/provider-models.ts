@@ -85,7 +85,15 @@ function listedLocally(ports: SettingsPorts, input: Readonly<ModelListRequest>):
 
   if (runner.models.length === 0) return unlisted("empty");
 
-  return { kind: "listed", source: runner.listSource, models: runner.models, unset: runner.unset };
+  const { models, listSource: source, unset, typedEfforts } = runner;
+
+  return {
+    kind: "listed",
+    source,
+    models,
+    unset,
+    ...(typedEfforts === undefined ? null : { typedEfforts }),
+  };
 }
 
 export function listModels(

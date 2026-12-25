@@ -26,6 +26,7 @@ export interface CliRunner {
   readonly models: ReadonlyArray<ModelOption>;
   readonly listSource: "cli" | "fixed";
   readonly unset: UnsetModel;
+  readonly typedEfforts?: ReadonlyArray<string>;
   readonly run: TaskRunner<"cli">;
   readonly resolve: (config: Readonly<CliAiConnection>) => CliSelection;
   readonly signedIn: () => Promise<boolean>;

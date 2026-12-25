@@ -161,10 +161,11 @@ interface RegionProps {
   effort: ReactNode;
   offersEffort: boolean;
   hasTarget: boolean;
+  knownRows: number | undefined;
 }
 
 export function ModelRegion(props: Readonly<RegionProps>) {
-  const { model, effort, offersEffort, hasTarget } = props;
+  const { model, effort, offersEffort, hasTarget, knownRows } = props;
   const hasEffort = effort !== undefined && effort !== null;
   const { modelBox, effortBox, remembered, width, settled } = useRegionLayout(props, hasEffort);
   const exact = remembered?.width === width;
@@ -182,8 +183,8 @@ export function ModelRegion(props: Readonly<RegionProps>) {
         {reserve && !exact ? (
           <Reserve
             name={AI_TEXT.model}
-            filter={remembered?.filter ?? true}
-            rows={remembered?.rows}
+            filter={remembered?.filter ?? knownRows === undefined}
+            rows={remembered?.rows ?? knownRows}
           />
         ) : null}
         <div className="grid content-start gap-s2" ref={modelBox}>

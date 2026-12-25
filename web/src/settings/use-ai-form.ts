@@ -95,6 +95,12 @@ function failureText(
   }
 }
 
+function verifiedText(models: ReadonlyArray<string> = []): string {
+  return models.length === 0
+    ? AI_TEXT.verified
+    : filled(AI_TEXT.verifiedBy, { model: models.join(", ") });
+}
+
 function verifyOutcome(
   response: Awaited<ReturnType<typeof verifyAi>>,
   provider: Provider,
@@ -102,7 +108,7 @@ function verifyOutcome(
 ): Outcome {
   switch (response.kind) {
     case "done":
-      return { kind: "ok", text: AI_TEXT.verified, digest: response.digest };
+      return { kind: "ok", text: verifiedText(response.answeredBy), digest: response.digest };
     case "refused":
       return { kind: "error", text: refusalText(response, provider, publicOnly) };
     case "restoring":
