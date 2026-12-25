@@ -9,11 +9,17 @@ import { Instance } from "./instance.ts";
 import { makeToken } from "./token-budget-fixtures.ts";
 
 const SLOW_MS = 40;
+const HELD_MS = 60_000;
 const SHORT = "https://t.co/";
 const TARGET = "https://held.test/";
 const NO_LIMIT = { retryAfter: null, remaining: null, reset: null };
 
 const short = (name: string): string => `${SHORT}${name}`;
+const waitFor = (name: string): number => {
+  if (name.startsWith("held")) return HELD_MS;
+
+  return name === "s0" ? 3 * SLOW_MS : SLOW_MS;
+};
 const names = (count: number): ReadonlyArray<string> =>
   Array.from({ length: count }, (_, at) => `s${String(at)}`);
 
@@ -55,7 +61,7 @@ describe("a batch with several short links", () => {
       most = Math.max(most, open);
 
       try {
-        await pause(name === "s0" ? 3 * SLOW_MS : SLOW_MS, signal);
+        await pause(waitFor(name), signal);
         signal.throwIfAborted();
       } catch (error) {
         stopped.push(name);
@@ -98,7 +104,7 @@ describe("a batch with several short links", () => {
       short("known"),
       short("a"),
       short("dead"),
-      short("a"),
+      short("a?utm_source=again"),
       `${TARGET}plain`,
       short("b"),
     ]);
@@ -126,14 +132,20 @@ describe("a batch with several short links", () => {
     );
 
     const cut = await instance.sendWithToken(token.value, "POST", "/api/items/batch", {
-      links: names(20).map((name) => ({ url: short(name) })),
+      links: [
+        { url: short("first") },
+        { url: `${TARGET}over` },
+        ...names(12).map((name) => ({ url: short(`held-${name}`) })),
+      ],
     });
 
     assert.equal(cut.status, 429, cut.body);
     assert.equal(BatchBudgetRefusalSchema.parse(JSON.parse(cut.body)).results?.length, 1);
-    await pause(2 * SLOW_MS, new AbortController().signal);
-    assert.equal(open, 0);
-    assert.ok(asked.length < 20, `asked for ${String(asked.length)}`);
-    assert.ok(stopped.length > 0);
+    await vi.waitFor(() => {
+      assert.equal(open, 0);
+    });
+    assert.ok(stopped.length >= 4);
+    assert.deepEqual(asked.toSorted(), ["first", ...stopped].toSorted());
+    assert.ok(asked.length <= 6, `asked for ${String(asked.length)}`);
   });
 });

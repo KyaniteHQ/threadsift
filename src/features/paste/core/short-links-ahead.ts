@@ -31,24 +31,28 @@ async function unansweredLinks(
   db: Database,
   urls: ReadonlyArray<string>,
 ): Promise<ReadonlyArray<string>> {
-  const short = [...new Set(urls.filter((url) => !isRefusedLink(url) && needsResolving(url)))];
+  const short = new Map<string, string>();
 
-  if (short.length < 2) return [];
+  for (const url of urls) {
+    if (isRefusedLink(url) || !needsResolving(url)) continue;
+
+    const { normalizedUrl } = parseLink(url);
+
+    if (!short.has(normalizedUrl)) short.set(normalizedUrl, url);
+  }
+
+  if (short.size < 2) return [];
 
   const rows = await db
     .select({ key: itemAliases.normalizedUrl, address: itemAliases.address })
     .from(itemAliases)
-    .where(
-      among(
-        itemAliases.normalizedUrl,
-        short.map((url) => parseLink(url).normalizedUrl),
-      ),
-    );
-  const answered = new Set(
-    rows.flatMap(({ key, address }) => (aliasAnswers(address) ? [key] : [])),
-  );
+    .where(among(itemAliases.normalizedUrl, [...short.keys()]));
 
-  return short.filter((url) => !answered.has(parseLink(url).normalizedUrl));
+  for (const { key, address } of rows) {
+    if (aliasAnswers(address)) short.delete(key);
+  }
+
+  return [...short.values()];
 }
 
 export async function resolvedAhead(
