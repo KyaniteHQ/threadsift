@@ -7,7 +7,7 @@ You need Nix, devenv and direnv. Run `direnv allow` once for each clone or workt
 - A new worktree, or a checkout whose lockfile or `package.json` changed, needs `pnpm install --frozen-lockfile` before any `pnpm run` or `pnpm exec`. pnpm stops instead of installing for you.
 - When `node_modules` is a symlink, remove the link before you install. An install through it rewrites the other checkout.
 - Leave Corepack as `pkgs.corepack` ships it. An override loses the binary cache and rebuilds it.
-- Keep `NIXPKGS_GC_ROOT` in `devenv.nix`. Nix garbage collection keeps only what the shell refers to, and without this reference it deletes devenv's patched nixpkgs and the source that was patched, which each new evaluation then has to unpack and patch again.
+- Keep `NIXPKGS_GC_ROOT`. It makes the shell refer to devenv's patched nixpkgs, so Nix garbage collection keeps that copy and the next evaluation does not have to unpack and patch nixpkgs again.
 
 ## Git hooks
 
