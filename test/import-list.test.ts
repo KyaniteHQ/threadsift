@@ -6,10 +6,21 @@ import { BatchRequestSchema } from "../src/core/contract/batch-wire.ts";
 import { BATCH_LINKS_MAX } from "../src/core/contract/import-contract.ts";
 import { nextBatch, parseImportList } from "../src/core/contract/import-list.ts";
 import { BODY_LIMIT_BYTES } from "../src/core/contract/limits.ts";
-import { IMPORT_BATCH_LINKS } from "../web/src/base/write-deadlines.ts";
 import { runImport } from "../web/src/import/import-run.ts";
 import { fetchStandIn } from "./fetch-stand-in.ts";
 import { Instance } from "./instance.ts";
+
+const LIST = "list-0123456789abcdef";
+const FRESH = {
+  seen: { kind: "fresh" },
+  counts: { added: 0, known: 0, refused: 0 },
+  uncounted: 0,
+} as const;
+const run = { report: () => {}, waiting: () => {}, signal: new AbortController().signal };
+
+function heldLinks(length: number): ReadonlyArray<string> {
+  return Array.from({ length }, (_, index) => `https://held.test/${String(index)}`);
+}
 
 describe("an Import that the web app runs against the Instance", () => {
   it("saves every link when the list needs more than one batch", async (t) => {
@@ -19,18 +30,41 @@ describe("an Import that the web app runs against the Instance", () => {
     await instance.setUp();
     fetchStandIn((path, init) => instance.request(path, init));
 
-    const many = Array.from(
-      { length: IMPORT_BATCH_LINKS + 1 },
-      (_, index) => `https://held.test/${String(index)}`,
-    );
-    const outcome = await runImport(
-      many,
-      "list-0123456789abcdef",
-      { seen: { kind: "fresh" }, counts: { added: 0, known: 0, refused: 0 }, uncounted: 0 },
-      { report: () => {}, waiting: () => {}, signal: new AbortController().signal },
-    );
+    const many = heldLinks(BATCH_LINKS_MAX + 1);
+    const outcome = await runImport(many, LIST, FRESH, run);
 
     assert.equal(outcome.ending.kind, "finished");
+    assert.equal(outcome.counts.added, many.length);
+    assert.equal(instance.database.rowCount("items"), many.length);
+  });
+
+  it("goes on after a saved batch whose answer was lost, and sends no link twice", async (t) => {
+    const instance = await Instance.start();
+
+    t.onTestFinished(() => instance.close());
+    await instance.setUp();
+
+    let batches = 0;
+
+    fetchStandIn(async (path, init) => {
+      const answer = await instance.request(path, init);
+
+      if (path !== "/api/items/batch") return answer;
+
+      batches += 1;
+
+      if (batches === 1) throw new DOMException("the answer was lost", "TimeoutError");
+
+      return answer;
+    });
+
+    const many = heldLinks(BATCH_LINKS_MAX + 1);
+    const outcome = await runImport(many, LIST, FRESH, run);
+
+    assert.equal(outcome.ending.kind, "finished");
+    assert.equal(batches, 2);
+    assert.deepEqual(outcome.counts, { added: 1, known: 0, refused: 0 });
+    assert.equal(outcome.uncounted, BATCH_LINKS_MAX);
     assert.equal(instance.database.rowCount("items"), many.length);
   });
 });
@@ -88,8 +122,24 @@ describe("the Import list parser turns literal text into the links the batch cal
     ]);
   });
 
+  it("cuts a batch before one more link than its limits must be resolved first", () => {
+    const limit = { links: 10, resolved: 2 };
+    const plain = heldLinks(12);
+    const short = Array.from({ length: 5 }, (_, index) => `https://t.co/${String(index)}`);
+    const share = "https://www.reddit.com/r/selfhosted/s/AbC123";
+    const sizeOf = (links: ReadonlyArray<string>, from = 0) =>
+      nextBatch(links, from, LIST, null, limit).links.length;
+
+    assert.equal(sizeOf(plain), 10);
+    assert.equal(sizeOf(plain, 10), 2);
+    assert.equal(sizeOf(short), 2);
+    assert.equal(sizeOf([...plain.slice(0, 3), ...short]), 5);
+    assert.equal(sizeOf([share, ...short.slice(0, 1), ...plain.slice(0, 4), share]), 6);
+    assert.equal(nextBatch(short, 0, LIST, null, { links: 10, resolved: 0 }).links.length, 1);
+  });
+
   it("cuts the links so that the serialized request, escapes and envelope included, fits the body limit", () => {
-    const name = "list-0123456789abcdef";
+    const name = LIST;
     const escaped = `?x=${"\\".repeat(1900)}a`;
 
     const wide = Array.from(
@@ -104,7 +154,10 @@ describe("the Import list parser turns literal text into the links the batch cal
     const sizes: Array<number> = [];
 
     for (let from = 0; from < list.links.length;) {
-      const request = nextBatch(list.links, from, name, null, BATCH_LINKS_MAX);
+      const request = nextBatch(list.links, from, name, null, {
+        links: BATCH_LINKS_MAX,
+        resolved: BATCH_LINKS_MAX,
+      });
       const bytes = new TextEncoder().encode(JSON.stringify(request)).length;
       const next = list.links[from + request.links.length];
 

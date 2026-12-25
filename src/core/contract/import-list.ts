@@ -6,6 +6,7 @@ import { hex, utf8Length } from "./encoding.ts";
 import { splitLines } from "./format.ts";
 import type { ImportSchema, ImportState } from "./import-contract.ts";
 import { BODY_LIMIT_BYTES } from "./limits.ts";
+import { needsResolving } from "./links.ts";
 import { linkIn } from "./shared-link.ts";
 
 const REDDIT_ORIGIN = "https://www.reddit.com";
@@ -255,20 +256,27 @@ export function resumeOf(cursor: string | null, total: number): Resume {
   return done > 0 ? { kind: "partial", done } : { kind: "fresh" };
 }
 
+export interface BatchLimit {
+  readonly links: number;
+  readonly resolved: number;
+}
+
 export function nextBatch(
   links: ReadonlyArray<string>,
   from: number,
   name: string,
   previous: SavedCursor | null,
-  limit: number,
+  limit: Readonly<BatchLimit>,
 ): ImportRequest {
   let end = from;
   let bytes = ENVELOPE_BYTES;
+  let resolved = 0;
 
-  while (end < links.length && end - from < limit) {
-    bytes += entryBytes(links[end] ?? "");
+  for (const link of links.slice(from, from + limit.links)) {
+    bytes += entryBytes(link);
+    resolved += needsResolving(link) ? 1 : 0;
 
-    if (bytes > BODY_LIMIT_BYTES && end > from) break;
+    if (end > from && (bytes > BODY_LIMIT_BYTES || resolved > limit.resolved)) break;
 
     end += 1;
   }

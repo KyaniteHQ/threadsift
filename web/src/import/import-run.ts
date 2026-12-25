@@ -1,6 +1,7 @@
+import { BATCH_LINKS_MAX } from "../../../src/core/contract/import-contract.ts";
 import { doneOf, nextBatch, resumeOf } from "../../../src/core/contract/import-list.ts";
-import type { Resume } from "../../../src/core/contract/import-list.ts";
-import { IMPORT_BATCH_LINKS } from "../base/write-deadlines.ts";
+import type { BatchLimit, Resume } from "../../../src/core/contract/import-list.ts";
+import { IMPORT_BATCH_RESOLVED } from "../base/write-deadlines.ts";
 import { postBatch, readImportState } from "./import-api.ts";
 import type { BatchRefusal, Counts } from "./import-api.ts";
 import { batchLanding } from "./import-landing.ts";
@@ -47,6 +48,11 @@ const ENDING_OF = {
   lost: "unconfirmed",
   unreachable: "network",
 } as const satisfies Readonly<Record<Exclude<Landing, "landed">, Ending["kind"]>>;
+
+const IMPORT_BATCH: BatchLimit = {
+  links: BATCH_LINKS_MAX,
+  resolved: IMPORT_BATCH_RESOLVED,
+};
 
 function summed(before: Counts, batch: Counts): Counts {
   return {
@@ -108,7 +114,7 @@ async function stepOf(
 
   if (saved !== written) return { kind: "ended", ending: { kind: "stopped" }, saved };
 
-  const request = nextBatch(links, progress.done, name, before, IMPORT_BATCH_LINKS);
+  const request = nextBatch(links, progress.done, name, before, IMPORT_BATCH);
   const done = progress.done + request.links.length;
   const answer = await postBatch(request, progress.done);
 
