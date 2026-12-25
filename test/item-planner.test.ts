@@ -1,0 +1,52 @@
+import assert from "node:assert/strict";
+
+import { afterAll, beforeAll, describe, it } from "vitest";
+
+import { itemPlanner } from "../src/features/item-note/core/plan-source.ts";
+import { Instance } from "./instance.ts";
+
+const SAVED = Array.from({ length: 30 }, (_, at) => at + 1);
+const DELETED = 31;
+
+describe("the planner finds every saved Item, so an Export or the Vault leaves none out", () => {
+  let instance: Instance;
+
+  beforeAll(async () => {
+    instance = await Instance.start();
+    instance.database.script(
+      SAVED.map(
+        (id) =>
+          `insert into items (id, source, kind, normalized_url, original_url, saved_at) values (${String(id)}, 'other', 'link', 'https://example.com/${String(id)}', 'https://example.com/${String(id)}', 1);`,
+      ).join("\n"),
+    );
+  });
+
+  afterAll(() => instance.close());
+
+  const planner = () => itemPlanner(instance.core, [...SAVED, DELETED]);
+
+  const isFound = async (planOf: ReturnType<typeof planner>, id: number) =>
+    (await planOf(id)) !== null;
+
+  it("asked backwards, and again for the same Item", async () => {
+    const planOf = planner();
+    const missing: Array<number> = [];
+
+    for (const id of [...SAVED.toReversed(), ...SAVED]) {
+      if (!(await isFound(planOf, id))) missing.push(id);
+    }
+
+    assert.deepEqual(missing, []);
+    assert.equal(await isFound(planOf, DELETED), false);
+  });
+
+  it("asked for all at once", async () => {
+    const planOf = planner();
+    const found = await Promise.all(SAVED.map((id) => isFound(planOf, id)));
+
+    assert.deepEqual(
+      SAVED.filter((_, at) => found[at] !== true),
+      [],
+    );
+  });
+});
