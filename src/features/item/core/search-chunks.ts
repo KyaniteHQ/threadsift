@@ -6,8 +6,8 @@ import type { SearchPartKind } from "../../../core/schema/search-tables.ts";
 
 const CHUNK_UNITS = 125_000;
 export const CHUNK_TRIGGER_BYTES = 500_000;
-const WORD_RUN =
-  /(?!\p{Default_Ignorable_Code_Point})[\p{L}\p{N}][\p{L}\p{N}\p{M}\p{Default_Ignorable_Code_Point}]*/gu;
+const WORD_POINT = /^[\p{L}\p{N}\p{M}\p{Default_Ignorable_Code_Point}]$/u;
+const WORD_START = /(?!\p{Default_Ignorable_Code_Point})[\p{L}\p{N}]/u;
 const WORD_REST = /^[\p{L}\p{N}\p{M}\p{Default_Ignorable_Code_Point}]*/u;
 const IGNORABLE = /\p{Default_Ignorable_Code_Point}/gu;
 
@@ -15,13 +15,21 @@ function limitCut(text: string): number {
   return startsPair(text, CHUNK_UNITS - 1) ? CHUNK_UNITS - 1 : CHUNK_UNITS;
 }
 
-function wordStartBefore(text: string): number {
-  const window = text.slice(0, startsPair(text, CHUNK_UNITS) ? CHUNK_UNITS + 2 : CHUNK_UNITS + 1);
-  const last = [...window.matchAll(WORD_RUN)].at(-1);
+function lastPoint(text: string, end: number): string {
+  return text.slice(end > 1 && startsPair(text, end - 2) ? end - 2 : end - 1, end);
+}
 
-  return last === undefined || last.index + last[0].length < window.length
-    ? limitCut(text)
-    : last.index;
+function wordStartBefore(text: string): number {
+  const end = startsPair(text, CHUNK_UNITS) ? CHUNK_UNITS + 2 : CHUNK_UNITS + 1;
+  let from = end;
+
+  while (from > 0 && WORD_POINT.test(lastPoint(text, from))) {
+    from -= lastPoint(text, from).length;
+  }
+
+  const start = text.slice(from, end).search(WORD_START);
+
+  return start === -1 ? limitCut(text) : from + start;
 }
 
 function searchableWord(text: string) {
