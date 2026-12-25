@@ -96,6 +96,16 @@
     "xApiItemSpend": ["src/features/x/core/"],
     "xVerifications": ["src/core/kernel/job-close.ts", "src/features/x/core/"]
   },
+  "unnamedTableWrites": [
+    "src/core/compose/sealed-reseal.ts",
+    "src/features/restore/core/restore-rows.ts",
+    "src/features/restore/core/restore-sequences.ts",
+    "src/features/restore/core/restore-singletons.ts",
+    "src/features/restore/core/restore-undo.ts",
+    "src/features/wiki/core/catalog.ts",
+    "src/features/wiki/core/proposal-lifecycle.ts",
+    "src/targets/node/database.ts"
+  ],
   "doors": {
     "access": [
       "agent-token-budget.ts",

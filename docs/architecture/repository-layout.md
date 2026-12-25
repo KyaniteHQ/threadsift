@@ -8,7 +8,7 @@ Imports go one way, from right to left:
 contract < kernel < core halves of the features < compose < src/http < http halves of the features < route list and app
 ```
 
-`tools/core-layout.json` holds the order of the features and, in `tableOwners`, the modules that may write each table. Another module calls a function of the owner. `check:core-layout` fails on a table without an owner.
+`tools/core-layout.json` holds the order of the features and, in `tableOwners`, the modules that may write each table. Another module calls a function of the owner. `check:core-layout` fails on a table without an owner. The lint also refuses raw SQL that writes, and a write whose table it cannot name. `unnamedTableWrites` lists the modules that need one, such as Restore, so check their writes by hand.
 
 `doors` in the same file names the front doors of each feature: the modules of its core half that other features, `compose`, `src/http` and the targets may import. Every other module of the feature is inner: within `src`, only the feature and its own http half import it. When another feature needs something, add it to the door that owns the subject. A new door widens the interface of the feature, so add one only for a new part of it. `check:core-layout` fails on a door that nobody uses.
 
@@ -44,4 +44,4 @@ When two features need each other, move the shared declaration to `kernel` or `c
 
 A route module goes in its feature's `http/`, or in `src/http/` when the gate, MCP, several features, a target, a tool or a test imports it.
 
-A basename is unique within the core side and within the http side. A table module never imports the schema module, or the tables form an import cycle. No lint checks this.
+A basename is unique within the core side and within the http side. `check:core-layout` refuses an import cycle, also one of types only. So a table module never imports the schema module.
