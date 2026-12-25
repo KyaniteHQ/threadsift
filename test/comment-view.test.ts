@@ -57,6 +57,11 @@ describe("the Reader shows the comments that pass the script's first step until 
     const detail = await instance.detail(id);
 
     assert.deepEqual(await nodes(id), ["comment:c1", "stub:c2", "comment:c3", "comment:c6"]);
+    assert.deepEqual((await listed(id))?.commentCount, {
+      filter: "unfiltered",
+      shown: 3,
+      total: 6,
+    });
     assert.partialDeepStrictEqual(detail.comments.nodes[0], { id: "c1", points: 3 });
 
     const path = `/api/items/${String(id)}/highlights`;

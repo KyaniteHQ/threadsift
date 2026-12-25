@@ -1,6 +1,8 @@
 import { and, asc, count, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { BatchItem, BatchResponse } from "drizzle-orm/batch";
+import { unionAll } from "drizzle-orm/sqlite-core";
+import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 
 import { catalogKey } from "../../../core/contract/catalog-key.ts";
 import type { FilterCounts } from "../../../core/contract/filter-counts-contract.ts";
@@ -133,29 +135,52 @@ export function itemConditions(filters: Readonly<ItemScope>, skipping?: Facet): 
 
 type Unit = () => SQL<number>;
 
-function sourceCounts(db: Database, filters: Readonly<ItemScope>, unit: Unit) {
-  return db
-    .select({ key: items.source, count: unit() })
-    .from(items)
-    .where(itemConditions(filters, "source"))
-    .groupBy(items.source);
+interface FacetRow {
+  readonly facet: Facet;
+  readonly key: string | number;
+  readonly count: number;
 }
 
-function topicCounts(db: Database, filters: Readonly<ItemScope>, unit: Unit) {
-  return db
-    .select({ id: items.topicId, count: unit() })
-    .from(items)
-    .where(and(isNotNull(items.topicId), itemConditions(filters, "topic")))
-    .groupBy(items.topicId);
+function facetFields(facet: Facet, key: SQLiteColumn, unit: Unit) {
+  return {
+    facet: sql<Facet>`${facet}`.as("facet"),
+    key: sql<string | number>`${key}`.as("facet_key"),
+    count: unit().as("facet_count"),
+  };
 }
 
-function tagCounts(db: Database, filters: Readonly<ItemScope>, unit: Unit) {
-  return db
-    .select({ id: itemTags.tagId, count: unit() })
-    .from(itemTags)
-    .innerJoin(items, eq(items.id, itemTags.itemId))
-    .where(itemConditions(filters, "tag"))
-    .groupBy(itemTags.tagId);
+function matchedOnce(db: Database, { match, ...filters }: Readonly<ItemScope>) {
+  if (match === undefined) return { from: db, scope: { ...filters, match } };
+
+  const found = db.$with("found").as(db.selectDistinct({ id: items.id }).from(items).where(match));
+
+  return {
+    from: db.with(found),
+    scope: { ...filters, match: inArray(items.id, sql`(select ${found.id} from ${found})`) },
+  };
+}
+
+function facetRows(db: Database, filters: Readonly<ItemScope>, unit: Unit) {
+  const { from, scope } = matchedOnce(db, filters);
+
+  return unionAll(
+    from
+      .select(facetFields("source", items.source, unit))
+      .from(items)
+      .where(itemConditions(scope, "source"))
+      .groupBy(items.source),
+    db
+      .select(facetFields("topic", items.topicId, unit))
+      .from(items)
+      .where(and(isNotNull(items.topicId), itemConditions(scope, "topic")))
+      .groupBy(items.topicId),
+    db
+      .select(facetFields("tag", itemTags.tagId, unit))
+      .from(itemTags)
+      .innerJoin(items, eq(items.id, itemTags.itemId))
+      .where(itemConditions(scope, "tag"))
+      .groupBy(itemTags.tagId),
+  );
 }
 
 function topicRows(db: Database) {
@@ -182,34 +207,16 @@ function totals(db: Database) {
 }
 
 export function facetQueries(db: Database, filters: Readonly<ItemScope>, unit: Unit) {
-  return [
-    sourceCounts(db, filters, unit),
-    topicRows(db),
-    topicCounts(db, filters, unit),
-    tagRows(db),
-    tagCounts(db, filters, unit),
-  ] as const;
+  return [facetRows(db, filters, unit), topicRows(db), tagRows(db)] as const;
 }
 
 export function countQueries(db: Database, filters: Readonly<ItemScope>) {
-  const [sources, topicList, topicCounted, tagList, tagCounted] = facetQueries(db, filters, count);
-
-  return [totals(db), sources, topicList, topicCounted, tagList, tagCounted] as const;
+  return [totals(db), ...facetQueries(db, filters, count)] as const;
 }
 
 interface Totals {
   readonly providerSaved: boolean;
   readonly total: number;
-}
-
-interface KeyCount<Key extends string> {
-  readonly key: Key;
-  readonly count: number;
-}
-
-interface IdCount {
-  readonly id: number | null;
-  readonly count: number;
 }
 
 interface TagRow {
@@ -222,44 +229,28 @@ interface TopicRow extends TagRow {
   readonly color: number;
 }
 
-type CountResults = readonly [
-  ReadonlyArray<Totals>,
-  ReadonlyArray<KeyCount<Source>>,
-  ReadonlyArray<TopicRow>,
-  ReadonlyArray<IdCount>,
-  ReadonlyArray<TagRow>,
-  ReadonlyArray<IdCount>,
-];
-
-function countsById(rows: ReadonlyArray<IdCount>): (id: number) => number {
-  const byId = new Map(rows.map((row) => [row.id, row.count]));
-
-  return (id) => byId.get(id) ?? 0;
-}
-
-function tally<Key extends string>(
-  keys: ReadonlyArray<Key>,
-  rows: ReadonlyArray<KeyCount<Key>>,
-): ReadonlyArray<KeyCount<Key>> {
-  const byKey = new Map(rows.map((row) => [row.key, row.count]));
-
-  return keys.map((key) => ({ key, count: byKey.get(key) ?? 0 }));
-}
-
 type FacetResults = readonly [
-  ReadonlyArray<KeyCount<Source>>,
+  ReadonlyArray<FacetRow>,
   ReadonlyArray<TopicRow>,
-  ReadonlyArray<IdCount>,
   ReadonlyArray<TagRow>,
-  ReadonlyArray<IdCount>,
 ];
 
-export function facetCounts([sources, topicList, topicCounted, tagList, tagCounted]: FacetResults) {
-  const topicCount = countsById(topicCounted);
-  const tagCount = countsById(tagCounted);
+type CountResults = readonly [ReadonlyArray<Totals>, ...FacetResults];
+
+export function facetCounts([rows, topicList, tagList]: FacetResults) {
+  const countsOf = (facet: Facet) => {
+    const byKey = new Map(
+      rows.filter((row) => row.facet === facet).map((row) => [row.key, row.count]),
+    );
+
+    return (key: string | number) => byKey.get(key) ?? 0;
+  };
+  const sourceCount = countsOf("source");
+  const topicCount = countsOf("topic");
+  const tagCount = countsOf("tag");
 
   return {
-    sources: tally(SOURCES, sources),
+    sources: SOURCES.map((key) => ({ key, count: sourceCount(key) })),
     topics: topicList.map(({ id, key, name, color }) => ({
       key,
       name,
@@ -270,17 +261,10 @@ export function facetCounts([sources, topicList, topicCounted, tagList, tagCount
   };
 }
 
-export function filterCounts([
-  [library],
-  sources,
-  topicList,
-  topicCounted,
-  tagList,
-  tagCounted,
-]: CountResults): FilterCounts {
+export function filterCounts([[library], ...facets]: CountResults): FilterCounts {
   return {
     providerSaved: library?.providerSaved ?? false,
     total: library?.total ?? 0,
-    ...facetCounts([sources, topicList, topicCounted, tagList, tagCounted]),
+    ...facetCounts(facets),
   };
 }
