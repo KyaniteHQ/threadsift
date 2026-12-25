@@ -3,7 +3,7 @@
 ## Private addresses
 
 - Every request to a pasted or redirected address goes through `guardedFetch`, or the Instance could store and publish a page of its own network. Only a plug-in's own calls skip it.
-- A deployed Worker checks literal addresses and `localhost` only, because it cannot see what a name resolves to. It cannot reach the owner's network either. `wrangler dev` runs on the owner's machine with the same gap, so paste no unknown link there.
+- A deployed Worker checks literal addresses and `localhost` only, because it cannot see what a name resolves to. It cannot reach the owner's network either. `cf dev` runs on the owner's machine with the same gap, so paste no unknown link there.
 - Keep the flag `global_fetch_strictly_public`, so a fetch of a host in the owner's own Cloudflare account passes that zone's security like any request from outside.
 
 ## Article

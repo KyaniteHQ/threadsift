@@ -37,4 +37,4 @@ Keep `fitting` a `findIndex` scan. On Node 26 the optimising compiler got a `whi
 
 ## Limits
 
-Limits differ by install target. Cloudflare takes 100,000 zip entries, because the directory must fit in memory, and `limits.subrequests` bounds a download. So a large library can export a zip that Cloudflare cannot serve or restore. `wrangler dev --local` enforces neither the subrequest limit nor the 128 MB of memory.
+Limits differ by install target. Cloudflare takes 100,000 zip entries, because the directory must fit in memory, and `limits.subrequests` bounds a download. So a large library can export a zip that Cloudflare cannot serve or restore. `cf dev` enforces neither the subrequest limit nor the 128 MB of memory.

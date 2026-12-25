@@ -6,7 +6,7 @@ Read this page before you write, change or delete a test. It overrides broader t
 
 - The suite should catch about 80% of problems for about 20% of the effort. It covers lost or corrupted saved data, sign-in and secrets, migrations, Export and Restore, saving links, and the main things the owner does in the app. Delete a test that protects none of these.
 - Add a test without asking when it covers one of those, reproduces a bug there, or proves a serious review finding. Extend the closest case first.
-- Tests run the real code on a real database and real runtimes, with no mocks, stubs, replayed network exchanges or test-only seams. A vendor's local runtime (`wrangler dev` with local D1, R2 and Queues, Podman, Chromium) counts as real.
+- Tests run the real code on a real database and real runtimes, with no mocks, stubs, replayed network exchanges or test-only seams. A vendor's local runtime (`cf dev` with local D1, R2 and Queues, Podman, Chromium) counts as real.
 - When nothing else shows the requirement, a test may control the clock, capture warnings, pass a captured response body to a parser, hold or drop an answer on its way to the screen, or wrap a real function to force an order or count its calls.
 - A test of a repair fails with that one repair undone and passes with it.
 - Fix the cause of a flaky run, because a retry or a sleep hides it.

@@ -1,18 +1,10 @@
-import { readFileSync } from "node:fs";
-
 import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
-import { parse } from "jsonc-parser";
 import { defineConfig } from "vitest/config";
-import { z } from "zod";
 
+import cloudflareConfig from "./cloudflare.config.ts";
 import { answerFromOutside } from "./test-worker/outside.ts";
 
-const DeployedSchema = z.object({
-  compatibility_date: z.string(),
-  compatibility_flags: z.array(z.string()),
-});
-
-const deployed = DeployedSchema.parse(parse(readFileSync("wrangler.jsonc", "utf8")));
+const { worker } = cloudflareConfig({ mode: undefined, isPreview: false });
 
 export default defineConfig({
   plugins: [
@@ -20,8 +12,8 @@ export default defineConfig({
       main: "./dist/worker-modules/index.mjs",
       remoteBindings: false,
       miniflare: {
-        compatibilityDate: deployed.compatibility_date,
-        compatibilityFlags: deployed.compatibility_flags,
+        compatibilityDate: worker.compatibilityDate,
+        compatibilityFlags: worker.compatibilityFlags,
         d1Databases: ["DB"],
         r2Buckets: ["FILES"],
         queueProducers: { JOBS: "jobs" },

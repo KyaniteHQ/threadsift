@@ -101,7 +101,7 @@ in
   ++ testTools;
 
   scripts.worker-local = {
-    description = "Apply the D1 migrations and start wrangler dev --local: worker-local <state dir> <port> [wrangler dev flags]";
+    description = "Apply the D1 migrations and start cf dev: worker-local <state dir> <port> [cf dev flags]";
     exec = ''exec "$DEVENV_ROOT/tools/worker-local.sh" "$@"'';
   };
 
@@ -118,7 +118,7 @@ in
       ports.http.allocate = 8787;
       ports.inspector.allocate = 9229;
       after = [ "web:build" ];
-      exec = "worker-local .wrangler/state ${port "worker"} --inspector-port ${toString config.processes.worker.ports.inspector.value}";
+      exec = "worker-local .cloudflare/state ${port "worker"} --inspector-port ${toString config.processes.worker.ports.inspector.value}";
     };
   };
 
