@@ -41,10 +41,7 @@
       "src/features/digest/core/"
     ],
     "suppliedDigests": ["src/core/digest-state/supplied-digest.ts"],
-    "relatedItems": [
-      "src/features/related/core/related-links-dropped.ts",
-      "src/features/related/core/"
-    ],
+    "relatedItems": ["src/features/related/core/"],
     "topics": ["src/features/wiki/core/"],
     "tags": ["src/features/wiki/core/"],
     "catalogVersion": ["src/features/wiki/core/"],
@@ -84,7 +81,7 @@
     "restoreChanges": ["src/features/restore/core/"],
     "restoreRuns": ["src/features/restore/core/"],
     "databaseIdentity": ["src/features/item/core/older-item.ts", "src/features/restore/core/"],
-    "exportRuns": ["src/features/export/core/export-retire.ts", "src/features/export/core/"],
+    "exportRuns": ["src/features/export/core/"],
     "githubSettings": ["src/features/github/core/"],
     "githubCooldown": ["src/features/github/core/"],
     "redditAccount": ["src/features/reddit/core/"],

@@ -40,7 +40,7 @@ Take the first that fits.
 1. `contract`: `web/` or the Extension imports it, or a `contract`, `schema` or `kernel` module needs it and it imports only `zod` and `contract`.
 2. `schema`: it declares a table, or the names that a table stores.
 3. The core module that owns the state it reads or writes.
-4. `kernel`: a port, a guard, or a helper that two or more modules share and none owns, and that reads no state of a module.
+4. `kernel`: a port, a guard, or a helper that two or more modules share and none owns, and that writes no table. A read that several modules share may sit here, such as `item-title.ts`. `provider-saved.ts` also writes `settings`, and is the one exception.
 5. The feature that owns its term in the [glossary](../../GLOSSARY.md).
 6. `compose`: it joins several features and none owns it.
 
