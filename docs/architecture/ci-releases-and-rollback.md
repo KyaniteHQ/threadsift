@@ -4,7 +4,7 @@ What the workflow files and tools do not show: why they work as they do, and the
 
 ## Gate
 
-- `main` requires the checks `gate` and `cla`. Give no workflow a `paths` filter at its top level, because a skipped workflow leaves its required check pending.
+- `main` requires the check `gate`. Give no workflow a `paths` filter at its top level, because a skipped workflow leaves its required check pending.
 - A docs-only push to `main` takes only the docs checks when the push run of the commit before it had succeeded. Otherwise the full gate runs, so docs cannot overtake an unfinished deploy.
 - A pull request always takes the full gate, also when it changes only docs, because a job that sorts the changes first would hold up every other job by about 15 seconds.
 - The core, worker, smoke, deploy and image jobs delete the files of the skip list in `tools/docs-skip.sh` first. When one of them fails because such a file is missing, take that path off the list. The `static` and `extension` jobs keep every file, because the source archive of the Extension needs the README.
@@ -41,12 +41,7 @@ Renovate is the only update bot. Dependabot's version and security pull requests
 
 ## Contributor licence agreement
 
-Only collaborators can open a pull request today (a repository setting).
-
-- A changed agreement gets a new versioned folder on the branch `cla-signatures`. Keep the old one.
-- GitHub can show one `cla` result on two pull requests that share a head commit. Before you merge, check the `pull_request_target` run named for this pull request number.
-- The action reads only the first 30 comments. When the signing phrase came later, open a new pull request and sign there first.
-- GitHub blocks `pull_request_target` in public repositories by default. When the check never starts, look at the **Restrict events** rule in the Actions policies.
+Only collaborators can open a pull request (a repository setting), and no check asks for a signature. Before you merge a pull request from anyone but the owner or Renovate, look for the signing comment that `CLA.md` asks for. Before you open pull requests to everyone, add an automatic check again.
 
 ## Live demo
 
