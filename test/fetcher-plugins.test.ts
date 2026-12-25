@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 
-import { afterAll, beforeAll, describe, it } from "vitest";
+import { afterAll, beforeAll, describe, it, vi } from "vitest";
 
 import {
   ItemReadResponseSchema,
   SavedItemResponseSchema,
 } from "../src/core/contract/item-route-wire.ts";
 import { NoteResponseSchema } from "../src/core/contract/note-contract.ts";
+import { PageReadTimeout } from "../src/core/kernel/page-read-timeout.ts";
 import { fetcherFile } from "./fetcher-record.ts";
 import { Instance } from "./instance.ts";
 import type { Json } from "./instance.ts";
@@ -53,6 +54,19 @@ describe("a self-hoster's fetcher plug-in reads the links it claims, and only th
       found.items.map(({ id }) => id),
       [reader.id],
     );
+  });
+
+  it("saves the text of an Article whose words were not counted in time", async () => {
+    const count = vi
+      .spyOn(instance.core.pages, "words")
+      .mockRejectedValueOnce(new PageReadTimeout());
+
+    const reader = await pasted("https://first.test/uncounted");
+
+    assert.equal(count.mock.calls.length, 1);
+    count.mockRestore();
+    assert.equal(reader.fetch, "ok");
+    assert.equal(reader.postText?.includes("FIRSTMARKER"), true);
   });
 
   it("keeps the body, the Highlight and the Note of an Item when a plug-in fails on a refresh", async () => {

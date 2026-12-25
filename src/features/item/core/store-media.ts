@@ -6,9 +6,14 @@ import {
 } from "../../../core/contract/x-images.ts";
 import type { ClaimedIntakeJob, JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { offsetAfter, scanMarkdown } from "../../../core/kernel/markdown-images.ts";
+import { PageReadTimeout } from "../../../core/kernel/page-read-timeout.ts";
 import type { Concluded, Content } from "../../source/core/details.ts";
 import { prepareMedia } from "./article-images.ts";
 import type { ImageRules, MediaRowValue } from "./article-images.ts";
+
+const COUNT_DEADLINE_MS = 30_000;
+
+const UNCOUNTED = 0;
 
 const X_ORIGIN = "https://x.com/";
 
@@ -93,6 +98,16 @@ async function storeThreadMedia(
   );
 }
 
+async function countedWords(pages: JobPorts["pages"], postText: string): Promise<number> {
+  try {
+    return await pages.words(postText, AbortSignal.timeout(COUNT_DEADLINE_MS));
+  } catch (error) {
+    if (error instanceof PageReadTimeout) return UNCOUNTED;
+
+    throw error;
+  }
+}
+
 export async function storeMedia(
   ports: JobPorts,
   job: Readonly<ClaimedIntakeJob>,
@@ -119,7 +134,7 @@ export async function storeMedia(
   return withContent(
     fetched,
     content.kind === "article"
-      ? { ...content, postText, articleWords: await ports.pages.words(postText) }
+      ? { ...content, postText, articleWords: await countedWords(ports.pages, postText) }
       : { ...content, postText },
     plan,
   );
