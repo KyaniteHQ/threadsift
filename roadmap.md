@@ -21,22 +21,22 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
 
    **Done when** each fix has a test that fails without it, one with a removed reply that holds a Highlight.
 
-3. **Fix three confirmed faults.**
+3. **Fix two confirmed faults.**
    - The web address filter runs before the page of results is cut (`item-filters.ts`), so a filtered list can come up short.
    - Related Items can mix an old and a new Digest.
-   - The Reader misses a change from another browser that is stored just before its own save (`use-read-revision.ts`). It has to read the Item again when the revision its save returns is more than one step past the one it held.
 
    **Done when** each has a test that fails without the fix.
 
 4. **Drop the old search index and the pre-release update path.** Nothing released depends on them.
    - One migration drops `search_index` and its triggers and refuses a search part with no folded text. The owner decided on 26 December 2026 to do it together with the next migration and not before, because any new migration makes every earlier Export impossible to restore. Measured on 26 December 2026 on a copy with 1,060 Items: the database file is 4% smaller (28.9 instead of 30.1 MB), saving a 900 KB page blocks the main thread for 32 instead of 41 ms, and a Restore spends 392 instead of 426 ms in SQLite. An Import and a Restore take the same time within the spread.
+   - The same migration gives an agent token a stored count of the new Items it added today, and the Daily budget reads that count. Today it counts the Items that still exist (`agent-token-budget.ts`), so a token that may also delete gets a place back for each Item it added today and then deletes. Then drop that limit from [the security model](docs/architecture/security-model.md).
    - Start the migrations again from one baseline and delete the code that serves older builds. It rewrites the migration records of every real database, so it needs the owner's yes, and a fresh Export has to restore before the old one is thrown away.
    - In the same change, because it makes older zips unusable anyway: list the file passes in the Export manifest, so Restore refuses a forged pass folder, and let the `proposals_reason` CHECK measure a value past a NUL.
    - Add a check to the gate that fails when `migrations/meta` holds more than one snapshot.
    - Delete the one-call cap of Related picks (`jobs.single_call`) once `select count(*) from jobs where single_call is not null and state <> 'done'` gives 0 on every Instance. Nothing sets it any more.
    - Delete the proof and scratch copies after a check of the account, the names and that they hold only test data. That is the repository, Worker, D1 database, R2 bucket, Queue, `UPDATE_TOKEN` and GitHub App access of each; the names of the #601 copy are in item 10 of the earlier roadmap.
 
-   **Done when** both targets migrate a populated database, a word search finds its Item, and every resource of the copies is gone.
+   **Done when** both targets migrate a populated database, a word search finds its Item, a token that deletes an Item it added today gets no place back, and every resource of the copies is gone.
 
 5. **Prove what could lose data or leak a secret.** Record each result here, and fix what fails.
    - A Restore with a post text over 1,000,000 bytes on a real Worker. Export then Restore of 1,060 Items (21 MB) passed there on 25 December 2026, with matching row counts.
