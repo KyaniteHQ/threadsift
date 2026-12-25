@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { appliedUnderLease } from "./x-lease-apply.ts";
+import { itemRows } from "./x-withdraw-fixtures.ts";
 import { fullXItem } from "./x-withdraw-item.ts";
 
 const COUNTED = {
@@ -89,8 +90,6 @@ interface Removal {
   };
 }
 
-const Names = z.object({ name: z.string() });
-const Rows = z.record(z.string(), z.unknown());
 const Marks = z.object({ exact: z.string(), status: z.string() });
 const Parts = z.object({ kind: z.string(), body: z.string() });
 
@@ -102,24 +101,6 @@ beforeAll(async () => {
 });
 
 afterAll(() => instance.close());
-
-function rowsOf(itemId: number) {
-  const { rows } = instance.database;
-  const tables = rows(
-    Names,
-    "select m.name from sqlite_master m join pragma_table_info(m.name) c on c.name = 'item_id' where m.type = 'table' order by m.name",
-  );
-
-  return {
-    items: rows(Rows, "select * from items where id = ?", itemId),
-    ...Object.fromEntries(
-      tables.map(({ name }) => [
-        name,
-        rows(Rows, `select * from ${name} where item_id = ? order by rowid`, itemId),
-      ]),
-    ),
-  };
-}
 
 function left(itemId: number) {
   const { rows, rowCount } = instance.database;
@@ -152,7 +133,7 @@ it.each<Removal>(REMOVALS)(
     const item = await fullXItem(instance, post);
     const { itemId } = item;
     const beside = await fullXItem(instance, post + 50n);
-    const untouched = rowsOf(beside.itemId);
+    const untouched = itemRows(instance, beside.itemId);
     const full = left(itemId);
 
     assert.deepEqual(full.counts, COUNTED);
@@ -193,6 +174,6 @@ it.each<Removal>(REMOVALS)(
     assert.equal(author === null, search.includes("post-text"));
     assert.deepEqual(now.counts, { ...COUNTED, ...counts });
     assert.equal(now.topics, topics);
-    assert.deepEqual(rowsOf(beside.itemId), untouched);
+    assert.deepEqual(itemRows(instance, beside.itemId), untouched);
   },
 );

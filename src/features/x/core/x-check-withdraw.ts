@@ -4,13 +4,11 @@ import { enqueueRows, openingItemJob } from "../../../core/jobs/job-rows.ts";
 import type { OpenedJobs } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { beforeWrites, written } from "../../../core/library-hold/change.ts";
+import { beforeWrites } from "../../../core/library-hold/change.ts";
 import type { Change } from "../../../core/library-hold/change.ts";
 import { items } from "../../../core/schema/schema.ts";
+import { contentWithdrawn } from "../../item/core/content-withdraw.ts";
 import { readingStopped } from "../../item/core/item-reading.ts";
-import { emptiedItem, itemContentDropped } from "../../item/core/item-withdrawal.ts";
-import { itemMediaDropped } from "../../item/core/media-removal.ts";
-import { itemThreadDropped } from "../../item/core/thread-removal.ts";
 import type { Counted, Holding } from "./x-check-state.ts";
 import { dependentsWithdrawn, digestWithdrawn } from "./x-derived-withdraw.ts";
 import { awaitsWithdrawal, committedUnlessHeld, unmoved } from "./x-reply-withdraw.ts";
@@ -48,10 +46,7 @@ export function postDataWithdrawn(db: Database, itemId: number, after: After, no
     ...dependentsWithdrawn(db, itemId, now),
     digest: digestWithdrawn(db, itemId),
     jobs: jobsRestarted(db, itemId, after, now),
-    content: written(itemContentDropped(db, itemId)),
-    thread: written(itemThreadDropped(db, itemId)),
-    media: written([itemMediaDropped(db, itemId)]),
-    item: written(emptiedItem(db, itemId, after === "absent" ? "absent" : "refetch")),
+    content: contentWithdrawn(db, itemId, after === "absent" ? "absent" : "refetch"),
   };
 }
 
