@@ -6,7 +6,7 @@ import { readXApiUsage } from "../../features/x/core/x-api-usage.ts";
 import { runXCheck } from "../../features/x/core/x-check.ts";
 import type { JobPorts } from "../jobs/job-outcome.ts";
 import { claimingRun } from "../jobs/scheduled-run.ts";
-import { SWEEP_TASK } from "../jobs/sweep-claim.ts";
+import { SWEEP_TASK } from "../jobs/scheduled-run.ts";
 import { bestEffort } from "../kernel/failure-log.ts";
 import { BOT_TASK_KINDS } from "./bot-kinds.ts";
 import { cleanupInDemo } from "./sweep-cleanups.ts";

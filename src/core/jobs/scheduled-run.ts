@@ -4,6 +4,8 @@ import type { SQLWrapper } from "drizzle-orm";
 import type { Database } from "../kernel/database.ts";
 import { scheduledRuns } from "../schema/schema.ts";
 
+export const SWEEP_TASK = "sweep";
+
 export function claimingRun(
   db: Database,
   task: string,

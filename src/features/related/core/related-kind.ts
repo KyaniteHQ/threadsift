@@ -1,7 +1,8 @@
 import { z } from "zod";
 
-import { AI_LIST_OUTPUT_TOKENS } from "../../../core/contract/ai-contract.ts";
+import { AI_LIST_OUTPUT_TOKENS, AI_DEADLINE_MS } from "../../../core/contract/ai-contract.ts";
 import type { ClaimedItemJob } from "../../../core/jobs/job-outcome.ts";
+import { defineItemJob } from "../../../core/jobs/job-spec.ts";
 import { defineAiKind } from "../../ai/core/ai-kind.ts";
 import { VersionSchema, versionOf, versionsHold } from "./related-input.ts";
 import { preparedRelated } from "./related-prepare.ts";
@@ -37,4 +38,10 @@ export const relatedKind = defineAiKind({
   publish: (db, { context, result }) => ({
     writes: pickedWrites(db, context.source.id, result.picks),
   }),
+});
+
+export const relatedPickHandler = defineItemJob("related_pick", {
+  deadlineMs: AI_DEADLINE_MS,
+  blockedBy: ["digest"],
+  attempt: relatedKind.attempt,
 });

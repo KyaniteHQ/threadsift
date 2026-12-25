@@ -7,9 +7,11 @@ import { tokenIdOf } from "../../access/core/caller.ts";
 import type { Caller } from "../../access/core/caller.ts";
 import { resolveShortLink } from "../../fetch/core/short-link-resolve.ts";
 import { refusedHost } from "./admission.ts";
-import { saveLinked, saveResolution } from "./item-save.ts";
-import type { Existing, Saved, ShortLinkPaste } from "./item-save.ts";
+import type { Existing, Saved } from "./item-queue.ts";
+import { saveLinked } from "./item-save.ts";
 import type { Refused } from "./paste-outcome.ts";
+import { saveResolution } from "./short-link-save.ts";
+import type { ShortLinkPaste } from "./short-link-save.ts";
 
 export type SaveResult = Saved | Refused;
 

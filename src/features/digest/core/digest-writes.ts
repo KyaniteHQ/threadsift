@@ -1,9 +1,12 @@
-import { eq } from "drizzle-orm";
+import { eq, and, sql } from "drizzle-orm";
 
 import { markDigest } from "../../../core/digest-state/digest-marker.ts";
 import { digestReplaced } from "../../../core/digest-state/digest-stored.ts";
 import { suppliedDropped } from "../../../core/digest-state/supplied-digest.ts";
+import { openingItemJob } from "../../../core/jobs/job-rows.ts";
+import { wokenBotWaits } from "../../../core/jobs/job-waiting.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { providerSet } from "../../../core/kernel/provider-saved.ts";
 import { sequence, statementsOf, written } from "../../../core/library-hold/change.ts";
 import { items } from "../../../core/schema/schema.ts";
 import { STALE } from "../../../core/vault-queue/vault-stale.ts";
@@ -11,7 +14,19 @@ import { digestIndexed } from "../../item/core/search-digest.ts";
 import type { keptSelection } from "../../item/core/thread-selection.ts";
 import { relatedAfterDigest } from "../../related/core/related-after-digest.ts";
 import type { PlacedDigest } from "../../wiki/core/digest-placed.ts";
-import { wikiAfterDigest } from "./digest-wiki-after.ts";
+
+function wikiAfterDigest(db: Database, itemId: number) {
+  const now = Date.now();
+
+  return [
+    openingItemJob(db, {
+      kind: "related_pick",
+      now,
+      where: and(eq(items.id, itemId), providerSet()) ?? sql`0`,
+    }),
+    wokenBotWaits(db, { moved: { kind: "library" }, now }),
+  ];
+}
 
 interface DigestWriteInput {
   readonly stored: Parameters<typeof digestReplaced>[1];

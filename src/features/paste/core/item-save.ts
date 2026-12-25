@@ -12,10 +12,6 @@ import type { Around, Existing, Paste, Saved } from "./item-queue.ts";
 import type { ContentPolicy } from "./thread-requirements.ts";
 import { holdsNoItem, holdsNoItems, holdsShortAddress } from "./unresolved-save.ts";
 
-export type { Existing, Paste, Saved } from "./item-queue.ts";
-export { type ShortLinkPaste, saveResolution, saveResolved } from "./short-link-save.ts";
-export { saveUnresolved } from "./unresolved-save.ts";
-
 export async function savedItem(
   ports: Ports,
   normalizedUrl: string,
