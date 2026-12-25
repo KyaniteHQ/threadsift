@@ -4,7 +4,20 @@ Threadsift is a reading library you host yourself. Paste a link to something you
 
 v1 is not released, so do not use Threadsift for real yet.
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/kyanitehq/threadsift/tree/release) or [run the container on your machine](README.md#try-it-on-your-machine). The Cloudflare option needs the [Workers Paid plan](https://developers.cloudflare.com/workers/platform/pricing/).
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/kyanitehq/threadsift/tree/release)
+
+Read [the steps for the button](README.md#deploy-on-cloudflare) first: it needs the [Workers Paid plan](https://developers.cloudflare.com/workers/platform/pricing/), at least $5 a month, and asks for two secrets. Or [run the container on your machine](README.md#try-it-on-your-machine) for free.
+
+**Or let your coding agent install it.** Paste this into Claude Code, Codex, Cursor or another agent on your computer:
+
+```text
+Install Threadsift for me. Download this guide with curl, read all of it, and follow it step by step:
+https://raw.githubusercontent.com/KyaniteHQ/threadsift/main/docs/guides/install-with-an-agent.md
+
+First ask me where it should run: on this computer (free) or on Cloudflare (paid plan).
+I sign in to Cloudflare myself. Keep secrets out of this chat, and ask me before anything
+that costs money or changes something I already have.
+```
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/library-dark.webp">
@@ -86,7 +99,7 @@ Pick a Provider in Settings to run the agent. Both install targets support Anthr
 
 You need a GitHub account, `openssl`, and a Cloudflare account on the Workers Paid plan with R2 turned on.
 
-1. Open [Deploy to Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/kyanitehq/threadsift/tree/release), choose your GitHub account and select **Create private Git repository**.
+1. Open [Deploy to Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/kyanitehq/threadsift/tree/release), choose your GitHub account and select **Create private Git repository**. If Cloudflare shows a list of your repositories after you connect GitHub, open the link again.
 2. Choose a project name that no Worker, D1 database, R2 bucket or Queue in your account has. The database, bucket and Queue take their names from it.
 3. Fill in the two secrets:
    - `THREADSIFT_SECRET_KEY`, the output of `openssl rand -hex 32`. It encrypts the keys you save in Settings. Keep a private backup of it for the lifetime of the Instance.
