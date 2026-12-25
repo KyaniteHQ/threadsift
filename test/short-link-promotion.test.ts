@@ -102,5 +102,16 @@ describe("a short link is kept as an alias of the Item it made or reached, and a
 
     await repasted(instance, second, resolvedTo(`${target}?utm_source=share`), "keep");
     assert.deepEqual(revisions(), raisedBy(2));
+
+    const other = before.find(({ item }) => item !== saved.item.id);
+
+    assert.ok(other !== undefined);
+    instance.database.exec(
+      "update item_aliases set item_id = ? where normalized_url = ?",
+      other.item,
+      parseLink(second).normalizedUrl,
+    );
+    await repasted(instance, second, resolvedTo(`${target}?utm_source=share`), "keep");
+    assert.deepEqual(revisions(), raisedBy(3));
   });
 });

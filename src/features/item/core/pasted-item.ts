@@ -20,7 +20,7 @@ import { itemInsert } from "./item-insert.ts";
 import { readingStopped } from "./item-reading.ts";
 import { itemRead } from "./item-selection.ts";
 import type { ListedItemRow } from "./item-selection.ts";
-import { revisionRaised } from "./revision-write.ts";
+import { revisionRaised } from "./revision-raised.ts";
 import { reopenedFetch, settle, staleDigestCleared } from "./settle.ts";
 import type { Settled } from "./settle.ts";
 import { ownerOf } from "./thread-store.ts";

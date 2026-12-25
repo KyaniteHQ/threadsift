@@ -6,7 +6,8 @@ import type { ShownLibrary } from "../../../core/library-hold/library-identity.t
 import { heldBatch } from "../../../core/library-hold/restore-hold.ts";
 import { IS_READ, itemRevisions, items } from "../../../core/schema/schema.ts";
 import { itemRead } from "./item-selection.ts";
-import { revisionRaised, unchangedSince, writtenAtRevision } from "./revision-write.ts";
+import { revisionRaised } from "./revision-raised.ts";
+import { unchangedSince, writtenAtRevision } from "./revision-write.ts";
 import type { RevisionWrite } from "./revision-write.ts";
 
 const MARKED_READ = { readToEnd: true };

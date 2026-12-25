@@ -1,5 +1,5 @@
 import { eq, sql } from "drizzle-orm";
-import type { SQL, SQLWrapper } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import { onlyWhen } from "../../../core/kernel/sql-expressions.ts";
@@ -18,6 +18,7 @@ import { itemRevisions, items } from "../../../core/schema/schema.ts";
 import { atRevision } from "./item-revision-read.ts";
 import { itemRead } from "./item-selection.ts";
 import type { ListedItemRow } from "./item-selection.ts";
+import { revisionRaised } from "./revision-raised.ts";
 
 export type RevisionWrite =
   | { readonly kind: "saved"; readonly item: ListedItemRow }
@@ -25,13 +26,6 @@ export type RevisionWrite =
   | { readonly kind: "no-item" }
   | LibraryChanged
   | Closed;
-
-export function revisionRaised(db: Database, where: Readonly<SQLWrapper>) {
-  return db
-    .update(itemRevisions)
-    .set({ revision: sql`${itemRevisions.revision} + 1` })
-    .where(sql`${where}`);
-}
 
 export function revisionRaisedAt(db: Database, normalizedUrl: string, onlyIf: SQL) {
   const owner = db

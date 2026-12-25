@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 
 import { afterAll, beforeAll, describe, it } from "vitest";
+import { z } from "zod";
 
-import { accept, linkVolume, mergeLines, seedVolume } from "./accept-fixtures.ts";
+import { commit, written } from "../src/core/library-hold/change.ts";
+import { readRewrite } from "../src/features/wiki/core/tag-rewrite.ts";
+import { accept, linkVolume, mergeLines, seedVolume, tagsOfItem } from "./accept-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { headsOf, seedProposal } from "./proposal-seed.ts";
 
@@ -44,4 +47,40 @@ describe("Accept on a Tag with more Items than one unit holds", () => {
     assert.deepEqual(headsOf(instance), [[1, "accepted"]]);
     assert.equal(instance.database.count("select count(*) as n from merge_runs"), 0);
   });
+});
+
+it("rewrites neither the Tags nor the search words of an Item whose Tags changed after they were read", async () => {
+  const instance = await Instance.start();
+
+  try {
+    await instance.setUp();
+    instance.database.exec(
+      "insert into tags (id, key, name) values (1, 'old', 'old'), (2, 'new', 'new'), (3, 'later', 'later')",
+    );
+    seedVolume(instance, { items: 2, from: 1 });
+    linkVolume(instance, { tag: "old", items: 2, from: 1 });
+
+    const { db } = instance.core;
+    const { writes } = await readRewrite(db, {
+      from: { id: 1, key: "old", name: "old" },
+      into: { id: 2, key: "new", name: "new" },
+      after: 0,
+    });
+
+    instance.database.exec("insert into item_tags (item_id, tag_id) values (100001, 3)");
+    assert.ok((await commit(db, { merge: written(writes) })) !== null);
+    assert.deepEqual(
+      [tagsOfItem(instance, 100_001), tagsOfItem(instance, 100_002)],
+      ['["old","later"]', '["new"]'],
+    );
+    assert.deepEqual(
+      instance.database.rows(
+        z.object({ id: z.number(), body: z.string() }),
+        "select item_id as id, body from search_parts where kind = 'tags' order by item_id",
+      ),
+      [{ id: 100_002, body: "new" }],
+    );
+  } finally {
+    await instance.close();
+  }
 });

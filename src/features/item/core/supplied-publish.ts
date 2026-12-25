@@ -12,7 +12,7 @@ import { onlyWhen } from "../../../core/kernel/sql-expressions.ts";
 import { commit, sequence, written } from "../../../core/library-hold/change.ts";
 import { items } from "../../../core/schema/schema.ts";
 import type { StoredThread } from "../../source/core/stored-thread.ts";
-import { anchorSnapshot } from "./highlight-publish.ts";
+import { anchorSnapshot } from "./highlight-anchoring.ts";
 import { itemInsert } from "./item-insert.ts";
 import { readingStopped } from "./item-reading.ts";
 import { itemMediaDropped } from "./media-removal.ts";
