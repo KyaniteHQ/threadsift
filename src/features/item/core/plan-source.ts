@@ -17,31 +17,9 @@ import {
   keptNodesOfItem,
   keptRowsOfItems,
 } from "../../thread/core/thread-read.ts";
-import { planReads } from "./detail-reads.ts";
-import { readDetail } from "./item-detail.ts";
+import { relatedOfItems } from "./digest-reads.ts";
 import { itemFilePlan } from "./item-files.ts";
 import type { PlannedItemFiles } from "./item-files.ts";
-
-async function readPlanSource(ports: Readonly<Pick<Ports, "db" | "files">>, id: number) {
-  const detail = await readDetail(ports, id, planReads);
-
-  if (detail === undefined) return detail;
-
-  const {
-    item,
-    row,
-    keptNodes,
-    extra: [storedFiles],
-  } = detail;
-
-  return { item, keptNodes, postTextKey: row.postTextKey, storedFiles, topicId: row.topicId };
-}
-
-export async function readPlannedItem(ports: Readonly<Pick<Ports, "db" | "files">>, id: number) {
-  const read = await readPlanSource(ports, id);
-
-  return read === undefined ? null : { read, planned: itemFilePlan(read) };
-}
 
 function plannedItems(db: Database, itemIds: ReadonlyArray<number>) {
   return db
@@ -58,6 +36,7 @@ function plannedItems(db: Database, itemIds: ReadonlyArray<number>) {
       postText: items.postText,
       ...POST_TEXT_FILE,
       shownTitle: itemTitle().as("shown_title"),
+      topicId: items.topicId,
       digestTopic: DIGEST_VIEW_COLUMNS.digestTopic,
       summary: digests.summary,
       keyPoints: digests.keyPoints,
@@ -90,26 +69,45 @@ function plannedReads(db: Database, itemIds: ReadonlyArray<number>) {
       .orderBy(asc(highlights.itemId), asc(highlights.id)),
     keptRowsOfItems(db, itemIds),
     storedFilesOfItems(db, itemIds),
+    relatedOfItems(db, itemIds),
   ] as const);
 }
 
-type ItemPlans = ReadonlyMap<number, () => Promise<PlannedItemFiles>>;
+type PlannedRows = Awaited<ReturnType<typeof plannedReads>>;
 
-export async function readItemPlans(
+export interface PlannedItem {
+  readonly links: Readonly<
+    Pick<PlannedRows[0][number], "topicId" | "digestTopic"> & { related: PlannedRows[5] }
+  >;
+  readonly files: PlannedItemFiles;
+}
+
+type ItemPlans = ReadonlyMap<number, () => Promise<PlannedItem>>;
+
+async function readItemPlans(
   { db, files }: Readonly<Pick<Ports, "db" | "files">>,
   itemIds: ReadonlyArray<number>,
 ): Promise<ItemPlans> {
-  const [rows, tagRows, highlightRows, commentRows, fileRows] = await plannedReads(db, itemIds);
+  const [rows, tagRows, highlightRows, commentRows, fileRows, relatedRows] = await plannedReads(
+    db,
+    itemIds,
+  );
   const tagsOf = Map.groupBy(tagRows, ({ itemId }) => itemId);
   const highlightsOf = Map.groupBy(highlightRows, ({ itemId }) => itemId);
   const commentsOf = Map.groupBy(commentRows, ({ itemId }) => itemId);
   const filesOf = Map.groupBy(fileRows, ({ itemId }) => itemId);
+  const relatedOf = Map.groupBy(relatedRows, ({ itemId }) => itemId);
 
   return new Map(
     rows.map((row) => [
       row.id,
-      async () =>
-        itemFilePlan({
+      async () => ({
+        links: {
+          topicId: row.topicId,
+          digestTopic: row.digestTopic,
+          related: relatedOf.get(row.id) ?? [],
+        },
+        files: itemFilePlan({
           item: {
             ...row,
             postText: await postTextOf(files, row.id, row),
@@ -134,6 +132,35 @@ export async function readItemPlans(
           postTextKey: row.postTextKey,
           storedFiles: filesOf.get(row.id) ?? [],
         }),
+      }),
     ]),
   );
+}
+
+export type ItemPlanner = (itemId: number) => Promise<PlannedItem | null>;
+
+const PLANS_AT_ONCE = 12;
+
+export function itemPlanner(
+  ports: Readonly<Pick<Ports, "db" | "files">>,
+  itemIds: ReadonlyArray<number>,
+): ItemPlanner {
+  let plans: ItemPlans = new Map();
+  let end = 0;
+  const asked = new Set<number>();
+
+  return async (itemId) => {
+    if (asked.has(itemId)) return itemPlanner(ports, [itemId])(itemId);
+
+    asked.add(itemId);
+
+    const at = itemIds.indexOf(itemId);
+
+    if (at >= end) {
+      end = at + PLANS_AT_ONCE;
+      plans = await readItemPlans(ports, itemIds.slice(at, end));
+    }
+
+    return (await plans.get(itemId)?.()) ?? null;
+  };
 }

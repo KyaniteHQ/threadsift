@@ -63,15 +63,3 @@ export function storedFilesOfItems(db: Database, itemIds: ReadonlyArray<number>)
     .where(and(among(media.itemId, itemIds), eq(media.outcome, "stored"), isNotNull(media.fileKey)))
     .orderBy(asc(media.itemId), asc(media.position));
 }
-
-export function storedFileRows(db: Database, itemId: number) {
-  return db
-    .select({
-      key: media.fileKey,
-      location: resolvedFile(media.fileKey).as("location"),
-      size: media.size,
-    })
-    .from(media)
-    .where(and(eq(media.itemId, itemId), eq(media.outcome, "stored"), isNotNull(media.fileKey)))
-    .orderBy(asc(media.position));
-}

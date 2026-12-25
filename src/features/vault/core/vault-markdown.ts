@@ -22,30 +22,26 @@ export function itemWikiLink({ id, title }: Readonly<{ id: number; title: string
 
 interface ItemLinks {
   readonly topicId: number | null;
-  readonly item: Readonly<{
-    digestTopic: string | null;
-    related: ReadonlyArray<Readonly<{ id: number; title: string | null; reason: string }>>;
-  }>;
+  readonly digestTopic: string | null;
+  readonly related: ReadonlyArray<Readonly<{ id: number; title: string | null; reason: string }>>;
 }
 
-export function itemWikiSections({ item, topicId }: ItemLinks) {
+export function itemWikiSections({ topicId, digestTopic, related: linked }: Readonly<ItemLinks>) {
   const topic =
     topicId === null
       ? []
       : [
           `## ${VAULT_TEXT.topicHeading}`,
           "",
-          wikiLink({ kind: "topic", topic: topicId }, item.digestTopic),
+          wikiLink({ kind: "topic", topic: topicId }, digestTopic),
         ];
   const related =
-    item.related.length === 0
+    linked.length === 0
       ? []
       : [
           `## ${VAULT_TEXT.relatedHeading}`,
           "",
-          ...item.related.map(
-            (other) => `- ${itemWikiLink(other)} · ${plainMarkdown(other.reason)}`,
-          ),
+          ...linked.map((other) => `- ${itemWikiLink(other)} · ${plainMarkdown(other.reason)}`),
         ];
 
   return [topic, related].flatMap((lines) => (lines.length === 0 ? [] : lines.concat("")));

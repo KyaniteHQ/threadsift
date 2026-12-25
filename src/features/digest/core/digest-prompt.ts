@@ -192,6 +192,9 @@ function jsonBytes(text: string): number {
 
 function longestPrefix(text: string, extraBytes: number): string {
   const empty = jsonBytes("");
+
+  if (jsonBytes(text) - empty <= extraBytes) return text;
+
   let end = 0;
   let bytes = 0;
 
