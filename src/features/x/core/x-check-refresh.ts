@@ -1,13 +1,11 @@
 import { sql } from "drizzle-orm";
 
 import { spellingOf } from "../../../core/contract/link-place.ts";
-import { enqueueRows, openingItemJob } from "../../../core/jobs/job-rows.ts";
-import type { OpenedJobs } from "../../../core/jobs/job-rows.ts";
+import { enqueueRows } from "../../../core/jobs/job-rows.ts";
 import { batchesOf } from "../../../core/kernel/batches.ts";
 import { eachOf } from "../../../core/library-hold/change.ts";
-import type { Change } from "../../../core/library-hold/change.ts";
 import { items } from "../../../core/schema/schema.ts";
-import { clearedForRefetch } from "../../item/core/fetch-result.ts";
+import { itemFetchedAgain } from "../../item/core/fetch-result.ts";
 import { unrefreshed, unrefreshedItemsOf } from "./x-check-locate.ts";
 import type { Holding } from "./x-check-state.ts";
 import type { WithdrawPorts } from "./x-check-withdraw.ts";
@@ -25,8 +23,6 @@ async function refreshedBatch(
 ): Promise<Withdrawn> {
   const { db } = ports;
   const listed = sql`${items.id} in (select value from json_each(${JSON.stringify(itemIds)}))`;
-  const stillUnrefreshed = (itemId: number) =>
-    sql`${items.id} = ${itemId} and ${unrefreshed(downloadedAt)}`;
   const rows = await db
     .select({
       itemId: items.id,
@@ -35,20 +31,13 @@ async function refreshedBatch(
     })
     .from(items)
     .where(listed);
-  const refreshes = rows.map((row): Change<OpenedJobs> => {
-    const opening = openingItemJob(db, {
-      kind: "fetch",
+  const refreshes = rows.map((row) =>
+    itemFetchedAgain(db, row.itemId, {
       address: spellingOf(row),
       now,
-      where: stillUnrefreshed(row.itemId),
-    });
-
-    return {
-      before: [],
-      writes: [...clearedForRefetch(db, stillUnrefreshed(row.itemId)), opening],
-      read: (resultOf) => resultOf(opening),
-    };
-  });
+      onlyIf: unrefreshed(downloadedAt),
+    }),
+  );
   const committed = await committedUnlessHeld(db, { refreshed: eachOf(refreshes) }, holding, {
     removed: 0,
     refreshed: db.$count(items, sql`${listed} and ${unrefreshed(downloadedAt)}`),

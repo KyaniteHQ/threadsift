@@ -8,7 +8,7 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import { items, itemTags, relatedItems, tags as tagRows } from "../../../core/schema/schema.ts";
 import { STALE } from "../../../core/vault-queue/vault-stale.ts";
-import { tagPartWrites } from "../../item/core/search-tags.ts";
+import { itemTagsIndexed } from "../../item/core/search-tags.ts";
 import type { TagParts } from "../../item/core/search-tags.ts";
 import { relatedLinksDropped } from "../../related/core/related-links-dropped.ts";
 import type { Side } from "./merge-unit.ts";
@@ -77,14 +77,7 @@ function tagMoves(
   parts: ReadonlyArray<TagParts>,
 ) {
   return [
-    ...tagPartWrites(
-      db,
-      sql`${within(items.id)} and ${among(
-        items.id,
-        parts.map(({ itemId }) => itemId),
-      )}`,
-      parts,
-    ),
+    ...itemTagsIndexed(db, parts, within(items.id)),
     ...itemTagsMerged(db, { loser, survivor }, within),
   ];
 }

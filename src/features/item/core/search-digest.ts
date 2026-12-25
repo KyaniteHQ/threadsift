@@ -3,7 +3,7 @@ import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import { items } from "../../../core/schema/schema.ts";
-import { commentPartWrites, digestPartWrites } from "../../item/core/search.ts";
+import { commentPartWrites, digestPartWrites } from "./search.ts";
 
 export function digestIndexed(
   db: Database,

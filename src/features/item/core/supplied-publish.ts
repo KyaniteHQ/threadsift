@@ -1,11 +1,15 @@
 import { eq } from "drizzle-orm";
+import type { SQLWrapper } from "drizzle-orm";
 
 import type { Link } from "../../../core/contract/links.ts";
 import type { SuppliedChange } from "../../../core/digest-state/supplied-digest.ts";
 import { NO_FILES } from "../../../core/jobs/job-outcome.ts";
 import type { AnchoredOutcome } from "../../../core/jobs/job-outcome.ts";
+import { guardHolds } from "../../../core/kernel/guards.ts";
 import { settledInOrder } from "../../../core/kernel/in-order.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
+import { onlyWhen } from "../../../core/kernel/sql-expressions.ts";
+import { commit, sequence, written } from "../../../core/library-hold/change.ts";
 import { items } from "../../../core/schema/schema.ts";
 import type { StoredThread } from "../../source/core/stored-thread.ts";
 import { anchorSnapshot } from "./highlight-publish.ts";
@@ -82,19 +86,45 @@ async function suppliedOutcome(
   );
 }
 
-export async function publishSupplied(
+export type SuppliedThread =
+  | { readonly kind: "published"; readonly created: boolean }
+  | { readonly kind: "refused" };
+
+export async function threadSupplied(
   ports: Readonly<Pick<Ports, "db" | "files">>,
   place: Readonly<SuppliedPlace>,
   thread: Readonly<StoredThread>,
-  supplied: Readonly<SuppliedChange>,
-) {
-  return {
-    insert: itemInsert(ports.db, {
-      link: place,
-      originalUrl: place.address,
-      savedAt: Date.now(),
-      addedByToken: place.addedByToken,
-    }),
-    outcome: await suppliedOutcome(ports, place, thread, supplied),
+  {
+    supplied,
+    requires,
+  }: Readonly<{ supplied: SuppliedChange; requires: Readonly<SQLWrapper> | undefined }>,
+): Promise<SuppliedThread> {
+  const { db } = ports;
+  const insert = itemInsert(db, {
+    link: place,
+    originalUrl: place.address,
+    savedAt: Date.now(),
+    addedByToken: place.addedByToken,
+  });
+
+  const published = async ({
+    writes,
+    precondition,
+  }: Readonly<AnchoredOutcome>): Promise<SuppliedThread> => {
+    const holds =
+      requires === undefined ? precondition.holds : onlyWhen(precondition.holds, requires);
+    const saved = await commit(
+      db,
+      { thread: sequence({ created: insert, published: written(writes) }) },
+      holds,
+    );
+
+    if (saved !== null) return { kind: "published", created: saved.thread.created };
+
+    if (requires !== undefined && !(await guardHolds(db, requires))) return { kind: "refused" };
+
+    return published(await precondition.rebuild());
   };
+
+  return published(await suppliedOutcome(ports, place, thread, supplied));
 }

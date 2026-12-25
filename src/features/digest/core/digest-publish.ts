@@ -6,7 +6,7 @@ import type { Digest, ModelDigest } from "../../../core/contract/digest-schema.t
 import type { JobOutcome } from "../../../core/jobs/job-outcome.ts";
 import { MAX_STALE_REQUEUES } from "../../../core/jobs/job-retry.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { aiTasks, items } from "../../../core/schema/schema.ts";
+import { aiTasks } from "../../../core/schema/schema.ts";
 import type { Stored } from "../../ai/core/guarded-outcome.ts";
 import { storedOutcome } from "../../ai/core/guarded-outcome.ts";
 import { anchoredOutcome, commentIdsOf } from "../../item/core/highlight-publish.ts";
@@ -74,7 +74,7 @@ function keptCommentsPublication(
   snapshot: Readonly<{ itemId: number; generation: number }>,
 ): Publication {
   return {
-    owner: eq(items.id, snapshot.itemId),
+    itemId: snapshot.itemId,
     displayed: async (current) => ({
       comments: await highlightedComments(db, snapshot, commentIdsOf(current)),
     }),

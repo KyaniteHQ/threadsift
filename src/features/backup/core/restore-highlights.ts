@@ -23,7 +23,7 @@ function anchorItem(ports: JobPorts, itemId: number, note: Note) {
     ports.db,
     { writes: [] },
     {
-      owner: eq(items.id, itemId),
+      itemId,
       displayed: async (snapshot) => ({
         ...(await postDisplay(ports, snapshot, note)),
         ...(await commentDisplay(ports, snapshot, note)),

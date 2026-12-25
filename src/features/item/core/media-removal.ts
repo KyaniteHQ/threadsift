@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import type { SQL, SQLWrapper } from "drizzle-orm";
+import type { SQLWrapper } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
@@ -17,17 +17,4 @@ export function authorPicturesDropped(db: Database, itemId: number, ids: Readonl
   return db
     .delete(media)
     .where(and(eq(media.itemId, itemId), eq(media.role, "author-picture"), among(media.id, ids)));
-}
-
-export function authorPicturesMissing(db: Database, missing: SQL) {
-  return db
-    .update(media)
-    .set({
-      outcome: "failed",
-      reason: "file-missing",
-      fileKey: null,
-      contentType: null,
-      size: null,
-    })
-    .where(and(eq(media.role, "author-picture"), missing));
 }

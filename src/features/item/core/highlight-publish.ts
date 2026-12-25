@@ -15,18 +15,23 @@ export interface AnchorSnapshot {
   readonly highlights: ReadonlyArray<Readonly<HighlightRow>>;
 }
 
+type Displayed = (snapshot: Readonly<AnchorSnapshot>) => DisplayedAfter | Promise<DisplayedAfter>;
+
 export interface Publication {
-  readonly owner: Readonly<SQLWrapper>;
-  readonly displayed: (
-    snapshot: Readonly<AnchorSnapshot>,
-  ) => DisplayedAfter | Promise<DisplayedAfter>;
+  readonly itemId: number;
+  readonly displayed: Displayed;
 }
 
-export function displayedBesideThread(after: Readonly<DisplayedAfter>): Publication["displayed"] {
+interface PublicationAt {
+  readonly owner: Readonly<SQLWrapper>;
+  readonly displayed: Displayed;
+}
+
+export function displayedBesideThread(after: Readonly<DisplayedAfter>): Displayed {
   return ({ threaded }) => ({ post: after.post, comments: threaded ? undefined : after.comments });
 }
 
-export function anchorReads(db: Database, owner: Readonly<SQLWrapper>) {
+function anchorReadsAt(db: Database, owner: Readonly<SQLWrapper>) {
   return [
     db
       .select({
@@ -44,6 +49,10 @@ export function anchorReads(db: Database, owner: Readonly<SQLWrapper>) {
   ] as const;
 }
 
+export function anchorReads(db: Database, itemId: number) {
+  return anchorReadsAt(db, eq(items.id, itemId));
+}
+
 export function snapshotOf([[item], held]: Readonly<
   [
     ReadonlyArray<Readonly<{ itemId: number; threaded: boolean }>>,
@@ -59,7 +68,7 @@ export async function anchorSnapshot(
   db: Database,
   owner: Readonly<SQLWrapper>,
 ): Promise<AnchorSnapshot> {
-  return snapshotOf(await db.batch(anchorReads(db, owner)));
+  return snapshotOf(await db.batch(anchorReadsAt(db, owner)));
 }
 
 export function commentIdsOf(snapshot: Readonly<AnchorSnapshot>): Array<string> {
@@ -79,7 +88,7 @@ function anchorsHold(owner: Readonly<SQLWrapper>, snapshot: Readonly<AnchorSnaps
 async function anchoredAttempt(
   db: Database,
   outcome: SettledOutcome,
-  publication: Readonly<Publication>,
+  publication: Readonly<PublicationAt>,
   snapshot: Readonly<AnchorSnapshot>,
   project: Project,
 ): Promise<AnchoredOutcome> {
@@ -87,7 +96,12 @@ async function anchoredAttempt(
 
   return {
     ...outcome,
-    writes: [...outcome.writes, ...anchorWrites(db, snapshot.highlights, after, project)],
+    writes: [
+      ...outcome.writes,
+      ...(snapshot.itemId === null
+        ? []
+        : anchorWrites(db, snapshot.itemId, { held: snapshot.highlights, after, project })),
+    ],
     precondition: {
       holds: anchorsHold(publication.owner, snapshot),
       rebuild: async () =>
@@ -102,13 +116,22 @@ async function anchoredAttempt(
   };
 }
 
-export async function anchoredOutcome(
+export async function anchoredOutcomeAt(
   db: Database,
   outcome: SettledOutcome,
-  publication: Readonly<Publication>,
+  publication: Readonly<PublicationAt>,
   taken?: Readonly<AnchorSnapshot>,
 ): Promise<AnchoredOutcome> {
   const snapshot = taken ?? (await anchorSnapshot(db, publication.owner));
 
   return anchoredAttempt(db, outcome, publication, snapshot, memoProjection());
+}
+
+export function anchoredOutcome(
+  db: Database,
+  outcome: SettledOutcome,
+  { itemId, displayed }: Readonly<Publication>,
+  taken?: Readonly<AnchorSnapshot>,
+): Promise<AnchoredOutcome> {
+  return anchoredOutcomeAt(db, outcome, { owner: eq(items.id, itemId), displayed }, taken);
 }

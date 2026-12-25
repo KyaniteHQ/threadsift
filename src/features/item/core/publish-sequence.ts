@@ -12,7 +12,7 @@ import { items } from "../../../core/schema/schema.ts";
 import type { ItemRow } from "../../../core/schema/schema.ts";
 import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 import type { StoredThread } from "../../source/core/stored-thread.ts";
-import { anchoredOutcome, displayedBesideThread } from "./highlight-publish.ts";
+import { anchoredOutcomeAt, displayedBesideThread } from "./highlight-publish.ts";
 import type { AnchorSnapshot } from "./highlight-publish.ts";
 import { itemTextReplaced } from "./item-text-replaced.ts";
 import { fetchedPartWrites } from "./search.ts";
@@ -114,7 +114,7 @@ export async function storedSequence(
   rebuild: () => Promise<AnchoredOutcome>,
   taken?: Readonly<AnchorSnapshot>,
 ): Promise<AnchoredOutcome> {
-  const anchored = await anchoredOutcome(
+  const anchored = await anchoredOutcomeAt(
     db,
     sequenced(db, at, sequence, sequence),
     {

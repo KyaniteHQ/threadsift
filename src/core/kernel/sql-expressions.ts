@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import type { SQLWrapper } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import { DAY_MS } from "../contract/time-units.ts";
 
@@ -15,4 +15,8 @@ export function amongJson(column: Readonly<SQLWrapper>, json: string) {
 
 export function among(column: Readonly<SQLWrapper>, values: ReadonlyArray<number | string>) {
   return amongJson(column, JSON.stringify(values));
+}
+
+export function onlyWhen(own: Readonly<SQLWrapper>, onlyIf: Readonly<SQLWrapper>): SQL {
+  return sql`(${own}) and (${onlyIf})`;
 }

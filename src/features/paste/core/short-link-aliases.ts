@@ -1,4 +1,4 @@
-import { and, eq, exists, isNull, not, notExists, sql } from "drizzle-orm";
+import { and, eq, exists, not, notExists, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 
@@ -10,9 +10,14 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { holdsNoRow } from "../../../core/kernel/guards.ts";
 import type { AliasedItem } from "../../../core/kernel/link-naming.ts";
 import type { Change } from "../../../core/library-hold/change.ts";
-import { itemAliases, itemRevisions, items } from "../../../core/schema/schema.ts";
-import { renamedItem, renamedAndFetching } from "../../item/core/item-renamed.ts";
-import { revisionRaised } from "../../item/core/revision-write.ts";
+import { itemAliases, items } from "../../../core/schema/schema.ts";
+import {
+  holdsNoUnfetchedItem,
+  itemPromoted,
+  itemPromotedAndFetching,
+} from "../../item/core/item-renamed.ts";
+import type { UnfetchedItem } from "../../item/core/item-renamed.ts";
+import { revisionRaisedAt } from "../../item/core/revision-write.ts";
 
 const holder = alias(items, "holder");
 const rival = alias(itemAliases, "rival");
@@ -71,30 +76,14 @@ export function holdsNoRival(
   );
 }
 
-function unresolvedItemAt({ shortLink, stale }: Readonly<ShortLinkAlias>) {
-  const heldAt =
-    stale === undefined
-      ? eq(items.normalizedUrl, shortLink)
-      : sql`${eq(items.id, stale.id)} and ${eq(items.normalizedUrl, parseLink(stale.address).normalizedUrl)}`;
-
-  return sql`(${heldAt}) and ${isNull(items.fetchedAt)}`;
+function unresolvedItemOf({ shortLink, stale }: Readonly<ShortLinkAlias>): UnfetchedItem {
+  return stale === undefined
+    ? { id: undefined, normalizedUrl: shortLink }
+    : { id: stale.id, normalizedUrl: parseLink(stale.address).normalizedUrl };
 }
 
 export function holdsNoUnresolvedItem(db: Database, short: Readonly<ShortLinkAlias>) {
-  return holdsNoRow(db, items, unresolvedItemAt(short));
-}
-
-function promotableUnresolvedItem(
-  db: Database,
-  short: Readonly<ShortLinkAlias>,
-  normalizedUrl: string,
-) {
-  const taken = db
-    .select({ one: sql`1` })
-    .from(holder)
-    .where(eq(holder.normalizedUrl, normalizedUrl));
-
-  return sql`${unresolvedItemAt(short)} and ${notExists(taken)}`;
+  return holdsNoUnfetchedItem(db, unresolvedItemOf(short));
 }
 
 export function promotionClosingJobs(
@@ -102,7 +91,7 @@ export function promotionClosingJobs(
   short: Readonly<ShortLinkAlias>,
   link: Readonly<Link>,
 ) {
-  return renamedItem(db, promotableUnresolvedItem(db, short, link.normalizedUrl), link);
+  return itemPromoted(db, unresolvedItemOf(short), link);
 }
 
 export function promotionMovingFirstRead(
@@ -111,9 +100,7 @@ export function promotionMovingFirstRead(
   link: Readonly<Link>,
   opening: Readonly<{ address: string; now: number }>,
 ): Change<OpenedJobs> {
-  const promotable = promotableUnresolvedItem(db, short, link.normalizedUrl);
-
-  return renamedAndFetching(db, promotable, link, opening);
+  return itemPromotedAndFetching(db, unresolvedItemOf(short), link, opening);
 }
 
 export function aliasRaised(
@@ -126,11 +113,16 @@ export function aliasRaised(
     .select({ id: items.id })
     .from(items)
     .where(eq(items.normalizedUrl, normalizedUrl));
-  const rewritten = sql`${isObserved(itemAliases, stale)} and (${itemAliases.address}, ${itemAliases.itemId}) is not (${address}, ${itemRevisions.itemId})`;
+  const rewritten = sql`${isObserved(itemAliases, stale)} and (${itemAliases.address}, ${itemAliases.itemId}) is not (${address}, (${named}))`;
 
-  return revisionRaised(
+  return revisionRaisedAt(
     db,
-    sql`${itemRevisions.itemId} = (${named}) and ${holdsNoRow(db, itemAliases, sql`${itemAliases.normalizedUrl} = ${shortLink} and not (${rewritten})`)}`,
+    normalizedUrl,
+    holdsNoRow(
+      db,
+      itemAliases,
+      sql`${itemAliases.normalizedUrl} = ${shortLink} and not (${rewritten})`,
+    ),
   );
 }
 

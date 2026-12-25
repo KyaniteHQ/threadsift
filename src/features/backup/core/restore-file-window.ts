@@ -1,9 +1,9 @@
 import { parseFileKey } from "../../../core/contract/file-keys.ts";
 import { ITEM_FILE_BYTES, restorableFileOf } from "../../../core/contract/file-references.ts";
 import { RESTORE_BIND_BYTES, RESTORE_FILE_BYTES } from "../../../core/contract/restore-contract.ts";
+import type { NamedFile } from "../../item/core/item-rows.ts";
 import { storedFileOf } from "./export-format.ts";
 import { repairBytes } from "./named-files.ts";
-import type { Named } from "./named-files.ts";
 import { entryKey, extentWith } from "./zip-read.ts";
 import type { ReadExtent, ZipDirectory, ZipEntry } from "./zip-read.ts";
 
@@ -14,8 +14,8 @@ export interface StoredFile {
 
 interface FileWindow {
   readonly stored: ReadonlyArray<StoredFile>;
-  readonly missing: ReadonlyArray<Named>;
-  readonly last: Named;
+  readonly missing: ReadonlyArray<NamedFile>;
+  readonly last: NamedFile;
 }
 
 type Entries = ReadonlyMap<string, Readonly<ZipEntry>>;
@@ -32,7 +32,10 @@ function lastWritten(directory: Readonly<ZipDirectory>): Entries {
   return new Map(Array.from(held, ([key, { entry }]) => [key, entry]));
 }
 
-function restorable(entries: Readonly<Entries>, { owner, key }: Readonly<Named>): ZipEntry | null {
+function restorable(
+  entries: Readonly<Entries>,
+  { owner, key }: Readonly<NamedFile>,
+): ZipEntry | null {
   const entry = entries.get(key);
   const file = restorableFileOf(key);
 
@@ -43,12 +46,12 @@ function restorable(entries: Readonly<Entries>, { owner, key }: Readonly<Named>)
 
 export function fileWindow(
   directory: Readonly<ZipDirectory>,
-  rows: ReadonlyArray<Readonly<Named>>,
+  rows: ReadonlyArray<Readonly<NamedFile>>,
 ): FileWindow | null {
   const entries = lastWritten(directory);
   const stored: Array<StoredFile> = [];
-  const missing: Array<Named> = [];
-  let last: Named | null = null;
+  const missing: Array<NamedFile> = [];
+  let last: NamedFile | null = null;
   let extent: ReadExtent | null = null;
   let repair = 1;
 

@@ -2,6 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
+import { onlyWhen } from "../../../core/kernel/sql-expressions.ts";
 import {
   LIBRARY_CHANGED,
   isLibraryChanged,
@@ -30,6 +31,15 @@ export function revisionRaised(db: Database, where: Readonly<SQLWrapper>) {
     .update(itemRevisions)
     .set({ revision: sql`${itemRevisions.revision} + 1` })
     .where(sql`${where}`);
+}
+
+export function revisionRaisedAt(db: Database, normalizedUrl: string, onlyIf: SQL) {
+  const owner = db
+    .select({ id: items.id })
+    .from(items)
+    .where(eq(items.normalizedUrl, normalizedUrl));
+
+  return revisionRaised(db, onlyWhen(sql`${itemRevisions.itemId} = (${owner})`, onlyIf));
 }
 
 export function unchangedSince(id: number, itemRevision: number, shown: ShownLibrary): SQL {
