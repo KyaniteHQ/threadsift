@@ -5,11 +5,12 @@ import { answeringRefusal, insertGuard } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { commit, sequence, written } from "../../../core/library-hold/change.ts";
 import { hasNoThread, holdsNoContent } from "../../item/core/address-conditions.ts";
+import type { ListedItemRow } from "../../item/core/item-selection.ts";
 import { queuedPage } from "../../item/core/pasted-item.ts";
-import { itemAt, knownItem, writeQueued } from "./item-queue.ts";
+import { itemAt, knownItem, writeNewTogether, writeQueued } from "./item-queue.ts";
 import type { Around, Existing, Paste, Saved } from "./item-queue.ts";
 import type { ContentPolicy } from "./thread-requirements.ts";
-import { holdsNoItem, holdsShortAddress } from "./unresolved-save.ts";
+import { holdsNoItem, holdsNoItems, holdsShortAddress } from "./unresolved-save.ts";
 
 export type { Existing, Paste, Saved } from "./item-queue.ts";
 export { type ShortLinkPaste, saveResolution, saveResolved } from "./short-link-save.ts";
@@ -39,6 +40,19 @@ export async function saveLinked(
     existing === "keep" ? { guard: holdsNoItem(db, link.normalizedUrl) } : undefined;
 
   return (await writeQueued(ports, paste, link, around)) ?? knownItem(db, link.normalizedUrl);
+}
+
+export function saveNewTogether(
+  ports: Ports,
+  pastes: ReadonlyArray<Readonly<{ paste: Paste; link: Link }>>,
+): Promise<ReadonlyArray<ListedItemRow> | null> {
+  const keys = pastes.map(({ link }) => link.normalizedUrl);
+
+  return answeringRefusal(
+    "budget",
+    () => writeNewTogether(ports, pastes, holdsNoItems(ports.db, keys)),
+    null,
+  );
 }
 
 export const LONG_SAVED_LINK = "long-saved-link";
