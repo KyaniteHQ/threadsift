@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useId, useRef } from "react";
 
 import { SETTINGS } from "../base/access-text.ts";
-import { CLOSED, reduceConfirm } from "../base/confirm-flow.ts";
 import { useFlow } from "../base/use-flow.ts";
 import { useEscape, useFocusOnMount } from "../base/use-form.ts";
-import { Alert } from "./Alert.tsx";
-import { ASK, SETTING_ACTIONS } from "./SettingParts.tsx";
-import { DANGER_BUTTON, QUIET_BUTTON } from "./SwapButton.tsx";
+import { Alert } from "../kit/Alert.tsx";
+import { ASK, SETTING_ACTIONS } from "../kit/SettingParts.tsx";
+import { DANGER_BUTTON, QUIET_BUTTON } from "../kit/SwapButton.tsx";
+import { CLOSED, reduceConfirm } from "./confirm-flow.ts";
 
 type Action = () => Promise<void | "done" | "changed">;
 

@@ -12,7 +12,7 @@ import {
   resolveSpecifier,
   violationOf,
 } from "../shared/core-layout.ts";
-import { isMisplacedInWeb, webViolationOf } from "../shared/web-layout.ts";
+import { WEB_ROOT, isMisplacedInWeb, webFolderOf, webViolationOf } from "../shared/web-layout.ts";
 
 function check(context: Context, node: ESTree.Node, specifier: string): void {
   const importer = repositoryPath(context.filename);
@@ -70,6 +70,14 @@ function reachesServer(importer: string, fragment: string): boolean {
   return target !== null && isServerPath(target);
 }
 
+function reachesWeb(importer: string, fragment: string): boolean {
+  if (webFolderOf(importer) === null) return false;
+
+  const target = resolveSpecifier(importer, fragment);
+
+  return target !== null && target.startsWith(WEB_ROOT);
+}
+
 function checkLoaded(context: Context, node: ESTree.Node, argument: ESTree.Node | undefined): void {
   const plain =
     argument?.type === "Literal" ||
@@ -91,6 +99,8 @@ function checkLoaded(context: Context, node: ESTree.Node, argument: ESTree.Node 
     context.report({ node, messageId: "computed", data: { importer } });
   } else if (fragments.some((fragment) => reachesServer(importer, fragment))) {
     context.report({ node, messageId: "computedServer", data: { importer } });
+  } else if (fragments.some((fragment) => reachesWeb(importer, fragment))) {
+    context.report({ node, messageId: "computedWeb", data: { importer } });
   }
 }
 
@@ -134,6 +144,8 @@ export const layerImportsRule = defineRule({
         "{{importer}} is in {{from}} and {{target}} is in {{to}}. Folders of one level in tools/web-layout.json never import each other; move the shared module to a folder before them.",
       webUnplaced:
         "{{importer}} sits where the web layout has no place for it. Move it into a folder that order in tools/web-layout.json lists, directly under web/src.",
+      computedWeb:
+        "{{importer}} loads a module of web/src with a computed source, so layer-imports cannot see which folder it is in. Give import() a plain string.",
       computed:
         "{{importer}} loads a module with a computed source that reaches src/core or src/features, so layer-imports cannot see which module it is. Give import() or require() a plain string.",
     },

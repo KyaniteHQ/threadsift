@@ -7,7 +7,7 @@ import { countUnsavedNotes } from "../data/unsaved-notes.ts";
 import type { UnsavedNotes } from "../data/unsaved-notes.ts";
 import { useShell } from "../frame/shell-context.ts";
 import { lossText, useRecount } from "../frame/sign-out-ask.ts";
-import { ConfirmAccessAction } from "../kit/ConfirmAccessAction.tsx";
+import { ConfirmAccessAction } from "./ConfirmAccessAction.tsx";
 
 export function SignOutAll() {
   const { signOut } = useShell();

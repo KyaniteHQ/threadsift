@@ -41,6 +41,11 @@ new RuleTester({ languageOptions: { sourceType: "module" } }).run(
         filename: inLog,
         errors: [{ messageId: "webSibling" }],
       },
+      {
+        code: "const load = (name) => import(`../app/${name}.ts`);",
+        filename: inLog,
+        errors: [{ messageId: "computedWeb" }],
+      },
       { code: "const loose = 1;", filename: loose, errors: [{ messageId: "webUnplaced" }] },
     ],
   },

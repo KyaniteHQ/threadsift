@@ -2,9 +2,9 @@ import { useCallback, useEffect, useId, useLayoutEffect } from "react";
 import type { ChangeEvent, ReactNode, RefObject } from "react";
 
 import { useSettingShown } from "../base/setting-context.ts";
-import { Alert } from "./Alert.tsx";
-import { joined } from "./FormField.tsx";
-import { CHOICE, CHOICES, NamedPart, SETTING_ERROR, SETTING_NAME } from "./SettingParts.tsx";
+import { Alert } from "../kit/Alert.tsx";
+import { joined } from "../kit/FormField.tsx";
+import { CHOICE, CHOICES, NamedPart, SETTING_ERROR, SETTING_NAME } from "../kit/SettingParts.tsx";
 import { checkedOrFirst } from "./use-focus-across-swap.ts";
 
 export interface Choice {

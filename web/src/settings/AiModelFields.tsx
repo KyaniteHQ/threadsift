@@ -5,15 +5,10 @@ import type { ModelOption, UnsetModel } from "../../../src/core/contract/ai-sett
 import { isCliProvider } from "../../../src/core/contract/provider-families.ts";
 import { filled } from "../base/filled.ts";
 import { AI_TEXT, redirectText } from "../data/ai-text.ts";
-import { ChoiceList } from "../kit/ChoiceList.tsx";
-import type { Choice } from "../kit/ChoiceList.tsx";
 import { FormField, joined } from "../kit/FormField.tsx";
 import type { FieldStatus } from "../kit/FormField.tsx";
-import {
-  EFFORT_CONTROLS,
-  MODEL_CONTROLS,
-  useFocusAcrossSwap,
-} from "../kit/use-focus-across-swap.ts";
+import { ChoiceList } from "./ChoiceList.tsx";
+import type { Choice } from "./ChoiceList.tsx";
 import { effortToSend, effortsFor, levelsShown, typedModel } from "./model-levels.ts";
 import {
   MODEL_FILTER_OVER,
@@ -23,6 +18,7 @@ import {
 } from "./ModelFilter.tsx";
 import { ANOTHER_MODEL } from "./use-ai-fields.ts";
 import type { useAiFields } from "./use-ai-fields.ts";
+import { EFFORT_CONTROLS, MODEL_CONTROLS, useFocusAcrossSwap } from "./use-focus-across-swap.ts";
 import type { ListView } from "./use-model-list.ts";
 
 type Fields = ReturnType<typeof useAiFields>;

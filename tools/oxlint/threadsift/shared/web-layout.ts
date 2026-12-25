@@ -10,7 +10,7 @@ export interface WebViolation {
   data: Record<string, string>;
 }
 
-const WEB_ROOT = "web/src/";
+export const WEB_ROOT = "web/src/";
 const WEB_ENTRY = "web/src/main.tsx";
 const WEB_FILE = /^web\/src\/([^/]+)\/[^/]+\.tsx?$/u;
 
