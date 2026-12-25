@@ -18,6 +18,7 @@ Both are plain clients of the OpenAPI contract, and old copies stay installed. K
 ### Packages
 
 - The relay content script imports no zod, because zod adds a warning to the store's lint.
+- The build writes non-ASCII characters as escapes (`charset`), because Chrome refuses to inject a script file that holds the raw character U+FFFF, and the bundler can fold one out of a dependency's regular expression.
 - A release candidate never reaches a store: WXT writes `1.0.0-rc.1` as `1.0.0`, and Chrome then refuses the real 1.0.0, because a version must rise.
 - The version is committed, so a Firefox reviewer builds the same files from the source.
 
