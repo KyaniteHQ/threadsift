@@ -4,8 +4,8 @@ import type { SQL, SQLWrapper } from "drizzle-orm";
 import { utf8Length } from "../../../core/contract/encoding.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { jsonArrays } from "../../../core/kernel/json-arrays.ts";
-import { highlights, items, searchParts } from "../../../core/kernel/schema.ts";
-import type { SearchPartKind } from "../../../core/kernel/search-tables.ts";
+import { highlights, items, searchParts } from "../../../core/schema/schema.ts";
+import type { SearchPartKind } from "../../../core/schema/search-tables.ts";
 import { partFolded } from "./search-chunks.ts";
 import { PART_GROUPS } from "./search-part-groups.ts";
 

@@ -2,8 +2,8 @@ import { sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
 import type { Link } from "../../../core/contract/links.ts";
-import { holdsCapturedPage } from "../../../core/kernel/captured-page.ts";
-import { items } from "../../../core/kernel/schema.ts";
+import { holdsCapturedPage } from "../../../core/jobs/captured-page.ts";
+import { items } from "../../../core/schema/schema.ts";
 import { HOLDS_CONTENT } from "../../item/core/holds-content.ts";
 import type { StoredThread } from "../../thread/core/stored-thread.ts";
 import { awaitsThread, ownerOf } from "../../thread/core/thread-store.ts";

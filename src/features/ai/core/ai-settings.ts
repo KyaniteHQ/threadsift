@@ -7,19 +7,19 @@ import type {
   AiSettingsView,
 } from "../../../core/contract/ai-settings-contract.ts";
 import { hasKind } from "../../../core/contract/provider-families.ts";
-import { CURRENT_REVISION } from "../../../core/kernel/ai-settings-revision.ts";
+import { requeuingDigests } from "../../../core/digest-state/digest-sweep.ts";
+import type { JobWrites } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { requeuingDigests } from "../../../core/kernel/digest-sweep.ts";
-import type { JobWrites } from "../../../core/kernel/job-outcome.ts";
 import type { Ports, SettingsPorts } from "../../../core/kernel/ports.ts";
-import { heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
-import type { Closed } from "../../../core/kernel/restore-hold.ts";
-import { settings } from "../../../core/kernel/schema.ts";
+import { heldBatch, isClosed, whileOpen } from "../../../core/library-hold/restore-hold.ts";
+import type { Closed } from "../../../core/library-hold/restore-hold.ts";
+import { settings } from "../../../core/schema/schema.ts";
 import { holdsBot, keySavedIn, keyStateOf, loadAiConfig } from "./ai-load.ts";
 import type { LoadedAi } from "./ai-load.ts";
 import { nextSettings } from "./ai-next-settings.ts";
 import type { ModelSettingsInput } from "./ai-next-settings.ts";
 import { providersOf, recommendationsOf, signedIn } from "./ai-run.ts";
+import { CURRENT_REVISION } from "./ai-settings-revision.ts";
 import { leaveGrokBotWrites, preparedBot } from "./bot-provider.ts";
 import type { BotFirst } from "./bot-provider.ts";
 

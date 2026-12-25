@@ -1,7 +1,7 @@
 import { isRefusedLink } from "../../../core/contract/links.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { whileOpen } from "../../../core/kernel/restore-hold.ts";
-import type { Closed } from "../../../core/kernel/restore-hold.ts";
+import { whileOpen } from "../../../core/library-hold/restore-hold.ts";
+import type { Closed } from "../../../core/library-hold/restore-hold.ts";
 import { withinBudget } from "../../access/core/agent-token-budget.ts";
 import type { Budgeted } from "../../access/core/agent-token-budget.ts";
 import type { Caller } from "../../access/core/caller.ts";

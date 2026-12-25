@@ -21,7 +21,7 @@ export interface Violation {
   data: Record<string, string>;
 }
 
-type Kind = "base" | "featureCore" | "sharedHttp" | "featureHttp" | "routeList";
+type Kind = "base" | "coreModule" | "featureCore" | "sharedHttp" | "featureHttp" | "routeList";
 
 export interface Place {
   readonly kind: Kind;
@@ -31,7 +31,9 @@ export interface Place {
   readonly rank: number;
 }
 
-export const OPEN_FOLDERS = ["contract", "kernel", "compose"];
+const LOWEST_FOLDERS = ["contract", "schema", "kernel"];
+const HIGHEST_FOLDER = "compose";
+const OPEN_FOLDERS = new Set([...LOWEST_FOLDERS, HIGHEST_FOLDER]);
 
 const CORE_ROOT = "src/core";
 const SHARED_HTTP_ROOT = "src/http";
@@ -53,16 +55,20 @@ const LayoutSchema = z
     tableOwners: z.record(z.string().min(1), z.array(z.string().min(1)).min(1)),
     unnamedTableWrites: z.array(z.string().min(1)),
     doors: z.record(z.string().min(1), z.array(z.string().min(1)).min(1)),
+    coreModules: z.array(z.string().min(1)),
     order: z.array(z.string()),
   })
   .superRefine((found, context) => {
-    const features = found.order.filter((folder) => !OPEN_FOLDERS.includes(folder));
-    const expectedOrder = [...OPEN_FOLDERS.slice(0, 2), ...features, ...OPEN_FOLDERS.slice(2)];
+    const { coreModules, order } = found;
+    const lowest = [...LOWEST_FOLDERS, ...coreModules];
+    const features = order.filter(
+      (folder) => !lowest.includes(folder) && folder !== HIGHEST_FOLDER,
+    );
 
-    if (expectedOrder.join() !== found.order.join()) {
+    if ([...lowest, ...features, HIGHEST_FOLDER].join() !== order.join()) {
       context.addIssue({
         code: "custom",
-        message: `order must be ${OPEN_FOLDERS.slice(0, 2).join(", ")}, the features, then ${OPEN_FOLDERS[2] ?? ""}`,
+        message: `order must be ${LOWEST_FOLDERS.join(", ")}, the coreModules, the features, then ${HIGHEST_FOLDER}`,
       });
     }
   });
@@ -71,12 +77,22 @@ export const layout = LayoutSchema.parse(
   JSON.parse(readFileSync(join(REPOSITORY_ROOT, "tools/core-layout.json"), "utf8")),
 );
 
+export const FEATURES = layout.order.filter(
+  (folder) => !OPEN_FOLDERS.has(folder) && !layout.coreModules.includes(folder),
+);
+
+export function moduleFolder(module: string): string {
+  return layout.coreModules.includes(module)
+    ? `${CORE_ROOT}/${module}`
+    : `${FEATURES_ROOT}/${module}/core`;
+}
+
 const SHARED_HTTP_RANK = layout.order.length;
 const FEATURE_HTTP_RANK = SHARED_HTTP_RANK + 1;
 const ROUTE_LIST_RANK = SHARED_HTTP_RANK + 2;
 
-function featureRank(feature: string): number {
-  return layout.order.indexOf(feature);
+function rankOf(folder: string): number {
+  return layout.order.indexOf(folder);
 }
 
 function sharedHttpPlace(name: string): Place {
@@ -92,12 +108,12 @@ function sharedHttpPlace(name: string): Place {
 }
 
 function featurePlace(feature: string, half: string, name: string): Place | null {
-  const rank = featureRank(feature);
+  const rank = rankOf(feature);
 
-  if (rank === -1 || OPEN_FOLDERS.includes(feature)) return null;
+  if (!FEATURES.includes(feature)) return null;
 
   return half === "core"
-    ? { kind: "featureCore", folder: `${FEATURES_ROOT}/${feature}/core`, feature, name, rank }
+    ? { kind: "featureCore", folder: moduleFolder(feature), feature, name, rank }
     : {
         kind: "featureHttp",
         folder: `${FEATURES_ROOT}/${feature}/http`,
@@ -110,13 +126,23 @@ function featurePlace(feature: string, half: string, name: string): Place | null
 export function placeOf(path: string): Place | null {
   const [, folder = "", name = ""] = BASE_FILE.exec(path) ?? [];
 
-  if (OPEN_FOLDERS.includes(folder)) {
+  if (OPEN_FOLDERS.has(folder)) {
     return {
       kind: "base",
       folder: `${CORE_ROOT}/${folder}`,
       feature: null,
       name,
-      rank: featureRank(folder),
+      rank: rankOf(folder),
+    };
+  }
+
+  if (layout.coreModules.includes(folder)) {
+    return {
+      kind: "coreModule",
+      folder: moduleFolder(folder),
+      feature: folder,
+      name,
+      rank: rankOf(folder),
     };
   }
 
@@ -183,7 +209,7 @@ function violationOutside(importer: string, target: string, to: Place): Violatio
 
 function isDoor(importer: string | null, to: Place): boolean {
   return (
-    to.kind !== "featureCore" ||
+    (to.kind !== "featureCore" && to.kind !== "coreModule") ||
     to.feature === importer ||
     (layout.doors[to.feature ?? ""] ?? []).includes(to.name)
   );

@@ -22,7 +22,7 @@ import {
   items,
   owner,
   spentResetCodes,
-} from "../../../core/kernel/schema.ts";
+} from "../../../core/schema/schema.ts";
 import { refused } from "./access-refusal.ts";
 import type { Refused } from "./access-refusal.ts";
 import type { LiveLogCode, LogRecovery } from "./log-recovery.ts";

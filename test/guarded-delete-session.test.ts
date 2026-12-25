@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { it } from "vitest";
 
 import { SessionStateSchema } from "../src/core/contract/access-wire.ts";
-import { sessions } from "../src/core/kernel/schema.ts";
+import { sessions } from "../src/core/schema/schema.ts";
 import { deleteAnswer, deletePress, isStored, signInOf } from "./guarded-delete-fixtures.ts";
 import { ownerSessionCookie } from "./instance-session.ts";
 import { storedItem } from "./reading-fixtures.ts";

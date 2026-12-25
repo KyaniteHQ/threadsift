@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 
 import type { Database } from "../src/core/kernel/database.ts";
-import { vaultSettings } from "../src/core/kernel/vault-tables.ts";
+import { vaultSettings } from "../src/core/schema/vault-tables.ts";
 import { claimVaultLease, currentVaultLease } from "../src/features/vault/core/vault-state.ts";
 import { instanceDatabase } from "./instance-database.ts";
 

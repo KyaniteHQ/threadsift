@@ -9,8 +9,8 @@ import {
   ItemListResponseSchema,
   ItemPageResponseSchema,
 } from "../src/core/contract/item-route-wire.ts";
-import { itemTags, items, tags, topics } from "../src/core/kernel/schema.ts";
 import { among } from "../src/core/kernel/sql-expressions.ts";
+import { itemTags, items, tags, topics } from "../src/core/schema/schema.ts";
 import { fetchedPartWrites } from "../src/features/item/core/search.ts";
 import type { Instance } from "./instance.ts";
 import { inOrder } from "./library-fixtures.ts";

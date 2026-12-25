@@ -1,10 +1,10 @@
 import { and, eq, exists, gt, notExists, sql } from "drizzle-orm";
 
+import type { JobWrites } from "../../../core/jobs/job-outcome.ts";
 import { rowById } from "../../../core/kernel/database.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import type { JobWrites } from "../../../core/kernel/job-outcome.ts";
-import { exportRuns, libraryChanges } from "../../../core/kernel/schema.ts";
-import type { ExportRow } from "../../../core/kernel/schema.ts";
+import { exportRuns, libraryChanges } from "../../../core/schema/schema.ts";
+import type { ExportRow } from "../../../core/schema/schema.ts";
 import { clearedLibraryChanges } from "../../archive/core/library-changes.ts";
 import type { BuiltSlice } from "./export-slice.ts";
 import type { PackedSlice } from "./export-zip.ts";

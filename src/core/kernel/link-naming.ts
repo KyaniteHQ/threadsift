@@ -5,8 +5,8 @@ import { alias } from "drizzle-orm/sqlite-core";
 import { needsResolving, parseLink } from "../contract/links.ts";
 import type { Link } from "../contract/links.ts";
 import { storedAddressPaths } from "../contract/share-addresses.ts";
+import { itemAliases, items } from "../schema/schema.ts";
 import type { Database } from "./database.ts";
-import { itemAliases, items } from "./schema.ts";
 import { among } from "./sql-expressions.ts";
 
 export type Naming =

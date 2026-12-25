@@ -1,7 +1,7 @@
 import type { Judged } from "../src/core/contract/x-verdict.ts";
 import { XThreadSchema } from "../src/core/contract/x-wire.ts";
 import type { XThreadValue } from "../src/core/contract/x-wire.ts";
-import { enqueueItemJobs } from "../src/core/kernel/job-rows.ts";
+import { enqueueItemJobs } from "../src/core/jobs/job-rows.ts";
 import { startingJudged } from "../src/features/x/core/x-verify-state.ts";
 import { queuedVerification, savedProgress } from "../src/features/x/core/x-verify-store.ts";
 import type { Instance } from "./instance.ts";

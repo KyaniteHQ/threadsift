@@ -6,21 +6,20 @@ import {
   finalKeyOf,
   isSweptKey,
 } from "../contract/file-keys.ts";
+import type { JobPorts } from "../jobs/job-outcome.ts";
+import { ATTEMPT_FILES } from "../jobs/job-rows.ts";
 import type { Database } from "../kernel/database.ts";
-import { bestEffort } from "../kernel/failure-log.ts";
 import type { FileStore } from "../kernel/file-store.ts";
+import { restoreHoldsLibrary } from "../library-hold/restore-hold.ts";
+import { jobIs } from "../schema/job-tables.ts";
+import { fileCleaning, jobs } from "../schema/schema.ts";
 import {
   abandonedObjects,
   namedLocation,
   physicalKey,
   retireObjects,
   unreferenced,
-} from "../kernel/item-file-objects.ts";
-import type { JobPorts } from "../kernel/job-outcome.ts";
-import { ATTEMPT_FILES } from "../kernel/job-rows.ts";
-import { jobIs } from "../kernel/job-tables.ts";
-import { restoreHoldsLibrary } from "../kernel/restore-hold.ts";
-import { fileCleaning, jobs } from "../kernel/schema.ts";
+} from "../stored-files/item-file-objects.ts";
 
 const CLEANUP_PAGE_KEYS = 100;
 
@@ -100,13 +99,4 @@ export async function cleanFiles({ db, files }: Readonly<Pick<JobPorts, "db" | "
       target: fileCleaning.id,
       set: { cursor: page.cursor, objectCursor: objects.cursor, mappingCursor },
     });
-}
-
-export async function deleteQuietly(ports: JobPorts, keys: ReadonlyArray<string>): Promise<void> {
-  if (keys.length === 0) return;
-
-  await bestEffort({ event: "file-not-deleted", fields: { keys: keys.length } }, async () => {
-    const doomed = await unreferenced(ports.db, keys);
-    if (doomed.length > 0) await ports.files.delete(doomed);
-  });
 }

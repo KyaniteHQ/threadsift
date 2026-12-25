@@ -4,11 +4,11 @@ import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Digest } from "../../../core/contract/digest-schema.ts";
 import type { Link } from "../../../core/contract/links.ts";
-import { commit, sequence, written } from "../../../core/kernel/change.ts";
+import { enqueueRows } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { enqueueRows } from "../../../core/kernel/job-rows.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { items } from "../../../core/kernel/schema.ts";
+import { commit, sequence, written } from "../../../core/library-hold/change.ts";
+import { items } from "../../../core/schema/schema.ts";
 import { itemWhere } from "../../item/core/item-selection.ts";
 import type { ListedItemRow } from "../../item/core/item-selection.ts";
 import { queuedItem } from "../../item/core/pasted-item.ts";

@@ -2,8 +2,8 @@ import { and, eq } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
-import { media } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
+import { media } from "../../../core/schema/schema.ts";
 
 export function itemMediaDropped(db: Database, itemId: number | Readonly<SQLWrapper>) {
   return db.delete(media).where(eq(media.itemId, itemId));

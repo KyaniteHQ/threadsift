@@ -1,10 +1,10 @@
 import { and, eq, sql } from "drizzle-orm";
 
-import { holdsCapturedPage } from "../../../core/kernel/captured-page.ts";
+import { holdsCapturedPage } from "../../../core/jobs/captured-page.ts";
+import { closeMatchingJobs } from "../../../core/jobs/job-close.ts";
+import type { ClaimedIntakeJob, JobWrites } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { closeMatchingJobs } from "../../../core/kernel/job-close.ts";
-import type { ClaimedIntakeJob, JobWrites } from "../../../core/kernel/job-outcome.ts";
-import { jobs } from "../../../core/kernel/schema.ts";
+import { jobs } from "../../../core/schema/schema.ts";
 import { failedFetch } from "../../item/core/fetch-result.ts";
 import { readerOf } from "./source-readers.ts";
 

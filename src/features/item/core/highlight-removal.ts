@@ -2,10 +2,10 @@ import { and, eq, exists, sql } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import { guardedWrites, unlessRefused } from "../../../core/kernel/guards.ts";
-import { LIBRARY_CHANGED, showsLibrary } from "../../../core/kernel/library-identity.ts";
-import type { LibraryChanged, ShownLibrary } from "../../../core/kernel/library-identity.ts";
-import { highlights, items, searchParts } from "../../../core/kernel/schema.ts";
-import { STALE } from "../../../core/kernel/vault-stale.ts";
+import { LIBRARY_CHANGED, showsLibrary } from "../../../core/library-hold/library-identity.ts";
+import type { LibraryChanged, ShownLibrary } from "../../../core/library-hold/library-identity.ts";
+import { highlights, items, searchParts } from "../../../core/schema/schema.ts";
+import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 import { revisionOf, revisionRead } from "./item-revision-read.ts";
 
 export function removalWrites(db: Database, itemId: number, highlightId: number) {

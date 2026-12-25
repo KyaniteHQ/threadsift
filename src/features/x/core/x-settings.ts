@@ -9,7 +9,7 @@ import type {
   XSettingsView,
 } from "../../../core/contract/x-settings-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { xSettings } from "../../../core/kernel/schema.ts";
+import { xSettings } from "../../../core/schema/schema.ts";
 import { grokBotConnection } from "../../ai/core/grok-bot-ready.ts";
 import { xApiTokenState } from "./x-api-token.ts";
 

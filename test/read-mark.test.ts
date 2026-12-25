@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { eq, sql } from "drizzle-orm";
 import { it } from "vitest";
 
-import { logEntries } from "../src/core/kernel/schema.ts";
+import { logEntries } from "../src/core/schema/schema.ts";
 import type { Instance } from "./instance.ts";
 import { inOrder } from "./library-fixtures.ts";
 import {

@@ -2,9 +2,9 @@ import type { SQL } from "drizzle-orm";
 
 import type { AiRefusal } from "../../../core/contract/ai-contract.ts";
 import type { GrokBotResult, WebhookBody } from "../../../core/contract/grok-bot-contract.ts";
-import { failedAiTask } from "../../../core/kernel/ai-task-rows.ts";
+import { failedAiTask } from "../../../core/jobs/ai-task-rows.ts";
+import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
-import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
 import type { SentTask, KindFace } from "./ai-kind-types.ts";
 import { sentTask } from "./bot-task-rows.ts";
 import { postToGrokBot } from "./grok-bot-post.ts";

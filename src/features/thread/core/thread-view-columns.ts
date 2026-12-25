@@ -2,8 +2,8 @@ import { and, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import { REDDIT_KINDS } from "../../../core/contract/item-contract.ts";
-import { listed } from "../../../core/kernel/schema-checks.ts";
-import { items, threadComments, threads } from "../../../core/kernel/schema.ts";
+import { listed } from "../../../core/schema/schema-checks.ts";
+import { items, threadComments, threads } from "../../../core/schema/schema.ts";
 import { digestCoversThread, readGeneration } from "./thread-generation.ts";
 import { commentReadable, keptByDigest, noThreadFor } from "./thread-store.ts";
 

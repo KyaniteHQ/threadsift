@@ -8,9 +8,10 @@ import {
   RESTORE_SEARCH_ROW_BYTES,
   entering,
 } from "../../../core/contract/restore-contract.ts";
+import { currentDigestGeneration, digestOn } from "../../../core/digest-state/digest-stored.ts";
+import type { JobPorts, SettledOutcome } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { currentDigestGeneration, digestOn } from "../../../core/kernel/digest-stored.ts";
-import type { JobPorts, SettledOutcome } from "../../../core/kernel/job-outcome.ts";
+import { among } from "../../../core/kernel/sql-expressions.ts";
 import {
   digests,
   githubRepos,
@@ -20,9 +21,8 @@ import {
   notes,
   tags,
   threadComments,
-} from "../../../core/kernel/schema.ts";
-import type { RestoreRow } from "../../../core/kernel/schema.ts";
-import { among } from "../../../core/kernel/sql-expressions.ts";
+} from "../../../core/schema/schema.ts";
+import type { RestoreRow } from "../../../core/schema/schema.ts";
 import { rebuiltPartWrites } from "../../item/core/search-rebuild.ts";
 import type { RebuiltParts } from "../../item/core/search-rebuild.ts";
 import { POST_TEXT_FILE, postTextOf } from "../../thread/core/post-text.ts";

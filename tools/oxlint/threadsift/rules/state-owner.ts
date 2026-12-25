@@ -4,7 +4,7 @@ import type { Context, ESTree } from "@oxlint/plugins";
 import { definitionOf, repositoryPath } from "../shared/bindings.ts";
 import { layout, ownsTable, resolveSpecifier } from "../shared/core-layout.ts";
 
-const TABLES_ROOT = "src/core/kernel/";
+const TABLES_ROOT = "src/core/schema/";
 
 const WRITES = new Set(["insert", "update", "delete"]);
 

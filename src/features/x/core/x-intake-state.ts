@@ -2,9 +2,9 @@ import { sql } from "drizzle-orm";
 
 import { X_INTAKE_TASK } from "../../../core/contract/x-intake-contract.ts";
 import type { XReadNote } from "../../../core/contract/x-read-note.ts";
-import { TIMED_OUT, UNANSWERED, isRunning } from "../../../core/kernel/ai-task-state.ts";
+import { TIMED_OUT, UNANSWERED, isRunning } from "../../../core/jobs/ai-task-state.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { aiTasks } from "../../../core/kernel/schema.ts";
+import { aiTasks } from "../../../core/schema/schema.ts";
 import { latestTask } from "../../ai/core/bot-task-rows.ts";
 
 export function botFailureNote(jobId: number) {

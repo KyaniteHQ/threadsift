@@ -2,7 +2,7 @@ import { startsPair } from "../../../core/contract/code-points.ts";
 import { utf8Length } from "../../../core/contract/encoding.ts";
 import { HIGHLIGHT_EXACT_BYTES } from "../../../core/contract/highlight-contract.ts";
 import { searchText } from "../../../core/contract/search-terms.ts";
-import type { SearchPartKind } from "../../../core/kernel/search-tables.ts";
+import type { SearchPartKind } from "../../../core/schema/search-tables.ts";
 
 const CHUNK_UNITS = 125_000;
 export const CHUNK_TRIGGER_BYTES = 500_000;

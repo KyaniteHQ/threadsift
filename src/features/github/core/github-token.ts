@@ -11,9 +11,9 @@ import type {
 import { HOP_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
 import { WholeCount } from "../../../core/contract/whole-count.ts";
 import type { GuardOutcome, Page } from "../../../core/kernel/fetch-guard.ts";
-import { githubSettings } from "../../../core/kernel/github-tables.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
+import { githubSettings } from "../../../core/schema/github-tables.ts";
 import { apiPolicy, rejectsToken, requestApi } from "./github-api.ts";
 import { writeEndingCooldown } from "./github-cooldown.ts";
 import {

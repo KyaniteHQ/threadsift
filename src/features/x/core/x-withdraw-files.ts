@@ -1,13 +1,17 @@
 import { and, eq, isNotNull } from "drizzle-orm";
 
-import type { Change } from "../../../core/kernel/change.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { removedExportObjects, retiredExportRuns } from "../../../core/kernel/export-retire.ts";
 import { bestEffort } from "../../../core/kernel/failure-log.ts";
-import { unreferenced, copiesOf, capturedFiles } from "../../../core/kernel/item-file-objects.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { libraryHoldRead, restoreHoldsLibrary } from "../../../core/kernel/restore-hold.ts";
-import { items, media } from "../../../core/kernel/schema.ts";
+import type { Change } from "../../../core/library-hold/change.ts";
+import { libraryHoldRead, restoreHoldsLibrary } from "../../../core/library-hold/restore-hold.ts";
+import { items, media } from "../../../core/schema/schema.ts";
+import {
+  unreferenced,
+  copiesOf,
+  capturedFiles,
+} from "../../../core/stored-files/item-file-objects.ts";
+import { removedExportObjects, retiredExportRuns } from "../../export/core/export-retire.ts";
 
 type FilePorts = Pick<Ports, "db" | "files">;
 

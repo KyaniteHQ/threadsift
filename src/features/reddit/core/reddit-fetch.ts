@@ -1,8 +1,8 @@
 import { REDDIT_WAIT } from "../../../core/contract/job-contract.ts";
 import { parseLink } from "../../../core/contract/links.ts";
 import type { RedditRef } from "../../../core/contract/links.ts";
-import type { ClaimedIntakeJob } from "../../../core/kernel/job-outcome.ts";
-import { isLastAttempt } from "../../../core/kernel/job-retry.ts";
+import type { ClaimedIntakeJob } from "../../../core/jobs/job-outcome.ts";
+import { isLastAttempt } from "../../../core/jobs/job-retry.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import type { Concluded, Fetched } from "../../media/core/details.ts";
 import type { RedditThread } from "../../thread/core/stored-thread.ts";

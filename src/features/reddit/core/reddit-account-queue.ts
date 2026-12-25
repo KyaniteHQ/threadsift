@@ -4,14 +4,14 @@ import type { BatchItem } from "drizzle-orm/batch";
 
 import { CLAIM_MARGIN_MS, REDDIT_WAIT } from "../../../core/contract/job-contract.ts";
 import { FILL_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
+import type { Closing, JobPorts } from "../../../core/jobs/job-outcome.ts";
+import { holding, jobIsOpen } from "../../../core/jobs/job-rows.ts";
+import { enqueueWoken, waitingFetches, wokenJobs } from "../../../core/jobs/job-waiting.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import type { Closing, JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { holding, jobIsOpen } from "../../../core/kernel/job-rows.ts";
-import { enqueueWoken, waitingFetches, wokenJobs } from "../../../core/kernel/job-waiting.ts";
-import { ACCOUNT_ROW, redditAccount } from "../../../core/kernel/reddit-account-tables.ts";
-import type { AccountRow } from "../../../core/kernel/reddit-account-tables.ts";
-import { jobs } from "../../../core/kernel/schema.ts";
-import type { JobClaim } from "../../../core/kernel/schema.ts";
+import { ACCOUNT_ROW, redditAccount } from "../../../core/schema/reddit-account-tables.ts";
+import type { AccountRow } from "../../../core/schema/reddit-account-tables.ts";
+import { jobs } from "../../../core/schema/schema.ts";
+import type { JobClaim } from "../../../core/schema/schema.ts";
 
 export const WAIT_CHECK_MS = 300_000;
 

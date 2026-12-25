@@ -1,6 +1,6 @@
 import type { IntakeJobKind, JobKindAbout } from "../../../core/contract/job-contract.ts";
 import { X_INTAKE_TASK } from "../../../core/contract/x-intake-contract.ts";
-import type { AiTaskRow } from "../../../core/kernel/ai-task-state.ts";
+import type { AiTaskRow } from "../../../core/jobs/ai-task-state.ts";
 import type { BotAnswering } from "../../ai/core/bot-task-answering.ts";
 import { digestKind } from "../../digest/core/digest-kind.ts";
 import { relatedKind } from "../../related/core/related-kind.ts";

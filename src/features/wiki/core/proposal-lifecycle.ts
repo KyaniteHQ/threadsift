@@ -9,7 +9,7 @@ import type {
   ProposalState,
 } from "../../../core/contract/proposal-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { SUBJECT_TABLE, hasSubject, mergeRuns, proposals } from "../../../core/kernel/schema.ts";
+import { SUBJECT_TABLE, hasSubject, mergeRuns, proposals } from "../../../core/schema/schema.ts";
 
 const MOVES = {
   reject: { from: "open", to: "rejected" },

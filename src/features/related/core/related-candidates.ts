@@ -1,9 +1,9 @@
 import { and, asc, desc, eq, notInArray, sql } from "drizzle-orm";
 
 import { searchTerms } from "../../../core/contract/search-terms.ts";
+import { hasDigest } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { hasDigest } from "../../../core/kernel/digest-stored.ts";
-import { items, searchParts } from "../../../core/kernel/schema.ts";
+import { items, searchParts } from "../../../core/schema/schema.ts";
 import { pendingRead } from "../../item/core/search-index.ts";
 import { PART_GROUPS } from "../../item/core/search-part-groups.ts";
 

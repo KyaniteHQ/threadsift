@@ -2,11 +2,11 @@ import { and, eq, ne, sql } from "drizzle-orm";
 
 import { INTAKE_JOB_KINDS } from "../../../core/contract/job-contract.ts";
 import { xNormalizedUrl } from "../../../core/contract/links.ts";
+import { openJobsOfKinds } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { openJobsOfKinds } from "../../../core/kernel/job-rows.ts";
 import { jsonArrays } from "../../../core/kernel/json-arrays.ts";
-import { digestXPosts, items, threadComments, xPosts } from "../../../core/kernel/schema.ts";
 import { amongJson } from "../../../core/kernel/sql-expressions.ts";
+import { digestXPosts, items, threadComments, xPosts } from "../../../core/schema/schema.ts";
 import { awaitsWithdrawal } from "./x-reply-withdraw.ts";
 
 async function inChunks<Row>(

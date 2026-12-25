@@ -2,9 +2,9 @@ import { and, eq, sql } from "drizzle-orm";
 
 import type { ImportCursor, ImportWrite } from "../../../core/contract/import-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
-import type { Closed } from "../../../core/kernel/restore-hold.ts";
-import { imports } from "../../../core/kernel/schema.ts";
+import { heldBatch, isClosed, whileOpen } from "../../../core/library-hold/restore-hold.ts";
+import type { Closed } from "../../../core/library-hold/restore-hold.ts";
+import { imports } from "../../../core/schema/schema.ts";
 
 export async function readImport(db: Database, name: string) {
   const [found] = await db

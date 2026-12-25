@@ -1,15 +1,15 @@
 import { asc, eq } from "drizzle-orm";
 
-import type { Database } from "../../../core/kernel/database.ts";
 import {
   DIGEST_VIEW_COLUMNS,
   ITEM_TAG_ORDER,
   digestOn,
-} from "../../../core/kernel/digest-stored.ts";
+} from "../../../core/digest-state/digest-stored.ts";
+import type { Database } from "../../../core/kernel/database.ts";
 import { itemTitle } from "../../../core/kernel/item-title.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { digests, highlights, itemTags, items, notes, tags } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
+import { digests, highlights, itemTags, items, notes, tags } from "../../../core/schema/schema.ts";
 import { relatedOfItems } from "../../item/core/digest-reads.ts";
 import { storedFilesOfItems } from "../../media/core/media-reads.ts";
 import { POST_TEXT_FILE, postTextOf } from "../../thread/core/post-text.ts";

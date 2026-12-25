@@ -17,8 +17,8 @@ import type { RedditAnswer } from "../../../core/contract/reddit-http.ts";
 import { REQUEST_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
 import type { Network } from "../../../core/kernel/network.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import type { AccountRow } from "../../../core/kernel/reddit-account-tables.ts";
 import { SEALED_AS } from "../../../core/kernel/sealed-secret.ts";
+import type { AccountRow } from "../../../core/schema/reddit-account-tables.ts";
 import {
   accountRow,
   confirmAccount,

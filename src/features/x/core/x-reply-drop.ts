@@ -1,11 +1,11 @@
 import { and } from "drizzle-orm";
 
 import { spellingOf } from "../../../core/contract/link-place.ts";
-import { written } from "../../../core/kernel/change.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { copiesOf, capturedFiles } from "../../../core/kernel/item-file-objects.ts";
-import { threadComments } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
+import { written } from "../../../core/library-hold/change.ts";
+import { threadComments } from "../../../core/schema/schema.ts";
+import { copiesOf, capturedFiles } from "../../../core/stored-files/item-file-objects.ts";
 import { redigestedItemReads, withdrawnReplies } from "../../item/core/item-withdrawal.ts";
 import { xRepliesDropped, xRepliesOf } from "../../thread/core/thread-removal.ts";
 import { authorReads, authorWithdrawal } from "./x-author-withdraw.ts";

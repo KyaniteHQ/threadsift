@@ -17,8 +17,8 @@ import { report } from "../../../core/kernel/failure-log.ts";
 import { guardedWrite } from "../../../core/kernel/guards.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { agentTokens, threadsiftBot } from "../../../core/kernel/schema.ts";
-import type { AgentTokenRow } from "../../../core/kernel/schema.ts";
+import { agentTokens, threadsiftBot } from "../../../core/schema/schema.ts";
+import type { AgentTokenRow } from "../../../core/schema/schema.ts";
 import { budgetOf, tokenItemsToday } from "./agent-token-budget.ts";
 import { sessionIsLive } from "./sessions.ts";
 

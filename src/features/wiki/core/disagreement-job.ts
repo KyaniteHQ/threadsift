@@ -2,10 +2,10 @@ import { sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import { AI_DEADLINE_MS, AI_LIST_OUTPUT_TOKENS } from "../../../core/contract/ai-contract.ts";
+import type { JobWrites } from "../../../core/jobs/job-outcome.ts";
+import { defineJob } from "../../../core/jobs/job-spec.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import type { JobWrites } from "../../../core/kernel/job-outcome.ts";
-import { defineJob } from "../../../core/kernel/job-spec.ts";
-import { topicChecks } from "../../../core/kernel/schema.ts";
+import { topicChecks } from "../../../core/schema/schema.ts";
 import { membersOf, readDisagreementInput } from "./disagreement-input.ts";
 import { pairPinned, pairStored } from "./disagreement-pins.ts";
 import { clearedStaleDisagreements } from "./disagreement-rows.ts";

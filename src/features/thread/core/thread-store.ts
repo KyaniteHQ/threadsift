@@ -3,12 +3,12 @@ import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { ThreadSource } from "../../../core/contract/item-contract.ts";
+import { digestGeneration } from "../../../core/digest-state/digest-stored.ts";
+import type { DigestRule } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { digestGeneration } from "../../../core/kernel/digest-stored.ts";
-import type { DigestRule } from "../../../core/kernel/digest-stored.ts";
 import { guardHolds } from "../../../core/kernel/guards.ts";
 import { jsonArrays } from "../../../core/kernel/json-arrays.ts";
-import { highlights, items, threadComments, threads } from "../../../core/kernel/schema.ts";
+import { highlights, items, threadComments, threads } from "../../../core/schema/schema.ts";
 import { headerColumnsOf } from "./stored-thread.ts";
 import type { StoredThread } from "./stored-thread.ts";
 import { publishedGeneration, readGeneration } from "./thread-generation.ts";

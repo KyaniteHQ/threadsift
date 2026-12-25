@@ -13,8 +13,8 @@ import {
   SHELF_WITHOUT_MAX,
   ShelfResponseSchema,
 } from "../../../core/contract/shelf-contract.ts";
-import { isLibraryChanged } from "../../../core/kernel/library-identity.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
+import { isLibraryChanged } from "../../../core/library-hold/library-identity.ts";
 import { access } from "../../../http/access.ts";
 import {
   accessNote,

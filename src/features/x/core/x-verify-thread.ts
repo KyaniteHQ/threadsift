@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 
 import { statusIdOf } from "../../../core/contract/links.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { items } from "../../../core/kernel/schema.ts";
+import { items } from "../../../core/schema/schema.ts";
 import type { JoinedPost } from "./x-joined-post.ts";
 import { parseJoinedXThread } from "./x-thread.ts";
 

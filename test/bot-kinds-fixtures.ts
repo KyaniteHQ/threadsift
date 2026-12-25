@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 
 import { executeClaimed } from "../src/core/compose/jobs.ts";
-import type { ClaimedRow } from "../src/core/kernel/job-outcome.ts";
-import { isLastAttempt } from "../src/core/kernel/job-retry.ts";
+import type { ClaimedRow } from "../src/core/jobs/job-outcome.ts";
+import { isLastAttempt } from "../src/core/jobs/job-retry.ts";
 import type { BotKindName, KindCase } from "./bot-kinds-cases.ts";
 import {
   acceptedByBot,

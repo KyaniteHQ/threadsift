@@ -9,7 +9,7 @@ import type {
   ProposalKind,
   ProposalState,
 } from "../src/core/contract/proposal-contract.ts";
-import { SUBJECT_TABLE } from "../src/core/kernel/schema.ts";
+import { SUBJECT_TABLE } from "../src/core/schema/schema.ts";
 import type { Instance } from "./instance.ts";
 
 export type SeedState = ProposalState | "applying";

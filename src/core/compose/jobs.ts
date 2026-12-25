@@ -1,8 +1,8 @@
-import type { ClaimedRow, JobPorts } from "../kernel/job-outcome.ts";
-import { enqueueRows } from "../kernel/job-rows.ts";
-import { jobIs } from "../kernel/job-tables.ts";
-import { jobs } from "../kernel/schema.ts";
-import { jobEngine } from "./job-engine.ts";
+import { jobEngine } from "../jobs/job-engine.ts";
+import type { ClaimedRow, JobPorts } from "../jobs/job-outcome.ts";
+import { enqueueRows } from "../jobs/job-rows.ts";
+import { jobIs } from "../schema/job-tables.ts";
+import { jobs } from "../schema/schema.ts";
 import { HANDLERS } from "./job-handlers.ts";
 
 const queue = jobEngine(HANDLERS);

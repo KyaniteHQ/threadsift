@@ -10,8 +10,8 @@ import {
   SelectorMismatchSchema,
 } from "../../../core/contract/highlight-contract.ts";
 import { RevisedItemSchema } from "../../../core/contract/revised-item.ts";
-import { isLibraryChanged } from "../../../core/kernel/library-identity.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
+import { isLibraryChanged } from "../../../core/library-hold/library-identity.ts";
 import { access } from "../../../http/access.ts";
 import {
   accessNote,

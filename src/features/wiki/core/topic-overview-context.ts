@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { DigestIdSchema } from "../../../core/contract/digest-schema.ts";
 import { BuiltFromSchema } from "../../../core/contract/topic-overview-contract.ts";
-import { aiTasks } from "../../../core/kernel/schema.ts";
+import { aiTasks } from "../../../core/schema/schema.ts";
 
 const IdSchema = z.number().int().positive();
 

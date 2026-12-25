@@ -1,12 +1,12 @@
 import { sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
-import { beforeWrites, commit } from "../../../core/kernel/change.ts";
-import type { Change } from "../../../core/kernel/change.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { insertGuard } from "../../../core/kernel/guards.ts";
-import { isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
-import { items } from "../../../core/kernel/schema.ts";
+import { beforeWrites, commit } from "../../../core/library-hold/change.ts";
+import type { Change } from "../../../core/library-hold/change.ts";
+import { isClosed, whileOpen } from "../../../core/library-hold/restore-hold.ts";
+import { items } from "../../../core/schema/schema.ts";
 import { HOLDS_CONTENT } from "../../item/core/holds-content.ts";
 import { atRevision } from "../../item/core/item-revision-read.ts";
 import { holdsCheckLease } from "./x-check-lease.ts";

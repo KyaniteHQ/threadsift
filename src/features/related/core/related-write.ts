@@ -1,12 +1,12 @@
 import { eq, not, sql } from "drizzle-orm";
 
+import { hasDigest } from "../../../core/digest-state/digest-stored.ts";
+import type { JobWrites, SettledOutcome } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { hasDigest } from "../../../core/kernel/digest-stored.ts";
-import { guardedOutcome } from "../../../core/kernel/guarded-outcome.ts";
-import type { JobWrites, SettledOutcome } from "../../../core/kernel/job-outcome.ts";
-import { loggedRelated } from "../../../core/kernel/log-writes.ts";
-import { items, relatedItems } from "../../../core/kernel/schema.ts";
-import { STALE } from "../../../core/kernel/vault-stale.ts";
+import { loggedRelated } from "../../../core/log/log-writes.ts";
+import { items, relatedItems } from "../../../core/schema/schema.ts";
+import { STALE } from "../../../core/vault-queue/vault-stale.ts";
+import { guardedOutcome } from "../../ai/core/guarded-outcome.ts";
 import { versionsHold } from "./related-input.ts";
 import type { Version } from "./related-input.ts";
 import type { RelatedResult } from "./related-task.ts";

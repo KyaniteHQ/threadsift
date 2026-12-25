@@ -10,14 +10,14 @@ import type {
 } from "../../../core/contract/ai-contract.ts";
 import { within } from "../../../core/contract/deadline.ts";
 import type { Provider } from "../../../core/contract/provider-families.ts";
-import { CURRENT_REVISION } from "../../../core/kernel/ai-settings-revision.ts";
-import { VERIFICATION, WORK, failedAiTask, insertTask } from "../../../core/kernel/ai-task-rows.ts";
-import { TEXT_DROPPED } from "../../../core/kernel/ai-task-state.ts";
+import { VERIFICATION, WORK, failedAiTask, insertTask } from "../../../core/jobs/ai-task-rows.ts";
+import { TEXT_DROPPED } from "../../../core/jobs/ai-task-state.ts";
+import { ownedCall } from "../../../core/jobs/job-single-call.ts";
 import { bestEffort, logFailure } from "../../../core/kernel/failure-log.ts";
 import { guardHolds } from "../../../core/kernel/guards.ts";
-import { ownedCall } from "../../../core/kernel/job-single-call.ts";
 import type { AiPorts } from "../../../core/kernel/ports.ts";
 import { allowsUrl, providersOf, resolveCli, runAi } from "./ai-run.ts";
+import { CURRENT_REVISION } from "./ai-settings-revision.ts";
 import type { OwningJob } from "./bot-task-start.ts";
 
 interface DoneTask<Result> {

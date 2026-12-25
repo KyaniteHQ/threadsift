@@ -1,6 +1,6 @@
 import type { SuppliedDigest } from "../../../core/contract/digest-schema.ts";
 import type { XReadNote } from "../../../core/contract/x-read-note.ts";
-import type { ClaimedIntakeJob, JobPorts } from "../../../core/kernel/job-outcome.ts";
+import type { ClaimedIntakeJob, JobPorts } from "../../../core/jobs/job-outcome.ts";
 import type { Concluded } from "../../media/core/details.ts";
 import { mediaKeysOf } from "../../media/core/media-writes.ts";
 import { storeMedia } from "../../media/core/store-media.ts";

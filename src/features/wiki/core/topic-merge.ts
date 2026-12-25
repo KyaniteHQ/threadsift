@@ -1,9 +1,9 @@
 import { sql } from "drizzle-orm";
 
-import { wokenBotWaits } from "../../../core/kernel/job-waiting.ts";
-import { items } from "../../../core/kernel/schema.ts";
+import { wokenBotWaits } from "../../../core/jobs/job-waiting.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
-import { STALE } from "../../../core/kernel/vault-stale.ts";
+import { items } from "../../../core/schema/schema.ts";
+import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 import type { UnitContext, UnitPlan } from "./merge-unit.ts";
 import { topicLinked, topicMoves } from "./topic-moves.ts";
 import { continuingOverview, overviewJobsClosed, overviewRemoved } from "./topic-overview-run.ts";

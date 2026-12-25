@@ -2,14 +2,14 @@ import { and, eq, inArray, lt, or, sql } from "drizzle-orm";
 
 import { RESTORE_FILES_ROOT, finalKeyOf, ownerIdOf } from "../../../core/contract/file-keys.ts";
 import { RESTORE_PARTS_KEEP_MS } from "../../../core/contract/restore-contract.ts";
+import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
-import { deleteMatching } from "../../../core/kernel/file-pages.ts";
 import type { FileStore } from "../../../core/kernel/file-store.ts";
-import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { restoreRuns } from "../../../core/kernel/schema.ts";
-import type { RestoreRow } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
+import { restoreRuns } from "../../../core/schema/schema.ts";
+import type { RestoreRow } from "../../../core/schema/schema.ts";
+import { deleteMatching } from "../../../core/stored-files/file-pages.ts";
 import { selectedParts } from "./restore-manifest.ts";
 import { KEPT_FOR_RESUME } from "./restore-state.ts";
 

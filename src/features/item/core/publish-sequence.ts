@@ -2,19 +2,15 @@ import { sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
+import { digestAfterFetch, digestCarried } from "../../../core/digest-state/digest-opening.ts";
+import { aheadDigestDeletes } from "../../../core/digest-state/digest-stored.ts";
+import { suppliedChanged } from "../../../core/digest-state/supplied-digest.ts";
+import type { SuppliedChange } from "../../../core/digest-state/supplied-digest.ts";
+import type { AnchoredOutcome, JobFiles, SettledOutcome } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { digestAfterFetch, digestCarried } from "../../../core/kernel/digest-opening.ts";
-import { aheadDigestDeletes } from "../../../core/kernel/digest-stored.ts";
-import type {
-  AnchoredOutcome,
-  JobFiles,
-  SettledOutcome,
-} from "../../../core/kernel/job-outcome.ts";
-import { items } from "../../../core/kernel/schema.ts";
-import type { ItemRow } from "../../../core/kernel/schema.ts";
-import { suppliedChanged } from "../../../core/kernel/supplied-digest.ts";
-import type { SuppliedChange } from "../../../core/kernel/supplied-digest.ts";
-import { STALE } from "../../../core/kernel/vault-stale.ts";
+import { items } from "../../../core/schema/schema.ts";
+import type { ItemRow } from "../../../core/schema/schema.ts";
+import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 import type { StoredThread } from "../../thread/core/stored-thread.ts";
 import type { Owner } from "../../thread/core/thread-store.ts";
 import { anchoredOutcome, displayedBesideThread } from "./highlight-publish.ts";

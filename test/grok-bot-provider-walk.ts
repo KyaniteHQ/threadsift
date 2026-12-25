@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 
 import { claimNextDue, executeClaimed } from "../src/core/compose/jobs.ts";
-import type { ClaimedRow } from "../src/core/kernel/job-outcome.ts";
+import type { ClaimedRow } from "../src/core/jobs/job-outcome.ts";
 import { sentTask } from "./bot-kinds-fixtures.ts";
 import { pastDeadline } from "./bot-task-fixtures.ts";
 import { atClock } from "./clock-fixtures.ts";

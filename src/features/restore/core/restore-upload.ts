@@ -3,12 +3,12 @@ import { and, eq, sql } from "drizzle-orm";
 import { restorePartKey } from "../../../core/contract/file-keys.ts";
 import { RESTORE_PART_BYTES } from "../../../core/contract/limits.ts";
 import { partLength, partsOf } from "../../../core/contract/restore-contract.ts";
+import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { bestEffort } from "../../../core/kernel/failure-log.ts";
-import { guards, refusedBy } from "../../../core/kernel/guards.ts";
-import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { restoreGuard, whileOpen } from "../../../core/kernel/restore-hold.ts";
-import { restoreRuns } from "../../../core/kernel/schema.ts";
+import { refusedBy } from "../../../core/kernel/guards.ts";
+import { restoreGuard, whileOpen } from "../../../core/library-hold/restore-hold.ts";
+import { guards, restoreRuns } from "../../../core/schema/schema.ts";
 import { selectedParts } from "./restore-manifest.ts";
 import { libraryIsEmpty, restoreById, startedByOlderVersion } from "./restore-state.ts";
 

@@ -2,8 +2,8 @@ import { sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { DigestId } from "../../../core/contract/digest-schema.ts";
-import { jobOpen } from "../../../core/kernel/job-tables.ts";
-import { digests, items, jobs, topicPages, topics } from "../../../core/kernel/schema.ts";
+import { jobOpen } from "../../../core/schema/job-tables.ts";
+import { digests, items, jobs, topicPages, topics } from "../../../core/schema/schema.ts";
 
 type TopicRef = number | Readonly<SQLWrapper>;
 

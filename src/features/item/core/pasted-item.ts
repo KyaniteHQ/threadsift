@@ -2,20 +2,20 @@ import { and, eq, notExists, sql } from "drizzle-orm";
 
 import type { SuppliedDigest } from "../../../core/contract/digest-schema.ts";
 import type { Link } from "../../../core/contract/links.ts";
-import { pageCaptured } from "../../../core/kernel/captured-page.ts";
-import { sequence, written } from "../../../core/kernel/change.ts";
-import type { Change } from "../../../core/kernel/change.ts";
-import type { Database } from "../../../core/kernel/database.ts";
-import { closeItemJobs } from "../../../core/kernel/job-close.ts";
-import { hasOpenJob, openingItemJob } from "../../../core/kernel/job-rows.ts";
-import type { OpenedJobs } from "../../../core/kernel/job-rows.ts";
-import { itemRevisions, items } from "../../../core/kernel/schema.ts";
 import {
   suppliedChangeOf,
   suppliedChanged,
   suppliedDropped,
-} from "../../../core/kernel/supplied-digest.ts";
-import { STALE } from "../../../core/kernel/vault-stale.ts";
+} from "../../../core/digest-state/supplied-digest.ts";
+import { pageCaptured } from "../../../core/jobs/captured-page.ts";
+import { closeItemJobs } from "../../../core/jobs/job-close.ts";
+import { hasOpenJob, openingItemJob } from "../../../core/jobs/job-rows.ts";
+import type { OpenedJobs } from "../../../core/jobs/job-rows.ts";
+import type { Database } from "../../../core/kernel/database.ts";
+import { sequence, written } from "../../../core/library-hold/change.ts";
+import type { Change } from "../../../core/library-hold/change.ts";
+import { itemRevisions, items } from "../../../core/schema/schema.ts";
+import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 import type { Concluded } from "../../media/core/details.ts";
 import { ownerOf } from "../../thread/core/thread-store.ts";
 import { itemInsert } from "./item-insert.ts";

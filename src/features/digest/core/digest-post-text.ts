@@ -1,9 +1,9 @@
+import { markDigest } from "../../../core/digest-state/digest-marker.ts";
+import type { ClaimedItemJob, JobOutcome, JobPorts } from "../../../core/jobs/job-outcome.ts";
+import { isLastAttempt } from "../../../core/jobs/job-retry.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { markDigest } from "../../../core/kernel/digest-marker.ts";
 import { logFailure } from "../../../core/kernel/failure-log.ts";
-import { guardedOutcome } from "../../../core/kernel/guarded-outcome.ts";
-import type { ClaimedItemJob, JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { isLastAttempt } from "../../../core/kernel/job-retry.ts";
+import { guardedOutcome } from "../../ai/core/guarded-outcome.ts";
 import { readPostText } from "../../thread/core/post-text.ts";
 import { generationCurrent, staleOutcome } from "./digest-input.ts";
 import type { DigestInput } from "./digest-input.ts";

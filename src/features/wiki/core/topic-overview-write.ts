@@ -1,10 +1,10 @@
 import { sql } from "drizzle-orm";
 
 import { overviewText } from "../../../core/contract/topic-overview-contract.ts";
+import type { SettledOutcome } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { guardedOutcome } from "../../../core/kernel/guarded-outcome.ts";
-import type { SettledOutcome } from "../../../core/kernel/job-outcome.ts";
 import type { Stored } from "../../ai/core/ai-kind-types.ts";
+import { guardedOutcome } from "../../ai/core/guarded-outcome.ts";
 import { inputsHold, removedItemIds, uncoveredCount } from "./topic-coverage.ts";
 import type { OverviewContext } from "./topic-overview-context.ts";
 import type { OverviewBasis, OverviewSent } from "./topic-overview-input.ts";

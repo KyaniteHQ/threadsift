@@ -3,9 +3,9 @@ import type {
   Proposal,
   ProposalKind,
 } from "../../../core/contract/proposal-contract.ts";
+import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
-import type { ShownLibrary } from "../../../core/kernel/library-identity.ts";
+import type { ShownLibrary } from "../../../core/library-hold/library-identity.ts";
 import type { WeeklyCheck } from "./weekly-check.ts";
 
 type ProposalOf<Kind extends ProposalKind> = Proposal extends infer Entry

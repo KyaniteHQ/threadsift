@@ -2,9 +2,9 @@ import { and, eq } from "drizzle-orm";
 
 import type { ReadMarkRequest } from "../../../core/contract/reading-progress.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import type { ShownLibrary } from "../../../core/kernel/library-identity.ts";
-import { heldBatch } from "../../../core/kernel/restore-hold.ts";
-import { IS_READ, itemRevisions, items } from "../../../core/kernel/schema.ts";
+import type { ShownLibrary } from "../../../core/library-hold/library-identity.ts";
+import { heldBatch } from "../../../core/library-hold/restore-hold.ts";
+import { IS_READ, itemRevisions, items } from "../../../core/schema/schema.ts";
 import { itemRead } from "./item-selection.ts";
 import { revisionRaised, unchangedSince, writtenAtRevision } from "./revision-write.ts";
 import type { RevisionWrite } from "./revision-write.ts";

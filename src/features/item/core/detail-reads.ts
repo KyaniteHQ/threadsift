@@ -1,8 +1,8 @@
 import { eq } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
-import { resolvedFile } from "../../../core/kernel/item-file-objects.ts";
-import { githubRepos, items } from "../../../core/kernel/schema.ts";
+import { githubRepos, items } from "../../../core/schema/schema.ts";
+import { resolvedFile } from "../../../core/stored-files/item-file-objects.ts";
 import { sizedImageRows } from "../../media/core/media-reads.ts";
 import { threadView } from "../../thread/core/thread-read.ts";
 import { digestRows, openRelatedPick, relatedRows, tagRows } from "./digest-reads.ts";

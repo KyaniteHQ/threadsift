@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 
 import { QUOTES_NOT_SAVED_NOTE } from "../../../core/contract/x-quote-block.ts";
-import { items, searchParts, threadComments, xPosts } from "../../../core/kernel/schema.ts";
+import { items, searchParts, threadComments, xPosts } from "../../../core/schema/schema.ts";
 import { publishedGeneration } from "./thread-generation.ts";
 
 const POST_TEXT_PART = sql`from ${searchParts} where ${searchParts.itemId} = ${items.id} and ${searchParts.kind} = 'post-text'`;

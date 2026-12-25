@@ -1,6 +1,6 @@
 import { VaultNoteFailure } from "../../../core/contract/vault-note-failure.ts";
+import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { readExactly } from "../../../core/kernel/capped.ts";
-import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
 import type { VaultFile } from "../../../core/kernel/vault-target.ts";
 
 async function* unlessAborted(

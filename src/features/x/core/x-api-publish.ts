@@ -1,12 +1,8 @@
 import { sql } from "drizzle-orm";
 
+import { suppliedIdOf } from "../../../core/digest-state/supplied-digest.ts";
+import type { ClaimedIntakeJob, JobPorts, SettledOutcome } from "../../../core/jobs/job-outcome.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
-import type {
-  ClaimedIntakeJob,
-  JobPorts,
-  SettledOutcome,
-} from "../../../core/kernel/job-outcome.ts";
-import { suppliedIdOf } from "../../../core/kernel/supplied-digest.ts";
 import { settledFetch, settledThread } from "../../item/core/fetch-content.ts";
 import type { ApiRead } from "./x-api-read.ts";
 import { storedOf } from "./x-api-stored.ts";

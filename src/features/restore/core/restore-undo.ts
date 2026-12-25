@@ -2,14 +2,14 @@ import { sql } from "drizzle-orm";
 
 import { FILE_LIST_LIMIT } from "../../../core/contract/file-keys.ts";
 import { RESTORE_UNDO_ROWS, UndoCursorSchema } from "../../../core/contract/restore-contract.ts";
+import type { JobOutcome, JobPorts } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import type { RestoreRow } from "../../../core/schema/schema.ts";
 import {
   physicalKey,
   retireObjects,
   objectsOfRun,
-} from "../../../core/kernel/item-file-objects.ts";
-import type { JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
-import type { RestoreRow } from "../../../core/kernel/schema.ts";
+} from "../../../core/stored-files/item-file-objects.ts";
 import { RESTORE_ORDER, tableSpec } from "./restore-registry.ts";
 import type { TableSpec } from "./restore-registry.ts";
 import { endedUnit, steppedUnit } from "./restore-unit.ts";

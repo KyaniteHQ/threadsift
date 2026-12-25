@@ -7,7 +7,7 @@ import { DAY_MS } from "../../../core/contract/time-units.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { guardHolds } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { sessions } from "../../../core/kernel/schema.ts";
+import { sessions } from "../../../core/schema/schema.ts";
 
 const SESSION_BYTES = 32;
 const SESSION_DAYS = 30;

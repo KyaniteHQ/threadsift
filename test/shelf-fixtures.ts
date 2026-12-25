@@ -8,7 +8,7 @@ import {
   ShelfResponseSchema,
 } from "../src/core/contract/shelf-contract.ts";
 import { DAY_MS, startOfUtcDay } from "../src/core/contract/time-units.ts";
-import { databaseIdentity, items } from "../src/core/kernel/schema.ts";
+import { databaseIdentity, items } from "../src/core/schema/schema.ts";
 import type { Instance } from "./instance.ts";
 import { inOrder } from "./library-fixtures.ts";
 import { storedItem } from "./reading-fixtures.ts";

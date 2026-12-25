@@ -25,7 +25,7 @@ import {
   items,
   tags,
   topics,
-} from "../../../core/kernel/schema.ts";
+} from "../../../core/schema/schema.ts";
 import { pendingRead } from "./search-index.ts";
 import { matching } from "./search.ts";
 

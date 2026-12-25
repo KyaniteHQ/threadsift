@@ -1,6 +1,6 @@
+import type { ClaimedIntakeJob, JobOutcome, JobPorts } from "../../../core/jobs/job-outcome.ts";
+import { isLastAttempt } from "../../../core/jobs/job-retry.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import type { ClaimedIntakeJob, JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { isLastAttempt } from "../../../core/kernel/job-retry.ts";
 import { settledFetch } from "../../item/core/fetch-content.ts";
 import { failedFetch } from "../../item/core/fetch-result.ts";
 import type { Fetched } from "../../media/core/details.ts";

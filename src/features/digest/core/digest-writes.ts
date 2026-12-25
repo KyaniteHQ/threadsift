@@ -1,14 +1,14 @@
 import { eq } from "drizzle-orm";
 
+import { markDigest } from "../../../core/digest-state/digest-marker.ts";
+import { suppliedDropped } from "../../../core/digest-state/supplied-digest.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { markDigest } from "../../../core/kernel/digest-marker.ts";
-import { digests, items } from "../../../core/kernel/schema.ts";
-import { suppliedDropped } from "../../../core/kernel/supplied-digest.ts";
-import { STALE } from "../../../core/kernel/vault-stale.ts";
-import { digestIndexed, replacedTextDigested } from "../../item/core/digest-published.ts";
+import { digests, items } from "../../../core/schema/schema.ts";
+import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 import type { keptSelection } from "../../thread/core/thread-selection.ts";
 import { publishedLinks } from "../../wiki/core/catalog.ts";
 import type { CatalogEntries } from "../../wiki/core/catalog.ts";
+import { digestIndexed, replacedTextDigested } from "./digest-published.ts";
 import { wikiAfterDigest } from "./digest-wiki-after.ts";
 
 interface DigestWriteInput {

@@ -1,12 +1,12 @@
 import { sql } from "drizzle-orm";
 
 import { spellingOf } from "../../../core/contract/link-place.ts";
+import { enqueueRows, openingItemJob } from "../../../core/jobs/job-rows.ts";
+import type { OpenedJobs } from "../../../core/jobs/job-rows.ts";
 import { batchesOf } from "../../../core/kernel/batches.ts";
-import { eachOf } from "../../../core/kernel/change.ts";
-import type { Change } from "../../../core/kernel/change.ts";
-import { enqueueRows, openingItemJob } from "../../../core/kernel/job-rows.ts";
-import type { OpenedJobs } from "../../../core/kernel/job-rows.ts";
-import { items } from "../../../core/kernel/schema.ts";
+import { eachOf } from "../../../core/library-hold/change.ts";
+import type { Change } from "../../../core/library-hold/change.ts";
+import { items } from "../../../core/schema/schema.ts";
 import { clearedForRefetch } from "../../item/core/fetch-result.ts";
 import { unrefreshed, unrefreshedItemsOf } from "./x-check-locate.ts";
 import type { Holding } from "./x-check-state.ts";

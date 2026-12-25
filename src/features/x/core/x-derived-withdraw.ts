@@ -1,21 +1,21 @@
 import { and, eq, or, sql } from "drizzle-orm";
 
+import { markerCleared } from "../../../core/digest-state/digest-marker.ts";
+import { digestDropped } from "../../../core/digest-state/digest-stored.ts";
+import { suppliedDropped } from "../../../core/digest-state/supplied-digest.ts";
 import {
   deletedUndigestedTasks,
   sentRepliesCleared,
   sentTextCleared,
-} from "../../../core/kernel/ai-task-rows.ts";
-import { beforeWrites, written } from "../../../core/kernel/change.ts";
+} from "../../../core/jobs/ai-task-rows.ts";
+import { closeMatchingJobs } from "../../../core/jobs/job-close.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { markerCleared } from "../../../core/kernel/digest-marker.ts";
-import { digestDropped } from "../../../core/kernel/digest-stored.ts";
-import { retiredExports } from "../../../core/kernel/export-retire.ts";
-import { closeMatchingJobs } from "../../../core/kernel/job-close.ts";
-import { itemLogDropped } from "../../../core/kernel/log-writes.ts";
-import { relatedRowsDropped } from "../../../core/kernel/related-links-dropped.ts";
-import { aiTasks, items, jobs, relatedItems } from "../../../core/kernel/schema.ts";
-import { suppliedDropped } from "../../../core/kernel/supplied-digest.ts";
-import { STALE } from "../../../core/kernel/vault-stale.ts";
+import { beforeWrites, written } from "../../../core/library-hold/change.ts";
+import { itemLogDropped } from "../../../core/log/log-writes.ts";
+import { aiTasks, items, jobs, relatedItems } from "../../../core/schema/schema.ts";
+import { STALE } from "../../../core/vault-queue/vault-stale.ts";
+import { retiredExports } from "../../export/core/export-retire.ts";
+import { relatedRowsDropped } from "../../related/core/related-links-dropped.ts";
 import { itemTagsUnlinked } from "../../wiki/core/catalog.ts";
 import { retiredAbout } from "../../wiki/core/proposal-retire.ts";
 import { departingOverview } from "../../wiki/core/topic-departure.ts";

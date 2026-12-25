@@ -2,8 +2,8 @@ import { sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { MergeKind } from "../../../core/contract/proposal-contract.ts";
+import type { JobWrites } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import type { JobWrites } from "../../../core/kernel/job-outcome.ts";
 import { MERGE } from "./merge-kinds.ts";
 import { insertedProposals } from "./proposal-lifecycle.ts";
 import type { Sent } from "./proposal-sent.ts";

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, it } from "vitest";
 import { z } from "zod";
 
 import { RestoreErrorSchema, RestoreStatusSchema } from "../src/core/contract/restore-contract.ts";
-import { listedKeys } from "../src/core/kernel/file-pages.ts";
+import { listedKeys } from "../src/core/stored-files/file-pages.ts";
 import { exportedZip } from "./export-restore-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { until } from "./library-fixtures.ts";

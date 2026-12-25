@@ -4,8 +4,8 @@ import { eq, ne, sql } from "drizzle-orm";
 import { it } from "vitest";
 
 import type { Database } from "../src/core/kernel/database.ts";
-import { listedKeys } from "../src/core/kernel/file-pages.ts";
-import { items, searchParts } from "../src/core/kernel/schema.ts";
+import { items, searchParts } from "../src/core/schema/schema.ts";
+import { listedKeys } from "../src/core/stored-files/file-pages.ts";
 import { notePartWrites } from "../src/features/item/core/search.ts";
 import { savedLibrary } from "./export-restore-fixtures.ts";
 import { restoredDone, uploadedRestore, watchedSearchSteps } from "./restore-fixtures.ts";

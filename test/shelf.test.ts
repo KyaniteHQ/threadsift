@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { it } from "vitest";
 
-import { items } from "../src/core/kernel/schema.ts";
+import { items } from "../src/core/schema/schema.ts";
 import { container, marked, storedReading } from "./reading-fixtures.ts";
 import { TODAY, filled, older as olderShown, shelf, swap } from "./shelf-fixtures.ts";
 import type { Asked } from "./shelf-fixtures.ts";

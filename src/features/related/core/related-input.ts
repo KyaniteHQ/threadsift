@@ -4,10 +4,10 @@ import { z } from "zod";
 
 import { fitsAiInput } from "../../../core/contract/ai-contract.ts";
 import { DigestIdSchema } from "../../../core/contract/digest-schema.ts";
+import { linkedTagIds, linkedTagNames } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { linkedTagIds, linkedTagNames } from "../../../core/kernel/digest-stored.ts";
-import { digests, items, topics } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
+import { digests, items, topics } from "../../../core/schema/schema.ts";
 import { candidateIds, relatedTerms } from "./related-candidates.ts";
 
 export const VersionSchema = z

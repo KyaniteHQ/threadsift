@@ -6,11 +6,11 @@ import type { ListedItemRow } from "../../features/item/core/item-selection.ts";
 import { unchangedSince } from "../../features/item/core/revision-write.ts";
 import { ITEM_CHANGED_CODE, TOO_EARLY_CODE, TOO_LATE_CODE } from "../contract/access-contract.ts";
 import { DELETE_BOUND_MS } from "../contract/guarded-delete-contract.ts";
-import { LIBRARY_CHANGED, libraryRead, readShows } from "../kernel/library-identity.ts";
-import type { LibraryChanged, ShownLibrary } from "../kernel/library-identity.ts";
 import type { Ports } from "../kernel/ports.ts";
-import { items } from "../kernel/schema.ts";
 import { DATABASE_NOW } from "../kernel/sql-expressions.ts";
+import { LIBRARY_CHANGED, libraryRead, readShows } from "../library-hold/library-identity.ts";
+import type { LibraryChanged, ShownLibrary } from "../library-hold/library-identity.ts";
+import { items } from "../schema/schema.ts";
 import { deletedWhile } from "./delete-item.ts";
 
 export interface DeletePress {

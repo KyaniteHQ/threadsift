@@ -1,9 +1,9 @@
 import { FileRefused, parseFileKey } from "../../../core/contract/file-keys.ts";
+import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { readWithin } from "../../../core/kernel/capped.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
-import { resolvedFile } from "../../../core/kernel/item-file-objects.ts";
-import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { items } from "../../../core/kernel/schema.ts";
+import { items } from "../../../core/schema/schema.ts";
+import { resolvedFile } from "../../../core/stored-files/item-file-objects.ts";
 
 export const POST_TEXT_FILE = {
   postTextKey: items.postTextKey,

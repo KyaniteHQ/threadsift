@@ -1,12 +1,12 @@
 import { eq, sql } from "drizzle-orm";
 
 import { NO_TALLY } from "../../../core/contract/export-contract.ts";
+import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
+import { enqueueRows } from "../../../core/jobs/job-rows.ts";
 import { refusedBy } from "../../../core/kernel/guards.ts";
-import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { enqueueRows } from "../../../core/kernel/job-rows.ts";
-import { heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
-import type { Closed } from "../../../core/kernel/restore-hold.ts";
-import { exportRuns, libraryChanges } from "../../../core/kernel/schema.ts";
+import { heldBatch, isClosed, whileOpen } from "../../../core/library-hold/restore-hold.ts";
+import type { Closed } from "../../../core/library-hold/restore-hold.ts";
+import { exportRuns, libraryChanges } from "../../../core/schema/schema.ts";
 import { removeQuietly } from "./export-cleanup.ts";
 import { openingExportJob } from "./export-job.ts";
 

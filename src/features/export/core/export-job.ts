@@ -3,13 +3,13 @@ import type { SQLWrapper } from "drizzle-orm";
 
 import { EXPORT_SLICE_DEADLINE_MS } from "../../../core/contract/export-contract.ts";
 import type { ExportFailure } from "../../../core/contract/export-contract.ts";
+import type { ClaimOf, JobOutcome, JobPorts } from "../../../core/jobs/job-outcome.ts";
+import { openingRunJob } from "../../../core/jobs/job-rows.ts";
+import { defineJob } from "../../../core/jobs/job-spec.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
-import type { ClaimOf, JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { openingRunJob } from "../../../core/kernel/job-rows.ts";
-import { defineJob } from "../../../core/kernel/job-spec.ts";
-import { exportRuns } from "../../../core/kernel/schema.ts";
-import type { ExportRow } from "../../../core/kernel/schema.ts";
+import { exportRuns } from "../../../core/schema/schema.ts";
+import type { ExportRow } from "../../../core/schema/schema.ts";
 import { atParts, checkpoint, runOf, sliceHolds } from "./export-checkpoint.ts";
 import { refusing } from "./export-refusal.ts";
 import { buildSlice } from "./export-slice.ts";

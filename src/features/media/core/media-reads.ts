@@ -3,9 +3,9 @@ import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
 import { fileRouteOf } from "../../../core/contract/file-keys.ts";
 import { readerUrl } from "../../../core/contract/reader-url.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { resolvedFile } from "../../../core/kernel/item-file-objects.ts";
-import { items, media } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
+import { items, media } from "../../../core/schema/schema.ts";
+import { resolvedFile } from "../../../core/stored-files/item-file-objects.ts";
 
 const FIRST_STORED = sql`from ${media} where ${media.itemId} = ${items.id} and ${media.role} = 'photo' and ${media.outcome} = 'stored' order by ${media.position} limit 1`;
 

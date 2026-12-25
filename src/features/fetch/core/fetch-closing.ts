@@ -1,10 +1,10 @@
-import type { Database } from "../../../core/kernel/database.ts";
 import type {
   ClaimedIntakeJob,
   Closing,
   JobPorts,
   JobWrites,
-} from "../../../core/kernel/job-outcome.ts";
+} from "../../../core/jobs/job-outcome.ts";
+import type { Database } from "../../../core/kernel/database.ts";
 import { readerOf } from "./source-readers.ts";
 
 export function fetchClosing(

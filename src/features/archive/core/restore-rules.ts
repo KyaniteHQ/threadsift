@@ -11,8 +11,8 @@ import { MERGE_KINDS } from "../../../core/contract/proposal-contract.ts";
 import type { ProposalKind } from "../../../core/contract/proposal-contract.ts";
 import { WholeCount } from "../../../core/contract/whole-count.ts";
 import { QuotedPostSchema, X_POST_ROLES } from "../../../core/contract/x-post-contract.ts";
-import { capturesItem } from "../../../core/kernel/captured-page.ts";
-import { PATH_ACTIONS } from "../../../core/kernel/log-tables.ts";
+import { capturesItem } from "../../../core/jobs/captured-page.ts";
+import { PATH_ACTIONS } from "../../../core/schema/log-tables.ts";
 
 const RuleRowSchema = z.record(z.string(), z.unknown()).readonly();
 

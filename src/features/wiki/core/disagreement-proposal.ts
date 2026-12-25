@@ -2,7 +2,7 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
-import { itemsDisagreeProposals, proposals, topics } from "../../../core/kernel/schema.ts";
+import { itemsDisagreeProposals, proposals, topics } from "../../../core/schema/schema.ts";
 import { acceptDisagreement } from "./disagreement-accept.ts";
 import {
   DISAGREEMENT,

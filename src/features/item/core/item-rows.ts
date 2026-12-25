@@ -2,7 +2,7 @@ import type { SQL } from "drizzle-orm";
 
 import type { Link } from "../../../core/contract/links.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { items } from "../../../core/kernel/schema.ts";
+import { items } from "../../../core/schema/schema.ts";
 
 export function renamedItem(
   db: Database,

@@ -16,7 +16,7 @@ RuleTester.it = (name, run) => {
 const inX = join(REPOSITORY_ROOT, "src/features/x/core/x-redigest.ts");
 const inThread = join(REPOSITORY_ROOT, "src/features/thread/core/thread-removal.ts");
 
-const throughSchema = `import { threads } from "../../../core/kernel/schema.ts";
+const throughSchema = `import { threads } from "../../../core/schema/schema.ts";
 db.delete(threads);`;
 const throughParameter = "function dropped(db, table) { return db.delete(table); }";
 const throughRawSql = "db.run(sql`delete from threads`);";
@@ -24,7 +24,7 @@ const throughRawText = 'db.run(sql.raw("delete from threads"));';
 const outsideSchema = `const mine = sqliteTable("mine", {});
 db.delete(mine);`;
 const inRestore = join(REPOSITORY_ROOT, "src/features/restore/core/restore-rows.ts");
-const throughTables = `import { threads } from "../../../core/kernel/thread-tables.ts";
+const throughTables = `import { threads } from "../../../core/schema/thread-tables.ts";
 db.delete(threads);`;
 
 new RuleTester({ languageOptions: { sourceType: "module" } }).run("state-owner", stateOwnerRule, {

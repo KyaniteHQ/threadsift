@@ -4,9 +4,9 @@ import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, it } from "vitest";
 import { z } from "zod";
 
-import { dueVaultNotes, queueVaultNote } from "../src/core/kernel/vault-queue.ts";
-import type { PendingVaultNote } from "../src/core/kernel/vault-queue.ts";
-import { vaultSettings } from "../src/core/kernel/vault-tables.ts";
+import { vaultSettings } from "../src/core/schema/vault-tables.ts";
+import { dueVaultNotes, queueVaultNote } from "../src/core/vault-queue/vault-queue.ts";
+import type { PendingVaultNote } from "../src/core/vault-queue/vault-queue.ts";
 import {
   acknowledgeVault,
   claimVaultLease,

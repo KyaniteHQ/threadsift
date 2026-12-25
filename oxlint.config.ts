@@ -36,7 +36,7 @@ const PORT_PATTERNS = [
 const VAULT_QUEUE_PATTERN = {
   regex: String.raw`(^|/)vault-queue\.ts$`,
   message:
-    "A writer declares which Vault notes its change makes stale in STALE (src/core/kernel/vault-stale.ts); only the vault modules import vault-queue.ts (docs/architecture/vault-mirror.md, Queue).",
+    "A writer declares which Vault notes its change makes stale in STALE (src/core/vault-queue/vault-stale.ts); only the vault modules import vault-queue.ts (docs/architecture/vault-mirror.md, Queue).",
 };
 
 interface ImportPattern {

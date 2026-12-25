@@ -2,9 +2,9 @@ import { and, eq, sql } from "drizzle-orm";
 
 import { utf8Length } from "../../../core/contract/encoding.ts";
 import { RESTORE_ANCHOR_BYTES } from "../../../core/contract/restore-contract.ts";
-import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { items, threadComments } from "../../../core/kernel/schema.ts";
+import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
+import { items, threadComments } from "../../../core/schema/schema.ts";
 import { commentIdsOf } from "../../item/core/highlight-publish.ts";
 import type { AnchorSnapshot } from "../../item/core/highlight-publish.ts";
 import { POST_TEXT_FILE, readPostTextWithin } from "../../thread/core/post-text.ts";

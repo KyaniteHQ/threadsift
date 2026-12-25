@@ -1,8 +1,8 @@
 import type { SQL } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
-import { IS_READ, items } from "../../../core/kernel/schema.ts";
-import { STALE } from "../../../core/kernel/vault-stale.ts";
+import { IS_READ, items } from "../../../core/schema/schema.ts";
+import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 
 const READING_AFTER = {
   "other-text": { readingProgress: null, readToEnd: false },

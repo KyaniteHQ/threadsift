@@ -8,10 +8,10 @@ import {
   RESTORE_ANCHOR_ITEMS,
   entering,
 } from "../../../core/contract/restore-contract.ts";
+import type { JobPorts, JobWrites, SettledOutcome } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import type { JobPorts, JobWrites, SettledOutcome } from "../../../core/kernel/job-outcome.ts";
-import { highlights, items } from "../../../core/kernel/schema.ts";
-import type { RestoreRow } from "../../../core/kernel/schema.ts";
+import { highlights, items } from "../../../core/schema/schema.ts";
+import type { RestoreRow } from "../../../core/schema/schema.ts";
 import { anchoredOutcome } from "../../item/core/highlight-publish.ts";
 import { commentDisplay, postDisplay } from "./restore-anchor-display.ts";
 import type { Note } from "./restore-anchor-display.ts";

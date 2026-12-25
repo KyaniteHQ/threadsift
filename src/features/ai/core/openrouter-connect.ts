@@ -6,17 +6,17 @@ import {
   CONNECT_LIFETIME_MS,
 } from "../../../core/contract/openrouter-contract.ts";
 import type { ConnectStartInput } from "../../../core/contract/openrouter-contract.ts";
-import { CURRENT_REVISION } from "../../../core/kernel/ai-settings-revision.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { guardedBatch } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { openrouterConnectTransactions, sessions } from "../../../core/kernel/schema.ts";
 import { SEALED_AS } from "../../../core/kernel/sealed-secret.ts";
 import type { Sealer } from "../../../core/kernel/sealed-secret.ts";
 import { DATABASE_NOW } from "../../../core/kernel/sql-expressions.ts";
+import { openrouterConnectTransactions, sessions } from "../../../core/schema/schema.ts";
 import { sentByOwnPage } from "../../access/core/own-origin.ts";
 import type { Sender } from "../../access/core/own-origin.ts";
 import { sessionIsLive } from "../../access/core/sessions.ts";
+import { CURRENT_REVISION } from "./ai-settings-revision.ts";
 
 const AUTHORIZATION_URL = "https://openrouter.ai/auth";
 const KEY_LABEL = "Threadsift";

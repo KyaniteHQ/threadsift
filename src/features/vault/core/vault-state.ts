@@ -4,29 +4,29 @@ import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import { guardHolds, guardedBatch } from "../../../core/kernel/guards.ts";
-import { loggedVaultFile } from "../../../core/kernel/log-writes.ts";
-import { HOLDS_LIBRARY } from "../../../core/kernel/restore-hold.ts";
-import { restoreRuns } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
-import {
-  ofSubject,
-  parkedUntil,
-  queueUnqueuedSubjects,
-  queueVaultNote,
-  subjectColumns,
-} from "../../../core/kernel/vault-queue.ts";
-import type { PendingVaultNote } from "../../../core/kernel/vault-queue.ts";
-import { STALE } from "../../../core/kernel/vault-stale.ts";
-import type { VaultSubject } from "../../../core/kernel/vault-subject.ts";
+import type { VaultChange, VaultProgress } from "../../../core/kernel/vault-target.ts";
+import { HOLDS_LIBRARY } from "../../../core/library-hold/restore-hold.ts";
+import { loggedVaultFile } from "../../../core/log/log-writes.ts";
+import { restoreRuns } from "../../../core/schema/schema.ts";
+import type { VaultSubject } from "../../../core/schema/vault-subject.ts";
 import {
   mirrorFiles,
   mirrorNotes,
   sameDestination,
   savedVault,
   vaultSettings,
-} from "../../../core/kernel/vault-tables.ts";
-import type { SavedVault } from "../../../core/kernel/vault-tables.ts";
-import type { VaultChange, VaultProgress } from "../../../core/kernel/vault-target.ts";
+} from "../../../core/schema/vault-tables.ts";
+import type { SavedVault } from "../../../core/schema/vault-tables.ts";
+import {
+  ofSubject,
+  parkedUntil,
+  queueUnqueuedSubjects,
+  queueVaultNote,
+  subjectColumns,
+} from "../../../core/vault-queue/vault-queue.ts";
+import type { PendingVaultNote } from "../../../core/vault-queue/vault-queue.ts";
+import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 import { backoffUntil } from "../../github/core/github-rate-limit.ts";
 import type { VaultBatch } from "./vault-files.ts";
 

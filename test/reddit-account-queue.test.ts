@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from "vitest";
 
-import type { ClaimedRow } from "../src/core/kernel/job-outcome.ts";
+import type { ClaimedRow } from "../src/core/jobs/job-outcome.ts";
 import { takeTurn } from "../src/features/reddit/core/reddit-account-queue.ts";
 import { recordWindow } from "../src/features/reddit/core/reddit-account-states.ts";
 import type { AccountSession } from "../src/features/reddit/core/reddit-account-states.ts";

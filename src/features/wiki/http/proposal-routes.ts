@@ -11,8 +11,8 @@ import {
 } from "../../../core/contract/proposal-contract.ts";
 import type { AcceptRefusal } from "../../../core/contract/proposal-contract.ts";
 import { ADDED_READ_LIMIT } from "../../../core/contract/topic-overview-contract.ts";
-import { isLibraryChanged } from "../../../core/kernel/library-identity.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
+import { isLibraryChanged } from "../../../core/library-hold/library-identity.ts";
 import { access } from "../../../http/access.ts";
 import {
   accessNote,

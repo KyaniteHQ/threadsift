@@ -3,7 +3,7 @@ import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { DigestId } from "../../../core/contract/digest-schema.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { digests, items, topicChecks, topics } from "../../../core/kernel/schema.ts";
+import { digests, items, topicChecks, topics } from "../../../core/schema/schema.ts";
 import {
   EMPTY_FILL,
   disagreementInput,

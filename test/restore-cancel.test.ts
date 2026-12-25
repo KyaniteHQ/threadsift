@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from "vitest";
 
-import { listedKeys } from "../src/core/kernel/file-pages.ts";
+import { listedKeys } from "../src/core/stored-files/file-pages.ts";
 import { exportedZip, firstLongText, savedLibrary } from "./export-restore-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";

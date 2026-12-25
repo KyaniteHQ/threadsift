@@ -2,8 +2,8 @@ import { utf8Length } from "../../../core/contract/encoding.ts";
 import { VAULT_FILE_BYTES } from "../../../core/contract/vault-contract.ts";
 import { VaultNoteFailure } from "../../../core/contract/vault-note-failure.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import type { LogMonth } from "../../../core/kernel/vault-log-month.ts";
-import type { VaultSubject } from "../../../core/kernel/vault-subject.ts";
+import type { LogMonth } from "../../../core/schema/vault-log-month.ts";
+import type { VaultSubject } from "../../../core/schema/vault-subject.ts";
 import { logLines, logMonthLines } from "./vault-wiki-log.ts";
 import { indexLines, topicLines } from "./vault-wiki-topics.ts";
 

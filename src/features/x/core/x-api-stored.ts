@@ -1,6 +1,6 @@
 import type { XStoppedReadNote } from "../../../core/contract/x-read-note.ts";
+import { suppliedOf, suppliedRead } from "../../../core/digest-state/supplied-digest.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { suppliedOf, suppliedRead } from "../../../core/kernel/supplied-digest.ts";
 import type { Concluded } from "../../media/core/details.ts";
 import type { XThread } from "../../thread/core/stored-thread.ts";
 import { concludedOfRefusal } from "./x-api-answer.ts";

@@ -1,7 +1,7 @@
 import { statusIdOf } from "../../../core/contract/links.ts";
 import { X_READER_API } from "../../../core/contract/x-api-contract.ts";
 import { X_READER_BOT } from "../../../core/contract/x-settings-contract.ts";
-import type { ClaimedIntakeJob, JobPorts } from "../../../core/kernel/job-outcome.ts";
+import type { ClaimedIntakeJob, JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { NOT_REQUESTED } from "../../media/core/details.ts";
 import { pluginsAlwaysFirst } from "../../media/core/source-reader.ts";
 import type { ClaimingReader, SourceRead } from "../../media/core/source-reader.ts";

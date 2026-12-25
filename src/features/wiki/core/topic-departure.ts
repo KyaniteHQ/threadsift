@@ -1,15 +1,15 @@
 import { and, eq, isNotNull, or, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
-import type { Change } from "../../../core/kernel/change.ts";
+import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
+import { enqueueRows, openingTopicJob } from "../../../core/jobs/job-rows.ts";
+import type { OpenedJobs } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { bestEffort } from "../../../core/kernel/failure-log.ts";
-import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { enqueueRows, openingTopicJob } from "../../../core/kernel/job-rows.ts";
-import type { OpenedJobs } from "../../../core/kernel/job-rows.ts";
-import { jobOpen } from "../../../core/kernel/job-tables.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
-import { items, jobs, topicPages, topics } from "../../../core/kernel/schema.ts";
+import type { Change } from "../../../core/library-hold/change.ts";
+import { jobOpen } from "../../../core/schema/job-tables.ts";
+import { items, jobs, topicPages, topics } from "../../../core/schema/schema.ts";
 import { hasBuiltItem, coverageGaps, removedItemIds } from "./topic-coverage.ts";
 
 function topicOf(itemId: number) {

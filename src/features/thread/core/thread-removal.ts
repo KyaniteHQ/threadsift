@@ -1,8 +1,8 @@
 import { and, eq, sql } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
-import { threadComments, threads, xAuthors, xPosts } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
+import { threadComments, threads, xAuthors, xPosts } from "../../../core/schema/schema.ts";
 import { latestGeneration } from "./thread-generation.ts";
 
 export function itemThreadDropped(db: Database, itemId: number) {

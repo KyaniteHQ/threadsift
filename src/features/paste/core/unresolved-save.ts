@@ -3,11 +3,11 @@ import type { SQLWrapper } from "drizzle-orm";
 
 import type { Link } from "../../../core/contract/links.ts";
 import { PAGE_LINK_BYTES } from "../../../core/contract/supplied-page.ts";
-import { commit } from "../../../core/kernel/change.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { holdsNoRow, unlessRefused } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { itemAliases, items } from "../../../core/kernel/schema.ts";
+import { commit } from "../../../core/library-hold/change.ts";
+import { itemAliases, items } from "../../../core/schema/schema.ts";
 import { itemWhere } from "../../item/core/item-selection.ts";
 import { failedItemAgain, failedNewItem } from "../../item/core/pasted-item.ts";
 import type { Concluded } from "../../media/core/details.ts";

@@ -1,10 +1,10 @@
 import { eq } from "drizzle-orm";
 
 import { INLINE_TEXT_BYTES } from "../../../core/contract/limits.ts";
-import { copiesOf, capturedFiles } from "../../../core/kernel/item-file-objects.ts";
-import { NO_FILES } from "../../../core/kernel/job-outcome.ts";
-import type { ClaimedItemJob, JobFiles, JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { items } from "../../../core/kernel/schema.ts";
+import { NO_FILES } from "../../../core/jobs/job-outcome.ts";
+import type { ClaimedItemJob, JobFiles, JobPorts } from "../../../core/jobs/job-outcome.ts";
+import { items } from "../../../core/schema/schema.ts";
+import { copiesOf, capturedFiles } from "../../../core/stored-files/item-file-objects.ts";
 
 const ENCODER = new TextEncoder();
 

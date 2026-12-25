@@ -10,11 +10,11 @@ import type {
   ProviderOf,
 } from "../../../core/contract/provider-families.ts";
 import type { SealedCredentialState } from "../../../core/contract/sealed-credential.ts";
-import { readRevision } from "../../../core/kernel/ai-settings-revision.ts";
-import { grokBotSettings } from "../../../core/kernel/grok-bot-tables.ts";
 import type { AiPorts, SettingsPorts } from "../../../core/kernel/ports.ts";
-import { UninitializedDatabase, settings } from "../../../core/kernel/schema.ts";
 import { SEALED_AS, sealedCredentialState } from "../../../core/kernel/sealed-secret.ts";
+import { grokBotSettings } from "../../../core/schema/grok-bot-tables.ts";
+import { UninitializedDatabase, settings } from "../../../core/schema/schema.ts";
+import { readRevision } from "./ai-settings-revision.ts";
 import { connectionOf, unreadyAsProvider } from "./grok-bot-ready.ts";
 import { openedGrokBot } from "./grok-bot-settings.ts";
 import { StoredSettingsSchema } from "./provider-row.ts";

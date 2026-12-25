@@ -7,7 +7,7 @@ import type {
   Unfinished,
 } from "../../../core/contract/export-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { libraryChanges } from "../../../core/kernel/schema.ts";
+import { libraryChanges } from "../../../core/schema/schema.ts";
 import { manifestFile } from "../../archive/core/export-format.ts";
 import type { ZipFile } from "../../archive/core/zip.ts";
 import { filesStage, notesStage } from "./export-change-files.ts";

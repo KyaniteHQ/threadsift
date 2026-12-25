@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 
-import { items, itemTags, tags, topics } from "./schema.ts";
+import { items, itemTags, tags, topics } from "../schema/schema.ts";
 
 export const TOPIC_USES = sql<number>`(select count(*) from ${items} where ${items.topicId} = ${topics.id})`;
 

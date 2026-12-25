@@ -4,8 +4,8 @@ import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { resultsOf } from "../src/core/kernel/batch-results.ts";
-import { heldBatch } from "../src/core/kernel/restore-hold.ts";
-import { items } from "../src/core/kernel/schema.ts";
+import { heldBatch } from "../src/core/library-hold/restore-hold.ts";
+import { items } from "../src/core/schema/schema.ts";
 import { Instance } from "./instance.ts";
 
 describe("a batch answers for the statement it is asked about", () => {

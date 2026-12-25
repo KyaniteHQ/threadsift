@@ -124,7 +124,7 @@ export const layerImportsRule = defineRule({
     },
     messages: {
       higher:
-        "{{importer}} is in {{from}} and cannot import {{target}} in {{to}}, which ranks higher in the import order: contract, kernel, the core halves of the features in the order of tools/core-layout.json, compose, src/http, the http halves of the features, then routes.ts and app.ts. Move the declaration this import needs into {{from}} or a folder before it.",
+        "{{importer}} is in {{from}} and cannot import {{target}} in {{to}}, which ranks higher in the import order: the folders of src/core and the core halves of the features in the order of tools/core-layout.json, src/http, the http halves of the features, then routes.ts and app.ts. Move the declaration this import needs into {{from}} or a folder before it.",
       sibling:
         "{{importer}} is in {{from}} and {{target}} is in {{to}}. The http halves of two features never import each other; move the shared module to src/http.",
       routeList:
@@ -137,7 +137,7 @@ export const layerImportsRule = defineRule({
       computedServer:
         "{{importer}} runs in the browser or the Extension and loads a module with a computed source that reaches src/http, src/features or src/targets, which it cannot import. Give import() or require() a plain string, and put the shape both sides read in src/core/contract.",
       unplaced:
-        "{{importer}} sits where the layout has no place for it. Move it into src/core/contract, src/core/kernel, src/core/compose, a file directly in src/http, or the core or http folder of a feature that order in tools/core-layout.json lists, under src/features.",
+        "{{importer}} sits where the layout has no place for it. Move it into a folder of src/core that order in tools/core-layout.json lists, a file directly in src/http, or the core or http folder of a feature that order in tools/core-layout.json lists, under src/features.",
       webHigher:
         "{{importer}} is in {{from}} and cannot import {{target}} in {{to}}, which comes later in the order of tools/web-layout.json. Move the declaration this import needs into {{from}} or a folder before it.",
       webSibling:

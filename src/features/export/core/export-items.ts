@@ -8,7 +8,7 @@ import { readCapped, readExactly } from "../../../core/kernel/capped.ts";
 import type { FileStore } from "../../../core/kernel/file-store.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { readAgainOnce } from "../../../core/kernel/read-again.ts";
-import { items } from "../../../core/kernel/schema.ts";
+import { items } from "../../../core/schema/schema.ts";
 import type { ZipFile } from "../../archive/core/zip.ts";
 import type { ItemFilePlan, StoredFile } from "../../item-note/core/item-files.ts";
 import { itemNote, noteFileName } from "../../item-note/core/item-note.ts";

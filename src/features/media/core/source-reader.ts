@@ -1,14 +1,14 @@
 import type { SQL } from "drizzle-orm";
 
 import type { XReadNote } from "../../../core/contract/x-read-note.ts";
-import type { Database } from "../../../core/kernel/database.ts";
 import type {
   ClaimedIntakeJob,
   Closing,
   JobOutcome,
   JobPorts,
   JobWrites,
-} from "../../../core/kernel/job-outcome.ts";
+} from "../../../core/jobs/job-outcome.ts";
+import type { Database } from "../../../core/kernel/database.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import type { Fetched } from "./details.ts";
 

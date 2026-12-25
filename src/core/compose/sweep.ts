@@ -1,10 +1,10 @@
 import { sweepConnectTransactions } from "../../features/ai/core/openrouter-connect.ts";
 import { continueMerges } from "../../features/wiki/core/merge-accept.ts";
 import { weeklyStages } from "../../features/wiki/core/proposal-kinds.ts";
-import { sweepDigests } from "../kernel/digest-sweep.ts";
+import { sweepDigests } from "../digest-state/digest-sweep.ts";
+import type { JobPorts } from "../jobs/job-outcome.ts";
 import { logFailure } from "../kernel/failure-log.ts";
-import type { JobPorts } from "../kernel/job-outcome.ts";
-import { restoreHoldsLibrary } from "../kernel/restore-hold.ts";
+import { restoreHoldsLibrary } from "../library-hold/restore-hold.ts";
 import { enqueueDue } from "./jobs.ts";
 import { cleanupStages } from "./sweep-cleanups.ts";
 import type { Stage } from "./sweep-cleanups.ts";

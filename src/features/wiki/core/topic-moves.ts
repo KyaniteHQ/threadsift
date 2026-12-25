@@ -2,10 +2,10 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
-import { relatedLinksDropped } from "../../../core/kernel/related-links-dropped.ts";
-import { items, logEntries, relatedItems } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
-import { STALE } from "../../../core/kernel/vault-stale.ts";
+import { items, logEntries, relatedItems } from "../../../core/schema/schema.ts";
+import { STALE } from "../../../core/vault-queue/vault-stale.ts";
+import { relatedLinksDropped } from "../../related/core/related-links-dropped.ts";
 
 const MERGE_ITEMS = 500;
 

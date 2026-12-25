@@ -1,15 +1,15 @@
 import { eq } from "drizzle-orm";
 
-import { sequence, together, written } from "../../../core/kernel/change.ts";
-import type { Change } from "../../../core/kernel/change.ts";
+import { restartedItemRead } from "../../../core/jobs/job-close.ts";
+import { enqueueRows } from "../../../core/jobs/job-rows.ts";
+import type { OpenedJobs } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { answeringRefusal } from "../../../core/kernel/guards.ts";
-import { restartedItemRead } from "../../../core/kernel/job-close.ts";
-import { enqueueRows } from "../../../core/kernel/job-rows.ts";
-import type { OpenedJobs } from "../../../core/kernel/job-rows.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { libraryHoldRead } from "../../../core/kernel/restore-hold.ts";
-import { itemRevisions, items } from "../../../core/kernel/schema.ts";
+import { sequence, together, written } from "../../../core/library-hold/change.ts";
+import type { Change } from "../../../core/library-hold/change.ts";
+import { libraryHoldRead } from "../../../core/library-hold/restore-hold.ts";
+import { itemRevisions, items } from "../../../core/schema/schema.ts";
 import { sameLibraryOpen } from "./x-check-lease.ts";
 import type { Counted, Holding } from "./x-check-state.ts";
 import { committedUnlessHeld, unmoved } from "./x-reply-withdraw.ts";

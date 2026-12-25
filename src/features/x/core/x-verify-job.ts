@@ -1,9 +1,9 @@
 import { X_VERIFY_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
+import type { ClaimedIntakeJob, JobOutcome, JobPorts } from "../../../core/jobs/job-outcome.ts";
+import { isLastAttempt, retryDelayMs } from "../../../core/jobs/job-retry.ts";
+import { defineItemJob } from "../../../core/jobs/job-spec.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
-import type { ClaimedIntakeJob, JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { isLastAttempt, retryDelayMs } from "../../../core/kernel/job-retry.ts";
-import { defineItemJob } from "../../../core/kernel/job-spec.ts";
-import { xVerifications } from "../../../core/kernel/schema.ts";
+import { xVerifications } from "../../../core/schema/schema.ts";
 import { ended, withdrawn } from "./x-verify-publish.ts";
 import { verificationOf } from "./x-verify-read.ts";
 import type { Verification } from "./x-verify-read.ts";

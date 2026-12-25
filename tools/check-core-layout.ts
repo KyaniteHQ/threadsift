@@ -9,9 +9,10 @@ import { readRepository } from "./doc-lines.ts";
 import { importCycles } from "./import-cycles.ts";
 import { REPOSITORY_ROOT } from "./oxlint/threadsift/shared/bindings.ts";
 import {
-  OPEN_FOLDERS,
+  FEATURES,
   isMisplaced,
   layout,
+  moduleFolder,
   ownsTable,
   placeOf,
   resolveSpecifier,
@@ -21,7 +22,7 @@ import { WEB_FOLDERS, webFolderOf } from "./oxlint/threadsift/shared/web-layout.
 
 const repository = readRepository();
 const failures: Array<string> = [];
-const features = layout.order.filter((folder) => !OPEN_FOLDERS.includes(folder));
+const modules = [...layout.coreModules, ...FEATURES];
 const places = new Map<string, Place>();
 
 for (const path of repository.files) {
@@ -46,7 +47,7 @@ function checkPlaces(): void {
   for (const path of repository.files) {
     if (isMisplaced(path)) {
       failures.push(
-        `${path} sits where the layout has no place for it; move it into src/core/contract, src/core/kernel, src/core/compose, directly into src/http, or into the core or http folder of a feature that order in tools/core-layout.json lists, under src/features`,
+        `${path} sits where the layout has no place for it; move it into a folder of src/core that order in tools/core-layout.json lists, directly into src/http, or into the core or http folder of a feature that order lists, under src/features`,
       );
     }
   }
@@ -54,17 +55,17 @@ function checkPlaces(): void {
   const withCore = new Set<string | null>();
 
   for (const { kind, feature } of places.values()) {
-    if (kind === "featureCore") withCore.add(feature);
+    if (kind === "featureCore" || kind === "coreModule") withCore.add(feature);
   }
 
-  for (const feature of features) {
-    if (!withCore.has(feature)) {
-      failures.push(`order lists ${feature}, and src/features/${feature}/core holds no module`);
+  for (const module of modules) {
+    if (!withCore.has(module)) {
+      failures.push(`order lists ${module}, and ${moduleFolder(module)} holds no file`);
     }
   }
 
   for (const [side, kinds] of [
-    ["core", ["base", "featureCore"]],
+    ["core", ["base", "coreModule", "featureCore"]],
     ["http", ["sharedHttp", "routeList", "featureHttp"]],
   ] as const) {
     for (const [name, paths] of pathsOfSide(kinds)) {
@@ -88,7 +89,7 @@ function checkOwner(table: string, owner: string): void {
 }
 
 async function checkTableOwners(): Promise<void> {
-  const schema = ModuleExports.parse(await import("../src/core/kernel/schema.ts"));
+  const schema = ModuleExports.parse(await import("../src/core/schema/schema.ts"));
   const tables = Object.keys(schema).filter((name) => is(schema[name], SQLiteTable));
 
   for (const table of tables) {
@@ -99,7 +100,7 @@ async function checkTableOwners(): Promise<void> {
 
   for (const [table, owners] of Object.entries(layout.tableOwners)) {
     if (!tables.includes(table)) {
-      failures.push(`tableOwners lists ${table}, which src/core/kernel/schema.ts does not export`);
+      failures.push(`tableOwners lists ${table}, which src/core/schema/schema.ts does not export`);
     }
 
     for (const owner of owners) checkOwner(table, owner);
@@ -108,7 +109,7 @@ async function checkTableOwners(): Promise<void> {
 
 const IMPORTED = /\bfrom "(?<specifier>\.[^"]+)"|\bimport\("(?<loaded>\.[^"]+)"\)/gu;
 
-function importedAcrossFeatures(): ReadonlySet<string> {
+function importedAcrossModules(): ReadonlySet<string> {
   const crossed = new Set<string>();
 
   for (const path of repository.files) {
@@ -118,7 +119,11 @@ function importedAcrossFeatures(): ReadonlySet<string> {
       const target = resolveSpecifier(path, groups?.["specifier"] ?? groups?.["loaded"] ?? "");
       const to = target === null ? null : placeOf(target);
 
-      if (target !== null && to?.kind === "featureCore" && to.feature !== placeOf(path)?.feature) {
+      if (
+        target !== null &&
+        (to?.kind === "featureCore" || to?.kind === "coreModule") &&
+        to.feature !== placeOf(path)?.feature
+      ) {
         crossed.add(target);
       }
     }
@@ -128,11 +133,11 @@ function importedAcrossFeatures(): ReadonlySet<string> {
 }
 
 function checkDoors(): void {
-  const crossed = importedAcrossFeatures();
+  const crossed = importedAcrossModules();
 
-  for (const [feature, names] of Object.entries(layout.doors)) {
+  for (const [module, names] of Object.entries(layout.doors)) {
     for (const name of names) {
-      const path = `src/features/${feature}/core/${name}`;
+      const path = `${moduleFolder(module)}/${name}`;
 
       if (!crossed.has(path)) {
         failures.push(`doors lists ${path}, and no other module imports it; remove the door`);

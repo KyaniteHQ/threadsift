@@ -14,7 +14,7 @@ import {
 import { parseCursor as parseItemCursor } from "../core/contract/item-cursor.ts";
 import { HttpUrlSchema } from "../core/contract/item-wire.ts";
 import type { Audience } from "../core/contract/link-place.ts";
-import type { ShownLibrary } from "../core/kernel/library-identity.ts";
+import type { ShownLibrary } from "../core/library-hold/library-identity.ts";
 
 export function shownLibrary(c: Context): ShownLibrary {
   return c.get("principal").kind === "token" ? null : (c.req.header(DATABASE_HEADER) ?? "");

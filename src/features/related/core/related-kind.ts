@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { AI_LIST_OUTPUT_TOKENS } from "../../../core/contract/ai-contract.ts";
-import type { ClaimedItemJob } from "../../../core/kernel/job-outcome.ts";
+import type { ClaimedItemJob } from "../../../core/jobs/job-outcome.ts";
 import { defineAiKind } from "../../ai/core/ai-kind.ts";
 import { VersionSchema, versionOf, versionsHold } from "./related-input.ts";
 import { preparedRelated } from "./related-prepare.ts";

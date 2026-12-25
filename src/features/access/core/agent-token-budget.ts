@@ -10,10 +10,10 @@ import { insertGuard, refusedWith } from "../../../core/kernel/guards.ts";
 import { startedAhead } from "../../../core/kernel/in-order.ts";
 import { storedAddresses } from "../../../core/kernel/link-naming.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { unlessHeld } from "../../../core/kernel/restore-hold.ts";
-import type { Closed } from "../../../core/kernel/restore-hold.ts";
-import { agentTokens, itemAliases, items } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
+import { unlessHeld } from "../../../core/library-hold/restore-hold.ts";
+import type { Closed } from "../../../core/library-hold/restore-hold.ts";
+import { agentTokens, itemAliases, items } from "../../../core/schema/schema.ts";
 import type { Caller } from "./caller.ts";
 
 function nextUtcMidnight(now: number): number {

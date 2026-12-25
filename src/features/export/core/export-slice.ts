@@ -9,7 +9,7 @@ import {
 import type { ExportTally, PartialItem } from "../../../core/contract/export-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import type { ExportRow } from "../../../core/kernel/schema.ts";
+import type { ExportRow } from "../../../core/schema/schema.ts";
 import { exportRootName } from "../../archive/core/export-format.ts";
 import type { ZipFile } from "../../archive/core/zip.ts";
 import { changesOfSlice } from "./export-changes.ts";

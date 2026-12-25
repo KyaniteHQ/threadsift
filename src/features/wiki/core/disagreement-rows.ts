@@ -2,9 +2,9 @@ import { sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 
 import { WEEKLY_TASK } from "../../../core/contract/proposal-contract.ts";
+import { storedDigestIs } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { storedDigestIs } from "../../../core/kernel/digest-stored.ts";
-import { digests, items, itemsDisagreeProposals } from "../../../core/kernel/schema.ts";
+import { digests, items, itemsDisagreeProposals } from "../../../core/schema/schema.ts";
 import { pairPinned } from "./disagreement-pins.ts";
 import { removedOpen, whereSubject } from "./proposal-lifecycle.ts";
 import { claimedAt } from "./scheduled-claim.ts";

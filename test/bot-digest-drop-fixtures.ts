@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { applyOutcome } from "../src/core/compose/job-finish.ts";
+import { applyOutcome } from "../src/core/jobs/job-finish.ts";
 import { latestTask } from "../src/features/ai/core/bot-task-rows.ts";
 import { digestHandler } from "../src/features/digest/core/digest-job.ts";
 import { digestKind } from "../src/features/digest/core/digest-kind.ts";

@@ -5,13 +5,13 @@ import {
   GROK_BOT_EXECUTOR,
   acceptsAnswer,
   awaitsAnswer,
-} from "../../../core/kernel/ai-task-state.ts";
-import type { AiTaskRow } from "../../../core/kernel/ai-task-state.ts";
+} from "../../../core/jobs/ai-task-state.ts";
+import type { AiTaskRow } from "../../../core/jobs/ai-task-state.ts";
+import type { JobPorts, JobWrites } from "../../../core/jobs/job-outcome.ts";
+import { enqueueQuietly } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import { guardedBatch } from "../../../core/kernel/guards.ts";
-import type { JobPorts, JobWrites } from "../../../core/kernel/job-outcome.ts";
-import { enqueueQuietly } from "../../../core/kernel/job-rows.ts";
 import type { BotResult } from "../../ai/core/bot-task-answering.ts";
 import { answeredWrites, rejectedAnswer, reportedWrites } from "../../ai/core/bot-task-rows.ts";
 import { botKindOf } from "./bot-task-kinds.ts";

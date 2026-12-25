@@ -2,9 +2,9 @@ import { and, eq } from "drizzle-orm";
 
 import { elapsedDeadline } from "../../../core/contract/deadline.ts";
 import { RESTORE_UNIT_DEADLINE_MS } from "../../../core/contract/restore-contract.ts";
-import type { ClaimOf, JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { defineJob } from "../../../core/kernel/job-spec.ts";
-import { restoreRuns } from "../../../core/kernel/schema.ts";
+import type { ClaimOf, JobOutcome, JobPorts } from "../../../core/jobs/job-outcome.ts";
+import { defineJob } from "../../../core/jobs/job-spec.ts";
+import { restoreRuns } from "../../../core/schema/schema.ts";
 import { phaseUnit } from "./restore-phase.ts";
 import { partSource } from "./restore-source.ts";
 import { restoreById, startedByOlderVersion } from "./restore-state.ts";

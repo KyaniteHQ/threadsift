@@ -3,8 +3,8 @@ import type { BatchItem } from "drizzle-orm/batch";
 
 import { fileRouteOf } from "../../../core/contract/file-keys.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { highlights, media, xPosts } from "../../../core/kernel/schema.ts";
-import type { HighlightRow } from "../../../core/kernel/schema.ts";
+import { highlights, media, xPosts } from "../../../core/schema/schema.ts";
+import type { HighlightRow } from "../../../core/schema/schema.ts";
 import { postTextCut } from "../../item/core/item-withdrawal.ts";
 import { mediaDropped } from "../../media/core/media-removal.ts";
 import { xPostsCut } from "../../thread/core/thread-removal.ts";

@@ -3,8 +3,8 @@ import type { SQL } from "drizzle-orm";
 
 import { RESTORE_LINE_BYTES } from "../../../core/contract/restore-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { restoreRuns } from "../../../core/kernel/schema.ts";
-import type { RestoreRow } from "../../../core/kernel/schema.ts";
+import { restoreRuns } from "../../../core/schema/schema.ts";
+import type { RestoreRow } from "../../../core/schema/schema.ts";
 import { bytesAt, entrySpan } from "../../archive/core/zip-read.ts";
 import type { ZipSource } from "../../archive/core/zip-read.ts";
 import { changeLine } from "./restore-changes.ts";

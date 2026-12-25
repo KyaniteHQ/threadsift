@@ -4,7 +4,7 @@ import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { DATABASE_HEADER } from "../src/core/contract/access-contract.ts";
-import { items } from "../src/core/kernel/schema.ts";
+import { items } from "../src/core/schema/schema.ts";
 import type { Instance } from "./instance.ts";
 import { storedReading } from "./reading-fixtures.ts";
 

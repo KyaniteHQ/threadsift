@@ -3,10 +3,10 @@ import type { BatchItem } from "drizzle-orm/batch";
 import { z } from "zod";
 
 import { NameListSchema } from "../../../core/contract/item-wire.ts";
+import { hasAheadDigest } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { hasAheadDigest } from "../../../core/kernel/digest-stored.ts";
-import { items } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
+import { items } from "../../../core/schema/schema.ts";
 import { rebuiltHighlightParts } from "./search-highlights.ts";
 import type { HighlightText } from "./search-highlights.ts";
 import { PART_GROUPS } from "./search-part-groups.ts";

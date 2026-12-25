@@ -3,25 +3,29 @@ import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import { catalogKey } from "../../../core/contract/catalog-key.ts";
 import type { Digest } from "../../../core/contract/digest-schema.ts";
-import type { CatalogTable } from "../../../core/kernel/catalog-tables.ts";
 import { TAG_USES, TOPIC_USES } from "../../../core/kernel/catalog-uses.ts";
-import { statementsOf } from "../../../core/kernel/change.ts";
+import { selectById } from "../../../core/kernel/database.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { loggedDigest, loggedTopic } from "../../../core/kernel/log-writes.ts";
+import { amongJson } from "../../../core/kernel/sql-expressions.ts";
+import { statementsOf } from "../../../core/library-hold/change.ts";
+import { loggedDigest, loggedTopic } from "../../../core/log/log-writes.ts";
+import type { CatalogTable } from "../../../core/schema/catalog-tables.ts";
 import {
   UninitializedDatabase,
   catalogVersion,
-  catalogVersionRow,
   items,
   itemTags,
   tags,
   topics,
-} from "../../../core/kernel/schema.ts";
-import { amongJson } from "../../../core/kernel/sql-expressions.ts";
-import { STALE } from "../../../core/kernel/vault-stale.ts";
+} from "../../../core/schema/schema.ts";
+import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 import { CATALOG_NAME_LIMIT } from "./catalog-budget.ts";
 import { pinnedDigest } from "./pins.ts";
 import { departingOverview, openingOverview } from "./topic-departure.ts";
+
+function catalogVersionRow(db: Database) {
+  return selectById(db.select({ version: catalogVersion.version }), catalogVersion, 1);
+}
 
 function catalogEntries(digest: Readonly<Digest>) {
   const names = new Map<string, { readonly key: string; readonly name: string }>();

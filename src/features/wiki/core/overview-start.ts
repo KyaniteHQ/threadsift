@@ -2,12 +2,12 @@ import { sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
+import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
+import { enqueueRows } from "../../../core/jobs/job-rows.ts";
 import { refusedByGuard } from "../../../core/kernel/guards.ts";
-import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { enqueueRows } from "../../../core/kernel/job-rows.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
-import { heldBatch, whileOpen } from "../../../core/kernel/restore-hold.ts";
-import type { Closed } from "../../../core/kernel/restore-hold.ts";
+import { heldBatch, whileOpen } from "../../../core/library-hold/restore-hold.ts";
+import type { Closed } from "../../../core/library-hold/restore-hold.ts";
 import { digestedCount, hasOpenOverview, openOverviewJob } from "./topic-coverage.ts";
 import { openingOverview } from "./topic-departure.ts";
 import { overviewOpened } from "./topic-overview-run.ts";

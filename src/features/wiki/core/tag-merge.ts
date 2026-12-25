@@ -1,4 +1,4 @@
-import { wokenBotWaits } from "../../../core/kernel/job-waiting.ts";
+import { wokenBotWaits } from "../../../core/jobs/job-waiting.ts";
 import type { UnitContext, UnitPlan } from "./merge-unit.ts";
 import { REWRITE_UNIT_ITEMS, readRewrite } from "./tag-rewrite.ts";
 

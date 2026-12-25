@@ -1,0 +1,147 @@
+import { and, asc, eq, lte, ne, notExists, notInArray, or, sql } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
+import type { SQLiteTable } from "drizzle-orm/sqlite-core";
+
+import type { VaultNoteFailure } from "../contract/vault-note-failure.ts";
+import { hasOpenJob } from "../jobs/job-rows.ts";
+import type { Database } from "../kernel/database.ts";
+import { report } from "../kernel/failure-log.ts";
+import { keyOf, subjectOf } from "../schema/vault-subject.ts";
+import type { VaultKind, VaultSubject } from "../schema/vault-subject.ts";
+import { mirrorNotes, vaultSettings } from "../schema/vault-tables.ts";
+
+export type PendingVaultNote = Readonly<{ sequence: number; subject: VaultSubject }>;
+
+const PARK_MS = 60_000;
+
+export function parkedUntil(): number {
+  return Date.now() + PARK_MS;
+}
+
+export function ofSubject(
+  columns: Readonly<{ kind: SQLWrapper; subjectKey: SQLWrapper }>,
+  subject: VaultSubject,
+) {
+  return sql`${columns.kind} = ${subject.kind} and ${columns.subjectKey} = ${keyOf(subject)}`;
+}
+
+export function subjectColumns(subject: VaultSubject) {
+  return {
+    kind: sql<VaultKind>`${subject.kind}`.as("kind"),
+    subjectKey: sql<number>`${keyOf(subject)}`.as("subject_key"),
+  };
+}
+
+interface Queued {
+  readonly kind: VaultKind | Readonly<SQLWrapper>;
+  readonly key: number | Readonly<SQLWrapper>;
+  readonly from?: SQLiteTable | SQL;
+  readonly when: Readonly<SQLWrapper>;
+}
+
+function queue(db: Database, { kind, key, from, when }: Readonly<Queued>) {
+  return db
+    .insert(mirrorNotes)
+    .select(
+      db
+        .select({
+          sequence: sql<number>`null`.as("sequence"),
+          kind: sql<VaultKind>`${kind}`.as("kind"),
+          subjectKey: sql<number>`${key}`.as("subject_key"),
+          retryAt: sql<number>`0`.as("retry_at"),
+          conflictPath: sql<null>`null`.as("conflict_path"),
+        })
+        .from(from ?? sql`(select 1)`)
+        .where(sql`(${when}) and exists (select 1 from ${vaultSettings})`),
+    )
+    .onConflictDoUpdate({
+      target: [mirrorNotes.kind, mirrorNotes.subjectKey],
+      set: { sequence: sql`excluded.sequence`, retryAt: 0 },
+    });
+}
+
+export function queueVaultNotes(
+  db: Database,
+  {
+    kind,
+    key,
+    from,
+    when,
+  }: Readonly<{
+    kind: Extract<VaultKind, "item" | "topic" | "log-month">;
+    key: Readonly<SQLWrapper>;
+    from: SQLiteTable | SQL;
+    when: Readonly<SQLWrapper>;
+  }>,
+) {
+  return queue(db, { kind, key, from, when });
+}
+
+export function queueVaultNote(db: Database, subject: VaultSubject, when: Readonly<SQLWrapper>) {
+  return queue(db, { kind: subject.kind, key: keyOf(subject), when });
+}
+
+export function queueUnqueuedSubjects(db: Database, subjects: ReadonlyArray<VaultSubject>) {
+  const remote = JSON.stringify(
+    subjects.map((subject) => ({ kind: subject.kind, key: keyOf(subject) })),
+  );
+  const kind = sql`json_extract(remote.value, '$.kind')`;
+  const key = sql`json_extract(remote.value, '$.key')`;
+
+  return queue(db, {
+    kind,
+    key,
+    from: sql`json_each(${remote}) as remote`,
+    when: sql`not exists (select 1 from ${mirrorNotes} where ${mirrorNotes.kind} = ${kind} and ${mirrorNotes.subjectKey} = ${key})`,
+  });
+}
+
+export async function parkVaultNote(
+  db: Database,
+  note: Readonly<PendingVaultNote>,
+  failure: Readonly<VaultNoteFailure>,
+): Promise<void> {
+  await db
+    .update(mirrorNotes)
+    .set({ retryAt: parkedUntil() })
+    .where(eq(mirrorNotes.sequence, note.sequence));
+  report("vault-note-parked", {
+    kind: note.subject.kind,
+    subjectKey: keyOf(note.subject),
+    reason: failure.reason,
+  });
+}
+
+export async function dueVaultNotes(
+  db: Database,
+  limit: number,
+  scope?: "item" | "topic" | "shared",
+): Promise<ReadonlyArray<PendingVaultNote>> {
+  const kind =
+    scope === "shared"
+      ? notInArray(mirrorNotes.kind, ["item", "topic"])
+      : scope === undefined
+        ? undefined
+        : eq(mirrorNotes.kind, scope);
+  const rows = await db
+    .select({
+      sequence: mirrorNotes.sequence,
+      kind: mirrorNotes.kind,
+      subjectKey: mirrorNotes.subjectKey,
+    })
+    .from(mirrorNotes)
+    .where(
+      and(
+        lte(mirrorNotes.retryAt, Date.now()),
+        or(
+          ne(mirrorNotes.kind, "item"),
+          notExists(hasOpenJob(undefined, sql`${mirrorNotes.subjectKey}`)),
+        ),
+        kind,
+      ),
+    )
+    .orderBy(sql`${mirrorNotes.kind} = 'log'`, asc(mirrorNotes.sequence))
+    .limit(limit);
+
+  return rows.map((row) => ({ sequence: row.sequence, subject: subjectOf(row) }));
+}

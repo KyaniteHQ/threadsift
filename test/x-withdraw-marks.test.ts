@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { it, vi } from "vitest";
 
-import { xChecks } from "../src/core/kernel/schema.ts";
+import { xChecks } from "../src/core/schema/schema.ts";
 import { checkRow } from "../src/features/x/core/x-check-state.ts";
 import { runXCheck } from "../src/features/x/core/x-check.ts";
 import type { Instance } from "./instance.ts";

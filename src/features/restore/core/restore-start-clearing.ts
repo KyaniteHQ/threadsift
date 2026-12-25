@@ -1,12 +1,12 @@
 import { sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
-import { deletedUndigestedTasks } from "../../../core/kernel/ai-task-rows.ts";
+import { deletedUndigestedTasks } from "../../../core/jobs/ai-task-rows.ts";
+import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { bestEffort, report } from "../../../core/kernel/failure-log.ts";
-import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { restoreChanges, restoreRuns } from "../../../core/kernel/schema.ts";
-import type { RestoreRow } from "../../../core/kernel/schema.ts";
+import { restoreChanges, restoreRuns } from "../../../core/schema/schema.ts";
+import type { RestoreRow } from "../../../core/schema/schema.ts";
 import { endedExport } from "../../export/core/export-job.ts";
 import { sameUpload } from "./restore-manifest.ts";
 import { removeParts } from "./restore-parts.ts";
