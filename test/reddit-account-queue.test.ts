@@ -64,6 +64,24 @@ describe("one fill takes the Reddit account at a time, oldest first", () => {
     assert.equal(await take(3, now), null);
     assert.equal(account(instance)[0]?.busy_job, 1);
   });
+
+  it("refuses a newer job while the oldest waiting job is open", async () => {
+    const now = Date.now();
+
+    assert.equal(await take(3, now), null);
+    assert.notEqual(await take(2, now), null);
+    assert.equal(account(instance)[0]?.busy_job, 2);
+  });
+
+  it("gives the turn of a fill that never ended to the next job after its deadline", async () => {
+    const now = Date.now();
+    const deadline = (await take(2, now))?.busyUntil;
+
+    assert.ok(typeof deadline === "number" && deadline > now);
+    assert.equal(await take(3, deadline - 1), null);
+    assert.notEqual(await take(3, deadline), null);
+    assert.equal(account(instance)[0]?.busy_job, 3);
+  });
 });
 
 const NOW = 1_800_000_000_000;

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 
-import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, it, vi } from "vitest";
 
+import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { GITHUB_WAIT } from "../src/core/contract/job-contract.ts";
 import { fetchedOfRepository } from "../src/features/github/core/github-fetch.ts";
 import { verifyGithubToken } from "../src/features/github/core/github-token.ts";
@@ -22,6 +23,24 @@ const refused = (message: string, headers: Readonly<Record<string, string>> = {}
 
 const USED_UP = { "x-ratelimit-remaining": "0", "x-ratelimit-reset": String(RESET_SECONDS) };
 
+const README = "# Mirror\n\nCopies a library to Markdown files, in English and Türkçe.\n";
+
+const publicRepository = (name: string) =>
+  Response.json({
+    name,
+    owner: { login: "owner" },
+    full_name: `Owner/${name}`,
+    description: "Copies a library",
+    stargazers_count: 12,
+    language: "TypeScript",
+    license: { spdx_id: "NOASSERTION" },
+    topics: ["markdown"],
+    pushed_at: "2026-03-04T10:00:00Z",
+  });
+
+const readmeAnswer = (name: string, text: string) =>
+  Response.json({ name, encoding: "base64", content: Buffer.from(text).toString("base64") });
+
 const ANSWERS: Readonly<Record<string, () => Response>> = {
   [`${API}/repos/owner/moved`]: () => Response.redirect(`${ELSEWHERE}/moved`, 301),
   [`${ELSEWHERE}/moved`]: () => refused("API rate limit exceeded", USED_UP),
@@ -30,6 +49,9 @@ const ANSWERS: Readonly<Record<string, () => Response>> = {
   [`${API}/repos/owner/forbidden`]: () => refused("Resource not accessible"),
   [`${API}/repos/owner/revoked`]: () => new Response(null, { status: 401 }),
   [`${API}/rate_limit`]: () => new Response(null, { status: 401 }),
+  [`${API}/repos/owner/mirror`]: () => publicRepository("mirror"),
+  [`${API}/repos/owner/mirror/readme`]: () => readmeAnswer("README.md", README),
+  [`${API}/repos/owner/bare`]: () => publicRepository("bare"),
   [`${API}/repos/owner/private`]: () =>
     Response.json({
       name: "private",
@@ -128,5 +150,33 @@ describe("answers of GitHub decide where the token goes, how long to wait and wh
   it("stores nothing of a private repository that the token can read", async () => {
     assert.deepEqual(await fetched("private"), { status: "status" });
     assert.equal(github.asked.length, 1);
+  });
+
+  it("stores the full name as the title, the facts and the README of a public repository", async () => {
+    vi.spyOn(instance.core.network, "get").mockImplementation(github.network.get);
+
+    const saved = async (name: string) => {
+      const { item } = await instance.read("POST", "/api/items", SavedItemResponseSchema, {
+        url: `https://github.com/owner/${name}`,
+      });
+
+      await instance.settledItem(item.id);
+
+      return instance.detail(item.id);
+    };
+
+    const repository = {
+      description: "Copies a library",
+      stars: 12,
+      language: "TypeScript",
+      license: null,
+      topics: ["markdown"],
+      pushedAt: Date.parse("2026-03-04T10:00:00Z"),
+    };
+
+    const facts = { title: "Owner/mirror", author: "owner", repository, postText: README };
+
+    assert.partialDeepStrictEqual(await saved("mirror"), facts);
+    assert.partialDeepStrictEqual(await saved("bare"), { title: "Owner/bare", postText: null });
   });
 });
