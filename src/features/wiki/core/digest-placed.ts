@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
@@ -9,9 +9,9 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { amongJson } from "../../../core/kernel/sql-expressions.ts";
 import { statementsOf } from "../../../core/library-hold/change.ts";
 import { loggedDigest, loggedTopic } from "../../../core/log/log-writes.ts";
-import { items, tags, topics } from "../../../core/schema/schema.ts";
+import { tags, topics } from "../../../core/schema/schema.ts";
 import { STALE } from "../../../core/vault-queue/vault-stale.ts";
-import { movedToTopic } from "../../item/core/item-rows.ts";
+import { itemPlaced } from "../../item/core/item-rows.ts";
 import { CATALOG_VERSION, bumpVersion } from "./catalog.ts";
 import { pinnedDigest } from "./pins.ts";
 import { departingOverview, openingOverview } from "./topic-departure.ts";
@@ -91,7 +91,7 @@ function linkingWrites(db: Database, itemId: number, entries: CatalogEntries, ti
       )
       .onConflictDoNothing({ target: tags.key }),
     bumpVersion(db),
-    movedToTopic(db, eq(items.id, itemId), nextTopic),
+    itemPlaced(db, itemId, nextTopic),
     ...itemTagsSet(db, itemId, keys),
     openingOverview(db, nextTopic),
   ];

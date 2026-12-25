@@ -7,10 +7,10 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { sequence, statementsOf, written } from "../../../core/library-hold/change.ts";
 import { items } from "../../../core/schema/schema.ts";
 import { STALE } from "../../../core/vault-queue/vault-stale.ts";
+import { digestIndexed } from "../../item/core/search-digest.ts";
 import type { keptSelection } from "../../item/core/thread-selection.ts";
 import { relatedAfterDigest } from "../../related/core/related-after-digest.ts";
 import type { PlacedDigest } from "../../wiki/core/digest-placed.ts";
-import { digestIndexed } from "./digest-published.ts";
 import { wikiAfterDigest } from "./digest-wiki-after.ts";
 
 interface DigestWriteInput {

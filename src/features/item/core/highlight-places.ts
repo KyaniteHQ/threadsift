@@ -70,7 +70,7 @@ function placeOf(row: Readonly<HighlightRow>, anchor: Anchor): Place {
   };
 }
 
-function placeWrites(db: Database, places: ReadonlyArray<Place>) {
+function placeWrites(db: Database, itemId: number, places: ReadonlyArray<Place>) {
   return batchesOf(places, PLACES_PER_STATEMENT).map((batch) =>
     db
       .update(highlights)
@@ -81,15 +81,24 @@ function placeWrites(db: Database, places: ReadonlyArray<Place>) {
         suffix: sql`coalesce(json_extract(place.value, '$.suffix'), ${highlights.suffix})`,
       })
       .from(sql`json_each(${JSON.stringify(batch)}) as place`)
-      .where(sql`${highlights.id} = json_extract(place.value, '$.id')`),
+      .where(
+        sql`${highlights.id} = json_extract(place.value, '$.id') and +${highlights.itemId} = ${itemId}`,
+      ),
   );
 }
 
 export function anchorWrites(
   db: Database,
-  held: ReadonlyArray<Readonly<HighlightRow>>,
-  after: Readonly<DisplayedAfter>,
-  project: Project,
+  itemId: number,
+  {
+    held,
+    after,
+    project,
+  }: Readonly<{
+    held: ReadonlyArray<Readonly<HighlightRow>>;
+    after: Readonly<DisplayedAfter>;
+    project: Project;
+  }>,
 ) {
   const bodies =
     after.comments === undefined
@@ -98,6 +107,7 @@ export function anchorWrites(
 
   return placeWrites(
     db,
+    itemId,
     held.flatMap((row) => {
       const anchor = anchorOf(row, after, bodies, project);
 
@@ -108,11 +118,13 @@ export function anchorWrites(
 
 export function reanchoredPost(
   db: Database,
+  itemId: number,
   held: ReadonlyArray<Readonly<HighlightRow>>,
   projection: string,
 ) {
   return placeWrites(
     db,
+    itemId,
     held.map((row) => {
       const place = placeOf(
         row,
@@ -130,8 +142,9 @@ export function reanchoredPost(
 
 export function reanchoredComments(
   db: Database,
+  itemId: number,
   held: ReadonlyArray<Readonly<HighlightRow>>,
   comments: NonNullable<DisplayedAfter["comments"]>,
 ) {
-  return anchorWrites(db, held, { comments }, memoProjection());
+  return anchorWrites(db, itemId, { held, after: { comments }, project: memoProjection() });
 }

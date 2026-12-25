@@ -4,6 +4,7 @@ import type { BatchItem } from "drizzle-orm/batch";
 
 import { hasAheadDigest } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { among, onlyWhen } from "../../../core/kernel/sql-expressions.ts";
 import { items } from "../../../core/schema/schema.ts";
 import { partChunks } from "./search-chunks.ts";
 import { PART_GROUPS } from "./search-part-groups.ts";
@@ -14,11 +15,19 @@ export interface TagParts {
   readonly names: ReadonlyArray<string>;
 }
 
-export function tagPartWrites(
+export function itemTagsIndexed(
   db: Database,
-  scope: Readonly<SQLWrapper>,
   parts: ReadonlyArray<Readonly<TagParts>>,
+  onlyIf: Readonly<SQLWrapper>,
 ): ReadonlyArray<BatchItem<"sqlite">> {
+  const scope = onlyWhen(
+    among(
+      items.id,
+      parts.map(({ itemId }) => itemId),
+    ),
+    onlyIf,
+  );
+
   return [
     replacing(db, scope, PART_GROUPS.tags),
     ...manyWritten(

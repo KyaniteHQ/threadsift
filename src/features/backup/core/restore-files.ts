@@ -17,8 +17,9 @@ import {
   publication,
   reserveFiles,
 } from "../../../core/stored-files/item-file-objects.ts";
-import { NAMED_FILES, repairedMissing } from "./named-files.ts";
-import type { Named } from "./named-files.ts";
+import { namedFilesMissing } from "../../item/core/item-rows.ts";
+import type { NamedFile } from "../../item/core/item-rows.ts";
+import { NAMED_FILES } from "./named-files.ts";
 import { fileWindow } from "./restore-file-window.ts";
 import type { StoredFile } from "./restore-file-window.ts";
 import type { Release } from "./restore-source.ts";
@@ -27,7 +28,7 @@ import type { UnitFence } from "./restore-unit.ts";
 import { entriesBytes } from "./zip-read.ts";
 import type { ZipDirectory, ZipSource } from "./zip-read.ts";
 
-function namedAfter(db: Database, after: Readonly<Named>) {
+function namedAfter(db: Database, after: Readonly<NamedFile>) {
   return db
     .select({ key: sql<string>`named.key`, owner: sql<number>`named.owner` })
     .from(sql`${NAMED_FILES} as named`)
@@ -113,7 +114,7 @@ export async function filesUnit(
     restored: tallied("restored", [[RESTORED_FILES, window.stored.length]]),
     dropped: tallied("dropped", [[MISSING_FILES, window.missing.length]]),
   };
-  const repairs = repairedMissing(db, window.missing);
+  const repairs = namedFilesMissing(db, window.missing);
   const { rows, targets } = await reservedWindow(db, run, window);
   await putWindow({ files, source, directory: release.directory }, targets, fence);
   const publish = publication(db, run, rows);

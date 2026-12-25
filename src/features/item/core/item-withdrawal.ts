@@ -132,7 +132,7 @@ export function redigestedItem(
 ): ReadonlyArray<BatchItem<"sqlite">> {
   return [
     itemPartsDropped(db, itemId, DIGESTED_PARTS),
-    ...reanchoredComments(db, comments.held, comments.staying),
+    ...reanchoredComments(db, itemId, comments.held, comments.staying),
     regeneratedItem(db, itemId, generation, fetched),
     ...itemTextReplaced(db, eq(items.id, itemId), "other-text"),
   ];
@@ -174,7 +174,7 @@ export function postTextCut(
     ...(cut === null
       ? []
       : [
-          ...reanchoredPost(db, cut.kept, cut.projection),
+          ...reanchoredPost(db, itemId, cut.kept, cut.projection),
           ...fetchedPartWrites(db, eq(items.id, itemId), cut),
         ]),
   ];

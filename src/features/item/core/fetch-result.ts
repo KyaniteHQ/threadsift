@@ -4,7 +4,11 @@ import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { XReadNote } from "../../../core/contract/x-read-note.ts";
 import { suppliedDropped } from "../../../core/digest-state/supplied-digest.ts";
 import { closeMatchingJobs } from "../../../core/jobs/job-close.ts";
+import { openingItemJob } from "../../../core/jobs/job-rows.ts";
+import type { OpenedJobs } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { onlyWhen } from "../../../core/kernel/sql-expressions.ts";
+import type { Change } from "../../../core/library-hold/change.ts";
 import { items, jobs } from "../../../core/schema/schema.ts";
 import { holdsCapturedPage } from "./captured-page.ts";
 import { reopenedFetch } from "./settle.ts";
@@ -21,8 +25,19 @@ export function withdrawnFetch(
   ] as const;
 }
 
-export function clearedForRefetch(db: Database, where: SQL) {
-  return [suppliedDropped(db, where), reopenedFetch(db, where)] as const;
+export function itemFetchedAgain(
+  db: Database,
+  itemId: number,
+  { address, now, onlyIf }: Readonly<{ address: string; now: number; onlyIf: SQL }>,
+): Change<OpenedJobs> {
+  const where = onlyWhen(eq(items.id, itemId), onlyIf);
+  const opening = openingItemJob(db, { kind: "fetch", address, now, where });
+
+  return {
+    before: [],
+    writes: [suppliedDropped(db, where), reopenedFetch(db, where), opening],
+    read: (resultOf) => resultOf(opening),
+  };
 }
 
 function failedFetch(

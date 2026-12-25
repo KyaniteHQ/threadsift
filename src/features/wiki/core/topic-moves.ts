@@ -6,7 +6,7 @@ import { among } from "../../../core/kernel/sql-expressions.ts";
 import { topicLogMoved } from "../../../core/log/log-writes.ts";
 import { items, logEntries, relatedItems } from "../../../core/schema/schema.ts";
 import { STALE } from "../../../core/vault-queue/vault-stale.ts";
-import { movedToTopic } from "../../item/core/item-rows.ts";
+import { topicItemsMoved } from "../../item/core/item-rows.ts";
 import { relatedLinksDropped } from "../../related/core/related-links-dropped.ts";
 
 const MERGE_ITEMS = 500;
@@ -54,7 +54,7 @@ export function topicMoves(
       db,
       sql`${relatedItems.itemId} in ${moved} or ${relatedItems.relatedId} in ${moved}`,
     ),
-    movedToTopic(db, moving, survivor),
+    topicItemsMoved(db, { loser, survivor, itemIds }),
     topicLogMoved(db, { from: loser, into: survivor, ids: entryIds }),
   ];
 }

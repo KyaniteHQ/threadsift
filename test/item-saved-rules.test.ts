@@ -1,21 +1,21 @@
 import assert from "node:assert/strict";
 
-import { eq, sql } from "drizzle-orm";
 import { it } from "vitest";
 import { z } from "zod";
 
 import type { Database } from "../src/core/kernel/database.ts";
 import { guardHolds } from "../src/core/kernel/guards.ts";
 import { commit, written } from "../src/core/library-hold/change.ts";
-import { items } from "../src/core/schema/schema.ts";
 import { gaveUpFetch, rateLimitedFetch } from "../src/features/item/core/fetch-result.ts";
 import { holdsNoContent } from "../src/features/item/core/holds-content.ts";
-import { renamedAndFetching, renamedItem } from "../src/features/item/core/item-renamed.ts";
+import { itemPromoted, itemPromotedAndFetching } from "../src/features/item/core/item-renamed.ts";
 import { databaseOf, instanceDatabase } from "./instance-database.ts";
 import { queuedNote, vaultOn } from "./reading-fixtures.ts";
 
 const ADDRESS = "https://short.example/a";
 const FULL = "https://www.reddit.com/r/sqlite/comments/abc123";
+
+const UNFETCHED = { id: 1, normalizedUrl: ADDRESS };
 
 const TWO_ITEMS = `
   insert into items (id, source, kind, normalized_url, original_url, saved_at) values
@@ -145,7 +145,7 @@ it.each([
     await vaultOn(db);
     database.exec("update items set fetch_result = ? where id = 1", fetched);
 
-    const change = renamedAndFetching(db, eq(items.id, 1), link, { address: FULL, now: 1 });
+    const change = itemPromotedAndFetching(db, UNFETCHED, link, { address: FULL, now: 1 });
 
     assert.ok((await commit(db, { change })) !== null);
     assert.deepEqual(
@@ -168,7 +168,7 @@ it.each([
 
 it("gives an Item its real address and only stops its reads", () =>
   withItems(OPEN_JOBS + CAPTURED, async (db, database) => {
-    const renamed = renamedItem(db, sql`${items.id} = 1`, LINK);
+    const renamed = itemPromoted(db, UNFETCHED, LINK);
 
     assert.ok((await commit(db, { renamed: written(renamed) })) !== null);
     assert.deepEqual(opened(database), [{ id: 3, value: "https://short.example/b" }]);

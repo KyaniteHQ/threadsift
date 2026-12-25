@@ -39,7 +39,7 @@ export async function readForPublishing(db: Database, itemId: number) {
   const [[item], supplied, ...reads] = await db.batch([
     digestInput(db, itemId),
     suppliedRead(db, itemId),
-    ...anchorReads(db, eq(items.id, itemId)),
+    ...anchorReads(db, itemId),
   ]);
 
   return { item, supplied: suppliedOf(supplied), anchors: snapshotOf(reads) };
