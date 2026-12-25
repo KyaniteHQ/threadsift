@@ -34,7 +34,7 @@ A roadmap item can name one more. Decide every other approval yourself.
 
 ## Traps
 
-- One module owns the writes of a state; call it. A job closes only through `job-close.ts`. A Proposal changes only through the proposal lifecycle module, except that triggers remove one that is not accepted when its subject is deleted. The lint refuses a write it cannot match to an owner, except in the modules of `unnamedTableWrites`, such as Restore.
+- One module owns the writes of a state; call it. A job closes only through `job-close.ts`. A Restore changes only through `restore-lifecycle.ts`. A Proposal changes only through the proposal lifecycle module, except that triggers remove one that is not accepted when its subject is deleted. The lint refuses a write it cannot match to an owner, except in the modules of `unnamedTableWrites`, such as Restore.
 - A write that follows an answer names the session, claim or revision the answer was about, in the same statement, so a late answer changes nothing (`ofSession`, `atRevision`).
 - Guard the effect itself. A read goes stale before the write, retry or cleanup that trusts it: Restore can put a new file under a name you checked.
 - States that exclude each other are one discriminated union.

@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 
 import { supersededTasks } from "../../../core/ai-tasks/ai-task-rows.ts";
 import { QUEUED_DIGESTS } from "../../../core/contract/restore-contract.ts";
@@ -7,21 +7,18 @@ import type { JobOutcome, JobPorts, JobWrites } from "../../../core/jobs/job-out
 import type { Database } from "../../../core/kernel/database.ts";
 import { sequence, statementsOf, written } from "../../../core/library-hold/change.ts";
 import { libraryRenamed } from "../../../core/library-hold/library-identity.ts";
-import { restoreRuns } from "../../../core/schema/schema.ts";
 import type { RestoreRow } from "../../../core/schema/schema.ts";
 import { restoredWiki } from "../../wiki/core/wiki-restored.ts";
 import { resetCheckProgress } from "../../x/core/x-check.ts";
+import { restoreTallied, tallied } from "./restore-lifecycle.ts";
 import { jobKeyWrites, sequenceWrites } from "./restore-sequences.ts";
 import type { Release } from "./restore-source.ts";
-import { endedUnit, tallied } from "./restore-unit.ts";
+import { endedUnit } from "./restore-unit.ts";
 
 function requeuedDigests(db: Database, run: Readonly<Pick<RestoreRow, "id">>): JobWrites {
   return [
     requeuingDigests(db),
-    db
-      .update(restoreRuns)
-      .set({ restored: tallied("restored", [[QUEUED_DIGESTS, sql`changes()`]]) })
-      .where(eq(restoreRuns.id, run.id)),
+    restoreTallied(db, run, { restored: tallied("restored", [[QUEUED_DIGESTS, sql`changes()`]]) }),
   ];
 }
 
@@ -44,10 +41,5 @@ export function finishUnit(
     }),
   );
 
-  return endedUnit(
-    db,
-    run,
-    { state: "done", finishedAt: Date.now(), updatedAt: Date.now() },
-    after,
-  );
+  return endedUnit(db, run, { move: "finish" }, after);
 }

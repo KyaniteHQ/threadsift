@@ -22,8 +22,9 @@ import type { NamedFile } from "../../item/core/item-rows.ts";
 import { NAMED_FILES } from "./named-files.ts";
 import { fileWindow } from "./restore-file-window.ts";
 import type { StoredFile } from "./restore-file-window.ts";
+import { tallied } from "./restore-lifecycle.ts";
 import type { Release } from "./restore-source.ts";
-import { snapshotted, steppedUnit, tallied } from "./restore-unit.ts";
+import { snapshotted, steppedUnit } from "./restore-unit.ts";
 import type { UnitFence } from "./restore-unit.ts";
 import { entriesBytes } from "./zip-read.ts";
 import type { ZipDirectory, ZipSource } from "./zip-read.ts";
@@ -109,7 +110,7 @@ export async function filesUnit(
     return steppedUnit(db, run, entering("search"));
   }
 
-  const set = {
+  const progress = {
     cursor: JSON.stringify(window.last),
     restored: tallied("restored", [[RESTORED_FILES, window.stored.length]]),
     dropped: tallied("dropped", [[MISSING_FILES, window.missing.length]]),
@@ -119,7 +120,7 @@ export async function filesUnit(
   await putWindow({ files, source, directory: release.directory }, targets, fence);
   const publish = publication(db, run, rows);
   const outcome = {
-    ...steppedUnit(db, run, set, [...publish.writes, ...repairs]),
+    ...steppedUnit(db, run, progress, [...publish.writes, ...repairs]),
     files: { written: targets.map(({ key }) => key), superseded: [] },
   };
 

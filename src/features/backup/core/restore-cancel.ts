@@ -1,19 +1,12 @@
-import { and, eq, sql } from "drizzle-orm";
-import type { SQL } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
-import { entering } from "../../../core/contract/restore-contract.ts";
 import { closeRunJobs } from "../../../core/jobs/job-close.ts";
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { enqueueRows, guardedOpenings } from "../../../core/jobs/job-rows.ts";
 import { guardedBatch } from "../../../core/kernel/guards.ts";
-import {
-  NEWEST_RESTORE,
-  UNWRITTEN_RESTORE,
-  UNDOABLE_RESTORE,
-  UNDOING_RESTORE,
-} from "../../../core/library-hold/restore-hold.ts";
 import { restoreChanges, restoreRuns } from "../../../core/schema/schema.ts";
 import type { RestoreRow } from "../../../core/schema/schema.ts";
+import { undoStarted, unwrittenCancelled, uploadCancelled } from "./restore-lifecycle.ts";
 import { removeParts } from "./restore-parts.ts";
 import { isNewestRestore, restoreById } from "./restore-state.ts";
 import { openingRestoreJob } from "./restore-unit.ts";
@@ -29,47 +22,22 @@ async function cancelledUpload(
   { db, files }: Pick<JobPorts, "db" | "files">,
   run: Readonly<RestoreRow>,
 ) {
-  const { id } = run;
-  const now = Date.now();
-
-  const ended = await db
-    .update(restoreRuns)
-    .set({ state: "cancelled", finishedAt: now, updatedAt: now })
-    .where(
-      and(
-        eq(restoreRuns.id, id),
-        eq(restoreRuns.createdAt, run.createdAt),
-        eq(restoreRuns.state, "uploading"),
-      ),
-    )
-    .returning();
+  const ended = await uploadCancelled(db, run);
 
   if (ended[0] !== undefined) await removeParts(files, ended[0]);
 
   return ended.length > 0;
 }
 
-function cancelScope(id: number, standing: SQL) {
-  const waiting = sql`${restoreRuns.id} = ${id} and ${NEWEST_RESTORE} and ${standing}`;
-
-  return { waiting, held: sql`exists (select 1 from ${restoreRuns} where ${waiting})` };
-}
-
 async function cancelledUnwritten(
   { db, files }: Pick<JobPorts, "db" | "files">,
   run: Readonly<RestoreRow>,
 ): Promise<boolean> {
-  const { id } = run;
-  const now = Date.now();
+  const { holds, write } = unwrittenCancelled(db, run.id);
 
-  const { waiting, held } = cancelScope(id, UNWRITTEN_RESTORE);
-
-  const written = await guardedBatch(db, held, [
-    db
-      .update(restoreRuns)
-      .set({ state: "cancelled", failure: null, finishedAt: now, updatedAt: now })
-      .where(waiting),
-    closeRunJobs(db, "restore", id),
+  const written = await guardedBatch(db, holds, [
+    write,
+    closeRunJobs(db, "restore", run.id),
     db.delete(restoreChanges),
   ]);
 
@@ -83,22 +51,11 @@ async function cancelledUnwritten(
 async function undoing(ports: JobPorts, id: number): Promise<boolean> {
   const { db } = ports;
 
-  const { waiting, held } = cancelScope(id, UNDOABLE_RESTORE);
+  const { holds, write } = undoStarted(db, id);
 
-  const opened = await guardedOpenings(db, held, {
-    before: [
-      db
-        .update(restoreRuns)
-        .set({
-          state: "cancelling",
-          ...entering("undoing"),
-          failure: null,
-          updatedAt: Date.now(),
-        })
-        .where(waiting),
-      closeRunJobs(db, "restore", id),
-    ],
-    opening: [openingRestoreJob(db, sql`${restoreRuns.id} = ${id} and ${UNDOING_RESTORE}`)],
+  const opened = await guardedOpenings(db, holds, {
+    before: [write, closeRunJobs(db, "restore", id)],
+    opening: [openingRestoreJob(db, eq(restoreRuns.id, id))],
   });
 
   if (opened === null) return false;

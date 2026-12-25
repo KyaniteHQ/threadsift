@@ -1,5 +1,3 @@
-import { and, eq, sql } from "drizzle-orm";
-
 import { restorePartKey } from "../../../core/contract/file-keys.ts";
 import { RESTORE_PART_BYTES } from "../../../core/contract/limits.ts";
 import { partLength, partsOf } from "../../../core/contract/restore-contract.ts";
@@ -8,7 +6,7 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { bestEffort } from "../../../core/kernel/failure-log.ts";
 import { guardsCleared, refusedBy } from "../../../core/kernel/guards.ts";
 import { restoreGuard, whileOpen } from "../../../core/library-hold/restore-hold.ts";
-import { restoreRuns } from "../../../core/schema/schema.ts";
+import { partSelected, restoreCreated } from "./restore-lifecycle.ts";
 import { selectedParts } from "./restore-manifest.ts";
 import { libraryIsEmpty, restoreById, startedByOlderVersion } from "./restore-state.ts";
 
@@ -28,24 +26,11 @@ export async function createRestore(
 
   if (!(await libraryIsEmpty(db))) return { kind: "library-not-empty" };
 
-  const now = Date.now();
-
   try {
     const created = await whileOpen(async () => {
       const [, [row]] = await db.batch([
         restoreGuard(db),
-        db
-          .insert(restoreRuns)
-          .values({
-            state: "uploading",
-            partManifest: "{}",
-            bytes,
-            parts,
-            partBytes: RESTORE_PART_BYTES,
-            createdAt: now,
-            updatedAt: now,
-          })
-          .returning({ id: restoreRuns.id }),
+        restoreCreated(db, { bytes, parts }),
         guardsCleared(db),
       ]);
 
@@ -71,30 +56,6 @@ type StoredPart =
   | { readonly kind: "not-uploading" }
   | { readonly kind: "wrong-length" };
 
-function selectPart(
-  db: Database,
-  run: Readonly<{ id: number; createdAt: number }>,
-  part: number,
-  version: string,
-) {
-  const { id } = run;
-  return db
-    .update(restoreRuns)
-    .set({
-      updatedAt: Date.now(),
-      partManifest: sql`json_set(${restoreRuns.partManifest}, ${'$."' + String(part) + '"'}, ${version})`,
-    })
-    .where(
-      and(
-        eq(restoreRuns.id, id),
-        eq(restoreRuns.createdAt, run.createdAt),
-        eq(restoreRuns.state, "uploading"),
-        sql`${restoreRuns.partManifest} is not null`,
-      ),
-    )
-    .returning({ id: restoreRuns.id });
-}
-
 export async function storePart(
   { db, files }: Pick<JobPorts, "db" | "files">,
   { id, part, bytes }: Readonly<{ id: number; part: number; bytes: Uint8Array }>,
@@ -114,7 +75,7 @@ export async function storePart(
 
   await files.put(key, bytes);
 
-  const touched = await selectPart(db, run, part, version);
+  const touched = await partSelected(db, run, part, version);
 
   const obsolete = touched.length === 0 ? key : previous;
 

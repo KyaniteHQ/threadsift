@@ -1,8 +1,7 @@
 import { and, eq, exists, inArray, sql } from "drizzle-orm";
-import type { SQL, SQLWrapper } from "drizzle-orm";
+import type { SQLWrapper } from "drizzle-orm";
 
 import type { ElapsedDeadline } from "../../../core/contract/deadline.ts";
-import type { RestoreRefusal } from "../../../core/contract/restore-contract.ts";
 import type { JobOutcome, JobWrites, SettledOutcome } from "../../../core/jobs/job-outcome.ts";
 import { openingRunJob } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -11,6 +10,8 @@ import { sequence, statementsOf, written } from "../../../core/library-hold/chan
 import { restoreChanges, restoreRuns } from "../../../core/schema/schema.ts";
 import type { RestoreRow } from "../../../core/schema/schema.ts";
 import { wholeLibraryStale } from "../../vault/core/vault-library.ts";
+import { restoreEnded, restoreStepped } from "./restore-lifecycle.ts";
+import type { Ending, RunProgress } from "./restore-lifecycle.ts";
 import { selectedParts } from "./restore-manifest.ts";
 import { restoreById } from "./restore-state.ts";
 
@@ -18,16 +19,8 @@ const FENCE_MS = 2000;
 
 const HOLDS_IN_A_GUARD = 6;
 
-type Ending =
-  | {
-      readonly state: "done" | "cancelled";
-      readonly finishedAt: number;
-      readonly updatedAt: number;
-    }
-  | { readonly state: "failed"; readonly failure: RestoreRefusal; readonly updatedAt: number };
-
-function mirrorAfter(db: Database, ending: Ending["state"]) {
-  return ending === "failed" ? [] : wholeLibraryStale(db);
+function mirrorAfter(db: Database, ending: Ending["move"]) {
+  return ending === "refuse" ? [] : wholeLibraryStale(db);
 }
 
 export type UnitFence = (step: string) => Promise<void>;
@@ -72,18 +65,6 @@ export function unitFence(
   };
 }
 
-export function tallied(
-  column: "restored" | "dropped",
-  pairs: ReadonlyArray<readonly [string, SQL | number]>,
-): SQL {
-  const held = restoreRuns[column];
-  const values = pairs.map(([name, delta]) => {
-    const path = sql.raw(`'$."${name}"'`);
-    return sql`${path}, coalesce(json_extract(${held}, ${path}), 0) + ${delta}`;
-  });
-  return sql`json_set(${held}, ${sql.join(values, sql`, `)})`;
-}
-
 export function openingRestoreJob(db: Database, scope: Readonly<SQLWrapper>) {
   return openingRunJob(db, "restore", scope);
 }
@@ -115,24 +96,14 @@ function precondition(db: Database, run: Readonly<RestoreRow>) {
   };
 }
 
-type Columns = typeof restoreRuns.$inferInsert;
-
-export type RestoreSet = Readonly<{ [Column in keyof Columns]?: Columns[Column] | SQL }>;
-
 export function steppedUnit(
   db: Database,
   run: Readonly<RestoreRow>,
-  set: RestoreSet,
+  progress: RunProgress,
   before: JobWrites = [],
 ): SettledOutcome {
   return {
-    writes: [
-      ...before,
-      db
-        .update(restoreRuns)
-        .set({ ...set, updatedAt: Date.now() })
-        .where(eq(restoreRuns.id, run.id)),
-    ],
+    writes: [...before, restoreStepped(db, run, progress)],
     precondition: precondition(db, run),
     continuation: continuation(db, run),
   };
@@ -141,16 +112,16 @@ export function steppedUnit(
 export function endedUnit(
   db: Database,
   run: Readonly<RestoreRow>,
-  set: Ending,
+  ending: Ending,
   after: JobWrites = [],
 ): JobOutcome {
   return {
     writes: statementsOf(
       sequence({
-        holdReleased: written([db.update(restoreRuns).set(set).where(eq(restoreRuns.id, run.id))]),
+        holdReleased: written([restoreEnded(db, run, ending)]),
         after: written(after),
         changes: written([db.delete(restoreChanges)]),
-        mirror: written(mirrorAfter(db, set.state)),
+        mirror: written(mirrorAfter(db, ending.move)),
       }),
     ),
     precondition: precondition(db, run),

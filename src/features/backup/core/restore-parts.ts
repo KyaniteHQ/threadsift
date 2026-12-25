@@ -1,7 +1,6 @@
-import { and, eq, inArray, lt, or, sql } from "drizzle-orm";
+import { and, eq, inArray, or } from "drizzle-orm";
 
 import { RESTORE_FILES_ROOT, finalKeyOf, ownerIdOf } from "../../../core/contract/file-keys.ts";
-import { RESTORE_PARTS_KEEP_MS } from "../../../core/contract/restore-contract.ts";
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
@@ -10,28 +9,14 @@ import { among } from "../../../core/kernel/sql-expressions.ts";
 import { restoreRuns } from "../../../core/schema/schema.ts";
 import type { RestoreRow } from "../../../core/schema/schema.ts";
 import { deleteMatching } from "../../../core/stored-files/file-pages.ts";
+import { abandonedUploadsCancelled, unresumablePartsReleased } from "./restore-lifecycle.ts";
 import { selectedParts } from "./restore-manifest.ts";
-import { KEPT_FOR_RESUME } from "./restore-state.ts";
 
 export async function removeParts(files: FileStore, run: Readonly<RestoreRow>) {
   await files.delete(Array.from(selectedParts(run).values()));
 }
 
 type PartPorts = Pick<JobPorts, "db" | "files">;
-
-async function endAbandonedUploads({ db }: Pick<PartPorts, "db">): Promise<void> {
-  const now = Date.now();
-
-  await db
-    .update(restoreRuns)
-    .set({ state: "cancelled", finishedAt: now, updatedAt: now })
-    .where(
-      and(
-        eq(restoreRuns.state, "uploading"),
-        lt(restoreRuns.updatedAt, now - RESTORE_PARTS_KEEP_MS),
-      ),
-    );
-}
 
 async function holdingParts(
   db: Database,
@@ -84,17 +69,8 @@ async function strayParts(
 }
 
 export async function cleanRestoreParts(ports: Readonly<PartPorts>): Promise<void> {
-  await endAbandonedUploads(ports);
-  await ports.db
-    .update(restoreRuns)
-    .set({ partsReleased: true })
-    .where(
-      and(
-        eq(restoreRuns.state, "paused"),
-        eq(restoreRuns.partsReleased, false),
-        sql`not (${KEPT_FOR_RESUME})`,
-      ),
-    );
+  await abandonedUploadsCancelled(ports.db);
+  await unresumablePartsReleased(ports.db);
 
   const removed = await deleteMatching(ports.files, RESTORE_FILES_ROOT, (keys) =>
     strayParts(ports.db, keys),

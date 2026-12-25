@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import { RESTORE_LINE_BYTES } from "../../../core/contract/restore-contract.ts";
@@ -6,6 +6,7 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { restoreRuns } from "../../../core/schema/schema.ts";
 import type { RestoreRow } from "../../../core/schema/schema.ts";
 import { changeLine } from "./restore-changes.ts";
+import { restoreTallied } from "./restore-lifecycle.ts";
 import { completeLines, rowsOf } from "./restore-lines.ts";
 import type { Row } from "./restore-lines.ts";
 import { firstRecordFile } from "./restore-record-entries.ts";
@@ -84,13 +85,10 @@ async function singletonWrites(
 
   return [
     insertRows(db, spec, [record]),
-    db
-      .update(restoreRuns)
-      .set({
-        restored: assigned("restored", spec.name, sql`changes()`),
-        dropped: assigned("dropped", spec.name, sql`${rows} - changes()`),
-      })
-      .where(eq(restoreRuns.id, run.id)),
+    restoreTallied(db, run, {
+      restored: assigned("restored", spec.name, sql`changes()`),
+      dropped: assigned("dropped", spec.name, sql`${rows} - changes()`),
+    }),
   ];
 }
 

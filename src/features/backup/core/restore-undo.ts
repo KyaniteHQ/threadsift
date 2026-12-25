@@ -31,9 +31,7 @@ const UNDO_TABLES: ReadonlyArray<Undone> = [
 ];
 
 function cancelledUnit(db: Database, run: Readonly<RestoreRow>): JobOutcome {
-  const now = Date.now();
-
-  return endedUnit(db, run, { state: "cancelled", finishedAt: now, updatedAt: now });
+  return endedUnit(db, run, { move: "undone" });
 }
 
 async function nextTable(db: Database, remaining: ReadonlyArray<Undone>): Promise<Undone | null> {

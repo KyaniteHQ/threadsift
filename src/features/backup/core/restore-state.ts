@@ -10,25 +10,22 @@ import {
   COPY_RESTORE_PHASES,
   generationPhase,
   FinishedAtSchema,
-  RESTORE_PARTS_KEEP_MS,
   RestoreRefusalSchema,
 } from "../../../core/contract/restore-contract.ts";
 import type { RestoreStatus, RunningPhase } from "../../../core/contract/restore-contract.ts";
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
-import { SWEEP_TASK } from "../../../core/jobs/scheduled-run.ts";
 import { rowWithHighestId, rowById } from "../../../core/kernel/database.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { FileStore } from "../../../core/kernel/file-store.ts";
-import { NEWEST_RESTORE, RESUMABLE_RESTORE } from "../../../core/library-hold/restore-hold.ts";
 import {
   RENAMED_TALLY,
   UninitializedDatabase,
   databaseIdentity,
   restoreRuns,
-  scheduledRuns,
 } from "../../../core/schema/schema.ts";
 import type { RestoreRow } from "../../../core/schema/schema.ts";
 import { BACKUP_TABLES, backupTable } from "./backup-tables.ts";
+import { KEPT_FOR_RESUME } from "./restore-lifecycle.ts";
 import { receivedParts } from "./restore-manifest.ts";
 
 export const EMPTY_LIBRARY = sql.join(
@@ -64,10 +61,6 @@ export function startedByOlderVersion({
       state === "cancel-failed")
   );
 }
-
-const SWEEP_CLAIMED_AT = sql`coalesce((select ${scheduledRuns.lastRunAt} from ${scheduledRuns} where ${scheduledRuns.task} = ${SWEEP_TASK}), 0)`;
-
-export const KEPT_FOR_RESUME = sql`${restoreRuns.partsReleased} = 0 and ${RESUMABLE_RESTORE} and ${NEWEST_RESTORE} and ${restoreRuns.updatedAt} >= ${SWEEP_CLAIMED_AT} - ${RESTORE_PARTS_KEEP_MS}`;
 
 export async function keepsEveryPart(
   { db, files }: Pick<JobPorts, "db" | "files">,
