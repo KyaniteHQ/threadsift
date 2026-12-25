@@ -17,6 +17,7 @@ interface OwnedFile {
 
 interface Started extends OwnedFile {
   readonly bytes: Promise<Uint8Array>;
+  readonly cancel: () => void;
 }
 
 export interface ReadAhead {
@@ -42,7 +43,14 @@ export function readingAhead(
   let held = 0;
 
   const start = (next: OwnedFile): void => {
-    const bytes = startedAhead(vaultContent({ ports, file: next.file, signal: either }));
+    const unwanted = new AbortController();
+    const bytes = startedAhead(
+      vaultContent({
+        ports,
+        file: next.file,
+        signal: AbortSignal.any([either, unwanted.signal]),
+      }),
+    );
     const settled = (): void => {
       reading -= 1;
       startMore();
@@ -50,7 +58,13 @@ export function readingAhead(
 
     reading += 1;
     ahead += next.file.size;
-    started.set(nameOf(next.file), { ...next, bytes });
+    started.set(nameOf(next.file), {
+      ...next,
+      bytes,
+      cancel: () => {
+        unwanted.abort();
+      },
+    });
     bytes.then(settled, settled);
   };
 
@@ -93,14 +107,12 @@ export function readingAhead(
 
       if (file.kind === "memory") return Promise.resolve(file.bytes);
 
+      held += file.size;
+
       const name = nameOf(file);
       const found = taken(name);
 
-      if (found !== undefined) {
-        held += file.size;
-
-        return found.bytes;
-      }
+      if (found !== undefined) return found.bytes;
 
       waiting = waiting.filter((next) => nameOf(next.file) !== name);
 
@@ -109,7 +121,7 @@ export function readingAhead(
     passed: (itemId) => {
       waiting = waiting.filter((next) => next.itemId !== itemId);
 
-      for (const [name, file] of started) if (file.itemId === itemId) taken(name);
+      for (const [name, file] of started) if (file.itemId === itemId) taken(name)?.cancel();
     },
     stop: () => {
       stopping.abort();

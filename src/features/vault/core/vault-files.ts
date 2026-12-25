@@ -183,6 +183,22 @@ async function prepareSubject(
   return { ...prepared, oversized, logMonthsChanged };
 }
 
+async function preparedOrParked(
+  reader: BatchReader,
+  note: PendingVaultNote,
+  budget: number,
+): Promise<Awaited<ReturnType<typeof prepareSubject>> | null> {
+  try {
+    return await prepareSubject(reader, note, budget);
+  } catch (error) {
+    if (!(error instanceof VaultNoteFailure)) throw error;
+    await parkVaultNote(reader.ports.db, note, error);
+    return null;
+  } finally {
+    if (note.subject.kind === "item") reader.ahead.passed(note.subject.item);
+  }
+}
+
 async function take(
   reader: BatchReader,
   pending: ReadonlyArray<PendingVaultNote>,
@@ -191,16 +207,8 @@ async function take(
 ): Promise<VaultBatch> {
   const [note, ...rest] = pending;
   if (note === undefined) return taken;
-  let prepared: Awaited<ReturnType<typeof prepareSubject>>;
-  try {
-    prepared = await prepareSubject(reader, note, VAULT_FILE_BYTES - bytes);
-  } catch (error) {
-    if (!(error instanceof VaultNoteFailure)) throw error;
-    await parkVaultNote(reader.ports.db, note, error);
-    return await take(reader, rest, taken, bytes);
-  } finally {
-    if (note.subject.kind === "item") reader.ahead.passed(note.subject.item);
-  }
+  const prepared = await preparedOrParked(reader, note, VAULT_FILE_BYTES - bytes);
+  if (prepared === null) return take(reader, rest, taken, bytes);
   const next = {
     pending: [...taken.pending, note],
     complete: prepared.complete ? [...taken.complete, note] : taken.complete,

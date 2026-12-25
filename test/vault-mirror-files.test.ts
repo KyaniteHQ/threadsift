@@ -123,7 +123,7 @@ describe("the Folder Vault mirror holds every file of the library, and none that
     );
   });
 
-  const watchedReads = () => {
+  const watchedReads = (prefix = "") => {
     const { files } = instance.core;
     const read = files.get.bind(files);
     const asked: Array<string> = [];
@@ -131,6 +131,8 @@ describe("the Folder Vault mirror holds every file of the library, and none that
     let most = 0;
 
     vi.spyOn(files, "get").mockImplementation(async (key) => {
+      if (!key.startsWith(prefix)) return read(key);
+
       asked.push(key);
       open += 1;
       most = Math.max(most, open);
@@ -178,23 +180,25 @@ describe("the Folder Vault mirror holds every file of the library, and none that
     });
   });
 
-  it("parks only the Item whose image is missing while other images are read ahead", async () => {
-    const sets = await staged(["one", "two", "three"], 3, 1000);
-    const [first, broken, last] = sets;
+  it("parks only the Item whose image is missing, and gives its place to the images of the others", async () => {
+    const [broken] = await staged(["one"], 4, IMAGE_BYTES);
+    const [whole] = await staged(["two"], 3, IMAGE_BYTES);
     const missing = broken?.images[0]?.key;
 
-    assert.ok(
-      first !== undefined && broken !== undefined && last !== undefined && missing !== undefined,
-    );
+    assert.ok(broken !== undefined && whole !== undefined && missing !== undefined);
     await instance.core.files.delete([missing]);
     await connected();
+
+    const reads = watchedReads(`items/${String(whole.itemId)}/`);
+
     await nextSweep(instance);
 
     assert.deepEqual(waiting(), [{ subject: broken.itemId, parked: 1 }]);
     assert.equal(holds(noteOf(broken.itemId)), false);
-    assertImages(first);
-    assertImages(last);
-    assert.ok(holds(noteOf(last.itemId)));
+    assertImages(whole);
+    assert.ok(holds(noteOf(whole.itemId)));
+    assert.equal(reads.asked.length, whole.images.length);
+    assert.ok(reads.most() > 1);
   });
 
   it("saves what it has when the files of the Items are slow to read, and goes on in the next sweep", async () => {
