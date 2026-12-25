@@ -23,10 +23,9 @@ import type { VaultLease } from "./vault-state.ts";
 
 const TOPIC_NOTE_LIMIT = 4;
 const SHARED_NOTE_LIMIT = 4;
-const LIMITS = {
-  item: VAULT_NOTE_LIMIT - TOPIC_NOTE_LIMIT - SHARED_NOTE_LIMIT,
-  topic: TOPIC_NOTE_LIMIT,
-  shared: SHARED_NOTE_LIMIT,
+const ITEM_NOTE_LIMITS = {
+  folder: 100,
+  github: VAULT_NOTE_LIMIT - TOPIC_NOTE_LIMIT - SHARED_NOTE_LIMIT,
 };
 const FAILURE_WAIT_MS = 60_000;
 const REBUILD_WAIT_MS = 1000;
@@ -103,14 +102,18 @@ async function drain(
   }
   await requeueItemNotes(ports.db, lease);
   const input = { ports, lease, target, signal };
-  const due = await dueVaultNotesOf(ports.db, LIMITS);
+  const due = await dueVaultNotesOf(ports.db, {
+    item: ITEM_NOTE_LIMITS[lease.saved.mode],
+    topic: TOPIC_NOTE_LIMIT,
+    shared: SHARED_NOTE_LIMIT,
+  });
   await publishCurrent(input, due.item);
   await publishCurrent(input, due.topic);
   await publishShared(
     input,
     due.item.length + due.topic.length === 0
       ? due.shared
-      : await dueVaultNotes(ports.db, LIMITS.shared, "shared"),
+      : await dueVaultNotes(ports.db, SHARED_NOTE_LIMIT, "shared"),
   );
 }
 
