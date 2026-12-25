@@ -49,6 +49,10 @@ export function insertGuard(
   );
 }
 
+export function guardsCleared(db: Database) {
+  return db.delete(guards);
+}
+
 export async function guardHolds(db: Database, condition: Readonly<SQLWrapper>): Promise<boolean> {
   const [current] = await db
     .select({ ok: sql<number>`count(*)` })
@@ -111,7 +115,7 @@ export function guardedWrites<Writes extends ReadonlyArray<BatchItem<"sqlite">>>
   condition: Readonly<SQLWrapper>,
   writes: Writes,
 ) {
-  return [insertGuard(db, condition), ...writes, db.delete(guards)] as const;
+  return [insertGuard(db, condition), ...writes, guardsCleared(db)] as const;
 }
 
 export async function guardedResults(

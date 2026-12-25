@@ -1,13 +1,14 @@
-import { and, asc, eq, gt, notExists, sql } from "drizzle-orm";
+import { and, asc, eq, gt, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import { linkedTagIds } from "../../../core/digest-state/digest-stored.ts";
+import { itemTagsMerged } from "../../../core/digest-state/item-tags.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import { items, itemTags, relatedItems, tags as tagRows } from "../../../core/schema/schema.ts";
 import { STALE } from "../../../core/vault-queue/vault-stale.ts";
-import { siblingTags, tagPartWrites } from "../../item/core/search-tags.ts";
+import { tagPartWrites } from "../../item/core/search-tags.ts";
 import type { TagParts } from "../../item/core/search-tags.ts";
 import { relatedLinksDropped } from "../../related/core/related-links-dropped.ts";
 import type { Side } from "./merge-unit.ts";
@@ -84,22 +85,7 @@ function tagMoves(
       )}`,
       parts,
     ),
-    db
-      .update(itemTags)
-      .set({ tagId: survivor })
-      .where(
-        and(
-          eq(itemTags.tagId, loser),
-          within(itemTags.itemId),
-          notExists(
-            db
-              .select({ one: sql`1` })
-              .from(siblingTags)
-              .where(and(eq(siblingTags.itemId, itemTags.itemId), eq(siblingTags.tagId, survivor))),
-          ),
-        ),
-      ),
-    db.delete(itemTags).where(and(eq(itemTags.tagId, loser), within(itemTags.itemId))),
+    ...itemTagsMerged(db, { loser, survivor }, within),
   ];
 }
 

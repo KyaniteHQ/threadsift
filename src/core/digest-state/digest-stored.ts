@@ -10,6 +10,7 @@ import { hasOpenJob, openJobsOfKinds } from "../jobs/job-rows.ts";
 import type { Database } from "../kernel/database.ts";
 import { digests, items, itemTags, tags, topics } from "../schema/schema.ts";
 import { hasDigestSource } from "./digest-source.ts";
+import { itemTagsRemoved } from "./item-tags.ts";
 
 export function hasDigest(itemId: number | SQLWrapper): SQL {
   return sql`exists (select 1 from ${digests} where ${digests.itemId} = ${itemId})`;
@@ -65,7 +66,7 @@ export function aheadDigestDeletes(
   owner: Readonly<{ id: Readonly<SQLWrapper>; generation: Readonly<SQLWrapper> }>,
 ) {
   return [
-    db.delete(itemTags).where(and(eq(itemTags.itemId, owner.id), hasAheadDigest(owner.id))),
+    itemTagsRemoved(db, owner.id, hasAheadDigest(owner.id)),
     db
       .delete(digests)
       .where(and(eq(digests.itemId, owner.id), not(coversGeneration(owner.generation)))),

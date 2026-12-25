@@ -75,6 +75,8 @@ function plannedReads(db: Database, itemIds: ReadonlyArray<number>) {
 
 type PlannedRows = Awaited<ReturnType<typeof plannedReads>>;
 
+export const ITEM_PLAN_STATEMENTS: PlannedRows["length"] = 6;
+
 export interface PlannedItem {
   readonly links: Readonly<
     Pick<PlannedRows[0][number], "topicId" | "digestTopic"> & { related: PlannedRows[5] }

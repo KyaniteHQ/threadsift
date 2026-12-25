@@ -1,7 +1,7 @@
 import { getTableConfig } from "drizzle-orm/sqlite-core";
 
+import type { ChangeTrigger, RowAlias } from "../../../core/schema/change-trigger.ts";
 import { items } from "../../../core/schema/item-tables.ts";
-import type { ChangeTrigger, RowAlias } from "./library-change-triggers.ts";
 
 type RowEvent = "insert" | "update" | "delete";
 

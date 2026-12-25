@@ -5,6 +5,7 @@ import type { BatchItem } from "drizzle-orm/batch";
 import type { Database } from "../kernel/database.ts";
 import {
   answeringRefusal,
+  guardsCleared,
   holdsNoRow,
   insertGuard,
   refusedWith,
@@ -12,7 +13,7 @@ import {
 } from "../kernel/guards.ts";
 import { HOLDING_RESTORE_STATES } from "../schema/restore-tables.ts";
 import { listed } from "../schema/schema-checks.ts";
-import { guards, restoreRuns } from "../schema/schema.ts";
+import { restoreRuns } from "../schema/schema.ts";
 
 export const NEWEST_RESTORE = sql`${restoreRuns.id} = (select max(${restoreRuns.id}) from ${restoreRuns})`;
 
@@ -62,7 +63,7 @@ export function heldBatch<Writes extends ReadonlyArray<BatchItem<"sqlite">>>(
       const [, ...results] = await db.batch([
         restoreGuard(db),
         ...writes,
-        db.delete(guards),
+        guardsCleared(db),
       ] as const);
 
       return results;
@@ -72,7 +73,7 @@ export function heldBatch<Writes extends ReadonlyArray<BatchItem<"sqlite">>>(
       restoreGuard(db),
       insertGuard(db, condition),
       ...writes,
-      db.delete(guards),
+      guardsCleared(db),
     ] as const);
 
     return results;

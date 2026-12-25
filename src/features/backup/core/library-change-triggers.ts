@@ -1,9 +1,8 @@
 import { getTableConfig } from "drizzle-orm/sqlite-core";
 
+import type { ChangeTrigger, RowAlias } from "../../../core/schema/change-trigger.ts";
 import { CHANGE_SOURCES, changeLoggingTable } from "./library-changes.ts";
 import type { ChangeSource, Logged } from "./library-changes.ts";
-
-export type RowAlias = "OLD" | "NEW";
 
 const EXPORTING = "EXISTS (SELECT 1 FROM `exports` WHERE `state` = 'running')";
 
@@ -55,12 +54,6 @@ function updateStatements(table: string, log: Readonly<Logged>): ReadonlyArray<s
   const left = log.sharing === undefined ? log.columns : [log.sharing];
 
   return [logged(table, log, "NEW", []), logged(table, log, "OLD", [moved(left)])];
-}
-
-export interface ChangeTrigger {
-  readonly name: string;
-  readonly table: string;
-  readonly sql: string;
 }
 
 function trigger(

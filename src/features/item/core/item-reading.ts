@@ -1,23 +1,26 @@
-import { eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
 import { closeIntakeJobs } from "../../../core/jobs/job-close.ts";
 import { openingItemJob } from "../../../core/jobs/job-rows.ts";
 import type { ResultOf } from "../../../core/kernel/batch-results.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { items, xVerifications } from "../../../core/schema/schema.ts";
+import { items } from "../../../core/schema/schema.ts";
+import { verificationDropped } from "../../../core/x-verifications/x-verification-rows.ts";
 import { pageDiscarded } from "./captured-page.ts";
+
+function resultsDiscarded(db: Database, itemId: Readonly<SQLWrapper>) {
+  return [pageDiscarded(db, itemId), verificationDropped(db, itemId)] as const;
+}
 
 export function readingStopped(
   db: Database,
   itemId: Readonly<SQLWrapper>,
   how: Readonly<{ answering?: number }> = {},
 ) {
-  return [
-    ...closeIntakeJobs(db, itemId, how),
-    pageDiscarded(db, itemId),
-    db.delete(xVerifications).where(eq(xVerifications.itemId, sql`${itemId}`)),
-  ] as const;
+  const { superseded, closed } = closeIntakeJobs(db, itemId, how);
+
+  return [superseded, closed, ...resultsDiscarded(db, itemId)] as const;
 }
 
 export function readingRestarted(
@@ -25,8 +28,9 @@ export function readingRestarted(
   itemId: number,
   { address, now }: Readonly<{ address: string; now: number }>,
 ) {
-  const [superseded, closed, ...discarded] = readingStopped(db, sql`${itemId}`);
-  const reopened = openingItemJob(db, {
+  const item = sql`${itemId}`;
+  const { superseded, closed } = closeIntakeJobs(db, item);
+  const reopenedIfClosed = openingItemJob(db, {
     kind: "fetch",
     address,
     now,
@@ -34,7 +38,7 @@ export function readingRestarted(
   });
 
   return {
-    writes: [superseded, closed, reopened, ...discarded] as const,
-    opened: (resultOf: ResultOf) => resultOf(reopened),
+    writes: [superseded, closed, reopenedIfClosed, ...resultsDiscarded(db, item)] as const,
+    opened: (resultOf: ResultOf) => resultOf(reopenedIfClosed),
   };
 }

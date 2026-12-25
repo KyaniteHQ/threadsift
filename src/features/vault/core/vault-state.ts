@@ -19,8 +19,8 @@ import {
 } from "../../../core/schema/vault-tables.ts";
 import type { SavedVault } from "../../../core/schema/vault-tables.ts";
 import {
-  ofSubject,
-  parkedUntil,
+  noteConflicted,
+  noteMirrored,
   queueUnqueuedSubjects,
   queueVaultNote,
   subjectColumns,
@@ -29,6 +29,7 @@ import type { PendingVaultNote } from "../../../core/vault-queue/vault-queue.ts"
 import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 import { backoffUntil } from "../../github/core/github-rate-limit.ts";
 import type { VaultBatch } from "./vault-files.ts";
+import { wholeLibraryStale } from "./vault-library.ts";
 
 export type VaultLease = Readonly<{
   saved: Readonly<SavedVault>;
@@ -89,10 +90,7 @@ export async function parkVaultConflict(
   const held = activeVault(lease);
   const note = eq(mirrorNotes.sequence, sequence);
   await db.batch([
-    db
-      .update(mirrorNotes)
-      .set({ retryAt: parkedUntil(), conflictPath: path })
-      .where(and(note, held)),
+    noteConflicted(db, { path, sequence }, held),
     ...loggedVaultFile(
       db,
       "vault-file-conflict",
@@ -131,7 +129,7 @@ export async function seedVaultInventory(
   subjects: ReadonlyArray<VaultSubject>,
 ): Promise<void> {
   await guardedBatch(db, activeVault(lease), [
-    ...(lease.wikiPending ? STALE.library(db) : []),
+    ...(lease.wikiPending ? wholeLibraryStale(db) : []),
     queueUnqueuedSubjects(db, subjects),
     db
       .update(vaultSettings)
@@ -195,11 +193,7 @@ export async function acknowledgeVault(
       queueVaultNote(db, subject, sql`not (${held}) and ${sameSettings}`),
     ),
     ...fileWrites(db, sameSettings, files),
-    ...pending.map(({ subject, sequence }) =>
-      db
-        .delete(mirrorNotes)
-        .where(and(ofSubject(mirrorNotes, subject), lte(mirrorNotes.sequence, sequence), held)),
-    ),
+    ...pending.map((note) => noteMirrored(db, note, held)),
     ...oversized.flatMap((path) => loggedVaultFile(db, "vault-file-skipped", path, held)),
     ...(logMonthsChanged ? STALE.monthNoteListed(db, held) : []),
   ]);

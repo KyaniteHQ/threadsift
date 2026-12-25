@@ -19,10 +19,11 @@ import {
   savedVault,
   vaultSettings,
 } from "../../../core/schema/vault-tables.ts";
-import { STALE } from "../../../core/vault-queue/vault-stale.ts";
+import { conflictsForgotten, everyNoteUnqueued } from "../../../core/vault-queue/vault-queue.ts";
 import { ITEM_NOTE_FORMAT } from "../../item-note/core/item-note.ts";
 import { VaultFailure, refusalReason } from "./vault-failure.ts";
 import { vaultGithub } from "./vault-github.ts";
+import { wholeLibraryStale } from "./vault-library.ts";
 import { NEW_VAULT_CLAIM, VAULT_CLOCK, vaultFolderIdleAt } from "./vault-state.ts";
 
 type VaultPorts = Pick<Ports, "db" | "secrets" | "vaultFolder">;
@@ -106,7 +107,7 @@ export async function saveVaultSettings(ports: VaultPorts, input: Readonly<Vault
   const changed = sql`exists (select 1 from ${vaultSettings} where not (${sameDestination(savedVault(target))}))`;
   const saved = await guardedBatch(db, folderIdle, [
     db.delete(mirrorFiles).where(changed),
-    db.update(mirrorNotes).set({ conflictPath: null }).where(changed),
+    conflictsForgotten(db, changed),
     db
       .insert(vaultSettings)
       .values(row)
@@ -121,7 +122,7 @@ export async function saveVaultSettings(ports: VaultPorts, input: Readonly<Vault
           scanPending: true,
         },
       }),
-    ...STALE.library(db),
+    ...wholeLibraryStale(db),
   ]);
   return saved ? readVaultSettings(ports) : refused("vault-busy");
 }
@@ -129,7 +130,7 @@ export async function saveVaultSettings(ports: VaultPorts, input: Readonly<Vault
 export async function removeVaultSettings(ports: VaultPorts) {
   const removed = await guardedBatch(ports.db, folderIdle, [
     ports.db.delete(vaultSettings).where(eq(vaultSettings.id, 1)),
-    ports.db.delete(mirrorNotes),
+    everyNoteUnqueued(ports.db),
     ports.db.delete(mirrorFiles),
   ]);
   return removed ? readVaultSettings(ports) : refused("vault-busy");

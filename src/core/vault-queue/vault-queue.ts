@@ -14,7 +14,7 @@ export type PendingVaultNote = Readonly<{ sequence: number; subject: VaultSubjec
 
 const PARK_MS = 60_000;
 
-export function parkedUntil(): number {
+function parkedUntil(): number {
   return Date.now() + PARK_MS;
 }
 
@@ -94,6 +94,38 @@ export function queueUnqueuedSubjects(db: Database, subjects: ReadonlyArray<Vaul
     from: sql`json_each(${remote}) as remote`,
     when: sql`not exists (select 1 from ${mirrorNotes} where ${mirrorNotes.kind} = ${kind} and ${mirrorNotes.subjectKey} = ${key})`,
   });
+}
+
+export function noteConflicted(
+  db: Database,
+  { path, sequence }: Readonly<{ path: string; sequence: number }>,
+  held: Readonly<SQLWrapper>,
+) {
+  return db
+    .update(mirrorNotes)
+    .set({ retryAt: parkedUntil(), conflictPath: path })
+    .where(and(eq(mirrorNotes.sequence, sequence), sql`${held}`));
+}
+
+export function conflictsForgotten(db: Database, when: Readonly<SQLWrapper>) {
+  return db
+    .update(mirrorNotes)
+    .set({ conflictPath: null })
+    .where(sql`${when}`);
+}
+
+export function noteMirrored(
+  db: Database,
+  { subject, sequence }: Readonly<PendingVaultNote>,
+  held: Readonly<SQLWrapper>,
+) {
+  return db
+    .delete(mirrorNotes)
+    .where(and(ofSubject(mirrorNotes, subject), lte(mirrorNotes.sequence, sequence), sql`${held}`));
+}
+
+export function everyNoteUnqueued(db: Database) {
+  return db.delete(mirrorNotes);
 }
 
 export async function parkVaultNote(

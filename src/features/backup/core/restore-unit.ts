@@ -9,7 +9,7 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { insertGuard } from "../../../core/kernel/guards.ts";
 import { restoreChanges, restoreRuns } from "../../../core/schema/schema.ts";
 import type { RestoreRow } from "../../../core/schema/schema.ts";
-import { STALE } from "../../../core/vault-queue/vault-stale.ts";
+import { wholeLibraryStale } from "../../vault/core/vault-library.ts";
 import { selectedParts } from "./restore-manifest.ts";
 import { restoreById } from "./restore-state.ts";
 
@@ -26,7 +26,7 @@ type Ending =
   | { readonly state: "failed"; readonly failure: RestoreRefusal; readonly updatedAt: number };
 
 function mirrorAfter(db: Database, ending: Ending["state"]) {
-  return ending === "failed" ? [] : STALE.library(db);
+  return ending === "failed" ? [] : wholeLibraryStale(db);
 }
 
 export type UnitFence = (step: string) => Promise<void>;
