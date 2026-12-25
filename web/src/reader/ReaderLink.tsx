@@ -29,9 +29,7 @@ export function classed(base: string, extra: string | undefined): string {
 }
 
 export function textOf(node: Readonly<HastNode>): string {
-  if (node.type === "text") return node.value ?? "";
-
-  return (node.children ?? []).map((inner) => textOf(inner)).join("");
+  return node.value ?? (node.children ?? []).map((inner) => textOf(inner)).join("");
 }
 
 interface LinkAttributes extends Generated {

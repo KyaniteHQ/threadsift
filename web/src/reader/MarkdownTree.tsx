@@ -1,4 +1,4 @@
-import { createElement, Fragment } from "react";
+import { createElement } from "react";
 import type { ComponentType, ReactNode } from "react";
 import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
@@ -60,24 +60,24 @@ function attributesOf(node: Readonly<HastNode>): Readonly<Record<string, Attribu
 }
 
 function isDrawn(child: Readonly<HastNode>, parentTag: string): boolean {
-  return !TABLE_FRAMES.has(parentTag) || child.type !== "text" || child.value?.trim() !== "";
+  return !TABLE_FRAMES.has(parentTag) || child.value?.trim() !== "";
 }
 
-function childrenOf(node: Readonly<HastNode>, parts: MarkdownParts): ReadonlyArray<ReactNode> {
+function childrenOf(node: Readonly<HastNode>, parts: MarkdownParts): ReactNode {
   const counts = new Map<string, number>();
+  const drawn: Array<ReactNode> = [];
 
-  return (node.children ?? [])
-    .filter((child) => isDrawn(child, node.tagName ?? ""))
-    .map((child) => {
-      const { tagName } = child;
+  for (const child of node.children ?? []) {
+    const { tagName } = child;
 
-      if (tagName === undefined) return child.value;
-
+    if (tagName !== undefined) {
       const count = counts.get(tagName) ?? 0;
       counts.set(tagName, count + 1);
+      drawn.push(elementOf(child, tagName, `${tagName}-${String(count)}`, parts));
+    } else if (isDrawn(child, node.tagName ?? "")) drawn.push(child.value);
+  }
 
-      return elementOf(child, tagName, `${tagName}-${String(count)}`, parts);
-    });
+  return drawn.length > 1 ? drawn : drawn[0];
 }
 
 function elementOf(
@@ -86,13 +86,12 @@ function elementOf(
   key: string,
   parts: MarkdownParts,
 ): ReactNode {
-  const attributes = { ...attributesOf(node), key };
-  const children = childrenOf(node, parts);
+  const attributes = { ...attributesOf(node), key, children: childrenOf(node, parts) };
   const part = parts[tagName];
 
   return part === undefined
-    ? createElement(tagName, attributes, ...children)
-    : createElement(part, { ...attributes, node }, ...children);
+    ? createElement(tagName, attributes)
+    : createElement(part, { ...attributes, node });
 }
 
 export function MarkdownTree({
@@ -114,5 +113,5 @@ export function MarkdownTree({
 
   const tree: HastNode = processor.runSync(processor.parse(text));
 
-  return createElement(Fragment, null, ...childrenOf(tree, parts));
+  return <>{childrenOf(tree, parts)}</>;
 }

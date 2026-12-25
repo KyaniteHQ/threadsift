@@ -5,10 +5,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, it } from "vitest";
 
 import { MarkdownTree } from "../web/src/reader/MarkdownTree.tsx";
+import type { MarkdownParts } from "../web/src/reader/MarkdownTree.tsx";
+import { Link } from "../web/src/reader/ReaderLink.tsx";
 
-const drawn = (text: string) =>
+const drawn = (text: string, parts: MarkdownParts = {}) =>
   renderToStaticMarkup(
-    createElement(MarkdownTree, { text, parts: {}, footnotes: {}, rehypePlugins: [] }),
+    createElement(MarkdownTree, { text, parts, footnotes: {}, rehypePlugins: [] }),
   );
 
 describe("the Reader draws the saved Markdown of a page it does not trust", () => {
@@ -44,5 +46,29 @@ describe("the Reader draws the saved Markdown of a page it does not trust", () =
       html,
       /<a href="#user-content-fnref-1" data-footnote-backref="" aria-label="Back to reference 1" class="data-footnote-backref">/u,
     );
+  });
+
+  it("gives a part its checked address, its children and its node", () => {
+    assert.equal(
+      drawn("![b](data:x)![c](https://e.test/c.png)\n\n**d**", {
+        img: ({ src, alt }) => `[${alt ?? ""}|${src ?? ""}]`,
+        strong: ({ node, children }) => createElement("b", { title: node.tagName }, children),
+      }),
+      '<p>[b|][c|https://e.test/c.png]</p>\n<p><b title="strong">d</b></p>',
+    );
+  });
+
+  it("starts a numbered list at its own number", () => {
+    assert.equal(drawn("3. a"), '<ol start="3">\n<li>a</li>\n</ol>');
+  });
+
+  it("does not take a link for a bare address when it shows raw HTML", () => {
+    const html = drawn("[https://good.test <x>](https://other.test/)", { a: Link });
+
+    assert.doesNotMatch(html, /data-address/u);
+  });
+
+  it("draws a text of 70,000 paragraphs", () => {
+    assert.equal(drawn("a\n\n".repeat(70_000)).match(/<p>/gu)?.length, 70_000);
   });
 });
