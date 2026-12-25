@@ -4,8 +4,8 @@ import type { SQLWrapper } from "drizzle-orm";
 import {
   ItemsCursorSchema,
   KEPT_HIGHLIGHTS,
-  RESTORE_INDEX_BYTES,
-  RESTORE_INDEX_ITEMS,
+  RESTORE_ANCHOR_READ_BYTES,
+  RESTORE_ANCHOR_ITEMS,
   entering,
 } from "../../../core/contract/restore-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -48,7 +48,7 @@ function ownersAfter(db: Database, after: number) {
       ),
     )
     .orderBy(asc(items.id))
-    .limit(RESTORE_INDEX_ITEMS);
+    .limit(RESTORE_ANCHOR_ITEMS);
 }
 
 interface Anchored {
@@ -75,14 +75,14 @@ async function anchored(
   };
 
   for (const { id } of owners) {
-    // oxlint-disable-next-line eslint/no-await-in-loop -- the loop stops at RESTORE_INDEX_BYTES of text read, so Items are anchored one after another.
+    // oxlint-disable-next-line eslint/no-await-in-loop -- the loop stops at RESTORE_ANCHOR_READ_BYTES of text read, so Items are anchored one after another.
     const { writes: placed, precondition } = await anchorItem(ports, id, note);
 
     writes.push(...placed);
     holds.push(precondition.holds);
     last = id;
 
-    if (read >= RESTORE_INDEX_BYTES) break;
+    if (read >= RESTORE_ANCHOR_READ_BYTES) break;
   }
 
   return { writes, holds, last, kept };

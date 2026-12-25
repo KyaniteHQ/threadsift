@@ -20,6 +20,11 @@ interface Part {
   readonly body: string;
 }
 
+export interface OwnBody {
+  readonly itemId: number;
+  readonly body: string;
+}
+
 function termQueries(terms: ReadonlyArray<string>): ReadonlyArray<string> {
   return terms.map((term) => (codePointCount(term) === 1 ? `"${term}"` : `"${term}"*`));
 }
@@ -112,6 +117,51 @@ function writtenFromJson(
   );
 }
 
+function ownWrittenFromJson(db: Database, kind: SearchPartKind, json: string, also?: SQL) {
+  return db.insert(searchParts).select(
+    db
+      .select({
+        id: sql<null>`null`.as("id"),
+        itemId: items.id,
+        kind: sql<SearchPartKind>`${kind}`.as("kind"),
+        body: sql<string>`json_extract(part.value, '$.b')`.as("body"),
+        highlightId: sql<null>`null`.as("highlight_id"),
+        folded: sql<string>`json_extract(part.value, '$.f')`.as("folded"),
+      })
+      .from(sql`json_each(${json}) as part`)
+      .crossJoin(items)
+      .where(and(sql`${items.id} = json_extract(part.value, '$.i')`, also)),
+  );
+}
+
+export function ownPartWrites(
+  db: Database,
+  kind: SearchPartKind,
+  bodies: ReadonlyArray<Readonly<OwnBody>>,
+  also?: SQL,
+): ReadonlyArray<BatchItem<"sqlite">> {
+  const held = bodies.map(({ itemId, body }) => ({ itemId, chunks: partChunks(kind, body) }));
+  const whole = held.flatMap(({ itemId, chunks }) =>
+    chunks.length === 1 ? chunks.map((body) => ({ itemId, body })) : [],
+  );
+  const split = held.filter(({ chunks }) => chunks.length > 1);
+  const large = whole.filter(({ body }) => utf8Length(body) > JSON_PART_BYTES);
+  const small = whole.filter(({ body }) => utf8Length(body) <= JSON_PART_BYTES);
+  const jsons = jsonArrays(
+    small.map(({ itemId, body }) =>
+      JSON.stringify({ i: itemId, b: body, f: partFolded(kind, body) }),
+    ),
+  );
+
+  return [
+    ...split.flatMap(({ itemId, chunks }) =>
+      chunks.map((body) => written(db, eq(items.id, itemId), { kind, body }, also)),
+    ),
+    ...large.map(({ itemId, body }) => written(db, eq(items.id, itemId), { kind, body }, also)),
+    ...jsons.map((json) => ownWrittenFromJson(db, kind, json, also)),
+  ];
+}
+
 function writtenChunks(
   db: Database,
   scope: Readonly<SQLWrapper>,
@@ -192,13 +242,17 @@ export function commentPartWrites(
   ];
 }
 
+export function hasDigestToIndex(): SQL {
+  return sql`exists (select 1 from ${digests} where ${digestOn("current")})`;
+}
+
 export function digestPartWrites(
   db: Database,
   scope: Readonly<SQLWrapper>,
   digest: Readonly<{ title: string; summary: string }> | null,
   tagNames: ReadonlyArray<string>,
 ): ReadonlyArray<BatchItem<"sqlite">> {
-  const current = sql`exists (select 1 from ${digests} where ${digestOn("current")})`;
+  const current = hasDigestToIndex();
 
   return [
     replacing(db, scope, PART_GROUPS.digest),
@@ -238,7 +292,7 @@ export function notePartWrites(db: Database, scope: Readonly<SQLWrapper>, body: 
   ] as const;
 }
 
-function repositoryBody({
+export function repositoryBody({
   description,
   topics,
 }: Readonly<Pick<Repository, "description" | "topics">>): string {

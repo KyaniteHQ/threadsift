@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { INSTALL_TARGETS } from "./access-contract.ts";
 import type { InstallTarget } from "./access-contract.ts";
-import { RESTORE_PART_BYTES } from "./limits.ts";
+import { RESTORE_PART_BYTES, STATEMENT_JSON_BYTES } from "./limits.ts";
 import { START_CHECK } from "./restore-check-contract.ts";
 import type { CheckCursor } from "./restore-check-contract.ts";
 import { DAY_MS } from "./time-units.ts";
@@ -55,7 +55,9 @@ export const RESTORE_UNIT_DEADLINE_MS = 600_000;
 
 export const RESTORE_PARTS_KEEP_MS = DAY_MS;
 
-export const RESTORE_UNIT_LINES = 500;
+export const RESTORE_UNIT_LINES = 2000;
+
+export const RESTORE_UNDO_ROWS = 500;
 
 export const RESTORE_UNIT_BYTES = 1_500_000;
 
@@ -69,9 +71,15 @@ export const RESTORE_FILE_ENTRIES = 1000;
 
 export const RESTORE_FILE_BYTES = 8 * 1024 * 1024;
 
-export const RESTORE_INDEX_ITEMS = 6;
+export const RESTORE_SEARCH_ITEMS = 100;
 
-export const RESTORE_INDEX_BYTES = 4 * 1024 * 1024;
+export const RESTORE_SEARCH_BYTES = STATEMENT_JSON_BYTES;
+
+export const RESTORE_SEARCH_ROW_BYTES = 200;
+
+export const RESTORE_ANCHOR_ITEMS = 6;
+
+export const RESTORE_ANCHOR_READ_BYTES = 4 * 1024 * 1024;
 
 export const QUEUED_DIGESTS = "queued-digests";
 

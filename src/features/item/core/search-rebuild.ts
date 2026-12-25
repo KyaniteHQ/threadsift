@@ -1,23 +1,28 @@
-import type { SQLWrapper } from "drizzle-orm";
+import { not } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { z } from "zod";
 
 import { NameListSchema } from "../../../core/contract/item-wire.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { highlightPartWrites } from "./search-highlights.ts";
-import {
-  commentPartWrites,
-  digestPartWrites,
-  fetchedPartWrites,
-  notePartWrites,
-  repositoryPartWrites,
-} from "./search.ts";
+import { hasAheadDigest } from "../../../core/kernel/digest-stored.ts";
+import { items } from "../../../core/kernel/schema.ts";
+import { among } from "../../../core/kernel/sql-expressions.ts";
+import { rebuiltHighlightParts } from "./search-highlights.ts";
+import type { HighlightText } from "./search-highlights.ts";
+import { PART_GROUPS } from "./search-part-groups.ts";
+import { hasDigestToIndex, ownPartWrites, replacing, repositoryBody } from "./search.ts";
+import type { OwnBody } from "./search.ts";
 
 const ExtrasSchema = z.tuple([z.number(), z.number(), z.number(), z.string().nullable()]);
 
 const RepositorySchema = z.tuple([z.string().nullable(), NameListSchema]);
 
+const { highlights: _highlights, ...TEXT_GROUPS } = PART_GROUPS;
+
+const TEXT_KINDS = [...new Set(Object.values(TEXT_GROUPS).flat())];
+
 export interface RebuiltParts {
+  readonly itemId: number;
   readonly title: string | null;
   readonly postText: string | null;
   readonly digest: Readonly<{ title: string; summary: string }> | null;
@@ -25,25 +30,83 @@ export interface RebuiltParts {
   readonly repository: string | null;
   readonly extras: string;
   readonly comments: ReadonlyArray<string>;
-  readonly highlights: ReadonlyArray<string>;
+  readonly highlights: ReadonlyArray<Readonly<HighlightText>>;
+}
+
+function repositoryOf({ repository }: Readonly<RebuiltParts>): string | null {
+  if (repository === null) return null;
+
+  const [description, topics] = RepositorySchema.parse(JSON.parse(repository));
+
+  return repositoryBody({ description, topics });
+}
+
+function noteOf({ extras }: Readonly<RebuiltParts>): string | null {
+  const [, , , note] = ExtrasSchema.parse(JSON.parse(extras));
+
+  return note;
+}
+
+function tagsOf({ tagNames }: Readonly<RebuiltParts>): string | null {
+  return tagNames.length === 0 ? null : tagNames.join("\n");
 }
 
 export function rebuiltPartWrites(
   db: Database,
-  scope: Readonly<SQLWrapper>,
-  parts: Readonly<RebuiltParts>,
+  rebuilt: ReadonlyArray<Readonly<RebuiltParts>>,
 ): ReadonlyArray<BatchItem<"sqlite">> {
-  const [description, topics] = RepositorySchema.parse(
-    JSON.parse(parts.repository ?? "[null, []]"),
+  if (rebuilt.length === 0) return [];
+
+  const scope = among(
+    items.id,
+    rebuilt.map(({ itemId }) => itemId),
   );
-  const [, , , note] = ExtrasSchema.parse(JSON.parse(parts.extras));
+  const bodiesOf = (
+    bodyOf: (parts: Readonly<RebuiltParts>) => string | null | undefined,
+  ): ReadonlyArray<OwnBody> =>
+    rebuilt.flatMap((parts) => {
+      const body = bodyOf(parts) ?? null;
+
+      return body === null ? [] : [{ itemId: parts.itemId, body }];
+    });
+  const hasDigest = hasDigestToIndex();
 
   return [
-    ...fetchedPartWrites(db, scope, parts),
-    ...digestPartWrites(db, scope, parts.digest, parts.tagNames),
-    ...commentPartWrites(db, scope, parts.comments),
-    ...repositoryPartWrites(db, scope, parts.repository === null ? null : { description, topics }),
-    ...highlightPartWrites(db, scope, parts.highlights),
-    ...notePartWrites(db, scope, note),
+    replacing(db, scope, TEXT_KINDS),
+    ...ownPartWrites(
+      db,
+      "title",
+      bodiesOf(({ title }) => title),
+    ),
+    ...ownPartWrites(
+      db,
+      "post-text",
+      bodiesOf(({ postText }) => postText),
+    ),
+    ...ownPartWrites(
+      db,
+      "digest-title",
+      bodiesOf(({ digest }) => digest?.title),
+      hasDigest,
+    ),
+    ...ownPartWrites(
+      db,
+      "summary",
+      bodiesOf(({ digest }) => digest?.summary),
+      hasDigest,
+    ),
+    ...ownPartWrites(db, "tags", bodiesOf(tagsOf), not(hasAheadDigest(items.id))),
+    ...ownPartWrites(
+      db,
+      "comment",
+      rebuilt.flatMap(({ itemId, comments }) => comments.map((body) => ({ itemId, body }))),
+    ),
+    ...ownPartWrites(db, "repository", bodiesOf(repositoryOf)),
+    ...ownPartWrites(db, "note", bodiesOf(noteOf)),
+    ...rebuiltHighlightParts(
+      db,
+      scope,
+      rebuilt.flatMap(({ highlights }) => highlights),
+    ),
   ];
 }

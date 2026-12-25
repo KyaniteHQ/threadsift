@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 
 import { FILE_LIST_LIMIT } from "../../../core/contract/file-keys.ts";
-import { RESTORE_UNIT_LINES, UndoCursorSchema } from "../../../core/contract/restore-contract.ts";
+import { RESTORE_UNDO_ROWS, UndoCursorSchema } from "../../../core/contract/restore-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import {
   physicalKey,
@@ -66,7 +66,7 @@ export async function undoUnit(
       writes: [
         db
           .delete(table.table)
-          .where(sql`rowid in (select rowid from ${table.table} limit ${RESTORE_UNIT_LINES})`),
+          .where(sql`rowid in (select rowid from ${table.table} limit ${RESTORE_UNDO_ROWS})`),
         ...stepped.writes,
       ],
     };

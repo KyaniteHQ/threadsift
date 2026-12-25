@@ -3,6 +3,7 @@ import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { ElapsedDeadline } from "../../../core/contract/deadline.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { insertGuard } from "../../../core/kernel/guards.ts";
 import type { JobOutcome, JobWrites, SettledOutcome } from "../../../core/kernel/job-outcome.ts";
 import { openingRunJob } from "../../../core/kernel/job-rows.ts";
 import { mirrorAfter } from "../../../core/kernel/restore-hold.ts";
@@ -13,6 +14,8 @@ import { selectedParts } from "./restore-manifest.ts";
 import { restoreById } from "./restore-state.ts";
 
 const FENCE_MS = 2000;
+
+const HOLDS_IN_A_GUARD = 6;
 
 export type UnitFence = (step: string) => Promise<void>;
 
@@ -148,11 +151,20 @@ export function snapshotted(
   redo: (current: Readonly<RestoreRow>) => Promise<SettledOutcome>,
 ): SettledOutcome {
   const { db } = ports;
+  const first = holds.slice(0, HOLDS_IN_A_GUARD);
+  const later = Array.from(
+    { length: Math.ceil((holds.length - first.length) / HOLDS_IN_A_GUARD) },
+    (_, at) => holds.slice((at + 1) * HOLDS_IN_A_GUARD, (at + 2) * HOLDS_IN_A_GUARD),
+  );
 
   return {
     ...outcome,
+    writes: [
+      ...later.map((group) => insertGuard(db, sql.join([...group], sql` and `))),
+      ...outcome.writes,
+    ],
     precondition: {
-      holds: sql.join([precondition(db, run).holds, ...holds], sql` and `),
+      holds: sql.join([precondition(db, run).holds, ...first], sql` and `),
       rebuild: async () => {
         const current = await restoreById(db, run.id);
 

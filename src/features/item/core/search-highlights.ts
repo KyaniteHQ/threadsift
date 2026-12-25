@@ -1,42 +1,59 @@
 import { and, eq, inArray, notExists, sql } from "drizzle-orm";
-import type { SQLWrapper } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 
+import { utf8Length } from "../../../core/contract/encoding.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { jsonArrays } from "../../../core/kernel/json-arrays.ts";
 import { highlights, items, searchParts } from "../../../core/kernel/schema.ts";
 import type { SearchPartKind } from "../../../core/kernel/search-tables.ts";
 import { partFolded } from "./search-chunks.ts";
 import { PART_GROUPS } from "./search-part-groups.ts";
+
+const JSON_EXACT_BYTES = 100_000;
+
+export interface HighlightText {
+  readonly id: number;
+  readonly exact: string;
+}
+
+function owned(db: Database, scope: Readonly<SQLWrapper>) {
+  return db
+    .select({ id: items.id })
+    .from(items)
+    .where(sql`${scope}`);
+}
+
+function staleHighlightParts(db: Database, scope: Readonly<SQLWrapper>) {
+  const current = db
+    .select({ one: sql`1` })
+    .from(highlights)
+    .where(and(eq(highlights.id, searchParts.highlightId), eq(highlights.exact, searchParts.body)));
+
+  return db
+    .delete(searchParts)
+    .where(
+      and(
+        inArray(searchParts.itemId, owned(db, scope)),
+        eq(searchParts.kind, PART_GROUPS.highlights[0]),
+        notExists(current),
+      ),
+    );
+}
+
+function isIndexed(db: Database) {
+  return db
+    .select({ one: sql`1` })
+    .from(searchParts)
+    .where(eq(searchParts.highlightId, highlights.id));
+}
 
 export function highlightPartWrites(
   db: Database,
   scope: Readonly<SQLWrapper>,
   exacts: ReadonlyArray<string>,
 ) {
-  const owners = db
-    .select({ id: items.id })
-    .from(items)
-    .where(sql`${scope}`);
-
-  const current = db
-    .select({ one: sql`1` })
-    .from(highlights)
-    .where(and(eq(highlights.id, searchParts.highlightId), eq(highlights.exact, searchParts.body)));
-
-  const indexed = db
-    .select({ one: sql`1` })
-    .from(searchParts)
-    .where(eq(searchParts.highlightId, highlights.id));
-
   return [
-    db
-      .delete(searchParts)
-      .where(
-        and(
-          inArray(searchParts.itemId, owners),
-          eq(searchParts.kind, PART_GROUPS.highlights[0]),
-          notExists(current),
-        ),
-      ),
+    staleHighlightParts(db, scope),
     ...[...new Set(exacts)].map((exact) =>
       db.insert(searchParts).select(
         db
@@ -50,9 +67,70 @@ export function highlightPartWrites(
           })
           .from(highlights)
           .innerJoin(items, sql`${items.id} = ${highlights.itemId}`)
-          .where(and(sql`${scope}`, eq(highlights.exact, exact), notExists(indexed)))
+          .where(and(sql`${scope}`, eq(highlights.exact, exact), notExists(isIndexed(db))))
           .orderBy(highlights.id),
       ),
+    ),
+  ] as const;
+}
+
+function highlightInserted(
+  db: Database,
+  { from, id, exact, folded }: Readonly<{ from: SQL; id: SQL; exact: SQL; folded: SQL }>,
+) {
+  return db.insert(searchParts).select(
+    db
+      .select({
+        id: sql<null>`null`.as("id"),
+        itemId: highlights.itemId,
+        kind: sql<SearchPartKind>`'highlight'`.as("kind"),
+        body: highlights.exact,
+        highlightId: highlights.id,
+        folded: sql<string>`${folded}`.as("folded"),
+      })
+      .from(from)
+      .crossJoin(highlights)
+      .where(
+        and(
+          sql`${highlights.id} = ${id}`,
+          sql`${highlights.exact} = ${exact}`,
+          notExists(isIndexed(db)),
+        ),
+      )
+      .orderBy(highlights.id),
+  );
+}
+
+export function rebuiltHighlightParts(
+  db: Database,
+  scope: Readonly<SQLWrapper>,
+  texts: ReadonlyArray<Readonly<HighlightText>>,
+) {
+  const large = texts.filter(({ exact }) => utf8Length(exact) > JSON_EXACT_BYTES);
+  const small = texts.filter(({ exact }) => utf8Length(exact) <= JSON_EXACT_BYTES);
+  const jsons = jsonArrays(
+    small.map(({ id, exact }) =>
+      JSON.stringify({ h: id, b: exact, f: partFolded("highlight", exact) }),
+    ),
+  );
+
+  return [
+    staleHighlightParts(db, scope),
+    ...large.map(({ id, exact }) =>
+      highlightInserted(db, {
+        from: sql`(select 1)`,
+        id: sql`${id}`,
+        exact: sql`${exact}`,
+        folded: sql`${partFolded("highlight", exact)}`,
+      }),
+    ),
+    ...jsons.map((json) =>
+      highlightInserted(db, {
+        from: sql`json_each(${json}) as part`,
+        id: sql`json_extract(part.value, '$.h')`,
+        exact: sql`json_extract(part.value, '$.b')`,
+        folded: sql`json_extract(part.value, '$.f')`,
+      }),
     ),
   ] as const;
 }
