@@ -6,8 +6,8 @@ import { DIGEST_SOURCE_COLUMNS, linkedTagNames } from "../../../core/kernel/dige
 import { WAIT_VIEW_COLUMNS } from "../../../core/kernel/job-waiting.ts";
 import { digests, githubRepos, highlights, items } from "../../../core/kernel/schema.ts";
 import { IMAGE_VIEW_COLUMNS } from "../../media/core/media-reads.ts";
-import { HAS_POST_TEXT, POST_TEXT_HEAD, QUOTE_CHAIN_START } from "../../thread/core/post-text.ts";
-import { COMMENT_COUNT_COLUMNS, firstKeptExcerpt } from "../../thread/core/thread-view-columns.ts";
+import { coverSources } from "../../thread/core/cover-sources.ts";
+import { COMMENT_COUNT_COLUMNS } from "../../thread/core/thread-view-columns.ts";
 import {
   COVER_SOURCE_WINDOW,
   coverExcerpt,
@@ -16,21 +16,16 @@ import {
 } from "./cover-excerpt.ts";
 import { HOLDS_CONTENT } from "./holds-content.ts";
 
+const COVER = coverSources(COVER_SOURCE_WINDOW + 1);
+
 export const COVER_COLUMNS = {
   description: githubRepos.description,
-  excerpt:
-    sql<string>`json_array(${items.kind}, substr(${POST_TEXT_HEAD}, 1, min(${COVER_SOURCE_WINDOW + 1}, coalesce(${QUOTE_CHAIN_START}, ${COVER_SOURCE_WINDOW + 1}))))`.mapWith(
-      coverExcerptOfPair,
-    ),
-  firstKept: sql<
-    string | null
-  >`case when ${items.source} = 'reddit' and not ${HAS_POST_TEXT} then ${firstKeptExcerpt(COVER_SOURCE_WINDOW + 1)} end`.mapWith(
-    (value: string): Item["firstKept"] => {
-      const comment = FirstKeptSchema.parse(JSON.parse(value));
-      const text = coverExcerpt(comment.text, "reddit-comment");
-      return text === null ? null : { author: comment.author, text };
-    },
-  ),
+  excerpt: sql<string>`json_array(${items.kind}, ${COVER.postText})`.mapWith(coverExcerptOfPair),
+  firstKept: COVER.firstKept.mapWith((value: string): Item["firstKept"] => {
+    const comment = FirstKeptSchema.parse(JSON.parse(value));
+    const text = coverExcerpt(comment.text, "reddit-comment");
+    return text === null ? null : { author: comment.author, text };
+  }),
 };
 
 export const LIST_CARD_COLUMNS = {

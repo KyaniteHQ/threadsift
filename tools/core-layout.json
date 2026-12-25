@@ -124,6 +124,7 @@
     ],
     "thread": [
       "comment-filter.ts",
+      "cover-sources.ts",
       "post-text-files.ts",
       "post-text.ts",
       "stored-thread.ts",

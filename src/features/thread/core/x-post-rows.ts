@@ -5,10 +5,10 @@ import type { BatchItem } from "drizzle-orm/batch";
 import { codePointCount } from "../../../core/contract/code-points.ts";
 import type { XPostRole } from "../../../core/contract/x-post-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { jsonArrays } from "../../../core/kernel/json-arrays.ts";
 import { digestXPosts, digests, xPosts } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import type { XThread } from "./stored-thread.ts";
-import { jsonArrays } from "./thread-rows.ts";
 
 function postRows({ postText, posts }: Readonly<XThread>): ReadonlyArray<string> {
   const text = postText ?? "";

@@ -6,10 +6,10 @@ import { codePointCount } from "../../../core/contract/code-points.ts";
 import { utf8Length } from "../../../core/contract/encoding.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { digestOn, hasAheadDigest } from "../../../core/kernel/digest-stored.ts";
+import { jsonArrays } from "../../../core/kernel/json-arrays.ts";
 import { digests, items, searchParts } from "../../../core/kernel/schema.ts";
 import type { SearchPartKind } from "../../../core/kernel/search-tables.ts";
 import type { Repository } from "../../media/core/details.ts";
-import { jsonArrays } from "../../thread/core/thread-rows.ts";
 import { partChunks, partFolded } from "./search-chunks.ts";
 import { PART_GROUPS } from "./search-part-groups.ts";
 
