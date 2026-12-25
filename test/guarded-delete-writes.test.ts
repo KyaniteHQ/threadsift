@@ -8,7 +8,8 @@ import { keptByRevision } from "./guarded-delete-fixtures.ts";
 import { selectorIn } from "./highlight-selector.ts";
 import type { Instance, Json } from "./instance.ts";
 import { inOrder } from "./library-fixtures.ts";
-import { ARTICLE, TARGETS, marked, published, storedItem } from "./reading-fixtures.ts";
+import { ARTICLE, marked, published, storedItem } from "./reading-fixtures.ts";
+import { TARGETS } from "./reading-targets.ts";
 
 const TEXT = "The owner keeps a passage of this text and goes on.";
 

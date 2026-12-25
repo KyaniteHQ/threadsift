@@ -4,19 +4,15 @@ import { describe, it } from "vitest";
 import type { TestContext } from "vitest";
 
 import { SETTINGS } from "../web/src/base/access-text.ts";
-import { component, givenElement } from "./component.ts";
+import { givenElement } from "./given-element.ts";
 import { losingAnswersOf } from "./hook-page.ts";
 import { openOn, reactPage } from "./react-page.ts";
-import type { BotTokenScreen as BotScreen, TokensScreen as Screen } from "./screens-tokens.ts";
 import { typeInto } from "./typing.ts";
 import { until } from "./until.ts";
 
 const { createElement } = await import("react");
 
-const { TokensScreen } = await component<{
-  TokensScreen: typeof Screen;
-  BotTokenScreen: typeof BotScreen;
-}>("../../test/screens-tokens.ts");
+const { TokensScreen } = await import("./screens-tokens.ts");
 
 const lost = (t: TestContext) => {
   givenElement(t);

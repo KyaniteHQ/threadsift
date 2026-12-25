@@ -6,7 +6,8 @@ import { SessionStateSchema } from "../src/core/contract/access-wire.ts";
 import { sessions } from "../src/core/kernel/schema.ts";
 import { deleteAnswer, deletePress, isStored, signInOf } from "./guarded-delete-fixtures.ts";
 import { ownerSessionCookie } from "./instance-session.ts";
-import { TARGETS, storedItem } from "./reading-fixtures.ts";
+import { storedItem } from "./reading-fixtures.ts";
+import { TARGETS } from "./reading-targets.ts";
 
 for (const target of TARGETS) {
   it(`${target.name} refuses a delete pressed under another sign-in, and gives each sign-in a name that signs nobody in`, async (t) => {

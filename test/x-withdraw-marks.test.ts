@@ -6,7 +6,7 @@ import { xChecks } from "../src/core/kernel/schema.ts";
 import { checkRow } from "../src/features/x/core/x-check-state.ts";
 import { runXCheck } from "../src/features/x/core/x-check.ts";
 import type { Instance } from "./instance.ts";
-import { TARGETS, readingState, storePercent, storedReading } from "./reading-fixtures.ts";
+import { container, readingState, storePercent, storedReading } from "./reading-fixtures.ts";
 import {
   JOB,
   checkedInstance,
@@ -15,7 +15,6 @@ import {
   xAnswering,
 } from "./x-check-fixtures.ts";
 
-const [container] = TARGETS;
 const GONE = "1000000000000000801";
 const BUSY = { post: "1000000000000000811", quoted: "1000000000000000711" };
 const SAME = { post: "1000000000000000821", quoted: "1000000000000000721" };

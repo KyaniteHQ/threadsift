@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { it } from "vitest";
 
 import { items } from "../src/core/kernel/schema.ts";
-import { TARGETS, marked, storedReading } from "./reading-fixtures.ts";
+import { container, marked, storedReading } from "./reading-fixtures.ts";
 import { TODAY, filled, older as olderShown, shelf, swap } from "./shelf-fixtures.ts";
 import type { Asked } from "./shelf-fixtures.ts";
 
@@ -18,7 +18,7 @@ const LIBRARY = [
   { savedAt: TODAY + 4, readingProgress: 20 },
 ];
 
-for (const target of TARGETS.slice(0, 1)) {
+for (const target of [container]) {
   it(`${target.name} fills the shelf with the remembered Item, 3 Items of today and the older Item, and shows no Item twice`, async (t) => {
     const { instance } = await target(t);
     const { db } = instance.core;

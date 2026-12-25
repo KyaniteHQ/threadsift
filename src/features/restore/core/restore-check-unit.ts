@@ -19,8 +19,11 @@ async function readRelease(
   { db, config }: Pick<JobPorts, "db" | "config">,
   source: Readonly<ZipSource>,
 ): Promise<Release> {
-  const directory = await readRestoreDirectory(source, config.installTarget);
-  const manifest = await readManifest(source, directory, await appliedMigration(db));
+  const [directory, migration] = await Promise.all([
+    readRestoreDirectory(source, config.installTarget),
+    appliedMigration(db),
+  ]);
+  const manifest = await readManifest(source, directory, migration);
   const other = tableOfOtherBuild(manifest);
 
   if (other !== null) {
