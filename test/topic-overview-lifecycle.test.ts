@@ -138,9 +138,10 @@ describe("a Topic overview changes only as its event says", () => {
     await stage(page);
     await overviewStored(db, next);
 
-    const [written] = await stored();
+    const [written, ...others] = await stored();
 
     assert.ok(written !== undefined && written.updatedAt > 1);
     assert.deepEqual(written, { ...next, failure: null, updatedAt: written.updatedAt });
+    assert.deepEqual(others, [OTHER]);
   });
 });
