@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { it } from "vitest";
 
 import { listedKeys } from "../src/core/stored-files/file-pages.ts";
-import { cleanRestoreParts } from "../src/features/restore/core/restore-parts.ts";
+import { cleanRestoreParts } from "../src/features/backup/core/restore-parts.ts";
 import { exportedZip } from "./export-restore-fixtures.ts";
 import { fresh, versionedUpload } from "./restore-generation-fixtures.ts";
 

@@ -74,13 +74,13 @@
     "guards": [
       "src/core/kernel/guards.ts",
       "src/core/library-hold/restore-hold.ts",
-      "src/features/restore/core/"
+      "src/features/backup/core/"
     ],
-    "libraryChanges": ["src/features/archive/core/library-changes.ts"],
-    "restoreChanges": ["src/features/restore/core/"],
-    "restoreRuns": ["src/features/restore/core/"],
-    "databaseIdentity": ["src/features/item/core/older-item.ts", "src/features/restore/core/"],
-    "exportRuns": ["src/features/export/core/"],
+    "libraryChanges": ["src/features/backup/core/library-changes.ts"],
+    "restoreChanges": ["src/features/backup/core/"],
+    "restoreRuns": ["src/features/backup/core/"],
+    "databaseIdentity": ["src/features/item/core/older-item.ts", "src/features/backup/core/"],
+    "exportRuns": ["src/core/export-runs/export-retire.ts", "src/features/backup/core/"],
     "githubSettings": ["src/features/github/core/"],
     "githubCooldown": ["src/features/github/core/"],
     "redditAccount": ["src/features/reddit/core/"],
@@ -97,10 +97,10 @@
   },
   "unnamedTableWrites": [
     "src/core/compose/sealed-reseal.ts",
-    "src/features/restore/core/restore-rows.ts",
-    "src/features/restore/core/restore-sequences.ts",
-    "src/features/restore/core/restore-singletons.ts",
-    "src/features/restore/core/restore-undo.ts",
+    "src/features/backup/core/restore-rows.ts",
+    "src/features/backup/core/restore-sequences.ts",
+    "src/features/backup/core/restore-singletons.ts",
+    "src/features/backup/core/restore-undo.ts",
     "src/features/wiki/core/catalog.ts",
     "src/features/wiki/core/proposal-lifecycle.ts",
     "src/targets/node/database.ts",
@@ -123,6 +123,7 @@
       "scheduled-run.ts",
       "sweep-claim.ts"
     ],
+    "export-runs": ["export-retire.ts"],
     "digest-state": [
       "digest-marker.ts",
       "digest-opening.ts",
@@ -153,8 +154,8 @@
       "ai-task-progress.ts",
       "ai-task-writes.ts",
       "bot-release-wake.ts",
-      "bot-task-rows.ts",
       "bot-task-kinds.ts",
+      "bot-task-rows.ts",
       "callback-credential.ts",
       "grok-bot-ready.ts",
       "guarded-outcome.ts",
@@ -230,20 +231,6 @@
     ],
     "github": ["github-api-wire.ts", "github-rate-limit.ts", "github-reader.ts"],
     "vault": ["vault-failure.ts", "vault-mirror.ts", "vault-paths.ts", "vault-state.ts"],
-    "archive": [
-      "backup-table-types.ts",
-      "backup-tables.ts",
-      "crc32.ts",
-      "export-format.ts",
-      "library-changes.ts",
-      "restore-rewrites.ts",
-      "restore-rules.ts",
-      "schema-tables.ts",
-      "zip-directory.ts",
-      "zip-read.ts",
-      "zip.ts"
-    ],
-    "export": ["export-cleanup.ts", "export-job.ts", "export-retire.ts"],
     "x": [
       "x-api-usage.ts",
       "x-check.ts",
@@ -258,13 +245,14 @@
     "fetch": ["fetch-job.ts", "page-answer.ts", "short-link-resolve.ts", "source-readers.ts"],
     "digest": ["digest-job.ts", "digest-kind.ts", "digest-retry.ts", "digest-task.ts"],
     "paste": ["paste-refusal.ts", "paste.ts"],
-    "restore": ["restore-job.ts", "restore-parts.ts"]
+    "backup": ["export-cleanup.ts", "export-job.ts", "restore-job.ts", "restore-parts.ts"]
   },
   "coreModules": [
     "library-hold",
     "stored-files",
     "ai-tasks",
     "jobs",
+    "export-runs",
     "digest-state",
     "vault-queue",
     "log"
@@ -277,6 +265,7 @@
     "stored-files",
     "ai-tasks",
     "jobs",
+    "export-runs",
     "digest-state",
     "vault-queue",
     "log",
@@ -289,14 +278,12 @@
     "wiki",
     "github",
     "vault",
-    "archive",
-    "export",
     "x",
     "reddit",
     "fetch",
     "digest",
     "paste",
-    "restore",
+    "backup",
     "compose"
   ]
 }

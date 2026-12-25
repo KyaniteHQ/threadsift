@@ -1,5 +1,5 @@
-import { itemRevisionTriggers } from "../src/features/archive/core/item-revision-triggers.ts";
-import { libraryChangeTriggers } from "../src/features/archive/core/library-change-triggers.ts";
+import { itemRevisionTriggers } from "../src/features/backup/core/item-revision-triggers.ts";
+import { libraryChangeTriggers } from "../src/features/backup/core/library-change-triggers.ts";
 
 const tables = process.argv.slice(2);
 const triggers =

@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
-import { BACKUP_TABLES } from "../src/features/archive/core/backup-tables.ts";
-import { itemRevisionTriggers } from "../src/features/archive/core/item-revision-triggers.ts";
-import { libraryChangeTriggers } from "../src/features/archive/core/library-change-triggers.ts";
+import { BACKUP_TABLES } from "../src/features/backup/core/backup-tables.ts";
+import { itemRevisionTriggers } from "../src/features/backup/core/item-revision-triggers.ts";
+import { libraryChangeTriggers } from "../src/features/backup/core/library-change-triggers.ts";
 import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
 import { keepPassage, textHolding } from "./lost-highlight-fixtures.ts";
