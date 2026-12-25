@@ -89,7 +89,10 @@ describe("answers of Reddit decide whether the saved session stays in use", () =
         return late();
       };
 
+      const { sealed_session: before } = saved();
+
       await verified();
+      assert.notEqual(saved().sealed_session, before);
       assert.deepEqual([saved().state, saved().limited_until], ["connected", null]);
     },
   );
