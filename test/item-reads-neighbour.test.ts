@@ -14,13 +14,13 @@ import {
   replyWithdrawalRead,
 } from "../src/features/item/core/withdrawal-read.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
-import { HOLD_LIBRARY, RELEASE_LIBRARY } from "./x-withdraw-fixtures.ts";
 import { fullXItem, sameIds } from "./x-withdraw-item.ts";
 import type { FullXItem } from "./x-withdraw-item.ts";
 
 const POST = 1_000_000_000_000_070_000n;
 const NOBODY = 999;
 const TEXT_KEY = "items/1/post-1-1.md";
+const PICTURE = "items/1/a.png";
 const FILED = "The filed words.";
 const LARGE = "x".repeat(RESTORE_ANCHOR_BYTES + 1);
 const BESIDE = `
@@ -28,6 +28,13 @@ const BESIDE = `
   insert into threads (item_id, source, generation) values (1, 'x', -1);
   insert into thread_comments (item_id, source, generation, position, id, depth, kind, author, body, eligible)
     select item_id, source, -1, position, id, depth, kind, author, 'Older.', eligible from thread_comments where item_id = 1;
+  insert into media (id, item_id, kind, role, source_url, position, outcome, file_key, content_type, size)
+    select id * 100, id, 'image', 'author-picture', 'https://pbs.twimg.com/a', 0, 'stored', 'items/' || id || '/a.png', 'image/png', 1 from items where id in (1, 3);
+  insert into x_authors (item_id, handle, picture_media_id) select id, 'bob', id * 100 from items where id in (1, 3);
+  delete from digest_x_posts;
+  insert into digest_x_posts (item_id, id) select id, 'post-of-' || id from items where id in (1, 3);
+  insert into restores (id, state, phase, restored, bytes, parts, part_bytes, created_at, updated_at, finished_at) values (1, 'done', 'finish', '{}', 1, 1, 1, 1, 1, 1);
+  insert into item_file_objects (id, restore_id, key, published, absent) select printf('%032d', id), 1, 'items/' || id || '/a.png', 1, 0 from items where id in (1, 3);
 `;
 
 const byId = (rows: Awaited<ReturnType<typeof shownComments>>) =>
@@ -75,6 +82,10 @@ describe("a read of one Item beside another with the same posts and replies", ()
 
     for (const read of [replies, passages]) {
       assert.equal(read.restoring, false);
+      assert.deepEqual(
+        read.copies.map(({ key }) => key),
+        [PICTURE],
+      );
       assert.equal(read.item?.normalizedUrl, `https://x.com/i/status/${id}`);
       assert.deepEqual(
         read.comments.held.map(({ itemId, commentId }) => [itemId, commentId]),
@@ -94,6 +105,9 @@ describe("a read of one Item beside another with the same posts and replies", ()
       held.map(({ itemId, commentId }) => [itemId, commentId]),
       [1, 2, 3].map(() => [1, null]),
     );
+    assert.deepEqual(passages.stored.files, [{ id: 100, key: PICTURE }]);
+    assert.deepEqual(passages.digested, [{ id: "post-of-1" }]);
+    assert.deepEqual(shown.authors, [{ handle: "bob", pictureMediaId: 100, key: PICTURE }]);
     assert.deepEqual(shown, replies.shown);
     assert.equal(shown.posts.length, 3);
     assert.equal(shown.replies.length, 4);
@@ -105,13 +119,13 @@ describe("a read of one Item beside another with the same posts and replies", ()
   it("says that a Restore holds the library", async () => {
     const { db } = instance.core;
 
-    instance.database.exec(HOLD_LIBRARY);
+    instance.database.exec("update restores set state = 'running', finished_at = null");
 
     try {
       assert.equal((await replyWithdrawalRead(db, 1)).restoring, true);
       assert.equal((await passageWithdrawalRead(db, 1)).restoring, true);
     } finally {
-      instance.database.exec(RELEASE_LIBRARY);
+      instance.database.exec("update restores set state = 'done', finished_at = 1");
     }
   });
 
