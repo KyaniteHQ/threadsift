@@ -2,11 +2,11 @@ import { sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
 import type { Link } from "../../../core/contract/links.ts";
-import { holdsCapturedPage } from "../../../core/jobs/captured-page.ts";
 import { items } from "../../../core/schema/schema.ts";
+import { holdsCapturedPage } from "../../item/core/captured-page.ts";
 import { HOLDS_CONTENT } from "../../item/core/holds-content.ts";
-import type { StoredThread } from "../../thread/core/stored-thread.ts";
-import { awaitsThread, ownerOf } from "../../thread/core/thread-store.ts";
+import { awaitsThread, ownerOf } from "../../item/core/thread-store.ts";
+import type { StoredThread } from "../../source/core/stored-thread.ts";
 import { holdsAtLeastAllStoredReplies } from "../../x/core/x-stored-replies.ts";
 import type { Invalid, NotWaiting } from "./paste-outcome.ts";
 

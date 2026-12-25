@@ -11,13 +11,13 @@ import type { Ports } from "../../../core/kernel/ports.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import { digests, highlights, itemTags, items, notes, tags } from "../../../core/schema/schema.ts";
 import { relatedOfItems } from "../../item/core/digest-reads.ts";
-import { storedFilesOfItems } from "../../media/core/media-reads.ts";
-import { POST_TEXT_FILE, postTextOf } from "../../thread/core/post-text.ts";
+import { storedFilesOfItems } from "../../item/core/media-reads.ts";
+import { POST_TEXT_FILE, postTextOf } from "../../item/core/post-text.ts";
 import {
   STORED_THREAD_COLUMNS,
   keptNodesOfItem,
   keptRowsOfItems,
-} from "../../thread/core/thread-read.ts";
+} from "../../item/core/thread-read.ts";
 import { itemFilePlan } from "./item-files.ts";
 import type { PlannedItemFiles } from "./item-files.ts";
 

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { afterAll, beforeAll, describe, it } from "vitest";
 
-import { placePostText } from "../src/features/thread/core/post-text-files.ts";
+import { placePostText } from "../src/features/item/core/post-text-files.ts";
 import { itemTextAt } from "./file-store-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";

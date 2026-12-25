@@ -1,12 +1,12 @@
 import type { ReaderDigest } from "../../../core/contract/digest-schema.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { readAgainOnce } from "../../../core/kernel/read-again.ts";
-import { sizedImagesOf } from "../../media/core/media-reads.ts";
-import { postTextOf } from "../../thread/core/post-text.ts";
-import { threadView } from "../../thread/core/thread-read.ts";
 import { detailReads } from "./detail-reads.ts";
 import { highlightsViewOf } from "./highlights.ts";
+import { sizedImagesOf } from "./media-reads.ts";
 import { noteViewOf } from "./notes.ts";
+import { postTextOf } from "./post-text.ts";
+import { threadView } from "./thread-read.ts";
 
 type DetailResults = Awaited<ReturnType<typeof detailReads>>;
 

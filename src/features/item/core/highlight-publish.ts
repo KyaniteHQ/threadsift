@@ -5,9 +5,9 @@ import type { AnchoredOutcome, SettledOutcome } from "../../../core/jobs/job-out
 import type { Database } from "../../../core/kernel/database.ts";
 import { highlights, items } from "../../../core/schema/schema.ts";
 import type { HighlightRow } from "../../../core/schema/schema.ts";
-import { digestCoversThread } from "../../thread/core/thread-generation.ts";
 import { anchorWrites, memoProjection } from "./highlight-places.ts";
 import type { DisplayedAfter, Project } from "./highlight-places.ts";
+import { digestCoversThread } from "./thread-generation.ts";
 
 export interface AnchorSnapshot {
   readonly itemId: number | null;

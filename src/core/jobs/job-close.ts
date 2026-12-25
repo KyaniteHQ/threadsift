@@ -4,14 +4,12 @@ import type { BatchItem } from "drizzle-orm/batch";
 
 import { givenUpTasks, supersededTasks } from "../ai-tasks/ai-task-rows.ts";
 import { INTAKE_JOB_KINDS } from "../contract/job-contract.ts";
-import type { ResultOf } from "../kernel/batch-results.ts";
 import type { Database } from "../kernel/database.ts";
 import { jobOpen } from "../schema/job-tables.ts";
-import { aiTasks, items, jobs, xVerifications } from "../schema/schema.ts";
+import { aiTasks, jobs } from "../schema/schema.ts";
 import type { JobRow } from "../schema/schema.ts";
-import { pageDiscarded } from "./captured-page.ts";
 import type { JobCurrency } from "./job-outcome.ts";
-import { jobsOfRun, openingItemJob } from "./job-rows.ts";
+import { jobsOfRun } from "./job-rows.ts";
 import type { RunJobKind } from "./job-rows.ts";
 
 const CLOSED_JOB = {
@@ -51,7 +49,7 @@ export function closeRunJobs(db: Database, kind: RunJobKind, runId: number) {
   return closeJobs(db, jobsOfRun(kind, runId));
 }
 
-export function closeItemJobs(
+export function closeIntakeJobs(
   db: Database,
   itemId: Readonly<SQLWrapper>,
   { answering }: Readonly<{ answering?: number }> = {},
@@ -65,28 +63,7 @@ export function closeItemJobs(
       sql`${inArray(aiTasks.jobId, itemJobs)} and ${aiTasks.id} is not ${answering ?? null}`,
     ),
     closeJobs(db, ofItem),
-    pageDiscarded(db, itemId),
-    db.delete(xVerifications).where(eq(xVerifications.itemId, sql`${itemId}`)),
   ] as const;
-}
-
-export function restartedItemRead(
-  db: Database,
-  itemId: number,
-  { address, now }: Readonly<{ address: string; now: number }>,
-) {
-  const [superseded, closed, ...discarded] = closeItemJobs(db, sql`${itemId}`);
-  const reopened = openingItemJob(db, {
-    kind: "fetch",
-    address,
-    now,
-    where: sql`${items.id} = ${itemId} and changes() > 0`,
-  });
-
-  return {
-    writes: [superseded, closed, reopened, ...discarded] as const,
-    opened: (resultOf: ResultOf) => resultOf(reopened),
-  };
 }
 
 export function closeVerifyJob(db: Database, itemId: number) {

@@ -7,8 +7,6 @@ import {
   suppliedChanged,
   suppliedDropped,
 } from "../../../core/digest-state/supplied-digest.ts";
-import { pageCaptured } from "../../../core/jobs/captured-page.ts";
-import { closeItemJobs } from "../../../core/jobs/job-close.ts";
 import { hasOpenJob, openingItemJob } from "../../../core/jobs/job-rows.ts";
 import type { OpenedJobs } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -16,14 +14,16 @@ import { sequence, written } from "../../../core/library-hold/change.ts";
 import type { Change } from "../../../core/library-hold/change.ts";
 import { itemRevisions, items } from "../../../core/schema/schema.ts";
 import { STALE } from "../../../core/vault-queue/vault-stale.ts";
-import type { Concluded } from "../../media/core/details.ts";
-import { ownerOf } from "../../thread/core/thread-store.ts";
+import type { Concluded } from "../../source/core/details.ts";
+import { pageCaptured } from "./captured-page.ts";
 import { itemInsert } from "./item-insert.ts";
+import { readingStopped } from "./item-reading.ts";
 import { itemRead } from "./item-selection.ts";
 import type { ListedItemRow } from "./item-selection.ts";
 import { revisionRaised } from "./revision-write.ts";
 import { reopenedFetch, settle, staleDigestCleared } from "./settle.ts";
 import type { Settled } from "./settle.ts";
+import { ownerOf } from "./thread-store.ts";
 
 type FailedFetch = Exclude<Concluded, { status: "ok" }>;
 
@@ -82,7 +82,7 @@ export function queuedPage(
     created,
     closed: written([
       staleDigestCleared(db, eq(items.normalizedUrl, normalizedUrl), page),
-      ...closeItemJobs(db, ownerOf(normalizedUrl).id),
+      ...readingStopped(db, ownerOf(normalizedUrl).id),
     ]),
     queued,
     captured: written([pageCaptured(db, { normalizedUrl, address, page })]),

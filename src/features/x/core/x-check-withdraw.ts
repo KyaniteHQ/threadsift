@@ -1,6 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
 
-import { closeItemJobs } from "../../../core/jobs/job-close.ts";
 import { enqueueRows, openingItemJob } from "../../../core/jobs/job-rows.ts";
 import type { OpenedJobs } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -8,9 +7,10 @@ import type { Ports } from "../../../core/kernel/ports.ts";
 import { beforeWrites, written } from "../../../core/library-hold/change.ts";
 import type { Change } from "../../../core/library-hold/change.ts";
 import { items } from "../../../core/schema/schema.ts";
+import { readingStopped } from "../../item/core/item-reading.ts";
 import { emptiedItem, itemContentDropped } from "../../item/core/item-withdrawal.ts";
-import { itemMediaDropped } from "../../media/core/media-removal.ts";
-import { itemThreadDropped } from "../../thread/core/thread-removal.ts";
+import { itemMediaDropped } from "../../item/core/media-removal.ts";
+import { itemThreadDropped } from "../../item/core/thread-removal.ts";
 import type { Counted, Holding } from "./x-check-state.ts";
 import { dependentsWithdrawn, digestWithdrawn } from "./x-derived-withdraw.ts";
 import { awaitsWithdrawal, committedUnlessHeld, unmoved } from "./x-reply-withdraw.ts";
@@ -29,7 +29,7 @@ function jobsRestarted(
   after: After,
   now: number,
 ): Change<OpenedJobs> {
-  const closed = closeItemJobs(db, sql`${itemId}`);
+  const closed = readingStopped(db, sql`${itemId}`);
 
   if (after === "absent") return { before: [], writes: closed, read: () => [] };
 

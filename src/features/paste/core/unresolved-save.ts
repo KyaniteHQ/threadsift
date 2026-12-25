@@ -10,7 +10,7 @@ import { commit } from "../../../core/library-hold/change.ts";
 import { itemAliases, items } from "../../../core/schema/schema.ts";
 import { itemWhere } from "../../item/core/item-selection.ts";
 import { failedItemAgain, failedNewItem } from "../../item/core/pasted-item.ts";
-import type { Concluded } from "../../media/core/details.ts";
+import type { Concluded } from "../../source/core/details.ts";
 import { foundItem, knownItem } from "./item-queue.ts";
 import type { Existing, Paste, Saved } from "./item-queue.ts";
 

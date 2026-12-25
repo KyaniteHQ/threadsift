@@ -6,12 +6,12 @@ import { isRetryable } from "../../../core/contract/read-outcome.ts";
 import { articleWordCount } from "../../../core/contract/text-projection.ts";
 import type { XReadNote } from "../../../core/contract/x-read-note.ts";
 import { suppliedDropped } from "../../../core/digest-state/supplied-digest.ts";
-import { capturedPageOf } from "../../../core/jobs/captured-page.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { items } from "../../../core/schema/schema.ts";
 import type { ItemRow } from "../../../core/schema/schema.ts";
-import type { Concluded, Content } from "../../media/core/details.ts";
-import type { StoredThread } from "../../thread/core/stored-thread.ts";
+import type { Concluded, Content } from "../../source/core/details.ts";
+import type { StoredThread } from "../../source/core/stored-thread.ts";
+import { capturedPageOf } from "./captured-page.ts";
 import { HOLDS_CONTENT } from "./holds-content.ts";
 
 export type Settled = Pick<ItemRow, "fetch" | "xNote"> &

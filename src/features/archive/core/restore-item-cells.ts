@@ -11,7 +11,7 @@ import {
 } from "../../../core/contract/open-work.ts";
 import { ResurfacedOnSchema } from "../../../core/contract/shelf-contract.ts";
 import { StatusIdSchema, XHandle, X_NAME_MAX } from "../../../core/contract/x-wire.ts";
-import { isStoredPage, takesPage } from "../../../core/jobs/captured-page.ts";
+import { isStoredPage, takesPage } from "../../item/core/captured-page.ts";
 
 export const ITEM_CELLS = {
   article_words: ArticleWordsSchema,

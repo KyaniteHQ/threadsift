@@ -23,10 +23,10 @@ import {
   threadComments,
 } from "../../../core/schema/schema.ts";
 import type { RestoreRow } from "../../../core/schema/schema.ts";
+import { POST_TEXT_FILE, postTextOf } from "../../item/core/post-text.ts";
 import { rebuiltPartWrites } from "../../item/core/search-rebuild.ts";
 import type { RebuiltParts } from "../../item/core/search-rebuild.ts";
-import { POST_TEXT_FILE, postTextOf } from "../../thread/core/post-text.ts";
-import { keptBodiesOfItems, keptCommentIds } from "../../thread/core/thread-selection.ts";
+import { keptBodiesOfItems, keptCommentIds } from "../../item/core/thread-selection.ts";
 import { snapshotted, steppedUnit } from "./restore-unit.ts";
 
 function tagsOfItem() {

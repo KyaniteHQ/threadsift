@@ -3,7 +3,6 @@ import { eq, sql } from "drizzle-orm";
 import { failedAiTask } from "../../../core/ai-tasks/ai-task-rows.ts";
 import type { AiTaskRow } from "../../../core/ai-tasks/ai-task-state.ts";
 import type { XThreadValue } from "../../../core/contract/x-wire.ts";
-import { closeItemJobs } from "../../../core/jobs/job-close.ts";
 import type { JobPorts, JobWrites } from "../../../core/jobs/job-outcome.ts";
 import { enqueueQuietly, jobIsOpen } from "../../../core/jobs/job-rows.ts";
 import { wokenJob } from "../../../core/jobs/job-waiting.ts";
@@ -13,6 +12,7 @@ import { acceptsAnswer } from "../../ai/core/ai-task-progress.ts";
 import { completedAiTask } from "../../ai/core/ai-task-writes.ts";
 import { answeredTask, countedRefusal } from "../../ai/core/bot-task-rows.ts";
 import { withdrawnFetch } from "../../item/core/fetch-result.ts";
+import { readingStopped } from "../../item/core/item-reading.ts";
 import { queuedVerification } from "./x-verify-store.ts";
 
 export type IntakeTask = Readonly<
@@ -54,7 +54,7 @@ export function storedIntake(
 ): JobWrites {
   return [
     ...answeredIntake(db, task, { unavailable: false }),
-    ...closeItemJobs(db, sql`${task.itemId}`, { answering: task.id }),
+    ...readingStopped(db, sql`${task.itemId}`, { answering: task.id }),
     ...queuedVerification(db, { itemId: task.itemId, ...stored }),
   ];
 }
@@ -64,7 +64,7 @@ export function unavailableIntake(db: Database, task: IntakeTask): JobWrites {
 
   return [
     ...answeredIntake(db, task, { unavailable: true }),
-    ...closeItemJobs(db, sql`${itemId}`, { answering: task.id }),
+    ...readingStopped(db, sql`${itemId}`, { answering: task.id }),
     ...withdrawnFetch(db, itemId, "status", "bot-unavailable"),
   ];
 }

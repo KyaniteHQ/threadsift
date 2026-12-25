@@ -14,7 +14,7 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import { digests, items, threadComments, threads } from "../../../core/schema/schema.ts";
-import type { StoredThread } from "./stored-thread.ts";
+import type { StoredThread } from "../../source/core/stored-thread.ts";
 import { digestCoversThread, latestGeneration, readGeneration } from "./thread-generation.ts";
 import { commentReadable, keptByDigest } from "./thread-store.ts";
 import { X_READER_COLUMNS } from "./x-reader-columns.ts";

@@ -1,7 +1,7 @@
 import { withImages } from "../../../core/contract/x-images.ts";
 import type { XPost, XReply, XThreadValue } from "../../../core/contract/x-wire.ts";
-import type { PlacedXPost } from "../../thread/core/stored-thread.ts";
-import { isByAuthor } from "../../thread/core/thread-parse.ts";
+import type { PlacedXPost } from "../../source/core/stored-thread.ts";
+import { isByAuthor } from "../../source/core/thread-parse.ts";
 import { closedBlocks } from "./x-blocks.ts";
 import { PART_SEPARATOR, partBytes, roomAfter } from "./x-inline-room.ts";
 

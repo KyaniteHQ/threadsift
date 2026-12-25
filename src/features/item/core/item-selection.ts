@@ -17,7 +17,6 @@ import {
   itemRevisions,
   items,
 } from "../../../core/schema/schema.ts";
-import { FILLABLE_COLUMNS } from "../../thread/core/thread-view-columns.ts";
 import {
   countQueries,
   filterCounts,
@@ -27,6 +26,7 @@ import {
 } from "./item-filters.ts";
 import type { ItemFilters, ItemScope } from "./item-filters.ts";
 import { LIST_CARD_COLUMNS, VIEW_INPUT_COLUMNS } from "./item-view-columns.ts";
+import { FILLABLE_COLUMNS } from "./thread-view-columns.ts";
 
 const ITEM_IDENTITY = {
   id: items.id,

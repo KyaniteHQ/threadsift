@@ -6,8 +6,8 @@ import { overviewLine } from "../../../core/contract/topic-overview-contract.ts"
 import { TOPIC_USES } from "../../../core/kernel/catalog-uses.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { TOPIC_COLOR, items, topicPages, topics } from "../../../core/schema/schema.ts";
+import { HAS_IMAGE } from "../../item/core/media-reads.ts";
 import { shelfItemOf, shelfItems } from "../../item/core/shelf-item.ts";
-import { HAS_IMAGE } from "../../media/core/media-reads.ts";
 
 const after = (cursor: string | null) => (cursor === null ? undefined : gt(topics.key, cursor));
 

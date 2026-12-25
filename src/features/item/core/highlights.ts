@@ -20,12 +20,12 @@ import type { LibraryChanged, ShownLibrary } from "../../../core/library-hold/li
 import type { Closed } from "../../../core/library-hold/restore-hold.ts";
 import { highlights, items } from "../../../core/schema/schema.ts";
 import type { HighlightRow } from "../../../core/schema/schema.ts";
-import { POST_TEXT_FILE, postTextOf } from "../../thread/core/post-text.ts";
-import { readGeneration } from "../../thread/core/thread-generation.ts";
-import { readableBody } from "../../thread/core/thread-read.ts";
 import { existingHighlight, saveHighlight } from "./highlight-save.ts";
 import type { SavedHighlight } from "./highlight-save.ts";
 import { revisionOf, revisionRead } from "./item-revision-read.ts";
+import { POST_TEXT_FILE, postTextOf } from "./post-text.ts";
+import { readGeneration } from "./thread-generation.ts";
+import { readableBody } from "./thread-read.ts";
 
 type CreatedHighlight =
   | {

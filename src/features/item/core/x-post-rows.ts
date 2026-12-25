@@ -8,7 +8,7 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { jsonArrays } from "../../../core/kernel/json-arrays.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import { digestXPosts, digests, xPosts } from "../../../core/schema/schema.ts";
-import type { XThread } from "./stored-thread.ts";
+import type { XThread } from "../../source/core/stored-thread.ts";
 
 function postRows({ postText, posts }: Readonly<XThread>): ReadonlyArray<string> {
   const text = postText ?? "";

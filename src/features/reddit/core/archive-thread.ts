@@ -9,8 +9,8 @@ import {
   WirePostSchema,
 } from "../../../core/contract/reddit-wire.ts";
 import { refusing } from "../../../core/contract/thread-refusal.ts";
-import { DELETED_BODY } from "../../thread/core/comment-filter.ts";
-import type { RedditThread } from "../../thread/core/stored-thread.ts";
+import { DELETED_BODY } from "../../source/core/comment-filter.ts";
+import type { RedditThread } from "../../source/core/stored-thread.ts";
 import { checkedPost, threadOf } from "./reddit-json.ts";
 
 const ArchiveComment = CommentData.extend({

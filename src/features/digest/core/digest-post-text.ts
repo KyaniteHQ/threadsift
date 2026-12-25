@@ -4,7 +4,7 @@ import { isLastAttempt } from "../../../core/jobs/job-retry.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { logFailure } from "../../../core/kernel/failure-log.ts";
 import { guardedOutcome } from "../../ai/core/guarded-outcome.ts";
-import { readPostText } from "../../thread/core/post-text.ts";
+import { readPostText } from "../../item/core/post-text.ts";
 import { generationCurrent, staleOutcome } from "./digest-input.ts";
 import type { DigestInput } from "./digest-input.ts";
 import { cutDigestInput } from "./digest-prompt.ts";

@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { isThreadSource } from "../../../core/contract/item-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { xPosts } from "../../../core/schema/schema.ts";
-import { commentCandidates } from "../../thread/core/thread-selection.ts";
+import { commentCandidates } from "../../item/core/thread-selection.ts";
 import type { DigestInput } from "./digest-input.ts";
 import { digestPrompt } from "./digest-prompt.ts";
 import type { CatalogNames, DigestPrompt, LinkedPage } from "./digest-prompt.ts";

@@ -7,7 +7,7 @@ import { AI_INPUT_BYTES } from "../src/core/contract/ai-contract.ts";
 import { utf8Length } from "../src/core/contract/encoding.ts";
 import { digestPrompt } from "../src/features/digest/core/digest-prompt.ts";
 import type { LinkedPage } from "../src/features/digest/core/digest-prompt.ts";
-import type { CommentCandidate } from "../src/features/thread/core/thread-selection.ts";
+import type { CommentCandidate } from "../src/features/item/core/thread-selection.ts";
 
 const NO_CATALOG = { topics: [], tags: [] };
 

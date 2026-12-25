@@ -11,7 +11,7 @@ import type {
   XThreadValue,
 } from "../../../core/contract/x-wire.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { isByAuthor } from "../../thread/core/thread-parse.ts";
+import { isByAuthor } from "../../source/core/thread-parse.ts";
 import { authorPartsOf } from "./x-author-thread.ts";
 import { hasPossibleParent, order } from "./x-reply-order.ts";
 import { storedReplyCounts } from "./x-stored-replies.ts";

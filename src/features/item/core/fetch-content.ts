@@ -1,14 +1,14 @@
 import type { SuppliedDigest } from "../../../core/contract/digest-schema.ts";
 import type { XReadNote } from "../../../core/contract/x-read-note.ts";
 import type { ClaimedIntakeJob, JobPorts } from "../../../core/jobs/job-outcome.ts";
-import type { Concluded } from "../../media/core/details.ts";
-import { mediaKeysOf } from "../../media/core/media-writes.ts";
-import { storeMedia } from "../../media/core/store-media.ts";
-import { placePostText } from "../../thread/core/post-text-files.ts";
-import type { StoredThread } from "../../thread/core/stored-thread.ts";
+import type { Concluded } from "../../source/core/details.ts";
+import type { StoredThread } from "../../source/core/stored-thread.ts";
 import { publishFetched } from "./item-publish.ts";
 import type { FetchedContent } from "./item-publish.ts";
+import { mediaKeysOf } from "./media-writes.ts";
+import { placePostText } from "./post-text-files.ts";
 import { fetchedThread, postTextOf } from "./settle.ts";
+import { storeMedia } from "./store-media.ts";
 
 async function settledContent(
   ports: JobPorts,

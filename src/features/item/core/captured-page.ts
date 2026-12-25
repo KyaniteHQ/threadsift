@@ -1,19 +1,19 @@
 import { eq, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
-import { utf8Length } from "../contract/encoding.ts";
-import { HttpUrlSchema } from "../contract/item-wire.ts";
-import { isRefusedLink, parseLink } from "../contract/links.ts";
+import { utf8Length } from "../../../core/contract/encoding.ts";
+import { HttpUrlSchema } from "../../../core/contract/item-wire.ts";
+import { isRefusedLink, parseLink } from "../../../core/contract/links.ts";
 import {
   PAGE_BYTES,
   PAGE_LINK_BYTES,
   SuppliedPageSchema,
   pageRefusal,
-} from "../contract/supplied-page.ts";
-import type { SuppliedPage } from "../contract/supplied-page.ts";
-import type { Database } from "../kernel/database.ts";
-import { parsedJson } from "../kernel/parsed-json.ts";
-import { items, pendingPages } from "../schema/schema.ts";
+} from "../../../core/contract/supplied-page.ts";
+import type { SuppliedPage } from "../../../core/contract/supplied-page.ts";
+import type { Database } from "../../../core/kernel/database.ts";
+import { parsedJson } from "../../../core/kernel/parsed-json.ts";
+import { items, pendingPages } from "../../../core/schema/schema.ts";
 
 export function isStoredPage(stored: string): boolean {
   return utf8Length(stored) <= PAGE_BYTES && parsedJson(SuppliedPageSchema, stored) !== null;

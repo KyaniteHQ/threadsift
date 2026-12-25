@@ -13,9 +13,9 @@ import type { Closed } from "../../../core/library-hold/restore-hold.ts";
 import { highlights, items } from "../../../core/schema/schema.ts";
 import type { HighlightRow } from "../../../core/schema/schema.ts";
 import { STALE } from "../../../core/vault-queue/vault-stale.ts";
-import { readGeneration } from "../../thread/core/thread-generation.ts";
 import { revisionOf, revisionRead } from "./item-revision-read.ts";
 import { highlightPartWrites } from "./search-highlights.ts";
+import { readGeneration } from "./thread-generation.ts";
 
 function revisionHolds(itemId: number, target: Readonly<HighlightTarget>, revision: number): SQL {
   const current = target.kind === "post" ? items.generation : readGeneration(items.id);

@@ -21,9 +21,9 @@ import {
   searchParts,
   topics,
 } from "../../../core/schema/schema.ts";
-import { IMAGE_VIEW_COLUMNS } from "../../media/core/media-reads.ts";
 import { facetCounts, facetQueries, itemConditions, searchSnapshot } from "./item-filters.ts";
 import type { ItemFilters, ItemScope } from "./item-filters.ts";
+import { IMAGE_VIEW_COLUMNS } from "./media-reads.ts";
 import { partMatching } from "./search.ts";
 
 export interface HighlightsRead {

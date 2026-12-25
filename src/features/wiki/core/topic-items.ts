@@ -6,7 +6,7 @@ import { itemImageOf } from "../../../core/contract/item-image.ts";
 import { PAGE_SIZE, pageTail } from "../../../core/contract/paging.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { digests, items } from "../../../core/schema/schema.ts";
-import { IMAGE_VIEW_COLUMNS } from "../../media/core/media-reads.ts";
+import { IMAGE_VIEW_COLUMNS } from "../../item/core/media-reads.ts";
 
 function pageQuery(db: Database, topicId: number, cursor: Readonly<SavedPosition> | null) {
   const after =

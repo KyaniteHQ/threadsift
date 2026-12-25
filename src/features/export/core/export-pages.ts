@@ -4,10 +4,10 @@ import { z } from "zod";
 
 import type { Unfinished } from "../../../core/contract/export-contract.ts";
 import { OPEN_WORK_FIELD, PENDING_PAGE_FIELD } from "../../../core/contract/open-work.ts";
-import { capturedAddressOf, capturedPageOf } from "../../../core/jobs/captured-page.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { items, libraryChanges, suppliedDigests } from "../../../core/schema/schema.ts";
 import { rowKeyColumns } from "../../archive/core/library-changes.ts";
+import { capturedAddressOf, capturedPageOf } from "../../item/core/captured-page.ts";
 import { recordOf } from "./export-record-line.ts";
 import {
   CARRIED_TABLES,

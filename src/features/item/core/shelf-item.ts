@@ -7,9 +7,9 @@ import { DIGEST_VIEW_COLUMNS, digestOn } from "../../../core/digest-state/digest
 import type { Database } from "../../../core/kernel/database.ts";
 import { itemTitle } from "../../../core/kernel/item-title.ts";
 import { digests, githubRepos, items } from "../../../core/schema/schema.ts";
-import { IMAGE_VIEW_COLUMNS } from "../../media/core/media-reads.ts";
 import { READING_COLUMNS } from "./item-selection.ts";
 import { COVER_COLUMNS } from "./item-view-columns.ts";
+import { IMAGE_VIEW_COLUMNS } from "./media-reads.ts";
 
 const SHELF_COLUMNS = {
   id: items.id,

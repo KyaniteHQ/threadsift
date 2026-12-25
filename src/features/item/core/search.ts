@@ -9,7 +9,7 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { jsonArrays } from "../../../core/kernel/json-arrays.ts";
 import { digests, items, searchParts } from "../../../core/schema/schema.ts";
 import type { SearchPartKind } from "../../../core/schema/search-tables.ts";
-import type { Repository } from "../../media/core/details.ts";
+import type { Repository } from "../../source/core/details.ts";
 import { partChunks, partFolded } from "./search-chunks.ts";
 import { PART_GROUPS } from "./search-part-groups.ts";
 

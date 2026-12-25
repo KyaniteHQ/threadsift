@@ -14,7 +14,7 @@ RuleTester.it = (name, run) => {
 };
 
 const inX = join(REPOSITORY_ROOT, "src/features/x/core/x-redigest.ts");
-const inThread = join(REPOSITORY_ROOT, "src/features/thread/core/thread-removal.ts");
+const inThread = join(REPOSITORY_ROOT, "src/features/item/core/thread-removal.ts");
 
 const throughSchema = `import { threads } from "../../../core/schema/schema.ts";
 db.delete(threads);`;

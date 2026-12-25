@@ -15,7 +15,7 @@ import {
   eligibleAmong,
   highlightedComments,
   keptSelection,
-} from "../../thread/core/thread-selection.ts";
+} from "../../item/core/thread-selection.ts";
 import { catalogCurrent, pinnedCatalog, storedTagNames } from "../../wiki/core/catalog.ts";
 import { generationCurrent } from "./digest-input.ts";
 import type { DigestInput } from "./digest-input.ts";

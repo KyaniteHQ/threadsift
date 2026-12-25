@@ -1,6 +1,6 @@
 import { GITHUB_WAIT } from "../../../core/contract/job-contract.ts";
 import { parseLink } from "../../../core/contract/links.ts";
-import type { ClaimingReader } from "../../media/core/source-reader.ts";
+import type { ClaimingReader } from "../../source/core/source-reader.ts";
 import { githubClosing } from "./github-cooldown.ts";
 import { fetchedOfRepository } from "./github-fetch.ts";
 
