@@ -6,11 +6,20 @@ import cloudflareConfig from "../cloudflare.config.ts";
 
 const workerOf = (mode?: string) => cloudflareConfig({ mode, isPreview: false }).worker;
 
-const namesOf = (mode?: string) => {
-  const { name, env } = workerOf(mode);
+const resourcesOf = (mode?: string) => {
+  const { name, env, triggers } = workerOf(mode);
+  const [consumed] = triggers.flatMap((trigger) => ("name" in trigger ? [trigger.name] : []));
 
-  return [name, env.DB, env.FILES, env.JOBS].map((part) => JSON.stringify(part));
+  return [name, env.DB.name, env.FILES.name, env.JOBS.name, consumed];
 };
+
+const named = (worker: string) => [
+  worker,
+  worker,
+  `${worker}-files`,
+  `${worker}-jobs`,
+  `${worker}-jobs`,
+];
 
 describe("a deploy keeps what an owner set on the Worker outside the configuration", () => {
   for (const mode of [undefined, "live"]) {
@@ -37,28 +46,33 @@ describe("only the newest version of a Worker is reachable", () => {
   }
 });
 
-describe("the live demo and an owner's Worker never share a resource", () => {
+describe("each Worker has resources of its own, which a deploy finds again by name", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
   });
 
-  it("names other resources in the mode live", () => {
-    const own = new Set(namesOf());
-
-    assert.deepEqual(
-      namesOf("live").filter((name) => own.has(name)),
-      [],
-    );
+  it("names the resources of a checkout after its Worker", () => {
+    assert.deepEqual(resourcesOf(), named("threadsift"));
   });
 
-  it("names the Queue after the Worker that Workers Builds deploys, so two Instances never share one", () => {
+  it("names them after the Worker that Workers Builds deploys", () => {
     vi.stubEnv("CLOUDFLARE_CI_OVERRIDE_WORKER_NAME", "reading-room");
 
-    const { env, triggers } = workerOf();
+    assert.deepEqual(resourcesOf(), named("reading-room"));
+  });
 
-    assert.equal(env.JOBS.name, "reading-room-jobs");
-    assert.ok(
-      triggers.some((trigger) => "name" in trigger && trigger.name === "reading-room-jobs"),
-    );
+  it("keeps the database and bucket that an older Instance names", () => {
+    vi.stubEnv("THREADSIFT_DATABASE", "old-library");
+    vi.stubEnv("THREADSIFT_BUCKET", "old-files");
+
+    assert.deepEqual(resourcesOf().slice(1, 3), ["old-library", "old-files"]);
+  });
+
+  it("gives the live demo its own, whatever the environment names", () => {
+    vi.stubEnv("CLOUDFLARE_CI_OVERRIDE_WORKER_NAME", "reading-room");
+    vi.stubEnv("THREADSIFT_DATABASE", "old-library");
+    vi.stubEnv("THREADSIFT_BUCKET", "old-files");
+
+    assert.deepEqual(resourcesOf("live"), named("threadsift-live"));
   });
 });

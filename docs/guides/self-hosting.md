@@ -171,7 +171,7 @@ Use a Cloudflare account on the Workers Paid plan with R2 turned on, Node 26 or 
    pnpm exec cf auth login
    ```
 
-3. Deploy. The command creates the Worker `threadsift` with its D1 database, R2 bucket and Queue. When it asks, choose to create new ones.
+3. Deploy. The command creates the Worker `threadsift`, the D1 database `threadsift`, the R2 bucket `threadsift-files` and the Queue `threadsift-jobs`. It uses a resource with that name if your account has one. When a deploy fails halfway, run it again.
 
    ```sh
    pnpm run deploy
@@ -197,7 +197,9 @@ Use a Cloudflare account on the Workers Paid plan with R2 turned on, Node 26 or 
 
 ## Update an Instance on Cloudflare
 
-To update an Instance that you deployed from a checkout, run `git pull`, `pnpm install --frozen-lockfile` and `pnpm run deploy`. If your Worker is not called `threadsift`, put its name in front: `CLOUDFLARE_CI_OVERRIDE_WORKER_NAME=<your Worker> pnpm run deploy`. Without it you get a second, empty Worker. Sign in once with `pnpm exec cf auth login` if you signed in only with Wrangler before.
+To update an Instance that you deployed from a checkout, run `git pull`, `pnpm install --frozen-lockfile` and `pnpm run deploy`. If your Worker is not called `threadsift`, put its name in front: `CLOUDFLARE_CI_OVERRIDE_WORKER_NAME=<your Worker> pnpm run deploy`. Without it you get a second, empty Worker.
+
+A deploy looks for a database with the name of the Worker and a bucket with that name and `-files`. **If yours have other names, name them on every deploy, or the Worker starts with an empty library**: set `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET` the same way. The old resources stay in your account, so a deploy with the right names brings the library back. Sign in once with `pnpm exec cf auth login` if you signed in only with Wrangler before.
 
 An Instance that Cloudflare builds from your own GitHub copy updates through a pull request in that copy:
 
@@ -213,7 +215,8 @@ The **Update from upstream** workflow runs weekly. To check sooner, select it in
 
 A copy with the old Wrangler configuration, a file in its root whose name starts with "wrangler", cannot update by itself, because the release no longer has that file. Its update workflow fails, and the copy keeps running as it is. Move it once:
 
-1. Replace `.github/workflows/update-from-upstream.yml` with [the one from the `release` branch](https://github.com/kyanitehq/threadsift/blob/release/.github/workflows/update-from-upstream.yml).
-2. Run **Update from upstream** in Actions, review its pull request and merge it. The pull request removes the Wrangler configuration. Keep the deploy command `pnpm run deploy`.
+1. Open your Worker in the Cloudflare dashboard and read the names under **Bindings**. When the database `DB` is not named exactly like the Worker, or the bucket `FILES` is not that name with `-files`, open **Settings**, then **Build**, and add the build variables `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET` with the names you read. Without them the update starts with an empty library. Do not move a copy whose bucket has a jurisdiction, because the deploy cannot find that bucket.
+2. Replace `.github/workflows/update-from-upstream.yml` with [the one from the `release` branch](https://github.com/kyanitehq/threadsift/blob/release/.github/workflows/update-from-upstream.yml).
+3. Run **Update from upstream** in Actions, review its pull request and merge it. The pull request removes the Wrangler configuration. Keep the deploy command `pnpm run deploy`.
 
-The Worker keeps its database, its bucket and its secrets, because a deploy reuses what the Worker with that name already has. It gets a Queue named after the Worker, such as `threadsift-jobs`. If yours had another name, delete the old Queue once the new Worker serves.
+The Worker keeps its secrets. It gets a Queue named after the Worker, such as `threadsift-jobs`. If yours had another name, delete the old Queue once the new Worker serves.

@@ -17,6 +17,8 @@ export default defineConfig(({ mode }) => {
   const name = live
     ? LIVE_WORKER
     : (process.env["CLOUDFLARE_CI_OVERRIDE_WORKER_NAME"] ?? OWN_WORKER);
+  const database = (live ? undefined : process.env["THREADSIFT_DATABASE"]) ?? name;
+  const bucket = (live ? undefined : process.env["THREADSIFT_BUCKET"]) ?? `${name}-files`;
   const queue = `${name}-jobs`;
 
   return {
@@ -29,8 +31,8 @@ export default defineConfig(({ mode }) => {
       previewUrls: false,
       assets: { runWorkerFirst: ["/api/*", "/share", "/mcp"] },
       env: {
-        DB: bindings.d1(live ? { name: LIVE_WORKER } : {}),
-        FILES: bindings.r2(live ? { name: `${LIVE_WORKER}-files` } : {}),
+        DB: bindings.d1({ name: database }),
+        FILES: bindings.r2({ name: bucket }),
         JOBS: bindings.queue({ name: queue }),
         AI: bindings.ai(),
         ASSETS: bindings.assets(),
