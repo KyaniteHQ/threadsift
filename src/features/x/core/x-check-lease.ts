@@ -7,8 +7,8 @@ import { bestEffort } from "../../../core/kernel/failure-log.ts";
 import { guardHolds, holdsNoRow } from "../../../core/kernel/guards.ts";
 import { libraryRead, showsLibrary } from "../../../core/kernel/library-identity.ts";
 import { holdsNoRestore } from "../../../core/kernel/restore-hold.ts";
+import { claimingRun } from "../../../core/kernel/scheduled-run.ts";
 import { databaseIdentity, scheduledRuns } from "../../../core/kernel/schema.ts";
-import { claimingRun } from "../../wiki/core/scheduled-claim.ts";
 
 const LEASE_PREFIX = "x-check-lease:";
 

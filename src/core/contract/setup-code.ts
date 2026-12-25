@@ -1,5 +1,5 @@
 import type { SetupCodeStatus } from "./access-contract.ts";
-import type { Crypto } from "./crypto.ts";
+import type { SyncCrypto } from "./sync-crypto.ts";
 
 export const SETUP_CODE_MIN = 32;
 
@@ -36,6 +36,6 @@ export function checkConfiguredCode(code: string | undefined, minimum: number): 
   return code.length < minimum ? { status: "short" } : { status: "set", code };
 }
 
-export function codeProof(crypto: Crypto, typed: string, configured: string): true | null {
+export function codeProof(crypto: SyncCrypto, typed: string, configured: string): true | null {
   return crypto.equal(crypto.sha256(typed), crypto.sha256(configured)) ? true : null;
 }

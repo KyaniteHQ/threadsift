@@ -1,13 +1,13 @@
 import { webUrlOf } from "../../../core/contract/addresses.ts";
 import { embedLinkOf } from "../../../core/contract/article-embed-links.ts";
 import type { EmbedLink } from "../../../core/contract/article-embed-links.ts";
-import type { Crypto } from "../../../core/contract/crypto.ts";
 import { digestOf } from "../../../core/contract/encoding.ts";
 import { fileRouteOf, imageKey } from "../../../core/contract/file-keys.ts";
 import { collapsed } from "../../../core/contract/format.ts";
 import { ITEM_IMAGES_MAX, fits } from "../../../core/contract/image-rules.ts";
 import { imageSize } from "../../../core/contract/image-size.ts";
 import { IMAGE_EXTENSIONS } from "../../../core/contract/image-type.ts";
+import type { SyncCrypto } from "../../../core/contract/sync-crypto.ts";
 import type { FileStore } from "../../../core/kernel/file-store.ts";
 import { altText, inlineImage, rewriteImages } from "../../../core/kernel/markdown-images.ts";
 import type { Edit, MarkdownImage } from "../../../core/kernel/markdown-images.ts";
@@ -59,7 +59,7 @@ interface ArticleMedia {
 interface ImageSink {
   readonly network: Network;
   readonly files: FileStore;
-  readonly crypto: Crypto;
+  readonly crypto: SyncCrypto;
 }
 
 type Source =
@@ -114,7 +114,7 @@ function classify({ destination, alt }: Readonly<MarkdownImage>, base: string): 
 }
 
 function rowOf(
-  crypto: Crypto,
+  crypto: SyncCrypto,
   { source, role, position, alt }: Readonly<Candidate>,
   fetched: Readonly<Downloaded>,
   fileKey: string | null,

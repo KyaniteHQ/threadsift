@@ -2,8 +2,8 @@ import { createHash } from "node:crypto";
 import { constants, fstatSync, openSync, readSync, readdirSync } from "node:fs";
 
 import { VAULT_FILE_BYTES } from "../../core/contract/vault-contract.ts";
+import type { VaultListing } from "../../core/kernel/vault-paths.ts";
 import type { VaultHeld } from "../../core/kernel/vault-target.ts";
-import type { VaultListing } from "../../features/vault/core/vault-paths.ts";
 import { closeVaultFd, inMirrorFolder, inVaultDirectory } from "./vault-directory.ts";
 import type { VaultDirectory } from "./vault-directory.ts";
 import { receiptFolder } from "./vault-folders.ts";

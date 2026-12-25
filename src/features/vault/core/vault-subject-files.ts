@@ -1,6 +1,7 @@
 import { VaultNoteFailure } from "../../../core/contract/vault-note-failure.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { readAgainOnce } from "../../../core/kernel/read-again.ts";
+import { vaultFilePath, vaultNotePath } from "../../../core/kernel/vault-paths.ts";
 import type { VaultSubject } from "../../../core/kernel/vault-subject.ts";
 import { vaultFileSize } from "../../../core/kernel/vault-target.ts";
 import type { VaultFile, VaultTarget } from "../../../core/kernel/vault-target.ts";
@@ -8,7 +9,6 @@ import type { ItemFilePlan } from "../../item-note/core/item-files.ts";
 import { itemNote } from "../../item-note/core/item-note.ts";
 import type { ItemPlanner } from "../../item-note/core/plan-source.ts";
 import { itemWikiSections } from "./vault-markdown.ts";
-import { vaultFilePath, vaultNotePath } from "./vault-paths.ts";
 import { vaultWikiContent } from "./vault-wiki.ts";
 
 const TEXT = new TextEncoder();

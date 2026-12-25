@@ -55,8 +55,8 @@ async function sealedAttempt(
   { origin, sealer, sessionId }: Readonly<Ready>,
   { model, revision }: Readonly<ConnectStartInput>,
 ) {
-  const state = randomSecret(crypto, RANDOM_BYTES);
-  const verifier = randomSecret(crypto, RANDOM_BYTES);
+  const state = randomSecret(RANDOM_BYTES);
+  const verifier = randomSecret(RANDOM_BYTES);
 
   const row = {
     stateDigest: digestOf(crypto, state),

@@ -12,7 +12,7 @@ import {
 } from "node:fs";
 
 import { errnoCodeOf } from "../../core/kernel/failure-log.ts";
-import { vaultFailure } from "../../features/vault/core/vault-failure.ts";
+import { vaultFailure } from "../../core/kernel/vault-failure.ts";
 import { assertVaultDirectories, assertVaultDirectory, closeVaultFd } from "./vault-directory.ts";
 import type { VaultDirectory } from "./vault-directory.ts";
 

@@ -1,5 +1,5 @@
-import type { Crypto } from "../contract/crypto.ts";
 import type { InstanceConfig } from "../contract/instance-config.ts";
+import type { SyncCrypto } from "../contract/sync-crypto.ts";
 import type { AiRuntime } from "./ai-runtime.ts";
 import type { Database } from "./database.ts";
 import type { LoadedFetcher } from "./fetcher.ts";
@@ -21,7 +21,7 @@ export interface Ports {
   readonly vaultFolder: VaultFolder | null;
   readonly pages: PageReader;
   readonly jobs: JobQueue;
-  readonly crypto: Crypto;
+  readonly crypto: SyncCrypto;
   readonly secrets: Sealer | null;
   readonly config: InstanceConfig;
   readonly ai: AiRuntime;

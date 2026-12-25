@@ -1,5 +1,6 @@
 import { VAULT_FILE_BYTES } from "../../../core/contract/vault-contract.ts";
 import { VaultNoteFailure } from "../../../core/contract/vault-note-failure.ts";
+import { vaultNotePath } from "../../../core/kernel/vault-paths.ts";
 import { ofSubject, parkVaultNote } from "../../../core/kernel/vault-queue.ts";
 import type { PendingVaultNote } from "../../../core/kernel/vault-queue.ts";
 import type { VaultSubject } from "../../../core/kernel/vault-subject.ts";
@@ -13,7 +14,6 @@ import type {
 } from "../../../core/kernel/vault-target.ts";
 import { itemPlanner } from "../../item-note/core/plan-source.ts";
 import { vaultContent } from "./vault-content.ts";
-import { vaultNotePath } from "./vault-paths.ts";
 import { subjectFiles } from "./vault-subject-files.ts";
 import type { Reader } from "./vault-subject-files.ts";
 

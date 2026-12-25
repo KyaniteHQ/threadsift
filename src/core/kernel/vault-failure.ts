@@ -1,4 +1,4 @@
-import type { VaultRefusal } from "../../../core/contract/vault-contract.ts";
+import type { VaultRefusal } from "../contract/vault-contract.ts";
 
 type RefusalReason = VaultRefusal["reason"];
 

@@ -1,14 +1,7 @@
 import { fsyncSync, readdirSync, rmdirSync, unlinkSync } from "node:fs";
 
 import { errnoCodeOf } from "../../core/kernel/failure-log.ts";
-import { VaultFileConflict } from "../../core/kernel/vault-target.ts";
-import type {
-  VaultChange,
-  VaultFolder,
-  VaultTarget,
-  VaultWrite,
-} from "../../core/kernel/vault-target.ts";
-import { VaultFailure, vaultFailure } from "../../features/vault/core/vault-failure.ts";
+import { VaultFailure, vaultFailure } from "../../core/kernel/vault-failure.ts";
 import {
   ITEMS_FOLDER,
   isItemFolder,
@@ -16,7 +9,14 @@ import {
   vaultLogMonths,
   vaultPathParts,
   vaultSubjects,
-} from "../../features/vault/core/vault-paths.ts";
+} from "../../core/kernel/vault-paths.ts";
+import { VaultFileConflict } from "../../core/kernel/vault-target.ts";
+import type {
+  VaultChange,
+  VaultFolder,
+  VaultTarget,
+  VaultWrite,
+} from "../../core/kernel/vault-target.ts";
 import {
   INVALID_DIRECTORY,
   assertVaultDirectory,

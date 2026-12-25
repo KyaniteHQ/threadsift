@@ -12,6 +12,7 @@ import { guardedBatch } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { SEALED_AS, sealedCredentialState } from "../../../core/kernel/sealed-secret.ts";
 import type { Sealer } from "../../../core/kernel/sealed-secret.ts";
+import { VaultFailure, refusalReason } from "../../../core/kernel/vault-failure.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
 import {
   mirrorFiles,
@@ -21,7 +22,6 @@ import {
   vaultSettings,
 } from "../../../core/kernel/vault-tables.ts";
 import { ITEM_NOTE_FORMAT } from "../../item-note/core/item-note.ts";
-import { VaultFailure, refusalReason } from "./vault-failure.ts";
 import { vaultGithub } from "./vault-github.ts";
 import { NEW_VAULT_CLAIM, VAULT_CLOCK, vaultFolderIdleAt } from "./vault-state.ts";
 

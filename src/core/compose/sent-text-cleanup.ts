@@ -1,8 +1,8 @@
-import { claimingRun } from "../../features/wiki/core/scheduled-claim.ts";
 import { HOUR_MS } from "../contract/time-units.ts";
 import { leftoverTextsCleared } from "../kernel/ai-task-rows.ts";
 import type { Database } from "../kernel/database.ts";
 import { heldBatch, holdsNoRestore, whileOpen } from "../kernel/restore-hold.ts";
+import { claimingRun } from "../kernel/scheduled-run.ts";
 
 const SENT_TEXT_TASK = "sent-text";
 
