@@ -8,7 +8,7 @@ import { githubRepos, items } from "../../../core/schema/schema.ts";
 import type { StoredThread } from "../../source/core/stored-thread.ts";
 import { HOLDS_CONTENT } from "./holds-content.ts";
 import { POST_TEXT_FILE, postTextOf as storedTextOf } from "./post-text.ts";
-import { captureCompared } from "./thread-read.ts";
+import { captureCompared, captureReads } from "./thread-read.ts";
 
 export type Fresh = Readonly<{
   postText: string | null;
@@ -22,8 +22,8 @@ export type Compared = Readonly<
 
 export const NOT_STORED: Compared = { at: null };
 
-async function currentItem(db: Database, itemId: number) {
-  const [item] = await db
+function currentItem(db: Database, itemId: number) {
+  return db
     .select({
       generation: items.generation,
       held: sql<boolean>`${HOLDS_CONTENT}`.mapWith(Boolean),
@@ -34,9 +34,17 @@ async function currentItem(db: Database, itemId: number) {
     .from(items)
     .leftJoin(githubRepos, eq(githubRepos.itemId, items.id))
     .where(eq(items.id, itemId));
-
-  return item;
 }
+
+export function comparedReads(db: Database, itemId: number) {
+  return [currentItem(db, itemId), ...captureReads(db, itemId)] as const;
+}
+
+type ReadsOf<Statements extends ReadonlyArray<PromiseLike<unknown>>> = {
+  readonly [At in keyof Statements]: Awaited<Statements[At]>;
+};
+
+export type ComparedRows = ReadsOf<ReturnType<typeof comparedReads>>;
 
 function stableText(text: string | null, itemId: number): string | null {
   return text === null ? null : withoutImageAttempts(text, itemId);
@@ -47,14 +55,24 @@ export async function compared(
   itemId: number,
   fresh: Fresh,
 ): Promise<Compared> {
-  const item = await currentItem(ports.db, itemId);
+  return comparedOf(
+    ports.files,
+    itemId,
+    await ports.db.batch(comparedReads(ports.db, itemId)),
+    fresh,
+  );
+}
 
+export async function comparedOf(
+  files: Ports["files"],
+  itemId: number,
+  [[item], ...captures]: ComparedRows,
+  fresh: Fresh,
+): Promise<Compared> {
   if (item === undefined) return NOT_STORED;
 
-  const [storedText, capture] = await Promise.all([
-    storedTextOf(ports.files, itemId, item),
-    captureCompared(ports.db, itemId, fresh.thread),
-  ]);
+  const storedText = await storedTextOf(files, itemId, item);
+  const capture = captureCompared(captures, fresh.thread);
   const sameText = stableText(storedText, itemId) === stableText(fresh.postText, itemId);
 
   return {

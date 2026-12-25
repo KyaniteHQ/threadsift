@@ -6,6 +6,7 @@ import { settled } from "../../../core/jobs/job-outcome.ts";
 import type { ClaimedItemJob } from "../../../core/jobs/job-outcome.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import { defineBasedAiKind } from "../../ai/core/ai-kind.ts";
+import { catalogOf, catalogReads } from "../../wiki/core/catalog.ts";
 import { digestInput, promptCurrent } from "./digest-input.ts";
 import { preparedDigest } from "./digest-prepare.ts";
 import { digestStored } from "./digest-publish.ts";
@@ -27,13 +28,16 @@ export const digestKind = defineBasedAiKind({
   current: promptCurrent,
   holds: promptCurrent,
   prepare: async (ports, job: ClaimedItemJob) => {
-    const [item] = await digestInput(ports.db, job.itemId);
+    const [[item], ...read] = await ports.db.batch([
+      digestInput(ports.db, job.itemId),
+      ...catalogReads(ports.db),
+    ]);
 
     if (item === undefined) {
       return settled({ writes: keptNotUpdated(ports.db, job.itemId, "text-empty") });
     }
 
-    const prepared = await preparedDigest(ports, job, item);
+    const prepared = await preparedDigest(ports, job, item, catalogOf(read));
 
     if (prepared.kind === "settled") return prepared;
 

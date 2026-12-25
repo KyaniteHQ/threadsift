@@ -265,17 +265,24 @@ function sharingSubject(job: ClaimedRow): SQL | null {
   return "restoreId" in job ? eq(jobs.restoreId, job.restoreId) : null;
 }
 
+export function openJobsWhere(db: Database, which: SQL | undefined) {
+  return db.select({ id: jobs.id }).from(jobs).where(and(which, jobOpen()));
+}
+
 async function enqueueOpen(
   ports: JobPorts,
   which: SQL,
   of: Readonly<Record<string, number>>,
 ): Promise<void> {
   await bestEffort({ event: "jobs-not-queued", fields: of }, async () => {
-    await enqueueRows(
-      ports,
-      await ports.db.select({ id: jobs.id }).from(jobs).where(and(which, jobOpen())),
-    );
+    await enqueueRows(ports, await openJobsWhere(ports.db, which));
   });
+}
+
+export function openSubjectJobs(db: Database, job: ClaimedRow) {
+  const sharing = sharingSubject(job);
+
+  return sharing === null ? [] : [openJobsWhere(db, sharing)];
 }
 
 export async function enqueueSubjectJobs(ports: JobPorts, job: ClaimedRow): Promise<void> {

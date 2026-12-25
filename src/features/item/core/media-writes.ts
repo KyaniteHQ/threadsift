@@ -4,24 +4,15 @@ import type { BatchItem } from "drizzle-orm/batch";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { MediaKind, MediaOutcome, MediaRole } from "../../../core/schema/media-tables.ts";
 import { media } from "../../../core/schema/schema.ts";
-import { copiesOf, capturedFiles } from "../../../core/stored-files/item-file-objects.ts";
 import type { MediaRowValue } from "./article-images.ts";
 
 const FIELD = (name: string) => sql.raw(`json_extract(value, '$.${name}')`);
 
-export async function mediaKeysOf(db: Database, itemId: number): Promise<ReadonlyArray<string>> {
-  const [copies, rows] = await db.batch([
-    copiesOf(db, itemId),
-    db
-      .select({ key: media.fileKey })
-      .from(media)
-      .where(and(eq(media.itemId, itemId), isNotNull(media.fileKey))),
-  ] as const);
-
-  return capturedFiles(
-    rows.flatMap(({ key }) => (key === null ? [] : [key])),
-    copies,
-  );
+export function mediaKeysOf(db: Database, itemId: number) {
+  return db
+    .select({ key: media.fileKey })
+    .from(media)
+    .where(and(eq(media.itemId, itemId), isNotNull(media.fileKey)));
 }
 
 function incomingColumns(itemId: number) {

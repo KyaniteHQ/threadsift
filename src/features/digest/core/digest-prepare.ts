@@ -6,6 +6,7 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import { guardedOutcome } from "../../ai/core/guarded-outcome.ts";
 import { readCatalog } from "../../wiki/core/catalog.ts";
+import type { Catalog } from "../../wiki/core/catalog.ts";
 import { hoppedPage } from "./digest-hop.ts";
 import { generationCurrent } from "./digest-input.ts";
 import type { DigestInput } from "./digest-input.ts";
@@ -19,7 +20,7 @@ type DigestPrepared =
   | { readonly kind: "settled"; readonly outcome: JobOutcome }
   | {
       readonly kind: "ask";
-      readonly catalog: Awaited<ReturnType<typeof readCatalog>>;
+      readonly catalog: Catalog;
       readonly prompt: ReadyPrompt;
     };
 
@@ -49,6 +50,7 @@ export async function preparedDigest(
   ports: JobPorts,
   job: Readonly<ClaimedItemJob>,
   item: Readonly<DigestInput>,
+  read?: Catalog,
 ): Promise<DigestPrepared> {
   const filed = await readDigestText(ports, job, item);
 
@@ -64,7 +66,8 @@ export async function preparedDigest(
     );
   }
 
-  const catalog = await readCatalog(ports.db);
+  const catalog =
+    read !== undefined && item.linkedUrl === null ? read : await readCatalog(ports.db);
   const prompt = await modelInput(ports.db, item, filed.text, catalog, hop.page);
 
   if (prompt.kind === "too-large") {

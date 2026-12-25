@@ -6,14 +6,13 @@ import { catalogKey } from "../../../core/contract/catalog-key.ts";
 import type { Digest } from "../../../core/contract/digest-schema.ts";
 import { itemTagsSet } from "../../../core/digest-state/item-tags.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { amongJson } from "../../../core/kernel/sql-expressions.ts";
 import { statementsOf } from "../../../core/library-hold/change.ts";
 import { loggedDigest, loggedTopic } from "../../../core/log/log-writes.ts";
 import { tags, topics } from "../../../core/schema/schema.ts";
 import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 import { itemPlaced } from "../../item/core/item-rows.ts";
 import { CATALOG_VERSION, bumpVersion } from "./catalog.ts";
-import { pinnedDigest } from "./pins.ts";
+import { pinReads, pinnedDigest } from "./pins.ts";
 import { departingOverview, openingOverview } from "./topic-departure.ts";
 
 function catalogEntries(digest: Readonly<Digest>) {
@@ -34,12 +33,10 @@ function catalogEntries(digest: Readonly<Digest>) {
 
 type CatalogEntries = Readonly<ReturnType<typeof catalogEntries>>;
 
-async function storedTagNames(db: Database, entries: CatalogEntries) {
-  const known = await db
-    .select({ key: tags.key, name: tags.name })
-    .from(tags)
-    .where(amongJson(tags.key, entries.tagKeys));
-
+function storedTagNames(
+  known: ReadonlyArray<Readonly<{ key: string; name: string }>>,
+  entries: CatalogEntries,
+) {
   const named = new Map(known.map(({ key, name }) => [key, name]));
   const wanted = entries.tags.map(({ key, name }) => ({ key, name: named.get(key) ?? name }));
 
@@ -107,9 +104,10 @@ export interface PlacedDigest {
 }
 
 export async function placedDigest(db: Database, digest: Readonly<Digest>): Promise<PlacedDigest> {
-  const pinned = await pinnedDigest(db, digest);
+  const [pins, knownTags] = await db.batch(pinReads(db, digest));
+  const pinned = pinnedDigest(digest, pins);
   const entries = catalogEntries({ ...digest, tags: pinned.tags, topic: pinned.topic });
-  const tagNames = await storedTagNames(db, entries);
+  const tagNames = storedTagNames(knownTags, entries);
   const topicKey = entries.topic.key;
   const { tagKeys } = entries;
 

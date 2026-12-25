@@ -39,18 +39,32 @@ function topNames(db: Database, table: Readonly<SQLWrapper>, uses: Readonly<SQLW
     .limit(CATALOG_NAME_LIMIT);
 }
 
-export async function readCatalog(db: Database) {
-  const [version, topicNames, tagNames] = await db.batch([
+export function catalogReads(db: Database) {
+  return [
     catalogVersionRow(db),
     topNames(db, topics, TOPIC_USES),
     topNames(db, tags, TAG_USES),
-  ]);
+  ] as const;
+}
 
+type NameRows = ReadonlyArray<Readonly<{ name: string }>>;
+
+export function catalogOf([version, topicNames, tagNames]: readonly [
+  version: ReadonlyArray<Readonly<{ version: number }>>,
+  topics: NameRows,
+  tags: NameRows,
+]) {
   return {
     version: versionOf(version),
     topics: topicNames.map(({ name }) => name),
     tags: tagNames.map(({ name }) => name),
   };
+}
+
+export type Catalog = ReturnType<typeof catalogOf>;
+
+export async function readCatalog(db: Database): Promise<Catalog> {
+  return catalogOf(await db.batch(catalogReads(db)));
 }
 
 function bumpedWhen(db: Database, when: SQL, by: SQL) {
