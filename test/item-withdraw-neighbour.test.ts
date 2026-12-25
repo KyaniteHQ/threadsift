@@ -102,7 +102,7 @@ const WITHDRAWALS: Readonly<Record<string, Case>> = {
   },
   "the text of its Digest": {
     change: (db, { itemId }) =>
-      itemRedigested(db, itemId, { generation: 9, comments: { held: [], staying: [] } }),
+      itemRedigested(db, itemId, { generation: 8, comments: { held: [], staying: [] } }),
     left: { thread_comments: 2, threads: 1 },
   },
 };
@@ -132,6 +132,13 @@ it.each(Object.entries(WITHDRAWALS))(
       const untouched = itemRows(instance, beside.itemId);
 
       const shown = await shownBy(db, 1);
+
+      assert.equal(
+        database.count(
+          "select count(*) as n from (select id from x_posts where item_id = 1 intersect select id from x_posts where item_id = 3 union all select * from (select id from thread_comments where item_id = 1 intersect select id from thread_comments where item_id = 3))",
+        ),
+        5,
+      );
 
       assert.deepEqual(counts(), FULL);
       assert.deepEqual(

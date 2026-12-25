@@ -10,12 +10,12 @@ import { digestWithdrawn } from "./x-derived-withdraw.ts";
 export function redigested(
   db: Database,
   itemId: number,
-  { generation, ...replaced }: Readonly<Redigested>,
+  replaced: Readonly<Redigested>,
 ): Change<OpenedJobs> {
   const digest = digestAfterFetch(db, { itemId, unchanged: false });
   const steps = sequence({
     digest: digestWithdrawn(db, itemId),
-    item: itemRedigested(db, itemId, { ...replaced, generation: generation + 1 }),
+    item: itemRedigested(db, itemId, replaced),
     opened: { before: [], writes: digest.writes, read: digest.opened },
   });
 

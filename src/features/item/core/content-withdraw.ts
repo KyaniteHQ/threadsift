@@ -191,8 +191,10 @@ export function lostHighlightsWithdrawn(db: Database, itemId: number, lost: Read
 }
 
 export function itemRedigested(db: Database, itemId: number, replaced: Readonly<Redigested>) {
+  const generation = replaced.generation + 1;
+
   return written([
-    ...latestThreadMoved(db, itemId, replaced.generation),
-    ...redigestedItem(db, itemId, replaced),
+    ...latestThreadMoved(db, itemId, generation),
+    ...redigestedItem(db, itemId, { ...replaced, generation }),
   ]);
 }
