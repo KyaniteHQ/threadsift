@@ -13,12 +13,7 @@ import type { Env } from "../src/targets/worker/ports.ts";
 import { databaseOf, instanceDatabase } from "./instance-database.ts";
 import { Instance } from "./instance.ts";
 
-interface Binding {
-  readonly prepare: (query: string) => object;
-  readonly batch: (statements: ReadonlyArray<object>) => Promise<object>;
-}
-
-async function schema(binding: Binding) {
+async function schema(binding: Env["DB"]) {
   using local = instanceDatabase();
   const source = databaseOf(local.file);
   const migration = source.latestMigration();
@@ -59,7 +54,7 @@ export async function workerRestore(t: TestContext) {
     if (previous === undefined) delete process.env["CLOUDFLARE_CF_FETCH_ENABLED"];
     else process.env["CLOUDFLARE_CF_FETCH_ENABLED"] = previous;
   });
-  const proxy = await getPlatformProxy<Omit<Env, "DB"> & { readonly DB: Binding }>({
+  const proxy = await getPlatformProxy<Env>({
     configPath,
     persist: false,
     envFiles: [],

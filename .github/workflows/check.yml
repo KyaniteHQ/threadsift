@@ -39,7 +39,6 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
       - run: tools/docs-skip.sh delete
-      - run: pnpm run build
       - run: pnpm run build:worker
       - run: pnpm run test:worker
 

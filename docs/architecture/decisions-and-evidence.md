@@ -76,7 +76,11 @@ Build the ports for each request, never once for each isolate. Cloudflare reuses
 
 ## Worker startup
 
-`cf` builds the Worker with Wrangler, whose default bundling compiles dynamic imports at startup, so the Worker's own build splits its modules and `wrangler.config.ts` sets `noBundle`, and a static import of the handlers in the entry makes startup too slow. No check measures the startup time. Cloudflare refuses an upload that starts too slowly, and the deploy uploads after it has applied the live migrations. `pnpm run build:worker` must not reach Cloudflare or need a token.
+The entry imports the handlers only when the first event arrives, and the Cloudflare Vite plugin keeps each such import in a file of its own, so a start compiles little. A static import of the handlers made a local start about 180 ms slower (12 starts each, 25 December 2026). No check measures the startup time. Cloudflare refuses an upload that starts too slowly, and the deploy uploads after it has applied the live migrations. `pnpm run build:worker` must not reach Cloudflare or need a token.
+
+## Worker migrations
+
+The Worker applies the migrations of its own build before the first request, job or tick of each isolate, as the container does at its start. So an Instance works after any deploy, one through the Deploy to Cloudflare button included, which runs no migration. A new isolate pays one short query for it. The ledger is the table `d1_migrations` of `cf d1 migrations apply`, so both can be used. The live deploy still migrates first, because its rollback must know the time of the last migration.
 
 ## Speed
 

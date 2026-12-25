@@ -27,6 +27,7 @@ export function themeScriptPlugin(): Plugin {
 
   return {
     name: "threadsift-theme-script",
+    applyToEnvironment: ({ name }) => name === "client",
     configureServer: (server) => {
       server.middlewares.use(SERVE_ADDRESS, (_request, response) => {
         response.setHeader("Content-Type", "text/javascript");

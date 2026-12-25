@@ -18,7 +18,7 @@ import { storedSettings } from "./look/use-settings.ts";
 const container = document.querySelector("#root");
 
 if (container === null) {
-  throw new Error("web/index.html has no #root element");
+  throw new Error("index.html has no #root element");
 }
 
 const settings = storedSettings();

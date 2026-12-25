@@ -104,7 +104,8 @@
     "src/features/restore/core/restore-undo.ts",
     "src/features/wiki/core/catalog.ts",
     "src/features/wiki/core/proposal-lifecycle.ts",
-    "src/targets/node/database.ts"
+    "src/targets/node/database.ts",
+    "src/targets/worker/migrate.ts"
   ],
   "doors": {
     "access": [

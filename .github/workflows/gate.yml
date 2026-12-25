@@ -213,8 +213,6 @@ jobs:
         with:
           cache: "false"
       - if: steps.head.outputs.current == 'true'
-        run: pnpm run build
-      - if: steps.head.outputs.current == 'true'
         name: Migrate the live database and deploy the live Worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

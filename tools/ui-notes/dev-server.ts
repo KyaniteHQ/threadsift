@@ -3,7 +3,7 @@ import type { IncomingHttpHeaders } from "node:http";
 import { createServer as createSocketServer } from "node:net";
 import { join } from "node:path";
 
-import { createServer, resolveConfig } from "vite";
+import { createServer } from "vite";
 import type { Plugin, ProxyOptions, ViteDevServer } from "vite";
 
 import { errnoCodeOf } from "../../src/core/kernel/failure-log.ts";
@@ -17,13 +17,7 @@ const PROXIED_PATHS = ["/api", "/share"];
 
 const SIGN_OUT_PATHS: ReadonlySet<string> = new Set(["/api/logout", "/api/logout/all"]);
 
-const PRIVATE_PATHS = [
-  "**/docs/private/**",
-  "**/design/prototype/data.json",
-  "**/design/prototype/img/**",
-];
-
-const ENTRY = "/src/app/ui-notes.tsx";
+const ENTRY = "/web/src/app/ui-notes.tsx";
 
 function uiNotesEntry(): Plugin {
   const script = `import { mountUiNotes } from ${JSON.stringify(ENTRY)};
@@ -98,12 +92,6 @@ async function withoutExitHook(create: () => Promise<ViteDevServer>): Promise<Vi
   return server;
 }
 
-async function denied(root: string): Promise<ReadonlyArray<string>> {
-  const { server } = await resolveConfig({ configFile: false, root, logLevel: "silent" }, "serve");
-
-  return [...server.fs.deny, ...PRIVATE_PATHS];
-}
-
 export async function requireAppPort(): Promise<void> {
   const probe = createSocketServer();
 
@@ -135,18 +123,16 @@ export async function startDevServer(
   instance: { readonly base: string; readonly cookie: string },
   allowedHost: string,
 ): Promise<Stoppable> {
-  const deny = [...(await denied(join(root, "web")))];
   const server = await withoutExitHook(() =>
     createServer({
-      configFile: join(root, "vite.config.ts"),
-      root: join(root, "web"),
+      configFile: join(root, "vite.web.config.ts"),
+      root,
       plugins: [uiNotesEntry(), proxyGuard()],
       server: {
         host: APP_HOST,
         port: APP_PORT,
         strictPort: true,
         allowedHosts: [allowedHost],
-        fs: { deny },
         proxy: {
           "/api": instanceProxy(instance.base, instance.cookie),
           "/share": instanceProxy(instance.base, instance.cookie),

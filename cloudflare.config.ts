@@ -9,13 +9,13 @@ const LIVE_NAMES: typeof ownNames = {
   queue: "threadsift-live-jobs",
 };
 
-const LOCAL_DATABASE_ID = "00000000-0000-4000-8000-000000000000";
+const MODES = new Set([undefined, "live", "production", "development"]);
 
 const BINDINGS_SET_OUTSIDE = ["plain_text", "json", "secret_text", "secret_key"];
 
 export default defineConfig(({ mode }) => {
-  if (mode !== undefined && mode !== "live" && mode !== "local") {
-    throw new Error(`Unknown mode ${mode}: use live, local or none`);
+  if (!MODES.has(mode)) {
+    throw new Error(`Unknown mode ${String(mode)}: use live or none`);
   }
 
   const names = mode === "live" ? LIVE_NAMES : ownNames;
@@ -24,22 +24,19 @@ export default defineConfig(({ mode }) => {
   return {
     worker: {
       name: names.worker,
-      entrypoint: "dist/worker-modules/index.mjs",
+      entrypoint: "src/targets/worker/index.ts",
       compatibilityDate: "2026-11-19",
       compatibilityFlags: ["nodejs_compat", "global_fetch_strictly_public"],
       ...(mode === "live" ? { workersDev: true } : null),
       previewUrls: false,
       assets: { runWorkerFirst: ["/api/*", "/share", "/mcp"] },
       env: {
-        DB: bindings.d1({
-          name: names.database,
-          ...(mode === "local" ? { id: LOCAL_DATABASE_ID } : null),
-        }),
+        DB: bindings.d1({ name: names.database }),
         FILES: bindings.r2({ name: names.bucket }),
         JOBS: bindings.queue({ name: names.queue }),
         AI: bindings.ai(),
         ASSETS: bindings.assets(),
-        ...(mode === "local"
+        ...(mode === "development"
           ? null
           : {
               ...Object.fromEntries(suppliedSecrets.map((secret) => [secret, bindings.secret()])),

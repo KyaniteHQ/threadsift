@@ -10,6 +10,7 @@ import { bindingRunner } from "./ai-binding.ts";
 import type { AiBinding } from "./ai-binding.ts";
 import { r2FileStore } from "./file-store.ts";
 import type { FilesBucket } from "./file-store.ts";
+import type { MigratedDatabase } from "./migrate.ts";
 import { workerNetwork } from "./network.ts";
 import { workerPageReader } from "./page-reader.ts";
 
@@ -22,7 +23,7 @@ const MAX_QUEUE_DELAY_SECONDS = 86_400;
 const QUEUE_BATCH_MESSAGES = 100;
 
 export interface Env extends SettingVariables {
-  readonly DB: Parameters<typeof drizzle>[0];
+  readonly DB: MigratedDatabase;
   readonly FILES: FilesBucket;
   readonly JOBS: Readonly<{
     sendBatch: (

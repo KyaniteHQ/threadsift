@@ -14,7 +14,7 @@ What the workflow files and tools do not show: why they work as they do, and the
 
 ## Jobs without Nix
 
-The jobs of a pull request and of a push to `main` use no Nix, so a broken devenv setup does not fail them. It shows locally, in the live check, in the store workflow or at a release, which do use Nix. The devenv tasks and the gate share `tools/image-build.sh` and `tools/worker-local.sh`.
+The jobs of a pull request and of a push to `main` use no Nix, so a broken devenv setup does not fail them. It shows locally, in the live check, in the store workflow or at a release, which do use Nix. The devenv tasks and the gate share `tools/image-build.sh` and `smoke/worker-server.ts`.
 
 - pnpm 12 reads `pnpm_config_store_dir` and ignores `npm_config_store_dir`.
 - `setup-pnpm` reuses `node_modules` only on an exact match of the lockfile and the files beside it. A key that falls back to an older entry makes the cache grow with every update, until unpacking it takes longer than a fresh install. The `extension` and `deploy` jobs switch the cache off: the first so that every pull request proves an install from the registry, the second because it holds the Cloudflare token.
