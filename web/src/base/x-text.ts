@@ -45,7 +45,7 @@ export const X_NOTICES: Readonly<Record<XNoticeKey, string>> = {
     "Couldn’t read this X post because Grok Bot’s saved address isn’t a public HTTPS address. Change it under Grok Bot in Settings or choose another reader under X posts, then paste the link again.",
   "bot-timed-out": "Grok Bot didn’t finish reading this X post in time.",
   "bot-failed":
-    "Couldn’t read this X post through Grok Bot. Run Test under Grok Bot in Settings, then paste the link again.",
+    "Couldn’t read this X post through Grok Bot. Press Test under Grok Bot in Settings, then paste the link again.",
   "bot-unavailable": "Grok Bot said it can’t read this X post.",
   ...X_API_NOTICES,
   "x-unconfirmed":

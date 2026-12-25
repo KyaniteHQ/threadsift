@@ -13,7 +13,7 @@ import { plural } from "../base/plural.ts";
 export const AI_TEXT = {
   "key-needed":
     "An API key is needed on the first save or after changing Provider or Base URL. Enter a key and save again.",
-  "provider-busy": "The provider is busy or failing. Try Verify again later.",
+  "provider-busy": "The provider is busy or failing. Press Verify again later.",
 
   publicUrlHelp:
     "Use a public HTTPS address. A private address, such as Ollama on your home network, works only in a container install.",
@@ -22,7 +22,7 @@ export const AI_TEXT = {
   fixedRedirect:
     "The provider answered with a redirect. Try again later or choose another provider.",
   redirected: "The Base URL redirected. Enter the final address instead.",
-  help: "The saved provider makes a digest for each new item that has text. Verify makes one from a short sample and adds no item.",
+  help: "The saved provider makes a digest for each new item that has text. Verify makes a real digest from a short sample and adds no item.",
   provider: "Provider",
   compatible: "OpenAI-compatible URL",
   openrouter: "OpenRouter",
@@ -45,7 +45,7 @@ export const AI_TEXT = {
   botWrongKey:
     "Grok Bot rejected the saved key or address. Check them with Test under Grok Bot in Settings, then press Verify again.",
   botUnreachable:
-    "Couldn’t send the task to Grok Bot. It didn’t answer, returned an error or has no routine at that address. Run Test under Grok Bot in Settings, then press Verify again.",
+    "Couldn’t send the task to Grok Bot. It didn’t answer, returned an error or has no routine at that address. Press Test under Grok Bot in Settings, then press Verify again.",
   botRefused:
     "Threadsift rejected the saved Grok Bot address, so nothing was sent. Change it under Grok Bot in Settings to a public HTTPS address with no username, password, query or fragment.",
   workersAiHelp:
@@ -87,7 +87,7 @@ export const AI_TEXT = {
   cliChoice: "Model and effort",
   customMissing: "Choose a model or an effort.",
   recommendationFallback:
-    "The installed CLI doesn’t support the recommended model and effort yet, so it uses its own defaults.",
+    "The installed CLI doesn’t support the recommended model and effort yet, so the CLI uses its own defaults.",
   cliChoices: {
     recommended: {
       label: "Recommended ({model})",
@@ -193,13 +193,13 @@ export const AI_TEXT = {
   "cut-off":
     "The provider cut off the digest at its output limit. Choose a model that answers briefly in JSON or has a larger output limit, then save again.",
   unreachable: "Couldn’t reach the provider. Check the Base URL and the network connection.",
-  timeout: "The provider took too long to answer. Try Verify again.",
+  timeout: "The provider took too long to answer. Press Verify again.",
   refused: "Enter an HTTP or HTTPS address with no username, password, query or fragment.",
   refusedPublic: "Enter a public HTTPS address with no username, password, query or fragment.",
   "not-configured": "Save a provider first.",
   "bot-error":
     "Grok Bot took the task but reported an error. Check the bot in Grok, then press Verify again.",
-  "bot-busy": `Grok Bot already has ${String(GROK_BOT_IN_FLIGHT)} tasks waiting, so Threadsift sent none. Try Verify again later.`,
+  "bot-busy": `Grok Bot already has ${String(GROK_BOT_IN_FLIGHT)} tasks waiting, so Threadsift sent none. Press Verify again later.`,
   "provider-unavailable":
     "This provider isn’t available on this instance. Choose another provider.",
 } as const;

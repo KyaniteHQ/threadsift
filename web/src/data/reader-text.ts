@@ -95,8 +95,7 @@ export const KEEP_RESTORING =
   "Couldn’t keep this highlight during a restore. Press Highlight again after it finishes, or cancel it under Backup in Settings.";
 export const KEEP_REFUSED =
   "Couldn’t keep this highlight. Select a smaller passage without pictures, footnotes or code.";
-export const SELECT_FAILED =
-  "Can’t highlight text because part of the page didn’t load. Reload the page.";
+export const SELECT_FAILED = "Can’t highlight text because part of the page didn’t load.";
 export const REMOVE_FAILED = "Couldn’t remove this highlight. Try again.";
 
 export const KEEP_STALE =

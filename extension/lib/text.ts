@@ -20,7 +20,7 @@ export const TEXT = {
   tokenRefused:
     "Threadsift rejected the saved agent token because it’s wrong or revoked. Create a new one under Agent tokens in Threadsift’s Settings, then enter it in Threadsift extension settings.",
   deleteRefused:
-    "The saved item is unchanged because replacing it needs the Delete scope. Create a token with Read, Add and Delete under Agent tokens in Threadsift’s Settings, then enter it in Threadsift extension settings.",
+    "The saved item is unchanged because replacing it needs the Delete scope. Nothing else in the extension does. Create a token with Read, Add and Delete under Agent tokens in Threadsift’s Settings, then enter it in Threadsift extension settings.",
   scopeRefused:
     "Couldn’t save this page because the agent token needs the Read and Add scopes. Create a token with both under Agent tokens in Threadsift’s Settings, then enter it in Threadsift extension settings.",
   tooLarge: "The text on this page is too long to save.",

@@ -28,7 +28,7 @@ export const X_API_TEXT = {
   checkError:
     "Enter a daily check limit from {checkMin} to 100 USD. Use a period or comma, with up to 6 decimal places.",
   checkHelp:
-    "The daily check runs once per UTC day. It removes the content of posts X no longer shows, which leaves link-only items, and rereads edited posts. It reserves {batchPrice} per stored post, then counts what X bills. After an interrupted run, that day’s count can differ from X’s bill. A post deleted up to an hour before the check may stay until the next day. Check now removes the same posts right away but doesn’t look for edits. It costs {price} per post X still shows. Both use the daily check limit, which is separate from the reading limit.",
+    "The daily check runs once per UTC day. It removes the content of posts X no longer shows, which leaves link-only items, and rereads edited posts. It reserves {batchPrice} per stored post, then counts what X bills. After an interrupted run, that day’s count can differ from X’s bill. A post deleted up to an hour before the check may stay until the next day. Check now looks for the same posts but not for edits. It costs {price} per post X still shows. Both use the daily check limit, which is separate from the reading limit.",
   checkNow: "Check now",
   checkingNow: "Checking…",
   checkNeed:
@@ -151,12 +151,12 @@ export const VERIFY_REFUSALS = {
     "X blocked this instance’s IP address. Check the allowed addresses in X’s developer console.",
   "api-out-of-credits":
     "X reports no credit left on your developer account. Check the balance in X’s developer console.",
-  "api-rate-limited": "X is limiting requests. Try Verify token again later.",
+  "api-rate-limited": "X is limiting requests. Press Verify token again later.",
   "api-refused":
     "X refused the balance request. Check your developer app’s access in X’s developer console.",
   "api-unreachable": "Couldn’t reach X. Check the network connection and try again.",
   "api-answer-refused":
-    "Threadsift couldn’t read X’s balance answer. Try Verify token again later.",
+    "Threadsift couldn’t read X’s balance answer. Press Verify token again later.",
   "day-limit":
     "Today’s UTC spend limit has no room left for Verify token. Raise the limit or try again on another UTC day.",
 } as const satisfies Readonly<Record<XApiVerifyRefusal, string>>;

@@ -37,7 +37,7 @@ The extension sends data to the Threadsift address you enter in settings: your o
 With “Fill saved Reddit items” off, the extension reads no Reddit page in the background (its only background script runs on your Threadsift host and reads no page content). While on, a script runs on every HTTPS page of reddit.com and its subdomains, including background tabs. It reads only the page’s address, checks post or comment pages with your instance and does nothing on other Reddit pages. What it reads and sends:
 - Website content: when you press the toolbar button, it sends the page’s address, readable text, image, video and embedded media addresses, and the title, author and publication date when the page names them. With “Fill saved Reddit items” on, when a Reddit tab (including a background tab) loads or navigates to a post or comment your instance holds without its thread, it reads and sends the thread with your Reddit session without a press. In a Reddit tab, it sends the post and comments as Reddit returns them, with authors’ usernames.
 - Web browsing activity: a Reddit tab that loads or navigates to a post or comment (including a background tab) sends its address only while Fill saved Reddit items is on (Firefox asks for your consent when you turn it on). It asks your instance if that link is saved without its thread, and reads and sends the thread only then. With the setting off, it sends no address of unsaved pages.
-- Authentication information: your agent token goes with each request to your instance, never to reddit.com. The extension reads reddit.com’s reddit_session cookie only when you select Connect Reddit or Reconnect, sends it to your instance and doesn’t store it.
+- Authentication information: your agent token goes with each request to your instance, never to reddit.com. The extension reads reddit.com’s reddit_session cookie only when you press Connect Reddit or Reconnect, sends it to your instance and doesn’t store it.
 
 Settings pages ask your instance for the Reddit account’s state when they open. Local extension storage holds your Threadsift address, agent token and Fill saved Reddit items setting; removing the extension removes them. You control what your instance does with saved data. The instance is open source at https://github.com/KyaniteHQ/threadsift.
 ```
@@ -91,7 +91,7 @@ Only Connect Reddit and Reconnect ask for this optional permission. The permissi
 #### Optional host permissions
 
 ```text
-All host permissions are optional and grant nothing at install: any https host for a self-hosted instance, and http only on localhost and 127.0.0.1. At Save settings, the extension requests the host of the person’s Threadsift address. One grant covers every port of that host. The browser shows its prompt, which names the host, when the extension does not hold it yet. Saving a host the extension already holds, on any port, shows no prompt. The extension requests reddit.com and its subdomains only when the person turns on “Fill saved Reddit items” or selects Connect Reddit or Reconnect. It removes every other host it holds. If the browser refuses a removal, that host stays granted and the extension logs it.
+All host permissions are optional and grant nothing at install: any https host for a self-hosted instance, and http only on localhost and 127.0.0.1. At Save settings, the extension requests the host of the person’s Threadsift address. One grant covers every port of that host. The browser shows its prompt, which names the host, when the extension does not hold it yet. Saving a host the extension already holds, on any port, shows no prompt. The extension requests reddit.com and its subdomains only when the person turns on “Fill saved Reddit items” or presses Connect Reddit or Reconnect. It removes every other host it holds. If the browser refuses a removal, that host stays granted and the extension logs it.
 ```
 
 ### Remote code
@@ -106,7 +106,7 @@ Tick Website content, Web history and Authentication information. Web history co
 
 ### Description
 
-Mozilla advises each add-on to describe why it requests its permissions in its description ([Request the right permissions](https://extensionworkshop.com/documentation/develop/request-the-right-permissions/)), and the Developer Hub has no field per permission. Enter the Detailed description, then the heading line below and the text under each permission heading, in this order, each as its own paragraph. Firefox Add-ons keeps the `description` of an add-on to 15,000 characters ([addons-server add-on model](https://github.com/mozilla/addons-server/blob/a2900ac9c4fef3c99ba06849f3754e930c2d6894/src/olympia/addons/models.py#L486)), and the Detailed description with every text below holds 7,413 characters.
+Mozilla advises each add-on to describe why it requests its permissions in its description ([Request the right permissions](https://extensionworkshop.com/documentation/develop/request-the-right-permissions/)), and the Developer Hub has no field per permission. Enter the Detailed description, then the heading line below and the text under each permission heading, in this order, each as its own paragraph. Firefox Add-ons keeps the `description` of an add-on to 15,000 characters ([addons-server add-on model](https://github.com/mozilla/addons-server/blob/a2900ac9c4fef3c99ba06849f3754e930c2d6894/src/olympia/addons/models.py#L486)), and the Detailed description with every text below holds 7,411 characters.
 
 ```text
 Reasons for each permission
@@ -145,7 +145,7 @@ cookies: Only Connect Reddit and Reconnect ask for this optional permission (sel
 #### Optional host permissions
 
 ```text
-Optional host permissions: They grant nothing at install and cover any https host for a self-hosted instance, and http only on localhost and 127.0.0.1. At Save settings, the extension requests your Threadsift host. One grant covers every port of that host. The browser shows its prompt, which names the host, when the extension does not hold it yet. Saving a host it already holds, on any port, shows no prompt. The extension requests reddit.com and its subdomains only when you turn on “Fill saved Reddit items” or select Connect Reddit or Reconnect. It removes every other host it holds. If the browser refuses a removal, that host stays granted and the extension logs it.
+Optional host permissions: They grant nothing at install and cover any https host for a self-hosted instance, and http only on localhost and 127.0.0.1. At Save settings, the extension requests your Threadsift host. One grant covers every port of that host. The browser shows its prompt, which names the host, when the extension does not hold it yet. Saving a host it already holds, on any port, shows no prompt. The extension requests reddit.com and its subdomains only when you turn on “Fill saved Reddit items” or press Connect Reddit or Reconnect. It removes every other host it holds. If the browser refuses a removal, that host stays granted and the extension logs it.
 ```
 
 #### `websiteContent`
@@ -157,7 +157,7 @@ websiteContent: A toolbar press sends the page’s address, readable text, image
 #### `authenticationInfo`
 
 ```text
-authenticationInfo: Each request to your Threadsift address includes the agent token you create in Threadsift’s Settings, and the extension never sends that token to reddit.com. Only when you select Connect Reddit or Reconnect does it read reddit.com’s reddit_session cookie and send it to your Threadsift instance. It does not store the cookie or send either one anywhere else.
+authenticationInfo: Each request to your Threadsift address includes the agent token you create in Threadsift’s Settings, and the extension never sends that token to reddit.com. Only when you press Connect Reddit or Reconnect does it read reddit.com’s reddit_session cookie and send it to your Threadsift instance. It does not store the cookie or send either one anywhere else.
 ```
 
 #### `browsingActivity`

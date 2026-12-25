@@ -11,7 +11,7 @@ export const SETUP = {
   creating: "Creating…",
   codeWrong: "That setup code is wrong.",
   missingTitle: "No setup code set",
-  missingHelp: `In the Cloudflare dashboard, open Workers & Pages under Compute and select this Worker, then Settings. Under Runtime variables and secrets, choose Add variable. Enter SETUP_CODE as the Key, enter a code of at least ${String(SETUP_CODE_MIN)} characters as the Value, check Secret, and choose Add 1 variable and deploy. Then reload this page.`,
+  missingHelp: `In the Cloudflare dashboard, open Workers & Pages under Compute and select this Worker, then Settings. Under Runtime variables and secrets, press Add variable. Enter SETUP_CODE as the Key, enter a code of at least ${String(SETUP_CODE_MIN)} characters as the Value, check Secret, and press Add 1 variable and deploy. Then reload this page.`,
   shortTitle: "Setup code is too short",
   shortHelp: `The setup code must be at least ${SETUP_CODE_MIN} characters. Set a longer one, then reload this page.`,
   keyTitle: "Step 2 of 3: save your owner key",
@@ -99,10 +99,10 @@ export const RESET = {
   secretOpen:
     "In the Cloudflare dashboard, open Workers & Pages under Compute and select this Worker, then Settings.",
   secretAdd:
-    "Under Runtime variables and secrets, choose Add variable. Enter OWNER_RESET_CODE as the Key, paste the code as the Value, and check Secret.",
-  secretDeploy: "Choose Add 1 variable and deploy.",
+    "Under Runtime variables and secrets, press Add variable. Enter OWNER_RESET_CODE as the Key, paste the code as the Value, and check Secret.",
+  secretDeploy: "Press Add 1 variable and deploy.",
   secretRemove:
-    "After the reset, delete OWNER_RESET_CODE in the same place: choose Delete next to it, then Delete & Deploy.",
+    "After the reset, delete OWNER_RESET_CODE in the same place: press Delete next to it, then Delete & Deploy.",
   secretWaiting: "Waiting for Cloudflare to apply the secret…",
   enterOwn: "Use a code you already set",
   leaveOwn: "Use the code made for you",
@@ -136,19 +136,19 @@ export const TIME_LEFT = {
 
 export const KEY_TIME = {
   running: "{left} left to activate this key.",
-  warning: "{left} left. After that, the key won’t work.",
+  warning: "{left} left to activate this key. After that, it won’t work.",
   unknown: "The time left to activate this key isn’t known.",
 } as const;
 
 export const CODE_TIME = {
   running: "{left} left to use this code.",
-  warning: "{left} left. After that, the code won’t work.",
+  warning: "{left} left to use this code. After that, it won’t work.",
   unknown: "The time left to use this code isn’t known.",
 } as const;
 
 export const SPENT_RESET_CODE = {
   secret:
-    "OWNER_RESET_CODE still holds a used reset code. In the Cloudflare dashboard, open the Worker’s Settings, find OWNER_RESET_CODE under Runtime variables and secrets, choose Delete, then choose Delete & Deploy.",
+    "OWNER_RESET_CODE still holds a used reset code. In the Cloudflare dashboard, open the Worker’s Settings, find OWNER_RESET_CODE under Runtime variables and secrets, press Delete, then press Delete & Deploy.",
   environment:
     "OWNER_RESET_CODE still holds a used reset code. Delete it from the container’s environment and recreate the container.",
 } as const;
