@@ -235,7 +235,8 @@ it.each<Removal>(REMOVALS)(
     const now = left(itemId);
     const { marks = [], search = [], counts = {}, topics = 1 } = lost;
     const gone = new Set<string>(marks);
-    const { postText, title } = await instance.detail(itemId);
+    const { postText, title, author } = await instance.detail(itemId);
+    const shown = JSON.stringify([postText, title, now.search]);
     const texts = [
       ["post-text", postText],
       ["title", title],
@@ -253,6 +254,9 @@ it.each<Removal>(REMOVALS)(
         return [{ kind, body: texts.find(([of]) => of === kind)?.[1] ?? body }];
       }),
     );
+    for (const words of marks) assert.ok(!shown.includes(words), `${words} is still stored`);
+
+    assert.equal(author === null, search.includes("post-text"));
     assert.deepEqual(now.counts, { ...COUNTED, ...counts });
     assert.equal(now.topics, topics);
     assert.deepEqual(rowsOf(beside.itemId), untouched);
