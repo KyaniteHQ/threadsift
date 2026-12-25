@@ -71,7 +71,11 @@ export function closeItemJobs(
 
 const REOPENED_FETCH = 2;
 
-export function restartedItemRead(db: Database, itemId: number, now: number) {
+export function restartedItemRead(
+  db: Database,
+  itemId: number,
+  { address, now }: Readonly<{ address: string; now: number }>,
+) {
   const [superseded, closed, ...discarded] = closeItemJobs(db, sql`${itemId}`);
 
   return {
@@ -80,7 +84,7 @@ export function restartedItemRead(db: Database, itemId: number, now: number) {
       closed,
       openingItemJob(db, {
         kind: "fetch",
-        address: items.originalUrl,
+        address,
         now,
         where: sql`${items.id} = ${itemId} and changes() > 0`,
       }),

@@ -1,3 +1,4 @@
+import { spellingOf } from "../../../core/contract/link-place.ts";
 import { statusIdOf } from "../../../core/contract/links.ts";
 import { X_INTAKE_TASK } from "../../../core/contract/x-intake-contract.ts";
 import type { IntakeAnswer } from "../../../core/contract/x-intake-contract.ts";
@@ -75,7 +76,7 @@ async function stored(
     db,
     intakeLive(task),
     storedIntake(db, task, {
-      address: item.originalUrl,
+      address: spellingOf(item),
       thread: parsed.thread,
       digest: digest === null ? null : JSON.stringify(digest),
     }),

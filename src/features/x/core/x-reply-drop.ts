@@ -1,5 +1,6 @@
 import { and } from "drizzle-orm";
 
+import { spellingOf } from "../../../core/contract/link-place.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { copiesOf, capturedFiles } from "../../../core/kernel/item-file-objects.ts";
 import { threadComments } from "../../../core/kernel/schema.ts";
@@ -86,6 +87,7 @@ async function attempted(
     { keptBodies: redigest === null ? kept : [], olderThreads: redigest !== null },
   );
   const part = {
+    address: spellingOf(item),
     revision: item.revision,
     writes: [
       ...drop.writes,

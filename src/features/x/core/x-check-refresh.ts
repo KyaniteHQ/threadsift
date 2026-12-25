@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 
+import { spellingOf } from "../../../core/contract/link-place.ts";
 import { batchesOf } from "../../../core/kernel/batches.ts";
 import { enqueueRows, openedRows, openingItemJob } from "../../../core/kernel/job-rows.ts";
 import { items } from "../../../core/kernel/schema.ts";
@@ -26,6 +27,7 @@ async function refreshedBatch(
   const rows = await db
     .select({
       itemId: items.id,
+      normalizedUrl: items.normalizedUrl,
       originalUrl: items.originalUrl,
     })
     .from(items)
@@ -36,7 +38,7 @@ async function refreshedBatch(
       ...clearedForRefetch(db, stillUnrefreshed(row.itemId)),
       openingItemJob(db, {
         kind: "fetch",
-        address: row.originalUrl,
+        address: spellingOf(row),
         now,
         where: stillUnrefreshed(row.itemId),
       }),
