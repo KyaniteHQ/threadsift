@@ -16,8 +16,6 @@ allowBuilds:
 permissions:
   "@cloudflare/oxlint-config":
     skills: false
-  ai:
-    skills: false
 minimumReleaseAge: 4320
 saveExact: true
 projectScopedOptionalPeers: true

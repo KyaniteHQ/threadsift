@@ -29,6 +29,12 @@
       "groupSlug": "npm-non-major"
     },
     {
+      "description": "The adapters pin exact versions of @ai-sdk/provider and @ai-sdk/provider-utils, so a different version of our own would install a second copy",
+      "matchPackageNames": ["@ai-sdk/**"],
+      "groupName": "AI SDK adapters",
+      "groupSlug": "ai-sdk"
+    },
+    {
       "matchPackageNames": ["vite", "lightningcss"],
       "groupName": "Vite and Lightning CSS",
       "groupSlug": "vite-lightningcss"
