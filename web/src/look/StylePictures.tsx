@@ -12,7 +12,7 @@ function StylePicture({ choice, picture }: Readonly<{ choice: ChoiceProps; pictu
     >
       <StyleInput {...choice} />
       <img
-        className="block h-auto w-full rounded-[min(var(--r3),12px)] outline outline-line group-has-checked:outline-3 group-has-checked:outline-offset-3 group-has-checked:outline-acc-ink"
+        className="block h-auto w-full rounded-r3 outline outline-line group-has-checked:outline-3 group-has-checked:outline-offset-3 group-has-checked:outline-acc-ink"
         src={picture}
         alt=""
         loading="lazy"

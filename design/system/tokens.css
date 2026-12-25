@@ -23,12 +23,21 @@
 :root {
   --t-floor: 16px; --t-floor-ui: 12px;
   --lh-label: 1.4; --lh-code: 1.5; --lh-tile: 1.5rem;
-  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
+  --s0-5: 2px; --s1: 4px; --s1-5: 6px; --s2: 8px; --s3: 12px; --s4: 16px; --s4-5: 20px; --s5: 24px; --s6: 32px;
+  --s7: 40px; --s8: 48px; --s9: 64px; --s10: 80px;
   --target: 44px;
-  --ctl-h: 34px; --field-h: 40px; --model-list-max: calc(var(--target) * 7); --link-pad: 0px;
+  --ctl-h: 34px; --field-h: 40px; --field-h-l: 46px; --search-w: 400px; --model-list-max: calc(var(--target) * 7); --link-pad: 0px;
   --mark: 8px; --ind: 32px; --media-max: 560px;
   --ic-s: 15px; --ic: 18px; --ic-m: 20px;
   --avatar: 40px;
+  --thumb-w-s: 104px; --thumb-h-s: 84px; --thumb-w: 176px; --thumb-h: 100px; --thumb-w-l: 216px; --thumb-h-l: 124px;
+  --cover-h: 132px; --row-h: 76px; --r-mark: 2px;
+  --page-max: 1320px; --wall-w: min(44vw, 760px); --wall-gutter: clamp(var(--s6), 3.6vw, var(--s9));
+  --t-intro: 1.125rem; --t-day-log: 1.25rem; --t-sheet: 1.625rem; --t-empty: 1.75rem; --t-zero: clamp(2.5rem, 5vw, 4rem);
+  --t-lead-beside: 1.875rem; --t-shelf-new: 1.375rem; --t-peek: clamp(1.625rem, 2.4vw, 2.5rem); --t-quote-narrow: 1.3125rem;
+  --t-door: clamp(2rem, 3.4vw, 3rem); --t-door-lead: clamp(2.75rem, 5vw, 4.5rem); --t-door-lead-max: 2.75rem;
+  --t-display-bare: clamp(2.375rem, 4vw, 4.25rem);
+  --t-cover-min: 0.8125rem; --t-cover-card: 2rem; --t-cover-max: 3.25rem;
   --pop-w: 28rem;
   --pop-end: 0px;
   --pop-shift: 0px;
@@ -37,13 +46,13 @@
   --pop-row: 0px;
   --menu-w: 13.5rem; --help-w: 18rem;
   --tag-c: 0.13; --x-logo: light-dark(oklch(0 0 0), oklch(1 0 0));
-  --rd-row-h: 60px; --rd-gutter: 40px; --rd-gutter-s: 20px; --rd-max: 1320px;
+  --rd-row-h: 60px; --rd-gutter: 40px; --rd-gutter-s: 20px; --rd-max: var(--page-max);
   --code-pad-y: 10px; --code-pad-x: 12px;
   --bar-h: 56px;
   --tabs-h: 60px;
-  --page-settings: 1320px;
+  --page-settings: var(--page-max);
   --settings-rail: 280px; --settings-gap: 56px; --settings-form: 30rem; --help-chars: 75;
-  --frame-pad: var(--s5); --edge: max(40px, calc((100% - 1320px) / 2));
+  --frame-pad: var(--s5); --edge: max(var(--s7), calc((100% - var(--page-max)) / 2));
   --comment-fold-lines: 6;
   --code-fold-lines: 14;
 

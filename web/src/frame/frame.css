@@ -127,7 +127,7 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  min-block-size: 28px;
+  min-block-size: calc(var(--target) - var(--s2) * 2);
   padding-inline: var(--s2);
   background: var(--notice-bg);
   color: var(--mh-notice);
@@ -155,8 +155,8 @@
 }
 .mh-dot {
   position: absolute;
-  inset-block-start: 9px;
-  inset-inline-end: 7px;
+  inset-block-start: var(--s2);
+  inset-inline-end: var(--s2);
   width: var(--s2);
   height: var(--s2);
   border-radius: 50%;
@@ -236,7 +236,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--s4);
-  padding: 28px var(--edge) 22px;
+  padding: var(--s6) var(--edge) var(--s5);
 }
 .pg-name {
   display: flex;
@@ -268,7 +268,7 @@
   font-size: var(--t-body);
 }
 .app[data-bp~="narrow"] .pg-head {
-  padding-block: 18px 14px;
+  padding-block: var(--s4-5) var(--s4);
 }
 .app[data-bp~="narrow"] .pg-back {
   min-block-size: var(--target);
@@ -288,13 +288,13 @@
 }
 .pg[data-column="page"] {
   --ctl-h: var(--target);
-  --field-h: 46px;
+  --field-h: var(--field-h-l);
 }
 
 .app[data-style="gallery"][data-bp~="narrow"] .pg:not([data-column="notice"]) > .pg-head {
   --acc-ink: var(--on-band);
   margin-block-end: var(--s4);
-  padding-block: var(--s2) 20px;
+  padding-block: var(--s2) var(--s4-5);
   background: var(--band);
   color: var(--on-band);
 }
@@ -302,7 +302,7 @@
 .app[data-style="gallery"]:not([data-bp~="narrow"])
   .frame:has(> .pg:not([data-column="settings"])) {
   --wall: clamp(230px, 24vw, 400px);
-  --wall-pad: clamp(28px, 3.6vw, 60px);
+  --wall-pad: var(--wall-gutter);
 
   & .pg-name {
     flex-wrap: wrap;
@@ -316,10 +316,10 @@
     font-size: min(var(--t-page), 22cqi);
   }
   & .pg-title + button {
-    margin-inline-start: -5px;
+    margin-inline-start: calc(var(--s1-5) * -1);
   }
   &:has(.pg-head[data-topic]) {
-    --wall: min(44vw, 760px);
+    --wall: var(--wall-w);
   }
   > .masthead {
     grid-column: 1;
@@ -330,7 +330,7 @@
   }
   > .masthead .wordmark {
     position: absolute;
-    inset-block-start: 18px;
+    inset-block-start: calc((var(--mast-h) - var(--target)) / 2);
     inset-inline-start: calc(var(--wall-pad) - var(--wall));
     color: var(--on-band);
   }
@@ -348,14 +348,14 @@
     inset-block-start: 0;
     align-self: start;
     height: var(--vh);
-    padding: max(92px, 14vh) var(--wall-pad) var(--s6);
+    padding: max(calc(var(--s9) + var(--s6)), 14vh) var(--wall-pad) var(--s6);
     overflow-y: auto;
     scrollbar-width: none;
     background: var(--band);
     color: var(--on-band);
   }
   > .pg[data-column="page"] > .pg-col {
-    padding: calc(var(--mast-h) + 14px) var(--wall-pad) calc(var(--s6) * 2);
+    padding: calc(var(--mast-h) + var(--s4)) var(--wall-pad) calc(var(--s6) * 2);
   }
   &:has(> .pg[data-column="notice"]) {
     background: linear-gradient(var(--band) 0 0) 0 0 / var(--wall) 100% no-repeat;
@@ -371,5 +371,5 @@
 .app[data-style="gallery"][data-bp~="medium"]:not([data-bp~="narrow"])
   .frame:has(> .pg:not([data-column="settings"])) {
   --wall: 38vw;
-  --wall-pad: 26px;
+  --wall-pad: var(--s5);
 }

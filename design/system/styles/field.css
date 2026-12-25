@@ -105,6 +105,9 @@
   --t-index: clamp(2rem, 3.2vw, 3rem);
   --t-lead: 2.875rem;
   --t-title-base: 1.3125rem;
+  --t-shelf: 1rem;
+  --t-shelf-older: 1rem;
+  --t-shelf-sum: 1.0625rem;
   --t-h2: max(var(--t-floor), 1.5rem);
   --t-h3: 1.125rem;
   --t-day: 1.125rem;
@@ -154,6 +157,10 @@
   --highlight: #cdeb9c;
   --skeleton: #e4d8bb;
   --band: #1a2a16;
+}
+
+[data-style="field"][data-bp~="wide"] {
+  --t-shelf-sum: 1rem;
 }
 
 [data-style="field"][data-bp~="medium"] {

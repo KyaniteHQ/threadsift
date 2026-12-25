@@ -83,6 +83,25 @@ export function declarationRulesOf(css: string): Array<DeclarationRule> {
   );
 }
 
+export function faceFileProblems(
+  name: string,
+  sheet: string,
+  hasFile: (path: string) => boolean,
+): Array<string> {
+  return declarationRulesOf(sheet)
+    .filter(({ selectors }) => selectors.includes("@font-face"))
+    .flatMap(({ declarations }) => {
+      const source = declarations.find(([property]) => property === "src")?.[1] ?? "";
+      const files = [...source.matchAll(/url\((["']?)(?<path>[^"')]+)\1\)/gu)].map(
+        ({ groups }) => groups?.["path"] ?? "",
+      );
+
+      return files.length === 0
+        ? [`${name}: an @font-face names no file`]
+        : files.flatMap((path) => (hasFile(path) ? [] : [`${name}: ${path} does not exist`]));
+    });
+}
+
 export function rulesOf(css: string, names: ReadonlyArray<string>): Array<Rule> {
   return declarationRulesOf(css).map(({ selectors, declarations }) => ({
     selectors,

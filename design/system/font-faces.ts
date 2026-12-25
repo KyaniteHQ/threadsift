@@ -6,7 +6,7 @@ export const FACES = {
   "atkinson-hyperlegible-next": IN_ENTRY_CSS,
   besley: IN_ENTRY_CSS,
   belleza: () => import("@fontsource/belleza/400.css"),
-  cutive: () => import("@fontsource/cutive/400.css"),
+  cutive: () => import("./faces/cutive.css"),
   "libre-franklin": () =>
     Promise.all([
       import("@fontsource-variable/libre-franklin/wght.css"),

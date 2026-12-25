@@ -19,6 +19,7 @@
 - A class name that is also a utility, such as `table`, `grid` or `hidden`, gets the utility.
 - All Styles share one markup. When a Style reads its parts in another order, change the order in the DOM: CSS `order` leaves the keyboard and the screen reader behind.
 - A layout rule starts with `.app[data-style=…]`, because `html` carries `data-style` too and has no `data-bp`.
+- `design/system/faces/cutive.css` repeats Fontsource's Cutive with other ascent and descent values, because the font's own put its capitals a fifth of an em above the middle of the line. `Cutive Fallback` holds the same correction, so change both together.
 - Floating parts draw into the app root or the topmost modal `<dialog>`, never into `body`. There the `data-*` rules do not reach them, and an open dialog makes them inert.
 - A change to Marker's `--bg` also changes the two `theme-color` tags and the manifest's `theme_color` and `background_color`. An icon change needs `pnpm run build:icons`. No check covers either.
 

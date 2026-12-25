@@ -81,12 +81,19 @@ rounded:
   r2: "0px"
   r3: "0px"
 spacing:
+  s0-5: "2px"
   s1: "4px"
+  s1-5: "6px"
   s2: "8px"
   s3: "12px"
   s4: "16px"
+  s4-5: "20px"
   s5: "24px"
   s6: "32px"
+  s7: "40px"
+  s8: "48px"
+  s9: "64px"
+  s10: "80px"
 components:
   button:
     backgroundColor: "transparent"
@@ -144,8 +151,27 @@ Each Look setting is a `data-*` attribute on the app root that swaps tokens. A s
 
 ## Layout
 
+The rules for distance, grouping and rank come from the [Atlassian Design System](https://atlassian.design/foundations/spacing/), because it is made for web apps, its spacing scale already held ours, and it has one grid for reading and one for lists. They are fitted to the Styles here. Where the two differ, this file wins.
+
+- **The Spacing Step Rule.** Every margin, padding, gap and offset is a step of the scale, or a sum of steps. The step says how close two things are:
+
+| Steps | Distance | Between |
+|---|---|---|
+| `--s0-5` to `--s2` | 2 to 8px | the parts of one thing: an icon and its text, a title and its line, a label and its field |
+| `--s3` to `--s5` | 12 to 24px | things side by side in a group, and the padding of a card, a field or a panel |
+| `--s6` to `--s10` | 32 to 80px | sections, columns and the edges of a page |
+
+Three older tokens are off the scale: `--settings-gap`, `--code-pad-y` and `--link-pad`, which fills a link up to the size of a target. Take none of them as a model.
+
+- **The Nearest Belongs Rule.** The space inside a group is smaller than the space around it, and a heading sits closer to what it names than to what it follows. The same relation takes the same step on every page of a Style.
+- **The One Edge Rule.** In a column, plain text, pictures, fields and text buttons start on one line. A filled or outlined button, a field and a card put their box on that line. A touch area wider than its label reaches out on both sides and moves nothing.
+- Things side by side line up on the first line of their text. Rows of one line each line up on their middle.
+- **The Rank Rule.** Size ranks first, then weight, then the space around a thing, and colour last. Two heading levels on a page never look alike. Separate with space before you add a line or a box.
+- A page keeps within `--page-max`, and saved text within `--measure-read`. The default is 74 characters a line, inside Atlassian's 60 to 80. Only the reader's own Wide setting goes past it. Each Style draws its own columns, so Atlassian's twelve are not used. A dialog, a menu and a message sit outside the columns.
+- Nothing reaches past the page's edge or scrolls the page sideways. Text that is cut short can be read whole somewhere.
+- A display face whose capitals sit off the middle of their line gets corrected metrics in `design/system/faces/`, or every row it shares looks crooked.
 - **The Still Root Rule.** The app root never scrolls. Only the page under the masthead does.
-- **The Own Width Rule.** Layout follows the app's width through `data-bp` or a container query, never a media query for width, so a preview can draw the phone form in a wide window.
+- **The Own Width Rule.** Layout follows the app's width through `data-bp` or a container query, never a media query for width, so a preview can draw the phone form in a wide window. The bands are the `--bp-*` tokens. Order their rules from the widest to the narrowest, because a narrow app is in every wider band too.
 - Nothing moves when a picture, a notice, a message or a scrollbar arrives late. Reserve its room.
 
 ## Elevation & Depth
@@ -190,7 +216,7 @@ Each Look setting is a `data-*` attribute on the app root that swaps tokens. A s
 
 ### Do:
 
-- **Do** take every colour, face, text size and corner from a token in `design/system/tokens.css` or in the file of a [Style](DESIGN.md#styles), except the [literal values](DESIGN.md#literal-values).
+- **Do** take every colour, face, text size, distance and corner from a token in `design/system/tokens.css` or in the file of a [Style](DESIGN.md#styles), except the [literal values](DESIGN.md#literal-values).
 - **Do** add a Look option as a `data-*` rule that lists only the tokens it changes, with its id in `LOOK_SETTINGS` and its label in the design system's settings table.
 - **Do** hold text at 4.5:1, and control edges, state marks and the Reading progress line at 3:1, in every Style and Theme. `pnpm run check:styles` measures the token pairs it lists and nothing else.
 - **Do** make every target at least 44px under 480px, and every control on a page or a sign-in screen 44px at any width. A link or a Highlight mark inside saved text keeps the width of its text.
@@ -203,7 +229,7 @@ Each Look setting is a `data-*` attribute on the app root that swaps tokens. A s
 
 ### Literal values
 
-Only these stay literal: tracks and gaps of one layout, widths of edges and focus rings, `em` and `lh` sizes, percentages, opacity and stroke widths, and the 1px box of hidden text. A value two screens share is a token.
+Only these stay literal: tracks and box sizes of one layout, widths of edges and focus rings, `em` and `lh` sizes, percentages, a share of the window's height or of a container's width, opacity and stroke widths, and the 1px box of hidden text. A gap takes no share, because it is a distance between two things. A local variable may hold a box size, and an offset may then add it to line up with that box. A value two screens share is a token. `pnpm run check:lengths` refuses a literal distance, text size or corner, and a size that two files repeat.
 
 ## Brand Brief
 

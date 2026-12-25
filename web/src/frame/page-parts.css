@@ -1,6 +1,9 @@
 .btn-quiet,
 :where(.door, .pg:not([data-column="settings"])) :is(.reveal-row > .btn, .cmd-copy) {
-  min-width: var(--target);
+  --hw: 0px;
+  --ctl-hw: 0px;
+  position: relative;
+  min-width: auto;
   min-height: var(--target);
   padding-inline: 0;
   border-color: transparent;
@@ -10,6 +13,14 @@
   text-decoration: underline 1px;
   text-underline-offset: 0.28em;
 
+  &::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 50%;
+    width: max(100%, var(--target));
+    translate: -50% 0;
+  }
   &:hover:where(:not(:disabled, [aria-disabled="true"])) {
     text-decoration-thickness: 2px;
   }
@@ -21,16 +32,16 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--s3) 22px;
+  gap: var(--s3) var(--s5);
 
   > button:not(.btn) {
-    margin-inline-start: -20px;
+    margin-inline-start: calc(var(--s4-5) * -1);
   }
 }
 
 :where(.door, .pg:not([data-column="settings"])) {
   --ctl-h: var(--target);
-  --field-h: 46px;
+  --field-h: var(--field-h-l);
 
   .btn {
     border-width: var(--ctl-hw);
@@ -38,7 +49,7 @@
     font-weight: var(--w-ctl);
   }
   .btn:where(:not(.btn-quiet, .btn-icon)) {
-    padding-inline: 20px;
+    padding-inline: var(--s4-5);
   }
   :is(.label, .fld-help, .fld-err) {
     font-size: inherit;
@@ -65,13 +76,13 @@
 }
 
 .pg-col[data-rows="days"] > :nth-child(1 of :not(.vh, .empty)) {
-  padding-block-start: 22px;
+  padding-block-start: var(--s5);
 }
 .pg-col[data-rows="proposals"] > :nth-child(1 of :not(.vh, .empty)) {
-  padding-block-start: 42px;
+  padding-block-start: var(--s7);
 }
 .pg-col[data-rows="steps"] {
-  padding-block-start: 42px;
+  padding-block-start: var(--s7);
 }
 
 .it-pic {

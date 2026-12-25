@@ -86,12 +86,19 @@
   --tracking-lede: var(--lede-tracking);
 
   --spacing-0: 0px;
+  --spacing-s0-5: var(--s0-5);
   --spacing-s1: var(--s1);
+  --spacing-s1-5: var(--s1-5);
   --spacing-s2: var(--s2);
   --spacing-s3: var(--s3);
   --spacing-s4: var(--s4);
+  --spacing-s4-5: var(--s4-5);
   --spacing-s5: var(--s5);
   --spacing-s6: var(--s6);
+  --spacing-s7: var(--s7);
+  --spacing-s8: var(--s8);
+  --spacing-s9: var(--s9);
+  --spacing-s10: var(--s10);
   --spacing-target: var(--target);
   --spacing-ctl-h: var(--ctl-h);
 
