@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { describe, it, vi } from "vitest";
 
-import { useSessionView } from "../web/src/use-session-view.ts";
+import { useSessionView } from "../web/src/app/use-session-view.ts";
 import { keptGlobals } from "./kept-globals.ts";
 import { noteLibraryAsAnotherTab } from "./note-storage.ts";
 import { drawn, lastDrawn, openOn, reactPage } from "./react-page.ts";

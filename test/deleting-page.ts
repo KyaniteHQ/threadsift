@@ -1,10 +1,10 @@
 import type { TestContext } from "vitest";
 
 import { NOW_HEADER } from "../src/core/contract/access-contract.ts";
-import { setUnauthorizedListener } from "../web/src/calls.ts";
-import { hearInstanceTime } from "../web/src/instance-clock.ts";
-import { libraryDeletions } from "../web/src/library-deletions.ts";
-import type { PressedItem } from "../web/src/pressed-item.ts";
+import { setUnauthorizedListener } from "../web/src/base/calls.ts";
+import { hearInstanceTime } from "../web/src/base/instance-clock.ts";
+import { libraryDeletions } from "../web/src/data/library-deletions.ts";
+import type { PressedItem } from "../web/src/data/pressed-item.ts";
 import { fetchStandIn } from "./fetch-stand-in.ts";
 import { signInOf } from "./guarded-delete-fixtures.ts";
 import { Instance } from "./instance.ts";

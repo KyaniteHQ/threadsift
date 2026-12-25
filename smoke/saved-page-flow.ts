@@ -3,8 +3,14 @@ import type { Page } from "@playwright/test";
 
 import { NOTE_TITLE } from "../src/core/contract/reader-text.ts";
 import { READING_PROGRESS_MAX } from "../src/core/contract/reading-progress.ts";
-import { HIGHLIGHT_LABEL, NOTE_SAVE } from "../web/src/reader-text.ts";
-import { ADD_LABEL, CARD_TITLES, EMPTY_LIST, PASTE_LABEL, SEARCH_LABEL } from "../web/src/text.ts";
+import {
+  ADD_LABEL,
+  CARD_TITLES,
+  EMPTY_LIST,
+  PASTE_LABEL,
+  SEARCH_LABEL,
+} from "../web/src/base/text.ts";
+import { HIGHLIGHT_LABEL, NOTE_SAVE } from "../web/src/data/reader-text.ts";
 import { ARTICLE_LENGTH_FILLER, itemDetail, itemStatus, readyItem } from "./saved-item.ts";
 
 const ADD_BUTTON = new RegExp(`^(${ADD_LABEL}|${EMPTY_LIST.add})$`, "u");

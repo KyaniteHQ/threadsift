@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import type { TestContext } from "vitest";
 
 import type { Item } from "../src/core/contract/item-wire.ts";
-import { DatabaseContext } from "../web/src/database-context.ts";
-import { useNewLibraryStore } from "../web/src/library-store.ts";
-import { ArrivalContext, NO_ARRIVAL } from "../web/src/place-arrival.ts";
-import { useProgressSender } from "../web/src/use-progress-sender.ts";
-import { useReadingPlace } from "../web/src/use-reading-place.ts";
+import { DatabaseContext } from "../web/src/data/database-context.ts";
+import { useNewLibraryStore } from "../web/src/data/library-store.ts";
+import { useProgressSender } from "../web/src/data/use-progress-sender.ts";
+import { ArrivalContext, NO_ARRIVAL } from "../web/src/reader/place-arrival.ts";
+import { useReadingPlace } from "../web/src/reader/use-reading-place.ts";
 import { fetchStandIn } from "./fetch-stand-in.ts";
 import type { Instance } from "./instance.ts";
 import { DATABASE, drawn, giveWindow, openOn } from "./react-page.ts";

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 
 import { isDocumentPath } from "../src/http/document-path.ts";
-import { canonical, pathOf, returnAddress } from "../web/src/address.ts";
+import { canonical, pathOf, returnAddress } from "../web/src/base/address.ts";
 
 const ROWS: ReadonlyArray<readonly [arrives: string, becomes: string]> = [
   ["/", "/"],

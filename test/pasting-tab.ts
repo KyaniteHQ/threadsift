@@ -1,13 +1,13 @@
 import { vi } from "vitest";
 
 import type { Item } from "../src/core/contract/item-wire.ts";
-import { DatabaseContext } from "../web/src/database-context.ts";
-import { LibraryStoreContext, useNewLibraryStore } from "../web/src/library-store.ts";
-import { NavigateContext, RouteContext } from "../web/src/navigate-context.ts";
-import { startRoute } from "../web/src/route-state.ts";
-import { useRouting } from "../web/src/routing.ts";
-import { usePagePaste } from "../web/src/use-page-paste.ts";
-import { useShownCard } from "../web/src/use-shown-card.ts";
+import { NavigateContext, RouteContext } from "../web/src/base/navigate-context.ts";
+import { startRoute } from "../web/src/base/route-state.ts";
+import { useRouting } from "../web/src/base/routing.ts";
+import { DatabaseContext } from "../web/src/data/database-context.ts";
+import { LibraryStoreContext, useNewLibraryStore } from "../web/src/data/library-store.ts";
+import { usePagePaste } from "../web/src/paste/use-page-paste.ts";
+import { useShownCard } from "../web/src/paste/use-shown-card.ts";
 import { SIGNED_IN, giveWindow } from "./react-page.ts";
 
 const { createElement, useLayoutEffect } = await import("react");

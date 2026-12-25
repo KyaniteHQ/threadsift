@@ -12,11 +12,13 @@ import {
   resolveSpecifier,
   violationOf,
 } from "../shared/core-layout.ts";
+import { isMisplacedInWeb, webViolationOf } from "../shared/web-layout.ts";
 
 function check(context: Context, node: ESTree.Node, specifier: string): void {
   const importer = repositoryPath(context.filename);
   const target = resolveSpecifier(importer, specifier);
-  const violation = target === null ? null : violationOf(importer, target);
+  const violation =
+    target === null ? null : (violationOf(importer, target) ?? webViolationOf(importer, target));
 
   if (violation !== null) context.report({ node, ...violation });
 }
@@ -108,7 +110,7 @@ export const layerImportsRule = defineRule({
     type: "problem",
     docs: {
       description:
-        "Keep the import order of src/core, src/features and src/http (docs/architecture/repository-layout.md, The tree under src).",
+        "Keep the import order of src/core, src/features, src/http and web/src (docs/architecture/repository-layout.md, The tree under src and The tree under web/src).",
     },
     messages: {
       higher:
@@ -126,6 +128,12 @@ export const layerImportsRule = defineRule({
         "{{importer}} runs in the browser or the Extension and loads a module with a computed source that reaches src/http, src/features or src/targets, which it cannot import. Give import() or require() a plain string, and put the shape both sides read in src/core/contract.",
       unplaced:
         "{{importer}} sits where the layout has no place for it. Move it into src/core/contract, src/core/kernel, src/core/compose, a file directly in src/http, or the core or http folder of a feature that order in tools/core-layout.json lists, under src/features.",
+      webHigher:
+        "{{importer}} is in {{from}} and cannot import {{target}} in {{to}}, which comes later in the order of tools/web-layout.json. Move the declaration this import needs into {{from}} or a folder before it.",
+      webSibling:
+        "{{importer}} is in {{from}} and {{target}} is in {{to}}. Folders of one level in tools/web-layout.json never import each other; move the shared module to a folder before them.",
+      webUnplaced:
+        "{{importer}} sits where the web layout has no place for it. Move it into a folder that order in tools/web-layout.json lists, directly under web/src.",
       computed:
         "{{importer}} loads a module with a computed source that reaches src/core or src/features, so layer-imports cannot see which module it is. Give import() or require() a plain string.",
     },
@@ -137,6 +145,8 @@ export const layerImportsRule = defineRule({
 
         if (isMisplaced(importer)) {
           context.report({ node, messageId: "unplaced", data: { importer } });
+        } else if (isMisplacedInWeb(importer)) {
+          context.report({ node, messageId: "webUnplaced", data: { importer } });
         }
       },
       ImportDeclaration(node) {

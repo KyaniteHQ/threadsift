@@ -1,4 +1,4 @@
-import { MESSAGES, partsOf } from "../web/src/messages.ts";
+import { MESSAGES, partsOf } from "../web/src/base/messages.ts";
 
 export const shownTexts = (): ReadonlyArray<string> =>
   MESSAGES.shown().map((message) => {

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { afterEach, describe, it } from "vitest";
 
-import { keepDraft, recoverDraft } from "../web/src/note-draft.ts";
+import { keepDraft, recoverDraft } from "../web/src/reader/note-draft.ts";
 import { deletingPage } from "./deleting-page.ts";
 import type { Way } from "./deleting-page.ts";
 import { isStored } from "./guarded-delete-fixtures.ts";

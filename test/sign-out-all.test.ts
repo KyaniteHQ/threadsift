@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 
 import { describe, it, vi } from "vitest";
 
-import { SETTINGS } from "../web/src/access-text.ts";
-import { keepDraft } from "../web/src/note-draft.ts";
-import { lossText } from "../web/src/sign-out-ask.ts";
+import { SETTINGS } from "../web/src/base/access-text.ts";
+import { lossText } from "../web/src/frame/sign-out-ask.ts";
+import { keepDraft } from "../web/src/reader/note-draft.ts";
 import { component, givenElement } from "./component.ts";
 import { answering } from "./hook-page.ts";
 import { ITEM, LIBRARY } from "./note-storage.ts";

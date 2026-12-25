@@ -1,0 +1,168 @@
+import type { z } from "zod";
+
+import type { RefusalCode } from "../../../src/core/contract/access-contract.ts";
+import {
+  CreatedTokenResponseSchema,
+  OwnerKeyResponseSchema,
+  ResetCodeWrittenResponseSchema,
+  ResetKeyResponseSchema,
+  SessionStateSchema,
+  TokenListResponseSchema,
+  TokenSummaryResponseSchema,
+} from "../../../src/core/contract/access-wire.ts";
+import type { Token } from "../../../src/core/contract/access-wire.ts";
+import type { Scope } from "../../../src/core/contract/agent-token-contract.ts";
+import { ErrorResponseSchema } from "../../../src/core/contract/error-wire.ts";
+import { call, callOk, del, parsedFrom, patch, post } from "../base/calls.ts";
+import type { JsonBody } from "../base/calls.ts";
+import { attemptCreation } from "../base/creation-attempt.ts";
+import type { Creation } from "../base/creation-attempt.ts";
+import { DATABASE_WRITE_DEADLINE_MS } from "../base/write-deadlines.ts";
+
+export type Session = z.infer<typeof SessionStateSchema>;
+
+type Refusal = { readonly kind: RefusalCode | "failed" };
+
+export type KeyAttempt = { readonly kind: "ok"; readonly ownerKey: string } | Refusal;
+
+type SessionAttempt = { readonly kind: "ok" } | Refusal;
+
+const NO_CONTENT = 204;
+const UNAUTHORIZED = 401;
+const NOT_FOUND = 404;
+
+async function refusalOf(response: Response): Promise<Refusal> {
+  const parsed = ErrorResponseSchema.safeParse(await response.json().catch(() => null));
+
+  return { kind: parsed.success ? (parsed.data.code ?? "failed") : "failed" };
+}
+
+async function postAccess<Result>(
+  path: string,
+  json: JsonBody,
+  accepted: (response: Response) => Result | Promise<Result>,
+  signsOut = false,
+  signal?: AbortSignal,
+): Promise<Result | Refusal> {
+  try {
+    const response = await call(post(DATABASE_WRITE_DEADLINE_MS), path, { json, signsOut, signal });
+
+    return response.ok ? await accepted(response) : await refusalOf(response);
+  } catch {
+    return { kind: "failed" };
+  }
+}
+
+async function issuedKey(response: Response) {
+  const { ownerKey } = OwnerKeyResponseSchema.parse(await response.json());
+
+  return { kind: "ok", ownerKey } as const;
+}
+
+async function issuedResetKey(response: Response) {
+  const body = ResetKeyResponseSchema.parse(await response.json());
+  const activateWithinMs = "activateWithinMs" in body ? body.activateWithinMs : null;
+
+  return { kind: "ok", ownerKey: body.ownerKey, activateWithinMs } as const;
+}
+
+export function fetchSession(signal: AbortSignal): Promise<Session> {
+  return parsedFrom("GET", "/api/session", SessionStateSchema, { signsOut: false, signal });
+}
+
+export function setUp(code: string): Promise<KeyAttempt> {
+  return postAccess("/api/setup", { code }, issuedKey);
+}
+
+function sessionAnswer(response: Response): SessionAttempt | Promise<Refusal> {
+  return response.status === NO_CONTENT ? { kind: "ok" } : refusalOf(response);
+}
+
+export function logIn(key: string): Promise<SessionAttempt> {
+  return postAccess("/api/login", { key }, sessionAnswer);
+}
+
+export function activateOwnerKey(key: string, signal?: AbortSignal): Promise<SessionAttempt> {
+  return postAccess("/api/owner-key/activate", { key }, sessionAnswer, false, signal);
+}
+
+export function changeOwnerKey(currentKey: string): Promise<KeyAttempt> {
+  return postAccess("/api/owner-key", { currentKey }, issuedKey, true);
+}
+
+function postReset<Result>(accepted: (response: Response) => Promise<Result>) {
+  return (code: string, revokeTokens: boolean, signal: AbortSignal) =>
+    postAccess("/api/owner-key/reset", { code, revokeTokens }, accepted, false, signal);
+}
+
+export const resetOwnerKey = postReset(issuedKey);
+
+export const resetWithLogCode = postReset(issuedResetKey);
+
+export type ResetCodeAttempt =
+  | ({ readonly kind: "ok" } & z.infer<typeof ResetCodeWrittenResponseSchema>)
+  | Refusal;
+
+export function writeResetCode(signal: AbortSignal): Promise<ResetCodeAttempt> {
+  return postAccess(
+    "/api/owner-key/reset-code",
+    {},
+    async (response) => ({
+      kind: "ok" as const,
+      ...ResetCodeWrittenResponseSchema.parse(await response.json()),
+    }),
+    false,
+    signal,
+  );
+}
+
+export async function logOut(): Promise<void> {
+  await callOk(post(DATABASE_WRITE_DEADLINE_MS), "/api/logout", { tolerates: [UNAUTHORIZED] });
+}
+
+export async function logOutEveryBrowser(): Promise<"ended" | "expired"> {
+  const response = await callOk(post(DATABASE_WRITE_DEADLINE_MS), "/api/logout/all", {
+    signsOut: false,
+    tolerates: [UNAUTHORIZED],
+  });
+  return response.status === UNAUTHORIZED ? "expired" : "ended";
+}
+
+export async function fetchTokens(signal?: AbortSignal): Promise<Array<Token>> {
+  return (await parsedFrom("GET", "/api/tokens", TokenListResponseSchema, { signal })).tokens;
+}
+
+type CreatedToken = z.infer<typeof CreatedTokenResponseSchema>;
+
+export function createToken(
+  name: string,
+  scopes: ReadonlyArray<Scope>,
+  dailyBudget: number | null,
+): Promise<Creation<CreatedToken>> {
+  return attemptCreation("/api/tokens", { name, scopes, dailyBudget }, CreatedTokenResponseSchema);
+}
+
+export async function changeBudget(id: number, dailyBudget: number | null): Promise<Token> {
+  const { token } = await parsedFrom(
+    patch(DATABASE_WRITE_DEADLINE_MS),
+    `/api/tokens/${id}`,
+    TokenSummaryResponseSchema,
+    {
+      json: { dailyBudget },
+    },
+  );
+
+  return token;
+}
+
+export async function revokeAllTokens(ids: ReadonlyArray<number>): Promise<"revoked" | "changed"> {
+  const response = await callOk(del(DATABASE_WRITE_DEADLINE_MS), "/api/tokens", {
+    json: { ids },
+    tolerates: [409],
+  });
+  return response.status === 409 ? "changed" : "revoked";
+}
+
+export async function revokeToken(id: number): Promise<void> {
+  await callOk(del(DATABASE_WRITE_DEADLINE_MS), `/api/tokens/${id}`, { tolerates: [NOT_FOUND] });
+}

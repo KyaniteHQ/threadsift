@@ -5,7 +5,7 @@ import { Instance } from "./instance.ts";
 import { DATABASE, openOn } from "./react-page.ts";
 
 const { createElement } = await import("react");
-const { DatabaseContext } = await import("../web/src/database-context.ts");
+const { DatabaseContext } = await import("../web/src/data/database-context.ts");
 
 export async function drawnHook<Form>(
   page: Readonly<Element>,

@@ -16,6 +16,7 @@ import {
   resolveSpecifier,
 } from "./oxlint/threadsift/shared/core-layout.ts";
 import type { Place } from "./oxlint/threadsift/shared/core-layout.ts";
+import { WEB_FOLDERS, webFolderOf } from "./oxlint/threadsift/shared/web-layout.ts";
 
 const repository = readRepository();
 const failures: Array<string> = [];
@@ -139,13 +140,24 @@ function checkDoors(): void {
   }
 }
 
+function checkWebFolders(): void {
+  const filled = new Set([...repository.files].map((path) => webFolderOf(path)));
+
+  for (const folder of WEB_FOLDERS) {
+    if (!filled.has(folder)) {
+      failures.push(`tools/web-layout.json lists ${folder}, and web/src/${folder} holds no module`);
+    }
+  }
+}
+
 checkPlaces();
 checkDoors();
+checkWebFolders();
 await checkTableOwners();
 
 if (failures.length > 0) {
   process.stderr.write(
-    `${failures.join("\n")}\n${failures.length} layout problems (tools/core-layout.json, docs/architecture/repository-layout.md)\n`,
+    `${failures.join("\n")}\n${failures.length} layout problems (tools/core-layout.json, tools/web-layout.json, docs/architecture/repository-layout.md)\n`,
   );
   process.exit(1);
 }
