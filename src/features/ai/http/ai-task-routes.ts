@@ -2,6 +2,7 @@ import { createRoute } from "@hono/zod-openapi";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { Context } from "hono";
 
+import { BOT_TASK_KINDS } from "../../../core/compose/bot-kinds.ts";
 import { ErrorResponseSchema, TooLargeResponseSchema } from "../../../core/contract/error-wire.ts";
 import { byteSize } from "../../../core/contract/format.ts";
 import { AI_TASK_PATH, ERROR_TEXT_MAX } from "../../../core/contract/grok-bot-contract.ts";
@@ -12,10 +13,10 @@ import { access, RESULT_CAP, ITEM_CAP } from "../../../http/access.ts";
 import { cacheHeaderList, jsonBody, jsonRequest, noContent } from "../../../http/openapi.ts";
 import { IdParamSchema } from "../../../http/route-input.ts";
 import { CREDENTIAL_REFUSALS } from "../../../http/task-credential.ts";
-import { TaskReadSchema, readableTask } from "../../bot/core/ai-task-read.ts";
-import { BotAnswerSchema, acceptBotAnswer } from "../../bot/core/bot-answer.ts";
-import type { AnswerOutcome } from "../../bot/core/bot-answer.ts";
 import { acceptIntake } from "../../x/core/x-intake-answer.ts";
+import { TaskReadSchema, readableTask } from "../core/ai-task-read.ts";
+import { BotAnswerSchema, acceptBotAnswer } from "../core/bot-answer.ts";
+import type { AnswerOutcome } from "../core/bot-answer.ts";
 import { countedRefusals, refusedBody } from "./intake-body.ts";
 
 const UNSUPPORTED_TASK = "unsupported-task";
@@ -114,7 +115,7 @@ function answered(c: Context, outcome: AnswerOutcome) {
 
 export function registerAiTaskRoutes(app: OpenAPIHono, ports: Ports): void {
   app.openapi(readRoute, async (c) => {
-    const reading = await readableTask(ports.db, c.get("callbackTask"));
+    const reading = await readableTask(ports.db, BOT_TASK_KINDS, c.get("callbackTask"));
 
     switch (reading.kind) {
       case "open":
@@ -148,6 +149,7 @@ export function registerAiTaskRoutes(app: OpenAPIHono, ports: Ports): void {
       c,
       await acceptBotAnswer(
         ports,
+        BOT_TASK_KINDS,
         c.get("callbackTask"),
         "error" in body ? { kind: "error", text: body.error } : { kind: "result", body },
       ),

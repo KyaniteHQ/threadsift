@@ -1,6 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 
+import { BOT_TASK_KINDS } from "../../../core/compose/bot-kinds.ts";
 import { SETTINGS_CHANGED } from "../../../core/contract/ai-contract.ts";
 import type { CliUnavailableReason } from "../../../core/contract/ai-settings-contract.ts";
 import {
@@ -32,8 +33,8 @@ import {
   restoringResponse,
 } from "../../../http/openapi.ts";
 import { restoring } from "../../../http/refusals.ts";
-import { verifyProvider } from "../../bot/core/bot-verify.ts";
 import { readAiSettings, saveAiSettings } from "../core/ai-settings.ts";
+import { verifyProvider } from "../core/bot-verify.ts";
 import { listModels } from "../core/provider-models.ts";
 
 const CLI_UNAVAILABLE_ERROR = {
@@ -159,7 +160,7 @@ export function registerAiRoutes(app: OpenAPIHono, ports: Ports): void {
     return c.json(listed, 200);
   });
   app.openapi(verifyRoute, async (c) => {
-    const verified = await verifyProvider(ports, c.req.raw.signal);
+    const verified = await verifyProvider(ports, BOT_TASK_KINDS.sample, c.req.raw.signal);
 
     return verified.kind === "restoring" ? restoring(c) : c.json(verified, 200);
   });

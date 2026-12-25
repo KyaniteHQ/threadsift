@@ -8,10 +8,11 @@ import { enqueueQuietly } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import { guardedBatch } from "../../../core/kernel/guards.ts";
-import { acceptsAnswer, awaitsAnswer } from "../../ai/core/ai-task-progress.ts";
-import type { BotResult } from "../../ai/core/bot-task-answering.ts";
-import { answeredWrites, rejectedAnswer, reportedWrites } from "../../ai/core/bot-task-rows.ts";
+import { acceptsAnswer, awaitsAnswer } from "./ai-task-progress.ts";
+import type { BotResult } from "./bot-task-answering.ts";
 import { botKindOf } from "./bot-task-kinds.ts";
+import type { BotTaskKinds } from "./bot-task-kinds.ts";
+import { answeredWrites, rejectedAnswer, reportedWrites } from "./bot-task-rows.ts";
 
 export const BotAnswerSchema = z.union([
   z.strictObject({ result: z.unknown() }),
@@ -35,9 +36,9 @@ const CLOSED: Intake = { kind: "closed" };
 function intakeOf(
   db: Database,
   task: Readonly<AiTaskRow>,
-  { answer, now }: Readonly<{ answer: StoredAnswer; now: number }>,
+  { tasks, answer, now }: Readonly<{ tasks: BotTaskKinds; answer: StoredAnswer; now: number }>,
 ): Intake {
-  const kind = botKindOf(task);
+  const kind = botKindOf(tasks, task);
 
   if (task.executor !== GROK_BOT_EXECUTOR || kind === null) return { kind: "unsupported" };
 
@@ -75,11 +76,12 @@ async function committed(
 
 export async function acceptBotAnswer(
   ports: JobPorts,
+  tasks: BotTaskKinds,
   task: Readonly<AiTaskRow>,
   answer: StoredAnswer,
 ): Promise<AnswerOutcome> {
   const now = Date.now();
-  const intake = intakeOf(ports.db, task, { answer, now });
+  const intake = intakeOf(ports.db, task, { tasks, answer, now });
 
   if (intake.kind === "invalid" && task.jobId === null) await rejectedAnswer(ports.db, task.id);
 

@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 
 import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
 
-import { TaskReadSchema } from "../src/features/bot/core/ai-task-read.ts";
+import { TaskReadSchema } from "../src/features/ai/core/ai-task-read.ts";
 import { ScriptWorld } from "./bot-script-world.ts";
 import { picksFor } from "./bot-task-fixtures.ts";
 import { taskRow } from "./bot-task-rows.ts";

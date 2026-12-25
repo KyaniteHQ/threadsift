@@ -5,7 +5,7 @@ import type { TestContext } from "vitest";
 import { z } from "zod";
 
 import { HOUR_MS } from "../src/core/contract/time-units.ts";
-import { asVerified, awaitVerifiedDigest } from "../src/features/bot/core/bot-verify-wait.ts";
+import { asVerified, awaitVerifiedDigest } from "../src/features/ai/core/bot-verify-wait.ts";
 import { DIGEST_ANSWER } from "./bot-kinds-cases.ts";
 import { acceptedByBot, botInstance, selectGrokBot } from "./bot-task-fixtures.ts";
 import type { Instance } from "./instance.ts";

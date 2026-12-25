@@ -1,5 +1,5 @@
 import { CreatedTokenResponseSchema } from "../src/core/contract/access-wire.ts";
-import { TaskReadSchema } from "../src/features/bot/core/ai-task-read.ts";
+import { TaskReadSchema } from "../src/features/ai/core/ai-task-read.ts";
 import { relatedLibrary, saveBot } from "./bot-task-fixtures.ts";
 import type { BotLibrary } from "./bot-task-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";

@@ -7,8 +7,8 @@ import { HOP_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { holdsNoRow } from "../../../core/kernel/guards.ts";
 import { aiTasks } from "../../../core/schema/schema.ts";
-import { UNSENT } from "../../ai/core/ai-task-progress.ts";
-import { BOT_TASK_DEADLINE_MS } from "../../ai/core/bot-task-start.ts";
+import { UNSENT } from "./ai-task-progress.ts";
+import { BOT_TASK_DEADLINE_MS } from "./bot-task-start.ts";
 
 export function releaseDispatch(db: Database, release: number, now: number) {
   const dispatchCutoff = now + BOT_TASK_DEADLINE_MS - HOP_DEADLINE_MS;

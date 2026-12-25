@@ -7,7 +7,7 @@ skill="$bot/skills/threadsift/SKILL.md"
 setup_skill="$bot/skills/threadsift-setup/SKILL.md"
 sums="$bot/SHA256SUMS"
 manifest="$bot/RELEASE.sha256"
-expected="$root/src/features/bot/core/expected-bot-release.ts"
+expected="$root/src/features/ai/core/expected-bot-release.ts"
 mode="${1:-refresh}"
 tag_pattern="$(sed -n "s/^TAG='\\(.*\\)'\$/\\1/p" "$bot/scripts/threadsift.sh")"
 [[ -n "$tag_pattern" && "$tag_pattern" != *$'\n'* ]] || { echo "bot/scripts/threadsift.sh must hold exactly one TAG='<pattern>' line" >&2; exit 1; }
@@ -104,9 +104,9 @@ work=""
 building() {
   work="$(mktemp -d)"
   trap 'rm -rf -- "${work:?}"' EXIT
-  mkdir -p "$work/src/features/bot/core"
+  mkdir -p "$work/src/features/ai/core"
   cp -R "$bot" "$work/bot"
-  [[ ! -f "$expected" ]] || cp "$expected" "$work/src/features/bot/core/expected-bot-release.ts"
+  [[ ! -f "$expected" ]] || cp "$expected" "$work/src/features/ai/core/expected-bot-release.ts"
   built_from="$bot"
   built_expected="$expected"
   bot="$work/bot"
@@ -114,7 +114,7 @@ building() {
   setup_skill="$bot/skills/threadsift-setup/SKILL.md"
   sums="$bot/SHA256SUMS"
   manifest="$bot/RELEASE.sha256"
-  expected="$work/src/features/bot/core/expected-bot-release.ts"
+  expected="$work/src/features/ai/core/expected-bot-release.ts"
 }
 
 installed() {
