@@ -4,7 +4,7 @@ import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { bestEffort, logFailure, report } from "../../../core/kernel/failure-log.ts";
 import { VaultFileConflict } from "../../../core/kernel/vault-target.ts";
 import type { VaultTarget } from "../../../core/kernel/vault-target.ts";
-import { dueVaultNotes } from "../../../core/vault-queue/vault-queue.ts";
+import { dueVaultNotes, dueVaultNotesOf } from "../../../core/vault-queue/vault-queue.ts";
 import type { PendingVaultNote } from "../../../core/vault-queue/vault-queue.ts";
 import { VaultFailure, vaultFailure } from "./vault-failure.ts";
 import { vaultFiles } from "./vault-files.ts";
@@ -23,6 +23,11 @@ import type { VaultLease } from "./vault-state.ts";
 
 const TOPIC_NOTE_LIMIT = 4;
 const SHARED_NOTE_LIMIT = 4;
+const LIMITS = {
+  item: VAULT_NOTE_LIMIT - TOPIC_NOTE_LIMIT - SHARED_NOTE_LIMIT,
+  topic: TOPIC_NOTE_LIMIT,
+  shared: SHARED_NOTE_LIMIT,
+};
 const FAILURE_WAIT_MS = 60_000;
 const REBUILD_WAIT_MS = 1000;
 
@@ -37,6 +42,7 @@ async function publish(
   { ports, target, signal, lease }: Drain,
   pending: ReadonlyArray<PendingVaultNote>,
 ) {
+  if (pending.length === 0) return;
   const batch = await vaultFiles({ ports, target, signal, pending });
   if (batch.pending.length === 0) return;
   const current = async () =>
@@ -97,14 +103,15 @@ async function drain(
   }
   await requeueItemNotes(ports.db, lease);
   const input = { ports, lease, target, signal };
-  const items = await dueVaultNotes(
-    ports.db,
-    VAULT_NOTE_LIMIT - TOPIC_NOTE_LIMIT - SHARED_NOTE_LIMIT,
-    "item",
+  const due = await dueVaultNotesOf(ports.db, LIMITS);
+  await publishCurrent(input, due.item);
+  await publishCurrent(input, due.topic);
+  await publishShared(
+    input,
+    due.item.length + due.topic.length === 0
+      ? due.shared
+      : await dueVaultNotes(ports.db, LIMITS.shared, "shared"),
   );
-  await publishCurrent(input, items);
-  await publishCurrent(input, await dueVaultNotes(ports.db, TOPIC_NOTE_LIMIT, "topic"));
-  await publishShared(input, await dueVaultNotes(ports.db, SHARED_NOTE_LIMIT, "shared"));
 }
 
 function failureWait(lease: Readonly<VaultLease>, cause: unknown): number | null {
