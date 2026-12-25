@@ -5,7 +5,7 @@ import type { Database } from "../../../core/kernel/database.ts";
 import type { AiKindDeclaration, Answered } from "./ai-kind-types.ts";
 import { aiTaskRunning } from "./ai-task-progress.ts";
 import { completedAiTask } from "./ai-task-writes.ts";
-import { guardedOutcome } from "./guarded-outcome.ts";
+import { storedOutcome } from "./guarded-outcome.ts";
 
 export async function publishedOutcome<Context, Result, Basis>(
   db: Database,
@@ -15,19 +15,9 @@ export async function publishedOutcome<Context, Result, Basis>(
   const { taskId } = answered;
   const stored = await declaration.publish(db, answered);
 
-  const running = sql`${declaration.current(answered.context)} and ${aiTaskRunning(taskId)}`;
-  const guard = stored.also === undefined ? running : sql`${running} and ${stored.also}`;
-
-  const guarded = guardedOutcome(db, guard, {
+  return storedOutcome(db, stored, {
+    current: sql`${declaration.current(answered.context)} and ${aiTaskRunning(taskId)}`,
     taskId,
-    writes: [
-      ...stored.writes,
-      completedAiTask(db, { taskId, result: stored.result ?? answered.result }),
-    ],
+    closing: [completedAiTask(db, { taskId, result: stored.result ?? answered.result })],
   });
-
-  const outcome =
-    stored.continuation === undefined ? guarded : { ...guarded, continuation: stored.continuation };
-
-  return stored.settle === undefined ? outcome : stored.settle(outcome);
 }

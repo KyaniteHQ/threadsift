@@ -24,6 +24,14 @@ interface Guarded {
 
 export type GuardedOutcome = SettledOutcome & { readonly currency: JobCurrency };
 
+export interface Stored<Result = never> {
+  readonly writes: JobWrites;
+  readonly also?: SQLWrapper | undefined;
+  readonly result?: Result | undefined;
+  readonly continuation?: JobWrites | undefined;
+  readonly settle?: ((outcome: GuardedOutcome) => JobOutcome | Promise<JobOutcome>) | undefined;
+}
+
 function currency(
   db: Database,
   current: Readonly<SQLWrapper>,
@@ -59,6 +67,28 @@ export function guardedOutcome(
     currency: currency(db, current, taskId, cleanup),
     writes: [insertGuard(db, current, "outcome"), ...writes, ...cleanup],
   };
+}
+
+export function storedOutcome<Result>(
+  db: Database,
+  stored: Readonly<Stored<Result>>,
+  {
+    current,
+    taskId = null,
+    closing,
+  }: Readonly<{
+    current: Readonly<SQLWrapper>;
+    taskId?: number | null;
+    closing: JobWrites;
+  }>,
+): JobOutcome | Promise<JobOutcome> {
+  const guard = stored.also === undefined ? current : sql`${current} and ${stored.also}`;
+  const guarded = guardedOutcome(db, guard, { taskId, writes: [...stored.writes, ...closing] });
+
+  const outcome =
+    stored.continuation === undefined ? guarded : { ...guarded, continuation: stored.continuation };
+
+  return stored.settle === undefined ? outcome : stored.settle(outcome);
 }
 
 export function lostOutcome(

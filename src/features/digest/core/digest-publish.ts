@@ -7,8 +7,8 @@ import type { JobOutcome } from "../../../core/jobs/job-outcome.ts";
 import { MAX_STALE_REQUEUES } from "../../../core/jobs/job-retry.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { aiTasks, items } from "../../../core/schema/schema.ts";
-import type { Stored } from "../../ai/core/ai-kind-types.ts";
-import { guardedOutcome } from "../../ai/core/guarded-outcome.ts";
+import type { Stored } from "../../ai/core/guarded-outcome.ts";
+import { storedOutcome } from "../../ai/core/guarded-outcome.ts";
 import { anchoredOutcome, commentIdsOf } from "../../item/core/highlight-publish.ts";
 import type { AnchorSnapshot, Publication } from "../../item/core/highlight-publish.ts";
 import {
@@ -118,16 +118,15 @@ export async function publishedByCaller(
   digest: Readonly<Digest>,
   { jobId, anchors }: Readonly<{ jobId: number; anchors: Readonly<AnchorSnapshot> }>,
 ): Promise<JobOutcome> {
-  const { also, writes, settle } = await digestStored(db, item, digest, {
+  const stored = await digestStored(db, item, digest, {
     source: { executor: "caller" },
     anchors,
   });
 
-  return settle(
-    guardedOutcome(db, sql`${generationCurrent(item)} and ${also}`, {
-      writes: [...writes, supersededTasks(db, eq(aiTasks.jobId, jobId))],
-    }),
-  );
+  return storedOutcome(db, stored, {
+    current: generationCurrent(item),
+    closing: [supersededTasks(db, eq(aiTasks.jobId, jobId))],
+  });
 }
 
 function catalogGuard(rule: CatalogRule, placed: Readonly<PlacedDigest>) {
