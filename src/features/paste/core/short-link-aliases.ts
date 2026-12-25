@@ -11,7 +11,7 @@ import { holdsNoRow } from "../../../core/kernel/guards.ts";
 import type { AliasedItem } from "../../../core/kernel/link-naming.ts";
 import type { Change } from "../../../core/library-hold/change.ts";
 import { itemAliases, itemRevisions, items } from "../../../core/schema/schema.ts";
-import { renamedItem, renamedItemRead } from "../../item/core/item-renamed.ts";
+import { renamedItem, renamedAndFetching } from "../../item/core/item-renamed.ts";
 import { revisionRaised } from "../../item/core/revision-write.ts";
 
 const holder = alias(items, "holder");
@@ -113,7 +113,7 @@ export function promotionMovingFirstRead(
 ): Change<OpenedJobs> {
   const promotable = promotableUnresolvedItem(db, short, link.normalizedUrl);
 
-  return renamedItemRead(db, promotable, link, opening);
+  return renamedAndFetching(db, promotable, link, opening);
 }
 
 export function aliasRaised(

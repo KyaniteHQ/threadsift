@@ -23,7 +23,7 @@ export function renamedItem(db: Database, where: SQL, link: Readonly<Link>) {
   return [...stopped, renamed] as const;
 }
 
-export function renamedItemRead(
+export function renamedAndFetching(
   db: Database,
   where: SQL,
   link: Readonly<Link>,
