@@ -20,6 +20,7 @@ devenv.local.nix
 .impeccable/review/
 dist/
 .wrangler/
+.cloudflare/
 .data/
 test-results/
 .dev.vars*
