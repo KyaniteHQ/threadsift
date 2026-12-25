@@ -4,7 +4,7 @@ import { X_READER_BOT } from "../../../core/contract/x-settings-contract.ts";
 import type { ClaimedIntakeJob, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { NOT_REQUESTED } from "../../media/core/details.ts";
 import { pluginsAlwaysFirst } from "../../media/core/source-reader.ts";
-import type { SourceRead, SourceReader } from "../../media/core/source-reader.ts";
+import type { ClaimingReader, SourceRead } from "../../media/core/source-reader.ts";
 import { apiPublished } from "./x-api-publish.ts";
 import { fetchedByXApi } from "./x-api-read.ts";
 import { botFailureNote } from "./x-intake-state.ts";
@@ -27,7 +27,7 @@ async function readByApi(
     : { kind: "fetched", fetched };
 }
 
-export const xReader: SourceReader = {
+export const xReader: ClaimingReader = {
   takes: (address) => statusIdOf(address) !== null,
   details: () => Promise.resolve(NOT_REQUESTED),
   opened: async (ports, job) => {

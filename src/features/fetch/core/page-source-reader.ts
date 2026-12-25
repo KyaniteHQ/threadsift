@@ -23,7 +23,6 @@ export function suppliedDetails(
 }
 
 export const pageSourceReader: SourceReader = {
-  takes: () => true,
   details: async ({ network, pages }, address, _attempts, deadline) => {
     if (isRedditOrXLink(address)) return NOT_REQUESTED;
 

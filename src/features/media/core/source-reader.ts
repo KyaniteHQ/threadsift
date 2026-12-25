@@ -27,7 +27,6 @@ export type SourceOpening =
     };
 
 export interface SourceReader {
-  readonly takes: (address: string) => boolean;
   readonly details: (
     ports: DetailPorts,
     address: string,
@@ -42,6 +41,10 @@ export interface SourceReader {
     closed: boolean,
   ) => Promise<void>;
   readonly gaveUpNote?: (job: Readonly<ClaimedIntakeJob>) => SQL<XReadNote | null>;
+}
+
+export interface ClaimingReader extends SourceReader {
+  readonly takes: (address: string) => boolean;
 }
 
 export function pluginsAlwaysFirst(): Promise<boolean> {
