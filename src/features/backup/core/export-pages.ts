@@ -77,7 +77,7 @@ interface Page {
   readonly done: boolean;
 }
 
-interface TablePage extends Page {
+export interface TablePage extends Page {
   readonly rows: ReadonlyArray<RecordRow>;
   readonly openItems: number;
   readonly carried: { readonly table: string; readonly rows: ReadonlyArray<RecordRow> } | null;
@@ -179,10 +179,10 @@ function windowedRows(table: string, source: SQL, { marks, carried }: Readonly<P
   return sql`select ${identifiers([...columns, ...optional, ...marks])}, ${sql.identifier(OWN)}, sum(${sql.identifier(OWN)}) over (order by ${sql.identifier(ROW)}) as ${sql.identifier(RUNNING)}, count(*) over () as ${sql.identifier(COUNT)} from (select ${identifiers(columns)}, ${bytes} as ${sql.identifier(OWN)}${optionalSelect(table)}, ${source})`;
 }
 
-async function readPage(
+function pageRead(
   db: Database,
   table: string,
-  { after, limit, budget }: Readonly<PageRead>,
+  { budget }: Readonly<Pick<PageRead, "budget">>,
   source: SQL,
   extras: Readonly<PageExtras>,
 ) {
@@ -199,38 +199,38 @@ async function readPage(
     carried === undefined
       ? { row: rowFields }
       : { row: rowFields, parent: fieldsOf(carried.table, carried.columns) };
-  const page = db
+
+  return db
     .select(selection)
     .from(from)
     .where(sql`${sql.identifier(RUNNING)} - ${sql.identifier(OWN)} < ${budget}`)
     .orderBy(sql`paged.${sql.identifier(ROW)}`);
+}
 
-  const records = carried === undefined ? await page : (await db.batch([page]))[0];
+type PageRecords = Awaited<ReturnType<typeof pageRead>>;
+
+function pageOf(records: PageRecords, { after, limit }: Readonly<PageRead>) {
   const found = records.map(({ row }) => PageRowSchema.parse(row));
   const last = z.number().safeParse(found.at(-1)?.[ROW]);
   const read = z.number().safeParse(found.at(-1)?.[COUNT]);
 
   return {
-    records,
     found,
-    carried,
     last: last.success ? last.data : after,
     done: !read.success || (read.data < limit && read.data === found.length),
   };
 }
 
-export async function tablePage(
-  db: Database,
-  table: string,
-  request: Readonly<PageRead>,
-): Promise<TablePage> {
-  const { records, found, carried, last, done } = await readPage(
-    db,
-    table,
-    request,
-    tableRows(table, request),
-    { marks: [ROW], carried: carriedBy(table) },
-  );
+function tableRead(db: Database, table: string, request: Readonly<PageRead>) {
+  return pageRead(db, table, request, tableRows(table, request), {
+    marks: [ROW],
+    carried: carriedBy(table),
+  });
+}
+
+function tablePageOf(table: string, request: Readonly<PageRead>, records: PageRecords): TablePage {
+  const carried = carriedBy(table);
+  const { found, last, done } = pageOf(records, request);
   const optional = optionalOf(table);
   const rows = found.map((row) => recordOf(cellsOf(row), optional));
 
@@ -243,19 +243,44 @@ export async function tablePage(
   };
 }
 
+export async function tablePage(
+  db: Database,
+  table: string,
+  request: Readonly<PageRead>,
+): Promise<TablePage> {
+  const [records] = await db.batch([tableRead(db, table, request)]);
+
+  return tablePageOf(table, request, records);
+}
+
+export async function firstPages(
+  db: Database,
+  tables: ReadonlyArray<string>,
+  size: Readonly<Pick<PageRead, "limit" | "budget">>,
+): Promise<ReadonlyMap<string, TablePage>> {
+  const request = { ...size, after: null };
+  const [first, ...rest] = tables.map((table) => tableRead(db, table, request));
+
+  if (first === undefined) return new Map();
+
+  const pages = await db.batch([first, ...rest]);
+
+  return new Map(
+    tables.map((table, at) => [table, tablePageOf(table, request, pages[at] ?? [])] as const),
+  );
+}
+
 export async function changedPage(
   db: Database,
   table: string,
   request: Readonly<PageRead>,
   span: Readonly<ChangeSpan>,
 ): Promise<ChangedPage> {
-  const { found, last, done } = await readPage(
-    db,
-    table,
-    request,
-    changedRows(table, request, span),
-    { marks: [ROW, KEY, FOUND], carried: undefined },
-  );
+  const records = await pageRead(db, table, request, changedRows(table, request, span), {
+    marks: [ROW, KEY, FOUND],
+    carried: undefined,
+  });
+  const { found, last, done } = pageOf(records, request);
   const optional = optionalOf(table);
 
   return {

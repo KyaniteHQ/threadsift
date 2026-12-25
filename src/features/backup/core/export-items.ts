@@ -11,15 +11,13 @@ import { readAgainOnce } from "../../../core/kernel/read-again.ts";
 import { items } from "../../../core/schema/schema.ts";
 import type { ItemFilePlan, StoredFile } from "../../item-note/core/item-files.ts";
 import { itemNote, noteFileName } from "../../item-note/core/item-note.ts";
-import { ITEM_PLAN_STATEMENTS, itemPlanner } from "../../item-note/core/plan-source.ts";
+import { PLAN_BYTES, sizedItemPlanner } from "../../item-note/core/plan-source.ts";
 import type { ItemPlanner } from "../../item-note/core/plan-source.ts";
 import type { ZipFile } from "./zip.ts";
 
 const TEXT = new TextEncoder();
 
-const READINGS = 2;
-
-export const ITEM_STATEMENTS = READINGS * ITEM_PLAN_STATEMENTS;
+export const ITEM_CALLS = 2;
 
 class ExportFileMissing extends Error {}
 
@@ -45,19 +43,23 @@ type Reading =
 
 async function readEach(
   files: Pick<FileStore, "get">,
-  pending: ReadonlyArray<StoredFile>,
-  read: ReadonlyArray<ZipFile>,
+  stored: ReadonlyArray<StoredFile>,
 ): Promise<Reading> {
-  const [next, ...rest] = pending;
+  const read = await Promise.all(
+    stored.map(async ({ key, location, size }) => {
+      const body = location === null ? null : await files.get(location);
 
-  if (next === undefined) return { kind: "read", files: read };
+      return { name: key, bytes: body === null ? null : await readExactly(body, size) };
+    }),
+  );
+  const missing = read.find(({ bytes }) => bytes === null);
 
-  const body = next.location === null ? null : await files.get(next.location);
-  const bytes = body === null ? null : await readExactly(body, next.size);
-
-  return bytes === null
-    ? { kind: "missing", key: next.key }
-    : readEach(files, rest, [...read, { name: next.key, bytes }]);
+  return missing === undefined
+    ? {
+        kind: "read",
+        files: read.flatMap(({ name, bytes }) => (bytes === null ? [] : [{ name, bytes }])),
+      }
+    : { kind: "missing", key: missing.name };
 }
 
 interface Chosen {
@@ -146,7 +148,7 @@ async function gather(
   if (planned.kind === "missing") return planned;
 
   const chosen = choose(planned.plan, place);
-  const images = await readEach(ports.files, chosen.stored, []);
+  const images = await readEach(ports.files, chosen.stored);
 
   return images.kind === "missing"
     ? images
@@ -170,11 +172,10 @@ async function itemEntries(
 }
 
 export async function currentNote(
-  ports: Readonly<ItemPorts>,
+  planOf: ItemPlanner,
   itemId: number,
   linkOf: (image: string) => string,
 ): Promise<ZipFile | null> {
-  const planOf = itemPlanner(ports, [itemId]);
   const settled = await readAgainOnce(
     () => planOf(itemId),
     (read) => read?.files.kind === "missing",
@@ -282,7 +283,7 @@ export async function takeItems(
   }>,
 ): Promise<TakenItems> {
   const listed = await ports.db
-    .select({ id: items.id })
+    .select({ id: items.id, bytes: PLAN_BYTES })
     .from(items)
     .where(gt(items.id, after))
     .orderBy(asc(items.id))
@@ -291,7 +292,7 @@ export async function takeItems(
   const itemIds = listed.map(({ id }) => id);
   const taken = await takeEach(
     ports,
-    { root, resume, planOf: itemPlanner(ports, itemIds) },
+    { root, resume, planOf: sizedItemPlanner(ports, listed) },
     itemIds,
     {
       files: [],

@@ -16,7 +16,7 @@ import { manifestFile } from "./export-format.ts";
 import { unfinishedItems } from "./export-pages.ts";
 import type { ZipFile } from "./zip.ts";
 
-const FINISH_STATEMENTS = 4;
+const FINISH_CALLS = 4;
 
 const STAGES = { records: recordsStage, notes: notesStage, files: filesStage };
 
@@ -75,7 +75,7 @@ async function advanced(
 
   if (!slice.writer.untouched()) return paused;
 
-  slice.writer.spend(FINISH_STATEMENTS);
+  slice.writer.spend(FINISH_CALLS);
 
   const from = Math.max(changes.from, slice.floor);
   const upto = await lastChange(slice, from);
@@ -107,7 +107,7 @@ export async function changesOfSlice(
     createdAt: number;
     changesFrom: number;
     tally: ExportTally;
-    spent: Readonly<{ used: number; statements: number }>;
+    spent: Readonly<{ used: number; calls: number }>;
   }>,
 ): Promise<ChangesOfSlice> {
   const writer = changeWriter(root, spent, tally.changes.records);

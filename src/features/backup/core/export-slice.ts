@@ -12,14 +12,19 @@ import type { Ports } from "../../../core/kernel/ports.ts";
 import type { ExportRow } from "../../../core/schema/schema.ts";
 import { changesOfSlice } from "./export-changes.ts";
 import { exportRootName } from "./export-format.ts";
-import { ITEM_STATEMENTS, takeItems } from "./export-items.ts";
-import { tablePage } from "./export-pages.ts";
+import { ITEM_CALLS, takeItems } from "./export-items.ts";
+import { firstPages, tablePage } from "./export-pages.ts";
+import type { TablePage } from "./export-pages.ts";
 import { recordFiles, takenBytes, takenFrom } from "./export-record-files.ts";
 import type { Taken } from "./export-record-files.ts";
 import { STREAMS, STREAM_LIST } from "./export-records.ts";
 import type { ZipFile } from "./zip.ts";
 
 const FIRST_PAGE_ROWS = 20;
+
+const TABLES_AHEAD = 12;
+
+const AHEAD_BYTES = 256 * 1024;
 
 const CHANGES = STREAMS.indexOf(CHANGES_STREAM);
 
@@ -37,7 +42,8 @@ interface Progress {
   readonly itemCount: number;
   readonly partial: PartialItem | null;
   readonly full: boolean;
-  readonly statements: number;
+  readonly calls: number;
+  readonly ahead: ReadonlyMap<string, TablePage>;
 }
 
 function resumedCursor(tally: Readonly<ExportTally>, position: number, cursor: number) {
@@ -63,13 +69,34 @@ function rowsToRead({ bytes, perRow }: Readonly<Pick<Progress, "bytes" | "perRow
   );
 }
 
-async function takeRows(db: Database, progress: Readonly<Progress>): Promise<Progress> {
-  const table = STREAMS[progress.position] ?? "";
-  const page = await tablePage(db, table, {
-    after: progress.cursor,
-    limit: rowsToRead(progress),
-    budget: EXPORT_SLICE_BYTES - progress.bytes,
-  });
+async function readAhead(db: Database, progress: Readonly<Progress>): Promise<Progress> {
+  const { position, cursor, bytes, ahead } = progress;
+  const room = bytes + AHEAD_BYTES <= EXPORT_SLICE_BYTES;
+
+  if (cursor !== null || !room || ahead.has(STREAMS[position] ?? "")) return progress;
+
+  return {
+    ...progress,
+    calls: progress.calls + 1,
+    ahead: await firstPages(
+      db,
+      STREAMS.slice(position, Math.min(position + TABLES_AHEAD, ITEM_FILES)),
+      { limit: FIRST_PAGE_ROWS, budget: AHEAD_BYTES },
+    ),
+  };
+}
+
+async function takeRows(db: Database, before: Readonly<Progress>): Promise<Progress> {
+  const table = STREAMS[before.position] ?? "";
+  const progress = await readAhead(db, before);
+  const held = progress.cursor === null ? progress.ahead.get(table) : undefined;
+  const page =
+    held ??
+    (await tablePage(db, table, {
+      after: progress.cursor,
+      limit: rowsToRead(progress),
+      budget: EXPORT_SLICE_BYTES - progress.bytes,
+    }));
   const taken = [takenFrom(table, page.rows)];
   if (page.carried !== null) taken.push(takenFrom(page.carried.table, page.carried.rows));
   const bytes = taken.reduce((sum, part) => sum + takenBytes(part), 0);
@@ -81,7 +108,7 @@ async function takeRows(db: Database, progress: Readonly<Progress>): Promise<Pro
     bytes: progress.bytes + bytes,
     openItems: progress.openItems + page.openItems,
     perRow: page.done ? 0 : Math.ceil(bytes / page.rows.length),
-    statements: progress.statements + 1,
+    calls: progress.calls + (held === undefined ? 1 : 0),
     taken: [...progress.taken, ...taken],
     finished: page.done
       ? [...progress.finished, ...taken.map((part) => part.table)]
@@ -110,7 +137,7 @@ async function takeItemFiles(
     itemCount: progress.itemCount + taken.count,
     partial: taken.partial,
     full: taken.full,
-    statements: progress.statements + 1 + taken.count * ITEM_STATEMENTS,
+    calls: progress.calls + 1 + taken.count * ITEM_CALLS,
   };
 }
 
@@ -151,7 +178,8 @@ function startOf({
     itemFiles: [],
     itemCount: 0,
     full: false,
-    statements: 0,
+    calls: 0,
+    ahead: new Map(),
   };
 }
 
@@ -221,7 +249,7 @@ export async function buildSlice(
     createdAt: run.createdAt,
     changesFrom: run.changesFrom,
     tally,
-    spent: { used: progress.bytes, statements: progress.statements },
+    spent: { used: progress.bytes, calls: progress.calls },
   });
 
   return {

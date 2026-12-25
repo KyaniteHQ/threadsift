@@ -8,7 +8,7 @@ import { changeRecordPath } from "./export-format.ts";
 import { recordEntries } from "./export-record-files.ts";
 import type { ZipFile } from "./zip.ts";
 
-const SLICE_STATEMENTS = 900;
+const SLICE_CALLS = 900;
 
 type Stream = Pick<ChangeRecords, "pass" | "table">;
 
@@ -20,8 +20,8 @@ interface StreamLines {
 interface ChangeWriter {
   readonly used: () => number;
   readonly untouched: () => boolean;
-  readonly statementsLeft: () => number;
-  readonly spend: (statements: number) => void;
+  readonly callsLeft: () => number;
+  readonly spend: (calls: number) => void;
   readonly line: (stream: Readonly<Stream>, bytes: Uint8Array) => void;
   readonly file: (name: string, bytes: Uint8Array) => boolean;
   readonly take: (file: Readonly<ZipFile>) => boolean;
@@ -46,8 +46,8 @@ export function within({ from, upto }: Readonly<Pick<Pass, "from" | "upto">>) {
   return and(gt(libraryChanges.seq, from), lte(libraryChanges.seq, upto));
 }
 
-export function hasRoom({ writer }: Readonly<ChangeSlice>, statements: number): boolean {
-  return writer.used() < EXPORT_SLICE_BYTES && writer.statementsLeft() >= statements;
+export function hasRoom({ writer }: Readonly<ChangeSlice>, calls: number): boolean {
+  return writer.used() < EXPORT_SLICE_BYTES && writer.callsLeft() >= calls;
 }
 
 function sameStream(left: Readonly<Stream>, right: Readonly<Stream>): boolean {
@@ -82,11 +82,11 @@ function recordFiles(
 
 export function changeWriter(
   root: string,
-  start: Readonly<{ used: number; statements: number }>,
+  start: Readonly<{ used: number; calls: number }>,
   before: ReadonlyArray<ChangeRecords>,
 ): ChangeWriter {
   let used = start.used;
-  let statements = start.statements;
+  let calls = start.calls;
   let counted = before;
   const written: Array<ZipFile> = [];
   const pending: Array<{ stream: Stream; lines: Array<Uint8Array> }> = [];
@@ -102,10 +102,10 @@ export function changeWriter(
 
   return {
     used: () => used,
-    untouched: () => used === 0 && statements === 0,
-    statementsLeft: () => SLICE_STATEMENTS - statements,
+    untouched: () => used === 0 && calls === 0,
+    callsLeft: () => SLICE_CALLS - calls,
     spend: (spent) => {
-      statements += spent;
+      calls += spent;
     },
     line: (stream, bytes) => {
       const held = pending.find((each) => sameStream(each.stream, stream));

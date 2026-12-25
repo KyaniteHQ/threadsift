@@ -1,14 +1,16 @@
-import { and, gt, lte, sql } from "drizzle-orm";
+import { and, eq, gt, lte, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { z } from "zod";
 
 import { EXPORT_SLICE_ITEMS } from "../../../core/contract/export-contract.ts";
 import { items, libraryChanges, media } from "../../../core/schema/schema.ts";
 import { resolvedFile } from "../../../core/stored-files/item-file-objects.ts";
+import { PLAN_BYTES, sizedItemPlanner } from "../../item-note/core/plan-source.ts";
+import type { ItemPlanner } from "../../item-note/core/plan-source.ts";
 import { hasRoom, within } from "./export-change-slice.ts";
 import type { ChangeSlice, Pass, Staged } from "./export-change-slice.ts";
 import { passFolder } from "./export-format.ts";
-import { ITEM_STATEMENTS, currentNote, missingFile, storedRead } from "./export-items.ts";
+import { ITEM_CALLS, currentNote, missingFile, storedRead } from "./export-items.ts";
 import { FILE_CHANGES, ITEM_KEYED_TABLES } from "./library-changes.ts";
 
 const FILE_PAGE_KEYS = 200;
@@ -61,6 +63,7 @@ function linkFrom(pass: Readonly<Pass>, logged: Logged) {
 
 async function notes(
   slice: Readonly<ChangeSlice>,
+  planOf: ItemPlanner,
   pass: Readonly<Pass>,
   pending: ReadonlyArray<number>,
   logged: Logged,
@@ -69,15 +72,15 @@ async function notes(
 
   if (id === undefined) return { changes: pass, paused: false };
 
-  slice.writer.spend(ITEM_STATEMENTS);
+  slice.writer.spend(ITEM_CALLS);
 
-  const note = await currentNote(slice.ports, id, linkFrom(pass, logged));
+  const note = await currentNote(planOf, id, linkFrom(pass, logged));
 
   if (note !== null && !slice.writer.file(`${passFolder(pass.pass)}${note.name}`, note.bytes)) {
     return { changes: pass, paused: true };
   }
 
-  return notes(slice, { ...pass, after: id }, rest, logged);
+  return notes(slice, planOf, { ...pass, after: id }, rest, logged);
 }
 
 export async function notesStage(
@@ -86,15 +89,16 @@ export async function notesStage(
 ): Promise<Staged> {
   const limit = Math.min(
     EXPORT_SLICE_ITEMS,
-    Math.floor((slice.writer.statementsLeft() - 2) / ITEM_STATEMENTS),
+    Math.floor((slice.writer.callsLeft() - 2) / ITEM_CALLS),
   );
 
   if (limit < 1 || !hasRoom(slice, 2)) return { changes: pass, paused: true };
 
   slice.writer.spend(1);
 
-  const touched = await slice.ports.db
-    .selectDistinct({ id: ITEM_OF_KEY })
+  const { db } = slice.ports;
+  const changed = db
+    .selectDistinct({ id: ITEM_OF_KEY.as("changed_id") })
     .from(libraryChanges)
     .where(
       and(
@@ -104,10 +108,17 @@ export async function notesStage(
       ),
     )
     .orderBy(ITEM_OF_KEY)
-    .limit(limit);
+    .limit(limit)
+    .as("changed");
+  const touched = await db
+    .select({ id: changed.id, bytes: sql<number>`coalesce(${PLAN_BYTES}, 0)` })
+    .from(changed)
+    .leftJoin(items, eq(items.id, changed.id))
+    .orderBy(sql`${changed.id}`);
   const last = touched.at(-1);
   const written = await notes(
     slice,
+    sizedItemPlanner(slice.ports, touched),
     pass,
     touched.map(({ id }) => id),
     last === undefined ? new Map() : await loggedImages(slice, pass, last.id),

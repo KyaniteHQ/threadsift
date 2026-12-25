@@ -16,7 +16,7 @@ export const EXPORT_SLICE_BYTES = 8 * 1024 * 1024;
 
 export const EXPORT_PAGE_ROWS = 2000;
 
-export const EXPORT_SLICE_ITEMS = 40;
+export const EXPORT_SLICE_ITEMS = 400;
 
 export const ITEM_FILES_STREAM = "item-files";
 

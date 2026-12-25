@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { afterAll, beforeAll, describe, it } from "vitest";
 
-import { itemPlanner } from "../src/features/item-note/core/plan-source.ts";
+import { itemPlanner, sizedItemPlanner } from "../src/features/item-note/core/plan-source.ts";
 import { Instance } from "./instance.ts";
 
 const SAVED = Array.from({ length: 30 }, (_, at) => at + 1);
@@ -48,5 +48,15 @@ describe("the planner finds every saved Item, so an Export or the Vault leaves n
       SAVED.filter((_, at) => found[at] !== true),
       [],
     );
+  });
+
+  it("given sizes, asked for Items larger than one read, small ones and a deleted one", async () => {
+    const planOf = sizedItemPlanner(
+      instance.core,
+      [...SAVED, DELETED].map((id) => ({ id, bytes: id % 3 === 0 ? 2_000_000 : 1000 })),
+    );
+    const found = await Promise.all([...SAVED, DELETED].map((id) => isFound(planOf, id)));
+
+    assert.deepEqual(found, [...SAVED.map(() => true), false]);
   });
 });
