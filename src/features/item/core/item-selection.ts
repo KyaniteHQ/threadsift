@@ -10,6 +10,7 @@ import type { DigestRule } from "../../../core/digest-state/digest-stored.ts";
 import { STATUS_VIEW_COLUMNS } from "../../../core/jobs/item-status.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { itemTitle } from "../../../core/kernel/item-title.ts";
+import { among } from "../../../core/kernel/sql-expressions.ts";
 import {
   IS_READ,
   digests,
@@ -60,7 +61,7 @@ const ITEM_FETCHED = {
 
 const ITEM_COLUMNS = { ...ITEM_IDENTITY, ...ITEM_FETCHED };
 
-export const LISTED_COLUMNS = { ...ITEM_COLUMNS, ...LIST_CARD_COLUMNS };
+const LISTED_COLUMNS = { ...ITEM_COLUMNS, ...LIST_CARD_COLUMNS };
 
 export const DETAIL_COLUMNS = {
   ...ITEM_IDENTITY,
@@ -95,12 +96,28 @@ function listedItems(db: Database) {
 
 export type ListedItemRow = Awaited<ReturnType<typeof listedItems>>[number];
 
-export function itemRead(db: Database, at: SQL) {
-  return listedItems(db).where(at);
+export type ItemKey =
+  | { readonly id: number }
+  | { readonly normalizedUrl: string }
+  | { readonly normalizedUrls: ReadonlyArray<string> };
+
+function keyed(key: Readonly<ItemKey>): SQL {
+  if ("id" in key) return eq(items.id, key.id);
+
+  return "normalizedUrl" in key
+    ? eq(items.normalizedUrl, key.normalizedUrl)
+    : among(items.normalizedUrl, key.normalizedUrls);
 }
 
-export async function itemWhere(db: Database, at: SQL): Promise<ListedItemRow | undefined> {
-  const [item] = await itemRead(db, at);
+export function itemRead(db: Database, key: Readonly<ItemKey>) {
+  return listedItems(db).where(keyed(key));
+}
+
+export async function itemFound(
+  db: Database,
+  key: Readonly<ItemKey>,
+): Promise<ListedItemRow | undefined> {
+  const [item] = await itemRead(db, key);
 
   return item;
 }
@@ -137,7 +154,9 @@ function pageQuery(db: Database, filters: Readonly<ItemScope>, sort: ItemSort, p
     .orderBy(...ORDER[sort])
     .limit(PAGE_SIZE + 1);
 
-  return itemRead(db, inArray(items.id, shown)).orderBy(...ORDER[sort]);
+  return listedItems(db)
+    .where(inArray(items.id, shown))
+    .orderBy(...ORDER[sort]);
 }
 
 function itemPage(rows: ReadonlyArray<ListedItemRow>, sort: ItemSort) {
@@ -186,5 +205,5 @@ export async function listItems(
 }
 
 export function getListedItem(db: Database, id: number): Promise<ListedItemRow | undefined> {
-  return itemWhere(db, eq(items.id, id));
+  return itemFound(db, { id });
 }

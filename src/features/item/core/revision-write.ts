@@ -52,7 +52,7 @@ export async function writtenAtRevision(
 
   if (written !== null) return { kind: "saved", item: written };
 
-  const [identity, [item]] = await db.batch([libraryRead(db), itemRead(db, eq(items.id, id))]);
+  const [identity, [item]] = await db.batch([libraryRead(db), itemRead(db, { id })]);
 
   if (!readShows(shown, identity)) return LIBRARY_CHANGED;
 

@@ -116,7 +116,7 @@ async function knownEntries(
 
   const [restoring, rows] = await db.batch([
     libraryHoldRead(db),
-    itemRead(db, among(items.normalizedUrl, run)),
+    itemRead(db, { normalizedUrls: run }),
   ]);
 
   if (restoring.length > 0) return [];

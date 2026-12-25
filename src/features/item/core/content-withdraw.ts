@@ -1,10 +1,10 @@
-import { and, eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import { written } from "../../../core/library-hold/change.ts";
-import { items, media, threadComments, xAuthors, xPosts } from "../../../core/schema/schema.ts";
+import { items } from "../../../core/schema/schema.ts";
 import type { HighlightRow } from "../../../core/schema/schema.ts";
 import { HOLDS_CONTENT } from "./holds-content.ts";
 import {
@@ -16,7 +16,6 @@ import {
 } from "./item-withdrawal.ts";
 import type { Redigested } from "./item-withdrawal.ts";
 import { authorPicturesDropped, itemMediaDropped, mediaDropped } from "./media-removal.ts";
-import { latestGeneration } from "./thread-generation.ts";
 import {
   itemThreadDropped,
   latestThreadMoved,
@@ -26,35 +25,6 @@ import {
 } from "./thread-removal.ts";
 
 export type { Redigested } from "./item-withdrawal.ts";
-
-export function authorsShownReads(db: Database, itemId: number) {
-  return [
-    db
-      .select({
-        handle: xAuthors.handle,
-        pictureMediaId: xAuthors.pictureMediaId,
-        key: media.fileKey,
-      })
-      .from(xAuthors)
-      .leftJoin(
-        media,
-        and(eq(media.id, xAuthors.pictureMediaId), eq(media.itemId, xAuthors.itemId)),
-      )
-      .where(eq(xAuthors.itemId, itemId)),
-    db
-      .select({ id: xPosts.id, author: xPosts.author })
-      .from(xPosts)
-      .where(eq(xPosts.itemId, itemId)),
-    db
-      .select({
-        id: threadComments.id,
-        author: threadComments.author,
-        latest: sql<number>`${threadComments.generation} is (${latestGeneration(itemId)})`,
-      })
-      .from(threadComments)
-      .where(eq(threadComments.itemId, itemId)),
-  ] as const;
-}
 
 export interface AuthorsShown {
   readonly authors: ReadonlyArray<

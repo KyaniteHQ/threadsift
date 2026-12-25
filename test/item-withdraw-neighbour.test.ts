@@ -8,7 +8,6 @@ import { commit, written } from "../src/core/library-hold/change.ts";
 import type { Change } from "../src/core/library-hold/change.ts";
 import { highlights } from "../src/core/schema/schema.ts";
 import {
-  authorsShownReads,
   contentWithdrawn,
   itemRedigested,
   lostHighlightsWithdrawn,
@@ -16,9 +15,11 @@ import {
   repliesWithdrawn,
 } from "../src/features/item/core/content-withdraw.ts";
 import { withdrawnFetch } from "../src/features/item/core/fetch-result.ts";
+import { replyWithdrawalRead } from "../src/features/item/core/withdrawal-read.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { itemRows } from "./x-withdraw-fixtures.ts";
-import { fullXItem } from "./x-withdraw-item.ts";
+import { fullXItem, sameIds } from "./x-withdraw-item.ts";
+import type { FullXItem } from "./x-withdraw-item.ts";
 
 const POST = 1_000_000_000_000_030_000n;
 
@@ -35,28 +36,16 @@ const pictures = (itemId: number) => `
   update thread_comments set kept = 1 where item_id = ${String(itemId)} and author = 'bob';
 `;
 
-type Item = Awaited<ReturnType<typeof fullXItem>>;
-
-const sameIds = (item: Item, beside: Item) =>
-  (["id", "quoted", "followUp", "kept", "plain"] as const)
-    .map(
-      (part) => `
-  update x_posts set id = '${item[part]}' where item_id = ${String(beside.itemId)} and id = '${beside[part]}';
-  update thread_comments set id = '${item[part]}' where item_id = ${String(beside.itemId)} and id = '${beside[part]}';
-  update highlights set comment_id = '${item[part]}' where item_id = ${String(beside.itemId)} and comment_id = '${beside[part]}';`,
-    )
-    .join("\n");
-
 async function shownBy(db: Database, itemId: number) {
-  const [authors, posts, replies] = await db.batch(authorsShownReads(db, itemId));
+  const { shown } = await replyWithdrawalRead(db, itemId);
 
-  return { authors, posts, replies, held: await db.select().from(highlights) };
+  return { ...shown, held: await db.select().from(highlights) };
 }
 
 type Shown = Awaited<ReturnType<typeof shownBy>>;
 
 interface Case {
-  readonly change: (db: Database, item: Item, shown: Shown) => Change;
+  readonly change: (db: Database, item: FullXItem, shown: Shown) => Change;
   readonly left: Readonly<Record<string, number>>;
   readonly placed?: string;
 }

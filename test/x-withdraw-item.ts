@@ -74,3 +74,15 @@ export async function fullXItem(instance: Instance, post: bigint) {
 
   return { itemId, id, quoted, followUp, kept, plain };
 }
+
+export type FullXItem = Awaited<ReturnType<typeof fullXItem>>;
+
+export const sameIds = (item: FullXItem, beside: FullXItem) =>
+  (["id", "quoted", "followUp", "kept", "plain"] as const)
+    .map(
+      (part) => `
+  update x_posts set id = '${item[part]}' where item_id = ${String(beside.itemId)} and id = '${beside[part]}';
+  update thread_comments set id = '${item[part]}' where item_id = ${String(beside.itemId)} and id = '${beside[part]}';
+  update highlights set comment_id = '${item[part]}' where item_id = ${String(beside.itemId)} and comment_id = '${beside[part]}';`,
+    )
+    .join("\n");

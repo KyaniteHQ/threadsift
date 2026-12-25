@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 
 import { sessionIsLive } from "../../features/access/core/sessions.ts";
 import { itemRead } from "../../features/item/core/item-selection.ts";
@@ -10,7 +10,6 @@ import type { Ports } from "../kernel/ports.ts";
 import { DATABASE_NOW } from "../kernel/sql-expressions.ts";
 import { LIBRARY_CHANGED, libraryRead, readShows } from "../library-hold/library-identity.ts";
 import type { LibraryChanged, ShownLibrary } from "../library-hold/library-identity.ts";
-import { items } from "../schema/schema.ts";
 import { deletedWhile } from "./delete-item.ts";
 
 export interface DeletePress {
@@ -52,7 +51,7 @@ export async function deleteItemAt(
         late: sql<boolean>`${late}`.mapWith(Boolean).as("late"),
       })
       .from(sql`(select 1)`),
-    itemRead(db, eq(items.id, id)),
+    itemRead(db, { id }),
   ]);
 
   if (!readShows(shown, identity)) return LIBRARY_CHANGED;

@@ -1,5 +1,3 @@
-import { eq } from "drizzle-orm";
-
 import { enqueueRows } from "../../../core/jobs/job-rows.ts";
 import type { OpenedJobs } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -7,29 +5,11 @@ import { answeringRefusal } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { sequence, together, written } from "../../../core/library-hold/change.ts";
 import type { Change } from "../../../core/library-hold/change.ts";
-import { libraryHoldRead } from "../../../core/library-hold/restore-hold.ts";
-import { itemRevisions, items } from "../../../core/schema/schema.ts";
 import { readingRestarted } from "../../item/core/item-reading.ts";
 import { sameLibraryOpen } from "./x-check-lease.ts";
 import type { Counted, Holding } from "./x-check-state.ts";
 import { committedUnlessHeld, unmoved } from "./x-reply-withdraw.ts";
 import type { Withdrawn } from "./x-reply-withdraw.ts";
-
-export function storedState(db: Database, itemId: number) {
-  const state = db
-    .select({
-      normalizedUrl: items.normalizedUrl,
-      originalUrl: items.originalUrl,
-      postText: items.postText,
-      generation: items.generation,
-      revision: itemRevisions.revision,
-    })
-    .from(items)
-    .innerJoin(itemRevisions, eq(itemRevisions.itemId, items.id))
-    .where(eq(items.id, itemId));
-
-  return [libraryHoldRead(db), state] as const;
-}
 
 export type TimedHolding = Holding & { readonly deadline: number };
 

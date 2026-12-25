@@ -31,7 +31,7 @@ export function setReadingProgress(
           .update(items)
           .set({ readingProgress: percent, readToEnd: completes ? true : IS_READ })
           .where(and(itemId, changes)),
-        itemRead(db, itemId),
+        itemRead(db, { id }),
       ] as const,
       itemRevision === undefined
         ? sql`0`

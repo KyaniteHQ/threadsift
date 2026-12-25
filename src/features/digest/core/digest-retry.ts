@@ -17,7 +17,7 @@ import type { LibraryChanged, ShownLibrary } from "../../../core/library-hold/li
 import { heldBatch, whileOpen } from "../../../core/library-hold/restore-hold.ts";
 import type { Closed } from "../../../core/library-hold/restore-hold.ts";
 import { items } from "../../../core/schema/schema.ts";
-import { LISTED_COLUMNS, itemRead, selectItems } from "../../item/core/item-selection.ts";
+import { itemRead } from "../../item/core/item-selection.ts";
 import type { ListedItemRow } from "../../item/core/item-selection.ts";
 
 type DigestRetry =
@@ -29,7 +29,7 @@ type DigestRetry =
 async function answered(ports: Ports, id: number, shown: ShownLibrary): Promise<DigestRetry> {
   const [identity, [item]] = await ports.db.batch([
     libraryRead(ports.db),
-    itemRead(ports.db, eq(items.id, id)),
+    itemRead(ports.db, { id }),
   ] as const);
 
   if (!readShows(shown, identity)) return LIBRARY_CHANGED;
@@ -70,7 +70,7 @@ async function queuedDigest(ports: Ports, id: number, shown: ShownLibrary): Prom
         now: Date.now(),
       }),
       markDigest(ports.db, id, null),
-      selectItems(ports.db, LISTED_COLUMNS).where(eq(items.normalizedUrl, known.normalizedUrl)),
+      itemRead(ports.db, { normalizedUrl: known.normalizedUrl }),
     ] as const,
     sql`${showsLibrary(shown)} and exists (select 1 from ${items} where ${live})`,
   );

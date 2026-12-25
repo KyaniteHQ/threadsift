@@ -1,15 +1,9 @@
-import { and, eq, sql } from "drizzle-orm";
-
 import { utf8Length } from "../../../core/contract/encoding.ts";
 import { RESTORE_ANCHOR_BYTES } from "../../../core/contract/restore-contract.ts";
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
-import { among } from "../../../core/kernel/sql-expressions.ts";
-import { items, threadComments } from "../../../core/schema/schema.ts";
 import { commentIdsOf } from "../../item/core/highlight-publish.ts";
 import type { AnchorSnapshot } from "../../item/core/highlight-publish.ts";
-import { POST_TEXT_FILE, readPostTextWithin } from "../../item/core/post-text.ts";
-import { readGeneration } from "../../item/core/thread-generation.ts";
-import { commentReadable } from "../../item/core/thread-store.ts";
+import { shownComments, shownPostText } from "../../item/core/shown-text.ts";
 
 export type Note = (kept: number, read: number) => void;
 
@@ -19,7 +13,7 @@ type Display = Readonly<{
 }>;
 
 export async function postDisplay(
-  { db, files }: Readonly<Pick<JobPorts, "db" | "files">>,
+  ports: Readonly<Pick<JobPorts, "db" | "files">>,
   snapshot: Readonly<AnchorSnapshot>,
   note: Note,
 ): Promise<Display> {
@@ -27,44 +21,19 @@ export async function postDisplay(
 
   if (wanting === 0 || snapshot.itemId === null) return {};
 
-  const [item] = await db
-    .select({ postText: items.postText, ...POST_TEXT_FILE })
-    .from(items)
-    .where(eq(items.id, snapshot.itemId));
+  const shown = await shownPostText(ports, snapshot.itemId, RESTORE_ANCHOR_BYTES);
 
-  if (item === undefined) return {};
+  if (shown.kind === "no-item") return {};
 
-  if (item.postTextKey === null) {
-    const size = utf8Length(item.postText ?? "");
+  if (shown.kind === "withheld") {
+    note(wanting, 0);
 
-    if (size > RESTORE_ANCHOR_BYTES) {
-      note(wanting, 0);
-
-      return {};
-    }
-
-    note(0, size);
-
-    return { post: item.postText };
+    return {};
   }
 
-  const read = await readPostTextWithin(
-    files,
-    snapshot.itemId,
-    item.postTextKey,
-    RESTORE_ANCHOR_BYTES,
-    item.textLocation,
-  );
+  note(0, utf8Length(shown.text ?? ""));
 
-  if (read.kind === "text") {
-    note(0, utf8Length(read.text));
-
-    return { post: read.text };
-  }
-
-  note(wanting, 0);
-
-  return {};
+  return { post: shown.text };
 }
 
 export async function commentDisplay(
@@ -76,29 +45,7 @@ export async function commentDisplay(
 
   if (ids.length === 0 || snapshot.itemId === null) return {};
 
-  const [thread] = await db
-    .select({ generation: readGeneration(items.id) })
-    .from(items)
-    .where(eq(items.id, snapshot.itemId));
-
-  const generation = thread?.generation ?? null;
-
-  if (generation === null) return { comments: [] };
-
-  const comments = await db
-    .select({
-      id: threadComments.id,
-      body: sql<string | null>`case when ${commentReadable()} then ${threadComments.body} end`,
-    })
-    .from(threadComments)
-    .where(
-      and(
-        eq(threadComments.itemId, snapshot.itemId),
-        eq(threadComments.generation, generation),
-        among(threadComments.id, ids),
-      ),
-    );
-
+  const comments = await shownComments(db, snapshot.itemId, ids);
   const size = comments.reduce((sum, { body }) => sum + utf8Length(body ?? ""), 0);
 
   if (comments.some(({ body }) => utf8Length(body ?? "") > RESTORE_ANCHOR_BYTES)) {

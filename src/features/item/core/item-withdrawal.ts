@@ -1,16 +1,15 @@
-import { and, eq, getTableColumns, isNotNull, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
-import { highlights, items, searchParts, threadComments } from "../../../core/schema/schema.ts";
+import { highlights, items, searchParts } from "../../../core/schema/schema.ts";
 import type { HighlightRow, ItemRow } from "../../../core/schema/schema.ts";
 import type { SearchPartKind } from "../../../core/schema/search-tables.ts";
 import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 import { reanchoredComments, reanchoredPost } from "./highlight-places.ts";
 import { itemTextReplaced } from "./item-text-replaced.ts";
 import { commentPartWrites, fetchedPartWrites, itemPartsDropped } from "./search.ts";
-import { latestGeneration } from "./thread-generation.ts";
 
 const DIGESTED_PARTS: ReadonlyArray<SearchPartKind> = [
   "digest-title",
@@ -95,26 +94,6 @@ export function emptiedItem(db: Database, itemId: number, after: "absent" | "ref
 }
 
 type HeldHighlights = ReadonlyArray<Readonly<HighlightRow>>;
-
-export function redigestedItemReads(db: Database, itemId: number) {
-  return [
-    db
-      .select(getTableColumns(highlights))
-      .from(highlights)
-      .where(and(eq(highlights.itemId, itemId), isNotNull(highlights.commentId)))
-      .orderBy(highlights.id),
-    db
-      .select({ id: threadComments.id, body: threadComments.body })
-      .from(threadComments)
-      .where(
-        and(
-          eq(threadComments.itemId, itemId),
-          sql`${threadComments.generation} is (${latestGeneration(itemId)})`,
-          sql`${threadComments.id} in (select ${highlights.commentId} from ${highlights} where ${highlights.itemId} = ${itemId})`,
-        ),
-      ),
-  ] as const;
-}
 
 export interface Redigested {
   readonly generation: number;

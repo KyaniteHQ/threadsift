@@ -1,4 +1,4 @@
-import { asc, count, desc, eq, gt, inArray, sql } from "drizzle-orm";
+import { asc, count, desc, eq, gt, sql } from "drizzle-orm";
 
 import { PAGE_SIZE, pageTail } from "../../../core/contract/paging.ts";
 import type { TopicIndex } from "../../../core/contract/topic-index-contract.ts";
@@ -7,7 +7,7 @@ import { TOPIC_USES } from "../../../core/kernel/catalog-uses.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { TOPIC_COLOR, items, topicPages, topics } from "../../../core/schema/schema.ts";
 import { HAS_IMAGE } from "../../item/core/media-reads.ts";
-import { shelfItemOf, shelfItems } from "../../item/core/shelf-item.ts";
+import { shelfItemsRead } from "../../item/core/shelf-item.ts";
 
 const after = (cursor: string | null) => (cursor === null ? undefined : gt(topics.key, cursor));
 
@@ -43,18 +43,19 @@ function facesOfPage(db: Database, cursor: string | null) {
     .orderBy(asc(topics.key))
     .limit(PAGE_SIZE);
 
-  return shelfItems(db).where(inArray(items.id, faces));
+  return shelfItemsRead(db, faces);
 }
 
 export async function readTopicIndex(db: Database, cursor: string | null): Promise<TopicIndex> {
-  const [rows, faces, [totals]] = await db.batch([
+  const faces = facesOfPage(db, cursor);
+  const [rows, faceRows, [totals]] = await db.batch([
     topicIndexRows(db, cursor, PAGE_SIZE + 1),
-    facesOfPage(db, cursor),
+    faces.rows,
     db.select({ total: count() }).from(topics),
   ]);
 
   const page = pageTail(rows, PAGE_SIZE, ({ key }) => key);
-  const faceOf = new Map(faces.map((row) => [row.digestTopicKey, shelfItemOf(row)]));
+  const faceOf = new Map(faces.itemsOf(faceRows).map((item) => [item.digestTopicKey, item]));
 
   return {
     topics: page.items.map(({ key, name, color, itemCount, overview }) => {
