@@ -7,6 +7,7 @@
 }:
 
 let
+  nixpkgsSource = toString pkgs.path;
   nodeTools = [
     config.languages.javascript.package
     pkgs.corepack
@@ -84,6 +85,11 @@ in
   env = {
     CONTAINERS_STORAGE_CONF = (pkgs.formats.toml { }).generate "storage.conf" { storage = { }; };
     PLAYWRIGHT_BROWSERS_PATH = "${browsers}";
+    NIXPKGS_GC_ROOT = builtins.appendContext nixpkgsSource {
+      ${nixpkgsSource} = {
+        path = true;
+      };
+    };
   };
 
   packages = [
