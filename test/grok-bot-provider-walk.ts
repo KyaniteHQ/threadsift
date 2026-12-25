@@ -22,7 +22,7 @@ export async function claimedAgain(
     job.id,
   );
 
-  const claimed = await claimNextDue(instance.core.db);
+  const claimed = await claimNextDue(instance.core);
 
   assert.equal(claimed?.id, job.id);
 

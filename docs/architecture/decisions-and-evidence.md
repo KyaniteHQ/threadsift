@@ -64,7 +64,7 @@ Triggers raise the revision of an Item, so no writer can forget it. It lives in 
 
 ## Markdown and HTML limits
 
-- The Worker's `MAX_HTML_BYTES` protects the 128 MB of an isolate, a limit that local wrangler does not enforce. Text-heavy pages just above the cap reached 194 MiB, so measure before you raise it.
+- The Worker's `MAX_HTML_BYTES` protects the 128 MB of an isolate, a limit that `cf dev` does not enforce. Text-heavy pages just above the cap reached 194 MiB, so measure before you raise it.
 - The stock GFM autolink rule takes quadratic time: 26 seconds for a 1 MB paragraph of short lines. `DATA_RUN` and `DELIMITER_OVERFLOW` guard against it, and the owner chose their cap of 20,000. Lines of escapes after a lone `[` stay quadratic.
 - `DATA_RUN` copies where micromark's `initializeText` ends a token. Compare the two after a micromark update, because no test notices a difference.
 - The Reader's `PostText` and `projectText` both parse with `GFM_PLUGINS`, or the quotes of Highlights stop matching the text.
@@ -76,7 +76,7 @@ Build the ports for each request, never once for each isolate. Cloudflare reuses
 
 ## Worker startup
 
-Wrangler's default bundling compiles dynamic imports at startup, so the Worker's own build splits its modules, and a static import of the handlers in the entry makes startup too slow. No check measures the startup time. Cloudflare refuses an upload that starts too slowly, and the deploy uploads after it has applied the live migrations. `pnpm run build:worker` must not reach Cloudflare or need a token.
+`cf` builds the Worker with Wrangler, whose default bundling compiles dynamic imports at startup, so the Worker's own build splits its modules and `wrangler.config.ts` sets `noBundle`, and a static import of the handlers in the entry makes startup too slow. No check measures the startup time. Cloudflare refuses an upload that starts too slowly, and the deploy uploads after it has applied the live migrations. `pnpm run build:worker` must not reach Cloudflare or need a token.
 
 ## Speed
 

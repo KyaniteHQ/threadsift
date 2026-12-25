@@ -50,11 +50,11 @@ export async function startOverview(
   {
     library = sql`1`,
     when = sql`1`,
-    after = [],
+    after = () => [],
   }: Readonly<{
     library?: Readonly<SQLWrapper>;
     when?: Readonly<SQLWrapper>;
-    after?: ReadonlyArray<BatchItem<"sqlite">>;
+    after?: (opened: SQL) => ReadonlyArray<BatchItem<"sqlite">>;
   }> = {},
 ): Promise<OverviewStart> {
   const { db } = ports;
@@ -63,7 +63,11 @@ export async function startOverview(
     return await whileOpen(async (): Promise<OverviewStart> => {
       const written = await heldBatch(
         db,
-        [openingOverview(db, topicId), ...after, overviewOpened(db, topicId)] as const,
+        [
+          openingOverview(db, topicId),
+          ...after(sql`changes() > 0`),
+          overviewOpened(db, topicId),
+        ] as const,
         sql`${library} and ${overviewStartable(topicId)} and ${when}`,
       );
 

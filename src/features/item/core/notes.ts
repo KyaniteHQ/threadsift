@@ -3,6 +3,7 @@ import type { SQL } from "drizzle-orm";
 
 import { storedNoteBody } from "../../../core/contract/note-contract.ts";
 import type { NoteView, SaveNoteRequest } from "../../../core/contract/note-contract.ts";
+import { resultsOf } from "../../../core/kernel/batch-results.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import {
   LIBRARY_CHANGED,
@@ -74,19 +75,19 @@ async function writtenNote(
   const item = eq(items.id, itemId);
   const next: NoteView = { body: storedNoteBody(body), revision: revision + 1 };
   const changed = sql`(select ${notes.body} from ${notes} where ${notes.itemId} = ${itemId}) is not ${next.body}`;
-  const written = await heldBatch(
-    db,
-    [
-      ...STALE.itemChanged(db, sql`${item} and ${changed}`),
-      noteUpsert(db, itemId, next),
-      revisionRead(db, itemId),
-      ...notePartWrites(db, item, next.body),
-    ] as const,
-    revisionHolds(itemId, revision, shown),
-  );
+  const raised = revisionRead(db, itemId);
+  const writes = [
+    ...STALE.itemChanged(db, sql`${item} and ${changed}`),
+    noteUpsert(db, itemId, next),
+    raised,
+    ...notePartWrites(db, item, next.body),
+  ];
+  const written = await heldBatch(db, writes, revisionHolds(itemId, revision, shown));
 
   if (written !== null) {
-    return { kind: "saved", note: next, itemRevision: revisionOf(itemId, written[2]) };
+    const itemRevision = revisionOf(itemId, resultsOf(writes, written)(raised));
+
+    return { kind: "saved", note: next, itemRevision };
   }
 
   const [[held], [current], identity] = await db.batch([

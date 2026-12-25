@@ -15,6 +15,7 @@ import type {
 import { LOGGED_OUT, OK, RATE_LIMITED } from "../../../core/contract/reddit-http.ts";
 import type { RedditAnswer } from "../../../core/contract/reddit-http.ts";
 import { REQUEST_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
+import type { Network } from "../../../core/kernel/network.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import type { AccountRow } from "../../../core/kernel/reddit-account-tables.ts";
 import { SEALED_AS } from "../../../core/kernel/sealed-secret.ts";
@@ -156,6 +157,7 @@ function verdictOf(answer: Readonly<Pick<RedditAnswer, "status" | "text">>): Ses
 }
 
 export async function checkSession(
+  network: Network,
   cookie: string,
   signal: AbortSignal | undefined,
 ): Promise<SessionCheck> {
@@ -163,7 +165,7 @@ export async function checkSession(
 
   try {
     const answer = await answerOf(
-      await redditSessionGet(ME_PATH, cookie, within(signal, deadline)),
+      await redditSessionGet(network, ME_PATH, cookie, within(signal, deadline)),
     );
 
     return { verdict: verdictOf(answer), answer };
@@ -173,7 +175,7 @@ export async function checkSession(
 }
 
 export async function verifyRedditAccount(
-  ports: Readonly<ChangePorts>,
+  ports: Readonly<ChangePorts & Pick<Ports, "network">>,
   signal: AbortSignal,
 ): Promise<RedditVerifyResult> {
   const { db, secrets } = ports;
@@ -190,7 +192,7 @@ export async function verifyRedditAccount(
 
   const request = { startedAt: Date.now() };
 
-  const check = await checkSession(session, signal);
+  const check = await checkSession(ports.network, session, signal);
 
   await settledVerdict(ports, row, request, check);
 

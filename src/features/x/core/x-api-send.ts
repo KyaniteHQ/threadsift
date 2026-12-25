@@ -8,7 +8,7 @@ import { itemSpentOn, spentOn, utcDayOf } from "./x-api-spend.ts";
 
 const SEARCH_SPACING_MS = 1000;
 
-export type ReadPorts = Pick<Ports, "db" | "secrets" | "config">;
+export type ReadPorts = Pick<Ports, "db" | "secrets" | "config" | "network">;
 
 export interface Run {
   readonly ports: Readonly<ReadPorts>;
@@ -46,6 +46,7 @@ export async function sent(
       price: { kind: "resources", worst: request.worst },
     },
     {
+      request: run.ports.network.request,
       origin: run.ports.config.xApiOrigin,
       token: run.token,
       path: request.path,

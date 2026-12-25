@@ -12,12 +12,13 @@ function mebibytesOf(output: string): number | null {
   return known === undefined ? null : Number(amount) / known[1];
 }
 
-const run = spawnSync("pnpm", ["exec", "wrangler", "deploy", "--env", "", "--dry-run"], {
+const run = spawnSync("pnpm", ["exec", "cf", "deploy", "--dry-run"], {
   encoding: "utf8",
   env: {
     ...process.env,
     CLOUDFLARE_CF_FETCH_ENABLED: "false",
     WRANGLER_HIDE_BANNER: "true",
+    CF_SEND_TELEMETRY: "false",
     WRANGLER_SEND_ERROR_REPORTS: "false",
     WRANGLER_SEND_METRICS: "false",
   },
@@ -28,7 +29,7 @@ const mebibytes = mebibytesOf(output);
 process.stdout.write(output);
 
 if (run.status !== 0 || mebibytes === null) {
-  process.stderr.write(`wrangler deploy --dry-run built no bundle with a Total Upload line\n`);
+  process.stderr.write(`cf deploy --dry-run built no bundle with a Total Upload line\n`);
   process.exitCode = 1;
 } else {
   process.stdout.write(

@@ -41,7 +41,7 @@ export async function acceptOverviewGap(
 
   const started = await startOverview(ports, row.topicId, {
     when: sql`${showsLibrary(shown)} and ${stillOpen(id, row.topicId)}`,
-    after: proposalAccepted(db, "overview-gap", id, sql`changes() > 0`),
+    after: (opened) => proposalAccepted(db, "overview-gap", id, opened),
   });
 
   if (started.kind === "started") return "done";

@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage='usage: tools/worker-local.sh <state dir> <port> [wrangler dev flags]'
-export WRANGLER_HIDE_BANNER=true
+usage='usage: tools/worker-local.sh <state dir> <port> [cf dev flags]'
+export CF_SEND_TELEMETRY=false WRANGLER_HIDE_BANNER=true
 state=${1:?$usage}
 port=${2:?$usage}
 shift 2
-pnpm exec wrangler d1 migrations apply DB --local --persist-to "$state"
-exec pnpm exec wrangler dev --local --port "$port" --persist-to "$state" "$@"
+database=00000000-0000-4000-8000-000000000000
+pnpm exec cf d1 migrations apply "$database" --local --persist-to "$state"
+exec pnpm exec cf dev --mode local -- --local --port "$port" --persist-to "$state" "$@"

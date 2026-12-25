@@ -1,5 +1,4 @@
-import type { Database } from "../kernel/database.ts";
-import type { JobPorts } from "../kernel/job-outcome.ts";
+import type { ClaimedRow, JobPorts } from "../kernel/job-outcome.ts";
 import { enqueueRows } from "../kernel/job-rows.ts";
 import { jobIs } from "../kernel/job-tables.ts";
 import { jobs } from "../kernel/schema.ts";
@@ -10,8 +9,18 @@ const queue = jobEngine(HANDLERS);
 
 export const { dueIds, executeClaimed } = queue;
 
-export function claimNextDue(db: Database) {
-  return queue.claimDue(db);
+type QueuePorts = Readonly<Pick<JobPorts, "db" | "config">>;
+
+function runsJobs({ config }: QueuePorts): boolean {
+  return !config.demoMode;
+}
+
+function claimed(ports: QueuePorts, id?: number): Promise<ClaimedRow | null> {
+  return runsJobs(ports) ? queue.claimDue(ports.db, id) : Promise.resolve(null);
+}
+
+export function claimNextDue(ports: QueuePorts): Promise<ClaimedRow | null> {
+  return claimed(ports);
 }
 
 export async function enqueueDue(ports: JobPorts, now: number, limit: number): Promise<void> {
@@ -19,13 +28,15 @@ export async function enqueueDue(ports: JobPorts, now: number, limit: number): P
 }
 
 export async function runJob(ports: JobPorts, id: number): Promise<void> {
-  const job = await queue.claimDue(ports.db, id);
+  const job = await claimed(ports, id);
 
   if (job !== null) {
     await executeClaimed(ports, job);
   }
 }
 
-export async function abandonRunning(db: Database): Promise<void> {
-  await db.update(jobs).set({ claimExpires: 0 }).where(jobIs("running"));
+export async function abandonRunning(ports: QueuePorts): Promise<void> {
+  if (!runsJobs(ports)) return;
+
+  await ports.db.update(jobs).set({ claimExpires: 0 }).where(jobIs("running"));
 }

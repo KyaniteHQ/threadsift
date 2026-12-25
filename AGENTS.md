@@ -34,11 +34,12 @@ A roadmap item can name one more. Decide every other approval yourself.
 
 ## Traps
 
-- One module owns the writes of a state; call it. A job closes only through `closeJob`, a Proposal changes only through the proposal lifecycle module. The lint sees neither raw SQL nor Restore.
+- One module owns the writes of a state; call it. A job closes only through `closeJob`, a Proposal changes only through the proposal lifecycle module. The lint refuses a write it cannot match to an owner, except in the modules of `unnamedTableWrites`, such as Restore.
 - A write that follows an answer names the session, claim or revision the answer was about, in the same statement, so a late answer changes nothing (`ofSession`, `atRevision`).
 - Guard the effect itself. A read goes stale before the write, retry or cleanup that trusts it: Restore can put a new file under a name you checked.
 - States that exclude each other are one discriminated union.
 - Every call that waits on something outside has a deadline, derived from the side that sets the wait.
+- On Cloudflare a queue job can run far from D1, at about 150 ms a call, so count a job's database calls; a local run hides this.
 - A write the screen may repeat accepts the answer of its own first try, because a timed-out call may have landed. A Note save is the exception: it keeps its first revision and shows the conflict.
 - A migration keeps every row the previous build accepted. Prove it with that build's edge values: empty, maximum length, a leading NUL, a lone surrogate, Unicode whitespace.
 - Parse outside data with Zod where it enters.

@@ -21,20 +21,22 @@ export function itemInsert(
     fetched?: Readonly<Settled> | undefined;
   }>,
 ) {
-  return [
-    dailyBudgetGuard(db, { addedByToken, normalizedUrl, savedAt }),
-    db
-      .insert(items)
-      .values({
-        source,
-        kind,
-        normalizedUrl,
-        originalUrl: itemAddressFor(originalUrl, "owner"),
-        savedAt,
-        addedByToken,
-        ...fetched,
-      })
-      .onConflictDoNothing({ target: items.normalizedUrl })
-      .returning({ id: items.id }),
-  ] as const;
+  const inserted = db
+    .insert(items)
+    .values({
+      source,
+      kind,
+      normalizedUrl,
+      originalUrl: itemAddressFor(originalUrl, "owner"),
+      savedAt,
+      addedByToken,
+      ...fetched,
+    })
+    .onConflictDoNothing({ target: items.normalizedUrl })
+    .returning({ id: items.id });
+
+  return {
+    guarded: [dailyBudgetGuard(db, { addedByToken, normalizedUrl, savedAt }), inserted] as const,
+    inserted,
+  };
 }

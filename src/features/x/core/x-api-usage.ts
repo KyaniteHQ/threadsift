@@ -50,6 +50,7 @@ export async function readXApiUsage(ports: Readonly<ReadPorts>, now: number): Pr
       price: { kind: "flat", micros: X_API_USAGE_READ_MICROS },
     },
     {
+      request: ports.network.request,
       origin: ports.config.xApiOrigin,
       token: auth.token,
       path: USAGE_PATH,

@@ -9,7 +9,7 @@
 ## The backup list
 
 - A new table in `BACKUP_TABLES`, or a rebuilt one, needs the triggers that `tools/library-change-triggers.ts` writes.
-- A new CHECK on an exported table needs the same rule in that table's `BACKUP_TABLES` entry. Nothing compares the two, and a row that fails the CHECK leaves a Restore paused with part of the library written.
+- A new CHECK on an exported table needs the same rule in that table's `BACKUP_TABLES` entry. A row that fails only the CHECK leaves a Restore paused with part of the library written. `test/restore-row-rules.test.ts` compares the two and fails until a new CHECK has a row there that it refuses.
 - Never write an exported table with `INSERT OR REPLACE`, because its delete triggers do not fire and a running Export misses the change.
 
 ## Changes while an Export runs
@@ -37,4 +37,4 @@ Keep `fitting` a `findIndex` scan. On Node 26 the optimising compiler got a `whi
 
 ## Limits
 
-Limits differ by install target. Cloudflare takes 100,000 zip entries, because the directory must fit in memory, and `limits.subrequests` bounds a download. So a large library can export a zip that Cloudflare cannot serve or restore. `wrangler dev --local` enforces neither the subrequest limit nor the 128 MB of memory.
+Limits differ by install target. Cloudflare takes 100,000 zip entries, because the directory must fit in memory, and `limits.subrequests` bounds a download. So a large library can export a zip that Cloudflare cannot serve or restore. `cf dev` enforces neither the subrequest limit nor the 128 MB of memory.

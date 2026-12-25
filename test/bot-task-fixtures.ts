@@ -77,7 +77,7 @@ function unblock(instance: Instance, itemId: number): void {
 }
 
 export async function claimedBotJob(instance: Instance, id: number): Promise<ClaimedRow> {
-  const claimed = await claimNextDue(instance.core.db);
+  const claimed = await claimNextDue(instance.core);
 
   assert.ok(claimed !== null, `the claim found no job, not job ${String(id)}`);
   assert.equal(claimed.id, id);

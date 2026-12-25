@@ -108,7 +108,7 @@ export async function claimedJob(instance: Instance, id: number): Promise<Claime
     id,
   );
 
-  const job = await claimNextDue(instance.core.db);
+  const job = await claimNextDue(instance.core);
 
   if (job?.id !== id || dueAt === undefined) throw new Error(`job ${String(id)} was not claimed`);
 

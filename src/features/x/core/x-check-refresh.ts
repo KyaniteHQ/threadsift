@@ -1,8 +1,9 @@
 import { sql } from "drizzle-orm";
 
 import { spellingOf } from "../../../core/contract/link-place.ts";
+import { resultsOf } from "../../../core/kernel/batch-results.ts";
 import { batchesOf } from "../../../core/kernel/batches.ts";
-import { enqueueRows, openedRows, openingItemJob } from "../../../core/kernel/job-rows.ts";
+import { enqueueRows, openedBy, openingItemJob } from "../../../core/kernel/job-rows.ts";
 import { items } from "../../../core/kernel/schema.ts";
 import { clearedForRefetch } from "../../item/core/fetch-result.ts";
 import { unrefreshed, unrefreshedItemsOf } from "./x-check-locate.ts";
@@ -32,26 +33,29 @@ async function refreshedBatch(
     })
     .from(items)
     .where(listed);
-  const results = await batchedUnlessHeld(
-    db,
-    rows.flatMap((row) => [
-      ...clearedForRefetch(db, stillUnrefreshed(row.itemId)),
-      openingItemJob(db, {
-        kind: "fetch",
-        address: spellingOf(row),
-        now,
-        where: stillUnrefreshed(row.itemId),
-      }),
-    ]),
-    holding,
-    { removed: 0, refreshed: db.$count(items, sql`${listed} and ${unrefreshed(downloadedAt)}`) },
-  );
+  const refreshes = rows.map((row) => ({
+    cleared: clearedForRefetch(db, stillUnrefreshed(row.itemId)),
+    opening: openingItemJob(db, {
+      kind: "fetch",
+      address: spellingOf(row),
+      now,
+      where: stillUnrefreshed(row.itemId),
+    }),
+  }));
+  const writes = refreshes.flatMap(({ cleared, opening }) => [...cleared, opening]);
+  const results = await batchedUnlessHeld(db, writes, holding, {
+    removed: 0,
+    refreshed: db.$count(items, sql`${listed} and ${unrefreshed(downloadedAt)}`),
+  });
 
   if (results === "held") return "held";
 
   await enqueueRows(
     ports,
-    rows.flatMap((_row, index) => openedRows(results, index * 3 + 2, 1)),
+    openedBy(
+      refreshes.map(({ opening }) => opening),
+      resultsOf(writes, results),
+    ),
   );
 
   return "withdrawn";

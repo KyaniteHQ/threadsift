@@ -2,6 +2,7 @@ import { and, eq, not, notExists, or, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { DigestFailure } from "../contract/digest-failure.ts";
+import type { ResultOf } from "./batch-results.ts";
 import type { Database } from "./database.ts";
 import { keptNotUpdated } from "./digest-marker.ts";
 import { hasDigestSource } from "./digest-source.ts";
@@ -66,12 +67,13 @@ export function digestAfterFetch(
   const reused = and(digestCurrent(), eq(digestGeneration(items.id), items.generation)) ?? sql`0`;
   const worthDigesting = job.unchanged ? not(reused) : sql`1`;
 
-  return [
+  const opening = openingDigest(db, {
+    scope: and(eq(items.id, job.itemId), configured, worthDigesting) ?? sql`0`,
+    now,
+  });
+  const writes = [
     suppliedDropped(db, and(eq(items.id, job.itemId), not(hasDigestSource())) ?? sql`0`),
-    openingDigest(db, {
-      scope: and(eq(items.id, job.itemId), configured, worthDigesting) ?? sql`0`,
-      now,
-    }),
+    opening,
     wokenBotWaits(db, { moved: { kind: "item-content", itemId: job.itemId }, now }),
     wokenCallerDigests(db, { itemId: job.itemId, now }),
     ...keptNotUpdated(
@@ -81,4 +83,6 @@ export function digestAfterFetch(
       or(and(sql`not (${configured})`, worthDigesting), not(hasDigestSource())) ?? sql`0`,
     ),
   ];
+
+  return { writes, opened: (resultOf: ResultOf) => resultOf(opening) };
 }

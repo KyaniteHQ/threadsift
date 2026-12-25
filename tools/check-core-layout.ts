@@ -6,6 +6,7 @@ import { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
 
 import { readRepository } from "./doc-lines.ts";
+import { importCycles } from "./import-cycles.ts";
 import { REPOSITORY_ROOT } from "./oxlint/threadsift/shared/bindings.ts";
 import {
   OPEN_FOLDERS,
@@ -150,7 +151,30 @@ function checkWebFolders(): void {
   }
 }
 
+const CHECKED_FOR_CYCLES = /^(?:src|web\/src)\/.+\.tsx?$/u;
+
+function checkCycles(): void {
+  const paths = [...repository.files].filter((path) => CHECKED_FOR_CYCLES.test(path));
+  const texts = new Map(
+    paths.map((path) => [path, readFileSync(join(REPOSITORY_ROOT, path), "utf8")]),
+  );
+
+  for (const cycle of importCycles(texts)) {
+    failures.push(`${cycle.join(" imports ")}; move what they share into a module below both`);
+  }
+}
+
+function checkUnnamedWrites(): void {
+  for (const path of layout.unnamedTableWrites) {
+    if (!repository.files.has(path)) {
+      failures.push(`unnamedTableWrites lists ${path}, and no module is there`);
+    }
+  }
+}
+
 checkPlaces();
+checkCycles();
+checkUnnamedWrites();
 checkDoors();
 checkWebFolders();
 await checkTableOwners();

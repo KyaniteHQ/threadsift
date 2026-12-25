@@ -2,7 +2,7 @@ import { eq, sql } from "drizzle-orm";
 
 import { QUEUED_DIGESTS } from "../../../core/contract/restore-contract.ts";
 import { supersededTasks } from "../../../core/kernel/ai-task-rows.ts";
-import { requeuedDigests } from "../../../core/kernel/digest-sweep.ts";
+import { requeuingDigests } from "../../../core/kernel/digest-sweep.ts";
 import type { JobOutcome, JobPorts, JobWrites } from "../../../core/kernel/job-outcome.ts";
 import {
   NEW_DATABASE_IDENTITY,
@@ -31,7 +31,7 @@ export function finishUnit(
     supersededTasks(db, sql`true`),
     db.update(databaseIdentity).set({ value: NEW_DATABASE_IDENTITY, noOlderOn: null }),
     resetCheckProgress(db),
-    ...requeuedDigests(db),
+    requeuingDigests(db),
     db
       .update(restoreRuns)
       .set({ restored: tallied("restored", [[QUEUED_DIGESTS, sql`changes()`]]) })

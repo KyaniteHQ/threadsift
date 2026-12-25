@@ -9,7 +9,7 @@ import type {
 import { hasKind } from "../../../core/contract/provider-families.ts";
 import { CURRENT_REVISION } from "../../../core/kernel/ai-settings-revision.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { requeuedDigests } from "../../../core/kernel/digest-sweep.ts";
+import { requeuingDigests } from "../../../core/kernel/digest-sweep.ts";
 import type { JobWrites } from "../../../core/kernel/job-outcome.ts";
 import type { Ports, SettingsPorts } from "../../../core/kernel/ports.ts";
 import { heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
@@ -97,7 +97,7 @@ export async function saveWithDigests(
   writes: JobWrites,
 ): Promise<boolean | Closed> {
   const saved = await whileOpen(async () => {
-    const written = await heldBatch(ports.db, [...writes, ...requeuedDigests(ports.db)], guard);
+    const written = await heldBatch(ports.db, [...writes, requeuingDigests(ports.db)], guard);
 
     return written !== null;
   });

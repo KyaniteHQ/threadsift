@@ -7,7 +7,7 @@ import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { enqueueRows } from "../../../core/kernel/job-rows.ts";
 import { restoreRuns } from "../../../core/kernel/schema.ts";
 import type { RestoreRow } from "../../../core/kernel/schema.ts";
-import { fenceVault, vaultIdleAt } from "../../vault/core/vault-state.ts";
+import { fencedVaultAfter, vaultIdleAt } from "../../vault/core/vault-state.ts";
 import { sameUpload } from "./restore-manifest.ts";
 import { clearedAtStart, endedOverEntryLimit } from "./restore-start-clearing.ts";
 import {
@@ -49,16 +49,18 @@ function opened(db: Database, run: Readonly<RestoreRow>) {
 
   return guardedWrite(db, starting, openingRestoreJob(db, restore), [
     ...clearedAtStart(db, sql`true`),
-    db
-      .update(restoreRuns)
-      .set({
-        state: "running",
-        generationFiles: true,
-        ...entering("check"),
-        updatedAt: now,
-      })
-      .where(restore),
-    fenceVault(db),
+    ...fencedVaultAfter(
+      db,
+      db
+        .update(restoreRuns)
+        .set({
+          state: "running",
+          generationFiles: true,
+          ...entering("check"),
+          updatedAt: now,
+        })
+        .where(restore),
+    ),
   ]);
 }
 

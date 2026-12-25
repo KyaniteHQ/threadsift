@@ -21,13 +21,19 @@ The `hooks:install` task links this repository's own hook scripts when the shell
 
 - oxfmt skips Markdown, so `oxfmt --check` on a doc alone checks nothing and exits 2.
 - A preset update can silently turn a rule off. Compare `pnpm exec oxlint --print-config` before and after it, and restore each removed or loosened rule in `tools/oxlint/preset-adjustments.ts`.
-- `threadsift/state-owner` and `threadsift/no-item-insert` miss aliased tables, raw SQL, a table that arrives as a parameter or an object field, and Restore's generic writes, so the review traces those.
+- `threadsift/state-owner` does not see raw SQL or an unnamed table in the modules of `unnamedTableWrites`, such as Restore, and `threadsift/no-item-insert` misses an aliased table, so the review traces those.
 - Run `check:extension` before `oxlint --fix` on Extension files: with a missing or empty `.wxt` tsconfig the fixer deleted valid suppressions.
 - A shell edit, and every Codex edit, is first linted at the commit hook.
 
-## Local Worker warnings
+## The Worker with `cf`
 
-Two warnings of `wrangler dev --local` are expected: that the `AI` binding always reaches remote resources, and that cron triggers do not run by themselves. Do not set `remote: true` to silence the first, because nobody has shown that `--local` then stays offline, and Workers AI bills the owner.
+- `cf` refuses to run in the root of a pnpm workspace that does not list the root, so `pnpm-workspace.yaml` lists `.`.
+- `cf` applies local migrations only to a database id, and `cf dev` finds that database only when the configuration names the same id. So the mode `local` gives the binding `DB` the id that `tools/worker-local.sh` migrates. A local database that Wrangler made under `.wrangler/state` is not found any more.
+- The mode `local` declares no secret, because `cf dev` then ignores every other name in the file of local variables.
+- `cf dev` takes the flags of its server, such as `--persist-to`, only after `--`.
+- Until the deploys use `cf`, they read `wrangler.jsonc`. A test keeps it equal to `cloudflare.config.ts`.
+
+Three warnings of `cf dev` are expected: that `unsafe` fields are experimental, that the `AI` binding always reaches remote resources, and that cron triggers do not run by themselves. Do not set `remote: true` to silence the second, because nobody has shown that `--local` then stays offline, and Workers AI bills the owner.
 
 ## Load the Extension in Firefox unattended
 

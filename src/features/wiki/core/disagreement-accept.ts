@@ -92,8 +92,7 @@ export async function acceptDisagreement(
     heldBatch(
       db,
       [
-        keptPair(db, reason, sides),
-        ...STALE.disagreementAccepted(db, sides[0].item),
+        ...STALE.disagreementAccepted(db, sides[0].item, keptPair(db, reason, sides)),
         ...proposalAccepted(db, "items-disagree", id),
       ],
       sql`${showsLibrary(shown)} and ${stillCurrent(id)}`,

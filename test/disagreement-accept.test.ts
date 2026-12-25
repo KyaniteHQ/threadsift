@@ -52,4 +52,19 @@ describe("Accept of a disagreement keeps the pair as a Pin", () => {
     assert.deepEqual((await readPage(instance)).proposals, []);
     assert.deepEqual(await acceptStatus(instance, id), [409, { error: "not-open" }]);
   });
+
+  it("queues the Topic page for the Vault, because the page lists the Pin", async () => {
+    instance.database.exec(
+      "insert into vault_settings (id, mode, folder) values (1, 'folder', '/nowhere')",
+    );
+
+    const id = proposeDisagreement(instance, [3, 4]);
+
+    instance.database.exec("delete from mirror_notes");
+    assert.deepEqual(await acceptStatus(instance, id), [200, { state: "done" }]);
+    assert.equal(
+      instance.database.rowCount("mirror_notes", "kind = 'topic' and subject_key = 1"),
+      1,
+    );
+  });
 });

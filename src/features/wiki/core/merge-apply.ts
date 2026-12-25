@@ -1,9 +1,10 @@
 import { eq, notExists, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
+import { resultsOf } from "../../../core/kernel/batch-results.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { enqueueRows, openedRows } from "../../../core/kernel/job-rows.ts";
+import { enqueueRows, openedBy } from "../../../core/kernel/job-rows.ts";
 import { loggedMerge } from "../../../core/kernel/log-writes.ts";
 import { heldBatch } from "../../../core/kernel/restore-hold.ts";
 import { mergeRuns } from "../../../core/kernel/schema.ts";
@@ -44,7 +45,7 @@ export async function applyUnit(
   const gone = unlinked(db, spec, from.id);
   const plan = await spec.plan({ db, from, into, cursor: row.cursor, gone });
 
-  const head = [
+  const writes = [
     unitApplied(db, id, plan.moving),
     ...mergePinWrites(db, row.kind, { from, into }),
     ...plan.moves,
@@ -58,15 +59,13 @@ export async function applyUnit(
       when: gone,
     }),
     runEnded(db, id, gone),
+    ...plan.wakes,
+    ...retired(db, spec.table, from.id, gone),
   ];
 
-  const written = await heldBatch(
-    db,
-    [...head, ...plan.wakes, ...retired(db, spec.table, from.id, gone)],
-    unitGuard(id, row),
-  );
+  const written = await heldBatch(db, writes, unitGuard(id, row));
 
   if (written !== null) {
-    await enqueueRows(ports, openedRows(written, head.length, plan.wakes.length));
+    await enqueueRows(ports, openedBy(plan.wakes, resultsOf(writes, written)));
   }
 }
