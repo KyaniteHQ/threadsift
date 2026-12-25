@@ -1,9 +1,9 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 
 import type { CreatedToken, Token } from "../../../src/core/contract/access-wire.ts";
+import type { Loaded } from "../base/loaded.ts";
 import { useField } from "../base/use-form.ts";
 import { fetchTokens, revokeAllTokens } from "../data/access-api.ts";
-import type { Loaded } from "./settings-load-types.ts";
 import { markedIds } from "./token-marks.ts";
 import type { Attempt } from "./token-marks.ts";
 

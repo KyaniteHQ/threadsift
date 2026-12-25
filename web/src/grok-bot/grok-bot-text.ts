@@ -4,7 +4,7 @@ import type { GrokBotResult } from "../../../src/core/contract/grok-bot-contract
 import { HOP_DEADLINE_MS } from "../../../src/core/contract/request-waits.ts";
 import { SECRET_INPUT_MAX } from "../../../src/core/contract/secret-input.ts";
 import { SECOND_MS } from "../../../src/core/contract/time-units.ts";
-import { AI_TEXT } from "./ai-text.ts";
+import { SECRET_KEY_MISSING } from "../base/settings-text.ts";
 
 export const GROK_BOT_TEXT = {
   help: "When X posts allows it, Threadsift sends pasted X links to Grok Bot for their post text, replies and digest. You can also choose Grok Bot under AI Provider to run every AI task.",
@@ -57,7 +57,7 @@ export const KEY_STATES = {
   none: GROK_BOT_TEXT.stateNone,
   saved: GROK_BOT_TEXT.stateSaved,
   unreadable: GROK_BOT_TEXT.stateUnreadable,
-  "no-sealing-key": AI_TEXT["secret-missing"],
+  "no-sealing-key": SECRET_KEY_MISSING,
 } as const;
 
 export const RESULT_TEXT = {
@@ -69,6 +69,6 @@ export const RESULT_TEXT = {
   timeout: GROK_BOT_TEXT.resultTimeout,
   refused: GROK_BOT_TEXT.resultRefused,
   "not-configured": GROK_BOT_TEXT.resultNotConfigured,
-  "secret-missing": AI_TEXT["secret-missing"],
+  "secret-missing": SECRET_KEY_MISSING,
   unreadable: GROK_BOT_TEXT.stateUnreadable,
 } as const satisfies Record<GrokBotResult, string>;

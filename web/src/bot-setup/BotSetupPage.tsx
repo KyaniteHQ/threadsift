@@ -1,9 +1,9 @@
+import { settled } from "../base/loaded.ts";
 import { BOT_SETUP_NAME } from "../base/text.ts";
 import { useRead } from "../base/use-read.ts";
 import { Ghosts } from "../frame/Ghosts.tsx";
 import { PageFrame } from "../frame/PageFrame.tsx";
-import { fetchGrokBotAddress, fetchGrokBotSettings } from "../settings/grok-bot-api.ts";
-import { settled } from "../settings/settings-reads.ts";
+import { fetchGrokBotAddress, fetchGrokBotSettings } from "../grok-bot/grok-bot-api.ts";
 import { BOT_SETUP_TEXT } from "./bot-setup-text.ts";
 import { BotSetupSteps } from "./BotSetupSteps.tsx";
 import type { BotSetupLoad } from "./BotSetupSteps.tsx";

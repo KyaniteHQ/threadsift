@@ -3,13 +3,13 @@ import { useId } from "react";
 import type { Scope } from "../../../src/core/contract/agent-token-contract.ts";
 import { SETTINGS } from "../base/access-text.ts";
 import { filled } from "../base/filled.ts";
+import { scopeList } from "../base/scope-text.ts";
 import { useInSetting } from "../base/setting-context.ts";
 import { SETTINGS_PAGE } from "../base/settings-text.ts";
 import { useHiddenResult } from "../base/use-hidden-result.ts";
-import { CopyableSecret } from "../kit/CopyableSecret.tsx";
-import { SETTING_H3, SETTING_REVEAL } from "../kit/SettingParts.tsx";
-import { QUIET_BUTTON } from "../kit/SwapButton.tsx";
-import { scopeList } from "./ScopePicker.tsx";
+import { CopyableSecret } from "./CopyableSecret.tsx";
+import { SETTING_H3, SETTING_REVEAL } from "./SettingParts.tsx";
+import { QUIET_BUTTON } from "./SwapButton.tsx";
 
 export function TokenReveal({
   name,

@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import type { ExportStatus } from "../../../src/core/contract/export-contract.ts";
+import type { Loaded } from "../base/loaded.ts";
 import { backupException } from "../base/setting-exceptions.ts";
 import { Alert } from "../kit/Alert.tsx";
 import { BACKUP_PART, SettingHeading } from "../kit/SettingParts.tsx";
@@ -9,7 +10,6 @@ import { ExportForm } from "./ExportForm.tsx";
 import { SettingException } from "./LoadedSection.tsx";
 import { useRestoreFlow } from "./restore-context.tsx";
 import { RestoreBlock } from "./RestoreBlock.tsx";
-import type { Loaded } from "./settings-load-types.ts";
 import { SettingsSection } from "./SettingsSection.tsx";
 
 export function BackupSection({

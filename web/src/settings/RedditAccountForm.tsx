@@ -5,13 +5,13 @@ import { FIELD_TEXT } from "../base/text.ts";
 import { fetchRedditAccount } from "../data/reddit-account-api.ts";
 import { FormField } from "../kit/FormField.tsx";
 import { KeyProblem, SettingGuide } from "../kit/SettingParts.tsx";
+import { SettingsActions, SettingsForm, SettingsResult } from "../kit/SettingsForm.tsx";
 import type { Outcome } from "../kit/use-settings-action.ts";
 import {
   accountProblem,
   REDDIT_ACCOUNT_GUIDE_URL,
   REDDIT_ACCOUNT_TEXT,
 } from "./reddit-account-text.ts";
-import { SettingsActions, SettingsForm, SettingsResult } from "./SettingsForm.tsx";
 import { REDDIT_ACCOUNT_STATE_ID, useRedditAccountForm } from "./use-reddit-account-form.ts";
 
 export const ArchiveFillPickContext = createContext<boolean | undefined>(undefined);

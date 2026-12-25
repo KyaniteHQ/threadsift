@@ -6,6 +6,7 @@ import {
   SETTING_NOTE,
   SettingHeading,
 } from "../kit/SettingParts.tsx";
+import { SettingsResult } from "../kit/SettingsForm.tsx";
 import { SwapButton } from "../kit/SwapButton.tsx";
 import { useFilePicker } from "../kit/use-file-picker.ts";
 import { BackupFailure, BackupState } from "./BackupState.tsx";
@@ -24,7 +25,6 @@ import {
   uploadingLabel,
 } from "./restore-text.ts";
 import type { Progress } from "./restore-upload.ts";
-import { SettingsResult } from "./SettingsForm.tsx";
 import type { useRestore } from "./use-restore.ts";
 
 function total(counts: Counts): number {

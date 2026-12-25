@@ -2,12 +2,12 @@ import { useCallback } from "react";
 import type { ReactNode } from "react";
 
 import type { SettingId } from "../base/address.ts";
+import type { Loaded } from "../base/loaded.ts";
+import { useSaved } from "../base/loaded.ts";
 import { useException } from "../base/setting-context.ts";
 import type { Exception } from "../base/setting-exceptions.ts";
 import { Alert } from "../kit/Alert.tsx";
-import type { Loaded } from "./settings-load-types.ts";
 import { SettingsSection } from "./SettingsSection.tsx";
-import { useSaved } from "./use-settings-load.ts";
 
 type Form<View> = (props: Readonly<{ view: View; changed: (view: View) => void }>) => ReactNode;
 

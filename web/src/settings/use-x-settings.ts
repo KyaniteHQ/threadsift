@@ -3,9 +3,9 @@ import { useCallback, useEffect, useState } from "react";
 import { DAY_MS } from "../../../src/core/contract/time-units.ts";
 import type { XApiSettingsView } from "../../../src/core/contract/x-api-contract.ts";
 import type { XSettingsView } from "../../../src/core/contract/x-settings-contract.ts";
+import type { Loaded } from "../base/loaded.ts";
 import { usePolling } from "../base/use-polling.ts";
 import { useTicket } from "../base/use-ticket.ts";
-import type { Loaded } from "./settings-load-types.ts";
 import { readSpend, readReader } from "./x-api.ts";
 import type { XSectionView } from "./x-api.ts";
 

@@ -7,7 +7,7 @@ import { usePolling } from "../base/use-polling.ts";
 import { useTicket } from "../base/use-ticket.ts";
 import { useLibraryDatabase } from "../data/database-context.ts";
 import type { Publish } from "../data/database-context.ts";
-import { whenLater } from "../data/database-storage.ts";
+import { whenLater } from "../data/entered-library.ts";
 import { outcomeOf, runningAction, useActionFlow } from "../kit/use-settings-action.ts";
 import type { RunAction } from "../kit/use-settings-action.ts";
 import { cancelRestore, fetchRestoreStatus, resumeRestore } from "./restore-api.ts";

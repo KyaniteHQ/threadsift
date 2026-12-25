@@ -1,5 +1,5 @@
 import { watchFocus } from "../base/focus-watch.ts";
-import { readerTitleOf } from "../base/reveal.ts";
+import { readerTitleOf } from "./reader-title.ts";
 
 function neighbourOf(entry: Element): HTMLElement | null {
   const next = entry.nextElementSibling ?? entry.previousElementSibling;

@@ -4,7 +4,7 @@ import { signedOut } from "../base/calls.ts";
 import { instanceNow } from "../base/instance-clock.ts";
 import { showOtherVersion } from "../base/version-message.ts";
 import type { LibraryDatabase } from "../data/database-context.ts";
-import { forgetDrafts } from "../data/database-storage.ts";
+import { forgetDrafts } from "../data/note-drafts.ts";
 import type { Copies } from "./copies.ts";
 import { deleteItem } from "./delete-api.ts";
 import { closeDeletionMessage, tellDeletion } from "./deletion-messages.ts";

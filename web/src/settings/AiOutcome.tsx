@@ -1,7 +1,7 @@
 import type { Digest } from "../../../src/core/contract/digest-schema.ts";
 import { keyed } from "../base/keyed.ts";
 import { SETTING_NOTE } from "../kit/SettingParts.tsx";
-import { SettingsResult } from "./SettingsForm.tsx";
+import { SettingsResult } from "../kit/SettingsForm.tsx";
 import type { useAiForm } from "./use-ai-form.ts";
 
 function DigestResult({ digest }: Readonly<{ digest: Readonly<Digest> }>) {

@@ -9,6 +9,7 @@ import type { Provider, CliProvider } from "../../../src/core/contract/provider-
 import { SECOND_MS } from "../../../src/core/contract/time-units.ts";
 import { filled } from "../base/filled.ts";
 import { plural } from "../base/plural.ts";
+import { SECRET_KEY_MISSING } from "../base/settings-text.ts";
 
 export const AI_TEXT = {
   "key-needed":
@@ -182,8 +183,7 @@ export const AI_TEXT = {
   verifyFailed: "Couldn’t verify the provider. Try again.",
   verifyRestoring:
     "Couldn’t verify the provider during a restore. Press Verify again after it finishes, or cancel it under Backup in Settings.",
-  "secret-missing":
-    "THREADSIFT_SECRET_KEY is missing, invalid or changed on this instance. Set it in the container environment or as a Worker secret to 32 random bytes (64 hex characters). If keys were already saved with an earlier secret key, restore that key instead. Then reload the page.",
+  "secret-missing": SECRET_KEY_MISSING,
   "wrong-key": "The provider rejected the API key. Check the key and save again.",
   "model-not-found": "The provider doesn’t recognize this model. Check it and save again.",
   "no-json":

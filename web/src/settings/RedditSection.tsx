@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 
 import type { RedditAccountView } from "../../../src/core/contract/reddit-account-contract.ts";
 import type { RedditSettings } from "../../../src/core/contract/reddit-contract.ts";
+import type { Loaded } from "../base/loaded.ts";
 import { redditException } from "../base/setting-exceptions.ts";
 import { SETTING_FORM } from "../kit/SettingParts.tsx";
 import { LoadedPart } from "./LoadedSection.tsx";
@@ -10,7 +11,6 @@ import { saveRedditSettings } from "./reddit-api.ts";
 import { REDDIT_TEXT } from "./reddit-text.ts";
 import { ArchiveFillPickContext, RedditAccountForm } from "./RedditAccountForm.tsx";
 import { SavedToggle } from "./SavedToggle.tsx";
-import type { Loaded } from "./settings-load-types.ts";
 import { SettingsSection } from "./SettingsSection.tsx";
 
 const saveArchiveFill = (archiveFill: boolean) => saveRedditSettings({ archiveFill });

@@ -1,4 +1,4 @@
-import { signedOutInAnotherTab } from "./database-storage.ts";
+import { signedOutInAnotherTab } from "./entered-library.ts";
 
 export type Outcome = "done" | "unconfirmed" | "other";
 

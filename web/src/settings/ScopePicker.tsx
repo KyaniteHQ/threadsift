@@ -3,21 +3,10 @@ import { useCallback, useId } from "react";
 import { SCOPES } from "../../../src/core/contract/agent-token-contract.ts";
 import type { Scope } from "../../../src/core/contract/agent-token-contract.ts";
 import { SETTINGS } from "../base/access-text.ts";
+import { SCOPE_LABELS } from "../base/scope-text.ts";
 import { Alert } from "../kit/Alert.tsx";
 import { CheckOption } from "../kit/CheckOption.tsx";
 import { NamedPart, SETTING_ERROR, SETTING_NAME } from "../kit/SettingParts.tsx";
-
-const SCOPE_LABELS = {
-  read: SETTINGS.scopeRead,
-  add: SETTINGS.scopeAdd,
-  digest: SETTINGS.scopeDigest,
-  delete: SETTINGS.scopeDelete,
-  reddit: SETTINGS.scopeReddit,
-} as const satisfies Readonly<Record<Scope, string>>;
-
-export function scopeList(scopes: ReadonlyArray<Scope>): string {
-  return scopes.map((scope) => SCOPE_LABELS[scope]).join(", ");
-}
 
 const SCOPE_HINTS = {
   read: SETTINGS.scopeHintRead,

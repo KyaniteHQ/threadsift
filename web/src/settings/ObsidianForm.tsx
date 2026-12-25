@@ -4,10 +4,10 @@ import type { VaultView } from "../../../src/core/contract/vault-contract.ts";
 import { FormField } from "../kit/FormField.tsx";
 import { RadioChoice } from "../kit/RadioChoice.tsx";
 import { Choices, KeyProblem, SettingRow } from "../kit/SettingParts.tsx";
+import { SettingsActions, SettingsForm, SettingsResult } from "../kit/SettingsForm.tsx";
 import { BRANCH, FOLDER, REPOSITORY, SAVED_TOKEN, TOKEN } from "./obsidian-fields.ts";
 import { OBSIDIAN_TEXT as TEXT } from "./obsidian-text.ts";
 import { ObsidianStatus } from "./ObsidianStatus.tsx";
-import { SettingsActions, SettingsForm, SettingsResult } from "./SettingsForm.tsx";
 import { OBSIDIAN_PROBLEM_ID, useObsidian } from "./use-obsidian.ts";
 
 const MODES = [

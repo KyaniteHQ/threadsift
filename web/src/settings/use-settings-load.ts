@@ -1,20 +1,10 @@
-import { useCallback, useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 
 import { settingAt } from "../base/address.ts";
 import type { SettingId } from "../base/address.ts";
 import { useRoute } from "../base/navigate-context.ts";
-import type { Loaded, SettingsLoad, SettingsViews } from "./settings-load-types.ts";
+import type { SettingsLoad, SettingsViews } from "./settings-load-types.ts";
 import { readSetting } from "./settings-reads.ts";
-
-export function useSaved<View>() {
-  const [saved, setSaved] = useState<Loaded<View>>();
-
-  const ready = useCallback((view: View) => {
-    setSaved({ kind: "ready", view });
-  }, []);
-
-  return { saved, ready };
-}
 
 type Read = keyof SettingsViews;
 

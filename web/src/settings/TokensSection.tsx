@@ -2,14 +2,14 @@ import type { ComponentProps } from "react";
 
 import type { Token } from "../../../src/core/contract/access-wire.ts";
 import { SETTINGS } from "../base/access-text.ts";
+import type { Loaded } from "../base/loaded.ts";
 import { Alert } from "../kit/Alert.tsx";
 import { SettledAnnouncement } from "../kit/SettledAnnouncement.tsx";
+import { TokenReveal } from "../kit/TokenReveal.tsx";
 import { RevokeAll } from "./AccessActions.tsx";
-import type { Loaded } from "./settings-load-types.ts";
 import { SettingsSection } from "./SettingsSection.tsx";
 import { TokenForm } from "./TokenForm.tsx";
 import { TokenList } from "./TokenList.tsx";
-import { TokenReveal } from "./TokenReveal.tsx";
 import { useTokenSection } from "./use-tokens.ts";
 import type { Revealed } from "./use-tokens.ts";
 

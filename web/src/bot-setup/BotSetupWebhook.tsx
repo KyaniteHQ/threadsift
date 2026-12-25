@@ -1,8 +1,8 @@
 import type { GrokBotView } from "../../../src/core/contract/grok-bot-contract.ts";
+import { GrokBotFields } from "../grok-bot/GrokBotFields.tsx";
+import { useWebhookSave } from "../grok-bot/use-grok-bot-form.ts";
+import { SettingsActions, SettingsForm, SettingsResult } from "../kit/SettingsForm.tsx";
 import { runningAction } from "../kit/use-settings-action.ts";
-import { GrokBotFields } from "../settings/GrokBotFields.tsx";
-import { SettingsActions, SettingsForm, SettingsResult } from "../settings/SettingsForm.tsx";
-import { useWebhookSave } from "../settings/use-grok-bot-form.ts";
 
 export function BotSetupWebhook({
   view,

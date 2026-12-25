@@ -4,8 +4,8 @@ import type { Scope } from "../../../src/core/contract/agent-token-contract.ts";
 import { SETTINGS } from "../base/access-text.ts";
 import { useAction, useActionFlow } from "../kit/use-settings-action.ts";
 import type { Task } from "../kit/use-settings-action.ts";
-import { createBotToken } from "../settings/bot-update-api.ts";
 import { BOT_SETUP_TEXT } from "./bot-setup-text.ts";
+import { createBotToken } from "./bot-token-api.ts";
 
 type Action = "token";
 

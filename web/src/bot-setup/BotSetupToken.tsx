@@ -4,10 +4,10 @@ import { settingPath } from "../base/address.ts";
 import { CheckOption } from "../kit/CheckOption.tsx";
 import { HelpTip } from "../kit/HelpTip.tsx";
 import { InternalLink } from "../kit/InternalLink.tsx";
+import { SettingsActions, SettingsResult } from "../kit/SettingsForm.tsx";
+import { TokenReveal } from "../kit/TokenReveal.tsx";
 import { outcomeOf, runningAction } from "../kit/use-settings-action.ts";
 import type { ActionButton } from "../kit/use-settings-action.ts";
-import { SettingsActions, SettingsResult } from "../settings/SettingsForm.tsx";
-import { TokenReveal } from "../settings/TokenReveal.tsx";
 import { BOT_SETUP_TEXT } from "./bot-setup-text.ts";
 import { useBotToken } from "./use-bot-token.ts";
 

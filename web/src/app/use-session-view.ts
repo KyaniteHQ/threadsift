@@ -5,14 +5,14 @@ import { setUnauthorizedListener } from "../base/calls.ts";
 import { useFlow } from "../base/use-flow.ts";
 import { fetchSession } from "../data/access-api.ts";
 import { useSessionDatabase } from "../data/database-context.ts";
+import { libraryEnteredSince } from "../data/entered-library.ts";
+import type { Observation } from "../data/entered-library.ts";
+import { resumeActivation, settleActivation, stopActivation } from "../data/held-activation.ts";
 import {
   enterDatabase,
   forgetLibraryEntries,
   forgetTabNotesOfOtherLibraries,
-  libraryEnteredSince,
-} from "../data/database-storage.ts";
-import type { Observation } from "../data/database-storage.ts";
-import { resumeActivation, settleActivation, stopActivation } from "../data/held-activation.ts";
+} from "../data/library-switch.ts";
 import { UNREACHABLE, libraryOf, reduceSession, startSession } from "../data/session-state.ts";
 import type { SessionEvent, View } from "../data/session-state.ts";
 import { reconcileDrafts } from "../data/unsaved-notes.ts";

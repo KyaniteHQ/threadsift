@@ -1,4 +1,4 @@
-import { SettingsResult } from "./SettingsForm.tsx";
+import { SettingsResult } from "../kit/SettingsForm.tsx";
 import { useXActions } from "./x-api-form.ts";
 import type { XControls } from "./x-api-form.ts";
 import { XCheckPanel } from "./XCheckPanel.tsx";

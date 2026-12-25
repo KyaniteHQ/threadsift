@@ -1,9 +1,11 @@
 import type { GithubSettingsView } from "../../../src/core/contract/github-contract.ts";
 import { SECRET_INPUT_MAX } from "../../../src/core/contract/secret-input.ts";
+import type { Loaded } from "../base/loaded.ts";
 import { githubException } from "../base/setting-exceptions.ts";
 import { FIELD_TEXT } from "../base/text.ts";
 import { FormField } from "../kit/FormField.tsx";
 import { KeyProblem, SettingGuide } from "../kit/SettingParts.tsx";
+import { SettingsActions, SettingsForm, SettingsResult } from "../kit/SettingsForm.tsx";
 import {
   GITHUB_TEXT,
   GUIDE_URL,
@@ -12,8 +14,6 @@ import {
   TOKEN_PROBLEMS,
 } from "./github-text.ts";
 import { LoadedSection } from "./LoadedSection.tsx";
-import type { Loaded } from "./settings-load-types.ts";
-import { SettingsActions, SettingsForm, SettingsResult } from "./SettingsForm.tsx";
 import { GITHUB_STATE_ID, useGithubForm } from "./use-github-form.ts";
 
 const TOKEN_KIND = {

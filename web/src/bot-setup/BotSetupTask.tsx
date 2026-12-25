@@ -1,12 +1,12 @@
 import { useMemo } from "react";
 
 import type { GrokBotView } from "../../../src/core/contract/grok-bot-contract.ts";
+import { testGrokBotTask } from "../grok-bot/grok-bot-api.ts";
+import { GROK_BOT_TEXT } from "../grok-bot/grok-bot-text.ts";
+import { testUnavailable } from "../grok-bot/use-grok-bot-form.ts";
+import { SettingsActions, SettingsResult } from "../kit/SettingsForm.tsx";
 import { outcomeOf, runningAction, useAction, useActionFlow } from "../kit/use-settings-action.ts";
 import type { ActionButton, Task } from "../kit/use-settings-action.ts";
-import { testGrokBotTask } from "../settings/grok-bot-api.ts";
-import { GROK_BOT_TEXT } from "../settings/grok-bot-text.ts";
-import { SettingsActions, SettingsResult } from "../settings/SettingsForm.tsx";
-import { testUnavailable } from "../settings/use-grok-bot-form.ts";
 import { BOT_SETUP_TEXT, TASK_RESULT_TEXT } from "./bot-setup-text.ts";
 
 const FAILED = { task: BOT_SETUP_TEXT.taskFailed } as const;
