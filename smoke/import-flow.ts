@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { IMPORT, countLabel } from "../web/src/data/import-text.ts";
+import { IMPORT, countLabel } from "../web/src/import/import-text.ts";
 import { rows } from "./saved-page-flow.ts";
 import { menuEntry, openOwnerMenu } from "./screen-checks.ts";
 

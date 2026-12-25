@@ -1,8 +1,8 @@
 import type { RedditAccountView } from "../../../src/core/contract/reddit-account-contract.ts";
 import { settingPath } from "../base/address.ts";
-import { IMPORT, redditNoteLabel } from "../data/import-text.ts";
-import { unusedAccountText } from "../data/reddit-account-text.ts";
+import { unusedAccountText } from "../data/reddit-unused-text.ts";
 import { InternalLink } from "../kit/InternalLink.tsx";
+import { IMPORT, redditNoteLabel } from "./import-text.ts";
 import { redditLinkCount } from "./use-reddit-note.ts";
 
 function noteText(

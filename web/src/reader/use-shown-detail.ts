@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 
-import { useHidden } from "../data/use-hidden.ts";
+import { useHidden } from "../store/use-hidden.ts";
 import type { DetailState } from "./detail-state.ts";
 
 export function useShownDetail(state: DetailState): DetailState {

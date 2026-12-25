@@ -5,15 +5,15 @@ import {
   SECTION_TITLES,
   SUMMARY_LABEL,
 } from "../../../src/core/contract/reader-text.ts";
+import { HEADING_LEVELS } from "./post-headings.ts";
+import type { HeadingLevel, PostHeading } from "./post-headings.ts";
 import {
   ALL_REMOVED,
   NONE_KEPT,
   RELATED,
   UNFILTERED_NOTES,
   commentsReadLabel,
-} from "../data/reader-text.ts";
-import { HEADING_LEVELS } from "./post-headings.ts";
-import type { HeadingLevel, PostHeading } from "./post-headings.ts";
+} from "./reader-text.ts";
 
 export interface SectionIds {
   readonly summary: string;

@@ -1,4 +1,4 @@
-import type { LibraryDatabase } from "./database-context.ts";
+import type { LibraryDatabase } from "../data/database-context.ts";
 import type { ItemWrites } from "./item-writes.ts";
 import type { DrawnLibrary } from "./library-deletions.ts";
 import { showMarkTrouble } from "./mark-messages.ts";

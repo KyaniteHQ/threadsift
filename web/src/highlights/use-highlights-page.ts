@@ -5,9 +5,9 @@ import type {
   HighlightsPage,
 } from "../../../src/core/contract/highlights-page-wire.ts";
 import type { Filters } from "../base/filters.ts";
-import { fetchHighlights, fetchHighlightsAfter } from "../data/api.ts";
 import { usePagedRead } from "../kit/use-paged-read.ts";
 import type { Paged, PagedReady, PagedReads } from "../kit/use-paged-read.ts";
+import { fetchHighlights, fetchHighlightsAfter } from "../store/api.ts";
 
 type FilteredPage = HighlightsList & { readonly query: Filters };
 

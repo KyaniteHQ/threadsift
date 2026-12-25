@@ -1,9 +1,9 @@
 import { useCallback, useRef } from "react";
 
-import type { useFilters } from "../data/use-filters.ts";
 import { highlightsHeadText } from "../frame/head-label.ts";
 import { SettledAnnouncement } from "../kit/SettledAnnouncement.tsx";
 import type { Look } from "../look/look.ts";
+import type { useFilters } from "../store/use-filters.ts";
 import { HighlightsBody } from "./HighlightsBody.tsx";
 import { HighlightsTools } from "./HighlightsTools.tsx";
 import type { PageState } from "./use-highlights-page.ts";

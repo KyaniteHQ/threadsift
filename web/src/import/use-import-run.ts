@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { NO_COUNTS } from "../data/import-api.ts";
-import { plannedOf, runImport } from "../data/import-run.ts";
-import type { Outcome, Position, Progress } from "../data/import-run.ts";
+import { NO_COUNTS } from "./import-api.ts";
+import { plannedOf, runImport } from "./import-run.ts";
+import type { Outcome, Position, Progress } from "./import-run.ts";
 import type { Check } from "./use-import-list.ts";
 
 type RunningState = {

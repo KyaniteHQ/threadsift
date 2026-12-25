@@ -4,10 +4,10 @@ import type { FocusEvent } from "react";
 import type { CommentNode } from "../../../src/core/contract/comment-view.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { handleOf } from "../../../src/core/contract/reader-text.ts";
-import { AUTHOR_LABEL, SHOW_FULL_COMMENT, SHOW_LESS } from "../data/reader-text.ts";
 import { useCommentFold } from "./comment-fold.ts";
 import { useOpenOnReveal } from "./highlights-context.ts";
 import { PostTextView } from "./post-text-module.tsx";
+import { AUTHOR_LABEL, SHOW_FULL_COMMENT, SHOW_LESS } from "./reader-text.ts";
 import { XPostByline } from "./XPostByline.tsx";
 
 type Comment = Extract<CommentNode, { kind: "comment" }>;

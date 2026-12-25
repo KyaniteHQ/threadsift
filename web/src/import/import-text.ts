@@ -5,7 +5,7 @@ import { shownUrl } from "../../../src/core/contract/link-place.ts";
 import type { CliProvider } from "../../../src/core/contract/provider-families.ts";
 import { filled } from "../base/filled.ts";
 import { plural } from "../base/plural.ts";
-import { RETRY_LABEL } from "../base/text.ts";
+import { IMPORT_START, RETRY_LABEL } from "../base/text.ts";
 import type { BatchRefusal } from "./import-api.ts";
 import type { FailedEnding } from "./import-run.ts";
 
@@ -19,7 +19,7 @@ export const IMPORT = {
   checkFailed: "Couldn’t check whether this list was imported before.",
   retry: RETRY_LABEL,
   resumeComplete: "This whole list was already imported.",
-  start: "Import links",
+  start: IMPORT_START,
   startNeedsLinks: "No links yet",
   reading: "Reading the file…",
   resume: "Resume import",

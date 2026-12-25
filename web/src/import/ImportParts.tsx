@@ -1,16 +1,16 @@
 import { useId } from "react";
 
+import { Alert } from "../kit/Alert.tsx";
+import { HelpTip } from "../kit/HelpTip.tsx";
+import { useFilePicker } from "../kit/use-file-picker.ts";
+import type { SkippedNotice } from "./import-skipped.ts";
 import {
   IMPORT,
   skippedLabel,
   skippedLead,
   skippedLineLabel,
   skippedMoreLabel,
-} from "../data/import-text.ts";
-import { Alert } from "../kit/Alert.tsx";
-import { HelpTip } from "../kit/HelpTip.tsx";
-import { useFilePicker } from "../kit/use-file-picker.ts";
-import type { SkippedNotice } from "./import-skipped.ts";
+} from "./import-text.ts";
 import type { ImportInput } from "./use-import-input.ts";
 import { useLinksBox } from "./use-links-box.ts";
 

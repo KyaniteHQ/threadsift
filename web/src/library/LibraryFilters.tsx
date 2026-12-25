@@ -1,12 +1,12 @@
 import type { RefObject } from "react";
 
-import type { ListState } from "../data/list-state.ts";
 import { FilterDialog } from "../frame/FilterDialog.tsx";
 import { FilterRow } from "../frame/FilterRow.tsx";
 import type { Filtering } from "../frame/Filters.tsx";
 import { loadingFiltering } from "../frame/loading-filtering.ts";
 import { stylePartsOf } from "../frame/style-parts.ts";
 import type { Look } from "../look/look.ts";
+import type { ListState } from "../store/list-state.ts";
 import { ListTools } from "./ListTools.tsx";
 import { SortSelect } from "./SortSelect.tsx";
 import type { LibraryView } from "./use-library-view.ts";

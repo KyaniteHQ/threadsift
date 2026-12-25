@@ -3,9 +3,9 @@ import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { keyed } from "../base/keyed.ts";
 import { dayLabel, isDate, savedLabel } from "../base/saved-label.ts";
 import { readingProgressName } from "../base/text.ts";
-import { rowFacts } from "../data/kept-strip.ts";
-import { postedLabel } from "../data/reader-text.ts";
+import { postedLabel } from "../data/item-text.ts";
 import { TopicLink } from "../frame/TopicLink.tsx";
+import { rowFacts } from "../store/kept-strip.ts";
 import { WithBreaks } from "./WithBreaks.tsx";
 
 function shownDate(

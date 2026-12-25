@@ -2,8 +2,8 @@ import { memo, useId } from "react";
 
 import { itemPath } from "../../../src/core/contract/item-path.ts";
 import type { Related as RelatedEntries } from "../../../src/core/contract/related-contract.ts";
-import { RELATED } from "../data/reader-text.ts";
 import { InternalLink } from "../kit/InternalLink.tsx";
+import { RELATED } from "./reader-text.ts";
 
 const Entry = memo(function Entry({ entry }: Readonly<{ entry: RelatedEntries[number] }>) {
   const reasonId = useId();

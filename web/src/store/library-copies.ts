@@ -2,9 +2,9 @@ import { useCallback, useEffect, useMemo } from "react";
 import type { RefObject } from "react";
 
 import type { Item } from "../../../src/core/contract/item-wire.ts";
+import { useVisitor } from "../data/database-context.ts";
 import { createCopies } from "./copies.ts";
 import type { Copies } from "./copies.ts";
-import { useVisitor } from "./database-context.ts";
 import { useItemPolling } from "./item-polling.ts";
 import { lookUp } from "./item-reads.ts";
 import type { Written } from "./item-writes.ts";

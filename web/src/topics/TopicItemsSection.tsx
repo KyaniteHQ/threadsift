@@ -1,9 +1,9 @@
 import { isEmptyResult } from "../base/filters.ts";
 import { TOPIC_PAGE } from "../base/topic-text.ts";
-import { useShownRows } from "../data/use-hidden.ts";
 import { EmptyState } from "../kit/EmptyState.tsx";
 import { LoadMore } from "../kit/LoadMore.tsx";
 import { useLoadMoreFocus } from "../kit/use-load-more-focus.ts";
+import { useShownRows } from "../store/use-hidden.ts";
 import { topicItemIds } from "./topic-state.ts";
 import type { TopicReady } from "./topic-state.ts";
 import { TopicItemRow } from "./TopicItemRow.tsx";

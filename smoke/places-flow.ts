@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test";
 import { SETTINGS } from "../web/src/base/access-text.ts";
 import { PAGE } from "../web/src/base/pages.ts";
 import { PROPOSALS_PAGE } from "../web/src/base/proposals-text.ts";
-import { IMPORT } from "../web/src/data/import-text.ts";
+import { IMPORT } from "../web/src/import/import-text.ts";
 import { THREAD_TITLE, THREAD_TOPIC } from "./reader-items.ts";
 import type { Kept } from "./saved-page-flow.ts";
 import { mainPages, menuEntry, openOwnerMenu, setting, settingEntry } from "./screen-checks.ts";

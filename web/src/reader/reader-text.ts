@@ -1,4 +1,4 @@
-import type { CommentCount, UnfilteredCause } from "../../../src/core/contract/comment-view.ts";
+import type { UnfilteredCause } from "../../../src/core/contract/comment-view.ts";
 import type { DigestFailure } from "../../../src/core/contract/digest-failure.ts";
 import { collapsed, groupedNumber } from "../../../src/core/contract/format.ts";
 import { CONTEXT_CODE_POINTS } from "../../../src/core/contract/highlight-anchor.ts";
@@ -8,8 +8,9 @@ import { UNTITLED } from "../../../src/core/contract/reader-text.ts";
 import { STORED_PICTURE_TEXT } from "../../../src/core/contract/reader-url.ts";
 import { filled } from "../base/filled.ts";
 import { plural } from "../base/plural.ts";
-import { ageLabel, dateLabel } from "../base/saved-label.ts";
+import { dateLabel } from "../base/saved-label.ts";
 import { digestFailureText } from "../base/text.ts";
+import { PICTURE_LABEL } from "../data/item-text.ts";
 
 export const MORE_LABEL = "More";
 export const PREVIOUS_ITEM = "Previous item";
@@ -50,7 +51,6 @@ const ARCHIVE_COMMENTS_NOTE =
 
 export const NO_README = "This repository has no Markdown README.";
 export const GITHUB_TOPICS_LABEL = "Topics on GitHub";
-export const PASTE_OPEN = "Open";
 export const FOLD_HIDE = "Show fewer lines";
 const READ_ONE = "The agent didn’t read the saved comment.";
 const READ_MANY = "The agent read {read} of the {count} saved comments.";
@@ -136,27 +136,19 @@ export const OPEN_LABELS: Readonly<Record<Source, string>> = {
   other: "Open link",
 };
 
-export const PICTURE_LABEL = "Image";
-
 const REMOVE_NAMED = "Remove highlight: {quote}";
 const QUOTE_SHORT_CODE_POINTS = 40;
 export const ELLIPSIS = "…";
-const POSTED = "posted {when}";
 const CODE_ONE = "Code block, 1 line";
 const CODE_MANY = "Code block, {count} lines";
 const TABLE_ONE = "Table, 1 column";
 const TABLE_MANY = "Table, {count} columns";
 const FOLD_SHOW = "Show all {count} lines";
 
-const COMMENT_ONE = "1 comment, {selection}";
-const COMMENT_MANY = "{count} comments, {selection}";
 const REPLY_ONE = "1 reply";
 const REPLY_MANY = "{count} replies";
 const REPLIES_TOGGLE = "Replies";
 const REPLIES_TOGGLE_OF = "Replies to {author}";
-const KEPT_COUNT = "{kept} kept";
-const SHOWN_COUNT = "{shown} shown";
-
 export function footnoteBackLabel(referenceIndex: number, rereferenceIndex: number): string {
   const values = {
     reference: String(referenceIndex + 1),
@@ -194,10 +186,6 @@ export function removeNamed(exact: string): string {
   return filled(REMOVE_NAMED, { quote });
 }
 
-export function postedLabel(postedAt: number, now: number): string {
-  return filled(POSTED, { when: ageLabel(postedAt, now) });
-}
-
 export function archiveNote(
   { at, withPost }: Readonly<{ at: number; withPost: boolean }>,
   now: number,
@@ -215,15 +203,6 @@ export function tableName(columns: number): string {
 
 export function foldShowLabel(lines: number): string {
   return filled(FOLD_SHOW, { count: String(lines) });
-}
-
-export function countLabel(counts: Readonly<CommentCount>): string {
-  const selection =
-    counts.filter === "kept"
-      ? filled(KEPT_COUNT, { kept: groupedNumber(counts.kept) })
-      : filled(SHOWN_COUNT, { shown: groupedNumber(counts.shown) });
-
-  return plural(counts.total, COMMENT_ONE, COMMENT_MANY, { selection });
 }
 
 export function repliesLabel(count: number): string {

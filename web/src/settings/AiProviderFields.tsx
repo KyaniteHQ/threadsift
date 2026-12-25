@@ -8,11 +8,11 @@ import {
   PROVIDERS,
 } from "../../../src/core/contract/provider-families.ts";
 import { filled } from "../base/filled.ts";
-import { AI_TEXT, CLI_TEXT, unavailableSentence } from "../data/ai-text.ts";
 import { FieldTop } from "../kit/FieldTop.tsx";
 import { joined } from "../kit/FormField.tsx";
 import { Icon } from "../kit/Icon.tsx";
 import { SETTING_BOX } from "../kit/SettingParts.tsx";
+import { AI_TEXT, CLI_TEXT, unavailableSentence } from "./ai-text.ts";
 import type { useAiForm } from "./use-ai-form.ts";
 
 type Fields = ReturnType<typeof useAiForm>["fields"];

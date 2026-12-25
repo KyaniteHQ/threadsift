@@ -2,6 +2,7 @@
   "order": [
     ["base"],
     ["data"],
+    ["store"],
     ["kit"],
     ["look", "paste"],
     ["frame"],
@@ -18,5 +19,36 @@
     ],
     ["bot-setup"],
     ["app"]
-  ]
+  ],
+  "doors": {
+    "store": [
+      "api.ts",
+      "delete-text.ts",
+      "deletions.ts",
+      "drawn-shelf.ts",
+      "item-detail-early.ts",
+      "item-focus.ts",
+      "kept-strip.ts",
+      "library-store.ts",
+      "library.ts",
+      "list-counts.ts",
+      "list-state.ts",
+      "progress-sender.ts",
+      "reading-order.ts",
+      "reading-text.ts",
+      "remembered-item.ts",
+      "shelf.ts",
+      "use-attended-row.ts",
+      "use-attention.ts",
+      "use-deletion.ts",
+      "use-filters.ts",
+      "use-hidden.ts",
+      "use-lookup.ts",
+      "use-marks.ts",
+      "use-navigation.ts",
+      "use-open-item.ts",
+      "use-return-focus.ts",
+      "use-shelf.ts"
+    ]
+  }
 }

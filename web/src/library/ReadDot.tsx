@@ -2,9 +2,9 @@ import { useCallback } from "react";
 
 import type { ReadingState } from "../../../src/core/contract/item-contract.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
-import { markLabel } from "../data/use-marks.ts";
-import type { Mark } from "../data/use-marks.ts";
 import { Tooltip } from "../kit/Tooltip.tsx";
+import { markLabel } from "../store/use-marks.ts";
+import type { Mark } from "../store/use-marks.ts";
 import type { RowIds } from "./ItemRowParts.tsx";
 
 export function ReadDot({

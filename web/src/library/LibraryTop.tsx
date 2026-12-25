@@ -1,10 +1,10 @@
 import { isFiltered } from "../base/filters.ts";
-import { drawnShelf } from "../data/drawn-shelf.ts";
-import { drawnRows } from "../data/list-state.ts";
-import { useShelf } from "../data/use-shelf.ts";
 import { GhostTop } from "../frame/ListParts.tsx";
 import { stylePartsOf } from "../frame/style-parts.ts";
 import type { Look } from "../look/look.ts";
+import { drawnShelf } from "../store/drawn-shelf.ts";
+import { drawnRows } from "../store/list-state.ts";
+import { useShelf } from "../store/use-shelf.ts";
 import { Shelf } from "./Shelf.tsx";
 import type { LibraryView } from "./use-library-view.ts";
 import { WallPeek } from "./WallPeek.tsx";

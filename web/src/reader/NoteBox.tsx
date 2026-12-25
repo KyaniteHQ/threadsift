@@ -3,6 +3,8 @@ import type { ChangeEvent, KeyboardEvent, RefObject } from "react";
 
 import type { NoteView } from "../../../src/core/contract/note-contract.ts";
 import { NOTE_TITLE } from "../../../src/core/contract/reader-text.ts";
+import { AssertiveNote } from "../kit/Alert.tsx";
+import { SettledAnnouncement } from "../kit/SettledAnnouncement.tsx";
 import {
   NOTE_CHANGED,
   NOTE_FAILED,
@@ -17,9 +19,7 @@ import {
   NOTE_SAVED,
   NOTE_TOO_LONG,
   NOTE_USE_NEWER,
-} from "../data/reader-text.ts";
-import { AssertiveNote } from "../kit/Alert.tsx";
-import { SettledAnnouncement } from "../kit/SettledAnnouncement.tsx";
+} from "./reader-text.ts";
 import { useNote } from "./use-note.ts";
 
 function Newer({

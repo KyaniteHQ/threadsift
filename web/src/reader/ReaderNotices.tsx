@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react";
 
-import { READER_FAILED, READER_STALE } from "../data/reader-text.ts";
 import { AlertRegion, StatusRegion } from "../frame/RetryRegions.tsx";
 import type { Copy, DetailState } from "./detail-state.ts";
+import { READER_FAILED, READER_STALE } from "./reader-text.ts";
 import { ReaderLoading } from "./ReaderColumn.tsx";
 
 function useFailedRereadNotice(copy: Copy | null, announce: (text: string) => void): void {

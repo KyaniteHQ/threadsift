@@ -4,6 +4,11 @@ import type { ReactNode, RefObject, SyntheticEvent } from "react";
 import type { Highlight } from "../../../src/core/contract/highlight-contract.ts";
 import { watchFocus } from "../base/focus-watch.ts";
 import { readerTitleOf } from "../base/reveal.ts";
+import { QuoteText } from "../kit/QuoteText.tsx";
+import { markIds, markSelector } from "./highlight-ids.ts";
+import { PanelContext, useHighlights } from "./highlights-context.ts";
+import type { Panel, RemovePanel } from "./highlights-context.ts";
+import { placePopover, placementOf } from "./place-popover.ts";
 import {
   ELLIPSIS,
   REMOVE_GROUP,
@@ -11,12 +16,7 @@ import {
   contextTail,
   quoteEnds,
   removeNamed,
-} from "../data/reader-text.ts";
-import { QuoteText } from "../kit/QuoteText.tsx";
-import { markIds, markSelector } from "./highlight-ids.ts";
-import { PanelContext, useHighlights } from "./highlights-context.ts";
-import type { Panel, RemovePanel } from "./highlights-context.ts";
-import { placePopover, placementOf } from "./place-popover.ts";
+} from "./reader-text.ts";
 import { CopyAction, SelectionActions } from "./SelectionActions.tsx";
 
 function placedWhileShown(element: HTMLElement, panel: Readonly<Panel>): () => void {

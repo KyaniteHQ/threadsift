@@ -8,9 +8,9 @@ import {
 import type { VaultRefusal, VaultView } from "../../../src/core/contract/vault-contract.ts";
 import { useField } from "../base/use-form.ts";
 import type { FieldState } from "../base/use-form.ts";
-import { AI_TEXT } from "../data/ai-text.ts";
 import { useActionForm } from "../kit/use-settings-action.ts";
 import type { Outcome, Task } from "../kit/use-settings-action.ts";
+import { AI_TEXT } from "./ai-text.ts";
 import { removeObsidian, saveObsidian, verifyObsidian } from "./obsidian-api.ts";
 import { OBSIDIAN_TEXT as TEXT } from "./obsidian-text.ts";
 

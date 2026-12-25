@@ -4,9 +4,9 @@ import { filled } from "../base/filled.ts";
 import { isFiltered, isSearching } from "../base/filters.ts";
 import type { Filters } from "../base/filters.ts";
 import { plural } from "../base/plural.ts";
-import { matchedCount } from "../data/list-counts.ts";
-import { fittingRows } from "../data/list-state.ts";
-import type { Ready } from "../data/list-state.ts";
+import { matchedCount } from "../store/list-counts.ts";
+import { fittingRows } from "../store/list-state.ts";
+import type { Ready } from "../store/list-state.ts";
 
 const ITEM_HEAD = {
   one: "1 item",

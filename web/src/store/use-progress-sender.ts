@@ -1,8 +1,8 @@
 import { useMemo } from "react";
 
+import { useVisitor } from "../data/database-context.ts";
 import { putReadingProgress } from "./api.ts";
 import type { Copies } from "./copies.ts";
-import { useVisitor } from "./database-context.ts";
 import type { ItemWrites } from "./item-writes.ts";
 import { NO_PROGRESS_SENDER, createProgressSender } from "./progress-sender.ts";
 import type { ProgressSender } from "./progress-sender.ts";

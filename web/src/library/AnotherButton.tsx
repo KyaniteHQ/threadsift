@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef } from "react";
 
-import { useLibraryStore } from "../data/library-store.ts";
-import type { ShownShelf } from "../data/shelf.ts";
 import { SwapButton } from "../kit/SwapButton.tsx";
+import { useLibraryStore } from "../store/library-store.ts";
+import type { ShownShelf } from "../store/shelf.ts";
 import { SHELF_TEXT } from "./shelf-text.ts";
 
 export function AnotherButton({ another }: Readonly<Pick<ShownShelf, "another">>) {

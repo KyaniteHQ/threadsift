@@ -2,8 +2,8 @@ import { useEffect, useRef } from "react";
 
 import type { ItemDetail } from "../../../src/core/contract/item-detail-wire.ts";
 import { NOTHING } from "../../../src/core/contract/nothing.ts";
+import { useLoadedDatabase } from "../data/database-context.ts";
 import { fetchItemDetail } from "./api.ts";
-import { useLoadedDatabase } from "./database-context.ts";
 
 type EarlyAnswer = ItemDetail | "gone" | null;
 

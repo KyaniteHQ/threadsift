@@ -12,15 +12,15 @@ import {
   saveRedditAccount,
   verifyRedditAccount,
 } from "../data/reddit-account-api.ts";
+import { useAction, useActionForm } from "../kit/use-settings-action.ts";
+import type { ActionButton, Outcome, RunAction, Task } from "../kit/use-settings-action.ts";
+import { credentialReasons } from "./credential-reasons.ts";
 import {
   accountProblem,
   REDDIT_ACCOUNT_TEXT,
   relayText,
   RESULT_TEXT,
-} from "../data/reddit-account-text.ts";
-import { useAction, useActionForm } from "../kit/use-settings-action.ts";
-import type { ActionButton, Outcome, RunAction, Task } from "../kit/use-settings-action.ts";
-import { credentialReasons } from "./credential-reasons.ts";
+} from "./reddit-account-text.ts";
 import { askExtension } from "./reddit-relay.ts";
 
 export const REDDIT_ACCOUNT_STATE_ID = "reddit-account-state";

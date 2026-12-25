@@ -10,7 +10,7 @@ import type {
 } from "../../../src/core/contract/grok-bot-contract.ts";
 import { SECOND_MS } from "../../../src/core/contract/time-units.ts";
 import { filled } from "../base/filled.ts";
-import { AI_TEXT } from "../data/ai-text.ts";
+import { AI_TEXT } from "../settings/ai-text.ts";
 import { GROK_BOT_TEXT } from "../settings/grok-bot-text.ts";
 
 const APPLY = "recreate the container or deploy the Worker";

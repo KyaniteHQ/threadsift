@@ -4,7 +4,7 @@ import type { GrokBotResult } from "../../../src/core/contract/grok-bot-contract
 import { HOP_DEADLINE_MS } from "../../../src/core/contract/request-waits.ts";
 import { SECRET_INPUT_MAX } from "../../../src/core/contract/secret-input.ts";
 import { SECOND_MS } from "../../../src/core/contract/time-units.ts";
-import { AI_TEXT } from "../data/ai-text.ts";
+import { AI_TEXT } from "./ai-text.ts";
 
 export const GROK_BOT_TEXT = {
   help: "When X posts allows it, Threadsift sends pasted X links to Grok Bot for their post text, replies and digest. You can also choose Grok Bot under AI Provider to run every AI task.",

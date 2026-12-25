@@ -1,5 +1,5 @@
 import type { NoticeKey } from "../base/text.ts";
-import type { ItemChange, SaveTarget } from "../data/api.ts";
+import type { ItemChange, SaveTarget } from "../store/api.ts";
 
 export type Origin = "field" | "queue" | "card";
 

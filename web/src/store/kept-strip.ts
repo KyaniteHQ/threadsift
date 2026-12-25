@@ -2,7 +2,7 @@ import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { whereOf } from "../../../src/core/contract/link-place.ts";
 import { handleOf } from "../../../src/core/contract/reader-text.ts";
 import { SAVED_COMMENT, starsLabel } from "../base/text.ts";
-import { countLabel } from "./reader-text.ts";
+import { countLabel } from "../data/item-text.ts";
 
 function commentNote(item: Readonly<Item>): string | null {
   if (item.kind === "reddit-comment") return SAVED_COMMENT;

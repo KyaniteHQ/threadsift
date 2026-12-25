@@ -3,7 +3,6 @@ import type { RefObject } from "react";
 
 import { isEmptyResult, isSearching } from "../base/filters.ts";
 import { HIGHLIGHTS_PAGE } from "../base/highlights-page-text.ts";
-import type { useFilters } from "../data/use-filters.ts";
 import { FilterDialog } from "../frame/FilterDialog.tsx";
 import { FilterRow } from "../frame/FilterRow.tsx";
 import type { Filtering } from "../frame/Filters.tsx";
@@ -11,6 +10,7 @@ import { loadingFiltering } from "../frame/loading-filtering.ts";
 import { stylePartsOf } from "../frame/style-parts.ts";
 import { SearchField } from "../kit/SearchField.tsx";
 import type { Look } from "../look/look.ts";
+import type { useFilters } from "../store/use-filters.ts";
 import type { PageState } from "./use-highlights-page.ts";
 
 type PageFilters = Readonly<ReturnType<typeof useFilters>>;

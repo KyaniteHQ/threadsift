@@ -4,10 +4,10 @@ import type { Overview } from "../../../src/core/contract/topic-overview-contrac
 import { keyed } from "../base/keyed.ts";
 import { TOPIC_PAGE, citationLabel } from "../base/topic-text.ts";
 import { OwnerOnly, useVisitor } from "../data/database-context.ts";
-import { useHidden } from "../data/use-hidden.ts";
 import { AlertRegion } from "../frame/RetryRegions.tsx";
 import { InternalLink } from "../kit/InternalLink.tsx";
 import { PlaceLink } from "../kit/PlaceLink.tsx";
+import { useHidden } from "../store/use-hidden.ts";
 import { shownOverview } from "./overview-citations.ts";
 
 type Cited = Overview["cited"][number];

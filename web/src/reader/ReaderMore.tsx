@@ -4,11 +4,11 @@ import type { ReactNode, RefObject } from "react";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { COMMENTS_TITLE } from "../../../src/core/contract/reader-text.ts";
 import { useVisitor } from "../data/database-context.ts";
-import { DELETE_LABEL } from "../data/delete-text.ts";
-import { MORE_LABEL } from "../data/reader-text.ts";
-import { markLabel, shownState, useMark, useWishes } from "../data/use-marks.ts";
 import { Menu, MenuAction, MenuPopup, MenuTrigger } from "../frame/Menu.tsx";
+import { DELETE_LABEL } from "../store/delete-text.ts";
+import { markLabel, shownState, useMark, useWishes } from "../store/use-marks.ts";
 import { jumpToComments } from "./jump-to-comments.ts";
+import { MORE_LABEL } from "./reader-text.ts";
 
 function MoreMenu({
   trigger,

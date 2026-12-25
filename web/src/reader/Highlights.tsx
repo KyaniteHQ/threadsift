@@ -6,6 +6,8 @@ import type { Highlight, HighlightsView } from "../../../src/core/contract/highl
 import { NOTHING } from "../../../src/core/contract/nothing.ts";
 import { useVisitor, useLoadedDatabase } from "../data/database-context.ts";
 import { dropHighlight, keepHighlight } from "../data/keeping-api.ts";
+import { HighlightsContext, PanelContext, useSpanIndex } from "./highlights-context.ts";
+import type { HighlightsApi, Failure } from "./highlights-context.ts";
 import {
   KEEP_FAILED,
   KEEP_REFUSED,
@@ -15,9 +17,7 @@ import {
   REMOVED_ANNOUNCEMENT,
   REMOVE_FAILED,
   SELECT_FAILED,
-} from "../data/reader-text.ts";
-import { HighlightsContext, PanelContext, useSpanIndex } from "./highlights-context.ts";
-import type { HighlightsApi, Failure } from "./highlights-context.ts";
+} from "./reader-text.ts";
 import { useHighlightPanel } from "./use-highlight-panel.ts";
 import type { DetailActions } from "./use-item-detail.ts";
 import { useReveal } from "./use-reveal.ts";

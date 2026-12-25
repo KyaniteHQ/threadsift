@@ -1,9 +1,9 @@
 import { LOAD_FAILED } from "../base/text.ts";
-import { useKeptItemFocus } from "../data/item-focus.ts";
-import { readFor } from "../data/list-state.ts";
 import { RetryNotice } from "../frame/RetryRegions.tsx";
 import { LibraryNotLoaded } from "../frame/Unreachable.tsx";
 import type { Look } from "../look/look.ts";
+import { useKeptItemFocus } from "../store/item-focus.ts";
+import { readFor } from "../store/list-state.ts";
 import { EmptyLibrary } from "./EmptyLibrary.tsx";
 import { LibraryContents } from "./LibraryContents.tsx";
 import type { LibraryView } from "./use-library-view.ts";

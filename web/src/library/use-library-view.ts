@@ -5,13 +5,13 @@ import type { FilterCounts } from "../../../src/core/contract/filter-counts-cont
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import type { Route } from "../base/routing.ts";
 import { useLibraryDatabase } from "../data/database-context.ts";
-import type { useLibrary } from "../data/library.ts";
-import { countsOf } from "../data/list-state.ts";
-import { useOpenItem } from "../data/use-open-item.ts";
 import { useListActions } from "../frame/use-list-actions.ts";
 import { useReaderControls } from "../frame/use-reader-controls.ts";
 import type { ReaderState } from "../frame/use-reader-controls.ts";
 import type { Look } from "../look/look.ts";
+import type { useLibrary } from "../store/library.ts";
+import { countsOf } from "../store/list-state.ts";
+import { useOpenItem } from "../store/use-open-item.ts";
 
 export interface LibraryView {
   readonly listPane: RefObject<HTMLElement | null>;

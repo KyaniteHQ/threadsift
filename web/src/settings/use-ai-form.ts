@@ -13,6 +13,7 @@ import type { Provider } from "../../../src/core/contract/provider-families.ts";
 import { filled } from "../base/filled.ts";
 import { saveAiSettings, verifyAi } from "../data/ai-api.ts";
 import type { AiView } from "../data/ai-api.ts";
+import { modelRefusal, settingsInput } from "./ai-form-input.ts";
 import {
   AI_TEXT,
   CLI_TEXT,
@@ -20,8 +21,7 @@ import {
   rejectedSentence,
   signedOutSentence,
   unavailableSentence,
-} from "../data/ai-text.ts";
-import { modelRefusal, settingsInput } from "./ai-form-input.ts";
+} from "./ai-text.ts";
 import { effortToSend } from "./model-levels.ts";
 import { useAiFields } from "./use-ai-fields.ts";
 import { useAiPhase } from "./use-ai-phase.ts";

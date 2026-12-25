@@ -1,11 +1,11 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 
-import { FOLD_HIDE, codeName, foldShowLabel } from "../data/reader-text.ts";
 import { exceedsFold } from "./fold.ts";
 import { highlightIds } from "./highlight-ids.ts";
 import { useOpenOnReveal } from "./highlights-context.ts";
 import { Mark } from "./Mark.tsx";
+import { FOLD_HIDE, codeName, foldShowLabel } from "./reader-text.ts";
 
 function useFoldable(box: RefObject<HTMLElement | null>): boolean {
   const [foldable, setFoldable] = useState(false);

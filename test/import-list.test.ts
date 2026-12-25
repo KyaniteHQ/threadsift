@@ -7,7 +7,7 @@ import { BATCH_LINKS_MAX } from "../src/core/contract/import-contract.ts";
 import { nextBatch, parseImportList } from "../src/core/contract/import-list.ts";
 import { BODY_LIMIT_BYTES } from "../src/core/contract/limits.ts";
 import { IMPORT_BATCH_LINKS } from "../web/src/base/write-deadlines.ts";
-import { runImport } from "../web/src/data/import-run.ts";
+import { runImport } from "../web/src/import/import-run.ts";
 import { fetchStandIn } from "./fetch-stand-in.ts";
 import { Instance } from "./instance.ts";
 

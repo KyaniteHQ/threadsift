@@ -2,11 +2,11 @@ import { useMemo } from "react";
 import type { ReactNode } from "react";
 
 import { LOADING_LABEL, SEARCH_LABEL, SEARCH_PLACEHOLDER } from "../base/text.ts";
-import { readFor } from "../data/list-state.ts";
 import { itemsHeadText } from "../frame/head-label.ts";
 import { RESULTS_ID } from "../frame/ListParts.tsx";
 import { SearchField } from "../kit/SearchField.tsx";
 import { SettledAnnouncement } from "../kit/SettledAnnouncement.tsx";
+import { readFor } from "../store/list-state.ts";
 import type { LibraryView } from "./use-library-view.ts";
 import { ViewLinks } from "./ViewLinks.tsx";
 

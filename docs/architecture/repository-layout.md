@@ -23,11 +23,12 @@ contract < schema < kernel < core modules < core halves of the features < compos
 Each screen has its own folder, and imports go one way, from right to left:
 
 ```text
-base < data < kit < look, paste < frame < the screens < bot-setup < app < main.tsx
+base < data < store < kit < look, paste < frame < the screens < bot-setup < app < main.tsx
 ```
 
 - `base`: calls to the server, addresses, shared texts, and hooks that know no Item.
-- `data`: the session, the Library store, the lists and the calls that fill them.
+- `data`: the session, what the browser keeps for one library, and the calls that several screens share.
+- `store`: the Library store: the lists, the shelf, read marks and deletions, and the calls that fill them. `doors` in `tools/web-layout.json` names the files that a later folder may import.
 - `kit`: controls that more than one screen shows.
 - `look` and `paste`: the Look panel, and the paste box with its queue.
 - `frame`: the page frame, the masthead, and the parts of a list that several screens share.

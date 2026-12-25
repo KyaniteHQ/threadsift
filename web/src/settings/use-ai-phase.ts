@@ -7,7 +7,7 @@ import type { ConnectNotice } from "../../../src/core/contract/openrouter-contra
 import { noticeAt } from "../base/address.ts";
 import { useRoute } from "../base/navigate-context.ts";
 import { useAfter, useGuard } from "../base/use-form.ts";
-import { AI_TEXT } from "../data/ai-text.ts";
+import { AI_TEXT } from "./ai-text.ts";
 
 export type Outcome =
   | { readonly kind: "ok"; readonly text: string; readonly digest?: Digest }

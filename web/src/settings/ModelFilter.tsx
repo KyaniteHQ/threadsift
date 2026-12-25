@@ -4,8 +4,8 @@ import type { ChangeEvent, KeyboardEvent } from "react";
 import type { ModelOption } from "../../../src/core/contract/ai-settings-contract.ts";
 import { clearOnEscape } from "../base/clear-on-escape.ts";
 import { filled } from "../base/filled.ts";
-import { AI_TEXT, modelMatchCount } from "../data/ai-text.ts";
 import { SETTING_BOX, SETTING_NOTE } from "../kit/SettingParts.tsx";
+import { AI_TEXT, modelMatchCount } from "./ai-text.ts";
 
 export const MODEL_FILTER_OVER = 20;
 

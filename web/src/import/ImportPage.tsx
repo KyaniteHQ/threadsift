@@ -1,5 +1,5 @@
-import { IMPORT } from "../data/import-text.ts";
 import { PageFrame } from "../frame/PageFrame.tsx";
+import { IMPORT } from "./import-text.ts";
 import { FilePart, LinksPart, SkippedLines } from "./ImportParts.tsx";
 import { RunAction, RunStatus } from "./ImportRun.tsx";
 import { ProviderNotice } from "./ProviderNotice.tsx";

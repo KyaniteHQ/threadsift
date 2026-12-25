@@ -4,8 +4,8 @@ import { readThrough } from "../base/read-through.ts";
 import { useLatest } from "../base/use-latest.ts";
 import { usePolling } from "../base/use-polling.ts";
 import type { Ticket } from "../base/use-ticket.ts";
-import { fetchTopicPage } from "../data/api.ts";
-import { useHidden } from "../data/use-hidden.ts";
+import { useHidden } from "../store/use-hidden.ts";
+import { fetchTopicPage } from "./topic-api.ts";
 import { foundPage } from "./topic-state.ts";
 import type { SetTopicState, TopicState } from "./topic-state.ts";
 

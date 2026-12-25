@@ -1,5 +1,5 @@
-import { IMPORT, planNoticeLabel } from "../data/import-text.ts";
 import { PlaceLink } from "../kit/PlaceLink.tsx";
+import { IMPORT, planNoticeLabel } from "./import-text.ts";
 import type { ProviderNotice as Notice } from "./use-provider-notice.ts";
 
 export function ProviderNotice({ notice }: Readonly<{ notice: Notice }>) {

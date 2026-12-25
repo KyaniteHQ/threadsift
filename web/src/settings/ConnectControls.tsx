@@ -1,8 +1,8 @@
 import { SETTINGS_CHANGED } from "../../../src/core/contract/ai-contract.ts";
 import type { ConnectNotice as Notice } from "../../../src/core/contract/openrouter-contract.ts";
 import type { AiView } from "../data/ai-api.ts";
-import { AI_TEXT } from "../data/ai-text.ts";
 import { Alert } from "../kit/Alert.tsx";
+import { AI_TEXT } from "./ai-text.ts";
 
 const FAILURE_TEXT = {
   incomplete: AI_TEXT.connectIncomplete,

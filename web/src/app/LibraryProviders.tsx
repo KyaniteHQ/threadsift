@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 
-import { LibraryStoreContext, useNewLibraryStore } from "../data/library-store.ts";
 import { OpenProposalsProvider } from "../frame/OpenProposals.tsx";
 import { ShellContext } from "../frame/shell-context.ts";
 import type { Shell } from "../frame/shell-context.ts";
+import { LibraryStoreContext, useNewLibraryStore } from "../store/library-store.ts";
 
 export function LibraryProviders({
   shell,

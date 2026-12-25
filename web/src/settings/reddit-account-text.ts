@@ -8,6 +8,7 @@ import { MULTIPLE_REDDIT_SESSIONS } from "../../../src/core/contract/reddit-rela
 import type { RedditConnectState } from "../../../src/core/contract/reddit-relay-contract.ts";
 import { REQUEST_DEADLINE_MS } from "../../../src/core/contract/request-waits.ts";
 import { SECOND_MS } from "../../../src/core/contract/time-units.ts";
+import { unusedAccountText } from "../data/reddit-unused-text.ts";
 import { AI_TEXT } from "./ai-text.ts";
 
 export const REDDIT_ACCOUNT_GUIDE_URL =
@@ -19,20 +20,8 @@ export const REDDIT_ACCOUNT_TEXT = {
   fieldLabel: "Session cookie",
   fieldHelp:
     "Paste the value of the reddit_session cookie, with or without the reddit_session= prefix. Threadsift stores it encrypted on this instance, sends it only to reddit.com and never shows it again.",
-  stateNoneFilled:
-    "No Reddit account is connected. Threadsift tries to fill Reddit links added without the extension from the Arctic Shift archive. If that fails, they stay link-only items.",
-  stateNoneLinkOnly:
-    "No Reddit account is connected. Reddit links added without the extension stay link-only items. Connect an account, turn Reddit archive fill On, or save threads from your tab with the extension.",
-  stateExpiredFilled:
-    "Reddit stopped accepting the saved session. Connect again. Until then, Threadsift tries to fill Reddit links added without the extension from the Arctic Shift archive. If that fails, they stay link-only items.",
-  stateExpiredLinkOnly:
-    "Reddit stopped accepting the saved session. Connect again. Until then, Reddit links added without the extension stay link-only items.",
   stateUnreadable:
     "This instance can’t open the saved session. Its secret key may have changed, or the stored session is damaged. Connect again.",
-  stateUnreadableFilled:
-    "Threadsift can’t open your saved Reddit session. Until you reconnect it, Reddit links fall back to the Arctic Shift archive, or stay link-only items without their threads.",
-  stateUnreadableLinkOnly:
-    "Threadsift can’t open your saved Reddit session, so Reddit links stay link-only items without their threads. Reconnect your account, or save threads from your tab with the browser extension.",
   connect: "Connect",
   connecting: "Connecting…",
   verify: "Verify",
@@ -74,28 +63,6 @@ export const REDDIT_ACCOUNT_TEXT = {
   verifyFailed: "Couldn’t verify the saved session. Try again.",
   disconnectFailed: "Couldn’t disconnect the Reddit account. Try again.",
 } as const;
-
-const UNUSED_ACCOUNT_TEXT = {
-  none: {
-    archive: REDDIT_ACCOUNT_TEXT.stateNoneFilled,
-    "link-only": REDDIT_ACCOUNT_TEXT.stateNoneLinkOnly,
-  },
-  expired: {
-    archive: REDDIT_ACCOUNT_TEXT.stateExpiredFilled,
-    "link-only": REDDIT_ACCOUNT_TEXT.stateExpiredLinkOnly,
-  },
-  unreadable: {
-    archive: REDDIT_ACCOUNT_TEXT.stateUnreadableFilled,
-    "link-only": REDDIT_ACCOUNT_TEXT.stateUnreadableLinkOnly,
-  },
-} as const;
-
-export function unusedAccountText(
-  state: keyof typeof UNUSED_ACCOUNT_TEXT,
-  readPath: keyof (typeof UNUSED_ACCOUNT_TEXT)["none"],
-): string {
-  return UNUSED_ACCOUNT_TEXT[state][readPath];
-}
 
 export const RESULT_TEXT = {
   ok: REDDIT_ACCOUNT_TEXT.resultOk,

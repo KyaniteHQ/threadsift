@@ -5,16 +5,11 @@ import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { shownUrl } from "../../../src/core/contract/link-place.ts";
 import { isDate, savedLabel } from "../base/saved-label.ts";
 import { SOURCE_LABELS } from "../base/text.ts";
-import { readerFacts } from "../data/kept-strip.ts";
-import {
-  DIGEST_PENDING,
-  READER_LOADING,
-  WHOLE_PICTURE,
-  digestFailureNote,
-  postedLabel,
-} from "../data/reader-text.ts";
+import { postedLabel } from "../data/item-text.ts";
 import { SourceLogo, hasLogo } from "../frame/SourceLogo.tsx";
 import type { RetryOpened } from "../frame/use-list-actions.ts";
+import { readerFacts } from "../store/kept-strip.ts";
+import { DIGEST_PENDING, READER_LOADING, WHOLE_PICTURE, digestFailureNote } from "./reader-text.ts";
 import { HeadNote, Note } from "./ReaderNote.tsx";
 import { DigestWait, ReaderFiled, ReaderSummary } from "./ReaderSummary.tsx";
 

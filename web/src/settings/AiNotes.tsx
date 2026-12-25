@@ -4,9 +4,9 @@ import { GROK_BOT_PROVIDER, isCliProvider } from "../../../src/core/contract/pro
 import type { Provider } from "../../../src/core/contract/provider-families.ts";
 import { settingPath } from "../base/address.ts";
 import type { AiView } from "../data/ai-api.ts";
-import { AI_TEXT, signedOutParts } from "../data/ai-text.ts";
 import { InternalLink } from "../kit/InternalLink.tsx";
 import { SETTING_LINK, SETTING_NOTE } from "../kit/SettingParts.tsx";
+import { AI_TEXT, signedOutParts } from "./ai-text.ts";
 import { effortToSend } from "./model-levels.ts";
 import { isSignedOut } from "./use-ai-form.ts";
 import type { useAiForm } from "./use-ai-form.ts";

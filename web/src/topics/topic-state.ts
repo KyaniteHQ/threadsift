@@ -6,7 +6,7 @@ import type {
   TopicPage,
 } from "../../../src/core/contract/topic-overview-contract.ts";
 import type { More } from "../base/list-paging.ts";
-import type { TopicRead } from "../data/api.ts";
+import type { TopicRead } from "./topic-api.ts";
 
 export interface TopicReady {
   readonly status: "ready";

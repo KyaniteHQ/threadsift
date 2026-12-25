@@ -10,7 +10,7 @@ import {
   PASTE_LABEL,
   SEARCH_LABEL,
 } from "../web/src/base/text.ts";
-import { HIGHLIGHT_LABEL, NOTE_SAVE } from "../web/src/data/reader-text.ts";
+import { HIGHLIGHT_LABEL, NOTE_SAVE } from "../web/src/reader/reader-text.ts";
 import { ARTICLE_LENGTH_FILLER, itemDetail, itemStatus, readyItem } from "./saved-item.ts";
 
 const ADD_BUTTON = new RegExp(`^(${ADD_LABEL}|${EMPTY_LIST.add})$`, "u");

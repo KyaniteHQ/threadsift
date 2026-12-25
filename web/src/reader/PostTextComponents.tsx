@@ -9,11 +9,11 @@ import {
 } from "../../../src/core/contract/projection-markers.ts";
 import { TEXT } from "../../../src/core/contract/text-projection.ts";
 import type { HastNode } from "../../../src/core/contract/text-projection.ts";
-import { tableName } from "../data/reader-text.ts";
 import { CodeBlock } from "./CodeBlock.tsx";
 import type { CodePart } from "./CodeBlock.tsx";
 import { Mark } from "./Mark.tsx";
 import type { HeadingTag } from "./post-headings.ts";
+import { tableName } from "./reader-text.ts";
 import { FootnoteScope, Link, classed, scoped, textOf } from "./ReaderLink.tsx";
 import type { Generated } from "./ReaderLink.tsx";
 import { Picture } from "./StoredPicture.tsx";
