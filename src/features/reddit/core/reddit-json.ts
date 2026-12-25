@@ -12,11 +12,11 @@ import type { WirePost } from "../../../core/contract/reddit-wire.ts";
 import type { ThreadAnswers } from "../../../core/contract/thread-answers.ts";
 import { checkedMetadata, checkedText, refuse } from "../../../core/contract/thread-refusal.ts";
 import { millisecondsFrom } from "../../../core/contract/time-units.ts";
-import { isRemovedBody } from "../../thread/core/comment-filter.ts";
-import type { RedditThread } from "../../thread/core/stored-thread.ts";
-import { parsing, threadNodesOf } from "../../thread/core/thread-parse.ts";
-import type { NodeEntry, ThreadParse } from "../../thread/core/thread-parse.ts";
-import type { ThreadNode } from "../../thread/core/thread-rows.ts";
+import { isRemovedBody } from "../../source/core/comment-filter.ts";
+import type { RedditThread } from "../../source/core/stored-thread.ts";
+import { parsing, threadNodesOf } from "../../source/core/thread-parse.ts";
+import type { NodeEntry, ThreadParse } from "../../source/core/thread-parse.ts";
+import type { ThreadNode } from "../../source/core/thread-rows.ts";
 import { chooseCandidateLink, shownLinkOf } from "./candidate-link.ts";
 
 function entryOf(

@@ -9,10 +9,10 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { guardHolds } from "../../../core/kernel/guards.ts";
 import { jsonArrays } from "../../../core/kernel/json-arrays.ts";
 import { highlights, items, threadComments, threads } from "../../../core/schema/schema.ts";
-import { headerColumnsOf } from "./stored-thread.ts";
-import type { StoredThread } from "./stored-thread.ts";
+import { headerColumnsOf } from "../../source/core/stored-thread.ts";
+import type { StoredThread } from "../../source/core/stored-thread.ts";
+import { rowJson } from "../../source/core/thread-rows.ts";
 import { publishedGeneration, readGeneration } from "./thread-generation.ts";
-import { rowJson } from "./thread-rows.ts";
 import { authorWrites } from "./x-author-rows.ts";
 import { postWrites } from "./x-post-rows.ts";
 

@@ -7,9 +7,9 @@ import {
   PENDING_PAGE_ADDRESS_FIELD,
   PENDING_PAGE_FIELD,
 } from "../../../core/contract/open-work.ts";
-import { capturedAddressOf, capturedPageOf } from "../../../core/jobs/captured-page.ts";
 import { openItemJobKinds } from "../../../core/jobs/job-rows.ts";
 import { BACKUP_TABLES, backupTable } from "../../archive/core/backup-tables.ts";
+import { capturedAddressOf, capturedPageOf } from "../../item/core/captured-page.ts";
 
 export type RecordRow = Readonly<Record<string, string | number | null>>;
 

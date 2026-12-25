@@ -7,7 +7,7 @@ import { guardHolds } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { commit, sequence, written } from "../../../core/library-hold/change.ts";
 import { publishSupplied } from "../../item/core/supplied-publish.ts";
-import type { StoredThread } from "../../thread/core/stored-thread.ts";
+import type { StoredThread } from "../../source/core/stored-thread.ts";
 import { requirementOf } from "./thread-requirements.ts";
 import type { ThreadPolicy, Refusal, Requirement, ThreadPlace } from "./thread-requirements.ts";
 

@@ -7,9 +7,9 @@ import { among } from "../../../core/kernel/sql-expressions.ts";
 import { items, threadComments } from "../../../core/schema/schema.ts";
 import { commentIdsOf } from "../../item/core/highlight-publish.ts";
 import type { AnchorSnapshot } from "../../item/core/highlight-publish.ts";
-import { POST_TEXT_FILE, readPostTextWithin } from "../../thread/core/post-text.ts";
-import { readGeneration } from "../../thread/core/thread-generation.ts";
-import { commentReadable } from "../../thread/core/thread-store.ts";
+import { POST_TEXT_FILE, readPostTextWithin } from "../../item/core/post-text.ts";
+import { readGeneration } from "../../item/core/thread-generation.ts";
+import { commentReadable } from "../../item/core/thread-store.ts";
 
 export type Note = (kept: number, read: number) => void;
 

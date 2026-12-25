@@ -5,7 +5,7 @@ import { sequence, written } from "../../../core/library-hold/change.ts";
 import type { Change } from "../../../core/library-hold/change.ts";
 import { redigestedItem } from "../../item/core/item-withdrawal.ts";
 import type { Redigested } from "../../item/core/item-withdrawal.ts";
-import { latestThreadMoved } from "../../thread/core/thread-removal.ts";
+import { latestThreadMoved } from "../../item/core/thread-removal.ts";
 import { digestWithdrawn } from "./x-derived-withdraw.ts";
 
 export function redigested(

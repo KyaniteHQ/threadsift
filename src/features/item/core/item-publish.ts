@@ -3,20 +3,20 @@ import type { BatchItem } from "drizzle-orm/batch";
 
 import type { SuppliedDigest } from "../../../core/contract/digest-schema.ts";
 import { DROP_SUPPLIED, suppliedChangeOf } from "../../../core/digest-state/supplied-digest.ts";
-import { pageDiscarded } from "../../../core/jobs/captured-page.ts";
 import type { AnchoredOutcome, JobFiles, SettledOutcome } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { items } from "../../../core/schema/schema.ts";
-import type { MediaRowValue } from "../../media/core/article-images.ts";
-import type { Concluded } from "../../media/core/details.ts";
-import { mediaWrites } from "../../media/core/media-writes.ts";
-import { ownerOfItem, threadWrites } from "../../thread/core/thread-store.ts";
+import type { Concluded } from "../../source/core/details.ts";
+import type { MediaRowValue } from "./article-images.ts";
+import { pageDiscarded } from "./captured-page.ts";
+import { mediaWrites } from "./media-writes.ts";
 import { settledSequence, storedSequence } from "./publish-sequence.ts";
 import type { ItemAt } from "./publish-sequence.ts";
 import { fetchedRepository, repositoryWrites } from "./repositories.ts";
 import { settle } from "./settle.ts";
 import { compared } from "./text-compared.ts";
+import { ownerOfItem, threadWrites } from "./thread-store.ts";
 
 export interface FetchedContent {
   readonly concluded: Concluded;

@@ -3,7 +3,7 @@ import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import { githubRepos, items } from "../../../core/schema/schema.ts";
-import type { Fetched, Repository } from "../../media/core/details.ts";
+import type { Fetched, Repository } from "../../source/core/details.ts";
 import { repositoryPartWrites } from "./search.ts";
 
 export const REPOSITORY_COLUMNS = {

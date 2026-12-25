@@ -1,9 +1,9 @@
 import { pageHostRefusal } from "../../../core/contract/supplied-page.ts";
-import type { CapturedPage } from "../../../core/jobs/captured-page.ts";
 import type { ClaimedIntakeJob, JobPorts } from "../../../core/jobs/job-outcome.ts";
-import type { Concluded } from "../../media/core/details.ts";
-import { pluginsAlwaysFirst } from "../../media/core/source-reader.ts";
-import type { SourceOpening, SourceRead } from "../../media/core/source-reader.ts";
+import type { CapturedPage } from "../../item/core/captured-page.ts";
+import type { Concluded } from "../../source/core/details.ts";
+import { pluginsAlwaysFirst } from "../../source/core/source-reader.ts";
+import type { SourceOpening, SourceRead } from "../../source/core/source-reader.ts";
 import { suppliedDetails } from "./page-source-reader.ts";
 import { pluginPage } from "./plugin-fetch.ts";
 import { readerOf } from "./source-readers.ts";

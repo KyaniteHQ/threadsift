@@ -5,7 +5,7 @@ import { suppliedDropped } from "../../../core/digest-state/supplied-digest.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { digests, items } from "../../../core/schema/schema.ts";
 import { STALE } from "../../../core/vault-queue/vault-stale.ts";
-import type { keptSelection } from "../../thread/core/thread-selection.ts";
+import type { keptSelection } from "../../item/core/thread-selection.ts";
 import { publishedLinks } from "../../wiki/core/catalog.ts";
 import type { CatalogEntries } from "../../wiki/core/catalog.ts";
 import { digestIndexed, replacedTextDigested } from "./digest-published.ts";

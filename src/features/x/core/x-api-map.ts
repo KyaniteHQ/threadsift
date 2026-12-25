@@ -2,7 +2,7 @@ import { X_QUOTES_MAX } from "../../../core/contract/limits.ts";
 import { isXProfileImage, onlyXImages } from "../../../core/contract/x-images.ts";
 import { XHandle, xDisplayName } from "../../../core/contract/x-wire.ts";
 import type { XReadReply, XReadThread, XQuoted } from "../../../core/contract/x-wire.ts";
-import { isByAuthor } from "../../thread/core/thread-parse.ts";
+import { isByAuthor } from "../../source/core/thread-parse.ts";
 import { cutByLimit } from "./x-api-plan.ts";
 import type { PlanFacts, SearchStep } from "./x-api-plan.ts";
 import { postedAtOf, referenced, shownText } from "./x-api-posts.ts";

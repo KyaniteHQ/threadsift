@@ -11,8 +11,7 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { items } from "../../../core/schema/schema.ts";
 import type { ItemRow } from "../../../core/schema/schema.ts";
 import { STALE } from "../../../core/vault-queue/vault-stale.ts";
-import type { StoredThread } from "../../thread/core/stored-thread.ts";
-import type { Owner } from "../../thread/core/thread-store.ts";
+import type { StoredThread } from "../../source/core/stored-thread.ts";
 import { anchoredOutcome, displayedBesideThread } from "./highlight-publish.ts";
 import type { AnchorSnapshot } from "./highlight-publish.ts";
 import { itemTextReplaced } from "./item-text-replaced.ts";
@@ -20,6 +19,7 @@ import { fetchedPartWrites } from "./search.ts";
 import type { Settled } from "./settle.ts";
 import { comparedHolds, isReplaced } from "./text-compared.ts";
 import type { Compared } from "./text-compared.ts";
+import type { Owner } from "./thread-store.ts";
 
 export interface ItemAt {
   readonly where: SQL;

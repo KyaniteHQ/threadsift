@@ -13,8 +13,8 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { items, suppliedDigests } from "../../../core/schema/schema.ts";
 import { guardedOutcome } from "../../ai/core/guarded-outcome.ts";
 import { anchorReads, snapshotOf } from "../../item/core/highlight-publish.ts";
-import { POST_TEXT_FILE } from "../../thread/core/post-text.ts";
-import { commentsStored } from "../../thread/core/thread-selection.ts";
+import { POST_TEXT_FILE } from "../../item/core/post-text.ts";
+import { commentsStored } from "../../item/core/thread-selection.ts";
 
 export function digestInput(db: Database, id: number) {
   return db

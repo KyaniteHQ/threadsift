@@ -2,7 +2,7 @@ import { statusIdOf } from "../../../core/contract/links.ts";
 import type { XApiLimits } from "../../../core/contract/x-api-contract.ts";
 import { StatusIdSchema } from "../../../core/contract/x-wire.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
-import type { Fetched } from "../../media/core/details.ts";
+import type { Fetched } from "../../source/core/details.ts";
 import { factsOf } from "./x-api-map.ts";
 import type { XApiReads } from "./x-api-map.ts";
 import { nextRequest } from "./x-api-plan.ts";

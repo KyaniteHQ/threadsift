@@ -5,8 +5,8 @@ import { guardedFetch } from "../../../core/kernel/fetch-guard.ts";
 import { SMALL_POLICY } from "../../../core/kernel/fetch-policies.ts";
 import type { Network } from "../../../core/kernel/network.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
-import { fetchedOf } from "../../media/core/details.ts";
-import type { Concluded } from "../../media/core/details.ts";
+import { fetchedOf } from "../../source/core/details.ts";
+import type { Concluded } from "../../source/core/details.ts";
 
 const SUBREDDIT_LINK = /^https:\/\/www\.reddit\.com\/r\/(?<name>[^/?#]+)\//u;
 

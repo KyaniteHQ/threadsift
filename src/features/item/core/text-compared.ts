@@ -5,10 +5,10 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { withoutImageAttempts } from "../../../core/kernel/markdown-images.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { githubRepos, items } from "../../../core/schema/schema.ts";
-import { POST_TEXT_FILE, postTextOf as storedTextOf } from "../../thread/core/post-text.ts";
-import type { StoredThread } from "../../thread/core/stored-thread.ts";
-import { captureCompared } from "../../thread/core/thread-read.ts";
+import type { StoredThread } from "../../source/core/stored-thread.ts";
 import { HOLDS_CONTENT } from "./holds-content.ts";
+import { POST_TEXT_FILE, postTextOf as storedTextOf } from "./post-text.ts";
+import { captureCompared } from "./thread-read.ts";
 
 export type Fresh = Readonly<{
   postText: string | null;

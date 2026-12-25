@@ -4,7 +4,7 @@ import { millisecondsFrom } from "../../../core/contract/time-units.ts";
 import { X_API_PROBLEMS } from "../../../core/contract/x-api-contract.ts";
 import type { XApiRefusal } from "../../../core/contract/x-api-contract.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
-import type { Concluded } from "../../media/core/details.ts";
+import type { Concluded } from "../../source/core/details.ts";
 
 const OK = 200;
 const UNAUTHORIZED = 401;

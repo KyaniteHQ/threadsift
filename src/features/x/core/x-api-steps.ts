@@ -1,6 +1,6 @@
 import { X_POST_ABSENT } from "../../../core/contract/x-read-note.ts";
 import type { XStoppedReadNote } from "../../../core/contract/x-read-note.ts";
-import type { Fetched } from "../../media/core/details.ts";
+import type { Fetched } from "../../source/core/details.ts";
 import { concludedOfRefusal } from "./x-api-answer.ts";
 import type { XApiAnswer } from "./x-api-answer.ts";
 import { threadOf } from "./x-api-map.ts";

@@ -1,6 +1,5 @@
 import { eq } from "drizzle-orm";
 
-import { restartedItemRead } from "../../../core/jobs/job-close.ts";
 import { enqueueRows } from "../../../core/jobs/job-rows.ts";
 import type { OpenedJobs } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -10,6 +9,7 @@ import { sequence, together, written } from "../../../core/library-hold/change.t
 import type { Change } from "../../../core/library-hold/change.ts";
 import { libraryHoldRead } from "../../../core/library-hold/restore-hold.ts";
 import { itemRevisions, items } from "../../../core/schema/schema.ts";
+import { readingRestarted } from "../../item/core/item-reading.ts";
 import { sameLibraryOpen } from "./x-check-lease.ts";
 import type { Counted, Holding } from "./x-check-state.ts";
 import { committedUnlessHeld, unmoved } from "./x-reply-withdraw.ts";
@@ -65,7 +65,7 @@ export function partChanges(
   { address, dropped, dependents, redigest }: Readonly<Omit<Part, "revision" | "counted">>,
   now: number,
 ) {
-  const restarted = restartedItemRead(db, itemId, { address, now });
+  const restarted = readingRestarted(db, itemId, { address, now });
 
   return {
     dependents: together(dependents),

@@ -2,22 +2,22 @@ import { eq } from "drizzle-orm";
 
 import type { Link } from "../../../core/contract/links.ts";
 import type { SuppliedChange } from "../../../core/digest-state/supplied-digest.ts";
-import { closeItemJobs } from "../../../core/jobs/job-close.ts";
 import { NO_FILES } from "../../../core/jobs/job-outcome.ts";
 import type { AnchoredOutcome } from "../../../core/jobs/job-outcome.ts";
 import { settledInOrder } from "../../../core/kernel/in-order.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { items } from "../../../core/schema/schema.ts";
-import { itemMediaDropped } from "../../media/core/media-removal.ts";
-import type { StoredThread } from "../../thread/core/stored-thread.ts";
-import { ownerOf, threadWrites } from "../../thread/core/thread-store.ts";
+import type { StoredThread } from "../../source/core/stored-thread.ts";
 import { anchorSnapshot } from "./highlight-publish.ts";
 import { itemInsert } from "./item-insert.ts";
+import { readingStopped } from "./item-reading.ts";
+import { itemMediaDropped } from "./media-removal.ts";
 import { storedSequence } from "./publish-sequence.ts";
 import type { ItemAt } from "./publish-sequence.ts";
 import { fetchedThread, settle, staleDigestCleared } from "./settle.ts";
 import { NOT_STORED, compared } from "./text-compared.ts";
 import type { Compared } from "./text-compared.ts";
+import { ownerOf, threadWrites } from "./thread-store.ts";
 
 interface SuppliedPlace extends Link {
   readonly address: string;
@@ -70,7 +70,7 @@ async function suppliedOutcome(
       nodes: thread.nodes,
       closing: [
         staleDigestCleared(db, at.where, null),
-        ...closeItemJobs(db, owner.id),
+        ...readingStopped(db, owner.id),
         itemMediaDropped(db, owner.id),
       ],
       beforeParts: threadWrites(db, owner, thread),

@@ -6,9 +6,9 @@ import {
 } from "../../../core/contract/x-images.ts";
 import type { ClaimedIntakeJob, JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { offsetAfter, scanMarkdown } from "../../../core/kernel/markdown-images.ts";
+import type { Concluded, Content } from "../../source/core/details.ts";
 import { prepareMedia } from "./article-images.ts";
 import type { ImageRules, MediaRowValue } from "./article-images.ts";
-import type { Concluded, Content } from "./details.ts";
 
 const X_ORIGIN = "https://x.com/";
 

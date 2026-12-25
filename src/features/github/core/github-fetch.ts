@@ -9,7 +9,7 @@ import { loggedFailureOf } from "../../../core/kernel/fetch-guard.ts";
 import type { FetchPolicy, GuardOutcome, Page } from "../../../core/kernel/fetch-guard.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import type { Fetched } from "../../media/core/details.ts";
+import type { Fetched } from "../../source/core/details.ts";
 import { apiPolicy, rejectsToken, requestApi } from "./github-api.ts";
 import type { GithubRun, Waiting } from "./github-api.ts";
 import { withCurrentCredential } from "./github-credential.ts";

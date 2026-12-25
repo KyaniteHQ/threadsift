@@ -5,7 +5,6 @@ import { alias } from "drizzle-orm/sqlite-core";
 import { spellingOf } from "../../../core/contract/link-place.ts";
 import { parseLink } from "../../../core/contract/links.ts";
 import type { Link } from "../../../core/contract/links.ts";
-import { closeItemJobs } from "../../../core/jobs/job-close.ts";
 import { openingItemJob } from "../../../core/jobs/job-rows.ts";
 import type { OpenedJobs } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -14,6 +13,7 @@ import type { AliasedItem } from "../../../core/kernel/link-naming.ts";
 import type { Change } from "../../../core/library-hold/change.ts";
 import { itemAliases, itemRevisions, items } from "../../../core/schema/schema.ts";
 import { STALE } from "../../../core/vault-queue/vault-stale.ts";
+import { readingStopped } from "../../item/core/item-reading.ts";
 import { renamedItem } from "../../item/core/item-rows.ts";
 import { revisionRaised } from "../../item/core/revision-write.ts";
 
@@ -105,7 +105,7 @@ function promotion(db: Database, short: Readonly<ShortLinkAlias>, link: Readonly
 
   return {
     promotable,
-    closing: closeItemJobs(db, sql`(select ${items.id} from ${items} where ${promotable})`),
+    closing: readingStopped(db, sql`(select ${items.id} from ${items} where ${promotable})`),
     promoting: renamedItem(db, promotable, link),
   };
 }

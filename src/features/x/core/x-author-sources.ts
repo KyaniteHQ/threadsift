@@ -1,7 +1,7 @@
 import { isXProfileImage } from "../../../core/contract/x-images.ts";
 import { xDisplayName } from "../../../core/contract/x-wire.ts";
 import type { XThreadValue } from "../../../core/contract/x-wire.ts";
-import type { AuthorSource } from "../../thread/core/stored-thread.ts";
+import type { AuthorSource } from "../../source/core/stored-thread.ts";
 import type { JoinedPost } from "./x-joined-post.ts";
 
 export function authorSources(

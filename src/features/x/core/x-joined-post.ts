@@ -10,7 +10,7 @@ import {
 } from "../../../core/contract/x-verdict.ts";
 import type { Judged } from "../../../core/contract/x-verdict.ts";
 import type { XPost, XQuoted, XThreadValue } from "../../../core/contract/x-wire.ts";
-import type { PlacedXPost } from "../../thread/core/stored-thread.ts";
+import type { PlacedXPost } from "../../source/core/stored-thread.ts";
 import { joinedAuthorThread, partText } from "./x-author-thread.ts";
 import { LINE_BREAK, closedBlocks } from "./x-blocks.ts";
 import { PART_SEPARATOR, partBytes, roomAfter, roomBefore } from "./x-inline-room.ts";

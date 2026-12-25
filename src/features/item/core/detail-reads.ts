@@ -3,13 +3,13 @@ import { eq } from "drizzle-orm";
 import type { Database } from "../../../core/kernel/database.ts";
 import { githubRepos, items } from "../../../core/schema/schema.ts";
 import { resolvedFile } from "../../../core/stored-files/item-file-objects.ts";
-import { sizedImageRows } from "../../media/core/media-reads.ts";
-import { threadView } from "../../thread/core/thread-read.ts";
 import { digestRows, openRelatedPick, relatedRows, tagRows } from "./digest-reads.ts";
 import { highlightRows } from "./highlights.ts";
 import { DETAIL_COLUMNS, selectItems } from "./item-selection.ts";
+import { sizedImageRows } from "./media-reads.ts";
 import { noteRows } from "./notes.ts";
 import { REPOSITORY_COLUMNS } from "./repositories.ts";
+import { threadView } from "./thread-read.ts";
 
 function readerItem(db: Database, id: number) {
   return selectItems(db, {

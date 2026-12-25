@@ -14,6 +14,8 @@ contract < schema < kernel < core modules < core halves of the features < compos
 
 `doors` in the same file names the front doors of each core module and feature: the files that others, `compose`, `src/http` and the targets may import. Every other file is inner: within `src`, only its own core module, or the feature with its http half, imports it. When another module needs something, add it to the door that owns the subject. A new door widens the interface, so add one only for a new part of it. `check:core-layout` fails on a door that nobody uses.
 
+`item` owns everything stored about one Item: its text, thread, media, Highlights, note, search text and the page a Paste captured. `source` holds no state: it is the contract between `item` and the readers of Reddit, X, GitHub and web pages, and says what a reader may find.
+
 A feature that others share as a tool has its own folder: `archive` holds what Export writes and Restore reads: the zip, the format, and the list of tables with their rules, and `item-note` plans the Markdown file of an Item for Export and the Vault mirror.
 
 ## The tree under web/src

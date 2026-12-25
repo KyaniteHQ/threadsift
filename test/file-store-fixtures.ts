@@ -4,8 +4,8 @@ import { eq } from "drizzle-orm";
 
 import { items } from "../src/core/schema/schema.ts";
 import { listedKeys } from "../src/core/stored-files/file-pages.ts";
+import { placePostText } from "../src/features/item/core/post-text-files.ts";
 import { fetchedPartWrites } from "../src/features/item/core/search.ts";
-import { placePostText } from "../src/features/thread/core/post-text-files.ts";
 import type { Instance } from "./instance.ts";
 import type { Entries } from "./zip-fixtures.ts";
 

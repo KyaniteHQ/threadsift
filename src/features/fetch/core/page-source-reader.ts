@@ -9,9 +9,9 @@ import {
   detailsOfSuppliedPage,
   fetchedOf,
   readOrTimeOut,
-} from "../../media/core/details.ts";
-import type { Concluded } from "../../media/core/details.ts";
-import type { SourceReader } from "../../media/core/source-reader.ts";
+} from "../../source/core/details.ts";
+import type { Concluded } from "../../source/core/details.ts";
+import type { SourceReader } from "../../source/core/source-reader.ts";
 
 export function suppliedDetails(
   pages: Readonly<PageReader>,

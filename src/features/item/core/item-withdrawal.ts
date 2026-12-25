@@ -7,10 +7,10 @@ import { highlights, items, searchParts, threadComments } from "../../../core/sc
 import type { HighlightRow, ItemRow } from "../../../core/schema/schema.ts";
 import type { SearchPartKind } from "../../../core/schema/search-tables.ts";
 import { STALE } from "../../../core/vault-queue/vault-stale.ts";
-import { latestGeneration } from "../../thread/core/thread-generation.ts";
 import { reanchoredComments, reanchoredPost } from "./highlight-places.ts";
 import { itemTextReplaced } from "./item-text-replaced.ts";
 import { commentPartWrites, fetchedPartWrites, itemPartsDropped } from "./search.ts";
+import { latestGeneration } from "./thread-generation.ts";
 
 const DIGESTED_PARTS: ReadonlyArray<SearchPartKind> = [
   "digest-title",

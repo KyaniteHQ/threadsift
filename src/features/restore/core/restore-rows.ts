@@ -9,12 +9,12 @@ import {
   PENDING_PAGE_FIELD,
 } from "../../../core/contract/open-work.ts";
 import { RESTORE_BIND_BYTES } from "../../../core/contract/restore-contract.ts";
-import { pagesRestored } from "../../../core/jobs/captured-page.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import { items } from "../../../core/schema/schema.ts";
 import type { Extract } from "../../archive/core/restore-rewrites.ts";
 import { isAbsent } from "../../archive/core/restore-rules.ts";
+import { pagesRestored } from "../../item/core/captured-page.ts";
 import type { Row } from "./restore-lines.ts";
 import { tableSpec } from "./restore-registry.ts";
 import type { TableSpec } from "./restore-registry.ts";

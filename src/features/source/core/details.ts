@@ -13,7 +13,7 @@ import type { MarkdownImage } from "../../../core/kernel/markdown-images.ts";
 import { PageReadTimeout } from "../../../core/kernel/page-read-timeout.ts";
 import type { PageReader } from "../../../core/kernel/page-reader.ts";
 import { PageUnreadable } from "../../../core/kernel/page-unreadable.ts";
-import type { StoredThread } from "../../thread/core/stored-thread.ts";
+import type { StoredThread } from "./stored-thread.ts";
 
 export interface Repository {
   readonly description: string | null;

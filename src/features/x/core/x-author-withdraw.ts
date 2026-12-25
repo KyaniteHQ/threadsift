@@ -2,9 +2,9 @@ import { and, eq, sql } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import { media, threadComments, xAuthors, xPosts } from "../../../core/schema/schema.ts";
-import { authorPicturesDropped } from "../../media/core/media-removal.ts";
-import { latestGeneration } from "../../thread/core/thread-generation.ts";
-import { xAuthorsDropped } from "../../thread/core/thread-removal.ts";
+import { authorPicturesDropped } from "../../item/core/media-removal.ts";
+import { latestGeneration } from "../../item/core/thread-generation.ts";
+import { xAuthorsDropped } from "../../item/core/thread-removal.ts";
 
 export function authorReads(db: Database, itemId: number) {
   return [

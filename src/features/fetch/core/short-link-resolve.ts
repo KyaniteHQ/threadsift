@@ -8,7 +8,7 @@ import { guardedFetch, loggedFailureOf } from "../../../core/kernel/fetch-guard.
 import type { FetchPolicy } from "../../../core/kernel/fetch-guard.ts";
 import { followingShortLinks } from "../../../core/kernel/fetch-policies.ts";
 import type { Network } from "../../../core/kernel/network.ts";
-import type { Concluded } from "../../media/core/details.ts";
+import type { Concluded } from "../../source/core/details.ts";
 
 export type ShortLinkResolution =
   | { readonly kind: "resolved"; readonly address: string }

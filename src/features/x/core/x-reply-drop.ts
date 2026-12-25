@@ -7,7 +7,7 @@ import { written } from "../../../core/library-hold/change.ts";
 import { threadComments } from "../../../core/schema/schema.ts";
 import { copiesOf, capturedFiles } from "../../../core/stored-files/item-file-objects.ts";
 import { redigestedItemReads, withdrawnReplies } from "../../item/core/item-withdrawal.ts";
-import { xRepliesDropped, xRepliesOf } from "../../thread/core/thread-removal.ts";
+import { xRepliesDropped, xRepliesOf } from "../../item/core/thread-removal.ts";
 import { authorReads, authorWithdrawal } from "./x-author-withdraw.ts";
 import type { AuthorsShown } from "./x-author-withdraw.ts";
 import type { WithdrawPorts } from "./x-check-withdraw.ts";

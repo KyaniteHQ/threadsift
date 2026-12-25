@@ -5,16 +5,16 @@ import type { Item } from "../../../core/contract/item-wire.ts";
 import { DIGEST_SOURCE_COLUMNS, linkedTagNames } from "../../../core/digest-state/digest-stored.ts";
 import { WAIT_VIEW_COLUMNS } from "../../../core/jobs/job-waiting.ts";
 import { digests, githubRepos, highlights, items } from "../../../core/schema/schema.ts";
-import { IMAGE_VIEW_COLUMNS } from "../../media/core/media-reads.ts";
-import { coverSources } from "../../thread/core/cover-sources.ts";
-import { COMMENT_COUNT_COLUMNS } from "../../thread/core/thread-view-columns.ts";
 import {
   COVER_SOURCE_WINDOW,
   coverExcerpt,
   coverExcerptOfPair,
   firstHighlightLine,
 } from "./cover-excerpt.ts";
+import { coverSources } from "./cover-sources.ts";
 import { HOLDS_CONTENT } from "./holds-content.ts";
+import { IMAGE_VIEW_COLUMNS } from "./media-reads.ts";
+import { COMMENT_COUNT_COLUMNS } from "./thread-view-columns.ts";
 
 const COVER = coverSources(COVER_SOURCE_WINDOW + 1);
 
