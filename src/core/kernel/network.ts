@@ -59,7 +59,10 @@ export function wireResponseOf(response: Response): WireResponse {
 
 export type RequestHeaders = Readonly<Record<string, string>>;
 
+export type SendRequest = (url: string, init: Readonly<RequestInit>) => Promise<Response>;
+
 export interface Network {
+  readonly request: SendRequest;
   readonly get: (
     url: string,
     signal: AbortSignal,

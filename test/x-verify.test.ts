@@ -46,8 +46,9 @@ describe("a post that X cannot answer for yet", () => {
     for (const status of [429, 503]) {
       const answer = () =>
         Promise.resolve(networkResponseOf(wireResponseOf(new Response(null, { status }))));
+      const request = () => Promise.resolve(new Response(null, { status }));
       const slice = await askedSlice(
-        { get: answer, post: answer },
+        { request, get: answer, post: answer },
         thread([]),
         {},
         AbortSignal.timeout(5000),

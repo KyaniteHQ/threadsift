@@ -3,7 +3,7 @@ import { requireCheckLease } from "./x-check-lease.ts";
 import type { CheckLease } from "./x-check-lease.ts";
 import type { Wire } from "./x-check-wire.ts";
 
-export type CheckPorts = Pick<Ports, "db" | "secrets" | "config" | "files" | "jobs">;
+export type CheckPorts = Pick<Ports, "db" | "secrets" | "config" | "files" | "jobs" | "network">;
 
 const SEND_DEADLINE_MS = 60_000;
 
@@ -14,6 +14,7 @@ export function wireOf(
   deadlineMs: number = SEND_DEADLINE_MS,
 ): Wire {
   return {
+    request: ports.network.request,
     origin: ports.config.xApiOrigin,
     token,
     signal: AbortSignal.timeout(deadlineMs),

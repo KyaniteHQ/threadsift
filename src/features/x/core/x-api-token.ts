@@ -27,7 +27,7 @@ import { checkView } from "./x-check-view.ts";
 
 type XApiPorts = Pick<Ports, "db" | "secrets">;
 
-type VerifyPorts = XApiPorts & Pick<Ports, "config">;
+type VerifyPorts = XApiPorts & Pick<Ports, "config" | "network">;
 
 export type XApiAuth =
   | { readonly kind: "none" }
@@ -164,7 +164,13 @@ export async function verifyXApiToken(
       item: null,
       price: { kind: "flat", micros: X_API_USAGE_READ_MICROS },
     },
-    { origin: ports.config.xApiOrigin, token: auth.token, path: CREDITS_PATH, signal },
+    {
+      request: ports.network.request,
+      origin: ports.config.xApiOrigin,
+      token: auth.token,
+      path: CREDITS_PATH,
+      signal,
+    },
   );
 
   if (sent === null) return refusedXApi("day-limit");

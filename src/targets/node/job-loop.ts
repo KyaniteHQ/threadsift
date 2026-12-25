@@ -48,17 +48,13 @@ export class JobLoop {
   }
 
   async start(): Promise<void> {
-    if (!this.ports().config.demoMode) {
-      await abandonRunning(this.ports().db);
-      this.running = true;
-      this.timers.push(
-        setInterval(() => {
-          this.wake();
-        }, LOOP_POLL_MS),
-      );
-      this.wake();
-    }
+    await abandonRunning(this.ports());
+    this.running = true;
+    this.wake();
     this.timers.push(
+      setInterval(() => {
+        this.wake();
+      }, LOOP_POLL_MS),
       setInterval(() => {
         this.tick();
       }, TICK_MS),
@@ -145,7 +141,7 @@ export class JobLoop {
   private async startJobs(ports: JobPorts): Promise<void> {
     if (!this.running || this.runs.size >= CAPACITY.jobs) return;
 
-    const job = await claimNextDue(ports.db);
+    const job = await claimNextDue(ports);
 
     if (job === null) return;
 

@@ -6,7 +6,7 @@ import { readCapped } from "../../../core/kernel/capped.ts";
 import type { Capped } from "../../../core/kernel/capped.ts";
 import { errnoCodeOf, reportFailure } from "../../../core/kernel/failure-log.ts";
 import { REQUEST_HEADERS } from "../../../core/kernel/network.ts";
-import { originFetch } from "../../../core/kernel/origin-fetch.ts";
+import type { SendRequest } from "../../../core/kernel/network.ts";
 import { answerOf } from "./x-api-answer.ts";
 import type { XApiAnswer } from "./x-api-answer.ts";
 const EMPTY: Capped = { bytes: new Uint8Array(), cut: false };
@@ -25,6 +25,7 @@ export type XApiRequest =
   | { readonly path: string; readonly method: "POST" | "PUT"; readonly body: XApiBody };
 
 export type XApiCall = XApiRequest & {
+  readonly request: SendRequest;
   readonly origin: string;
   readonly token: string;
   readonly signal: AbortSignal;
@@ -55,12 +56,12 @@ function headersOf(token: string, body: Readonly<XApiBody> | undefined): Headers
 }
 
 async function sent(call: Readonly<XApiCall>): Promise<Response | "not-sent" | "unknown"> {
-  const { origin, token, path, signal } = call;
+  const { request, origin, token, path, signal } = call;
 
   if (signal.aborted) return "not-sent";
 
   try {
-    return await originFetch(`${origin}${path}`, {
+    return await request(`${origin}${path}`, {
       method: call.method ?? "GET",
       headers: headersOf(token, call.body),
       body: call.body?.text ?? null,
