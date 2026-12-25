@@ -1,6 +1,6 @@
 # Run Threadsift on your own server
 
-Start a container Instance with the [README's container instructions](../../README.md#try-it-on-your-machine), or [deploy a Worker on Cloudflare](#deploy-on-cloudflare).
+Start a container Instance with the [README's container instructions](../../README.md#try-it-on-your-machine), or deploy a Worker [with the Cloudflare button](#deploy-with-the-cloudflare-button) or [from a checkout](#deploy-on-cloudflare-from-a-checkout). A coding agent can do either install with you: it follows [Install Threadsift for someone](install-with-an-agent.md).
 
 ## Pick an image tag
 
