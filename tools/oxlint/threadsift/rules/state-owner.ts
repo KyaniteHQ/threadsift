@@ -8,12 +8,27 @@ const TABLES_ROOT = "src/core/kernel/";
 
 const WRITES = new Set(["insert", "update", "delete"]);
 
+const DATABASE_NAME = "db";
+
+const RAW_WRITE = /^\s*(?:insert\s+(?:or\s+\w+\s+)?into|replace\s+into|update|delete\s+from)\b/iu;
+
+const RAW_RUNNERS = new Set(["exec", "prepare", "raw"]);
+
 function keyOf(member: ESTree.MemberExpression): string | null {
   const { property, computed } = member;
 
   if (!computed && property.type === "Identifier") return property.name;
   if (property.type === "Literal") return String(property.value);
   return null;
+}
+
+function declaresTable({ type, ...init }: ESTree.Expression): boolean {
+  return (
+    type === "CallExpression" &&
+    "callee" in init &&
+    init.callee.type === "Identifier" &&
+    init.callee.name === "sqliteTable"
+  );
 }
 
 function tableOf(
@@ -41,6 +56,9 @@ function tableOf(
     parent?.type === "VariableDeclaration" &&
     parent.kind === "const"
   ) {
+    if (declaresTable(node.init)) {
+      return { name: node.id.name, source: repositoryPath(context.filename) };
+    }
     return tableOf(context, node.init, member, seen);
   }
   if (parent?.type !== "ImportDeclaration") return null;
@@ -55,6 +73,18 @@ function tableOf(
   return null;
 }
 
+function openingText(expression: ESTree.Expression): string {
+  if (expression.type === "TemplateLiteral") return expression.quasis[0]?.value.raw ?? "";
+
+  return expression.type === "Literal" && typeof expression.value === "string"
+    ? expression.value
+    : "";
+}
+
+function isListedHere(context: Context): boolean {
+  return layout.unnamedTableWrites.includes(repositoryPath(context.filename));
+}
+
 export const stateOwnerRule = defineRule({
   meta: {
     type: "problem",
@@ -62,25 +92,45 @@ export const stateOwnerRule = defineRule({
     messages: {
       owner:
         "Only {{owners}} may write {{table}} (tableOwners in tools/core-layout.json). Call a function of its owner, or add one there.",
+      unnamed:
+        "This write names no table that tableOwners lists, so nothing checks its owner. Name the table, or list this module in unnamedTableWrites in tools/core-layout.json.",
+      raw: "Nothing checks the owner of a table that raw SQL writes. Use db.insert, db.update or db.delete, or list this module in unnamedTableWrites in tools/core-layout.json.",
     },
   },
   createOnce(context) {
     return {
+      TaggedTemplateExpression(node) {
+        if (RAW_WRITE.test(openingText(node.quasi)) && !isListedHere(context)) {
+          context.report({ node, messageId: "raw" });
+        }
+      },
       CallExpression(node) {
         const { callee, arguments: args } = node;
         const [first] = args;
         if (
           callee.type !== "MemberExpression" ||
-          !WRITES.has(keyOf(callee) ?? "") ||
           first === undefined ||
           first.type === "SpreadElement"
         ) {
           return;
         }
+        const method = keyOf(callee) ?? "";
+        if (RAW_RUNNERS.has(method) && RAW_WRITE.test(openingText(first))) {
+          if (!isListedHere(context)) context.report({ node, messageId: "raw" });
+          return;
+        }
+        if (!WRITES.has(method)) return;
         const table = tableOf(context, first);
-        if (table === null) return;
-        const owners = table.source.startsWith(TABLES_ROOT) ? layout.tableOwners[table.name] : null;
-        if (owners === undefined || owners === null) return;
+        const owners =
+          table?.source.startsWith(TABLES_ROOT) === true
+            ? layout.tableOwners[table.name]
+            : undefined;
+        if (table === null || owners === undefined) {
+          const { object } = callee;
+          const onDatabase = object.type === "Identifier" && object.name === DATABASE_NAME;
+          if (onDatabase && !isListedHere(context)) context.report({ node, messageId: "unnamed" });
+          return;
+        }
         if (!ownsTable(owners, repositoryPath(context.filename))) {
           context.report({
             node,

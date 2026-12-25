@@ -10,7 +10,6 @@ Read this page before you write, change or delete a test. It overrides broader t
 - When nothing else shows the requirement, a test may control the clock, capture warnings, pass a captured response body to a parser, hold or drop an answer on its way to the screen, or wrap a real function to force an order or count its calls.
 - A test of a repair fails with that one repair undone and passes with it.
 - Fix the cause of a flaky run, because a retry or a sleep hides it.
-- A pull request's checks should take about 3 minutes at the median. Over 4, making them faster is the next task.
 
 ## State transitions
 

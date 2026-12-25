@@ -51,6 +51,7 @@ const EXTENSION_ALIAS = /^(?:@@?|~~?)\//u;
 const LayoutSchema = z
   .object({
     tableOwners: z.record(z.string().min(1), z.array(z.string().min(1)).min(1)),
+    unnamedTableWrites: z.array(z.string().min(1)),
     doors: z.record(z.string().min(1), z.array(z.string().min(1)).min(1)),
     order: z.array(z.string()),
   })
