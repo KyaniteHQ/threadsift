@@ -7,7 +7,7 @@ import type { Ports } from "../../../core/kernel/ports.ts";
 import { githubRepos, items } from "../../../core/kernel/schema.ts";
 import { POST_TEXT_FILE, postTextOf as storedTextOf } from "../../thread/core/post-text.ts";
 import type { StoredThread } from "../../thread/core/stored-thread.ts";
-import { digestReusableAt, newestCaptureHolds } from "../../thread/core/thread-read.ts";
+import { captureCompared } from "../../thread/core/thread-read.ts";
 import { HOLDS_CONTENT } from "./holds-content.ts";
 
 export type Fresh = Readonly<{
@@ -51,18 +51,17 @@ export async function compared(
 
   if (item === undefined) return NOT_STORED;
 
-  const [storedText, sameThread, digestAt] = await Promise.all([
+  const [storedText, capture] = await Promise.all([
     storedTextOf(ports.files, itemId, item),
-    newestCaptureHolds(ports.db, itemId, fresh.thread),
-    digestReusableAt(ports.db, itemId, fresh.thread),
+    captureCompared(ports.db, itemId, fresh.thread),
   ]);
   const sameText = stableText(storedText, itemId) === stableText(fresh.postText, itemId);
 
   return {
     at: item.generation,
     held: item.held,
-    same: item.generation > 0 && sameText && sameThread && item.description === fresh.description,
-    digestKept: sameText && digestAt === item.generation,
+    same: item.generation > 0 && sameText && capture.same && item.description === fresh.description,
+    digestKept: sameText && capture.digestAt === item.generation,
   };
 }
 

@@ -3,7 +3,7 @@ import type { Ports } from "../../../core/kernel/ports.ts";
 import { readAgainOnce } from "../../../core/kernel/read-again.ts";
 import { sizedImagesOf } from "../../media/core/media-reads.ts";
 import { postTextOf } from "../../thread/core/post-text.ts";
-import { commentsOf } from "../../thread/core/thread-read.ts";
+import { threadView } from "../../thread/core/thread-read.ts";
 import { detailReads } from "./detail-reads.ts";
 import { highlightsViewOf } from "./highlights.ts";
 import { noteViewOf } from "./notes.ts";
@@ -55,7 +55,10 @@ async function readDetail({ db, files }: Readonly<Pick<Ports, "db" | "files">>, 
   const { postRevision, postTextKey } = row;
   const columns = readerColumns(row);
   const postText = await postTextOf(files, id, row);
-  const digest = { outcome: columns.digestOutcome, stored: stored !== undefined };
+  const thread = threadView.shown(threadRows, threadReport, postRevision, {
+    outcome: columns.digestOutcome,
+    stored: stored !== undefined,
+  });
 
   return {
     textLost: postText === null && postTextKey !== null,
@@ -65,11 +68,11 @@ async function readDetail({ db, files }: Readonly<Pick<Ports, "db" | "files">>, 
       digest: readerDigest(stored, tagRows),
       repository: repository ?? null,
       images: sizedImagesOf(sizes),
-      comments: commentsOf(threadRows, threadReport, postRevision, digest),
-      link: threadReport[0]?.link ?? null,
+      comments: thread.comments,
+      link: thread.link,
       highlights: highlightsViewOf(held, {
         post: postRevision,
-        comments: threadReport[0]?.generation ?? null,
+        comments: thread.generation,
       }),
       note: noteViewOf(note),
       related,

@@ -3,9 +3,9 @@ import type { SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Database } from "../../../core/kernel/database.ts";
+import { jsonArrays } from "../../../core/kernel/json-arrays.ts";
 import { media, xAuthors } from "../../../core/kernel/schema.ts";
 import type { XThread } from "./stored-thread.ts";
-import { jsonArrays } from "./thread-rows.ts";
 
 export function authorWrites(
   db: Database,

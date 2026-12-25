@@ -17,8 +17,7 @@ import { among } from "../../../core/kernel/sql-expressions.ts";
 import type { StoredThread } from "./stored-thread.ts";
 import { digestCoversThread, latestGeneration, readGeneration } from "./thread-generation.ts";
 import { commentReadable, keptByDigest } from "./thread-store.ts";
-
-export { X_READER_COLUMNS } from "./x-reader-columns.ts";
+import { X_READER_COLUMNS } from "./x-reader-columns.ts";
 
 export function readableBody(
   db: Database,
@@ -87,11 +86,7 @@ function threadReport(db: Database, itemId: number) {
     .where(and(eq(threads.itemId, itemId), sql`${threads.generation} = ${readGeneration(itemId)}`));
 }
 
-export function threadReads(db: Database, itemId: number) {
-  return [threadRows(db, itemId), threadReport(db, itemId)] as const;
-}
-
-export function commentsOf(
+function commentsOf(
   rows: ReadonlyArray<CommentRow>,
   report: ReadonlyArray<
     Readonly<{
@@ -119,6 +114,28 @@ export function commentsOf(
     digest: { ...digest, eligible: thread.eligible, provider },
   });
 }
+
+type ThreadRows = Awaited<ReturnType<typeof threadRows>>;
+
+type ReportRows = Awaited<ReturnType<typeof threadReport>>;
+
+export const threadView = {
+  columns: X_READER_COLUMNS,
+  reads: (db: Database, itemId: number) =>
+    [threadRows(db, itemId), threadReport(db, itemId)] as const,
+  shown(
+    rows: Readonly<ThreadRows>,
+    report: Readonly<ReportRows>,
+    postRevision: number,
+    digest: Omit<ThreadReport["digest"], "provider" | "eligible">,
+  ) {
+    return {
+      comments: commentsOf(rows, report, postRevision, digest),
+      link: report[0]?.link ?? null,
+      generation: report[0]?.generation ?? null,
+    };
+  },
+};
 
 export const STORED_THREAD_COLUMNS = {
   hasThread: sql<boolean>`${readGeneration(items.id, "stored")} is not null`
@@ -233,23 +250,19 @@ function holds(stored: Readonly<Capture>, fresh: Readonly<StoredThread> | null):
   );
 }
 
-export async function newestCaptureHolds(
+export async function captureCompared(
   db: Database,
   itemId: number,
   fresh: Readonly<StoredThread> | null,
-): Promise<boolean> {
-  return holds(await captureAt(db, itemId, sql`(${latestGeneration(itemId)})`), fresh);
-}
-
-export async function digestReusableAt(
-  db: Database,
-  itemId: number,
-  fresh: Readonly<StoredThread> | null,
-): Promise<number | null> {
-  const [covered, [stored]] = await Promise.all([
+) {
+  const [newest, covered, [stored]] = await Promise.all([
+    captureAt(db, itemId, sql`(${latestGeneration(itemId)})`),
     captureAt(db, itemId, readGeneration(itemId)),
     db.select({ generation: digests.generation }).from(digests).where(eq(digests.itemId, itemId)),
   ]);
 
-  return stored !== undefined && holds(covered, fresh) ? stored.generation : null;
+  return {
+    same: holds(newest, fresh),
+    digestAt: stored !== undefined && holds(covered, fresh) ? stored.generation : null,
+  };
 }

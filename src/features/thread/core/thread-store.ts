@@ -7,11 +7,12 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { digestGeneration } from "../../../core/kernel/digest-stored.ts";
 import type { DigestRule } from "../../../core/kernel/digest-stored.ts";
 import { guardHolds } from "../../../core/kernel/guards.ts";
+import { jsonArrays } from "../../../core/kernel/json-arrays.ts";
 import { highlights, items, threadComments, threads } from "../../../core/kernel/schema.ts";
 import { headerColumnsOf } from "./stored-thread.ts";
 import type { StoredThread } from "./stored-thread.ts";
 import { publishedGeneration, readGeneration } from "./thread-generation.ts";
-import { jsonArrays, rowJson } from "./thread-rows.ts";
+import { rowJson } from "./thread-rows.ts";
 import { authorWrites } from "./x-author-rows.ts";
 import { postWrites } from "./x-post-rows.ts";
 
