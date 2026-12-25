@@ -17,7 +17,8 @@
 
 ## Cloudflare deploy
 
-- The button reads the secrets' descriptions from the `release` branch, so a change shows after a release.
+- The button installs the `release` branch, so a change reaches new installs after `release` moves.
+- The button's page asks for the names in `.dev.vars.example`, although Cloudflare's docs say it asks a `cf` repository for no secret (seen 2026-12-25). Keep that file, or the page stops asking.
 - `pnpm run deploy` creates the D1 database before it applies migrations, because provisioning during the Worker deploy comes too late.
 
 ### Workers Paid

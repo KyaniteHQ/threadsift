@@ -4,7 +4,7 @@ Threadsift is a reading library you host yourself. Paste a link to something you
 
 v1 is not released, so do not use Threadsift for real yet.
 
-[Run the container on your machine](README.md#try-it-on-your-machine) or [deploy on Cloudflare](README.md#deploy-on-cloudflare). The Cloudflare option needs the [Workers Paid plan](https://developers.cloudflare.com/workers/platform/pricing/).
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/kyanitehq/threadsift/tree/release) or [run the container on your machine](README.md#try-it-on-your-machine). The Cloudflare option needs the [Workers Paid plan](https://developers.cloudflare.com/workers/platform/pricing/).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/library-dark.webp">
@@ -79,12 +79,23 @@ Pick a Provider in Settings to run the agent. Both install targets support Anthr
 
 | Container | Cloudflare |
 | --- | --- |
-| A machine that can run Podman or Docker, a persistent data volume, and a secret key. The commands below use Podman, `openssl`, and Bash or Zsh. | A Cloudflare account on Workers Paid with R2 turned on. You also need Node 26 or later, pnpm, and `openssl`. |
+| A machine that can run Podman or Docker, a persistent data volume, and a secret key. The commands below use Podman, `openssl`, and Bash or Zsh. | A GitHub account, and a Cloudflare account on Workers Paid with R2 turned on. The commands below use `openssl`. |
 | [Start the container](README.md#try-it-on-your-machine) | [Deploy on Cloudflare](README.md#deploy-on-cloudflare) |
 
 ### Deploy on Cloudflare
 
-You need a Cloudflare account on the Workers Paid plan with R2 turned on, Node 26 or later, pnpm, and `openssl`. Follow [Deploy on Cloudflare](docs/guides/self-hosting.md#deploy-on-cloudflare-from-a-checkout): you clone this repository, sign in with Cloudflare’s `cf` command, run one deploy command and add two secrets.
+You need a GitHub account, `openssl`, and a Cloudflare account on the Workers Paid plan with R2 turned on.
+
+1. Open [Deploy to Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/kyanitehq/threadsift/tree/release), choose your GitHub account and select **Create private Git repository**.
+2. Choose a project name that no Worker, D1 database, R2 bucket or Queue in your account has. The database, bucket and Queue take their names from it.
+3. Fill in the two secrets:
+   - `THREADSIFT_SECRET_KEY`, the output of `openssl rand -hex 32`. It encrypts the keys you save in Settings. Keep a private backup of it for the lifetime of the Instance.
+   - `SETUP_CODE`, the output of `openssl rand -hex 16`.
+4. Change the deploy command to `npx cf deploy --prebuilt --force`. Without `--force`, updates stop after you change something in the Cloudflare dashboard.
+5. Turn off **Enable Preview builds** and choose **Deploy**.
+6. When the build finishes, open the Worker URL. Enter the setup code, save the owner key, tick **This key is saved** and choose **Continue** to activate it.
+
+Then [set up updates](docs/guides/self-hosting.md#update-an-instance-on-cloudflare). See also how to [fix an expired GitHub authorization](docs/guides/self-hosting.md#fix-an-expired-github-authorization) or [deploy from a checkout](docs/guides/self-hosting.md#deploy-on-cloudflare-from-a-checkout) instead.
 
 ### Try it on your machine
 

@@ -71,9 +71,9 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
    **Done when** the address answers 200 with no cross-origin load or cookie, reads well at 360 and 1280 px in Light and Dark, a change on `main` publishes by itself, and the repository, README, store listings and Bot README link to it.
 
 9. **Release v1.0.0.** Needs 1 to 8 and the owner's yes for the tag and the store uploads.
-   - Before the Deploy to Cloudflare button comes back, make its deploy apply the migrations. For a repository with `cloudflare.config.ts` the button fills in `npx cf deploy --prebuilt` instead of `pnpm run deploy`, so the database would stay empty.
+   - Update a copy that the Deploy to Cloudflare button made to a release with a new migration. The button's install and an update with the same code are proven (2026-12-25); this is not.
 
-   **Done when** `gh release view v1.0.0` shows it, both image platforms and `release` are at the tagged commit, the README button is back, the `stores` job looked for a newer stable tag before it signed (that order has never run on GitHub), both stores show 1.0.0 submitted or published, and the demo and the Bot report 1.0.0. Then take "not released" out of the landing page, the README and AGENTS.md.
+   **Done when** `gh release view v1.0.0` shows it, both image platforms and `release` are at the tagged commit, the README button installs it, the `stores` job looked for a newer stable tag before it signed (that order has never run on GitHub), both stores show 1.0.0 submitted or published, and the demo and the Bot report 1.0.0. Then take "not released" out of the landing page, the README and AGENTS.md.
 
 10. **Launch.** The owner writes and posts: Show HN, r/selfhosted (check its current rules and disclose AI involvement), the Grok Bot directory, and awesome-selfhosted no earlier than four months after v1.0.0. A short sourced comparison with Karakeep, Readwise Reader and Raindrop goes on the site. When both stores have published 1.0.0, check that an installed 0.9.0 updates without a permission warning.
 
