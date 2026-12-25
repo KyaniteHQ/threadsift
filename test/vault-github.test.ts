@@ -225,4 +225,23 @@ describe("the GitHub Vault mirror", () => {
 
     assert.deepEqual(github.text(), { ...expected, [theirs]: "Theirs." });
   });
+
+  it("commits the notes of a whole small library at once", async () => {
+    const slugs = Array.from({ length: 14 }, (_, index) => `small-${String(index)}`);
+    const saved = await pasteInOrder(
+      instance,
+      slugs.map((slug) => [slug, { title: slug, noDigest: true }] as const),
+    );
+
+    await connect(GITHUB);
+    await nextSweep(instance);
+
+    const [first] = github.commits;
+    const notes = [...ids, ...saved].map((id) => itemNote(id));
+
+    assert.deepEqual(
+      notes.filter((path) => first?.put.includes(path) !== true),
+      [],
+    );
+  });
 });
