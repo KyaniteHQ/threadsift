@@ -1,8 +1,8 @@
 import type { MiddlewareHandler } from "hono";
 import { csrf } from "hono/csrf";
 
+import type { AiTaskRow } from "../core/ai-tasks/ai-task-state.ts";
 import type { Scope } from "../core/contract/agent-token-contract.ts";
-import type { AiTaskRow } from "../core/jobs/ai-task-state.ts";
 import { presentedToken } from "../features/access/core/bearer.ts";
 import { signInRequired, refusedBearer } from "./bearer.ts";
 import type { CacheKind } from "./response-headers.ts";

@@ -1,10 +1,10 @@
 import { sql } from "drizzle-orm";
 
-import { completedAiTask } from "../../../core/jobs/ai-task-rows.ts";
-import { aiTaskRunning } from "../../../core/jobs/ai-task-state.ts";
 import type { JobOutcome } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { AiKindDeclaration, Answered } from "./ai-kind-types.ts";
+import { aiTaskRunning } from "./ai-task-progress.ts";
+import { completedAiTask } from "./ai-task-writes.ts";
 import { guardedOutcome } from "./guarded-outcome.ts";
 
 export async function publishedOutcome<Context, Result, Basis>(

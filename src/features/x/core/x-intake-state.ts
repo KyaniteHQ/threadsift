@@ -1,10 +1,11 @@
 import { sql } from "drizzle-orm";
 
+import { UNANSWERED } from "../../../core/ai-tasks/ai-task-state.ts";
 import { X_INTAKE_TASK } from "../../../core/contract/x-intake-contract.ts";
 import type { XReadNote } from "../../../core/contract/x-read-note.ts";
-import { TIMED_OUT, UNANSWERED, isRunning } from "../../../core/jobs/ai-task-state.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { aiTasks } from "../../../core/schema/schema.ts";
+import { TIMED_OUT, isRunning } from "../../ai/core/ai-task-progress.ts";
 import { latestTask } from "../../ai/core/bot-task-rows.ts";
 
 export function botFailureNote(jobId: number) {

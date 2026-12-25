@@ -2,13 +2,13 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
+import { givenUpTasks, supersededTasks } from "../ai-tasks/ai-task-rows.ts";
 import { INTAKE_JOB_KINDS } from "../contract/job-contract.ts";
 import type { ResultOf } from "../kernel/batch-results.ts";
 import type { Database } from "../kernel/database.ts";
 import { jobOpen } from "../schema/job-tables.ts";
 import { aiTasks, items, jobs, xVerifications } from "../schema/schema.ts";
 import type { JobRow } from "../schema/schema.ts";
-import { givenUpTasks, supersededTasks } from "./ai-task-rows.ts";
 import { pageDiscarded } from "./captured-page.ts";
 import type { JobCurrency } from "./job-outcome.ts";
 import { jobsOfRun, openingItemJob } from "./job-rows.ts";

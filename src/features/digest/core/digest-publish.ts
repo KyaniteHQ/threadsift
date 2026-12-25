@@ -1,8 +1,8 @@
 import { eq, sql } from "drizzle-orm";
 
+import { supersededTasks } from "../../../core/ai-tasks/ai-task-rows.ts";
 import { CommentId } from "../../../core/contract/comment-id.ts";
 import type { Digest, ModelDigest } from "../../../core/contract/digest-schema.ts";
-import { supersededTasks } from "../../../core/jobs/ai-task-rows.ts";
 import type { JobOutcome } from "../../../core/jobs/job-outcome.ts";
 import { MAX_STALE_REQUEUES } from "../../../core/jobs/job-retry.ts";
 import type { Database } from "../../../core/kernel/database.ts";

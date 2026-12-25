@@ -2,8 +2,8 @@ import { and, eq, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { SubqueryWithSelection } from "drizzle-orm/sqlite-core";
 
+import { GROK_BOT_EXECUTOR } from "../../../core/ai-tasks/ai-task-state.ts";
 import type { BuiltFrom, OverviewFailure } from "../../../core/contract/topic-overview-contract.ts";
-import { GROK_BOT_EXECUTOR } from "../../../core/jobs/ai-task-state.ts";
 import { closeMatchingJobs } from "../../../core/jobs/job-close.ts";
 import type { ClaimedTopicJob } from "../../../core/jobs/job-outcome.ts";
 import { jobIsOpen } from "../../../core/jobs/job-rows.ts";

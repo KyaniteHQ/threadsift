@@ -1,14 +1,14 @@
+import type { AiTaskRow } from "../../../core/ai-tasks/ai-task-state.ts";
 import { spellingOf } from "../../../core/contract/link-place.ts";
 import { statusIdOf } from "../../../core/contract/links.ts";
 import { X_INTAKE_TASK } from "../../../core/contract/x-intake-contract.ts";
 import type { IntakeAnswer } from "../../../core/contract/x-intake-contract.ts";
 import { suppliedOf, suppliedRead } from "../../../core/digest-state/supplied-digest.ts";
-import { acceptsAnswer } from "../../../core/jobs/ai-task-state.ts";
-import type { AiTaskRow } from "../../../core/jobs/ai-task-state.ts";
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { enqueueItemJobs, enqueueQuietly } from "../../../core/jobs/job-rows.ts";
 import { logFailure, report } from "../../../core/kernel/failure-log.ts";
 import { guardHolds, guardedBatch } from "../../../core/kernel/guards.ts";
+import { acceptsAnswer } from "../../ai/core/ai-task-progress.ts";
 import {
   intakeItem,
   intakeLive,

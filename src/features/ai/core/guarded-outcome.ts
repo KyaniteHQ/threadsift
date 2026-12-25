@@ -1,10 +1,10 @@
 import { sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
+import { failedAiTask } from "../../../core/ai-tasks/ai-task-rows.ts";
 import { retriesAi } from "../../../core/contract/ai-contract.ts";
 import type { AiRefused } from "../../../core/contract/ai-contract.ts";
 import { CALLER_DIGEST_READY } from "../../../core/digest-state/digest-waiting.ts";
-import { failedAiTask } from "../../../core/jobs/ai-task-rows.ts";
 import type {
   JobCurrency,
   JobOutcome,

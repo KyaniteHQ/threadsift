@@ -1,17 +1,17 @@
 import { and, eq, isNotNull } from "drizzle-orm";
 import { z } from "zod";
 
+import { failedAiTask } from "../../../core/ai-tasks/ai-task-rows.ts";
+import type { AiTaskRow } from "../../../core/ai-tasks/ai-task-state.ts";
 import { refusedAi } from "../../../core/contract/ai-contract.ts";
 import type { VerifyResultSchema } from "../../../core/contract/ai-settings-contract.ts";
 import { ModelDigestSchema } from "../../../core/contract/digest-schema.ts";
 import { VERIFY_WAIT_MS } from "../../../core/contract/grok-bot-contract.ts";
 import { pause } from "../../../core/contract/pause.ts";
-import { failedAiTask } from "../../../core/jobs/ai-task-rows.ts";
-import { stateOf } from "../../../core/jobs/ai-task-state.ts";
-import type { AiTaskRow } from "../../../core/jobs/ai-task-state.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import { aiTasks } from "../../../core/schema/schema.ts";
+import { stateOf } from "../../ai/core/ai-task-progress.ts";
 
 const VERIFY_POLL_MS = 1000;
 

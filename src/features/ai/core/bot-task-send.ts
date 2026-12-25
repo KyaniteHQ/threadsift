@@ -1,8 +1,8 @@
 import type { SQL } from "drizzle-orm";
 
+import { failedAiTask } from "../../../core/ai-tasks/ai-task-rows.ts";
 import type { AiRefusal } from "../../../core/contract/ai-contract.ts";
 import type { GrokBotResult, WebhookBody } from "../../../core/contract/grok-bot-contract.ts";
-import { failedAiTask } from "../../../core/jobs/ai-task-rows.ts";
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import type { SentTask, KindFace } from "./ai-kind-types.ts";

@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, isNull, not, or, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
-import { expireAiTasks } from "../jobs/ai-task-rows.ts";
+import { expireAiTasks } from "../ai-tasks/ai-task-rows.ts";
 import { NOT_FAILED } from "../jobs/item-status.ts";
 import type { Database } from "../kernel/database.ts";
 import { grokBotChosen, providerSet } from "../kernel/provider-saved.ts";
