@@ -8,11 +8,8 @@ import { aliasedItem } from "../src/core/kernel/link-naming.ts";
 import type { AliasedItem } from "../src/core/kernel/link-naming.ts";
 import type { ShortLinkResolution } from "../src/features/fetch/core/short-link-resolve.ts";
 import type { Existing } from "../src/features/paste/core/item-queue.ts";
-import {
-  saveResolution,
-  saveResolved,
-  saveUnresolved,
-} from "../src/features/paste/core/item-save.ts";
+import { saveResolution, saveResolved } from "../src/features/paste/core/short-link-save.ts";
+import { saveUnresolved } from "../src/features/paste/core/unresolved-save.ts";
 import type { Instance } from "./instance.ts";
 
 const AliasSchema = z.object({

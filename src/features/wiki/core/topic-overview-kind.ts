@@ -1,10 +1,12 @@
+import { AI_DEADLINE_MS } from "../../../core/contract/ai-contract.ts";
 import type { ClaimedTopicJob } from "../../../core/jobs/job-outcome.ts";
+import { defineJob } from "../../../core/jobs/job-spec.ts";
 import { defineAiKind } from "../../ai/core/ai-kind.ts";
 import { inputsHold } from "./topic-coverage.ts";
 import { ContextSchema } from "./topic-overview-context.ts";
 import type { OverviewContext } from "./topic-overview-context.ts";
 import { preparedOverview } from "./topic-overview-prepare.ts";
-import { overviewRefused } from "./topic-overview-run.ts";
+import { overviewRefused, overviewGaveUp } from "./topic-overview-run.ts";
 import {
   OVERVIEW_OUTPUT_TOKENS,
   TOPIC_OVERVIEW_TASK,
@@ -51,4 +53,10 @@ export const topicOverviewKind = defineAiKind({
   },
   refused: (db, { topicId }, reason) => ({ writes: [overviewRefused(db, topicId, reason)] }),
   publish: (db, { context, result }) => revisedStored(db, { context, result }),
+});
+
+export const topicOverviewHandler = defineJob("topic_overview", {
+  deadlineMs: AI_DEADLINE_MS,
+  attempt: topicOverviewKind.attempt,
+  exhausted: (db, job) => overviewGaveUp(db, job),
 });

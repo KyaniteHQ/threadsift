@@ -228,8 +228,7 @@
       "job-single-call.ts",
       "job-spec.ts",
       "job-waiting.ts",
-      "scheduled-run.ts",
-      "sweep-claim.ts"
+      "scheduled-run.ts"
     ],
     "export-runs": ["export-state.ts"],
     "digest-state": [
@@ -311,12 +310,7 @@
       "thread-selection.ts",
       "withdrawal-read.ts"
     ],
-    "related": [
-      "related-after-digest.ts",
-      "related-job.ts",
-      "related-kind.ts",
-      "related-links-dropped.ts"
-    ],
+    "related": ["related-after-digest.ts", "related-kind.ts", "related-links-dropped.ts"],
     "item-note": ["item-files.ts", "item-note.ts", "plan-source.ts"],
     "wiki": [
       "catalog-budget.ts",
@@ -332,7 +326,6 @@
       "topic-departure.ts",
       "topic-index.ts",
       "topic-lookup.ts",
-      "topic-overview-job.ts",
       "topic-overview-kind.ts",
       "wiki-restored.ts"
     ],

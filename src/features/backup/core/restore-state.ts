@@ -15,7 +15,7 @@ import {
 } from "../../../core/contract/restore-contract.ts";
 import type { RestoreStatus, RunningPhase } from "../../../core/contract/restore-contract.ts";
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
-import { SWEEP_TASK } from "../../../core/jobs/sweep-claim.ts";
+import { SWEEP_TASK } from "../../../core/jobs/scheduled-run.ts";
 import { rowWithHighestId, rowById } from "../../../core/kernel/database.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { FileStore } from "../../../core/kernel/file-store.ts";

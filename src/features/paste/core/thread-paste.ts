@@ -1,18 +1,95 @@
 import type { Digest } from "../../../core/contract/digest-schema.ts";
-import { parseLink } from "../../../core/contract/links.ts";
+import { parseLink, redditRefOf, statusIdOf } from "../../../core/contract/links.ts";
+import type { RedditRef } from "../../../core/contract/links.ts";
 import { fitsContentLimit } from "../../../core/contract/thread-answers.ts";
 import type { ThreadAnswers } from "../../../core/contract/thread-answers.ts";
 import { suppliedChangeOf } from "../../../core/digest-state/supplied-digest.ts";
+import type { SuppliedChange } from "../../../core/digest-state/supplied-digest.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { tokenIdOf } from "../../access/core/caller.ts";
 import type { Caller } from "../../access/core/caller.ts";
+import { threadSupplied } from "../../item/core/supplied-publish.ts";
+import type { SuppliedThread } from "../../item/core/supplied-publish.ts";
+import { parseRedditThread } from "../../reddit/core/reddit-json.ts";
+import type { StoredParse, StoredThread } from "../../source/core/stored-thread.ts";
+import { parseXThread } from "../../x/core/x-thread.ts";
+import type { Saved } from "./item-queue.ts";
 import { savedItem } from "./item-save.ts";
-import type { Saved } from "./item-save.ts";
 import type { Invalid, NotWaiting, TooLarge } from "./paste-outcome.ts";
-import { parsedThread } from "./thread-input.ts";
-import type { ThreadPolicy, NeedsDelete } from "./thread-requirements.ts";
-import { publishThread } from "./thread-save.ts";
-import { threadSourceOf } from "./thread-source.ts";
+import { requirementOf } from "./thread-requirements.ts";
+import type { ThreadPolicy, NeedsDelete, Refusal, ThreadPlace } from "./thread-requirements.ts";
+
+type ThreadSource =
+  | { readonly kind: "reddit"; readonly ref: RedditRef }
+  | { readonly kind: "x"; readonly statusId: string }
+  | { readonly kind: "none" };
+
+function threadSourceOf(absoluteUrl: string): ThreadSource {
+  const ref = redditRefOf(absoluteUrl);
+
+  if (ref !== null) return { kind: "reddit", ref };
+
+  const statusId = statusIdOf(absoluteUrl);
+
+  return statusId === null ? { kind: "none" } : { kind: "x", statusId };
+}
+
+const NOT_A_THREAD_LINK = "only a Reddit post or comment link or an X post link takes content";
+
+const ONE_X_TEXT = "an X post takes one JSON text of the post and its replies";
+
+function refused(reason: string): StoredParse {
+  return { kind: "refused", reason };
+}
+
+function parsedThread(source: Readonly<ThreadSource>, answers: ThreadAnswers): StoredParse {
+  switch (source.kind) {
+    case "reddit": {
+      return parseRedditThread(answers, source.ref);
+    }
+
+    case "none": {
+      return refused(NOT_A_THREAD_LINK);
+    }
+
+    case "x": {
+      const [answer, ...later] = answers;
+
+      return later.length === 0 ? parseXThread(answer, source.statusId) : refused(ONE_X_TEXT);
+    }
+
+    default: {
+      return source satisfies never;
+    }
+  }
+}
+
+type Published = Extract<SuppliedThread, { kind: "published" }> | Refusal;
+
+async function publishThread(
+  ports: Readonly<Pick<Ports, "db" | "files">>,
+  place: Readonly<ThreadPlace>,
+  thread: Readonly<StoredThread>,
+  {
+    supplied,
+    policy,
+  }: Readonly<{
+    supplied: SuppliedChange;
+    policy: ThreadPolicy;
+  }>,
+): Promise<Published> {
+  const requirement = requirementOf(place, thread, policy);
+  const published = await threadSupplied(ports, place, thread, {
+    supplied,
+    requires: requirement?.holds,
+  });
+
+  if (published.kind === "published") return published;
+
+  if (requirement === undefined) throw new Error("A thread was refused without a requirement");
+
+  return requirement.refusal;
+}
 
 export type ThreadPasteResult =
   | NeedsDelete
