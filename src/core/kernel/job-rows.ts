@@ -75,6 +75,8 @@ export function holding(job: JobClaim) {
   return sql`exists (select 1 from ${jobs} where ${jobs.id} = ${job.id} and ${jobIs("running")} and ${jobs.attempts} = ${job.attempts} and ${jobs.attemptGeneration} is ${job.attemptGeneration} and ${jobs.attemptSupplied} is ${job.attemptSupplied})`;
 }
 
+export type OpenedJobs = ReadonlyArray<Readonly<{ id: number }>>;
+
 export type OpeningWrite = ReturnType<typeof insertedJobs>;
 
 export async function guardedOpenings(
@@ -89,7 +91,7 @@ export async function guardedOpenings(
     opening: ReadonlyArray<OpeningWrite>;
     after?: ReadonlyArray<BatchItem<"sqlite">>;
   }>,
-): Promise<ReadonlyArray<Readonly<{ id: number }>> | null> {
+): Promise<OpenedJobs | null> {
   const writes = [...before, ...openings, ...after];
   const results = await guardedResults(db, condition, writes);
 

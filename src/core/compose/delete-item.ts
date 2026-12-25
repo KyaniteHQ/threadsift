@@ -21,7 +21,7 @@ export async function deletedWhile(
   const departure = departingOverview(db, id, sql`null`);
   const deleting = db.delete(items).where(eq(items.id, id)).returning({ id: items.id });
   const writes = [
-    ...departure.writes,
+    ...departure.before,
     ...STALE.itemDeleted(db, id),
     wokenBotWaits(db, {
       moved: { kind: "library" },
@@ -37,7 +37,7 @@ export async function deletedWhile(
   const resultOf = resultsOf(writes, results);
   if (resultOf(deleting).length === 0) return false;
 
-  await enqueueRows(ports, departure.opened(resultOf));
+  await enqueueRows(ports, departure.read(resultOf));
 
   return true;
 }

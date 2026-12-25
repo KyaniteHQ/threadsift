@@ -7,6 +7,7 @@
 - After a refusal, trust it and do not read the condition again, because it can have changed since. Rethrow any other error, because a batch whose answer was lost may have committed.
 - Read only the innermost error. The message of the Drizzle wrapper holds the bound parameters, which are saved content.
 - A raw `db.run(sql)` fails inside a D1 batch.
+- A batch that several modules write to is a set of named Changes, sent by `commit` in `src/core/kernel/change.ts`. A Change holds its statements and the function that reads their results. `before` holds each statement that reads rows another Change writes, and every `before` runs ahead of all `writes`. Between Changes no order counts; where it does, join them with `sequence`. Inside one Change the order is its owner's.
 - Read a result with `resultsOf(writes, results)` and the statement it belongs to, never by its position. A function that builds statements for another module also returns what reads their results. A statement that needs `changes()` is built together with the write it counts.
 
 ## D1 limits that shape queries

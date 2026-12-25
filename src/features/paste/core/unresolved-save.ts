@@ -3,11 +3,10 @@ import type { SQLWrapper } from "drizzle-orm";
 
 import type { Link } from "../../../core/contract/links.ts";
 import { PAGE_LINK_BYTES } from "../../../core/contract/supplied-page.ts";
-import { resultsOf } from "../../../core/kernel/batch-results.ts";
+import { commit } from "../../../core/kernel/change.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { holdsNoRow, unlessRefused } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { heldBatch } from "../../../core/kernel/restore-hold.ts";
 import { itemAliases, items } from "../../../core/kernel/schema.ts";
 import { itemWhere } from "../../item/core/item-selection.ts";
 import { failedItemAgain, failedNewItem } from "../../item/core/pasted-item.ts";
@@ -38,18 +37,15 @@ async function insertedFailure(
   failure: Readonly<Failure>,
 ): Promise<Saved | null> {
   const { normalizedUrl } = failure.link;
-  const { writes, read } = failedNewItem(db, failure);
-  const inserted = await heldBatch(
+  const inserted = await commit(
     db,
-    writes,
+    { item: failedNewItem(db, failure) },
     sql`${noAlias} and ${holdsNoItem(db, normalizedUrl)}`,
   );
 
   if (inserted === null) return null;
 
-  const [item] = resultsOf(writes, inserted)(read);
-
-  return { kind: "saved", item: foundItem(item, normalizedUrl), created: true };
+  return { kind: "saved", item: foundItem(inserted.item, normalizedUrl), created: true };
 }
 
 async function refreshedFailure(
@@ -61,14 +57,15 @@ async function refreshedFailure(
 
   if (known === undefined) return null;
 
-  const { writes, read } = failedItemAgain(db, known.id, fetched, now);
-  const refreshed = await heldBatch(db, writes, noAlias);
+  const refreshed = await commit(
+    db,
+    { item: failedItemAgain(db, known.id, fetched, now) },
+    noAlias,
+  );
 
-  if (refreshed === null) return null;
-
-  const [item] = resultsOf(writes, refreshed)(read);
-
-  return item === undefined ? null : { kind: "saved", item, created: false };
+  return refreshed?.item === undefined
+    ? null
+    : { kind: "saved", item: refreshed.item, created: false };
 }
 
 export function saveUnresolved(

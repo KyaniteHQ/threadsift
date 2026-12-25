@@ -1,16 +1,18 @@
 import { eq } from "drizzle-orm";
 
 import { spellingOf } from "../../../core/contract/link-place.ts";
+import { written } from "../../../core/kernel/change.ts";
 import { copiesOf, capturedFiles } from "../../../core/kernel/item-file-objects.ts";
 import { digestXPosts } from "../../../core/kernel/schema.ts";
 import { redigestedItemReads } from "../../item/core/item-withdrawal.ts";
 import { authorReads } from "./x-author-withdraw.ts";
 import { withdrawnPost } from "./x-check-withdraw.ts";
 import type { WithdrawPorts } from "./x-check-withdraw.ts";
+import { dependentsWithdrawn } from "./x-derived-withdraw.ts";
 import type { TimedHolding } from "./x-part-withdraw.ts";
 import { onceUnmoved, partWithdrawn, storedState } from "./x-part-withdraw.ts";
 import { passageReads, passageWrites } from "./x-passage-writes.ts";
-import { redigestWrites } from "./x-redigest.ts";
+import { redigested } from "./x-redigest.ts";
 import type { Withdrawn } from "./x-reply-withdraw.ts";
 import { deletedFilesQuietly } from "./x-withdraw-files.ts";
 
@@ -88,10 +90,10 @@ async function attempted(
   const part = {
     address: spellingOf(item),
     revision: item.revision,
-    writes: passage.writes,
-    redigest: redigestWrites(db, itemId, {
+    dropped: written(passage.writes),
+    dependents: dependentsWithdrawn(db, itemId, now),
+    redigest: redigested(db, itemId, {
       generation: item.generation,
-      now,
       comments: { held: marked, staying },
       fetched: passage.fetched,
     }),

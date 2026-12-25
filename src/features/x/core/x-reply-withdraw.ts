@@ -1,10 +1,11 @@
 import { sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
-import type { BatchItem } from "drizzle-orm/batch";
 
+import { beforeWrites, commit } from "../../../core/kernel/change.ts";
+import type { Change } from "../../../core/kernel/change.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { insertGuard } from "../../../core/kernel/guards.ts";
-import { heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
+import { isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
 import { items } from "../../../core/kernel/schema.ts";
 import { HOLDS_CONTENT } from "../../item/core/holds-content.ts";
 import { atRevision } from "../../item/core/item-revision-read.ts";
@@ -15,28 +16,28 @@ import type { Counted, Holding } from "./x-check-state.ts";
 export type Withdrawn = "withdrawn" | "held";
 
 export function unmoved(db: Database, itemId: number, revision: number) {
-  return insertGuard(db, atRevision(itemId, revision), "outcome");
+  return beforeWrites([insertGuard(db, atRevision(itemId, revision), "outcome")]);
 }
 
 export function awaitsWithdrawal(): SQL {
   return sql`(${items.xNote} is not 'x-post-absent' or ${HOLDS_CONTENT})`;
 }
 
-export async function batchedUnlessHeld<Writes extends ReadonlyArray<BatchItem<"sqlite">>>(
+export async function committedUnlessHeld<Named extends Readonly<Record<string, Change>>>(
   db: Database,
-  writes: Writes,
+  changes: Named,
   { fence, lease }: Readonly<Holding>,
   counted: Readonly<Counted>,
 ) {
   const results = await whileOpen(() =>
-    heldBatch(db, [countedRun(db, fence, counted), ...writes] as const, holdsCheckLease(lease)),
+    commit(
+      db,
+      { counted: beforeWrites([countedRun(db, fence, counted)]), ...changes },
+      holdsCheckLease(lease),
+    ),
   );
 
-  if (results === null || isClosed(results)) return "held";
-
-  const [, ...written] = results;
-
-  return written;
+  return results === null || isClosed(results) ? "held" : results;
 }
 
 export async function inTurn<Value>(
