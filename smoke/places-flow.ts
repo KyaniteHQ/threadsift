@@ -1,10 +1,10 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { SETTINGS } from "../web/src/access-text.ts";
-import { IMPORT } from "../web/src/import-text.ts";
-import { PAGE } from "../web/src/pages.ts";
-import { PROPOSALS_PAGE } from "../web/src/proposals-text.ts";
+import { SETTINGS } from "../web/src/base/access-text.ts";
+import { PAGE } from "../web/src/base/pages.ts";
+import { PROPOSALS_PAGE } from "../web/src/base/proposals-text.ts";
+import { IMPORT } from "../web/src/data/import-text.ts";
 import { THREAD_TITLE, THREAD_TOPIC } from "./reader-items.ts";
 import type { Kept } from "./saved-page-flow.ts";
 import { mainPages, menuEntry, openOwnerMenu, setting, settingEntry } from "./screen-checks.ts";

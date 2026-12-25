@@ -23,7 +23,7 @@ const PRIVATE_PATHS = [
   "**/design/prototype/img/**",
 ];
 
-const ENTRY = "/src/ui-notes.tsx";
+const ENTRY = "/src/app/ui-notes.tsx";
 
 function uiNotesEntry(): Plugin {
   const script = `import { mountUiNotes } from ${JSON.stringify(ENTRY)};

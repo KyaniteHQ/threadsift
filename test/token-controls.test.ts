@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 import type { TestContext } from "vitest";
 
-import { SETTINGS } from "../web/src/access-text.ts";
+import { SETTINGS } from "../web/src/base/access-text.ts";
 import { component, givenElement } from "./component.ts";
 import { losingAnswersOf } from "./hook-page.ts";
 import { openOn, reactPage } from "./react-page.ts";

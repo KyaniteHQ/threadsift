@@ -8,11 +8,11 @@ import {
   settingEntry,
 } from "../../smoke/screen-checks.ts";
 import { COMMENTS_TITLE } from "../../src/core/contract/reader-text.ts";
-import { LOGIN, OWNER_KEY, SETTINGS, SETUP } from "../../web/src/access-text.ts";
-import type { SettingId } from "../../web/src/address.ts";
-import { BOT_SETUP_TEXT } from "../../web/src/bot-setup-text.ts";
-import { GROK_BOT_TEXT } from "../../web/src/grok-bot-text.ts";
-import { MENU_PAGES } from "../../web/src/pages.ts";
+import { LOGIN, OWNER_KEY, SETTINGS, SETUP } from "../../web/src/base/access-text.ts";
+import type { SettingId } from "../../web/src/base/address.ts";
+import { MENU_PAGES } from "../../web/src/base/pages.ts";
+import { BOT_SETUP_TEXT } from "../../web/src/bot-setup/bot-setup-text.ts";
+import { GROK_BOT_TEXT } from "../../web/src/settings/grok-bot-text.ts";
 import { modelRetryPresses } from "./model-flows.ts";
 import { button, fill, inTurn, select, wait } from "./presses.ts";
 import type { Press, Steps } from "./presses.ts";

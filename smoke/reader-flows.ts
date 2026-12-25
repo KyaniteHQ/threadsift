@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { AUTHOR_LABEL } from "../web/src/reader-text.ts";
+import { AUTHOR_LABEL } from "../web/src/data/reader-text.ts";
 import { ANSWER, FACT, THREAD, THREAD_LINK, THREAD_TITLE, THREAD_TOPIC } from "./reader-items.ts";
 import { savedItem } from "./saved-item.ts";
 import { closeReader, rows } from "./saved-page-flow.ts";

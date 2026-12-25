@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 
 import type { Item } from "../src/core/contract/item-wire.ts";
-import { queryOf } from "../web/src/filters.ts";
-import type { ListQuery } from "../web/src/filters.ts";
-import { appended, loaded } from "../web/src/list-answers.ts";
-import { readFor, withKnown, withCopy } from "../web/src/list-state.ts";
-import type { ListState, Ready } from "../web/src/list-state.ts";
+import { queryOf } from "../web/src/base/filters.ts";
+import type { ListQuery } from "../web/src/base/filters.ts";
+import { appended, loaded } from "../web/src/data/list-answers.ts";
+import { readFor, withKnown, withCopy } from "../web/src/data/list-state.ts";
+import type { ListState, Ready } from "../web/src/data/list-state.ts";
 import {
   COUNTS,
   NO_SEARCH,

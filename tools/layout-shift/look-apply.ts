@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 
 import type { Settings } from "../../design/system/settings-table.ts";
 import { knownLook, sharedKeys } from "../../src/core/contract/look-contract.ts";
-import { choiceAfter, choiceEntry } from "../../web/src/look-storage.ts";
+import { choiceAfter, choiceEntry } from "../../web/src/look/look-storage.ts";
 import type { Tools } from "./presses.ts";
 
 export const waitingLook = (settings: Settings) =>

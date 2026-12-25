@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { describe, it, vi } from "vitest";
 
-import { useSignOut } from "../web/src/use-sign-out.ts";
+import { useSignOut } from "../web/src/frame/use-sign-out.ts";
 import { answering, drawnHook } from "./hook-page.ts";
 import { reactPage } from "./react-page.ts";
 import { until } from "./until.ts";

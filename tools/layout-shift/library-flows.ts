@@ -8,7 +8,7 @@ import {
   FILTER_GROUPS,
   SEARCH_LABEL,
   SOURCE_LABELS,
-} from "../../web/src/text.ts";
+} from "../../web/src/base/text.ts";
 import { sequence } from "../readme-images/sequence.ts";
 import { measureStyleApply } from "./look-apply.ts";
 import { button, choose, fill, inTurn, select, wait } from "./presses.ts";

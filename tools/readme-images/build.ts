@@ -10,7 +10,7 @@ const ROOT = join(import.meta.dirname, "..", "..");
 
 const TARGETS = {
   assets: join(ROOT, "docs", "assets"),
-  stylePictures: join(ROOT, "web", "src", "style-pictures"),
+  stylePictures: join(ROOT, "web", "src", "look", "style-pictures"),
 } as const;
 
 requireMagick();

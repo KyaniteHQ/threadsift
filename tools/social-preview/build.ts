@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { DEFAULTS } from "../../design/system/settings.ts";
-import { SHELF_TEXT } from "../../web/src/shelf-text.ts";
+import { SHELF_TEXT } from "../../web/src/library/shelf-text.ts";
 import { onSignedInPage } from "../readme-images/capture.ts";
 import { requireSameYear } from "../readme-images/clock.ts";
 import { launchRig } from "../readme-images/rig.ts";

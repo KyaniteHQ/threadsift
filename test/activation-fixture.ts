@@ -2,8 +2,8 @@ import { vi } from "vitest";
 import type { TestContext } from "vitest";
 
 import { OwnerKeyResponseSchema } from "../src/core/contract/access-wire.ts";
-import { useActivation } from "../web/src/use-activation.ts";
-import { useSessionView } from "../web/src/use-session-view.ts";
+import { useSessionView } from "../web/src/app/use-session-view.ts";
+import { useActivation } from "../web/src/kit/use-activation.ts";
 import { fetchStandIn } from "./fetch-stand-in.ts";
 import { Instance, ORIGIN } from "./instance.ts";
 import { keptGlobals } from "./kept-globals.ts";

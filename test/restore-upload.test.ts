@@ -4,8 +4,8 @@ import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { RestoreErrorSchema, StartedRestoreSchema } from "../src/core/contract/restore-contract.ts";
 import { listedKeys } from "../src/core/kernel/file-pages.ts";
-import { rememberFingerprint } from "../web/src/restore-fingerprint.ts";
-import { uploadZip } from "../web/src/restore-upload.ts";
+import { rememberFingerprint } from "../web/src/settings/restore-fingerprint.ts";
+import { uploadZip } from "../web/src/settings/restore-upload.ts";
 import { exportedZip, readyExport, savedLibrary } from "./export-restore-fixtures.ts";
 import { answering } from "./hook-page.ts";
 import { Instance } from "./instance.ts";

@@ -1,8 +1,8 @@
 import { vi } from "vitest";
 
 import type { NoteView } from "../src/core/contract/note-contract.ts";
-import { DatabaseContext } from "../web/src/database-context.ts";
-import { useNote } from "../web/src/use-note.ts";
+import { DatabaseContext } from "../web/src/data/database-context.ts";
+import { useNote } from "../web/src/reader/use-note.ts";
 import { ITEM, LIBRARY } from "./note-storage.ts";
 import { DATABASE, lastDrawn, openOn } from "./react-page.ts";
 

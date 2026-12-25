@@ -59,7 +59,7 @@ const BASE64_BASELINE =
 const WEB_FETCH = {
   name: "fetch",
   message:
-    "The web app calls the server through web/src/calls.ts, which gives every read its deadline and makes every write name one (docs/architecture/web-app.md, Read and write deadlines).",
+    "The web app calls the server through web/src/base/calls.ts, which gives every read its deadline and makes every write name one (docs/architecture/web-app.md, Read and write deadlines).",
 };
 
 export default defineConfig({
@@ -132,7 +132,7 @@ export default defineConfig({
       },
     },
     {
-      files: ["web/src/PasteCard.tsx", "web/src/Tags.tsx"],
+      files: ["web/src/paste/PasteCard.tsx", "web/src/reader/Tags.tsx"],
       rules: { "jsx-a11y/prefer-tag-over-role": "off" },
     },
     { files: ["*.config.ts", "tools/**"], env: { node: true } },
@@ -189,7 +189,7 @@ export default defineConfig({
     },
     {
       files: ["web/**"],
-      excludeFiles: ["web/src/calls.ts"],
+      excludeFiles: ["web/src/base/calls.ts"],
       rules: {
         "eslint/no-restricted-globals": ["error", ...NODE_GLOBALS, WEB_FETCH],
         "eslint/no-restricted-properties": [

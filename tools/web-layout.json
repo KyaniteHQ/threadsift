@@ -1,0 +1,22 @@
+{
+  "order": [
+    ["base"],
+    ["data"],
+    ["kit"],
+    ["look", "paste"],
+    ["frame"],
+    [
+      "library",
+      "reader",
+      "highlights",
+      "topics",
+      "proposals",
+      "log",
+      "import",
+      "settings",
+      "access"
+    ],
+    ["bot-setup"],
+    ["app"]
+  ]
+}

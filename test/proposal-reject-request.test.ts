@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 import { z } from "zod";
 
-import { sendReject } from "../web/src/proposals-api.ts";
+import { sendReject } from "../web/src/data/proposals-api.ts";
 import { fetchStandIn } from "./fetch-stand-in.ts";
 import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
