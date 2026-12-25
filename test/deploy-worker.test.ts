@@ -82,6 +82,7 @@ case "$*" in
     [ ! -e live ] || { deployment b 'GitHub Actions 1/1' ${FAILED}; printf ,; }
     deployment a 'GitHub Actions 0/1' ${EARLIER}
     printf ']}' ;;
+  *"cf build"*) [ -z "$BROKEN_BUILD" ] || exit 1 ;;
   *--dry-run*) ;;
   *"cf deploy"*)
     touch live
@@ -103,6 +104,7 @@ function deployed(
     noDatabase = "",
     noWorker = "",
     otherDeploy = "",
+    brokenBuild = "",
   } = {},
 ) {
   const calls = join(folder, "calls");
@@ -120,6 +122,7 @@ function deployed(
       NO_DATABASE: noDatabase,
       NO_WORKER: noWorker,
       OTHER_DEPLOY: otherDeploy,
+      BROKEN_BUILD: brokenBuild,
       MIGRATED_AT: String(Date.parse(migratedAt) / 1000),
       PATH: `${folder}:${process.env["PATH"] ?? ""}`,
       GITHUB_RUN_ID: "1",
@@ -189,6 +192,14 @@ describe("a Worker deploy brings the database up to date before the new code ser
     assert.match(stderr, /exists, but its D1 database threadsift does not/u);
     assert.equal(published, -1);
     assert.ok(!made.some((call) => call.includes("d1 create")));
+  });
+
+  it("leaves the live database as it is when the build fails", () => {
+    const { status, migrated, published } = live({ brokenBuild: "yes" });
+
+    assert.equal(status, 1);
+    assert.equal(migrated, -1);
+    assert.equal(published, -1);
   });
 
   it("stops before the live deploy when the live database is gone", () => {

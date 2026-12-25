@@ -50,9 +50,10 @@ previous=$(deployments | jq -c '.[0]') && version=$(single_version <<<"$previous
 
 deploy_output=$(mktemp)
 trap 'rm -f "$deploy_output"' EXIT
+cf build --mode live
 cf d1 migrations apply "$database"
 deploy_status=0
-WRANGLER_OUTPUT_FILE_PATH="$deploy_output" cf deploy --mode live --force --message "$message" || deploy_status=$?
+WRANGLER_OUTPUT_FILE_PATH="$deploy_output" cf deploy --prebuilt --mode live --force --message "$message" || deploy_status=$?
 session_url=$(jq -ers 'map(select(.type == "deploy")) | select(length == 1) | .[0].targets[0]
   | select(test("^https://[A-Za-z0-9.-]+(:[0-9]+)?/?\\z")) | rtrimstr("/") + "/api/session"' "$deploy_output") ||
   stop 'Deploy was not checked and rollback was skipped because cf did not report a usable deploy target.'

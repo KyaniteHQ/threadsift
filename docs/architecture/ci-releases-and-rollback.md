@@ -69,7 +69,7 @@ Only collaborators can open a pull request (a repository setting), and no check 
 
 - `--seed` tests the newest file of the migration folder. For an older one, pass `--migrations` with a folder that ends at that file.
 - Equal results say nothing about the files that Items store.
-- A container's database file is a valid source. D1 cannot export a database with FTS5 tables, so there run `cf d1 raw <database id> --local --persist-to <folder> --sql:file <sql file>` on a local database with the same migrations. D1 applies a file whole or not at all.
+- A container's database file is a valid source. D1 cannot export a database with FTS5 tables, so there run `cf d1 raw <database id> --local --persist-to <folder> --sql "$(cat <sql file>)"` on a local database with the same migrations. D1 applies a file whole or not at all.
 
 ## Live check
 
@@ -194,7 +194,7 @@ An older database first updates through the 29 files (step 1), which has three t
    DELETE FROM d1_migrations WHERE name <> '0000_baseline.sql';
    ```
 
-   For a container, run `sqlite3 -bail <database file> "BEGIN" ".read baseline-ledger.sql" "COMMIT"`. For D1, run `npx cf@1.3.0 d1 raw <database id> --sql:file baseline-ledger.sql`. The `UPDATE` keeps the `applied_at` of the newest row, which the live deploy compares before it rolls back.
+   For a container, run `sqlite3 -bail <database file> "BEGIN" ".read baseline-ledger.sql" "COMMIT"`. For D1, run `npx cf@1.3.0 d1 raw <database id> --sql "$(cat baseline-ledger.sql)"`. The `UPDATE` keeps the `applied_at` of the newest row, which the live deploy compares before it rolls back.
 5. **Check the result.** The ledger holds one row, `0000_baseline.sql`, and the row counts equal those of step 3. For a container, `node tools/migration-dry-run.ts <copy of the database file>` prints `applied: none`. For D1, `npx cf@1.3.0 d1 migrations list <database id>` prints `[]`.
 6. **Start the new build.** Let the writers run again once it has started.
 
@@ -213,6 +213,6 @@ pnpm exec cf workers deployments create --worker <your Worker> --strategy percen
 
 - **The older build fails on the new schema.** This happens after a migration that adds a `NOT NULL` column or a key, or that renames or drops a table, column or trigger the older build uses. Go back to the data from before the migration, and lose every later write. On a container, put back the copy of the database file made before the update. On D1, run `pnpm exec cf d1 time-travel restore <database id> --timestamp <a minute before the migration>`. Time Travel reaches back 30 days on Workers Paid and 7 on Free, and does not cover the files in R2.
 - **A migration narrowed a CHECK.** The older build can save a value that the CHECK refuses, so undo the schema. The migration's changes to data stay.
-- **Undo a schema with a rollback file.** Check the file first with a [dry run](#dry-run-of-a-migration). Stop every writer. On a container, run `sqlite3 -bail <database file> "BEGIN" ".read <rollback file>" "COMMIT"`. On D1, run `pnpm exec cf d1 raw <database id> --sql:file <rollback file>`. The file must also delete the migration's row from `d1_migrations`, or the next update skips the migration.
+- **Undo a schema with a rollback file.** Check the file first with a [dry run](#dry-run-of-a-migration). Stop every writer. On a container, run `sqlite3 -bail <database file> "BEGIN" ".read <rollback file>" "COMMIT"`. On D1, run `pnpm exec cf d1 raw <database id> --sql "$(cat <rollback file>)"`. The file must also delete the migration's row from `d1_migrations`, or the next update skips the migration.
 - **Saved secrets.** A build that seals secrets as `v2` re-seals them at its first start, and an older build cannot open them. Save each secret again in Settings, or restore the database from before that start.
 - **The live demo.** The deploy job rolls back by itself only to a deployment made after the newest D1 migration.

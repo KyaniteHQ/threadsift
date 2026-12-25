@@ -146,11 +146,13 @@ function deploy(): void {
   const deployArgs = [
     ...CF,
     "deploy",
+    "--prebuilt",
     "--force",
     ...(secretsFile === undefined ? [] : ["--secrets-file", secretsFile]),
   ];
   const env = { THREADSIFT_SUPPLIED_SECRETS: Object.keys(supplied).join(" ") };
   pnpm(["run", "build"]);
+  pnpm([...CF, "build"], { env });
   pnpm([...deployArgs, "--dry-run"], { env });
   if (values["dry-run"] === true) return;
 
