@@ -29,3 +29,7 @@ export function claimingRun(
     })
     .returning({ task: scheduledRuns.task });
 }
+
+export function endedRuns(db: Database, which: Readonly<SQLWrapper>) {
+  return db.delete(scheduledRuns).where(sql`${which}`);
+}

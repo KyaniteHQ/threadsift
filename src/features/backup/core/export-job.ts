@@ -1,8 +1,9 @@
-import { and, eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
 import { EXPORT_SLICE_DEADLINE_MS } from "../../../core/contract/export-contract.ts";
 import type { ExportFailure } from "../../../core/contract/export-contract.ts";
+import { endedExport } from "../../../core/export-runs/export-state.ts";
 import type { ClaimOf, JobOutcome, JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { openingRunJob } from "../../../core/jobs/job-rows.ts";
 import { defineJob } from "../../../core/jobs/job-spec.ts";
@@ -18,13 +19,6 @@ import { generationOf, packedSlice } from "./export-zip.ts";
 
 export function openingExportJob(db: Database, scope: Readonly<SQLWrapper>) {
   return openingRunJob(db, "export", scope);
-}
-
-export function endedExport(db: Database, which: Readonly<SQLWrapper>, reason: ExportFailure) {
-  return db
-    .update(exportRuns)
-    .set({ state: "failed", failure: reason, updatedAt: Date.now() })
-    .where(and(sql`${which}`, eq(exportRuns.state, "running")));
 }
 
 function failure(db: Database, exportId: number, reason: ExportFailure) {

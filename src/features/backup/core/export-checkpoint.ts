@@ -1,5 +1,6 @@
 import { and, eq, exists, gt, notExists, sql } from "drizzle-orm";
 
+import { exportAdvanced } from "../../../core/export-runs/export-state.ts";
 import type { JobWrites } from "../../../core/jobs/job-outcome.ts";
 import { rowById } from "../../../core/kernel/database.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -49,27 +50,11 @@ export function checkpoint(
   slice: Readonly<BuiltSlice>,
   packed: Readonly<PackedSlice>,
 ): JobWrites {
-  const now = Date.now();
+  const { entries, dataBytes, dirBytes, tailBytes } = packed;
+  const { stream, cursor } = slice;
+  const tally = JSON.stringify(slice.tally);
+  const progress = { stream, cursor, entries, dataBytes, dirBytes, parts: run.parts + 1, tally };
+  const saved = exportAdvanced(db, run.id, progress, tailBytes);
 
-  const progress = {
-    stream: slice.stream,
-    cursor: slice.cursor,
-    entries: packed.entries,
-    dataBytes: packed.dataBytes,
-    dirBytes: packed.dirBytes,
-    parts: run.parts + 1,
-    tally: JSON.stringify(slice.tally),
-    updatedAt: now,
-  };
-
-  const saved = db
-    .update(exportRuns)
-    .set(
-      packed.tailBytes === null
-        ? progress
-        : { ...progress, state: "ready", finishedAt: now, tailBytes: packed.tailBytes },
-    )
-    .where(and(eq(exportRuns.id, run.id), eq(exportRuns.state, "running")));
-
-  return packed.tailBytes === null ? [saved] : [saved, clearedLibraryChanges(db)];
+  return tailBytes === null ? [saved] : [saved, clearedLibraryChanges(db)];
 }

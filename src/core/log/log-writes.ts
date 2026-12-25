@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
@@ -8,6 +8,7 @@ import type { LogAction, FieldOf, LOG } from "../contract/log-actions.ts";
 import type { LogEntry } from "../contract/log-contract.ts";
 import { hasDigest } from "../digest-state/digest-stored.ts";
 import type { Database } from "../kernel/database.ts";
+import { among } from "../kernel/sql-expressions.ts";
 import { digests, logEntries, mergeRuns, topics } from "../schema/schema.ts";
 import { STALE } from "../vault-queue/vault-stale.ts";
 
@@ -163,4 +164,14 @@ export function loggedVaultFile(
     },
     { path },
   );
+}
+
+export function topicLogMoved(
+  db: Database,
+  { from, into, ids }: Readonly<{ from: number; into: number; ids: ReadonlyArray<number> }>,
+) {
+  return db
+    .update(logEntries)
+    .set({ topicId: into })
+    .where(and(eq(logEntries.topicId, from), among(logEntries.id, ids)));
 }

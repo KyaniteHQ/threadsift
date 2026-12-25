@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, exists, isNull, lt, ne, not, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, isNull, lt, ne, not, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import type { OlderSwapRequest, ShelfItem } from "../../../core/contract/shelf-contract.ts";
@@ -9,6 +9,7 @@ import { DATABASE_DAY } from "../../../core/kernel/sql-expressions.ts";
 import {
   LIBRARY_CHANGED,
   libraryChanged,
+  olderDayEmpty,
   showsLibrary,
 } from "../../../core/library-hold/library-identity.ts";
 import type { LibraryChanged, ShownLibrary } from "../../../core/library-hold/library-identity.ts";
@@ -77,16 +78,7 @@ export function firstPick(db: Database, day: number) {
       .update(items)
       .set({ resurfacedOn: day })
       .where(and(eq(items.id, notShownTheDayBefore(db, day)), free, isOpenDay(db, day))),
-    db
-      .update(databaseIdentity)
-      .set({ noOlderOn: day })
-      .where(
-        and(
-          eq(databaseIdentity.id, 1),
-          free,
-          or(isNull(databaseIdentity.noOlderOn), lt(databaseIdentity.noOlderOn, day)),
-        ),
-      ),
+    olderDayEmpty(db, day, free),
   ] as const;
 }
 

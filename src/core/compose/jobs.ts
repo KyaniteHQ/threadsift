@@ -1,8 +1,6 @@
-import { jobEngine } from "../jobs/job-engine.ts";
+import { claimsAbandoned, jobEngine } from "../jobs/job-engine.ts";
 import type { ClaimedRow, JobPorts } from "../jobs/job-outcome.ts";
 import { enqueueRows } from "../jobs/job-rows.ts";
-import { jobIs } from "../schema/job-tables.ts";
-import { jobs } from "../schema/schema.ts";
 import { HANDLERS } from "./job-handlers.ts";
 
 const queue = jobEngine(HANDLERS);
@@ -38,5 +36,5 @@ export async function runJob(ports: JobPorts, id: number): Promise<void> {
 export async function abandonRunning(ports: QueuePorts): Promise<void> {
   if (!runsJobs(ports)) return;
 
-  await ports.db.update(jobs).set({ claimExpires: 0 }).where(jobIs("running"));
+  await claimsAbandoned(ports.db);
 }

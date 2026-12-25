@@ -4,11 +4,8 @@ import { supersededTasks } from "../../../core/ai-tasks/ai-task-rows.ts";
 import { QUEUED_DIGESTS } from "../../../core/contract/restore-contract.ts";
 import { requeuingDigests } from "../../../core/digest-state/digest-sweep.ts";
 import type { JobOutcome, JobPorts, JobWrites } from "../../../core/jobs/job-outcome.ts";
-import {
-  NEW_DATABASE_IDENTITY,
-  databaseIdentity,
-  restoreRuns,
-} from "../../../core/schema/schema.ts";
+import { libraryRenamed } from "../../../core/library-hold/library-identity.ts";
+import { restoreRuns } from "../../../core/schema/schema.ts";
 import type { RestoreRow } from "../../../core/schema/schema.ts";
 import { restoredWiki } from "../../wiki/core/wiki-restored.ts";
 import { resetCheckProgress } from "../../x/core/x-check.ts";
@@ -29,7 +26,7 @@ export function finishUnit(
     ...jobKeyWrites(db, run.id),
     ...singletons,
     supersededTasks(db, sql`true`),
-    db.update(databaseIdentity).set({ value: NEW_DATABASE_IDENTITY, noOlderOn: null }),
+    libraryRenamed(db),
     resetCheckProgress(db),
     requeuingDigests(db),
     db

@@ -202,3 +202,7 @@ export function jobEngine(specs: Specs) {
     dueIds: (db: Database, now: number, limit: number) => dueIds(specs, db, now, limit),
   };
 }
+
+export async function claimsAbandoned(db: Database): Promise<void> {
+  await db.update(jobs).set({ claimExpires: 0 }).where(jobIs("running"));
+}

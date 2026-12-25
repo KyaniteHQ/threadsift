@@ -6,7 +6,7 @@
     "pendingOwnerKeys": ["src/features/access/core/"],
     "agentTokens": ["src/features/access/core/"],
     "instanceLook": ["src/features/access/core/"],
-    "settings": ["src/core/kernel/provider-saved.ts", "src/features/ai/core/"],
+    "settings": ["src/features/ai/core/"],
     "aiSettingsRevision": ["src/features/ai/core/"],
     "aiTasks": ["src/core/ai-tasks/ai-task-rows.ts", "src/features/ai/core/"],
     "grokBotSettings": ["src/features/ai/core/"],
@@ -32,8 +32,7 @@
     "digests": [
       "src/core/digest-state/digest-opening.ts",
       "src/core/digest-state/digest-stored.ts",
-      "src/core/digest-state/digest-withdraw.ts",
-      "src/features/digest/core/"
+      "src/core/digest-state/digest-withdraw.ts"
     ],
     "suppliedDigests": ["src/core/digest-state/supplied-digest.ts"],
     "relatedItems": ["src/features/related/core/"],
@@ -49,7 +48,7 @@
     "topicChecks": ["src/features/wiki/core/"],
     "pins": ["src/features/wiki/core/"],
     "disagreementPins": ["src/features/wiki/core/"],
-    "logEntries": ["src/core/log/log-writes.ts", "src/features/wiki/core/"],
+    "logEntries": ["src/core/log/log-writes.ts"],
     "logStart": ["src/features/wiki/core/"],
     "proposals": ["src/features/wiki/core/proposal-lifecycle.ts"],
     "mergeRuns": ["src/features/wiki/core/proposal-lifecycle.ts"],
@@ -66,10 +65,9 @@
       "src/core/jobs/job-single-call.ts",
       "src/core/jobs/job-waiting.ts",
       "src/core/jobs/job-engine.ts",
-      "src/core/jobs/job-finish.ts",
-      "src/core/compose/jobs.ts"
+      "src/core/jobs/job-finish.ts"
     ],
-    "scheduledRuns": ["src/core/jobs/scheduled-run.ts", "src/features/x/core/x-check-lease.ts"],
+    "scheduledRuns": ["src/core/jobs/scheduled-run.ts"],
     "fileCleaning": ["src/core/compose/file-cleanup.ts"],
     "guards": [
       "src/core/kernel/guards.ts",
@@ -95,18 +93,8 @@
       "src/features/backup/core/restore-unit.ts",
       "src/features/backup/core/restore-upload.ts"
     ],
-    "databaseIdentity": [
-      "src/features/item/core/older-item.ts",
-      "src/features/backup/core/restore-finish.ts",
-      "src/features/backup/core/restore-records.ts"
-    ],
-    "exportRuns": [
-      "src/core/export-runs/export-retire.ts",
-      "src/features/backup/core/export-checkpoint.ts",
-      "src/features/backup/core/export-cleanup.ts",
-      "src/features/backup/core/export-job.ts",
-      "src/features/backup/core/export-start.ts"
-    ],
+    "databaseIdentity": ["src/core/library-hold/library-identity.ts"],
+    "exportRuns": ["src/core/export-runs/export-state.ts"],
     "githubSettings": ["src/features/github/core/"],
     "githubCooldown": ["src/features/github/core/"],
     "redditAccount": ["src/features/reddit/core/"],
@@ -149,7 +137,7 @@
       "scheduled-run.ts",
       "sweep-claim.ts"
     ],
-    "export-runs": ["export-retire.ts"],
+    "export-runs": ["export-state.ts"],
     "digest-state": [
       "digest-marker.ts",
       "digest-opening.ts",
