@@ -1,7 +1,7 @@
 import { holding } from "../../../core/jobs/job-rows.ts";
 import { guardHolds } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { holdsNoThread } from "../../item/core/thread-store.ts";
+import { holdsNoThread } from "../../item/core/address-conditions.ts";
 import type { HeldAccount } from "./reddit-account-fetch.ts";
 import { resumeAt, takeTurn } from "./reddit-account-queue.ts";
 import type { TurnRun } from "./reddit-account-queue.ts";

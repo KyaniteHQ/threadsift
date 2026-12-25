@@ -7,7 +7,7 @@ import { guardedFetch } from "../../../core/kernel/fetch-guard.ts";
 import type { FetchPolicy, GuardOutcome } from "../../../core/kernel/fetch-guard.ts";
 import type { Network } from "../../../core/kernel/network.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { holdsNoThread } from "../../item/core/thread-store.ts";
+import { holdsNoThread } from "../../item/core/address-conditions.ts";
 import type { RedditThread } from "../../source/core/stored-thread.ts";
 import { parseArchiveThread } from "./archive-thread.ts";
 import { archiveFillIsOn } from "./reddit-settings.ts";

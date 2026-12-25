@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 
 import { parseLink, redditRefOf } from "../../../core/contract/links.ts";
 import type { Link } from "../../../core/contract/links.ts";
@@ -8,7 +8,6 @@ import type { AliasedItem } from "../../../core/kernel/link-naming.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { commit, sequence, written } from "../../../core/library-hold/change.ts";
 import { heldBatch } from "../../../core/library-hold/restore-hold.ts";
-import { items } from "../../../core/schema/schema.ts";
 import type { ShortLinkResolution } from "../../fetch/core/short-link-resolve.ts";
 import { itemRead } from "../../item/core/item-selection.ts";
 import { writeQueued } from "./item-queue.ts";
@@ -56,7 +55,7 @@ async function promotedAndKept(ports: Ports, resolved: Readonly<Resolved>): Prom
     address: paste.address,
     now: Date.now(),
   });
-  const read = itemRead(db, eq(items.normalizedUrl, link.normalizedUrl));
+  const read = itemRead(db, { normalizedUrl: link.normalizedUrl });
   const promoted = await commit(
     db,
     {
@@ -123,7 +122,7 @@ async function saveKept(
     return writeQueued(ports, paste, stale, { guard: holds });
   }
 
-  const kept = await heldBatch(db, [itemRead(db, eq(items.id, stale.id))] as const, holds);
+  const kept = await heldBatch(db, [itemRead(db, { id: stale.id })] as const, holds);
 
   const [[item] = []] = kept ?? [];
 

@@ -8,7 +8,7 @@ import { holdsNoRow, unlessRefused } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { commit } from "../../../core/library-hold/change.ts";
 import { itemAliases, items } from "../../../core/schema/schema.ts";
-import { itemWhere } from "../../item/core/item-selection.ts";
+import { itemFound } from "../../item/core/item-selection.ts";
 import { failedItemAgain, failedNewItem } from "../../item/core/pasted-item.ts";
 import type { Concluded } from "../../source/core/details.ts";
 import { foundItem, knownItem } from "./item-queue.ts";
@@ -53,7 +53,7 @@ async function refreshedFailure(
   noAlias: Readonly<SQLWrapper>,
   { link: { normalizedUrl }, fetched, now }: Readonly<Failure>,
 ): Promise<Saved | null> {
-  const known = await itemWhere(db, eq(items.normalizedUrl, normalizedUrl));
+  const known = await itemFound(db, { normalizedUrl });
 
   if (known === undefined) return null;
 

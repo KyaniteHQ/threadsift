@@ -1,6 +1,6 @@
 import { parseLink, redditRefOf } from "../../../core/contract/links.ts";
 import type { RedditRef } from "../../../core/contract/links.ts";
-import { holdsNoThread } from "../../item/core/thread-store.ts";
+import { holdsNoThread } from "../../item/core/address-conditions.ts";
 import type { ClaimingReader } from "../../source/core/source-reader.ts";
 import { fetchedOfOembed } from "./oembed-details.ts";
 import { redditClosed, redditClosing } from "./reddit-account-queue.ts";

@@ -31,3 +31,7 @@ export function digestCoversThread(
 ): SQL {
   return sql`exists (${publishedGeneration(itemId, rule)})`;
 }
+
+export function noThreadFor(itemId: number | Readonly<SQLWrapper>): SQL {
+  return sql`${readGeneration(itemId)} is null`;
+}

@@ -1,4 +1,3 @@
-import { eq } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
@@ -8,8 +7,7 @@ import { enqueueRows } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { commit, sequence, written } from "../../../core/library-hold/change.ts";
-import { items } from "../../../core/schema/schema.ts";
-import { itemWhere } from "../../item/core/item-selection.ts";
+import { itemFound } from "../../item/core/item-selection.ts";
 import type { ListedItemRow } from "../../item/core/item-selection.ts";
 import { queuedItem } from "../../item/core/pasted-item.ts";
 
@@ -39,11 +37,11 @@ export function foundItem(item: ListedItemRow | undefined, normalizedUrl: string
 }
 
 export async function itemAt(db: Database, normalizedUrl: string): Promise<ListedItemRow> {
-  return foundItem(await itemWhere(db, eq(items.normalizedUrl, normalizedUrl)), normalizedUrl);
+  return foundItem(await itemFound(db, { normalizedUrl }), normalizedUrl);
 }
 
 export async function knownItem(db: Database, normalizedUrl: string): Promise<Saved | null> {
-  const item = await itemWhere(db, eq(items.normalizedUrl, normalizedUrl));
+  const item = await itemFound(db, { normalizedUrl });
 
   return item === undefined ? null : { kind: "saved", item, created: false };
 }

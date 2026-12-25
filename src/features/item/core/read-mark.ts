@@ -31,7 +31,7 @@ export function markItem(
           .set(read ? MARKED_READ : MARKED_UNREAD)
           .where(and(itemId, read ? eq(items.readToEnd, false) : IS_READ)),
         revisionRaised(db, eq(itemRevisions.itemId, id)),
-        itemRead(db, itemId),
+        itemRead(db, { id }),
       ] as const,
       unchangedSince(id, itemRevision, shown),
     );

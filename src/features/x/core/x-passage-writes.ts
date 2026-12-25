@@ -1,9 +1,8 @@
-import { and, eq, getTableColumns, isNotNull, isNull } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import { fileRouteOf } from "../../../core/contract/file-keys.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { highlights, media, xPosts } from "../../../core/schema/schema.ts";
+import type { xPosts } from "../../../core/schema/schema.ts";
 import type { HighlightRow } from "../../../core/schema/schema.ts";
 import { lostHighlightsWithdrawn, passageWithdrawn } from "../../item/core/content-withdraw.ts";
 import type { AuthorsShown } from "../../item/core/content-withdraw.ts";
@@ -11,21 +10,6 @@ import { postTitle } from "./x-joined-post.ts";
 import { heldOutside } from "./x-passage-highlights.ts";
 import { passageCut } from "./x-passage.ts";
 import type { PassageCut } from "./x-passage.ts";
-
-export function passageReads(db: Database, itemId: number) {
-  return [
-    db.select().from(xPosts).where(eq(xPosts.itemId, itemId)).orderBy(xPosts.position),
-    db
-      .select(getTableColumns(highlights))
-      .from(highlights)
-      .where(and(eq(highlights.itemId, itemId), isNull(highlights.commentId)))
-      .orderBy(highlights.id),
-    db
-      .select({ id: media.id, key: media.fileKey })
-      .from(media)
-      .where(and(eq(media.itemId, itemId), isNotNull(media.fileKey))),
-  ] as const;
-}
 
 interface StoredPassage {
   readonly posts: ReadonlyArray<Readonly<typeof xPosts.$inferSelect>>;

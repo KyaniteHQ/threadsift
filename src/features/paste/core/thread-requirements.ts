@@ -1,8 +1,7 @@
 import type { SQLWrapper } from "drizzle-orm";
 
 import type { Link } from "../../../core/contract/links.ts";
-import { holdsNoContent } from "../../item/core/holds-content.ts";
-import { awaitsThread, ownerOf } from "../../item/core/thread-store.ts";
+import { awaitsThread, holdsNoContent, itemIdAt } from "../../item/core/address-conditions.ts";
 import type { StoredThread } from "../../source/core/stored-thread.ts";
 import { holdsAtLeastAllStoredReplies } from "../../x/core/x-stored-replies.ts";
 import type { Invalid, NotWaiting } from "./paste-outcome.ts";
@@ -46,7 +45,7 @@ export function requirementOf(
   if (place.kind !== "x-post" || thread.source !== "x") return undefined;
 
   return {
-    holds: holdsAtLeastAllStoredReplies(ownerOf(place.normalizedUrl).id, thread),
+    holds: holdsAtLeastAllStoredReplies(itemIdAt(place.normalizedUrl), thread),
     refusal: FEWER_REPLIES,
   };
 }

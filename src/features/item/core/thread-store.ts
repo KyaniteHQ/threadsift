@@ -6,13 +6,12 @@ import type { ThreadSource } from "../../../core/contract/item-contract.ts";
 import { digestGeneration } from "../../../core/digest-state/digest-stored.ts";
 import type { DigestRule } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { guardHolds } from "../../../core/kernel/guards.ts";
 import { jsonArrays } from "../../../core/kernel/json-arrays.ts";
 import { highlights, items, threadComments, threads } from "../../../core/schema/schema.ts";
 import { headerColumnsOf } from "../../source/core/stored-thread.ts";
 import type { StoredThread } from "../../source/core/stored-thread.ts";
 import { rowJson } from "../../source/core/thread-rows.ts";
-import { publishedGeneration, readGeneration } from "./thread-generation.ts";
+import { publishedGeneration } from "./thread-generation.ts";
 import { authorWrites } from "./x-author-rows.ts";
 import { postWrites } from "./x-post-rows.ts";
 
@@ -161,20 +160,4 @@ export function threadWrites(
       ? [...postWrites(db, owner.id, thread), ...authorWrites(db, owner.id, thread)]
       : []),
   ];
-}
-
-export function holdsNoThread(db: Database, itemId: number): Promise<boolean> {
-  return guardHolds(db, noThreadFor(itemId));
-}
-
-export function noThreadFor(itemId: number | Readonly<SQLWrapper>): SQL {
-  return sql`${readGeneration(itemId)} is null`;
-}
-
-export function hasNoThread(normalizedUrl: string): SQL {
-  return noThreadFor(ownerOf(normalizedUrl).id);
-}
-
-export function awaitsThread(normalizedUrl: string): SQL {
-  return sql`exists (select 1 from ${items} where ${items.normalizedUrl} = ${normalizedUrl}) and ${hasNoThread(normalizedUrl)}`;
 }

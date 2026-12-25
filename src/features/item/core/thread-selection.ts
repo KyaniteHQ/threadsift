@@ -61,13 +61,6 @@ export async function eligibleAmong(
   return rows.map(({ id }) => id);
 }
 
-export function keptBodies(
-  db: Database,
-  snapshot: Readonly<{ itemId: number; generation: number }>,
-): Promise<ReadonlyArray<string>> {
-  return bodiesWhere(db, snapshot, eq(threadComments.kept, true));
-}
-
 export function keptBodiesOfItems(db: Database, itemIds: ReadonlyArray<number>) {
   return db
     .select({ itemId: threadComments.itemId, body: sql<string>`${threadComments.body}` })

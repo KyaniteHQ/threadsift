@@ -1,4 +1,5 @@
-import { eq, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
+import type { SQLWrapper } from "drizzle-orm";
 
 import { coverTextOf } from "../../../core/contract/cover-text.ts";
 import { itemImageOf } from "../../../core/contract/item-image.ts";
@@ -48,5 +49,12 @@ export function shelfItemOf({
     ...item,
     image: itemImageOf({ imageKey, imageAlt }),
     cover: coverTextOf({ shownTitle: item.title, excerpt, description, firstKept }),
+  };
+}
+
+export function shelfItemsRead(db: Database, ids: Readonly<SQLWrapper>) {
+  return {
+    rows: shelfItems(db).where(inArray(items.id, ids)),
+    itemsOf: (rows: ReadonlyArray<Readonly<ShelfRow>>) => rows.map((row) => shelfItemOf(row)),
   };
 }

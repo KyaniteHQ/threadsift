@@ -51,7 +51,7 @@ function queuedSteps(
   const now = Date.now();
   const itemKey = eq(items.normalizedUrl, link.normalizedUrl);
   const opening = openingItemJob(db, { kind: "fetch", address, now, where: itemKey });
-  const read = itemRead(db, itemKey);
+  const read = itemRead(db, { normalizedUrl: link.normalizedUrl });
 
   const queued: Change<Queued> = {
     before: [],
@@ -117,7 +117,7 @@ export function failedNewItem(
 ): Change<ListedItemRow | undefined> {
   const itemKey = eq(items.normalizedUrl, link.normalizedUrl);
 
-  const read = itemRead(db, itemKey);
+  const read = itemRead(db, { normalizedUrl: link.normalizedUrl });
   const insert = itemInsert(db, {
     link,
     originalUrl: address,
@@ -139,7 +139,7 @@ export function failedItemAgain(
   fetched: Readonly<FailedFetch>,
   now: number,
 ): Change<ListedItemRow | undefined> {
-  const read = itemRead(db, eq(items.id, itemId));
+  const read = itemRead(db, { id: itemId });
 
   return {
     before: [],
