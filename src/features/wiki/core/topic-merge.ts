@@ -6,7 +6,8 @@ import { items } from "../../../core/schema/schema.ts";
 import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 import type { UnitContext, UnitPlan } from "./merge-unit.ts";
 import { topicLinked, topicMoves } from "./topic-moves.ts";
-import { continuingOverview, overviewJobsClosed, overviewRemoved } from "./topic-overview-run.ts";
+import { overviewRemoved } from "./topic-overview-lifecycle.ts";
+import { continuingOverview, overviewJobsClosed } from "./topic-overview-run.ts";
 
 export async function planTopicUnit({
   db,
