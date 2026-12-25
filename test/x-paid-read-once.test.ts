@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 
-import { afterEach, beforeEach, describe, it } from "vitest";
+import { afterEach, beforeEach, describe, it, vi } from "vitest";
 import { z } from "zod";
 
+import { DAY_MS, startOfUtcDay } from "../src/core/contract/time-units.ts";
 import { itemSpentOn, utcDayOf } from "../src/features/x/core/x-api-spend.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { until } from "./library-fixtures.ts";
@@ -91,6 +92,33 @@ describe("a paid read of an X post whose answer was not saved", () => {
     await instance.send("POST", "/api/items", { url: LINK });
     await until("the post was read", item, ({ note }) => note === null);
     assert.ok(asked.length > paid);
+  });
+
+  it("is not paid again when the UTC day changed before the retry", async () => {
+    instance.database.exec(
+      "create trigger refuse_save before update of fetched_at on items when new.fetched_at is not null begin select raise(abort, 'refused'); end",
+    );
+    await failedOnce();
+
+    const paid = asked.length;
+
+    instance.database.exec("drop trigger refuse_save");
+
+    const midnight = startOfUtcDay(Date.now()) + DAY_MS;
+
+    instance.database.exec("update x_api_item_spend set day = ?", utcDayOf(midnight - 1));
+    instance.database.exec("update jobs set next_attempt_at = 0 where state = 'queued'");
+    vi.spyOn(Date, "now").mockReturnValue(midnight + 60_000);
+
+    try {
+      await instance.tick();
+      await until("the fetch ended", fetchJob, (job) => job?.state === "done");
+    } finally {
+      vi.restoreAllMocks();
+    }
+
+    assert.equal(asked.length, paid);
+    assert.equal(item().note, "api-not-repeated");
   });
 
   it("is repeated when X answered nothing that it bills", async () => {

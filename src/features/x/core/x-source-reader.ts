@@ -1,4 +1,5 @@
 import { statusIdOf } from "../../../core/contract/links.ts";
+import { HOUR_MS } from "../../../core/contract/time-units.ts";
 import { X_READER_API } from "../../../core/contract/x-api-contract.ts";
 import { X_READER_BOT } from "../../../core/contract/x-settings-contract.ts";
 import type { ClaimedIntakeJob, JobPorts } from "../../../core/jobs/job-outcome.ts";
@@ -19,7 +20,13 @@ async function paidReadLost(
   { db }: Readonly<Pick<JobPorts, "db">>,
   { attempts, itemId }: Readonly<Pick<ClaimedIntakeJob, "attempts" | "itemId">>,
 ): Promise<boolean> {
-  return attempts > 0 && (await itemSpentOn(db, itemId, utcDayOf(Date.now()))) > 0;
+  if (attempts === 0) return false;
+
+  const now = Date.now();
+  const days = [...new Set([now, now - HOUR_MS].map((at) => utcDayOf(at)))];
+  const spent = await Promise.all(days.map((day) => itemSpentOn(db, itemId, day)));
+
+  return spent.some((micros) => micros > 0);
 }
 
 async function readByApi(

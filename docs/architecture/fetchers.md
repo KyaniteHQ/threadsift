@@ -25,7 +25,7 @@
 
 ## X API
 
-- A stopped read is never retried by itself, or X bills it twice. A job whose earlier attempt failed after X counted a read of the Item today ends with the note `api-not-repeated`, and only the owner reads again.
+- A stopped read is never retried by itself, or X bills it twice. A job whose earlier attempt failed after X counted a read of the Item, today or within the hour before midnight UTC, ends with the note `api-not-repeated`, and only the owner reads again.
 - A refresh never replaces a thread with one that holds fewer replies.
 
 ### Spend limits and the counter
