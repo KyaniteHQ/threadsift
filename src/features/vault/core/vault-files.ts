@@ -39,11 +39,11 @@ export interface VaultBatch {
 
 const EMPTY: Prepared = { changes: [], progress: [], bytes: 0, complete: true };
 
-function groupsOf(
+function inWriteOrder(
   files: ReadonlyArray<VaultFile>,
   previous: ReadonlyArray<Readonly<{ path: string }>>,
   subject: VaultSubject,
-) {
+): ReadonlyArray<VaultFile> {
   const paths = new Set(files.map(({ path }) => path));
   const notePath = vaultNotePath(subject);
   const isNote = ({ path }: Readonly<{ path: string }>) => path === notePath;
@@ -53,10 +53,14 @@ function groupsOf(
 
   const removals =
     files.length === 0
-      ? [deletes.filter((file) => isNote(file)), deletes.filter((file) => !isNote(file))]
-      : [deletes];
+      ? [...deletes.filter((file) => isNote(file)), ...deletes.filter((file) => !isNote(file))]
+      : deletes;
 
-  return [files.filter((file) => !isNote(file)), files.filter((file) => isNote(file)), ...removals];
+  return [
+    ...files.filter((file) => !isNote(file)),
+    ...files.filter((file) => isNote(file)),
+    ...removals,
+  ];
 }
 
 type SavedFiles = ReadonlyArray<Readonly<typeof mirrorFiles.$inferSelect>>;
@@ -128,7 +132,7 @@ async function prepareFile(reader: FileReader, file: VaultFile) {
   };
 }
 
-async function prepareGroup(
+async function prepareFiles(
   reader: FileReader,
   files: ReadonlyArray<VaultFile>,
   budget: number,
@@ -136,7 +140,7 @@ async function prepareGroup(
 ): Promise<Prepared> {
   const [file, ...rest] = files;
   if (file === undefined) return taken;
-  if (alreadyWritten(reader, file)) return prepareGroup(reader, rest, budget, taken);
+  if (alreadyWritten(reader, file)) return prepareFiles(reader, rest, budget, taken);
   const size = vaultFileSize(file);
   if (size > VAULT_FILE_BYTES) throw new VaultNoteFailure("file-too-large");
   if (taken.bytes + size > budget) return { ...taken, complete: false };
@@ -147,7 +151,7 @@ async function prepareGroup(
     bytes: taken.bytes + (result.change === null ? 0 : size),
     complete: true,
   };
-  return prepareGroup(reader, rest, budget, next);
+  return prepareFiles(reader, rest, budget, next);
 }
 
 async function prepareSubject(
@@ -164,32 +168,12 @@ async function prepareSubject(
     remote: new Map(previous.map((file) => [file.path, file.held])),
     saved,
   };
-  const prepared = await prepareGroups(input, groupsOf(files, previous, note.subject), budget, []);
+  const prepared = await prepareFiles(input, inWriteOrder(files, previous, note.subject), budget);
   const logMonthsChanged =
     note.subject.kind === "log-month" &&
     prepared.complete &&
     (files.length === 0 || previous.length === 0 || saved.length === 0);
   return { ...prepared, oversized, logMonthsChanged };
-}
-
-async function prepareGroups(
-  reader: FileReader,
-  groups: ReadonlyArray<ReadonlyArray<VaultFile>>,
-  budget: number,
-  progress: ReadonlyArray<VaultProgress>,
-): Promise<Prepared> {
-  const [group, ...rest] = groups;
-  if (group === undefined) return { ...EMPTY, progress };
-  const prepared = await prepareGroup(reader, group, budget);
-  const observed = [...progress, ...prepared.progress];
-  if (!prepared.complete || prepared.changes.length > 0) {
-    return {
-      ...prepared,
-      progress: observed,
-      complete: prepared.complete && rest.every((later) => later.length === 0),
-    };
-  }
-  return prepareGroups(reader, rest, budget, observed);
 }
 
 async function take(

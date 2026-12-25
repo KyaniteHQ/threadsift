@@ -16,7 +16,7 @@ import {
   storeImages,
 } from "./file-store-fixtures.ts";
 import { Instance } from "./instance.ts";
-import { paste, until } from "./library-fixtures.ts";
+import { paste, pasteInOrder, until } from "./library-fixtures.ts";
 import { keepLostHighlight, keepPassage } from "./lost-highlight-fixtures.ts";
 import { proposeTopics, topicId } from "./topic-accept-fixtures.ts";
 import { nextSweep } from "./weekly-claim-fixtures.ts";
@@ -98,6 +98,25 @@ describe("the Folder Vault mirror holds every file of the library, and none that
 
     assert.ok(holds(noteOf(large)));
     assert.ok(holds(noteOf(small)));
+  });
+
+  it("writes the images and the notes of several Items in one sweep", async () => {
+    const ids = await pasteInOrder(
+      instance,
+      ["one", "two", "three"].map((slug) => [slug, { title: slug }] as const),
+    );
+    const staged = ids.map((id) => imagesOf(id, 1, 2, 1000));
+
+    await Promise.all(staged.map((images) => storeImages(instance, images)));
+    await connected();
+    await nextSweep(instance);
+
+    const paths = staged.flatMap(({ images }) => images.map(({ key }) => pathOf(key)));
+
+    assert.deepEqual(
+      [...paths, ...ids.map((id) => noteOf(id))].filter((path) => !holds(path)),
+      [],
+    );
   });
 
   it("removes a text file that the Item no longer has, and keeps its note", async () => {
