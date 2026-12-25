@@ -1,11 +1,9 @@
 import { memo, useId, useMemo, useRef } from "react";
 import type { ComponentProps } from "react";
-import Markdown from "react-markdown";
 
-import { GFM_PLUGINS } from "../../../src/core/contract/gfm-markdown.ts";
-import { readerUrl } from "../../../src/core/contract/reader-url.ts";
 import { markPlugins } from "./highlight-marks.ts";
 import type { MarkSpan } from "./highlight-marks.ts";
+import { MarkdownTree } from "./MarkdownTree.tsx";
 import type { PostHeading } from "./post-headings.ts";
 import { usePostTextComponents } from "./PostTextComponents.tsx";
 import { FOOTNOTES_LABEL, footnoteBackLabel } from "./reader-text.ts";
@@ -14,7 +12,7 @@ import { NO_IMAGES, PictureScope, usePictures } from "./StoredPicture.tsx";
 import type { SizedImages } from "./StoredPicture.tsx";
 import { usePostTextRoot } from "./use-post-text-root.ts";
 
-const FOOTNOTES: NonNullable<ComponentProps<typeof Markdown>["remarkRehypeOptions"]> = {
+const FOOTNOTES: ComponentProps<typeof MarkdownTree>["footnotes"] = {
   footnoteLabel: FOOTNOTES_LABEL,
   footnoteBackLabel,
   footnoteLabelProperties: { className: ["vh"] },
@@ -55,15 +53,7 @@ export const PostText = memo(function PostText({
     <div ref={root} className="md" data-target={targetKey}>
       <FootnoteScope value={scope}>
         <PictureScope value={pictures}>
-          <Markdown
-            remarkPlugins={GFM_PLUGINS}
-            rehypePlugins={rehype}
-            remarkRehypeOptions={options}
-            components={components}
-            urlTransform={readerUrl}
-          >
-            {text}
-          </Markdown>
+          <MarkdownTree text={text} parts={components} footnotes={options} rehypePlugins={rehype} />
         </PictureScope>
       </FootnoteScope>
     </div>
