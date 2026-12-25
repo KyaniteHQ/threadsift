@@ -40,7 +40,7 @@ export interface PageReader {
   readonly title: (html: string, deadline: AbortSignal) => Promise<string>;
   readonly article: (html: string, url: string, deadline: AbortSignal) => Promise<ArticleReading>;
   readonly page: (page: SuppliedPage, deadline: AbortSignal) => Promise<ArticleReading>;
-  readonly words: (markdown: string) => Promise<number>;
+  readonly words: (markdown: string, deadline: AbortSignal) => Promise<number>;
 }
 
 export function pageReaderOver(maxHtmlBytes: number, source: Readonly<PageSource>): PageReader {
@@ -49,6 +49,6 @@ export function pageReaderOver(maxHtmlBytes: number, source: Readonly<PageSource
     title: (html, deadline) => source.ask({ kind: "title", html }, deadline),
     article: (html, url, deadline) => source.ask({ kind: "article", html, url }, deadline),
     page: (page, deadline) => source.ask({ kind: "page", page }, deadline),
-    words: (markdown) => source.ask({ kind: "words", markdown }, new AbortController().signal),
+    words: (markdown, deadline) => source.ask({ kind: "words", markdown }, deadline),
   };
 }

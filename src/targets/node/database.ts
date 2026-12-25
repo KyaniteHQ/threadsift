@@ -92,6 +92,16 @@ interface Prepared {
 
 const STATEMENTS_KEPT = 500;
 
+const BOUND_KEPT = 64 * 1024;
+
+function boundSize(params: ReadonlyArray<z.infer<typeof SqlParamsSchema>[number]>): number {
+  return params.reduce<number>(
+    (sum, param) =>
+      typeof param === "string" || param instanceof Uint8Array ? sum + param.length : sum,
+    0,
+  );
+}
+
 class Connection {
   private readonly sqlite: DatabaseSync;
   private readonly kept = new Map<string, Prepared>();
@@ -141,8 +151,10 @@ class Connection {
     return prepared;
   }
 
-  private execute({ statement }: Prepared, { params, method }: Readonly<RemoteQuery>) {
+  private execute({ statement }: Prepared, { sql, params, method }: Readonly<RemoteQuery>) {
     const bound = SqlParamsSchema.parse(params);
+
+    if (boundSize(bound) > BOUND_KEPT) this.kept.delete(sql);
 
     if (method === "run") {
       statement.run(...bound);

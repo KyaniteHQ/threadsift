@@ -119,7 +119,7 @@ export async function storeMedia(
   return withContent(
     fetched,
     content.kind === "article"
-      ? { ...content, postText, articleWords: await ports.pages.words(postText) }
+      ? { ...content, postText, articleWords: await ports.pages.words(postText, deadline) }
       : { ...content, postText },
     plan,
   );
