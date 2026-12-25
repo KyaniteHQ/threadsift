@@ -23,7 +23,7 @@ const refused = (message: string, headers: Readonly<Record<string, string>> = {}
 
 const USED_UP = { "x-ratelimit-remaining": "0", "x-ratelimit-reset": String(RESET_SECONDS) };
 
-const README = "# Mirror\n\nCopies a library to Markdown files, in English and Türkçe.\n";
+const README = `# Mirror\n\n${"Copies a library to Markdown files, in English and Türkçe.\n".repeat(2000)}`;
 
 const publicRepository = (name: string) =>
   Response.json({

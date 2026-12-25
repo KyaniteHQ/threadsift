@@ -42,16 +42,18 @@ async function reachedBy(
   });
 }
 
-function pageTimers(t: TestContext): Map<number, () => void> {
+function pageTimers(t: TestContext) {
   const timers = new Map<number, () => void>();
+  const waits: Array<number> = [];
   let next = 0;
 
   t.onTestFinished(keptGlobals(["window"]));
   Object.defineProperty(globalThis, "window", {
     configurable: true,
     value: {
-      setTimeout: (run: () => void) => {
+      setTimeout: (run: () => void, ms: number) => {
         next += 1;
+        waits.push(ms);
         timers.set(next, run);
 
         return next;
@@ -62,7 +64,7 @@ function pageTimers(t: TestContext): Map<number, () => void> {
     },
   });
 
-  return timers;
+  return { timers, waits };
 }
 
 export async function deletingPage(t: TestContext, way: Way = {}) {
@@ -78,7 +80,7 @@ export async function deletingPage(t: TestContext, way: Way = {}) {
   const notes = (event: string) => () => {
     events.push(event);
   };
-  const timers = pageTimers(t);
+  const { timers, waits } = pageTimers(t);
 
   await reachedBy(t, instance, way);
   hearInstanceTime(new Headers({ [NOW_HEADER]: String(Date.now() + (way.aheadMs ?? 0)) }));
@@ -111,6 +113,7 @@ export async function deletingPage(t: TestContext, way: Way = {}) {
     id,
     library,
     events,
+    waits,
     deletions,
     press: () => {
       deletions.press(pressed);

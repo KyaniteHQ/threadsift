@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 
 import { afterAll, beforeAll, describe, it } from "vitest";
 
+import type { XThreadValue } from "../src/core/contract/x-wire.ts";
+import { queuedVerification, savedProgress } from "../src/features/x/core/x-verify-store.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { until } from "./library-fixtures.ts";
 import { xAddressOf, insertedXItem } from "./x-intake-fixtures.ts";
@@ -19,6 +21,7 @@ import { WITHDRAWN_DIGEST } from "./x-withdraw-fixtures.ts";
 const FRESH = "1000000000000000002";
 const REFUSED = "1000000000000000003";
 const KEPT = "1000000000000000004";
+const REPLACED = "1000000000000000006";
 const PASTED = "1000000000000000005";
 
 describe("a thread waits as stored state until every post of it was judged, and is shown only then", () => {
@@ -147,5 +150,29 @@ describe("a thread waits as stored state until every post of it was judged, and 
     );
     assert.equal(verificationRow(instance, itemId), undefined);
     assert.equal(commentCount(instance, itemId), 1);
+  });
+
+  it("does not store the verdicts on a thread that a newer one replaced while X was asked", async () => {
+    const itemId = insertedXItem(instance, REPLACED);
+    const { db } = instance.core;
+    const first = valueOf(REPLACED);
+    const second = withOneReply(REPLACED);
+    const queued = (value: XThreadValue) =>
+      queuedVerification(db, {
+        itemId,
+        address: xAddressOf(REPLACED),
+        thread: value,
+        digest: null,
+      });
+
+    await db.batch(queued(first));
+    await db.batch(queued(second));
+
+    const before = verificationRow(instance, itemId);
+
+    await db.batch([savedProgress(db, itemId, 0, allJudged(first), first)]);
+
+    assert.equal(before?.revision, 1);
+    assert.deepEqual(verificationRow(instance, itemId), before);
   });
 });
