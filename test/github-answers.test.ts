@@ -22,6 +22,24 @@ const refused = (message: string, headers: Readonly<Record<string, string>> = {}
 
 const USED_UP = { "x-ratelimit-remaining": "0", "x-ratelimit-reset": String(RESET_SECONDS) };
 
+const README = "# Mirror\n\nCopies a library to Markdown files, in English and Türkçe.\n";
+
+const publicRepository = (name: string) =>
+  Response.json({
+    name,
+    owner: { login: "owner" },
+    full_name: `owner/${name}`,
+    description: "Copies a library",
+    stargazers_count: 12,
+    language: "TypeScript",
+    license: { spdx_id: "NOASSERTION" },
+    topics: ["markdown"],
+    pushed_at: "2026-03-04T10:00:00Z",
+  });
+
+const readmeAnswer = (name: string, text: string) =>
+  Response.json({ name, encoding: "base64", content: Buffer.from(text).toString("base64") });
+
 const ANSWERS: Readonly<Record<string, () => Response>> = {
   [`${API}/repos/owner/moved`]: () => Response.redirect(`${ELSEWHERE}/moved`, 301),
   [`${ELSEWHERE}/moved`]: () => refused("API rate limit exceeded", USED_UP),
@@ -30,6 +48,9 @@ const ANSWERS: Readonly<Record<string, () => Response>> = {
   [`${API}/repos/owner/forbidden`]: () => refused("Resource not accessible"),
   [`${API}/repos/owner/revoked`]: () => new Response(null, { status: 401 }),
   [`${API}/rate_limit`]: () => new Response(null, { status: 401 }),
+  [`${API}/repos/owner/mirror`]: () => publicRepository("mirror"),
+  [`${API}/repos/owner/mirror/readme`]: () => readmeAnswer("README.md", README),
+  [`${API}/repos/owner/bare`]: () => publicRepository("bare"),
   [`${API}/repos/owner/private`]: () =>
     Response.json({
       name: "private",
@@ -128,5 +149,31 @@ describe("answers of GitHub decide where the token goes, how long to wait and wh
   it("stores nothing of a private repository that the token can read", async () => {
     assert.deepEqual(await fetched("private"), { status: "status" });
     assert.equal(github.asked.length, 1);
+  });
+
+  it("stores the full name as the title, the facts and the README of a public repository", async () => {
+    const repository = {
+      description: "Copies a library",
+      stars: 12,
+      language: "TypeScript",
+      license: null,
+      topics: ["markdown"],
+      pushedAt: Date.parse("2026-03-04T10:00:00Z"),
+    };
+
+    assert.deepEqual(await fetched("mirror"), {
+      status: "ok",
+      found: {
+        title: "owner/mirror",
+        author: "owner",
+        community: null,
+        content: { kind: "github-repo", repository, readme: README },
+      },
+    });
+
+    const bare = await fetched("bare");
+
+    assert.ok(bare.status === "ok" && bare.found.content?.kind === "github-repo");
+    assert.equal(bare.found.content.readme, null);
   });
 });

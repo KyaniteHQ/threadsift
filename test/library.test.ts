@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 
-import { afterAll, beforeAll, describe, it } from "vitest";
+import { afterAll, beforeAll, describe, it, vi } from "vitest";
+import { z } from "zod";
 
 import { HighlightResponseSchema } from "../src/core/contract/highlight-contract.ts";
 import {
@@ -48,6 +49,8 @@ const PAGE = {
   title: "Backing up SQLite",
   author: "Ada Example",
 };
+
+const JobIdSchema = z.object({ id: z.number() });
 
 describe("a link the owner pastes reaches the library, and the owner finds, reads and removes it", () => {
   let instance: Instance;
@@ -115,6 +118,52 @@ describe("a link the owner pastes reaches the library, and the owner finds, read
     assert.equal(reader.author, PAGE.author);
     assert.equal(reader.digest?.summary, DIGEST.summary);
     assert.deepEqual(reader.digest?.keyPoints, DIGEST.keyPoints);
+  });
+
+  it("hands the job of a new Item to the queue at once, for a link alone and for a supplied page", async () => {
+    const enqueued = vi.spyOn(instance.core.jobs, "enqueue");
+
+    const jobsAfter = async (url: string, supplied: Supplied) => {
+      enqueued.mockClear();
+
+      const { item } = await paste(url, supplied);
+      const [first] = enqueued.mock.calls;
+      const opened = instance.database.rows(
+        JobIdSchema,
+        "select id from jobs where item_id = ? order by id limit 1",
+        item.id,
+      );
+
+      assert.equal(opened.length, 1);
+      assert.deepEqual(
+        first?.[0],
+        opened.map(({ id }) => id),
+      );
+
+      return instance.settledItem(item.id);
+    };
+
+    await jobsAfter("https://nowhere.invalid/guide", {});
+    await jobsAfter("https://example.com/guides/queued-at-once", { page: PAGE });
+  });
+
+  it("stores the text of a page only when it has the words of an article", async () => {
+    const pasted = [99, 100].map((words) => ({
+      url: `https://example.com/guides/${String(words)}-words`,
+      markdown: Array.from({ length: words }, () => "word").join(" "),
+    }));
+
+    const stored = await Promise.all(
+      pasted.map(async ({ url, markdown }) => {
+        const { item } = await paste(url, { page: { ...PAGE, markdown } });
+
+        await instance.settledItem(item.id);
+
+        return (await instance.detail(item.id)).postText;
+      }),
+    );
+
+    assert.deepEqual(stored, [null, pasted[1]?.markdown]);
   });
 
   it("keeps one Link-only Item when an X link is pasted again as x.com, twitter.com, with a trailing slash or with tracking", async () => {
