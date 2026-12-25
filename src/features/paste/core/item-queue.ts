@@ -92,14 +92,15 @@ export async function writeNewTogether(
   guard: Readonly<SQLWrapper>,
 ): Promise<ReadonlyArray<ListedItemRow> | null> {
   const { db } = ports;
-  const budget = addedByToken === null ? [] : [budgetKeptGuard(db, addedByToken, Date.now())];
+  const groupSavedAt = Date.now();
+  const budget = addedByToken === null ? [] : [budgetKeptGuard(db, addedByToken, groupSavedAt)];
   const saved = await commit(
     db,
     {
       group: sequence({
         pastes: eachOf(
           pastes.map(({ paste, link }) =>
-            queuedItem(db, { ...paste, addedByToken, budgetCheckedAfter: true }, link),
+            queuedItem(db, { ...paste, addedByToken, groupSavedAt }, link),
           ),
         ),
         budget: written(budget),

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, it, vi } from "vitest";
 import { z } from "zod";
 
 import { BatchResponseSchema } from "../src/core/contract/batch-wire.ts";
+import { atClock } from "./clock-fixtures.ts";
 import { Instance } from "./instance.ts";
 
 const MANY = 60;
@@ -59,6 +60,16 @@ describe("a batch saves its new links together", () => {
       LINKS,
     );
     assert.ok(rows.every(({ jobId }) => queued.has(jobId)));
+  });
+
+  it("at one time for each group, so that its budget is counted on the day of its Items", async () => {
+    let now = Date.now();
+
+    await atClock(() => (now += 1), saved);
+
+    const times = instance.database.count("select count(distinct saved_at) as n from items");
+
+    assert.ok(times < MANY / 5, `${String(times)} times`);
   });
 
   it("and answers known for the one that another request saved in the meantime", async () => {
