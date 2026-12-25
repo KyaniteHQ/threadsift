@@ -2,21 +2,22 @@ import type { BudgetSpent } from "../../../core/contract/agent-token-contract.ts
 import type { Digest } from "../../../core/contract/digest-schema.ts";
 import type { ImportCursor, ImportWrite } from "../../../core/contract/import-contract.ts";
 import { isRefusedLink, needsResolving, parseLink } from "../../../core/contract/links.ts";
+import type { Link } from "../../../core/contract/links.ts";
 import { PAGE_SIZE } from "../../../core/contract/paging.ts";
-import { storedAddressPaths } from "../../../core/contract/share-addresses.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { storedAddresses } from "../../../core/kernel/link-naming.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { among } from "../../../core/kernel/sql-expressions.ts";
 import { libraryHoldRead, whileOpen } from "../../../core/library-hold/restore-hold.ts";
 import type { Closed } from "../../../core/library-hold/restore-hold.ts";
-import { items } from "../../../core/schema/schema.ts";
 import { budgetAnswered } from "../../access/core/agent-token-budget.ts";
 import type { Budgeted } from "../../access/core/agent-token-budget.ts";
+import { tokenIdOf } from "../../access/core/caller.ts";
 import type { Caller } from "../../access/core/caller.ts";
 import { itemRead } from "../../item/core/item-selection.ts";
 import type { ListedItemRow } from "../../item/core/item-selection.ts";
 import { admitted } from "./admission.ts";
 import { saveImport } from "./import-cursor.ts";
+import { saveNewTogether } from "./item-save.ts";
 import { saveItem } from "./save-link.ts";
 
 interface BatchLink {
@@ -79,38 +80,46 @@ async function pasteOne(
     : { outcome: saved.created ? "added" : "known", item: saved.item };
 }
 
-function plainKey(url: string): string | null {
-  if (isRefusedLink(url) || needsResolving(url)) return null;
-
-  const link = parseLink(url);
-
-  return storedAddressPaths(link).length === 0 ? link.normalizedUrl : null;
+interface NamedLink {
+  readonly sent: BatchLink;
+  readonly link: Link | null;
+  readonly held: boolean;
 }
 
-async function heldKeys(
+function identityOf(url: string): Link | null {
+  return isRefusedLink(url) || needsResolving(url) ? null : parseLink(url);
+}
+
+async function namedLinks(
   db: Database,
   links: ReadonlyArray<BatchLink>,
-): Promise<ReadonlyArray<string | null>> {
-  const keys = links.map(({ url }) => plainKey(url));
-  const rows = await db
-    .select({ key: items.normalizedUrl })
-    .from(items)
-    .where(
-      among(
-        items.normalizedUrl,
-        keys.filter((key) => key !== null),
-      ),
-    );
-  const held = new Set(rows.map(({ key }) => key));
+): Promise<ReadonlyArray<NamedLink>> {
+  const identities = links.map(({ url }) => identityOf(url));
+  const stored = await storedAddresses(
+    db,
+    identities.filter((link) => link !== null),
+  );
 
-  return keys.map((key) => (key !== null && held.has(key) ? key : null));
+  return links.map((sent, at) => {
+    const link = identities[at] ?? null;
+    const key = link === null ? undefined : stored.get(link.normalizedUrl);
+
+    return {
+      sent,
+      link: link === null || key === undefined ? link : { ...link, normalizedUrl: key },
+      held: key !== undefined,
+    };
+  });
 }
 
 async function knownEntries(
   db: Database,
-  keys: ReadonlyArray<string | null>,
+  links: ReadonlyArray<NamedLink>,
 ): Promise<ReadonlyArray<BatchEntry>> {
-  const run = prefixWhile(keys.slice(0, PAGE_SIZE), (key) => key !== null);
+  const run = prefixWhile(
+    links.slice(0, PAGE_SIZE).map(({ link, held }) => (held ? link?.normalizedUrl : undefined)),
+    (key) => key !== undefined,
+  );
 
   if (run.length === 0) return [];
 
@@ -129,24 +138,63 @@ async function knownEntries(
   ).map((item) => ({ outcome: "known", item }));
 }
 
+const SAVED_TOGETHER = 25;
+
+function newRun(
+  links: ReadonlyArray<NamedLink>,
+  entries: ReadonlyArray<BatchEntry>,
+  addedByToken: number | null,
+) {
+  const taken = new Set(
+    entries.flatMap((entry) => (entry.outcome === "refused" ? [] : [entry.item.normalizedUrl])),
+  );
+
+  return prefixWhile(
+    links.slice(0, SAVED_TOGETHER).map(({ sent: { url, digest }, link, held }) => {
+      if (link === null || held || taken.has(link.normalizedUrl)) return null;
+
+      taken.add(link.normalizedUrl);
+
+      return { link, paste: { originalUrl: url, address: url, digest, addedByToken } };
+    }),
+    (paste) => paste !== null,
+  );
+}
+
 async function pasteEach(
   ports: Ports,
   links: ReadonlyArray<BatchLink>,
   caller: Caller,
 ): Promise<Budgeted<Entries | Closed | CutShort>> {
   const entries: Array<BatchEntry> = [];
-  const keys = await heldKeys(ports.db, links);
+  const named = await namedLinks(ports.db, links);
+  let oneByOneUntil = 0;
 
   for (let link = links[0]; link !== undefined; link = links[entries.length]) {
-    // oxlint-disable-next-line eslint/no-await-in-loop -- Links are saved one after the other, in the order given.
-    const known = await knownEntries(ports.db, keys.slice(entries.length));
+    const left = named.slice(entries.length);
+    // oxlint-disable-next-line eslint/no-await-in-loop -- Links are saved in the order given.
+    const known = await knownEntries(ports.db, left);
 
     if (known.length > 0) {
       entries.push(...known);
       continue;
     }
 
-    // oxlint-disable-next-line eslint/no-await-in-loop -- Links are saved one after the other, in the order given.
+    const run = entries.length < oneByOneUntil ? [] : newRun(left, entries, tokenIdOf(caller));
+
+    if (run.length > 1) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- Links are saved in the order given.
+      const added = await whileOpen(() => saveNewTogether(ports, run));
+
+      if (added !== null && "kind" in added) return added;
+
+      if (added === null) oneByOneUntil = entries.length + run.length;
+      else entries.push(...added.map((item) => ({ outcome: "added", item }) as const));
+
+      continue;
+    }
+
+    // oxlint-disable-next-line eslint/no-await-in-loop -- Links are saved in the order given.
     const entry = await savedEntry(ports, link, caller);
 
     if (!("kind" in entry)) entries.push(entry);

@@ -6,7 +6,7 @@ import type { Link } from "../../../core/contract/links.ts";
 import { enqueueRows } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { commit, sequence, written } from "../../../core/library-hold/change.ts";
+import { commit, eachOf, sequence, written } from "../../../core/library-hold/change.ts";
 import { itemFound } from "../../item/core/item-selection.ts";
 import type { ListedItemRow } from "../../item/core/item-selection.ts";
 import { queuedItem } from "../../item/core/pasted-item.ts";
@@ -73,16 +73,37 @@ export async function writeQueued(
 
   if (saved === null) return null;
 
-  const {
-    created,
-    queued: { item, opened },
-  } = saved.paste.inserted;
+  const { created, queued } = saved.paste.inserted;
 
-  await enqueueRows(ports, opened);
+  await enqueueRows(ports, queued.opened);
 
   return {
     kind: "saved",
-    item: foundItem(item, link.normalizedUrl),
+    item: foundItem(queued.item, link.normalizedUrl),
     created,
   };
+}
+
+export async function writeNewTogether(
+  ports: Ports,
+  pastes: ReadonlyArray<Readonly<{ paste: Paste; link: Link }>>,
+  guard: Readonly<SQLWrapper>,
+): Promise<ReadonlyArray<ListedItemRow> | null> {
+  const { db } = ports;
+  const saved = await commit(
+    db,
+    { pastes: eachOf(pastes.map(({ paste, link }) => queuedItem(db, paste, link))) },
+    guard,
+  );
+
+  if (saved === null) return null;
+
+  await enqueueRows(
+    ports,
+    saved.pastes.flatMap(({ queued }) => queued.opened),
+  );
+
+  return pastes.map(({ link: { normalizedUrl } }, at) =>
+    foundItem(saved.pastes[at]?.queued.item, normalizedUrl),
+  );
 }

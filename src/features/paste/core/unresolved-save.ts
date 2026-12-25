@@ -6,6 +6,7 @@ import { PAGE_LINK_BYTES } from "../../../core/contract/supplied-page.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { holdsNoRow, unlessRefused } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
+import { among } from "../../../core/kernel/sql-expressions.ts";
 import { commit } from "../../../core/library-hold/change.ts";
 import { itemAliases, items } from "../../../core/schema/schema.ts";
 import { itemFound } from "../../item/core/item-selection.ts";
@@ -87,6 +88,10 @@ export function saveUnresolved(
 
 export function holdsNoItem(db: Database, normalizedUrl: string) {
   return holdsNoRow(db, items, eq(items.normalizedUrl, normalizedUrl));
+}
+
+export function holdsNoItems(db: Database, normalizedUrls: ReadonlyArray<string>) {
+  return holdsNoRow(db, items, among(items.normalizedUrl, normalizedUrls));
 }
 
 export function holdsShortAddress(db: Database, normalizedUrl: string) {
