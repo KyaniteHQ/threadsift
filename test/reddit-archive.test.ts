@@ -10,6 +10,8 @@ import { outsideServer } from "./outside-server.ts";
 const [POSTS, COMMENTS] = REDDIT_THREAD.map(({ data }) => data.children);
 const REF = { postId: "q1", commentId: undefined, community: "science" };
 
+const READ_MS = 5000;
+
 const POST_PATH = "/api/posts/ids";
 const TREE_PATH = "/api/comments/tree";
 
@@ -18,6 +20,7 @@ describe("a Reddit thread read from the archive", () => {
   let outside: Awaited<ReturnType<typeof outsideServer>>;
   let itemId: number;
   let posts: ReadonlyArray<unknown>;
+  let refused = false;
   let bothAsked: PromiseWithResolvers<void>;
 
   const read = () =>
@@ -25,7 +28,7 @@ describe("a Reddit thread read from the archive", () => {
       { db: instance.core.db, network: outside.network },
       itemId,
       REF,
-      AbortSignal.timeout(5000),
+      AbortSignal.timeout(READ_MS),
     );
 
   const paths = () => outside.asked.map(({ url }) => new URL(url).pathname).toSorted();
@@ -35,7 +38,11 @@ describe("a Reddit thread read from the archive", () => {
     await instance.setUp();
     itemId = await paste(instance, "without-a-thread", { title: "No thread" });
     outside = await outsideServer(async (url) => {
-      if (outside.asked.length === 2) bothAsked.resolve();
+      if (refused && new URL(url).pathname === POST_PATH) {
+        return new Response(null, { status: 500 });
+      }
+
+      if (outside.asked.length === 2 && !refused) bothAsked.resolve();
 
       await bothAsked.promise;
 
@@ -70,6 +77,20 @@ describe("a Reddit thread read from the archive", () => {
   it("answers nothing when the archive does not hold the post", async () => {
     posts = [];
     assert.equal(await read(), null);
+  });
+
+  it("does not wait for the comments when the archive refuses the post", async () => {
+    refused = true;
+
+    try {
+      const started = performance.now();
+
+      assert.equal(await read(), null);
+      assert.ok(performance.now() - started < READ_MS / 2);
+    } finally {
+      refused = false;
+      bothAsked.resolve();
+    }
   });
 
   it("asks nothing when the setting is off", async () => {

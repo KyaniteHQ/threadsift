@@ -50,6 +50,15 @@ describe("the candidates for the Related Items of an Item", () => {
     assert.deepEqual(ids.slice(2), neighbours.toReversed().slice(0, MOST - 2));
   });
 
+  it("never hold the Item itself, even when it is the newest of its Topic", async () => {
+    const newest = neighbours.at(-1) ?? source;
+    const ids = await candidateIds(instance.core.db, newest, ["near"]);
+
+    assert.ok(ids !== "indexing");
+    assert.equal(ids.includes(newest), false);
+    assert.equal(new Set(ids).size, MOST);
+  });
+
   it("are the newest of the same Topic when the Item has no term to look for", async () => {
     assert.deepEqual(
       await candidateIds(instance.core.db, source, []),
