@@ -72,6 +72,8 @@ export async function exportDeleteRestore(page: Page): Promise<void> {
   expect(texts[0]).toContain(ownLine(0));
   expect(texts[1]).toContain(ownLine(SAVED_ITEMS - 1));
 
+  await page.clock.install();
+
   const zip = await test.step("export through the screen and download the zip", () =>
     exportedThroughScreen(page));
   await test.step("delete every Item while a tab has one open", async () => {

@@ -19,7 +19,7 @@ const RESTORE_URL = z.url().parse(process.env["THREADSIFT_SMOKE_RESTORE_URL"]);
 
 const SECOND_START_MS = 120_000;
 
-test("first run and daily use: set up, sign out and in, save and read, keep a Note and a Highlight, search, import, read to the end, delete and open every page", async ({
+test("first run and daily use: set up, sign out and in, save and read, keep a Note and a Highlight, search, import, delete and open every page", async ({
   page,
 }) => {
   const expectNoCspViolations = await watchContext(page.context());
@@ -37,8 +37,6 @@ test("first run and daily use: set up, sign out and in, save and read, keep a No
       keptNoteAndHighlight(page));
   await test.step("find the Note by one of its words", () => searchFindsNote(page));
   await test.step("import a list of links", () => importList(page));
-  await test.step("read a long page part way, reopen it, and read it to the end", () =>
-    readLongPage(page));
   await test.step("delete an Item, undo, and delete it again", () => deleteWithUndo(page));
   await test.step("open every page from the menu", () => everyPage(page, kept));
   await test.step("the pages reported no Content-Security-Policy violation", () =>
@@ -61,13 +59,15 @@ test.describe("a second Instance", () => {
     },
   );
 
-  test("export, delete and restore: every saved Item and a Highlight come back, and a tab that read the earlier library is refused", async ({
+  test("export, delete and restore: every saved Item and a Highlight come back, a tab that read the earlier library is refused, and a long page is read to the end", async ({
     page,
   }) => {
     const expectNoCspViolations = await watchContext(page.context());
 
     await test.step("set up the owner with the setup code", () => setUp(page));
     await exportDeleteRestore(page);
+    await test.step("read a long page part way, reopen it, and read it to the end", () =>
+      readLongPage(page));
     await test.step("the pages reported no Content-Security-Policy violation", () =>
       expectNoCspViolations(page));
   });
