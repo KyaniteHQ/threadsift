@@ -8,7 +8,7 @@ import { listedKeys } from "../src/core/kernel/file-pages.ts";
 import { items, searchParts } from "../src/core/kernel/schema.ts";
 import { notePartWrites } from "../src/features/item/core/search.ts";
 import { savedLibrary } from "./export-restore-fixtures.ts";
-import { restoredDone, uploadedRestore } from "./restore-fixtures.ts";
+import { restoredDone, uploadedRestore, watchedSearchSteps } from "./restore-fixtures.ts";
 import { fresh, savedX } from "./restore-generation-fixtures.ts";
 import { workerRestore } from "./restore-worker-fixtures.ts";
 
@@ -25,8 +25,12 @@ const wholeParts = (db: Database) =>
 
 it("restores a file-backed Item and more Items than one guard holds on D1 and R2", async (t) => {
   const { target, refresh } = await workerRestore(t);
+  const steps: Array<ReadonlyArray<number>> = [];
+  watchedSearchSteps(target.core.db, (ids) => {
+    steps.push(ids);
+  });
   const source = await fresh(t);
-  const { highlightedId } = await savedLibrary(source, {
+  const { highlightedId, ids } = await savedLibrary(source, {
     inlineText: 3,
     linkOnly: 18,
     fileText: 0,
@@ -40,6 +44,7 @@ it("restores a file-backed Item and more Items than one guard holds on D1 and R2
   const id = await uploadedRestore(target, zip);
   assert.equal((await target.send("POST", "/api/restore/" + String(id) + "/start")).status, 202);
   await restoredDone(target);
+  assert.deepEqual(steps, [ids, [itemId]]);
   await refresh();
   assert.equal((await target.detail(itemId)).postText, key);
   assert.equal((await listedKeys(target.core.files, "objects/")).length, 1);

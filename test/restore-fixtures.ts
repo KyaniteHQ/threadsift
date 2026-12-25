@@ -9,6 +9,7 @@ import {
   restoreDirectoryLimits,
 } from "../src/core/contract/restore-contract.ts";
 import type { RestoreStatus } from "../src/core/contract/restore-contract.ts";
+import type { Database } from "../src/core/kernel/database.ts";
 import { startRestore } from "../src/features/restore/core/restore-start.ts";
 import type { Answer, Instance } from "./instance.ts";
 import { untilRetried } from "./job-fixtures.ts";
@@ -116,6 +117,28 @@ export const settledAfterRetries = <State extends Settled>(instance: Instance, s
     isSettled([state]),
     RESTORE_DEADLINE_MS,
   );
+
+const StepReadSchema = z
+  .tuple([z.array(z.object({ id: z.number(), extras: z.string() })).min(1)])
+  .rest(z.unknown());
+
+export function watchedSearchSteps(
+  db: Database,
+  onStep: (ids: ReadonlyArray<number>) => Promise<void> | void,
+): Database {
+  const batch = db.batch.bind(db);
+
+  db.batch = async (statements) => {
+    const answer = await batch(statements);
+    const read = StepReadSchema.safeParse(answer);
+
+    if (read.success) await onStep(read.data[0].map(({ id }) => id));
+
+    return answer;
+  };
+
+  return db;
+}
 
 export async function restoredDone(instance: Instance) {
   const status = await settledRestore(instance, ["done", "failed"]);
