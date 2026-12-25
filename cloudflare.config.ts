@@ -1,13 +1,8 @@
 import { bindings, defineConfig, triggers } from "cf/config";
 
-import ownNames from "./cloudflare.names.json" with { type: "json" };
+const LIVE_WORKER = "threadsift-live";
 
-const LIVE_NAMES: typeof ownNames = {
-  worker: "threadsift-live",
-  database: "threadsift-live",
-  bucket: "threadsift-live-files",
-  queue: "threadsift-live-jobs",
-};
+const OWN_WORKER = "threadsift";
 
 const MODES = new Set([undefined, "live", "production", "development"]);
 
@@ -18,34 +13,33 @@ export default defineConfig(({ mode }) => {
     throw new Error(`Unknown mode ${String(mode)}: use live or none`);
   }
 
-  const names = mode === "live" ? LIVE_NAMES : ownNames;
-  const suppliedSecrets = process.env["THREADSIFT_SUPPLIED_SECRETS"]?.match(/\S+/gu) ?? [];
+  const live = mode === "live";
+  const name = live
+    ? LIVE_WORKER
+    : (process.env["CLOUDFLARE_CI_OVERRIDE_WORKER_NAME"] ?? OWN_WORKER);
+  const queue = `${name}-jobs`;
 
   return {
     worker: {
-      name: names.worker,
+      name,
       entrypoint: "src/targets/worker/index.ts",
       compatibilityDate: "2026-11-19",
       compatibilityFlags: ["nodejs_compat", "global_fetch_strictly_public"],
-      ...(mode === "live" ? { workersDev: true } : null),
+      ...(live ? { workersDev: true } : null),
       previewUrls: false,
       assets: { runWorkerFirst: ["/api/*", "/share", "/mcp"] },
       env: {
-        DB: bindings.d1({ name: names.database }),
-        FILES: bindings.r2({ name: names.bucket }),
-        JOBS: bindings.queue({ name: names.queue }),
+        DB: bindings.d1(live ? { name: LIVE_WORKER } : {}),
+        FILES: bindings.r2(live ? { name: `${LIVE_WORKER}-files` } : {}),
+        JOBS: bindings.queue({ name: queue }),
         AI: bindings.ai(),
         ASSETS: bindings.assets(),
-        ...(mode === "development"
-          ? null
-          : {
-              ...Object.fromEntries(suppliedSecrets.map((secret) => [secret, bindings.secret()])),
-              THREADSIFT_SECRET_KEY: bindings.secret(),
-              SETUP_CODE: bindings.secret(),
-            }),
+        ...(live || mode === "development"
+          ? { THREADSIFT_SECRET_KEY: bindings.secret(), SETUP_CODE: bindings.secret() }
+          : null),
       },
       triggers: [
-        triggers.queue({ name: names.queue, maxBatchSize: 1 }),
+        triggers.queue({ name: queue, maxBatchSize: 1 }),
         triggers.scheduled({ schedule: "* * * * *" }),
       ],
       unsafe: {

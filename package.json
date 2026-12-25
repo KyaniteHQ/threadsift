@@ -6,11 +6,12 @@
   "type": "module",
   "scripts": {
     "build": "cf build",
+    "build:local": "cf build --mode development",
     "build:web": "vite build --config vite.web.config.ts",
     "build:worker": "node tools/check-worker-build.ts",
     "build:icons": "node tools/build-icons.ts",
     "build:extension": "pnpm --filter threadsift-extension run build && pnpm --filter threadsift-extension run build:firefox",
-    "deploy": "node tools/deploy-worker.ts",
+    "deploy": "cf deploy --force",
     "check": "node tools/check.ts",
     "check:core-layout": "node tools/check-core-layout.ts",
     "check:doc-refs": "node tools/doc-refs.ts",

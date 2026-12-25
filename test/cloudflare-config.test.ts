@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 
-import { bindings } from "cf/config";
 import { afterEach, describe, it, vi } from "vitest";
 
 import cloudflareConfig from "../cloudflare.config.ts";
@@ -14,10 +13,6 @@ const namesOf = (mode?: string) => {
 };
 
 describe("a deploy keeps what an owner set on the Worker outside the configuration", () => {
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
   for (const mode of [undefined, "live"]) {
     it(`asks Cloudflare to keep outside variables and secrets with the mode ${mode ?? "unset"}`, () => {
       assert.deepEqual(workerOf(mode).unsafe.metadata, {
@@ -26,12 +21,10 @@ describe("a deploy keeps what an owner set on the Worker outside the configurati
     });
   }
 
-  it("declares each secret that the deploy tool supplies, because cf drops the others", () => {
-    vi.stubEnv("THREADSIFT_SUPPLIED_SECRETS", "SETUP_CODE OWNER_RESET_CODE");
-
+  it("requires no secret of an owner's Worker, because the Deploy to Cloudflare button asks for none", () => {
     assert.deepEqual(
-      Object.entries(workerOf().env).find(([name]) => name === "OWNER_RESET_CODE"),
-      ["OWNER_RESET_CODE", bindings.secret()],
+      Object.values(workerOf().env).filter(({ type }) => type === "secret"),
+      [],
     );
   });
 });
@@ -45,12 +38,27 @@ describe("only the newest version of a Worker is reachable", () => {
 });
 
 describe("the live demo and an owner's Worker never share a resource", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it("names other resources in the mode live", () => {
     const own = new Set(namesOf());
 
     assert.deepEqual(
       namesOf("live").filter((name) => own.has(name)),
       [],
+    );
+  });
+
+  it("names the Queue after the Worker that Workers Builds deploys, so two Instances never share one", () => {
+    vi.stubEnv("CLOUDFLARE_CI_OVERRIDE_WORKER_NAME", "reading-room");
+
+    const { env, triggers } = workerOf();
+
+    assert.equal(env.JOBS.name, "reading-room-jobs");
+    assert.ok(
+      triggers.some((trigger) => "name" in trigger && trigger.name === "reading-room-jobs"),
     );
   });
 });

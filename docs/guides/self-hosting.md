@@ -25,7 +25,7 @@ On Cloudflare, the key is the Worker secret `THREADSIFT_SECRET_KEY`. To put the 
 
 ## Use long operator codes
 
-When set, `SETUP_CODE` and `OWNER_RESET_CODE` must each be at least 32 characters long. The container refuses to start with a shorter code, and the Cloudflare deploy command refuses it.
+When set, `SETUP_CODE` and `OWNER_RESET_CODE` must each be at least 32 characters long. The container refuses to start with a shorter code, and a Worker does not use it.
 
 ## Reset a lost owner key
 
@@ -153,9 +153,9 @@ Use these options with rootless Podman. The user namespace maps your host user t
 
 Open **Settings**, then **Obsidian**. Choose **Folder** and enter `/vault`. Use **Verify** to check write access, then **Save**. Keep the vault on a local disk with a filesystem that supports hard links, not on a network share: while a share stops answering, the whole Instance stops answering too ([Vault mirror](../architecture/vault-mirror.md#one-writer)). If the vault is a checkout of the GitHub mirror, move the existing `Threadsift/` files out of the way before switching. If a sync tool moves files between machines, exclude the `.written` directory under `Threadsift/` from sync, so the container keeps its local ownership records. Do not let another program move or rename folders under `Threadsift/` while the container writes the vault, because a folder renamed at the wrong moment can send one write outside the vault.
 
-## Deploy on Cloudflare
+## Deploy on Cloudflare from a checkout
 
-Use a Cloudflare account on the Workers Paid plan, Node 26 or later, pnpm, and `openssl`.
+Use a Cloudflare account on the Workers Paid plan with R2 turned on, Node 26 or later, pnpm, and `openssl`.
 
 1. Clone the repository and install its dependencies, including the `cf` command.
 
@@ -171,29 +171,33 @@ Use a Cloudflare account on the Workers Paid plan, Node 26 or later, pnpm, and `
    pnpm exec cf auth login
    ```
 
-3. Turn on R2 in that account. The deploy command creates the D1 database, the R2 bucket and the Queue when they are missing, applies pending migrations, and deploys the Worker. Their names are in `cloudflare.names.json`. Change them before the first deploy if your account already uses one, and keep them afterwards, because another name makes the deploy look for another resource.
-4. Create the secrets file outside the checkout. This command stops if the file already exists.
+3. Deploy. The command creates the Worker `threadsift` with its D1 database, R2 bucket and Queue. When it asks, choose to create new ones.
+
+   ```sh
+   pnpm run deploy
+   ```
+
+4. Create the two secrets in a file outside the checkout. This command stops if the file already exists. Back up the file, because the key opens the keys you save in Settings.
 
    ```sh
    (set -Ceu; umask 077
-     key=$(openssl rand -hex 32)
-     code=$(openssl rand -hex 16)
-     printf '{"THREADSIFT_SECRET_KEY":"%s","SETUP_CODE":"%s"}\n' "$key" "$code" > "$HOME/threadsift-secrets.json"
-     chmod 600 "$HOME/threadsift-secrets.json"
+     printf 'THREADSIFT_SECRET_KEY=%s\nSETUP_CODE=%s\n' "$(openssl rand -hex 32)" "$(openssl rand -hex 16)" > "$HOME/threadsift-secrets.env"
    )
    ```
 
-5. Deploy from the checkout.
+5. Give the secrets to the Worker.
 
    ```sh
-   pnpm run deploy --secrets-file "$HOME/threadsift-secrets.json"
+   for name in THREADSIFT_SECRET_KEY SETUP_CODE; do
+     sed -n "s/^$name=//p" "$HOME/threadsift-secrets.env" | tr -d '\n' | pnpm exec cf workers secrets update "$name" --worker threadsift --type secret_text
+   done
    ```
 
-6. Open the Worker URL that the command prints. Enter the `SETUP_CODE` from your secrets file, save the owner key, tick **This key is saved** and choose **Continue** to activate it. Back up the file, so the Instance can still read its saved keys after a redeploy.
+6. Open the Worker URL that the deploy printed. Enter the `SETUP_CODE` from your file, save the owner key, tick **This key is saved** and choose **Continue** to activate it.
 
 ## Update an Instance on Cloudflare
 
-To update an Instance that you deployed from a checkout, run `git pull`, `pnpm install --frozen-lockfile` and `pnpm run deploy`. Sign in once with `pnpm exec cf auth login` if you signed in only with Wrangler before. If your checkout still has a Wrangler configuration of your own, first [write its names into `cloudflare.names.json`](#move-an-older-github-copy-to-cf).
+To update an Instance that you deployed from a checkout, run `git pull`, `pnpm install --frozen-lockfile` and `pnpm run deploy`. If your Worker is not called `threadsift`, put its name in front: `CLOUDFLARE_CI_OVERRIDE_WORKER_NAME=<your Worker> pnpm run deploy`. Without it you get a second, empty Worker. Sign in once with `pnpm exec cf auth login` if you signed in only with Wrangler before.
 
 An Instance that Cloudflare builds from your own GitHub copy updates through a pull request in that copy:
 
@@ -203,24 +207,13 @@ An Instance that Cloudflare builds from your own GitHub copy updates through a p
 2. Enable Actions and Issues in your GitHub copy. Create a fine-grained personal access token scoped to that repository. Give it read and write access to **Contents**, **Pull requests**, and **Workflows**, and read access to **Metadata**. Save it as a repository Actions secret named `UPDATE_TOKEN`. See how to [create a fine-grained token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens#creating-a-fine-grained-personal-access-token) and [add a repository Actions secret](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets#creating-secrets-for-a-repository).
 3. If your GitHub copy has no update workflow, copy [the update workflow from the `release` branch](https://github.com/kyanitehq/threadsift/blob/release/.github/workflows/update-from-upstream.yml). Commit the file at the same path, `.github/workflows/update-from-upstream.yml`, on your GitHub copy's default branch.
 
-The **Update from upstream** workflow runs weekly. To check sooner, select it in Actions and choose **Run workflow**. In a public repository, GitHub disables scheduled runs after 60 days without repository activity, and **Enable workflow** resumes them. Before you merge an update, review any local edits it would remove, and the names of any new resources the pull request lists. An update that replaces the migrations, such as the one that adds `migrations/0000_baseline.sql`, needs your database moved first by the steps of [Moving a database onto the baseline](../architecture/ci-releases-and-rollback.md#moving-a-database-onto-the-baseline); without them its deploy fails. Workers Builds deploys the merge.
+The **Update from upstream** workflow runs weekly. To check sooner, select it in Actions and choose **Run workflow**. In a public repository, GitHub disables scheduled runs after 60 days without repository activity, and **Enable workflow** resumes them. Before you merge an update, review any local edits it would remove. An update that replaces the migrations, such as the one that adds `migrations/0000_baseline.sql`, needs your database moved first by the steps of [Moving a database onto the baseline](../architecture/ci-releases-and-rollback.md#moving-a-database-onto-the-baseline); without them the updated Worker answers every request with an error. Workers Builds deploys the merge.
 
 ### Move an older GitHub copy to `cf`
 
 A copy with the old Wrangler configuration, a file in its root whose name starts with "wrangler", cannot update by itself, because the release no longer has that file. Its update workflow fails, and the copy keeps running as it is. Move it once:
 
-1. On the default branch of your copy, add `cloudflare.names.json` with the names from your Wrangler configuration. Copy each one exactly, and check that they are the resources your Worker uses under **Bindings** in the Cloudflare dashboard. A resource identifier is not carried over. A bucket or database with a jurisdiction does not work this way, so do not move such a copy.
+1. Replace `.github/workflows/update-from-upstream.yml` with [the one from the `release` branch](https://github.com/kyanitehq/threadsift/blob/release/.github/workflows/update-from-upstream.yml).
+2. Run **Update from upstream** in Actions, review its pull request and merge it. The pull request removes the Wrangler configuration. Keep the deploy command `pnpm run deploy`.
 
-   ```json
-   {
-     "worker": "<name>",
-     "database": "<database_name of DB>",
-     "bucket": "<bucket_name of FILES>",
-     "queue": "<queue of JOBS>"
-   }
-   ```
-
-2. Replace `.github/workflows/update-from-upstream.yml` with [the one from the `release` branch](https://github.com/kyanitehq/threadsift/blob/release/.github/workflows/update-from-upstream.yml).
-3. Run **Update from upstream** in Actions, review its pull request and merge it. The pull request removes the Wrangler configuration. Keep the deploy command `pnpm run deploy`.
-
-The deploy stops when the Worker exists and the database does not, so a wrong database name changes nothing. A wrong bucket or queue name creates an empty one: correct the name and deploy again.
+The Worker keeps its database, its bucket and its secrets, because a deploy reuses what the Worker with that name already has. It gets a Queue named after the Worker, such as `threadsift-jobs`. If yours had another name, delete the old Queue once the new Worker serves.

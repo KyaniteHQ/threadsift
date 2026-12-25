@@ -30,7 +30,7 @@ The `hooks:install` task links this repository's own hook scripts when the shell
 - `cf` refuses to run in the root of a pnpm workspace that does not list the root, so `pnpm-workspace.yaml` lists `.`.
 - `cf` builds and serves the Worker with the Cloudflare Vite plugin, which `vite.config.ts` adds to the web app of `vite.web.config.ts`. The container and the Node Instance build the web app alone, with `pnpm run build:web`.
 - `cf dev` runs the Worker from its source and reloads it on a change. It takes the flags of Vite, such as `--port`, only after `--`. It reads secrets from `.dev.vars` and keeps its data in `.cloudflare/state`.
-- The mode `development`, which `cf dev` uses, declares no secret, because it then ignores every other name in `.dev.vars`.
+- A local server gives the Worker only the names in `.dev.vars` that `cloudflare.config.ts` declares. The mode `development`, which `cf dev` uses, declares `SETUP_CODE` and `THREADSIFT_SECRET_KEY`. To try another variable, declare it there for the run.
 - Keep `remoteBindings: false`: without it a local Worker reaches Workers AI, which bills the owner.
 - Wrangler stays a development dependency only for the local bindings of the Restore tests.
 
