@@ -1,6 +1,7 @@
-import { eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
+import { deletedItem } from "../../features/item/core/item-rows.ts";
 import { departingOverview } from "../../features/wiki/core/topic-departure.ts";
 import { enqueueRows } from "../jobs/job-rows.ts";
 import { wokenBotWaits } from "../jobs/job-waiting.ts";
@@ -20,7 +21,7 @@ export async function deletedWhile(
 ): Promise<boolean | null> {
   const { db } = ports;
   const departure = departingOverview(db, id, sql`null`);
-  const deleting = db.delete(items).where(eq(items.id, id)).returning({ id: items.id });
+  const deleting = deletedItem(db, id);
   const writes = [
     ...statementsOf(departure),
     ...STALE.itemDeleted(db, id),

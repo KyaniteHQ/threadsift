@@ -5,6 +5,7 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import { items, logEntries, relatedItems } from "../../../core/schema/schema.ts";
 import { STALE } from "../../../core/vault-queue/vault-stale.ts";
+import { movedToTopic } from "../../item/core/item-rows.ts";
 import { relatedLinksDropped } from "../../related/core/related-links-dropped.ts";
 
 const MERGE_ITEMS = 500;
@@ -43,7 +44,7 @@ export function topicMoves(
   survivor: number,
   { itemIds, entryIds }: Readonly<Linked>,
 ) {
-  const moving = and(eq(items.topicId, loser), among(items.id, itemIds));
+  const moving = and(eq(items.topicId, loser), among(items.id, itemIds)) ?? sql`0`;
   const moved = sql`(select ${items.id} from ${items} where ${moving})`;
 
   return [
@@ -52,7 +53,7 @@ export function topicMoves(
       db,
       sql`${relatedItems.itemId} in ${moved} or ${relatedItems.relatedId} in ${moved}`,
     ),
-    db.update(items).set({ topicId: survivor }).where(moving),
+    movedToTopic(db, moving, survivor),
     db
       .update(logEntries)
       .set({ topicId: survivor })

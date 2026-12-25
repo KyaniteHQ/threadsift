@@ -12,13 +12,7 @@
     "grokBotSettings": ["src/features/ai/core/"],
     "openrouterConnectTransactions": ["src/features/ai/core/"],
     "threadsiftBot": ["src/features/bot/core/"],
-    "items": [
-      "src/core/digest-state/digest-marker.ts",
-      "src/features/item/core/",
-      "src/features/wiki/core/catalog.ts",
-      "src/features/wiki/core/topic-moves.ts",
-      "src/core/compose/delete-item.ts"
-    ],
+    "items": ["src/core/digest-state/digest-marker.ts", "src/features/item/core/"],
     "itemRevisions": ["src/features/item/core/"],
     "githubRepos": ["src/features/item/core/"],
     "notes": ["src/features/item/core/"],
@@ -214,6 +208,7 @@
     "wiki": [
       "catalog-budget.ts",
       "catalog.ts",
+      "digest-placed.ts",
       "disagreement-job.ts",
       "item-withdrawn.ts",
       "known-disagreements.ts",
