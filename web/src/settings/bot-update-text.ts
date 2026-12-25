@@ -9,7 +9,7 @@ export const BOT_UPDATE_TEXT = {
   installOn: "Automatically",
   installOff: "When asked",
   helpOn:
-    "The bot installs the expected release only when it’s newer and every file matches the release hash list. It never moves back to an older release or changes its routines.",
+    "The bot installs the expected release only when it’s newer and every file passes Threadsift’s check. It never moves back to an older release or changes its routines.",
   helpOff: "Say “update threadsift” in the bot’s chat to install the expected release.",
   stateUnreported:
     "The bot hasn’t reported its version yet. Releases before bot-v14 don’t report; say “update threadsift” in the bot’s chat to update an older install.",
@@ -21,9 +21,9 @@ export const BOT_UPDATE_TEXT = {
   stateSkillWaits:
     "The bot installed the release files, but still uses the older skill. It will save the new skill on your next Threadsift request in chat.",
   stateRefusedOn:
-    "Skipped the update because a downloaded file didn’t match the release hash list. The bot alerts you once in chat and tries again on later runs.",
+    "Skipped the update because a downloaded file failed Threadsift’s check. The bot alerts you once in chat and tries again on later runs.",
   stateRefusedOff:
-    "Skipped the update because a downloaded file didn’t match the release hash list. The bot alerts you once in chat and won’t try again until you say “update threadsift”.",
+    "Skipped the update because a downloaded file failed Threadsift’s check. The bot alerts you once in chat and won’t try again until you say “update threadsift”.",
   saving: "Saving…",
   saveFailed: "Couldn’t save the update setting. Try again.",
   loadFailed: "Couldn’t load the Threadsift bot settings. Reload the page.",

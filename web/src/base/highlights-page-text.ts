@@ -8,7 +8,7 @@ export const HIGHLIGHTS_PAGE = {
   showFiltered: "Show highlights",
   loading: "Loading highlights and notes…",
   emptyHeading: "No highlights or notes yet",
-  emptyLine: "Select text in the reader and choose Highlight, or write a note.",
+  emptyLine: "Select text in the reader and press Highlight, or write a note.",
   noResults: "No highlights or notes match",
   kindNote: "Note",
   untitled: UNTITLED,

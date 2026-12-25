@@ -14,13 +14,13 @@ export const VIEW_NAMES: Readonly<Record<ItemView, string>> = {
 export const MARK_LABELS = { read: "Mark as read", unread: "Mark as unread" } as const;
 
 export const MARK_TROUBLE = {
-  "not-marked": "“{title}” could not be marked.",
-  unanswered: "No answer. “{title}” may not be marked.",
+  "not-marked": "Couldn’t mark “{title}”.",
+  unanswered: "Threadsift didn’t answer, so “{title}” may not be marked.",
 } as const satisfies Readonly<Record<Exclude<MarkTrouble, "no-route">, string>>;
 
 const EMPTY_VIEW = {
   "to-read": "Nothing left to read.",
-  started: "No item is started.",
+  started: "No started items.",
   all: "",
 } as const satisfies Readonly<Record<ItemView, string>>;
 

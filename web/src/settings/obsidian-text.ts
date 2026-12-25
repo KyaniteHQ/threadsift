@@ -31,7 +31,7 @@ export const OBSIDIAN_TEXT = {
   branchHelp: "Enter an existing branch in that repository, such as main.",
   tokenLabel: "Vault repository token",
   tokenHelp:
-    "Use a fine-grained GitHub token limited to this repository, with Contents read and write permission. Threadsift keeps it sealed on this instance and never shows it again.",
+    "Use a fine-grained GitHub token limited to this repository, with Contents read and write permission. Threadsift stores it encrypted on this instance and never shows it again.",
   save: "Save",
   saving: "Saving…",
   verify: "Verify",
@@ -42,7 +42,7 @@ export const OBSIDIAN_TEXT = {
     "Settings saved. Threadsift starts copying the library into the vault. Later changes follow as they happen.",
   removed: "Vault mirror settings removed.",
   verified:
-    "The token reached the repository and branch. Verify doesn’t test write permission or write files.",
+    "The token reached the repository and branch. Verify doesn’t check write permission or write any files.",
   missing: "No vault mirror is set up on this instance.",
   unreadable:
     "This instance can’t open the saved token. Save a new one or remove the vault mirror.",
@@ -61,7 +61,7 @@ export const OBSIDIAN_TEXT = {
   permission:
     "GitHub refused access to the repository or branch. Check that the token has Contents read and write permission and that branch protection allows pushes.",
   rateLimited: "GitHub is limiting requests. Wait a few minutes and try again.",
-  unreachable: "Couldn’t reach GitHub. Check the connection and try again.",
-  githubError: "GitHub returned an error. Try again.",
-  timeout: "GitHub timed out. Try again.",
+  unreachable: "Couldn’t reach GitHub. Check the network connection and try again.",
+  githubError: "GitHub answered with an error. Try again.",
+  timeout: "GitHub didn’t answer in time. Try again.",
 } as const;

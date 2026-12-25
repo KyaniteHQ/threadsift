@@ -15,9 +15,9 @@ export const GROK_BOT_TEXT = {
   addressPlaceholder: "https://…",
   keyLabel: "Routine key",
   keyHelp:
-    "The key takes ASCII letters, digits and punctuation only. Threadsift keeps it sealed on this instance, sends it only to the saved address and never shows it again.",
+    "The key takes ASCII letters, digits and punctuation only. Threadsift stores it encrypted on this instance, sends it only to the saved address and never shows it again.",
   keyNewAddress: "Enter the key again for the new address.",
-  stateNone: "No Grok Bot is set up on this instance.",
+  stateNone: "Grok Bot isn’t set up on this instance.",
   stateSaved: "A Grok Bot address and key are saved on this instance.",
   stateUnreadable:
     "This instance can’t open the saved key. Save the address again with a new key, or remove the bot.",
@@ -34,23 +34,23 @@ export const GROK_BOT_TEXT = {
   removeNothing: "Nothing is saved.",
   removeInUse: GROK_BOT_IN_USE,
   invalidAddress: "Enter a public HTTPS address with no username, password, query or fragment.",
-  invalidKey: `Enter at most ${groupedNumber(SECRET_INPUT_MAX)} characters, using ASCII letters, digits and punctuation only. Spaces, line breaks and non-ASCII characters aren’t allowed.`,
+  invalidKey: `Enter at most ${groupedNumber(SECRET_INPUT_MAX)} characters: ASCII letters, digits and punctuation, with no spaces or line breaks.`,
   keyNeeded: "Enter a key to save this address.",
-  resultOk: "The Grok Bot answered and its routine woke.",
+  resultOk: "Grok Bot answered, and its routine woke.",
   resultWrongKey:
-    "The Grok Bot rejected the ping. The key or address may be wrong. Copy both from the routine’s panel and save again.",
-  resultNotFound: "The Grok Bot has no routine at that address. Check the address and save again.",
-  resultBotError: "The Grok Bot answered with an error. Try again later.",
-  resultUnreachable: "The Grok Bot didn’t answer. Check the address and the network connection.",
-  resultTimeout: `The Grok Bot didn’t answer within ${String(HOP_DEADLINE_MS / SECOND_MS)} seconds. Try again.`,
+    "Grok Bot rejected the ping. The key or address may be wrong. Copy both from the routine’s panel and save again.",
+  resultNotFound: "Grok Bot has no routine at that address. Check the address and save again.",
+  resultBotError: "Grok Bot answered with an error. Try again later.",
+  resultUnreachable: "Grok Bot didn’t answer. Check the address and the network connection.",
+  resultTimeout: `Grok Bot didn’t answer within ${String(HOP_DEADLINE_MS / SECOND_MS)} seconds. Try again.`,
   resultRefused:
     "Threadsift won’t send to this address. It must be a public HTTPS address. Save a different one.",
   resultNotConfigured: "Save an address and key first.",
   loadFailed: "Couldn’t load the Grok Bot settings. Reload the page.",
-  saveFailed: "Couldn’t save the Grok Bot. Try again.",
+  saveFailed: "Couldn’t save Grok Bot. Try again.",
   testFailed:
-    "Couldn’t finish the test. Threadsift doesn’t know whether a ping reached the Grok Bot. Try again.",
-  removeFailed: "Couldn’t remove the Grok Bot. Try again.",
+    "Couldn’t finish the test. Threadsift doesn’t know whether a ping reached Grok Bot. Try again.",
+  removeFailed: "Couldn’t remove Grok Bot. Try again.",
 } as const;
 
 export const KEY_STATES = {

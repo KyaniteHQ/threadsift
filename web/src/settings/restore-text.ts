@@ -17,7 +17,7 @@ export const RESTORE_TEXT = {
   uploadProgress: "Upload progress",
   wrongFile: "That file isn’t the zip you started uploading. Choose the same zip.",
   unknownFile:
-    "This browser doesn’t know which zip started this upload. Cancel restore, then choose the zip again.",
+    "This browser doesn’t know which zip started this upload. Press Cancel restore, then choose the zip again.",
   uploadFailed: "Couldn’t upload a part of the zip. Choose the same zip to continue.",
   checking: "Checking the zip…",
   running: "Restoring…",
@@ -99,7 +99,7 @@ const REFUSAL_TEXT = {
     "The zip isn’t in the export format, or a record file in it is damaged. Nothing was restored.",
   "other-release": "The zip was made by another release of Threadsift. Nothing was restored.",
   "other-build":
-    "The zip was made by a release of Threadsift that stores other fields. Nothing was restored.",
+    "The zip was made by a Threadsift release that stores different fields than this instance. Nothing was restored.",
   "unknown-table":
     "The zip holds a kind of data this instance doesn’t recognize. Nothing was restored.",
   "unknown-column": "The zip holds a field this instance doesn’t recognize. Nothing was restored.",
@@ -111,9 +111,8 @@ const REFUSAL_TEXT = {
   "restore-open":
     "Another restore is waiting for an upload, running, or stopped after a failed step. Reload the page to finish or cancel it first.",
   "older-version":
-    "This restore was started by an older version of Threadsift, so it can’t continue.",
-  "not-uploading":
-    "The restore is already past its upload. This attempt stopped. Check the restore status.",
+    "This restore was started by an older version of Threadsift, so it can’t continue. Press Cancel restore, then choose the zip again.",
+  "not-uploading": "This restore no longer takes an upload. Check the restore status.",
   "vault-busy":
     "The vault mirror is still writing. Wait a moment, then choose the same zip again to start the restore.",
 } as const satisfies Record<RestoreErrorCode, string>;
@@ -122,17 +121,17 @@ const GAVE_UP = `The restore stopped after a step failed ${String(MAX_ATTEMPTS)}
 
 const CANCEL_STOPPED = `Cancelling stopped after a step failed ${String(MAX_ATTEMPTS)} times. Some restored records remain in the library. Press Cancel restore again to continue removing them.`;
 
-const GAVE_UP_NO_ZIP = `The restore stopped after a step failed ${String(MAX_ATTEMPTS)} times, with some records already restored. It can’t be resumed. Use Cancel restore to remove those records, then choose the zip again.`;
+const GAVE_UP_NO_ZIP = `The restore stopped after a step failed ${String(MAX_ATTEMPTS)} times, with some records already restored. It can’t be resumed. Press Cancel restore to remove those records, then choose the zip again.`;
 
 const GAVE_UP_EMPTY = `The restore stopped after a step failed ${String(MAX_ATTEMPTS)} times. The library is still empty. Resume restore tries again from the last finished step. Cancel restore ends the restore so you can choose the zip again.`;
 
-const GAVE_UP_EMPTY_NO_ZIP = `The restore stopped after a step failed ${String(MAX_ATTEMPTS)} times, and the library is still empty. It can’t be resumed. Use Cancel restore to clear it, then choose the zip again.`;
+const GAVE_UP_EMPTY_NO_ZIP = `The restore stopped after a step failed ${String(MAX_ATTEMPTS)} times, and the library is still empty. It can’t be resumed. Press Cancel restore to clear it, then choose the zip again.`;
 
 const OTHER_RELEASE_HELD =
-  "The restore stopped because this instance runs a different Threadsift release from the one that made the zip. Nothing new can be saved until you cancel it. Use Cancel restore to remove what was written, then restore an export made with this release.";
+  "The restore stopped because this instance runs a different Threadsift release from the one that made the zip. Nothing new can be saved until you cancel it. Press Cancel restore to remove what was written, then restore an export made with this release.";
 
 const OTHER_BUILD_HELD =
-  "The restore stopped because the zip was made by a release of Threadsift that stores other fields than this instance does. Nothing new can be saved until you cancel it. Use Cancel restore to remove what was written, then restore an export made with this release.";
+  "The restore stopped because the zip was made by a Threadsift release that stores different fields than this instance. Nothing new can be saved until you cancel it. Press Cancel restore to remove what was written, then restore an export made with this release.";
 
 function heldRefusalLabel(failure: RestoreRefusal): string {
   switch (failure) {

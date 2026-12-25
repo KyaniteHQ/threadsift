@@ -56,7 +56,7 @@ const WORDS = {
     rejectNamed: "Keep both tags: {from} and {into}",
     rejectRetryNamed: "Try again to keep both tags, {from} and {into}",
     rejected: "Rejected: merge tag “{from}” into “{into}”.",
-    help: "Items with the first tag get the second at once. If you keep both tags, the weekly check never proposes this pair again.",
+    help: "Merging replaces the first tag with the second on every item. If you keep both tags, this pair is never proposed again.",
   },
   "topic-merge": {
     effect: "Merge topic {from} into {into}",
@@ -68,7 +68,7 @@ const WORDS = {
     rejectNamed: "Keep both topics: {from} and {into}",
     rejectRetryNamed: "Try again to keep both topics, {from} and {into}",
     rejected: "Rejected: merge topic “{from}” into “{into}”.",
-    help: "The first topic’s items move into the second at once. Threadsift deletes the first topic, and its old address opens the second topic page. If you keep both topics, the weekly check never proposes this pair again.",
+    help: "Merging moves the first topic’s items into the second and deletes the first topic. Its old address then opens the second topic’s page. If you keep both topics, this pair is never proposed again.",
   },
   "highlight-lost": {
     effect: "Remove this highlight",
@@ -101,13 +101,13 @@ const WORDS = {
       "Show this on the topic page: {first}, “{firstSummary}”, and {second}, “{secondSummary}”",
     acceptRetryNamed:
       "Try again to show the disagreement between {first}, “{firstSummary}”, and {second}, “{secondSummary}”",
-    accepted: "Accepted: keep the disagreement between “{first}” and “{second}”.",
+    accepted: "Accepted: show the disagreement between “{first}” and “{second}”.",
     reject: "Dismiss",
     rejectNamed:
       "Dismiss the disagreement between {first}, “{firstSummary}”, and {second}, “{secondSummary}”",
     rejectRetryNamed:
       "Try again to dismiss the disagreement between {first}, “{firstSummary}”, and {second}, “{secondSummary}”",
-    rejected: "Rejected: keep the disagreement between “{first}” and “{second}”.",
+    rejected: "Rejected: show the disagreement between “{first}” and “{second}”.",
     help: "The topic page lists this pair under Known disagreements. Neither item changes.",
   },
 } as const satisfies Record<ProposalKind, Record<Wording, string>>;

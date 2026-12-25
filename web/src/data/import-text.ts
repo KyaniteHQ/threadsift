@@ -30,11 +30,11 @@ export const IMPORT = {
     "Known links are already in the library and stay unchanged. Blocked links use private or local addresses that aren’t reachable from the public internet.",
   stop: "Stop",
   stopping: "Stopping…",
-  stoppingStatus: "Stopping once the links being sent are handled…",
+  stoppingStatus: "Stopping after the links being sent…",
   waiting:
     "The instance is slow to answer. Waiting to confirm whether the last links sent were handled…",
   finished: "Import finished.",
-  noProvider: "Imported links are added now. Save a provider to make their digests.",
+  noProvider: "Imported links are saved now. To make their digests, save a provider.",
   redditSettingsLink: "Reddit account settings",
 } as const;
 
@@ -84,27 +84,27 @@ const PLAN_NOTICE =
 
 const FAILED = {
   restoring:
-    "Import stopped with {done} of {total} links handled. Nothing can be added during a restore. Wait for it to finish, or cancel it under Backup in Settings, then choose Resume import.",
+    "Import stopped with {done} of {total} links handled. Nothing can be added during a restore. Wait for it to finish, or cancel it under Backup in Settings, then press Resume import.",
   network:
-    "Import stopped with {done} of {total} links handled. Couldn’t reach the instance. Check your connection, then choose Resume import.",
+    "Import stopped with {done} of {total} links handled. Couldn’t reach the instance. Check your connection, then press Resume import.",
   unconfirmed:
-    "Import stopped with {done} of {total} links handled. The instance didn’t answer in time, so the last links sent aren’t confirmed. Choose Resume import to check progress and send the rest.",
+    "Import stopped with {done} of {total} links handled. The instance didn’t answer in time, so the last links sent aren’t confirmed. Press Resume import to check progress and send the rest.",
 } as const;
 
 const REFUSED = {
   badLink:
-    "Import stopped with {done} of {total} links handled (HTTP {status}). The instance refused line {line} ({link}). Links already added return as known. Remove that line from Links, then import again.",
+    "Import stopped with {done} of {total} links handled (HTTP {status}). The instance refused line {line} ({link}). Links already added will count as known. Remove that line from Links, then import again.",
   badLinks:
-    "Import stopped with {done} of {total} links handled (HTTP {status}). The instance refused lines {lines} ({link}). Links already added return as known. Remove those lines from Links, then import again.",
+    "Import stopped with {done} of {total} links handled (HTTP {status}). The instance refused lines {lines} ({link}). Links already added will count as known. Remove those lines from Links, then import again.",
   badPosition:
-    "Import stopped with {done} of {total} links handled (HTTP {status}). The instance rejected the progress count. Choose Resume import to read the count again.",
+    "Import stopped with {done} of {total} links handled (HTTP {status}). The instance rejected the progress count. Press Resume import to read the count again.",
   badFormat:
-    "Import stopped with {done} of {total} links handled (HTTP {status}). The instance couldn’t read the sent links. Choose Resume import to retry, or fix the list in Links and import again.",
-  tooLarge: `Import stopped with {done} of {total} links handled (HTTP {status}). A proxy refused the request as too large. Raise the proxy’s size limit to at least ${byteSize(BODY_LIMIT_BYTES)}, then choose Resume import.`,
+    "Import stopped with {done} of {total} links handled (HTTP {status}). The instance couldn’t read the sent links. Press Resume import to retry, or fix the list in Links and import again.",
+  tooLarge: `Import stopped with {done} of {total} links handled (HTTP {status}). A proxy refused the request as too large. Raise the proxy’s size limit to at least ${byteSize(BODY_LIMIT_BYTES)}, then press Resume import.`,
   limit:
-    "Import stopped with {done} of {total} links handled (HTTP {status}). The instance or a proxy limited requests. Wait a few minutes, then choose Resume import.",
+    "Import stopped with {done} of {total} links handled (HTTP {status}). The instance or a proxy limited requests. Wait a few minutes, then press Resume import.",
   otherStatus:
-    "Import stopped with {done} of {total} links handled (HTTP {status}). Choose Resume import to try again.",
+    "Import stopped with {done} of {total} links handled (HTTP {status}). Press Resume import to try again.",
 } as const;
 
 const UNCOUNTED_ONE =
