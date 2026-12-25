@@ -8,7 +8,7 @@ import type { AliasedItem } from "../../../core/kernel/link-naming.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { heldBatch } from "../../../core/kernel/restore-hold.ts";
 import { items } from "../../../core/kernel/schema.ts";
-import type { ShortLinkResolution } from "../../fetch/core/fetch-link.ts";
+import type { ShortLinkResolution } from "../../fetch/core/short-link-resolve.ts";
 import { writeQueued } from "../../item/core/item-rows.ts";
 import type { Existing, Paste, Saved } from "../../item/core/item-rows.ts";
 import { itemRead } from "../../item/core/item-selection.ts";

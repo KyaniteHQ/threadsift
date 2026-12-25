@@ -1,19 +1,14 @@
-import { statusIdOf } from "../../../core/contract/links.ts";
 import { X_READER_API } from "../../../core/contract/x-api-contract.ts";
 import type { XReadNote } from "../../../core/contract/x-read-note.ts";
 import { X_READER_BOT } from "../../../core/contract/x-settings-contract.ts";
 import type { XReaderChoice, XBotState } from "../../../core/contract/x-settings-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import type { Fetched } from "../../media/core/details.ts";
-import type { ApiRead } from "./x-api-read.ts";
 import { loadXApi } from "./x-api-token.ts";
 import type { XApiAuth, XApiSaved } from "./x-api-token.ts";
 import { hasOpenIntakeTask } from "./x-intake-state.ts";
 import { autoReaderOf, chosenXReader, xBotState } from "./x-settings.ts";
 
 type ReaderPorts = Pick<Ports, "db" | "secrets">;
-
-export type XRead = Fetched | ApiRead;
 
 type OtherRoute =
   | { readonly kind: typeof X_READER_BOT }
@@ -87,10 +82,8 @@ function routeOf(choice: XReaderChoice, readers: Readonly<Readers>): XRoute {
 
 export async function xRouteOf(
   ports: Readonly<ReaderPorts>,
-  job: Readonly<{ id: number; address: string }>,
+  job: Readonly<{ id: number }>,
 ): Promise<XRoute> {
-  if (statusIdOf(job.address) === null) return NO_READER;
-
   if (await hasOpenIntakeTask(ports.db, job.id)) return BOT;
 
   const [choice, bot, api] = await Promise.all([
@@ -100,10 +93,4 @@ export async function xRouteOf(
   ]);
 
   return routeOf(choice, { bot, api });
-}
-
-export function noted(fetched: Readonly<Fetched>, route: Readonly<XRoute>): Fetched {
-  if (route.kind !== "none" || route.note === null || fetched.status === "waiting") return fetched;
-
-  return { ...fetched, note: route.note };
 }

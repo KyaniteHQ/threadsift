@@ -1,0 +1,53 @@
+import { statusIdOf } from "../../../core/contract/links.ts";
+import { X_READER_API } from "../../../core/contract/x-api-contract.ts";
+import { X_READER_BOT } from "../../../core/contract/x-settings-contract.ts";
+import type { ClaimedIntakeJob, JobPorts } from "../../../core/kernel/job-outcome.ts";
+import { NOT_REQUESTED } from "../../media/core/details.ts";
+import { pluginsAlwaysFirst } from "../../media/core/source-reader.ts";
+import type { SourceRead, SourceReader } from "../../media/core/source-reader.ts";
+import { apiPublished } from "./x-api-publish.ts";
+import { fetchedByXApi } from "./x-api-read.ts";
+import { botFailureNote } from "./x-intake-state.ts";
+import { xIntakeKind } from "./x-intake.ts";
+import { xRouteOf } from "./x-reader.ts";
+import type { XRoute } from "./x-reader.ts";
+
+type ApiRoute = Extract<XRoute, { readonly kind: typeof X_READER_API }>;
+
+async function readByApi(
+  ports: JobPorts,
+  job: Readonly<ClaimedIntakeJob>,
+  route: Readonly<ApiRoute>,
+  deadline: AbortSignal,
+): Promise<SourceRead> {
+  const fetched = await fetchedByXApi(ports, job, route, deadline);
+
+  return fetched.status === "x-api"
+    ? { kind: "settled", outcome: await apiPublished(ports, job, fetched, deadline) }
+    : { kind: "fetched", fetched };
+}
+
+export const xReader: SourceReader = {
+  takes: (address) => statusIdOf(address) !== null,
+  details: () => Promise.resolve(NOT_REQUESTED),
+  opened: async (ports, job) => {
+    const route = await xRouteOf(ports, job);
+
+    if (route.kind === X_READER_BOT) {
+      return { kind: "settled", outcome: await xIntakeKind.attempt(ports, job) };
+    }
+
+    return {
+      kind: "readable",
+      pluginsFirst: pluginsAlwaysFirst,
+      read: (deadline) =>
+        route.kind === X_READER_API
+          ? readByApi(ports, job, route, deadline)
+          : Promise.resolve({
+              kind: "fetched",
+              fetched: route.note === null ? NOT_REQUESTED : { ...NOT_REQUESTED, note: route.note },
+            }),
+    };
+  },
+  gaveUpNote: ({ id }) => botFailureNote(id),
+};
