@@ -146,6 +146,7 @@
       "store-media.ts"
     ],
     "item": [
+      "digest-published.ts",
       "digest-reads.ts",
       "fetch-content.ts",
       "highlight-publish.ts",
@@ -156,13 +157,12 @@
       "item-revision-read.ts",
       "item-rows.ts",
       "item-selection.ts",
-      "item-text-replaced.ts",
       "item-withdrawal.ts",
       "revision-write.ts",
       "search-index.ts",
       "search-part-groups.ts",
       "search-rebuild.ts",
-      "search.ts",
+      "search-tags.ts",
       "settle.ts",
       "shelf-item.ts",
       "supplied-publish.ts"

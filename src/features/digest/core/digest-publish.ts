@@ -14,7 +14,7 @@ import type { AnchorSnapshot, Publication } from "../../item/core/highlight-publ
 import {
   eligibleAmong,
   highlightedComments,
-  selectedBodies,
+  keptSelection,
 } from "../../thread/core/thread-selection.ts";
 import { catalogCurrent, pinnedCatalog, storedTagNames } from "../../wiki/core/catalog.ts";
 import { generationCurrent } from "./digest-input.ts";
@@ -96,8 +96,7 @@ export async function digestStored(
 
   const origin = digestOrigin(source, digest, entries, submitted);
   const { published } = origin;
-  const ids = published.keptComments ?? [];
-  const kept = { ids, bodies: ids.length === 0 ? [] : await selectedBodies(db, snapshot, ids) };
+  const kept = await keptSelection(db, snapshot, published.keptComments);
 
   const tagNames = await storedTagNames(db, entries);
 

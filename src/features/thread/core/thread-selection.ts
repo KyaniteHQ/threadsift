@@ -49,14 +49,6 @@ async function bodiesWhere(
   return rows.flatMap(({ body }) => (body === null ? [] : [body]));
 }
 
-export function selectedBodies(
-  db: Database,
-  snapshot: Readonly<{ itemId: number; generation: number }>,
-  kept: ReadonlyArray<string>,
-): Promise<ReadonlyArray<string>> {
-  return bodiesWhere(db, snapshot, selected(kept));
-}
-
 export async function eligibleAmong(
   db: Database,
   snapshot: Readonly<{ itemId: number; generation: number }>,
@@ -111,7 +103,7 @@ export async function commentCandidates(
   return rows.flatMap(({ id, parentId, body }) => (body === null ? [] : [{ id, parentId, body }]));
 }
 
-export function selectionWrites(
+function selectionWrites(
   db: Database,
   published: Readonly<{ itemId: number; generation: number }>,
   kept: ReadonlyArray<string>,
@@ -132,4 +124,15 @@ export function selectionWrites(
       .delete(threads)
       .where(and(eq(threads.itemId, itemId), sql`${threads.generation} <> ${generation}`)),
   ];
+}
+
+export async function keptSelection(
+  db: Database,
+  published: Readonly<{ itemId: number; generation: number }>,
+  kept: ReadonlyArray<string>,
+) {
+  return {
+    bodies: kept.length === 0 ? [] : await bodiesWhere(db, published, selected(kept)),
+    writes: selectionWrites(db, published, kept),
+  };
 }
