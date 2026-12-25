@@ -1,3 +1,4 @@
+import { RESTORE_DIRECTORY_ENTRIES } from "../../core/contract/restore-contract.ts";
 import type { Database } from "../../core/kernel/database.ts";
 import { report } from "../../core/kernel/failure-log.ts";
 import type { Ports } from "../../core/kernel/ports.ts";
@@ -36,7 +37,10 @@ export async function startNode(
       setupCode: settings.demoMode ? undefined : await setupCodeOf(db, settings.setupCode),
     },
     {
-      installTarget: "container",
+      limits: {
+        configHome: "environment",
+        restoreEntryLimit: RESTORE_DIRECTORY_ENTRIES.container,
+      },
       db,
       files: dataFileStore(dataDir),
       sizedBody: (body) => body,

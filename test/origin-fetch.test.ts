@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { Hono } from "hono";
 import { afterAll, beforeAll, describe, it } from "vitest";
 
-import { originFetch } from "../src/core/kernel/origin-fetch.ts";
+import { originFetch } from "../src/targets/shared/origin-fetch.ts";
 import { listening } from "./loopback-server.ts";
 import type { Listening } from "./loopback-server.ts";
 

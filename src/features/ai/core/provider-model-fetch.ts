@@ -10,6 +10,7 @@ import type { HttpProvider } from "../../../core/contract/provider-families.ts";
 import { HOP_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
 import { readCapped } from "../../../core/kernel/capped.ts";
 import { errorClassOf, report } from "../../../core/kernel/failure-log.ts";
+import type { Fetch } from "../../../core/kernel/network.ts";
 import { aiTransport } from "./ai-transport.ts";
 import { LISTINGS } from "./provider-model-pages.ts";
 import type { Page } from "./provider-model-pages.ts";
@@ -35,8 +36,8 @@ function statusReason(
   return status === 429 || status >= 500 ? "unreachable" : "no-list";
 }
 
-interface Fetch {
-  readonly request: typeof fetch;
+interface Listing {
+  readonly request: Fetch;
   readonly provider: HttpProvider;
   readonly base: string;
   readonly key: string | undefined;
@@ -44,7 +45,7 @@ interface Fetch {
 }
 
 async function fetchPage(
-  { request, provider, base, key, signal }: Readonly<Fetch>,
+  { request, provider, base, key, signal }: Readonly<Listing>,
   after: string | null,
 ): Promise<Page | Unlisted> {
   const listing = LISTINGS[provider];
@@ -75,7 +76,7 @@ async function fetchPage(
 }
 
 async function collected(
-  fetching: Readonly<Fetch>,
+  fetching: Readonly<Listing>,
   after: string | null,
   pagesLeft: number,
 ): Promise<ReadonlyArray<ModelOption> | Unlisted> {
@@ -91,7 +92,7 @@ async function collected(
 }
 
 export function fetchModels(
-  fetching: Readonly<Fetch>,
+  fetching: Readonly<Listing>,
 ): Promise<ReadonlyArray<ModelOption> | Unlisted> {
   return collected(fetching, null, MODEL_LIST_PAGES);
 }

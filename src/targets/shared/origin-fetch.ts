@@ -1,5 +1,5 @@
-import { readPrefix } from "./capped.ts";
-import { bestEffort } from "./failure-log.ts";
+import { readPrefix } from "../../core/kernel/capped.ts";
+import { bestEffort } from "../../core/kernel/failure-log.ts";
 
 const CLOUDFLARE_ORIGIN_ERROR_STATUS = 530;
 const CLOUDFLARE_ERROR_PAGE = /^error code: 1[0-9]{3}\s*$/u;

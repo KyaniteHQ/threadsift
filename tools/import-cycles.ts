@@ -1,13 +1,13 @@
-import { posix } from "node:path";
+import { resolveSpecifier } from "./oxlint/threadsift/shared/core-layout.ts";
 
-const RELATIVE_IMPORT = /\b(?:from|import)\s*\(?\s*"(?<specifier>\.[^"]+)"/gu;
+const IMPORT = /\b(?:from|import)\s*\(?\s*["'](?<specifier>[^"']+)["']/gu;
 
 type Imports = ReadonlyMap<string, ReadonlyArray<string>>;
 
 function importedBy(path: string, text: string): ReadonlyArray<string> {
-  return Array.from(text.matchAll(RELATIVE_IMPORT), ({ groups }) =>
-    posix.join(posix.dirname(path), groups?.["specifier"] ?? ""),
-  );
+  return Array.from(text.matchAll(IMPORT), ({ groups }) =>
+    resolveSpecifier(path, groups?.["specifier"] ?? ""),
+  ).filter((target) => target !== null);
 }
 
 function cyclesOf(imports: Imports): ReadonlyArray<ReadonlyArray<string>> {

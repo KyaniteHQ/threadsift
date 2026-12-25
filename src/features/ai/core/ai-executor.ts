@@ -18,6 +18,7 @@ import { apiRefusal, refusedAi, rejectsKeyWith400 } from "../../../core/contract
 import type { AiExecution, HttpAiConnection } from "../../../core/contract/ai-contract.ts";
 import { AiRedirected } from "../../../core/contract/ai-url.ts";
 import type { RunnerTask } from "../../../core/kernel/ai-runtime.ts";
+import type { Fetch } from "../../../core/kernel/network.ts";
 import { retryAfterMs } from "../../../core/kernel/retry-after.ts";
 import { aiTransport } from "./ai-transport.ts";
 
@@ -68,7 +69,7 @@ function outputLimit({ provider }: Readonly<HttpAiConnection>, answerTokens: num
   return provider === "anthropic" ? answerTokens + ANTHROPIC_THINKING_TOKENS : answerTokens;
 }
 
-function languageModel(config: Readonly<HttpAiConnection>, request: typeof fetch) {
+function languageModel(config: Readonly<HttpAiConnection>, request: Fetch) {
   const settings = { baseURL: config.baseUrl, apiKey: config.key, fetch: aiTransport(request) };
 
   switch (config.provider) {
@@ -94,7 +95,7 @@ function languageModel(config: Readonly<HttpAiConnection>, request: typeof fetch
 }
 
 export async function runHttp<Result>(
-  request: typeof fetch,
+  request: Fetch,
   task: RunnerTask<Result, "http">,
   signal: AbortSignal,
   zeroOpenRouterPrice: boolean,

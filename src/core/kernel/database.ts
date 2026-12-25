@@ -1,4 +1,5 @@
 import { desc, eq } from "drizzle-orm";
+import type { BatchItem, BatchResponse } from "drizzle-orm/batch";
 import type {
   BaseSQLiteDatabase,
   SelectedFields,
@@ -6,9 +7,16 @@ import type {
   SQLiteTable,
   SQLiteSelectBuilder,
 } from "drizzle-orm/sqlite-core";
-import type { SqliteRemoteDatabase } from "drizzle-orm/sqlite-proxy";
 
-export type Database = BaseSQLiteDatabase<"async", unknown> & Pick<SqliteRemoteDatabase, "batch">;
+type Statement = BatchItem<"sqlite">;
+
+interface Batching {
+  batch<Item extends Statement, Batch extends Readonly<[Item, ...Array<Item>]>>(
+    batch: Batch,
+  ): Promise<BatchResponse<Batch>>;
+}
+
+export type Database = BaseSQLiteDatabase<"async", unknown> & Batching;
 
 type NumberedTable = SQLiteTable & { readonly id: SQLiteColumn };
 

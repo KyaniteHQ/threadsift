@@ -61,12 +61,8 @@ export async function hasOwner(db: Database): Promise<boolean> {
   return (await ownerKeyState(db)).kind !== "no-owner";
 }
 
-function configHomeOf({ installTarget }: Ports["config"]): ConfigHome {
-  return installTarget === "cloudflare" ? "secret" : "environment";
-}
-
 function resetWayOf(ports: Ports, recovery: LogRecovery | null): ResetWay {
-  return recovery === null ? configHomeOf(ports.config) : "log";
+  return recovery === null ? ports.config.configHome : "log";
 }
 
 export async function anonymousState(
@@ -101,7 +97,7 @@ export async function spentResetCodeIn(ports: Ports): Promise<ConfigHome | null>
     .from(spentResetCodes)
     .where(eq(spentResetCodes.digest, digestOf(ports.crypto, configured.code)));
 
-  return spent === undefined ? null : configHomeOf(ports.config);
+  return spent === undefined ? null : ports.config.configHome;
 }
 
 export async function librarySession<State extends "signed-in" | "demo">(

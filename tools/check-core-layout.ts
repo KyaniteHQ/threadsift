@@ -13,6 +13,7 @@ import {
   isMisplaced,
   layout,
   moduleFolder,
+  moduleOf,
   ownsTable,
   placeOf,
   resolveSpecifier,
@@ -78,7 +79,37 @@ function checkPlaces(): void {
   }
 }
 
+const SCHEMA_IMPORT = /\bimport (?:type )?\{(?<names>[^}]*)\} from "[^"]*\/schema\/[^"]+"/gu;
+
 const ModuleExports = z.record(z.string(), z.unknown());
+
+function tableImports(path: string): ReadonlyArray<string> {
+  const text = readFileSync(join(REPOSITORY_ROOT, path), "utf8");
+
+  return Array.from(text.matchAll(SCHEMA_IMPORT), ({ groups }) =>
+    (groups?.["names"] ?? "")
+      .split(",")
+      .map((name) => name.trim().replaceAll(/^type | as .*$/gu, "")),
+  ).flat();
+}
+
+function checkTableReaders(): void {
+  const readBy = new Set(
+    [...repository.files]
+      .filter((path) => path.startsWith("src/") && path.endsWith(".ts"))
+      .flatMap((path) => tableImports(path).map((table) => `${table} ${String(moduleOf(path))}`)),
+  );
+
+  for (const [table, readers] of Object.entries(layout.tableReaders)) {
+    for (const reader of readers) {
+      if (!readBy.has(`${table} ${reader}`)) {
+        failures.push(
+          `tableReaders lists ${reader} for ${table}, and it imports no such table; remove it`,
+        );
+      }
+    }
+  }
+}
 
 function checkOwner(table: string, owner: string): void {
   const written = [...repository.files].some((path) => ownsTable([owner], path));
@@ -182,7 +213,7 @@ function checkWebDoors(): void {
   }
 }
 
-const CHECKED_FOR_CYCLES = /^(?:src|web\/src)\/.+\.tsx?$/u;
+const CHECKED_FOR_CYCLES = /^(?:src|web\/src|extension\/(?:lib|entrypoints))\/.+\.tsx?$/u;
 
 function checkCycles(): void {
   const paths = [...repository.files].filter((path) => CHECKED_FOR_CYCLES.test(path));
@@ -206,6 +237,7 @@ function checkUnnamedWrites(): void {
 checkPlaces();
 checkCycles();
 checkUnnamedWrites();
+checkTableReaders();
 checkDoors();
 checkWebFolders();
 checkWebDoors();

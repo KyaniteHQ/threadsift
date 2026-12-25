@@ -6,11 +6,15 @@ import { z } from "zod";
 import { BACKUP_TABLES } from "../src/features/backup/core/backup-tables.ts";
 import { libraryChangeTriggers } from "../src/features/backup/core/library-change-triggers.ts";
 import { itemRevisionTriggers } from "../src/features/item/core/item-revision-triggers.ts";
+import { layout } from "../tools/oxlint/threadsift/shared/core-layout.ts";
 import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
 import { keepPassage, textHolding } from "./lost-highlight-fixtures.ts";
 
 const PASSAGE = "quartz seam";
+
+const TRIGGER_WRITE =
+  /\b(?:insert\s+(?:or\s+\w+\s+)?into|update|delete\s+from)\s+[`"]?(?<written>\w+)[`"]?(?=\s+(?:\(|set|where|select|values)|\()/giu;
 
 const TriggerSchema = z.object({ name: z.string(), table: z.string(), sql: z.string() });
 
@@ -107,6 +111,34 @@ describe("the database raises an Item's revision with each stored change to what
   });
 
   afterAll(() => instance.close());
+
+  it("writes by trigger only the tables that triggerWrites lists, after changes of the tables it lists", () => {
+    const written = instance.database
+      .rows(
+        TriggerSchema,
+        "select name, tbl_name as \"table\", sql from sqlite_master where type = 'trigger'",
+      )
+      .flatMap(({ table, sql }) =>
+        Array.from(
+          sql.matchAll(TRIGGER_WRITE),
+          ({ groups }) => [groups?.["written"] ?? "", table] as const,
+        ),
+      );
+    const sources = Map.groupBy(written, ([table]) => table);
+    const { library_changes: logged, ...listed } = layout.triggerWrites;
+
+    assert.ok(logged !== undefined);
+    assert.deepEqual(
+      Object.fromEntries(
+        [...sources].flatMap(([table, rows]) =>
+          table === "library_changes"
+            ? []
+            : [[table, [...new Set(rows.map(([, source]) => source))].toSorted()]],
+        ),
+      ),
+      listed,
+    );
+  });
 
   it("has the generated triggers on items and on every table that holds a part of an Item, and no other trigger that writes a revision", () => {
     const generated = itemRevisionTriggers().toSorted((left, right) =>

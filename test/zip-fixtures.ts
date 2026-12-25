@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import { z } from "zod";
 
 import { joinedBytes, utf8Length } from "../src/core/contract/encoding.ts";
-import { restoreDirectoryLimits } from "../src/core/contract/restore-contract.ts";
+import {
+  RESTORE_DIRECTORY_ENTRIES,
+  restoreDirectoryLimits,
+} from "../src/core/contract/restore-contract.ts";
 import { readDirectory } from "../src/features/backup/core/zip-directory.ts";
 import { entryBytes } from "../src/features/backup/core/zip-read.ts";
 import type { ZipDirectory, ZipEntry, ZipSource } from "../src/features/backup/core/zip-read.ts";
@@ -43,7 +46,10 @@ function sourceOf(bytes: Uint8Array): ZipSource {
 }
 
 export function directoryOf(bytes: Uint8Array) {
-  return readDirectory(sourceOf(bytes), restoreDirectoryLimits("container"));
+  return readDirectory(
+    sourceOf(bytes),
+    restoreDirectoryLimits(RESTORE_DIRECTORY_ENTRIES.container),
+  );
 }
 
 export const dataStartOf = (entry: Readonly<ZipEntry>): number =>

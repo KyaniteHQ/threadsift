@@ -33,6 +33,17 @@ const PORT_PATTERNS = [
       "src/core/, src/features/ and src/http/ never import an adapter; the target entry passes ports in through createApp(ports).",
   },
 ];
+const DATABASE_DRIVER_PATTERN = {
+  regex:
+    "^drizzle-orm/(better-sqlite3|bun-sqlite|d1|durable-sqlite|libsql|node-sqlite|sql-js|sqlite-proxy)(/|$)",
+  message:
+    "The core gets its database through the Database port; the target opens it with a driver of Drizzle under src/targets/.",
+};
+const CORE_FETCH = {
+  name: "fetch",
+  message:
+    "The core sends requests through the network port (ports.network) or ports.ai.request, which hold the rules for hosts and redirects.",
+};
 const VAULT_QUEUE_PATTERN = {
   regex: String.raw`(^|/)vault-queue\.ts$`,
   message:
@@ -172,20 +183,35 @@ export default defineConfig({
       files: ["src/core/**", "src/features/**", "src/http/**"],
       rules: {
         "threadsift/static-import-source": "error",
-        ...restrictImports([...PORT_PATTERNS, VAULT_QUEUE_PATTERN]),
+        ...restrictImports([...PORT_PATTERNS, DATABASE_DRIVER_PATTERN, VAULT_QUEUE_PATTERN]),
       },
     },
     {
       files: ["src/core/**", "src/features/*/core/**"],
-      rules: restrictImports([...PORT_PATTERNS, HONO_PATTERN, VAULT_QUEUE_PATTERN]),
+      rules: restrictImports([
+        ...PORT_PATTERNS,
+        HONO_PATTERN,
+        DATABASE_DRIVER_PATTERN,
+        VAULT_QUEUE_PATTERN,
+      ]),
     },
     {
       files: ["src/core/*/vault-*.ts", "src/features/*/core/vault-*.ts"],
-      rules: restrictImports([...PORT_PATTERNS, HONO_PATTERN]),
+      rules: restrictImports([...PORT_PATTERNS, HONO_PATTERN, DATABASE_DRIVER_PATTERN]),
     },
     {
       files: ["src/core/**", "src/features/**", "src/http/**", "web/**"],
       rules: { "eslint/no-restricted-globals": ["error", ...NODE_GLOBALS] },
+    },
+    {
+      files: ["src/core/**", "src/features/**", "src/http/**"],
+      rules: {
+        "eslint/no-restricted-globals": ["error", ...NODE_GLOBALS, CORE_FETCH],
+        "eslint/no-restricted-properties": [
+          "error",
+          { object: "globalThis", property: CORE_FETCH.name, message: CORE_FETCH.message },
+        ],
+      },
     },
     {
       files: ["web/**"],

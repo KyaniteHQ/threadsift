@@ -53,6 +53,8 @@ const EXTENSION_ALIAS = /^(?:@@?|~~?)\//u;
 const LayoutSchema = z
   .object({
     tableOwners: z.record(z.string().min(1), z.array(z.string().min(1)).min(1)),
+    tableReaders: z.record(z.string().min(1), z.array(z.string().min(1)).min(1)),
+    triggerWrites: z.record(z.string().min(1), z.array(z.string().min(1)).min(1)),
     unnamedTableWrites: z.array(z.string().min(1)),
     doors: z.record(z.string().min(1), z.array(z.string().min(1)).min(1)),
     coreModules: z.array(z.string().min(1)),
@@ -165,6 +167,30 @@ export function isMisplaced(path: string): boolean {
 
 export function ownsTable(owners: ReadonlyArray<string>, path: string): boolean {
   return owners.some((owner) => (owner.endsWith("/") ? path.startsWith(owner) : path === owner));
+}
+
+const SCHEMA_FOLDER = "schema";
+
+export function moduleOf(path: string): string | null {
+  if (path.startsWith(TARGETS_ROOT)) return "targets";
+
+  const place = placeOf(path);
+
+  if (place === null) return null;
+
+  const module = place.feature ?? posix.basename(place.folder);
+
+  return module === SCHEMA_FOLDER ? null : module;
+}
+
+export function readsTable(table: string, module: string): boolean {
+  const owners = layout.tableOwners[table];
+
+  return (
+    owners === undefined ||
+    owners.some((owner) => moduleOf(owner.endsWith("/") ? `${owner}index.ts` : owner) === module) ||
+    (layout.tableReaders[table] ?? []).includes(module)
+  );
 }
 
 export function isCorePath(path: string): boolean {

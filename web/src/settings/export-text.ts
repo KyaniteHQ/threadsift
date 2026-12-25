@@ -5,7 +5,7 @@ import { groupedNumber } from "../../../src/core/contract/format.ts";
 import { MAX_ATTEMPTS } from "../../../src/core/contract/job-contract.ts";
 import {
   RESTORE_MAX_BYTES,
-  restoreDirectoryLimits,
+  RESTORE_DIRECTORY_ENTRIES,
   restoringTargets,
 } from "../../../src/core/contract/restore-contract.ts";
 import { HOUR_MS } from "../../../src/core/contract/time-units.ts";
@@ -116,8 +116,8 @@ export function oversizeLabel(entries: number, zipBytes: number): string | null 
 
   const limits = {
     bytes: byteLabel(RESTORE_MAX_BYTES),
-    container: groupedNumber(restoreDirectoryLimits("container").entries),
-    cloudflare: groupedNumber(restoreDirectoryLimits("cloudflare").entries),
+    container: groupedNumber(RESTORE_DIRECTORY_ENTRIES.container),
+    cloudflare: groupedNumber(RESTORE_DIRECTORY_ENTRIES.cloudflare),
   };
   const verdict =
     zipBytes > RESTORE_MAX_BYTES

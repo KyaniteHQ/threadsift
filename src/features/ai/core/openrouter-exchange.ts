@@ -7,6 +7,7 @@ import { SECRET_INPUT_MAX } from "../../../core/contract/secret-input.ts";
 import type { AiRuntime } from "../../../core/kernel/ai-runtime.ts";
 import { readCapped } from "../../../core/kernel/capped.ts";
 import { logFailure } from "../../../core/kernel/failure-log.ts";
+import type { Fetch } from "../../../core/kernel/network.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import { aiTransport } from "./ai-transport.ts";
 
@@ -30,7 +31,7 @@ async function cappedText(body: AsyncIterable<Uint8Array>): Promise<string> {
   return new TextDecoder().decode(bytes);
 }
 
-async function activated(send: typeof fetch, key: string, deadline: number): Promise<boolean> {
+async function activated(send: Fetch, key: string, deadline: number): Promise<boolean> {
   try {
     const response = await send(KEY_URL, {
       headers: { authorization: `Bearer ${key}` },
