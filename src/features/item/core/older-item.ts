@@ -9,7 +9,7 @@ import { DATABASE_DAY } from "../../../core/kernel/sql-expressions.ts";
 import {
   LIBRARY_CHANGED,
   libraryChanged,
-  olderDayEmpty,
+  markedNoOlder,
   showsLibrary,
 } from "../../../core/library-hold/library-identity.ts";
 import type { LibraryChanged, ShownLibrary } from "../../../core/library-hold/library-identity.ts";
@@ -78,7 +78,7 @@ export function firstPick(db: Database, day: number) {
       .update(items)
       .set({ resurfacedOn: day })
       .where(and(eq(items.id, notShownTheDayBefore(db, day)), free, isOpenDay(db, day))),
-    olderDayEmpty(db, day, free),
+    markedNoOlder(db, day, free),
   ] as const;
 }
 

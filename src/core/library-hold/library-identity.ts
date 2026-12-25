@@ -62,7 +62,7 @@ export function libraryRenamed(db: Database, when?: SQL) {
     .where(when);
 }
 
-export function olderDayEmpty(db: Database, day: number, free: SQL) {
+export function markedNoOlder(db: Database, day: number, free: SQL) {
   return db
     .update(databaseIdentity)
     .set({ noOlderOn: day })
