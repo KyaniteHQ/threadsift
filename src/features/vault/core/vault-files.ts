@@ -21,6 +21,8 @@ import { vaultNotePath } from "./vault-paths.ts";
 import { subjectFiles } from "./vault-subject-files.ts";
 import type { Reader, SubjectFiles } from "./vault-subject-files.ts";
 
+const READING_MS = 30_000;
+
 interface Prepared {
   readonly changes: ReadonlyArray<VaultChange>;
   readonly progress: ReadonlyArray<VaultProgress>;
@@ -74,6 +76,7 @@ interface FileReader extends Reader {
 interface BatchReader extends Reader {
   readonly filesOf: (subject: VaultSubject) => Promise<SubjectFiles>;
   readonly savedOf: (subject: VaultSubject) => SavedFiles;
+  readonly readUntil: number;
 }
 
 function nameOf(subject: VaultSubject): string {
@@ -200,7 +203,9 @@ async function take(
     oversized: [...taken.oversized, ...prepared.oversized],
     logMonthsChanged: taken.logMonthsChanged || prepared.logMonthsChanged,
   };
-  return prepared.complete ? take(reader, rest, next, bytes + prepared.bytes) : next;
+  return prepared.complete && Date.now() < reader.readUntil
+    ? take(reader, rest, next, bytes + prepared.bytes)
+    : next;
 }
 
 async function readyFiles(
@@ -229,7 +234,7 @@ export async function vaultFiles(
   ]);
 
   return take(
-    { ...reader, savedOf, filesOf },
+    { ...reader, savedOf, filesOf, readUntil: Date.now() + READING_MS },
     pending,
     { pending: [], complete: [], files: [], progress: [], oversized: [], logMonthsChanged: false },
     0,

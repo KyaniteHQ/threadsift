@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdtempDisposableSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 
-import { afterEach, beforeEach, describe, it } from "vitest";
+import { afterEach, beforeEach, describe, it, vi } from "vitest";
 import { z } from "zod";
 
 import { DAY_MS } from "../src/core/contract/time-units.ts";
@@ -24,6 +24,8 @@ import { nextSweep } from "./weekly-claim-fixtures.ts";
 const SETTINGS = "/api/settings/obsidian";
 
 const IMAGE_BYTES = 2 * 1024 * 1024;
+
+const MINUTE_MS = 60_000;
 
 const MONTH_MS = 31 * DAY_MS;
 
@@ -117,6 +119,35 @@ describe("the Folder Vault mirror holds every file of the library, and none that
       [...paths, ...ids.map((id) => noteOf(id))].filter((path) => !holds(path)),
       [],
     );
+  });
+
+  it("saves what it has when the files of the Items are slow to read, and goes on in the next sweep", async () => {
+    const ids = await pasteInOrder(
+      instance,
+      ["one", "two"].map((slug) => [slug, { title: slug }] as const),
+    );
+
+    await Promise.all(ids.map((id) => storeImages(instance, imagesOf(id, 1, 1, 1000))));
+    await connected();
+
+    const { files } = instance.core;
+    const read = files.get.bind(files);
+    const clock = Date.now.bind(Date);
+    let slept = 0;
+
+    vi.spyOn(Date, "now").mockImplementation(() => clock() + slept);
+    vi.spyOn(files, "get").mockImplementation((key) => {
+      slept += MINUTE_MS;
+
+      return read(key);
+    });
+
+    const written = () => ids.map((id) => holds(noteOf(id)));
+
+    await nextSweep(instance);
+    assert.deepEqual(written(), [true, false]);
+    await nextSweep(instance);
+    assert.deepEqual(written(), [true, true]);
   });
 
   it("removes a text file that the Item no longer has, and keeps its note", async () => {
