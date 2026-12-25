@@ -1,10 +1,10 @@
+import { completedAiTask } from "../../../core/ai-tasks/ai-task-lifecycle.ts";
 import { BASE_OUTPUT_TOKENS, VERIFY_INPUT, refusedAi } from "../../../core/contract/ai-contract.ts";
 import type { ModelAi } from "../../../core/contract/ai-contract.ts";
 import type { Digest } from "../../../core/contract/digest-schema.ts";
 import { logFailure } from "../../../core/kernel/failure-log.ts";
 import type { AiPorts } from "../../../core/kernel/ports.ts";
 import { aiTasks } from "../../../core/schema/ai-task-tables.ts";
-import { completedAiTask } from "./ai-task-writes.ts";
 import { failTask, runAiTask } from "./ai-tasks.ts";
 import type { SampleTask } from "./bot-task-kinds.ts";
 

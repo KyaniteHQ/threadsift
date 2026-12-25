@@ -2,7 +2,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
-import { givenUpTasks, supersededTasks } from "../ai-tasks/ai-task-rows.ts";
+import { givenUpTasks, supersededTasks } from "../ai-tasks/ai-task-lifecycle.ts";
 import { INTAKE_JOB_KINDS } from "../contract/job-contract.ts";
 import type { Database } from "../kernel/database.ts";
 import { jobOpen } from "../schema/job-tables.ts";

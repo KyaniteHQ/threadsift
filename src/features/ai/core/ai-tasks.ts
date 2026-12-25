@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
-import { failedAiTask } from "../../../core/ai-tasks/ai-task-rows.ts";
+import { failedAiTask } from "../../../core/ai-tasks/ai-task-lifecycle.ts";
 import { TEXT_DROPPED } from "../../../core/ai-tasks/ai-task-state.ts";
 import { AI_DEADLINE_MS, refusedAi } from "../../../core/contract/ai-contract.ts";
 import type {

@@ -1,8 +1,8 @@
 import { exists, notExists, sql, and, eq, gt, isNotNull, lte, or } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
-import { supersededTasks } from "../../../core/ai-tasks/ai-task-rows.ts";
-import { ANSWERED } from "../../../core/ai-tasks/ai-task-state.ts";
+import { supersededTasks } from "../../../core/ai-tasks/ai-task-lifecycle.ts";
+import { ANSWERED, UNSENT } from "../../../core/ai-tasks/ai-task-state.ts";
 import { BOT_RELEASE_PREFIX, releaseNumber } from "../../../core/contract/bot-install-contract.ts";
 import { HOP_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
@@ -11,7 +11,6 @@ import { bestEffort } from "../../../core/kernel/failure-log.ts";
 import { holdsNoRow } from "../../../core/kernel/guards.ts";
 import { holdsNoRestore } from "../../../core/library-hold/restore-hold.ts";
 import { threadsiftBot, aiTasks } from "../../../core/schema/schema.ts";
-import { UNSENT } from "./ai-task-progress.ts";
 import { botReachesRelease } from "./bot-release-ready.ts";
 import type { SampleTask } from "./bot-task-kinds.ts";
 import { wakeOwner, BOT_TASK_DEADLINE_MS } from "./bot-task-start.ts";

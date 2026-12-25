@@ -1,16 +1,13 @@
-import { and, eq } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
-import { ENDED_TEXT, RUNNING } from "../../../core/ai-tasks/ai-task-state.ts";
+import { openedAiTask } from "../../../core/ai-tasks/ai-task-lifecycle.ts";
 import type { GROK_BOT_EXECUTOR, TEXT_DROPPED } from "../../../core/ai-tasks/ai-task-state.ts";
 import type { AiConnection } from "../../../core/contract/ai-contract.ts";
 import type { Provider } from "../../../core/contract/provider-families.ts";
 import { spendCall } from "../../../core/jobs/job-single-call.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { heldBatch } from "../../../core/library-hold/restore-hold.ts";
-import { aiTasks } from "../../../core/schema/schema.ts";
 import type { JobClaim } from "../../../core/schema/schema.ts";
-import { mayComplete } from "./ai-task-progress.ts";
 
 export type TaskPurpose =
   | { readonly purpose: "work" | "verify"; readonly release: null }
@@ -44,31 +41,10 @@ export async function insertTask(
   condition: Readonly<SQLWrapper>,
   spent: JobClaim | null = null,
 ) {
-  const insert = db
-    .insert(aiTasks)
-    .values({ ...task, state: "running" })
-    .returning({ id: aiTasks.id });
+  const insert = openedAiTask(db, task);
   const written =
     spent === null
       ? await heldBatch(db, [insert] as const, condition)
       : await heldBatch(db, [insert, spendCall(db, spent)] as const, condition);
   return written?.[0][0] ?? null;
-}
-
-interface CompletedTask<Result> {
-  readonly taskId: number;
-  readonly result: Result;
-}
-
-export function completedAiTask<Result>(db: Database, task: Readonly<CompletedTask<Result>>) {
-  return db
-    .update(aiTasks)
-    .set({
-      ...ENDED_TEXT,
-      state: "done",
-      result: JSON.stringify(task.result),
-      refusal: null,
-      status: null,
-    })
-    .where(and(eq(aiTasks.id, task.taskId), RUNNING, mayComplete()));
 }

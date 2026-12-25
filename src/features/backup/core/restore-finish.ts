@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 
-import { supersededTasks } from "../../../core/ai-tasks/ai-task-rows.ts";
+import { supersededTasks } from "../../../core/ai-tasks/ai-task-lifecycle.ts";
 import { QUEUED_DIGESTS } from "../../../core/contract/restore-contract.ts";
 import { requeuingDigests } from "../../../core/digest-state/digest-sweep.ts";
 import type { JobOutcome, JobPorts, JobWrites } from "../../../core/jobs/job-outcome.ts";

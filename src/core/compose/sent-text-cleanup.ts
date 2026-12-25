@@ -1,4 +1,4 @@
-import { leftoverTextsCleared } from "../ai-tasks/ai-task-rows.ts";
+import { leftoverTextsCleared } from "../ai-tasks/ai-task-text.ts";
 import { HOUR_MS } from "../contract/time-units.ts";
 import { claimingRun } from "../jobs/scheduled-run.ts";
 import type { Database } from "../kernel/database.ts";
