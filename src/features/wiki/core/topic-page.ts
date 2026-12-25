@@ -10,7 +10,7 @@ import type {
 } from "../../../core/contract/topic-overview-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
-import { digests, items, topicPages } from "../../../core/kernel/schema.ts";
+import { digests, items, topicPages } from "../../../core/schema/schema.ts";
 import { readDisagreements } from "./known-disagreements.ts";
 import { hasOpenOverview, notBuiltFrom } from "./topic-coverage.ts";
 import { topicItems } from "./topic-items.ts";

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { it } from "vitest";
 
-import { listedKeys } from "../src/core/kernel/file-pages.ts";
+import { listedKeys } from "../src/core/stored-files/file-pages.ts";
 import { fresh, restoredVersion, savedX } from "./restore-generation-fixtures.ts";
 import { appliedUnderLease } from "./x-lease-apply.ts";
 

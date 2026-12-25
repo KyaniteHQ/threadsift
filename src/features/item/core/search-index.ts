@@ -1,8 +1,8 @@
 import { and, asc, between, eq, gt, isNull, sql } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
-import { searchParts } from "../../../core/kernel/schema.ts";
-import type { SearchPartKind } from "../../../core/kernel/search-tables.ts";
+import { searchParts } from "../../../core/schema/schema.ts";
+import type { SearchPartKind } from "../../../core/schema/search-tables.ts";
 import { CHUNK_TRIGGER_BYTES, partFolded, splitsInChunks } from "./search-chunks.ts";
 import { chunkedPendingPart } from "./search.ts";
 

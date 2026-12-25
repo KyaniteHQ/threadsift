@@ -5,10 +5,10 @@ import { StoredJudgedSchema } from "../../../core/contract/x-verdict.ts";
 import type { Judged } from "../../../core/contract/x-verdict.ts";
 import { StoredXThreadSchema } from "../../../core/contract/x-wire.ts";
 import type { XThreadValue } from "../../../core/contract/x-wire.ts";
+import { readSuppliedDigest } from "../../../core/digest-state/supplied-digest.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
-import { xVerifications } from "../../../core/kernel/schema.ts";
-import { readSuppliedDigest } from "../../../core/kernel/supplied-digest.ts";
+import { xVerifications } from "../../../core/schema/schema.ts";
 
 export interface Verification {
   readonly revision: number;

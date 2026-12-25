@@ -1,10 +1,10 @@
 import type { DigestFailure } from "../../../core/contract/digest-failure.ts";
+import { markDigest, unusableInput } from "../../../core/digest-state/digest-marker.ts";
+import { settled } from "../../../core/jobs/job-outcome.ts";
+import type { ClaimedItemJob, JobOutcome, JobPorts } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { markDigest, unusableInput } from "../../../core/kernel/digest-marker.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
-import { guardedOutcome } from "../../../core/kernel/guarded-outcome.ts";
-import { settled } from "../../../core/kernel/job-outcome.ts";
-import type { ClaimedItemJob, JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
+import { guardedOutcome } from "../../ai/core/guarded-outcome.ts";
 import { readCatalog } from "../../wiki/core/catalog.ts";
 import { hoppedPage } from "./digest-hop.ts";
 import { generationCurrent } from "./digest-input.ts";

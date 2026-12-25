@@ -6,12 +6,12 @@ import type { VerifyResultSchema } from "../../../core/contract/ai-settings-cont
 import { ModelDigestSchema } from "../../../core/contract/digest-schema.ts";
 import { VERIFY_WAIT_MS } from "../../../core/contract/grok-bot-contract.ts";
 import { pause } from "../../../core/contract/pause.ts";
-import { failedAiTask } from "../../../core/kernel/ai-task-rows.ts";
-import { stateOf } from "../../../core/kernel/ai-task-state.ts";
-import type { AiTaskRow } from "../../../core/kernel/ai-task-state.ts";
+import { failedAiTask } from "../../../core/jobs/ai-task-rows.ts";
+import { stateOf } from "../../../core/jobs/ai-task-state.ts";
+import type { AiTaskRow } from "../../../core/jobs/ai-task-state.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
-import { aiTasks } from "../../../core/kernel/schema.ts";
+import { aiTasks } from "../../../core/schema/schema.ts";
 
 const VERIFY_POLL_MS = 1000;
 

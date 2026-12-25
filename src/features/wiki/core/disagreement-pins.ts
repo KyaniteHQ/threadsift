@@ -1,10 +1,10 @@
 import { and, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
+import { currentDisagreementPin } from "../../../core/digest-state/disagreement-sql.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { currentDisagreementPin } from "../../../core/kernel/disagreement-sql.ts";
-import { disagreementPins, itemsDisagreeProposals } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
+import { disagreementPins, itemsDisagreeProposals } from "../../../core/schema/schema.ts";
 import { pairKey } from "./pair-key.ts";
 
 export function pairPinned(first: Readonly<SQLWrapper>, second: Readonly<SQLWrapper>): SQL {

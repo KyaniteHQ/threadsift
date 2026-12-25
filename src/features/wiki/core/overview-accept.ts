@@ -1,9 +1,9 @@
 import { eq, sql } from "drizzle-orm";
 
-import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { libraryChanged, showsLibrary } from "../../../core/kernel/library-identity.ts";
-import type { ShownLibrary } from "../../../core/kernel/library-identity.ts";
-import { overviewGapProposals, proposals } from "../../../core/kernel/schema.ts";
+import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
+import { libraryChanged, showsLibrary } from "../../../core/library-hold/library-identity.ts";
+import type { ShownLibrary } from "../../../core/library-hold/library-identity.ts";
+import { overviewGapProposals, proposals } from "../../../core/schema/schema.ts";
 import { startOverview } from "./overview-start.ts";
 import { proposalAccepted } from "./proposal-lifecycle.ts";
 import { hasUncovered, overviewGap } from "./topic-coverage.ts";

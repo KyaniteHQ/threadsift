@@ -3,12 +3,12 @@ import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { SubqueryWithSelection } from "drizzle-orm/sqlite-core";
 
 import type { BuiltFrom, OverviewFailure } from "../../../core/contract/topic-overview-contract.ts";
-import { GROK_BOT_EXECUTOR } from "../../../core/kernel/ai-task-state.ts";
+import { GROK_BOT_EXECUTOR } from "../../../core/jobs/ai-task-state.ts";
+import { closeMatchingJobs } from "../../../core/jobs/job-close.ts";
+import type { ClaimedTopicJob } from "../../../core/jobs/job-outcome.ts";
+import { jobIsOpen } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { closeMatchingJobs } from "../../../core/kernel/job-close.ts";
-import type { ClaimedTopicJob } from "../../../core/kernel/job-outcome.ts";
-import { jobIsOpen } from "../../../core/kernel/job-rows.ts";
-import { aiTasks, jobs, topicPages, topics } from "../../../core/kernel/schema.ts";
+import { aiTasks, jobs, topicPages, topics } from "../../../core/schema/schema.ts";
 import { coverageGaps } from "./topic-coverage.ts";
 import { openingOverview } from "./topic-departure.ts";
 import { overviewContextField } from "./topic-overview-context.ts";

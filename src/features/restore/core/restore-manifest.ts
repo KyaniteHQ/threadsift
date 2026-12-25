@@ -2,10 +2,10 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { restoreFilesPrefix, restorePartKey } from "../../../core/contract/file-keys.ts";
-import { listedKeys } from "../../../core/kernel/file-pages.ts";
 import type { FileStore } from "../../../core/kernel/file-store.ts";
-import { restoreRuns } from "../../../core/kernel/schema.ts";
-import type { RestoreRow } from "../../../core/kernel/schema.ts";
+import { restoreRuns } from "../../../core/schema/schema.ts";
+import type { RestoreRow } from "../../../core/schema/schema.ts";
+import { listedKeys } from "../../../core/stored-files/file-pages.ts";
 
 type Upload = Readonly<Pick<RestoreRow, "id" | "parts" | "partManifest">>;
 

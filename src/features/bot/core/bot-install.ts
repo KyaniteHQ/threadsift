@@ -12,7 +12,7 @@ import type {
   BotUpdateView,
 } from "../../../core/contract/bot-install-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { AUTO_INSTALL_DEFAULT, agentTokens, threadsiftBot } from "../../../core/kernel/schema.ts";
+import { AUTO_INSTALL_DEFAULT, agentTokens, threadsiftBot } from "../../../core/schema/schema.ts";
 import { createToken } from "../../access/core/tokens.ts";
 import { EXPECTED_BOT_RELEASE } from "./expected-bot-release.ts";
 

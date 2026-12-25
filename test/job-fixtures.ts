@@ -2,7 +2,7 @@ import { vi } from "vitest";
 import type { TestContext } from "vitest";
 import { z } from "zod";
 
-import type { RunJobKind } from "../src/core/kernel/job-rows.ts";
+import type { RunJobKind } from "../src/core/jobs/job-rows.ts";
 import type { Instance } from "./instance.ts";
 import { until } from "./library-fixtures.ts";
 

@@ -2,9 +2,9 @@ import { and, eq, isNotNull, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Database } from "../../../core/kernel/database.ts";
-import { copiesOf, capturedFiles } from "../../../core/kernel/item-file-objects.ts";
-import type { MediaKind, MediaOutcome, MediaRole } from "../../../core/kernel/media-tables.ts";
-import { media } from "../../../core/kernel/schema.ts";
+import type { MediaKind, MediaOutcome, MediaRole } from "../../../core/schema/media-tables.ts";
+import { media } from "../../../core/schema/schema.ts";
+import { copiesOf, capturedFiles } from "../../../core/stored-files/item-file-objects.ts";
 import type { MediaRowValue } from "./article-images.ts";
 
 const FIELD = (name: string) => sql.raw(`json_extract(value, '$.${name}')`);

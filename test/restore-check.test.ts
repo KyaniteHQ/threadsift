@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { RestoreStatusSchema } from "../src/core/contract/restore-contract.ts";
 import type { RestoreRefusal } from "../src/core/contract/restore-contract.ts";
-import { listedKeys } from "../src/core/kernel/file-pages.ts";
+import { listedKeys } from "../src/core/stored-files/file-pages.ts";
 import { exportedZip, savedLibrary } from "./export-restore-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { until } from "./library-fixtures.ts";

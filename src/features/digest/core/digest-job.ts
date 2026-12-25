@@ -1,8 +1,8 @@
 import { INTAKE_JOB_KINDS } from "../../../core/contract/job-contract.ts";
-import { keptNotUpdated, markAttemptsSpent } from "../../../core/kernel/digest-marker.ts";
-import { owedDigest } from "../../../core/kernel/digest-opening.ts";
-import type { ClaimedItemJob, JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { defineItemJob } from "../../../core/kernel/job-spec.ts";
+import { keptNotUpdated, markAttemptsSpent } from "../../../core/digest-state/digest-marker.ts";
+import { owedDigest } from "../../../core/digest-state/digest-opening.ts";
+import type { ClaimedItemJob, JobOutcome, JobPorts } from "../../../core/jobs/job-outcome.ts";
+import { defineItemJob } from "../../../core/jobs/job-spec.ts";
 import { enqueueOverviewsOf } from "../../wiki/core/topic-departure.ts";
 import { DIGEST_DEADLINE_MS } from "./digest-hop.ts";
 import { DIGEST_INPUT, readForPublishing } from "./digest-input.ts";

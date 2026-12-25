@@ -1,9 +1,9 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 
 import { DISAGREEMENTS_SHOWN } from "../../../core/contract/topic-overview-contract.ts";
+import { disagreementInTopic } from "../../../core/digest-state/disagreement-sql.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { disagreementInTopic } from "../../../core/kernel/disagreement-sql.ts";
-import { disagreementPins } from "../../../core/kernel/schema.ts";
+import { disagreementPins } from "../../../core/schema/schema.ts";
 import { firstDigest, firstItem, secondDigest, secondItem } from "./disagreement-rows.ts";
 
 interface Cursor {

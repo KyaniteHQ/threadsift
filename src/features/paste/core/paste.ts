@@ -2,7 +2,7 @@ import type { Digest } from "../../../core/contract/digest-schema.ts";
 import type { SuppliedPage } from "../../../core/contract/supplied-page.ts";
 import type { ThreadAnswers } from "../../../core/contract/thread-answers.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import type { Closed } from "../../../core/kernel/restore-hold.ts";
+import type { Closed } from "../../../core/library-hold/restore-hold.ts";
 import type { Budgeted } from "../../access/core/agent-token-budget.ts";
 import type { Caller } from "../../access/core/caller.ts";
 import { admitted } from "./admission.ts";

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { it } from "vitest";
 import { z } from "zod";
 
-import { digests } from "../src/core/kernel/schema.ts";
+import { digests } from "../src/core/schema/schema.ts";
 import { keptByRevision } from "./guarded-delete-fixtures.ts";
 import { selectorIn } from "./highlight-selector.ts";
 import type { Instance, Json } from "./instance.ts";

@@ -8,7 +8,7 @@ import {
   openOperationsCell,
 } from "../../../core/contract/open-work.ts";
 import { RESTORE_LINE_BYTES } from "../../../core/contract/restore-contract.ts";
-import { capturesItem, isStoredPage } from "../../../core/kernel/captured-page.ts";
+import { capturesItem, isStoredPage } from "../../../core/jobs/captured-page.ts";
 
 type Cells = Readonly<Record<string, string | number | null>>;
 

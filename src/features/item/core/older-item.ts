@@ -5,16 +5,16 @@ import type { OlderSwapRequest, ShelfItem } from "../../../core/contract/shelf-c
 import { DAY_MS } from "../../../core/contract/time-units.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { holdsNoRow } from "../../../core/kernel/guards.ts";
+import { DATABASE_DAY } from "../../../core/kernel/sql-expressions.ts";
 import {
   LIBRARY_CHANGED,
   libraryChanged,
   showsLibrary,
-} from "../../../core/kernel/library-identity.ts";
-import type { LibraryChanged, ShownLibrary } from "../../../core/kernel/library-identity.ts";
-import { heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
-import type { Closed } from "../../../core/kernel/restore-hold.ts";
-import { IS_READ, databaseIdentity, items } from "../../../core/kernel/schema.ts";
-import { DATABASE_DAY } from "../../../core/kernel/sql-expressions.ts";
+} from "../../../core/library-hold/library-identity.ts";
+import type { LibraryChanged, ShownLibrary } from "../../../core/library-hold/library-identity.ts";
+import { heldBatch, isClosed, whileOpen } from "../../../core/library-hold/restore-hold.ts";
+import type { Closed } from "../../../core/library-hold/restore-hold.ts";
+import { IS_READ, databaseIdentity, items } from "../../../core/schema/schema.ts";
 import { HOLDS_CONTENT } from "./holds-content.ts";
 import { ORDER } from "./item-selection.ts";
 import { shelfItemOf, shelfItems } from "./shelf-item.ts";

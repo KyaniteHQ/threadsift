@@ -12,15 +12,15 @@ import {
   entering,
 } from "../../../core/contract/restore-contract.ts";
 import type { Cursor } from "../../../core/contract/restore-contract.ts";
+import type { JobOutcome, JobPorts, JobWrites } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import type { JobOutcome, JobPorts, JobWrites } from "../../../core/kernel/job-outcome.ts";
 import {
   NEW_DATABASE_IDENTITY,
   RENAMED_TALLY,
   databaseIdentity,
   restoreRuns,
-} from "../../../core/kernel/schema.ts";
-import type { RestoreRow } from "../../../core/kernel/schema.ts";
+} from "../../../core/schema/schema.ts";
+import type { RestoreRow } from "../../../core/schema/schema.ts";
 import { bytesAt, entrySpan } from "../../archive/core/zip-read.ts";
 import type { ZipSource } from "../../archive/core/zip-read.ts";
 import { resetCheckProgress } from "../../x/core/x-check.ts";

@@ -1,11 +1,11 @@
 import { and, asc, eq } from "drizzle-orm";
 
+import { digestOn, ITEM_TAG_ORDER } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { digestOn, ITEM_TAG_ORDER } from "../../../core/kernel/digest-stored.ts";
 import { itemTitle } from "../../../core/kernel/item-title.ts";
-import { jobOpen } from "../../../core/kernel/job-tables.ts";
-import { digests, items, jobs, relatedItems, itemTags, tags } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
+import { jobOpen } from "../../../core/schema/job-tables.ts";
+import { digests, items, jobs, relatedItems, itemTags, tags } from "../../../core/schema/schema.ts";
 
 export function digestRows(db: Database, itemId: number) {
   return db

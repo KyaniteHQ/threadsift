@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { z } from "zod";
 
-import type { ClaimOf } from "../src/core/kernel/job-outcome.ts";
+import type { ClaimOf } from "../src/core/jobs/job-outcome.ts";
 import { sendBotTask } from "../src/features/ai/core/bot-task-send.ts";
 import { ownerOf, startBotTask } from "../src/features/ai/core/bot-task-start.ts";
 import { xIntakeKind } from "../src/features/x/core/x-intake.ts";

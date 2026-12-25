@@ -3,7 +3,7 @@ import type { SQL } from "drizzle-orm";
 
 import { PAGE_SIZE } from "../../../core/contract/paging.ts";
 import type { ListedState, ProposalKind } from "../../../core/contract/proposal-contract.ts";
-import { proposals } from "../../../core/kernel/schema.ts";
+import { proposals } from "../../../core/schema/schema.ts";
 
 export const PAGE_ROWS = PAGE_SIZE + 1;
 

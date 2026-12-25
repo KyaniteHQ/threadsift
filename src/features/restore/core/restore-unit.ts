@@ -2,20 +2,32 @@ import { and, eq, exists, inArray, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { ElapsedDeadline } from "../../../core/contract/deadline.ts";
+import type { RestoreRefusal } from "../../../core/contract/restore-contract.ts";
+import type { JobOutcome, JobWrites, SettledOutcome } from "../../../core/jobs/job-outcome.ts";
+import { openingRunJob } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { insertGuard } from "../../../core/kernel/guards.ts";
-import type { JobOutcome, JobWrites, SettledOutcome } from "../../../core/kernel/job-outcome.ts";
-import { openingRunJob } from "../../../core/kernel/job-rows.ts";
-import { mirrorAfter } from "../../../core/kernel/restore-hold.ts";
-import type { Ending } from "../../../core/kernel/restore-hold.ts";
-import { restoreChanges, restoreRuns } from "../../../core/kernel/schema.ts";
-import type { RestoreRow } from "../../../core/kernel/schema.ts";
+import { restoreChanges, restoreRuns } from "../../../core/schema/schema.ts";
+import type { RestoreRow } from "../../../core/schema/schema.ts";
+import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 import { selectedParts } from "./restore-manifest.ts";
 import { restoreById } from "./restore-state.ts";
 
 const FENCE_MS = 2000;
 
 const HOLDS_IN_A_GUARD = 6;
+
+type Ending =
+  | {
+      readonly state: "done" | "cancelled";
+      readonly finishedAt: number;
+      readonly updatedAt: number;
+    }
+  | { readonly state: "failed"; readonly failure: RestoreRefusal; readonly updatedAt: number };
+
+function mirrorAfter(db: Database, ending: Ending["state"]) {
+  return ending === "failed" ? [] : STALE.library(db);
+}
 
 export type UnitFence = (step: string) => Promise<void>;
 

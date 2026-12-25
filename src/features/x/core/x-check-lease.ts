@@ -2,13 +2,13 @@ import { eq, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import { MINUTE_MS } from "../../../core/contract/time-units.ts";
+import { claimingRun } from "../../../core/jobs/scheduled-run.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { bestEffort } from "../../../core/kernel/failure-log.ts";
 import { guardHolds, holdsNoRow } from "../../../core/kernel/guards.ts";
-import { libraryRead, showsLibrary } from "../../../core/kernel/library-identity.ts";
-import { holdsNoRestore } from "../../../core/kernel/restore-hold.ts";
-import { claimingRun } from "../../../core/kernel/scheduled-run.ts";
-import { databaseIdentity, scheduledRuns } from "../../../core/kernel/schema.ts";
+import { libraryRead, showsLibrary } from "../../../core/library-hold/library-identity.ts";
+import { holdsNoRestore } from "../../../core/library-hold/restore-hold.ts";
+import { databaseIdentity, scheduledRuns } from "../../../core/schema/schema.ts";
 
 const LEASE_PREFIX = "x-check-lease:";
 

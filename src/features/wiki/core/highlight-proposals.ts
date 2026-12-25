@@ -1,18 +1,18 @@
 import { and, desc, eq, exists, inArray, ne, not, notExists, sql } from "drizzle-orm";
 
+import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { guardedBatch } from "../../../core/kernel/guards.ts";
 import { itemTitle } from "../../../core/kernel/item-title.ts";
-import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { showsLibrary } from "../../../core/kernel/library-identity.ts";
-import type { ShownLibrary } from "../../../core/kernel/library-identity.ts";
+import { showsLibrary } from "../../../core/library-hold/library-identity.ts";
+import type { ShownLibrary } from "../../../core/library-hold/library-identity.ts";
 import {
   digests,
   highlightLostProposals,
   highlights,
   items,
   proposals,
-} from "../../../core/kernel/schema.ts";
+} from "../../../core/schema/schema.ts";
 import { removalWrites } from "../../item/core/highlight-removal.ts";
 import type { ProposalKindSpec } from "./proposal-kind.ts";
 import { proposalAccepted } from "./proposal-lifecycle.ts";

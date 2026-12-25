@@ -12,7 +12,7 @@ import {
 import type { Database } from "../../../core/kernel/database.ts";
 import { answeringRefusal, guardedBatch, insertGuard } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { owner, pendingOwnerKeys, spentResetCodes } from "../../../core/kernel/schema.ts";
+import { owner, pendingOwnerKeys, spentResetCodes } from "../../../core/schema/schema.ts";
 import { refused } from "./access-refusal.ts";
 import type { Refused } from "./access-refusal.ts";
 import type { LogRecovery } from "./log-recovery.ts";

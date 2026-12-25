@@ -1,8 +1,8 @@
 import { z } from "zod";
 
 import { hex, joinedBytes } from "../../../core/contract/encoding.ts";
-import { vaultFailure } from "../../../core/kernel/vault-failure.ts";
-import type { VaultEntry, VaultListing } from "../../../core/kernel/vault-paths.ts";
+import { vaultFailure } from "./vault-failure.ts";
+import type { VaultEntry, VaultListing } from "./vault-paths.ts";
 import type { vaultRequest } from "./vault-request.ts";
 
 const VaultShaSchema = z.object({ sha: z.string().regex(/^[\da-f]{40}$/u) });

@@ -4,9 +4,9 @@ import { AI_INPUT_BYTES } from "../../../core/contract/ai-contract.ts";
 import { utf8Length } from "../../../core/contract/encoding.ts";
 import { WEEKLY_TASK } from "../../../core/contract/proposal-contract.ts";
 import type { MergeKind } from "../../../core/contract/proposal-contract.ts";
+import { MAX_STALE_REQUEUES } from "../../../core/jobs/job-retry.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { MAX_STALE_REQUEUES } from "../../../core/kernel/job-retry.ts";
-import { aiTasks } from "../../../core/kernel/schema.ts";
+import { aiTasks } from "../../../core/schema/schema.ts";
 import { MERGE } from "./merge-kinds.ts";
 import type { Sent, SentName } from "./proposal-sent.ts";
 

@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import { FILE_ROUTE } from "../../../core/contract/file-keys.ts";
 import { XAttributionSchema } from "../../../core/contract/x-attribution.ts";
 import { QuoteChainSchema } from "../../../core/contract/x-post-contract.ts";
-import { items, media, xAuthors, xPosts } from "../../../core/kernel/schema.ts";
+import { items, media, xAuthors, xPosts } from "../../../core/schema/schema.ts";
 
 export const X_READER_COLUMNS = {
   xAttribution:

@@ -2,16 +2,12 @@ import { eq, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { SuppliedDigest } from "../../../core/contract/digest-schema.ts";
-import { pageDiscarded } from "../../../core/kernel/captured-page.ts";
+import { DROP_SUPPLIED, suppliedChangeOf } from "../../../core/digest-state/supplied-digest.ts";
+import { pageDiscarded } from "../../../core/jobs/captured-page.ts";
+import type { AnchoredOutcome, JobFiles, SettledOutcome } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import type {
-  AnchoredOutcome,
-  JobFiles,
-  SettledOutcome,
-} from "../../../core/kernel/job-outcome.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { items } from "../../../core/kernel/schema.ts";
-import { DROP_SUPPLIED, suppliedChangeOf } from "../../../core/kernel/supplied-digest.ts";
+import { items } from "../../../core/schema/schema.ts";
 import type { MediaRowValue } from "../../media/core/article-images.ts";
 import type { Concluded } from "../../media/core/details.ts";
 import { mediaWrites } from "../../media/core/media-writes.ts";

@@ -1,13 +1,13 @@
 import { eq } from "drizzle-orm";
 
 import type { Link } from "../../../core/contract/links.ts";
+import type { SuppliedChange } from "../../../core/digest-state/supplied-digest.ts";
+import { closeItemJobs } from "../../../core/jobs/job-close.ts";
+import { NO_FILES } from "../../../core/jobs/job-outcome.ts";
+import type { AnchoredOutcome } from "../../../core/jobs/job-outcome.ts";
 import { settledInOrder } from "../../../core/kernel/in-order.ts";
-import { closeItemJobs } from "../../../core/kernel/job-close.ts";
-import { NO_FILES } from "../../../core/kernel/job-outcome.ts";
-import type { AnchoredOutcome } from "../../../core/kernel/job-outcome.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { items } from "../../../core/kernel/schema.ts";
-import type { SuppliedChange } from "../../../core/kernel/supplied-digest.ts";
+import { items } from "../../../core/schema/schema.ts";
 import { itemMediaDropped } from "../../media/core/media-removal.ts";
 import type { StoredThread } from "../../thread/core/stored-thread.ts";
 import { ownerOf, threadWrites } from "../../thread/core/thread-store.ts";

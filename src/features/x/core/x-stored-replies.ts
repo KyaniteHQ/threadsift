@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
-import { threadComments, xPosts } from "../../../core/kernel/schema.ts";
+import { threadComments, xPosts } from "../../../core/schema/schema.ts";
 import type { StoredThread, XThread } from "../../thread/core/stored-thread.ts";
 import { latestGeneration } from "../../thread/core/thread-generation.ts";
 

@@ -2,13 +2,13 @@ import { eq, sql } from "drizzle-orm";
 
 import { CommentId } from "../../../core/contract/comment-id.ts";
 import type { Digest, ModelDigest } from "../../../core/contract/digest-schema.ts";
-import { supersededTasks } from "../../../core/kernel/ai-task-rows.ts";
+import { supersededTasks } from "../../../core/jobs/ai-task-rows.ts";
+import type { JobOutcome } from "../../../core/jobs/job-outcome.ts";
+import { MAX_STALE_REQUEUES } from "../../../core/jobs/job-retry.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { guardedOutcome } from "../../../core/kernel/guarded-outcome.ts";
-import type { JobOutcome } from "../../../core/kernel/job-outcome.ts";
-import { MAX_STALE_REQUEUES } from "../../../core/kernel/job-retry.ts";
-import { aiTasks, items } from "../../../core/kernel/schema.ts";
+import { aiTasks, items } from "../../../core/schema/schema.ts";
 import type { Stored } from "../../ai/core/ai-kind-types.ts";
+import { guardedOutcome } from "../../ai/core/guarded-outcome.ts";
 import { anchoredOutcome, commentIdsOf } from "../../item/core/highlight-publish.ts";
 import type { AnchorSnapshot, Publication } from "../../item/core/highlight-publish.ts";
 import {

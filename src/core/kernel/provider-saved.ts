@@ -1,8 +1,8 @@
 import { sql } from "drizzle-orm";
 
 import { GROK_BOT_PROVIDER } from "../contract/provider-families.ts";
+import { grokBotSettings, settings } from "../schema/schema.ts";
 import type { Database } from "./database.ts";
-import { grokBotSettings, settings } from "./schema.ts";
 
 const GROK_BOT_ROW = {
   id: 1,

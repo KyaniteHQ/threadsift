@@ -8,11 +8,15 @@ import {
   RESTORE_FILE_ENTRIES,
   entering,
 } from "../../../core/contract/restore-contract.ts";
+import type { JobOutcome, JobPorts } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { FileStore } from "../../../core/kernel/file-store.ts";
-import { physicalKey, publication, reserveFiles } from "../../../core/kernel/item-file-objects.ts";
-import type { JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
-import type { RestoreRow } from "../../../core/kernel/schema.ts";
+import type { RestoreRow } from "../../../core/schema/schema.ts";
+import {
+  physicalKey,
+  publication,
+  reserveFiles,
+} from "../../../core/stored-files/item-file-objects.ts";
 import { entriesBytes } from "../../archive/core/zip-read.ts";
 import type { ZipDirectory, ZipSource } from "../../archive/core/zip-read.ts";
 import { NAMED_FILES, repairedMissing } from "./named-files.ts";

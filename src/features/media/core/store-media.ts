@@ -4,7 +4,7 @@ import {
   isXImageUrl,
   isXProfileImage,
 } from "../../../core/contract/x-images.ts";
-import type { ClaimedIntakeJob, JobPorts } from "../../../core/kernel/job-outcome.ts";
+import type { ClaimedIntakeJob, JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { offsetAfter, scanMarkdown } from "../../../core/kernel/markdown-images.ts";
 import { prepareMedia } from "./article-images.ts";
 import type { ImageRules, MediaRowValue } from "./article-images.ts";

@@ -5,7 +5,7 @@ import { maxSpendBefore } from "../../../core/contract/x-api-contract.ts";
 import type { XApiSpend } from "../../../core/contract/x-api-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { guardedBatch } from "../../../core/kernel/guards.ts";
-import { xApiItemSpend, xApiSpend } from "../../../core/kernel/schema.ts";
+import { xApiItemSpend, xApiSpend } from "../../../core/schema/schema.ts";
 
 const DAY_LENGTH = "YYYY-MM-DD".length;
 

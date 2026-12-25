@@ -1,6 +1,6 @@
 import { PROPOSAL_KINDS } from "../../../core/contract/proposal-contract.ts";
 import type { ProposalKind } from "../../../core/contract/proposal-contract.ts";
-import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
+import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { ITEMS_DISAGREE } from "./disagreement-proposal.ts";
 import { LOST_HIGHLIGHT } from "./highlight-proposals.ts";
 import { mergeProposal } from "./merge-proposal.ts";

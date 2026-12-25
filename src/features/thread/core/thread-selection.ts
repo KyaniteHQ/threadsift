@@ -2,10 +2,10 @@ import { and, asc, desc, eq, isNotNull, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
+import { currentDigestGeneration } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { currentDigestGeneration } from "../../../core/kernel/digest-stored.ts";
-import { items, threadComments, threads } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
+import { items, threadComments, threads } from "../../../core/schema/schema.ts";
 
 export interface CommentCandidate {
   readonly id: string;

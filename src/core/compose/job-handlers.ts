@@ -7,7 +7,7 @@ import { disagreementProposalsHandler } from "../../features/wiki/core/disagreem
 import { proposalsHandler, topicProposalsHandler } from "../../features/wiki/core/proposal-job.ts";
 import { topicOverviewHandler } from "../../features/wiki/core/topic-overview-job.ts";
 import { xVerifyHandler } from "../../features/x/core/x-verify-job.ts";
-import type { Specs } from "../kernel/job-spec.ts";
+import type { Specs } from "../jobs/job-spec.ts";
 
 export const HANDLERS = {
   fetch: fetchHandler,

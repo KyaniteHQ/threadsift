@@ -10,7 +10,7 @@ import type { XCheckFailure, XCheckSlice } from "../../../core/contract/x-api-co
 import { complianceJobName } from "../../../core/contract/x-compliance-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { guardedWrite } from "../../../core/kernel/guards.ts";
-import { xChecks } from "../../../core/kernel/schema.ts";
+import { xChecks } from "../../../core/schema/schema.ts";
 import { holdsOpenLibrary, openLibrary } from "./x-check-lease.ts";
 import type { CheckLease } from "./x-check-lease.ts";
 

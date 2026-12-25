@@ -5,8 +5,8 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { logFailure, readOrAssume } from "../../../core/kernel/failure-log.ts";
 import { guardHolds } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { isClosed } from "../../../core/kernel/restore-hold.ts";
-import { settings } from "../../../core/kernel/schema.ts";
+import { isClosed } from "../../../core/library-hold/restore-hold.ts";
+import { settings } from "../../../core/schema/schema.ts";
 import { saveWithDigests } from "./ai-settings.ts";
 import type { PreparedSave } from "./ai-settings.ts";
 

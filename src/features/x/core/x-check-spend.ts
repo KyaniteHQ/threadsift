@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import { answeringRefusal, guardedBatch, insertGuard } from "../../../core/kernel/guards.ts";
-import { xApiSpend } from "../../../core/kernel/schema.ts";
+import { xApiSpend } from "../../../core/schema/schema.ts";
 import { holdsOpenLibrary } from "./x-check-lease.ts";
 import type { CheckLease } from "./x-check-lease.ts";
 

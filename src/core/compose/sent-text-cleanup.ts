@@ -1,8 +1,8 @@
 import { HOUR_MS } from "../contract/time-units.ts";
-import { leftoverTextsCleared } from "../kernel/ai-task-rows.ts";
+import { leftoverTextsCleared } from "../jobs/ai-task-rows.ts";
+import { claimingRun } from "../jobs/scheduled-run.ts";
 import type { Database } from "../kernel/database.ts";
-import { heldBatch, holdsNoRestore, whileOpen } from "../kernel/restore-hold.ts";
-import { claimingRun } from "../kernel/scheduled-run.ts";
+import { heldBatch, holdsNoRestore, whileOpen } from "../library-hold/restore-hold.ts";
 
 const SENT_TEXT_TASK = "sent-text";
 

@@ -5,8 +5,8 @@ import { catalogKey, renamedTags } from "../../../core/contract/catalog-key.ts";
 import type { Digest } from "../../../core/contract/digest-schema.ts";
 import type { MergeKind } from "../../../core/contract/proposal-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { pins } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
+import { pins } from "../../../core/schema/schema.ts";
 import { MERGE, acrossKinds } from "./merge-kinds.ts";
 import type { Side } from "./merge-unit.ts";
 

@@ -3,9 +3,9 @@ import type { SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { alias } from "drizzle-orm/sqlite-core";
 
+import { hasAheadDigest } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { hasAheadDigest } from "../../../core/kernel/digest-stored.ts";
-import { itemTags, items } from "../../../core/kernel/schema.ts";
+import { itemTags, items } from "../../../core/schema/schema.ts";
 import { partChunks } from "./search-chunks.ts";
 import { PART_GROUPS } from "./search-part-groups.ts";
 import { manyWritten, replacing } from "./search.ts";

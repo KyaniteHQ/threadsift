@@ -1,9 +1,9 @@
 import type { Link } from "../../../core/contract/links.ts";
 import type { SuppliedPage } from "../../../core/contract/supplied-page.ts";
-import { commit, sequence, written } from "../../../core/kernel/change.ts";
+import { enqueueItemJobs } from "../../../core/jobs/job-rows.ts";
 import { answeringRefusal, insertGuard } from "../../../core/kernel/guards.ts";
-import { enqueueItemJobs } from "../../../core/kernel/job-rows.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
+import { commit, sequence, written } from "../../../core/library-hold/change.ts";
 import { queuedPage } from "../../item/core/pasted-item.ts";
 import { hasNoThread } from "../../thread/core/thread-store.ts";
 import { itemAt, knownItem, writeQueued } from "./item-queue.ts";

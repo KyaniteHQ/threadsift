@@ -2,7 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
-import { itemRevisions } from "../../../core/kernel/schema.ts";
+import { itemRevisions } from "../../../core/schema/schema.ts";
 
 export function revisionRead(db: Database, itemId: number) {
   return db

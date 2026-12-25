@@ -1,12 +1,12 @@
 import { pause } from "../../../core/contract/pause.ts";
 import { VAULT_DEADLINE_MS, VAULT_NOTE_LIMIT } from "../../../core/contract/vault-contract.ts";
+import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { bestEffort, logFailure, report } from "../../../core/kernel/failure-log.ts";
-import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { VaultFailure, vaultFailure } from "../../../core/kernel/vault-failure.ts";
-import { dueVaultNotes } from "../../../core/kernel/vault-queue.ts";
-import type { PendingVaultNote } from "../../../core/kernel/vault-queue.ts";
 import { VaultFileConflict } from "../../../core/kernel/vault-target.ts";
 import type { VaultTarget } from "../../../core/kernel/vault-target.ts";
+import { dueVaultNotes } from "../../../core/vault-queue/vault-queue.ts";
+import type { PendingVaultNote } from "../../../core/vault-queue/vault-queue.ts";
+import { VaultFailure, vaultFailure } from "./vault-failure.ts";
 import { vaultFiles } from "./vault-files.ts";
 import { requeueItemNotes } from "./vault-item-notes.ts";
 import { openVaultTarget } from "./vault-open-target.ts";

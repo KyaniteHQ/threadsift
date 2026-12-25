@@ -9,17 +9,17 @@ import type {
 } from "../../../core/contract/highlight-contract.ts";
 import { projectText } from "../../../core/contract/text-projection.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import type { Ports } from "../../../core/kernel/ports.ts";
 import {
   LIBRARY_CHANGED,
   libraryRead,
   readShows,
   unlessChangedWhileHeld,
-} from "../../../core/kernel/library-identity.ts";
-import type { LibraryChanged, ShownLibrary } from "../../../core/kernel/library-identity.ts";
-import type { Ports } from "../../../core/kernel/ports.ts";
-import type { Closed } from "../../../core/kernel/restore-hold.ts";
-import { highlights, items } from "../../../core/kernel/schema.ts";
-import type { HighlightRow } from "../../../core/kernel/schema.ts";
+} from "../../../core/library-hold/library-identity.ts";
+import type { LibraryChanged, ShownLibrary } from "../../../core/library-hold/library-identity.ts";
+import type { Closed } from "../../../core/library-hold/restore-hold.ts";
+import { highlights, items } from "../../../core/schema/schema.ts";
+import type { HighlightRow } from "../../../core/schema/schema.ts";
 import { POST_TEXT_FILE, postTextOf } from "../../thread/core/post-text.ts";
 import { readGeneration } from "../../thread/core/thread-generation.ts";
 import { readableBody } from "../../thread/core/thread-read.ts";

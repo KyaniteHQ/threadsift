@@ -20,7 +20,7 @@ import {
   notes,
   searchParts,
   topics,
-} from "../../../core/kernel/schema.ts";
+} from "../../../core/schema/schema.ts";
 import { IMAGE_VIEW_COLUMNS } from "../../media/core/media-reads.ts";
 import { facetCounts, facetQueries, itemConditions, searchSnapshot } from "./item-filters.ts";
 import type { ItemFilters, ItemScope } from "./item-filters.ts";

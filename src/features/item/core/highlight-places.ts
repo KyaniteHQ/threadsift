@@ -6,8 +6,8 @@ import type { Anchor } from "../../../core/contract/highlight-anchor.ts";
 import { projectText } from "../../../core/contract/text-projection.ts";
 import { batchesOf } from "../../../core/kernel/batches.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { highlights } from "../../../core/kernel/schema.ts";
-import type { HighlightRow } from "../../../core/kernel/schema.ts";
+import { highlights } from "../../../core/schema/schema.ts";
+import type { HighlightRow } from "../../../core/schema/schema.ts";
 
 export interface DisplayedAfter {
   readonly post?: string | null | undefined;

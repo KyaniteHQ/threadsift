@@ -4,8 +4,8 @@ import { catalogKey } from "../../../core/contract/catalog-key.ts";
 import { citedIds } from "../../../core/contract/topic-overview-contract.ts";
 import { topicKeyOfSegment } from "../../../core/contract/topic-path.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { digests, items, topics } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
+import { digests, items, topics } from "../../../core/schema/schema.ts";
 import type { Side } from "./merge-unit.ts";
 import { survivorOf } from "./pins.ts";
 

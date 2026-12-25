@@ -3,8 +3,8 @@ import type { OpenAPIHono } from "@hono/zod-openapi";
 
 import { deleteItem } from "../../../core/compose/delete-item.ts";
 import { ErrorResponseSchema } from "../../../core/contract/error-wire.ts";
-import { isLibraryChanged } from "../../../core/kernel/library-identity.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
+import { isLibraryChanged } from "../../../core/library-hold/library-identity.ts";
 import { access } from "../../../http/access.ts";
 import {
   accessNote,

@@ -1,9 +1,9 @@
 import { eq } from "drizzle-orm";
 
 import { spellingOf } from "../../../core/contract/link-place.ts";
-import { written } from "../../../core/kernel/change.ts";
-import { copiesOf, capturedFiles } from "../../../core/kernel/item-file-objects.ts";
-import { digestXPosts } from "../../../core/kernel/schema.ts";
+import { written } from "../../../core/library-hold/change.ts";
+import { digestXPosts } from "../../../core/schema/schema.ts";
+import { copiesOf, capturedFiles } from "../../../core/stored-files/item-file-objects.ts";
 import { redigestedItemReads } from "../../item/core/item-withdrawal.ts";
 import { authorReads } from "./x-author-withdraw.ts";
 import { withdrawnPost } from "./x-check-withdraw.ts";

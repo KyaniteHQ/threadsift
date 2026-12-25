@@ -1,9 +1,9 @@
 import { SEARCH_INDEXING_RETRY_SECONDS } from "../../../core/contract/search-indexing.ts";
 import { millisecondsFrom } from "../../../core/contract/time-units.ts";
+import { settled } from "../../../core/jobs/job-outcome.ts";
+import type { JobOutcome } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
-import { settled } from "../../../core/kernel/job-outcome.ts";
-import type { JobOutcome } from "../../../core/kernel/job-outcome.ts";
 import { pickPrompt, readPick, versionOf } from "./related-input.ts";
 import type { PickItem, PickRead } from "./related-input.ts";
 import { closedOutcome, emptyOutcome, noDigestOutcome } from "./related-write.ts";

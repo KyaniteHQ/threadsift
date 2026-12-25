@@ -4,8 +4,8 @@ import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 
 import { fileReferenceOf } from "../../../core/contract/file-references.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { JOB_DONE } from "../../../core/kernel/job-tables.ts";
-import { exportRuns, libraryChanges } from "../../../core/kernel/schema.ts";
+import { JOB_DONE } from "../../../core/schema/job-tables.ts";
+import { exportRuns, libraryChanges } from "../../../core/schema/schema.ts";
 import { BACKUP_TABLES, backupTable } from "./backup-tables.ts";
 import { SCHEMA_TABLES } from "./schema-tables.ts";
 

@@ -1,12 +1,12 @@
 import { eq, sql } from "drizzle-orm";
 
 import { entering } from "../../../core/contract/restore-contract.ts";
+import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
+import { enqueueRows } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { guardedWrite } from "../../../core/kernel/guards.ts";
-import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { enqueueRows } from "../../../core/kernel/job-rows.ts";
-import { restoreRuns } from "../../../core/kernel/schema.ts";
-import type { RestoreRow } from "../../../core/kernel/schema.ts";
+import { restoreRuns } from "../../../core/schema/schema.ts";
+import type { RestoreRow } from "../../../core/schema/schema.ts";
 import { fencedVaultAfter, vaultIdleAt } from "../../vault/core/vault-state.ts";
 import { sameUpload } from "./restore-manifest.ts";
 import { clearedAtStart, endedOverEntryLimit } from "./restore-start-clearing.ts";

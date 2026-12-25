@@ -1,4 +1,4 @@
-import type { SearchPartKind } from "../../../core/kernel/search-tables.ts";
+import type { SearchPartKind } from "../../../core/schema/search-tables.ts";
 
 type KindsWithoutGroup<Groups extends Readonly<Record<string, ReadonlyArray<SearchPartKind>>>> =
   Exclude<SearchPartKind, Groups[keyof Groups][number]>;

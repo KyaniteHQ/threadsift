@@ -6,7 +6,7 @@ import {
   RedditAccountViewSchema,
   RedditVerifySchema,
 } from "../src/core/contract/reddit-account-contract.ts";
-import type { ClaimedRow } from "../src/core/kernel/job-outcome.ts";
+import type { ClaimedRow } from "../src/core/jobs/job-outcome.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 
 export const PATH = "/api/settings/reddit-account";

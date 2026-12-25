@@ -7,12 +7,12 @@ import {
   tallyOf,
 } from "../../../core/contract/export-contract.ts";
 import type { ExportStatus, ExportTally } from "../../../core/contract/export-contract.ts";
+import { closeRunJobs } from "../../../core/jobs/job-close.ts";
+import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { rowWithHighestId } from "../../../core/kernel/database.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { closeRunJobs } from "../../../core/kernel/job-close.ts";
-import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { exportRuns } from "../../../core/kernel/schema.ts";
-import type { ExportRow } from "../../../core/kernel/schema.ts";
+import { exportRuns } from "../../../core/schema/schema.ts";
+import type { ExportRow } from "../../../core/schema/schema.ts";
 import { exportRootName } from "../../archive/core/export-format.ts";
 import { removeExport } from "./export-cleanup.ts";
 import { endedExport } from "./export-job.ts";

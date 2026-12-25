@@ -3,7 +3,7 @@ import type { SQL } from "drizzle-orm";
 
 import type { XCheckSlice } from "../../../core/contract/x-api-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { digestXPosts, threadComments, xPosts } from "../../../core/kernel/schema.ts";
+import { digestXPosts, threadComments, xPosts } from "../../../core/schema/schema.ts";
 
 const STORED_IDS = sql`select ${xPosts.id} as id from ${xPosts}
   union select ${digestXPosts.id} as id from ${digestXPosts}

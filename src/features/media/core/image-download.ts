@@ -3,8 +3,8 @@ import { declaredImageType, sniffImageType } from "../../../core/contract/image-
 import type { ImageType } from "../../../core/contract/image-type.ts";
 import { IMAGE_MAX_BYTES } from "../../../core/contract/limits.ts";
 import { guardedFetchBytes } from "../../../core/kernel/fetch-guard.ts";
-import type { MediaFailure } from "../../../core/kernel/media-tables.ts";
 import type { Network } from "../../../core/kernel/network.ts";
+import type { MediaFailure } from "../../../core/schema/media-tables.ts";
 
 const BASE64_CHARACTERS = Math.ceil((IMAGE_MAX_BYTES * 4) / 3) + 4;
 

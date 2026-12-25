@@ -3,9 +3,9 @@ import type { BatchItem } from "drizzle-orm/batch";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 
 import type { MergeKind } from "../../../core/contract/proposal-contract.ts";
+import type { OpeningWrite } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import type { OpeningWrite } from "../../../core/kernel/job-rows.ts";
-import type { SUBJECT_TABLE, pins, tags, topics } from "../../../core/kernel/schema.ts";
+import type { SUBJECT_TABLE, pins, tags, topics } from "../../../core/schema/schema.ts";
 import type { OwnSubjects } from "./proposal-lifecycle.ts";
 
 export interface Side {

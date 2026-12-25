@@ -1,10 +1,10 @@
 import { exists, notExists, sql } from "drizzle-orm";
 
 import { BOT_RELEASE_PREFIX, releaseNumber } from "../../../core/contract/bot-install-contract.ts";
+import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { bestEffort } from "../../../core/kernel/failure-log.ts";
-import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { holdsNoRestore } from "../../../core/kernel/restore-hold.ts";
-import { threadsiftBot } from "../../../core/kernel/schema.ts";
+import { holdsNoRestore } from "../../../core/library-hold/restore-hold.ts";
+import { threadsiftBot } from "../../../core/schema/schema.ts";
 import { wakeOwner } from "../../ai/core/bot-task-start.ts";
 import type { BotTaskStart } from "../../ai/core/bot-task-start.ts";
 import { releaseDispatch } from "./bot-release-dispatch.ts";

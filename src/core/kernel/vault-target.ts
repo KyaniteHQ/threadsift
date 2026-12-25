@@ -1,5 +1,5 @@
-import type { LogMonth } from "./vault-log-month.ts";
-import type { VaultSubject } from "./vault-subject.ts";
+import type { LogMonth } from "../schema/vault-log-month.ts";
+import type { VaultSubject } from "../schema/vault-subject.ts";
 
 export type VaultFile = Readonly<{ path: string }> &
   (

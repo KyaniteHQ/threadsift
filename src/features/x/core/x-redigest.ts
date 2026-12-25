@@ -1,8 +1,8 @@
-import { sequence, written } from "../../../core/kernel/change.ts";
-import type { Change } from "../../../core/kernel/change.ts";
+import { digestAfterFetch } from "../../../core/digest-state/digest-opening.ts";
+import type { OpenedJobs } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { digestAfterFetch } from "../../../core/kernel/digest-opening.ts";
-import type { OpenedJobs } from "../../../core/kernel/job-rows.ts";
+import { sequence, written } from "../../../core/library-hold/change.ts";
+import type { Change } from "../../../core/library-hold/change.ts";
 import { redigestedItem } from "../../item/core/item-withdrawal.ts";
 import type { Redigested } from "../../item/core/item-withdrawal.ts";
 import { latestThreadMoved } from "../../thread/core/thread-removal.ts";

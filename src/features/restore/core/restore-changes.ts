@@ -4,9 +4,9 @@ import { z } from "zod";
 
 import { utf8Length } from "../../../core/contract/encoding.ts";
 import { RESTORE_BIND_BYTES } from "../../../core/contract/restore-contract.ts";
+import type { JobWrites } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import type { JobWrites } from "../../../core/kernel/job-outcome.ts";
-import { restoreChanges } from "../../../core/kernel/schema.ts";
+import { restoreChanges } from "../../../core/schema/schema.ts";
 import { rowKeyColumns } from "../../archive/core/library-changes.ts";
 import { RowSchema, parsedJsonBytes, parsedRow } from "./restore-lines.ts";
 import type { Row } from "./restore-lines.ts";

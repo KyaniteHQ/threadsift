@@ -1,10 +1,10 @@
 import { asc, eq, getTableColumns, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
+import type { AnchoredOutcome, SettledOutcome } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import type { AnchoredOutcome, SettledOutcome } from "../../../core/kernel/job-outcome.ts";
-import { highlights, items } from "../../../core/kernel/schema.ts";
-import type { HighlightRow } from "../../../core/kernel/schema.ts";
+import { highlights, items } from "../../../core/schema/schema.ts";
+import type { HighlightRow } from "../../../core/schema/schema.ts";
 import { digestCoversThread } from "../../thread/core/thread-generation.ts";
 import { anchorWrites, memoProjection } from "./highlight-places.ts";
 import type { DisplayedAfter, Project } from "./highlight-places.ts";

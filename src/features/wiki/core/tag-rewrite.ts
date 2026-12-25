@@ -2,14 +2,14 @@ import { and, asc, eq, gt, notExists, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
+import { linkedTagIds } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { linkedTagIds } from "../../../core/kernel/digest-stored.ts";
-import { relatedLinksDropped } from "../../../core/kernel/related-links-dropped.ts";
-import { items, itemTags, relatedItems, tags as tagRows } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
-import { STALE } from "../../../core/kernel/vault-stale.ts";
+import { items, itemTags, relatedItems, tags as tagRows } from "../../../core/schema/schema.ts";
+import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 import { siblingTags, tagPartWrites } from "../../item/core/search-tags.ts";
 import type { TagParts } from "../../item/core/search-tags.ts";
+import { relatedLinksDropped } from "../../related/core/related-links-dropped.ts";
 import type { Side } from "./merge-unit.ts";
 
 export const REWRITE_UNIT_ITEMS = 100;

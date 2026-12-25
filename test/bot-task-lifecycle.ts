@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 
-import { applyOutcome } from "../src/core/compose/job-finish.ts";
 import { HANDLERS } from "../src/core/compose/job-handlers.ts";
-import type { ClaimedRow, JobOutcome } from "../src/core/kernel/job-outcome.ts";
+import { applyOutcome } from "../src/core/jobs/job-finish.ts";
+import type { ClaimedRow, JobOutcome } from "../src/core/jobs/job-outcome.ts";
 import { botStep } from "../src/features/ai/core/bot-step.ts";
 import { ownerOf, startBotTask } from "../src/features/ai/core/bot-task-start.ts";
 import { relatedKind } from "../src/features/related/core/related-kind.ts";

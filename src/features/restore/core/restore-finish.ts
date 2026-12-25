@@ -1,15 +1,15 @@
 import { eq, sql } from "drizzle-orm";
 
 import { QUEUED_DIGESTS } from "../../../core/contract/restore-contract.ts";
-import { supersededTasks } from "../../../core/kernel/ai-task-rows.ts";
-import { requeuingDigests } from "../../../core/kernel/digest-sweep.ts";
-import type { JobOutcome, JobPorts, JobWrites } from "../../../core/kernel/job-outcome.ts";
+import { requeuingDigests } from "../../../core/digest-state/digest-sweep.ts";
+import { supersededTasks } from "../../../core/jobs/ai-task-rows.ts";
+import type { JobOutcome, JobPorts, JobWrites } from "../../../core/jobs/job-outcome.ts";
 import {
   NEW_DATABASE_IDENTITY,
   databaseIdentity,
   restoreRuns,
-} from "../../../core/kernel/schema.ts";
-import type { RestoreRow } from "../../../core/kernel/schema.ts";
+} from "../../../core/schema/schema.ts";
+import type { RestoreRow } from "../../../core/schema/schema.ts";
 import { restoredWiki } from "../../wiki/core/wiki-restored.ts";
 import { resetCheckProgress } from "../../x/core/x-check.ts";
 import { jobKeyWrites, sequenceWrites } from "./restore-sequences.ts";

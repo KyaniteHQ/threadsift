@@ -1,22 +1,22 @@
 import { and, eq, sql } from "drizzle-orm";
 
-import { markDigest } from "../../../core/kernel/digest-marker.ts";
-import { openingDigest } from "../../../core/kernel/digest-opening.ts";
-import { digestStillOwed } from "../../../core/kernel/digest-stored.ts";
-import { IS_FAILED, NOT_FAILED } from "../../../core/kernel/item-status.ts";
-import { enqueueRows } from "../../../core/kernel/job-rows.ts";
+import { markDigest } from "../../../core/digest-state/digest-marker.ts";
+import { openingDigest } from "../../../core/digest-state/digest-opening.ts";
+import { digestStillOwed } from "../../../core/digest-state/digest-stored.ts";
+import { IS_FAILED, NOT_FAILED } from "../../../core/jobs/item-status.ts";
+import { enqueueRows } from "../../../core/jobs/job-rows.ts";
+import type { Ports } from "../../../core/kernel/ports.ts";
 import {
   LIBRARY_CHANGED,
   libraryRead,
   readShows,
   showsLibrary,
   unlessChangedWhileHeld,
-} from "../../../core/kernel/library-identity.ts";
-import type { LibraryChanged, ShownLibrary } from "../../../core/kernel/library-identity.ts";
-import type { Ports } from "../../../core/kernel/ports.ts";
-import { heldBatch, whileOpen } from "../../../core/kernel/restore-hold.ts";
-import type { Closed } from "../../../core/kernel/restore-hold.ts";
-import { items } from "../../../core/kernel/schema.ts";
+} from "../../../core/library-hold/library-identity.ts";
+import type { LibraryChanged, ShownLibrary } from "../../../core/library-hold/library-identity.ts";
+import { heldBatch, whileOpen } from "../../../core/library-hold/restore-hold.ts";
+import type { Closed } from "../../../core/library-hold/restore-hold.ts";
+import { items } from "../../../core/schema/schema.ts";
 import { LISTED_COLUMNS, itemRead, selectItems } from "../../item/core/item-selection.ts";
 import type { ListedItemRow } from "../../item/core/item-selection.ts";
 

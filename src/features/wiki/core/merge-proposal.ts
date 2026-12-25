@@ -2,8 +2,8 @@ import { desc, eq, isNotNull, or, sql } from "drizzle-orm";
 
 import type { ListedState, MergeKind } from "../../../core/contract/proposal-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import type { ShownLibrary } from "../../../core/kernel/library-identity.ts";
-import { mergeRuns, proposals } from "../../../core/kernel/schema.ts";
+import type { ShownLibrary } from "../../../core/library-hold/library-identity.ts";
+import { mergeRuns, proposals } from "../../../core/schema/schema.ts";
 import { acceptMerge } from "./merge-accept.ts";
 import { MERGE, mergeSide } from "./merge-kinds.ts";
 import type { MergeKindSpec } from "./merge-unit.ts";

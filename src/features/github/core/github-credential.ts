@@ -2,9 +2,9 @@ import { eq, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import type { SealedCredentialState } from "../../../core/contract/sealed-credential.ts";
-import { githubSettings } from "../../../core/kernel/github-tables.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { SEALED_AS, sealedCredentialState } from "../../../core/kernel/sealed-secret.ts";
+import { githubSettings } from "../../../core/schema/github-tables.ts";
 
 export type TokenPorts = Pick<Ports, "db" | "secrets">;
 

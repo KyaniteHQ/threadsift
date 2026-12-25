@@ -18,8 +18,8 @@ import type {
   XApiVerifyResult,
 } from "../../../core/contract/x-api-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { xApiSettings } from "../../../core/kernel/schema.ts";
 import { SEALED_AS, sealedCredentialState } from "../../../core/kernel/sealed-secret.ts";
+import { xApiSettings } from "../../../core/schema/schema.ts";
 import { CREDITS_PATH, balanceUsdOf } from "./x-api-credits.ts";
 import { meteredGet } from "./x-api-metered.ts";
 import { spentOn, utcDayOf } from "./x-api-spend.ts";

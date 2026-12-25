@@ -1,11 +1,11 @@
 import { eq, sql } from "drizzle-orm";
 
 import { overviewLine } from "../../../core/contract/topic-overview-contract.ts";
+import { wokenBotWaits } from "../../../core/jobs/job-waiting.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { wokenBotWaits } from "../../../core/kernel/job-waiting.ts";
-import { loggedOverview } from "../../../core/kernel/log-writes.ts";
-import { topicPages } from "../../../core/kernel/schema.ts";
-import { STALE } from "../../../core/kernel/vault-stale.ts";
+import { loggedOverview } from "../../../core/log/log-writes.ts";
+import { topicPages } from "../../../core/schema/schema.ts";
+import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 import type { OverviewBasis, OverviewSent } from "./topic-overview-input.ts";
 import { continuingOverview, overviewStored } from "./topic-overview-run.ts";
 

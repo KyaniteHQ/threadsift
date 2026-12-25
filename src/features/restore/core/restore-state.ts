@@ -14,20 +14,20 @@ import {
   RestoreRefusalSchema,
 } from "../../../core/contract/restore-contract.ts";
 import type { RestoreStatus, RunningPhase } from "../../../core/contract/restore-contract.ts";
+import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
+import { SWEEP_TASK } from "../../../core/jobs/sweep-claim.ts";
 import { rowWithHighestId, rowById } from "../../../core/kernel/database.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { FileStore } from "../../../core/kernel/file-store.ts";
-import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { NEWEST_RESTORE, RESUMABLE_RESTORE } from "../../../core/kernel/restore-hold.ts";
+import { NEWEST_RESTORE, RESUMABLE_RESTORE } from "../../../core/library-hold/restore-hold.ts";
 import {
   RENAMED_TALLY,
   UninitializedDatabase,
   databaseIdentity,
   restoreRuns,
   scheduledRuns,
-} from "../../../core/kernel/schema.ts";
-import type { RestoreRow } from "../../../core/kernel/schema.ts";
-import { SWEEP_TASK } from "../../../core/kernel/sweep-claim.ts";
+} from "../../../core/schema/schema.ts";
+import type { RestoreRow } from "../../../core/schema/schema.ts";
 import { BACKUP_TABLES, backupTable } from "../../archive/core/backup-tables.ts";
 import { receivedParts } from "./restore-manifest.ts";
 

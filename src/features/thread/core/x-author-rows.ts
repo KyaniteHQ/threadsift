@@ -4,7 +4,7 @@ import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import { jsonArrays } from "../../../core/kernel/json-arrays.ts";
-import { media, xAuthors } from "../../../core/kernel/schema.ts";
+import { media, xAuthors } from "../../../core/schema/schema.ts";
 import type { XThread } from "./stored-thread.ts";
 
 export function authorWrites(

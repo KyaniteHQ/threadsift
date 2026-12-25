@@ -2,9 +2,9 @@ import { eq, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { XReadNote } from "../../../core/contract/x-read-note.ts";
+import { suppliedDropped } from "../../../core/digest-state/supplied-digest.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { items } from "../../../core/kernel/schema.ts";
-import { suppliedDropped } from "../../../core/kernel/supplied-digest.ts";
+import { items } from "../../../core/schema/schema.ts";
 import { reopenedFetch } from "./settle.ts";
 
 export function withdrawnFetch(

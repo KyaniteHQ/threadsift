@@ -6,13 +6,13 @@ import type {
   HighlightTarget,
 } from "../../../core/contract/highlight-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { showsLibrary } from "../../../core/kernel/library-identity.ts";
-import type { ShownLibrary } from "../../../core/kernel/library-identity.ts";
-import { heldBatch, whileOpen } from "../../../core/kernel/restore-hold.ts";
-import type { Closed } from "../../../core/kernel/restore-hold.ts";
-import { highlights, items } from "../../../core/kernel/schema.ts";
-import type { HighlightRow } from "../../../core/kernel/schema.ts";
-import { STALE } from "../../../core/kernel/vault-stale.ts";
+import { showsLibrary } from "../../../core/library-hold/library-identity.ts";
+import type { ShownLibrary } from "../../../core/library-hold/library-identity.ts";
+import { heldBatch, whileOpen } from "../../../core/library-hold/restore-hold.ts";
+import type { Closed } from "../../../core/library-hold/restore-hold.ts";
+import { highlights, items } from "../../../core/schema/schema.ts";
+import type { HighlightRow } from "../../../core/schema/schema.ts";
+import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 import { readGeneration } from "../../thread/core/thread-generation.ts";
 import { revisionOf, revisionRead } from "./item-revision-read.ts";
 import { highlightPartWrites } from "./search-highlights.ts";

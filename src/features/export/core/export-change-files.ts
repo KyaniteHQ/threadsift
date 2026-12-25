@@ -3,8 +3,8 @@ import type { SQL } from "drizzle-orm";
 import { z } from "zod";
 
 import { EXPORT_SLICE_ITEMS } from "../../../core/contract/export-contract.ts";
-import { resolvedFile } from "../../../core/kernel/item-file-objects.ts";
-import { items, libraryChanges, media } from "../../../core/kernel/schema.ts";
+import { items, libraryChanges, media } from "../../../core/schema/schema.ts";
+import { resolvedFile } from "../../../core/stored-files/item-file-objects.ts";
 import { passFolder } from "../../archive/core/export-format.ts";
 import { FILE_CHANGES, ITEM_KEYED_TABLES } from "../../archive/core/library-changes.ts";
 import { hasRoom, within } from "./export-change-slice.ts";

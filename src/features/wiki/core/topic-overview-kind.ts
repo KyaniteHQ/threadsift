@@ -1,4 +1,4 @@
-import type { ClaimedTopicJob } from "../../../core/kernel/job-outcome.ts";
+import type { ClaimedTopicJob } from "../../../core/jobs/job-outcome.ts";
 import { defineAiKind } from "../../ai/core/ai-kind.ts";
 import { inputsHold } from "./topic-coverage.ts";
 import { ContextSchema } from "./topic-overview-context.ts";

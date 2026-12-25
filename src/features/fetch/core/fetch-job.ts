@@ -1,7 +1,7 @@
 import { FETCH_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
-import { capturedPage } from "../../../core/kernel/captured-page.ts";
-import type { ClaimedIntakeJob, JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { defineItemJob } from "../../../core/kernel/job-spec.ts";
+import { capturedPage } from "../../../core/jobs/captured-page.ts";
+import type { ClaimedIntakeJob, JobOutcome, JobPorts } from "../../../core/jobs/job-outcome.ts";
+import { defineItemJob } from "../../../core/jobs/job-spec.ts";
 import { fetchClosed, fetchClosing } from "./fetch-closing.ts";
 import { exhaustedFetch } from "./fetch-exhausted.ts";
 import { readJob } from "./fetch-read.ts";

@@ -2,7 +2,6 @@ import { and, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 import type { z } from "zod";
 
-import { lostOutcome } from "../../../core/kernel/guarded-outcome.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import { grokBotChosen } from "../../../core/kernel/provider-saved.ts";
 import type {
@@ -14,6 +13,7 @@ import type {
 } from "./ai-kind-types.ts";
 import { botAnswering } from "./bot-task-answering.ts";
 import { appliedFor } from "./bot-task-apply.ts";
+import { lostOutcome } from "./guarded-outcome.ts";
 
 function currentOf<Context>(
   schema: z.ZodType<Context>,

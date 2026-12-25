@@ -5,12 +5,12 @@ import type {
   MergeKind,
   ProposalState,
 } from "../../../core/contract/proposal-contract.ts";
+import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { showsLibrary } from "../../../core/kernel/library-identity.ts";
-import type { ShownLibrary } from "../../../core/kernel/library-identity.ts";
-import { heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
-import { mergeRuns, proposalExists, proposals } from "../../../core/kernel/schema.ts";
+import { showsLibrary } from "../../../core/library-hold/library-identity.ts";
+import type { ShownLibrary } from "../../../core/library-hold/library-identity.ts";
+import { heldBatch, isClosed, whileOpen } from "../../../core/library-hold/restore-hold.ts";
+import { mergeRuns, proposalExists, proposals } from "../../../core/schema/schema.ts";
 import { applyUnit } from "./merge-apply.ts";
 import { recordingFailure } from "./merge-failure.ts";
 import { MERGE, mergeSide } from "./merge-kinds.ts";

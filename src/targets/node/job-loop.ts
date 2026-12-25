@@ -4,8 +4,8 @@ import { abandonRunning, claimNextDue, executeClaimed } from "../../core/compose
 import { scheduledTick } from "../../core/compose/tick.ts";
 import { NOTHING } from "../../core/contract/nothing.ts";
 import { HOP_DEADLINE_MS } from "../../core/contract/request-waits.ts";
+import type { JobPorts } from "../../core/jobs/job-outcome.ts";
 import { logFailure } from "../../core/kernel/failure-log.ts";
-import type { JobPorts } from "../../core/kernel/job-outcome.ts";
 import type { JobQueue } from "../../core/kernel/job-queue.ts";
 import { CAPACITY } from "./capacity.ts";
 

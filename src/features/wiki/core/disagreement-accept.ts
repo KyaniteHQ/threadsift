@@ -1,17 +1,17 @@
 import { eq, sql } from "drizzle-orm";
 
 import type { DigestId } from "../../../core/contract/digest-schema.ts";
+import { currentDisagreementPin } from "../../../core/digest-state/disagreement-sql.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { currentDisagreementPin } from "../../../core/kernel/disagreement-sql.ts";
-import { showsLibrary } from "../../../core/kernel/library-identity.ts";
-import type { ShownLibrary } from "../../../core/kernel/library-identity.ts";
-import { heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
+import { showsLibrary } from "../../../core/library-hold/library-identity.ts";
+import type { ShownLibrary } from "../../../core/library-hold/library-identity.ts";
+import { heldBatch, isClosed, whileOpen } from "../../../core/library-hold/restore-hold.ts";
 import {
   disagreementPins,
   itemsDisagreeProposals,
   proposals,
-} from "../../../core/kernel/schema.ts";
-import { STALE } from "../../../core/kernel/vault-stale.ts";
+} from "../../../core/schema/schema.ts";
+import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 import { DISAGREEMENT } from "./disagreement-rows.ts";
 import { proposalAccepted } from "./proposal-lifecycle.ts";
 

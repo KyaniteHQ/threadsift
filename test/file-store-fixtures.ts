@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 
 import { eq } from "drizzle-orm";
 
-import { listedKeys } from "../src/core/kernel/file-pages.ts";
-import { items } from "../src/core/kernel/schema.ts";
+import { items } from "../src/core/schema/schema.ts";
+import { listedKeys } from "../src/core/stored-files/file-pages.ts";
 import { fetchedPartWrites } from "../src/features/item/core/search.ts";
 import { placePostText } from "../src/features/thread/core/post-text-files.ts";
 import type { Instance } from "./instance.ts";

@@ -1,8 +1,8 @@
 import { BOT_RELEASE_REPOSITORY } from "../../../core/contract/bot-install-contract.ts";
 import { hex } from "../../../core/contract/encoding.ts";
 import { HOP_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
+import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { guardedFetchBytes } from "../../../core/kernel/fetch-guard.ts";
-import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { grokBotConnection } from "../../ai/core/grok-bot-ready.ts";
 import { EXPECTED_BOT_RELEASE } from "./expected-bot-release.ts";
 

@@ -1,9 +1,9 @@
 import { z } from "zod";
 
 import { GROK_BOT_PROVIDER } from "../../../core/contract/provider-families.ts";
-import { failedAiTask } from "../../../core/kernel/ai-task-rows.ts";
-import { GROK_BOT_EXECUTOR } from "../../../core/kernel/ai-task-state.ts";
-import { holding } from "../../../core/kernel/job-rows.ts";
+import { failedAiTask } from "../../../core/jobs/ai-task-rows.ts";
+import { GROK_BOT_EXECUTOR } from "../../../core/jobs/ai-task-state.ts";
+import { holding } from "../../../core/jobs/job-rows.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import { publishedOutcome } from "./ai-kind-publish.ts";
 import type { AiJob, AiKindDeclaration, ResultFace } from "./ai-kind-types.ts";

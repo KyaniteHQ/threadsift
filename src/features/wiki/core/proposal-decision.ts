@@ -1,8 +1,8 @@
 import { and, eq } from "drizzle-orm";
 
 import type { Acceptance } from "../../../core/contract/proposal-contract.ts";
+import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
 import {
   LIBRARY_CHANGED,
   isLibraryChanged,
@@ -10,9 +10,9 @@ import {
   libraryRead,
   readShows,
   showingLibrary,
-} from "../../../core/kernel/library-identity.ts";
-import type { LibraryChanged, ShownLibrary } from "../../../core/kernel/library-identity.ts";
-import { proposalExists, proposals } from "../../../core/kernel/schema.ts";
+} from "../../../core/library-hold/library-identity.ts";
+import type { LibraryChanged, ShownLibrary } from "../../../core/library-hold/library-identity.ts";
+import { proposalExists, proposals } from "../../../core/schema/schema.ts";
 import { PROPOSAL } from "./proposal-kinds.ts";
 import { rejection } from "./proposal-lifecycle.ts";
 import { readProposalState } from "./proposal-page.ts";

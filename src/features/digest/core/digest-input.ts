@@ -1,13 +1,17 @@
 import { eq, sql } from "drizzle-orm";
 
 import { AI_INPUT_BYTES } from "../../../core/contract/ai-contract.ts";
+import { candidateLink, hasDigestContent } from "../../../core/digest-state/digest-source.ts";
+import {
+  suppliedIdOf,
+  suppliedOf,
+  suppliedRead,
+} from "../../../core/digest-state/supplied-digest.ts";
+import type { JobOutcome } from "../../../core/jobs/job-outcome.ts";
+import { hasOpenJob } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { candidateLink, hasDigestContent } from "../../../core/kernel/digest-source.ts";
-import { guardedOutcome } from "../../../core/kernel/guarded-outcome.ts";
-import type { JobOutcome } from "../../../core/kernel/job-outcome.ts";
-import { hasOpenJob } from "../../../core/kernel/job-rows.ts";
-import { items, suppliedDigests } from "../../../core/kernel/schema.ts";
-import { suppliedIdOf, suppliedOf, suppliedRead } from "../../../core/kernel/supplied-digest.ts";
+import { items, suppliedDigests } from "../../../core/schema/schema.ts";
+import { guardedOutcome } from "../../ai/core/guarded-outcome.ts";
 import { anchorReads, snapshotOf } from "../../item/core/highlight-publish.ts";
 import { POST_TEXT_FILE } from "../../thread/core/post-text.ts";
 import { commentsStored } from "../../thread/core/thread-selection.ts";

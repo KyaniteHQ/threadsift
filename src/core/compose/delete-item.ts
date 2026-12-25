@@ -2,16 +2,16 @@ import { eq, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
 import { departingOverview } from "../../features/wiki/core/topic-departure.ts";
+import { enqueueRows } from "../jobs/job-rows.ts";
+import { wokenBotWaits } from "../jobs/job-waiting.ts";
 import { resultsOf } from "../kernel/batch-results.ts";
-import { statementsOf } from "../kernel/change.ts";
 import { guardedResults } from "../kernel/guards.ts";
-import { enqueueRows } from "../kernel/job-rows.ts";
-import { wokenBotWaits } from "../kernel/job-waiting.ts";
-import { LIBRARY_CHANGED, showsLibrary } from "../kernel/library-identity.ts";
-import type { LibraryChanged, ShownLibrary } from "../kernel/library-identity.ts";
 import type { Ports } from "../kernel/ports.ts";
-import { items } from "../kernel/schema.ts";
-import { STALE } from "../kernel/vault-stale.ts";
+import { statementsOf } from "../library-hold/change.ts";
+import { LIBRARY_CHANGED, showsLibrary } from "../library-hold/library-identity.ts";
+import type { LibraryChanged, ShownLibrary } from "../library-hold/library-identity.ts";
+import { items } from "../schema/schema.ts";
+import { STALE } from "../vault-queue/vault-stale.ts";
 
 export async function deletedWhile(
   ports: Readonly<Pick<Ports, "db" | "jobs">>,

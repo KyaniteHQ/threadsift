@@ -1,6 +1,6 @@
 import { codePointCount, unitIndexAt } from "../../../core/contract/code-points.ts";
 import { BLOCK_BREAK, projectText } from "../../../core/contract/text-projection.ts";
-import type { HighlightRow } from "../../../core/kernel/schema.ts";
+import type { HighlightRow } from "../../../core/schema/schema.ts";
 import type { PassageCut } from "./x-passage.ts";
 
 type Held = ReadonlyArray<Readonly<HighlightRow>>;

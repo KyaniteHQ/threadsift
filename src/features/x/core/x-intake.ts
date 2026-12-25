@@ -9,9 +9,9 @@ import {
   X_INTAKE_TASK,
   intakeInputText,
 } from "../../../core/contract/x-intake-contract.ts";
-import { settled } from "../../../core/kernel/job-outcome.ts";
-import type { ClaimedItemJob } from "../../../core/kernel/job-outcome.ts";
-import { items } from "../../../core/kernel/schema.ts";
+import { settled } from "../../../core/jobs/job-outcome.ts";
+import type { ClaimedItemJob } from "../../../core/jobs/job-outcome.ts";
+import { items } from "../../../core/schema/schema.ts";
 import { defineBotOnlyKind } from "../../ai/core/ai-kind.ts";
 
 export const xIntakeKind = defineBotOnlyKind({

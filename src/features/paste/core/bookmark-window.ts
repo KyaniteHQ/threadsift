@@ -7,8 +7,8 @@ import type {
 } from "../../../core/contract/import-contract.ts";
 import { selectById } from "../../../core/kernel/database.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
-import { bookmarkWindow } from "../../../core/kernel/schema.ts";
+import { heldBatch, isClosed, whileOpen } from "../../../core/library-hold/restore-hold.ts";
+import { bookmarkWindow } from "../../../core/schema/schema.ts";
 
 const WINDOW_ID = 1;
 

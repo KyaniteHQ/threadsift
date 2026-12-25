@@ -1,8 +1,8 @@
 import type { Overview } from "../../../core/contract/topic-overview-contract.ts";
-import { libraryChanged, showsLibrary } from "../../../core/kernel/library-identity.ts";
-import type { ShownLibrary } from "../../../core/kernel/library-identity.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
+import { libraryChanged, showsLibrary } from "../../../core/library-hold/library-identity.ts";
+import type { ShownLibrary } from "../../../core/library-hold/library-identity.ts";
+import { heldBatch, isClosed, whileOpen } from "../../../core/library-hold/restore-hold.ts";
 import type { Side } from "./merge-unit.ts";
 import { startOverview } from "./overview-start.ts";
 import { topicOfKey } from "./topic-lookup.ts";

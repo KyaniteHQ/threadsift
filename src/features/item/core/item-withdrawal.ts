@@ -2,11 +2,11 @@ import { and, eq, getTableColumns, isNotNull, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Database } from "../../../core/kernel/database.ts";
-import { highlights, items, searchParts, threadComments } from "../../../core/kernel/schema.ts";
-import type { HighlightRow, ItemRow } from "../../../core/kernel/schema.ts";
-import type { SearchPartKind } from "../../../core/kernel/search-tables.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
-import { STALE } from "../../../core/kernel/vault-stale.ts";
+import { highlights, items, searchParts, threadComments } from "../../../core/schema/schema.ts";
+import type { HighlightRow, ItemRow } from "../../../core/schema/schema.ts";
+import type { SearchPartKind } from "../../../core/schema/search-tables.ts";
+import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 import { latestGeneration } from "../../thread/core/thread-generation.ts";
 import { reanchoredComments, reanchoredPost } from "./highlight-places.ts";
 import { itemTextReplaced } from "./item-text-replaced.ts";

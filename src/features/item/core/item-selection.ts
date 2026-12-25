@@ -5,10 +5,10 @@ import type { ItemSort } from "../../../core/contract/item-contract.ts";
 import { cursorAfter, formatCursor } from "../../../core/contract/item-cursor.ts";
 import type { ItemCursor } from "../../../core/contract/item-cursor.ts";
 import { PAGE_SIZE, pageTail } from "../../../core/contract/paging.ts";
+import { DIGEST_VIEW_COLUMNS, digestOn } from "../../../core/digest-state/digest-stored.ts";
+import type { DigestRule } from "../../../core/digest-state/digest-stored.ts";
+import { STATUS_VIEW_COLUMNS } from "../../../core/jobs/item-status.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { DIGEST_VIEW_COLUMNS, digestOn } from "../../../core/kernel/digest-stored.ts";
-import type { DigestRule } from "../../../core/kernel/digest-stored.ts";
-import { STATUS_VIEW_COLUMNS } from "../../../core/kernel/item-status.ts";
 import { itemTitle } from "../../../core/kernel/item-title.ts";
 import {
   IS_READ,
@@ -16,7 +16,7 @@ import {
   githubRepos,
   itemRevisions,
   items,
-} from "../../../core/kernel/schema.ts";
+} from "../../../core/schema/schema.ts";
 import { FILLABLE_COLUMNS } from "../../thread/core/thread-view-columns.ts";
 import {
   countQueries,

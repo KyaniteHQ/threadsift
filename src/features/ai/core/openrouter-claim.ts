@@ -3,11 +3,11 @@ import { and, eq, gt } from "drizzle-orm";
 import { SETTINGS_CHANGED } from "../../../core/contract/ai-contract.ts";
 import { digestOf } from "../../../core/contract/encoding.ts";
 import type { ConnectNotice } from "../../../core/contract/openrouter-contract.ts";
-import { CURRENT_REVISION, readRevision } from "../../../core/kernel/ai-settings-revision.ts";
-import { openrouterConnectTransactions as transactions } from "../../../core/kernel/openrouter-tables.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { DATABASE_NOW } from "../../../core/kernel/sql-expressions.ts";
+import { openrouterConnectTransactions as transactions } from "../../../core/schema/openrouter-tables.ts";
 import { sessionIsLive } from "../../access/core/sessions.ts";
+import { CURRENT_REVISION, readRevision } from "./ai-settings-revision.ts";
 
 export interface Attempt {
   readonly sessionId: string;

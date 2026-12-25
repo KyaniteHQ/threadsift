@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, notExists, sql } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
-import { overviewGapProposals, proposals, topics } from "../../../core/kernel/schema.ts";
+import { overviewGapProposals, proposals, topics } from "../../../core/schema/schema.ts";
 import { acceptOverviewGap } from "./overview-accept.ts";
 import type { ProposalKindSpec } from "./proposal-kind.ts";
 import { HEAD_COLUMNS, PAGE_ROWS, listedAfter } from "./proposal-rows.ts";

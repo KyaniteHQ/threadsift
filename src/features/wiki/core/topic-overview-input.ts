@@ -5,8 +5,8 @@ import type { DigestId } from "../../../core/contract/digest-schema.ts";
 import { ADDED_READ_LIMIT, citedIds } from "../../../core/contract/topic-overview-contract.ts";
 import type { BuiltFrom } from "../../../core/contract/topic-overview-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { digests, items, topicPages, topics } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
+import { digests, items, topicPages, topics } from "../../../core/schema/schema.ts";
 import { notBuiltFrom, removedItemIds } from "./topic-coverage.ts";
 import { overviewWithout } from "./topic-overview-prune.ts";
 

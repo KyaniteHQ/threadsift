@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { it } from "vitest";
 import { z } from "zod";
 
-import { commit, written } from "../src/core/kernel/change.ts";
-import type { Change } from "../src/core/kernel/change.ts";
 import type { Database } from "../src/core/kernel/database.ts";
+import { commit, written } from "../src/core/library-hold/change.ts";
+import type { Change } from "../src/core/library-hold/change.ts";
 import { xRepliesDropped } from "../src/features/thread/core/thread-removal.ts";
 import { postDataWithdrawn } from "../src/features/x/core/x-check-withdraw.ts";
 import {

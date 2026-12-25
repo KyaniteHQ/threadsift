@@ -1,7 +1,7 @@
 import type { Database } from "../../../core/kernel/database.ts";
-import { libraryRead, libraryChanged } from "../../../core/kernel/library-identity.ts";
-import { libraryHoldRead } from "../../../core/kernel/restore-hold.ts";
-import { UninitializedDatabase } from "../../../core/kernel/schema.ts";
+import { libraryRead, libraryChanged } from "../../../core/library-hold/library-identity.ts";
+import { libraryHoldRead } from "../../../core/library-hold/restore-hold.ts";
+import { UninitializedDatabase } from "../../../core/schema/schema.ts";
 import { storedIdRead, storedPostIds } from "./x-check-ids.ts";
 import { checkRead } from "./x-check-state.ts";
 

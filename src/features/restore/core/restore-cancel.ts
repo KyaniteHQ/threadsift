@@ -2,18 +2,18 @@ import { and, eq, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import { entering } from "../../../core/contract/restore-contract.ts";
+import { closeRunJobs } from "../../../core/jobs/job-close.ts";
+import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
+import { enqueueRows, guardedOpenings } from "../../../core/jobs/job-rows.ts";
 import { guardedBatch } from "../../../core/kernel/guards.ts";
-import { closeRunJobs } from "../../../core/kernel/job-close.ts";
-import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { enqueueRows, guardedOpenings } from "../../../core/kernel/job-rows.ts";
 import {
   NEWEST_RESTORE,
   UNWRITTEN_RESTORE,
   UNDOABLE_RESTORE,
   UNDOING_RESTORE,
-} from "../../../core/kernel/restore-hold.ts";
-import { restoreChanges, restoreRuns } from "../../../core/kernel/schema.ts";
-import type { RestoreRow } from "../../../core/kernel/schema.ts";
+} from "../../../core/library-hold/restore-hold.ts";
+import { restoreChanges, restoreRuns } from "../../../core/schema/schema.ts";
+import type { RestoreRow } from "../../../core/schema/schema.ts";
 import { removeParts } from "./restore-parts.ts";
 import { isNewestRestore, restoreById } from "./restore-state.ts";
 import { openingRestoreJob } from "./restore-unit.ts";

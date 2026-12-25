@@ -8,10 +8,10 @@ import {
   withoutTrailingSlashes,
 } from "../../../core/contract/provider-families.ts";
 import type { ProviderOf } from "../../../core/contract/provider-families.ts";
-import type { settings } from "../../../core/kernel/ai-settings-tables.ts";
 import type { AiPorts } from "../../../core/kernel/ports.ts";
 import { SEALED_AS } from "../../../core/kernel/sealed-secret.ts";
 import type { Sealer } from "../../../core/kernel/sealed-secret.ts";
+import type { settings } from "../../../core/schema/ai-settings-tables.ts";
 import { sealedKeyFor } from "./ai-load.ts";
 import { allowsUrl, recommendationsOf, resolveCli, signedIn } from "./ai-run.ts";
 import type { Stored } from "./provider-row.ts";

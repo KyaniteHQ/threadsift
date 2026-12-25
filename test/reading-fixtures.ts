@@ -5,7 +5,7 @@ import type { TestContext } from "vitest";
 import { z } from "zod";
 
 import { DATABASE_HEADER } from "../src/core/contract/access-contract.ts";
-import { itemRevisions, items, mirrorNotes, vaultSettings } from "../src/core/kernel/schema.ts";
+import { itemRevisions, items, mirrorNotes, vaultSettings } from "../src/core/schema/schema.ts";
 import { publishFetched } from "../src/features/item/core/item-publish.ts";
 import type { FetchedContent } from "../src/features/item/core/item-publish.ts";
 import { Instance } from "./instance.ts";

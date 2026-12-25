@@ -1,8 +1,8 @@
 import { CheckCursorSchema } from "../../../core/contract/restore-check-contract.ts";
 import { entering } from "../../../core/contract/restore-contract.ts";
+import type { JobOutcome, JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { logFailure } from "../../../core/kernel/failure-log.ts";
-import type { JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
-import type { RestoreRow } from "../../../core/kernel/schema.ts";
+import type { RestoreRow } from "../../../core/schema/schema.ts";
 import { appliedMigration, tableOfOtherBuild } from "../../archive/core/export-format.ts";
 import type { ZipSource } from "../../archive/core/zip-read.ts";
 import { changeWrites, tablesOverItemLimit } from "./restore-changes.ts";

@@ -4,7 +4,7 @@ import { it, vi } from "vitest";
 import type { TestContext } from "vitest";
 
 import { cleanFiles } from "../src/core/compose/file-cleanup.ts";
-import { listedKeys } from "../src/core/kernel/file-pages.ts";
+import { listedKeys } from "../src/core/stored-files/file-pages.ts";
 import {
   archiveOff,
   restoredDone,

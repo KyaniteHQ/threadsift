@@ -5,7 +5,7 @@ import { LogEntrySchema } from "../../../core/contract/log-contract.ts";
 import type { LogEntry, LogPage } from "../../../core/contract/log-contract.ts";
 import { PAGE_SIZE, pageTail } from "../../../core/contract/paging.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { logEntries, logStart, topics } from "../../../core/kernel/schema.ts";
+import { logEntries, logStart, topics } from "../../../core/schema/schema.ts";
 
 type Row = Readonly<Awaited<ReturnType<typeof logRows>>[number]>;
 

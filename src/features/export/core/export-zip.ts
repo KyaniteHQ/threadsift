@@ -2,7 +2,7 @@ import { tallyOf } from "../../../core/contract/export-contract.ts";
 import { exportPieceKey, exportTailKey } from "../../../core/contract/file-keys.ts";
 import type { ExportPiece } from "../../../core/contract/file-keys.ts";
 import { MAX_ATTEMPTS } from "../../../core/contract/job-contract.ts";
-import type { ExportRow } from "../../../core/kernel/schema.ts";
+import type { ExportRow } from "../../../core/schema/schema.ts";
 import { dosTimeOf, endOfArchive, packFiles } from "../../archive/core/zip.ts";
 import type { BuiltSlice } from "./export-slice.ts";
 

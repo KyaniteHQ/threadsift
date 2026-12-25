@@ -1,11 +1,11 @@
 import type { AiRefused, ModelAi } from "../../../core/contract/ai-contract.ts";
+import type { JobOutcome, JobPorts } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
-import { lostClaim, refusalOutcome } from "../../../core/kernel/guarded-outcome.ts";
-import type { JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { publishedOutcome } from "./ai-kind-publish.ts";
 import type { AiJob, AiKindDeclaration } from "./ai-kind-types.ts";
 import { runAiTask } from "./ai-tasks.ts";
+import { lostClaim, refusalOutcome } from "./guarded-outcome.ts";
 
 type Refused<Context, Result, Basis, Job extends AiJob> = Readonly<{
   declaration: Readonly<AiKindDeclaration<Context, Result, Basis, Job>>;

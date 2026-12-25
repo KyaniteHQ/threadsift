@@ -1,7 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
-import { media, threadComments, xAuthors, xPosts } from "../../../core/kernel/schema.ts";
+import { media, threadComments, xAuthors, xPosts } from "../../../core/schema/schema.ts";
 import { authorPicturesDropped } from "../../media/core/media-removal.ts";
 import { latestGeneration } from "../../thread/core/thread-generation.ts";
 import { xAuthorsDropped } from "../../thread/core/thread-removal.ts";

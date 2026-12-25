@@ -3,10 +3,14 @@ import { sql } from "drizzle-orm";
 import type { Shelf } from "../../../core/contract/shelf-contract.ts";
 import { startOfUtcDay } from "../../../core/contract/time-units.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { LIBRARY_CHANGED, readShows, showsLibrary } from "../../../core/kernel/library-identity.ts";
-import type { LibraryChanged, ShownLibrary } from "../../../core/kernel/library-identity.ts";
-import { heldBatch, isClosed, whileOpen } from "../../../core/kernel/restore-hold.ts";
 import { DATABASE_DAY } from "../../../core/kernel/sql-expressions.ts";
+import {
+  LIBRARY_CHANGED,
+  readShows,
+  showsLibrary,
+} from "../../../core/library-hold/library-identity.ts";
+import type { LibraryChanged, ShownLibrary } from "../../../core/library-hold/library-identity.ts";
+import { heldBatch, isClosed, whileOpen } from "../../../core/library-hold/restore-hold.ts";
 import { firstPick } from "./older-item.ts";
 import { shelfOf, shelfReads } from "./shelf-reads.ts";
 import type { ShelfQuery } from "./shelf-reads.ts";

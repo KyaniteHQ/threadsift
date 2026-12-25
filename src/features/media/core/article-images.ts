@@ -11,9 +11,9 @@ import type { SyncCrypto } from "../../../core/contract/sync-crypto.ts";
 import type { FileStore } from "../../../core/kernel/file-store.ts";
 import { altText, inlineImage, rewriteImages } from "../../../core/kernel/markdown-images.ts";
 import type { Edit, MarkdownImage } from "../../../core/kernel/markdown-images.ts";
-import type { MediaRole } from "../../../core/kernel/media-tables.ts";
 import type { Network } from "../../../core/kernel/network.ts";
-import type { MediaRow } from "../../../core/kernel/schema.ts";
+import type { MediaRole } from "../../../core/schema/media-tables.ts";
+import type { MediaRow } from "../../../core/schema/schema.ts";
 import { decoded, downloaded } from "./image-download.ts";
 import type { Downloaded } from "./image-download.ts";
 

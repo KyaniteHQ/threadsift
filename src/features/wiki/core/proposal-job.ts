@@ -1,7 +1,7 @@
 import { AI_DEADLINE_MS, AI_LIST_OUTPUT_TOKENS } from "../../../core/contract/ai-contract.ts";
 import { WEEKLY_TASK } from "../../../core/contract/proposal-contract.ts";
 import type { MergeKind } from "../../../core/contract/proposal-contract.ts";
-import { defineJob } from "../../../core/kernel/job-spec.ts";
+import { defineJob } from "../../../core/jobs/job-spec.ts";
 import { readCatalogVersion } from "./catalog.ts";
 import { MERGE } from "./merge-kinds.ts";
 import { readProposalNames } from "./proposal-input.ts";

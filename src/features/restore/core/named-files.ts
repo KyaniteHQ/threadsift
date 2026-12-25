@@ -4,7 +4,7 @@ import type { SQLWrapper } from "drizzle-orm";
 import { utf8Length } from "../../../core/contract/encoding.ts";
 import { ITEM_FILES_ROOT } from "../../../core/contract/file-keys.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { items, media } from "../../../core/kernel/schema.ts";
+import { items, media } from "../../../core/schema/schema.ts";
 import { postTextFilesMissing } from "../../item/core/item-rows.ts";
 import { authorPicturesMissing } from "../../media/core/media-removal.ts";
 

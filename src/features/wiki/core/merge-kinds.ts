@@ -12,7 +12,7 @@ import {
   tags,
   topicMergeProposals,
   topics,
-} from "../../../core/kernel/schema.ts";
+} from "../../../core/schema/schema.ts";
 import type { MergeKindSpec, MergeSpecs } from "./merge-unit.ts";
 import { planTagUnit } from "./tag-merge.ts";
 import { planTopicUnit } from "./topic-merge.ts";

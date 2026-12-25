@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type { TestContext } from "vitest";
 
 import { RESTORE_PART_BYTES } from "../src/core/contract/limits.ts";
-import { restoreRuns } from "../src/core/kernel/schema.ts";
+import { restoreRuns } from "../src/core/schema/schema.ts";
 import { exportedZip } from "./export-restore-fixtures.ts";
 import { movedToFile, storedItemKeys } from "./file-store-fixtures.ts";
 import { Instance } from "./instance.ts";

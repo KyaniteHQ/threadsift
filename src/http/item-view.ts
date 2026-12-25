@@ -11,7 +11,7 @@ import { itemAddressFor } from "../core/contract/link-place.ts";
 import type { Audience } from "../core/contract/link-place.ts";
 import { shownStatus } from "../core/contract/shown-status.ts";
 import type { ShownStatus, ShownStatusInput } from "../core/contract/shown-status.ts";
-import type { ItemRow } from "../core/kernel/schema.ts";
+import type { ItemRow } from "../core/schema/schema.ts";
 
 interface ViewInputs
   extends Pick<ShownStatusInput, "digestSource" | "linkOnly">, ImageColumns, CountColumns {

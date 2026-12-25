@@ -3,7 +3,7 @@ import { and, gt, lte } from "drizzle-orm";
 import { EXPORT_SLICE_BYTES } from "../../../core/contract/export-contract.ts";
 import type { ChangeRecords, ChangesTally } from "../../../core/contract/export-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { libraryChanges } from "../../../core/kernel/schema.ts";
+import { libraryChanges } from "../../../core/schema/schema.ts";
 import { changeRecordPath } from "../../archive/core/export-format.ts";
 import type { ZipFile } from "../../archive/core/zip.ts";
 import { recordEntries } from "./export-record-files.ts";

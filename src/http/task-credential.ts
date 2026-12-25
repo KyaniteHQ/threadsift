@@ -1,7 +1,7 @@
 import type { Context } from "hono";
 
 import { ErrorResponseSchema } from "../core/contract/error-wire.ts";
-import type { AiTaskRow } from "../core/kernel/ai-task-state.ts";
+import type { AiTaskRow } from "../core/jobs/ai-task-state.ts";
 import type { Ports } from "../core/kernel/ports.ts";
 import { bearerOf, presentedToken } from "../features/access/core/bearer.ts";
 import { callbackTaskOf } from "../features/ai/core/callback-credential.ts";

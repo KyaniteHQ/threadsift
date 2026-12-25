@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
 import { SCOPES } from "../src/core/contract/agent-token-contract.ts";
-import { listedKeys } from "../src/core/kernel/file-pages.ts";
+import { listedKeys } from "../src/core/stored-files/file-pages.ts";
 import { createApp } from "../src/http/app.ts";
 import { Instance } from "./instance.ts";
 import { makeToken } from "./token-budget-fixtures.ts";

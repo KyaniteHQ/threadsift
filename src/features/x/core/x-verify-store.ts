@@ -5,12 +5,12 @@ import type { BatchItem } from "drizzle-orm/batch";
 import type { XReadNote } from "../../../core/contract/x-read-note.ts";
 import type { Judged } from "../../../core/contract/x-verdict.ts";
 import type { XThreadValue } from "../../../core/contract/x-wire.ts";
+import { closeVerifyJob } from "../../../core/jobs/job-close.ts";
+import type { JobWrites, SettledOutcome } from "../../../core/jobs/job-outcome.ts";
+import { openingItemJob } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { guardHolds } from "../../../core/kernel/guards.ts";
-import { closeVerifyJob } from "../../../core/kernel/job-close.ts";
-import type { JobWrites, SettledOutcome } from "../../../core/kernel/job-outcome.ts";
-import { openingItemJob } from "../../../core/kernel/job-rows.ts";
-import { items, xVerifications } from "../../../core/kernel/schema.ts";
+import { items, xVerifications } from "../../../core/schema/schema.ts";
 import { withdrawnFetch } from "../../item/core/fetch-result.ts";
 import { startingJudged } from "./x-verify-state.ts";
 

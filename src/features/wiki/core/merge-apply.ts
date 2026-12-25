@@ -1,13 +1,13 @@
 import { eq, notExists, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
+import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
+import { enqueueRows, openedBy } from "../../../core/jobs/job-rows.ts";
 import { resultsOf } from "../../../core/kernel/batch-results.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { enqueueRows, openedBy } from "../../../core/kernel/job-rows.ts";
-import { loggedMerge } from "../../../core/kernel/log-writes.ts";
-import { heldBatch } from "../../../core/kernel/restore-hold.ts";
-import { mergeRuns } from "../../../core/kernel/schema.ts";
+import { heldBatch } from "../../../core/library-hold/restore-hold.ts";
+import { loggedMerge } from "../../../core/log/log-writes.ts";
+import { mergeRuns } from "../../../core/schema/schema.ts";
 import { retired } from "./catalog.ts";
 import { MERGE } from "./merge-kinds.ts";
 import type { MergeKindSpec, MergeRow } from "./merge-unit.ts";

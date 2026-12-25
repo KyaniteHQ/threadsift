@@ -3,12 +3,12 @@ import type { SQL } from "drizzle-orm";
 import type { z } from "zod";
 
 import type { AiTaskDefinition } from "../../../core/contract/ai-contract.ts";
+import { settled } from "../../../core/jobs/job-outcome.ts";
+import type { JobWrites } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { guardedOutcome } from "../../../core/kernel/guarded-outcome.ts";
-import { settled } from "../../../core/kernel/job-outcome.ts";
-import type { JobWrites } from "../../../core/kernel/job-outcome.ts";
 import type { AiJob } from "../../ai/core/ai-kind-types.ts";
 import { defineAiKind } from "../../ai/core/ai-kind.ts";
+import { guardedOutcome } from "../../ai/core/guarded-outcome.ts";
 
 interface WeeklyRead<Sent> {
   readonly input: string;

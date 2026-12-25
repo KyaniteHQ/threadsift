@@ -7,7 +7,7 @@ import {
   items,
   itemsDisagreeProposals,
   overviewGapProposals,
-} from "../../../core/kernel/schema.ts";
+} from "../../../core/schema/schema.ts";
 import { subjectsRemoved } from "./proposal-lifecycle.ts";
 
 export function retiredAbout(db: Database, itemId: number): ReadonlyArray<BatchItem<"sqlite">> {
