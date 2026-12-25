@@ -5,10 +5,15 @@ import type { z } from "zod";
 
 import { BatchInvalidSchema, BatchResponseSchema } from "../src/core/contract/batch-wire.ts";
 import { ImportStateSchema } from "../src/core/contract/import-contract.ts";
+import { atClock } from "./clock-fixtures.ts";
 import { calls } from "./fetchers/batch.mts";
 import { Instance } from "./instance.ts";
 import type { Json } from "./instance.ts";
 import { DIGEST } from "./mcp-fixtures.ts";
+
+const MANY = 60;
+
+const pageOf = (at: number): string => `https://first.test/many/${String(at)}`;
 
 const xLink = (id: number): string => `https://x.com/someone/status/${String(id)}`;
 
@@ -29,6 +34,21 @@ describe("a routine saves many links in one call and keeps a cursor on the Insta
       state: answer.status === 200 ? ImportStateSchema.parse(JSON.parse(answer.body)) : null,
     };
   };
+
+  const savedAll = async (links: ReadonlyArray<{ readonly url: string; readonly digest?: Json }>) =>
+    BatchResponseSchema.parse(JSON.parse((await batch({ links: [...links] })).body)).results.map(
+      (result) => [result.outcome, "item" in result ? result.item.id : result.url] as const,
+    );
+
+  const moved = async (write: Readonly<Record<string, Json>>) => {
+    const answer = await batch({
+      links: [{ url: xLink(3_000_000_002) }],
+      import: { name: "guarded", ...write },
+    });
+
+    return BatchResponseSchema.parse(JSON.parse(answer.body)).import?.cursor;
+  };
+  const updatedAt = async () => (await importOf("guarded")).state?.updatedAt ?? 0;
 
   beforeAll(async () => {
     instance = await Instance.start({
@@ -107,14 +127,80 @@ describe("a routine saves many links in one call and keeps a cursor on the Insta
     assert.equal(await instance.itemTotal(), itemsBefore);
   });
 
-  it("reads the cursor back, and a call without import leaves it alone", async () => {
-    const saved = await importOf("x-bookmarks");
+  it("saves each new link of a long batch once, with its own Digest, and names the right Item for each link of a mixed one", async () => {
+    const itemsBefore = await instance.itemTotal();
+    const added = await savedAll(
+      Array.from({ length: MANY }, (_, at) => ({
+        url: pageOf(at),
+        digest: { ...DIGEST, summary: `Summary ${String(at)}` },
+      })),
+    );
+    const ids = added.map(([, id]) => Number(id));
 
-    assert.equal(saved.state?.cursor, "3000000002");
+    assert.deepEqual(
+      added.map(([outcome]) => outcome),
+      ids.map(() => "added"),
+    );
+    assert.equal(new Set(ids).size, MANY);
+
+    for (const [at, id] of ids.entries()) {
+      await instance.settledItem(id);
+      assert.equal((await instance.detail(id)).digest?.summary, `Summary ${String(at)}`);
+    }
+
+    const known = ids.map((id, at) => [pageOf(at), ["known", id]] as const);
+    const local = "http://localhost/private";
+    const mixed = [
+      ...known.slice(0, 55),
+      [local, ["refused", local]] as const,
+      ...known.slice(10, 12),
+    ];
+    const fresh = pageOf(MANY);
+    const answered = await savedAll([
+      ...mixed.map(([url]) => ({ url })),
+      { url: fresh },
+      { url: fresh },
+      { url: pageOf(0) },
+    ]);
+    const freshId = answered[mixed.length]?.[1];
+
+    assert.deepEqual(answered, [
+      ...mixed.map(([, answer]) => answer),
+      ["added", freshId],
+      ["known", freshId],
+      ["known", ids[0]],
+    ]);
+    assert.equal(await instance.itemTotal(), itemsBefore + MANY + 1);
+  });
+
+  it("moves a cursor only from the value and the time its writer read", async () => {
+    assert.equal(await moved({ cursor: "1", previous: null }), "1");
+    assert.equal(await moved({ cursor: "late", previous: null }), "1");
+
+    const read = await updatedAt();
+
+    await atClock(
+      () => read,
+      async () => {
+        assert.equal(await moved({ cursor: "2", previous: "1", previousUpdatedAt: read }), "2");
+      },
+    );
+    assert.ok((await updatedAt()) > read, "two writes at the same moment have two times");
+    assert.equal(await moved({ cursor: "late", previous: "2", previousUpdatedAt: read }), "2");
+    assert.equal(
+      await moved({ cursor: "late", previous: "1", previousUpdatedAt: await updatedAt() }),
+      "2",
+    );
+  });
+
+  it("reads the cursor back, and a call without import leaves it alone", async () => {
+    const state = await importOf("x-bookmarks");
+
+    assert.equal(state.state?.cursor, "3000000002");
 
     await batch({ links: [{ url: xLink(3_000_000_003) }] });
 
-    assert.deepEqual(await importOf("x-bookmarks"), saved);
+    assert.deepEqual(await importOf("x-bookmarks"), state);
     assert.equal((await importOf("never-called")).status, 404);
   });
 
