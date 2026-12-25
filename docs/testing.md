@@ -39,7 +39,7 @@ For a change to a lease, a deletion, Restore, a migration, or a state with more 
 
 `devenv tasks run smoke:worker` and `devenv tasks run smoke:container` run the same two tests, one Instance each, because Restore takes only an empty library. The two Instances start at the same time, and Playwright waits only for the first, so the second test waits for its own. Add a step only for a path that no test under `test/` can prove, such as one that needs a real browser.
 
-- The Worker smoke runs the last build. The devenv task builds first; before a direct `playwright test`, run `pnpm run build`.
+- The Worker smoke runs the last build. The devenv task builds first; before a direct `playwright test`, run `pnpm run build:local`, which differs from a deploy only in that it declares the two secrets, so the local server hands them to the Worker.
 - Run one local smoke at a time on a host, across all worktrees.
 - For a fast local run: `devenv tasks run web:build`, then `THREADSIFT_TARGET=node pnpm exec playwright test --project=smoke`. It does not replace the other two.
 - A test page that must be read needs at least `MIN_ARTICLE_WORDS` words, or the Item keeps no post text.

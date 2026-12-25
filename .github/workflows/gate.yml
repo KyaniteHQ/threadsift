@@ -120,7 +120,7 @@ jobs:
       - run: pnpm exec playwright install --only-shell chromium
         background: true
       - if: matrix.target == 'worker'
-        run: pnpm run build
+        run: pnpm run build:local
         background: true
       - wait-all:
       - run: pnpm exec playwright test --project=smoke

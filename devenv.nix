@@ -159,7 +159,7 @@ in
     };
     "worker:build" = {
       after = [ "ci:install" ];
-      exec = "pnpm run build";
+      exec = "pnpm run build:local";
     };
     "ci:build" = {
       after = [ "ci:install" ];

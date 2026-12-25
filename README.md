@@ -84,7 +84,7 @@ Pick a Provider in Settings to run the agent. Both install targets support Anthr
 
 ### Deploy on Cloudflare
 
-You need a Cloudflare account on the Workers Paid plan with R2 turned on, Node 26 or later, pnpm, and `openssl`. Follow [Deploy on Cloudflare](docs/guides/self-hosting.md#deploy-on-cloudflare): you clone this repository, sign in with Cloudflare’s `cf` command, and run one deploy command.
+You need a Cloudflare account on the Workers Paid plan with R2 turned on, Node 26 or later, pnpm, and `openssl`. Follow [Deploy on Cloudflare](docs/guides/self-hosting.md#deploy-on-cloudflare-from-a-checkout): you clone this repository, sign in with Cloudflare’s `cf` command, run one deploy command and add two secrets.
 
 ### Try it on your machine
 
