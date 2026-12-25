@@ -16,3 +16,4 @@ smoke
 test
 test-results
 .wrangler
+.cloudflare
