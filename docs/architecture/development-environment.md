@@ -20,7 +20,7 @@ The `hooks:install` task links this repository's own hook scripts when the shell
 
 - oxfmt skips Markdown, so `oxfmt --check` on a doc alone checks nothing and exits 2.
 - A preset update can silently turn a rule off. Compare `pnpm exec oxlint --print-config` before and after it, and restore each removed or loosened rule in `tools/oxlint/preset-adjustments.ts`.
-- `threadsift/state-owner` and `threadsift/no-item-insert` miss aliased tables, raw SQL and Restore's generic writes, so the review traces those.
+- `threadsift/state-owner` and `threadsift/no-item-insert` miss aliased tables, raw SQL, a table that arrives as a parameter or an object field, and Restore's generic writes, so the review traces those.
 - Run `check:extension` before `oxlint --fix` on Extension files: with a missing or empty `.wxt` tsconfig the fixer deleted valid suppressions.
 - A shell edit, and every Codex edit, is first linted at the commit hook.
 

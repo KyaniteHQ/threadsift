@@ -4,12 +4,14 @@ import type { BatchItem } from "drizzle-orm/batch";
 import type { Database } from "../../../core/kernel/database.ts";
 import { digestAfterFetch } from "../../../core/kernel/digest-opening.ts";
 import { openedRows } from "../../../core/kernel/job-rows.ts";
-import { highlights, items, threadComments, threads } from "../../../core/kernel/schema.ts";
+import { highlights, items, threadComments } from "../../../core/kernel/schema.ts";
 import type { HighlightRow } from "../../../core/kernel/schema.ts";
 import { reanchoredComments } from "../../item/core/highlight-publish.ts";
 import { itemTextReplaced } from "../../item/core/item-text-replaced.ts";
+import { regeneratedItem } from "../../item/core/item-withdrawal.ts";
 import { commentPartWrites } from "../../item/core/search.ts";
 import { latestGeneration } from "../../thread/core/thread-generation.ts";
+import { latestThreadMoved } from "../../thread/core/thread-removal.ts";
 import { departedJobRows, departingOverview } from "../../wiki/core/topic-departure.ts";
 import { derivedWrites } from "./x-derived-withdraw.ts";
 
@@ -52,29 +54,13 @@ export function redigestWrites(
 ) {
   const departure = departingOverview(db, itemId, sql`null`);
   const digest = digestAfterFetch(db, { itemId, unchanged: false });
-  const latest = sql`(${latestGeneration(itemId)})`;
   const next = generation + 1;
   const writes: ReadonlyArray<BatchItem<"sqlite">> = [
     ...departure,
     ...derivedWrites(db, itemId, now),
-    db
-      .delete(threadComments)
-      .where(
-        and(eq(threadComments.itemId, itemId), sql`${threadComments.generation} is not ${latest}`),
-      ),
-    db
-      .delete(threads)
-      .where(and(eq(threads.itemId, itemId), sql`${threads.generation} is not ${latest}`)),
-    db
-      .update(threadComments)
-      .set({ generation: next, kept: false })
-      .where(eq(threadComments.itemId, itemId)),
-    db.update(threads).set({ generation: next }).where(eq(threads.itemId, itemId)),
+    ...latestThreadMoved(db, itemId, next),
     ...reanchoredComments(db, comments.held, comments.staying),
-    db
-      .update(items)
-      .set({ topicId: null, generation: next, ...fetched })
-      .where(eq(items.id, itemId)),
+    regeneratedItem(db, itemId, next, fetched),
     ...itemTextReplaced(db, eq(items.id, itemId), "other-text"),
     ...commentPartWrites(db, eq(items.id, itemId), []),
     ...digest,

@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import type { SQLWrapper } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Digest } from "../../../core/contract/digest-schema.ts";
@@ -73,6 +73,18 @@ export function itemInsert(
       .onConflictDoNothing({ target: items.normalizedUrl })
       .returning({ id: items.id }),
   ] as const;
+}
+
+export function renamedItem(
+  db: Database,
+  where: SQL,
+  { normalizedUrl, kind, source }: Readonly<Link>,
+) {
+  return db.update(items).set({ normalizedUrl, kind, source }).where(where);
+}
+
+export function postTextFilesMissing(db: Database, missing: SQL) {
+  return db.update(items).set({ postTextKey: null, articleWords: null }).where(missing);
 }
 
 type InsertResults<Rest extends ReadonlyArray<unknown>> = readonly [

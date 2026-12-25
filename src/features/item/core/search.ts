@@ -71,6 +71,16 @@ function replacing(
     .where(and(inArray(searchParts.itemId, owners), inArray(searchParts.kind, kinds)));
 }
 
+export function itemPartsDropped(
+  db: Database,
+  itemId: number,
+  kinds: ReadonlyArray<SearchPartKind>,
+) {
+  return db
+    .delete(searchParts)
+    .where(and(eq(searchParts.itemId, itemId), inArray(searchParts.kind, kinds)));
+}
+
 function written(
   db: Database,
   scope: Readonly<SQLWrapper>,

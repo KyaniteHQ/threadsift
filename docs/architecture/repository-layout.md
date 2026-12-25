@@ -8,7 +8,7 @@ Imports go one way, from right to left:
 contract < kernel < core halves of the features < compose < src/http < http halves of the features < route list and app
 ```
 
-`tools/core-layout.json` holds the order of the features and the owner of each state.
+`tools/core-layout.json` holds the order of the features and, in `tableOwners`, the modules that may write each table. Another module calls a function of the owner. `check:core-layout` fails on a table without an owner.
 
 ## Where a module goes
 

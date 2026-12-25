@@ -5,20 +5,15 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { closeItemJobs } from "../../../core/kernel/job-close.ts";
 import { enqueueRows, openedRows, openingItemJob } from "../../../core/kernel/job-rows.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import {
-  highlights,
-  items,
-  media,
-  searchParts,
-  threadComments,
-  threads,
-  xAuthors,
-  xPosts,
-  xVerifications,
-} from "../../../core/kernel/schema.ts";
+import { items, xVerifications } from "../../../core/kernel/schema.ts";
 import type { SearchPartKind } from "../../../core/kernel/search-tables.ts";
+import { itemHighlightsDropped } from "../../item/core/highlight-removal.ts";
 import { itemTextReplaced } from "../../item/core/item-text-replaced.ts";
+import { clearedItem } from "../../item/core/item-withdrawal.ts";
+import { itemPartsDropped } from "../../item/core/search.ts";
 import { reopenedFetch } from "../../item/core/settle.ts";
+import { itemMediaDropped } from "../../media/core/media-removal.ts";
+import { itemThreadDropped } from "../../thread/core/thread-removal.ts";
 import { departedJobRows, departingOverview } from "../../wiki/core/topic-departure.ts";
 import type { Counted, Holding } from "./x-check-state.ts";
 import { derivedWrites } from "./x-derived-withdraw.ts";
@@ -34,43 +29,20 @@ type After =
 
 const CONTENT_PARTS: ReadonlyArray<SearchPartKind> = ["title", "post-text", "comment", "highlight"];
 
-function contentWrites(db: Database, itemId: number): ReadonlyArray<BatchItem<"sqlite">> {
+export function postDataDropped(
+  db: Database,
+  itemId: number,
+  now: number,
+): ReadonlyArray<BatchItem<"sqlite">> {
   return [
+    ...derivedWrites(db, itemId, now),
     ...closeItemJobs(db, sql`${itemId}`),
-    db
-      .delete(searchParts)
-      .where(
-        and(
-          eq(searchParts.itemId, itemId),
-          sql`${searchParts.kind} in (select value from json_each(${JSON.stringify(CONTENT_PARTS)}))`,
-        ),
-      ),
-    db.delete(highlights).where(eq(highlights.itemId, itemId)),
-    db.delete(threadComments).where(eq(threadComments.itemId, itemId)),
-    db.delete(threads).where(eq(threads.itemId, itemId)),
-    db.delete(xPosts).where(eq(xPosts.itemId, itemId)),
-    db.delete(xAuthors).where(eq(xAuthors.itemId, itemId)),
-    db.delete(media).where(eq(media.itemId, itemId)),
+    itemPartsDropped(db, itemId, CONTENT_PARTS),
+    itemHighlightsDropped(db, itemId),
+    ...itemThreadDropped(db, itemId),
+    itemMediaDropped(db, itemId),
     db.delete(xVerifications).where(eq(xVerifications.itemId, itemId)),
   ];
-}
-
-function clearedItem(db: Database, itemId: number, after: After) {
-  return db
-    .update(items)
-    .set({
-      postText: null,
-      postTextKey: null,
-      title: null,
-      author: null,
-      postedAt: null,
-      topicId: null,
-      generation: sql`${items.generation} + 1`,
-      fetch: "status",
-      xNote: after === "absent" ? "x-post-absent" : null,
-      reason: null,
-    })
-    .where(eq(items.id, itemId));
 }
 
 function refetchWrites(db: Database, itemId: number, address: string, now: number) {
@@ -106,9 +78,8 @@ export async function withdrawnPost(
   const departure = departingOverview(db, itemId, sql`null`);
   const writes = [
     ...departure,
-    ...derivedWrites(db, itemId, now),
-    ...contentWrites(db, itemId),
-    clearedItem(db, itemId, after),
+    ...postDataDropped(db, itemId, now),
+    clearedItem(db, itemId, after === "absent" ? "x-post-absent" : null),
     ...itemTextReplaced(db, eq(items.id, itemId), after === "absent" ? "post-gone" : "other-text"),
     ...refetch,
   ] as const;

@@ -4,6 +4,7 @@ import type { SQL } from "drizzle-orm";
 import type { Database } from "../../../core/kernel/database.ts";
 import { hasDigest } from "../../../core/kernel/digest-stored.ts";
 import { closeMatchingJobs } from "../../../core/kernel/job-close.ts";
+import { relatedRowsDropped } from "../../../core/kernel/related-links-dropped.ts";
 import {
   IS_READ,
   digests,
@@ -76,7 +77,7 @@ export function replacedTextDigested(db: Database, published: PublishedDigest) {
         sql`0`,
     ),
     ...STALE.itemChanged(db, linking),
-    db.delete(relatedItems).where(and(eq(relatedItems.relatedId, itemId), outdated)),
-    db.delete(relatedItems).where(and(eq(relatedItems.itemId, itemId), revised)),
+    relatedRowsDropped(db, and(eq(relatedItems.relatedId, itemId), outdated)),
+    relatedRowsDropped(db, and(eq(relatedItems.itemId, itemId), revised)),
   ] as const;
 }

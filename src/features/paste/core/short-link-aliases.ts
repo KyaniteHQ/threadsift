@@ -12,6 +12,7 @@ import { openingItemJob } from "../../../core/kernel/job-rows.ts";
 import type { AliasedItem } from "../../../core/kernel/link-naming.ts";
 import { itemAliases, itemRevisions, items } from "../../../core/kernel/schema.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
+import { renamedItem } from "../../item/core/item-rows.ts";
 import { revisionRaised } from "../../item/core/revision-write.ts";
 
 const holder = alias(items, "holder");
@@ -97,24 +98,13 @@ function promotableUnresolvedItem(
   return sql`${unresolvedItemAt(short)} and ${notExists(taken)}`;
 }
 
-function promoteUnresolvedItem(
-  db: Database,
-  short: Readonly<ShortLinkAlias>,
-  { normalizedUrl, kind, source }: Readonly<Link>,
-) {
-  return db
-    .update(items)
-    .set({ normalizedUrl, kind, source })
-    .where(promotableUnresolvedItem(db, short, normalizedUrl));
-}
-
 function promotion(db: Database, short: Readonly<ShortLinkAlias>, link: Readonly<Link>) {
   const promotable = promotableUnresolvedItem(db, short, link.normalizedUrl);
 
   return {
     promotable,
     closing: closeItemJobs(db, sql`(select ${items.id} from ${items} where ${promotable})`),
-    promoting: promoteUnresolvedItem(db, short, link),
+    promoting: renamedItem(db, promotable, link),
   };
 }
 

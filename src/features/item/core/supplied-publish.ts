@@ -5,8 +5,9 @@ import { closeItemJobs } from "../../../core/kernel/job-close.ts";
 import { NO_FILES } from "../../../core/kernel/job-outcome.ts";
 import type { AnchoredOutcome } from "../../../core/kernel/job-outcome.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { items, media } from "../../../core/kernel/schema.ts";
+import { items } from "../../../core/kernel/schema.ts";
 import type { SuppliedChange } from "../../../core/kernel/supplied-digest.ts";
+import { itemMediaDropped } from "../../media/core/media-removal.ts";
 import type { StoredThread } from "../../thread/core/stored-thread.ts";
 import { ownerOf, threadWrites } from "../../thread/core/thread-store.ts";
 import { anchorSnapshot } from "./highlight-publish.ts";
@@ -63,7 +64,7 @@ export async function publishSupplied(
       closing: [
         staleDigestCleared(db, at.where, null),
         ...closeItemJobs(db, owner.id),
-        db.delete(media).where(eq(media.itemId, owner.id)),
+        itemMediaDropped(db, owner.id),
       ],
       beforeParts: threadWrites(db, owner, thread),
       afterParts: [],

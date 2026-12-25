@@ -2,8 +2,9 @@ import { and, eq, sql } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import { media, threadComments, xAuthors, xPosts } from "../../../core/kernel/schema.ts";
-import { among } from "../../../core/kernel/sql-expressions.ts";
+import { authorPicturesDropped } from "../../media/core/media-removal.ts";
 import { latestGeneration } from "../../thread/core/thread-generation.ts";
+import { xAuthorsDropped } from "../../thread/core/thread-removal.ts";
 
 export function authorReads(db: Database, itemId: number) {
   return [
@@ -67,24 +68,15 @@ export function authorWithdrawal(
   return {
     keys: removed.flatMap(({ key }) => key ?? []),
     writes: [
-      db.delete(xAuthors).where(
-        and(
-          eq(xAuthors.itemId, itemId),
-          among(
-            xAuthors.handle,
-            leaving.map(({ handle }) => handle),
-          ),
-        ),
+      xAuthorsDropped(
+        db,
+        itemId,
+        leaving.map(({ handle }) => handle),
       ),
-      db.delete(media).where(
-        and(
-          eq(media.itemId, itemId),
-          eq(media.role, "author-picture"),
-          among(
-            media.id,
-            removed.flatMap(({ pictureMediaId }) => pictureMediaId ?? []),
-          ),
-        ),
+      authorPicturesDropped(
+        db,
+        itemId,
+        removed.flatMap(({ pictureMediaId }) => pictureMediaId ?? []),
       ),
     ],
   };
