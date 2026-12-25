@@ -14,6 +14,7 @@
 .app:not([data-bp~="single"]) .rd-mine {
   margin-inline: calc(var(--s3) * -1);
   padding-inline: var(--s3);
+  padding-block-end: var(--s1);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -58,7 +59,7 @@
 }
 .app[data-style="marker"]:not([data-bp~="single"]) {
   .reader {
-    --rd-lead-gap: 40px;
+    --rd-lead-gap: var(--s7);
   }
   .rd-col {
     grid-template:
@@ -71,7 +72,7 @@
   .rd-head {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 36%;
-    column-gap: 44px;
+    column-gap: var(--s8);
     padding-inline-start: var(--rd-edge);
   }
   .rd-head:not(:has(.rd-pic)) {
@@ -79,21 +80,21 @@
     padding-inline-end: var(--rd-edge);
   }
   .rd-head-text {
-    padding-block: 32px 28px;
+    padding-block: var(--s6);
   }
   .rd-meta {
-    margin-top: 22px;
+    margin-top: var(--s5);
   }
   .rd-pic {
     min-height: 250px;
   }
   .rd-contents {
-    margin-top: 40px;
+    margin-top: var(--s7);
     padding-inline-end: var(--s4);
   }
   .rd-mine {
-    margin-top: 40px;
-    margin-inline-start: calc(56px - var(--s3));
+    margin-top: var(--s7);
+    margin-inline-start: var(--s8);
   }
 }
 .app[data-style="marker"][data-bp~="wide"]:not([data-bp~="single"]) {
@@ -107,10 +108,10 @@
   }
   .rd-head:has(.rd-pic) {
     grid-template-columns: minmax(0, 1fr) 32%;
-    column-gap: 28px;
+    column-gap: var(--s6);
   }
   .rd-mine {
-    margin-inline-start: calc(32px - var(--s3));
+    margin-inline-start: var(--s4-5);
   }
 }
 
@@ -123,8 +124,8 @@
     --rd-ground: var(--bg);
   }
   .reader {
-    --rd-lead-gap: 30px;
-    --rd-part-gap: 44px;
+    --rd-lead-gap: var(--s6);
+    --rd-part-gap: var(--s8);
   }
   .rd-col {
     grid-template:
@@ -135,8 +136,8 @@
       "toc . mine" 52px
       / 200px minmax(0, calc(var(--measure-read) + 100px)) minmax(230px, 300px);
     justify-content: center;
-    column-gap: 40px;
-    padding: 26px var(--s5) 72px;
+    column-gap: var(--s7);
+    padding: var(--s5) var(--s5) calc(var(--s9) + var(--s2));
   }
   .rd-col::before {
     content: "";
@@ -147,14 +148,14 @@
   }
   :is(.rd-head, .rd-state, .rd-main, .rel) {
     position: relative;
-    padding-inline: 50px;
+    padding-inline: var(--s8);
   }
   .rd-head {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    column-gap: 32px;
+    column-gap: var(--s6);
     align-items: start;
-    padding-top: 44px;
+    padding-top: var(--s8);
   }
   .rd-head:has(.rd-pic) {
     grid-template-columns: minmax(0, 1fr) clamp(160px, calc(66% - 210px), 232px);
@@ -164,10 +165,10 @@
     border-radius: var(--r1);
   }
   .rel {
-    padding-top: 48px;
+    padding-top: var(--s8);
   }
   :is(.rd-contents, .rd-mine) {
-    margin-top: 14px;
+    margin-top: var(--s4);
   }
 }
 .app[data-style="desk"][data-bp~="wide"]:not([data-bp~="single"]) {
@@ -185,7 +186,7 @@
     grid-column: 1 / 2;
   }
   :is(.rd-head, .rd-state, .rd-main, .rel) {
-    padding-inline: 40px;
+    padding-inline: var(--s7);
   }
 }
 
@@ -206,7 +207,7 @@
 }
 .app[data-style="field"]:not([data-bp~="single"]) {
   .reader {
-    --rd-part-gap: 48px;
+    --rd-part-gap: var(--s8);
   }
   .rd-col {
     grid-template:
@@ -219,7 +220,7 @@
   }
   .rd-head {
     min-height: 250px;
-    padding: 30px calc(var(--rd-edge) + 36%) 34px var(--rd-edge);
+    padding: var(--s6) calc(var(--rd-edge) + 36%) var(--s6) var(--rd-edge);
   }
   .rd-head:not(:has(.rd-pic)) {
     min-height: 0;
@@ -235,7 +236,7 @@
     margin-top: var(--rd-lead-gap);
   }
   .rd-contents ~ .rd-mine {
-    margin-top: 24px;
+    margin-top: var(--s5);
   }
 }
 .app[data-style="field"][data-bp~="wide"]:not([data-bp~="single"]) .rd-col {
@@ -246,23 +247,23 @@
 
 .app[data-style="gallery"][data-bp~="single"] {
   .rd-head-text {
-    padding-bottom: 2px;
+    padding-bottom: var(--s0-5);
   }
   .rd-pic {
     aspect-ratio: 1200 / 630;
     width: min(calc(100% - var(--rd-edge) * 2), 570px);
     max-height: none;
     margin-inline: var(--rd-edge);
-    margin-top: 14px;
+    margin-top: var(--s4);
   }
 }
 .app[data-style="gallery"]:not([data-bp~="single"]) {
   .reader {
-    --rd-wall: min(44%, 760px);
-    --rd-pad: clamp(28px, 3.6vw, 60px);
+    --rd-wall: min(44%, var(--wall-w));
+    --rd-pad: var(--wall-gutter);
     --rd-bar-side: var(--rd-pad);
-    --rd-lead-gap: 30px;
-    --rd-part-gap: 46px;
+    --rd-lead-gap: var(--s6);
+    --rd-part-gap: var(--s8);
   }
   .rd-bar {
     --band: var(--bg);
@@ -288,14 +289,14 @@
     flex-direction: column;
     height: var(--vh);
     margin-top: calc(var(--rd-bar-h) * -1);
-    padding: max(40px, calc(var(--vh) * 0.07)) var(--rd-pad) 84px;
+    padding: max(var(--s7), calc(var(--vh) * 0.07)) var(--rd-pad) var(--s10);
     overflow-y: auto;
     scrollbar-width: none;
   }
   .rd-head:not(:has(.rd-pic)) {
-    --t-display: clamp(2.375rem, 4vw, 4.25rem);
+    --t-display: var(--t-display-bare);
     --lh-display: 1;
-    padding-top: max(92px, calc(var(--vh) * 0.16));
+    padding-top: max(calc(var(--s9) + var(--s6)), calc(var(--vh) * 0.16));
   }
   .rd-col {
     --rd-toc-h: calc(var(--target) * 3.5);
@@ -314,12 +315,12 @@
     order: -1;
     aspect-ratio: 1200 / 630;
     max-height: calc(var(--vh) * 0.42);
-    margin-bottom: 32px;
+    margin-bottom: var(--s6);
     overflow: visible;
     box-shadow: var(--pic-shadow);
   }
   .rd-meta {
-    margin-top: 16px;
+    margin-top: var(--s4);
   }
   .rd-contents {
     grid-area: head;
@@ -335,7 +336,7 @@
   .rd-contents:not([data-column]) ul {
     display: flex;
     flex-wrap: wrap;
-    column-gap: 20px;
+    column-gap: var(--s4-5);
   }
   .rd-toc-link[aria-current] {
     color: var(--text);
@@ -350,25 +351,25 @@
     position: static;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 36px;
+    gap: var(--s7);
     max-height: none;
-    padding-top: 52px;
+    padding-top: var(--s8);
     overflow: visible;
   }
   .rd-hl + .rd-nt {
     margin-top: 0;
   }
   .rel {
-    padding-bottom: 72px;
+    padding-bottom: calc(var(--s9) + var(--s2));
   }
 }
 .app[data-style="gallery"][data-bp~="wide"]:not([data-bp~="single"]) {
   .reader {
     --rd-wall: 38%;
-    --rd-pad: 26px;
+    --rd-pad: var(--s5);
   }
   .rd-head {
-    padding-bottom: 24px;
+    padding-bottom: var(--s5);
   }
   .rd-mine {
     grid-template-columns: minmax(0, 1fr);

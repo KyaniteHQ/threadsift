@@ -19,7 +19,7 @@ export function untilStopped(): Promise<void> {
 }
 
 export function buildApp(root: string): void {
-  execFileSync("pnpm", ["run", "build"], {
+  execFileSync("pnpm", ["run", "build:web"], {
     cwd: root,
     stdio: ["ignore", process.stderr, "inherit"],
   });

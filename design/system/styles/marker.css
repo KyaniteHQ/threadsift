@@ -106,6 +106,9 @@
   --t-index: clamp(2rem, 3.2vw, 3rem);
   --t-lead: 2.625rem;
   --t-title-base: 1.4375rem;
+  --t-shelf: 1.0625rem;
+  --t-shelf-older: 1.125rem;
+  --t-shelf-sum: 1.0625rem;
   --t-h2: max(var(--t-floor), 1.625rem);
   --t-h3: 1.1875rem;
   --t-day: 1.0625rem;
@@ -155,10 +158,19 @@
   --topic-3: #c6b3ee;
 }
 
+[data-style="marker"][data-bp~="wide"] {
+  --t-lead: 1.875rem;
+  --t-shelf-sum: 1rem;
+}
+
 [data-style="marker"][data-bp~="medium"] {
   --t-topic-title: 2.375rem;
   --display-base: 2.375rem;
   --t-lead: 1.875rem;
+}
+
+[data-style="marker"][data-bp~="single"] {
+  --t-shelf-older: 1.0625rem;
 }
 
 [data-style="marker"][data-bp~="narrow"] {

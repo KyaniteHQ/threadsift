@@ -19,15 +19,15 @@
   color-scheme: dark;
 }
 .door {
-  --door-title: clamp(2rem, 3.4vw, 3rem);
-  --door-lead: clamp(2.75rem, 5vw, 4.5rem);
+  --door-title: var(--t-door);
+  --door-lead: var(--t-door-lead);
   position: relative;
   display: grid;
   align-content: safe center;
-  gap: 28px;
+  gap: var(--s6);
   height: 100%;
   overflow-y: auto;
-  padding: 96px var(--edge) var(--s6);
+  padding: calc(var(--s9) + var(--s6)) var(--edge) var(--s6);
   background: var(--bg);
   color: var(--text);
   font-size: var(--t-body);
@@ -48,7 +48,7 @@
   min-width: 0;
 }
 .door .stack {
-  gap: 22px;
+  gap: var(--s5);
 }
 .door-title {
   margin: 0;
@@ -111,22 +111,22 @@
     container-type: inline-size;
   }
   .door {
-    --door-lead: min(2.75rem, calc(100cqw / 7.6));
+    --door-lead: min(var(--t-door-lead-max), calc(100cqw / 7.6));
   }
   .pg[data-column="notice"] {
-    --door-lead: min(2.75rem, calc((100cqw - 2 * var(--edge)) / 7.6));
+    --door-lead: min(var(--t-door-lead-max), calc((100cqw - 2 * var(--edge)) / 7.6));
   }
 }
 
 .app[data-style="gallery"] .door {
-  --wall: min(44vw, 760px);
-  --wall-pad: clamp(28px, 3.6vw, 60px);
+  --wall: var(--wall-w);
+  --wall-pad: var(--wall-gutter);
   padding-inline: calc(var(--wall) + var(--wall-pad)) var(--wall-pad);
   background: linear-gradient(var(--band) 0 0) 0 0 / var(--wall) 100% no-repeat local var(--bg);
 }
 .app[data-style="gallery"][data-bp~="medium"] .door {
   --wall: 38vw;
-  --wall-pad: 26px;
+  --wall-pad: var(--s5);
 }
 .app[data-style="gallery"] .door-brand {
   inset-inline-start: var(--wall-pad);
@@ -135,18 +135,19 @@
 .app[data-style="gallery"][data-bp~="narrow"] .door {
   --wall: 0px;
   --wall-pad: var(--edge);
-  padding-block-start: 108px;
-  background-size: 100% 76px;
+  --door-band: 76px;
+  padding-block-start: calc(var(--door-band) + var(--s6));
+  background-size: 100% var(--door-band);
 }
 
 .pg[data-column="notice"] {
-  --door-lead: clamp(2.75rem, 5vw, 4.5rem);
+  --door-lead: var(--t-door-lead);
   display: grid;
   align-content: safe center;
   height: min(620px, 78%);
 }
 .pg[data-column="notice"] .pg-head {
-  padding-block: 0 22px;
+  padding-block: 0 var(--s5);
 }
 .pg[data-column="notice"] .pg-col {
   padding-block-end: 0;

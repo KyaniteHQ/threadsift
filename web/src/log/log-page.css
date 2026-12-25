@@ -1,10 +1,10 @@
 .lg-day {
-  margin-block-end: 26px;
+  margin-block-end: var(--s5);
 
   h2 {
     margin: 0 0 var(--s1);
     font-family: var(--f-display);
-    font-size: 1.25rem;
+    font-size: var(--t-day-log);
     font-weight: var(--dw);
     letter-spacing: var(--heading-tracking);
     word-spacing: var(--display-word-spacing);
@@ -31,7 +31,7 @@
   color: var(--muted);
   font-weight: var(--w-body);
 }
-.app[data-bp~="narrow"] .lg-row {
+:is(.app[data-bp~="narrow"], .app[data-style="gallery"][data-bp~="single"]) .lg-row {
   grid-template-columns: minmax(0, 1fr);
   padding-block: var(--s2);
 }

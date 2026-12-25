@@ -1,6 +1,6 @@
 .bs-steps {
   display: grid;
-  gap: 52px;
+  gap: var(--s8);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -9,7 +9,7 @@
 .bs-step {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  gap: var(--s4) 44px;
+  gap: var(--s4) var(--s8);
   counter-increment: bs-step;
 
   p {
@@ -42,7 +42,7 @@
 .bs-body {
   display: grid;
   justify-items: start;
-  gap: 20px;
+  gap: var(--s4-5);
   max-width: 640px;
 
   > :not(.btn, .vh) {
@@ -60,14 +60,14 @@
 .bs-task {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--s3);
+  gap: var(--s4);
 }
 .app[data-bp~="phone"] .bs-step :is(.ai-actions, .reveal) > .btn {
   align-self: flex-start;
 }
 .app[data-bp~="narrow"] .bs-steps {
-  gap: 40px;
+  gap: var(--s7);
 }
-.app[data-bp~="narrow"] .bs-step {
+:is(.app[data-bp~="narrow"], .app[data-style="gallery"][data-bp~="single"]) .bs-step {
   grid-template-columns: minmax(0, 1fr);
 }

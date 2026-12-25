@@ -1,5 +1,4 @@
 .app[data-style="field"] {
-  --shelf-size: 1rem;
   --shelf-weight: 600;
   --shelf-tracking: 0em;
   --shelf-lh: 1.35;
@@ -46,8 +45,8 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) 376px;
     grid-template-rows: auto 1fr;
-    gap: 18px 48px;
-    padding: 18px var(--edge) 28px;
+    gap: var(--s4-5) var(--s8);
+    padding: var(--s4-5) var(--edge) var(--s6);
   }
   .shelf:not([data-lead]) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -56,24 +55,23 @@
     display: grid;
     grid-row: 1 / 3;
     grid-template-columns: 37% minmax(0, 1fr);
-    gap: 0 36px;
+    gap: 0 var(--s7);
   }
   .shelf:not([data-new], [data-older]) .shelf-lead {
     grid-column: 1 / -1;
   }
   .shelf-lead > .it-pic {
-    --cover-pad: 24px;
+    --cover-pad: var(--s5);
     min-height: 300px;
   }
   .shelf-text {
     min-height: 336px;
   }
   .shelf-sum {
-    margin-block: 12px 22px;
-    font-size: 1.0625rem;
+    margin-block: var(--s3) var(--s5);
   }
   .shelf-lead .btn {
-    margin-block-start: 18px;
+    margin-block-start: var(--s4-5);
   }
   .shelf-older-row {
     margin-block-start: var(--s2);
@@ -85,7 +83,7 @@
   .lib-body {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 200px;
-    gap: 0 52px;
+    gap: 0 var(--s8);
   }
   .lib-body > :not(.rail) {
     grid-column: 1;
@@ -94,7 +92,7 @@
     grid-column: 2;
   }
   .it-day {
-    padding-block-start: 16px;
+    padding-block-start: var(--s4);
     line-height: 1.3;
   }
   .it {
@@ -105,10 +103,10 @@
       "q m p" auto
       "n m p" auto
       "t m p" 1fr
-      / minmax(0, 1fr) 188px 176px;
-    gap: 0 28px;
+      / minmax(0, 1fr) 188px var(--thumb-w);
+    gap: 0 var(--s6);
     min-height: 130px;
-    padding: 16px 0 14px 26px;
+    padding: var(--s4) 0 var(--s4) var(--s5);
   }
   &[data-demo] .it {
     padding-inline-start: 0;
@@ -118,39 +116,39 @@
     min-height: 0;
   }
   .it-dot {
-    inset-block-start: 9px;
-    inset-inline-start: -15px;
+    inset-block-start: var(--s2);
+    inset-inline-start: calc((var(--dot) - var(--target)) / 2);
   }
   .it-sum {
     margin-block-start: var(--s1);
     line-height: 1.48;
   }
   .it-highlight {
-    margin-block-start: 6px;
+    margin-block-start: var(--s1-5);
   }
   .it-topic {
     margin-block-start: var(--s2);
   }
   .it-meta {
-    padding-block-start: 3px;
+    padding-block-start: var(--s1);
   }
   .it-meta > .it-progress {
-    margin-block-start: 12px;
+    margin-block-start: var(--s3);
   }
   .it > .it-pic {
-    height: 100px;
+    height: var(--thumb-h);
   }
 }
 
 .app[data-style="field"][data-bp~="wide"]:not([data-bp~="single"]) {
   .shelf {
     grid-template-columns: minmax(0, 1fr) 280px;
-    gap: 12px 28px;
-    padding-block: 14px 20px;
+    gap: var(--s3) var(--s6);
+    padding-block: var(--s4) var(--s4-5);
   }
   .shelf-lead:has(> .it-pic) {
     grid-template-columns: 30% minmax(0, 1fr);
-    gap: 0 22px;
+    gap: 0 var(--s5);
   }
   .shelf-lead > .it-pic {
     min-height: 220px;
@@ -159,26 +157,25 @@
     min-height: 270px;
   }
   .shelf-sum {
-    margin-block: 8px 16px;
-    font-size: 1rem;
+    margin-block: var(--s2) var(--s4);
   }
   .shelf-lead .btn {
-    margin-block-start: 12px;
+    margin-block-start: var(--s3);
   }
   .it {
     grid-template-columns: minmax(0, 1fr) 160px 140px;
-    gap: 0 20px;
+    gap: 0 var(--s4-5);
   }
 }
 
 .app[data-style="field"][data-bp~="single"] {
   .shelf {
-    padding-block-end: 10px;
+    padding-block-end: var(--s3);
   }
   .shelf-lead {
-    padding-block-start: 8px;
+    padding-block-start: var(--s2);
   }
   .tools {
-    padding-block-start: 16px;
+    padding-block-start: var(--s4);
   }
 }

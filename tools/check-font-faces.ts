@@ -22,6 +22,7 @@ const SMART_SHEET = "../design/system/smart-faces.css";
 const SYSTEM_FAMILY = "ui-monospace";
 const FALLBACK_SHEET = "../design/system/styles/fallback-faces.css";
 const STYLESHEET = /["'](@fontsource(?:-variable)?\/([^/"']+)\/[^"']+\.css)["']/gu;
+const OWN_STYLESHEET = /["']\.\/(faces\/([^/"']+)\.css)["']/gu;
 const FONT_FAMILY = /font-family:\s*(['"]?)([^;'"]+)\1\s*;/gu;
 
 interface Choice {
@@ -60,9 +61,14 @@ function missingFallbacks(
 }
 
 function stylesheetsOf(face: string, text: string): Array<string> {
-  return [...text.matchAll(STYLESHEET)].flatMap((match) =>
-    match[2] === face ? [match[1] ?? ""] : [],
-  );
+  return [
+    ...[...text.matchAll(STYLESHEET)].flatMap((match) =>
+      match[2] === face ? [`../node_modules/${match[1] ?? ""}`] : [],
+    ),
+    ...[...text.matchAll(OWN_STYLESHEET)].flatMap((match) =>
+      match[2] === face ? [`../design/system/${match[1] ?? ""}`] : [],
+    ),
+  ];
 }
 
 interface FaceReport {
@@ -70,9 +76,7 @@ interface FaceReport {
   readonly problems: ReadonlyArray<string>;
 }
 
-function familiesIn(sheet: string): Array<string> | undefined {
-  const path = `../node_modules/${sheet}`;
-
+function familiesIn(path: string): Array<string> | undefined {
   return existsSync(new URL(path, import.meta.url))
     ? [...readSource(path).matchAll(FONT_FAMILY)].map((match) => match[2] ?? "")
     : undefined;
@@ -90,9 +94,9 @@ function declaredFamilies(face: string, load: string, entryImports: string): Fac
         : [`Face ${face}: imports ${match[1] ?? ""}, another package's stylesheet`],
     ),
     ...found.flatMap((entry) =>
-      entry.families === undefined ? [`Face ${face}: node_modules has no ${entry.sheet}`] : [],
+      entry.families === undefined ? [`Face ${face}: there is no ${entry.sheet}`] : [],
     ),
-    ...(sheets.length === 0 ? [`Face ${face}: no Fontsource stylesheet is imported`] : []),
+    ...(sheets.length === 0 ? [`Face ${face}: no stylesheet of the face is imported`] : []),
     ...(families.size > 1
       ? [`Face ${face}: its stylesheets declare ${[...families].join(", ")}`]
       : []),

@@ -69,7 +69,8 @@ A flow also records movement that the press asked for, because on a slow network
 Prove these by hand when your change touches them:
 
 - The Extension's toolbar click, permission prompt, Reddit threads and Firefox.
-- Layout shift, the size of touch targets, and contrast in a browser. `check:styles` measures only the token pairs.
+- Layout shift, and contrast in a browser. `check:styles` measures only the token pairs.
+- Alignment, crowding and the size of touch targets. The `layout-check` skill photographs and measures the screens, and a person or an agent judges them.
 - Every Provider but Claude Code, and every AI executor on the Worker.
 - The answer of the Grok Bot's webhook, and the bot script's update path.
 - How workerd follows a redirect. The test of `originFetch` runs on Node.

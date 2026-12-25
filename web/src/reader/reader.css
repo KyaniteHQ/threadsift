@@ -14,8 +14,8 @@
 .reader {
   --rd-edge: max(var(--rd-gutter), calc((100% - var(--rd-max)) / 2));
   --rd-bar-side: var(--rd-edge);
-  --rd-lead-gap: 36px;
-  --rd-part-gap: 52px;
+  --rd-lead-gap: var(--s7);
+  --rd-part-gap: var(--s8);
   flex: 1 0 auto;
   display: flex;
   flex-direction: column;
@@ -28,8 +28,8 @@
 }
 .app[data-bp~="single"] .reader {
   --rd-edge: max(var(--rd-gutter-s), calc((100% - var(--measure-read)) / 2));
-  --rd-lead-gap: 22px;
-  --rd-part-gap: 40px;
+  --rd-lead-gap: var(--s5);
+  --rd-part-gap: var(--s7);
 }
 .reader :where(p, ul, ol, dl, dd, h2, h3, h4) {
   margin: 0;
@@ -172,7 +172,7 @@
   --ctl-h: var(--target);
   flex: 1 0 auto;
   min-width: 0;
-  padding-bottom: 72px;
+  padding-bottom: calc(var(--s9) + var(--s2));
 }
 .rd-col > * {
   min-width: 0;
@@ -237,12 +237,12 @@
 .rd-filed .tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 18px;
+  gap: 0 var(--s4-5);
   min-width: 0;
   color: var(--muted);
 }
 .reader .rd-meta {
-  margin-top: 18px;
+  margin-top: var(--s4-5);
 }
 .rd-meta > * {
   min-width: 0;
@@ -270,7 +270,7 @@
 .rd-topic::after {
   content: "";
   position: absolute;
-  inset: -11px -4px;
+  inset: calc(var(--s3) * -1) calc(var(--s1) * -1);
   min-width: var(--target);
 }
 .rd-filed .tag-dot {
@@ -323,10 +323,10 @@
 .app[data-bp~="single"] .rd-head {
   display: flex;
   flex-direction: column;
-  padding-bottom: 18px;
+  padding-bottom: var(--s4-5);
 }
 .app[data-bp~="single"] .rd-head-text {
-  padding: 16px var(--rd-edge) 0;
+  padding: var(--s4) var(--rd-edge) 0;
 }
 .app[data-bp~="single"] .rd-pic {
   order: -1;
@@ -334,7 +334,7 @@
   max-height: 260px;
 }
 .app[data-bp~="single"] .rd-meta {
-  margin-top: 10px;
+  margin-top: var(--s3);
 }
 
 .reader .rd-h {
@@ -437,8 +437,8 @@
 }
 .reader .rd-points {
   display: grid;
-  gap: 10px;
-  margin-top: 18px;
+  gap: var(--s3);
+  margin-top: var(--s4-5);
   color: var(--read-text);
   font-family: var(--f-points);
   font-size: var(--t-points);
@@ -469,7 +469,7 @@
   margin-top: var(--rd-part-gap);
 }
 .rd-orig > * + * {
-  margin-top: 14px;
+  margin-top: var(--s4);
 }
 .repo-stats,
 .repo-topics {
@@ -549,7 +549,7 @@
 }
 .x-permalink {
   flex-wrap: wrap;
-  gap: 0 18px;
+  gap: 0 var(--s4-5);
 }
 .x-permalink a {
   display: inline-flex;
@@ -564,10 +564,10 @@
   padding-inline-start: calc(min(var(--d), 4) * var(--ind));
 }
 .cm-thread {
-  padding-top: 20px;
+  padding-top: var(--s4-5);
 }
 .cm .cm {
-  padding-top: 14px;
+  padding-top: var(--s4);
 }
 .cm-head {
   display: flex;
@@ -576,7 +576,7 @@
   gap: 0 var(--s3);
   color: var(--muted);
 }
-.cm-thread > .cm-row :is(.cm-head, .cm-stub, .x-byline) {
+.cm-thread > .cm-row:has(.cm-toggle) :is(.cm-head, .cm-stub, .x-byline) {
   padding-inline-end: var(--target);
 }
 .cm-author {
@@ -587,8 +587,8 @@
 }
 .cm-toggle {
   position: absolute;
-  inset-block-start: -10px;
-  inset-inline-end: -10px;
+  inset-block-start: calc(var(--s3) * -1);
+  inset-inline-end: calc(var(--s3) * -1);
   display: grid;
   place-items: center;
   width: var(--target);
@@ -653,7 +653,7 @@
 }
 
 .rd-hl + .rd-nt {
-  margin-top: 26px;
+  margin-top: var(--s5);
 }
 .hl-entry {
   display: grid;
@@ -679,13 +679,13 @@
   word-spacing: 0;
 }
 .hl-list p.hl-quote {
-  margin-block: 10px;
+  margin-block: var(--s3);
 }
 .hl-show {
   grid-column: 1;
   min-width: 0;
   min-height: var(--target);
-  padding: 10px 0;
+  padding: var(--s3) 0;
   border: 0;
   background: none;
   cursor: pointer;
@@ -699,7 +699,7 @@
 .hl-entry > .hl-remove {
   grid-column: 2;
   grid-row: 1;
-  margin-inline-end: -10px;
+  margin-inline-end: calc(var(--s3) * -1);
   color: var(--text);
 }
 .hl-gone {
@@ -716,7 +716,7 @@
   width: max-content;
   max-width: min(var(--pop-w), 100%);
   max-height: var(--pop-room);
-  margin: 10px 0;
+  margin: var(--s3) 0;
   padding: 0;
   overflow: visible;
   border: 0;
@@ -740,7 +740,7 @@
 }
 .hl-act {
   min-height: var(--target);
-  padding: 0 18px;
+  padding: 0 var(--s4-5);
   border: 0;
   background: none;
   color: inherit;
@@ -776,7 +776,7 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   padding-block: var(--s2);
-  padding-inline-start: 18px;
+  padding-inline-start: var(--s4-5);
 }
 .hl-pop .hl-quote {
   color: inherit;
@@ -786,22 +786,22 @@
   text-underline-offset: 0.22em;
 }
 .app[data-bp~="phone"] .hl-pop {
-  inset: auto var(--s4) 20px !important;
+  inset: auto var(--s4) var(--s4-5) !important;
   width: auto;
   max-width: none;
   margin: 0;
 }
 .app[data-bp~="phone"] .hl-acts .hl-act {
   flex: 1;
-  min-height: 52px;
+  min-height: calc(var(--target) + var(--s2));
 }
 
 .nt-field {
   display: block;
   width: 100%;
   min-height: 112px;
-  margin-top: 10px;
-  padding: 10px var(--s3);
+  margin-top: var(--s3);
+  padding: var(--s3);
   border: var(--ctl-hw) solid var(--ctl-line);
   border-radius: var(--field-r);
   background: transparent;
@@ -854,7 +854,7 @@
 }
 .reader .nt-field + .nt-text,
 .reader .rd-h + .nt-text {
-  margin-top: 10px;
+  margin-top: var(--s3);
 }
 
 .rel-list {
@@ -864,7 +864,7 @@
   position: relative;
   min-width: 0;
   min-height: var(--target);
-  padding: 10px 0;
+  padding: var(--s3) 0;
 }
 .rel-title {
   font: inherit;
@@ -898,7 +898,7 @@
   }
 }
 .reader .rel-reason {
-  margin-top: 2px;
+  margin-top: var(--s0-5);
   color: var(--muted);
   overflow-wrap: anywhere;
   text-wrap: pretty;

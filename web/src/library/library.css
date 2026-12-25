@@ -2,7 +2,7 @@
   grid-row: 2;
   container-type: inline-size;
   overflow-y: auto;
-  scroll-padding-block: 88px 32px;
+  scroll-padding-block: calc(var(--s10) + var(--s2)) var(--s6);
   scrollbar-gutter: stable;
   font-size: var(--t-body);
 }
@@ -10,10 +10,10 @@
   visibility: hidden;
 }
 .lib-main > * {
-  --edge: max(40px, calc((100cqi - 1320px) / 2));
+  --edge: max(var(--s7), calc((100cqi - var(--page-max)) / 2));
 }
 .app[data-bp~="narrow"] .lib-main > * {
-  --edge: 20px;
+  --edge: var(--s4-5);
 }
 .lib-main:focus-visible {
   outline: none;
@@ -33,7 +33,7 @@
 }
 .lib .btn {
   min-height: var(--target);
-  padding-inline: 20px;
+  padding-inline: var(--s4-5);
   border-width: var(--ctl-hw);
   font-size: var(--t-body-base);
   font-weight: var(--w-ctl);
@@ -48,7 +48,7 @@
 .lib .noresults,
 .lib .empty,
 .zero {
-  padding: 36px var(--edge) 64px;
+  padding: var(--s7) var(--edge) var(--s9);
 }
 .lib .notice-slot > * {
   padding-block: var(--s4);
@@ -57,18 +57,18 @@
 .tools {
   display: flex;
   align-items: center;
-  gap: 26px;
-  min-height: 46px;
+  gap: var(--s5);
+  min-height: var(--field-h-l);
 }
 .tools > .search {
-  flex: 0 1 400px;
+  flex: 0 1 var(--search-w);
 }
 .tools > .sel {
   margin-inline-start: auto;
 }
 .views {
   display: flex;
-  gap: 0 20px;
+  gap: 0 var(--s4-5);
 }
 .view-link,
 .fl-choice {
@@ -108,8 +108,8 @@
     overflow-wrap: anywhere;
   }
   > .src-logo {
-    width: 20px;
-    height: 20px;
+    width: var(--ic-m);
+    height: var(--ic-m);
   }
   &:is(:disabled, [aria-disabled="true"]) {
     cursor: default;
@@ -118,7 +118,7 @@
   &[aria-pressed="true"]:has(> .src-logo)::after {
     content: "";
     position: absolute;
-    inset: auto 0 5px;
+    inset: auto 0 var(--s1-5);
     border-block-end: var(--current-w) solid currentColor;
   }
 }
@@ -144,7 +144,7 @@
   select {
     max-width: 14rem;
     min-height: var(--target);
-    padding: 0 24px 0 0;
+    padding: 0 var(--s5) 0 0;
     border: 0;
     background: none;
     color: inherit;
@@ -170,7 +170,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 44px;
+  gap: 0 var(--s8);
   min-width: 0;
 }
 fieldset.fl-group {
@@ -183,7 +183,7 @@ fieldset.fl-group {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 22px;
+  gap: 0 var(--s5);
 }
 .fl-group .btn {
   font-size: var(--t-body);
@@ -203,7 +203,7 @@ fieldset.fl-group {
 .chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 20px;
+  gap: 0 var(--s4-5);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -211,7 +211,7 @@ fieldset.fl-group {
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--s1-5);
   min-height: var(--target);
   padding: 0;
   border: 0;
@@ -328,7 +328,7 @@ fieldset.fl-group {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 22px;
+  gap: 0 var(--s5);
   font-size: var(--t-meta);
   line-height: var(--lh-label);
 
@@ -361,9 +361,9 @@ fieldset.fl-group {
   &::after {
     content: "";
     position: absolute;
-    inset: -13px -4px;
+    inset: calc(var(--s3) * -1) calc(var(--s1) * -1);
     min-width: var(--target);
-    min-height: 46px;
+    min-height: var(--target);
   }
 }
 .it-progress {
@@ -454,21 +454,21 @@ fieldset.fl-group {
 .it-cover {
   display: grid;
   align-items: end;
-  padding: var(--cover-pad, 14px 16px);
+  padding: var(--cover-pad, var(--s4));
   container-type: size;
   background: var(--topic);
   color: var(--on-topic-quote);
 
   > svg {
     place-self: center;
-    width: clamp(24px, 30cqmin, 64px);
+    width: clamp(var(--s5), 30cqmin, var(--s9));
     height: auto;
     aspect-ratio: 1;
   }
 }
 .it-cover-text {
   font-family: var(--f-display);
-  font-size: clamp(0.8125rem, var(--cover-size, 11cqi), 3.25rem);
+  font-size: clamp(var(--t-cover-min), var(--cover-size, 11cqi), var(--t-cover-max));
   font-weight: var(--dw-soft);
   letter-spacing: var(--title-tracking);
   line-height: 1.16;
@@ -516,6 +516,10 @@ fieldset.fl-group {
 .shelf-link.is-read {
   color: var(--muted);
 }
+.shelf-lead .shelf-link {
+  display: block;
+  min-height: var(--target);
+}
 .shelf :is(.shelf-new, .shelf-older-row) .shelf-link {
   position: relative;
   display: flex;
@@ -523,15 +527,19 @@ fieldset.fl-group {
   min-height: var(--target);
   padding-block: var(--s1);
   font-family: var(--shelf-font, var(--f-display));
-  font-size: var(--shelf-size, 1.0625rem);
+  font-size: var(--t-shelf);
   font-weight: var(--shelf-weight, var(--dw-soft));
   letter-spacing: var(--shelf-tracking, var(--title-tracking));
   line-height: var(--shelf-lh, 1.32);
   text-wrap: balance;
 }
+.shelf .shelf-older-row .shelf-link {
+  font-size: var(--t-shelf-older);
+}
 .shelf-sum {
   display: -webkit-box;
   overflow: hidden;
+  font-size: var(--t-shelf-sum);
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
 }
@@ -557,10 +565,10 @@ fieldset.fl-group {
       / var(--older-pic, 112px) minmax(0, 1fr);
   }
   > .it-pic {
-    --cover-pad: 8px 10px;
+    --cover-pad: var(--s2) var(--s3);
     grid-area: p;
     align-self: start;
-    height: 84px;
+    height: var(--thumb-h-s);
   }
   > .shelf-older-item {
     grid-area: t;
@@ -588,7 +596,7 @@ fieldset.fl-group {
 .zero h2 {
   color: var(--text);
   font-family: var(--f-display);
-  font-size: 1.75rem;
+  font-size: var(--t-empty);
   font-weight: var(--dw);
   letter-spacing: var(--heading-tracking);
   word-spacing: var(--display-word-spacing);
@@ -601,7 +609,7 @@ fieldset.fl-group {
 .noresults-acts {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--s2) 22px;
+  gap: var(--s2) var(--s5);
 }
 .lib .empty {
   padding-block: var(--s4) var(--s6);
@@ -613,16 +621,16 @@ fieldset.fl-group {
 .zero {
   display: grid;
   justify-items: start;
-  gap: 18px;
+  gap: var(--s4-5);
   padding-block-start: 11vh;
 
   h2 {
-    font-size: clamp(2.5rem, 5vw, 4rem);
+    font-size: var(--t-zero);
     letter-spacing: var(--display-tracking);
     line-height: 1.05;
   }
   > p {
-    font-size: 1.125rem;
+    font-size: var(--t-intro);
   }
   .paste {
     width: min(560px, 100%);
@@ -630,7 +638,7 @@ fieldset.fl-group {
   .paste-row {
     display: grid;
     justify-items: start;
-    gap: 18px;
+    gap: var(--s4-5);
     padding: 0;
     border: 0;
 
@@ -639,7 +647,7 @@ fieldset.fl-group {
     }
     > input {
       width: 100%;
-      min-height: 48px;
+      min-height: var(--field-h-l);
       padding-inline: var(--lined-pad, 0px);
       border: solid var(--ctl-line);
       border-width: var(--lined-edge, 0 0 1.5px);
@@ -651,7 +659,7 @@ fieldset.fl-group {
     }
   }
   .paste-card {
-    inset-block-start: 56px;
+    inset-block-start: calc(var(--field-h-l) + var(--s2));
     inset-inline: 0 auto;
     width: 100%;
   }
@@ -670,11 +678,11 @@ fieldset.fl-group {
   z-index: var(--z-popover);
   display: flex;
   flex-direction: column;
-  width: min(520px, 100vw - 40px);
-  max-height: calc(var(--vh) - 40px);
+  width: min(520px, 100vw - var(--s7));
+  max-height: calc(var(--vh) - var(--s7));
   height: fit-content;
   margin: auto;
-  padding: 18px 32px 0;
+  padding: var(--s4-5) var(--s6) 0;
   border: var(--float-edge) solid var(--line-2);
   border-radius: var(--r3);
   background: var(--surface);
@@ -688,7 +696,7 @@ fieldset.fl-group {
   font-size: inherit;
 }
 .sheet .btn-acc {
-  padding-inline: 20px;
+  padding-inline: var(--s4-5);
   font-weight: var(--w-ctl);
 }
 .sheet-head {
@@ -700,13 +708,14 @@ fieldset.fl-group {
 .sheet-title {
   margin: 0;
   font-family: var(--f-display);
-  font-size: 1.625rem;
+  font-size: var(--t-sheet);
   font-weight: var(--dw);
   letter-spacing: var(--heading-tracking);
   line-height: 1.15;
 }
 .sheet-x {
-  margin-inline-end: -12px;
+  width: var(--target);
+  margin-inline-end: calc(var(--s3) * -1);
 }
 .sheet-body {
   flex: 1 1 auto;
@@ -729,14 +738,14 @@ fieldset.fl-group {
 .sheet-foot {
   display: flex;
   flex: none;
-  gap: 20px;
-  padding-block: 12px 20px;
+  gap: var(--s4-5);
+  padding-block: var(--s3) var(--s4-5);
 }
 .app[data-bp~="narrow"] .sheet {
   width: 100%;
   max-height: none;
   height: var(--vh);
-  padding: 12px 20px 0;
+  padding: var(--s3) var(--s4-5) 0;
   border: 0;
   border-radius: 0;
 }
@@ -745,7 +754,7 @@ fieldset.fl-group {
   display: block;
   height: 0.72lh;
   margin-block: 0.14lh;
-  border-radius: 3px;
+  border-radius: var(--r-mark);
   background: var(--skeleton);
 }
 @media (prefers-reduced-motion: no-preference) {

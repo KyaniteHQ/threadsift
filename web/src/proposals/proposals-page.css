@@ -6,7 +6,7 @@
 }
 .pr-list {
   display: grid;
-  gap: 52px;
+  gap: var(--s8);
 }
 .pr-notice {
   margin: 0;
@@ -46,7 +46,7 @@
   white-space: pre-wrap;
 }
 .pr-row .acts {
-  margin-block-start: 18px;
+  margin-block-start: var(--s4-5);
 }
 .pr-row .acts p {
   margin: 0;
@@ -54,8 +54,8 @@
 .pr-sides {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px 44px;
-  margin-block-start: 14px;
+  gap: var(--s4-5) var(--s8);
+  margin-block-start: var(--s4);
 }
 .pr-side {
   display: flex;
@@ -74,7 +74,7 @@
   color: var(--muted);
 }
 .app[data-bp~="narrow"] .pr-list {
-  gap: 40px;
+  gap: var(--s7);
 }
 .app[data-bp~="narrow"] .pr-sides {
   grid-template-columns: minmax(0, 1fr);
