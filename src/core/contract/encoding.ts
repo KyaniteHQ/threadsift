@@ -12,6 +12,10 @@ export function utf8Length(text: string): number {
     : encoder.encode(text).length;
 }
 
+export function isLongerThan(text: string, bytes: number): boolean {
+  return text.length * UNIT_BYTES_MAX > bytes && utf8Length(text) > bytes;
+}
+
 export function prefixWithin(text: string, bytes: number): string {
   const { read } = encoder.encodeInto(text, new Uint8Array(Math.max(0, bytes)));
 

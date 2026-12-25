@@ -1,4 +1,4 @@
-import { utf8Length } from "./encoding.ts";
+import { isLongerThan } from "./encoding.ts";
 import { INLINE_TEXT_BYTES } from "./limits.ts";
 
 const METADATA_BYTES = 4096;
@@ -14,15 +14,15 @@ export function refuse(reason: string): never {
 }
 
 export function checkedText(text: string, what: string): void {
-  if (utf8Length(text) > INLINE_TEXT_BYTES) {
+  if (isLongerThan(text, INLINE_TEXT_BYTES)) {
     refuse(`${what} is longer than ${String(INLINE_TEXT_BYTES)} bytes`);
   }
 }
 
-export function checkedMetadata(fields: Readonly<Record<string, string>>): void {
+export function checkedMetadata(fields: Readonly<Record<string, string>>, owner = ""): void {
   for (const [what, text] of Object.entries(fields)) {
-    if (utf8Length(text) > METADATA_BYTES) {
-      refuse(`${what} is longer than ${String(METADATA_BYTES)} bytes`);
+    if (isLongerThan(text, METADATA_BYTES)) {
+      refuse(`${what}${owner} is longer than ${String(METADATA_BYTES)} bytes`);
     }
   }
 }

@@ -1,6 +1,9 @@
 import { utf8Length } from "../../../core/contract/encoding.ts";
 import { MAX_ROW_BYTES } from "../../../core/contract/limits.ts";
 
+const ESCAPED_UNIT_BYTES_MAX = 6;
+const OTHER_FIELD_BYTES_MAX = 1000;
+
 export interface ThreadNode {
   readonly id: string;
   readonly parentId: string | null;
@@ -40,5 +43,13 @@ export function rowJson(node: Readonly<ThreadNode>): string {
 }
 
 export function rowFits(node: Readonly<ThreadNode>): boolean {
-  return utf8Length(rowJson(node)) <= MAX_ROW_BYTES;
+  const units = [node.id, node.parentId, node.author, node.body].reduce(
+    (sum, text) => sum + (text?.length ?? 0),
+    0,
+  );
+
+  return (
+    units * ESCAPED_UNIT_BYTES_MAX + OTHER_FIELD_BYTES_MAX <= MAX_ROW_BYTES ||
+    utf8Length(rowJson(node)) <= MAX_ROW_BYTES
+  );
 }

@@ -1,6 +1,6 @@
 export const DELETED_BODY = "[deleted]";
 
-const REMOVED_BODIES: ReadonlySet<string> = new Set([DELETED_BODY, "[removed]"]);
+const REMOVED_BODY = "[removed]";
 
 const BOT_ACCOUNTS: ReadonlySet<string> = new Set(["automoderator"]);
 
@@ -10,7 +10,7 @@ const AGREEMENT_ONLY =
 export function isRemovedBody(body: string): boolean {
   const trimmed = body.trim();
 
-  return trimmed === "" || REMOVED_BODIES.has(trimmed);
+  return trimmed === "" || trimmed === DELETED_BODY || trimmed === REMOVED_BODY;
 }
 
 export function isPlainCodeDrop(author: string, body: string): boolean {
