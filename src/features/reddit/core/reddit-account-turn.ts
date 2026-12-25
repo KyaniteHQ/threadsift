@@ -1,5 +1,6 @@
 import { holding } from "../../../core/jobs/job-rows.ts";
 import { guardHolds } from "../../../core/kernel/guards.ts";
+import { settledInOrder } from "../../../core/kernel/in-order.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { holdsNoThread } from "../../item/core/address-conditions.ts";
 import type { HeldAccount } from "./reddit-account-fetch.ts";
@@ -18,14 +19,13 @@ export async function accountTurn(
   run: Readonly<TurnRun & { itemId: number }>,
 ): Promise<AccountTurn> {
   const { db, secrets } = ports;
-  const row = await accountRow(db);
-  const { itemId } = run;
+  const [row, noThread] = await settledInOrder([accountRow(db), holdsNoThread(db, run.itemId)]);
 
   if (row?.state !== "connected" || secrets === null) return { kind: "unused" };
 
   if ((await openedSession(secrets, row)) === null) return { kind: "unused" };
 
-  if (!(await holdsNoThread(db, itemId))) return { kind: "unused" };
+  if (!noThread) return { kind: "unused" };
 
   const now = Date.now();
   const claim = {

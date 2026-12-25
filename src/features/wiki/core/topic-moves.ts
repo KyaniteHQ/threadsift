@@ -16,27 +16,27 @@ interface Linked {
   readonly entryIds: ReadonlyArray<number>;
 }
 
-async function firstIds(
+function firstIds(
   db: Database,
   ids: typeof items.id | typeof logEntries.id,
   owner: Readonly<SQLWrapper>,
   id: number,
 ) {
-  const rows = await db
+  return db
     .select({ id: ids })
     .from(ids.table)
     .where(eq(owner, id))
     .orderBy(asc(ids))
     .limit(MERGE_ITEMS);
-
-  return rows.map((row) => row.id);
 }
 
 export async function topicLinked(db: Database, id: number): Promise<Linked> {
-  return {
-    itemIds: await firstIds(db, items.id, items.topicId, id),
-    entryIds: await firstIds(db, logEntries.id, logEntries.topicId, id),
-  };
+  const [moving, logged] = await db.batch([
+    firstIds(db, items.id, items.topicId, id),
+    firstIds(db, logEntries.id, logEntries.topicId, id),
+  ]);
+
+  return { itemIds: moving.map((row) => row.id), entryIds: logged.map((row) => row.id) };
 }
 
 export function topicMoves(

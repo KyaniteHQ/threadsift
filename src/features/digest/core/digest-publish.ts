@@ -6,6 +6,7 @@ import type { Digest, ModelDigest } from "../../../core/contract/digest-schema.t
 import type { JobOutcome } from "../../../core/jobs/job-outcome.ts";
 import { MAX_STALE_REQUEUES } from "../../../core/jobs/job-retry.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { startedAhead } from "../../../core/kernel/in-order.ts";
 import { aiTasks } from "../../../core/schema/schema.ts";
 import type { Stored } from "../../ai/core/guarded-outcome.ts";
 import { storedOutcome } from "../../ai/core/guarded-outcome.ts";
@@ -87,7 +88,7 @@ export async function digestStored(
   digest: Readonly<Digest>,
   { source, anchors }: Readonly<{ source: DigestSource; anchors?: Readonly<AnchorSnapshot> }>,
 ) {
-  const placed = await placedDigest(db, digest);
+  const placing = startedAhead(placedDigest(db, digest));
   const snapshot = { itemId: item.id, generation: item.generation };
 
   const submitted =
@@ -95,9 +96,13 @@ export async function digestStored(
       ? source.submitted
       : await eligibleAmong(db, snapshot, digest.keptComments ?? []);
 
-  const origin = digestOrigin(source, digest, placed, submitted);
-  const { published } = origin;
+  const published = {
+    ...digest,
+    keptComments: submittedAmong(digest.keptComments ?? [], submitted),
+  };
   const kept = await keptSelection(db, snapshot, published.keptComments);
+  const placed = await placing;
+  const origin = digestOrigin(source, published, placed);
 
   return {
     also: sql`${origin.catalog} and ${placed.current}`,
@@ -154,15 +159,9 @@ function submittedAmong(
 
 function digestOrigin(
   source: DigestSource,
-  digest: Readonly<Digest>,
+  published: Readonly<Digest>,
   placed: Readonly<PlacedDigest>,
-  submitted: ReadonlyArray<string>,
 ) {
-  const published = {
-    ...digest,
-    keptComments: submittedAmong(digest.keptComments ?? [], submitted),
-  };
-
   switch (source.executor) {
     case "caller":
       return {

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, notInArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
 
 import { searchTerms } from "../../../core/contract/search-terms.ts";
 import { hasDigest } from "../../../core/digest-state/digest-stored.ts";
@@ -57,20 +57,15 @@ function matchingRead(db: Database, sourceId: number, terms: ReadonlyArray<strin
     .limit(CANDIDATES_MAX);
 }
 
-async function matchingIds(
-  db: Database,
-  sourceId: number,
-  terms: ReadonlyArray<string>,
-): Promise<ReadonlyArray<number> | "indexing"> {
-  if (terms.length === 0) {
-    const [row] = await pendingRead(db);
+function neighbourRead(db: Database, sourceId: number) {
+  const topic = db.select({ id: items.topicId }).from(items).where(eq(items.id, sourceId));
 
-    return row?.pending === 1 ? "indexing" : [];
-  }
-
-  const [[row], rows] = await db.batch([pendingRead(db), matchingRead(db, sourceId, terms)]);
-
-  return row?.pending === 1 ? "indexing" : rows.map(({ id }) => id);
+  return db
+    .select({ id: items.id })
+    .from(items)
+    .where(and(eq(items.topicId, topic), ne(items.id, sourceId), hasDigest(items.id)))
+    .orderBy(desc(items.savedAt), desc(items.id))
+    .limit(CANDIDATES_MAX);
 }
 
 export async function candidateIds(
@@ -78,22 +73,15 @@ export async function candidateIds(
   sourceId: number,
   terms: ReadonlyArray<string>,
 ): Promise<ReadonlyArray<number> | "indexing"> {
-  const matches = await matchingIds(db, sourceId, terms);
-  if (matches === "indexing" || matches.length === CANDIDATES_MAX) return matches;
+  const [[row], neighbours, matches = []] = await db.batch([
+    pendingRead(db),
+    neighbourRead(db, sourceId),
+    ...(terms.length === 0 ? [] : [matchingRead(db, sourceId, terms)]),
+  ]);
 
-  const topic = db.select({ id: items.topicId }).from(items).where(eq(items.id, sourceId));
-  const neighbours = await db
-    .select({ id: items.id })
-    .from(items)
-    .where(
-      and(
-        eq(items.topicId, topic),
-        notInArray(items.id, [sourceId, ...matches]),
-        hasDigest(items.id),
-      ),
-    )
-    .orderBy(desc(items.savedAt), desc(items.id))
-    .limit(CANDIDATES_MAX - matches.length);
+  if (row?.pending === 1) return "indexing";
 
-  return [...matches, ...neighbours.map(({ id }) => id)];
+  const ids = new Set([...matches, ...neighbours].map(({ id }) => id));
+
+  return [...ids].slice(0, CANDIDATES_MAX);
 }
