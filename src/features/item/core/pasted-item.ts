@@ -37,13 +37,17 @@ export function queuedItem(
 ) {
   const now = Date.now();
   const itemKey = eq(items.normalizedUrl, link.normalizedUrl);
+  const opening = openingItemJob(db, { kind: "fetch", address, now, where: itemKey });
+  const read = itemRead(db, itemKey);
 
   return {
     insert: itemInsert(db, { link, originalUrl, savedAt: now, addedByToken }),
+    opening,
+    read,
     rest: [
       reopenedFetch(db, itemKey),
-      openingItemJob(db, { kind: "fetch", address, now, where: itemKey }),
-      itemRead(db, itemKey),
+      opening,
+      read,
       ...STALE.itemChanged(db, itemKey),
       ...suppliedChanged(db, itemKey, suppliedChangeOf(digest)),
     ] as const,
@@ -99,17 +103,16 @@ export function failedNewItem(
 ) {
   const itemKey = eq(items.normalizedUrl, link.normalizedUrl);
 
-  return [
-    ...itemInsert(db, {
-      link,
-      originalUrl: address,
-      savedAt: now,
-      addedByToken,
-      fetched: settle(fetched, now, "new"),
-    }),
-    itemRead(db, itemKey),
-    ...STALE.itemChanged(db, itemKey),
-  ] as const;
+  const read = itemRead(db, itemKey);
+  const { guarded } = itemInsert(db, {
+    link,
+    originalUrl: address,
+    savedAt: now,
+    addedByToken,
+    fetched: settle(fetched, now, "new"),
+  });
+
+  return { writes: [...guarded, read, ...STALE.itemChanged(db, itemKey)] as const, read };
 }
 
 export function failedItemAgain(
@@ -118,9 +121,14 @@ export function failedItemAgain(
   fetched: Readonly<FailedFetch>,
   now: number,
 ) {
-  return [
-    ...settledWhileIdle(db, itemId, settle(fetched, now)),
-    revisionRaised(db, eq(itemRevisions.itemId, itemId)),
-    itemRead(db, eq(items.id, itemId)),
-  ] as const;
+  const read = itemRead(db, eq(items.id, itemId));
+
+  return {
+    writes: [
+      ...settledWhileIdle(db, itemId, settle(fetched, now)),
+      revisionRaised(db, eq(itemRevisions.itemId, itemId)),
+      read,
+    ] as const,
+    read,
+  };
 }

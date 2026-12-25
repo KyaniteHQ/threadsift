@@ -144,9 +144,8 @@ function linkingDigest(db: Database, itemId: number, entries: CatalogEntries, ti
 
   return [
     newTopic(db, entries.topic),
-    bumpVersion(db),
-    ...loggedTopic(db, entries.topic.key),
-    ...departingOverview(db, itemId, nextTopic),
+    ...loggedTopic(db, entries.topic.key, bumpVersion(db)),
+    ...departingOverview(db, itemId, nextTopic).writes,
     ...STALE.digestLinked(db, { itemId, title, topicKey: entries.topic.key }),
     db
       .insert(tags)

@@ -3,7 +3,6 @@ import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { alias } from "drizzle-orm/sqlite-core";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
-import { z } from "zod";
 
 import { IMAGE_STEM, ITEM_FILES_ROOT, POST_TEXT_STEM } from "../contract/file-keys.ts";
 import { ITEM_JOB_KINDS } from "../contract/job-contract.ts";
@@ -14,9 +13,11 @@ import type {
   JobState,
   WaitReason,
 } from "../contract/job-contract.ts";
+import { resultsOf } from "./batch-results.ts";
+import type { ResultOf } from "./batch-results.ts";
 import type { Database } from "./database.ts";
 import { bestEffort } from "./failure-log.ts";
-import { guardedWrites, unlessRefused } from "./guards.ts";
+import { guardedResults } from "./guards.ts";
 import type { ClaimedRow, JobPorts } from "./job-outcome.ts";
 import { jobIs, jobOpen } from "./job-tables.ts";
 import { literal } from "./schema-checks.ts";
@@ -74,13 +75,9 @@ export function holding(job: JobClaim) {
   return sql`exists (select 1 from ${jobs} where ${jobs.id} = ${job.id} and ${jobIs("running")} and ${jobs.attempts} = ${job.attempts} and ${jobs.attemptGeneration} is ${job.attemptGeneration} and ${jobs.attemptSupplied} is ${job.attemptSupplied})`;
 }
 
-export type OpeningWrite = BatchItem<"sqlite"> & {
-  readonly _: { readonly result: ReadonlyArray<Readonly<{ id: number }>> };
-};
+export type OpeningWrite = ReturnType<typeof insertedJobs>;
 
-const OpenedSchema = z.array(z.object({ id: z.number().int() }));
-
-export function guardedOpenings(
+export async function guardedOpenings(
   db: Database,
   condition: Readonly<SQLWrapper>,
   {
@@ -93,17 +90,14 @@ export function guardedOpenings(
     after?: ReadonlyArray<BatchItem<"sqlite">>;
   }>,
 ): Promise<ReadonlyArray<Readonly<{ id: number }>> | null> {
-  return unlessRefused(async () => {
-    const [, ...results] = await db.batch(
-      guardedWrites(db, condition, [...before, ...openings, ...after]),
-    );
+  const writes = [...before, ...openings, ...after];
+  const results = await guardedResults(db, condition, writes);
 
-    return openedRows(results, before.length, openings.length);
-  });
+  return results === null ? null : openedBy(openings, resultsOf(writes, results));
 }
 
-export function openedRows(results: ReadonlyArray<unknown>, first: number, count: number) {
-  return results.slice(first, first + count).flatMap((opened) => OpenedSchema.parse(opened));
+export function openedBy(openings: ReadonlyArray<OpeningWrite>, resultOf: ResultOf) {
+  return openings.flatMap((opening) => resultOf(opening));
 }
 
 export type RunJobKind = JobKindAbout<"export" | "restore">;

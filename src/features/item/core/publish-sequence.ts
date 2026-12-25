@@ -52,7 +52,10 @@ function textWrites(
   { compared, digestsAgain }: Readonly<StoredText>,
 ): ReadonlyArray<BatchItem<"sqlite">> {
   const keptAt = !digestsAgain && compared.at !== null && compared.digestKept ? compared.at : null;
-  const digest = digestAfterFetch(db, { itemId: owner.id, unchanged: keptAt !== null });
+  const { writes: digest } = digestAfterFetch(db, {
+    itemId: owner.id,
+    unchanged: keptAt !== null,
+  });
 
   if (!isReplaced(compared)) return [...digest, ...STALE.itemChanged(db, where)];
 
