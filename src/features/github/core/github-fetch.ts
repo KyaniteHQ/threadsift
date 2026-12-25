@@ -163,10 +163,8 @@ async function fetchedWith(
 
   if (answer.private) return { status: "status" };
 
-  const readme = readmeFrom(
-    isSameName(asked, answer) ? readmeAsked : await readmeRequest(answer),
-    tokenSent,
-  );
+  const isReadmeSettled = isSameName(asked, answer) || readmeAsked.kind === "waiting";
+  const readme = readmeFrom(isReadmeSettled ? readmeAsked : await readmeRequest(answer), tokenSent);
 
   if (readme.kind === "waiting") return waitingFetched(readme);
 

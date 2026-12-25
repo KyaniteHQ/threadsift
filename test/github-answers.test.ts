@@ -53,6 +53,8 @@ const ANSWERS: Readonly<Record<string, () => Response>> = {
   [`${API}/repos/owner/mirror/readme`]: () => readmeAnswer("README.md", README),
   [`${API}/repos/owner/bare`]: () => publicRepository("bare"),
   [`${API}/repos/owner/renamed`]: () => publicRepository("mirror"),
+  [`${API}/repos/owner/renamed-limited`]: () => publicRepository("mirror"),
+  [`${API}/repos/owner/renamed-limited/readme`]: () => refused("API rate limit exceeded", USED_UP),
   [`${API}/repos/owner/private/readme`]: () => readmeAnswer("README.md", "Not for the library"),
   [`${API}/repos/owner/private`]: () =>
     Response.json({
@@ -186,6 +188,13 @@ describe("answers of GitHub decide where the token goes, how long to wait and wh
 
     assert.ok(renamed.status === "ok" && renamed.found.content?.kind === "github-repo");
     assert.equal(renamed.found.content.readme, README);
+  });
+
+  it("counts a rate limit that the README of a renamed repository met", async () => {
+    assert.partialDeepStrictEqual(await fetched("renamed-limited"), {
+      status: "waiting",
+      limited: true,
+    });
   });
 
   it("stores the full name as the title, the facts and the README of a public repository", async () => {
