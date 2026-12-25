@@ -1,18 +1,15 @@
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { createOpenAI } from "@ai-sdk/openai";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
-import { createXai } from "@ai-sdk/xai";
 import {
-  generateText,
-  Output,
   APICallError,
   InvalidArgumentError,
-  NoObjectGeneratedError,
-  NoOutputGeneratedError,
   JSONParseError,
   TypeValidationError,
-} from "ai";
-import type { FinishReason } from "ai";
+} from "@ai-sdk/provider";
+import type { LanguageModelV4 } from "@ai-sdk/provider";
+import { safeParseJSON, zodSchema } from "@ai-sdk/provider-utils";
+import { createXai } from "@ai-sdk/xai";
 
 import { apiRefusal, refusedAi, rejectsKeyWith400 } from "../../../core/contract/ai-contract.ts";
 import type { AiExecution, HttpAiConnection } from "../../../core/contract/ai-contract.ts";
@@ -22,10 +19,7 @@ import type { Fetch } from "../../../core/kernel/network.ts";
 import { retryAfterMs } from "../../../core/kernel/retry-after.ts";
 import { aiTransport } from "./ai-transport.ts";
 
-const AI_CALL_OPTIONS = {
-  maxRetries: 0,
-  telemetry: { isEnabled: false, recordInputs: false, recordOutputs: false },
-} as const;
+type ModelAnswer = Awaited<ReturnType<LanguageModelV4["doGenerate"]>>;
 
 const ANTHROPIC_THINKING_TOKENS = 16_000;
 
@@ -69,7 +63,7 @@ function outputLimit({ provider }: Readonly<HttpAiConnection>, answerTokens: num
   return provider === "anthropic" ? answerTokens + ANTHROPIC_THINKING_TOKENS : answerTokens;
 }
 
-function languageModel(config: Readonly<HttpAiConnection>, request: Fetch) {
+function languageModel(config: Readonly<HttpAiConnection>, request: Fetch): LanguageModelV4 {
   const settings = { baseURL: config.baseUrl, apiKey: config.key, fetch: aiTransport(request) };
 
   switch (config.provider) {
@@ -94,6 +88,12 @@ function languageModel(config: Readonly<HttpAiConnection>, request: Fetch) {
   }
 }
 
+function textOf({ structuredOutputText, content }: Readonly<ModelAnswer>): string {
+  return (
+    structuredOutputText ?? content.map((part) => (part.type === "text" ? part.text : "")).join("")
+  );
+}
+
 export async function runHttp<Result>(
   request: Fetch,
   task: RunnerTask<Result, "http">,
@@ -103,26 +103,32 @@ export async function runHttp<Result>(
   const { config } = task;
 
   try {
-    const result = await generateText({
-      model: languageModel(config, request),
-      output: Output.object({ schema: task.schema }),
-      instructions: task.instructions,
-      prompt: task.input,
-      abortSignal: signal,
+    const schema = zodSchema(task.schema);
+
+    const answer = await languageModel(config, request).doGenerate({
+      prompt: [
+        { role: "system", content: task.instructions },
+        { role: "user", content: [{ type: "text", text: task.input }] },
+      ],
+      responseFormat: { type: "json", schema: await schema.jsonSchema },
       maxOutputTokens: outputLimit(config, task.maxOutputTokens),
       providerOptions: providerOptions(config, zeroOpenRouterPrice),
-      ...AI_CALL_OPTIONS,
+      abortSignal: signal,
     });
 
-    const unusable = unusableFinish(result.finishReason);
+    const unusable = unusableFinish(answer.finishReason.unified);
 
-    return (
-      unusable ?? {
-        kind: "done",
-        result: result.output,
-        answeredBy: [result.finalStep.response.modelId],
-      }
-    );
+    if (unusable !== null) return unusable;
+
+    const parsed = await safeParseJSON({ text: textOf(answer), schema });
+
+    if (!parsed.success) return refusedAi("no-json");
+
+    return {
+      kind: "done",
+      result: parsed.value,
+      answeredBy: [answer.response?.modelId ?? config.model],
+    };
   } catch (error) {
     if (signal.aborted) return refusedAi("timeout");
 
@@ -172,11 +178,6 @@ function executionRefusal(cause: unknown, { provider, effort }: Readonly<HttpAiC
     };
   }
 
-  if (NoObjectGeneratedError.isInstance(cause)) {
-    return unusableFinish(cause.finishReason) ?? refusedAi("no-json");
-  }
-
-  if (NoOutputGeneratedError.isInstance(cause)) return refusedAi("no-json");
   const parseError = APICallError.isInstance(cause) ? cause.cause : cause;
 
   if (JSONParseError.isInstance(parseError) || TypeValidationError.isInstance(parseError)) {
@@ -193,8 +194,10 @@ function retryAfterOf(header: string | undefined) {
   return wait === null ? {} : { retryAt: now + wait };
 }
 
-function unusableFinish(finishReason: FinishReason | undefined) {
+function unusableFinish(finishReason: ModelAnswer["finishReason"]["unified"]) {
   if (finishReason === "content-filter") return refusedAi("declined");
+
+  if (finishReason === "tool-calls") return refusedAi("no-json");
 
   return finishReason === "length" ? refusedAi("cut-off") : null;
 }
