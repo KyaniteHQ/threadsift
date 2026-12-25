@@ -173,8 +173,19 @@ describe("a Restore builds the search index in steps of many Items", () => {
             : part,
         ],
       ],
+      [
+        "the title of its first Item changes",
+        (into) => {
+          into.database.exec("update items set title = 'fresh' where id = ?", small[0] ?? 0);
+        },
+        (part) => [
+          part.item === small[0] && part.kind === "title"
+            ? { ...part, body: "fresh", folded: "fresh" }
+            : part,
+        ],
+      ],
     ])(
-      "builds a step again when %s after the step read it, also past the Items of the first guard",
+      "builds a step again when %s after the step read it, whichever guard holds the Item",
       async (_, change, expected) => {
         const { steps, parts } = await restoredSteps(zip, async (into, step) => {
           if (step === 1) await change(into);
