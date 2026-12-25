@@ -43,7 +43,7 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
    - An Export that Restore refuses for its directory size, although Settings gave no warning.
    - An Item with an id of 0 or less, whose Export leaves out its files and Note.
    - A Restore warns too late: it refuses a Note or repository description over 10,000 code points and a Highlight quote over 750,000 bytes, which an older build saved, and the Export says nothing.
-   - On a real Worker: a Restore whose Kept comments pass 2,000,000 bytes, an Export while the library changes (a slice can need 1,008 D1 queries, over the limit of 1,000), and the memory of a text-heavy page just under the HTML cap.
+   - On a real Worker: a Restore whose Kept comments pass 2,000,000 bytes, an Export while the library changes, and the memory of a text-heavy page just under the HTML cap.
    - `pnpm run deploy` into an empty Workers Paid account, up to the setup page.
    - Worker rollback on Cloudflare, and migrations 0004 and 0016 on a filled Cloudflare database.
    - Tokens across a redirect in workerd, and the address and error text of a bot request in the logs.

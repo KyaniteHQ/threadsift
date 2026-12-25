@@ -46,7 +46,7 @@ X staff answer on a forum they call not binding, and no channel gave a ruling. W
 - Count what a withdrawal removes in the batch that removes it. A count of the plan at the end of a tick is wrong as soon as a tick stops partway.
 - When a post is gone, everything derived from it goes, copies sent to AI tasks and Highlights included. The Note stays, because the owner wrote it. A gone quoted post, follow-up or Kept comment is cut out with no paid read. The Item's post-text Highlights that were already no longer found go too, because they can hold the gone words.
 - The place of each post in the Markdown is stored (`x_posts`), never found by searching the text: an author can type a line shaped like a quoted-post header, and U+2028 and U+2029 make parser line numbers differ. An Item stored before that table has no places, so a gone quoted post or follow-up clears the whole Item, its Highlights included, and fetches it again.
-- One invocation applies withdrawals without a bound, by the owner's wish. On Cloudflare about 330 withdrawn Items pass the 1,000 D1 queries of one invocation, and later ticks finish the work.
+- One invocation applies withdrawals without a bound, by the owner's wish.
 
 ## What the X API counter counts
 

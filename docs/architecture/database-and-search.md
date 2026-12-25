@@ -11,7 +11,7 @@
 
 ## D1 limits that shape queries
 
-100 bound parameters a statement, 2 MB a row or string, 1,000 queries an invocation, 50 MB a result and 10 nested trigger levels. Bind a list that grows with the data as one JSON parameter and read it with `json_each`.
+100 bound parameters a statement, 2 MB a row or string, 10,000 queries an invocation by default on Workers Paid, where a batch counts as one, 50 MB a result and 10 nested trigger levels. Bind a list that grows with the data as one JSON parameter and read it with `json_each`.
 
 In a D1 batch, give repeated column names an alias (`.as()`), or D1 silently collapses the columns of a self-join. The Node target refuses such a query, so its tests catch it.
 
