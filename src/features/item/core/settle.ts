@@ -8,7 +8,6 @@ import { articleWordCount } from "../../../core/contract/text-projection.ts";
 import type { XReadNote } from "../../../core/contract/x-read-note.ts";
 import { capturedPageOf, pageCaptured } from "../../../core/kernel/captured-page.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { HOLDS_CONTENT } from "../../../core/kernel/holds-content.ts";
 import { hasOpenJob } from "../../../core/kernel/job-rows.ts";
 import { items } from "../../../core/kernel/schema.ts";
 import type { ItemRow } from "../../../core/kernel/schema.ts";
@@ -19,6 +18,7 @@ import {
 } from "../../../core/kernel/supplied-digest.ts";
 import type { Concluded, Content } from "../../media/core/details.ts";
 import type { StoredThread } from "../../thread/core/stored-thread.ts";
+import { HOLDS_CONTENT } from "./holds-content.ts";
 
 export type Settled = Pick<ItemRow, "fetch" | "xNote"> &
   Readonly<{ reason: ItemRow["reason"] | SQL<ItemRow["reason"]> }> &

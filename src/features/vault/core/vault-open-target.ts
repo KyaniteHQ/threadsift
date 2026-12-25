@@ -1,6 +1,6 @@
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
 import { SEALED_AS } from "../../../core/kernel/sealed-secret.ts";
-import { vaultFailure } from "./vault-failure.ts";
+import { vaultFailure } from "../../../core/kernel/vault-failure.ts";
 import { vaultGithub } from "./vault-github.ts";
 import type { VaultLease } from "./vault-state.ts";
 

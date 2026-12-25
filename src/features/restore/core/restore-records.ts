@@ -21,8 +21,8 @@ import {
   restoreRuns,
 } from "../../../core/kernel/schema.ts";
 import type { RestoreRow } from "../../../core/kernel/schema.ts";
-import { bytesAt, entrySpan } from "../../export/core/zip-read.ts";
-import type { ZipSource } from "../../export/core/zip-read.ts";
+import { bytesAt, entrySpan } from "../../archive/core/zip-read.ts";
+import type { ZipSource } from "../../archive/core/zip-read.ts";
 import { resetCheckProgress } from "../../x/core/x-check.ts";
 import { survivingRows } from "./restore-changes.ts";
 import { rowsOf, completeLines } from "./restore-lines.ts";

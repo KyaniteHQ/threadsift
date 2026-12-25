@@ -3,8 +3,8 @@ import { setImmediate as nextTurn } from "node:timers/promises";
 
 import { describe, it } from "vitest";
 
-import { keepDraft } from "../web/src/note-draft.ts";
-import { NOTE_DRAFTS, countUnsavedNotes } from "../web/src/unsaved-notes.ts";
+import { NOTE_DRAFTS, countUnsavedNotes } from "../web/src/data/unsaved-notes.ts";
+import { keepDraft } from "../web/src/reader/note-draft.ts";
 import { ITEM, LIBRARY, withFreshStorage } from "./note-storage.ts";
 
 const LOCK = "threadsift.unsaved.";

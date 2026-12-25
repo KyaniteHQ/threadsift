@@ -1,5 +1,5 @@
-import { reduceRoute, startRoute } from "../web/src/route-state.ts";
-import type { Entry, RouteEvent, RouteState, RouteStep } from "../web/src/route-state.ts";
+import { reduceRoute, startRoute } from "../web/src/base/route-state.ts";
+import type { Entry, RouteEvent, RouteState, RouteStep } from "../web/src/base/route-state.ts";
 
 export interface Tab {
   readonly entries: ReadonlyArray<Entry>;

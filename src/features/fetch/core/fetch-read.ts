@@ -1,104 +1,77 @@
-import type { LinkRoute } from "../../../core/contract/links.ts";
-import { FETCH_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
 import { pageHostRefusal } from "../../../core/contract/supplied-page.ts";
-import { X_READER_API } from "../../../core/contract/x-api-contract.ts";
-import { X_READER_BOT } from "../../../core/contract/x-settings-contract.ts";
 import type { CapturedPage } from "../../../core/kernel/captured-page.ts";
 import type { ClaimedIntakeJob, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import type { Concluded } from "../../media/core/details.ts";
-import { fetchedWithThread } from "../../reddit/core/reddit-fetch.ts";
-import { holdsNoThread } from "../../thread/core/thread-store.ts";
-import { fetchedByXApi } from "../../x/core/x-api-read.ts";
-import { noted, xRouteOf } from "../../x/core/x-reader.ts";
-import type { XRead, XRoute } from "../../x/core/x-reader.ts";
-import { fetchedOfRoute, linkRouteOf, suppliedDetails } from "./fetch-link.ts";
+import { pluginsAlwaysFirst } from "../../media/core/source-reader.ts";
+import type { SourceOpening, SourceRead } from "../../media/core/source-reader.ts";
+import { suppliedDetails } from "./page-source-reader.ts";
 import { pluginPage } from "./plugin-fetch.ts";
+import { readerOf } from "./source-readers.ts";
 
-type JobRead =
-  | { readonly kind: "bot" }
-  | {
-      readonly kind: "fetched";
-      readonly fetched: XRead;
-      readonly deadline: AbortSignal;
-    };
+type Readable = Extract<SourceOpening, { kind: "readable" }>;
 
-const BOT_READ: JobRead = { kind: "bot" };
+async function opened(
+  ports: JobPorts,
+  job: Readonly<ClaimedIntakeJob>,
+): Promise<Readonly<SourceOpening>> {
+  const reader = readerOf(job.address);
 
-export function isRedditJob({ address }: Readonly<ClaimedIntakeJob>): boolean {
-  return linkRouteOf(address).kind === "reddit";
+  return (
+    (await reader.opened?.(ports, job)) ?? {
+      kind: "readable",
+      pluginsFirst: pluginsAlwaysFirst,
+      read: async (deadline) => ({
+        kind: "fetched",
+        fetched: await reader.details(ports, job.address, job.attempts, deadline),
+      }),
+    }
+  );
 }
 
 async function fetchedByPlugin(
-  ports: JobPorts,
-  job: Readonly<ClaimedIntakeJob>,
-  route: Readonly<LinkRoute>,
+  { fetchers, pages }: JobPorts,
+  { address }: Readonly<ClaimedIntakeJob>,
+  { pluginsFirst }: Readable,
   deadline: AbortSignal,
 ): Promise<Concluded | null> {
-  const { db, fetchers } = ports;
+  if (fetchers.length === 0 || pageHostRefusal(address) !== null) return null;
 
-  if (fetchers.length === 0 || pageHostRefusal(job.address) !== null) return null;
+  if (!(await pluginsFirst())) return null;
 
-  if (route.kind === "reddit" && !(await holdsNoThread(db, job.itemId))) return null;
-
-  const result = await pluginPage(fetchers, job.address, deadline);
+  const result = await pluginPage(fetchers, address, deadline);
 
   if (result.kind === "unclaimed") return null;
 
   return result.kind === "failed"
     ? { status: result.status }
-    : suppliedDetails(ports.pages, result.page, job.address, deadline);
+    : suppliedDetails(pages, result.page, address, deadline);
 }
 
-async function fetchedByRoute(
-  ports: JobPorts,
-  job: Readonly<ClaimedIntakeJob>,
-  route: Readonly<LinkRoute>,
-  reader: Readonly<XRoute>,
+async function readCaptured(
+  { pages }: JobPorts,
+  { page, address }: Readonly<CapturedPage>,
   deadline: AbortSignal,
-): Promise<XRead> {
-  if (route.kind === "reddit") return fetchedWithThread(ports, job, route, deadline);
+): Promise<SourceRead> {
+  const fetched = await suppliedDetails(pages, page, address, deadline);
 
-  if (route.kind === "x") {
-    return reader.kind === X_READER_API
-      ? fetchedByXApi(ports, job, reader, deadline)
-      : noted(await fetchedOfRoute(ports, route, job.address, job.attempts, deadline), reader);
-  }
+  if (fetched.status === "timeout") throw new Error("The reader timed out on a supplied page");
 
-  return fetchedOfRoute(ports, route, job.address, job.attempts, deadline);
-}
-
-async function fetchedByLink(
-  ports: JobPorts,
-  job: Readonly<ClaimedIntakeJob>,
-  reader: Readonly<XRoute>,
-  deadline: AbortSignal,
-): Promise<XRead> {
-  const route = linkRouteOf(job.address);
-
-  return (
-    (await fetchedByPlugin(ports, job, route, deadline)) ??
-    (await fetchedByRoute(ports, job, route, reader, deadline))
-  );
+  return { kind: "fetched", fetched };
 }
 
 export async function readJob(
   ports: JobPorts,
   job: Readonly<ClaimedIntakeJob>,
   captured: Readonly<CapturedPage> | null,
-): Promise<JobRead> {
-  const deadline = AbortSignal.timeout(FETCH_DEADLINE_MS);
+  deadline: AbortSignal,
+): Promise<SourceRead> {
+  if (captured !== null) return readCaptured(ports, captured, deadline);
 
-  if (captured !== null) {
-    const fetched = await suppliedDetails(ports.pages, captured.page, captured.address, deadline);
+  const opening = await opened(ports, job);
 
-    if (fetched.status === "timeout") throw new Error("The reader timed out on a supplied page");
+  if (opening.kind === "settled") return opening;
 
-    return { kind: "fetched", fetched, deadline };
-  }
+  const byPlugin = await fetchedByPlugin(ports, job, opening, deadline);
 
-  const reader = await xRouteOf(ports, job);
-
-  if (reader.kind === X_READER_BOT) return BOT_READ;
-
-  return { kind: "fetched", fetched: await fetchedByLink(ports, job, reader, deadline), deadline };
+  return byPlugin === null ? opening.read(deadline) : { kind: "fetched", fetched: byPlugin };
 }

@@ -1,8 +1,8 @@
 import { eq, lt, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
-import type { Crypto } from "../../../core/contract/crypto.ts";
 import { digestOf, randomSecret } from "../../../core/contract/encoding.ts";
+import type { SyncCrypto } from "../../../core/contract/sync-crypto.ts";
 import { DAY_MS } from "../../../core/contract/time-units.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { guardHolds } from "../../../core/kernel/guards.ts";
@@ -25,8 +25,8 @@ interface PreparedSession extends StartedSession {
   readonly expiresAt: number;
 }
 
-export function prepareSession(crypto: Crypto): PreparedSession {
-  const id = randomSecret(crypto, SESSION_BYTES);
+export function prepareSession(crypto: SyncCrypto): PreparedSession {
+  const id = randomSecret(SESSION_BYTES);
 
   return {
     id,
@@ -51,12 +51,12 @@ export function replaceSessionWrites(db: Database, session: Readonly<PreparedSes
   return [endAllSessions(db), insertSession(db, session)] as const;
 }
 
-export function signInOf(crypto: Crypto, id: string): string {
+export function signInOf(crypto: SyncCrypto, id: string): string {
   return digestOf(crypto, `${SIGN_IN_PREFIX}${id}`);
 }
 
 export function sessionIsLive(
-  crypto: Crypto,
+  crypto: SyncCrypto,
   id: string,
   now: number | Readonly<SQLWrapper> = Date.now(),
 ) {

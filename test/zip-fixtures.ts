@@ -4,17 +4,17 @@ import { z } from "zod";
 
 import { joinedBytes, utf8Length } from "../src/core/contract/encoding.ts";
 import { restoreDirectoryLimits } from "../src/core/contract/restore-contract.ts";
-import { readDirectory } from "../src/features/export/core/zip-directory.ts";
-import { entryBytes } from "../src/features/export/core/zip-read.ts";
-import type { ZipDirectory, ZipEntry, ZipSource } from "../src/features/export/core/zip-read.ts";
+import { readDirectory } from "../src/features/archive/core/zip-directory.ts";
+import { entryBytes } from "../src/features/archive/core/zip-read.ts";
+import type { ZipDirectory, ZipEntry, ZipSource } from "../src/features/archive/core/zip-read.ts";
 import {
   CENTRAL_RECORD_BYTES,
   LOCAL_HEADER_BYTES,
   dosTimeOf,
   endOfArchive,
   packFiles,
-} from "../src/features/export/core/zip.ts";
-import type { ZipFile } from "../src/features/export/core/zip.ts";
+} from "../src/features/archive/core/zip.ts";
+import type { ZipFile } from "../src/features/archive/core/zip.ts";
 
 export const TEXT = new TextEncoder();
 

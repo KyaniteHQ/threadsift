@@ -12,9 +12,9 @@ import type {
 } from "../../../core/contract/x-wire.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { isByAuthor } from "../../thread/core/thread-parse.ts";
-import { storedReplyCount } from "../../thread/core/thread-store.ts";
 import { authorPartsOf } from "./x-author-thread.ts";
 import { hasPossibleParent, order } from "./x-reply-order.ts";
+import { storedReplyCounts } from "./x-stored-replies.ts";
 import { parseXThreadValue, storedXThread } from "./x-thread.ts";
 
 const PERCENT = 100;
@@ -194,12 +194,9 @@ export async function readApiThread(
 
   if (parsed.kind === "refused") return parsed;
 
-  const [all, others] = await Promise.all([
-    storedReplyCount(db, itemId, "all"),
-    storedReplyCount(db, itemId, "others"),
-  ]);
+  const stored = await storedReplyCounts(db, itemId);
 
-  return { kind: "thread", thread: rankedThread(thread, { all, others }, keptComments) };
+  return { kind: "thread", thread: rankedThread(thread, stored, keptComments) };
 }
 
 export async function readFetchedThread(

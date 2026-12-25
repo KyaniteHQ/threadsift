@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import type { FilterCounts } from "../src/core/contract/filter-counts-contract.ts";
 import { ItemSchema } from "../src/core/contract/item-wire.ts";
 import type { Item } from "../src/core/contract/item-wire.ts";
-import type { ListQuery } from "../web/src/filters.ts";
-import type { ListState, Ready } from "../web/src/list-state.ts";
+import type { ListQuery } from "../web/src/base/filters.ts";
+import type { ListState, Ready } from "../web/src/data/list-state.ts";
 
 export const itemOf = (id: number, savedAt: number): Item =>
   ItemSchema.parse({

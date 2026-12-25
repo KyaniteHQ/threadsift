@@ -1,4 +1,4 @@
-import "./zod-jitless.ts";
+import "./app/zod-jitless.ts";
 import "@fontsource-variable/besley/wght.css";
 import "@fontsource-variable/besley/wght-italic.css";
 import "@fontsource-variable/atkinson-hyperlegible-next/wght.css";
@@ -8,12 +8,12 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { loadFaces } from "../../design/system/font-faces.ts";
-import { pathOf } from "./address.ts";
-import { App } from "./App.tsx";
-import { preloadLinked, preloadPage } from "./lazy-pages.tsx";
-import { PartsProvider } from "./PartsProvider.tsx";
-import { enterRoute } from "./routing.ts";
-import { storedSettings } from "./use-settings.ts";
+import { App } from "./app/App.tsx";
+import { preloadLinked, preloadPage } from "./app/lazy-pages.tsx";
+import { PartsProvider } from "./app/PartsProvider.tsx";
+import { pathOf } from "./base/address.ts";
+import { enterRoute } from "./base/routing.ts";
+import { storedSettings } from "./look/use-settings.ts";
 
 const container = document.querySelector("#root");
 

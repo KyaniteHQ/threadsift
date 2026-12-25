@@ -5,9 +5,9 @@ import { HOP_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
 import type { GithubVaultInput, VaultRefusal } from "../../../core/contract/vault-contract.ts";
 import { readWithin } from "../../../core/kernel/capped.ts";
 import type { Network, NetworkResponse } from "../../../core/kernel/network.ts";
+import { VaultFailure, vaultFailure } from "../../../core/kernel/vault-failure.ts";
 import { GITHUB_API_HEADERS, GITHUB_API_ORIGIN } from "../../github/core/github-api-wire.ts";
 import { rateLimitWait } from "../../github/core/github-rate-limit.ts";
-import { VaultFailure, vaultFailure } from "./vault-failure.ts";
 
 const RESPONSE_BYTES = 8 * 1024 * 1024;
 

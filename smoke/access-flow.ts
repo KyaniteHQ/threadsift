@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { OWNER_KEY_PATTERN } from "../src/core/contract/access-contract.ts";
 import { SETUP_CODE_MIN } from "../src/core/contract/setup-code.ts";
-import { LOGIN, OWNER_KEY, SETTINGS, SETUP } from "../web/src/access-text.ts";
+import { LOGIN, OWNER_KEY, SETTINGS, SETUP } from "../web/src/base/access-text.ts";
 import { menuEntry, openOwnerMenu } from "./screen-checks.ts";
 
 const SETUP_CODE = z.string().min(SETUP_CODE_MIN).parse(process.env["SETUP_CODE"]);

@@ -3,10 +3,10 @@ import { readFile } from "node:fs/promises";
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
-import { settingPath } from "../web/src/address.ts";
-import { EXPORT_TEXT } from "../web/src/export-text.ts";
-import { POLL_MS } from "../web/src/poll-interval.ts";
-import { RESTORE_TEXT } from "../web/src/restore-text.ts";
+import { settingPath } from "../web/src/base/address.ts";
+import { POLL_MS } from "../web/src/base/poll-interval.ts";
+import { EXPORT_TEXT } from "../web/src/settings/export-text.ts";
+import { RESTORE_TEXT } from "../web/src/settings/restore-text.ts";
 import { setting, shownText } from "./screen-checks.ts";
 
 const JOB_WAIT_MS = 90_000;

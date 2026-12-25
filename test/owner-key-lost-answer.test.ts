@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { describe, it, vi } from "vitest";
 import type { TestContext } from "vitest";
 
-import { call } from "../web/src/calls.ts";
+import { call } from "../web/src/base/calls.ts";
 import { Screen, browserOf, formShown, owner, quiet, submit } from "./activation-fixture.ts";
 import type { Seen } from "./activation-fixture.ts";
 import { drawn, lastDrawn, openOn, reactPage } from "./react-page.ts";

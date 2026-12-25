@@ -1,7 +1,7 @@
-import { recordFileOf } from "../../export/core/export-format.ts";
-import type { Manifest, NumberedRecordFile } from "../../export/core/export-format.ts";
-import { entryKey } from "../../export/core/zip-read.ts";
-import type { ZipEntry } from "../../export/core/zip-read.ts";
+import { recordFileOf } from "../../archive/core/export-format.ts";
+import type { Manifest, NumberedRecordFile } from "../../archive/core/export-format.ts";
+import { entryKey } from "../../archive/core/zip-read.ts";
+import type { ZipEntry } from "../../archive/core/zip-read.ts";
 import { RESTORE_ORDER } from "./restore-registry.ts";
 import type { Release } from "./restore-source.ts";
 

@@ -6,13 +6,19 @@ import { closeMatchingJobs } from "../../../core/kernel/job-close.ts";
 import type { ClaimedIntakeJob, JobWrites } from "../../../core/kernel/job-outcome.ts";
 import { jobs } from "../../../core/kernel/schema.ts";
 import { failedFetch } from "../../item/core/settle.ts";
-import { botFailureNote } from "../../x/core/x-intake-state.ts";
+import { readerOf } from "./source-readers.ts";
 
 export function exhaustedFetch(db: Database, job: Readonly<ClaimedIntakeJob>): JobWrites {
   const held = holdsCapturedPage(sql`${job.itemId}`);
 
   return [
-    ...failedFetch(db, job.itemId, "gave-up", botFailureNote(job.id), held),
+    ...failedFetch(
+      db,
+      job.itemId,
+      "gave-up",
+      readerOf(job.address).gaveUpNote?.(job) ?? null,
+      held,
+    ),
     ...closeMatchingJobs(
       db,
       and(eq(jobs.itemId, job.itemId), eq(jobs.kind, "digest"), held) ?? sql`0`,

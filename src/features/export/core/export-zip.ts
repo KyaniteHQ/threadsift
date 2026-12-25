@@ -3,8 +3,8 @@ import { exportPieceKey, exportTailKey } from "../../../core/contract/file-keys.
 import type { ExportPiece } from "../../../core/contract/file-keys.ts";
 import { MAX_ATTEMPTS } from "../../../core/contract/job-contract.ts";
 import type { ExportRow } from "../../../core/kernel/schema.ts";
+import { dosTimeOf, endOfArchive, packFiles } from "../../archive/core/zip.ts";
 import type { BuiltSlice } from "./export-slice.ts";
-import { dosTimeOf, endOfArchive, packFiles } from "./zip.ts";
 
 export interface PackedSlice {
   readonly objects: ReadonlyArray<Readonly<{ key: string; bytes: Uint8Array }>>;

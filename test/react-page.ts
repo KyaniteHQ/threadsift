@@ -5,7 +5,7 @@ import { parseHTML } from "linkedom";
 import type { ReactNode } from "react";
 import { afterAll, beforeAll, vi } from "vitest";
 
-import type { LibraryDatabase } from "../web/src/database-context.ts";
+import type { LibraryDatabase } from "../web/src/data/database-context.ts";
 import { keptGlobals } from "./kept-globals.ts";
 import { LIBRARY, withFreshStorage } from "./note-storage.ts";
 

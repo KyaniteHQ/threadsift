@@ -2,11 +2,11 @@ import { createElement } from "react";
 import type { ReactNode } from "react";
 
 import { DEFAULTS } from "../design/system/settings.ts";
-import { DatabaseContext } from "../web/src/database-context.ts";
-import { NavigateContext } from "../web/src/navigate-context.ts";
-import { SettingsViewContext } from "../web/src/setting-context.ts";
-import { ShellContext } from "../web/src/shell-context.ts";
-import type { SignOutOwner } from "../web/src/shell-context.ts";
+import { NavigateContext } from "../web/src/base/navigate-context.ts";
+import { SettingsViewContext } from "../web/src/base/setting-context.ts";
+import { DatabaseContext } from "../web/src/data/database-context.ts";
+import { ShellContext } from "../web/src/frame/shell-context.ts";
+import type { SignOutOwner } from "../web/src/frame/shell-context.ts";
 import { DATABASE } from "./react-page.ts";
 
 const LOOK = {

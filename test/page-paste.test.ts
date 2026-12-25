@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { describe, it, vi } from "vitest";
 
 import { NOW_HEADER } from "../src/core/contract/access-contract.ts";
-import { hearInstanceTime } from "../web/src/instance-clock.ts";
-import { MESSAGES } from "../web/src/messages.ts";
+import { hearInstanceTime } from "../web/src/base/instance-clock.ts";
+import { MESSAGES } from "../web/src/base/messages.ts";
 import { itemOf } from "./list-fixtures.ts";
 import { ITEM } from "./note-storage.ts";
 import { cardDrawn, pasteDrawn, tabAt, tabDrawn } from "./pasting-tab.ts";

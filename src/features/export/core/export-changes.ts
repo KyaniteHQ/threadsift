@@ -8,13 +8,13 @@ import type {
 } from "../../../core/contract/export-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { libraryChanges } from "../../../core/kernel/schema.ts";
+import { manifestFile } from "../../archive/core/export-format.ts";
+import type { ZipFile } from "../../archive/core/zip.ts";
 import { filesStage, notesStage } from "./export-change-files.ts";
 import { recordsStage } from "./export-change-records.ts";
 import { changeWriter } from "./export-change-slice.ts";
 import type { ChangeSlice } from "./export-change-slice.ts";
-import { manifestFile } from "./export-format.ts";
 import { unfinishedItems } from "./export-pages.ts";
-import type { ZipFile } from "./zip.ts";
 
 const FINISH_STATEMENTS = 4;
 

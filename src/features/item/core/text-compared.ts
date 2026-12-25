@@ -2,13 +2,13 @@ import { eq, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
-import { HOLDS_CONTENT } from "../../../core/kernel/holds-content.ts";
 import { withoutImageAttempts } from "../../../core/kernel/markdown-images.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { githubRepos, items } from "../../../core/kernel/schema.ts";
 import { POST_TEXT_FILE, postTextOf as storedTextOf } from "../../thread/core/post-text.ts";
 import type { StoredThread } from "../../thread/core/stored-thread.ts";
 import { digestReusableAt, newestCaptureHolds } from "../../thread/core/thread-read.ts";
+import { HOLDS_CONTENT } from "./holds-content.ts";
 
 export type Fresh = Readonly<{
   postText: string | null;

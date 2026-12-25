@@ -1,7 +1,7 @@
 import { createElement } from "react";
 
-import { SignOutAll } from "../web/src/AccessActions.tsx";
-import type { SignOutOwner } from "../web/src/shell-context.ts";
+import type { SignOutOwner } from "../web/src/frame/shell-context.ts";
+import { SignOutAll } from "../web/src/settings/AccessActions.tsx";
 import { inSettings } from "./settings-frame.ts";
 
 export function SignOutAllScreen({ signOut }: Readonly<{ signOut: SignOutOwner }>) {

@@ -6,8 +6,8 @@ import type { Unfinished } from "../../../core/contract/export-contract.ts";
 import { OPEN_WORK_FIELD, PENDING_PAGE_FIELD } from "../../../core/contract/open-work.ts";
 import { capturedAddressOf, capturedPageOf } from "../../../core/kernel/captured-page.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { rowKeyColumns } from "../../../core/kernel/library-changes.ts";
 import { items, libraryChanges, suppliedDigests } from "../../../core/kernel/schema.ts";
+import { rowKeyColumns } from "../../archive/core/library-changes.ts";
 import { recordOf } from "./export-record-line.ts";
 import {
   CARRIED_TABLES,

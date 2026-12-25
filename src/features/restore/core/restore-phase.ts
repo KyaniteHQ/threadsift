@@ -1,6 +1,6 @@
 import type { JobOutcome, JobPorts } from "../../../core/kernel/job-outcome.ts";
 import type { RestoreRow } from "../../../core/kernel/schema.ts";
-import type { ZipSource } from "../../export/core/zip-read.ts";
+import type { ZipSource } from "../../archive/core/zip-read.ts";
 import { checkUnit, verifiedRelease } from "./restore-check-unit.ts";
 import { filesUnit } from "./restore-files.ts";
 import { finishUnit } from "./restore-finish.ts";

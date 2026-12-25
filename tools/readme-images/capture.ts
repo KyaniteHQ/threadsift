@@ -4,7 +4,7 @@ import type { Settings } from "../../design/system/settings-table.ts";
 import { choose, DEFAULTS, STORAGE_KEY } from "../../design/system/settings.ts";
 import { knownLook } from "../../src/core/contract/look-contract.ts";
 import { COMMENTS_TITLE } from "../../src/core/contract/reader-text.ts";
-import { HIGHLIGHT_LABEL } from "../../web/src/reader-text.ts";
+import { HIGHLIGHT_LABEL } from "../../web/src/data/reader-text.ts";
 import type { Instance } from "./instance.ts";
 import { HIGHLIGHTS } from "./library-articles.ts";
 import { SCALE } from "./rig.ts";

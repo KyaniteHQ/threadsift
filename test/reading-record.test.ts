@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 
 import { describe, it } from "vitest";
 
-import type { Measurement } from "../web/src/progress-sender.ts";
-import { createReadingRecord } from "../web/src/reading-record.ts";
+import type { Measurement } from "../web/src/data/progress-sender.ts";
+import { createReadingRecord } from "../web/src/reader/reading-record.ts";
 
 const OPENED = { database: "library", revision: 1, itemRevision: 3 };
 const MARKED = { ...OPENED, itemRevision: 4 };

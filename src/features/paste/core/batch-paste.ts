@@ -13,9 +13,9 @@ import { among } from "../../../core/kernel/sql-expressions.ts";
 import { budgetAnswered } from "../../access/core/agent-token-budget.ts";
 import type { Budgeted } from "../../access/core/agent-token-budget.ts";
 import type { Caller } from "../../access/core/caller.ts";
-import { admitted } from "../../item/core/admission.ts";
 import { itemRead } from "../../item/core/item-selection.ts";
 import type { ListedItemRow } from "../../item/core/item-selection.ts";
+import { admitted } from "./admission.ts";
 import { saveImport } from "./import-cursor.ts";
 import { saveItem } from "./save-link.ts";
 

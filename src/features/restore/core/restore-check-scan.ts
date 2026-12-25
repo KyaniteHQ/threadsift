@@ -4,11 +4,11 @@ import {
   RESTORE_CHECK_BYTES,
   RESTORE_LINE_BYTES,
 } from "../../../core/contract/restore-contract.ts";
-import { isAbsent } from "../../../core/kernel/restore-rules.ts";
-import { crc32 } from "../../export/core/crc32.ts";
-import type { Manifest } from "../../export/core/export-format.ts";
-import { bytesAt, checkedCrc, entrySpan, spanIn } from "../../export/core/zip-read.ts";
-import type { ZipDirectory, ZipEntry, ZipRegion, ZipSource } from "../../export/core/zip-read.ts";
+import { crc32 } from "../../archive/core/crc32.ts";
+import type { Manifest } from "../../archive/core/export-format.ts";
+import { isAbsent } from "../../archive/core/restore-rules.ts";
+import { bytesAt, checkedCrc, entrySpan, spanIn } from "../../archive/core/zip-read.ts";
+import type { ZipDirectory, ZipEntry, ZipRegion, ZipSource } from "../../archive/core/zip-read.ts";
 import { changeLine, heldTable, keyedRow } from "./restore-changes.ts";
 import type { ChangedKey } from "./restore-changes.ts";
 import { completeLines, parsedRow } from "./restore-lines.ts";

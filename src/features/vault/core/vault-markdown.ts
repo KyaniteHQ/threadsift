@@ -3,8 +3,8 @@ import { citationId, overviewTokens } from "../../../core/contract/topic-overvie
 import type { Overview } from "../../../core/contract/topic-overview-contract.ts";
 import { VAULT_TEXT } from "../../../core/contract/vault-text.ts";
 import { joinNoteParts, plainMarkdown, yamlScalar } from "../../../core/kernel/markdown-escape.ts";
+import { vaultNotePath } from "../../../core/kernel/vault-paths.ts";
 import type { VaultSubject } from "../../../core/kernel/vault-subject.ts";
-import { vaultNotePath } from "./vault-paths.ts";
 
 export function wikiLink(subject: VaultSubject, label: string | null): string {
   const path = vaultNotePath(subject).slice(0, -".md".length);

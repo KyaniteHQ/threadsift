@@ -4,13 +4,13 @@ import { SQLiteBaseInteger, getTableConfig } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
 
 import { fileReferenceOf, holdsFileReference } from "../../../core/contract/file-references.ts";
-import type { BackupTable, Singleton } from "../../../core/kernel/backup-table-types.ts";
-import { BACKUP_TABLES, backupTable } from "../../../core/kernel/backup-tables.ts";
-import { rowKeyColumns } from "../../../core/kernel/library-changes.ts";
-import type { Rewrite } from "../../../core/kernel/restore-rewrites.ts";
-import { isAbsent } from "../../../core/kernel/restore-rules.ts";
-import type { RowRule } from "../../../core/kernel/restore-rules.ts";
-import { SCHEMA_TABLES } from "../../../core/kernel/schema-tables.ts";
+import type { BackupTable, Singleton } from "../../archive/core/backup-table-types.ts";
+import { BACKUP_TABLES, backupTable } from "../../archive/core/backup-tables.ts";
+import { rowKeyColumns } from "../../archive/core/library-changes.ts";
+import type { Rewrite } from "../../archive/core/restore-rewrites.ts";
+import { isAbsent } from "../../archive/core/restore-rules.ts";
+import type { RowRule } from "../../archive/core/restore-rules.ts";
+import { SCHEMA_TABLES } from "../../archive/core/schema-tables.ts";
 import { cellOf } from "./restore-cells.ts";
 import type { Row } from "./restore-lines.ts";
 

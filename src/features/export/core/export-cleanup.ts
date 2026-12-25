@@ -14,9 +14,9 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { bestEffort, report } from "../../../core/kernel/failure-log.ts";
 import { deleteMatching, removeUnder } from "../../../core/kernel/file-pages.ts";
 import type { JobPorts } from "../../../core/kernel/job-outcome.ts";
-import { clearedLibraryChanges } from "../../../core/kernel/library-changes.ts";
 import { exportRuns } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
+import { clearedLibraryChanges } from "../../archive/core/library-changes.ts";
 
 type CleanupPorts = Pick<JobPorts, "db" | "files">;
 

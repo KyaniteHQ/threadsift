@@ -7,7 +7,7 @@ import {
   ItemPageResponseSchema,
 } from "../src/core/contract/item-route-wire.ts";
 import { NOTE_TITLE } from "../src/core/contract/reader-text.ts";
-import { NOTE_REPLACED, NOTE_SAVE } from "../web/src/reader-text.ts";
+import { NOTE_REPLACED, NOTE_SAVE } from "../web/src/data/reader-text.ts";
 import { exportedThroughScreen, restoredThroughScreen } from "./backup-screen.ts";
 import { ARTICLE_LENGTH_FILLER, itemDetail, readyItem, removedItem } from "./saved-item.ts";
 import { keepParagraph } from "./saved-page-flow.ts";
