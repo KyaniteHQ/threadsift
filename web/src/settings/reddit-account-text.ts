@@ -59,9 +59,11 @@ export const REDDIT_ACCOUNT_TEXT = {
     "The extension couldn’t reach this instance. Check the Threadsift address in Threadsift extension settings.",
   extensionFailed: "Couldn’t connect with the extension. Try again.",
   loadFailed: "Couldn’t load the Reddit account settings. Reload the page.",
-  connectFailed: "Couldn’t connect the Reddit account. Try again.",
+  connectFailed:
+    "Couldn’t confirm whether the Reddit account was connected. Reload the page to check, or try again.",
   verifyFailed: "Couldn’t verify the saved session. Try again.",
-  disconnectFailed: "Couldn’t disconnect the Reddit account. Try again.",
+  disconnectFailed:
+    "Couldn’t confirm whether the Reddit account was disconnected. Reload the page to check, or try again.",
 } as const;
 
 export const RESULT_TEXT = {

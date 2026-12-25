@@ -177,7 +177,8 @@ export const AI_TEXT = {
   verified: "Digest received",
   verifiedBy: "Digest received from {model}",
   loadFailed: "Couldn’t load the AI settings. Reload the page.",
-  saveFailed: "Couldn’t save provider settings. Try again.",
+  saveFailed:
+    "Couldn’t confirm whether the provider settings were saved. Reload the page to check, or try again.",
   saveRestoring:
     "Couldn’t save provider settings during a restore. Press Save again after it finishes, or cancel it under Backup in Settings.",
   verifyFailed: "Couldn’t verify the provider. Try again.",

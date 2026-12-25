@@ -21,22 +21,38 @@ const FAILED = {
 type Changed = (view: ExportStatus) => void;
 
 function useReader(changed: Changed, ticket: Ticket) {
-  return useCallback(async (): Promise<void> => {
+  return useCallback(async (): Promise<ExportStatus | null> => {
     const signal = ticket.take();
 
     try {
       const view = await fetchExportStatus(signal);
 
-      if (!signal.aborted) changed(view);
+      if (signal.aborted) return null;
+
+      changed(view);
+
+      return view;
     } catch (cause) {
-      if (!signal.aborted) throw cause;
+      if (signal.aborted) return null;
+
+      throw cause;
     }
   }, [changed, ticket]);
 }
 
 const HELD_START: Outcome = { kind: "error", text: EXPORT_TEXT.startRestoring };
 
-async function refreshed(refresh: () => Promise<void>): Promise<Outcome | null> {
+type Refresh = () => Promise<ExportStatus | null>;
+
+type Landed = (view: Readonly<ExportStatus>) => boolean;
+
+async function lostAnswer(refresh: Refresh, landed: Landed, text: string): Promise<Outcome | null> {
+  const view = await refresh().catch(() => null);
+
+  return view !== null && landed(view) ? null : { kind: "error", text };
+}
+
+async function refreshed(refresh: Refresh): Promise<Outcome | null> {
   try {
     await refresh();
 
@@ -46,11 +62,17 @@ async function refreshed(refresh: () => Promise<void>): Promise<Outcome | null> 
   }
 }
 
-function startTask(ticket: Ticket, refresh: () => Promise<void>, restoreRead: RestoreRead): Task {
+function startTask(ticket: Ticket, refresh: Refresh, restoreRead: RestoreRead): Task {
   return async () => {
     ticket.take();
 
-    if ((await startExport()) === "restoring") {
+    const answer = await startExport().catch(() => null);
+
+    if (answer === null) {
+      return lostAnswer(refresh, ({ state }) => state === "running", FAILED.start);
+    }
+
+    if (answer === "restoring") {
       await restoreRead();
 
       return HELD_START;
@@ -60,12 +82,18 @@ function startTask(ticket: Ticket, refresh: () => Promise<void>, restoreRead: Re
   };
 }
 
-function removalTask(ticket: Ticket, refresh: () => Promise<void>): Task {
+function removalTask(ticket: Ticket, refresh: Refresh, failed: string): Task {
   return async () => {
     ticket.take();
-    await deleteExport();
 
-    return refreshed(refresh);
+    const answered = await deleteExport().then(
+      () => true,
+      () => false,
+    );
+
+    return answered
+      ? refreshed(refresh)
+      : lostAnswer(refresh, ({ state }) => state === "none", failed);
   };
 }
 
@@ -82,9 +110,16 @@ export function useBackup(view: ExportStatus, changed: Changed, restoreRead: Res
     task: useMemo(() => startTask(ticket, refresh, restoreRead), [ticket, refresh, restoreRead]),
   });
 
-  const removal = useMemo(() => removalTask(ticket, refresh), [ticket, refresh]);
-  const stop = useAction({ run, action: "stop", task: removal });
-  const remove = useAction({ run, action: "remove", task: removal });
+  const stop = useAction({
+    run,
+    action: "stop",
+    task: useMemo(() => removalTask(ticket, refresh, FAILED.stop), [ticket, refresh]),
+  });
+  const remove = useAction({
+    run,
+    action: "remove",
+    task: useMemo(() => removalTask(ticket, refresh, FAILED.remove), [ticket, refresh]),
+  });
 
   return {
     busy: flow.kind === "running" ? flow.action : null,

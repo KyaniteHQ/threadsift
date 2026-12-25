@@ -5,9 +5,14 @@ import type { StorageOf } from "../base/storage-change.ts";
 
 const ENTERED = "threadsift.database";
 
+const CLOCK_SLACK_MS = 1000;
+
 const EnteredSchema = z
   .object({ database: z.string().min(1).nullable(), askedAt: z.number() })
-  .transform(({ database, askedAt }) => ({ database, enteredAt: askedAt }));
+  .transform(({ database, askedAt }) => ({
+    database,
+    enteredAt: askedAt > Date.now() + CLOCK_SLACK_MS ? 0 : askedAt,
+  }));
 
 type Entered = z.output<typeof EnteredSchema>;
 

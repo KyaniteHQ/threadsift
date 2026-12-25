@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import type { HighlightsView } from "../../../src/core/contract/highlight-contract.ts";
 import { hasModifier } from "../base/routing.ts";
+import { useLatest } from "../base/use-latest.ts";
 import { markIds } from "./highlight-ids.ts";
 import { BODY_SELECTOR, keyOf } from "./highlight-target.ts";
 import type { Panel, RemovePanel } from "./highlights-context.ts";
@@ -84,8 +85,12 @@ export function useHighlightPanel(revisions: HighlightsView["revisions"]) {
     setClicked(null);
   }, [setDraft]);
 
+  const newer = useLatest(panel);
+
   const reopen = useCallback(
     (kept: Readonly<KeepDraft>): void => {
+      if (newer.current !== null) return;
+
       const selection = document.getSelection();
 
       selection?.removeAllRanges();
@@ -93,7 +98,7 @@ export function useHighlightPanel(revisions: HighlightsView["revisions"]) {
       setClicked(null);
       setDraft(kept);
     },
-    [setDraft],
+    [setDraft, newer],
   );
 
   return { panel, dismiss, reopen, unavailable };

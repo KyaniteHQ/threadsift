@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { describe, it, vi } from "vitest";
 
 import { useSessionView } from "../web/src/app/use-session-view.ts";
+import { libraryOf, reduceSession, startSession } from "../web/src/data/session-state.ts";
 import { keptGlobals } from "./kept-globals.ts";
 import { noteLibraryAsAnotherTab } from "./note-storage.ts";
 import { drawn, lastDrawn, openOn, reactPage } from "./react-page.ts";
@@ -30,6 +31,18 @@ const signedIn = (database: string) =>
 const signedOut = () =>
   Response.json({ state: "signed-out", needsOwnerKey: false, resetWay: "log" });
 
+const answered = (database: string, at: number) => (flow: ReturnType<typeof startSession>) => {
+  const check = new AbortController();
+
+  return reduceSession(reduceSession(flow, { kind: "check", check }), {
+    kind: "answer",
+    check,
+    view: { state: "signed-in", database, noItems: false, spentResetCodeIn: null },
+    startedAt: at,
+    arrivedAt: at + 1,
+  });
+};
+
 describe("the first session read of a page load", () => {
   const page = reactPage();
 
@@ -53,6 +66,36 @@ describe("the first session read of a page load", () => {
     await holder;
     assert.equal(state, "signed-out");
     await close();
+  });
+
+  it("asks once when the clock was set back after the browser entered a Library", async (t) => {
+    const draws = vi.fn<(session: Session) => void>();
+    const asked = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(() => Promise.resolve(signedOut()));
+
+    t.onTestFinished(keptGlobals(["addEventListener"]));
+    Object.defineProperty(globalThis, "addEventListener", { configurable: true, value: ignored });
+    localStorage.setItem(
+      "threadsift.database",
+      JSON.stringify({ database: "before", askedAt: Date.now() + 3_600_000 }),
+    );
+
+    const { close } = await openOn(page, createElement(Screen, { draws }));
+
+    await drawn();
+    await drawn();
+    assert.equal(lastDrawn(draws).view.state, "signed-out");
+    assert.equal(asked.mock.calls.length, 1);
+    await close();
+  });
+
+  it("takes the Library of a later Restore when the clock was set back since it entered", () => {
+    const entered = Date.now() + 3_600_000;
+    const before = answered("before", entered)(startSession());
+    const after = answered("after", Date.now())(before);
+
+    assert.equal(libraryOf(after.view), "after");
   });
 
   const firstAnswers = [

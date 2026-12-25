@@ -42,10 +42,20 @@ export function libraryOf(view: View): string | null {
   return hasLibrary(view) ? view.database : null;
 }
 
-function dropped(flow: SessionFlow, library: string | null, startedAt: number): boolean {
+function dropped(
+  flow: SessionFlow,
+  library: string | null,
+  { startedAt, arrivedAt }: Observation,
+): boolean {
   const shown = libraryOf(flow.view);
 
-  return library !== null && shown !== null && library !== shown && startedAt <= flow.enteredAt;
+  return (
+    library !== null &&
+    shown !== null &&
+    library !== shown &&
+    startedAt <= flow.enteredAt &&
+    flow.enteredAt <= arrivedAt
+  );
 }
 
 function settled(
@@ -55,7 +65,8 @@ function settled(
   const before = libraryOf(flow.view);
   const after = libraryOf(answered);
   const kept =
-    dropped(flow, after, startedAt) || (hasLibrary(flow.view) && answered.state === "unreachable");
+    dropped(flow, after, { startedAt, arrivedAt }) ||
+    (hasLibrary(flow.view) && answered.state === "unreachable");
   const view = kept ? flow.view : answered;
   const moved = libraryOf(view) !== before;
 
@@ -74,7 +85,7 @@ function adopted(
 ): SessionFlow {
   return flow.view.state === "signed-in" &&
     flow.view.database !== database &&
-    !dropped(flow, database, startedAt)
+    !dropped(flow, database, { startedAt, arrivedAt })
     ? { ...flow, view: { ...flow.view, database }, enteredAt: arrivedAt }
     : flow;
 }

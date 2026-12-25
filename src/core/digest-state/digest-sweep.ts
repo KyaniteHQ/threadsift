@@ -29,7 +29,7 @@ function openingOwedDigests(
       sql`${provider}`,
       NOT_FAILED,
       or(isNull(items.digestMarker), sql`${retried}`),
-      not(hasCurrentDigest(items.id)),
+      or(not(hasCurrentDigest(items.id)), sql`${retried}`),
       holdsNoRestore(db),
     ) ?? sql`0`;
 

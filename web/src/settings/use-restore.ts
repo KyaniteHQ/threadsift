@@ -220,7 +220,23 @@ function useEnding(
 
       follow(id);
       void run(action, async () => {
-        await request(id);
+        const answered = await request(id).then(
+          () => true,
+          () => false,
+        );
+
+        if (!answered) {
+          const now = await refresh();
+
+          if (now.kind !== "read" || now.view.state === current.state) {
+            return { kind: "error", text: FAILED[action] };
+          }
+
+          reconcile(id);
+
+          return null;
+        }
+
         reconcile(id);
         const next = await refresh();
 
@@ -266,6 +282,10 @@ export function useRestore() {
             follow,
             reconcile,
           });
+        } catch {
+          await refresh();
+
+          return { kind: "error", text: FAILED.choose } as const;
         } finally {
           setProgress(null);
         }

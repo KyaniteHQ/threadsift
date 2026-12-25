@@ -56,7 +56,12 @@ export const X_API_TEXT = {
   verifyCost:
     "Verify token reads the credit balance and counts at most {cost} against the UTC day limit.",
   verified: "The saved Bearer token works. Your paid X API credit balance is {balance}.",
-  failed: "Couldn’t complete the action. Try again.",
+  removeUnconfirmed:
+    "Couldn’t confirm whether the token was removed. Check whether a token is saved before you try again.",
+  verifyFailed: "Couldn’t verify the token. Try again.",
+  limitsUnconfirmed: "Couldn’t confirm whether the limits were saved. Save them again.",
+  checkUnconfirmed:
+    "Couldn’t confirm whether the check started. If it did, its progress appears here. Starting it again can cost X credit twice.",
   noVerify: "Verify token needs a saved Bearer token that Threadsift can read.",
   dayFull: "Verify token can’t run because today’s UTC day limit has less than {cost} left.",
   readsWait:

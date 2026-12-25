@@ -27,13 +27,15 @@ export const EXPORT_TEXT = {
     "Your browser shows the download’s progress. An interrupted download has to start over.",
   running: "Exporting…",
   ready: "Export ready",
-  startFailed: "Couldn’t start the export. Try again.",
+  startFailed:
+    "Couldn’t confirm whether the export started. Its status appears here if it did. Otherwise try again.",
   pendingInput:
     "This zip includes a digest or a page from your browser that Threadsift hadn’t finished adding.",
   startRestoring:
     "Couldn’t start the export during a restore. Try again after it finishes, or press Resume restore or Cancel restore if it stopped.",
-  stopFailed: "Couldn’t stop the export. It may still be running. Try again.",
-  removeFailed: "Couldn’t delete the export. Try again.",
+  stopFailed: "Couldn’t confirm whether the export stopped. If it’s still running, try again.",
+  removeFailed:
+    "Couldn’t confirm whether the export was deleted. Reload the page to check, or try again.",
 } as const;
 
 const PROGRESS = { one: "1 file, {size} so far", many: "{count} files, {size} so far" } as const;

@@ -75,6 +75,7 @@ function useKeep(item: WrittenItem, serial: Serial, actions: DetailActions, outc
       );
 
       if (answer === null) {
+        reload();
         fail(KEEP_FAILED);
 
         return;
@@ -113,7 +114,7 @@ function useKeep(item: WrittenItem, serial: Serial, actions: DetailActions, outc
 }
 
 function useRemove(item: WrittenItem, serial: Serial, actions: DetailActions, outcome: Outcome) {
-  const { editHighlights } = actions;
+  const { reload, editHighlights } = actions;
   const { announce, fail, dismiss } = outcome;
 
   return useCallback(
@@ -129,6 +130,7 @@ function useRemove(item: WrittenItem, serial: Serial, actions: DetailActions, ou
       );
 
       if (removed === null) {
+        reload();
         fail(REMOVE_FAILED);
 
         return false;
@@ -142,7 +144,7 @@ function useRemove(item: WrittenItem, serial: Serial, actions: DetailActions, ou
 
       return true;
     },
-    [item, serial, editHighlights, announce, fail, dismiss],
+    [item, serial, reload, editHighlights, announce, fail, dismiss],
   );
 }
 

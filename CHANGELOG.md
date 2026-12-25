@@ -147,6 +147,12 @@
 - A Digest that waits for the Grok Bot starts again at once after X withdraws a post it was made from. Before, it could wait up to an hour for an answer that could not come.
 - A Topic keeps its overview when you delete or move an Item that the overview was not made from. Before, the overview was cleared and **Write overview** did nothing. A Topic that lost its overview this way gets one again from **Write overview** or the weekly check.
 - An overview Proposal that you rejected stays rejected when X withdraws a post of its Topic. Before, it was deleted and could be offered again.
+- Saving the Provider retries a Digest that failed for a wrong key also when the Item still shows an older Digest. Before, it retried only Items without one.
+- When the answer to a save is lost, the page no longer says that the save failed. It says that it could not confirm it. The Export, Restore and X post settings read their status again, so an Export or a Restore that did start shows as running. This covers the settings of X posts, GitHub, Reddit, Grok Bot, the Provider and bot updates, and Notes and Highlights.
+- The Reader reads an Item again when its text changed elsewhere before you saved a Note or a Highlight. Before, it kept showing the old text as the current one, and an answer that was already on its way could undo the save on the screen.
+- A failed token revoke is always reported. Before, pressing Cancel, Escape or another token while it ran hid the failure.
+- The place you reached in an Item is sent again when you leave it within 5 minutes, if saving it failed before.
+- The sign-in page no longer asks the Instance without end when the computer's clock was set back. The same goes for an open page after a Restore.
 - A merge that an Export caught half way goes on after a Restore. Before, it came back as an open Proposal that you could reject, although new Digests already used the kept name.
 
 ### Security

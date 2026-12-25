@@ -6,7 +6,8 @@ export const X_TEXT = {
   help: "The chosen reader fetches each pasted X post link. The item shows the post and its replies like a Reddit thread. Links to X profiles and other X pages stay link-only items.",
   readerLabel: "Read X links with",
   botState: "Grok Bot: {state}.",
-  failed: "Couldn’t save the setting. Try again.",
+  failed:
+    "Couldn’t confirm whether the setting was saved. Check the reader shown here, or try again.",
   loadFailed: "Couldn’t load these settings. Reload the page.",
 } as const;
 
