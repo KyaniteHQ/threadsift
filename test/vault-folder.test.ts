@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { VaultResultSchema, VaultViewSchema } from "../src/core/contract/vault-contract.ts";
 import { Instance } from "./instance.ts";
-import { paste, until } from "./library-fixtures.ts";
+import { paste, pasteInOrder, until } from "./library-fixtures.ts";
 import { lines } from "./log-fixtures.ts";
 import { nextSweep, nextSweepAt } from "./weekly-claim-fixtures.ts";
 
@@ -204,5 +204,32 @@ describe("the Folder Vault mirror writes the library under Threadsift in a mount
     await followedNote();
     await removedItem();
     await disconnected();
+  });
+});
+
+describe("a sweep of a Folder Vault", () => {
+  it("writes the notes of a whole small library", async () => {
+    using scratch = mkdtempDisposableSync(`${tmpdir()}/threadsift-vault-`);
+
+    const instance = await Instance.start();
+
+    try {
+      await instance.setUp();
+      const slugs = Array.from({ length: 14 }, (_, index) => `small-${String(index)}`);
+      const saved = await pasteInOrder(
+        instance,
+        slugs.map((slug) => [slug, { title: slug, noDigest: true }] as const),
+      );
+
+      await instance.send("PUT", SETTINGS, { mode: "folder", folder: scratch.path });
+      await nextSweep(instance);
+
+      assert.deepEqual(
+        saved.filter((id) => !existsSync(`${scratch.path}/${noteOf(id)}`)),
+        [],
+      );
+    } finally {
+      await instance.close();
+    }
   });
 });
