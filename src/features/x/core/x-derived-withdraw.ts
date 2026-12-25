@@ -14,14 +14,10 @@ import { closeMatchingJobs } from "../../../core/kernel/job-close.ts";
 import { itemLogDropped } from "../../../core/kernel/log-writes.ts";
 import { relatedRowsDropped } from "../../../core/kernel/related-links-dropped.ts";
 import { aiTasks, items, jobs, relatedItems } from "../../../core/kernel/schema.ts";
-import type { SearchPartKind } from "../../../core/kernel/search-tables.ts";
 import { suppliedDropped } from "../../../core/kernel/supplied-digest.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
-import { commentPartWrites, itemPartsDropped } from "../../item/core/search.ts";
 import { itemTagsUnlinked } from "../../wiki/core/catalog.ts";
 import { retiredAbout } from "../../wiki/core/proposal-retire.ts";
-
-const DERIVED_PARTS: ReadonlyArray<SearchPartKind> = ["digest-title", "summary", "tags"];
 
 export function derivedWrites(
   db: Database,
@@ -31,7 +27,6 @@ export function derivedWrites(
   return [
     ...STALE.itemDependents(db, itemId),
     itemLogDropped(db, itemId),
-    itemPartsDropped(db, itemId, DERIVED_PARTS),
     relatedRowsDropped(db, or(eq(relatedItems.itemId, itemId), eq(relatedItems.relatedId, itemId))),
     itemTagsUnlinked(db, itemId),
     digestDropped(db, itemId),
@@ -48,12 +43,8 @@ export function derivedWrites(
 export function replyCopyWrites(
   db: Database,
   itemId: number,
-  replies: { readonly gone: ReadonlyArray<string>; readonly keptBodies: ReadonlyArray<string> },
+  gone: ReadonlyArray<string>,
   now: number,
 ): ReadonlyArray<BatchItem<"sqlite">> {
-  return [
-    ...commentPartWrites(db, eq(items.id, itemId), replies.keptBodies),
-    sentRepliesCleared(db, itemId, replies.gone),
-    ...retiredExports(db, now),
-  ];
+  return [sentRepliesCleared(db, itemId, gone), ...retiredExports(db, now)];
 }

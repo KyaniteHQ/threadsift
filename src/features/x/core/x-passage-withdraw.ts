@@ -2,13 +2,14 @@ import { eq } from "drizzle-orm";
 
 import { copiesOf, capturedFiles } from "../../../core/kernel/item-file-objects.ts";
 import { digestXPosts } from "../../../core/kernel/schema.ts";
+import { redigestedItemReads } from "../../item/core/item-withdrawal.ts";
 import { authorReads } from "./x-author-withdraw.ts";
 import { withdrawnPost } from "./x-check-withdraw.ts";
 import type { WithdrawPorts } from "./x-check-withdraw.ts";
 import type { TimedHolding } from "./x-part-withdraw.ts";
 import { onceUnmoved, partWithdrawn, storedState } from "./x-part-withdraw.ts";
 import { passageReads, passageWrites } from "./x-passage-writes.ts";
-import { redigestReads, redigestWrites } from "./x-redigest.ts";
+import { redigestWrites } from "./x-redigest.ts";
 import type { Withdrawn } from "./x-reply-withdraw.ts";
 import { deletedFilesQuietly } from "./x-withdraw-files.ts";
 
@@ -29,7 +30,7 @@ async function snapshot(db: WithdrawPorts["db"], itemId: number) {
   ] = await db.batch([
     copiesOf(db, itemId),
     ...storedState(db, itemId),
-    ...redigestReads(db, itemId),
+    ...redigestedItemReads(db, itemId),
     ...passageReads(db, itemId),
     ...authorReads(db, itemId),
     db.select({ id: digestXPosts.id }).from(digestXPosts).where(eq(digestXPosts.itemId, itemId)),

@@ -6,12 +6,7 @@ import { closeItemJobs } from "../../../core/kernel/job-close.ts";
 import { enqueueRows, openedRows, openingItemJob } from "../../../core/kernel/job-rows.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { items, xVerifications } from "../../../core/kernel/schema.ts";
-import type { SearchPartKind } from "../../../core/kernel/search-tables.ts";
-import { itemHighlightsDropped } from "../../item/core/highlight-removal.ts";
-import { itemTextReplaced } from "../../item/core/item-text-replaced.ts";
-import { clearedItem } from "../../item/core/item-withdrawal.ts";
-import { itemPartsDropped } from "../../item/core/search.ts";
-import { reopenedFetch } from "../../item/core/settle.ts";
+import { emptiedItem, itemContentDropped } from "../../item/core/item-withdrawal.ts";
 import { itemMediaDropped } from "../../media/core/media-removal.ts";
 import { itemThreadDropped } from "../../thread/core/thread-removal.ts";
 import { departedJobRows, departingOverview } from "../../wiki/core/topic-departure.ts";
@@ -27,8 +22,6 @@ type After =
   | "absent"
   | { readonly kind: "refresh"; readonly address: string; readonly revision: number };
 
-const CONTENT_PARTS: ReadonlyArray<SearchPartKind> = ["title", "post-text", "comment", "highlight"];
-
 export function postDataDropped(
   db: Database,
   itemId: number,
@@ -37,19 +30,11 @@ export function postDataDropped(
   return [
     ...derivedWrites(db, itemId, now),
     ...closeItemJobs(db, sql`${itemId}`),
-    itemPartsDropped(db, itemId, CONTENT_PARTS),
-    itemHighlightsDropped(db, itemId),
+    ...itemContentDropped(db, itemId),
     ...itemThreadDropped(db, itemId),
     itemMediaDropped(db, itemId),
     db.delete(xVerifications).where(eq(xVerifications.itemId, itemId)),
   ];
-}
-
-function refetchWrites(db: Database, itemId: number, address: string, now: number) {
-  return [
-    reopenedFetch(db, eq(items.id, itemId)),
-    openingItemJob(db, { kind: "fetch", address, now, where: eq(items.id, itemId) }),
-  ] as const;
 }
 
 function countedWithdrawal(db: Database, itemId: number, after: After): Counted {
@@ -74,13 +59,22 @@ export async function withdrawnPost(
   const { db } = ports;
   if (after === "absent" && !(await db.$count(items, eq(items.id, itemId)))) return "withdrawn";
 
-  const refetch = after === "absent" ? [] : refetchWrites(db, itemId, after.address, now);
+  const refetch =
+    after === "absent"
+      ? []
+      : [
+          openingItemJob(db, {
+            kind: "fetch",
+            address: after.address,
+            now,
+            where: eq(items.id, itemId),
+          }),
+        ];
   const departure = departingOverview(db, itemId, sql`null`);
   const writes = [
     ...departure,
     ...postDataDropped(db, itemId, now),
-    clearedItem(db, itemId, after === "absent" ? "x-post-absent" : null),
-    ...itemTextReplaced(db, eq(items.id, itemId), after === "absent" ? "post-gone" : "other-text"),
+    ...emptiedItem(db, itemId, after === "absent" ? "absent" : "refetch"),
     ...refetch,
   ] as const;
   const guards = after === "absent" ? [] : [unmoved(db, itemId, after.revision)];
@@ -98,7 +92,7 @@ export async function withdrawnPost(
 
   await enqueueRows(ports, [
     ...departedJobRows(results, departure),
-    ...openedRows(results, writes.length - 1, refetch.length === 0 ? 0 : 1),
+    ...openedRows(results, writes.length - 1, refetch.length),
   ]);
   await deletedFilesQuietly(ports, itemId, keysRead(copies, texts, images));
 
