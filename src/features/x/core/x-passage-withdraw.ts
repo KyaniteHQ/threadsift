@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 
+import { spellingOf } from "../../../core/contract/link-place.ts";
 import { copiesOf, capturedFiles } from "../../../core/kernel/item-file-objects.ts";
 import { digestXPosts } from "../../../core/kernel/schema.ts";
 import { redigestedItemReads } from "../../item/core/item-withdrawal.ts";
@@ -75,12 +76,17 @@ async function attempted(
   });
 
   if (passage === null) {
-    const refresh = { kind: "refresh", revision: item.revision, address: item.address } as const;
+    const refresh = {
+      kind: "refresh",
+      revision: item.revision,
+      address: spellingOf(item),
+    } as const;
 
     return withdrawnPost(ports, itemId, refresh, now, holding);
   }
 
   const part = {
+    address: spellingOf(item),
     revision: item.revision,
     writes: passage.writes,
     redigest: redigestWrites(db, itemId, {

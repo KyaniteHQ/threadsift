@@ -16,7 +16,8 @@ import type { Withdrawn } from "./x-reply-withdraw.ts";
 export function storedState(db: Database, itemId: number) {
   const state = db
     .select({
-      address: items.originalUrl,
+      normalizedUrl: items.normalizedUrl,
+      originalUrl: items.originalUrl,
       postText: items.postText,
       generation: items.generation,
       revision: itemRevisions.revision,
@@ -53,6 +54,7 @@ interface Opening {
 }
 
 interface Part {
+  readonly address: string;
   readonly revision: number;
   readonly writes: ReadonlyArray<BatchItem<"sqlite">>;
   readonly redigest: Readonly<Opening> | null;
@@ -62,11 +64,11 @@ interface Part {
 export async function partWithdrawn(
   ports: Readonly<Pick<Ports, "db" | "jobs">>,
   itemId: number,
-  { revision, writes, redigest, counted }: Readonly<Part>,
+  { address, revision, writes, redigest, counted }: Readonly<Part>,
   { now, holding }: Readonly<{ now: number; holding: Readonly<Holding> }>,
 ): Promise<Withdrawn> {
   const { db } = ports;
-  const read = restartedItemRead(db, itemId, now);
+  const read = restartedItemRead(db, itemId, { address, now });
   const head = [unmoved(db, itemId, revision), ...writes];
   const written = await batchedUnlessHeld(
     db,

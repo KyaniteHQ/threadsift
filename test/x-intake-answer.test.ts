@@ -54,6 +54,25 @@ describe("an X link answer with the task's credential is stored once and only fo
     assert.equal(stored(instance, ["ai_tasks", "x_verifications"]), unchanged);
   });
 
+  it("verifies an Item saved through a short link at the address of its X post, which its pictures need", async () => {
+    const task = await sentIntake(instance);
+
+    instance.database.exec(
+      "update items set original_url = 'https://t.co/intake' where id = ?",
+      task.itemId,
+    );
+    assert.equal((await intakeTo(instance, task, answerOf(task.statusId))).status, 204);
+    assert.equal(
+      instance.database.rowCount(
+        "jobs",
+        "item_id = ? and kind = 'x_verify' and address = ?",
+        task.itemId,
+        `https://x.com/i/status/${task.statusId}`,
+      ),
+      1,
+    );
+  });
+
   it("keeps a Digest the owner supplied with the link when the answer holds none", async () => {
     const task = await sentIntake(instance);
     const picked = String(BigInt(task.statusId) + 99n);
