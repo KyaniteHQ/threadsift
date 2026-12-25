@@ -7,6 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
 import {
   abandonedBotTasks,
   answerRefused,
+  answerRefusedForResend,
   answeredAiTask,
   chargedAiTask,
   completedAiTask,
@@ -20,6 +21,7 @@ import {
   timedOutAiTask,
 } from "../src/core/ai-tasks/ai-task-lifecycle.ts";
 import type { AiTaskRow } from "../src/core/ai-tasks/ai-task-state.ts";
+import { MERGE_KINDS, WEEKLY_TASK } from "../src/core/contract/proposal-contract.ts";
 import { DAY_MS } from "../src/core/contract/time-units.ts";
 import { rowById } from "../src/core/kernel/database.ts";
 import type { Database } from "../src/core/kernel/database.ts";
@@ -52,7 +54,9 @@ const BOT = "grok-bot";
 
 const MODEL = "http";
 
-type Staging = Partial<Pick<AiTaskRow, "executor" | "jobId" | "deadline" | "kind" | "purpose">>;
+type Staging = Partial<
+  Pick<AiTaskRow, "executor" | "jobId" | "deadline" | "kind" | "purpose" | "release">
+>;
 
 let instance: Instance;
 
@@ -117,15 +121,15 @@ const MOVES: ReadonlyArray<Move> = [
   {
     event: "an error report for a job",
     from: WAITING,
-    send: (db, task) => reportedAiTask(db, task, 1),
-    after: { state: "reported", refusal: "bot-error", sentAt: 1 },
+    send: (db, task) => reportedAiTask(db, task, NOW),
+    after: { state: "reported", refusal: "bot-error" },
   },
   {
     event: "an error report that no job waits for",
     from: WAITING,
     staging: { jobId: null },
-    send: (db, task) => reportedAiTask(db, task, 1),
-    after: { state: "failed", refusal: "bot-error", sentAt: 1 },
+    send: (db, task) => reportedAiTask(db, task, NOW),
+    after: { state: "failed", refusal: "bot-error" },
   },
   {
     event: "the charge of a report",
@@ -196,6 +200,13 @@ const MOVES: ReadonlyArray<Move> = [
     after: TIMED_OUT,
   },
   {
+    event: "a passed deadline of the bot without a job",
+    from: [...WAITING, "reported"],
+    staging: { jobId: null },
+    send: (db) => expireAiTasks(db, NOW),
+    after: TIMED_OUT,
+  },
+  {
     event: "a day past the deadline",
     from: OPEN,
     staging: { deadline: NOW - DAY_MS - 1 },
@@ -232,10 +243,13 @@ describe("an AI task moves only from the states its event names", () => {
     await instance.core.db.batch([send(instance.core.db, before)]);
 
     const kept = name === "reported" ? { refusal: before.refusal } : null;
+    const reported = move.after.refusal === "bot-error" ? { sentAt: before.sentAt ?? NOW } : null;
 
     assert.deepEqual(
       await stored(),
-      move.does === "moves" ? { ...before, inputs: "", ...move.after, ...kept } : before,
+      move.does === "moves"
+        ? { ...before, inputs: "", ...move.after, ...kept, ...reported }
+        : before,
     );
   });
 });
@@ -267,6 +281,21 @@ describe("an AI task stays as it is when only the state fits the event", () => {
     await unmoved("sent", {}, (db) => failedAiTask(db, 1, refusal, sql`0`));
     await unmoved("sent", { executor: MODEL }, (db) => abandonedBotTasks(db));
     await unmoved("sent", { kind: "x-intake" }, (db) => abandonedBotTasks(db, "x-intake"));
+    await unmoved("sent", { jobId: null, purpose: "release-wake", release: 1 }, (db) =>
+      abandonedBotTasks(db, "x-intake"),
+    );
+  });
+});
+
+describe("an AI task drops the names it was given when it ends", () => {
+  it.each(MERGE_KINDS)("for the weekly task of %s", async (kind) => {
+    const { db } = instance.core;
+    const task = await stage("sent", { kind: WEEKLY_TASK[kind] });
+
+    await answeredAiTask(db, task, NOW, "[]");
+    assert.equal((await stored()).context, "context");
+    await completedAiTask(db, { taskId: 1, result: [] });
+    assert.equal((await stored()).context, null);
   });
 });
 
@@ -299,5 +328,17 @@ describe("an AI task changes inside a state only while that state lasts", () => 
 
     assert.equal(after.state, before.state);
     assert.equal(JSON.stringify(after) === JSON.stringify(before), does === "leaves");
+  });
+
+  it("makes a task due for another send after its second refused answer", async () => {
+    const { db } = instance.core;
+    const { deadline } = await stage("sent");
+    const refuse = () => answerRefusedForResend(db, 1, sql`1`, NOW);
+
+    await answerRefusedForResend(db, 1, sql`0`, NOW);
+    assert.deepEqual(await refuse(), [{ refusals: 1, resend: false }]);
+    assert.equal((await stored()).deadline, deadline);
+    assert.deepEqual(await refuse(), [{ refusals: 2, resend: true }]);
+    assert.equal((await stored()).deadline, NOW);
   });
 });
