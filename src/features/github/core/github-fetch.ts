@@ -6,12 +6,12 @@ import { repositoryRef } from "../../../core/contract/repository-ref.ts";
 import type { RepositoryRef } from "../../../core/contract/repository-ref.ts";
 import { WholeCount } from "../../../core/contract/whole-count.ts";
 import { loggedFailureOf } from "../../../core/kernel/fetch-guard.ts";
-import type { FetchPolicy, GuardOutcome, Page } from "../../../core/kernel/fetch-guard.ts";
+import type { GuardOutcome, Page } from "../../../core/kernel/fetch-guard.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import type { Fetched } from "../../source/core/details.ts";
 import { apiPolicy, rejectsToken, requestApi } from "./github-api.ts";
-import type { GithubRun, Waiting } from "./github-api.ts";
+import type { ApiOutcome, GithubRun, Waiting } from "./github-api.ts";
 import { withCurrentCredential } from "./github-credential.ts";
 import type { RateLimit } from "./github-rate-limit.ts";
 
@@ -104,21 +104,15 @@ function waitingFetched({ until, limited }: Readonly<Waiting>): Fetched {
   return { status: "waiting", until, limited, wait: GITHUB_WAIT };
 }
 
-async function readmeAfter(
-  run: Readonly<GithubRun>,
-  owner: string,
-  name: string,
-  policy: Readonly<FetchPolicy<RateLimit>>,
-  tokenSent: boolean,
-  deadline: AbortSignal,
-): Promise<Readme> {
-  const outcome = await requestApi(
-    run,
-    `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/readme`,
-    { ...policy, dataMaxBytes: README_ANSWER_BYTES },
-    deadline,
-  );
+function pathOf({ owner, name }: Readonly<RepositoryRef>): string {
+  return `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`;
+}
 
+function isSameName(one: Readonly<RepositoryRef>, other: Readonly<RepositoryRef>): boolean {
+  return pathOf(one).toLowerCase() === pathOf(other).toLowerCase();
+}
+
+function readmeFrom(outcome: Readonly<ApiOutcome>, tokenSent: boolean): Readme {
   if (outcome.kind === "page") return readmeOf(outcome);
 
   if (outcome.kind === "waiting") return outcome;
@@ -136,7 +130,7 @@ async function readmeAfter(
 
 async function fetchedWith(
   run: Readonly<GithubRun>,
-  { owner, name }: Readonly<RepositoryRef>,
+  asked: Readonly<RepositoryRef>,
   deadline: AbortSignal,
 ): Promise<Fetched> {
   const { auth } = run;
@@ -146,12 +140,18 @@ async function fetchedWith(
   const tokenSent = auth.kind === "token";
   const policy = apiPolicy(tokenSent ? auth.token : null);
 
-  const outcome = await requestApi(
-    run,
-    `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`,
-    policy,
-    deadline,
-  );
+  const readmeRequest = (named: Readonly<RepositoryRef>) =>
+    requestApi(
+      run,
+      `${pathOf(named)}/readme`,
+      { ...policy, dataMaxBytes: README_ANSWER_BYTES },
+      deadline,
+    );
+
+  const [outcome, readmeAsked] = await Promise.all([
+    requestApi(run, pathOf(asked), policy, deadline),
+    readmeRequest(asked),
+  ]);
 
   if (outcome.kind === "waiting") return waitingFetched(outcome);
 
@@ -163,7 +163,10 @@ async function fetchedWith(
 
   if (answer.private) return { status: "status" };
 
-  const readme = await readmeAfter(run, answer.owner, answer.name, policy, tokenSent, deadline);
+  const readme = readmeFrom(
+    isSameName(asked, answer) ? readmeAsked : await readmeRequest(answer),
+    tokenSent,
+  );
 
   if (readme.kind === "waiting") return waitingFetched(readme);
 

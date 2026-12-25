@@ -52,6 +52,8 @@ const ANSWERS: Readonly<Record<string, () => Response>> = {
   [`${API}/repos/owner/mirror`]: () => publicRepository("mirror"),
   [`${API}/repos/owner/mirror/readme`]: () => readmeAnswer("README.md", README),
   [`${API}/repos/owner/bare`]: () => publicRepository("bare"),
+  [`${API}/repos/owner/renamed`]: () => publicRepository("mirror"),
+  [`${API}/repos/owner/private/readme`]: () => readmeAnswer("README.md", "Not for the library"),
   [`${API}/repos/owner/private`]: () =>
     Response.json({
       name: "private",
@@ -105,11 +107,12 @@ describe("answers of GitHub decide where the token goes, how long to wait and wh
   it("sends the token to the API only, and takes no rate limit from another host", async () => {
     assert.deepEqual(await fetched("moved"), { status: "status" });
     assert.deepEqual(
-      github.asked.map(({ url, authorization }) => [url, authorization]),
-      [
-        [`${API}/repos/owner/moved`, BEARER],
-        [`${ELSEWHERE}/moved`, null],
-      ],
+      new Set(github.asked.map(({ url, authorization }) => `${url} ${String(authorization)}`)),
+      new Set([
+        `${API}/repos/owner/moved ${BEARER}`,
+        `${API}/repos/owner/moved/readme ${BEARER}`,
+        `${ELSEWHERE}/moved null`,
+      ]),
     );
     assert.equal(cooldowns(), 0);
   });
@@ -119,8 +122,9 @@ describe("answers of GitHub decide where the token goes, how long to wait and wh
     const wait = { status: "waiting", until, wait: GITHUB_WAIT };
 
     assert.deepEqual(await fetched("used-up"), { ...wait, limited: true });
+    github.asked.length = 0;
     assert.deepEqual(await fetched("private"), { ...wait, limited: false });
-    assert.equal(github.asked.length, 1);
+    assert.equal(github.asked.length, 0);
 
     await instance.send("PUT", "/api/settings/github", { token: TOKEN });
     assert.equal(cooldowns(), 0);
@@ -149,7 +153,39 @@ describe("answers of GitHub decide where the token goes, how long to wait and wh
 
   it("stores nothing of a private repository that the token can read", async () => {
     assert.deepEqual(await fetched("private"), { status: "status" });
-    assert.equal(github.asked.length, 1);
+  });
+
+  it("asks for the repository and its README at the same time", async () => {
+    const askedByAnswer: Array<number> = [];
+    let asked = 0;
+
+    const network: typeof github.network = {
+      ...github.network,
+      get: async (...request) => {
+        asked += 1;
+        const answer = await github.network.get(...request);
+        askedByAnswer.push(asked);
+
+        return answer;
+      },
+    };
+
+    const { status } = await fetchedOfRepository(
+      { ...instance.core, network },
+      0,
+      "https://github.com/owner/mirror",
+      AbortSignal.timeout(DEADLINE_MS),
+    );
+
+    assert.equal(status, "ok");
+    assert.deepEqual(askedByAnswer, [2, 2]);
+  });
+
+  it("reads the README under the new name of a renamed repository", async () => {
+    const renamed = await fetched("renamed");
+
+    assert.ok(renamed.status === "ok" && renamed.found.content?.kind === "github-repo");
+    assert.equal(renamed.found.content.readme, README);
   });
 
   it("stores the full name as the title, the facts and the README of a public repository", async () => {
