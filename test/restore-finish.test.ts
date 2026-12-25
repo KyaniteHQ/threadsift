@@ -38,6 +38,7 @@ describe("a finished Restore leaves a library that carries on where the Export s
   let marked = 0;
   let merge = 0;
   let done: Awaited<ReturnType<typeof restoredDone>>;
+  let queued: ReadonlyArray<z.infer<typeof QueuedSchema>> = [];
   let duringRestore = "";
 
   const openJob = (kind: "fetch" | "digest", itemId: number) => {
@@ -85,6 +86,10 @@ describe("a finished Restore leaves a library that carries on where the Export s
     );
     await startedRestore(target, zip);
     done = await restoredDone(target);
+    queued = target.database.rows(
+      QueuedSchema,
+      "select kind, count(*) as subjects from mirror_notes group by kind order by kind",
+    );
     duringRestore =
       target.database.rows(NameSchema, "select value from seen_names").at(-1)?.value ?? "";
   });
@@ -137,10 +142,6 @@ describe("a finished Restore leaves a library that carries on where the Export s
   });
 
   it("queues every note of the restored library for the Vault mirror", () => {
-    const queued = target.database.rows(
-      QueuedSchema,
-      "select kind, count(*) as subjects from mirror_notes group by kind order by kind",
-    );
     const held = target.database.rowCount("topics");
 
     assert.deepEqual(queued, [

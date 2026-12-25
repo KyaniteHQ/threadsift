@@ -5,8 +5,10 @@ import { afterEach, beforeEach, describe, it } from "vitest";
 import { claimNextDue, executeClaimed } from "../src/core/compose/jobs.ts";
 import { ExportStatusSchema } from "../src/core/contract/export-contract.ts";
 import { exportFilesPrefix } from "../src/core/contract/file-keys.ts";
+import { HOUR_MS } from "../src/core/contract/time-units.ts";
 import { openedExport } from "../src/core/export-runs/export-state.ts";
 import { listedKeys } from "../src/core/stored-files/file-pages.ts";
+import { atClock } from "./clock-fixtures.ts";
 import { downloadedZip } from "./export-restore-fixtures.ts";
 import { notesOf } from "./file-store-fixtures.ts";
 import { Instance } from "./instance.ts";
@@ -32,12 +34,16 @@ describe("a job that another runner took over, or that was given up, leaves noth
     await db.batch(openedExport(db, Date.now()));
     instance.database.script(`
       insert into jobs (id, kind, export_id, state, attempts, next_attempt_at, claim_expires)
-        values (${String(JOB)}, 'export', 1, 'running', ${String(attempts)}, 1, 1);
+        values (${String(JOB)}, 'export', 1, 'running', ${String(attempts)}, 1, ${String(Date.now() + HOUR_MS)});
     `);
   };
 
-  const claimed = async () => {
-    const job = await claimNextDue(instance.core);
+  const claimedAfter = async (hours: number) => {
+    const later = Date.now() + hours * HOUR_MS;
+    const job = await atClock(
+      () => later,
+      () => claimNextDue(instance.core),
+    );
 
     assert.ok(job?.id === JOB, "the Export job is claimed");
 
@@ -53,11 +59,8 @@ describe("a job that another runner took over, or that was given up, leaves noth
 
     await runningExport(0);
 
-    const late = await claimed();
-
-    instance.database.exec("update jobs set claim_expires = 0 where id = ?", JOB);
-
-    const next = await claimed();
+    const late = await claimedAfter(2);
+    const next = await claimedAfter(4);
 
     await executeClaimed(instance.core, late);
     assert.deepEqual([parts(), await written()], [0, []]);
@@ -79,7 +82,7 @@ describe("a job that another runner took over, or that was given up, leaves noth
   it("gives up a job that was abandoned three times without running it again", async () => {
     await paste(instance, "exported", { title: "Exported" });
     await runningExport(2);
-    await executeClaimed(instance.core, await claimed());
+    await executeClaimed(instance.core, await claimedAfter(2));
 
     const status = await instance.read("GET", "/api/export", ExportStatusSchema);
 

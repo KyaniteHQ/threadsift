@@ -1,10 +1,15 @@
 import assert from "node:assert/strict";
 
+import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, it } from "vitest";
 import { z } from "zod";
 
 import { HANDLERS } from "../src/core/compose/job-handlers.ts";
+import { closeMatchingJobs } from "../src/core/jobs/job-close.ts";
 import { claimsAbandoned, jobEngine } from "../src/core/jobs/job-engine.ts";
+import { holding } from "../src/core/jobs/job-rows.ts";
+import { guardHolds } from "../src/core/kernel/guards.ts";
+import { jobs } from "../src/core/schema/schema.ts";
 import { atClock } from "./clock-fixtures.ts";
 import { databaseOf, instanceDatabase } from "./instance-database.ts";
 
@@ -167,5 +172,17 @@ describe("a claim takes the next job that may run, and gives it to one runner", 
     queued();
     rows().exec("update items set generation = generation + 1 where id = 1");
     assert.equal((await again())?.attempts, 0);
+  });
+
+  it("ends the hold of a run on its job when another change closed that job", async () => {
+    job(1, { kind: "proposals" });
+
+    const run = await claimDue(stored.db);
+
+    assert.ok(run !== null);
+    assert.equal(await guardHolds(stored.db, holding(run)), true);
+
+    await stored.db.batch(closeMatchingJobs(stored.db, sql`${jobs.id} = 1`));
+    assert.equal(await guardHolds(stored.db, holding(run)), false);
   });
 });
