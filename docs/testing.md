@@ -52,7 +52,7 @@ The live check reaches the internet and blocks nothing. Run it by hand before a 
 
 ## Live deployment guard
 
-Only the `deploy` job of the gate workflow targets `--env live`. A machine signed in to Wrangler reaches the live account, and `CI=true` skips Wrangler's question, so a local check uses `--local`. The one exception is [moving the live database onto the baseline](architecture/ci-releases-and-rollback.md#moving-a-database-onto-the-baseline), which the owner or the orchestrator does by hand.
+Only the `deploy` job of the gate workflow targets `--env live`. A machine signed in to Wrangler may reach a live account, of this or another project, and `CI=true` skips Wrangler's question, so a local check uses `--local`. The one exception is [moving the live database onto the baseline](architecture/ci-releases-and-rollback.md#moving-a-database-onto-the-baseline), which the owner or the orchestrator does by hand.
 
 ## Layout shift sweep
 
