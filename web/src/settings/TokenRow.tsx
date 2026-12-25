@@ -6,11 +6,11 @@ import { groupedNumber } from "../../../src/core/contract/format.ts";
 import { SETTINGS } from "../base/access-text.ts";
 import { filled } from "../base/filled.ts";
 import { ageLabel } from "../base/saved-label.ts";
+import { scopeList } from "../base/scope-text.ts";
 import { useEscape, useFocusOnMount } from "../base/use-form.ts";
 import { ASK, SETTING_ACTIONS, SETTING_NOTE, SETTING_PROBLEM } from "../kit/SettingParts.tsx";
 import { DANGER_BUTTON, QUIET_BUTTON } from "../kit/SwapButton.tsx";
 import { BudgetEdit } from "./BudgetEdit.tsx";
-import { scopeList } from "./ScopePicker.tsx";
 import type { RowBudget } from "./token-budget.ts";
 
 interface RevokeActions {

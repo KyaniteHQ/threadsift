@@ -10,8 +10,8 @@ import type {
 } from "../../../src/core/contract/grok-bot-contract.ts";
 import { SECOND_MS } from "../../../src/core/contract/time-units.ts";
 import { filled } from "../base/filled.ts";
-import { AI_TEXT } from "../settings/ai-text.ts";
-import { GROK_BOT_TEXT } from "../settings/grok-bot-text.ts";
+import { SECRET_KEY_MISSING } from "../base/settings-text.ts";
+import { GROK_BOT_TEXT } from "../grok-bot/grok-bot-text.ts";
 
 const APPLY = "recreate the container or deploy the Worker";
 
@@ -87,5 +87,5 @@ export const TASK_RESULT_TEXT = {
     "The bot took the task but reported an error. Check the bot in Grok, then try again.",
   "bad-answer": "The bot didn’t send a readable digest. Check the bot in Grok, then try again.",
   "not-configured": GROK_BOT_TEXT.resultNotConfigured,
-  "secret-missing": AI_TEXT["secret-missing"],
+  "secret-missing": SECRET_KEY_MISSING,
 } as const satisfies Record<GrokBotTaskResult, string>;

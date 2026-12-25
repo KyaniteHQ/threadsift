@@ -3,7 +3,7 @@ import { FIELD_TEXT } from "../base/text.ts";
 import { X_API_TEXT as copy } from "../base/x-api-text.ts";
 import { FormField } from "../kit/FormField.tsx";
 import { KeyProblem } from "../kit/SettingParts.tsx";
-import { SettingsActions, SettingsForm } from "./SettingsForm.tsx";
+import { SettingsActions, SettingsForm } from "../kit/SettingsForm.tsx";
 import { useXTokenForm, X_TOKEN_PROBLEM_ID } from "./use-x-token-form.ts";
 import type { XControls } from "./x-api-form.ts";
 import { X_API_SETTINGS } from "./x-api.ts";

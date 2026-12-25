@@ -1,13 +1,13 @@
 import { useId } from "react";
 
 import type { AiView } from "../data/ai-api.ts";
+import { SettingsActions, SettingsForm } from "../kit/SettingsForm.tsx";
 import { AI_RUNNING, aiButtons } from "./ai-buttons.ts";
 import { AiFields } from "./AiFields.tsx";
 import type { Saved } from "./AiFields.tsx";
 import { ProviderNotes, replacesModelProvider } from "./AiNotes.tsx";
 import { AiOutcome } from "./AiOutcome.tsx";
 import { ConnectNotice } from "./ConnectControls.tsx";
-import { SettingsActions, SettingsForm } from "./SettingsForm.tsx";
 import { useAiForm } from "./use-ai-form.ts";
 import type { SavedKey } from "./use-ai-form.ts";
 import { listIdOf } from "./use-model-list.ts";

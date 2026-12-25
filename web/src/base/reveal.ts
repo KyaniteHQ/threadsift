@@ -36,10 +36,6 @@ export function revealInPane(element: HTMLElement): void {
   if (pane !== null) revealWithin(pane, element);
 }
 
-export function readerTitleOf(element: Element): HTMLElement | null {
-  return element.closest(".reader")?.querySelector<HTMLElement>(".rd-title") ?? null;
-}
-
 export function scrollToTop(element: HTMLElement): void {
   const pane = scrollingPane(element);
 

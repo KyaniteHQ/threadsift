@@ -1,10 +1,10 @@
 import { useCallback, useState } from "react";
 
 import type { GrokBotAddress, GrokBotView } from "../../../src/core/contract/grok-bot-contract.ts";
+import type { Loaded } from "../base/loaded.ts";
+import { useSaved } from "../base/loaded.ts";
+import { GROK_BOT_TEXT } from "../grok-bot/grok-bot-text.ts";
 import { Alert } from "../kit/Alert.tsx";
-import { GROK_BOT_TEXT } from "../settings/grok-bot-text.ts";
-import type { Loaded } from "../settings/settings-load-types.ts";
-import { useSaved } from "../settings/use-settings-load.ts";
 import { BOT_SETUP_TEXT } from "./bot-setup-text.ts";
 import { BotSetupAddress } from "./BotSetupAddress.tsx";
 import { BotSetupStep } from "./BotSetupStep.tsx";

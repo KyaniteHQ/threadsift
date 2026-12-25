@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import type { ExportStatus } from "../../../src/core/contract/export-contract.ts";
 import { SETTING_ACTIONS, SETTING_NOTE } from "../kit/SettingParts.tsx";
+import { SettingsResult } from "../kit/SettingsForm.tsx";
 import { MAIN_BUTTON, SwapButton } from "../kit/SwapButton.tsx";
 import { BackupFailure, BackupNote, BackupState } from "./BackupState.tsx";
 import { exportDownloadAddress } from "./export-api.ts";
@@ -14,7 +15,6 @@ import {
   readyDetailLabel,
 } from "./export-text.ts";
 import { useRestoreFlow } from "./restore-context.tsx";
-import { SettingsResult } from "./SettingsForm.tsx";
 import { useBackup } from "./use-backup.ts";
 
 const STATUS_TEXT = {

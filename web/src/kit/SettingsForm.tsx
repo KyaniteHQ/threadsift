@@ -2,13 +2,13 @@ import { useCallback, useId, useState } from "react";
 import type { ReactNode, SubmitEvent } from "react";
 
 import { useInSetting } from "../base/setting-context.ts";
-import { joined } from "../kit/FormField.tsx";
-import { HelpTip } from "../kit/HelpTip.tsx";
-import { SendingContext } from "../kit/sending-context.ts";
-import { SequencedAnnouncement } from "../kit/SequencedAnnouncement.tsx";
-import { SETTING_ACTIONS, SETTING_FORM } from "../kit/SettingParts.tsx";
-import { SwapButton } from "../kit/SwapButton.tsx";
-import type { ActionButton, Outcome } from "../kit/use-settings-action.ts";
+import { joined } from "./FormField.tsx";
+import { HelpTip } from "./HelpTip.tsx";
+import { SendingContext } from "./sending-context.ts";
+import { SequencedAnnouncement } from "./SequencedAnnouncement.tsx";
+import { SETTING_ACTIONS, SETTING_FORM } from "./SettingParts.tsx";
+import { SwapButton } from "./SwapButton.tsx";
+import type { ActionButton, Outcome } from "./use-settings-action.ts";
 
 export function SettingsForm({
   action,

@@ -7,6 +7,7 @@ import type { JobOutcome, JobWrites, SettledOutcome } from "../../../core/jobs/j
 import { openingRunJob } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { insertGuard } from "../../../core/kernel/guards.ts";
+import { sequence, statementsOf, written } from "../../../core/library-hold/change.ts";
 import { restoreChanges, restoreRuns } from "../../../core/schema/schema.ts";
 import type { RestoreRow } from "../../../core/schema/schema.ts";
 import { wholeLibraryStale } from "../../vault/core/vault-library.ts";
@@ -144,12 +145,14 @@ export function endedUnit(
   after: JobWrites = [],
 ): JobOutcome {
   return {
-    writes: [
-      db.update(restoreRuns).set(set).where(eq(restoreRuns.id, run.id)),
-      ...after,
-      db.delete(restoreChanges),
-      ...mirrorAfter(db, set.state),
-    ],
+    writes: statementsOf(
+      sequence({
+        holdReleased: written([db.update(restoreRuns).set(set).where(eq(restoreRuns.id, run.id))]),
+        after: written(after),
+        changes: written([db.delete(restoreChanges)]),
+        mirror: written(mirrorAfter(db, set.state)),
+      }),
+    ),
     precondition: precondition(db, run),
     files: { written: [], superseded: Array.from(selectedParts(run).values()) },
   };

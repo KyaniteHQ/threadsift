@@ -1,6 +1,7 @@
-import { isLeft, noteKey } from "../data/database-storage.ts";
+import { isLeft } from "../data/entered-library.ts";
 import { putNote } from "../data/keeping-api.ts";
 import type { NoteSaveResult } from "../data/keeping-api.ts";
+import { noteKey } from "../data/note-drafts.ts";
 import { dropSave, keepSave, keptSave } from "../data/save-memory.ts";
 import type { NoteAnswer } from "../data/save-memory.ts";
 import { keepDraft, recoverDraft } from "./note-draft.ts";

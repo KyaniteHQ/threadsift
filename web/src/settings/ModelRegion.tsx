@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { z } from "zod";
 
 import { useDatabase } from "../data/database-context.ts";
-import { MODEL_LAYOUTS, readEntry, writeEntry } from "../data/database-storage.ts";
+import { MODEL_LAYOUTS, readEntry, writeEntry } from "../data/library-entries.ts";
 import { NamedPart, SETTING_ERROR } from "../kit/SettingParts.tsx";
 import { AI_TEXT } from "./ai-text.ts";
 import type { ListView } from "./use-model-list.ts";

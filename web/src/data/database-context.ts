@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 import type { ConfigHome } from "../../../src/core/contract/access-contract.ts";
 import { provided } from "../base/provided.ts";
-import type { Observation } from "./database-storage.ts";
+import type { Observation } from "./entered-library.ts";
 import { hasLibrary } from "./session-state.ts";
 import type { View } from "./session-state.ts";
 

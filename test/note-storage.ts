@@ -1,6 +1,7 @@
 import { afterEach, beforeEach } from "vitest";
 
-import { enterDatabase, forgetDrafts } from "../web/src/data/database-storage.ts";
+import { enterDatabase } from "../web/src/data/library-switch.ts";
+import { forgetDrafts } from "../web/src/data/note-drafts.ts";
 import { freshStorage } from "./browser-storage.ts";
 import { keptGlobals } from "./kept-globals.ts";
 

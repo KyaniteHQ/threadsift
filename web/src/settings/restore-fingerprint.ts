@@ -1,4 +1,4 @@
-import { RESTORE_FINGERPRINTS, readEntry, writeEntry } from "../data/database-storage.ts";
+import { readEntry, RESTORE_FINGERPRINTS, writeEntry } from "../data/library-entries.ts";
 
 type Chosen = Readonly<Pick<File, "name" | "size" | "lastModified">>;
 

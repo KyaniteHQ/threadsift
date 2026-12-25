@@ -3,7 +3,6 @@ import type { ReactNode, RefObject, SyntheticEvent } from "react";
 
 import type { Highlight } from "../../../src/core/contract/highlight-contract.ts";
 import { watchFocus } from "../base/focus-watch.ts";
-import { readerTitleOf } from "../base/reveal.ts";
 import { QuoteText } from "../kit/QuoteText.tsx";
 import { markIds, markSelector } from "./highlight-ids.ts";
 import { PanelContext, useHighlights } from "./highlights-context.ts";
@@ -17,6 +16,7 @@ import {
   quoteEnds,
   removeNamed,
 } from "./reader-text.ts";
+import { readerTitleOf } from "./reader-title.ts";
 import { CopyAction, SelectionActions } from "./SelectionActions.tsx";
 
 function placedWhileShown(element: HTMLElement, panel: Readonly<Panel>): () => void {

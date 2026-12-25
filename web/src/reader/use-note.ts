@@ -3,7 +3,7 @@ import type { Dispatch, RefObject } from "react";
 
 import type { NoteView } from "../../../src/core/contract/note-contract.ts";
 import { useLoadedDatabase } from "../data/database-context.ts";
-import { dropHeldText } from "../data/database-storage.ts";
+import { dropHeldText } from "../data/note-drafts.ts";
 import type { NoteAnswer } from "../data/save-memory.ts";
 import { keepDraft, recoverDraft } from "./note-draft.ts";
 import type { NoteDraft, Recovery } from "./note-draft.ts";

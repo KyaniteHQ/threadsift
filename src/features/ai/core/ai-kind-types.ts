@@ -8,7 +8,7 @@ import type { ClaimOf, JobOutcome, JobPorts, JobWrites } from "../../../core/job
 import type { Database } from "../../../core/kernel/database.ts";
 import type { BotAnswering, BotInstructions } from "./bot-task-answering.ts";
 import type { BotTaskStart } from "./bot-task-start.ts";
-import type { GuardedOutcome } from "./guarded-outcome.ts";
+import type { Stored } from "./guarded-outcome.ts";
 
 export type AiJob = ClaimOf<JobKindAbout<"item" | "topic" | "library">>;
 
@@ -46,14 +46,6 @@ export type Answered<Context, Result, Basis> = Answering<Context, Result> &
     | { readonly executor: "model"; readonly basis: Basis }
     | { readonly executor: typeof GROK_BOT_EXECUTOR }
   );
-
-export interface Stored<Result = never> {
-  readonly writes: JobWrites;
-  readonly also?: SQLWrapper | undefined;
-  readonly result?: Result | undefined;
-  readonly continuation?: JobWrites | undefined;
-  readonly settle?: ((outcome: GuardedOutcome) => JobOutcome | Promise<JobOutcome>) | undefined;
-}
 
 interface Refusal {
   readonly writes?: JobWrites | undefined;

@@ -23,7 +23,7 @@ contract < schema < kernel < core modules < core halves of the features < compos
 Each screen has its own folder, and imports go one way, from right to left:
 
 ```text
-base < data < store < kit < look, paste < frame < the screens < bot-setup < app < main.tsx
+base < data < store < kit < look, paste < frame, grok-bot < the screens < app < main.tsx
 ```
 
 - `base`: calls to the server, addresses, shared texts, and hooks that know no Item.
@@ -32,6 +32,7 @@ base < data < store < kit < look, paste < frame < the screens < bot-setup < app 
 - `kit`: controls that more than one screen shows.
 - `look` and `paste`: the Look panel, and the paste box with its queue.
 - `frame`: the page frame, the masthead, and the parts of a list that several screens share.
+- `grok-bot`: the Grok Bot form, its calls and its texts, which Settings and Bot setup share.
 - `app`: the root, the routes to the screens, and the screen that joins the Library list and the reader.
 
 `tools/web-layout.json` holds the order. `layer-imports` refuses an import from a later folder, an import between two folders of one level, and a module outside the listed folders. `web/src/app/lazy-pages.tsx` loads the screens, so no folder before `app` names a screen's module. A stylesheet sits with the screen it draws, and `app.css` keeps their order.

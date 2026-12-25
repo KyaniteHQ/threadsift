@@ -5,7 +5,7 @@
     ["store"],
     ["kit"],
     ["look", "paste"],
-    ["frame"],
+    ["frame", "grok-bot"],
     [
       "library",
       "reader",
@@ -15,9 +15,9 @@
       "log",
       "import",
       "settings",
-      "access"
+      "access",
+      "bot-setup"
     ],
-    ["bot-setup"],
     ["app"]
   ],
   "doors": {

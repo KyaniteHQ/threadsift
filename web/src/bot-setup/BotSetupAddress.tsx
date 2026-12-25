@@ -1,9 +1,9 @@
 import type { GrokBotAddress } from "../../../src/core/contract/grok-bot-contract.ts";
+import type { Loaded } from "../base/loaded.ts";
+import { GROK_BOT_TEXT } from "../grok-bot/grok-bot-text.ts";
 import { Alert } from "../kit/Alert.tsx";
 import { Command } from "../kit/Command.tsx";
 import { HelpTip } from "../kit/HelpTip.tsx";
-import { GROK_BOT_TEXT } from "../settings/grok-bot-text.ts";
-import type { Loaded } from "../settings/settings-load-types.ts";
 import { BOT_SETUP_TEXT } from "./bot-setup-text.ts";
 import { BotSetupStep } from "./BotSetupStep.tsx";
 import { BotSetupToken } from "./BotSetupToken.tsx";

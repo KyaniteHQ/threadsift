@@ -3,8 +3,8 @@ import { z } from "zod";
 import { WholeCount } from "../../../src/core/contract/whole-count.ts";
 import type { OldCopy } from "../base/draft-memory.ts";
 import { readStorage } from "../base/storage-change.ts";
-import { changeDraft, readDrafts } from "../data/database-storage.ts";
-import type { DraftPlace } from "../data/database-storage.ts";
+import { changeDraft, readDrafts } from "../data/note-drafts.ts";
+import type { DraftPlace } from "../data/note-drafts.ts";
 
 const DraftSchema = z.object({ body: z.string(), revision: WholeCount });
 

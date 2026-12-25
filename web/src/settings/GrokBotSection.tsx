@@ -1,14 +1,14 @@
 import type { GrokBotView } from "../../../src/core/contract/grok-bot-contract.ts";
 import { BOT_SETUP_PATH } from "../base/address.ts";
+import type { Loaded } from "../base/loaded.ts";
 import { grokBotException } from "../base/setting-exceptions.ts";
+import { GROK_BOT_TEXT } from "../grok-bot/grok-bot-text.ts";
+import { GrokBotFields } from "../grok-bot/GrokBotFields.tsx";
+import { useGrokBotForm } from "../grok-bot/use-grok-bot-form.ts";
 import { InternalLink } from "../kit/InternalLink.tsx";
 import { SETTING_LINK } from "../kit/SettingParts.tsx";
-import { GROK_BOT_TEXT } from "./grok-bot-text.ts";
-import { GrokBotFields } from "./GrokBotFields.tsx";
+import { SettingsActions, SettingsForm, SettingsResult } from "../kit/SettingsForm.tsx";
 import { LoadedSection } from "./LoadedSection.tsx";
-import type { Loaded } from "./settings-load-types.ts";
-import { SettingsActions, SettingsForm, SettingsResult } from "./SettingsForm.tsx";
-import { useGrokBotForm } from "./use-grok-bot-form.ts";
 
 function GrokBotForm({
   view,

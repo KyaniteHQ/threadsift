@@ -12,8 +12,8 @@ import { useField } from "../base/use-form.ts";
 import { CHECK_MIN, checkLimitHelp, X_API_TEXT as copy, dayHelp } from "../base/x-api-text.ts";
 import { FormField } from "../kit/FormField.tsx";
 import { SETTING_PROBLEM } from "../kit/SettingParts.tsx";
+import { SettingsActions, SettingsForm } from "../kit/SettingsForm.tsx";
 import type { ActionButton } from "../kit/use-settings-action.ts";
-import { SettingsActions, SettingsForm } from "./SettingsForm.tsx";
 import type { XAction, XControls } from "./x-api-form.ts";
 import { saveXLimits, X_API_SETTINGS } from "./x-api.ts";
 
