@@ -7,7 +7,8 @@ import { loggedOverview } from "../../../core/log/log-writes.ts";
 import { topicPages } from "../../../core/schema/schema.ts";
 import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 import type { OverviewBasis, OverviewSent } from "./topic-overview-input.ts";
-import { continuingOverview, overviewStored } from "./topic-overview-run.ts";
+import { overviewStored } from "./topic-overview-lifecycle.ts";
+import { continuingOverview } from "./topic-overview-run.ts";
 
 function revisedPage(
   topicId: number,

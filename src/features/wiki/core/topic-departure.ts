@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, or, sql } from "drizzle-orm";
+import { and, eq, or, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
@@ -9,8 +9,9 @@ import { bestEffort } from "../../../core/kernel/failure-log.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
 import type { Change } from "../../../core/library-hold/change.ts";
 import { jobOpen } from "../../../core/schema/job-tables.ts";
-import { items, jobs, topicPages, topics } from "../../../core/schema/schema.ts";
+import { items, jobs, topics } from "../../../core/schema/schema.ts";
 import { hasBuiltItem, coverageGaps, removedItemIds } from "./topic-coverage.ts";
+import { overviewOutdated, overviewRemoved } from "./topic-overview-lifecycle.ts";
 
 function topicOf(itemId: number) {
   return sql`(select member.topic_id from ${items} as member where member.id = ${itemId})`;
@@ -40,16 +41,11 @@ export function departingOverview(
   const topic = topicOf(itemId);
   const leaving = sql`${topic} is not ${nextTopic}`;
   const emptied = sql`not exists (select 1 from ${items} as member where member.topic_id = ${topic} and member.id <> ${itemId})`;
-  const pageLeft = and(eq(topicPages.topicId, topic), leaving);
-
   const outdated = sql`(${hasBuiltItem(topic, itemId)} or exists (${removedItemIds(topic)}))`;
   const opening = openingOverview(db, topic, sql`${leaving} and ${outdated}`);
   const before = [
-    db.delete(topicPages).where(and(pageLeft, emptied)),
-    db
-      .update(topicPages)
-      .set({ overview: null, revision: sql`${topicPages.revision} + 1` })
-      .where(and(pageLeft, isNotNull(topicPages.overview), outdated)),
+    overviewRemoved(db, topic, sql`${leaving} and ${emptied}`),
+    overviewOutdated(db, topic, sql`${leaving} and ${outdated}`),
     opening,
   ];
 

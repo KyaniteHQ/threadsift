@@ -10,7 +10,7 @@ import { heldBatch, whileOpen } from "../../../core/library-hold/restore-hold.ts
 import type { Closed } from "../../../core/library-hold/restore-hold.ts";
 import { digestedCount, hasOpenOverview, openOverviewJob } from "./topic-coverage.ts";
 import { openingOverview } from "./topic-departure.ts";
-import { overviewOpened } from "./topic-overview-run.ts";
+import { overviewOpened } from "./topic-overview-lifecycle.ts";
 
 type OverviewStart =
   | { readonly kind: "started" | "no-provider" | "no-items" | "stale" | "library-changed" }

@@ -1,4 +1,5 @@
 import type { Overview } from "../../../core/contract/topic-overview-contract.ts";
+import { jobIsOpen } from "../../../core/jobs/job-rows.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { libraryChanged, showsLibrary } from "../../../core/library-hold/library-identity.ts";
 import type { ShownLibrary } from "../../../core/library-hold/library-identity.ts";
@@ -6,7 +7,7 @@ import { heldBatch, isClosed, whileOpen } from "../../../core/library-hold/resto
 import type { Side } from "./merge-unit.ts";
 import { startOverview } from "./overview-start.ts";
 import { topicOfKey } from "./topic-lookup.ts";
-import { overviewRetried } from "./topic-overview-run.ts";
+import { overviewOpened } from "./topic-overview-lifecycle.ts";
 import { readTopicOverview } from "./topic-page.ts";
 
 type OverviewRetry =
@@ -45,7 +46,11 @@ async function retryingTopic(
         : retryingTopic(ports, topic, shown);
     case "open": {
       const retried = await whileOpen(() =>
-        heldBatch(db, [overviewRetried(db, topic.id, result.jobId)] as const, showsLibrary(shown)),
+        heldBatch(
+          db,
+          [overviewOpened(db, topic.id, jobIsOpen(result.jobId))] as const,
+          showsLibrary(shown),
+        ),
       );
 
       if (isClosed(retried)) return held(ports, shown);
