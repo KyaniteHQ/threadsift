@@ -146,8 +146,11 @@
     display: block;
     grid-area: m;
     justify-self: end;
+    box-sizing: content-box;
+    min-width: var(--when-w);
     padding-inline-end: var(--s5);
     line-height: var(--it-bar);
+    text-align: end;
     white-space: nowrap;
   }
   &[data-demo] .it-when {

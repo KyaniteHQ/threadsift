@@ -2,7 +2,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 
 import { FACES, STYLE_FACES } from "../design/system/font-faces.ts";
 import type { FaceId } from "../design/system/font-faces.ts";
-import { rulesOf } from "./check-font-faces-css.ts";
+import { faceFileProblems, rulesOf } from "./check-font-faces-css.ts";
 import { smartFaceProblems, smartStacksOf } from "./check-smart-faces.ts";
 
 const STACKS = [
@@ -82,12 +82,29 @@ function familiesIn(path: string): Array<string> | undefined {
     : undefined;
 }
 
+function hasPackageFile(path: string): boolean {
+  const url = new URL(`../node_modules/${path}`, import.meta.url);
+
+  return statSync(url, { throwIfNoEntry: false })?.isFile() === true;
+}
+
+function missingFiles(load: string): Array<string> {
+  return [...load.matchAll(OWN_STYLESHEET)].flatMap(([, sheet = ""]) => {
+    const path = `../design/system/${sheet}`;
+
+    return existsSync(new URL(path, import.meta.url))
+      ? faceFileProblems(sheet, readSource(path), hasPackageFile)
+      : [];
+  });
+}
+
 function declaredFamilies(face: string, load: string, entryImports: string): FaceReport {
   const sheets = [...stylesheetsOf(face, load), ...stylesheetsOf(face, entryImports)];
   const found = sheets.map((sheet) => ({ sheet, families: familiesIn(sheet) }));
   const families = new Set(found.flatMap((entry) => entry.families ?? []));
 
   const problems = [
+    ...missingFiles(load),
     ...[...load.matchAll(STYLESHEET)].flatMap((match) =>
       match[2] === face
         ? []

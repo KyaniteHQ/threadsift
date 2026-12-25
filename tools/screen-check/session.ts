@@ -4,7 +4,17 @@ import type { BrowserInstance } from "../layout-shift/info.ts";
 import { waitingLook } from "../layout-shift/look-apply.ts";
 import type { SessionState } from "../layout-shift/presses.ts";
 
-export const SIGNED_OUT: SessionState = { cookies: [], origins: [] };
+export function signedOutOf(instance: BrowserInstance, settings: Settings): SessionState {
+  return {
+    cookies: [],
+    origins: [
+      {
+        origin: instance.base,
+        localStorage: [{ name: STORAGE_KEY, value: JSON.stringify(settings) }],
+      },
+    ],
+  };
+}
 
 export function signedInWith(
   instance: BrowserInstance,

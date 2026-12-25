@@ -229,7 +229,7 @@ Three older tokens are off the scale: `--settings-gap`, `--code-pad-y` and `--li
 
 ### Literal values
 
-Only these stay literal: tracks and box sizes of one layout, widths of edges and focus rings, `em` and `lh` sizes, percentages, opacity and stroke widths, and the 1px box of hidden text. A value two screens share is a token. `pnpm run check:lengths` refuses a literal distance, text size or corner, and a size that two stylesheets repeat.
+Only these stay literal: tracks and box sizes of one layout, widths of edges and focus rings, `em` and `lh` sizes, percentages, a share of the window's height or of a container's width, opacity and stroke widths, and the 1px box of hidden text. A gap takes no share, because it is a distance between two things. A local variable may hold a box size, and an offset may then add it to line up with that box. A value two screens share is a token. `pnpm run check:lengths` refuses a literal distance, text size or corner, and a size that two files repeat.
 
 ## Brand Brief
 

@@ -220,6 +220,9 @@
     min-height: 262px;
     padding-block: var(--s4-5);
   }
+  .shelf-title {
+    font-size: var(--t-lead-beside);
+  }
   .shelf-sum {
     margin-block: var(--s2) var(--s4);
   }

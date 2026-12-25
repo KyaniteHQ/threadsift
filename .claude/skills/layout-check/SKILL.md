@@ -39,7 +39,7 @@ Open every `sheet-<screen>-<width>.png`: it holds the four Styles side by side a
 | Hierarchy | the first thing you see is not what the page is for; two heading levels look alike; two buttons both look like the main one |
 | Phone | text or a control is cut or leaves the edge; a row wraps into a lone word or icon; the page starts with more frame than content |
 
-The tool also prints what it measured: `sideways`, `smallTargets`, `smallText` and `cutText` are faults to fix. `nearEdges` lists starts 2 to 5px apart, and is a fault only where the two belong on one line; words that follow each other in a wrapped line are not.
+The tool also prints what it measured: `sideways`, `smallTargets`, `smallText` and `cutText` are faults to fix. `notDrawn` says that a page is too tall for one picture, so scroll to the rest yourself. `nearEdges` lists starts 2 to 5px apart, and is a fault only where the two belong on one line; words that follow each other in a wrapped line are not.
 
 ## 4. Fix and repeat
 

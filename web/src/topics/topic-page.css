@@ -34,6 +34,7 @@
   }
 }
 .tp-line {
+  max-inline-size: var(--measure-read);
   break-inside: avoid;
   overflow-wrap: anywhere;
 }

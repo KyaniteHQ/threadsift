@@ -15,14 +15,14 @@ import type { SessionState } from "../layout-shift/presses.ts";
 import { sequence } from "../readme-images/sequence.ts";
 import { measure } from "./measure.ts";
 import type { Measured } from "./measure.ts";
-import { SIGNED_OUT, signedInWith } from "./session.ts";
+import { signedInWith, signedOutOf } from "./session.ts";
 import { sheetOf } from "./sheet.ts";
 
 const WIDTHS = { phone: [390, 844], tablet: [820, 1100], desktop: [1440, 900] } as const;
 
 type Width = keyof typeof WIDTHS;
 
-const TALLEST = 2600;
+const TALLEST = 12_000;
 const FLOORS = { target: 44, text: 12, nearEdge: 5 } as const;
 const AT_ONCE = 6;
 const STEP_MS = 20_000;
@@ -36,6 +36,7 @@ interface Screen {
 
 interface Found extends Measured {
   readonly at: string;
+  readonly notDrawn: ReadonlyArray<string>;
 }
 
 const { values } = parseArgs({
@@ -105,7 +106,7 @@ if (theme === undefined || styles.length === 0 || widths.length === 0 || screens
 }
 
 function stateOf({ from }: Screen, settings: Settings): SessionState {
-  if (from === "signed-out") return SIGNED_OUT;
+  if (from === "signed-out") return signedOutOf(signedIn, settings);
 
   return signedInWith(from === "empty" && empty !== undefined ? empty : signedIn, settings);
 }
@@ -127,7 +128,7 @@ async function still(page: Page): Promise<void> {
   });
 }
 
-async function grow(page: Page, width: Width): Promise<void> {
+async function grow(page: Page, width: Width): Promise<number> {
   const [across, tall] = WIDTHS[width];
 
   const hidden = await page.evaluate(() =>
@@ -154,6 +155,20 @@ async function grow(page: Page, width: Width): Promise<void> {
     [tall, height],
   );
   await still(page);
+
+  return Math.max(0, tall + hidden - TALLEST);
+}
+
+function both(asSeen: Measured, whole: Measured): Measured {
+  const joined = (kind: keyof Measured) => [...new Set([...asSeen[kind], ...whole[kind]])];
+
+  return {
+    sideways: joined("sideways"),
+    smallTargets: whole.smallTargets,
+    smallText: joined("smallText"),
+    cutText: joined("cutText"),
+    nearEdges: joined("nearEdges"),
+  };
 }
 
 async function shoot(
@@ -197,17 +212,24 @@ async function shoot(
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     });
 
-    if (screen.from !== "signed-out") {
-      await page.locator(`.app[data-style="${style}"]`).waitFor({ state: "attached" });
-    }
+    await page
+      .locator(`.app[data-style="${style}"][data-theme="${settings.theme}"]`)
+      .waitFor({ state: "attached" });
 
     const at = `${screen.name}-${width}-${style}`;
 
     await page.screenshot({ path: join(out, `${at}.png`) });
-    if (screen.open === undefined) await grow(page, width);
+
+    const asSeen = await page.evaluate(measure, FLOORS);
+    const left = screen.open === undefined ? await grow(page, width) : 0;
+
     await page.screenshot({ path: join(out, `${at}-full.png`) });
 
-    return { at, ...(await page.evaluate(measure, FLOORS)) };
+    return {
+      at,
+      ...both(asSeen, await page.evaluate(measure, FLOORS)),
+      notDrawn: left > 0 ? [`the last ${String(left)}px of the page`] : [],
+    };
   } finally {
     await context.close();
   }

@@ -65,7 +65,7 @@
 }
 
 .mh-row > .paste {
-  --notice-room: 100px;
+  --notice-room: calc(var(--s10) + var(--s4-5));
   flex: 0 1 340px;
   container-type: inline-size;
   min-width: 168px;
@@ -114,7 +114,7 @@
 
   > .paste {
     position: static;
-    flex: 1 1 120px;
+    flex: 1 1 0;
     min-width: 0;
     margin-inline: 0;
   }

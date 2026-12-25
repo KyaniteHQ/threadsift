@@ -18,8 +18,11 @@ export function measure({ target, text, nearEdge }: Floors): Measured {
 
   const labelLength = 32;
   const unseen = ".vh, .skip, [inert], [aria-hidden='true']";
-  const controls = "a[href], button, select, summary, [role='button'], [role='tab']";
+  const controls =
+    "a[href], button, select, summary, textarea, input, [role='button'], [role='tab'], [role='switch'], [role='radio']";
+  const inText = "a[href], mark, mark *";
   const savedText = ".prose, .cm-text, p, li p, blockquote";
+  const ownScroll = "pre, pre *, .prose table";
   const groups = "main, header, section, article, li, form, nav, aside";
   const filled = ".btn:not(.btn-quiet)";
   const clear = "rgba(0, 0, 0, 0)";
@@ -36,19 +39,34 @@ export function measure({ target, text, nearEdge }: Floors): Measured {
     element.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
     element.closest(unseen) === null;
 
-  const scrollsSideways = (element: Element | null): boolean =>
+  const clips = new Set(["hidden", "clip"]);
+
+  const hides = (element: Element) =>
+    clips.has(getComputedStyle(element).overflowX) && element.clientWidth > 1;
+
+  const isHeld = (element: Element | null): boolean =>
     element !== null &&
     element !== root &&
-    (getComputedStyle(element).overflowX !== "visible" || scrollsSideways(element.parentElement));
+    (hides(element) || element.matches(ownScroll) || isHeld(element.parentElement));
 
   const all = [...root.querySelectorAll("*")].filter((element) => drawn(element));
 
   const sideways = all.flatMap((element) => {
     const box = element.getBoundingClientRect();
     const outside = box.width > 1 && (box.right > width + 1 || box.left < -1);
+    const slides =
+      ["auto", "scroll"].includes(getComputedStyle(element).overflowX) &&
+      element.scrollWidth > element.clientWidth + 1 &&
+      !element.matches(ownScroll);
 
-    return outside && !scrollsSideways(element.parentElement) ? [nameOf(element)] : [];
+    return slides || (outside && !isHeld(element.parentElement)) ? [nameOf(element)] : [];
   });
+
+  const labels = [...root.querySelectorAll("label")];
+
+  const answers = (element: Element, hit: Element | null) =>
+    element.contains(hit) ||
+    labels.some((label) => label.control === element && label.contains(hit));
 
   const reachOf = (element: Element, x: number, y: number, across: boolean) => {
     const steps = [-1, 1].map((direction) => {
@@ -58,7 +76,7 @@ export function measure({ target, text, nearEdge }: Floors): Measured {
         const offset = direction * (far + 1);
         const hit = document.elementFromPoint(across ? x + offset : x, across ? y : y + offset);
 
-        if (!element.contains(hit)) break;
+        if (!answers(element, hit)) break;
         far += 1;
       }
 
@@ -69,7 +87,12 @@ export function measure({ target, text, nearEdge }: Floors): Measured {
   };
 
   const smallTargets = all.flatMap((element) => {
-    if (!element.matches(controls) || element.closest(savedText) !== null) return [];
+    const isWord =
+      element.matches(inText) &&
+      element.closest(savedText) !== null &&
+      getComputedStyle(element).display === "inline";
+
+    if (!element.matches(controls) || isWord) return [];
 
     const [box] = element.getClientRects();
 
@@ -78,11 +101,10 @@ export function measure({ target, text, nearEdge }: Floors): Measured {
     const x = box.left + box.width / 2;
     const y = box.top + box.height / 2;
 
-    if (!element.contains(document.elementFromPoint(x, y))) return [];
+    if (!answers(element, document.elementFromPoint(x, y))) return [];
 
-    const whole = element.getBoundingClientRect();
-    const wide = Math.max(whole.width, reachOf(element, x, y, true));
-    const high = Math.max(whole.height, reachOf(element, x, y, false));
+    const wide = reachOf(element, x, y, true);
+    const high = reachOf(element, x, y, false);
 
     return wide < target - 1 || high < target - 1
       ? [`${nameOf(element)} ${wide.toFixed(0)}x${high.toFixed(0)}`]
@@ -101,18 +123,32 @@ export function measure({ target, text, nearEdge }: Floors): Measured {
     return Number(fontSize.replace("px", "")) < text ? [`${nameOf(element)} ${fontSize}`] : [];
   });
 
-  const cutText = texts.flatMap((element) => {
-    const style = getComputedStyle(element);
-    const clips =
-      (style.overflowX === "hidden" || style.overflowX === "clip") &&
-      style.textOverflow !== "ellipsis" &&
-      style.webkitLineClamp === "none" &&
-      element.clientWidth > 1;
-    const over =
-      element.scrollWidth > element.clientWidth + 1 ||
-      element.scrollHeight > element.clientHeight + 2;
+  const clipperOf = (element: Element | null): Element | null => {
+    if (element === null || element === root) return null;
 
-    return clips && over ? [nameOf(element)] : [];
+    const { textOverflow, webkitLineClamp } = getComputedStyle(element);
+
+    if (textOverflow === "ellipsis" || webkitLineClamp !== "none") return null;
+
+    return hides(element) ? element : clipperOf(element.parentElement);
+  };
+
+  const cutText = texts.flatMap((element) => {
+    const clipper = clipperOf(element);
+
+    if (clipper === null) return [];
+
+    range.selectNodeContents(element);
+
+    const written = range.getBoundingClientRect();
+    const box = clipper.getBoundingClientRect();
+
+    return written.right > box.right + 1 ||
+      written.left < box.left - 1 ||
+      written.bottom > box.bottom + 2 ||
+      written.top < box.top - 2
+      ? [nameOf(element)]
+      : [];
   });
 
   const boxed = (element: Element) => {

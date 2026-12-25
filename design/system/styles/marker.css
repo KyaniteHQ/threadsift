@@ -159,7 +159,6 @@
 }
 
 [data-style="marker"][data-bp~="wide"] {
-  --t-lead: 1.875rem;
   --t-shelf-sum: 1rem;
 }
 

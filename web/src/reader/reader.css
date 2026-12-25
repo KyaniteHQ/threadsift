@@ -261,6 +261,7 @@
 }
 .reader .rd-topic {
   position: relative;
+  z-index: 1;
   color: var(--text);
   font-weight: var(--w-ctl);
   overflow-wrap: anywhere;

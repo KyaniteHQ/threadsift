@@ -17,7 +17,7 @@ export function HelpTip({
       <Tooltip text={text} help>
         <button
           type="button"
-          className="-my-s2 inline-grid min-h-target min-w-target cursor-pointer place-items-center border-0 bg-transparent p-0 text-inherit"
+          className="relative z-1 -my-s2 inline-grid min-h-target min-w-target cursor-pointer place-items-center border-0 bg-transparent p-0 text-inherit"
           aria-label={helpName(name)}
           aria-describedby={textId}
         >
