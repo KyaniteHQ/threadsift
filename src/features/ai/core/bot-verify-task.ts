@@ -1,10 +1,10 @@
 import { VERIFY_INPUT } from "../../../core/contract/ai-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { taskAnswering } from "./bot-task-answering.ts";
+import type { SampleTask } from "./bot-task-kinds.ts";
 import { sendBotTask } from "./bot-task-send.ts";
 import { startBotTask } from "./bot-task-start.ts";
 import type { BotOwner, BotTaskStart } from "./bot-task-start.ts";
-import type { SampleTask } from "./bot-tasks.ts";
 
 export async function sendVerificationDigest(
   ports: Pick<Ports, "db" | "crypto" | "network" | "secrets">,

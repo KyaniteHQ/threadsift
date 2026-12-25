@@ -1,6 +1,6 @@
 import type { GrokBotTaskResult } from "../../../core/contract/grok-bot-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import type { SampleTask } from "./bot-tasks.ts";
+import type { SampleTask } from "./bot-task-kinds.ts";
 import type { BotVerdict } from "./bot-verify-wait.ts";
 import { verifyGrokBot } from "./bot-verify.ts";
 

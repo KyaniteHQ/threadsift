@@ -8,7 +8,7 @@ import type { JobPorts } from "../jobs/job-outcome.ts";
 import { claimingRun } from "../jobs/scheduled-run.ts";
 import { SWEEP_TASK } from "../jobs/sweep-claim.ts";
 import { bestEffort } from "../kernel/failure-log.ts";
-import { BOT_TASKS } from "./bot-task-list.ts";
+import { BOT_TASK_KINDS } from "./bot-kinds.ts";
 import { cleanupInDemo } from "./sweep-cleanups.ts";
 import { sweep } from "./sweep.ts";
 
@@ -42,7 +42,7 @@ async function sweepWhenDue(ports: JobPorts): Promise<void> {
 export async function tick(ports: JobPorts): Promise<void> {
   const [swept] = await Promise.allSettled([
     sweepWhenDue(ports),
-    wakeBotForRelease(ports, BOT_TASKS.sample),
+    wakeBotForRelease(ports, BOT_TASK_KINDS.sample),
   ]);
   if (swept.status === "rejected") throw swept.reason;
 }

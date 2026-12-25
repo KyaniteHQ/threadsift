@@ -10,9 +10,9 @@ import { report } from "../../../core/kernel/failure-log.ts";
 import { guardedBatch } from "../../../core/kernel/guards.ts";
 import { acceptsAnswer, awaitsAnswer } from "./ai-task-progress.ts";
 import type { BotResult } from "./bot-task-answering.ts";
+import { botKindOf } from "./bot-task-kinds.ts";
+import type { BotTaskKinds } from "./bot-task-kinds.ts";
 import { answeredWrites, rejectedAnswer, reportedWrites } from "./bot-task-rows.ts";
-import { botKindOf } from "./bot-tasks.ts";
-import type { BotTasks } from "./bot-tasks.ts";
 
 export const BotAnswerSchema = z.union([
   z.strictObject({ result: z.unknown() }),
@@ -36,7 +36,7 @@ const CLOSED: Intake = { kind: "closed" };
 function intakeOf(
   db: Database,
   task: Readonly<AiTaskRow>,
-  { tasks, answer, now }: Readonly<{ tasks: BotTasks; answer: StoredAnswer; now: number }>,
+  { tasks, answer, now }: Readonly<{ tasks: BotTaskKinds; answer: StoredAnswer; now: number }>,
 ): Intake {
   const kind = botKindOf(tasks, task);
 
@@ -76,7 +76,7 @@ async function committed(
 
 export async function acceptBotAnswer(
   ports: JobPorts,
-  tasks: BotTasks,
+  tasks: BotTaskKinds,
   task: Readonly<AiTaskRow>,
   answer: StoredAnswer,
 ): Promise<AnswerOutcome> {

@@ -7,9 +7,9 @@ import { holdsNoRestore } from "../../../core/library-hold/restore-hold.ts";
 import { threadsiftBot } from "../../../core/schema/schema.ts";
 import { releaseDispatch } from "./bot-release-dispatch.ts";
 import { botReachesRelease } from "./bot-release-ready.ts";
+import type { SampleTask } from "./bot-task-kinds.ts";
 import { wakeOwner } from "./bot-task-start.ts";
 import type { BotTaskStart } from "./bot-task-start.ts";
-import type { SampleTask } from "./bot-tasks.ts";
 import { sendVerificationDigest } from "./bot-verify-task.ts";
 import { EXPECTED_BOT_RELEASE } from "./expected-bot-release.ts";
 

@@ -2,7 +2,7 @@ import { createRoute } from "@hono/zod-openapi";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { Context } from "hono";
 
-import { BOT_TASKS } from "../../../core/compose/bot-task-list.ts";
+import { BOT_TASK_KINDS } from "../../../core/compose/bot-kinds.ts";
 import { ErrorResponseSchema, TooLargeResponseSchema } from "../../../core/contract/error-wire.ts";
 import { byteSize } from "../../../core/contract/format.ts";
 import { AI_TASK_PATH, ERROR_TEXT_MAX } from "../../../core/contract/grok-bot-contract.ts";
@@ -115,7 +115,7 @@ function answered(c: Context, outcome: AnswerOutcome) {
 
 export function registerAiTaskRoutes(app: OpenAPIHono, ports: Ports): void {
   app.openapi(readRoute, async (c) => {
-    const reading = await readableTask(ports.db, BOT_TASKS, c.get("callbackTask"));
+    const reading = await readableTask(ports.db, BOT_TASK_KINDS, c.get("callbackTask"));
 
     switch (reading.kind) {
       case "open":
@@ -149,7 +149,7 @@ export function registerAiTaskRoutes(app: OpenAPIHono, ports: Ports): void {
       c,
       await acceptBotAnswer(
         ports,
-        BOT_TASKS,
+        BOT_TASK_KINDS,
         c.get("callbackTask"),
         "error" in body ? { kind: "error", text: body.error } : { kind: "result", body },
       ),

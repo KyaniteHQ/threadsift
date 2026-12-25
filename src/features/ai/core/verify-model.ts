@@ -6,7 +6,7 @@ import type { AiPorts } from "../../../core/kernel/ports.ts";
 import { aiTasks } from "../../../core/schema/ai-task-tables.ts";
 import { completedAiTask } from "./ai-task-writes.ts";
 import { failTask, runAiTask } from "./ai-tasks.ts";
-import type { SampleTask } from "./bot-tasks.ts";
+import type { SampleTask } from "./bot-task-kinds.ts";
 
 async function completedVerify(
   ports: AiPorts,

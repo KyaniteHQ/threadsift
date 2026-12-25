@@ -12,7 +12,7 @@ type WorkKind = Exclude<JobKindAbout<"item" | "topic" | "library">, IntakeJobKin
 
 export type SampleTask = AiTaskDefinition<z.output<typeof ModelDigestSchema>>;
 
-export interface BotTasks {
+export interface BotTaskKinds {
   readonly work: Readonly<Record<WorkKind, BotAnswering>>;
   readonly intake: Pick<BotAnswering, "describe">;
   readonly sample: SampleTask;
@@ -20,18 +20,18 @@ export interface BotTasks {
 
 type TaskLabel = Readonly<Pick<AiTaskRow, "kind" | "purpose">>;
 
-function isWorkKind(work: BotTasks["work"], kind: string): kind is WorkKind {
+function isWorkKind(work: BotTaskKinds["work"], kind: string): kind is WorkKind {
   return Object.hasOwn(work, kind);
 }
 
-export function botKindOf(tasks: BotTasks, { kind, purpose }: TaskLabel): BotAnswering | null {
+export function botKindOf(tasks: BotTaskKinds, { kind, purpose }: TaskLabel): BotAnswering | null {
   if (purpose !== "work") return taskAnswering(tasks.sample);
 
   return isWorkKind(tasks.work, kind) ? tasks.work[kind] : null;
 }
 
 export function describerOf(
-  tasks: BotTasks,
+  tasks: BotTaskKinds,
   task: TaskLabel,
 ): Pick<BotAnswering, "describe"> | null {
   return task.kind === X_INTAKE_TASK ? tasks.intake : botKindOf(tasks, task);

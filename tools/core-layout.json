@@ -154,7 +154,7 @@
       "ai-task-writes.ts",
       "bot-release-wake.ts",
       "bot-task-rows.ts",
-      "bot-tasks.ts",
+      "bot-task-kinds.ts",
       "callback-credential.ts",
       "grok-bot-ready.ts",
       "guarded-outcome.ts",

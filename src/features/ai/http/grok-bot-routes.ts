@@ -1,7 +1,7 @@
 import { createRoute } from "@hono/zod-openapi";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 
-import { BOT_TASKS } from "../../../core/compose/bot-task-list.ts";
+import { BOT_TASK_KINDS } from "../../../core/compose/bot-kinds.ts";
 import { SETTINGS_CHANGED } from "../../../core/contract/ai-contract.ts";
 import { ErrorResponseSchema } from "../../../core/contract/error-wire.ts";
 import { groupedNumber } from "../../../core/contract/format.ts";
@@ -169,7 +169,7 @@ export function registerGrokBotRoutes(app: OpenAPIHono, ports: Ports): void {
   );
   app.openapi(addressRoute, (c) => c.json(botAddressOf(ports.config.publicOrigin), 200));
   app.openapi(taskTestRoute, async (c) => {
-    const tested = await testGrokBotTask(ports, BOT_TASKS.sample, c.req.raw.signal);
+    const tested = await testGrokBotTask(ports, BOT_TASK_KINDS.sample, c.req.raw.signal);
 
     return tested.kind === "restoring" ? restoring(c) : c.json({ result: tested.result }, 200);
   });

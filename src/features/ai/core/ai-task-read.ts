@@ -4,8 +4,8 @@ import type { AiTaskRow } from "../../../core/ai-tasks/ai-task-state.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { guardHolds } from "../../../core/kernel/guards.ts";
 import { acceptsAnswer } from "./ai-task-progress.ts";
-import { describerOf } from "./bot-tasks.ts";
-import type { BotTasks } from "./bot-tasks.ts";
+import { describerOf } from "./bot-task-kinds.ts";
+import type { BotTaskKinds } from "./bot-task-kinds.ts";
 
 export const TaskReadSchema = z.strictObject({
   taskId: z.number().int().positive(),
@@ -24,7 +24,7 @@ type TaskReading =
 
 export async function readableTask(
   db: Database,
-  tasks: BotTasks,
+  tasks: BotTaskKinds,
   task: Readonly<AiTaskRow>,
 ): Promise<TaskReading> {
   const describer = describerOf(tasks, task);

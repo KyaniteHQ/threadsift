@@ -1,7 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 
-import { BOT_TASKS } from "../../../core/compose/bot-task-list.ts";
+import { BOT_TASK_KINDS } from "../../../core/compose/bot-kinds.ts";
 import { SETTINGS_CHANGED } from "../../../core/contract/ai-contract.ts";
 import type { CliUnavailableReason } from "../../../core/contract/ai-settings-contract.ts";
 import {
@@ -160,7 +160,7 @@ export function registerAiRoutes(app: OpenAPIHono, ports: Ports): void {
     return c.json(listed, 200);
   });
   app.openapi(verifyRoute, async (c) => {
-    const verified = await verifyProvider(ports, BOT_TASKS.sample, c.req.raw.signal);
+    const verified = await verifyProvider(ports, BOT_TASK_KINDS.sample, c.req.raw.signal);
 
     return verified.kind === "restoring" ? restoring(c) : c.json(verified, 200);
   });
