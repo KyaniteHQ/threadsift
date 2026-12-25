@@ -2,6 +2,7 @@ import { and, asc, eq, lte, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
+import { GROK_BOT_EXECUTOR, UNANSWERED, answeredOrClosed } from "../ai-tasks/ai-task-state.ts";
 import { GROK_BOT_WAIT, INTAKE_JOB_KINDS, ITEM_JOB_KINDS } from "../contract/job-contract.ts";
 import type { WaitReason } from "../contract/job-contract.ts";
 import type { Database } from "../kernel/database.ts";
@@ -9,7 +10,6 @@ import { guardedBatch } from "../kernel/guards.ts";
 import { jobIs, jobOpen } from "../schema/job-tables.ts";
 import { listed } from "../schema/schema-checks.ts";
 import { aiTasks, items, jobs } from "../schema/schema.ts";
-import { GROK_BOT_EXECUTOR, UNANSWERED, answeredOrClosed } from "./ai-task-state.ts";
 import type { DeferredOutcome, JobPorts } from "./job-outcome.ts";
 import { enqueueRows } from "./job-rows.ts";
 

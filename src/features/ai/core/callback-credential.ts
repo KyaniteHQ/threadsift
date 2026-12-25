@@ -1,9 +1,9 @@
 import { and, eq } from "drizzle-orm";
 
+import type { AiTaskRow } from "../../../core/ai-tasks/ai-task-state.ts";
 import { CanonicalNumberTextSchema } from "../../../core/contract/canonical-number.ts";
 import { digestOf, randomSecret } from "../../../core/contract/encoding.ts";
 import type { SyncCrypto } from "../../../core/contract/sync-crypto.ts";
-import type { AiTaskRow } from "../../../core/jobs/ai-task-state.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { aiTasks } from "../../../core/schema/schema.ts";
 import { bearerOf } from "../../access/core/bearer.ts";

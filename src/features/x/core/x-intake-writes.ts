@@ -1,15 +1,16 @@
 import { eq, sql } from "drizzle-orm";
 
+import { failedAiTask } from "../../../core/ai-tasks/ai-task-rows.ts";
+import type { AiTaskRow } from "../../../core/ai-tasks/ai-task-state.ts";
 import type { XThreadValue } from "../../../core/contract/x-wire.ts";
-import { completedAiTask, failedAiTask } from "../../../core/jobs/ai-task-rows.ts";
-import { acceptsAnswer } from "../../../core/jobs/ai-task-state.ts";
-import type { AiTaskRow } from "../../../core/jobs/ai-task-state.ts";
 import { closeItemJobs } from "../../../core/jobs/job-close.ts";
 import type { JobPorts, JobWrites } from "../../../core/jobs/job-outcome.ts";
 import { enqueueQuietly, jobIsOpen } from "../../../core/jobs/job-rows.ts";
 import { wokenJob } from "../../../core/jobs/job-waiting.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { items, jobs } from "../../../core/schema/schema.ts";
+import { acceptsAnswer } from "../../ai/core/ai-task-progress.ts";
+import { completedAiTask } from "../../ai/core/ai-task-writes.ts";
 import { answeredTask, countedRefusal } from "../../ai/core/bot-task-rows.ts";
 import { withdrawnFetch } from "../../item/core/fetch-result.ts";
 import { queuedVerification } from "./x-verify-store.ts";

@@ -1,17 +1,14 @@
 import { z } from "zod";
 
+import { GROK_BOT_EXECUTOR } from "../../../core/ai-tasks/ai-task-state.ts";
+import type { AiTaskRow } from "../../../core/ai-tasks/ai-task-state.ts";
 import { ERROR_TEXT_MAX } from "../../../core/contract/grok-bot-contract.ts";
-import {
-  GROK_BOT_EXECUTOR,
-  acceptsAnswer,
-  awaitsAnswer,
-} from "../../../core/jobs/ai-task-state.ts";
-import type { AiTaskRow } from "../../../core/jobs/ai-task-state.ts";
 import type { JobPorts, JobWrites } from "../../../core/jobs/job-outcome.ts";
 import { enqueueQuietly } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import { guardedBatch } from "../../../core/kernel/guards.ts";
+import { acceptsAnswer, awaitsAnswer } from "../../ai/core/ai-task-progress.ts";
 import type { BotResult } from "../../ai/core/bot-task-answering.ts";
 import { answeredWrites, rejectedAnswer, reportedWrites } from "../../ai/core/bot-task-rows.ts";
 import { botKindOf } from "./bot-task-kinds.ts";

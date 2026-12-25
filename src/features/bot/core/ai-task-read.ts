@@ -1,9 +1,9 @@
 import { z } from "zod";
 
-import { acceptsAnswer } from "../../../core/jobs/ai-task-state.ts";
-import type { AiTaskRow } from "../../../core/jobs/ai-task-state.ts";
+import type { AiTaskRow } from "../../../core/ai-tasks/ai-task-state.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { guardHolds } from "../../../core/kernel/guards.ts";
+import { acceptsAnswer } from "../../ai/core/ai-task-progress.ts";
 import { describerOf } from "./bot-task-kinds.ts";
 
 export const TaskReadSchema = z.strictObject({

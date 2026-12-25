@@ -1,10 +1,11 @@
+import type { AiTaskRow } from "../../../core/ai-tasks/ai-task-state.ts";
 import { GROK_BOT_WAIT } from "../../../core/contract/job-contract.ts";
-import { stepOf } from "../../../core/jobs/ai-task-state.ts";
-import type { BotStep, AiTaskRow } from "../../../core/jobs/ai-task-state.ts";
 import type { DeferredOutcome, JobOutcome, JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { holding } from "../../../core/jobs/job-rows.ts";
 import { guardHolds } from "../../../core/kernel/guards.ts";
 import type { AiJob, KindFace } from "./ai-kind-types.ts";
+import { stepOf } from "./ai-task-progress.ts";
+import type { BotStep } from "./ai-task-progress.ts";
 import { chargedReport, latestTask, renewedCredential, timedOutTask } from "./bot-task-rows.ts";
 import { sendBotTask } from "./bot-task-send.ts";
 import { ownerOf, startBotTask } from "./bot-task-start.ts";

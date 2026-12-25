@@ -1,13 +1,13 @@
 import { and, eq, or, sql } from "drizzle-orm";
 
-import { markerCleared } from "../../../core/digest-state/digest-marker.ts";
-import { digestDropped } from "../../../core/digest-state/digest-stored.ts";
-import { suppliedDropped } from "../../../core/digest-state/supplied-digest.ts";
 import {
   deletedUndigestedTasks,
   sentRepliesCleared,
   sentTextCleared,
-} from "../../../core/jobs/ai-task-rows.ts";
+} from "../../../core/ai-tasks/ai-task-rows.ts";
+import { markerCleared } from "../../../core/digest-state/digest-marker.ts";
+import { digestDropped } from "../../../core/digest-state/digest-stored.ts";
+import { suppliedDropped } from "../../../core/digest-state/supplied-digest.ts";
 import { closeMatchingJobs } from "../../../core/jobs/job-close.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { beforeWrites, written } from "../../../core/library-hold/change.ts";

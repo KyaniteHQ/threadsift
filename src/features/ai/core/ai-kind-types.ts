@@ -1,9 +1,9 @@
 import type { SQLWrapper } from "drizzle-orm";
 import type { z } from "zod";
 
+import type { AiTaskRow, GROK_BOT_EXECUTOR } from "../../../core/ai-tasks/ai-task-state.ts";
 import type { AiRefusal, AiTaskDefinition } from "../../../core/contract/ai-contract.ts";
 import type { JobKindAbout } from "../../../core/contract/job-contract.ts";
-import type { AiTaskRow, GROK_BOT_EXECUTOR } from "../../../core/jobs/ai-task-state.ts";
 import type { ClaimOf, JobOutcome, JobPorts, JobWrites } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { BotAnswering, BotInstructions } from "./bot-task-answering.ts";

@@ -1,12 +1,13 @@
 import { and, eq, gt, isNotNull, lte, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
+import { supersededTasks } from "../../../core/ai-tasks/ai-task-rows.ts";
+import { ANSWERED } from "../../../core/ai-tasks/ai-task-state.ts";
 import { HOP_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
-import { supersededTasks } from "../../../core/jobs/ai-task-rows.ts";
-import { ANSWERED, UNSENT } from "../../../core/jobs/ai-task-state.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { holdsNoRow } from "../../../core/kernel/guards.ts";
 import { aiTasks } from "../../../core/schema/schema.ts";
+import { UNSENT } from "../../ai/core/ai-task-progress.ts";
 import { BOT_TASK_DEADLINE_MS } from "../../ai/core/bot-task-start.ts";
 
 export function releaseDispatch(db: Database, release: number, now: number) {

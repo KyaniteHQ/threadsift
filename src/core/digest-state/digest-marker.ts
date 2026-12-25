@@ -1,9 +1,9 @@
 import { and, eq, exists, isNull, not, or, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
+import { RUNNING } from "../ai-tasks/ai-task-state.ts";
 import { DIGEST_FAILURE_OF_REFUSAL } from "../contract/digest-failure.ts";
 import type { DigestFailure } from "../contract/digest-failure.ts";
-import { RUNNING } from "../jobs/ai-task-state.ts";
 import { hasOpenJob } from "../jobs/job-rows.ts";
 import type { Database } from "../kernel/database.ts";
 import { providerSet } from "../kernel/provider-saved.ts";

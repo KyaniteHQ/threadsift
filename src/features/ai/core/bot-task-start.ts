@@ -1,16 +1,17 @@
 import { and, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
+import { GROK_BOT_EXECUTOR } from "../../../core/ai-tasks/ai-task-state.ts";
+import type { AiTaskRow } from "../../../core/ai-tasks/ai-task-state.ts";
 import { GROK_BOT_IN_FLIGHT } from "../../../core/contract/grok-bot-contract.ts";
-import { VERIFICATION, WORK, insertTask } from "../../../core/jobs/ai-task-rows.ts";
-import type { TaskPurpose } from "../../../core/jobs/ai-task-rows.ts";
-import { GROK_BOT_EXECUTOR, awaitsAnswerBy } from "../../../core/jobs/ai-task-state.ts";
-import type { AiTaskRow } from "../../../core/jobs/ai-task-state.ts";
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { holding } from "../../../core/jobs/job-rows.ts";
 import { guardHolds } from "../../../core/kernel/guards.ts";
 import { aiTasks } from "../../../core/schema/schema.ts";
 import type { JobClaim } from "../../../core/schema/schema.ts";
+import { awaitsAnswerBy } from "./ai-task-progress.ts";
+import { VERIFICATION, WORK, insertTask } from "./ai-task-writes.ts";
+import type { TaskPurpose } from "./ai-task-writes.ts";
 import { newCallbackCredential } from "./callback-credential.ts";
 
 export const BOT_TASK_DEADLINE_MS = 60 * 60 * 1000;

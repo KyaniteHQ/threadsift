@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
-import { deletedUndigestedTasks } from "../../../core/jobs/ai-task-rows.ts";
+import { deletedUndigestedTasks } from "../../../core/ai-tasks/ai-task-rows.ts";
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { bestEffort, report } from "../../../core/kernel/failure-log.ts";

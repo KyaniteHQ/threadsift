@@ -2,27 +2,23 @@ import { and, desc, eq, lte, ne, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
-import type { AiRefusal } from "../../../core/contract/ai-contract.ts";
-import { GROK_BOT_WAIT } from "../../../core/contract/job-contract.ts";
 import {
   ENDED_TEXT,
   GROK_BOT_EXECUTOR,
-  NOT_SENT,
   REPORTED,
   RUNNING,
   TEXT_DROPPED,
-  UNSENT,
-  openTask,
-  resendDue,
-  resendRequested,
-} from "../../../core/jobs/ai-task-state.ts";
-import type { AiTaskRow } from "../../../core/jobs/ai-task-state.ts";
+} from "../../../core/ai-tasks/ai-task-state.ts";
+import type { AiTaskRow } from "../../../core/ai-tasks/ai-task-state.ts";
+import type { AiRefusal } from "../../../core/contract/ai-contract.ts";
+import { GROK_BOT_WAIT } from "../../../core/contract/job-contract.ts";
 import { holding } from "../../../core/jobs/job-rows.ts";
 import { waitingFor, wokenJob, wokenJobs } from "../../../core/jobs/job-waiting.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { guardHolds, guardedBatch } from "../../../core/kernel/guards.ts";
 import { aiTasks } from "../../../core/schema/schema.ts";
 import type { JobClaim } from "../../../core/schema/schema.ts";
+import { NOT_SENT, UNSENT, openTask, resendDue, resendRequested } from "./ai-task-progress.ts";
 
 type Held = JobClaim;
 

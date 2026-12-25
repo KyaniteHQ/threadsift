@@ -8,7 +8,7 @@
     "instanceLook": ["src/features/access/core/"],
     "settings": ["src/core/kernel/provider-saved.ts", "src/features/ai/core/"],
     "aiSettingsRevision": ["src/features/ai/core/"],
-    "aiTasks": ["src/core/jobs/ai-task-rows.ts", "src/features/ai/core/"],
+    "aiTasks": ["src/core/ai-tasks/ai-task-rows.ts", "src/features/ai/core/"],
     "grokBotSettings": ["src/features/ai/core/"],
     "openrouterConnectTransactions": ["src/features/ai/core/"],
     "threadsiftBot": ["src/features/bot/core/"],
@@ -110,9 +110,8 @@
   "doors": {
     "library-hold": ["change.ts", "library-identity.ts", "restore-hold.ts"],
     "stored-files": ["file-pages.ts", "file-removal.ts", "item-file-objects.ts"],
+    "ai-tasks": ["ai-task-rows.ts", "ai-task-state.ts"],
     "jobs": [
-      "ai-task-rows.ts",
-      "ai-task-state.ts",
       "captured-page.ts",
       "item-status.ts",
       "job-close.ts",
@@ -152,6 +151,8 @@
       "ai-kind-types.ts",
       "ai-kind.ts",
       "ai-load.ts",
+      "ai-task-progress.ts",
+      "ai-task-writes.ts",
       "ai-tasks.ts",
       "bot-task-answering.ts",
       "bot-task-rows.ts",
@@ -270,13 +271,22 @@
       "grok-bot-task-test.ts"
     ]
   },
-  "coreModules": ["library-hold", "stored-files", "jobs", "digest-state", "vault-queue", "log"],
+  "coreModules": [
+    "library-hold",
+    "stored-files",
+    "ai-tasks",
+    "jobs",
+    "digest-state",
+    "vault-queue",
+    "log"
+  ],
   "order": [
     "contract",
     "schema",
     "kernel",
     "library-hold",
     "stored-files",
+    "ai-tasks",
     "jobs",
     "digest-state",
     "vault-queue",

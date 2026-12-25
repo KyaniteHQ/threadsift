@@ -1,6 +1,8 @@
 import { sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
+import { failedAiTask } from "../../../core/ai-tasks/ai-task-rows.ts";
+import { TEXT_DROPPED } from "../../../core/ai-tasks/ai-task-state.ts";
 import { AI_DEADLINE_MS, refusedAi } from "../../../core/contract/ai-contract.ts";
 import type {
   AiConnection,
@@ -10,14 +12,13 @@ import type {
 } from "../../../core/contract/ai-contract.ts";
 import { within } from "../../../core/contract/deadline.ts";
 import type { Provider } from "../../../core/contract/provider-families.ts";
-import { VERIFICATION, WORK, failedAiTask, insertTask } from "../../../core/jobs/ai-task-rows.ts";
-import { TEXT_DROPPED } from "../../../core/jobs/ai-task-state.ts";
 import { ownedCall } from "../../../core/jobs/job-single-call.ts";
 import { bestEffort, logFailure } from "../../../core/kernel/failure-log.ts";
 import { guardHolds } from "../../../core/kernel/guards.ts";
 import type { AiPorts } from "../../../core/kernel/ports.ts";
 import { allowsUrl, providersOf, resolveCli, runAi } from "./ai-run.ts";
 import { CURRENT_REVISION } from "./ai-settings-revision.ts";
+import { VERIFICATION, WORK, insertTask } from "./ai-task-writes.ts";
 import type { OwningJob } from "./bot-task-start.ts";
 
 interface DoneTask<Result> {
