@@ -3,26 +3,30 @@ import { entering } from "../../../core/contract/restore-contract.ts";
 import type { JobOutcome, JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { logFailure } from "../../../core/kernel/failure-log.ts";
 import type { RestoreRow } from "../../../core/schema/schema.ts";
-import { appliedMigration, tableOfOtherBuild } from "./export-format.ts";
+import { tableOfOtherBuild } from "./export-format.ts";
 import { changeWrites, tablesOverItemLimit } from "./restore-changes.ts";
 import { advance, rowsMatch } from "./restore-check-scan.ts";
 import type { Env } from "./restore-check-scan.ts";
 import { checkedTables, readManifest } from "./restore-check.ts";
 import { RestoreRefused, restoreRefusalOf } from "./restore-refusal.ts";
 import type { RefusalDetail } from "./restore-refusal.ts";
-import { readRestoreDirectory } from "./restore-source.ts";
+import { partSource, readRestoreDirectory } from "./restore-source.ts";
 import type { Release } from "./restore-source.ts";
 import { endedUnit, steppedUnit } from "./restore-unit.ts";
+import type { UnitFence } from "./restore-unit.ts";
 import type { ZipSource } from "./zip-read.ts";
 
+export interface OpenedZip {
+  readonly source: ZipSource;
+  readonly releaseFor: (migration: string | null) => Promise<Release>;
+}
+
 async function readRelease(
-  { db, config }: Pick<JobPorts, "db" | "config">,
   source: Readonly<ZipSource>,
+  entryLimit: number,
+  migration: string | null,
 ): Promise<Release> {
-  const [directory, migration] = await Promise.all([
-    readRestoreDirectory(source, config.restoreEntryLimit),
-    appliedMigration(db),
-  ]);
+  const directory = await readRestoreDirectory(source, entryLimit);
   const manifest = await readManifest(source, directory, migration);
   const other = tableOfOtherBuild(manifest);
 
@@ -36,11 +40,33 @@ async function readRelease(
   return { directory, manifest };
 }
 
+export function openedZip(
+  { files, config }: Pick<JobPorts, "files" | "config">,
+  run: Readonly<RestoreRow>,
+): OpenedZip {
+  const source = partSource(files, run);
+  let held: { readonly migration: string | null; readonly release: Release } | null = null;
+
+  return {
+    source,
+    releaseFor: async (migration) => {
+      if (held?.migration !== migration) {
+        held = {
+          migration,
+          release: await readRelease(source, config.restoreEntryLimit, migration),
+        };
+      }
+
+      return held.release;
+    },
+  };
+}
+
 async function environment(
-  ports: Pick<JobPorts, "db" | "config">,
-  source: Readonly<ZipSource>,
+  { source, releaseFor }: OpenedZip,
+  migration: string | null,
 ): Promise<Env> {
-  const release = await readRelease(ports, source);
+  const release = await releaseFor(migration);
 
   return { source, ...release, layout: checkedTables(release) };
 }
@@ -56,36 +82,40 @@ function refusedUnit(
   return endedUnit(db, run, { state: "failed", failure: code, updatedAt: Date.now() });
 }
 
+export interface UnitInput {
+  readonly zip: OpenedZip;
+  readonly migration: string | null;
+  readonly fence: UnitFence;
+}
+
 type VerifiedRelease =
   | { readonly kind: "current"; readonly release: Release }
   | { readonly kind: "refused"; readonly outcome: JobOutcome };
 
 export async function verifiedRelease(
-  ports: Pick<JobPorts, "db" | "config">,
+  db: JobPorts["db"],
   run: Readonly<RestoreRow>,
-  source: Readonly<ZipSource>,
+  { zip, migration }: Readonly<Pick<UnitInput, "zip" | "migration">>,
 ): Promise<VerifiedRelease> {
   try {
-    return { kind: "current", release: await readRelease(ports, source) };
+    return { kind: "current", release: await zip.releaseFor(migration) };
   } catch (error) {
     const refusal = restoreRefusalOf(error);
 
     if (refusal?.code !== "other-release" && refusal?.code !== "other-build") throw error;
 
-    return { kind: "refused", outcome: refusedUnit(ports.db, run, refusal, error) };
+    return { kind: "refused", outcome: refusedUnit(db, run, refusal, error) };
   }
 }
 
 export async function checkUnit(
-  ports: JobPorts,
+  db: JobPorts["db"],
   run: Readonly<RestoreRow>,
-  source: Readonly<ZipSource>,
+  { zip, migration }: Readonly<Pick<UnitInput, "zip" | "migration">>,
 ): Promise<JobOutcome> {
-  const { db } = ports;
-
   try {
     const cursor = CheckCursorSchema.parse(JSON.parse(run.cursor));
-    const env = await environment(ports, source);
+    const env = await environment(zip, migration);
     const { at, changed, held } = await advance(env, cursor);
     const noted = changeWrites(db, [...changed, ...held]);
 

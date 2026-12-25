@@ -6,6 +6,7 @@ import {
   KEPT_HIGHLIGHTS,
   RESTORE_ANCHOR_READ_BYTES,
   RESTORE_ANCHOR_ITEMS,
+  RESTORE_ANCHOR_TOGETHER,
   entering,
 } from "../../../core/contract/restore-contract.ts";
 import type { JobPorts, JobWrites, SettledOutcome } from "../../../core/jobs/job-outcome.ts";
@@ -74,13 +75,17 @@ async function anchored(
     read += bytes;
   };
 
-  for (const { id } of owners) {
-    // oxlint-disable-next-line eslint/no-await-in-loop -- the loop stops at RESTORE_ANCHOR_READ_BYTES of text read, so Items are anchored one after another.
-    const { writes: placed, precondition } = await anchorItem(ports, id, note);
+  for (let from = 0; from < owners.length; from += RESTORE_ANCHOR_TOGETHER) {
+    const group = owners.slice(from, from + RESTORE_ANCHOR_TOGETHER);
+    // oxlint-disable-next-line eslint/no-await-in-loop -- the loop stops at RESTORE_ANCHOR_READ_BYTES of text read, so groups of Items are anchored one after another.
+    const placed = await Promise.all(group.map(({ id }) => anchorItem(ports, id, note)));
 
-    writes.push(...placed);
-    holds.push(precondition.holds);
-    last = id;
+    for (const { writes: moved, precondition } of placed) {
+      writes.push(...moved);
+      holds.push(precondition.holds);
+    }
+
+    last = group.at(-1)?.id ?? last;
 
     if (read >= RESTORE_ANCHOR_READ_BYTES) break;
   }

@@ -1,6 +1,7 @@
 import type { JobOutcome, JobPorts } from "../../../core/jobs/job-outcome.ts";
 import type { RestoreRow } from "../../../core/schema/schema.ts";
 import { checkUnit, verifiedRelease } from "./restore-check-unit.ts";
+import type { UnitInput } from "./restore-check-unit.ts";
 import { filesUnit } from "./restore-files.ts";
 import { finishUnit } from "./restore-finish.ts";
 import { highlightsUnit } from "./restore-highlights.ts";
@@ -10,16 +11,14 @@ import { finishedSingletons } from "./restore-singletons.ts";
 import type { Release } from "./restore-source.ts";
 import { copyPhase } from "./restore-state.ts";
 import { undoUnit } from "./restore-undo.ts";
-import type { UnitFence } from "./restore-unit.ts";
-import type { ZipSource } from "./zip-read.ts";
 
 async function afterRelease(
   ports: JobPorts,
   run: Readonly<RestoreRow>,
-  source: Readonly<ZipSource>,
+  input: Readonly<UnitInput>,
   unit: (release: Readonly<Release>) => JobOutcome | Promise<JobOutcome>,
 ): Promise<JobOutcome> {
-  const checked = await verifiedRelease(ports, run, source);
+  const checked = await verifiedRelease(ports.db, run, input);
 
   return checked.kind === "refused" ? checked.outcome : unit(checked.release);
 }
@@ -27,26 +26,27 @@ async function afterRelease(
 export function phaseUnit(
   ports: JobPorts,
   run: Readonly<RestoreRow>,
-  source: Readonly<ZipSource>,
-  fence: UnitFence,
+  input: Readonly<UnitInput>,
 ): Promise<JobOutcome> {
+  const { fence } = input;
+  const { source } = input.zip;
   const phase = run.phase === "undoing" ? "undoing" : copyPhase(run.phase);
 
   switch (phase) {
     case "check":
-      return checkUnit(ports, run, source);
+      return checkUnit(ports.db, run, input);
     case "tables":
-      return afterRelease(ports, run, source, (release) => tablesUnit(ports, run, source, release));
+      return afterRelease(ports, run, input, (release) => tablesUnit(ports, run, source, release));
     case "files":
-      return afterRelease(ports, run, source, (release) =>
+      return afterRelease(ports, run, input, (release) =>
         filesUnit(ports, run, source, release, fence),
       );
     case "search":
-      return afterRelease(ports, run, source, () => searchUnit(ports, run));
+      return afterRelease(ports, run, input, () => searchUnit(ports, run));
     case "highlights":
-      return afterRelease(ports, run, source, () => highlightsUnit(ports, run));
+      return afterRelease(ports, run, input, () => highlightsUnit(ports, run));
     case "finish":
-      return afterRelease(ports, run, source, async (release) =>
+      return afterRelease(ports, run, input, async (release) =>
         finishUnit(ports, run, release, await finishedSingletons(ports.db, run, source, release)),
       );
     case "undoing":

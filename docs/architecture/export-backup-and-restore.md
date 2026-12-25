@@ -21,6 +21,7 @@ Keep `fitting` a `findIndex` scan. On Node 26 the optimising compiler got a `whi
 ## Restore
 
 - A Restore takes only a zip of the same migration and the same record layout (`other-release`, `other-build`), and checks this again before each unit. So a new migration makes every earlier Export unusable. On Cloudflare, take an Export only after the new Worker serves traffic.
+- One Restore job does many units, for up to 5 seconds. Each unit saves its rows and its cursor in one transaction, which also reads the run and the migration for the next unit. So a job that dies loses at most the unit it was on, and a second attempt does one unit only.
 - Restored records keep the ids of the zip. So an owner's write by id sends the `threadsift-database` value and is checked inside its own batch (412 `library-changed`), or a stale tab changes another Item. A new write by id needs the same guard. Agent tokens are exempt by the owner's decision.
 
 ## While it runs
