@@ -88,7 +88,7 @@ describe("cloudflare.config.ts and wrangler.config.ts say what wrangler.jsonc sa
           entrypoint: deployed.main,
           compatibilityDate: deployed.compatibility_date,
           compatibilityFlags: deployed.compatibility_flags,
-          previewUrls: deployed.preview_urls,
+          previewUrls: resources.preview_urls,
           assets: { runWorkerFirst: deployed.assets.run_worker_first },
           env: {
             DB: bindings.d1({ name: database.database_name }),
