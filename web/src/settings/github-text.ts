@@ -31,7 +31,8 @@ export const GITHUB_TEXT = {
   githubError: "Threadsift couldn’t read GitHub’s answer. Press Verify token again.",
   rateLimited: "GitHub is limiting requests. Press Verify token again later.",
   loadFailed: "Couldn’t load the GitHub token settings. Reload the page.",
-  saveFailed: "Couldn’t save the token. Try again.",
+  saveFailed:
+    "Couldn’t confirm whether the token was saved. Reload the page to check, or try again.",
   verifyFailed: "Couldn’t verify the token. Try again.",
   removeFailed:
     "Couldn’t confirm whether the token was removed. Reload the page to check, or try again.",

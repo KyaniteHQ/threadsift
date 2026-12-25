@@ -66,6 +66,14 @@ function changed(
   return { id: was.id, state: { ...was.state, detail: { ...detail, ...change(detail) } } };
 }
 
+function revisionAfter({ revision }: Readonly<ItemDetail>, edited: number): number {
+  return edited <= revision + 1 ? edited : revision;
+}
+
+function holdsAllBefore(shown: DetailState, edited: number): boolean {
+  return shown.status === "ready" && revisionAfter(shown.detail, edited) === edited;
+}
+
 function useActions(
   setAnswer: Dispatch<SetStateAction<Answer | null>>,
   setAttempt: Dispatch<SetStateAction<number>>,
@@ -96,7 +104,7 @@ function useActions(
       setAnswer((was) =>
         changed(was, (detail) => ({
           highlights: edit(detail.highlights),
-          revision: itemRevision ?? detail.revision,
+          revision: itemRevision === null ? detail.revision : revisionAfter(detail, itemRevision),
         })),
       );
     },
@@ -230,33 +238,47 @@ export function useItemDetail(
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [attempt, setAttempt] = useState(0);
   const edits = useRef(0);
+  const state: DetailState = answer?.id === id ? answer.state : LOADING;
+  const current = useLatest(state);
   const { marks } = useLibraryStore();
   const { read, adopt } = useReadRevision(id, revision, marks.raised(id));
   const refresh = refreshKey({ revision: read, status, digestOutcome });
 
+  const adoptEdit = useCallback(
+    (itemRevision: number) => {
+      edits.current += 1;
+      adopt(itemRevision);
+      if (!holdsAllBefore(current.current, itemRevision)) setAttempt((now) => now + 1);
+    },
+    [adopt, current],
+  );
+
   const refreshAfterEdit = useCallback(
     (itemRevision: number | null) => {
-      edits.current += 1;
-      if (itemRevision !== null) adopt(itemRevision);
+      if (itemRevision === null) edits.current += 1;
+      else adoptEdit(itemRevision);
       reloadList();
     },
-    [reloadList, adopt],
+    [reloadList, adoptEdit],
   );
 
   const noteSaved = useCallback(
     (itemRevision: number) => {
-      adopt(itemRevision);
-      setAnswer((was) => (was?.id === id ? changed(was, () => ({ revision: itemRevision })) : was));
+      adoptEdit(itemRevision);
+      setAnswer((was) =>
+        was?.id === id
+          ? changed(was, (detail) => ({ revision: revisionAfter(detail, itemRevision) }))
+          : was,
+      );
       reloadSearch();
     },
-    [id, adopt, reloadSearch],
+    [id, adoptEdit, reloadSearch],
   );
 
   const request = useMemo(() => ({ id, refresh, attempt }), [id, refresh, attempt]);
 
   useDetailRead(request, edits, { setAnswer, setAttempt, forget });
 
-  const state: DetailState = answer?.id === id ? answer.state : LOADING;
   const actions = useActions(setAnswer, setAttempt, { refreshAfterEdit, noteSaved }, state);
   const { reload } = actions;
 

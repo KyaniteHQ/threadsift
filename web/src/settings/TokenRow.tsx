@@ -67,7 +67,13 @@ function Confirm({
         >
           {SETTINGS.revokeConfirm}
         </button>
-        <button ref={cancelButton} type="button" className={QUIET_BUTTON} onClick={cancel}>
+        <button
+          ref={cancelButton}
+          type="button"
+          className={QUIET_BUTTON}
+          aria-disabled={revoking ? true : undefined}
+          onClick={cancel}
+        >
           {SETTINGS.cancel}
         </button>
       </div>

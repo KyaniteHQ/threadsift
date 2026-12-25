@@ -55,6 +55,28 @@ describe("the first session read of a page load", () => {
     await close();
   });
 
+  it("asks once when the clock was set back after the browser entered a Library", async (t) => {
+    const draws = vi.fn<(session: Session) => void>();
+    const asked = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(() => Promise.resolve(signedOut()));
+
+    t.onTestFinished(keptGlobals(["addEventListener"]));
+    Object.defineProperty(globalThis, "addEventListener", { configurable: true, value: ignored });
+    localStorage.setItem(
+      "threadsift.database",
+      JSON.stringify({ database: "before", askedAt: Date.now() + 3_600_000 }),
+    );
+
+    const { close } = await openOn(page, createElement(Screen, { draws }));
+
+    await drawn();
+    await drawn();
+    assert.equal(lastDrawn(draws).view.state, "signed-out");
+    assert.equal(asked.mock.calls.length, 1);
+    await close();
+  });
+
   const firstAnswers = [
     { name: "of the Library before it", first: () => signedIn("before-the-restore") },
     { name: "of a signed-out browser", first: signedOut },

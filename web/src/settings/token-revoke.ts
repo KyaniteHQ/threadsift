@@ -24,9 +24,9 @@ function isRevoking(flow: Readonly<RevokeFlow>, id: number, request: number): bo
 export function reduceRevoke(flow: RevokeFlow, event: RevokeEvent): RevokeFlow {
   switch (event.kind) {
     case "ask":
-      return { kind: "asking", id: event.id };
+      return flow.kind === "revoking" ? flow : { kind: "asking", id: event.id };
     case "cancel":
-      return { kind: "idle", focus: event.id };
+      return flow.kind === "revoking" ? flow : { kind: "idle", focus: event.id };
     case "begin":
       return (flow.kind === "asking" || flow.kind === "failed") && flow.id === event.id
         ? { kind: "revoking", id: event.id, request: event.request }

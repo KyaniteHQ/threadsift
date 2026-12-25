@@ -96,7 +96,10 @@ class VisitRecord implements ReadingRecord {
     const key = JSON.stringify(record);
 
     return () => {
-      if (this.sent === key) this.sent = null;
+      if (this.sent !== key) return;
+
+      this.sent = null;
+      this.waiting ??= record;
     };
   }
 }

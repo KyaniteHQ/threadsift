@@ -90,13 +90,15 @@ export const CONTENTS_TITLE = "Contents";
 export const NO_HIGHLIGHTS = "Select text to highlight it.";
 export const KEPT_ANNOUNCEMENT = "Highlight kept";
 export const REMOVED_ANNOUNCEMENT = "Highlight removed";
-export const KEEP_FAILED = "Couldn’t keep this highlight. Select the passage again.";
+export const KEEP_FAILED =
+  "Couldn’t confirm whether this highlight was kept. If the passage isn’t marked, select it again.";
 export const KEEP_RESTORING =
   "Couldn’t keep this highlight during a restore. Press Highlight again after it finishes, or cancel it under Backup in Settings.";
 export const KEEP_REFUSED =
   "Couldn’t keep this highlight. Select a smaller passage without pictures, footnotes or code.";
 export const SELECT_FAILED = "Can’t highlight text because part of the page didn’t load.";
-export const REMOVE_FAILED = "Couldn’t remove this highlight. Try again.";
+export const REMOVE_FAILED =
+  "Couldn’t confirm whether this highlight was removed. Try again if it’s still marked.";
 
 export const KEEP_STALE =
   "Couldn’t keep this highlight because the item’s text changed. Select the passage again once the new text appears.";
@@ -104,7 +106,8 @@ export const KEEP_STALE =
 export const NOTE_PLACEHOLDER = "Write a note";
 export const NOTE_SAVE = "Save";
 export const NOTE_SAVED = "Saved";
-export const NOTE_FAILED = "Couldn’t save this note. Your text is still in the field. Try again.";
+export const NOTE_FAILED =
+  "Couldn’t confirm whether this note was saved. Your text is still in the field. Try again.";
 export const NOTE_RESTORING =
   "Couldn’t save your note during a restore. Your text is still in the field. Press Save again after it finishes, or cancel it under Backup in Settings.";
 export const NOTE_REPLACED =

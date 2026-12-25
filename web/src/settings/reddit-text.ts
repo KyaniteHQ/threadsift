@@ -4,7 +4,7 @@ export const REDDIT_TEXT = {
   optionOn: "On",
   optionOff: "Off",
   loadFailed: "Couldn’t load the Reddit archive fill setting. Reload the page.",
-  failed: "Couldn’t save the setting. Try again.",
+  failed: "Couldn’t confirm whether the setting was saved. Reload the page to check, or try again.",
   restoring:
     "Couldn’t save the setting during a restore. Choose On or Off again after it finishes, or cancel it under Backup in Settings.",
   saving: "Saving…",

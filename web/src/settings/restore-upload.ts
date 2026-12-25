@@ -129,7 +129,17 @@ async function startedFrom(
   { id }: Target,
   { refresh, reconcile }: UploadSteps,
 ): Promise<Outcome | null> {
-  const started = await startRestore(id);
+  const started = await startRestore(id).catch(() => null);
+
+  if (started === null) {
+    const now = await refresh();
+
+    if (now.kind !== "read" || now.view.state === "uploading") return failure(RESTORE_TEXT.failed);
+
+    reconcile(id);
+
+    return null;
+  }
 
   if (started.kind === "started") reconcile(id);
 

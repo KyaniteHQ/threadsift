@@ -23,14 +23,30 @@ export interface XControls extends Pick<
 const FAILED = {
   reader: X_TEXT.failed,
   save: copy.saveUnconfirmed,
-  remove: copy.failed,
-  verify: copy.failed,
-  limits: copy.failed,
-  check: copy.failed,
+  remove: copy.removeUnconfirmed,
+  verify: copy.verifyFailed,
+  limits: copy.limitsUnconfirmed,
+  check: copy.checkUnconfirmed,
 };
 
 export function useXActions(patch: XControls["patch"], refresh: XControls["reload"]) {
-  const { flow, run } = useActionFlow<XAction>(FAILED);
+  const { flow, run: start } = useActionFlow<XAction>(FAILED);
+  const run: RunAction<XAction> = useCallback(
+    (action, task, unavailable) =>
+      start(
+        action,
+        async () => {
+          try {
+            return await task();
+          } catch (cause) {
+            refresh();
+            throw cause;
+          }
+        },
+        unavailable,
+      ),
+    [start, refresh],
+  );
   const running = runningAction(flow);
   const pick = useCallback(
     (reader: XReaderChoice) => {

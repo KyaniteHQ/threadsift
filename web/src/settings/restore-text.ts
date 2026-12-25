@@ -25,7 +25,8 @@ export const RESTORE_TEXT = {
   enterAgain:
     "The zip holds no provider key, owner key or agent tokens. This instance keeps its owner key and any saved provider. You can add a provider and create agent tokens in Settings.",
   loadFailed: "Couldn’t load the restore status. Reload the page.",
-  failed: "Couldn’t upload the zip or start the restore. Try again.",
+  failed:
+    "Couldn’t confirm whether the restore started. Its status appears here if it did. Otherwise choose the zip again.",
   cancel: "Cancel restore",
   cancelling: "Cancelling…",
   cancellingStatus: "Removing restored records and files…",
@@ -34,8 +35,10 @@ export const RESTORE_TEXT = {
     "Restore cancelled. The library isn’t empty, so it stays as it is. A new restore needs an empty library.",
   resume: "Resume restore",
   resuming: "Resuming…",
-  cancelFailed: "Couldn’t cancel the restore. Try again.",
-  resumeFailed: "Couldn’t resume the restore. Try again.",
+  cancelFailed:
+    "Couldn’t confirm whether the restore was cancelled. Its status appears here. Try again if it didn’t change.",
+  resumeFailed:
+    "Couldn’t confirm whether the restore resumed. Its status appears here. Try again if it didn’t change.",
 } as const;
 
 const UPLOADING_ONE = "Uploading: {done} of 1 part sent…";

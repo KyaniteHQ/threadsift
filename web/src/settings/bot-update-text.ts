@@ -25,7 +25,8 @@ export const BOT_UPDATE_TEXT = {
   stateRefusedOff:
     "Skipped the update because a downloaded file failed Threadsift’s check. The bot alerts you once in chat and won’t try again until you say “update threadsift”.",
   saving: "Saving…",
-  saveFailed: "Couldn’t save the update setting. Try again.",
+  saveFailed:
+    "Couldn’t confirm whether the update setting was saved. Reload the page to check, or try again.",
   loadFailed: "Couldn’t load the Threadsift bot settings. Reload the page.",
 } as const;
 

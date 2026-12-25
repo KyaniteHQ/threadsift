@@ -61,6 +61,37 @@ describe("a visit measures only what the owner did on the revision of that momen
     assert.deepEqual(scrolled.kept, []);
   });
 
+  it("sends a place again on leaving when its save failed, unless a newer one waits", () => {
+    const sent: Array<Measurement> = [];
+    const refusals: Array<() => void> = [];
+    const take = (measurement: Measurement | null, refused: () => void) => {
+      if (measurement === null) return;
+
+      sent.push(measurement);
+      refusals.push(refused);
+    };
+    const record = createReadingRecord(
+      () => OPENED,
+      { keep: take, flush: take },
+      { acted: () => {}, fitted: () => {} },
+    );
+
+    record.moved(40);
+    record.keep();
+    refusals.at(-1)?.();
+    record.flush();
+    record.moved(50);
+    record.keep();
+    record.moved(60);
+    refusals.at(-1)?.();
+    record.flush();
+
+    assert.deepEqual(
+      sent.map(({ percent }) => percent),
+      [40, 40, 50, 60],
+    );
+  });
+
   it("carries the completion of this revision, and none after a mark as unread", () => {
     const { kept, record, marked } = visit();
 
