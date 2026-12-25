@@ -17,6 +17,7 @@ import {
   VERIFY_ANSWER,
   sentVerifyTask,
   verifyingTask,
+  startedWait,
 } from "./grok-bot-provider-fixtures.ts";
 import type { Instance } from "./instance.ts";
 
@@ -57,6 +58,32 @@ describe("Verify with Grok Bot waits for the answer the bot posts and reads the 
       ["failed", "timeout"],
     );
     assert.equal((await answered(instance, task, { result: VERIFY_ANSWER })).status, 409);
+  });
+
+  it("tells an answer with the wrong shape, an error the bot reported and a send that got no answer apart", async (t) => {
+    const refused = await sentVerifyTask(instance);
+    const { verdict: waiting } = await startedWait(t, instance, refused);
+
+    assert.equal((await answered(instance, refused, { result: { title: 1 } })).status, 400);
+    pastDeadline(instance, refused.id);
+    assert.deepEqual(await waiting, { kind: "rejected-answer" });
+
+    const failing = await sentVerifyTask(instance);
+    const { verdict: failed } = await startedWait(t, instance, failing);
+
+    assert.equal((await answered(instance, failing, { error: "no quota" })).status, 204);
+    assert.deepEqual(await failed, { kind: "refused", reason: "bot-error", status: null });
+
+    const unsent = await sentVerifyTask(instance);
+
+    instance.database.exec(
+      "update ai_tasks set state = 'failed', refusal = 'timeout', sent_at = null where id = ?",
+      unsent.id,
+    );
+
+    const { verdict: silent } = await startedWait(t, instance, unsent);
+
+    assert.deepEqual(await silent, { kind: "send-timeout" });
   });
 
   it("through the route refuses with bot-busy and starts no task when the bot has no free place", async () => {
