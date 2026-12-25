@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 
-import { afterAll, beforeAll, describe, it } from "vitest";
+import { afterAll, beforeAll, describe, it, vi } from "vitest";
 import type { TestContext } from "vitest";
 import { z } from "zod";
 
-import { generationPhase } from "../src/core/contract/restore-contract.ts";
+import { RESTORE_JOB_MS, generationPhase } from "../src/core/contract/restore-contract.ts";
 import type { Database } from "../src/core/kernel/database.ts";
 import { listedKeys } from "../src/core/stored-files/file-pages.ts";
 import { exportedZip, savedLibrary } from "./export-restore-fixtures.ts";
@@ -114,5 +114,21 @@ describe("a Restore stopped between two of its steps", () => {
 
     assert.equal(failed.failure, "other-release");
     assert.equal((await restoreStatus(target)).state, "failed");
+  });
+
+  it("does its steps in one job, and in a second one when the time of the first is over", async (t) => {
+    const now = performance.now.bind(performance);
+    let passed = 0;
+
+    vi.spyOn(performance, "now").mockImplementation(() => now() + passed);
+
+    const { target, met } = await restoringWith(t, zip, () => {
+      passed = RESTORE_JOB_MS;
+    });
+
+    await settledRestore(target, ["done"]);
+    assert.ok(met());
+    assert.equal(target.database.rowCount("jobs", "kind = 'restore'"), 2);
+    assert.equal(target.database.rowCount("items"), 4);
   });
 });
