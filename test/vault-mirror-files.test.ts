@@ -5,7 +5,9 @@ import { tmpdir } from "node:os";
 import { afterEach, beforeEach, describe, it, vi } from "vitest";
 import { z } from "zod";
 
+import { pause } from "../src/core/contract/pause.ts";
 import { DAY_MS } from "../src/core/contract/time-units.ts";
+import { VAULT_FILE_BYTES } from "../src/core/contract/vault-contract.ts";
 import { accept } from "./accept-fixtures.ts";
 import { atClock } from "./clock-fixtures.ts";
 import {
@@ -119,6 +121,84 @@ describe("the Folder Vault mirror holds every file of the library, and none that
       [...paths, ...ids.map((id) => noteOf(id))].filter((path) => !holds(path)),
       [],
     );
+  });
+
+  const watchedReads = (prefix = "") => {
+    const { files } = instance.core;
+    const read = files.get.bind(files);
+    const asked: Array<string> = [];
+    let open = 0;
+    let most = 0;
+
+    vi.spyOn(files, "get").mockImplementation(async (key) => {
+      if (!key.startsWith(prefix)) return read(key);
+
+      asked.push(key);
+      open += 1;
+      most = Math.max(most, open);
+      await pause(10);
+      open -= 1;
+
+      return read(key);
+    });
+
+    return { asked, most: () => most };
+  };
+
+  const staged = async (slugs: ReadonlyArray<string>, count: number, size: number) => {
+    const ids = await pasteInOrder(
+      instance,
+      slugs.map((slug) => [slug, { title: slug }] as const),
+    );
+    const sets = ids.map((id) => imagesOf(id, 1, count, size));
+
+    await Promise.all(sets.map((images) => storeImages(instance, images)));
+
+    return sets;
+  };
+
+  const assertImages = ({ images }: Awaited<ReturnType<typeof staged>>[number]) => {
+    for (const { key, bytes } of images) {
+      assert.ok(readFileSync(`${vault.path}/${pathOf(key)}`).equals(bytes), key);
+    }
+  };
+
+  it("reads six images at once, and in one sweep no more than the bytes it may write", async () => {
+    const size = 500_000;
+    const sets = await staged(["one", "two", "three", "four", "five"], 5, size);
+
+    await connected();
+
+    const reads = watchedReads();
+
+    await nextSweep(instance);
+    assert.equal(reads.most(), 6);
+    assert.equal(reads.asked.length, Math.floor(VAULT_FILE_BYTES / size));
+    await mirrored();
+    sets.forEach((set) => {
+      assertImages(set);
+    });
+  });
+
+  it("parks only the Item whose image is missing, and gives its place to the images of the others", async () => {
+    const [broken] = await staged(["one"], 4, IMAGE_BYTES);
+    const [whole] = await staged(["two"], 3, IMAGE_BYTES);
+    const missing = broken?.images[0]?.key;
+
+    assert.ok(broken !== undefined && whole !== undefined && missing !== undefined);
+    await instance.core.files.delete([missing]);
+    await connected();
+
+    const reads = watchedReads(`items/${String(whole.itemId)}/`);
+
+    await nextSweep(instance);
+
+    assert.deepEqual(waiting(), [{ subject: broken.itemId, parked: 1 }]);
+    assert.equal(holds(noteOf(broken.itemId)), false);
+    assertImages(whole);
+    assert.ok(holds(noteOf(whole.itemId)));
+    assert.equal(reads.asked.length, whole.images.length);
+    assert.ok(reads.most() > 1);
   });
 
   it("saves what it has when the files of the Items are slow to read, and goes on in the next sweep", async () => {

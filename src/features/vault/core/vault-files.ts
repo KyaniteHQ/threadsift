@@ -16,8 +16,10 @@ import { mirrorFiles } from "../../../core/schema/vault-tables.ts";
 import { parkVaultNote } from "../../../core/vault-queue/vault-queue.ts";
 import type { PendingVaultNote } from "../../../core/vault-queue/vault-queue.ts";
 import { itemPlanner } from "../../item-note/core/plan-source.ts";
-import { vaultContent } from "./vault-content.ts";
-import { vaultNotePath } from "./vault-paths.ts";
+import { storedFilesOfItems } from "../../item/core/media-reads.ts";
+import { vaultFilePath, vaultNotePath } from "./vault-paths.ts";
+import { readingAhead } from "./vault-read-ahead.ts";
+import type { ReadAhead } from "./vault-read-ahead.ts";
 import { subjectFiles } from "./vault-subject-files.ts";
 import type { Reader, SubjectFiles } from "./vault-subject-files.ts";
 
@@ -68,12 +70,14 @@ function inWriteOrder(
 type SavedFiles = ReadonlyArray<Readonly<typeof mirrorFiles.$inferSelect>>;
 
 interface FileReader extends Reader {
+  readonly ahead: ReadAhead;
   readonly note: PendingVaultNote;
   readonly remote: Readonly<ReadonlyMap<string, VaultHeld>>;
   readonly saved: SavedFiles;
 }
 
 interface BatchReader extends Reader {
+  readonly ahead: ReadAhead;
   readonly filesOf: (subject: VaultSubject) => Promise<SubjectFiles>;
   readonly savedOf: (subject: VaultSubject) => SavedFiles;
   readonly readUntil: number;
@@ -113,7 +117,7 @@ function alreadyWritten(reader: FileReader, file: VaultFile): boolean {
   );
 }
 
-async function prepareFile(reader: FileReader, file: VaultFile) {
+async function prepareFile(reader: FileReader, file: VaultFile, taken: number) {
   const held = reader.remote.get(file.path);
   const progress = {
     path: file.path,
@@ -126,7 +130,7 @@ async function prepareFile(reader: FileReader, file: VaultFile) {
       change: held === undefined ? null : { ...progress, kind: "delete" as const, version: null },
     };
   }
-  const bytes = await vaultContent({ ports: reader.ports, file, signal: reader.signal });
+  const bytes = await reader.ahead.contentOf(file, taken);
   const version = await reader.target.versionOf(bytes);
   const unchanged = held?.kind === "ours" && held.version === version;
   return {
@@ -147,7 +151,7 @@ async function prepareFiles(
   const size = vaultFileSize(file);
   if (size > VAULT_FILE_BYTES) throw new VaultNoteFailure("file-too-large");
   if (taken.bytes + size > budget) return { ...taken, complete: false };
-  const result = await prepareFile(reader, file);
+  const result = await prepareFile(reader, file, VAULT_FILE_BYTES - budget + taken.bytes);
   const next = {
     changes: result.change === null ? taken.changes : [...taken.changes, result.change],
     progress: [...taken.progress, result.progress],
@@ -179,6 +183,22 @@ async function prepareSubject(
   return { ...prepared, oversized, logMonthsChanged };
 }
 
+async function preparedOrParked(
+  reader: BatchReader,
+  note: PendingVaultNote,
+  budget: number,
+): Promise<Awaited<ReturnType<typeof prepareSubject>> | null> {
+  try {
+    return await prepareSubject(reader, note, budget);
+  } catch (error) {
+    if (!(error instanceof VaultNoteFailure)) throw error;
+    await parkVaultNote(reader.ports.db, note, error);
+    return null;
+  } finally {
+    if (note.subject.kind === "item") reader.ahead.passed(note.subject.item);
+  }
+}
+
 async function take(
   reader: BatchReader,
   pending: ReadonlyArray<PendingVaultNote>,
@@ -187,14 +207,8 @@ async function take(
 ): Promise<VaultBatch> {
   const [note, ...rest] = pending;
   if (note === undefined) return taken;
-  let prepared: Awaited<ReturnType<typeof prepareSubject>>;
-  try {
-    prepared = await prepareSubject(reader, note, VAULT_FILE_BYTES - bytes);
-  } catch (error) {
-    if (!(error instanceof VaultNoteFailure)) throw error;
-    await parkVaultNote(reader.ports.db, note, error);
-    return take(reader, rest, taken, bytes);
-  }
+  const prepared = await preparedOrParked(reader, note, VAULT_FILE_BYTES - bytes);
+  if (prepared === null) return take(reader, rest, taken, bytes);
   const next = {
     pending: [...taken.pending, note],
     complete: prepared.complete ? [...taken.complete, note] : taken.complete,
@@ -222,21 +236,63 @@ async function readyFiles(
   return (subject) => read.get(nameOf(subject)) ?? subjectFiles(reader, subject);
 }
 
+type StoredRows = Awaited<ReturnType<typeof storedFilesOfItems>>;
+
+function filesAhead(
+  { target, savedOf }: Readonly<Pick<BatchReader, "target" | "savedOf">>,
+  pending: ReadonlyArray<PendingVaultNote>,
+  rows: StoredRows,
+) {
+  const storedOf = Map.groupBy(rows, ({ itemId }) => itemId);
+  const limit = Math.min(target.skipAbove ?? VAULT_FILE_BYTES, VAULT_FILE_BYTES);
+
+  return pending.flatMap(({ subject, sequence }) => {
+    if (subject.kind !== "item") return [];
+
+    const written = new Set(
+      savedOf(subject).flatMap((saved) => (saved.sequence === sequence ? [saved.path] : [])),
+    );
+
+    return (storedOf.get(subject.item) ?? []).flatMap(({ itemId, key, location, size }) => {
+      if (key === null || location === null || size === null || size > limit) return [];
+
+      const path = vaultFilePath(key);
+
+      return written.has(path)
+        ? []
+        : [{ itemId, file: { path, kind: "binary" as const, key, location, size } }];
+    });
+  });
+}
+
 export async function vaultFiles(
   input: Readonly<Omit<Reader, "planOf"> & { pending: ReadonlyArray<PendingVaultNote> }>,
 ): Promise<VaultBatch> {
-  const { pending } = input;
+  const { ports, pending } = input;
   const itemIds = pending.flatMap(({ subject }) => (subject.kind === "item" ? [subject.item] : []));
-  const reader = { ...input, planOf: itemPlanner(input.ports, itemIds) };
-  const [savedOf, filesOf] = await Promise.all([
-    savedFiles(input.ports.db, pending),
+  const reader = { ...input, planOf: itemPlanner(ports, itemIds) };
+  const [savedOf, filesOf, rows] = await Promise.all([
+    savedFiles(ports.db, pending),
     readyFiles(reader, pending),
+    itemIds.length === 0 ? [] : storedFilesOfItems(ports.db, itemIds),
   ]);
+  const ahead = readingAhead(input, filesAhead({ ...input, savedOf }, pending, rows));
 
-  return take(
-    { ...reader, savedOf, filesOf, readUntil: Date.now() + READING_MS },
-    pending,
-    { pending: [], complete: [], files: [], progress: [], oversized: [], logMonthsChanged: false },
-    0,
-  );
+  try {
+    return await take(
+      { ...reader, ahead, savedOf, filesOf, readUntil: Date.now() + READING_MS },
+      pending,
+      {
+        pending: [],
+        complete: [],
+        files: [],
+        progress: [],
+        oversized: [],
+        logMonthsChanged: false,
+      },
+      0,
+    );
+  } finally {
+    ahead.stop();
+  }
 }
