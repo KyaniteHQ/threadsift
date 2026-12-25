@@ -6,9 +6,10 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { digests, items } from "../../../core/schema/schema.ts";
 import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 import type { keptSelection } from "../../item/core/thread-selection.ts";
+import { relatedAfterDigest } from "../../related/core/related-after-digest.ts";
 import { publishedLinks } from "../../wiki/core/catalog.ts";
 import type { CatalogEntries } from "../../wiki/core/catalog.ts";
-import { digestIndexed, replacedTextDigested } from "./digest-published.ts";
+import { digestIndexed } from "./digest-published.ts";
 import { wikiAfterDigest } from "./digest-wiki-after.ts";
 
 interface DigestWriteInput {
@@ -33,7 +34,7 @@ export function digestWrites(
   };
 
   return [
-    ...replacedTextDigested(db, published),
+    ...relatedAfterDigest(db, published),
     ...publishedLinks(db, itemId, entries, title),
     db.delete(digests).where(eq(digests.itemId, itemId)),
     db.insert(digests).values(stored),

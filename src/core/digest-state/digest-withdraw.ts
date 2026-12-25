@@ -1,0 +1,19 @@
+import { eq } from "drizzle-orm";
+
+import { deletedUndigestedTasks, sentTextCleared } from "../ai-tasks/ai-task-rows.ts";
+import type { Database } from "../kernel/database.ts";
+import { written } from "../library-hold/change.ts";
+import { aiTasks, digests, items, itemTags } from "../schema/schema.ts";
+import { markerCleared } from "./digest-marker.ts";
+import { suppliedDropped } from "./supplied-digest.ts";
+
+export function digestWithdrawn(db: Database, itemId: number) {
+  return written([
+    db.delete(itemTags).where(eq(itemTags.itemId, itemId)),
+    db.delete(digests).where(eq(digests.itemId, itemId)),
+    suppliedDropped(db, eq(items.id, itemId)),
+    markerCleared(db, itemId),
+    deletedUndigestedTasks(db, eq(aiTasks.itemId, itemId)),
+    ...sentTextCleared(db, itemId),
+  ]);
+}

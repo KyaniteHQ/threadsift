@@ -139,10 +139,6 @@ function newTopic(db: Database, { key, name }: CatalogEntries["topic"]) {
   );
 }
 
-export function itemTagsUnlinked(db: Database, itemId: number) {
-  return db.delete(itemTags).where(eq(itemTags.itemId, itemId));
-}
-
 function linkingDigest(db: Database, itemId: number, entries: CatalogEntries, title: string) {
   const keys = entries.tagKeys;
   const nextTopic = sql`(select id from ${topics} where key = ${entries.topic.key})`;
