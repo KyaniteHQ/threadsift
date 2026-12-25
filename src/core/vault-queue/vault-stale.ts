@@ -16,7 +16,6 @@ import {
 } from "../schema/schema.ts";
 import { logMonthAt, logMonthColumn } from "../schema/vault-log-month.ts";
 import type { VaultKind } from "../schema/vault-subject.ts";
-import { vaultSettings } from "../schema/vault-tables.ts";
 import { queueVaultNote, queueVaultNotes } from "./vault-queue.ts";
 
 type When = Readonly<SQLWrapper>;
@@ -177,9 +176,5 @@ export const STALE = {
 
   monthNoteListed: (db: Database, held: When) => [logNote(db, held)] as const,
 
-  library: (db: Database) =>
-    [
-      ...LIBRARY_ORDER.map((kind) => WHOLE_LIBRARY[kind](db)),
-      db.update(vaultSettings).set({ scanPending: true }),
-    ] as const,
+  library: (db: Database) => LIBRARY_ORDER.map((kind) => WHOLE_LIBRARY[kind](db)),
 };

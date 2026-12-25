@@ -11,13 +11,15 @@ import { readAgainOnce } from "../../../core/kernel/read-again.ts";
 import { items } from "../../../core/schema/schema.ts";
 import type { ItemFilePlan, StoredFile } from "../../item-note/core/item-files.ts";
 import { itemNote, noteFileName } from "../../item-note/core/item-note.ts";
-import { itemPlanner } from "../../item-note/core/plan-source.ts";
+import { ITEM_PLAN_STATEMENTS, itemPlanner } from "../../item-note/core/plan-source.ts";
 import type { ItemPlanner } from "../../item-note/core/plan-source.ts";
 import type { ZipFile } from "./zip.ts";
 
 const TEXT = new TextEncoder();
 
-export const ITEM_STATEMENTS = 22;
+const READINGS = 2;
+
+export const ITEM_STATEMENTS = READINGS * ITEM_PLAN_STATEMENTS;
 
 class ExportFileMissing extends Error {}
 

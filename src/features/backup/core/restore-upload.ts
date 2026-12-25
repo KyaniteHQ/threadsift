@@ -6,9 +6,9 @@ import { partLength, partsOf } from "../../../core/contract/restore-contract.ts"
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { bestEffort } from "../../../core/kernel/failure-log.ts";
-import { refusedBy } from "../../../core/kernel/guards.ts";
+import { guardsCleared, refusedBy } from "../../../core/kernel/guards.ts";
 import { restoreGuard, whileOpen } from "../../../core/library-hold/restore-hold.ts";
-import { guards, restoreRuns } from "../../../core/schema/schema.ts";
+import { restoreRuns } from "../../../core/schema/schema.ts";
 import { selectedParts } from "./restore-manifest.ts";
 import { libraryIsEmpty, restoreById, startedByOlderVersion } from "./restore-state.ts";
 
@@ -46,7 +46,7 @@ export async function createRestore(
             updatedAt: now,
           })
           .returning({ id: restoreRuns.id }),
-        db.delete(guards),
+        guardsCleared(db),
       ]);
 
       if (row === undefined) throw new Error("The restore insert returned no row");

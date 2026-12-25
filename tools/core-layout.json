@@ -39,11 +39,7 @@
     "topics": ["src/features/wiki/core/"],
     "tags": ["src/features/wiki/core/"],
     "catalogVersion": ["src/features/wiki/core/"],
-    "itemTags": [
-      "src/core/digest-state/digest-stored.ts",
-      "src/core/digest-state/digest-withdraw.ts",
-      "src/features/wiki/core/"
-    ],
+    "itemTags": ["src/core/digest-state/item-tags.ts"],
     "topicPages": ["src/features/wiki/core/"],
     "topicChecks": ["src/features/wiki/core/"],
     "pins": ["src/features/wiki/core/"],
@@ -69,11 +65,7 @@
     ],
     "scheduledRuns": ["src/core/jobs/scheduled-run.ts"],
     "fileCleaning": ["src/core/compose/file-cleanup.ts"],
-    "guards": [
-      "src/core/kernel/guards.ts",
-      "src/core/library-hold/restore-hold.ts",
-      "src/features/backup/core/restore-upload.ts"
-    ],
+    "guards": ["src/core/kernel/guards.ts"],
     "libraryChanges": ["src/features/backup/core/library-changes.ts"],
     "restoreChanges": [
       "src/features/backup/core/restore-cancel.ts",
@@ -99,15 +91,15 @@
     "githubCooldown": ["src/features/github/core/"],
     "redditAccount": ["src/features/reddit/core/"],
     "redditSettings": ["src/features/reddit/core/"],
-    "vaultSettings": ["src/core/vault-queue/vault-stale.ts", "src/features/vault/core/"],
-    "mirrorNotes": ["src/core/vault-queue/vault-queue.ts", "src/features/vault/core/"],
+    "vaultSettings": ["src/features/vault/core/"],
+    "mirrorNotes": ["src/core/vault-queue/vault-queue.ts"],
     "mirrorFiles": ["src/features/vault/core/"],
     "xChecks": ["src/features/x/core/x-check-state.ts"],
     "xSettings": ["src/features/x/core/"],
     "xApiSettings": ["src/features/x/core/"],
     "xApiSpend": ["src/features/x/core/"],
     "xApiItemSpend": ["src/features/x/core/"],
-    "xVerifications": ["src/features/item/core/item-reading.ts", "src/features/x/core/"]
+    "xVerifications": ["src/core/x-verifications/x-verification-rows.ts"]
   },
   "unnamedTableWrites": [
     "src/core/compose/sealed-reseal.ts",
@@ -124,6 +116,7 @@
     "library-hold": ["change.ts", "library-identity.ts", "restore-hold.ts"],
     "stored-files": ["file-pages.ts", "file-removal.ts", "item-file-objects.ts"],
     "ai-tasks": ["ai-task-rows.ts", "ai-task-state.ts"],
+    "x-verifications": ["x-verification-rows.ts"],
     "jobs": [
       "item-status.ts",
       "job-close.ts",
@@ -147,6 +140,7 @@
       "digest-waiting.ts",
       "digest-withdraw.ts",
       "disagreement-sql.ts",
+      "item-tags.ts",
       "supplied-digest.ts"
     ],
     "vault-queue": ["vault-queue.ts", "vault-stale.ts"],
@@ -244,7 +238,13 @@
       "wiki-restored.ts"
     ],
     "github": ["github-api-wire.ts", "github-rate-limit.ts", "github-reader.ts"],
-    "vault": ["vault-failure.ts", "vault-mirror.ts", "vault-paths.ts", "vault-state.ts"],
+    "vault": [
+      "vault-failure.ts",
+      "vault-library.ts",
+      "vault-mirror.ts",
+      "vault-paths.ts",
+      "vault-state.ts"
+    ],
     "x": [
       "x-api-usage.ts",
       "x-check.ts",
@@ -265,6 +265,7 @@
     "library-hold",
     "stored-files",
     "ai-tasks",
+    "x-verifications",
     "jobs",
     "export-runs",
     "digest-state",
@@ -278,6 +279,7 @@
     "library-hold",
     "stored-files",
     "ai-tasks",
+    "x-verifications",
     "jobs",
     "export-runs",
     "digest-state",

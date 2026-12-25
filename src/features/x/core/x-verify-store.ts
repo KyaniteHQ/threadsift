@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
@@ -10,7 +10,12 @@ import type { JobWrites, SettledOutcome } from "../../../core/jobs/job-outcome.t
 import { openingItemJob } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { guardHolds } from "../../../core/kernel/guards.ts";
-import { items, xVerifications } from "../../../core/schema/schema.ts";
+import { items } from "../../../core/schema/schema.ts";
+import {
+  verificationAdvanced,
+  verificationEnded,
+  verificationStarted,
+} from "../../../core/x-verifications/x-verification-rows.ts";
 import { withdrawnFetch } from "../../item/core/fetch-result.ts";
 import { startingJudged } from "./x-verify-state.ts";
 
@@ -37,20 +42,8 @@ export function queuedVerification(
     digest: string | null;
   }>,
 ): readonly [JobWrites[number], ...JobWrites] {
-  const fresh = {
-    thread: JSON.stringify(thread),
-    digest,
-    judged: startingJudged(thread),
-  };
-
   return [
-    db
-      .insert(xVerifications)
-      .values({ itemId, revision: 0, ...fresh })
-      .onConflictDoUpdate({
-        target: xVerifications.itemId,
-        set: { revision: sql`${xVerifications.revision} + 1`, ...fresh },
-      }),
+    verificationStarted(db, itemId, { thread, digest, judged: startingJudged(thread) }),
     closeVerifyJob(db, itemId),
     reopened(db, itemId, address),
   ];
@@ -63,16 +56,7 @@ export function savedProgress(
   judged: Judged,
   thread: Readonly<XThreadValue>,
 ): BatchItem<"sqlite"> {
-  return db
-    .update(xVerifications)
-    .set({ judged, thread: JSON.stringify(thread) })
-    .where(and(eq(xVerifications.itemId, itemId), eq(xVerifications.revision, revision)));
-}
-
-function forgotten(db: Database, itemId: number, revision: number | null): BatchItem<"sqlite"> {
-  return db
-    .delete(xVerifications)
-    .where(and(eq(xVerifications.itemId, itemId), sql`${xVerifications.revision} is ${revision}`));
+  return verificationAdvanced(db, { itemId, revision }, { thread, judged });
 }
 
 export type WithdrawnNote = XReadNote | null;
@@ -83,7 +67,10 @@ export function unreadableWrites(
   revision: number | null,
   xNote: WithdrawnNote,
 ): JobWrites {
-  return [...withdrawnFetch(db, itemId, "unreadable", xNote), forgotten(db, itemId, revision)];
+  return [
+    ...withdrawnFetch(db, itemId, "unreadable", xNote),
+    verificationEnded(db, { itemId, revision }),
+  ];
 }
 
 export function guarded(
@@ -97,7 +84,7 @@ export function guarded(
 
   return {
     ...outcome,
-    writes: [...outcome.writes, forgotten(db, address.itemId, address.revision)],
+    writes: [...outcome.writes, verificationEnded(db, address)],
     precondition: {
       holds: sql`${unchanged} and ${precondition?.holds ?? sql`1`}`,
       rebuild: async () =>

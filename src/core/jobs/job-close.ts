@@ -57,13 +57,13 @@ export function closeIntakeJobs(
   const ofItem = and(eq(jobs.itemId, sql`${itemId}`), inArray(jobs.kind, INTAKE_JOB_KINDS));
   const itemJobs = db.select({ id: jobs.id }).from(jobs).where(ofItem);
 
-  return [
-    supersededTasks(
+  return {
+    superseded: supersededTasks(
       db,
       sql`${inArray(aiTasks.jobId, itemJobs)} and ${aiTasks.id} is not ${answering ?? null}`,
     ),
-    closeJobs(db, ofItem),
-  ] as const;
+    closed: closeJobs(db, ofItem),
+  };
 }
 
 export function closeVerifyJob(db: Database, itemId: number) {

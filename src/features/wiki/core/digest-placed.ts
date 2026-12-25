@@ -1,14 +1,15 @@
-import { and, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import { catalogKey } from "../../../core/contract/catalog-key.ts";
 import type { Digest } from "../../../core/contract/digest-schema.ts";
+import { itemTagsSet } from "../../../core/digest-state/item-tags.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { amongJson } from "../../../core/kernel/sql-expressions.ts";
 import { statementsOf } from "../../../core/library-hold/change.ts";
 import { loggedDigest, loggedTopic } from "../../../core/log/log-writes.ts";
-import { items, itemTags, tags, topics } from "../../../core/schema/schema.ts";
+import { items, tags, topics } from "../../../core/schema/schema.ts";
 import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 import { movedToTopic } from "../../item/core/item-rows.ts";
 import { CATALOG_VERSION, bumpVersion } from "./catalog.ts";
@@ -91,24 +92,7 @@ function linkingWrites(db: Database, itemId: number, entries: CatalogEntries, ti
       .onConflictDoNothing({ target: tags.key }),
     bumpVersion(db),
     movedToTopic(db, eq(items.id, itemId), nextTopic),
-    db
-      .delete(itemTags)
-      .where(
-        and(
-          eq(itemTags.itemId, itemId),
-          sql`${itemTags.tagId} not in (select id from ${tags} where ${amongJson(tags.key, keys)})`,
-        ),
-      ),
-    db
-      .insert(itemTags)
-      .select(
-        db
-          .select({ itemId: sql<number>`${itemId}`.as("item_id"), tagId: tags.id })
-          .from(sql`json_each(${keys}) wanted`)
-          .innerJoin(tags, sql`${tags.key} = wanted.value`)
-          .where(sql`1`),
-      )
-      .onConflictDoNothing(),
+    ...itemTagsSet(db, itemId, keys),
     openingOverview(db, nextTopic),
   ];
 }
