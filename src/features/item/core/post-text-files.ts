@@ -28,10 +28,11 @@ export async function placePostText(
   ports: Pick<JobPorts, "db" | "files">,
   job: Readonly<Pick<ClaimedItemJob, "itemId" | "attemptKey">>,
   text: string | null | undefined,
+  replaced?: ReadonlyArray<string>,
 ): Promise<PlacedText> {
   if (text === undefined) return UNCHANGED;
 
-  const superseded = await previousKeys(ports, job.itemId);
+  const superseded = replaced ?? (await previousKeys(ports, job.itemId));
   const bytes = text === null ? null : ENCODER.encode(text);
 
   if (bytes === null || bytes.length <= INLINE_TEXT_BYTES) {

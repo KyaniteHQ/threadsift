@@ -1,7 +1,9 @@
 import { and, eq } from "drizzle-orm";
+import type { SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { WaitReason } from "../contract/job-contract.ts";
+import { resultsOf } from "../kernel/batch-results.ts";
 import type { Database } from "../kernel/database.ts";
 import {
   bestEffort,
@@ -10,7 +12,7 @@ import {
   readOrAssume,
   report,
 } from "../kernel/failure-log.ts";
-import { guardHolds, guardedBatch } from "../kernel/guards.ts";
+import { guardHolds, guardedResults } from "../kernel/guards.ts";
 import { jobs } from "../schema/schema.ts";
 import type { JobClaim, JobRow } from "../schema/schema.ts";
 import { deleteQuietly } from "../stored-files/file-removal.ts";
@@ -28,17 +30,36 @@ import type {
   SettledOutcome,
 } from "./job-outcome.ts";
 import { nextStaleRequeues, staleDelayMs } from "./job-retry.ts";
-import { enqueueQuietly, enqueueSubjectJobs, holding } from "./job-rows.ts";
+import {
+  enqueueQuietly,
+  enqueueRows,
+  enqueueSubjectJobs,
+  holding,
+  openSubjectJobs,
+} from "./job-rows.ts";
+import type { OpenedJobs } from "./job-rows.ts";
 import type { JobSpec } from "./job-spec.ts";
 import { deferredDue } from "./job-waiting.ts";
 
-function writeWhileHolding(
+function whileHolding(job: JobClaim, also?: Readonly<SQLWrapper>): Readonly<SQLWrapper> {
+  return and(holding(job), also) ?? holding(job);
+}
+
+async function closed(
   db: Database,
-  job: JobClaim,
-  writes: ReadonlyArray<BatchItem<"sqlite">>,
-  precondition?: Readonly<Precondition>,
-) {
-  return guardedBatch(db, and(holding(job), precondition?.holds) ?? holding(job), writes);
+  job: Readonly<ClaimedRow>,
+  condition: Readonly<SQLWrapper>,
+  writes: JobWrites,
+): Promise<OpenedJobs | null> {
+  const opened = openSubjectJobs(db, job);
+  const all = [...writes, ...opened];
+  const results = await guardedResults(db, condition, all);
+
+  if (results === null) return null;
+
+  const resultOf = resultsOf(all, results);
+
+  return opened.flatMap((read) => resultOf(read));
 }
 
 function logClaimLost(job: Readonly<Pick<JobRow, "id" | "attempts">>): void {
@@ -66,35 +87,32 @@ async function finish(
 ): Promise<"done" | "lost" | Readonly<Precondition>> {
   const { db } = ports;
 
-  const wrote = await writeWhileHolding(
-    db,
-    job,
-    [
-      ...writes,
-      ...closeJob(db, job, attempts),
-      ...(closing.closing?.(db, job, { kind: "closed" }) ?? []),
-      ...continuation,
-    ],
-    precondition,
-  );
+  const opened = await closed(db, job, whileHolding(job, precondition?.holds), [
+    ...writes,
+    ...closeJob(db, job, attempts),
+    ...(closing.closing?.(db, job, { kind: "closed" }) ?? []),
+    ...continuation,
+  ]);
 
-  if (!wrote && precondition !== undefined && (await guardHolds(db, holding(job)))) {
+  if (opened === null && precondition !== undefined && (await guardHolds(db, holding(job)))) {
     return precondition;
   }
 
-  await afterClose(ports, job, wrote, files, closing);
+  await afterClose(ports, job, opened, files, closing);
 
-  return wrote ? "done" : "lost";
+  return opened === null ? "lost" : "done";
 }
 
 async function afterClose(
   ports: JobPorts,
   job: Readonly<ClaimedRow>,
-  wrote: boolean,
+  opened: OpenedJobs | null,
   files: JobFiles,
   closing: JobClosing,
 ): Promise<void> {
-  await enqueueSubjectJobs(ports, job);
+  const wrote = opened !== null;
+
+  await (wrote ? enqueueRows(ports, opened) : enqueueSubjectJobs(ports, job));
 
   await closing.afterClosed?.(ports, job, wrote);
 
@@ -112,13 +130,13 @@ export async function exhaust(
   const { db } = ports;
   const sameInput = spec.inputCurrent?.(job);
 
-  const wrote = await guardedBatch(db, and(holding(job), sameInput) ?? holding(job), [
+  const opened = await closed(db, job, whileHolding(job, sameInput), [
     ...(spec.exhausted?.(db, job) ?? []),
     ...closeJob(db, job, attempts),
     ...(spec.closing?.(db, job, { kind: "closed" }) ?? []),
   ]);
 
-  if (!wrote && sameInput !== undefined && (await guardHolds(db, holding(job)))) {
+  if (opened === null && sameInput !== undefined && (await guardHolds(db, holding(job)))) {
     await queueLater(ports, job, {
       until: Date.now(),
       attempts: job.attempts,
@@ -130,7 +148,7 @@ export async function exhaust(
     return;
   }
 
-  await afterClose(ports, job, wrote, NO_FILES, spec);
+  await afterClose(ports, job, opened, NO_FILES, spec);
 }
 
 export async function queueLater(
@@ -154,7 +172,8 @@ export async function queueLater(
     closing: JobClosing;
   }>,
 ): Promise<void> {
-  const wrote = await writeWhileHolding(ports.db, job, [
+  const due = ports.db.select({ at: jobs.nextAttemptAt }).from(jobs).where(eq(jobs.id, job.id));
+  const all = [
     ...writes,
     ports.db
       .update(jobs)
@@ -168,19 +187,20 @@ export async function queueLater(
       })
       .where(eq(jobs.id, job.id)),
     ...(closing.closing?.(ports.db, job, { kind: "deferred", wait }) ?? []),
-  ]);
+    due,
+  ];
+  const results = await guardedResults(ports.db, holding(job), all);
 
-  if (wrote) {
-    const [due] = await ports.db
-      .select({ at: jobs.nextAttemptAt })
-      .from(jobs)
-      .where(eq(jobs.id, job.id));
-
-    await enqueueQuietly(ports, [job.id], Math.max(0, (due?.at ?? until) - Date.now()));
-  } else {
+  if (results === null) {
     logClaimLost(job);
     await closing.afterClosed?.(ports, job, false);
+
+    return;
   }
+
+  const [saved] = resultsOf(all, results)(due);
+
+  await enqueueQuietly(ports, [job.id], Math.max(0, (saved?.at ?? until) - Date.now()));
 }
 
 async function writeOutcome(

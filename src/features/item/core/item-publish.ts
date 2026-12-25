@@ -13,9 +13,10 @@ import { pageDiscarded } from "./captured-page.ts";
 import { mediaWrites } from "./media-writes.ts";
 import { settledSequence, storedSequence } from "./publish-sequence.ts";
 import type { ItemAt } from "./publish-sequence.ts";
+import type { ReplacedContent } from "./replaced-content.ts";
 import { fetchedRepository, repositoryWrites } from "./repositories.ts";
 import { settle } from "./settle.ts";
-import { compared } from "./text-compared.ts";
+import { compared, comparedOf } from "./text-compared.ts";
 import { ownerOfItem, threadWrites } from "./thread-store.ts";
 
 export interface FetchedContent {
@@ -24,6 +25,7 @@ export interface FetchedContent {
   readonly images: ReadonlyArray<MediaRowValue>;
   readonly files: JobFiles;
   readonly supplied: SuppliedDigest | null;
+  readonly replaced?: ReplacedContent | undefined;
 }
 
 function archivedOf(concluded: Readonly<Concluded>) {
@@ -52,7 +54,7 @@ export function publishFetched(
   content: Readonly<FetchedContent>,
 ): Promise<SettledOutcome> | SettledOutcome {
   const { db } = ports;
-  const { concluded, columns, images, files, supplied } = content;
+  const { concluded, columns, images, files, supplied, replaced } = content;
   const { postText, ...settled } = settle(concluded, Date.now());
   const archived = archivedOf(concluded);
   const storesText = (postText !== undefined && postText !== null) || archived !== null;
@@ -75,7 +77,13 @@ export function publishFetched(
 
   if (postText === undefined) return settledSequence(db, at, sequence);
 
-  const stored = async (): Promise<AnchoredOutcome> =>
+  const fresh = {
+    postText,
+    thread: archived?.thread ?? null,
+    description: fetchedRepository(concluded)?.description ?? null,
+  };
+
+  const stored = async (read?: Readonly<ReplacedContent>): Promise<AnchoredOutcome> =>
     storedSequence(
       db,
       at,
@@ -83,15 +91,15 @@ export function publishFetched(
         ...sequence,
         postText,
         nodes: archived?.thread.nodes,
-        compared: await compared(ports, job.itemId, {
-          postText,
-          thread: archived?.thread ?? null,
-          description: fetchedRepository(concluded)?.description ?? null,
-        }),
+        compared:
+          read === undefined
+            ? await compared(ports, job.itemId, fresh)
+            : await comparedOf(ports.files, job.itemId, read.text, fresh),
         digestsAgain: false,
       },
-      stored,
+      () => stored(),
+      read?.anchors,
     );
 
-  return stored();
+  return stored(replaced);
 }

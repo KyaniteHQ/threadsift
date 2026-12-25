@@ -1,4 +1,4 @@
-import { and, eq, or, sql } from "drizzle-orm";
+import { and, eq, inArray, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import { catalogKey, renamedTags } from "../../../core/contract/catalog-key.ts";
@@ -6,7 +6,7 @@ import type { Digest } from "../../../core/contract/digest-schema.ts";
 import type { MergeKind } from "../../../core/contract/proposal-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
-import { pins } from "../../../core/schema/schema.ts";
+import { pins, tags } from "../../../core/schema/schema.ts";
 import { MERGE, acrossKinds } from "./merge-kinds.ts";
 import type { Side } from "./merge-unit.ts";
 
@@ -97,14 +97,43 @@ export async function survivorOf(db: Database, kind: MergeKind, key: string): Pr
   return survivor ?? null;
 }
 
-export async function pinnedDigest(
-  db: Database,
-  digest: Readonly<Pick<Digest, "tags" | "topic">>,
-): Promise<PinnedDigest> {
-  const tagKeys = [...new Set(digest.tags.map((name) => catalogKey(name)))];
-  const topicKey = catalogKey(digest.topic);
+type Named = Readonly<Pick<Digest, "tags" | "topic">>;
 
-  const found = await pinsFor(db, tagKeys, topicKey);
+function keysOf(digest: Named) {
+  return {
+    tagKeys: [...new Set(digest.tags.map((name) => catalogKey(name)))],
+    topicKey: catalogKey(digest.topic),
+  };
+}
+
+export function pinReads(db: Database, digest: Named) {
+  const { tagKeys, topicKey } = keysOf(digest);
+
+  return [
+    pinsFor(db, tagKeys, topicKey),
+    db
+      .select({ key: tags.key, name: tags.name })
+      .from(tags)
+      .where(
+        or(
+          among(tags.key, tagKeys),
+          inArray(
+            tags.id,
+            db
+              .select({ id: sql<number>`${pins.intoTagId}` })
+              .from(pins)
+              .where(and(eq(pins.kind, "tag-merge"), among(pins.fromKey, tagKeys))),
+          ),
+        ),
+      ),
+  ] as const;
+}
+
+export function pinnedDigest(
+  digest: Named,
+  found: Awaited<ReturnType<typeof pinsFor>>,
+): PinnedDigest {
+  const { tagKeys, topicKey } = keysOf(digest);
 
   const tagPins = new Map(
     found.filter(({ kind }) => kind === "tag-merge").map((row) => [row.key, row]),

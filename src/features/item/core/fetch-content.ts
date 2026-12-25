@@ -5,8 +5,8 @@ import type { Concluded } from "../../source/core/details.ts";
 import type { StoredThread } from "../../source/core/stored-thread.ts";
 import { publishFetched } from "./item-publish.ts";
 import type { FetchedContent } from "./item-publish.ts";
-import { mediaKeysOf } from "./media-writes.ts";
 import { placePostText } from "./post-text-files.ts";
+import { replacedContent } from "./replaced-content.ts";
 import { fetchedThread, postTextOf } from "./settle.ts";
 import { storeMedia } from "./store-media.ts";
 
@@ -19,11 +19,8 @@ async function settledContent(
 ): Promise<FetchedContent> {
   const stored = await storeMedia(ports, job, fetched, deadline);
   const postText = postTextOf(stored.fetched);
-
-  const [placed, replacedMedia] = await Promise.all([
-    placePostText(ports, job, postText),
-    postText === undefined ? [] : mediaKeysOf(ports.db, job.itemId),
-  ]);
+  const replaced = postText === undefined ? undefined : await replacedContent(ports.db, job.itemId);
+  const placed = await placePostText(ports, job, postText, replaced?.files);
 
   return {
     concluded: stored.fetched,
@@ -31,8 +28,9 @@ async function settledContent(
     images: stored.rows,
     files: {
       written: [...placed.files.written, ...stored.written],
-      superseded: [...placed.files.superseded, ...replacedMedia],
+      superseded: placed.files.superseded,
     },
+    replaced,
     supplied,
   };
 }
