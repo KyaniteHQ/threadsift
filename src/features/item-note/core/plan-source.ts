@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 
 import {
   DIGEST_VIEW_COLUMNS,
@@ -14,6 +14,7 @@ import { relatedOfItems } from "../../item/core/digest-reads.ts";
 import { storedFilesOfItems } from "../../item/core/media-reads.ts";
 import { POST_TEXT_FILE, postTextOf } from "../../item/core/post-text.ts";
 import {
+  STORED_COMMENTS,
   STORED_THREAD_COLUMNS,
   keptNodesOfItem,
   keptRowsOfItems,
@@ -74,8 +75,6 @@ function plannedReads(db: Database, itemIds: ReadonlyArray<number>) {
 }
 
 type PlannedRows = Awaited<ReturnType<typeof plannedReads>>;
-
-export const ITEM_PLAN_STATEMENTS: PlannedRows["length"] = 6;
 
 export interface PlannedItem {
   readonly links: Readonly<
@@ -143,6 +142,50 @@ export type ItemPlanner = (itemId: number) => Promise<PlannedItem | null>;
 
 const PLANS_AT_ONCE = 12;
 
+const SIZED_PLANS_AT_ONCE = 100;
+
+const PLANNED_BYTES = 1024 * 1024;
+
+const COMMENT_BYTES = 256;
+
+export interface SizedItem {
+  readonly id: number;
+  readonly bytes: number;
+}
+
+export const PLAN_BYTES = sql<number>`coalesce(octet_length(${items.postText}), 0) + ${STORED_COMMENTS} * ${COMMENT_BYTES}`;
+
+type Group = ReadonlyArray<number>;
+
+function alike(itemIds: ReadonlyArray<number>): ReadonlyArray<Group> {
+  return Array.from({ length: Math.ceil(itemIds.length / PLANS_AT_ONCE) }, (_, at) =>
+    itemIds.slice(at * PLANS_AT_ONCE, (at + 1) * PLANS_AT_ONCE),
+  );
+}
+
+function bySize(sized: ReadonlyArray<SizedItem>): ReadonlyArray<Group> {
+  const groups: Array<Array<number>> = [];
+  let bytes = 0;
+
+  for (const item of sized) {
+    const open = groups.at(-1);
+
+    if (
+      open === undefined ||
+      open.length === SIZED_PLANS_AT_ONCE ||
+      bytes + item.bytes > PLANNED_BYTES
+    ) {
+      groups.push([item.id]);
+      bytes = item.bytes;
+    } else {
+      open.push(item.id);
+      bytes += item.bytes;
+    }
+  }
+
+  return groups;
+}
+
 async function planAlone(
   ports: Readonly<Pick<Ports, "db" | "files">>,
   itemId: number,
@@ -152,25 +195,22 @@ async function planAlone(
   return (await plans.get(itemId)?.()) ?? null;
 }
 
-export function itemPlanner(
+function plannerOf(
   ports: Readonly<Pick<Ports, "db" | "files">>,
-  itemIds: ReadonlyArray<number>,
+  groups: ReadonlyArray<Group>,
 ): ItemPlanner {
-  let held: { readonly first: number; readonly plans: Promise<ItemPlans> } | null = null;
+  const groupOf = new Map(groups.flatMap((group) => group.map((id) => [id, group] as const)));
+  let held: { readonly group: Group; readonly plans: Promise<ItemPlans> } | null = null;
   const asked = new Set<number>();
 
   return async (itemId) => {
-    const at = itemIds.indexOf(itemId);
+    const group = groupOf.get(itemId);
 
-    if (at === -1 || asked.has(itemId)) return planAlone(ports, itemId);
+    if (group === undefined || asked.has(itemId)) return planAlone(ports, itemId);
 
     asked.add(itemId);
 
-    const first = at - (at % PLANS_AT_ONCE);
-
-    if (held?.first !== first) {
-      held = { first, plans: readItemPlans(ports, itemIds.slice(first, first + PLANS_AT_ONCE)) };
-    }
+    if (held?.group !== group) held = { group, plans: readItemPlans(ports, group) };
 
     const { plans } = held;
 
@@ -182,4 +222,18 @@ export function itemPlanner(
       throw error;
     }
   };
+}
+
+export function itemPlanner(
+  ports: Readonly<Pick<Ports, "db" | "files">>,
+  itemIds: ReadonlyArray<number>,
+): ItemPlanner {
+  return plannerOf(ports, alike(itemIds));
+}
+
+export function sizedItemPlanner(
+  ports: Readonly<Pick<Ports, "db" | "files">>,
+  sized: ReadonlyArray<SizedItem>,
+): ItemPlanner {
+  return plannerOf(ports, bySize(sized));
 }
