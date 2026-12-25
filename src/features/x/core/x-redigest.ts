@@ -1,11 +1,10 @@
 import { digestAfterFetch } from "../../../core/digest-state/digest-opening.ts";
 import type { OpenedJobs } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { sequence, written } from "../../../core/library-hold/change.ts";
+import { sequence } from "../../../core/library-hold/change.ts";
 import type { Change } from "../../../core/library-hold/change.ts";
-import { redigestedItem } from "../../item/core/item-withdrawal.ts";
-import type { Redigested } from "../../item/core/item-withdrawal.ts";
-import { latestThreadMoved } from "../../item/core/thread-removal.ts";
+import { itemRedigested } from "../../item/core/content-withdraw.ts";
+import type { Redigested } from "../../item/core/content-withdraw.ts";
 import { digestWithdrawn } from "./x-derived-withdraw.ts";
 
 export function redigested(
@@ -14,11 +13,9 @@ export function redigested(
   { generation, ...replaced }: Readonly<Redigested>,
 ): Change<OpenedJobs> {
   const digest = digestAfterFetch(db, { itemId, unchanged: false });
-  const next = generation + 1;
   const steps = sequence({
     digest: digestWithdrawn(db, itemId),
-    thread: written(latestThreadMoved(db, itemId, next)),
-    item: written(redigestedItem(db, itemId, { ...replaced, generation: next })),
+    item: itemRedigested(db, itemId, { ...replaced, generation: generation + 1 }),
     opened: { before: [], writes: digest.writes, read: digest.opened },
   });
 

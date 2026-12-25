@@ -5,11 +5,8 @@ import { fileRouteOf } from "../../../core/contract/file-keys.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { highlights, media, xPosts } from "../../../core/schema/schema.ts";
 import type { HighlightRow } from "../../../core/schema/schema.ts";
-import { postTextCut } from "../../item/core/item-withdrawal.ts";
-import { mediaDropped } from "../../item/core/media-removal.ts";
-import { xPostsCut } from "../../item/core/thread-removal.ts";
-import { authorWithdrawal } from "./x-author-withdraw.ts";
-import type { AuthorsShown } from "./x-author-withdraw.ts";
+import { lostHighlightsWithdrawn, passageWithdrawn } from "../../item/core/content-withdraw.ts";
+import type { AuthorsShown } from "../../item/core/content-withdraw.ts";
 import { postTitle } from "./x-joined-post.ts";
 import { heldOutside } from "./x-passage-highlights.ts";
 import { passageCut } from "./x-passage.ts";
@@ -86,26 +83,14 @@ function cutWrites(
   const root = stored.posts.find(({ role }) => role === "post");
   const title = root === undefined ? null : postTitle(text, root.author);
   const photos = withdrawnPhotos(stored.files, { before, text });
-  const authors = authorWithdrawal(db, itemId, stored.shown, {
-    ids: new Set(cut.removed),
-    olderThreads: true,
-  });
+  const passage = passageWithdrawn(
+    db,
+    itemId,
+    { postText: text, title, projection, posts: cut, highlights: { lost, kept }, photos },
+    stored.shown,
+  );
 
-  return {
-    fetched: { postText: text, title },
-    removed: cut.removed.length,
-    keys: [...photos.map(({ key }) => key), ...authors.keys],
-    writes: [
-      ...xPostsCut(db, itemId, cut),
-      ...postTextCut(db, itemId, { lost, cut: { kept, projection, title, postText: text } }),
-      ...authors.writes,
-      mediaDropped(
-        db,
-        itemId,
-        photos.map(({ id }) => id),
-      ),
-    ],
-  };
+  return { ...passage, fetched: { postText: text, title }, removed: cut.removed.length };
 }
 
 export function passageWrites(
@@ -122,7 +107,7 @@ export function passageWrites(
       fetched: null,
       removed: 0,
       keys: [],
-      writes: postTextCut(db, itemId, { lost, cut: null }),
+      writes: lostHighlightsWithdrawn(db, itemId, lost),
     };
   }
 

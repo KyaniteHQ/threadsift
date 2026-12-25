@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 import type { Instance } from "./instance.ts";
 import { digestOf } from "./x-intake-bodies.ts";
 
@@ -33,4 +35,24 @@ export async function filedXItem(instance: Instance, itemId: number): Promise<nu
   instance.database.exec("update items set title = 'Saved', author = 'saver' where id = ?", itemId);
 
   return itemId;
+}
+
+const Names = z.object({ name: z.string() });
+const Rows = z.record(z.string(), z.unknown());
+
+export function itemRows({ database: { rows } }: Instance, itemId: number) {
+  const tables = rows(
+    Names,
+    "select m.name from sqlite_master m join pragma_table_info(m.name) c on c.name = 'item_id' where m.type = 'table' order by m.name",
+  );
+
+  return {
+    items: rows(Rows, "select * from items where id = ?", itemId),
+    ...Object.fromEntries(
+      tables.map(({ name }) => [
+        name,
+        rows(Rows, `select * from ${name} where item_id = ? order by rowid`, itemId),
+      ]),
+    ),
+  };
 }

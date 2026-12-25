@@ -4,8 +4,8 @@ import { spellingOf } from "../../../core/contract/link-place.ts";
 import { written } from "../../../core/library-hold/change.ts";
 import { digestXPosts } from "../../../core/schema/schema.ts";
 import { copiesOf, capturedFiles } from "../../../core/stored-files/item-file-objects.ts";
+import { authorsShownReads } from "../../item/core/content-withdraw.ts";
 import { redigestedItemReads } from "../../item/core/item-withdrawal.ts";
-import { authorReads } from "./x-author-withdraw.ts";
 import { withdrawnPost } from "./x-check-withdraw.ts";
 import type { WithdrawPorts } from "./x-check-withdraw.ts";
 import { dependentsWithdrawn } from "./x-derived-withdraw.ts";
@@ -35,7 +35,7 @@ async function snapshot(db: WithdrawPorts["db"], itemId: number) {
     ...storedState(db, itemId),
     ...redigestedItemReads(db, itemId),
     ...passageReads(db, itemId),
-    ...authorReads(db, itemId),
+    ...authorsShownReads(db, itemId),
     db.select({ id: digestXPosts.id }).from(digestXPosts).where(eq(digestXPosts.itemId, itemId)),
   ] as const);
 

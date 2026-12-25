@@ -88,14 +88,14 @@ export async function picturesOf(instance: Instance, itemId: number) {
   };
 }
 
-export function quoting(statusId: string, quoted: string) {
+export function quoting(statusId: string, quoted: string, text = "The quoted words.") {
   const read = thread([], { id: statusId });
 
   return XThreadSchema.parse({
     ...read,
     post: {
       ...read.post,
-      quoted: [{ id: quoted, author: "carol", text: "The quoted words.", postedAt: null }],
+      quoted: [{ id: quoted, author: "carol", text, postedAt: null }],
     },
   });
 }
