@@ -1,8 +1,9 @@
-import { and, asc, desc, eq, inArray, isNotNull, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, lte, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { DigestId } from "../../../core/contract/digest-schema.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { among } from "../../../core/kernel/sql-expressions.ts";
 import { digests, items, topicChecks, topics } from "../../../core/schema/schema.ts";
 import {
   EMPTY_FILL,
@@ -16,7 +17,8 @@ import { decidedPairs } from "./disagreement-pins.ts";
 import { DISAGREEMENT_ITEMS } from "./disagreement-task.ts";
 import { digestedCount } from "./topic-coverage.ts";
 
-const TOPICS_PAGE = 20;
+const FIRST_TOPICS = 20;
+const TOPICS_PAGE = 250;
 
 export function membersOf(topicId: Readonly<SQLWrapper>): SQL<string | null> {
   return sql`(select group_concat(newest.id || ':' || newest.digest, ',' order by newest.id) from (select member.id as id, kept.id as digest from ${items} as member join ${digests} as kept on kept.item_id = member.id where member.topic_id = ${topicId} order by member.saved_at desc, member.id desc limit ${DISAGREEMENT_ITEMS}) as newest)`;
@@ -53,7 +55,7 @@ function newestItemsOf(db: Database, topicIds: ReadonlyArray<number>) {
     })
     .from(items)
     .innerJoin(digests, eq(digests.itemId, items.id))
-    .where(and(isNotNull(items.topicId), inArray(items.topicId, [...topicIds])))
+    .where(and(isNotNull(items.topicId), among(items.topicId, topicIds)))
     .as("compared");
 
   return db
@@ -98,8 +100,10 @@ async function withPage(
 ): Promise<DisagreementFill> {
   const rows = await newestItemsOf(db, topicIds);
 
+  const byTopic = Map.groupBy(rows, ({ topicId }) => topicId);
+
   const found = topicIds.flatMap((id) => {
-    const candidate = candidateOf(rows.filter(({ topicId }) => topicId === id));
+    const candidate = candidateOf(byTopic.get(id) ?? []);
 
     return candidate === null ? [] : [candidate];
   });
@@ -116,12 +120,13 @@ async function gather(
   db: Database,
   fill: DisagreementFill,
   topicIds: ReadonlyArray<number>,
+  page = FIRST_TOPICS,
 ): Promise<DisagreementFill> {
   if (topicIds.length === 0 || hasNoRoomForAnother(fill)) return fill;
 
-  const next = await withPage(db, fill, topicIds.slice(0, TOPICS_PAGE));
+  const next = await withPage(db, fill, topicIds.slice(0, page));
 
-  return gather(db, next, topicIds.slice(TOPICS_PAGE));
+  return gather(db, next, topicIds.slice(page), TOPICS_PAGE);
 }
 
 export async function readDisagreementInput(db: Database) {
