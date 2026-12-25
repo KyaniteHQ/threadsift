@@ -1,10 +1,7 @@
-import { sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
 import type { Link } from "../../../core/contract/links.ts";
-import { items } from "../../../core/schema/schema.ts";
-import { holdsCapturedPage } from "../../item/core/captured-page.ts";
-import { HOLDS_CONTENT } from "../../item/core/holds-content.ts";
+import { holdsNoContent } from "../../item/core/holds-content.ts";
 import { awaitsThread, ownerOf } from "../../item/core/thread-store.ts";
 import type { StoredThread } from "../../source/core/stored-thread.ts";
 import { holdsAtLeastAllStoredReplies } from "../../x/core/x-stored-replies.ts";
@@ -19,13 +16,6 @@ export type NeedsDelete = { readonly kind: "needs-delete" };
 
 export type ContentPolicy = "replace" | "only-without-content";
 export type ThreadPolicy = ContentPolicy | "fill";
-
-export function withoutContent(normalizedUrl: string) {
-  const { id } = ownerOf(normalizedUrl);
-
-  return sql`not exists (select 1 from ${items} where ${items.normalizedUrl} = ${normalizedUrl} and ${HOLDS_CONTENT})
-    and not ${holdsCapturedPage(id)}`;
-}
 
 export type Refusal = NeedsDelete | NotWaiting | Invalid<"content">;
 
@@ -50,7 +40,7 @@ export function requirementOf(
   if (policy === "fill") return { holds: awaitsThread(place.normalizedUrl), refusal: NOT_WAITING };
 
   if (policy === "only-without-content") {
-    return { holds: withoutContent(place.normalizedUrl), refusal: { kind: "needs-delete" } };
+    return { holds: holdsNoContent(place.normalizedUrl), refusal: { kind: "needs-delete" } };
   }
 
   if (place.kind !== "x-post" || thread.source !== "x") return undefined;

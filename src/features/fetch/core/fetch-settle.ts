@@ -2,11 +2,11 @@ import type { ClaimedIntakeJob, JobOutcome, JobPorts } from "../../../core/jobs/
 import { isLastAttempt } from "../../../core/jobs/job-retry.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { settledFetch } from "../../item/core/fetch-content.ts";
-import { failedFetch } from "../../item/core/fetch-result.ts";
+import { rateLimitedFetch } from "../../item/core/fetch-result.ts";
 import type { Fetched } from "../../source/core/details.ts";
 
 function rateLimitGaveUp(db: Database, job: Readonly<ClaimedIntakeJob>): JobOutcome {
-  return { writes: failedFetch(db, job.itemId, "rate-limited", null), failedAttempt: true };
+  return { writes: rateLimitedFetch(db, job.itemId), failedAttempt: true };
 }
 
 function waitingOutcome(

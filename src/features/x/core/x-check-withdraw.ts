@@ -7,11 +7,11 @@ import type { Ports } from "../../../core/kernel/ports.ts";
 import { beforeWrites } from "../../../core/library-hold/change.ts";
 import type { Change } from "../../../core/library-hold/change.ts";
 import { items } from "../../../core/schema/schema.ts";
-import { contentWithdrawn } from "../../item/core/content-withdraw.ts";
+import { awaitsWithdrawal, contentWithdrawn } from "../../item/core/content-withdraw.ts";
 import { readingStopped } from "../../item/core/item-reading.ts";
 import type { Counted, Holding } from "./x-check-state.ts";
 import { dependentsWithdrawn, digestWithdrawn } from "./x-derived-withdraw.ts";
-import { awaitsWithdrawal, committedUnlessHeld, unmoved } from "./x-reply-withdraw.ts";
+import { committedUnlessHeld, unmoved } from "./x-reply-withdraw.ts";
 import type { Withdrawn } from "./x-reply-withdraw.ts";
 import { deletedFilesQuietly, itemFileKeys } from "./x-withdraw-files.ts";
 

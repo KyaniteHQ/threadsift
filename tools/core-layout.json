@@ -184,6 +184,7 @@
       "item-detail.ts",
       "item-filters.ts",
       "item-reading.ts",
+      "item-renamed.ts",
       "item-revision-read.ts",
       "item-rows.ts",
       "item-selection.ts",

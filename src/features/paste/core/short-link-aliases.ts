@@ -5,16 +5,13 @@ import { alias } from "drizzle-orm/sqlite-core";
 import { spellingOf } from "../../../core/contract/link-place.ts";
 import { parseLink } from "../../../core/contract/links.ts";
 import type { Link } from "../../../core/contract/links.ts";
-import { openingItemJob } from "../../../core/jobs/job-rows.ts";
 import type { OpenedJobs } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { holdsNoRow } from "../../../core/kernel/guards.ts";
 import type { AliasedItem } from "../../../core/kernel/link-naming.ts";
 import type { Change } from "../../../core/library-hold/change.ts";
 import { itemAliases, itemRevisions, items } from "../../../core/schema/schema.ts";
-import { STALE } from "../../../core/vault-queue/vault-stale.ts";
-import { readingStopped } from "../../item/core/item-reading.ts";
-import { renamedItem } from "../../item/core/item-rows.ts";
+import { renamedItem, renamedItemRead } from "../../item/core/item-renamed.ts";
 import { revisionRaised } from "../../item/core/revision-write.ts";
 
 const holder = alias(items, "holder");
@@ -100,52 +97,23 @@ function promotableUnresolvedItem(
   return sql`${unresolvedItemAt(short)} and ${notExists(taken)}`;
 }
 
-function promotion(db: Database, short: Readonly<ShortLinkAlias>, link: Readonly<Link>) {
-  const promotable = promotableUnresolvedItem(db, short, link.normalizedUrl);
-
-  return {
-    promotable,
-    closing: readingStopped(db, sql`(select ${items.id} from ${items} where ${promotable})`),
-    promoting: renamedItem(db, promotable, link),
-  };
-}
-
 export function promotionClosingJobs(
   db: Database,
   short: Readonly<ShortLinkAlias>,
   link: Readonly<Link>,
 ) {
-  const { closing, promoting } = promotion(db, short, link);
-
-  return [...closing, promoting] as const;
+  return renamedItem(db, promotableUnresolvedItem(db, short, link.normalizedUrl), link);
 }
 
 export function promotionMovingFirstRead(
   db: Database,
   short: Readonly<ShortLinkAlias>,
   link: Readonly<Link>,
-  { address, now }: Readonly<{ address: string; now: number }>,
+  opening: Readonly<{ address: string; now: number }>,
 ): Change<OpenedJobs> {
-  const { promotable, closing, promoting } = promotion(db, short, link);
-  const changed = sql`(${items.source}, ${items.kind}) is not (${link.source}, ${link.kind})`;
+  const promotable = promotableUnresolvedItem(db, short, link.normalizedUrl);
 
-  const opening = openingItemJob(db, {
-    kind: "fetch",
-    address,
-    now,
-    where: sql`${promotable} and ${isNull(items.fetch)}`,
-  });
-
-  return {
-    before: [],
-    writes: [
-      ...STALE.itemChanged(db, sql`${promotable} and ${changed}`),
-      ...closing,
-      opening,
-      promoting,
-    ],
-    read: (resultOf) => resultOf(opening),
-  };
+  return renamedItemRead(db, promotable, link, opening);
 }
 
 export function aliasRaised(
