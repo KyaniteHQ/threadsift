@@ -1,12 +1,12 @@
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
-import { NO_TALLY } from "../../../core/contract/export-contract.ts";
+import { openedExport } from "../../../core/export-runs/export-state.ts";
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { enqueueRows } from "../../../core/jobs/job-rows.ts";
 import { refusedBy } from "../../../core/kernel/guards.ts";
 import { heldBatch, isClosed, whileOpen } from "../../../core/library-hold/restore-hold.ts";
 import type { Closed } from "../../../core/library-hold/restore-hold.ts";
-import { exportRuns, libraryChanges } from "../../../core/schema/schema.ts";
+import { exportRuns } from "../../../core/schema/schema.ts";
 import { removeQuietly } from "./export-cleanup.ts";
 import { openingExportJob } from "./export-job.ts";
 
@@ -30,21 +30,7 @@ async function started(ports: JobPorts, now: number): Promise<Started> {
 
   try {
     const written = await heldBatch(db, [
-      db
-        .update(exportRuns)
-        .set({ state: "failed", failure: "replaced", updatedAt: now })
-        .where(eq(exportRuns.state, "ready"))
-        .returning({ id: exportRuns.id }),
-      db
-        .insert(exportRuns)
-        .values({
-          state: "running",
-          createdAt: now,
-          updatedAt: now,
-          tally: JSON.stringify(NO_TALLY),
-          changesFrom: sql`(select coalesce(max(${libraryChanges.seq}), 0) from ${libraryChanges})`,
-        })
-        .returning({ id: exportRuns.id }),
+      ...openedExport(db, now),
       openingExportJob(db, eq(exportRuns.state, "running")),
     ] as const);
     const [replaced, [run], [opened]] = written ?? [[], [], []];

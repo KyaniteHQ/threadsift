@@ -14,12 +14,8 @@ import {
 import type { Cursor } from "../../../core/contract/restore-contract.ts";
 import type { JobOutcome, JobPorts, JobWrites } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import {
-  NEW_DATABASE_IDENTITY,
-  RENAMED_TALLY,
-  databaseIdentity,
-  restoreRuns,
-} from "../../../core/schema/schema.ts";
+import { libraryRenamed } from "../../../core/library-hold/library-identity.ts";
+import { RENAMED_TALLY, restoreRuns } from "../../../core/schema/schema.ts";
 import type { RestoreRow } from "../../../core/schema/schema.ts";
 import { resetCheckProgress } from "../../x/core/x-check.ts";
 import { survivingRows } from "./restore-changes.ts";
@@ -108,10 +104,7 @@ function renamedLibrary(run: Readonly<RestoreRow>): boolean {
 
 function renaming(db: Database, run: Readonly<RestoreRow>, inserts: SQL) {
   return [
-    db
-      .update(databaseIdentity)
-      .set({ value: NEW_DATABASE_IDENTITY, noOlderOn: null })
-      .where(inserts),
+    libraryRenamed(db, inserts),
     db
       .update(restoreRuns)
       .set({ restored: tallied("restored", [[RENAMED_TALLY, sql`changes()`]]), wrote: true })

@@ -122,3 +122,13 @@ export const DIGEST_VIEW_COLUMNS = {
 export const DIGEST_SOURCE_COLUMNS = {
   digestSource: sql<boolean>`${hasDigestSource()}`.mapWith(Boolean).as("digest_source"),
 };
+
+export function digestReplaced(
+  db: Database,
+  stored: Readonly<Omit<typeof digests.$inferInsert, "id">>,
+) {
+  return [
+    db.delete(digests).where(eq(digests.itemId, stored.itemId)),
+    db.insert(digests).values(stored),
+  ] as const;
+}

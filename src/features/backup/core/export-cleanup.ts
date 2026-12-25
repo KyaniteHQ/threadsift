@@ -1,4 +1,4 @@
-import { and, eq, inArray, lt, or } from "drizzle-orm";
+import { and, eq, lt, or } from "drizzle-orm";
 
 import {
   EXPORT_CLEANUP_BATCH,
@@ -10,6 +10,7 @@ import {
   exportFilesPrefix,
   ownerIdOf,
 } from "../../../core/contract/file-keys.ts";
+import { exportExpired, exportRemoving } from "../../../core/export-runs/export-state.ts";
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { bestEffort, report } from "../../../core/kernel/failure-log.ts";
@@ -43,17 +44,11 @@ async function expiredKeys(
 }
 
 export async function removeExport({ db, files }: Readonly<CleanupPorts>, id: number) {
-  await db
-    .update(exportRuns)
-    .set({ state: "removing", updatedAt: Date.now() })
-    .where(and(eq(exportRuns.id, id), inArray(exportRuns.state, ["ready", "failed"])));
+  await exportRemoving(db, id);
 
   await removeUnder(files, exportFilesPrefix(id));
 
-  await db
-    .update(exportRuns)
-    .set({ state: "expired", updatedAt: Date.now() })
-    .where(and(eq(exportRuns.id, id), eq(exportRuns.state, "removing")));
+  await exportExpired(db, id);
 }
 
 export async function removeQuietly(ports: Readonly<CleanupPorts>, id: number): Promise<void> {

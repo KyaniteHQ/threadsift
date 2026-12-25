@@ -1,11 +1,11 @@
-import { sql } from "drizzle-orm";
+import { and, eq, isNull, lt, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import { LIBRARY_CHANGED_CODE } from "../contract/access-contract.ts";
 import type { Database } from "../kernel/database.ts";
 import { guardHolds, guardedResults } from "../kernel/guards.ts";
-import { databaseIdentity } from "../schema/schema.ts";
+import { NEW_DATABASE_IDENTITY, databaseIdentity } from "../schema/schema.ts";
 import { isClosed } from "./restore-hold.ts";
 
 export type ShownLibrary = string | null;
@@ -53,4 +53,24 @@ export async function showingLibrary(
   writes: ReadonlyArray<BatchItem<"sqlite">>,
 ): Promise<ReadonlyArray<unknown> | LibraryChanged> {
   return (await guardedResults(db, showsLibrary(shown), writes)) ?? LIBRARY_CHANGED;
+}
+
+export function libraryRenamed(db: Database, when?: SQL) {
+  return db
+    .update(databaseIdentity)
+    .set({ value: NEW_DATABASE_IDENTITY, noOlderOn: null })
+    .where(when);
+}
+
+export function markedNoOlder(db: Database, day: number, free: SQL) {
+  return db
+    .update(databaseIdentity)
+    .set({ noOlderOn: day })
+    .where(
+      and(
+        eq(databaseIdentity.id, 1),
+        free,
+        or(isNull(databaseIdentity.noOlderOn), lt(databaseIdentity.noOlderOn, day)),
+      ),
+    );
 }

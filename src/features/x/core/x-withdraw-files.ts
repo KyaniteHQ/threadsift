@@ -1,9 +1,6 @@
 import { and, eq, isNotNull } from "drizzle-orm";
 
-import {
-  removedExportObjects,
-  retiredExportRuns,
-} from "../../../core/export-runs/export-retire.ts";
+import { removedExportObjects, retiredExportRuns } from "../../../core/export-runs/export-state.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { bestEffort } from "../../../core/kernel/failure-log.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";

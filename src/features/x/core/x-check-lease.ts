@@ -2,7 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import { MINUTE_MS } from "../../../core/contract/time-units.ts";
-import { claimingRun } from "../../../core/jobs/scheduled-run.ts";
+import { claimingRun, endedRuns } from "../../../core/jobs/scheduled-run.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { bestEffort } from "../../../core/kernel/failure-log.ts";
 import { guardHolds, holdsNoRow } from "../../../core/kernel/guards.ts";
@@ -50,9 +50,7 @@ export async function underCheckLease<Result>(
 ): Promise<Result | null> {
   const task = LEASE_PREFIX + crypto.randomUUID();
   const [, claimed, [library]] = await db.batch([
-    db
-      .delete(scheduledRuns)
-      .where(sql`${LEASE_ROWS} and ${scheduledRuns.lastRunAt} <= ${now - LEASE_MS}`),
+    endedRuns(db, sql`${LEASE_ROWS} and ${scheduledRuns.lastRunAt} <= ${now - LEASE_MS}`),
     claimingRun(
       db,
       task,
@@ -73,7 +71,7 @@ export async function underCheckLease<Result>(
     throw error;
   } finally {
     await bestEffort({ event: "x-check-lease-not-released", fields: {} }, () =>
-      db.delete(scheduledRuns).where(eq(scheduledRuns.task, task)),
+      endedRuns(db, eq(scheduledRuns.task, task)),
     );
   }
 }

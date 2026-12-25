@@ -3,6 +3,7 @@ import type { SQLWrapper } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
+import { topicLogMoved } from "../../../core/log/log-writes.ts";
 import { items, logEntries, relatedItems } from "../../../core/schema/schema.ts";
 import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 import { movedToTopic } from "../../item/core/item-rows.ts";
@@ -54,9 +55,6 @@ export function topicMoves(
       sql`${relatedItems.itemId} in ${moved} or ${relatedItems.relatedId} in ${moved}`,
     ),
     movedToTopic(db, moving, survivor),
-    db
-      .update(logEntries)
-      .set({ topicId: survivor })
-      .where(and(eq(logEntries.topicId, loser), among(logEntries.id, entryIds))),
+    topicLogMoved(db, { from: loser, into: survivor, ids: entryIds }),
   ];
 }
