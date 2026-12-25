@@ -63,7 +63,8 @@ describe("Settings shows what the bot last reported about its install", () => {
       ["refused", { version: older, skill: older, refused: expected }],
       ["ahead", { version: newer, skill: newer, refused: null }],
     ];
-    const seen: Array<readonly [string, string]> = [];
+    const seen: Array<BotState> = [];
+    const startedAt = Date.now();
 
     for (const [, report] of reports) {
       const answer = await instance.sendWithToken(token, "PUT", REPORT_PATH, report);
@@ -72,12 +73,18 @@ describe("Settings shows what the bot last reported about its install", () => {
 
       const { bot } = await updateView(instance);
 
-      seen.push([bot.state, "version" in bot ? bot.version : ""]);
+      assert.ok(bot.state !== "unreported");
+      assert.ok(bot.reportedAt >= startedAt && bot.reportedAt <= Date.now());
+      seen.push({ ...bot, reportedAt: 0 });
     }
 
     assert.deepEqual(
       seen,
-      reports.map(([state, { version }]) => [state, version]),
+      reports.map(([state, { version, skill }]) =>
+        state === "skill-waits"
+          ? { state, version, reportedAt: 0, skill }
+          : { state, version, reportedAt: 0 },
+      ),
     );
   });
 

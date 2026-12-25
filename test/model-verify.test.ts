@@ -20,39 +20,50 @@ const reply = (content: string) =>
   });
 
 async function verifiedWith(answer: () => Response) {
-  const model = await listening(answer);
+  let asked = 0;
   const instance = await Instance.start({ secretKey: SECRET_KEY });
+  await using cleanup = new AsyncDisposableStack();
 
-  try {
-    await instance.setUp();
+  cleanup.defer(() => instance.close());
+  await instance.setUp();
 
-    const saved = await instance.send("PUT", "/api/settings/ai", {
-      provider: "openai-compatible",
-      baseUrl: `${model.url}/v1`,
-      model: "offline",
-      key: "not-used",
-    });
+  const model = await listening(() => {
+    asked += 1;
 
-    assert.equal(saved.status, 200, saved.body);
+    return answer();
+  });
 
-    return {
-      verified: await instance.read("POST", VERIFY_PATH, VerifyResultSchema),
-      tasks: instance.database.rows(TaskSchema, "select state, refusal from ai_tasks"),
-    };
-  } finally {
-    await instance.close();
-    await model.stop();
-  }
+  cleanup.defer(model.stop);
+
+  const saved = await instance.send("PUT", "/api/settings/ai", {
+    provider: "openai-compatible",
+    baseUrl: `${model.url}/v1`,
+    model: "offline",
+    key: "not-used",
+  });
+
+  assert.equal(saved.status, 200, saved.body);
+
+  const verified = await instance.read("POST", VERIFY_PATH, VerifyResultSchema);
+
+  return {
+    asked,
+    verified,
+    tasks: instance.database.rows(TaskSchema, "select state, refusal from ai_tasks"),
+  };
 }
 
 describe("Verify asks the saved model for one Digest", () => {
   it("shows the Digest and completes its task", async () => {
-    const { verified, tasks } = await verifiedWith(() => reply(JSON.stringify(VERIFY_ANSWER)));
+    const { asked, verified, tasks } = await verifiedWith(() =>
+      reply(JSON.stringify(VERIFY_ANSWER)),
+    );
 
     assert.equal(
       verified.kind === "done" ? verified.digest.title : verified.kind,
       VERIFY_ANSWER.title,
     );
+    assert.equal(asked, 1);
     assert.deepEqual(tasks, [{ state: "done", refusal: null }]);
   });
 
