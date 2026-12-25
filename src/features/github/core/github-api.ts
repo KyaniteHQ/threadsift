@@ -26,7 +26,7 @@ export interface Waiting {
   readonly limited: boolean;
 }
 
-type ApiOutcome = GuardOutcome<RateLimit> | Waiting;
+export type ApiOutcome = GuardOutcome<RateLimit> | Waiting;
 
 function headersFor(token: string | null): (url: string) => RequestHeaders {
   const sent =
