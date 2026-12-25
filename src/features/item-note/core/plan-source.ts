@@ -141,26 +141,43 @@ export type ItemPlanner = (itemId: number) => Promise<PlannedItem | null>;
 
 const PLANS_AT_ONCE = 12;
 
+async function planAlone(
+  ports: Readonly<Pick<Ports, "db" | "files">>,
+  itemId: number,
+): Promise<PlannedItem | null> {
+  const plans = await readItemPlans(ports, [itemId]);
+
+  return (await plans.get(itemId)?.()) ?? null;
+}
+
 export function itemPlanner(
   ports: Readonly<Pick<Ports, "db" | "files">>,
   itemIds: ReadonlyArray<number>,
 ): ItemPlanner {
-  let plans: ItemPlans = new Map();
-  let end = 0;
+  let held: { readonly first: number; readonly plans: Promise<ItemPlans> } | null = null;
   const asked = new Set<number>();
 
   return async (itemId) => {
-    if (asked.has(itemId)) return itemPlanner(ports, [itemId])(itemId);
+    const at = itemIds.indexOf(itemId);
+
+    if (at === -1 || asked.has(itemId)) return planAlone(ports, itemId);
 
     asked.add(itemId);
 
-    const at = itemIds.indexOf(itemId);
+    const first = at - (at % PLANS_AT_ONCE);
 
-    if (at >= end) {
-      end = at + PLANS_AT_ONCE;
-      plans = await readItemPlans(ports, itemIds.slice(at, end));
+    if (held?.first !== first) {
+      held = { first, plans: readItemPlans(ports, itemIds.slice(first, first + PLANS_AT_ONCE)) };
     }
 
-    return (await plans.get(itemId)?.()) ?? null;
+    const { plans } = held;
+
+    try {
+      return (await (await plans).get(itemId)?.()) ?? null;
+    } catch (error) {
+      if (held?.plans === plans) held = null;
+
+      throw error;
+    }
   };
 }
