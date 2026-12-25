@@ -71,12 +71,12 @@ export async function writeQueued(
   ports: Ports,
   paste: Readonly<Paste>,
   link: Readonly<Link>,
-  { guard, before = [], after = [] }: Readonly<Partial<Around>> = {},
+  around?: Readonly<Around>,
 ): Promise<Saved | null> {
   const { db } = ports;
   const { insert, opening, read, rest } = queuedItem(db, paste, link);
-  const writes = [...before, ...insert.guarded, ...rest, ...after];
-  const written = await heldBatch(db, writes, guard);
+  const writes = [...(around?.before ?? []), ...insert.guarded, ...rest, ...(around?.after ?? [])];
+  const written = await heldBatch(db, writes, around?.guard);
 
   if (written === null) return null;
 
