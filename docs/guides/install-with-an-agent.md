@@ -1,6 +1,6 @@
 # Install Threadsift for someone
 
-You are a coding agent, and a person asked you to install Threadsift, a reading library they host themselves. Follow one of the two paths below. You are done when their Instance answers, they have opened their library, and they know where their secrets are.
+You are a coding agent, and a person asked you to install Threadsift, a reading library they host themselves. Follow one of the two paths below. If they asked you to remove one, go to [Remove an install](#remove-an-install). You are done when their Instance answers, they have opened their library, and they know where their secrets are.
 
 You need a terminal on the person's own computer. In a cloud sandbox, tell them to paste the prompt into an agent that runs on their computer, and stop. The commands are for Bash or Zsh; on Windows, use WSL.
 
@@ -54,6 +54,7 @@ The address is `http://127.0.0.1:8080`, and the secrets file is `~/threadsift.en
    pnpm install --frozen-lockfile
    ```
 
+   If `direnv` says that `.envrc` is blocked, leave it blocked. It sets up a development shell, which an install does not need.
 3. Create the secrets, outside the checkout. The command stops if the file already exists.
 
    ```sh
@@ -67,7 +68,11 @@ The address is `http://127.0.0.1:8080`, and the secrets file is `~/threadsift.en
    ```
 
    `cf` may suggest `--temporary-account`. Sign in instead, because a temporary account is deleted after 60 minutes unless someone claims it.
-5. Run `pnpm exec cf accounts list`. If it lists more than one account, ask which one to use, and put `CLOUDFLARE_ACCOUNT_ID=<its id>` in front of every later `cf` and `pnpm run deploy` command.
+5. Run `pnpm exec cf accounts list`. If it lists more than one account, ask which one to use and save it in the checkout. `cf` reads the file `.env` there on every run, so later updates use the same account:
+
+   ```sh
+   echo 'CLOUDFLARE_ACCOUNT_ID=<its id>' >> "$HOME/threadsift/.env"
+   ```
 6. Check that the names are free. The deploy takes over a Worker, database, bucket or Queue that already has the name.
 
    ```sh
@@ -77,10 +82,14 @@ The address is `http://127.0.0.1:8080`, and the secrets file is `~/threadsift.en
    pnpm exec cf queues list --name threadsift-jobs
    ```
 
-   The names are free when the first command says that the Worker does not exist, and the others succeed and list no database `threadsift`, no bucket `threadsift-files` and no Queue `threadsift-jobs`. Any other error, such as a missing permission, is not an answer: solve it and run the command again.
+   The names are free when the first command says that the Worker does not exist, and the others succeed and list no database `threadsift`, no bucket `threadsift-files` and no Queue `threadsift-jobs`. Read the names in each list, because `total_count` can also count other buckets. Any other error, such as a missing permission, is not an answer: solve it and run the command again.
 
-   If one is taken, ask whether it is a Threadsift they want to keep. If it is, stop here and [update it](https://github.com/KyaniteHQ/threadsift/blob/main/docs/guides/self-hosting.md#update-an-instance-on-cloudflare) instead. If it is not, agree on another name, check that name the same way, and put `CLOUDFLARE_CI_OVERRIDE_WORKER_NAME=<name>` in front of every deploy, later updates included.
-7. Tell the person what the deploy creates in which account: the Worker and the D1 database `threadsift`, the R2 bucket `threadsift-files` and the Queue `threadsift-jobs`. After their yes, deploy:
+   If one is taken, ask whether it is a Threadsift they want to keep. If it is, stop here and [update it](https://github.com/KyaniteHQ/threadsift/blob/main/docs/guides/self-hosting.md#update-an-instance-on-cloudflare) instead. If it is not, agree on another name. It names all four: the Worker and the database `<name>`, the bucket `<name>-files` and the Queue `<name>-jobs`. Check them the same way, then save the name, so that later updates find this Instance instead of making a second, empty one:
+
+   ```sh
+   echo 'CLOUDFLARE_CI_OVERRIDE_WORKER_NAME=<name>' >> "$HOME/threadsift/.env"
+   ```
+7. Run `pnpm run deploy --dry-run`, which uploads nothing. The database, bucket and Queue it lists must have the names you checked. Tell the person these names, the Worker's name and the account. After their yes, deploy:
 
    ```sh
    env -u THREADSIFT_SECRET_KEY -u SETUP_CODE pnpm run deploy --secrets-file "$HOME/threadsift-secrets.env"
@@ -116,6 +125,50 @@ Send the person these steps, with the real address and file path filled in, and 
 How to keep it running:
 
 - **On this computer:** `podman start threadsift` starts it again after a restart. To reach it from other devices, read [Run Threadsift on your own server](https://github.com/KyaniteHQ/threadsift/blob/main/docs/guides/self-hosting.md#reach-it-from-other-devices).
-- **On Cloudflare:** to update, run `git pull`, `pnpm install --frozen-lockfile` and `pnpm run deploy` in `~/threadsift`, with the same variables in front as in the first deploy.
+- **On Cloudflare:** to update, run `git pull`, `pnpm install --frozen-lockfile` and `pnpm run deploy` in `~/threadsift`. Keep the folder: when it has a file `.env`, that file holds the name and the account of this Instance.
 
 For a Provider that needs more than an API key, such as Claude Code, Codex or Grok Bot, follow the [Provider setup guide](https://github.com/KyaniteHQ/threadsift/blob/main/docs/guides/providers.md).
+
+## Remove an install
+
+This deletes the library for good. Show the person the exact names you are about to delete, and offer to wait while they save an Export under **Backup** in Settings. Continue only after they say yes to those names.
+
+### From this computer
+
+```sh
+podman rm --force threadsift
+podman volume rm threadsift-data
+```
+
+Then the person deletes `~/threadsift.env`.
+
+### From Cloudflare
+
+Run these in the checkout. Its `.env` may hold another name than `threadsift`, so read it first and use that name in every command. `--force` answers the question that each command asks before it deletes.
+
+1. Find the IDs of the database and the Queue. Take the entries whose name matches exactly.
+
+   ```sh
+   pnpm exec cf d1 list --name threadsift
+   pnpm exec cf queues list --name threadsift-jobs
+   ```
+
+2. Delete the Worker first, so that nothing writes to the rest, and then the Queue and the database:
+
+   ```sh
+   pnpm exec cf workers delete threadsift --force
+   pnpm exec cf queues delete <Queue ID> --force
+   pnpm exec cf d1 delete <database ID> --force
+   ```
+
+3. Empty the bucket, because Cloudflare deletes only an empty one ([Delete buckets](https://developers.cloudflare.com/r2/buckets/delete-buckets/)). Repeat the second command until the job is complete, then delete the bucket:
+
+   ```sh
+   pnpm exec cf r2 buckets jobs create threadsift-files --job-type prefixDelete --prefix "" --force
+   pnpm exec cf r2 buckets jobs get <job ID> --bucket-name threadsift-files
+   pnpm exec cf r2 buckets delete threadsift-files --force
+   ```
+
+4. Run the checks of step 6 of [On Cloudflare](#on-cloudflare) again. You are done when all four names are free.
+
+Then the person deletes the checkout and `~/threadsift-secrets.env`. If they use `cf` for nothing else, `pnpm exec cf auth logout`, run before the checkout is gone, signs this computer out. The Workers Paid plan keeps running until they cancel it in the dashboard.

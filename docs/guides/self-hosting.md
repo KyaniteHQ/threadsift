@@ -1,6 +1,6 @@
 # Run Threadsift on your own server
 
-Start a container Instance with the [README's container instructions](../../README.md#try-it-on-your-machine), or deploy a Worker [with the Cloudflare button](#deploy-with-the-cloudflare-button) or [from a checkout](#deploy-on-cloudflare-from-a-checkout). A coding agent can do either install with you: it follows [Install Threadsift for someone](install-with-an-agent.md).
+Start a container Instance with the [README's container instructions](../../README.md#try-it-on-your-machine), or deploy a Worker [with the Cloudflare button](#deploy-with-the-cloudflare-button) or [from a checkout](#deploy-on-cloudflare-from-a-checkout). A coding agent can install Threadsift with you, or remove it: it follows [Install Threadsift for someone](install-with-an-agent.md).
 
 ## Pick an image tag
 
@@ -211,9 +211,9 @@ Use a Cloudflare account on the Workers Paid plan with R2 turned on, Node 26 or 
 
 ## Update an Instance on Cloudflare
 
-To update an Instance that you deployed from a checkout, run `git pull`, `pnpm install --frozen-lockfile` and `pnpm run deploy`. If your Worker is not called `threadsift`, put its name in front: `CLOUDFLARE_CI_OVERRIDE_WORKER_NAME=<your Worker> pnpm run deploy`. Without it you get a second, empty Worker.
+To update an Instance that you deployed from a checkout, run `git pull`, `pnpm install --frozen-lockfile` and `pnpm run deploy`. If your Worker is not called `threadsift`, save its name once in a file `.env` in the checkout, as the line `CLOUDFLARE_CI_OVERRIDE_WORKER_NAME=<your Worker>`. `cf` reads that file on every deploy. Without the name you get a second, empty Worker.
 
-A deploy looks for a database with the name of the Worker and a bucket with that name and `-files`. **If yours have other names, name them on every deploy, or the Worker starts with an empty library**: set `THREADSIFT_DATABASE` and `THREADSIFT_BUCKET` the same way. The old resources stay in your account, so a deploy with the right names brings the library back. Sign in once with `pnpm exec cf auth login` if you signed in only with Wrangler before.
+A deploy looks for a database with the name of the Worker and a bucket with that name and `-files`. **If yours have other names, name them on every deploy, or the Worker starts with an empty library**: put `THREADSIFT_DATABASE=<name>` and `THREADSIFT_BUCKET=<name>` in front of `pnpm run deploy`. These two do not work in `.env`, because `cf` reads only its own variables from it. The old resources stay in your account, so a deploy with the right names brings the library back. Sign in once with `pnpm exec cf auth login` if you signed in only with Wrangler before.
 
 An Instance that Cloudflare builds from your own GitHub copy updates through a pull request in that copy:
 
