@@ -142,6 +142,12 @@
 - A new agent token replaces the form that made it until you close it, so a second token no longer takes the first one's value off the screen. After a Create token whose answer was lost, Settings and Bot setup say that creation was not confirmed and to check the token list, and Settings marks the rows that may come from the failed attempt.
 - A Settings form no longer clears what you typed when its request fails, is refused or removes something, and its fields are read-only while it sends. Before, a failed X token save, a refused current owner key, a removal of the GitHub token, the Reddit session or the Grok Bot webhook, and a conflicting X limits save cleared the fields. A save of the X limits that finds the limits changed elsewhere keeps the numbers you typed.
 - A Restore upload resumes only with the zip that started it. Before, a browser that held no record of the upload accepted any zip of the same size.
+- A read of an X post through the X API that X already counted is not paid a second time by itself. Before, when saving the answer failed or the Instance stopped during the read, the job read the post again and X billed it again. The Item now ends with a new X note, `api-not-repeated`, and offers Try again. Reload each Threadsift tab that was open before the update, because an older tab cannot read an Item that holds it. Restore an Export that holds it only into an Instance at this release or later.
+- Credit that you buy on X while the Daily check or Check now runs no longer makes that check count as free. It then counts at the amount it reserved.
+- A Digest that waits for the Grok Bot starts again at once after X withdraws a post it was made from. Before, it could wait up to an hour for an answer that could not come.
+- A Topic keeps its overview when you delete or move an Item that the overview was not made from. Before, the overview was cleared and **Write overview** did nothing. A Topic that lost its overview this way gets one again from **Write overview** or the weekly check.
+- An overview Proposal that you rejected stays rejected when X withdraws a post of its Topic. Before, it was deleted and could be offered again.
+- A merge that an Export caught half way goes on after a Restore. Before, it came back as an open Proposal that you could reject, although new Digests already used the kept name.
 
 ### Security
 

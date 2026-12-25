@@ -103,6 +103,8 @@ export const X_API_NOTICES = {
   "api-unreachable": "Couldn’t reach the paid X API to read this X post. Try again later.",
   "api-answer-unreadable":
     "Couldn’t read this X post because the paid X API gave no readable answer. Try again later.",
+  "api-not-repeated":
+    "The paid read of this X post didn’t finish. Threadsift didn’t repeat it by itself, because X already counted a read of this post today and could bill it again. Choose Try again to pay for another read.",
   "api-replies-over-limit":
     "The X post was saved without some of its replies or quoted posts because the paid X API limit was reached. The day limit resets at 00:00 UTC. If the item limit was reached, raise it under X posts in Settings.",
   "api-replies-rate-limited":

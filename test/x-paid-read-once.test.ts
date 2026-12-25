@@ -1,0 +1,139 @@
+import assert from "node:assert/strict";
+
+import { afterEach, beforeEach, describe, it, vi } from "vitest";
+import { z } from "zod";
+
+import { DAY_MS, startOfUtcDay } from "../src/core/contract/time-units.ts";
+import { itemSpentOn, utcDayOf } from "../src/features/x/core/x-api-spend.ts";
+import { Instance, SECRET_KEY } from "./instance.ts";
+import { until } from "./library-fixtures.ts";
+import { listening } from "./loopback-server.ts";
+import { ROOT_ID, lookup, post, searchPage } from "./x-api-fixtures.ts";
+
+const LINK = `https://x.com/reader_one/status/${ROOT_ID}`;
+
+const JobSchema = z.object({ state: z.string(), attempts: z.number() });
+
+const ItemSchema = z.object({ id: z.number(), note: z.string().nullable() });
+
+describe("a paid read of an X post whose answer was not saved", () => {
+  let instance: Instance;
+  let server: Awaited<ReturnType<typeof listening>>;
+  let asked: Array<string> = [];
+  let answers: (path: string) => Response;
+
+  const fetchJob = () =>
+    instance.database
+      .rows(JobSchema, "select state, attempts from jobs where kind = 'fetch' order by id")
+      .at(-1);
+
+  const item = () => {
+    const [row] = instance.database.rows(ItemSchema, "select id, x_note as note from items");
+
+    assert.ok(row !== undefined);
+
+    return row;
+  };
+
+  const retried = async () => {
+    instance.database.exec("update jobs set next_attempt_at = 0 where state = 'queued'");
+    await instance.tick();
+    await until("the fetch ended", fetchJob, (job) => job?.state === "done");
+  };
+
+  const failedOnce = async () => {
+    assert.equal((await instance.send("POST", "/api/items", { url: LINK })).status, 201);
+    await until("the first attempt failed", fetchJob, (job) => job?.attempts === 1);
+  };
+
+  beforeEach(async () => {
+    asked = [];
+    answers = (path) =>
+      Response.json(
+        path.startsWith("/2/tweets/search") ? searchPage([]) : lookup(post({ id: ROOT_ID })),
+      );
+    server = await listening((request) => {
+      const { pathname } = new URL(request.url);
+
+      if (pathname.startsWith("/2/tweets")) asked.push(pathname);
+
+      return answers(pathname);
+    });
+    instance = await Instance.start({ secretKey: SECRET_KEY, xApiOrigin: server.url });
+    await instance.setUp();
+    assert.equal(
+      (await instance.send("PUT", "/api/settings/x-api", { token: "synthetic" })).status,
+      200,
+    );
+    asked = [];
+  });
+
+  afterEach(async () => {
+    await instance.close();
+    await server.stop();
+  });
+
+  it("is not paid again by itself, and Try again reads the post", async () => {
+    instance.database.exec(
+      "create trigger refuse_save before update of fetched_at on items when new.fetched_at is not null begin select raise(abort, 'refused'); end",
+    );
+    await failedOnce();
+
+    const paid = asked.length;
+    const spent = await itemSpentOn(instance.core.db, item().id, utcDayOf(Date.now()));
+
+    assert.ok(paid > 0 && spent > 0);
+    instance.database.exec("drop trigger refuse_save");
+    await retried();
+    assert.equal(asked.length, paid);
+    assert.equal(await itemSpentOn(instance.core.db, item().id, utcDayOf(Date.now())), spent);
+    assert.equal(item().note, "api-not-repeated");
+
+    await instance.send("POST", "/api/items", { url: LINK });
+    await until("the post was read", item, ({ note }) => note === null);
+    assert.ok(asked.length > paid);
+  });
+
+  it("is not paid again when the UTC day changed before the retry", async () => {
+    instance.database.exec(
+      "create trigger refuse_save before update of fetched_at on items when new.fetched_at is not null begin select raise(abort, 'refused'); end",
+    );
+    await failedOnce();
+
+    const paid = asked.length;
+
+    instance.database.exec("drop trigger refuse_save");
+
+    const midnight = startOfUtcDay(Date.now()) + DAY_MS;
+
+    instance.database.exec("update x_api_item_spend set day = ?", utcDayOf(midnight - 1));
+    instance.database.exec("update jobs set next_attempt_at = 0 where state = 'queued'");
+    vi.spyOn(Date, "now").mockReturnValue(midnight + 60_000);
+
+    try {
+      await instance.tick();
+      await until("the fetch ended", fetchJob, (job) => job?.state === "done");
+    } finally {
+      vi.restoreAllMocks();
+    }
+
+    assert.equal(asked.length, paid);
+    assert.equal(item().note, "api-not-repeated");
+  });
+
+  it("is repeated when X answered nothing that it bills", async () => {
+    instance.database.exec(
+      "create trigger refuse_save before update of x_note on items when new.x_note is not null begin select raise(abort, 'refused'); end",
+    );
+    answers = () => Response.json({ title: "Unauthorized" }, { status: 401 });
+    await failedOnce();
+    instance.database.exec("drop trigger refuse_save");
+    answers = () => Response.json(lookup(post({ id: ROOT_ID })));
+
+    const before = asked.length;
+
+    await retried();
+    assert.ok(asked.length > before);
+    assert.notEqual(item().note, "api-not-repeated");
+  });
+});

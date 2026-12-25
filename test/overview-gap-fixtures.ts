@@ -57,7 +57,7 @@ export function storePage(
   }: Readonly<{
     builtFrom: "all" | ReadonlyArray<number>;
     failure?: string | null;
-    overview?: string;
+    overview?: string | null;
   }>,
 ): void {
   const only = builtFrom === "all" ? "" : `and digests.item_id in (${builtFrom.join(", ")})`;

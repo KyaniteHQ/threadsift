@@ -66,7 +66,8 @@ export function offersFetchRetry(item: Readonly<Item>) {
   const read = readOutcomeOf(item);
 
   return (
-    (read.kind === "partial" && isXStoppedReadNote(read.note)) ||
+    (read.kind === "partial" &&
+      (isXStoppedReadNote(read.note) || read.note === "api-not-repeated")) ||
     (item.retry === "paste" && item.digestOutcome === "none")
   );
 }

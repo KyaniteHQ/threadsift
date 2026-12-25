@@ -30,7 +30,7 @@ const LIBRARY = `
   insert into jobs (id, kind, item_id, state, next_attempt_at, single_call) values
     (1, 'related_pick', 1, 'queued', 1, 'unspent'), (2, 'related_pick', 2, 'queued', 1, 'unspent');
   insert into topic_pages (topic_id, overview, revision, built_from, updated_at) values
-    (1, 'About databases.', 1, '[]', 1);
+    (1, 'About databases.', 1, '[{"item":1,"digest":1}]', 1);
 `;
 
 async function inLibrary(run: (db: Database, rows: Rows) => Promise<void>, script = "") {

@@ -52,14 +52,15 @@ interface TopicOverviewRead {
 export async function readTopicOverview(db: Database, topicId: number): Promise<TopicOverviewRead> {
   const [[page], [counts], [flags]] = await overviewReads(db, topicId);
   const failure = page?.failure ?? null;
-  const cited = await citedTitles(db, topicId, page?.overview ?? null);
+  const text = page?.overview ?? null;
+  const cited = await citedTitles(db, topicId, text);
 
   return {
     total: counts?.total ?? 0,
-    builtFrom: page?.builtFrom ?? [],
+    builtFrom: text === null ? [] : (page?.builtFrom ?? []),
     overview: {
       state: overviewState({ open: flags?.pending === 1, failure }),
-      text: page?.overview ?? null,
+      text,
       cited,
       builtFrom: counts?.built ?? 0,
       provider: flags?.provider === 1,

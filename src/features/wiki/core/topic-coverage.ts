@@ -11,6 +11,10 @@ function builtFrom(topicId: TopicRef) {
   return sql`json_each(coalesce((select ${topicPages.builtFrom} from ${topicPages} where ${topicPages.topicId} = ${topicId}), '[]'))`;
 }
 
+function coveredBy(topicId: TopicRef) {
+  return sql`json_each(coalesce((select ${topicPages.builtFrom} from ${topicPages} where ${topicPages.topicId} = ${topicId} and ${topicPages.overview} is not null), '[]'))`;
+}
+
 export function hasBuiltItem(topicId: TopicRef, itemId: number): SQL {
   return sql`exists (select 1 from ${builtFrom(topicId)} as built where json_extract(built.value, '$.item') = ${itemId})`;
 }
@@ -20,7 +24,7 @@ export function notBuiltFrom(
   itemId: Readonly<SQLWrapper>,
   digestId: Readonly<SQLWrapper>,
 ): SQL {
-  return sql`not exists (select 1 from ${builtFrom(topicId)} as built where json_extract(built.value, '$.item') = ${itemId} and json_extract(built.value, '$.digest') = ${digestId})`;
+  return sql`not exists (select 1 from ${coveredBy(topicId)} as built where json_extract(built.value, '$.item') = ${itemId} and json_extract(built.value, '$.digest') = ${digestId})`;
 }
 
 function removedFrom(topicId: TopicRef): SQL {
@@ -60,7 +64,7 @@ export function inputsHold(
 
 function uncoveredMembers(topicId: TopicRef): SQL {
   return sql`select member.id, kept.id from ${items} as member join ${digests} as kept on kept.item_id = member.id where member.topic_id = ${topicId}
-    except select json_extract(built.value, '$.item'), json_extract(built.value, '$.digest') from ${builtFrom(topicId)} as built`;
+    except select json_extract(built.value, '$.item'), json_extract(built.value, '$.digest') from ${coveredBy(topicId)} as built`;
 }
 
 export function hasUncovered(topicId: TopicRef): SQL {
