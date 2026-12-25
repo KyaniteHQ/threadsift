@@ -5,7 +5,7 @@ import type { Ports } from "../../../core/kernel/ports.ts";
 import type { Closed } from "../../../core/kernel/restore-hold.ts";
 import type { Budgeted } from "../../access/core/agent-token-budget.ts";
 import type { Caller } from "../../access/core/caller.ts";
-import { admitted } from "../../item/core/admission.ts";
+import { admitted } from "./admission.ts";
 import { pageLinkRefusal, savePage } from "./page-save.ts";
 import type { PageSaveResult } from "./page-save.ts";
 import { saveItem } from "./save-link.ts";

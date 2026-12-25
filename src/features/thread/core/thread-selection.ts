@@ -2,7 +2,6 @@ import { and, asc, desc, eq, isNotNull, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
-import { CommentId } from "../../../core/contract/comment-id.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { currentDigestGeneration } from "../../../core/kernel/digest-stored.ts";
 import { items, threadComments, threads } from "../../../core/kernel/schema.ts";
@@ -90,15 +89,6 @@ export function commentsStored(
   ids: ReadonlyArray<string>,
 ): SQL {
   return sql`not exists (select 1 from json_each(${JSON.stringify(ids)}) as sent where not exists (select 1 from ${threadComments} where ${threadComments.itemId} = ${snapshot.itemId} and ${threadComments.generation} = ${snapshot.generation} and ${threadComments.id} = sent.value))`;
-}
-
-export function submittedAmong(
-  ids: ReadonlyArray<string>,
-  submitted: ReadonlyArray<string>,
-): ReadonlyArray<string> {
-  const allowed = new Set(submitted);
-
-  return [...new Set(ids)].filter((id) => allowed.has(id) && CommentId.safeParse(id).success);
 }
 
 export async function commentCandidates(

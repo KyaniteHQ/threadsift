@@ -9,12 +9,13 @@ import type { Ports } from "../../../core/kernel/ports.ts";
 import { heldBatch } from "../../../core/kernel/restore-hold.ts";
 import { itemAliases, itemRevisions, items } from "../../../core/kernel/schema.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
-import { foundItem, insertResults, itemInsert, knownItem } from "../../item/core/item-rows.ts";
-import type { Existing, Paste, Saved } from "../../item/core/item-rows.ts";
+import { itemInsert } from "../../item/core/item-rows.ts";
 import { itemRead, itemWhere } from "../../item/core/item-selection.ts";
 import { revisionRaised } from "../../item/core/revision-write.ts";
 import { settle, settledWhileIdle } from "../../item/core/settle.ts";
 import type { Concluded } from "../../media/core/details.ts";
+import { foundItem, insertResults, knownItem } from "./item-queue.ts";
+import type { Existing, Paste, Saved } from "./item-queue.ts";
 
 type FailedFetch = Exclude<Concluded, { status: "ok" }>;
 

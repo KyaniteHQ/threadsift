@@ -1,9 +1,9 @@
 import type { InstallTarget } from "../../../core/contract/access-contract.ts";
 import { partLength, restoreDirectoryLimits } from "../../../core/contract/restore-contract.ts";
 import type { FileStore } from "../../../core/kernel/file-store.ts";
-import type { Manifest } from "../../export/core/export-format.ts";
-import { checkedPlacement, readDirectory } from "../../export/core/zip-directory.ts";
-import type { ZipDirectory, ZipSource } from "../../export/core/zip-read.ts";
+import type { Manifest } from "../../archive/core/export-format.ts";
+import { checkedPlacement, readDirectory } from "../../archive/core/zip-directory.ts";
+import type { ZipDirectory, ZipSource } from "../../archive/core/zip-read.ts";
 import { selectedParts } from "./restore-manifest.ts";
 import { RestoreRefused, restoreRefusalOf } from "./restore-refusal.ts";
 

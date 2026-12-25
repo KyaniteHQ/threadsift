@@ -4,7 +4,7 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { guardedBatch } from "../../../core/kernel/guards.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
 import { vaultSettings } from "../../../core/kernel/vault-tables.ts";
-import { ITEM_NOTE_FORMAT } from "../../item/core/item-note.ts";
+import { ITEM_NOTE_FORMAT } from "../../item-note/core/item-note.ts";
 import { activeVault, vaultHolding } from "./vault-state.ts";
 import type { VaultLease } from "./vault-state.ts";
 

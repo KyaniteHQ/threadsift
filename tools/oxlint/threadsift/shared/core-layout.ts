@@ -9,6 +9,7 @@ type MessageId =
   | "higher"
   | "sibling"
   | "routeList"
+  | "door"
   | "browser"
   | "server"
   | "unplaced"
@@ -43,12 +44,14 @@ const ROUTE_LIST_FILES = new Set(["routes.ts", "app.ts"]);
 const CONTRACT_FOLDER = "src/core/contract";
 const BROWSER_ROOTS = ["web/", "extension/", "design/"];
 export const SERVER_ROOTS = ["src/http/", "src/targets/"];
+const TARGETS_ROOT = "src/targets/";
 const EXTENSION_ROOT = "extension";
 const EXTENSION_ALIAS = /^(?:@@?|~~?)\//u;
 
 const LayoutSchema = z
   .object({
     tableOwners: z.record(z.string().min(1), z.array(z.string().min(1)).min(1)),
+    doors: z.record(z.string().min(1), z.array(z.string().min(1)).min(1)),
     order: z.array(z.string()),
   })
   .superRefine((found, context) => {
@@ -172,7 +175,21 @@ function violationOutside(importer: string, target: string, to: Place): Violatio
 
   if (to.kind === "featureHttp") return { messageId: "routeList", data };
 
-  return null;
+  return importer.startsWith(TARGETS_ROOT) && !isDoor(null, to)
+    ? { messageId: "door", data: { ...data, from: TARGETS_ROOT, ...doorsOf(to) } }
+    : null;
+}
+
+function isDoor(importer: string | null, to: Place): boolean {
+  return (
+    to.kind !== "featureCore" ||
+    to.feature === importer ||
+    (layout.doors[to.feature ?? ""] ?? []).includes(to.name)
+  );
+}
+
+function doorsOf({ feature }: Place) {
+  return { doors: (layout.doors[feature ?? ""] ?? []).join(", ") || "none" };
 }
 
 function violationInside(
@@ -187,7 +204,9 @@ function violationInside(
     return { messageId: "sibling", data };
   }
 
-  return to.rank > from.rank ? { messageId: "higher", data } : null;
+  if (to.rank > from.rank) return { messageId: "higher", data };
+
+  return isDoor(from.feature, to) ? null : { messageId: "door", data: { ...data, ...doorsOf(to) } };
 }
 
 export function isServerPath(path: string): boolean {

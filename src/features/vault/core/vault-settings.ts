@@ -20,7 +20,7 @@ import {
   savedVault,
   vaultSettings,
 } from "../../../core/kernel/vault-tables.ts";
-import { ITEM_NOTE_FORMAT } from "../../item/core/item-note.ts";
+import { ITEM_NOTE_FORMAT } from "../../item-note/core/item-note.ts";
 import { VaultFailure, refusalReason } from "./vault-failure.ts";
 import { vaultGithub } from "./vault-github.ts";
 import { NEW_VAULT_CLAIM, VAULT_CLOCK, vaultFolderIdleAt } from "./vault-state.ts";

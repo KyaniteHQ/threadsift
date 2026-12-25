@@ -11,7 +11,7 @@ import type {
   VaultHeld,
   VaultProgress,
 } from "../../../core/kernel/vault-target.ts";
-import { itemPlanner } from "../../item/core/plan-source.ts";
+import { itemPlanner } from "../../item-note/core/plan-source.ts";
 import { vaultContent } from "./vault-content.ts";
 import { vaultNotePath } from "./vault-paths.ts";
 import { subjectFiles } from "./vault-subject-files.ts";

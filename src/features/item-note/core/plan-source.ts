@@ -10,6 +10,7 @@ import { itemTitle } from "../../../core/kernel/item-title.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { digests, highlights, itemTags, items, notes, tags } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
+import { relatedOfItems } from "../../item/core/digest-reads.ts";
 import { storedFilesOfItems } from "../../media/core/media-reads.ts";
 import { POST_TEXT_FILE, postTextOf } from "../../thread/core/post-text.ts";
 import {
@@ -17,7 +18,6 @@ import {
   keptNodesOfItem,
   keptRowsOfItems,
 } from "../../thread/core/thread-read.ts";
-import { relatedOfItems } from "./digest-reads.ts";
 import { itemFilePlan } from "./item-files.ts";
 import type { PlannedItemFiles } from "./item-files.ts";
 

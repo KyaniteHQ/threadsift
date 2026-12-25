@@ -4,7 +4,7 @@ import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { RESTORE_SEQUENCE_WRITE_LIMIT } from "../../../core/contract/restore-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { mappedJobId } from "../../../core/kernel/item-file-objects.ts";
-import type { Manifest } from "../../export/core/export-format.ts";
+import type { Manifest } from "../../archive/core/export-format.ts";
 import { EMBEDDED_JOB_ID } from "./named-files.ts";
 import { tableSpec } from "./restore-registry.ts";
 

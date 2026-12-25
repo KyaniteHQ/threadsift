@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import type { RestoreRefusal } from "../src/core/contract/restore-contract.ts";
 import { backupTable } from "../src/core/kernel/backup-tables.ts";
-import type { ZipDirectory } from "../src/features/export/core/zip-read.ts";
+import type { ZipDirectory } from "../src/features/archive/core/zip-read.ts";
 import {
   centralRecordOf,
   dataStartOf,

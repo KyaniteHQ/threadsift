@@ -5,9 +5,10 @@ import { guardHolds } from "../../../core/kernel/guards.ts";
 import type { AnchoredOutcome } from "../../../core/kernel/job-outcome.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import type { SuppliedChange } from "../../../core/kernel/supplied-digest.ts";
-import { guardedItemWrite, itemInsert } from "../../item/core/item-rows.ts";
+import { itemInsert } from "../../item/core/item-rows.ts";
 import { publishSupplied } from "../../item/core/supplied-publish.ts";
 import type { StoredThread } from "../../thread/core/stored-thread.ts";
+import { guardedItemWrite } from "./item-queue.ts";
 import { requirementOf } from "./thread-requirements.ts";
 import type { ThreadPolicy, Refusal, Requirement, ThreadPlace } from "./thread-requirements.ts";
 

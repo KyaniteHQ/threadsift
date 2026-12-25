@@ -7,21 +7,15 @@ import { closeItemJobs } from "../../../core/kernel/job-close.ts";
 import { enqueueItemJobs } from "../../../core/kernel/job-rows.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { items } from "../../../core/kernel/schema.ts";
-import {
-  guardedItemWrite,
-  itemAt,
-  knownItem,
-  queuedRows,
-  writeQueued,
-} from "../../item/core/item-rows.ts";
-import type { Around, Existing, Paste, Saved } from "../../item/core/item-rows.ts";
 import { staleDigestCleared } from "../../item/core/settle.ts";
 import { hasNoThread, ownerOf } from "../../thread/core/thread-store.ts";
+import { guardedItemWrite, itemAt, knownItem, queuedRows, writeQueued } from "./item-queue.ts";
+import type { Around, Existing, Paste, Saved } from "./item-queue.ts";
 import { withoutContent } from "./thread-requirements.ts";
 import type { ContentPolicy } from "./thread-requirements.ts";
 import { holdsNoItem, holdsShortAddress } from "./unresolved-save.ts";
 
-export type { Existing, Paste, Saved } from "../../item/core/item-rows.ts";
+export type { Existing, Paste, Saved } from "./item-queue.ts";
 export { type ShortLinkPaste, saveResolution, saveResolved } from "./short-link-save.ts";
 export { saveUnresolved } from "./unresolved-save.ts";
 

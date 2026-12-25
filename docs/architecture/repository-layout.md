@@ -10,6 +10,10 @@ contract < kernel < core halves of the features < compose < src/http < http halv
 
 `tools/core-layout.json` holds the order of the features and, in `tableOwners`, the modules that may write each table. Another module calls a function of the owner. `check:core-layout` fails on a table without an owner.
 
+`doors` in the same file names the front doors of each feature: the modules of its core half that other features, `compose`, `src/http` and the targets may import. Every other module of the feature is inner, and only the feature and its own http half import it. When another feature needs something, add it to the door that owns the subject. A new door widens the interface of the feature, so add one only for a new part of it. `check:core-layout` fails on a door that nobody uses.
+
+A feature that others share as a tool has its own folder: `archive` holds the zip and the format that Export writes and Restore reads, and `item-note` plans the Markdown file of an Item for Export and the Vault mirror.
+
 ## Where a module goes
 
 Take the first that fits.
