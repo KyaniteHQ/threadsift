@@ -5,18 +5,15 @@ import { describe, it, vi } from "vitest";
 import { SETTINGS } from "../web/src/base/access-text.ts";
 import { lossText } from "../web/src/frame/sign-out-ask.ts";
 import { keepDraft } from "../web/src/reader/note-draft.ts";
-import { component, givenElement } from "./component.ts";
+import { givenElement } from "./given-element.ts";
 import { answering } from "./hook-page.ts";
 import { ITEM, LIBRARY } from "./note-storage.ts";
 import { openOn, reactPage } from "./react-page.ts";
-import type { SignOutAllScreen as Screen } from "./screens-owner.ts";
 import { until } from "./until.ts";
 
 const { createElement } = await import("react");
 
-const { SignOutAllScreen } = await component<{ SignOutAllScreen: typeof Screen }>(
-  "../../test/screens-owner.ts",
-);
+const { SignOutAllScreen } = await import("./screens-owner.ts");
 
 const typed = (item: number) =>
   keepDraft(LIBRARY, item, { body: "A text the owner typed.", revision: 1 }, null);

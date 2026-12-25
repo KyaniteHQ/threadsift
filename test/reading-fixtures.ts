@@ -10,16 +10,15 @@ import { publishFetched } from "../src/features/item/core/item-publish.ts";
 import type { FetchedContent } from "../src/features/item/core/item-publish.ts";
 import { Instance } from "./instance.ts";
 import type { Answer } from "./instance.ts";
-import { workerRestore } from "./restore-worker-fixtures.ts";
 
 type Database = Instance["core"]["db"];
 
-interface Target {
+export interface Target {
   readonly instance: Instance;
   readonly refresh: () => Promise<void>;
 }
 
-async function container(t: TestContext): Promise<Target> {
+export async function container(t: TestContext): Promise<Target> {
   const instance = await Instance.start();
 
   t.onTestFinished(() => instance.close());
@@ -27,14 +26,6 @@ async function container(t: TestContext): Promise<Target> {
 
   return { instance, refresh: () => Promise.resolve() };
 }
-
-async function worker(t: TestContext): Promise<Target> {
-  const { target, refresh } = await workerRestore(t);
-
-  return { instance: target, refresh };
-}
-
-export const TARGETS = [container, worker] as const;
 
 export async function storedItem(
   db: Database,
