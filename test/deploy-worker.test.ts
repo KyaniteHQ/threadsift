@@ -56,23 +56,49 @@ describe("the deploy tool refuses a secrets file the Instance could not use, bef
   }
 });
 
-const FAKE_PNPM = [
-  "#!/bin/sh",
-  'echo "$*" >> "$CALLS"',
-  'case "$*" in',
-  "  *'deployments status'*) exit 1 ;;",
-  "  *--dry-run*) ;;",
-  '  *"wrangler deploy"* | *" deploy --keep-vars"*)',
-  '    [ -z "$WRANGLER_OUTPUT_FILE_PATH" ] ||',
-  `      echo '{"type":"deploy","targets":["https://live.example"]}' > "$WRANGLER_OUTPUT_FILE_PATH" ;;`,
-  "esac",
-].join("\n");
+const DATABASE = "11111111-1111-4111-8111-111111111111";
+const EARLIER = "22222222-2222-4222-8222-222222222222";
+const FAILED = "33333333-3333-4333-8333-333333333333";
 
-function deployed(command: string, args: ReadonlyArray<string>, folder: string) {
+const FAKE_PNPM = String.raw`#!/bin/sh
+echo "$* secrets=$THREADSIFT_SUPPLIED_SECRETS" >> "$CALLS"
+deployment() {
+  printf '{"id":"%s","created_on":"2026-12-25T10:00:00.5Z","annotations":{"workers/message":"%s"},"versions":[{"version_id":"%s","percentage":100}]}' "$@"
+}
+case "$*" in
+  *"secrets list"*) echo '[]' ;;
+  *"d1 list"*) [ -z "$NO_DATABASE" ] || { echo '[]'; exit; }
+    echo '[{"uuid":"other","name":"threadsift-old"},{"uuid":"${DATABASE}","name":"threadsift"},{"uuid":"${DATABASE}","name":"threadsift-live"}]' ;;
+  *"d1 query"*) echo "[{\"success\":true,\"results\":[{\"latest\":$MIGRATED_AT}]}]" ;;
+  *"deployments create"*) touch restored ;;
+  *"deployments list"*)
+    printf '{"deployments":['
+    [ ! -e restored ] || { deployment c 'Rollback' ${EARLIER}; printf ,; }
+    [ ! -e live ] || { deployment b 'GitHub Actions 1/1' ${FAILED}; printf ,; }
+    deployment a 'GitHub Actions 0/1' ${EARLIER}
+    printf ']}' ;;
+  *--dry-run*) ;;
+  *"cf deploy"*)
+    touch live
+    [ -z "$WRANGLER_OUTPUT_FILE_PATH" ] ||
+      echo '{"type":"deploy","targets":["https://live.example"]}' > "$WRANGLER_OUTPUT_FILE_PATH" ;;
+esac
+`;
+
+const HEALTHY = "#!/bin/sh\nprintf 200\n";
+const HEALTHY_AFTER_ROLLBACK = "#!/bin/sh\n[ -e restored ] && printf 200 || printf 500\n";
+
+function deployed(
+  command: string,
+  args: ReadonlyArray<string>,
+  folder: string,
+  { curl = HEALTHY, migratedAt = "2026-12-25T09:00:00Z", noDatabase = "" } = {},
+) {
   const calls = join(folder, "calls");
 
   writeFileSync(join(folder, "pnpm"), FAKE_PNPM, { mode: 0o755 });
-  writeFileSync(join(folder, "curl"), "#!/bin/sh\nprintf 200\n", { mode: 0o755 });
+  writeFileSync(join(folder, "curl"), curl, { mode: 0o755 });
+  writeFileSync(join(folder, "sleep"), "#!/bin/sh\n", { mode: 0o755 });
 
   const { status, stderr } = spawnSync(command, args, {
     cwd: folder,
@@ -80,56 +106,100 @@ function deployed(command: string, args: ReadonlyArray<string>, folder: string) 
     env: {
       HOME: folder,
       CALLS: calls,
+      NO_DATABASE: noDatabase,
+      MIGRATED_AT: String(Date.parse(migratedAt) / 1000),
       PATH: `${folder}:${process.env["PATH"] ?? ""}`,
       GITHUB_RUN_ID: "1",
       GITHUB_RUN_ATTEMPT: "1",
     },
   });
-
-  assert.equal(status, 0, stderr);
-
   const made = readFileSync(calls, "utf8").split("\n");
-  const migrated = made.findIndex((call) => call.includes("d1 migrations apply DB --remote"));
+  const migrated = made.findIndex((call) => call.includes(`d1 migrations apply ${DATABASE}`));
   const published = made.findIndex(
-    (call) => call.includes("deploy --keep-vars") && !call.includes("--dry-run"),
+    (call) => call.includes("cf deploy") && !call.includes("--dry-run"),
   );
+  const restored = made.find((call) => call.includes("deployments create"));
 
-  return { migrated, published, made };
+  return { status, stderr, migrated, published, restored, made };
 }
 
 describe("a Worker deploy brings the database up to date before the new code serves it", () => {
-  it("applies the D1 migrations before it deploys with pnpm run deploy, also for a database named by its id", () => {
+  it("applies the D1 migrations before it deploys with pnpm run deploy, and uploads each supplied secret", () => {
     using folder = mkdtempDisposableSync(join(tmpdir(), "threadsift-deploy-"));
     const secrets = join(folder.path, "secrets.json");
 
-    writeFileSync(secrets, JSON.stringify(USABLE));
-    writeFileSync(
-      join(folder.path, "wrangler.jsonc"),
-      JSON.stringify({
-        name: "threadsift",
-        d1_databases: [{ binding: "DB", database_name: "copy", database_id: "0".repeat(32) }],
-      }),
-    );
+    writeFileSync(secrets, JSON.stringify({ ...USABLE, OWNER_RESET_CODE: "r".repeat(32) }));
 
-    const { migrated, published } = deployed(
+    const { status, stderr, migrated, published, made } = deployed(
       process.execPath,
       [join(REPOSITORY, "tools", "deploy-worker.ts"), "--secrets-file", secrets],
       folder.path,
     );
 
+    assert.equal(status, 0, stderr);
     assert.ok(migrated >= 0 && migrated < published, `${String(migrated)} ${String(published)}`);
+    assert.match(made[published] ?? "", /secrets=.*\bOWNER_RESET_CODE\b/u);
   });
 
-  it("applies the D1 migrations before it deploys the live Worker", () => {
+  it("stops when the Worker exists without its database, so a wrong name does not start an empty library", () => {
     using folder = mkdtempDisposableSync(join(tmpdir(), "threadsift-deploy-"));
-    const { migrated, published, made } = deployed(
-      "bash",
-      [join(REPOSITORY, "tools", "live-deploy.sh")],
+    const secrets = join(folder.path, "secrets.json");
+
+    writeFileSync(secrets, JSON.stringify(USABLE));
+
+    const { status, stderr, published, made } = deployed(
+      process.execPath,
+      [join(REPOSITORY, "tools", "deploy-worker.ts"), "--secrets-file", secrets],
       folder.path,
+      { noDatabase: "yes" },
     );
 
+    assert.equal(status, 1);
+    assert.match(stderr, /exists, but its D1 database threadsift does not/u);
+    assert.equal(published, -1);
+    assert.ok(!made.some((call) => call.includes("d1 create")));
+  });
+
+  it("stops before the live deploy when the live database is gone", () => {
+    const { status, published } = live({ noDatabase: "yes" });
+
+    assert.equal(status, 1);
+    assert.equal(published, -1);
+  });
+});
+
+function live(options?: Parameters<typeof deployed>[3]) {
+  using folder = mkdtempDisposableSync(join(tmpdir(), "threadsift-deploy-"));
+
+  return deployed("bash", [join(REPOSITORY, "tools", "live-deploy.sh")], folder.path, options);
+}
+
+describe("the live deploy puts the earlier Worker back when the new one does not answer", () => {
+  it("applies the D1 migrations first and leaves a Worker that answers", () => {
+    const { status, stderr, migrated, published, restored, made } = live();
+
+    assert.equal(status, 0, stderr);
     assert.ok(migrated >= 0 && migrated < published, `${String(migrated)} ${String(published)}`);
-    assert.match(made[migrated] ?? "", / --env live(?: |$)/u);
-    assert.match(made[published] ?? "", / --env live(?: |$)/u);
+    assert.match(made[published] ?? "", / --mode live /u);
+    assert.equal(restored, undefined);
+  });
+
+  it("fails and sends all traffic to the earlier version", () => {
+    const { status, stderr, restored } = live({ curl: HEALTHY_AFTER_ROLLBACK });
+
+    assert.equal(status, 1);
+    assert.match(stderr, /Restored the earlier Worker version and \/api\/session answered 200/u);
+    assert.match(restored ?? "", new RegExp(`"version_id":"${EARLIER}","percentage":100`, "u"));
+  });
+
+  it("does not go back past a migration, because the earlier code may not read the new schema", () => {
+    const { status, stderr, restored } = live({
+      curl: HEALTHY_AFTER_ROLLBACK,
+      migratedAt: "2026-12-25T11:00:00Z",
+    });
+
+    assert.equal(status, 1);
+    assert.match(stderr, /could not be dated after the latest D1 migration/u);
+    assert.equal(restored, undefined);
   });
 });

@@ -47,28 +47,23 @@ jobs:
       - name: Fetch the upstream release branch
         id: fetch_upstream_release
         run: git fetch --no-tags --depth=1 https://github.com/KyaniteHQ/threadsift.git refs/heads/release
-      - id: setup_node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .node-version
-          check-latest: true
-          package-manager-cache: false
-      - name: Prepare the release tree with the copy's bindings
+      - name: Prepare the release tree with the copy's names
         id: prepare_update
         run: |
           work="$RUNNER_TEMP/update"
           mkdir -p "$work"
           release=$(git rev-parse FETCH_HEAD)
-          parser=$(git show "$release:package.json" | jq -er '.devDependencies["jsonc-parser"]')
-          npm install --prefix "$work" --ignore-scripts --no-audit --no-fund "jsonc-parser@$parser"
-          git show "$release:tools/update-bindings.ts" > "$work/update-bindings.mts"
-          git show HEAD:wrangler.jsonc > "$work/copy.jsonc"
-          git show "$release:wrangler.jsonc" > "$work/release.jsonc"
+          if ! git show HEAD:cloudflare.names.json > "$work/copy.json"; then
+            echo "This copy has no cloudflare.names.json. Add it first: https://github.com/KyaniteHQ/threadsift/blob/release/docs/guides/self-hosting.md#move-an-older-github-copy-to-cf" >&2
+            exit 1
+          fi
+          git show "$release:tools/update-names.sh" > "$work/update-names.sh"
+          git show "$release:cloudflare.names.json" > "$work/release.json"
           printf 'Review the changes from upstream release %s before merging.\n' "$release" > "$work/body.md"
-          node "$work/update-bindings.mts" "$work/copy.jsonc" "$work/release.jsonc" "$work/body.md"
+          bash "$work/update-names.sh" "$work/copy.json" "$work/release.json" "$work/body.md"
           git read-tree "$release"
-          blob=$(git hash-object -w "$work/release.jsonc")
-          git update-index --cacheinfo "100644,$blob,wrangler.jsonc"
+          blob=$(git hash-object -w "$work/release.json")
+          git update-index --cacheinfo "100644,$blob,cloudflare.names.json"
           if ! git diff --cached --quiet; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
