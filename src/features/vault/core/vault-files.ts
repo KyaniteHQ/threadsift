@@ -1,5 +1,8 @@
+import { sql } from "drizzle-orm";
+
 import { VAULT_FILE_BYTES } from "../../../core/contract/vault-contract.ts";
 import { VaultNoteFailure } from "../../../core/contract/vault-note-failure.ts";
+import type { Database } from "../../../core/kernel/database.ts";
 import { vaultFileSize } from "../../../core/kernel/vault-target.ts";
 import type {
   VaultChange,
@@ -7,15 +10,16 @@ import type {
   VaultHeld,
   VaultProgress,
 } from "../../../core/kernel/vault-target.ts";
+import { keyOf } from "../../../core/schema/vault-subject.ts";
 import type { VaultSubject } from "../../../core/schema/vault-subject.ts";
 import { mirrorFiles } from "../../../core/schema/vault-tables.ts";
-import { ofSubject, parkVaultNote } from "../../../core/vault-queue/vault-queue.ts";
+import { parkVaultNote } from "../../../core/vault-queue/vault-queue.ts";
 import type { PendingVaultNote } from "../../../core/vault-queue/vault-queue.ts";
 import { itemPlanner } from "../../item-note/core/plan-source.ts";
 import { vaultContent } from "./vault-content.ts";
 import { vaultNotePath } from "./vault-paths.ts";
 import { subjectFiles } from "./vault-subject-files.ts";
-import type { Reader } from "./vault-subject-files.ts";
+import type { Reader, SubjectFiles } from "./vault-subject-files.ts";
 
 interface Prepared {
   readonly changes: ReadonlyArray<VaultChange>;
@@ -55,10 +59,37 @@ function groupsOf(
   return [files.filter((file) => !isNote(file)), files.filter((file) => isNote(file)), ...removals];
 }
 
+type SavedFiles = ReadonlyArray<Readonly<typeof mirrorFiles.$inferSelect>>;
+
 interface FileReader extends Reader {
   readonly note: PendingVaultNote;
   readonly remote: Readonly<ReadonlyMap<string, VaultHeld>>;
-  readonly saved: ReadonlyArray<Readonly<typeof mirrorFiles.$inferSelect>>;
+  readonly saved: SavedFiles;
+}
+
+interface BatchReader extends Reader {
+  readonly filesOf: (subject: VaultSubject) => Promise<SubjectFiles>;
+  readonly savedOf: (subject: VaultSubject) => SavedFiles;
+}
+
+function nameOf(subject: VaultSubject): string {
+  return `${subject.kind} ${String(keyOf(subject))}`;
+}
+
+async function savedFiles(
+  db: Database,
+  pending: ReadonlyArray<PendingVaultNote>,
+): Promise<BatchReader["savedOf"]> {
+  const subjects = JSON.stringify(pending.map(({ subject }) => [subject.kind, keyOf(subject)]));
+  const rows = await db
+    .select()
+    .from(mirrorFiles)
+    .where(
+      sql`(${mirrorFiles.kind}, ${mirrorFiles.subjectKey}) in (select json_extract(value, '$[0]'), json_extract(value, '$[1]') from json_each(${subjects}))`,
+    );
+  const held = Map.groupBy(rows, ({ kind, subjectKey }) => `${kind} ${String(subjectKey)}`);
+
+  return (subject) => held.get(nameOf(subject)) ?? [];
 }
 
 function alreadyWritten(reader: FileReader, file: VaultFile): boolean {
@@ -120,16 +151,13 @@ async function prepareGroup(
 }
 
 async function prepareSubject(
-  reader: Reader,
+  reader: BatchReader,
   note: PendingVaultNote,
   budget: number,
 ): Promise<Prepared & Pick<VaultBatch, "oversized" | "logMonthsChanged">> {
-  const { files, oversized } = await subjectFiles(reader, note.subject);
+  const { files, oversized } = await reader.filesOf(note.subject);
   const previous = await reader.target.files(note.subject);
-  const saved = await reader.ports.db
-    .select()
-    .from(mirrorFiles)
-    .where(ofSubject(mirrorFiles, note.subject));
+  const saved = reader.savedOf(note.subject);
   const input = {
     ...reader,
     note,
@@ -165,7 +193,7 @@ async function prepareGroups(
 }
 
 async function take(
-  reader: Reader,
+  reader: BatchReader,
   pending: ReadonlyArray<PendingVaultNote>,
   taken: VaultBatch,
   bytes: number,
@@ -191,16 +219,34 @@ async function take(
   return prepared.complete ? take(reader, rest, next, bytes + prepared.bytes) : next;
 }
 
-export function vaultFiles(
-  input: Readonly<Omit<Reader, "planOf"> & { pending: ReadonlyArray<PendingVaultNote> }>,
-): Promise<VaultBatch> {
-  const itemIds = input.pending.flatMap(({ subject }) =>
-    subject.kind === "item" ? [subject.item] : [],
+async function readyFiles(
+  reader: Reader,
+  pending: ReadonlyArray<PendingVaultNote>,
+): Promise<BatchReader["filesOf"]> {
+  const pages = pending.flatMap(({ subject }) => (subject.kind === "item" ? [] : [subject]));
+  const read = new Map(
+    pages.map((subject) => [nameOf(subject), subjectFiles(reader, subject)] as const),
   );
 
+  await Promise.allSettled(read.values());
+
+  return (subject) => read.get(nameOf(subject)) ?? subjectFiles(reader, subject);
+}
+
+export async function vaultFiles(
+  input: Readonly<Omit<Reader, "planOf"> & { pending: ReadonlyArray<PendingVaultNote> }>,
+): Promise<VaultBatch> {
+  const { pending } = input;
+  const itemIds = pending.flatMap(({ subject }) => (subject.kind === "item" ? [subject.item] : []));
+  const reader = { ...input, planOf: itemPlanner(input.ports, itemIds) };
+  const [savedOf, filesOf] = await Promise.all([
+    savedFiles(input.ports.db, pending),
+    readyFiles(reader, pending),
+  ]);
+
   return take(
-    { ...input, planOf: itemPlanner(input.ports, itemIds) },
-    input.pending,
+    { ...reader, savedOf, filesOf },
+    pending,
     { pending: [], complete: [], files: [], progress: [], oversized: [], logMonthsChanged: false },
     0,
   );

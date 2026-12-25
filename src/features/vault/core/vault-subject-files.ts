@@ -20,7 +20,7 @@ export interface Reader {
   readonly planOf: ItemPlanner;
 }
 
-interface SubjectFiles {
+export interface SubjectFiles {
   readonly files: ReadonlyArray<VaultFile>;
   readonly oversized: ReadonlyArray<string>;
 }

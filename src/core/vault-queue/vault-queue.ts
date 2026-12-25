@@ -18,7 +18,7 @@ function parkedUntil(): number {
   return Date.now() + PARK_MS;
 }
 
-export function ofSubject(
+function ofSubject(
   columns: Readonly<{ kind: SQLWrapper; subjectKey: SQLWrapper }>,
   subject: VaultSubject,
 ) {
@@ -144,18 +144,17 @@ export async function parkVaultNote(
   });
 }
 
-export async function dueVaultNotes(
-  db: Database,
-  limit: number,
-  scope?: "item" | "topic" | "shared",
-): Promise<ReadonlyArray<PendingVaultNote>> {
+type Scope = "item" | "topic" | "shared";
+
+function dueNotes(db: Database, limit: number, scope: Scope | undefined) {
   const kind =
     scope === "shared"
       ? notInArray(mirrorNotes.kind, ["item", "topic"])
       : scope === undefined
         ? undefined
         : eq(mirrorNotes.kind, scope);
-  const rows = await db
+
+  return db
     .select({
       sequence: mirrorNotes.sequence,
       kind: mirrorNotes.kind,
@@ -174,6 +173,27 @@ export async function dueVaultNotes(
     )
     .orderBy(sql`${mirrorNotes.kind} = 'log'`, asc(mirrorNotes.sequence))
     .limit(limit);
+}
 
+type DueNotes = ReadonlyArray<PendingVaultNote>;
+
+function pendingOf(rows: Awaited<ReturnType<typeof dueNotes>>): DueNotes {
   return rows.map((row) => ({ sequence: row.sequence, subject: subjectOf(row) }));
+}
+
+export async function dueVaultNotes(db: Database, limit: number, scope?: Scope): Promise<DueNotes> {
+  return pendingOf(await dueNotes(db, limit, scope));
+}
+
+export async function dueVaultNotesOf(
+  db: Database,
+  limits: Readonly<Record<Scope, number>>,
+): Promise<Readonly<Record<Scope, DueNotes>>> {
+  const [item, topic, shared] = await db.batch([
+    dueNotes(db, limits.item, "item"),
+    dueNotes(db, limits.topic, "topic"),
+    dueNotes(db, limits.shared, "shared"),
+  ]);
+
+  return { item: pendingOf(item), topic: pendingOf(topic), shared: pendingOf(shared) };
 }
