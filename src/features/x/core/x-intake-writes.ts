@@ -1,6 +1,10 @@
 import { eq, sql } from "drizzle-orm";
 
-import { failedAiTask } from "../../../core/ai-tasks/ai-task-rows.ts";
+import {
+  answeredAiTask,
+  completedAiTask,
+  failedAiTask,
+} from "../../../core/ai-tasks/ai-task-lifecycle.ts";
 import type { AiTaskRow } from "../../../core/ai-tasks/ai-task-state.ts";
 import type { XThreadValue } from "../../../core/contract/x-wire.ts";
 import type { JobPorts, JobWrites } from "../../../core/jobs/job-outcome.ts";
@@ -9,8 +13,7 @@ import { wokenJob } from "../../../core/jobs/job-waiting.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { items, jobs } from "../../../core/schema/schema.ts";
 import { acceptsAnswer } from "../../ai/core/ai-task-progress.ts";
-import { completedAiTask } from "../../ai/core/ai-task-writes.ts";
-import { answeredTask, countedRefusal } from "../../ai/core/bot-task-rows.ts";
+import { countedRefusal } from "../../ai/core/bot-task-rows.ts";
 import { withdrawnFetch } from "../../item/core/fetch-result.ts";
 import { readingStopped } from "../../item/core/item-reading.ts";
 import { queuedVerification } from "./x-verify-store.ts";
@@ -37,10 +40,10 @@ export async function intakeItem(db: Database, task: IntakeTask) {
 
 function answeredIntake(
   db: Database,
-  { id }: Readonly<Pick<IntakeTask, "id">>,
+  task: Readonly<Pick<IntakeTask, "id" | "jobId">>,
   result: Readonly<{ unavailable: boolean }>,
 ): JobWrites {
-  return [answeredTask(db, id, Date.now()), completedAiTask(db, { taskId: id, result })];
+  return [answeredAiTask(db, task, Date.now()), completedAiTask(db, { taskId: task.id, result })];
 }
 
 export function storedIntake(

@@ -10,6 +10,7 @@
 
 - No prompt is kept (owner's decision): `ai_tasks.inputs` is emptied when the wait ends. A new task kind that sends an Item's Digest sends it as an object with `id` and `summary`, or the Daily check's withdrawal misses that copy.
 - The insert of a task repeats the publish condition (`holds`, `promptCurrent`), so text that the Daily check removed is never sent afterwards.
+- `ai-task-lifecycle.ts` holds every change of a task's `state`. Its `MOVES` table names the states that each event may start from, and the write itself checks them, so a late event changes nothing.
 - A task row does not prove that a request was sent or billed.
 ## When a Digest opens
 

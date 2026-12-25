@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 
-import { deletedUndigestedTasks, sentTextCleared } from "../ai-tasks/ai-task-rows.ts";
+import { deletedUndigestedTasks } from "../ai-tasks/ai-task-lifecycle.ts";
+import { sentTextCleared } from "../ai-tasks/ai-task-text.ts";
 import { wokenBotWaits } from "../jobs/job-waiting.ts";
 import type { Database } from "../kernel/database.ts";
 import { written } from "../library-hold/change.ts";

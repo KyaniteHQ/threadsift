@@ -1,6 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 
-import { supersededTasks } from "../../../core/ai-tasks/ai-task-rows.ts";
+import { supersededTasks } from "../../../core/ai-tasks/ai-task-lifecycle.ts";
 import { CommentId } from "../../../core/contract/comment-id.ts";
 import type { Digest, ModelDigest } from "../../../core/contract/digest-schema.ts";
 import type { JobOutcome } from "../../../core/jobs/job-outcome.ts";

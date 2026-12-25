@@ -1,4 +1,4 @@
-import { sentRepliesCleared } from "../../../core/ai-tasks/ai-task-rows.ts";
+import { sentRepliesCleared } from "../../../core/ai-tasks/ai-task-text.ts";
 import { retiredExports } from "../../../core/export-runs/export-state.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { beforeWrites, written } from "../../../core/library-hold/change.ts";

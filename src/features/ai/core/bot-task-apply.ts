@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { failedAiTask } from "../../../core/ai-tasks/ai-task-rows.ts";
+import { failedAiTask } from "../../../core/ai-tasks/ai-task-lifecycle.ts";
 import { GROK_BOT_EXECUTOR } from "../../../core/ai-tasks/ai-task-state.ts";
 import { GROK_BOT_PROVIDER } from "../../../core/contract/provider-families.ts";
 import { holding } from "../../../core/jobs/job-rows.ts";

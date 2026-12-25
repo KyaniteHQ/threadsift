@@ -1,64 +1,9 @@
 import { and, asc, eq, inArray, not, or, sql } from "drizzle-orm";
-import type { SQL, SQLWrapper } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
-import type { AiRefusal } from "../contract/ai-contract.ts";
 import type { Database } from "../kernel/database.ts";
-import { holdsNoRow } from "../kernel/guards.ts";
 import { aiTasks, digests, items } from "../schema/schema.ts";
-import {
-  TEXT_DROPPED,
-  ENDED_TEXT,
-  RUNNING,
-  REPORTED,
-  OPEN,
-  ANSWERED,
-  UNANSWERED,
-  LEFTOVER_TEXT,
-  mayFail,
-  mayExpire,
-} from "./ai-task-state.ts";
-
-type Failure = Readonly<{ reason: AiRefusal | "stale" | "lease-lost"; status: number | null }>;
-
-function failingAiTask(db: Database, failure: Failure) {
-  return db.update(aiTasks).set({
-    ...ENDED_TEXT,
-    state: "failed",
-    result: null,
-    refusal: sql`case when ${REPORTED} then ${aiTasks.refusal} else ${failure.reason} end`,
-    status: failure.status,
-  });
-}
-
-export function failedAiTask(
-  db: Database,
-  taskId: number,
-  failure: Failure,
-  claim?: Readonly<SQLWrapper>,
-) {
-  return failingAiTask(db, failure).where(
-    and(eq(aiTasks.id, taskId), RUNNING, mayFail(failure.reason), claim && sql`${claim}`),
-  );
-}
-
-export function givenUpTasks(db: Database, tasks: Readonly<SQLWrapper>) {
-  const withoutAnswer = or(and(RUNNING, mayFail("timeout")), REPORTED);
-
-  return [
-    failingAiTask(db, { reason: "timeout", status: null }).where(and(sql`${tasks}`, withoutAnswer)),
-    failingAiTask(db, { reason: "stale", status: null }).where(
-      and(sql`${tasks}`, RUNNING, ANSWERED),
-    ),
-  ] as const;
-}
-
-export function supersededTasks(db: Database, tasks: Readonly<SQLWrapper>) {
-  return failingAiTask(db, { reason: "stale", status: null }).where(and(sql`${tasks}`, OPEN));
-}
-
-export function expireAiTasks(db: Database, now: number) {
-  return failingAiTask(db, { reason: "timeout", status: null }).where(and(OPEN, mayExpire(now)));
-}
+import { LEFTOVER_TEXT, TEXT_DROPPED, UNANSWERED } from "./ai-task-state.ts";
 
 export function leftoverTextsCleared(db: Database, limit: number) {
   const leftover = db
@@ -69,12 +14,6 @@ export function leftoverTextsCleared(db: Database, limit: number) {
     .limit(limit);
 
   return db.update(aiTasks).set(TEXT_DROPPED).where(inArray(aiTasks.id, leftover));
-}
-
-export function deletedUndigestedTasks(db: Database, scope: Readonly<SQLWrapper>) {
-  return db
-    .delete(aiTasks)
-    .where(and(sql`${scope}`, holdsNoRow(db, digests, eq(digests.taskId, aiTasks.id))));
 }
 
 type TextColumn = typeof aiTasks.inputs | typeof aiTasks.context;

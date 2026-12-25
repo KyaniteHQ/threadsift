@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { answerRefused } from "../../../core/ai-tasks/ai-task-lifecycle.ts";
 import { GROK_BOT_EXECUTOR } from "../../../core/ai-tasks/ai-task-state.ts";
 import type { AiTaskRow } from "../../../core/ai-tasks/ai-task-state.ts";
 import { ERROR_TEXT_MAX } from "../../../core/contract/grok-bot-contract.ts";
@@ -12,7 +13,7 @@ import { acceptsAnswer, awaitsAnswer } from "./ai-task-progress.ts";
 import type { BotResult } from "./bot-task-answering.ts";
 import { botKindOf } from "./bot-task-kinds.ts";
 import type { BotTaskKinds } from "./bot-task-kinds.ts";
-import { answeredWrites, rejectedAnswer, reportedWrites } from "./bot-task-rows.ts";
+import { answeredWrites, reportedWrites } from "./bot-task-rows.ts";
 
 export const BotAnswerSchema = z.union([
   z.strictObject({ result: z.unknown() }),
@@ -83,7 +84,7 @@ export async function acceptBotAnswer(
   const now = Date.now();
   const intake = intakeOf(ports.db, task, { tasks, answer, now });
 
-  if (intake.kind === "invalid" && task.jobId === null) await rejectedAnswer(ports.db, task.id);
+  if (intake.kind === "invalid" && task.jobId === null) await answerRefused(ports.db, task.id);
 
   if (intake.kind !== "write") return intake;
 
