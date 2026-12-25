@@ -128,6 +128,7 @@ function useRowFocus(revoke: boolean, budget: boolean) {
 function Controls({
   token,
   markId,
+  revoking,
   edit,
   ask,
   budgetRef,
@@ -135,6 +136,7 @@ function Controls({
 }: Readonly<{
   token: Token;
   markId: string | undefined;
+  revoking: boolean;
   edit: () => void;
   ask: () => void;
   budgetRef: RefObject<HTMLButtonElement | null>;
@@ -157,6 +159,7 @@ function Controls({
         className={QUIET_BUTTON}
         aria-label={filled(SETTINGS.revokeNamed, { name: token.name })}
         aria-describedby={markId}
+        aria-disabled={revoking ? true : undefined}
         onClick={ask}
       >
         {SETTINGS.revoke}
@@ -197,6 +200,7 @@ function Aside({
     <Controls
       token={token}
       markId={markId}
+      revoking={revoking}
       edit={editThis}
       ask={askThis}
       budgetRef={budgetRef}

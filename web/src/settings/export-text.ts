@@ -33,7 +33,7 @@ export const EXPORT_TEXT = {
     "This zip includes a digest or a page from your browser that Threadsift hadn’t finished adding.",
   startRestoring:
     "Couldn’t start the export during a restore. Try again after it finishes, or press Resume restore or Cancel restore if it stopped.",
-  stopFailed: "Couldn’t confirm whether the export stopped. It may still be running. Try again.",
+  stopFailed: "Couldn’t confirm whether the export stopped. If it’s still running, try again.",
   removeFailed:
     "Couldn’t confirm whether the export was deleted. Reload the page to check, or try again.",
 } as const;

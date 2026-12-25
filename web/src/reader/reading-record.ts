@@ -1,9 +1,12 @@
 import { READING_PROGRESS_MAX } from "../../../src/core/contract/reading-progress.ts";
 import type { ReadingProgress } from "../../../src/core/contract/reading-progress.ts";
+import { MINUTE_MS } from "../../../src/core/contract/time-units.ts";
 import { sameText } from "../store/progress-sender.ts";
 import type { Identity, Measurement, ProgressSender } from "../store/progress-sender.ts";
 import { openingOf } from "../store/remembered-item.ts";
 import type { Opening } from "../store/remembered-item.ts";
+
+const SENT_AGAIN_WITHIN_MS = 5 * MINUTE_MS;
 
 export interface Senders {
   readonly keep: (record: Measurement, refused: () => void) => void;
@@ -36,6 +39,8 @@ class VisitRecord implements ReadingRecord {
   private completed: Identity | null = null;
   private waiting: Measurement | null = null;
   private sent: string | null = null;
+  private measuredAt = 0;
+  private refused = false;
 
   constructor(identity: () => Identity, senders: Senders, visit: Opening) {
     this.identity = identity;
@@ -48,6 +53,8 @@ class VisitRecord implements ReadingRecord {
     const at = this.identity();
 
     this.opening = null;
+    this.measuredAt = Date.now();
+    this.refused = false;
     if (percent === READING_PROGRESS_MAX) this.completed = at;
     this.waiting =
       this.completed !== null && sameText(this.completed, at)
@@ -63,6 +70,8 @@ class VisitRecord implements ReadingRecord {
 
     this.opening = null;
     this.completed = opening;
+    this.measuredAt = Date.now();
+    this.refused = false;
     this.waiting = { ...opening, percent: READING_PROGRESS_MAX };
     this.visit.fitted();
     this.keep();
@@ -82,8 +91,12 @@ class VisitRecord implements ReadingRecord {
 
   private due(): Measurement | null {
     const record = this.waiting;
+    const again = this.refused;
 
     this.waiting = null;
+    this.refused = false;
+
+    if (again && Date.now() - this.measuredAt > SENT_AGAIN_WITHIN_MS) return null;
 
     if (record === null || JSON.stringify(record) === this.sent) return null;
 
@@ -99,7 +112,10 @@ class VisitRecord implements ReadingRecord {
       if (this.sent !== key) return;
 
       this.sent = null;
-      this.waiting ??= record;
+      if (this.waiting !== null) return;
+
+      this.waiting = record;
+      this.refused = true;
     };
   }
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { describe, it } from "vitest";
+import { describe, it, vi } from "vitest";
 
 import { createReadingRecord } from "../web/src/reader/reading-record.ts";
 import type { Measurement } from "../web/src/store/progress-sender.ts";
@@ -89,6 +89,39 @@ describe("a visit measures only what the owner did on the revision of that momen
     assert.deepEqual(
       sent.map(({ percent }) => percent),
       [40, 40, 50, 60],
+    );
+  });
+
+  it("leaves an old place unsent, because another device may have read on", (t) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    t.onTestFinished(() => {
+      vi.useRealTimers();
+    });
+
+    const sent: Array<Measurement> = [];
+    const take = (measurement: Measurement | null, refused: () => void) => {
+      if (measurement === null) return;
+
+      sent.push(measurement);
+      refused();
+    };
+    const record = createReadingRecord(
+      () => OPENED,
+      { keep: take, flush: take },
+      { acted: () => {}, fitted: () => {} },
+    );
+
+    record.moved(40);
+    record.keep();
+    vi.setSystemTime(Date.now() + 6 * 60_000);
+    record.flush();
+    assert.equal(sent.length, 1);
+
+    record.moved(50);
+    record.flush();
+    assert.deepEqual(
+      sent.map(({ percent }) => percent),
+      [40, 50],
     );
   });
 

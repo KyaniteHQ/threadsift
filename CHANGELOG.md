@@ -151,8 +151,8 @@
 - When the answer to a save is lost, the page no longer says that the save failed. It says that it could not confirm it. The Export, Restore and X post settings read their status again, so an Export or a Restore that did start shows as running. This covers the settings of X posts, GitHub, Reddit, Grok Bot, the Provider and bot updates, and Notes and Highlights.
 - The Reader reads an Item again when its text changed elsewhere before you saved a Note or a Highlight. Before, it kept showing the old text as the current one, and an answer that was already on its way could undo the save on the screen.
 - A failed token revoke is always reported. Before, pressing Cancel, Escape or another token while it ran hid the failure.
-- The place you reached in an Item is sent again when you leave it, if saving it failed before.
-- The sign-in page no longer asks the Instance without end when the computer's clock was set back.
+- The place you reached in an Item is sent again when you leave it within 5 minutes, if saving it failed before.
+- The sign-in page no longer asks the Instance without end when the computer's clock was set back. The same goes for an open page after a Restore.
 - A merge that an Export caught half way goes on after a Restore. Before, it came back as an open Proposal that you could reject, although new Digests already used the kept name.
 
 ### Security
