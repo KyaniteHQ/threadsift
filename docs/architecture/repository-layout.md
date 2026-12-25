@@ -23,7 +23,7 @@ contract < schema < kernel < core modules < core halves of the features < compos
 Each screen has its own folder, and imports go one way, from right to left:
 
 ```text
-base < data < store < kit < look, paste < frame < the screens < bot-setup < app < main.tsx
+base < data < store < kit < look, paste < frame, grok-bot < the screens < app < main.tsx
 ```
 
 - `base`: calls to the server, addresses, shared texts, and hooks that know no Item.
