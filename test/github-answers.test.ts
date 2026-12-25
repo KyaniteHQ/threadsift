@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 
-import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, it, vi } from "vitest";
 
+import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { GITHUB_WAIT } from "../src/core/contract/job-contract.ts";
 import { fetchedOfRepository } from "../src/features/github/core/github-fetch.ts";
 import { verifyGithubToken } from "../src/features/github/core/github-token.ts";
@@ -28,7 +29,7 @@ const publicRepository = (name: string) =>
   Response.json({
     name,
     owner: { login: "owner" },
-    full_name: `owner/${name}`,
+    full_name: `Owner/${name}`,
     description: "Copies a library",
     stargazers_count: 12,
     language: "TypeScript",
@@ -152,6 +153,18 @@ describe("answers of GitHub decide where the token goes, how long to wait and wh
   });
 
   it("stores the full name as the title, the facts and the README of a public repository", async () => {
+    vi.spyOn(instance.core.network, "get").mockImplementation(github.network.get);
+
+    const saved = async (name: string) => {
+      const { item } = await instance.read("POST", "/api/items", SavedItemResponseSchema, {
+        url: `https://github.com/owner/${name}`,
+      });
+
+      await instance.settledItem(item.id);
+
+      return instance.detail(item.id);
+    };
+
     const repository = {
       description: "Copies a library",
       stars: 12,
@@ -161,19 +174,9 @@ describe("answers of GitHub decide where the token goes, how long to wait and wh
       pushedAt: Date.parse("2026-03-04T10:00:00Z"),
     };
 
-    assert.deepEqual(await fetched("mirror"), {
-      status: "ok",
-      found: {
-        title: "owner/mirror",
-        author: "owner",
-        community: null,
-        content: { kind: "github-repo", repository, readme: README },
-      },
-    });
+    const facts = { title: "Owner/mirror", author: "owner", repository, postText: README };
 
-    const bare = await fetched("bare");
-
-    assert.ok(bare.status === "ok" && bare.found.content?.kind === "github-repo");
-    assert.equal(bare.found.content.readme, null);
+    assert.partialDeepStrictEqual(await saved("mirror"), facts);
+    assert.partialDeepStrictEqual(await saved("bare"), { title: "Owner/bare", postText: null });
   });
 });

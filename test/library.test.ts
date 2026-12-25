@@ -65,6 +65,16 @@ describe("a link the owner pastes reaches the library, and the owner finds, read
   const paste = (url: string, supplied: Supplied) =>
     instance.read("POST", "/api/items", SavedItemResponseSchema, { url, ...supplied });
 
+  const storedText = async (markdown: string) => {
+    const { item } = await paste(`https://example.com/guides/${crypto.randomUUID()}`, {
+      page: { ...PAGE, markdown },
+    });
+
+    await instance.settledItem(item.id);
+
+    return (await instance.detail(item.id)).postText;
+  };
+
   const listed = async (query: string) =>
     (await instance.read("GET", `/api/items${query}`, ItemReadResponseSchema)).items.map(
       ({ id }) => id,
@@ -135,10 +145,7 @@ describe("a link the owner pastes reaches the library, and the owner finds, read
       );
 
       assert.equal(opened.length, 1);
-      assert.deepEqual(
-        first?.[0],
-        opened.map(({ id }) => id),
-      );
+      assert.deepEqual(first, [opened.map(({ id }) => id), 0]);
 
       return instance.settledItem(item.id);
     };
@@ -148,22 +155,10 @@ describe("a link the owner pastes reaches the library, and the owner finds, read
   });
 
   it("stores the text of a page only when it has the words of an article", async () => {
-    const pasted = [99, 100].map((words) => ({
-      url: `https://example.com/guides/${String(words)}-words`,
-      markdown: Array.from({ length: words }, () => "word").join(" "),
-    }));
+    const enough = Array.from({ length: 100 }, () => "word").join(" ");
 
-    const stored = await Promise.all(
-      pasted.map(async ({ url, markdown }) => {
-        const { item } = await paste(url, { page: { ...PAGE, markdown } });
-
-        await instance.settledItem(item.id);
-
-        return (await instance.detail(item.id)).postText;
-      }),
-    );
-
-    assert.deepEqual(stored, [null, pasted[1]?.markdown]);
+    assert.equal(await storedText(enough.slice("word ".length)), null);
+    assert.equal(await storedText(enough), enough);
   });
 
   it("keeps one Link-only Item when an X link is pasted again as x.com, twitter.com, with a trailing slash or with tracking", async () => {
