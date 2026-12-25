@@ -76,30 +76,36 @@ describe("an agent token adds up to its daily budget of Items and no more", () =
   });
 
   it("answers what a batch saved before its budget ran out on the way, and leaves the import cursor", async () => {
-    const token = await makeToken(instance, 3);
+    const now = Date.now();
+    await atClock(
+      () => now,
+      async () => {
+        const token = await makeToken(instance, 3);
 
-    instance.database.exec(
-      `create trigger budget_lowered after insert on items when new.added_by_token = ${String(token.id)}
+        instance.database.exec(
+          `create trigger budget_lowered after insert on items when new.added_by_token = ${String(token.id)}
        begin update agent_tokens set daily_budget = 1 where id = new.added_by_token; end`,
+        );
+
+        const cut = await instance.sendWithToken(token.value, "POST", "/api/items/batch", {
+          links: [51, 52, 53].map((number) => ({ url: xLink(number) })),
+          import: { name: "cut", cursor: "1" },
+        });
+
+        instance.database.exec("drop trigger budget_lowered");
+
+        assert.equal(cut.status, 429, cut.body);
+        assert.deepEqual(
+          BatchBudgetRefusalSchema.parse(JSON.parse(cut.body)).results?.map((result) => [
+            result.outcome,
+            "item" in result && result.item.normalizedUrl.endsWith(xLink(51).slice(-10)),
+          ]),
+          [["added", true]],
+        );
+        assert.equal((await budgetOf(instance, token.id)).added, 1);
+        assert.equal((await instance.send("GET", "/api/imports/cut")).status, 404);
+      },
     );
-
-    const cut = await instance.sendWithToken(token.value, "POST", "/api/items/batch", {
-      links: [51, 52, 53].map((number) => ({ url: xLink(number) })),
-      import: { name: "cut", cursor: "1" },
-    });
-
-    instance.database.exec("drop trigger budget_lowered");
-
-    assert.equal(cut.status, 429, cut.body);
-    assert.deepEqual(
-      BatchBudgetRefusalSchema.parse(JSON.parse(cut.body)).results?.map((result) => [
-        result.outcome,
-        "item" in result && result.item.normalizedUrl.endsWith(xLink(51).slice(-10)),
-      ]),
-      [["added", true]],
-    );
-    assert.equal((await budgetOf(instance, token.id)).added, 1);
-    assert.equal((await instance.send("GET", "/api/imports/cut")).status, 404);
   });
 
   it("gives the owner's session and a token with no budget no limit, and counts a token with no budget", async () => {

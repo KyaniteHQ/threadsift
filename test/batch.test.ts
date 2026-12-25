@@ -127,7 +127,7 @@ describe("a routine saves many links in one call and keeps a cursor on the Insta
     assert.equal(await instance.itemTotal(), itemsBefore);
   });
 
-  it("saves each new link of a full batch once, with its own Digest, and names the right Item for each link of a mixed one", async () => {
+  it("saves each new link of a long batch once, with its own Digest, and names the right Item for each link of a mixed one", async () => {
     const itemsBefore = await instance.itemTotal();
     const added = await savedAll(
       Array.from({ length: MANY }, (_, at) => ({
