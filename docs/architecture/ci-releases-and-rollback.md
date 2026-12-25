@@ -45,17 +45,20 @@ Only collaborators can open a pull request (a repository setting), and no check 
 ## Live demo
 
 - The check that `main` has not moved is a step of the deploy job, and the group `live-deploy` uses `queue: max`. As a job of its own, or without the queue, an older commit could deploy last.
-- A deploy error does not prove that the new version is not live, because Wrangler can publish the version before it fails.
+- A deploy error does not prove that the new version is not live, because `cf` can publish the version before it fails.
 - A failed migration rolls back alone. The earlier files of the same run stay applied.
-- Keep manual deploys, from the dashboard or the CLI, out of a running deploy job. They bypass its queue, and Wrangler cannot make a rollback depend on the current deployment.
-- Keep `preview_urls` at `false`. Otherwise every old version stays reachable at its own address with the live bindings, and Cloudflare Access does not guard it.
-- `THREADSIFT_PUBLIC_ORIGIN` is set outside the configuration, so every deploy passes `--keep-vars`. A deploy without it deletes the variable, and the Worker then answers on its `workers.dev` address too.
+- Keep manual deploys, from the dashboard or the CLI, out of a running deploy job. They bypass its queue, and `cf` cannot make a rollback depend on the current deployment.
+- Keep `previewUrls` at `false`. Otherwise every old version stays reachable at its own address with the live bindings, and Cloudflare Access does not guard it.
+- `THREADSIFT_PUBLIC_ORIGIN` is set outside the configuration. `cf deploy` has no `--keep-vars`, so `keep_bindings` in `cloudflare.config.ts` asks Cloudflare to keep such variables. A deploy without it deletes the variable, and the Worker then answers on its `workers.dev` address too.
+- In CI, `cf deploy` stops when the Worker was last changed in the dashboard, unless it gets `--force`. Both deploys pass it, because `keep_bindings` already keeps what an owner sets there.
+- `cf deploy` uploads only the secrets that the configuration declares and drops the others in silence. So `pnpm run deploy` hands the names in the secrets file to `cloudflare.config.ts`.
+- `cf deploy` creates a database it does not find. The live deploy stops before that, so a lost database is not replaced by an empty one.
 - Never replace `THREADSIFT_SECRET_KEY` over existing data: the saved secrets could not be opened again.
 - Restore a lost resource by hand before the next deploy: a Worker with its original `THREADSIFT_SECRET_KEY`, a database from a backup, a Queue `threadsift-live-jobs` with its consumer.
 
 ### A migration that copies a table
 
-- It needs free room of about the table with its indexes, on the container's volume or under D1's limit (10 GB on Workers Paid, 500 MB on Free). `wrangler d1 info threadsift-live` prints the size now.
+- It needs free room of about the table with its indexes, on the container's volume or under D1's limit (10 GB on Workers Paid, 500 MB on Free). `cf d1 get <database id>` prints the size now.
 - D1 gives a query 30 seconds. A copy of 500,000 comments took about 6 s on local D1.
 - D1 keeps foreign keys on. To rebuild a table that others reference, set `PRAGMA defer_foreign_keys = on`, set a copy aside, drop the table, create it under the same name with its unique index, and fill it, as migration 0023 does. A `__new_` table renamed over the dropped one fails at the commit.
 - Renaming the old table in place keeps its old CHECK names, so the schema would differ from a fresh one.
@@ -66,7 +69,7 @@ Only collaborators can open a pull request (a repository setting), and no check 
 
 - `--seed` tests the newest file of the migration folder. For an older one, pass `--migrations` with a folder that ends at that file.
 - Equal results say nothing about the files that Items store.
-- A container's database file is a valid source. D1 cannot export a database with FTS5 tables, so there run `wrangler d1 execute DB --local --file <sql file>` on a local database with the same migrations. D1 applies a file whole or not at all.
+- A container's database file is a valid source. D1 cannot export a database with FTS5 tables, so there run `cf d1 raw <database id> --local --persist-to <folder> --sql:file <sql file>` on a local database with the same migrations. D1 applies a file whole or not at all.
 
 ## Live check
 
@@ -111,7 +114,7 @@ An Instance reports no build, and its image label `org.opencontainers.image.vers
 
 ### The live demo Worker
 
-The build is the commit of the newest gate run on `main` whose deploy step succeeded. Read it from the runs, because a local command against `--env live` is forbidden ([Live deployment guard](../testing.md#live-deployment-guard)):
+The build is the commit of the newest gate run on `main` whose deploy step succeeded. Read it from the runs, because a local command against `--mode live` is forbidden ([Live deployment guard](../testing.md#live-deployment-guard)):
 
 ```sh
 found=
@@ -168,7 +171,7 @@ Since 2026-12-07 Chrome accepts only a CRX signed with the key in the secret `CH
 
 Finish these steps before the new image starts or the deploy runs. Work from a checkout, with its packages installed, of the commit that adds the baseline, which `git log --diff-filter=A --format=%H -1 -- migrations/0000_baseline.sql` prints, because a later migration fails steps 2 and 5. The later migrations apply after step 6.
 
-The D1 commands name the binding `DB` of the top-level `wrangler.jsonc`, the database that `pnpm run deploy` uses. For the live demo only, add `--env live` to each `wrangler d1` command. Before step 4, run `pnpm exec wrangler d1 info <database_name>` with the `database_name` of the `DB` binding, and check that its `uuid` is the database that the Instance's Worker binds in the Cloudflare dashboard, because a command that reaches another database rewrites that ledger.
+The D1 commands take a database id and reach the real database unless they have `--local`. `npx cf@1.3.0 d1 list --name <database name>` prints the id as `uuid`. The checkout of that commit has no `cf` of its own, so `npx` fetches it. Sign in first with `npx cf@1.3.0 auth login`. Before step 4, check that the id is the database that the Instance's Worker binds in the Cloudflare dashboard, because a command that reaches another database rewrites that ledger.
 
 An older database first updates through the 29 files (step 1), which has three traps:
 - 0013 stops at a thread of `reddit_comments` that holds both `t1_x` and `x` (the container exits, D1 keeps the earlier files applied). Find such a pair first. The owner decides which comment goes.
@@ -176,14 +179,14 @@ An older database first updates through the 29 files (step 1), which has three t
 - An Export made before the update no longer restores. Export again afterwards.
 
 1. **Check the precondition.** The ledger lists exactly the 29 old names. `SELECT count(*), min(name), max(name) FROM d1_migrations` returns `29`, `0000_schema.sql` and `0028_x_reader_grok_cli_removed.sql`, and the names equal the output of `git ls-tree --name-only "$(git log --diff-filter=A --format=%H -1 -- migrations/0000_baseline.sql)^:migrations/" | grep '\.sql$'`. A database that lists fewer names runs an older release. Update it to the last commit before the one that adds `migrations/0000_baseline.sql`, so the 29 files apply, and then start here.
-2. **Compare it with the baseline.** Build a scratch database from the baseline: `sqlite3 baseline.sqlite < migrations/0000_baseline.sql`, or for D1 `pnpm exec wrangler d1 migrations apply DB --local --persist-to <folder>`. The `sqlite3` must be 3.42 or newer, because the baseline seeds `log_start` with `unixepoch('subsec')` and an older `sqlite3` fails at that row. Read both databases with this query and compare the output; the outputs must be equal.
+2. **Compare it with the baseline.** Build a scratch database from the baseline: `sqlite3 baseline.sqlite < migrations/0000_baseline.sql`, or for D1 `npx cf@1.3.0 d1 migrations apply 00000000-0000-4000-8000-000000000000 --local --persist-to <folder>`. The `sqlite3` must be 3.42 or newer, because the baseline seeds `log_start` with `unixepoch('subsec')` and an older `sqlite3` fails at that row. Read both databases with this query and compare the output; the outputs must be equal.
 
    ```sh
    QUERY="SELECT type, name, tbl_name, sql FROM sqlite_master WHERE substr(name, 1, 7) <> 'sqlite_' AND substr(name, 1, 4) <> '_cf_' AND name <> 'd1_migrations' ORDER BY 1, 2"
    ```
 
-   For a container, run `diff <(sqlite3 baseline.sqlite "$QUERY") <(sqlite3 <copy of the database file> "$QUERY")`. For D1, run `pnpm exec wrangler d1 execute DB --json --command "$QUERY" | jq -S '.[0].results'` once with `--local --persist-to <folder>` and once with `--remote`, and `diff` the two outputs.
-3. **Stop every writer, then back it up.** Stop every writer: for a container, stop it; for a Worker, stop its HTTP requests, its Queue consumer and its cron trigger. Keep them stopped through step 5. For a container, run `sqlite3 <database file> "VACUUM INTO '<backup file>'"`. For D1, run `pnpm exec wrangler d1 time-travel info DB` and write down the bookmark. Then read the row counts with `SELECT (SELECT count(*) FROM items) AS items, (SELECT count(*) FROM digests) AS digests, (SELECT count(*) FROM highlights) AS highlights` and write them down.
+   For a container, run `diff <(sqlite3 baseline.sqlite "$QUERY") <(sqlite3 <copy of the database file> "$QUERY")`. For D1, run `npx cf@1.3.0 d1 raw <database id> --sql "$QUERY" | jq -S '.[0].results'` once for the real database and once with the id of the scratch database and `--local --persist-to <folder>`, and `diff` the two outputs.
+3. **Stop every writer, then back it up.** Stop every writer: for a container, stop it; for a Worker, stop its HTTP requests, its Queue consumer and its cron trigger. Keep them stopped through step 5. For a container, run `sqlite3 <database file> "VACUUM INTO '<backup file>'"`. For D1, run `npx cf@1.3.0 d1 time-travel get-bookmark <database id>` and write down the bookmark. Then read the row counts with `SELECT (SELECT count(*) FROM items) AS items, (SELECT count(*) FROM digests) AS digests, (SELECT count(*) FROM highlights) AS highlights` and write them down.
 4. **Replace the ledger rows with the baseline name.** Save these two statements as `baseline-ledger.sql`:
 
    ```sql
@@ -191,18 +194,25 @@ An older database first updates through the 29 files (step 1), which has three t
    DELETE FROM d1_migrations WHERE name <> '0000_baseline.sql';
    ```
 
-   For a container, run `sqlite3 -bail <database file> "BEGIN" ".read baseline-ledger.sql" "COMMIT"`. For D1, run `pnpm exec wrangler d1 execute DB --remote --file baseline-ledger.sql`. The `UPDATE` keeps the `applied_at` of the newest row, which the live deploy compares before it rolls back.
-5. **Check the result.** The ledger holds one row, `0000_baseline.sql`, and the row counts equal those of step 3. For a container, `node tools/migration-dry-run.ts <copy of the database file>` prints `applied: none`. For D1, `pnpm exec wrangler d1 migrations list DB --remote` prints `No migrations to apply!`.
+   For a container, run `sqlite3 -bail <database file> "BEGIN" ".read baseline-ledger.sql" "COMMIT"`. For D1, run `npx cf@1.3.0 d1 raw <database id> --sql:file baseline-ledger.sql`. The `UPDATE` keeps the `applied_at` of the newest row, which the live deploy compares before it rolls back.
+5. **Check the result.** The ledger holds one row, `0000_baseline.sql`, and the row counts equal those of step 3. For a container, `node tools/migration-dry-run.ts <copy of the database file>` prints `applied: none`. For D1, `npx cf@1.3.0 d1 migrations list <database id>` prints `[]`.
 6. **Start the new build.** Let the writers run again once it has started.
 
-To undo the move, restore the backup of step 3: copy the backup file over the database file, or run `pnpm exec wrangler d1 time-travel restore DB --bookmark <bookmark>`. Every write since then is lost. An older image, or a deploy from an older checkout, fails on a moved database, because it applies `0000_schema.sql` again.
+To undo the move, restore the backup of step 3: copy the backup file over the database file, or run `npx cf@1.3.0 d1 time-travel restore <database id> --bookmark <bookmark>`. Every write since then is lost. An older image, or a deploy from an older checkout, fails on a moved database, because it applies `0000_schema.sql` again.
 
 ## Rollback
 
-A container can run an older image tag, and `wrangler rollback` restores an older Worker version. Neither undoes a migration. "Before you update" in the changelog names the oldest build that works with the newest migrations.
+A container can run an older image tag, and an older Worker version can take all traffic again. Neither undoes a migration. "Before you update" in the changelog names the oldest build that works with the newest migrations.
 
-- **The older build fails on the new schema.** This happens after a migration that adds a `NOT NULL` column or a key, or that renames or drops a table, column or trigger the older build uses. Go back to the data from before the migration, and lose every later write. On a container, put back the copy of the database file made before the update. On D1, run `pnpm exec wrangler d1 time-travel restore DB --timestamp <a minute before the migration>`. Time Travel reaches back 30 days on Workers Paid and 7 on Free, and does not cover the files in R2.
+For a Worker, find the `version_id` in the first command's output and pass it to the second:
+
+```sh
+pnpm exec cf workers deployments list --worker <your Worker>
+pnpm exec cf workers deployments create --worker <your Worker> --strategy percentage --versions '[{"version_id":"<version id>","percentage":100}]' --bypass-deployment-checks
+```
+
+- **The older build fails on the new schema.** This happens after a migration that adds a `NOT NULL` column or a key, or that renames or drops a table, column or trigger the older build uses. Go back to the data from before the migration, and lose every later write. On a container, put back the copy of the database file made before the update. On D1, run `pnpm exec cf d1 time-travel restore <database id> --timestamp <a minute before the migration>`. Time Travel reaches back 30 days on Workers Paid and 7 on Free, and does not cover the files in R2.
 - **A migration narrowed a CHECK.** The older build can save a value that the CHECK refuses, so undo the schema. The migration's changes to data stay.
-- **Undo a schema with a rollback file.** Check the file first with a [dry run](#dry-run-of-a-migration). Stop every writer. On a container, run `sqlite3 -bail <database file> "BEGIN" ".read <rollback file>" "COMMIT"`. On D1, run `pnpm exec wrangler d1 execute DB --remote --file <rollback file>`. The file must also delete the migration's row from `d1_migrations`, or the next update skips the migration.
+- **Undo a schema with a rollback file.** Check the file first with a [dry run](#dry-run-of-a-migration). Stop every writer. On a container, run `sqlite3 -bail <database file> "BEGIN" ".read <rollback file>" "COMMIT"`. On D1, run `pnpm exec cf d1 raw <database id> --sql:file <rollback file>`. The file must also delete the migration's row from `d1_migrations`, or the next update skips the migration.
 - **Saved secrets.** A build that seals secrets as `v2` re-seals them at its first start, and an older build cannot open them. Save each secret again in Settings, or restore the database from before that start.
 - **The live demo.** The deploy job rolls back by itself only to a deployment made after the newest D1 migration.

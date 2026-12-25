@@ -1,5 +1,14 @@
 import { bindings, defineConfig, triggers } from "cf/config";
 
+import ownNames from "./cloudflare.names.json" with { type: "json" };
+
+const LIVE_NAMES: typeof ownNames = {
+  worker: "threadsift-live",
+  database: "threadsift-live",
+  bucket: "threadsift-live-files",
+  queue: "threadsift-live-jobs",
+};
+
 const LOCAL_DATABASE_ID = "00000000-0000-4000-8000-000000000000";
 
 const BINDINGS_SET_OUTSIDE = ["plain_text", "json", "secret_text", "secret_key"];
@@ -9,11 +18,12 @@ export default defineConfig(({ mode }) => {
     throw new Error(`Unknown mode ${mode}: use live, local or none`);
   }
 
-  const name = mode === "live" ? "threadsift-live" : "threadsift";
+  const names = mode === "live" ? LIVE_NAMES : ownNames;
+  const suppliedSecrets = process.env["THREADSIFT_SUPPLIED_SECRETS"]?.match(/\S+/gu) ?? [];
 
   return {
     worker: {
-      name,
+      name: names.worker,
       entrypoint: "dist/worker-modules/index.mjs",
       compatibilityDate: "2026-11-19",
       compatibilityFlags: ["nodejs_compat", "global_fetch_strictly_public"],
@@ -21,17 +31,24 @@ export default defineConfig(({ mode }) => {
       previewUrls: false,
       assets: { runWorkerFirst: ["/api/*", "/share", "/mcp"] },
       env: {
-        DB: bindings.d1(mode === "local" ? { name, id: LOCAL_DATABASE_ID } : { name }),
-        FILES: bindings.r2({ name: `${name}-files` }),
-        JOBS: bindings.queue({ name: `${name}-jobs` }),
+        DB: bindings.d1({
+          name: names.database,
+          ...(mode === "local" ? { id: LOCAL_DATABASE_ID } : null),
+        }),
+        FILES: bindings.r2({ name: names.bucket }),
+        JOBS: bindings.queue({ name: names.queue }),
         AI: bindings.ai(),
         ASSETS: bindings.assets(),
         ...(mode === "local"
           ? null
-          : { THREADSIFT_SECRET_KEY: bindings.secret(), SETUP_CODE: bindings.secret() }),
+          : {
+              ...Object.fromEntries(suppliedSecrets.map((secret) => [secret, bindings.secret()])),
+              THREADSIFT_SECRET_KEY: bindings.secret(),
+              SETUP_CODE: bindings.secret(),
+            }),
       },
       triggers: [
-        triggers.queue({ name: `${name}-jobs`, maxBatchSize: 1 }),
+        triggers.queue({ name: names.queue, maxBatchSize: 1 }),
         triggers.scheduled({ schedule: "* * * * *" }),
       ],
       unsafe: {

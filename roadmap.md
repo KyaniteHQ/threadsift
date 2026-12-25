@@ -30,7 +30,6 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
 
 4. **Drop the old search index and the pre-release update path.** Nothing released depends on them.
    - One migration drops `search_index` and its triggers and refuses a search part with no folded text.
-   - Take the Deploy to Cloudflare button and the two-step update out of the README until v1.0.0 moves `release`.
    - Start the migrations again from one baseline and delete the code that serves older builds. It rewrites the migration records of every real database, so it needs the owner's yes, and a fresh Export has to restore before the old one is thrown away.
    - In the same change, because it makes older zips unusable anyway: list the file passes in the Export manifest, so Restore refuses a forged pass folder, and let the `proposals_reason` CHECK measure a value past a NUL.
    - Add a check to the gate that fails when `migrations/meta` holds more than one snapshot.
@@ -72,6 +71,7 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
    **Done when** the address answers 200 with no cross-origin load or cookie, reads well at 360 and 1280 px in Light and Dark, a change on `main` publishes by itself, and the repository, README, store listings and Bot README link to it.
 
 9. **Release v1.0.0.** Needs 1 to 8 and the owner's yes for the tag and the store uploads.
+   - Before the Deploy to Cloudflare button comes back, make its deploy apply the migrations. For a repository with `cloudflare.config.ts` the button fills in `npx cf deploy --prebuilt` instead of `pnpm run deploy`, so the database would stay empty.
 
    **Done when** `gh release view v1.0.0` shows it, both image platforms and `release` are at the tagged commit, the README button is back, the `stores` job looked for a newer stable tag before it signed (that order has never run on GitHub), both stores show 1.0.0 submitted or published, and the demo and the Bot report 1.0.0. Then take "not released" out of the landing page, the README and AGENTS.md.
 

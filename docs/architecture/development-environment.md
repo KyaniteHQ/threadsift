@@ -28,10 +28,10 @@ The `hooks:install` task links this repository's own hook scripts when the shell
 ## The Worker with `cf`
 
 - `cf` refuses to run in the root of a pnpm workspace that does not list the root, so `pnpm-workspace.yaml` lists `.`.
-- `cf` applies local migrations only to a database id, and `cf dev` finds that database only when the configuration names the same id. So the mode `local` gives the binding `DB` the id that `tools/worker-local.sh` migrates. A local database that Wrangler made under `.wrangler/state` is not found any more.
+- `cf` applies local migrations only to a database id, and `cf dev` finds that database only when the configuration names the same id. So the mode `local` gives the binding `DB` the id that `tools/worker-local.sh` migrates.
 - The mode `local` declares no secret, because `cf dev` then ignores every other name in the file of local variables.
 - `cf dev` takes the flags of its server, such as `--persist-to`, only after `--`.
-- Until the deploys use `cf`, they read `wrangler.jsonc`. A test keeps it equal to `cloudflare.config.ts`.
+- `cf` builds with Wrangler, so `wrangler.config.ts` holds the build settings and Wrangler stays a development dependency.
 
 Three warnings of `cf dev` are expected: that `unsafe` fields are experimental, that the `AI` binding always reaches remote resources, and that cron triggers do not run by themselves. Do not set `remote: true` to silence the second, because nobody has shown that `--local` then stays offline, and Workers AI bills the owner.
 

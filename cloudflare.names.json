@@ -1,0 +1,6 @@
+{
+  "worker": "threadsift",
+  "database": "threadsift",
+  "bucket": "threadsift-files",
+  "queue": "threadsift-jobs"
+}

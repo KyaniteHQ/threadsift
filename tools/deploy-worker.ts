@@ -1,32 +1,24 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { parseArgs, stripVTControlCharacters } from "node:util";
+import { parseArgs } from "node:util";
 
-import { unstable_readConfig } from "wrangler";
 import { z } from "zod";
 
+import names from "../cloudflare.names.json" with { type: "json" };
 import { shortOperatorCodes } from "../src/core/contract/setup-code.ts";
 import { SECRET_KEY_PATTERN } from "../src/core/kernel/sealed-secret.ts";
 import { FlagSchema, settingVariablesOf } from "../src/targets/shared/settings.ts";
 
 const REQUIRED_SECRETS = ["THREADSIFT_SECRET_KEY", "SETUP_CODE"] as const;
-const WRANGLER = ["exec", "wrangler", "--env", ""];
+const CF = ["exec", "cf"];
+const WORKER_NOT_FOUND = '"code":10007';
 const SecretsSchema = z.record(z.string(), z.string());
 const { values } = parseArgs({
   options: { "secrets-file": { type: "string" }, "dry-run": { type: "boolean" } },
 });
-const config = z
-  .object({
-    name: z.string(),
-    d1_databases: z.array(
-      z.object({
-        binding: z.string(),
-        database_name: z.string().optional(),
-        database_id: z.string().optional(),
-      }),
-    ),
-  })
-  .parse(unstable_readConfig({ config: "wrangler.jsonc", env: "" }));
+const DatabasesSchema = z.array(z.object({ uuid: z.string(), name: z.string() }));
+const StoredSecretsSchema = z.array(z.object({ name: z.string() }));
+const DatabaseSchema = z.object({ uuid: z.string() });
 
 class DeployError extends Error {}
 
@@ -74,25 +66,59 @@ function secretsOf(path: string): z.infer<typeof SecretsSchema> {
 
 function pnpm(
   args: ReadonlyArray<string>,
-  capture = false,
-  missingMessage: string | null = null,
+  {
+    capture = false,
+    expectedError = null,
+    env = {},
+  }: Readonly<{
+    capture?: boolean;
+    expectedError?: string | null;
+    env?: Readonly<Record<string, string>>;
+  }> = {},
 ): string | null {
   const result = spawnSync("pnpm", args, {
     encoding: "utf8",
+    env: { ...process.env, CF_SEND_TELEMETRY: "false", ...env },
     stdio: ["ignore", capture ? "pipe" : "inherit", capture ? "pipe" : "inherit"],
   });
   if (result.error) {
     throw new DeployError("Cannot start pnpm. Check that pnpm is installed and on PATH.");
   }
   if (result.status !== 0) {
-    const output = `${result.stdout ?? ""}${result.stderr ?? ""}`;
-    if (missingMessage !== null && stripVTControlCharacters(output).includes(missingMessage)) {
-      return null;
-    }
-    process.stderr.write(output);
+    if (expectedError !== null && result.stderr.includes(expectedError)) return null;
+    process.stderr.write(`${result.stdout ?? ""}${result.stderr ?? ""}`);
     process.exit(result.status ?? 1);
   }
   return result.stdout ?? "";
+}
+
+function cfJson<Answer>(schema: z.ZodType<Answer>, args: ReadonlyArray<string>): Answer {
+  return schema.parse(JSON.parse(pnpm([...CF, ...args], { capture: true }) ?? "null"));
+}
+
+function storedSecrets(): ReadonlyArray<string> | null {
+  const answer = pnpm([...CF, "workers", "secrets", "list", "--worker", names.worker], {
+    capture: true,
+    expectedError: WORKER_NOT_FOUND,
+  });
+
+  return answer === null
+    ? null
+    : StoredSecretsSchema.parse(JSON.parse(answer)).map(({ name }) => name);
+}
+
+function databaseId(): string {
+  const databases = cfJson(DatabasesSchema, ["d1", "list", "--name", names.database]);
+  const existing = databases.find(({ name }) => name === names.database);
+
+  if (existing !== undefined) return existing.uuid;
+  if (storedSecrets() !== null) {
+    throw new DeployError(
+      `The Worker ${names.worker} exists, but its D1 database ${names.database} does not. Correct the names in cloudflare.names.json.`,
+    );
+  }
+
+  return cfJson(DatabaseSchema, ["d1", "create", "--name", names.database]).uuid;
 }
 
 function checkSecrets(supplied: Readonly<z.infer<typeof SecretsSchema>>): void {
@@ -103,13 +129,8 @@ function checkSecrets(supplied: Readonly<z.infer<typeof SecretsSchema>>): void {
       `Cannot verify inherited secrets in --dry-run: ${missing.join(", ")}. Supply them with --secrets-file for an offline check.`,
     );
   }
-  const stored = pnpm(
-    [...WRANGLER, "secret", "list", "--format", "json"],
-    true,
-    `Worker "${config.name}" not found.`,
-  );
-  const names = z.array(z.object({ name: z.string() })).parse(JSON.parse(stored ?? "[]"));
-  const absent = missing.filter((name) => !names.some((secret) => secret.name === name));
+  const stored = storedSecrets();
+  const absent = missing.filter((name) => stored?.includes(name) !== true);
   if (absent.length > 0) {
     throw new DeployError(
       `Missing required secrets: ${absent.join(", ")}. Supply them with --secrets-file.`,
@@ -123,35 +144,18 @@ function deploy(): void {
   checkSecrets(supplied);
 
   const deployArgs = [
-    ...WRANGLER,
+    ...CF,
     "deploy",
-    "--keep-vars",
+    "--force",
     ...(secretsFile === undefined ? [] : ["--secrets-file", secretsFile]),
   ];
+  const env = { THREADSIFT_SUPPLIED_SECRETS: Object.keys(supplied).join(" ") };
   pnpm(["run", "build"]);
-  pnpm([...deployArgs, "--dry-run"]);
+  pnpm([...deployArgs, "--dry-run"], { env });
   if (values["dry-run"] === true) return;
 
-  for (const database of config.d1_databases) {
-    if (database.database_id === undefined) {
-      const name = database.database_name;
-      if (name === undefined) {
-        throw new DeployError(
-          `D1 binding ${database.binding} needs database_id or database_name in wrangler.jsonc.`,
-        );
-      }
-      const existing = pnpm(
-        [...WRANGLER, "d1", "info", name, "--json"],
-        true,
-        `Couldn't find a D1 DB named '${name}'`,
-      );
-      if (existing === null) {
-        pnpm([...WRANGLER, "d1", "create", name, "--no-update-config"]);
-      }
-    }
-    pnpm([...WRANGLER, "d1", "migrations", "apply", database.binding, "--remote"]);
-  }
-  pnpm(deployArgs);
+  pnpm([...CF, "d1", "migrations", "apply", databaseId()]);
+  pnpm(deployArgs, { env });
 }
 
 try {
