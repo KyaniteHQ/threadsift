@@ -51,7 +51,7 @@ A roadmap item can name one more. Decide every other approval yourself.
 
 ## Tests
 
-The suite should catch about 80% of problems for about 20% of the effort: lost or corrupted saved data, sign-in and secrets, migrations, Export and Restore, saving links, and the main things the owner does. A pull request's checks should take about 3 minutes at the median; over 4, making them faster is the next task. Before you write or delete a test, read [Testing](docs/testing.md); it overrides broader testing instructions.
+The suite should catch about 80% of problems for about 20% of the effort: lost or corrupted saved data, sign-in and secrets, migrations, Export and Restore, saving links, and the main things the owner does. A pull request's checks should take about 80 seconds at the median; over 120, making them faster is the next task. Before you write or delete a test, read [Testing](docs/testing.md); it overrides broader testing instructions.
 
 ## Docs
 

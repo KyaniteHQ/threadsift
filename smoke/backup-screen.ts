@@ -1,14 +1,24 @@
 import { readFile } from "node:fs/promises";
 
 import { expect } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { settingPath } from "../web/src/address.ts";
 import { EXPORT_TEXT } from "../web/src/export-text.ts";
+import { POLL_MS } from "../web/src/poll-interval.ts";
 import { RESTORE_TEXT } from "../web/src/restore-text.ts";
 import { setting, shownText } from "./screen-checks.ts";
 
 const JOB_WAIT_MS = 90_000;
+
+const ANSWER_WAIT_MS = 250;
+
+async function shownAfterJob(page: Page, shown: Locator): Promise<void> {
+  await expect(async () => {
+    await page.clock.runFor(POLL_MS);
+    await expect(shown).toBeAttached({ timeout: ANSWER_WAIT_MS });
+  }).toPass({ timeout: JOB_WAIT_MS, intervals: [0] });
+}
 
 export async function exportedThroughScreen(page: Page): Promise<Buffer> {
   await page.goto(settingPath("backup"));
@@ -17,7 +27,8 @@ export async function exportedThroughScreen(page: Page): Promise<Buffer> {
   const button = (name: string) => section.getByRole("button", { name, exact: true });
 
   await button(EXPORT_TEXT.start).click();
-  await expect(shownText(section, EXPORT_TEXT.ready)).toBeVisible({ timeout: JOB_WAIT_MS });
+  await shownAfterJob(page, shownText(section, EXPORT_TEXT.ready));
+  await expect(shownText(section, EXPORT_TEXT.ready)).toBeVisible();
 
   const [download] = await Promise.all([
     page.waitForEvent("download"),
@@ -38,7 +49,5 @@ export async function restoredThroughScreen(page: Page, zip: Buffer): Promise<vo
 
   await page.getByRole("button", { name: RESTORE_TEXT.choose, exact: true }).click();
   await (await chooser).setFiles({ name: "export.zip", mimeType: "application/zip", buffer: zip });
-  await expect(setting(page, "backup").getByText(RESTORE_TEXT.done).first()).toBeAttached({
-    timeout: JOB_WAIT_MS,
-  });
+  await shownAfterJob(page, setting(page, "backup").getByText(RESTORE_TEXT.done).first());
 }
