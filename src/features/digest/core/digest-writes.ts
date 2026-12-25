@@ -6,40 +6,36 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { digests, items } from "../../../core/schema/schema.ts";
 import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 import type { keptSelection } from "../../item/core/thread-selection.ts";
-import { publishedLinks } from "../../wiki/core/catalog.ts";
-import type { CatalogEntries } from "../../wiki/core/catalog.ts";
-import { digestIndexed, replacedTextDigested } from "./digest-published.ts";
+import { relatedAfterDigest } from "../../related/core/related-after-digest.ts";
+import type { PlacedDigest } from "../../wiki/core/digest-placed.ts";
+import { digestIndexed } from "./digest-published.ts";
 import { wikiAfterDigest } from "./digest-wiki-after.ts";
 
 interface DigestWriteInput {
   readonly stored: Readonly<Omit<typeof digests.$inferInsert, "id">>;
-  readonly entries: CatalogEntries;
+  readonly placed: Readonly<PlacedDigest>;
   readonly kept: Readonly<Awaited<ReturnType<typeof keptSelection>>>;
-  readonly tagNames: ReadonlyArray<string>;
 }
 
-export function digestWrites(
-  db: Database,
-  { stored, entries, kept, tagNames }: Readonly<DigestWriteInput>,
-) {
+export function digestWrites(db: Database, { stored, placed, kept }: Readonly<DigestWriteInput>) {
   const { itemId, generation, title, summary } = stored;
   const published = {
     itemId,
     generation,
     title,
     summary,
-    topicKey: entries.topic.key,
-    tagKeys: entries.tagKeys,
+    topicKey: placed.topicKey,
+    tagKeys: placed.tagKeys,
   };
 
   return [
-    ...replacedTextDigested(db, published),
-    ...publishedLinks(db, itemId, entries, title),
+    ...relatedAfterDigest(db, published),
+    ...placed.writes(itemId, title),
     db.delete(digests).where(eq(digests.itemId, itemId)),
     db.insert(digests).values(stored),
     ...wikiAfterDigest(db, itemId),
     ...kept.writes,
-    ...digestIndexed(db, published, { tagNames, comments: kept.bodies }),
+    ...digestIndexed(db, published, { tagNames: placed.tagNames, comments: kept.bodies }),
     suppliedDropped(db, eq(items.id, itemId)),
     markDigest(db, itemId, null),
     ...STALE.itemChanged(db, eq(items.id, itemId)),

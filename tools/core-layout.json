@@ -12,13 +12,7 @@
     "grokBotSettings": ["src/features/ai/core/"],
     "openrouterConnectTransactions": ["src/features/ai/core/"],
     "threadsiftBot": ["src/features/bot/core/"],
-    "items": [
-      "src/core/digest-state/digest-marker.ts",
-      "src/features/item/core/",
-      "src/features/wiki/core/catalog.ts",
-      "src/features/wiki/core/topic-moves.ts",
-      "src/core/compose/delete-item.ts"
-    ],
+    "items": ["src/core/digest-state/digest-marker.ts", "src/features/item/core/"],
     "itemRevisions": ["src/features/item/core/"],
     "githubRepos": ["src/features/item/core/"],
     "notes": ["src/features/item/core/"],
@@ -38,6 +32,7 @@
     "digests": [
       "src/core/digest-state/digest-opening.ts",
       "src/core/digest-state/digest-stored.ts",
+      "src/core/digest-state/digest-withdraw.ts",
       "src/features/digest/core/"
     ],
     "suppliedDigests": ["src/core/digest-state/supplied-digest.ts"],
@@ -45,7 +40,11 @@
     "topics": ["src/features/wiki/core/"],
     "tags": ["src/features/wiki/core/"],
     "catalogVersion": ["src/features/wiki/core/"],
-    "itemTags": ["src/core/digest-state/digest-stored.ts", "src/features/wiki/core/"],
+    "itemTags": [
+      "src/core/digest-state/digest-stored.ts",
+      "src/core/digest-state/digest-withdraw.ts",
+      "src/features/wiki/core/"
+    ],
     "topicPages": ["src/features/wiki/core/"],
     "topicChecks": ["src/features/wiki/core/"],
     "pins": ["src/features/wiki/core/"],
@@ -131,6 +130,7 @@
       "digest-stored.ts",
       "digest-sweep.ts",
       "digest-waiting.ts",
+      "digest-withdraw.ts",
       "disagreement-sql.ts",
       "supplied-digest.ts"
     ],
@@ -207,18 +207,24 @@
       "thread-selection.ts",
       "thread-store.ts"
     ],
-    "related": ["related-job.ts", "related-kind.ts", "related-links-dropped.ts"],
+    "related": [
+      "related-after-digest.ts",
+      "related-job.ts",
+      "related-kind.ts",
+      "related-links-dropped.ts"
+    ],
     "item-note": ["item-files.ts", "item-note.ts", "plan-source.ts"],
     "wiki": [
       "catalog-budget.ts",
       "catalog.ts",
+      "digest-placed.ts",
       "disagreement-job.ts",
+      "item-withdrawn.ts",
       "known-disagreements.ts",
       "log-page.ts",
       "merge-accept.ts",
       "proposal-job.ts",
       "proposal-kinds.ts",
-      "proposal-retire.ts",
       "topic-departure.ts",
       "topic-index.ts",
       "topic-lookup.ts",

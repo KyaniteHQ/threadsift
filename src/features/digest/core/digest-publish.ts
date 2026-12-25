@@ -16,7 +16,8 @@ import {
   highlightedComments,
   keptSelection,
 } from "../../item/core/thread-selection.ts";
-import { catalogCurrent, pinnedCatalog, storedTagNames } from "../../wiki/core/catalog.ts";
+import { placedDigest } from "../../wiki/core/digest-placed.ts";
+import type { PlacedDigest } from "../../wiki/core/digest-placed.ts";
 import { generationCurrent } from "./digest-input.ts";
 import type { DigestInput } from "./digest-input.ts";
 import { digestWrites } from "./digest-writes.ts";
@@ -86,7 +87,7 @@ export async function digestStored(
   digest: Readonly<Digest>,
   { source, anchors }: Readonly<{ source: DigestSource; anchors?: Readonly<AnchorSnapshot> }>,
 ) {
-  const { pinned, entries } = await pinnedCatalog(db, digest);
+  const placed = await placedDigest(db, digest);
   const snapshot = { itemId: item.id, generation: item.generation };
 
   const submitted =
@@ -94,19 +95,16 @@ export async function digestStored(
       ? source.submitted
       : await eligibleAmong(db, snapshot, digest.keptComments ?? []);
 
-  const origin = digestOrigin(source, digest, entries, submitted);
+  const origin = digestOrigin(source, digest, placed, submitted);
   const { published } = origin;
   const kept = await keptSelection(db, snapshot, published.keptComments);
 
-  const tagNames = await storedTagNames(db, entries);
-
   return {
-    also: sql`${origin.catalog} and ${pinned.current} and ${tagNames.current}`,
+    also: sql`${origin.catalog} and ${placed.current}`,
     writes: digestWrites(db, {
       stored: storedDigest(item, origin),
-      entries,
+      placed,
       kept,
-      tagNames: tagNames.names,
     }),
     result: published,
     settle: (outcome) =>
@@ -132,12 +130,10 @@ export async function publishedByCaller(
   );
 }
 
-function catalogGuard(rule: CatalogRule, entries: Parameters<typeof catalogCurrent>[1]) {
+function catalogGuard(rule: CatalogRule, placed: Readonly<PlacedDigest>) {
   switch (rule.kind) {
     case "checked":
-      return rule.staleRequeues >= MAX_STALE_REQUEUES
-        ? sql`1`
-        : catalogCurrent(rule.version, entries);
+      return rule.staleRequeues >= MAX_STALE_REQUEUES ? sql`1` : placed.knownAt(rule.version);
     case "unchecked":
       return sql`1`;
     default: {
@@ -160,7 +156,7 @@ function submittedAmong(
 function digestOrigin(
   source: DigestSource,
   digest: Readonly<Digest>,
-  entries: Parameters<typeof catalogCurrent>[1],
+  placed: Readonly<PlacedDigest>,
   submitted: ReadonlyArray<string>,
 ) {
   const published = {
@@ -181,7 +177,7 @@ function digestOrigin(
     case "model":
       return {
         published,
-        catalog: catalogGuard(source.catalog, entries),
+        catalog: catalogGuard(source.catalog, placed),
         commentsRead: source.submitted.length,
         taskId: source.taskId,
         provider: source.provider,

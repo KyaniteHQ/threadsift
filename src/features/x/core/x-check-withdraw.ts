@@ -1,5 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 
+import { digestWithdrawn } from "../../../core/digest-state/digest-withdraw.ts";
 import { enqueueRows, openingItemJob } from "../../../core/jobs/job-rows.ts";
 import type { OpenedJobs } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -10,7 +11,7 @@ import { items } from "../../../core/schema/schema.ts";
 import { awaitsWithdrawal, contentWithdrawn } from "../../item/core/content-withdraw.ts";
 import { readingStopped } from "../../item/core/item-reading.ts";
 import type { Counted, Holding } from "./x-check-state.ts";
-import { dependentsWithdrawn, digestWithdrawn } from "./x-derived-withdraw.ts";
+import { dependentsWithdrawn } from "./x-derived-withdraw.ts";
 import { committedUnlessHeld, unmoved } from "./x-reply-withdraw.ts";
 import type { Withdrawn } from "./x-reply-withdraw.ts";
 import { deletedFilesQuietly, itemFileKeys } from "./x-withdraw-files.ts";
@@ -85,7 +86,7 @@ export async function withdrawnPost(
 
   if (committed === "held") return "held";
 
-  await enqueueRows(ports, [...committed.topic, ...committed.jobs]);
+  await enqueueRows(ports, [...committed.wiki, ...committed.jobs]);
   await deletedFilesQuietly(ports, itemId, committed.files);
 
   return "withdrawn";
