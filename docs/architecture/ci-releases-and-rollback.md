@@ -41,7 +41,7 @@ Renovate is the only update bot. Dependabot's version and security pull requests
 
 ## Contributor licence agreement
 
-Only collaborators can open a pull request (a repository setting), and no check asks for a signature. Before you merge a pull request from anyone but the owner, look for the signing comment that `CLA.md` asks for. Before you open pull requests to everyone, add an automatic check again.
+Only collaborators can open a pull request (a repository setting), and no check asks for a signature. Before you merge a pull request from anyone but the owner or Renovate, look for the signing comment that `CLA.md` asks for. Before you open pull requests to everyone, add an automatic check again.
 
 ## Live demo
 
