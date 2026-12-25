@@ -5,6 +5,7 @@ import { RATE_LIMITED } from "../../../core/contract/reddit-http.ts";
 import { wholeMillisecondsOf } from "../../../core/contract/time-units.ts";
 import { guardedFetch } from "../../../core/kernel/fetch-guard.ts";
 import type { FetchPolicy, GuardOutcome } from "../../../core/kernel/fetch-guard.ts";
+import { settledInOrder, startedAhead } from "../../../core/kernel/in-order.ts";
 import type { Network } from "../../../core/kernel/network.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { holdsNoThread } from "../../item/core/address-conditions.ts";
@@ -59,15 +60,23 @@ async function fetchedThread(
   ref: Readonly<RedditRef>,
   deadline: AbortSignal,
 ): Promise<RedditThread | null> {
+  const unwanted = new AbortController();
+  const asked = startedAhead(
+    requested(
+      network,
+      `/api/comments/tree?link_id=t3_${ref.postId}&limit=9999`,
+      AbortSignal.any([deadline, unwanted.signal]),
+    ),
+  );
   const post = await requested(network, `/api/posts/ids?ids=${ref.postId}`, deadline);
 
-  if (post === null) return null;
+  if (post === null) {
+    unwanted.abort();
 
-  const tree = await requested(
-    network,
-    `/api/comments/tree?link_id=t3_${ref.postId}&limit=9999`,
-    deadline,
-  );
+    return null;
+  }
+
+  const tree = await asked;
 
   return tree === null ? null : parseArchiveThread(post, tree, ref);
 }
@@ -78,9 +87,12 @@ export async function archivedThread(
   ref: Readonly<RedditRef>,
   deadline: AbortSignal,
 ): Promise<RedditThread | null> {
-  if (!(await archiveFillIsOn(ports)) || !(await holdsNoThread(ports.db, itemId))) {
-    return null;
-  }
+  const [isOn, noThread] = await settledInOrder([
+    archiveFillIsOn(ports),
+    holdsNoThread(ports.db, itemId),
+  ]);
+
+  if (!isOn || !noThread) return null;
 
   const thread = await fetchedThread(ports.network, ref, deadline);
 
