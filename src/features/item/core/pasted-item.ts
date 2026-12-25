@@ -32,6 +32,7 @@ interface Pasted {
   readonly address: string;
   readonly digest: Readonly<SuppliedDigest> | undefined;
   readonly addedByToken: number | null;
+  readonly groupSavedAt?: number;
 }
 
 interface Queued {
@@ -45,10 +46,10 @@ export function queuedItem(db: Database, pasted: Readonly<Pasted>, link: Readonl
 
 function queuedSteps(
   db: Database,
-  { originalUrl, address, digest, addedByToken }: Readonly<Pasted>,
+  { originalUrl, address, digest, addedByToken, groupSavedAt }: Readonly<Pasted>,
   link: Readonly<Link>,
 ) {
-  const now = Date.now();
+  const now = groupSavedAt ?? Date.now();
   const itemKey = eq(items.normalizedUrl, link.normalizedUrl);
   const opening = openingItemJob(db, { kind: "fetch", address, now, where: itemKey });
   const read = itemRead(db, { normalizedUrl: link.normalizedUrl });
@@ -65,7 +66,16 @@ function queuedSteps(
     read: (resultOf) => ({ item: resultOf(read)[0], opened: resultOf(opening) }),
   };
 
-  return { created: itemInsert(db, { link, originalUrl, savedAt: now, addedByToken }), queued };
+  return {
+    created: itemInsert(db, {
+      link,
+      originalUrl,
+      savedAt: now,
+      addedByToken,
+      budgetCheckedAfter: groupSavedAt !== undefined,
+    }),
+    queued,
+  };
 }
 
 export function queuedPage(

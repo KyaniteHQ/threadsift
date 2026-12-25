@@ -93,6 +93,22 @@ export function dailyBudgetGuard(
   return insertGuard(db, sql`${held} or ${within}`, "budget");
 }
 
+export function budgetKeptGuard(db: Database, tokenId: number, now: number) {
+  const kept = exists(
+    db
+      .select({ one: sql`1` })
+      .from(agentTokens)
+      .where(
+        and(
+          eq(agentTokens.id, tokenId),
+          sql`(${agentTokens.dailyBudget} is null or ${tokenItemsToday(db, tokenId, now)} <= ${agentTokens.dailyBudget})`,
+        ),
+      ),
+  );
+
+  return insertGuard(db, kept, "budget");
+}
+
 async function refusedBudget(db: Database, tokenId: number): Promise<BudgetSpent | UnknownToken> {
   const [token] = await db
     .select({ id: agentTokens.id })

@@ -140,11 +140,7 @@ async function knownEntries(
 
 const SAVED_TOGETHER = 25;
 
-function newRun(
-  links: ReadonlyArray<NamedLink>,
-  entries: ReadonlyArray<BatchEntry>,
-  addedByToken: number | null,
-) {
+function newRun(links: ReadonlyArray<NamedLink>, entries: ReadonlyArray<BatchEntry>) {
   const taken = new Set(
     entries.flatMap((entry) => (entry.outcome === "refused" ? [] : [entry.item.normalizedUrl])),
   );
@@ -155,7 +151,7 @@ function newRun(
 
       taken.add(link.normalizedUrl);
 
-      return { link, paste: { originalUrl: url, address: url, digest, addedByToken } };
+      return { link, paste: { originalUrl: url, address: url, digest } };
     }),
     (paste) => paste !== null,
   );
@@ -180,11 +176,11 @@ async function pasteEach(
       continue;
     }
 
-    const run = entries.length < oneByOneUntil ? [] : newRun(left, entries, tokenIdOf(caller));
+    const run = entries.length < oneByOneUntil ? [] : newRun(left, entries);
 
     if (run.length > 1) {
       // oxlint-disable-next-line eslint/no-await-in-loop -- Links are saved in the order given.
-      const added = await whileOpen(() => saveNewTogether(ports, run));
+      const added = await whileOpen(() => saveNewTogether(ports, run, tokenIdOf(caller)));
 
       if (added !== null && "kind" in added) return added;
 
