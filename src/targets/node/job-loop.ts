@@ -39,12 +39,14 @@ export class JobLoop {
   private draining = false;
   private woken = false;
   private readonly ports: () => JobPorts;
+  private readonly runPorts: () => JobPorts;
   private readonly timers: Array<NodeJS.Timeout> = [];
   private readonly runs = new Set<Promise<void>>();
   private readonly inFlight = new Set<Promise<void>>();
 
-  constructor(ports: () => JobPorts) {
+  constructor(ports: () => JobPorts, runPorts: () => JobPorts) {
     this.ports = ports;
+    this.runPorts = runPorts;
   }
 
   async start(): Promise<void> {
@@ -126,7 +128,7 @@ export class JobLoop {
 
     this.ticking = true;
 
-    const ports = this.ports();
+    const ports = this.runPorts();
     this.track(() =>
       scheduledTick(ports)
         .catch((cause: unknown) => {
@@ -145,7 +147,7 @@ export class JobLoop {
 
     if (job === null) return;
 
-    const run = executeClaimed(ports, job)
+    const run = executeClaimed(this.runPorts(), job)
       .catch((cause: unknown) => {
         reportFailure(`Job ${job.id} could not be finished`, cause);
       })

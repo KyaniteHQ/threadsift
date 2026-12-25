@@ -14,6 +14,11 @@ import { threadPageReader } from "./page-reader.ts";
 import { logRecoveryOf, setupCodeOf } from "./setup-code.ts";
 import { vaultFolder } from "./vault-folder.ts";
 
+interface NodeDatabases {
+  readonly db: Database;
+  readonly jobsDb: Database;
+}
+
 interface NodeRuntime {
   readonly ports: Ports;
   readonly logRecovery: LogRecovery | null;
@@ -22,13 +27,16 @@ interface NodeRuntime {
 }
 
 export async function startNode(
-  db: Database,
+  { db, jobsDb }: NodeDatabases,
   { dataDir, variables, resetCodeInLog, operator: operatorOptions }: Readonly<NodeEnvironment>,
 ): Promise<NodeRuntime> {
   const settings = settingsOf(variables);
   if (settings.demoMode) report("demo-mode", {});
   const operator = settings.demoMode ? null : await startOperatorCode(operatorOptions);
-  const loop = new JobLoop(() => ports);
+  const loop = new JobLoop(
+    () => ports,
+    () => ({ ...ports, db: jobsDb }),
+  );
   const pages = threadPageReader();
 
   const ports = await portsOf(
