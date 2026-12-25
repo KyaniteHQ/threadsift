@@ -5,6 +5,7 @@ import { isRefusedLink, needsResolving, parseLink } from "../../../core/contract
 import type { Link } from "../../../core/contract/links.ts";
 import { PAGE_SIZE } from "../../../core/contract/paging.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { startedAhead } from "../../../core/kernel/in-order.ts";
 import { storedAddresses } from "../../../core/kernel/link-naming.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { libraryHoldRead, whileOpen } from "../../../core/library-hold/restore-hold.ts";
@@ -19,6 +20,8 @@ import { admitted } from "./admission.ts";
 import { saveImport } from "./import-cursor.ts";
 import { saveNewTogether } from "./item-save.ts";
 import { saveItem } from "./save-link.ts";
+import { resolvedAhead } from "./short-links-ahead.ts";
+import type { Resolve } from "./short-links-ahead.ts";
 
 interface BatchLink {
   readonly url: string;
@@ -60,18 +63,20 @@ function savedEntry(
   ports: Ports,
   link: Readonly<BatchLink>,
   caller: Caller,
+  resolve: Resolve,
 ): Promise<Budgeted<BatchEntry | Closed>> {
   return caller.kind === "owner"
-    ? pasteOne(ports, link, caller)
-    : budgetAnswered(ports.db, caller.id, () => pasteOne(ports, link, caller));
+    ? pasteOne(ports, link, caller, resolve)
+    : budgetAnswered(ports.db, caller.id, () => pasteOne(ports, link, caller, resolve));
 }
 
 async function pasteOne(
   ports: Ports,
   { url, digest }: Readonly<BatchLink>,
   caller: Caller,
+  resolve: Resolve,
 ): Promise<BatchEntry | Closed> {
-  const saved = await whileOpen(() => saveItem(ports, url, digest, "keep", caller));
+  const saved = await whileOpen(() => saveItem(ports, url, digest, "keep", caller, resolve));
 
   if (saved.kind === "restoring") return saved;
 
@@ -160,10 +165,11 @@ function newRun(links: ReadonlyArray<NamedLink>, entries: ReadonlyArray<BatchEnt
 async function pasteEach(
   ports: Ports,
   links: ReadonlyArray<BatchLink>,
+  named: ReadonlyArray<NamedLink>,
   caller: Caller,
+  resolve: Resolve,
 ): Promise<Budgeted<Entries | Closed | CutShort>> {
   const entries: Array<BatchEntry> = [];
-  const named = await namedLinks(ports.db, links);
   let oneByOneUntil = 0;
 
   for (let link = links[0]; link !== undefined; link = links[entries.length]) {
@@ -191,7 +197,7 @@ async function pasteEach(
     }
 
     // oxlint-disable-next-line eslint/no-await-in-loop -- Links are saved in the order given.
-    const entry = await savedEntry(ports, link, caller);
+    const entry = await savedEntry(ports, link, caller, resolve);
 
     if (!("kind" in entry)) entries.push(entry);
     else if (entry.kind === "budget-spent") return { ...entry, entries };
@@ -199,6 +205,24 @@ async function pasteEach(
   }
 
   return { kind: "done", entries };
+}
+
+async function pasteAll(
+  ports: Ports,
+  links: ReadonlyArray<BatchLink>,
+  caller: Caller,
+): Promise<Budgeted<Entries | Closed | CutShort>> {
+  const naming = startedAhead(namedLinks(ports.db, links));
+  const ahead = await resolvedAhead(
+    ports,
+    links.map(({ url }) => url),
+  );
+
+  try {
+    return await pasteEach(ports, links, await naming, caller, ahead.resolve);
+  } finally {
+    ahead.stop();
+  }
 }
 
 export async function pasteLinksThenSaveCursor(
@@ -211,7 +235,7 @@ export async function pasteLinksThenSaveCursor(
     ports,
     caller,
     links.map(({ url }) => url),
-    () => pasteEach(ports, links, caller),
+    () => pasteAll(ports, links, caller),
   );
 
   if (pasted.kind !== "done") return pasted;
