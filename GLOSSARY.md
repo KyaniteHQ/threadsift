@@ -209,7 +209,7 @@ The zip of the whole library that the owner starts and downloads.
 _Avoid_: Dump, archive
 
 **Backup**:
-The setting where the owner starts an Export or a Restore, never the zip. `backup` in the code names the list of tables an Export holds.
+The setting where the owner starts an Export or a Restore, never the zip. `backup` in the code names the module that holds both, and the list of tables an Export holds.
 _Avoid_: Export setting, Backups page
 
 **Restore**:

@@ -12,9 +12,9 @@ import { PROPOSAL_KINDS, PROPOSAL_STATES } from "../src/core/contract/proposal-c
 import { RELATED_MAX } from "../src/core/contract/related-contract.ts";
 import { DAY_MS } from "../src/core/contract/time-units.ts";
 import { X_POST_ROLES } from "../src/core/contract/x-post-contract.ts";
-import { BACKUP_TABLES } from "../src/features/archive/core/backup-tables.ts";
-import { lineVerdict } from "../src/features/restore/core/restore-registry.ts";
-import { knownTable } from "../src/features/restore/core/restore-rows.ts";
+import { BACKUP_TABLES } from "../src/features/backup/core/backup-tables.ts";
+import { lineVerdict } from "../src/features/backup/core/restore-registry.ts";
+import { knownTable } from "../src/features/backup/core/restore-rows.ts";
 import { instanceDatabase } from "./instance-database.ts";
 
 type Cell = string | number | null;

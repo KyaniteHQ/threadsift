@@ -23,7 +23,7 @@ const throughRawSql = "db.run(sql`delete from threads`);";
 const throughRawText = 'db.run(sql.raw("delete from threads"));';
 const outsideSchema = `const mine = sqliteTable("mine", {});
 db.delete(mine);`;
-const inRestore = join(REPOSITORY_ROOT, "src/features/restore/core/restore-rows.ts");
+const inRestore = join(REPOSITORY_ROOT, "src/features/backup/core/restore-rows.ts");
 const throughTables = `import { threads } from "../../../core/schema/thread-tables.ts";
 db.delete(threads);`;
 

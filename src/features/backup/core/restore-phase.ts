@@ -1,0 +1,57 @@
+import type { JobOutcome, JobPorts } from "../../../core/jobs/job-outcome.ts";
+import type { RestoreRow } from "../../../core/schema/schema.ts";
+import { checkUnit, verifiedRelease } from "./restore-check-unit.ts";
+import { filesUnit } from "./restore-files.ts";
+import { finishUnit } from "./restore-finish.ts";
+import { highlightsUnit } from "./restore-highlights.ts";
+import { tablesUnit } from "./restore-records.ts";
+import { searchUnit } from "./restore-search.ts";
+import { finishedSingletons } from "./restore-singletons.ts";
+import type { Release } from "./restore-source.ts";
+import { copyPhase } from "./restore-state.ts";
+import { undoUnit } from "./restore-undo.ts";
+import type { UnitFence } from "./restore-unit.ts";
+import type { ZipSource } from "./zip-read.ts";
+
+async function afterRelease(
+  ports: JobPorts,
+  run: Readonly<RestoreRow>,
+  source: Readonly<ZipSource>,
+  unit: (release: Readonly<Release>) => JobOutcome | Promise<JobOutcome>,
+): Promise<JobOutcome> {
+  const checked = await verifiedRelease(ports, run, source);
+
+  return checked.kind === "refused" ? checked.outcome : unit(checked.release);
+}
+
+export function phaseUnit(
+  ports: JobPorts,
+  run: Readonly<RestoreRow>,
+  source: Readonly<ZipSource>,
+  fence: UnitFence,
+): Promise<JobOutcome> {
+  const phase = run.phase === "undoing" ? "undoing" : copyPhase(run.phase);
+
+  switch (phase) {
+    case "check":
+      return checkUnit(ports, run, source);
+    case "tables":
+      return afterRelease(ports, run, source, (release) => tablesUnit(ports, run, source, release));
+    case "files":
+      return afterRelease(ports, run, source, (release) =>
+        filesUnit(ports, run, source, release, fence),
+      );
+    case "search":
+      return afterRelease(ports, run, source, () => searchUnit(ports, run));
+    case "highlights":
+      return afterRelease(ports, run, source, () => highlightsUnit(ports, run));
+    case "finish":
+      return afterRelease(ports, run, source, async (release) =>
+        finishUnit(ports, run, release, await finishedSingletons(ports.db, run, source, release)),
+      );
+    case "undoing":
+      return undoUnit(ports, run, fence);
+    default:
+      return phase satisfies never;
+  }
+}

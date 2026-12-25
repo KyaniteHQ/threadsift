@@ -1,8 +1,8 @@
+import { exportHandler } from "../../features/backup/core/export-job.ts";
+import { restoreHandler } from "../../features/backup/core/restore-job.ts";
 import { digestHandler } from "../../features/digest/core/digest-job.ts";
-import { exportHandler } from "../../features/export/core/export-job.ts";
 import { fetchHandler } from "../../features/fetch/core/fetch-job.ts";
 import { relatedPickHandler } from "../../features/related/core/related-job.ts";
-import { restoreHandler } from "../../features/restore/core/restore-job.ts";
 import { disagreementProposalsHandler } from "../../features/wiki/core/disagreement-job.ts";
 import { proposalsHandler, topicProposalsHandler } from "../../features/wiki/core/proposal-job.ts";
 import { topicOverviewHandler } from "../../features/wiki/core/topic-overview-job.ts";

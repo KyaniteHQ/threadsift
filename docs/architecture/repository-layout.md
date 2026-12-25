@@ -8,7 +8,7 @@ Imports go one way, from right to left:
 contract < schema < kernel < core modules < core halves of the features < compose < src/http < http halves of the features < route list and app
 ```
 
-`schema` holds the tables. The core modules each own state that many features use: `library-hold` closes the Library while a Restore writes, `stored-files` owns the files of Items, `ai-tasks` holds the states of AI tasks and the writes that fail, expire, delete and clear them for any module (`ai` starts, answers and completes them), `jobs` owns the job queue, `digest-state` the state of a Digest that Items carry, `vault-queue` the Vault notes to write again, and `log` the log entries.
+`schema` holds the tables. The core modules each own state that many features use: `library-hold` closes the Library while a Restore writes, `stored-files` owns the files of Items, `ai-tasks` holds the states of AI tasks and the writes that fail, expire, delete and clear them for any module (`ai` starts, answers and completes them), `jobs` owns the job queue, `export-runs` ends the Exports that hold a removed X post, `digest-state` the state of a Digest that Items carry, `vault-queue` the Vault notes to write again, and `log` the log entries.
 
 `tools/core-layout.json` holds the order of the core modules and the features and, in `tableOwners`, the modules that may write each table. Another module calls a function of the owner. `check:core-layout` fails on a table without an owner. The lint also refuses raw SQL that writes, and a write whose table it cannot name. `unnamedTableWrites` lists the modules that need one, such as Restore, so check their writes by hand.
 
@@ -16,7 +16,7 @@ contract < schema < kernel < core modules < core halves of the features < compos
 
 `item` owns the content of an Item: its text, thread, media, Highlights, note, search text and the page a Paste captured. `x` decides which parts of an X post leave, and `content-withdraw.ts` in `item` holds the writes that remove them. `source` holds no state: it is the contract between `item` and the readers of Reddit, X, GitHub and web pages, and says what a reader may find.
 
-A feature that others share as a tool has its own folder: `archive` holds what Export writes and Restore reads: the zip, the format, and the list of tables with their rules, and `item-note` plans the Markdown file of an Item for Export and the Vault mirror.
+`backup` holds Export and Restore, with what one writes and the other reads: the zip, the format, and the list of tables with their rules. `item-note` plans the Markdown file of an Item for Export and the Vault mirror.
 
 ## The tree under web/src
 

@@ -10,7 +10,7 @@ import {
 } from "../src/core/contract/restore-contract.ts";
 import type { RestoreStatus } from "../src/core/contract/restore-contract.ts";
 import type { Database } from "../src/core/kernel/database.ts";
-import { startRestore } from "../src/features/restore/core/restore-start.ts";
+import { startRestore } from "../src/features/backup/core/restore-start.ts";
 import type { Answer, Instance } from "./instance.ts";
 import { untilRetried } from "./job-fixtures.ts";
 import { until } from "./library-fixtures.ts";

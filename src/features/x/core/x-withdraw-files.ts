@@ -1,5 +1,9 @@
 import { and, eq, isNotNull } from "drizzle-orm";
 
+import {
+  removedExportObjects,
+  retiredExportRuns,
+} from "../../../core/export-runs/export-retire.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { bestEffort } from "../../../core/kernel/failure-log.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
@@ -11,7 +15,6 @@ import {
   copiesOf,
   capturedFiles,
 } from "../../../core/stored-files/item-file-objects.ts";
-import { removedExportObjects, retiredExportRuns } from "../../export/core/export-retire.ts";
 
 type FilePorts = Pick<Ports, "db" | "files">;
 
