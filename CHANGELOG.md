@@ -110,7 +110,7 @@
 
 ### Fixed
 
-- Claude models that always think, such as Opus 5.6 and Sonnet 5.6, get 16,000 more output tokens on the Anthropic Provider, because thinking counts against the limit and could cut the answer off. The prompts for Related Items, Topic overviews and the weekly checks state every limit the answer is refused for, so one long sentence loses fewer answers.
+- Claude models that always think, such as Opus 5.6 and Sonnet 5.6, get 16,000 more output tokens on the Anthropic Provider, because thinking counts against the limit and could cut the answer off. The prompts for Related Items, Topic overviews and the weekly checks aim below the length limits, so one long sentence loses fewer answers.
 - When you go Back before an Item has loaded, the focus stays on its row in the list. Before, the row lost the focus as soon as you opened it.
 - When the Instance does not answer, the page says "Can’t reach Threadsift", and when a part of a page does not load, it says "Couldn’t load this page". Both said "Couldn’t sign in" before. Each has one button, **Try again**.
 - After a Create token press in Bot setup whose answer was lost, the page says it could not confirm the token and does not guess from the token list, so a token that you named "Threadsift bot" under Agent tokens cannot change what it says.
