@@ -15,11 +15,22 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm run check
-      - run: pnpm exec playwright install --with-deps --no-shell chromium
-      - run: pnpm run package:extension
       - run: pnpm audit --prod --audit-level high
 
-  core:
+  extension:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-pnpm
+        with:
+          cache: "false"
+      - run: pnpm exec playwright install --no-shell chromium
+      - run: pnpm run package:extension
+
+  worker:
     runs-on: ubuntu-26.04
     timeout-minutes: 6
     steps:
@@ -28,16 +39,30 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
       - run: tools/docs-skip.sh delete
-      - run: pnpm test
-        env:
-          THREADSIFT_JUNIT_DIR: ${{ runner.temp }}/core-tests
       - run: pnpm run build
       - run: pnpm run build:worker
       - run: pnpm run test:worker
+
+  core:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 6
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-pnpm
+      - run: tools/docs-skip.sh delete
+      - run: pnpm test --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+        env:
+          THREADSIFT_JUNIT_DIR: ${{ runner.temp }}/core-tests
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: core-tests
+          name: core-tests-${{ matrix.shard }}
           path: ${{ runner.temp }}/core-tests
           if-no-files-found: warn
           overwrite: true

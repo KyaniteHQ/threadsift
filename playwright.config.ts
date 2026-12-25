@@ -11,6 +11,8 @@ const urlOf = (port: number): string => `http://127.0.0.1:${port}`;
 
 const TARGET = z.enum(["worker", "container", "node"]).parse(process.env["THREADSIFT_TARGET"]);
 
+const MIGRATED_D1 = process.env["THREADSIFT_MIGRATED_D1"];
+
 process.env["SETUP_CODE"] ??= randomBytes(24).toString("base64url");
 
 process.env["THREADSIFT_SECRET_KEY"] ??= randomBytes(32).toString("hex");
@@ -20,6 +22,7 @@ function workerCommand(port: number, state: string): string {
     `rm -rf ${state}`,
     "umask 077",
     `mkdir -p ${state}`,
+    ...(MIGRATED_D1 === undefined ? [] : [`cp -r "$THREADSIFT_MIGRATED_D1" ${state}/state`]),
     `printf 'SETUP_CODE=%s\\nTHREADSIFT_SECRET_KEY=%s\\n' "$SETUP_CODE" "$THREADSIFT_SECRET_KEY" > ${state}/env`,
     `exec bash tools/worker-local.sh ${state}/state ${port} --ip 127.0.0.1 --inspector-port 0 --env-file ${state}/env`,
   ].join(" && ");
@@ -67,6 +70,10 @@ function serverOf(port: number, state: string) {
 
 process.env["THREADSIFT_SMOKE_RESTORE_URL"] = urlOf(RESTORE_PORT);
 
+function startedBeside({ url: _url, ...server }: ReturnType<typeof serverOf>) {
+  return server;
+}
+
 const FIRST_INSTANCE = serverOf(PORT, ".wrangler/smoke");
 
 export default defineConfig({
@@ -93,5 +100,5 @@ export default defineConfig({
   ],
   webServer: LIVE
     ? [FIRST_INSTANCE]
-    : [FIRST_INSTANCE, serverOf(RESTORE_PORT, ".wrangler/smoke-restore")],
+    : [startedBeside(serverOf(RESTORE_PORT, ".wrangler/smoke-restore")), FIRST_INSTANCE],
 });

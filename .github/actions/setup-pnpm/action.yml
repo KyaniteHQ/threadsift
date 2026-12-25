@@ -1,5 +1,9 @@
 name: Set up Node and pnpm
-description: Install the Node of .node-version and the pnpm that package.json pins, through Corepack, restore the pnpm store and install the dependencies.
+description: Install the Node of .node-version, the pnpm that package.json pins, through Corepack, and the dependencies.
+inputs:
+  cache:
+    description: Reuse node_modules from a run with the same lockfile. Off, every package comes from the registry and pnpm checks its hash.
+    default: "true"
 runs:
   using: composite
   steps:
@@ -7,17 +11,23 @@ runs:
       with:
         node-version-file: .node-version
         package-manager-cache: false
-    - name: Install Corepack and point pnpm at a cached store
+    - id: modules
+      if: inputs.cache == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          node_modules
+          extension/node_modules
+          extension/.wxt
+          ~/.cache/node/corepack
+        key: node-modules-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.node-version', 'package.json', 'extension/package.json', 'extension/wxt.config.ts', 'pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
+    - name: Install Corepack
       shell: bash
       run: |
         npm install --global corepack@0.36.0
         corepack enable pnpm
         echo "pnpm_config_store_dir=$RUNNER_TEMP/pnpm-store" >> "$GITHUB_ENV"
-    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: ${{ runner.temp }}/pnpm-store
-        key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-        restore-keys: pnpm-store-${{ runner.os }}-
-    - name: Install the dependencies
+    - if: steps.modules.outputs.cache-hit != 'true'
+      name: Install the dependencies
       shell: bash
       run: pnpm install --frozen-lockfile

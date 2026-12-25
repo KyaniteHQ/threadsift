@@ -1,4 +1,4 @@
-import { test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { z } from "zod";
 
 import { setUp, signOutAndIn } from "./access-flow.ts";
@@ -16,6 +16,8 @@ import {
 } from "./saved-page-flow.ts";
 
 const RESTORE_URL = z.url().parse(process.env["THREADSIFT_SMOKE_RESTORE_URL"]);
+
+const SECOND_START_MS = 120_000;
 
 test("first run and daily use: set up, sign out and in, save and read, keep a Note and a Highlight, search, import, read to the end, delete and open every page", async ({
   page,
@@ -45,6 +47,19 @@ test("first run and daily use: set up, sign out and in, save and read, keep a No
 
 test.describe("a second Instance", () => {
   test.use({ baseURL: RESTORE_URL });
+
+  test.beforeAll(
+    "wait for the second Instance, which starts beside the first",
+    async ({ request }) => {
+      const status = () =>
+        request.get("/api/session").then(
+          (answer) => answer.status(),
+          () => null,
+        );
+
+      await expect.poll(status, { timeout: SECOND_START_MS }).toBe(200);
+    },
+  );
 
   test("export, delete and restore: every saved Item and a Highlight come back, and a tab that read the earlier library is refused", async ({
     page,

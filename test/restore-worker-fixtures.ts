@@ -8,13 +8,17 @@ import type { TestContext } from "vitest";
 import { getPlatformProxy } from "wrangler";
 import { z } from "zod";
 
-import type { Database } from "../src/core/kernel/database.ts";
 import { workerAdapters } from "../src/targets/worker/ports.ts";
 import type { Env } from "../src/targets/worker/ports.ts";
 import { databaseOf, instanceDatabase } from "./instance-database.ts";
 import { Instance } from "./instance.ts";
 
-async function schema(db: Database) {
+interface Binding {
+  readonly prepare: (query: string) => object;
+  readonly batch: (statements: ReadonlyArray<object>) => Promise<object>;
+}
+
+async function schema(binding: Binding) {
   using local = instanceDatabase();
   const source = databaseOf(local.file);
   const migration = source.latestMigration();
@@ -23,15 +27,16 @@ async function schema(db: Database) {
     z.object({ sql: z.string() }),
     "select sql from sqlite_master where sql is not null and name not like 'sqlite_%' and name not glob 'search_index_*' and name not glob 'search_words_*' order by case type when 'table' then 1 when 'index' then 2 else 3 end,rowid",
   );
-  await statements.reduce(async (earlier, statement) => {
-    await earlier;
-    await db.run(sql.raw(statement.sql));
-  }, Promise.resolve());
-  await db.run(sql`insert into d1_migrations(name) values (${migration})`);
-  await db.run(sql`insert into catalog_version(id,version) values (1,0)`);
-  await db.run(sql`insert into log_start(id,started_at) values (1,${Date.now()})`);
-  await db.run(sql`insert into ai_settings_revision(id,revision) values (1,0)`);
-  await db.run(sql`insert into database_identity(id,value) values (1,'first')`);
+  await binding.batch(
+    [
+      ...statements.map((statement) => statement.sql),
+      `insert into d1_migrations(name) values ('${migration}')`,
+      "insert into catalog_version(id,version) values (1,0)",
+      `insert into log_start(id,started_at) values (1,${String(Date.now())})`,
+      "insert into ai_settings_revision(id,revision) values (1,0)",
+      "insert into database_identity(id,value) values (1,'first')",
+    ].map((statement) => binding.prepare(statement)),
+  );
 }
 
 export async function workerRestore(t: TestContext) {
@@ -54,10 +59,14 @@ export async function workerRestore(t: TestContext) {
     if (previous === undefined) delete process.env["CLOUDFLARE_CF_FETCH_ENABLED"];
     else process.env["CLOUDFLARE_CF_FETCH_ENABLED"] = previous;
   });
-  const proxy = await getPlatformProxy<Env>({ configPath, persist: false, envFiles: [] });
+  const proxy = await getPlatformProxy<Omit<Env, "DB"> & { readonly DB: Binding }>({
+    configPath,
+    persist: false,
+    envFiles: [],
+  });
   const { db, files } = workerAdapters(proxy.env);
   cleanup.defer(() => proxy.dispose());
-  await schema(db);
+  await schema(proxy.env.DB);
   const target = await Instance.start({ fresh: true, wrapDatabase: () => db });
   cleanup.defer(() => target.close());
   let identity = "first";
