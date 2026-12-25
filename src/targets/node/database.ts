@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { StatementSync } from "node:sqlite";
+import { setImmediate } from "node:timers";
 
 import type { AsyncBatchRemoteCallback, RemoteCallback } from "drizzle-orm/sqlite-proxy";
 import { drizzle } from "drizzle-orm/sqlite-proxy";
@@ -170,18 +171,37 @@ class Connection {
   }
 }
 
-function promised<T>(work: () => T): Promise<T> {
-  return new Promise((resolve) => {
-    resolve(work());
-  });
+const TURN_MS = 10;
+
+type Take = <T>(work: () => T) => Promise<T>;
+
+function sharingTheThread(): Take {
+  let startedAt: number | null = null;
+
+  return async (work) => {
+    if (startedAt !== null && performance.now() - startedAt > TURN_MS) {
+      await new Promise<void>((resolve) => {
+        setImmediate(resolve);
+      });
+    }
+
+    if (startedAt === null) {
+      startedAt = performance.now();
+      setImmediate(() => {
+        startedAt = null;
+      });
+    }
+
+    return work();
+  };
 }
 
-function proxyTo(connection: Connection): RemoteCallback {
-  return (sql, params, method) => promised(() => connection.query({ sql, params, method }));
+function proxyTo(connection: Connection, take: Take): RemoteCallback {
+  return (sql, params, method) => take(() => connection.query({ sql, params, method }));
 }
 
-function batchTo(connection: Connection): AsyncBatchRemoteCallback {
-  return (queries) => promised(() => connection.batch(queries));
+function batchTo(connection: Connection, take: Take): AsyncBatchRemoteCallback {
+  return (queries) => take(() => connection.batch(queries));
 }
 
 const BUSY_TIMEOUT_MS = 5000;
@@ -191,9 +211,10 @@ export function openDatabase(file: string, migrationsDir: string): OpenDatabase 
   const sqlite = new DatabaseSync(file, { timeout: BUSY_TIMEOUT_MS });
   applyMigrations(sqlite, migrationsDir);
   const connection = new Connection(sqlite);
+  const take = sharingTheThread();
 
   return {
-    db: drizzle(proxyTo(connection), batchTo(connection)),
+    db: drizzle(proxyTo(connection, take), batchTo(connection, take)),
     close: () => {
       sqlite.close();
     },
