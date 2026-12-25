@@ -40,7 +40,10 @@ const pageTitles: Plugin = {
 
 export default defineConfig({
   zip: { zipSources: false },
-  vite: () => ({ plugins: [pageTitles] }),
+  vite: () => ({
+    plugins: [pageTitles],
+    build: { rolldownOptions: { output: { charset: "ascii" } } },
+  }),
   manifest: ({ browser }) => {
     const manifest = {
       name: "Threadsift",
