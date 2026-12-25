@@ -74,13 +74,39 @@
     "guards": [
       "src/core/kernel/guards.ts",
       "src/core/library-hold/restore-hold.ts",
-      "src/features/backup/core/"
+      "src/features/backup/core/restore-upload.ts"
     ],
     "libraryChanges": ["src/features/backup/core/library-changes.ts"],
-    "restoreChanges": ["src/features/backup/core/"],
-    "restoreRuns": ["src/features/backup/core/"],
-    "databaseIdentity": ["src/features/item/core/older-item.ts", "src/features/backup/core/"],
-    "exportRuns": ["src/core/export-runs/export-retire.ts", "src/features/backup/core/"],
+    "restoreChanges": [
+      "src/features/backup/core/restore-cancel.ts",
+      "src/features/backup/core/restore-changes.ts",
+      "src/features/backup/core/restore-start-clearing.ts",
+      "src/features/backup/core/restore-unit.ts"
+    ],
+    "restoreRuns": [
+      "src/features/backup/core/restore-cancel.ts",
+      "src/features/backup/core/restore-finish.ts",
+      "src/features/backup/core/restore-job.ts",
+      "src/features/backup/core/restore-parts.ts",
+      "src/features/backup/core/restore-records.ts",
+      "src/features/backup/core/restore-singletons.ts",
+      "src/features/backup/core/restore-start-clearing.ts",
+      "src/features/backup/core/restore-start.ts",
+      "src/features/backup/core/restore-unit.ts",
+      "src/features/backup/core/restore-upload.ts"
+    ],
+    "databaseIdentity": [
+      "src/features/item/core/older-item.ts",
+      "src/features/backup/core/restore-finish.ts",
+      "src/features/backup/core/restore-records.ts"
+    ],
+    "exportRuns": [
+      "src/core/export-runs/export-retire.ts",
+      "src/features/backup/core/export-checkpoint.ts",
+      "src/features/backup/core/export-cleanup.ts",
+      "src/features/backup/core/export-job.ts",
+      "src/features/backup/core/export-start.ts"
+    ],
     "githubSettings": ["src/features/github/core/"],
     "githubCooldown": ["src/features/github/core/"],
     "redditAccount": ["src/features/reddit/core/"],
