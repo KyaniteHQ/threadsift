@@ -8,8 +8,8 @@ import { relatedLinksDropped } from "../../../core/kernel/related-links-dropped.
 import { items, itemTags, relatedItems, tags as tagRows } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import { STALE } from "../../../core/kernel/vault-stale.ts";
-import { siblingTags, tagPartWrites } from "../../item/core/search.ts";
-import type { TagParts } from "../../item/core/search.ts";
+import { siblingTags, tagPartWrites } from "../../item/core/search-tags.ts";
+import type { TagParts } from "../../item/core/search-tags.ts";
 import type { Side } from "./merge-unit.ts";
 
 export const REWRITE_UNIT_ITEMS = 100;

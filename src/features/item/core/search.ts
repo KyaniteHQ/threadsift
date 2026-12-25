@@ -1,39 +1,23 @@
 import { and, eq, inArray, isNull, not, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
-import { alias } from "drizzle-orm/sqlite-core";
 
 import { codePointCount } from "../../../core/contract/code-points.ts";
 import { utf8Length } from "../../../core/contract/encoding.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { digestOn, hasAheadDigest } from "../../../core/kernel/digest-stored.ts";
-import { digests, itemTags, items, searchParts } from "../../../core/kernel/schema.ts";
+import { digests, items, searchParts } from "../../../core/kernel/schema.ts";
 import type { SearchPartKind } from "../../../core/kernel/search-tables.ts";
 import type { Repository } from "../../media/core/details.ts";
 import { jsonArrays } from "../../thread/core/thread-rows.ts";
 import { partChunks, partFolded } from "./search-chunks.ts";
 import { PART_GROUPS } from "./search-part-groups.ts";
 
-export function pendingRead(db: Database) {
-  return db
-    .select({
-      pending: sql<number>`exists (select 1 from ${searchParts} where ${isNull(searchParts.folded)})`,
-    })
-    .from(sql`(select 1)`);
-}
-
-export const siblingTags = alias(itemTags, "sibling");
-
 const JSON_PART_BYTES = 100_000;
 
 interface Part {
   readonly kind: SearchPartKind;
   readonly body: string;
-}
-
-export interface TagParts {
-  readonly itemId: number;
-  readonly names: ReadonlyArray<string>;
 }
 
 function termQueries(terms: ReadonlyArray<string>): ReadonlyArray<string> {
@@ -59,7 +43,7 @@ function ownersIn(db: Database, scope: Readonly<SQLWrapper>) {
     .where(sql`${scope}`);
 }
 
-function replacing(
+export function replacing(
   db: Database,
   scope: Readonly<SQLWrapper>,
   kinds: ReadonlyArray<SearchPartKind>,
@@ -138,7 +122,7 @@ function writtenChunks(
   return partChunks(kind, body).map((chunk) => written(db, scope, { kind, body: chunk }, also));
 }
 
-function manyWritten(
+export function manyWritten(
   db: Database,
   scope: Readonly<SQLWrapper>,
   kind: SearchPartKind,
@@ -204,25 +188,6 @@ export function commentPartWrites(
       scope,
       "comment",
       bodies.flatMap((body) => partChunks("comment", body)).map((body) => ({ body })),
-    ),
-  ];
-}
-
-export function tagPartWrites(
-  db: Database,
-  scope: Readonly<SQLWrapper>,
-  parts: ReadonlyArray<Readonly<TagParts>>,
-): ReadonlyArray<BatchItem<"sqlite">> {
-  return [
-    replacing(db, scope, PART_GROUPS.tags),
-    ...manyWritten(
-      db,
-      scope,
-      "tags",
-      parts.flatMap(({ itemId, names }) =>
-        partChunks("tags", names.join("\n")).map((body) => ({ itemId, body })),
-      ),
-      not(hasAheadDigest(items.id)),
     ),
   ];
 }

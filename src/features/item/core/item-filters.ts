@@ -26,7 +26,8 @@ import {
   tags,
   topics,
 } from "../../../core/kernel/schema.ts";
-import { matching, pendingRead } from "./search.ts";
+import { pendingRead } from "./search-index.ts";
+import { matching } from "./search.ts";
 
 export interface ItemFilters {
   readonly terms: ReadonlyArray<string>;

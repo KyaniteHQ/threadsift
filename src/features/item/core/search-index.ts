@@ -6,6 +6,14 @@ import type { SearchPartKind } from "../../../core/kernel/search-tables.ts";
 import { CHUNK_TRIGGER_BYTES, partFolded, splitsInChunks } from "./search-chunks.ts";
 import { chunkedPendingPart } from "./search.ts";
 
+export function pendingRead(db: Database) {
+  return db
+    .select({
+      pending: sql<number>`exists (select 1 from ${searchParts} where ${isNull(searchParts.folded)})`,
+    })
+    .from(sql`(select 1)`);
+}
+
 const SLICE_BYTES = 500_000;
 const PARTS_PER_READ = 1000;
 const SLICES_PER_SWEEP = 49;
