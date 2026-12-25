@@ -19,7 +19,7 @@ The jobs of a pull request and of a push to `main` use no Nix, so a broken deven
 - pnpm 12 reads `pnpm_config_store_dir` and ignores `npm_config_store_dir`.
 - `setup-pnpm` reuses `node_modules` only on an exact match of the lockfile and the files beside it. A key that falls back to an older entry makes the cache grow with every update, until unpacking it takes longer than a fresh install. The `extension` and `deploy` jobs switch the cache off: the first so that every pull request proves an install from the registry, the second because it holds the Cloudflare token.
 - GitHub lets a pull request read only its own caches and those of `main`. A push that reuses a pull request's result runs no check, so the `caches` job fills the caches of `main`.
-- `migrated-d1` saves the wait for Wrangler, which applies each migration in a new runtime. `tools/worker-local.sh` still applies the migrations to the copy, so a missing one would run.
+- `migrated-d1` saves the wait for Wrangler, which applies each migration in a new runtime. Its key covers the names of the migrations as well as their contents, because Wrangler goes by the names. `tools/worker-local.sh` still applies the migrations to the copy, so a missing one would run.
 - Playwright installs without `--with-deps`, because the runner already has every library Chromium needs and the `apt` step takes 10 to 30 seconds. When a new runner image lacks one, Chromium fails to start and names it.
 - The smoke job builds the image in memory and as a single layer, from the same `Containerfile`. The image job keeps the layers, because it fills the layer cache.
 - Do not cache the devenv closure: measured, it made every job slower.
