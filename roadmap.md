@@ -35,7 +35,7 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
    **Done when** both targets migrate a populated database, a word search finds its Item, and every resource of the copies is gone.
 
 5. **Prove what could lose data or leak a secret.** Record each result here, and fix what fails.
-   - Export then Restore of a large library on a real Worker, and a Restore with a post text over 1,000,000 bytes.
+   - A Restore with a post text over 1,000,000 bytes on a real Worker. Export then Restore of 1,060 Items (21 MB) passed there on 25 December 2026, with matching row counts.
    - An Export that Restore refuses for its directory size, although Settings gave no warning.
    - An Item with an id of 0 or less, whose Export leaves out its files and Note.
    - A Restore warns too late: it refuses a Note or repository description over 10,000 code points and a Highlight quote over 750,000 bytes, which an older build saved, and the Export says nothing.
