@@ -198,6 +198,9 @@ overrides:
   '@esbuild-kit/core-utils@3.3.2>esbuild': 0.28.2
   htmlparser2@10.1.0>domutils: 4.1.2
 
+patchedDependencies:
+  drizzle-orm@0.45.4: 2694e6c00d4ddc44a62df51c3d31fc1833de573d0bc0e3ec066800ffb81079cb
+
 importers:
 
   .:
@@ -237,7 +240,7 @@ importers:
         version: 0.19.13
       drizzle-orm:
         specifier: 0.45.4
-        version: 0.45.4(@cloudflare/workers-types@5.20261217.1)(@opentelemetry/api@1.9.1)
+        version: 0.45.4(patch_hash=2694e6c00d4ddc44a62df51c3d31fc1833de573d0bc0e3ec066800ffb81079cb)(@cloudflare/workers-types@5.20261217.1)(@opentelemetry/api@1.9.1)
       hono:
         specifier: 5.0.5
         version: 5.0.5
@@ -6133,7 +6136,7 @@ snapshots:
       esbuild: 0.25.12
       tsx: 4.23.15
 
-  drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261217.1)(@opentelemetry/api@1.9.1):
+  drizzle-orm@0.45.4(patch_hash=2694e6c00d4ddc44a62df51c3d31fc1833de573d0bc0e3ec066800ffb81079cb)(@cloudflare/workers-types@5.20261217.1)(@opentelemetry/api@1.9.1):
     optionalDependencies:
       '@cloudflare/workers-types': 5.20261217.1
       '@opentelemetry/api': 1.9.1

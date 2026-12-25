@@ -10,6 +10,10 @@
 - A batch that several modules write to is a set of named Changes, sent by `commit` in `src/core/library-hold/change.ts`. A Change holds its statements and the function that reads their results. `before` holds each statement that reads rows another Change writes, and every `before` runs ahead of all `writes`. Between Changes no order counts; where it does, join them with `sequence`. Inside one Change the order is its owner's.
 - Read a result with `resultsOf(writes, results)` and the statement it belongs to, never by its position. A function that builds statements for another module also returns what reads their results. A statement that needs `changes()` is built together with the write it counts.
 
+## Drizzle is patched
+
+`patches/drizzle-orm@0.45.4.patch` makes Drizzle build a statement faster: it remembers the kind of each class instead of walking its parents for every part of every statement. Building statements took over 40% of the time of an import on Node. Drizzle 1.0 has the same idea built in, so delete the patch with the move to it. For an update within 0.45, make the patch again with `pnpm patch`.
+
 ## D1 limits that shape queries
 
 100 bound parameters a statement, 2 MB a row or string, 10,000 queries an invocation by default on Workers Paid, where a batch counts as one, 50 MB a result and 10 nested trigger levels. Bind a list that grows with the data as one JSON parameter and read it with `json_each`.
