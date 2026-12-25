@@ -1,14 +1,12 @@
-import { find, html } from "property-information";
-
 export const FOOTNOTE_LABEL_ID = "footnote-label";
 
 export const FOOTNOTE_REF_PROPERTY = "dataFootnoteRef";
 
 export const FOOTNOTE_BACKREF_PROPERTY = "dataFootnoteBackref";
 
-export const FOOTNOTE_REF = find(html, FOOTNOTE_REF_PROPERTY).attribute;
+export const FOOTNOTE_REF = "data-footnote-ref";
 
-export const FOOTNOTE_BACKREF = find(html, FOOTNOTE_BACKREF_PROPERTY).attribute;
+export const FOOTNOTE_BACKREF = "data-footnote-backref";
 
 export const FOOTNOTE_LABEL = "data-footnote-label";
 

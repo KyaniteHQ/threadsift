@@ -1,6 +1,5 @@
 import { use } from "react";
 import type { ReactNode } from "react";
-import type { Components } from "react-markdown";
 
 import {
   FOOTNOTE_LABEL,
@@ -12,6 +11,7 @@ import type { HastNode } from "../../../src/core/contract/text-projection.ts";
 import { CodeBlock } from "./CodeBlock.tsx";
 import type { CodePart } from "./CodeBlock.tsx";
 import { Mark } from "./Mark.tsx";
+import type { MarkdownParts } from "./MarkdownTree.tsx";
 import type { HeadingTag } from "./post-headings.ts";
 import { tableName } from "./reader-text.ts";
 import { FootnoteScope, Link, classed, scoped, textOf } from "./ReaderLink.tsx";
@@ -130,7 +130,7 @@ function Task({ checked }: Readonly<{ checked?: boolean | undefined }>) {
   );
 }
 
-const POST_TEXT_COMPONENTS: Components = {
+const POST_TEXT_COMPONENTS: MarkdownParts = {
   h1: H2,
   h2: H2,
   h3: H3,
@@ -146,7 +146,7 @@ const POST_TEXT_COMPONENTS: Components = {
   mark: Mark,
 };
 
-const X_COMPONENTS: Components = {
+const X_COMPONENTS: MarkdownParts = {
   ...POST_TEXT_COMPONENTS,
   p: QuoteParagraph,
   blockquote: QuoteBlock,
