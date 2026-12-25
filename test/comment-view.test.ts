@@ -55,6 +55,10 @@ describe("the Reader shows the comments that pass the script's first step until 
   it("lets the owner keep a Highlight on a comment the Reader shows, named in any letter case, refuses one on a comment it does not show, and keeps the shown one, still attached, after a Digest drops it and a Paste brings no Digest", async () => {
     const id = await paste("mark1", { content: threadOf("mark1") });
     const detail = await instance.detail(id);
+
+    assert.deepEqual(await nodes(id), ["comment:c1", "stub:c2", "comment:c3", "comment:c6"]);
+    assert.partialDeepStrictEqual(detail.comments.nodes[0], { id: "c1", points: 3 });
+
     const path = `/api/items/${String(id)}/highlights`;
     const revision = detail.highlights.revisions.comments;
 

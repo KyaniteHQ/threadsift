@@ -17,6 +17,7 @@ import {
 } from "./file-store-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { paste, until } from "./library-fixtures.ts";
+import { keepLostHighlight, keepPassage } from "./lost-highlight-fixtures.ts";
 import { proposeTopics, topicId } from "./topic-accept-fixtures.ts";
 import { nextSweep } from "./weekly-claim-fixtures.ts";
 
@@ -113,6 +114,21 @@ describe("the Folder Vault mirror holds every file of the library, and none that
 
     assert.equal(holds(file), false);
     assert.ok(text(noteOf(item)).includes("Short again."));
+  });
+
+  it("says in the note which Highlights the text no longer holds", async () => {
+    const lost = await keepLostHighlight(instance, "lost", "gone", "a lost passage");
+
+    await keepPassage(instance, lost.itemId, "a different passage");
+    await connected();
+    await mirrored();
+
+    const [, highlighted = ""] = text(noteOf(lost.itemId)).split("## Highlights");
+
+    assert.match(
+      highlighted,
+      /^\s+> a lost passage\s+\*The item’s text changed\.[^\n]+\s+> a different passage\s+##/u,
+    );
   });
 
   it("mirrors the other Items while a stored file of one is missing, and that one after its next change", async () => {

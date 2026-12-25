@@ -15,6 +15,8 @@ type Page = Awaited<ReturnType<typeof deletingPage>>;
 
 const DRAFT = { body: "A text the owner typed.", revision: 0 };
 
+const TIME_TO_PRESS_MS = 5000;
+
 const FAILED = "Couldn’t delete “Private title”.";
 
 async function answered(page: Page): Promise<void> {
@@ -46,10 +48,11 @@ describe("what the page does with the answer of the Instance to a delete", () =>
   afterEach(closeMessages);
 
   it("deletes the pressed Item and never the one the owner pressed Undo on", async (t) => {
-    const { instance, id, deletions, pressOnly, undoWindowEnds } = await deletingPage(t);
+    const { instance, id, deletions, waits, pressOnly, undoWindowEnds } = await deletingPage(t);
     const other = await storedItem(instance.core.db);
 
     pressOnly(id);
+    assert.ok((waits[0] ?? 0) >= TIME_TO_PRESS_MS, "the owner has the time to press Undo");
     pressOnly(other);
     deletions.keep(id);
     undoWindowEnds();
