@@ -44,13 +44,14 @@ export async function saveLinked(
 
 export function saveNewTogether(
   ports: Ports,
-  pastes: ReadonlyArray<Readonly<{ paste: Paste; link: Link }>>,
+  pastes: Parameters<typeof writeNewTogether>[1],
+  addedByToken: number | null,
 ): Promise<ReadonlyArray<ListedItemRow> | null> {
   const keys = pastes.map(({ link }) => link.normalizedUrl);
 
   return answeringRefusal(
     "budget",
-    () => writeNewTogether(ports, pastes, holdsNoItems(ports.db, keys)),
+    () => writeNewTogether(ports, pastes, addedByToken, holdsNoItems(ports.db, keys)),
     null,
   );
 }

@@ -14,12 +14,14 @@ export function itemInsert(
     savedAt,
     addedByToken,
     fetched,
+    budgetCheckedAfter = false,
   }: Readonly<{
     link: Readonly<Link>;
     originalUrl: string;
     savedAt: number;
     addedByToken: number | null;
     fetched?: Readonly<Settled> | undefined;
+    budgetCheckedAfter?: boolean;
   }>,
 ): Change<boolean> {
   const inserted = db
@@ -38,7 +40,9 @@ export function itemInsert(
 
   return {
     before: [],
-    writes: [dailyBudgetGuard(db, { addedByToken, normalizedUrl, savedAt }), inserted],
+    writes: budgetCheckedAfter
+      ? [inserted]
+      : [dailyBudgetGuard(db, { addedByToken, normalizedUrl, savedAt }), inserted],
     read: (resultOf) => resultOf(inserted).length > 0,
   };
 }

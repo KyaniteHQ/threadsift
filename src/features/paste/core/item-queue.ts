@@ -7,6 +7,7 @@ import { enqueueRows } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { commit, eachOf, sequence, written } from "../../../core/library-hold/change.ts";
+import { budgetKeptGuard } from "../../access/core/agent-token-budget.ts";
 import { itemFound } from "../../item/core/item-selection.ts";
 import type { ListedItemRow } from "../../item/core/item-selection.ts";
 import { queuedItem } from "../../item/core/pasted-item.ts";
@@ -86,13 +87,24 @@ export async function writeQueued(
 
 export async function writeNewTogether(
   ports: Ports,
-  pastes: ReadonlyArray<Readonly<{ paste: Paste; link: Link }>>,
+  pastes: ReadonlyArray<Readonly<{ paste: Omit<Paste, "addedByToken">; link: Link }>>,
+  addedByToken: number | null,
   guard: Readonly<SQLWrapper>,
 ): Promise<ReadonlyArray<ListedItemRow> | null> {
   const { db } = ports;
+  const budget = addedByToken === null ? [] : [budgetKeptGuard(db, addedByToken, Date.now())];
   const saved = await commit(
     db,
-    { pastes: eachOf(pastes.map(({ paste, link }) => queuedItem(db, paste, link))) },
+    {
+      group: sequence({
+        pastes: eachOf(
+          pastes.map(({ paste, link }) =>
+            queuedItem(db, { ...paste, addedByToken, budgetCheckedAfter: true }, link),
+          ),
+        ),
+        budget: written(budget),
+      }),
+    },
     guard,
   );
 
@@ -100,10 +112,10 @@ export async function writeNewTogether(
 
   await enqueueRows(
     ports,
-    saved.pastes.flatMap(({ queued }) => queued.opened),
+    saved.group.pastes.flatMap(({ queued }) => queued.opened),
   );
 
   return pastes.map(({ link: { normalizedUrl } }, at) =>
-    foundItem(saved.pastes[at]?.queued.item, normalizedUrl),
+    foundItem(saved.group.pastes[at]?.queued.item, normalizedUrl),
   );
 }

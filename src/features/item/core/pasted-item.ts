@@ -32,6 +32,7 @@ interface Pasted {
   readonly address: string;
   readonly digest: Readonly<SuppliedDigest> | undefined;
   readonly addedByToken: number | null;
+  readonly budgetCheckedAfter?: boolean;
 }
 
 interface Queued {
@@ -45,7 +46,7 @@ export function queuedItem(db: Database, pasted: Readonly<Pasted>, link: Readonl
 
 function queuedSteps(
   db: Database,
-  { originalUrl, address, digest, addedByToken }: Readonly<Pasted>,
+  { originalUrl, address, digest, addedByToken, budgetCheckedAfter = false }: Readonly<Pasted>,
   link: Readonly<Link>,
 ) {
   const now = Date.now();
@@ -65,7 +66,10 @@ function queuedSteps(
     read: (resultOf) => ({ item: resultOf(read)[0], opened: resultOf(opening) }),
   };
 
-  return { created: itemInsert(db, { link, originalUrl, savedAt: now, addedByToken }), queued };
+  return {
+    created: itemInsert(db, { link, originalUrl, savedAt: now, addedByToken, budgetCheckedAfter }),
+    queued,
+  };
 }
 
 export function queuedPage(
