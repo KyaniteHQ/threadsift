@@ -6,9 +6,8 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { guardHolds, guardedBatch } from "../../../core/kernel/guards.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import type { VaultChange, VaultProgress } from "../../../core/kernel/vault-target.ts";
-import { HOLDS_LIBRARY } from "../../../core/library-hold/restore-hold.ts";
+import { holdsNoRestore } from "../../../core/library-hold/restore-hold.ts";
 import { loggedVaultFile } from "../../../core/log/log-writes.ts";
-import { restoreRuns } from "../../../core/schema/schema.ts";
 import type { VaultSubject } from "../../../core/schema/vault-subject.ts";
 import {
   mirrorFiles,
@@ -43,7 +42,6 @@ const REPEATED_LIMIT_DOUBLINGS = 5;
 
 export const VAULT_CLOCK = sql`cast(unixepoch('subsec') * 1000 as integer)`;
 export const NEW_VAULT_CLAIM = sql`lower(hex(randomblob(16)))`;
-const VAULT_AVAILABLE = sql`not exists (select 1 from ${restoreRuns} where ${HOLDS_LIBRARY})`;
 
 function leaseLiveAt(at: number | Readonly<SQLWrapper>) {
   return sql`${vaultSettings.leaseUntil} > ${at}`;
@@ -74,12 +72,12 @@ export function vaultHolding(lease: Readonly<VaultLease>) {
   );
 }
 
-export function activeVault(lease: VaultLease) {
-  return sql`exists (select 1 from ${vaultSettings} where ${vaultHolding(lease)}) and ${VAULT_AVAILABLE}`;
+export function activeVault(db: Database, lease: VaultLease) {
+  return sql`exists (select 1 from ${vaultSettings} where ${vaultHolding(lease)}) and ${holdsNoRestore(db)}`;
 }
 
 export function currentVaultLease(db: Database, lease: VaultLease): Promise<boolean> {
-  return guardHolds(db, activeVault(lease));
+  return guardHolds(db, activeVault(db, lease));
 }
 
 export async function parkVaultConflict(
@@ -87,7 +85,7 @@ export async function parkVaultConflict(
   lease: VaultLease,
   { path, sequence }: Readonly<VaultChange>,
 ): Promise<void> {
-  const held = activeVault(lease);
+  const held = activeVault(db, lease);
   const note = eq(mirrorNotes.sequence, sequence);
   await db.batch([
     noteConflicted(db, { path, sequence }, held),
@@ -112,7 +110,7 @@ export async function currentVaultNotes(
     .from(mirrorNotes)
     .where(
       and(
-        activeVault(lease),
+        activeVault(db, lease),
         among(
           mirrorNotes.sequence,
           pending.map(({ sequence }) => sequence),
@@ -128,7 +126,7 @@ export async function seedVaultInventory(
   lease: Readonly<VaultLease>,
   subjects: ReadonlyArray<VaultSubject>,
 ): Promise<void> {
-  await guardedBatch(db, activeVault(lease), [
+  await guardedBatch(db, activeVault(db, lease), [
     ...(lease.wikiPending ? wholeLibraryStale(db) : []),
     queueUnqueuedSubjects(db, subjects),
     db
@@ -213,7 +211,7 @@ export async function claimVaultLease(
       and(
         lte(vaultSettings.leaseUntil, VAULT_CLOCK),
         lte(vaultSettings.nextAttemptAt, VAULT_CLOCK),
-        VAULT_AVAILABLE,
+        holdsNoRestore(db),
       ),
     )
     .returning();

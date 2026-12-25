@@ -167,7 +167,7 @@
     ],
     "scheduledRuns": ["wiki", "x", "backup"],
     "libraryChanges": ["export-runs"],
-    "restoreRuns": ["library-hold", "stored-files", "jobs", "vault"],
+    "restoreRuns": ["library-hold", "stored-files", "jobs"],
     "databaseIdentity": ["access", "item", "x", "backup"],
     "exportRuns": ["jobs", "backup"],
     "githubSettings": ["compose"],

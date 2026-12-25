@@ -127,6 +127,24 @@ describe("a Vault sweep never marks as written what it did not write", () => {
     assert.equal(await currentVaultLease(stored.db, lease), false);
   });
 
+  it("stops the running sweep and refuses a new one while a Restore holds the library", async () => {
+    const lease = await claimed();
+
+    rows().exec(
+      "insert into restores (id, state, phase, bytes, parts, part_bytes, created_at, updated_at) values (1, 'running', 'tables', 1, 1, 1, 1, 1)",
+    );
+    assert.equal(await currentVaultLease(stored.db, lease), false);
+
+    leaseRunsOut();
+    assert.equal(
+      await claimVaultLease(stored.db, { started: Date.now(), deadlineMs: LEASE_MS }),
+      null,
+    );
+
+    rows().exec("update restores set state = 'cancelled', finished_at = 2");
+    await claimed();
+  });
+
   it("waits until the time that a failed sweep named", async () => {
     await finishVaultLease(stored.db, await claimed(), {
       until: Date.now() + LEASE_MS,
