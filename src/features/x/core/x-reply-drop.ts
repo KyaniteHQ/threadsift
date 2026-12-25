@@ -1,11 +1,10 @@
-import { and, eq } from "drizzle-orm";
+import { and } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import { copiesOf, capturedFiles } from "../../../core/kernel/item-file-objects.ts";
-import { items, threadComments } from "../../../core/kernel/schema.ts";
+import { threadComments } from "../../../core/kernel/schema.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
-import { STALE } from "../../../core/kernel/vault-stale.ts";
-import { commentHighlightsDropped } from "../../item/core/highlight-removal.ts";
+import { redigestedItemReads, withdrawnReplies } from "../../item/core/item-withdrawal.ts";
 import { xRepliesDropped, xRepliesOf } from "../../thread/core/thread-removal.ts";
 import { authorReads, authorWithdrawal } from "./x-author-withdraw.ts";
 import type { AuthorsShown } from "./x-author-withdraw.ts";
@@ -13,7 +12,7 @@ import type { WithdrawPorts } from "./x-check-withdraw.ts";
 import { replyCopyWrites } from "./x-derived-withdraw.ts";
 import type { TimedHolding } from "./x-part-withdraw.ts";
 import { onceUnmoved, partWithdrawn, storedState } from "./x-part-withdraw.ts";
-import { redigestReads, redigestWrites } from "./x-redigest.ts";
+import { redigestWrites } from "./x-redigest.ts";
 import type { Withdrawn } from "./x-reply-withdraw.ts";
 import { deletedFilesQuietly } from "./x-withdraw-files.ts";
 
@@ -22,15 +21,20 @@ function dropWrites(
   itemId: number,
   replyIds: ReadonlyArray<string>,
   shown: Readonly<AuthorsShown>,
-  olderThreads: boolean,
+  {
+    keptBodies,
+    olderThreads,
+  }: Readonly<{
+    keptBodies: ReadonlyArray<string>;
+    olderThreads: boolean;
+  }>,
 ) {
   const people = authorWithdrawal(db, itemId, shown, { ids: new Set(replyIds), olderThreads });
 
   return {
     keys: people.keys,
     writes: [
-      ...STALE.itemChanged(db, eq(items.id, itemId)),
-      ...commentHighlightsDropped(db, itemId, replyIds),
+      ...withdrawnReplies(db, itemId, { gone: replyIds, keptBodies }),
       xRepliesDropped(db, itemId, replyIds),
       ...people.writes,
     ],
@@ -41,7 +45,7 @@ function replySnapshot(db: Database, itemId: number) {
   return db.batch([
     copiesOf(db, itemId),
     ...storedState(db, itemId),
-    ...redigestReads(db, itemId),
+    ...redigestedItemReads(db, itemId),
     db
       .select({ id: threadComments.id, body: threadComments.body, kept: threadComments.kept })
       .from(threadComments)
@@ -74,14 +78,18 @@ async function attempted(
   const kept = stored.flatMap(({ id, kept: isKept, body }) =>
     isKept && !gone.has(id) && body !== null ? [body] : [],
   );
-  const drop = dropWrites(db, itemId, replyIds, { authors, posts, replies }, redigest !== null);
+  const drop = dropWrites(
+    db,
+    itemId,
+    replyIds,
+    { authors, posts, replies },
+    { keptBodies: redigest === null ? kept : [], olderThreads: redigest !== null },
+  );
   const part = {
     revision: item.revision,
     writes: [
       ...drop.writes,
-      ...(redigest === null
-        ? replyCopyWrites(db, itemId, { gone: replyIds, keptBodies: kept }, now)
-        : []),
+      ...(redigest === null ? replyCopyWrites(db, itemId, replyIds, now) : []),
     ],
     redigest,
     counted: { removed: db.$count(threadComments, rows), refreshed: 0 },

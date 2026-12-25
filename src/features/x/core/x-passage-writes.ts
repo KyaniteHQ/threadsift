@@ -3,11 +3,9 @@ import type { BatchItem } from "drizzle-orm/batch";
 
 import { fileRouteOf } from "../../../core/contract/file-keys.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { highlights, items, media, xPosts } from "../../../core/kernel/schema.ts";
+import { highlights, media, xPosts } from "../../../core/kernel/schema.ts";
 import type { HighlightRow } from "../../../core/kernel/schema.ts";
-import { reanchoredPost } from "../../item/core/highlight-publish.ts";
-import { highlightsDropped } from "../../item/core/highlight-removal.ts";
-import { fetchedPartWrites } from "../../item/core/search.ts";
+import { postTextCut } from "../../item/core/item-withdrawal.ts";
 import { mediaDropped } from "../../media/core/media-removal.ts";
 import { xPostsCut } from "../../thread/core/thread-removal.ts";
 import { authorWithdrawal } from "./x-author-withdraw.ts";
@@ -46,23 +44,16 @@ interface Passage {
   readonly keys: ReadonlyArray<string>;
 }
 
-function highlightWrites(
-  db: Database,
-  itemId: number,
-  held: StoredPassage["held"],
-  cut: Readonly<PassageCut>,
-) {
-  if (held.length === 0) return [];
+function highlightsAfter(held: StoredPassage["held"], cut: Readonly<PassageCut>) {
+  if (held.length === 0) return { lost: [], kept: [], projection: "" };
 
   const outside = heldOutside(cut, held);
 
   if (outside === null) return null;
 
-  const { kept, projection } = outside;
-  const staying = new Set(kept.map(({ id }) => id));
-  const doomed = held.filter(({ id }) => !staying.has(id)).map(({ id }) => id);
+  const staying = new Set(outside.kept.map(({ id }) => id));
 
-  return [...highlightsDropped(db, itemId, doomed), ...reanchoredPost(db, kept, projection)];
+  return { ...outside, lost: held.filter(({ id }) => !staying.has(id)).map(({ id }) => id) };
 }
 
 function withdrawnPhotos(
@@ -86,14 +77,14 @@ function cutWrites(
   stored: Readonly<StoredPassage>,
 ): Passage | null {
   const cut = passageCut(before, stored.posts, gone);
-  const marks = cut === null ? null : highlightWrites(db, itemId, stored.held, cut);
+  const marks = cut === null ? null : highlightsAfter(stored.held, cut);
 
   if (cut === null || marks === null) return null;
 
   const { text } = cut;
+  const { lost, kept, projection } = marks;
   const root = stored.posts.find(({ role }) => role === "post");
   const title = root === undefined ? null : postTitle(text, root.author);
-  const item = eq(items.id, itemId);
   const photos = withdrawnPhotos(stored.files, { before, text });
   const authors = authorWithdrawal(db, itemId, stored.shown, {
     ids: new Set(cut.removed),
@@ -106,14 +97,13 @@ function cutWrites(
     keys: [...photos.map(({ key }) => key), ...authors.keys],
     writes: [
       ...xPostsCut(db, itemId, cut),
-      ...marks,
+      ...postTextCut(db, itemId, { lost, cut: { kept, projection, title, postText: text } }),
       ...authors.writes,
       mediaDropped(
         db,
         itemId,
         photos.map(({ id }) => id),
       ),
-      ...fetchedPartWrites(db, item, { title, postText: text }),
     ],
   };
 }
@@ -128,7 +118,12 @@ export function passageWrites(
   if (gone.size === 0) {
     const lost = stored.held.filter(({ start }) => start === null).map(({ id }) => id);
 
-    return { fetched: null, removed: 0, keys: [], writes: highlightsDropped(db, itemId, lost) };
+    return {
+      fetched: null,
+      removed: 0,
+      keys: [],
+      writes: postTextCut(db, itemId, { lost, cut: null }),
+    };
   }
 
   return before === null ? null : cutWrites(db, itemId, before, gone, stored);
