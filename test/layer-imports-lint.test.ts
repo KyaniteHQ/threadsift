@@ -29,7 +29,7 @@ new RuleTester({ languageOptions: { sourceType: "module" } }).run(
       { code: 'import { LogRow } from "./LogRow.tsx";', filename: inLog },
       { code: 'import { finish } from "./job-finish.ts";', filename: inJobs },
       {
-        code: 'import { closeItemJobs } from "../../../core/jobs/job-close.ts";',
+        code: 'import { closeIntakeJobs } from "../../../core/jobs/job-close.ts";',
         filename: inWiki,
       },
     ],
