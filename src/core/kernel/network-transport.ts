@@ -5,6 +5,7 @@ import {
   withCallerHeaders,
 } from "./network.ts";
 import type { Network, RequestHeaders, WireResponse } from "./network.ts";
+import { originFetch } from "./origin-fetch.ts";
 import { assertPublicHost } from "./public-host.ts";
 
 type Method = "GET" | "POST";
@@ -32,6 +33,7 @@ export function networkOver<Lookup>({
   send,
 }: Readonly<Transport<Lookup>>): Network {
   return {
+    request: originFetch,
     get: async (url, signal, caller) => {
       const wire = await send({ method: "GET", url, headers: getHeaders(caller), signal, lookup });
 
