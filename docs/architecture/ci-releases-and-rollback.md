@@ -50,9 +50,9 @@ Only collaborators can open a pull request (a repository setting), and no check 
 - Keep manual deploys, from the dashboard or the CLI, out of a running deploy job. They bypass its queue, and `cf` cannot make a rollback depend on the current deployment.
 - Keep `previewUrls` at `false`. Otherwise every old version stays reachable at its own address with the live bindings, and Cloudflare Access does not guard it.
 - `THREADSIFT_PUBLIC_ORIGIN` is set outside the configuration. `cf deploy` has no `--keep-vars`, so `keep_bindings` in `cloudflare.config.ts` asks Cloudflare to keep such variables. A deploy without it deletes the variable, and the Worker then answers on its `workers.dev` address too.
-- In CI, `cf deploy` stops when the Worker was last changed in the dashboard, unless it gets `--force`. Both deploys pass it, because `keep_bindings` already keeps what an owner sets there.
+- In CI, `cf deploy` stops when the Worker was last changed in the dashboard, unless it gets `--force`. Both deploys and the README's button command pass it, because `keep_bindings` already keeps what an owner sets there.
 - Every resource is named after its Worker. Keep the names in `cloudflare.config.ts`: without one, `cf` takes a failed read of the Worker's settings for a new Worker and binds an empty database.
-- A deploy fails when a secret that the configuration declares is missing on the Worker. So only the live demo declares its two: the Deploy to Cloudflare button asks for none, and the setup page tells an owner to add them.
+- A deploy fails when a secret that the configuration declares is missing on the Worker. So only the live demo declares its two. An Instance without them still deploys, and its setup page tells the owner to add them.
 - `cf deploy` creates a database it does not find. The live deploy stops before that, so a lost database is not replaced by an empty one.
 - Never replace `THREADSIFT_SECRET_KEY` over existing data: the saved secrets could not be opened again.
 - Restore a lost resource by hand before the next deploy: a Worker with its original `THREADSIFT_SECRET_KEY`, a database from a backup, a Queue `threadsift-live-jobs` with its consumer.

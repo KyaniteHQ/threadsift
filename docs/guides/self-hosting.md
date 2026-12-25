@@ -153,6 +153,20 @@ Use these options with rootless Podman. The user namespace maps your host user t
 
 Open **Settings**, then **Obsidian**. Choose **Folder** and enter `/vault`. Use **Verify** to check write access, then **Save**. Keep the vault on a local disk with a filesystem that supports hard links, not on a network share: while a share stops answering, the whole Instance stops answering too ([Vault mirror](../architecture/vault-mirror.md#one-writer)). If the vault is a checkout of the GitHub mirror, move the existing `Threadsift/` files out of the way before switching. If a sync tool moves files between machines, exclude the `.written` directory under `Threadsift/` from sync, so the container keeps its local ownership records. Do not let another program move or rename folders under `Threadsift/` while the container writes the vault, because a folder renamed at the wrong moment can send one write outside the vault.
 
+## Deploy with the Cloudflare button
+
+Follow the [README's Cloudflare steps](../../README.md#deploy-on-cloudflare), then [set up updates](#update-an-instance-on-cloudflare).
+
+The first deploy creates a D1 database with the name of the Worker, an R2 bucket with that name and `-files`, and a Queue with that name and `-jobs`. It uses one that already exists. The Worker applies the database migrations itself.
+
+If you kept the deploy command without `--force`, an update after a change in the dashboard stops with "Aborting the upload operation because of conflicts", and the old version keeps running. Open your Worker's **Settings**, then **Build**, set the deploy command to `npx cf deploy --prebuilt --force`, and retry the build. The deploy keeps the variables and secrets you set in the dashboard.
+
+### Fix an expired GitHub authorization
+
+If the form says "Your GitHub authorization has expired", uninstall **Cloudflare Workers and Pages** in GitHub's **Installed GitHub Apps** settings. Return to the deploy form and choose **New GitHub connection**. Under **Repository access**, choose **All repositories**, then **Install & Authorize**. If other Workers use the same installation, restore the app's access to their repositories and check their Build settings afterwards ([GitHub's installed app settings](https://docs.github.com/en/apps/using-github-apps/reviewing-and-modifying-installed-github-apps)).
+
+Revoking and granting authorization again does not fix it, and neither does giving the existing installation access to all repositories (checked on 2026-11-19).
+
 ## Deploy on Cloudflare from a checkout
 
 Use a Cloudflare account on the Workers Paid plan with R2 turned on, Node 26 or later, pnpm, and `openssl`.
