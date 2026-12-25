@@ -6,6 +6,7 @@ import { BatchRequestSchema } from "../src/core/contract/batch-wire.ts";
 import { BATCH_LINKS_MAX } from "../src/core/contract/import-contract.ts";
 import { nextBatch, parseImportList } from "../src/core/contract/import-list.ts";
 import { BODY_LIMIT_BYTES } from "../src/core/contract/limits.ts";
+import { IMPORT_BATCH_RESOLVED } from "../web/src/base/write-deadlines.ts";
 import { runImport } from "../web/src/import/import-run.ts";
 import { fetchStandIn } from "./fetch-stand-in.ts";
 import { Instance } from "./instance.ts";
@@ -66,6 +67,35 @@ describe("an Import that the web app runs against the Instance", () => {
     assert.deepEqual(outcome.counts, { added: 1, known: 0, refused: 0 });
     assert.equal(outcome.uncounted, BATCH_LINKS_MAX);
     assert.equal(instance.database.rowCount("items"), many.length);
+  });
+});
+
+describe("the batches of an Import that the web app runs", () => {
+  it("hold no more links to resolve than fit in the wait for one batch", async (t) => {
+    const instance = await Instance.start();
+
+    t.onTestFinished(() => instance.close());
+    await instance.setUp();
+
+    const sent: Array<number> = [];
+
+    fetchStandIn((path, init) => {
+      if (path === "/api/items/batch") {
+        assert.ok(typeof init.body === "string");
+        sent.push(BatchRequestSchema.parse(JSON.parse(init.body)).links.length);
+      }
+
+      return instance.request(path, init);
+    });
+
+    const short = Array.from(
+      { length: IMPORT_BATCH_RESOLVED + 1 },
+      (_, index) => `https://t.co/${String(index)}`,
+    );
+    const outcome = await runImport(short, LIST, FRESH, run);
+
+    assert.equal(outcome.ending.kind, "finished");
+    assert.deepEqual(sent, [IMPORT_BATCH_RESOLVED, 1]);
   });
 });
 
