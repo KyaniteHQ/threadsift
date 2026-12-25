@@ -15,20 +15,30 @@ import { publishedGeneration } from "./thread-generation.ts";
 import { authorWrites } from "./x-author-rows.ts";
 import { postWrites } from "./x-post-rows.ts";
 
-function covered(rule: DigestRule): SQL {
-  return sql`${threadComments}.generation in (${publishedGeneration(sql`${threadComments}.item_id`, rule)})`;
+const COMMENT_ITEM = sql`${threadComments}.item_id`;
+
+type CommentItem = number | Readonly<SQLWrapper>;
+
+function covered(rule: DigestRule, itemId: CommentItem): SQL {
+  return sql`${threadComments}.generation in (${publishedGeneration(itemId, rule)})`;
 }
 
-export function keptByDigest(rule: DigestRule = "current"): SQL<boolean> {
+export function keptByDigest(
+  rule: DigestRule = "current",
+  itemId: CommentItem = COMMENT_ITEM,
+): SQL<boolean> {
   return rule === "stored"
     ? sql<boolean>`(${threadComments.kept} = 1)`
-    : sql<boolean>`(${threadComments.kept} = 1 and ${covered(rule)})`;
+    : sql<boolean>`(${threadComments.kept} = 1 and ${covered(rule, itemId)})`;
 }
 
-export function commentReadable(rule: DigestRule = "current"): SQL<boolean> {
-  const held = sql`exists (select 1 from ${highlights} where ${highlights.itemId} = ${threadComments}.item_id and ${highlights.status} = 'attached' and ${highlights.commentId} = ${threadComments}.id)`;
+export const HIGHLIGHTED_COMMENT = sql<boolean>`exists (select 1 from ${highlights} where ${highlights.itemId} = ${threadComments}.item_id and ${highlights.status} = 'attached' and ${highlights.commentId} = ${threadComments}.id)`;
 
-  return sql<boolean>`(${keptByDigest(rule)} or ${held} or (${threadComments.eligible} = 1 and not ${covered(rule)}))`;
+export function commentReadable(
+  rule: DigestRule = "current",
+  itemId: CommentItem = COMMENT_ITEM,
+): SQL<boolean> {
+  return sql<boolean>`(${keptByDigest(rule, itemId)} or ${HIGHLIGHTED_COMMENT} or (${threadComments.eligible} = 1 and not ${covered(rule, itemId)}))`;
 }
 
 export interface Owner {
