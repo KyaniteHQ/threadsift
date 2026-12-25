@@ -32,7 +32,7 @@ The `hooks:install` task links this repository's own hook scripts when the shell
 - `cf dev` runs the Worker from its source and reloads it on a change. It takes the flags of Vite, such as `--port`, only after `--`. It reads secrets from `.dev.vars` and keeps its data in `.cloudflare/state`.
 - A local server gives the Worker only the names in `.dev.vars` that `cloudflare.config.ts` declares. The mode `development`, which `cf dev` uses, declares `SETUP_CODE` and `THREADSIFT_SECRET_KEY`. To try another variable, declare it there for the run.
 - Keep `remoteBindings: false`: without it a local Worker reaches Workers AI, which bills the owner.
-- Wrangler stays a development dependency only for the local bindings of the Restore tests.
+- The Restore tests start Miniflare for their local bindings; keep it on the version that `cf` installs.
 
 ## Load the Extension in Firefox unattended
 
