@@ -25,7 +25,7 @@ Drizzle 1.0 has the first idea built in, so delete the patch with the move to it
 
 100 bound parameters a statement, 2 MB a row or string, 10,000 queries an invocation by default on Workers Paid, where a batch counts as one, 50 MB a result and 10 nested trigger levels. Bind a list that grows with the data as one JSON parameter and read it with `json_each`.
 
-The databases of the core tests refuse a statement over these limits, as D1 does: its size, its bound parameters, the length of a row, and the number of columns, `union` members, function arguments and `like` pattern bytes (`openMigrated`). They do not count nested triggers as D1 does, see [Trigger depth on D1](decisions-and-evidence.md#trigger-depth-on-d1). A container has no such limits.
+The databases of the core tests refuse a statement over these limits, as D1 does: its size, its bound parameters, the length of a row, and the number of columns, `union` members, function arguments and `like` pattern bytes (`openMigrated`). They do not count nested triggers as D1 does, see [Trigger depth on D1](decisions-and-evidence.md#trigger-depth-on-d1). A container has no such limits. Migrations run before the limits are set, so a migration over one fails only on D1 (`d1-migrations.test.ts`).
 
 In a D1 batch, give repeated column names an alias (`.as()`), or D1 silently collapses the columns of a self-join. The Node target refuses such a query, so its tests catch it.
 

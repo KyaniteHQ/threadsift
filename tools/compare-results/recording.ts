@@ -14,12 +14,32 @@ export type Recording = z.infer<typeof RecordingSchema>;
 
 type Run = ReadonlyMap<string, Recording["parts"]>;
 
+type Four<Value> = readonly [Value, Value, Value, Value];
+
 export interface Difference {
   readonly instance: string;
   readonly part: string;
-  readonly removed: ReadonlyArray<string>;
-  readonly added: ReadonlyArray<string>;
+  readonly before: ReadonlyArray<string>;
+  readonly after: ReadonlyArray<string>;
 }
+
+const VARYING = new RegExp(
+  [
+    String.raw`\bv2\.[\w-]{12,}\.[\w-]+`,
+    String.raw`\b1[6-9]\d{11}\b`,
+    String.raw`\b20\d\d-\d\d-\d\dT[\d:.]+Z\b`,
+    String.raw`\b[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}\b`,
+    String.raw`threadsift-test-\w+`,
+    String.raw`(?:127\.0\.0\.1|localhost):\d{4,5}`,
+    String.raw`\bts[a-z]_[\w-]{20,}`,
+    String.raw`\b(?=[\w-]*\d)(?=[\w-]*[A-Za-z])[\w-]{32,}={0,2}`,
+  ].join("|"),
+  "giu",
+);
+
+export const shapeOf = (line: string): string => line.replaceAll(VARYING, "<varies>");
+
+const valuesOf = (line: string): ReadonlyArray<string> => line.match(VARYING) ?? [];
 
 export function runIn(folder: string): Run {
   return new Map(
@@ -32,57 +52,88 @@ export function runIn(folder: string): Run {
   );
 }
 
-const without = (lines: ReadonlyArray<string>, others: ReadonlyArray<string>) => {
-  const left = [...others];
+type Lines = ReadonlyArray<string> | undefined;
 
-  return lines.filter((line) => {
-    const at = left.indexOf(line);
+const sameShape = (one: Lines, other: Lines): boolean =>
+  one === undefined || other === undefined
+    ? one === other
+    : one.length === other.length &&
+      one.every((line, at) => line === other[at] || shapeOf(line) === shapeOf(other[at] ?? ""));
 
-    if (at !== -1) left.splice(at, 1);
+function keepsFixedValues(before: Lines, again: Lines, after: Lines): boolean {
+  return (before ?? []).every((line, at) => {
+    const [first, second, third] = [line, again?.[at] ?? "", after?.[at] ?? ""].map((text) =>
+      valuesOf(text),
+    );
 
-    return at === -1;
+    return (first ?? []).every(
+      (value, place) => value !== second?.[place] || value === third?.[place],
+    );
   });
-};
+}
 
-export function comparison(before: readonly [Run, Run], after: readonly [Run, Run]) {
-  const runs = [...before, ...after];
+function withFixedValues(line: string, before = "", again = ""): string {
+  const [first, second] = [valuesOf(before), valuesOf(again)];
+  let place = -1;
+
+  return line.replaceAll(VARYING, (value) => {
+    place += 1;
+
+    return first[place] === second[place] ? value : "<varies>";
+  });
+}
+
+type Verdict = "same" | "different" | "not judged";
+
+function verdictOn([before, beforeAgain, after, afterAgain]: Four<Lines>): Verdict {
+  if (!sameShape(before, beforeAgain)) return "not judged";
+
+  return [after, afterAgain].every(
+    (lines) => sameShape(before, lines) && keepsFixedValues(before, beforeAgain, lines),
+  )
+    ? "same"
+    : "different";
+}
+
+export function comparison([before, beforeAgain, after, afterAgain]: Four<Run>) {
+  const runs = [before, beforeAgain, after, afterAgain];
   const names = new Set(runs.flatMap((run) => [...run.keys()]));
   const missing: Array<string> = [];
-  const unstable: Array<string> = [];
+  const notJudged: Array<string> = [];
   const differences: Array<Difference> = [];
   let same = 0;
 
   for (const instance of [...names].toSorted()) {
-    const recorded = runs.flatMap((run) => {
-      const parts = run.get(instance);
-
-      return parts === undefined ? [] : [parts];
-    });
-
-    if (recorded.length < runs.length) {
+    if (!runs.every((run) => run.has(instance))) {
       missing.push(instance);
       continue;
     }
 
-    for (const part of new Set(recorded.flatMap((parts) => Object.keys(parts)))) {
-      const [first = [], second = [], third = [], fourth = []] = recorded.map(
-        (parts) => parts[part] ?? [],
-      );
-      const [old, oldAgain, changed, changedAgain] = [first, second, third, fourth].map((lines) =>
-        JSON.stringify(lines),
-      );
+    const parts = new Set(runs.flatMap((run) => Object.keys(run.get(instance) ?? {})));
 
-      if (old === oldAgain && old === changed && old === changedAgain) same += 1;
-      else if (old === oldAgain && changed === changedAgain) {
-        differences.push({
-          instance,
-          part,
-          removed: without(first, third),
-          added: without(third, first),
-        });
-      } else unstable.push(`${instance} | ${part}`);
+    for (const part of parts) {
+      const linesIn = (run: Run): Lines => run.get(instance)?.[part];
+      const lines = [
+        linesIn(before),
+        linesIn(beforeAgain),
+        linesIn(after),
+        linesIn(afterAgain),
+      ] as const;
+      const verdict = verdictOn(lines);
+
+      if (verdict === "same") same += 1;
+      else if (verdict === "not judged") notJudged.push(`${instance} | ${part}`);
+      else {
+        const [old, oldAgain, first, second] = lines;
+        const changed = verdictOn([old, oldAgain, first, first]) === "different" ? first : second;
+
+        const shown = (all: Lines) =>
+          (all ?? []).map((line, at) => withFixedValues(line, old?.[at], oldAgain?.[at]));
+
+        differences.push({ instance, part, before: shown(old), after: shown(changed) });
+      }
     }
   }
 
-  return { compared: names.size - missing.length, same, missing, unstable, differences };
+  return { compared: names.size - missing.length, same, missing, notJudged, differences };
 }

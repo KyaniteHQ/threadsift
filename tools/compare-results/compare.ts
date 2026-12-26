@@ -1,6 +1,6 @@
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import { cpSync, mkdirSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { cpSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 import { inScratch } from "../sample-instance/scratch.ts";
@@ -13,8 +13,6 @@ const CONFIG = "tools/compare-results/vitest.config.ts";
 
 const VITEST = "node_modules/vitest/vitest.mjs";
 
-const INSTALLED = ["node_modules", "extension/node_modules"];
-
 const USAGE = "Usage: pnpm run compare:results <commit with the old code> [test file ...]";
 
 const LINE_SHOWN = 300;
@@ -26,24 +24,12 @@ function git(...args: ReadonlyArray<string>): void {
   execFileSync("git", args, { cwd: ROOT, stdio: ["ignore", "ignore", "inherit"] });
 }
 
-function installInto(checkout: string): void {
-  const [ours, theirs] = [ROOT, checkout].map((at) =>
-    readFileSync(join(at, "pnpm-lock.yaml"), "utf8"),
-  );
-
-  if (ours === theirs) {
-    for (const folder of INSTALLED) symlinkSync(join(ROOT, folder), join(checkout, folder));
-  } else {
-    execFileSync("pnpm", ["install", "--frozen-lockfile", "--ignore-scripts"], {
-      cwd: checkout,
-      stdio: ["ignore", process.stderr, "inherit"],
-    });
-  }
-}
-
 function oldCheckout(commit: string, checkout: string): void {
   git("worktree", "add", "--detach", checkout, commit);
-  installInto(checkout);
+  execFileSync("pnpm", ["install", "--frozen-lockfile", "--prefer-offline", "--ignore-scripts"], {
+    cwd: checkout,
+    stdio: ["ignore", process.stderr, "inherit"],
+  });
 
   for (const folder of ["test", "tools/compare-results"]) {
     rmSync(join(checkout, folder), { recursive: true, force: true });
@@ -73,18 +59,23 @@ function firstChange(line: string, other = ""): number {
   return Math.max(0, at - LINE_BEFORE_CHANGE);
 }
 
-const shown = (sign: string, lines: ReadonlyArray<string>, others: ReadonlyArray<string>) =>
-  lines.slice(0, LINES_SHOWN).map((line, index) => {
-    const from = firstChange(line, others[index]);
-
-    return `  ${sign} ${from === 0 ? "" : "…"}${line.slice(from, from + LINE_SHOWN)}`;
-  });
-
 const listed = (title: string, names: ReadonlyArray<string>) =>
   names.length === 0 ? [] : [`${title}: ${String(names.length)}`, ...names.map((n) => `  ${n}`)];
 
-const told = ({ instance, part, removed, added }: Difference) =>
-  [`\n${instance} | ${part}`, ...shown("-", removed, added), ...shown("+", added, removed)].join(
+const changedLines = (lines: ReadonlyArray<string>, others: ReadonlyArray<string>) =>
+  lines.flatMap((line, at) => (line === others[at] ? [] : [{ line, other: others[at] }]));
+
+const shown = (sign: string, lines: ReadonlyArray<string>, others: ReadonlyArray<string>) =>
+  changedLines(lines, others)
+    .slice(0, LINES_SHOWN)
+    .map(({ line, other }) => {
+      const from = firstChange(line, other);
+
+      return `  ${sign} ${from === 0 ? "" : "…"}${line.slice(from, from + LINE_SHOWN)}`;
+    });
+
+const told = ({ instance, part, before, after }: Difference) =>
+  [`\n${instance} | ${part}`, ...shown("-", before, after), ...shown("+", after, before)].join(
     "\n",
   );
 
@@ -103,23 +94,27 @@ async function compare(commit: string, tests: ReadonlyArray<string>): Promise<vo
     const beforeAgain = await recorded(old, join(scratch, "before-2"), tests);
     const afterAgain = await recorded(ROOT, join(scratch, "after-2"), tests);
 
-    const { compared, same, missing, unstable, differences } = comparison(
-      [before.run, beforeAgain.run],
-      [after.run, afterAgain.run],
-    );
+    const { compared, same, missing, notJudged, differences } = comparison([
+      before.run,
+      beforeAgain.run,
+      after.run,
+      afterAgain.run,
+    ]);
     const allPassed = [before, after, beforeAgain, afterAgain].every(({ passed }) => passed);
 
     console.log(
       [
         ...listed("Not compared, because a run did not record them", missing),
-        ...listed("Not judged, because two runs of the same code differ", unstable),
+        ...listed("Not judged, because two runs of the old code differ", notJudged),
         ...differences.slice(0, DIFFERENCES_SHOWN).map((difference) => told(difference)),
-        `\n${String(compared)} Instances compared: ${String(same)} parts equal, ${String(differences.length)} different, ${String(unstable.length)} not judged`,
+        `\n${String(compared)} Instances compared: ${String(same)} parts equal, ${String(differences.length)} different, ${String(notJudged.length)} not judged`,
         ...(allPassed ? [] : ["A run had failing tests; see above."]),
       ].join("\n"),
     );
 
-    if (compared === 0 || differences.length > 0 || !allPassed) process.exitCode = 1;
+    if (compared === 0 || missing.length > 0 || differences.length > 0 || !allPassed) {
+      process.exitCode = 1;
+    }
   });
 }
 

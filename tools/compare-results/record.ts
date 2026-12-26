@@ -6,21 +6,9 @@ import { DatabaseSync } from "node:sqlite";
 import { expect } from "vitest";
 import { z } from "zod";
 
-import { Instance } from "../../test/instance.ts";
-import type { Answer } from "../../test/instance.ts";
-import { RESULTS_FOLDER } from "./recording.ts";
+import { Instance, ORIGIN } from "../../test/instance.ts";
+import { RESULTS_FOLDER, shapeOf } from "./recording.ts";
 import type { Recording } from "./recording.ts";
-
-const MASKS: ReadonlyArray<readonly [RegExp, string]> = [
-  [/\bv2\.[\w-]{12,}\.[\w-]+/gu, "<sealed>"],
-  [/\b1[6-9]\d{11}\b/gu, "<time>"],
-  [/\b20\d\d-\d\d-\d\dT[\d:.]+Z\b/gu, "<time>"],
-  [/\b[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}\b/giu, "<uuid>"],
-  [/threadsift-test-\w+/gu, "<folder>"],
-  [/(?:127\.0\.0\.1|localhost):\d{4,5}/gu, "<server>"],
-  [/\bts[a-z]_[\w-]{20,}/gu, "<token>"],
-  [/\b(?=[\w-]*\d)(?=[\w-]*[A-Za-z])[\w-]{32,}={0,2}/gu, "<token>"],
-];
 
 const TablesSchema = z.array(z.object({ name: z.string() }));
 
@@ -30,8 +18,13 @@ const folder = z.string().min(1).parse(process.env[RESULTS_FOLDER]);
 
 const hashOf = (bytes: string | Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 
-const masked = (text: string) =>
-  MASKS.reduce((left, [pattern, name]) => left.replaceAll(pattern, name), text);
+const byShape = (one: string, other: string) => {
+  const [left, right] = [shapeOf(one), shapeOf(other)];
+
+  if (left === right) return 0;
+
+  return left < right ? -1 : 1;
+};
 
 const cellOf = (_: string, value: unknown) =>
   value instanceof Uint8Array ? `${String(value.length)} bytes ${hashOf(value)}` : value;
@@ -53,23 +46,28 @@ function tablesOf(file: string): Recording["parts"] {
       database
         .prepare(`select * from "${name}"`)
         .all()
-        .map((row) => masked(JSON.stringify(row, cellOf)))
-        .toSorted(),
+        .map((row) => JSON.stringify(row, cellOf))
+        .toSorted(byShape),
     ]),
   );
 }
 
-function filesOf(data: string): Array<string> {
-  if (!existsSync(data)) return [];
+function filesOf(data: string): Recording["parts"] {
+  if (!existsSync(data)) return {};
 
-  return readdirSync(data, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map((entry) => {
-      const path = join(entry.parentPath, entry.name);
+  const files: Recording["parts"] = {};
 
-      return `${masked(relative(data, path))} ${hashOf(readFileSync(path))}`;
-    })
-    .toSorted();
+  for (const entry of readdirSync(data, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+
+    const path = join(entry.parentPath, entry.name);
+
+    (files[`file ${shapeOf(relative(data, path))}`] ??= []).push(hashOf(readFileSync(path)));
+  }
+
+  return Object.fromEntries(
+    Object.entries(files).map(([name, hashes]) => [name, hashes.toSorted()]),
+  );
 }
 
 const closed = new Map<string, number>();
@@ -84,33 +82,66 @@ function nameOf(): string {
   return `${test} #${String(count)}`;
 }
 
+const isText = (type: string | null) => type === null || /json|^text\//u.test(type);
+
+function partOf(input: string | URL | Request, init: RequestInit = {}): string {
+  const request = input instanceof Request ? input : new Request(new URL(input, ORIGIN), init);
+  const { pathname, search } = new URL(request.url);
+  const by = request.headers.has("authorization") ? " with a token" : "";
+
+  return shapeOf(`${request.method} ${pathname}${search}${by}`);
+}
+
+function watchedBody(answer: Response, onRead: (body: string) => void): Response {
+  if (answer.body === null) return answer;
+
+  const chunks: Array<Uint8Array> = [];
+  const type = answer.headers.get("content-type");
+
+  const body = answer.body.pipeThrough(
+    new TransformStream<Uint8Array, Uint8Array>({
+      transform: (chunk, controller) => {
+        chunks.push(chunk.slice());
+        controller.enqueue(chunk);
+      },
+      flush: () => {
+        const bytes = Buffer.concat(chunks);
+
+        onRead(isText(type) ? bytes.toString("utf8") : hashOf(bytes));
+      },
+    }),
+  );
+
+  return new Response(body, answer);
+}
+
 function watched(instance: Instance): Instance {
-  const answers = new Map<string, Set<string>>();
-  const send = instance.send.bind(instance);
-  const sendWithToken = instance.sendWithToken.bind(instance);
+  const answers = new Map<string, Array<string>>();
+  const { app } = instance;
+  const { request } = app;
   const close = instance.close.bind(instance);
+  const lastRead = new Map<string, number>();
+  let writes = 0;
 
-  const note = (request: string, { status, body }: Answer) => {
-    const part = masked(request);
-    const seen = answers.get(part) ?? new Set<string>();
+  app.request = async (input, init, ...rest) => {
+    const answer = await request(input, init, ...rest);
+    const part = partOf(input, init);
+    const lines = answers.get(part) ?? [];
+    const head = `${String(answer.status)} ${JSON.stringify([...answer.headers])}`;
+    const isRead = part.startsWith("GET ");
 
-    answers.set(part, seen.add(masked(`${String(status)} ${body}`)));
-  };
+    if (!isRead) writes += 1;
 
-  instance.send = async (method, path, ...rest) => {
-    const answer = await send(method, path, ...rest);
+    const isPoll = isRead && lastRead.get(part) === writes;
+    const at = isPoll ? lines.length - 1 : lines.length;
 
-    note(`${method} ${path}`, answer);
+    lines[at] = head;
+    lastRead.set(part, writes);
+    answers.set(part, lines);
 
-    return answer;
-  };
-
-  instance.sendWithToken = async (token, method, path, ...rest) => {
-    const answer = await sendWithToken(token, method, path, ...rest);
-
-    note(`token ${method} ${path}`, answer);
-
-    return answer;
+    return watchedBody(answer, (body) => {
+      if (lines[at] === head) lines[at] = `${head} ${body}`;
+    });
   };
 
   instance.close = () => {
@@ -118,8 +149,8 @@ function watched(instance: Instance): Instance {
       instance: nameOf(),
       parts: {
         ...tablesOf(instance.databaseFile),
-        files: filesOf(join(dirname(instance.databaseFile), "data")),
-        ...Object.fromEntries([...answers].map(([part, seen]) => [part, [...seen].toSorted()])),
+        ...filesOf(join(dirname(instance.databaseFile), "data")),
+        ...Object.fromEntries(answers),
       },
     };
 

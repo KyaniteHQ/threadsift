@@ -135,6 +135,7 @@ describe("the database calls of an action, each of which waits on Cloudflare", (
   });
 
   it("exports 21 Items, and restores them", async (t) => {
+    vi.spyOn(performance, "now").mockReturnValue(performance.now());
     await savedLibrary(instance, SAVED);
 
     using exporting = await countedCalls(instance);

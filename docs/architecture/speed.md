@@ -21,7 +21,7 @@ Reviews found these faults in speed changes, and no test did. Answer each one th
 - Repeats: can two spellings of one thing be asked for twice?
 - Data: did you measure with pictures, long texts and 5,000 comments, and not only with short pages?
 
-Then compare the old and the new code: `pnpm run compare:results <old commit> [test files]` runs your tests twice on each, and reports every answer, stored row and file that changed. It sees only what the tests ask for. So for a change to how inputs are grouped, first write a test that saves many random inputs, the empty and the largest included, run it through this command, and leave it out of the commit. A part that differs between two runs of the same code is listed and not judged.
+Then compare the old and the new code: `pnpm run compare:results <old commit> [test files]` runs your tests twice on each, and reports every answer that the tests read, stored row and file that changed. A time, id or token that differs between the two old runs is not compared, so prove the clock with a test of its own. A part whose content differs between the two old runs is listed and not judged. Of a read repeated with no write in between, only the last answer counts. For a change to how inputs are grouped, first write a test that saves many random inputs, the empty and the largest included, run it through this command, and leave it out of the commit.
 
 ## Lists, search and texts
 
