@@ -85,18 +85,6 @@ function pinsFor(db: Database, tagKeys: ReadonlyArray<string>, topicKey: string)
     );
 }
 
-export async function survivorOf(db: Database, kind: MergeKind, key: string): Promise<Side | null> {
-  const { table, pin } = MERGE[kind];
-
-  const [survivor] = await db
-    .select({ id: table.id, key: table.key, name: table.name })
-    .from(pins)
-    .innerJoin(table, eq(table.id, pin.column))
-    .where(and(eq(pins.kind, kind), eq(pins.fromKey, key)));
-
-  return survivor ?? null;
-}
-
 type Named = Readonly<Pick<Digest, "tags" | "topic">>;
 
 function keysOf(digest: Named) {

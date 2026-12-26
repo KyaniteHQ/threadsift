@@ -58,4 +58,21 @@ describe("the Topic page lists the disagreement Pins that still hold", () => {
     assert.equal((await topicDisagreements(instance, "reading"))[0]?.items[0]?.title, "Renamed");
     instance.database.exec("update digests set title = 'First title' where item_id = 1");
   });
+
+  it("shows at most 20, the last accepted first", async () => {
+    seedTopics(instance, { 4: "Many" });
+    seedDigested(
+      instance,
+      Array.from({ length: 22 }, (_, at) => ({ id: 100 + at, topic: 4 })),
+    );
+    instance.database.exec(
+      `insert into disagreement_pins (low_item_id, high_item_id, low_digest, high_digest, reason, created_at)
+       select id - 1, id, id - 1, id, 'They differ.', id from items where id between 101 and 121`,
+    );
+
+    assert.deepEqual(
+      (await topicDisagreements(instance, "many")).map(({ items }) => items.map(({ id }) => id)),
+      Array.from({ length: 20 }, (_, at) => [120 - at, 121 - at]),
+    );
+  });
 });

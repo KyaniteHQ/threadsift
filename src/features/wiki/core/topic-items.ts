@@ -7,8 +7,13 @@ import { PAGE_SIZE, pageTail } from "../../../core/contract/paging.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { digests, items } from "../../../core/schema/schema.ts";
 import { IMAGE_VIEW_COLUMNS } from "../../item/core/media-reads.ts";
+import type { TopicRef } from "./topic-coverage.ts";
 
-function pageQuery(db: Database, topicId: number, cursor: Readonly<SavedPosition> | null) {
+export function topicItemRows(
+  db: Database,
+  topicId: TopicRef,
+  cursor: Readonly<SavedPosition> | null,
+) {
   const after =
     cursor === null
       ? undefined
@@ -18,7 +23,7 @@ function pageQuery(db: Database, topicId: number, cursor: Readonly<SavedPosition
     .select({ id: items.id })
     .from(items)
     .innerJoin(digests, eq(digests.itemId, items.id))
-    .where(and(eq(items.topicId, topicId), after))
+    .where(and(sql`${items.topicId} = ${topicId}`, after))
     .orderBy(desc(items.savedAt), desc(items.id))
     .limit(PAGE_SIZE + 1)
     .as("page");
@@ -30,7 +35,7 @@ function pageQuery(db: Database, topicId: number, cursor: Readonly<SavedPosition
       savedAt: items.savedAt,
       title: digests.title,
       summary: digests.summary,
-      digest: digests.id,
+      digest: sql`${digests.id}`.mapWith(digests.id).as("digest"),
       ...IMAGE_VIEW_COLUMNS,
     })
     .from(page)
@@ -39,12 +44,8 @@ function pageQuery(db: Database, topicId: number, cursor: Readonly<SavedPosition
     .orderBy(desc(items.savedAt), desc(items.id));
 }
 
-export async function topicItems(
-  db: Database,
-  topicId: number,
-  cursor: Readonly<SavedPosition> | null,
-) {
-  const page = pageTail(await pageQuery(db, topicId, cursor), PAGE_SIZE, ({ savedAt, id }) =>
+export function topicItems(rows: Awaited<ReturnType<typeof topicItemRows>>) {
+  const page = pageTail(rows, PAGE_SIZE, ({ savedAt, id }) =>
     formatCursor({ sort: "saved-newest", savedAt, id }),
   );
 

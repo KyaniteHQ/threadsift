@@ -1,4 +1,5 @@
 import { count, eq, sql } from "drizzle-orm";
+import type { BatchResponse } from "drizzle-orm/batch";
 
 import type { SavedPosition } from "../../../core/contract/item-cursor.ts";
 import { topicColor } from "../../../core/contract/topic-color.ts";
@@ -11,13 +12,14 @@ import type {
 import type { Database } from "../../../core/kernel/database.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
 import { digests, items, topicPages } from "../../../core/schema/schema.ts";
-import { readDisagreements } from "./known-disagreements.ts";
+import { shownDisagreementRows, shownDisagreements } from "./known-disagreements.ts";
 import { hasOpenOverview, notBuiltFrom } from "./topic-coverage.ts";
-import { topicItems } from "./topic-items.ts";
-import { citedTitles, topicOfKey } from "./topic-lookup.ts";
+import type { TopicRef } from "./topic-coverage.ts";
+import { topicItemRows, topicItems } from "./topic-items.ts";
+import { citedTitles, namedTopic, topicRow } from "./topic-lookup.ts";
 
-function overviewReads(db: Database, topicId: number) {
-  return db.batch([
+function overviewReads(db: Database, topicId: TopicRef) {
+  return [
     db
       .select({
         overview: topicPages.overview,
@@ -25,7 +27,7 @@ function overviewReads(db: Database, topicId: number) {
         failure: topicPages.failure,
       })
       .from(topicPages)
-      .where(eq(topicPages.topicId, topicId)),
+      .where(sql`${topicPages.topicId} = ${topicId}`),
     db
       .select({
         total: count(),
@@ -33,15 +35,17 @@ function overviewReads(db: Database, topicId: number) {
       })
       .from(items)
       .innerJoin(digests, eq(digests.itemId, items.id))
-      .where(eq(items.topicId, topicId)),
+      .where(sql`${items.topicId} = ${topicId}`),
     db
       .select({
         pending: sql<number>`${hasOpenOverview(topicId)}`,
         provider: sql<number>`${providerSet()}`,
       })
       .from(sql`(select 1)`),
-  ]);
+  ] as const;
 }
+
+type OverviewRows = BatchResponse<ReturnType<typeof overviewReads>>;
 
 interface TopicOverviewRead {
   readonly overview: Overview;
@@ -49,8 +53,11 @@ interface TopicOverviewRead {
   readonly builtFrom: BuiltFrom;
 }
 
-export async function readTopicOverview(db: Database, topicId: number): Promise<TopicOverviewRead> {
-  const [[page], [counts], [flags]] = await overviewReads(db, topicId);
+async function overviewOf(
+  db: Database,
+  topicId: number,
+  [[page], [counts], [flags]]: Readonly<OverviewRows>,
+): Promise<TopicOverviewRead> {
   const failure = page?.failure ?? null;
   const text = page?.overview ?? null;
   const cited = await citedTitles(db, topicId, text);
@@ -69,21 +76,30 @@ export async function readTopicOverview(db: Database, topicId: number): Promise<
   };
 }
 
+export async function readTopicOverview(db: Database, topicId: number): Promise<TopicOverviewRead> {
+  return overviewOf(db, topicId, await db.batch(overviewReads(db, topicId)));
+}
+
 export async function readTopicPage(
   db: Database,
   keyText: string,
   cursor: Readonly<SavedPosition> | null,
 ): Promise<TopicPage | undefined> {
-  const topic = await topicOfKey(db, keyText);
+  const named = namedTopic(keyText);
 
-  if (topic === null) return undefined;
+  if (named === null) return undefined;
 
-  const [page, { overview, total, builtFrom }, disagreements] = await Promise.all([
-    topicItems(db, topic.id, cursor),
-    readTopicOverview(db, topic.id),
-    readDisagreements(db, topic.id),
+  const [[topic], rows, pairs, ...overviewRows] = await db.batch([
+    topicRow(db, named),
+    topicItemRows(db, named, cursor),
+    shownDisagreementRows(db, named),
+    ...overviewReads(db, named),
   ]);
 
+  if (topic === undefined) return undefined;
+
+  const page = topicItems(rows);
+  const { overview, total, builtFrom } = await overviewOf(db, topic.id, overviewRows);
   const built = new Map(builtFrom.map(({ item, digest }) => [item, digest]));
 
   return {
@@ -94,7 +110,7 @@ export async function readTopicPage(
       itemCount: total,
     },
     overview,
-    disagreements,
+    disagreements: shownDisagreements(pairs),
     items: page.items.map(({ digest, ...item }) => ({
       ...item,
       inOverview: built.get(item.id) === digest,

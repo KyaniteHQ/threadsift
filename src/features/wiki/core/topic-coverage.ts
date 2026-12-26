@@ -5,7 +5,7 @@ import type { DigestId } from "../../../core/contract/digest-schema.ts";
 import { jobOpen } from "../../../core/schema/job-tables.ts";
 import { digests, items, jobs, topicPages, topics } from "../../../core/schema/schema.ts";
 
-type TopicRef = number | Readonly<SQLWrapper>;
+export type TopicRef = number | Readonly<SQLWrapper>;
 
 function builtFrom(topicId: TopicRef) {
   return sql`json_each(coalesce((select ${topicPages.builtFrom} from ${topicPages} where ${topicPages.topicId} = ${topicId}), '[]'))`;
