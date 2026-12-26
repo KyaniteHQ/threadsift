@@ -40,6 +40,18 @@ describe("the shared Look settings an Instance keeps", () => {
     assert.deepEqual(await shown(), { theme: "sepia" });
   });
 
+  it("takes from a browser that opens it for the first time only what the Instance does not hold", async () => {
+    assert.equal((await saved({ theme: "sepia" })).status, 204);
+    assert.deepEqual(
+      await instance.read("POST", `${LOOK}/initialize`, LookValuesSchema, {
+        theme: "dark",
+        width: "narrow",
+      }),
+      { theme: "sepia", width: "narrow" },
+    );
+    assert.deepEqual(await shown(), { theme: "sepia", width: "narrow" });
+  });
+
   it("stay as they were through a Restore of another Instance's Export, and a choice that waited in a browser is taken after it", async () => {
     const source = await Instance.start();
 

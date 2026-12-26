@@ -67,6 +67,33 @@ describe("the job loop of the container", () => {
     }
   });
 
+  it("looks for a job that became due every 5 seconds", async () => {
+    const instance = await Instance.start();
+
+    try {
+      await instance.setUp();
+      const itemId = await storedItem(instance.core.db);
+
+      instance.database.exec(
+        "insert into jobs (kind, item_id, state, next_attempt_at) values ('digest', ?, 'queued', 0)",
+        itemId,
+      );
+      const untouched = () =>
+        instance.database.rowCount(
+          "jobs",
+          "state = 'queued' and attempts = 0 and next_attempt_at = 0",
+        );
+
+      vi.advanceTimersByTime(4999);
+      await setTimeout(EARLY_WORK_MS);
+      assert.equal(untouched(), 1);
+      vi.advanceTimersByTime(1);
+      await until("the due job was taken", untouched, (left) => left === 0);
+    } finally {
+      await instance.close();
+    }
+  });
+
   it("takes over the job that the last process was running, and holds the claims it makes itself, when it starts", async () => {
     const model = await silent();
     const snapshot = await stoppedLibrary(model.url);
@@ -84,6 +111,9 @@ describe("the job loop of the container", () => {
         ["running", true],
         ["running", true],
       ]);
+      vi.advanceTimersByTime(5000);
+      await setTimeout(EARLY_WORK_MS);
+      assert.equal(model.open(), 2, "no job is started twice");
     } finally {
       await model.stop();
       await instance.close();

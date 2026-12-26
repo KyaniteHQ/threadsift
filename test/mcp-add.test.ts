@@ -6,6 +6,7 @@ import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts
 import { Instance } from "./instance.ts";
 import { callBoth, connectBoth, createAgentToken, sameAsRest } from "./mcp-client.ts";
 import type { Agents } from "./mcp-client.ts";
+import { budgetOf, makeToken, xLink } from "./token-budget-fixtures.ts";
 
 describe("an agent adds a link through /mcp as POST /api/items adds it", () => {
   let instance: Instance;
@@ -50,5 +51,24 @@ describe("an agent adds a link through /mcp as POST /api/items adds it", () => {
 
     assert.equal(viaHttp.item.id, added.item.id);
     assert.equal(viaHttp.url, added.url);
+  });
+
+  it("counts a link against the daily budget of the agent token, and refuses the next one", async () => {
+    const token = await makeToken(instance, 1);
+    const budgeted = await connectBoth(instance, token);
+
+    try {
+      const [first] = await callBoth(budgeted, "add", { url: xLink(71) });
+
+      assert.equal(first?.isError, false);
+      assert.equal((await budgetOf(instance, token.id)).added, 1);
+      assert.deepEqual(
+        (await callBoth(budgeted, "add", { url: xLink(72) })).map(({ isError }) => isError),
+        [true, true],
+      );
+    } finally {
+      await budgeted.legacy.close();
+      await budgeted.modern.close();
+    }
   });
 });

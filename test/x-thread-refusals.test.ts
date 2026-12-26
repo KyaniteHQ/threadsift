@@ -7,7 +7,7 @@ import type { Json } from "./instance.ts";
 import { xAddressOf } from "./x-intake-fixtures.ts";
 import { commentCount } from "./x-intake-rows.ts";
 import { xClient } from "./x-thread-client.ts";
-import { authored, reply, thread } from "./x-thread-fixtures.ts";
+import { authored, reply, thread, withQuote } from "./x-thread-fixtures.ts";
 
 const SHORTENED = "1000000000000000010";
 
@@ -37,6 +37,16 @@ const REFUSALS: ReadonlyArray<Refusal> = [
     name: "a cycle",
     body: body(one([reply(2n, 3n), reply(3n, 2n)])),
     reason: /forms a cycle/u,
+  },
+  {
+    name: "a quoted post that is also a reply",
+    body: body(JSON.stringify(withQuote(thread([reply(2n, POST)], { id: POST }), "2"))),
+    reason: /quoted post 2 has the id of the post, a reply or another quoted post/u,
+  },
+  {
+    name: "a quoted post that is newer than the post",
+    body: body(JSON.stringify(withQuote(thread([], { id: POST }), "1000000000000000004"))),
+    reason: /quoted post 1000000000000000004 is not older than the post that quotes it/u,
   },
 ];
 

@@ -37,6 +37,19 @@ describe("the Provider settings report the saved key by whether the Instance can
     }
   });
 
+  it("does not open a saved key for another address than the one it was saved for", async () => {
+    const instance = await Instance.start({ secretKey: SECRET_KEY });
+
+    try {
+      await instance.setUp();
+      await saveProvider(instance);
+      instance.database.exec("update settings set base_url = 'https://another.example/v1'");
+      assert.equal(await keyOf(instance), "unreadable");
+    } finally {
+      await instance.close();
+    }
+  });
+
   it("keeps the saved key when the owner changes only the model, and drops it for another address", async () => {
     const instance = await Instance.start({ secretKey: SECRET_KEY });
 

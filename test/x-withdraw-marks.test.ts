@@ -2,8 +2,12 @@ import assert from "node:assert/strict";
 
 import { it, vi } from "vitest";
 
-import { HOUR_MS } from "../src/core/contract/time-units.ts";
+import { HOUR_MS, MINUTE_MS } from "../src/core/contract/time-units.ts";
+import { X_API_POST_MICROS } from "../src/core/contract/x-api-contract.ts";
 import { xChecks } from "../src/core/schema/schema.ts";
+import { utcDayOf } from "../src/features/x/core/x-api-spend.ts";
+import { underCheckLease } from "../src/features/x/core/x-check-lease.ts";
+import { checkReserved, checkSpentOn } from "../src/features/x/core/x-check-spend.ts";
 import { checkRow } from "../src/features/x/core/x-check-state.ts";
 import { runXCheck } from "../src/features/x/core/x-check.ts";
 import type { Instance } from "./instance.ts";
@@ -107,6 +111,58 @@ it("refuses a further Check now once the day's spend reached the check limit", a
   assert.deepEqual([second?.state, second?.reason], ["failed", "over-limit"]);
 });
 
+it("lets only one of two reservations sent at once pass when both together pass the check limit", async (t) => {
+  const { core } = await checkedInstance(t);
+  const now = Date.now();
+  const day = utcDayOf(now);
+  const both = await underCheckLease(core.db, now, (lease) =>
+    Promise.all([1, 2].map(() => checkReserved(core.db, day, 700, 1000, lease))),
+  );
+
+  assert.deepEqual(both?.toSorted(), ["over-limit", "reserved"]);
+  assert.equal(await checkSpentOn(core.db, day), 700);
+});
+
+it("counts only the posts that X answered Check now about, not the removed ones", async (t) => {
+  const instance = await checkedInstance(t, { removed: [GONE, LATER.post] });
+
+  await savedPost(instance, GONE);
+  await savedPost(instance, LATER.post);
+  await savedPost(instance, SAME.post);
+
+  const ended = await checkedNow(instance);
+
+  assert.deepEqual([ended?.looked, ended?.removed], [3, 2]);
+  assert.equal(
+    instance.database.count("select sum(check_micros) as n from x_api_spend"),
+    X_API_POST_MICROS,
+  );
+});
+
+it("asks about the same posts again when Check now stopped before their removal", async (t) => {
+  const instance = await checkedInstance(t, { removed: [SAME.quoted] });
+  const { db } = instance.core;
+  const item = await savedPost(instance, SAME.post, SAME);
+  const batch = db.batch.bind(db);
+  const edited = vi.spyOn(db, "batch").mockImplementation(async (...args) => {
+    const rows = await batch(...args);
+
+    instance.database.exec("update item_revisions set revision = revision + 1");
+
+    return rows;
+  });
+  const stopped = await checkedNow(instance);
+
+  edited.mockRestore();
+  assert.deepEqual([stopped?.state, stopped?.looked, stopped?.cursor], ["running", 0, null]);
+  await runXCheck(instance.core, Date.now() + HOUR_MS);
+
+  const ended = await checkRow(db, "manual");
+
+  assert.deepEqual([ended?.state, ended?.removed], ["done", 1]);
+  assert.deepEqual((await instance.detail(item)).quoteChain, []);
+});
+
 it("goes on with the next post, by its time and not by its text, when Check now had stopped at the check limit", async (t) => {
   const early = "999999999999999801";
   const instance = await checkedInstance(t, { removed: [GONE] });
@@ -147,6 +203,21 @@ it("starts the Daily check again on the next UTC day after one finished, and not
 
   await runXCheck(core, afterMidnight);
   assert.equal((await checkRow(core.db, "schedule"))?.startedAt, afterMidnight);
+});
+
+it("starts the Daily check of a new UTC day although the last one ended after midnight", async (t) => {
+  const instance = await checkedInstance(t);
+  const { core } = instance;
+  const startedAt = Date.UTC(2030, 0, 1, 23, 58);
+  const endedAt = Date.UTC(2030, 0, 2, 0, 1);
+
+  await savedPost(instance, GONE);
+  await core.db
+    .insert(xChecks)
+    .values({ ...SCHEDULED, startedAt, touchedAt: endedAt, endedAt, state: "done" });
+  await runXCheck(core, endedAt + MINUTE_MS);
+
+  assert.equal((await checkRow(core.db, "schedule"))?.startedAt, endedAt + MINUTE_MS);
 });
 
 it("tries a failed Daily check again after one hour, and not before", async (t) => {

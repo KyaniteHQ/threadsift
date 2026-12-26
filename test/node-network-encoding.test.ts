@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import http from "node:http";
 import { syncBuiltinESMExports } from "node:module";
+import os from "node:os";
 import { Readable } from "node:stream";
 import { text } from "node:stream/consumers";
 import { brotliCompressSync, deflateSync, gzipSync } from "node:zlib";
 
 import { afterEach, beforeEach, it, vi } from "vitest";
 
+import { NetworkFailure } from "../src/core/kernel/network.ts";
 import { nodeNetwork } from "../src/targets/node/network.ts";
 import { listening } from "./loopback-server.ts";
 import type { Listening } from "./loopback-server.ts";
@@ -45,6 +47,29 @@ afterEach(async () => {
   vi.restoreAllMocks();
   syncBuiltinESMExports();
   await site.stop();
+});
+
+it("does not ask the public address of its own machine, also when a link names it as a number", async () => {
+  const own = "93.184.216.34";
+  vi.spyOn(os, "networkInterfaces").mockReturnValue({
+    eth0: [
+      {
+        address: own,
+        netmask: "255.255.255.0",
+        family: "IPv4",
+        mac: "00:00:00:00:00:00",
+        internal: false,
+        cidr: `${own}/24`,
+      },
+    ],
+  });
+
+  syncBuiltinESMExports();
+
+  await assert.rejects(
+    nodeNetwork.get(`http://${own}/`, AbortSignal.abort(), {}),
+    (cause) => cause instanceof NetworkFailure && cause.reason === "refused",
+  );
 });
 
 it("reads a page in every encoding that it offers to a site", async () => {

@@ -65,7 +65,7 @@ describe("the X API answers map to the thread the other X readers produce", () =
           post({
             id: quotedId,
             authorId: "72",
-            text: "Quoted &lt;b&gt;",
+            text: "Quoted &lt;b&gt; as &amp;lt;b&amp;gt;",
             conversationId: quotedId,
           }),
         ],
@@ -80,7 +80,7 @@ describe("the X API answers map to the thread the other X readers produce", () =
     assert.equal(thread.post.postedAt, Date.parse("2026-11-20T10:00:00.000Z"));
     assert.deepEqual(
       thread.post.quoted.map(({ id, author, text }) => [id, author, text]),
-      [[quotedId, "other_one", "Quoted <b>"]],
+      [[quotedId, "other_one", "Quoted <b> as &lt;b&gt;"]],
     );
   });
 

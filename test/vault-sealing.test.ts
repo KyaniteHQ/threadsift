@@ -1,18 +1,21 @@
 import assert from "node:assert/strict";
 
-import { afterAll, beforeAll, describe, it } from "vitest";
+import { afterAll, beforeAll, describe, it, vi } from "vitest";
 import { z } from "zod";
 
 import { resealedOnce } from "../src/core/compose/sealed-reseal.ts";
 import { base64url } from "../src/core/contract/encoding.ts";
 import { VaultResultSchema, VaultViewSchema } from "../src/core/contract/vault-contract.ts";
+import { networkResponseOf, wireResponseOf } from "../src/core/kernel/network.ts";
 import { SEALED_AS } from "../src/core/kernel/sealed-secret.ts";
-import { openMigrated } from "./instance-database.ts";
+import { openMigrated, snapshotDatabase } from "./instance-database.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { claimedLease } from "./vault-lease-fixtures.ts";
 
 const SETTINGS = "/api/settings/obsidian";
 const TARGET = { mode: "github", repository: "owner/notes", branch: "main" } as const;
+
+const answered = () => Promise.resolve(networkResponseOf(wireResponseOf(new Response("{}"))));
 
 async function sealedBeforeBinding(plain: string): Promise<string> {
   const bytes = Uint8Array.from(SECRET_KEY.match(/../gu) ?? [], (pair) =>
@@ -102,5 +105,61 @@ describe("a GitHub Vault mirror whose saved token is sealed again while a write 
       await instance.core.secrets?.open(sealed, SEALED_AS.vaultToken),
       "github_pat_typed",
     );
+  });
+
+  it("opens a token that an older release sealed after the Instance was updated", async () => {
+    instance.database.exec(
+      "update vault_settings set sealed_token = ?",
+      await sealedBeforeBinding("github_pat_saved"),
+    );
+
+    const updated = await Instance.start({
+      snapshot: await snapshotDatabase(instance.databaseFile),
+      secretKey: SECRET_KEY,
+    });
+
+    try {
+      const [row] = updated.database.rows(
+        z.object({ sealed_token: z.string() }),
+        "select sealed_token from vault_settings",
+      );
+
+      assert.equal(
+        await updated.core.secrets?.open(row?.sealed_token ?? "", SEALED_AS.vaultToken),
+        "github_pat_saved",
+      );
+    } finally {
+      await updated.close();
+    }
+
+    await instance.read("PUT", SETTINGS, VaultResultSchema, {
+      ...TARGET,
+      token: "github_pat_typed",
+    });
+  });
+
+  it("checks a repository without a typed token only when the saved token is for that repository and branch", async () => {
+    const { network } = instance.core;
+    const asked = [
+      vi.spyOn(network, "get").mockImplementation(answered),
+      vi.spyOn(network, "post").mockImplementation(answered),
+    ];
+
+    for (const other of [{ repository: "owner/another" }, { branch: "another" }]) {
+      assert.deepEqual(
+        await instance.read("POST", `${SETTINGS}/verify`, VaultResultSchema, {
+          ...TARGET,
+          ...other,
+        }),
+        { kind: "refused", reason: "not-configured" },
+      );
+    }
+
+    assert.deepEqual(
+      asked.map(({ mock }) => mock.calls.length),
+      [0, 0],
+    );
+    await instance.read("POST", `${SETTINGS}/verify`, VaultResultSchema, TARGET);
+    assert.notEqual(asked[0]?.mock.calls.length, 0);
   });
 });
