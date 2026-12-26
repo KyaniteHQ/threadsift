@@ -42,7 +42,6 @@ function retryReads(ports: Ports, id: number) {
     libraryRead(ports.db),
     ports.db
       .select({
-        normalizedUrl: items.normalizedUrl,
         failed: sql<boolean>`${IS_FAILED}`.mapWith(Boolean),
       })
       .from(items)
@@ -69,7 +68,7 @@ async function queuedDigest(ports: Ports, id: number, shown: ShownLibrary): Prom
         now: Date.now(),
       }),
       markDigest(ports.db, id, null),
-      itemRead(ports.db, { normalizedUrl: known.normalizedUrl }),
+      itemRead(ports.db, { id }),
     ] as const,
     sql`${showsLibrary(shown)} and exists (select 1 from ${items} where ${live})`,
   );

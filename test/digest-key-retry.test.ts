@@ -32,3 +32,32 @@ it("retries a Digest that failed for a wrong key when the Item still shows an ol
     await instance.close();
   }
 });
+
+it("answers a retried Digest with its Item when the address of the Item changes meanwhile", async () => {
+  const instance = await Instance.start({ secretKey: SECRET_KEY });
+
+  try {
+    await instance.setUp();
+
+    const id = await paste(instance, "renamed", { title: "Older", postText: "The text." });
+
+    instance.database.exec("delete from supplied_digests");
+    instance.database.exec(
+      "update items set generation = generation + 1, digest_marker = 'key-refused' where id = ?",
+      id,
+    );
+    instance.database.exec(
+      "create trigger renamed after update of digest_marker on items begin update items set normalized_url = normalized_url || '/renamed' where id = new.id; end",
+    );
+
+    const retried = await instance.send("POST", `/api/items/${String(id)}/digest`, {});
+
+    assert.equal(retried.status, 200);
+    assert.equal(
+      instance.database.rowCount("items", "id = ? and normalized_url like '%/renamed'", id),
+      1,
+    );
+  } finally {
+    await instance.close();
+  }
+});
