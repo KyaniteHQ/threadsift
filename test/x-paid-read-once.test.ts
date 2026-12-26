@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, it, vi } from "vitest";
 import { z } from "zod";
 
 import { DAY_MS, startOfUtcDay } from "../src/core/contract/time-units.ts";
+import { X_API_DAY_LIMIT_MICROS } from "../src/core/contract/x-api-contract.ts";
 import { itemSpentOn, utcDayOf } from "../src/features/x/core/x-api-spend.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { until } from "./library-fixtures.ts";
@@ -119,6 +120,25 @@ describe("a paid read of an X post whose answer was not saved", () => {
 
     assert.equal(asked.length, paid);
     assert.equal(item().note, "api-not-repeated");
+  });
+
+  it("waits for the next UTC day when the day's limit is spent", async () => {
+    instance.database.exec(
+      "insert into x_api_spend (day, micros) values (?, ?)",
+      utcDayOf(Date.now()),
+      X_API_DAY_LIMIT_MICROS,
+    );
+    assert.equal((await instance.send("POST", "/api/items", { url: LINK })).status, 201);
+    await until(
+      "the fetch waits for the budget",
+      () => instance.database.rowCount("jobs", "wait_reason = 'x-api-budget'"),
+      (waiting) => waiting === 1,
+    );
+    assert.equal(
+      instance.database.count("select next_attempt_at as n from jobs where kind = 'fetch'"),
+      startOfUtcDay(Date.now()) + DAY_MS,
+    );
+    assert.deepEqual(asked, []);
   });
 
   it("is repeated when X answered nothing that it bills", async () => {

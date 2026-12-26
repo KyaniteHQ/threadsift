@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
+import { ItemListResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { parseLink } from "../src/core/contract/links.ts";
 import { Instance } from "./instance.ts";
 import {
@@ -52,6 +53,21 @@ describe("a short link is kept as an alias of the Item it made or reached, and a
     assert.equal(item.source, "x");
     assert.equal(item.kind, parseLink(target).kind);
     assert.deepEqual(aliasesAt(instance, short), [aliasRow(short, target, failed)]);
+  });
+
+  it("finds an Item whose short link was never resolved when the list is asked for that link", async () => {
+    const short = "https://t.co/neverresolved";
+    const id = await failedAt(short);
+    const { items } = await instance.read(
+      "GET",
+      `/api/items?url=${encodeURIComponent(short)}`,
+      ItemListResponseSchema,
+    );
+
+    assert.deepEqual(
+      items.map((item) => item.id),
+      [id],
+    );
   });
 
   it("reaches the aliased Item when the short link is pasted again", async () => {

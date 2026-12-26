@@ -2,16 +2,22 @@ import assert from "node:assert/strict";
 
 import { describe, it, vi } from "vitest";
 
+import { utf8Length } from "../src/core/contract/encoding.ts";
+import { STATEMENT_JSON_BYTES } from "../src/core/contract/limits.ts";
 import { parseLink } from "../src/core/contract/links.ts";
 import { readCapped, readExactly } from "../src/core/kernel/capped.ts";
 import { guardedFetch } from "../src/core/kernel/fetch-guard.ts";
+import { jsonArrays } from "../src/core/kernel/json-arrays.ts";
 import { storedLink } from "../src/core/kernel/link-naming.ts";
+import { scanMarkdown } from "../src/core/kernel/markdown-images.ts";
 import { networkResponseOf, wireResponseOf } from "../src/core/kernel/network.ts";
 import type { Network } from "../src/core/kernel/network.ts";
 import { readAgainOnce } from "../src/core/kernel/read-again.ts";
+import { retryAfterMs } from "../src/core/kernel/retry-after.ts";
 import { items } from "../src/core/schema/schema.ts";
 import { instanceDatabase } from "./instance-database.ts";
 import { storedItem } from "./reading-fixtures.ts";
+import { withSteppedClock } from "./stepped-clock.ts";
 
 const PAGE = "https://example.com/";
 
@@ -83,6 +89,15 @@ const reading = (get: Network["get"]) =>
     AbortSignal.timeout(60_000),
   );
 
+async function* stalled(signal: AbortSignal): AsyncGenerator<Uint8Array> {
+  yield new TextEncoder().encode("<title>Half");
+  await new Promise((_resolve, reject) => {
+    signal.addEventListener("abort", () => {
+      reject(new Error("aborted"));
+    });
+  });
+}
+
 const redirecting = (times: number) =>
   vi.fn<Network["get"]>((url) => {
     const at = Number(new URL(url).pathname.slice(1));
@@ -103,6 +118,30 @@ describe("a page fetched over the network", () => {
     assert.deepEqual([most.url, most.text], [`${PAGE}20`, "Here."]);
     assert.deepEqual(await reading(over), { kind: "failed", reason: "redirect-limit" });
     assert.equal(over.mock.calls.length, 21);
+  });
+
+  it("is given up after 8 seconds when the site answers and then stops in the middle of the page", async () => {
+    await withSteppedClock(async (step) => {
+      const outcome = reading((_url, signal) =>
+        Promise.resolve(
+          networkResponseOf({
+            status: 200,
+            header: (name) => (name === "content-type" ? "text/html" : null),
+            body: stalled(signal),
+          }),
+        ),
+      );
+      const ended = vi.fn<() => void>();
+
+      void outcome.then(ended);
+      await step(7999);
+      assert.equal(ended.mock.calls.length, 0);
+      await step(1);
+      assert.deepEqual(await Promise.race([outcome, Promise.resolve("still reading")]), {
+        kind: "failed",
+        reason: "timeout",
+      });
+    });
   });
 
   it("is given up after 8 seconds without an answer, also when the whole fetch may take longer", async () => {
@@ -129,6 +168,49 @@ describe("a page fetched over the network", () => {
       vi.useRealTimers();
     }
   });
+});
+
+describe("rows sent to the database in one statement", () => {
+  it("are split by their size in bytes, not in letters, and none is lost", () => {
+    const rows = Array.from({ length: 40 }, (_, at) =>
+      JSON.stringify(`${String(at)}${"漢".repeat(30_000)}`),
+    );
+    const arrays = jsonArrays(rows);
+
+    assert.ok(arrays.length > 1);
+    assert.ok(arrays.every((array) => utf8Length(array) <= STATEMENT_JSON_BYTES));
+    assert.equal(arrays.map((array) => array.slice(1, -1)).join(","), rows.join(","));
+  });
+});
+
+describe("the time a site asks to wait", () => {
+  it("is read from a number of seconds and from each way to write a date", () => {
+    const now = Date.UTC(2026, 11, 26, 10, 0, 0);
+
+    for (const header of [
+      "300",
+      "Sat, 26 Dec 2026 10:05:00 GMT",
+      "Saturday, 26-Dec-26 10:05:00 GMT",
+      "Sat Dec 26 10:05:00 2026",
+    ]) {
+      assert.equal(retryAfterMs(header, now), 300_000, header);
+    }
+
+    assert.equal(retryAfterMs("Sat, 26 Dec 2026 09:00:00 GMT", now), 0);
+    assert.equal(retryAfterMs("soon", now), null);
+  });
+});
+
+it("a picture that the Markdown names twice is the first of the two", () => {
+  const { images } = scanMarkdown(
+    "![p][a]\n\n[a]: https://e.com/1.png\n\n[a]: https://e.com/2.png",
+    false,
+  );
+
+  assert.deepEqual(
+    images.map(({ destination }) => destination),
+    ["https://e.com/1.png"],
+  );
 });
 
 const VIDEO = "https://youtube.com/watch?v=abc123";

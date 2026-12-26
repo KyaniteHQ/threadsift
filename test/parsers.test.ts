@@ -84,6 +84,18 @@ describe("the parsers turn literal input into the values the library stores", ()
     assert.equal(reading.postText.includes("Subscribe to our newsletter"), false);
   });
 
+  it("keeps the video of an article as a link in its text", async () => {
+    const video = "https://example.com/tour.mp4";
+    const page = HTML.replace(
+      "</article>",
+      `<video src="${video}"></video><p>${PARAGRAPH}</p></article>`,
+    );
+    const { postText, videos } = await readArticle(page, "https://example.com/backup");
+
+    assert.ok(postText.includes(video));
+    assert.deepEqual(videos, [video]);
+  });
+
   it("gives Topics and Tags that differ only in case, spacing or accent encoding one key", () => {
     const key = catalogKey("Machine Learning");
 

@@ -201,7 +201,10 @@ describe("a thread waits as stored state until every post of it was judged, and 
       },
     };
 
-    await storedForVerification(instance, itemId, SILENT, value, { judged: {}, waiting: true });
+    await storedForVerification(instance, itemId, SILENT, value, {
+      judged: { [SILENT]: "verified" },
+      waiting: true,
+    });
 
     const id = instance.database.count("select id as n from jobs where item_id = ?", itemId);
     const first = Date.now() + HOUR_MS;
@@ -224,6 +227,9 @@ describe("a thread waits as stored state until every post of it was judged, and 
 
     instance.database.exec("update jobs set next_attempt_at = ? where id = ?", first, id);
     assert.deepEqual(await askedAt(first), [1, second, "x-verify"]);
+    assert.deepEqual(JSON.parse(verificationRow(instance, itemId)?.judged ?? "null"), {
+      [SILENT]: "verified",
+    });
     assert.deepEqual(await askedAt(second), [2, third, "x-verify"]);
     assert.notEqual(verificationRow(instance, itemId), undefined);
     await askedAt(third);

@@ -87,6 +87,20 @@ describe("the Instance refuses a session cookie with 401 as soon as the owner en
       );
       assert.equal((await instance.send("GET", "/api/items")).status, 200);
     }));
+
+  it("keeps the old owner key when the browser that asked for a new one signed out before it was activated", () =>
+    withOwner(async (instance, key) => {
+      const { ownerKey } = await instance.read("POST", "/api/owner-key", OwnerKeyResponseSchema, {
+        currentKey: key,
+      });
+
+      assert.equal((await instance.send("POST", "/api/logout")).status, 204);
+      assert.equal(
+        (await instance.send("POST", "/api/owner-key/activate", { key: ownerKey })).status,
+        409,
+      );
+      assert.equal(await itemsStatusWith(instance, await signedInCookie(instance, key)), 200);
+    }));
 });
 
 describe("the Instance refuses a session cookie with 401 from the moment the session expires", () => {

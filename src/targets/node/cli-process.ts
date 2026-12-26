@@ -73,7 +73,9 @@ class Execution {
   private timer: NodeJS.Timeout | null = null;
   private readonly onAbort = (): void => {
     this.ending ??= "aborted";
-    this.stop();
+
+    if (this.phase === "exited") this.answer();
+    else this.stop();
   };
 
   constructor(spec: Readonly<ProcessSpec>, signal: AbortSignal, outlets: Readonly<Outlets>) {
@@ -147,14 +149,12 @@ class Execution {
 
     this.phase = "exited";
     this.exitCode = code;
-    this.signal.removeEventListener("abort", this.onAbort);
     this.signalChildGroup("SIGKILL");
     this.arm(KILL_GRACE_MS, () => {
       this.abandonPipes();
     });
-    setImmediate(() => {
-      this.answer();
-    });
+
+    if (this.ending !== null) this.answer();
   }
 
   private signalChildGroup(signal: "SIGTERM" | "SIGKILL"): void {

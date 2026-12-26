@@ -220,6 +220,12 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
       cut.highlights.items.map(({ selector, status }) => [selector.exact, status]),
       [["The third part", "attached"]],
     );
+
+    assert.deepEqual(await gone(parts[1]?.id ?? ""), { kind: "applied", removed: 1, refreshed: 0 });
+    assert.equal(
+      (await instance.detail(first.id)).postText,
+      `${own}\n\n${block}\n\n${NOT_CONFIRMED}`,
+    );
   });
 
   it("says a Highlight is no longer found when its comment was only in the thread that a cut drops", async () => {

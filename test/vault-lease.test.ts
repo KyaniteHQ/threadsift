@@ -158,4 +158,24 @@ describe("a Vault sweep never marks as written what it did not write", () => {
     rows().exec("update vault_settings set next_attempt_at = 0");
     assert.equal((await claimed()).rateFailures, 1);
   });
+
+  it("waits longer after each limit in a row, also when the limit names a short wait", async () => {
+    const waits: Array<number> = [];
+
+    for (let limits = 0; limits < 4; limits += 1) {
+      rows().exec("update vault_settings set next_attempt_at = 0");
+
+      const lease = await claimed();
+      const now = Date.now();
+
+      await finishVaultLease(stored.db, lease, { until: now + 1000, limited: true });
+      waits.push(
+        Math.floor(
+          (rows().count("select next_attempt_at as n from vault_settings") - now) / LEASE_MS,
+        ),
+      );
+    }
+
+    assert.deepEqual(waits, [1, 2, 4, 8]);
+  });
 });

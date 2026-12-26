@@ -6,6 +6,7 @@ import { BatchBudgetRefusalSchema } from "../src/core/contract/batch-wire.ts";
 import { BudgetRefusalSchema } from "../src/core/contract/error-wire.ts";
 import { atClock } from "./clock-fixtures.ts";
 import { Instance } from "./instance.ts";
+import { bearer } from "./mcp-client.ts";
 import {
   addBatch,
   addLink,
@@ -46,8 +47,17 @@ describe("an agent token adds up to its daily budget of Items and no more", () =
         assert.equal(known.status, 200);
 
         const state = await budgetOf(instance, token.id);
+        const refused = await instance.fetch("/api/items", {
+          method: "POST",
+          headers: { ...bearer(token), "content-type": "application/json" },
+          body: JSON.stringify({ url: xLink(12) }),
+        });
 
         assert.ok(state.kind === "spent" && state.until === nextMidnight(now));
+        assert.equal(
+          refused.headers.get("retry-after"),
+          String(Math.ceil((nextMidnight(now) - now) / 1000)),
+        );
       },
     );
   });

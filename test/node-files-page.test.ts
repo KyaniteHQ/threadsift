@@ -25,3 +25,24 @@ it("lists stored files a page at a time, across Items, until none is left", asyn
   });
   assert.deepEqual(await files.list("items/", null, 3), { keys, cursor: null });
 });
+
+it("lists the files of every Item, whatever its number, when it goes on from the last file", async () => {
+  using folder = mkdtempDisposableSync(join(tmpdir(), "threadsift-files-"));
+
+  const files = dataFileStore(folder.path);
+  const keys = [1, 2, 9, 10, 11, 100].map((id) => `items/${String(id)}/post-1-1.md`);
+
+  await Promise.all(keys.map((key) => files.put(key, new TextEncoder().encode(key))));
+
+  const listed: Array<string> = [];
+  let cursor: string | null = null;
+
+  do {
+    const page = await files.list("items/", cursor, 1);
+
+    listed.push(...page.keys);
+    ({ cursor } = page);
+  } while (cursor !== null);
+
+  assert.deepEqual(listed.toSorted(), keys.toSorted());
+});

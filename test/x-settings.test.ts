@@ -91,6 +91,36 @@ it("reads X by itself with the Grok Bot before the paid X API", () => {
   );
 });
 
+it("keeps limits that another device changed, and answers 409, when they are saved from an older screen", async (t) => {
+  const instance = await Instance.start({ secretKey: SECRET_KEY });
+
+  t.onTestFinished(() => instance.close());
+  await instance.setUp();
+
+  const stored = {
+    checkLimitMicros: 1_000_000,
+    itemLimitMicros: 2_000_000,
+    dayLimitMicros: 3_000_000,
+  };
+  const saved = async (previous: typeof stored) =>
+    (
+      await instance.send("PUT", "/api/settings/x-api/limits", {
+        ...stored,
+        dayLimitMicros: 4_000_000,
+        previous,
+      })
+    ).status;
+
+  assert.equal((await instance.send("PUT", "/api/settings/x-api/limits", stored)).status, 200);
+
+  for (const field of ["checkLimitMicros", "itemLimitMicros", "dayLimitMicros"] as const) {
+    assert.equal(await saved({ ...stored, [field]: 2_500_000 }), 409, field);
+  }
+
+  assert.deepEqual((await loadXApi(instance.core)).limits, stored);
+  assert.equal(await saved(stored), 200);
+});
+
 it("uses the X API token that was saved last, and keeps the limits that were saved before it", async (t) => {
   const instance = await Instance.start({ secretKey: SECRET_KEY });
 

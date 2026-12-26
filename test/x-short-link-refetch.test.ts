@@ -75,6 +75,15 @@ describe("the Daily check fetches an Item saved through a short link again at th
       1,
     );
     assert.deepEqual(openedSince(saved), [`https://x.com/i/status/${id}`]);
+    await instance.settledItem(saved.itemId);
+    assert.equal(
+      instance.database.rowCount(
+        "items",
+        "id = ? and fetch_result = 'not-requested'",
+        saved.itemId,
+      ),
+      1,
+    );
   });
 
   it("after a removed quote is cut while a fetch is open", async () => {

@@ -5,6 +5,7 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, it } from "vitest";
 
+import { VaultResultSchema } from "../src/core/contract/vault-contract.ts";
 import { VAULT_TEXT } from "../src/core/contract/vault-text.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { paste, pasteInOrder } from "./library-fixtures.ts";
@@ -74,6 +75,30 @@ describe("one sweep of the Vault", () => {
       instance.database.count("select next_attempt_at as n from vault_settings"),
       github.now + 60_000,
     );
+
+    github.before = () => null;
+    assert.equal((await instance.send("PUT", SETTINGS, GITHUB)).status, 200);
+    await nextSweep(instance);
+    assert.ok(github.commits.length > 0, "newly saved settings do not wait for the old refusal");
+  });
+
+  it("leaves the number of an Item that is not in the Topic out of the Topic page", async () => {
+    const id = await paste(instance, "cited", { title: "Cited", topic: "Reading" });
+
+    instance.database.exec(
+      "insert into topic_pages (topic_id, overview, revision, built_from, updated_at) values (?, ?, 1, '{}', 0) on conflict (topic_id) do update set overview = excluded.overview",
+      topicId(instance, "Reading"),
+      `Both agree [${String(id)}] [999].`,
+    );
+
+    const github = await connectedGithub();
+
+    await nextSweep(instance);
+
+    const page = github.text()[topicNote(topicId(instance, "Reading"))] ?? "";
+
+    assert.match(page, /Both agree \[\[[^\n]*\|Cited\]\] *\./u);
+    assert.ok(!page.includes("999"), page);
   });
 
   it("makes no commit when a Note was changed and changed back", async () => {
@@ -142,6 +167,19 @@ describe("one sweep of the Vault", () => {
       ids.map((id) => existsSync(at(id))),
       [true, true, true],
     );
+
+    using next = mkdtempDisposableSync(join(tmpdir(), "threadsift-vault-"));
+    const conflictsIn = async (path: string) => {
+      const saved = await instance.read("PUT", SETTINGS, VaultResultSchema, {
+        mode: "folder",
+        folder: path,
+      });
+
+      return "conflicts" in saved ? saved.conflicts : null;
+    };
+
+    assert.deepEqual(await conflictsIn(folder.path), [itemNote(held)]);
+    assert.deepEqual(await conflictsIn(next.path), []);
   });
 
   it("writes the one other note of a batch in the same sweep when the owner holds the path of the first", async () => {

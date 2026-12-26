@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 
 import { afterAll, beforeAll, describe, it } from "vitest";
 
+import { RESTORE_PART_BYTES } from "../src/core/contract/limits.ts";
 import { RestoreErrorSchema, StartedRestoreSchema } from "../src/core/contract/restore-contract.ts";
 import { listedKeys } from "../src/core/stored-files/file-pages.ts";
 import { rememberFingerprint } from "../web/src/settings/restore-fingerprint.ts";
@@ -51,6 +52,18 @@ describe("an upload that is not whole or not allowed is refused before the check
 
     return StartedRestoreSchema.parse(JSON.parse(answer.body)).id;
   };
+
+  it("takes a part of the full part size, and refuses one byte more", async () => {
+    const { id, partBytes } = await target.read("POST", "/api/restore", StartedRestoreSchema, {
+      bytes: RESTORE_PART_BYTES + 1,
+      parts: 2,
+    });
+
+    assert.equal(partBytes, RESTORE_PART_BYTES);
+    assert.equal((await putPart(target, id, new Uint8Array(partBytes + 1))).status, 413);
+    assert.equal((await putPart(target, id, new Uint8Array(partBytes))).status, 204);
+    await cancelled(id);
+  });
 
   const cancelled = async (id: number) => {
     assert.equal((await target.send("DELETE", `/api/restore/${String(id)}`)).status, 204);
