@@ -4,9 +4,11 @@ import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { RESTORE_PART_BYTES } from "../src/core/contract/limits.ts";
 import { RestoreErrorSchema, StartedRestoreSchema } from "../src/core/contract/restore-contract.ts";
+import { HOUR_MS } from "../src/core/contract/time-units.ts";
 import { listedKeys } from "../src/core/stored-files/file-pages.ts";
 import { rememberFingerprint } from "../web/src/settings/restore-fingerprint.ts";
 import { uploadZip } from "../web/src/settings/restore-upload.ts";
+import { atClock } from "./clock-fixtures.ts";
 import { exportedZip, readyExport, savedLibrary } from "./export-restore-fixtures.ts";
 import { answering } from "./hook-page.ts";
 import { Instance } from "./instance.ts";
@@ -54,14 +56,24 @@ describe("an upload that is not whole or not allowed is refused before the check
   };
 
   it("takes a part of the full part size, and refuses one byte more", async () => {
-    const { id, partBytes } = await target.read("POST", "/api/restore", StartedRestoreSchema, {
-      bytes: RESTORE_PART_BYTES + 1,
-      parts: 2,
-    });
+    const hourAgo = Date.now() - HOUR_MS;
+    const { id, partBytes } = await atClock(
+      () => hourAgo,
+      () =>
+        target.read("POST", "/api/restore", StartedRestoreSchema, {
+          bytes: RESTORE_PART_BYTES + 1,
+          parts: 2,
+        }),
+    );
 
     assert.equal(partBytes, RESTORE_PART_BYTES);
     assert.equal((await putPart(target, id, new Uint8Array(partBytes + 1))).status, 413);
     assert.equal((await putPart(target, id, new Uint8Array(partBytes))).status, 204);
+    assert.equal(
+      target.database.rowCount("restores", "id = ? and updated_at > created_at", id),
+      1,
+      "the day after which an upload is given up starts again with each part",
+    );
     await cancelled(id);
   });
 

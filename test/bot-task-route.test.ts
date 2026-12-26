@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 
 import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
 
+import { HOUR_MS } from "../src/core/contract/time-units.ts";
 import { readWorld } from "./ai-task-read-http.ts";
 import type { ReadWorld } from "./ai-task-read-http.ts";
 import { answerOf, pastDeadline, pickedFor, picksFor, retireTasks } from "./bot-task-fixtures.ts";
@@ -133,6 +134,24 @@ describe("the result route answers each status of its contract and writes nothin
     assert.equal(taskRow(instance, task.id).answered_at, null);
     assert.equal(taskRow(instance, task.id).result, null);
     assert.equal((await answered(instance, task, valid())).status, 204);
+  });
+
+  it("makes the job due at once when the bot reports an error", async () => {
+    const task = await fresh();
+
+    instance.database.exec(
+      "update jobs set state = 'queued', claim_expires = null, next_attempt_at = ? where id = ?",
+      Date.now() + HOUR_MS,
+      task.job.id,
+    );
+    assert.equal((await answered(instance, task, { error: "no quota" })).status, 204);
+    assert.equal(
+      instance.database.rowCount(
+        "jobs",
+        `id = ${String(task.job.id)} and next_attempt_at <= ${String(Date.now())}`,
+      ),
+      1,
+    );
   });
 
   it("applies an answer to the job's third send, at attempts 2, and writes the picks", async () => {

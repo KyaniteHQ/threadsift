@@ -18,11 +18,13 @@ interface Question {
   readonly input: string;
 }
 
-export function chatModel(answer: (question: Question) => Json): Promise<Listening> {
+export function chatModel(
+  answer: (question: Question) => Json | Promise<Json>,
+): Promise<Listening> {
   return listening(async (request: Request) => {
     const { messages } = ChatSchema.parse(await request.json());
     const [instructions = "", input = ""] = messages.map(({ content }) => content);
-    const content = JSON.stringify(answer({ instructions, input }));
+    const content = JSON.stringify(await answer({ instructions, input }));
 
     return Response.json({
       id: "reply",

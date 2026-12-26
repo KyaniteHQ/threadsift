@@ -4,12 +4,18 @@ import { readFile } from "node:fs/promises";
 import { afterAll, beforeAll, describe, it, vi } from "vitest";
 import { z } from "zod";
 
-import { answerOf, picksFor, relatedLibrary, saveBot } from "./bot-task-fixtures.ts";
+import {
+  UNREACHABLE_ADDRESS,
+  answerOf,
+  picksFor,
+  relatedLibrary,
+  saveBot,
+} from "./bot-task-fixtures.ts";
 import type { BotLibrary } from "./bot-task-fixtures.ts";
 import { answered } from "./bot-task-http.ts";
-import { step, taskAfterStart } from "./bot-task-lifecycle.ts";
+import { sentRelatedTask, step, taskAfterStart } from "./bot-task-lifecycle.ts";
 import { digestOfToken, taskRow } from "./bot-task-rows.ts";
-import { KEY } from "./grok-bot-fixtures.ts";
+import { KEY, PATH } from "./grok-bot-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 
 const SentSchema = z.object({ callbackToken: z.string() });
@@ -66,5 +72,20 @@ describe("the task credential is kept only as a digest and ends at a resend", ()
     assert.ok(!main.includes(token));
     assert.ok(lines.some((line) => line.includes("grok-bot-send")));
     assert.ok(lines.every((line) => !line.includes(token) && !line.includes("no-such-host")));
+  });
+
+  it("closes the running tasks when the owner replaces only the key, not when the same key is saved again", async () => {
+    const task = await sentRelatedTask(instance, library.source);
+
+    await saveBot(instance);
+    assert.equal(taskRow(instance, task.id).state, "running");
+
+    const saved = await instance.send("PUT", PATH, {
+      webhookUrl: UNREACHABLE_ADDRESS,
+      key: "another-key-for-the-same-address",
+    });
+
+    assert.equal(saved.status, 200, saved.body);
+    assert.equal(taskRow(instance, task.id).state, "failed");
   });
 });

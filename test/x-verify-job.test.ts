@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { afterAll, beforeAll, describe, it } from "vitest";
 
 import { HANDLERS } from "../src/core/compose/job-handlers.ts";
-import { RETRY_DELAYS_MS } from "../src/core/contract/job-contract.ts";
+import { MAX_ATTEMPTS, RETRY_DELAYS_MS } from "../src/core/contract/job-contract.ts";
 import { HOUR_MS } from "../src/core/contract/time-units.ts";
 import type { XThreadValue } from "../src/core/contract/x-wire.ts";
 import { jobEngine } from "../src/core/jobs/job-engine.ts";
@@ -31,6 +31,7 @@ const KEPT = "1000000000000000004";
 const REPLACED = "1000000000000000006";
 const PASTED = "1000000000000000005";
 const SILENT = "1000000000000000007";
+const STOPPED = "1000000000000000008";
 
 const { claimDue, executeClaimed } = jobEngine(HANDLERS);
 
@@ -163,6 +164,39 @@ describe("a thread waits as stored state until every post of it was judged, and 
     );
     assert.equal(verificationRow(instance, itemId), undefined);
     assert.equal(commentCount(instance, itemId), 1);
+  });
+
+  it("gives a thread up when its job stopped three times without an end", async () => {
+    const itemId = insertedXItem(instance, STOPPED);
+
+    await storedForVerification(instance, itemId, STOPPED, valueOf(STOPPED), {
+      judged: { [STOPPED]: "verified" },
+      waiting: true,
+    });
+
+    const id = instance.database.count("select id as n from jobs where item_id = ?", itemId);
+
+    let now = Date.now();
+    const claimLater = async () => {
+      now += HOUR_MS;
+
+      const job = await atClock(
+        () => now,
+        () => claimDue(instance.core.db, id),
+      );
+
+      assert.ok(job !== null);
+
+      return job;
+    };
+
+    for (let claims = 0; claims < MAX_ATTEMPTS; claims += 1) await claimLater();
+
+    await executeClaimed(instance.core, await claimLater());
+
+    assert.equal(jobRow(instance, id).state, "done");
+    assert.equal(verificationRow(instance, itemId), undefined);
+    assert.equal((await instance.detail(itemId)).xNote, "x-unconfirmed");
   });
 
   it("does not store the verdicts on a thread that a newer one replaced while X was asked", async () => {

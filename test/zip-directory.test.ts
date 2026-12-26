@@ -35,7 +35,7 @@ describe("the zip the Export writes is a store-mode zip, with ZIP64 records once
     assert.deepEqual(bytesAt(zip, zip.length - END_RECORDS_BYTES), ZIP64_END_RECORD);
     assert.equal(directory.entries.length, 65_536);
     assert.equal(directory.entries.at(-1)?.name, "root/65535");
-    assert.equal(listedByPython(zip), "65536 root/65535");
+    assert.equal(listedByPython(zip), "65536 root/65535 2026-11-24");
   });
 
   it("writes a 64-bit offset for an entry that starts past 4 GiB and reads its bytes there, without a zip that large", async () => {

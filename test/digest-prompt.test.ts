@@ -146,6 +146,18 @@ describe("the Digest prompt carries the linked page inside the input cap", () =>
     assert.ok(used + one > AI_INPUT_BYTES / 2 - 200, `${String(used)} bytes of comments`);
   });
 
+  it("leaves the model room in its answer to name every comment that it was sent", () => {
+    const comments = Array.from({ length: 150 }, (_, at) => comment(at + 1, "A reply."));
+    const many = readyInput(ITEM, comments, NO_CATALOG, null).prompt;
+    const none = readyInput(ITEM, [], NO_CATALOG, null).prompt;
+
+    assert.equal(many.submitted.length, comments.length);
+    assert.ok(
+      many.maxOutputTokens - none.maxOutputTokens >=
+        utf8Length(comments.map(({ id }) => `"${id}"`).join(",")),
+    );
+  });
+
   it("skips a comment that does not fit and sends the ones after it", () => {
     const comments = [
       comment(1, "w".repeat(AI_INPUT_BYTES)),

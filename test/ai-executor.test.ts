@@ -185,6 +185,23 @@ describe("what the owner set for a Provider reaches it", () => {
   });
 });
 
+it.for([400, 422])(
+  "names the effort when the Provider answers %s because of it",
+  async (status) => {
+    const { execution } = await asked(
+      "openai",
+      () =>
+        Response.json(
+          { error: { message: "Unsupported value: 'reasoning.effort'", type: "invalid_request" } },
+          { status },
+        ),
+      { effort: "extreme" },
+    );
+
+    assert.deepEqual(execution, { kind: "refused", reason: "invalid-effort", status });
+  },
+);
+
 it("refuses an answer that the limit cut off, even when it reads as whole", async () => {
   const whole = anthropic(JSON.stringify(ANSWER));
   const { execution } = await asked("anthropic", () =>

@@ -138,6 +138,11 @@ describe("Reddit answers decide when a fetch job may take its next turn", () => 
     await waitsUntil(NOW + 60_000);
   });
 
+  it("waits for the longer of the two times that a 429 names", async () => {
+    await record({ left: 9, reset: "120", retryAfter: "600", limited: true });
+    await waitsUntil(NOW + 600_000);
+  });
+
   it("waits as long as Reddit names after a 429, and an hour at most", async () => {
     await record({ left: 9, reset: "600", retryAfter: null, limited: true });
     await waitsUntil(NOW + 600_000);

@@ -19,6 +19,8 @@ import { databaseNameOf } from "./session-fixtures.ts";
 
 const PASSAGE = "quartz seam";
 
+const SENT_PAGE = JSON.stringify({ markdown: "What the browser saw.", title: "Fetching" });
+
 const NameSchema = z.object({ value: z.string() });
 
 const QueuedSchema = z.object({ kind: z.string(), subjects: z.number() });
@@ -66,6 +68,11 @@ describe("a finished Restore leaves a library that carries on where the Export s
       `${textHolding(PASSAGE)}${"\n\nA long line.".repeat(80_000)}`,
     );
     openJob("fetch", fetching);
+    source.database.exec(
+      "insert into pending_pages (item_id, address, page) select id, original_url, ? from items where id = ?",
+      SENT_PAGE,
+      fetching,
+    );
     openJob("digest", digesting);
 
     await archiveOff(source);
@@ -131,6 +138,13 @@ describe("a finished Restore leaves a library that carries on where the Export s
       { id: digesting, reason: null, marker: "interrupted" },
       { id: marked, reason: null, marker: null },
     ]);
+  });
+
+  it("still holds the page that the Extension sent and that no fetch had read", () => {
+    assert.equal(
+      target.database.rowCount("pending_pages", "item_id = ? and page = ?", fetching, SENT_PAGE),
+      1,
+    );
   });
 
   it("keeps a Highlight where it was, and counts it, when its text is too long to look through", async () => {

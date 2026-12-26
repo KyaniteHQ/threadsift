@@ -169,6 +169,20 @@ it("adds a new Topic to the log and the catalog when it places a Digest under on
     );
   }));
 
+it("makes the catalog a newer one for a new Tag, and leaves it for a known one", () =>
+  inLibrary(async (db, rows) => {
+    const before = rows.catalogVersion();
+    const placing = async (tags: ReadonlyArray<string>) => {
+      const placed = await placedDigest(db, { ...DIGEST, tags });
+
+      assert.ok((await commit(db, { placed: written(placed.writes(1, "Uno")) })) !== null);
+
+      return rows.catalogVersion() - before;
+    };
+
+    assert.deepEqual([await placing(["SQLite"]), await placing(["SQLite", "Pasta"])], [0, 1]);
+  }));
+
 it.each([
   { name: "a Tag got another stored name", script: "update tags set name = 'Sqlite' where id = 1" },
   {

@@ -11,8 +11,10 @@ import {
   BotUpdateViewSchema,
   releaseNumber,
 } from "../src/core/contract/bot-install-contract.ts";
+import { MINUTE_MS } from "../src/core/contract/time-units.ts";
 import { wakeBotForRelease } from "../src/features/ai/core/bot-release-wake.ts";
 import { botInstance } from "./bot-task-fixtures.ts";
+import { atClock } from "./clock-fixtures.ts";
 import type { Instance } from "./instance.ts";
 import { outsideServer } from "./outside-server.ts";
 
@@ -23,18 +25,20 @@ describe("a bot that runs an older release is woken once when the expected relea
   let outside: Awaited<ReturnType<typeof outsideServer>>;
   let manifest: string;
   let expected: number;
+  let webhookStatus: number;
 
   beforeAll(async () => {
     outside = await outsideServer((url) =>
       url.endsWith("/RELEASE.sha256")
         ? new Response(manifest)
-        : new Response(null, { status: 200 }),
+        : new Response(null, { status: webhookStatus }),
     );
   });
 
   beforeEach(async () => {
     outside.asked.length = 0;
     manifest = MANIFEST;
+    webhookStatus = 200;
     instance = await botInstance();
     expected = releaseNumber(
       (await instance.read("GET", "/api/settings/bot-update", BotUpdateViewSchema)).expected,
@@ -74,6 +78,19 @@ describe("a bot that runs an older release is woken once when the expected relea
 
     await wake();
     assert.equal(wakes(), 1);
+  });
+
+  it("sends the wake again later when the bot refused it", async () => {
+    const start = Date.now();
+
+    webhookStatus = 500;
+    await reported(expected - 1);
+    await wake();
+    assert.equal(wakes(), 1);
+
+    webhookStatus = 200;
+    await atClock(() => start + MINUTE_MS, wake);
+    assert.equal(wakes(), 2);
   });
 
   it("sends nothing to a bot that already runs the expected release", async () => {

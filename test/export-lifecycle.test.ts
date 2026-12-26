@@ -70,6 +70,22 @@ describe("one Export exists at a time and a stopped slice is retried, then given
     assert.deepEqual([refusal(answer).body.code, held], ["restoring", ready.status]);
   });
 
+  it("is downloaded only while it is ready", async () => {
+    const { id } = await readyExport(instance);
+    const downloaded = async () =>
+      (await instance.request(`/api/export/${String(id)}/download`, { method: "HEAD" })).status;
+    const inState = (state: string) => {
+      instance.database.exec("update exports set state = ? where id = ?", state, id);
+
+      return downloaded();
+    };
+
+    assert.deepEqual(
+      [await downloaded(), await inState("running"), await inState("failed")],
+      [200, 404, 404],
+    );
+  });
+
   it("fails rather than leave out a stored image it cannot read", async () => {
     const staged = imagesOf(firstLongText(library).id, 911, 1, 1024);
 

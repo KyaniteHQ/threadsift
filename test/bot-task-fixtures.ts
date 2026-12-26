@@ -16,7 +16,7 @@ import { pairsOf } from "./related-fixtures.ts";
 
 export const GROK_BOT_IN_FLIGHT = 10;
 
-const UNREACHABLE_ADDRESS = "https://no-such-host.invalid/automations/webhook/none";
+export const UNREACHABLE_ADDRESS = "https://no-such-host.invalid/automations/webhook/none";
 
 export interface BotLibrary {
   readonly source: number;

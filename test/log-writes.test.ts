@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, it } from "vitest";
 
 import type { LogEntry } from "../src/core/contract/log-contract.ts";
-import { readLog } from "../src/core/log/log-read.ts";
+import { readLog, readLogEntries } from "../src/core/log/log-read.ts";
 import {
   itemLogDropped,
   loggedDigest,
@@ -13,7 +13,7 @@ import {
   loggedTopic,
   loggedVaultFile,
 } from "../src/core/log/log-writes.ts";
-import { digests, topics } from "../src/core/schema/schema.ts";
+import { digests, logEntries, topics } from "../src/core/schema/schema.ts";
 import { vaultSettings } from "../src/core/schema/vault-tables.ts";
 import { dueVaultNotes, everyNoteUnqueued } from "../src/core/vault-queue/vault-queue.ts";
 import { instanceDatabase } from "./instance-database.ts";
@@ -127,6 +127,25 @@ describe("the Log", () => {
       { action: "vault-file-conflict", path: "One.md" },
       { action: "vault-file-skipped", path: "One.md" },
     ]);
+  });
+
+  it("gives a month its own entries, from its first moment up to the first of the next month", async () => {
+    const [start, end] = [1000, 2000];
+
+    for (const at of [start - 1, start, end - 1, end]) {
+      await fileLogged("vault-file-skipped", `${String(at)}.md`);
+      await stored.db
+        .update(logEntries)
+        .set({ at })
+        .where(eq(logEntries.path, `${String(at)}.md`));
+    }
+
+    const entries = await readLogEntries(stored.db, null, 10, { start, end });
+
+    assert.deepEqual(
+      entries.map(({ at }) => at),
+      [end - 1, start],
+    );
   });
 
   it("loses every entry of a withdrawn Item and keeps those of the others", async () => {

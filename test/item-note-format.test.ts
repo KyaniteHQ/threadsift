@@ -190,6 +190,56 @@ describe("the layout of an Item note", () => {
   });
 });
 
+const noteBodyOf = (summary: string, postText: string) =>
+  itemNote(
+    {
+      id: 9,
+      source: "other",
+      kind: "link",
+      url: "https://example.com/",
+      author: null,
+      community: null,
+      postedAt: null,
+      savedAt: 1_700_000_100_000,
+      fetchedAt: null,
+      topic: null,
+      tags: [],
+      title: "A title",
+      summary,
+      keyPoints: [],
+      highlights: [],
+      note: null,
+      postText,
+      storedImages: [],
+      comments: [],
+    },
+    { links: [], omittedImages: [] },
+  )
+    .split("# A title\n\n")
+    .at(-1);
+
+it("shows the words of a summary and a post as words, not as formatting that Obsidian hides or draws", () => {
+  assert.equal(
+    noteBodyOf("Uses *stars*, <b>tags</b> and [[a link]].", "Use %%cell magic%% in notebooks."),
+    `## Summary
+
+Uses \\*stars\\*, \\<b\\>tags\\</b\\> and \\[\\[a link\\]\\].
+
+## Page text
+
+Use &#37;&#37;cell magic&#37;&#37; in notebooks.
+`,
+  );
+  assert.equal(
+    noteBodyOf("Short.", "See ![a *drawing*](javascript:alert) here."),
+    "## Summary\n\nShort.\n\n## Page text\n\nSee a drawing here.\n",
+  );
+});
+
+it("leaves out the heading of a post whose text is blank", () => {
+  assert.equal(noteBodyOf("Short.", " \n "), "## Summary\n\nShort.\n");
+});
+
 it("names a note file by its title in any script, cut at 80 characters and 240 bytes", () => {
   const names: ReadonlyArray<readonly [string | null, string]> = [
     ["Backing up: SQLite, safely!", "backing-up-sqlite-safely"],

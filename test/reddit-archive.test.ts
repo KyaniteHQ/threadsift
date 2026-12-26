@@ -1,11 +1,16 @@
 import assert from "node:assert/strict";
+import { setImmediate } from "node:timers/promises";
 
 import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
 
+import { SECOND_MS } from "../src/core/contract/time-units.ts";
+import { networkResponseOf, wireResponseOf } from "../src/core/kernel/network.ts";
+import type { Network } from "../src/core/kernel/network.ts";
 import { archivedThread } from "../src/features/reddit/core/archive-fill.ts";
 import { Instance } from "./instance.ts";
 import { REDDIT_THREAD, paste } from "./library-fixtures.ts";
 import { outsideServer } from "./outside-server.ts";
+import { withSteppedClock } from "./stepped-clock.ts";
 
 const [POSTS, COMMENTS] = REDDIT_THREAD.map(({ data }) => data.children);
 const MANY_COMMENTS = Array.from({ length: 1200 }, (_, at) =>
@@ -78,6 +83,46 @@ describe("a Reddit thread read from the archive", () => {
       thread.nodes.map(({ id }) => id),
       MANY_COMMENTS.map(({ data }) => data.id),
     );
+  });
+
+  it("asks once more after the few seconds that the archive names", async () => {
+    const asked: Array<string> = [];
+    const answerOf = (pathname: string) =>
+      asked.filter((each) => each === pathname).length === 1
+        ? new Response(null, { status: 429, headers: { "x-ratelimit-reset": "9" } })
+        : Response.json({ data: pathname === POST_PATH ? posts : (COMMENTS ?? []) });
+    const network: Network = {
+      ...outside.network,
+      get: (url) => {
+        const { pathname } = new URL(url);
+
+        asked.push(pathname);
+
+        return Promise.resolve(networkResponseOf(wireResponseOf(answerOf(pathname))));
+      },
+    };
+    const threads: Array<ReturnType<typeof archivedThread>> = [];
+
+    await withSteppedClock(async (step) => {
+      threads.push(
+        archivedThread(
+          { db: instance.core.db, network },
+          itemId,
+          REF,
+          new AbortController().signal,
+        ),
+      );
+
+      for (let seconds = 0; seconds < 60 && asked.length < 4; seconds += 1) {
+        await setImmediate();
+        await step(SECOND_MS);
+      }
+    });
+
+    const [thread] = await Promise.all(threads);
+
+    assert.equal(thread?.title, "A thread");
+    assert.deepEqual(asked.toSorted(), [TREE_PATH, TREE_PATH, POST_PATH, POST_PATH]);
   });
 
   it("answers nothing when the archive does not hold the post", async () => {

@@ -1,7 +1,7 @@
 import { vi } from "vitest";
 import { z } from "zod";
 
-import type { RunJobKind } from "../src/core/jobs/job-rows.ts";
+import type { JobKind } from "../src/core/contract/job-contract.ts";
 import type { Instance } from "./instance.ts";
 import { until } from "./library-fixtures.ts";
 
@@ -39,7 +39,7 @@ export function requeued(instance: Instance, id: number, attempts?: number): voi
   );
 }
 
-function retryNow(instance: Instance, kind: RunJobKind): void {
+function retryNow(instance: Instance, kind: JobKind): void {
   instance.database.exec(
     "update jobs set next_attempt_at = 0 where state = 'queued' and kind = ?",
     kind,
@@ -49,7 +49,7 @@ function retryNow(instance: Instance, kind: RunJobKind): void {
 
 export function untilRetried<Value, Done extends Value>(
   instance: Instance,
-  kind: RunJobKind,
+  kind: JobKind,
   what: string,
   read: () => Promise<Value>,
   isDone: (value: Value) => value is Done,
@@ -57,7 +57,7 @@ export function untilRetried<Value, Done extends Value>(
 ): Promise<Done>;
 export function untilRetried<Value>(
   instance: Instance,
-  kind: RunJobKind,
+  kind: JobKind,
   what: string,
   read: () => Promise<Value>,
   isDone: (value: Value) => boolean,
@@ -65,7 +65,7 @@ export function untilRetried<Value>(
 ): Promise<Value>;
 export function untilRetried<Value>(
   instance: Instance,
-  kind: RunJobKind,
+  kind: JobKind,
   what: string,
   read: () => Promise<Value>,
   isDone: (value: Value) => boolean,
