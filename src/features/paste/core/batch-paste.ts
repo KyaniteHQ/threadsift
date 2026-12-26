@@ -18,7 +18,8 @@ import { itemRead } from "../../item/core/item-selection.ts";
 import type { ListedItemRow } from "../../item/core/item-selection.ts";
 import { admitted } from "./admission.ts";
 import { saveImport } from "./import-cursor.ts";
-import { saveNewTogether } from "./item-save.ts";
+import type { RunLink } from "./item-queue.ts";
+import { saveRun } from "./item-save.ts";
 import { saveItem } from "./save-link.ts";
 import { resolvedAhead } from "./short-links-ahead.ts";
 import type { Resolve } from "./short-links-ahead.ts";
@@ -145,20 +146,30 @@ async function knownEntries(
 
 const SAVED_TOGETHER = 25;
 
-function newRun(links: ReadonlyArray<NamedLink>, entries: ReadonlyArray<BatchEntry>) {
-  const taken = new Set(
+function runOf(
+  links: ReadonlyArray<NamedLink>,
+  entries: ReadonlyArray<BatchEntry>,
+): ReadonlyArray<RunLink> {
+  const saved = new Set(
     entries.flatMap((entry) => (entry.outcome === "refused" ? [] : [entry.item.normalizedUrl])),
   );
+  const added = new Set<string>();
 
   return prefixWhile(
-    links.slice(0, SAVED_TOGETHER).map(({ sent: { url, digest }, link, held }) => {
-      if (link === null || held || taken.has(link.normalizedUrl)) return null;
+    links.slice(0, PAGE_SIZE).map(({ sent: { url, digest }, link, held }): RunLink | null => {
+      if (link === null) return null;
 
-      taken.add(link.normalizedUrl);
+      const { normalizedUrl } = link;
 
-      return { link, paste: { originalUrl: url, address: url, digest } };
+      if (held || saved.has(normalizedUrl)) return { kind: "held", normalizedUrl };
+      if (added.has(normalizedUrl)) return { kind: "repeated", normalizedUrl };
+      if (added.size === SAVED_TOGETHER) return null;
+
+      added.add(normalizedUrl);
+
+      return { kind: "new", link, paste: { originalUrl: url, address: url, digest } };
     }),
-    (paste) => paste !== null,
+    (link) => link !== null,
   );
 }
 
@@ -174,25 +185,25 @@ async function pasteEach(
 
   for (let link = links[0]; link !== undefined; link = links[entries.length]) {
     const left = named.slice(entries.length);
+    const run = entries.length < oneByOneUntil ? [] : runOf(left, entries);
+
+    if (run.length > 1 && run.some(({ kind }) => kind === "new")) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- Links are saved in the order given.
+      const saved = await whileOpen(() => saveRun(ports, run, tokenIdOf(caller)));
+
+      if (saved !== null && "kind" in saved) return saved;
+
+      if (saved === null) oneByOneUntil = entries.length + run.length;
+      else entries.push(...saved);
+
+      continue;
+    }
+
     // oxlint-disable-next-line eslint/no-await-in-loop -- Links are saved in the order given.
     const known = await knownEntries(ports.db, left);
 
     if (known.length > 0) {
       entries.push(...known);
-      continue;
-    }
-
-    const run = entries.length < oneByOneUntil ? [] : newRun(left, entries);
-
-    if (run.length > 1) {
-      // oxlint-disable-next-line eslint/no-await-in-loop -- Links are saved in the order given.
-      const added = await whileOpen(() => saveNewTogether(ports, run, tokenIdOf(caller)));
-
-      if (added !== null && "kind" in added) return added;
-
-      if (added === null) oneByOneUntil = entries.length + run.length;
-      else entries.push(...added.map((item) => ({ outcome: "added", item }) as const));
-
       continue;
     }
 

@@ -1,5 +1,5 @@
 import { and, asc, count, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
-import type { SQL } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem, BatchResponse } from "drizzle-orm/batch";
 import { unionAll } from "drizzle-orm/sqlite-core";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
@@ -133,7 +133,7 @@ export function itemConditions(filters: Readonly<ItemScope>, skipping?: Facet): 
   );
 }
 
-type Unit = () => SQL<number>;
+type Unit = (itemId: Readonly<SQLWrapper>) => SQL<number>;
 
 interface FacetRow {
   readonly facet: Facet;
@@ -141,44 +141,52 @@ interface FacetRow {
   readonly count: number;
 }
 
-function facetFields(facet: Facet, key: SQLiteColumn, unit: Unit) {
+function facetFields(facet: Facet, key: SQLiteColumn, unit: SQL<number>) {
   return {
     facet: sql<Facet>`${facet}`.as("facet"),
     key: sql<string | number>`${key}`.as("facet_key"),
-    count: unit().as("facet_count"),
+    count: unit.as("facet_count"),
   };
 }
 
-function matchedOnce(db: Database, { match, ...filters }: Readonly<ItemScope>) {
-  if (match === undefined) return { from: db, scope: { ...filters, match } };
+function matchedOnce(db: Database, match: SQL | undefined) {
+  if (match === undefined) return { from: db, matched: () => match };
 
   const found = db.$with("found").as(db.selectDistinct({ id: items.id }).from(items).where(match));
 
   return {
     from: db.with(found),
-    scope: { ...filters, match: inArray(items.id, sql`(select ${found.id} from ${found})`) },
+    matched: (itemId: SQLiteColumn) => inArray(itemId, sql`(select ${found.id} from ${found})`),
   };
 }
 
-function facetRows(db: Database, filters: Readonly<ItemScope>, unit: Unit) {
-  const { from, scope } = matchedOnce(db, filters);
+function facetRows(db: Database, { match, ...filters }: Readonly<ItemScope>, unit: Unit) {
+  const { from, matched } = matchedOnce(db, match);
+  const scope = { ...filters, match: matched(items.id) };
+  const tagged = itemConditions({ ...filters, match: undefined }, "tag");
 
   return unionAll(
     from
-      .select(facetFields("source", items.source, unit))
+      .select(facetFields("source", items.source, unit(items.id)))
       .from(items)
       .where(itemConditions(scope, "source"))
       .groupBy(items.source),
     db
-      .select(facetFields("topic", items.topicId, unit))
+      .select(facetFields("topic", items.topicId, unit(items.id)))
       .from(items)
       .where(and(isNotNull(items.topicId), itemConditions(scope, "topic")))
       .groupBy(items.topicId),
     db
-      .select(facetFields("tag", itemTags.tagId, unit))
+      .select(facetFields("tag", itemTags.tagId, unit(itemTags.itemId)))
       .from(itemTags)
-      .innerJoin(items, eq(items.id, itemTags.itemId))
-      .where(itemConditions(scope, "tag"))
+      .where(
+        and(
+          matched(itemTags.itemId),
+          tagged === undefined
+            ? undefined
+            : inArray(itemTags.itemId, db.select({ id: items.id }).from(items).where(tagged)),
+        ),
+      )
       .groupBy(itemTags.tagId),
   );
 }
@@ -211,7 +219,7 @@ export function facetQueries(db: Database, filters: Readonly<ItemScope>, unit: U
 }
 
 export function countQueries(db: Database, filters: Readonly<ItemScope>) {
-  return [totals(db), ...facetQueries(db, filters, count)] as const;
+  return [totals(db), ...facetQueries(db, filters, () => count())] as const;
 }
 
 interface Totals {

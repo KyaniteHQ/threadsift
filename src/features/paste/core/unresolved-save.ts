@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { count, eq, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
 import type { Link } from "../../../core/contract/links.ts";
@@ -92,6 +92,15 @@ export function holdsNoItem(db: Database, normalizedUrl: string) {
 
 export function holdsNoItems(db: Database, normalizedUrls: ReadonlyArray<string>) {
   return holdsNoRow(db, items, among(items.normalizedUrl, normalizedUrls));
+}
+
+export function holdsEveryItem(db: Database, normalizedUrls: ReadonlyArray<string>) {
+  const held = db
+    .select({ held: count() })
+    .from(items)
+    .where(among(items.normalizedUrl, normalizedUrls));
+
+  return sql`${held} = ${new Set(normalizedUrls).size}`;
 }
 
 export function holdsShortAddress(db: Database, normalizedUrl: string) {

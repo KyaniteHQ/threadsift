@@ -1,6 +1,4 @@
 import assert from "node:assert/strict";
-import { readFile, readdir } from "node:fs/promises";
-import { basename, dirname } from "node:path";
 
 import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
@@ -8,6 +6,7 @@ import { z } from "zod";
 import { CreatedTokenResponseSchema } from "../src/core/contract/access-wire.ts";
 import { GrokBotSaveResponseSchema, KEY_NEEDED } from "../src/core/contract/grok-bot-contract.ts";
 import { ADDRESS, KEY, OTHER_ADDRESS, PATH, saved } from "./grok-bot-fixtures.ts";
+import { storedBytes } from "./instance-database.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 
 describe("Save seals the key, never returns it, and asks for a new key with a new address", () => {
@@ -36,16 +35,10 @@ describe("Save seals the key, never returns it, and asks for a new key with a ne
   });
 
   it("holds the key in no database file and in no read of the view", async () => {
-    const main = await readFile(instance.databaseFile);
-    const names = await readdir(dirname(instance.databaseFile));
-    const walName = `${basename(instance.databaseFile)}-wal`;
+    const files = storedBytes(instance.databaseFile);
 
-    const wal = names.includes(walName)
-      ? await readFile(`${instance.databaseFile}-wal`)
-      : Buffer.alloc(0);
-
-    assert.ok(main.length > 0);
-    assert.ok(!main.includes(KEY) && !wal.includes(KEY));
+    assert.ok(files.includes(ADDRESS));
+    assert.ok(!files.includes(KEY));
     assert.ok(!(await instance.send("GET", PATH)).body.includes(KEY));
   });
 

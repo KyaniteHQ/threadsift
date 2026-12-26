@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 
 import { afterAll, beforeAll, describe, it, vi } from "vitest";
 import { z } from "zod";
@@ -16,6 +15,7 @@ import { answered } from "./bot-task-http.ts";
 import { sentRelatedTask, step, taskAfterStart } from "./bot-task-lifecycle.ts";
 import { digestOfToken, taskRow } from "./bot-task-rows.ts";
 import { KEY, PATH } from "./grok-bot-fixtures.ts";
+import { storedBytes } from "./instance-database.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 
 const SentSchema = z.object({ callbackToken: z.string() });
@@ -53,7 +53,7 @@ describe("the task credential is kept only as a digest and ends at a resend", ()
       answerOf(picksFor(library.candidates[0])),
     );
 
-    const main = await readFile(instance.databaseFile);
+    const files = storedBytes(instance.databaseFile);
     const lines = logged.mock.calls.map((args) => String(args[0]));
     const [, body = "", , headers] = posted.mock.calls[0] ?? [];
     const resent = SentSchema.parse(JSON.parse(body)).callbackToken;
@@ -61,15 +61,15 @@ describe("the task credential is kept only as a digest and ends at a resend", ()
     assert.equal(headers?.["x-automation-key"], KEY);
     assert.ok(lines.every((line) => !line.includes(resent)));
     assert.equal(renewed.callback_hash, digestOfToken(resent));
-    assert.ok(!main.includes(resent));
+    assert.ok(!files.includes(resent));
 
     assert.ok(renewed.callback_hash !== null && renewed.callback_hash.length > 0);
-    assert.ok(main.includes(renewed.callback_hash));
+    assert.ok(files.includes(renewed.callback_hash));
 
     assert.notEqual(renewed.callback_hash, issued.callback_hash);
     assert.deepEqual([renewed.state, renewed.refusal], ["failed", "unreachable"]);
     assert.equal(stale.status, 401);
-    assert.ok(!main.includes(token));
+    assert.ok(!files.includes(token));
     assert.ok(lines.some((line) => line.includes("grok-bot-send")));
     assert.ok(lines.every((line) => !line.includes(token) && !line.includes("no-such-host")));
   });

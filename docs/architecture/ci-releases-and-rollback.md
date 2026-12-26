@@ -199,7 +199,7 @@ An older database first updates through the 29 files (step 1), which has three t
 5. **Check the result.** The ledger holds one row, `0000_baseline.sql`, and the row counts equal those of step 3. For a container, `node tools/migration-dry-run.ts <copy of the database file>` prints `applied: none`. For D1, `npx cf@1.3.0 d1 migrations list <database id>` prints `[]`.
 6. **Start the new build.** Let the writers run again once it has started.
 
-To undo the move, restore the backup of step 3: copy the backup file over the database file, or run `npx cf@1.3.0 d1 time-travel restore <database id> --bookmark <bookmark>`. Every write since then is lost. An older image, or a deploy from an older checkout, fails on a moved database, because it applies `0000_schema.sql` again.
+To undo the move, restore the backup of step 3: copy the backup file over the database file [without its old log](#copying-a-containers-database-file), or run `npx cf@1.3.0 d1 time-travel restore <database id> --bookmark <bookmark>`. Every write since then is lost. An older image, or a deploy from an older checkout, fails on a moved database, because it applies `0000_schema.sql` again.
 
 ## Rollback
 
@@ -212,8 +212,15 @@ pnpm exec cf workers deployments list --worker <your Worker>
 pnpm exec cf workers deployments create --worker <your Worker> --strategy percentage --versions '[{"version_id":"<version id>","percentage":100}]' --bypass-deployment-checks
 ```
 
-- **The older build fails on the new schema.** This happens after a migration that adds a `NOT NULL` column or a key, or that renames or drops a table, column or trigger the older build uses. Go back to the data from before the migration, and lose every later write. On a container, put back the copy of the database file made before the update. On D1, run `pnpm exec cf d1 time-travel restore <database id> --timestamp <a minute before the migration>`. Time Travel reaches back 30 days on Workers Paid and 7 on Free, and does not cover the files in R2.
+- **The older build fails on the new schema.** This happens after a migration that adds a `NOT NULL` column or a key, or that renames or drops a table, column or trigger the older build uses. Go back to the data from before the migration, and lose every later write. On a container, put back the copy of the database file made before the update, [without its old log](#copying-a-containers-database-file). On D1, run `pnpm exec cf d1 time-travel restore <database id> --timestamp <a minute before the migration>`. Time Travel reaches back 30 days on Workers Paid and 7 on Free, and does not cover the files in R2.
 - **A migration narrowed a CHECK.** The older build can save a value that the CHECK refuses, so undo the schema. The migration's changes to data stay.
 - **Undo a schema with a rollback file.** Check the file first with a [dry run](#dry-run-of-a-migration). Stop every writer. On a container, run `sqlite3 -bail <database file> "BEGIN" ".read <rollback file>" "COMMIT"`. On D1, run `pnpm exec cf d1 raw <database id> --sql="$(cat <rollback file>)"`. The file must also delete the migration's row from `d1_migrations`, or the next update skips the migration.
 - **Saved secrets.** A build that seals secrets as `v2` re-seals them at its first start, and an older build cannot open them. Save each secret again in Settings, or restore the database from before that start.
 - **The live demo.** The deploy job rolls back by itself only to a deployment made after the newest D1 migration.
+
+### Copying a container's database file
+
+SQLite writes to a write-ahead log, `threadsift.db-wal`, beside `threadsift.db`, with an index of it in `threadsift.db-shm`. A container that stops cleanly empties and removes both. One that was killed leaves them, with the newest writes only in the log.
+
+- To take a copy, stop the container and run `sqlite3 <database file> "VACUUM INTO '<backup file>'"`, which reads the log too. A plain copy must take the log with it.
+- To put a copy back, stop the container and delete `threadsift.db-wal` and `threadsift.db-shm` first. An old log beside another database file can damage it.

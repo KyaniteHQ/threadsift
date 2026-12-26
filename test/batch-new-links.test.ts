@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it, vi } from "vitest";
 import { z } from "zod";
 
-import { BatchResponseSchema } from "../src/core/contract/batch-wire.ts";
+import { BatchBudgetRefusalSchema, BatchResponseSchema } from "../src/core/contract/batch-wire.ts";
 import { atClock } from "./clock-fixtures.ts";
 import { Instance } from "./instance.ts";
+import { makeToken } from "./token-budget-fixtures.ts";
 
 const MANY = 60;
 
@@ -14,6 +15,10 @@ const RowSchema = z.object({ url: z.string(), itemId: z.number(), jobId: z.numbe
 const pageOf = (at: number): string => `https://new.invalid/${String(at)}`;
 
 const LINKS = Array.from({ length: MANY }, (_, at) => pageOf(at));
+
+const HELD = LINKS.filter((_, at) => at % 2 === 0);
+
+const TOKEN_BUDGET = 30;
 
 describe("a batch saves its new links together", () => {
   let instance: Instance;
@@ -33,6 +38,17 @@ describe("a batch saves its new links together", () => {
     return BatchResponseSchema.parse(JSON.parse(answer.body)).results.map((result) =>
       "item" in result ? [result.outcome, result.item.normalizedUrl, result.item.id] : result,
     );
+  };
+
+  const outcomes = async () =>
+    (await saved()).map((result) => (Array.isArray(result) ? result.slice(0, 2) : result));
+
+  const hold = async () => {
+    const answer = await instance.send("POST", "/api/items/batch", {
+      links: HELD.map((url) => ({ url })),
+    });
+
+    assert.equal(answer.status, 200, answer.body);
   };
 
   const stored = () =>
@@ -95,5 +111,76 @@ describe("a batch saves its new links together", () => {
     );
     assert.equal(await instance.itemTotal(), MANY);
     assert.equal(stored().length, MANY - 1);
+  });
+
+  it("and those between known and repeated ones as well, each answered in its place", async () => {
+    await hold();
+
+    const batches = vi.spyOn(instance.core.db, "batch");
+    const [first = "", second = "", third = "", ...rest] = LINKS;
+    const sent = [first, second, second, first, third, second, ...rest];
+    const answer = await instance.send("POST", "/api/items/batch", {
+      links: sent.map((url) => ({ url })),
+    });
+    const { results } = BatchResponseSchema.parse(JSON.parse(answer.body));
+    const idOf = new Map(stored().map(({ url, itemId }) => [url, itemId]));
+
+    assert.ok(batches.mock.calls.length < MANY / 5, `${String(batches.mock.calls.length)} batches`);
+    assert.deepEqual(
+      results.map((result) =>
+        "item" in result ? [result.outcome, result.item.normalizedUrl, result.item.id] : result,
+      ),
+      sent.map((url, at) => [
+        HELD.includes(url) || sent.indexOf(url) < at ? "known" : "added",
+        url,
+        idOf.get(url),
+      ]),
+    );
+    assert.equal(await instance.itemTotal(), MANY);
+  });
+
+  it("and adds a known one again that another request deleted in the meantime", async () => {
+    await hold();
+
+    const { db } = instance.core;
+    const batch = db.batch.bind(db);
+    const gone = pageOf(10);
+
+    vi.spyOn(db, "batch").mockImplementationOnce((writes) => {
+      instance.database.exec("delete from items where normalized_url = ?", gone);
+
+      return batch(writes);
+    });
+
+    assert.deepEqual(
+      await outcomes(),
+      LINKS.map((url) => [url !== gone && HELD.includes(url) ? "known" : "added", url]),
+    );
+    assert.equal(await instance.itemTotal(), MANY);
+  });
+
+  it("and stops at the first new one over a budget lowered on the way, with the known ones before it answered", async () => {
+    await hold();
+
+    const token = await makeToken(instance, TOKEN_BUDGET);
+    const lowered = 3;
+
+    instance.database.exec(
+      `create trigger budget_lowered after insert on items when new.added_by_token = ${String(token.id)}
+       begin update agent_tokens set daily_budget = ${String(lowered)} where id = new.added_by_token; end`,
+    );
+
+    const cut = await instance.sendWithToken(token.value, "POST", "/api/items/batch", {
+      links: LINKS.map((url) => ({ url })),
+    });
+
+    assert.equal(cut.status, 429, cut.body);
+    assert.deepEqual(
+      BatchBudgetRefusalSchema.parse(JSON.parse(cut.body)).results?.map((result) =>
+        "item" in result ? [result.outcome, result.item.normalizedUrl] : result,
+      ),
+      LINKS.slice(0, 2 * lowered + 1).map((url) => [HELD.includes(url) ? "known" : "added", url]),
+    );
+    assert.equal(await instance.itemTotal(), HELD.length + lowered);
   });
 });

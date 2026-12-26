@@ -129,6 +129,9 @@ export function databaseOf(file: string) {
   };
 }
 
+export const storedBytes = (file: string): Buffer =>
+  Buffer.concat([file, `${file}-wal`].map((name) => readFileSync(name)));
+
 export function snapshotBefore(migration: string, seed: string): Uint8Array {
   using folder = mkdtempDisposableSync(join(tmpdir(), "threadsift-test-"));
   const earlier = join(folder.path, "migrations");
