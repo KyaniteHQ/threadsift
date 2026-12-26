@@ -9,8 +9,7 @@ import {
 } from "../../../core/contract/open-work.ts";
 import { RESTORE_LINE_BYTES } from "../../../core/contract/restore-contract.ts";
 import { capturesItem, isStoredPage } from "../../item/core/captured-page.ts";
-
-type Cells = Readonly<Record<string, string | number | null>>;
+import type { RecordRow } from "./export-records.ts";
 
 const NEWLINE_BYTES = 1;
 
@@ -21,14 +20,14 @@ const PendingPageCell = z.string().refine((stored) => isStoredPage(stored));
 export class ExportRecordRefused extends Error {
   readonly itemId: number | null;
 
-  constructor(row: Cells, cause: string) {
+  constructor(row: RecordRow, cause: string) {
     super(cause);
     const id = z.number().safeParse(row["id"]);
     this.itemId = id.success ? id.data : null;
   }
 }
 
-function capturesAnItem(row: Cells): boolean {
+function capturesAnItem(row: RecordRow): boolean {
   const address = z.string().safeParse(row[PENDING_PAGE_ADDRESS_FIELD]);
   const key = z.string().safeParse(row["normalized_url"]);
   const original = z.string().safeParse(row["original_url"]);
@@ -41,7 +40,7 @@ function capturesAnItem(row: Cells): boolean {
   );
 }
 
-function optionalCell(row: Cells, name: string, cell: string | number): string | number {
+function optionalCell(row: RecordRow, name: string, cell: string | number): string | number {
   if (name === OPEN_WORK_FIELD) return OpenWorkCell.parse(cell);
 
   if (name === PENDING_PAGE_FIELD && !PendingPageCell.safeParse(cell).success) {
@@ -58,7 +57,7 @@ function optionalCell(row: Cells, name: string, cell: string | number): string |
   return cell;
 }
 
-export function recordOf(row: Cells, optional: ReadonlyArray<string>) {
+export function recordOf(row: RecordRow, optional: ReadonlyArray<string>) {
   const record: Record<string, string | number | null> = {};
 
   for (const name of Object.keys(row)) {

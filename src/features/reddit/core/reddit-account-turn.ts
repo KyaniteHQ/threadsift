@@ -28,16 +28,10 @@ export async function accountTurn(
   if (!noThread) return { kind: "unused" };
 
   const now = Date.now();
-  const claim = {
-    id: run.id,
-    attempts: run.attempts,
-    attemptGeneration: run.attemptGeneration,
-    attemptSupplied: run.attemptSupplied,
-  };
-  const taken = await takeTurn(db, claim, now);
+  const taken = await takeTurn(db, run, now);
 
   if (taken === null) {
-    if (!(await guardHolds(db, holding(claim)))) return { kind: "unused" };
+    if (!(await guardHolds(db, holding(run)))) return { kind: "unused" };
 
     const current = await accountRow(db);
 
@@ -53,7 +47,7 @@ export async function accountTurn(
     : {
         kind: "held",
         held: {
-          run: claim,
+          run,
           session,
           sealedSession: taken.sealedSession,
           lastRequestAt: taken.lastRequestAt,

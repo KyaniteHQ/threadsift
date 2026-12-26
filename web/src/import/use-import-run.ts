@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 
+import { useTicket } from "../base/use-ticket.ts";
 import { NO_COUNTS } from "./import-api.ts";
 import { plannedOf, runImport } from "./import-run.ts";
 import type { Outcome, Position, Progress } from "./import-run.ts";
@@ -39,19 +40,11 @@ function started(name: string, progress: Progress): RunningState {
 
 export function useImportRun(seal: () => void) {
   const [state, setState] = useState<RunState>({ phase: "idle" });
-  const controller = useRef(new AbortController());
-
-  useEffect(
-    () => () => {
-      controller.current.abort();
-    },
-    [],
-  );
+  const ticket = useTicket();
 
   const start = useCallback(
     (links: ReadonlyArray<string>, name: string, from: Position) => {
-      controller.current = new AbortController();
-      const { signal } = controller.current;
+      const signal = ticket.take();
 
       const whileRunning = (change: (running: RunningState) => RunningState): void => {
         setState((now) => (now.phase === "running" ? change(now) : now));
@@ -75,13 +68,13 @@ export function useImportRun(seal: () => void) {
       setState(started(name, plannedOf(from)));
       void run();
     },
-    [seal],
+    [seal, ticket],
   );
 
   const stop = useCallback(() => {
-    controller.current.abort();
+    ticket.take();
     setState((current) => (current.phase === "running" ? { ...current, stopping: true } : current));
-  }, []);
+  }, [ticket]);
 
   return { state, start, stop };
 }

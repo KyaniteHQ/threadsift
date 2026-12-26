@@ -42,7 +42,6 @@ function retryReads(ports: Ports, id: number) {
     libraryRead(ports.db),
     ports.db
       .select({
-        originalUrl: items.originalUrl,
         normalizedUrl: items.normalizedUrl,
         failed: sql<boolean>`${IS_FAILED}`.mapWith(Boolean),
       })

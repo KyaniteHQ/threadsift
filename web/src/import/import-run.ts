@@ -74,19 +74,6 @@ function sameResume(saved: Resume, seen: Resume): boolean {
     : saved.kind === seen.kind;
 }
 
-async function savedCursor(
-  name: string,
-  signal: AbortSignal,
-): Promise<{ readonly cursor: string | null } | null> {
-  try {
-    const state = await readImportState(name, signal);
-
-    return { cursor: state?.cursor ?? null };
-  } catch {
-    return null;
-  }
-}
-
 async function confirmed(
   attempt: Parameters<typeof batchLanding>[0],
   { waiting, signal }: Readonly<Run>,
@@ -178,14 +165,13 @@ export async function runImport(
 ): Promise<Outcome> {
   const { seen } = position;
   const planned = plannedOf(position);
-  const read = await savedCursor(name, run.signal);
+  const state = await readImportState(name, run.signal).catch(() => "failed" as const);
 
-  if (read === null) {
+  if (state === "failed") {
     return { ...planned, ending: { kind: run.signal.aborted ? "stopped" : "network" }, seen };
   }
 
-  const saved = read.cursor;
-
+  const saved = state?.cursor ?? null;
   const found = resumeOf(saved, links.length);
 
   if (sameResume(found, seen)) {
