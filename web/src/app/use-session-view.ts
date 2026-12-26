@@ -50,7 +50,7 @@ async function answer(check: Readonly<AbortController>, flow: Readonly<Flow>) {
   const arrivedAt = Date.now();
   const library = libraryOf(view);
 
-  dropEarly((_, database) => database !== library);
+  if (flow.live.current === check) dropEarly((_, database) => database !== library);
 
   const event = { kind: "answer", check, view, startedAt, arrivedAt } as const;
 

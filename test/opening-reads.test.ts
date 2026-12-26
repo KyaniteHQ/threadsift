@@ -66,6 +66,13 @@ const startLook = () => {
   return openLookQueue({ adopt: ignored, changed: ignored, signal: signal() }).started;
 };
 
+const signedInTo = (database: string) => ({
+  state: "signed-in",
+  database,
+  noItems: false,
+  spentResetCodeIn: null,
+});
+
 const timesAsked = (asked: ReadonlyArray<string>, path: string): number =>
   asked.filter((each) => each === path).length;
 
@@ -159,17 +166,18 @@ describe("the reads that the page asks for before the session answer", () => {
   });
 
   const sessions = [
-    { name: "keep", database: LIBRARY, times: 1 },
-    { name: "drop", database: "restored", times: 2 },
-  ] as const;
+    { name: "keep the list for the same Library", session: signedInTo(LIBRARY), times: 1 },
+    { name: "drop the list of another Library", session: signedInTo("restored"), times: 2 },
+    {
+      name: "drop the list when the session is signed out",
+      session: { state: "signed-out", needsOwnerKey: false, resetWay: "log" },
+      times: 2,
+    },
+  ];
 
-  for (const { name, database, times } of sessions) {
-    it(`${name} the list when the session answers with the Library ${database}`, async (t) => {
-      const { asked } = standIn({
-        ...answers,
-        "/api/session": () =>
-          Response.json({ state: "signed-in", database, noItems: false, spentResetCodeIn: null }),
-      });
+  for (const { name, session, times } of sessions) {
+    it(name, async (t) => {
+      const { asked } = standIn({ ...answers, "/api/session": () => Response.json(session) });
 
       t.onTestFinished(keptGlobals(["addEventListener"]));
       Object.defineProperty(globalThis, "addEventListener", { configurable: true, value: ignored });
@@ -182,6 +190,28 @@ describe("the reads that the page asks for before the session answer", () => {
       assert.equal(timesAsked(asked, LIST), times);
     });
   }
+
+  it("stop waiting when the page no longer wants the answer", async () => {
+    const leaving = new AbortController();
+
+    fetchStandIn(
+      (_, { signal: limit }) =>
+        new Promise((_resolve, reject) => {
+          const stop = () => {
+            reject(new Error("stopped"));
+          };
+
+          if (limit?.aborted === true) stop();
+          else limit?.addEventListener("abort", stop);
+        }),
+    );
+    open();
+
+    const waiting = call("GET", LIST, { signal: leaving.signal });
+
+    leaving.abort();
+    await assert.rejects(waiting, /stopped/u);
+  });
 
   it("give the look its first answer", async () => {
     const { asked } = standIn(answers);

@@ -114,7 +114,7 @@ export async function call(
 ): Promise<Response> {
   if (method !== "GET") dropEarly(() => true);
 
-  const early = method === "GET" ? takeEarly(path) : null;
+  const early = method === "GET" ? takeEarly(path, options.signal) : null;
   const answer = early === null ? null : await early;
 
   return answer ?? asked(method, path, options);

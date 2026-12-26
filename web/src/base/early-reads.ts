@@ -29,18 +29,25 @@ export function keepEarly(
   });
 }
 
-export function takeEarly(path: string): Promise<Response | null> | null {
+export function takeEarly(
+  path: string,
+  caller: AbortSignal | undefined,
+): Promise<Response | null> | null {
   const taken = early.get(path);
 
   if (taken === undefined) return null;
 
   early.delete(path);
 
-  if (performance.now() - taken.askedAt <= FRESH_MS) return taken.answer;
+  if (caller?.aborted === true || performance.now() - taken.askedAt > FRESH_MS) {
+    taken.stop();
 
-  taken.stop();
+    return null;
+  }
 
-  return null;
+  caller?.addEventListener("abort", taken.stop, { once: true });
+
+  return taken.answer;
 }
 
 export function dropEarly(drops: (path: string, database: string) => boolean): void {
