@@ -20,6 +20,7 @@ The `hooks:install` task links this repository's own hook scripts when the shell
 ## Lint and format
 
 - oxfmt skips Markdown, so `oxfmt --check` on a doc alone checks nothing and exits 2.
+- Oxlint also does the type check. It hands it to `tsrs`, a Rust port of the TypeScript compiler, which it finds because the package is installed. `tsrs` follows a TypeScript release some days later, so a new `typescript` can be ahead of it. If the two disagree, `typescript` is right: put `oxlint-tsgolint` back and take `tsrs` out, with no other change.
 - A preset update can silently turn a rule off. Compare `pnpm exec oxlint --print-config` before and after it, and restore each removed or loosened rule in `tools/oxlint/preset-adjustments.ts`.
 - `threadsift/state-owner` does not see raw SQL or an unnamed table in the modules of `unnamedTableWrites`, such as Restore, and `threadsift/no-item-insert` misses an aliased table, so the review traces those.
 - Run `check:extension` before `oxlint --fix` on Extension files: with a missing or empty `.wxt` tsconfig the fixer deleted valid suppressions.
