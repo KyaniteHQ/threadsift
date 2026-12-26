@@ -88,7 +88,9 @@ On a test install with invented data, 2026-12-26:
 - An Export that ran while Notes were written, Items marked, pasted and deleted held each change made before it finished. Its Restore gave the same library.
 - Word searches from the first seconds of a new deploy, during four Tag merges and after them, gave the same Items.
 - No key followed a redirect of any status, to the same host or another. The Worker's logs held no key, no bot address and no text of a failed answer.
-- A rollback to an older version with the same migrations kept reading and writing, and opened the saved secrets.
+- Fifteen pages of 540,000 and 921,000 bytes saved almost together were all read, and their isolates stood at up to 229 MiB. That is close to the 250 MiB where Cloudflare stopped a run, so measure again before you raise the byte or tag limit.
+- A rollback to an older version with the same migrations kept reading and writing, and opened the saved secrets. Going forward again kept everything too.
+- The [removal steps](../guides/install-with-an-agent.md#remove-an-install) also worked with files in the bucket (23 files).
 
 ## Worker startup
 
