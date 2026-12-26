@@ -5,6 +5,7 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { threadComments, xPosts } from "../../../core/schema/schema.ts";
 import type { StoredThread, XThread } from "../../source/core/stored-thread.ts";
 import { latestGeneration } from "./thread-generation.ts";
+import { ownerOf } from "./thread-store.ts";
 
 type Compared = Pick<XThread, "nodes" | "posts">;
 
@@ -54,10 +55,17 @@ export async function fewerXRepliesThanStored(
   return repliesOf(thread) < stored.all || repliesFromOthers(thread) < stored.others;
 }
 
-export function holdsAtLeastAllStoredReplies(itemId: ItemId, thread: Readonly<Compared>): SQL {
+function holdsAllReplies(itemId: ItemId, thread: Readonly<Compared>): SQL {
   return sql`${repliesOf(thread)} >= ${storedReplies(itemId, "all")}`;
 }
 
+export function holdsAtLeastRepliesStoredAt(
+  normalizedUrl: string,
+  thread: Readonly<Compared>,
+): SQL {
+  return holdsAllReplies(ownerOf(normalizedUrl).id, thread);
+}
+
 export function holdsAtLeastStoredXReplies(itemId: number, thread: Readonly<Compared>): SQL {
-  return sql`${holdsAtLeastAllStoredReplies(itemId, thread)} and ${repliesFromOthers(thread)} >= ${storedReplies(itemId, "others")}`;
+  return sql`${holdsAllReplies(itemId, thread)} and ${repliesFromOthers(thread)} >= ${storedReplies(itemId, "others")}`;
 }

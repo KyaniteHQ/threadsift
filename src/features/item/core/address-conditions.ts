@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import type { SQL, SQLWrapper } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import { guardHolds } from "../../../core/kernel/guards.ts";
@@ -26,8 +26,4 @@ export function hasNoThread(normalizedUrl: string): SQL {
 
 export function awaitsThread(normalizedUrl: string): SQL {
   return sql`exists (select 1 from ${items} where ${items.normalizedUrl} = ${normalizedUrl}) and ${hasNoThread(normalizedUrl)}`;
-}
-
-export function itemIdAt(normalizedUrl: string): Readonly<SQLWrapper> {
-  return ownerOf(normalizedUrl).id;
 }

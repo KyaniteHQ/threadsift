@@ -57,7 +57,7 @@ export function closeMatchingJobs(
     itemIds === undefined ? undefined : sql`${jobs.itemId} in (${itemIds})`,
     topicId === undefined ? undefined : eq(jobs.topicId, topicId),
     calledOnce && isNotNull(jobs.singleCall),
-    when && sql`${when}`,
+    when && sql`(${when})`,
   );
   const matching = db.select({ id: jobs.id }).from(jobs).where(and(which, jobOpen()));
 

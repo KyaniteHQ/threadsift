@@ -65,4 +65,39 @@ describe("the candidates for the Related Items of an Item", () => {
       neighbours.toReversed().slice(0, MOST),
     );
   });
+
+  it("leave out an Item of the same Topic that has no Digest any more", async () => {
+    const { db } = instance.core;
+    const [newest = 0, ...older] = neighbours.toReversed();
+
+    instance.database.exec("delete from digests where item_id = ?", newest);
+    assert.deepEqual(await candidateIds(db, source, []), [...older, named[1]]);
+  });
+
+  it("are found by the title, the summary and the Tags of the Digest, best match first, and not by the page", async () => {
+    const [weak, strong, summary, tag] = await pasteInOrder(instance, [
+      ["weak", { title: "Zebra beside many more words that say little", topic: "Beasts" }],
+      ["strong", { title: "Zebra okapi", topic: "Beasts", summary: "Alone." }],
+      [
+        "summary",
+        { title: "Plain", topic: "Beasts", summary: "One okapi walks past a tall tree." },
+      ],
+      ["tag", { title: "Plain", topic: "Beasts", tags: ["tapir"] }],
+      ["page", { title: "Plain", topic: "Beasts", pageTitle: "Zebra", postText: "An okapi." }],
+    ]);
+
+    await nextSweep(instance);
+
+    const ids = async (...terms: ReadonlyArray<string>) => {
+      const found = await candidateIds(instance.core.db, source, terms);
+
+      assert.ok(found !== "indexing");
+
+      return found.filter((id) => !neighbours.includes(id) && !named.includes(id));
+    };
+
+    assert.deepEqual((await ids("zebra", "okapi")).slice(0, 1), [strong]);
+    assert.deepEqual(new Set(await ids("zebra", "okapi")), new Set([strong, weak, summary]));
+    assert.deepEqual(await ids("tapir"), [tag]);
+  });
 });
