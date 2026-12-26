@@ -85,11 +85,15 @@ describe("a Digest that the model writes", () => {
       .rows(z.object({ title: z.string() }), "select title from digests where item_id = ?", id)
       .map(({ title }) => title);
 
-  const digestJobsDone = () =>
+  const jobLoopIdle = () =>
     until(
-      "no Digest job is open",
-      () => instance.database.rowCount("jobs", "kind = 'digest' and state <> 'done'"),
-      (open) => open === 0,
+      "no job is left that the job loop could run now",
+      () =>
+        instance.database.rowCount(
+          "jobs",
+          `state = 'running' or (state = 'queued' and next_attempt_at <= ${String(Date.now())})`,
+        ),
+      (due) => due === 0,
     );
 
   it("asks a busy Provider three times, and only then says that it is down", async () => {
@@ -99,7 +103,7 @@ describe("a Digest that the model writes", () => {
       DIGEST,
     );
 
-    await digestJobsDone();
+    await jobLoopIdle();
     instance.database.exec("delete from digests where item_id = ?", item.id);
     busy = true;
 
@@ -231,7 +235,7 @@ describe("a Digest that the model writes", () => {
 
     const { item } = await toolsOf(instance).paste(url, content);
 
-    await digestJobsDone();
+    await jobLoopIdle();
     assert.deepEqual(titlesOf(item.id), [sent.title]);
   });
 
@@ -267,7 +271,7 @@ describe("a Digest that the model writes", () => {
       DIGEST,
     );
 
-    await digestJobsDone();
+    await jobLoopIdle();
 
     const [input] = await digestInput(instance.core.db, item.id);
 
