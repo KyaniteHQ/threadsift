@@ -6,6 +6,26 @@ import { ANSWER, FACT, THREAD, THREAD_LINK, THREAD_TITLE, THREAD_TOPIC } from ".
 import { savedItem } from "./saved-item.ts";
 import { closeReader, rows } from "./saved-page-flow.ts";
 
+async function loadsTextCodeBeforeAnyItem(page: Page): Promise<void> {
+  const itemAnswers = /\/api\/items/u;
+  const textCode = "**/assets/PostText-*.js";
+  const asked = Promise.withResolvers<null>();
+
+  await page.route(textCode, async (route) => {
+    asked.resolve(null);
+    await route.continue();
+  });
+  await page.route(itemAnswers, async (route) => {
+    await asked.promise;
+    await route.continue();
+  });
+
+  await page.reload();
+  await expect(page.locator(".reader .md").first()).toBeVisible();
+  await page.unroute(itemAnswers);
+  await page.unroute(textCode);
+}
+
 export async function readXThread(page: Page): Promise<void> {
   await savedItem(page.request, {
     url: THREAD_LINK,
@@ -35,5 +55,7 @@ export async function readXThread(page: Page): Promise<void> {
     "https://x.com/bob",
   );
   await expect(reader.locator(".cm-by")).toHaveText(AUTHOR_LABEL);
+  await loadsTextCodeBeforeAnyItem(page);
+  await expect(reader).toContainText(FACT);
   await closeReader(page);
 }

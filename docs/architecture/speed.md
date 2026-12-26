@@ -43,6 +43,11 @@ Code that looks odd here is often fast on purpose, and few tests notice speed, s
 - A search step of a Restore checks its Items in small groups, each with its own guard, because D1 allows 100 bound parameters a statement.
 - A Vault sweep writes the files and the note of an Item together, files first. Ending the sweep after the files sent out one Item a minute. Images read ahead count towards the bytes of the sweep.
 
+## Web app
+
+- The code that draws an Item's text loads together with the Reader (`lazy-pages.tsx`), not after the Item arrives. Once loaded it is used at once (`post-text-module.tsx`) and not through `lazy` or `use`: these suspend even for loaded code, and React then holds the text back until 300 ms after the placeholder.
+- The first list request waits for the session answer, because it names the library that the answer gave.
+
 ## Waits that keep their order
 
 - `readJob` opens a Source only after it knows that there is no captured page, because opening an X post can already hand it to the bot.

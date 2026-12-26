@@ -25,13 +25,15 @@ const loadReader = () => import("../reader/Reader.tsx").then((m) => m.Reader);
 
 let loadedReader: ReaderComponent | null = null;
 
-const readerChunk = once(() =>
-  loadReader().then((reader) => {
+const readerChunk = once(() => {
+  import("../reader/PostText.tsx").catch(NOTHING);
+
+  return loadReader().then((reader) => {
     loadedReader = reader;
 
     return reader;
-  }),
-);
+  });
+});
 
 export function preloadPage(path: string): void {
   const load = itemIdOf(path) === null ? LOAD[pageAt(path).name] : readerChunk;
