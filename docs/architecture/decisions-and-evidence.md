@@ -80,6 +80,18 @@ Triggers raise the revision of an Item, so no writer can forget it. It lives in 
 
 Build the ports for each request, never once for each isolate. Cloudflare reuses an isolate after a deploy that changes only bindings, so a cached port keeps the old `env`. The owner accepts up to 5 ms of CPU for this.
 
+## Proven on a real Worker
+
+On a test install with invented data, 2026-12-26:
+
+- A Restore brought back 80 Items with post texts of 1, 4 and 2 MB and threads whose Kept comments hold 2.4 and 3.2 MB. Every Item and every search answered as before.
+- An Export that ran while Notes were written, Items marked, pasted and deleted held each change made before it finished. Its Restore gave the same library.
+- Word searches from the first seconds of a new deploy, during four Tag merges and after them, gave the same Items.
+- No key followed a redirect of any status, to the same host or another. The Worker's logs held no key, no bot address and no text of a failed answer.
+- Fifteen pages of 540,000 and 921,000 bytes saved almost together were all read, and their isolates stood at up to 229 MiB. That is close to the 250 MiB where Cloudflare stopped a run, so measure again before you raise the byte or tag limit.
+- A rollback to an older version with the same migrations kept reading and writing, and opened the saved secrets. Going forward again kept everything too.
+- The [removal steps](../guides/install-with-an-agent.md#remove-an-install) also worked with files in the bucket (23 files).
+
 ## Worker startup
 
 The entry imports the handlers only when the first event arrives, and the Cloudflare Vite plugin keeps each such import in a file of its own, so a start compiles little. A static import of the handlers made a local start about 180 ms slower (12 starts each, 25 December 2026). No check measures the startup time. Cloudflare refuses an upload that starts too slowly, and the deploy uploads after it has applied the live migrations. `pnpm run build:worker` must not reach Cloudflare or need a token.

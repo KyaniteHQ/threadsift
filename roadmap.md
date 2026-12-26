@@ -15,14 +15,7 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
 
    **Done when** both targets migrate a populated database, a word search finds its Item, and a token that deletes an Item it added today gets no place back.
 
-2. **Prove what could lose data or leak a secret.** Record each result here, and fix what fails.
-   - On a real Worker:
-     - a Restore with a post text over 1,000,000 bytes, and one whose Kept comments pass 2,000,000 bytes (1,060 Items, 21 MB, passed on 2026-12-25)
-     - an Export while the library changes
-     - the memory that a text-heavy page just under the HTML cap needs
-     - a word search on a fresh deploy during a Tag merge
-     - tokens across a redirect, and the address and error text of a bot request in the logs
-   - On Cloudflare: a first install in an account that never used Workers, and a Worker rollback. New installs in an account already in use are proven (2026-12-25).
+2. **Prove a first install in a Cloudflare account that never used Workers.** Only the owner can provide such an account. Record the result with the [other proofs](docs/architecture/decisions-and-evidence.md#proven-on-a-real-worker), and fix what fails.
 
 3. **Publish the read-only demo** at `https://demo.threadsift.app/`, so people can try it without an install. It has its own database and files, an owner key and no Provider.
    - Name the demo in the X developer app description first, and check X's policy on the oEmbed check.

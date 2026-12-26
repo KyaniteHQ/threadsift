@@ -277,7 +277,9 @@ describe("a Digest that the model writes", () => {
 
     assert.ok(input !== undefined);
 
-    vi.spyOn(instance.core.network, "get").mockImplementation(async (_url, signal) => {
+    const network = vi.spyOn(instance.core.network, "get");
+
+    network.mockImplementation(async (_url, signal) => {
       await new Promise((resolve, reject) => {
         setTimeout(resolve, 6000);
         signal.addEventListener("abort", () => {
@@ -294,9 +296,10 @@ describe("a Digest that the model writes", () => {
     await withSteppedClock(async (step) => {
       reading.push(hoppedPage(instance.core, job, input));
 
-      for (let seconds = 0; seconds < 40 && answers.length > 0; seconds += 1) {
-        await setImmediate();
-        await step(1000);
+      for (let requests = 1; requests <= 3; requests += 1) {
+        while (network.mock.calls.length < requests) await setImmediate();
+
+        await step(6000);
       }
     });
 
