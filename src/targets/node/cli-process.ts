@@ -152,9 +152,6 @@ class Execution {
     this.arm(KILL_GRACE_MS, () => {
       this.abandonPipes();
     });
-    setImmediate(() => {
-      this.answer();
-    });
   }
 
   private signalChildGroup(signal: "SIGTERM" | "SIGKILL"): void {

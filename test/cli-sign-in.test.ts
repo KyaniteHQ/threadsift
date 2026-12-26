@@ -1,10 +1,17 @@
 import assert from "node:assert/strict";
+import { mkdtempDisposableSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import { describe, it } from "vitest";
 
+import { claudeCode } from "../src/targets/node/claude-code.ts";
+import { answerWithin, runProcess } from "../src/targets/node/cli-process.ts";
 import { loginStatusOf } from "../src/targets/node/codex-protocol.ts";
+import { Slots } from "../src/targets/node/slots.ts";
 import { signInFrom } from "../src/targets/node/slotted-cli.ts";
 import type { ExitedEnd } from "../src/targets/node/slotted-cli.ts";
+import { withSteppedClock } from "./stepped-clock.ts";
 
 const NO_ALIASES =
   'WARNING: proceeding, even though we could not create PATH aliases: Refusing to create helper binaries under temporary dir "/tmp" (codex_home: AbsolutePathBuf("/tmp/tmp.XINvPv1oxj"))\n';
@@ -35,5 +42,75 @@ describe("the sign-in state read from a finished probe of a CLI", () => {
       ],
       ["signed-in", "signed-out", "unknown", "unknown", "unknown"],
     );
+  });
+});
+
+const claudeRecommends = async (version: string) => {
+  using folder = mkdtempDisposableSync(join(tmpdir(), "threadsift-claude-"));
+
+  writeFileSync(join(folder.path, "claude"), `#!/bin/sh\necho "${version} (Claude Code)"\n`, {
+    mode: 0o755,
+  });
+
+  const cli = await claudeCode(
+    { path: folder.path, configDir: undefined, token: undefined },
+    new Slots(1),
+  );
+
+  return "recommendation" in cli ? (cli.recommendation?.model ?? null) : cli;
+};
+
+describe("Claude Code as an AI Provider", () => {
+  it("is offered with the recommended model from version 2.1.354 on", async () => {
+    const versions = ["1.9.999", "2.1.353", "2.1.354", "2.2.0", "3.0.0"];
+    const recommended = await Promise.all(versions.map((version) => claudeRecommends(version)));
+
+    assert.deepEqual(
+      recommended.map((model) => model !== null),
+      [false, false, true, true, true],
+    );
+  });
+});
+
+it("the answer of a CLI that writes it and ends at once is read whole, also when several run together", async () => {
+  const written = "x".repeat(200_000);
+  const ends = await Promise.all(
+    Array.from({ length: 12 }, () =>
+      runProcess(
+        {
+          binary: "/bin/sh",
+          args: ["-c", "cat"],
+          extraEnv: {},
+          cwd: tmpdir(),
+          stdin: written,
+          stdoutCap: written.length,
+          keepStdout: true,
+        },
+        new AbortController().signal,
+      ),
+    ),
+  );
+
+  assert.deepEqual(
+    ends.map((end) => (end.kind === "exited" ? end.stdout.length : end.kind)),
+    ends.map(() => written.length),
+  );
+});
+
+describe("the question whether a CLI is signed in", () => {
+  it("is answered with unknown after 15 seconds when the CLI does not answer", async () => {
+    await withSteppedClock(async (step) => {
+      const answers: Array<string> = [];
+
+      void answerWithin(
+        new AbortController().signal,
+        () => new Promise<string>(() => {}),
+        "unknown",
+      ).then((answer) => answers.push(answer));
+      await step(14_999);
+      assert.deepEqual(answers, []);
+      await step(1);
+      assert.deepEqual(answers, ["unknown"]);
+    });
   });
 });
