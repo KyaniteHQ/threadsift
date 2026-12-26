@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, it } from "vitest";
 
+import { xVerifications } from "../src/core/schema/schema.ts";
 import { verificationOf } from "../src/core/x-verifications/x-verification-read.ts";
 import {
   verificationAdvanced,
@@ -90,6 +91,31 @@ describe("the stored check of an X thread", () => {
       { thread: FIRST, judged: { [POST]: "verified" } },
     );
     assert.deepEqual(await stateOf(), restarted, "a step of the old check");
+  });
+
+  it("is unreadable when another version of the app wrote its thread or its verdicts", async () => {
+    for (const written of [{ thread: "{" }, { judged: sql`'{"1":"maybe"}'` }]) {
+      await verificationStarted(stored.db, itemId, { thread: FIRST, judged: {}, digest: null });
+      await stored.db.update(xVerifications).set(written).where(eq(xVerifications.itemId, itemId));
+
+      assert.equal(await stateOf(), "unreadable");
+    }
+
+    assert.deepEqual(await verificationOf(stored.db, itemId), { kind: "unreadable", revision: 2 });
+  });
+
+  it("goes on without a Digest that it cannot read", async () => {
+    await stored.db
+      .update(xVerifications)
+      .set({ digest: "{}" })
+      .where(eq(xVerifications.itemId, itemId));
+
+    assert.deepEqual(await stateOf(), {
+      revision: 0,
+      replies: FIRST.replies.length,
+      judged: { [POST]: "verified" },
+      digest: null,
+    });
   });
 
   it("ends only for the revision that the outcome saw", async () => {

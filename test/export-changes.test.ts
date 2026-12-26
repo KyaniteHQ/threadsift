@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { posix } from "node:path";
 
 import { afterEach, beforeEach, describe, it } from "vitest";
 
@@ -35,6 +36,14 @@ describe("changes made while an Export runs are in its zip, however many there a
 
   afterEach(() => instance.close());
 
+  const showImages = (id: number, images: ReadonlyArray<Readonly<{ key: string }>>) => {
+    instance.database.exec(
+      "update items set post_text = ? where id = ?",
+      images.map(({ key }) => `![A picture](/api/files/${key})`).join("\n\n"),
+      id,
+    );
+  };
+
   it("holds a new note for each changed Item and each new image, when they fill more than one slice", async () => {
     const ids = await pasteInOrder(
       instance,
@@ -43,12 +52,18 @@ describe("changes made while an Export runs are in its zip, however many there a
         (_, at) => [`item-${String(at)}`, { title: "Before" }] as const,
       ),
     );
-    const [pictured = 0, removed = 0, crowded = 0, marked = 0] = ids;
+    const [pictured = 0, removed = 0, crowded = 0, marked = 0, illustrated = 0] = ids;
     const { images: large } = imagesOf(pictured, 1, 5, IMAGE_BYTES);
+    const { images: early } = imagesOf(illustrated, 1, 2, 10);
     const { images: small } = imagesOf(crowded, 2, 210, 10);
+
+    await storeImages(instance, { itemId: illustrated, images: early });
+    showImages(illustrated, early);
+
     const exported = await exportChanging(instance, async () => {
       await storeImages(instance, { itemId: pictured, images: large });
       await storeImages(instance, { itemId: crowded, images: small });
+      showImages(pictured, large);
       instance.database.exec(
         "with recursive n(at) as (select 1 union all select at + 1 from n where at < ?) insert into highlights (item_id, exact, prefix, suffix, hint, created_at, status) select ?, 'x' || at, '', '', 0, 1, 'gone' from n",
         HIGHLIGHTS,
@@ -76,6 +91,22 @@ describe("changes made while an Export runs are in its zip, however many there a
 
     for (const { key, bytes } of [...large, ...small]) {
       assertSameBytes(entryOf(entries, nameEndingWith(entries, `/${key}`)), bytes, key);
+    }
+
+    for (const [id, images] of [
+      [pictured, large],
+      [illustrated, early],
+    ] as const) {
+      const [note = ""] = notesOf(entries, id, String.raw`changes/\d+/`);
+      const links = [
+        ...new TextDecoder().decode(entryOf(entries, note)).matchAll(/!\[[^\]]*\]\(<?([^)>]+)/gu),
+      ].map(([, link = ""]) => posix.join(posix.dirname(note), link));
+
+      assert.equal(links.length, images.length);
+      assert.deepEqual(
+        links.filter((link) => !entries.has(link)),
+        [],
+      );
     }
 
     await assertRestoredAlike(instance, entries, ROWS);

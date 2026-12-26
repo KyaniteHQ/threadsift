@@ -50,7 +50,7 @@ describe("answers of Reddit decide whether the saved session stays in use", () =
   };
 
   it("sends the session to Reddit and keeps it when Reddit names the user", async () => {
-    answer = () => new Response(SIGNED_IN);
+    answer = () => new Response(SIGNED_IN.padEnd(THREAD_CONTENT_BYTES));
 
     assert.equal(await verified(), "ok");
     assert.deepEqual(reddit.asked, [
@@ -66,9 +66,10 @@ describe("answers of Reddit decide whether the saved session stays in use", () =
     assert.equal(saved().state, "expired");
   });
 
-  it("keeps the session after a refusal, and after an answer that is too long to read whole", async () => {
+  it("keeps the session after a refusal, a page, and an answer that is too long to read whole", async () => {
     for (const unclear of [
       () => new Response(null, { status: 403 }),
+      () => new Response("<!doctype html><title>Down for maintenance</title>"),
       () => new Response("{}".padEnd(THREAD_CONTENT_BYTES + 1)),
     ]) {
       answer = unclear;

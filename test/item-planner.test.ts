@@ -40,6 +40,18 @@ describe("the planner finds every saved Item, so an Export or the Vault leaves n
     assert.equal(await isFound(planOf, DELETED), false);
   });
 
+  it("reads an Item anew when asked for it a second time", async () => {
+    const planOf = planner();
+    const [id = 0] = SAVED;
+    const before = await planOf(id);
+
+    instance.database.script(
+      `insert into topics (id, key, name) values (1, 'later', 'Later'); update items set topic_id = 1 where id = ${String(id)};`,
+    );
+
+    assert.deepEqual([before?.links.topicId, (await planOf(id))?.links.topicId], [null, 1]);
+  });
+
   it("asked for all at once", async () => {
     const planOf = planner();
     const found = await Promise.all(SAVED.map((id) => isFound(planOf, id)));

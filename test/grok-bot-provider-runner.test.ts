@@ -3,12 +3,14 @@ import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 
 import { executeClaimed } from "../src/core/compose/jobs.ts";
+import { MINUTE_MS } from "../src/core/contract/time-units.ts";
 import { KIND_CASES } from "./bot-kinds-cases.ts";
 import type { KindCase } from "./bot-kinds-cases.ts";
 import { botInstance, openJobOf, selectGrokBot } from "./bot-kinds-fixtures.ts";
+import { GROK_BOT_IN_FLIGHT, openJob, relatedLibrary } from "./bot-task-fixtures.ts";
 import { answered } from "./bot-task-http.ts";
 import { jobRow, taskRow, topicFailures } from "./bot-task-rows.ts";
-import { generationOf } from "./grok-bot-provider-fixtures.ts";
+import { generationOf, occupyBot } from "./grok-bot-provider-fixtures.ts";
 import { claimedAgain, retryAfterTimeout, unansweredClaim } from "./grok-bot-provider-walk.ts";
 import type { Instance } from "./instance.ts";
 
@@ -41,6 +43,27 @@ async function libraryOnBot(instance: Instance, kindCase: KindCase): Promise<num
 
   return owner;
 }
+
+it("asks again a minute later while the bot holds as many tasks as it may", async (t) => {
+  const instance = await botInstance();
+
+  t.onTestFinished(() => instance.close());
+
+  const { source } = await relatedLibrary(instance);
+
+  await selectGrokBot(instance);
+  occupyBot(instance, GROK_BOT_IN_FLIGHT);
+
+  const job = await openJob(instance, source);
+  const before = Date.now();
+
+  await executeClaimed(instance.core, job);
+
+  const { state, attempts, next_attempt_at: due } = jobRow(instance, job.id);
+
+  assert.deepEqual([state, attempts], ["queued", 0]);
+  assert.ok(due >= before + MINUTE_MS && due <= Date.now() + MINUTE_MS);
+});
 
 describe("with Grok Bot saved as the Provider the production runner counts a kind's attempts as the lifecycle says", () => {
   for (const kindCase of KIND_CASES) {

@@ -2,14 +2,21 @@ import assert from "node:assert/strict";
 
 import { describe, it } from "vitest";
 
+import { MIN_ARTICLE_WORDS } from "../src/core/contract/limits.ts";
 import { parseLink } from "../src/core/contract/links.ts";
 import { PageReadTimeout } from "../src/core/kernel/page-read-timeout.ts";
 import { PageUnreadable } from "../src/core/kernel/page-unreadable.ts";
-import { detailsOfPage, readOrTimeOut } from "../src/features/source/core/details.ts";
+import {
+  detailsOfPage,
+  detailsOfSuppliedPage,
+  readOrTimeOut,
+} from "../src/features/source/core/details.ts";
 import { isByAuthor, threadNodesOf } from "../src/features/source/core/thread-parse.ts";
 import type { NodeEntry } from "../src/features/source/core/thread-parse.ts";
 
 const ADDRESS = "https://example.com/story";
+
+const LONG = new AbortController().signal;
 
 const comment = (id: string, author: string, authorId?: string): NodeEntry => ({
   kind: "comment",
@@ -48,28 +55,48 @@ describe("the replies of a thread", () => {
   });
 });
 
-const pageRead = (cut: boolean) =>
+const readerOf = (title: string, words: number, deadlines: Array<AbortSignal> = []) => {
+  const reading = (_page: unknown, _url: unknown, deadline?: AbortSignal) => {
+    if (deadline !== undefined) deadlines.push(deadline);
+
+    return Promise.resolve({
+      title,
+      author: null,
+      words,
+      postText: "Many words.",
+      postedAt: null,
+      videos: [],
+      images: [],
+    });
+  };
+
+  return {
+    maxHtmlBytes: 1,
+    title: () => Promise.resolve(title),
+    article: reading,
+    page: (page: unknown) => reading(page, null),
+    words: () => Promise.resolve(words),
+  };
+};
+
+const pageRead = (cut: boolean, pages = readerOf("A story", 1000), deadline = LONG) =>
   detailsOfPage(
-    {
-      maxHtmlBytes: 1,
-      title: () => Promise.resolve("A story"),
-      article: () =>
-        Promise.resolve({
-          title: "A story",
-          author: null,
-          words: 1000,
-          postText: "Many words.",
-          postedAt: null,
-          videos: [],
-          images: [],
-        }),
-      page: () => Promise.reject(new Error("No page was sent")),
-      words: () => Promise.resolve(1000),
-    },
+    pages,
     { kind: "page", url: ADDRESS, text: "<p>Many words.</p>", html: true, cut },
     parseLink(ADDRESS),
-    AbortSignal.timeout(1000),
+    deadline,
   );
+
+const redditKindOf = async (words: number) => {
+  const read = await detailsOfSuppliedPage(
+    readerOf("A post", words),
+    { title: "A post", markdown: "Log in to read." },
+    "https://www.reddit.com/r/science/comments/q1/a_post/",
+    LONG,
+  );
+
+  return read.status === "ok" ? read.found.content?.kind : read.status;
+};
 
 describe("a fetched page", () => {
   it("is an article when it was read to its end, and only a link when it was cut", async () => {
@@ -78,6 +105,31 @@ describe("a fetched page", () => {
     assert.ok(whole.status === "ok" && cut.status === "ok");
     assert.equal(whole.found.content?.kind, "article");
     assert.equal(cut.found.content?.kind, "link");
+  });
+
+  it("is only a link when it has few words, and nothing when it has no title", async () => {
+    const few = await pageRead(false, readerOf("A story", MIN_ARTICLE_WORDS - 1));
+
+    assert.ok(few.status === "ok");
+    assert.equal(few.found.content?.kind, "link");
+    assert.deepEqual(await pageRead(false, readerOf("", 20)), { status: "no-title" });
+  });
+
+  it("is read for as long as the whole fetch may take", async () => {
+    const deadlines: Array<AbortSignal> = [];
+
+    await pageRead(false, readerOf("A story", 1000, deadlines), LONG);
+    assert.deepEqual(
+      deadlines.map((deadline) => deadline === LONG),
+      [true],
+    );
+  });
+
+  it("gives a Reddit post no text when the page that the browser sent holds only a few words", async () => {
+    assert.deepEqual(
+      [await redditKindOf(MIN_ARTICLE_WORDS - 1), await redditKindOf(MIN_ARTICLE_WORDS)],
+      ["empty-page", "page"],
+    );
   });
 });
 

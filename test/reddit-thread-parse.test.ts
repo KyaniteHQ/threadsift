@@ -76,6 +76,40 @@ it("reads no text from a removed post, and refuses a linked comment that was rem
   }
 });
 
+it("refuses a comment whose stored row would be too long, and says so", () => {
+  const parsed = parseRedditThread(
+    [threadOf("p1", {}, [comment("c1", POST, [], "\u0001".repeat(400_000))])],
+    { postId: "p1", commentId: undefined, community: "links" },
+  );
+
+  assert.match(JSON.stringify(parsed), /the stored row of .* is longer than/u);
+});
+
+it("drops a comment that only agrees, and keeps one that begins the same way", () => {
+  const bodies = [
+    "Thanks!",
+    "Thanks, the second step was wrong.",
+    "+1",
+    "This works on Linux too.",
+  ];
+  const parsed = parseRedditThread(
+    [
+      threadOf(
+        "p1",
+        {},
+        bodies.map((body, at) => comment(`c${String(at)}`, POST, [], body)),
+      ),
+    ],
+    { postId: "p1", commentId: undefined, community: "links" },
+  );
+
+  assert.ok(parsed.kind === "thread");
+  assert.deepEqual(
+    parsed.thread.nodes.map(({ body }) => body),
+    [null, bodies[1], null, bodies[3]],
+  );
+});
+
 const more = (parent: string, children: ReadonlyArray<string>) => ({
   kind: "more",
   data: { parent_id: parent, children },

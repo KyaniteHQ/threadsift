@@ -6,8 +6,8 @@ import { join } from "node:path";
 
 const PYTHON_LISTING = [
   "import sys, zipfile",
-  "names = zipfile.ZipFile(sys.argv[1]).namelist()",
-  "print(len(names), names[-1])",
+  "files = zipfile.ZipFile(sys.argv[1]).infolist()",
+  "print(len(files), files[-1].filename, '%d-%02d-%02d' % files[-1].date_time[:3])",
 ].join("\n");
 
 export function listedByPython(zip: Uint8Array): string {

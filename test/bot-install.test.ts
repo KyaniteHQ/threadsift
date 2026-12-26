@@ -88,6 +88,14 @@ describe("Settings shows what the bot last reported about its install", () => {
     );
   });
 
+  it("compares releases as numbers, so bot-v9 is older than a release with two digits", async () => {
+    const report = { version: "bot-v9", skill: "bot-v9", refused: null };
+
+    assert.ok(releaseNumber(expected) > 9);
+    assert.equal((await instance.sendWithToken(token, "PUT", REPORT_PATH, report)).status, 200);
+    assert.equal((await updateView(instance)).bot.state, "waits");
+  });
+
   it("takes no report from the token that a newer bot token replaced", async () => {
     const replaced = token;
 
