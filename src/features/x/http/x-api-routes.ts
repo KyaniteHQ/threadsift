@@ -100,7 +100,7 @@ const limitsRoute = createRoute({
     ),
     200: jsonBody(
       XApiSettingsViewSchema,
-      "The settings after the limits are saved. A read sends no request whose worst case could pass what is left of the Item's limit for the UTC day or of the limit for the UTC day.",
+      "The settings after the limits are saved. A read that waited for the next UTC day tries again at once. A read sends no request whose worst case could pass what is left of the Item's limit for the UTC day or of the limit for the UTC day.",
     ),
   },
 });

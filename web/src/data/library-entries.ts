@@ -8,6 +8,8 @@ export const MODEL_LAYOUTS = "threadsift.model-layouts.";
 
 export const READING_ITEM = "threadsift.reading.";
 
+export const READING_PLACES = "threadsift:reading-places";
+
 export const PREFIXES = [NOTE_DRAFTS, RESTORE_FINGERPRINTS, MODEL_LAYOUTS, READING_ITEM] as const;
 
 export type StoragePrefix = (typeof PREFIXES)[number];

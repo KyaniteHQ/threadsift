@@ -7,7 +7,6 @@ import { libraryOf, reduceSession, startSession } from "../web/src/data/session-
 import { keptGlobals } from "./kept-globals.ts";
 import { noteLibraryAsAnotherTab } from "./note-storage.ts";
 import { drawn, lastDrawn, openOn, reactPage } from "./react-page.ts";
-import { pause } from "./until.ts";
 
 const { createElement, useLayoutEffect } = await import("react");
 
@@ -115,8 +114,7 @@ describe("the first session read of a page load", () => {
 
       t.onTestFinished(keptGlobals(["addEventListener"]));
       Object.defineProperty(globalThis, "addEventListener", { configurable: true, value: ignored });
-      noteLibraryAsAnotherTab("after-the-restore");
-      await pause(5);
+      noteLibraryAsAnotherTab("after-the-restore", Date.now() - 1);
 
       const { close } = await openOn(page, createElement(Screen, { draws }));
 

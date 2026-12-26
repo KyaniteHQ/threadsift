@@ -88,4 +88,16 @@ export async function filled(
   return ids;
 }
 
-export const TODAY = startOfUtcDay(Date.now());
+export async function onOneDay(run: (today: number) => Promise<void>): Promise<void> {
+  const today = startOfUtcDay(Date.now());
+
+  try {
+    await run(today);
+  } catch (error) {
+    const now = startOfUtcDay(Date.now());
+
+    if (now === today) throw error;
+
+    await run(now);
+  }
+}

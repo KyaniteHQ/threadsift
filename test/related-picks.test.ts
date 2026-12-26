@@ -13,6 +13,7 @@ import { pickJobs } from "./related-pick-tasks.ts";
 
 const SOURCE = { title: "Quasar lattice", topic: "Stars" };
 const OLD = "An earlier reason";
+const LONG_ONES = 15;
 const MINUTE_MS = 60_000;
 
 const SentSchema = z.object({
@@ -25,18 +26,27 @@ describe("the Related Items that the model picks", () => {
   let model: Listening;
   let picked: ReadonlyArray<number>;
   let asked: Array<number>;
+  let candidates: ReadonlyArray<number>;
+  let duringCall: () => void;
 
   beforeEach(async () => {
     picked = [];
     asked = [];
+    candidates = [];
+    duringCall = () => {};
     model = await chatModel(({ input }) => {
       const sent = SentSchema.safeParse(JSON.parse(input));
 
       if (!sent.success) return { lines: [], unchanged: true };
 
       asked.push(sent.data.source.id);
+      candidates = sent.data.candidates.map(({ id }) => id);
 
-      return { picks: picked.map((item) => ({ item, reason: `Reason ${String(item)}` })) };
+      const picks = picked.map((item) => ({ item, reason: `Reason ${String(item)}` }));
+
+      duringCall();
+
+      return { picks };
     });
     instance = await Instance.start({ secretKey: SECRET_KEY });
     await instance.setUp();
@@ -125,6 +135,42 @@ describe("the Related Items that the model picks", () => {
     assert.equal(await queuedBy([next]), 1);
   });
 
+  it("are asked for again when a candidate got another Digest while the model answered", async () => {
+    const source = await paste(instance, "source", SOURCE);
+    const [first = 0, second = 0] = await others(2);
+
+    picked = [first];
+    duringCall = () => {
+      instance.database.exec("update digests set id = 7000 where item_id = ?", first);
+      picked = [second];
+      duringCall = () => {};
+    };
+    await pickedAgain(source);
+
+    assert.deepEqual(asked, [source, source]);
+    assert.deepEqual(
+      pairsOf(instance, source).map(({ related_id: id }) => id),
+      [second],
+    );
+  });
+
+  it("can be a candidate with a short Summary behind longer ones that fill the question", async () => {
+    const source = await paste(instance, "source", SOURCE);
+    const short = await paste(instance, "short", { title: "Nearby", topic: "Stars" });
+    const long = await pasteInOrder(
+      instance,
+      Array.from({ length: LONG_ONES }, (_, at) => [
+        `long-${String(at)}`,
+        { title: `Quasar ${String(at)}`, topic: "Stars", summary: "word ".repeat(239).trim() },
+      ]),
+    );
+
+    await pickedAgain(source);
+
+    assert.equal(candidates.at(-1), short);
+    assert.ok(candidates.length > 1 && candidates.length < long.length);
+  });
+
   it("are none when the model picks none, and then the old ones go without a Log entry", async () => {
     const source = await paste(instance, "source", SOURCE);
     const [old = 0] = await others(1);
@@ -149,7 +195,7 @@ describe("the Related Items that the model picks", () => {
     assert.deepEqual(pairsOf(instance, source), []);
   });
 
-  it("wait one minute while the search is still indexing", async () => {
+  it("wait one minute while the search is still indexing, which counts as no attempt", async () => {
     const source = await paste(instance, "source", SOURCE);
 
     const beside = await paste(instance, "beside", { title: "-", noDigest: true });
@@ -172,6 +218,10 @@ describe("the Related Items that the model picks", () => {
     const next = await until("the pick waits", wait, (at) => at > before + MINUTE_MS / 2);
 
     assert.ok(next >= before + MINUTE_MS && next <= Date.now() + MINUTE_MS);
+    assert.deepEqual(
+      pickJobs(instance, source).map(({ attempts }) => attempts),
+      [0],
+    );
     assert.deepEqual(asked, []);
   });
 });

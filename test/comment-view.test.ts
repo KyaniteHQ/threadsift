@@ -155,6 +155,23 @@ const causeOf = (outcome: ThreadReport["digest"]["outcome"], stored: boolean, pr
   return view.filter === "unfiltered" ? view.cause : view.filter;
 };
 
+it("shows the place of a parent that was not saved before its reply", () => {
+  const { nodes } = commentsViewOf([{ ...COMMENT, id: "b", parentId: "a" }], {
+    reported: null,
+    archive: null,
+    published: false,
+    digest: { outcome: "none", stored: false, provider: true, eligible: true },
+  });
+
+  assert.deepEqual(
+    nodes.map(({ kind, id }) => [kind, id]),
+    [
+      ["stub", "a"],
+      ["comment", "b"],
+    ],
+  );
+});
+
 it("names why the comments are unfiltered, a running or failed Digest before an older stored one", () => {
   assert.deepEqual(
     [

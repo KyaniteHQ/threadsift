@@ -157,7 +157,7 @@ describe.for(PROVIDERS)("a task for %s", ([provider, reply]) => {
 
     assert.equal(bodies.length, 1);
     assert.ok(execution.kind === "refused" && "retryAt" in execution);
-    assert.ok(execution.retryAt >= before + 60_000);
+    assert.ok(execution.retryAt >= before + 60_000 && execution.retryAt <= Date.now() + 60_000);
   });
 });
 

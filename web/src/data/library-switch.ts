@@ -2,7 +2,7 @@ import { heldDraftKeys, releaseDraft } from "../base/draft-memory.ts";
 import { local, storedKeys, tab, unstore } from "../base/storage-change.ts";
 import { acrossTabs, enteredBefore, laterThan, markEntered } from "./entered-library.ts";
 import type { Observation } from "./entered-library.ts";
-import { PREFIXES, databaseOfKey } from "./library-entries.ts";
+import { PREFIXES, READING_PLACES, databaseOfKey } from "./library-entries.ts";
 import { dropDraftText } from "./note-drafts.ts";
 import { dropSavesWhere } from "./save-memory.ts";
 import { NOTE_DRAFTS, reconcileDrafts } from "./unsaved-notes.ts";
@@ -63,6 +63,7 @@ export function enterDatabase(
 function forget(): void {
   markEntered(null, Date.now());
   removeEntriesWhere((key) => PREFIXES.some((prefix) => key.startsWith(prefix)));
+  unstore(tab, READING_PLACES);
 }
 
 export function forgetLibraryEntries(signedOut: () => boolean): Promise<void> {
@@ -75,6 +76,8 @@ export function forgetTabNotesOfOtherLibraries(): void {
   const entered = enteredBefore();
 
   if (entered === null) return;
+
+  if (entered.database === null) unstore(tab, READING_PLACES);
 
   const ofAnotherLibrary = (key: string): boolean => {
     const owner = databaseOfKey(key);

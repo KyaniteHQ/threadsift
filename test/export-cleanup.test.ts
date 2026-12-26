@@ -98,6 +98,23 @@ it("finishes a removal that was cut off, and calls no Export expired while its f
   assert.deepEqual(await shown(), ["expired", 0]);
 });
 
+it("shows an Export as no longer ready before the first of its files goes", async (t) => {
+  const { instance, shown } = await storedExport(t, "ready", null);
+  const { files } = instance.core;
+  const remove = files.delete.bind(files);
+  const before: Array<unknown> = [];
+
+  instance.database.exec("update exports set finished_at = ?", Date.now() - 2 * DAY_MS);
+  vi.spyOn(files, "delete").mockImplementation(async (keys) => {
+    before.push(await shown());
+
+    return remove(keys);
+  });
+  await cleanExports(instance.core);
+  assert.deepEqual(before, [["removing", 1]]);
+  assert.deepEqual(await shown(), ["expired", 0]);
+});
+
 it("forgets the logged library changes once no Export is running", async (t) => {
   const { instance } = await storedExport(t, "running", null);
   const logged = () => instance.database.rowCount("library_changes");

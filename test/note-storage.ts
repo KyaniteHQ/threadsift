@@ -14,8 +14,8 @@ export const enter = (database: string) =>
 
 const STORES = ["sessionStorage", "localStorage"] as const;
 
-export function noteLibraryAsAnotherTab(database: string | null): void {
-  localStorage.setItem("threadsift.database", JSON.stringify({ database, askedAt: Date.now() }));
+export function noteLibraryAsAnotherTab(database: string | null, askedAt = Date.now()): void {
+  localStorage.setItem("threadsift.database", JSON.stringify({ database, askedAt }));
 }
 
 export function withFreshStorage(): void {

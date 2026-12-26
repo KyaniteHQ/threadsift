@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, it, vi } from "vitest";
 import { z } from "zod";
 
 import { executeClaimed } from "../src/core/compose/jobs.ts";
+import { MINUTE_MS } from "../src/core/contract/time-units.ts";
 import { MAX_STALE_REQUEUES } from "../src/core/jobs/job-retry.ts";
 import { networkResponseOf, wireResponseOf } from "../src/core/kernel/network.ts";
 import { hoppedPage } from "../src/features/digest/core/digest-hop.ts";
@@ -16,6 +17,7 @@ import { generationOf } from "./grok-bot-provider-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { jobRow, untilRetried } from "./job-fixtures.ts";
 import { saveProvider, until } from "./library-fixtures.ts";
+import { listening } from "./loopback-server.ts";
 import type { Listening } from "./loopback-server.ts";
 import { hopThreadOf, toolsOf, withoutComments } from "./one-hop-fixtures.ts";
 import { outsideServer } from "./outside-server.ts";
@@ -130,6 +132,39 @@ describe("a Digest that the model writes", () => {
       ["queued", 2, 0],
       ["done", 3, 1],
     ]);
+  });
+
+  it("waits as long as a busy Provider asks for, which counts as no attempt", async () => {
+    const provider = await listening(() =>
+      Response.json({}, { status: 503, headers: { "retry-after": "600" } }),
+    );
+
+    try {
+      await saveProvider(instance, `${provider.url}/v1`);
+
+      const started = Date.now();
+      const { item } = await toolsOf(instance).paste(
+        redditAddressOf("model8"),
+        hopThreadOf("model8", { selftext: "Text." }),
+      );
+      const [job] = await until(
+        "the Digest job waits",
+        () =>
+          instance.database.rows(
+            z.object({ due: z.number(), attempts: z.number() }),
+            "select next_attempt_at as due, attempts from jobs where kind = 'digest' and state = 'queued' and item_id = ? and next_attempt_at > ?",
+            item.id,
+            Date.now() + MINUTE_MS,
+          ),
+        (jobs) => jobs.length > 0,
+      );
+
+      assert.ok(job !== undefined);
+      assert.ok(job.due >= started + 10 * MINUTE_MS && job.due <= Date.now() + 10 * MINUTE_MS);
+      assert.equal(job.attempts, 0);
+    } finally {
+      await provider.stop();
+    }
   });
 
   it("covers the linked page of a post that has no text and no comments of its own", async () => {

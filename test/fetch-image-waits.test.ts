@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { setTimeout as delay } from "node:timers/promises";
+import { setImmediate } from "node:timers/promises";
 
 import { afterAll, beforeAll, describe, it, vi } from "vitest";
 import { z } from "zod";
@@ -15,7 +15,6 @@ import { paste } from "./library-fixtures.ts";
 import { ARTICLE } from "./reading-fixtures.ts";
 import { withSteppedClock } from "./stepped-clock.ts";
 
-const SLOW_COUNT_MS = 250;
 const WORDS = 4321;
 
 const PICTURES = "![a](https://pictures.invalid/a.png) ![b](https://pictures.invalid/b.png)";
@@ -101,7 +100,7 @@ describe("a fetched article whose pictures or word count are slow", () => {
 
   it("keeps the word count of a long article, also when the time of the fetch is over", async () => {
     const words = vi.fn<PageReader["words"]>(async (_markdown, signal) => {
-      await delay(SLOW_COUNT_MS);
+      await setImmediate();
 
       if (signal.aborted) throw new PageReadTimeout();
 

@@ -7,10 +7,11 @@ import {
 } from "../../../src/core/contract/reading-progress.ts";
 import type { ReadingProgress } from "../../../src/core/contract/reading-progress.ts";
 import { WholeCount } from "../../../src/core/contract/whole-count.ts";
-import { changeStorage, readStorage } from "../base/storage-change.ts";
+import { readStorage, tab } from "../base/storage-change.ts";
+import { storeInLibrary } from "../data/entered-library.ts";
+import { READING_PLACES } from "../data/library-entries.ts";
 import { atEnd, scrolledFraction } from "./reading-progress.ts";
 
-const STORAGE_KEY = "threadsift:reading-places";
 export const FOLDED = ".cm-fold.folded";
 const ANCHORS = ".rd-head, .rd-agent, .rd-note, .rel-entry, .md > *";
 const BAR_FALLBACK_HEIGHT = 56;
@@ -65,16 +66,14 @@ export interface PlaceOwner {
 
 function readPlaces(database: string): ReadonlyArray<Place> {
   return readStorage(() => {
-    const stored = PlacesSchema.parse(JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? "null"));
+    const stored = PlacesSchema.parse(JSON.parse(sessionStorage.getItem(READING_PLACES) ?? "null"));
 
     return stored.database === null || stored.database === database ? stored.places : [];
   }, []);
 }
 
 function writePlaces(database: string, places: ReadonlyArray<Place>): void {
-  changeStorage(() => {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ database, places }));
-  });
+  storeInLibrary(tab, database, READING_PLACES, JSON.stringify({ database, places }));
 }
 
 export function placeOf({ database, itemId }: PlaceOwner): Anchor | null {

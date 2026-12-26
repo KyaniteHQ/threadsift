@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it, vi } from "vitest";
 
 import { sweep } from "../src/core/compose/sweep.ts";
+import { temporaryPrefix } from "../src/core/contract/file-keys.ts";
 import { atClock } from "./clock-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { storedItem } from "./reading-fixtures.ts";
@@ -73,7 +74,11 @@ describe("the sweep that runs beside the queue", () => {
     const id = await storedItem(instance.core.db);
     const { files } = instance.core;
     const folder = `items/${String(id)}/`;
-    const own = [`${folder}img-5-2-0.png`, `${folder}post-5-2.md`];
+    const own = [
+      `${folder}${temporaryPrefix("a".repeat(24))}img-5-2-1.png`,
+      `${folder}img-5-2-0.png`,
+      `${folder}post-5-2.md`,
+    ];
     const stray = [`${folder}img-5-1-0.png`, `${folder}post-4-2.md`];
 
     instance.database.exec(

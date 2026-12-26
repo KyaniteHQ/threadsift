@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, it } from "vitest";
 import { z } from "zod";
 
 import { MINUTE_MS } from "../src/core/contract/time-units.ts";
+import { markAttemptsSpent } from "../src/core/digest-state/digest-marker.ts";
 import { owedDigest } from "../src/core/digest-state/digest-opening.ts";
 import {
   DIGEST_VIEW_COLUMNS,
@@ -154,6 +155,34 @@ describe("the state of the Digests", () => {
     assert.deepEqual(
       (await shown("stored")).map(({ id }) => id),
       [older, same, ahead],
+    );
+  });
+
+  it("fails with the reason of the last attempt, not of an earlier one", async () => {
+    const itemId = await storedItem(stored.db);
+
+    queued(itemId, NOW);
+
+    const job = rows().count("select id as n from jobs");
+
+    for (const refusal of ["unreachable", "no-json"]) {
+      rows().exec(
+        "insert into ai_tasks (kind, item_id, job_id, inputs, input_revision, executor, attempts, deadline, state, refusal) values ('digest', ?, ?, '{}', 1, 'openai-compatible', 1, 1, 'failed', ?)",
+        itemId,
+        job,
+        refusal,
+      );
+    }
+
+    await stored.db.batch([
+      markAttemptsSpent(stored.db, { id: job, itemId, attemptSupplied: null }),
+    ]);
+    assert.deepEqual(
+      await stored.db
+        .select({ marker: items.digestMarker })
+        .from(items)
+        .where(eq(items.id, itemId)),
+      [{ marker: "answer-unusable" }],
     );
   });
 

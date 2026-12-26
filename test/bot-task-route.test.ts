@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 
 import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
 
+import { RELATED_MAX } from "../src/core/contract/related-contract.ts";
 import { HOUR_MS } from "../src/core/contract/time-units.ts";
 import { readWorld } from "./ai-task-read-http.ts";
 import type { ReadWorld } from "./ai-task-read-http.ts";
@@ -9,6 +10,7 @@ import { answerOf, pastDeadline, pickedFor, picksFor, retireTasks } from "./bot-
 import { answered, errorOf } from "./bot-task-http.ts";
 import { applied, sentRelatedTask, step, taskAfterStart } from "./bot-task-lifecycle.ts";
 import { jobRow, taskRow } from "./bot-task-rows.ts";
+import { pasteInOrder } from "./library-fixtures.ts";
 
 describe("the result route answers each status of its contract and writes nothing on a refusal", () => {
   let instance: ReadWorld["instance"];
@@ -134,6 +136,26 @@ describe("the result route answers each status of its contract and writes nothin
     assert.equal(taskRow(instance, task.id).answered_at, null);
     assert.equal(taskRow(instance, task.id).result, null);
     assert.equal((await answered(instance, task, valid())).status, 204);
+  });
+
+  it("answers 400 to six picks, also when all six were sent as candidates", async () => {
+    const more = await pasteInOrder(
+      instance,
+      Array.from({ length: RELATED_MAX - 1 }, (_, at) => [
+        `more-${String(at)}`,
+        { title: `Quasar lattice ${String(at)}`, tags: ["quasar"] },
+      ]),
+    );
+    const task = await fresh();
+    const picks = [...library.candidates, ...more].map((item) => ({ item, reason: "A reason." }));
+
+    assert.equal(picks.length, RELATED_MAX + 1);
+
+    const refused = await answered(instance, task, answerOf({ picks }));
+
+    assert.equal(refused.status, 400, refused.text);
+    assert.equal(taskRow(instance, task.id).answered_at, null);
+    assert.equal((await answered(instance, task, answerOf({ picks: picks.slice(1) }))).status, 204);
   });
 
   it("makes the job due at once when the bot reports an error", async () => {

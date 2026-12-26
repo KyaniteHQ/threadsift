@@ -10,7 +10,7 @@ import { accept, propose } from "./accept-fixtures.ts";
 import { caseOf } from "./bot-kinds-cases.ts";
 import { answeredAs, botInstance, openJobOf } from "./bot-kinds-fixtures.ts";
 import { Instance } from "./instance.ts";
-import { paste } from "./library-fixtures.ts";
+import { paste, pasteInOrder } from "./library-fixtures.ts";
 import { keepPassage, textHolding } from "./lost-highlight-fixtures.ts";
 import { seedPair } from "./related-fixtures.ts";
 import { proposeTopics, topicId } from "./topic-accept-fixtures.ts";
@@ -175,6 +175,35 @@ describe("each change of the library queues the Vault notes that show it", () =>
   it("queues the Index for the first Digest of an Item, and not for one that keeps its Topic", async () => {
     assert.ok((await queuedByDigest("First.")).includes("index 0"));
     assert.ok(!(await queuedByDigest("Second.")).includes("index 0"));
+  });
+
+  it("queues the Items that link to an Item without a Digest when its page has a new title", async () => {
+    const page = { title: "-", noDigest: true } as const;
+    const bare = await paste(instance, "bare", { ...page, pageTitle: "One" });
+
+    seedPair(instance, first, bare, 0, "Both are about stones.");
+
+    const queued = await queuedBy(() => paste(instance, "bare", { ...page, pageTitle: "Two" }));
+
+    holdsAll(queued, [`item ${String(first)}`]);
+  });
+
+  it("queues the Topic for a Digest with the same title when a Known disagreement rested on the old one", async () => {
+    const clash = { title: "Clash", topic: "Metals" };
+    const pair = await pasteInOrder(instance, [
+      ["clash-one", clash],
+      ["clash-two", clash],
+    ]);
+    const again = (summary: string) =>
+      queuedBy(() => paste(instance, "clash-one", { ...clash, summary }));
+    const metals = `topic ${String(topicId(instance, "Metals"))}`;
+
+    assert.ok(!(await again("Second.")).includes(metals));
+    instance.database.exec(
+      "insert into disagreement_pins (low_item_id, high_item_id, low_digest, high_digest, reason, created_at) select low.item_id, high.item_id, low.id, high.id, 'They differ.', 1 from digests as low, digests as high where low.item_id = ? and high.item_id = ?",
+      ...pair,
+    );
+    holdsAll(await again("Third."), [metals]);
   });
 
   it("queues the Items that link to a deleted Item, its Topic and the Index", async () => {

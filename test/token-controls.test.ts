@@ -4,8 +4,11 @@ import { describe, it } from "vitest";
 import type { TestContext } from "vitest";
 
 import { SETTINGS } from "../web/src/base/access-text.ts";
+import { fetchTokens } from "../web/src/data/access-api.ts";
+import { useTokenSection } from "../web/src/settings/use-tokens.ts";
 import { givenElement } from "./given-element.ts";
-import { losingAnswersOf } from "./hook-page.ts";
+import { drawnHook, losingAnswersOf } from "./hook-page.ts";
+import { createAgentToken } from "./mcp-client.ts";
 import { openOn, reactPage } from "./react-page.ts";
 import { typeInto } from "./typing.ts";
 import { until } from "./until.ts";
@@ -45,6 +48,23 @@ describe("the screens that create an agent token", () => {
     await until(() => shown(SETTINGS.revealPaste));
     assert.equal(page.querySelector("input[name=token-name]"), null);
     assert.equal(page.querySelector("form"), null);
+    await close();
+  });
+
+  it("list no token after all were revoked", async (t) => {
+    const { instance, answerAgain } = await lost(t);
+
+    answerAgain();
+    await createAgentToken(instance, "one");
+    await createAgentToken(instance, "two");
+
+    const initial = { kind: "ready", view: await fetchTokens() } as const;
+    const { form, close } = await drawnHook(page, () => useTokenSection(initial));
+
+    assert.equal(form().tokens.length, 2);
+    await form().bulk.run();
+    await until(() => form().bulk.done);
+    assert.deepEqual(form().tokens, []);
     await close();
   });
 });
