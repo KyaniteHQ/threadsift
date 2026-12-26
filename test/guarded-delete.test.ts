@@ -40,13 +40,16 @@ for (const target of TARGETS) {
     const now = Date.now();
     const signIn = await signInOf(instance);
     const shown = { itemRevision: 5, signIn, notAfter: now + SOON_MS };
-    const [late] = [{ notAfter: now - 1000 }, { notAfter: now + 24 * 60 * BOUND_MS }];
+    const late = { notAfter: now - 1000 };
+    const early = { notAfter: now + 2 * BOUND_MS };
     const item = { id, revision: 5 };
     const changed = { status: 409, code: "item-changed", item };
     const otherSignIn = { status: 409, code: "signed-in-again" };
     const otherLibrary = { status: 412, code: "library-changed" };
     const REFUSED: ReadonlyArray<readonly [string, number, Press, object]> = [
       ["an older revision", id, { itemRevision: 4 }, changed],
+      ["an older revision after the deadline", id, { itemRevision: 4, ...late }, changed],
+      ["a deadline too far ahead", id, early, { status: 409, code: "too-early", item }],
       ["a passed deadline", id, late, { status: 409, code: "too-late", item }],
       ["another library", id, { library: "other" }, otherLibrary],
       ["another sign-in", id, { signIn: "another" }, otherSignIn],

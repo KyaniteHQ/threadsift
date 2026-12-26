@@ -8,6 +8,9 @@ import { REDDIT_THREAD, paste } from "./library-fixtures.ts";
 import { outsideServer } from "./outside-server.ts";
 
 const [POSTS, COMMENTS] = REDDIT_THREAD.map(({ data }) => data.children);
+const MANY_COMMENTS = Array.from({ length: 1200 }, (_, at) =>
+  (COMMENTS ?? []).map(({ kind, data }) => ({ kind, data: { ...data, id: `c${String(at + 1)}` } })),
+).flat();
 const REF = { postId: "q1", commentId: undefined, community: "science" };
 
 const READ_MS = 5000;
@@ -46,8 +49,11 @@ describe("a Reddit thread read from the archive", () => {
 
       await bothAsked.promise;
 
+      const { pathname, searchParams } = new URL(url);
+      const limit = Number(searchParams.get("limit"));
+
       return Response.json({
-        data: new URL(url).pathname === POST_PATH ? posts.map((post) => post) : COMMENTS,
+        data: pathname === POST_PATH ? posts.map((post) => post) : MANY_COMMENTS.slice(0, limit),
       });
     });
   });
@@ -70,7 +76,7 @@ describe("a Reddit thread read from the archive", () => {
     assert.equal(thread?.title, "A thread");
     assert.deepEqual(
       thread.nodes.map(({ id }) => id),
-      ["c1"],
+      MANY_COMMENTS.map(({ data }) => data.id),
     );
   });
 
@@ -91,6 +97,26 @@ describe("a Reddit thread read from the archive", () => {
       refused = false;
       bothAsked.resolve();
     }
+  });
+
+  it("asks nothing for an Item whose thread the library holds", async () => {
+    const held = await paste(instance, "with-a-thread", {
+      title: "Thread",
+      url: "https://www.reddit.com/r/science/comments/q1/a_thread/",
+      content: JSON.stringify(REDDIT_THREAD),
+    });
+
+    outside.asked.length = 0;
+    assert.equal(
+      await archivedThread(
+        { db: instance.core.db, network: outside.network },
+        held,
+        REF,
+        AbortSignal.timeout(READ_MS),
+      ),
+      null,
+    );
+    assert.deepEqual(outside.asked, []);
   });
 
   it("asks nothing when the setting is off", async () => {

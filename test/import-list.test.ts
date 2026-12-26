@@ -4,7 +4,7 @@ import { describe, it } from "vitest";
 
 import { BatchRequestSchema } from "../src/core/contract/batch-wire.ts";
 import { BATCH_LINKS_MAX } from "../src/core/contract/import-contract.ts";
-import { nextBatch, parseImportList } from "../src/core/contract/import-list.ts";
+import { nextBatch, parseImportList, resumeOf } from "../src/core/contract/import-list.ts";
 import { BODY_LIMIT_BYTES } from "../src/core/contract/limits.ts";
 import { IMPORT_BATCH_RESOLVED } from "../web/src/base/write-deadlines.ts";
 import { runImport } from "../web/src/import/import-run.ts";
@@ -22,6 +22,8 @@ const run = { report: () => {}, waiting: () => {}, signal: new AbortController()
 function heldLinks(length: number): ReadonlyArray<string> {
   return Array.from({ length }, (_, index) => `https://held.test/${String(index)}`);
 }
+
+const line = (at: number) => ({ first: at, last: at });
 
 describe("an Import that the web app runs against the Instance", () => {
   it("saves every link when the list needs more than one batch", async (t) => {
@@ -150,6 +152,29 @@ describe("the Import list parser turns literal text into the links the batch cal
       { lines: { first: 5, last: 5 }, text: "/r/selfhosted/comments/abc/x/" },
       { lines: { first: 6, last: 6 }, text: "no link here" },
     ]);
+  });
+
+  it("keeps every line of a link that the list holds more than once", () => {
+    const list = parseImportList(
+      ["https://example.com/a", "https://example.com/b", "https://example.com/a"].join("\n"),
+    );
+
+    assert.deepEqual(list.links, ["https://example.com/a", "https://example.com/b"]);
+    assert.deepEqual(list.rows, [[line(1), line(3)], [line(2)]]);
+  });
+
+  it("goes on from the saved place, and is complete when that place is the end of the list", () => {
+    assert.deepEqual(
+      [null, "0", "2", "3", "4", "x"].map((cursor) => resumeOf(cursor, 3)),
+      [
+        { kind: "fresh" },
+        { kind: "fresh" },
+        { kind: "partial", done: 2 },
+        { kind: "complete" },
+        { kind: "complete" },
+        { kind: "fresh" },
+      ],
+    );
   });
 
   it("cuts a batch before one more link than its limits must be resolved first", () => {

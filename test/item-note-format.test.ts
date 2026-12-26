@@ -3,7 +3,11 @@ import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 
 import { FILE_ROUTE, itemFileKey } from "../src/core/contract/file-keys.ts";
-import { ITEM_NOTE_FORMAT, itemNote } from "../src/features/item-note/core/item-note.ts";
+import {
+  ITEM_NOTE_FORMAT,
+  itemNote,
+  noteFileName,
+} from "../src/features/item-note/core/item-note.ts";
 
 const IMAGE = itemFileKey(7, "img-1-0-0.png");
 const OMITTED = itemFileKey(8, "img-1-0-0.png");
@@ -184,4 +188,22 @@ describe("the layout of an Item note", () => {
       "raise ITEM_NOTE_FORMAT and add its layouts here",
     );
   });
+});
+
+it("names a note file by its title in any script, cut at 80 characters and 240 bytes", () => {
+  const names: ReadonlyArray<readonly [string | null, string]> = [
+    ["Backing up: SQLite, safely!", "backing-up-sqlite-safely"],
+    ["Yedekleme ÇOK önemli", "yedekleme-çok-önemli"],
+    ["バックアップの方法", "バックアップの方法"],
+    ["a".repeat(100), "a".repeat(80)],
+    [`${"a".repeat(79)} b`, "a".repeat(79)],
+    ["𠀋".repeat(70), "𠀋".repeat(60)],
+    ["?!", "item"],
+    [null, "item"],
+  ];
+
+  assert.deepEqual(
+    names.map(([title]) => noteFileName(title)),
+    names.map(([, slug]) => `note-${slug}.md`),
+  );
 });

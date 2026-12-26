@@ -5,6 +5,7 @@ import {
   mkdtempDisposableSync,
   readFileSync,
   readdirSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -42,6 +43,8 @@ describe("Folder mode writes a mounted vault folder and owns only the files it w
 
   const write = (files: ReadonlyArray<VaultChange>) =>
     target().write({ files, current: lease.current });
+
+  const heldKind = async () => (await target().files(ITEM)).map(({ held }) => held.kind);
 
   const inVault = (path: string) => join(vault, path);
 
@@ -86,5 +89,34 @@ describe("Folder mode writes a mounted vault folder and owns only the files it w
     assert.equal(existsSync(inVault("Other")), false);
     assert.equal(existsSync(inVault("escape.md")), false);
     assert.equal(existsSync(join(root, "escape.md")), false);
+  });
+
+  it("stops before the next file when its claim is lost partway", async () => {
+    const second = "Threadsift/items/2/note-2.md";
+    const current = () => Promise.resolve(!existsSync(inVault(NOTE)));
+
+    await assert.rejects(
+      target().write({ files: [note("first"), note("second", second)], current }),
+      { reason: "stale" },
+    );
+    assert.equal(existsSync(inVault(NOTE)), true);
+    assert.equal(existsSync(inVault(second)), false);
+  });
+
+  it("knows its own published note beside the receipt of a write that was cut off", async () => {
+    const receipts = inVault("Threadsift/.written/items/1");
+    const receipt = join(receipts, "note-1.md");
+    const pending = `${receipt}.pending`;
+
+    await write([note("mine")]);
+    assert.deepEqual(readdirSync(receipts), ["note-1.md"]);
+
+    writeFileSync(pending, "not published yet");
+    assert.deepEqual(await heldKind(), ["ours"]);
+
+    renameSync(receipt, join(root, "kept"));
+    renameSync(pending, receipt);
+    renameSync(join(root, "kept"), pending);
+    assert.deepEqual(await heldKind(), ["ours"]);
   });
 });

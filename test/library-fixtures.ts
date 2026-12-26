@@ -77,10 +77,10 @@ export function unrevised<Shown extends { readonly revision: number }>(
   return items.map(({ revision: _revision, ...shown }) => shown);
 }
 
-export async function saveProvider(instance: Instance): Promise<void> {
+export async function saveProvider(instance: Instance, baseUrl = REFUSED_ADDRESS): Promise<void> {
   const saved = await instance.send("PUT", "/api/settings/ai", {
     provider: "openai-compatible",
-    baseUrl: REFUSED_ADDRESS,
+    baseUrl,
     model: "offline",
     key: "not-used",
   });

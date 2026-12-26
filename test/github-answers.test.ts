@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 
 import { afterAll, beforeAll, beforeEach, describe, it, vi } from "vitest";
+import { z } from "zod";
 
 import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { GITHUB_WAIT } from "../src/core/contract/job-contract.ts";
@@ -20,6 +21,8 @@ const RESET_SECONDS = Math.floor(Date.now() / 1000) + 600;
 
 const refused = (message: string, headers: Readonly<Record<string, string>> = {}) =>
   Response.json({ message }, { status: 403, headers });
+
+const LARGE_README = "0123456789abcdef".repeat(36_000);
 
 const USED_UP = { "x-ratelimit-remaining": "0", "x-ratelimit-reset": String(RESET_SECONDS) };
 
@@ -46,6 +49,12 @@ const ANSWERS: Readonly<Record<string, () => Response>> = {
   [`${ELSEWHERE}/moved`]: () => refused("API rate limit exceeded", USED_UP),
   [`${API}/repos/owner/used-up`]: () => refused("API rate limit exceeded", USED_UP),
   [`${API}/repos/owner/too-fast`]: () => refused("You have exceeded a secondary rate limit."),
+  [`${API}/repos/owner/reset-later`]: () =>
+    refused("API rate limit exceeded", { ...USED_UP, "retry-after": "60" }),
+  [`${API}/repos/owner/retry-later`]: () =>
+    refused("API rate limit exceeded", { ...USED_UP, "retry-after": "1200" }),
+  [`${API}/repos/owner/large`]: () => publicRepository("large"),
+  [`${API}/repos/owner/large/readme`]: () => readmeAnswer("README.md", LARGE_README),
   [`${API}/repos/owner/forbidden`]: () => refused("Resource not accessible"),
   [`${API}/repos/owner/revoked`]: () => new Response(null, { status: 401 }),
   [`${API}/rate_limit`]: () => new Response(null, { status: 401 }),
@@ -96,15 +105,24 @@ describe("answers of GitHub decide where the token goes, how long to wait and wh
 
   const ports = () => ({ ...instance.core, network: github.network });
 
-  const fetched = (name: string) =>
+  const fetched = (name: string, attempts = 0) =>
     fetchedOfRepository(
       ports(),
-      0,
+      attempts,
       `https://github.com/owner/${name}`,
       AbortSignal.timeout(DEADLINE_MS),
     );
 
   const cooldowns = () => instance.database.rowCount("github_cooldown");
+
+  const waits = async (attempts: number) => {
+    instance.database.exec("delete from github_cooldown");
+
+    const before = Date.now();
+    const { until } = z.object({ until: z.number() }).parse(await fetched("too-fast", attempts));
+
+    return Math.floor((until - before) / MINUTE_MS);
+  };
 
   it("sends the token to the API only, and takes no rate limit from another host", async () => {
     assert.deepEqual(await fetched("moved"), { status: "status" });
@@ -142,6 +160,21 @@ describe("answers of GitHub decide where the token goes, how long to wait and wh
     instance.database.exec("delete from github_cooldown");
     assert.deepEqual(await fetched("forbidden"), { status: "status" });
     assert.equal(cooldowns(), 0);
+  });
+
+  it("waits until the later of the reset and the retry that one answer names", async () => {
+    assert.partialDeepStrictEqual(await fetched("reset-later"), { until: RESET_SECONDS * 1000 });
+
+    instance.database.exec("delete from github_cooldown");
+
+    const before = Date.now();
+    const { until } = z.object({ until: z.number() }).parse(await fetched("retry-later"));
+
+    assert.ok(until >= before + 20 * MINUTE_MS && until <= Date.now() + 20 * MINUTE_MS);
+  });
+
+  it("waits two minutes, and never longer, when a limit without a time comes again", async () => {
+    assert.deepEqual([await waits(1), await waits(4)], [2, 2]);
   });
 
   it("names the token when GitHub rejects it", async () => {
@@ -190,6 +223,13 @@ describe("answers of GitHub decide where the token goes, how long to wait and wh
     assert.equal(renamed.found.content.readme, README);
   });
 
+  it("reads a README of more than half a megabyte", async () => {
+    const large = await fetched("large");
+
+    assert.ok(large.status === "ok" && large.found.content?.kind === "github-repo");
+    assert.equal(large.found.content.readme, LARGE_README);
+  });
+
   it("counts a rate limit that the README of a renamed repository met", async () => {
     assert.partialDeepStrictEqual(await fetched("renamed-limited"), {
       status: "waiting",
@@ -223,5 +263,15 @@ describe("answers of GitHub decide where the token goes, how long to wait and wh
 
     assert.partialDeepStrictEqual(await saved("mirror"), facts);
     assert.partialDeepStrictEqual(await saved("bare"), { title: "Owner/bare", postText: null });
+  });
+
+  it("saves a repository without a README also when the Instance holds no token", async () => {
+    assert.equal((await instance.send("DELETE", "/api/settings/github")).status, 200);
+
+    const bare = await fetched("bare");
+
+    assert.ok(bare.status === "ok" && bare.found.content?.kind === "github-repo");
+    assert.equal(bare.found.content.readme, null);
+    assert.equal(github.asked[0]?.authorization, null);
   });
 });
