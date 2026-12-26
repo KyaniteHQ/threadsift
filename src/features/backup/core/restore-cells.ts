@@ -12,21 +12,33 @@ function isJson(text: string): boolean {
   }
 }
 
+export type CellRule = (cell: unknown) => boolean;
+
+export function ruleOf(schema: z.ZodType): CellRule {
+  return (cell) => schema.safeParse(cell).success;
+}
+
+function isWhole(cell: unknown): cell is number {
+  return Number.isSafeInteger(cell);
+}
+
 const Names = z.array(z.string()).optional();
 
 function valueOf(
   { name, columnType, primary }: Readonly<{ name: string; columnType: string; primary: boolean }>,
   values: ReadonlyArray<string>,
-): z.ZodType {
+): CellRule {
   switch (columnType) {
     case "SQLiteInteger":
-      return primary ? z.number().int().max(RESTORE_ID_LIMIT) : z.number().int();
+      return primary ? (cell) => isWhole(cell) && cell >= 1 && cell <= RESTORE_ID_LIMIT : isWhole;
     case "SQLiteBoolean":
-      return z.union([z.literal(0), z.literal(1)]);
+      return (cell) => cell === 0 || cell === 1;
     case "SQLiteTextJson":
-      return z.string().refine((text) => isJson(text));
+      return (cell) => typeof cell === "string" && isJson(cell);
     case "SQLiteText":
-      return values.length === 0 ? z.string() : z.string().refine((text) => values.includes(text));
+      return values.length === 0
+        ? (cell) => typeof cell === "string"
+        : (cell) => typeof cell === "string" && values.includes(cell);
     default:
       throw new Error(`Column ${name} has the type ${columnType}, which a restore does not read`);
   }
@@ -41,8 +53,11 @@ export function cellOf(
     enumValues: unknown;
   }>,
   declared: z.ZodType | undefined,
-) {
-  const cell = declared ?? valueOf(column, Names.parse(column.enumValues) ?? []);
+): CellRule {
+  const holds =
+    declared === undefined
+      ? valueOf(column, Names.parse(column.enumValues) ?? [])
+      : ruleOf(declared);
 
-  return column.notNull ? cell : cell.nullable();
+  return column.notNull ? holds : (cell) => cell === null || holds(cell);
 }

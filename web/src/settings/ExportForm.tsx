@@ -1,7 +1,10 @@
 import { useState } from "react";
 
 import type { ExportStatus } from "../../../src/core/contract/export-contract.ts";
-import { SETTING_ACTIONS, SETTING_NOTE } from "../kit/SettingParts.tsx";
+import { itemPath } from "../../../src/core/contract/item-path.ts";
+import { UNTITLED } from "../../../src/core/contract/reader-text.ts";
+import { InternalLink } from "../kit/InternalLink.tsx";
+import { SETTING_ACTIONS, SETTING_LINK, SETTING_NOTE } from "../kit/SettingParts.tsx";
 import { SettingsResult } from "../kit/SettingsForm.tsx";
 import { MAIN_BUTTON, SwapButton } from "../kit/SwapButton.tsx";
 import { BackupFailure, BackupNote, BackupState } from "./BackupState.tsx";
@@ -60,9 +63,32 @@ function openOf(view: ExportStatus): string | null {
 }
 
 function warningsOf(view: ExportStatus): ReadonlyArray<string> {
-  const oversize = view.state === "ready" ? oversizeLabel(view.entries, view.zipBytes) : null;
+  if (view.state !== "ready") return [];
 
-  return oversize === null ? [] : [oversize];
+  const oversize = oversizeLabel(view);
+
+  return [
+    ...(view.refusedRecords === 0 ? [] : [EXPORT_TEXT.refused]),
+    ...(oversize === null ? [] : [oversize]),
+  ];
+}
+
+function RefusedItems({ view }: Readonly<{ view: ExportStatus }>) {
+  if (view.state !== "ready" || view.refusedItems.length === 0) return null;
+
+  return (
+    <ul role="list" className="m-0 flex list-none flex-col items-start gap-s2 p-0">
+      {view.refusedItems.map(({ id, title }) => (
+        <li key={id}>
+          <InternalLink className={SETTING_LINK} to={itemPath(id)}>
+            <span dir="auto" className="wrap-anywhere">
+              {title ?? UNTITLED}
+            </span>
+          </InternalLink>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 function State({ view }: Readonly<{ view: ExportStatus }>) {
@@ -91,6 +117,7 @@ function State({ view }: Readonly<{ view: ExportStatus }>) {
           </>
         )}
       </BackupState>
+      <RefusedItems view={view} />
       <BackupFailure text={view.state === "failed" ? failureLabel(view.failure) : null} />
     </>
   );

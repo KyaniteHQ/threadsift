@@ -256,7 +256,12 @@ export async function buildSlice(
     files: [...files, ...ended.files],
     stream: CHANGES_STREAM,
     cursor: 0,
-    tally: { ...tally, changes: ended.changes, unfinished: ended.unfinished },
+    tally: {
+      ...tally,
+      changes: ended.changes,
+      unfinished: ended.unfinished,
+      refused: ended.refused,
+    },
     finished: ended.quietAfter !== null,
     quietAfter: ended.quietAfter,
   };

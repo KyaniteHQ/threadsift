@@ -15,6 +15,7 @@ import { rowWithHighestId } from "../../../core/kernel/database.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { exportRuns } from "../../../core/schema/schema.ts";
 import type { ExportRow } from "../../../core/schema/schema.ts";
+import { titledItems } from "../../item/core/digest-reads.ts";
 import { exportRootName } from "./export-format.ts";
 import { STREAM_LIST } from "./export-records.ts";
 import { storedZip, zipSize } from "./export-zip.ts";
@@ -27,9 +28,9 @@ function shown(run: Readonly<ExportRow>): boolean {
   );
 }
 
-function readyStatus(run: Readonly<ExportRow>): ExportStatus {
+async function readyStatus(db: Database, run: Readonly<ExportRow>): Promise<ExportStatus> {
   const { id, createdAt } = run;
-  const { unfinished } = tallyOf(run);
+  const { unfinished, refused } = tallyOf(run);
 
   if (run.finishedAt === null || unfinished === null) {
     throw new Error(
@@ -49,6 +50,9 @@ function readyStatus(run: Readonly<ExportRow>): ExportStatus {
     suppliedDigests: unfinished.suppliedDigests > 0,
     pendingPages: unfinished.pendingPages > 0,
     zipBytes: zipSize(run),
+    directoryBytes: run.dirBytes,
+    refusedRecords: refused.count,
+    refusedItems: refused.itemIds.length === 0 ? [] : await titledItems(db, refused.itemIds),
   };
 }
 
@@ -75,7 +79,7 @@ export async function exportStatus(db: Database): Promise<ExportStatus> {
         openItems: openItemsRecorded(resumableTally(run) ?? NO_TALLY),
       };
     case "ready":
-      return readyStatus(run);
+      return readyStatus(db, run);
 
     case "failed": {
       if (!isShownFailure(run.failure)) {
