@@ -12,6 +12,8 @@ import { heldOutside } from "./x-passage-highlights.ts";
 import { passageCut } from "./x-passage.ts";
 import type { PassageCut } from "./x-passage.ts";
 
+const QUOTE_MARKS = /^[> ]+/u;
+
 interface StoredPassage {
   readonly posts: ReadonlyArray<Readonly<typeof xPosts.$inferSelect>>;
   readonly held: ReadonlyArray<Readonly<HighlightRow>>;
@@ -43,8 +45,8 @@ function unsavedPhotos(
   const failed = files.flatMap(({ id, key }) => (key === null ? [id] : []));
   const lines = parts.flatMap(({ kind, text }) =>
     text
-      .split(PHOTO_NOT_SAVED)
-      .slice(1)
+      .split("\n")
+      .filter((line) => line.replace(QUOTE_MARKS, "") === PHOTO_NOT_SAVED)
       .map(() => kind === "cut"),
   );
 

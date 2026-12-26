@@ -64,7 +64,15 @@ async function attempted(
         ? replyCopiesWithdrawn(db, itemId, replyIds, now)
         : dependentsWithdrawn(db, itemId, now),
     redigest,
-    counted: { removed: repliesStored(db, itemId, replyIds), refreshed: 0 },
+    counted: {
+      removed: repliesStored(
+        db,
+        itemId,
+        replyIds,
+        shown.posts.map(({ id }) => id),
+      ),
+      refreshed: 0,
+    },
   };
   const withdrawn = await partWithdrawn(ports, itemId, part, { now, holding });
 

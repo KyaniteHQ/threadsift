@@ -177,19 +177,26 @@ export async function passageWithdrawalRead(db: Database, itemId: number) {
   };
 }
 
-export function repliesStored(db: Database, itemId: number, ids: ReadonlyArray<string>) {
+export function repliesStored(
+  db: Database,
+  itemId: number,
+  ids: ReadonlyArray<string>,
+  passages: ReadonlyArray<string> = [],
+) {
+  const counted = ids.filter((id) => !passages.includes(id));
+
   const stored = () =>
     db
       .selectDistinct({ id: threadComments.id })
       .from(threadComments)
-      .where(and(xRepliesOf(itemId), among(threadComments.id, ids)));
+      .where(and(xRepliesOf(itemId), among(threadComments.id, counted)));
   const marked = db
     .selectDistinct({ id: sql<string>`${highlights.commentId}`.as("id") })
     .from(highlights)
     .where(
       and(
         eq(highlights.itemId, itemId),
-        among(highlights.commentId, ids),
+        among(highlights.commentId, counted),
         notInArray(highlights.commentId, stored()),
       ),
     );

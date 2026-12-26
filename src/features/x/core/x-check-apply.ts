@@ -2,14 +2,7 @@ import type { ComplianceResult } from "../../../core/contract/x-compliance-contr
 import { removeRetiredExportFiles } from "../../../core/export-runs/export-removal.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { sameLibraryOpen } from "./x-check-lease.ts";
-import {
-  leftOutOf,
-  passagesOf,
-  passagesOrDigestedOf,
-  repliesOf,
-  repliesOrMarkedOf,
-  rootItemsOf,
-} from "./x-check-locate.ts";
+import { goneParts, leftOutOf, passagesOf, repliesOf, rootItemsOf } from "./x-check-locate.ts";
 import type { Stored } from "./x-check-locate.ts";
 import { refreshedItems } from "./x-check-refresh.ts";
 import { withdrawnPost } from "./x-check-withdraw.ts";
@@ -54,21 +47,12 @@ async function planned(
 ): Promise<Plan> {
   const deleted = idsOf(results, "delete");
   const edited = idsOf(results, "rehydrate");
-  const [
-    goneRoots,
-    editedRoots,
-    editedReplies,
-    editedPassages,
-    gonePassages,
-    goneReplies,
-    leftOut,
-  ] = await Promise.all([
+  const [goneRoots, editedRoots, editedReplies, editedPassages, gone, leftOut] = await Promise.all([
     rootItemsOf(db, deleted),
     rootItemsOf(db, edited),
     repliesOf(db, edited),
     passagesOf(db, edited),
-    passagesOrDigestedOf(db, deleted),
-    repliesOrMarkedOf(db, deleted),
+    goneParts(db, deleted),
     leftOutOf(db, edited),
   ]);
   const absent = new Set(goneRoots);
@@ -79,13 +63,19 @@ async function planned(
 
   return {
     absent: [...absent],
-    passages: byItem(gonePassages, absent),
-    dropped: byItem(goneReplies, absent),
+    passages: byItem(gone.passages, absent),
+    dropped: byItem(gone.replies, absent),
     edited: [...changed].filter((itemId) => !absent.has(itemId)),
     editedDigested: [...new Set(leftOut.map(({ itemId }) => itemId))].filter(
       (itemId) => !absent.has(itemId) && !changed.has(itemId),
     ),
   };
+}
+
+const REMOVAL_PASSES = 3;
+
+function removes({ absent, passages, dropped }: Readonly<Plan>): boolean {
+  return absent.length + passages.length + dropped.length > 0;
 }
 
 function removed(
@@ -96,11 +86,33 @@ function removed(
 ): Promise<Withdrawn> {
   const phases = [
     () => inTurn(absent, (itemId) => withdrawnPost(ports, itemId, "absent", now, holding)),
-    () => inTurn(passages, ([itemId, ids]) => withdrawnPassages(ports, itemId, ids, now, holding)),
     () => inTurn(dropped, ([itemId, ids]) => droppedReplies(ports, itemId, ids, now, holding)),
+    () => inTurn(passages, ([itemId, ids]) => withdrawnPassages(ports, itemId, ids, now, holding)),
   ];
 
   return inTurn(phases, (phase) => phase());
+}
+
+async function removedAll(
+  ports: Readonly<WithdrawPorts>,
+  plan: Readonly<Plan>,
+  deletions: ReadonlyArray<Readonly<ComplianceResult>>,
+  now: number,
+  holding: Readonly<TimedHolding>,
+  passesLeft = REMOVAL_PASSES,
+): Promise<Withdrawn> {
+  if (!removes(plan)) return "withdrawn";
+  if (passesLeft === 0) return "held";
+  if ((await removed(ports, plan, now, holding)) === "held") return "held";
+
+  return removedAll(
+    ports,
+    await planned(ports.db, deletions),
+    deletions,
+    now,
+    holding,
+    passesLeft - 1,
+  );
 }
 
 export async function appliedResults(
@@ -118,12 +130,8 @@ export async function appliedResults(
   if (!(await sameLibraryOpen(db, holding.lease))) return { kind: "held" };
 
   const deletions = results.filter(({ action }) => action === "delete");
-  const removes = plan.absent.length + plan.passages.length + plan.dropped.length > 0;
-  const movedMeanwhile = async (): Promise<Withdrawn> =>
-    removes ? removed(ports, await planned(db, deletions), now, holding) : "withdrawn";
   const phases = [
-    () => removed(ports, plan, now, holding),
-    movedMeanwhile,
+    () => removedAll(ports, plan, deletions, now, holding),
     () =>
       refreshedItems(ports, { itemIds: plan.edited, digested: false }, now, holding, downloadedAt),
     () =>
@@ -140,7 +148,7 @@ export async function appliedResults(
 
   if (!(await sameLibraryOpen(db, holding.lease))) return { kind: "held" };
 
-  if (removes) {
+  if (removes(plan)) {
     await removeRetiredExportFiles(ports);
   }
 

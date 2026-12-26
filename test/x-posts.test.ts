@@ -209,7 +209,7 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
       const { id: itemId } = await stored(
         thread([], { id, text: "Its own words.\n\nA photo was not saved." }),
         quoted,
-        `Quoted words.\n\n${unsaved}`,
+        `The line "A photo was not saved." is quoted here.\n\n${unsaved}`,
       );
 
       instance.database.exec(
@@ -232,7 +232,7 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
     },
   );
 
-  it("attaches a Highlight of a whole post again when the post has its first words back", async () => {
+  it("attaches a Highlight of a whole post again when a longer post holds its words", async () => {
     const id = "1000000000000000281";
     const words = thread([], { id, text: "Every word of a short post." });
     const first = await stored(words, null);
@@ -242,7 +242,7 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
     await marked(first, "Every word of a short post.");
     await stored(thread([], { id, text: "Something else." }), null);
     assert.deepEqual(await status(), ["unattached"]);
-    await stored(words, null);
+    await stored(thread([], { id, text: "Every word of a short post. Here is an update." }), null);
     assert.deepEqual(await status(), ["attached"]);
   });
 

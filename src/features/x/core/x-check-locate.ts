@@ -86,20 +86,15 @@ export function repliesOf(
   return inChunks(ids, (json) => replies(db, json));
 }
 
-export function repliesOrMarkedOf(
-  db: Database,
-  ids: ReadonlyArray<string>,
-): Promise<ReadonlyArray<Stored>> {
-  return inChunks(ids, (json) => {
-    const marked = markedXReplies(db).as("marked");
+function repliesOrMarked(db: Database, json: string) {
+  const marked = markedXReplies(db).as("marked");
 
-    return replies(db, json).union(
-      db
-        .select({ itemId: marked.itemId, id: marked.id })
-        .from(marked)
-        .where(amongJson(marked.id, json)),
-    );
-  });
+  return replies(db, json).union(
+    db
+      .select({ itemId: marked.itemId, id: marked.id })
+      .from(marked)
+      .where(amongJson(marked.id, json)),
+  );
 }
 
 function passages(db: Database, json: string) {
@@ -125,11 +120,20 @@ function leftOut(db: Database, json: string) {
     .where(and(eq(items.source, "x"), amongJson(digestXPosts.id, json)));
 }
 
-export function passagesOrDigestedOf(
+export async function goneParts(
   db: Database,
   ids: ReadonlyArray<string>,
-): Promise<ReadonlyArray<Stored>> {
-  return inChunks(ids, (json) => passages(db, json).union(leftOut(db, json)));
+): Promise<Readonly<{ passages: ReadonlyArray<Stored>; replies: ReadonlyArray<Stored> }>> {
+  const found = await Promise.all(
+    jsonArrays(ids.map((id) => JSON.stringify(id))).map((json) =>
+      db.batch([passages(db, json).union(leftOut(db, json)), repliesOrMarked(db, json)]),
+    ),
+  );
+
+  return {
+    passages: found.flatMap(([inText]) => inText),
+    replies: found.flatMap(([, answers]) => answers),
+  };
 }
 
 export function leftOutOf(

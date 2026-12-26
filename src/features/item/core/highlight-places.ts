@@ -33,12 +33,14 @@ export function memoProjection(): Project {
   };
 }
 
-function placeWithdrawn({ status, prefix, suffix }: Readonly<HighlightRow>): boolean {
-  return status === "gone" && prefix === "" && suffix === "";
+const WITHDRAWN_HINT = 1;
+
+function placeWithdrawn({ status, prefix, suffix, hint }: Readonly<HighlightRow>): boolean {
+  return status === "gone" && prefix === "" && suffix === "" && hint > 0;
 }
 
 function postAnchor(row: Readonly<HighlightRow>, text: string): Anchor {
-  return placeWithdrawn(row) && text !== row.exact
+  return placeWithdrawn(row)
     ? { status: "gone" }
     : anchorIn(text, { ...row, hint: row.start ?? row.hint });
 }
@@ -68,6 +70,7 @@ interface Place {
   readonly start: number | null;
   readonly prefix?: string | undefined;
   readonly suffix?: string | undefined;
+  readonly hint?: number | undefined;
 }
 
 function placeOf(row: Readonly<HighlightRow>, anchor: Anchor): Place {
@@ -87,6 +90,7 @@ function placeWrites(db: Database, itemId: number, places: ReadonlyArray<Place>)
         start: sql`json_extract(place.value, '$.start')`,
         prefix: sql`coalesce(json_extract(place.value, '$.prefix'), ${highlights.prefix})`,
         suffix: sql`coalesce(json_extract(place.value, '$.suffix'), ${highlights.suffix})`,
+        hint: sql`coalesce(json_extract(place.value, '$.hint'), ${highlights.hint})`,
       })
       .from(sql`json_each(${JSON.stringify(batch)}) as place`)
       .where(
@@ -143,7 +147,12 @@ export function reanchoredPost(
           ? null
           : selectorAt(projection, place.start, codePointCount(row.exact));
 
-      return { ...place, prefix: context?.prefix ?? "", suffix: context?.suffix ?? "" };
+      return {
+        ...place,
+        prefix: context?.prefix ?? "",
+        suffix: context?.suffix ?? "",
+        hint: place.start ?? WITHDRAWN_HINT,
+      };
     }),
   );
 }
