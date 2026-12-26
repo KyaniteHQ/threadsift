@@ -65,6 +65,7 @@ Triggers raise the revision of an Item, so no writer can forget it. It lives in 
 ## Markdown and HTML limits
 
 - The Worker's `MAX_HTML_BYTES` protects the 128 MB of an isolate, a limit that `cf dev` does not enforce. Text-heavy pages just above the cap reached 194 MiB, so measure before you raise it.
+- One Worker isolate runs several jobs on one thread, and reading a page near the cap holds that thread for seconds. So the 8 seconds of a hop in `fetch-guard.ts` are 32 short waits, not one timer: a held thread uses up one wait. With one timer, 5 of 20 such pages saved together failed as `timeout` on Cloudflare, although their answer was there.
 - The stock GFM autolink rule takes quadratic time: 26 seconds for a 1 MB paragraph of short lines. `DATA_RUN` and `DELIMITER_OVERFLOW` guard against it, and the owner chose their cap of 20,000. Lines of escapes after a lone `[` stay quadratic.
 - `DATA_RUN` copies where micromark's `initializeText` ends a token. Compare the two after a micromark update, because no test notices a difference.
 - The Reader's `PostText` and `projectText` both parse with `GFM_PLUGINS`, or the quotes of Highlights stop matching the text.

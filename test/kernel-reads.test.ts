@@ -168,6 +168,27 @@ describe("a page fetched over the network", () => {
       vi.useRealTimers();
     }
   });
+
+  it("is still read when another job held the thread past the 8 seconds and the answer was already there", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+
+    try {
+      const answered = Promise.withResolvers<null>();
+      const outcome = reading(async (url, signal, headers) => {
+        await answered.promise;
+        signal.throwIfAborted();
+
+        return redirecting(0)(url, signal, headers);
+      });
+
+      vi.advanceTimersToNextTimer();
+      answered.resolve(null);
+
+      assert.equal((await outcome).kind, "page");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("rows sent to the database in one statement", () => {
