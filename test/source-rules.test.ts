@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 
 import { parseLink } from "../src/core/contract/links.ts";
-import { detailsOfPage } from "../src/features/source/core/details.ts";
+import { PageReadTimeout } from "../src/core/kernel/page-read-timeout.ts";
+import { PageUnreadable } from "../src/core/kernel/page-unreadable.ts";
+import { detailsOfPage, readOrTimeOut } from "../src/features/source/core/details.ts";
 import { isByAuthor, threadNodesOf } from "../src/features/source/core/thread-parse.ts";
 import type { NodeEntry } from "../src/features/source/core/thread-parse.ts";
 
@@ -41,6 +43,7 @@ describe("the replies of a thread", () => {
 
   it("are told apart by name only when an account id is missing", () => {
     assert.equal(isByAuthor({ author: "Ada", authorId: "1" }, { author: "ada" }), true);
+    assert.equal(isByAuthor({ author: "Ada" }, { author: "ada", authorId: "1" }), true);
     assert.equal(isByAuthor({ author: null }, { author: null }), false);
   });
 });
@@ -76,4 +79,18 @@ describe("a fetched page", () => {
     assert.equal(whole.found.content?.kind, "article");
     assert.equal(cut.found.content?.kind, "link");
   });
+});
+
+async function resultOf(error: Error): Promise<string> {
+  const read = await readOrTimeOut(() => {
+    throw error;
+  });
+
+  return read.status;
+}
+
+it("a page that takes too long, or that the reader cannot open, is a result and not an error", async () => {
+  assert.equal(await resultOf(new PageReadTimeout()), "timeout");
+  assert.equal(await resultOf(new PageUnreadable()), "unreadable");
+  await assert.rejects(resultOf(new Error("Another failure")));
 });

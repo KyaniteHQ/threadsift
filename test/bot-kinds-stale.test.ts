@@ -35,7 +35,13 @@ describe("an answer whose guard moved between the send and the answer is accepte
             },
           });
 
+          const before = Date.now();
+
           await executeClaimed(instance.core, sent.job);
+
+          const wait = jobRow(instance, job.id).next_attempt_at - before;
+
+          assert.ok(wait >= 30_000 && wait < 60_000, `waits ${String(wait)} ms`);
 
           const task = taskRow(instance, sent.id);
           const queued = jobRow(instance, job.id);
