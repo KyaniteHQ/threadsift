@@ -6,9 +6,21 @@ const NEWLINE = 0x0a;
 
 const TEXT = new TextDecoder("utf-8", { fatal: true });
 
-export const RowSchema = z.record(z.string(), z.unknown()).readonly();
+export type Row = z.infer<z.ZodReadonly<z.ZodRecord<z.ZodString, z.ZodUnknown>>>;
 
-export type Row = z.infer<typeof RowSchema>;
+const PROTOTYPE = "__proto__";
+
+function isRecord(value: unknown): boolean {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function withoutPrototype(row: Row): Row {
+  return Object.hasOwn(row, PROTOTYPE)
+    ? Object.fromEntries(Object.entries(row).filter(([name]) => name !== PROTOTYPE))
+    : row;
+}
+
+export const RowSchema = z.custom<Row>(isRecord).transform(withoutPrototype);
 
 export interface Lines {
   readonly lines: ReadonlyArray<Uint8Array>;

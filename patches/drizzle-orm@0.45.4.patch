@@ -387,3 +387,93 @@ index 06476647acc5408bdb9b78f2fc13cb22888506b6..b5d57fed0c934561dc301e6b571159d6
    }
    escapeParam(_num) {
      return "?";
+diff --git a/utils.js b/utils.js
+index 898bdf8dfb1a6ad54b6dffa31eb4364353545e47..d5ab13edfecdfa9fb9a5c0c6450b162815d12c68 100644
+--- a/utils.js
++++ b/utils.js
+@@ -4,45 +4,48 @@ import { Param, SQL, View } from "./sql/sql.js";
+ import { Subquery } from "./subquery.js";
+ import { getTableName, Table } from "./table.js";
+ import { ViewBaseConfig } from "./view-common.js";
++function decoderOf(field) {
++  if (is(field, Column)) return field;
++  if (is(field, SQL)) return field.decoder;
++  if (is(field, Subquery)) return field._.sql.decoder;
++  return field.sql.decoder;
++}
++const cellsByColumns = /* @__PURE__ */ new WeakMap();
++function cellsOf(columns) {
++  const known = cellsByColumns.get(columns);
++  if (known !== void 0) return known;
++  const cells = columns.map(({ path, field }) => ({
++    parents: path.slice(0, -1),
++    name: path[path.length - 1],
++    decoder: decoderOf(field),
++    table: path.length === 2 && is(field, Column) ? getTableName(field.table) : void 0
++  }));
++  cellsByColumns.set(columns, cells);
++  return cells;
++}
+ function mapResultRow(columns, row, joinsNotNullableMap) {
+-  const nullifyMap = {};
+-  const result = columns.reduce(
+-    (result2, { path, field }, columnIndex) => {
+-      let decoder;
+-      if (is(field, Column)) {
+-        decoder = field;
+-      } else if (is(field, SQL)) {
+-        decoder = field.decoder;
+-      } else if (is(field, Subquery)) {
+-        decoder = field._.sql.decoder;
+-      } else {
+-        decoder = field.sql.decoder;
+-      }
+-      let node = result2;
+-      for (const [pathChunkIndex, pathChunk] of path.entries()) {
+-        if (pathChunkIndex < path.length - 1) {
+-          if (!(pathChunk in node)) {
+-            node[pathChunk] = {};
+-          }
+-          node = node[pathChunk];
+-        } else {
+-          const rawValue = row[columnIndex];
+-          const value = node[pathChunk] = rawValue === null ? null : decoder.mapFromDriverValue(rawValue);
+-          if (joinsNotNullableMap && is(field, Column) && path.length === 2) {
+-            const objectName = path[0];
+-            if (!(objectName in nullifyMap)) {
+-              nullifyMap[objectName] = value === null ? getTableName(field.table) : false;
+-            } else if (typeof nullifyMap[objectName] === "string" && nullifyMap[objectName] !== getTableName(field.table)) {
+-              nullifyMap[objectName] = false;
+-            }
+-          }
+-        }
++  const cells = cellsOf(columns);
++  const result = {};
++  const nullifyMap = joinsNotNullableMap ? {} : void 0;
++  for (let index = 0; index < cells.length; index += 1) {
++    const { parents, name, decoder, table } = cells[index];
++    let node = result;
++    for (const parent of parents) {
++      if (!(parent in node)) node[parent] = {};
++      node = node[parent];
++    }
++    const rawValue = row[index];
++    const value = node[name] = rawValue === null ? null : decoder.mapFromDriverValue(rawValue);
++    if (nullifyMap !== void 0 && table !== void 0) {
++      const objectName = parents[0];
++      if (!(objectName in nullifyMap)) {
++        nullifyMap[objectName] = value === null ? table : false;
++      } else if (typeof nullifyMap[objectName] === "string" && nullifyMap[objectName] !== table) {
++        nullifyMap[objectName] = false;
+       }
+-      return result2;
+-    },
+-    {}
+-  );
+-  if (joinsNotNullableMap && Object.keys(nullifyMap).length > 0) {
++    }
++  }
++  if (nullifyMap !== void 0) {
+     for (const [objectName, tableName] of Object.entries(nullifyMap)) {
+       if (typeof tableName === "string" && !joinsNotNullableMap[tableName]) {
+         result[objectName] = null;

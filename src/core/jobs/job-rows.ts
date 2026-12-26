@@ -273,6 +273,10 @@ export function openItemJob(db: Database, kind: JobKindAbout<"item">, itemId: nu
   return openJobsWhere(db, and(eq(jobs.itemId, itemId), eq(jobs.kind, kind))).limit(1);
 }
 
+export function openItemJobs(db: Database, itemId: Readonly<SQLWrapper>) {
+  return openJobsWhere(db, sql`${jobs.itemId} = ${itemId}`);
+}
+
 async function enqueueOpen(
   ports: JobPorts,
   which: SQL,

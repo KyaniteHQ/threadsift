@@ -12,13 +12,14 @@
 
 ## Drizzle is patched
 
-`patches/drizzle-orm@0.45.4.patch` makes Drizzle build a statement faster, because building statements took over 40% of the time of an import on Node:
+`patches/drizzle-orm@0.45.4.patch` makes Drizzle build statements and read results faster, because both took a large part of the time on Node (building over 40% of an import):
 
 - It remembers the kind of each class instead of walking its parents for every part of every statement.
 - It writes the text and the parameters of a statement into one result in one pass, instead of building a result for each part and joining them.
 - It makes the fixed text of each `sql` template once.
+- It works out how to read each column of a result once, not again for each row.
 
-Drizzle 1.0 has the first idea built in, so delete the patch with the move to it, and measure the other two again. For an update within 0.45, make the patch again with `pnpm patch`.
+Drizzle 1.0 has the first idea built in, so delete the patch with the move to it, and measure the others again. For an update within 0.45, make the patch again with `pnpm patch`.
 
 ## D1 limits that shape queries
 

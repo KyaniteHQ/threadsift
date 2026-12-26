@@ -11,7 +11,8 @@ Code that looks odd here is often fast on purpose, and few tests notice speed, s
 ## Lists, search and texts
 
 - A list picks the ids of its page first and reads the card columns only for those. Otherwise a search builds every card of every match.
-- The counts beside the filters read `item_tags` without `items` when no filter needs it, and the Highlights page counts only the Items that hold an entry.
+- The counts beside the filters read `item_tags` without `items` when no filter needs it, and the Highlights page counts only the Items that hold an entry (`item-filters.ts`, `highlights-page.ts`).
+- A Topic page finds the Topic, also by the old name of a merged one, and reads its lists in one batch (`topic-page.ts`).
 - Whether a Digest covers a thread is decided once for each thread, not for each comment. A search counts Sources, Topics and Tags from one match.
 - An article's excerpt parses only the first paragraph, and `coverExcerptOfPair` keeps the newest results.
 - Look at a text's length before counting its bytes (`isLongerThan`). Long threads meet several size limits for each comment.
@@ -22,7 +23,7 @@ Code that looks odd here is often fast on purpose, and few tests notice speed, s
 ## Node database
 
 - Drizzle is patched, see [Drizzle is patched](database-and-search.md#drizzle-is-patched).
-- SQLite writes to a write-ahead log (`journal_mode = WAL`), with one sync a commit where the rollback journal needs several, and keeps 64 MiB of pages in memory. `synchronous` stays `FULL`: with `NORMAL` a power cut can lose the last answered writes.
+- SQLite writes to a write-ahead log (`journal_mode = WAL`), with one sync a commit where the rollback journal needs several, and keeps 64 MiB of pages in memory. `synchronous` stays `FULL`: with `NORMAL` a power cut can lose the last answered writes (`database.ts` of the Node target).
 - The connection keeps prepared statements, but none that bound a large value, because SQLite holds on to the last values.
 - Only jobs and the minute tick use `jobsDb`, which lets waiting requests run between two calls. Requests stay on `db`: with the pause in requests too, the job loop took a job that a caller had already claimed by hand.
 
@@ -30,12 +31,14 @@ Code that looks odd here is often fast on purpose, and few tests notice speed, s
 
 - `dueIds` reads waiting and expired jobs apart, so the index gives the order. One condition with `or` sorts every due job to take one.
 - The batch that closes a job also returns the jobs to start next.
-- A batch of links saves new ones in guarded groups, together with the known and repeated ones between them, and answers a run of only known ones from one read. The guard also checks that every known one still exists. After a refusal it saves link by link, so the answers and the point where it stops stay the same. One time counts for a whole group, or a group built across midnight counts for the wrong day.
+- A batch of links saves new ones in guarded groups, together with the known and repeated ones between them, and answers a run of only known ones from one read (`batch-paste.ts`, `item-queue.ts`). The guard also checks that every known one still exists. After a refusal it saves link by link, so the answers and the point where it stops stay the same. One time counts for a whole group, or a group built across midnight counts for the wrong day.
+- A page or a thread that comes with a link is answered from one read of the Item and its open jobs, inside the saving batch for a page (`item-save.ts`).
 - An Import holds few links that must be resolved in each batch, because a Worker on Cloudflare's free plan may make 50 outside requests. Its batches go one after the other, because the saved cursor is the last finished batch.
 
 ## Export, Restore and Vault
 
 - Export groups Items by the size of their texts. `fitting` stops at the first file that does not fit, because the callers take that many files from the front.
+- Export and Restore touch each cell of each row, so the check of a row is one plain loop there and not a Zod schema for each cell (`export-pages.ts`, `export-record-line.ts`, `restore-lines.ts`). `crc32` reads eight bytes at a time.
 - Restore reads byte ranges of the zip, never the whole file for one step. One job does many steps, but a retry does one, so a step that always fails is still reported.
 - A search step of a Restore checks its Items in small groups, each with its own guard, because D1 allows 100 bound parameters a statement.
 - A Vault sweep writes the files and the note of an Item together, files first. Ending the sweep after the files sent out one Item a minute. Images read ahead count towards the bytes of the sweep.

@@ -1,27 +1,40 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import { catalogKey } from "../../../core/contract/catalog-key.ts";
+import type { MergeKind } from "../../../core/contract/proposal-contract.ts";
 import { citedIds } from "../../../core/contract/topic-overview-contract.ts";
 import { topicKeyOfSegment } from "../../../core/contract/topic-path.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
-import { digests, items, topics } from "../../../core/schema/schema.ts";
+import { digests, items, pins, topics } from "../../../core/schema/schema.ts";
 import type { Side } from "./merge-unit.ts";
-import { survivorOf } from "./pins.ts";
 
-export async function topicOfKey(db: Database, text: string): Promise<Side | null> {
+const TOPIC_MERGE = "topic-merge" satisfies MergeKind;
+
+export function namedTopic(text: string): SQL | null {
   const key = catalogKey(topicKeyOfSegment(text));
 
-  if (key === "") return null;
+  return key === ""
+    ? null
+    : sql`coalesce((select ${topics.id} from ${topics} where ${topics.key} = ${key}), (select ${pins.intoTopicId} from ${pins} where ${pins.kind} = ${TOPIC_MERGE} and ${pins.fromKey} = ${key}))`;
+}
 
-  const [topic] = await db
+export function topicRow(db: Database, topicId: Readonly<SQLWrapper>) {
+  return db
     .select({ id: topics.id, key: topics.key, name: topics.name })
     .from(topics)
-    .where(eq(topics.key, key));
+    .where(sql`${topics.id} = ${topicId}`);
+}
 
-  if (topic !== undefined) return topic;
+export async function topicOfKey(db: Database, text: string): Promise<Side | null> {
+  const named = namedTopic(text);
 
-  return survivorOf(db, "topic-merge", key);
+  if (named === null) return null;
+
+  const [topic] = await topicRow(db, named);
+
+  return topic ?? null;
 }
 
 interface Cited {
