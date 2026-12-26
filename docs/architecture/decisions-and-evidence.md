@@ -82,12 +82,6 @@ The entry imports the handlers only when the first event arrives, and the Cloudf
 
 The Worker applies the migrations of its own build before the first request, job or tick of each isolate, as the container does at its start. So an Instance works after any deploy, one through the Deploy to Cloudflare button included, which runs no migration. A new isolate pays one short query for it. The ledger is the table `d1_migrations` of `cf d1 migrations apply`, so both can be used. The live deploy still migrates first, because its rollback must know the time of the last migration.
 
-## Speed
-
-- The search box waits before it asks, and a term matches at the start of a word only. The Worker finishes a read the browser gave up, and repeated broad matches blocked Node for 12 seconds on 4,000 Items.
-- A reload of the library reads every loaded page again. Refreshing only the first page left stale, misordered and missing rows.
-- Start independent reads together only where a timing run shows a gain. `node:sqlite` is synchronous, and reads started for a branch that may not need them made pages slower.
-
 ## Browser traps
 
 - Every control in the Reader bar needs `scroll-margin-block-end`. Without it, focusing one scrolls the Reader by half its height and loses the reading place. A Playwright click also scrolls its target first.
