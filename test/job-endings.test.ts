@@ -2,11 +2,14 @@ import assert from "node:assert/strict";
 
 import { afterEach, beforeEach, describe, it } from "vitest";
 
+import { HANDLERS } from "../src/core/compose/job-handlers.ts";
 import { claimNextDue, executeClaimed } from "../src/core/compose/jobs.ts";
 import { ExportStatusSchema } from "../src/core/contract/export-contract.ts";
 import { exportFilesPrefix } from "../src/core/contract/file-keys.ts";
 import { HOUR_MS } from "../src/core/contract/time-units.ts";
 import { openedExport } from "../src/core/export-runs/export-state.ts";
+import { jobEngine } from "../src/core/jobs/job-engine.ts";
+import { defineJob } from "../src/core/jobs/job-spec.ts";
 import { listedKeys } from "../src/core/stored-files/file-pages.ts";
 import { atClock } from "./clock-fixtures.ts";
 import { downloadedZip } from "./export-restore-fixtures.ts";
@@ -90,5 +93,53 @@ describe("a job that another runner took over, or that was given up, leaves noth
     assert.equal(status.failure, "gave-up");
     assert.deepEqual(await written(), []);
     assert.equal(jobRow(instance, JOB).state, "done");
+  });
+
+  it("does the work that follows a job once the job ended, and tells it when another runner had the job", async () => {
+    const { core, database } = instance;
+    const heard: Array<{ readonly closed: boolean; readonly state: string }> = [];
+    const { claimDue, executeClaimed: run } = jobEngine({
+      ...HANDLERS,
+      proposals: defineJob("proposals", {
+        deadlineMs: HOUR_MS,
+        attempt: () => Promise.resolve({ writes: [] }),
+        afterClosed: (_ports, _job, closed) => {
+          heard.push({ closed, state: jobRow(instance, JOB).state });
+
+          return Promise.resolve();
+        },
+      }),
+    });
+    const started = async () => {
+      const later = Date.now() + 2 * HOUR_MS;
+
+      database.exec("delete from jobs");
+      database.exec(
+        "insert into jobs (id, kind, state, next_attempt_at) values (?, 'proposals', 'queued', ?)",
+        JOB,
+        later,
+      );
+
+      const job = await atClock(
+        () => later,
+        () => claimDue(core.db, JOB),
+      );
+
+      assert.ok(job !== null);
+
+      return job;
+    };
+
+    await run(core, await started());
+
+    const late = await started();
+
+    database.exec("update jobs set attempts = attempts + 1");
+    await run(core, late);
+
+    assert.deepEqual(heard, [
+      { closed: true, state: "done" },
+      { closed: false, state: "running" },
+    ]);
   });
 });

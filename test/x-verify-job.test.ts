@@ -2,9 +2,16 @@ import assert from "node:assert/strict";
 
 import { afterAll, beforeAll, describe, it } from "vitest";
 
+import { HANDLERS } from "../src/core/compose/job-handlers.ts";
+import { RETRY_DELAYS_MS } from "../src/core/contract/job-contract.ts";
+import { HOUR_MS } from "../src/core/contract/time-units.ts";
 import type { XThreadValue } from "../src/core/contract/x-wire.ts";
+import { jobEngine } from "../src/core/jobs/job-engine.ts";
+import { networkResponseOf, wireResponseOf } from "../src/core/kernel/network.ts";
 import { queuedVerification, savedProgress } from "../src/features/x/core/x-verify-store.ts";
+import { atClock } from "./clock-fixtures.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
+import { jobRow } from "./job-fixtures.ts";
 import { until } from "./library-fixtures.ts";
 import { xAddressOf, insertedXItem } from "./x-intake-fixtures.ts";
 import { commentCount, itemRow, verificationRow, verifyJobStates } from "./x-intake-rows.ts";
@@ -23,6 +30,12 @@ const REFUSED = "1000000000000000003";
 const KEPT = "1000000000000000004";
 const REPLACED = "1000000000000000006";
 const PASTED = "1000000000000000005";
+const SILENT = "1000000000000000007";
+
+const { claimDue, executeClaimed } = jobEngine(HANDLERS);
+
+const refusing = () =>
+  Promise.resolve(networkResponseOf(wireResponseOf(new Response(null, { status: 503 }))));
 
 describe("a thread waits as stored state until every post of it was judged, and is shown only then", () => {
   let instance: Instance;
@@ -174,5 +187,48 @@ describe("a thread waits as stored state until every post of it was judged, and 
 
     assert.equal(before?.revision, 1);
     assert.deepEqual(verificationRow(instance, itemId), before);
+  });
+
+  it("asks X again after the retry delay while X does not answer, and gives the thread up after the third time", async () => {
+    const itemId = insertedXItem(instance, SILENT);
+    const value = valueOf(SILENT);
+    const ports = {
+      ...instance.core,
+      network: {
+        request: () => Promise.resolve(new Response(null, { status: 503 })),
+        get: refusing,
+        post: refusing,
+      },
+    };
+
+    await storedForVerification(instance, itemId, SILENT, value, { judged: {}, waiting: true });
+
+    const id = instance.database.count("select id as n from jobs where item_id = ?", itemId);
+    const first = Date.now() + HOUR_MS;
+    const second = first + RETRY_DELAYS_MS[0];
+    const third = second + RETRY_DELAYS_MS[1];
+    const askedAt = (now: number) =>
+      atClock(
+        () => now,
+        async () => {
+          const job = await claimDue(instance.core.db, id);
+
+          assert.ok(job !== null);
+          await executeClaimed(ports, job);
+
+          const { attempts, next_attempt_at: next, wait_reason: wait } = jobRow(instance, id);
+
+          return [attempts, next, wait];
+        },
+      );
+
+    instance.database.exec("update jobs set next_attempt_at = ? where id = ?", first, id);
+    assert.deepEqual(await askedAt(first), [1, second, "x-verify"]);
+    assert.deepEqual(await askedAt(second), [2, third, "x-verify"]);
+    assert.notEqual(verificationRow(instance, itemId), undefined);
+    await askedAt(third);
+    assert.equal(jobRow(instance, id).state, "done");
+    assert.equal(verificationRow(instance, itemId), undefined);
+    assert.equal((await instance.detail(itemId)).xNote, "x-unconfirmed");
   });
 });
