@@ -22,8 +22,8 @@ it("a Topic overview is written from the first 3 key points of each Digest, newe
       .values({ itemId, title, summary: "Short.", keyPoints, generation: 0, createdAt });
   };
 
-  await digested("Older", 1);
   await digested("Newer", 2);
+  await digested("Older", 1);
 
   const read = await readOverview(db, 1);
 

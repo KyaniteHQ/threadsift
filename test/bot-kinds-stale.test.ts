@@ -21,7 +21,7 @@ describe("an answer whose guard moved between the send and the answer is accepte
 
         afterAll(() => instance.close());
 
-        it("writes nothing, fails the task stale and requeues the job without an attempt", async () => {
+        it("writes nothing, fails the task stale and requeues the job for 30 seconds later without an attempt", async () => {
           const owner = await kindCase.library(instance);
 
           const job = await openJobOf(instance, { kind: kindCase.kind, itemId: owner });

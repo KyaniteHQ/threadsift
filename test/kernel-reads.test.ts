@@ -140,10 +140,12 @@ describe("the Item that an address names", () => {
     using stored = instanceDatabase();
     const { db } = stored;
 
-    await storedItem(db, { normalizedUrl: SHARED });
-    await storedItem(db, { normalizedUrl: `${SHARED}-later` });
+    const oldest = `${SHARED}-z`;
 
-    assert.equal((await storedLink(db, VIDEO)).normalizedUrl, SHARED);
+    await storedItem(db, { normalizedUrl: oldest });
+    await storedItem(db, { normalizedUrl: SHARED });
+
+    assert.equal((await storedLink(db, VIDEO)).normalizedUrl, oldest);
   });
 
   it("is the one stored under that address, before an older way to write it", async () => {
