@@ -31,9 +31,11 @@ export type Settled = Pick<ItemRow, "fetch" | "xNote"> &
     >
   >;
 
+type ReadContent = Exclude<Content, { kind: "unread" }>;
+
 const NO_TEXT = { postText: null, postedAt: null } as const;
 
-function textFields(content: Readonly<Content>) {
+function textFields(content: Readonly<ReadContent>) {
   switch (content.kind) {
     case "article":
     case "page":
@@ -53,7 +55,7 @@ function textFields(content: Readonly<Content>) {
   }
 }
 
-function contentFields(content: Readonly<Content>) {
+function contentFields(content: Readonly<ReadContent>) {
   switch (content.kind) {
     case "page":
     case "empty-page":
@@ -74,7 +76,7 @@ function contentFields(content: Readonly<Content>) {
 export function postTextOf(fetched: Readonly<Concluded>): string | null | undefined {
   const content = fetched.status === "ok" ? fetched.found.content : null;
 
-  return content === null ? undefined : textFields(content).postText;
+  return content === null || content.kind === "unread" ? undefined : textFields(content).postText;
 }
 
 export function settle(
@@ -86,6 +88,10 @@ export function settle(
 
   if (fetched.status === "ok") {
     const { content, ...found } = fetched.found;
+
+    if (content?.kind === "unread") {
+      return { reason: null, fetch: "ok", xNote, title: found.title, fetchedAt: now };
+    }
 
     const settled: Settled = {
       reason: null,

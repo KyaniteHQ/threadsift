@@ -37,6 +37,7 @@ function pageTextOf(fetched: Readonly<Fetched>): PageText | null {
     case "empty-page":
     case "thread":
     case "link":
+    case "unread":
     case undefined:
       return null;
     default: {

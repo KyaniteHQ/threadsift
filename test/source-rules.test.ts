@@ -72,6 +72,7 @@ const readerOf = (title: string, words: number, deadlines: Array<AbortSignal> = 
 
   return {
     maxHtmlBytes: 1,
+    readablePart: (html: string) => html,
     title: () => Promise.resolve(title),
     article: reading,
     page: (page: unknown) => reading(page, null),
@@ -99,12 +100,18 @@ const redditKindOf = async (words: number) => {
 };
 
 describe("a fetched page", () => {
-  it("is an article when it was read to its end, and only a link when it was cut", async () => {
-    const [whole, cut] = [await pageRead(false), await pageRead(true)];
+  it("is an article when it was read to its end, and gives only its title when it was cut or has too many tags", async () => {
+    const limited = { ...readerOf("A story", 1000), readablePart: () => "<p>" };
+    const [whole, cut, dense] = [
+      await pageRead(false),
+      await pageRead(true),
+      await pageRead(false, limited),
+    ];
 
-    assert.ok(whole.status === "ok" && cut.status === "ok");
+    assert.ok(whole.status === "ok" && cut.status === "ok" && dense.status === "ok");
     assert.equal(whole.found.content?.kind, "article");
-    assert.equal(cut.found.content?.kind, "link");
+    assert.deepEqual([cut.found.title, cut.found.content?.kind], ["A story", "unread"]);
+    assert.equal(dense.found.content?.kind, "unread");
   });
 
   it("is only a link when it has few words, and nothing when it has no title", async () => {

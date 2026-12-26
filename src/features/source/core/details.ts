@@ -42,7 +42,8 @@ export type Content =
       readonly repository: Repository;
       readonly readme: string | null;
     }
-  | { readonly kind: "link" };
+  | { readonly kind: "link" }
+  | { readonly kind: "unread" };
 
 interface Found {
   readonly title: string | null;
@@ -69,6 +70,8 @@ export const NOT_REQUESTED: Concluded = { status: "not-requested" };
 
 const NOT_AN_ARTICLE: Content = { kind: "link" };
 
+const TOO_LARGE_TO_READ: Content = { kind: "unread" };
+
 const EMPTY_PAGE: Content = { kind: "empty-page" };
 
 const NO_BYLINE = { author: null, community: null } as const;
@@ -78,7 +81,7 @@ function isArticleAddress(url: string): boolean {
 }
 
 function isArticleCandidate(page: Readonly<Page>): boolean {
-  return page.html && !page.cut && isArticleAddress(page.url);
+  return page.html && isArticleAddress(page.url);
 }
 
 function titled(title: string, found: Readonly<Omit<Found, "title">>): Concluded {
@@ -143,17 +146,26 @@ export async function detailsOfPage(
   link: Readonly<Link>,
   deadline: AbortSignal,
 ): Promise<Concluded> {
+  const html = pages.readablePart(page.text);
+
   if (link.kind !== "link") {
-    return titled(await pages.title(page.text, deadline), {
+    return titled(await pages.title(html, deadline), {
       ...NO_BYLINE,
       content: null,
     });
   }
 
   if (!isArticleCandidate(page)) {
-    return titled(await pages.title(page.text, deadline), {
+    return titled(await pages.title(html, deadline), {
       ...NO_BYLINE,
       content: NOT_AN_ARTICLE,
+    });
+  }
+
+  if (page.cut || html !== page.text) {
+    return titled(await pages.title(html, deadline), {
+      ...NO_BYLINE,
+      content: TOO_LARGE_TO_READ,
     });
   }
 
