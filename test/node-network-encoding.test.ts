@@ -51,7 +51,7 @@ it("reads a page in every encoding that it offers to a site", async () => {
   const pages = await Promise.all(
     Object.keys(ENCODERS).map(async (encoding) => {
       const { body } = await nodeNetwork.get(
-        `http://example.com/${encoding}`,
+        `http://encodings.invalid/${encoding}`,
         AbortSignal.timeout(5000),
         {},
       );

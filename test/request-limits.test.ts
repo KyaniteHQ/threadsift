@@ -58,11 +58,12 @@ describe("the limits and refusals of the HTTP API", () => {
     };
     const around = JSON.stringify({ markdown: "", title: "" }).length;
     const free = PAGE_BYTES - around;
+    const before = instance.database.rowCount("items");
 
     assert.deepEqual(await save("a", free, "whole"), [201, undefined]);
     assert.deepEqual(await save("a", free + 1, "over"), [413, "too-large"]);
     assert.deepEqual(await save("ş", free / 2 + 1, "letters"), [413, "too-large"]);
-    assert.equal(instance.database.rowCount("items"), 1);
+    assert.equal(instance.database.rowCount("items"), before + 1);
   });
 
   it("saves nothing for a fill of a thread that no Item waits for", async () => {

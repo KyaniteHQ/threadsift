@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { setTimeout } from "node:timers/promises";
 
 import { afterEach, beforeEach, describe, it, vi } from "vitest";
 import { z } from "zod";
@@ -11,6 +12,7 @@ import { storedItem } from "./reading-fixtures.ts";
 import { claims, releaseClaim } from "./weekly-claim-fixtures.ts";
 
 const HOUR_MS = 3_600_000;
+const EARLY_WORK_MS = 200;
 
 const JobSchema = z.object({ state: z.string(), claim_expires: z.number().nullable() });
 
@@ -52,6 +54,7 @@ describe("the job loop of the container", () => {
     try {
       releaseClaim(instance, "sweep");
       vi.advanceTimersByTime(59_999);
+      await setTimeout(EARLY_WORK_MS);
       assert.deepEqual(claims(instance, "sweep"), []);
       vi.advanceTimersByTime(1);
       await until(

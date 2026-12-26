@@ -43,6 +43,7 @@ describe("a Digest that the model writes", () => {
   });
 
   afterEach(async () => {
+    vi.restoreAllMocks();
     await instance.close();
     await model.stop();
     await outside.stop();

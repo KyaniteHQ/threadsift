@@ -196,7 +196,11 @@ describe("what a fetch job reads, and from whom", () => {
     }
   });
 
-  it("gives one attempt 2 minutes, and gives up on a rate limit only at the third", async () => {
+  it("gives one attempt 2 minutes, and gives up on a rate limit only at the third", async (t) => {
+    t.onTestFinished(() => {
+      vi.restoreAllMocks();
+    });
+
     const id = await paste(instance, "limited", { title: "Limited" });
     const job = await claimedFetch(id, "https://example.com/limited");
     const armed = vi.spyOn(AbortSignal, "timeout");

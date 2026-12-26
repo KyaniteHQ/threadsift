@@ -42,12 +42,15 @@ describe("the job queue of the Worker", () => {
     const ids = Array.from({ length: 201 }, (_, at) => at + 1);
 
     await jobs.enqueue(ids, 0);
+
+    const batches = sent.splice(0);
+
     assert.deepEqual(
-      sent.map((batch) => batch.jobs.length),
+      batches.map((batch) => batch.jobs.length),
       [100, 100, 1],
     );
     assert.deepEqual(
-      sent.flatMap((batch) => batch.jobs),
+      batches.flatMap((batch) => batch.jobs),
       ids,
     );
   });
