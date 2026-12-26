@@ -11,6 +11,7 @@
     "build:worker": "node tools/check-worker-build.ts",
     "build:icons": "node tools/build-icons.ts",
     "build:extension": "pnpm --filter threadsift-extension run build && pnpm --filter threadsift-extension run build:firefox",
+    "compare:results": "node tools/compare-results/compare.ts",
     "deploy": "cf deploy --force",
     "check": "node tools/check.ts",
     "check:core-layout": "node tools/check-core-layout.ts",

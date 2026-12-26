@@ -11,16 +11,43 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, sep } from "node:path";
 import { backup, DatabaseSync } from "node:sqlite";
+import type { DatabaseSyncOptions } from "node:sqlite";
 
 import { z } from "zod";
 
 import { errnoCodeOf } from "../src/core/kernel/failure-log.ts";
 import { openDatabase } from "../src/targets/node/database.ts";
+import { watchedStatements } from "./database-connection.ts";
 import { until } from "./library-fixtures.ts";
 
 const MIGRATIONS = join(import.meta.dirname, "..", "migrations");
 
-export const openMigrated = (file: string) => openDatabase(file, MIGRATIONS);
+const D1_LIMITS = {
+  length: 2_000_000,
+  sqlLength: 100_000,
+  column: 100,
+  compoundSelect: 5,
+  functionArg: 127,
+  likePatternLength: 50,
+  variableNumber: 100,
+  triggerDepth: 10,
+} as const satisfies DatabaseSyncOptions["limits"];
+
+export function openMigrated(file: string) {
+  const connections = new Set<DatabaseSync>();
+  using _ = watchedStatements(({ database }) => {
+    connections.add(database);
+  });
+  const opened = openDatabase(file, MIGRATIONS);
+
+  const [connection] = connections;
+
+  if (connection === undefined) throw new Error("The database ran no statement when it opened");
+
+  Object.assign(connection.limits, D1_LIMITS);
+
+  return opened;
+}
 
 export function instanceDatabase(template?: Readonly<Uint8Array>) {
   using cleanup = new DisposableStack();
