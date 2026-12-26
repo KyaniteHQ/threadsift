@@ -6,6 +6,7 @@ import { BatchBudgetRefusalSchema, BatchResponseSchema } from "../src/core/contr
 import { pause } from "../src/core/contract/pause.ts";
 import type { NetworkResponse } from "../src/core/kernel/network.ts";
 import { Instance } from "./instance.ts";
+import { withSteppedClock } from "./stepped-clock.ts";
 import { makeToken } from "./token-budget-fixtures.ts";
 
 const SLOW_MS = 40;
@@ -46,6 +47,9 @@ describe("a batch with several short links", () => {
 
     return BatchResponseSchema.parse(JSON.parse(answer.body)).results;
   };
+
+  const savedAt = async (urls: ReadonlyArray<string>) =>
+    (await batch(urls)).map((result) => "item" in result && result.item.normalizedUrl);
 
   beforeEach(async () => {
     instance = await Instance.start();
@@ -107,6 +111,30 @@ describe("a batch with several short links", () => {
       [...alone, ...beside].map((result) => "item" in result && result.item.normalizedUrl),
       [`${TARGET}slow`, `${TARGET}slow?again=1`, `${TARGET}a`],
     );
+  });
+
+  it("gives a short link that leads through others 2 minutes in all, sent alone or beside another", async () => {
+    const STEP_MS = 7000;
+
+    await withSteppedClock(async (step) => {
+      vi.spyOn(instance.core.network, "get").mockImplementation(async (url, signal) => {
+        if (!url.startsWith(SHORT)) return answerOf(200, null);
+
+        const [name = "", left = "0"] = url.slice(SHORT.length).split("-");
+
+        if (left === "0") return answerOf(302, `${TARGET}${name}`);
+
+        await step(STEP_MS);
+        signal.throwIfAborted();
+
+        return answerOf(302, short(`${name}-${String(Number(left) - 1)}`));
+      });
+
+      assert.deepEqual(await savedAt([short("a-17")]), [`${TARGET}a`]);
+      assert.deepEqual(await savedAt([short("b-18")]), [short("b-18")]);
+      assert.deepEqual(await savedAt([short("c-17"), short("d-0")]), [`${TARGET}c`, `${TARGET}d`]);
+      assert.deepEqual(await savedAt([short("e-18"), short("f-0")]), [short("e-18"), `${TARGET}f`]);
+    });
   });
 
   it("asks once for a repeated link and never for one the library knows, and one dead link spoils no other", async () => {

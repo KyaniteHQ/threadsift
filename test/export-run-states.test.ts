@@ -12,8 +12,9 @@ import {
   openedExport,
   retiredExports,
 } from "../src/core/export-runs/export-state.ts";
-import { exportRuns, libraryChanges } from "../src/core/schema/schema.ts";
+import { exportRuns, jobs, libraryChanges } from "../src/core/schema/schema.ts";
 import { instanceDatabase } from "./instance-database.ts";
+import { storedItem } from "./reading-fixtures.ts";
 
 type State = (typeof exportRuns.$inferSelect)["state"];
 
@@ -121,6 +122,27 @@ describe("the state of an Export", () => {
       for (const write of retiredExports(db, NOW)) await db.batch([write]);
       assert.deepEqual(await shown(id), ["failed", "x-post-removed"]);
     }
+  });
+
+  it("has no job left when a post is removed from X, and the other jobs stay open", async () => {
+    const { db } = stored;
+
+    const exportId = await run("running");
+    const itemId = await storedItem(db);
+
+    await db.insert(jobs).values([
+      { kind: "export", exportId, state: "queued", nextAttemptAt: 0 },
+      { kind: "related_pick", itemId, state: "queued", nextAttemptAt: 0 },
+    ]);
+    for (const write of retiredExports(db, NOW)) await db.batch([write]);
+
+    assert.deepEqual(
+      await db.select({ kind: jobs.kind, state: jobs.state }).from(jobs).orderBy(jobs.id),
+      [
+        { kind: "export", state: "done" },
+        { kind: "related_pick", state: "queued" },
+      ],
+    );
   });
 
   it("is marked before its files go, and expired only after that", async () => {

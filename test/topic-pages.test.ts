@@ -30,6 +30,8 @@ const DOT_TOPIC = "https://example.com/dots/one";
 
 const DOTS_TOPIC = "https://example.com/dots/two";
 
+const ACCENT_TOPIC = "https://example.com/places/cafe";
+
 const TILDE_DOTS_TOPIC = "https://example.com/dots/three";
 
 const SENTENCE =
@@ -87,6 +89,7 @@ describe("a Topic page lists the Items of one Topic with their Summary lines, wh
       [SLASH_TOPIC, "AI/ML", "Embeddings explained", "Embeddings map text to vectors."],
       [DOT_TOPIC, ".", "A single dot", "The Topic is one dot."],
       [DOTS_TOPIC, "..", "Two dots", "The Topic is two dots."],
+      [ACCENT_TOPIC, "Caf\u00E9", "Where to sit", "A place to read."],
       [TILDE_DOTS_TOPIC, "~..", "A tilde and two dots", "The Topic is a tilde and two dots."],
     ];
 
@@ -120,6 +123,13 @@ describe("a Topic page lists the Items of one Topic with their Summary lines, wh
     assert.deepEqual(await page("İstanbul"), lower);
     assert.deepEqual(await page("I\u0307stanbul"), lower);
     assert.deepEqual(await page("  ISTANBUL "), lower);
+  });
+
+  it("gives a letter with an accent one page, written as one character or as two", async () => {
+    const { topic, items } = await page("caf\u00E9");
+
+    assert.deepEqual([topic.name, items.map(({ id }) => id)], ["Caf\u00E9", [saved[ACCENT_TOPIC]]]);
+    assert.deepEqual(await page("Cafe\u0301"), await page("caf\u00E9"));
   });
 });
 

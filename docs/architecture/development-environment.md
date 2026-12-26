@@ -23,6 +23,7 @@ The `hooks:install` task links this repository's own hook scripts when the shell
 - A preset update can silently turn a rule off. Compare `pnpm exec oxlint --print-config` before and after it, and restore each removed or loosened rule in `tools/oxlint/preset-adjustments.ts`.
 - `threadsift/state-owner` refuses recognized raw SQL writes and writes whose table it cannot identify, except in the modules listed in `unnamedTableWrites`. Review those exceptions and dynamically constructed SQL by hand.
 - `threadsift/no-item-insert` misses an aliased table, so check those inserts by hand.
+- `check:core-layout` refuses a table that is named as text in raw SQL unless `tools/core-layout.json` lists the module as its owner or reader. It looks for a table name after `from`, `join`, `into` or `update` anywhere in a file, so a sentence can set it off too.
 - Run `check:extension` before `oxlint --fix` on Extension files: with a missing or empty `.wxt` tsconfig the fixer deleted valid suppressions.
 - A shell edit, and every Codex edit, is first linted at the commit hook.
 

@@ -70,6 +70,53 @@ describe("the Items the library shows", () => {
     assert.equal(rest.next, null);
   });
 
+  it("go on with those without a posted date on the page where the posted dates end", async () => {
+    const { db } = instance.core;
+    const saved: Array<number> = [];
+
+    await inOrder(Array.from({ length: 4 }), async () => {
+      saved.unshift(await storedItem(db));
+    });
+    await inOrder(
+      Array.from({ length: PAGE_SIZE + 2 }, (_, at) => at + 1),
+      async (postedAt) => {
+        saved.unshift(await storedItem(db, { postedAt }));
+      },
+    );
+
+    const first = await page({ sort: "posted-newest" });
+
+    assert.ok(first.next !== null && first.next !== undefined);
+
+    const rest = await page({ sort: "posted-newest", cursor: first.next });
+
+    assert.deepEqual(
+      [...first.items, ...rest.items].map(({ id }) => id),
+      saved,
+    );
+  });
+
+  it("are not continued in another order than the one of the first page", async () => {
+    const { db } = instance.core;
+
+    await inOrder(Array.from({ length: PAGE_SIZE + 1 }), async () => {
+      await storedItem(db);
+    });
+
+    const { next } = await page({ sort: "saved-oldest" });
+
+    assert.ok(next !== null && next !== undefined);
+
+    const asked = async (sort: string) =>
+      (await instance.send("GET", `/api/items?${new URLSearchParams({ sort, cursor: next })}`))
+        .status;
+
+    assert.deepEqual(
+      [await asked("saved-oldest"), await asked("saved-newest"), await asked("posted-newest")],
+      [200, 400, 400],
+    );
+  });
+
   it("have an older Item of the day that was not the one of the day before", async () => {
     const { db } = instance.core;
     const [yesterday, before] = [TODAY - DAY_MS, TODAY - 2 * DAY_MS];

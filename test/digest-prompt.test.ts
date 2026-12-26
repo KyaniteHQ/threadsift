@@ -134,6 +134,18 @@ describe("the Digest prompt carries the linked page inside the input cap", () =>
     assert.ok(AI_INPUT_BYTES - bytes < 8);
   });
 
+  it("sends every comment that fits in half of the room beside a long post", () => {
+    const post = { ...ITEM, postText: "p".repeat(AI_INPUT_BYTES) };
+    const comments = Array.from({ length: 200 }, (_, index) => comment(index, "w".repeat(100)));
+    const { prompt, sent } = readyInput(post, comments, NO_CATALOG, null);
+    const one = utf8Length(JSON.stringify(sent.at(-1))) + 1;
+    const used = utf8Length(JSON.stringify(sent));
+
+    assert.equal(prompt.kind, "ready");
+    assert.ok(used <= AI_INPUT_BYTES / 2);
+    assert.ok(used + one > AI_INPUT_BYTES / 2 - 200, `${String(used)} bytes of comments`);
+  });
+
   it("skips a comment that does not fit and sends the ones after it", () => {
     const comments = [
       comment(1, "w".repeat(AI_INPUT_BYTES)),

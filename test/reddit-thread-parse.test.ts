@@ -32,8 +32,10 @@ function read(
   commentId: string | undefined,
   children: ReadonlyArray<Json>,
   post: Readonly<Record<string, Json>> = {},
+  later: ReadonlyArray<ReadonlyArray<Json>> = [],
 ) {
-  const parsed = parseRedditThread([threadOf("p1", post, children)], {
+  const answers = later.map((more) => threadOf("p1", post, more));
+  const parsed = parseRedditThread([threadOf("p1", post, children), ...answers], {
     postId: "p1",
     commentId,
     community: "links",
@@ -72,4 +74,29 @@ it("reads no text from a removed post, and refuses a linked comment that was rem
     assert.deepEqual(read(undefined, [], { selftext: gone }), { text: null, nodes: [] });
     assert.equal(read("c1", [comment("c1", POST, [], gone)]), "refused");
   }
+});
+
+const more = (parent: string, children: ReadonlyArray<string>) => ({
+  kind: "more",
+  data: { parent_id: parent, children },
+});
+
+it("puts every later answer of Reddit in the place of the replies that the first one left out", () => {
+  const first = [comment("c1", POST, [more("t1_c1", ["c2", "c3"])]), more(POST, ["c4"])];
+  const later = [
+    [comment("c2", "t1_c1")],
+    [comment("c3", "t1_c1", [comment("c5", "t1_c3")])],
+    [comment("c4", POST)],
+  ];
+
+  assert.deepEqual(read(undefined, first, {}, later), {
+    text: null,
+    nodes: [
+      ["c1", null, 0],
+      ["c2", "c1", 1],
+      ["c3", "c1", 1],
+      ["c5", "c3", 2],
+      ["c4", null, 0],
+    ],
+  });
 });

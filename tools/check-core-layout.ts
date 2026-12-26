@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { is } from "drizzle-orm";
+import { getTableName, is } from "drizzle-orm";
 import { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
 
@@ -16,6 +16,7 @@ import {
   moduleOf,
   ownsTable,
   placeOf,
+  readsTable,
   resolveSpecifier,
 } from "./oxlint/threadsift/shared/core-layout.ts";
 import type { Place } from "./oxlint/threadsift/shared/core-layout.ts";
@@ -120,9 +121,36 @@ function checkOwner(table: string, owner: string): void {
   }
 }
 
+const TABLE_AS_TEXT = /\b(?:from|join|into|update)\s+["`]?(?<name>[a-z_]+)\b/giu;
+
+function checkTablesAsText(tableOfName: ReadonlyMap<string, string>): void {
+  for (const path of repository.files) {
+    const module = moduleOf(path);
+
+    if (module === null || !path.endsWith(".ts")) continue;
+
+    const text = readFileSync(join(REPOSITORY_ROOT, path), "utf8");
+
+    for (const { groups } of text.matchAll(TABLE_AS_TEXT)) {
+      const table = tableOfName.get(groups?.["name"]?.toLowerCase() ?? "");
+
+      if (table !== undefined && !readsTable(table, module)) {
+        failures.push(
+          `${path} names the table of ${table} as text, and tools/core-layout.json lists it neither as an owner nor as a reader; in SQL, name it with the import from src/core/schema/schema.ts; in other text, choose other words`,
+        );
+      }
+    }
+  }
+}
+
 async function checkTableOwners(): Promise<void> {
   const schema = ModuleExports.parse(await import("../src/core/schema/schema.ts"));
-  const tables = Object.keys(schema).filter((name) => is(schema[name], SQLiteTable));
+  const named = Object.entries(schema).flatMap(([name, table]) =>
+    is(table, SQLiteTable) ? [[getTableName(table), name] as const] : [],
+  );
+  const tables = named.map(([, name]) => name);
+
+  checkTablesAsText(new Map(named));
 
   for (const table of tables) {
     if (layout.tableOwners[table] === undefined) {
