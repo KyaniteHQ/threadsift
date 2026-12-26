@@ -57,7 +57,7 @@ function Subject({ entry }: Readonly<{ entry: LogEntry }>) {
 
 export const LogRow = memo(function LogRow({ entry }: Readonly<{ entry: LogEntry }>) {
   return (
-    <li className="lg-row">
+    <li className="rl-row lg-row">
       <span className="lg-change">{LOG_CHANGES[entry.action]}</span>
       <Subject entry={entry} />
     </li>

@@ -17,7 +17,6 @@
   }
 }
 .lg-row {
-  position: relative;
   display: grid;
   grid-template-columns: 220px minmax(0, 1fr);
   align-items: center;

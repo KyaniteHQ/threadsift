@@ -84,7 +84,6 @@
   gap: var(--s6);
 }
 .ti-row {
-  position: relative;
   display: grid;
   align-content: start;
   gap: var(--s1) var(--s7);

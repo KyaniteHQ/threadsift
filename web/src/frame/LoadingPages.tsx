@@ -15,7 +15,7 @@ export function LoadingIndex() {
   return (
     <ol className="ix-list bones" data-pictures={indexPictures || undefined} aria-hidden="true">
       {PLACES.map((at) => (
-        <li key={at} className="ix-row">
+        <li key={at} className="rl-row ix-row">
           <p className="ix-name">
             <i />
           </p>
@@ -50,7 +50,7 @@ export function LoadingTopicItems() {
   return (
     <ol className="ti-list bones" aria-hidden="true">
       {PLACES.map((at) => (
-        <li key={at} className="ti-row">
+        <li key={at} className="rl-row ti-row">
           <p className="ti-name">
             <i />
           </p>

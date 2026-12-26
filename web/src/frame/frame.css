@@ -299,6 +299,41 @@
   color: var(--on-band);
 }
 
+:is(
+  .app[data-style="gallery"]:not([data-bp~="narrow"])
+    .frame:has(> .pg:not([data-column="settings"])),
+  .app[data-style="gallery"]:not([data-bp~="single"]) .frame:has(> .lib)
+) {
+  > .masthead {
+    grid-column: 1;
+    margin-inline-start: var(--wall);
+  }
+  > .masthead .mh-row {
+    padding-inline: var(--wall-pad);
+  }
+  > .masthead .wordmark {
+    position: absolute;
+    inset-block-start: calc((var(--mast-h) - var(--target)) / 2);
+    inset-inline-start: calc(var(--wall-pad) - var(--wall));
+    color: var(--on-band);
+  }
+  > .masthead .wordmark:focus-visible {
+    outline-color: var(--on-band);
+  }
+}
+.app[data-style="gallery"]:not([data-bp~="narrow"])
+  .frame:has(> .pg[data-column="settings"])
+  > .masthead {
+  --mh-bg: transparent;
+
+  & .wordmark {
+    color: var(--on-band);
+  }
+  & .wordmark:focus-visible {
+    outline-color: var(--on-band);
+  }
+}
+
 .app[data-style="gallery"]:not([data-bp~="narrow"])
   .frame:has(> .pg:not([data-column="settings"])) {
   --wall: clamp(230px, 24vw, 400px);
@@ -320,22 +355,6 @@
   }
   &:has(.pg-head[data-topic]) {
     --wall: var(--wall-w);
-  }
-  > .masthead {
-    grid-column: 1;
-    margin-inline-start: var(--wall);
-  }
-  > .masthead .mh-row {
-    padding-inline: var(--wall-pad);
-  }
-  > .masthead .wordmark {
-    position: absolute;
-    inset-block-start: calc((var(--mast-h) - var(--target)) / 2);
-    inset-inline-start: calc(var(--wall-pad) - var(--wall));
-    color: var(--on-band);
-  }
-  > .masthead .wordmark:focus-visible {
-    outline-color: var(--on-band);
   }
   > .pg[data-column="page"] {
     grid-row: 1 / -1;
