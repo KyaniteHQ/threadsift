@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 
-import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
+import { eq } from "drizzle-orm";
+import { afterAll, beforeAll, beforeEach, describe, it, vi } from "vitest";
 
 import { ItemReadResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { PAGE_SIZE } from "../src/core/contract/paging.ts";
@@ -115,6 +116,28 @@ describe("the Items the library shows", () => {
       [await asked("saved-oldest"), await asked("saved-newest"), await asked("posted-newest")],
       [200, 400, 400],
     );
+  });
+
+  it("hold the next Item that an address names when the first is deleted while the list is read", async () => {
+    const { db } = instance.core;
+    const shared = "https://youtu.be/abc123?si=token";
+    const first = await storedItem(db, { normalizedUrl: `${shared}-z` });
+    const second = await storedItem(db, { normalizedUrl: shared });
+    const listed = async () => (await page({ url: shared })).items.map(({ id }) => id);
+
+    assert.deepEqual(await listed(), [first]);
+
+    const batch = db.batch.bind(db);
+    const reads = vi
+      .spyOn(db, "batch")
+      .mockImplementationOnce(async (...args: Parameters<typeof batch>) => {
+        await db.delete(items).where(eq(items.id, first));
+
+        return batch(...args);
+      });
+
+    assert.deepEqual(await listed(), [second]);
+    assert.equal(reads.mock.calls.length, 1);
   });
 
   it("have an older Item of the day that was not the one of the day before", async () => {
