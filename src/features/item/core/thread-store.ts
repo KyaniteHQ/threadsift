@@ -8,9 +8,8 @@ import type { DigestRule } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { jsonArrays } from "../../../core/kernel/json-arrays.ts";
 import { highlights, items, threadComments, threads } from "../../../core/schema/schema.ts";
-import { headerColumnsOf } from "../../source/core/stored-thread.ts";
 import type { StoredThread } from "../../source/core/stored-thread.ts";
-import { rowJson } from "../../source/core/thread-rows.ts";
+import type { ThreadNode } from "../../source/core/thread-rows.ts";
 import { publishedGeneration } from "./thread-generation.ts";
 import { authorWrites } from "./x-author-rows.ts";
 import { postWrites } from "./x-post-rows.ts";
@@ -83,6 +82,38 @@ function supersededDeletes(db: Database, owner: Readonly<Owner>) {
   ];
 }
 
+interface HeaderColumns {
+  readonly linkedUrl: string | null;
+  readonly postLink: string | null;
+  readonly archivedAt: number | null;
+  readonly xApiRead: boolean;
+}
+
+function headerColumnsOf(thread: Readonly<StoredThread>): HeaderColumns {
+  switch (thread.source) {
+    case "reddit": {
+      const { linkedUrl, postLink, archivedAt } = thread;
+
+      return {
+        linkedUrl,
+        postLink,
+        archivedAt,
+        xApiRead: false,
+      };
+    }
+
+    case "x": {
+      const { xApiRead } = thread;
+
+      return { linkedUrl: null, postLink: null, archivedAt: null, xApiRead };
+    }
+
+    default: {
+      return thread satisfies never;
+    }
+  }
+}
+
 function headerInsert(db: Database, owner: Readonly<Owner>, thread: Readonly<StoredThread>) {
   const { linkedUrl, postLink, archivedAt, xApiRead } = headerColumnsOf(thread);
 
@@ -103,6 +134,10 @@ function headerInsert(db: Database, owner: Readonly<Owner>, thread: Readonly<Sto
   );
 }
 
+function fieldOf<Name extends keyof ThreadNode>(name: Name) {
+  return sql<ThreadNode[Name]>`json_extract(value, ${sql.raw(`'$.${name}'`)})`;
+}
+
 function commentInsert(db: Database, owner: Readonly<Owner>, json: string) {
   return db.insert(threadComments).select(
     db
@@ -110,17 +145,17 @@ function commentInsert(db: Database, owner: Readonly<Owner>, json: string) {
         itemId: sql<number>`${owner.id}`.as("item_id"),
         source: sql<ThreadSource>`${owner.source}`.as("source"),
         generation: sql<number>`${owner.generation}`.as("generation"),
-        position: sql<number>`json_extract(value, '$.position')`.as("position"),
-        id: sql<string>`json_extract(value, '$.id')`.as("id"),
-        parentId: sql<string | null>`json_extract(value, '$.parentId')`.as("parent_id"),
-        depth: sql<number>`json_extract(value, '$.depth')`.as("depth"),
-        kind: sql<"comment" | "more">`json_extract(value, '$.kind')`.as("kind"),
-        author: sql<string | null>`json_extract(value, '$.author')`.as("author"),
-        body: sql<string | null>`json_extract(value, '$.body')`.as("body"),
-        score: sql<number | null>`json_extract(value, '$.score')`.as("score"),
-        postedAt: sql<number | null>`json_extract(value, '$.postedAt')`.as("posted_at"),
-        eligible: sql<boolean>`json_extract(value, '$.eligible')`.as("eligible"),
-        byAuthor: sql<boolean>`json_extract(value, '$.byAuthor')`.as("by_author"),
+        position: fieldOf("position").as("position"),
+        id: fieldOf("id").as("id"),
+        parentId: fieldOf("parentId").as("parent_id"),
+        depth: fieldOf("depth").as("depth"),
+        kind: fieldOf("kind").as("kind"),
+        author: fieldOf("author").as("author"),
+        body: fieldOf("body").as("body"),
+        score: fieldOf("score").as("score"),
+        postedAt: fieldOf("postedAt").as("posted_at"),
+        eligible: fieldOf("eligible").as("eligible"),
+        byAuthor: fieldOf("byAuthor").as("by_author"),
         kept: sql<boolean>`0`.as("kept"),
       })
       .from(sql`json_each(${json})`)
@@ -163,7 +198,7 @@ export function threadWrites(
   return [
     ...supersededDeletes(db, owner),
     headerInsert(db, owner, thread).onConflictDoUpdate(REFRESHED_HEADER),
-    ...jsonArrays(thread.nodes.map((node) => rowJson(node))).map((json) =>
+    ...jsonArrays(thread.nodes.map((node) => JSON.stringify(node))).map((json) =>
       commentInsert(db, owner, json).onConflictDoUpdate(REFRESHED_COMMENT),
     ),
     ...(thread.source === "x"

@@ -33,35 +33,3 @@ export interface XThread extends ParsedThread {
 export type StoredThread = RedditThread | XThread;
 
 export type StoredParse = ThreadParse<StoredThread>;
-
-interface HeaderColumns {
-  readonly linkedUrl: string | null;
-  readonly postLink: string | null;
-  readonly archivedAt: number | null;
-  readonly xApiRead: boolean;
-}
-
-export function headerColumnsOf(thread: Readonly<StoredThread>): HeaderColumns {
-  switch (thread.source) {
-    case "reddit": {
-      const { linkedUrl, postLink, archivedAt } = thread;
-
-      return {
-        linkedUrl,
-        postLink,
-        archivedAt,
-        xApiRead: false,
-      };
-    }
-
-    case "x": {
-      const { xApiRead } = thread;
-
-      return { linkedUrl: null, postLink: null, archivedAt: null, xApiRead };
-    }
-
-    default: {
-      return thread satisfies never;
-    }
-  }
-}

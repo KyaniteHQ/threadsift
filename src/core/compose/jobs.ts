@@ -25,6 +25,20 @@ export async function enqueueDue(ports: JobPorts, now: number, limit: number): P
   await enqueueRows(ports, await dueIds(ports.db, now, limit));
 }
 
+interface StartedJob {
+  readonly id: number;
+  readonly finished: Promise<void>;
+}
+
+export async function startNextDue(
+  ports: QueuePorts,
+  runPorts: () => JobPorts,
+): Promise<StartedJob | null> {
+  const job = await claimNextDue(ports);
+
+  return job === null ? null : { id: job.id, finished: executeClaimed(runPorts(), job) };
+}
+
 export async function runJob(ports: JobPorts, id: number): Promise<void> {
   const job = await claimed(ports, id);
 

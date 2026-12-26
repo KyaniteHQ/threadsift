@@ -1,11 +1,11 @@
-import { and, eq, gt, lte, sql } from "drizzle-orm";
+import { and, gt, lte, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { z } from "zod";
 
 import { EXPORT_SLICE_ITEMS } from "../../../core/contract/export-contract.ts";
 import { items, libraryChanges, media } from "../../../core/schema/schema.ts";
 import { resolvedFile } from "../../../core/stored-files/item-file-objects.ts";
-import { PLAN_BYTES, sizedItemPlanner } from "../../item-note/core/plan-source.ts";
+import { plansOfChosen } from "../../item-note/core/plan-source.ts";
 import type { ItemPlanner } from "../../item-note/core/plan-source.ts";
 import { hasRoom, within } from "./export-change-slice.ts";
 import type { ChangeSlice, Pass, Staged } from "./export-change-slice.ts";
@@ -96,8 +96,7 @@ export async function notesStage(
 
   slice.writer.spend(1);
 
-  const { db } = slice.ports;
-  const changed = db
+  const chosen = slice.ports.db
     .selectDistinct({ id: ITEM_OF_KEY.as("changed_id") })
     .from(libraryChanges)
     .where(
@@ -109,24 +108,20 @@ export async function notesStage(
     )
     .orderBy(ITEM_OF_KEY)
     .limit(limit)
-    .as("changed");
-  const touched = await db
-    .select({ id: changed.id, bytes: sql<number>`coalesce(${PLAN_BYTES}, 0)` })
-    .from(changed)
-    .leftJoin(items, eq(items.id, changed.id))
-    .orderBy(sql`${changed.id}`);
-  const last = touched.at(-1);
+    .as("chosen");
+  const { itemIds, planOf } = await plansOfChosen(slice.ports, chosen);
+  const last = itemIds.at(-1);
   const written = await notes(
     slice,
-    sizedItemPlanner(slice.ports, touched),
+    planOf,
     pass,
-    touched.map(({ id }) => id),
-    last === undefined ? new Map() : await loggedImages(slice, pass, last.id),
+    itemIds,
+    last === undefined ? new Map() : await loggedImages(slice, pass, last),
   );
 
   if (written.paused) return written;
 
-  return touched.length < limit
+  return itemIds.length < limit
     ? { changes: { ...written.changes, stage: "files", after: pass.from }, paused: false }
     : notesStage(slice, { ...written.changes, upto: pass.upto });
 }

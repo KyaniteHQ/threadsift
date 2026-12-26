@@ -1,6 +1,6 @@
 import { setTimeout } from "node:timers/promises";
 
-import { abandonRunning, claimNextDue, executeClaimed } from "../../core/compose/jobs.ts";
+import { abandonRunning, startNextDue } from "../../core/compose/jobs.ts";
 import { scheduledTick } from "../../core/compose/tick.ts";
 import { NOTHING } from "../../core/contract/nothing.ts";
 import { HOP_DEADLINE_MS } from "../../core/contract/request-waits.ts";
@@ -143,11 +143,11 @@ export class JobLoop {
   private async startJobs(ports: JobPorts): Promise<void> {
     if (!this.running || this.runs.size >= CAPACITY.jobs) return;
 
-    const job = await claimNextDue(ports);
+    const job = await startNextDue(ports, this.runPorts);
 
     if (job === null) return;
 
-    const run = executeClaimed(this.runPorts(), job)
+    const run = job.finished
       .catch((cause: unknown) => {
         reportFailure(`Job ${job.id} could not be finished`, cause);
       })

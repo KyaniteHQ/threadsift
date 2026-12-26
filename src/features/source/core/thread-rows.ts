@@ -34,14 +34,6 @@ export function moreNode(position: number, parentId: string | null, depth: numbe
   };
 }
 
-export function rowJson(node: Readonly<ThreadNode>): string {
-  return JSON.stringify({
-    ...node,
-    eligible: node.eligible ? 1 : 0,
-    byAuthor: node.byAuthor ? 1 : 0,
-  });
-}
-
 export function rowFits(node: Readonly<ThreadNode>): boolean {
   const units = [node.id, node.parentId, node.author, node.body].reduce(
     (sum, text) => sum + (text?.length ?? 0),
@@ -50,6 +42,6 @@ export function rowFits(node: Readonly<ThreadNode>): boolean {
 
   return (
     units * ESCAPED_UNIT_BYTES_MAX + OTHER_FIELD_BYTES_MAX <= MAX_ROW_BYTES ||
-    utf8Length(rowJson(node)) <= MAX_ROW_BYTES
+    utf8Length(JSON.stringify(node)) <= MAX_ROW_BYTES
   );
 }
