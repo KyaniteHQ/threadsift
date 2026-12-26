@@ -9,7 +9,7 @@ import { items } from "../../../core/schema/schema.ts";
 import type { HighlightRow } from "../../../core/schema/schema.ts";
 import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 import { reanchoredPost } from "./highlight-places.ts";
-import { HOLDS_CONTENT } from "./holds-content.ts";
+import { HOLDS_POST } from "./holds-content.ts";
 import {
   emptiedItem,
   itemContentDropped,
@@ -83,7 +83,7 @@ interface ContentGone {
 }
 
 export function awaitsWithdrawal(): SQL {
-  return sql`(${items.xNote} is not 'x-post-absent' or ${HOLDS_CONTENT})`;
+  return sql`(${items.xNote} is not 'x-post-absent' or ${HOLDS_POST})`;
 }
 
 export function contentWithdrawn(db: Database, itemId: number, after: "absent" | "refetch") {

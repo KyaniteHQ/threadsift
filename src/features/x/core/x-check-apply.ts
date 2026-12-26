@@ -84,10 +84,14 @@ function removed(
   now: number,
   holding: Readonly<TimedHolding>,
 ): Promise<Withdrawn> {
+  const inPassages = new Map(passages);
   const phases = [
     () => inTurn(absent, (itemId) => withdrawnPost(ports, itemId, "absent", now, holding)),
-    () => inTurn(dropped, ([itemId, ids]) => droppedReplies(ports, itemId, ids, now, holding)),
     () => inTurn(passages, ([itemId, ids]) => withdrawnPassages(ports, itemId, ids, now, holding)),
+    () =>
+      inTurn(dropped, ([itemId, ids]) =>
+        droppedReplies(ports, itemId, { ids, counted: inPassages.get(itemId) ?? [] }, now, holding),
+      ),
   ];
 
   return inTurn(phases, (phase) => phase());

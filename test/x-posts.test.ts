@@ -198,18 +198,33 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
   });
 
   it.each([
-    { name: "only the one of the quoted post when each has its line", lines: 1, left: ["own"] },
-    { name: "every one when a line without a record hides whose they are", lines: 2, left: [] },
+    {
+      name: "only the one of the quoted post when each has its line",
+      at: 1n,
+      words: 'The line "A photo was not saved." is quoted here.\n\nA photo was not saved.',
+      left: ["own"],
+    },
+    {
+      name: "only the one of the quoted post when its photo stood inside a sentence",
+      at: 2n,
+      words: "See A photo was not saved. here.",
+      left: ["own"],
+    },
+    {
+      name: "every one when a line without a record hides whose they are",
+      at: 3n,
+      words: "Quoted words.\n\nA photo was not saved.\n\nA photo was not saved.",
+      left: [],
+    },
   ])(
     "deletes, of two records of photos that were not saved, $name, when X reports the quoted post gone",
-    async ({ lines, left }) => {
-      const id = String(1_000_000_000_000_000_270n + BigInt(lines));
-      const quoted = String(999_999_999_999_999_270n + BigInt(lines));
-      const unsaved = Array.from({ length: lines }, () => "A photo was not saved.").join("\n\n");
+    async ({ at, words, left }) => {
+      const id = String(1_000_000_000_000_000_270n + at);
+      const quoted = String(999_999_999_999_999_270n + at);
       const { id: itemId } = await stored(
         thread([], { id, text: "Its own words.\n\nA photo was not saved." }),
         quoted,
-        `The line "A photo was not saved." is quoted here.\n\n${unsaved}`,
+        words,
       );
 
       instance.database.exec(
@@ -231,6 +246,18 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
       );
     },
   );
+
+  it("removes once, and finishes, an Item that a Restore gave the facts of a repository", async () => {
+    const id = "1000000000000000291";
+    const { id: itemId } = await stored(thread([], { id, text: "A post." }), null);
+
+    instance.database.exec(
+      "insert into github_repos (item_id, stars, topics) values (?, 1, '[]')",
+      itemId,
+    );
+    assert.deepEqual(await gone(id), { kind: "applied", removed: 1, refreshed: 0 });
+    assert.equal((await instance.detail(itemId)).postText, null);
+  });
 
   it("attaches a Highlight of a whole post again when a longer post holds its words", async () => {
     const id = "1000000000000000281";

@@ -43,18 +43,18 @@ function unsavedPhotos(
   parts: PassageCut["parts"],
 ): ReadonlySet<number> {
   const failed = files.flatMap(({ id, key }) => (key === null ? [id] : []));
-  const lines = parts.flatMap(({ kind, text }) =>
-    text
-      .split("\n")
-      .filter((line) => line.replace(QUOTE_MARKS, "") === PHOTO_NOT_SAVED)
-      .map(() => kind === "cut"),
+  const marksIn = (count: (text: string) => number) =>
+    parts.flatMap(({ kind, text }) => Array.from({ length: count(text) }, () => kind === "cut"));
+  const lines = marksIn(
+    (text) =>
+      text.split("\n").filter((line) => line.replace(QUOTE_MARKS, "") === PHOTO_NOT_SAVED).length,
   );
+  const anywhere = marksIn((text) => text.split(PHOTO_NOT_SAVED).length - 1);
+  const matching = [lines, anywhere].find((marks) => marks.length === failed.length);
 
-  if (!lines.includes(true)) return new Set();
+  if (matching !== undefined) return new Set(failed.filter((_id, at) => matching[at] === true));
 
-  return new Set(
-    lines.length === failed.length ? failed.filter((_id, at) => lines[at] === true) : failed,
-  );
+  return new Set(anywhere.includes(true) ? failed : []);
 }
 
 function withdrawnPhotos(
