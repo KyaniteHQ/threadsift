@@ -13,13 +13,8 @@ import type { FileStore } from "../kernel/file-store.ts";
 import { restoreHoldsLibrary } from "../library-hold/restore-hold.ts";
 import { jobIs } from "../schema/job-tables.ts";
 import { fileCleaning, jobs } from "../schema/schema.ts";
-import {
-  abandonedObjects,
-  namedLocation,
-  physicalKey,
-  retireObjects,
-  unreferenced,
-} from "../stored-files/item-file-objects.ts";
+import { deleteUnreferenced, removeAbandonedObjects } from "../stored-files/file-removal.ts";
+import { namedLocation } from "../stored-files/item-file-objects.ts";
 
 const CLEANUP_PAGE_KEYS = 100;
 
@@ -61,9 +56,8 @@ async function deleteUnclaimed(
   if (stray.length === 0) return true;
   if (await restoreHoldsLibrary(db)) return false;
 
-  const doomed = await unreferenced(db, stray);
+  await deleteUnreferenced({ db, files }, stray);
 
-  if (doomed.length > 0) await files.delete(doomed);
   return true;
 }
 
@@ -81,16 +75,16 @@ export async function cleanFiles({ db, files }: Readonly<Pick<JobPorts, "db" | "
   const stray = owned.filter((key) => !kept.has(finalKeyOf(key)));
 
   if (!(await deleteUnclaimed(db, files, [...stray, ...objects.keys]))) return;
-  const mappings = await abandonedObjects(db, saved?.mappingCursor ?? null, CLEANUP_PAGE_KEYS);
-  if (mappings === null) return;
-  const { rows: abandoned, cursor: mappingCursor } = mappings;
-  if (abandoned.length > 0) {
-    const keysToDelete = abandoned.filter((row) => !row.absent).map((row) => physicalKey(row));
-    if (keysToDelete.length > 0) await files.delete(keysToDelete);
-    await retireObjects(db, abandoned);
-  }
 
-  if (await restoreHoldsLibrary(db)) return;
+  const removed = await removeAbandonedObjects(
+    { db, files },
+    saved?.mappingCursor ?? null,
+    CLEANUP_PAGE_KEYS,
+  );
+
+  if (removed.kind === "held" || (await restoreHoldsLibrary(db))) return;
+
+  const mappingCursor = removed.cursor;
 
   await db
     .insert(fileCleaning)

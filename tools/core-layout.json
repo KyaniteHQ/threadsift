@@ -219,7 +219,7 @@
       "job-waiting.ts",
       "scheduled-run.ts"
     ],
-    "export-runs": ["export-state.ts"],
+    "export-runs": ["export-removal.ts", "export-state.ts"],
     "digest-state": [
       "digest-marker.ts",
       "digest-opening.ts",

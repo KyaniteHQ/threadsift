@@ -1,4 +1,5 @@
 import type { ComplianceResult } from "../../../core/contract/x-compliance-contract.ts";
+import { removeRetiredExportFiles } from "../../../core/export-runs/export-removal.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { sameLibraryOpen } from "./x-check-lease.ts";
 import { passagesOf, passagesOrDigestedOf, repliesOf, rootItemsOf } from "./x-check-locate.ts";
@@ -10,7 +11,6 @@ import type { TimedHolding } from "./x-part-withdraw.ts";
 import { withdrawnPassages } from "./x-passage-withdraw.ts";
 import { droppedReplies } from "./x-reply-drop.ts";
 import { inTurn } from "./x-reply-withdraw.ts";
-import { removedRetiredQuietly } from "./x-withdraw-files.ts";
 
 export type Applied = { readonly kind: "applied" } | { readonly kind: "held" };
 
@@ -95,7 +95,7 @@ export async function appliedResults(
   if (!(await sameLibraryOpen(db, holding.lease))) return { kind: "held" };
 
   if (plan.absent.length + plan.passages.length + plan.dropped.length > 0) {
-    await removedRetiredQuietly(ports);
+    await removeRetiredExportFiles(ports);
   }
 
   return { kind: "applied" };

@@ -4,12 +4,9 @@ import type { BatchItem } from "drizzle-orm/batch";
 
 import { NO_TALLY } from "../contract/export-contract.ts";
 import type { ExportFailure } from "../contract/export-contract.ts";
-import { exportFilesPrefix } from "../contract/file-keys.ts";
 import { closeMatchingJobs } from "../jobs/job-close.ts";
 import type { Database } from "../kernel/database.ts";
-import type { FileStore } from "../kernel/file-store.ts";
 import { exportRuns, jobs, libraryChanges } from "../schema/schema.ts";
-import { removeUnder } from "../stored-files/file-pages.ts";
 
 export function retiredExports(db: Database, now: number): ReadonlyArray<BatchItem<"sqlite">> {
   return [
@@ -26,16 +23,6 @@ export function retiredExportRuns(db: Database) {
     .select({ id: exportRuns.id })
     .from(exportRuns)
     .where(and(eq(exportRuns.state, "failed"), eq(exportRuns.failure, "x-post-removed")));
-}
-
-export async function removedExportObjects(
-  files: Pick<FileStore, "list" | "delete">,
-  retired: ReadonlyArray<Readonly<{ id: number }>>,
-  beforeDelete: () => Promise<void>,
-): Promise<void> {
-  await Promise.all(
-    retired.map(({ id }) => removeUnder(files, exportFilesPrefix(id), beforeDelete)),
-  );
 }
 
 export function openedExport(db: Database, now: number) {
