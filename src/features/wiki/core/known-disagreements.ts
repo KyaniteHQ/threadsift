@@ -3,6 +3,7 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { DISAGREEMENTS_SHOWN } from "../../../core/contract/topic-overview-contract.ts";
 import { disagreementInTopic } from "../../../core/digest-state/disagreement-sql.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { columnAs } from "../../../core/kernel/sql-expressions.ts";
 import { disagreementPins } from "../../../core/schema/schema.ts";
 import { firstDigest, firstItem, secondDigest, secondItem } from "./disagreement-rows.ts";
 import type { TopicRef } from "./topic-coverage.ts";
@@ -22,10 +23,10 @@ function disagreementRows(
       id: disagreementPins.id,
       at: disagreementPins.createdAt,
       reason: disagreementPins.reason,
-      firstId: sql`${firstItem.id}`.mapWith(firstItem.id).as("first_id"),
-      firstTitle: sql`${firstDigest.title}`.mapWith(firstDigest.title).as("first_title"),
-      secondId: sql`${secondItem.id}`.mapWith(secondItem.id).as("second_id"),
-      secondTitle: sql`${secondDigest.title}`.mapWith(secondDigest.title).as("second_title"),
+      firstId: columnAs(firstItem.id, "first_id"),
+      firstTitle: columnAs(firstDigest.title, "first_title"),
+      secondId: columnAs(secondItem.id, "second_id"),
+      secondTitle: columnAs(secondDigest.title, "second_title"),
     })
     .from(disagreementPins)
     .innerJoin(firstItem, eq(firstItem.id, disagreementPins.lowItemId))

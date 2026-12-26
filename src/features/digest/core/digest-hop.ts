@@ -11,15 +11,13 @@ import type { DigestInput } from "./digest-input.ts";
 import { cutDigestInput } from "./digest-prompt.ts";
 import type { LinkedPage } from "./digest-prompt.ts";
 
-type HopPage = LinkedPage | null;
-
 export const DIGEST_DEADLINE_MS = AI_DEADLINE_MS + FETCH_DEADLINE_MS;
 
 const GITHUB_HOP_ATTEMPTS = 1;
 
 type HopResult = Fetched["status"] | "text" | "no-text" | "error";
 
-type HopItem = Pick<DigestInput, "id" | "generation" | "linkedUrl">;
+type HopItem = Pick<DigestInput, "id" | "generation">;
 
 type PageText = Pick<LinkedPage, "title" | "text">;
 
@@ -82,23 +80,6 @@ function logHop(
   });
 }
 
-async function linkedPageOf(
-  ports: JobPorts,
-  job: Readonly<ClaimedItemJob>,
-  item: Readonly<HopItem>,
-): Promise<LinkedPage | null> {
-  const { linkedUrl } = item;
-
-  if (linkedUrl === null) return null;
-
-  const startedAt = Date.now();
-  const { page, result } = await readLinkedPage(ports, linkedUrl);
-
-  logHop(job, item, result, startedAt);
-
-  return page;
-}
-
 async function readLinkedPage(ports: HopPorts, url: string) {
   const fetched = await fetchedHop(ports, url);
   const read = fetched === null ? null : pageTextOf(fetched);
@@ -121,13 +102,20 @@ export async function hoppedPage(
   job: Readonly<ClaimedItemJob>,
   item: Readonly<DigestInput>,
 ): Promise<
-  { readonly page: HopPage; readonly providerUnusable: boolean } | { readonly outcome: JobOutcome }
+  | { readonly page: LinkedPage | null; readonly providerUnusable: boolean }
+  | { readonly outcome: JobOutcome }
 > {
-  if (item.linkedUrl === null) return { page: null, providerUnusable: false };
+  const { linkedUrl } = item;
+
+  if (linkedUrl === null) return { page: null, providerUnusable: false };
 
   if (!(await aiCanRun(ports))) return { page: null, providerUnusable: true };
 
-  const page = await linkedPageOf(ports, job, item);
+  const startedAt = Date.now();
+  const { page, result } = await readLinkedPage(ports, linkedUrl);
+
+  logHop(job, item, result, startedAt);
+
   const stale = await staleOutcome(ports.db, item);
 
   return stale === null ? { page, providerUnusable: false } : { outcome: stale };

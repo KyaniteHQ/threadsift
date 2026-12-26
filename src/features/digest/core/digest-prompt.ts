@@ -55,6 +55,8 @@ interface SerialisedComment {
 
 const SEPARATOR_BYTES = 1;
 
+const QUOTES_BYTES = 2;
+
 type Layout =
   | { readonly kind: "fits"; readonly linked: Readonly<LinkedPage> | null; readonly bytes: number }
   | { readonly kind: "too-large"; readonly fixedBytes: number };
@@ -83,11 +85,11 @@ function selection(
   records: ReadonlyArray<Readonly<SerialisedComment>>,
   rest: number,
 ) {
-  const postBytes = item.postText === null ? 0 : jsonBytes(item.postText) - jsonBytes("");
+  const postBytes = item.postText === null ? 0 : contentBytes(item.postText);
   const commentRoom = item.authorThread === true ? rest - postBytes : rest;
   const share = fill(records, Math.max(0, Math.min(Math.ceil(rest / 2), commentRoom)));
   const prefix = item.postText === null ? null : longestPrefix(item.postText, rest - share.used);
-  const afterText = rest - (prefix === null ? 0 : jsonBytes(prefix) - jsonBytes(""));
+  const afterText = rest - (prefix === null ? 0 : contentBytes(prefix));
 
   return { prefix, kept: fill(records, afterText).picked };
 }
@@ -108,7 +110,7 @@ export function digestPrompt(
   const { linked } = layout;
   const room = AI_INPUT_BYTES - layout.bytes;
   const share = linked === null ? "" : longestPrefix(linked.text, Math.floor(room / 3));
-  const shareBytes = jsonBytes(share) - jsonBytes("");
+  const shareBytes = contentBytes(share);
   const records = comments.map((comment) => recordOf(comment));
   const { prefix, kept } = selection(item, records, room - shareBytes);
 
@@ -190,16 +192,18 @@ function jsonBytes(text: string): number {
   return utf8Length(JSON.stringify(text));
 }
 
-function longestPrefix(text: string, extraBytes: number): string {
-  const empty = jsonBytes("");
+function contentBytes(text: string): number {
+  return jsonBytes(text) - QUOTES_BYTES;
+}
 
-  if (jsonBytes(text) - empty <= extraBytes) return text;
+function longestPrefix(text: string, extraBytes: number): string {
+  if (contentBytes(text) <= extraBytes) return text;
 
   let end = 0;
   let bytes = 0;
 
   for (const point of text) {
-    bytes += jsonBytes(point) - empty;
+    bytes += contentBytes(point);
 
     if (bytes > extraBytes) break;
     end += point.length;
@@ -213,7 +217,7 @@ function fitNames(names: ReadonlyArray<string>): Array<string> {
   let bytes = 0;
 
   for (const name of names) {
-    const cost = utf8Length(JSON.stringify(name)) + 1;
+    const cost = jsonBytes(name) + SEPARATOR_BYTES;
 
     if (bytes + cost > CATALOG_LIST_BYTES) break;
     selected.push(name);

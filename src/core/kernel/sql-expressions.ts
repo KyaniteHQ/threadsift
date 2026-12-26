@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
+import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 
 import { DAY_MS } from "../contract/time-units.ts";
 
@@ -15,6 +16,10 @@ export function amongJson(column: Readonly<SQLWrapper>, json: string) {
 
 export function among(column: Readonly<SQLWrapper>, values: ReadonlyArray<number | string>) {
   return amongJson(column, JSON.stringify(values));
+}
+
+export function columnAs<Column extends SQLiteColumn>(column: Column, name: string) {
+  return sql`${column}`.mapWith(column).as(name);
 }
 
 export function onlyWhen(own: Readonly<SQLWrapper>, onlyIf: Readonly<SQLWrapper>): SQL {

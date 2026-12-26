@@ -15,7 +15,6 @@ interface CandidatePost {
 
 function isHopTarget(address: string): boolean {
   return (
-    fits(address) &&
     !isRedditOrXLink(address) &&
     !hostOf(address).endsWith(".redd.it") &&
     !isVideoLink(address) &&
@@ -25,9 +24,9 @@ function isHopTarget(address: string): boolean {
 
 function firstTarget(addresses: ReadonlyArray<string | null>): string | null {
   for (const address of addresses) {
-    const url = address === null ? null : webUrlOf(address);
+    const link = shownLinkOf(address);
 
-    if (url !== null && isHopTarget(url.href)) return url.href;
+    if (link !== null && isHopTarget(link)) return link;
   }
 
   return null;
