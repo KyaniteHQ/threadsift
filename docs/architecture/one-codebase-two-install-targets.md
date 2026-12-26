@@ -2,7 +2,7 @@
 
 ## Ports
 
-- A port exists only when two production adapters need it. There are three exceptions: `crypto`, because the core may not import `node:` modules and Web Crypto has no synchronous hash or constant-time comparison; `fetchers`, a list that is empty on the Worker; and `vaultFolder`, which only the container has.
+- A port exists only when two production adapters need it. The exceptions are `crypto`, because the core may not import `node:` modules and Web Crypto has no synchronous hash or constant-time comparison, and the capabilities only one target has: `fetchers` and `ai.cli`, lists that are empty on the Worker, because a Worker starts no child process; `vaultFolder`, which only the container has; and `ai.binding`, the Workers AI binding, which only the Worker has.
 - Both targets have Web Crypto, so the core takes random values, AES and asynchronous hashes from the global `crypto`. The `SyncCrypto` port holds only what is missing there.
 - An adapter of the Vault mirror needs only `VaultTarget` and `VaultFileConflict` of the kernel, and two front doors of `vault`: `VaultFailure` and the folder layout.
 - Ports reach routes through `createApp(ports)`, never through `c.env`, which differs on each target.

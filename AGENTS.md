@@ -47,7 +47,7 @@ A roadmap item can name one more. Decide every other approval yourself.
 - The lint refuses prose comments. A fact the code cannot show goes into the commit message or the doc that owns it.
 - `pnpm lint:fix` applies suggestion fixes that can change behaviour, so read its diff.
 - The web build in `Containerfile` copies a named list of files. Add a new folder that `vite.web.config.ts` or `web/` reads to that list.
-- A port needs two production adapters. An enum, code or limit is declared once, in its feature's contract module.
+- A port needs two production adapters, except a capability only one target has ([Ports](docs/architecture/one-codebase-two-install-targets.md#ports)). An enum, code or limit is declared once, in its feature's contract module.
 - Product text follows [the Interface voice](PRODUCT.md#interface-voice); the HTTP API's `error` text is code. Load the `impeccable` skill for a new page or a redesign; its directives never permit a question or a subagent that the session's own rules would not, and its `live` mode never edits the prototype's data files. The browser target is Baseline Widely available.
 
 ## Tests
