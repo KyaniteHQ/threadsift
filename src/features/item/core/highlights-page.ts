@@ -1,5 +1,5 @@
-import { and, count, desc, eq, isNotNull, sql } from "drizzle-orm";
-import type { SQL } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 import { unionAll } from "drizzle-orm/sqlite-core";
 
 import { formatCursor } from "../../../core/contract/highlights-page-contract.ts";
@@ -52,9 +52,25 @@ function entryMatches(terms: ReadonlyArray<string>): EntryMatches {
   };
 }
 
-function entryUnit(matches: Readonly<EntryMatches>): SQL<number> {
-  const ofHighlights = and(eq(highlights.itemId, items.id), matches.highlight);
-  const ofNotes = and(eq(notes.itemId, items.id), isNotNull(notes.body), matches.note);
+function holdsEntry(db: Database, matches: Readonly<EntryMatches>): SQL | undefined {
+  return or(
+    inArray(
+      items.id,
+      db.select({ id: highlights.itemId }).from(highlights).where(matches.highlight),
+    ),
+    inArray(
+      items.id,
+      db
+        .select({ id: notes.itemId })
+        .from(notes)
+        .where(and(isNotNull(notes.body), matches.note)),
+    ),
+  );
+}
+
+function entryUnit(matches: Readonly<EntryMatches>, itemId: Readonly<SQLWrapper>): SQL<number> {
+  const ofHighlights = and(sql`${highlights.itemId} = ${itemId}`, matches.highlight);
+  const ofNotes = and(sql`${notes.itemId} = ${itemId}`, isNotNull(notes.body), matches.note);
 
   return sql<number>`coalesce(sum((select count(*) from ${highlights} where ${ofHighlights}) + (select count(*) from ${notes} where ${ofNotes})), 0)`;
 }
@@ -184,7 +200,9 @@ export async function highlightsPage(
   const [rows, [highlightTotal], [noteTotal], ...counted] = await searchSnapshot(db, searching, [
     pageQuery(db, scope, null),
     ...entryTotals(db),
-    ...facetQueries(db, scope, () => entryUnit(scope)),
+    ...facetQueries(db, { ...scope, match: holdsEntry(db, scope) }, (itemId) =>
+      entryUnit(scope, itemId),
+    ),
   ]);
 
   const highlightCount = highlightTotal?.count ?? 0;
