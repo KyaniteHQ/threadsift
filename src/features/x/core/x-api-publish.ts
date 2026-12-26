@@ -4,9 +4,12 @@ import { suppliedIdOf } from "../../../core/digest-state/supplied-digest.ts";
 import type { ClaimedIntakeJob, JobPorts, SettledOutcome } from "../../../core/jobs/job-outcome.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import { settledFetch, settledThread } from "../../item/core/fetch-content.ts";
+import {
+  fewerXRepliesThanStored,
+  holdsAtLeastStoredXReplies,
+} from "../../item/core/stored-x-replies.ts";
 import type { ApiRead } from "./x-api-read.ts";
 import { storedOf } from "./x-api-stored.ts";
-import { fewerXRepliesThanStored, holdsAtLeastStoredXReplies } from "./x-stored-replies.ts";
 
 function suppliedIs(itemId: number, supplied: number | null) {
   return sql`${suppliedIdOf(sql`${itemId}`)} is ${supplied}`;

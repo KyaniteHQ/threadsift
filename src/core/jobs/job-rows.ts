@@ -49,8 +49,8 @@ export function jobIsOpen(id: number | SQLWrapper): SQL {
   return sql`exists (select 1 from ${jobs} where ${jobs.id} = ${id} and ${jobOpen()})`;
 }
 
-export function hasOpenJob(kind?: JobKind, itemId: Readonly<SQLWrapper> = sql`${items.id}`) {
-  return openJobsOfKinds(kind === undefined ? ITEM_JOB_KINDS : [kind], itemId);
+export function hasOpenJob(kind?: JobKind, itemId?: Readonly<SQLWrapper>): SQL {
+  return hasOpenJobOf(kind === undefined ? ITEM_JOB_KINDS : [kind], itemId);
 }
 
 function openJobsFrom(selected: SQL, kinds: ReadonlyArray<JobKind>, itemId: Readonly<SQLWrapper>) {
@@ -60,11 +60,11 @@ function openJobsFrom(selected: SQL, kinds: ReadonlyArray<JobKind>, itemId: Read
   )}))`;
 }
 
-export function openJobsOfKinds(
+export function hasOpenJobOf(
   kinds: ReadonlyArray<JobKind>,
   itemId: Readonly<SQLWrapper> = sql`${items.id}`,
-) {
-  return openJobsFrom(sql`1`, kinds, itemId);
+): SQL {
+  return sql`exists ${openJobsFrom(sql`1`, kinds, itemId)}`;
 }
 
 export function openItemJobKinds(itemId: Readonly<SQLWrapper>) {
@@ -267,6 +267,10 @@ function sharingSubject(job: ClaimedRow): SQL | null {
 
 export function openJobsWhere(db: Database, which: SQL | undefined) {
   return db.select({ id: jobs.id }).from(jobs).where(and(which, jobOpen()));
+}
+
+export function openItemJob(db: Database, kind: JobKindAbout<"item">, itemId: number) {
+  return openJobsWhere(db, and(eq(jobs.itemId, itemId), eq(jobs.kind, kind))).limit(1);
 }
 
 async function enqueueOpen(

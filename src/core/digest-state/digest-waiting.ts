@@ -10,7 +10,7 @@ import { holdsSupplied } from "./supplied-digest.ts";
 
 const CALLER_DIGEST_PENDING = sql`${jobs.kind} = 'digest' and ${jobs.waitReason} is null and ${holdsSupplied(jobs.itemId)}`;
 
-export const CALLER_DIGEST_READY = sql`${CALLER_DIGEST_PENDING} and not exists ${hasOpenJob("fetch", jobs.itemId)}`;
+export const CALLER_DIGEST_READY = sql`${CALLER_DIGEST_PENDING} and not ${hasOpenJob("fetch", jobs.itemId)}`;
 
 export function wokenCallerDigests(
   db: Database,

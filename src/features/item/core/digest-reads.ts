@@ -1,11 +1,11 @@
-import { and, asc, eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 
 import { digestOn, ITEM_TAG_ORDER } from "../../../core/digest-state/digest-stored.ts";
+import { openItemJob } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { itemTitle } from "../../../core/kernel/item-title.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
-import { jobOpen } from "../../../core/schema/job-tables.ts";
-import { digests, items, jobs, relatedItems, itemTags, tags } from "../../../core/schema/schema.ts";
+import { digests, items, relatedItems, itemTags, tags } from "../../../core/schema/schema.ts";
 
 export function digestRows(db: Database, itemId: number) {
   return db
@@ -50,11 +50,7 @@ export function relatedOfItems(db: Database, itemIds: ReadonlyArray<number>) {
 }
 
 export function openRelatedPick(db: Database, itemId: number) {
-  return db
-    .select({ id: jobs.id })
-    .from(jobs)
-    .where(and(eq(jobs.itemId, itemId), eq(jobs.kind, "related_pick"), jobOpen()))
-    .limit(1);
+  return openItemJob(db, "related_pick", itemId);
 }
 
 export async function relatedPickPending(

@@ -1,7 +1,6 @@
 import { utf8Length } from "../../../core/contract/encoding.ts";
 import { INLINE_TEXT_BYTES } from "../../../core/contract/limits.ts";
-
-export const PART_SEPARATOR = "\n\n";
+import { PART_SEPARATOR } from "../../../core/contract/x-quote-block.ts";
 
 export function partBytes(part: string): number {
   return utf8Length(`${PART_SEPARATOR}${part}`);

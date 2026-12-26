@@ -1,4 +1,4 @@
-import { and, eq, exists, isNull, not, or, sql } from "drizzle-orm";
+import { and, eq, isNull, not, or, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import { RUNNING } from "../ai-tasks/ai-task-state.ts";
@@ -28,7 +28,7 @@ function setMarker(
 }
 
 function whileDigestOpen() {
-  return exists(hasOpenJob("digest"));
+  return hasOpenJob("digest");
 }
 
 export function markDigest(

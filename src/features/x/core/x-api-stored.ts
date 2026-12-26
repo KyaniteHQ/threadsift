@@ -1,5 +1,5 @@
 import type { XStoppedReadNote } from "../../../core/contract/x-read-note.ts";
-import { suppliedOf, suppliedRead } from "../../../core/digest-state/supplied-digest.ts";
+import { suppliedDigestOf } from "../../../core/digest-state/supplied-digest.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { Concluded } from "../../source/core/details.ts";
 import type { XThread } from "../../source/core/stored-thread.ts";
@@ -30,7 +30,7 @@ export async function storedOf(
 
   if (value === null) return ANSWER_REFUSED;
 
-  const supplied = suppliedOf(await suppliedRead(db, itemId));
+  const supplied = await suppliedDigestOf(db, itemId);
   const picks = supplied?.digest.keptComments ?? [];
   const ranked = await readApiThread(db, itemId, reads.statusId, value, picks);
 

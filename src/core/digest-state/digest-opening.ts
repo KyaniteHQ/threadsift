@@ -1,4 +1,4 @@
-import { and, eq, not, notExists, or, sql } from "drizzle-orm";
+import { and, eq, not, or, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { DigestFailure } from "../contract/digest-failure.ts";
@@ -11,12 +11,12 @@ import { digests, items } from "../schema/schema.ts";
 import type { JobRow } from "../schema/schema.ts";
 import { keptNotUpdated } from "./digest-marker.ts";
 import { hasDigestSource } from "./digest-source.ts";
-import { digestGeneration, digestStillOwed } from "./digest-stored.ts";
+import { digestGenerationBy, digestStillOwed } from "./digest-stored.ts";
 import { wokenCallerDigests } from "./digest-waiting.ts";
 import { holdsSupplied, suppliedDropped, suppliedIdOf } from "./supplied-digest.ts";
 
 export function eligibleDigest(scope: Readonly<SQLWrapper>) {
-  return and(sql`${scope}`, hasDigestSource(), notExists(hasOpenJob("digest"))) ?? sql`0`;
+  return and(sql`${scope}`, hasDigestSource(), not(hasOpenJob("digest"))) ?? sql`0`;
 }
 
 export function openingDigest(
@@ -50,7 +50,7 @@ export function digestCarried(
   item: Readonly<{ id: Readonly<SQLWrapper>; generation: Readonly<SQLWrapper> }>,
   from: number,
 ) {
-  const reusable = sql`exists (select 1 from ${items} where ${items.id} = ${item.id} and not ${digestStillOwed()} and not exists ${hasOpenJob("digest")})`;
+  const reusable = sql`exists (select 1 from ${items} where ${items.id} = ${item.id} and not ${digestStillOwed()} and not ${hasOpenJob("digest")})`;
 
   return db
     .update(digests)
@@ -65,7 +65,8 @@ export function digestAfterFetch(
   const configured = or(holdsSupplied(), providerSet()) ?? sql`0`;
   const now = Date.now();
 
-  const reused = and(digestCurrent(), eq(digestGeneration(items.id), items.generation)) ?? sql`0`;
+  const reused =
+    and(digestCurrent(), eq(digestGenerationBy(items.id, "stored"), items.generation)) ?? sql`0`;
   const worthDigesting = job.unchanged ? not(reused) : sql`1`;
 
   const opening = openingDigest(db, {

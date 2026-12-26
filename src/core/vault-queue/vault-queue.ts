@@ -1,4 +1,4 @@
-import { and, asc, eq, lte, ne, notExists, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, eq, lte, ne, not, notInArray, or, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 
@@ -166,7 +166,7 @@ function dueNotes(db: Database, limit: number, scope: Scope | undefined) {
         lte(mirrorNotes.retryAt, Date.now()),
         or(
           ne(mirrorNotes.kind, "item"),
-          notExists(hasOpenJob(undefined, sql`${mirrorNotes.subjectKey}`)),
+          not(hasOpenJob(undefined, sql`${mirrorNotes.subjectKey}`)),
         ),
         kind,
       ),

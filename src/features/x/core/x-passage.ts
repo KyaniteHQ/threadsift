@@ -1,7 +1,7 @@
 import { codePointCount, unitIndexAt } from "../../../core/contract/code-points.ts";
 import type { XPostRole } from "../../../core/contract/x-post-contract.ts";
+import { PART_SEPARATOR } from "../../../core/contract/x-quote-block.ts";
 import { NOT_SAVED_NOTE } from "./x-author-thread.ts";
-import { PART_SEPARATOR } from "./x-inline-room.ts";
 import { notSavedLine, startsQuoted } from "./x-joined-post.ts";
 
 export interface StoredPost {

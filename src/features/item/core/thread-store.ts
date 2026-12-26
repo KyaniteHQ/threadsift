@@ -3,7 +3,7 @@ import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { ThreadSource } from "../../../core/contract/item-contract.ts";
-import { digestGeneration } from "../../../core/digest-state/digest-stored.ts";
+import { digestGenerationBy } from "../../../core/digest-state/digest-stored.ts";
 import type { DigestRule } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { jsonArrays } from "../../../core/kernel/json-arrays.ts";
@@ -66,7 +66,7 @@ export function ownerOf(normalizedUrl: string): Owner {
 }
 
 function supersededDeletes(db: Database, owner: Readonly<Owner>) {
-  const published = digestGeneration(owner.id);
+  const published = digestGenerationBy(owner.id, "stored");
 
   return [
     db

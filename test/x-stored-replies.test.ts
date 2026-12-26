@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 
 import { it } from "vitest";
 
+import { fewerXRepliesThanStored } from "../src/features/item/core/stored-x-replies.ts";
 import type { ThreadNode } from "../src/features/source/core/thread-rows.ts";
-import { fewerXRepliesThanStored } from "../src/features/x/core/x-stored-replies.ts";
 import { Instance } from "./instance.ts";
 import { REDDIT_THREAD, paste } from "./library-fixtures.ts";
 

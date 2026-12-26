@@ -201,6 +201,15 @@ export function completedAiTask<Result>(db: Database, task: Readonly<CompletedTa
   });
 }
 
+export function answeredAndCompletedAiTask(
+  db: Database,
+  task: Answered,
+  result: unknown,
+  now: number,
+) {
+  return [answeredAiTask(db, task, now), completedAiTask(db, { taskId: task.id, result })] as const;
+}
+
 export function failedAiTask(
   db: Database,
   taskId: number,

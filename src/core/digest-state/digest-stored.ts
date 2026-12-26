@@ -6,7 +6,7 @@ import type { DigestOutcome } from "../contract/item-contract.ts";
 import { NameListSchema } from "../contract/item-wire.ts";
 import { INTAKE_JOB_KINDS } from "../contract/job-contract.ts";
 import { topicColor } from "../contract/topic-color.ts";
-import { hasOpenJob, openJobsOfKinds } from "../jobs/job-rows.ts";
+import { hasOpenJob, hasOpenJobOf } from "../jobs/job-rows.ts";
 import type { Database } from "../kernel/database.ts";
 import { digests, items, itemTags, tags, topics } from "../schema/schema.ts";
 import { hasDigestSource } from "./digest-source.ts";
@@ -16,7 +16,7 @@ export function hasDigest(itemId: number | SQLWrapper): SQL {
   return sql`exists (select 1 from ${digests} where ${digests.itemId} = ${itemId})`;
 }
 
-export function digestGeneration(itemId: number | Readonly<SQLWrapper>): SQL<number | null> {
+function digestGeneration(itemId: number | Readonly<SQLWrapper>): SQL<number | null> {
   return sql<
     number | null
   >`(select ${digests.generation} from ${digests} where ${digests.itemId} = ${itemId})`;
@@ -50,7 +50,7 @@ export function hasAheadDigest(itemId: number | Readonly<SQLWrapper>): SQL {
   return sql`exists (select 1 from ${digests} where ${digests.itemId} = ${itemId} and not ${coversGeneration(generationOfItem(itemId))})`;
 }
 
-export function currentDigestGeneration(itemId: number | Readonly<SQLWrapper>): SQL<number | null> {
+function currentDigestGeneration(itemId: number | Readonly<SQLWrapper>): SQL<number | null> {
   return sql<number | null>`(select ${digests.generation} ${currentDigestOf(itemId)})`;
 }
 
@@ -93,7 +93,7 @@ export function linkedTagNames(itemId: Readonly<SQLWrapper>) {
   );
 }
 
-const DIGEST_ACTIVITY = sql`(case when exists ${openJobsOfKinds(INTAKE_JOB_KINDS)} then 'none' when exists ${hasOpenJob("digest")} then 'pending' else coalesce(${items.digestMarker}, 'none') end)`;
+const DIGEST_ACTIVITY = sql`(case when ${hasOpenJobOf(INTAKE_JOB_KINDS)} then 'none' when ${hasOpenJob("digest")} then 'pending' else coalesce(${items.digestMarker}, 'none') end)`;
 
 export const DIGEST_VIEW_COLUMNS = {
   digestTitle: sql<string | null>`${digests.title}`.as("digest_title"),

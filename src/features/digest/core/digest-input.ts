@@ -54,7 +54,7 @@ export const DIGEST_INPUT = {
 export function generationCurrent(
   item: Readonly<Pick<DigestInput, "id" | "generation" | "supplied">>,
 ) {
-  return sql`exists (select 1 from ${items} where ${items.id} = ${item.id} and ${items.generation} = ${item.generation} and ${suppliedIdOf()} is ${item.supplied} and not exists ${hasOpenJob("fetch")})`;
+  return sql`exists (select 1 from ${items} where ${items.id} = ${item.id} and ${items.generation} = ${item.generation} and ${suppliedIdOf()} is ${item.supplied} and not ${hasOpenJob("fetch")})`;
 }
 
 export function promptCurrent({

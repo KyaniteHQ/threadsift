@@ -9,7 +9,7 @@ import { loadXApi } from "./x-api-token.ts";
 import { appliedResults } from "./x-check-apply.ts";
 import { LOOKUP_RESERVE_MS, lookedChunk } from "./x-check-chunk.ts";
 import { reportedEnd } from "./x-check-end.ts";
-import { storedIdRead, storedPostIds } from "./x-check-ids.ts";
+import { afterCursor, storedIdRead, storedPostIds } from "./x-check-ids.ts";
 import { sameLibraryOpen, underCheckLease } from "./x-check-lease.ts";
 import type { CheckLease } from "./x-check-lease.ts";
 import type { CheckPorts } from "./x-check-ports.ts";
@@ -42,14 +42,6 @@ async function manualInputs(db: Database) {
     previous?.state === "done" || previous?.state === "failed" ? previous.run : null;
 
   return { library: identity.value, previousRun, cursor, ids: rows.map(({ id }) => id) };
-}
-
-function afterCursor(ids: ReadonlyArray<string>, cursor: string | null): ReadonlyArray<string> {
-  if (cursor === null) return ids;
-
-  return ids.filter(
-    (id) => id.length > cursor.length || (id.length === cursor.length && id > cursor),
-  );
 }
 
 async function refusedManual(db: Database, library: string) {

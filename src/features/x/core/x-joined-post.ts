@@ -1,7 +1,12 @@
 import { prefixWithin, utf8Length } from "../../../core/contract/encoding.ts";
 import { INLINE_TEXT_BYTES, X_QUOTES_MAX } from "../../../core/contract/limits.ts";
 import { isImageLine, withImages } from "../../../core/contract/x-images.ts";
-import { QUOTES_NOT_SAVED_NOTE, quoteHeader } from "../../../core/contract/x-quote-block.ts";
+import {
+  PART_SEPARATOR,
+  QUOTE_MARK,
+  QUOTES_NOT_SAVED_NOTE,
+  quoteHeader,
+} from "../../../core/contract/x-quote-block.ts";
 import {
   judgementOn,
   photosRejectedOn,
@@ -13,15 +18,13 @@ import type { XPost, XQuoted, XThreadValue } from "../../../core/contract/x-wire
 import type { PlacedXPost } from "../../source/core/stored-thread.ts";
 import { joinedAuthorThread, partText } from "./x-author-thread.ts";
 import { LINE_BREAK, closedBlocks } from "./x-blocks.ts";
-import { PART_SEPARATOR, partBytes, roomAfter, roomBefore } from "./x-inline-room.ts";
+import { partBytes, roomAfter, roomBefore } from "./x-inline-room.ts";
 
 const CUT_NOTE = "The end of the post, author follow-up posts and quoted posts were not saved.";
 
 const LINK_PART = /:\/\/|\]\(|www\./iu;
 
 const TITLE_CHARACTERS = 120;
-
-const QUOTE_MARK = ">";
 
 function firstLineOf(text: string): string | null {
   const lines = text.split(LINE_BREAK).map((line) => line.trim());
@@ -52,7 +55,7 @@ export function postTitle(text: string, author: string): string | null {
 }
 
 function prefixOf(depth: number): string {
-  return "> ".repeat(depth + 1);
+  return `${QUOTE_MARK} `.repeat(depth + 1);
 }
 
 function quotedLine(depth: number, line: string): string {

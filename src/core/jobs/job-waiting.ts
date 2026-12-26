@@ -1,10 +1,10 @@
-import { and, asc, eq, lte, sql } from "drizzle-orm";
+import { and, asc, eq, lte, ne, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import { GROK_BOT_EXECUTOR, UNANSWERED, answeredOrClosed } from "../ai-tasks/ai-task-state.ts";
 import { GROK_BOT_WAIT, INTAKE_JOB_KINDS, ITEM_JOB_KINDS } from "../contract/job-contract.ts";
-import type { WaitReason } from "../contract/job-contract.ts";
+import type { JobKind, WaitReason } from "../contract/job-contract.ts";
 import type { Database } from "../kernel/database.ts";
 import { guardedBatch } from "../kernel/guards.ts";
 import { jobIs, jobOpen } from "../schema/job-tables.ts";
@@ -59,6 +59,22 @@ export function deferredDue(
 
 export function wokenJob(db: Database, jobId: number, now: number, when?: Readonly<SQLWrapper>) {
   return wokenJobs(db, now, eq(jobs.id, jobId), jobOpen(), when && sql`${when}`);
+}
+
+export async function wakeJob(
+  ports: Readonly<Pick<JobPorts, "db" | "jobs">>,
+  jobId: number,
+): Promise<void> {
+  await enqueueRows(ports, await wokenJob(ports.db, jobId, Date.now()).returning({ id: jobs.id }));
+}
+
+export function wokenWaits(
+  db: Database,
+  reason: WaitReason,
+  now: number,
+  { except }: Readonly<{ except?: JobKind }> = {},
+) {
+  return wokenJobs(db, now, waitingFor(reason), except && ne(jobs.kind, except));
 }
 
 type MovedInput =
