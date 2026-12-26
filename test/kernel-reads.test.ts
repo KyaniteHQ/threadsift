@@ -132,9 +132,21 @@ describe("a page fetched over the network", () => {
   });
 });
 
+const VIDEO = "https://youtube.com/watch?v=abc123";
+const SHARED = "https://youtu.be/abc123?si=token";
+
 describe("the Item that an address names", () => {
-  const VIDEO = "https://youtube.com/watch?v=abc123";
-  const SHARED = "https://youtu.be/abc123?si=token";
+  it("is the oldest of several stored under older ways to write it", async () => {
+    using stored = instanceDatabase();
+    const { db } = stored;
+
+    const oldest = `${SHARED}-z`;
+
+    await storedItem(db, { normalizedUrl: oldest });
+    await storedItem(db, { normalizedUrl: SHARED });
+
+    assert.equal((await storedLink(db, VIDEO)).normalizedUrl, oldest);
+  });
 
   it("is the one stored under that address, before an older way to write it", async () => {
     using stored = instanceDatabase();

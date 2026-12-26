@@ -14,6 +14,8 @@ import {
   loggedVaultFile,
 } from "../src/core/log/log-writes.ts";
 import { digests, topics } from "../src/core/schema/schema.ts";
+import { vaultSettings } from "../src/core/schema/vault-tables.ts";
+import { dueVaultNotes, everyNoteUnqueued } from "../src/core/vault-queue/vault-queue.ts";
 import { instanceDatabase } from "./instance-database.ts";
 import { storedItem } from "./reading-fixtures.ts";
 
@@ -63,6 +65,25 @@ describe("the Log", () => {
 
     await stored.db.batch(loggedTopic(stored.db, TOPIC.key, topicAdded()));
     assert.deepEqual(await shown(), once);
+  });
+
+  it("sends its month to the Vault again only when it got a new line", async () => {
+    const { db } = stored;
+
+    await db.insert(vaultSettings).values({ id: 1, mode: "folder", folder: "/vault" });
+
+    const queued = async () => {
+      await db.batch(loggedVaultFile(db, "vault-file-skipped", "One.md", sql`1`));
+
+      const notes = await dueVaultNotes(db, 10);
+
+      await everyNoteUnqueued(db);
+
+      return notes.map(({ subject }) => subject.kind);
+    };
+
+    assert.deepEqual(await queued(), ["log-month"]);
+    assert.deepEqual(await queued(), []);
   });
 
   it("tells the Items added to an overview from the ones removed", async () => {

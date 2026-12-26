@@ -21,7 +21,7 @@ describe("an answer whose guard moved between the send and the answer is accepte
 
         afterAll(() => instance.close());
 
-        it("writes nothing, fails the task stale and requeues the job without an attempt", async () => {
+        it("writes nothing, fails the task stale and requeues the job for 30 seconds later without an attempt", async () => {
           const owner = await kindCase.library(instance);
 
           const job = await openJobOf(instance, { kind: kindCase.kind, itemId: owner });
@@ -35,7 +35,13 @@ describe("an answer whose guard moved between the send and the answer is accepte
             },
           });
 
+          const before = Date.now();
+
           await executeClaimed(instance.core, sent.job);
+
+          const wait = jobRow(instance, job.id).next_attempt_at - before;
+
+          assert.ok(wait >= 30_000 && wait < 60_000, `waits ${String(wait)} ms`);
 
           const task = taskRow(instance, sent.id);
           const queued = jobRow(instance, job.id);

@@ -72,6 +72,8 @@ describe("a failed pick leaves the earlier set and the Item untouched and record
     ]);
     assert.equal((await instance.settledItem(id)).status, "ready");
     assert.equal(openPicks(instance, id), 1);
+    assert.equal((await instance.detail(id)).relatedPending, true);
+    assert.equal((await instance.detail(other)).relatedPending, false);
     assert.equal(entryCount(instance, "related"), 0);
   });
 
