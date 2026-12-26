@@ -64,6 +64,7 @@ A doc holds what code, tests, config and `git log` cannot show: a short rule, th
 |---|---|
 | Why a choice was made | `docs/architecture/decisions-and-evidence.md`, then the area's doc under `docs/architecture/` |
 | Where a new module goes | `docs/architecture/repository-layout.md`, `docs/architecture/one-codebase-two-install-targets.md` |
+| Which order and checks a batch of several modules needs, before you rewrite or call one | `docs/architecture/module-rules.md` |
 | What makes a module fast, before you change its queries, batches or limits | `docs/architecture/speed.md` |
 | Workflows, deploy, releases, rollback | `docs/architecture/ci-releases-and-rollback.md` |
 | Topic pages, Index, Related Items, Log, Proposals, Pins | `docs/wiki.md` |

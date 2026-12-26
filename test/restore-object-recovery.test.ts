@@ -80,3 +80,51 @@ it("refuses a migration change before resuming versioned files", async (t) => {
   await settledRestore(target, ["cancelled"]);
   assert.deepEqual(await listedKeys(files, "objects/"), []);
 });
+
+async function restoredWithOnePutDisturbed(t: TestContext, disturbance: string) {
+  const { zip, id: item } = await savedText(await fresh(t));
+  const target = await fresh(t);
+  const { files } = target.core;
+  const put = files.put.bind(files);
+  const names: Array<string> = [];
+
+  vi.spyOn(files, "put").mockImplementation(async (...args: Parameters<typeof put>) => {
+    await put(...args);
+
+    if (!args[0].startsWith("objects/")) return;
+
+    names.push(args[0]);
+
+    if (names.length === 1) target.database.exec(disturbance);
+  });
+
+  const id = await versionedUpload(target, zip);
+
+  assert.equal((await target.send("POST", `/api/restore/${String(id)}/start`)).status, 202);
+  await settledAfterRetries(target, "done");
+
+  return { target, item, names, files };
+}
+
+it("publishes nothing when a reservation changed after its file was written, and writes the file again", async (t) => {
+  const { target, item, names } = await restoredWithOnePutDisturbed(
+    t,
+    "update item_file_objects set absent = 1 where published = 0",
+  );
+
+  assert.equal(names.length, 2);
+  assert.equal(target.database.rowCount("item_file_objects", "published = 1 and absent = 0"), 1);
+  assert.equal(target.database.rowCount("item_file_objects", "published = 1 and absent = 1"), 0);
+  assert.equal((await target.detail(item)).postText, text);
+});
+
+it("deletes the file of an attempt that lost its claim, and publishes that of the next one", async (t) => {
+  const { target, item, names, files } = await restoredWithOnePutDisturbed(
+    t,
+    "update jobs set state = 'queued', claim_expires = null, attempts = attempts + 1 where kind = 'restore' and state = 'running'",
+  );
+
+  assert.equal(names.length, 2);
+  assert.deepEqual(await listedKeys(files, "objects/"), names.slice(1));
+  assert.equal((await target.detail(item)).postText, text);
+});

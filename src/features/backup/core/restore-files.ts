@@ -12,11 +12,7 @@ import type { JobOutcome, JobPorts } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { FileStore } from "../../../core/kernel/file-store.ts";
 import type { RestoreRow } from "../../../core/schema/schema.ts";
-import {
-  physicalKey,
-  publication,
-  reserveFiles,
-} from "../../../core/stored-files/item-file-objects.ts";
+import { restoredFiles } from "../../../core/stored-files/item-file-objects.ts";
 import { namedFilesMissing } from "../../item/core/item-rows.ts";
 import type { NamedFile } from "../../item/core/item-rows.ts";
 import { NAMED_FILES } from "./named-files.ts";
@@ -69,29 +65,6 @@ async function putWindow(
   );
 }
 
-async function reservedWindow(
-  db: Database,
-  run: Readonly<RestoreRow>,
-  window: NonNullable<ReturnType<typeof fileWindow>>,
-) {
-  const rows = await reserveFiles(db, run, [
-    ...window.stored.map(({ key }) => ({ key, absent: false })),
-    ...window.missing.flatMap(({ key }) =>
-      parseFileKey(key) === null ? [] : [{ key, absent: true }],
-    ),
-  ]);
-  const paths = new Map(rows.map((row) => [row.key, physicalKey(row)]));
-  const targets = window.stored.map(({ key, entry }) => {
-    const target = paths.get(key);
-
-    if (target === undefined) throw new Error("Missing Restore file reservation");
-
-    return { key: target, entry };
-  });
-
-  return { rows, targets };
-}
-
 function reservationLost(): never {
   throw new Error("Restore file reservations changed before publication");
 }
@@ -116,13 +89,14 @@ export async function filesUnit(
     dropped: tallied("dropped", [[MISSING_FILES, window.missing.length]]),
   };
   const repairs = namedFilesMissing(db, window.missing);
-  const { rows, targets } = await reservedWindow(db, run, window);
-  await putWindow({ files, source, directory: release.directory }, targets, fence);
-  const publish = publication(db, run, rows);
+  const missing = window.missing.flatMap(({ key }) => (parseFileKey(key) === null ? [] : [key]));
+  const placed = await restoredFiles(db, run, { stored: window.stored, missing }, (targets) =>
+    putWindow({ files, source, directory: release.directory }, targets, fence),
+  );
   const outcome = {
-    ...steppedUnit(db, run, progress, [...publish.writes, ...repairs]),
-    files: { written: targets.map(({ key }) => key), superseded: [] },
+    ...steppedUnit(db, run, progress, [...placed.writes, ...repairs]),
+    files: { written: placed.written, superseded: [] },
   };
 
-  return snapshotted({ db }, run, outcome, [publish.holds], reservationLost);
+  return snapshotted({ db }, run, outcome, [placed.holds], reservationLost);
 }
