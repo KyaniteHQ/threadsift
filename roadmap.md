@@ -4,60 +4,64 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
 
 ## Before the release candidate
 
-1. **Close the open work.** Unlanded branches rot.
-   - `chore/claude-5-6-models`: delete it, because `main` has the model change.
-   - `fix/daily-check-withdrawal`: delete it once item 2 has taken its two remaining points.
-
-   **Done when** `gh pr list` shows only Renovate and no branch is finished or abandoned.
-
-2. **Finish the Daily check's removal of X content.** It deletes saved data, and part of it was never reviewed.
-   - One outside review of the withdrawal code on `main`: `digest_x_posts`, the removal of lost Highlights, the blanking of AI task text and the current-Digest check.
-   - Refuse a caller-sent Digest that keeps a comment that is gone, and take the words of a removed reply out of search when a caller sends the Digest (`digest-publish.ts`).
+1. **Finish the Daily check's removal of X content.** This code deletes saved data.
+   - Get one outside review, by a model that is not Claude, of the removal code on `main`: `digest_x_posts`, the removal of lost Highlights, the blanking of AI task text and the current-Digest check.
+   - When a caller sends a Digest that keeps a comment X has removed, refuse it, and take the comment's words out of search (`digest-publish.ts`).
    - Make a Digest again when it repeats about 8 words of a removed reply (decided 2026-12-17).
-   - A cut removes only the gone passage, never the whole Item and its Highlights. Today a footnote or a link reference in the post text clears an Item that holds a Highlight there.
-   - An Item stored before `x_posts` existed loses all its Highlights when a quoted post or follow-up is gone. Decide whether to read such Items again first.
-   - Treat an edit of a quoted post that a refresh left out like any other edit, and remove lost Highlights whichever Digest the Item carries.
-   - Let the hourly cleanup of sent text also clear the `context` of old Grok Bot tasks. A Tag or Topic merge task that ended before #1166 keeps names there, and a disagreement task from before #1092 keeps titles and Summaries, also of Items the owner deleted since.
+   - Remove only the gone passage. Today a footnote or a link reference in the post text makes the cut clear the whole Item when it holds a Highlight in that text.
+   - Decide about an Item stored before `x_posts` existed: it loses all its Highlights when a quoted post or follow-up is gone. Read such Items again first, or accept the loss.
+   - When X reports an edit of a quoted post that a refresh left out, act on it as on any other edit. Remove lost Highlights whichever Digest the Item carries.
+   - Let the hourly cleanup of sent text also clear the `context` of old Grok Bot tasks. Merge tasks from before #1166 keep names there, and disagreement tasks from before #1092 keep titles and Summaries, also of Items the owner deleted since.
 
    **Done when** each fix has a test that fails without it, one with a removed reply that holds a Highlight.
 
-3. **Fix two confirmed faults.**
-   - The web address filter runs before the page of results is cut (`item-filters.ts`), so a filtered list can come up short.
-   - Related Items can mix an old and a new Digest.
+2. **Fix two reads that can mix old and new data.** Both need a change to land between two database reads.
+   - The list filter by web address finds the address first and reads the page second (`itemFilters`). When that Item is deleted in between, the list comes back empty although another Item matches.
+   - A Related pick ranks its candidates first and reads their Digests second (`candidateDigests`). When a Digest is replaced in between, the pick can miss an Item that now fits better.
 
    **Done when** each has a test that fails without the fix.
 
-4. **Drop the old search index and the pre-release update path.** Nothing released depends on them.
-   - One migration drops `search_index` and its triggers and refuses a search part with no folded text. The owner decided on 26 December 2026 to do it together with the next migration and not before, because any new migration makes every earlier Export impossible to restore. Measured on 26 December 2026 on a copy with 1,060 Items: the database file is 4% smaller (28.9 instead of 30.1 MB), saving a 900 KB page blocks the main thread for 32 instead of 41 ms, and a Restore spends 392 instead of 426 ms in SQLite. An Import and a Restore take the same time within the spread.
-   - The same migration gives an agent token a stored count of the new Items it added today, and the Daily budget reads that count. Today it counts the Items that still exist (`agent-token-budget.ts`), so a token that may also delete gets a place back for each Item it added today and then deletes. Then drop that limit from [the security model](docs/architecture/security-model.md).
-   - Start the migrations again from one baseline and delete the code that serves older builds. It rewrites the migration records of every real database, so it needs the owner's yes, and a fresh Export has to restore before the old one is thrown away.
-   - In the same change, because it makes older zips unusable anyway: list the file passes in the Export manifest, so Restore refuses a forged pass folder, and let the `proposals_reason` CHECK measure a value past a NUL.
+3. **Start the migrations again from one baseline, and remove what only older builds need.** One change, because any new migration makes every earlier Export impossible to restore. It rewrites the migration records of every real database, so it needs the owner's yes, and a fresh Export has to restore before the old one is thrown away.
+   - Drop `search_index` and its triggers, and refuse a search part with no folded text. It makes the database about 4% smaller.
+   - Give an agent token a stored count of the Items it added today, and let the Daily budget read it. Today a token that may also delete gets a place back for each Item it added and then deletes (`agent-token-budget.ts`). Then drop that limit from [the security model](docs/architecture/security-model.md).
+   - List the file passes in the Export manifest, so Restore refuses a forged pass folder.
+   - Let the `proposals_reason` CHECK measure a value past a NUL.
+   - Delete the code that serves older builds. The one-call cap of Related picks (`jobs.single_call`) can go once `select count(*) from jobs where single_call is not null and state <> 'done'` gives 0 on every Instance.
    - Add a check to the gate that fails when `migrations/meta` holds more than one snapshot.
-   - Delete the one-call cap of Related picks (`jobs.single_call`) once `select count(*) from jobs where single_call is not null and state <> 'done'` gives 0 on every Instance. Nothing sets it any more.
-   - Delete the proof and scratch copies after a check of the account, the names and that they hold only test data. That is the repository, Worker, D1 database, R2 bucket, Queue, `UPDATE_TOKEN` and GitHub App access of each; the names of the #601 copy are in item 10 of the earlier roadmap.
 
-   **Done when** both targets migrate a populated database, a word search finds its Item, a token that deletes an Item it added today gets no place back, and every resource of the copies is gone.
+   **Done when** both targets migrate a populated database, a word search finds its Item, and a token that deletes an Item it added today gets no place back.
+
+4. **Delete the proof copies**, after a check of the account, the names and that they hold only test data.
+   - The copy of #601: the private repository, Worker and D1 database `threadsift-601-proof`, the bucket `threadsift-files-601-proof`, the Queue `threadsift-jobs-601-proof`, its `UPDATE_TOKEN` and its access in the Cloudflare GitHub App.
+   - The same resources of any scratch copy, and the abandoned branch `devin/1795274659-security-model`.
+
+   **Done when** every one of them is gone.
 
 5. **Prove what could lose data or leak a secret.** Record each result here, and fix what fails.
-   - A Restore with a post text over 1,000,000 bytes on a real Worker. Export then Restore of 1,060 Items (21 MB) passed there on 25 December 2026, with matching row counts.
-   - An Export that Restore refuses for its directory size, although Settings gave no warning.
-   - An Item with an id of 0 or less, whose Export leaves out its files and Note.
-   - A Restore warns too late: it refuses a Note or repository description over 10,000 code points and a Highlight quote over 750,000 bytes, which an older build saved, and the Export says nothing.
-   - On a real Worker: a Restore whose Kept comments pass 2,000,000 bytes, an Export while the library changes, and the memory of a text-heavy page just under the HTML cap.
-   - `pnpm run deploy` into an empty Workers Paid account, up to the setup page.
-   - Worker rollback on Cloudflare, and migrations 0004 and 0016 on a filled Cloudflare database.
-   - Tokens across a redirect in workerd, and the address and error text of a bot request in the logs.
-   - A word search on a fresh Cloudflare deploy during a Tag merge.
+   - Export and Restore, on either target:
+     - Settings gives no warning for an Export that Restore refuses for its directory size.
+     - An Export says nothing about a Note or repository description over 10,000 code points or a Highlight quote over 750,000 bytes, which an older build saved and Restore refuses.
+     - An Export leaves out the files and Note of an Item with an id of 0 or less.
+   - On a real Worker:
+     - a Restore with a post text over 1,000,000 bytes, and one whose Kept comments pass 2,000,000 bytes (1,060 Items, 21 MB, passed on 2026-12-25)
+     - an Export while the library changes
+     - the memory that a text-heavy page just under the HTML cap needs
+     - a word search on a fresh deploy during a Tag merge
+     - tokens across a redirect, and the address and error text of a bot request in the logs
+   - On Cloudflare: a first install in an account that never used Workers, and a Worker rollback. New installs in an account already in use are proven (2026-12-25).
 
 6. **Publish the read-only demo** at `https://demo.threadsift.app/`, so people can try it without an install. It has its own database and files, an owner key and no Provider.
-   - Seed only the approved [demo library](docs/demo-library.md): X posts through the X API reader, each Paste with its own Digest, and the invented Reddit sample thread pasted directly. Before demo mode goes on, the owner looks at the seeded Items, and `/api/settings/ai` with the owner session shows no Provider, because demo mode publishes the library. Name the demo in the X developer app description first, and check X's policy on the oEmbed check.
-   - Allow only GET and HEAD at the zone and limit anonymous reads per address. The zone's rate rule covers `/api/` on every proxied host, the owner's home server included, so do not limit it by mistake. Change only the demo's own zone rules: the home server's token rule, the Free Managed Ruleset and Browser Integrity Check stay on. Keep Bot Fight Mode off, because it challenges API calls.
+   - Name the demo in the X developer app description first, and check X's policy on the oEmbed check.
+   - Seed only the approved [demo library](docs/demo-library.md): X posts through the X API reader, each Paste with its own Digest, and the invented Reddit sample thread pasted directly.
+   - Before demo mode goes on, the owner looks at the seeded Items, and `/api/settings/ai` with the owner session shows no Provider, because demo mode publishes the library.
+   - Allow only GET and HEAD at the zone and limit anonymous reads per address. Change only the demo's own zone rules: the zone's rate rule covers `/api/` on every proxied host, the owner's home server included. The home server's token rule, the Free Managed Ruleset and Browser Integrity Check stay on. Keep Bot Fight Mode off, because it challenges API calls.
    - Link it from the README.
 
    **Done when** the address answers 200 with the read-only notice, a Paste and the AI settings fail for an anonymous caller, a burst is refused, the zone rules read back as set, `workers.dev` and preview addresses are off and do not answer, and the Daily check removes a deleted test post.
 
 7. **Release candidate** `v1.0.0-rc.1`. It does not wait for the landing page.
-   - Publish the current Bot template first; it changes the owner's Bot, so it needs his yes. Follow [Publish the template](bot/README.md#publish-the-template). Let the script in it look for an update when it gets a ping. Once the Bot reports that version, a release sends the ping instead of a Digest task for a sample text whose answer is thrown away.
+   - Let the bot's script look for an update when it gets a ping. Once the Bot reports that version, a release sends the ping instead of a Digest task for a sample text whose answer is thrown away.
+   - Then publish the Bot template by [Publish the template](bot/README.md#publish-the-template). It changes the owner's Bot, so it needs his yes.
    - Tag, update the demo and run the live check on that commit.
    - On real Providers: one Digest and one Topic overview each, Workers AI only within [Spending](AGENTS.md#spending); one X link through each reader; one Reddit thread through the Extension in Chrome and in Firefox.
 
@@ -71,11 +75,15 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
    **Done when** the address answers 200 with no cross-origin load or cookie, reads well at 360 and 1280 px in Light and Dark, a change on `main` publishes by itself, and the repository, README, store listings and Bot README link to it.
 
 9. **Release v1.0.0.** Needs 1 to 8 and the owner's yes for the tag and the store uploads.
-   - Update a copy that the Deploy to Cloudflare button made to a release with a new migration. The button's install and an update with the same code are proven (2026-12-25); this is not.
+   - Update a copy that the Deploy to Cloudflare button made to a release with a new migration. The install and an update with the same code are proven (2026-12-25); this is not.
+   - Watch the `stores` job: it has to look for a newer stable tag before it signs. That order has never run on GitHub.
 
-   **Done when** `gh release view v1.0.0` shows it, both image platforms and `release` are at the tagged commit, the README button installs it, the `stores` job looked for a newer stable tag before it signed (that order has never run on GitHub), both stores show 1.0.0 submitted or published, and the demo and the Bot report 1.0.0. Then take "not released" out of the landing page, the README and AGENTS.md.
+   **Done when** `gh release view v1.0.0` shows it, both image platforms and `release` are at the tagged commit, the README button installs it, both stores show 1.0.0 submitted or published, and the demo and the Bot report 1.0.0. Then take "not released" out of the landing page, the README and AGENTS.md.
 
-10. **Launch.** The owner writes and posts: Show HN, r/selfhosted (check its current rules and disclose AI involvement), the Grok Bot directory, and awesome-selfhosted no earlier than four months after v1.0.0. A short sourced comparison with Karakeep, Readwise Reader and Raindrop goes on the site. When both stores have published 1.0.0, check that an installed 0.9.0 updates without a permission warning.
+10. **Launch.** The owner writes and posts.
+    - Show HN, r/selfhosted (check its current rules and disclose AI involvement) and the Grok Bot directory. awesome-selfhosted follows no earlier than four months after v1.0.0.
+    - Put a short sourced comparison with Karakeep, Readwise Reader and Raindrop on the site.
+    - When both stores have published 1.0.0, check that an installed 0.9.0 updates without a permission warning.
 
     **Done when** the links are recorded here.
 
@@ -91,13 +99,23 @@ Rewrite each against the code before building it.
 
 ## Hosted product
 
-About four weeks after 5 to 10 invited people self-host it, decide to build it or not. Ask them, because there is no telemetry.
+About four weeks after 5 to 10 invited people self-host it, decide to build it or not. Ask them, because there is no telemetry. If yes:
 
-If built: first the seller (the owner in Türkiye through a merchant of record, or a partner's EU company), Reddit's and X's written terms on stored content, a legal review (GDPR, the Digital Services Act, Turkish data and consumer law, refunds, the CLA) and payment approval. Then `cloud.threadsift.app` with one isolated Instance per customer, caps on AI tasks and stored bytes, registration and recovery, terms, privacy and reporting pages, subscriptions, and a paid pilot that sets the price. Reddit and X Items stay Link-only until the terms allow more. Providers are API keys, OpenRouter Connect and the customer's own Grok Bot; no server CLI login, custom address or Workers AI. The safety checks of items 25 to 31 in the earlier roadmap still apply: isolation between customers, caps that refuse before work starts, no fetcher plug-ins, signed payment events, Export while suspended, a stated delay before deletion, removal of withdrawn content and a restore from backup. The drafts are in the private requests folder.
+1. **First the business:** the seller (the owner in Türkiye through a merchant of record, or a partner's EU company), Reddit's and X's written terms on stored content, a legal review (GDPR, the Digital Services Act, Turkish data and consumer law, refunds, the CLA) and payment approval. The drafts are in the private requests folder.
+2. **Then `cloud.threadsift.app`:** one isolated Instance per customer, caps on AI tasks and stored bytes, registration and recovery, terms, privacy and reporting pages, subscriptions, and a paid pilot that sets the price.
+3. **Limits:** Reddit and X Items stay Link-only until the terms allow more. Providers are API keys, OpenRouter Connect and the customer's own Grok Bot; no server CLI login, custom address or Workers AI.
+4. **Safety checks** (items 25 to 31 of the earlier roadmap): isolation between customers, caps that refuse before work starts, no fetcher plug-ins, signed payment events, Export while suspended, a stated delay before deletion, removal of withdrawn content and a restore from backup.
 
 ## Later ideas
 
-Only the owner promotes one. Keep one Style, then more Tailwind CSS. Desktop and mobile apps. Grok Bot plugin listing, which needs OAuth on MCP. Raindrop, Pocket and Karakeep imports. Two-way Obsidian sync. Vault mirror for other Git hosts. One owner for all writes to `items`. One owner for the Restore status reads in Settings.
+Only the owner promotes one.
+
+- Keep one of the four Styles, then use more Tailwind CSS.
+- Desktop and mobile apps.
+- Grok Bot plugin listing, which needs OAuth on MCP.
+- Raindrop, Pocket and Karakeep imports.
+- Two-way Obsidian sync.
+- Vault mirror for other Git hosts.
 
 ## How the list is run
 
