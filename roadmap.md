@@ -31,13 +31,7 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
 
    **Done when** both targets migrate a populated database, a word search finds its Item, and a token that deletes an Item it added today gets no place back.
 
-4. **Delete the proof copies**, after a check of the account, the names and that they hold only test data.
-   - The copy of #601: the private repository, Worker and D1 database `threadsift-601-proof`, the bucket `threadsift-files-601-proof`, the Queue `threadsift-jobs-601-proof`, its `UPDATE_TOKEN` and its access in the Cloudflare GitHub App.
-   - The same resources of any scratch copy, and the abandoned branch `devin/1795274659-security-model`.
-
-   **Done when** every one of them is gone.
-
-5. **Prove what could lose data or leak a secret.** Record each result here, and fix what fails.
+4. **Prove what could lose data or leak a secret.** Record each result here, and fix what fails.
    - On a real Worker:
      - a Restore with a post text over 1,000,000 bytes, and one whose Kept comments pass 2,000,000 bytes (1,060 Items, 21 MB, passed on 2026-12-25)
      - an Export while the library changes
@@ -46,7 +40,7 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
      - tokens across a redirect, and the address and error text of a bot request in the logs
    - On Cloudflare: a first install in an account that never used Workers, and a Worker rollback. New installs in an account already in use are proven (2026-12-25).
 
-6. **Publish the read-only demo** at `https://demo.threadsift.app/`, so people can try it without an install. It has its own database and files, an owner key and no Provider.
+5. **Publish the read-only demo** at `https://demo.threadsift.app/`, so people can try it without an install. It has its own database and files, an owner key and no Provider.
    - Name the demo in the X developer app description first, and check X's policy on the oEmbed check.
    - Seed only the approved [demo library](docs/demo-library.md): X posts through the X API reader, each Paste with its own Digest, and the invented Reddit sample thread pasted directly.
    - Before demo mode goes on, the owner looks at the seeded Items, and `/api/settings/ai` with the owner session shows no Provider, because demo mode publishes the library.
@@ -55,7 +49,7 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
 
    **Done when** the address answers 200 with the read-only notice, a Paste and the AI settings fail for an anonymous caller, a burst is refused, the zone rules read back as set, `workers.dev` and preview addresses are off and do not answer, and the Daily check removes a deleted test post.
 
-7. **Release candidate** `v1.0.0-rc.1`. It does not wait for the landing page.
+6. **Release candidate** `v1.0.0-rc.1`. It does not wait for the landing page.
    - Let the bot's script look for an update when it gets a ping. Once the Bot reports that version, a release sends the ping instead of a Digest task for a sample text whose answer is thrown away.
    - Then publish the Bot template by [Publish the template](bot/README.md#publish-the-template). It changes the owner's Bot, so it needs his yes.
    - Tag, update the demo and run the live check on that commit.
@@ -65,18 +59,18 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
 
 ## Release and launch
 
-8. **Publish the landing page** at `https://threadsift.app/`. The owner builds it; an agent adds the deploy from `site/` and verifies it.
+7. **Publish the landing page** at `https://threadsift.app/`. The owner builds it; an agent adds the deploy from `site/` and verifies it.
    - It says what Threadsift is, shows synthetic screenshots, gives both installs equal weight with the Workers Paid price beside the Cloudflare button, links the demo, says where Item text goes and names the licence. No tracking, forms or invented proof.
 
    **Done when** the address answers 200 with no cross-origin load or cookie, reads well at 360 and 1280 px in Light and Dark, a change on `main` publishes by itself, and the repository, README, store listings and Bot README link to it.
 
-9. **Release v1.0.0.** Needs 1 to 8 and the owner's yes for the tag and the store uploads.
+8. **Release v1.0.0.** Needs 1 to 7 and the owner's yes for the tag and the store uploads.
    - Update a copy that the Deploy to Cloudflare button made to a release with a new migration. The install and an update with the same code are proven (2026-12-25); this is not.
    - Watch the `stores` job: it has to look for a newer stable tag before it signs. That order has never run on GitHub.
 
    **Done when** `gh release view v1.0.0` shows it, both image platforms and `release` are at the tagged commit, the README button installs it, both stores show 1.0.0 submitted or published, and the demo and the Bot report 1.0.0. Then take "not released" out of the landing page, the README and AGENTS.md.
 
-10. **Launch.** The owner writes and posts.
+9. **Launch.** The owner writes and posts.
     - Show HN, r/selfhosted (check its current rules and disclose AI involvement) and the Grok Bot directory. awesome-selfhosted follows no earlier than four months after v1.0.0.
     - Put a short sourced comparison with Karakeep, Readwise Reader and Raindrop on the site.
     - When both stores have published 1.0.0, check that an installed 0.9.0 updates without a permission warning.
