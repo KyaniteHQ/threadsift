@@ -315,7 +315,6 @@
     "x": [
       "x-api-usage.ts",
       "x-check.ts",
-      "x-intake-answer.ts",
       "x-intake.ts",
       "x-source-reader.ts",
       "x-thread.ts",
@@ -323,7 +322,7 @@
     ],
     "reddit": ["reddit-json.ts", "reddit-reader.ts"],
     "fetch": ["fetch-job.ts", "page-answer.ts", "short-link-resolve.ts", "source-readers.ts"],
-    "digest": ["digest-job.ts", "digest-kind.ts", "digest-retry.ts", "digest-task.ts"],
+    "digest": ["digest-job.ts", "digest-kind.ts", "digest-task.ts"],
     "paste": ["paste-refusal.ts", "paste.ts"],
     "backup": ["export-cleanup.ts", "export-job.ts", "restore-job.ts", "restore-parts.ts"]
   },

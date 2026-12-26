@@ -12,6 +12,7 @@ type MessageId =
   | "door"
   | "browser"
   | "server"
+  | "webInExtension"
   | "unplaced"
   | "computed"
   | "computedServer";
@@ -267,6 +268,10 @@ export function isServerPath(path: string): boolean {
 }
 
 function violationOutsideTree(importer: string, target: string): Violation | null {
+  if (importer.startsWith(`${EXTENSION_ROOT}/`) && target.startsWith("web/")) {
+    return { messageId: "webInExtension", data: { importer, target } };
+  }
+
   return isServerPath(target) && isBrowserSide(importer)
     ? { messageId: "server", data: { importer, target } }
     : null;

@@ -134,6 +134,8 @@ export const layerImportsRule = defineRule({
         "{{importer}} runs in the browser or the Extension, which import only src/core/contract; {{target}} is in {{to}}. Move the declaration both sides read into src/core/contract.",
       server:
         "{{importer}} runs in the browser or the Extension, which cannot import src/http, src/features/*/http or src/targets; {{target}} is server code. Put the shape both sides read in src/core/contract.",
+      webInExtension:
+        "{{importer}} belongs to the Extension, and {{target}} to the web app. The two never import each other. Put what both sides need in src/core/contract.",
       computedServer:
         "{{importer}} runs in the browser or the Extension and loads a module with a computed source that reaches src/http, src/features or src/targets, which it cannot import. Give import() or require() a plain string, and put the shape both sides read in src/core/contract.",
       unplaced:

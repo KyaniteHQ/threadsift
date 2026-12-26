@@ -20,7 +20,7 @@ export const BotAnswerSchema = z.union([
   z.strictObject({ error: z.string().min(1).max(ERROR_TEXT_MAX) }),
 ]);
 
-export type AnswerOutcome =
+type AnswerOutcome =
   | { readonly kind: "accepted" }
   | { readonly kind: "unsupported" }
   | { readonly kind: "closed" }
