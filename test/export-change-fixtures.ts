@@ -1,7 +1,5 @@
 import assert from "node:assert/strict";
 
-import type { TestContext } from "vitest";
-
 import { NoteResponseSchema } from "../src/core/contract/note-contract.ts";
 import { assertRestoredAlike, exportChanging, readyEntries } from "./export-change-run.ts";
 import type { Instance } from "./instance.ts";
@@ -25,14 +23,14 @@ const KEPT_ROWS = [
   "select item_id, body from notes order by item_id",
 ];
 
-export async function assertKeptWhileExporting(t: TestContext, instance: Instance) {
+export async function assertKeptWhileExporting(instance: Instance) {
   const marked = await paste(instance, "marked-late", {
     title: "Marked late",
     postText: textHolding(PASSAGE),
   });
   const noted = await paste(instance, "noted-late", { title: "Noted late" });
   const dropped = await paste(instance, "deleted-late", { title: "Deleted late" });
-  const exported = await exportChanging(t, instance, async () => {
+  const exported = await exportChanging(instance, async () => {
     assert.equal((await instance.send("DELETE", `/api/items/${String(dropped)}`)).status, 204);
     await keepPassage(instance, marked, PASSAGE);
     await savedNote(instance, noted, "A note saved while the Export ran.");

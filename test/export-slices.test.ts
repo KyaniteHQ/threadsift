@@ -100,7 +100,7 @@ describe("a change made while an Export runs is in its zip, and a Restore brings
 
   afterAll(() => instance.close());
 
-  it("brings back a Highlight and a Note added after a slice read their tables", async (t) => {
-    await assertKeptWhileExporting(t, instance);
+  it("brings back a Highlight and a Note added after a slice read their tables", async () => {
+    await assertKeptWhileExporting(instance);
   });
 });

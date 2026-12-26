@@ -1,5 +1,4 @@
 import { vi } from "vitest";
-import type { TestContext } from "vitest";
 import { z } from "zod";
 
 import type { RunJobKind } from "../src/core/jobs/job-rows.ts";
@@ -84,7 +83,7 @@ export function untilRetried<Value>(
   );
 }
 
-export function loggedAttempts(t: TestContext, kind: string): () => ReadonlyArray<number> {
+export function loggedAttempts(kind: string): () => ReadonlyArray<number> {
   const logged = vi.spyOn(console, "error").mockImplementation(() => {});
 
   return () =>

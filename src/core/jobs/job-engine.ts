@@ -112,7 +112,6 @@ function dueIds(specs: Specs, db: Database, now: number, limit: number) {
 }
 
 async function claim(
-  specs: Specs,
   { leaseMs, inputVersion, suppliedInput }: Readonly<Fragments>,
   db: Database,
   which: (now: number) => SQL | undefined,
@@ -189,7 +188,7 @@ export function jobEngine(specs: Specs) {
 
   return {
     claimDue: (db: Database, jobId?: number) =>
-      claim(specs, fragments, db, (now) =>
+      claim(fragments, db, (now) =>
         jobId === undefined
           ? inArray(jobs.id, dueIds(specs, db, now, 1))
           : and(eq(jobs.id, jobId), or(waited(now), expired(now)), isFree(specs, db)),

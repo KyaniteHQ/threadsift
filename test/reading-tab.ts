@@ -1,7 +1,5 @@
 import assert from "node:assert/strict";
 
-import type { TestContext } from "vitest";
-
 import type { Item } from "../src/core/contract/item-wire.ts";
 import { DatabaseContext } from "../web/src/data/database-context.ts";
 import { ArrivalContext, NO_ARRIVAL } from "../web/src/reader/place-arrival.ts";
@@ -100,7 +98,7 @@ function pagePauses() {
 export class ReadingNetwork {
   private readonly answers = new Set<Promise<unknown>>();
 
-  constructor(t: TestContext, instance: Instance) {
+  constructor(instance: Instance) {
     fetchStandIn((path, init) => {
       const answer = instance.request(path, init);
 

@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 
 import { describe, it, vi } from "vitest";
-import type { TestContext } from "vitest";
 
 import {
   OwnerKeyResponseSchema,
@@ -139,7 +138,7 @@ function controlledClock() {
   };
 }
 
-function logCodeWriter(t: TestContext, instance: Instance) {
+function logCodeWriter(instance: Instance) {
   const logged = vi.spyOn(console, "log").mockImplementation(() => {});
 
   return async (): Promise<string> => {
@@ -162,14 +161,14 @@ function logCodeWriter(t: TestContext, instance: Instance) {
   };
 }
 
-it("a log code starts a reset for 15 minutes, and its key activates for 10 minutes after the reset", async (t) => {
+it("a log code starts a reset for 15 minutes, and its key activates for 10 minutes after the reset", async () => {
   const instance = await Instance.start({ fresh: true, resetCodeInLog: true });
 
   await withCleanup(
     CLOSE_FAILURE,
     async () => {
       await instance.setUp();
-      const writeCode = logCodeWriter(t, instance);
+      const writeCode = logCodeWriter(instance);
       const moveClock = controlledClock();
 
       const expiredCode = await writeCode();
