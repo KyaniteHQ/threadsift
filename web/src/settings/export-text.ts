@@ -1,9 +1,14 @@
 import { INSTALL_TARGETS } from "../../../src/core/contract/access-contract.ts";
+import type { InstallTarget } from "../../../src/core/contract/access-contract.ts";
 import { EXPORT_KEEP_MS } from "../../../src/core/contract/export-contract.ts";
-import type { ShownExportFailure } from "../../../src/core/contract/export-contract.ts";
+import type {
+  ExportStatus,
+  ShownExportFailure,
+} from "../../../src/core/contract/export-contract.ts";
 import { groupedNumber } from "../../../src/core/contract/format.ts";
 import { MAX_ATTEMPTS } from "../../../src/core/contract/job-contract.ts";
 import {
+  RESTORE_DIRECTORY_BYTES,
   RESTORE_MAX_BYTES,
   RESTORE_DIRECTORY_ENTRIES,
   restoringTargets,
@@ -25,6 +30,8 @@ export const EXPORT_TEXT = {
   download: "Download",
   downloading:
     "Your browser shows the download’s progress. An interrupted download has to start over.",
+  refused:
+    "No instance can restore this zip, because it holds something an older version saved that a restore doesn’t take. This is usually a very long note, highlight or repository description. Shorten the note, or delete the highlight or the item, then export again.",
   running: "Exporting…",
   ready: "Export ready",
   startFailed:
@@ -53,6 +60,9 @@ const RESTORE_LIMITS =
 
 const OVER_BYTES =
   "This zip is larger than the {bytes} a restore takes, so no instance can restore it. A restore also takes up to {container} files in a container or {cloudflare} on Cloudflare.";
+
+const OVER_DIRECTORY =
+  "The list of files in this zip is larger than the {directory} a restore takes, so no instance can restore it.";
 
 const CONTAINER_ONLY = "Only an instance in a container can restore this zip.";
 
@@ -111,8 +121,31 @@ export function openItemsLabel(count: number): string | null {
   return count === 0 ? null : plural(count, OPEN_ONE, OPEN_MANY);
 }
 
-export function oversizeLabel(entries: number, zipBytes: number): string | null {
-  const targets = restoringTargets({ bytes: zipBytes, entries });
+type ReadyExport = Extract<ExportStatus, { state: "ready" }>;
+
+function oversizeVerdict(
+  { zipBytes, directoryBytes }: Readonly<Pick<ReadyExport, "zipBytes" | "directoryBytes">>,
+  limits: Readonly<{ bytes: string; container: string; cloudflare: string }>,
+  targets: ReadonlyArray<InstallTarget>,
+): ReadonlyArray<string> {
+  if (zipBytes > RESTORE_MAX_BYTES) return [filled(OVER_BYTES, limits)];
+
+  if (directoryBytes > RESTORE_DIRECTORY_BYTES) {
+    return [filled(OVER_DIRECTORY, { directory: byteLabel(RESTORE_DIRECTORY_BYTES) })];
+  }
+
+  return [
+    filled(RESTORE_LIMITS, limits),
+    targets.includes("container") ? CONTAINER_ONLY : NO_RESTORE,
+  ];
+}
+
+export function oversizeLabel({
+  entries,
+  zipBytes,
+  directoryBytes,
+}: Readonly<Pick<ReadyExport, "entries" | "zipBytes" | "directoryBytes">>): string | null {
+  const targets = restoringTargets({ bytes: zipBytes, entries, directoryBytes });
 
   if (targets.length === INSTALL_TARGETS.length) return null;
 
@@ -121,15 +154,10 @@ export function oversizeLabel(entries: number, zipBytes: number): string | null 
     container: groupedNumber(RESTORE_DIRECTORY_ENTRIES.container),
     cloudflare: groupedNumber(RESTORE_DIRECTORY_ENTRIES.cloudflare),
   };
-  const verdict =
-    zipBytes > RESTORE_MAX_BYTES
-      ? [filled(OVER_BYTES, limits)]
-      : [
-          filled(RESTORE_LIMITS, limits),
-          targets.includes("container") ? CONTAINER_ONLY : NO_RESTORE,
-        ];
 
-  return [...verdict, WORKER_DOWNLOAD].join(" ");
+  return [...oversizeVerdict({ zipBytes, directoryBytes }, limits, targets), WORKER_DOWNLOAD].join(
+    " ",
+  );
 }
 
 export function failureLabel(failure: ShownExportFailure): string {

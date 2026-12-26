@@ -12,6 +12,8 @@
 - A new CHECK on an exported table needs the same rule in that table's `BACKUP_TABLES` entry. A row that fails only the CHECK leaves a Restore paused with part of the library written. `test/restore-row-rules.test.ts` compares the two and fails until a new CHECK has a row there that it refuses.
 - Never write an exported table with `INSERT OR REPLACE`, because its delete triggers do not fire and a running Export misses the change.
 
+- An Export judges each record by the rule of Restore (`lineVerdict`) and stays `ready` when one fails, because the zip still holds every Note as a file. Settings then names the Items. A record that a later change pass repairs still counts, because Restore reads every line. It does not check the rows for each Item (`perItemMax`).
+
 ## Changes while an Export runs
 
 An Export holds back no write. Triggers log every change to `library_changes`, and change passes write the changed rows again.
@@ -22,6 +24,7 @@ Keep `fitting` a `findIndex` scan. On Node 26 the optimising compiler got a `whi
 
 - A Restore takes only a zip of the same migration and the same record layout (`other-release`, `other-build`), and checks this again before each unit. So a new migration makes every earlier Export unusable. On Cloudflare, take an Export only after the new Worker serves traffic.
 - One Restore job does many units, for up to 5 seconds. Each unit saves its rows and its cursor in one transaction, which also reads the run and the migration for the next unit. So a job that dies loses at most the unit it was on, and a second attempt does one unit only.
+- Restore refuses an id below 1. No build gives an Item such an id, and an Export would leave out its files and Note.
 - Restored records keep the ids of the zip. So an owner's write by id sends the `threadsift-database` value and is checked inside its own batch (412 `library-changed`), or a stale tab changes another Item. A new write by id needs the same guard. Agent tokens are exempt by the owner's decision.
 
 ## While it runs

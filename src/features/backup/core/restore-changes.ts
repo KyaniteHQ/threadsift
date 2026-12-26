@@ -49,9 +49,7 @@ function deletedKey(table: string, key: z.infer<typeof RowKeySchema>): string | 
   const named: Row = Object.fromEntries(columns.map((name, at) => [name, key[at]]));
   const fits =
     columns.every(
-      (name) =>
-        spec.columns.find((column) => column.name === name)?.cell.safeParse(named[name]).success ===
-        true,
+      (name) => spec.columns.find((column) => column.name === name)?.holds(named[name]) === true,
     ) &&
     (spec.singleton === null || namesTheOneRow(named));
 

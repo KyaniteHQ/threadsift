@@ -32,10 +32,6 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
    **Done when** every one of them is gone.
 
 4. **Prove what could lose data or leak a secret.** Record each result here, and fix what fails.
-   - Export and Restore, on either target:
-     - Settings gives no warning for an Export that Restore refuses for its directory size.
-     - An Export says nothing about a Note or repository description over 10,000 code points or a Highlight quote over 750,000 bytes, which an older build saved and Restore refuses.
-     - An Export leaves out the files and Note of an Item with an id of 0 or less.
    - On a real Worker:
      - a Restore with a post text over 1,000,000 bytes, and one whose Kept comments pass 2,000,000 bytes (1,060 Items, 21 MB, passed on 2026-12-25)
      - an Export while the library changes

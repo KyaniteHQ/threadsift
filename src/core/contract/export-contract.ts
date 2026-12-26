@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { CanonicalNumberSchema } from "./canonical-number.ts";
 import { CLAIM_MARGIN_MS } from "./job-contract.ts";
 import { DAY_MS } from "./time-units.ts";
 import { WholeCount } from "./whole-count.ts";
@@ -99,6 +100,16 @@ const UnfinishedSchema = z
 
 export type Unfinished = z.infer<typeof UnfinishedSchema>;
 
+const RefusedRecordsSchema = z
+  .object({ count: WholeCount, itemIds: z.array(z.number().int()).readonly() })
+  .readonly();
+
+export type RefusedRecords = z.infer<typeof RefusedRecordsSchema>;
+
+export const NO_REFUSED_RECORDS: RefusedRecords = { count: 0, itemIds: [] };
+
+export const REFUSED_ITEMS_SHOWN = 5;
+
 const ExportTallySchema = z
   .object({
     tables: z
@@ -110,6 +121,7 @@ const ExportTallySchema = z
     partial: PartialItemSchema.nullable(),
     changes: ChangesTallySchema,
     unfinished: UnfinishedSchema.nullable(),
+    refused: RefusedRecordsSchema.default(NO_REFUSED_RECORDS),
   })
   .readonly();
 
@@ -142,6 +154,7 @@ export const NO_TALLY: ExportTally = {
     records: [],
   },
   unfinished: null,
+  refused: NO_REFUSED_RECORDS,
 };
 
 const RunningExportSchema = z.object({
@@ -166,6 +179,11 @@ const ReadyExportSchema = z.object({
   suppliedDigests: z.boolean(),
   pendingPages: z.boolean(),
   zipBytes: WholeCount,
+  directoryBytes: WholeCount,
+  refusedRecords: WholeCount,
+  refusedItems: z
+    .array(z.object({ id: CanonicalNumberSchema, title: z.string().nullable() }))
+    .readonly(),
 });
 
 const FailedExportSchema = z.object({
