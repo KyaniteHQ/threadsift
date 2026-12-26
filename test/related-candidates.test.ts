@@ -75,9 +75,9 @@ describe("the candidates for the Related Items of an Item", () => {
   });
 
   it("are found by the title, the summary and the Tags of the Digest, best match first, and not by the page", async () => {
-    const [strong, weak, summary, tag] = await pasteInOrder(instance, [
-      ["strong", { title: "Zebra okapi", topic: "Beasts", summary: "Alone." }],
+    const [weak, strong, summary, tag] = await pasteInOrder(instance, [
       ["weak", { title: "Zebra beside many more words that say little", topic: "Beasts" }],
+      ["strong", { title: "Zebra okapi", topic: "Beasts", summary: "Alone." }],
       [
         "summary",
         { title: "Plain", topic: "Beasts", summary: "One okapi walks past a tall tree." },

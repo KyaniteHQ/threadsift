@@ -212,6 +212,7 @@ describe("a read of one Item beside another with the same posts and replies", ()
     const before = statuses();
     const body = "update thread_comments set body = ? where item_id = 1 and id = ?";
 
+    instance.database.exec("update items set post_text = ? where id = 1", LARGE);
     instance.database.exec(body, LARGE, kept);
     assert.equal(await anchored(), 2 + 3);
     assert.deepEqual(statuses(), before);
