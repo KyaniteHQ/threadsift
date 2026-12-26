@@ -42,6 +42,7 @@ describe("a Digest that the model writes", () => {
   let model: Listening;
   let whileWriting: () => Promise<void> | void;
   let asked: number;
+  let busy: boolean;
   let outside: Awaited<ReturnType<typeof outsideServer>>;
 
   beforeEach(async () => {
@@ -49,11 +50,12 @@ describe("a Digest that the model writes", () => {
     await instance.setUp();
     whileWriting = () => {};
     asked = 0;
+    busy = false;
     model = await chatModel(async ({ instructions }) => {
       if (instructions.startsWith(DIGEST_INSTRUCTIONS)) asked += 1;
       await whileWriting();
 
-      return DIGEST;
+      return busy ? null : DIGEST;
     });
     outside = await outsideServer(
       () => new Response(LINKED_PAGE, { headers: { "content-type": "text/html" } }),
@@ -81,6 +83,13 @@ describe("a Digest that the model writes", () => {
       .rows(z.object({ title: z.string() }), "select title from digests where item_id = ?", id)
       .map(({ title }) => title);
 
+  const digestJobsDone = () =>
+    until(
+      "no Digest job is open",
+      () => instance.database.rowCount("jobs", "kind = 'digest' and state <> 'done'"),
+      (open) => open === 0,
+    );
+
   it("asks a busy Provider three times, and only then says that it is down", async () => {
     const { item } = await toolsOf(instance).paste(
       redditAddressOf("model7"),
@@ -88,11 +97,9 @@ describe("a Digest that the model writes", () => {
       DIGEST,
     );
 
-    await digestOf(item.id);
+    await digestJobsDone();
     instance.database.exec("delete from digests where item_id = ?", item.id);
-    vi.spyOn(instance.core.ai, "request").mockImplementation(() =>
-      Promise.resolve(Response.json({}, { status: 503 })),
-    );
+    busy = true;
 
     const states = [];
 
@@ -189,11 +196,7 @@ describe("a Digest that the model writes", () => {
 
     const { item } = await toolsOf(instance).paste(url, content);
 
-    await until(
-      "no Digest job is open",
-      () => instance.database.rowCount("jobs", "kind = 'digest' and state <> 'done'"),
-      (open) => open === 0,
-    );
+    await digestJobsDone();
     assert.deepEqual(titlesOf(item.id), [sent.title]);
   });
 
@@ -228,6 +231,9 @@ describe("a Digest that the model writes", () => {
       hopThreadOf("model7", { selftext: "Text.", url: "https://example.com/first" }),
       DIGEST,
     );
+
+    await digestJobsDone();
+
     const [input] = await digestInput(instance.core.db, item.id);
 
     assert.ok(input !== undefined);

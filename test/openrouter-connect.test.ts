@@ -13,6 +13,7 @@ import { SECOND_MS } from "../src/core/contract/time-units.ts";
 import { atClock } from "./clock-fixtures.ts";
 import { revisionOf, storedSettings } from "./grok-bot-provider-fixtures.ts";
 import { Instance, ORIGIN, SECRET_KEY } from "./instance.ts";
+import { listening } from "./loopback-server.ts";
 import { withSteppedClock } from "./stepped-clock.ts";
 
 const MODEL = "free/model";
@@ -88,7 +89,7 @@ describe("Connect with OpenRouter", () => {
   };
 
   it("waits until OpenRouter turns the new key on", async () => {
-    assert.deepEqual(await connectedWithin(20, 10), [returnAddress("connected")]);
+    assert.deepEqual(await connectedWithin(60, 40), [returnAddress("connected")]);
     assert.deepEqual(
       storedSettings(instance).map(({ provider, model }) => [provider, model]),
       [["openrouter", MODEL]],
@@ -96,7 +97,7 @@ describe("Connect with OpenRouter", () => {
   });
 
   it("keeps the key and says so when OpenRouter has not turned it on in time", async () => {
-    assert.deepEqual(await connectedWithin(60, 1000), [returnAddress("activation-pending")]);
+    assert.deepEqual(await connectedWithin(60, 50), [returnAddress("activation-pending")]);
     assert.equal(storedSettings(instance)[0]?.provider, "openrouter");
   });
 
@@ -104,13 +105,17 @@ describe("Connect with OpenRouter", () => {
     const path = await callbackPath();
     const before = storedSettings(instance);
 
-    vi.spyOn(instance.core.ai, "request").mockImplementation(() =>
-      Promise.resolve(new Response(null, { status: 403 })),
-    );
+    const openRouter = await listening(() => new Response(null, { status: 403 }));
 
-    const response = await instance.request(path, { redirect: "manual" });
+    try {
+      vi.spyOn(instance.core.ai, "request").mockImplementation(() => fetch(openRouter.url));
 
-    assert.equal(response.headers.get("location"), returnAddress("incomplete"));
-    assert.deepEqual(storedSettings(instance), before);
+      const response = await instance.request(path, { redirect: "manual" });
+
+      assert.equal(response.headers.get("location"), returnAddress("incomplete"));
+      assert.deepEqual(storedSettings(instance), before);
+    } finally {
+      await openRouter.stop();
+    }
   });
 });

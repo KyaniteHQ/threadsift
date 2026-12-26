@@ -301,13 +301,17 @@ describe("answers of GitHub decide where the token goes, how long to wait and wh
       });
 
       await applyOutcome(
-        instance.core,
+        { ...instance.core, jobs: { wake: () => {}, enqueue: () => Promise.resolve() } },
         job,
         { deferredUntil: far, wait: GITHUB_WAIT, countsAttempt: false, writes: [] },
         HANDLERS.fetch,
       );
 
-      return jobRow(instance, job.id).next_attempt_at;
+      const { next_attempt_at: due } = jobRow(instance, job.id);
+
+      instance.database.exec("update jobs set state = 'done' where id = ?", job.id);
+
+      return due;
     };
 
     assert.ok((await dueAfterWait()) <= Date.now());
