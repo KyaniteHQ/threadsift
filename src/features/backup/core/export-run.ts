@@ -7,6 +7,7 @@ import {
   tallyOf,
 } from "../../../core/contract/export-contract.ts";
 import type { ExportStatus, ExportTally } from "../../../core/contract/export-contract.ts";
+import { removeExport } from "../../../core/export-runs/export-removal.ts";
 import { endedExport } from "../../../core/export-runs/export-state.ts";
 import { closeRunJobs } from "../../../core/jobs/job-close.ts";
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
@@ -14,7 +15,6 @@ import { rowWithHighestId } from "../../../core/kernel/database.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { exportRuns } from "../../../core/schema/schema.ts";
 import type { ExportRow } from "../../../core/schema/schema.ts";
-import { removeExport } from "./export-cleanup.ts";
 import { exportRootName } from "./export-format.ts";
 import { STREAM_LIST } from "./export-records.ts";
 import { storedZip, zipSize } from "./export-zip.ts";

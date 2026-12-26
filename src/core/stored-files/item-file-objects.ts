@@ -12,7 +12,7 @@ import { HOLDS_LIBRARY, holdsNoRestore } from "../library-hold/restore-hold.ts";
 import { itemFileObjects, restoreRuns } from "../schema/schema.ts";
 import type { RestoreRow } from "../schema/schema.ts";
 
-interface ObjectRow {
+export interface ObjectRow {
   readonly id: string;
   readonly key: string;
   readonly restoreId: number;

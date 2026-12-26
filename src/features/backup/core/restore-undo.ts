@@ -1,15 +1,10 @@
 import { sql } from "drizzle-orm";
 
-import { FILE_LIST_LIMIT } from "../../../core/contract/file-keys.ts";
 import { RESTORE_UNDO_ROWS, UndoCursorSchema } from "../../../core/contract/restore-contract.ts";
 import type { JobOutcome, JobPorts } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { RestoreRow } from "../../../core/schema/schema.ts";
-import {
-  physicalKey,
-  retireObjects,
-  objectsOfRun,
-} from "../../../core/stored-files/item-file-objects.ts";
+import { removeObjectsOfRun } from "../../../core/stored-files/file-removal.ts";
 import { RESTORE_ORDER, tableSpec } from "./restore-registry.ts";
 import type { TableSpec } from "./restore-registry.ts";
 import { endedUnit, steppedUnit } from "./restore-unit.ts";
@@ -70,13 +65,11 @@ export async function undoUnit(
     };
   }
 
-  const rows = await objectsOfRun(db, run.id, FILE_LIST_LIMIT);
+  const retired = await removeObjectsOfRun({ db, files }, run.id, () =>
+    fence("a restored file delete"),
+  );
 
-  if (rows.length === 0) return cancelledUnit(db, run);
-
-  await fence("a restored file delete");
-  const keys = rows.filter((row) => !row.absent).map((row) => physicalKey(row));
-  if (keys.length > 0) await files.delete(keys);
-
-  return { ...stepped, writes: [retireObjects(db, rows, run.id), ...stepped.writes] };
+  return retired.length === 0
+    ? cancelledUnit(db, run)
+    : { ...stepped, writes: [...retired, ...stepped.writes] };
 }
