@@ -4,7 +4,7 @@ On Cloudflare a write of several modules is one batch, because [a second databas
 
 ## All of them
 
-- A condition names the columns of one table, and works only in a statement that reads or writes that table. The conditions of `digest-state` and `hasOpenJob` of `jobs` read `items` unless they get an id.
+- A condition is one of two kinds. Some are a whole question, such as `sessionIsLive` or `holdsNoRestore`, and work in any statement and in a guard. Others name the columns of a table, such as `digestStillOwed`, `hasDigestSource` and `hasDigestContent`, which read `items`, and work only in a statement that reads or writes that table.
 - A write that finds its row in another state changes nothing and gives no error. The caller sees it in the rows that the write returns, or puts the condition in the guard of the batch.
 - "Before" and "after" mean the place in one batch. A Change puts what must read the old rows in `before` ([how](database-and-search.md#guarded-batches)).
 
@@ -16,7 +16,7 @@ On Cloudflare a write of several modules is one batch, because [a second databas
 ## stored-files
 
 - `restoredFiles` reserves, lets the caller write the bytes, and then gives `holds` and `writes`. Both go into the batch that moves the cursor. The job hands over `written`, so that an attempt that lost its claim deletes its files.
-- Read `copiesOf` before the write that removes the names of the files. After the commit, delete with `capturedFiles`, which adds the copies that a Restore made.
+- Read `copiesOf` before the write that removes the names of the files. After the commit, delete the keys that `capturedFiles` gives. They include the copies that a Restore made.
 
 ## jobs
 
@@ -52,7 +52,7 @@ On Cloudflare a write of several modules is one batch, because [a second databas
 
 ## export-runs
 
-- A run goes from `running` to `ready` or `failed`, then to `removing` and `expired`. `removeExport` saves `removing` before it deletes the files, so nobody downloads an Export that is going.
+- A run goes from `running` to `ready` or `failed`. A `ready` one becomes `failed` when a new Export replaces it or an X post is removed. The last states are `removing` and `expired`. `removeExport` saves `removing` before it deletes the files, so nobody downloads an Export that is going.
 - `openedExport` and the job of the run go into one batch. A unique index refuses a second live Export.
 - `retiredExports` runs in the batch that removes the content of X, so no Export that holds it stays downloadable.
 
