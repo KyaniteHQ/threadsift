@@ -67,11 +67,12 @@ it("cuts a title to 120 characters, never inside an emoji, and at a space where 
   assert.equal(postTitle(`${FOX.repeat(100)} ${FOX.repeat(30)}`, "someone"), FOX.repeat(100));
 });
 
-it("waits one minute when X limits the rate, or until the later time that X names", () => {
+it("waits until the time that X names when it limits the rate, and one minute when it names none still to come", () => {
   const until = (reset: string | null) =>
     answerOf({ status: 429, header: () => reset, text: "{}" }, NOW);
 
   assert.deepEqual(until(null), { kind: "limited", until: NOW + 60_000 });
   assert.deepEqual(until(String(NOW / 1000)), { kind: "limited", until: NOW + 60_000 });
+  assert.deepEqual(until(String(NOW / 1000 + 10)), { kind: "limited", until: NOW + 10_000 });
   assert.deepEqual(until(String(NOW / 1000 + 900)), { kind: "limited", until: NOW + 900_000 });
 });

@@ -44,7 +44,12 @@ describe("the X API spend counter keeps the counted spend of each UTC day and re
     assert.equal((await spentOn(db, day)).micros, 700_000);
   });
 
-  it("sends a request only after its worst case was counted, and none that could pass the limit", async () => {
+  it("sends a request only after its worst case was counted, and none that could pass the limit", async (t) => {
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.UTC(2026, 10, 11, 12) });
+    t.onTestFinished(() => {
+      vi.useRealTimers();
+    });
+
     const { db } = instance.core;
     const micros = 200_000;
     const spent = async () => (await spentOn(db, utcDayOf(Date.now()))).micros;

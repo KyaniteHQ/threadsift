@@ -135,7 +135,7 @@ describe("the state of the Digests", () => {
     assert.deepEqual([await opens(null), await opens(id), await opens(id + 1)], [1, 0, 1]);
   });
 
-  it("shows a Digest of an older text until a newer one is there, but none of a text that is not saved yet", async () => {
+  it("counts a Digest of an older text as current, but not one of a text that is still to be saved", async () => {
     const [older, same, ahead] = [await digested(0), await digested(1), await digested(2)];
 
     for (const [id, current] of [
@@ -221,7 +221,19 @@ describe("the state of the Digests", () => {
     rows().exec("update items set topic_id = 2 where id = ?", high);
     assert.deepEqual([await counted(1), await counted(2)], [0, 0]);
     rows().exec("update items set topic_id = 1 where id = ?", high);
-    rows().exec("delete from digests where item_id = ?", low);
-    assert.equal(await counted(1), 0);
+
+    for (const [changed, digest] of [
+      [low, first.id],
+      [high, second.id],
+    ] as const) {
+      const named = (id: number) => {
+        rows().exec("update digests set id = ? where item_id = ?", id, changed);
+      };
+
+      named(digest + 100);
+      assert.equal(await counted(1), 0);
+      named(digest);
+      assert.equal(await counted(1), 1);
+    }
   });
 });

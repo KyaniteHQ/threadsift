@@ -74,11 +74,13 @@ describe("the texts that AI tasks were sent", () => {
   it("lose the title and the Summary of a withdrawn Item, and stay whole for others and where they are no JSON", async () => {
     const id = await storedItem(stored.db);
     const beside = { id: id + 1, title: "Beside", summary: "Stays." };
+    const untitled = JSON.stringify([{ id, reason: "No text of the Item." }]);
     const sent = JSON.stringify({ items: [{ id, title: "Gone", summary: "Gone." }, beside] });
 
     await task({ inputs: sent, context: sent });
     await task({ inputs: "No JSON {", context: "No JSON {" });
     await task({ inputs: JSON.stringify([beside]) });
+    await task({ inputs: untitled });
     await stored.db.batch(sentTextCleared(stored.db, id));
 
     const cleared = JSON.stringify({ items: [{ id }, beside] });
@@ -87,6 +89,7 @@ describe("the texts that AI tasks were sent", () => {
       { inputs: cleared, context: cleared },
       { inputs: "No JSON {", context: "No JSON {" },
       { inputs: JSON.stringify([beside]), context: null },
+      { inputs: untitled, context: null },
     ]);
   });
 
