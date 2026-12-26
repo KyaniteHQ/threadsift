@@ -16,7 +16,7 @@
 - `files`: `put` replaces a whole file, so a reader never sees half of one. `get` answers null for a missing file, and `delete` accepts one. `list` returns keys in order. A page can hold fewer keys than asked for, also none, so only a null cursor ends the list.
 - `jobs`: `enqueue` and `wake` only make a job run sooner. A message can arrive twice, late or never, and the `jobs` row decides whether the job runs. An adapter must also deliver due rows by itself: the container's loop looks for them on a timer, and the cron tick of the Worker sends them again.
 - `network`: `get` and `post` return a redirect and never follow it, because the core checks each hop. The container also refuses a host that resolves to a private address, and a Worker cannot look addresses up. A body arrives decoded, in pieces, and the core stops reading at its own limit.
-- `pages`: a page that cannot be read gives `PageUnreadable`. The container stops a read at its deadline. The Worker reads on the same thread and cannot stop one, so its `maxHtmlBytes` is smaller.
+- `pages`: an article that is too deep or has too many images gives `PageUnreadable`, and a read past its deadline `PageReadTimeout`. Any other error ends the attempt as a failure, and the job tries again. The container stops a read at its deadline. The Worker reads on the same thread and cannot stop one, so its `maxHtmlBytes` is smaller.
 - `ai`: `binding` and each `cli` runner check the answer against the schema of the task themselves. `runAi` does not check it again.
 
 ## Container image

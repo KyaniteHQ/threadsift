@@ -1,7 +1,9 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 
 import { OpenAPIHono } from "@hono/zod-openapi";
+import { z } from "zod";
 
 import type { Ports } from "../src/core/kernel/ports.ts";
 import type { LogRecovery } from "../src/features/access/core/log-recovery.ts";
@@ -23,6 +25,10 @@ const TABLE = /\bexport const (?<table>\w+) = \w+\(\s*"(?<name>[^"]+)"/gu;
 const FILE_KEYS = "src/core/contract/file-keys.ts";
 
 const SCHEMA_FOLDER = "src/core/schema/";
+
+const MIGRATIONS = join(REPOSITORY_ROOT, "migrations");
+
+const TriggersSchema = z.array(z.object({ name: z.string(), table: z.string() }));
 
 const CONFIG_ONLY = { config: { publicOrigin: null, demoMode: false } };
 
@@ -140,14 +146,38 @@ function unnamedWritesText(module: string): ReadonlyArray<string> {
   );
 }
 
-function triggersText(module: string): ReadonlyArray<string> {
-  const names = new Set(ownedTables(module).map(([table]) => definitions.get(table)?.name));
+function migratedTriggers(): ReadonlyArray<Readonly<{ name: string; table: string }>> {
+  using database = new DatabaseSync(":memory:");
 
-  return Object.entries(layout.triggerWrites).flatMap(([written, sourceTables]) =>
-    names.has(written) || sourceTables.some((source) => names.has(source))
-      ? [`  a change of ${sourceTables.join(", ")} writes ${written}`]
-      : [],
+  for (const name of readdirSync(MIGRATIONS).toSorted()) {
+    if (name.endsWith(".sql")) database.exec(readFileSync(join(MIGRATIONS, name), "utf8"));
+  }
+
+  return TriggersSchema.parse(
+    database
+      .prepare(
+        "select name, tbl_name as \"table\" from sqlite_master where type = 'trigger' order by name",
+      )
+      .all(),
   );
+}
+
+function triggersText(module: string): ReadonlyArray<string> {
+  const triggers = Map.groupBy(migratedTriggers(), ({ table }) => table);
+
+  return ownedTables(module).flatMap(([table]) => {
+    const name = definitions.get(table)?.name ?? "";
+    const own = (triggers.get(name) ?? []).map((trigger) => trigger.name);
+    const sourceTables = layout.triggerWrites[name];
+
+    const lines = own.length === 0 ? [] : [`  ${table}: ${own.join(", ")}`];
+
+    if (sourceTables !== undefined) {
+      lines.push(`  ${table} is written by triggers on ${sourceTables.join(", ")}`);
+    }
+
+    return lines;
+  });
 }
 
 function ownSources(module: string): ReadonlyArray<string> {

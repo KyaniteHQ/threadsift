@@ -46,6 +46,11 @@ new RuleTester({ languageOptions: { sourceType: "module" } }).run(
         errors: [{ messageId: "webInExtension" }],
       },
       {
+        code: "const load = (name) => import(`../../web/src/base/${name}.ts`);",
+        filename: inExtension,
+        errors: [{ messageId: "computedWeb" }],
+      },
+      {
         code: 'import { finish } from "../../../core/jobs/job-finish.ts";',
         filename: inWiki,
         errors: [{ messageId: "door" }],
