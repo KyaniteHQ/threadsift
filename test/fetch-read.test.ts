@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
 
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, it, vi } from "vitest";
 import { z } from "zod";
 
 import { claimNextDue, runJob } from "../src/core/compose/jobs.ts";
 import { GITHUB_WAIT } from "../src/core/contract/job-contract.ts";
 import { HOUR_MS } from "../src/core/contract/time-units.ts";
+import { digestSupplied } from "../src/core/digest-state/supplied-digest.ts";
 import type { ClaimedIntakeJob } from "../src/core/jobs/job-outcome.ts";
+import { items } from "../src/core/schema/schema.ts";
 import { fetchHandler } from "../src/features/fetch/core/fetch-job.ts";
 import { readJob } from "../src/features/fetch/core/fetch-read.ts";
 import { outcomeOfFetched } from "../src/features/fetch/core/fetch-settle.ts";
@@ -14,7 +17,7 @@ import { pluginPage } from "../src/features/fetch/core/plugin-fetch.ts";
 import { atClock } from "./clock-fixtures.ts";
 import { recordingFetcher } from "./fetcher-record.ts";
 import { Instance } from "./instance.ts";
-import { paste } from "./library-fixtures.ts";
+import { paste, until } from "./library-fixtures.ts";
 import { keepPassage, textHolding } from "./lost-highlight-fixtures.ts";
 import { outsideServer } from "./outside-server.ts";
 import { readerOf, redditAddressOf, threadOf } from "./reader-thread-fixtures.ts";
@@ -22,6 +25,14 @@ import { readerOf, redditAddressOf, threadOf } from "./reader-thread-fixtures.ts
 const DEADLINE_MS = 10_000;
 
 const PASSAGE = "the passage that was kept";
+
+const SENT_LATER = {
+  title: "Growing",
+  topic: "Reading",
+  tags: ["sent"],
+  summary: "A Digest that came with the link.",
+  keyPoints: ["One point"],
+};
 
 const TOO_MANY_BYTES = 6 * 1024 * 1024;
 
@@ -155,7 +166,7 @@ describe("what a fetch job reads, and from whom", () => {
     }
   });
 
-  it("keeps the saved text, author and Highlights when the page has grown too large to read", async () => {
+  it("keeps the saved text, author, Highlights and a Digest that came with the link when the page has grown too large to read", async () => {
     let bytes = 0;
     const site = await outsideServer(
       () =>
@@ -197,12 +208,20 @@ describe("what a fetch job reads, and from whom", () => {
       bytes = TOO_MANY_BYTES;
 
       const held = await instance.detail(id);
+
+      await instance.core.db.batch(digestSupplied(instance.core.db, eq(items.id, id), SENT_LATER));
+
       const grown = await readAgain();
 
       assert.equal(site.asked.length, 2);
       assert.deepEqual(
         [grown.fetch, grown.author, grown.kind, grown.postText, grown.highlights.items],
         ["ok", held.author, "article", held.postText, held.highlights.items],
+      );
+      await until(
+        "the Digest sent with the link is stored",
+        () => instance.detail(id),
+        ({ digest }) => digest?.summary === SENT_LATER.summary,
       );
     } finally {
       await site.stop();
@@ -308,7 +327,7 @@ describe("what a fetch job reads, and from whom", () => {
     const id = await paste(instance, "limited", { title: "Limited" });
     const job = await claimedFetch(id, "https://example.com/limited");
     const armed = vi.spyOn(AbortSignal, "timeout");
-    const until = Date.now() + HOUR_MS;
+    const waitsUntil = Date.now() + HOUR_MS;
 
     vi.spyOn(instance.core.network, "get").mockImplementation(outside.network.get);
     await fetchHandler.attempt(instance.core, job);
@@ -322,7 +341,7 @@ describe("what a fetch job reads, and from whom", () => {
               outcomeOfFetched(
                 instance.core,
                 { ...job, attempts },
-                { status: "waiting", until, limited, wait: GITHUB_WAIT },
+                { status: "waiting", until: waitsUntil, limited, wait: GITHUB_WAIT },
                 AbortSignal.timeout(DEADLINE_MS),
               ),
             ),
@@ -332,10 +351,10 @@ describe("what a fetch job reads, and from whom", () => {
         (outcome) => "deferredUntil" in outcome && [outcome.deferredUntil, outcome.countsAttempt],
       );
 
-    assert.deepEqual(await outcomes(true), [[until, true], [until, true], false]);
+    assert.deepEqual(await outcomes(true), [[waitsUntil, true], [waitsUntil, true], false]);
     assert.deepEqual(
       await outcomes(false),
-      [0, 1, 2].map(() => [until, false]),
+      [0, 1, 2].map(() => [waitsUntil, false]),
     );
   });
 });
