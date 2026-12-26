@@ -26,6 +26,8 @@ The `hooks:install` task links this repository's own hook scripts when the shell
 - `threadsift/no-item-insert` misses an aliased table, so check those inserts by hand.
 - `check:core-layout` refuses a table that is named as text in raw SQL unless `tools/core-layout.json` lists the module as its owner or reader. It looks for a table name after `from`, `join`, `into` or `update` anywhere in a file, so a sentence can set it off too.
 - Run `check:extension` before `oxlint --fix` on Extension files: with a missing or empty `.wxt` tsconfig the fixer deleted valid suppressions.
+- Repair a syntax error in a `tsconfig.json` before `oxlint --fix`. The lint drops the broken file without naming it and checks with default settings, so the fixer rewrites valid code. `fmt:check` and `typecheck` name the error.
+- `check` does not run `typecheck`, because the lint already checks the types of every file.
 - A shell edit, and every Codex edit, is first linted at the commit hook.
 
 ## The Worker with `cf`
