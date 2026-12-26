@@ -6,7 +6,7 @@ v1 is not released, so do not use Threadsift for real yet.
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/kyanitehq/threadsift/tree/release)
 
-Read [the steps for the button](README.md#deploy-on-cloudflare) first: it needs the [Workers Paid plan](https://developers.cloudflare.com/workers/platform/pricing/), at least $5 a month, and asks for two secrets. Or [run the container on your machine](README.md#try-it-on-your-machine) for free.
+Read [the steps for the button](README.md#deploy-on-cloudflare) first: it needs the [Workers Paid plan](https://developers.cloudflare.com/workers/platform/pricing/), at least $5 a month, and two secrets that you create. Or [run the container on your machine](README.md#try-it-on-your-machine) for free.
 
 **Or let your coding agent install it.** Paste this into Claude Code, Codex, Cursor or another agent on your computer:
 
@@ -104,6 +104,8 @@ You need a GitHub account, `openssl`, and a Cloudflare account on the Workers Pa
 3. Fill in the two secrets:
    - `THREADSIFT_SECRET_KEY`, the output of `openssl rand -hex 32`. It encrypts the keys you save in Settings. Keep a private backup of it for the lifetime of the Instance.
    - `SETUP_CODE`, the output of `openssl rand -hex 16`.
+
+   If the form has no field for one or both, finish step 5 first. Then open the new Worker in the Cloudflare dashboard, choose **Settings**, and add each missing secret under **Runtime variables and secrets** with **Secret** checked. Deploy that change before step 6.
 4. Change the deploy command to `npx cf deploy --prebuilt --force`. Without `--force`, updates stop after you change something in the Cloudflare dashboard.
 5. Turn off **Enable Preview builds** and choose **Deploy**.
 6. When the build finishes, open the Worker URL. Enter the setup code, save the owner key, tick **This key is saved** and choose **Continue** to activate it.
