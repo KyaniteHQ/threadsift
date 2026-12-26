@@ -4,6 +4,7 @@ import type { SQLWrapper } from "drizzle-orm";
 import {
   ItemsCursorSchema,
   KEPT_HIGHLIGHTS,
+  RESTORE_ANCHOR_BYTES,
   RESTORE_ANCHOR_READ_BYTES,
   RESTORE_ANCHOR_ITEMS,
   RESTORE_ANCHOR_TOGETHER,
@@ -13,26 +14,10 @@ import type { JobPorts, JobWrites, SettledOutcome } from "../../../core/jobs/job
 import type { Database } from "../../../core/kernel/database.ts";
 import { highlights, items } from "../../../core/schema/schema.ts";
 import type { RestoreRow } from "../../../core/schema/schema.ts";
-import { anchoredOutcome } from "../../item/core/highlight-publish.ts";
-import { commentDisplay, postDisplay } from "./restore-anchor-display.ts";
-import type { Note } from "./restore-anchor-display.ts";
+import { restoredHighlightsAnchored } from "../../item/core/highlight-restored.ts";
 import { tallied } from "./restore-lifecycle.ts";
 import type { RunProgress } from "./restore-lifecycle.ts";
 import { snapshotted, steppedUnit } from "./restore-unit.ts";
-
-function anchorItem(ports: JobPorts, itemId: number, note: Note) {
-  return anchoredOutcome(
-    ports.db,
-    { writes: [] },
-    {
-      itemId,
-      displayed: async (snapshot) => ({
-        ...(await postDisplay(ports, snapshot, note)),
-        ...(await commentDisplay(ports, snapshot, note)),
-      }),
-    },
-  );
-}
 
 function ownersAfter(db: Database, after: number) {
   return db
@@ -71,19 +56,18 @@ async function anchored(
   let read = 0;
   let last = after;
 
-  const note: Note = (heldBack, bytes) => {
-    kept += heldBack;
-    read += bytes;
-  };
-
   for (let from = 0; from < owners.length; from += RESTORE_ANCHOR_TOGETHER) {
     const group = owners.slice(from, from + RESTORE_ANCHOR_TOGETHER);
     // oxlint-disable-next-line eslint/no-await-in-loop -- the loop stops at RESTORE_ANCHOR_READ_BYTES of text read, so groups of Items are anchored one after another.
-    const placed = await Promise.all(group.map(({ id }) => anchorItem(ports, id, note)));
+    const placed = await Promise.all(
+      group.map(({ id }) => restoredHighlightsAnchored(ports, id, RESTORE_ANCHOR_BYTES)),
+    );
 
-    for (const { writes: moved, precondition } of placed) {
-      writes.push(...moved);
-      holds.push(precondition.holds);
+    for (const item of placed) {
+      writes.push(...item.writes);
+      holds.push(item.holds);
+      kept += item.kept;
+      read += item.bytes;
     }
 
     last = group.at(-1)?.id ?? last;

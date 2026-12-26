@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { it } from "vitest";
 
 import { settledFetch } from "../src/features/item/core/fetch-content.ts";
+import { fetchJob } from "./fetch-job-fixture.ts";
 import { movedToFile, postTextKey } from "./file-store-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
@@ -24,26 +25,9 @@ it("gives back the text file and the images of the content that a new fetch repl
     IMAGE(itemId),
   );
 
-  const job = instance.database.count("select max(id) as n from jobs") + 1;
   const { files } = await settledFetch(
     instance.core,
-    {
-      id: job,
-      kind: "fetch",
-      itemId,
-      address: ARTICLE.url,
-      attemptKey: `items/${String(itemId)}/post-${String(job)}-0.md`,
-      imagePrefix: `items/${String(itemId)}/img-${String(job)}-0-`,
-      state: "running",
-      attempts: 0,
-      staleRequeues: 0,
-      attemptGeneration: null,
-      attemptSupplied: null,
-      nextAttemptAt: 0,
-      claimExpires: null,
-      waitReason: null,
-      singleCall: null,
-    },
+    fetchJob(instance, itemId, ARTICLE.url),
     { status: "ok", found: { title: "New", author: null, community: null, content: ARTICLE } },
     AbortSignal.timeout(10_000),
     null,

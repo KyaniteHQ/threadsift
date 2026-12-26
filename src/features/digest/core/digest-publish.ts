@@ -10,13 +10,9 @@ import { startedAhead } from "../../../core/kernel/in-order.ts";
 import { aiTasks } from "../../../core/schema/schema.ts";
 import type { Stored } from "../../ai/core/guarded-outcome.ts";
 import { storedOutcome } from "../../ai/core/guarded-outcome.ts";
-import { anchoredOutcome, commentIdsOf } from "../../item/core/highlight-publish.ts";
-import type { AnchorSnapshot, Publication } from "../../item/core/highlight-publish.ts";
-import {
-  eligibleAmong,
-  highlightedComments,
-  keptSelection,
-} from "../../item/core/thread-selection.ts";
+import { anchoredOnKeptComments } from "../../item/core/highlight-publish.ts";
+import type { AnchorSnapshot } from "../../item/core/highlight-publish.ts";
+import { eligibleAmong, keptSelection } from "../../item/core/thread-selection.ts";
 import { placedDigest } from "../../wiki/core/digest-placed.ts";
 import type { PlacedDigest } from "../../wiki/core/digest-placed.ts";
 import { generationCurrent } from "./digest-input.ts";
@@ -70,18 +66,6 @@ function storedDigest(
   };
 }
 
-function keptCommentsPublication(
-  db: Database,
-  snapshot: Readonly<{ itemId: number; generation: number }>,
-): Publication {
-  return {
-    itemId: snapshot.itemId,
-    displayed: async (current) => ({
-      comments: await highlightedComments(db, snapshot, commentIdsOf(current)),
-    }),
-  };
-}
-
 export async function digestStored(
   db: Database,
   item: PublishedItem,
@@ -112,8 +96,7 @@ export async function digestStored(
       kept,
     }),
     result: published,
-    settle: (outcome) =>
-      anchoredOutcome(db, outcome, keptCommentsPublication(db, snapshot), anchors),
+    settle: (outcome) => anchoredOnKeptComments(db, outcome, snapshot, anchors),
   } satisfies Stored<ModelDigest>;
 }
 

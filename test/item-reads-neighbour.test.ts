@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, it } from "vitest";
+import { z } from "zod";
 
 import { RESTORE_ANCHOR_BYTES } from "../src/core/contract/restore-contract.ts";
-import { highlights } from "../src/core/schema/schema.ts";
-import { postDisplay } from "../src/features/backup/core/restore-anchor-display.ts";
+import { restoredHighlightsAnchored } from "../src/features/item/core/highlight-restored.ts";
 import { shelfItemsRead } from "../src/features/item/core/shelf-item.ts";
 import { shownComments, shownPostText } from "../src/features/item/core/shown-text.ts";
 import {
@@ -165,24 +165,64 @@ describe("a read of one Item beside another with the same posts and replies", ()
 
   it("counts the Highlights of a post whose text is too large for a Restore to read", async () => {
     const { db, files } = instance.core;
-    const noted: Array<readonly [number, number]> = [];
-    const held = await db
-      .select()
-      .from(highlights)
-      .where(sql`${highlights.itemId} = 1`);
-    const display = () =>
-      postDisplay({ db, files }, { itemId: 1, threaded: true, highlights: held }, (kept, read) => {
-        noted.push([kept, read]);
-      });
+    const anchored = () => restoredHighlightsAnchored({ db, files }, 1, LARGE.length - 1);
+    const ofPost = () =>
+      instance.database.rows(
+        z.object({ id: z.number(), status: z.string(), start: z.number().nullable() }),
+        "select id, status, start from highlights where item_id = 1 and comment_id is null",
+      );
+    const before = ofPost();
 
     instance.database.exec("update items set post_text = 'Short.' where id = 1");
-    assert.deepEqual(await display(), { post: "Short." });
+
+    const short = await anchored();
+
     instance.database.exec("update items set post_text = ? where id = 1", LARGE);
-    assert.deepEqual(await display(), {});
-    assert.deepEqual(noted, [
-      [0, 6],
-      [3, 0],
-    ]);
+
+    const large = await anchored();
+
+    assert.deepEqual([short.kept, large.kept], [0, before.length]);
+    assert.equal(short.bytes - large.bytes, "Short.".length);
+
+    for (const write of large.writes) await db.batch([write]);
+    assert.deepEqual(ofPost(), before);
+    for (const write of short.writes) await db.batch([write]);
+    assert.notDeepEqual(ofPost(), before);
+  });
+
+  it("loses the Highlights of a reply whose words changed, and keeps those of a reply too large to read", async () => {
+    const { db, files } = instance.core;
+    const { kept, plain } = item;
+    const statuses = () =>
+      instance.database.rows(
+        z.object({ item_id: z.number(), status: z.string() }),
+        "select item_id, status from highlights where comment_id is not null order by item_id, id",
+      );
+    const anchored = async () => {
+      const { writes, kept: heldBack } = await restoredHighlightsAnchored(
+        { db, files },
+        1,
+        LARGE.length - 1,
+      );
+
+      for (const write of writes) await db.batch([write]);
+
+      return heldBack;
+    };
+    const before = statuses();
+    const body = "update thread_comments set body = ? where item_id = 1 and id = ?";
+
+    instance.database.exec(body, LARGE, kept);
+    assert.equal(await anchored(), 2 + 3);
+    assert.deepEqual(statuses(), before);
+
+    instance.database.exec(body, "Other.", kept);
+    instance.database.exec(body, "Other.", plain);
+    await anchored();
+    assert.deepEqual(
+      statuses(),
+      before.map(({ item_id, status }) => ({ item_id, status: item_id === 1 ? "gone" : status })),
+    );
   });
 
   it("gives no text of a reply once nothing shows it", async () => {

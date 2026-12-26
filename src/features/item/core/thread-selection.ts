@@ -6,6 +6,8 @@ import { digestGenerationBy } from "../../../core/digest-state/digest-stored.ts"
 import type { Database } from "../../../core/kernel/database.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import { items, threadComments, threads } from "../../../core/schema/schema.ts";
+import { digestIndexed } from "./search-digest.ts";
+import type { IndexedDigest } from "./search-digest.ts";
 
 export interface CommentCandidate {
   readonly id: string;
@@ -139,8 +141,10 @@ export async function keptSelection(
   published: Readonly<{ itemId: number; generation: number }>,
   kept: ReadonlyArray<string>,
 ) {
-  return {
-    bodies: kept.length === 0 ? [] : await bodiesWhere(db, published, selected(kept)),
-    writes: selectionWrites(db, published, kept),
-  };
+  const comments = kept.length === 0 ? [] : await bodiesWhere(db, published, selected(kept));
+
+  return (digest: Readonly<IndexedDigest>): ReadonlyArray<BatchItem<"sqlite">> => [
+    ...selectionWrites(db, published, kept),
+    ...digestIndexed(db, published.itemId, digest, comments),
+  ];
 }

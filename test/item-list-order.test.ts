@@ -1,0 +1,89 @@
+import assert from "node:assert/strict";
+
+import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
+
+import { ItemReadResponseSchema } from "../src/core/contract/item-route-wire.ts";
+import { PAGE_SIZE } from "../src/core/contract/paging.ts";
+import { DAY_MS } from "../src/core/contract/time-units.ts";
+import { items } from "../src/core/schema/schema.ts";
+import { Instance } from "./instance.ts";
+import { inOrder, pasteInOrder } from "./library-fixtures.ts";
+import { storedItem } from "./reading-fixtures.ts";
+import { TODAY, filled, older, swap } from "./shelf-fixtures.ts";
+
+describe("the Items the library shows", () => {
+  let instance: Instance;
+
+  beforeAll(async () => {
+    instance = await Instance.start();
+    await instance.setUp();
+  });
+
+  afterAll(() => instance.close());
+
+  beforeEach(() => instance.core.db.delete(items));
+
+  const page = (query: Readonly<Record<string, string>>) =>
+    instance.read(
+      "GET",
+      `/api/items?${new URLSearchParams(query).toString()}`,
+      ItemReadResponseSchema,
+    );
+
+  it("hold every word of a search, and a word found in two places of an Item counts once", async () => {
+    const [, both] = await pasteInOrder(instance, [
+      ["twice", { title: "Quokka", summary: "A quokka again.", topic: "Quokka" }],
+      ["both", { title: "Quokka", summary: "A wombat too.", topic: "Animals" }],
+    ]);
+
+    const found = await page({ q: "quokka wombat" });
+
+    assert.deepEqual(
+      found.items.map(({ id }) => id),
+      [both],
+    );
+  });
+
+  it("come newest posted first, then those without a posted date, each on one page only", async () => {
+    const { db } = instance.core;
+    const dated: Array<number> = [];
+    const undated: Array<number> = [];
+
+    await inOrder([2, 3, 1], async (postedAt) => {
+      dated.push(await storedItem(db, { postedAt }));
+    });
+    await inOrder(Array.from({ length: PAGE_SIZE + 10 }), async () => {
+      undated.push(await storedItem(db));
+    });
+
+    const [second, newest, oldest] = dated;
+    const first = await page({ sort: "posted-newest" });
+
+    assert.ok(first.next !== null && first.next !== undefined);
+
+    const rest = await page({ sort: "posted-newest", cursor: first.next });
+
+    assert.deepEqual(
+      [...first.items, ...rest.items].map(({ id }) => id),
+      [newest, second, oldest, ...undated.toReversed()],
+    );
+    assert.equal(rest.next, null);
+  });
+
+  it("have an older Item of the day that was not the one of the day before", async () => {
+    const { db } = instance.core;
+    const [yesterday, before] = [TODAY - DAY_MS, TODAY - 2 * DAY_MS];
+
+    await filled(db, TODAY, [{ resurfacedOn: yesterday }]);
+    assert.equal(await older(instance), null);
+
+    const [last, rested] = await filled(db, TODAY, [
+      { resurfacedOn: yesterday },
+      { resurfacedOn: before },
+    ]);
+
+    assert.ok(last !== undefined && rested !== undefined);
+    assert.equal(await older(instance), rested);
+    assert.equal(await swap(instance, { replaces: rested, day: TODAY }), last);
+  });
+});
