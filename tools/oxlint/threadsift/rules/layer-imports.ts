@@ -6,6 +6,7 @@ import { repositoryPath } from "../shared/bindings.ts";
 import {
   isBrowserSide,
   isCorePath,
+  isInExtension,
   isMisplaced,
   isServerPath,
   SERVER_ROOTS,
@@ -71,7 +72,7 @@ function reachesServer(importer: string, fragment: string): boolean {
 }
 
 function reachesWeb(importer: string, fragment: string): boolean {
-  if (webFolderOf(importer) === null) return false;
+  if (webFolderOf(importer) === null && !isInExtension(importer)) return false;
 
   const target = resolveSpecifier(importer, fragment);
 
@@ -134,6 +135,8 @@ export const layerImportsRule = defineRule({
         "{{importer}} runs in the browser or the Extension, which import only src/core/contract; {{target}} is in {{to}}. Move the declaration both sides read into src/core/contract.",
       server:
         "{{importer}} runs in the browser or the Extension, which cannot import src/http, src/features/*/http or src/targets; {{target}} is server code. Put the shape both sides read in src/core/contract.",
+      webInExtension:
+        "{{importer}} belongs to the Extension, and {{target}} to the web app. The Extension does not import the web app. Put what both sides need in src/core/contract.",
       computedServer:
         "{{importer}} runs in the browser or the Extension and loads a module with a computed source that reaches src/http, src/features or src/targets, which it cannot import. Give import() or require() a plain string, and put the shape both sides read in src/core/contract.",
       unplaced:
@@ -147,7 +150,7 @@ export const layerImportsRule = defineRule({
       webUnplaced:
         "{{importer}} sits where the web layout has no place for it. Move it into a folder that order in tools/web-layout.json lists, directly under web/src.",
       computedWeb:
-        "{{importer}} loads a module of web/src with a computed source, so layer-imports cannot see which folder it is in. Give import() a plain string.",
+        "{{importer}} loads a module of web/src with a computed source, so layer-imports cannot see which folder it is in. Give import() a plain string. The Extension imports none of them.",
       computed:
         "{{importer}} loads a module with a computed source that reaches src/core or src/features, so layer-imports cannot see which module it is. Give import() or require() a plain string.",
     },

@@ -11,6 +11,7 @@ import { registerGrokBotRoutes } from "../features/ai/http/grok-bot-routes.ts";
 import { registerOpenRouterRoutes } from "../features/ai/http/openrouter-routes.ts";
 import { registerExportRoutes } from "../features/backup/http/export-routes.ts";
 import { registerRestoreRoutes } from "../features/backup/http/restore-routes.ts";
+import { registerDigestRetryRoute } from "../features/digest/http/digest-retry-route.ts";
 import { registerGithubRoutes } from "../features/github/http/github-routes.ts";
 import { registerDeleteItemRoute } from "../features/item/http/delete-item-route.ts";
 import { registerFileRoutes } from "../features/item/http/file-routes.ts";
@@ -35,6 +36,7 @@ import { registerProposalRoutes } from "../features/wiki/http/proposal-routes.ts
 import { registerTopicIndexRoute } from "../features/wiki/http/topic-index-route.ts";
 import { registerTopicRoutes } from "../features/wiki/http/topic-routes.ts";
 import { registerXApiRoutes } from "../features/x/http/x-api-routes.ts";
+import { registerXIntakeRoute } from "../features/x/http/x-intake-route.ts";
 import { registerXRoutes } from "../features/x/http/x-routes.ts";
 
 export function registerRoutes(
@@ -47,6 +49,7 @@ export function registerRoutes(
   for (const register of [
     registerLookRoutes,
     registerSaveRoute,
+    registerDigestRetryRoute,
     registerItemRoutes,
     registerReadingProgressRoute,
     registerReadMarkRoute,
@@ -70,6 +73,7 @@ export function registerRoutes(
     registerVaultRoutes,
     registerOpenRouterRoutes,
     registerGithubRoutes,
+    registerXIntakeRoute,
     registerAiTaskRoutes,
     registerGrokBotRoutes,
     registerBotInstallRoutes,

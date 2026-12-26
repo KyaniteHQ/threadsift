@@ -19,6 +19,7 @@ const inData = join(REPOSITORY_ROOT, "web/src/data/session-state.ts");
 const inStore = join(REPOSITORY_ROOT, "web/src/store/library.ts");
 const inJobs = join(REPOSITORY_ROOT, "src/core/jobs/job-close.ts");
 const inWiki = join(REPOSITORY_ROOT, "src/features/wiki/core/pins.ts");
+const inExtension = join(REPOSITORY_ROOT, "extension/lib/settings.ts");
 const looseInCore = join(REPOSITORY_ROOT, "src/core/other/pins.ts");
 const loose = join(REPOSITORY_ROOT, "web/src/LogPage.tsx");
 
@@ -27,6 +28,7 @@ new RuleTester({ languageOptions: { sourceType: "module" } }).run(
   layerImportsRule,
   {
     valid: [
+      { code: 'import { ITEM } from "../../src/core/contract/item.ts";', filename: inExtension },
       { code: 'import { Page } from "../frame/PageFrame.tsx";', filename: inLog },
       { code: 'import { LogRow } from "./LogRow.tsx";', filename: inLog },
       { code: 'import { finish } from "./job-finish.ts";', filename: inJobs },
@@ -38,6 +40,16 @@ new RuleTester({ languageOptions: { sourceType: "module" } }).run(
       },
     ],
     invalid: [
+      {
+        code: 'import { calls } from "../../web/src/base/calls.ts";',
+        filename: inExtension,
+        errors: [{ messageId: "webInExtension" }],
+      },
+      {
+        code: "const load = (name) => import(`../../web/src/base/${name}.ts`);",
+        filename: inExtension,
+        errors: [{ messageId: "computedWeb" }],
+      },
       {
         code: 'import { finish } from "../../../core/jobs/job-finish.ts";',
         filename: inWiki,

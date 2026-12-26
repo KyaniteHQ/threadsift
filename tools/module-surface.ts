@@ -1,9 +1,12 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 
 import { OpenAPIHono } from "@hono/zod-openapi";
+import { z } from "zod";
 
 import type { Ports } from "../src/core/kernel/ports.ts";
+import type { LogRecovery } from "../src/features/access/core/log-recovery.ts";
 import { createApp } from "../src/http/app.ts";
 import { registerRoutes } from "../src/http/routes.ts";
 import { readRepository } from "./doc-lines.ts";
@@ -13,9 +16,30 @@ import { layout, moduleOf, resolveSpecifier } from "./oxlint/threadsift/shared/c
 const NAMED_IMPORT =
   /\b(?:import|export) (?<typed>type )?\{(?<names>[^}]*)\} from "(?<specifier>[^"]+)"/gu;
 
-const LOADED = /\bimport\("(?<specifier>[^"]+)"\)/gu;
+const LOADED = /\bimport\(\s*"(?<specifier>[^"]+)"/gu;
+
+const JOB_KIND = /\bdefine(?:Item)?Job\(\s*"(?<kind>[^"]+)"/gu;
+
+const TABLE = /\bexport const (?<table>\w+) = \w+\(\s*"(?<name>[^"]+)"/gu;
+
+const FILE_KEYS = "src/core/contract/file-keys.ts";
+
+const SCHEMA_FOLDER = "src/core/schema/";
+
+const MIGRATIONS = join(REPOSITORY_ROOT, "migrations");
+
+const TriggersSchema = z.array(z.object({ name: z.string(), table: z.string() }));
 
 const CONFIG_ONLY = { config: { publicOrigin: null, demoMode: false } };
+
+const RESET_CODE_IN_LOG: LogRecovery = {
+  request: () => ({ kind: "recent", nextAt: 0 }),
+  live: () => [],
+  admits: () => false,
+  openActivation: () => 0,
+  activationGuard: () => null,
+  closeActivation: () => {},
+};
 
 type Uses = Map<string, Map<string, Set<string>>>;
 
@@ -90,21 +114,93 @@ function writes(module: string, owner: string): boolean {
   return moduleOf(owner.endsWith("/") ? `${owner}index.ts` : owner) === module;
 }
 
-function tablesText(module: string): ReadonlyArray<string> {
-  return Object.entries(layout.tableOwners)
-    .filter(([, owners]) => owners.some((owner) => writes(module, owner)))
-    .map(([table, owners]) => {
-      const others = owners.filter((owner) => !writes(module, owner));
-      const readers = layout.tableReaders[table] ?? [];
+function ownedTables(module: string) {
+  return Object.entries(layout.tableOwners).filter(([, owners]) =>
+    owners.some((owner) => writes(module, owner)),
+  );
+}
 
-      return `  ${table}: read by ${readers.length === 0 ? "no other module" : readers.join(", ")}${others.length === 0 ? "" : `; also written by ${others.join(", ")}`}`;
-    });
+const definitions = new Map(
+  sources
+    .filter((path) => path.startsWith(SCHEMA_FOLDER))
+    .flatMap((path) =>
+      Array.from(
+        (texts.get(path) ?? "").matchAll(TABLE),
+        ({ groups }) => [groups?.["table"] ?? "", { path, name: groups?.["name"] ?? "" }] as const,
+      ),
+    ),
+);
+
+function tablesText(module: string): ReadonlyArray<string> {
+  return ownedTables(module).map(([table, owners]) => {
+    const others = owners.filter((owner) => !writes(module, owner));
+    const readers = layout.tableReaders[table] ?? [];
+
+    return `  ${table} (${definitions.get(table)?.path ?? SCHEMA_FOLDER}): read by ${readers.length === 0 ? "no other module" : readers.join(", ")}${others.length === 0 ? "" : `; also written by ${others.join(", ")}`}`;
+  });
 }
 
 function unnamedWritesText(module: string): ReadonlyArray<string> {
   return layout.unnamedTableWrites.flatMap((path) =>
     moduleOf(path) === module ? [`  ${path}: writes to tables that it is given`] : [],
   );
+}
+
+function migratedTriggers(): ReadonlyArray<Readonly<{ name: string; table: string }>> {
+  using database = new DatabaseSync(":memory:");
+
+  for (const name of readdirSync(MIGRATIONS).toSorted()) {
+    if (name.endsWith(".sql")) database.exec(readFileSync(join(MIGRATIONS, name), "utf8"));
+  }
+
+  return TriggersSchema.parse(
+    database
+      .prepare(
+        "select name, tbl_name as \"table\" from sqlite_master where type = 'trigger' order by name",
+      )
+      .all(),
+  );
+}
+
+function triggersText(module: string): ReadonlyArray<string> {
+  const triggers = Map.groupBy(migratedTriggers(), ({ table }) => table);
+
+  return ownedTables(module).flatMap(([table]) => {
+    const name = definitions.get(table)?.name ?? "";
+    const own = (triggers.get(name) ?? []).map((trigger) => trigger.name);
+    const sourceTables = layout.triggerWrites[name];
+
+    const lines = own.length === 0 ? [] : [`  ${table}: ${own.join(", ")}`];
+
+    if (sourceTables !== undefined) {
+      lines.push(`  ${table} is written by triggers on ${sourceTables.join(", ")}`);
+    }
+
+    return lines;
+  });
+}
+
+function ownSources(module: string): ReadonlyArray<string> {
+  return sources.filter((path) => path.startsWith("src/") && moduleOf(path) === module);
+}
+
+function jobsText(module: string): ReadonlyArray<string> {
+  return ownSources(module).flatMap((path) =>
+    Array.from(
+      (texts.get(path) ?? "").matchAll(JOB_KIND),
+      ({ groups }) => `  ${groups?.["kind"] ?? ""}: ${path}`,
+    ),
+  );
+}
+
+function fileNamesText(module: string): ReadonlyArray<string> {
+  return ownSources(module).flatMap((path) => {
+    const names = importsOf(path).flatMap(({ target, name }) =>
+      target === FILE_KEYS && !name.startsWith("type ") ? [name] : [],
+    );
+
+    return names.length === 0 ? [] : [`  ${path}: ${names.join(", ")}`];
+  });
 }
 
 function isPorts(ports: object): ports is Ports {
@@ -133,9 +229,9 @@ function routesText(module: string): ReadonlyArray<string> {
 
     return Array.prototype.push.apply(app.routes, routes);
   };
-  registerRoutes(app, CONFIG_ONLY, null);
+  registerRoutes(app, CONFIG_ONLY, RESET_CODE_IN_LOG);
 
-  const served = new Set(createApp(CONFIG_ONLY).routes.map(keyOf));
+  const served = new Set(createApp(CONFIG_ONLY, RESET_CODE_IN_LOG).routes.map(keyOf));
 
   return [...served].flatMap((key) =>
     !key.endsWith("*") && (registrars.get(key) ?? "http") === module ? [`  ${key}`] : [],
@@ -170,6 +266,12 @@ process.stdout.write(
     section("Names that other code imports", usesText(offered)),
     section("Names that only tests import", usesText(testedInside)),
     section("Routes", routesText(module)),
-    section("Tables it writes", [...tablesText(module), ...unnamedWritesText(module)]),
+    section("Kinds of job it runs", jobsText(module)),
+    section("Tables it writes, with the file that defines the stored columns", [
+      ...tablesText(module),
+      ...unnamedWritesText(module),
+    ]),
+    section("Database triggers on its tables", triggersText(module)),
+    section(`Names of stored files it uses, from ${FILE_KEYS}`, fileNamesText(module)),
   ].join("\n"),
 );

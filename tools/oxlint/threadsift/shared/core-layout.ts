@@ -12,6 +12,7 @@ type MessageId =
   | "door"
   | "browser"
   | "server"
+  | "webInExtension"
   | "unplaced"
   | "computed"
   | "computedServer";
@@ -199,10 +200,14 @@ export function isCorePath(path: string): boolean {
   );
 }
 
+export function isInExtension(path: string): boolean {
+  return path.startsWith(`${EXTENSION_ROOT}/`);
+}
+
 export function resolveSpecifier(importer: string, specifier: string): string | null {
   if (specifier.startsWith(".")) return posix.join(posix.dirname(importer), specifier);
 
-  if (importer.startsWith(`${EXTENSION_ROOT}/`) && EXTENSION_ALIAS.test(specifier)) {
+  if (isInExtension(importer) && EXTENSION_ALIAS.test(specifier)) {
     return posix.join(EXTENSION_ROOT, specifier.replace(EXTENSION_ALIAS, ""));
   }
 
@@ -267,6 +272,10 @@ export function isServerPath(path: string): boolean {
 }
 
 function violationOutsideTree(importer: string, target: string): Violation | null {
+  if (isInExtension(importer) && target.startsWith("web/")) {
+    return { messageId: "webInExtension", data: { importer, target } };
+  }
+
   return isServerPath(target) && isBrowserSide(importer)
     ? { messageId: "server", data: { importer, target } }
     : null;

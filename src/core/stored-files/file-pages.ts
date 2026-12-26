@@ -47,12 +47,15 @@ export async function removeUnder(
   files: Removal,
   prefix: string,
   beforeDelete: () => Promise<void> | void = NOTHING,
+  cursor: string | null = null,
 ): Promise<void> {
-  const page = await files.list(prefix, null, FILE_LIST_LIMIT);
+  const page = await files.list(prefix, cursor, FILE_LIST_LIMIT);
 
-  if (page.keys.length === 0) return;
-
-  await beforeDelete();
-  await files.delete(page.keys);
-  await removeUnder(files, prefix, beforeDelete);
+  if (page.keys.length > 0) {
+    await beforeDelete();
+    await files.delete(page.keys);
+    await removeUnder(files, prefix, beforeDelete);
+  } else if (page.cursor !== null) {
+    await removeUnder(files, prefix, beforeDelete, page.cursor);
+  }
 }

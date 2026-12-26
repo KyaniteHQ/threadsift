@@ -4,7 +4,7 @@ import { HTTPException } from "hono/http-exception";
 
 import { UNREADABLE_BODY } from "../../../core/contract/x-intake-contract.ts";
 import type { CallbackEnv } from "../../../http/access-steps.ts";
-import { refusedIntake } from "../../x/core/x-intake-answer.ts";
+import { refusedIntake } from "../core/x-intake-answer.ts";
 
 declare module "hono" {
   interface ContextVariableMap {

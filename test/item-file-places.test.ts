@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, it } from "vitest";
 import { FILE_LIST_LIMIT } from "../src/core/contract/file-keys.ts";
 import type { FilePage } from "../src/core/kernel/file-store.ts";
 import { itemFileObjects, restoreRuns } from "../src/core/schema/schema.ts";
-import { deleteMatching, listedKeys } from "../src/core/stored-files/file-pages.ts";
+import { deleteMatching, listedKeys, removeUnder } from "../src/core/stored-files/file-pages.ts";
 import {
   abandonedObjects,
   copiesOf,
@@ -175,5 +175,26 @@ describe("the pages of a file store", () => {
 
     assert.equal(count, PAGES);
     assert.deepEqual(files.deleted, ["0-drop", "1-drop", "2-drop"]);
+  });
+
+  it("are all removed, also when the first page holds no key", async () => {
+    const held = new Set(["a", "b"]);
+
+    await removeUnder(
+      {
+        list: (_prefix, cursor) =>
+          Promise.resolve(
+            cursor === null ? { keys: [], cursor: "next" } : { keys: [...held], cursor: null },
+          ),
+        delete: (keys) => {
+          for (const key of keys) held.delete(key);
+
+          return Promise.resolve();
+        },
+      },
+      "",
+    );
+
+    assert.deepEqual([...held], []);
   });
 });
