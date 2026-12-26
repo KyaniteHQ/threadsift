@@ -1,6 +1,11 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { OpenAPIHono } from "@hono/zod-openapi";
+
+import type { Ports } from "../src/core/kernel/ports.ts";
+import { createApp } from "../src/http/app.ts";
+import { registerRoutes } from "../src/http/routes.ts";
 import { readRepository } from "./doc-lines.ts";
 import { REPOSITORY_ROOT } from "./oxlint/threadsift/shared/bindings.ts";
 import { layout, moduleOf, resolveSpecifier } from "./oxlint/threadsift/shared/core-layout.ts";
@@ -10,7 +15,7 @@ const NAMED_IMPORT =
 
 const LOADED = /\bimport\("(?<specifier>[^"]+)"\)/gu;
 
-const ROUTE = /\bmethod: "(?<method>[a-z]+)",\s+path: "(?<path>[^"]+)"/gu;
+const CONFIG_ONLY = { config: { publicOrigin: null, demoMode: false } };
 
 type Uses = Map<string, Map<string, Set<string>>>;
 
@@ -96,15 +101,45 @@ function tablesText(module: string): ReadonlyArray<string> {
     });
 }
 
+function unnamedWritesText(module: string): ReadonlyArray<string> {
+  return layout.unnamedTableWrites.flatMap((path) =>
+    moduleOf(path) === module ? [`  ${path}: writes to tables that it is given`] : [],
+  );
+}
+
+function isPorts(ports: object): ports is Ports {
+  return "config" in ports;
+}
+
+function keyOf({ method, path }: Readonly<{ method: string; path: string }>): string {
+  return `${method} ${path}`;
+}
+
+function registeredBy(stack: string): string {
+  const path = /\/(?<path>src\/(?:features|core)\/[^:]+):/u.exec(stack)?.groups?.["path"];
+
+  return (path === undefined ? null : moduleOf(path)) ?? "http";
+}
+
 function routesText(module: string): ReadonlyArray<string> {
-  return sources
-    .filter((path) => path.startsWith("src/") && moduleOf(path) === module)
-    .flatMap((path) =>
-      Array.from(
-        (texts.get(path) ?? "").matchAll(ROUTE),
-        ({ groups }) => `  ${(groups?.["method"] ?? "").toUpperCase()} ${groups?.["path"] ?? ""}`,
-      ),
-    );
+  if (!isPorts(CONFIG_ONLY)) return [];
+
+  const app = new OpenAPIHono();
+  const registrars = new Map<string, string>();
+
+  Error.stackTraceLimit = 50;
+  app.routes.push = (...routes) => {
+    for (const route of routes) registrars.set(keyOf(route), registeredBy(new Error().stack ?? ""));
+
+    return Array.prototype.push.apply(app.routes, routes);
+  };
+  registerRoutes(app, CONFIG_ONLY, null);
+
+  const served = new Set(createApp(CONFIG_ONLY).routes.map(keyOf));
+
+  return [...served].flatMap((key) =>
+    !key.endsWith("*") && (registrars.get(key) ?? "http") === module ? [`  ${key}`] : [],
+  );
 }
 
 function section(title: string, lines: ReadonlyArray<string>): string {
@@ -135,6 +170,6 @@ process.stdout.write(
     section("Names that other code imports", usesText(offered)),
     section("Names that only tests import", usesText(testedInside)),
     section("Routes", routesText(module)),
-    section("Tables it writes", tablesText(module)),
+    section("Tables it writes", [...tablesText(module), ...unnamedWritesText(module)]),
   ].join("\n"),
 );

@@ -104,6 +104,14 @@ describe("the state of an Export", () => {
     assert.deepEqual(await shown(ready), ["ready", null]);
   });
 
+  it("ends with the reason it is given while it runs", async () => {
+    const { db } = stored;
+    const running = await run("running");
+
+    await endedExport(db, eq(exportRuns.id, running), "cancelled");
+    assert.deepEqual(await shown(running), ["failed", "cancelled"]);
+  });
+
   it("ends when a post is removed from X, whether it runs or is ready", async () => {
     const { db } = stored;
 

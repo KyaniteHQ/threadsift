@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { describe, it, vi } from "vitest";
 
-import { FETCH_DEADLINE_MS } from "../src/core/contract/request-waits.ts";
+import { FETCH_DEADLINE_MS, HOP_DEADLINE_MS } from "../src/core/contract/request-waits.ts";
 import { READ_DEADLINE_MS } from "../web/src/base/calls.ts";
 import { IMPORT_BATCH_RESOLVED } from "../web/src/base/write-deadlines.ts";
 import { useSave } from "../web/src/store/library-upkeep.ts";
@@ -44,8 +44,11 @@ describe("a link pasted in the web app", () => {
     await close();
   });
 
-  it("goes into an Import batch with at most 7 links that need a slow look-up", () => {
-    assert.equal(IMPORT_BATCH_RESOLVED, 7);
+  it("goes into an Import batch with only as many short links as two slow requests for each allow", () => {
+    const slowest = 2 * HOP_DEADLINE_MS;
+
+    assert.ok(IMPORT_BATCH_RESOLVED * slowest <= FETCH_DEADLINE_MS);
+    assert.ok((IMPORT_BATCH_RESOLVED + 1) * slowest > FETCH_DEADLINE_MS);
   });
 });
 
