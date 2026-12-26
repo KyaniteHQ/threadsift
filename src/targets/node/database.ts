@@ -212,9 +212,17 @@ function batchTo(connection: Connection, take: Take): AsyncBatchRemoteCallback {
 
 const BUSY_TIMEOUT_MS = 5000;
 
+const CONNECTION_SETTINGS = `
+  PRAGMA journal_mode = WAL;
+  PRAGMA synchronous = FULL;
+  PRAGMA journal_size_limit = ${64 * 1024 * 1024};
+  PRAGMA cache_size = -${64 * 1024};
+`;
+
 export function openDatabase(file: string, migrationsDir: string): OpenDatabase {
   mkdirSync(dirname(file), { recursive: true });
   const sqlite = new DatabaseSync(file, { timeout: BUSY_TIMEOUT_MS });
+  sqlite.exec(CONNECTION_SETTINGS);
   applyMigrations(sqlite, migrationsDir);
   const connection = new Connection(sqlite);
   const databaseOf = (take: Take) => drizzle(proxyTo(connection, take), batchTo(connection, take));
