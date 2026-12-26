@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## bot-v23
+
+- The bot alerts you again when the X plugin is disconnected after it worked. Before, it alerted you only the first time, so a later bookmark sync stopped without a word.
+- Two chat messages are plainer: the one that asks for the right Instance address and the one about a token without the Read scope.
+
 ## bot-v22
 
 - The bot’s chat messages and setup steps are plainer. Its voice rules now say no exclamation marks, no praise and no opener such as “Great” or “Done!”. The alert for a release whose files failed Threadsift’s check no longer uses the words hash or checksum, and the message about a token that is not the newest one Bot setup made is reworded. Setup tells you to open the Bot’s name in the chat header, with no keyboard shortcut.
