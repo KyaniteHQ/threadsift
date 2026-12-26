@@ -37,10 +37,6 @@ export function foundItem(item: ListedItemRow | undefined, normalizedUrl: string
   return item;
 }
 
-export async function itemAt(db: Database, normalizedUrl: string): Promise<ListedItemRow> {
-  return foundItem(await itemFound(db, { normalizedUrl }), normalizedUrl);
-}
-
 export async function knownItem(db: Database, normalizedUrl: string): Promise<Saved | null> {
   const item = await itemFound(db, { normalizedUrl });
 
