@@ -21,7 +21,7 @@ describe("a long page that the owner scrolls to its end", () => {
     await instance.setUp();
     await enter(instance.database.libraryName());
 
-    const network = new ReadingNetwork(t, instance);
+    const network = new ReadingNetwork(instance);
     const reader = await openReader(page, instance);
 
     reader.scrollTo(100);

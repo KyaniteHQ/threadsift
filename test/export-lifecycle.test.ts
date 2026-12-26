@@ -84,8 +84,8 @@ describe("one Export exists at a time and a stopped slice is retried, then given
     assert.ok(end.state === "failed", `the Export failed, not ${end.state}`);
   });
 
-  it("fails with gave-up after 3 attempts at a slice that cannot read a file", async (t) => {
-    const attempts = loggedAttempts(t, "export");
+  it("fails with gave-up after 3 attempts at a slice that cannot read a file", async () => {
+    const attempts = loggedAttempts("export");
     const { status: end } = await failedExport();
 
     assert.ok(end.state === "failed", `the Export failed, not ${end.state}`);

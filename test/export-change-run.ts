@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 
 import { vi } from "vitest";
-import type { TestContext } from "vitest";
 import { z } from "zod";
 
 import { ExportStatusSchema, StartedExportSchema } from "../src/core/contract/export-contract.ts";
@@ -28,7 +27,6 @@ type Moment = "first" | "tail" | "every";
 type Settled = Awaited<ReturnType<typeof settledRestore>>;
 
 export async function exportChanging(
-  t: TestContext,
   instance: Instance,
   change: () => Promise<void> | void,
   moment: Moment = "first",

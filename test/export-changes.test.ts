@@ -35,7 +35,7 @@ describe("changes made while an Export runs are in its zip, however many there a
 
   afterEach(() => instance.close());
 
-  it("holds a new note for each changed Item and each new image, when they fill more than one slice", async (t) => {
+  it("holds a new note for each changed Item and each new image, when they fill more than one slice", async () => {
     const ids = await pasteInOrder(
       instance,
       Array.from(
@@ -46,7 +46,7 @@ describe("changes made while an Export runs are in its zip, however many there a
     const [pictured = 0, removed = 0, crowded = 0, marked = 0] = ids;
     const { images: large } = imagesOf(pictured, 1, 5, IMAGE_BYTES);
     const { images: small } = imagesOf(crowded, 2, 210, 10);
-    const exported = await exportChanging(t, instance, async () => {
+    const exported = await exportChanging(instance, async () => {
       await storeImages(instance, { itemId: pictured, images: large });
       await storeImages(instance, { itemId: crowded, images: small });
       instance.database.exec(
@@ -81,10 +81,9 @@ describe("changes made while an Export runs are in its zip, however many there a
     await assertRestoredAlike(instance, entries, ROWS);
   });
 
-  it("holds a change made while its last slice was written", async (t) => {
+  it("holds a change made while its last slice was written", async () => {
     const id = await paste(instance, "late", { title: "Before" });
     const exported = await exportChanging(
-      t,
       instance,
       () => {
         instance.database.exec("update digests set title = 'After' where item_id = ?", id);
@@ -96,7 +95,7 @@ describe("changes made while an Export runs are in its zip, however many there a
     await assertRestoredAlike(instance, await readyEntries(instance, exported), ROWS);
   });
 
-  it("fails rather than leave out an image saved meanwhile that it cannot read", async (t) => {
+  it("fails rather than leave out an image saved meanwhile that it cannot read", async () => {
     const id = await paste(instance, "lost", { title: "Before" });
     const { images } = imagesOf(id, 1, 1, 10);
 
@@ -104,7 +103,7 @@ describe("changes made while an Export runs are in its zip, however many there a
       "create trigger retry_now after update of state on jobs when new.state = 'queued' and new.kind = 'export' begin update jobs set next_attempt_at = 0 where id = new.id; end",
     );
 
-    const { status } = await exportChanging(t, instance, async () => {
+    const { status } = await exportChanging(instance, async () => {
       await storeImages(instance, { itemId: id, images });
       await instance.core.files.delete(images.map(({ key }) => key));
     });
@@ -112,10 +111,9 @@ describe("changes made while an Export runs are in its zip, however many there a
     assert.equal(status.state, "failed");
   });
 
-  it("fails rather than run on for ever while the library keeps changing", async (t) => {
+  it("fails rather than run on for ever while the library keeps changing", async () => {
     const id = await paste(instance, "busy", { title: "Before" });
     const { status } = await exportChanging(
-      t,
       instance,
       () => {
         instance.database.exec("update digests set title = title || '.' where item_id = ?", id);
