@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, lt, not, or, sql } from "drizzle-orm";
+import { and, eq, lt, not, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import { hasDigest } from "../../../core/digest-state/digest-stored.ts";
@@ -8,7 +8,6 @@ import {
   digests,
   items,
   itemTags,
-  jobs,
   relatedItems,
   tags,
   topics,
@@ -58,11 +57,7 @@ export function relatedAfterDigest(db: Database, published: PublishedDigest) {
     ) ?? sql`0`;
 
   return [
-    ...closeMatchingJobs(
-      db,
-      and(eq(jobs.kind, "related_pick"), eq(jobs.itemId, itemId), isNotNull(jobs.singleCall)) ??
-        sql`0`,
-    ),
+    ...closeMatchingJobs(db, { kind: "related_pick", itemIds: itemId, calledOnce: true }),
     ...STALE.itemChanged(db, linking),
     relatedRowsDropped(db, and(eq(relatedItems.relatedId, itemId), outdated)),
     relatedRowsDropped(db, and(eq(relatedItems.itemId, itemId), revised)),

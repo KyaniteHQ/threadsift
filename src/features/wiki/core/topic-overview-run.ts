@@ -6,7 +6,7 @@ import type { OverviewFailure } from "../../../core/contract/topic-overview-cont
 import { closeMatchingJobs } from "../../../core/jobs/job-close.ts";
 import type { ClaimedTopicJob } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { aiTasks, jobs, topicPages, topics } from "../../../core/schema/schema.ts";
+import { aiTasks, topicPages, topics } from "../../../core/schema/schema.ts";
 import { coverageGaps } from "./topic-coverage.ts";
 import { openingOverview } from "./topic-departure.ts";
 import { overviewContextField } from "./topic-overview-context.ts";
@@ -17,7 +17,7 @@ export function continuingOverview(db: Database, topicId: number, when: Readonly
 }
 
 export function overviewJobsClosed(db: Database, topicId: number, when: Readonly<SQLWrapper>) {
-  return closeMatchingJobs(db, sql`${eq(jobs.topicId, topicId)} and ${when}`);
+  return closeMatchingJobs(db, { kind: "topic_overview", topicId, when });
 }
 
 export function overviewRefused(db: Database, topicId: number, failure: OverviewFailure) {

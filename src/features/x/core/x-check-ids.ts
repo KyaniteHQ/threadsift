@@ -24,6 +24,17 @@ export function snowflakeBefore(ms: number): string {
   return ((BigInt(ms) - X_EPOCH_MS) << TIME_SHIFT).toString();
 }
 
+export function afterCursor(
+  ids: ReadonlyArray<string>,
+  cursor: string | null,
+): ReadonlyArray<string> {
+  if (cursor === null) return ids;
+
+  return ids.filter(
+    (id) => id.length > cursor.length || (id.length === cursor.length && id > cursor),
+  );
+}
+
 function belowBound(bound: string): SQL {
   return sql`(length(id) < ${bound.length} or (length(id) = ${bound.length} and id < ${bound}))`;
 }

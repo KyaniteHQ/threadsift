@@ -1,6 +1,10 @@
 import { sql } from "drizzle-orm";
 
-import { QUOTES_NOT_SAVED_NOTE } from "../../../core/contract/x-quote-block.ts";
+import {
+  PART_SEPARATOR,
+  QUOTE_MARK,
+  QUOTES_NOT_SAVED_NOTE,
+} from "../../../core/contract/x-quote-block.ts";
 import { items, searchParts, threadComments, xPosts } from "../../../core/schema/schema.ts";
 import { publishedGeneration } from "./thread-generation.ts";
 
@@ -12,9 +16,7 @@ const POST_TEXT_HEAD = sql<
   string | null
 >`coalesce(${items.postText}, (select ${searchParts.body} ${POST_TEXT_PART} order by ${searchParts.id} limit 1))`;
 
-const PART_SEPARATOR = "\n\n";
-
-const QUOTES_NOT_SAVED = `${PART_SEPARATOR}> ${QUOTES_NOT_SAVED_NOTE}`;
+const QUOTES_NOT_SAVED = `${PART_SEPARATOR}${QUOTE_MARK} ${QUOTES_NOT_SAVED_NOTE}`;
 
 const QUOTED_START = sql`(select min(${xPosts.start}) from ${xPosts} where ${xPosts.itemId} = ${items.id} and ${xPosts.role} = 'quoted')`;
 

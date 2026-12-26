@@ -2,7 +2,7 @@ import { and, eq, ne, sql } from "drizzle-orm";
 
 import { INTAKE_JOB_KINDS } from "../../../core/contract/job-contract.ts";
 import { xNormalizedUrl } from "../../../core/contract/links.ts";
-import { openJobsOfKinds } from "../../../core/jobs/job-rows.ts";
+import { hasOpenJobOf } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { jsonArrays } from "../../../core/kernel/json-arrays.ts";
 import { amongJson } from "../../../core/kernel/sql-expressions.ts";
@@ -41,7 +41,7 @@ export async function rootItemsOf(
 export function unrefreshed(downloadedAt: number | null) {
   if (downloadedAt === null) return sql`1`;
 
-  return sql`(${items.fetchedAt} is null or ${items.fetchedAt} <= ${downloadedAt}) and not exists ${openJobsOfKinds(INTAKE_JOB_KINDS)}`;
+  return sql`(${items.fetchedAt} is null or ${items.fetchedAt} <= ${downloadedAt}) and not ${hasOpenJobOf(INTAKE_JOB_KINDS)}`;
 }
 
 export async function unrefreshedItemsOf(

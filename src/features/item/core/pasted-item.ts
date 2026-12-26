@@ -1,4 +1,4 @@
-import { and, eq, notExists, sql } from "drizzle-orm";
+import { and, eq, not, sql } from "drizzle-orm";
 
 import type { SuppliedDigest } from "../../../core/contract/digest-schema.ts";
 import type { Link } from "../../../core/contract/links.ts";
@@ -120,11 +120,11 @@ export function queuedPage(
 
 function settledWhileIdle(db: Database, itemId: number, settled: Readonly<Settled>) {
   return [
-    suppliedDropped(db, and(eq(items.id, itemId), notExists(hasOpenJob("digest"))) ?? sql`0`),
+    suppliedDropped(db, and(eq(items.id, itemId), not(hasOpenJob("digest"))) ?? sql`0`),
     db
       .update(items)
       .set(settled)
-      .where(and(eq(items.id, itemId), notExists(hasOpenJob()))),
+      .where(and(eq(items.id, itemId), not(hasOpenJob()))),
   ] as const;
 }
 

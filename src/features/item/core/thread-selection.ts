@@ -2,7 +2,7 @@ import { and, asc, desc, eq, isNotNull, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
-import { currentDigestGeneration } from "../../../core/digest-state/digest-stored.ts";
+import { digestGenerationBy } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import { items, threadComments, threads } from "../../../core/schema/schema.ts";
@@ -14,7 +14,7 @@ export interface CommentCandidate {
 }
 
 export function keptCommentIds(): SQL<string> {
-  return sql<string>`(select coalesce(json_group_array(id), '[]') from (select ${threadComments.id} as id from ${threadComments} where ${threadComments.itemId} = ${items.id} and ${threadComments.generation} = ${currentDigestGeneration(items.id)} and ${threadComments.kept} = 1 order by ${threadComments.position}))`;
+  return sql<string>`(select coalesce(json_group_array(id), '[]') from (select ${threadComments.id} as id from ${threadComments} where ${threadComments.itemId} = ${items.id} and ${threadComments.generation} = ${digestGenerationBy(items.id, "current")} and ${threadComments.kept} = 1 order by ${threadComments.position}))`;
 }
 
 function selected(kept: ReadonlyArray<string>): SQL {
@@ -68,7 +68,7 @@ export function keptBodiesOfItems(db: Database, itemIds: ReadonlyArray<number>) 
     .where(
       and(
         among(threadComments.itemId, itemIds),
-        sql`${threadComments.generation} = ${currentDigestGeneration(threadComments.itemId)}`,
+        sql`${threadComments.generation} = ${digestGenerationBy(threadComments.itemId, "current")}`,
         eq(threadComments.kept, true),
         isNotNull(threadComments.body),
       ),

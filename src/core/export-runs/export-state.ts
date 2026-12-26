@@ -6,7 +6,7 @@ import { NO_TALLY } from "../contract/export-contract.ts";
 import type { ExportFailure } from "../contract/export-contract.ts";
 import { closeMatchingJobs } from "../jobs/job-close.ts";
 import type { Database } from "../kernel/database.ts";
-import { exportRuns, jobs, libraryChanges } from "../schema/schema.ts";
+import { exportRuns, libraryChanges } from "../schema/schema.ts";
 
 export function retiredExports(db: Database, now: number): ReadonlyArray<BatchItem<"sqlite">> {
   return [
@@ -14,7 +14,7 @@ export function retiredExports(db: Database, now: number): ReadonlyArray<BatchIt
       .update(exportRuns)
       .set({ state: "failed", failure: "x-post-removed", updatedAt: now })
       .where(inArray(exportRuns.state, ["ready", "running"])),
-    ...closeMatchingJobs(db, eq(jobs.kind, "export")),
+    ...closeMatchingJobs(db, { kind: "export" }),
   ];
 }
 

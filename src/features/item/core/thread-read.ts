@@ -74,7 +74,7 @@ function threadReport(db: Database, itemId: number) {
       generation: threads.generation,
       published: sql<boolean>`${digestCoversThread(itemId)}`.mapWith(Boolean),
       eligible:
-        sql<boolean>`exists (select 1 from ${items} where ${items.id} = ${itemId} and ${eligibleDigest(sql`${NOT_FAILED} and not exists ${hasOpenJob()}`)})`.mapWith(
+        sql<boolean>`exists (select 1 from ${items} where ${items.id} = ${itemId} and ${eligibleDigest(sql`${NOT_FAILED} and not ${hasOpenJob()}`)})`.mapWith(
           Boolean,
         ),
       provider: sql<boolean>`${providerSet()}`.mapWith(Boolean),

@@ -72,6 +72,10 @@ export function suppliedOf(
   return { id, digest };
 }
 
+export async function suppliedDigestOf(db: Database, itemId: number): Promise<Supplied | null> {
+  return suppliedOf(await suppliedRead(db, itemId));
+}
+
 export function suppliedDropped(db: Database, item: Readonly<SQLWrapper>) {
   return db.delete(suppliedDigests).where(
     inArray(

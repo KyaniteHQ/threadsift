@@ -1,9 +1,10 @@
 import { withImages } from "../../../core/contract/x-images.ts";
+import { PART_SEPARATOR } from "../../../core/contract/x-quote-block.ts";
 import type { XPost, XReply, XThreadValue } from "../../../core/contract/x-wire.ts";
 import type { PlacedXPost } from "../../source/core/stored-thread.ts";
 import { isByAuthor } from "../../source/core/thread-parse.ts";
 import { closedBlocks } from "./x-blocks.ts";
-import { PART_SEPARATOR, partBytes, roomAfter } from "./x-inline-room.ts";
+import { partBytes, roomAfter } from "./x-inline-room.ts";
 
 export const NOT_SAVED_NOTE = "Author follow-up posts that X did not confirm were not saved.";
 

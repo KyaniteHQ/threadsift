@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
@@ -11,16 +11,16 @@ import {
   reportedAiTask,
   timedOutAiTask,
 } from "../../../core/ai-tasks/ai-task-lifecycle.ts";
-import { GROK_BOT_EXECUTOR } from "../../../core/ai-tasks/ai-task-state.ts";
+import { GROK_BOT_EXECUTOR, UNANSWERED } from "../../../core/ai-tasks/ai-task-state.ts";
 import type { AiTaskRow } from "../../../core/ai-tasks/ai-task-state.ts";
 import { GROK_BOT_WAIT } from "../../../core/contract/job-contract.ts";
 import { holding } from "../../../core/jobs/job-rows.ts";
-import { waitingFor, wokenJob, wokenJobs } from "../../../core/jobs/job-waiting.ts";
+import { wokenJob, wokenWaits } from "../../../core/jobs/job-waiting.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { guardHolds, guardedBatch } from "../../../core/kernel/guards.ts";
 import { aiTasks } from "../../../core/schema/schema.ts";
 import type { JobClaim } from "../../../core/schema/schema.ts";
-import { resendRequested } from "./ai-task-progress.ts";
+import { TIMED_OUT, isRunning, resendRequested } from "./ai-task-progress.ts";
 
 type Held = JobClaim;
 
@@ -33,6 +33,18 @@ export async function latestTask(db: Database, jobId: number): Promise<AiTaskRow
     .limit(1);
 
   return task ?? null;
+}
+
+export async function hasRunningTask(db: Database, jobId: number, kind: string): Promise<boolean> {
+  const task = await latestTask(db, jobId);
+
+  return task !== null && task.kind === kind && isRunning(task);
+}
+
+export function latestTaskTimedOut(jobId: number, kind: string) {
+  return sql<
+    number | null
+  >`(select coalesce((${UNANSWERED}) or (${TIMED_OUT}), 0) from ${aiTasks} where ${aiTasks.jobId} = ${jobId} and ${aiTasks.kind} = ${kind} order by ${aiTasks.id} desc limit 1)`;
 }
 
 export async function renewedCredential(
@@ -94,7 +106,7 @@ export async function timedOutTask(
 }
 
 export function replacedBotWrites(db: Database, now: number): ReadonlyArray<BatchItem<"sqlite">> {
-  return [abandonedBotTasks(db), wokenJobs(db, now, waitingFor(GROK_BOT_WAIT))];
+  return [abandonedBotTasks(db), wokenWaits(db, GROK_BOT_WAIT, now)];
 }
 
 export async function countedRefusal(

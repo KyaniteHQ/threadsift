@@ -1,5 +1,9 @@
 import { xStamp } from "./reader-text.ts";
 
+export const PART_SEPARATOR = "\n\n";
+
+export const QUOTE_MARK = ">";
+
 export const QUOTES_NOT_SAVED_NOTE = "Quoted posts were not saved.";
 
 export function quoteHeader(

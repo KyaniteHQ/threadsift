@@ -10,7 +10,7 @@ export const NOT_FAILED = sql`${items.reason} is null`;
 
 export const STATUS_VIEW_COLUMNS = {
   status:
-    sql<ItemStatus>`case when ${IS_FAILED} then 'failed' when exists ${hasOpenJob()} then 'processing' else 'ready' end`.as(
+    sql<ItemStatus>`case when ${IS_FAILED} then 'failed' when ${hasOpenJob()} then 'processing' else 'ready' end`.as(
       "status",
     ),
   reason: sql<FailureReason | null>`${items.reason}`.as("reason"),

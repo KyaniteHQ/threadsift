@@ -3,8 +3,8 @@ import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import { threadComments, xPosts } from "../../../core/schema/schema.ts";
-import { latestGeneration } from "../../item/core/thread-generation.ts";
 import type { StoredThread, XThread } from "../../source/core/stored-thread.ts";
+import { latestGeneration } from "./thread-generation.ts";
 
 type Compared = Pick<XThread, "nodes" | "posts">;
 

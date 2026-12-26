@@ -6,7 +6,7 @@ import {
   RESTORE_SEARCH_ITEMS,
   RESTORE_SEARCH_ROW_BYTES,
 } from "../../../core/contract/restore-contract.ts";
-import { currentDigestGeneration, digestOn } from "../../../core/digest-state/digest-stored.ts";
+import { digestGenerationBy, digestOn } from "../../../core/digest-state/digest-stored.ts";
 import type { JobPorts, JobWrites } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
@@ -77,7 +77,7 @@ function bytesOfItem(): SQL<number> {
   const filed = sql`iif(${items.postTextKey} is null, 0, ${RESTORE_SEARCH_BYTES})`;
   const tagged = sql`(select ${rowBytes(tags.name)} from ${itemTags} join ${tags} on ${tags.id} = ${itemTags.tagId} where ${itemTags.itemId} = ${items.id})`;
   const marked = sql`(select ${rowBytes(highlights.exact)} from ${highlights} where ${highlights.itemId} = ${items.id})`;
-  const kept = sql`(select ${rowBytes(threadComments.body)} from ${threadComments} where ${threadComments.itemId} = ${items.id} and ${threadComments.generation} = ${currentDigestGeneration(items.id)} and ${threadComments.kept} = 1)`;
+  const kept = sql`(select ${rowBytes(threadComments.body)} from ${threadComments} where ${threadComments.itemId} = ${items.id} and ${threadComments.generation} = ${digestGenerationBy(items.id, "current")} and ${threadComments.kept} = 1)`;
 
   return sql<number>`(${sql.join([...texts, filed, tagged, marked, kept], sql` + `)})`;
 }

@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { XReadNote } from "../../../core/contract/x-read-note.ts";
@@ -9,7 +9,7 @@ import type { OpenedJobs } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { onlyWhen } from "../../../core/kernel/sql-expressions.ts";
 import type { Change } from "../../../core/library-hold/change.ts";
-import { items, jobs } from "../../../core/schema/schema.ts";
+import { items } from "../../../core/schema/schema.ts";
 import { holdsCapturedPage } from "./captured-page.ts";
 import { reopenedFetch } from "./settle.ts";
 
@@ -66,6 +66,6 @@ export function gaveUpFetch(
 
   return [
     ...failedFetch(db, itemId, "gave-up", xNote, held),
-    ...closeMatchingJobs(db, and(eq(jobs.itemId, itemId), eq(jobs.kind, "digest"), held) ?? sql`0`),
+    ...closeMatchingJobs(db, { kind: "digest", itemIds: itemId, when: held }),
   ];
 }
