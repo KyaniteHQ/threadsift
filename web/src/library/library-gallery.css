@@ -36,22 +36,8 @@
 .app[data-style="gallery"]:not([data-bp~="single"]) .frame:has(> .lib) {
   background: linear-gradient(var(--band) 0 0) 0 0 / var(--wall) 100% no-repeat;
 
-  > .masthead {
-    grid-column: 1;
-    margin-inline-start: var(--wall);
-  }
   > .masthead .mh-row {
     gap: var(--s5);
-    padding-inline: var(--wall-pad);
-  }
-  > .masthead .wordmark {
-    position: absolute;
-    inset-block-start: calc((var(--mast-h) - var(--target)) / 2);
-    inset-inline-start: calc(var(--wall-pad) - var(--wall));
-    color: var(--on-band);
-  }
-  > .masthead .wordmark:focus-visible {
-    outline-color: var(--on-band);
   }
   > .masthead .paste {
     --notice-room: 0px;

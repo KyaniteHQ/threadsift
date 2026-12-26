@@ -43,9 +43,6 @@
   --wall: calc(var(--edge) + var(--settings-rail) + var(--settings-gap) / 2);
   background: linear-gradient(to right, var(--band) var(--wall), transparent var(--wall));
 
-  & > .masthead {
-    --mh-bg: transparent;
-  }
   & .mh-row:not([data-compact]) {
     display: grid;
     grid-template-columns: calc(var(--settings-rail) + var(--settings-gap) - var(--s6)) auto 1fr;
@@ -55,10 +52,6 @@
   }
   & > .masthead .wordmark {
     justify-self: start;
-    color: var(--on-band);
-  }
-  & > .masthead .wordmark:focus-visible {
-    outline-color: var(--on-band);
   }
 }
 .app[data-style="gallery"][data-bp~="narrow"]

@@ -11,7 +11,7 @@ export const TopicItemRow = memo(function TopicItemRow({ item }: Readonly<{ item
   const summaryId = useId();
 
   return (
-    <li className="ti-row" data-key={item.id}>
+    <li className="rl-row ti-row" data-key={item.id}>
       <h3 className="ti-name" dir="auto">
         <InternalLink
           className="rl-open"

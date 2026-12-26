@@ -13,7 +13,7 @@ export const IndexRow = memo(function IndexRow({
   const { key, name, color, overviewLine, source, image, cover } = topic;
 
   return (
-    <li className="ix-row" data-topic={color}>
+    <li className="rl-row ix-row" data-topic={color}>
       <h2 className="ix-name">
         <InternalLink
           className="rl-open"
