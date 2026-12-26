@@ -1,8 +1,8 @@
+import type { Resources } from "../sample-instance/resources.ts";
+import { launchRig } from "../sample-instance/rig.ts";
+import { seeded } from "../sample-instance/seeded.ts";
 import { renderAll } from "./render.ts";
 import type { Folders } from "./render.ts";
-import type { Resources } from "./resources.ts";
-import { launchRig } from "./rig.ts";
-import { seeded } from "./seeded.ts";
 
 export async function produce(
   root: string,

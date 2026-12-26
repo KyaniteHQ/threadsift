@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 import { libraryHeader } from "../../smoke/library-header.ts";
 import { mainPages } from "../../smoke/screen-checks.ts";
 import { SavedItemResponseSchema } from "../../src/core/contract/item-route-wire.ts";
-import { X_ITEMS } from "../readme-images/library-x.ts";
+import { X_ITEMS } from "../sample-instance/library-x.ts";
 import type { Steps } from "./presses.ts";
 
 function watchLibraryDraws(page: Page) {

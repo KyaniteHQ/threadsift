@@ -3,8 +3,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { SCALE } from "./rig.ts";
-import type { Rig } from "./rig.ts";
+import { SCALE } from "../sample-instance/rig.ts";
+import type { Rig } from "../sample-instance/rig.ts";
 import type { Theme } from "./views.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");

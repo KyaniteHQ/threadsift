@@ -18,8 +18,8 @@ import {
   zipName,
 } from "./extension-files.ts";
 import type { Browser, Release } from "./extension-files.ts";
-import { resources } from "./readme-images/resources.ts";
-import type { Resources } from "./readme-images/resources.ts";
+import { resources } from "./sample-instance/resources.ts";
+import type { Resources } from "./sample-instance/resources.ts";
 
 const ARCHIVE_MUST_HOLD = ["SOURCE_CODE_REVIEW.md", "README.md"];
 const BUILD_ENV_KEPT = [

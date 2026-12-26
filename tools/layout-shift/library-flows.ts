@@ -9,7 +9,7 @@ import {
   SEARCH_LABEL,
   SOURCE_LABELS,
 } from "../../web/src/base/text.ts";
-import { sequence } from "../readme-images/sequence.ts";
+import { sequence } from "../sample-instance/sequence.ts";
 import { measureStyleApply } from "./look-apply.ts";
 import { button, choose, fill, inTurn, select, wait } from "./presses.ts";
 import type { Press, Steps } from "./presses.ts";

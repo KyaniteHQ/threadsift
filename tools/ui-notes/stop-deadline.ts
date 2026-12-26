@@ -1,6 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
 
-import type { Resources } from "../readme-images/resources.ts";
+import type { Resources } from "../sample-instance/resources.ts";
 
 const STOP_MS = 5000;
 
