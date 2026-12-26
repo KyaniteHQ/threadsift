@@ -22,6 +22,12 @@ const DEADLINE_MS = 10_000;
 const webPage = (bytes: number) =>
   `<!doctype html><title>From the site</title><!--${"x".repeat(bytes)}--><article>${"<p>What the site itself says about its own subject.</p>".repeat(20)}</article>`;
 
+const claiming = (module: string) => ({
+  module,
+  matches: () => Promise.resolve(true),
+  fetch: () => Promise.resolve({ markdown: `Read by ${module}.`, title: module }),
+});
+
 describe("what a fetch job reads, and from whom", () => {
   let instance: Instance;
   let outside: Awaited<ReturnType<typeof outsideServer>>;
@@ -135,6 +141,17 @@ describe("what a fetch job reads, and from whom", () => {
     } finally {
       await site.stop();
     }
+  });
+
+  it("reads a link that two plug-ins claim with the one that is named first", async () => {
+    const answer = await pluginPage(
+      [claiming("one"), claiming("two")],
+      "https://example.com/both",
+      AbortSignal.timeout(DEADLINE_MS),
+    );
+
+    assert.ok(answer.kind === "page");
+    assert.equal(answer.page.title, "one");
   });
 
   it("never asks a plug-in for a repository", async () => {

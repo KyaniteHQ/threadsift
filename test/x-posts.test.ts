@@ -174,6 +174,24 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
     );
   });
 
+  it("goes on with the older of two answers by the author to the same post, whatever their order", async () => {
+    const id = "1000000000000000251";
+    const own = "The first post of a fork.";
+    const [older, newer] = ["The part that goes on.", "A later aside."];
+    const { postText } = await stored(
+      thread(
+        [
+          reply(BigInt(id) + 2n, id, { author: "someone", text: newer }),
+          reply(BigInt(id) + 1n, id, { author: "someone", text: older }),
+        ],
+        { id, text: own },
+      ),
+      null,
+    );
+
+    assert.equal(postText, `${own}\n\n${older}`);
+  });
+
   it("cuts only the Author thread follow-up that X reports gone, and says a part was not saved", async () => {
     const id = "1000000000000000151";
     const quoted = "1000000000000000094";

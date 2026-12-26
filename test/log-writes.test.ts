@@ -107,11 +107,13 @@ describe("the Log", () => {
 
     assert.deepEqual(loggedRelated(stored.db, id, 0), []);
 
-    for (const write of loggedRelated(stored.db, id, 4)) await write;
+    for (const picks of [1, 4]) {
+      for (const write of loggedRelated(stored.db, id, picks)) await write;
 
-    const [entry] = await shown();
+      const [entry] = await shown();
 
-    assert.deepEqual(entry, { action: "related", item: { id, title: "Quasar" }, picks: 4 });
+      assert.deepEqual(entry, { action: "related", item: { id, title: "Quasar" }, picks });
+    }
   });
 
   it("names a file of the Vault once for each reason", async () => {

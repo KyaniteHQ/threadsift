@@ -13,6 +13,7 @@ import { fetchJob } from "./fetch-job-fixture.ts";
 import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
 import { ARTICLE } from "./reading-fixtures.ts";
+import { withSteppedClock } from "./stepped-clock.ts";
 
 const SLOW_COUNT_MS = 250;
 const WORDS = 4321;
@@ -113,5 +114,33 @@ describe("a fetched article whose pictures or word count are slow", () => {
       instance.database.count("select article_words as n from items where id = ?", itemId),
       WORDS,
     );
+  });
+
+  it("waits 30 seconds for a word count, and saves the article without one after that", async () => {
+    const counted = async (milliseconds: number) => {
+      await withSteppedClock((step) =>
+        settled(
+          "Many words.",
+          {
+            words: async (_markdown, signal) => {
+              await step(milliseconds);
+
+              if (signal.aborted) throw new PageReadTimeout();
+
+              return WORDS;
+            },
+          },
+          new AbortController().signal,
+        ),
+      );
+
+      return instance.database.count(
+        "select coalesce(article_words, 0) as n from items where id = ?",
+        itemId,
+      );
+    };
+
+    assert.equal(await counted(29_999), WORDS);
+    assert.equal(await counted(30_000), 0);
   });
 });

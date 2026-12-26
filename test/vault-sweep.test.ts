@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempDisposableSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -142,5 +142,33 @@ describe("one sweep of the Vault", () => {
       ids.map((id) => existsSync(at(id))),
       [true, true, true],
     );
+  });
+
+  it("writes the one other note of a batch in the same sweep when the owner holds the path of the first", async () => {
+    using folder = mkdtempDisposableSync(join(tmpdir(), "threadsift-vault-"));
+
+    const [held = 0, other = 0] = await pasteInOrder(
+      instance,
+      ["held", "other"].map((slug) => [slug, { title: slug, noDigest: true }] as const),
+    );
+    const at = (id: number) => join(folder.path, itemNote(id));
+
+    mkdirSync(join(at(held), ".."), { recursive: true });
+    writeFileSync(at(held), "The owner's words.");
+    await instance.send("PUT", SETTINGS, { mode: "folder", folder: folder.path });
+    for (let sweeps = 0; sweeps < 5; sweeps += 1) await nextSweep(instance);
+    assert.equal(instance.database.rowCount("mirror_notes"), 1);
+
+    for (const id of [held, other]) {
+      const note = { body: "A new Note.", revision: 0 };
+
+      assert.equal((await instance.send("PUT", `/api/items/${String(id)}/note`, note)).status, 200);
+    }
+
+    assert.equal(instance.database.rowCount("mirror_notes"), 2);
+    await nextSweep(instance);
+
+    assert.equal(readFileSync(at(held), "utf8"), "The owner's words.");
+    assert.ok(readFileSync(at(other), "utf8").includes("A new Note."));
   });
 });

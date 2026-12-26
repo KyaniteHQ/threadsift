@@ -9,7 +9,7 @@ import {
 } from "../contract/file-keys.ts";
 import type { Database } from "../kernel/database.ts";
 import { HOLDS_LIBRARY, holdsNoRestore } from "../library-hold/restore-hold.ts";
-import { itemFileObjects, restoreRuns } from "../schema/schema.ts";
+import { itemFileObjects, items, media, restoreRuns } from "../schema/schema.ts";
 import type { RestoreRow } from "../schema/schema.ts";
 
 export interface ObjectRow {
@@ -111,8 +111,8 @@ export function publication(
 
 const ABANDONED = sql<number>`(published = 0 or restore_id is not (
   select id from restores where id = ${CURRENT_RUN} and generation_files = 1 and state <> 'cancelled')
-  or (not exists (select 1 from items where post_text_key = item_file_objects.key)
-    and not exists (select 1 from media where file_key = item_file_objects.key)))`;
+  or (not exists (select 1 from ${items} where ${items.postTextKey} = item_file_objects.key)
+    and not exists (select 1 from ${media} where ${media.fileKey} = item_file_objects.key)))`;
 
 export function retireObjects(db: Database, rows: ReadonlyArray<ObjectRow>, undoRun?: number) {
   const eligible =
@@ -134,8 +134,8 @@ export function namedLocation(location: SQLWrapper) {
     then (select key from item_file_objects where id = substr(${location}, -32))
     else ${location} end`;
 
-  return sql`exists (select 1 from (select post_text_key as name from items
-    where post_text_key = ${logical} union all select file_key from media where file_key = ${logical}) refs
+  return sql`exists (select 1 from (select ${items.postTextKey} as name from ${items}
+    where ${items.postTextKey} = ${logical} union all select ${media.fileKey} from ${media} where ${media.fileKey} = ${logical}) refs
     where ${resolvedFile(sql`refs.name`)} = ${location})`;
 }
 

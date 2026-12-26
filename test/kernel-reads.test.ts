@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { describe, it, vi } from "vitest";
 
 import { parseLink } from "../src/core/contract/links.ts";
-import { HOP_DEADLINE_MS } from "../src/core/contract/request-waits.ts";
 import { readCapped, readExactly } from "../src/core/kernel/capped.ts";
 import { guardedFetch } from "../src/core/kernel/fetch-guard.ts";
 import { storedLink } from "../src/core/kernel/link-naming.ts";
@@ -121,7 +120,7 @@ describe("a page fetched over the network", () => {
       const ended = vi.fn<() => void>();
 
       void outcome.then(ended);
-      await vi.advanceTimersByTimeAsync(HOP_DEADLINE_MS - 1);
+      await vi.advanceTimersByTimeAsync(7999);
       assert.equal(ended.mock.calls.length, 0);
       await vi.advanceTimersByTimeAsync(1);
       assert.equal(ended.mock.calls.length, 1);

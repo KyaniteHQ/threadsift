@@ -9,7 +9,7 @@ import type { LogEntry } from "../contract/log-contract.ts";
 import { hasDigest } from "../digest-state/digest-stored.ts";
 import type { Database } from "../kernel/database.ts";
 import { among } from "../kernel/sql-expressions.ts";
-import { digests, logEntries, mergeRuns, topics } from "../schema/schema.ts";
+import { digests, logEntries, mergeRuns, tags, topics } from "../schema/schema.ts";
 import { STALE } from "../vault-queue/vault-stale.ts";
 
 interface Leaves {
@@ -87,7 +87,7 @@ export function loggedDigest(
     {
       item: { id: itemId, title },
       topic: TOPIC_ROW,
-      tags: sql`(select json_group_array(tags.name order by wanted.key) from json_each(${tagKeys}) as wanted join tags on tags.key = wanted.value)`,
+      tags: sql`(select json_group_array(${tags.name} order by wanted.key) from json_each(${tagKeys}) as wanted join ${tags} on ${tags.key} = wanted.value)`,
     },
   );
 }
