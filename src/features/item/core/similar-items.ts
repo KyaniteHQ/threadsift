@@ -1,4 +1,6 @@
 import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
 
 import { hasDigest } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -23,39 +25,43 @@ function scoredParts(sourceId: number, terms: ReadonlyArray<string>) {
   return sql`(with scored as materialized (select ${searchParts.itemId} as item_id, bm25(search_words) as score from search_words join ${searchParts} on ${searchParts.id} = search_words.rowid where search_words match ${query} and ${searchParts.kind} in (${kinds}) and ${searchParts.itemId} <> ${sourceId} and ${hasDigest(searchParts.itemId)}) select item_id, score from scored) as ranked`;
 }
 
-function matchingRead(db: Database, { itemId, terms, most }: Readonly<Similar>) {
-  return db
-    .select({ id: sql<number>`ranked.item_id` })
-    .from(scoredParts(itemId, terms))
-    .groupBy(sql`ranked.item_id`)
-    .orderBy(asc(sql`min(ranked.score)`), asc(sql`ranked.item_id`))
-    .limit(most);
+function matches({ itemId, terms, most }: Readonly<Similar>): SQL {
+  return sql`select item_id, row_number() over (order by best, item_id) as place from (select ranked.item_id, min(ranked.score) as best from ${scoredParts(itemId, terms)} group by ranked.item_id order by best, ranked.item_id limit ${most})`;
 }
 
-function neighbourRead(db: Database, { itemId, most }: Readonly<Similar>) {
+function neighbours(db: Database, { itemId, most }: Readonly<Similar>): SQL {
   const topic = db.select({ id: items.topicId }).from(items).where(eq(items.id, itemId));
 
-  return db
-    .select({ id: items.id })
+  const newest = db
+    .select({ id: items.id, savedAt: items.savedAt })
     .from(items)
     .where(and(eq(items.topicId, topic), ne(items.id, itemId), hasDigest(items.id)))
     .orderBy(desc(items.savedAt), desc(items.id))
     .limit(most);
+
+  return sql`select id as item_id, ${most} + row_number() over (order by saved_at desc, id desc) as place from ${newest}`;
 }
 
-export async function similarItems(
+function rankedItems(db: Database, similar: Readonly<Similar>) {
+  const near = neighbours(db, similar);
+  const found = similar.terms.length === 0 ? near : sql`${matches(similar)} union all ${near}`;
+  const place = sql<number>`min(found.place)`.as("similar_place");
+
+  return db
+    .select({ id: sql<number>`found.item_id`.as("similar_id"), place })
+    .from(sql`(${found}) as found`)
+    .groupBy(sql`found.item_id`)
+    .orderBy(asc(place))
+    .limit(similar.most)
+    .as("similar");
+}
+
+export async function similarItems<Read extends BatchItem<"sqlite">>(
   db: Database,
   similar: Readonly<Similar>,
-): Promise<ReadonlyArray<number> | "indexing"> {
-  const [[row], neighbours, matches = []] = await db.batch([
-    pendingRead(db),
-    neighbourRead(db, similar),
-    ...(similar.terms.length === 0 ? [] : [matchingRead(db, similar)]),
-  ]);
+  read: (ranked: ReturnType<typeof rankedItems>) => Read,
+): Promise<Read["_"]["result"] | "indexing"> {
+  const [[row], rows] = await db.batch([pendingRead(db), read(rankedItems(db, similar))]);
 
-  if (row?.pending === 1) return "indexing";
-
-  const ids = new Set([...matches, ...neighbours].map(({ id }) => id));
-
-  return [...ids].slice(0, similar.most);
+  return row?.pending === 1 ? "indexing" : rows;
 }

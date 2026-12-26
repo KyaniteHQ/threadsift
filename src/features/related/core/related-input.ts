@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { z } from "zod";
 
@@ -6,9 +6,9 @@ import { fitsAiInput } from "../../../core/contract/ai-contract.ts";
 import { DigestIdSchema } from "../../../core/contract/digest-schema.ts";
 import { linkedTagIds, linkedTagNames } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { among } from "../../../core/kernel/sql-expressions.ts";
 import { digests, items, topics } from "../../../core/schema/schema.ts";
-import { candidateIds, relatedTerms } from "./related-candidates.ts";
+import { similarItems } from "../../item/core/similar-items.ts";
+import { relatedTerms } from "./related-candidates.ts";
 
 export const VersionSchema = z
   .object({
@@ -51,7 +51,7 @@ export function versionsHold({ source, sent }: Readonly<Versions>): SQL {
   return sql`(select count(*) from (${unchangedDigests(reads)})) = ${reads.length}`;
 }
 
-function allStoredDigests(db: Database, itemIds: ReadonlyArray<number>) {
+function storedDigests(db: Database) {
   return db
     .select({
       id: digests.itemId,
@@ -65,14 +65,12 @@ function allStoredDigests(db: Database, itemIds: ReadonlyArray<number>) {
     })
     .from(digests)
     .innerJoin(items, eq(items.id, digests.itemId))
-    .leftJoin(topics, eq(topics.id, items.topicId))
-    .where(among(digests.itemId, itemIds));
+    .leftJoin(topics, eq(topics.id, items.topicId));
 }
 
 export type PickRead =
   | { readonly kind: "absent" }
   | { readonly kind: "indexing" }
-  | { readonly kind: "changing" }
   | {
       readonly kind: "read";
       readonly source: PickItem;
@@ -84,36 +82,26 @@ type PickPrompt =
   | { readonly kind: "refused"; readonly reason: "source-over-cap" | "none-fit" }
   | { readonly kind: "ask"; readonly input: string; readonly sent: ReadonlyArray<PickItem> };
 
-const CANDIDATE_READS = 3;
+const CANDIDATES_MAX = 20;
 
-async function candidateDigests(
+export function candidateDigests(
   db: Database,
   sourceId: number,
   terms: ReadonlyArray<string>,
-  reads = CANDIDATE_READS,
-): Promise<ReadonlyArray<PickItem> | "indexing" | "changing"> {
-  if (reads === 0) return "changing";
-
-  const ids = await candidateIds(db, sourceId, terms);
-
-  if (ids === "indexing") return ids;
-
-  const rows = ids.length === 0 ? [] : await allStoredDigests(db, ids);
-  const byId = new Map(rows.map((each) => [each.id, each]));
-
-  return byId.size === ids.length
-    ? ids.flatMap((id) => byId.get(id) ?? [])
-    : candidateDigests(db, sourceId, terms, reads - 1);
+): Promise<ReadonlyArray<PickItem> | "indexing"> {
+  return similarItems(db, { itemId: sourceId, terms, most: CANDIDATES_MAX }, (ranked) =>
+    storedDigests(db).innerJoin(ranked, eq(ranked.id, digests.itemId)).orderBy(asc(ranked.place)),
+  );
 }
 
 export async function readPick(db: Database, itemId: number): Promise<PickRead> {
-  const [source] = await allStoredDigests(db, [itemId]);
+  const [source] = await storedDigests(db).where(eq(digests.itemId, itemId));
 
   if (source === undefined) return { kind: "absent" };
 
   const candidates = await candidateDigests(db, itemId, relatedTerms(source));
 
-  if (candidates === "indexing" || candidates === "changing") return { kind: candidates };
+  if (candidates === "indexing") return { kind: "indexing" };
 
   return { kind: "read", source, candidates };
 }

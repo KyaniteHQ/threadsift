@@ -2,12 +2,18 @@ import assert from "node:assert/strict";
 
 import { afterAll, beforeAll, describe, it } from "vitest";
 
-import { candidateIds } from "../src/features/related/core/related-candidates.ts";
+import { candidateDigests } from "../src/features/related/core/related-input.ts";
 import { Instance } from "./instance.ts";
 import { pasteInOrder } from "./library-fixtures.ts";
 import { nextSweep } from "./weekly-claim-fixtures.ts";
 
 const MOST = 20;
+
+async function candidateIds(...read: Parameters<typeof candidateDigests>) {
+  const candidates = await candidateDigests(...read);
+
+  return candidates === "indexing" ? candidates : candidates.map(({ id }) => id);
+}
 
 describe("the candidates for the Related Items of an Item", () => {
   let instance: Instance;
