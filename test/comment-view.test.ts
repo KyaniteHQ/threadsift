@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 
 import { afterAll, beforeAll, describe, it } from "vitest";
 
+import { commentsViewOf } from "../src/core/contract/comment-view.ts";
+import type { CommentRow, ThreadReport } from "../src/core/contract/comment-view.ts";
 import { selectorIn } from "./highlight-selector.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import type { Json } from "./instance.ts";
@@ -124,4 +126,44 @@ describe("the Reader shows the comments that pass the script's first step until 
       ["attached"],
     );
   });
+});
+
+const COMMENT: CommentRow = {
+  source: "reddit",
+  id: "c1",
+  parentId: null,
+  depth: 0,
+  kind: "comment",
+  eligible: true,
+  kept: false,
+  readable: true,
+  author: null,
+  byAuthor: false,
+  body: "A comment.",
+  score: 1,
+  postedAt: null,
+};
+
+const causeOf = (outcome: ThreadReport["digest"]["outcome"], stored: boolean, provider = true) => {
+  const { view } = commentsViewOf([COMMENT], {
+    reported: null,
+    archive: null,
+    published: false,
+    digest: { outcome, stored, provider, eligible: true },
+  });
+
+  return view.filter === "unfiltered" ? view.cause : view.filter;
+};
+
+it("names why the comments are unfiltered, a running or failed Digest before an older stored one", () => {
+  assert.deepEqual(
+    [
+      causeOf("pending", true),
+      causeOf("failed", true),
+      causeOf("none", true),
+      causeOf("none", false),
+      causeOf("none", false, false),
+    ],
+    ["pending", "failed", "older", "not-run", "no-provider"],
+  );
 });

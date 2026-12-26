@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { afterAll, beforeAll, describe, it } from "vitest";
+import { afterAll, beforeAll, describe, it, vi } from "vitest";
 
 import { itemPlanner, sizedItemPlanner } from "../src/features/item-note/core/plan-source.ts";
 import { Instance } from "./instance.ts";
@@ -58,5 +58,15 @@ describe("the planner finds every saved Item, so an Export or the Vault leaves n
     const found = await Promise.all([...SAVED, DELETED].map((id) => isFound(planOf, id)));
 
     assert.deepEqual(found, [...SAVED.map(() => true), false]);
+  });
+
+  it("reads a group again for its next Item after one failed read", async () => {
+    const planOf = planner();
+    const [first = 0, second = 0] = SAVED;
+
+    vi.spyOn(instance.core.db, "batch").mockRejectedValueOnce(new Error("The database stopped"));
+    await assert.rejects(planOf(first), /The database stopped/u);
+    assert.equal(await isFound(planOf, second), true);
+    assert.equal(await isFound(planOf, first), true);
   });
 });

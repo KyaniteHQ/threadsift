@@ -152,6 +152,23 @@ describe("the served OpenAPI document", () => {
     assert.deepEqual(await files(), beforeFiles);
   });
 
+  it("documents the refusals that every route with a JSON body shares", () => {
+    const saving = operations.find(
+      ({ method, path }) => method === "PUT" && path.endsWith("/note"),
+    );
+
+    assert.partialDeepStrictEqual(Object.keys(saving?.operation.responses ?? {}).toSorted(), [
+      "200",
+      "400",
+      "401",
+      "403",
+      "404",
+      "409",
+      "413",
+      "415",
+    ]);
+  });
+
   it("refuses a signed-out caller on every route but the public ones, and a token of every scope on every owner route", async () => {
     const publicRoutes = new Set([
       "GET /api/session",
