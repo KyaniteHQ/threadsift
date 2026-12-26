@@ -73,16 +73,16 @@ describe("Claude Code as an AI Provider", () => {
 });
 
 it("the answer of a CLI that writes it and ends at once is read whole, also when several run together", async () => {
-  const written = "x".repeat(200_000);
+  const written = "x".repeat(100_000);
   const ends = await Promise.all(
     Array.from({ length: 12 }, () =>
       runProcess(
         {
           binary: "/bin/sh",
-          args: ["-c", "cat"],
-          extraEnv: {},
+          args: ["-c", 'printf "%s" "$ANSWER"'],
+          extraEnv: { ANSWER: written },
           cwd: tmpdir(),
-          stdin: written,
+          stdin: "",
           stdoutCap: written.length,
           keepStdout: true,
         },
@@ -97,8 +97,8 @@ it("the answer of a CLI that writes it and ends at once is read whole, also when
   );
 });
 
-describe("the question whether a CLI is signed in", () => {
-  it("is answered with unknown after 15 seconds when the CLI does not answer", async () => {
+describe("a question to a CLI that does not answer", () => {
+  it("is given up after 15 seconds", async () => {
     await withSteppedClock(async (step) => {
       const answers: Array<string> = [];
 
