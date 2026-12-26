@@ -1,11 +1,11 @@
 import { and, desc, eq, gte, lt } from "drizzle-orm";
 
-import type { FieldOf } from "../../../core/contract/log-actions.ts";
-import { LogEntrySchema } from "../../../core/contract/log-contract.ts";
-import type { LogEntry, LogPage } from "../../../core/contract/log-contract.ts";
-import { PAGE_SIZE, pageTail } from "../../../core/contract/paging.ts";
-import type { Database } from "../../../core/kernel/database.ts";
-import { logEntries, logStart, topics } from "../../../core/schema/schema.ts";
+import type { FieldOf } from "../contract/log-actions.ts";
+import { LogEntrySchema } from "../contract/log-contract.ts";
+import type { LogEntry, LogPage } from "../contract/log-contract.ts";
+import { PAGE_SIZE, pageTail } from "../contract/paging.ts";
+import type { Database } from "../kernel/database.ts";
+import { logEntries, logStart, topics } from "../schema/schema.ts";
 
 type Row = Readonly<Awaited<ReturnType<typeof logRows>>[number]>;
 

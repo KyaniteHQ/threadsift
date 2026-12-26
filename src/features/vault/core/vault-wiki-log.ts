@@ -6,9 +6,9 @@ import { VaultNoteFailure } from "../../../core/contract/vault-note-failure.ts";
 import { VAULT_TEXT } from "../../../core/contract/vault-text.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { plainMarkdown } from "../../../core/kernel/markdown-escape.ts";
+import { readLogEntries } from "../../../core/log/log-read.ts";
 import { logMonthName, logMonthRange } from "../../../core/schema/vault-log-month.ts";
 import type { LogMonth } from "../../../core/schema/vault-log-month.ts";
-import { readLogEntries } from "../../wiki/core/log-page.ts";
 import { WIKI_PAGE_ROWS, linesOf, wikiLink } from "./vault-markdown.ts";
 
 function entryParts(entry: Readonly<LogEntry>): ReadonlyArray<string | number> {

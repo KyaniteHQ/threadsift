@@ -10,10 +10,11 @@ import {
 import { hasOpenJob, openingItemJob } from "../../../core/jobs/job-rows.ts";
 import type { OpenedJobs } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { sequence, written } from "../../../core/library-hold/change.ts";
+import { eachOf, sequence, written } from "../../../core/library-hold/change.ts";
 import type { Change } from "../../../core/library-hold/change.ts";
 import { itemRevisions, items } from "../../../core/schema/schema.ts";
 import { STALE } from "../../../core/vault-queue/vault-stale.ts";
+import { groupWithinBudget } from "../../access/core/agent-token-budget.ts";
 import type { Concluded } from "../../source/core/details.ts";
 import { pageCaptured } from "./captured-page.ts";
 import { itemInsert } from "./item-insert.ts";
@@ -32,7 +33,6 @@ interface Pasted {
   readonly address: string;
   readonly digest: Readonly<SuppliedDigest> | undefined;
   readonly addedByToken: number | null;
-  readonly groupSavedAt?: number;
 }
 
 interface Queued {
@@ -44,10 +44,29 @@ export function queuedItem(db: Database, pasted: Readonly<Pasted>, link: Readonl
   return sequence(queuedSteps(db, pasted, link));
 }
 
+export function queuedGroup(
+  db: Database,
+  addedByToken: number | null,
+  group: ReadonlyArray<Readonly<{ paste: Omit<Pasted, "addedByToken">; link: Link }>>,
+) {
+  const savedAt = Date.now();
+
+  return groupWithinBudget(
+    db,
+    { addedByToken, savedAt },
+    eachOf(
+      group.map(({ paste, link }) =>
+        sequence(queuedSteps(db, { ...paste, addedByToken }, link, savedAt)),
+      ),
+    ),
+  );
+}
+
 function queuedSteps(
   db: Database,
-  { originalUrl, address, digest, addedByToken, groupSavedAt }: Readonly<Pasted>,
+  { originalUrl, address, digest, addedByToken }: Readonly<Pasted>,
   link: Readonly<Link>,
+  groupSavedAt?: number,
 ) {
   const now = groupSavedAt ?? Date.now();
   const itemKey = eq(items.normalizedUrl, link.normalizedUrl);
@@ -72,7 +91,7 @@ function queuedSteps(
       originalUrl,
       savedAt: now,
       addedByToken,
-      budgetCheckedAfter: groupSavedAt !== undefined,
+      inGroup: groupSavedAt !== undefined,
     }),
     queued,
   };

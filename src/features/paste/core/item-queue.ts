@@ -6,11 +6,10 @@ import type { Link } from "../../../core/contract/links.ts";
 import { enqueueRows } from "../../../core/jobs/job-rows.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { commit, eachOf, sequence, written } from "../../../core/library-hold/change.ts";
-import { budgetKeptGuard } from "../../access/core/agent-token-budget.ts";
+import { commit, sequence, written } from "../../../core/library-hold/change.ts";
 import { itemFound } from "../../item/core/item-selection.ts";
 import type { ListedItemRow } from "../../item/core/item-selection.ts";
-import { queuedItem } from "../../item/core/pasted-item.ts";
+import { queuedGroup, queuedItem } from "../../item/core/pasted-item.ts";
 
 type Statements = ReadonlyArray<BatchItem<"sqlite">>;
 
@@ -92,31 +91,16 @@ export async function writeNewTogether(
   guard: Readonly<SQLWrapper>,
 ): Promise<ReadonlyArray<ListedItemRow> | null> {
   const { db } = ports;
-  const groupSavedAt = Date.now();
-  const budget = addedByToken === null ? [] : [budgetKeptGuard(db, addedByToken, groupSavedAt)];
-  const saved = await commit(
-    db,
-    {
-      group: sequence({
-        pastes: eachOf(
-          pastes.map(({ paste, link }) =>
-            queuedItem(db, { ...paste, addedByToken, groupSavedAt }, link),
-          ),
-        ),
-        budget: written(budget),
-      }),
-    },
-    guard,
-  );
+  const saved = await commit(db, { group: queuedGroup(db, addedByToken, pastes) }, guard);
 
   if (saved === null) return null;
 
   await enqueueRows(
     ports,
-    saved.group.pastes.flatMap(({ queued }) => queued.opened),
+    saved.group.flatMap(({ queued }) => queued.opened),
   );
 
   return pastes.map(({ link: { normalizedUrl } }, at) =>
-    foundItem(saved.group.pastes[at]?.queued.item, normalizedUrl),
+    foundItem(saved.group[at]?.queued.item, normalizedUrl),
   );
 }

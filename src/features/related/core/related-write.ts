@@ -12,10 +12,12 @@ import type { Version } from "./related-input.ts";
 import type { RelatedResult } from "./related-task.ts";
 
 function replacedSet(db: Database, sourceId: number, picks: RelatedResult["picks"]): JobWrites {
+  const next = JSON.stringify(picks.map(({ item, reason }) => ({ item, reason })));
+
   return [
     ...STALE.itemChanged(
       db,
-      sql`${items.id} = ${sourceId} and (select json_group_array(json_object('item', ${relatedItems.relatedId}, 'reason', ${relatedItems.reason}) order by ${relatedItems.position}) from ${relatedItems} where ${relatedItems.itemId} = ${sourceId}) <> ${JSON.stringify(picks)}`,
+      sql`${items.id} = ${sourceId} and (select json_group_array(json_object('item', ${relatedItems.relatedId}, 'reason', ${relatedItems.reason}) order by ${relatedItems.position}) from ${relatedItems} where ${relatedItems.itemId} = ${sourceId}) <> ${next}`,
     ),
     db.delete(relatedItems).where(eq(relatedItems.itemId, sourceId)),
     db.insert(relatedItems).select(
@@ -26,7 +28,7 @@ function replacedSet(db: Database, sourceId: number, picks: RelatedResult["picks
           position: sql<number>`pick.key`.as("position"),
           reason: sql<string>`json_extract(pick.value, '$.reason')`.as("reason"),
         })
-        .from(sql`json_each(${JSON.stringify(picks)}) as pick`),
+        .from(sql`json_each(${next}) as pick`),
     ),
   ];
 }
@@ -50,8 +52,5 @@ export function pickedWrites(
   sourceId: number,
   picks: RelatedResult["picks"],
 ): JobWrites {
-  return [
-    ...replacedSet(db, sourceId, picks),
-    ...(picks.length === 0 ? [] : loggedRelated(db, sourceId, picks.length)),
-  ];
+  return [...replacedSet(db, sourceId, picks), ...loggedRelated(db, sourceId, picks.length)];
 }

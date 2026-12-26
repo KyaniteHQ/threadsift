@@ -3,10 +3,12 @@ import type { ClaimedIntakeJob, JobOutcome, JobPorts } from "../../../core/jobs/
 import { isLastAttempt, retryDelayMs } from "../../../core/jobs/job-retry.ts";
 import { defineItemJob } from "../../../core/jobs/job-spec.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
-import { xVerifications } from "../../../core/schema/schema.ts";
+import {
+  VERIFICATION_INPUT,
+  verificationOf,
+} from "../../../core/x-verifications/x-verification-read.ts";
+import type { Verification } from "../../../core/x-verifications/x-verification-read.ts";
 import { ended, withdrawn } from "./x-verify-publish.ts";
-import { verificationOf } from "./x-verify-read.ts";
-import type { Verification } from "./x-verify-read.ts";
 import { progressOf } from "./x-verify-state.ts";
 import { savedProgress, unreadableWrites } from "./x-verify-store.ts";
 
@@ -70,7 +72,7 @@ async function attemptVerification(
 
 export const xVerifyHandler = defineItemJob("x_verify", {
   deadlineMs: X_VERIFY_DEADLINE_MS,
-  input: { key: xVerifications.itemId, version: xVerifications.revision },
+  input: VERIFICATION_INPUT,
   attempt: attemptVerification,
   exhausted: (db, job) => unreadableWrites(db, job.itemId, job.attemptGeneration, "x-unconfirmed"),
 });

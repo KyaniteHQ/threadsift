@@ -1,14 +1,14 @@
 import { eq } from "drizzle-orm";
 
-import type { SuppliedDigest } from "../../../core/contract/digest-schema.ts";
-import { StoredJudgedSchema } from "../../../core/contract/x-verdict.ts";
-import type { Judged } from "../../../core/contract/x-verdict.ts";
-import { StoredXThreadSchema } from "../../../core/contract/x-wire.ts";
-import type { XThreadValue } from "../../../core/contract/x-wire.ts";
-import { readSuppliedDigest } from "../../../core/digest-state/supplied-digest.ts";
-import type { Database } from "../../../core/kernel/database.ts";
-import { parsedJson } from "../../../core/kernel/parsed-json.ts";
-import { xVerifications } from "../../../core/schema/schema.ts";
+import type { SuppliedDigest } from "../contract/digest-schema.ts";
+import { StoredJudgedSchema } from "../contract/x-verdict.ts";
+import type { Judged } from "../contract/x-verdict.ts";
+import { StoredXThreadSchema } from "../contract/x-wire.ts";
+import type { XThreadValue } from "../contract/x-wire.ts";
+import { readSuppliedDigest } from "../digest-state/supplied-digest.ts";
+import type { Database } from "../kernel/database.ts";
+import { parsedJson } from "../kernel/parsed-json.ts";
+import { xVerifications } from "../schema/schema.ts";
 
 export interface Verification {
   readonly revision: number;
@@ -16,6 +16,11 @@ export interface Verification {
   readonly digest: SuppliedDigest | null;
   readonly judged: Judged;
 }
+
+export const VERIFICATION_INPUT = {
+  key: xVerifications.itemId,
+  version: xVerifications.revision,
+} as const;
 
 type StoredVerification =
   | { readonly kind: "missing" }

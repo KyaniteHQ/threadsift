@@ -3,7 +3,7 @@
 ## Guarded batches
 
 - D1 has no interactive transaction, so a write of several statements is one `db.batch()`.
-- A guarded batch starts with an insert into `guards` whose failed CHECK aborts it. Put `restoreGuard` first and `dailyBudgetGuard` right before the Item insert.
+- A guarded batch starts with an insert into `guards` whose failed CHECK aborts it. Put `restoreGuard` first. `addedWithinBudget` puts the budget check right before the insert of one Item, and `groupWithinBudget` puts one check after the inserts of a group.
 - After a refusal, trust it and do not read the condition again, because it can have changed since. Rethrow any other error, because a batch whose answer was lost may have committed.
 - Read only the innermost error. The message of the Drizzle wrapper holds the bound parameters, which are saved content.
 - A raw `db.run(sql)` fails inside a D1 batch.

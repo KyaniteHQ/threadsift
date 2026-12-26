@@ -1,0 +1,177 @@
+import assert from "node:assert/strict";
+
+import { afterEach, beforeEach, describe, it } from "vitest";
+import { z } from "zod";
+
+import { chatModel } from "./chat-model.ts";
+import { Instance, SECRET_KEY } from "./instance.ts";
+import { paste, pasteInOrder, saveProvider, until } from "./library-fixtures.ts";
+import { lines } from "./log-fixtures.ts";
+import type { Listening } from "./loopback-server.ts";
+import { pairsOf, seedPair } from "./related-fixtures.ts";
+import { pickJobs } from "./related-pick-tasks.ts";
+
+const SOURCE = { title: "Quasar lattice", topic: "Stars" };
+const OLD = "An earlier reason";
+const MINUTE_MS = 60_000;
+
+const SentSchema = z.object({
+  source: z.object({ id: z.number() }),
+  candidates: z.array(z.object({ id: z.number() })),
+});
+
+describe("the Related Items that the model picks", () => {
+  let instance: Instance;
+  let model: Listening;
+  let picked: ReadonlyArray<number>;
+  let asked: Array<number>;
+
+  beforeEach(async () => {
+    picked = [];
+    asked = [];
+    model = await chatModel(({ input }) => {
+      const sent = SentSchema.safeParse(JSON.parse(input));
+
+      if (!sent.success) return { lines: [], unchanged: true };
+
+      asked.push(sent.data.source.id);
+
+      return { picks: picked.map((item) => ({ item, reason: `Reason ${String(item)}` })) };
+    });
+    instance = await Instance.start({ secretKey: SECRET_KEY });
+    await instance.setUp();
+  });
+
+  afterEach(async () => {
+    await instance.close();
+    await model.stop();
+  });
+
+  const others = (count: number) =>
+    pasteInOrder(
+      instance,
+      Array.from({ length: count }, (_, at) => [
+        `other-${String(at)}`,
+        { title: `Quasar ${String(at)}`, topic: "Stars" },
+      ]),
+    );
+
+  const pickedAgain = async (source: number) => {
+    await saveProvider(instance, `${model.url}/v1`);
+    instance.database.exec(
+      "insert into vault_settings (id, mode, folder, next_attempt_at) values (1, 'folder', '/vault', 9000000000000)",
+    );
+    await paste(instance, "source", SOURCE);
+    await until(
+      "the pick is done",
+      () => pickJobs(instance, source),
+      (jobs) => jobs.length > 0 && jobs.every(({ state }) => state === "done"),
+    );
+  };
+
+  const logged = async () => (await lines(instance)).filter((line) => line.startsWith("related"));
+
+  it("replace the old ones in the order of the answer, up to 5, and write one Log entry with their number", async () => {
+    const source = await paste(instance, "source", SOURCE);
+    const [old = 0, ...rest] = await others(6);
+
+    seedPair(instance, source, old, 0, OLD);
+    picked = rest.toReversed();
+    await pickedAgain(source);
+
+    assert.deepEqual(
+      pairsOf(instance, source),
+      picked.map((id, position) => ({
+        item_id: source,
+        related_id: id,
+        position,
+        reason: `Reason ${String(id)}`,
+      })),
+    );
+    assert.deepEqual(await logged(), [`related | ${SOURCE.title} | 5 picks`]);
+  });
+
+  it("queue the Vault note of the Item only when they differ from the old ones", async () => {
+    const source = await paste(instance, "source", SOURCE);
+    const [old = 0, next = 0] = await others(2);
+
+    seedPair(instance, source, old, 0, `Reason ${String(old)}`);
+    picked = [old];
+    await pickedAgain(source);
+
+    const queuedBy = async (picks: ReadonlyArray<number>) => {
+      picked = picks;
+      instance.database.exec("delete from mirror_notes");
+      instance.database.exec(
+        "update jobs set state = 'queued', next_attempt_at = 0, single_call = null where kind = 'related_pick' and item_id = ?",
+        source,
+      );
+      instance.database.exec("delete from ai_tasks where kind = 'related_pick'");
+      await instance.tick();
+      await until(
+        "the pick is done again",
+        () => pickJobs(instance, source),
+        (jobs) => jobs.every(({ state }) => state === "done"),
+      );
+
+      return instance.database.rowCount(
+        "mirror_notes",
+        "kind = 'item' and subject_key = ?",
+        source,
+      );
+    };
+
+    assert.equal(await queuedBy([old]), 0);
+    assert.equal(await queuedBy([next]), 1);
+  });
+
+  it("are none when the model picks none, and then the old ones go without a Log entry", async () => {
+    const source = await paste(instance, "source", SOURCE);
+    const [old = 0] = await others(1);
+
+    seedPair(instance, source, old, 0, OLD);
+    await pickedAgain(source);
+
+    assert.ok(asked.includes(source));
+    assert.deepEqual(pairsOf(instance, source), []);
+    assert.deepEqual(await logged(), []);
+  });
+
+  it("are none when no other Item has a Digest, and the model is not asked", async () => {
+    const source = await paste(instance, "source", SOURCE);
+    const undigested = await paste(instance, "undigested", { title: "-", noDigest: true });
+
+    seedPair(instance, source, undigested, 0, OLD);
+    instance.database.exec("update items set topic_id = null where id = ?", undigested);
+    await pickedAgain(source);
+
+    assert.ok(!asked.includes(source));
+    assert.deepEqual(pairsOf(instance, source), []);
+  });
+
+  it("wait one minute while the search is still indexing", async () => {
+    const source = await paste(instance, "source", SOURCE);
+
+    const beside = await paste(instance, "beside", { title: "-", noDigest: true });
+
+    await saveProvider(instance, `${model.url}/v1`);
+    instance.database.exec(
+      "insert into search_parts (item_id, kind, body) values (?, 'note', 'Not indexed yet.')",
+      beside,
+    );
+
+    const before = Date.now();
+
+    await paste(instance, "source", SOURCE);
+
+    const wait = () =>
+      instance.database.count(
+        "select coalesce(max(next_attempt_at), 0) as n from jobs where kind = 'related_pick' and state = 'queued' and item_id = ?",
+        source,
+      );
+    const next = await until("the pick waits", wait, (at) => at > before + MINUTE_MS / 2);
+
+    assert.ok(next >= before + MINUTE_MS && next <= Date.now() + MINUTE_MS);
+    assert.deepEqual(asked, []);
+  });
+});

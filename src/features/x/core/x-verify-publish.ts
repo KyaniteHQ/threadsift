@@ -1,10 +1,10 @@
 import { X_VERIFY_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
 import type { ClaimedIntakeJob, JobPorts, SettledOutcome } from "../../../core/jobs/job-outcome.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
+import { verificationOf } from "../../../core/x-verifications/x-verification-read.ts";
+import type { Verification } from "../../../core/x-verifications/x-verification-read.ts";
 import { settledThread } from "../../item/core/fetch-content.ts";
 import { fewerXRepliesThanStored, holdsAtLeastStoredXReplies } from "./x-stored-replies.ts";
-import { verificationOf } from "./x-verify-read.ts";
-import type { Verification } from "./x-verify-read.ts";
 import { progressOf } from "./x-verify-state.ts";
 import type { Progress } from "./x-verify-state.ts";
 import { guarded, reopened, unreadableWrites } from "./x-verify-store.ts";
