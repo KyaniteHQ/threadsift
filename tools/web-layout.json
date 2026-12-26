@@ -29,6 +29,7 @@
       "item-detail-early.ts",
       "item-focus.ts",
       "kept-strip.ts",
+      "library-early.ts",
       "library-store.ts",
       "library.ts",
       "list-counts.ts",

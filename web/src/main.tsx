@@ -10,6 +10,7 @@ import { createRoot } from "react-dom/client";
 import { loadFaces } from "../../design/system/font-faces.ts";
 import { App } from "./app/App.tsx";
 import { preloadLinked, preloadPage } from "./app/lazy-pages.tsx";
+import { askOpeningReads } from "./app/opening-reads.ts";
 import { PartsProvider } from "./app/PartsProvider.tsx";
 import { pathOf } from "./base/address.ts";
 import { enterRoute } from "./base/routing.ts";
@@ -26,6 +27,7 @@ const entered = enterRoute();
 
 void loadFaces(settings.style);
 preloadPage(pathOf(entered.address));
+askOpeningReads(entered.address, settings.sort);
 container.addEventListener("pointerover", preloadLinked);
 container.addEventListener("focusin", preloadLinked);
 

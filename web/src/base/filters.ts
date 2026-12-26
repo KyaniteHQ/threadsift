@@ -27,6 +27,10 @@ export function viewOf({ view }: Readonly<Pick<Filters, "view">>): ItemView {
   return view ?? LIBRARY_VIEW;
 }
 
+export function listQueryOf(filters: Readonly<Filters>, sort: ItemSort): ListQuery {
+  return { ...filters, view: viewOf(filters), sort };
+}
+
 export function inView({ q, source, topic, tag }: Readonly<Filters>, view: ItemView): Filters {
   return { view: view === LIBRARY_VIEW ? null : view, q, source, topic, tag };
 }

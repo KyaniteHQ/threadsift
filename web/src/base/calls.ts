@@ -2,6 +2,7 @@ import type { ZodType } from "zod";
 
 import { DATABASE_HEADER } from "../../../src/core/contract/access-contract.ts";
 import { within } from "../../../src/core/contract/deadline.ts";
+import { dropEarly, keepEarly, takeEarly } from "./early-reads.ts";
 import { hearInstanceTime } from "./instance-clock.ts";
 import { showOtherVersion } from "./version-message.ts";
 
@@ -102,10 +103,27 @@ function requestInit(
   };
 }
 
+export function askEarly(database: string, path: string): void {
+  keepEarly(database, path, (signal) => asked("GET", path, { signsOut: false, signal, database }));
+}
+
 export async function call(
   method: Method,
   path: string,
-  { signsOut = true, keepalive = false, signal, ...request }: Readonly<Call> = {},
+  options: Readonly<Call> = {},
+): Promise<Response> {
+  if (method !== "GET") dropEarly(() => true);
+
+  const early = method === "GET" ? takeEarly(path) : null;
+  const answer = early === null ? null : await early;
+
+  return answer ?? asked(method, path, options);
+}
+
+async function asked(
+  method: Method,
+  path: string,
+  { signsOut = true, keepalive = false, signal, ...request }: Readonly<Call>,
 ): Promise<Response> {
   const verb = methodOf(method);
 
