@@ -19,8 +19,6 @@ type RelatedPrepared =
       readonly sent: ReadonlyArray<PickItem>;
     };
 
-const CANDIDATES_CHANGED_RETRY_SECONDS = 5;
-
 function deferred(seconds: number) {
   return {
     deferredUntil: Date.now() + millisecondsFrom(seconds),
@@ -66,8 +64,6 @@ export async function preparedRelated(db: Database, itemId: number): Promise<Rel
       return settled(noDigestOutcome(db, itemId));
     case "indexing":
       return settled(deferred(SEARCH_INDEXING_RETRY_SECONDS));
-    case "changing":
-      return settled(deferred(CANDIDATES_CHANGED_RETRY_SECONDS));
     case "read":
       return preparedPick(db, read);
     default: {

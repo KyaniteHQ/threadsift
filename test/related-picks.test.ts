@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 
+import { is } from "drizzle-orm";
+import { SQLiteSelectBase } from "drizzle-orm/sqlite-core";
 import { afterEach, beforeEach, describe, it } from "vitest";
 import { z } from "zod";
 
+import { candidateDigests } from "../src/features/related/core/related-input.ts";
 import { chatModel } from "./chat-model.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { paste, pasteInOrder, saveProvider, until } from "./library-fixtures.ts";
@@ -14,7 +17,10 @@ import { pickJobs } from "./related-pick-tasks.ts";
 const SOURCE = { title: "Quasar lattice", topic: "Stars" };
 const OLD = "An earlier reason";
 const LONG_ONES = 15;
+const MOST = 20;
 const MINUTE_MS = 60_000;
+
+const ranks = (query: unknown) => is(query, SQLiteSelectBase) && query.toSQL().sql.includes("bm25");
 
 const SentSchema = z.object({
   source: z.object({ id: z.number() }),
@@ -28,12 +34,14 @@ describe("the Related Items that the model picks", () => {
   let asked: Array<number>;
   let candidates: ReadonlyArray<number>;
   let duringCall: () => void;
+  let afterRanking: () => Promise<void>;
 
   beforeEach(async () => {
     picked = [];
     asked = [];
     candidates = [];
     duringCall = () => {};
+    afterRanking = async () => {};
     model = await chatModel(({ input }) => {
       const sent = SentSchema.safeParse(JSON.parse(input));
 
@@ -48,7 +56,22 @@ describe("the Related Items that the model picks", () => {
 
       return { picks };
     });
-    instance = await Instance.start({ secretKey: SECRET_KEY });
+    instance = await Instance.start({
+      secretKey: SECRET_KEY,
+      wrapDatabase: (db) => {
+        const batch = db.batch.bind(db);
+
+        db.batch = async (queries) => {
+          const rows = await batch(queries);
+
+          if (queries.some((query) => ranks(query))) await afterRanking();
+
+          return rows;
+        };
+
+        return db;
+      },
+    });
     await instance.setUp();
   });
 
@@ -65,6 +88,14 @@ describe("the Related Items that the model picks", () => {
         { title: `Quasar ${String(at)}`, topic: "Stars" },
       ]),
     );
+
+  const candidatesNow = async (source: number) => {
+    const found = await candidateDigests(instance.core.db, source, ["quasar"]);
+
+    assert.ok(found !== "indexing");
+
+    return found.map(({ id }) => id);
+  };
 
   const pickedAgain = async (source: number) => {
     await saveProvider(instance, `${model.url}/v1`);
@@ -152,6 +183,27 @@ describe("the Related Items that the model picks", () => {
       pairsOf(instance, source).map(({ related_id: id }) => id),
       [second],
     );
+  });
+
+  it("are asked for again when a candidate got a Digest that fits worse just after it was ranked, and then hold the Item it had kept out", async () => {
+    const source = await paste(instance, "source", SOURCE);
+    const all = await others(MOST + 1);
+    let left = 0;
+
+    afterRanking = async () => {
+      afterRanking = async () => {};
+      [left = 0] = await candidatesNow(source);
+      instance.database.exec(
+        "update digests set id = 7000, title = 'Pulsar' where item_id = ?",
+        left,
+      );
+      instance.database.exec("update items set topic_id = null where id = ?", left);
+      instance.database.exec("delete from search_parts where item_id = ?", left);
+    };
+    await pickedAgain(source);
+
+    assert.ok(all.includes(left));
+    assert.deepEqual(new Set(candidates), new Set(all.filter((id) => id !== left)));
   });
 
   it("can be a candidate with a short Summary behind longer ones that fill the question", async () => {

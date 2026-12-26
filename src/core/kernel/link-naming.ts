@@ -11,7 +11,7 @@ import { among } from "./sql-expressions.ts";
 
 export type Naming =
   | { readonly kind: "alias"; readonly shortLink: string }
-  | { readonly kind: "identity"; readonly link: Link };
+  | { readonly kind: "identity"; readonly link: Link; readonly addresses: ReadonlyArray<string> };
 
 export interface AliasedItem extends Link {
   readonly id: number;
@@ -20,13 +20,17 @@ export interface AliasedItem extends Link {
 
 const held = alias(items, "held");
 
-export function storedAddresses(
+export async function storedAddresses(
   db: Database,
   links: ReadonlyArray<Link>,
 ): Promise<Map<string, string>> {
   const keys = links.map(({ normalizedUrl }) => normalizedUrl);
   const paths = [...new Set(links.flatMap((link) => storedAddressPaths(link)))];
-  return matchingAddresses(db, keys, paths);
+  const matching = await matchingAddresses(db, keys, paths);
+
+  return new Map(
+    [...matching].flatMap(([key, [best]]) => (best === undefined ? [] : [[key, best]])),
+  );
 }
 
 async function matchingAddresses(
@@ -45,32 +49,47 @@ async function matchingAddresses(
     .from(items)
     .where(paths.length === 0 ? exact : sql`${exact} or ${items.normalizedUrl} in (${candidates})`)
     .orderBy(asc(items.id));
-  const found = new Map<string, string>();
+  const found = new Map<string, ReadonlyArray<string>>();
   for (const { key } of rows) {
     if (wanted.has(key)) {
-      found.set(key, key);
+      found.set(key, [key, ...(found.get(key) ?? [])]);
       continue;
     }
     const identity = parseLink(key).normalizedUrl;
-    if (wanted.has(identity) && !found.has(identity)) found.set(identity, key);
+    if (wanted.has(identity)) found.set(identity, [...(found.get(identity) ?? []), key]);
   }
   return found;
 }
 
-export async function storedLink(db: Database, address: string): Promise<Link> {
-  const link = parseLink(address);
+async function addressesOf(db: Database, link: Readonly<Link>): Promise<ReadonlyArray<string>> {
   const paths = storedAddressPaths(link);
-  if (paths.length === 0) return link;
+  if (paths.length === 0) return [];
 
   const known = await matchingAddresses(db, [link.normalizedUrl], paths);
 
-  return { ...link, normalizedUrl: known.get(link.normalizedUrl) ?? link.normalizedUrl };
+  return known.get(link.normalizedUrl) ?? [];
+}
+
+export async function storedLink(db: Database, address: string): Promise<Link> {
+  const link = parseLink(address);
+  const [best = link.normalizedUrl] = await addressesOf(db, link);
+
+  return { ...link, normalizedUrl: best };
 }
 
 export async function namingOf(db: Database, absoluteUrl: string): Promise<Naming> {
-  return needsResolving(absoluteUrl)
-    ? { kind: "alias", shortLink: parseLink(absoluteUrl).normalizedUrl }
-    : { kind: "identity", link: await storedLink(db, absoluteUrl) };
+  const link = parseLink(absoluteUrl);
+
+  if (needsResolving(absoluteUrl)) return { kind: "alias", shortLink: link.normalizedUrl };
+
+  const stored = await addressesOf(db, link);
+  const [best = link.normalizedUrl] = stored;
+
+  return {
+    kind: "identity",
+    link: { ...link, normalizedUrl: best },
+    addresses: [...new Set([link.normalizedUrl, ...stored])],
+  };
 }
 
 export async function aliasedItem(
@@ -92,8 +111,12 @@ export async function aliasedItem(
   return found;
 }
 
+function firstStored(addresses: ReadonlyArray<string>): SQL {
+  return sql`${items.id} = (select ${held.id} from json_each(${JSON.stringify(addresses)}) as address cross join ${items} as ${held} where ${held.normalizedUrl} = address.value order by address.key limit 1)`;
+}
+
 export function namedItem(naming: Readonly<Naming>): SQL {
-  if (naming.kind === "identity") return eq(items.normalizedUrl, naming.link.normalizedUrl);
+  if (naming.kind === "identity") return firstStored(naming.addresses);
 
   const aliased = sql`(select ${itemAliases.itemId} from ${itemAliases} where ${itemAliases.normalizedUrl} = ${naming.shortLink})`;
   const holder = sql`(select ${held.id} from ${items} as ${held} where ${held.normalizedUrl} = ${naming.shortLink})`;
