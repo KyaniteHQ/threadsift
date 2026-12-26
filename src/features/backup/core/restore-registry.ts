@@ -26,6 +26,7 @@ export interface TableSpec {
   readonly table: SQLiteTable;
   readonly columns: ReadonlyArray<ColumnSpec>;
   readonly optional: ReadonlyArray<ColumnSpec>;
+  readonly names: ReadonlySet<string>;
   readonly defaults: Readonly<Record<string, LeftOutColumnDefault>>;
   readonly rewrites: Readonly<Record<string, Rewrite>>;
   readonly rule: RowRule | null;
@@ -142,11 +143,15 @@ function specOf(schemaTables: TablesByName, name: string, table: SQLiteTable): T
     );
   }
 
+  const required = columnSpecs(name, columns, exported, declared);
+  const optional = optionalSpecs(name, exported, declared);
+
   return {
     name,
     table,
-    columns: columnSpecs(name, columns, exported, declared),
-    optional: optionalSpecs(name, exported, declared),
+    columns: required,
+    optional,
+    names: new Set([...required, ...optional].map((column) => column.name)),
     defaults: defaultsOf(name, columns, exported.columns),
     rewrites: exported.rewrites ?? {},
     rule: exported.rule ?? null,
@@ -219,9 +224,7 @@ export function tableSpec(name: string): TableSpec | undefined {
 type LineVerdict = "valid" | "unknown-column" | "missing-column" | "format";
 
 function columnsVerdict(spec: Readonly<TableSpec>, row: Readonly<Row>): LineVerdict {
-  const held = new Set([...spec.columns, ...spec.optional].map(({ name }) => name));
-
-  if (Object.keys(row).some((column) => !held.has(column))) return "unknown-column";
+  if (Object.keys(row).some((column) => !spec.names.has(column))) return "unknown-column";
 
   return spec.columns.every(({ name }) => Object.hasOwn(row, name)) ? "valid" : "missing-column";
 }

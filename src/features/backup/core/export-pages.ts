@@ -34,9 +34,13 @@ const KEY = "__key";
 
 const FOUND = "__found";
 
-const CellSchema = z.union([z.string(), z.number(), z.null()]);
+const isCell = (cell: unknown): boolean =>
+  cell === null || typeof cell === "string" || typeof cell === "number";
 
-const PageRowSchema = z.record(z.string(), CellSchema);
+const PageRowSchema = z.custom<RecordRow>(
+  (row) =>
+    typeof row === "object" && row !== null && Object.values(row).every((cell) => isCell(cell)),
+);
 
 function fieldsOf(table: string, columns: ReadonlyArray<string>) {
   return Object.fromEntries(
@@ -131,7 +135,13 @@ interface ChangeSpan {
 const MARKS: ReadonlySet<string> = new Set([ROW, COUNT, KEY, FOUND]);
 
 function cellsOf(row: RecordRow): RecordRow {
-  return Object.fromEntries(Object.entries(row).filter(([name]) => !MARKS.has(name)));
+  const cells: Record<string, RecordRow[string]> = {};
+
+  for (const name of Object.keys(row)) {
+    if (!MARKS.has(name)) cells[name] = row[name] ?? null;
+  }
+
+  return cells;
 }
 
 function tableRows(table: string, { after, limit }: Readonly<PageRead>): SQL {
