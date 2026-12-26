@@ -50,6 +50,10 @@ export function hasAheadDigest(itemId: number | Readonly<SQLWrapper>): SQL {
   return sql`exists (select 1 from ${digests} where ${digests.itemId} = ${itemId} and not ${coversGeneration(generationOfItem(itemId))})`;
 }
 
+export function hasOlderDigest(itemId: number | Readonly<SQLWrapper>): SQL {
+  return sql`exists (select 1 from ${digests} where ${digests.itemId} = ${itemId} and ${digests.generation} < ${generationOfItem(itemId)})`;
+}
+
 function currentDigestGeneration(itemId: number | Readonly<SQLWrapper>): SQL<number | null> {
   return sql<number | null>`(select ${digests.generation} ${currentDigestOf(itemId)})`;
 }

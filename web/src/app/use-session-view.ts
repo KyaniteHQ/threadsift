@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 
 import { setUnauthorizedListener } from "../base/calls.ts";
+import { dropEarly } from "../base/early-reads.ts";
 import { useFlow } from "../base/use-flow.ts";
 import { fetchSession } from "../data/access-api.ts";
 import { useSessionDatabase } from "../data/database-context.ts";
@@ -47,6 +48,10 @@ async function answer(check: Readonly<AbortController>, flow: Readonly<Flow>) {
   const startedAt = flow.askedAt();
   const view = await readSession(check);
   const arrivedAt = Date.now();
+  const library = libraryOf(view);
+
+  if (flow.live.current === check) dropEarly((_, database) => database !== library);
+
   const event = { kind: "answer", check, view, startedAt, arrivedAt } as const;
 
   if (view.state !== "signed-in") {

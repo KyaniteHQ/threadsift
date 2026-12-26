@@ -4,34 +4,18 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
 
 ## Before the release candidate
 
-1. **Finish the Daily check's removal of X content.** This code deletes saved data.
-   - Get one outside review, by a model that is not Claude, of the removal code on `main`: `digest_x_posts`, the removal of lost Highlights, the blanking of AI task text and the current-Digest check.
-   - When a caller sends a Digest that keeps a comment X has removed, refuse it, and take the comment's words out of search (`digest-publish.ts`).
-   - Make a Digest again when it repeats about 8 words of a removed reply (decided 2026-12-17).
-   - Remove only the gone passage. Today a footnote or a link reference in the post text makes the cut clear the whole Item when it holds a Highlight in that text.
-   - Decide about an Item stored before `x_posts` existed: it loses all its Highlights when a quoted post or follow-up is gone. Read such Items again first, or accept the loss.
-   - When X reports an edit of a quoted post that a refresh left out, act on it as on any other edit. Remove lost Highlights whichever Digest the Item carries.
-   - Let the hourly cleanup of sent text also clear the `context` of old Grok Bot tasks. Merge tasks from before #1166 keep names there, and disagreement tasks from before #1092 keep titles and Summaries, also of Items the owner deleted since.
-
-   **Done when** each fix has a test that fails without it, one with a removed reply that holds a Highlight.
-
-2. **Start the migrations again from one baseline, and remove what only older builds need.** One change, because any new migration makes every earlier Export impossible to restore. It rewrites the migration records of every real database, so it needs the owner's yes, and a fresh Export has to restore before the old one is thrown away.
+1. **Start the migrations again from one baseline, and remove what only older builds need.** One change, because any new migration makes every earlier Export impossible to restore. It rewrites the migration records of every real database, so it needs the owner's yes, and a fresh Export has to restore before the old one is thrown away.
    - Drop `search_index` and its triggers, and refuse a search part with no folded text. It makes the database about 4% smaller.
    - Give an agent token a stored count of the Items it added today, and let the Daily budget read it. Today a token that may also delete gets a place back for each Item it added and then deletes (`agent-token-budget.ts`). Then drop that limit from [the security model](docs/architecture/security-model.md).
    - List the file passes in the Export manifest, so Restore refuses a forged pass folder.
    - Let the `proposals_reason` CHECK measure a value past a NUL.
    - Delete the code that serves older builds. The one-call cap of Related picks (`jobs.single_call`) can go once `select count(*) from jobs where single_call is not null and state <> 'done'` gives 0 on every Instance.
+   - Let `digest_x_posts` reference `items` instead of `digests`. Today a removal of a Kept comment deletes the Digest and these rows with it, and a refresh of an Item without a Digest writes none. When X later removes a quoted post that such an Item no longer shows, a Highlight that lost its place can keep the quoted words.
    - Add a check to the gate that fails when `migrations/meta` holds more than one snapshot.
 
    **Done when** both targets migrate a populated database, a word search finds its Item, and a token that deletes an Item it added today gets no place back.
 
-3. **Delete the proof copies**, after a check of the account, the names and that they hold only test data.
-   - The copy of #601: the private repository, Worker and D1 database `threadsift-601-proof`, the bucket `threadsift-files-601-proof`, the Queue `threadsift-jobs-601-proof`, its `UPDATE_TOKEN` and its access in the Cloudflare GitHub App.
-   - The same resources of any scratch copy, and the abandoned branch `devin/1795274659-security-model`.
-
-   **Done when** every one of them is gone.
-
-4. **Prove what could lose data or leak a secret.** Record each result here, and fix what fails.
+2. **Prove what could lose data or leak a secret.** Record each result here, and fix what fails.
    - On a real Worker:
      - a Restore with a post text over 1,000,000 bytes, and one whose Kept comments pass 2,000,000 bytes (1,060 Items, 21 MB, passed on 2026-12-25)
      - an Export while the library changes
@@ -40,7 +24,7 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
      - tokens across a redirect, and the address and error text of a bot request in the logs
    - On Cloudflare: a first install in an account that never used Workers, and a Worker rollback. New installs in an account already in use are proven (2026-12-25).
 
-5. **Publish the read-only demo** at `https://demo.threadsift.app/`, so people can try it without an install. It has its own database and files, an owner key and no Provider.
+3. **Publish the read-only demo** at `https://demo.threadsift.app/`, so people can try it without an install. It has its own database and files, an owner key and no Provider.
    - Name the demo in the X developer app description first, and check X's policy on the oEmbed check.
    - Seed only the approved [demo library](docs/demo-library.md): X posts through the X API reader, each Paste with its own Digest, and the invented Reddit sample thread pasted directly.
    - Before demo mode goes on, the owner looks at the seeded Items, and `/api/settings/ai` with the owner session shows no Provider, because demo mode publishes the library.
@@ -49,7 +33,7 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
 
    **Done when** the address answers 200 with the read-only notice, a Paste and the AI settings fail for an anonymous caller, a burst is refused, the zone rules read back as set, `workers.dev` and preview addresses are off and do not answer, and the Daily check removes a deleted test post.
 
-6. **Release candidate** `v1.0.0-rc.1`. It does not wait for the landing page.
+4. **Release candidate** `v1.0.0-rc.1`. It does not wait for the landing page.
    - Let the bot's script look for an update when it gets a ping. Once the Bot reports that version, a release sends the ping instead of a Digest task for a sample text whose answer is thrown away.
    - Then publish the Bot template by [Publish the template](bot/README.md#publish-the-template). It changes the owner's Bot, so it needs his yes.
    - Tag, update the demo and run the live check on that commit.
@@ -59,18 +43,18 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
 
 ## Release and launch
 
-7. **Publish the landing page** at `https://threadsift.app/`. The owner builds it; an agent adds the deploy from `site/` and verifies it.
+5. **Publish the landing page** at `https://threadsift.app/`. The owner builds it; an agent adds the deploy from `site/` and verifies it.
    - It says what Threadsift is, shows synthetic screenshots, gives both installs equal weight with the Workers Paid price beside the Cloudflare button, links the demo, says where Item text goes and names the licence. No tracking, forms or invented proof.
 
    **Done when** the address answers 200 with no cross-origin load or cookie, reads well at 360 and 1280 px in Light and Dark, a change on `main` publishes by itself, and the repository, README, store listings and Bot README link to it.
 
-8. **Release v1.0.0.** Needs 1 to 7 and the owner's yes for the tag and the store uploads.
+6. **Release v1.0.0.** Needs 1 to 5 and the owner's yes for the tag and the store uploads.
    - Update a copy that the Deploy to Cloudflare button made to a release with a new migration. The install and an update with the same code are proven (2026-12-25); this is not.
    - Watch the `stores` job: it has to look for a newer stable tag before it signs. That order has never run on GitHub.
 
    **Done when** `gh release view v1.0.0` shows it, both image platforms and `release` are at the tagged commit, the README button installs it, both stores show 1.0.0 submitted or published, and the demo and the Bot report 1.0.0. Then take "not released" out of the landing page, the README and AGENTS.md.
 
-9. **Launch.** The owner writes and posts.
+7. **Launch.** The owner writes and posts.
     - Show HN, r/selfhosted (check its current rules and disclose AI involvement) and the Grok Bot directory. awesome-selfhosted follows no earlier than four months after v1.0.0.
     - Put a short sourced comparison with Karakeep, Readwise Reader and Raindrop on the site.
     - When both stores have published 1.0.0, check that an installed 0.9.0 updates without a permission warning.

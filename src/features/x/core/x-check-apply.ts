@@ -2,7 +2,14 @@ import type { ComplianceResult } from "../../../core/contract/x-compliance-contr
 import { removeRetiredExportFiles } from "../../../core/export-runs/export-removal.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { sameLibraryOpen } from "./x-check-lease.ts";
-import { passagesOf, passagesOrDigestedOf, repliesOf, rootItemsOf } from "./x-check-locate.ts";
+import {
+  leftOutOf,
+  passagesOf,
+  passagesOrDigestedOf,
+  repliesOf,
+  repliesOrMarkedOf,
+  rootItemsOf,
+} from "./x-check-locate.ts";
 import type { Stored } from "./x-check-locate.ts";
 import { refreshedItems } from "./x-check-refresh.ts";
 import { withdrawnPost } from "./x-check-withdraw.ts";
@@ -37,6 +44,7 @@ interface Plan {
   readonly passages: ByItem;
   readonly dropped: ByItem;
   readonly edited: ReadonlyArray<number>;
+  readonly editedDigested: ReadonlyArray<number>;
 }
 
 async function planned(
@@ -45,15 +53,23 @@ async function planned(
 ): Promise<Plan> {
   const deleted = idsOf(results, "delete");
   const edited = idsOf(results, "rehydrate");
-  const [goneRoots, editedRoots, editedReplies, editedPassages, gonePassages, goneReplies] =
-    await Promise.all([
-      rootItemsOf(db, deleted),
-      rootItemsOf(db, edited),
-      repliesOf(db, edited),
-      passagesOf(db, edited),
-      passagesOrDigestedOf(db, deleted),
-      repliesOf(db, deleted),
-    ]);
+  const [
+    goneRoots,
+    editedRoots,
+    editedReplies,
+    editedPassages,
+    gonePassages,
+    goneReplies,
+    leftOut,
+  ] = await Promise.all([
+    rootItemsOf(db, deleted),
+    rootItemsOf(db, edited),
+    repliesOf(db, edited),
+    passagesOf(db, edited),
+    passagesOrDigestedOf(db, deleted),
+    repliesOrMarkedOf(db, deleted),
+    leftOutOf(db, edited),
+  ]);
   const absent = new Set(goneRoots);
   const changed = new Set([
     ...editedRoots,
@@ -65,6 +81,9 @@ async function planned(
     passages: byItem(gonePassages, absent),
     dropped: byItem(goneReplies, absent),
     edited: [...changed].filter((itemId) => !absent.has(itemId)),
+    editedDigested: [...new Set(leftOut.map(({ itemId }) => itemId))].filter(
+      (itemId) => !absent.has(itemId) && !changed.has(itemId),
+    ),
   };
 }
 
@@ -87,7 +106,16 @@ export async function appliedResults(
     () =>
       inTurn(plan.passages, ([itemId, ids]) => withdrawnPassages(ports, itemId, ids, now, holding)),
     () => inTurn(plan.dropped, ([itemId, ids]) => droppedReplies(ports, itemId, ids, now, holding)),
-    () => refreshedItems(ports, plan.edited, now, holding, downloadedAt),
+    () =>
+      refreshedItems(ports, { itemIds: plan.edited, digested: false }, now, holding, downloadedAt),
+    () =>
+      refreshedItems(
+        ports,
+        { itemIds: plan.editedDigested, digested: true },
+        now,
+        holding,
+        downloadedAt,
+      ),
   ];
 
   if ((await inTurn(phases, (phase) => phase())) === "held") return { kind: "held" };

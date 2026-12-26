@@ -13,7 +13,7 @@ const FOLLOW_UP = "The later words of the author.";
 const KEPT = "The kept words of bob.";
 const PLAIN = "The plain words of dave.";
 
-async function marked(
+export async function marked(
   instance: Instance,
   itemId: number,
   text: string,

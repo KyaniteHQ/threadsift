@@ -2,7 +2,12 @@ import { and, asc, eq, lte, ne, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
-import { GROK_BOT_EXECUTOR, UNANSWERED, answeredOrClosed } from "../ai-tasks/ai-task-state.ts";
+import {
+  GROK_BOT_EXECUTOR,
+  UNANSWERED,
+  answeredOrClosed,
+  readsItem,
+} from "../ai-tasks/ai-task-state.ts";
 import { GROK_BOT_WAIT, INTAKE_JOB_KINDS, ITEM_JOB_KINDS } from "../contract/job-contract.ts";
 import type { JobKind, WaitReason } from "../contract/job-contract.ts";
 import { resultsOf } from "../kernel/batch-results.ts";
@@ -107,6 +112,15 @@ export function wokenBotWaits(
     AWAITS_ANSWER,
     jobsReading(moved),
     sql`${when}`,
+  );
+}
+
+export function wokenBotReaders(db: Database, itemId: number, now: number) {
+  return wokenJobs(
+    db,
+    now,
+    waitingFor(GROK_BOT_WAIT),
+    sql`exists (select 1 from ${aiTasks} where ${aiTasks.jobId} = ${jobs.id} and ${readsItem(itemId)})`,
   );
 }
 

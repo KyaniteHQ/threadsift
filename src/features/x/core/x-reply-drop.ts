@@ -8,6 +8,7 @@ import { dependentsWithdrawn, replyCopiesWithdrawn } from "./x-derived-withdraw.
 import type { TimedHolding } from "./x-part-withdraw.ts";
 import { onceUnmoved, partWithdrawn } from "./x-part-withdraw.ts";
 import { redigested } from "./x-redigest.ts";
+import { repeatsRemoved } from "./x-reply-repeat.ts";
 import type { Withdrawn } from "./x-reply-withdraw.ts";
 import { deletedFilesQuietly } from "./x-withdraw-files.ts";
 
@@ -19,17 +20,30 @@ async function attempted(
   holding: Readonly<TimedHolding>,
 ): Promise<Withdrawn> {
   const { db } = ports;
-  const { copies, restoring, item, comments, stored, shown } = await replyWithdrawalRead(
-    db,
-    itemId,
-  );
+  const { copies, restoring, item, comments, stored, digests, supplied, shown } =
+    await replyWithdrawalRead(db, itemId);
   if (restoring) return "held";
   const gone = new Set(replyIds);
   const dropped = stored.filter(({ id }) => gone.has(id));
 
-  if (item === undefined || dropped.length === 0) return "withdrawn";
+  const marked = comments.held.flatMap(({ commentId, exact }) =>
+    commentId !== null && gone.has(commentId) ? [exact] : [],
+  );
 
-  const redigest = dropped.some(({ kept }) => kept)
+  if (item === undefined || dropped.length + marked.length === 0) return "withdrawn";
+
+  const digested =
+    dropped.some(({ kept }) => kept) ||
+    supplied.some((id) => gone.has(id)) ||
+    repeatsRemoved(digests, {
+      gone: [...dropped.flatMap(({ body }) => body ?? []), ...marked],
+      staying: [
+        item.postText ?? "",
+        ...stored.flatMap(({ id, body }) => (gone.has(id) ? [] : (body ?? []))),
+      ],
+    });
+
+  const redigest = digested
     ? redigested(db, itemId, { generation: item.generation, comments })
     : null;
   const kept = stored.flatMap(({ id, kept: isKept, body }) =>

@@ -128,14 +128,14 @@ export function reanchoredPost(
     held.map((row) => {
       const place = placeOf(
         row,
-        row.start === null ? anchorIn(projection, row) : { status: "attached", start: row.start },
+        row.start === null ? { status: "gone" } : { status: "attached", start: row.start },
       );
       const context =
         place.start === null
           ? null
           : selectorAt(projection, place.start, codePointCount(row.exact));
 
-      return { ...place, prefix: context?.prefix, suffix: context?.suffix };
+      return { ...place, prefix: context?.prefix ?? "", suffix: context?.suffix ?? "" };
     }),
   );
 }

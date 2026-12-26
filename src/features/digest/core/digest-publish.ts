@@ -12,7 +12,7 @@ import type { Stored } from "../../ai/core/guarded-outcome.ts";
 import { storedOutcome } from "../../ai/core/guarded-outcome.ts";
 import { anchoredOnKeptComments } from "../../item/core/highlight-publish.ts";
 import type { AnchorSnapshot } from "../../item/core/highlight-publish.ts";
-import { eligibleAmong, keptSelection } from "../../item/core/thread-selection.ts";
+import { commentsStored, eligibleAmong, keptSelection } from "../../item/core/thread-selection.ts";
 import { placedDigest } from "../../wiki/core/digest-placed.ts";
 import type { PlacedDigest } from "../../wiki/core/digest-placed.ts";
 import { generationCurrent } from "./digest-input.ts";
@@ -112,7 +112,7 @@ export async function publishedByCaller(
   });
 
   return storedOutcome(db, stored, {
-    current: generationCurrent(item),
+    current: sql`${generationCurrent(item)} and ${commentsStored({ itemId: item.id, generation: item.generation }, stored.result.keptComments)}`,
     closing: [supersededTasks(db, eq(aiTasks.jobId, jobId))],
   });
 }

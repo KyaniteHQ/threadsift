@@ -1,6 +1,8 @@
 import { sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
 import { spellingOf } from "../../../core/contract/link-place.ts";
+import { hasOlderDigest } from "../../../core/digest-state/digest-stored.ts";
 import { enqueueRows } from "../../../core/jobs/job-rows.ts";
 import { batchesOf } from "../../../core/kernel/batches.ts";
 import { eachOf } from "../../../core/library-hold/change.ts";
@@ -19,7 +21,7 @@ async function refreshedBatch(
   itemIds: ReadonlyArray<number>,
   now: number,
   holding: Readonly<Holding>,
-  downloadedAt: number | null,
+  due: SQL,
 ): Promise<Withdrawn> {
   const { db } = ports;
   const listed = sql`${items.id} in (select value from json_each(${JSON.stringify(itemIds)}))`;
@@ -35,12 +37,12 @@ async function refreshedBatch(
     itemFetchedAgain(db, row.itemId, {
       address: spellingOf(row),
       now,
-      onlyIf: unrefreshed(downloadedAt),
+      onlyIf: due,
     }),
   );
   const committed = await committedUnlessHeld(db, { refreshed: eachOf(refreshes) }, holding, {
     removed: 0,
-    refreshed: db.$count(items, sql`${listed} and ${unrefreshed(downloadedAt)}`),
+    refreshed: db.$count(items, sql`${listed} and ${due}`),
   });
 
   if (committed === "held") return "held";
@@ -52,14 +54,17 @@ async function refreshedBatch(
 
 export async function refreshedItems(
   ports: Readonly<WithdrawPorts>,
-  itemIds: ReadonlyArray<number>,
+  { itemIds, digested }: Readonly<{ itemIds: ReadonlyArray<number>; digested: boolean }>,
   now: number,
   holding: Readonly<Holding>,
   downloadedAt: number | null,
 ): Promise<Withdrawn> {
-  const pending = await unrefreshedItemsOf(ports.db, itemIds, downloadedAt);
+  const due = digested
+    ? sql`(${unrefreshed(downloadedAt)}) and ${hasOlderDigest(items.id)}`
+    : unrefreshed(downloadedAt);
+  const pending = await unrefreshedItemsOf(ports.db, itemIds, due);
 
   return inTurn(batchesOf(pending, REFRESH_BATCH_ITEMS), (ids) =>
-    refreshedBatch(ports, ids, now, holding, downloadedAt),
+    refreshedBatch(ports, ids, now, holding, due),
   );
 }

@@ -22,11 +22,33 @@ async function fromMenu(page: Page, name: string): Promise<void> {
   await expect(page).toHaveTitle(titled(name));
 }
 
+async function openedWithOneList(page: Page): Promise<void> {
+  const session = "**/api/session";
+  const lists: Array<string> = [];
+
+  page.on("request", (request) => {
+    const { pathname, search } = new URL(request.url());
+
+    if (pathname === "/api/items") lists.push(search);
+  });
+
+  const listed = page.waitForRequest((request) => new URL(request.url()).pathname === "/api/items");
+
+  await page.route(session, async (route) => {
+    await listed;
+    await route.continue();
+  });
+  await page.goto("/?view=all");
+  await expect(page.getByRole("main")).toContainText(THREAD_TITLE);
+  await page.unroute(session);
+  expect(lists).toHaveLength(1);
+}
+
 export async function everyPage(page: Page, kept: Readonly<Kept>): Promise<void> {
   const main = page.getByRole("main");
   const heading = (name: string) => page.getByRole("heading", { level: 1, name, exact: true });
 
-  await page.goto("/?view=all");
+  await openedWithOneList(page);
   await fromMainPages(page, PAGE.index.label, titled(PAGE.index.title));
   await expect(main.getByRole("link", { name: THREAD_TOPIC })).toBeVisible();
   await fromMainPages(page, PAGE.highlights.label, titled(PAGE.highlights.title));

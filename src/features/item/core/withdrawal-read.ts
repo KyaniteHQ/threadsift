@@ -1,10 +1,12 @@
-import { and, eq, getTableColumns, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, eq, getTableColumns, isNotNull, isNull, notInArray, or, sql } from "drizzle-orm";
 
+import { suppliedRead } from "../../../core/digest-state/supplied-digest.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import { libraryHoldRead } from "../../../core/library-hold/restore-hold.ts";
 import {
   digestXPosts,
+  digests,
   highlights,
   itemRevisions,
   items,
@@ -64,7 +66,12 @@ function passageReads(db: Database, itemId: number) {
     db
       .select({ id: media.id, key: media.fileKey })
       .from(media)
-      .where(and(eq(media.itemId, itemId), isNotNull(media.fileKey))),
+      .where(
+        and(
+          eq(media.itemId, itemId),
+          or(isNotNull(media.fileKey), and(eq(media.role, "photo"), eq(media.outcome, "failed"))),
+        ),
+      ),
   ] as const;
 }
 
@@ -98,17 +105,23 @@ function authorsShownReads(db: Database, itemId: number) {
 }
 
 export async function replyWithdrawalRead(db: Database, itemId: number) {
-  const [copies, hold, [item], held, staying, stored, authors, posts, replies] = await db.batch([
-    copiesOf(db, itemId),
-    ...stateReads(db, itemId),
-    ...markedCommentReads(db, itemId),
-    db
-      .select({ id: threadComments.id, body: threadComments.body, kept: threadComments.kept })
-      .from(threadComments)
-      .where(xRepliesOf(itemId))
-      .orderBy(threadComments.position),
-    ...authorsShownReads(db, itemId),
-  ] as const);
+  const [copies, hold, [item], held, staying, stored, authors, posts, replies, digest, supplied] =
+    await db.batch([
+      copiesOf(db, itemId),
+      ...stateReads(db, itemId),
+      ...markedCommentReads(db, itemId),
+      db
+        .select({ id: threadComments.id, body: threadComments.body, kept: threadComments.kept })
+        .from(threadComments)
+        .where(xRepliesOf(itemId))
+        .orderBy(threadComments.position),
+      ...authorsShownReads(db, itemId),
+      db
+        .select({ title: digests.title, summary: digests.summary, keyPoints: digests.keyPoints })
+        .from(digests)
+        .where(eq(digests.itemId, itemId)),
+      suppliedRead(db, itemId),
+    ] as const);
 
   return {
     copies,
@@ -116,6 +129,8 @@ export async function replyWithdrawalRead(db: Database, itemId: number) {
     item,
     comments: { held, staying },
     stored,
+    digests: [...digest, ...supplied],
+    supplied: supplied.flatMap(({ keptComments }) => keptComments),
     shown: { authors, posts, replies },
   };
 }
@@ -140,7 +155,15 @@ export async function passageWithdrawalRead(db: Database, itemId: number) {
     ...markedCommentReads(db, itemId),
     ...passageReads(db, itemId),
     ...authorsShownReads(db, itemId),
-    db.select({ id: digestXPosts.id }).from(digestXPosts).where(eq(digestXPosts.itemId, itemId)),
+    db
+      .select({
+        id: digestXPosts.id,
+        older: sql<boolean>`${digests.generation} < ${items.generation}`.mapWith(Boolean),
+      })
+      .from(digestXPosts)
+      .innerJoin(digests, eq(digests.itemId, digestXPosts.itemId))
+      .innerJoin(items, eq(items.id, digestXPosts.itemId))
+      .where(eq(digestXPosts.itemId, itemId)),
   ] as const);
 
   return {
@@ -154,5 +177,29 @@ export async function passageWithdrawalRead(db: Database, itemId: number) {
 }
 
 export function repliesStored(db: Database, itemId: number, ids: ReadonlyArray<string>) {
-  return db.$count(threadComments, and(xRepliesOf(itemId), among(threadComments.id, ids)));
+  const stored = () =>
+    db
+      .select({ id: threadComments.id })
+      .from(threadComments)
+      .where(and(xRepliesOf(itemId), among(threadComments.id, ids)));
+  const marked = db
+    .selectDistinct({ id: sql<string>`${highlights.commentId}`.as("id") })
+    .from(highlights)
+    .where(
+      and(
+        eq(highlights.itemId, itemId),
+        among(highlights.commentId, ids),
+        notInArray(highlights.commentId, stored()),
+      ),
+    );
+
+  return db.$count(stored().unionAll(marked).as("removed"));
+}
+
+export function markedXReplies(db: Database) {
+  return db
+    .select({ itemId: highlights.itemId, id: sql<string>`${highlights.commentId}`.as("id") })
+    .from(highlights)
+    .innerJoin(items, eq(items.id, highlights.itemId))
+    .where(and(eq(items.source, "x"), isNotNull(highlights.commentId)));
 }
