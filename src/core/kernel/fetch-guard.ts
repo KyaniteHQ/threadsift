@@ -10,6 +10,7 @@ import type { Network, NetworkFailureReason, NetworkResponse, RequestHeaders } f
 
 const MAX_REDIRECTS = 20;
 const DEADLINE_REASON = "deadline";
+const HOP_DEADLINE_TURNS = 32;
 const REDIRECT_STATUSES: ReadonlySet<number> = new Set([301, 302, 303, 307, 308]);
 const DEFAULT_BODY_BYTES = 512 * 1024;
 const NO_HEADERS: RequestHeaders = {};
@@ -121,6 +122,20 @@ async function readBody<Answer>(
   };
 }
 
+function startHopDeadline(passed: () => void): () => void {
+  const wait = (turnsLeft: number): ReturnType<typeof setTimeout> =>
+    setTimeout(() => {
+      if (turnsLeft === 1) passed();
+      else timer = wait(turnsLeft - 1);
+    }, HOP_DEADLINE_MS / HOP_DEADLINE_TURNS);
+
+  let timer = wait(HOP_DEADLINE_TURNS);
+
+  return () => {
+    clearTimeout(timer);
+  };
+}
+
 async function requestHop<Answer>(
   network: Network,
   url: string,
@@ -133,9 +148,9 @@ async function requestHop<Answer>(
 
   const controller = new AbortController();
 
-  const timer = setTimeout(() => {
+  const stopHopDeadline = startHopDeadline(() => {
     controller.abort(DEADLINE_REASON);
-  }, HOP_DEADLINE_MS);
+  });
 
   try {
     const response = await network.get(
@@ -158,7 +173,7 @@ async function requestHop<Answer>(
 
     return failed(failureOf(deadlineHit, error instanceof NetworkFailure ? error.reason : null));
   } finally {
-    clearTimeout(timer);
+    stopHopDeadline();
     controller.abort();
   }
 }

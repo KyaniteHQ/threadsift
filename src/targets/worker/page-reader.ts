@@ -2,6 +2,6 @@ import { pageReaderOver } from "../../core/kernel/page-reader.ts";
 import type { PageReader } from "../../core/kernel/page-reader.ts";
 import { answerPage } from "../../features/fetch/core/page-answer.ts";
 
-const MAX_HTML_BYTES = 900 * 1024;
+const HTML_LIMITS = { bytes: 900 * 1024, tags: 60_000 } as const;
 
-export const workerPageReader: PageReader = pageReaderOver(MAX_HTML_BYTES, { ask: answerPage });
+export const workerPageReader: PageReader = pageReaderOver(HTML_LIMITS, { ask: answerPage });

@@ -140,7 +140,7 @@ export function threadPageReader(): PageReader & { readonly stop: () => void } {
   const threads = new PageThreads();
 
   return {
-    ...pageReaderOver(MAX_HTML_BYTES, threads),
+    ...pageReaderOver({ bytes: MAX_HTML_BYTES, tags: Number.POSITIVE_INFINITY }, threads),
     stop: () => {
       threads.stop();
     },

@@ -1,11 +1,15 @@
 import assert from "node:assert/strict";
 
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, it, vi } from "vitest";
+import { z } from "zod";
 
-import { claimNextDue } from "../src/core/compose/jobs.ts";
+import { claimNextDue, runJob } from "../src/core/compose/jobs.ts";
 import { GITHUB_WAIT } from "../src/core/contract/job-contract.ts";
 import { HOUR_MS } from "../src/core/contract/time-units.ts";
+import { digestSupplied } from "../src/core/digest-state/supplied-digest.ts";
 import type { ClaimedIntakeJob } from "../src/core/jobs/job-outcome.ts";
+import { items } from "../src/core/schema/schema.ts";
 import { fetchHandler } from "../src/features/fetch/core/fetch-job.ts";
 import { readJob } from "../src/features/fetch/core/fetch-read.ts";
 import { outcomeOfFetched } from "../src/features/fetch/core/fetch-settle.ts";
@@ -13,11 +17,26 @@ import { pluginPage } from "../src/features/fetch/core/plugin-fetch.ts";
 import { atClock } from "./clock-fixtures.ts";
 import { recordingFetcher } from "./fetcher-record.ts";
 import { Instance } from "./instance.ts";
-import { paste } from "./library-fixtures.ts";
+import { paste, until } from "./library-fixtures.ts";
+import { keepPassage, textHolding } from "./lost-highlight-fixtures.ts";
 import { outsideServer } from "./outside-server.ts";
 import { readerOf, redditAddressOf, threadOf } from "./reader-thread-fixtures.ts";
 
 const DEADLINE_MS = 10_000;
+
+const PASSAGE = "the passage that was kept";
+
+const SENT_LATER = {
+  title: "Growing",
+  topic: "Reading",
+  tags: ["sent"],
+  summary: "A Digest that came with the link.",
+  keyPoints: ["One point"],
+};
+
+const TOO_MANY_BYTES = 6 * 1024 * 1024;
+
+const JobIdSchema = z.object({ id: z.number() });
 
 const webPage = (bytes: number) =>
   `<!doctype html><title>From the site</title><!--${"x".repeat(bytes)}--><article>${"<p>What the site itself says about its own subject.</p>".repeat(20)}</article>`;
@@ -43,9 +62,7 @@ describe("what a fetch job reads, and from whom", () => {
     await outside.stop();
   });
 
-  const claimedFetch = async (itemId: number, address: string): Promise<ClaimedIntakeJob> => {
-    const later = Date.now() + 2 * HOUR_MS;
-
+  const insertFetch = (itemId: number, address: string, later: number) => {
     instance.database.exec(
       `insert into jobs (kind, item_id, address, state, attempts, next_attempt_at, claim_expires)
          values ('fetch', ?, ?, 'running', 0, 1, ?)`,
@@ -53,6 +70,12 @@ describe("what a fetch job reads, and from whom", () => {
       address,
       later - HOUR_MS,
     );
+  };
+
+  const claimedFetch = async (itemId: number, address: string): Promise<ClaimedIntakeJob> => {
+    const later = Date.now() + 2 * HOUR_MS;
+
+    insertFetch(itemId, address, later);
 
     const job = await atClock(
       () => later,
@@ -138,6 +161,68 @@ describe("what a fetch job reads, and from whom", () => {
 
       assert.ok(left.kind === "fetched" && left.fetched.status === "ok");
       assert.equal(left.fetched.found.title, "From the site");
+    } finally {
+      await site.stop();
+    }
+  });
+
+  it("keeps the saved text, author, Highlights and a Digest that came with the link when the page has grown too large to read", async () => {
+    let bytes = 0;
+    const site = await outsideServer(
+      () =>
+        new Response(
+          webPage(bytes).replace(
+            "<article>",
+            `<meta name="author" content="Ada">$&<p>${textHolding(PASSAGE)}</p>`,
+          ),
+          { headers: { "content-type": "text/html" } },
+        ),
+    );
+    const address = "https://example.com/growing";
+    const id = await paste(instance, "growing", { title: "Growing" });
+    const readAgain = async () => {
+      const later = Date.now() + 2 * HOUR_MS;
+
+      insertFetch(id, address, later);
+
+      const [job] = instance.database.rows(
+        JobIdSchema,
+        "select max(id) as id from jobs where kind = 'fetch' and item_id = ?",
+        id,
+      );
+
+      assert.ok(job !== undefined);
+      await atClock(
+        () => later,
+        () => runJob({ ...instance.core, network: site.network }, job.id),
+      );
+
+      return instance.detail(id);
+    };
+
+    try {
+      const read = await readAgain();
+
+      assert.equal(read.author, "Ada");
+      await keepPassage(instance, id, PASSAGE);
+      bytes = TOO_MANY_BYTES;
+
+      const held = await instance.detail(id);
+
+      await instance.core.db.batch(digestSupplied(instance.core.db, eq(items.id, id), SENT_LATER));
+
+      const grown = await readAgain();
+
+      assert.equal(site.asked.length, 2);
+      assert.deepEqual(
+        [grown.fetch, grown.author, grown.kind, grown.postText, grown.highlights.items],
+        ["ok", held.author, "article", held.postText, held.highlights.items],
+      );
+      await until(
+        "the Digest sent with the link is stored",
+        () => instance.detail(id),
+        ({ digest }) => digest?.summary === SENT_LATER.summary,
+      );
     } finally {
       await site.stop();
     }
@@ -242,7 +327,7 @@ describe("what a fetch job reads, and from whom", () => {
     const id = await paste(instance, "limited", { title: "Limited" });
     const job = await claimedFetch(id, "https://example.com/limited");
     const armed = vi.spyOn(AbortSignal, "timeout");
-    const until = Date.now() + HOUR_MS;
+    const waitsUntil = Date.now() + HOUR_MS;
 
     vi.spyOn(instance.core.network, "get").mockImplementation(outside.network.get);
     await fetchHandler.attempt(instance.core, job);
@@ -256,7 +341,7 @@ describe("what a fetch job reads, and from whom", () => {
               outcomeOfFetched(
                 instance.core,
                 { ...job, attempts },
-                { status: "waiting", until, limited, wait: GITHUB_WAIT },
+                { status: "waiting", until: waitsUntil, limited, wait: GITHUB_WAIT },
                 AbortSignal.timeout(DEADLINE_MS),
               ),
             ),
@@ -266,10 +351,10 @@ describe("what a fetch job reads, and from whom", () => {
         (outcome) => "deferredUntil" in outcome && [outcome.deferredUntil, outcome.countsAttempt],
       );
 
-    assert.deepEqual(await outcomes(true), [[until, true], [until, true], false]);
+    assert.deepEqual(await outcomes(true), [[waitsUntil, true], [waitsUntil, true], false]);
     assert.deepEqual(
       await outcomes(false),
-      [0, 1, 2].map(() => [until, false]),
+      [0, 1, 2].map(() => [waitsUntil, false]),
     );
   });
 });

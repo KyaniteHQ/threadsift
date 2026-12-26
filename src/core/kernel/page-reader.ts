@@ -37,15 +37,34 @@ export interface PageSource {
 
 export interface PageReader {
   readonly maxHtmlBytes: number;
+  readonly readablePart: (html: string) => string;
   readonly title: (html: string, deadline: AbortSignal) => Promise<string>;
   readonly article: (html: string, url: string, deadline: AbortSignal) => Promise<ArticleReading>;
   readonly page: (page: SuppliedPage, deadline: AbortSignal) => Promise<ArticleReading>;
   readonly words: (markdown: string, deadline: AbortSignal) => Promise<number>;
 }
 
-export function pageReaderOver(maxHtmlBytes: number, source: Readonly<PageSource>): PageReader {
+interface HtmlLimits {
+  readonly bytes: number;
+  readonly tags: number;
+}
+
+function withinTags(html: string, most: number): string {
+  let end = -1;
+
+  for (let tags = 0; tags <= most; tags += 1) {
+    end = html.indexOf("<", end + 1);
+
+    if (end === -1) return html;
+  }
+
+  return html.slice(0, end);
+}
+
+export function pageReaderOver(limits: HtmlLimits, source: Readonly<PageSource>): PageReader {
   return {
-    maxHtmlBytes,
+    maxHtmlBytes: limits.bytes,
+    readablePart: (html) => withinTags(html, limits.tags),
     title: (html, deadline) => source.ask({ kind: "title", html }, deadline),
     article: (html, url, deadline) => source.ask({ kind: "article", html, url }, deadline),
     page: (page, deadline) => source.ask({ kind: "page", page }, deadline),
