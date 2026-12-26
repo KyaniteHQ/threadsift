@@ -117,6 +117,8 @@ export function loggedOverview(
 }
 
 export function loggedRelated(db: Database, itemId: number, picks: number) {
+  if (picks === 0) return [];
+
   return appended(
     db,
     "related",

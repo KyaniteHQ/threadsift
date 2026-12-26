@@ -73,6 +73,9 @@ describe("each change of the library queues the Vault notes that show it", () =>
       .map(({ note }) => note);
   };
 
+  const queuedByDigest = (summary: string) =>
+    queuedBy(() => paste(instance, "new", { title: "New", topic: "Stones", summary }));
+
   const month = () =>
     instance.database.rows(
       QueuedSchema,
@@ -167,5 +170,26 @@ describe("each change of the library queues the Vault notes that show it", () =>
     });
 
     holdsAll(queued, [`topic ${String(empty)}`, "index 0"]);
+  });
+
+  it("queues the Index for the first Digest of an Item, and not for one that keeps its Topic", async () => {
+    assert.ok((await queuedByDigest("First.")).includes("index 0"));
+    assert.ok(!(await queuedByDigest("Second.")).includes("index 0"));
+  });
+
+  it("queues the Items that link to a deleted Item, its Topic and the Index", async () => {
+    const gone = await paste(instance, "gone", { title: "Gone", topic: "Stones" });
+
+    seedPair(instance, second, gone, 0, "Both are about stones.");
+
+    const queued = await queuedBy(async () => {
+      assert.equal((await instance.send("DELETE", `/api/items/${String(gone)}`)).status, 204);
+    });
+
+    holdsAll(queued, [
+      `item ${String(second)}`,
+      `topic ${String(topicId(instance, "Stones"))}`,
+      "index 0",
+    ]);
   });
 });

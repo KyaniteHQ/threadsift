@@ -11,7 +11,7 @@ export function relatedRowsDropped(db: Database, dropped: SQL | undefined) {
   return db.delete(relatedItems).where(sql`${dropped}`);
 }
 
-export function relatedLinksDropped(db: Database, dropped: SQL) {
+function linksDropped(db: Database, dropped: SQL) {
   const sources = sql`select ${relatedItems.itemId} from ${relatedItems} where ${dropped}`;
 
   return [
@@ -22,6 +22,17 @@ export function relatedLinksDropped(db: Database, dropped: SQL) {
     ...STALE.itemChanged(db, sql`${items.id} in (${sources})`),
     relatedRowsDropped(db, dropped),
   ] as const;
+}
+
+export function relatedOfItemsDropped(db: Database, itemIds: SQL) {
+  return linksDropped(db, sql`${relatedItems.itemId} in (${itemIds})`);
+}
+
+export function relatedAroundItemsDropped(db: Database, itemIds: SQL) {
+  return linksDropped(
+    db,
+    sql`${relatedItems.itemId} in (${itemIds}) or ${relatedItems.relatedId} in (${itemIds})`,
+  );
 }
 
 export function relatedWithdrawn(db: Database, itemId: number) {

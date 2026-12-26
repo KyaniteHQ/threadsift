@@ -1,4 +1,5 @@
 import { and, eq, exists, gte, lt, sql } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
 
 import { BUDGET_SPENT } from "../../../core/contract/agent-token-contract.ts";
 import type { BudgetSpent, TokenBudget } from "../../../core/contract/agent-token-contract.ts";
@@ -11,6 +12,7 @@ import { startedAhead } from "../../../core/kernel/in-order.ts";
 import { storedAddresses } from "../../../core/kernel/link-naming.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
+import type { Change } from "../../../core/library-hold/change.ts";
 import { unlessHeld } from "../../../core/library-hold/restore-hold.ts";
 import type { Closed } from "../../../core/library-hold/restore-hold.ts";
 import { agentTokens, itemAliases, items } from "../../../core/schema/schema.ts";
@@ -61,13 +63,14 @@ export function tokenItemsToday(
   );
 }
 
-export function dailyBudgetGuard(
+interface Adding {
+  readonly addedByToken: number | null;
+  readonly savedAt: number;
+}
+
+function dailyBudgetGuard(
   db: Database,
-  {
-    addedByToken,
-    normalizedUrl,
-    savedAt,
-  }: Readonly<{ addedByToken: number | null; normalizedUrl: string; savedAt: number }>,
+  { addedByToken, normalizedUrl, savedAt }: Readonly<Adding & { normalizedUrl: string }>,
 ) {
   if (addedByToken === null) return insertGuard(db, sql`1`, "budget");
 
@@ -93,7 +96,15 @@ export function dailyBudgetGuard(
   return insertGuard(db, sql`${held} or ${within}`, "budget");
 }
 
-export function budgetKeptGuard(db: Database, tokenId: number, now: number) {
+export function addedWithinBudget<Insert extends BatchItem<"sqlite">>(
+  db: Database,
+  adding: Readonly<Adding & { normalizedUrl: string }>,
+  insert: Insert,
+) {
+  return [dailyBudgetGuard(db, adding), insert] as const;
+}
+
+function budgetKeptGuard(db: Database, tokenId: number, now: number) {
   const kept = exists(
     db
       .select({ one: sql`1` })
@@ -107,6 +118,16 @@ export function budgetKeptGuard(db: Database, tokenId: number, now: number) {
   );
 
   return insertGuard(db, kept, "budget");
+}
+
+export function groupWithinBudget<Result>(
+  db: Database,
+  { addedByToken, savedAt }: Readonly<Adding>,
+  group: Change<Result>,
+): Change<Result> {
+  if (addedByToken === null) return group;
+
+  return { ...group, writes: [...group.writes, budgetKeptGuard(db, addedByToken, savedAt)] };
 }
 
 async function refusedBudget(db: Database, tokenId: number): Promise<BudgetSpent | UnknownToken> {

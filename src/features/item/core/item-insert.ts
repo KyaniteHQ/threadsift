@@ -3,7 +3,7 @@ import type { Link } from "../../../core/contract/links.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { Change } from "../../../core/library-hold/change.ts";
 import { items } from "../../../core/schema/schema.ts";
-import { dailyBudgetGuard } from "../../access/core/agent-token-budget.ts";
+import { addedWithinBudget } from "../../access/core/agent-token-budget.ts";
 import type { Settled } from "./settle.ts";
 
 export function itemInsert(
@@ -14,14 +14,14 @@ export function itemInsert(
     savedAt,
     addedByToken,
     fetched,
-    budgetCheckedAfter = false,
+    inGroup = false,
   }: Readonly<{
     link: Readonly<Link>;
     originalUrl: string;
     savedAt: number;
     addedByToken: number | null;
     fetched?: Readonly<Settled> | undefined;
-    budgetCheckedAfter?: boolean;
+    inGroup?: boolean;
   }>,
 ): Change<boolean> {
   const inserted = db
@@ -40,9 +40,9 @@ export function itemInsert(
 
   return {
     before: [],
-    writes: budgetCheckedAfter
+    writes: inGroup
       ? [inserted]
-      : [dailyBudgetGuard(db, { addedByToken, normalizedUrl, savedAt }), inserted],
+      : addedWithinBudget(db, { addedByToken, normalizedUrl, savedAt }, inserted),
     read: (resultOf) => resultOf(inserted).length > 0,
   };
 }

@@ -45,7 +45,7 @@
     "pins": ["src/features/wiki/core/"],
     "disagreementPins": ["src/features/wiki/core/"],
     "logEntries": ["src/core/log/log-writes.ts"],
-    "logStart": ["src/features/wiki/core/"],
+    "logStart": ["src/core/log/"],
     "proposals": ["src/features/wiki/core/proposal-lifecycle.ts"],
     "mergeRuns": ["src/features/wiki/core/proposal-lifecycle.ts"],
     "tagMergeProposals": ["src/features/wiki/core/proposal-lifecycle.ts"],
@@ -135,7 +135,7 @@
       "vault"
     ],
     "suppliedDigests": ["digest", "backup"],
-    "relatedItems": ["vault-queue", "item", "wiki"],
+    "relatedItems": ["vault-queue", "item"],
     "topics": ["kernel", "jobs", "digest-state", "vault-queue", "log", "item", "related", "vault"],
     "tags": ["kernel", "digest-state", "item", "related", "item-note"],
     "itemTags": ["kernel", "item", "related", "item-note", "wiki"],
@@ -163,8 +163,7 @@
     "redditAccount": ["compose"],
     "vaultSettings": ["vault-queue", "compose"],
     "mirrorNotes": ["vault"],
-    "xApiSettings": ["compose"],
-    "xVerifications": ["x"]
+    "xApiSettings": ["compose"]
   },
   "triggerWrites": {
     "ai_settings_revision": ["settings"],
@@ -206,7 +205,7 @@
     "library-hold": ["change.ts", "library-identity.ts", "restore-hold.ts"],
     "stored-files": ["file-pages.ts", "file-removal.ts", "item-file-objects.ts"],
     "ai-tasks": ["ai-task-lifecycle.ts", "ai-task-state.ts", "ai-task-text.ts"],
-    "x-verifications": ["x-verification-rows.ts"],
+    "x-verifications": ["x-verification-read.ts", "x-verification-rows.ts"],
     "jobs": [
       "item-status.ts",
       "job-close.ts",
@@ -233,7 +232,7 @@
       "supplied-digest.ts"
     ],
     "vault-queue": ["vault-queue.ts", "vault-stale.ts"],
-    "log": ["log-writes.ts"],
+    "log": ["log-read.ts", "log-writes.ts"],
     "access": [
       "agent-token-budget.ts",
       "bearer.ts",
@@ -307,7 +306,6 @@
       "disagreement-job.ts",
       "item-withdrawn.ts",
       "known-disagreements.ts",
-      "log-page.ts",
       "merge-accept.ts",
       "proposal-job.ts",
       "proposal-kinds.ts",
@@ -345,10 +343,10 @@
     "library-hold",
     "stored-files",
     "ai-tasks",
-    "x-verifications",
     "jobs",
     "export-runs",
     "digest-state",
+    "x-verifications",
     "vault-queue",
     "log"
   ],
@@ -359,10 +357,10 @@
     "library-hold",
     "stored-files",
     "ai-tasks",
-    "x-verifications",
     "jobs",
     "export-runs",
     "digest-state",
+    "x-verifications",
     "vault-queue",
     "log",
     "access",

@@ -20,6 +20,7 @@ afterAll(() => instance.close());
 it.each([
   { kind: "fetch", address: "https://example.com/1", work: "2 minutes of reading", minutes: 4 },
   { kind: "digest", address: null, work: "a linked page and a model call", minutes: 14 },
+  { kind: "related_pick", address: null, work: "a model call", minutes: 12 },
 ])(
   "a claimed $kind job is held for $work and 2 minutes more",
   async ({ kind, address, minutes }) => {
