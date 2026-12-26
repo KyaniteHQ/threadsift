@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 
 import { describe, it } from "vitest";
 
+import { joinedBytes } from "../src/core/contract/encoding.ts";
 import {
   RESTORE_DIRECTORY_ENTRIES,
   restoreDirectoryLimits,
 } from "../src/core/contract/restore-contract.ts";
 import { readDirectory } from "../src/features/backup/core/zip-directory.ts";
-import { entryBytes } from "../src/features/backup/core/zip-read.ts";
+import { ZipRefused, entryBytes } from "../src/features/backup/core/zip-read.ts";
 import type { ZipSource } from "../src/features/backup/core/zip-read.ts";
 import { endOfArchive, packFiles } from "../src/features/backup/core/zip.ts";
 import { listedByPython } from "./python-zip.ts";
@@ -76,5 +77,47 @@ describe("the zip the Export writes is a store-mode zip, with ZIP64 records once
     assert.ok(entry !== undefined);
     assert.equal(entry.headerOffset, FAR_OFFSET);
     assert.equal(new TextDecoder().decode(await entryBytes(source, entry)), "far away");
+  });
+});
+
+const refusalOf = async (zip: Uint8Array) => {
+  try {
+    await directoryOf(zip);
+  } catch (error) {
+    assert.ok(error instanceof ZipRefused);
+
+    return error.message;
+  }
+
+  return null;
+};
+
+describe("the directory of an uploaded zip", () => {
+  const MANIFEST = fileOf("root/threadsift.json");
+
+  it("is refused when it lists fewer entries than the zip says", async () => {
+    const { data, directory } = packFiles([MANIFEST], { offset: 0, dos: ZIP_DOS });
+    const end = endOfArchive({
+      entries: 2,
+      directoryOffset: data.length,
+      directorySize: directory.length,
+    });
+
+    assert.equal(
+      await refusalOf(joinedBytes([data, directory, end])),
+      "The central directory does not match the end record",
+    );
+  });
+
+  it("is refused when two entries have one name, or stand in two folders", async () => {
+    assert.equal(await refusalOf(zipOfFiles([MANIFEST])), null);
+    assert.equal(
+      await refusalOf(zipOfFiles([MANIFEST, MANIFEST])),
+      "The zip holds two entries of one name",
+    );
+    assert.equal(
+      await refusalOf(zipOfFiles([MANIFEST, fileOf("other/items.jsonl")])),
+      "The entries of the zip do not share one root folder",
+    );
   });
 });
