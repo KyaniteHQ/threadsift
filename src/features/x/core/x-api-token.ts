@@ -17,8 +17,7 @@ import type {
   XApiTokenInput,
   XApiVerifyResult,
 } from "../../../core/contract/x-api-contract.ts";
-import { enqueueRows } from "../../../core/jobs/job-rows.ts";
-import { waitingFetches, wokenJobs } from "../../../core/jobs/job-waiting.ts";
+import { writeWakingFetches } from "../../../core/jobs/job-waiting.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { SEALED_AS, sealedCredentialState } from "../../../core/kernel/sealed-secret.ts";
 import { xApiSettings } from "../../../core/schema/schema.ts";
@@ -128,27 +127,28 @@ export async function saveXApiLimits(
   { previous, ...limits }: Readonly<XApiLimitsWrite>,
 ) {
   const { db } = ports;
-  const [, written, woken] = await db.batch([
-    db.insert(xApiSettings).values({ id: 1 }).onConflictDoNothing(),
-    db
-      .update(xApiSettings)
-      .set(limits)
-      .where(
-        and(
-          eq(xApiSettings.id, 1),
-          previous && eq(xApiSettings.itemLimitMicros, previous.itemLimitMicros),
-          previous && eq(xApiSettings.dayLimitMicros, previous.dayLimitMicros),
-          previous && eq(xApiSettings.checkLimitMicros, previous.checkLimitMicros),
-        ),
-      )
-      .returning({ id: xApiSettings.id }),
-    wokenJobs(db, Date.now(), waitingFetches("x-api-budget"), sql`changes() > 0`).returning(),
-  ]);
+  const saving = db
+    .update(xApiSettings)
+    .set(limits)
+    .where(
+      and(
+        eq(xApiSettings.id, 1),
+        previous && eq(xApiSettings.itemLimitMicros, previous.itemLimitMicros),
+        previous && eq(xApiSettings.dayLimitMicros, previous.dayLimitMicros),
+        previous && eq(xApiSettings.checkLimitMicros, previous.checkLimitMicros),
+      ),
+    )
+    .returning({ id: xApiSettings.id });
 
-  await enqueueRows(ports, woken);
+  const resultOf = await writeWakingFetches(ports, "x-api-budget", {
+    writes: [db.insert(xApiSettings).values({ id: 1 }).onConflictDoNothing(), saving],
+    when: sql`changes() > 0`,
+    now: Date.now(),
+  });
+  const saved = resultOf?.(saving) ?? [];
 
   const settings = await readXApiSettings(ports);
-  return written.length === 0 ? ({ reason: "limits-changed", settings } as const) : settings;
+  return saved.length === 0 ? ({ reason: "limits-changed", settings } as const) : settings;
 }
 
 export async function verifyXApiToken(

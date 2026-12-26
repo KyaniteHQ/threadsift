@@ -5,8 +5,10 @@ import type { BatchItem } from "drizzle-orm/batch";
 import { GROK_BOT_EXECUTOR, UNANSWERED, answeredOrClosed } from "../ai-tasks/ai-task-state.ts";
 import { GROK_BOT_WAIT, INTAKE_JOB_KINDS, ITEM_JOB_KINDS } from "../contract/job-contract.ts";
 import type { JobKind, WaitReason } from "../contract/job-contract.ts";
+import { resultsOf } from "../kernel/batch-results.ts";
+import type { ResultOf } from "../kernel/batch-results.ts";
 import type { Database } from "../kernel/database.ts";
-import { guardedBatch } from "../kernel/guards.ts";
+import { guardedResults } from "../kernel/guards.ts";
 import { jobIs, jobOpen } from "../schema/job-tables.ts";
 import { listed } from "../schema/schema-checks.ts";
 import { aiTasks, items, jobs } from "../schema/schema.ts";
@@ -108,26 +110,26 @@ export function wokenBotWaits(
   );
 }
 
-export async function enqueueWoken(
+export async function enqueueOldestWaitingFetch(
   ports: Readonly<Pick<JobPorts, "db" | "jobs">>,
+  reason: WaitReason,
   now: number,
-  where: SQL,
-  which: "oldest" | "all",
 ): Promise<void> {
-  const due = ports.db
+  const due = await ports.db
     .select({ id: jobs.id })
     .from(jobs)
-    .where(and(where, lte(jobs.nextAttemptAt, now)))
-    .orderBy(asc(jobs.id));
+    .where(and(waitingFetches(reason), lte(jobs.nextAttemptAt, now)))
+    .orderBy(asc(jobs.id))
+    .limit(1);
 
-  await enqueueRows(ports, await (which === "oldest" ? due.limit(1) : due));
+  await enqueueRows(ports, due);
 }
 
 export function waitingFetches(reason: WaitReason): SQL {
   return sql`(${eq(jobs.kind, "fetch")} and ${waitingFor(reason)})`;
 }
 
-export async function wakeWaitingFetches(
+export async function writeWakingFetches(
   ports: Readonly<Pick<JobPorts, "db" | "jobs">>,
   reason: WaitReason,
   {
@@ -141,12 +143,16 @@ export async function wakeWaitingFetches(
     held?: SQL | undefined;
     now: number;
   }>,
-): Promise<void> {
-  const waiting = waitingFetches(reason);
-  const written = await guardedBatch(ports.db, held, [
-    ...writes,
-    wokenJobs(ports.db, now, waiting, when),
-  ]);
+): Promise<ResultOf | null> {
+  const woken = wokenJobs(ports.db, now, waitingFetches(reason), when).returning({ id: jobs.id });
+  const batch = [...writes, woken];
+  const results = await guardedResults(ports.db, held, batch);
 
-  if (written) await enqueueWoken(ports, now, waiting, "all");
+  if (results === null) return null;
+
+  const resultOf = resultsOf(batch, results);
+
+  await enqueueRows(ports, resultOf(woken));
+
+  return resultOf;
 }

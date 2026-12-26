@@ -5,13 +5,13 @@ import { REDDIT_WAIT } from "../../../core/contract/job-contract.ts";
 import { RATE_LIMITED, leftOf, millisecondsOf } from "../../../core/contract/reddit-http.ts";
 import type { RedditAnswer } from "../../../core/contract/reddit-http.ts";
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
-import { enqueueWoken, wakeWaitingFetches, wokenJobs } from "../../../core/jobs/job-waiting.ts";
+import { writeWakingFetches } from "../../../core/jobs/job-waiting.ts";
 import { rowById } from "../../../core/kernel/database.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { retryAfterMs } from "../../../core/kernel/retry-after.ts";
 import { ACCOUNT_ROW, redditAccount } from "../../../core/schema/reddit-account-tables.ts";
 import type { AccountRow } from "../../../core/schema/reddit-account-tables.ts";
-import { WAITING, WAIT_CHECK_MS, accountIdle } from "./reddit-account-queue.ts";
+import { WAIT_CHECK_MS, accountIdle } from "./reddit-account-queue.ts";
 
 const REFUSALS_TO_EXPIRE = 3;
 
@@ -122,7 +122,7 @@ export async function connectAccount(
     connectedAt: now,
   } as const;
 
-  await wakeWaitingFetches(ports, REDDIT_WAIT, {
+  await writeWakingFetches(ports, REDDIT_WAIT, {
     writes: [
       ports.db
         .insert(redditAccount)
@@ -169,7 +169,7 @@ export async function expireAccount(
   request: Readonly<AnswerOf>,
   now: number,
 ): Promise<void> {
-  await wakeWaitingFetches(ports, REDDIT_WAIT, {
+  await writeWakingFetches(ports, REDDIT_WAIT, {
     writes: [
       ports.db
         .update(redditAccount)
@@ -187,7 +187,7 @@ export async function disconnectAccount(
   ports: Readonly<Pick<JobPorts, "db" | "jobs">>,
   now: number,
 ): Promise<void> {
-  await wakeWaitingFetches(ports, REDDIT_WAIT, {
+  await writeWakingFetches(ports, REDDIT_WAIT, {
     writes: [ports.db.delete(redditAccount).where(eq(redditAccount.id, ACCOUNT_ROW))],
     now,
   });
@@ -219,34 +219,34 @@ export async function countRefusal(
 
   const count = sql`json_array_length(${threads})`;
 
-  const [[counted]] = await ports.db.batch([
-    ports.db
-      .update(redditAccount)
-      .set({
-        refusedThreads: threads,
-        refusedCount: count,
-        state: sql`case when ${count} >= ${REFUSALS_TO_EXPIRE} then 'expired' else ${redditAccount.state} end`,
-        stateAt: sql`case when ${count} >= ${REFUSALS_TO_EXPIRE} then ${now} else ${redditAccount.stateAt} end`,
-      })
-      .where(
-        and(
-          ofSession(session),
-          eq(redditAccount.state, "connected"),
-          or(
-            isNull(redditAccount.refusalsClearedAt),
-            lte(redditAccount.refusalsClearedAt, startedAt),
-          ),
+  const counting = ports.db
+    .update(redditAccount)
+    .set({
+      refusedThreads: threads,
+      refusedCount: count,
+      state: sql`case when ${count} >= ${REFUSALS_TO_EXPIRE} then 'expired' else ${redditAccount.state} end`,
+      stateAt: sql`case when ${count} >= ${REFUSALS_TO_EXPIRE} then ${now} else ${redditAccount.stateAt} end`,
+    })
+    .where(
+      and(
+        ofSession(session),
+        eq(redditAccount.state, "connected"),
+        or(
+          isNull(redditAccount.refusalsClearedAt),
+          lte(redditAccount.refusalsClearedAt, startedAt),
         ),
-      )
-      .returning({ state: redditAccount.state }),
-    wokenJobs(ports.db, now, WAITING, expiredSession(ports.db, session)),
-  ]);
+      ),
+    )
+    .returning({ state: redditAccount.state });
+
+  const resultOf = await writeWakingFetches(ports, REDDIT_WAIT, {
+    writes: [counting],
+    when: expiredSession(ports.db, session),
+    now,
+  });
+  const [counted] = resultOf?.(counting) ?? [];
 
   if (counted === undefined) return "ignored";
 
-  if (counted.state !== "expired") return "counted";
-
-  await enqueueWoken(ports, now, WAITING, "all");
-
-  return "expired";
+  return counted.state === "expired" ? "expired" : "counted";
 }

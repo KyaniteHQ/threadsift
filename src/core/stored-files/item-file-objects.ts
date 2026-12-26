@@ -60,7 +60,7 @@ interface Reservation {
   readonly absent: boolean;
 }
 
-export async function reserveFiles(
+async function reservedFiles(
   db: Database,
   run: Readonly<RestoreRow>,
   entries: ReadonlyArray<Reservation>,
@@ -91,11 +91,7 @@ export async function reserveFiles(
 
 type Reserved = typeof itemFileObjects.$inferSelect;
 
-export function publication(
-  db: Database,
-  run: Readonly<RestoreRow>,
-  rows: ReadonlyArray<Reserved>,
-) {
+function publication(db: Database, run: Readonly<RestoreRow>, rows: ReadonlyArray<Reserved>) {
   const expected = JSON.stringify(rows.map(({ id, key, absent }) => [id, key, Number(absent)]));
   const matches = and(
     eq(itemFileObjects.restoreId, run.id),
@@ -107,6 +103,35 @@ export function publication(
     holds: sql`(select count(*) from ${itemFileObjects} where ${matches}) = ${rows.length}`,
     writes: [db.update(itemFileObjects).set({ published: true }).where(matches)],
   };
+}
+
+interface RestoredFiles<File extends Readonly<{ key: string }>> {
+  readonly stored: ReadonlyArray<File>;
+  readonly missing: ReadonlyArray<string>;
+}
+
+export async function restoredFiles<File extends Readonly<{ key: string }>>(
+  db: Database,
+  run: Readonly<RestoreRow>,
+  { stored, missing }: Readonly<RestoredFiles<File>>,
+  put: (targets: ReadonlyArray<File>) => Promise<void>,
+) {
+  const rows = await reservedFiles(db, run, [
+    ...stored.map(({ key }) => ({ key, absent: false })),
+    ...missing.map((key) => ({ key, absent: true })),
+  ]);
+  const places = new Map(rows.map((row) => [row.key, physicalKey(row)]));
+  const targets = stored.map((file) => {
+    const key = places.get(file.key);
+
+    if (key === undefined) throw new Error("Missing Restore file reservation");
+
+    return { ...file, key };
+  });
+
+  await put(targets);
+
+  return { written: targets.map(({ key }) => key), ...publication(db, run, rows) };
 }
 
 const ABANDONED = sql<number>`(published = 0 or restore_id is not (

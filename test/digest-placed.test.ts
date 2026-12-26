@@ -96,7 +96,7 @@ it.each([
   },
 ])("Related Items after a new Digest: $name", ({ now, left, script }) =>
   inLibrary(async (db, rows) => {
-    assert.ok((await commit(db, { related: written(relatedAfterDigest(db, now)) })) !== null);
+    assert.ok((await commit(db, { related: relatedAfterDigest(db, now) })) !== null);
     assert.deepEqual(links(rows), left.toSorted());
     assert.equal(await queuedNote(db, 2), left.includes("2 to 1") ? 0 : 1);
     assert.equal(await queuedNote(db, 3), 0);
@@ -107,7 +107,7 @@ it.each([
 
 it("leaves a pick of Related Items open that no model call belongs to", () =>
   inLibrary(async (db, rows) => {
-    assert.ok((await commit(db, { related: written(relatedAfterDigest(db, SAME)) })) !== null);
+    assert.ok((await commit(db, { related: relatedAfterDigest(db, SAME) })) !== null);
     assert.equal(rows.rowCount("jobs", "id = 1 and state = 'queued'"), 1);
   }, "update jobs set single_call = null where id = 1;"));
 

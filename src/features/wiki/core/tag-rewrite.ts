@@ -5,6 +5,7 @@ import type { BatchItem } from "drizzle-orm/batch";
 import { linkedTagIds } from "../../../core/digest-state/digest-stored.ts";
 import { itemTagsMerged } from "../../../core/digest-state/item-tags.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { statementsOf, together, written } from "../../../core/library-hold/change.ts";
 import { items, itemTags, tags as tagRows } from "../../../core/schema/schema.ts";
 import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 import { itemTagsIndexed } from "../../item/core/search-tags.ts";
@@ -102,15 +103,19 @@ export async function readRewrite(
     itemIds,
     last: itemIds.at(-1) ?? 0,
     moving: sql`(select count(*) from (${moving}))`,
-    writes: [
-      ...STALE.itemChanged(db, sql`${items.id} in (${moving})`),
-      ...relatedOfItemsDropped(db, moving),
-      ...tagMoves(
-        db,
-        { loser: from.id, survivor: into.id },
-        unchanged,
-        mergedTagNames(links, { from, into }),
-      ),
-    ],
+    writes: statementsOf(
+      together({
+        related: relatedOfItemsDropped(db, moving),
+        moves: written([
+          ...STALE.itemChanged(db, sql`${items.id} in (${moving})`),
+          ...tagMoves(
+            db,
+            { loser: from.id, survivor: into.id },
+            unchanged,
+            mergedTagNames(links, { from, into }),
+          ),
+        ]),
+      }),
+    ),
   };
 }

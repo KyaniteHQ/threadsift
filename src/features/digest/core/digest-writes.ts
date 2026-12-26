@@ -7,7 +7,7 @@ import { openingItemJob } from "../../../core/jobs/job-rows.ts";
 import { wokenBotWaits } from "../../../core/jobs/job-waiting.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { providerSet } from "../../../core/kernel/provider-saved.ts";
-import { sequence, statementsOf, written } from "../../../core/library-hold/change.ts";
+import { sequence, statementsOf, together, written } from "../../../core/library-hold/change.ts";
 import { items } from "../../../core/schema/schema.ts";
 import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 import type { keptSelection } from "../../item/core/thread-selection.ts";
@@ -45,15 +45,17 @@ export function digestWrites(db: Database, { stored, placed, kept }: Readonly<Di
   };
 
   return statementsOf(
-    sequence({
-      relatedToOldDigest: written(relatedAfterDigest(db, published)),
-      placedAgainstOldDigest: written(placed.writes(itemId, title)),
-      digest: written(digestReplaced(db, stored)),
-      wiki: written(wikiAfterDigest(db, itemId)),
-      kept: written(kept({ title, summary, tagNames: placed.tagNames })),
-      supplied: written([suppliedDropped(db, eq(items.id, itemId))]),
-      marker: written([markDigest(db, itemId, null)]),
-      vault: written(STALE.itemChanged(db, eq(items.id, itemId))),
+    together({
+      related: relatedAfterDigest(db, published),
+      digest: sequence({
+        placedAgainstOldDigest: written(placed.writes(itemId, title)),
+        digest: written(digestReplaced(db, stored)),
+        wiki: written(wikiAfterDigest(db, itemId)),
+        kept: written(kept({ title, summary, tagNames: placed.tagNames })),
+        supplied: written([suppliedDropped(db, eq(items.id, itemId))]),
+        marker: written([markDigest(db, itemId, null)]),
+        vault: written(STALE.itemChanged(db, eq(items.id, itemId))),
+      }),
     }),
   );
 }

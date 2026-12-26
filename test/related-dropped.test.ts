@@ -67,7 +67,7 @@ describe("the Related Items that go when an Item changes", () => {
   });
 
   it("are its own when only its picks are outdated", async () => {
-    await stored.db.batch(relatedOfItemsDropped(stored.db, sql`select 1`));
+    await commit(stored.db, { related: relatedOfItemsDropped(stored.db, sql`select 1`) });
 
     assert.deepEqual(state(), {
       links: ["2 to 1", "2 to 3", "3 to 1", "4 to 3"],
@@ -77,7 +77,7 @@ describe("the Related Items that go when an Item changes", () => {
   });
 
   it("are its own and the links to it when it moves, and the Items that lost one get no pick of before", async () => {
-    await stored.db.batch(relatedAroundItemsDropped(stored.db, sql`select 1`));
+    await commit(stored.db, { related: relatedAroundItemsDropped(stored.db, sql`select 1`) });
 
     assert.deepEqual(state(), {
       links: ["2 to 3", "4 to 3"],

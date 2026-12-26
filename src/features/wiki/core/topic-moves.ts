@@ -3,6 +3,7 @@ import type { SQLWrapper } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
+import { statementsOf, together, written } from "../../../core/library-hold/change.ts";
 import { topicLogMoved } from "../../../core/log/log-writes.ts";
 import { items, logEntries } from "../../../core/schema/schema.ts";
 import { STALE } from "../../../core/vault-queue/vault-stale.ts";
@@ -47,10 +48,14 @@ export function topicMoves(
 ) {
   const moving = and(eq(items.topicId, loser), among(items.id, itemIds)) ?? sql`0`;
 
-  return [
-    ...STALE.topicMoved(db, { loser, survivor, moving }),
-    ...relatedAroundItemsDropped(db, sql`select ${items.id} from ${items} where ${moving}`),
-    topicItemsMoved(db, { loser, survivor, itemIds }),
-    topicLogMoved(db, { from: loser, into: survivor, ids: entryIds }),
-  ];
+  return statementsOf(
+    together({
+      related: relatedAroundItemsDropped(db, sql`select ${items.id} from ${items} where ${moving}`),
+      moves: written([
+        ...STALE.topicMoved(db, { loser, survivor, moving }),
+        topicItemsMoved(db, { loser, survivor, itemIds }),
+        topicLogMoved(db, { from: loser, into: survivor, ids: entryIds }),
+      ]),
+    }),
+  );
 }

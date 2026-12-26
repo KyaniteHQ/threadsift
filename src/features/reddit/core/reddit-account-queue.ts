@@ -6,7 +6,11 @@ import { CLAIM_MARGIN_MS, REDDIT_WAIT } from "../../../core/contract/job-contrac
 import { FILL_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
 import type { Closing, JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { holding, jobIsOpen } from "../../../core/jobs/job-rows.ts";
-import { enqueueWoken, waitingFetches, wokenJobs } from "../../../core/jobs/job-waiting.ts";
+import {
+  enqueueOldestWaitingFetch,
+  waitingFetches,
+  wokenJobs,
+} from "../../../core/jobs/job-waiting.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { ACCOUNT_ROW, redditAccount } from "../../../core/schema/reddit-account-tables.ts";
 import type { AccountRow } from "../../../core/schema/reddit-account-tables.ts";
@@ -15,7 +19,7 @@ import type { JobClaim } from "../../../core/schema/schema.ts";
 
 export const WAIT_CHECK_MS = 300_000;
 
-export const WAITING = waitingFetches(REDDIT_WAIT);
+const WAITING = waitingFetches(REDDIT_WAIT);
 
 const OLDEST_WAITING = sql`(select min(${jobs.id}) from ${jobs} where ${WAITING})`;
 
@@ -170,7 +174,7 @@ export async function redditClosed(
 
   if (!closed) await ports.db.batch([wakeOldest(ports.db, job, now), releaseTurn(ports.db, job)]);
 
-  await enqueueWoken(ports, now, WAITING, "oldest");
+  await enqueueOldestWaitingFetch(ports, REDDIT_WAIT, now);
 }
 
 export function accountIdle(now: number): SQL {

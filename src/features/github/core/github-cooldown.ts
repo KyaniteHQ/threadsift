@@ -4,7 +4,7 @@ import type { BatchItem } from "drizzle-orm/batch";
 
 import { GITHUB_WAIT } from "../../../core/contract/job-contract.ts";
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
-import { waitingFor, wakeWaitingFetches, wokenJob } from "../../../core/jobs/job-waiting.ts";
+import { waitingFor, writeWakingFetches, wokenJob } from "../../../core/jobs/job-waiting.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { guardedBatch, holdsNoRow } from "../../../core/kernel/guards.ts";
 import { githubCooldown } from "../../../core/schema/github-tables.ts";
@@ -39,12 +39,12 @@ export async function cooldownUntil(db: Database, now: number): Promise<number |
   return ceiling;
 }
 
-export function writeEndingCooldown(
+export async function writeEndingCooldown(
   ports: Readonly<Pick<JobPorts, "db" | "jobs">>,
   write: BatchItem<"sqlite">,
   held?: SQL,
 ): Promise<void> {
-  return wakeWaitingFetches(ports, GITHUB_WAIT, {
+  await writeWakingFetches(ports, GITHUB_WAIT, {
     writes: [write, ports.db.delete(githubCooldown).where(eq(githubCooldown.id, COOLDOWN_ROW))],
     held,
     now: Date.now(),
