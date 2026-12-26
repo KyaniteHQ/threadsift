@@ -73,3 +73,12 @@ export function tagRows(db: Database, id: number) {
     .where(eq(itemTags.itemId, id))
     .orderBy(asc(ITEM_TAG_ORDER));
 }
+
+export function titledItems(db: Database, itemIds: ReadonlyArray<number>) {
+  return db
+    .select({ id: items.id, title: itemTitle() })
+    .from(items)
+    .leftJoin(digests, digestOn("stored"))
+    .where(among(items.id, itemIds))
+    .orderBy(asc(items.id));
+}

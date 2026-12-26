@@ -7,7 +7,8 @@ import { fileReferenceOf, holdsFileReference } from "../../../core/contract/file
 import type { BackupTable, Singleton } from "./backup-table-types.ts";
 import { BACKUP_TABLES, backupTable } from "./backup-tables.ts";
 import { rowKeyColumns } from "./library-changes.ts";
-import { cellOf } from "./restore-cells.ts";
+import { cellOf, ruleOf } from "./restore-cells.ts";
+import type { CellRule } from "./restore-cells.ts";
 import type { Row } from "./restore-lines.ts";
 import type { Rewrite } from "./restore-rewrites.ts";
 import { isAbsent } from "./restore-rules.ts";
@@ -18,7 +19,7 @@ type LeftOutColumnDefault = string | number | null;
 
 interface ColumnSpec {
   readonly name: string;
-  readonly cell: z.ZodType;
+  readonly holds: CellRule;
 }
 
 export interface TableSpec {
@@ -114,7 +115,7 @@ function columnSpecs(
 
     if (found === undefined) throw new Error(`${name} has no column ${column}`);
 
-    return { name: column, cell: cellOf(found, declared[column]) };
+    return { name: column, holds: cellOf(found, declared[column]) };
   });
 }
 
@@ -128,7 +129,7 @@ function optionalSpecs(
 
     if (cell === undefined) throw new Error(`${name}.${column} has no cell for a restore`);
 
-    return { name: column, cell };
+    return { name: column, holds: ruleOf(cell) };
   });
 }
 
@@ -241,10 +242,8 @@ export function lineVerdict(spec: Readonly<TableSpec>, row: Readonly<Row>): Line
 
   if (verdict !== "valid") return verdict;
 
-  return spec.columns.every(({ name, cell }) => cell.safeParse(row[name] ?? null).success) &&
-    spec.optional.every(
-      ({ name, cell }) => isAbsent(row[name]) || cell.safeParse(row[name]).success,
-    ) &&
+  return spec.columns.every(({ name, holds }) => holds(row[name] ?? null)) &&
+    spec.optional.every(({ name, holds }) => isAbsent(row[name]) || holds(row[name])) &&
     (spec.rule?.(row) ?? true) &&
     validFileReference(spec.name, row)
     ? "valid"

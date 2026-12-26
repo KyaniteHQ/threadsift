@@ -4,6 +4,7 @@ import { EXPORT_CHANGE_PASSES } from "../../../core/contract/export-contract.ts"
 import type {
   ChangesTally,
   ExportTally,
+  RefusedRecords,
   Unfinished,
 } from "../../../core/contract/export-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
@@ -92,6 +93,7 @@ async function advanced(
 
 interface ChangesOfSlice extends Ended {
   readonly files: ReadonlyArray<ZipFile>;
+  readonly refused: RefusedRecords;
 }
 
 export async function changesOfSlice(
@@ -110,7 +112,10 @@ export async function changesOfSlice(
     spent: Readonly<{ used: number; calls: number }>;
   }>,
 ): Promise<ChangesOfSlice> {
-  const writer = changeWriter(root, spent, tally.changes.records);
+  const writer = changeWriter(root, spent, {
+    records: tally.changes.records,
+    refused: tally.refused,
+  });
   const ended = await advanced({ ports, writer, floor: changesFrom }, tally.changes, {
     createdAt,
     tally,
@@ -120,5 +125,6 @@ export async function changesOfSlice(
     ...ended,
     changes: { ...ended.changes, records: writer.records() },
     files: writer.files(),
+    refused: writer.refused(),
   };
 }

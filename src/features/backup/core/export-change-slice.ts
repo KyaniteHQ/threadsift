@@ -1,11 +1,17 @@
 import { and, gt, lte } from "drizzle-orm";
 
 import { EXPORT_SLICE_BYTES } from "../../../core/contract/export-contract.ts";
-import type { ChangeRecords, ChangesTally } from "../../../core/contract/export-contract.ts";
+import type {
+  ChangeRecords,
+  ChangesTally,
+  RefusedRecords,
+} from "../../../core/contract/export-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { libraryChanges } from "../../../core/schema/schema.ts";
 import { changeRecordPath } from "./export-format.ts";
 import { recordEntries } from "./export-record-files.ts";
+import type { RecordRow } from "./export-records.ts";
+import { refusedRecord, withRefused } from "./export-refused-records.ts";
 import type { ZipFile } from "./zip.ts";
 
 const SLICE_CALLS = 900;
@@ -22,7 +28,8 @@ interface ChangeWriter {
   readonly untouched: () => boolean;
   readonly callsLeft: () => number;
   readonly spend: (calls: number) => void;
-  readonly line: (stream: Readonly<Stream>, bytes: Uint8Array) => void;
+  readonly line: (stream: Readonly<Stream>, bytes: Uint8Array, row: RecordRow | null) => void;
+  readonly refused: () => RefusedRecords;
   readonly file: (name: string, bytes: Uint8Array) => boolean;
   readonly take: (file: Readonly<ZipFile>) => boolean;
   readonly records: () => ReadonlyArray<ChangeRecords>;
@@ -83,11 +90,18 @@ function recordFiles(
 export function changeWriter(
   root: string,
   start: Readonly<{ used: number; calls: number }>,
-  before: ReadonlyArray<ChangeRecords>,
+  {
+    records: before,
+    refused: refusedBefore,
+  }: Readonly<{
+    records: ReadonlyArray<ChangeRecords>;
+    refused: RefusedRecords;
+  }>,
 ): ChangeWriter {
   let used = start.used;
   let calls = start.calls;
   let counted = before;
+  let refused = refusedBefore;
   const written: Array<ZipFile> = [];
   const pending: Array<{ stream: Stream; lines: Array<Uint8Array> }> = [];
 
@@ -107,14 +121,17 @@ export function changeWriter(
     spend: (spent) => {
       calls += spent;
     },
-    line: (stream, bytes) => {
+    line: (stream, bytes, row) => {
       const held = pending.find((each) => sameStream(each.stream, stream));
 
       if (held === undefined) pending.push({ stream, lines: [bytes] });
       else held.lines.push(bytes);
 
       used += bytes.length;
+
+      if (row !== null) refused = withRefused(refused, [refusedRecord(stream.table, row, bytes)]);
     },
+    refused: () => refused,
     file: (name, bytes) => take({ name: `${root}/${name}`, bytes }),
     take,
     records: () => {

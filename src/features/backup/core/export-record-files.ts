@@ -1,8 +1,9 @@
 import { joinedBytes } from "../../../core/contract/encoding.ts";
 import { EXPORT_ENTRY_BYTES } from "../../../core/contract/export-contract.ts";
-import type { ExportTally } from "../../../core/contract/export-contract.ts";
+import type { ExportTally, RefusedRecords } from "../../../core/contract/export-contract.ts";
 import { recordPath } from "./export-format.ts";
 import type { RecordRow } from "./export-records.ts";
+import { refusedRecord, withRefused } from "./export-refused-records.ts";
 import type { ZipFile } from "./zip.ts";
 
 const TEXT = new TextEncoder();
@@ -29,10 +30,17 @@ export function recordEntries(lines: ReadonlyArray<Uint8Array>): ReadonlyArray<U
 export interface Taken {
   readonly table: string;
   readonly lines: ReadonlyArray<Uint8Array>;
+  readonly refused: ReadonlyArray<RefusedRecords | null>;
 }
 
 export function takenFrom(table: string, rows: ReadonlyArray<RecordRow>): Taken {
-  return { table, lines: rows.map((row) => TEXT.encode(`${JSON.stringify(row)}\n`)) };
+  const lines = rows.map((row) => TEXT.encode(`${JSON.stringify(row)}\n`));
+
+  return {
+    table,
+    lines,
+    refused: lines.map((line, at) => refusedRecord(table, rows[at] ?? {}, line)),
+  };
 }
 
 export function takenBytes({ lines }: Readonly<Taken>): number {
@@ -64,5 +72,10 @@ export function recordFiles(
     counted[table] = { files: before.files + written.length, rows: before.rows + lines.length };
   }
 
-  return { files, tally: { ...tally, tables: counted } };
+  const refused = withRefused(
+    tally.refused,
+    taken.flatMap((part) => part.refused),
+  );
+
+  return { files, tally: { ...tally, tables: counted, refused } };
 }

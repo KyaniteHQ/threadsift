@@ -10,11 +10,16 @@ import {
   EXPORT_KEEP_MS,
   EXPORT_DOWNLOAD_PATH,
   ExportStatusSchema,
+  REFUSED_ITEMS_SHOWN,
   SETTLE_MS,
   StartedExportSchema,
 } from "../../../core/contract/export-contract.ts";
 import { MAX_ATTEMPTS } from "../../../core/contract/job-contract.ts";
-import { RESTORING_CODE } from "../../../core/contract/restore-contract.ts";
+import {
+  RESTORE_DIRECTORY_BYTES,
+  RESTORE_MAX_BYTES,
+  RESTORING_CODE,
+} from "../../../core/contract/restore-contract.ts";
 import { HOUR_MS, MINUTE_MS } from "../../../core/contract/time-units.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { access } from "../../../http/access.ts";
@@ -76,7 +81,7 @@ const statusRoute = createRoute({
   responses: {
     200: jsonBody(
       ExportStatusSchema,
-      `The newest export that has not expired, or \`{ "state": "none" }\`. \`running\` carries \`entries\`, \`dataBytes\`, \`parts\` and \`openItems\`, the number of Items read so far that had an open fetch, Digest or X verification. \`ready\` adds \`finishedAt\`, \`zipBytes\`, the size of the download, \`suppliedDigests\`, which is true when an Item that a Restore of the zip brings back holds a Digest it was saved with and no Digest job has published yet, and \`pendingPages\`, which is true when such an Item holds a page that the Extension sent and no fetch has published yet. Its \`openItems\`, \`suppliedDigests\` and \`pendingPages\` describe the library as it was when the export finished. It is kept ${String(EXPORT_KEEP_MS / HOUR_MS)} hours after \`finishedAt\`. \`failed\` carries a \`failure\` word: \`gave-up\` (a slice failed ${String(MAX_ATTEMPTS)} times), \`list-changed\` (a deploy changed the list of tables while it ran), \`x-post-removed\` (the export held a post X required Threadsift to remove, so its zip was deleted), \`record-refused\` (an Item holds a saved page that Restore could not read back) or \`library-busy\` (the library still changed after the export had written the changes made while it ran ${String(EXPORT_CHANGE_PASSES)} times). An export the owner stopped, or a newer export replaced, is never returned: the first reads as \`none\` and the second is never the newest. Times are in milliseconds.`,
+      `The newest export that has not expired, or \`{ "state": "none" }\`. \`running\` carries \`entries\`, \`dataBytes\`, \`parts\` and \`openItems\`, the number of Items read so far that had an open fetch, Digest or X verification. \`ready\` adds \`finishedAt\`, \`zipBytes\`, the size of the download, \`suppliedDigests\`, which is true when an Item that a Restore of the zip brings back holds a Digest it was saved with and no Digest job has published yet, \`pendingPages\`, which is true when such an Item holds a page that the Extension sent and no fetch has published yet, \`directoryBytes\`, the size of the list of files in the zip, \`refusedRecords\`, the number of records that an older version saved and that a Restore of the zip refuses, and \`refusedItems\`, up to ${String(REFUSED_ITEMS_SHOWN)} Items that hold one. A Restore refuses the whole zip when \`refusedRecords\` is over 0, \`zipBytes\` is over ${String(RESTORE_MAX_BYTES)} or \`directoryBytes\` is over ${String(RESTORE_DIRECTORY_BYTES)}. Its \`openItems\`, \`suppliedDigests\` and \`pendingPages\` describe the library as it was when the export finished. It is kept ${String(EXPORT_KEEP_MS / HOUR_MS)} hours after \`finishedAt\`. \`failed\` carries a \`failure\` word: \`gave-up\` (a slice failed ${String(MAX_ATTEMPTS)} times), \`list-changed\` (a deploy changed the list of tables while it ran), \`x-post-removed\` (the export held a post X required Threadsift to remove, so its zip was deleted), \`record-refused\` (an Item holds a saved page that Restore could not read back) or \`library-busy\` (the library still changed after the export had written the changes made while it ran ${String(EXPORT_CHANGE_PASSES)} times). An export the owner stopped, or a newer export replaced, is never returned: the first reads as \`none\` and the second is never the newest. Times are in milliseconds.`,
     ),
     ...accessRefusals(OWNER),
   },

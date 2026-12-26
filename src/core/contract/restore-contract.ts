@@ -99,7 +99,7 @@ export const RESTORE_ANCHOR_BYTES = 256 * 1024;
 
 export const RESTORE_MANIFEST_BYTES = 4 * 1024 * 1024;
 
-const RESTORE_DIRECTORY_BYTES = 256 * 1024 * 1024;
+export const RESTORE_DIRECTORY_BYTES = 256 * 1024 * 1024;
 
 export const RESTORE_DIRECTORY_ENTRIES = { container: 2_000_000, cloudflare: 100_000 } as const;
 
@@ -114,9 +114,17 @@ export function restoreDirectoryLimits(entries: number) {
 export function restoringTargets({
   bytes,
   entries,
-}: Readonly<{ bytes: number; entries: number }>): ReadonlyArray<InstallTarget> {
+  directoryBytes,
+}: Readonly<{
+  bytes: number;
+  entries: number;
+  directoryBytes: number;
+}>): ReadonlyArray<InstallTarget> {
   return INSTALL_TARGETS.filter(
-    (target) => bytes <= RESTORE_MAX_BYTES && entries <= RESTORE_DIRECTORY_ENTRIES[target],
+    (target) =>
+      bytes <= RESTORE_MAX_BYTES &&
+      directoryBytes <= RESTORE_DIRECTORY_BYTES &&
+      entries <= RESTORE_DIRECTORY_ENTRIES[target],
   );
 }
 
