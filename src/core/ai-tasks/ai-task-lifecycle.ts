@@ -1,14 +1,14 @@
-import { and, eq, inArray, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
+import { and, eq, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { AiRefusal } from "../contract/ai-contract.ts";
-import { MERGE_KINDS, WEEKLY_TASK } from "../contract/proposal-contract.ts";
 import { DAY_MS } from "../contract/time-units.ts";
 import type { Database } from "../kernel/database.ts";
 import { holdsNoRow } from "../kernel/guards.ts";
 import { aiTasks, digests } from "../schema/schema.ts";
 import {
   ANSWERED,
+  ENDED_CONTEXT,
   GROK_BOT_EXECUTOR,
   NOT_SENT,
   OPEN,
@@ -17,6 +17,7 @@ import {
   TEXT_DROPPED,
   UNANSWERED,
   UNSENT,
+  endedResult,
   resendDue,
 } from "./ai-task-state.ts";
 import type { AiTaskRow } from "./ai-task-state.ts";
@@ -46,12 +47,7 @@ type Move = keyof typeof MOVES;
 
 const ENDS: ReadonlySet<State> = new Set(["done", "failed"]);
 
-const NAME_LIST_TASKS: ReadonlyArray<string> = MERGE_KINDS.map((kind) => WEEKLY_TASK[kind]);
-
-const ENDED_TEXT = {
-  ...TEXT_DROPPED,
-  context: sql`case when ${inArray(aiTasks.kind, NAME_LIST_TASKS)} then null else ${aiTasks.context} end`,
-} as const;
+const ENDED_TEXT = { ...TEXT_DROPPED, context: ENDED_CONTEXT } as const;
 
 const ABANDONED_AFTER_MS = DAY_MS;
 
@@ -195,7 +191,7 @@ interface CompletedTask<Result> {
 
 export function completedAiTask<Result>(db: Database, task: Readonly<CompletedTask<Result>>) {
   return moved(db, "complete", eq(aiTasks.id, task.taskId), {
-    result: JSON.stringify(task.result),
+    result: endedResult(JSON.stringify(task.result)),
     refusal: null,
     status: null,
   });

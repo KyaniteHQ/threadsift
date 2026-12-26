@@ -4,6 +4,8 @@ import { afterAll, beforeAll, describe, it, vi } from "vitest";
 import { z } from "zod";
 
 import { HOUR_MS } from "../src/core/contract/time-units.ts";
+import { digestWithdrawn } from "../src/core/digest-state/digest-withdraw.ts";
+import { commit } from "../src/core/library-hold/change.ts";
 import { stepOf } from "../src/features/ai/core/ai-task-progress.ts";
 import { readTask } from "./ai-task-read-http.ts";
 import { answerOf, botInstance, picksFor, relatedLibrary } from "./bot-task-fixtures.ts";
@@ -79,6 +81,28 @@ describe("a task for the Grok Bot", () => {
 
     await applied(instance, task.job, waiting);
     assert.deepEqual(enqueued, [[[task.job.id], 0]]);
+  });
+
+  it("takes no answer after an Item that it lists was withdrawn, and its job runs at once", async () => {
+    const task = await sentRelatedTask(instance, source);
+    const waiting = await stepped(instance, task.job);
+    const [candidate, other] = candidates;
+
+    await applied(instance, task.job, waiting);
+
+    const dueAt = () =>
+      instance.database.count("select next_attempt_at as n from jobs where id = ?", task.job.id);
+
+    assert.ok(dueAt() > Date.now());
+    await commit(instance.core.db, { withdrawn: digestWithdrawn(instance.core.db, other) });
+    assert.ok(dueAt() <= Date.now());
+    assert.equal(taskRow(instance, task.id).state, "failed");
+    assert.equal(taskRow(instance, task.id).refusal, "stale");
+    assert.notEqual((await answered(instance, task, answerOf(picksFor(candidate)))).status, 204);
+    assert.equal(
+      instance.database.rowCount("ai_tasks", "id = ? and result is not null", task.id),
+      0,
+    );
   });
 
   it("is abandoned when the owner chooses another Provider, but a read of an X post goes on", async () => {

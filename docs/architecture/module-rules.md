@@ -30,6 +30,7 @@ On Cloudflare a write of several modules is one batch, because [a second databas
 - The table `MOVES` in `ai-task-lifecycle.ts` holds every change of state. An answer or a failure that comes too late changes nothing.
 - Each end of a task clears the text that was sent. The text is saved content.
 - `sentRepliesCleared` finds the task through the Digest, so it runs before the Digest goes. `deletedUndigestedTasks` keeps a task that a Digest names, so it runs after.
+- `wokenBotReaders` finds the jobs through their open tasks, so it runs before `supersededTasks` ends these.
 
 ## digest-state
 

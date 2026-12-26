@@ -70,7 +70,7 @@ async function reanchored(db: Database, itemId: number, seeded: Readonly<Seeded>
     db,
     { writes: [] },
     { itemId, displayed: () => ({ post: "Nothing of it is left.", comments: [] }) },
-    { itemId, threaded: true, highlights: seeded.held },
+    { itemId, threaded: true, leftOut: [], highlights: seeded.held },
   );
 
   return written(writes);

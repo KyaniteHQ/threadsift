@@ -1,5 +1,6 @@
 import { isRedditOrXLink, statusIdOf } from "../../../core/contract/links.ts";
 import {
+  PHOTO_NOT_SAVED,
   X_AUTHOR_PICTURES_MAX,
   isXImageUrl,
   isXProfileImage,
@@ -21,7 +22,7 @@ const ARTICLE_IMAGE_RULES: ImageRules = { stopAt: isRedditOrXLink, unsaved: null
 
 const X_PHOTO_RULES: ImageRules = {
   stopAt: (address) => !isXImageUrl(address) && !isXProfileImage(address),
-  unsaved: "A photo was not saved.",
+  unsaved: PHOTO_NOT_SAVED,
 };
 
 interface StoredMedia {

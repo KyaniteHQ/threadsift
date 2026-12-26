@@ -4,10 +4,14 @@ import type { SQL } from "drizzle-orm";
 import type { XCheckSlice } from "../../../core/contract/x-api-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { digestXPosts, threadComments, xPosts } from "../../../core/schema/schema.ts";
+import { markedXReplies } from "../../item/core/withdrawal-read.ts";
 
-const STORED_IDS = sql`select ${xPosts.id} as id from ${xPosts}
+function storedIds(db: Database): SQL {
+  return sql`select ${xPosts.id} as id from ${xPosts}
   union select ${digestXPosts.id} as id from ${digestXPosts}
-  union select ${threadComments.id} as id from ${threadComments} where ${threadComments.source} = 'x' and ${threadComments.kind} = 'comment'`;
+  union select ${threadComments.id} as id from ${threadComments} where ${threadComments.source} = 'x' and ${threadComments.kind} = 'comment'
+  union select marked.id as id from ${markedXReplies(db)} as marked`;
+}
 
 const X_EPOCH_MS = 1_288_834_974_657n;
 
@@ -48,7 +52,7 @@ function inScope({ slice, bound }: Readonly<IdScope>): SQL | undefined {
 export function storedIdRead(db: Database, scope: Readonly<IdScope> = EVERY_ID) {
   return db
     .select({ id: sql<string>`id` })
-    .from(sql`(${STORED_IDS}) as stored`)
+    .from(sql`(${storedIds(db)}) as stored`)
     .where(inScope(scope))
     .orderBy(sql`length(id)`, sql`id`);
 }
@@ -65,7 +69,7 @@ export async function storedPostIds(
 export async function storedPostCount(db: Database): Promise<number> {
   const [row] = await db
     .select({ count: sql<number>`count(*)` })
-    .from(sql`(${STORED_IDS}) as stored`);
+    .from(sql`(${storedIds(db)}) as stored`);
 
   return row?.count ?? 0;
 }

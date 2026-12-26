@@ -6,6 +6,7 @@ import { items } from "../../../core/schema/schema.ts";
 import { anchorReadsAt, anchoredOutcomeAt } from "./highlight-anchoring.ts";
 import type { AnchorSnapshot, Displayed } from "./highlight-anchoring.ts";
 import { highlightedComments } from "./thread-selection.ts";
+import { leftOutPostsCarried } from "./x-post-rows.ts";
 
 export type { AnchorSnapshot } from "./highlight-anchoring.ts";
 export { snapshotOf } from "./highlight-anchoring.ts";
@@ -42,5 +43,15 @@ export function anchoredOnKeptComments(
     comments: await highlightedComments(db, digested, commentIdsOf(current)),
   });
 
-  return anchoredOutcome(db, outcome, { itemId: digested.itemId, displayed }, taken);
+  const also = ({ leftOut, highlights }: Readonly<AnchorSnapshot>) =>
+    highlights.some(({ commentId }) => commentId === null)
+      ? leftOutPostsCarried(db, digested.itemId, leftOut)
+      : [];
+
+  return anchoredOutcomeAt(
+    db,
+    outcome,
+    { owner: eq(items.id, digested.itemId), displayed, also },
+    taken,
+  );
 }

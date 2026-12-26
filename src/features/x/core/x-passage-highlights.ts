@@ -1,5 +1,10 @@
 import { codePointCount, unitIndexAt } from "../../../core/contract/code-points.ts";
-import { BLOCK_BREAK, projectText } from "../../../core/contract/text-projection.ts";
+import {
+  BLOCK_BREAK,
+  projectSources,
+  projectText,
+} from "../../../core/contract/text-projection.ts";
+import type { SourceRange } from "../../../core/contract/text-projection.ts";
 import type { HighlightRow } from "../../../core/schema/schema.ts";
 import type { PassageCut } from "./x-passage.ts";
 
@@ -68,15 +73,98 @@ function holdsAt(text: string, exact: string, start: number): boolean {
   return from !== null && text.startsWith(exact, from);
 }
 
+interface Stretch {
+  readonly before: number;
+  readonly after: number;
+  readonly length: number;
+}
+
+function stretchesOf(parts: PassageCut["parts"]) {
+  const stays: Array<Stretch> = [];
+  const cuts: Array<SourceRange> = [];
+  let [before, after] = [0, 0];
+
+  for (const part of parts) {
+    const { length } = part.text;
+
+    if (part.kind === "stays") stays.push({ before, after, length });
+    else cuts.push({ start: before, end: before + length });
+
+    before += length;
+    after += part.kind === "stays" ? length : part.put.length;
+  }
+
+  return { stays, cuts };
+}
+
+function rangeBefore(
+  stays: ReadonlyArray<Stretch>,
+  { start, end }: Readonly<SourceRange>,
+): SourceRange | null {
+  const held = stays.find(({ after, length }) => start >= after && end <= after + length);
+
+  return held === undefined
+    ? null
+    : { start: start - held.after + held.before, end: end - held.after + held.before };
+}
+
+function placesOf(ranges: ReadonlyArray<SourceRange | null>): ReadonlyArray<string | null> {
+  const seen = new Map<string, number>();
+
+  return ranges.map((range) => {
+    if (range === null) return null;
+
+    const node = `${String(range.start)}-${String(range.end)}`;
+    const index = seen.get(node) ?? 0;
+
+    seen.set(node, index + 1);
+
+    return `${node}:${String(index)}`;
+  });
+}
+
+function heldBySource(cut: Readonly<PassageCut>, held: Held, whole: string): Held {
+  const { stays, cuts } = stretchesOf(cut.parts);
+  const { sources } = projectSources(whole);
+  const after = projectSources(cut.text);
+  const places = placesOf(sources);
+  const moved = new Map(
+    placesOf(after.sources.map((range) => (range === null ? null : rangeBefore(stays, range)))).map(
+      (place, at) => [place, at],
+    ),
+  );
+
+  return held.flatMap((row) => {
+    if (row.start === null) return [];
+
+    const { start } = row;
+    const ranges = sources.slice(start, start + codePointCount(row.exact));
+    const inCut = ranges.some(
+      (range) =>
+        range !== null && cuts.some((gone) => range.start < gone.end && range.end > gone.start),
+    );
+    const first = ranges.findIndex((range) => range !== null);
+
+    if (inCut || first === -1) return [];
+
+    const at = moved.get(places[start + first] ?? null);
+    const next = at === undefined ? null : at - first;
+
+    return [{ ...row, start: next !== null && holdsAt(after.text, row.exact, next) ? next : null }];
+  });
+}
+
 export function heldOutside(
   cut: Readonly<PassageCut>,
   held: Held,
-): { readonly kept: Held; readonly projection: string } | null {
+): { readonly kept: Held; readonly projection: string } {
   const split = splitOf(cut.parts);
   const projection = projectText(cut.text);
-  const before = projectText(cut.parts.map(({ text }) => text).join(""));
+  const whole = cut.parts.map(({ text }) => text).join("");
 
-  if (split.before.text !== before || split.after.text !== projection) return null;
+  if (split.before.text !== projectText(whole) || split.after.text !== projection) {
+    return { kept: heldBySource(cut, held, whole), projection };
+  }
 
   return {
     kept: held.flatMap((row) => {

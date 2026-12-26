@@ -6,9 +6,11 @@ import { z } from "zod";
 import { projectText } from "../src/core/contract/text-projection.ts";
 import { selectorIn } from "./highlight-selector.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
+import { appliedUnderLease } from "./x-lease-apply.ts";
 import { passageRaces, withdrawnQuote } from "./x-passage-race.ts";
 import { DIGEST, xClient } from "./x-thread-client.ts";
 import { reply, thread } from "./x-thread-fixtures.ts";
+import { itemRows } from "./x-withdraw-fixtures.ts";
 
 const POSTED = "2026-03-04T08:00:00Z";
 
@@ -151,27 +153,82 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
     );
   });
 
-  it("deletes the stored photo of a quoted post that X reports gone", async () => {
-    const id = "1000000000000000141";
-    const quoted = "1000000000000000093";
+  it.each([
+    {
+      name: "and the record of one that was not saved in it",
+      at: 141n,
+      photosOf: (photo: string) => `${photo}\n\nA photo was not saved.`,
+      failedLeft: 0,
+    },
+    {
+      name: "and keeps the record of one that another post holds",
+      at: 143n,
+      photosOf: (photo: string) => photo,
+      failedLeft: 1,
+    },
+  ])("deletes the stored photo of a quoted post that X reports gone, $name", async (photos) => {
+    const { at, photosOf, failedLeft } = photos;
+    const id = String(1_000_000_000_000_000_000n + at);
+    const quoted = String(999_999_999_999_999_000n + at);
     const value = thread([], { id, text: "A post that quotes a photo." });
     const { id: itemId } = await stored(value, null);
     const key = `items/${String(itemId)}/img-1-1-0.png`;
 
-    await stored(value, quoted, `![a photo](/api/files/${key})`);
+    const photo = `![a photo](/api/files/${key})`;
+
+    await stored(value, quoted, photosOf(photo));
     await instance.core.files.put(key, new TextEncoder().encode("photo"));
     instance.database.exec(
       "insert into media (item_id, kind, source_url, position, outcome, file_key, content_type, size) values (?, 'image', 'https://pbs.twimg.com/media/quoted.png', 0, 'stored', ?, 'image/png', 5)",
       itemId,
       key,
     );
+    instance.database.exec(
+      "insert into media (item_id, kind, role, source_url, position, outcome, reason) values (?, 'image', 'photo', 'https://pbs.twimg.com/media/failed.png', 1, 'failed', 'too-large')",
+      itemId,
+    );
     assert.deepEqual(await gone(quoted), { kind: "applied", removed: 1, refreshed: 0 });
 
-    assert.equal(instance.database.rowCount("media", "item_id = ?", itemId), 0);
+    assert.equal(instance.database.rowCount("media", "item_id = ?", itemId), failedLeft);
     assert.deepEqual(
       (await instance.core.files.list(`items/${String(itemId)}/`, null, 10)).keys,
       [],
     );
+  });
+
+  it("keeps the Highlight of a footnote, and leaves no gone words beside a Highlight that lost its place", async () => {
+    const id = "1000000000000000261";
+    const own = "Its own words.[^a] See [the guide][g].\n\n[^a]: Its own note.";
+    const gonePart = reply(BigInt(id) + 1n, id, {
+      author: "someone",
+      text: "Gone words.\n\n[g]: https://example.com/guide",
+    });
+    const twin = reply(BigInt(id) + 2n, BigInt(id) + 1n, {
+      author: "someone",
+      text: "See the guide, says the last part.",
+    });
+    const first = await stored(thread([gonePart, twin], { id, text: own }), null);
+
+    for (const words of ["own words", "See the guide", "own note"]) await marked(first, words);
+
+    instance.database.exec(
+      "update highlights set suffix = 'Gone words.' where item_id = ?",
+      first.id,
+    );
+    assert.deepEqual(await gone(gonePart.id), { kind: "applied", removed: 1, refreshed: 0 });
+
+    const { postText, highlights } = await instance.detail(first.id);
+
+    assert.match(postText ?? "", /Its own note\./u);
+    assert.deepEqual(
+      highlights.items.map(({ selector, status }) => [selector.exact, status]),
+      [
+        ["own words", "attached"],
+        ["See the guide", "unattached"],
+        ["own note", "attached"],
+      ],
+    );
+    assert.ok(!JSON.stringify([postText, highlights]).includes("Gone words"));
   });
 
   it("goes on with the older of two answers by the author to the same post, whatever their order", async () => {
@@ -256,6 +313,31 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
   });
 
   passageRaces(() => instance, stored, marked, fetches);
+
+  it("leaves an Item of another Source alone that holds a row with the id of the gone post", async () => {
+    const itemId = 9001;
+    const quoted = "1000000000000000096";
+
+    instance.database.script(`
+      insert into items (id, source, kind, normalized_url, original_url, saved_at, post_text) values
+        (${String(itemId)}, 'article', 'article', 'https://a.example/x', 'https://a.example/x', 1, 'Own words.');
+      insert into digests (item_id, title, summary, key_points, generation, created_at) values (${String(itemId)}, 'One', 'First.', '[]', 0, 1);
+      insert into digest_x_posts (item_id, id) values (${String(itemId)}, '${quoted}');
+      insert into x_posts (item_id, id, role, position, author, start, length) values (${String(itemId)}, '${quoted}', 'quoted', 0, 'carol', 0, 3);
+    `);
+
+    const before = itemRows(instance, itemId);
+
+    for (const action of ["delete", "rehydrate"] as const) {
+      assert.deepEqual(await appliedUnderLease(instance, [{ id: quoted, action }], Date.now()), {
+        kind: "applied",
+        removed: 0,
+        refreshed: 0,
+      });
+    }
+
+    assert.deepEqual(itemRows(instance, itemId), before);
+  });
 
   it("clears the Item and fetches it again when a stored post has no place in the post text", async () => {
     const id = "1000000000000000161";

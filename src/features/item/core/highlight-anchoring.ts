@@ -1,17 +1,19 @@
 import { asc, eq, getTableColumns, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
-import type { AnchoredOutcome, SettledOutcome } from "../../../core/jobs/job-outcome.ts";
+import type { AnchoredOutcome, JobWrites, SettledOutcome } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { highlights, items } from "../../../core/schema/schema.ts";
 import type { HighlightRow } from "../../../core/schema/schema.ts";
 import { anchorWrites, memoProjection } from "./highlight-places.ts";
 import type { DisplayedAfter, Project } from "./highlight-places.ts";
 import { digestCoversThread } from "./thread-generation.ts";
+import { leftOutPostIds, leftOutPostList } from "./x-post-rows.ts";
 
 export interface AnchorSnapshot {
   readonly itemId: number | null;
   readonly threaded: boolean;
+  readonly leftOut: ReadonlyArray<string>;
   readonly highlights: ReadonlyArray<Readonly<HighlightRow>>;
 }
 
@@ -22,6 +24,7 @@ export type Displayed = (
 interface PublicationAt {
   readonly owner: Readonly<SQLWrapper>;
   readonly displayed: Displayed;
+  readonly also?: (snapshot: Readonly<AnchorSnapshot>) => JobWrites;
 }
 
 export function displayedBesideThread(after: Readonly<DisplayedAfter>): Displayed {
@@ -34,6 +37,7 @@ export function anchorReadsAt(db: Database, owner: Readonly<SQLWrapper>) {
       .select({
         itemId: items.id,
         threaded: sql<boolean>`${digestCoversThread(items.id)}`.mapWith(Boolean),
+        leftOut: leftOutPostIds(items.id),
       })
       .from(items)
       .where(sql`${owner}`),
@@ -48,12 +52,12 @@ export function anchorReadsAt(db: Database, owner: Readonly<SQLWrapper>) {
 
 export function snapshotOf([[item], held]: Readonly<
   [
-    ReadonlyArray<Readonly<{ itemId: number; threaded: boolean }>>,
+    ReadonlyArray<Readonly<Omit<AnchorSnapshot, "highlights"> & { itemId: number }>>,
     ReadonlyArray<Readonly<HighlightRow>>,
   ]
 >): AnchorSnapshot {
   return item === undefined
-    ? { itemId: null, threaded: false, highlights: [] }
+    ? { itemId: null, threaded: false, leftOut: [], highlights: [] }
     : { ...item, highlights: held };
 }
 
@@ -71,7 +75,7 @@ function anchorsHold(owner: Readonly<SQLWrapper>, snapshot: Readonly<AnchorSnaps
     snapshot.highlights.map(({ id, status, start }) => [id, status, start]),
   );
 
-  return sql`exists (select 1 from ${items} where ${items.id} = ${snapshot.itemId} and ${digestCoversThread(items.id)} = ${snapshot.threaded ? 1 : 0} and (select json_group_array(json_array(id, status, start)) from (select ${highlights.id} as id, ${highlights.status} as status, ${highlights.start} as start from ${highlights} where ${highlights.itemId} = ${items.id} order by ${highlights.id})) = ${places})`;
+  return sql`exists (select 1 from ${items} where ${items.id} = ${snapshot.itemId} and ${digestCoversThread(items.id)} = ${snapshot.threaded ? 1 : 0} and (${leftOutPostList(items.id)}) = ${JSON.stringify(snapshot.leftOut)} and (select json_group_array(json_array(id, status, start)) from (select ${highlights.id} as id, ${highlights.status} as status, ${highlights.start} as start from ${highlights} where ${highlights.itemId} = ${items.id} order by ${highlights.id})) = ${places})`;
 }
 
 async function anchoredAttempt(
@@ -90,6 +94,7 @@ async function anchoredAttempt(
       ...(snapshot.itemId === null
         ? []
         : anchorWrites(db, snapshot.itemId, { held: snapshot.highlights, after, project })),
+      ...(publication.also?.(snapshot) ?? []),
     ],
     precondition: {
       holds: anchorsHold(publication.owner, snapshot),

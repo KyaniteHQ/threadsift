@@ -1,10 +1,11 @@
 import type { BatchItem } from "drizzle-orm/batch";
 
 import { fileRouteOf } from "../../../core/contract/file-keys.ts";
+import { PHOTO_NOT_SAVED } from "../../../core/contract/x-images.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { xPosts } from "../../../core/schema/schema.ts";
 import type { HighlightRow } from "../../../core/schema/schema.ts";
-import { lostHighlightsWithdrawn, passageWithdrawn } from "../../item/core/content-withdraw.ts";
+import { leftOutWithdrawn, passageWithdrawn } from "../../item/core/content-withdraw.ts";
 import type { AuthorsShown } from "../../item/core/content-withdraw.ts";
 import { postTitle } from "./x-joined-post.ts";
 import { heldOutside } from "./x-passage-highlights.ts";
@@ -30,8 +31,6 @@ function highlightsAfter(held: StoredPassage["held"], cut: Readonly<PassageCut>)
 
   const outside = heldOutside(cut, held);
 
-  if (outside === null) return null;
-
   const staying = new Set(outside.kept.map(({ id }) => id));
 
   return { ...outside, lost: held.filter(({ id }) => !staying.has(id)).map(({ id }) => id) };
@@ -39,14 +38,17 @@ function highlightsAfter(held: StoredPassage["held"], cut: Readonly<PassageCut>)
 
 function withdrawnPhotos(
   files: StoredPassage["files"],
-  { before, text }: Readonly<{ before: string; text: string }>,
-) {
-  return files.flatMap(({ id, key }) => {
-    const route = key === null ? null : fileRouteOf(key);
+  before: string,
+  { text, parts }: Readonly<PassageCut>,
+): StoredPassage["files"] {
+  const unsaved = parts.some((part) => part.kind === "cut" && part.text.includes(PHOTO_NOT_SAVED));
 
-    return key === null || route === null || !before.includes(route) || text.includes(route)
-      ? []
-      : [{ id, key }];
+  return files.filter(({ key }) => {
+    if (key === null) return unsaved;
+
+    const route = fileRouteOf(key);
+
+    return route !== null && before.includes(route) && !text.includes(route);
   });
 }
 
@@ -58,15 +60,14 @@ function cutWrites(
   stored: Readonly<StoredPassage>,
 ): Passage | null {
   const cut = passageCut(before, stored.posts, gone);
-  const marks = cut === null ? null : highlightsAfter(stored.held, cut);
 
-  if (cut === null || marks === null) return null;
+  if (cut === null) return null;
 
   const { text } = cut;
-  const { lost, kept, projection } = marks;
+  const { lost, kept, projection } = highlightsAfter(stored.held, cut);
   const root = stored.posts.find(({ role }) => role === "post");
   const title = root === undefined ? null : postTitle(text, root.author);
-  const photos = withdrawnPhotos(stored.files, { before, text });
+  const photos = withdrawnPhotos(stored.files, before, cut);
   const passage = passageWithdrawn(
     db,
     itemId,
@@ -81,17 +82,19 @@ export function passageWrites(
   db: Database,
   itemId: number,
   before: string | null,
-  gone: Readonly<ReadonlySet<string>>,
+  { gone, leftOut }: Readonly<{ gone: ReadonlySet<string>; leftOut: ReadonlyArray<string> }>,
   stored: Readonly<StoredPassage>,
 ): Passage | null {
   if (gone.size === 0) {
-    const lost = stored.held.filter(({ start }) => start === null).map(({ id }) => id);
-
     return {
       fetched: null,
       removed: 0,
       keys: [],
-      writes: lostHighlightsWithdrawn(db, itemId, lost),
+      writes: leftOutWithdrawn(db, itemId, {
+        ids: leftOut,
+        held: stored.held,
+        postText: before,
+      }),
     };
   }
 

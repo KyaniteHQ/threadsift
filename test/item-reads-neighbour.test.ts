@@ -106,7 +106,7 @@ describe("a read of one Item beside another with the same posts and replies", ()
       [1, 2, 3].map(() => [1, null]),
     );
     assert.deepEqual(passages.stored.files, [{ id: 100, key: PICTURE }]);
-    assert.deepEqual(passages.digested, [{ id: "post-of-1" }]);
+    assert.deepEqual(passages.digested, [{ id: "post-of-1", older: false }]);
     assert.deepEqual(shown.authors, [{ handle: "bob", pictureMediaId: 100, key: PICTURE }]);
     assert.deepEqual(shown, replies.shown);
     assert.equal(shown.posts.length, 3);

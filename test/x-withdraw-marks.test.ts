@@ -4,7 +4,7 @@ import { it, vi } from "vitest";
 
 import { HOUR_MS, MINUTE_MS } from "../src/core/contract/time-units.ts";
 import { X_API_POST_MICROS } from "../src/core/contract/x-api-contract.ts";
-import { xChecks } from "../src/core/schema/schema.ts";
+import { highlights, xChecks } from "../src/core/schema/schema.ts";
 import { utcDayOf } from "../src/features/x/core/x-api-spend.ts";
 import { underCheckLease } from "../src/features/x/core/x-check-lease.ts";
 import { checkReserved, checkSpentOn } from "../src/features/x/core/x-check-spend.ts";
@@ -93,6 +93,32 @@ it("keeps a post that X answers Check now about with another error than a remova
 
   assert.deepEqual([ended?.state, ended?.looked, ended?.removed], ["done", 1, 0]);
   assert.notEqual((await instance.detail(item)).postText, null);
+});
+
+it("asks X about a reply that only a Highlight still names, and removes that Highlight", async (t) => {
+  const instance = await checkedInstance(t, { removed: [LATER.reply] });
+  const item = await savedPost(instance, LATER.post, { replies: [LATER.reply, STAYS] });
+
+  await instance.core.db.insert(highlights).values(
+    [LATER.reply, STAYS].map((commentId) => ({
+      itemId: item,
+      commentId,
+      exact: "words",
+      prefix: "",
+      suffix: "",
+      hint: 0,
+      status: "gone" as const,
+      createdAt: 1,
+    })),
+  );
+  instance.database.exec("delete from thread_comments where item_id = ?", item);
+
+  const ended = await checkedNow(instance);
+
+  assert.deepEqual([ended?.state, ended?.looked, ended?.removed], ["done", 3, 1]);
+  assert.deepEqual(await instance.core.db.select({ id: highlights.commentId }).from(highlights), [
+    { id: STAYS },
+  ]);
 });
 
 it("refuses a further Check now once the day's spend reached the check limit", async (t) => {

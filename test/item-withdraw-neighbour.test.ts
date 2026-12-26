@@ -10,7 +10,7 @@ import { highlights } from "../src/core/schema/schema.ts";
 import {
   contentWithdrawn,
   itemRedigested,
-  lostHighlightsWithdrawn,
+  leftOutWithdrawn,
   passageWithdrawn,
   repliesWithdrawn,
 } from "../src/features/item/core/content-withdraw.ts";
@@ -103,7 +103,16 @@ const WITHDRAWALS: Readonly<Record<string, Case>> = {
     placed: "comment_id is null and start = 0",
   },
   "a lost Highlight": {
-    change: (db, { itemId }) => written(lostHighlightsWithdrawn(db, itemId, [2])),
+    change: (db, { itemId, quoted }, { held }) =>
+      written(
+        leftOutWithdrawn(db, itemId, {
+          ids: [quoted],
+          held: held
+            .filter(({ commentId }) => commentId === null)
+            .flatMap((row) => (row.id === 2 ? [{ ...row, start: null }] : [row])),
+          postText: null,
+        }),
+      ),
     left: { highlights: 4 },
   },
   "the text of its Digest": {

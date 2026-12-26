@@ -1,5 +1,7 @@
 import { ITEM_IMAGES_MAX, fits } from "./image-rules.ts";
 
+export const PHOTO_NOT_SAVED = "A photo was not saved.";
+
 export const X_AUTHOR_PICTURES_MAX = 20;
 
 const IMAGE_HOST = "pbs.twimg.com";
