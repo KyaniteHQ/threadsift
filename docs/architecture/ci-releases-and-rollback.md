@@ -142,7 +142,7 @@ Read the step, not the `deploy` job: the job also succeeds when `main` had moved
 - A patch release never carries a migration, so an image tag such as `1.4` is always safe to follow.
 - When a stable tag fails, delete it, fix the cause on `main` and tag again. Until it is deleted, it keeps the moving image tags from every older tag, and the plan reads the changelog at the tagged commit.
 - Rerun only the failed jobs, never all jobs: a new build pushes new digests, and the version tag never moves to them.
-- Before you rerun `publish`, check that no newer stable tag exists. The job repeats the saved plan and could move the image tags and the `release` branch back.
+- A rerun of a stable release's `publish` repeats the saved plan. Once a newer release has moved the `release` branch, the job stops before it moves an image tag. When the `publish` of a newer stable tag has not finished, finish that one first, because the job moves the image tags before the branch.
 - A published GitHub Release takes no new file, because the repository uses immutable releases. So the job fills a draft first.
 
 ### Extension stores

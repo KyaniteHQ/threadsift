@@ -10,7 +10,7 @@ import { TEXT } from "../extension/lib/text.ts";
 import { STEP_MS, launchWithExtension, startedWorker, within } from "./extension-chrome-check.ts";
 import { ARTICLE_HOST, startSaveTarget } from "./extension-save-target.ts";
 import type { SaveTarget } from "./extension-save-target.ts";
-import type { Resources } from "./readme-images/resources.ts";
+import type { Resources } from "./sample-instance/resources.ts";
 
 const DAY_MS = 86_400_000;
 const BUDGET_SEQUENCE_MS = 240_000;

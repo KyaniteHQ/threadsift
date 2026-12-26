@@ -1,11 +1,11 @@
 import { join } from "node:path";
 
+import type { Instance } from "../sample-instance/instance.ts";
+import type { Rig } from "../sample-instance/rig.ts";
+import type { Ids } from "../sample-instance/seed-types.ts";
+import { sequence } from "../sample-instance/sequence.ts";
 import { capture } from "./capture.ts";
 import { frame } from "./frame.ts";
-import type { Instance } from "./instance.ts";
-import type { Rig } from "./rig.ts";
-import type { Ids } from "./seed-types.ts";
-import { sequence } from "./sequence.ts";
 import { shrink } from "./shrink.ts";
 import { PAGE_SHOTS, PHONE_SHOTS, STYLE_SHOTS } from "./views.ts";
 import type { Shot } from "./views.ts";

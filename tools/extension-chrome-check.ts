@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { TEXT } from "../extension/lib/text.ts";
 import { bestEffort } from "../src/core/kernel/failure-log.ts";
-import type { Resources } from "./readme-images/resources.ts";
+import type { Resources } from "./sample-instance/resources.ts";
 
 export const STEP_MS = 30_000;
 

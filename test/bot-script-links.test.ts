@@ -124,6 +124,24 @@ describe("the script checks the connection, saves, searches and lists topics, an
     );
   });
 
+  it("knows a token without the Read scope, and a token that Bot setup did not create, by the answer of the Instance", async () => {
+    const addOnly = world.env(world.address, await world.tokenWith("add only", ["add"]));
+
+    assert.equal(await run(["check"], addOnly), "ok");
+
+    const topics = await world.folder.run(["topics", "a".repeat(32)], addOnly);
+
+    assert.equal(topics.word, "forbidden");
+    assert.match(topics.reasons, /lacks the read scope, which topics needs/u);
+
+    writeFileSync(join(world.folder.path, "VERSION"), "bot-v14\n");
+
+    const update = await world.folder.run(["update"], world.env());
+
+    assert.equal(update.word, "forbidden");
+    assert.match(update.reasons, /only the agent token that Bot setup made/u);
+  });
+
   it("saves with standard input closed", async () => {
     const file = await world.folder.made("link", "https://first.test/stdin", "txt");
     const ran = await world.folder.runWithClosedStdin(["save", file], world.env());

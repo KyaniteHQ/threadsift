@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
-import { sequence } from "../readme-images/sequence.ts";
+import { sequence } from "../sample-instance/sequence.ts";
 
 const AFTER_PRESS_MS = 1000;
 

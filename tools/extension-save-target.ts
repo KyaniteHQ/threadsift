@@ -11,10 +11,10 @@ import {
 } from "../src/core/contract/item-route-wire.ts";
 import { INSTANCE_CALL_DEADLINE_MS } from "../src/core/contract/reddit-relay-contract.ts";
 import { ROOT } from "./extension-files.ts";
-import { startInstance } from "./readme-images/instance.ts";
-import type { Instance } from "./readme-images/instance.ts";
-import { onFreePort } from "./readme-images/loopback.ts";
-import type { Resources } from "./readme-images/resources.ts";
+import { startInstance } from "./sample-instance/instance.ts";
+import type { Instance } from "./sample-instance/instance.ts";
+import { onFreePort } from "./sample-instance/loopback.ts";
+import type { Resources } from "./sample-instance/resources.ts";
 
 export const ARTICLE_HOST = "article.test";
 

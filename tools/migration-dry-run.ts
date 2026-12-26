@@ -20,7 +20,7 @@ const USAGE =
 
 class Refused extends Error {}
 
-function copyOf(source: string, target: string): string {
+function snapshotOf(source: string, target: string): string {
   const sqlite = new DatabaseSync(source, { readOnly: true });
 
   try {
@@ -92,9 +92,10 @@ function dryRun(directory: string): ReadonlyArray<string> {
 
   if (source === undefined) throw new Refused("name one database file or one --seed file");
 
-  const original = copyOf(source, join(directory, "original.sqlite"));
-  const copy = copyOf(source, join(directory, "copy.sqlite"));
+  const original = snapshotOf(source, join(directory, "original.sqlite"));
+  const copy = join(directory, "copy.sqlite");
 
+  copyFileSync(original, copy);
   openDatabase(copy, migrations).close();
 
   return [

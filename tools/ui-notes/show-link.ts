@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 
 import { z } from "zod";
 
-import type { Resources } from "../readme-images/resources.ts";
+import type { Resources } from "../sample-instance/resources.ts";
 import type { Stoppable } from "./stop-deadline.ts";
 
 const RUN_MS = 30_000;

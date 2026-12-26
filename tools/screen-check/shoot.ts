@@ -12,7 +12,7 @@ import { readInfo } from "../layout-shift/info.ts";
 import type { BrowserInstance } from "../layout-shift/info.ts";
 import { button, loaded } from "../layout-shift/presses.ts";
 import type { SessionState } from "../layout-shift/presses.ts";
-import { sequence } from "../readme-images/sequence.ts";
+import { sequence } from "../sample-instance/sequence.ts";
 import { measure } from "./measure.ts";
 import type { Measured } from "./measure.ts";
 import { signedInWith, signedOutOf } from "./session.ts";

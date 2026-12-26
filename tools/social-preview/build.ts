@@ -3,13 +3,13 @@ import { join } from "node:path";
 
 import { DEFAULTS } from "../../design/system/settings.ts";
 import { SHELF_TEXT } from "../../web/src/library/shelf-text.ts";
-import { onSignedInPage } from "../readme-images/capture.ts";
-import { requireSameYear } from "../readme-images/clock.ts";
-import { launchRig } from "../readme-images/rig.ts";
-import type { Rig } from "../readme-images/rig.ts";
-import { buildApp, inScratch } from "../readme-images/scratch.ts";
-import { seeded } from "../readme-images/seeded.ts";
-import type { Seeded } from "../readme-images/seeded.ts";
+import { requireSameYear } from "../sample-instance/clock.ts";
+import { launchRig } from "../sample-instance/rig.ts";
+import type { Rig } from "../sample-instance/rig.ts";
+import { buildApp, inScratch } from "../sample-instance/scratch.ts";
+import { seeded } from "../sample-instance/seeded.ts";
+import type { Seeded } from "../sample-instance/seeded.ts";
+import { onSignedInPage } from "../sample-instance/signed-in-page.ts";
 import { systemCss } from "../system-css.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");

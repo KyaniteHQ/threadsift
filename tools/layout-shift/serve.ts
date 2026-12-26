@@ -2,11 +2,11 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { SessionStateSchema } from "../../src/core/contract/access-wire.ts";
-import { startInstance, startNewInstance } from "../readme-images/instance.ts";
-import type { Instance } from "../readme-images/instance.ts";
-import type { Resources } from "../readme-images/resources.ts";
-import { buildApp, inScratch, untilStopped } from "../readme-images/scratch.ts";
-import { seededInstance } from "../readme-images/seeded.ts";
+import { startInstance, startNewInstance } from "../sample-instance/instance.ts";
+import type { Instance } from "../sample-instance/instance.ts";
+import type { Resources } from "../sample-instance/resources.ts";
+import { buildApp, inScratch, untilStopped } from "../sample-instance/scratch.ts";
+import { seededInstance } from "../sample-instance/seeded.ts";
 import type { BrowserInstance, Info } from "./info.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");

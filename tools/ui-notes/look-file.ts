@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import type { z } from "zod";
 
 import { LookValuesSchema, sharedKeys } from "../../src/core/contract/look-contract.ts";
-import type { Instance } from "../readme-images/instance.ts";
+import type { Instance } from "../sample-instance/instance.ts";
 
 export interface LookFile {
   readonly file: string;

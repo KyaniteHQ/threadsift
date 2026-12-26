@@ -1,8 +1,8 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { buildApp, inScratch, untilStopped } from "../readme-images/scratch.ts";
-import { seededInstance } from "../readme-images/seeded.ts";
+import { buildApp, inScratch, untilStopped } from "../sample-instance/scratch.ts";
+import { seededInstance } from "../sample-instance/seeded.ts";
 import { APP_PORT, requireAppPort, startDevServer } from "./dev-server.ts";
 import { applyLook, readLook } from "./look-file.ts";
 import { showPort, tailnetHost } from "./show-link.ts";

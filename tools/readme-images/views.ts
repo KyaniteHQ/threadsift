@@ -1,6 +1,6 @@
 import { STYLE } from "../../design/system/settings-table.ts";
 import type { Settings } from "../../design/system/settings-table.ts";
-import type { Ids } from "./seed-types.ts";
+import type { Ids } from "../sample-instance/seed-types.ts";
 
 export type Theme = "light" | "dark" | "sepia";
 

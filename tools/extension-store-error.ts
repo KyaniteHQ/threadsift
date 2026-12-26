@@ -1,9 +1,13 @@
 import { z } from "zod";
 
 import { collapsed } from "../src/core/contract/format.ts";
-import type { StoreAnswer } from "./extension-store-access.ts";
 
 const FIELD_CHARACTERS = 500;
+
+interface ErrorAnswer {
+  readonly status: number;
+  readonly text: string;
+}
 
 interface StoreErrorField {
   readonly name: string;
@@ -86,11 +90,11 @@ function shown(value: string): string {
     : characters.join("");
 }
 
-export function storeErrorFields(answer: Readonly<StoreAnswer>): Fields {
+export function storeErrorFields(answer: Readonly<ErrorAnswer>): Fields {
   return parsedFields(answer.text);
 }
 
-export function describeAnswer(answer: Readonly<StoreAnswer>): string {
+export function describeAnswer(answer: Readonly<ErrorAnswer>): string {
   const known = storeErrorFields(answer);
   if (known.length > 0) {
     return `status ${String(answer.status)}: ${known.map((field) => `${shown(field.name)} "${shown(field.value)}"`).join(", ")}`;

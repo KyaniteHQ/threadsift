@@ -1,10 +1,10 @@
 import { copyFileSync, mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { requireDaysInYear } from "./clock.ts";
+import { requireDaysInYear } from "../sample-instance/clock.ts";
+import { buildApp, inScratch } from "../sample-instance/scratch.ts";
 import { requireMagick } from "./frame.ts";
 import { produce } from "./produce.ts";
-import { buildApp, inScratch } from "./scratch.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 

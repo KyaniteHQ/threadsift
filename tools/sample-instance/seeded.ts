@@ -1,10 +1,10 @@
 import { withCleanup } from "../../src/core/kernel/failure-log.ts";
-import { keepHighlights } from "./capture.ts";
 import { startInstance } from "./instance.ts";
 import type { Instance } from "./instance.ts";
 import type { Resources } from "./resources.ts";
 import { launchRig } from "./rig.ts";
 import type { Rig } from "./rig.ts";
+import { keepHighlights } from "./seed-highlights.ts";
 import type { Ids } from "./seed-types.ts";
 import { seedLibrary } from "./seed.ts";
 import { startStubProvider } from "./stub-provider.ts";
