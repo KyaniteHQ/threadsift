@@ -78,8 +78,14 @@ function filteredReads<Query extends Filters>() {
   });
 }
 
+const ITEMS_PATH = "/api/items";
+
+export function listPath(query: Readonly<ListQuery>): string {
+  return `${ITEMS_PATH}${queryOf(query)}`;
+}
+
 export const { first: fetchItems, after: fetchItemsAfter } = filteredReads<ListQuery>()(
-  "/api/items",
+  ITEMS_PATH,
   ItemListResponseSchema,
   ItemPageResponseSchema,
 );

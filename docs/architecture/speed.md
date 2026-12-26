@@ -65,7 +65,7 @@ Then compare the old and the new code: `pnpm run compare:results <old commit> [t
 ## Web app
 
 - The code that draws an Item's text loads together with the Reader (`lazy-pages.tsx`), not after the Item arrives. Once loaded it is used at once (`post-text-module.tsx`) and not through `lazy` or `use`: these suspend even for loaded code, and React then holds the text back until 300 ms after the placeholder.
-- The first list request waits for the session answer, because it names the library that the answer gave.
+- A browser that entered a library before asks for the list, the shelf and the look while the session check still runs, not after it (`opening-reads.ts`). The answers are kept under that library and dropped when the session names another one, so the page never draws a list before the session answer. A write in the same tab, a refusal and 20 seconds drop them too (`early-reads.ts`). A write in another tab during the session check does not, so the list can miss it until its next reload. The list request is built by the same functions as the one the page makes later: if the two addresses differ, the page asks twice and gains nothing.
 
 ## Waits that keep their order
 

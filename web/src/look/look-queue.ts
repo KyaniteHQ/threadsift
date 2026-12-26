@@ -6,6 +6,7 @@ import { READ_DEADLINE_MS } from "../base/calls.ts";
 import { readStorage } from "../base/storage-change.ts";
 import { DATABASE_WRITE_DEADLINE_MS } from "../base/write-deadlines.ts";
 import { initializeLook, readLook, saveLook } from "./look-api.ts";
+import { dropChangedLook } from "./look-early.ts";
 import {
   cacheChoices,
   choiceAfter,
@@ -250,6 +251,7 @@ export function openLookQueue({
   signal: AbortSignal;
 }>): LookQueue {
   removePreviousChoices();
+  dropChangedLook();
   const guard = guardFirstRead(signal);
   const refused = trackRefused(changed, signal);
   followOtherTabs(refused, changed, signal);
