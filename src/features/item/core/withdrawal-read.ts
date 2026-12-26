@@ -71,8 +71,7 @@ function passageReads(db: Database, itemId: number) {
           eq(media.itemId, itemId),
           or(isNotNull(media.fileKey), and(eq(media.role, "photo"), eq(media.outcome, "failed"))),
         ),
-      )
-      .orderBy(media.position),
+      ),
   ] as const;
 }
 

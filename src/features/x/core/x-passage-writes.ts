@@ -12,8 +12,6 @@ import { heldOutside } from "./x-passage-highlights.ts";
 import { passageCut } from "./x-passage.ts";
 import type { PassageCut } from "./x-passage.ts";
 
-const QUOTE_MARKS = /^[> ]+/u;
-
 interface StoredPassage {
   readonly posts: ReadonlyArray<Readonly<typeof xPosts.$inferSelect>>;
   readonly held: ReadonlyArray<Readonly<HighlightRow>>;
@@ -38,34 +36,15 @@ function highlightsAfter(held: StoredPassage["held"], cut: Readonly<PassageCut>)
   return { ...outside, lost: held.filter(({ id }) => !staying.has(id)).map(({ id }) => id) };
 }
 
-function unsavedPhotos(
-  files: StoredPassage["files"],
-  parts: PassageCut["parts"],
-): ReadonlySet<number> {
-  const failed = files.flatMap(({ id, key }) => (key === null ? [id] : []));
-  const marksIn = (count: (text: string) => number) =>
-    parts.flatMap(({ kind, text }) => Array.from({ length: count(text) }, () => kind === "cut"));
-  const lines = marksIn(
-    (text) =>
-      text.split("\n").filter((line) => line.replace(QUOTE_MARKS, "") === PHOTO_NOT_SAVED).length,
-  );
-  const anywhere = marksIn((text) => text.split(PHOTO_NOT_SAVED).length - 1);
-  const matching = [lines, anywhere].find((marks) => marks.length === failed.length);
-
-  if (matching !== undefined) return new Set(failed.filter((_id, at) => matching[at] === true));
-
-  return new Set(anywhere.includes(true) ? failed : []);
-}
-
 function withdrawnPhotos(
   files: StoredPassage["files"],
   before: string,
   { text, parts }: Readonly<PassageCut>,
 ): StoredPassage["files"] {
-  const unsaved = unsavedPhotos(files, parts);
+  const unsaved = parts.some((part) => part.kind === "cut" && part.text.includes(PHOTO_NOT_SAVED));
 
-  return files.filter(({ id, key }) => {
-    if (key === null) return unsaved.has(id);
+  return files.filter(({ key }) => {
+    if (key === null) return unsaved;
 
     const route = fileRouteOf(key);
 

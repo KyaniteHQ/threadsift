@@ -197,55 +197,23 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
     );
   });
 
-  it.each([
-    {
-      name: "only the one of the quoted post when each has its line",
-      at: 1n,
-      words: 'The line "A photo was not saved." is quoted here.\n\nA photo was not saved.',
-      left: ["own"],
-    },
-    {
-      name: "only the one of the quoted post when its photo stood inside a sentence",
-      at: 2n,
-      words: "See A photo was not saved. here.",
-      left: ["own"],
-    },
-    {
-      name: "every one when a line without a record hides whose they are",
-      at: 3n,
-      words: "Quoted words.\n\nA photo was not saved.\n\nA photo was not saved.",
-      left: [],
-    },
-  ])(
-    "deletes, of two records of photos that were not saved, $name, when X reports the quoted post gone",
-    async ({ at, words, left }) => {
-      const id = String(1_000_000_000_000_000_270n + at);
-      const quoted = String(999_999_999_999_999_270n + at);
-      const { id: itemId } = await stored(
-        thread([], { id, text: "Its own words.\n\nA photo was not saved." }),
-        quoted,
-        words,
-      );
+  it("deletes every record of a photo that was not saved when the gone quoted post had one inside a sentence", async () => {
+    const id = "1000000000000000271";
+    const quoted = "1000000000000000270";
+    const { id: itemId } = await stored(
+      thread([], { id, text: "Its own words.\n\nA photo was not saved." }),
+      quoted,
+      "See A photo was not saved. here.",
+    );
 
-      instance.database.exec(
-        "insert into media (item_id, kind, role, source_url, position, outcome, reason) values (?, 'image', 'photo', 'https://pbs.twimg.com/media/quoted.png', 1, 'failed', 'too-large'), (?, 'image', 'photo', 'https://pbs.twimg.com/media/own.png', 0, 'failed', 'too-large')",
-        itemId,
-        itemId,
-      );
-      await gone(quoted);
-
-      assert.deepEqual(
-        instance.database
-          .rows(
-            z.object({ url: z.string() }),
-            "select source_url as url from media where item_id = ?",
-            itemId,
-          )
-          .map(({ url }) => url),
-        left.map((name) => `https://pbs.twimg.com/media/${name}.png`),
-      );
-    },
-  );
+    instance.database.exec(
+      "insert into media (item_id, kind, role, source_url, position, outcome, reason) values (?, 'image', 'photo', 'https://pbs.twimg.com/media/own.png', 0, 'failed', 'too-large'), (?, 'image', 'photo', 'https://pbs.twimg.com/media/quoted.png', 1, 'failed', 'too-large')",
+      itemId,
+      itemId,
+    );
+    await gone(quoted);
+    assert.equal(instance.database.rowCount("media", "item_id = ?", itemId), 0);
+  });
 
   it("removes once, and finishes, an Item that a Restore gave the facts of a repository", async () => {
     const id = "1000000000000000291";
