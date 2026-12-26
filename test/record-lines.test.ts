@@ -5,9 +5,11 @@ import { describe, expect, it } from "vitest";
 
 import { OPEN_WORK_FIELD } from "../src/core/contract/open-work.ts";
 import { crc32 } from "../src/features/backup/core/crc32.ts";
+import { tablePage } from "../src/features/backup/core/export-pages.ts";
 import { parsedRow } from "../src/features/backup/core/restore-lines.ts";
 import { lineVerdict } from "../src/features/backup/core/restore-registry.ts";
 import { knownTable } from "../src/features/backup/core/restore-rows.ts";
+import { databaseOf, instanceDatabase } from "./instance-database.ts";
 
 const lineOf = (text: string) => new TextEncoder().encode(text);
 
@@ -39,6 +41,23 @@ describe("the columns of a record", () => {
     expect(lineVerdict(spec, { ...columns, [OPEN_WORK_FIELD]: null })).toBe("format");
     expect(lineVerdict(spec, { ...columns, surplus: null })).toBe("unknown-column");
     expect(lineVerdict(spec, { [OPEN_WORK_FIELD]: null })).toBe("missing-column");
+  });
+});
+
+describe("a row that an Export reads", () => {
+  it("is refused when a cell holds what JSON would lose", async () => {
+    using database = instanceDatabase();
+    const read = () => tablePage(database.db, "items", { after: null, limit: 10, budget: 1e6 });
+
+    databaseOf(database.file).exec(
+      "insert into items (source, kind, normalized_url, original_url, saved_at) values ('other', 'link', 'a', 'a', 1)",
+    );
+    await expect(read()).resolves.toMatchObject({ rows: [{ normalized_url: "a", saved_at: 1 }] });
+
+    for (const cell of ["9e999", "x'00'"]) {
+      databaseOf(database.file).exec(`update items set saved_at = ${cell}`);
+      await expect(read()).rejects.toThrow(/invalid/iu);
+    }
   });
 });
 

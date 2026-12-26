@@ -35,7 +35,7 @@ const KEY = "__key";
 const FOUND = "__found";
 
 const isCell = (cell: unknown): boolean =>
-  cell === null || typeof cell === "string" || typeof cell === "number";
+  cell === null || typeof cell === "string" || Number.isFinite(cell);
 
 const PageRowSchema = z.custom<RecordRow>(
   (row) =>
