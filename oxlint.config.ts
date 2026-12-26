@@ -5,8 +5,8 @@ import { defineConfig } from "oxlint";
 import type { DummyRuleMap } from "oxlint";
 
 import { PRESET_OVERRIDES, PRESET_RULES } from "./tools/oxlint/preset-adjustments.ts";
-import { requireExtensionTypes } from "./tools/oxlint/require-extension-types.ts";
-requireExtensionTypes();
+import { requireTsconfigs } from "./tools/oxlint/require-tsconfigs.ts";
+requireTsconfigs();
 
 const NODE_GLOBALS = ["process", "Buffer", "global", "__dirname", "__filename", "require"].map(
   (name) => ({
