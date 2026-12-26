@@ -1,3 +1,5 @@
+import { and, sql } from "drizzle-orm";
+
 import type { Link } from "../../../core/contract/links.ts";
 import type { SuppliedPage } from "../../../core/contract/supplied-page.ts";
 import { enqueueItemJobs } from "../../../core/jobs/job-rows.ts";
@@ -5,12 +7,11 @@ import { answeringRefusal, insertGuard } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { commit, sequence, written } from "../../../core/library-hold/change.ts";
 import { hasNoThread, holdsNoContent } from "../../item/core/address-conditions.ts";
-import type { ListedItemRow } from "../../item/core/item-selection.ts";
 import { queuedPage } from "../../item/core/pasted-item.ts";
-import { itemAt, knownItem, writeNewTogether, writeQueued } from "./item-queue.ts";
-import type { Around, Existing, Paste, Saved } from "./item-queue.ts";
+import { itemAt, knownItem, writeQueued, writeRun } from "./item-queue.ts";
+import type { Around, Existing, Paste, RunLink, Saved } from "./item-queue.ts";
 import type { ContentPolicy } from "./thread-requirements.ts";
-import { holdsNoItem, holdsNoItems, holdsShortAddress } from "./unresolved-save.ts";
+import { holdsEveryItem, holdsNoItem, holdsNoItems, holdsShortAddress } from "./unresolved-save.ts";
 
 export async function savedItem(
   ports: Ports,
@@ -38,16 +39,22 @@ export async function saveLinked(
   return (await writeQueued(ports, paste, link, around)) ?? knownItem(db, link.normalizedUrl);
 }
 
-export function saveNewTogether(
+export function saveRun(
   ports: Ports,
-  pastes: Parameters<typeof writeNewTogether>[1],
+  run: ReadonlyArray<RunLink>,
   addedByToken: number | null,
-): Promise<ReadonlyArray<ListedItemRow> | null> {
-  const keys = pastes.map(({ link }) => link.normalizedUrl);
+): ReturnType<typeof writeRun> {
+  const { db } = ports;
+  const added = run.flatMap((each) => (each.kind === "new" ? [each.link.normalizedUrl] : []));
+  const held = run.flatMap((each) => (each.kind === "held" ? [each.normalizedUrl] : []));
+  const unchanged = and(
+    holdsNoItems(db, added),
+    held.length === 0 ? undefined : holdsEveryItem(db, held),
+  );
 
   return answeringRefusal(
     "budget",
-    () => writeNewTogether(ports, pastes, addedByToken, holdsNoItems(ports.db, keys)),
+    () => writeRun(ports, run, addedByToken, sql`${unchanged}`),
     null,
   );
 }

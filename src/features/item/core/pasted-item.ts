@@ -41,17 +41,25 @@ interface Queued {
 }
 
 export function queuedItem(db: Database, pasted: Readonly<Pasted>, link: Readonly<Link>) {
-  return sequence(queuedSteps(db, pasted, link));
+  const { created, queued } = queuedSteps(db, pasted, link);
+  const read = itemRead(db, { normalizedUrl: link.normalizedUrl });
+
+  const shown: Change<Queued> = {
+    before: [],
+    writes: [...queued.writes, read],
+    read: (resultOf) => ({ item: resultOf(read)[0], opened: queued.read(resultOf) }),
+  };
+
+  return sequence({ created, queued: shown });
 }
 
 export function queuedGroup(
   db: Database,
   addedByToken: number | null,
   group: ReadonlyArray<Readonly<{ paste: Omit<Pasted, "addedByToken">; link: Link }>>,
-) {
+): Change<ReadonlyArray<Readonly<{ created: boolean; queued: Queued }>>> {
   const savedAt = Date.now();
-
-  return groupWithinBudget(
+  const added = groupWithinBudget(
     db,
     { addedByToken, savedAt },
     eachOf(
@@ -60,6 +68,21 @@ export function queuedGroup(
       ),
     ),
   );
+  const normalizedUrls = group.map(({ link }) => link.normalizedUrl);
+  const read = itemRead(db, { normalizedUrls });
+
+  return {
+    before: added.before,
+    writes: [...added.writes, read],
+    read: (resultOf) => {
+      const byUrl = new Map(resultOf(read).map((item) => [item.normalizedUrl, item]));
+
+      return added.read(resultOf).map(({ created, queued }, at) => ({
+        created,
+        queued: { item: byUrl.get(normalizedUrls[at] ?? ""), opened: queued },
+      }));
+    },
+  };
 }
 
 function queuedSteps(
@@ -71,18 +94,16 @@ function queuedSteps(
   const now = groupSavedAt ?? Date.now();
   const itemKey = eq(items.normalizedUrl, link.normalizedUrl);
   const opening = openingItemJob(db, { kind: "fetch", address, now, where: itemKey });
-  const read = itemRead(db, { normalizedUrl: link.normalizedUrl });
 
-  const queued: Change<Queued> = {
+  const queued: Change<OpenedJobs> = {
     before: [],
     writes: [
       reopenedFetch(db, itemKey),
       opening,
-      read,
       ...STALE.itemChanged(db, itemKey),
       ...suppliedChanged(db, itemKey, suppliedChangeOf(digest)),
     ],
-    read: (resultOf) => ({ item: resultOf(read)[0], opened: resultOf(opening) }),
+    read: (resultOf) => resultOf(opening),
   };
 
   return {
