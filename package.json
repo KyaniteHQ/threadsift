@@ -27,7 +27,8 @@
     "package:extension": "node tools/extension-package.ts",
     "surface": "node tools/module-surface.ts",
     "test": "vitest run",
-    "test:worker": "cf build && vitest run --config vitest.worker.config.ts"
+    "test:worker": "cf build && vitest run --config vitest.worker.config.ts",
+    "typecheck": "tsrs --noEmit -p tsconfig.json && tsrs --noEmit -p extension/tsconfig.json"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "4.0.127",
