@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { describe, it, vi } from "vitest";
 
 import { useSessionView } from "../web/src/app/use-session-view.ts";
+import { signedOutInAnotherTab } from "../web/src/data/entered-library.ts";
 import { keepDraft, recoverDraft } from "../web/src/reader/note-draft.ts";
 import { openingOf, rememberedItem } from "../web/src/store/remembered-item.ts";
 import { keptGlobals } from "./kept-globals.ts";
@@ -63,6 +64,7 @@ describe("the sign-out of the owner", () => {
     await drawn();
     assert.equal(lastDrawn(draws).view.state, "signed-out");
     assert.equal(rememberedItem(LIBRARY), null);
+    assert.equal(signedOutInAnotherTab(), true);
     await close();
     await enter(LIBRARY);
     assert.equal(rememberedItem(LIBRARY), null);

@@ -1,0 +1,129 @@
+import assert from "node:assert/strict";
+
+import { eq } from "drizzle-orm";
+import { afterEach, beforeEach, describe, it } from "vitest";
+
+import { NO_TALLY } from "../src/core/contract/export-contract.ts";
+import {
+  endedExport,
+  exportAdvanced,
+  exportExpired,
+  exportRemoving,
+  openedExport,
+  retiredExports,
+} from "../src/core/export-runs/export-state.ts";
+import { exportRuns, libraryChanges } from "../src/core/schema/schema.ts";
+import { instanceDatabase } from "./instance-database.ts";
+
+type State = (typeof exportRuns.$inferSelect)["state"];
+
+const NOW = 5000;
+
+const PROGRESS = {
+  stream: "items",
+  cursor: 7,
+  entries: 1,
+  dataBytes: 2,
+  dirBytes: 3,
+  parts: 1,
+  tally: JSON.stringify(NO_TALLY),
+};
+
+describe("the state of an Export", () => {
+  let stored: ReturnType<typeof instanceDatabase>;
+
+  beforeEach(() => {
+    stored = instanceDatabase();
+  });
+
+  afterEach(() => {
+    stored[Symbol.dispose]();
+  });
+
+  const run = async (state: State) => {
+    const [row] = await stored.db
+      .insert(exportRuns)
+      .values({ state, createdAt: 1, updatedAt: 1 })
+      .returning({ id: exportRuns.id });
+
+    assert.ok(row !== undefined);
+
+    return row.id;
+  };
+
+  const shown = async (id: number) => {
+    const [row] = await stored.db.select().from(exportRuns).where(eq(exportRuns.id, id));
+
+    return [row?.state, row?.failure];
+  };
+
+  it("stays ended when its last slice lands late", async () => {
+    const { db } = stored;
+    const ended = await run("failed");
+    const running = await run("running");
+
+    await exportAdvanced(db, ended, PROGRESS, 10);
+    await exportAdvanced(db, running, PROGRESS, 10);
+
+    assert.equal((await shown(ended))[0], "failed");
+    assert.equal((await shown(running))[0], "ready");
+  });
+
+  it("is replaced by a new one only when it is ready, and the new one starts after the last change", async () => {
+    const { db } = stored;
+
+    await db.insert(libraryChanges).values([
+      { tableName: "items", rowKey: "[1]" },
+      { tableName: "items", rowKey: "[2]" },
+    ]);
+
+    const ready = await run("ready");
+    const [[replaced], [opened]] = await db.batch(openedExport(db, NOW));
+
+    assert.ok(opened !== undefined);
+    assert.equal(replaced?.id, ready);
+    assert.deepEqual(await shown(ready), ["failed", "replaced"]);
+
+    const rows = await db.select().from(exportRuns).orderBy(exportRuns.id);
+
+    assert.deepEqual(
+      rows.map(({ updatedAt }) => updatedAt),
+      [NOW, NOW],
+    );
+    assert.equal(rows[1]?.changesFrom, 2);
+
+    await assert.rejects(Promise.resolve(db.batch(openedExport(db, NOW))));
+    assert.deepEqual(await shown(opened.id), ["running", null]);
+  });
+
+  it("ends early only while it runs", async () => {
+    const { db } = stored;
+    const ready = await run("ready");
+
+    await endedExport(db, eq(exportRuns.id, ready), "cancelled");
+    assert.deepEqual(await shown(ready), ["ready", null]);
+  });
+
+  it("ends when a post is removed from X, whether it runs or is ready", async () => {
+    const { db } = stored;
+
+    for (const state of ["ready", "running"] as const) {
+      const id = await run(state);
+
+      for (const write of retiredExports(db, NOW)) await db.batch([write]);
+      assert.deepEqual(await shown(id), ["failed", "x-post-removed"]);
+    }
+  });
+
+  it("is marked before its files go, and expired only after that", async () => {
+    const { db } = stored;
+    const id = await run("ready");
+
+    await exportExpired(db, id);
+    assert.equal((await shown(id))[0], "ready");
+    await exportRemoving(db, id);
+    assert.equal((await shown(id))[0], "removing");
+    await exportExpired(db, id);
+    assert.equal((await shown(id))[0], "expired");
+  });
+});
