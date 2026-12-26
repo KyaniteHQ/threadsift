@@ -50,6 +50,9 @@ function queryOf(path: string): URLSearchParams {
   return new URL(path, "https://api.test").searchParams;
 }
 
+const quoting = (quoteLookups: number) =>
+  requestOf(withRoot(30, { quoteToExpand: "1900000000000000001", quoteLookups }));
+
 describe("the X API request plan reads the post, its quote chain to 5, the author's thread and the replies in a few pages of at most 100 from the post's time on, within the money left", () => {
   it("sends no lookup whose worst case passes the money left", () => {
     assert.deepEqual(nextRequest(started, 59_999), { kind: "over-limit" });
@@ -140,5 +143,38 @@ describe("the X API request plan reads the post, its quote chain to 5, the autho
       ),
       { kind: "done" },
     );
+  });
+
+  it("reads at most two pages of a conversation of up to 100 replies, and the second only while fewer than 40 replies of other people are held", () => {
+    const page = { step: "replies", minLikes: null, nextToken: "more", cut: false } as const;
+    const next = (searches: PlanFacts["searches"], repliesByOthers = 0) =>
+      nextRequest(withRoot(100, { searches, repliesByOthers }), ENOUGH);
+
+    const [first, second] = [[], [page]].map((searches) =>
+      requestOf(withRoot(100, { searches, repliesByOthers: 39 })),
+    );
+
+    assert.ok(first !== undefined && second !== undefined);
+
+    for (const { path } of [first, second]) {
+      assert.equal(queryOf(path).get("query"), `conversation_id:${CONVERSATION}`);
+    }
+
+    assert.deepEqual(
+      [first, second].map(({ path }) => queryOf(path).get("pagination_token")),
+      [null, "more"],
+    );
+    assert.deepEqual(next([page], 40), { kind: "done" });
+    assert.deepEqual(next([{ ...page, nextToken: null }]), { kind: "done" });
+    assert.deepEqual(next([page, page]), { kind: "done" });
+    assert.equal(requestOf(withRoot(101)).step, "author");
+  });
+
+  it("follows the quoted posts before it searches, for four posts below the first", () => {
+    const third = quoting(3);
+
+    assert.ok(third.step === "quote");
+    assert.equal(third.postId, "1900000000000000001");
+    assert.equal(quoting(4).step, "replies");
   });
 });

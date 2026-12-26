@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 
-import { afterAll, beforeAll, describe, it } from "vitest";
+import { afterAll, beforeAll, describe, it, vi } from "vitest";
 
 import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
-import { chargeOf } from "../src/features/x/core/x-api-metered.ts";
-import { itemSpentOn, reserved, spentOn } from "../src/features/x/core/x-api-spend.ts";
+import { chargeOf, meteredGet } from "../src/features/x/core/x-api-metered.ts";
+import { itemSpentOn, reserved, spentOn, utcDayOf } from "../src/features/x/core/x-api-spend.ts";
 import { Instance } from "./instance.ts";
 
 const answered = (status: number, text: string) => ({ kind: "answered", status, text }) as const;
@@ -42,6 +42,36 @@ describe("the X API spend counter keeps the counted spend of each UTC day and re
       [false, true],
     );
     assert.equal((await spentOn(db, day)).micros, 700_000);
+  });
+
+  it("sends a request only after its worst case was counted, and none that could pass the limit", async () => {
+    const { db } = instance.core;
+    const micros = 200_000;
+    const spent = async () => (await spentOn(db, utcDayOf(Date.now()))).micros;
+    const counted: Array<number> = [];
+    const request = vi.fn<typeof fetch>(async () => {
+      counted.push(await spent());
+
+      return new Response(null, { status: 503 });
+    });
+    const sent = (dayLimitMicros: number) =>
+      meteredGet(
+        { db, dayLimitMicros, item: null, price: { kind: "flat", micros } },
+        {
+          request,
+          origin: "https://api.test",
+          path: "/2/usage",
+          token: "synthetic",
+          signal: AbortSignal.timeout(5000),
+        },
+      );
+
+    const before = await spent();
+
+    assert.equal(await sent(before + micros - 1), null);
+    assert.equal(request.mock.calls.length, 0);
+    assert.equal((await sent(before + micros))?.charge.micros, micros);
+    assert.deepEqual([counted, await spent()], [[before + micros], before + micros]);
   });
 
   async function pastedItem(path: string): Promise<number> {

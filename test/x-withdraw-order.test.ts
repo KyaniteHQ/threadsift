@@ -155,5 +155,6 @@ it.each(Object.entries(WITHDRAWALS))(
     const given = await withdrawnIn(changesOf, (changes) => changes);
 
     assert.deepEqual(await withdrawnIn(changesOf, reversed), given);
+    assert.match(String(given.library["exports"]), /"failed".*"x-post-removed"/u);
   },
 );

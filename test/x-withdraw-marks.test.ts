@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 
 import { it, vi } from "vitest";
 
+import { HOUR_MS } from "../src/core/contract/time-units.ts";
 import { xChecks } from "../src/core/schema/schema.ts";
 import { checkRow } from "../src/features/x/core/x-check-state.ts";
 import { runXCheck } from "../src/features/x/core/x-check.ts";
@@ -106,6 +107,27 @@ it("refuses a further Check now once the day's spend reached the check limit", a
   assert.deepEqual([second?.state, second?.reason], ["failed", "over-limit"]);
 });
 
+it("goes on with the next post, by its time and not by its text, when Check now had stopped at the check limit", async (t) => {
+  const early = "999999999999999801";
+  const instance = await checkedInstance(t, { removed: [GONE] });
+
+  await savedPost(instance, early);
+
+  const gone = await savedPost(instance, GONE);
+
+  await limitedToOnePost(instance);
+
+  const stopped = await checkedNow(instance);
+
+  assert.deepEqual([stopped?.reason, stopped?.looked, stopped?.cursor], ["over-limit", 1, early]);
+  instance.database.exec("delete from x_api_spend");
+
+  const resumed = await checkedNow(instance);
+
+  assert.deepEqual([resumed?.looked, resumed?.removed], [1, 1]);
+  assert.equal((await instance.detail(gone)).postText, null);
+});
+
 it("starts the Daily check again on the next UTC day after one finished, and not before", async (t) => {
   const instance = await checkedInstance(t);
   const { core } = instance;
@@ -125,6 +147,27 @@ it("starts the Daily check again on the next UTC day after one finished, and not
 
   await runXCheck(core, afterMidnight);
   assert.equal((await checkRow(core.db, "schedule"))?.startedAt, afterMidnight);
+});
+
+it("tries a failed Daily check again after one hour, and not before", async (t) => {
+  const instance = await checkedInstance(t);
+  const { core } = instance;
+  const failedAt = Date.UTC(2030, 0, 1, 12);
+  const times = { startedAt: failedAt - 1, touchedAt: failedAt, endedAt: failedAt };
+
+  await savedPost(instance, GONE);
+  await core.db
+    .insert(xChecks)
+    .values({ ...SCHEDULED, ...times, state: "failed", reason: "api-unreachable" });
+
+  const startedAt = async (now: number) => {
+    await runXCheck(core, now);
+
+    return (await checkRow(core.db, "schedule"))?.startedAt;
+  };
+
+  assert.equal(await startedAt(failedAt + HOUR_MS - 1), times.startedAt);
+  assert.equal(await startedAt(failedAt + HOUR_MS), failedAt + HOUR_MS);
 });
 
 for (const [name, { trigger, start }] of Object.entries(STARTS)) {

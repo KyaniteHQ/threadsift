@@ -6,6 +6,8 @@ import { CreatedTokenResponseSchema } from "../src/core/contract/access-wire.ts"
 import { XApiSettingsViewSchema } from "../src/core/contract/x-api-contract.ts";
 import { XSettingsViewSchema } from "../src/core/contract/x-settings-contract.ts";
 import { SEALED_AS, sealedSecrets } from "../src/core/kernel/sealed-secret.ts";
+import { loadXApi } from "../src/features/x/core/x-api-token.ts";
+import { autoReaderOf } from "../src/features/x/core/x-settings.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 
 const PATH = "/api/settings/x";
@@ -70,4 +72,41 @@ describe("the X API token is reported by whether the Instance can open it", () =
       await keyed.close();
     }
   });
+});
+
+it("reads X by itself with the Grok Bot before the paid X API", () => {
+  assert.deepEqual(
+    [
+      autoReaderOf({ bot: "ready", apiSaved: true }),
+      autoReaderOf({ bot: "ready", apiSaved: false }),
+      autoReaderOf({ bot: "not-configured", apiSaved: true }),
+      autoReaderOf({ bot: "not-configured", apiSaved: false }),
+    ],
+    [
+      { reader: "grok-bot", because: "bot-ready" },
+      { reader: "grok-bot", because: "bot-ready" },
+      { reader: "x-api", because: "api-token-saved" },
+      { reader: null, because: "no-reader" },
+    ],
+  );
+});
+
+it("uses the X API token that was saved last, and keeps the limits that were saved before it", async (t) => {
+  const instance = await Instance.start({ secretKey: SECRET_KEY });
+
+  t.onTestFinished(() => instance.close());
+  await instance.setUp();
+
+  const limits = {
+    checkLimitMicros: 1_000_000,
+    itemLimitMicros: 2_000_000,
+    dayLimitMicros: 3_000_000,
+  };
+
+  assert.equal((await instance.send("PUT", "/api/settings/x-api/limits", limits)).status, 200);
+
+  for (const token of ["first-token", "second-token"]) {
+    assert.equal((await instance.send("PUT", "/api/settings/x-api", { token })).status, 200);
+    assert.deepEqual(await loadXApi(instance.core), { auth: { kind: "token", token }, limits });
+  }
 });

@@ -36,4 +36,30 @@ describe("the Provider settings report the saved key by whether the Instance can
       await instance.close();
     }
   });
+
+  it("keeps the saved key when the owner changes only the model, and drops it for another address", async () => {
+    const instance = await Instance.start({ secretKey: SECRET_KEY });
+
+    try {
+      await instance.setUp();
+      await saveProvider(instance);
+
+      const changed = async (baseUrl: string) => {
+        const { status } = await instance.send("PUT", AI_PATH, {
+          provider: "openai-compatible",
+          baseUrl,
+          model: "another",
+        });
+
+        assert.equal(status, 200);
+
+        return keyOf(instance);
+      };
+
+      assert.equal(await changed(REFUSED_ADDRESS), "saved");
+      assert.equal(await changed("http://127.0.0.1:9/v2"), "none");
+    } finally {
+      await instance.close();
+    }
+  });
 });
