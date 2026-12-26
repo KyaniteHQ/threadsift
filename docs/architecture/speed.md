@@ -28,6 +28,8 @@ Then compare the old and the new code: `pnpm run compare:results <old commit> [t
 - A list picks the ids of its page first and reads the card columns only for those. Otherwise a search builds every card of every match.
 - The counts beside the filters read `item_tags` without `items` when no filter needs it, and the Highlights page counts only the Items that hold an entry (`item-filters.ts`, `highlights-page.ts`).
 - A Topic page finds the Topic, also by the old name of a merged one, and reads its lists in one batch (`topic-page.ts`).
+- A Highlights search counts the entries of each Item by the Item, not by the list of matches: the `+` in front of the condition in `entryUnit` (`highlights-page.ts`) keeps SQLite from looking up every match again for every Item. Without it, 3,000 matches took over a second.
+- Whether an overview covers a Digest is one lookup in a list that is built once (`notBuiltFrom` in `topic-coverage.ts`), not a scan of `built_from` for every Item.
 - Whether a Digest covers a thread is decided once for each thread, not for each comment. A search counts Sources, Topics and Tags from one match.
 - An article's excerpt parses only the first paragraph, and `coverExcerptOfPair` keeps the newest results.
 - Look at a text's length before counting its bytes (`isLongerThan`). Long threads meet several size limits for each comment.

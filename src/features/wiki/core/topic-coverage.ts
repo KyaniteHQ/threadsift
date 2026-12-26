@@ -24,7 +24,7 @@ export function notBuiltFrom(
   itemId: Readonly<SQLWrapper>,
   digestId: Readonly<SQLWrapper>,
 ): SQL {
-  return sql`not exists (select 1 from ${coveredBy(topicId)} as built where json_extract(built.value, '$.item') = ${itemId} and json_extract(built.value, '$.digest') = ${digestId})`;
+  return sql`((${itemId}, ${digestId}) in (select json_extract(built.value, '$.item'), json_extract(built.value, '$.digest') from ${coveredBy(topicId)} as built)) is not true`;
 }
 
 function removedFrom(topicId: TopicRef): SQL {
