@@ -153,14 +153,30 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
     );
   });
 
-  it("deletes the stored photo of a quoted post that X reports gone", async () => {
-    const id = "1000000000000000141";
-    const quoted = "1000000000000000093";
+  it.each([
+    {
+      name: "and the record of one that was not saved in it",
+      at: 141n,
+      photosOf: (photo: string) => `${photo}\n\nA photo was not saved.`,
+      failedLeft: 0,
+    },
+    {
+      name: "and keeps the record of one that another post holds",
+      at: 143n,
+      photosOf: (photo: string) => photo,
+      failedLeft: 1,
+    },
+  ])("deletes the stored photo of a quoted post that X reports gone, $name", async (photos) => {
+    const { at, photosOf, failedLeft } = photos;
+    const id = String(1_000_000_000_000_000_000n + at);
+    const quoted = String(999_999_999_999_999_000n + at);
     const value = thread([], { id, text: "A post that quotes a photo." });
     const { id: itemId } = await stored(value, null);
     const key = `items/${String(itemId)}/img-1-1-0.png`;
 
-    await stored(value, quoted, `![a photo](/api/files/${key})`);
+    const photo = `![a photo](/api/files/${key})`;
+
+    await stored(value, quoted, photosOf(photo));
     await instance.core.files.put(key, new TextEncoder().encode("photo"));
     instance.database.exec(
       "insert into media (item_id, kind, source_url, position, outcome, file_key, content_type, size) values (?, 'image', 'https://pbs.twimg.com/media/quoted.png', 0, 'stored', ?, 'image/png', 5)",
@@ -173,7 +189,7 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
     );
     assert.deepEqual(await gone(quoted), { kind: "applied", removed: 1, refreshed: 0 });
 
-    assert.equal(instance.database.rowCount("media", "item_id = ?", itemId), 0);
+    assert.equal(instance.database.rowCount("media", "item_id = ?", itemId), failedLeft);
     assert.deepEqual(
       (await instance.core.files.list(`items/${String(itemId)}/`, null, 10)).keys,
       [],
@@ -187,7 +203,11 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
       author: "someone",
       text: "Gone words.\n\n[g]: https://example.com/guide",
     });
-    const first = await stored(thread([gonePart], { id, text: own }), null);
+    const twin = reply(BigInt(id) + 2n, BigInt(id) + 1n, {
+      author: "someone",
+      text: "See the guide, says the last part.",
+    });
+    const first = await stored(thread([gonePart, twin], { id, text: own }), null);
 
     for (const words of ["own words", "See the guide", "own note"]) await marked(first, words);
 
@@ -201,8 +221,12 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
 
     assert.match(postText ?? "", /Its own note\./u);
     assert.deepEqual(
-      highlights.items.map(({ selector }) => selector.exact),
-      ["own words", "See the guide", "own note"],
+      highlights.items.map(({ selector, status }) => [selector.exact, status]),
+      [
+        ["own words", "attached"],
+        ["See the guide", "unattached"],
+        ["own note", "attached"],
+      ],
     );
     assert.ok(!JSON.stringify([postText, highlights]).includes("Gone words"));
   });

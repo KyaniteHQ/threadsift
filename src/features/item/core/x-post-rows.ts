@@ -60,10 +60,12 @@ function leftOutOfDigested(
     .onConflictDoNothing();
 }
 
-export function leftOutPostIds(itemId: Readonly<SQLWrapper>) {
-  const listed = sql`select json_group_array(${digestXPosts.id}) from ${digestXPosts} where ${digestXPosts.itemId} = ${itemId}`;
+export function leftOutPostList(itemId: Readonly<SQLWrapper>) {
+  return sql`select json_group_array(id) from (select ${digestXPosts.id} as id from ${digestXPosts} where ${digestXPosts.itemId} = ${itemId} order by ${digestXPosts.id})`;
+}
 
-  return sql<string>`(${listed})`.mapWith((ids: string) =>
+export function leftOutPostIds(itemId: Readonly<SQLWrapper>) {
+  return sql<string>`(${leftOutPostList(itemId)})`.mapWith((ids: string) =>
     z.array(z.string()).parse(JSON.parse(ids)),
   );
 }

@@ -1,6 +1,7 @@
 import type { BatchItem } from "drizzle-orm/batch";
 
 import { fileRouteOf } from "../../../core/contract/file-keys.ts";
+import { PHOTO_NOT_SAVED } from "../../../core/contract/x-images.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { xPosts } from "../../../core/schema/schema.ts";
 import type { HighlightRow } from "../../../core/schema/schema.ts";
@@ -37,10 +38,13 @@ function highlightsAfter(held: StoredPassage["held"], cut: Readonly<PassageCut>)
 
 function withdrawnPhotos(
   files: StoredPassage["files"],
-  { before, text }: Readonly<{ before: string; text: string }>,
+  before: string,
+  { text, parts }: Readonly<PassageCut>,
 ): StoredPassage["files"] {
+  const unsaved = parts.some((part) => part.kind === "cut" && part.text.includes(PHOTO_NOT_SAVED));
+
   return files.filter(({ key }) => {
-    if (key === null) return true;
+    if (key === null) return unsaved;
 
     const route = fileRouteOf(key);
 
@@ -63,7 +67,7 @@ function cutWrites(
   const { lost, kept, projection } = highlightsAfter(stored.held, cut);
   const root = stored.posts.find(({ role }) => role === "post");
   const title = root === undefined ? null : postTitle(text, root.author);
-  const photos = withdrawnPhotos(stored.files, { before, text });
+  const photos = withdrawnPhotos(stored.files, before, cut);
   const passage = passageWithdrawn(
     db,
     itemId,

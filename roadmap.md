@@ -48,7 +48,7 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
 
    **Done when** the address answers 200 with no cross-origin load or cookie, reads well at 360 and 1280 px in Light and Dark, a change on `main` publishes by itself, and the repository, README, store listings and Bot README link to it.
 
-6. **Release v1.0.0.** Needs 1 to 6 and the owner's yes for the tag and the store uploads.
+6. **Release v1.0.0.** Needs 1 to 5 and the owner's yes for the tag and the store uploads.
    - Update a copy that the Deploy to Cloudflare button made to a release with a new migration. The install and an update with the same code are proven (2026-12-25); this is not.
    - Watch the `stores` job: it has to look for a newer stable tag before it signs. That order has never run on GitHub.
 

@@ -79,6 +79,20 @@ const REMOVALS = [
     lost: { marks: ["plain words"], counts: { thread_comments: 1 } },
   },
   {
+    name: "a reply that only a Highlight still holds and the Digest repeats",
+    part: "plain",
+    before: ({ itemId, plain }) => `
+      delete from thread_comments where item_id = ${String(itemId)} and id = '${plain}';
+      update highlights set exact = '${REPEATED}' where item_id = ${String(itemId)} and comment_id = '${plain}';
+      update digests set summary = 'He says that ${REPEATED}.' where item_id = ${String(itemId)}`,
+    lost: {
+      marks: ["plain words"],
+      search: DERIVED,
+      counts: { ...UNDIGESTED, thread_comments: 1 },
+      topics: 0,
+    },
+  },
+  {
     name: "a quoted post",
     part: "quoted",
     lost: {

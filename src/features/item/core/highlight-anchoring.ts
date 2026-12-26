@@ -8,7 +8,7 @@ import type { HighlightRow } from "../../../core/schema/schema.ts";
 import { anchorWrites, memoProjection } from "./highlight-places.ts";
 import type { DisplayedAfter, Project } from "./highlight-places.ts";
 import { digestCoversThread } from "./thread-generation.ts";
-import { leftOutPostIds } from "./x-post-rows.ts";
+import { leftOutPostIds, leftOutPostList } from "./x-post-rows.ts";
 
 export interface AnchorSnapshot {
   readonly itemId: number | null;
@@ -75,7 +75,7 @@ function anchorsHold(owner: Readonly<SQLWrapper>, snapshot: Readonly<AnchorSnaps
     snapshot.highlights.map(({ id, status, start }) => [id, status, start]),
   );
 
-  return sql`exists (select 1 from ${items} where ${items.id} = ${snapshot.itemId} and ${digestCoversThread(items.id)} = ${snapshot.threaded ? 1 : 0} and (select json_group_array(json_array(id, status, start)) from (select ${highlights.id} as id, ${highlights.status} as status, ${highlights.start} as start from ${highlights} where ${highlights.itemId} = ${items.id} order by ${highlights.id})) = ${places})`;
+  return sql`exists (select 1 from ${items} where ${items.id} = ${snapshot.itemId} and ${digestCoversThread(items.id)} = ${snapshot.threaded ? 1 : 0} and (${leftOutPostList(items.id)}) = ${JSON.stringify(snapshot.leftOut)} and (select json_group_array(json_array(id, status, start)) from (select ${highlights.id} as id, ${highlights.status} as status, ${highlights.start} as start from ${highlights} where ${highlights.itemId} = ${items.id} order by ${highlights.id})) = ${places})`;
 }
 
 async function anchoredAttempt(

@@ -26,15 +26,17 @@ async function attempted(
   const gone = new Set(replyIds);
   const dropped = stored.filter(({ id }) => gone.has(id));
 
-  const marked = comments.held.some(({ commentId }) => commentId !== null && gone.has(commentId));
+  const marked = comments.held.flatMap(({ commentId, exact }) =>
+    commentId !== null && gone.has(commentId) ? [exact] : [],
+  );
 
-  if (item === undefined || (dropped.length === 0 && !marked)) return "withdrawn";
+  if (item === undefined || dropped.length + marked.length === 0) return "withdrawn";
 
   const digested =
     dropped.some(({ kept }) => kept) ||
     supplied.some((id) => gone.has(id)) ||
     repeatsRemoved(digests, {
-      gone: dropped.flatMap(({ body }) => body ?? []),
+      gone: [...dropped.flatMap(({ body }) => body ?? []), ...marked],
       staying: [
         item.postText ?? "",
         ...stored.flatMap(({ id, body }) => (gone.has(id) ? [] : (body ?? []))),
