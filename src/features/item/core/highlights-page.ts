@@ -69,7 +69,8 @@ function holdsEntry(db: Database, matches: Readonly<EntryMatches>): SQL | undefi
 }
 
 function entryUnit(matches: Readonly<EntryMatches>, itemId: Readonly<SQLWrapper>): SQL<number> {
-  const ofHighlights = and(sql`${highlights.itemId} = ${itemId}`, matches.highlight);
+  const matched = matches.highlight === undefined ? undefined : sql`+${matches.highlight}`;
+  const ofHighlights = and(sql`${highlights.itemId} = ${itemId}`, matched);
   const ofNotes = and(sql`${notes.itemId} = ${itemId}`, isNotNull(notes.body), matches.note);
 
   return sql<number>`coalesce(sum((select count(*) from ${highlights} where ${ofHighlights}) + (select count(*) from ${notes} where ${ofNotes})), 0)`;
