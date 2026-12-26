@@ -121,7 +121,7 @@ function checkOwner(table: string, owner: string): void {
   }
 }
 
-const TABLE_AS_TEXT = /\b(?:from|join|into|update)\s+(?<name>[a-z_]+)\b/gu;
+const TABLE_AS_TEXT = /\b(?:from|join|into|update)\s+["`]?(?<name>[a-z_]+)\b/giu;
 
 function checkTablesAsText(tableOfName: ReadonlyMap<string, string>): void {
   for (const path of repository.files) {
@@ -132,11 +132,11 @@ function checkTablesAsText(tableOfName: ReadonlyMap<string, string>): void {
     const text = readFileSync(join(REPOSITORY_ROOT, path), "utf8");
 
     for (const { groups } of text.matchAll(TABLE_AS_TEXT)) {
-      const table = tableOfName.get(groups?.["name"] ?? "");
+      const table = tableOfName.get(groups?.["name"]?.toLowerCase() ?? "");
 
       if (table !== undefined && !readsTable(table, module)) {
         failures.push(
-          `${path} names the table of ${table} as text, and tools/core-layout.json lists it neither as an owner nor as a reader; name the table with the import from src/core/schema/schema.ts`,
+          `${path} names the table of ${table} as text, and tools/core-layout.json lists it neither as an owner nor as a reader; in SQL, name it with the import from src/core/schema/schema.ts; in other text, choose other words`,
         );
       }
     }
