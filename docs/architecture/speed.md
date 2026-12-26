@@ -2,11 +2,26 @@
 
 Code that looks odd here is often fast on purpose, and few tests notice speed, so a slower rewrite can pass every check. Before you change one of these, measure the old and the new code in turn, several runs each. Also measure with a delay added to each database call, because a local run hides the wait on D1.
 
+`database-calls.test.ts` holds the number of database calls of the main actions. When a change needs one more, raise the number there and give the reason in the pull request.
+
 ## Rules
 
 - A job on Cloudflare waits about 150 ms for each database call, so count calls and not statements: a batch is one call. Read many rows with one query, not one query for each Item.
 - `node:sqlite` is synchronous and holds up every request while it works.
 - Start independent reads together only where a timing run shows a gain. Reads started for a branch that may not need them made pages slower.
+
+## Before you group, keep or overlap work
+
+Reviews found these faults in speed changes, and no test did. Answer each one that applies in the pull request.
+
+- Time: does each wait have a limit of its own, or can a slow neighbour spend it?
+- Clock: does the whole group use one time, also across midnight UTC?
+- Memory: what does a kept value hold on to at the largest input?
+- Failure: when one member fails, waits or meets a rate limit, is it counted, and does it free its place?
+- Repeats: can two spellings of one thing be asked for twice?
+- Data: did you measure with pictures, long texts and 5,000 comments, and not only with short pages?
+
+Then compare the old and the new code: `pnpm run compare:results <old commit> [test files]` runs your tests twice on each, and reports every answer, stored row and file that changed. It sees only what the tests ask for. So for a change to how inputs are grouped, first write a test that saves many random inputs, the empty and the largest included, run it through this command, and leave it out of the commit. A part that differs between two runs of the same code is listed and not judged.
 
 ## Lists, search and texts
 

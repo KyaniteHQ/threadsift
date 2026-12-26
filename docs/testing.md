@@ -26,6 +26,7 @@ For a change to a lease, a deletion, Restore, a migration, or a state with more 
 - Files share worker processes. Close every resource, restore each global and `fetch` stand-in, and keep fixtures to their own file. `linkedom` shares its element classes between documents, so also remove a property you set on `window.HTMLElement.prototype`.
 - Save several Items one after another. Saved together, they wait behind each other, and the wait of the last one runs out under load.
 - Every wait on a Restore takes `RESTORE_DEADLINE_MS`, because other tests keep the machine busy.
+- A test database has the limits of D1, so a query that Cloudflare would refuse fails here too.
 - A test that needs an open job holds it open until the test acts, because polling can miss a short job.
 - Use the route when a caller can supply the input and see the result there. Call production code directly only for literal input to a parser or rule, for an adapter no route reaches, for a step that would contact an outside service, and to stage a race.
 - Reach no working Provider and no internet host. There are two exceptions: a saved X thread is checked with X's public oEmbed endpoint, and the bot release test asks `origin` for a tag that the clone lacks.
