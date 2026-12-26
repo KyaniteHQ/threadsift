@@ -4,7 +4,7 @@ import { capturedFiles } from "../../../core/stored-files/item-file-objects.ts";
 import { passageWithdrawalRead } from "../../item/core/withdrawal-read.ts";
 import { withdrawnPost } from "./x-check-withdraw.ts";
 import type { WithdrawPorts } from "./x-check-withdraw.ts";
-import { dependentsWithdrawn } from "./x-derived-withdraw.ts";
+import { dependentsWithdrawn, replyCopiesWithdrawn } from "./x-derived-withdraw.ts";
 import type { TimedHolding } from "./x-part-withdraw.ts";
 import { onceUnmoved, partWithdrawn } from "./x-part-withdraw.ts";
 import { passageWrites } from "./x-passage-writes.ts";
@@ -28,10 +28,11 @@ async function attempted(
   const gone = new Set(
     stored.posts.filter(({ id, role }) => role !== "post" && ids.has(id)).map(({ id }) => id),
   );
-  const leftOut = digested.filter(({ id }) => ids.has(id) && !gone.has(id)).length;
-  if (item === undefined || gone.size + leftOut === 0) return "withdrawn";
+  const omitted = digested.filter(({ id }) => ids.has(id) && !gone.has(id));
+  const leftOut = omitted.map(({ id }) => id);
+  if (item === undefined || gone.size + leftOut.length === 0) return "withdrawn";
 
-  const passage = passageWrites(db, itemId, item.postText, gone, stored);
+  const passage = passageWrites(db, itemId, item.postText, { gone, leftOut }, stored);
 
   if (passage === null) {
     const refresh = {
@@ -43,17 +44,22 @@ async function attempted(
     return withdrawnPost(ports, itemId, refresh, now, holding);
   }
 
+  const digestStays = gone.size === 0 && omitted.every(({ older }) => !older);
   const part = {
     address: spellingOf(item),
     revision: item.revision,
     dropped: written(passage.writes),
-    dependents: dependentsWithdrawn(db, itemId, now),
-    redigest: redigested(db, itemId, {
-      generation: item.generation,
-      comments,
-      fetched: passage.fetched,
-    }),
-    counted: { removed: passage.removed + leftOut, refreshed: 0 },
+    dependents: digestStays
+      ? replyCopiesWithdrawn(db, itemId, leftOut, now)
+      : dependentsWithdrawn(db, itemId, now),
+    redigest: digestStays
+      ? null
+      : redigested(db, itemId, {
+          generation: item.generation,
+          comments,
+          fetched: passage.fetched,
+        }),
+    counted: { removed: passage.removed + leftOut.length, refreshed: 0 },
   };
   const withdrawn = await partWithdrawn(ports, itemId, part, { now, holding });
 

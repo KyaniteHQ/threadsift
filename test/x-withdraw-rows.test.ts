@@ -7,6 +7,7 @@ import { Instance, SECRET_KEY } from "./instance.ts";
 import { appliedUnderLease } from "./x-lease-apply.ts";
 import { itemRows } from "./x-withdraw-fixtures.ts";
 import { fullXItem } from "./x-withdraw-item.ts";
+import type { FullXItem } from "./x-withdraw-item.ts";
 
 const COUNTED = {
   digests: 1,
@@ -26,6 +27,8 @@ const EMPTIED = {
   topics: 0,
 };
 
+const REPEATED = "a copy of the file opens after every single restore";
+
 const REMOVALS = [
   { name: "the post", part: "id", lost: EMPTIED },
   {
@@ -42,6 +45,38 @@ const REMOVALS = [
       counts: { ...UNDIGESTED, thread_comments: 1 },
       topics: 0,
     },
+  },
+  {
+    name: "a reply that only the Digest waiting to be published keeps",
+    part: "plain",
+    before: ({ itemId, plain }) =>
+      `update supplied_digests set kept_comments = '["${plain}"]' where item_id = ${String(itemId)}`,
+    lost: {
+      marks: ["plain words"],
+      search: DERIVED,
+      counts: { ...UNDIGESTED, thread_comments: 1 },
+      topics: 0,
+    },
+  },
+  {
+    name: "a reply whose words the Digest repeats",
+    part: "plain",
+    before: ({ itemId, plain }) => `
+      update thread_comments set body = 'Dave: ${REPEATED}.' where item_id = ${String(itemId)} and id = '${plain}';
+      update digests set key_points = '["He says that ${REPEATED}"]' where item_id = ${String(itemId)}`,
+    lost: {
+      marks: ["plain words"],
+      search: DERIVED,
+      counts: { ...UNDIGESTED, thread_comments: 1 },
+      topics: 0,
+    },
+  },
+  {
+    name: "a reply that the store lost while its Highlight stayed",
+    part: "plain",
+    before: ({ itemId, plain }) =>
+      `delete from thread_comments where item_id = ${String(itemId)} and id = '${plain}'`,
+    lost: { marks: ["plain words"], counts: { thread_comments: 1 } },
   },
   {
     name: "a quoted post",
@@ -82,6 +117,7 @@ interface Removal {
   readonly part: "id" | "quoted" | "followUp" | "kept" | "plain";
   readonly action?: "delete" | "rehydrate";
   readonly unplaced?: boolean;
+  readonly before?: (item: FullXItem) => string;
   readonly lost: {
     readonly marks?: ReadonlyArray<string>;
     readonly search?: ReadonlyArray<string>;
@@ -127,7 +163,7 @@ let post = 1_000_000_000_000_010_000n;
 
 it.each<Removal>(REMOVALS)(
   "removes only what belongs to it, and no row of another Item, when X reports $name",
-  async ({ part, action = "delete", unplaced = false, lost }) => {
+  async ({ part, action = "delete", unplaced = false, before, lost }) => {
     post += 100n;
 
     const item = await fullXItem(instance, post);
@@ -144,6 +180,8 @@ it.each<Removal>(REMOVALS)(
         itemId,
       );
     }
+
+    if (before !== undefined) instance.database.script(before(item));
 
     await appliedUnderLease(instance, [{ id: item[part], action }], Date.now());
 
@@ -177,3 +215,26 @@ it.each<Removal>(REMOVALS)(
     assert.deepEqual(itemRows(instance, beside.itemId), untouched);
   },
 );
+
+it("removes a quoted post and a reply that X reports in one run, and keeps the other Highlights", async () => {
+  post += 100n;
+
+  const { itemId, quoted, plain } = await fullXItem(instance, post);
+
+  await appliedUnderLease(
+    instance,
+    [quoted, plain].map((id) => ({ id, action: "delete" as const })),
+    Date.now(),
+  );
+
+  assert.deepEqual(
+    left(itemId).marks.map((mark) => mark.split(" ").slice(0, 2).join(" ")),
+    ["own words", "later words", "kept words"],
+  );
+  assert.deepEqual(left(itemId).counts, {
+    ...COUNTED,
+    ...UNDIGESTED,
+    thread_comments: 1,
+    x_posts: 2,
+  });
+});

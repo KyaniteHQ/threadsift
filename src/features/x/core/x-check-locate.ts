@@ -1,4 +1,5 @@
 import { and, eq, ne, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
 import { INTAKE_JOB_KINDS } from "../../../core/contract/job-contract.ts";
 import { xNormalizedUrl } from "../../../core/contract/links.ts";
@@ -8,6 +9,7 @@ import { jsonArrays } from "../../../core/kernel/json-arrays.ts";
 import { amongJson } from "../../../core/kernel/sql-expressions.ts";
 import { digestXPosts, items, threadComments, xPosts } from "../../../core/schema/schema.ts";
 import { awaitsWithdrawal } from "../../item/core/content-withdraw.ts";
+import { markedXReplies } from "../../item/core/withdrawal-read.ts";
 
 async function inChunks<Row>(
   values: ReadonlyArray<string | number>,
@@ -47,13 +49,13 @@ export function unrefreshed(downloadedAt: number | null) {
 export async function unrefreshedItemsOf(
   db: Database,
   itemIds: ReadonlyArray<number>,
-  downloadedAt: number | null,
+  due: SQL,
 ): Promise<ReadonlyArray<number>> {
   const found = await inChunks(itemIds, (json) =>
     db
       .select({ itemId: items.id })
       .from(items)
-      .where(and(amongJson(items.id, json), unrefreshed(downloadedAt))),
+      .where(and(amongJson(items.id, json), due)),
   );
 
   return found.map(({ itemId }) => itemId);
@@ -64,29 +66,48 @@ export interface Stored {
   readonly id: string;
 }
 
+function replies(db: Database, json: string) {
+  return db
+    .select({ itemId: threadComments.itemId, id: threadComments.id })
+    .from(threadComments)
+    .where(
+      and(
+        eq(threadComments.source, "x"),
+        eq(threadComments.kind, "comment"),
+        amongJson(threadComments.id, json),
+      ),
+    );
+}
+
 export function repliesOf(
   db: Database,
   ids: ReadonlyArray<string>,
 ): Promise<ReadonlyArray<Stored>> {
-  return inChunks(ids, (json) =>
-    db
-      .select({ itemId: threadComments.itemId, id: threadComments.id })
-      .from(threadComments)
-      .where(
-        and(
-          eq(threadComments.source, "x"),
-          eq(threadComments.kind, "comment"),
-          amongJson(threadComments.id, json),
-        ),
-      ),
-  );
+  return inChunks(ids, (json) => replies(db, json));
+}
+
+export function repliesOrMarkedOf(
+  db: Database,
+  ids: ReadonlyArray<string>,
+): Promise<ReadonlyArray<Stored>> {
+  return inChunks(ids, (json) => {
+    const marked = markedXReplies(db).as("marked");
+
+    return replies(db, json).union(
+      db
+        .select({ itemId: marked.itemId, id: marked.id })
+        .from(marked)
+        .where(amongJson(marked.id, json)),
+    );
+  });
 }
 
 function passages(db: Database, json: string) {
   return db
     .select({ itemId: xPosts.itemId, id: xPosts.id })
     .from(xPosts)
-    .where(and(ne(xPosts.role, "post"), amongJson(xPosts.id, json)));
+    .innerJoin(items, eq(items.id, xPosts.itemId))
+    .where(and(eq(items.source, "x"), ne(xPosts.role, "post"), amongJson(xPosts.id, json)));
 }
 
 export function passagesOf(
@@ -96,16 +117,24 @@ export function passagesOf(
   return inChunks(ids, (json) => passages(db, json));
 }
 
+function leftOut(db: Database, json: string) {
+  return db
+    .select({ itemId: digestXPosts.itemId, id: digestXPosts.id })
+    .from(digestXPosts)
+    .innerJoin(items, eq(items.id, digestXPosts.itemId))
+    .where(and(eq(items.source, "x"), amongJson(digestXPosts.id, json)));
+}
+
 export function passagesOrDigestedOf(
   db: Database,
   ids: ReadonlyArray<string>,
 ): Promise<ReadonlyArray<Stored>> {
-  return inChunks(ids, (json) =>
-    passages(db, json).union(
-      db
-        .select({ itemId: digestXPosts.itemId, id: digestXPosts.id })
-        .from(digestXPosts)
-        .where(amongJson(digestXPosts.id, json)),
-    ),
-  );
+  return inChunks(ids, (json) => passages(db, json).union(leftOut(db, json)));
+}
+
+export function leftOutOf(
+  db: Database,
+  ids: ReadonlyArray<string>,
+): Promise<ReadonlyArray<Stored>> {
+  return inChunks(ids, (json) => leftOut(db, json));
 }

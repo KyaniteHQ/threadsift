@@ -299,6 +299,46 @@ describe("an AI task drops the names it was given when it ends", () => {
   });
 });
 
+async function keptTexts() {
+  const { context, result } = await stored();
+
+  return { context, result };
+}
+
+describe("an AI task about several Items keeps no text of them when it ends", () => {
+  const OVERVIEW = JSON.stringify({ current: "The old overview.", items: [{ id: 1, digest: 2 }] });
+  const CLEARED = JSON.stringify({ current: null, items: [{ id: 1, digest: 2 }] });
+
+  it.each([
+    { kind: "topic_overview", context: OVERVIEW, left: { context: CLEARED, result: null } },
+    { kind: "related_pick", context: "[]", left: { context: "[]", result: null } },
+    {
+      kind: WEEKLY_TASK["items-disagree"],
+      context: "[]",
+      left: { context: null, result: null },
+    },
+    {
+      kind: WEEKLY_TASK["tag-merge"],
+      context: "[]",
+      left: { context: null, result: '{"newestId":9}' },
+    },
+  ] as const)("for the task $kind", async ({ kind, context, left }) => {
+    const { db } = instance.core;
+    const given = async (name: Stage) => {
+      await db.delete(aiTasks);
+      await stage(name, { kind });
+      await db.update(aiTasks).set({ context });
+    };
+    await given("answered");
+    await completedAiTask(db, { taskId: 1, result: { newestId: 9 } });
+    assert.deepEqual(await keptTexts(), left);
+
+    await given("sent");
+    await supersededTasks(db, THIS);
+    assert.deepEqual(await keptTexts(), { ...left, result: null });
+  });
+});
+
 describe("an AI task changes inside a state only while that state lasts", () => {
   const WRITES = [
     { event: "a send", states: ["unsent"], send: (db) => sentAiTask(db, 1, NOW) },

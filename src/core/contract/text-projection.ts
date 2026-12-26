@@ -19,7 +19,10 @@ interface HastProperties extends GeneratedProperties {
 
 export interface HastNode {
   readonly position?:
-    | { readonly start: { readonly column: number; readonly offset?: number | undefined } }
+    | {
+        readonly start: { readonly column: number; readonly offset?: number | undefined };
+        readonly end?: { readonly offset?: number | undefined } | undefined;
+      }
     | undefined;
   readonly type: string;
   readonly value?: string;
@@ -285,6 +288,47 @@ export function projectTree(root: Readonly<HastNode>): Projection {
   const cells = cellsIn(root);
 
   return { text: textOf(cells), pieces: piecesOf(cells) };
+}
+
+export interface SourceRange {
+  readonly start: number;
+  readonly end: number;
+}
+
+function rangeOf({ position }: Readonly<HastNode>): SourceRange | null {
+  const start = position?.start.offset;
+  const end = position?.end?.offset;
+
+  return start === undefined || end === undefined ? null : { start, end };
+}
+
+function rangesIn(root: Readonly<HastNode>): ReadonlyMap<HastNode, SourceRange | null> {
+  const ranges = new Map<HastNode, SourceRange | null>();
+
+  const visit = (node: HastNode, around: SourceRange | null): void => {
+    const range = rangeOf(node) ?? around;
+
+    ranges.set(node, range);
+
+    for (const child of node.children ?? []) visit(child, range);
+  };
+
+  visit(root, null);
+
+  return ranges;
+}
+
+export function projectSources(markdown: string) {
+  const root: HastNode = PROCESSOR.runSync(PROCESSOR.parse(markdown));
+  const ranges = rangesIn(root);
+  const cells = cellsIn(root);
+
+  return {
+    text: textOf(cells),
+    sources: cells.map(({ char, node }) =>
+      node === null || COLLAPSIBLE.has(char) ? null : (ranges.get(node) ?? null),
+    ),
+  };
 }
 
 export function projectText(markdown: string): string {

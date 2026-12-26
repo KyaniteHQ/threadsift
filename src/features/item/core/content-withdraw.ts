@@ -1,11 +1,14 @@
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
+import { projectText } from "../../../core/contract/text-projection.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { written } from "../../../core/library-hold/change.ts";
 import { items } from "../../../core/schema/schema.ts";
 import type { HighlightRow } from "../../../core/schema/schema.ts";
+import { STALE } from "../../../core/vault-queue/vault-stale.ts";
+import { reanchoredPost } from "./highlight-places.ts";
 import { HOLDS_CONTENT } from "./holds-content.ts";
 import {
   emptiedItem,
@@ -23,6 +26,7 @@ import {
   xPostsCut,
   xRepliesDropped,
 } from "./thread-removal.ts";
+import { leftOutPostsDropped } from "./x-post-rows.ts";
 
 export type { Redigested } from "./item-withdrawal.ts";
 
@@ -130,7 +134,7 @@ export interface TextCut {
     lost: ReadonlyArray<number>;
     kept: ReadonlyArray<Readonly<HighlightRow>>;
   }>;
-  readonly photos: ReadonlyArray<Readonly<{ id: number; key: string }>>;
+  readonly photos: ReadonlyArray<Readonly<{ id: number; key: string | null }>>;
 }
 
 export function passageWithdrawn(
@@ -145,7 +149,7 @@ export function passageWithdrawn(
   });
 
   return {
-    keys: [...photos.map(({ key }) => key), ...authors.keys],
+    keys: [...photos.flatMap(({ key }) => key ?? []), ...authors.keys],
     writes: [
       ...xPostsCut(db, itemId, posts),
       ...postTextCut(db, itemId, {
@@ -162,8 +166,30 @@ export function passageWithdrawn(
   };
 }
 
-export function lostHighlightsWithdrawn(db: Database, itemId: number, lost: ReadonlyArray<number>) {
-  return postTextCut(db, itemId, { lost, cut: null });
+export function leftOutWithdrawn(
+  db: Database,
+  itemId: number,
+  {
+    ids,
+    held,
+    postText,
+  }: Readonly<{
+    ids: ReadonlyArray<string>;
+    held: ReadonlyArray<Readonly<HighlightRow>>;
+    postText: string | null;
+  }>,
+) {
+  const lost = held.filter(({ start }) => start === null).map(({ id }) => id);
+  const kept = held.filter(({ start }) => start !== null);
+
+  return [
+    leftOutPostsDropped(db, itemId, ids),
+    ...postTextCut(db, itemId, { lost, cut: null }),
+    ...(kept.length === 0
+      ? []
+      : reanchoredPost(db, itemId, kept, postText === null ? "" : projectText(postText))),
+    ...STALE.itemChanged(db, eq(items.id, itemId)),
+  ];
 }
 
 export function itemRedigested(db: Database, itemId: number, replaced: Readonly<Redigested>) {

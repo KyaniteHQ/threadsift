@@ -1,9 +1,9 @@
-import { and, asc, eq, inArray, not, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, not, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import type { Database } from "../kernel/database.ts";
 import { aiTasks, digests, items } from "../schema/schema.ts";
-import { LEFTOVER_TEXT, TEXT_DROPPED, UNANSWERED } from "./ai-task-state.ts";
+import { LEFTOVER_DROPPED, LEFTOVER_TEXT, TEXT_DROPPED, UNANSWERED } from "./ai-task-state.ts";
 
 export function leftoverTextsCleared(db: Database, limit: number) {
   const leftover = db
@@ -13,7 +13,7 @@ export function leftoverTextsCleared(db: Database, limit: number) {
     .orderBy(asc(aiTasks.id))
     .limit(limit);
 
-  return db.update(aiTasks).set(TEXT_DROPPED).where(inArray(aiTasks.id, leftover));
+  return db.update(aiTasks).set(LEFTOVER_DROPPED).where(inArray(aiTasks.id, leftover));
 }
 
 type TextColumn = typeof aiTasks.inputs | typeof aiTasks.context;
@@ -50,7 +50,7 @@ export function sentRepliesCleared(db: Database, itemId: number, replyIds: Reado
   const digested = db
     .select({ id: digests.taskId })
     .from(digests)
-    .where(eq(digests.itemId, itemId));
+    .where(and(eq(digests.itemId, itemId), isNotNull(digests.taskId)));
   const generation = db
     .select({ generation: items.generation })
     .from(items)
@@ -60,7 +60,10 @@ export function sentRepliesCleared(db: Database, itemId: number, replyIds: Reado
 
   return db
     .update(aiTasks)
-    .set(TEXT_DROPPED)
+    .set({
+      ...TEXT_DROPPED,
+      result: sql`case when ${aiTasks.state} in ('done', 'failed') and ${not(inArray(aiTasks.id, digested))} then null else ${aiTasks.result} end`,
+    })
     .where(
       and(
         eq(aiTasks.kind, "digest"),

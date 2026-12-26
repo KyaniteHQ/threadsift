@@ -1,6 +1,7 @@
 import { and, eq, exists, ne, not, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
+import { z } from "zod";
 
 import { codePointCount } from "../../../core/contract/code-points.ts";
 import type { XPostRole } from "../../../core/contract/x-post-contract.ts";
@@ -57,6 +58,43 @@ function leftOutOfDigested(
         ),
     )
     .onConflictDoNothing();
+}
+
+export function leftOutPostIds(itemId: Readonly<SQLWrapper>) {
+  const listed = sql`select json_group_array(${digestXPosts.id}) from ${digestXPosts} where ${digestXPosts.itemId} = ${itemId}`;
+
+  return sql<string>`(${listed})`.mapWith((ids: string) =>
+    z.array(z.string()).parse(JSON.parse(ids)),
+  );
+}
+
+export function leftOutPostsCarried(
+  db: Database,
+  itemId: number,
+  ids: ReadonlyArray<string>,
+): ReadonlyArray<BatchItem<"sqlite">> {
+  return ids.length === 0
+    ? []
+    : [
+        db
+          .insert(digestXPosts)
+          .select(
+            db
+              .select({
+                itemId: sql<number>`${itemId}`.as("item_id"),
+                id: sql<string>`carried.value`.as("id"),
+              })
+              .from(sql`json_each(${JSON.stringify(ids)}) as carried`)
+              .where(sql`1`),
+          )
+          .onConflictDoNothing(),
+      ];
+}
+
+export function leftOutPostsDropped(db: Database, itemId: number, ids: ReadonlyArray<string>) {
+  return db
+    .delete(digestXPosts)
+    .where(and(eq(digestXPosts.itemId, itemId), among(digestXPosts.id, ids)));
 }
 
 export function postWrites(

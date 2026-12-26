@@ -135,7 +135,7 @@ export function reanchoredPost(
           ? null
           : selectorAt(projection, place.start, codePointCount(row.exact));
 
-      return { ...place, prefix: context?.prefix, suffix: context?.suffix };
+      return { ...place, prefix: context?.prefix ?? "", suffix: context?.suffix ?? "" };
     }),
   );
 }
