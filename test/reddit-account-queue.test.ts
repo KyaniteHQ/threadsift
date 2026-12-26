@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from "vitest";
+import { z } from "zod";
 
 import type { ClaimedRow } from "../src/core/jobs/job-outcome.ts";
-import { takeTurn } from "../src/features/reddit/core/reddit-account-queue.ts";
+import { redditClosing, takeTurn } from "../src/features/reddit/core/reddit-account-queue.ts";
 import { recordWindow } from "../src/features/reddit/core/reddit-account-states.ts";
 import type { AccountSession } from "../src/features/reddit/core/reddit-account-states.ts";
 import type { Instance } from "./instance.ts";
@@ -73,11 +74,31 @@ describe("one fill takes the Reddit account at a time, oldest first", () => {
     assert.equal(account(instance)[0]?.busy_job, 2);
   });
 
+  it("wakes the oldest waiting job, and only that one, when the fill before it ends", async () => {
+    const { db } = instance.core;
+
+    assert.notEqual(await take(1, Date.now()), null);
+
+    const [first, ...rest] = redditClosing(db, await claimed(1), { kind: "closed" });
+
+    assert.ok(first !== undefined);
+    await db.batch([first, ...rest]);
+    assert.deepEqual(
+      instance.database.rows(
+        z.object({ id: z.number() }),
+        "select id from jobs where next_attempt_at < ?",
+        LATER,
+      ),
+      [{ id: 2 }],
+    );
+    assert.equal(account(instance)[0]?.busy_job, null);
+  });
+
   it("gives the turn of a fill that never ended to the next job after its deadline", async () => {
     const now = Date.now();
     const deadline = (await take(2, now))?.busyUntil;
 
-    assert.ok(typeof deadline === "number" && deadline > now);
+    assert.equal(deadline, now + 210_000);
     assert.equal(await take(3, deadline - 1), null);
     assert.notEqual(await take(3, deadline), null);
     assert.equal(account(instance)[0]?.busy_job, 3);
@@ -115,5 +136,19 @@ describe("Reddit answers decide when a fetch job may take its next turn", () => 
   it("waits at least 60 seconds after a 429 with a shorter Retry-After", async () => {
     await record({ left: 9, reset: "0", retryAfter: "59", limited: true });
     await waitsUntil(NOW + 60_000);
+  });
+
+  it("waits as long as Reddit names after a 429, and an hour at most", async () => {
+    await record({ left: 9, reset: "600", retryAfter: null, limited: true });
+    await waitsUntil(NOW + 600_000);
+    await record({ left: 9, reset: null, retryAfter: "7200", limited: true });
+    assert.equal(account(instance)[0]?.limited_until, NOW + 3_600_000);
+  });
+
+  it("takes the last request of a window, and then waits for the next window", async () => {
+    await record({ left: 1, reset: "120", retryAfter: null, limited: false });
+    assert.notEqual(await take(NOW), null);
+    await record({ left: 0, reset: "120", retryAfter: null, limited: false });
+    await waitsUntil(NOW + 120_000);
   });
 });

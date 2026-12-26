@@ -2,19 +2,10 @@ import assert from "node:assert/strict";
 
 import { z } from "zod";
 
+import { chatModel } from "./chat-model.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { until } from "./library-fixtures.ts";
-import { listening } from "./loopback-server.ts";
 import { moveClaimBack, nextSweep } from "./weekly-claim-fixtures.ts";
-
-const TextSchema = z.union([
-  z.string(),
-  z
-    .array(z.object({ text: z.string() }))
-    .transform((parts) => parts.map(({ text }) => text).join("")),
-]);
-
-const ChatSchema = z.object({ messages: z.array(z.object({ content: TextSchema })) });
 
 const TagsSentSchema = z.object({ tags: z.array(z.object({ id: z.number(), name: z.string() })) });
 
@@ -29,27 +20,14 @@ export async function mergeModel() {
   const asked: Array<Asked> = [];
   const script = { answer: (): ReadonlyArray<Merge> => [] };
 
-  const { url, stop } = await listening(async (request: Request) => {
-    const { messages } = ChatSchema.parse(await request.json());
-    const [system, user] = messages.map(({ content }) => content);
-    let result: object = { merges: [], disagreements: [] };
+  const { url, stop } = await chatModel(({ instructions, input }) => {
+    if (!instructions.startsWith("Find the Tags")) return { merges: [], disagreements: [] };
 
-    if (system?.startsWith("Find the Tags") === true && user !== undefined) {
-      asked.push({ input: user, sent: TagsSentSchema.parse(JSON.parse(user)).tags });
-      result = {
-        merges: script.answer().map(([from, into]) => ({ from, into, reason: "One concept." })),
-      };
-    }
+    asked.push({ input, sent: TagsSentSchema.parse(JSON.parse(input)).tags });
 
-    const message = { role: "assistant", content: JSON.stringify(result) };
-
-    return Response.json({
-      id: "reply",
-      created: 0,
-      model: "offline",
-      choices: [{ index: 0, message, finish_reason: "stop" }],
-      usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
-    });
+    return {
+      merges: script.answer().map(([from, into]) => ({ from, into, reason: "One concept." })),
+    };
   });
 
   return { url, stop, asked, script };

@@ -1,11 +1,15 @@
 import assert from "node:assert/strict";
 
-import { afterAll, beforeAll, describe, it } from "vitest";
+import { afterAll, beforeAll, describe, it, vi } from "vitest";
 
 import { claimNextDue } from "../src/core/compose/jobs.ts";
+import { GITHUB_WAIT } from "../src/core/contract/job-contract.ts";
 import { HOUR_MS } from "../src/core/contract/time-units.ts";
 import type { ClaimedIntakeJob } from "../src/core/jobs/job-outcome.ts";
+import { fetchHandler } from "../src/features/fetch/core/fetch-job.ts";
 import { readJob } from "../src/features/fetch/core/fetch-read.ts";
+import { outcomeOfFetched } from "../src/features/fetch/core/fetch-settle.ts";
+import { pluginPage } from "../src/features/fetch/core/plugin-fetch.ts";
 import { atClock } from "./clock-fixtures.ts";
 import { recordingFetcher } from "./fetcher-record.ts";
 import { Instance } from "./instance.ts";
@@ -14,6 +18,9 @@ import { outsideServer } from "./outside-server.ts";
 import { readerOf, redditAddressOf, threadOf } from "./reader-thread-fixtures.ts";
 
 const DEADLINE_MS = 10_000;
+
+const webPage = (bytes: number) =>
+  `<!doctype html><title>From the site</title><!--${"x".repeat(bytes)}--><article>${"<p>What the site itself says about its own subject.</p>".repeat(20)}</article>`;
 
 describe("what a fetch job reads, and from whom", () => {
   let instance: Instance;
@@ -92,5 +99,129 @@ describe("what a fetch job reads, and from whom", () => {
 
     assert.deepEqual(asked, [redditAddressOf("held1")]);
     assert.ok(answer.kind === "fetched" && answer.fetched.status === "ok");
+  });
+
+  it("asks a plug-in before the site, and the site not at all when the plug-in claims the link or fails", async () => {
+    const asked: Array<string> = [];
+    const site = await outsideServer(
+      () => new Response(webPage(0), { headers: { "content-type": "text/html" } }),
+    );
+    const { fetch } = recordingFetcher(asked);
+    const id = await paste(instance, "plug-in", { title: "Plug-in" });
+    const job = await claimedFetch(id, "https://example.com/plug-in");
+    const readWith = (matches: () => Promise<boolean>) =>
+      readJob(
+        { ...instance.core, network: site.network, fetchers: [{ module: "one", matches, fetch }] },
+        job,
+        null,
+        AbortSignal.timeout(DEADLINE_MS),
+      );
+
+    try {
+      const claimed = await readWith(() => Promise.resolve(true));
+
+      assert.ok(claimed.kind === "fetched" && claimed.fetched.status === "ok");
+      assert.equal(claimed.fetched.found.title, "From the catch-all plug-in");
+      assert.deepEqual(await readWith(() => Promise.reject(new Error("The plug-in broke"))), {
+        kind: "fetched",
+        fetched: { status: "unreadable" },
+      });
+      assert.deepEqual(site.asked, []);
+
+      const left = await readWith(() => Promise.resolve(false));
+
+      assert.ok(left.kind === "fetched" && left.fetched.status === "ok");
+      assert.equal(left.fetched.found.title, "From the site");
+    } finally {
+      await site.stop();
+    }
+  });
+
+  it("never asks a plug-in for a repository", async () => {
+    const asked: Array<string> = [];
+    const { matches, fetch } = recordingFetcher(asked);
+    const address = "https://github.com/owner/mirror";
+    const id = await paste(instance, "repository", { title: "Repository" });
+
+    await readJob(
+      {
+        ...instance.core,
+        network: outside.network,
+        fetchers: [{ module: "recording", matches: (url) => Promise.resolve(matches(url)), fetch }],
+      },
+      await claimedFetch(id, address),
+      null,
+      AbortSignal.timeout(DEADLINE_MS),
+    );
+    assert.deepEqual(asked, []);
+  });
+
+  it("stops waiting for a plug-in that ignores the end of its time", async () => {
+    const deadline = AbortSignal.timeout(50);
+
+    assert.deepEqual(
+      await pluginPage(
+        [
+          {
+            module: "deaf",
+            matches: () => Promise.resolve(true),
+            fetch: () => new Promise(() => {}),
+          },
+        ],
+        "https://example.com/deaf",
+        deadline,
+      ),
+      { kind: "failed", status: "timeout" },
+    );
+  });
+
+  it("reads an article from a page of more than 512 KB", async () => {
+    const site = await outsideServer(
+      () => new Response(webPage(700_000), { headers: { "content-type": "text/html" } }),
+    );
+
+    try {
+      const id = await paste(instance, "heavy", { title: "Heavy" });
+      const read = await readJob(
+        { ...instance.core, network: site.network },
+        await claimedFetch(id, "https://example.com/heavy"),
+        null,
+        AbortSignal.timeout(DEADLINE_MS),
+      );
+
+      assert.ok(read.kind === "fetched" && read.fetched.status === "ok");
+      assert.equal(read.fetched.found.content?.kind, "article");
+    } finally {
+      await site.stop();
+    }
+  });
+
+  it("gives one attempt 2 minutes, and gives up on a rate limit only at the third", async () => {
+    const id = await paste(instance, "limited", { title: "Limited" });
+    const job = await claimedFetch(id, "https://example.com/limited");
+    const armed = vi.spyOn(AbortSignal, "timeout");
+    const until = Date.now() + HOUR_MS;
+
+    vi.spyOn(instance.core.network, "get").mockImplementation(outside.network.get);
+    await fetchHandler.attempt(instance.core, job);
+    assert.equal(armed.mock.calls[0]?.[0], 120_000);
+
+    const outcomes = await Promise.all(
+      [0, 1, 2].map((attempts) =>
+        Promise.resolve(
+          outcomeOfFetched(
+            instance.core,
+            { ...job, attempts },
+            { status: "waiting", until, limited: true, wait: GITHUB_WAIT },
+            AbortSignal.timeout(DEADLINE_MS),
+          ),
+        ),
+      ),
+    );
+
+    assert.deepEqual(
+      outcomes.map((outcome) => "deferredUntil" in outcome && outcome.deferredUntil),
+      [until, until, false],
+    );
   });
 });

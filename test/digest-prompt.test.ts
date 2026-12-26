@@ -22,6 +22,7 @@ function comment(index: number, body: string): CommentCandidate {
 }
 
 const RecordSchema = z.object({
+  postText: z.string().nullable(),
   comments: z.array(
     z.object({ id: z.string(), parentId: z.string().nullable(), body: z.string() }),
   ),
@@ -46,6 +47,7 @@ function readyInput(
     bytes: utf8Length(prompt.input),
     sent: parsed.comments,
     linked: parsed.linked ?? null,
+    postText: parsed.postText,
   };
 }
 
@@ -99,5 +101,46 @@ describe("the Digest prompt carries the linked page inside the input cap", () =>
     );
 
     assert.equal(prompt.kind, "too-large");
+  });
+
+  it("names the Topics and the Tags of the library before the Item", () => {
+    const catalog = { topics: ["Databases", "Cooking"], tags: ["sqlite", "backups"] };
+    const { prompt } = readyInput(ITEM, [], catalog, null);
+
+    assert.deepEqual(JSON.parse(prompt.input.split("\n")[0] ?? ""), catalog);
+  });
+
+  const LONG = 3000;
+  const longComments = (count: number) =>
+    Array.from({ length: count }, (_, index) => comment(index, "w".repeat(LONG)));
+
+  it("gives the comments all the room that a short post leaves, the first ones first", () => {
+    const { bytes, prompt } = readyInput(ITEM, longComments(9), NO_CATALOG, null);
+
+    assert.deepEqual(
+      prompt.submitted,
+      prompt.submitted.map((_, at) => `c${String(at)}`),
+    );
+    assert.ok(prompt.submitted.length < 9);
+    assert.ok(AI_INPUT_BYTES - bytes < LONG + 100);
+  });
+
+  it("leaves half of the room to the text of a long post", () => {
+    const post = { ...ITEM, postText: "p".repeat(AI_INPUT_BYTES) };
+    const { bytes, prompt, postText } = readyInput(post, longComments(9), NO_CATALOG, null);
+
+    assert.ok((postText?.length ?? 0) >= AI_INPUT_BYTES / 2 - 200);
+    assert.ok(prompt.submitted.length > 0);
+    assert.ok(AI_INPUT_BYTES - bytes < 8);
+  });
+
+  it("skips a comment that does not fit and sends the ones after it", () => {
+    const comments = [
+      comment(1, "w".repeat(AI_INPUT_BYTES)),
+      comment(2, "Short."),
+      comment(3, "Too."),
+    ];
+
+    assert.deepEqual(readyInput(ITEM, comments, NO_CATALOG, null).prompt.submitted, ["c2", "c3"]);
   });
 });

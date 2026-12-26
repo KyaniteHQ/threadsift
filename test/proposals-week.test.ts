@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { afterAll, beforeAll, describe, it } from "vitest";
 
-import { WEEK_MS } from "../src/core/contract/time-units.ts";
+import { DAY_MS, WEEK_MS } from "../src/core/contract/time-units.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { paste, saveProvider } from "./library-fixtures.ts";
 import {
@@ -110,5 +110,20 @@ describe("each weekly model check has its own claim", () => {
       assert.equal(jobsOf(library, task).length, 4);
       assert.ok((claims(library, task)[0]?.last_run_at ?? 0) > (old ?? 0));
     });
+  });
+
+  it("waits a whole week before it asks a model again", async () => {
+    close();
+
+    const before = MODEL_TASKS.map((task) => jobsOf(library, task).length);
+
+    MODEL_TASKS.forEach((task) => {
+      holdClaim(library, task, Date.now() - WEEK_MS + DAY_MS);
+    });
+    await nextSweep(library);
+    assert.deepEqual(
+      MODEL_TASKS.map((task) => jobsOf(library, task).length),
+      before,
+    );
   });
 });

@@ -1,0 +1,89 @@
+import assert from "node:assert/strict";
+
+import { afterEach, beforeEach, describe, it, vi } from "vitest";
+import { z } from "zod";
+
+import { snapshotDatabase } from "./instance-database.ts";
+import { Instance, SECRET_KEY } from "./instance.ts";
+import { saveProvider, until } from "./library-fixtures.ts";
+import { silent } from "./loopback-server.ts";
+import { storedItem } from "./reading-fixtures.ts";
+import { claims, releaseClaim } from "./weekly-claim-fixtures.ts";
+
+const HOUR_MS = 3_600_000;
+
+const JobSchema = z.object({ state: z.string(), claim_expires: z.number().nullable() });
+
+async function stoppedLibrary(modelUrl: string): Promise<Uint8Array> {
+  const instance = await Instance.start({ secretKey: SECRET_KEY });
+
+  try {
+    await instance.setUp();
+    await saveProvider(instance, `${modelUrl}/v1`);
+
+    const waiting = await storedItem(instance.core.db);
+    const running = await storedItem(instance.core.db);
+
+    instance.database.exec(
+      "insert into jobs (kind, item_id, state, next_attempt_at, claim_expires) values ('digest', ?, 'queued', 0, null), ('digest', ?, 'running', 0, ?)",
+      waiting,
+      running,
+      Date.now() + HOUR_MS,
+    );
+
+    return await snapshotDatabase(instance.databaseFile);
+  } finally {
+    await instance.close();
+  }
+}
+
+describe("the job loop of the container", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("does the scheduled work once a minute", async () => {
+    const instance = await Instance.start();
+
+    try {
+      releaseClaim(instance, "sweep");
+      vi.advanceTimersByTime(59_999);
+      assert.deepEqual(claims(instance, "sweep"), []);
+      vi.advanceTimersByTime(1);
+      await until(
+        "the scheduled work started",
+        () => claims(instance, "sweep"),
+        ({ length }) => length === 1,
+      );
+    } finally {
+      await instance.close();
+    }
+  });
+
+  it("takes over the job that the last process was running, and holds the claims it makes itself, when it starts", async () => {
+    const model = await silent();
+    const snapshot = await stoppedLibrary(model.url);
+    const started = Date.now();
+    const instance = await Instance.start({ snapshot, secretKey: SECRET_KEY });
+
+    try {
+      await until("both jobs ask the model", model.open, (open) => open === 2);
+
+      const held = instance.database
+        .rows(JobSchema, "select state, claim_expires from jobs where kind = 'digest'")
+        .map(({ state, claim_expires }) => [state, (claim_expires ?? 0) > started]);
+
+      assert.deepEqual(held, [
+        ["running", true],
+        ["running", true],
+      ]);
+    } finally {
+      await model.stop();
+      await instance.close();
+    }
+  });
+});
