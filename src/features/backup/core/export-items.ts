@@ -1,4 +1,4 @@
-import { asc, gt } from "drizzle-orm";
+import { asc, gt, sql } from "drizzle-orm";
 
 import { EXPORT_SLICE_BYTES } from "../../../core/contract/export-contract.ts";
 import type { PartialItem } from "../../../core/contract/export-contract.ts";
@@ -11,7 +11,7 @@ import { readAgainOnce } from "../../../core/kernel/read-again.ts";
 import { items } from "../../../core/schema/schema.ts";
 import type { ItemFilePlan, StoredFile } from "../../item-note/core/item-files.ts";
 import { itemNote, noteFileName } from "../../item-note/core/item-note.ts";
-import { PLAN_BYTES, sizedItemPlanner } from "../../item-note/core/plan-source.ts";
+import { plansOfChosen } from "../../item-note/core/plan-source.ts";
 import type { ItemPlanner } from "../../item-note/core/plan-source.ts";
 import type { ZipFile } from "./zip.ts";
 
@@ -282,28 +282,25 @@ export async function takeItems(
     used: number;
   }>,
 ): Promise<TakenItems> {
-  const listed = await ports.db
-    .select({ id: items.id, bytes: PLAN_BYTES })
-    .from(items)
-    .where(gt(items.id, after))
-    .orderBy(asc(items.id))
-    .limit(limit);
-
-  const itemIds = listed.map(({ id }) => id);
-  const taken = await takeEach(
+  const { itemIds, planOf } = await plansOfChosen(
     ports,
-    { root, resume, planOf: sizedItemPlanner(ports, listed) },
-    itemIds,
-    {
-      files: [],
-      count: 0,
-      last: after,
-      partial: null,
-      done: false,
-      full: false,
-      usedBytes: used,
-    },
+    ports.db
+      .select({ id: sql<number>`${items.id}`.as("id") })
+      .from(items)
+      .where(gt(items.id, after))
+      .orderBy(asc(items.id))
+      .limit(limit)
+      .as("chosen"),
   );
+  const taken = await takeEach(ports, { root, resume, planOf }, itemIds, {
+    files: [],
+    count: 0,
+    last: after,
+    partial: null,
+    done: false,
+    full: false,
+    usedBytes: used,
+  });
 
-  return { ...taken, done: !taken.full && listed.length < limit };
+  return { ...taken, done: !taken.full && itemIds.length < limit };
 }

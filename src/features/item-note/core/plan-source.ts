@@ -1,4 +1,6 @@
 import { asc, eq, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
+import type { SubqueryWithSelection } from "drizzle-orm/sqlite-core";
 
 import {
   DIGEST_VIEW_COLUMNS,
@@ -153,7 +155,7 @@ export interface SizedItem {
   readonly bytes: number;
 }
 
-export const PLAN_BYTES = sql<number>`coalesce(octet_length(${items.postText}), 0) + ${STORED_COMMENTS} * ${COMMENT_BYTES}`;
+const PLAN_BYTES = sql<number>`coalesce(octet_length(${items.postText}), 0) + ${STORED_COMMENTS} * ${COMMENT_BYTES}`;
 
 type Group = ReadonlyArray<number>;
 
@@ -236,4 +238,25 @@ export function sizedItemPlanner(
   sized: ReadonlyArray<SizedItem>,
 ): ItemPlanner {
   return plannerOf(ports, bySize(sized));
+}
+
+type ChosenItems = SubqueryWithSelection<{ id: SQL.Aliased<number> }, "chosen">;
+
+interface ChosenPlans {
+  readonly itemIds: ReadonlyArray<number>;
+  readonly planOf: ItemPlanner;
+}
+
+export async function plansOfChosen(
+  ports: Readonly<Pick<Ports, "db" | "files">>,
+  chosen: ChosenItems,
+): Promise<ChosenPlans> {
+  const itemId = sql<number>`chosen.${sql.identifier(chosen.id.fieldAlias)}`;
+  const sized = await ports.db
+    .select({ id: itemId, bytes: sql<number>`coalesce(${PLAN_BYTES}, 0)` })
+    .from(chosen)
+    .leftJoin(items, eq(items.id, itemId))
+    .orderBy(itemId);
+
+  return { itemIds: sized.map(({ id }) => id), planOf: sizedItemPlanner(ports, sized) };
 }
