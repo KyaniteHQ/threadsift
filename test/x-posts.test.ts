@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
 import { projectText } from "../src/core/contract/text-projection.ts";
+import { restoredHighlightsAnchored } from "../src/features/item/core/highlight-restored.ts";
 import { selectorIn } from "./highlight-selector.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { appliedUnderLease } from "./x-lease-apply.ts";
@@ -196,6 +197,50 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
     );
   });
 
+  it("deletes every record of a photo that was not saved when the gone quoted post had one inside a sentence", async () => {
+    const id = "1000000000000000271";
+    const quoted = "1000000000000000270";
+    const { id: itemId } = await stored(
+      thread([], { id, text: "Its own words.\n\nA photo was not saved." }),
+      quoted,
+      "See A photo was not saved. here.",
+    );
+
+    instance.database.exec(
+      "insert into media (item_id, kind, role, source_url, position, outcome, reason) values (?, 'image', 'photo', 'https://pbs.twimg.com/media/own.png', 0, 'failed', 'too-large'), (?, 'image', 'photo', 'https://pbs.twimg.com/media/quoted.png', 1, 'failed', 'too-large')",
+      itemId,
+      itemId,
+    );
+    await gone(quoted);
+    assert.equal(instance.database.rowCount("media", "item_id = ?", itemId), 0);
+  });
+
+  it("removes once, and finishes, an Item that a Restore gave the facts of a repository", async () => {
+    const id = "1000000000000000291";
+    const { id: itemId } = await stored(thread([], { id, text: "A post." }), null);
+
+    instance.database.exec(
+      "insert into github_repos (item_id, stars, topics) values (?, 1, '[]')",
+      itemId,
+    );
+    assert.deepEqual(await gone(id), { kind: "applied", removed: 1, refreshed: 0 });
+    assert.equal((await instance.detail(itemId)).postText, null);
+  });
+
+  it("attaches a Highlight of a whole post again when a longer post holds its words", async () => {
+    const id = "1000000000000000281";
+    const words = thread([], { id, text: "Every word of a short post." });
+    const first = await stored(words, null);
+    const status = async () =>
+      (await instance.detail(first.id)).highlights.items.map((highlight) => highlight.status);
+
+    await marked(first, "Every word of a short post.");
+    await stored(thread([], { id, text: "Something else." }), null);
+    assert.deepEqual(await status(), ["unattached"]);
+    await stored(thread([], { id, text: "Every word of a short post. Here is an update." }), null);
+    assert.deepEqual(await status(), ["attached"]);
+  });
+
   it("keeps the Highlight of a footnote, and leaves no gone words beside a Highlight that lost its place", async () => {
     const id = "1000000000000000261";
     const own = "Its own words.[^a] See [the guide][g].\n\n[^a]: Its own note.";
@@ -229,6 +274,17 @@ describe("the posts of an X Item are placed in its post text, and one that X rep
       ],
     );
     assert.ok(!JSON.stringify([postText, highlights]).includes("Gone words"));
+
+    const statuses = async () =>
+      (await instance.detail(first.id)).highlights.items.map(({ status }) => status);
+    const { db, files } = instance.core;
+    const restored = await restoredHighlightsAnchored({ db, files }, first.id, 1_000_000);
+
+    for (const write of restored.writes) await db.batch([write]);
+
+    assert.deepEqual(await statuses(), ["attached", "unattached", "attached"]);
+    await stored(thread([{ ...twin, parentId: id }], { id, text: own }), null);
+    assert.deepEqual(await statuses(), ["attached", "unattached", "attached"]);
   });
 
   it("goes on with the older of two answers by the author to the same post, whatever their order", async () => {

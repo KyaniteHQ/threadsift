@@ -12,10 +12,15 @@ import { repeatsRemoved } from "./x-reply-repeat.ts";
 import type { Withdrawn } from "./x-reply-withdraw.ts";
 import { deletedFilesQuietly } from "./x-withdraw-files.ts";
 
+interface Gone {
+  readonly ids: ReadonlyArray<string>;
+  readonly counted: ReadonlyArray<string>;
+}
+
 async function attempted(
   ports: Readonly<WithdrawPorts>,
   itemId: number,
-  replyIds: ReadonlyArray<string>,
+  { ids: replyIds, counted }: Readonly<Gone>,
   now: number,
   holding: Readonly<TimedHolding>,
 ): Promise<Withdrawn> {
@@ -26,8 +31,8 @@ async function attempted(
   const gone = new Set(replyIds);
   const dropped = stored.filter(({ id }) => gone.has(id));
 
-  const marked = comments.held.flatMap(({ commentId, exact }) =>
-    commentId !== null && gone.has(commentId) ? [exact] : [],
+  const marked = comments.held.flatMap(({ commentId, prefix, exact, suffix }) =>
+    commentId !== null && gone.has(commentId) ? [`${prefix}${exact}${suffix}`] : [],
   );
 
   if (item === undefined || dropped.length + marked.length === 0) return "withdrawn";
@@ -64,7 +69,13 @@ async function attempted(
         ? replyCopiesWithdrawn(db, itemId, replyIds, now)
         : dependentsWithdrawn(db, itemId, now),
     redigest,
-    counted: { removed: repliesStored(db, itemId, replyIds), refreshed: 0 },
+    counted: {
+      removed: repliesStored(db, itemId, replyIds, [
+        ...counted,
+        ...shown.posts.map(({ id }) => id),
+      ]),
+      refreshed: 0,
+    },
   };
   const withdrawn = await partWithdrawn(ports, itemId, part, { now, holding });
 
@@ -78,9 +89,9 @@ async function attempted(
 export function droppedReplies(
   ports: Readonly<WithdrawPorts>,
   itemId: number,
-  replyIds: ReadonlyArray<string>,
+  gone: Readonly<Gone>,
   now: number,
   holding: Readonly<TimedHolding>,
 ): Promise<Withdrawn> {
-  return onceUnmoved(ports.db, holding, () => attempted(ports, itemId, replyIds, now, holding));
+  return onceUnmoved(ports.db, holding, () => attempted(ports, itemId, gone, now, holding));
 }

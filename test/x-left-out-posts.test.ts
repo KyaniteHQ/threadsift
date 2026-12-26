@@ -8,13 +8,12 @@ import { z } from "zod";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { appliedUnderLease } from "./x-lease-apply.ts";
 import { DIGEST, xClient } from "./x-thread-client.ts";
-import { thread } from "./x-thread-fixtures.ts";
+import { reply, thread } from "./x-thread-fixtures.ts";
 import { itemRows } from "./x-withdraw-fixtures.ts";
 import { marked } from "./x-withdraw-item.ts";
 
 const OWN = "The own words of the post.";
 const QUOTED = "The quoted words of carol.";
-const DIGESTED = { ...DIGEST, keptComments: [] };
 
 const Mark = z.object({
   exact: z.string(),
@@ -38,18 +37,24 @@ describe("a quoted post that a newer version of the post left out", () => {
 
   afterAll(() => instance.close());
 
-  const leftOut = async (words: ReadonlyArray<string>) => {
+  const leftOut = async (
+    words: ReadonlyArray<string>,
+    answer: "none" | "kept" | "left" = "none",
+  ) => {
     next += 100n;
 
     const [id, quoted] = [String(next), String(next - 1n)];
-    const value = thread([], { id, text: OWN });
+    const answered = String(next + 1n);
+    const replies = answer === "none" ? [] : [reply(next + 1n, id)];
+    const value = thread(replies, { id, text: OWN });
+    const digest = { ...DIGEST, keptComments: answer === "kept" ? [answered] : [] };
     const paste = { url: `https://x.com/someone/status/${id}`, content: JSON.stringify(value) };
     const quote = { id: quoted, author: "carol", text: QUOTED, postedAt: "2026-03-04T08:00:00Z" };
     const { saved } = xClient(instance);
     const { id: itemId } = await saved({
       ...paste,
       content: JSON.stringify({ ...value, post: { ...value.post, quoted: [quote] } }),
-      digest: DIGESTED,
+      digest,
     });
 
     await instance.settledItem(itemId);
@@ -63,11 +68,11 @@ describe("a quoted post that a newer version of the post left out", () => {
     assert.equal((await instance.detail(itemId)).postText, OWN);
 
     const digestedAgain = async () => {
-      await saved({ ...paste, digest: DIGESTED });
+      await saved({ ...paste, digest });
       await instance.settledItem(itemId);
     };
 
-    return { itemId, quoted, digestedAgain };
+    return { itemId, quoted, answered, digestedAgain };
   };
 
   const marks = (itemId: number) =>
@@ -119,6 +124,37 @@ describe("a quoted post that a newer version of the post left out", () => {
       assert.deepEqual(itemRows(instance, beside.itemId), untouched);
     },
   );
+
+  it("loses its Highlight when X reports it gone together with a Kept comment of the newer Digest", async () => {
+    const { itemId, quoted, answered, digestedAgain } = await leftOut(["quoted words"], "kept");
+
+    await digestedAgain();
+    assert.deepEqual(counts(itemId), [1, 1]);
+
+    const deleted = [quoted, answered].map((id) => ({ id, action: "delete" as const }));
+
+    assert.deepEqual(await appliedUnderLease(instance, deleted, Date.now()), {
+      kind: "applied",
+      removed: 2,
+      refreshed: 0,
+    });
+    assert.deepEqual(marks(itemId), []);
+    assert.equal(instance.database.rowCount("thread_comments", "id = ?", answered), 0);
+  });
+
+  it("counts once when it is stored as a reply too", async () => {
+    const { itemId, quoted, answered, digestedAgain } = await leftOut(["quoted words"], "left");
+
+    await digestedAgain();
+    instance.database.exec("update thread_comments set id = ? where id = ?", quoted, answered);
+    assert.deepEqual(await reported(quoted, "delete"), {
+      kind: "applied",
+      removed: 1,
+      refreshed: 0,
+    });
+    assert.deepEqual(marks(itemId), []);
+    assert.equal(instance.database.rowCount("thread_comments", "id = ?", quoted), 0);
+  });
 
   it("is no longer looked for after a newer Digest when no Highlight can hold its words", async () => {
     const { itemId, digestedAgain } = await leftOut([]);
