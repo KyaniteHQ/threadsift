@@ -17,3 +17,10 @@ it("finds a passage again at its place counted in whole characters, also after e
   });
   assert.deepEqual(anchorIn("Other words.", selector), { status: "gone" });
 });
+
+it("tells two places of a passage apart that overlap", () => {
+  assert.deepEqual(anchorIn("hahaha", { exact: "haha", prefix: "ha", suffix: "", hint: 2 }), {
+    status: "attached",
+    start: 2,
+  });
+});

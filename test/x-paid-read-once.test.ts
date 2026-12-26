@@ -4,7 +4,11 @@ import { afterEach, beforeEach, describe, it, vi } from "vitest";
 import { z } from "zod";
 
 import { DAY_MS, startOfUtcDay } from "../src/core/contract/time-units.ts";
-import { X_API_DAY_LIMIT_MICROS } from "../src/core/contract/x-api-contract.ts";
+import {
+  X_API_CHECK_LIMIT_MICROS,
+  X_API_DAY_LIMIT_MICROS,
+  X_API_ITEM_LIMIT_MICROS,
+} from "../src/core/contract/x-api-contract.ts";
 import { itemSpentOn, utcDayOf } from "../src/features/x/core/x-api-spend.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { until } from "./library-fixtures.ts";
@@ -122,7 +126,7 @@ describe("a paid read of an X post whose answer was not saved", () => {
     assert.equal(item().note, "api-not-repeated");
   });
 
-  it("waits for the next UTC day when the day's limit is spent", async () => {
+  it("waits for the next UTC day when the day's limit is spent, or until the owner raises it", async () => {
     instance.database.exec(
       "insert into x_api_spend (day, micros) values (?, ?)",
       utcDayOf(Date.now()),
@@ -139,6 +143,21 @@ describe("a paid read of an X post whose answer was not saved", () => {
       startOfUtcDay(Date.now()) + DAY_MS,
     );
     assert.deepEqual(asked, []);
+
+    const limits = {
+      itemLimitMicros: X_API_ITEM_LIMIT_MICROS,
+      dayLimitMicros: X_API_DAY_LIMIT_MICROS,
+      checkLimitMicros: X_API_CHECK_LIMIT_MICROS,
+    };
+    const raised = { ...limits, dayLimitMicros: 2 * X_API_DAY_LIMIT_MICROS };
+    const saved = (previous: typeof limits) =>
+      instance.send("PUT", "/api/settings/x-api/limits", { ...raised, previous });
+
+    assert.equal((await saved(raised)).status, 409);
+    assert.equal(instance.database.rowCount("jobs", "wait_reason = 'x-api-budget'"), 1);
+    assert.equal((await saved(limits)).status, 200);
+    await until("the post was read", fetchJob, (job) => job?.state === "done");
+    assert.ok(asked.length > 0);
   });
 
   it("is repeated when X answered nothing that it bills", async () => {

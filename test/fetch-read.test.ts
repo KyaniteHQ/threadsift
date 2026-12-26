@@ -154,6 +154,27 @@ describe("what a fetch job reads, and from whom", () => {
     assert.equal(answer.page.title, "one");
   });
 
+  it("keeps the page that the browser sent, also when a plug-in claims the link", async () => {
+    const asked: Array<string> = [];
+    const { matches, fetch } = recordingFetcher(asked);
+    const address = "https://example.com/seen-while-signed-in";
+    const id = await paste(instance, "signed-in", { title: "Signed in" });
+    const read = await readJob(
+      {
+        ...instance.core,
+        network: outside.network,
+        fetchers: [{ module: "recording", matches: (url) => Promise.resolve(matches(url)), fetch }],
+      },
+      await claimedFetch(id, address),
+      { page: { title: "Sent", markdown: "What the browser saw." }, address },
+      AbortSignal.timeout(DEADLINE_MS),
+    );
+
+    assert.ok(read.kind === "fetched" && read.fetched.status === "ok");
+    assert.equal(read.fetched.found.title, "Sent");
+    assert.deepEqual(asked, []);
+  });
+
   it("never asks a plug-in for a repository", async () => {
     const asked: Array<string> = [];
     const { matches, fetch } = recordingFetcher(asked);
@@ -213,7 +234,7 @@ describe("what a fetch job reads, and from whom", () => {
     }
   });
 
-  it("gives one attempt 2 minutes, and gives up on a rate limit only at the third", async (t) => {
+  it("gives one attempt 2 minutes, gives up on a rate limit only at the third, and counts no attempt while it waits for its turn", async (t) => {
     t.onTestFinished(() => {
       vi.restoreAllMocks();
     });
@@ -227,22 +248,28 @@ describe("what a fetch job reads, and from whom", () => {
     await fetchHandler.attempt(instance.core, job);
     assert.equal(armed.mock.calls[0]?.[0], 120_000);
 
-    const outcomes = await Promise.all(
-      [0, 1, 2].map((attempts) =>
-        Promise.resolve(
-          outcomeOfFetched(
-            instance.core,
-            { ...job, attempts },
-            { status: "waiting", until, limited: true, wait: GITHUB_WAIT },
-            AbortSignal.timeout(DEADLINE_MS),
+    const outcomes = async (limited: boolean) =>
+      (
+        await Promise.all(
+          [0, 1, 2].map((attempts) =>
+            Promise.resolve(
+              outcomeOfFetched(
+                instance.core,
+                { ...job, attempts },
+                { status: "waiting", until, limited, wait: GITHUB_WAIT },
+                AbortSignal.timeout(DEADLINE_MS),
+              ),
+            ),
           ),
-        ),
-      ),
-    );
+        )
+      ).map(
+        (outcome) => "deferredUntil" in outcome && [outcome.deferredUntil, outcome.countsAttempt],
+      );
 
+    assert.deepEqual(await outcomes(true), [[until, true], [until, true], false]);
     assert.deepEqual(
-      outcomes.map((outcome) => "deferredUntil" in outcome && outcome.deferredUntil),
-      [until, until, false],
+      await outcomes(false),
+      [0, 1, 2].map(() => [until, false]),
     );
   });
 });

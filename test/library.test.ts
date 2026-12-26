@@ -130,13 +130,16 @@ describe("a link the owner pastes reaches the library, and the owner finds, read
     assert.deepEqual(reader.digest?.keyPoints, DIGEST.keyPoints);
   });
 
-  it("hands the job of a new Item to the queue at once, for a link alone and for a supplied page", async () => {
+  it("answers with a new Item that is processing and hands its job to the queue at once, for a link alone and for a supplied page", async () => {
     const enqueued = vi.spyOn(instance.core.jobs, "enqueue");
 
     const jobsAfter = async (url: string, supplied: Supplied) => {
       enqueued.mockClear();
 
       const { item } = await paste(url, supplied);
+
+      assert.equal(item.status, "processing");
+
       const [first] = enqueued.mock.calls;
       const opened = instance.database.rows(
         JobIdSchema,
@@ -152,6 +155,19 @@ describe("a link the owner pastes reaches the library, and the owner finds, read
 
     await jobsAfter("https://nowhere.invalid/guide", {});
     await jobsAfter("https://example.com/guides/queued-at-once", { page: PAGE });
+  });
+
+  it("refuses a Digest whose Topic or Tag shows nothing", async () => {
+    const link = { url: "https://example.com/guides/unnamed", page: PAGE };
+
+    for (const nameless of [{ topic: "\u200B" }, { tags: ["\u200B"] }]) {
+      const refused = await instance.send("POST", "/api/items", {
+        ...link,
+        digest: { ...DIGEST, ...nameless },
+      });
+
+      assert.equal(refused.status, 400, refused.body);
+    }
   });
 
   it("stores the text of a page only when it has the words of an article", async () => {

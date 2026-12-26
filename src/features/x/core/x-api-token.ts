@@ -17,6 +17,8 @@ import type {
   XApiTokenInput,
   XApiVerifyResult,
 } from "../../../core/contract/x-api-contract.ts";
+import { enqueueRows } from "../../../core/jobs/job-rows.ts";
+import { waitingFetches, wokenJobs } from "../../../core/jobs/job-waiting.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { SEALED_AS, sealedCredentialState } from "../../../core/kernel/sealed-secret.ts";
 import { xApiSettings } from "../../../core/schema/schema.ts";
@@ -122,11 +124,11 @@ export async function removeXApiToken(ports: Readonly<XApiPorts>): Promise<XApiS
 }
 
 export async function saveXApiLimits(
-  ports: Readonly<XApiPorts>,
+  ports: Readonly<XApiPorts & Pick<Ports, "jobs">>,
   { previous, ...limits }: Readonly<XApiLimitsWrite>,
 ) {
   const { db } = ports;
-  const [, written] = await db.batch([
+  const [, written, woken] = await db.batch([
     db.insert(xApiSettings).values({ id: 1 }).onConflictDoNothing(),
     db
       .update(xApiSettings)
@@ -140,7 +142,11 @@ export async function saveXApiLimits(
         ),
       )
       .returning({ id: xApiSettings.id }),
+    wokenJobs(db, Date.now(), waitingFetches("x-api-budget"), sql`changes() > 0`).returning(),
   ]);
+
+  await enqueueRows(ports, woken);
+
   const settings = await readXApiSettings(ports);
   return written.length === 0 ? ({ reason: "limits-changed", settings } as const) : settings;
 }

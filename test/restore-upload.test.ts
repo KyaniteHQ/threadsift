@@ -8,6 +8,7 @@ import { HOUR_MS } from "../src/core/contract/time-units.ts";
 import { listedKeys } from "../src/core/stored-files/file-pages.ts";
 import { rememberFingerprint } from "../web/src/settings/restore-fingerprint.ts";
 import { uploadZip } from "../web/src/settings/restore-upload.ts";
+import type { Progress } from "../web/src/settings/restore-upload.ts";
 import { atClock } from "./clock-fixtures.ts";
 import { exportedZip, readyExport, savedLibrary } from "./export-restore-fixtures.ts";
 import { answering } from "./hook-page.ts";
@@ -152,14 +153,21 @@ describe("an upload that is not whole or not allowed is refused before the check
     answering(t, (path, init) => target.request(path, init));
     rememberFingerprint(view.database, id, file);
 
+    const shown: Array<Progress> = [];
     const refused = await uploadZip(view.database, file, await restoreStatus(target), {
-      progress: () => {},
+      progress: (progress) => {
+        shown.push(progress);
+      },
       refresh: async () => ({ kind: "read", view: await restoreStatus(target) }),
       follow: () => {},
       reconcile: () => {},
     });
 
     assert.equal(refused, null);
+    assert.deepEqual(shown, [
+      ...[1, 2, 3].map((sent) => ({ kind: "sending", sent, parts: 3 })),
+      { kind: "checking" },
+    ]);
     assert.equal((await target.send("POST", `/api/restore/${String(id)}/start`)).status, 409);
     assert.equal((await settledRestore(target, ["done"])).state, "done");
   });

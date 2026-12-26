@@ -69,11 +69,17 @@ describe("a GitHub Vault mirror whose saved token is sealed again while a write 
     );
   });
 
-  it("keeps the lease, because the repository and the branch are the same", async () => {
+  it("tries again after a failed read, and keeps the lease, because the repository and the branch are the same", async () => {
     const lease = await claimedLease(instance.core.db);
     const second = openMigrated(instance.databaseFile);
 
+    vi.spyOn(second.db, "batch").mockRejectedValueOnce(new Error("The database is busy"));
+
     try {
+      await assert.rejects(
+        resealedOnce({ db: second.db, secrets: instance.core.secrets }),
+        /The database is busy/u,
+      );
       await resealedOnce({ db: second.db, secrets: instance.core.secrets });
     } finally {
       second.close();

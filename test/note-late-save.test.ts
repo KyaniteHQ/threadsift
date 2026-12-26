@@ -10,6 +10,7 @@ import { openNote } from "./note-page.ts";
 import { enter } from "./note-storage.ts";
 import { drawn, reactPage } from "./react-page.ts";
 import { storedItem } from "./reading-fixtures.ts";
+import { holdLibrary } from "./restore-fixtures.ts";
 
 const STORED = "stored before";
 
@@ -60,6 +61,9 @@ async function library(t: TestContext) {
     },
     open: async (page: Readonly<Element>) =>
       openNote(page, { library: name, item, read: await noteNow() }),
+    restores: () => {
+      holdLibrary(instance, "running", null);
+    },
     losesNext: () => {
       loses = true;
     },
@@ -120,6 +124,27 @@ describe("a Note save whose answer was lost and that the Instance stores after t
     first.note().keepMine();
     await drawn();
     await asksAfterTheLateSave(page, world, first);
+  });
+});
+
+describe("a Note save that the Instance refused because it is restoring", () => {
+  const page = reactPage();
+
+  it("is a draft in the next editor, not a save without an answer", async (t) => {
+    const world = await library(t);
+    const first = await world.open(page);
+
+    world.restores();
+    first.note().edit("typed");
+    await drawn();
+    first.note().save();
+    await world.answered();
+    await first.close();
+
+    const again = await world.open(page);
+
+    assert.deepEqual([again.note().draft, again.note().failed], ["typed", false]);
+    await again.close();
   });
 });
 

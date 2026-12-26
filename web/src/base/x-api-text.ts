@@ -65,7 +65,7 @@ export const X_API_TEXT = {
   noVerify: "Verify token needs a saved Bearer token that Threadsift can read.",
   dayFull: "Verify token can’t run because today’s UTC day limit has less than {cost} left.",
   readsWait:
-    "Today’s remaining limit is below the per-item limit. Paid X API reads that need more than what’s left wait until the next UTC day.",
+    "Today’s remaining limit is below the per-item limit. Paid X API reads that need more than what’s left wait until the next UTC day or until you raise the limit.",
   itemHelp: "The most one item can cost per UTC day, from 0.10 to 10 USD.",
   dayHelp:
     "The most that reading X links can cost per UTC day, from 0.30 to 100 USD and at least the per-item limit. {spent} counted today.",

@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 
 import { afterEach, describe, it } from "vitest";
 
+import { MINUTE_MS } from "../src/core/contract/time-units.ts";
 import { keepDraft, recoverDraft } from "../web/src/reader/note-draft.ts";
+import { atClock } from "./clock-fixtures.ts";
 import { deletingPage } from "./deleting-page.ts";
 import type { Way } from "./deleting-page.ts";
 import { isStored } from "./guarded-delete-fixtures.ts";
@@ -76,6 +78,23 @@ describe("what the page does with the answer of the Instance to a delete", () =>
     assert.deepEqual(page.events, ["reads the list again"]);
     assert.equal(await isStored(page.instance.core.db, page.id), false);
     assert.equal(recoverDraft(page.library, page.id).draft, null);
+  });
+
+  it("deletes the Item also when the clock of the device is a minute behind", async (t) => {
+    const behind = Date.now() - MINUTE_MS;
+    const page = await atClock(
+      () => behind,
+      async () => {
+        const opened = await deletingPage(t, { aheadMs: MINUTE_MS });
+
+        await answered(opened);
+
+        return opened;
+      },
+    );
+
+    assert.equal(page.deletions.hidden().get(page.id), "gone");
+    assert.equal(await isStored(page.instance.core.db, page.id), false);
   });
 
   interface Refusal {

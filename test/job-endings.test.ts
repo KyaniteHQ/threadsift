@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { afterEach, beforeEach, describe, it } from "vitest";
+import { afterEach, beforeEach, describe, it, vi } from "vitest";
 
 import { HANDLERS } from "../src/core/compose/job-handlers.ts";
 import { claimNextDue, executeClaimed } from "../src/core/compose/jobs.ts";
@@ -11,9 +11,11 @@ import { openedExport } from "../src/core/export-runs/export-state.ts";
 import { jobEngine } from "../src/core/jobs/job-engine.ts";
 import { defineJob } from "../src/core/jobs/job-spec.ts";
 import { listedKeys } from "../src/core/stored-files/file-pages.ts";
+import { openJobOfKind } from "./bot-task-fixtures.ts";
 import { atClock } from "./clock-fixtures.ts";
 import { downloadedZip } from "./export-restore-fixtures.ts";
 import { notesOf } from "./file-store-fixtures.ts";
+import { generationOf } from "./grok-bot-provider-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { jobRow } from "./job-fixtures.ts";
 import { paste, until } from "./library-fixtures.ts";
@@ -93,6 +95,39 @@ describe("a job that another runner took over, or that was given up, leaves noth
     assert.equal(status.failure, "gave-up");
     assert.deepEqual(await written(), []);
     assert.equal(jobRow(instance, JOB).state, "done");
+  });
+
+  it("runs a Digest job again when the text changed during a last attempt that broke", async () => {
+    const { core, database } = instance;
+    const itemId = await paste(instance, "changed", { title: "Changed" });
+    const changed = () => {
+      database.exec("update items set generation = generation + 1 where id = ?", itemId);
+    };
+    const { executeClaimed: run } = jobEngine({
+      ...HANDLERS,
+      digest: {
+        ...HANDLERS.digest,
+        attempt: () => {
+          changed();
+
+          return Promise.reject(new Error("The attempt broke"));
+        },
+      },
+    });
+
+    changed();
+    vi.spyOn(core.jobs, "enqueue").mockResolvedValue();
+
+    const job = await openJobOfKind(instance, {
+      kind: "digest",
+      itemId,
+      attempts: 2,
+      attemptGeneration: generationOf(instance, itemId),
+    });
+
+    await run(core, job);
+    assert.equal(jobRow(instance, job.id).state, "queued");
+    assert.equal(database.rowCount("items", "id = ? and digest_marker is null", itemId), 1);
   });
 
   it("does the work that follows a job once the job ended, and tells it when another runner had the job", async () => {

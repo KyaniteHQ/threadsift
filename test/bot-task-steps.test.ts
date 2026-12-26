@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 
-import { afterAll, beforeAll, describe, it } from "vitest";
+import { afterAll, beforeAll, describe, it, vi } from "vitest";
 import { z } from "zod";
 
 import { HOUR_MS } from "../src/core/contract/time-units.ts";
 import { stepOf } from "../src/features/ai/core/ai-task-progress.ts";
 import { readTask } from "./ai-task-read-http.ts";
-import { botInstance, relatedLibrary } from "./bot-task-fixtures.ts";
-import { taskAfterStart } from "./bot-task-lifecycle.ts";
+import { answerOf, botInstance, picksFor, relatedLibrary } from "./bot-task-fixtures.ts";
+import { answered } from "./bot-task-http.ts";
+import { applied, sentRelatedTask, step as stepped, taskAfterStart } from "./bot-task-lifecycle.ts";
 import { taskRow } from "./bot-task-rows.ts";
 import type { Instance } from "./instance.ts";
 import { saveProvider } from "./library-fixtures.ts";
@@ -39,10 +40,11 @@ it.each([
 describe("a task for the Grok Bot", () => {
   let instance: Instance;
   let source: number;
+  let candidates: readonly [number, number];
 
   beforeAll(async () => {
     instance = await botInstance();
-    ({ source } = await relatedLibrary(instance));
+    ({ source, candidates } = await relatedLibrary(instance));
   });
 
   afterAll(() => instance.close());
@@ -63,6 +65,20 @@ describe("a task for the Grok Bot", () => {
       .parse(JSON.parse(read.input));
 
     assert.deepEqual(sent, { id: source, title: "Quasar lattice decoder" });
+  });
+
+  it("runs its job at once when the answer came while the job was being put back", async () => {
+    const task = await sentRelatedTask(instance, source);
+    const waiting = await stepped(instance, task.job);
+    const [candidate] = candidates;
+
+    assert.ok("deferredUntil" in waiting && waiting.deferredUntil > Date.now());
+    assert.equal((await answered(instance, task, answerOf(picksFor(candidate)))).status, 204);
+
+    const enqueued = vi.spyOn(instance.core.jobs, "enqueue").mockResolvedValue().mock.calls;
+
+    await applied(instance, task.job, waiting);
+    assert.deepEqual(enqueued, [[[task.job.id], 0]]);
   });
 
   it("is abandoned when the owner chooses another Provider, but a read of an X post goes on", async () => {

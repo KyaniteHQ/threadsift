@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 
 import { afterAll, beforeAll, describe, it } from "vitest";
 
+import { INLINE_TEXT_BYTES } from "../src/core/contract/limits.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import type { Json } from "./instance.ts";
 import { xAddressOf } from "./x-intake-fixtures.ts";
@@ -32,6 +33,11 @@ const REFUSALS: ReadonlyArray<Refusal> = [
     name: "a post id that is not the link's",
     body: body(one([], { id: "1000000000000000004" })),
     reason: /post id 1000000000000000004 is not the status id in the link/u,
+  },
+  {
+    name: "a text of too many bytes, though not of too many characters",
+    body: body(one([], { text: "ş".repeat(INLINE_TEXT_BYTES / 2 + 1) })),
+    reason: /is longer than 1000000 bytes/u,
   },
   {
     name: "a cycle",

@@ -158,6 +158,15 @@ describe("the pages of a file store", () => {
     assert.equal((await listedKeys(store(), "")).length, 2 * PAGES);
   });
 
+  it("are searched to the last one, also after a page without a file to delete", async () => {
+    const files = store();
+
+    await deleteMatching(files, "", (keys) =>
+      Promise.resolve(keys.filter((key) => key === "2-drop")),
+    );
+    assert.deepEqual(files.deleted, ["2-drop"]);
+  });
+
   it("are all searched for files to delete, and only the deleted ones are counted", async () => {
     const files = store();
     const count = await deleteMatching(files, "", (keys) =>
