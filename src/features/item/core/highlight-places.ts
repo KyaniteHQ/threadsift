@@ -33,16 +33,24 @@ export function memoProjection(): Project {
   };
 }
 
+function placeWithdrawn({ status, prefix, suffix }: Readonly<HighlightRow>): boolean {
+  return status === "gone" && prefix === "" && suffix === "";
+}
+
+function postAnchor(row: Readonly<HighlightRow>, text: string): Anchor {
+  return placeWithdrawn(row) && text !== row.exact
+    ? { status: "gone" }
+    : anchorIn(text, { ...row, hint: row.start ?? row.hint });
+}
+
 function anchorOf(
   row: Readonly<HighlightRow>,
   after: Readonly<DisplayedAfter>,
   bodies: Readonly<ReadonlyMap<string, string | null>> | undefined,
   project: Project,
 ): Anchor | null {
-  const selector = { ...row, hint: row.start ?? row.hint };
-
   if (row.commentId === null) {
-    return after.post === undefined ? null : anchorIn(project(null, after.post ?? ""), selector);
+    return after.post === undefined ? null : postAnchor(row, project(null, after.post ?? ""));
   }
 
   if (bodies === undefined) return null;
@@ -51,7 +59,7 @@ function anchorOf(
 
   return body === undefined || body === null
     ? { status: "gone" }
-    : anchorIn(project(row.commentId, body), selector);
+    : anchorIn(project(row.commentId, body), { ...row, hint: row.start ?? row.hint });
 }
 
 interface Place {

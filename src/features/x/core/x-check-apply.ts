@@ -18,6 +18,7 @@ import type { TimedHolding } from "./x-part-withdraw.ts";
 import { withdrawnPassages } from "./x-passage-withdraw.ts";
 import { droppedReplies } from "./x-reply-drop.ts";
 import { inTurn } from "./x-reply-withdraw.ts";
+import type { Withdrawn } from "./x-reply-withdraw.ts";
 
 export type Applied = { readonly kind: "applied" } | { readonly kind: "held" };
 
@@ -87,6 +88,21 @@ async function planned(
   };
 }
 
+function removed(
+  ports: Readonly<WithdrawPorts>,
+  { absent, passages, dropped }: Readonly<Plan>,
+  now: number,
+  holding: Readonly<TimedHolding>,
+): Promise<Withdrawn> {
+  const phases = [
+    () => inTurn(absent, (itemId) => withdrawnPost(ports, itemId, "absent", now, holding)),
+    () => inTurn(passages, ([itemId, ids]) => withdrawnPassages(ports, itemId, ids, now, holding)),
+    () => inTurn(dropped, ([itemId, ids]) => droppedReplies(ports, itemId, ids, now, holding)),
+  ];
+
+  return inTurn(phases, (phase) => phase());
+}
+
 export async function appliedResults(
   ports: Readonly<WithdrawPorts>,
   results: ReadonlyArray<Readonly<ComplianceResult>>,
@@ -101,11 +117,13 @@ export async function appliedResults(
   const plan = await planned(db, results);
   if (!(await sameLibraryOpen(db, holding.lease))) return { kind: "held" };
 
+  const deletions = results.filter(({ action }) => action === "delete");
+  const removes = plan.absent.length + plan.passages.length + plan.dropped.length > 0;
+  const movedMeanwhile = async (): Promise<Withdrawn> =>
+    removes ? removed(ports, await planned(db, deletions), now, holding) : "withdrawn";
   const phases = [
-    () => inTurn(plan.absent, (itemId) => withdrawnPost(ports, itemId, "absent", now, holding)),
-    () =>
-      inTurn(plan.passages, ([itemId, ids]) => withdrawnPassages(ports, itemId, ids, now, holding)),
-    () => inTurn(plan.dropped, ([itemId, ids]) => droppedReplies(ports, itemId, ids, now, holding)),
+    () => removed(ports, plan, now, holding),
+    movedMeanwhile,
     () =>
       refreshedItems(ports, { itemIds: plan.edited, digested: false }, now, holding, downloadedAt),
     () =>
@@ -122,7 +140,7 @@ export async function appliedResults(
 
   if (!(await sameLibraryOpen(db, holding.lease))) return { kind: "held" };
 
-  if (plan.absent.length + plan.passages.length + plan.dropped.length > 0) {
+  if (removes) {
     await removeRetiredExportFiles(ports);
   }
 

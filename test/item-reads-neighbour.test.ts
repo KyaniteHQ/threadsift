@@ -112,7 +112,7 @@ describe("a read of one Item beside another with the same posts and replies", ()
     assert.equal(shown.posts.length, 3);
     assert.equal(shown.replies.length, 4);
     assert.equal(shown.replies.filter(({ latest }) => latest === 1).length, 2);
-    assert.deepEqual(await repliesStored(db, 1, [kept]), 2);
+    assert.deepEqual(await repliesStored(db, 1, [kept]), 1);
     assert.deepEqual(await repliesStored(db, NOBODY, [kept]), 0);
   });
 

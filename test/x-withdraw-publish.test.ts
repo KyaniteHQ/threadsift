@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 
 import { is } from "drizzle-orm";
-import { SQLiteInsertBase } from "drizzle-orm/sqlite-core";
+import { SQLiteInsertBase, SQLiteSelectBase } from "drizzle-orm/sqlite-core";
 import { it, vi } from "vitest";
 
 import { Instance, SECRET_KEY } from "./instance.ts";
@@ -159,6 +159,61 @@ it("does not look again for a left-out quoted post that was removed between the 
     assert.equal(instance.database.rowCount("digests"), 1);
     assert.equal(rows(), 0);
     assert.equal(instance.database.rowCount("highlights", "status = 'attached'"), 1);
+  } finally {
+    await instance.close();
+  }
+});
+
+const readsBodies = (queries: Queries) =>
+  queries.some(
+    (query) =>
+      is(query, SQLiteSelectBase) &&
+      query.toSQL().sql.startsWith('select "id", "body", "kept" from "thread_comments"'),
+  );
+
+it("removes a reply that became an Author thread follow-up after the Daily check had planned its removal", async () => {
+  const instance = await Instance.start({ secretKey: SECRET_KEY });
+
+  try {
+    await instance.setUp();
+
+    const { saved } = xClient(instance);
+    const older = reply(POST + 1n, POST, { author: "someone", text: "The older answer." });
+    const newer = reply(POST + 2n, POST, { author: "someone", text: "Words that X removed." });
+    const paste = (replies: ReadonlyArray<typeof older>) =>
+      saved({
+        url: `https://x.com/someone/status/${String(POST)}`,
+        content: JSON.stringify(thread(replies, { id: String(POST), text: "The first post." })),
+        digest: { ...DIGEST, keptComments: [] },
+      });
+    const { id } = await paste([older, newer]);
+
+    await instance.settledItem(id);
+    assert.equal(instance.database.rowCount("thread_comments", "id = ?", GONE), 1);
+
+    const { db } = instance.core;
+    const batch = db.batch.bind(db);
+    let refreshed = false;
+
+    vi.spyOn(db, "batch").mockImplementation(async (...args: Parameters<typeof batch>) => {
+      if (!refreshed && readsBodies(args[0])) {
+        refreshed = true;
+        await paste([newer, reply(POST + 3n, POST)]);
+        await instance.settledItem(id);
+        assert.equal(instance.database.rowCount("x_posts", "id = ?", GONE), 1);
+        assert.equal(instance.database.rowCount("thread_comments", "id = ?", GONE), 0);
+      }
+
+      return batch(...args);
+    });
+
+    const result = await appliedUnderLease(instance, [{ id: GONE, action: "delete" }], Date.now());
+    const { postText } = await instance.detail(id);
+
+    assert.ok(refreshed);
+    assert.deepEqual(result, { kind: "applied", removed: 1, refreshed: 0 });
+    assert.equal(instance.database.rowCount("x_posts", "id = ?", GONE), 0);
+    assert.doesNotMatch(postText ?? "", /Words that X removed/u);
   } finally {
     await instance.close();
   }

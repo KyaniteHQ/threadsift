@@ -36,15 +36,34 @@ function highlightsAfter(held: StoredPassage["held"], cut: Readonly<PassageCut>)
   return { ...outside, lost: held.filter(({ id }) => !staying.has(id)).map(({ id }) => id) };
 }
 
+function unsavedPhotos(
+  files: StoredPassage["files"],
+  parts: PassageCut["parts"],
+): ReadonlySet<number> {
+  const failed = files.flatMap(({ id, key }) => (key === null ? [id] : []));
+  const lines = parts.flatMap(({ kind, text }) =>
+    text
+      .split(PHOTO_NOT_SAVED)
+      .slice(1)
+      .map(() => kind === "cut"),
+  );
+
+  if (!lines.includes(true)) return new Set();
+
+  return new Set(
+    lines.length === failed.length ? failed.filter((_id, at) => lines[at] === true) : failed,
+  );
+}
+
 function withdrawnPhotos(
   files: StoredPassage["files"],
   before: string,
   { text, parts }: Readonly<PassageCut>,
 ): StoredPassage["files"] {
-  const unsaved = parts.some((part) => part.kind === "cut" && part.text.includes(PHOTO_NOT_SAVED));
+  const unsaved = unsavedPhotos(files, parts);
 
-  return files.filter(({ key }) => {
-    if (key === null) return unsaved;
+  return files.filter(({ id, key }) => {
+    if (key === null) return unsaved.has(id);
 
     const route = fileRouteOf(key);
 

@@ -93,6 +93,20 @@ const REMOVALS = [
     },
   },
   {
+    name: "a reply whose words the Digest repeats and only the text around a Highlight still holds",
+    part: "plain",
+    before: ({ itemId, plain }) => `
+      delete from thread_comments where item_id = ${String(itemId)} and id = '${plain}';
+      update highlights set prefix = 'a copy of the file ', exact = 'opens', suffix = ' after every single restore' where item_id = ${String(itemId)} and comment_id = '${plain}';
+      update digests set summary = 'He says that ${REPEATED}.' where item_id = ${String(itemId)}`,
+    lost: {
+      marks: ["plain words"],
+      search: DERIVED,
+      counts: { ...UNDIGESTED, thread_comments: 1 },
+      topics: 0,
+    },
+  },
+  {
     name: "a quoted post",
     part: "quoted",
     lost: {

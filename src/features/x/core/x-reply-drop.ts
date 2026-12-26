@@ -26,8 +26,8 @@ async function attempted(
   const gone = new Set(replyIds);
   const dropped = stored.filter(({ id }) => gone.has(id));
 
-  const marked = comments.held.flatMap(({ commentId, exact }) =>
-    commentId !== null && gone.has(commentId) ? [exact] : [],
+  const marked = comments.held.flatMap(({ commentId, prefix, exact, suffix }) =>
+    commentId !== null && gone.has(commentId) ? [`${prefix}${exact}${suffix}`] : [],
   );
 
   if (item === undefined || dropped.length + marked.length === 0) return "withdrawn";
