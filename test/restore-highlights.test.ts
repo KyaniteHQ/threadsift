@@ -24,9 +24,13 @@ const PlaceSchema = z.object({
 
 const PLACES = "select item_id as item, status, start from highlights order by item_id";
 
-const LONG_ITEMS = (2 * RESTORE_ANCHOR_READ_BYTES) / RESTORE_ANCHOR_BYTES + RESTORE_ANCHOR_TOGETHER;
+const LONG_TEXT_BYTES = RESTORE_ANCHOR_BYTES / 2;
 
-const LONG_TEXT = "sun ".repeat(RESTORE_ANCHOR_BYTES / 8);
+const LONG_ITEMS = RESTORE_ANCHOR_READ_BYTES / LONG_TEXT_BYTES;
+
+const SUN = "🌞";
+
+const LONG_TEXT = SUN.repeat(LONG_TEXT_BYTES / Buffer.byteLength(SUN));
 
 async function started(t: TestContext): Promise<Instance> {
   const instance = await Instance.start();
@@ -38,7 +42,10 @@ async function started(t: TestContext): Promise<Instance> {
 
 it("places every Highlight again, also after a step that stopped at its limit of text or Items", async (t) => {
   const source = await started(t);
-  const slugs = Array.from({ length: LONG_ITEMS + RESTORE_ANCHOR_ITEMS + 1 }, (_, at) => at);
+  const slugs = Array.from(
+    { length: LONG_ITEMS + RESTORE_ANCHOR_ITEMS + RESTORE_ANCHOR_TOGETHER },
+    (_, at) => at,
+  );
 
   for (const at of slugs) {
     const text = `${at < LONG_ITEMS ? LONG_TEXT : ""}${textHolding("marked passage")}`;
