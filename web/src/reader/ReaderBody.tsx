@@ -1,4 +1,3 @@
-import { use, useEffect } from "react";
 import type { RefObject } from "react";
 
 import type { Item } from "../../../src/core/contract/item-wire.ts";
@@ -6,7 +5,7 @@ import { reloadPage } from "../base/module-unavailable.ts";
 import type { RetryOpened } from "../frame/use-list-actions.ts";
 import type { ReaderControls } from "../frame/use-reader-controls.ts";
 import type { DetailState } from "./detail-state.ts";
-import { postTextReady } from "./post-text-module.tsx";
+import { useTextReady } from "./post-text-module.tsx";
 import { ReaderHead } from "./ReaderColumn.tsx";
 import { ReaderContent } from "./ReaderContent.tsx";
 import { ReaderNotices } from "./ReaderNotices.tsx";
@@ -17,21 +16,13 @@ import { useReadingPlace } from "./use-reading-place.ts";
 
 const TEXT_FAILED: DetailState = { status: "failed" };
 
-function useTextReady(state: DetailState): boolean {
-  useEffect(() => {
-    void postTextReady();
-  }, []);
-
-  return state.status === "ready" && drawsMarkdown(state.detail) ? use(postTextReady()) : true;
-}
-
 function useShownState(
   state: DetailState,
   slot: RefObject<HTMLElement | null>,
   item: Item,
   progress: ReaderControls["progress"],
 ) {
-  const textReady = useTextReady(state);
+  const textReady = useTextReady(state.status === "ready" && drawsMarkdown(state.detail));
   const shown = textReady ? state : TEXT_FAILED;
 
   useReadingPlace(slot, item, shown, progress);

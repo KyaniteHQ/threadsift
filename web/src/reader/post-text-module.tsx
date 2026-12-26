@@ -1,4 +1,4 @@
-import { lazy } from "react";
+import { use } from "react";
 import type { ComponentProps, ReactElement } from "react";
 
 import { unavailable } from "../base/module-unavailable.ts";
@@ -10,26 +10,22 @@ interface PostTextExports {
   readonly PostText: typeof PostText;
 }
 
-let loading: Promise<PostTextExports> | null = null;
+let loaded: PostTextExports | null = null;
 
-let ready: Promise<boolean> | null = null;
+const loading: Promise<PostTextExports> = import("./PostText.tsx").then((module) => {
+  loaded = module;
 
-function postTextModule(): Promise<PostTextExports> {
-  loading ??= import("./PostText.tsx").catch(unavailable);
+  return module;
+}, unavailable);
 
-  return loading;
+const ready = loading.then(
+  () => true,
+  () => false,
+);
+
+export function useTextReady(needed: boolean): boolean {
+  return !needed || loaded !== null || use(ready);
 }
-
-export function postTextReady(): Promise<boolean> {
-  ready ??= postTextModule().then(
-    () => true,
-    () => false,
-  );
-
-  return ready;
-}
-
-const LazyPostText = lazy(() => postTextModule().then(({ PostText }) => ({ default: PostText })));
 
 export function PostTextView({
   targetKey,
@@ -37,11 +33,12 @@ export function PostTextView({
 }: Readonly<
   Omit<ComponentProps<PostTextExports["PostText"]>, "spans"> & { targetKey: string }
 >): ReactElement {
+  const { PostText } = loaded ?? use(loading);
   const spans = useSpans(targetKey);
 
   return (
     <>
-      <LazyPostText {...props} targetKey={targetKey} spans={spans} />
+      <PostText {...props} targetKey={targetKey} spans={spans} />
       <HighlightAction targetKey={targetKey} />
     </>
   );
