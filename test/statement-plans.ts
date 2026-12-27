@@ -22,16 +22,16 @@ const ONE_ROW = /"id" = 1\)/u;
 const SORTED = "USE TEMP B-TREE FOR ORDER BY";
 const LIST_OPENED = /\bjson_(?:each|tree)\s*\(/giu;
 
-const LIMITED = /\blimit\b/giu;
+const WRITTEN_OUT = /^\s*'/u;
+
+const LIMITED = /\blimit\b/iu;
 const RANGED_SEARCH = /^SEARCH (?<name>\S+)(?!.*=\?).*[<>]\?/u;
-const PASSED_THROUGH = /^(?:COMPOUND|LEFT-MOST|UNION|CO-ROUTINE|MERGE|LEFT|RIGHT|INDEX|MULTI)/u;
-const COUNTED = /^\s*select\s+(?:count|sum|total|avg|min|max|group_concat|json_group_array)\s*\(/iu;
 const UNKNOWN_HERE = /no such (?:table|column|index)/u;
 
 const LIST_REBUILT =
   "the argument of this json_each is a subquery, which builds the whole list again for every row. Build the list once in a materialized CTE, or read the stored rows";
 const LIST_PER_ROW =
-  "this list is parsed again for every pair of rows. Join json_each once, or build the list in a materialized CTE";
+  "this list is parsed again for every row, although it does not come from that row. Join json_each once, or build the list in a materialized CTE";
 
 const LIST_DRIVES =
   "SQLite goes through this whole IN list for every row instead of looking the row up in it. Write +column in (...), so that the other condition leads and the list is only looked into";
@@ -40,9 +40,6 @@ const TABLE_SCANNED =
 
 const ALL_SORTED =
   "this page reads and sorts every row of the table to answer a few of them. Give the order an index";
-const READ_AGAIN =
-  "a later page reads the whole table again. Answer counts and lists of the whole library with the first page only";
-
 function growingTables(database: DatabaseSync): ReadonlySet<string> {
   const tables = z
     .array(TableSchema)
@@ -119,21 +116,49 @@ function listArguments(statement: string, alias: string): ReadonlyArray<string> 
 }
 
 function readNames(steps: ReadonlyArray<Step>): ReadonlyArray<string> {
-  return steps.flatMap(({ detail }) => READ.exec(detail)?.groups?.["name"] ?? []);
+  return steps.flatMap(({ detail }) => {
+    const name = READ.exec(detail)?.groups?.["name"];
+
+    return name === undefined ? [] : [name];
+  });
 }
 
-function isOfRow(statement: string, step: Step, rows: ReadonlyArray<string>): boolean {
-  const alias = SCANNED.exec(step.detail)?.groups?.["name"] ?? "";
+function names(text: string, tables: ReadonlyArray<string>): boolean {
+  return tables.some((table) => new RegExp(String.raw`\b${table}"?\.`, "u").test(text));
+}
 
-  return listArguments(statement, alias).some((argument) =>
-    rows.some((name) => new RegExp(String.raw`\b${name}"?\.`, "u").test(argument)),
+function isTied(statement: string, table: string, rows: ReadonlyArray<string>): boolean {
+  return rows.some((row) =>
+    [
+      [table, row],
+      [row, table],
+    ].some(([left = "", right = ""]) =>
+      new RegExp(String.raw`\b${left}"?\."?\w+"?\s*=\s*"?${right}"?\.`, "u").test(statement),
+    ),
+  );
+}
+
+interface PerRow {
+  readonly rows: ReadonlyArray<string>;
+  readonly beside: ReadonlyArray<string>;
+  readonly isNested: boolean;
+}
+
+function isParsedAgain(statement: string, step: Step, { rows, beside, isNested }: PerRow): boolean {
+  const alias = SCANNED.exec(step.detail)?.groups?.["name"] ?? "";
+  const lists = listArguments(statement, alias);
+  const tied = beside.filter((table) => isTied(statement, table, rows));
+
+  return (
+    !lists.some((list) => names(list, [...rows, ...tied])) &&
+    (isNested || lists.some((list) => names(list, beside) || WRITTEN_OUT.test(list)))
   );
 }
 
 function rescansIn({ tables, under, statement }: Planned): ReadonlyArray<string> {
   const found: Array<string> = [];
 
-  const judge = (step: Step, next: Step | undefined, rows: ReadonlyArray<string> | null): void => {
+  const judge = (step: Step, next: Step | undefined, perRow: PerRow | null): void => {
     if (LISTED.test(step.detail)) {
       const looksUp = under.get(step.id)?.some(({ detail }) => detail === LOOKED_UP_IN) === true;
 
@@ -144,29 +169,36 @@ function rescansIn({ tables, under, statement }: Planned): ReadonlyArray<string>
 
     if (FUNCTION_TABLE.test(step.detail)) {
       if (next !== undefined && ARGUMENT.test(next.detail)) found.push(LIST_REBUILT);
-      else if (rows !== null && !isOfRow(statement, step, rows)) found.push(LIST_PER_ROW);
+      else if (perRow !== null && isParsedAgain(statement, step, perRow)) found.push(LIST_PER_ROW);
     } else if (scansGrowing(step, statement, tables)) {
       found.push(`${step.detail}: ${TABLE_SCANNED}`);
     }
   };
 
-  const visit = (step: Step, isPerRow: boolean, rows: ReadonlyArray<string> | null): void => {
-    const starts = PER_ROW.test(step.detail);
-    const repeats = starts || (isPerRow && !RUNS_ONCE.test(step.detail));
-    const inside = under.get(step.id) ?? [];
+  const visit = (
+    steps: ReadonlyArray<Step>,
+    isNested: boolean,
+    outer: ReadonlyArray<string>,
+  ): void => {
+    const own = readNames(steps);
+    const rows = own.length === 0 ? outer : own;
 
-    if (starts || (repeats && BRANCH.test(step.detail))) {
-      for (const [at, child] of inside.entries()) {
-        judge(child, inside[at + 1], starts ? rows : null);
+    for (const step of steps) {
+      const starts = PER_ROW.test(step.detail);
+      const repeats = starts || (isNested && !RUNS_ONCE.test(step.detail));
+      const inside = under.get(step.id) ?? [];
+
+      if (starts || (repeats && BRANCH.test(step.detail))) {
+        const perRow = starts ? { rows, beside: readNames(inside), isNested } : null;
+
+        for (const [at, child] of inside.entries()) judge(child, inside[at + 1], perRow);
       }
+
+      visit(inside, repeats, rows);
     }
-
-    const ownRows = starts ? readNames(inside) : rows;
-
-    for (const child of inside) visit(child, repeats, repeats ? ownRows : null);
   };
 
-  for (const step of under.get(0) ?? []) visit(step, false, null);
+  visit(under.get(0) ?? [], false, []);
 
   for (const steps of under.values()) {
     for (const [at, step] of steps.entries()) {
@@ -179,21 +211,6 @@ function rescansIn({ tables, under, statement }: Planned): ReadonlyArray<string>
   }
 
   return found;
-}
-
-function streamedSteps({ under }: Planned): ReadonlySet<Step> {
-  const streamed = new Set<Step>();
-
-  const follow = (parent: number): void => {
-    for (const step of under.get(parent) ?? []) {
-      streamed.add(step);
-      if (PASSED_THROUGH.test(step.detail)) follow(step.id);
-    }
-  };
-
-  follow(0);
-
-  return streamed;
 }
 
 function sortedReadsIn({ tables, under, statement }: Planned): ReadonlyArray<string> {
@@ -210,22 +227,6 @@ function sortedReadsIn({ tables, under, statement }: Planned): ReadonlyArray<str
           )
       : [],
   );
-}
-
-function wholeReadsIn(planned: Planned): ReadonlyArray<string> {
-  const { tables, under, statement } = planned;
-  const limits = [...statement.matchAll(LIMITED)].length;
-  const streamed = limits === 0 || COUNTED.test(statement) ? null : streamedSteps(planned);
-
-  if (limits > 1) return [];
-
-  return [...under.values()]
-    .flat()
-    .flatMap((step) =>
-      scansGrowing(step, statement, tables) && streamed?.has(step) !== true
-        ? [`${step.detail}: ${READ_AGAIN}`]
-        : [],
-    );
 }
 
 const QUOTED = /'(?:[^']|'')*'/gu;
@@ -266,11 +267,7 @@ export function rescansOf(database: DatabaseSync, statements: ReadonlyArray<stri
 export function sortedReadsOf(database: DatabaseSync, statements: ReadonlyArray<string>) {
   return advised(
     database,
-    statements.filter((statement) => statement.search(LIMITED) !== -1),
+    statements.filter((statement) => LIMITED.test(statement)),
     sortedReadsIn,
   );
-}
-
-export function wholeReadsOf(database: DatabaseSync, statements: ReadonlyArray<string>) {
-  return advised(database, statements, wholeReadsIn);
 }

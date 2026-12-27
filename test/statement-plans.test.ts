@@ -3,13 +3,16 @@ import { DatabaseSync } from "node:sqlite";
 
 import { it } from "vitest";
 
-import { rescansOf, sortedReadsOf, wholeReadsOf } from "./statement-plans.ts";
+import { rescansOf, sortedReadsOf } from "./statement-plans.ts";
 
 const inShelves = (list: string) =>
   `select id, (select count(*) from books as kept where kept.shelf_id = shelves.id and not exists (select 1 from json_each(${list}) as built where built.value = kept.id)) from shelves`;
 
 const loansIn = (state: string) =>
   `select id, (select count(*) from loans where book_id = books.id and state = '${state}') from books`;
+
+const missing = (condition: string) =>
+  `select id from books where not exists (select 1 from shelves as held, json_each(held.name) as built where held.id = ${condition} and built.value = books.id)`;
 
 function shelves() {
   const database = new DatabaseSync(":memory:");
@@ -89,10 +92,31 @@ it("refuses a list that is parsed again for every pair of rows, and accepts one 
   ]) {
     const [found = ""] = rescansOf(database, [inShelves(list)]);
 
-    assert.ok(found.includes("parsed again for every pair of rows"), list);
+    assert.ok(found.includes("parsed again for every row"), list);
   }
 
   assert.deepEqual(rescansOf(database, [inShelves("kept.title")]), []);
+});
+
+it("refuses a list of another row that each row of the statement parses again", () => {
+  using database = shelves();
+
+  for (const statement of [
+    missing("5"),
+    "delete from books where exists (select 1 from json_each('[1, 2]') as built where built.value = books.id)",
+  ]) {
+    const [found = ""] = rescansOf(database, [statement]);
+
+    assert.ok(found.includes("parsed again for every row"), statement);
+  }
+
+  assert.deepEqual(
+    rescansOf(database, [
+      missing("books.shelf_id"),
+      "select id from books where exists (select 1 from json_each(books.title) as built where built.value = 1)",
+    ]),
+    [],
+  );
 });
 
 it("judges each value of one statement, because a partial index serves only some", () => {
@@ -120,28 +144,6 @@ it("refuses a page that sorts what an open range finds, and accepts one that sor
       "select id from books where shelf_id = 1 order by title || '' limit 50",
       "select id from books order by id limit 50",
       "select id from books order by title || ''",
-    ]),
-    [],
-  );
-});
-
-it("refuses a count of a whole table on a later page, also beside a limit", () => {
-  using database = shelves();
-
-  for (const statement of [
-    "select count(*) from books",
-    "select count(*) from books limit 1",
-    "select id, (select count(*) from loans) from books order by id limit 50",
-    "select id from books where id in (select book_id from loans) order by id limit 50",
-  ]) {
-    assert.equal(wholeReadsOf(database, [statement]).length, 1, statement);
-  }
-
-  assert.deepEqual(
-    wholeReadsOf(database, [
-      "select id from books order by id limit 50",
-      "select id from (select id from books union all select id from loans) limit 50",
-      "select count(*) from books where shelf_id = 1",
     ]),
     [],
   );

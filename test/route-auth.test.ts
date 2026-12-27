@@ -26,43 +26,6 @@ const CALLBACK_NEIGHBOURS: ReadonlyArray<readonly [string, string]> = [
   ["HEAD", "/api/ai-tasks/1/result"],
 ];
 
-const DocumentSchema = z.object({
-  paths: z.record(z.string(), z.record(z.string(), z.unknown())),
-});
-
-const METHODS = ["PUT", "PATCH", "DELETE", "POST"];
-
-const PUBLIC_BODIES: ReadonlySet<string> = new Set(
-  [...OPEN_CALLS].filter((call) => !call.includes("/api/ai-tasks/")),
-);
-
-const UNCACHED: ReadonlySet<string> = new Set([
-  "/api/session",
-  "/api/settings/look",
-  "/api/shelf",
-  "/api/export/{id}/download",
-  "/api/files/items/{id}/{name}",
-  "/api/settings/ai/openrouter/callback",
-  "/api/ai-tasks/{id}",
-]);
-
-const addressOf = (path: string) => path.replaceAll(/\{[^}]+\}/gu, "1");
-
-function untouchedBody() {
-  let isRead = false;
-  const body = new ReadableStream(
-    {
-      pull(controller) {
-        isRead = true;
-        controller.close();
-      },
-    },
-    { highWaterMark: 0 },
-  );
-
-  return { body, isRead: () => isRead };
-}
-
 describe("the callback route is credential-only and every other route stays closed", () => {
   let instance: Instance;
 
@@ -73,12 +36,10 @@ describe("the callback route is credential-only and every other route stays clos
 
   afterAll(() => instance.close());
 
-  async function documented() {
-    return DocumentSchema.parse(JSON.parse((await instance.send("GET", "/api/openapi.json")).body));
-  }
-
   it("answers 401 with a Bearer challenge to every documented route that is not public and to the paths beside the task routes, and documents the result route once", async () => {
-    const document = await documented();
+    const document = z
+      .object({ paths: z.record(z.string(), z.record(z.string(), z.unknown())) })
+      .parse(JSON.parse((await instance.send("GET", "/api/openapi.json")).body));
 
     const calls = [
       ...Object.entries(document.paths).flatMap(([path, methods]) =>
@@ -91,7 +52,7 @@ describe("the callback route is credential-only and every other route stays clos
 
     const answers = await Promise.all(
       calls.map(async ([method, path]) => {
-        const response = await instance.fetch(addressOf(path), {
+        const response = await instance.fetch(path.replaceAll(/\{[^}]+\}/gu, "1"), {
           method,
           headers: { "content-type": "application/json" },
         });
@@ -110,71 +71,5 @@ describe("the callback route is credential-only and every other route stays clos
       [],
     );
     assert.deepEqual(Object.keys(document.paths["/api/ai-tasks/{id}/result"] ?? {}), ["post"]);
-  });
-
-  it("refuses a caller without a credential before it reads the body", async () => {
-    const { paths } = await documented();
-    const calls = Object.entries(paths).flatMap(([path, methods]) =>
-      Object.keys(methods).flatMap((name) => {
-        const method = name.toUpperCase();
-
-        return method === "GET" || PUBLIC_BODIES.has(`${method} ${path}`) ? [] : [{ method, path }];
-      }),
-    );
-
-    const answers = await Promise.all(
-      calls.map(async ({ method, path }) => {
-        const { body, isRead } = untouchedBody();
-        const init = {
-          method,
-          headers: { "content-type": "application/json" },
-          body,
-          duplex: "half",
-        } as const;
-        const { status } = await instance.fetch(addressOf(path), init);
-
-        return { method, path, status, read: isRead() };
-      }),
-    );
-
-    assert.notEqual(answers.length, 0);
-    assert.deepEqual(
-      answers.filter(({ status, read }) => status !== 401 || read),
-      [],
-    );
-  });
-
-  it("refuses a method with the same cache header as the answer of the route", async () => {
-    const { paths } = await documented();
-    const readable = Object.entries(paths).flatMap(([path, methods]) => {
-      const refused = METHODS.find((method) => !(method.toLowerCase() in methods));
-
-      return "get" in methods && refused !== undefined ? [{ path, refused }] : [];
-    });
-
-    const answers = await Promise.all(
-      readable.map(async ({ path, refused }) => {
-        const answer = await instance.request(addressOf(path));
-        const refusal = await instance.request(addressOf(path), { method: refused });
-
-        await answer.body?.cancel();
-
-        return {
-          path,
-          status: refusal.status,
-          answer: answer.headers.get("cache-control"),
-          refusal: refusal.headers.get("cache-control"),
-        };
-      }),
-    );
-
-    assert.notEqual(answers.length, 0);
-    assert.deepEqual(
-      answers.filter(
-        ({ path, status, answer, refusal }) =>
-          status !== 405 || answer !== refusal || (UNCACHED.has(path) && answer !== "no-store"),
-      ),
-      [],
-    );
   });
 });

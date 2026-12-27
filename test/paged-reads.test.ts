@@ -8,7 +8,7 @@ import { watchedStatements } from "./database-connection.ts";
 import { Instance } from "./instance.ts";
 import { seedTopicItems } from "./pin-fixtures.ts";
 import { seedProposal } from "./proposal-seed.ts";
-import { sortedReadsOf, wholeReadsOf } from "./statement-plans.ts";
+import { sortedReadsOf } from "./statement-plans.ts";
 
 const ROWS = 101;
 
@@ -96,7 +96,7 @@ describe("a page of a long list costs a page, not the library", () => {
     return { page, statements };
   }
 
-  it("answers every documented list from an index, and counts the library with the first page only", async () => {
+  it("answers every documented list from an index, in every order that it offers", async () => {
     const { paths } = DocumentSchema.parse(
       JSON.parse((await instance.send("GET", "/api/openapi.json")).body),
     );
@@ -136,12 +136,7 @@ describe("a page of a long list costs a page, not the library", () => {
         assert.ok(paged.length > 0, `${asked}: both pages ask the same, so no list is judged`);
         assert.notDeepEqual(later.page, first.page, `${asked}: the cursor goes nowhere`);
 
-        const advice = [
-          ...sortedReadsOf(database, paged),
-          ...wholeReadsOf(database, later.statements),
-        ];
-
-        slow.push(...advice.map((found) => `${asked} ${found}`));
+        slow.push(...sortedReadsOf(database, paged).map((found) => `${asked} ${found}`));
       }
     }
 

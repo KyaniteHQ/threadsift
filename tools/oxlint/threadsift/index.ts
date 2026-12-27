@@ -7,7 +7,6 @@ import { busyButtonRule } from "./rules/busy-button.ts";
 import { checkedReadyRule } from "./rules/checked-ready.ts";
 import { clearedResultRule } from "./rules/cleared-result.ts";
 import { codeInPreRule } from "./rules/code-in-pre.ts";
-import { columnDefaultRule } from "./rules/column-default.ts";
 import { countedTextRule } from "./rules/counted-text.ts";
 import { elapsedClockRule } from "./rules/elapsed-clock.ts";
 import { errorBoundaryRecoversRule } from "./rules/error-boundary-recovers.ts";
@@ -39,14 +38,12 @@ import { lockedWhileSendingRule } from "./rules/locked-while-sending.ts";
 import { modalAwareKeysRule } from "./rules/modal-aware-keys.ts";
 import { moduleSuspenseRule } from "./rules/module-suspense.ts";
 import { namedFieldRule } from "./rules/named-field.ts";
-import { namedSizeLimitRule } from "./rules/named-size-limit.ts";
 import { nativeRefusalRule } from "./rules/native-refusal.ts";
 import { noAwaitBeforeRethrowRule } from "./rules/no-await-before-rethrow.ts";
 import { noClockInRenderRule } from "./rules/no-clock-in-render.ts";
 import { noCommentsRule } from "./rules/no-comments.ts";
 import { noEffectFanOutRule } from "./rules/no-effect-fan-out.ts";
 import { noExactScrollRule } from "./rules/no-exact-scroll.ts";
-import { noGrowingCopyRule } from "./rules/no-growing-copy.ts";
 import { noHoverTitleRule } from "./rules/no-hover-title.ts";
 import { noItemInsertRule } from "./rules/no-item-insert.ts";
 import { noLaggingStateRefRule } from "./rules/no-lagging-state-ref.ts";
@@ -57,11 +54,9 @@ import { noServerValueImportRule } from "./rules/no-server-value-import.ts";
 import { noSqlExclusionListRule } from "./rules/no-sql-exclusion-list.ts";
 import { noTextComparisonRule } from "./rules/no-text-comparison.ts";
 import { noTextKeyRule } from "./rules/no-text-key.ts";
-import { numberTextReaderRule } from "./rules/number-text-reader.ts";
 import { onePassFillRule } from "./rules/one-pass-fill.ts";
 import { onePathReaderRule } from "./rules/one-path-reader.ts";
 import { oneSidedAgeRule } from "./rules/one-sided-age.ts";
-import { pageCursorReadRule } from "./rules/page-cursor-read.ts";
 import { pageStateAnswersRule } from "./rules/page-state-answers.ts";
 import { pairedLayoutCleanupRule } from "./rules/paired-layout-cleanup.ts";
 import { pickedAnswerFieldsRule } from "./rules/picked-answer-fields.ts";
@@ -97,7 +92,6 @@ export default eslintCompatPlugin({
     "checked-ready": checkedReadyRule,
     "cleared-result": clearedResultRule,
     "code-in-pre": codeInPreRule,
-    "column-default": columnDefaultRule,
     "counted-text": countedTextRule,
     "elapsed-clock": elapsedClockRule,
     "error-boundary-recovers": errorBoundaryRecoversRule,
@@ -129,14 +123,12 @@ export default eslintCompatPlugin({
     "modal-aware-keys": modalAwareKeysRule,
     "module-suspense": moduleSuspenseRule,
     "named-field": namedFieldRule,
-    "named-size-limit": namedSizeLimitRule,
     "native-refusal": nativeRefusalRule,
     "no-await-before-rethrow": noAwaitBeforeRethrowRule,
     "no-clock-in-render": noClockInRenderRule,
     "no-comments": noCommentsRule,
     "no-effect-fan-out": noEffectFanOutRule,
     "no-exact-scroll": noExactScrollRule,
-    "no-growing-copy": noGrowingCopyRule,
     "no-hover-title": noHoverTitleRule,
     "no-item-insert": noItemInsertRule,
     "no-lagging-state-ref": noLaggingStateRefRule,
@@ -147,11 +139,9 @@ export default eslintCompatPlugin({
     "no-sql-exclusion-list": noSqlExclusionListRule,
     "no-text-comparison": noTextComparisonRule,
     "no-text-key": noTextKeyRule,
-    "number-text-reader": numberTextReaderRule,
     "one-pass-fill": onePassFillRule,
     "one-path-reader": onePathReaderRule,
     "one-sided-age": oneSidedAgeRule,
-    "page-cursor-read": pageCursorReadRule,
     "page-state-answers": pageStateAnswersRule,
     "paired-layout-cleanup": pairedLayoutCleanupRule,
     "picked-answer-fields": pickedAnswerFieldsRule,

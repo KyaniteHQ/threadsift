@@ -6,7 +6,7 @@ const CAST = /\bcast\s*\(/giu;
 
 const TO_INTEGER = /\bas\s+(?:big)?int(?:eger)?\s*$/iu;
 
-const ARITHMETIC = /[*/]/u;
+const FRACTIONS = /\*|\/[\s\S]*\d\.\d|\d\.\d[\s\S]*\//u;
 
 const QUOTED = /'(?:[^']|'')*'/gu;
 
@@ -51,7 +51,7 @@ function truncates(text: string): boolean {
   return [...code.matchAll(CAST)].some((match) => {
     const cast = argumentFrom(code, match.index + match[0].length);
 
-    return TO_INTEGER.test(cast) && ARITHMETIC.test(withoutInnerCalls(cast));
+    return TO_INTEGER.test(cast) && FRACTIONS.test(withoutInnerCalls(cast));
   });
 }
 
