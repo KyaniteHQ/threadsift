@@ -28,7 +28,7 @@ export interface XApiTarget {
   readonly request: SendRequest;
   readonly origin: string;
   readonly token: string;
-  readonly signal: AbortSignal;
+  readonly signal: AbortSignal | null;
 }
 
 export type XApiCall = XApiRequest & XApiTarget & { readonly maxBytes?: number };
@@ -59,14 +59,17 @@ function headersOf(token: string, body: Readonly<XApiBody> | undefined): Headers
 async function sent(call: Readonly<XApiCall>): Promise<Response | "not-sent" | "unknown"> {
   const { request, origin, token, path, signal } = call;
 
-  if (signal.aborted) return "not-sent";
+  if (signal?.aborted === true) return "not-sent";
 
   try {
     return await request(`${origin}${path}`, {
       method: call.method ?? "GET",
       headers: headersOf(token, call.body),
       body: call.body?.text ?? null,
-      signal: AbortSignal.any([signal, AbortSignal.timeout(REQUEST_DEADLINE_MS)]),
+      signal: AbortSignal.any([
+        ...(signal === null ? [] : [signal]),
+        AbortSignal.timeout(REQUEST_DEADLINE_MS),
+      ]),
     });
   } catch (cause) {
     reportFailure({ event: "x-api-request-failed", fields: {} }, cause);

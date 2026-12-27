@@ -1,6 +1,5 @@
 import { z } from "zod";
 
-import { REQUEST_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
 import { DAY_MS, startOfUtcDay } from "../../../core/contract/time-units.ts";
 import { claimingRun } from "../../../core/jobs/scheduled-run.ts";
 import { loggable, report } from "../../../core/kernel/failure-log.ts";
@@ -45,7 +44,7 @@ export async function readXApiUsage(ports: Readonly<ReadPorts>, now: number): Pr
   const sent = await meteredUsageRead(ports, limits.dayLimitMicros, {
     token: auth.token,
     path: USAGE_PATH,
-    signal: AbortSignal.timeout(REQUEST_DEADLINE_MS),
+    signal: null,
   });
 
   if (sent === null) {
