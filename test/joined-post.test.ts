@@ -3,12 +3,22 @@ import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 
 import { markdownTree } from "../src/core/kernel/markdown-images.ts";
+import type { MarkdownNode } from "../src/core/kernel/markdown-images.ts";
 import { joinedPost } from "../src/features/x/core/x-joined-post.ts";
 import { drawing, hostileText } from "./hostile-text.ts";
 
 const TEXTS = 300;
 
-const LAST = "the last words";
+const PLAIN = {
+  post: "the first words",
+  quoted: "the quoted words",
+  followUp: "more words",
+  last: "the last words",
+};
+
+const PARTS = ["post", "quoted", "followUp", "last"] as const;
+
+type Texts = Readonly<Record<(typeof PARTS)[number], string>>;
 
 const post = (id: string, text: string) => ({
   id,
@@ -19,8 +29,8 @@ const post = (id: string, text: string) => ({
   images: [],
 });
 
-function joined(texts: Readonly<Record<"post" | "quoted" | "followUp", string>>): string {
-  const { thread } = joinedPost(
+function joined(texts: Texts) {
+  const { thread, posts } = joinedPost(
     {
       post: {
         ...post("1", texts.post),
@@ -29,36 +39,54 @@ function joined(texts: Readonly<Record<"post" | "quoted" | "followUp", string>>)
       },
       replies: [
         { ...post("2", texts.followUp), parentId: "1" },
-        { ...post("3", LAST), parentId: "2" },
+        { ...post("3", texts.last), parentId: "2" },
       ],
     },
     new Set(["2", "3"]),
     {},
   );
+  const { text } = thread.post;
 
-  return thread.post.text;
+  return { text, slices: posts.map(({ start, end }) => text.slice(start ?? 0, end ?? 0)) };
 }
 
-const PLAIN = { post: "the first words", quoted: "the quoted words", followUp: "more words" };
+function placeOf(blocks: ReadonlyArray<MarkdownNode>, text: string, words: string): string | null {
+  for (const { type, position, children = [] } of blocks) {
+    if (text.slice(position?.start.offset, position?.end.offset) === words) return type;
 
-describe.each(["post", "quoted", "followUp"] as const)("open Markdown in the %s text", (part) => {
-  it("ends with that text, so the part after it stays a paragraph of its own", () => {
+    const inside = placeOf(children, text, words);
+
+    if (inside !== null) return `${type} > ${inside}`;
+  }
+
+  return null;
+}
+
+const PLACES: Texts = {
+  post: "paragraph",
+  quoted: "blockquote > paragraph",
+  followUp: "paragraph",
+  last: "paragraph",
+};
+
+describe.each(PARTS)("open Markdown in the %s text", (part) => {
+  it("ends with that text, so every other part keeps its own place", () => {
     const draw = drawing(5);
 
     for (let round = 0; round < TEXTS; round += 1) {
-      const hostile = hostileText(draw);
-      const text = joined({ ...PLAIN, [part]: hostile });
-      const { nodes } = markdownTree(text);
+      const { text, slices } = joined({ ...PLAIN, [part]: hostileText(draw) });
+      const [root] = markdownTree(text).nodes;
+      const others = PARTS.filter((other) => other !== part);
 
-      assert.ok(
-        nodes.some(
-          ({ type, position }) =>
-            type === "paragraph" &&
-            position?.start.offset !== undefined &&
-            text[position.start.offset - 1] === "\n" &&
-            text.slice(position.start.offset, position.end.offset) === LAST,
-        ),
+      assert.deepEqual(
+        others.map((other) => [other, placeOf(root?.children ?? [], text, PLAIN[other])]),
+        others.map((other) => [other, PLACES[other]]),
         JSON.stringify(text),
+      );
+      assert.deepEqual(
+        others.filter((other) => slices[PARTS.indexOf(other)]?.endsWith(PLAIN[other]) !== true),
+        [],
+        `the range of each post holds its own words: ${JSON.stringify([text, slices])}`,
       );
     }
   });
