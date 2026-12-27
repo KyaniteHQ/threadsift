@@ -1,6 +1,35 @@
 import { defineRule } from "@oxlint/plugins";
+import type { Context } from "@oxlint/plugins";
 
-import { calleeName, functionOf, names } from "../shared/react-code.ts";
+import type { Node } from "../shared/react-code.ts";
+import {
+  calleeName,
+  functionAround,
+  functionOf,
+  literalOf,
+  nodesIn,
+  pathOf,
+  reached,
+  spreadOut,
+} from "../shared/react-code.ts";
+
+const FREE =
+  /^(?:set[A-Z]|(?:dispatch|now|max|min|ceil|floor|round|clear(?:Interval|Timeout)|String|Number)$)/u;
+
+function asksVisibility(context: Context, node: Node): boolean {
+  return spreadOut(context, node).some((each) =>
+    /(?:^|\.)(?:hidden|visibilityState)$/u.test(pathOf(context, each) ?? ""),
+  );
+}
+
+function branches(context: Context, nodes: ReadonlyArray<Node>): boolean {
+  return nodes.some(
+    (node) =>
+      ((node.type === "IfStatement" || node.type === "ConditionalExpression") &&
+        asksVisibility(context, node.test)) ||
+      (node.type === "LogicalExpression" && asksVisibility(context, node.left)),
+  );
+}
 
 export const intervalPausesHiddenRule = defineRule({
   meta: {
@@ -19,19 +48,37 @@ export const intervalPausesHiddenRule = defineRule({
     return {
       CallExpression(node) {
         const [first] = node.arguments;
-        if (
-          /^use\w*(?:Polling|Interval)$/u.test(calleeName(node) ?? "") &&
-          first?.type === "Literal" &&
-          first.value === true
-        ) {
+        const name = calleeName(node) ?? "";
+
+        if (/^use\w*(?:Polling|Interval)$/u.test(name) && literalOf(context, first) === true) {
           context.report({ node, messageId: "endless" });
         }
-        if (calleeName(node) !== "setInterval") return;
+
         const tick = functionOf(context, first);
-        if (
+        const repeats =
+          name === "setInterval" ||
+          (name === "setTimeout" && tick !== null && nodesIn(context, tick).includes(node));
+
+        if (!repeats || first === undefined) return;
+
+        const work = reached(context, tick === null ? [first] : [tick]);
+        const around = functionAround(node);
+        const follows =
+          around !== null &&
+          nodesIn(context, functionAround(around) ?? around).some(
+            (each) => each.type === "Literal" && each.value === "visibilitychange",
+          );
+        const works =
           tick === null ||
-          !(names(context, tick, "hidden") || names(context, tick, "visibilityState"))
-        ) {
+          work.some(
+            (each) =>
+              each !== node &&
+              each.type === "CallExpression" &&
+              !FREE.test(calleeName(each) ?? "") &&
+              functionOf(context, each.callee) === null,
+          );
+
+        if (works && !follows && !branches(context, work)) {
           context.report({ node, messageId: "hidden" });
         }
       },

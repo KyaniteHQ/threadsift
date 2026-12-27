@@ -2,54 +2,50 @@ import { defineRule } from "@oxlint/plugins";
 import type { Context } from "@oxlint/plugins";
 
 import type { Node } from "../shared/react-code.ts";
-import { calleeName, nodesIn, stateHeldAround } from "../shared/react-code.ts";
+import {
+  calleeName,
+  exits,
+  functionOf,
+  isBooleanState,
+  literalOf,
+  reached,
+  stateHeldAround,
+} from "../shared/react-code.ts";
+
+type Branch = ReadonlyArray<Node>;
+
+const ACTIVITY = /busy|hidden|loading|open|pending|running|saving|sending|shown|visible|working/iu;
 
 interface Written {
   readonly set: string;
   readonly node: Node;
 }
 
-function writesOf(context: Context, branch: Node, to: boolean): ReadonlyArray<Written> {
-  return nodesIn(context, branch, { nested: false }).flatMap((node) => {
-    const [value] = node.type === "CallExpression" ? node.arguments : [];
-
-    return value?.type === "Literal" && value.value === to
+function writesOf(context: Context, branch: Branch, to: boolean): ReadonlyArray<Written> {
+  return reached(context, branch, { nested: false }).flatMap((node) =>
+    node.type === "CallExpression" && literalOf(context, node.arguments[0]) === to
       ? [{ set: calleeName(node) ?? "", node }]
-      : [];
-  });
-}
-
-function loweredBefore(context: Context, node: Node): ReadonlyArray<Written> {
-  const body: ReadonlyArray<Node> = node.parent?.type === "BlockStatement" ? node.parent.body : [];
-
-  return body.slice(0, body.indexOf(node)).flatMap((each) => writesOf(context, each, false));
-}
-
-function compare(context: Context, node: Node, one: Node, other: Node): void {
-  const flags = new Map(
-    stateHeldAround(context, node)
-      .filter(({ initial }) => initial?.type === "Literal" && typeof initial.value === "boolean")
-      .map(({ set, value }) => [set, value]),
+      : [],
   );
-  const before = loweredBefore(context, node);
+}
 
-  for (const [mine, theirs] of [
-    [one, other],
-    [other, one],
-  ] as const) {
-    const lowered = new Set([...before, ...writesOf(context, mine, false)].map(({ set }) => set));
-    const rivals = writesOf(context, theirs, true).map(({ set }) => set);
+function siblingsOf(node: Node): Branch {
+  return node.parent?.type === "BlockStatement" ? node.parent.body : [];
+}
 
-    for (const { set, node: raise } of writesOf(context, mine, true)) {
-      const raised = flags.get(set);
-      const rival = rivals.find((each) => each !== set && flags.has(each) && !lowered.has(each));
-      const left = rival === undefined ? undefined : flags.get(rival);
+function before(node: Node): Branch {
+  const siblings = siblingsOf(node);
 
-      if (raised !== undefined && left !== undefined) {
-        context.report({ node: raise, messageId: "left", data: { raised, other: left } });
-      }
-    }
-  }
+  return siblings.slice(
+    0,
+    siblings.findIndex(({ range }) => range[0] === node.range[0]),
+  );
+}
+
+function after(node: Node): Branch {
+  const siblings = siblingsOf(node);
+
+  return siblings.slice(siblings.findIndex(({ range }) => range[0] === node.range[0]) + 1);
 }
 
 export const exclusiveFlagsRule = defineRule({
@@ -64,12 +60,76 @@ export const exclusiveFlagsRule = defineRule({
     },
   },
   createOnce(context) {
+    const compare = (node: Node, one: Branch, other: Branch, always: Branch): void => {
+      const flags = new Map(
+        stateHeldAround(context, node)
+          .filter((flag) => isBooleanState(flag) && !ACTIVITY.test(flag.value))
+          .map(({ set, value }) => [set, value]),
+      );
+
+      if (flags.size < 2) return;
+
+      const cleared = writesOf(context, always, false);
+
+      for (const [mine, theirs] of [
+        [one, other],
+        [other, one],
+      ] as const) {
+        const lowered = new Set(
+          [...cleared, ...writesOf(context, mine, false)].map(({ set }) => set),
+        );
+        const rivals = writesOf(context, theirs, true).map(({ set }) => set);
+
+        for (const { set, node: raise } of writesOf(context, mine, true)) {
+          const raised = flags.get(set);
+          const rival = rivals.find(
+            (each) => each !== set && flags.has(each) && !lowered.has(each),
+          );
+          const left = rival === undefined ? undefined : flags.get(rival);
+
+          if (raised !== undefined && left !== undefined) {
+            context.report({ node: raise, messageId: "left", data: { raised, other: left } });
+          }
+        }
+      }
+    };
+
     return {
       TryStatement(node) {
-        if (node.handler !== null) compare(context, node, node.block, node.handler.body);
+        if (node.handler === null) return;
+
+        const always = node.finalizer === null ? before(node) : [...before(node), node.finalizer];
+
+        compare(node, [node.block], [node.handler.body], always);
       },
       IfStatement(node) {
-        if (node.alternate !== null) compare(context, node, node.consequent, node.alternate);
+        const other = node.alternate === null ? after(node) : [node.alternate];
+
+        if (node.alternate !== null || exits(node.consequent)) {
+          compare(node, [node.consequent], other, before(node));
+        }
+      },
+      CallExpression(node) {
+        const [accept, reject] = node.arguments;
+        const name = calleeName(node);
+        const whole = node.callee.type === "MemberExpression" ? node.callee.object : null;
+        const settled =
+          name === "catch" && whole?.type === "CallExpression" && calleeName(whole) === "then"
+            ? whole.arguments[0]
+            : accept;
+        const refused = name === "catch" ? accept : reject;
+        const one = functionOf(context, settled);
+        const other = functionOf(context, refused);
+
+        if ((name !== "then" && name !== "catch") || one === null || other === null) return;
+
+        let statement: Node = node;
+
+        while (statement.parent !== null && statement.parent.type !== "BlockStatement") {
+          statement = statement.parent;
+        }
+
+        compare(node, [one], [other], before(statement));
       },
     };
   },

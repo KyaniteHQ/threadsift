@@ -1,10 +1,10 @@
 import { defineRule } from "@oxlint/plugins";
-import type { ESTree } from "@oxlint/plugins";
+import type { Context, ESTree } from "@oxlint/plugins";
 import { z } from "zod";
 
 import { repositoryPath } from "../shared/bindings.ts";
 import type { Node } from "../shared/react-code.ts";
-import { calleeName, names, nodesIn } from "../shared/react-code.ts";
+import { calleeName, globalPathOf, names, nodesIn } from "../shared/react-code.ts";
 
 const REMOVES = /^(?:remove|unstore|forget|clear)/u;
 
@@ -14,6 +14,13 @@ function isWrite(node: Node): node is ESTree.CallExpression {
     calleeName(node) === "setItem" &&
     node.callee.type === "MemberExpression" &&
     node.arguments.length === 2
+  );
+}
+
+function keepsByName(context: Context, left: Node): left is ESTree.MemberExpression {
+  return (
+    left.type === "MemberExpression" &&
+    /^(?:local|session)Storage$/u.test(globalPathOf(context, left.object))
   );
 }
 
@@ -56,6 +63,14 @@ export const browserStorageRule = defineRule({
 
         found.writes = false;
         found.door = doors.includes(repositoryPath(context.filename));
+      },
+      AssignmentExpression(node) {
+        if (keepsByName(context, node.left)) {
+          context.report({
+            node,
+            messageId: names(context, node, "database") ? "door" : "unscoped",
+          });
+        }
       },
       CallExpression(node) {
         if (!isWrite(node)) return;

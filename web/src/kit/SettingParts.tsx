@@ -80,6 +80,7 @@ export function KeyProblem({ id, text }: Readonly<{ id: string; text: string | n
 }
 
 interface Fact {
+  readonly id: string;
   readonly name: string;
   readonly value: string;
 }
@@ -87,8 +88,8 @@ interface Fact {
 export function SettingFacts({ facts }: Readonly<{ facts: ReadonlyArray<Fact> }>) {
   return (
     <dl className="m-0 flex max-w-(--settings-form) flex-col gap-s2 text-body">
-      {facts.map(({ name, value }) => (
-        <div key={name} className="flex flex-wrap justify-between gap-x-s4">
+      {facts.map(({ id, name, value }) => (
+        <div key={id} className="flex flex-wrap justify-between gap-x-s4">
           <dt>{name}</dt>
           <dd className="m-0 text-muted wrap-anywhere">{value}</dd>
         </div>

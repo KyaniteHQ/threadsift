@@ -2,139 +2,95 @@ import { defineRule } from "@oxlint/plugins";
 import type { Context } from "@oxlint/plugins";
 
 import type { Node } from "../shared/react-code.ts";
-import { calleeName, functionAround, names, nodesIn, variableOf } from "../shared/react-code.ts";
+import {
+  calleeName,
+  exits,
+  functionAround,
+  functionOf,
+  isFunction,
+  literalOf,
+  mentions,
+  names,
+  nodesIn,
+  stateHeldAround,
+} from "../shared/react-code.ts";
 
-const MARKS = /^(?:clear|fail|focus|ref|set)$/u;
-const SHOWN_ONCE = /reveal|secret|issued/iu;
 const MESSAGES = /failure|error|outcome|notice|problem|timer|timeout|interval/iu;
+const EMPTY = new Set<unknown>([null, ""]);
 
-function calledIn(statement: Node) {
-  return statement.type === "ExpressionStatement" && statement.expression.type === "CallExpression"
-    ? statement.expression
-    : null;
+interface Clear {
+  readonly node: Node;
+  readonly set: string;
+  readonly value: string | null;
+  readonly typed: boolean;
 }
 
-function clearsField(statement: Node): boolean {
-  const call = calledIn(statement);
+function clearOf(context: Context, node: Node): Clear | null {
+  if (node.type !== "CallExpression") return null;
 
-  if (call === null || call.arguments.length > 0) return false;
-
-  const name = calleeName(call) ?? "";
+  const name = calleeName(node) ?? "";
+  const { callee } = node;
   const holder =
-    call.callee.type === "MemberExpression" && call.callee.object.type === "Identifier"
-      ? call.callee.object.name
-      : "";
+    callee.type === "MemberExpression" && callee.object.type === "Identifier"
+      ? callee.object.name
+      : null;
 
-  return (
-    /^(?:clear|forget)(?:[A-Z]|$)/u.test(name) && !MESSAGES.test(name) && !MESSAGES.test(holder)
-  );
-}
+  if (MESSAGES.test(name) || MESSAGES.test(holder ?? "")) return null;
 
-function resetsState(statement: Node): boolean {
-  const call = calledIn(statement);
-  const [value] = call?.arguments ?? [];
+  if (node.arguments.length === 0) {
+    return /^(?:clear|forget)(?:[A-Z]|$)/u.test(name)
+      ? { node, set: name, value: holder, typed: true }
+      : null;
+  }
 
-  if (call === null || value?.type !== "Literal") return false;
+  const given = literalOf(context, node.arguments[0]);
+  const state = stateHeldAround(context, node).find(({ set }) => set === name);
 
-  const name = calleeName(call) ?? "";
-
-  return (
-    /^set[A-Z]/u.test(name) && !MESSAGES.test(name) && (value.value === null || value.value === "")
-  );
-}
-
-function answerOf(statement: Node): string | null {
-  const [declared] = statement.type === "VariableDeclaration" ? statement.declarations : [];
-
-  return declared?.init?.type === "AwaitExpression" && declared.id.type === "Identifier"
-    ? declared.id.name
+  return /^set[A-Z]/u.test(name) && EMPTY.has(given)
+    ? { node, set: name, value: state?.value ?? null, typed: given === "" }
     : null;
 }
 
-function untilRead(
-  context: Context,
-  rest: ReadonlyArray<Node>,
-  answer: string,
-): ReadonlyArray<Node> {
-  const read = rest.findIndex((statement) => names(context, statement, answer));
+function requestOf(node: Node): Node | null {
+  if (node.type === "AwaitExpression") return node.argument;
 
-  return rest.slice(0, Math.max(read, 0));
-}
-
-function holderOf(statement: Node): string | null {
-  const call = calledIn(statement);
-
-  return call?.callee.type === "MemberExpression" && call.callee.object.type === "Identifier"
-    ? call.callee.object.name
+  return node.type === "CallExpression" &&
+    node.callee.type === "MemberExpression" &&
+    calleeName(node) === "then"
+    ? node.callee.object
     : null;
 }
 
-function partsBeside(context: Context, statement: Node): ReadonlyArray<string> | null {
-  const { callee } = calledIn(statement) ?? {};
+function isAbandoned(clear: Node, request: Node): boolean {
+  for (let at = clear.parent; at !== null && !isFunction(at); at = at.parent) {
+    if (at.range[0] <= request.range[0] && request.range[1] <= at.range[1]) return false;
 
-  if (callee?.type !== "Identifier") return null;
+    if (at.type === "BlockStatement" && exits(at)) return true;
+  }
 
-  const held = variableOf(context, callee)?.defs[0]?.node;
-
-  if (held?.type !== "VariableDeclarator" || held.id.type !== "ObjectPattern") return null;
-
-  return [
-    ...(held.init?.type === "Identifier" ? [held.init.name] : []),
-    ...held.id.properties.flatMap((property) =>
-      property.type === "Property" && property.value.type === "Identifier"
-        ? [property.value.name]
-        : [],
-    ),
-  ].filter((name) => !MARKS.test(name));
+  return false;
 }
 
-function carries(context: Context, run: Node, statement: Node): boolean {
-  const holder = holderOf(statement);
-  const parts = holder === null ? partsBeside(context, statement) : [holder];
-
-  return (
-    parts === null ||
-    nodesIn(context, run).some((node) => {
-      if (node.type !== "Identifier" || !parts.includes(node.name)) return false;
-
-      const { parent } = node;
-
-      return !(
-        parent?.type === "MemberExpression" &&
-        parent.object === node &&
-        parent.property.type === "Identifier" &&
-        MARKS.test(parent.property.name)
-      );
-    })
+function namesIn(context: Context, pattern: Node): ReadonlyArray<string> {
+  return nodesIn(context, pattern).flatMap((node) =>
+    node.type === "Identifier" ? [node.name] : [],
   );
 }
 
-function awaits(context: Context, statement: Node): boolean {
-  return nodesIn(context, statement, { nested: false }).some(
-    ({ type }) => type === "AwaitExpression",
-  );
+function clearsIn(context: Context, root: Node): ReadonlyArray<Clear> {
+  return nodesIn(context, root, { nested: false }).flatMap((node) => clearOf(context, node) ?? []);
 }
 
-function fills(context: Context, rest: ReadonlyArray<Node>, set: string): boolean {
-  const answered = rest.findIndex((each) => awaits(context, each));
-
-  return (
-    answered >= 0 &&
-    rest
-      .slice(answered)
-      .some((each) =>
-        nodesIn(context, each).some(
-          (inner) =>
-            inner.type === "CallExpression" &&
-            calleeName(inner) === set &&
-            inner.arguments[0]?.type !== "Literal",
-        ),
-      )
+function tests(context: Context, root: Node, answer: ReadonlyArray<string>): boolean {
+  return nodesIn(context, root).some(
+    (node) =>
+      (node.type === "IfStatement" ||
+        node.type === "ConditionalExpression" ||
+        node.type === "SwitchStatement") &&
+      answer.some((name) =>
+        names(context, node.type === "SwitchStatement" ? node.discriminant : node.test, name),
+      ),
   );
-}
-
-function setterOf(statement: Node): string | null {
-  return resetsState(statement) ? calleeName(calledIn(statement) ?? statement) : null;
 }
 
 export const answerBeforeChangeRule = defineRule({
@@ -145,44 +101,81 @@ export const answerBeforeChangeRule = defineRule({
     },
     messages: {
       unread:
-        "This clears state before {{answer}} is read, so a refusal, a conflict or a lost answer also throws away what the owner typed. Read the answer first and clear only after a success.",
-      notCarried:
-        "The request before this did not send the field that is cleared here, so what the owner typed for another action is lost. Clear a field only where its own value was sent.",
-      replaced:
-        "This value is shown only once, and this throws it away before the owner has kept it. Let only its own Close clear it, and refuse another start while it is shown.",
+        "This clears state before the answer is read, so a refusal, a conflict or a lost answer also throws away what the owner typed. Read the answer first and clear only after a success.",
       unsent:
         "This clears the field before the request that carries it has been answered, so a lost answer loses what the owner typed. Clear it after the success.",
     },
   },
   createOnce(context) {
+    const checkUnread = (rest: ReadonlyArray<Node>, answer: ReadonlyArray<string>): void => {
+      const read = rest.findIndex((each) => answer.some((name) => names(context, each, name)));
+
+      if (read >= 0 && !rest.some((each) => tests(context, each, answer))) return;
+
+      for (const statement of read < 0 ? rest : rest.slice(0, read)) {
+        if (statement.type !== "ExpressionStatement") continue;
+
+        for (const { node } of clearsIn(context, statement)) {
+          context.report({ node, messageId: "unread" });
+        }
+      }
+    };
+
     return {
-      BlockStatement(block) {
-        const { body } = block;
-        const run = functionAround(block);
+      BlockStatement({ body }) {
         for (const [at, statement] of body.entries()) {
-          const rest = body.slice(at + 1);
-          const answer = answerOf(statement);
-          const early = answer === null ? [] : untilRead(context, rest, answer);
-          for (const each of early.filter((next) => clearsField(next) || resetsState(next))) {
-            context.report({ node: each, messageId: "unread", data: { answer: answer ?? "" } });
-          }
-          if (run?.async !== true) continue;
+          const [declared] = statement.type === "VariableDeclaration" ? statement.declarations : [];
 
-          const setter = setterOf(statement);
-
-          if (clearsField(statement) && rest.some((each) => awaits(context, each))) {
-            context.report({ node: statement, messageId: "unsent" });
-          } else if (
-            clearsField(statement) &&
-            body.slice(0, at).some((each) => awaits(context, each)) &&
-            !carries(context, run, statement)
-          ) {
-            context.report({ node: statement, messageId: "notCarried" });
+          if (declared?.init?.type === "AwaitExpression") {
+            checkUnread(body.slice(at + 1), namesIn(context, declared.id));
           }
+        }
+      },
+      CallExpression(node) {
+        const heard = calleeName(node) === "then" ? functionOf(context, node.arguments[0]) : null;
+        const [answer] = heard?.params ?? [];
 
-          if (setter !== null && SHOWN_ONCE.test(setter) && fills(context, rest, setter)) {
-            context.report({ node: statement, messageId: "replaced" });
-          }
+        if (heard?.body?.type === "BlockStatement" && answer !== undefined) {
+          checkUnread(heard.body.body, namesIn(context, answer));
+        }
+
+        const clear = clearOf(context, node);
+        const run = functionAround(node);
+
+        if (clear === null || run === null) return;
+
+        const own = nodesIn(context, run, { nested: false });
+        const carried = own.some((each) => {
+          const request = each.range[0] > node.range[0] ? requestOf(each) : null;
+
+          return (
+            request !== null &&
+            !isAbandoned(node, each) &&
+            (clear.value === null ? clear.typed : mentions(context, request, clear.value))
+          );
+        });
+        const restored = nodesIn(context, run).some(
+          (each) =>
+            each.type === "CallExpression" &&
+            each.range[0] > node.range[0] &&
+            calleeName(each) === clear.set &&
+            each.arguments.length > 0 &&
+            !EMPTY.has(literalOf(context, each.arguments[0])),
+        );
+
+        if (carried && !restored) context.report({ node, messageId: "unsent" });
+      },
+      TryStatement({ block, finalizer }) {
+        if (finalizer === null) return;
+
+        for (const { node, typed, value } of clearsIn(context, finalizer)) {
+          const sent = nodesIn(context, block, { nested: false }).some((each) => {
+            const request = requestOf(each);
+
+            return request !== null && (value === null || mentions(context, request, value));
+          });
+
+          if (typed && sent) context.report({ node, messageId: "unread" });
         }
       },
     };

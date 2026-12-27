@@ -1,8 +1,44 @@
 import { defineRule } from "@oxlint/plugins";
+import type { Context } from "@oxlint/plugins";
 
-import { calleeName, functionAround, nodesIn } from "../shared/react-code.ts";
+import type { Node } from "../shared/react-code.ts";
+import {
+  functionAround,
+  globalPathOf,
+  literalOf,
+  pathOf,
+  reached,
+  spreadOut,
+} from "../shared/react-code.ts";
 
-const TRAVERSALS = new Set(["back", "forward", "go", "traverseTo"]);
+const TRAVERSES = /^(?:history|navigation)\.(?:back|forward|go|traverseTo)$/u;
+const RESTS = new Set<unknown>([false, null, 0, ""]);
+
+function testOf(node: Node): Node | null {
+  if (node.type === "IfStatement" || node.type === "ConditionalExpression") return node.test;
+
+  return node.type === "LogicalExpression" ? node.left : null;
+}
+
+function raisesAndAsks(context: Context, around: Node): boolean {
+  const nodes = reached(context, [around]);
+  const asked = new Set(
+    nodes.flatMap((node) => {
+      const test = testOf(node);
+
+      return test === null
+        ? []
+        : spreadOut(context, test).flatMap((each) => pathOf(context, each) ?? []);
+    }),
+  );
+
+  return nodes.some(
+    (node) =>
+      node.type === "AssignmentExpression" &&
+      !RESTS.has(literalOf(context, node.right)) &&
+      asked.has(pathOf(context, node.left) ?? ""),
+  );
+}
 
 export const traversalMarksItselfRule = defineRule({
   meta: {
@@ -18,27 +54,16 @@ export const traversalMarksItselfRule = defineRule({
   createOnce(context) {
     return {
       CallExpression(node) {
-        if (!TRAVERSALS.has(calleeName(node) ?? "") || node.callee.type !== "MemberExpression") {
-          return;
-        }
-        const { object } = node.callee;
-        const owner = object.type === "MemberExpression" ? object.property : object;
         const around = functionAround(node);
+
         if (
-          owner.type !== "Identifier" ||
-          !["history", "navigation"].includes(owner.name) ||
-          around === null
+          around !== null &&
+          TRAVERSES.test(globalPathOf(context, node.callee)) &&
+          !(node.arguments.length > 0 && literalOf(context, node.arguments[0]) === 0) &&
+          !raisesAndAsks(context, around)
         ) {
-          return;
+          context.report({ node, messageId: "twice" });
         }
-        const marks = nodesIn(context, around).some(
-          (each) =>
-            each.type === "AssignmentExpression" &&
-            each.left.type === "MemberExpression" &&
-            each.left.property.type === "Identifier" &&
-            each.left.property.name === "current",
-        );
-        if (!marks) context.report({ node, messageId: "twice" });
       },
     };
   },
