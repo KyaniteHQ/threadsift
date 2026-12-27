@@ -27,6 +27,40 @@ describe("the length check refuses a distance, text size or corner that no token
     }
   });
 
+  it("follows a local variable to its definition, unless the variable names a box", () => {
+    const spaced = ".x { --room: 17px; --far: var(--room); margin: var(--far) }";
+
+    assert.deepEqual(lengthProblems([sheet(spaced)], []), [
+      "a.css:1: --room: 17px is a literal spacing",
+    ]);
+    assert.deepEqual(lengthProblems([sheet(`${spaced} .y { width: var(--room) }`)], []), []);
+  });
+
+  it("refuses a size that two stylesheets repeat, however each writes it", () => {
+    for (const [one, other] of [
+      ["width: 127px", "width: 127.0px"],
+      ["flex: 0 0 131px", "flex-basis: 131px"],
+      ["height: 48px", "block-size: 3rem"],
+    ] as const) {
+      const sheets = [sheet(`.x { ${one} }`), sheet(`.y { ${other} }`, "b.css")];
+
+      assert.equal(lengthProblems(sheets, []).length, 2, one);
+    }
+  });
+
+  it("refuses an arbitrary utility and an inline style", () => {
+    for (const markup of [
+      '<p className="space-y-[13px]" />',
+      '<p className="md:-mt-[13px]" />',
+      '<p className="rounded-[7px]" />',
+      '<p className="[padding:13px]" />',
+      '<p style={{ padding: "19px" }} />',
+      "<p style={{ marginTop: 19 }} />",
+    ]) {
+      assert.equal(lengthProblems([], [component(markup)]).length, 1, markup);
+    }
+  });
+
   it("accepts steps, text units, hairlines, tracks and the box size of one layout", () => {
     const styles = `.x {
       margin: calc(var(--s4) * -1) 0.5em;

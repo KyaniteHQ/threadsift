@@ -115,7 +115,7 @@ for (const target of TARGETS) {
     });
   });
 
-  it(`${target.name} keeps a mark against every measurement made before it, and takes the next one`, async (t) => {
+  it(`${target.name} keeps a mark against every measurement made before it, takes the next one, and refuses both during a Restore`, async (t) => {
     const { instance } = await target(t);
     const { db } = instance.core;
     const id = await storedItem(db);
@@ -149,6 +149,18 @@ for (const target of TARGETS) {
         [409, "Unread"],
         [200, "Started 30"],
         [200, "Started 40"],
+      ],
+    );
+
+    await db.run(sql.raw(HOLD_LIBRARY));
+    assert.deepEqual(
+      await states([
+        () => marked(instance, id, { read: true, itemRevision: 1 }),
+        () => measured(instance, id, { percent: 60, itemRevision: 1 }),
+      ]),
+      [
+        [503, "Started 40"],
+        [503, "Started 40"],
       ],
     );
   });
