@@ -240,6 +240,10 @@ const REFUSED = {
      async function close(db, id, open) { await answered(db, id, open); return 'closed'; }`,
     "may match no row",
   ],
+  "a state that moves whatever it was, behind the hold alone": [
+    "function end(db, id) { return heldBatch(db, [db.update(runs).set({ state: 'done' }).where(eq(runs.id, id))]); }",
+    "lands whatever changed",
+  ],
   "a library row deleted without the hold": [
     "async function drop(db, id, seen) { await db.delete(notes).where(and(eq(notes.id, id), eq(notes.revision, seen))); }",
     "a Restore is filling",

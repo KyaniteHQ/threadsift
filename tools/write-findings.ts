@@ -446,7 +446,8 @@ export class WriteFindings {
     for (const { module, node, guards, statements } of this.batches()) {
       if (guards.some((guard) => !this.writes.isHeldBy(RESTORES, guard))) continue;
 
-      if (guards.length > 0 && !this.waitedBefore(node) && !this.holdsClaim(module, node)) continue;
+      const isLate =
+        guards.length === 0 || this.waitedBefore(node) || this.holdsClaim(module, node);
 
       for (const statement of statements) {
         const { writes, awaited } = this.writes.elementsOf({ module, node: statement });
@@ -461,6 +462,8 @@ export class WriteFindings {
         for (const write of writes) {
           if (guards.length > 0 && write.table?.name === RESTORES) continue;
 
+          if (!isLate && !this.movesState(write)) continue;
+
           if (!write.excused && !this.isConditional(write)) {
             yield finding(
               write.module === module ? { module, node: write.node } : { module, node },
@@ -469,7 +472,7 @@ export class WriteFindings {
           }
         }
 
-        for (const read of awaited) {
+        for (const read of isLate ? awaited : []) {
           yield finding(
             { module, node: read },
             "these writes were made from an earlier read and land whatever changed since; run them through guardedBatch with the revision, claim or lease they rely on",
@@ -499,6 +502,13 @@ export class WriteFindings {
       this.writes.source.valueOf(module, node) === null
       ? [node]
       : [];
+  }
+
+  private movesState(write: Write): boolean {
+    return (
+      write.operation === "update" &&
+      (this.writes.changedColumns(write)?.columns ?? []).some(({ name }) => name === STATE)
+    );
   }
 
   private outermost(node: Node): FunctionNode | null {
