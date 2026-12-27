@@ -1,0 +1,309 @@
+import { compoundsOf, listOf, sheetRulesOf, variantsOf } from "./css-sheet.ts";
+import type { Declaration, SheetRule, Source } from "./css-sheet.ts";
+
+type Finding = readonly [at: string, subject: string, message: string];
+type Check = (rule: SheetRule, rules: ReadonlyArray<SheetRule>) => Array<Finding>;
+
+const FORCED = /forced-colors:\s*active/u;
+const PSEUDO_BOX = /::(?:before|after)$/u;
+const SCROLLS = /\b(?:auto|scroll)\b/u;
+const PLAIN_VH = /(?<![\w.-])\d*\.?\d+vh\b/u;
+const FADES_THEME = /^(?:all|background(?:-color)?|color|fill)\b|^(?:var\(--dur|\d)/u;
+const SYSTEM_GROUND =
+  /\b(?:ActiveText|ButtonText|CanvasText|Highlight|LinkText|Mark|SelectedItem)\b/u;
+const GROUND = /^(?:none|transparent)$|\b(?:gradient|url)\(|^var\(--(?:bg|surface|topic)\b/u;
+const HOLDS_CHILDREN = /^(?:contain|container|container-type|transform|will-change)$/u;
+const PLACED = /^(?:relative|absolute|fixed|sticky)$/u;
+const PRESSED = /:(?:hover|active)\b/u;
+const DISABLED = /:disabled|\[aria-disabled/u;
+const CLASS = /\.(?<name>[a-z][\w-]*)/gu;
+const SELECTOR_PART = /[.#]?[\w-]+|\[[^\]]*\]|:{1,2}[\w-]+(?:\([^)]*\))?/gu;
+
+const UTILITIES: ReadonlyArray<readonly [utility: RegExp, message: string]> = [
+  [
+    /(?<![\w-])(?:overflow(?:-[xy])?-hidden|truncate)(?![\w-])/gu,
+    "clips with overflow: hidden, a box that focus and text links can still scroll. Use the clip utilities",
+  ],
+  [
+    /(?<![\w-])(?:min-|max-)?h-screen(?![\w-])|\[[^\]\s]*\dvh[^\]\s]*\]/gu,
+    "uses vh, which counts the space behind a phone's toolbars. Use dvh or svh",
+  ],
+  [
+    /(?<![\w-])transition-(?:all|colors)(?![\w-])/gu,
+    "fades a theme colour, so text and ground disagree while the Theme switches. Fade opacity, or a registered property that only hover changes",
+  ],
+];
+
+const valueOf = ({ declarations }: SheetRule, name: string) =>
+  declarations.findLast((declaration) => declaration.name === name)?.value;
+
+const isForced = ({ conditions }: SheetRule) =>
+  conditions.some((condition) => FORCED.test(condition));
+
+const partsIn = (selector: string) => new Set(selector.match(SELECTOR_PART));
+
+const subjectOf = (selector: string) => compoundsOf(selector).at(-1) ?? "";
+
+const classesIn = (compound: string) =>
+  [...compound.matchAll(CLASS)].map(({ groups }) => groups?.["name"] ?? "");
+
+function appliesWith(other: SheetRule, rule: SheetRule, selector: string): boolean {
+  if (!other.conditions.every((condition) => rule.conditions.includes(condition))) return false;
+
+  const candidates = other.selectors.flatMap((candidate) => variantsOf(candidate));
+
+  return variantsOf(selector).every((variant) => {
+    const parts = partsIn(variant);
+    const [subject] = classesIn(subjectOf(variant));
+
+    return candidates.some(
+      (candidate) =>
+        classesIn(subjectOf(candidate))[0] === subject &&
+        [...partsIn(candidate)].every((part) => parts.has(part)),
+    );
+  });
+}
+
+const ruleFinding = ({ at, selectors }: SheetRule, message: string): Finding => [
+  at,
+  selectors.join(", "),
+  message,
+];
+
+const valueFinding = (
+  { selectors }: SheetRule,
+  { at, name, value }: Declaration,
+  message: string,
+): Finding => [at, `${selectors.join(", ")} { ${name}: ${value} }`, message];
+
+const hiddenOverflow: Check = (rule) =>
+  rule.declarations.flatMap((declaration) =>
+    declaration.name === "overflow" &&
+    /\bhidden\b/u.test(declaration.value) &&
+    !SCROLLS.test(declaration.value) &&
+    valueOf(rule, "scrollbar-gutter") === undefined
+      ? [
+          valueFinding(
+            rule,
+            declaration,
+            "hidden makes a box that focus, a text link or a script can still scroll. Use clip",
+          ),
+        ]
+      : [],
+  );
+
+const plainVh: Check = (rule) =>
+  rule.declarations.flatMap((declaration) =>
+    PLAIN_VH.test(declaration.value)
+      ? [
+          valueFinding(
+            rule,
+            declaration,
+            "vh counts the space behind a phone's toolbars. Use dvh, or svh for a size that must not change",
+          ),
+        ]
+      : [],
+  );
+
+const fadedTheme: Check = (rule) =>
+  rule.declarations.flatMap((declaration) =>
+    /^transition(?:-property)?$/u.test(declaration.name) &&
+    listOf(declaration.value).some((part) => FADES_THEME.test(part))
+      ? [
+          valueFinding(
+            rule,
+            declaration,
+            "a Theme switch changes the text at once and fades this colour, so they lose contrast. Fade opacity, or a registered property that only hover changes",
+          ),
+        ]
+      : [],
+  );
+
+const looseScroller: Check = (rule, rules) => {
+  const vertical = (valueOf(rule, "overflow-y") ?? valueOf(rule, "overflow"))?.split(" ").at(-1);
+
+  if (!SCROLLS.test(vertical ?? "")) return [];
+
+  return rule.selectors.flatMap((selector) => {
+    const partners = rules.filter((other) => appliesWith(other, rule, selector));
+    const holds = partners.some(
+      (other) =>
+        PLACED.test(valueOf(other, "position") ?? "") ||
+        other.declarations.some(({ name }) => HOLDS_CHILDREN.test(name)),
+    );
+    const settled =
+      vertical === "scroll" ||
+      partners.some(
+        (other) =>
+          valueOf(other, "scrollbar-gutter") !== undefined ||
+          valueOf(other, "scrollbar-width") === "none",
+      );
+    const one = { ...rule, selectors: [selector] };
+
+    return [
+      ...(holds
+        ? []
+        : [
+            ruleFinding(
+              one,
+              "scrolls but is not positioned, so an absolutely placed child escapes it and stretches the page. Add position: relative",
+            ),
+          ]),
+      ...(settled
+        ? []
+        : [
+            ruleFinding(
+              one,
+              "scrolls and does not say what happens to its width when the scrollbar comes and goes. Set scrollbar-gutter: stable, or auto when its content stays the same while it is open",
+            ),
+          ]),
+    ];
+  });
+};
+
+const forcedGround: Check = (rule) => {
+  const ground = rule.declarations.find(
+    ({ name, value }) => /^background(?:-color)?$/u.test(name) && SYSTEM_GROUND.test(value),
+  );
+
+  return isForced(rule) &&
+    ground !== undefined &&
+    valueOf(rule, "color") !== undefined &&
+    valueOf(rule, "forced-color-adjust") === undefined &&
+    !rule.selectors.every((selector) => PSEUDO_BOX.test(selector))
+    ? [
+        valueFinding(
+          rule,
+          ground,
+          "the browser paints its own backplate behind the text of this ground in forced colours. Add forced-color-adjust: none",
+        ),
+      ]
+    : [];
+};
+
+const vanishingMark: Check = (rule, rules) => {
+  const ground = rule.declarations.find(({ name }) => /^background(?:-color)?$/u.test(name));
+  const isBox = /^(?:""|'')$/u.test(valueOf(rule, "content") ?? "");
+
+  if (isForced(rule) || !isBox || ground === undefined || GROUND.test(ground.value)) return [];
+
+  return rule.selectors.flatMap((selector) =>
+    !PSEUDO_BOX.test(selector) ||
+    valueOf(rule, "forced-color-adjust") !== undefined ||
+    rules.some(
+      (other) =>
+        isForced(other) &&
+        other.selectors.some(
+          (candidate) =>
+            candidate === selector ||
+            selector.endsWith(` ${candidate}`) ||
+            candidate.endsWith(` ${selector}`),
+        ),
+    )
+      ? []
+      : [
+          valueFinding(
+            { ...rule, selectors: [selector] },
+            ground,
+            "this mark is only a background, which forced colours remove. Give it a system colour under @media (forced-colors: active)",
+          ),
+        ],
+  );
+};
+
+const setsAgain = (later: string, earlier: string) =>
+  later === earlier || (!later.startsWith("--") && earlier.startsWith(`${later}-`));
+
+const lostOverride: Check = (rule, rules) => {
+  if (rule.conditions.length === 0) return [];
+
+  const later = rules
+    .slice(rules.indexOf(rule) + 1)
+    .filter(
+      ({ path, conditions }) =>
+        path === rule.path &&
+        conditions.length < rule.conditions.length &&
+        conditions.every((condition) => rule.conditions.includes(condition)),
+    );
+
+  return rule.declarations.flatMap((declaration) => {
+    const winner = later.find(
+      ({ selectors, declarations }) =>
+        selectors.some((selector) => rule.selectors.includes(selector)) &&
+        declarations.some(({ name }) => setsAgain(name, declaration.name)),
+    );
+
+    return winner === undefined || declaration.value.endsWith("!important")
+      ? []
+      : [
+          valueFinding(
+            rule,
+            declaration,
+            `has no effect, because ${winner.at} sets it again without the condition. Move this rule below it`,
+          ),
+        ];
+  });
+};
+
+const pressedWhileDisabled: Check = (rule, rules) => {
+  if (!rule.selectors.some((selector) => PRESSED.test(selector))) return [];
+
+  const disabled = new Set(
+    rules.flatMap(({ selectors }) =>
+      selectors
+        .flatMap((selector) => compoundsOf(selector))
+        .flatMap((compound) =>
+          DISABLED.test(compound.replaceAll(/:not\(.*\)/gu, "")) ? classesIn(compound) : [],
+        ),
+    ),
+  );
+  const canBeDisabled = (name: string) =>
+    [...disabled].some((base) => name === base || name.startsWith(`${base}-`));
+
+  return rule.selectors.flatMap((selector) =>
+    compoundsOf(selector).some(
+      (compound) =>
+        PRESSED.test(compound) && classesIn(compound).some((name) => canBeDisabled(name)),
+    ) && !DISABLED.test(selector)
+      ? [
+          ruleFinding(
+            { ...rule, selectors: [selector] },
+            "also answers the pointer while the control is disabled. Add :not(:disabled, [aria-disabled])",
+          ),
+        ]
+      : [],
+  );
+};
+
+const CHECKS: ReadonlyArray<Check> = [
+  hiddenOverflow,
+  plainVh,
+  fadedTheme,
+  looseScroller,
+  forcedGround,
+  vanishingMark,
+  lostOverride,
+  pressedWhileDisabled,
+];
+
+const markupProblems = ({ path, text }: Source): Array<string> =>
+  UTILITIES.flatMap(([utility, message]) =>
+    [...text.matchAll(utility)].map(
+      ({ 0: found, index }) =>
+        `${path}:${String(text.slice(0, index).split("\n").length)}: ${found}: ${message}`,
+    ),
+  );
+
+export function cssProblems(
+  sheets: ReadonlyArray<Source>,
+  markup: ReadonlyArray<Source>,
+): Array<string> {
+  const rules = sheets.flatMap((sheet) => sheetRulesOf(sheet));
+
+  return [
+    ...CHECKS.flatMap((check) => rules.flatMap((rule) => check(rule, rules))).map(
+      ([at, subject, message]) => `${at}: ${subject}: ${message}`,
+    ),
+    ...markup.flatMap((component) => markupProblems(component)),
+  ];
+}

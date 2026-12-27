@@ -19,6 +19,7 @@
     "check:doc-refs": "node tools/doc-refs.ts",
     "check:extension": "pnpm --filter threadsift-extension run check",
     "check:focus": "node tools/check-focus.ts",
+    "check:css": "node tools/check-css.ts",
     "check:lengths": "node tools/check-lengths.ts",
     "check:stored-state": "node tools/check-stored-state.ts",
     "check:rejections": "node tools/unhandled-rejections.ts",

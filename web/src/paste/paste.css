@@ -133,6 +133,7 @@
   width: clamp(300px, 100%, 440px);
   max-block-size: calc(var(--vh) - var(--mast-h) - var(--s6));
   overflow-y: auto;
+  scrollbar-gutter: auto;
 }
 .mh-row[data-compact] .paste-card {
   inset-block-start: calc(100% + var(--s1));

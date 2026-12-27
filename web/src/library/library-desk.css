@@ -5,7 +5,8 @@
   --shelf-lh: 1.5;
 
   :is(.shelf-lead, .it) {
-    overflow: hidden;
+    min-width: 0;
+    overflow: clip;
     border-radius: var(--card-r);
     background: var(--surface);
     box-shadow: var(--card-shadow);
@@ -133,7 +134,8 @@
   }
   .it-from {
     grid-area: m;
-    overflow: hidden;
+    min-width: 0;
+    overflow: clip;
     padding-inline-end: calc(var(--when-w) + var(--s5));
     line-height: var(--it-bar);
     text-overflow: ellipsis;
@@ -188,7 +190,7 @@
   }
   .it-sum {
     display: -webkit-box;
-    overflow: hidden;
+    overflow: clip;
     margin-block-start: var(--s1-5);
     font-size: max(var(--t-floor-ui), calc(var(--t-body) * 0.9375));
     -webkit-box-orient: vertical;

@@ -16,6 +16,7 @@
   padding-inline: var(--s3);
   padding-block-end: var(--s1);
   overflow-y: auto;
+  scrollbar-gutter: auto;
   overscroll-behavior: contain;
 }
 

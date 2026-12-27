@@ -75,16 +75,20 @@
   outline-offset: -2px;
 }
 @media (hover: hover) {
-  .rd-bar :is(.rd-back, .rd-actions > .btn, .rd-actions > .pop-anchor > .btn):hover {
+  .rd-bar
+    :is(.rd-back, .rd-actions > .btn, .rd-actions > .pop-anchor > .btn):hover:where(
+      :not(:disabled, [aria-disabled="true"])
+    ) {
     text-decoration: underline 1px;
   }
 }
 .rd-back {
   justify-content: flex-start;
-  overflow: hidden;
+  overflow: clip;
 }
 .rd-back-name {
-  overflow: hidden;
+  min-width: 0;
+  overflow: clip;
   text-overflow: ellipsis;
 }
 .rd-actions {
@@ -291,7 +295,7 @@
 }
 .rd-pic {
   position: relative;
-  overflow: hidden;
+  overflow: clip;
   background: var(--surface-2);
 }
 .rd-pic img {
@@ -392,6 +396,7 @@
   margin-inline: calc(var(--s1) * -1);
   padding-inline: var(--s1);
   overflow-y: auto;
+  scrollbar-gutter: auto;
   overscroll-behavior: contain;
 }
 .rd-toc-link {
@@ -531,7 +536,7 @@
   place-items: center;
   width: var(--avatar);
   height: var(--avatar);
-  overflow: hidden;
+  overflow: clip;
   border-radius: 50%;
   background: var(--surface-2);
   color: var(--muted);
@@ -613,13 +618,13 @@
 }
 .cm-fold.folded {
   max-height: calc(var(--cm-lh) * var(--comment-fold-lines) * var(--cm-size));
-  overflow: hidden;
+  overflow: clip;
   -webkit-mask-image: linear-gradient(to bottom, #000 65%, transparent);
   mask-image: linear-gradient(to bottom, #000 65%, transparent);
 }
 .cm.shut > .cm-row .md {
   display: -webkit-box;
-  overflow: hidden;
+  overflow: clip;
   color: var(--muted);
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 1;
@@ -764,12 +769,14 @@
   }
 }
 .hl-pop-list {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-height: 0;
   margin: 0;
   padding: 0;
   overflow-y: auto;
+  scrollbar-gutter: auto;
   list-style: none;
 }
 .hl-pop-row {

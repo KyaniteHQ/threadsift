@@ -1,5 +1,5 @@
 .app, .app *, .app *::before, .app *::after { box-sizing: border-box; }
-.vh, .app[data-style="gallery"]:not([data-bp~="single"]) .rd-contents .rd-h { position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.vh, .app[data-style="gallery"]:not([data-bp~="single"]) .rd-contents .rd-h { position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: clip; clip: rect(0 0 0 0); white-space: nowrap; }
 
 .app { height: var(--vh); overflow: clip; background: var(--bg); color: var(--text); font-family: var(--f-ui); font-size: var(--t-meta); line-height: var(--lh-ui); -webkit-font-smoothing: antialiased; accent-color: var(--acc); }
 .app ::selection { background: var(--acc-soft); color: var(--text); }
@@ -57,7 +57,7 @@
 .look-btn[aria-expanded="true"] { background: var(--surface-2); }
 .st-pop { position: absolute; top: calc(100% + var(--s2)); right: 0; left: auto; z-index: var(--z-popover); display: flex; margin: 0; padding: 0; flex-direction: column; width: var(--pop-w); max-width: calc(100vw - var(--s4) * 2); max-height: min(max(calc(var(--vh) - var(--bar-h) * 2 - var(--s6)), var(--pop-least)), var(--pop-fit)); translate: var(--pop-shift) 0; overflow: clip; border: var(--float-edge) solid var(--line-2); border-radius: var(--r3); background: var(--surface); box-shadow: var(--shadow-lg); color: var(--text); font-family: var(--f-ui); font-size: var(--t-meta); line-height: var(--lh-label); white-space: normal; }
 .st-pop.st-held { right: var(--pop-end); }
-.st-pop:modal { position: fixed; top: auto; right: 0; bottom: 0; left: 0; width: auto; max-width: none; max-height: max(85%, min(100%, calc(var(--bar-h) * 4))); overflow-y: auto; overscroll-behavior: contain; border-width: var(--float-edge) 0 0; border-radius: var(--r3) var(--r3) 0 0; }
+.st-pop:modal { position: fixed; top: auto; right: 0; bottom: 0; left: 0; width: auto; max-width: none; max-height: max(85%, min(100%, calc(var(--bar-h) * 4))); overflow-y: auto; scrollbar-gutter: auto; overscroll-behavior: contain; border-width: var(--float-edge) 0 0; border-radius: var(--r3) var(--r3) 0 0; }
 .st-pop::backdrop { background: var(--scrim); }
 .st-pop p, .st-pop h2, .st-pop h3 { margin: 0; }
 .st-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--s2); min-height: var(--bar-h); padding-block: 0; padding-inline: var(--s4) var(--s2); border-bottom: var(--hw) solid var(--line); }
@@ -65,7 +65,7 @@
 .st-close { display: grid; place-items: center; width: var(--target); height: var(--target); padding: 0; border: 0; border-radius: var(--r2); background: transparent; color: var(--text); cursor: pointer; }
 .st-close:hover { background: var(--surface-2); }
 .st-close:active { background: var(--press); }
-.st-body { flex: 1 1 auto; min-height: var(--pop-row); overflow-y: auto; display: flex; flex-direction: column; gap: var(--s4); padding: var(--s4); overscroll-behavior: contain; }
+.st-body { position: relative; flex: 1 1 auto; min-height: var(--pop-row); overflow-y: auto; scrollbar-gutter: auto; display: flex; flex-direction: column; gap: var(--s4); padding: var(--s4); overscroll-behavior: contain; }
 .st-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }
 .st-tile { position: relative; display: grid; align-content: center; gap: var(--s2); min-height: var(--target); padding: var(--s2); border: var(--hw) solid var(--ctl-line); border-radius: var(--r2); background: var(--bg); color: var(--text); font-family: var(--f-read); cursor: pointer; }
 .st-letter { font: var(--dw) var(--t-title) / var(--lh-tile) var(--f-display); }

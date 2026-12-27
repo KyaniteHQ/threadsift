@@ -1,0 +1,66 @@
+import { expect, it } from "vitest";
+
+import { cssProblems } from "../tools/css-rules.ts";
+
+const problemsOf = (text: string) => cssProblems([{ path: "a.css", text }], []);
+
+const REFUSED = [
+  [".card { overflow: hidden }", "Use clip"],
+  [".hero { height: calc(60vh - 2px) }", "Use dvh"],
+  [".tab { transition: opacity 1s, background-color 1s }", "Theme switch"],
+  [".tab { transition: var(--dur-fade) }", "Theme switch"],
+  [".log { overflow-y: auto; scrollbar-gutter: stable }", "position: relative"],
+  [".log { overflow: clip auto; position: sticky }", "scrollbar-gutter"],
+  [
+    ".log { overflow-y: auto; scrollbar-gutter: stable }\n.wide .log { position: relative }",
+    "position: relative",
+  ],
+  [
+    "@media (forced-colors: active) { .tab.on { background: Mark; color: MarkText } }",
+    "forced-color-adjust",
+  ],
+  ['.dot::after { content: ""; background: var(--muted) }', "forced colours remove"],
+  [
+    "@media (width < 40rem) { .nav { padding-inline: 0 } }\n.nav { color: red; padding: 1rem }",
+    "a.css:2 sets it again",
+  ],
+  [
+    ".key:disabled { opacity: 0.5 }\n.key-ok:active { opacity: 1 }",
+    "while the control is disabled",
+  ],
+] as const;
+
+it.each(REFUSED)("refuses %s", (text, message) => {
+  expect(problemsOf(text)).toStrictEqual([expect.stringContaining(message)]);
+});
+
+const ACCEPTED = [
+  ".card { overflow: clip } .measure { overflow: hidden; scrollbar-gutter: stable }",
+  ".hero { height: 60dvh; --vh-share: var(--vh) }",
+  ".tab { transition: opacity 1s, --button-hover var(--dur-fade) }",
+  ".app :is(.side, .log) { position: sticky }\n.app[data-wide] .log { overflow-y: auto; scrollbar-gutter: auto }",
+  ".strip { overflow-x: auto; overflow-y: clip }",
+  "@media (forced-colors: active) { .tab.on { forced-color-adjust: none; background: Mark; color: MarkText } }",
+  '.dot::after { content: ""; background: red }\n@media (forced-colors: active) { .dot::after { background: CanvasText } }',
+  "@media (width < 40rem) { .nav { padding: 0 } }\n.nav { color: red }\n.nav .key { padding: 1rem }",
+  '/* .old { overflow: hidden } */ .quote::before { content: "{ overflow: hidden }" }',
+  ".key:disabled { opacity: 0.5 }\n.key { &:hover:where(:not(:disabled)) { opacity: 1 } }",
+];
+
+it.each(ACCEPTED)("accepts %s", (text) => {
+  expect(problemsOf(text)).toStrictEqual([]);
+});
+
+it("names the line and the whole selector of a nested rule", () => {
+  expect(problemsOf(".app {\n  .card,\n  .row {\n    overflow: hidden;\n  }\n}")).toStrictEqual([
+    expect.stringMatching(/^a\.css:4: \.app \.card, \.app \.row \{ overflow: hidden \}/u),
+  ]);
+});
+
+it("reads the utilities of a component", () => {
+  const text = `<p className="truncate" />\n<p className="overflow-x-clip min-h-[40dvh]" />`;
+
+  expect(cssProblems([], [{ path: "a.tsx", text }])).toStrictEqual([
+    expect.stringMatching(/^a\.tsx:1: truncate: /u),
+  ]);
+});

@@ -115,7 +115,7 @@
     strong {
       display: -webkit-box;
       flex: none;
-      overflow: hidden;
+      overflow: clip;
       margin-block-start: var(--s6);
       font-family: var(--f-display);
       font-size: var(--t-peek);
@@ -218,10 +218,10 @@
       width: calc(var(--wall) - var(--wall-pad) * 2);
     }
     > h2 {
-      inset-block-start: 34vh;
+      inset-block-start: calc(var(--vh) * 0.34);
     }
     > p:first-of-type {
-      inset-block-start: calc(34vh + 1.3 * var(--t-zero));
+      inset-block-start: calc(var(--vh) * 0.34 + 1.3 * var(--t-zero));
     }
   }
 }

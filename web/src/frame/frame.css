@@ -226,6 +226,7 @@
 
 .pg {
   --frame-pad: var(--edge);
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -367,7 +368,7 @@
     inset-block-start: 0;
     align-self: start;
     height: var(--vh);
-    padding: max(calc(var(--s9) + var(--s6)), 14vh) var(--wall-pad) var(--s6);
+    padding: max(calc(var(--s9) + var(--s6)), calc(var(--vh) * 0.14)) var(--wall-pad) var(--s6);
     overflow-y: auto;
     scrollbar-width: none;
     background: var(--band);
