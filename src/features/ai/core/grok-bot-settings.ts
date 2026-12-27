@@ -2,12 +2,16 @@ import { and, eq, exists, sql } from "drizzle-orm";
 
 import { grokBotAddressOf } from "../../../core/contract/grok-bot-contract.ts";
 import type { GrokBotInput, GrokBotView } from "../../../core/contract/grok-bot-contract.ts";
+import { X_API_BUDGET_WAIT, X_API_RATE_WAIT } from "../../../core/contract/job-contract.ts";
+import { X_READER_API } from "../../../core/contract/x-api-contract.ts";
 import { requeuingDigests } from "../../../core/digest-state/digest-sweep.ts";
+import { waitingFetches, wokenJobs } from "../../../core/jobs/job-waiting.ts";
 import { guardedBatch, holdsNoRow } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { grokBotChosen } from "../../../core/kernel/provider-saved.ts";
 import { SEALED_AS } from "../../../core/kernel/sealed-secret.ts";
 import { grokBotSettings } from "../../../core/schema/grok-bot-tables.ts";
+import { xSettings } from "../../../core/schema/schema.ts";
 import { replacedBotWrites } from "./bot-task-rows.ts";
 
 export type GrokBotPorts = Pick<Ports, "db" | "secrets">;
@@ -124,6 +128,12 @@ export async function saveGrokBot(
       .values(row)
       .onConflictDoUpdate({ target: grokBotSettings.id, set: row }),
     ...(replaced ? replacedBotWrites(ports.db, now) : []),
+    wokenJobs(
+      ports.db,
+      now,
+      waitingFetches(X_API_BUDGET_WAIT, X_API_RATE_WAIT),
+      holdsNoRow(ports.db, xSettings, eq(xSettings.reader, X_READER_API)),
+    ),
     requeuingDigests(ports.db, grokBotChosen()),
   ]);
 
@@ -135,11 +145,11 @@ export async function saveGrokBot(
 }
 
 export async function removeGrokBot(
-  ports: Readonly<GrokBotPorts>,
+  ports: Readonly<GrokBotPorts & Pick<Ports, "jobs">>,
 ): Promise<{ readonly kind: "removed"; readonly view: GrokBotView } | { readonly kind: "in-use" }> {
   const idle = and(eq(grokBotSettings.id, 1), sql`not ${grokBotChosen()}`);
 
-  await guardedBatch(
+  const removed = await guardedBatch(
     ports.db,
     exists(
       ports.db
@@ -149,6 +159,8 @@ export async function removeGrokBot(
     ),
     [ports.db.delete(grokBotSettings).where(idle), ...replacedBotWrites(ports.db, Date.now())],
   );
+
+  if (removed) ports.jobs.wake();
 
   const [kept] = await ports.db
     .select({ id: grokBotSettings.id })

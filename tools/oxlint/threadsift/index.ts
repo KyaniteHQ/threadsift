@@ -5,6 +5,7 @@ import { blockedSaysWhyRule } from "./rules/blocked-says-why.ts";
 import { browserStorageRule } from "./rules/browser-storage.ts";
 import { codeInPreRule } from "./rules/code-in-pre.ts";
 import { countedTextRule } from "./rules/counted-text.ts";
+import { elapsedClockRule } from "./rules/elapsed-clock.ts";
 import { errorBoundaryRecoversRule } from "./rules/error-boundary-recovers.ts";
 import { focusAfterAwaitRule } from "./rules/focus-after-await.ts";
 import { focusPlaceRule } from "./rules/focus-place.ts";
@@ -30,11 +31,13 @@ import { noExactScrollRule } from "./rules/no-exact-scroll.ts";
 import { noHoverTitleRule } from "./rules/no-hover-title.ts";
 import { noItemInsertRule } from "./rules/no-item-insert.ts";
 import { noLaggingStateRefRule } from "./rules/no-lagging-state-ref.ts";
+import { noModuleStateRule } from "./rules/no-module-state.ts";
 import { noRestrictedImportTypesRule } from "./rules/no-restricted-import-types.ts";
 import { noServerValueImportRule } from "./rules/no-server-value-import.ts";
 import { noTextComparisonRule } from "./rules/no-text-comparison.ts";
 import { noTextKeyRule } from "./rules/no-text-key.ts";
 import { onePathReaderRule } from "./rules/one-path-reader.ts";
+import { oneSidedAgeRule } from "./rules/one-sided-age.ts";
 import { pairedLayoutCleanupRule } from "./rules/paired-layout-cleanup.ts";
 import { playwrightLocatorRule } from "./rules/playwright-locator.ts";
 import { playwrightMeasureRule } from "./rules/playwright-measure.ts";
@@ -55,6 +58,7 @@ export default eslintCompatPlugin({
     "browser-storage": browserStorageRule,
     "code-in-pre": codeInPreRule,
     "counted-text": countedTextRule,
+    "elapsed-clock": elapsedClockRule,
     "error-boundary-recovers": errorBoundaryRecoversRule,
     "focus-after-await": focusAfterAwaitRule,
     "focus-place": focusPlaceRule,
@@ -80,11 +84,13 @@ export default eslintCompatPlugin({
     "no-hover-title": noHoverTitleRule,
     "no-item-insert": noItemInsertRule,
     "no-lagging-state-ref": noLaggingStateRefRule,
+    "no-module-state": noModuleStateRule,
     "no-restricted-import-types": noRestrictedImportTypesRule,
     "no-server-value-import": noServerValueImportRule,
     "no-text-comparison": noTextComparisonRule,
     "no-text-key": noTextKeyRule,
     "one-path-reader": onePathReaderRule,
+    "one-sided-age": oneSidedAgeRule,
     "paired-layout-cleanup": pairedLayoutCleanupRule,
     "playwright-locator": playwrightLocatorRule,
     "playwright-measure": playwrightMeasureRule,

@@ -217,7 +217,7 @@ async function take(
     oversized: [...taken.oversized, ...prepared.oversized],
     logMonthsChanged: taken.logMonthsChanged || prepared.logMonthsChanged,
   };
-  return prepared.complete && Date.now() < reader.readUntil
+  return prepared.complete && performance.now() < reader.readUntil
     ? take(reader, rest, next, bytes + prepared.bytes)
     : next;
 }
@@ -280,7 +280,7 @@ export async function vaultFiles(
 
   try {
     return await take(
-      { ...reader, ahead, savedOf, filesOf, readUntil: Date.now() + READING_MS },
+      { ...reader, ahead, savedOf, filesOf, readUntil: performance.now() + READING_MS },
       pending,
       {
         pending: [],

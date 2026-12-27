@@ -60,12 +60,14 @@ export function millisecondsOf(seconds: string | null): number | null {
   return whole === null ? null : millisecondsFrom(whole);
 }
 
-export function spacingWaitMs(lastRequestAt: number): number {
-  return Math.max(0, REQUEST_SPACING_MS - (Date.now() - lastRequestAt));
+export function spacingWaitMs(sinceLastRequestMs: number): number {
+  return Math.min(Math.max(0, REQUEST_SPACING_MS - sinceLastRequestMs), REQUEST_SPACING_MS);
 }
 
-export function pauseForSpacing(lastRequestAt: number | null): Promise<void> {
-  return pause(lastRequestAt === null ? 0 : spacingWaitMs(lastRequestAt));
+export function pauseForSpacing(stored: Readonly<{ lastRequestAt: number | null }>): Promise<void> {
+  return pause(
+    stored.lastRequestAt === null ? 0 : spacingWaitMs(Date.now() - stored.lastRequestAt),
+  );
 }
 
 export function afterRequest(

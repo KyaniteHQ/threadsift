@@ -10,6 +10,7 @@ import type { XCheckFailure } from "../../../core/contract/x-api-contract.ts";
 import { complianceJobName } from "../../../core/contract/x-compliance-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { guardedWrite } from "../../../core/kernel/guards.ts";
+import { longAgo } from "../../../core/kernel/sql-expressions.ts";
 import { xChecks } from "../../../core/schema/schema.ts";
 import { holdsOpenLibrary, openLibrary } from "./x-check-lease.ts";
 import type { CheckLease } from "./x-check-lease.ts";
@@ -112,7 +113,7 @@ export async function claimedRun(
       setWhere:
         owner.task === undefined
           ? sql`${xChecks.run} = ${owner.previousRun} and ${xChecks.state} in ('done', 'failed')`
-          : sql`${xChecks.state} in ('done', 'failed') or (${xChecks.state} = 'claimed' and ${xChecks.touchedAt} < ${claim.now - CLAIM_STALE_MS})`,
+          : sql`${xChecks.state} in ('done', 'failed') or (${xChecks.state} = 'claimed' and ${longAgo(xChecks.touchedAt, CLAIM_STALE_MS, claim.now)})`,
     })
     .returning({ id: xChecks.id });
   const guard =

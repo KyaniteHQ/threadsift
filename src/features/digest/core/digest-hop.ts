@@ -74,7 +74,7 @@ function logHop(
     itemId: item.id,
     generation: item.generation,
     result,
-    elapsedMs: Date.now() - startedAt,
+    elapsedMs: Math.round(performance.now() - startedAt),
   });
 }
 
@@ -109,7 +109,7 @@ export async function hoppedPage(
 
   if (!(await aiCanRun(ports))) return { page: null, providerUnusable: true };
 
-  const startedAt = Date.now();
+  const startedAt = performance.now();
   const { page, result } = await readLinkedPage(ports, linkedUrl);
 
   logHop(job, item, result, startedAt);

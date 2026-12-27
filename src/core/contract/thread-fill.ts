@@ -58,7 +58,9 @@ function withinLimits(
   giveUpAt: number,
   signal: AbortSignal | undefined,
 ): boolean {
-  return mayAsk(window) && Date.now() < giveUpAt && held <= ITEM_REQUEST_BYTES && !stopped(signal);
+  return (
+    mayAsk(window) && performance.now() < giveUpAt && held <= ITEM_REQUEST_BYTES && !stopped(signal)
+  );
 }
 
 async function answerAfter(
@@ -80,7 +82,7 @@ async function answerAfter(
 
   if (mayContinue !== undefined && !(await mayContinue())) return null;
 
-  const left = giveUpAt - Date.now();
+  const left = giveUpAt - performance.now();
 
   if (left <= 0 || stopped(signal)) return null;
 
@@ -95,9 +97,9 @@ export async function fillAnswers(
   const answers: [string, ...Array<string>] = [first.text];
   const queue = [...hidden];
   const asked = new Set<string>();
-  const giveUpAt = Date.now() + deadlineMs;
+  const giveUpAt = performance.now() + deadlineMs;
   let window = afterRequest(NEW_WINDOW, first.remaining);
-  let [held, startedAt, last] = [first.text.length, Date.now(), first];
+  let [held, startedAt, last] = [first.text.length, performance.now(), first];
   let rateLimited = false;
 
   for (const id of queue) {
@@ -107,8 +109,8 @@ export async function fillAnswers(
 
     asked.add(id);
 
-    const wait = spacingWaitMs(startedAt);
-    startedAt = Date.now() + wait;
+    const wait = spacingWaitMs(performance.now() - startedAt);
+    startedAt = performance.now() + wait;
 
     const address = addressFor(id);
 

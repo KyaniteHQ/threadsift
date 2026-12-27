@@ -1,4 +1,4 @@
-import { and, eq, lt, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import { RESTORE_PART_BYTES } from "../../../core/contract/limits.ts";
@@ -6,6 +6,7 @@ import { RESTORE_PARTS_KEEP_MS, entering } from "../../../core/contract/restore-
 import type { RestoreRefusal } from "../../../core/contract/restore-contract.ts";
 import { SWEEP_TASK } from "../../../core/jobs/scheduled-run.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { keptLongEnough } from "../../../core/kernel/sql-expressions.ts";
 import { NEWEST_RESTORE } from "../../../core/library-hold/restore-hold.ts";
 import { listed } from "../../../core/schema/schema-checks.ts";
 import { RENAMED_TALLY, restoreRuns, scheduledRuns } from "../../../core/schema/schema.ts";
@@ -153,7 +154,11 @@ export function uploadCancelled(db: Database, run: Readonly<RestoreRow>) {
 }
 
 export function abandonedUploadsCancelled(db: Database) {
-  return moved(db, "abandonUpload", lt(restoreRuns.updatedAt, Date.now() - RESTORE_PARTS_KEEP_MS));
+  return moved(
+    db,
+    "abandonUpload",
+    keptLongEnough(restoreRuns.updatedAt, RESTORE_PARTS_KEEP_MS, Date.now()),
+  );
 }
 
 export function unresumablePartsReleased(db: Database) {

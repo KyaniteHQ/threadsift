@@ -42,7 +42,7 @@ async function activated(send: Fetch, key: string, deadline: number): Promise<bo
 
     if (response.status === 200) return true;
 
-    if (response.status !== 401 || Date.now() + ACTIVATION_POLL_MS >= deadline) return false;
+    if (response.status !== 401 || performance.now() + ACTIVATION_POLL_MS >= deadline) return false;
   } catch (error) {
     logFailure("openrouter-activation-check-failed", {}, error);
 
@@ -68,7 +68,7 @@ export function awaitOpenRouterActivation(
   { request }: Readonly<Pick<AiRuntime, "request">>,
   key: string,
 ): Promise<boolean> {
-  return activated(aiTransport(request), key, Date.now() + ACTIVATION_WAIT_MS);
+  return activated(aiTransport(request), key, performance.now() + ACTIVATION_WAIT_MS);
 }
 
 export async function exchangeOpenRouterCode(

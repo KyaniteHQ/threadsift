@@ -11,7 +11,7 @@ import type {
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { xSettings } from "../../../core/schema/schema.ts";
 import { grokBotConnection } from "../../ai/core/grok-bot-ready.ts";
-import { xApiTokenState } from "./x-api-token.ts";
+import { writeStartingXFetches, xApiTokenState } from "./x-api-token.ts";
 
 type SettingsPorts = Pick<Ports, "db" | "secrets">;
 
@@ -41,13 +41,16 @@ export async function chosenXReader(ports: Readonly<Pick<Ports, "db">>): Promise
 }
 
 async function saveXReader(
-  { db }: Readonly<Pick<Ports, "db">>,
+  ports: Readonly<Pick<Ports, "db" | "jobs">>,
   reader: XReaderChoice,
 ): Promise<void> {
-  await db
-    .insert(xSettings)
-    .values({ id: 1, reader })
-    .onConflictDoUpdate({ target: xSettings.id, set: { reader } });
+  await writeStartingXFetches(
+    ports,
+    ports.db
+      .insert(xSettings)
+      .values({ id: 1, reader })
+      .onConflictDoUpdate({ target: xSettings.id, set: { reader } }),
+  );
 }
 
 export async function xBotState(ports: Readonly<SettingsPorts>): Promise<XBotState> {
@@ -67,7 +70,7 @@ export async function readXSettings(ports: Readonly<SettingsPorts>): Promise<XSe
 }
 
 export async function chooseXReader(
-  ports: Readonly<SettingsPorts>,
+  ports: Readonly<SettingsPorts & Pick<Ports, "jobs">>,
   reader: XReaderChoice,
 ): Promise<XSettingsView> {
   await saveXReader(ports, reader);

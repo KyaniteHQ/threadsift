@@ -95,7 +95,8 @@
     "agentTokens": ["ai"],
     "settings": ["kernel", "compose"],
     "aiTasks": ["jobs", "digest-state", "ai", "wiki", "digest"],
-    "grokBotSettings": ["kernel", "compose"],
+    "grokBotSettings": ["kernel", "x", "compose"],
+    "xSettings": ["ai"],
     "openrouterConnectTransactions": ["compose"],
     "threadsiftBot": ["access"],
     "items": [

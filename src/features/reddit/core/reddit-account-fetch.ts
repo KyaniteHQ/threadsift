@@ -58,6 +58,7 @@ interface Run {
   readonly lastAttempt: boolean;
   readonly deadline: AbortSignal;
   readonly startedAt: number;
+  readonly elapsedMs: () => number;
   readonly answerFor: (path: string, deadlineMs: number) => Promise<RedditAnswer>;
 }
 
@@ -70,7 +71,7 @@ function firstPathOf({ postId, commentId }: Readonly<RedditRef>): string {
 }
 
 function logged(
-  { startedAt }: Readonly<Run>,
+  run: Readonly<Run>,
   result: string,
   facts: Readonly<{ requests: number; status: number; left: string | number | null }>,
 ): void {
@@ -79,7 +80,7 @@ function logged(
     requests: facts.requests,
     status: facts.status,
     remaining: facts.left ?? -1,
-    elapsedMs: Date.now() - startedAt,
+    elapsedMs: run.elapsedMs(),
   });
 }
 
@@ -160,7 +161,7 @@ async function refusedAtFirst(
     return FALLBACK;
   }
 
-  await pauseForSpacing(Date.now());
+  await pauseForSpacing({ lastRequestAt: Date.now() });
 
   if (!(await holds(run))) {
     loggedFirst(run, "stopped", first);
@@ -272,9 +273,19 @@ export async function accountThread(
     }
   };
 
-  const run: Run = { ports, held, ref, lastAttempt, deadline, startedAt: Date.now(), answerFor };
+  const began = performance.now();
+  const run: Run = {
+    ports,
+    held,
+    ref,
+    lastAttempt,
+    deadline,
+    startedAt: Date.now(),
+    elapsedMs: () => Math.round(performance.now() - began),
+    answerFor,
+  };
 
-  await pauseForSpacing(held.lastRequestAt);
+  await pauseForSpacing(held);
 
   if (!(await holds(run))) return FALLBACK;
 

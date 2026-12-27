@@ -1,4 +1,4 @@
-import { HOUR_MS } from "../../../core/contract/time-units.ts";
+import { HOUR_MS, isLongAgo } from "../../../core/contract/time-units.ts";
 import type { XCheckFailure } from "../../../core/contract/x-api-contract.ts";
 import { ownPathOf } from "../../../core/contract/x-compliance-contract.ts";
 import { loadXApi } from "./x-api-token.ts";
@@ -139,7 +139,9 @@ export async function steppedBatch(
 
   if (jobId === null) return;
 
-  if (now - row.startedAt > JOB_DEADLINE_MS) return failedBatchJob(batch, jobId, "timed-out");
+  if (isLongAgo(row.startedAt, JOB_DEADLINE_MS, now)) {
+    return failedBatchJob(batch, jobId, "timed-out");
+  }
 
   if (token === null) return;
 
