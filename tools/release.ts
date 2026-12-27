@@ -18,6 +18,7 @@ import {
   format,
   newest,
   parseTag,
+  parseVersion,
   tagOf,
   versionDifferences,
 } from "./release-versions.ts";
@@ -31,6 +32,11 @@ interface PlanInput {
   readonly base: string;
   readonly headline: string | undefined;
   readonly fetchMissing: boolean;
+}
+
+function beforeFirstStable(version: Version): boolean {
+  const first = parseVersion(FIRST_STABLE);
+  return first !== undefined && compare(version, first) < 0;
 }
 
 function newestTag(tags: ReadonlyArray<ReleaseTag>): ReleaseTag | undefined {
@@ -160,7 +166,7 @@ function check(): void {
   process.stdout.write(
     `versions agree at ${format(app)}: ${VERSION_FILES.map((file) => file.path).join(", ")}\n`,
   );
-  if (app.patch === 0) {
+  if (app.patch === 0 || beforeFirstStable(app)) {
     return;
   }
   const tags = remoteTags();
