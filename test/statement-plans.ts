@@ -233,7 +233,7 @@ const NUMBER = /\b\d+(?:\.\d+)?\b/gu;
 const REPEATED = /0(?:, ?0)+/gu;
 const REPEATED_ROWS = /\(0\)(?:, ?\(0\))+/gu;
 
-export function shapeOf(statement: string): string {
+function shapeOf(statement: string): string {
   return statement
     .replaceAll(QUOTED, "0")
     .replaceAll(NUMBER, "0")
