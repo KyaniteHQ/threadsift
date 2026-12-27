@@ -1,3 +1,5 @@
+import type { ComponentProps } from "react";
+
 import { allowedAiUrl } from "../../../src/core/contract/ai-url.ts";
 import {
   keyOptional,
@@ -29,7 +31,7 @@ const KEY_HELP = {
 
 function keyHelp(
   { provider }: Fields,
-  { savedKey, connect }: Readonly<{ savedKey: SavedKey; connect: boolean }>,
+  { savedKey, connect }: Readonly<Pick<Saved, "savedKey" | "connect">>,
 ): string | undefined {
   return joined(
     keyOptional(provider) ? AI_TEXT.optionalKeyHelp : KEY_HELP[savedKey],
@@ -123,12 +125,8 @@ export function AiFields({
   fields,
   disabled,
   saved,
-}: Readonly<{
-  savedTarget: string | null;
-  fields: Fields;
-  disabled: boolean;
-  saved: Saved;
-}>) {
+}: Pick<ComponentProps<typeof AiField>, "fields" | "disabled" | "saved"> &
+  Readonly<{ savedTarget: string | null }>) {
   const names = namesOf(fields);
   const target = listIdOf(fields.provider, fields.baseUrl.value);
   const typesAddress = fields.provider === "openai-compatible";

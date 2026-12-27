@@ -59,7 +59,9 @@ function settled(was: Answer | null, id: number, state: Answer["state"]): Answer
 
 function changed(
   was: Answer | null,
-  change: (detail: ItemDetail) => Readonly<{ revision: number; highlights?: HighlightsView }>,
+  change: (
+    detail: ItemDetail,
+  ) => Readonly<Pick<ItemDetail, "revision"> & Partial<Pick<ItemDetail, "highlights">>>,
 ): Answer | null {
   if (was?.state.status !== "ready") return was;
 

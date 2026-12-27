@@ -1,4 +1,5 @@
 import { useId, useRef } from "react";
+import type { ComponentProps } from "react";
 
 import { OWNER_KEY, RESET } from "../base/access-text.ts";
 import type { Deadline } from "../base/clock-deadline.ts";
@@ -20,7 +21,7 @@ type RevealProps = Readonly<{
   value: string;
   title: string;
   label: string;
-  heading: "h1" | "h3";
+  heading: ComponentProps<typeof KeyNotActivated>["heading"];
   className: string;
   done: () => void;
   patient?: boolean;

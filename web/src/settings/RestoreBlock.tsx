@@ -10,6 +10,7 @@ import { SettingsResult } from "../kit/SettingsForm.tsx";
 import { SwapButton } from "../kit/SwapButton.tsx";
 import { useFilePicker } from "../kit/use-file-picker.ts";
 import { BackupFailure, BackupState } from "./BackupState.tsx";
+import type { RestoreFlow } from "./restore-context.tsx";
 import {
   RESTORE_TEXT,
   doneLabel,
@@ -25,7 +26,6 @@ import {
   uploadingLabel,
 } from "./restore-text.ts";
 import type { Progress } from "./restore-upload.ts";
-import type { useRestore } from "./use-restore.ts";
 
 function total(counts: Counts): number {
   return Object.values(counts).reduce((sum, count) => sum + count, 0);
@@ -82,7 +82,7 @@ function Detail({
   view,
   progress,
   known,
-}: Readonly<{ view: RestoreStatus; progress: Progress | null; known: boolean }>) {
+}: Readonly<Pick<RestoreFlow, "progress" | "known"> & { view: RestoreStatus }>) {
   if (progress !== null) return null;
 
   switch (view.state) {
@@ -111,12 +111,7 @@ function Detail({
   }
 }
 
-type Ending = Readonly<{
-  view: RestoreStatus;
-  acting: ReturnType<typeof useRestore>["acting"];
-  cancel: () => void;
-  resume: () => void;
-}>;
+type Ending = Readonly<Pick<RestoreFlow, "acting" | "cancel" | "resume"> & { view: RestoreStatus }>;
 
 function Actions({ view, acting, cancel, resume }: Ending) {
   const canCancel =
@@ -157,10 +152,7 @@ function Actions({ view, acting, cancel, resume }: Ending) {
   );
 }
 
-function Picker({
-  acting,
-  choose,
-}: Readonly<{ acting: Ending["acting"]; choose: (file: Readonly<File>) => void }>) {
+function Picker({ acting, choose }: Readonly<Pick<RestoreFlow, "acting" | "choose">>) {
   const { picker, open, read } = useFilePicker(choose, acting === null);
 
   return (
@@ -209,9 +201,7 @@ function offersPicker(view: RestoreStatus, known: boolean): boolean {
   }
 }
 
-export function RestoreBlock({
-  restore,
-}: Readonly<{ restore: Readonly<ReturnType<typeof useRestore>> }>) {
+export function RestoreBlock({ restore }: Readonly<{ restore: Readonly<RestoreFlow> }>) {
   const { view, loadFailed, progress, acting, result, known, choose, cancel, resume } = restore;
   const busy = acting !== null;
 

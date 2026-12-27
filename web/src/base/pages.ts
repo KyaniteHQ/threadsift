@@ -141,12 +141,7 @@ export function isOwnerOnlyPath(path: string): boolean {
   return PAGE[pageAt(path).name].owner;
 }
 
-export interface NamedPage {
-  readonly path: PagePath;
-  readonly label: string;
-  readonly place: NavPage | null;
-  readonly owner: boolean;
-}
+export type NamedPage = Pick<FixedPage, "path" | "label" | "place" | "owner">;
 
 const NAMED: ReadonlyArray<NamedPage> = FIXED.map((name) => PAGE[name]);
 

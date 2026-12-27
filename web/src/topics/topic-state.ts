@@ -6,6 +6,7 @@ import type {
   TopicPage,
 } from "../../../src/core/contract/topic-overview-contract.ts";
 import type { More } from "../base/list-paging.ts";
+import type { Ticket } from "../base/use-ticket.ts";
 import type { TopicRead } from "./topic-api.ts";
 
 export interface TopicReady {
@@ -25,6 +26,12 @@ export type TopicState =
   | TopicReady;
 
 export type SetTopicState = Dispatch<SetStateAction<TopicState>>;
+
+export interface HeldTopic {
+  readonly state: TopicState;
+  readonly setState: SetTopicState;
+  readonly ticket: Ticket;
+}
 
 export const topicItemIds = ({ id }: Readonly<TopicItem>) => [id];
 

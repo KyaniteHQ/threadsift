@@ -1,4 +1,5 @@
 import type { Session } from "./access-api.ts";
+import type { Observation } from "./entered-library.ts";
 
 export type View = Session | { readonly state: "loading" } | { readonly state: "unreachable" };
 
@@ -8,12 +9,9 @@ interface Library {
   readonly signIn: number;
 }
 
-interface Observation {
-  readonly startedAt: number;
-  readonly arrivedAt: number;
-}
+type ObservedTimes = Readonly<Pick<Observation, "startedAt" | "arrivedAt">>;
 
-type SessionFlow = Library &
+export type SessionFlow = Library &
   (
     | { readonly kind: "settled"; readonly view: View }
     | { readonly kind: "checking"; readonly check: Readonly<AbortController>; readonly view: View }
@@ -21,7 +19,7 @@ type SessionFlow = Library &
 
 export type SessionEvent =
   | { readonly kind: "check"; readonly check: Readonly<AbortController> }
-  | (Observation & {
+  | (ObservedTimes & {
       readonly kind: "answer";
       readonly check: Readonly<AbortController>;
       readonly view: View;
@@ -29,7 +27,7 @@ export type SessionEvent =
   | { readonly kind: "unauthorized"; readonly check: Readonly<AbortController> }
   | { readonly kind: "logged-out"; readonly check: Readonly<AbortController> }
   | { readonly kind: "signed-in"; readonly check: Readonly<AbortController> }
-  | (Observation & { readonly kind: "adopt"; readonly database: string });
+  | (Observation & { readonly kind: "adopt" });
 
 const LOADING: View = { state: "loading" };
 export const UNREACHABLE: View = { state: "unreachable" };
@@ -45,7 +43,7 @@ export function libraryOf(view: View): string | null {
 function dropped(
   flow: SessionFlow,
   library: string | null,
-  { startedAt, arrivedAt }: Observation,
+  { startedAt, arrivedAt }: ObservedTimes,
 ): boolean {
   const shown = libraryOf(flow.view);
 

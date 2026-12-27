@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 import { HelpTip } from "../kit/HelpTip.tsx";
 import { InternalLink } from "../kit/InternalLink.tsx";
@@ -75,7 +75,10 @@ export function PageBody({
   );
 }
 
-export function Page({ column, children }: Readonly<{ column: Column; children: ReactNode }>) {
+export function Page({
+  column,
+  children,
+}: Pick<ComponentProps<typeof PageBody>, "column" | "children">) {
   const { look } = useShell();
   const shown = useShownLook(look.ready);
 

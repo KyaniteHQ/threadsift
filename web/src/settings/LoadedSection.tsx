@@ -1,7 +1,6 @@
 import { useCallback } from "react";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
-import type { SettingId } from "../base/address.ts";
 import type { Loaded } from "../base/loaded.ts";
 import { useSaved } from "../base/loaded.ts";
 import { useException } from "../base/setting-context.ts";
@@ -57,7 +56,7 @@ export function LoadedSection<View>({
   id,
   help,
   ...part
-}: Readonly<Part<View> & { id: SettingId; help?: string | undefined }>) {
+}: Readonly<Part<View>> & Pick<ComponentProps<typeof SettingsSection>, "id" | "help">) {
   return (
     <SettingsSection id={id} help={help} pending={part.initial === undefined}>
       <LoadedPart {...part} />

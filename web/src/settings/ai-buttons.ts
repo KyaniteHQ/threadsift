@@ -18,7 +18,7 @@ export const AI_RUNNING = {
   leaving: "connect",
 } as const satisfies Record<Form["phase"], AiAction | null>;
 
-interface AiIds {
+export interface AiIds {
   readonly saveReasonId: string;
   readonly removesId: string | null;
 }

@@ -6,6 +6,7 @@ import { settingPath } from "../base/address.ts";
 import type { AiView } from "../data/ai-api.ts";
 import { InternalLink } from "../kit/InternalLink.tsx";
 import { SETTING_LINK, SETTING_NOTE } from "../kit/SettingParts.tsx";
+import type { AiIds } from "./ai-buttons.ts";
 import { AI_TEXT, signedOutParts } from "./ai-text.ts";
 import { effortToSend } from "./model-levels.ts";
 import { isSignedOut } from "./use-ai-form.ts";
@@ -32,12 +33,7 @@ export function ProviderNotes({
   form,
   saveReasonId,
   removesId,
-}: Readonly<{
-  view: AiView;
-  form: Form;
-  saveReasonId: string;
-  removesId: string | null;
-}>) {
+}: Readonly<AiIds & { view: AiView; form: Form }>) {
   const { provider } = form.fields;
   const losesEffort = provider === "openrouter" && view.connect && effortToSend(form.fields) !== "";
 

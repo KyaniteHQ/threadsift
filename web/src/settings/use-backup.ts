@@ -8,7 +8,7 @@ import { outcomeOf, useAction, useActionFlow } from "../kit/use-settings-action.
 import type { Outcome, Task } from "../kit/use-settings-action.ts";
 import { deleteExport, fetchExportStatus, startExport } from "./export-api.ts";
 import { EXPORT_TEXT } from "./export-text.ts";
-import type { RestoreRead } from "./use-restore.ts";
+import type { RestoreRead } from "./restore-upload.ts";
 
 type Action = "start" | "stop" | "remove";
 

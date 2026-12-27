@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 
+import type { ConnectStartInput } from "../../../src/core/contract/openrouter-contract.ts";
 import { useRoute } from "../base/navigate-context.ts";
 import type { FieldState } from "../base/use-form.ts";
 import { startConnect } from "../data/ai-api.ts";
@@ -19,7 +20,7 @@ function failure(text: string): Outcome {
 }
 
 async function start(
-  input: Readonly<{ model: string; revision: number }>,
+  input: Readonly<ConnectStartInput>,
 ): Promise<{ readonly url: string } | { readonly failure: string }> {
   try {
     const started = await startConnect(input);

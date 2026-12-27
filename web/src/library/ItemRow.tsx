@@ -1,7 +1,7 @@
 import { memo, useId, useRef } from "react";
+import type { ComponentProps } from "react";
 
 import { coverTextOf } from "../../../src/core/contract/cover-text.ts";
-import type { ItemSort, ReadingState } from "../../../src/core/contract/item-contract.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { OwnerOnly } from "../data/database-context.ts";
 import { ItemArt } from "../frame/ItemArt.tsx";
@@ -29,16 +29,13 @@ export const ItemRow = memo(function ItemRow({
   eager,
   attention,
   actions: { attended, tryAgain, open, mark },
-}: Readonly<{
-  item: Item;
-  state: ReadingState;
-  sort: ItemSort;
-  now: number;
-  cardImages: boolean;
-  eager: boolean;
-  attention: Attention;
-  actions: RowActions;
-}>) {
+}: Pick<ComponentProps<typeof RowMeta>, "item" | "state" | "sort" | "now"> &
+  Readonly<{
+    cardImages: boolean;
+    eager: boolean;
+    attention: Attention;
+    actions: RowActions;
+  }>) {
   const row = useRef<HTMLElement>(null);
   const link = useRef<HTMLAnchorElement>(null);
   const ids = rowIds(useId());

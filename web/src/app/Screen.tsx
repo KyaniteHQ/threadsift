@@ -1,25 +1,22 @@
+import type { ComponentProps } from "react";
+
 import { LoginScreen } from "../access/LoginScreen.tsx";
 import { ResetScreen } from "../access/ResetScreen.tsx";
 import { SetupScreen } from "../access/SetupScreen.tsx";
 import { NavigateContext, RouteContext } from "../base/navigate-context.ts";
-import type { Route } from "../base/routing.ts";
 import { DatabaseContext } from "../data/database-context.ts";
 import type { LibraryDatabase } from "../data/database-context.ts";
 import { isLibraryScreen } from "../frame/screens.ts";
 import type { ScreenState } from "../frame/screens.ts";
-import type { SignOutOwner } from "../frame/shell-context.ts";
 import { Unreachable } from "../frame/Unreachable.tsx";
 import { DemoNotice } from "../kit/DemoNotice.tsx";
 import { FieldAnnouncer } from "../kit/FieldAnnouncer.tsx";
-import type { Look } from "../look/look.ts";
 import { LibraryScreen } from "./LibraryScreen.tsx";
+import type { useSessionView } from "./use-session-view.ts";
 
-interface SessionActions {
-  readonly loginNotice: string | undefined;
-  readonly refresh: () => void;
-  readonly signedIn: () => void;
-  readonly signOut: SignOutOwner;
-}
+type SessionActions = Readonly<
+  Pick<ReturnType<typeof useSessionView>, "loginNotice" | "refresh" | "signedIn" | "signOut">
+>;
 
 function ScreenContent({
   screen,
@@ -27,13 +24,8 @@ function ScreenContent({
   arrived,
   session,
   route,
-}: Readonly<{
-  screen: ScreenState;
-  look: Look;
-  arrived: boolean;
-  session: SessionActions;
-  route: Route;
-}>) {
+}: Pick<ComponentProps<typeof LibraryScreen>, "look" | "arrived" | "route"> &
+  Readonly<{ screen: ScreenState; session: SessionActions }>) {
   const { refresh, signedIn } = session;
 
   if (isLibraryScreen(screen)) {

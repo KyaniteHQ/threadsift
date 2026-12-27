@@ -1,4 +1,5 @@
 import { useId, useRef } from "react";
+import type { ComponentProps } from "react";
 
 import {
   ADD_LABEL,
@@ -57,7 +58,10 @@ function PasteForm({
   );
 }
 
-export function PasteBox({ paste, place }: Readonly<{ paste: Paste; place: PastePlace }>) {
+export function PasteBox({
+  paste,
+  place,
+}: Pick<ComponentProps<typeof PasteForm>, "paste" | "place">) {
   const titleId = useId();
   const root = useRef<HTMLDivElement>(null);
   const { value, shown, face, saving, close, dismiss, retry, openShown } = paste;

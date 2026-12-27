@@ -25,7 +25,7 @@ export type DeletionStep =
   | { readonly kind: "checking" | "failed" | "unknown"; readonly refusal: Refusal | null }
   | { readonly kind: "asleep" }
   | { readonly kind: "gone"; readonly doubted: boolean }
-  | { readonly kind: "changed" | "too-late"; readonly item: Item };
+  | Extract<DeleteAnswer, { readonly kind: "changed" | "too-late" }>;
 
 export interface DeletionCalls {
   readonly send: (id: number, request: Readonly<GuardedDeleteRequest>) => Promise<DeleteAnswer>;

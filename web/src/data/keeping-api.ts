@@ -1,11 +1,10 @@
+import type { z } from "zod";
+
 import {
   HighlightResponseSchema,
   SelectorMismatchSchema,
 } from "../../../src/core/contract/highlight-contract.ts";
-import type {
-  CreateHighlightRequest,
-  Highlight,
-} from "../../../src/core/contract/highlight-contract.ts";
+import type { CreateHighlightRequest } from "../../../src/core/contract/highlight-contract.ts";
 import {
   NoteConflictSchema,
   NoteResponseSchema,
@@ -18,7 +17,7 @@ import type { Restoring } from "../base/unavailable.ts";
 import { DATABASE_WRITE_DEADLINE_MS } from "../base/write-deadlines.ts";
 
 type KeepResult =
-  | { readonly kind: "kept"; readonly highlight: Highlight; readonly itemRevision: number }
+  | Readonly<{ kind: "kept" } & z.infer<typeof HighlightResponseSchema>>
   | { readonly kind: "changed" }
   | { readonly kind: "refused" }
   | Restoring;
@@ -66,7 +65,7 @@ export async function dropHighlight(
 }
 
 export type NoteSaveResult =
-  | { readonly kind: "saved"; readonly note: NoteView; readonly itemRevision: number }
+  | Readonly<{ kind: "saved" } & z.infer<typeof NoteResponseSchema>>
   | { readonly kind: "newer"; readonly note: NoteView }
   | { readonly kind: "library-changed" }
   | Restoring;

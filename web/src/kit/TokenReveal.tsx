@@ -1,6 +1,6 @@
 import { useId } from "react";
 
-import type { Scope } from "../../../src/core/contract/agent-token-contract.ts";
+import type { CreatedToken } from "../../../src/core/contract/access-wire.ts";
 import { SETTINGS } from "../base/access-text.ts";
 import { filled } from "../base/filled.ts";
 import { scopeList } from "../base/scope-text.ts";
@@ -11,12 +11,14 @@ import { CopyableSecret } from "./CopyableSecret.tsx";
 import { SETTING_H3, SETTING_REVEAL } from "./SettingParts.tsx";
 import { QUIET_BUTTON } from "./SwapButton.tsx";
 
+export type RevealedToken = Readonly<Pick<CreatedToken, "name" | "scopes"> & { value: string }>;
+
 export function TokenReveal({
   name,
   value,
   scopes,
   done,
-}: Readonly<{ name: string; value: string; scopes: ReadonlyArray<Scope>; done: () => void }>) {
+}: RevealedToken & Readonly<{ done: () => void }>) {
   const titleId = useId();
   const noteId = useId();
   const inSetting = useInSetting();
