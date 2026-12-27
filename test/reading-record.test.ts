@@ -8,18 +8,22 @@ import type { Measurement } from "../web/src/store/progress-sender.ts";
 const OPENED = { database: "library", revision: 1, itemRevision: 3 };
 const MARKED = { ...OPENED, itemRevision: 4 };
 
-function visit() {
+function visit(after: (refused: () => void) => void = () => {}) {
   const kept: Array<Measurement> = [];
   const noted: Array<"acted" | "fitted"> = [];
   let at = OPENED;
   const record = createReadingRecord(
     () => at,
     {
-      keep: (measurement) => {
+      keep: (measurement, refused) => {
         kept.push(measurement);
+        after(refused);
       },
-      flush: (measurement) => {
-        if (measurement !== null) kept.push(measurement);
+      flush: (measurement, refused) => {
+        if (measurement === null) return;
+
+        kept.push(measurement);
+        after(refused);
       },
     },
     {
@@ -123,6 +127,22 @@ describe("a visit measures only what the owner did on the revision of that momen
       sent.map(({ percent }) => percent),
       [40, 50],
     );
+  });
+
+  it("sends a refused place again for the newer version of the Item, but does not mark that as read", () => {
+    const { kept, record, marked } = visit((refused) => {
+      refused();
+    });
+
+    record.moved(100);
+    record.keep();
+    marked();
+    record.flush();
+
+    assert.deepEqual(kept, [
+      { ...OPENED, percent: 100, readToEnd: true },
+      { ...MARKED, percent: 99 },
+    ]);
   });
 
   it("carries the completion of this revision, and none after a mark as unread", () => {

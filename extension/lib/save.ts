@@ -14,6 +14,8 @@ import { resultInTab } from "./tab-result.ts";
 
 const CapturedSchema = SuppliedPageSchema.extend({ url: z.string() });
 
+const CAPTURE_DEADLINE_MS = 60_000;
+
 const WEB_PAGE = /^https?:/u;
 
 type Captured = z.infer<typeof CapturedSchema>;
@@ -30,6 +32,7 @@ function capturedPage(tabId: number): Promise<Captured | null> {
     () => browser.scripting.executeScript({ target: { tabId }, files: ["/capture.js"] }),
     CapturedSchema,
     "page-capture-failed",
+    CAPTURE_DEADLINE_MS,
   );
 }
 

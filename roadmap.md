@@ -26,6 +26,7 @@ Ship the self-hosted web app as v1: one owner per Instance, container and Cloudf
 
 3. **Release candidate** `v1.0.0-rc.1`. It does not wait for the landing page.
    - Let the bot's script look for an update when it gets a ping. Once the Bot reports that version, a release sends the ping instead of a Digest task for a sample text whose answer is thrown away.
+   - Fix four faults of the bot's script and skill in that same bot release (`bot/scripts/threadsift.sh` and the skill): a task that closed while the bot worked does not start the next one, `update` deletes its pending mark before the update is certain, a late report of an older install replaces a newer one, and a revoked token raises no alert.
    - Then publish the Bot template by [Publish the template](bot/README.md#publish-the-template). It changes the owner's Bot, so it needs his yes.
    - Tag, update the demo and run the live check on that commit.
    - On real Providers: one Digest and one Topic overview each, Workers AI only within [Spending](AGENTS.md#spending); one X link through each reader; one Reddit thread through the Extension in Chrome and in Firefox.

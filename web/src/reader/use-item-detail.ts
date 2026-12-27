@@ -7,6 +7,8 @@ import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { useLatest } from "../base/use-latest.ts";
 import { usePolling, useVisibleAgain } from "../base/use-polling.ts";
 import { useLoadedDatabase } from "../data/database-context.ts";
+import { noteKey } from "../data/note-drafts.ts";
+import { readBeforeSave } from "../data/save-memory.ts";
 import type { ReaderControls } from "../frame/use-reader-controls.ts";
 import { fetchItemDetail, fetchRelatedPick } from "../store/api.ts";
 import { takeEarlyDetail } from "../store/item-detail-early.ts";
@@ -185,6 +187,10 @@ function useNewerRow(
   }, [confirm, id, newer]);
 }
 
+function lacksSavedNote(database: string, found: ItemDetail | null, id: number): boolean {
+  return found !== null && readBeforeSave(noteKey(database, id), found.revision);
+}
+
 function useDetailRead(
   request: Readonly<{ id: number; refresh: string; attempt: number }>,
   edits: Readonly<RefObject<number>>,
@@ -214,7 +220,7 @@ function useDetailRead(
 
       if (found === "gone") {
         gone(request.id);
-      } else if (edits.current === edited) {
+      } else if (edits.current === edited && !lacksSavedNote(database, found, request.id)) {
         const state = found === null ? FAILED : ready(found);
 
         setAnswer((was) => settled(was, request.id, state));

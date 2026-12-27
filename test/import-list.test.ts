@@ -70,6 +70,39 @@ describe("an Import that the web app runs against the Instance", () => {
     assert.equal(outcome.uncounted, BATCH_LINKS_MAX);
     assert.equal(instance.database.rowCount("items"), many.length);
   });
+
+  it("tells of the links of a batch that landed before a lost connection, after Resume", async (t) => {
+    const instance = await Instance.start();
+
+    t.onTestFinished(() => instance.close());
+    await instance.setUp();
+
+    let connected = true;
+
+    fetchStandIn(async (path, init) => {
+      if (!connected) throw new TypeError("no connection");
+
+      const answer = await instance.request(path, init);
+
+      if (path === "/api/items/batch") {
+        connected = false;
+        throw new TypeError("the connection was lost");
+      }
+
+      return answer;
+    });
+
+    const many = heldLinks(BATCH_LINKS_MAX + 1);
+    const lost = await runImport(many, LIST, FRESH, run);
+
+    assert.equal(lost.ending.kind, "network");
+    fetchStandIn((path, init) => instance.request(path, init));
+
+    const resumed = await runImport(many, LIST, lost, run);
+
+    assert.equal(resumed.ending.kind, "finished");
+    assert.deepEqual([resumed.counts.added, resumed.uncounted], [1, BATCH_LINKS_MAX]);
+  });
 });
 
 describe("the batches of an Import that the web app runs", () => {

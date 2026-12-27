@@ -114,6 +114,18 @@
 
 ### Fixed
 
+- The place you read to is no longer lost when the Item changed while you read, such as after a refresh of its Digest. The page sends the place again for the newer version. It does not mark that version as read.
+- An Item opened again while its Note was still being saved no longer shows the Note from before.
+- When a part of a page can't be loaded, the other pages still open. Before, every page showed "Couldn’t load this page" until you reloaded.
+- A Restore upload that goes on after you leave Settings still shows as running when you come back. Before, Settings said that the upload had stopped and asked for the zip again.
+- Settings shows a Restore or an Export that started although neither its start nor the next status was answered.
+- "This key can’t be activated" no longer shows for a new owner key whose activation may have worked. The page says that it could not confirm the activation.
+- Accepting or rejecting a proposal, and removing the Grok Bot, now say that the change could not be confirmed when no answer came. Before, they said that nothing had changed.
+- After a lost connection, an Import that you resume says how many handled links are missing from its counts.
+- The Reddit account settings show why Connect failed. An older loading error could hide it.
+- The Extension marks its icon when a save failed after you closed its popup, also when you saved another page in the meantime.
+- The Extension fills a Reddit thread from a second tab when the first tab closed before the thread was read, and it stops waiting for a page that never answers.
+- The Extension's settings keep the message that access to reddit.com could not be changed. They no longer show the Reddit account of the previous instance after you save another address.
 - A refresh no longer erases an article when the site answers with a page that has no article, such as a sign-in page. The Item keeps its text, title, Highlights and pictures. When a single picture of an article can't be loaded again, the Item keeps the stored one, and the refresh no longer counts the article as changed.
 - Saving a Provider starts the Digests that wait. Before, a Digest that was in a retry pause of the old Provider, up to 6 hours, stayed in it, and Items whose Digest had failed because no Provider was saved or the model was not usable stayed failed. A Restore into an Instance with a Provider starts those Digests too. Saving a new Grok Bot key now also starts the Digests that the old key failed. A refusal of the old key that arrives after the save no longer marks the Digest as failed.
 - When X removes a reply that a waiting Digest task had sent to the Grok Bot, the task ends and a new one starts without the reply. Before, the bot could be handed a task without its text.

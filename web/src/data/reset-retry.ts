@@ -52,8 +52,6 @@ async function repeatUntil<Result extends Answer>(
 
   if (!patient) return result;
 
-  if (result.kind === "failed" && limit.aborted) return last ?? result;
-
   if (!notYet(result.kind) || Date.now() + SECRET_RETRY_MS >= giveUpAt) return result;
 
   waiting();

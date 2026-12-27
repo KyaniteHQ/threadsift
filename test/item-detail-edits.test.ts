@@ -4,11 +4,13 @@ import { describe, it } from "vitest";
 
 import { DatabaseContext } from "../web/src/data/database-context.ts";
 import { putNote } from "../web/src/data/keeping-api.ts";
+import { sendNote } from "../web/src/reader/note-saves.ts";
 import { useItemDetail } from "../web/src/reader/use-item-detail.ts";
 import { LibraryStoreContext, useNewLibraryStore } from "../web/src/store/library-store.ts";
 import { fetchStandIn } from "./fetch-stand-in.ts";
 import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
+import { enter } from "./note-storage.ts";
 import { DATABASE, openOn, reactPage } from "./react-page.ts";
 import { databaseNameOf } from "./session-fixtures.ts";
 import { until } from "./until.ts";
@@ -45,6 +47,7 @@ describe("the open Item after an edit in its Reader", () => {
 
     await instance.setUp();
 
+    const name = await databaseNameOf(instance);
     const id = await paste(instance, "open", { title: "First", postText: "The first text." });
     const item = await instance.detail(id);
     let latest: Shown | null = null;
@@ -62,7 +65,10 @@ describe("the open Item after an edit in its Reader", () => {
     }
 
     const draw = () =>
-      openOn(page, createElement(DatabaseContext, { value: DATABASE }, createElement(Library)));
+      openOn(
+        page,
+        createElement(DatabaseContext, { value: { ...DATABASE, name } }, createElement(Library)),
+      );
     const shown = () => {
       assert.ok(latest !== null);
 
@@ -74,7 +80,7 @@ describe("the open Item after an edit in its Reader", () => {
       return state.status === "ready" ? state.detail : null;
     };
 
-    return { instance, id, item, draw, shown, detail };
+    return { instance, id, item, name, draw, shown, detail };
   }
 
   it("reads the Item again when it changed elsewhere before the Note was saved", async () => {
@@ -112,6 +118,32 @@ describe("the open Item after an edit in its Reader", () => {
     shown().actions.noteSaved(itemRevision);
     await until(() => detail()?.revision === itemRevision);
     assert.equal(reads, before);
+    await close();
+    await instance.close();
+  });
+
+  it("reads again when the Item was opened anew and its answer is older than the Note saved before", async () => {
+    const { instance, id, name, draw, detail } = await opened();
+    const older = await instance.request(`/api/items/${String(id)}`, {});
+    let first = true;
+
+    fetchStandIn((path, init) => {
+      if (path === `/api/items/${String(id)}` && first) {
+        first = false;
+
+        return Promise.resolve(older);
+      }
+
+      return instance.request(path, init);
+    });
+
+    await enter(name);
+    await sendNote(name, id, { body: "A note.", revision: 0 });
+
+    const { close } = await draw();
+
+    await until(() => detail() !== null);
+    assert.equal(detail()?.note.body, "A note.");
     await close();
     await instance.close();
   });

@@ -100,7 +100,11 @@ export function refreshRedditUnlessPressing(): void {
 }
 
 export function withdrawReddit(): void {
-  if (current.kind === "working") return;
+  if (current.kind === "working") {
+    deferral.defer();
+
+    return;
+  }
 
   begin();
   hideSection(true);

@@ -51,7 +51,8 @@ export const GROK_BOT_TEXT = {
     "Couldn’t confirm whether Grok Bot was saved. Reload the page to check, or try again.",
   testFailed:
     "Couldn’t finish the test. Threadsift doesn’t know whether a ping reached Grok Bot. Try again.",
-  removeFailed: "Couldn’t remove Grok Bot. Try again.",
+  removeFailed:
+    "Couldn’t confirm whether Grok Bot was removed. Reload the page to check, or try again.",
 } as const;
 
 export const KEY_STATES = {

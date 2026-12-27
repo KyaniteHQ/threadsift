@@ -2,7 +2,7 @@ import { isLeft } from "../data/entered-library.ts";
 import { putNote } from "../data/keeping-api.ts";
 import type { NoteSaveResult } from "../data/keeping-api.ts";
 import { noteKey } from "../data/note-drafts.ts";
-import { dropSave, keepSave, keptSave } from "../data/save-memory.ts";
+import { dropSave, keepSave, keptSave, rememberSaved } from "../data/save-memory.ts";
 import type { NoteAnswer } from "../data/save-memory.ts";
 import { keepDraft, recoverDraft } from "./note-draft.ts";
 import type { NoteDraft } from "./note-draft.ts";
@@ -24,6 +24,7 @@ async function settled(
     keepSave(key, { sent: lost, answer: null });
   } else dropSave(key);
 
+  if (answer?.kind === "saved") rememberSaved(key, answer.itemRevision);
   if (answer?.kind === "saved" && recoverDraft(database, itemId).draft?.body === sent.body) {
     keepDraft(database, itemId, null, null);
   }

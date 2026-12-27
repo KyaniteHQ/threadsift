@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import type { RefObject } from "react";
 
 import type { RestoreStatus } from "../../../src/core/contract/restore-contract.ts";
@@ -9,11 +17,12 @@ import { useLibraryDatabase } from "../data/database-context.ts";
 import type { Publish } from "../data/database-context.ts";
 import { whenLater } from "../data/entered-library.ts";
 import { outcomeOf, runningAction, useActionFlow } from "../kit/use-settings-action.ts";
-import type { RunAction } from "../kit/use-settings-action.ts";
+import type { Outcome, RunAction } from "../kit/use-settings-action.ts";
 import { cancelRestore, fetchRestoreStatus, resumeRestore } from "./restore-api.ts";
 import { RESTORE_TEXT } from "./restore-text.ts";
 import { uploadKnown, uploadZip } from "./restore-upload.ts";
-import type { Progress, StatusRead } from "./restore-upload.ts";
+import type { StatusRead } from "./restore-upload.ts";
+import { keepUpload, runningUpload, watchUpload } from "./running-upload.ts";
 
 const SUPERSEDED: StatusRead = { kind: "superseded" };
 
@@ -203,6 +212,8 @@ const FAILED = {
   resume: RESTORE_TEXT.resumeFailed,
 } as const satisfies Record<Action, string>;
 
+const FAILED_UPLOAD: Outcome = { kind: "error", text: FAILED.choose };
+
 function useEnding(
   latest: Readonly<RefObject<RestoreStatus | null>>,
   refresh: () => Promise<StatusRead>,
@@ -228,6 +239,7 @@ function useEnding(
         if (!answered) {
           const now = await refresh();
 
+          if (now.kind !== "read") reconcile(id);
           if (now.kind !== "read" || now.view.state === current.state) {
             return { kind: "error", text: FAILED[action] };
           }
@@ -257,13 +269,45 @@ function useEnding(
   return { cancel, resume };
 }
 
+function useUploadOfEarlierVisit(
+  database: string,
+  {
+    run,
+    refresh,
+    follow,
+  }: Readonly<{
+    run: RunAction<Action>;
+    refresh: () => Promise<StatusRead>;
+    follow: (id: number) => void;
+  }>,
+) {
+  const join = useEffectEvent(() => {
+    const upload = runningUpload();
+
+    if (upload === null || upload.database !== database) return;
+
+    if (upload.id !== null) follow(upload.id);
+
+    void run("choose", async () => {
+      const outcome = await upload.ended.catch(() => FAILED_UPLOAD);
+      const now = await refresh();
+
+      return now.kind === "read" && now.view.state === "running" ? null : outcome;
+    });
+  });
+
+  useEffect(() => {
+    join();
+  }, []);
+}
+
 export type RestoreRead = () => Promise<StatusRead>;
 
 export function useRestore() {
   const [followed, follow] = useState<number | null>(null);
   const accept = useAccept(followed);
   const { observed, view, loadFailed, refresh, reconciling, reconcile, settle } = useStatus(accept);
-  const [progress, setProgress] = useState<Progress | null>(null);
+  const upload = useSyncExternalStore(watchUpload, runningUpload);
   const { flow, run } = useActionFlow<Action>(FAILED);
   const latest = useLatest(view);
   const { cancel, resume } = useEnding(latest, refresh, run, follow, reconcile);
@@ -274,27 +318,32 @@ export function useRestore() {
 
   const choose = useCallback(
     (file: Readonly<File>) => {
-      const upload = async () => {
+      void run("choose", async () => {
         try {
-          return await uploadZip(database, file, latest.current, {
-            progress: setProgress,
-            refresh,
-            follow,
-            reconcile,
-          });
+          return await keepUpload(database, (report) =>
+            uploadZip(database, file, latest.current, {
+              progress: report.progress,
+              refresh,
+              follow: (id) => {
+                report.follow(id);
+                follow(id);
+              },
+              reconcile,
+            }),
+          );
         } catch {
           await refresh();
 
           return { kind: "error", text: FAILED.choose } as const;
-        } finally {
-          setProgress(null);
         }
-      };
-
-      void run("choose", upload);
+      });
     },
     [database, latest, refresh, run, reconcile],
   );
+
+  useUploadOfEarlierVisit(database, { run, refresh, follow });
+
+  const progress = upload?.progress ?? null;
 
   return useMemo(
     () => ({

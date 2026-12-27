@@ -100,9 +100,25 @@ class VisitRecord implements ReadingRecord {
 
     if (record === null || JSON.stringify(record) === this.sent) return null;
 
-    this.sent = JSON.stringify(record);
+    const due = again ? this.restamped(record) : record;
 
-    return record;
+    this.sent = JSON.stringify(due);
+
+    return due;
+  }
+
+  private restamped(record: Measurement): Measurement {
+    const now = this.identity();
+    const { database, revision, percent } = record;
+
+    if (sameText(record, now) || database !== now.database || revision !== now.revision) {
+      return record;
+    }
+
+    return {
+      ...now,
+      percent: percent === READING_PROGRESS_MAX ? READING_PROGRESS_MAX - 1 : percent,
+    };
   }
 
   private refusal(record: Measurement | null): () => void {

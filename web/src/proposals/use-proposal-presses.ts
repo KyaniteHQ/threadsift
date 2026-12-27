@@ -15,7 +15,7 @@ import { stateAfterWaiting } from "./proposal-check.ts";
 export type RowState =
   | { readonly kind: "idle" }
   | { readonly kind: "pressing" }
-  | { readonly kind: "failed"; readonly failure: Failure }
+  | { readonly kind: "failed"; readonly failure: Failure; readonly unconfirmed: boolean }
   | { readonly kind: "busy"; readonly busy: Busy }
   | Restoring;
 
@@ -23,8 +23,8 @@ const IDLE: RowState = { kind: "idle" };
 
 type Result = { readonly row: RowState; readonly text: string | null };
 
-function failed(action: Failure): Result {
-  return { row: { kind: "failed", failure: action }, text: null };
+function failed(action: Failure, unconfirmed = false): Result {
+  return { row: { kind: "failed", failure: action, unconfirmed }, text: null };
 }
 
 const DECISION = { accept: "accepted", reject: "rejected" } as const;
@@ -34,7 +34,7 @@ const ANNOUNCED = { accept: acceptedAnnouncement, reject: rejectedAnnouncement }
 async function check(proposal: Readonly<Proposal>, action: Failure): Promise<Result> {
   const state = await stateAfterWaiting(proposal.id);
 
-  if (state === null || state === "open") return failed(action);
+  if (state === null || state === "open") return failed(action, state === null);
 
   return {
     row: IDLE,

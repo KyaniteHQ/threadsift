@@ -6,6 +6,7 @@ import { newestRequest } from "./newest-request.ts";
 import { SAVE_STATE_FACTS } from "./save-state-facts.ts";
 import { savePage } from "./save.ts";
 import type { SaveState } from "./state.ts";
+import { TEXT } from "./text.ts";
 
 const trackSave = newestRequest();
 
@@ -52,5 +53,7 @@ export async function serveSave(port: Browser.runtime.Port): Promise<void> {
     }
   }
 
-  if (isNewest()) await showBadge(SAVE_STATE_FACTS[state.kind].badge);
+  const { badge } = SAVE_STATE_FACTS[state.kind];
+
+  if (isNewest() || badge === TEXT.badgeNotSaved) await showBadge(badge);
 }
