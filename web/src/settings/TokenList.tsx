@@ -70,10 +70,12 @@ function useRevoke(
         focus.stop();
       }
 
-      removed(id);
-      send({ kind: "revoked", id, next });
+      const unmoved = focus.unmoved();
 
-      if (next === null && focus.unmoved()) nameField.current?.focus();
+      removed(id);
+      send({ kind: "revoked", id, next: unmoved ? next : null });
+
+      if (next === null && unmoved) nameField.current?.focus();
     },
     [nameField, removed, send, tokens],
   );

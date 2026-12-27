@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useId, useLayoutEffect } from "react";
+import { use, useCallback, useEffect, useId, useLayoutEffect } from "react";
 import type { ChangeEvent, ReactNode, RefObject } from "react";
 
+import { FieldVoiceContext } from "../base/field-voice-context.ts";
 import { useSettingShown } from "../base/setting-context.ts";
-import { Alert } from "../kit/Alert.tsx";
 import { joined } from "../kit/FormField.tsx";
 import { CHOICE, CHOICES, NamedPart, SETTING_ERROR, SETTING_NAME } from "../kit/SettingParts.tsx";
 import { checkedOrFirst } from "./use-focus-across-swap.ts";
@@ -44,9 +44,15 @@ function useShowChecked(list: RefObject<HTMLDivElement | null>) {
 }
 
 function useFocusOnError(error: string | null, list: RefObject<HTMLDivElement | null>) {
+  const announce = use(FieldVoiceContext)?.announce;
+
   useEffect(() => {
-    if (error !== null) checkedOrFirst(list.current)?.focus();
-  }, [error, list]);
+    if (error === null || list.current === null) return;
+
+    if (list.current.contains(document.activeElement)) announce?.(error, true);
+
+    checkedOrFirst(list.current)?.focus();
+  }, [announce, error, list]);
 }
 
 function useUnlessDisabled(
@@ -94,7 +100,7 @@ function ChoiceRow({
         onChange={change}
       />
       <span className="flex min-w-0 flex-wrap items-baseline gap-x-s3 wrap-anywhere">
-        <span>{choice.name}</span>
+        <span>{choice.name}</span>{" "}
         {choice.detail === undefined ? null : (
           <span className="font-mono text-code text-muted">{choice.detail}</span>
         )}
@@ -181,7 +187,11 @@ export function ChoiceList({
         required={required}
         labelledBy={id}
       />
-      {error === undefined ? null : <Alert id={errorId} className={SETTING_ERROR} text={error} />}
+      {error === undefined ? null : (
+        <p id={errorId} className={SETTING_ERROR}>
+          {error}
+        </p>
+      )}
     </div>
   );
 }

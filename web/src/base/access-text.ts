@@ -179,7 +179,8 @@ export const SETTINGS = {
   createToken: "Create token",
   creatingToken: "Creating…",
   tokenCreateFailed: "Couldn’t create the token. Try again.",
-  tokenUnconfirmed: "Creation wasn’t confirmed. Check the token list before you try again.",
+  tokenUnconfirmed:
+    "Couldn’t confirm whether the token was created. Check the token list before you try again.",
   tokenFromFailedAttempt: "May be from the failed attempt",
   tokensLoadFailed: "Couldn’t load the agent tokens. Reload the page.",
   revealTitleNamed: "New token: {name}",

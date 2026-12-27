@@ -2,7 +2,6 @@ import { useCallback, useMemo } from "react";
 
 import { redditSessionOf } from "../../../src/core/contract/reddit-account-contract.ts";
 import type { RedditAccountView } from "../../../src/core/contract/reddit-account-contract.ts";
-import type { RedditConnectState } from "../../../src/core/contract/reddit-relay-contract.ts";
 import type { SealedCredentialState } from "../../../src/core/contract/sealed-credential.ts";
 import { useField } from "../base/use-form.ts";
 import type { FieldState } from "../base/use-form.ts";
@@ -22,6 +21,7 @@ import {
   RESULT_TEXT,
 } from "./reddit-account-text.ts";
 import { askExtension } from "./reddit-relay.ts";
+import type { ExtensionAnswer } from "./reddit-relay.ts";
 
 export const REDDIT_ACCOUNT_STATE_ID = "reddit-account-state";
 
@@ -99,10 +99,14 @@ async function refreshed(changed: Changed, outcome: Outcome): Promise<Outcome> {
   }
 }
 
-function relayOutcome(state: RedditConnectState | null): Outcome {
-  if (state === null) return { kind: "error", text: REDDIT_ACCOUNT_TEXT.extensionMissing };
+function relayOutcome(answer: ExtensionAnswer): Outcome {
+  if (answer === "missing") return { kind: "error", text: REDDIT_ACCOUNT_TEXT.extensionMissing };
 
-  return { kind: state === "connected" ? "ok" : "error", text: relayText(state) };
+  if (answer === "unconfirmed") {
+    return { kind: "error", text: REDDIT_ACCOUNT_TEXT.extensionUnconfirmed };
+  }
+
+  return { kind: answer === "connected" ? "ok" : "error", text: relayText(answer) };
 }
 
 function useVerify(changed: Changed): Task {
@@ -118,9 +122,15 @@ function useVerify(changed: Changed): Task {
 
 function useReconnect(changed: Changed): Task {
   return useCallback(async () => {
-    const state = await askExtension();
+    const answer = await askExtension();
 
-    return refreshed(changed, relayOutcome(state));
+    if (answer !== "unconfirmed") return refreshed(changed, relayOutcome(answer));
+
+    const view = await fetchRedditAccount();
+
+    changed(view);
+
+    return relayOutcome(view.state === "connected" ? "connected" : "unconfirmed");
   }, [changed]);
 }
 

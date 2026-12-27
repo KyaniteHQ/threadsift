@@ -9,34 +9,36 @@ import type {
   RedditConnectState,
 } from "../../../src/core/contract/reddit-relay-contract.ts";
 
-export function askExtension(): Promise<RedditConnectState | null> {
+export type ExtensionAnswer = RedditConnectState | "missing" | "unconfirmed";
+
+export function askExtension(): Promise<ExtensionAnswer> {
   const id = crypto.randomUUID();
 
   return new Promise((resolve) => {
     const listening = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
 
-    const finish = (state: RedditConnectState | null): void => {
+    const finish = (answer: ExtensionAnswer): void => {
       clearTimeout(timer);
       listening.abort();
-      resolve(state);
+      resolve(answer);
     };
 
-    const wait = (ms: number): void => {
+    const wait = (ms: number, otherwise: ExtensionAnswer): void => {
       clearTimeout(timer);
       timer = setTimeout(() => {
-        finish(null);
+        finish(otherwise);
       }, ms);
     };
 
-    wait(RELAY_PRESENCE_MS);
+    wait(RELAY_PRESENCE_MS, "missing");
 
     window.addEventListener(
       "message",
       ({ source, origin, data }: Readonly<Posted>) => {
         const reply = source === window && origin === location.origin ? replyTo(data, id) : null;
 
-        if (reply?.kind === "working") wait(RELAY_RESULT_MS);
+        if (reply?.kind === "working") wait(RELAY_RESULT_MS, "unconfirmed");
 
         if (reply?.kind === "state") finish(reply.state);
       },

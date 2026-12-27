@@ -31,7 +31,7 @@ function Entry({ id, shownId, exceptions }: Readonly<Listed & { id: SettingId }>
         <SettingIcon id={id} />
         <span className="st-name font-control" data-topic={current ? "3" : undefined}>
           {SETTING_TITLES[id]}
-        </span>
+        </span>{" "}
         {exception === null ? null : (
           <span className="ms-auto text-end font-control text-warn">{exception}</span>
         )}

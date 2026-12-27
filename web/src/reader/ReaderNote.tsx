@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 
 import type { Item } from "../../../src/core/contract/item-wire.ts";
+import { watchFocus } from "../base/focus-watch.ts";
+import type { FocusWatch } from "../base/focus-watch.ts";
 import { RETRY_LABEL, noticeLine } from "../base/text.ts";
 import type { NoticeKey } from "../base/text.ts";
 import { useGuard } from "../base/use-form.ts";
@@ -86,24 +88,30 @@ function useCommentAction({
 }: CommentNoteProps) {
   const { guard, busy } = useGuard();
   const [error, setError] = useState<NoticeKey | null>(null);
-  const pressed = useRef(false);
+  const pressed = useRef<FocusWatch | null>(null);
+  const release = useCallback(() => {
+    pressed.current?.stop();
+    pressed.current = null;
+  }, []);
+  useEffect(() => release, [release]);
   useEffect(() => {
-    if (!pressed.current || action === "digest") return;
-    pressed.current = false;
-    heading.current?.focus();
+    if (pressed.current === null || action === "digest") return;
+    const unmoved = pressed.current.unmoved();
+    release();
+    if (unmoved) heading.current?.focus();
     if (running && note !== null) announce(note);
-  }, [action, note, running, heading, announce]);
+  }, [action, note, running, heading, announce, release]);
   const run = useCallback(() => {
     guard(async () => {
-      pressed.current = true;
+      pressed.current = watchFocus();
       setError(null);
       const outcome = await tryAgain({ kind: "digest", id: item.id, url: item.originalUrl });
       if (outcome.kind === "notice") {
-        pressed.current = false;
+        release();
         setError(outcome.notice);
       }
     });
-  }, [guard, item, tryAgain]);
+  }, [guard, item, release, tryAgain]);
   return { error, run, busy };
 }
 

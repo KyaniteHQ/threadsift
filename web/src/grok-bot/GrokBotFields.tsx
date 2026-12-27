@@ -64,7 +64,7 @@ export function GrokBotFields({
       {inSetting ? (
         <KeyProblem id={GROK_BOT_STATE_ID} text={keyProblem(view)} />
       ) : (
-        <p>{KEY_STATES[view.key]}</p>
+        <p id={GROK_BOT_STATE_ID}>{KEY_STATES[view.key]}</p>
       )}
     </>
   );
