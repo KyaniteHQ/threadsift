@@ -57,6 +57,15 @@ For a change to a lease, a deletion, Restore, a migration, or a state with more 
 - The trace of a failed test holds the owner key of its Instance, which ends with the run.
 - A removed worktree leaves its image behind. List them with `podman images --filter reference='localhost/threadsift:smoke-*'` and remove yours with `podman rmi <image>`.
 
+## Screen walk
+
+`pnpm run check:screens` (devenv task `ci:screens`) builds the web app, seeds three Instances and opens every page of the route table in Chromium, on a phone and on a desktop, in each Style, in Light, Dark and forced colours. It holds back the API answers and the fonts to see what moves when they arrive. Then it presses and types into every control, and refuses every write except a new token. It prints one line for each problem and must print none.
+
+- A new page or Setting is walked because the plan comes from the route table. A state that no press on those pages reaches is not walked: seed it in `tools/sample-instance/hard-items.ts`.
+- A font that arrives may move the page a little, up to `FONT_SHIFT`. An API answer may move nothing.
+- After a refusal, only the lines of a message past its first may push the form down, because the forms keep one line free.
+- A line in the output names a kind of control once and up to three screens where it was seen.
+
 ## Live check
 
 The live check reaches the internet and blocks nothing. Run it by hand before a release: the workflow `live check`, or `devenv tasks run live:worker` and `devenv tasks run live:container`. The container run calls a real model and needs `CLAUDE_CODE_OAUTH_TOKEN`. The Worker run calls none. Set `GITHUB_TOKEN` to avoid GitHub's limit for anonymous requests.
@@ -67,7 +76,7 @@ Only the `deploy` job of the gate workflow targets the live Worker, with `--mode
 
 ## Layout shift sweep
 
-Run it only when the owner asks, for that request alone.
+The screen walk finds shifts on load, on a press and while typing. This sweep measures whole flows, such as a return to the Library. Run it only when the owner asks, for that request alone.
 
 1. `node tools/layout-shift/serve.ts <info file>` starts a seeded Instance and runs until you stop it. With `new` as a second argument it starts one with no owner, and the setup flow needs a new one for each run and width.
 2. `LAYOUT_SHIFT_INFO=<info file> node <skill folder>/scripts/shifts.mjs run tools/layout-shift/screens.ts <label> 3` measures it, from the checkout. The script belongs to the `fix-layout-shift` skill. `SHIFTS_ONLY`, a regular expression, picks screens, and `LAYOUT_SHIFT_WIDTH` is `phone` or `desktop` for a new Instance.
@@ -80,8 +89,8 @@ A flow also records movement that the press asked for, because on a slow network
 Prove these by hand when your change touches them:
 
 - The Extension's toolbar click, permission prompt, Reddit threads and Firefox.
-- Layout shift, and contrast in a browser. `check:styles` measures only the token pairs.
-- Alignment, crowding and the size of touch targets. The `layout-check` skill photographs and measures the screens, and a person or an agent judges them.
+- Layout shift between pages, and contrast over a picture or a gradient.
+- Alignment and crowding, and the screens at tablet width. The `layout-check` skill photographs and measures the screens, and a person or an agent judges them.
 - Every Provider but Claude Code, and every AI executor on the Worker.
 - The answer of the Grok Bot's webhook, and the bot script's update path.
 - How workerd follows a redirect. The test of `originFetch` runs on Node.

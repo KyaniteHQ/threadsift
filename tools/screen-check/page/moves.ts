@@ -1,0 +1,337 @@
+import {
+  app,
+  CONTROLS,
+  drawn,
+  drawnControls,
+  FIELDS,
+  hasText,
+  isDrawn,
+  isOff,
+  placeOf,
+  px,
+  scrollerOf,
+  wordsOf,
+} from "./elements.ts";
+import type { Fault } from "./elements.ts";
+
+const PRESSABLE =
+  "button, summary, select, [role='button'], [role='switch'], [role='tab'], [role='radio'], [role='menuitem'], input[type='checkbox'], input[type='radio']";
+const TYPED = `:is(${FIELDS}):not(select, [readonly])`;
+const KINDS = { press: PRESSABLE, type: TYPED } as const;
+const GROUP =
+  "[role='toolbar'], [role='group'], [role='radiogroup'], [role='dialog'], form, li, header, section, main";
+const ROW = "li, article";
+const LAYER_MARK = "data-screen-check-layer";
+const FLOATING = new Set(["absolute", "fixed"]);
+const FILLED_WITH = "Sample value for a field";
+const EDGE = 1;
+
+export interface Control {
+  readonly key: string;
+  readonly name: string;
+  readonly submits: boolean;
+  readonly chooses: boolean;
+}
+
+interface Spot {
+  readonly x: number;
+  readonly y: number;
+  readonly under: string | null;
+}
+
+interface Place {
+  readonly left: number;
+  readonly top: number;
+  readonly inside: number;
+  readonly width: number;
+}
+
+interface Aimed {
+  readonly element: HTMLElement;
+  readonly scope: Element;
+  readonly hasOtherParts: () => boolean;
+  readonly controls: ReadonlySet<Element>;
+  readonly places: ReadonlyArray<readonly [Element, Place]>;
+  readonly address: string;
+  readonly scrolled: number;
+  readonly texts: ReadonlySet<Element>;
+}
+
+export type Reach = "form" | "group" | "row";
+
+let aimed: Aimed | null = null;
+let changes = 0;
+
+new MutationObserver(() => {
+  changes += 1;
+}).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+
+const tagPath = (element: Element | null): string =>
+  element === null || element === app()
+    ? ""
+    : `${tagPath(element.parentElement)}/${element.tagName}.${element.classList[0] ?? ""}`;
+
+const keyOf = (element: Element) =>
+  `${tagPath(element)}#${wordsOf(element).replaceAll(/\d+/gu, "0")}`;
+
+const usable = (kind: keyof typeof KINDS) =>
+  drawnControls(KINDS[kind]).filter((element) => !isOff(element));
+
+const holderOf = (element: Element): Element =>
+  element instanceof HTMLInputElement && ["checkbox", "radio"].includes(element.type)
+    ? (element.closest("label") ?? element)
+    : element;
+
+export function controls(kind: keyof typeof KINDS): Array<Control> {
+  const all = usable(kind).map((element) => ({
+    key: keyOf(element),
+    name: placeOf(element),
+    submits:
+      element instanceof HTMLButtonElement && element.form !== null && element.type === "submit",
+    chooses: element.matches("select, input"),
+  }));
+
+  return [
+    ...new Map(all.toReversed().map((control) => [control.key, control])).values(),
+  ].toReversed();
+}
+
+const find = (key: string) =>
+  [...usable("press"), ...usable("type")].find((element) => keyOf(element) === key);
+
+const scrolledBy = (element: Element | null): number =>
+  element === null ? 0 : element.scrollTop + scrolledBy(element.parentElement);
+
+function placeNow(element: Element): Place {
+  const { left, top, width } = element.getBoundingClientRect();
+
+  return { left, top, width, inside: top + scrolledBy(element.parentElement) };
+}
+
+const isOver = (target: Element, hit: Element | null) =>
+  hit !== null && (target.contains(hit) || hit.contains(target));
+
+function middleOf(target: Element) {
+  const box = target.getBoundingClientRect();
+
+  return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+}
+
+function bringIntoView(target: Element): void {
+  const box = target.getBoundingClientRect();
+  const { x, y } = middleOf(target);
+  const isInside =
+    box.top >= 0 &&
+    box.left >= 0 &&
+    box.bottom <= window.innerHeight &&
+    box.right <= window.innerWidth;
+
+  if (!isInside || !isOver(target, document.elementFromPoint(x, y))) {
+    target.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+  }
+}
+
+const allControls = () => [...usable("press"), ...usable("type"), ...drawnControls("a[href]")];
+
+function areaOf(element: Element, reach: Reach): Element {
+  if (reach === "form") return element.closest("form") ?? element.closest("main") ?? app();
+
+  return (reach === "row" ? element.parentElement : element.closest(GROUP)) ?? app();
+}
+
+export function aimAt(key: string, reach: Reach): Spot | null {
+  const element = find(key);
+
+  if (element === undefined) return null;
+
+  const target = holderOf(element);
+
+  bringIntoView(target);
+
+  const area = areaOf(element, reach);
+  const row = element.closest(ROW);
+  const scope = element.closest("form, fieldset, [role='dialog'], section, main") ?? app();
+  const all = allControls();
+  const partsNow = () => [...scope.querySelectorAll(reach === "row" ? CONTROLS : FIELDS)];
+  const partsBefore = partsNow();
+  const beside = all.filter(
+    (other) => other !== element && area.contains(other) && other.closest(ROW) === row,
+  );
+
+  aimed = {
+    element,
+    scope,
+    hasOtherParts: () => {
+      const parts = partsNow();
+
+      return (
+        parts.length !== partsBefore.length || parts.some((part) => !partsBefore.includes(part))
+      );
+    },
+    controls: new Set(all),
+    places: [
+      ...(element instanceof HTMLSelectElement || element.ariaExpanded !== null ? [] : [target]),
+      ...beside.map((other) => holderOf(other)),
+    ].map((each) => [each, placeNow(each)]),
+    address: location.href,
+    scrolled: scrolledBy(element.parentElement),
+    texts: new Set(drawn().filter((each) => hasText(each))),
+  };
+  changes = 0;
+
+  const { x, y } = middleOf(target);
+  const hit = document.elementFromPoint(x, y);
+
+  return {
+    x,
+    y,
+    under: isOver(target, hit) ? null : hit === null ? "nothing" : placeOf(hit),
+  };
+}
+
+const lineOf = (element: Element) => {
+  const { fontSize, lineHeight } = getComputedStyle(element);
+
+  return px(lineHeight) || px(fontSize) * 1.5;
+};
+
+const furtherLines = (known: ReadonlySet<Element>) =>
+  drawn()
+    .filter((element) => hasText(element) && !known.has(element))
+    .reduce(
+      (sum, element) => sum + Math.max(0, element.getBoundingClientRect().height - lineOf(element)),
+      0,
+    );
+
+export function moved(): Array<string> {
+  if (aimed === null || aimed.address !== location.href) return [];
+
+  const { element: pressed, hasOtherParts, places, scope, scrolled, texts } = aimed;
+  const hasScrolled = Math.abs(scrolledBy(pressed.parentElement) - scrolled) > EDGE;
+
+  if (!pressed.isConnected || hasScrolled || (scope.isConnected && hasOtherParts())) {
+    return [];
+  }
+
+  const allowed = EDGE + (pressed instanceof HTMLButtonElement ? furtherLines(texts) : 0);
+
+  return places.flatMap(([element, was]) => {
+    if (!element.isConnected || !isDrawn(element)) return [];
+
+    const now = placeNow(element);
+    const down = Math.min(Math.abs(now.top - was.top), Math.abs(now.inside - was.inside));
+    const across = Math.abs(now.left - was.left);
+
+    return now.width > 0 && (across > EDGE || down > allowed)
+      ? [
+          `${placeOf(element)} moved ${(now.left - was.left).toFixed(0)},${(now.top - was.top).toFixed(0)}`,
+        ]
+      : [];
+  });
+}
+
+export const hasChanged = () => changes > 0;
+
+const floatingParent = (element: Element | null): Element | null => {
+  if (element === null || element === document.body) return null;
+
+  return FLOATING.has(getComputedStyle(element).position) ||
+    element.matches(":popover-open, dialog")
+    ? element
+    : floatingParent(element.parentElement);
+};
+
+export function markLayer(): boolean {
+  const known = aimed?.controls ?? new Set<Element>();
+  const layers = new Set(
+    allControls().flatMap((element) => {
+      const layer = known.has(element) ? null : floatingParent(element.parentElement);
+
+      return layer === null || layer.contains(aimed?.element ?? null) ? [] : [layer];
+    }),
+  );
+
+  for (const each of document.querySelectorAll(`[${LAYER_MARK}]`)) each.removeAttribute(LAYER_MARK);
+  for (const each of layers) each.setAttribute(LAYER_MARK, "");
+
+  return layers.size > 0;
+}
+
+export const LAYER = `[${LAYER_MARK}]`;
+
+export const layerIsOpen = () => drawnControls(LAYER).length > 0;
+
+export function layerFaults(): Array<Fault> {
+  return drawnControls(LAYER).flatMap((element) => {
+    const box = element.getBoundingClientRect();
+
+    const { position } = getComputedStyle(element);
+    const isPinned = position === "fixed" || scrollerOf(element.parentElement) === null;
+
+    return box.left < -EDGE ||
+      box.right > window.innerWidth + EDGE ||
+      (isPinned && (box.top < -EDGE || box.bottom > window.innerHeight + EDGE))
+      ? [
+          {
+            rule: "overlay-outside",
+            what: `${placeOf(element)} at ${[box.left, box.top, box.right, box.bottom].map((side) => side.toFixed(0)).join(" ")} in ${String(window.innerWidth)}x${String(window.innerHeight)}`,
+          },
+        ]
+      : [];
+  });
+}
+
+export const layerControls = () => {
+  const inside = new Set(drawnControls(`${LAYER} *`).map((element) => keyOf(element)));
+
+  return controls("press").filter(({ chooses, key }) => chooses && inside.has(key));
+};
+
+function sampleFor(field: HTMLInputElement | HTMLTextAreaElement): string {
+  if (field.type === "url" || field.inputMode === "url") return "https://example.com/hook";
+
+  return field.type === "number" || ["decimal", "numeric"].includes(field.inputMode)
+    ? "1"
+    : FILLED_WITH;
+}
+
+const isEmptyField = (field: Element): field is HTMLInputElement | HTMLTextAreaElement =>
+  (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) &&
+  field.matches(TYPED) &&
+  !field.disabled &&
+  field.value === "";
+
+function setProperty(element: Element, name: "value" | "selectedIndex", to: string | number): void {
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), name)?.set?.call(element, to);
+  element.dispatchEvent(new Event("input", { bubbles: true }));
+  element.dispatchEvent(new Event("change", { bubbles: true }));
+}
+
+export function fillForm(key: string): boolean {
+  const form = find(key)?.closest("form");
+  const fields = [...(form?.querySelectorAll(FIELDS) ?? [])].filter((field) => isEmptyField(field));
+
+  for (const field of fields) setProperty(field, "value", sampleFor(field));
+
+  return fields.length > 0;
+}
+
+export function optionsOf(key: string): Array<number> {
+  const element = find(key);
+
+  return element instanceof HTMLSelectElement
+    ? [...element.options].flatMap(({ disabled, index }) => (disabled ? [] : [index]))
+    : [];
+}
+
+export function chooseOption(option: number): number {
+  const element = aimed?.element;
+
+  if (!(element instanceof HTMLSelectElement) || !element.isConnected) return -1;
+
+  const before = element.selectedIndex;
+
+  setProperty(element, "selectedIndex", option);
+
+  return before;
+}

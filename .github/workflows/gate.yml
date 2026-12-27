@@ -135,8 +135,22 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  screens:
+    needs: changes
+    if: *full-gate
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: tools/docs-skip.sh delete
+      - uses: ./.github/actions/setup-pnpm
+      - run: pnpm exec playwright install --only-shell chromium
+      - run: pnpm run check:screens
+
   gate:
-    needs: [changes, docs, check, smoke]
+    needs: [changes, docs, check, smoke, screens]
     if: always() && github.repository == 'KyaniteHQ/threadsift'
     runs-on: ubuntu-slim
     timeout-minutes: 2
@@ -147,14 +161,14 @@ jobs:
           RESULTS: ${{ toJSON(needs) }}
         run: |
           jq --exit-status '
-            [.docs.result, .check.result, .smoke.result] as $jobs |
+            [.docs.result, .check.result, .smoke.result, .screens.result] as $jobs |
             if .changes.result != "success" or .changes.outputs.mode == "full" then
-              $jobs == ["skipped", "success", "success"]
+              $jobs == ["skipped", "success", "success", "success"]
             elif .changes.outputs.mode == "docs" then
-              $jobs == ["success", "skipped", "skipped"]
+              $jobs == ["success", "skipped", "skipped", "skipped"]
             else
               .changes.outputs.mode == "tested" and env.GITHUB_EVENT_NAME == "push" and
-              $jobs == ["skipped", "skipped", "skipped"]
+              $jobs == ["skipped", "skipped", "skipped", "skipped"]
             end
           ' <<<"$RESULTS"
       - name: Report how long the checks take

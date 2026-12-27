@@ -10,9 +10,10 @@ export interface Floors {
   readonly target: number;
   readonly text: number;
   readonly nearEdge: number;
+  readonly within?: string;
 }
 
-export function measure({ target, text, nearEdge }: Floors): Measured {
+export function measure({ target, text, nearEdge, within = "*" }: Floors): Measured {
   const root = document.querySelector(".app") ?? document.body;
   const width = document.documentElement.clientWidth;
 
@@ -22,7 +23,7 @@ export function measure({ target, text, nearEdge }: Floors): Measured {
     "a[href], button, select, summary, textarea, input, [role='button'], [role='tab'], [role='switch'], [role='radio']";
   const inText = "a[href], mark, mark *";
   const savedText = ".prose, .cm-text, p, li p, blockquote";
-  const ownScroll = "pre, pre *, .prose table";
+  const ownScroll = "pre, pre *, :has(> table), :has(> table) *";
   const groups = "main, header, section, article, li, form, nav, aside";
   const filled = ".btn:not(.btn-quiet)";
   const clear = "rgba(0, 0, 0, 0)";
@@ -92,7 +93,7 @@ export function measure({ target, text, nearEdge }: Floors): Measured {
       element.closest(savedText) !== null &&
       getComputedStyle(element).display === "inline";
 
-    if (!element.matches(controls) || isWord) return [];
+    if (!element.matches(controls) || isWord || element.closest(within) === null) return [];
 
     const [box] = element.getClientRects();
 
