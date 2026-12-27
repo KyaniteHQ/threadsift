@@ -15,6 +15,7 @@ import { Instance, SECRET_KEY } from "./instance.ts";
 import type { Json } from "./instance.ts";
 import { paste, until } from "./library-fixtures.ts";
 import { listening } from "./loopback-server.ts";
+import { plantedRow } from "./planted-row.ts";
 import { AUTHOR, AUTHOR_ID, ROOT_ID, lookup, photo, post, searchPage } from "./x-api-fixtures.ts";
 import { appliedUnderLease } from "./x-lease-apply.ts";
 import { DIGEST, xClient } from "./x-thread-client.ts";
@@ -45,6 +46,8 @@ type Part = (typeof PART_NAMES)[number];
 const MarkSchema = z.object({ mark: z.string() });
 
 const NameSchema = z.object({ name: z.string() });
+
+const TABLES_ABOUT_AN_ITEM = `select name from sqlite_schema where type = 'table' and exists (select 1 from pragma_foreign_key_list(name) where "table" = 'items') order by name`;
 
 const CellsSchema = z.record(z.string(), z.unknown());
 
@@ -380,6 +383,29 @@ describe("an X post that X reports gone", () => {
       { places, faults: await faultsOf(instance, PART_NAMES) },
       { places: PLACES, faults: [] },
     );
+  });
+
+  it("is removed once, whatever else the Item is given afterwards", async (t) => {
+    const instance = await readAndDigested(t);
+    const removal = () =>
+      appliedUnderLease(instance, [{ id: PARTS.own.id, action: "delete" }], Date.now());
+    const itemId = instance.database.count("select id as n from items where source = 'x'");
+    const about = instance.database.rows(NameSchema, TABLES_ABOUT_AN_ITEM);
+    const repeated: Array<string> = [];
+
+    await removal();
+
+    for (const { name } of about) {
+      plantedRow(instance, name, itemId);
+      await removal();
+
+      const again = await removal();
+
+      if (!("removed" in again) || again.removed !== 0) repeated.push(name);
+    }
+
+    assert.ok(about.length > 0);
+    assert.deepEqual(repeated, []);
   });
 
   it("leaves no copy of a reply that the stored thread no longer holds", async (t) => {
