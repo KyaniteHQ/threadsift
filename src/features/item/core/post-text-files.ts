@@ -4,12 +4,13 @@ import { INLINE_TEXT_BYTES } from "../../../core/contract/limits.ts";
 import { NO_FILES } from "../../../core/jobs/job-outcome.ts";
 import type { ClaimedItemJob, JobFiles, JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { items } from "../../../core/schema/schema.ts";
+import type { ItemRow } from "../../../core/schema/schema.ts";
 import { copiesOf, capturedFiles } from "../../../core/stored-files/item-file-objects.ts";
 
 const ENCODER = new TextEncoder();
 
-interface PlacedText {
-  readonly columns: Readonly<{ postText: string | null; postTextKey: string | null }> | null;
+export interface PlacedText {
+  readonly columns: Readonly<Pick<ItemRow, "postText" | "postTextKey">> | null;
   readonly files: JobFiles;
 }
 

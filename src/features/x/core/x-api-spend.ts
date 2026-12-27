@@ -10,11 +10,7 @@ import { xApiItemSpend, xApiSpend } from "../../../core/schema/schema.ts";
 
 const DAY_LENGTH = "YYYY-MM-DD".length;
 
-export interface Charge {
-  readonly micros: number;
-  readonly posts: number;
-  readonly users: number;
-}
+export type Charge = Readonly<Omit<XApiSpend, "day">>;
 
 export function utcDayOf(now: number): string {
   return new Date(now).toISOString().slice(0, DAY_LENGTH);

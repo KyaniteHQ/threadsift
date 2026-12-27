@@ -2,7 +2,7 @@ import { and, eq, isNotNull, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { SubqueryWithSelection } from "drizzle-orm/sqlite-core";
 
-import type { BuiltFrom, OverviewFailure } from "../../../core/contract/topic-overview-contract.ts";
+import type { OverviewFailure } from "../../../core/contract/topic-overview-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { topicPages } from "../../../core/schema/schema.ts";
 
@@ -18,12 +18,9 @@ export function overviewOpened(db: Database, topicId: Topic, when: Readonly<SQLW
 
 export function overviewStored(
   db: Database,
-  page: Readonly<{
-    topicId: number;
-    overview: string | null;
-    revision: number;
-    builtFrom: BuiltFrom;
-  }>,
+  page: Readonly<
+    Pick<typeof topicPages.$inferSelect, "topicId" | "overview" | "revision" | "builtFrom">
+  >,
 ) {
   const stored = { ...page, failure: null, updatedAt: Date.now() };
 

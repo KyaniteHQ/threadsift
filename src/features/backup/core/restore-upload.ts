@@ -6,6 +6,7 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { bestEffort } from "../../../core/kernel/failure-log.ts";
 import { guardsCleared, refusedBy } from "../../../core/kernel/guards.ts";
 import { restoreGuard, whileOpen } from "../../../core/library-hold/restore-hold.ts";
+import type { RestoreRow } from "../../../core/schema/schema.ts";
 import { partSelected, restoreCreated } from "./restore-lifecycle.ts";
 import { selectedParts } from "./restore-manifest.ts";
 import { libraryIsEmpty, restoreById, startedByOlderVersion } from "./restore-state.ts";
@@ -20,7 +21,7 @@ type NewRestore =
 
 export async function createRestore(
   db: Database,
-  { bytes, parts }: Readonly<{ bytes: number; parts: number }>,
+  { bytes, parts }: Readonly<Pick<RestoreRow, "bytes" | "parts">>,
 ): Promise<NewRestore> {
   if (parts !== partsOf(bytes)) return { kind: "wrong-parts" };
 

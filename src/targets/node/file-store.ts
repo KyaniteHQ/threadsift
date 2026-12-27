@@ -12,7 +12,7 @@ import {
   storePrefixText,
   temporaryPrefix,
 } from "../../core/contract/file-keys.ts";
-import type { StoreKey, StoreRoot } from "../../core/contract/file-keys.ts";
+import type { StoreKey, StorePrefix, StoreRoot } from "../../core/contract/file-keys.ts";
 import { bestEffort, errnoCodeOf } from "../../core/kernel/failure-log.ts";
 import { checkedFileStore } from "../../core/kernel/file-store.ts";
 import type { ByteRange, FilePage, FileStore } from "../../core/kernel/file-store.ts";
@@ -157,7 +157,7 @@ class FileFolder {
   }
 
   async keysAfter(
-    { root, ownerId }: Readonly<{ root: StoreRoot; ownerId: string | null }>,
+    { root, ownerId }: Readonly<StorePrefix>,
     cursor: string | null,
     limit: number,
   ): Promise<Array<string>> {

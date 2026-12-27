@@ -1,11 +1,11 @@
 import type { z } from "zod";
 
 import { commentCountOf } from "../core/contract/comment-view.ts";
-import type { CommentCount, CountColumns } from "../core/contract/comment-view.ts";
+import type { CountColumns } from "../core/contract/comment-view.ts";
 import { itemImageOf } from "../core/contract/item-image.ts";
-import type { ImageColumns, ItemImage } from "../core/contract/item-image.ts";
+import type { ImageColumns } from "../core/contract/item-image.ts";
 import { itemPath } from "../core/contract/item-path.ts";
-import type { WaitSchema } from "../core/contract/item-wire.ts";
+import type { Item, WaitSchema } from "../core/contract/item-wire.ts";
 import type { WaitReason } from "../core/contract/job-contract.ts";
 import { itemAddressFor } from "../core/contract/link-place.ts";
 import type { Audience } from "../core/contract/link-place.ts";
@@ -38,12 +38,8 @@ export function itemView<Row extends StatusRow>(
   row: Readonly<Row>,
   audience: Audience,
 ): Omit<Row, "inputs" | "status" | "reason" | "digestOutcome"> &
-  ShownStatus & {
-    readonly wait: Wait | null;
-    readonly commentCount: CommentCount | null;
-    readonly image: ItemImage | null;
-    readonly linkOnly: boolean;
-  } {
+  ShownStatus &
+  Readonly<Pick<Item, "wait" | "commentCount" | "image" | "linkOnly">> {
   const { inputs, ...view } = row;
   const read = { ...row, ...inputs };
 

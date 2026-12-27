@@ -20,10 +20,7 @@ export interface StartedSession {
   readonly maxAge: number;
 }
 
-interface PreparedSession extends StartedSession {
-  readonly digest: string;
-  readonly expiresAt: number;
-}
+type PreparedSession = StartedSession & Readonly<typeof sessions.$inferSelect>;
 
 export function prepareSession(crypto: SyncCrypto): PreparedSession {
   const id = randomSecret(SESSION_BYTES);

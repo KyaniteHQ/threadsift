@@ -1,4 +1,3 @@
-import type { XCheckFailure } from "../../../core/contract/x-api-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import { settledInOrder } from "../../../core/kernel/in-order.ts";
@@ -22,7 +21,8 @@ import {
   recordedRun,
   checkRead,
 } from "./x-check-state.ts";
-import type { CheckRow, Fence } from "./x-check-state.ts";
+import type { CheckRow, Outcome } from "./x-check-state.ts";
+import type { TimedHolding } from "./x-part-withdraw.ts";
 
 async function manualInputs(db: Database) {
   const [[identity], hold, [previous], rows] = await db.batch([
@@ -64,16 +64,13 @@ const MANUAL_BUDGET_MS = 20_000;
 
 const MANUAL_STALE_MS = 60_000;
 
-interface Looking {
+interface Looking extends TimedHolding {
   readonly ports: Readonly<CheckPorts>;
-  readonly fence: Fence;
-  readonly deadline: number;
-  readonly lease: Readonly<CheckLease>;
 }
 
 async function endedManual(
   { ports, fence, lease }: Readonly<Looking>,
-  outcome: { readonly kind: "done" } | { readonly kind: "failed"; readonly reason: XCheckFailure },
+  outcome: Outcome,
 ): Promise<void> {
   const ended = await endedRun(ports.db, fence, Date.now(), outcome, lease);
 

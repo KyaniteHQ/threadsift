@@ -1,16 +1,13 @@
 import { fitsAiInput } from "../../../core/contract/ai-contract.ts";
-import type { DigestId } from "../../../core/contract/digest-schema.ts";
 import type { SentTopic } from "./disagreement-task.ts";
 import { pairKey } from "./pair-key.ts";
 
 type DecidedPair = readonly [number, number];
 
-export interface ReadTopic {
-  readonly id: number;
+export interface ReadTopic extends Omit<SentTopic, "items"> {
   readonly name: string;
-  readonly members: string;
   readonly items: ReadonlyArray<
-    Readonly<{ id: number; digest: DigestId; title: string; summary: string }>
+    SentTopic["items"][number] & Readonly<{ title: string; summary: string }>
   >;
 }
 

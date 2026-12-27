@@ -64,9 +64,7 @@ interface SkippedEntry {
   readonly text: string;
 }
 
-interface Entry {
-  readonly lines: LineRange;
-  readonly text: string;
+interface Entry extends SkippedEntry {
   readonly address: URL | null;
 }
 

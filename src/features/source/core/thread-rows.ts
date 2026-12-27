@@ -1,3 +1,4 @@
+import type { CommentRow } from "../../../core/contract/comment-view.ts";
 import { utf8Length } from "../../../core/contract/encoding.ts";
 import { MAX_ROW_BYTES } from "../../../core/contract/limits.ts";
 
@@ -9,7 +10,7 @@ export interface ThreadNode {
   readonly parentId: string | null;
   readonly position: number;
   readonly depth: number;
-  readonly kind: "comment" | "more";
+  readonly kind: CommentRow["kind"];
   readonly author: string | null;
   readonly body: string | null;
   readonly score: number | null;

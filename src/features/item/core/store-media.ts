@@ -10,7 +10,7 @@ import { offsetAfter, scanMarkdown } from "../../../core/kernel/markdown-images.
 import { PageReadTimeout } from "../../../core/kernel/page-read-timeout.ts";
 import type { Concluded, Content } from "../../source/core/details.ts";
 import { prepareMedia } from "./article-images.ts";
-import type { ImageRules, MediaRowValue } from "./article-images.ts";
+import type { ImageRules, MediaPlan } from "./article-images.ts";
 import { savedImagesOf } from "./media-writes.ts";
 
 const COUNT_DEADLINE_MS = 30_000;
@@ -26,19 +26,13 @@ const X_PHOTO_RULES: ImageRules = {
   unsaved: PHOTO_NOT_SAVED,
 };
 
-interface StoredMedia {
+interface StoredMedia extends Pick<MediaPlan, "rows" | "written"> {
   readonly fetched: Concluded;
-  readonly rows: ReadonlyArray<MediaRowValue>;
-  readonly written: ReadonlyArray<string>;
 }
 
 type Found = Extract<Concluded, { status: "ok" }>;
 
-interface PostTextPlan {
-  readonly postText: string;
-  readonly rows: ReadonlyArray<MediaRowValue>;
-  readonly written: ReadonlyArray<string>;
-}
+type PostTextPlan = Omit<MediaPlan, "edits">;
 
 const nothing = (fetched: Concluded): StoredMedia => ({ fetched, rows: [], written: [] });
 

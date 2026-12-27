@@ -24,13 +24,14 @@ export type XApiRequest =
   | { readonly path: string; readonly method?: "GET" | "DELETE"; readonly body?: undefined }
   | { readonly path: string; readonly method: "POST" | "PUT"; readonly body: XApiBody };
 
-export type XApiCall = XApiRequest & {
+export interface XApiTarget {
   readonly request: SendRequest;
   readonly origin: string;
   readonly token: string;
   readonly signal: AbortSignal;
-  readonly maxBytes?: number;
-};
+}
+
+export type XApiCall = XApiRequest & XApiTarget & { readonly maxBytes?: number };
 
 export type Delivery =
   | { readonly kind: "not-sent" }

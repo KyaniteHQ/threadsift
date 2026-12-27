@@ -1,5 +1,6 @@
 import { and, desc, eq, exists, inArray, ne, not, notExists, sql } from "drizzle-orm";
 
+import type { Acceptance } from "../../../core/contract/proposal-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { guardedBatch } from "../../../core/kernel/guards.ts";
 import { itemTitle } from "../../../core/kernel/item-title.ts";
@@ -19,7 +20,7 @@ import { HEAD_COLUMNS, PAGE_ROWS, listedAfter } from "./proposal-rows.ts";
 import { plainCheck } from "./weekly-check.ts";
 import type { PlainRows } from "./weekly-check.ts";
 
-type LostHighlightAcceptance = "done" | "unknown" | "not-open" | "not-current";
+type LostHighlightAcceptance = Extract<Acceptance, "done" | "unknown" | "not-open" | "not-current">;
 
 const LOST_HIGHLIGHTS_PER_WEEK = 20;
 

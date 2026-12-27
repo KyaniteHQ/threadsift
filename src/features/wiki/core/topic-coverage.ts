@@ -1,9 +1,9 @@
 import { sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
-import type { DigestId } from "../../../core/contract/digest-schema.ts";
 import { jobOpen } from "../../../core/schema/job-tables.ts";
 import { digests, items, jobs, topicPages, topics } from "../../../core/schema/schema.ts";
+import type { OverviewContext } from "./topic-overview-context.ts";
 
 export type TopicRef = number | Readonly<SQLWrapper>;
 
@@ -42,12 +42,7 @@ export function inputsHold(
     included,
     removed,
     removedTotal,
-  }: Readonly<{
-    revision: number;
-    included: ReadonlyArray<Readonly<{ id: number; digest: DigestId }>>;
-    removed: ReadonlyArray<number>;
-    removedTotal: number;
-  }>,
+  }: Pick<OverviewContext, "revision" | "included" | "removed" | "removedTotal">,
 ): SQL {
   const wanted = JSON.stringify(included.map(({ id, digest }) => ({ item: id, digest })));
 

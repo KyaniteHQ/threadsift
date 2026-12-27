@@ -1,19 +1,16 @@
 import type { XCheckFailure } from "../../../core/contract/x-api-contract.ts";
 import { bestEffort, report } from "../../../core/kernel/failure-log.ts";
 import { settledReservation } from "./x-check-charge.ts";
-import type { CheckLease } from "./x-check-lease.ts";
 import { wireOf } from "./x-check-ports.ts";
 import type { CheckPorts } from "./x-check-ports.ts";
 import { endedRun } from "./x-check-state.ts";
-import type { CheckRow, Fence, Outcome } from "./x-check-state.ts";
+import type { CheckRow, Holding, Outcome } from "./x-check-state.ts";
 import { cancelledJob, uploadedIds } from "./x-check-wire.ts";
 import type { Opened } from "./x-check-wire.ts";
 
-export interface Batch {
+export interface Batch extends Holding {
   readonly ports: Readonly<CheckPorts>;
   readonly token: string | null;
-  readonly fence: Fence;
-  readonly lease: Readonly<CheckLease>;
 }
 
 export type OpenBatch = Batch & { readonly token: string };

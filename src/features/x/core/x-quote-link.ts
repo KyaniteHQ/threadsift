@@ -1,18 +1,16 @@
 import { statusIdOf } from "../../../core/contract/links.ts";
 import { LINK, squashed } from "./x-paragraph.ts";
-import type { Anchor } from "./x-paragraph.ts";
+import type { Paragraph } from "./x-paragraph.ts";
 
-interface LinkedPost {
+type LinkedText = Pick<Paragraph, "whole" | "links">;
+
+interface LinkedPost extends LinkedText {
   readonly id: string;
-  readonly whole: string;
-  readonly links: ReadonlyArray<Anchor>;
   readonly cut: unknown;
 }
 
-interface QuoteLink {
+interface QuoteLink extends LinkedText {
   readonly target: string;
-  readonly links: ReadonlyArray<Anchor>;
-  readonly whole: string;
 }
 
 function otherStatusId(address: string | undefined, ownId: string): string | null {

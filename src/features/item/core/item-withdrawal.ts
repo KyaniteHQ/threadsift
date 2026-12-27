@@ -8,6 +8,7 @@ import type { HighlightRow, ItemRow } from "../../../core/schema/schema.ts";
 import type { SearchPartKind } from "../../../core/schema/search-tables.ts";
 import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 import { reanchoredComments, reanchoredPost } from "./highlight-places.ts";
+import type { DisplayedAfter } from "./highlight-places.ts";
 import { itemTextReplaced } from "./item-text-replaced.ts";
 import { commentPartWrites, fetchedPartWrites, itemPartsDropped } from "./search.ts";
 
@@ -99,9 +100,9 @@ export interface Redigested {
   readonly generation: number;
   readonly comments: Readonly<{
     held: HeldHighlights;
-    staying: ReadonlyArray<Readonly<{ id: string; body: string | null }>>;
+    staying: NonNullable<DisplayedAfter["comments"]>;
   }>;
-  readonly fetched?: Readonly<{ postText: string; title: string | null }> | null;
+  readonly fetched?: Readonly<Pick<PostTextCut, "postText" | "title">> | null;
 }
 
 export function redigestedItem(
@@ -117,19 +118,27 @@ export function redigestedItem(
   ];
 }
 
+export interface RepliesGone {
+  readonly gone: ReadonlyArray<string>;
+  readonly keptBodies: ReadonlyArray<string>;
+}
+
 export function withdrawnReplies(
   db: Database,
   itemId: number,
-  {
-    gone,
-    keptBodies,
-  }: Readonly<{ gone: ReadonlyArray<string>; keptBodies: ReadonlyArray<string> }>,
+  { gone, keptBodies }: Readonly<RepliesGone>,
 ): ReadonlyArray<BatchItem<"sqlite">> {
   return [
     ...STALE.itemChanged(db, eq(items.id, itemId)),
     ...commentHighlightsDropped(db, itemId, gone),
     ...commentPartWrites(db, eq(items.id, itemId), keptBodies),
   ];
+}
+
+export interface PostTextCut {
+  readonly postText: string;
+  readonly title: string | null;
+  readonly projection: string;
 }
 
 export function postTextCut(
@@ -140,12 +149,7 @@ export function postTextCut(
     cut,
   }: Readonly<{
     lost: ReadonlyArray<number>;
-    cut: Readonly<{
-      kept: HeldHighlights;
-      projection: string;
-      title: string | null;
-      postText: string;
-    }> | null;
+    cut: Readonly<PostTextCut & { kept: HeldHighlights }> | null;
   }>,
 ): ReadonlyArray<BatchItem<"sqlite">> {
   return [

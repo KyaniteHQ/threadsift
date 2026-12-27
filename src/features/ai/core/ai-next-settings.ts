@@ -13,6 +13,7 @@ import { SEALED_AS } from "../../../core/kernel/sealed-secret.ts";
 import type { Sealer } from "../../../core/kernel/sealed-secret.ts";
 import type { settings } from "../../../core/schema/ai-settings-tables.ts";
 import { sealedKeyFor } from "./ai-load.ts";
+import type { LoadedAi } from "./ai-load.ts";
 import { allowsUrl, recommendationsOf, resolveCli, signedIn } from "./ai-run.ts";
 import type { Stored } from "./provider-row.ts";
 
@@ -74,7 +75,7 @@ async function nextSealedKey(
 
 export async function nextSettings(
   ports: AiPorts,
-  { sealer, saved }: Readonly<{ sealer: Sealer | null; saved: Stored | undefined }>,
+  { sealer, saved }: Readonly<Pick<LoadedAi, "sealer" | "saved">>,
   input: Readonly<ModelSettingsInput>,
 ): Promise<SettingsRow | SettingsRefusal> {
   if (hasKind("binding", input)) {

@@ -1,7 +1,9 @@
 import { partLength, restoreDirectoryLimits } from "../../../core/contract/restore-contract.ts";
 import type { FileStore } from "../../../core/kernel/file-store.ts";
+import type { RestoreRow } from "../../../core/schema/schema.ts";
 import type { Manifest } from "./export-format.ts";
 import { selectedParts } from "./restore-manifest.ts";
+import type { Upload } from "./restore-manifest.ts";
 import { RestoreRefused, restoreRefusalOf } from "./restore-refusal.ts";
 import { checkedPlacement, readDirectory } from "./zip-directory.ts";
 import type { ZipDirectory, ZipSource } from "./zip-read.ts";
@@ -11,13 +13,7 @@ export interface Release {
   readonly manifest: Manifest;
 }
 
-interface UploadedZip {
-  readonly id: number;
-  readonly partManifest: string | null;
-  readonly parts: number;
-  readonly bytes: number;
-  readonly partBytes: number;
-}
+type UploadedZip = Upload & Readonly<Pick<RestoreRow, "bytes" | "partBytes">>;
 
 async function* complete(
   body: ReadableStream<Uint8Array>,

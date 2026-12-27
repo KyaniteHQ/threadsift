@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 
 import type { RestoreRefusal } from "../src/core/contract/restore-contract.ts";
 import { backupTable } from "../src/features/backup/core/backup-tables.ts";
+import type { TableLayout } from "../src/features/backup/core/export-format.ts";
 import type { ZipDirectory } from "../src/features/backup/core/zip-read.ts";
 import {
   centralRecordOf,
@@ -41,7 +42,7 @@ async function patched(
 function withTableLayout(
   entries: Entries,
   table: string,
-  layout: Readonly<{ columns?: ReadonlyArray<string>; optional?: ReadonlyArray<string> }>,
+  layout: Readonly<Partial<TableLayout>>,
 ): Entries {
   return withManifest(entries, (manifest) => {
     const held = manifest.tables[table];

@@ -1,11 +1,8 @@
 import { eq, inArray, sql } from "drizzle-orm";
 
 import { OWNER_KEY_PATTERN } from "../../../core/contract/access-contract.ts";
-import type {
-  ConfigHome,
-  ResetWay,
-  SetupCodeStatus,
-} from "../../../core/contract/access-contract.ts";
+import type { ConfigHome, ResetWay } from "../../../core/contract/access-contract.ts";
+import type { SessionState } from "../../../core/contract/access-wire.ts";
 import { digestMatches, digestOf } from "../../../core/contract/encoding.ts";
 import {
   RESET_CODE_MIN,
@@ -68,14 +65,7 @@ function resetWayOf(ports: Ports, recovery: LogRecovery | null): ResetWay {
 export async function anonymousState(
   ports: Ports,
   recovery: LogRecovery | null,
-): Promise<
-  | {
-      readonly state: "signed-out";
-      readonly needsOwnerKey: boolean;
-      readonly resetWay: ResetWay;
-    }
-  | { readonly state: "setup"; readonly code: SetupCodeStatus }
-> {
+): Promise<Extract<SessionState, { state: "setup" | "signed-out" }>> {
   const state = await ownerKeyState(ports.db);
 
   return state.kind === "no-owner"

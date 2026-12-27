@@ -19,6 +19,8 @@ const RepositorySchema = z.object({
   pushedAt: z.number().int().nullable(),
 });
 
+export type Repository = z.infer<typeof RepositorySchema>;
+
 export const ItemDetailSchema = withShownStatus(
   ItemBaseSchema.extend({
     ...X_READER_FIELDS,

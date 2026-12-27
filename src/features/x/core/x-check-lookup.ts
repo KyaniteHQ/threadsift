@@ -1,12 +1,11 @@
 import { z } from "zod";
 
-import type { XCheckFailure } from "../../../core/contract/x-api-contract.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import { refusalOf } from "./x-api-answer.ts";
 import { chargeOf } from "./x-api-metered.ts";
 import { ProblemSchema, isAbsentProblem } from "./x-api-posts.ts";
 import { sentOver } from "./x-check-wire.ts";
-import type { Wire } from "./x-check-wire.ts";
+import type { Failed, Wire } from "./x-check-wire.ts";
 
 export const LOOKUP_IDS = 100;
 
@@ -18,7 +17,7 @@ export type Looked =
       readonly absent: ReadonlyArray<string>;
       readonly chargedMicros: number;
     }
-  | { readonly kind: "failed"; readonly reason: XCheckFailure; readonly chargedMicros: number };
+  | (Failed & { readonly chargedMicros: number });
 
 function absentIds(text: string): ReadonlyArray<string> | null {
   const parsed = parsedJson(LookupSchema, text);

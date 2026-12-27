@@ -17,11 +17,10 @@ import type {
   ComplianceJob,
   ComplianceResult,
 } from "../../../core/contract/x-compliance-contract.ts";
-import type { SendRequest } from "../../../core/kernel/network.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import { refusalOf } from "./x-api-answer.ts";
 import { xApiSend } from "./x-api-request.ts";
-import type { XApiRequest, XApiSent } from "./x-api-request.ts";
+import type { XApiRequest, XApiSent, XApiTarget } from "./x-api-request.ts";
 
 const OK = { from: 200, below: 300 };
 
@@ -33,11 +32,7 @@ const BYTE_PATH_REFUSED = new Set([401, 403]);
 
 const RESULT_BYTES = 32 * 1024 * 1024;
 
-export interface Wire {
-  readonly request: SendRequest;
-  readonly origin: string;
-  readonly token: string;
-  readonly signal: AbortSignal;
+export interface Wire extends XApiTarget {
   readonly held: () => Promise<void>;
 }
 

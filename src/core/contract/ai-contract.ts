@@ -144,9 +144,7 @@ interface BindingAiConnection {
 
 export type CliAiConnection = Readonly<{ kind: "cli"; provider: CliProvider }> & CliPreference;
 
-export interface ResolvedCliConnection {
-  readonly kind: "cli";
-  readonly provider: CliProvider;
+export interface ResolvedCliConnection extends Pick<CliAiConnection, "kind" | "provider"> {
   readonly effort: string | undefined;
   readonly model: string | null;
 }

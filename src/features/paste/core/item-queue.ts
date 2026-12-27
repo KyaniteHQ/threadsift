@@ -11,6 +11,7 @@ import type { Change } from "../../../core/library-hold/change.ts";
 import { itemFound, itemRead } from "../../item/core/item-selection.ts";
 import type { ListedItemRow } from "../../item/core/item-selection.ts";
 import { queuedGroup, queuedItem } from "../../item/core/pasted-item.ts";
+import type { Pasted } from "../../item/core/pasted-item.ts";
 
 type Statements = ReadonlyArray<BatchItem<"sqlite">>;
 
@@ -22,11 +23,8 @@ export interface Saved {
   readonly created: boolean;
 }
 
-export interface Paste {
-  readonly originalUrl: string;
-  readonly address: string;
+export interface Paste extends Pasted {
   readonly digest: Digest | undefined;
-  readonly addedByToken: number | null;
 }
 
 export function foundItem(item: ListedItemRow | undefined, normalizedUrl: string): ListedItemRow {
@@ -91,7 +89,7 @@ export type RunLink =
     }
   | { readonly kind: "held" | "repeated"; readonly normalizedUrl: string };
 
-interface RunEntry {
+export interface RunEntry {
   readonly outcome: "added" | "known";
   readonly item: ListedItemRow;
 }

@@ -10,6 +10,7 @@ import { restoreChanges } from "../../../core/schema/schema.ts";
 import { rowKeyColumns } from "./library-changes.ts";
 import { RowSchema, parsedJsonBytes, parsedRow } from "./restore-lines.ts";
 import type { Row } from "./restore-lines.ts";
+import type { RecordStream } from "./restore-record-entries.ts";
 import { RESTORE_TABLES, tableSpec } from "./restore-registry.ts";
 import { namesTheOneRow } from "./restore-rows.ts";
 
@@ -203,7 +204,7 @@ async function lastPasses(
 
 export async function survivingRows(
   db: Database,
-  { table, pass }: Readonly<{ table: string; pass: number | null }>,
+  { table, pass }: Readonly<RecordStream>,
   lines: ReadonlyArray<Uint8Array>,
 ): Promise<ReadonlyArray<Row>> {
   const read = lines.map((line) => {

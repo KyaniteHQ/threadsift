@@ -1,10 +1,10 @@
 import { sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
-import type { XCheckSlice } from "../../../core/contract/x-api-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { digestXPosts, threadComments, xPosts } from "../../../core/schema/schema.ts";
 import { markedXReplies } from "../../item/core/withdrawal-read.ts";
+import type { CheckRow } from "./x-check-state.ts";
 
 function storedIds(db: Database): SQL {
   return sql`select ${xPosts.id} as id from ${xPosts}
@@ -17,10 +17,7 @@ const X_EPOCH_MS = 1_288_834_974_657n;
 
 const TIME_SHIFT = 22n;
 
-export interface IdScope {
-  readonly slice: XCheckSlice;
-  readonly bound: string | null;
-}
+export type IdScope = Readonly<Pick<CheckRow, "slice" | "bound">>;
 
 export const EVERY_ID: IdScope = { slice: "all", bound: null };
 

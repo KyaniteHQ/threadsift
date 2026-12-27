@@ -30,14 +30,12 @@ import { backoffUntil } from "../../github/core/github-rate-limit.ts";
 import type { VaultBatch } from "./vault-files.ts";
 import { wholeLibraryStale } from "./vault-library.ts";
 
-export type VaultLease = Readonly<{
-  saved: Readonly<SavedVault>;
-  claim: string;
-  scanPending: boolean;
-  wikiPending: boolean;
-  itemNoteFormat: number;
-  rateFailures: number;
-}>;
+export type VaultLease = Readonly<
+  Pick<
+    typeof vaultSettings.$inferSelect,
+    "scanPending" | "wikiPending" | "itemNoteFormat" | "rateFailures"
+  > & { saved: Readonly<SavedVault>; claim: string }
+>;
 const REPEATED_LIMIT_DOUBLINGS = 5;
 
 export const VAULT_CLOCK = sql`cast(unixepoch('subsec') * 1000 as integer)`;

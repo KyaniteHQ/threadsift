@@ -4,14 +4,14 @@ import { EXPORT_CLEANUP_BATCH, EXPORT_KEEP_MS, SETTLE_MS } from "../contract/exp
 import { EXPORT_FILES_ROOT, exportFilesPrefix, ownerIdOf } from "../contract/file-keys.ts";
 import type { Database } from "../kernel/database.ts";
 import { bestEffort, report } from "../kernel/failure-log.ts";
-import type { FileStore } from "../kernel/file-store.ts";
+import type { Ports } from "../kernel/ports.ts";
 import { among } from "../kernel/sql-expressions.ts";
 import { restoreHoldsLibrary } from "../library-hold/restore-hold.ts";
 import { exportRuns } from "../schema/schema.ts";
 import { deleteMatching, removeUnder } from "../stored-files/file-pages.ts";
 import { exportExpired, exportRemoving, retiredExportRuns } from "./export-state.ts";
 
-type RemovalPorts = Readonly<{ db: Database; files: FileStore }>;
+type RemovalPorts = Readonly<Pick<Ports, "db" | "files">>;
 
 export async function removeExport({ db, files }: RemovalPorts, id: number): Promise<void> {
   await exportRemoving(db, id);

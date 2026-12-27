@@ -125,7 +125,7 @@ export function loggedTopic(db: Database, topicKey: string, added: BatchItem<"sq
 export function loggedOverview(
   db: Database,
   topicId: number,
-  { added, removed }: Readonly<{ added: number; removed: number }>,
+  { added, removed }: Readonly<Pick<Leaves, "added" | "removed">>,
 ) {
   return appended(
     db,

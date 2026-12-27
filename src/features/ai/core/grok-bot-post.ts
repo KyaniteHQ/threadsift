@@ -3,7 +3,7 @@ import type { GrokBotResult } from "../../../core/contract/grok-bot-contract.ts"
 import { HOP_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
 import { NetworkFailure } from "../../../core/kernel/network.ts";
 import type { Network, NetworkFailureReason } from "../../../core/kernel/network.ts";
-import type { SavedGrokBot } from "./grok-bot-settings.ts";
+import type { ReadyGrokBot } from "./grok-bot-ready.ts";
 
 interface GrokBotPost {
   readonly result: GrokBotResult;
@@ -49,7 +49,7 @@ async function discarded(body: AsyncIterable<Uint8Array>): Promise<void> {
 
 export async function postToGrokBot(
   network: Network,
-  { row, key }: Readonly<{ row: SavedGrokBot; key: string }>,
+  { row, key }: Readonly<ReadyGrokBot>,
   { body, signal }: Readonly<{ body: string; signal?: AbortSignal | undefined }>,
 ): Promise<GrokBotPost> {
   const deadline = AbortSignal.timeout(HOP_DEADLINE_MS);

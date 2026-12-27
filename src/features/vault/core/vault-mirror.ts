@@ -3,7 +3,6 @@ import { VAULT_DEADLINE_MS } from "../../../core/contract/vault-contract.ts";
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { bestEffort, logFailure, report } from "../../../core/kernel/failure-log.ts";
 import { VaultFileConflict } from "../../../core/kernel/vault-target.ts";
-import type { VaultTarget } from "../../../core/kernel/vault-target.ts";
 import { dueVaultNotes, dueVaultNotesOf } from "../../../core/vault-queue/vault-queue.ts";
 import type { PendingVaultNote } from "../../../core/vault-queue/vault-queue.ts";
 import { VaultFailure, failedFor, vaultFailure } from "./vault-failure.ts";
@@ -20,6 +19,7 @@ import {
   finishVaultLease,
 } from "./vault-state.ts";
 import type { VaultLease } from "./vault-state.ts";
+import type { Reader } from "./vault-subject-files.ts";
 
 const TOPIC_NOTE_LIMIT = 4;
 const SHARED_NOTE_LIMIT = 4;
@@ -30,11 +30,8 @@ const ITEM_NOTE_LIMITS = {
 const FAILURE_WAIT_MS = 60_000;
 const REBUILD_WAIT_MS = 1000;
 
-interface Drain {
-  readonly ports: JobPorts;
+interface Drain extends Omit<Reader, "planOf"> {
   readonly lease: Readonly<VaultLease>;
-  readonly target: VaultTarget;
-  readonly signal: AbortSignal;
 }
 
 async function publish(

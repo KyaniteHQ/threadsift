@@ -73,9 +73,7 @@ export interface CommentRow {
   readonly postedAt: number | null;
 }
 
-export interface ThreadReport {
-  readonly reported: number | null;
-  readonly archive: { readonly at: number; readonly withPost: boolean } | null;
+export interface ThreadReport extends Readonly<Pick<CommentsView, "reported" | "archive">> {
   readonly published: boolean;
   readonly digest: {
     readonly outcome: DigestOutcome;
@@ -176,11 +174,8 @@ function visibleNodes(rows: ReadonlyArray<CommentRow>): Array<CommentNode> {
   return nodes;
 }
 
-interface ThreadCounts {
-  readonly received: number;
+interface ThreadCounts extends Readonly<Pick<CommentsView, "received" | "kept" | "reported">> {
   readonly shown: number;
-  readonly kept: number;
-  readonly reported: number | null;
 }
 
 type Standing = "absent" | "removed" | "kept" | "unfiltered";

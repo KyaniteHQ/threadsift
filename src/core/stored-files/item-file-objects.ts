@@ -13,11 +13,7 @@ import { HOLDS_LIBRARY, holdsNoRestore } from "../library-hold/restore-hold.ts";
 import { itemFileObjects, items, media, restoreRuns } from "../schema/schema.ts";
 import type { RestoreRow } from "../schema/schema.ts";
 
-export interface ObjectRow {
-  readonly id: string;
-  readonly key: string;
-  readonly restoreId: number;
-}
+export type ObjectRow = Readonly<Pick<Reserved, "id" | "key" | "restoreId">>;
 
 export function physicalKey(row: ObjectRow): string {
   const file = parseFileKey(row.key);
@@ -56,10 +52,7 @@ export function capturedFiles(keys: ReadonlyArray<string>, copies: ReadonlyArray
   return [...names, ...copies.flatMap((row) => (names.has(row.key) ? [physicalKey(row)] : []))];
 }
 
-interface Reservation {
-  readonly key: string;
-  readonly absent: boolean;
-}
+type Reservation = Readonly<Pick<Reserved, "key" | "absent">>;
 
 async function reservedFiles(
   db: Database,

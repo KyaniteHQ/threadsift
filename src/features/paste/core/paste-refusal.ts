@@ -1,3 +1,5 @@
+import type { z } from "zod";
+
 import { BUDGET_SPENT } from "../../../core/contract/agent-token-contract.ts";
 import type { BudgetSpent } from "../../../core/contract/agent-token-contract.ts";
 import {
@@ -5,11 +7,15 @@ import {
   codedRefusal,
   scopeRefusal,
 } from "../../../core/contract/error-wire.ts";
-import type { CodedRefusal, ScopeRefusal } from "../../../core/contract/error-wire.ts";
+import type {
+  BudgetRefusalSchema,
+  CodedRefusal,
+  ScopeRefusal,
+  UnavailableResponseSchema,
+} from "../../../core/contract/error-wire.ts";
 import { byteSize } from "../../../core/contract/format.ts";
 import { THREAD_CONTENT_BYTES } from "../../../core/contract/limits.ts";
 import { PASTE_RESTORING_REFUSAL } from "../../../core/contract/restore-contract.ts";
-import type { RESTORING_CODE } from "../../../core/contract/restore-contract.ts";
 import { PAGE_BYTES } from "../../../core/contract/supplied-page.ts";
 import type { PageRefusal } from "../../../core/contract/supplied-page.ts";
 import type { Closed } from "../../../core/library-hold/restore-hold.ts";
@@ -63,13 +69,13 @@ export type Refusal =
   | {
       readonly kind: "budget-spent";
       readonly status: 429;
-      readonly body: { readonly error: string; readonly code: typeof BUDGET_SPENT };
+      readonly body: z.infer<typeof BudgetRefusalSchema>;
       readonly retryAfter: number;
     }
   | {
       readonly kind: "restoring";
       readonly status: 503;
-      readonly body: { readonly error: string; readonly code: typeof RESTORING_CODE };
+      readonly body: z.infer<typeof UnavailableResponseSchema>;
     }
   | {
       readonly kind: "refused";

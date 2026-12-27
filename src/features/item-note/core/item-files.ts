@@ -96,7 +96,7 @@ export function itemFilePlan({
   storedFiles,
 }: Readonly<PlannedRead>): PlannedItemFiles {
   const { id, postText } = item;
-  const unstorable = (key: string, kind: "post-text" | "image") =>
+  const unstorable = (key: string, kind: Parameters<typeof isRestorableFile>[1]) =>
     isRestorableFile(key, kind, String(id)) && parseFileKey(key) === null;
   const textKey = postTextKey !== null && unstorable(postTextKey, "post-text") ? null : postTextKey;
 

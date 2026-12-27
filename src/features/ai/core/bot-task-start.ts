@@ -16,20 +16,15 @@ import { newCallbackCredential } from "./callback-credential.ts";
 
 export const BOT_TASK_DEADLINE_MS = 60 * 60 * 1000;
 
-export interface BotTaskStart {
-  readonly kind: string;
-  readonly inputs: string;
-  readonly inputRevision: number;
-  readonly context: string | null;
+export interface BotTaskStart extends Readonly<
+  Pick<AiTaskRow, "kind" | "inputs" | "inputRevision" | "context">
+> {
   readonly deadlineMs?: number;
   readonly holds?: Readonly<SQLWrapper>;
 }
 
-export interface BotOwner {
+export interface BotOwner extends Readonly<Pick<AiTaskRow, "jobId" | "itemId" | "attempts">> {
   readonly claim: SQL | undefined;
-  readonly jobId: number | null;
-  readonly itemId: number | null;
-  readonly attempts: number;
   readonly purpose: TaskPurpose;
 }
 
@@ -52,10 +47,14 @@ export const wakeOwner = (release: number): BotOwner => ({
   purpose: { purpose: "release-wake", release },
 });
 
+export type StartedTask = Readonly<
+  Pick<AiTaskRow, "id" | "kind" | "inputs" | "context" | "deadline">
+>;
+
 type BotStarted =
   | {
       readonly kind: "started";
-      readonly task: Readonly<Pick<AiTaskRow, "id" | "kind" | "inputs" | "context" | "deadline">>;
+      readonly task: StartedTask;
       readonly token: string;
     }
   | { readonly kind: "full" }

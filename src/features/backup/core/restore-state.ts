@@ -120,7 +120,7 @@ function countsOf(run: Readonly<RestoreRow>) {
 
 type StatusPorts = Pick<JobPorts, "db" | "files">;
 
-type LibraryState = Readonly<{ libraryEmpty: boolean; database: string }>;
+type LibraryState = Readonly<Pick<RestoreStatus, "libraryEmpty" | "database">>;
 
 async function newestWithLibrary(
   db: Database,

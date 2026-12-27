@@ -50,11 +50,8 @@ export interface Piece {
   readonly length: number;
 }
 
-interface Run {
-  readonly node: HastNode;
-  readonly from: number;
+interface Run extends Piece {
   to: number;
-  readonly at: number;
   length: number;
 }
 

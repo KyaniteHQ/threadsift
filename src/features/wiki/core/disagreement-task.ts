@@ -30,7 +30,7 @@ export const SentTopicsSchema = z.array(SentTopicSchema).readonly();
 export type SentTopic = z.infer<typeof SentTopicSchema>;
 
 export interface DisagreementsResult {
-  readonly disagreements: ReadonlyArray<Readonly<{ a: number; b: number; reason: string }>>;
+  readonly disagreements: ReadonlyArray<z.infer<typeof DisagreementSchema>>;
 }
 
 const DisagreementSchema = z

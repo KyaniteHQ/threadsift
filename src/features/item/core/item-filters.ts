@@ -222,28 +222,13 @@ export function countQueries(db: Database, filters: Readonly<ItemScope>) {
   return [totals(db), ...facetQueries(db, filters, () => count())] as const;
 }
 
-interface Totals {
-  readonly providerSaved: boolean;
-  readonly total: number;
-}
-
-interface TagRow {
-  readonly id: number;
-  readonly key: string;
-  readonly name: string;
-}
-
-interface TopicRow extends TagRow {
-  readonly color: number;
-}
-
 type FacetResults = readonly [
-  ReadonlyArray<FacetRow>,
-  ReadonlyArray<TopicRow>,
-  ReadonlyArray<TagRow>,
+  facets: ReadonlyArray<FacetRow>,
+  topics: Awaited<ReturnType<typeof topicRows>>,
+  tags: Awaited<ReturnType<typeof tagRows>>,
 ];
 
-type CountResults = readonly [ReadonlyArray<Totals>, ...FacetResults];
+type CountResults = readonly [Awaited<ReturnType<typeof totals>>, ...FacetResults];
 
 export function facetCounts([rows, topicList, tagList]: FacetResults) {
   const countsOf = (facet: Facet) => {

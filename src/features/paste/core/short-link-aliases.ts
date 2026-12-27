@@ -98,7 +98,7 @@ export function promotionMovingFirstRead(
   db: Database,
   short: Readonly<ShortLinkAlias>,
   link: Readonly<Link>,
-  opening: Readonly<{ address: string; now: number }>,
+  opening: Parameters<typeof itemPromotedAndFetching>[3],
 ): Change<OpenedJobs> {
   return itemPromotedAndFetching(db, unresolvedItemOf(short), link, opening);
 }

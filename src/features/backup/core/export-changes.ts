@@ -3,7 +3,6 @@ import { gt, sql } from "drizzle-orm";
 import { EXPORT_CHANGE_PASSES } from "../../../core/contract/export-contract.ts";
 import type {
   ChangesTally,
-  ExportTally,
   RefusedRecords,
   Unfinished,
 } from "../../../core/contract/export-contract.ts";
@@ -29,10 +28,7 @@ interface Ended {
   readonly unfinished: Unfinished | null;
 }
 
-interface Manifested {
-  readonly createdAt: number;
-  readonly tally: ExportTally;
-}
+type Manifested = Parameters<typeof manifestFile>[1];
 
 async function lastChange(slice: Readonly<ChangeSlice>, from: number): Promise<number> {
   const [found] = await slice.ports.db
@@ -104,13 +100,12 @@ export async function changesOfSlice(
     changesFrom,
     tally,
     spent,
-  }: Readonly<{
-    root: string;
-    createdAt: number;
-    changesFrom: number;
-    tally: ExportTally;
-    spent: Readonly<{ used: number; calls: number }>;
-  }>,
+  }: Manifested &
+    Readonly<{
+      root: string;
+      changesFrom: number;
+      spent: Parameters<typeof changeWriter>[1];
+    }>,
 ): Promise<ChangesOfSlice> {
   const writer = changeWriter(root, spent, {
     records: tally.changes.records,

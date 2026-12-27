@@ -42,9 +42,11 @@ type Setting<Names extends keyof Columns> = Readonly<{
   [Column in Names]?: Columns[Column] | SQL;
 }>;
 
-export type RunProgress = Setting<"phase" | "cursor" | "restored" | "dropped">;
+export type Tally = "restored" | "dropped";
 
-type RunTallies = Setting<"restored" | "dropped">;
+export type RunProgress = Setting<"phase" | "cursor" | Tally>;
+
+type RunTallies = Setting<Tally>;
 
 type Run = Readonly<Pick<RestoreRow, "id">>;
 
@@ -86,7 +88,7 @@ export const KEPT_FOR_RESUME = sql`${restoreRuns.partsReleased} = 0 and ${movabl
 
 export function restoreCreated(
   db: Database,
-  { bytes, parts }: Readonly<{ bytes: number; parts: number }>,
+  { bytes, parts }: Readonly<Pick<RestoreRow, "bytes" | "parts">>,
 ) {
   const now = Date.now();
 
@@ -210,10 +212,7 @@ export function restoreStepped(db: Database, run: Run, progress: RunProgress) {
     .where(sameRun(run));
 }
 
-export function tallied(
-  column: "restored" | "dropped",
-  pairs: ReadonlyArray<readonly [string, SQL | number]>,
-): SQL {
+export function tallied(column: Tally, pairs: ReadonlyArray<readonly [string, SQL | number]>): SQL {
   const held = restoreRuns[column];
   const values = pairs.map(([name, delta]) => {
     const path = sql.raw(`'$."${name}"'`);

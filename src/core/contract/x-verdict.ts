@@ -1,7 +1,5 @@
 import { z } from "zod";
 
-export type Judgement = "verified" | "tail-unverified" | "rejected";
-
 const STORED_VERDICTS = [
   "verified",
   "tail-unverified",
@@ -11,6 +9,8 @@ const STORED_VERDICTS = [
 ] as const;
 
 type StoredVerdict = (typeof STORED_VERDICTS)[number];
+
+export type Judgement = Exclude<StoredVerdict, `${string}-without-recipients`>;
 
 export interface Judged {
   readonly [key: string]: StoredVerdict;
@@ -94,13 +94,7 @@ export function judgedBy({
   recipientsOmitted,
   rejects,
   photoless,
-}: Readonly<{
-  id: string;
-  judgement: Judgement;
-  recipientsOmitted: boolean;
-  rejects: ReadonlyArray<string>;
-  photoless: boolean;
-}>): Judged {
+}: Reading & Readonly<{ id: string; rejects: ReadonlyArray<string>; photoless: boolean }>): Judged {
   return Object.fromEntries([
     entry({ kind: "post", id }, storedVerdict(judgement, recipientsOmitted)),
     ...rejects.map((reject) => entry({ kind: "post", id: reject }, "rejected")),

@@ -1,15 +1,11 @@
 import { utf8Length } from "../../../core/contract/encoding.ts";
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
+import type { DisplayedAfter } from "./highlight-places.ts";
 import { anchoredOutcome, commentIdsOf } from "./highlight-publish.ts";
 import type { AnchorSnapshot } from "./highlight-publish.ts";
 import { shownComments, shownPostText } from "./shown-text.ts";
 
 type Note = (heldBack: number, read: number) => void;
-
-type Display = Readonly<{
-  post?: string | null;
-  comments?: ReadonlyArray<Readonly<{ id: string; body: string | null }>>;
-}>;
 
 type Reads = Readonly<Pick<JobPorts, "db" | "files">>;
 
@@ -18,7 +14,7 @@ async function postDisplay(
   snapshot: Readonly<AnchorSnapshot>,
   textMaxBytes: number,
   note: Note,
-): Promise<Display> {
+): Promise<DisplayedAfter> {
   const wanting = snapshot.highlights.filter(({ commentId }) => commentId === null).length;
 
   if (wanting === 0 || snapshot.itemId === null) return {};
@@ -43,7 +39,7 @@ async function commentDisplay(
   snapshot: Readonly<AnchorSnapshot>,
   textMaxBytes: number,
   note: Note,
-): Promise<Display> {
+): Promise<DisplayedAfter> {
   const ids = commentIdsOf(snapshot);
 
   if (ids.length === 0 || snapshot.itemId === null) return {};

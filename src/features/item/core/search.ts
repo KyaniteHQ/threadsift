@@ -3,27 +3,27 @@ import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import { codePointCount } from "../../../core/contract/code-points.ts";
+import type { Digest } from "../../../core/contract/digest-schema.ts";
 import { utf8Length } from "../../../core/contract/encoding.ts";
+import type { Repository } from "../../../core/contract/item-detail-wire.ts";
 import { digestOn, hasAheadDigest } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { jsonArrays } from "../../../core/kernel/json-arrays.ts";
 import { digests, items, searchParts } from "../../../core/schema/schema.ts";
 import type { SearchPartKind } from "../../../core/schema/search-tables.ts";
-import type { Repository } from "../../source/core/details.ts";
 import { partChunks, partFolded } from "./search-chunks.ts";
 import { PART_GROUPS } from "./search-part-groups.ts";
 
 const JSON_PART_BYTES = 100_000;
 
-interface Part {
-  readonly kind: SearchPartKind;
+type Part = Readonly<Pick<typeof searchParts.$inferSelect, "kind" | "body">>;
+
+interface PartBody {
+  readonly itemId?: number;
   readonly body: string;
 }
 
-export interface OwnBody {
-  readonly itemId: number;
-  readonly body: string;
-}
+export type OwnBody = Required<PartBody>;
 
 function termQueries(terms: ReadonlyArray<string>): ReadonlyArray<string> {
   return terms.map((term) => (codePointCount(term) === 1 ? `"${term}"` : `"${term}"*`));
@@ -132,10 +132,7 @@ function ownWrittenFromJson(db: Database, kind: SearchPartKind, json: string, al
   );
 }
 
-function bySize<Body extends Readonly<{ itemId?: number; body: string }>>(
-  kind: SearchPartKind,
-  bodies: ReadonlyArray<Body>,
-) {
+function bySize<Body extends PartBody>(kind: SearchPartKind, bodies: ReadonlyArray<Body>) {
   const small = bodies.filter(({ body }) => utf8Length(body) <= JSON_PART_BYTES);
 
   return {
@@ -184,7 +181,7 @@ export function manyWritten(
   db: Database,
   scope: Readonly<SQLWrapper>,
   kind: SearchPartKind,
-  bodies: ReadonlyArray<{ readonly itemId?: number; readonly body: string }>,
+  bodies: ReadonlyArray<PartBody>,
   also?: SQL,
 ) {
   const { large, jsons } = bySize(kind, bodies);
@@ -250,7 +247,7 @@ export function hasDigestToIndex(): SQL {
 export function digestPartWrites(
   db: Database,
   scope: Readonly<SQLWrapper>,
-  digest: Readonly<{ title: string; summary: string }>,
+  digest: Readonly<Pick<Digest, "title" | "summary">>,
   tagNames: ReadonlyArray<string>,
 ): ReadonlyArray<BatchItem<"sqlite">> {
   const current = hasDigestToIndex();
@@ -272,7 +269,7 @@ export function chunkedPendingPart(
     itemId,
     kind,
     body,
-  }: Readonly<{ id: number; itemId: number; kind: SearchPartKind; body: string }>,
+  }: Readonly<Pick<typeof searchParts.$inferSelect, "id" | "itemId" | "kind" | "body">>,
 ) {
   const pending = sql`exists (select 1 from ${searchParts} where ${searchParts.id} = ${id} and ${isNull(searchParts.folded)})`;
 

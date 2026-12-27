@@ -80,7 +80,7 @@ export function highlightsViewOf(
 }
 
 function storedAs(
-  kind: "created" | "existing",
+  kind: Extract<CreatedHighlight, { readonly highlight: Highlight }>["kind"],
   { row, itemRevision }: SavedHighlight,
   revisions: Revisions,
 ): CreatedHighlight {

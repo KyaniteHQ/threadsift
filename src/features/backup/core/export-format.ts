@@ -126,7 +126,7 @@ export function recordTableOf(directory: Readonly<ZipDirectory>, name: string): 
     : null;
 }
 
-type TableLayout = Pick<z.infer<typeof TableEntrySchema>, "columns" | "optional">;
+export type TableLayout = Pick<z.infer<typeof TableEntrySchema>, "columns" | "optional">;
 
 function layoutOf(table: string): TableLayout {
   const { columns, optional = [] } = backupTable(table);

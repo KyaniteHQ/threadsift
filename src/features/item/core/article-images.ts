@@ -8,12 +8,12 @@ import { ITEM_IMAGES_MAX, fits } from "../../../core/contract/image-rules.ts";
 import { imageSize } from "../../../core/contract/image-size.ts";
 import { IMAGE_EXTENSIONS } from "../../../core/contract/image-type.ts";
 import type { SyncCrypto } from "../../../core/contract/sync-crypto.ts";
-import type { FileStore } from "../../../core/kernel/file-store.ts";
 import { altText, inlineImage, rewriteImages } from "../../../core/kernel/markdown-images.ts";
 import type { Edit, MarkdownImage } from "../../../core/kernel/markdown-images.ts";
-import type { Network } from "../../../core/kernel/network.ts";
+import type { Ports } from "../../../core/kernel/ports.ts";
 import type { MediaRole } from "../../../core/schema/media-tables.ts";
 import type { MediaRow } from "../../../core/schema/schema.ts";
+import type { PageText } from "../../source/core/details.ts";
 import { decoded, downloaded } from "./image-download.ts";
 import type { Downloaded } from "./image-download.ts";
 
@@ -35,7 +35,7 @@ const NO_DETAILS = {
   size: null,
 } as const;
 
-interface MediaPlan {
+export interface MediaPlan {
   readonly postText: string;
   readonly edits: ReadonlyArray<Edit>;
   readonly rows: ReadonlyArray<MediaRowValue>;
@@ -47,21 +47,14 @@ export interface ImageRules {
   readonly unsaved: string | null;
 }
 
-interface ArticleMedia {
-  readonly postText: string;
-  readonly videos: ReadonlyArray<string>;
+interface ArticleMedia extends Omit<PageText, "postedAt"> {
   readonly pictures?: ReadonlyArray<string>;
-  readonly images: ReadonlyArray<MarkdownImage>;
-  readonly url: string;
   readonly rules: ImageRules;
 }
 
 export type SavedImages = ReadonlyMap<string, MediaRowValue>;
 
-interface ImageSink {
-  readonly network: Network;
-  readonly files: FileStore;
-  readonly crypto: SyncCrypto;
+interface ImageSink extends Pick<Ports, "network" | "files" | "crypto"> {
   readonly savedImages: () => Promise<SavedImages>;
 }
 
@@ -75,11 +68,8 @@ type Classified =
   | { readonly kind: "leave" }
   | { readonly kind: "source"; readonly source: Source; readonly alt: string };
 
-interface Candidate {
+interface Candidate extends Pick<MediaRowValue, "role" | "position" | "alt"> {
   readonly source: Source;
-  readonly role: MediaRole;
-  readonly position: number;
-  readonly alt: string;
 }
 
 function plainAlt(alt: string): string {

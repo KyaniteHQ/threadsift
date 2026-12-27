@@ -4,7 +4,7 @@ import type { AiTaskRow } from "../../../core/ai-tasks/ai-task-state.ts";
 import { CanonicalNumberTextSchema } from "../../../core/contract/canonical-number.ts";
 import { digestOf, randomSecret } from "../../../core/contract/encoding.ts";
 import type { SyncCrypto } from "../../../core/contract/sync-crypto.ts";
-import type { Database } from "../../../core/kernel/database.ts";
+import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { aiTasks } from "../../../core/schema/schema.ts";
 import { bearerOf } from "../../access/core/bearer.ts";
 
@@ -31,7 +31,7 @@ export function newCallbackCredential(crypto: SyncCrypto): CallbackCredential {
 }
 
 export async function callbackTaskOf(
-  { db, crypto }: Readonly<{ db: Database; crypto: SyncCrypto }>,
+  { db, crypto }: Readonly<Pick<JobPorts, "db" | "crypto">>,
   { id, authorization }: Readonly<Presented>,
 ): Promise<AiTaskRow | null> {
   const bearer = authorization === undefined ? null : bearerOf(authorization, "callback");

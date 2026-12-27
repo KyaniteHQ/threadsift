@@ -17,7 +17,7 @@ import {
   redigestedItem,
   withdrawnReplies,
 } from "./item-withdrawal.ts";
-import type { Redigested } from "./item-withdrawal.ts";
+import type { PostTextCut, Redigested, RepliesGone } from "./item-withdrawal.ts";
 import { authorPicturesDropped, itemMediaDropped, mediaDropped } from "./media-removal.ts";
 import {
   itemThreadDropped,
@@ -26,6 +26,7 @@ import {
   xPostsCut,
   xRepliesDropped,
 } from "./thread-removal.ts";
+import type { PostsCut } from "./thread-removal.ts";
 import { leftOutPostsDropped } from "./x-post-rows.ts";
 
 export type { Redigested } from "./item-withdrawal.ts";
@@ -77,7 +78,7 @@ function authorsWithdrawn(
   };
 }
 
-interface ContentGone {
+export interface ContentGone {
   readonly keys: ReadonlyArray<string>;
   readonly writes: ReadonlyArray<BatchItem<"sqlite">>;
 }
@@ -86,7 +87,11 @@ export function awaitsWithdrawal(): SQL {
   return sql`(${items.xNote} is not 'x-post-absent' or ${HOLDS_POST})`;
 }
 
-export function contentWithdrawn(db: Database, itemId: number, after: "absent" | "refetch") {
+export function contentWithdrawn(
+  db: Database,
+  itemId: number,
+  after: Parameters<typeof emptiedItem>[2],
+) {
   return written([
     ...itemContentDropped(db, itemId),
     ...itemThreadDropped(db, itemId),
@@ -103,12 +108,7 @@ export function repliesWithdrawn(
     keptBodies,
     olderThreads,
     shown,
-  }: Readonly<{
-    gone: ReadonlyArray<string>;
-    keptBodies: ReadonlyArray<string>;
-    olderThreads: boolean;
-    shown: Readonly<AuthorsShown>;
-  }>,
+  }: Readonly<RepliesGone & { olderThreads: boolean; shown: Readonly<AuthorsShown> }>,
 ): ContentGone {
   const authors = authorsWithdrawn(db, itemId, shown, { ids: new Set(gone), olderThreads });
 
@@ -122,14 +122,8 @@ export function repliesWithdrawn(
   };
 }
 
-export interface TextCut {
-  readonly postText: string;
-  readonly title: string | null;
-  readonly projection: string;
-  readonly posts: Readonly<{
-    removed: ReadonlyArray<string>;
-    kept: ReadonlyArray<Readonly<{ id: string; start: number; length: number }>>;
-  }>;
+export interface TextCut extends PostTextCut {
+  readonly posts: Readonly<PostsCut>;
   readonly highlights: Readonly<{
     lost: ReadonlyArray<number>;
     kept: ReadonlyArray<Readonly<HighlightRow>>;

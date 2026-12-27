@@ -52,17 +52,12 @@ export function xAuthorsDropped(db: Database, itemId: number, handles: ReadonlyA
     .where(and(eq(xAuthors.itemId, itemId), among(xAuthors.handle, handles)));
 }
 
-export function xPostsCut(
-  db: Database,
-  itemId: number,
-  {
-    removed,
-    kept,
-  }: Readonly<{
-    removed: ReadonlyArray<string>;
-    kept: ReadonlyArray<Readonly<{ id: string; start: number; length: number }>>;
-  }>,
-) {
+export interface PostsCut {
+  readonly removed: ReadonlyArray<string>;
+  readonly kept: ReadonlyArray<Readonly<{ id: string; start: number; length: number }>>;
+}
+
+export function xPostsCut(db: Database, itemId: number, { removed, kept }: Readonly<PostsCut>) {
   return [
     db.delete(xPosts).where(and(eq(xPosts.itemId, itemId), among(xPosts.id, removed))),
     db

@@ -1,10 +1,15 @@
+import type { ModelAi } from "../../../core/contract/ai-contract.ts";
 import { allowedGrokBotUrl } from "../../../core/contract/grok-bot-contract.ts";
 import type { GrokBotUnreadyReason } from "../../../core/contract/grok-bot-contract.ts";
 import { loadGrokBot } from "./grok-bot-settings.ts";
-import type { GrokBotPorts, OpenedGrokBot, SavedGrokBot } from "./grok-bot-settings.ts";
+import type { GrokBotPorts, OpenedGrokBot } from "./grok-bot-settings.ts";
+
+export interface ReadyGrokBot extends OpenedGrokBot {
+  readonly key: string;
+}
 
 type GrokBotConnection =
-  | { readonly kind: "ready"; readonly row: SavedGrokBot; readonly key: string }
+  | ({ readonly kind: "ready" } & ReadyGrokBot)
   | { readonly kind: "unready"; readonly reason: GrokBotUnreadyReason };
 
 export function connectionOf(
@@ -30,7 +35,7 @@ export async function grokBotConnection(ports: Readonly<GrokBotPorts>): Promise<
 
 export function unreadyAsProvider(
   reason: GrokBotUnreadyReason,
-): "secret-missing" | "not-configured" {
+): Exclude<ModelAi["readiness"], "ready"> {
   return reason === "secret-missing" || reason === "unreadable"
     ? "secret-missing"
     : "not-configured";
@@ -38,6 +43,6 @@ export function unreadyAsProvider(
 
 export function unreadyAsSave(
   reason: GrokBotUnreadyReason,
-): "secret-missing" | "unreadable" | "not-configured" {
+): Exclude<GrokBotUnreadyReason, "refused"> {
   return reason === "refused" ? "not-configured" : reason;
 }

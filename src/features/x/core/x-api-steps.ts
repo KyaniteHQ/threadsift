@@ -1,5 +1,6 @@
 import { X_API_BUDGET_WAIT } from "../../../core/contract/job-contract.ts";
 import { startOfNextUtcDay } from "../../../core/contract/time-units.ts";
+import type { XApiSpend } from "../../../core/contract/x-api-contract.ts";
 import { X_POST_ABSENT } from "../../../core/contract/x-read-note.ts";
 import type { XStoppedReadNote } from "../../../core/contract/x-read-note.ts";
 import type { Fetched } from "../../source/core/details.ts";
@@ -48,7 +49,7 @@ export function stoppedNoteOf(why: Ending): XStoppedReadNote | null {
 
 export function unaffordable(
   reads: Readonly<XApiReads>,
-  seen: Readonly<{ day: string; micros: number }>,
+  seen: Readonly<Pick<XApiSpend, "day" | "micros">>,
 ): Step {
   return reads.root === null
     ? {

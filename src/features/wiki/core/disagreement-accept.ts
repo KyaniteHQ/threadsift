@@ -1,6 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 
 import type { DigestId } from "../../../core/contract/digest-schema.ts";
+import type { Acceptance } from "../../../core/contract/proposal-contract.ts";
 import { currentDisagreementPin } from "../../../core/digest-state/disagreement-sql.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { showsLibrary } from "../../../core/library-hold/library-identity.ts";
@@ -15,7 +16,10 @@ import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 import { DISAGREEMENT } from "./disagreement-rows.ts";
 import { proposalAccepted } from "./proposal-lifecycle.ts";
 
-type DisagreementAcceptance = "done" | "unknown" | "not-open" | "not-current" | "restoring";
+type DisagreementAcceptance = Extract<
+  Acceptance,
+  "done" | "unknown" | "not-open" | "not-current" | "restoring"
+>;
 
 interface Side {
   readonly item: number;
@@ -49,12 +53,12 @@ function keptPair(db: Database, reason: string, [low, high]: readonly [Side, Sid
     });
 }
 
-interface JudgedPair {
-  readonly fromItemId: number;
-  readonly intoItemId: number;
-  readonly fromDigest: DigestId;
-  readonly intoDigest: DigestId;
-}
+type JudgedPair = Readonly<
+  Pick<
+    typeof itemsDisagreeProposals.$inferSelect,
+    "fromItemId" | "intoItemId" | "fromDigest" | "intoDigest"
+  >
+>;
 
 function sidesOf(row: JudgedPair): readonly [Side, Side] {
   const first = { item: row.fromItemId, digest: row.fromDigest };
