@@ -22,6 +22,10 @@ describe("a short link whose alias ends at a Reddit share link is resolved again
   beforeAll(async () => {
     instance = await Instance.start();
     await instance.setUp();
+    instance.database.exec(
+      `create trigger held_fetch after insert on jobs when new.kind = 'fetch'
+        begin update jobs set next_attempt_at = ${String(Date.now() + DAY_MS)} where id = new.id; end`,
+    );
   });
 
   afterAll(() => instance.close());

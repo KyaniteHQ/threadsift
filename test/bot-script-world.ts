@@ -68,13 +68,17 @@ export class ScriptWorld {
 
     const failing = await shutDown();
 
-    cleanup.move();
+    cleanup.defer(() => failing.stop());
 
-    return new ScriptWorld(
+    const world = new ScriptWorld(
       instance,
       { agentToken: value, candidate: library.candidates[0], source: library.source },
       { real, failing },
     );
+
+    cleanup.move();
+
+    return world;
   }
 
   get address(): string {

@@ -51,11 +51,6 @@ export const fetchesAt = (instance: Instance, itemId: number, address: string) =
 const aliasOf = (instance: Instance, short: string): Promise<AliasedItem | undefined> =>
   aliasedItem(instance.core.db, parseLink(short).normalizedUrl);
 
-const withoutJobRuns = (instance: Instance) => ({
-  ...instance.core,
-  jobs: { wake: () => {}, enqueue: () => Promise.resolve() },
-});
-
 export const firstResolved = (
   instance: Instance,
   short: string,
@@ -63,7 +58,7 @@ export const firstResolved = (
   address = target,
   existing: Existing = "refresh",
 ) =>
-  saveResolved(withoutJobRuns(instance), {
+  saveResolved(instance.core, {
     shortLink: parseLink(short).normalizedUrl,
     paste: { originalUrl: short, address, digest: undefined, addedByToken: null },
     link: parseLink(target),
@@ -103,7 +98,7 @@ const repastedFrom = (
   existing: Existing = "refresh",
 ) =>
   saveResolution(
-    withoutJobRuns(instance),
+    instance.core,
     { pasted: short, digest: undefined, existing, addedByToken: null },
     resolution,
     known,
