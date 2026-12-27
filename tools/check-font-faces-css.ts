@@ -1,3 +1,5 @@
+import type { FontMetrics } from "./font-metrics.ts";
+
 type Stack = readonly [name: string, families: ReadonlyArray<string>];
 
 export interface Segment {
@@ -100,6 +102,42 @@ export function faceFileProblems(
         ? [`${name}: an @font-face names no file`]
         : files.flatMap((path) => (hasFile(path) ? [] : [`${name}: ${path} does not exist`]));
     });
+}
+
+const CAPS_OFF_CENTRE = 0.1;
+
+function overrideOf({ declarations }: DeclarationRule, name: string): number | undefined {
+  const value = declarations.find(([property]) => property === name)?.[1];
+
+  return value?.endsWith("%") === true ? Number(value.slice(0, -1)) / 100 : undefined;
+}
+
+export function capProblems(
+  name: string,
+  sheet: string,
+  metricsOf: (path: string) => FontMetrics | null,
+): Array<string> {
+  const heights = declarationRulesOf(sheet.replaceAll(/\/\*[\s\S]*?\*\//gu, ""))
+    .filter(({ selectors }) => selectors.includes("@font-face"))
+    .flatMap((face) => {
+      const source = face.declarations.find(([property]) => property === "src")?.[1] ?? "";
+      const path = /url\((["']?)(?<path>[^"')]+)\1\)/u.exec(source)?.groups?.["path"];
+      const metrics = path === undefined ? null : metricsOf(path);
+
+      if (metrics === null) return [];
+
+      const ascent = overrideOf(face, "ascent-override") ?? metrics.ascent;
+      const descent = overrideOf(face, "descent-override") ?? metrics.descent;
+
+      return [(metrics.capHeight - ascent + descent) / 2];
+    });
+  const worst = heights.toSorted((one, other) => Math.abs(other) - Math.abs(one))[0] ?? 0;
+
+  return Math.abs(worst) <= CAPS_OFF_CENTRE
+    ? []
+    : [
+        `${name}: its capitals sit ${Math.abs(worst).toFixed(2)}em ${worst > 0 ? "above" : "below"} the middle of the line, so text looks out of line with icons and boxes. Set ascent-override and descent-override in its @font-face`,
+      ];
 }
 
 export function rulesOf(css: string, names: ReadonlyArray<string>): Array<Rule> {
