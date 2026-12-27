@@ -36,6 +36,16 @@ const PUBLIC_BODIES: ReadonlySet<string> = new Set(
   [...OPEN_CALLS].filter((call) => !call.includes("/api/ai-tasks/")),
 );
 
+const UNCACHED: ReadonlySet<string> = new Set([
+  "/api/session",
+  "/api/settings/look",
+  "/api/shelf",
+  "/api/export/{id}/download",
+  "/api/files/items/{id}/{name}",
+  "/api/settings/ai/openrouter/callback",
+  "/api/ai-tasks/{id}",
+]);
+
 const addressOf = (path: string) => path.replaceAll(/\{[^}]+\}/gu, "1");
 
 function untouchedBody() {
@@ -160,7 +170,10 @@ describe("the callback route is credential-only and every other route stays clos
 
     assert.notEqual(answers.length, 0);
     assert.deepEqual(
-      answers.filter(({ status, answer, refusal }) => status !== 405 || answer !== refusal),
+      answers.filter(
+        ({ path, status, answer, refusal }) =>
+          status !== 405 || answer !== refusal || (UNCACHED.has(path) && answer !== "no-store"),
+      ),
       [],
     );
   });

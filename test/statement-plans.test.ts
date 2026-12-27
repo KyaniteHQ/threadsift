@@ -3,7 +3,13 @@ import { DatabaseSync } from "node:sqlite";
 
 import { it } from "vitest";
 
-import { rescansOf, shapeOf } from "./statement-plans.ts";
+import { rescansOf, sortedReadsOf, wholeReadsOf } from "./statement-plans.ts";
+
+const inShelves = (list: string) =>
+  `select id, (select count(*) from books as kept where kept.shelf_id = shelves.id and not exists (select 1 from json_each(${list}) as built where built.value = kept.id)) from shelves`;
+
+const loansIn = (state: string) =>
+  `select id, (select count(*) from loans where book_id = books.id and state = '${state}') from books`;
 
 function shelves() {
   const database = new DatabaseSync(":memory:");
@@ -13,7 +19,7 @@ function shelves() {
     create table settings (id integer primary key, chosen text not null, check("id" = 1));
     create table books (id integer primary key, shelf_id integer, title text);
     create index books_shelf on books (shelf_id);
-    create table loans (id integer primary key, book_id integer);
+    create table loans (id integer primary key, book_id integer, state text);
   `);
 
   return database;
@@ -74,9 +80,69 @@ it("accepts a list built once, an index, a table of one row and a list that is o
   );
 });
 
-it("judges two statements of one shape once, whatever their values are", () => {
-  assert.equal(
-    shapeOf("select id from books where id in (1, 2, 3) and title = 'it''s'"),
-    shapeOf("select id from books where id in (7) and title = ''"),
+it("refuses a list that is parsed again for every pair of rows, and accepts one that each row holds", () => {
+  using database = shelves();
+
+  for (const list of [
+    "shelves.name",
+    "coalesce((select name from shelves as named where named.id = shelves.id), '[]')",
+  ]) {
+    const [found = ""] = rescansOf(database, [inShelves(list)]);
+
+    assert.ok(found.includes("parsed again for every pair of rows"), list);
+  }
+
+  assert.deepEqual(rescansOf(database, [inShelves("kept.title")]), []);
+});
+
+it("judges each value of one statement, because a partial index serves only some", () => {
+  using database = shelves();
+
+  database.exec("create index late_loans on loans (book_id) where state = 'late'");
+
+  assert.equal(rescansOf(database, [loansIn("late")]).length, 0);
+  assert.equal(rescansOf(database, [loansIn("late"), loansIn("new"), loansIn("due")]).length, 1);
+});
+
+it("refuses a page that sorts what an open range finds, and accepts one that sorts a shelf", () => {
+  using database = shelves();
+
+  database.exec("create index books_title on books (title)");
+
+  for (const where of ["title > 'a'", "id < 900", "1"]) {
+    const page = `select shelf_id from books where ${where} order by shelf_id + 1 limit 50`;
+
+    assert.equal(sortedReadsOf(database, [page]).length, 1, where);
+  }
+
+  assert.deepEqual(
+    sortedReadsOf(database, [
+      "select id from books where shelf_id = 1 order by title || '' limit 50",
+      "select id from books order by id limit 50",
+      "select id from books order by title || ''",
+    ]),
+    [],
+  );
+});
+
+it("refuses a count of a whole table on a later page, also beside a limit", () => {
+  using database = shelves();
+
+  for (const statement of [
+    "select count(*) from books",
+    "select count(*) from books limit 1",
+    "select id, (select count(*) from loans) from books order by id limit 50",
+    "select id from books where id in (select book_id from loans) order by id limit 50",
+  ]) {
+    assert.equal(wholeReadsOf(database, [statement]).length, 1, statement);
+  }
+
+  assert.deepEqual(
+    wholeReadsOf(database, [
+      "select id from books order by id limit 50",
+      "select id from (select id from books union all select id from loans) limit 50",
+      "select count(*) from books where shelf_id = 1",
+    ]),
+    [],
   );
 });

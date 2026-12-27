@@ -1,6 +1,7 @@
 import { globSync, readFileSync } from "node:fs";
 
-import { restatedLists, sourceFile } from "./restated-lists.ts";
+import { restatedLists } from "./restated-lists.ts";
+import { sourceFile } from "./source-scope.ts";
 import { unevenStateWrites } from "./state-writes.ts";
 
 const root = new URL("../", import.meta.url);
@@ -17,5 +18,5 @@ if (problems.length > 0) {
 }
 
 process.stdout.write(
-  `Rules written twice: none in ${String(sources.length)} source files, neither a list of hosts or paths nor a move of a row to a state\n`,
+  `Rules written twice: none in ${String(sources.length)} source files, neither a list of hosts, paths or words nor a move of a row to a state\n`,
 );

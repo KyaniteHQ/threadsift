@@ -5,7 +5,6 @@ import { RuleTester } from "oxlint/plugins-dev";
 import { it } from "vitest";
 
 import { columnDefaultRule } from "../tools/oxlint/threadsift/rules/column-default.ts";
-import { independentStepsRule } from "../tools/oxlint/threadsift/rules/independent-steps.ts";
 import { lazyEntryRule } from "../tools/oxlint/threadsift/rules/lazy-entry.ts";
 import { namedSizeLimitRule } from "../tools/oxlint/threadsift/rules/named-size-limit.ts";
 import { noGrowingCopyRule } from "../tools/oxlint/threadsift/rules/no-growing-copy.ts";
@@ -83,26 +82,41 @@ refuses("named-size-limit", namedSizeLimitRule, {
 
 refuses("number-text-reader", numberTextReaderRule, {
   valid: [
+    "Number.parseInt(pair, 16);",
+    String.raw`z.string().regex(/^[1-9]\d*$/u);`,
+    "CanonicalNumberTextSchema.safeParse(text).success;",
+    "Number.isInteger(row.count);",
     "z.string().transform(Number);",
     "z.string().regex(/^[a-z]+$/u).transform(Number);",
     String.raw`z.string().regex(/^\d+$/u);`,
     "z.coerce.number();",
   ],
   invalid: [
+    "Number.parseInt(text, 10);",
+    "parseInt(text);",
+    "const ITEM = /^[1-9][0-9]*$/u;",
+    "const id = Number(text); const isId = Number.isSafeInteger(id);",
+    String.raw`const ITEM = /^[1-9]\d{0,15}$/u; ITEM.test(name);`,
     String.raw`z.string().regex(/^\d{1,9}$/u).max(LONG).transform(Number);`,
     String.raw`const DIGITS = /^\d+$/u; z.string().regex(DIGITS).transform((text) => Number(text));`,
-    "z.string().regex(new RegExp('^[0-9]+$', 'u')).transform((text) => { return Number.parseInt(text, 10); });",
+    "z.string().regex(new RegExp('^[0-9]+$', 'u')).transform((text) => { return Number(text); });",
     String.raw`const Text = z.string().regex(/^\d+$/u); Text.transform((text) => +text);`,
   ],
 });
 
 refuses("retry-after-reader", retryAfterReaderRule, {
   valid: [
+    'rateLimitResetAt(header("x-rate-limit-reset"), now);',
+    "function pausedUntil(size) { return now + Number(size); } pausedUntil(file.size);",
     'retryAfterMs(headers.get("retry-after"), now);',
     "Number(limit.reset);",
     'const seconds = retryAfterMs(headers.get("retry-after"), now); Math.max(seconds * 2, 1);',
   ],
   invalid: [
+    'function pausedUntil(header) { return now + Number(header ?? "60") * 1; } pausedUntil(answer.headers.get("retry-after"));',
+    'const { "retry-after": seconds } = headers; const wait = 1000 * seconds;',
+    'const reset = Number(header("x-rate-limit-reset") ?? "");',
+    'wholeMillisecondsOf(response.headers.get("retry-after"));',
     'Number(answer.headers.get("Retry-After") ?? 0);',
     "Number.parseInt(retryAfter, 10);",
     "Date.parse(answer.retryAfter);",
@@ -115,6 +129,9 @@ refuses("retry-after-reader", retryAfterReaderRule, {
 
 refuses("page-cursor-read", pageCursorReadRule, {
   valid: [
+    "let at = null; do { const page = await files.list(prefix, at, 100); remove(page.paths); at = page.cursor; } while (at !== null);",
+    "const page = await files.list(prefix, at, 100); if (page.paths.length > 0) remove(page.paths); if (page.cursor !== null) go(page.cursor);",
+    "const page = await files.list(prefix, at, 100); if (page.paths.length === 0 && page.cursor === null) stop();",
     "const page = await files.list(prefix, null, 100); go(page.paths, page.cursor);",
     "const { paths, cursor } = await files.list(prefix, at, 100);",
     "const page = await files.list(prefix, at, 100); send(page);",
@@ -123,6 +140,10 @@ refuses("page-cursor-read", pageCursorReadRule, {
     "const { objects, truncated } = await bucket.list({ prefix });",
   ],
   invalid: [
+    "async function all() { let at = null; for (;;) { const page = await files.list(prefix, at, 100); if (page.paths.length === 0) return; at = page.cursor; } }",
+    "async function all() { let page = await files.list(prefix, null, 100); while (page.paths.length > 0) { page = await files.list(prefix, page.cursor, 100); } }",
+    "const walk = async (at) => { const page = await files.list(prefix, at, 100); return !page.paths.length || page.cursor === null ? 0 : walk(page.cursor); };",
+    "async function all(at) { const page = await files.list(prefix, at, 100); const { paths, cursor } = page; if (paths.length < 1 || cursor === null) return; await all(cursor); }",
     "const { paths } = await files.list(prefix, null, 1);",
     "const page = await files.list(prefix, null, 100); if (page.paths.length === 0) done();",
     "const page = await files.list(prefix, null, 100); const { paths } = page;",
@@ -136,6 +157,7 @@ refuses("page-cursor-read", pageCursorReadRule, {
 
 refuses("no-growing-copy", noGrowingCopyRule, {
   valid: [
+    "function walk(at, seen) { return walk(next(at), at === null ? seen : other); }",
     "function walk(at, seen) { seen.push(at); return walk(next(at), seen); }",
     "function walk(at, seen) { return other(next(at), [...seen, at]); }",
     "function walk(at) { return walk([...rows, at]); }",
@@ -143,6 +165,8 @@ refuses("no-growing-copy", noGrowingCopyRule, {
     "for (const row of rows) { copy = [...row, 1]; }",
   ],
   invalid: [
+    "function walk(at, seen) { return walk(next(at), at === null ? seen : [...seen, at]); }",
+    "function walk(at, seen) { return walk(next(at), at === null ? new Set([...seen, 1]) : seen); }",
     "const pages = async (cursor, rows = []) => pages(next, [...rows, await one(cursor)]);",
     "function walk(at, seen) { const all = [...seen, at]; return walk(next(at), all); }",
     "function walk(at, seen) { return walk(next(at), seen.concat(at)); }",
@@ -186,6 +210,9 @@ refuses("column-default", columnDefaultRule, {
     'integer("on", { mode: "boolean" }).default(true);',
   ],
   invalid: [
+    'integer("days").notNull().default(7 * 24);',
+    'integer("days").default(sql`30`);',
+    'integer("floor").default(-1);',
     'text("language").notNull().default("en");',
     'text("model").default(sql``);',
     'text("theme").default(THEME);',
@@ -197,6 +224,7 @@ refuses("column-default", columnDefaultRule, {
 
 refuses("no-sql-exclusion-list", noSqlExclusionListRule, {
   valid: [
+    'import { inArray, not } from "drizzle-orm"; not(inArray(jobs.id, db.select({ id: kept.id }).from(kept)));',
     "sql`state in ('waiting', 'running')`;",
     "sql`id not in (select id from kept)`;",
     'import { ne } from "drizzle-orm"; ne(jobs.state, "done");',
@@ -204,6 +232,8 @@ refuses("no-sql-exclusion-list", noSqlExclusionListRule, {
     "sql`${jobs.state} <> 'done' and ${jobs.kind} <> 'sweep'`;",
   ],
   invalid: [
+    'import { inArray, not } from "drizzle-orm"; not(inArray(jobs.state, ["done", "failed"]));',
+    'import { and, eq, not } from "drizzle-orm"; and(not(eq(jobs.state, "done")), not(eq(jobs.state, "failed")));',
     "sql`${jobs.state} NOT IN ('done', 'failed')`;",
     "sql`${jobs.state} not in\n ('done')`;",
     "sql`not (${jobs.state} in ('done', 'failed'))`;",
@@ -222,8 +252,15 @@ refuses(
   "service-limit",
   serviceLimitRule,
   {
-    valid: ["if (size > FILE_BYTES) refuse();", "send(GITHUB_FILE_BYTES);"],
+    valid: [
+      "const X_LIST = [1]; if (X_LIST.includes(size)) keep();",
+      "if (size > FILE_BYTES) refuse();",
+      "send(GITHUB_FILE_BYTES);",
+    ],
     invalid: [
+      "const GITHUB_FILE_BYTES = 100; const most = GITHUB_FILE_BYTES; if (size > most) refuse();",
+      "if (count > LIMITS.github) refuse();",
+      "if (size > MAX_GITHUB_BYTES) refuse();",
       "if (X_POSTS_MAX < posts.length) refuse();",
       "const most = X_POSTS_MAX; if (posts.length > most) refuse();",
       'import { GITHUB_FILE_BYTES as MOST } from "./limits.ts"; if (size > MOST) refuse();',
@@ -243,37 +280,16 @@ refuses(
   { filename: join(REPOSITORY_ROOT, "src/features/github/core/tree.ts"), options: SERVICES },
 );
 
-const FROM_THREE =
-  'import { a } from "./a.ts"; import { b } from "./b.ts"; import { c } from "./c.ts";';
-
-refuses("independent-steps", independentStepsRule, {
-  valid: [
-    FROM_THREE + "async function run() { await a(); await b(); }",
-    FROM_THREE + "async function run() { const x = await a(); await b(x); await c(x); }",
-    'import { a, b, c } from "./a.ts"; async function run() { await a(); await b(); await c(); }',
-    FROM_THREE +
-      'import { bestEffort } from "./log.ts"; async function run() { await bestEffort(a); await bestEffort(b); await bestEffort(c); }',
-  ],
-  invalid: [
-    FROM_THREE + "async function run(now) { await a(now); const d = 1; await b(d); await c(); }",
-    FROM_THREE +
-      "async function run() { await a(); if (due()) await b(); if (late()) { await c(); } }",
-    FROM_THREE + "const run = () => a().then(() => b()).then(c);",
-    FROM_THREE + "async function run() { await a().then(b); await c(); }",
-    FROM_THREE + "const STEPS = [a, b, c]; for (const step of STEPS) { await step(now); }",
-    'import * as a from "./a.ts"; import { b } from "./b.ts"; import { c } from "./c.ts"; async function run() { await a.sweep(); await b.sweep(); await c(); }',
-    FROM_THREE +
-      "async function bestEffort(run) { await run(); } async function run() { await bestEffort(a); await a(); await b(); await c(); }",
-  ],
-});
-
 refuses("lazy-entry", lazyEntryRule, {
   valid: [
+    'const load = async () => { await import("./handlers.ts"); };',
     'import type { Env } from "./ports.ts"; const load = () => import("./handlers.ts");',
     'import { type Env } from "./ports.ts";',
     'export type { Env } from "./ports.ts";',
   ],
   invalid: [
+    'const handlers = (() => import("./handlers.ts"))();',
+    'const handlers = await (async function () { return await import("./handlers.ts"); })();',
     'import { report } from "./log.ts";',
     'import "./setup.ts";',
     'export { Room } from "./room.ts";',

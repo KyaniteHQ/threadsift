@@ -5,23 +5,19 @@ import { beforeAll } from "vitest";
 
 import { watchedStatements } from "./database-connection.ts";
 import { instanceDatabase } from "./instance-database.ts";
-import { rescansOf, shapeOf } from "./statement-plans.ts";
+import { rescansOf } from "./statement-plans.ts";
 
 const NESTED = /^\s*(?:select|with|insert|update|delete)\b.*\bselect\b/isu;
 
 const judged = new Set<string>();
 
 beforeAll(() => {
-  const statements = new Map<string, string>();
+  const statements = new Set<string>();
   const watching = watchedStatements(({ sql }) => {
-    if (!NESTED.test(sql)) return;
+    if (!NESTED.test(sql) || judged.has(sql)) return;
 
-    const shape = shapeOf(sql);
-
-    if (judged.has(shape)) return;
-
-    judged.add(shape);
-    statements.set(shape, sql);
+    judged.add(sql);
+    statements.add(sql);
   });
 
   return () => {
@@ -32,7 +28,7 @@ beforeAll(() => {
     using instance = instanceDatabase();
     using database = new DatabaseSync(instance.file, { readOnly: true });
 
-    const rescans = rescansOf(database, [...statements.values()]);
+    const rescans = rescansOf(database, [...statements]);
 
     assert.ok(rescans.length === 0, rescans.join("\n\n"));
   };

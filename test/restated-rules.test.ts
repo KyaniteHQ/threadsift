@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 
 import { it } from "vitest";
 
-import { restatedLists, sourceFile } from "../tools/restated-lists.ts";
+import { restatedLists } from "../tools/restated-lists.ts";
+import { sourceFile } from "../tools/source-scope.ts";
 import { unevenStateWrites } from "../tools/state-writes.ts";
 
 const FONTS = sourceFile(
@@ -30,6 +31,8 @@ it("refuses the copy in each form that a list can take", () => {
     String.raw`const FONT = /^(?:\/sans\.woff2|\/mono\.woff2)$/u;`,
     'const MORE = [...ICONS, "/sans.woff2", other, "/mono.woff2"];',
     'type Font = "/sans.woff2" | "/mono.woff2";',
+    'const SANS = "/sans.woff2"; const MONO = "/mono.woff2"; const PRELOADED = [SANS, MONO];',
+    'const SANS = "/sans.woff2"; const isFont = (path) => path === SANS || path === "/mono.woff2";',
   ]) {
     assert.equal(restatedLists([FONTS, sourceFile("b.ts", copy)]).length, 1, copy);
   }
@@ -40,6 +43,40 @@ it("fails when it finds nothing to compare", () => {
 
   assert.throws(() => restatedLists(empty), /none was compared/u);
   assert.throws(() => unevenStateWrites(empty), /none was compared/u);
+});
+
+it("refuses a second list of the same words, also without one of them", () => {
+  const scopes = 'export const SCOPES = ["read", "add", "digest", "delete", "reddit"] as const;';
+
+  for (const [first, second] of [
+    [scopes, 'const GRANTED = new Set(["read", "add", "digest", "delete", "reddit"]);'],
+    [scopes, 'const GRANTED = z.enum(["add", "read", "digest", "delete"]);'],
+    [scopes, 'const LABELS = ["read", "add", "digest", "delete", "reddit", "backup"];'],
+    [
+      'const SIZES = ["small", "medium", "large"];',
+      'const LARGE = "large"; const ALL = ["small", "medium", LARGE];',
+    ],
+  ] as const) {
+    const lists = [FONTS, sourceFile("b.ts", first), sourceFile("c.ts", second)];
+
+    assert.equal(restatedLists(lists).length, 1, second);
+  }
+});
+
+it("accepts words in an order of their own, a part of a list, and a short list", () => {
+  assert.deepEqual(
+    restatedLists([
+      FONTS,
+      sourceFile(
+        "b.ts",
+        'const KINDS = ["item", "topic", "index", "log"]; const PAIR = ["on", "off"];',
+      ),
+      sourceFile("c.ts", 'const QUEUE_ORDER = ["log", "item", "index", "topic"];'),
+      sourceFile("d.ts", 'const SHOWN = ["item", "topic"]; const SWITCH = ["on", "off"];'),
+      sourceFile("e.ts", 'const FOUND = ["item", "topic", "missing"];'),
+    ]),
+    [],
+  );
 });
 
 it("accepts a list built from the first one, one shared member, and lists of plain words", () => {
@@ -81,7 +118,32 @@ it("reads the columns of a move from a constant and from a spread", () => {
   }
 });
 
-it("accepts equal moves, moves to different states, and two moves of one module", () => {
+it("judges a second move of one module, the last value of a column, and the scope of a constant", () => {
+  for (const text of [
+    'db.update(runs).set({ state: "held", note }); db.update(runs).set({ state: "held" });',
+    'const CLOSED = { state: "held", note }; const early = () => db.update(runs).set({ state: "held" }); db.update(runs).set(CLOSED);',
+    'db.update(runs).set({ state: "held", note }); db.update(runs).set({ state: "open", ...{ state: "held" } });',
+    'function stop() { const next = "held"; db.update(runs).set({ state: next, note }); } function go() { const next = "held"; db.update(runs).set({ state: next }); }',
+    'db.update(runs).set({ runState: "held", note }); db.update(runs).set({ runState: "held" });',
+  ]) {
+    assert.equal(unevenStateWrites([sourceFile("a.ts", text)]).length, 1, text);
+  }
+});
+
+it("keeps apart two constants of one name, and two values that one row gives a column", () => {
+  assert.deepEqual(
+    unevenStateWrites([
+      sourceFile(
+        "a.ts",
+        'function stop() { const next = "held"; db.update(runs).set({ state: next, note }); } function go() { const next = "open"; db.update(runs).set({ state: next }); }',
+      ),
+      sourceFile("b.ts", 'db.update(runs).set({ ...{ state: "held" }, state: "open" });'),
+    ]),
+    [],
+  );
+});
+
+it("accepts equal moves, moves to different states, and moves built on one constant", () => {
   assert.deepEqual(
     unevenStateWrites([
       move("a.ts", FULL),
@@ -89,7 +151,7 @@ it("accepts equal moves, moves to different states, and two moves of one module"
       move("c.ts", 'state: "failed", failure: reason'),
       sourceFile(
         "d.ts",
-        'db.update(runs).set({ state: "held", note }); db.update(runs).set({ state: "held" });',
+        'const HELD = { state: "held", at } as const; db.update(runs).set({ ...HELD, note }); db.update(runs).set(HELD);',
       ),
     ]),
     [],

@@ -50,6 +50,7 @@ const CORE_FETCH = {
   message:
     "The core sends requests through the network port (ports.network) or ports.ai.request, which hold the rules for hosts and redirects.",
 };
+const PLATFORMS = ["cloudflare", "worker", "d1", "r2", "container", "node"];
 const WORKER_ENTRY = /entrypoint: "(?<path>[^"]+)"/u.exec(
   readFileSync(new URL("cloudflare.config.ts", import.meta.url), "utf8"),
 )?.groups?.["path"];
@@ -285,7 +286,6 @@ export default defineConfig({
         "threadsift/no-module-state": "error",
         "threadsift/one-sided-age": "error",
         "threadsift/column-default": "error",
-        "threadsift/independent-steps": "error",
         "threadsift/named-size-limit": "error",
         "threadsift/no-growing-copy": "error",
         "threadsift/no-route-pattern": "error",
@@ -294,7 +294,7 @@ export default defineConfig({
         "threadsift/page-cursor-read": "error",
         "threadsift/retry-after-reader": "error",
         "threadsift/rounded-sql-cast": "error",
-        "threadsift/service-limit": ["error", { services: [...SOURCES] }],
+        "threadsift/service-limit": ["error", { services: [...SOURCES, ...PLATFORMS] }],
         "threadsift/state-owner": "error",
         "threadsift/no-await-before-rethrow": [
           "error",

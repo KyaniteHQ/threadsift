@@ -40,9 +40,17 @@ export const noSqlExclusionListRule = defineRule({
         : "";
 
     const differingColumn = (node: ESTree.Node): ReadonlyArray<string> => {
-      if (node.type !== "CallExpression" || calledAs(node) !== "ne") return [];
+      if (node.type !== "CallExpression") return [];
 
-      const [column, value] = node.arguments;
+      const [first] = node.arguments;
+      const compared =
+        calledAs(node) === "not" && first?.type === "CallExpression" && calledAs(first) === "eq"
+          ? first
+          : node;
+
+      if (compared === node && calledAs(node) !== "ne") return [];
+
+      const [column, value] = compared.arguments;
 
       return column !== undefined && value?.type === "Literal" && typeof value.value === "string"
         ? [context.sourceCode.getText(column)]
@@ -60,13 +68,16 @@ export const noSqlExclusionListRule = defineRule({
       },
       CallExpression(node) {
         const name = calledAs(node);
-        const [, list] = node.arguments;
+        const [first, second] = node.arguments;
+        const isInverted =
+          name === "not" && first?.type === "CallExpression" && calledAs(first) === "inArray";
+        const list = isInverted ? first.arguments[1] : second;
         const columns =
           name === "and" ? node.arguments.flatMap((part) => differingColumn(part)) : [];
 
         if (
           new Set(columns).size < columns.length ||
-          (name === "notInArray" && list !== undefined && holdsTexts(context, list))
+          ((isInverted || name === "notInArray") && list !== undefined && holdsTexts(context, list))
         ) {
           context.report({ node, messageId: "excluded" });
         }

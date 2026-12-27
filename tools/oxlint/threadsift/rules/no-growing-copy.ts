@@ -85,6 +85,14 @@ function spreadNames(elements: ReadonlyArray<ESTree.Node | null>): ReadonlyArray
 function copied(context: Context, value: ESTree.Node): ReadonlyArray<string> {
   const made = sourceOf(context, value);
 
+  if (made.type === "ConditionalExpression") {
+    return [made.consequent, made.alternate].flatMap((arm) => copied(context, arm));
+  }
+
+  if (made.type === "LogicalExpression") {
+    return [made.left, made.right].flatMap((arm) => copied(context, arm));
+  }
+
   if (made.type === "ArrayExpression") {
     return made.elements.length < 2 ? [] : spreadNames(made.elements);
   }

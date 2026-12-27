@@ -31,6 +31,36 @@ export function sourceOf(context: Context, node: ESTree.Node, depth = 0): ESTree
     : bare;
 }
 
+export function argumentsOf(context: Context, node: ESTree.Node): ReadonlyArray<ESTree.Node> {
+  const bare = withoutTypes(node);
+
+  if (bare.type !== "Identifier") return [];
+
+  const { type, node: owner } = definitionOf(context, bare) ?? {};
+
+  if (type !== "Parameter" || owner === undefined || !("params" in owner)) return [];
+
+  const at = owner.params.findIndex((parameter) => {
+    const bound = parameter.type === "AssignmentPattern" ? parameter.left : parameter;
+
+    return bound.type === "Identifier" && bound.name === bare.name;
+  });
+  const [called] =
+    owner.type === "FunctionDeclaration"
+      ? context.sourceCode.getDeclaredVariables(owner)
+      : owner.parent.type === "VariableDeclarator"
+        ? context.sourceCode.getDeclaredVariables(owner.parent)
+        : [];
+
+  return (called?.references ?? []).flatMap(({ identifier: { parent } }) =>
+    parent?.type === "CallExpression" &&
+    parent.callee.type === "Identifier" &&
+    parent.callee.name === called?.name
+      ? (parent.arguments[at] ?? [])
+      : [],
+  );
+}
+
 export function importedName(context: Context, name: Name): string {
   const { node } = definitionOf(context, name) ?? {};
 

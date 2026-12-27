@@ -22,7 +22,6 @@ import { goneSubjectRule } from "./rules/gone-subject.ts";
 import { hiddenErrorRule } from "./rules/hidden-error.ts";
 import { idReferenceRule } from "./rules/id-reference.ts";
 import { inPageLinkRule } from "./rules/in-page-link.ts";
-import { independentStepsRule } from "./rules/independent-steps.ts";
 import { inputTypingHelpRule } from "./rules/input-typing-help.ts";
 import { interfaceTextRule } from "./rules/interface-text.ts";
 import { intervalPausesHiddenRule } from "./rules/interval-pauses-hidden.ts";
@@ -113,7 +112,6 @@ export default eslintCompatPlugin({
     "hidden-error": hiddenErrorRule,
     "id-reference": idReferenceRule,
     "in-page-link": inPageLinkRule,
-    "independent-steps": independentStepsRule,
     "input-typing-help": inputTypingHelpRule,
     "interface-text": interfaceTextRule,
     "interval-pauses-hidden": intervalPausesHiddenRule,

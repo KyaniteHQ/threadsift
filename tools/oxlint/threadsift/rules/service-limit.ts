@@ -1,17 +1,45 @@
 import { defineRule } from "@oxlint/plugins";
-import type { ESTree } from "@oxlint/plugins";
+import type { Context, ESTree } from "@oxlint/plugins";
 import { z } from "zod";
 
-import { repositoryPath } from "../shared/bindings.ts";
-import { importedName, methodOf, sourceOf } from "../shared/const-source.ts";
+import { definitionOf, repositoryPath } from "../shared/bindings.ts";
+import { importedName, methodOf, nameOfKey, withoutTypes } from "../shared/const-source.ts";
 
-const LIMIT = /^(?<service>[A-Z][A-Z0-9]*)_(?:[A-Z0-9]+_)*(?:BYTES|MAX|LIMIT|LIMITS|SIZE)$/u;
+const LIMIT = /(?:^|[_.])(?:BYTES|MAX|LIMITS?|SIZE|ENTRIES|LENGTH|CHARACTERS)(?:$|[_.])/u;
+
+const ADAPTERS = /^src\/targets\//u;
+
+const MAX_ALIAS_DEPTH = 4;
 
 const COMPARED = new Set(["<", ">", "<=", ">="]);
 
-const BOUNDS = new Set(["min", "max", "length", "maxLength", "take"]);
+const BOUNDS = new Set(["min", "max", "length", "maxLength", "take", "limit"]);
 
 const OptionsSchema = z.tuple([z.object({ services: z.array(z.string()) })]);
+
+function limitNames(context: Context, node: ESTree.Node, depth = 0): ReadonlyArray<string> {
+  const limit = withoutTypes(node);
+
+  if (depth > MAX_ALIAS_DEPTH) return [];
+  if (limit.type === "MemberExpression") {
+    const member = nameOfKey(limit.property);
+
+    return member === null
+      ? []
+      : limitNames(context, limit.object, depth).map((name) => `${name}.${member}`);
+  }
+
+  if (limit.type !== "Identifier") return [];
+
+  const { node: declared } = definitionOf(context, limit) ?? {};
+
+  return [
+    importedName(context, limit),
+    ...(declared?.type === "VariableDeclarator" && declared.init !== null
+      ? limitNames(context, declared.init, depth + 1)
+      : []),
+  ];
+}
 
 export const serviceLimitRule = defineRule({
   meta: {
@@ -32,18 +60,19 @@ export const serviceLimitRule = defineRule({
   },
   createOnce(context) {
     const judge = (node: ESTree.Node): void => {
-      const source = sourceOf(context, node);
-
-      if (source.type !== "Identifier") return;
-
-      const limit = importedName(context, source);
-      const service = LIMIT.exec(limit)?.groups?.["service"]?.toLowerCase();
+      const path = repositoryPath(context.filename);
       const [{ services }] = OptionsSchema.parse(context.options);
 
-      if (service === undefined || !services.includes(service)) return;
-      if (repositoryPath(context.filename).split(/[/.-]/u).includes(service)) return;
+      for (const limit of limitNames(context, node)) {
+        const service = limit.split(/[_.]/u).find((word) => services.includes(word.toLowerCase()));
 
-      context.report({ node, messageId: "shared", data: { limit, service } });
+        if (service === undefined || !LIMIT.test(limit) || ADAPTERS.test(path)) continue;
+        if (path.split(/[/.-]/u).includes(service.toLowerCase())) continue;
+
+        context.report({ node, messageId: "shared", data: { limit, service } });
+
+        return;
+      }
     };
 
     return {

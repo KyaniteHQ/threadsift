@@ -20,11 +20,19 @@ const FUNCTION_TABLE = /VIRTUAL TABLE/u;
 const LOOKED_UP_IN = "CREATE BLOOM FILTER";
 const ONE_ROW = /"id" = 1\)/u;
 const SORTED = "USE TEMP B-TREE FOR ORDER BY";
-const LIMITED = /\blimit\b/iu;
+const LIST_OPENED = /\bjson_(?:each|tree)\s*\(/giu;
+
+const LIMITED = /\blimit\b/giu;
+const RANGED_SEARCH = /^SEARCH (?<name>\S+)(?!.*=\?).*[<>]\?/u;
+const PASSED_THROUGH = /^(?:COMPOUND|LEFT-MOST|UNION|CO-ROUTINE|MERGE|LEFT|RIGHT|INDEX|MULTI)/u;
+const COUNTED = /^\s*select\s+(?:count|sum|total|avg|min|max|group_concat|json_group_array)\s*\(/iu;
 const UNKNOWN_HERE = /no such (?:table|column|index)/u;
 
 const LIST_REBUILT =
   "the argument of this json_each is a subquery, which builds the whole list again for every row. Build the list once in a materialized CTE, or read the stored rows";
+const LIST_PER_ROW =
+  "this list is parsed again for every pair of rows. Join json_each once, or build the list in a materialized CTE";
+
 const LIST_DRIVES =
   "SQLite goes through this whole IN list for every row instead of looking the row up in it. Write +column in (...), so that the other condition leads and the list is only looked into";
 const TABLE_SCANNED =
@@ -91,10 +99,41 @@ function stepsOf(database: DatabaseSync, statement: string): Planned["under"] | 
   }
 }
 
+function listArguments(statement: string, alias: string): ReadonlyArray<string> {
+  return [...statement.matchAll(LIST_OPENED)].flatMap(({ 0: opened, index }) => {
+    const start = index + opened.length;
+    let depth = 1;
+    let end = start;
+
+    for (; end < statement.length && depth > 0; end += 1) {
+      if (statement[end] === "(") depth += 1;
+      if (statement[end] === ")") depth -= 1;
+    }
+
+    const isNamed = new RegExp(String.raw`^\s*(?:as\s+)?"?${alias}"?\b`, "iu").test(
+      statement.slice(end),
+    );
+
+    return isNamed ? [statement.slice(start, end)] : [];
+  });
+}
+
+function readNames(steps: ReadonlyArray<Step>): ReadonlyArray<string> {
+  return steps.flatMap(({ detail }) => READ.exec(detail)?.groups?.["name"] ?? []);
+}
+
+function isOfRow(statement: string, step: Step, rows: ReadonlyArray<string>): boolean {
+  const alias = SCANNED.exec(step.detail)?.groups?.["name"] ?? "";
+
+  return listArguments(statement, alias).some((argument) =>
+    rows.some((name) => new RegExp(String.raw`\b${name}"?\.`, "u").test(argument)),
+  );
+}
+
 function rescansIn({ tables, under, statement }: Planned): ReadonlyArray<string> {
   const found: Array<string> = [];
 
-  const judge = (step: Step, next: Step | undefined): void => {
+  const judge = (step: Step, next: Step | undefined, rows: ReadonlyArray<string> | null): void => {
     if (LISTED.test(step.detail)) {
       const looksUp = under.get(step.id)?.some(({ detail }) => detail === LOOKED_UP_IN) === true;
 
@@ -105,24 +144,29 @@ function rescansIn({ tables, under, statement }: Planned): ReadonlyArray<string>
 
     if (FUNCTION_TABLE.test(step.detail)) {
       if (next !== undefined && ARGUMENT.test(next.detail)) found.push(LIST_REBUILT);
+      else if (rows !== null && !isOfRow(statement, step, rows)) found.push(LIST_PER_ROW);
     } else if (scansGrowing(step, statement, tables)) {
       found.push(`${step.detail}: ${TABLE_SCANNED}`);
     }
   };
 
-  const visit = (step: Step, outerPerRow: boolean): void => {
+  const visit = (step: Step, isPerRow: boolean, rows: ReadonlyArray<string> | null): void => {
     const starts = PER_ROW.test(step.detail);
-    const perRow = starts || (outerPerRow && !RUNS_ONCE.test(step.detail));
+    const repeats = starts || (isPerRow && !RUNS_ONCE.test(step.detail));
     const inside = under.get(step.id) ?? [];
 
-    if (starts || (perRow && BRANCH.test(step.detail))) {
-      for (const [at, child] of inside.entries()) judge(child, inside[at + 1]);
+    if (starts || (repeats && BRANCH.test(step.detail))) {
+      for (const [at, child] of inside.entries()) {
+        judge(child, inside[at + 1], starts ? rows : null);
+      }
     }
 
-    for (const child of inside) visit(child, perRow);
+    const ownRows = starts ? readNames(inside) : rows;
+
+    for (const child of inside) visit(child, repeats, repeats ? ownRows : null);
   };
 
-  for (const step of under.get(0) ?? []) visit(step, false);
+  for (const step of under.get(0) ?? []) visit(step, false, null);
 
   for (const steps of under.values()) {
     for (const [at, step] of steps.entries()) {
@@ -137,21 +181,50 @@ function rescansIn({ tables, under, statement }: Planned): ReadonlyArray<string>
   return found;
 }
 
+function streamedSteps({ under }: Planned): ReadonlySet<Step> {
+  const streamed = new Set<Step>();
+
+  const follow = (parent: number): void => {
+    for (const step of under.get(parent) ?? []) {
+      streamed.add(step);
+      if (PASSED_THROUGH.test(step.detail)) follow(step.id);
+    }
+  };
+
+  follow(0);
+
+  return streamed;
+}
+
 function sortedReadsIn({ tables, under, statement }: Planned): ReadonlyArray<string> {
   return [...under.values()].flatMap((steps) =>
     steps.some(({ detail }) => detail === SORTED)
-      ? steps.flatMap((step) =>
-          scansGrowing(step, statement, tables) ? [`${step.detail}: ${ALL_SORTED}`] : [],
-        )
+      ? steps
+          .filter(({ detail }) => READ.test(detail))
+          .slice(0, 1)
+          .flatMap((step) =>
+            scansGrowing(step, statement, tables) ||
+            growingRead(RANGED_SEARCH, step, statement, tables)
+              ? [`${step.detail}: ${ALL_SORTED}`]
+              : [],
+          )
       : [],
   );
 }
 
-function wholeReadsIn({ tables, under, statement }: Planned): ReadonlyArray<string> {
+function wholeReadsIn(planned: Planned): ReadonlyArray<string> {
+  const { tables, under, statement } = planned;
+  const limits = [...statement.matchAll(LIMITED)].length;
+  const streamed = limits === 0 || COUNTED.test(statement) ? null : streamedSteps(planned);
+
+  if (limits > 1) return [];
+
   return [...under.values()]
     .flat()
     .flatMap((step) =>
-      scansGrowing(step, statement, tables) ? [`${step.detail}: ${READ_AGAIN}`] : [],
+      scansGrowing(step, statement, tables) && streamed?.has(step) !== true
+        ? [`${step.detail}: ${READ_AGAIN}`]
+        : [],
     );
 }
 
@@ -175,15 +248,15 @@ function advised(
 ): ReadonlyArray<string> {
   const tables = growingTables(database);
 
-  return statements.flatMap((statement) => {
+  const advice = statements.flatMap((statement) => {
     const under = stepsOf(database, statement);
 
     return under === null
       ? []
-      : [...new Set(judge({ tables, under, statement }))].map(
-          (advice) => `${advice}. In: ${shapeOf(statement)}`,
-        );
+      : judge({ tables, under, statement }).map((found) => `${found}. In: ${shapeOf(statement)}`);
   });
+
+  return [...new Set(advice)];
 }
 
 export function rescansOf(database: DatabaseSync, statements: ReadonlyArray<string>) {
@@ -193,15 +266,11 @@ export function rescansOf(database: DatabaseSync, statements: ReadonlyArray<stri
 export function sortedReadsOf(database: DatabaseSync, statements: ReadonlyArray<string>) {
   return advised(
     database,
-    statements.filter((statement) => LIMITED.test(statement)),
+    statements.filter((statement) => statement.search(LIMITED) !== -1),
     sortedReadsIn,
   );
 }
 
 export function wholeReadsOf(database: DatabaseSync, statements: ReadonlyArray<string>) {
-  return advised(
-    database,
-    statements.filter((statement) => !LIMITED.test(statement)),
-    wholeReadsIn,
-  );
+  return advised(database, statements, wholeReadsIn);
 }

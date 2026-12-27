@@ -6,6 +6,11 @@ import { methodOf, nameOfKey, sourceOf } from "../shared/const-source.ts";
 
 const DIGITS_ONLY = /^\^?(?:\[[0-9-]+\]|\\d|[0-9]|\{[0-9,]+\}|[*+?|()]|\(\?:)+\$?$/u;
 
+const ID_PATTERN = /^\^\[1-9\](?:\\d|\[0-9\])(?:[*+]|\{\d,1[4-9]\})\$$/u;
+const PARSERS = new Set(["parseInt", "parseFloat"]);
+const JUDGES = new Set(["isInteger", "isSafeInteger", "isNaN", "isFinite"]);
+const BINARY_RADIX = new Set<unknown>([2, 8, 16]);
+const READS_CONFIG = /^src\/targets\/|^src\/core\/contract\/canonical-number\.ts$/u;
 const READERS = new Set(["Number", "parseInt", "parseFloat"]);
 
 const READS_REQUESTS = /^src\/core\/contract\/|\/http\//u;
@@ -64,17 +69,60 @@ function readsNumber(context: Context, change: ESTree.Node | undefined): boolean
   );
 }
 
+function isTextOnly({ parent }: ESTree.Node): boolean {
+  return parent?.type === "CallExpression" && methodOf(parent) === "regex";
+}
+
+function isOwnReader(context: Context, node: ESTree.CallExpression): boolean {
+  const { callee } = node;
+  const [text, radix] = node.arguments;
+  const isPlain = callee.type === "Identifier";
+  const isOfNumber =
+    callee.type === "MemberExpression" &&
+    callee.object.type === "Identifier" &&
+    callee.object.name === "Number";
+  const name = isPlain ? callee.name : isOfNumber ? (methodOf(node) ?? "") : "";
+
+  if (PARSERS.has(name)) {
+    return !(radix?.type === "Literal" && BINARY_RADIX.has(radix.value));
+  }
+
+  const made = JUDGES.has(name) && text !== undefined ? sourceOf(context, text) : null;
+
+  return (
+    made?.type === "CallExpression" &&
+    made.callee.type === "Identifier" &&
+    made.callee.name === "Number"
+  );
+}
+
 export const numberTextReaderRule = defineRule({
   meta: {
     type: "problem",
-    docs: { description: "Refuse a Zod schema that reads a number from text by its own rule." },
+    docs: { description: "Refuse a number read from text by its own rule." },
     messages: {
       own: "Read a number from text with CanonicalNumberTextSchema (src/core/contract/canonical-number.ts). A rule of its own accepts other numbers than the rest of the app, so an address that one part makes is refused by another.",
     },
   },
   createOnce(context) {
+    const readsConfig = (): boolean => READS_CONFIG.test(repositoryPath(context.filename));
+
     return {
+      Literal(node) {
+        if (
+          "regex" in node &&
+          ID_PATTERN.test(node.regex.pattern) &&
+          !isTextOnly(node) &&
+          !readsConfig()
+        ) {
+          context.report({ node, messageId: "own" });
+        }
+      },
       CallExpression(node) {
+        if (isOwnReader(context, node) && !readsConfig()) {
+          context.report({ node, messageId: "own" });
+        }
+
         if (
           node.callee.type === "MemberExpression" &&
           methodOf(node) === "transform" &&

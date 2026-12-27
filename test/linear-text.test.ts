@@ -4,13 +4,17 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { Visitor, parseSync } from "vite";
+import type { ESTree } from "vite";
 import { it } from "vitest";
 import { z } from "zod";
 
 const ROOT = join(import.meta.dirname, "..");
 
-const TEXT_READER =
-  /export function (?<name>\w+)\(\s*\w+: string(?: \| (?:null|undefined))?,?\s*\)/gu;
+const TEXT_TYPES: ReadonlySet<string> = new Set([
+  "TSStringKeyword",
+  "TSNullKeyword",
+  "TSUndefinedKeyword",
+]);
 
 const REPEATED = [" ", "\n", ".", "www.", "/", "&amp;", '"', "[", "*", "_", "`", "<b>"];
 
@@ -58,9 +62,59 @@ function growth(read: Reader, text: (size: number) => string): number {
   return 1;
 }
 
+function takesOnlyText([first, ...others]: ReadonlyArray<ESTree.ParamPattern>): boolean {
+  const type = first?.type === "Identifier" ? first.typeAnnotation?.typeAnnotation : null;
+  const parts = type?.type === "TSUnionType" ? type.types : [type];
+
+  return (
+    parts.some((part) => part?.type === "TSStringKeyword") &&
+    parts.every((part) => part !== null && part !== undefined && TEXT_TYPES.has(part.type)) &&
+    others.every(
+      (other) => other.type === "AssignmentPattern" || ("optional" in other && other.optional),
+    )
+  );
+}
+
+function textReadersOf(path: string, source: string): ReadonlyArray<string> {
+  const names: Array<string> = [];
+
+  new Visitor({
+    ExportNamedDeclaration({ declaration }) {
+      if (declaration?.type === "FunctionDeclaration") {
+        if (declaration.id !== null && takesOnlyText(declaration.params)) {
+          names.push(declaration.id.name);
+        }
+      } else if (declaration?.type === "VariableDeclaration") {
+        for (const { id, init } of declaration.declarations) {
+          const isFunction =
+            init?.type === "ArrowFunctionExpression" || init?.type === "FunctionExpression";
+
+          if (isFunction && id.type === "Identifier" && takesOnlyText(init.params)) {
+            names.push(id.name);
+          }
+        }
+      }
+    },
+  }).visit(parseSync(path, source).program);
+
+  return names;
+}
+
+it("finds the exported readers of one text in each form of a function", () => {
+  const source = `
+    export function first(text: string): string { return text; }
+    export const second = (text: string | null) => text;
+    export const third = function (text: string, max = 3) { return text; };
+    export const count = (size: number) => size;
+    export function both(text: string, other: string) { return text + other; }
+    const hidden = (text: string) => text;`;
+
+  assert.deepEqual(textReadersOf("a.ts", source), ["first", "second", "third"]);
+});
+
 async function readersOf(path: string): Promise<ReadonlyArray<readonly [string, Reader]>> {
   const source = readFileSync(join(ROOT, path), "utf8");
-  const names = [...source.matchAll(TEXT_READER)].map(({ groups }) => groups?.["name"] ?? "");
+  const names = textReadersOf(path, source);
 
   if (names.length === 0 || PARSES_MARKDOWN.test(source)) return [];
 

@@ -13,6 +13,28 @@ const EMPTY = new Set<unknown>(["", "{}", "[]"]);
 
 const ZERO_OR_ONE = 1;
 
+const SCALES = new Set(["*", "+", "**", "/"]);
+
+function numberOf(context: Context, value: ESTree.Node): number | null {
+  const made = sourceOf(context, value);
+
+  if (made.type === "Literal") return typeof made.value === "number" ? made.value : null;
+  if (made.type === "UnaryExpression") return made.operator === "-" ? -1 : null;
+  if (made.type === "ArrowFunctionExpression") return numberOf(context, made.body);
+
+  if (made.type === "TaggedTemplateExpression") {
+    const text = made.quasi.quasis.map(({ value: part }) => part.raw).join("?");
+
+    return text.trim() === "" || Number.isNaN(Number(text)) ? null : Number(text);
+  }
+
+  if (made.type !== "BinaryExpression" || !SCALES.has(made.operator)) return null;
+
+  const sides = [made.left, made.right].map((side) => numberOf(context, side));
+
+  return sides.includes(null) ? null : Number.POSITIVE_INFINITY;
+}
+
 function columnOf(context: Context, expression: ESTree.Node): ESTree.CallExpression | null {
   const made = sourceOf(context, expression);
 
@@ -49,7 +71,9 @@ export const columnDefaultRule = defineRule({
 
       if (TEXT.has(kind)) return !listsValues(column) && !EMPTY.has(chosen);
 
-      return NUMBERS.has(kind) && typeof chosen === "number" && chosen > ZERO_OR_ONE;
+      const number = value === undefined ? null : numberOf(context, value);
+
+      return NUMBERS.has(kind) && number !== null && (number < 0 || number > ZERO_OR_ONE);
     };
 
     return {

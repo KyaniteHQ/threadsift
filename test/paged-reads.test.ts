@@ -17,7 +17,13 @@ const NUMBERS = `with recursive n(i) as (select 1 union all select i + 1 from n 
 const VALUES: Readonly<Record<string, string>> = { key: "topic 1" };
 
 const ParametersSchema = z
-  .array(z.object({ name: z.string(), in: z.enum(["path", "query", "header"]) }))
+  .array(
+    z.object({
+      name: z.string(),
+      in: z.enum(["path", "query", "header"]),
+      schema: z.looseObject({ enum: z.array(z.string()).optional() }),
+    }),
+  )
   .default([]);
 
 const DocumentSchema = z.object({
@@ -30,7 +36,9 @@ const DocumentSchema = z.object({
   ),
 });
 
-const PageSchema = z.object({ next: z.string().nullable() });
+const PageSchema = z.looseObject({ next: z.string().nullable() });
+
+const ORDER = /^(?:sort|order)/iu;
 
 const READ = /^\s*(?:select|with)\b/iu;
 
@@ -49,11 +57,20 @@ function seed(instance: Instance): void {
   }
 }
 
-function moved(first: ReadonlyArray<string>, later: ReadonlyArray<string>): ReadonlyArray<string> {
+type Parameter = z.infer<typeof ParametersSchema>[number];
+
+function changed(
+  first: ReadonlyArray<string>,
+  later: ReadonlyArray<string>,
+): ReadonlyArray<string> {
   return [
     ...first.filter((statement) => !later.includes(statement)),
     ...later.filter((statement) => !first.includes(statement)),
   ];
+}
+
+function ordersOf({ name, schema }: Readonly<Parameter>): ReadonlyArray<string> {
+  return ORDER.test(name) ? (schema.enum ?? []).map((value) => `${name}=${value}`) : [];
 }
 
 describe("a page of a long list costs a page, not the library", () => {
@@ -72,25 +89,32 @@ describe("a page of a long list costs a page, not the library", () => {
     using _ = watchedStatements(({ sql }) => {
       if (READ.test(sql)) statements.push(sql);
     });
-    const { next } = await instance.read("GET", path, PageSchema);
+    const page = await instance.read("GET", path, PageSchema);
 
     assert.notEqual(statements.length, 0, `${path}: no statement was seen, so no plan is judged`);
 
-    return { next, statements };
+    return { page, statements };
   }
 
   it("answers every documented list from an index, and counts the library with the first page only", async () => {
     const { paths } = DocumentSchema.parse(
       JSON.parse((await instance.send("GET", "/api/openapi.json")).body),
     );
-    const lists = Object.entries(paths).filter(([, { parameters, get }]) =>
-      [...parameters, ...(get?.parameters ?? [])].some(({ name }) => name === "cursor"),
-    );
+    const lists = Object.entries(paths).flatMap(([route, { parameters, get }]) => {
+      const asked = [...parameters, ...(get?.parameters ?? [])];
+
+      return asked.some(({ name }) => name === "cursor")
+        ? [{ route, orders: ["", ...asked.flatMap((parameter) => ordersOf(parameter))] }]
+        : [];
+    });
+
     using database = new DatabaseSync(instance.databaseFile, { readOnly: true });
 
     assert.notEqual(lists.length, 0);
 
-    for (const [route] of lists) {
+    const slow: Array<string> = [];
+
+    for (const { route, orders } of lists) {
       const path = route.replaceAll(/\{(?<name>\w+)\}/gu, (_, name: string) => {
         const value = VALUES[name];
 
@@ -98,20 +122,29 @@ describe("a page of a long list costs a page, not the library", () => {
 
         return encodeURIComponent(value);
       });
-      const first = await pageOf(path);
 
-      assert.ok(first.next !== null, `${route}: seed more rows than one page holds`);
+      for (const order of orders) {
+        const asked = `${path}?${order}`;
+        const first = await pageOf(asked);
+        const { next } = first.page;
 
-      const later = await pageOf(`${path}?cursor=${encodeURIComponent(first.next)}`);
+        assert.ok(next !== null, `${asked}: seed more rows than one page holds`);
 
-      assert.deepEqual(
-        [
-          ...sortedReadsOf(database, moved(first.statements, later.statements)),
+        const later = await pageOf(`${asked}&cursor=${encodeURIComponent(next)}`);
+        const paged = changed(first.statements, later.statements);
+
+        assert.ok(paged.length > 0, `${asked}: both pages ask the same, so no list is judged`);
+        assert.notDeepEqual(later.page, first.page, `${asked}: the cursor goes nowhere`);
+
+        const advice = [
+          ...sortedReadsOf(database, paged),
           ...wholeReadsOf(database, later.statements),
-        ],
-        [],
-        route,
-      );
+        ];
+
+        slow.push(...advice.map((found) => `${asked} ${found}`));
+      }
     }
+
+    assert.deepEqual(slow, []);
   });
 });
