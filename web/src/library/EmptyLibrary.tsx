@@ -1,6 +1,5 @@
 import { IMPORT_PATH } from "../base/address.ts";
-import { DEMO_TEXT, EMPTY_LIST } from "../base/text.ts";
-import { IMPORT_START } from "../base/text.ts";
+import { DEMO_TEXT, EMPTY_LIST, IMPORT_START } from "../base/text.ts";
 import { useVisitor } from "../data/database-context.ts";
 import { InternalLink } from "../kit/InternalLink.tsx";
 import { PlaceLink } from "../kit/PlaceLink.tsx";

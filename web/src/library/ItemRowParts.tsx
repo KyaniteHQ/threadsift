@@ -28,6 +28,8 @@ export function rowIds(base: string): RowIds {
   };
 }
 
+type StatusProps = Readonly<{ item: Item; ids: RowIds; tryAgain: (item: Item) => void }>;
+
 function NoteText({
   icon,
   children,
@@ -40,11 +42,7 @@ function NoteText({
   );
 }
 
-function Retry({
-  item,
-  ids,
-  tryAgain,
-}: Readonly<{ item: Item; ids: RowIds; tryAgain: (item: Item) => void }>) {
+function Retry({ item, ids, tryAgain }: StatusProps) {
   const retry = useCallback(() => {
     tryAgain(item);
   }, [item, tryAgain]);
@@ -62,11 +60,7 @@ function Retry({
   );
 }
 
-function Failed({
-  item,
-  ids,
-  tryAgain,
-}: Readonly<{ item: Item; ids: RowIds; tryAgain: (item: Item) => void }>) {
+function Failed({ item, ids, tryAgain }: StatusProps) {
   return (
     <div className="it-note">
       <NoteText icon="warn">{itemNotice(item)}</NoteText>
@@ -112,11 +106,7 @@ function hasFailure(item: Readonly<Item>): boolean {
   return item.retry !== null || (item.xNote !== null && item.status !== "processing");
 }
 
-export function Status({
-  item,
-  ids,
-  tryAgain,
-}: Readonly<{ item: Item; ids: RowIds; tryAgain: (item: Item) => void }>) {
+export function Status({ item, ids, tryAgain }: StatusProps) {
   const failed = hasFailure(item) ? <Failed item={item} ids={ids} tryAgain={tryAgain} /> : null;
 
   return (
