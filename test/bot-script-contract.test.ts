@@ -142,7 +142,13 @@ const routedIn = (script: string) => new Set(labelsIn(script, true));
 function commandsIn(script: string): ReadonlyArray<string> {
   const compared = Array.from(
     script.matchAll(/"\$command" [!=]= (?<name>[a-z-]+)/gu),
-    ({ groups }) => groups?.["name"] ?? "",
+    ({ groups }) => {
+      const name = groups?.["name"];
+
+      assert.ok(name !== undefined);
+
+      return name;
+    },
   );
 
   return [...new Set([...compared, ...labelsIn(script, false), ...routedIn(script)])].toSorted();

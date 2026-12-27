@@ -42,10 +42,10 @@ import { onePathReaderRule } from "./rules/one-path-reader.ts";
 import { oneSidedAgeRule } from "./rules/one-sided-age.ts";
 import { pageStateAnswersRule } from "./rules/page-state-answers.ts";
 import { pairedLayoutCleanupRule } from "./rules/paired-layout-cleanup.ts";
+import { pickedAnswerFieldsRule } from "./rules/picked-answer-fields.ts";
 import { playwrightLocatorRule } from "./rules/playwright-locator.ts";
 import { playwrightMeasureRule } from "./rules/playwright-measure.ts";
 import { playwrightStepOrderRule } from "./rules/playwright-step-order.ts";
-import { pickedAnswerFieldsRule } from "./rules/picked-answer-fields.ts";
 import { stablePagePartsRule } from "./rules/stable-page-parts.ts";
 import { stateOwnerRule } from "./rules/state-owner.ts";
 import { staticImportSourceRule } from "./rules/static-import-source.ts";
@@ -53,7 +53,6 @@ import { testCleanupRule } from "./rules/test-cleanup.ts";
 import { testClockRule } from "./rules/test-clock.ts";
 import { testProofRule } from "./rules/test-proof.ts";
 import { testWaitRule } from "./rules/test-wait.ts";
-import { storedAddressRule } from "./rules/stored-address.ts";
 import { traversalMarksItselfRule } from "./rules/traversal-marks-itself.ts";
 
 export default eslintCompatPlugin({
