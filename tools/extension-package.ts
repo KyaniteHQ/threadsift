@@ -14,6 +14,7 @@ import {
   STORE_FILES,
   WXT_OUTPUT,
   extensionRelease,
+  messageOf,
   storeFile,
   zipName,
 } from "./extension-files.ts";
@@ -276,7 +277,7 @@ try {
 } catch (error) {
   removeStoreFiles();
   process.stderr.write(
-    `${error instanceof Error ? error.message : String(error)}\nThe store zips and the source archive were removed.\n`,
+    `${messageOf(error)}\nThe store zips and the source archive were removed.\n`,
   );
   process.exitCode = 1;
 } finally {

@@ -1,7 +1,13 @@
 import { createHash, createPrivateKey, createPublicKey, createSign } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 
-import { committedPublicKey, crxFile, extensionRelease, storeFile } from "./extension-files.ts";
+import {
+  committedPublicKey,
+  crxFile,
+  extensionRelease,
+  messageOf,
+  storeFile,
+} from "./extension-files.ts";
 import type { Release } from "./extension-files.ts";
 import { ReleaseError, TAG_PREFIX, parseVersion } from "./release-versions.ts";
 
@@ -123,6 +129,6 @@ function main(): void {
 try {
   main();
 } catch (error) {
-  process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+  process.stderr.write(`${messageOf(error)}\n`);
   process.exitCode = 1;
 }

@@ -55,10 +55,7 @@ export function answeredRevisionWrite(c: Context, written: Readonly<RevisionWrit
       return libraryChanged(c);
     case "restoring":
       return restoring(c);
-    default: {
-      const exhaustive: never = written;
-
-      return exhaustive;
-    }
+    default:
+      return written satisfies never;
   }
 }

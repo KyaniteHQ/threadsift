@@ -11,13 +11,7 @@ import {
 } from "../../../core/contract/x-settings-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { access } from "../../../http/access.ts";
-import {
-  accessNote,
-  accessRefusals,
-  codeList,
-  jsonBody,
-  jsonRequest,
-} from "../../../http/openapi.ts";
+import { accessRefusals, codeList, gated, jsonBody, jsonRequest } from "../../../http/openapi.ts";
 import { chooseXReader, readXSettings } from "../core/x-settings.ts";
 
 const OWNER = access("owner");
@@ -25,8 +19,7 @@ const OWNER = access("owner");
 const readRoute = createRoute({
   method: "get",
   path: "/api/settings/x",
-  middleware: OWNER,
-  description: accessNote(OWNER),
+  ...gated(OWNER),
   responses: {
     ...accessRefusals(OWNER),
     200: jsonBody(
@@ -39,8 +32,7 @@ const readRoute = createRoute({
 const saveRoute = createRoute({
   method: "put",
   path: "/api/settings/x",
-  middleware: OWNER,
-  description: accessNote(OWNER),
+  ...gated(OWNER),
   request: { body: jsonRequest(XReaderInputSchema) },
   responses: {
     ...accessRefusals(OWNER),

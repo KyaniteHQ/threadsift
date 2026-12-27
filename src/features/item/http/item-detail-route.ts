@@ -9,7 +9,7 @@ import {
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { access } from "../../../http/access.ts";
 import { readItem } from "../../../http/item-read.ts";
-import { jsonBody, accessNote, accessRefusals } from "../../../http/openapi.ts";
+import { gated, jsonBody, accessRefusals } from "../../../http/openapi.ts";
 import { notFound } from "../../../http/refusals.ts";
 import { IdParamSchema, audienceOf } from "../../../http/route-input.ts";
 import { relatedPickPending } from "../core/digest-reads.ts";
@@ -19,8 +19,7 @@ const READER = access("read", { demoRead: true });
 const getItemRoute = createRoute({
   method: "get",
   path: "/api/items/{id}",
-  middleware: READER,
-  description: accessNote(READER),
+  ...gated(READER),
   request: { params: IdParamSchema },
   responses: {
     ...accessRefusals(READER),
@@ -35,8 +34,7 @@ const getItemRoute = createRoute({
 const getRelatedPickRoute = createRoute({
   method: "get",
   path: "/api/items/{id}/related-pick",
-  middleware: READER,
-  description: accessNote(READER),
+  ...gated(READER),
   request: { params: IdParamSchema },
   responses: {
     ...accessRefusals(READER),

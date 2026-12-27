@@ -51,11 +51,8 @@ function providerOptions(
     case "openai":
     case "openai-compatible":
       return {};
-    default: {
-      const exhaustive: never = provider;
-
-      return exhaustive;
-    }
+    default:
+      return provider satisfies never;
   }
 }
 
@@ -80,11 +77,8 @@ function languageModel(config: Readonly<HttpAiConnection>, request: Fetch): Lang
         name: config.provider,
         supportsStructuredOutputs: true,
       })(config.model);
-    default: {
-      const exhaustive: never = config.provider;
-
-      return exhaustive;
-    }
+    default:
+      return config.provider satisfies never;
   }
 }
 

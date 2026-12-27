@@ -125,10 +125,7 @@ export function suppliedChanged(
       return [];
     case "drop":
       return [suppliedDropped(db, item)];
-    default: {
-      const exhaustive: never = change;
-
-      return exhaustive;
-    }
+    default:
+      return change satisfies never;
   }
 }

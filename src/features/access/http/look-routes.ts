@@ -4,20 +4,13 @@ import type { OpenAPIHono } from "@hono/zod-openapi";
 import { knownLook, LookValuesSchema } from "../../../core/contract/look-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { access } from "../../../http/access.ts";
-import {
-  accessNote,
-  accessRefusals,
-  jsonBody,
-  jsonRequest,
-  noContent,
-} from "../../../http/openapi.ts";
+import { accessRefusals, gated, jsonBody, jsonRequest, noContent } from "../../../http/openapi.ts";
 import { readLook, writeLook } from "../core/instance-look.ts";
 
 const OWNER = access("owner", { cache: "no-store" });
 const look = {
   path: "/api/settings/look",
-  middleware: OWNER,
-  description: accessNote(OWNER),
+  ...gated(OWNER),
   responses: {
     ...accessRefusals(OWNER),
     200: jsonBody(LookValuesSchema, "The Instance's shared Look settings and Theme."),

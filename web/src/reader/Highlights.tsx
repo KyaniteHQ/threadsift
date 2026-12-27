@@ -102,11 +102,8 @@ function useKeep(item: WrittenItem, serial: Serial, actions: DetailActions, outc
           announce(KEPT_ANNOUNCEMENT);
 
           return;
-        default: {
-          const exhaustive: never = answer;
-
-          return exhaustive;
-        }
+        default:
+          return answer satisfies never;
       }
     },
     [item, serial, reload, editHighlights, announce, fail, dismiss, reopen],

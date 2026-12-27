@@ -33,11 +33,8 @@ function Node({ node, source }: Readonly<{ node: CommentNode; source: Item["sour
       return <Stub kind={node.reason} />;
     case "more":
       return <Stub kind="more" />;
-    default: {
-      const exhaustive: never = node;
-
-      return exhaustive;
-    }
+    default:
+      return node satisfies never;
   }
 }
 

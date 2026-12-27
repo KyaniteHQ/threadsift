@@ -15,8 +15,8 @@ import type { Ports } from "../../../core/kernel/ports.ts";
 import { isLibraryChanged } from "../../../core/library-hold/library-identity.ts";
 import { access } from "../../../http/access.ts";
 import {
-  accessNote,
   accessRefusals,
+  gated,
   jsonBody,
   libraryChangedResponse,
   restoringResponse,
@@ -36,8 +36,7 @@ const OWNER = access("owner");
 const listProposalsRoute = createRoute({
   method: "get",
   path: "/api/proposals",
-  middleware: READER,
-  description: accessNote(READER),
+  ...gated(READER),
   request: { query: ProposalQuerySchema },
   responses: {
     ...accessRefusals(READER),
@@ -51,8 +50,7 @@ const listProposalsRoute = createRoute({
 const proposalStateRoute = createRoute({
   method: "get",
   path: "/api/proposals/{id}",
-  middleware: READER,
-  description: accessNote(READER),
+  ...gated(READER),
   request: { params: IdParamSchema },
   responses: {
     ...accessRefusals(READER),
@@ -67,8 +65,7 @@ const proposalStateRoute = createRoute({
 const rejectProposalRoute = createRoute({
   method: "post",
   path: "/api/proposals/{id}/reject",
-  middleware: OWNER,
-  description: accessNote(OWNER),
+  ...gated(OWNER),
   request: { params: IdParamSchema },
   responses: {
     ...accessRefusals(OWNER),
@@ -88,8 +85,7 @@ const rejectProposalRoute = createRoute({
 const acceptProposalRoute = createRoute({
   method: "post",
   path: "/api/proposals/{id}/accept",
-  middleware: OWNER,
-  description: accessNote(OWNER),
+  ...gated(OWNER),
   request: { params: IdParamSchema },
   responses: {
     ...accessRefusals(OWNER),
@@ -164,11 +160,8 @@ function registerReject(app: OpenAPIHono, ports: Ports): void {
         return notFound(c);
       case "not-open":
         return c.json({ error: "not-open" }, 409);
-      default: {
-        const exhaustive: never = outcome;
-
-        return exhaustive;
-      }
+      default:
+        return outcome satisfies never;
     }
   });
 }

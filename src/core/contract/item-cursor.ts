@@ -62,11 +62,8 @@ export function formatCursor(cursor: Readonly<ItemCursor>): string {
       return joinCursor(OLDEST, cursor.savedAt, cursor.id);
     case "posted-newest":
       return joinCursor(POSTED, cursor.postedAt ?? UNDATED, cursor.id);
-    default: {
-      const exhaustive: never = cursor;
-
-      return exhaustive;
-    }
+    default:
+      return cursor satisfies never;
   }
 }
 

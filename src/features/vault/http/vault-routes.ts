@@ -9,7 +9,7 @@ import {
 } from "../../../core/contract/vault-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { access } from "../../../http/access.ts";
-import { jsonBody, jsonRequest, accessNote, accessRefusals } from "../../../http/openapi.ts";
+import { gated, jsonBody, jsonRequest, accessRefusals } from "../../../http/openapi.ts";
 import {
   readVaultSettings,
   removeVaultSettings,
@@ -22,8 +22,7 @@ const OWNER = access("owner");
 const read = createRoute({
   method: "get",
   path: "/api/settings/obsidian",
-  middleware: OWNER,
-  description: accessNote(OWNER),
+  ...gated(OWNER),
   responses: {
     ...accessRefusals(OWNER),
     200: jsonBody(
@@ -35,8 +34,7 @@ const read = createRoute({
 const save = createRoute({
   method: "put",
   path: "/api/settings/obsidian",
-  middleware: OWNER,
-  description: accessNote(OWNER),
+  ...gated(OWNER),
   request: { body: jsonRequest(VaultInputSchema) },
   responses: {
     ...accessRefusals(OWNER),
@@ -46,8 +44,7 @@ const save = createRoute({
 const remove = createRoute({
   method: "delete",
   path: "/api/settings/obsidian",
-  middleware: OWNER,
-  description: accessNote(OWNER),
+  ...gated(OWNER),
   responses: {
     ...accessRefusals(OWNER),
     200: jsonBody(VaultResultSchema, "Disconnect the vault without deleting its files."),
@@ -56,8 +53,7 @@ const remove = createRoute({
 const verify = createRoute({
   method: "post",
   path: "/api/settings/obsidian/verify",
-  middleware: OWNER,
-  description: accessNote(OWNER),
+  ...gated(OWNER),
   request: { body: jsonRequest(VaultVerifyInputSchema) },
   responses: {
     ...accessRefusals(OWNER),

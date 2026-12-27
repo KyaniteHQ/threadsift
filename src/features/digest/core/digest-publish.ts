@@ -123,11 +123,8 @@ function catalogGuard(rule: CatalogRule, placed: Readonly<PlacedDigest>) {
       return rule.staleRequeues >= MAX_STALE_REQUEUES ? sql`1` : placed.knownAt(rule.version);
     case "unchecked":
       return sql`1`;
-    default: {
-      const exhaustive: never = rule;
-
-      return exhaustive;
-    }
+    default:
+      return rule satisfies never;
   }
 }
 
@@ -164,10 +161,7 @@ function digestOrigin(
         provider: source.provider,
         model: source.model,
       };
-    default: {
-      const exhaustive: never = source;
-
-      return exhaustive;
-    }
+    default:
+      return source satisfies never;
   }
 }

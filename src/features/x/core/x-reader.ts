@@ -72,11 +72,8 @@ function routeOf(choice: XReaderChoice, readers: Readonly<Readers>): XRoute {
       return bot === "ready" ? BOT : { kind: "none", note: NOTE_OF_BOT_STATE[bot] };
     case X_READER_API:
       return apiRoute(api);
-    default: {
-      const exhaustive: never = choice;
-
-      return exhaustive;
-    }
+    default:
+      return choice satisfies never;
   }
 }
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useRef } from "react";
 import type { Dispatch, SetStateAction } from "react";
 
+import { isTimeout } from "../../../src/core/contract/deadline.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { useRoute } from "../base/navigate-context.ts";
 import type { NoticeKey } from "../base/text.ts";
@@ -56,7 +57,7 @@ export async function attempt(
 
     return outcome;
   } catch (error) {
-    if (error instanceof DOMException && error.name === "TimeoutError") {
+    if (isTimeout(error)) {
       return { kind: "notice", notice: "unanswered" };
     }
 

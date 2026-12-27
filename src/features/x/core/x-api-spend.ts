@@ -1,7 +1,6 @@
 import { and, eq, ne, sql } from "drizzle-orm";
 
 import { X_API_BUDGET_WAIT } from "../../../core/contract/job-contract.ts";
-import { DAY_MS, startOfUtcDay } from "../../../core/contract/time-units.ts";
 import { maxSpendBefore } from "../../../core/contract/x-api-contract.ts";
 import type { XApiSpend } from "../../../core/contract/x-api-contract.ts";
 import { fetchRunning, wokenWaits } from "../../../core/jobs/job-waiting.ts";
@@ -19,10 +18,6 @@ export interface Charge {
 
 export function utcDayOf(now: number): string {
   return new Date(now).toISOString().slice(0, DAY_LENGTH);
-}
-
-export function nextUtcDayAt(now: number): number {
-  return startOfUtcDay(now) + DAY_MS;
 }
 
 export async function spentOn(db: Database, day: string): Promise<XApiSpend> {

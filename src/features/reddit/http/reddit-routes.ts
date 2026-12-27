@@ -5,9 +5,9 @@ import { RedditSettingsSchema } from "../../../core/contract/reddit-contract.ts"
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { access } from "../../../http/access.ts";
 import {
+  gated,
   jsonBody,
   jsonRequest,
-  accessNote,
   accessRefusals,
   restoringResponse,
 } from "../../../http/openapi.ts";
@@ -19,8 +19,7 @@ const OWNER = access("owner");
 const readRoute = createRoute({
   method: "get",
   path: "/api/settings/reddit",
-  middleware: OWNER,
-  description: accessNote(OWNER),
+  ...gated(OWNER),
   responses: {
     ...accessRefusals(OWNER),
     200: jsonBody(
@@ -33,8 +32,7 @@ const readRoute = createRoute({
 const saveRoute = createRoute({
   method: "put",
   path: "/api/settings/reddit",
-  middleware: OWNER,
-  description: accessNote(OWNER),
+  ...gated(OWNER),
   request: { body: jsonRequest(RedditSettingsSchema) },
   responses: {
     ...accessRefusals(OWNER),

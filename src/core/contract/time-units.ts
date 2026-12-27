@@ -12,6 +12,10 @@ export function startOfUtcDay(at: number): number {
   return Math.floor(at / DAY_MS) * DAY_MS;
 }
 
+export function startOfNextUtcDay(at: number): number {
+  return startOfUtcDay(at) + DAY_MS;
+}
+
 const WHOLE_SECONDS = /^\d+$/u;
 
 export function millisecondsFrom(seconds: number): number {

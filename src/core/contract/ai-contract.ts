@@ -113,11 +113,8 @@ export function retriesAi({ reason, status }: Readonly<AiRefused>): boolean {
     case "cli-not-started":
     case "secret-missing":
       return false;
-    default: {
-      const exhaustive: never = reason;
-
-      return exhaustive;
-    }
+    default:
+      return reason satisfies never;
   }
 }
 

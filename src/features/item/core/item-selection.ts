@@ -138,11 +138,8 @@ function afterCursor(cursor: Readonly<ItemCursor>): SQL {
       return cursor.postedAt === null
         ? sql`${items.postedAt} is null and ${items.id} < ${cursor.id}`
         : sql`(${items.postedAt}, ${items.id}) < (${cursor.postedAt}, ${cursor.id})`;
-    default: {
-      const exhaustive: never = cursor;
-
-      return exhaustive;
-    }
+    default:
+      return cursor satisfies never;
   }
 }
 

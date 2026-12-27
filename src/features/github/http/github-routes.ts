@@ -9,7 +9,7 @@ import {
 } from "../../../core/contract/github-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { access } from "../../../http/access.ts";
-import { jsonBody, jsonRequest, accessNote, accessRefusals } from "../../../http/openapi.ts";
+import { gated, jsonBody, jsonRequest, accessRefusals } from "../../../http/openapi.ts";
 import {
   readGithubSettings,
   removeGithubToken,
@@ -22,8 +22,7 @@ const OWNER = access("owner");
 const readRoute = createRoute({
   method: "get",
   path: "/api/settings/github",
-  middleware: OWNER,
-  description: accessNote(OWNER),
+  ...gated(OWNER),
   responses: {
     ...accessRefusals(OWNER),
     200: jsonBody(
@@ -36,8 +35,7 @@ const readRoute = createRoute({
 const saveRoute = createRoute({
   method: "put",
   path: "/api/settings/github",
-  middleware: OWNER,
-  description: accessNote(OWNER),
+  ...gated(OWNER),
   request: { body: jsonRequest(GithubTokenInputSchema) },
   responses: {
     ...accessRefusals(OWNER),
@@ -51,8 +49,7 @@ const saveRoute = createRoute({
 const removeRoute = createRoute({
   method: "delete",
   path: "/api/settings/github",
-  middleware: OWNER,
-  description: accessNote(OWNER),
+  ...gated(OWNER),
   responses: {
     ...accessRefusals(OWNER),
     200: jsonBody(
@@ -65,8 +62,7 @@ const removeRoute = createRoute({
 const verifyRoute = createRoute({
   method: "post",
   path: "/api/settings/github/verify",
-  middleware: OWNER,
-  description: accessNote(OWNER),
+  ...gated(OWNER),
   responses: {
     ...accessRefusals(OWNER),
     200: jsonBody(

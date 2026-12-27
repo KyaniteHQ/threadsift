@@ -68,11 +68,8 @@ export function registerNoteRoutes(app: OpenAPIHono, ports: Ports): void {
         return restoring(c);
       case "library-changed":
         return libraryChanged(c);
-      default: {
-        const exhaustive: never = saved;
-
-        return exhaustive;
-      }
+      default:
+        return saved satisfies never;
     }
   });
 }

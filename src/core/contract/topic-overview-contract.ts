@@ -83,7 +83,9 @@ export function overviewLines(text: string): ReadonlyArray<string> {
   return splitLines(text).filter((line) => line.trim() !== "");
 }
 
-export function overviewLine(text: string): string | null {
+export function overviewLine(text: string | null): string | null {
+  if (text === null) return null;
+
   return (
     overviewLines(text)
       .map((line) => line.replaceAll(CITATION_WITH_SPACE, "").trim())

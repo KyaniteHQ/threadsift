@@ -60,7 +60,7 @@ export async function* indexLines(db: Database): AsyncGenerator<string> {
   yield* linesOf(
     (cursor: string | null) => topicIndexRows(db, cursor, WIKI_PAGE_ROWS),
     ({ id, name, itemCount, overview }) => {
-      const line = overview === null ? null : overviewLine(overview);
+      const line = overviewLine(overview);
       const link = wikiLink({ kind: "topic", topic: id }, name);
       const count = String(itemCount);
 

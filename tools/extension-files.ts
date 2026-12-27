@@ -24,6 +24,10 @@ export interface Release {
   readonly version: string;
 }
 
+export function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 export function extensionRelease(): Release {
   return PackageSchema.parse(
     JSON.parse(readFileSync(join(ROOT, EXTENSION, "package.json"), "utf8")),

@@ -25,9 +25,9 @@ import { SECOND_MS } from "../../../core/contract/time-units.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { access } from "../../../http/access.ts";
 import {
+  gated,
   jsonBody,
   jsonRequest,
-  accessNote,
   accessRefusals,
   restoringResponse,
 } from "../../../http/openapi.ts";
@@ -41,8 +41,7 @@ const OWNER = access("owner");
 const readRoute = createRoute({
   method: "get",
   path: "/api/settings/grok-bot",
-  middleware: OWNER,
-  description: accessNote(OWNER),
+  ...gated(OWNER),
   responses: {
     ...accessRefusals(OWNER),
     200: jsonBody(
@@ -55,8 +54,7 @@ const readRoute = createRoute({
 const saveRoute = createRoute({
   method: "put",
   path: "/api/settings/grok-bot",
-  middleware: OWNER,
-  description: accessNote(OWNER),
+  ...gated(OWNER),
   request: { body: jsonRequest(GrokBotInputSchema) },
   responses: {
     ...accessRefusals(OWNER),
@@ -78,8 +76,7 @@ const saveRoute = createRoute({
 const removeRoute = createRoute({
   method: "delete",
   path: "/api/settings/grok-bot",
-  middleware: OWNER,
-  description: accessNote(OWNER),
+  ...gated(OWNER),
   responses: {
     ...accessRefusals(OWNER),
     200: jsonBody(
@@ -96,8 +93,7 @@ const removeRoute = createRoute({
 const testRoute = createRoute({
   method: "post",
   path: "/api/settings/grok-bot/test",
-  middleware: OWNER,
-  description: accessNote(OWNER),
+  ...gated(OWNER),
   responses: {
     ...accessRefusals(OWNER),
     200: jsonBody(
@@ -110,8 +106,7 @@ const testRoute = createRoute({
 const taskTestRoute = createRoute({
   method: "post",
   path: "/api/settings/grok-bot/task-test",
-  middleware: OWNER,
-  description: accessNote(OWNER),
+  ...gated(OWNER),
   responses: {
     ...accessRefusals(OWNER),
     200: jsonBody(
@@ -125,8 +120,7 @@ const taskTestRoute = createRoute({
 const addressRoute = createRoute({
   method: "get",
   path: "/api/settings/grok-bot/address",
-  middleware: OWNER,
-  description: accessNote(OWNER),
+  ...gated(OWNER),
   responses: {
     ...accessRefusals(OWNER),
     200: jsonBody(
@@ -150,11 +144,8 @@ export function registerGrokBotRoutes(app: OpenAPIHono, ports: Ports): void {
         return c.json({ error: SETTINGS_CHANGED }, 409);
       case "key-needed":
         return c.json({ error: KEY_NEEDED }, 400);
-      default: {
-        const exhaustive: never = saved;
-
-        return exhaustive;
-      }
+      default:
+        return saved satisfies never;
     }
   });
   app.openapi(removeRoute, async (c) => {

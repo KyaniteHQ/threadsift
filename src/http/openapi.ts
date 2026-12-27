@@ -47,6 +47,10 @@ export function accessNote({ who }: Readonly<Gated>, extra = ""): string {
     : `An agent token needs the \`${who}\` scope.${extra}`;
 }
 
+export function gated<Plan extends Gated>(plan: Plan) {
+  return { middleware: plan, description: accessNote(plan) };
+}
+
 export function accessRefusals({ who }: Readonly<Gated>, extra = "") {
   return {
     401: jsonBody(
