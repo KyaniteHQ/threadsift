@@ -25,11 +25,8 @@ async function refusalOf(response: Response): Promise<DeleteAnswer> {
       return { kind: "refused" };
     case SIGNED_IN_AGAIN_CODE:
       return { kind: "signed-in-again" };
-    default: {
-      const exhaustive: never = refused;
-
-      return exhaustive;
-    }
+    default:
+      return refused satisfies never;
   }
 }
 

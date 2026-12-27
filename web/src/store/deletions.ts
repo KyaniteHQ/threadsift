@@ -1,4 +1,5 @@
 import type { Item } from "../../../src/core/contract/item-wire.ts";
+import { createListeners } from "../base/listeners.ts";
 import { Deletion } from "./deletion.ts";
 import type { DeletePress, DeletionCalls, DeletionStep, Refusal } from "./deletion.ts";
 import { pressedOf } from "./pressed-item.ts";
@@ -45,7 +46,7 @@ class TabDeletions implements Deletions {
   private readonly running = new Map<number, Deletion>();
   private readonly gone = new Set<number>();
   private readonly told = new Set<number>();
-  private readonly listeners = new Set<() => void>();
+  private readonly listeners = createListeners();
   private view: Hidden = new Map();
 
   constructor(calls: DeletionCalls, outcome: DeletionOutcome) {
@@ -55,13 +56,7 @@ class TabDeletions implements Deletions {
 
   readonly hidden: Deletions["hidden"] = () => this.view;
 
-  readonly subscribe: Deletions["subscribe"] = (changed) => {
-    this.listeners.add(changed);
-
-    return () => {
-      this.listeners.delete(changed);
-    };
-  };
+  readonly subscribe: Deletions["subscribe"] = this.listeners.subscribe;
 
   readonly press: Deletions["press"] = (item) => {
     if (this.view.has(item.id)) return false;
@@ -194,7 +189,7 @@ class TabDeletions implements Deletions {
     for (const id of this.gone) next.set(id, "gone");
 
     this.view = next;
-    for (const changed of this.listeners) changed();
+    this.listeners.tell();
   }
 }
 

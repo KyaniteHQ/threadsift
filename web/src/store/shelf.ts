@@ -3,6 +3,7 @@ import type {
   Shelf,
   ShelfItem,
 } from "../../../src/core/contract/shelf-contract.ts";
+import { createListeners } from "../base/listeners.ts";
 
 export type ShelfAnswer =
   | { readonly kind: "read"; readonly shelf: Shelf }
@@ -33,7 +34,7 @@ const FAILED = { kind: "failed" } as const;
 
 class OwnerShelf implements ShelfStore {
   private readonly calls: ShelfCalls;
-  private readonly listeners = new Set<() => void>();
+  private readonly listeners = createListeners();
   private view: ShownShelf = { shelf: null, settled: false, another: "offered" };
   private reading: Readonly<AbortController> | null = null;
   private readAfterwards = false;
@@ -44,13 +45,7 @@ class OwnerShelf implements ShelfStore {
 
   readonly shown: ShelfStore["shown"] = () => this.view;
 
-  readonly subscribe: ShelfStore["subscribe"] = (changed) => {
-    this.listeners.add(changed);
-
-    return () => {
-      this.listeners.delete(changed);
-    };
-  };
+  readonly subscribe: ShelfStore["subscribe"] = this.listeners.subscribe;
 
   readonly read: ShelfStore["read"] = () => {
     if (this.view.another === "swapping") {
@@ -77,7 +72,7 @@ class OwnerShelf implements ShelfStore {
 
   private change(next: Readonly<Partial<ShownShelf>>): void {
     this.view = { ...this.view, ...next };
-    for (const changed of this.listeners) changed();
+    this.listeners.tell();
   }
 
   private async load(running: Readonly<AbortController>): Promise<void> {

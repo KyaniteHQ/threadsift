@@ -30,6 +30,8 @@ export interface Steps {
   readonly next: number | null;
 }
 
+export const NO_STEPS: Steps = { previous: null, next: null };
+
 function orderOf(list: Ready): Order {
   const { filters, loadedAt, next } = list;
 
@@ -84,7 +86,7 @@ export function readingAfter(was: Reading, at: OpenAt, list: ListState): Reading
 function stepsAlong(ids: ReadonlyArray<number>, { known }: ListState, from: number): Steps {
   const at = ids.indexOf(from);
 
-  if (at < 0) return { previous: null, next: null };
+  if (at < 0) return NO_STEPS;
 
   const readable = (id: number): boolean => known.some((item) => item.id === id);
 

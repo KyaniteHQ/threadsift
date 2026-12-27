@@ -1,5 +1,6 @@
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import type { ReadMarkRequest } from "../../../src/core/contract/reading-progress.ts";
+import { createListeners } from "../base/listeners.ts";
 import type { ItemWrites, Origin, WriteAnswer } from "./item-writes.ts";
 import type { PressedItem } from "./pressed-item.ts";
 
@@ -42,7 +43,7 @@ interface Waiting {
 class MarkLanes implements Marks {
   private lanes = new Map<number, Waiting | null>();
   private readonly revisions = new Map<number, number>();
-  private readonly listeners = new Set<() => void>();
+  private readonly listeners = createListeners();
   private readonly put: Put;
   private readonly writes: ItemWrites;
   private readonly outcome: MarkOutcome;
@@ -72,13 +73,7 @@ class MarkLanes implements Marks {
     this.publish(new Map());
   };
 
-  readonly subscribe: Marks["subscribe"] = (changed) => {
-    this.listeners.add(changed);
-
-    return () => {
-      this.listeners.delete(changed);
-    };
-  };
+  readonly subscribe: Marks["subscribe"] = this.listeners.subscribe;
 
   private wish(id: number, read: boolean | null): void {
     const next = new Map(this.wished);
@@ -91,7 +86,7 @@ class MarkLanes implements Marks {
 
   private publish(wished: Readonly<Wishes>): void {
     this.wished = wished;
-    for (const changed of this.listeners) changed();
+    this.listeners.tell();
   }
 
   private async send(item: Pressed, read: boolean): Promise<void> {
