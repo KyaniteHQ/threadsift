@@ -33,11 +33,20 @@ new RuleTester({ languageOptions: { sourceType: "module", parserOptions: { lang:
         code: "let busy = false; setInterval(() => { if (!busy) { busy = true; void poll().finally(() => { busy = false; }); } }, 1000);",
       },
       {
+        name: "work that keeps to one run and is handed to a function that notes it",
+        code: "class Loop { start() { setInterval(() => { this.wake(); }, 1000); } wake() { this.track(() => this.drain()); } track(work: () => Promise<void>) { const noted = work().finally(() => { this.open.delete(noted); }); this.open.add(noted); } async drain() { if (this.busy) { this.again = true; return; } this.busy = true; await read(); this.busy = false; } }",
+      },
+      {
         name: "another name for a function that keeps to one run",
         code: "async function poll() { if (busy) return; busy = true; await read(); busy = false; } const run = poll; setInterval(run, 1000);",
       },
     ],
     invalid: [
+      {
+        name: "work without a mark that is handed to a function that notes it, after work that has one",
+        code: "class Loop { start() { setInterval(() => { this.track(() => this.drain()); this.track(() => this.poll()); }, 1000); } track(work: () => Promise<void>) { const noted = work().finally(() => { this.open.delete(noted); }); this.open.add(noted); } async drain() { if (this.busy) return; this.busy = true; await read(); this.busy = false; } async poll() { await read(); } }",
+        errors: [{ messageId: "overlaps" }],
+      },
       {
         name: "a mark that is set after the wait",
         code: "let busy = false; setInterval(async () => { if (busy) return; await poll(); busy = true; }, 1000);",

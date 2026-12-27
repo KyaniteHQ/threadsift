@@ -171,6 +171,7 @@ export const noOverlappingIntervalRule = defineRule({
   },
   createOnce(context) {
     const found: Found = { started: [], named: new Map() };
+    const given = new Map<Callable, ESTree.CallExpression["arguments"]>();
 
     const add = (name: string | null, callable: Callable): void => {
       if (name !== null) found.named.set(name, [...(found.named.get(name) ?? []), callable]);
@@ -200,7 +201,12 @@ export const noOverlappingIntervalRule = defineRule({
       if (definition === null || made === null || depth > MAX_ALIAS_DEPTH) return UNKNOWN;
 
       if (definition.type === "Parameter" && isCallable(made)) {
-        const parameter = made.params.find((each) => boundIn(each).has(node.name));
+        const place = made.params.findIndex((each) => boundIn(each).has(node.name));
+        const parameter = made.params[place];
+        const handed = given.get(made)?.[place];
+        const work = handed === undefined ? UNKNOWN : followed(handed, depth + 1);
+
+        if (work.callables.length > 0) return work;
 
         return {
           callables: [],
@@ -216,10 +222,8 @@ export const noOverlappingIntervalRule = defineRule({
       return isCallable(made) ? { callables: [made], promised: false } : UNKNOWN;
     };
 
-    const overlaps = (work: Callable, seen: Set<Callable>): boolean => {
+    const overlaps = (work: Callable, seen: ReadonlySet<Callable>): boolean => {
       if (seen.has(work) || work.body === null || marksItself(work)) return false;
-
-      seen.add(work);
 
       return outsideFunctions(work.body).some((node) => {
         const waited = waitedFor(node);
@@ -227,9 +231,13 @@ export const noOverlappingIntervalRule = defineRule({
         const { callables, promised } =
           call.type === "CallExpression" ? followed(call.callee) : UNKNOWN;
 
-        return callables.length === 0
-          ? waited !== null || promised
-          : callables.some((callee) => overlaps(callee, seen));
+        if (callables.length === 0) return waited !== null || promised;
+
+        return callables.some((callee) => {
+          if (call.type === "CallExpression") given.set(callee, call.arguments);
+
+          return overlaps(callee, new Set([...seen, work]));
+        });
       });
     };
 
@@ -237,6 +245,7 @@ export const noOverlappingIntervalRule = defineRule({
       before() {
         found.started.length = 0;
         found.named.clear();
+        given.clear();
       },
       MethodDefinition({ key, value }) {
         add(memberKey(key), value);
