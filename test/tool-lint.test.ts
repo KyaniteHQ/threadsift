@@ -57,6 +57,8 @@ tester.run("tool-deadlines", toolDeadlinesRule, {
   ],
 });
 
+const HEARD = 'child.once("error", fail);';
+
 tester.run("tool-cleanup", toolCleanupRule, {
   valid: [
     valid('const folder = mkdtempSync("a-"); process.once("SIGINT", clean);'),
@@ -66,14 +68,17 @@ tester.run("tool-cleanup", toolCleanupRule, {
     valid('const folder = held.own(mkdtempSync("a-"), "folder", remove);'),
     valid('export async function folder() { return await mkdtemp("a-"); }'),
     valid('function hashed() { const folder = mkdtempSync("a-"); rmSync(folder); }'),
-    valid(`${SPAWN}export function started() { return spawn("vite", { detached: true }); }`),
+    valid(
+      `${SPAWN}export function started() { return spawn("vite", { detached: true }); } ${HEARD}`,
+    ),
     valid(`${PAUSE}async function poll() { child.kill(); while (running()) { await pause(50); } }`),
     valid(`${PAUSE}async function warm() { open(); await pause(50); }`),
   ],
   invalid: [
     invalid("signal", 'const folder = await mkdtemp("a-");'),
     invalid("signal", 'const held = resources(); held.own(mkdtempSync("a-"), "folder", remove);'),
-    invalid("signal", `${SPAWN}const child = spawn("vite", { detached: true });`),
+    invalid("signal", `${SPAWN}const child = spawn("vite", { detached: true }); ${HEARD}`),
+    invalid("unheard", `${SPAWN}const child = spawn("vite"); child.stdout.pipe(log);`),
     invalid(
       "settled",
       `${PAUSE}const end = () => { child.kill(); }; async function stop() { end(); await pause(500); rmSync(folder); }`,

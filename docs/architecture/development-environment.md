@@ -34,6 +34,7 @@ The `hooks:install` task links this repository's own hook scripts when the shell
 - `threadsift/one-sided-age` and `threadsift/elapsed-clock` recognize the present by `now` or `Date`, and a stored time by a name such as `updatedAt` or by being the only value left in the comparison. They follow a constant of the same file and miss a time or an age that another function returns. A cleanup that deletes the owner's work compares with `keptLongEnough`: a time in the future does not say how old the work is, so the cleanup waits rather than delete a fresh Export or upload.
 - `threadsift/no-module-state` allows a `WeakMap`, and a `Map` that only remembers what a synchronous function returned for the same arguments.
 - `oxlint.config.ts` stops every Oxlint run, `--fix` included, while a `tsconfig.json` does not parse or the generated `.wxt` tsconfig is missing. `tsrs` would otherwise check with default settings without saying so, and the fixer would rewrite valid code. Keep `requireTsconfigs` until `tsrs` reports a broken tsconfig itself.
+- `check:automation` reads the workflows, the scripts, `devenv.nix`, the `Containerfile` and every `tsconfig.json`. Most of its rules match text, so a new way to write an old mistake can pass: add the form to `tools/workflow-rules.ts`, `tools/command-rules.ts` or `tools/setup-rules.ts`.
 - `check` does not run `typecheck`, because the lint already checks the types of every file.
 - A shell edit, and every Codex edit, is first linted at the commit hook.
 

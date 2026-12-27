@@ -4,12 +4,14 @@ import { dirname, resolve } from "node:path";
 import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
-import { isKill, isPause, reaches } from "../shared/tool-calls.ts";
+import { importedCall, isKill, isPause, reaches } from "../shared/tool-calls.ts";
 import { calledMethod, enclosing, FUNCTIONS } from "../shared/tree.ts";
 
 type Node = ESTree.Node;
 
 const FOLDER_MAKERS: ReadonlySet<string> = new Set(["mkdtemp", "mkdtempSync"]);
+const CHILD_PROCESS: ReadonlySet<string> = new Set(["node:child_process"]);
+const HEARS_ERROR = /["']error["']|\bonce\(/u;
 const HANDLES_SIGNALS = /\bSIGINT\b/u;
 const CALLS: ReadonlySet<string> = new Set(["CallExpression"]);
 const EXPORTS: ReadonlySet<string> = new Set(["ExportNamedDeclaration"]);
@@ -93,6 +95,8 @@ export const toolCleanupRule = defineRule({
     messages: {
       signal:
         "Ctrl-C and SIGTERM skip finally, so they leave this behind. Do the work in inScratch (tools/sample-instance/scratch.ts), or hand it to held.own, which release it on a signal too.",
+      unheard:
+        'A program that cannot start sends only an error event. With no listener the event ends the tool at once, before any cleanup. Await once(child, "spawn"), or listen for "error", in this module.',
       settled:
         "A fixed pause does not prove that the process has ended, so the cleanup can run under it. Await its exit event, with SIGKILL from a timer.",
     },
@@ -107,6 +111,13 @@ export const toolCleanupRule = defineRule({
           !endsOnSignal(context)
         ) {
           context.report({ node: call, messageId: "signal" });
+        }
+
+        if (
+          importedCall(context, call, CHILD_PROCESS) === "spawn" &&
+          !HEARS_ERROR.test(context.sourceCode.text)
+        ) {
+          context.report({ node: call, messageId: "unheard" });
         }
       },
       Property(property) {
