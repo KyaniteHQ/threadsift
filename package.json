@@ -20,6 +20,7 @@
     "check:focus": "node tools/check-focus.ts",
     "check:lengths": "node tools/check-lengths.ts",
     "check:styles": "node tools/check-styles.ts",
+    "check:type-scale": "node tools/check-type-scale.ts",
     "check:unicode": "node tools/check-unicode-version.ts",
     "check:versions": "node tools/release.ts check",
     "check:faces": "node tools/check-font-faces.ts",

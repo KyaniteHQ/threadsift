@@ -1,6 +1,6 @@
 type Stack = readonly [name: string, families: ReadonlyArray<string>];
 
-interface Segment {
+export interface Segment {
   readonly head: string;
   readonly body: string | undefined;
 }
@@ -17,7 +17,7 @@ export interface Rule {
   readonly stacks: ReadonlyArray<Stack>;
 }
 
-function segments(css: string): Array<Segment> {
+export function segments(css: string): Array<Segment> {
   const found: Array<Segment> = [];
   let depth = 0;
   let start = 0;

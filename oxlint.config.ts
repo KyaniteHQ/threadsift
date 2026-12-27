@@ -78,6 +78,13 @@ const WEB_FETCH = {
     "The web app calls the server through web/src/base/calls.ts, which gives every read its deadline and makes every write name one (docs/architecture/web-app.md, Read and write deadlines).",
 };
 
+const REACT_CLASSES =
+  "React writes the class of every element it draws, so a class added by hand disappears at the next render. Put it in className.";
+const REACT_TRANSITIONS =
+  "React decides when a state change reaches the page, so a view transition started by hand can show the old screen. Use ViewTransition from react.";
+
+const STORAGE_DOORS = ["web/src/base/storage-change.ts", "web/src/data/entered-library.ts"];
+
 export default defineConfig({
   extends: [cloudflare],
   plugins: [
@@ -146,6 +153,24 @@ export default defineConfig({
         "unicorn/prefer-query-selector": ["error", { allowWithVariables: true }],
         "react-perf/jsx-no-new-object-as-prop": ["error", { nativeAllowList: ["style"] }],
         "react-perf/jsx-no-new-function-as-prop": ["error", { nativeAllowList: ["onClick"] }],
+        "threadsift/age-has-a-floor": "error",
+        "threadsift/browser-storage": ["error", STORAGE_DOORS],
+        "threadsift/error-boundary-recovers": "error",
+        "threadsift/in-page-link": "error",
+        "threadsift/input-typing-help": "error",
+        "threadsift/interval-pauses-hidden": "error",
+        "threadsift/leaving-expires": "error",
+        "threadsift/locked-while-sending": "error",
+        "threadsift/modal-aware-keys": "error",
+        "threadsift/module-suspense": "error",
+        "threadsift/no-clock-in-render": "error",
+        "threadsift/no-effect-fan-out": "error",
+        "threadsift/no-exact-scroll": "error",
+        "threadsift/no-lagging-state-ref": "error",
+        "threadsift/no-text-key": "error",
+        "threadsift/one-path-reader": "error",
+        "threadsift/paired-layout-cleanup": "error",
+        "threadsift/traversal-marks-itself": "error",
       },
     },
     {
@@ -259,6 +284,8 @@ export default defineConfig({
           })),
           { property: "toBase64", message: BASE64_BASELINE },
           { object: "Uint8Array", property: "fromBase64", message: BASE64_BASELINE },
+          { property: "classList", message: REACT_CLASSES },
+          { object: "document", property: "startViewTransition", message: REACT_TRANSITIONS },
         ],
       },
     },

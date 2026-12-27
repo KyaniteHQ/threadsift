@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { changeStorage, readStorage } from "../base/storage-change.ts";
+import { changeStorage, local, readStorage, storeForBrowser } from "../base/storage-change.ts";
 import type { StorageOf } from "../base/storage-change.ts";
 
 const ENTERED = "threadsift.database";
@@ -51,9 +51,7 @@ export async function acrossTabs<Result>(step: () => Result): Promise<Result> {
 }
 
 export function markEntered(database: string | null, enteredAt: number): boolean {
-  return changeStorage(() => {
-    localStorage.setItem(ENTERED, JSON.stringify({ database, askedAt: enteredAt }));
-  });
+  return storeForBrowser(local, ENTERED, JSON.stringify({ database, askedAt: enteredAt }));
 }
 
 export function whenLater(

@@ -8,6 +8,7 @@ const CHAINS: ReadonlyArray<ReadonlyArray<string>> = [
   ["check:core-layout"],
   ["check:styles"],
   ["check:focus"],
+  ["check:type-scale"],
   ["check:lengths"],
   ["check:faces"],
   ["check:unicode"],

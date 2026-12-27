@@ -40,10 +40,10 @@
   margin-top: 0.4em;
 }
 .md .h-2 {
-  font-size: 1.25em;
+  font-size: min(1.25em, max(var(--t-h2), calc(var(--t-read-set) * 1.25)));
 }
 .md .h-3 {
-  font-size: 1.08em;
+  font-size: min(1.08em, max(var(--t-h2), calc(var(--t-read-set) * 1.08)));
 }
 .app .md .h:focus {
   outline: none;
@@ -93,7 +93,7 @@
   border-radius: min(var(--r1), 0.25em);
   background: var(--surface-2);
   font-family: var(--f-code-inline);
-  font-size: 0.88em;
+  font-size: max(var(--t-floor-ui), 0.88em);
   letter-spacing: normal;
   overflow-wrap: anywhere;
 }

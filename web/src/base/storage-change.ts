@@ -22,6 +22,12 @@ export const local: StorageOf = () => localStorage;
 
 export const tab: StorageOf = () => sessionStorage;
 
+export function storeForBrowser(storageOf: StorageOf, key: string, text: string): boolean {
+  return changeStorage(() => {
+    storageOf().setItem(key, text);
+  });
+}
+
 export function unstore(storageOf: StorageOf, key: string): boolean {
   return changeStorage(() => {
     storageOf().removeItem(key);

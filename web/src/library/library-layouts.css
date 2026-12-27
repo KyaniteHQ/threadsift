@@ -239,13 +239,13 @@
     display: -webkit-box;
     overflow: hidden;
     margin-block-start: var(--s1);
-    font-size: calc(var(--t-body) * 0.9375);
+    font-size: max(var(--t-floor-ui), calc(var(--t-body) * 0.9375));
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
   }
   .it-highlight {
     margin-block-start: var(--s1);
-    font-size: calc(var(--t-body) * 0.9375);
+    font-size: max(var(--t-floor-ui), calc(var(--t-body) * 0.9375));
   }
   .it-topic {
     display: none;
