@@ -4,6 +4,8 @@ import { DatabaseSync } from "node:sqlite";
 import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
+import { DATABASE_HEADER } from "../src/core/contract/access-contract.ts";
+import { BACKUP_TABLES } from "../src/features/backup/core/backup-tables.ts";
 import { Instance } from "./instance.ts";
 
 const DOCUMENT = "/api/openapi.json";
@@ -14,6 +16,10 @@ const DocumentSchema = z.looseObject({
 });
 
 const RefusesOtherMethods = z.object({ responses: z.object({ 405: z.unknown() }) });
+
+const SaysOtherLibrary = z.object({ responses: z.object({ 412: z.unknown() }) });
+
+const ANSWERED_BY_THE_BOT = "ai-tasks";
 
 const NameSchema = z.object({ name: z.string() });
 
@@ -138,6 +144,47 @@ describe("every route of the served document", () => {
 
     await readAll();
     assert.deepEqual(writing, []);
+  });
+
+  it("refuses a write to a record of a library that a Restore has replaced", async () => {
+    const other = await Instance.start();
+    const taken: Array<string> = [];
+    const refusals = new Set<number>();
+
+    try {
+      await other.setUp();
+
+      for (const [path, methods] of Object.entries(document.paths)) {
+        const [, kind = ""] = /^\/api\/([\w-]+)\/\{\w+\}/u.exec(path) ?? [];
+
+        if (kind === ANSWERED_BY_THE_BOT || !(kind.replaceAll("-", "_") in BACKUP_TABLES)) continue;
+
+        for (const [method, operation] of Object.entries(methods)) {
+          if (method === "get") continue;
+
+          const { status } = await other.send(
+            method.toUpperCase(),
+            path.replaceAll(/\{[^}]+\}/gu, "1"),
+            {},
+            { [DATABASE_HEADER]: "0".repeat(32) },
+          );
+
+          refusals.add(status);
+
+          if (
+            !SaysOtherLibrary.safeParse(operation).success ||
+            (status !== 412 && status !== 400)
+          ) {
+            taken.push(`${method} ${path} answers ${String(status)}`);
+          }
+        }
+      }
+    } finally {
+      await other.close();
+    }
+
+    assert.deepEqual(taken, []);
+    assert.ok(refusals.has(412));
   });
 
   it("describes its data in the words of the OpenAPI version it names", () => {
