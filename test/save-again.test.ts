@@ -46,6 +46,8 @@ const OPEN_JOBS = "item_id = ? and state in ('queued', 'running')";
 
 const PASSAGE = "the passage that was kept";
 
+const ACROSS_A_PICTURE = /A line [^\n]* with a picture/u;
+
 const TWICE = [textHolding(PASSAGE), textHolding(PASSAGE)].join("\n\n");
 
 const TOO_MANY_BYTES = 6 * 1024 * 1024;
@@ -237,11 +239,17 @@ describe("a save of what an Item already holds", () => {
     const text = projectText(postText ?? "");
     const last = text.lastIndexOf(PASSAGE);
 
-    for (const from of last === -1 ? [] : [0, last]) {
+    const across = ACROSS_A_PICTURE.exec(text)?.[0];
+    const kept = [
+      ...(last === -1 ? [] : [[PASSAGE, 0] as const, [PASSAGE, last] as const]),
+      ...(across === undefined ? [] : [[across, 0] as const]),
+    ];
+
+    for (const [passage, from] of kept) {
       await instance.read("POST", `/api/items/${String(id)}/highlights`, HighlightResponseSchema, {
         target: { kind: "post" },
         revision: highlights.revisions.post,
-        selector: selectorIn(text, PASSAGE, from),
+        selector: selectorIn(text, passage, from),
       });
     }
 
@@ -330,9 +338,13 @@ describe("a save of what an Item already holds", () => {
   it("leaves nothing of the page that a thread replaced", async () => {
     const replaced = await saved({
       url: threadUrl("q5"),
-      page: { title: "A page", markdown: `${TWICE}\n\n![A plan](https://example.com/p.png)` },
+      page: {
+        title: "A page",
+        markdown: `${"What the page says about it. ".repeat(60)}\n\n![A plan](https://example.com/p.png)`,
+      },
     });
 
+    assert.ok(instance.database.rowCount("media", "item_id = ?", replaced) > 0);
     assert.equal(
       await saved({ url: threadUrl("q5"), content: threadOf("q5", TWICE), digest }),
       replaced,
