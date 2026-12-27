@@ -191,6 +191,11 @@ export default defineConfig({
       },
     },
     {
+      files: ["src/targets/**"],
+      excludeFiles: ["src/targets/node/index.ts"],
+      rules: { "node/no-process-env": "error" },
+    },
+    {
       files: ["web/src/**", "extension/entrypoints/**", "extension/lib/**"],
       rules: { "threadsift/no-server-value-import": ["error", { forbidden: SERVER_MODULES }] },
     },

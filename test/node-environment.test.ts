@@ -1,28 +1,25 @@
 import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 
 import { describe, it } from "vitest";
 
 import { nodeEnvironment } from "../src/targets/node/environment.ts";
 
-const EVERY_VARIABLE = [
-  "PORT",
-  "DATA_DIR",
-  "PATH",
-  "CLAUDE_CONFIG_DIR",
-  "CLAUDE_CODE_OAUTH_TOKEN",
-  "CODEX_HOME",
-  "THREADSIFT_FETCHERS",
-  "SETUP_CODE",
-  "OWNER_RESET_CODE",
-  "THREADSIFT_SECRET_KEY",
-  "THREADSIFT_PUBLIC_ORIGIN",
-  "THREADSIFT_OPENROUTER_MAX_PRICE_ZERO",
-] as const;
+const TARGETS = join(import.meta.dirname, "../src/targets");
 
-const allEmpty = Object.fromEntries(EVERY_VARIABLE.map((name) => [name, ""]));
+const allEmpty = Object.fromEntries(
+  readdirSync(TARGETS, { recursive: true, encoding: "utf8" })
+    .filter((path) => path.endsWith(".ts"))
+    .flatMap(
+      (path) => readFileSync(join(TARGETS, path), "utf8").match(/\b[A-Z][A-Z0-9_]+\b/gu) ?? [],
+    )
+    .map((name) => [name, ""]),
+);
 
 describe("the container reads operator settings at startup", () => {
   it("treats empty settings as unset and refuses short operator codes", () => {
+    assert.ok("PORT" in allEmpty && "SETUP_CODE" in allEmpty);
     assert.deepEqual(nodeEnvironment(allEmpty), nodeEnvironment({}));
     assert.throws(() => nodeEnvironment({ SETUP_CODE: "s".repeat(31) }), {
       message: "SETUP_CODE must be at least 32 characters",
