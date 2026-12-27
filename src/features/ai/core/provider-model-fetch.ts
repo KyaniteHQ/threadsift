@@ -75,24 +75,24 @@ async function fetchPage(
   }
 }
 
-async function collected(
-  fetching: Readonly<Listing>,
-  after: string | null,
-  pagesLeft: number,
-): Promise<ReadonlyArray<ModelOption> | Unlisted> {
-  const page = await fetchPage(fetching, after);
-
-  if ("kind" in page) return page;
-
-  if (page.after === null || pagesLeft <= 1) return page.models;
-
-  const rest = await collected(fetching, page.after, pagesLeft - 1);
-
-  return "kind" in rest ? rest : [...page.models, ...rest];
-}
-
-export function fetchModels(
+export async function fetchModels(
   fetching: Readonly<Listing>,
 ): Promise<ReadonlyArray<ModelOption> | Unlisted> {
-  return collected(fetching, null, MODEL_LIST_PAGES);
+  const models: Array<ModelOption> = [];
+  let after: string | null = null;
+
+  for (let pages = 0; pages < MODEL_LIST_PAGES; pages += 1) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each page starts after the last model of the one before it.
+    const page = await fetchPage(fetching, after);
+
+    if ("kind" in page) return page;
+
+    models.push(...page.models);
+
+    if (page.after === null) break;
+
+    ({ after } = page);
+  }
+
+  return models;
 }

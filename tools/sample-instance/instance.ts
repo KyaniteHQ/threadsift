@@ -117,7 +117,7 @@ function spawnServer(root: string, scratch: string, port: number, code: string):
       stderr = error.message;
       resolve();
     });
-    child.once("exit", () => {
+    child.once("close", () => {
       resolve();
     });
   });
