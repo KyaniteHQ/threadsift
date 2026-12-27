@@ -85,7 +85,9 @@ export function itemContentDropped(db: Database, itemId: number) {
   ] as const;
 }
 
-export function emptiedItem(db: Database, itemId: number, after: "absent" | "refetch") {
+export type EmptiedFor = "absent" | "refetch";
+
+export function emptiedItem(db: Database, itemId: number, after: EmptiedFor) {
   const absent = after === "absent";
 
   return [

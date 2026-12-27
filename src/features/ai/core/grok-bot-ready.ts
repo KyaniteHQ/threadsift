@@ -1,4 +1,3 @@
-import type { ModelAi } from "../../../core/contract/ai-contract.ts";
 import { allowedGrokBotUrl } from "../../../core/contract/grok-bot-contract.ts";
 import type { GrokBotUnreadyReason } from "../../../core/contract/grok-bot-contract.ts";
 import { loadGrokBot } from "./grok-bot-settings.ts";
@@ -35,7 +34,7 @@ export async function grokBotConnection(ports: Readonly<GrokBotPorts>): Promise<
 
 export function unreadyAsProvider(
   reason: GrokBotUnreadyReason,
-): Exclude<ModelAi["readiness"], "ready"> {
+): "secret-missing" | "not-configured" {
   return reason === "secret-missing" || reason === "unreadable"
     ? "secret-missing"
     : "not-configured";
@@ -43,6 +42,6 @@ export function unreadyAsProvider(
 
 export function unreadyAsSave(
   reason: GrokBotUnreadyReason,
-): Exclude<GrokBotUnreadyReason, "refused"> {
+): "secret-missing" | "unreadable" | "not-configured" {
   return reason === "refused" ? "not-configured" : reason;
 }

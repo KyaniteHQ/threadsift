@@ -16,7 +16,7 @@ import {
   itemPromoted,
   itemPromotedAndFetching,
 } from "../../item/core/item-renamed.ts";
-import type { UnfetchedItem } from "../../item/core/item-renamed.ts";
+import type { FetchOpening, UnfetchedItem } from "../../item/core/item-renamed.ts";
 import { revisionRaisedAt } from "../../item/core/revision-write.ts";
 
 const holder = alias(items, "holder");
@@ -98,7 +98,7 @@ export function promotionMovingFirstRead(
   db: Database,
   short: Readonly<ShortLinkAlias>,
   link: Readonly<Link>,
-  opening: Parameters<typeof itemPromotedAndFetching>[3],
+  opening: FetchOpening,
 ): Change<OpenedJobs> {
   return itemPromotedAndFetching(db, unresolvedItemOf(short), link, opening);
 }

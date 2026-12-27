@@ -11,8 +11,9 @@ import { libraryChanges } from "../../../core/schema/schema.ts";
 import { filesStage, notesStage } from "./export-change-files.ts";
 import { recordsStage } from "./export-change-records.ts";
 import { changeWriter } from "./export-change-slice.ts";
-import type { ChangeSlice } from "./export-change-slice.ts";
+import type { ChangeSlice, SliceSpent } from "./export-change-slice.ts";
 import { manifestFile } from "./export-format.ts";
+import type { Manifested } from "./export-format.ts";
 import { unfinishedItems } from "./export-pages.ts";
 import type { ZipFile } from "./zip.ts";
 
@@ -27,8 +28,6 @@ interface Ended {
   readonly quietAfter: number | null;
   readonly unfinished: Unfinished | null;
 }
-
-type Manifested = Parameters<typeof manifestFile>[1];
 
 async function lastChange(slice: Readonly<ChangeSlice>, from: number): Promise<number> {
   const [found] = await slice.ports.db
@@ -104,7 +103,7 @@ export async function changesOfSlice(
     Readonly<{
       root: string;
       changesFrom: number;
-      spent: Parameters<typeof changeWriter>[1];
+      spent: SliceSpent;
     }>,
 ): Promise<ChangesOfSlice> {
   const writer = changeWriter(root, spent, {

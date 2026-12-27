@@ -32,7 +32,7 @@ interface StoredMedia extends Pick<MediaPlan, "rows" | "written"> {
 
 type Found = Extract<Concluded, { status: "ok" }>;
 
-type PostTextPlan = Omit<MediaPlan, "edits">;
+type PostTextPlan = Pick<MediaPlan, "postText" | "rows" | "written">;
 
 const nothing = (fetched: Concluded): StoredMedia => ({ fetched, rows: [], written: [] });
 

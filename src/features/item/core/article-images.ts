@@ -47,7 +47,7 @@ export interface ImageRules {
   readonly unsaved: string | null;
 }
 
-interface ArticleMedia extends Omit<PageText, "postedAt"> {
+interface ArticleMedia extends Pick<PageText, "postText" | "videos" | "images" | "url"> {
   readonly pictures?: ReadonlyArray<string>;
   readonly rules: ImageRules;
 }

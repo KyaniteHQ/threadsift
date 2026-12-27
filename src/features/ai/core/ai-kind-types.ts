@@ -77,21 +77,19 @@ export type PlainDeclaration<Context, Result, Job extends AiJob = AiJob> = Omit<
   "prepare"
 > & { readonly prepare: Prepare<PlainAsked<Context>, Job> };
 
-export interface BotOnlyDeclaration<Context, Job extends AiJob = AiJob> extends Pick<
-  AiKindDeclaration<Context, unknown, unknown>,
-  "kind" | "context" | "current"
-> {
+export interface BotOnlyDeclaration<Context, Job extends AiJob = AiJob> {
+  readonly kind: string;
+  readonly context: z.ZodType<Context>;
+  readonly current: (context: Context) => SQLWrapper;
   readonly describe: (context: Context) => BotInstructions;
   readonly prepare: Prepare<BotAsk<Context>, Job>;
 }
 
-type BotPreparation =
-  | {
-      readonly kind: "ask";
-      readonly start: BotTaskStart;
-      readonly started?: ((taskId: number) => void) | undefined;
-    }
-  | { readonly kind: "settled"; readonly outcome: JobOutcome };
+type BotPreparation = Prepared<{
+  readonly kind: "ask";
+  readonly start: BotTaskStart;
+  readonly started?: ((taskId: number) => void) | undefined;
+}>;
 
 export type SentTask = Readonly<Pick<AiTaskRow, "id" | "kind" | "context">>;
 

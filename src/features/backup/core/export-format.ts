@@ -160,9 +160,14 @@ async function appliedMigration(db: Database): Promise<string | null> {
   return migration?.name ?? null;
 }
 
+export interface Manifested {
+  readonly createdAt: number;
+  readonly tally: ExportTally;
+}
+
 export async function manifestFile(
   db: Database,
-  { createdAt, tally }: Readonly<{ createdAt: number; tally: ExportTally }>,
+  { createdAt, tally }: Manifested,
 ): Promise<ZipFile> {
   const counters = await db
     .select({ name: sql<string>`name`, seq: sql<number>`seq` })

@@ -1,6 +1,5 @@
 import { eq, sql } from "drizzle-orm";
 
-import type { Acceptance } from "../../../core/contract/proposal-contract.ts";
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { libraryChanged, showsLibrary } from "../../../core/library-hold/library-identity.ts";
 import type { ShownLibrary } from "../../../core/library-hold/library-identity.ts";
@@ -9,10 +8,13 @@ import { startOverview } from "./overview-start.ts";
 import { proposalAccepted } from "./proposal-lifecycle.ts";
 import { hasUncovered, overviewGap } from "./topic-coverage.ts";
 
-type OverviewGapAcceptance = Extract<
-  Acceptance,
-  "done" | "unknown" | "not-open" | "no-provider" | "not-current" | "restoring"
->;
+type OverviewGapAcceptance =
+  | "done"
+  | "unknown"
+  | "not-open"
+  | "no-provider"
+  | "not-current"
+  | "restoring";
 
 function stillOpen(id: number, topicId: number) {
   return sql`exists (select 1 from ${proposals} join ${overviewGapProposals} on ${overviewGapProposals.proposalId} = ${proposals.id} where ${proposals.id} = ${id} and ${proposals.state} = 'open' and ${overviewGapProposals.topicId} = ${topicId}) and ${hasUncovered(topicId)}`;

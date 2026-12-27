@@ -5,7 +5,19 @@ import { MAX_ROW_BYTES } from "../../../core/contract/limits.ts";
 const ESCAPED_UNIT_BYTES_MAX = 6;
 const OTHER_FIELD_BYTES_MAX = 1000;
 
-export interface ThreadNode extends Omit<CommentRow, "source" | "kept" | "readable"> {
+export interface ThreadNode extends Pick<
+  CommentRow,
+  | "id"
+  | "parentId"
+  | "depth"
+  | "kind"
+  | "author"
+  | "body"
+  | "score"
+  | "postedAt"
+  | "eligible"
+  | "byAuthor"
+> {
   readonly position: number;
 }
 

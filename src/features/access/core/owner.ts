@@ -65,7 +65,7 @@ function resetWayOf(ports: Ports, recovery: LogRecovery | null): ResetWay {
 export async function anonymousState(
   ports: Ports,
   recovery: LogRecovery | null,
-): Promise<Extract<SessionState, { state: "setup" | "signed-out" }>> {
+): Promise<Readonly<Extract<SessionState, { state: "setup" | "signed-out" }>>> {
   const state = await ownerKeyState(ports.db);
 
   return state.kind === "no-owner"

@@ -68,7 +68,7 @@ function fenced({ trigger, run }: Readonly<Fence>) {
 interface ManualOwner {
   readonly library: string;
   readonly previousRun: string | null;
-  readonly failure: Extract<XCheckFailure, "not-configured" | "secret-missing"> | null;
+  readonly failure: "not-configured" | "secret-missing" | null;
   readonly task?: never;
 }
 

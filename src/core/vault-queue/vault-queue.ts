@@ -60,12 +60,12 @@ function queue(db: Database, { kind, key, from, when }: Readonly<Queued>) {
 
 export function queueVaultNotes(
   db: Database,
-  notes: Readonly<
-    Required<Queued> & {
-      kind: Extract<VaultKind, "item" | "topic" | "log-month">;
-      key: Readonly<SQLWrapper>;
-    }
-  >,
+  notes: Readonly<{
+    kind: Extract<VaultKind, "item" | "topic" | "log-month">;
+    key: Readonly<SQLWrapper>;
+    from: SQLiteTable | SQL;
+    when: Readonly<SQLWrapper>;
+  }>,
 ) {
   return queue(db, notes);
 }

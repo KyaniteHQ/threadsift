@@ -73,7 +73,8 @@ export interface CommentRow {
   readonly postedAt: number | null;
 }
 
-export interface ThreadReport extends Readonly<Pick<CommentsView, "reported" | "archive">> {
+export interface ThreadReport extends Readonly<Pick<CommentsView, "reported">> {
+  readonly archive: Readonly<CommentsView["archive"]>;
   readonly published: boolean;
   readonly digest: {
     readonly outcome: DigestOutcome;

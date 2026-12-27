@@ -4,12 +4,7 @@ import type { Database } from "../../../core/kernel/database.ts";
 import type { xPosts } from "../../../core/schema/schema.ts";
 import type { HighlightRow } from "../../../core/schema/schema.ts";
 import { leftOutWithdrawn, passageWithdrawn } from "../../item/core/content-withdraw.ts";
-import type {
-  AuthorsShown,
-  ContentGone,
-  Redigested,
-  TextCut,
-} from "../../item/core/content-withdraw.ts";
+import type { AuthorsShown, ContentGone } from "../../item/core/content-withdraw.ts";
 import { postTitle } from "./x-joined-post.ts";
 import { heldOutside } from "./x-passage-highlights.ts";
 import { passageCut } from "./x-passage.ts";
@@ -18,12 +13,12 @@ import type { PassageCut } from "./x-passage.ts";
 interface StoredPassage {
   readonly posts: ReadonlyArray<Readonly<typeof xPosts.$inferSelect>>;
   readonly held: ReadonlyArray<Readonly<HighlightRow>>;
-  readonly files: TextCut["photos"];
+  readonly files: ReadonlyArray<Readonly<{ id: number; key: string | null }>>;
   readonly shown: Readonly<AuthorsShown>;
 }
 
 interface Passage extends ContentGone {
-  readonly fetched: NonNullable<Redigested["fetched"]> | null;
+  readonly fetched: Readonly<{ postText: string; title: string | null }> | null;
   readonly removed: number;
 }
 

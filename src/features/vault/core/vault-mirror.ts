@@ -30,7 +30,7 @@ const ITEM_NOTE_LIMITS = {
 const FAILURE_WAIT_MS = 60_000;
 const REBUILD_WAIT_MS = 1000;
 
-interface Drain extends Omit<Reader, "planOf"> {
+interface Drain extends Pick<Reader, "ports" | "target" | "signal"> {
   readonly lease: Readonly<VaultLease>;
 }
 

@@ -1,6 +1,7 @@
 import { codePointCount, unitIndexAt } from "../../../core/contract/code-points.ts";
 import { PART_SEPARATOR } from "../../../core/contract/x-quote-block.ts";
 import type { xPosts } from "../../../core/schema/schema.ts";
+import type { TextCut } from "../../item/core/content-withdraw.ts";
 import { NOT_SAVED_NOTE } from "./x-author-thread.ts";
 import { notSavedLine, startsQuoted } from "./x-joined-post.ts";
 
@@ -23,15 +24,9 @@ type PassagePart =
   | { readonly kind: "stays"; readonly text: string }
   | { readonly kind: "cut"; readonly text: string; readonly put: string };
 
-export interface PassageCut {
+export interface PassageCut extends Readonly<TextCut["posts"]> {
   readonly text: string;
   readonly parts: ReadonlyArray<PassagePart>;
-  readonly removed: ReadonlyArray<string>;
-  readonly kept: ReadonlyArray<{
-    readonly id: string;
-    readonly start: number;
-    readonly length: number;
-  }>;
 }
 
 function spansOf(text: string, posts: ReadonlyArray<StoredPost>): ReadonlyArray<Span> | null {

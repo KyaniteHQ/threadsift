@@ -70,7 +70,9 @@ export function readTitle(html: string): string {
   return titleIn(parseHTML(html).document);
 }
 
-interface Parts extends Pick<ArticleReading, "title" | "postText" | "words" | "postedAt"> {
+interface Parts extends Readonly<
+  Pick<ArticleReading, "title" | "postText" | "words" | "postedAt">
+> {
   readonly author: string;
   readonly linked: ReadonlyArray<EmbedLink>;
 }

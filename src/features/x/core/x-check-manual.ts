@@ -1,3 +1,4 @@
+import type { XCheckFailure } from "../../../core/contract/x-api-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import { settledInOrder } from "../../../core/kernel/in-order.ts";
@@ -21,7 +22,7 @@ import {
   recordedRun,
   checkRead,
 } from "./x-check-state.ts";
-import type { CheckRow, Outcome } from "./x-check-state.ts";
+import type { CheckRow } from "./x-check-state.ts";
 import type { TimedHolding } from "./x-part-withdraw.ts";
 
 async function manualInputs(db: Database) {
@@ -70,7 +71,7 @@ interface Looking extends TimedHolding {
 
 async function endedManual(
   { ports, fence, lease }: Readonly<Looking>,
-  outcome: Outcome & { readonly counts?: never },
+  outcome: { readonly kind: "done" } | { readonly kind: "failed"; readonly reason: XCheckFailure },
 ): Promise<void> {
   const ended = await endedRun(ports.db, fence, Date.now(), outcome, lease);
 

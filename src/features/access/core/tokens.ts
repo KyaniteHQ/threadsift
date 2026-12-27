@@ -4,7 +4,6 @@ import type { z } from "zod";
 
 import type {
   CreatedToken,
-  CreatedTokenResponseSchema,
   CreateTokenRequestSchema,
   Token,
 } from "../../../core/contract/access-wire.ts";
@@ -51,7 +50,10 @@ function scopesOf(tokenId: number, stored: AgentTokenRow["scopes"]): ReadonlyArr
   return scopes;
 }
 
-function summaryOf({ dailyBudget, added, ...row }: Readonly<SummaryRow>, now: number): Token {
+function summaryOf(
+  { dailyBudget, added, ...row }: Readonly<SummaryRow>,
+  now: number,
+): Readonly<Token> {
   return {
     ...row,
     scopes: scopesOf(row.id, row.scopes) ?? UNREADABLE_SCOPES,
@@ -94,7 +96,7 @@ export async function createToken(
       alongside?: (digest: string) => ReadonlyArray<BatchItem<"sqlite">>;
     }
   >,
-): Promise<Readonly<z.infer<typeof CreatedTokenResponseSchema>> | null> {
+): Promise<{ readonly token: Readonly<CreatedToken>; readonly value: string } | null> {
   const value = `${TOKEN_PREFIX}${randomSecret(TOKEN_BYTES)}`;
   const held = [...new Set(scopes)];
 
@@ -127,7 +129,7 @@ export async function createToken(
   return { token: createdOf(token, held), value };
 }
 
-export async function listTokens(ports: Ports): Promise<Array<Token>> {
+export async function listTokens(ports: Ports): Promise<Array<Readonly<Token>>> {
   const now = Date.now();
 
   const rows = await summaries(ports, now).orderBy(
@@ -143,7 +145,7 @@ export async function changeBudget(
   sessionId: string,
   id: number,
   dailyBudget: number | null,
-): Promise<Token | undefined | null> {
+): Promise<Readonly<Token> | undefined | null> {
   const now = Date.now();
 
   const changed = await guardedWrite(
@@ -196,7 +198,11 @@ export async function revokeToken(
   return revoked === null ? null : revoked.length > 0;
 }
 
-export type VerifiedToken = Readonly<Pick<CreatedToken, "id" | "name" | "scopes">>;
+export interface VerifiedToken {
+  readonly id: number;
+  readonly name: string;
+  readonly scopes: ReadonlyArray<Scope>;
+}
 
 export async function verifyToken(ports: Ports, value: string): Promise<VerifiedToken | undefined> {
   const now = Date.now();

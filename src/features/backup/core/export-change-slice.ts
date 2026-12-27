@@ -88,9 +88,14 @@ function recordFiles(
   };
 }
 
+export interface SliceSpent {
+  readonly used: number;
+  readonly calls: number;
+}
+
 export function changeWriter(
   root: string,
-  start: Readonly<{ used: number; calls: number }>,
+  start: SliceSpent,
   {
     records: before,
     refused: refusedBefore,

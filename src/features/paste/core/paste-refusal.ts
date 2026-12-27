@@ -69,13 +69,13 @@ export type Refusal =
   | {
       readonly kind: "budget-spent";
       readonly status: 429;
-      readonly body: z.infer<typeof BudgetRefusalSchema>;
+      readonly body: Readonly<z.infer<typeof BudgetRefusalSchema>>;
       readonly retryAfter: number;
     }
   | {
       readonly kind: "restoring";
       readonly status: 503;
-      readonly body: z.infer<typeof UnavailableResponseSchema>;
+      readonly body: Readonly<z.infer<typeof UnavailableResponseSchema>>;
     }
   | {
       readonly kind: "refused";

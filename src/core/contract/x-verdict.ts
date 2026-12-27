@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+export type Judgement = "verified" | "tail-unverified" | "rejected";
+
 const STORED_VERDICTS = [
   "verified",
   "tail-unverified",
@@ -9,8 +11,6 @@ const STORED_VERDICTS = [
 ] as const;
 
 type StoredVerdict = (typeof STORED_VERDICTS)[number];
-
-export type Judgement = Exclude<StoredVerdict, `${string}-without-recipients`>;
 
 export interface Judged {
   readonly [key: string]: StoredVerdict;

@@ -9,7 +9,10 @@ export function authorSources(
   quotes: JoinedPost["quotes"],
   replies: XThreadValue["replies"],
 ): ReadonlyArray<AuthorSource> {
-  const sources = new Map<string, { -readonly [Name in keyof AuthorSource]: AuthorSource[Name] }>();
+  const sources = new Map<
+    string,
+    { handle: string; displayName: string | null; pictureSource: string | null }
+  >();
   for (const post of [root, ...quotes, ...replies]) {
     const handle = post.author.toLowerCase();
     const entry = sources.get(handle) ?? { handle, displayName: null, pictureSource: null };

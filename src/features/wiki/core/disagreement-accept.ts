@@ -1,7 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 
 import type { DigestId } from "../../../core/contract/digest-schema.ts";
-import type { Acceptance } from "../../../core/contract/proposal-contract.ts";
 import { currentDisagreementPin } from "../../../core/digest-state/disagreement-sql.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { showsLibrary } from "../../../core/library-hold/library-identity.ts";
@@ -16,10 +15,7 @@ import { STALE } from "../../../core/vault-queue/vault-stale.ts";
 import { DISAGREEMENT } from "./disagreement-rows.ts";
 import { proposalAccepted } from "./proposal-lifecycle.ts";
 
-type DisagreementAcceptance = Extract<
-  Acceptance,
-  "done" | "unknown" | "not-open" | "not-current" | "restoring"
->;
+type DisagreementAcceptance = "done" | "unknown" | "not-open" | "not-current" | "restoring";
 
 interface Side {
   readonly item: number;

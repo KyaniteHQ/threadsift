@@ -2,6 +2,7 @@ import type { CommentNode } from "../../../core/contract/comment-view.ts";
 import type { ReaderDigest } from "../../../core/contract/digest-schema.ts";
 import { itemFileOf, parseFileKey } from "../../../core/contract/file-keys.ts";
 import { isRestorableFile } from "../../../core/contract/file-references.ts";
+import type { ItemFileKind } from "../../../core/contract/file-references.ts";
 import type { ItemDetail } from "../../item/core/item-detail.ts";
 import type { ItemNoteInput } from "./item-note.ts";
 
@@ -96,7 +97,7 @@ export function itemFilePlan({
   storedFiles,
 }: Readonly<PlannedRead>): PlannedItemFiles {
   const { id, postText } = item;
-  const unstorable = (key: string, kind: Parameters<typeof isRestorableFile>[1]) =>
+  const unstorable = (key: string, kind: ItemFileKind) =>
     isRestorableFile(key, kind, String(id)) && parseFileKey(key) === null;
   const textKey = postTextKey !== null && unstorable(postTextKey, "post-text") ? null : postTextKey;
 

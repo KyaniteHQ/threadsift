@@ -17,7 +17,7 @@ import {
   redigestedItem,
   withdrawnReplies,
 } from "./item-withdrawal.ts";
-import type { PostTextCut, Redigested, RepliesGone } from "./item-withdrawal.ts";
+import type { EmptiedFor, PostTextCut, Redigested, RepliesGone } from "./item-withdrawal.ts";
 import { authorPicturesDropped, itemMediaDropped, mediaDropped } from "./media-removal.ts";
 import {
   itemThreadDropped,
@@ -87,11 +87,7 @@ export function awaitsWithdrawal(): SQL {
   return sql`(${items.xNote} is not 'x-post-absent' or ${HOLDS_POST})`;
 }
 
-export function contentWithdrawn(
-  db: Database,
-  itemId: number,
-  after: Parameters<typeof emptiedItem>[2],
-) {
+export function contentWithdrawn(db: Database, itemId: number, after: EmptiedFor) {
   return written([
     ...itemContentDropped(db, itemId),
     ...itemThreadDropped(db, itemId),

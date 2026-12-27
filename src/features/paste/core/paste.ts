@@ -1,5 +1,6 @@
 import type { Digest } from "../../../core/contract/digest-schema.ts";
 import type { SaveItemInput } from "../../../core/contract/save-wire.ts";
+import type { SuppliedPage } from "../../../core/contract/supplied-page.ts";
 import type { ThreadAnswers } from "../../../core/contract/thread-answers.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import type { Closed } from "../../../core/library-hold/restore-hold.ts";
@@ -15,9 +16,10 @@ import { FILL_NEEDS_CONTENT, saveThread } from "./thread-paste.ts";
 import type { ThreadPasteResult } from "./thread-paste.ts";
 import type { ContentPolicy } from "./thread-requirements.ts";
 
-interface Supplied extends Readonly<Pick<SaveItemInput, "digest" | "page" | "fill">> {
+interface Supplied extends Readonly<Pick<SaveItemInput, "digest" | "fill">> {
   readonly policy: ContentPolicy;
   readonly content?: ThreadAnswers | undefined;
+  readonly page?: SuppliedPage | undefined;
 }
 
 type Pasted = ThreadPasteResult | PageSaveResult | SaveResult;
