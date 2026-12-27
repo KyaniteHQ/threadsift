@@ -7,6 +7,7 @@ import { blockedSaysWhyRule } from "./rules/blocked-says-why.ts";
 import { boundEncryptionRule } from "./rules/bound-encryption.ts";
 import { boundedWaitsRule } from "./rules/bounded-waits.ts";
 import { browserStorageRule } from "./rules/browser-storage.ts";
+import { cacheHeadersRule } from "./rules/cache-headers.ts";
 import { caughtErrorReadRule } from "./rules/caught-error-read.ts";
 import { codeInPreRule } from "./rules/code-in-pre.ts";
 import { countedTextRule } from "./rules/counted-text.ts";
@@ -55,11 +56,13 @@ import { safeListenersRule } from "./rules/safe-listeners.ts";
 import { scanInLoopRule } from "./rules/scan-in-loop.ts";
 import { stateOwnerRule } from "./rules/state-owner.ts";
 import { staticImportSourceRule } from "./rules/static-import-source.ts";
+import { stoppableWaitsRule } from "./rules/stoppable-waits.ts";
 import { testCleanupRule } from "./rules/test-cleanup.ts";
 import { testClockRule } from "./rules/test-clock.ts";
 import { testProofRule } from "./rules/test-proof.ts";
 import { testWaitRule } from "./rules/test-wait.ts";
 import { traversalMarksItselfRule } from "./rules/traversal-marks-itself.ts";
+import { wholeStreamRule } from "./rules/whole-stream.ts";
 
 export default eslintCompatPlugin({
   meta: { name: "threadsift" },
@@ -71,6 +74,7 @@ export default eslintCompatPlugin({
     "bound-encryption": boundEncryptionRule,
     "bounded-waits": boundedWaitsRule,
     "browser-storage": browserStorageRule,
+    "cache-headers": cacheHeadersRule,
     "caught-error-read": caughtErrorReadRule,
     "code-in-pre": codeInPreRule,
     "counted-text": countedTextRule,
@@ -119,10 +123,12 @@ export default eslintCompatPlugin({
     "scan-in-loop": scanInLoopRule,
     "state-owner": stateOwnerRule,
     "static-import-source": staticImportSourceRule,
+    "stoppable-waits": stoppableWaitsRule,
     "test-cleanup": testCleanupRule,
     "test-clock": testClockRule,
     "test-proof": testProofRule,
     "test-wait": testWaitRule,
     "traversal-marks-itself": traversalMarksItselfRule,
+    "whole-stream": wholeStreamRule,
   },
 });

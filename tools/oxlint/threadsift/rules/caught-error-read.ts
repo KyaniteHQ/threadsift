@@ -1,6 +1,7 @@
 import { defineRule } from "@oxlint/plugins";
-import type { ESTree } from "@oxlint/plugins";
+import type { Context, ESTree } from "@oxlint/plugins";
 
+import { resolved } from "../shared/bindings.ts";
 import { calledMethod, namesWithin, propertyOf, someWithin } from "../shared/tree.ts";
 
 type Node = ESTree.Node;
@@ -73,8 +74,17 @@ function walkList(statements: ReadonlyArray<Node>, name: string | null, before: 
   return state;
 }
 
+function drops(statement: Node): boolean {
+  return (
+    statement.type === "ExpressionStatement" &&
+    statement.expression.type === "UnaryExpression" &&
+    statement.expression.operator === "void" &&
+    statement.expression.argument.type === "Identifier"
+  );
+}
+
 function reads(node: Node, name: string | null): boolean {
-  return name !== null && namesWithin(node, name);
+  return name !== null && !drops(node) && namesWithin(node, name);
 }
 
 const EXITS: ReadonlySet<string> = new Set([
@@ -144,13 +154,29 @@ function onlyDecodes(block: Node): boolean {
   return !someWithin(block, mayThrowMore);
 }
 
-function isUnwatched(call: ESTree.CallExpression): boolean {
-  const { parent } = call;
+function isHeldElsewhere(call: ESTree.CallExpression): boolean {
+  const { parent, callee } = call;
+  const receiver = callee.type === "MemberExpression" ? callee.object : null;
+
+  const unwatched =
+    parent.type === "ExpressionStatement" ||
+    (parent.type === "UnaryExpression" && parent.operator === "void");
 
   return (
-    parent.type === "ExpressionStatement" ||
-    (parent.type === "UnaryExpression" && parent.operator === "void")
+    unwatched &&
+    (receiver?.type === "Identifier" ||
+      (receiver?.type === "CallExpression" &&
+        calledMethod(receiver) === "resolve" &&
+        receiver.arguments[0]?.type === "Identifier"))
   );
+}
+
+function rejectionHandler(context: Context, call: ESTree.CallExpression): Node | null {
+  const [first, second] = call.arguments;
+  const method = calledMethod(call);
+  const handler = method === "catch" ? first : method === "then" ? second : undefined;
+
+  return handler === undefined ? null : resolved(context, handler);
 }
 
 export const caughtErrorReadRule = defineRule({
@@ -175,19 +201,25 @@ export const caughtErrorReadRule = defineRule({
         if (blind !== null) context.report({ node: blind, messageId: "blind" });
       },
       CallExpression(call) {
-        const [handler, ...others] = call.arguments;
+        const handler = rejectionHandler(context, call);
 
-        if (calledMethod(call) !== "catch" || handler === undefined || others.length > 0) return;
-
-        if (handler.type !== "ArrowFunctionExpression" && handler.type !== "FunctionExpression") {
+        if (
+          handler?.type !== "ArrowFunctionExpression" &&
+          handler?.type !== "FunctionExpression" &&
+          handler?.type !== "FunctionDeclaration"
+        ) {
           return;
         }
 
-        if (isUnwatched(call) || handler.body === null) return;
+        if (isHeldElsewhere(call) || handler.body === null) return;
 
         const blind = blindExit(handler.body, handler.params[0]);
 
-        if (blind !== null) context.report({ node: blind, messageId: "blind" });
+        if (blind !== null) {
+          const inline = call.arguments.some((argument) => argument === handler);
+
+          context.report({ node: inline ? blind : call, messageId: "blind" });
+        }
       },
     };
   },

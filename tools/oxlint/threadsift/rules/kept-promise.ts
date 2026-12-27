@@ -1,17 +1,29 @@
 import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
-import { definitionOf } from "../shared/bindings.ts";
-import { calledMethod, someWithin } from "../shared/tree.ts";
+import { definitionOf, resolved } from "../shared/bindings.ts";
+import {
+  calledMethod,
+  calledName,
+  enclosing,
+  FUNCTIONS,
+  keyOf,
+  propertyOf,
+  someWithin,
+} from "../shared/tree.ts";
 
 type Node = ESTree.Node;
 
-function holdsPromise(annotation: Node | null | undefined): boolean {
+const CLASSES: ReadonlySet<string> = new Set(["ClassBody"]);
+
+const SETTLERS: ReadonlySet<string | null> = new Set(["catch", "finally", "then"]);
+
+function namesPromise(node: Node | null | undefined): boolean {
   return (
-    annotation !== null &&
-    annotation !== undefined &&
+    node !== null &&
+    node !== undefined &&
     someWithin(
-      annotation,
+      node,
       (inner) =>
         inner.type === "TSTypeReference" &&
         inner.typeName.type === "Identifier" &&
@@ -20,17 +32,85 @@ function holdsPromise(annotation: Node | null | undefined): boolean {
   );
 }
 
-function isPromiseHolder(context: Context, target: Node): boolean {
-  if (target.type !== "Identifier") return false;
+function fieldOf(target: Node): Node | null {
+  if (target.type !== "MemberExpression" || target.object.type !== "ThisExpression") return null;
 
-  const definition = definitionOf(context, target);
-  const declared = definition?.node.type === "VariableDeclarator" ? definition.node.id : null;
+  const body = enclosing(target, CLASSES);
 
-  return declared?.type === "Identifier" && holdsPromise(declared.typeAnnotation);
+  return body?.type === "ClassBody"
+    ? (body.body.find((member) => keyOf(member) === propertyOf(target)) ?? null)
+    : null;
 }
 
-function settlesRejection(value: Node): boolean {
-  return someWithin(value, (inner) => ["catch", "finally"].includes(calledMethod(inner) ?? ""));
+function holderOf(context: Context, target: Node): Node | null {
+  if (target.type !== "Identifier") return fieldOf(target);
+
+  const definition = definitionOf(context, target);
+
+  return definition?.node.type === "VariableDeclarator" ? definition.node : null;
+}
+
+function isFunctionType(node: Node | null | undefined): boolean {
+  return (
+    node !== null && node !== undefined && someWithin(node, ({ type }) => type === "TSFunctionType")
+  );
+}
+
+function holdsPromises(holder: Node | null): boolean {
+  if (holder?.type === "PropertyDefinition") {
+    return (
+      (namesPromise(holder.typeAnnotation) && !isFunctionType(holder.typeAnnotation)) ||
+      (holder.value?.type === "NewExpression" && namesPromise(holder.value.typeArguments))
+    );
+  }
+
+  if (holder?.type !== "VariableDeclarator" || holder.id.type !== "Identifier") return false;
+
+  const { typeAnnotation } = holder.id;
+
+  return (
+    (namesPromise(typeAnnotation) && !isFunctionType(typeAnnotation)) ||
+    (holder.init?.type === "NewExpression" && namesPromise(holder.init.typeArguments))
+  );
+}
+
+function outlivesCall(holder: Node | null, use: Node): boolean {
+  if (holder === null) return false;
+
+  return enclosing(holder, FUNCTIONS) !== enclosing(use, FUNCTIONS);
+}
+
+function settles(context: Context, value: Node, scope: Node | null): boolean {
+  if (someWithin(value, (inner) => SETTLERS.has(calledMethod(inner)))) return true;
+
+  const made = resolved(context, value);
+
+  if (made !== value) {
+    if (someWithin(made, (inner) => SETTLERS.has(calledMethod(inner)))) return true;
+
+    const name = value.type === "Identifier" ? value.name : null;
+
+    return (
+      scope !== null &&
+      someWithin(
+        scope,
+        (inner) =>
+          inner.type === "CallExpression" &&
+          SETTLERS.has(calledMethod(inner)) &&
+          inner.callee.type === "MemberExpression" &&
+          inner.callee.object.type === "Identifier" &&
+          inner.callee.object.name === name,
+      )
+    );
+  }
+
+  return false;
+}
+
+function startsPromise(value: Node): boolean {
+  return (
+    value.type === "CallExpression" || (value.type === "Identifier" && value.name !== "undefined")
+  );
 }
 
 export const keptPromiseRule = defineRule({
@@ -46,11 +126,26 @@ export const keptPromiseRule = defineRule({
     },
   },
   createOnce(context) {
+    const check = (node: Node, target: Node, value: Node) => {
+      const holder = holderOf(context, target);
+
+      if (!holdsPromises(holder) || !outlivesCall(holder, node) || !startsPromise(value)) return;
+
+      if (!settles(context, value, enclosing(node, FUNCTIONS))) {
+        context.report({ node, messageId: "forever" });
+      }
+    };
+
     return {
       AssignmentExpression(node) {
-        if (node.operator !== "??=" || !isPromiseHolder(context, node.left)) return;
+        check(node, node.left, node.right);
+      },
+      CallExpression(call) {
+        const [, value] = call.arguments;
 
-        if (!settlesRejection(node.right)) context.report({ node, messageId: "forever" });
+        if (calledName(call) !== "set" || value === undefined) return;
+
+        if (call.callee.type === "MemberExpression") check(call, call.callee.object, value);
       },
     };
   },

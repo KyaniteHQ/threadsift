@@ -1,7 +1,14 @@
 import { defineRule } from "@oxlint/plugins";
 import type { ESTree } from "@oxlint/plugins";
 
-import { childrenOf, enclosing, FUNCTIONS, propertyOf, someWithin } from "../shared/tree.ts";
+import {
+  calledMethod,
+  childrenOf,
+  enclosing,
+  FUNCTIONS,
+  propertyOf,
+  someWithin,
+} from "../shared/tree.ts";
 
 type Node = ESTree.Node;
 type Callable = ESTree.Function | ESTree.ArrowFunctionExpression;
@@ -88,7 +95,22 @@ function restNamesOf(self: Callable): ReadonlySet<string> {
 function takesRest(call: ESTree.CallExpression, self: Callable): boolean {
   const rest = restNamesOf(self);
 
-  return call.arguments.some((passed) => passed.type === "Identifier" && rest.has(passed.name));
+  return call.arguments.some(
+    (passed) =>
+      (passed.type === "Identifier" && rest.has(passed.name)) || calledMethod(passed) === "slice",
+  );
+}
+
+function isOnlySelfCall(call: ESTree.CallExpression, self: Callable): boolean {
+  const name = calledName(call);
+
+  return (
+    enclosing(call, LOOPS) === self &&
+    !someWithin(
+      self,
+      (inner) => inner !== call && inner.type === "CallExpression" && calledName(inner) === name,
+    )
+  );
 }
 
 function resultOf(call: ESTree.CallExpression): Node {
@@ -101,7 +123,7 @@ function spreadsResult(call: ESTree.CallExpression, self: Callable): boolean {
 
   if (parent === null) return false;
 
-  if (parent.type === "SpreadElement") return true;
+  if (parent.type === "SpreadElement" || calledMethod(parent) === "concat") return true;
 
   if (parent.type !== "VariableDeclarator" || parent.id.type !== "Identifier") return false;
 
@@ -125,7 +147,7 @@ export const loopOverPagesRule = defineRule({
     messages: {
       page: "Each page adds a nesting level that every later value passes through, so many pages end in a stack overflow. Read the pages in a loop: do { ... } while (cursor !== null).",
       element:
-        "Each call copies the rest of the list and the results so far, so the work grows with the square of the length of the list. Go through the list in a loop that pushes into one array.",
+        "Each call copies the results of all later ones, so the work grows with the square of their number. Go through the list or the pages in a loop that pushes into one array.",
     },
   },
   createOnce(context) {
@@ -136,7 +158,10 @@ export const loopOverPagesRule = defineRule({
         if (self === null) return;
 
         if (isLastPage(call, self)) context.report({ node: call, messageId: "page" });
-        else if (takesRest(call, self) && spreadsResult(call, self)) {
+        else if (
+          (takesRest(call, self) || isOnlySelfCall(call, self)) &&
+          spreadsResult(call, self)
+        ) {
           context.report({ node: call, messageId: "element" });
         }
       },

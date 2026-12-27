@@ -1,8 +1,16 @@
 import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
-import { definitionOf } from "../shared/bindings.ts";
-import { calledMethod, childrenOf, enclosing, FUNCTIONS, propertyOf } from "../shared/tree.ts";
+import { importedFrom, resolved } from "../shared/bindings.ts";
+import {
+  bodyOf,
+  calledMethod,
+  childrenOf,
+  enclosing,
+  FUNCTIONS,
+  propertyOf,
+  someWithin,
+} from "../shared/tree.ts";
 
 type Node = ESTree.Node;
 
@@ -15,9 +23,9 @@ const LISTENERS: ReadonlySet<string | null> = new Set([
 
 const PROCESS_MODULES: ReadonlySet<string> = new Set(["node:child_process", "node:worker_threads"]);
 
-const MAKERS: ReadonlySet<string> = new Set(["spawn", "fork", "Worker"]);
+const MAKERS: ReadonlySet<string | null> = new Set(["spawn", "fork", "Worker"]);
 
-const TURNS: ReadonlySet<string> = new Set(["setImmediate", "queueMicrotask"]);
+const TURNS: ReadonlySet<string | null> = new Set(["setImmediate", "queueMicrotask", "nextTick"]);
 
 const HOLDERS: ReadonlySet<string> = new Set([...FUNCTIONS, "Program"]);
 
@@ -26,11 +34,24 @@ const CLASSES: ReadonlySet<string> = new Set(["ClassBody"]);
 const SAFE_PARSERS: ReadonlySet<string> = new Set(["URL", "Date"]);
 
 function isProcessMaker(context: Context, callee: Node): boolean {
-  if (callee.type !== "Identifier" || !MAKERS.has(callee.name)) return false;
+  return MAKERS.has(importedFrom(context, callee, PROCESS_MODULES));
+}
 
-  const parent = definitionOf(context, callee)?.parent;
+function listensFor(call: Node, name: string): boolean {
+  if (call.type !== "CallExpression" || !LISTENERS.has(calledMethod(call))) return false;
 
-  return parent?.type === "ImportDeclaration" && PROCESS_MODULES.has(parent.source.value);
+  const [event] = call.arguments;
+
+  return event?.type === "Literal" && event.value === name;
+}
+
+function waitsOneTurn(call: ESTree.CallExpression): boolean {
+  const name = call.callee.type === "Identifier" ? call.callee.name : propertyOf(call.callee);
+  const [, delay] = call.arguments;
+
+  return (
+    TURNS.has(name) || (name === "setTimeout" && delay?.type === "Literal" && delay.value === 0)
+  );
 }
 
 function runsAtOnce({ parent }: Node): boolean {
@@ -62,9 +83,7 @@ function isErrorListener(use: Node): boolean {
 
   if (call?.type !== "CallExpression" || call.callee !== parent) return false;
 
-  const [event] = call.arguments;
-
-  return LISTENERS.has(calledMethod(call)) && event?.type === "Literal" && event.value === "error";
+  return listensFor(call, "error");
 }
 
 function readsPid(use: Node): boolean {
@@ -81,7 +100,9 @@ function listensLate(context: Context, made: Node): boolean {
         ? parent.left
         : null;
 
-  if (target === null) return false;
+  if (target === null) return parent?.type === "MemberExpression";
+
+  if (target.type === "ObjectPattern") return true;
 
   const text = context.sourceCode.getText(target);
   const scope = text.startsWith("this.") ? enclosing(made, CLASSES) : enclosing(made, HOLDERS);
@@ -92,13 +113,17 @@ function listensLate(context: Context, made: Node): boolean {
     .filter((use) => use.range[0] > made.range[1] && !readsPid(use))
     .toSorted((one, other) => one.range[0] - other.range[0]);
 
-  return first !== undefined && !isErrorListener(first);
+  return first === undefined || !isErrorListener(first);
 }
 
 function throwsIn(node: Node): Node | null {
   if (FUNCTIONS.has(node.type)) return null;
 
-  if (node.type === "TryStatement" && node.handler !== null) return throwsIn(node.handler.body);
+  if (node.type === "TryStatement" && node.handler !== null) {
+    const { finalizer, handler } = node;
+
+    return throwsIn(handler.body) ?? (finalizer === null ? null : throwsIn(finalizer));
+  }
 
   if (node.type === "ThrowStatement") return node;
 
@@ -130,11 +155,22 @@ export const safeListenersRule = defineRule({
         "A process that could not start has no pipes and no error listener yet, so this line throws and the later error event ends the whole server. Make the error listener the first thing you attach.",
       throws:
         "A throw inside a listener reaches no caller: the wait it should have ended stays open, or the process ends. Use safeParse and settle the wait on the failure path, or catch it here.",
-      turn: "One more turn of the event loop does not prove that the output of a process has arrived, so the answer can be cut off. Read it on the close event.",
+      turn: "Neither the exit event nor one more turn of the event loop proves that the output of a process has arrived, so the answer can be cut off. Read it on the close event.",
     },
   },
   createOnce(context) {
     let ownsProcess = false;
+
+    const checkListener = (node: Node, given: Node) => {
+      const listener = resolved(context, given);
+
+      const body = bodyOf(listener);
+      const thrown = body === null ? null : throwsIn(body);
+
+      if (thrown !== null) {
+        context.report({ node: listener === given ? thrown : node, messageId: "throws" });
+      }
+    };
 
     return {
       before() {
@@ -155,23 +191,21 @@ export const safeListenersRule = defineRule({
           context.report({ node: call, messageId: "errorFirst" });
         }
 
-        if (ownsProcess && call.callee.type === "Identifier" && TURNS.has(call.callee.name)) {
+        if (
+          ownsProcess &&
+          (waitsOneTurn(call) ||
+            (listensFor(call, "exit") &&
+              !someWithin(context.sourceCode.ast, (each) => listensFor(each, "close"))))
+        ) {
           context.report({ node: call, messageId: "turn" });
         }
 
         if (!LISTENERS.has(calledMethod(call))) return;
 
-        for (const listener of call.arguments) {
-          if (
-            (listener.type === "ArrowFunctionExpression" ||
-              listener.type === "FunctionExpression") &&
-            listener.body !== null
-          ) {
-            const thrown = throwsIn(listener.body);
-
-            if (thrown !== null) context.report({ node: thrown, messageId: "throws" });
-          }
-        }
+        for (const listener of call.arguments) checkListener(call, listener);
+      },
+      AssignmentExpression({ left, right }) {
+        if (/^on[a-z]+$/u.test(propertyOf(left) ?? "")) checkListener(left, right);
       },
     };
   },

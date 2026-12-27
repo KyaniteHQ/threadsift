@@ -1,6 +1,7 @@
 import { defineRule } from "@oxlint/plugins";
-import type { ESTree } from "@oxlint/plugins";
+import type { Context, ESTree } from "@oxlint/plugins";
 
+import { resolved } from "../shared/bindings.ts";
 import { enclosing, FUNCTIONS, namesWithin, propertyOf, someWithin } from "../shared/tree.ts";
 
 type Node = ESTree.Node;
@@ -91,13 +92,21 @@ function isFixed(node: Node | null): boolean {
   return root !== null && CONSTANT.test(root);
 }
 
+function isValue(node: Node): boolean {
+  return node.type !== "Literal" && !(node.type === "Identifier" && node.name === "undefined");
+}
+
 function comparesTwoValues(node: Node): boolean {
   return (
     node.type === "BinaryExpression" &&
-    node.operator === "===" &&
-    node.left.type !== "Literal" &&
-    node.right.type !== "Literal"
+    ["===", "!=="].includes(node.operator) &&
+    isValue(node.left) &&
+    isValue(node.right)
   );
+}
+
+function isSearch(context: Context, method: string, test: Node): boolean {
+  return SEARCHES.has(method) && someWithin(resolved(context, test), comparesTwoValues);
 }
 
 export const scanInLoopRule = defineRule({
@@ -111,23 +120,34 @@ export const scanInLoopRule = defineRule({
     },
   },
   createOnce(context) {
+    const check = (node: Node, searched: Node) => {
+      const loop = loopAround(node);
+      const name = rootOf(searched);
+
+      if (loop === null || name === null || declares(loop.body, name)) return;
+
+      if (!isFixed(searched) && !isFixed(loop.walked)) {
+        context.report({ node, messageId: "scan", data: { name } });
+      }
+    };
+
     return {
       CallExpression(call) {
         const { callee } = call;
-
-        if (callee.type !== "MemberExpression" || !SEARCHES.has(propertyOf(callee) ?? "")) return;
-
         const [test] = call.arguments;
 
-        if (test === undefined || !someWithin(test, comparesTwoValues)) return;
+        if (callee.type !== "MemberExpression" || test === undefined) return;
 
-        const loop = loopAround(call);
-        const name = rootOf(callee.object);
-
-        if (loop === null || name === null || declares(loop.body, name)) return;
-
-        if (!isFixed(callee.object) && !isFixed(loop.walked)) {
-          context.report({ node: call, messageId: "scan", data: { name } });
+        if (isSearch(context, propertyOf(callee) ?? "", test)) check(call, callee.object);
+      },
+      ForOfStatement(loop) {
+        if (
+          someWithin(
+            loop.body,
+            (inner) => inner.type === "IfStatement" && comparesTwoValues(inner.test),
+          )
+        ) {
+          check(loop, loop.right);
         }
       },
     };

@@ -1,19 +1,20 @@
 import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
-import { definitionOf } from "../shared/bindings.ts";
+import { importedFrom, isParameter, resolved } from "../shared/bindings.ts";
 import {
   calledMethod,
+  calledName,
   enclosing,
   FUNCTIONS,
-  namesWithin,
+  keyOf,
   propertyOf,
   someWithin,
 } from "../shared/tree.ts";
 
 type Node = ESTree.Node;
 
-const SERVER_MAKERS: ReadonlySet<string> = new Set([
+const SERVER_MAKERS: ReadonlySet<string | null> = new Set([
   "serve",
   "createServer",
   "createAdaptorServer",
@@ -22,52 +23,53 @@ const SERVER_MAKERS: ReadonlySet<string> = new Set([
 const SERVER_MODULES: ReadonlySet<string> = new Set([
   "@hono/node-server",
   "node:http",
+  "node:http2",
   "node:https",
 ]);
-
-const TIMERS: ReadonlySet<string | null> = new Set(["setTimeout", "timeout"]);
-
-function keyOf({ key }: Extract<Node, { type: "Property" }>): string | null {
-  return key.type === "Identifier" ? key.name : null;
-}
 
 const CALL: ReadonlySet<string> = new Set(["CallExpression"]);
 
 function setsKey(context: Context, node: Node | undefined, key: string): boolean {
   if (node === undefined) return false;
 
-  return someWithin(node, (inner) => {
-    if (inner.type === "Property") return keyOf(inner) === key;
+  const given = resolved(context, node);
 
-    if (inner.type !== "Identifier") return false;
+  if (given.type === "ConditionalExpression") {
+    return setsKey(context, given.consequent, key) && setsKey(context, given.alternate, key);
+  }
 
-    const definition = definitionOf(context, inner);
+  if (given.type !== "ObjectExpression") return false;
 
-    return (
-      definition?.node.type === "VariableDeclarator" &&
-      definition.node.init?.type === "ObjectExpression" &&
-      definition.node.init !== node &&
-      setsKey(context, definition.node.init, key)
-    );
+  return given.properties.some((property) => {
+    if (property.type === "SpreadElement") return setsKey(context, property.argument, key);
+
+    if (keyOf(property) !== key) return setsKey(context, property.value, key);
+
+    return property.value.type !== "Literal" || property.value.value !== 0;
   });
 }
 
-function madeByServerModule(context: Context, call: ESTree.CallExpression): boolean {
-  if (call.callee.type !== "Identifier" || !SERVER_MAKERS.has(call.callee.name)) return false;
-
-  const parent = definitionOf(context, call.callee)?.parent;
-
-  return parent?.type === "ImportDeclaration" && SERVER_MODULES.has(parent.source.value);
-}
-
-function calledName(call: ESTree.CallExpression): string | null {
-  return call.callee.type === "Identifier" ? call.callee.name : calledMethod(call);
-}
-
-function setsTimer(node: Node): boolean {
+function setsLater(program: Node, key: string): boolean {
   return someWithin(
-    node,
-    (inner) => inner.type === "CallExpression" && TIMERS.has(calledName(inner)),
+    program,
+    (inner) => inner.type === "AssignmentExpression" && propertyOf(inner.left) === key,
+  );
+}
+
+function timedCallback(context: Context, node: Node): Node | null {
+  if (node.type !== "CallExpression" || calledName(node) !== "setTimeout") return null;
+
+  const [callback] = node.arguments;
+
+  return callback === undefined ? null : resolved(context, callback);
+}
+
+function settlesInTime(context: Context, node: Node): boolean {
+  const callback = timedCallback(context, node);
+
+  return (
+    callback !== null &&
+    someWithin(callback, (inner) => inner.type === "Identifier" && isParameter(context, inner))
   );
 }
 
@@ -75,61 +77,50 @@ function runsUnderDeadline(context: Context, start: Node): boolean {
   for (let call = enclosing(start, CALL); call !== null; call = enclosing(call, CALL)) {
     if (call.type !== "CallExpression" || call.callee.type !== "Identifier") continue;
 
-    const helper = definitionOf(context, call.callee)?.node;
+    const helper = resolved(context, call.callee);
 
-    if (helper !== undefined && FUNCTIONS.has(helper.type) && setsTimer(helper)) return true;
+    if (
+      FUNCTIONS.has(helper.type) &&
+      someWithin(helper, (inner) => settlesInTime(context, inner))
+    ) {
+      return true;
+    }
   }
 
   return false;
 }
 
-function dropsConnections(call: ESTree.CallExpression): boolean {
-  let outermost: Node = call;
+function outermostOf(start: Node): Node {
+  let outermost = start;
 
   for (
-    let scope = enclosing(call, FUNCTIONS);
+    let scope = enclosing(start, FUNCTIONS);
     scope !== null;
     scope = enclosing(scope, FUNCTIONS)
   ) {
     outermost = scope;
   }
 
-  return someWithin(outermost, (inner) => propertyOf(inner) === "closeAllConnections");
+  return outermost;
 }
 
-function abortsLater(call: ESTree.CallExpression): boolean {
+function dropsConnections(context: Context, call: ESTree.CallExpression): boolean {
+  return someWithin(outermostOf(call), (inner) => {
+    const callback = timedCallback(context, inner);
+
+    return (
+      callback !== null &&
+      someWithin(callback, (each) => calledMethod(each) === "closeAllConnections")
+    );
+  });
+}
+
+function waitsForClose(context: Context, call: ESTree.CallExpression): boolean {
   const [callback] = call.arguments;
 
-  return (
-    calledName(call) === "setTimeout" &&
-    callback !== undefined &&
-    someWithin(callback, (inner) => calledMethod(inner) === "abort")
-  );
-}
+  if (calledMethod(call) !== "close" || callback === undefined) return false;
 
-function takesOneChunk({ id, init }: ESTree.VariableDeclarator): boolean {
-  const read = init?.type === "AwaitExpression" ? init.argument : null;
-
-  if (read === null || calledMethod(read) !== "read" || id.type !== "ObjectPattern") return false;
-
-  const names = new Set(
-    id.properties.map((property) =>
-      property.type === "Property" && property.key.type === "Identifier" ? property.key.name : null,
-    ),
-  );
-
-  return names.has("value") && !names.has("done");
-}
-
-function isOptionalSignal(node: Node): boolean {
-  return (
-    "optional" in node &&
-    node.optional === true &&
-    "typeAnnotation" in node &&
-    node.typeAnnotation !== null &&
-    node.typeAnnotation !== undefined &&
-    namesWithin(node.typeAnnotation, "AbortSignal")
-  );
+  return FUNCTIONS.has(resolved(context, callback).type) || isParameter(context, callback);
 }
 
 export const boundedWaitsRule = defineRule({
@@ -137,7 +128,7 @@ export const boundedWaitsRule = defineRule({
     type: "problem",
     docs: {
       description:
-        "Require an own bound on every wait on something outside, where the platform's default is no wait, an endless one or one that ends too early.",
+        "Require an own bound on a wait on something outside, where the platform's default is no wait, an endless one or one that ends too early.",
     },
     messages: {
       busy: "node:sqlite waits 0 ms for a lock unless you say otherwise, so a write beside this connection fails at once. Pass { timeout: ... }.",
@@ -147,77 +138,38 @@ export const boundedWaitsRule = defineRule({
         "close(callback) waits for every open connection with no limit. Arm a timer in the same function that calls closeAllConnections().",
       module:
         "Loading a module that the owner names can take for ever. Load it inside a helper that rejects after a deadline.",
-      never:
-        "Nothing can abort this signal, so the call has no deadline. Take the caller's signal, or pass AbortSignal.timeout(...).",
-      blocked:
-        "One timer also counts the time the thread was blocked, so an answer that has arrived is dropped as late. Use startDeadline (src/core/contract/deadline.ts).",
-      forgotten:
-        "A caller that forgets an optional signal compiles, and its wait then outlives the request. Take signal: AbortSignal | null, so that every caller decides.",
-      chunk:
-        "One read returns only the first chunk, and where the network cuts it is luck. Read until done, or through readCapped or readPrefix (src/core/kernel/capped.ts).",
     },
   },
   createOnce(context) {
     return {
       NewExpression(node) {
         const [file, options] = node.arguments;
+        const maker =
+          node.callee.type === "Identifier" ? node.callee.name : propertyOf(node.callee);
 
-        if (node.callee.type !== "Identifier" || node.callee.name !== "DatabaseSync") return;
+        if (maker !== "DatabaseSync") return;
 
         if (file?.type === "Literal" && file.value === ":memory:") return;
 
         if (!setsKey(context, options, "timeout")) context.report({ node, messageId: "busy" });
-      },
-      MemberExpression(node) {
-        const { object } = node;
-
-        if (
-          propertyOf(node) === "signal" &&
-          object.type === "NewExpression" &&
-          object.callee.type === "Identifier" &&
-          object.callee.name === "AbortController"
-        ) {
-          context.report({ node, messageId: "never" });
-        }
       },
       ImportExpression(node) {
         if (node.source.type !== "Literal" && !runsUnderDeadline(context, node)) {
           context.report({ node, messageId: "module" });
         }
       },
-      Identifier(node) {
-        if (isOptionalSignal(node)) {
-          context.report({ node, messageId: "forgotten" });
-        }
-      },
-      TSPropertySignature(node) {
-        if (isOptionalSignal(node)) {
-          context.report({ node, messageId: "forgotten" });
-        }
-      },
-      VariableDeclarator(node) {
-        if (takesOneChunk(node)) context.report({ node, messageId: "chunk" });
-      },
       CallExpression(call) {
-        const [first] = call.arguments;
-
         if (
-          madeByServerModule(context, call) &&
-          !call.arguments.some((passed) => setsKey(context, passed, "keepAliveTimeout"))
+          SERVER_MAKERS.has(importedFrom(context, call.callee, SERVER_MODULES)) &&
+          !call.arguments.some((passed) => setsKey(context, passed, "keepAliveTimeout")) &&
+          !setsLater(context.sourceCode.ast, "keepAliveTimeout")
         ) {
           context.report({ node: call, messageId: "keepAlive" });
         }
 
-        if (
-          calledMethod(call) === "close" &&
-          first !== undefined &&
-          FUNCTIONS.has(first.type) &&
-          !dropsConnections(call)
-        ) {
+        if (waitsForClose(context, call) && !dropsConnections(context, call)) {
           context.report({ node: call, messageId: "drain" });
         }
-
-        if (abortsLater(call)) context.report({ node: call, messageId: "blocked" });
       },
     };
   },
