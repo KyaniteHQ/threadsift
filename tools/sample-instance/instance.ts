@@ -23,7 +23,7 @@ const STDERR_TAIL = 1500;
 
 const DATA_FOLDER = "data";
 
-const LISTENING = /"event":"http-listening".*"port":(?<port>\d+)/u;
+const LISTENING = /"event":"http-listening".*"port":(?<port>\d+)[,}]/u;
 
 const SessionSchema = z.object({ state: z.string() });
 

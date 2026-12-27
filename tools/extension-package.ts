@@ -5,7 +5,7 @@ import { delimiter, join, sep } from "node:path";
 
 import { z } from "zod";
 
-import { bestEffort } from "../src/core/kernel/failure-log.ts";
+import { withCleanup } from "../src/core/kernel/failure-log.ts";
 import { loadInChromium } from "./extension-chrome-check.ts";
 import { saveInChromium } from "./extension-chrome-save.ts";
 import {
@@ -276,7 +276,11 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
 }
 
 try {
-  await packageExtension(work, held);
+  await withCleanup(
+    { event: "extension-package-not-cleaned", fields: {} },
+    () => packageExtension(work, held),
+    shutDown,
+  );
   process.stdout.write(`Store zips and the source archive are in ${join(ROOT, WXT_OUTPUT)}\n`);
 } catch (error) {
   removeStoreFiles();
@@ -284,6 +288,4 @@ try {
     `${messageOf(error)}\nThe store zips and the source archive were removed.\n`,
   );
   process.exitCode = 1;
-} finally {
-  await bestEffort({ event: "extension-package-not-cleaned", fields: {} }, shutDown);
 }
