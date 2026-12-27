@@ -108,6 +108,7 @@ export async function createToken(
   }>,
 ): Promise<CreatedToken> {
   const value = `${TOKEN_PREFIX}${randomSecret(TOKEN_BYTES)}`;
+  const held = [...new Set(scopes)];
 
   const digest = digestOf(ports.crypto, value);
 
@@ -117,7 +118,7 @@ export async function createToken(
       name,
       digest,
       createdAt: Date.now(),
-      scopes: JSON.stringify([...new Set(scopes)]),
+      scopes: JSON.stringify(held),
       dailyBudget,
     })
     .returning(summary);
@@ -135,7 +136,7 @@ export async function createToken(
     throw new Error("The agent token was not stored");
   }
 
-  return { token: createdOf(token, [...new Set(scopes)]), value };
+  return { token: createdOf(token, held), value };
 }
 
 export async function listTokens(ports: Ports): Promise<Array<TokenSummary>> {
