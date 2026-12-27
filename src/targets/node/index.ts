@@ -59,8 +59,11 @@ function once(work: () => Promise<void>): () => void {
   };
 }
 
-const shutdownOnce = once(shutdown);
+function stopOnSignals(): void {
+  const shutdownOnce = once(shutdown);
 
-process.once("SIGTERM", shutdownOnce);
+  process.once("SIGTERM", shutdownOnce);
+  process.once("SIGINT", shutdownOnce);
+}
 
-process.once("SIGINT", shutdownOnce);
+stopOnSignals();

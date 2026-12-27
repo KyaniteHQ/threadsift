@@ -23,14 +23,25 @@ function operands(expression: ESTree.Node): ReadonlyArray<ESTree.Node> {
     : [expression];
 }
 
+function isDate(node: ESTree.Node): boolean {
+  return node.type === "Identifier" && node.name === "Date";
+}
+
+function isCurrentDate(node: ESTree.Node): boolean {
+  return node.type === "NewExpression" && isDate(node.callee) && node.arguments.length === 0;
+}
+
 function readsWallClock(operand: ESTree.Node): boolean {
+  if (operand.type !== "CallExpression" || operand.callee.type !== "MemberExpression") {
+    return isCurrentDate(operand);
+  }
+
+  const { object, property } = operand.callee;
+  const method = property.type === "Identifier" ? property.name : "";
+
   return (
-    operand.type === "CallExpression" &&
-    operand.callee.type === "MemberExpression" &&
-    operand.callee.object.type === "Identifier" &&
-    operand.callee.object.name === "Date" &&
-    operand.callee.property.type === "Identifier" &&
-    operand.callee.property.name === "now"
+    (isDate(object) && method === "now") ||
+    (isCurrentDate(object) && (method === "getTime" || method === "valueOf"))
   );
 }
 
