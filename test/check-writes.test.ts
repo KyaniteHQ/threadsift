@@ -230,6 +230,20 @@ const REFUSED = {
     "const always = () => sql`1`; const kind = { holds: always };",
     "always holds",
   ],
+  "a constant condition for a guard that another function reads": [
+    `function guardRows(db, condition) { return db.select({ ok: sql\`\${condition}\` }); }
+     function insertAsked(db, condition) { return db.insert(guards).select(guardRows(db, condition)); }
+     function close(db, id) { return { writes: [insertAsked(db, sql\`1\`), db.delete(looks).where(eq(looks.id, id))] }; }`,
+    "always holds",
+  ],
+  "writes of an awaited function that a list pattern takes apart": [
+    "async function run(db, unit) { const { writes } = await unit.advance(db); const [first, ...rest] = [...writes]; await db.batch([first, ...rest]); }",
+    "made from an earlier read",
+  ],
+  "a library row changed because no job is open": [
+    "async function kept(db, id) { await db.update(runs).set({ claimedAt: 1 }).where(and(eq(runs.id, id), notExists(db.select().from(jobs).where(eq(jobs.state, 'open'))))); }",
+    "a Restore is filling",
+  ],
   "a constant condition that a task carries": ["const start = { holds: sql`1` };", "always holds"],
   "an insert that yields and whose rows nobody reads": [
     "async function open(db, id) { await db.insert(looks).values({ id }).onConflictDoNothing().returning({ id: looks.id }); return 'opened'; }",

@@ -57,10 +57,12 @@ const JOBS = "jobs";
 
 const IDENTITY = "database_identity";
 
-const SAFE_TABLES: Readonly<Record<Write["operation"], ReadonlyArray<string>>> = {
+const JOB_CLAIM = `${JOBS}.attempts`;
+
+const SAFE_TO_ASK: Readonly<Record<Write["operation"], ReadonlyArray<string>>> = {
   insert: [RESTORES],
-  update: [RESTORES, JOBS],
-  delete: [RESTORES, JOBS, IDENTITY],
+  update: [RESTORES, JOB_CLAIM],
+  delete: [RESTORES, JOB_CLAIM, IDENTITY],
 };
 
 const HOLDS_WRITE = /^(?:where|select|onConflictDoUpdate)$/u;
@@ -615,7 +617,7 @@ export class WriteFindings {
   }
 
   private asksHold({ operation }: Write, condition: Placed, through: Through = []): boolean {
-    return this.writes.asksAny(SAFE_TABLES[operation], condition, through);
+    return this.writes.asksAny(SAFE_TO_ASK[operation], condition, through);
   }
 
   withoutOwnHold(writes: ReadonlyArray<Write>): ReadonlyArray<Write> {

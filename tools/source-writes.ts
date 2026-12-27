@@ -661,6 +661,9 @@ export class SourceWrites {
       else if (held?.node.type === "VariableDeclarator") {
         if (held.node.init?.type === "AwaitExpression") found.awaited.push(node);
         else if (value !== null) this.gather(value, found, seen);
+        else if (held.node.id.type === "ArrayPattern" && held.node.init !== null) {
+          this.gather({ module: held.module, node: held.node.init }, found, seen);
+        }
 
         for (const added of [
           ...this.source.pushedOnto(module, node),
@@ -880,7 +883,7 @@ export class SourceWrites {
 
     if (write !== null) {
       return write.table?.name === GUARDS
-        ? node.arguments.flatMap((query) => this.wheresIn({ module, node: query }))
+        ? node.arguments.flatMap((query) => this.asksOf({ module, node: query }))
         : [];
     }
 
@@ -890,6 +893,14 @@ export class SourceWrites {
     return Array.from(conditions ?? [], (key) => this.argumentAt({ module, node }, key)).filter(
       (condition) => condition !== null,
     );
+  }
+
+  private asksOf({ module, node: query }: Placed): ReadonlyArray<Placed> {
+    const wheres = this.wheresIn({ module, node: query });
+
+    if (wheres.length > 0 || query.type !== "CallExpression") return wheres;
+
+    return query.arguments.filter((each) => !isDatabase(each)).map((node) => ({ module, node }));
   }
 
   private wheresIn({ module, node }: Placed): ReadonlyArray<Placed> {
