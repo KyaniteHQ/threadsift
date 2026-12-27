@@ -191,8 +191,10 @@ export class ScriptFolder {
       cwd: this.path,
     };
 
-    const agent = env["THREADSIFT_AGENT_TOKEN"];
-    if (agent !== undefined && agent !== "") this.credentials.add(agent);
+    for (const name of ["THREADSIFT_AGENT_TOKEN", "THREADSIFT_URL"]) {
+      const value = env[name];
+      if (value !== undefined && value !== "") this.credentials.add(value);
+    }
 
     let child: ChildProcess | undefined;
     let ended = false;
@@ -203,7 +205,7 @@ export class ScriptFolder {
         if (
           [...this.credentials].some((token) => stdout.includes(token) || stderr.includes(token))
         ) {
-          reject(new Error("a bot credential appeared in script output"));
+          reject(new Error("a value the bot keeps secret appeared in script output"));
           return;
         }
         resolve({
