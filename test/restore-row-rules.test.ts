@@ -368,7 +368,7 @@ const TAKES_ANY_TEXT: Readonly<Record<string, ReadonlyArray<string>>> = {
   threads: ["linked_url", "post_link"],
   thread_comments: ["id", "parent_id", "author", "body"],
   x_posts: ["id", "author"],
-  x_authors: ["handle", "display_name"],
+  x_authors: ["display_name"],
   media: ["source_url", "final_url", "content_type", "alt"],
   digests: ["title", "summary", "provider", "model"],
   supplied_digests: ["title", "topic", "summary"],
