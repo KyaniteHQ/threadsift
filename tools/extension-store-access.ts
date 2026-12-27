@@ -76,7 +76,9 @@ const ChromeSignInSchema = z.union([
 
 const CHROME_SIGN_IN_NAMES = `${ACCESS_NAMES.chromeToken} (the Google sign-in step sets it from GCP_WORKLOAD_IDENTITY_PROVIDER and CHROME_SERVICE_ACCOUNT_EMAIL), or both ${ACCESS_NAMES.chromeEmail} and ${ACCESS_NAMES.chromeKey}`;
 
-export function storeAccess(): StoreAccess {
+const SIGNED_IN_COMMANDS = ["submit", "status"] as const;
+
+export function storeAccess(command: (typeof SIGNED_IN_COMMANDS)[number]): StoreAccess {
   const stores = StoresEnvSchema.safeParse(process.env);
   const chrome = ChromeSignInSchema.safeParse(process.env);
   if (!stores.success || !chrome.success) {
@@ -85,7 +87,7 @@ export function storeAccess(): StoreAccess {
       ...(chrome.success ? [] : [CHROME_SIGN_IN_NAMES]),
     ];
     throw new ReleaseError(
-      `sign-in: the ${ENVIRONMENT} environment does not give ${missing.join("; ")}`,
+      `sign-in: the ${ENVIRONMENT} environment does not give ${missing.join("; ")}, which ${command} needs`,
     );
   }
   return {

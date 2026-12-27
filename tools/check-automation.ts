@@ -76,7 +76,7 @@ const problems = [
   ...devenvProblems(textOf("devenv.nix")),
   ...buildContextProblems(
     textOf("Containerfile"),
-    textOf(".gitignore"),
+    named(".gitignore").map((path) => ({ path, text: textOf(path) })),
     sourcesOf(".dockerignore")
       .map(({ text }) => text)
       .join(""),

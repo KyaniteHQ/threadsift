@@ -139,3 +139,17 @@ export function automationOf(
     scripts,
   };
 }
+
+export interface PlacedJob {
+  readonly workflow: Workflow;
+  readonly name: string;
+  readonly job: Job;
+}
+
+export const jobsOf = ({ workflows }: Automation): ReadonlyArray<PlacedJob> =>
+  workflows.flatMap((workflow) =>
+    Object.entries(workflow.jobs).map(([name, job]) => ({ workflow, name, job })),
+  );
+
+export const atStep = ({ workflow, name }: PlacedJob, index: number): string =>
+  `${workflow.path}:${String(workflow.lineOf(["jobs", name, "steps", index]))}: job ${name}`;

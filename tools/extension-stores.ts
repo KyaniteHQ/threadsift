@@ -180,7 +180,7 @@ async function submit(target: string | undefined): Promise<boolean> {
   if (tag !== undefined) refuseUpload(tag, release);
   checkStoreFiles(release);
   checkSignedPackage(release);
-  const access = storeAccess();
+  const access = storeAccess("submit");
   const expected = expectedOf(release, tag);
   const stores = dryRun ? STORES : storesToSubmit(await readStores(access, expected));
   if (stores.length === 0) {
@@ -246,7 +246,7 @@ async function main(): Promise<boolean> {
   }
   if (rest.length === 0 && command === "status" && !dryRun) {
     const expected = expectedOf(extensionRelease(), tag);
-    return reportStores(await readStores(storeAccess(), expected), expected);
+    return reportStores(await readStores(storeAccess("status"), expected), expected);
   }
   if (rest.length === 0 && command === "superseded" && tag !== undefined && !dryRun) {
     reportSuperseded(tag);

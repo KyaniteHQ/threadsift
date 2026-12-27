@@ -1,13 +1,10 @@
-import type { Action, Automation, Job, Step, Workflow } from "./workflow-files.ts";
+import { environmentProblems } from "./workflow-environment.ts";
+import { atStep, jobsOf } from "./workflow-files.ts";
+import type { Automation, Job, PlacedJob, Step, Workflow } from "./workflow-files.ts";
+import { publicationProblems } from "./workflow-publications.ts";
 
 type Problems = ReadonlyArray<string>;
 type Rule = (automation: Automation) => Problems;
-
-interface Placed {
-  readonly workflow: Workflow;
-  readonly name: string;
-  readonly job: Job;
-}
 
 const SECRET = /\bsecrets(?:\.(?!GITHUB_TOKEN\b)\w+|\[|\))/u;
 const NOT_A_PULL_REQUEST =
@@ -15,36 +12,22 @@ const NOT_A_PULL_REQUEST =
 const RUNNER_LIMIT_MINUTES = 360;
 const ONE_PER_RUN = /github\.(?:run_id|sha)\b/u;
 const SHARED_BRANCH =
-  /\bgit push\b(?!.*(?:refs\/tags\/|--tags|--delete))|\bgh api\b.*\bgit\/refs\/heads\//u;
+  /\bgit push\b(?!.*(?:refs\/tags\/|--tags|--delete|\s"?v?\d[\w.-]*"?\s*$))|\bgh api\b.*\bgit\/refs\/heads\//u;
 const OPENS_PULL_REQUEST =
-  /\bgh pr create\b|\bcreate-pull-request\b|\bgh api\b[^\n]*(?:POST|--field|-[fF] )[^\n]*\/pulls\b|\bgh api\b[^\n]*\/pulls\b[^\n]*(?:POST|--field|-[fF] )/u;
-const LIVE = /\btasks run live:|--project=live\b|\bTHREADSIFT_LIVE\b/u;
-const PUBLISHES =
-  /\bimagetools create\b(?!.*--dry-run)|\bskopeo copy\b|\b(?:podman|docker) push\b|\bbuildx? [^\n]*--push\b|\bgh release create\b/gu;
-const PUSHING_ACTION = /\/(?:build-push-action|push-to-registry)@/u;
-const LOOKS_UP =
-  /\bimagetools inspect\b|\bskopeo inspect\b|\bimage-digest\.sh\b|\bgh release view\b/u;
-const OWN_SCRIPT = /\btools\/[\w./-]+\.(?:ts|sh)\b/gu;
-const REQUIRED_FIELD =
-  /^\s*(?<field>[A-Z][A-Z0-9_]+): z\.(?!.*\.(?:optional|default|nullish|catch)\()/gmu;
-const REQUIRED_EXPANSION = /\$\{(?<name>[A-Z][A-Z0-9_]+):\?/gu;
-const SET_BY_GITHUB = /^(?:GITHUB_|RUNNER_|CI$)/u;
-
-const jobsOf = ({ workflows }: Automation): ReadonlyArray<Placed> =>
-  workflows.flatMap((workflow) =>
-    Object.entries(workflow.jobs).map(([name, job]) => ({ workflow, name, job })),
-  );
-
-const atJob = ({ workflow, name }: Placed): string =>
+  /\bhub pull-request\b|\bpulls\.create\(|\bgh pr create\b|\bcreate-pull-request\b|\bgh api\b[^\n]*(?:POST|--field|-[fF] )[^\n]*\/pulls\b|\bgh api\b[^\n]*\/pulls\b[^\n]*(?:POST|--field|-[fF] )/u;
+const JUDGES = /\btoJSON\(needs|\bneeds\.[\w*-]+\.result\b/iu;
+const CACHING_ACTION = /^[\w.-]+\/(?:[\w.-]+-)?cache(?:-[\w.-]+)?(?:\/restore)?@/u;
+const CACHE_INPUT = /^(?:cache|enable-cache|package-manager-cache)$/u;
+const CACHES_BY_DEFAULT =
+  /^(?:actions\/setup-go|astral-sh\/setup-uv|gradle\/actions\/setup-gradle)@/u;
+const LIVE = /\btasks run live:|--project[= ]live\b|\brun [\w:]*\blive\b|\bTHREADSIFT_LIVE\b/u;
+const atJob = ({ workflow, name }: PlacedJob): string =>
   `${workflow.path}:${String(workflow.lineOf(["jobs", name]))}: job ${name}`;
-
-const atStep = ({ workflow, name }: Placed, index: number): string =>
-  `${workflow.path}:${String(workflow.lineOf(["jobs", name, "steps", index]))}: job ${name}`;
 
 const textOf = ({ env, steps, with: given, secrets }: Job): string =>
   JSON.stringify({ env, steps, given, secrets });
 
-const holdsSecret = ({ workflow, job }: Pick<Placed, "job" | "workflow">): boolean =>
+const holdsSecret = ({ workflow, job }: Pick<PlacedJob, "job" | "workflow">): boolean =>
   job.secrets === "inherit" || SECRET.test(textOf(job) + JSON.stringify(workflow.env));
 
 const writes = (permissions: unknown): boolean =>
@@ -146,33 +129,60 @@ const secretsOnPullRequests: Rule = (automation) => {
     );
 };
 
-function restoredBy(
-  action: Action,
-  given: Readonly<Record<string, string>>,
-): ReadonlyArray<string> {
-  return action.runs.steps.flatMap((step) => {
-    if (!step.uses.startsWith("actions/cache")) return [];
+function isSkipped(condition: string, inputs: ReadonlyMap<string, string>): boolean {
+  const asked =
+    /^(?:\$\{\{\s*)?inputs\.(?<input>[\w-]+)(?: (?<how>[!=]=) (?:'(?<text>[^']*)'|(?<bare>true|false)))?(?:\s*\}\})?$/u.exec(
+      condition.trim(),
+    )?.groups;
+  const value = inputs.get(asked?.["input"] ?? "")?.toLowerCase();
 
-    const asked = /^inputs\.(?<input>[\w-]+) == '(?<value>\w+)'$/u.exec(step.if)?.groups;
-    const input = asked?.["input"] ?? "";
-    const value = given[input] ?? action.inputs[input]?.default ?? "";
-    const runs = asked === undefined || value === asked["value"] || value.includes("${{");
+  if (asked === undefined || value === undefined || value.includes("${{")) return false;
 
-    return runs ? [(step.with["path"] ?? "").trim().split("\n").join(", ")] : [];
-  });
+  const wanted = asked["text"] ?? asked["bare"];
+
+  if (wanted === undefined) return value === "";
+
+  return (value === wanted.toLowerCase()) !== (asked["how"] === "==");
 }
 
-function cachesOf(automation: Automation, step: Step): ReadonlyArray<string> {
-  if (step.uses.startsWith("actions/cache")) return [step.with["path"] ?? ""];
-  if (/^actions\/setup-\w+@/u.test(step.uses) && step.with["cache"] !== undefined) {
-    return step.with["cache"] === "false" ? [] : [step.with["cache"]];
+function cachesOf(
+  automation: Automation,
+  step: Step,
+  inputs: ReadonlyMap<string, string> = new Map(),
+): ReadonlyArray<string> {
+  if (isSkipped(step.if, inputs)) return [];
+  if (CACHING_ACTION.test(step.uses)) {
+    return [(step.with["path"] ?? step.uses).trim().split("\n").join(", ")];
+  }
+
+  const asked = Object.entries(step.with).flatMap(([name, given]) =>
+    CACHE_INPUT.test(name) || /\btype=gha\b/u.test(given) ? [filled(given, inputs)] : [],
+  );
+
+  if (!step.uses.startsWith("./")) {
+    const isDefault = CACHES_BY_DEFAULT.test(step.uses) && asked.length === 0;
+
+    return isDefault ? [step.uses] : asked.filter((given) => !/^(?:|false)$/iu.test(given));
   }
 
   const folder = step.uses.replace(/^\.\//u, "");
   const action = automation.actions.find(({ path }) => path.startsWith(`${folder}/`));
 
-  return action === undefined ? [] : restoredBy(action, step.with);
+  if (action === undefined) return [];
+
+  const given = new Map([
+    ...Object.entries(action.inputs).map(([name, input]) => [name, input.default] as const),
+    ...Object.entries(step.with).map(([name, value]) => [name, filled(value, inputs)] as const),
+  ]);
+
+  return action.runs.steps.flatMap((inner) => cachesOf(automation, inner, given));
 }
+
+const filled = (value: string, inputs: ReadonlyMap<string, string>): string => {
+  const name = /^\$\{\{\s*inputs\.(?<name>[\w-]+)\s*\}\}$/u.exec(value)?.groups?.["name"];
+
+  return name === undefined ? value : (inputs.get(name) ?? value);
+};
 
 const cachesBesideSecrets: Rule = (automation) =>
   jobsOf(automation)
@@ -193,7 +203,9 @@ const heldRuns: Rule = (automation) =>
   jobsOf(automation)
     .filter(
       ({ workflow, job }) =>
-        job.steps.some(({ run, uses }) => OPENS_PULL_REQUEST.test(`${run}\n${uses}`)) &&
+        job.steps.some(({ run, uses, with: given }) =>
+          OPENS_PULL_REQUEST.test(`${run}\n${uses}\n${given["script"] ?? ""}`),
+        ) &&
         !holdsSecret({ workflow, job }) &&
         !textOf(job).includes("/approve"),
     )
@@ -219,25 +231,28 @@ function reachable(jobs: Workflow["jobs"], start: string): ReadonlySet<string> {
   return found;
 }
 
+const isTolerated = (job: Job): boolean =>
+  /^(?:\$\{\{\s*)?true(?:\s*\}\})?$/iu.test(String(job["continue-on-error"]));
+
 const besideTheGate: Rule = (automation) =>
   jobsOf(automation)
-    .filter(({ job }) => job.if.includes("always()") && textOf(job).includes("toJSON(needs"))
+    .filter(({ job }) => /always\(\)|!cancelled\(\)/u.test(job.if) && JUDGES.test(textOf(job)))
     .flatMap(({ workflow, name: gate }) => {
       const judged = reachable(workflow.jobs, gate);
 
       return Object.entries(workflow.jobs).flatMap(([name, job]) =>
         name === gate ||
         judged.has(name) ||
-        job["continue-on-error"] !== undefined ||
+        isTolerated(job) ||
         reachable(workflow.jobs, name).has(gate)
           ? []
           : [
-              `${atJob({ workflow, name, job })} is not among the needs of ${gate} and does not wait for it, so its failure turns the run red while ${gate} passes; add it to the needs of ${gate}, or set continue-on-error when nothing depends on it`,
+              `${atJob({ workflow, name, job })} is not among the needs of ${gate} and does not wait for it, so its failure turns the run red while ${gate} passes; add it to the needs of ${gate}, or set continue-on-error: true when nothing depends on it`,
             ],
       );
     });
 
-function tagEffect(placed: Placed, step: Step, index: number): Problems {
+function tagEffect(placed: PlacedJob, step: Step, index: number): Problems {
   if (
     SHARED_BRANCH.test(step.run) &&
     !/\b(?:needs|steps)\.[\w-]+\.outputs\./u.test(placed.job.if + step.if)
@@ -254,38 +269,21 @@ function tagEffect(placed: Placed, step: Step, index: number): Problems {
     : [];
 }
 
-const tagEffects: Rule = (automation) =>
-  jobsOf(automation)
-    .filter(({ workflow }) => workflow.on.get("push") === true)
-    .flatMap((placed) => placed.job.steps.flatMap((step, index) => tagEffect(placed, step, index)));
+const tagEffects: Rule = (automation) => {
+  const onTags = jobsOf(automation).filter(({ workflow }) => workflow.on.get("push") === true);
 
-const publishes: Rule = (automation) =>
-  jobsOf(automation).flatMap((placed) => {
-    let before = "";
-
-    return placed.job.steps.flatMap((step, index) => {
-      if (
-        PUSHING_ACTION.test(step.uses) &&
-        step.with["tags"] !== undefined &&
-        !LOOKS_UP.test(before)
-      ) {
-        return [
-          `${atStep(placed, index)} runs ${step.uses} without looking up first what the name holds, so a second run replaces what the first one published`,
-        ];
-      }
-
-      const blind = Array.from(step.run.matchAll(PUBLISHES)).filter(
-        (found) => !LOOKS_UP.test(before + step.run.slice(0, found.index)),
-      );
-
-      before += step.run;
-
-      return blind.map(
-        ([command]) =>
-          `${atStep(placed, index)} runs ${command} without looking up first what the name holds, so a second run replaces what the first one published`,
-      );
-    });
-  });
+  return [
+    ...onTags
+      .filter(({ job }) => SECRET.test(JSON.stringify(job.env)))
+      .map(
+        (placed) =>
+          `${atJob(placed)} gives a secret to all its steps for every tag; give it to the step that needs it, and test in the if of that step whether a newer tag has replaced this one`,
+      ),
+    ...onTags.flatMap((placed) =>
+      placed.job.steps.flatMap((step, index) => tagEffect(placed, step, index)),
+    ),
+  ];
+};
 
 const liveTasks: Rule = (automation) =>
   jobsOf(automation)
@@ -298,39 +296,6 @@ const liveTasks: Rule = (automation) =>
         `${atJob(placed)} runs the live check, which spends the quota of outside services, for every push or pull request; run it from a workflow with a schedule or a manual start`,
     );
 
-function requiredBy(script: string): ReadonlyArray<string> {
-  const fields = script.includes(".parse(process.env)") ? script.matchAll(REQUIRED_FIELD) : [];
-
-  return [
-    ...Array.from(fields, ({ groups }) => groups?.["field"] ?? ""),
-    ...Array.from(script.matchAll(REQUIRED_EXPANSION), ({ groups }) => groups?.["name"] ?? ""),
-  ].filter((name) => !SET_BY_GITHUB.test(name));
-}
-
-const missingEnvironment: Rule = (automation) =>
-  jobsOf(automation).flatMap((placed) => {
-    const { workflow, job } = placed;
-    let supplied = JSON.stringify([workflow.env, job.env]);
-
-    return job.steps.flatMap((step, index) => {
-      const own = step.run.match(OWN_SCRIPT) ?? [];
-
-      supplied += JSON.stringify(step);
-      if (step.run.includes("GITHUB_ENV")) {
-        supplied += own.map((path) => automation.scripts.get(path) ?? "").join("\n");
-      }
-
-      return own.flatMap((path) =>
-        requiredBy(automation.scripts.get(path) ?? "")
-          .filter((name) => !supplied.includes(name))
-          .map(
-            (name) =>
-              `${atStep(placed, index)} runs ${path}, which needs ${name}, and nothing sets it`,
-          ),
-      );
-    });
-  });
-
 const RULES: ReadonlyArray<Rule> = [
   timeouts,
   permissions,
@@ -340,9 +305,9 @@ const RULES: ReadonlyArray<Rule> = [
   heldRuns,
   besideTheGate,
   tagEffects,
-  publishes,
+  publicationProblems,
   liveTasks,
-  missingEnvironment,
+  environmentProblems,
 ];
 
 export function workflowProblems(automation: Automation): Problems {

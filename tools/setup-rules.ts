@@ -1,5 +1,7 @@
 import { matchesGlob, posix } from "node:path";
 
+import type { Source } from "./workflow-files.ts";
+
 type Problems = ReadonlyArray<string>;
 
 export interface TypeProject {
@@ -82,21 +84,49 @@ function linesOf(text: string): ReadonlyArray<string> {
   return text
     .split("\n")
     .map((line) => line.trim().replace(/\/$/u, ""))
-    .filter((line) => line !== "" && !line.startsWith("!") && !line.startsWith("#"));
+    .filter((line) => line !== "" && !line.startsWith("#"));
+}
+
+const seen = (path: string): string => path.replaceAll(/(?<=^|\/)\./gu, "dot-");
+
+const takes = (pattern: string, path: string): boolean =>
+  pattern === "." || matches(seen(path), [seen(pattern)]);
+
+const leavesOut = (dockerignore: ReadonlyArray<string>, path: string): boolean =>
+  dockerignore.reduce(
+    (out, line) =>
+      takes(line.replace(/^!/u, "").replace(/^\//u, ""), path) ? !line.startsWith("!") : out,
+    false,
+  );
+
+function privatePaths(
+  { path: file, text }: Source,
+  folders: ReadonlyArray<string>,
+): ReadonlyArray<readonly [pattern: string, path: string]> {
+  const folder = posix.dirname(file);
+
+  return linesOf(text)
+    .filter((line) => !line.startsWith("!"))
+    .flatMap((pattern) => {
+      const name = pattern.replace(/^\//u, "").replaceAll("*", "x");
+      const inside = folders.filter((each) => folder === "." || each.startsWith(`${folder}/`));
+      const within = pattern.includes("/") ? [folder] : [folder, ...inside];
+
+      return within.map((each) => [pattern, posix.join(each, name)] as const);
+    });
 }
 
 export function buildContextProblems(
   containerfile: string,
-  gitignore: string,
+  gitignores: ReadonlyArray<Source>,
   dockerignore: string,
 ): Problems {
   const sources = Array.from(containerfile.replaceAll("\\\n", " ").matchAll(COPY), ({ groups }) =>
     (groups?.["sources"] ?? "")
       .split(/\s+/u)
       .filter((word) => word !== "" && !word.startsWith("--"))
-      .map((word) => posix.normalize(word).replace(/^\.?\/?$/u, "**")),
+      .map((word) => posix.normalize(word).replaceAll(/^\/|\/$/gu, "") || "."),
   ).flat();
-  const excluded = linesOf(dockerignore);
 
   if (sources.length === 0) {
     return [
@@ -104,15 +134,24 @@ export function buildContextProblems(
     ];
   }
 
-  return linesOf(gitignore).flatMap((pattern) => {
-    const path = pattern.replace(/^\//u, "").replaceAll("*", "x");
+  const folders = sources
+    .filter((source) => !/[*?[]|\.\w+$/u.test(source))
+    .map((source) => (source === "." ? "any" : source));
+  const excluded = linesOf(dockerignore);
+  const copied = gitignores.flatMap((source) =>
+    privatePaths(source, folders).flatMap(([pattern, path]) =>
+      sources.some((each) => takes(each, path)) && !leavesOut(excluded, path)
+        ? [[posix.join(posix.dirname(source.path), pattern), path] as const]
+        : [],
+    ),
+  );
 
-    return path.includes("/") && matches(path, sources) && !matches(path, excluded)
-      ? [
-          `.dockerignore: git ignores ${pattern}, and the Containerfile copies the folder that holds it, so a build puts those private files into a cached layer; add them here`,
-        ]
-      : [];
-  });
+  return [...new Map(copied.toReversed())]
+    .toReversed()
+    .map(
+      ([pattern, path]) =>
+        `.dockerignore: git ignores ${pattern}, and the Containerfile copies the folder that holds it, so a build puts those private files into a cached layer (${path}); add them here, with **/ in front of a name that can be in any folder`,
+    );
 }
 
 const blocksOf = (section: string, block: RegExp): ReadonlyMap<string, string> =>
