@@ -110,16 +110,13 @@ function markers(count: number): string {
   return Array.from({ length: count }, () => ">").join(" ");
 }
 
-function depthPrefix(depth: number): string {
-  return `${markers(depth + 1)} `;
-}
-
 function commentLines(
   node: Readonly<CommentNode>,
   source: Source,
   render: (body: string) => string,
 ): Array<string> {
-  const prefix = depthPrefix(node.depth);
+  const marker = markers(node.depth + 1);
+  const prefix = `${marker} `;
 
   if (node.kind !== "comment") {
     const reason = node.kind === "more" ? "more" : node.reason;
@@ -130,10 +127,8 @@ function commentLines(
   const handle = handleOf(source, node.author);
 
   return [
-    ...(handle === "" ? [] : [`${prefix}**${plainMarkdown(handle)}**`, markers(node.depth + 1)]),
-    ...splitLines(render(node.body)).map((line) =>
-      line === "" ? markers(node.depth + 1) : prefix + line,
-    ),
+    ...(handle === "" ? [] : [`${prefix}**${plainMarkdown(handle)}**`, marker]),
+    ...splitLines(render(node.body)).map((line) => (line === "" ? marker : prefix + line)),
   ];
 }
 
@@ -177,16 +172,14 @@ export function itemNote(
     `# ${titleOf(input)}`,
     "",
     ...links,
-    ...(input.summary === null
-      ? []
-      : [`## ${SUMMARY_LABEL}`, "", plainMarkdown(input.summary), ""]),
+    ...section(SUMMARY_LABEL, input.summary === null ? [] : [[plainMarkdown(input.summary)]]),
     ...section(
       KEY_POINTS_LABEL,
       input.keyPoints.length === 0 ? [] : [input.keyPoints.flatMap(keyPointLines)],
     ),
     ...section(HIGHLIGHTS_TITLE, input.highlights.map(highlightLines)),
-    ...(input.note === null ? [] : [`## ${NOTE_TITLE}`, "", plainMarkdown(input.note), ""]),
-    ...(postText === null ? [] : [`## ${SECTION_TITLES[input.kind]}`, "", render(postText), ""]),
+    ...section(NOTE_TITLE, input.note === null ? [] : [[plainMarkdown(input.note)]]),
+    ...section(SECTION_TITLES[input.kind], postText === null ? [] : [[render(postText)]]),
     ...commentSection(input.comments, input.source, render),
   ];
 
