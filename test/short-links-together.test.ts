@@ -45,6 +45,8 @@ describe("a batch with several short links", () => {
       links: urls.map((url) => ({ url })),
     });
 
+    assert.equal(answer.status, 200, answer.body);
+
     return BatchResponseSchema.parse(JSON.parse(answer.body)).results;
   };
 

@@ -6,7 +6,7 @@ import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts
 import { Instance } from "./instance.ts";
 import type { Json } from "./instance.ts";
 import { bearer, connectBoth, createAgentToken, mcpRequest } from "./mcp-client.ts";
-import type { AgentToken, Agents } from "./mcp-client.ts";
+import type { AgentToken } from "./mcp-client.ts";
 
 describe("/mcp admits only a valid agent token sent in the Authorization header, and checks it on every request", () => {
   let instance: Instance;
@@ -70,7 +70,7 @@ describe("/mcp admits only a valid agent token sent in the Authorization header,
 describe("an agent token calls an /mcp tool only with the scope the tool needs", () => {
   let instance: Instance;
   let itemId: number;
-  const connected: Array<Agents> = [];
+  const opened = new AsyncDisposableStack();
 
   const connect = async (scopes: ReadonlyArray<string>) => {
     const agents = await connectBoth(
@@ -78,7 +78,7 @@ describe("an agent token calls an /mcp tool only with the scope the tool needs",
       await createAgentToken(instance, "mcp scopes", scopes),
     );
 
-    connected.push(agents);
+    for (const client of [agents.legacy, agents.modern]) opened.defer(() => client.close());
 
     return [agents.legacy, agents.modern];
   };
@@ -94,6 +94,7 @@ describe("an agent token calls an /mcp tool only with the scope the tool needs",
 
   beforeAll(async () => {
     instance = await Instance.start();
+    opened.defer(() => instance.close());
     await instance.setUp();
     itemId = (
       await instance.read("POST", "/api/items", SavedItemResponseSchema, {
@@ -102,10 +103,7 @@ describe("an agent token calls an /mcp tool only with the scope the tool needs",
     ).item.id;
   });
 
-  afterAll(async () => {
-    await Promise.all(connected.flatMap(({ legacy, modern }) => [legacy.close(), modern.close()]));
-    await instance.close();
-  });
+  afterAll(() => opened.disposeAsync());
 
   it("lets a token with read search and read, and refuses its add without saving the link", async () => {
     const clients = await connect(["read"]);

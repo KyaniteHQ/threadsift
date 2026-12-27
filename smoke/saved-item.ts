@@ -35,6 +35,8 @@ async function readItem<Read>(
 ): Promise<Read> {
   const read = await request.get(path);
 
+  expect(read.status(), path).toBe(200);
+
   return schema.parse(await read.json()).item;
 }
 

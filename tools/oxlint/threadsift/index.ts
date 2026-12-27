@@ -36,8 +36,15 @@ import { noTextComparisonRule } from "./rules/no-text-comparison.ts";
 import { noTextKeyRule } from "./rules/no-text-key.ts";
 import { onePathReaderRule } from "./rules/one-path-reader.ts";
 import { pairedLayoutCleanupRule } from "./rules/paired-layout-cleanup.ts";
+import { playwrightLocatorRule } from "./rules/playwright-locator.ts";
+import { playwrightMeasureRule } from "./rules/playwright-measure.ts";
+import { playwrightStepOrderRule } from "./rules/playwright-step-order.ts";
 import { stateOwnerRule } from "./rules/state-owner.ts";
 import { staticImportSourceRule } from "./rules/static-import-source.ts";
+import { testCleanupRule } from "./rules/test-cleanup.ts";
+import { testClockRule } from "./rules/test-clock.ts";
+import { testProofRule } from "./rules/test-proof.ts";
+import { testWaitRule } from "./rules/test-wait.ts";
 import { traversalMarksItselfRule } from "./rules/traversal-marks-itself.ts";
 
 export default eslintCompatPlugin({
@@ -79,8 +86,15 @@ export default eslintCompatPlugin({
     "no-text-key": noTextKeyRule,
     "one-path-reader": onePathReaderRule,
     "paired-layout-cleanup": pairedLayoutCleanupRule,
+    "playwright-locator": playwrightLocatorRule,
+    "playwright-measure": playwrightMeasureRule,
+    "playwright-step-order": playwrightStepOrderRule,
     "state-owner": stateOwnerRule,
     "static-import-source": staticImportSourceRule,
+    "test-cleanup": testCleanupRule,
+    "test-clock": testClockRule,
+    "test-proof": testProofRule,
+    "test-wait": testWaitRule,
     "traversal-marks-itself": traversalMarksItselfRule,
   },
 });

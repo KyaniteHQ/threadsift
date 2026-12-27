@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { z } from "zod";
 
 import { executeClaimed } from "../src/core/compose/jobs.ts";
@@ -33,8 +33,20 @@ afterEach(() => {
   return instance.close();
 });
 
+async function served<Server extends Awaited<ReturnType<typeof listening>>>(
+  starting: Promise<Server>,
+): Promise<Server> {
+  const server = await starting;
+
+  onTestFinished(() => server.stop());
+
+  return server;
+}
+
 const workingModel = () =>
-  chatModel(({ instructions }) => (instructions.startsWith(DIGEST_INSTRUCTIONS) ? ANSWER : null));
+  served(
+    chatModel(({ instructions }) => (instructions.startsWith(DIGEST_INSTRUCTIONS) ? ANSWER : null)),
+  );
 
 async function pasted(id: string, selftext = "Text.", digest: typeof DIGEST | null = null) {
   const { item } = await toolsOf(instance).paste(
@@ -70,25 +82,25 @@ const marker = (itemId: number) =>
 
 it("asks the new Provider when the refusal of the old key arrives after the save", async () => {
   const good = await workingModel();
-  const old = await listening(async () => {
-    await saveProvider(instance, `${good.url}/v1`);
+  const old = await served(
+    listening(async () => {
+      await saveProvider(instance, `${good.url}/v1`);
 
-    return Response.json({}, { status: 401 });
-  });
+      return Response.json({}, { status: 401 });
+    }),
+  );
   await saveProvider(instance, `${old.url}/v1`);
   const itemId = await pasted("latekey");
 
   await digested(itemId);
-  await good.stop();
-  await old.stop();
 
   expect(marker(itemId)).toBeNull();
 });
 
 it("does not wait out the pause of the old Provider after another is saved", async () => {
   const good = await workingModel();
-  const old = await listening(() =>
-    Response.json({}, { status: 429, headers: { "retry-after": "86400" } }),
+  const old = await served(
+    listening(() => Response.json({}, { status: 429, headers: { "retry-after": "86400" } })),
   );
   await saveProvider(instance, `${old.url}/v1`);
   const itemId = await pasted("pause");
@@ -106,8 +118,6 @@ it("does not wait out the pause of the old Provider after another is saved", asy
   await saveProvider(instance, `${good.url}/v1`);
 
   await digested(itemId);
-  await good.stop();
-  await old.stop();
 });
 
 it("makes the Digest of a text that changed while no Provider was saved", async () => {
@@ -121,7 +131,6 @@ it("makes the Digest of a text that changed while no Provider was saved", async 
   await saveProvider(instance, `${good.url}/v1`);
 
   await digested(itemId);
-  await good.stop();
   expect(marker(itemId)).toBeNull();
 });
 

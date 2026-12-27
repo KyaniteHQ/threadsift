@@ -50,7 +50,7 @@ describe("the served OpenAPI document", () => {
       url,
       page: { title: "Public article", markdown: "Public article." },
     });
-    assert.ok([200, 201].includes(saved.status), "owner saves the article");
+    assert.equal(saved.status, 201, "owner saves the article");
     const { item } = z
       .object({ item: z.object({ id: z.number(), originalUrl: z.string() }) })
       .parse(JSON.parse(saved.body));
@@ -105,7 +105,11 @@ describe("the served OpenAPI document", () => {
         }
       }),
     );
-    const document = DocumentSchema.parse(await (await app.request("/api/openapi.json")).json());
+    const answer = await app.request("/api/openapi.json");
+
+    assert.equal(answer.status, 200);
+
+    const document = DocumentSchema.parse(await answer.json());
     const refused = new Set([
       "GET /api/settings/ai/openrouter/callback",
       "GET /api/ai-tasks/1",

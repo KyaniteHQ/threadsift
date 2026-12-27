@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { describe, it } from "vitest";
+import { describe, it, onTestFinished } from "vitest";
 
 import { DatabaseContext } from "../web/src/data/database-context.ts";
 import { putNote } from "../web/src/data/keeping-api.ts";
@@ -45,6 +45,7 @@ describe("the open Item after an edit in its Reader", () => {
   async function opened() {
     const instance = await Instance.start();
 
+    onTestFinished(() => instance.close());
     await instance.setUp();
 
     const name = await databaseNameOf(instance);
@@ -95,7 +96,6 @@ describe("the open Item after an edit in its Reader", () => {
     shown().actions.noteSaved(await noted(instance, id));
     await until(() => detail()?.author === "Second");
     await close();
-    await instance.close();
   });
 
   it("does not read again when only the Note changed", async () => {
@@ -119,7 +119,6 @@ describe("the open Item after an edit in its Reader", () => {
     await until(() => detail()?.revision === itemRevision);
     assert.equal(reads, before);
     await close();
-    await instance.close();
   });
 
   it("reads again when the Item was opened anew and its answer is older than the Note saved before", async () => {
@@ -145,7 +144,6 @@ describe("the open Item after an edit in its Reader", () => {
     await until(() => detail() !== null);
     assert.equal(detail()?.note.body, "A note.");
     await close();
-    await instance.close();
   });
 
   it("drops an answer that was read before the Note was saved", async () => {
@@ -178,6 +176,5 @@ describe("the open Item after an edit in its Reader", () => {
     await until(() => detail()?.note.body === "A note.");
     assert.equal(detail()?.revision, itemRevision);
     await close();
-    await instance.close();
   });
 });

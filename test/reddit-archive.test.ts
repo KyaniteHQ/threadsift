@@ -31,13 +31,8 @@ describe("a Reddit thread read from the archive", () => {
   let refused = false;
   let bothAsked: PromiseWithResolvers<void>;
 
-  const read = () =>
-    archivedThread(
-      { db: instance.core.db, network: outside.network },
-      itemId,
-      REF,
-      AbortSignal.timeout(READ_MS),
-    );
+  const read = (signal = AbortSignal.timeout(READ_MS)) =>
+    archivedThread({ db: instance.core.db, network: outside.network }, itemId, REF, signal);
 
   const paths = () => outside.asked.map(({ url }) => new URL(url).pathname).toSorted();
 
@@ -134,10 +129,10 @@ describe("a Reddit thread read from the archive", () => {
     refused = true;
 
     try {
-      const started = performance.now();
+      const signal = AbortSignal.timeout(READ_MS);
 
-      assert.equal(await read(), null);
-      assert.ok(performance.now() - started < READ_MS / 2);
+      assert.equal(await read(signal), null);
+      assert.equal(signal.aborted, false);
     } finally {
       refused = false;
       bothAsked.resolve();

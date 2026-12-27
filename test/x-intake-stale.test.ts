@@ -27,7 +27,7 @@ describe("an answer the task no longer takes publishes nothing, and an unavailab
       content: suppliedContent(task.statusId),
     });
 
-    assert.ok([200, 201].includes(supplied.status), supplied.body);
+    assert.equal(supplied.status, 200, supplied.body);
 
     const unchanged = stored(instance, PUBLISHED_TABLES);
     const answer = await intakeTo(instance, task, answerOf(task.statusId));

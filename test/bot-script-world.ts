@@ -23,11 +23,10 @@ interface Library {
 
 async function shutDown(): Promise<Listening> {
   const down = await Instance.start({ secretKey: SECRET_KEY });
-  const server = await listening((request) => down.fetch(request));
 
   await down.close();
 
-  return server;
+  return listening((request) => down.fetch(request));
 }
 
 export class ScriptWorld {
@@ -37,6 +36,7 @@ export class ScriptWorld {
   readonly candidate: number;
   private readonly source: number;
   private readonly servers: Servers;
+  private readonly resources = new AsyncDisposableStack();
 
   private constructor(instance: Instance, library: Library, servers: Servers) {
     this.instance = instance;
@@ -47,11 +47,13 @@ export class ScriptWorld {
   }
 
   static async start(): Promise<ScriptWorld> {
+    await using cleanup = new AsyncDisposableStack();
     const instance = await Instance.start({
       secretKey: SECRET_KEY,
       fetchers: fetcherFile("first.mts"),
     });
 
+    cleanup.defer(() => instance.close());
     await instance.setUp();
     await saveBot(instance);
 
@@ -61,11 +63,26 @@ export class ScriptWorld {
       name: "bot-script",
     });
 
-    return new ScriptWorld(
+    const real = await listening((request) => instance.fetch(request));
+
+    cleanup.defer(() => real.stop());
+
+    const failing = await shutDown();
+
+    cleanup.defer(() => failing.stop());
+
+    const world = new ScriptWorld(
       instance,
       { agentToken: value, candidate: library.candidates[0], source: library.source },
-      { real: await listening((request) => instance.fetch(request)), failing: await shutDown() },
+      { real, failing },
     );
+
+    world.resources.use(cleanup.move());
+    world.resources.defer(() => {
+      world.folder.remove();
+    });
+
+    return world;
   }
 
   get address(): string {
@@ -118,9 +135,7 @@ export class ScriptWorld {
     return (await this.folder.run(["task-open", event], env)).word;
   }
 
-  async close(): Promise<void> {
-    await Promise.all([this.servers.real.stop(), this.servers.failing.stop()]);
-    this.folder.remove();
-    await this.instance.close();
+  close(): Promise<void> {
+    return this.resources.disposeAsync();
   }
 }

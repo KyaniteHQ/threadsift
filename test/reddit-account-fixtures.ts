@@ -8,16 +8,17 @@ import {
 } from "../src/core/contract/reddit-account-contract.ts";
 import type { ClaimedRow } from "../src/core/jobs/job-outcome.ts";
 import type { JobRow } from "../src/core/schema/schema.ts";
-import { Instance, SECRET_KEY } from "./instance.ts";
+import { preparedInstance, SECRET_KEY } from "./instance.ts";
+import type { Instance } from "./instance.ts";
 
 export const PATH = "/api/settings/reddit-account";
 
 export const SESSION = "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ0Ml9hYmMifQ.c2lnbmF0dXJl-A_B.c~d+e/f=g%3D";
 
-export async function accountInstance(): Promise<Instance> {
-  const instance = await Instance.start({ secretKey: SECRET_KEY });
-  await instance.setUp();
-  return instance;
+export function accountInstance(): Promise<Instance> {
+  return preparedInstance({ secretKey: SECRET_KEY }, async (instance) => {
+    await instance.setUp();
+  });
 }
 
 const FAR = 4_000_000_000_000;

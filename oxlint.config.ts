@@ -210,6 +210,23 @@ export default defineConfig({
       },
     },
     {
+      files: ["test/**", "test-worker/**", "smoke/**"],
+      rules: {
+        "threadsift/test-cleanup": "error",
+        "threadsift/test-clock": "error",
+        "threadsift/test-proof": "error",
+        "threadsift/test-wait": "error",
+      },
+    },
+    {
+      files: ["smoke/**"],
+      rules: {
+        "threadsift/playwright-locator": "error",
+        "threadsift/playwright-measure": "error",
+        "threadsift/playwright-step-order": "error",
+      },
+    },
+    {
       files: ["test/**", "test-worker/**", "smoke/**", "tools/**"],
       rules: { "eslint/no-await-in-loop": "off" },
     },

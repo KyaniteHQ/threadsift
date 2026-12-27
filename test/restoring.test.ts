@@ -42,6 +42,7 @@ describe("a batch refused while a Restore holds the library keeps its old cursor
 
     const read = await instance.send("GET", `/api/imports/${name}`);
 
+    assert.equal(read.status, 200);
     assert.equal(ImportStateSchema.parse(JSON.parse(read.body)).cursor, "old");
   });
 });

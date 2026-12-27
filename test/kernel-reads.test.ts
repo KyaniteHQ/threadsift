@@ -72,7 +72,9 @@ describe("a read that may miss a row that is just being written", () => {
   it("is not tried again once the work was cancelled", async () => {
     const read = answering("missed", "found");
 
-    await assert.rejects(readAgainOnce(read, missed, AbortSignal.abort()));
+    await assert.rejects(readAgainOnce(read, missed, AbortSignal.abort()), {
+      name: "AbortError",
+    });
     assert.equal(read.mock.calls.length, 1);
   });
 });

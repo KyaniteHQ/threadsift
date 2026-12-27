@@ -20,9 +20,12 @@ export function xClient(instance: Instance) {
     ["items", "thread_comments", "threads"].map((table) => instance.database.rowCount(table));
 
   const saved = async (body: Json) => {
+    const before = instance.database.rowCount("items");
     const answer = await instance.send("POST", "/api/items", body);
 
-    assert.ok([200, 201].includes(answer.status), answer.body);
+    const isNew = instance.database.rowCount("items") > before;
+
+    assert.equal(answer.status, isNew ? 201 : 200, answer.body);
 
     return SavedItemResponseSchema.parse(JSON.parse(answer.body)).item;
   };

@@ -75,6 +75,7 @@ it("reads every post in full once the searches that held the day's room have end
     () => instance.database.count("select coalesce(max(micros), 0) as n from x_api_spend"),
     (micros) => micros > 2_900_000,
   );
+  expect(reads().every(({ due_in }) => due_in < DAY_MS)).toBe(true);
   await sleep(1500);
   expect(reads().every(({ due_in }) => due_in < DAY_MS)).toBe(true);
   endSearches();

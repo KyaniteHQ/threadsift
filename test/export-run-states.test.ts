@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { inspect } from "node:util";
 
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, it } from "vitest";
@@ -93,7 +94,9 @@ describe("the state of an Export", () => {
     );
     assert.equal(rows[1]?.changesFrom, 2);
 
-    await assert.rejects(Promise.resolve(db.batch(openedExport(db, NOW))));
+    await assert.rejects(Promise.resolve(db.batch(openedExport(db, NOW))), (error) =>
+      inspect(error).includes("UNIQUE constraint failed"),
+    );
     assert.deepEqual(await shown(opened.id), ["running", null]);
   });
 

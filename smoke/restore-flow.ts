@@ -12,6 +12,7 @@ import { NOTE_REPLACED, NOTE_SAVE } from "../web/src/reader/reader-text.ts";
 import { exportedThroughScreen, restoredThroughScreen } from "./backup-screen.ts";
 import { ARTICLE_LENGTH_FILLER, itemDetail, readyItem, removedItem } from "./saved-item.ts";
 import { keepParagraph } from "./saved-page-flow.ts";
+import { shownText } from "./screen-checks.ts";
 
 const LONG_PAGE_BYTES = 900_000;
 
@@ -38,11 +39,18 @@ const itemOf = (at: number) => ({
 });
 
 async function savedLibrary(request: APIRequestContext) {
-  const first = ItemListResponseSchema.parse(await (await request.get("/api/items")).json());
+  const listed = await request.get("/api/items");
+
+  expect(listed.status()).toBe(200);
+
+  const first = ItemListResponseSchema.parse(await listed.json());
   const found = [...first.items];
   async function collect(cursor: string | null): Promise<void> {
     if (cursor === null) return;
     const read = await request.get("/api/items", { params: { cursor } });
+
+    expect(read.status()).toBe(200);
+
     const batch = ItemPageResponseSchema.parse(await read.json());
     found.push(...batch.items);
     await collect(batch.next);
@@ -101,7 +109,7 @@ export async function exportDeleteRestore(page: Page): Promise<void> {
     expect(await savedLibrary(page.request)).toEqual(before);
     expect(await textsOfBothEnds(), "the text of the first and last Items").toEqual(texts);
     await other.goto(`/items/${String(first)}`);
-    await expect(other.locator(".reader .hl-entry")).toContainText(HIGHLIGHTED);
+    await expect(other.locator(".reader .hl-entry:visible")).toContainText(HIGHLIGHTED);
   });
   await test.step("the first tab, which read the earlier library, is refused", async () => {
     const answered = page.waitForResponse(
@@ -112,7 +120,7 @@ export async function exportDeleteRestore(page: Page): Promise<void> {
     await note.fill(TYPED_NOTE);
     await page.getByRole("button", { name: NOTE_SAVE, exact: true }).click();
     expect((await answered).status(), "the Note save from the first tab").toBe(412);
-    await expect(page.getByText(NOTE_REPLACED, { exact: true })).toBeVisible();
+    await expect(shownText(page, NOTE_REPLACED, { exact: true })).toBeVisible();
     await expect(note).toHaveValue(TYPED_NOTE);
     expect((await itemDetail(page.request, first)).note.body, "the restored Note").toBeNull();
   });

@@ -71,6 +71,7 @@ describe("a GitHub Vault mirror whose saved token is sealed again while a write 
 
     const answer = await instance.send("GET", SETTINGS);
 
+    assert.equal(answer.status, 200);
     assert.equal(VaultViewSchema.parse(JSON.parse(answer.body)).token, "saved");
     assert.ok(!answer.body.includes("github_pat_saved"));
   });

@@ -1,3 +1,5 @@
+import assert from "node:assert/strict";
+
 import { vi } from "vitest";
 import type { TestContext } from "vitest";
 
@@ -62,6 +64,9 @@ export async function owner(t: TestContext) {
 
   const current = await instance.setUp();
   const issued = await instance.send("POST", "/api/owner-key", { currentKey: current });
+
+  assert.equal(issued.status, 200, issued.body);
+
   const fresh = OwnerKeyResponseSchema.parse(JSON.parse(issued.body)).ownerKey;
 
   return { instance, current, fresh };

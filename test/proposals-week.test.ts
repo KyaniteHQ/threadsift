@@ -103,12 +103,12 @@ describe("each weekly model check has its own claim", () => {
       assert.deepEqual(otherClaims(), untouched);
       assert.deepEqual(otherJobs(), priorJobs);
 
-      assert.notEqual(jobsOf(library, task).at(-1)?.state, "done");
+      assert.equal(jobsOf(library, task).at(-1)?.state, "queued");
       moveClaimBack(library, task);
       const old = claims(library, task)[0]?.last_run_at;
       await nextSweep(library);
       assert.equal(jobsOf(library, task).length, 4);
-      assert.ok((claims(library, task)[0]?.last_run_at ?? 0) > (old ?? 0));
+      assert.ok((claims(library, task)[0]?.last_run_at ?? 0) > (old ?? Infinity));
     });
   });
 

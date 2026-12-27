@@ -79,7 +79,6 @@ export async function stagedStaleAlias(instance: Instance, short: string) {
   const saved = await firstResolved(instance, short, share);
 
   assert.ok(saved !== null && saved.created, "the share link saves an Item");
-  await instance.settledItem(saved.item.id);
   instance.database.exec("update items set reading_progress = 40 where id = ?", saved.item.id);
 
   return { share, id: saved.item.id };
