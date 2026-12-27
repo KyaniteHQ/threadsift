@@ -33,6 +33,10 @@ const BUSY_NOTES = {
   "no-provider": PROPOSAL_WORDS.noProvider,
 } as const satisfies Record<Busy, string>;
 
+const LABELS = { accept: acceptLabel, reject: rejectLabel } as const;
+
+const RETRY_LABELS = { accept: acceptRetryLabel, reject: rejectRetryLabel } as const;
+
 const FAILED = {
   accept: PROPOSAL_WORDS.acceptFailed,
   reject: PROPOSAL_WORDS.rejectFailed,
@@ -66,11 +70,8 @@ function notesOf(row: RowState, applying: boolean): NoteTexts {
     case "pressing":
     case "idle":
       return NO_NOTES;
-    default: {
-      const exhaustive: never = row;
-
-      return exhaustive;
-    }
+    default:
+      return row satisfies never;
   }
 }
 
@@ -93,47 +94,67 @@ function Notes({
   );
 }
 
+function DecisionButton({
+  action,
+  className,
+  proposal,
+  failed,
+  locked,
+  press,
+}: Readonly<{
+  action: Failure;
+  className: string;
+  proposal: Proposal;
+  failed: boolean;
+  locked: boolean;
+  press: (proposal: Proposal) => void;
+}>) {
+  const pressUnlocked = useCallback(() => {
+    if (!locked) press(proposal);
+  }, [locked, press, proposal]);
+
+  return (
+    <button
+      type="button"
+      className={className}
+      aria-label={(failed ? RETRY_LABELS : LABELS)[action](proposal)}
+      aria-describedby={rowDescription(proposal)}
+      aria-disabled={locked}
+      onClick={pressUnlocked}
+    >
+      {failed ? RETRY_LABEL : buttonWords(proposal)[action]}
+    </button>
+  );
+}
+
 export function Actions({ proposal, overviewFollows, row, accept, reject }: Readonly<RowControls>) {
-  const words = buttonWords(proposal);
   const applying = proposal.state === "applying";
   const locked = row.kind === "pressing" || applying;
   const failure = row.kind === "failed" ? row.failure : undefined;
 
-  const pressAccept = useCallback(() => {
-    if (!locked) accept(proposal);
-  }, [accept, locked, proposal]);
-
-  const pressReject = useCallback(() => {
-    if (!locked) reject(proposal);
-  }, [locked, proposal, reject]);
-
   return (
     <div className="acts">
-      <button
-        type="button"
+      <DecisionButton
+        action="accept"
         className="btn"
-        aria-label={(failure === "accept" ? acceptRetryLabel : acceptLabel)(proposal)}
-        aria-describedby={rowDescription(proposal)}
-        aria-disabled={locked}
-        onClick={pressAccept}
-      >
-        {failure === "accept" ? RETRY_LABEL : words.accept}
-      </button>
+        proposal={proposal}
+        failed={failure === "accept"}
+        locked={locked}
+        press={accept}
+      />
       <span className="flex items-center">
-        <button
-          type="button"
+        <DecisionButton
+          action="reject"
           className={`btn btn-quiet ${REJECT_CLASS}`}
-          aria-label={(failure === "reject" ? rejectRetryLabel : rejectLabel)(proposal)}
-          aria-describedby={rowDescription(proposal)}
-          aria-disabled={locked}
-          onClick={pressReject}
-        >
-          {failure === "reject" ? RETRY_LABEL : words.reject}
-        </button>
+          proposal={proposal}
+          failed={failure === "reject"}
+          locked={locked}
+          press={reject}
+        />
         {proposal.state === "open" ? (
           <HelpTip
             id={finalId(proposal.id)}
-            name={words.accept}
+            name={buttonWords(proposal).accept}
             text={helpText(proposal, overviewFollows)}
           />
         ) : null}
