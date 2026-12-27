@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { repositoryPath } from "../shared/bindings.ts";
 import { isForbidden, serverReach, sourceFileOf } from "../shared/value-imports.ts";
+import { exportsValueFrom, importsValue } from "../shared/value-statements.ts";
 
 const OptionsSchema = z.object({ forbidden: z.array(z.string()).default([]) });
 
@@ -33,25 +34,6 @@ function check(context: Context, found: Found, node: ESTree.Node, specifier: str
   const chain = chainOf(context, found, specifier);
 
   if (chain !== null) context.report({ node, messageId: "reachesServer", data: { chain } });
-}
-
-function importsValue(node: ESTree.ImportDeclaration): boolean {
-  return (
-    node.importKind !== "type" &&
-    (node.specifiers.length === 0 ||
-      node.specifiers.some(
-        (specifier) => specifier.type !== "ImportSpecifier" || specifier.importKind !== "type",
-      ))
-  );
-}
-
-function exportsValueFrom(node: ESTree.ExportNamedDeclaration): boolean {
-  return (
-    node.source !== null &&
-    node.exportKind !== "type" &&
-    (node.specifiers.length === 0 ||
-      node.specifiers.some((specifier) => specifier.exportKind !== "type"))
-  );
 }
 
 export const noServerValueImportRule = defineRule({

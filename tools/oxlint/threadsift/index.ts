@@ -7,6 +7,7 @@ import { busyButtonRule } from "./rules/busy-button.ts";
 import { checkedReadyRule } from "./rules/checked-ready.ts";
 import { clearedResultRule } from "./rules/cleared-result.ts";
 import { codeInPreRule } from "./rules/code-in-pre.ts";
+import { columnDefaultRule } from "./rules/column-default.ts";
 import { countedTextRule } from "./rules/counted-text.ts";
 import { elapsedClockRule } from "./rules/elapsed-clock.ts";
 import { errorBoundaryRecoversRule } from "./rules/error-boundary-recovers.ts";
@@ -21,6 +22,7 @@ import { goneSubjectRule } from "./rules/gone-subject.ts";
 import { hiddenErrorRule } from "./rules/hidden-error.ts";
 import { idReferenceRule } from "./rules/id-reference.ts";
 import { inPageLinkRule } from "./rules/in-page-link.ts";
+import { independentStepsRule } from "./rules/independent-steps.ts";
 import { inputTypingHelpRule } from "./rules/input-typing-help.ts";
 import { interfaceTextRule } from "./rules/interface-text.ts";
 import { intervalPausesHiddenRule } from "./rules/interval-pauses-hidden.ts";
@@ -30,6 +32,7 @@ import { keyHandlerRule } from "./rules/key-handler.ts";
 import { lateAnswerRule } from "./rules/late-answer.ts";
 import { lateNavigationRule } from "./rules/late-navigation.ts";
 import { layerImportsRule } from "./rules/layer-imports.ts";
+import { lazyEntryRule } from "./rules/lazy-entry.ts";
 import { leavingExpiresRule } from "./rules/leaving-expires.ts";
 import { listMarkupRule } from "./rules/list-markup.ts";
 import { liveRegionRule } from "./rules/live-region.ts";
@@ -37,23 +40,29 @@ import { lockedWhileSendingRule } from "./rules/locked-while-sending.ts";
 import { modalAwareKeysRule } from "./rules/modal-aware-keys.ts";
 import { moduleSuspenseRule } from "./rules/module-suspense.ts";
 import { namedFieldRule } from "./rules/named-field.ts";
+import { namedSizeLimitRule } from "./rules/named-size-limit.ts";
 import { nativeRefusalRule } from "./rules/native-refusal.ts";
 import { noAwaitBeforeRethrowRule } from "./rules/no-await-before-rethrow.ts";
 import { noClockInRenderRule } from "./rules/no-clock-in-render.ts";
 import { noCommentsRule } from "./rules/no-comments.ts";
 import { noEffectFanOutRule } from "./rules/no-effect-fan-out.ts";
 import { noExactScrollRule } from "./rules/no-exact-scroll.ts";
+import { noGrowingCopyRule } from "./rules/no-growing-copy.ts";
 import { noHoverTitleRule } from "./rules/no-hover-title.ts";
 import { noItemInsertRule } from "./rules/no-item-insert.ts";
 import { noLaggingStateRefRule } from "./rules/no-lagging-state-ref.ts";
 import { noModuleStateRule } from "./rules/no-module-state.ts";
 import { noRestrictedImportTypesRule } from "./rules/no-restricted-import-types.ts";
+import { noRoutePatternRule } from "./rules/no-route-pattern.ts";
 import { noServerValueImportRule } from "./rules/no-server-value-import.ts";
+import { noSqlExclusionListRule } from "./rules/no-sql-exclusion-list.ts";
 import { noTextComparisonRule } from "./rules/no-text-comparison.ts";
 import { noTextKeyRule } from "./rules/no-text-key.ts";
+import { numberTextReaderRule } from "./rules/number-text-reader.ts";
 import { onePassFillRule } from "./rules/one-pass-fill.ts";
 import { onePathReaderRule } from "./rules/one-path-reader.ts";
 import { oneSidedAgeRule } from "./rules/one-sided-age.ts";
+import { pageCursorReadRule } from "./rules/page-cursor-read.ts";
 import { pageStateAnswersRule } from "./rules/page-state-answers.ts";
 import { pairedLayoutCleanupRule } from "./rules/paired-layout-cleanup.ts";
 import { pickedAnswerFieldsRule } from "./rules/picked-answer-fields.ts";
@@ -61,6 +70,9 @@ import { playwrightLocatorRule } from "./rules/playwright-locator.ts";
 import { playwrightMeasureRule } from "./rules/playwright-measure.ts";
 import { playwrightStepOrderRule } from "./rules/playwright-step-order.ts";
 import { pureUpdaterRule } from "./rules/pure-updater.ts";
+import { retryAfterReaderRule } from "./rules/retry-after-reader.ts";
+import { roundedSqlCastRule } from "./rules/rounded-sql-cast.ts";
+import { serviceLimitRule } from "./rules/service-limit.ts";
 import { settledQuestionRule } from "./rules/settled-question.ts";
 import { singleFlightRule } from "./rules/single-flight.ts";
 import { stablePagePartsRule } from "./rules/stable-page-parts.ts";
@@ -86,18 +98,22 @@ export default eslintCompatPlugin({
     "checked-ready": checkedReadyRule,
     "cleared-result": clearedResultRule,
     "code-in-pre": codeInPreRule,
+    "column-default": columnDefaultRule,
     "counted-text": countedTextRule,
     "elapsed-clock": elapsedClockRule,
     "error-boundary-recovers": errorBoundaryRecoversRule,
+    "extension-waits": extensionWaitsRule,
     "fetch-deadline": fetchDeadlineRule,
     "focus-after-await": focusAfterAwaitRule,
     "focus-place": focusPlaceRule,
+    "followed-media-query": followedMediaQueryRule,
     "followed-storage": followedStorageRule,
     "frozen-outside-value": frozenOutsideValueRule,
     "gone-subject": goneSubjectRule,
     "hidden-error": hiddenErrorRule,
     "id-reference": idReferenceRule,
     "in-page-link": inPageLinkRule,
+    "independent-steps": independentStepsRule,
     "input-typing-help": inputTypingHelpRule,
     "interface-text": interfaceTextRule,
     "interval-pauses-hidden": intervalPausesHiddenRule,
@@ -107,6 +123,7 @@ export default eslintCompatPlugin({
     "late-answer": lateAnswerRule,
     "late-navigation": lateNavigationRule,
     "layer-imports": layerImportsRule,
+    "lazy-entry": lazyEntryRule,
     "leaving-expires": leavingExpiresRule,
     "list-markup": listMarkupRule,
     "live-region": liveRegionRule,
@@ -114,36 +131,43 @@ export default eslintCompatPlugin({
     "modal-aware-keys": modalAwareKeysRule,
     "module-suspense": moduleSuspenseRule,
     "named-field": namedFieldRule,
+    "named-size-limit": namedSizeLimitRule,
     "native-refusal": nativeRefusalRule,
     "no-await-before-rethrow": noAwaitBeforeRethrowRule,
     "no-clock-in-render": noClockInRenderRule,
     "no-comments": noCommentsRule,
     "no-effect-fan-out": noEffectFanOutRule,
     "no-exact-scroll": noExactScrollRule,
+    "no-growing-copy": noGrowingCopyRule,
     "no-hover-title": noHoverTitleRule,
     "no-item-insert": noItemInsertRule,
     "no-lagging-state-ref": noLaggingStateRefRule,
     "no-module-state": noModuleStateRule,
     "no-restricted-import-types": noRestrictedImportTypesRule,
+    "no-route-pattern": noRoutePatternRule,
     "no-server-value-import": noServerValueImportRule,
+    "no-sql-exclusion-list": noSqlExclusionListRule,
     "no-text-comparison": noTextComparisonRule,
     "no-text-key": noTextKeyRule,
+    "number-text-reader": numberTextReaderRule,
     "one-pass-fill": onePassFillRule,
     "one-path-reader": onePathReaderRule,
     "one-sided-age": oneSidedAgeRule,
+    "page-cursor-read": pageCursorReadRule,
+    "page-state-answers": pageStateAnswersRule,
     "paired-layout-cleanup": pairedLayoutCleanupRule,
+    "picked-answer-fields": pickedAnswerFieldsRule,
     "playwright-locator": playwrightLocatorRule,
     "playwright-measure": playwrightMeasureRule,
     "playwright-step-order": playwrightStepOrderRule,
     "pure-updater": pureUpdaterRule,
+    "retry-after-reader": retryAfterReaderRule,
+    "rounded-sql-cast": roundedSqlCastRule,
+    "service-limit": serviceLimitRule,
     "settled-question": settledQuestionRule,
     "single-flight": singleFlightRule,
-    "state-owner": stateOwnerRule,
-    "page-state-answers": pageStateAnswersRule,
-    "extension-waits": extensionWaitsRule,
     "stable-page-parts": stablePagePartsRule,
-    "followed-media-query": followedMediaQueryRule,
-    "picked-answer-fields": pickedAnswerFieldsRule,
+    "state-owner": stateOwnerRule,
     "static-import-source": staticImportSourceRule,
     "test-cleanup": testCleanupRule,
     "test-clock": testClockRule,
