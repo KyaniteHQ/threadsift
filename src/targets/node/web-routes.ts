@@ -5,12 +5,12 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 
 import { isDocumentPath } from "../../http/document-path.ts";
-import { applyHeaders } from "../../http/response-headers.ts";
 import {
   DOCUMENT_HEADERS,
   HASHED_ASSET_HEADERS,
   REVALIDATED_HEADERS,
 } from "../../http/web-headers.ts";
+import { applyHeaders } from "../shared/apply-headers.ts";
 
 interface WebEnv {
   Variables: { staticFile?: string };
