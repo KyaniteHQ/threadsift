@@ -147,7 +147,7 @@ function unnamedWritesText(module: string): ReadonlyArray<string> {
   );
 }
 
-function migratedTriggers(): ReadonlyArray<Readonly<z.infer<typeof TriggersSchema>[number]>> {
+function migratedTriggers(): ReadonlyArray<Readonly<{ name: string; table: string }>> {
   using database = new DatabaseSync(":memory:");
 
   for (const name of readdirSync(MIGRATIONS).toSorted()) {

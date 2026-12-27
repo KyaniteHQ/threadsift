@@ -8,7 +8,7 @@ export interface SeedItem {
   readonly key: string;
   readonly url: string;
   readonly content?: string;
-  readonly page?: Pick<SuppliedPage, "markdown" | "title"> & { readonly author: string };
+  readonly page?: Readonly<Pick<SuppliedPage, "markdown" | "title">> & { readonly author: string };
   readonly digest: Readonly<SuppliedDigest>;
   readonly picture?: PictureName;
 }

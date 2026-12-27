@@ -12,7 +12,11 @@ import { keepPassage } from "./lost-highlight-fixtures.ts";
 export const keepNote = (
   instance: Instance,
   instant: number,
-  { itemId, body, revision }: Readonly<SaveNoteRequest & { itemId: number }>,
+  {
+    itemId,
+    body,
+    revision,
+  }: Readonly<Pick<SaveNoteRequest, "body" | "revision"> & { itemId: number }>,
 ) =>
   atClock(
     () => instant,

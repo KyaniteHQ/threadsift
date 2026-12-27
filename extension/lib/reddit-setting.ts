@@ -131,9 +131,7 @@ export function loadReddit(): Promise<RedditView> {
   return askReddit({ kind: "read" });
 }
 
-export async function connectRedditFromPage(
-  action: Extract<RedditAction, "connect" | "reconnect">,
-): Promise<RedditView> {
+export async function connectRedditFromPage(action: "connect" | "reconnect"): Promise<RedditView> {
   const granted = await requestAccess(
     () => browser.permissions.request(REDDIT_PERMISSIONS),
     "reddit-request-failed",

@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, it } from "vitest";
 import { z } from "zod";
 
 import { HANDLERS } from "../src/core/compose/job-handlers.ts";
-import type { JobKind } from "../src/core/contract/job-contract.ts";
 import { digestSupplied } from "../src/core/digest-state/supplied-digest.ts";
 import { closeMatchingJobs } from "../src/core/jobs/job-close.ts";
 import { claimsAbandoned, jobEngine } from "../src/core/jobs/job-engine.ts";
@@ -25,10 +24,7 @@ const ExpirySchema = z.object({ expires: z.number() });
 const { claimDue, dueIds } = jobEngine(HANDLERS);
 
 interface JobSeed {
-  readonly kind?: Extract<
-    JobKind,
-    "fetch" | "x_verify" | "digest" | "related_pick" | "proposals" | "restore"
-  >;
+  readonly kind?: "fetch" | "x_verify" | "digest" | "related_pick" | "proposals" | "restore";
   readonly item?: number;
   readonly due?: number;
   readonly expires?: number;

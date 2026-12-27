@@ -16,8 +16,8 @@ import { proposeTopics } from "./topic-accept-fixtures.ts";
 
 describe("lost-Highlight Proposals beside Tag and Topic rows", () => {
   let instance: Instance;
-  let gone: Awaited<ReturnType<typeof keepLostHighlight>>;
-  let ambiguous: Awaited<ReturnType<typeof keepLostHighlight>>;
+  let gone: { itemId: number; highlightId: number };
+  let ambiguous: { itemId: number; highlightId: number };
   let lostIds: ReadonlyArray<number>;
 
   beforeAll(async () => {

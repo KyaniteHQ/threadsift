@@ -62,9 +62,7 @@ async function call(
 
 type Cookie =
   | { readonly value: string }
-  | {
-      readonly state: Extract<RedditConnectState, "signed-out" | "multiple-sessions" | "failed">;
-    };
+  | { readonly state: "signed-out" | "multiple-sessions" | "failed" };
 
 async function sessionCookie(): Promise<Cookie> {
   try {

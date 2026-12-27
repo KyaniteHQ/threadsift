@@ -2,7 +2,6 @@ import { createElement } from "react";
 import type { ReactNode } from "react";
 
 import { DEFAULTS } from "../design/system/settings.ts";
-import type { SettingId } from "../web/src/base/address.ts";
 import { NavigateContext } from "../web/src/base/navigate-context.ts";
 import { SettingsViewContext } from "../web/src/base/setting-context.ts";
 import { DatabaseContext } from "../web/src/data/database-context.ts";
@@ -24,7 +23,7 @@ const LOOK = {
 } as const;
 
 export function inSettings(
-  shownId: Extract<SettingId, "tokens" | "owner-key">,
+  shownId: "tokens" | "owner-key",
   signOut: SignOutOwner,
   children: ReactNode,
 ) {

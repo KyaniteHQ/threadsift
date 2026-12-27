@@ -25,7 +25,9 @@ export async function signInOf(instance: Instance): Promise<string> {
   return (await instance.read("GET", "/api/session", SignInSchema)).signIn;
 }
 
-export interface Press extends Readonly<Partial<GuardedDeleteRequest>> {
+export interface Press extends Readonly<
+  Partial<Pick<GuardedDeleteRequest, "itemRevision" | "signIn" | "notAfter">>
+> {
   readonly library?: string;
 }
 

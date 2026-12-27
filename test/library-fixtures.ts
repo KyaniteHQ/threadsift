@@ -67,7 +67,7 @@ interface Fixture
   readonly content?: Json;
   readonly noDigest?: boolean;
   readonly unsettled?: boolean;
-  readonly kept?: ReadonlyArray<string>;
+  readonly kept?: NonNullable<SuppliedDigest["keptComments"]>;
   readonly url?: string;
 }
 

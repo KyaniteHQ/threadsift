@@ -8,13 +8,8 @@ import {
   partsOf,
   RESTORE_DIRECTORY_ENTRIES,
 } from "../src/core/contract/restore-contract.ts";
-import type {
-  RestoreRefusal,
-  RestoreStatus,
-  RunningPhase,
-} from "../src/core/contract/restore-contract.ts";
+import type { RestoreStatus } from "../src/core/contract/restore-contract.ts";
 import type { Database } from "../src/core/kernel/database.ts";
-import type { RestoreRow } from "../src/core/schema/schema.ts";
 import { startRestore } from "../src/features/backup/core/restore-start.ts";
 import type { Answer, Instance } from "./instance.ts";
 import { untilRetried } from "./job-fixtures.ts";
@@ -158,9 +153,9 @@ export async function restoredDone(instance: Instance) {
 
 export function holdLibrary(
   instance: Instance,
-  state: Extract<RestoreRow["state"], "running" | "paused" | "failed">,
-  failure: Extract<RestoreRefusal, "no-manifest" | "other-release"> | null,
-  phase: Extract<RunningPhase, "check" | "tables"> = "tables",
+  state: "running" | "paused" | "failed",
+  failure: "no-manifest" | "other-release" | null,
+  phase: "check" | "tables" = "tables",
   wrote = false,
 ): void {
   instance.database.exec(
@@ -179,7 +174,7 @@ function releaseLibrary(instance: Instance): void {
 export async function whileHeld<Seen>(
   instance: Instance,
   run: () => Promise<Seen>,
-  state: Extract<RestoreRow["state"], "running" | "paused"> = "running",
+  state: "running" | "paused" = "running",
 ): Promise<Seen> {
   assert.equal(
     instance.database.rowCount("restores"),
