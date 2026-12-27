@@ -38,11 +38,8 @@ export function endRefusal(end: UnfinishedEnd) {
       return refusedAi("no-json");
     case "spawn-failed":
       return refusedAi("cli-not-started");
-    default: {
-      const exhaustive: never = end;
-
-      return exhaustive;
-    }
+    default:
+      return end satisfies never;
   }
 }
 
@@ -96,10 +93,8 @@ export abstract class SlottedCli implements CliRunner {
           model: config.model ?? recommendation?.model ?? null,
           effort: config.effort,
         });
-      default: {
-        const exhaustive: never = config;
-        return exhaustive;
-      }
+      default:
+        return config satisfies never;
     }
   }
 

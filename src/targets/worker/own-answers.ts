@@ -2,6 +2,7 @@ import { originPolicyOf, unlistedPart } from "../../features/access/core/own-ori
 import type { OriginPolicy } from "../../features/access/core/own-origin.ts";
 import { isDocumentPath } from "../../http/document-path.ts";
 import { NO_INDEX_HEADERS } from "../../http/web-headers.ts";
+import { applyHeaders } from "../shared/apply-headers.ts";
 import { publicOriginOf } from "../shared/public-origin.ts";
 import { settingVariablesOf } from "../shared/settings.ts";
 import type { Env } from "./ports.ts";
@@ -49,7 +50,7 @@ export function serveDocument(request: Request, env: Env): Response | Promise<Re
 export function unindexed(response: Response): Response {
   const answer = new Response(response.body, response);
 
-  for (const [name, value] of Object.entries(NO_INDEX_HEADERS)) answer.headers.set(name, value);
+  applyHeaders(answer, NO_INDEX_HEADERS);
 
   return answer;
 }

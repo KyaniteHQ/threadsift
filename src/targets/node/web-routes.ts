@@ -10,6 +10,7 @@ import {
   HASHED_ASSET_HEADERS,
   REVALIDATED_HEADERS,
 } from "../../http/web-headers.ts";
+import { applyHeaders } from "../shared/apply-headers.ts";
 
 interface WebEnv {
   Variables: { staticFile?: string };
@@ -40,11 +41,7 @@ export function webRoutes(builtWebApp: string): Hono<WebEnv> {
     await next();
     const path = context.get("staticFile");
 
-    if (path !== undefined) {
-      for (const [name, value] of Object.entries(headersOf(path))) {
-        context.res.headers.set(name, value);
-      }
-    }
+    if (path !== undefined) applyHeaders(context.res, headersOf(path));
   });
 
   routes.get("/_headers", (context, next) => document(context, next));

@@ -36,18 +36,19 @@ function unsetWhenEmpty(value: string | undefined): string | undefined {
   return value === "" ? undefined : value;
 }
 
-export function settingsOf(variables: SettingVariables): Settings {
-  const zeroOpenRouterPrice =
-    FlagSchema.default("false").parse(variables.THREADSIFT_OPENROUTER_MAX_PRICE_ZERO) === "true";
+function isOn(flag: string | undefined): boolean {
+  return FlagSchema.default("false").parse(flag) === "true";
+}
 
+export function settingsOf(variables: SettingVariables): Settings {
   return {
-    demoMode: FlagSchema.default("false").parse(variables.THREADSIFT_DEMO_MODE) === "true",
+    demoMode: isOn(variables.THREADSIFT_DEMO_MODE),
     setupCode: variables.SETUP_CODE,
     resetCode: variables.OWNER_RESET_CODE,
     publicOrigin: variables.THREADSIFT_PUBLIC_ORIGIN,
     xApiOrigin: variables.THREADSIFT_X_API_ORIGIN,
     botReleaseOrigin: variables.THREADSIFT_BOT_RELEASE_ORIGIN,
     secretKey: variables.THREADSIFT_SECRET_KEY,
-    zeroOpenRouterPrice,
+    zeroOpenRouterPrice: isOn(variables.THREADSIFT_OPENROUTER_MAX_PRICE_ZERO),
   };
 }
