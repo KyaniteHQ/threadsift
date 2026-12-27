@@ -1,13 +1,10 @@
-import { Socket, isIP } from "node:net";
-import { hostname } from "node:os";
+import { Socket } from "node:net";
 
-import { afterEach, beforeAll } from "vitest";
+import { afterEach, aroundAll } from "vitest";
 import { z } from "zod";
 
-import { isExternalAddress, isRefusedHost } from "../src/core/contract/addresses.ts";
-import { ownAddresses } from "../src/targets/node/network.ts";
+import { reachOfAddress, reachOfHost } from "./host-reach.ts";
 
-const RESERVED_NAME = /\.(?:invalid|test)$/u;
 const X_POST_CHECK = "publish.x.com";
 
 interface Connect {
@@ -29,23 +26,34 @@ function hostOf(args: ReadonlyArray<unknown>): string | undefined {
     : TargetSchema.safeParse(first).data?.host;
 }
 
-function isOutside(host: string): boolean {
-  return isIP(host) === 0
-    ? host !== hostname() && !isRefusedHost(host) && !RESERVED_NAME.test(host)
-    : isExternalAddress(host, ownAddresses());
+function notFound(host: string): Error {
+  return Object.assign(new Error(`getaddrinfo ENOTFOUND ${host}`), { code: "ENOTFOUND" });
 }
 
 function refuseOutsideHosts(connect: Connect): Array<string> {
   const refusedHosts: Array<string> = [];
 
-  const connectInside: Connect = function connectInside(...args) {
-    const host = hostOf(args);
-
-    if (host === undefined || !isOutside(host)) return connect.apply(this, args);
-
+  function refusalOf(host: string): Error {
     if (host !== X_POST_CHECK) refusedHosts.push(host);
 
-    return this.destroy(new Error(`a test asked ${host}, which is outside this machine`));
+    return new Error(`a test asked ${host}, which is outside this machine`);
+  }
+
+  const connectInside: Connect = function connectInside(...args) {
+    const host = hostOf(args);
+    const reach = host === undefined ? "local" : reachOfHost(host);
+
+    if (host !== undefined && reach === "reserved") return this.destroy(notFound(host));
+
+    if (host !== undefined && reach === "outside") return this.destroy(refusalOf(host));
+
+    this.on("lookup", (_error: unknown, address: string | undefined) => {
+      if (address !== undefined && reachOfAddress(address) === "outside") {
+        this.destroy(refusalOf(address));
+      }
+    });
+
+    return connect.apply(this, args);
   };
 
   connectInside.refusedHosts = refusedHosts;
@@ -73,5 +81,8 @@ function failForRefusedHosts(): void {
   }
 }
 
-beforeAll(() => failForRefusedHosts);
+aroundAll(async (runFile) => {
+  await runFile();
+  failForRefusedHosts();
+});
 afterEach(failForRefusedHosts);
