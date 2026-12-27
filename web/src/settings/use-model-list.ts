@@ -35,7 +35,7 @@ interface Settled {
 export type ListView =
   | { readonly kind: "idle" }
   | { readonly kind: "loading" }
-  | Extract<ModelList, { readonly kind: "listed" }>
+  | Required<Extract<ModelList, { readonly kind: "listed" }>>
   | { readonly kind: "unlisted"; readonly reason: ModelUnlistedReason | "failed" };
 
 export type Listed = Extract<ListView, { readonly kind: "listed" }>;

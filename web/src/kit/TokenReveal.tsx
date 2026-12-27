@@ -11,12 +11,14 @@ import { CopyableSecret } from "./CopyableSecret.tsx";
 import { SETTING_H3, SETTING_REVEAL } from "./SettingParts.tsx";
 import { QUIET_BUTTON } from "./SwapButton.tsx";
 
+export type RevealedToken = Readonly<Pick<CreatedToken, "name" | "scopes"> & { value: string }>;
+
 export function TokenReveal({
   name,
   value,
   scopes,
   done,
-}: Readonly<Pick<CreatedToken, "name" | "scopes"> & { value: string; done: () => void }>) {
+}: RevealedToken & Readonly<{ done: () => void }>) {
   const titleId = useId();
   const noteId = useId();
   const inSetting = useInSetting();

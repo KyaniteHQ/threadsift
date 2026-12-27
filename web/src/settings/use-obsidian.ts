@@ -63,7 +63,8 @@ const FIELD_OF = {
   "vault-busy": null,
 } satisfies Readonly<Record<VaultRefusal["reason"], FormFieldKey | null>>;
 
-type Action = "save" | "verify" | "remove";
+type SendAction = "save" | "verify";
+type Action = SendAction | "remove";
 type Draft = Readonly<
   (GithubVaultInput & { mode: "github" }) | Extract<VaultInput, { mode: "folder" }>
 >;
@@ -235,7 +236,7 @@ function invalidField(field: PropertyKey | undefined, fields: Draft) {
   return { kind: "field", field: key, text: texts[key] } as const;
 }
 
-function sendObsidian(action: Exclude<Action, "remove">, fields: Draft) {
+function sendObsidian(action: SendAction, fields: Draft) {
   if (action === "save") {
     const input = VaultInputSchema.safeParse(fields);
     return input.success

@@ -16,7 +16,10 @@ function ReaderPending({
   titleId,
   focusTitle,
   tryAgain,
-}: Omit<ComponentProps<typeof ReaderHead>, "detail" | "loading">) {
+}: Pick<
+  ComponentProps<typeof ReaderHead>,
+  "item" | "now" | "titleId" | "focusTitle" | "tryAgain"
+>) {
   return (
     <>
       <ReaderHead
@@ -44,7 +47,10 @@ function ReaderCol({
   contents,
   titleId,
   tryAgain,
-}: Omit<ComponentProps<typeof ReaderBody>, "announce" | "progress" | "now" | "focusTitle"> &
+}: Pick<
+  ComponentProps<typeof ReaderBody>,
+  "item" | "slot" | "state" | "actions" | "contents" | "titleId" | "tryAgain"
+> &
   Readonly<{ controls: ReaderControls }>) {
   const [now] = useState(Date.now);
   const moved = useFocusMoved();
@@ -76,7 +82,7 @@ export function Reader({
   titleId,
   panel,
   tryAgain,
-}: Omit<ComponentProps<typeof ReaderCol>, "state" | "actions" | "contents"> &
+}: Pick<ComponentProps<typeof ReaderCol>, "item" | "slot" | "controls" | "titleId" | "tryAgain"> &
   Pick<ComponentProps<typeof ReaderBar>, "look" | "panel">) {
   const { state, actions } = useItemDetail(item, controls);
   const contents = useContents(item, state, !look.wide);

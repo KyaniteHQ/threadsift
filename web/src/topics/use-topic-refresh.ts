@@ -3,11 +3,10 @@ import { newerSaved, reaches } from "../base/list-paging.ts";
 import { readThrough } from "../base/read-through.ts";
 import { useLatest } from "../base/use-latest.ts";
 import { usePolling } from "../base/use-polling.ts";
-import type { Ticket } from "../base/use-ticket.ts";
 import { useHidden } from "../store/use-hidden.ts";
 import { fetchTopicPage } from "./topic-api.ts";
 import { foundPage } from "./topic-state.ts";
-import type { SetTopicState, TopicState } from "./topic-state.ts";
+import type { HeldTopic } from "./topic-state.ts";
 
 function joined(shown: Readonly<TopicPage>, added: Readonly<TopicPage>): TopicPage {
   return { ...added, items: [...shown.items, ...added.items] };
@@ -28,14 +27,7 @@ async function freshRead(
       });
 }
 
-export function useTopicRefresh(
-  key: string,
-  {
-    setState,
-    ticket,
-    state,
-  }: Readonly<{ setState: SetTopicState; ticket: Ticket; state: TopicState }>,
-) {
+export function useTopicRefresh(key: string, { setState, ticket, state }: Readonly<HeldTopic>) {
   const latest = useLatest(state);
   const hidden = useHidden();
   const pending = state.status === "ready" && state.overview.state === "pending";

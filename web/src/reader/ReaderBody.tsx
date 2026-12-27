@@ -39,7 +39,10 @@ export function ReaderBody({
   titleId,
   focusTitle,
   tryAgain,
-}: Omit<ComponentProps<typeof ReaderContent>, "state"> &
+}: Pick<
+  ComponentProps<typeof ReaderContent>,
+  "item" | "actions" | "contents" | "announce" | "now" | "tryAgain"
+> &
   Pick<ComponentProps<typeof ReaderHead>, "titleId" | "focusTitle"> &
   Readonly<{
     slot: RefObject<HTMLElement | null>;

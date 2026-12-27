@@ -33,10 +33,9 @@ export function UsernameHint() {
   );
 }
 
-function ShowToggle({
-  shown,
-  toggle,
-}: Readonly<Pick<ReturnType<typeof useOwnerKeyVisibility>, "shown" | "toggle">>) {
+type Visibility = Readonly<Pick<ReturnType<typeof useOwnerKeyVisibility>, "shown" | "toggle">>;
+
+function ShowToggle({ shown, toggle }: Visibility) {
   return (
     <button
       type="button"
@@ -62,12 +61,7 @@ export function OwnerKeyField({
   label,
   shown,
   toggle,
-}: Readonly<
-  Pick<ReturnType<typeof useOwnerKeyVisibility>, "shown" | "toggle"> & {
-    field: FieldState;
-    label: string;
-  }
->) {
+}: Visibility & Readonly<{ field: FieldState; label: string }>) {
   return (
     <FormField field={field} label={label} kind={shown ? SHOWN_INPUT : KEY_INPUT}>
       <ShowToggle shown={shown} toggle={toggle} />
