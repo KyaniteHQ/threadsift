@@ -18,11 +18,8 @@ function parkedUntil(): number {
   return Date.now() + PARK_MS;
 }
 
-function ofSubject(
-  columns: Readonly<{ kind: SQLWrapper; subjectKey: SQLWrapper }>,
-  subject: VaultSubject,
-) {
-  return sql`${columns.kind} = ${subject.kind} and ${columns.subjectKey} = ${keyOf(subject)}`;
+function ofSubject(subject: VaultSubject) {
+  return sql`${mirrorNotes.kind} = ${subject.kind} and ${mirrorNotes.subjectKey} = ${keyOf(subject)}`;
 }
 
 export function subjectColumns(subject: VaultSubject) {
@@ -62,19 +59,14 @@ function queue(db: Database, { kind, key, from, when }: Readonly<Queued>) {
 
 export function queueVaultNotes(
   db: Database,
-  {
-    kind,
-    key,
-    from,
-    when,
-  }: Readonly<{
+  notes: Readonly<{
     kind: Extract<VaultKind, "item" | "topic" | "log-month">;
     key: Readonly<SQLWrapper>;
     from: SQLiteTable | SQL;
     when: Readonly<SQLWrapper>;
   }>,
 ) {
-  return queue(db, { kind, key, from, when });
+  return queue(db, notes);
 }
 
 export function queueVaultNote(db: Database, subject: VaultSubject, when: Readonly<SQLWrapper>) {
@@ -121,7 +113,7 @@ export function noteMirrored(
 ) {
   return db
     .delete(mirrorNotes)
-    .where(and(ofSubject(mirrorNotes, subject), lte(mirrorNotes.sequence, sequence), sql`${held}`));
+    .where(and(ofSubject(subject), lte(mirrorNotes.sequence, sequence), sql`${held}`));
 }
 
 export function everyNoteUnqueued(db: Database) {
