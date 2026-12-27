@@ -55,6 +55,7 @@ import { pairedLayoutCleanupRule } from "./rules/paired-layout-cleanup.ts";
 import { playwrightLocatorRule } from "./rules/playwright-locator.ts";
 import { playwrightMeasureRule } from "./rules/playwright-measure.ts";
 import { playwrightStepOrderRule } from "./rules/playwright-step-order.ts";
+import { pureUpdaterRule } from "./rules/pure-updater.ts";
 import { settledQuestionRule } from "./rules/settled-question.ts";
 import { singleFlightRule } from "./rules/single-flight.ts";
 import { stateOwnerRule } from "./rules/state-owner.ts";
@@ -127,6 +128,7 @@ export default eslintCompatPlugin({
     "playwright-measure": playwrightMeasureRule,
     "playwright-step-order": playwrightStepOrderRule,
     "one-pass-fill": onePassFillRule,
+    "pure-updater": pureUpdaterRule,
     "settled-question": settledQuestionRule,
     "single-flight": singleFlightRule,
     "state-owner": stateOwnerRule,

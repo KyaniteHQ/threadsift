@@ -209,6 +209,7 @@ export default defineConfig({
         "threadsift/kept-answer": "error",
         "threadsift/late-answer": "error",
         "threadsift/late-navigation": "error",
+        "threadsift/pure-updater": "error",
         "threadsift/settled-question": "error",
         "threadsift/single-flight": "error",
         "threadsift/taken-ticket": "error",

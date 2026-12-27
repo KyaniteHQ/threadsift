@@ -213,6 +213,17 @@ const PROBES = {
       "function watch(row) { void ready.then(() => { row.scrollIntoView(); }); }",
     ],
   },
+  "pure-updater": {
+    valid: [
+      "const sort = useLatest(order); const [rows, setRows] = useState([]); function add(row) { const wanted = sort.current; setRows((now) => placed(now, row, wanted)); }",
+      "const [page, setPage] = useState(FIRST); function show() { setPage((now) => now.current); }",
+      "const reads = useRef(0); const [rows, setRows] = useState([]); function add(row) { setRows((now) => [...now, row]); reads.current += 1; }",
+    ],
+    invalid: [
+      "const sort = useLatest(order); const [rows, setRows] = useState([]); function add(row) { setRows((now) => placed(now, row, sort.current)); }",
+      "function add({ setRows, sort }, row) { setRows(function (now) { return sort.current === 'newest' ? [row, ...now] : [...now, row]; }); }",
+    ],
+  },
   "ignored-outcome": {
     valid: [
       "async function save(reload: () => Promise<Rows | null>) { const rows = await reload(); return rows; }",
