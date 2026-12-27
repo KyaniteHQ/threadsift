@@ -104,7 +104,7 @@ const EXAMPLES: Readonly<Record<string, Example>> = {
   update: (folder) => {
     writeFileSync(join(folder.path, "VERSION"), "bot-v15\n");
 
-    return ["update"];
+    return ["update", "report"];
   },
   write: (_, { hex }) => ["write", `whole-${hex}.txt`],
 };
@@ -190,13 +190,19 @@ const eachCommand = <Result>(run: (folder: ScriptFolder, command: string) => Pro
     ),
   );
 
-async function stoppedAtRequest(folder: ScriptFolder, command: string, signal: NodeJS.Signals) {
+async function stoppedAtRequest(
+  folder: ScriptFolder,
+  command: string,
+  names = FIRST,
+  signal: NodeJS.Signals = "SIGTERM",
+) {
   const server = await silent();
+  const scratch = new ScriptFolder();
 
   try {
-    const running = folder.launched(argumentsOf(folder, command, server.url), {
+    const running = folder.launched(argumentsOf(folder, command, server.url, names), {
       ...envOf(server.url),
-      TMPDIR: folder.path,
+      TMPDIR: scratch.path,
     });
 
     if (!routedIn(scriptOf(folder)).has(command)) return await running.ran;
@@ -209,32 +215,69 @@ async function stoppedAtRequest(folder: ScriptFolder, command: string, signal: N
     return await running.ran;
   } finally {
     await server.stop();
+    scratch.remove();
   }
 }
 
-const KEPT_FOLDERS = ["tmp", "tasks"];
+const STEPS_BEFORE_THE_WORD = [4, 6, 8];
+const ONE_LINE = /^\S[^\n]*\n$/u;
+const COUNT_STEPS = `unset BASH_ENV
+exec > "$PRINTED"
+step=0
+set -T
+trap '[[ $BASHPID != "$$" || -s $PRINTED ]] || {
+  step=$((step + 1))
+  echo "$step" > "$PRINTED.steps"
+  [[ $step != "$STOP_AT" ]] || kill -TERM "$$"
+}' DEBUG
+`;
 
-const keptIn = (folder: ScriptFolder) =>
-  KEPT_FOLDERS.flatMap((name) => {
-    const path = join(folder.path, name);
+const stoppedAtStep = (command: string, stopAt: number) =>
+  inFolder(async (folder) => {
+    const printed = join(folder.path, "printed");
+    const counter = join(folder.path, "count-steps");
 
-    return existsSync(path)
-      ? readdirSync(path, { recursive: true, encoding: "utf8" }).map((entry) => join(path, entry))
-      : [];
+    writeFileSync(counter, COUNT_STEPS);
+    await folder.run(argumentsOf(folder, command, UNREACHABLE), {
+      ...envOf(UNREACHABLE),
+      BASH_ENV: counter,
+      PRINTED: printed,
+      STOP_AT: String(stopAt),
+    });
+
+    return {
+      output: readFileSync(printed, "utf8"),
+      steps: Number(readFileSync(`${printed}.steps`, "utf8")),
+    };
   });
 
-function copyKept(from: ScriptFolder, to: ScriptFolder) {
-  for (const name of KEPT_FOLDERS) {
-    const source = join(from.path, name);
+async function outputsOf(folder: ScriptFolder, command: string): Promise<ReadonlyArray<string>> {
+  const whole = await stoppedAtStep(command, 0);
+  const stopped = await Promise.all(
+    STEPS_BEFORE_THE_WORD.map((before) => stoppedAtStep(command, whole.steps - before)),
+  );
+  const withoutItsFiles = await inFolder((bare) =>
+    bare.run(argumentsOf(folder, command, UNREACHABLE), envOf(UNREACHABLE)),
+  );
 
-    if (existsSync(source)) cpSync(source, join(to.path, name), { recursive: true });
-  }
+  return [whole, ...stopped, withoutItsFiles].map(({ output }) => output);
 }
 
-function aged(paths: ReadonlyArray<string>) {
+const pathsIn = (folder: ScriptFolder) =>
+  readdirSync(folder.path, { recursive: true, encoding: "utf8" });
+
+async function leaveBehind(world: ScriptWorld, folder: ScriptFolder, names: Names) {
+  await eachCommand(async (own, command) => {
+    await stoppedAtRequest(own, command, names, "SIGKILL");
+    await own.run(argumentsOf(own, command, world.address, names), world.env());
+    cpSync(own.path, folder.path, { recursive: true });
+  });
+}
+
+function age(folder: ScriptFolder) {
   const past = new Date(Date.now() - PAST_EVERY_LIMIT_MS);
 
-  for (const path of paths) lutimesSync(path, past, past);
+  for (const path of pathsIn(folder)) lutimesSync(join(folder.path, path), past, past);
 }
 
 describe("every command of the bot script keeps the promises its skill relies on", () => {
@@ -271,7 +314,7 @@ esac`),
 
   it("prints one status word when it is stopped while it waits for the Instance", async () => {
     const stopped = await eachCommand(async (folder, command) => {
-      const { output, code } = await stoppedAtRequest(folder, command, "SIGTERM");
+      const { output, code } = await stoppedAtRequest(folder, command);
       const local = LOCAL_OUTPUT[command];
 
       return local === undefined
@@ -281,6 +324,15 @@ esac`),
 
     assert.deepEqual(
       stopped.flatMap(({ command, result }) => (result ? [] : [command])),
+      [],
+    );
+  });
+
+  it("prints one line when it runs without its files and when it is stopped at any step before its answer", async () => {
+    const outputs = await eachCommand(outputsOf);
+
+    assert.deepEqual(
+      outputs.filter(({ result }) => !result.every((output) => ONE_LINE.test(output))),
       [],
     );
   });
@@ -313,12 +365,13 @@ esac`),
     t.onTestFinished(() => world.close());
     assert.match(await world.opened(await world.result(), "related_pick"), /^ok /u);
 
-    await eachCommand(async (folder, command) => {
-      await stoppedAtRequest(folder, command, "SIGKILL");
-      copyKept(folder, world.folder);
-    });
+    await leaveBehind(world, world.folder, FIRST);
 
-    const tasks = readdirSync(join(world.folder.path, "tasks"));
+    const again = await inFolder(async (folder) => {
+      await leaveBehind(world, folder, LATER);
+
+      return new Set(pathsIn(folder));
+    });
 
     for (const [place, name] of ["", "token", "task.json"].entries()) {
       const partial = world.folder.taskFolder(PARTIAL_TASKS + place);
@@ -326,19 +379,20 @@ esac`),
       mkdirSync(partial);
       if (name !== "") writeFileSync(join(partial, name), "{}");
     }
-    assert.notDeepEqual(tasks, []);
+
+    const ofOneRun = pathsIn(world.folder).filter((path) => !again.has(path));
+
+    assert.ok(ofOneRun.some((path) => path.startsWith("tasks/")));
 
     const left = await eachCommand(async (folder, command) => {
-      copyKept(world.folder, folder);
+      cpSync(world.folder.path, folder.path, { recursive: true });
 
-      const old = keptIn(folder);
-
-      for (const from of [old, keptIn(folder)]) {
-        aged(from.filter((path) => existsSync(path)));
-        await folder.run(argumentsOf(folder, command, UNREACHABLE, LATER), envOf(UNREACHABLE));
+      for (const names of [LATER, LATER]) {
+        age(folder);
+        await folder.run(argumentsOf(folder, command, UNREACHABLE, names), envOf(UNREACHABLE));
       }
 
-      return old.filter((path) => existsSync(path)).map((path) => path.slice(folder.path.length));
+      return ofOneRun.filter((path) => existsSync(join(folder.path, path)));
     });
 
     assert.deepEqual(
