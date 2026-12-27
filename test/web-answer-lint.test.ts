@@ -233,6 +233,16 @@ const PROBES = {
       "function headOf(list, sort) { if (list.status === 'ready') { return wordsFor(list, sort); } return ''; }",
     ],
   },
+  "refused-press": {
+    valid: [
+      "function save() { if (name === '') { clear(); field.fail(REQUIRED); return; } run('saving', send); }",
+      "async function save() { if (name === '') { fail(REQUIRED); return; } await send(name); }",
+    ],
+    invalid: [
+      "const save = useCallback(() => { if (name === '') { field.fail(REQUIRED); return; } run('saving', send); }, []);",
+      "function test() { if (!parsed.success) { failAddress(WRONG); return; } fail(null); run('testing', () => send(parsed.data)); }",
+    ],
+  },
   "pure-updater": {
     valid: [
       "const sort = useLatest(order); const [rows, setRows] = useState([]); function add(row) { const wanted = sort.current; setRows((now) => placed(now, row, wanted)); }",

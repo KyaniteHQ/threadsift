@@ -58,6 +58,7 @@ import { playwrightLocatorRule } from "./rules/playwright-locator.ts";
 import { playwrightMeasureRule } from "./rules/playwright-measure.ts";
 import { playwrightStepOrderRule } from "./rules/playwright-step-order.ts";
 import { pureUpdaterRule } from "./rules/pure-updater.ts";
+import { refusedPressRule } from "./rules/refused-press.ts";
 import { settledQuestionRule } from "./rules/settled-question.ts";
 import { singleFlightRule } from "./rules/single-flight.ts";
 import { stateOwnerRule } from "./rules/state-owner.ts";
@@ -133,6 +134,7 @@ export default eslintCompatPlugin({
     "playwright-step-order": playwrightStepOrderRule,
     "one-pass-fill": onePassFillRule,
     "pure-updater": pureUpdaterRule,
+    "refused-press": refusedPressRule,
     "settled-question": settledQuestionRule,
     "single-flight": singleFlightRule,
     "state-owner": stateOwnerRule,
