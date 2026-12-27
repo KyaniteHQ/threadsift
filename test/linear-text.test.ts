@@ -3,6 +3,7 @@ import { globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { Visitor, parseSync } from "vite";
 import { it } from "vitest";
 import { z } from "zod";
 
@@ -83,5 +84,75 @@ it("reads a text of twice the length in about twice the time, whatever it repeat
   );
 
   assert.notEqual(readers.length, 0);
+  assert.deepEqual(slow, []);
+});
+
+const REGEX_SOURCES = [
+  "src/**/*.ts",
+  "web/src/**/*.{ts,tsx}",
+  "extension/{entrypoints,lib}/**/*.ts",
+];
+
+const STARTS = ["", "x", "https://", "[", "<"];
+
+const MORE_REPEATED = ["a", "0", "-", "ab ", "](", "#", "|", "\\"];
+
+const REGEX_SIZES = [4000, 8000] as const;
+
+const REGEX_NOTICEABLE_MS = 5;
+
+function regexesOf(path: string): ReadonlyArray<readonly [string, Reader]> {
+  const source = readFileSync(join(ROOT, path), "utf8");
+  const found: Array<readonly [string, Reader]> = [];
+
+  new Visitor({
+    Literal(node) {
+      if (!("regex" in node)) return;
+
+      const pattern = new RegExp(node.regex.pattern, node.regex.flags);
+      const line = source.slice(0, node.start).split("\n").length;
+
+      found.push([
+        `${path}:${String(line)} ${node.raw ?? ""}`,
+        (text) => void text.search(pattern),
+      ]);
+    },
+  }).visit(parseSync(path, source).program);
+
+  return found;
+}
+
+function repetitive(start: string, repeated: string) {
+  const [short, long] = REGEX_SIZES.map(
+    (size) => `${start}${repeated.repeat(size / repeated.length)}\u0001`,
+  );
+
+  return { short: short ?? "", long: long ?? "", shown: JSON.stringify(start + repeated) };
+}
+
+function isQuadratic(search: Reader, { short, long }: ReturnType<typeof repetitive>): boolean {
+  return (
+    spentMs(search, short) >= REGEX_NOTICEABLE_MS &&
+    spentMs(search, long) >= LINEAR_GROWTH_MAX * spentMs(search, short)
+  );
+}
+
+it("searches a repetitive text with each regex in linear time", () => {
+  const regexes = globSync(REGEX_SOURCES, { cwd: ROOT }).flatMap((path) => regexesOf(path));
+  const texts = STARTS.flatMap((start) =>
+    [...REPEATED, ...MORE_REPEATED].map((repeated) => repetitive(start, repeated)),
+  );
+
+  const slow = regexes.flatMap(([name, search]) => {
+    const text = texts.find((made) => isQuadratic(search, made) && isQuadratic(search, made));
+
+    return text === undefined
+      ? []
+      : [
+          `${name} on repeated ${text.shown}: start a trailing run with a lookbehind, as in (?<!-)-+$`,
+        ];
+  });
+
+  assert.notEqual(regexes.length, 0);
   assert.deepEqual(slow, []);
 });

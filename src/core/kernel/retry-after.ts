@@ -4,7 +4,7 @@ import { DAY_MS, wholeMillisecondsOf } from "../contract/time-units.ts";
 
 const MAX_WAIT_MS = 365 * DAY_MS;
 
-const OUTER_BLANKS = /^[ \t]+|[ \t]+$/gu;
+const OUTER_BLANKS = /^[ \t]+|(?<![ \t])[ \t]+$/gu;
 
 const IMF_FIXDATE =
   /^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), (?<day>\d{2}) (?<month>[A-Z][a-z]{2}) (?<year>\d{4}) (?<hour>\d{2}):(?<minute>\d{2}):(?<second>\d{2}) GMT$/u;
