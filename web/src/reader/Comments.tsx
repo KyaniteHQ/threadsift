@@ -100,17 +100,7 @@ function FoldButton({
   );
 }
 
-function Thread({
-  branch,
-  load,
-  source,
-  count,
-}: Readonly<{
-  branch: Branch;
-  load: (id: string) => void;
-  source: Item["source"];
-  count: number;
-}>) {
+function Thread({ branch, load, source, count }: RowProps & Readonly<{ count: number }>) {
   const { node, deferred, replies } = branch;
   const [open, setOpen] = useOpenOnReveal(({ key }) => holds(branch, key), true);
 

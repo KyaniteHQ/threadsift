@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 
 import type { ItemDetail } from "../../../src/core/contract/item-detail-wire.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
@@ -12,6 +12,7 @@ import { readerFacts } from "../store/kept-strip.ts";
 import { DIGEST_PENDING, READER_LOADING, WHOLE_PICTURE, digestFailureNote } from "./reader-text.ts";
 import { HeadNote, Note } from "./ReaderNote.tsx";
 import { DigestWait, ReaderFiled, ReaderSummary } from "./ReaderSummary.tsx";
+import { useFailedPicture } from "./use-failed-picture.ts";
 
 function ReaderMeta({ item, now }: Readonly<{ item: Item; now: number }>) {
   const { from, author, comments } = readerFacts(item);
@@ -31,11 +32,7 @@ function ReaderMeta({ item, now }: Readonly<{ item: Item; now: number }>) {
 }
 
 function HeadPicture({ image: { url, alt } }: Readonly<{ image: NonNullable<Item["image"]> }>) {
-  const [failed, setFailed] = useState(false);
-
-  const fail = useCallback(() => {
-    setFailed(true);
-  }, []);
+  const { failed, fail } = useFailedPicture();
 
   return failed ? null : (
     <div className="rd-pic">

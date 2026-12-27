@@ -51,25 +51,9 @@ function Newer({
   );
 }
 
-function Refusals({
-  failed,
-  refused,
-  replaced,
-  tooLong,
-  newer,
-  pending,
-  keepMine,
-  takeNewer,
-}: Readonly<{
-  failed: boolean;
-  refused: boolean;
-  replaced: boolean;
-  tooLong: boolean;
-  newer: NoteView | null;
-  pending: boolean;
-  keepMine: () => void;
-  takeNewer: () => void;
-}>) {
+function Refusals({ note }: Readonly<{ note: ReturnType<typeof useNote> }>) {
+  const { failed, refused, replaced, tooLong, newer, pending, keepMine, takeNewer } = note;
+
   return (
     <>
       <AssertiveNote className="nt-msg">{failed ? NOTE_FAILED : null}</AssertiveNote>
@@ -200,16 +184,7 @@ export function NoteBox(
         save={saveFromButton}
       />
       {note.onlyHere ? <p className="nt-msg">{NOTE_ONLY_HERE}</p> : null}
-      <Refusals
-        failed={note.failed}
-        refused={note.refused}
-        replaced={note.replaced}
-        tooLong={note.tooLong}
-        newer={note.newer}
-        pending={note.pending}
-        keepMine={note.keepMine}
-        takeNewer={note.takeNewer}
-      />
+      <Refusals note={note} />
     </section>
   );
 }

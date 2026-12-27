@@ -1,4 +1,4 @@
-import { createContext, use, useState, useCallback } from "react";
+import { createContext, use } from "react";
 
 import { isImageRouteOf } from "../../../src/core/contract/file-keys.ts";
 import { VIEW_ON_X, xStamp } from "../../../src/core/contract/reader-text.ts";
@@ -6,6 +6,7 @@ import type { XAttribution } from "../../../src/core/contract/x-attribution.ts";
 import { StatusIdSchema, XHandle } from "../../../src/core/contract/x-wire.ts";
 import { Icon } from "../kit/Icon.tsx";
 import { Link } from "./ReaderLink.tsx";
+import { useFailedPicture } from "./use-failed-picture.ts";
 import type { QuoteLines } from "./x-quote-lines.ts";
 
 function XLogo() {
@@ -28,10 +29,7 @@ interface Attribution {
 export const XAttributionScope = createContext<Attribution | null>(null);
 
 function Avatar({ picture }: Readonly<{ picture: string | null }>) {
-  const [failed, setFailed] = useState(false);
-  const fail = useCallback(() => {
-    setFailed(true);
-  }, []);
+  const { failed, fail } = useFailedPicture();
   return (
     <span className="x-avatar">
       {picture !== null && !failed ? (
