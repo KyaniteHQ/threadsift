@@ -22,6 +22,7 @@ const SCRIPT = join(import.meta.dirname, "..", "bot", "scripts", "threadsift.sh"
 const ExitSchema = z.object({ code: z.number() });
 
 interface Ran {
+  readonly output: string;
   readonly word: string;
   readonly reasons: string;
   readonly code: number;
@@ -209,6 +210,7 @@ export class ScriptFolder {
           return;
         }
         resolve({
+          output: stdout,
           word: stdout.trim(),
           reasons: stderr,
           code: error === null ? 0 : (ExitSchema.safeParse(error).data?.code ?? 1),
