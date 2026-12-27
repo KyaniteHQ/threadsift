@@ -3,7 +3,7 @@ import type { z } from "zod";
 import { STORAGE_KEY } from "../../../design/system/settings.ts";
 import { knownLook, LookRecord, sharedKeys } from "../../../src/core/contract/look-contract.ts";
 import type { LookValues, SharedKey } from "../../../src/core/contract/look-contract.ts";
-import { changeStorage, readStorage } from "../base/storage-change.ts";
+import { changeStorage, local, readStorage, storeForBrowser } from "../base/storage-change.ts";
 
 type LookRecordValues = z.infer<typeof LookRecord>;
 
@@ -30,9 +30,11 @@ export function readCache(): string | null {
 
 export function cacheChoices(values: Readonly<Record<string, string>>): boolean {
   if (Object.keys(values).length === 0) return true;
-  return changeStorage(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...cachedValues(readCache()), ...values }));
-  });
+  return storeForBrowser(
+    local,
+    STORAGE_KEY,
+    JSON.stringify({ ...cachedValues(readCache()), ...values }),
+  );
 }
 
 function timeOf(operation: string): number {
@@ -89,9 +91,7 @@ export function choiceEntry(choice: LookChoice) {
 
 export function storeChoice(choice: LookChoice): boolean {
   const { name, value } = choiceEntry(choice);
-  return changeStorage(() => {
-    localStorage.setItem(name, value);
-  });
+  return storeForBrowser(local, name, value);
 }
 
 export function removeChoice(choice: LookChoice): boolean {

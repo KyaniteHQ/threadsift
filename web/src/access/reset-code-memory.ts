@@ -1,5 +1,5 @@
 import { RESET_CODE_MIN } from "../../../src/core/contract/setup-code.ts";
-import { changeStorage, readStorage } from "../base/storage-change.ts";
+import { readStorage, storeForBrowser, tab, unstore } from "../base/storage-change.ts";
 
 const CODE_KEY = "threadsift.reset-code";
 const WRITTEN_KEY = "threadsift.reset-code-written";
@@ -7,18 +7,6 @@ const CODE_BYTES = 32;
 
 function read(key: string): string | null {
   return readStorage(() => sessionStorage.getItem(key), null);
-}
-
-function keep(key: string, value: string): void {
-  changeStorage(() => {
-    sessionStorage.setItem(key, value);
-  });
-}
-
-function drop(key: string): void {
-  changeStorage(() => {
-    sessionStorage.removeItem(key);
-  });
 }
 
 function madeCode(): string {
@@ -32,7 +20,7 @@ function madeCode(): string {
 
 export function replaceResetCode(): string {
   const made = madeCode();
-  keep(CODE_KEY, made);
+  storeForBrowser(tab, CODE_KEY, made);
 
   return made;
 }
@@ -50,10 +38,10 @@ export function writtenResetCodeAt(): number | null {
 }
 
 export function rememberWrittenResetCode(issuedAt: number): void {
-  keep(WRITTEN_KEY, String(issuedAt));
+  storeForBrowser(tab, WRITTEN_KEY, String(issuedAt));
 }
 
 export function forgetResetCodes(): void {
-  drop(CODE_KEY);
-  drop(WRITTEN_KEY);
+  unstore(tab, CODE_KEY);
+  unstore(tab, WRITTEN_KEY);
 }
