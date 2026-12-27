@@ -324,6 +324,11 @@ const CHECK = /\bcheck\s*\(/giu;
 const CHECK_NAME = /constraint\s+["`]?(\w+)["`]?\s+check/giu;
 const CHECK_FAILED = /^CHECK constraint failed: (\w+)/u;
 
+const NamedSchema = z.object({ name: z.string() });
+
+const NUMBERED_TABLES =
+  "select name from sqlite_master where type = 'table' and sql like '%autoincrement%'";
+
 describe("Restore accepts a row exactly when the CHECKs of its table do", () => {
   const cleanup = new DisposableStack();
   let database: DatabaseSync;
@@ -393,6 +398,28 @@ describe("Restore accepts a row exactly when the CHECKs of its table do", () => 
       declared.filter((name) => !failed.has(name)),
       [],
       "each CHECK needs a row here that it refuses",
+    );
+  });
+
+  it("refuses an id in any table that leaves no next id", () => {
+    const numbered = z.array(NamedSchema).parse(database.prepare(NUMBERED_TABLES).all());
+    const verdicts = numbered.flatMap(({ name }) => {
+      const base = CASES[name]?.base;
+
+      return base === undefined
+        ? []
+        : [
+            [
+              name,
+              lineVerdict(knownTable(name), { ...base, id: Number.MAX_SAFE_INTEGER }),
+            ] as const,
+          ];
+    });
+
+    assert.notEqual(verdicts.length, 0);
+    assert.deepEqual(
+      verdicts.filter(([, verdict]) => verdict === "valid"),
+      [],
     );
   });
 });
