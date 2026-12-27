@@ -1,7 +1,7 @@
 import { pause } from "../../../core/contract/pause.ts";
 import { VAULT_DEADLINE_MS } from "../../../core/contract/vault-contract.ts";
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
-import { bestEffort, logFailure, report } from "../../../core/kernel/failure-log.ts";
+import { bestEffort, logFailure, loggable, report } from "../../../core/kernel/failure-log.ts";
 import { VaultFileConflict } from "../../../core/kernel/vault-target.ts";
 import { dueVaultNotes, dueVaultNotesOf } from "../../../core/vault-queue/vault-queue.ts";
 import type { PendingVaultNote } from "../../../core/vault-queue/vault-queue.ts";
@@ -67,7 +67,7 @@ async function publishCurrent(
     if (!failedFor(error, "stale")) throw error;
     const remaining = await currentVaultNotes(input.ports.db, input.lease, pending);
     report("vault-write-stale", {
-      claim: input.lease.claim,
+      claim: loggable(input.lease.claim),
       kind: pending[0]?.subject.kind ?? "none",
       remaining: remaining.length,
     });
@@ -116,13 +116,17 @@ async function drain(
 
 function failureWait(lease: Readonly<VaultLease>, cause: unknown): number | null {
   if (failedFor(cause, "stale", "branch-moved")) {
-    report("vault-write-stale", { claim: lease.claim });
+    report("vault-write-stale", { claim: loggable(lease.claim) });
     return null;
   }
   const fields =
     cause instanceof VaultFailure
-      ? { claim: lease.claim, reason: cause.reason, status: cause.status ?? "none" }
-      : { claim: lease.claim };
+      ? {
+          claim: loggable(lease.claim),
+          reason: cause.reason,
+          status: cause.status ?? ("none" as const),
+        }
+      : { claim: loggable(lease.claim) };
   logFailure("vault-mirror-failed", fields, cause);
   return cause instanceof VaultFailure && cause.until !== null
     ? cause.until
@@ -139,7 +143,7 @@ async function rebuildingDrain(
     await drain(ports, lease, signal);
   } catch (error) {
     if (!failedFor(error, "branch-moved") || attempt >= 2) throw error;
-    await pause(REBUILD_WAIT_MS);
+    await pause(REBUILD_WAIT_MS, signal);
     await rebuildingDrain(ports, lease, signal, attempt + 1);
   }
 }
@@ -158,7 +162,7 @@ export async function mirrorVault(ports: JobPorts): Promise<void> {
     limited = failedFor(error, "rate-limited");
   } finally {
     await bestEffort(
-      { event: "vault-lease-not-released", fields: { claim: lease.claim } },
+      { event: "vault-lease-not-released", fields: { claim: loggable(lease.claim) } },
       async () => {
         await finishVaultLease(ports.db, lease, { until, limited });
       },

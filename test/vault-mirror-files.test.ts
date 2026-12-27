@@ -136,7 +136,7 @@ describe("the Folder Vault mirror holds every file of the library, and none that
       asked.push(key);
       open += 1;
       most = Math.max(most, open);
-      await pause(10);
+      await pause(10, null);
       open -= 1;
 
       return read(key);

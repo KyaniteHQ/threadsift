@@ -18,7 +18,7 @@ import {
   hiddenIn,
   permalinkPath,
 } from "../../../core/contract/thread-fill.ts";
-import { report, reportFailure } from "../../../core/kernel/failure-log.ts";
+import { loggable, report, reportFailure } from "../../../core/kernel/failure-log.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import type { RedditThread } from "../../source/core/stored-thread.ts";
 import { WAIT_CHECK_MS, holdsTurn } from "./reddit-account-queue.ts";
@@ -76,10 +76,10 @@ function logged(
   facts: Readonly<{ requests: number; status: number; left: string | number | null }>,
 ): void {
   report("reddit-fill", {
-    result,
+    result: loggable(result),
     requests: facts.requests,
     status: facts.status,
-    remaining: facts.left ?? -1,
+    remaining: typeof facts.left === "string" ? loggable(facts.left) : (facts.left ?? -1),
     elapsedMs: run.elapsedMs(),
   });
 }
@@ -161,7 +161,7 @@ async function refusedAtFirst(
     return FALLBACK;
   }
 
-  await pauseForSpacing({ lastRequestAt: Date.now() });
+  await pauseForSpacing({ lastRequestAt: Date.now() }, run.deadline);
 
   if (!(await holds(run))) {
     loggedFirst(run, "stopped", first);
@@ -285,7 +285,7 @@ export async function accountThread(
     answerFor,
   };
 
-  await pauseForSpacing(held);
+  await pauseForSpacing(held, deadline);
 
   if (!(await holds(run))) return FALLBACK;
 
