@@ -51,6 +51,48 @@ new RuleTester({ languageOptions: { sourceType: "module", parserOptions: { lang:
         code: "async function load(out) { out.rows = await read(); }",
       },
       {
+        name: "a current value of a shared object",
+        code: "const state = { n: 0 }; async function run() { const n = await read(); state.n = Math.max(state.n, n); }",
+      },
+      {
+        name: "a look at the state through a name for this",
+        code: inMethod(
+          "const self = this; const rows = await read(); if (self.closed) return; self.rows = rows;",
+        ),
+      },
+      {
+        name: "a look that was put in a constant after the wait",
+        code: inMethod(
+          "const rows = await read(); const closed = this.closed; if (closed) return; this.rows = rows;",
+        ),
+      },
+      {
+        name: "a look at a signal after the wait",
+        code: inMethod(
+          "const signal = AbortSignal.any([this.stop.signal]); const row = await read(); if (signal.aborted) return; this.rows.add(row);",
+        ),
+      },
+      {
+        name: "an entry that is taken away at the end",
+        code: inMethod("this.open.add(1); await read(); this.open.delete(1);"),
+      },
+      {
+        name: "a list of the function that its callbacks fill",
+        code: "async function load(ids) { const rows = []; await Promise.all(ids.map(async (id) => { const row = await read(id); rows.push(row); })); return rows; }",
+      },
+      {
+        name: "a count that goes on from the current one",
+        code: inMethod("await read(); this.counts.set(1, (this.counts.get(1) ?? 0) + 1);"),
+      },
+      {
+        name: "a method that sets a field after a look",
+        code: "class Feed { change(next) { this.view = next; } async load() { const next = await read(); if (this.closed) return; this.change(next); } }",
+      },
+      {
+        name: "a method that sets no field",
+        code: "class Feed { tell(next) { send(next); } async load() { const next = await read(); this.tell(next); } }",
+      },
+      {
         name: "a continuation that looks again",
         code: inFunction("read().then((next) => { if (!stopped) seen = next; });"),
       },
@@ -99,6 +141,43 @@ new RuleTester({ languageOptions: { sourceType: "module", parserOptions: { lang:
       {
         name: "each answer of a stream",
         code: inMethod("for await (const row of read()) { this.row = row; }"),
+        errors: [{ messageId: "late" }],
+      },
+      {
+        name: "a field of another name for this",
+        code: inMethod("const self = this; self.rows = await read();"),
+        errors: [{ messageId: "late" }],
+      },
+      {
+        name: "a field of another name for a shared object",
+        code: "const state = { seen: 0 }; const same = state; async function load() { const mine = same; mine.seen = await read(); }",
+        errors: [{ messageId: "late" }],
+      },
+      {
+        name: "a current value in a constant that is only logged",
+        code: inMethod(
+          "const rows = await read(); const before = this.rows; log(before); this.rows = rows;",
+        ),
+        errors: [{ messageId: "late" }],
+      },
+      {
+        name: "an entry added after the wait",
+        code: inMethod("const row = await read(); this.rows.push(row);"),
+        errors: [{ messageId: "late" }],
+      },
+      {
+        name: "an entry of the answer itself",
+        code: inMethod("this.rows.set(1, await read());"),
+        errors: [{ messageId: "late" }],
+      },
+      {
+        name: "fields that Object.assign sets",
+        code: inMethod("const rows = await read(); Object.assign(this, { rows });"),
+        errors: [{ messageId: "late" }],
+      },
+      {
+        name: "a method that sets a field after the wait",
+        code: "class Feed { change(next) { this.view = { ...this.view, ...next }; } async load() { const next = await read(); this.change({ next }); } }",
         errors: [{ messageId: "late" }],
       },
       {

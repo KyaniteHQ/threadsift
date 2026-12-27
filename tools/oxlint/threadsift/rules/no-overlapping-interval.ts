@@ -1,12 +1,25 @@
 import { defineRule } from "@oxlint/plugins";
 import type { ESTree } from "@oxlint/plugins";
 
+import { definitionOf } from "../shared/bindings.ts";
+
 type Callable = ESTree.Function | ESTree.ArrowFunctionExpression;
 
 interface Found {
   readonly started: Array<ESTree.CallExpression>;
   readonly named: Map<string, Array<Callable>>;
 }
+
+interface Followed {
+  readonly callables: ReadonlyArray<Callable>;
+  readonly promised: boolean;
+}
+
+const UNKNOWN: Followed = { callables: [], promised: false };
+
+const GIVES_PROMISE = /=>\s*Promise\b/u;
+
+const MAX_ALIAS_DEPTH = 4;
 
 const CONTINUATIONS: ReadonlySet<string> = new Set(["then", "catch", "finally"]);
 
@@ -63,6 +76,12 @@ function everyNode(node: ESTree.Node): ReadonlyArray<ESTree.Node> {
   return [node, ...childrenOf(node).flatMap((child) => everyNode(child))];
 }
 
+function boundIn(pattern: ESTree.Node): ReadonlySet<string> {
+  return new Set(
+    everyNode(pattern).flatMap((node) => (node.type === "Identifier" ? [node.name] : [])),
+  );
+}
+
 function changedIn(node: ESTree.Node): string | null {
   if (node.type === "AssignmentExpression") return nameOf(node.left);
 
@@ -81,21 +100,43 @@ function leaves(branch: ESTree.Statement): boolean {
   return last?.type === "ReturnStatement";
 }
 
+function statementsOf(node: ESTree.Statement): ReadonlyArray<ESTree.Statement> {
+  return node.type === "BlockStatement" ? node.body : [node];
+}
+
+function marksBefore(statements: ReadonlyArray<ESTree.Statement>, asked: ESTree.Node): boolean {
+  const names = new Set(
+    everyNode(asked).flatMap((node) => {
+      const name = nameOf(node);
+
+      return name === null ? [] : [name];
+    }),
+  );
+
+  for (const statement of statements) {
+    if (outsideFunctions(statement).some((node) => waitedFor(node) !== null)) return false;
+
+    const change =
+      statement.type === "ExpressionStatement" ? changedIn(statement.expression) : null;
+
+    if (change !== null && names.has(change)) return true;
+  }
+
+  return false;
+}
+
 function marksItself({ body }: Callable): boolean {
   if (body?.type !== "BlockStatement") return false;
 
-  const changed = new Set(everyNode(body).map((node) => changedIn(node)));
+  const statements = body.body;
 
-  return body.body.some(
-    (statement) =>
-      statement.type === "IfStatement" &&
-      leaves(statement.consequent) &&
-      everyNode(statement.test).some((node) => {
-        const name = nameOf(node);
+  return statements.some((statement, index) => {
+    if (statement.type !== "IfStatement") return false;
 
-        return name !== null && changed.has(name);
-      }),
-  );
+    return leaves(statement.consequent)
+      ? marksBefore(statements.slice(index + 1), statement.test)
+      : statements.length === 1 && marksBefore(statementsOf(statement.consequent), statement.test);
+  });
 }
 
 function workOf(wrapped: ESTree.Node): ESTree.Node {
@@ -135,19 +176,44 @@ export const noOverlappingIntervalRule = defineRule({
       if (name !== null) found.named.set(name, [...(found.named.get(name) ?? []), callable]);
     };
 
-    const callablesAt = (node: ESTree.Node | undefined): ReadonlyArray<Callable> => {
-      if (node === undefined) return [];
+    const followed = (
+      node: ESTree.Expression | ESTree.SpreadElement | ESTree.Super,
+      depth = 0,
+    ): Followed => {
+      if (isCallable(node)) return { callables: [node], promised: false };
 
-      if (isCallable(node)) return [node];
-
-      const bound =
+      if (
         node.type === "CallExpression" &&
         node.callee.type === "MemberExpression" &&
         nameOf(node.callee) === "bind"
-          ? node.callee.object
-          : node;
+      ) {
+        return followed(node.callee.object, depth + 1);
+      }
 
-      return found.named.get(calledName(bound) ?? "") ?? [];
+      if (node.type !== "Identifier") {
+        return { callables: found.named.get(calledName(node) ?? "") ?? [], promised: false };
+      }
+
+      const definition = definitionOf(context, node);
+      const made = definition?.node ?? null;
+
+      if (definition === null || made === null || depth > MAX_ALIAS_DEPTH) return UNKNOWN;
+
+      if (definition.type === "Parameter" && isCallable(made)) {
+        const parameter = made.params.find((each) => boundIn(each).has(node.name));
+
+        return {
+          callables: [],
+          promised:
+            parameter !== undefined && GIVES_PROMISE.test(context.sourceCode.getText(parameter)),
+        };
+      }
+
+      if (made.type === "VariableDeclarator") {
+        return made.init === null ? UNKNOWN : followed(made.init, depth + 1);
+      }
+
+      return isCallable(made) ? { callables: [made], promised: false } : UNKNOWN;
     };
 
     const overlaps = (work: Callable, seen: Set<Callable>): boolean => {
@@ -158,11 +224,12 @@ export const noOverlappingIntervalRule = defineRule({
       return outsideFunctions(work.body).some((node) => {
         const waited = waitedFor(node);
         const call = waited ?? node;
-        const callees = call.type === "CallExpression" ? callablesAt(call.callee) : [];
+        const { callables, promised } =
+          call.type === "CallExpression" ? followed(call.callee) : UNKNOWN;
 
-        return callees.length === 0
-          ? waited !== null
-          : callees.some((callee) => overlaps(callee, seen));
+        return callables.length === 0
+          ? waited !== null || promised
+          : callables.some((callee) => overlaps(callee, seen));
       });
     };
 
@@ -177,20 +244,15 @@ export const noOverlappingIntervalRule = defineRule({
       PropertyDefinition({ key, value }) {
         if (isCallable(value)) add(memberKey(key), value);
       },
-      FunctionDeclaration(node) {
-        add(node.id?.name ?? null, node);
-      },
-      VariableDeclarator({ id, init }) {
-        if (id.type === "Identifier" && isCallable(init)) add(id.name, init);
-      },
       CallExpression(call) {
         if (calledName(call.callee) === "setInterval") found.started.push(call);
       },
       "Program:exit"() {
         for (const call of found.started) {
-          const works = callablesAt(call.arguments[0]);
+          const [work] = call.arguments;
+          const { callables, promised } = work === undefined ? UNKNOWN : followed(work);
 
-          if (works.some((work) => overlaps(work, new Set()))) {
+          if (promised || callables.some((each) => overlaps(each, new Set()))) {
             context.report({ node: call, messageId: "overlaps" });
           }
         }
