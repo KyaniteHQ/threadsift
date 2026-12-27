@@ -23,6 +23,7 @@ import { lockedWhileSendingRule } from "./rules/locked-while-sending.ts";
 import { modalAwareKeysRule } from "./rules/modal-aware-keys.ts";
 import { moduleSuspenseRule } from "./rules/module-suspense.ts";
 import { nativeRefusalRule } from "./rules/native-refusal.ts";
+import { loopbackServerRule } from "./rules/loopback-server.ts";
 import { noAwaitBeforeRethrowRule } from "./rules/no-await-before-rethrow.ts";
 import { noClockInRenderRule } from "./rules/no-clock-in-render.ts";
 import { noCommentsRule } from "./rules/no-comments.ts";
@@ -49,6 +50,10 @@ import { testClockRule } from "./rules/test-clock.ts";
 import { testProofRule } from "./rules/test-proof.ts";
 import { testWaitRule } from "./rules/test-wait.ts";
 import { traversalMarksItselfRule } from "./rules/traversal-marks-itself.ts";
+import { toolAnswerTextRule } from "./rules/tool-answer-text.ts";
+import { toolCleanupRule } from "./rules/tool-cleanup.ts";
+import { toolDeadlinesRule } from "./rules/tool-deadlines.ts";
+import { toolResultsRule } from "./rules/tool-results.ts";
 
 export default eslintCompatPlugin({
   meta: { name: "threadsift" },
@@ -76,6 +81,7 @@ export default eslintCompatPlugin({
     "modal-aware-keys": modalAwareKeysRule,
     "module-suspense": moduleSuspenseRule,
     "native-refusal": nativeRefusalRule,
+    "loopback-server": loopbackServerRule,
     "no-await-before-rethrow": noAwaitBeforeRethrowRule,
     "no-clock-in-render": noClockInRenderRule,
     "no-comments": noCommentsRule,
@@ -102,5 +108,9 @@ export default eslintCompatPlugin({
     "test-proof": testProofRule,
     "test-wait": testWaitRule,
     "traversal-marks-itself": traversalMarksItselfRule,
+    "tool-answer-text": toolAnswerTextRule,
+    "tool-cleanup": toolCleanupRule,
+    "tool-deadlines": toolDeadlinesRule,
+    "tool-results": toolResultsRule,
   },
 });

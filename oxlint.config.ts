@@ -231,12 +231,29 @@ export default defineConfig({
       rules: { "eslint/no-await-in-loop": "off" },
     },
     {
+      files: ["tools/**"],
+      rules: {
+        "threadsift/tool-answer-text": "error",
+        "threadsift/tool-cleanup": "error",
+        "threadsift/tool-deadlines": "error",
+        "threadsift/tool-results": "error",
+      },
+    },
+    {
+      files: ["test/**", "smoke/**", "tools/**"],
+      rules: { "threadsift/loopback-server": "error" },
+    },
+    {
       files: ["src/**"],
       excludeFiles: ["src/features/item/core/item-insert.ts"],
       rules: { "threadsift/no-item-insert": "error" },
     },
     {
       files: ["src/**"],
+      rules: { "threadsift/state-owner": "error" },
+    },
+    {
+      files: ["src/**", "tools/**"],
       rules: {
         "threadsift/elapsed-clock": "error",
         "threadsift/no-module-state": "error",

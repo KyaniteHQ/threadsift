@@ -29,16 +29,20 @@ async function removeAbandonedScratch(): Promise<void> {
   );
 }
 
+function newFolder(root: string): Promise<string> {
+  return mkdtemp(join(root, SCRATCH_PREFIX));
+}
+
 async function scratchFolder(): Promise<string> {
   if (sharedMemoryFits()) {
     try {
       await removeAbandonedScratch();
-      return await mkdtemp(join(SHARED_MEMORY, SCRATCH_PREFIX));
+      return await newFolder(SHARED_MEMORY);
     } catch {
-      return mkdtemp(join(tmpdir(), SCRATCH_PREFIX));
+      return newFolder(tmpdir());
     }
   }
-  return mkdtemp(join(tmpdir(), SCRATCH_PREFIX));
+  return newFolder(tmpdir());
 }
 
 export default async function setup(): Promise<() => Promise<void>> {
