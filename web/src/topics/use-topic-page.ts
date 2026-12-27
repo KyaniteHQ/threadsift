@@ -19,8 +19,6 @@ const FAILED: TopicState = { status: "failed" };
 
 const MISSING: TopicState = { status: "missing" };
 
-const REFUSED = { kind: "refused" } as const;
-
 function readyFrom(page: Readonly<TopicPage>): TopicReady {
   return { status: "ready", ...page, more: "idle" };
 }
@@ -96,7 +94,13 @@ function useWriteOverview(
     guard(async () => {
       setRefusedFor(null);
 
-      const retry = await retryTopicOverview(key, database).catch(() => REFUSED);
+      let retry: Awaited<ReturnType<typeof retryTopicOverview>>;
+
+      try {
+        retry = await retryTopicOverview(key, database);
+      } catch {
+        retry = { kind: "refused" };
+      }
 
       switch (retry.kind) {
         case "started":
