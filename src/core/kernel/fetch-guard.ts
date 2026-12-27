@@ -6,7 +6,7 @@ import { readCapped } from "./capped.ts";
 import type { Capped } from "./capped.ts";
 import { report } from "./failure-log.ts";
 import { NetworkFailure } from "./network.ts";
-import type { Network, NetworkFailureReason, NetworkResponse, RequestHeaders } from "./network.ts";
+import type { Network, NetworkResponse, RequestHeaders } from "./network.ts";
 
 const MAX_REDIRECTS = 20;
 const DEADLINE_REASON = "deadline";
@@ -79,10 +79,6 @@ type Hop<Answer> =
   | Failed<Answer>;
 
 const failed = (reason: UnansweredFailure): Failed => ({ kind: "failed", reason });
-
-function failureOf(deadlineHit: boolean, reason: NetworkFailureReason | null): UnansweredFailure {
-  return deadlineHit ? "timeout" : (reason ?? "network");
-}
 
 async function failedStatus<Answer>(
   response: Readonly<NetworkResponse>,
@@ -169,9 +165,9 @@ async function requestHop<Answer>(
 
     return await readBody(response, url, policy);
   } catch (error) {
-    const deadlineHit = controller.signal.reason === DEADLINE_REASON || deadline.aborted;
+    if (controller.signal.reason === DEADLINE_REASON || deadline.aborted) return failed("timeout");
 
-    return failed(failureOf(deadlineHit, error instanceof NetworkFailure ? error.reason : null));
+    return failed(error instanceof NetworkFailure ? error.reason : "network");
   } finally {
     stopHopDeadline();
     controller.abort();

@@ -100,7 +100,7 @@ export async function answeringRefusal<Result, const Answer>(
   try {
     return await run();
   } catch (error) {
-    if (refusalOf(error) !== refusal) throw error;
+    if (!refusedWith(error, refusal)) throw error;
 
     return answer;
   }
