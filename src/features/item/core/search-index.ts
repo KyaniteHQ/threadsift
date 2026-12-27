@@ -1,6 +1,7 @@
 import { and, asc, between, eq, gt, isNull, sql } from "drizzle-orm";
 
 import type { Database } from "../../../core/kernel/database.ts";
+import { evenIfOvertaken } from "../../../core/kernel/guards.ts";
 import { searchParts } from "../../../core/schema/schema.ts";
 import type { SearchPartKind } from "../../../core/schema/search-tables.ts";
 import { CHUNK_TRIGGER_BYTES, partFolded, splitsInChunks } from "./search-chunks.ts";
@@ -90,13 +91,15 @@ async function foldedSlice(db: Database, after: number): Promise<number> {
     })),
   );
 
-  await db
-    .update(searchParts)
-    .set({ folded: sql`json_extract(pair.value, '$.f')` })
-    .from(sql`json_each(${folded}) as pair`)
-    .where(
-      and(isNull(searchParts.folded), sql`${searchParts.id} = json_extract(pair.value, '$.id')`),
-    );
+  await evenIfOvertaken(
+    db
+      .update(searchParts)
+      .set({ folded: sql`json_extract(pair.value, '$.f')` })
+      .from(sql`json_each(${folded}) as pair`)
+      .where(
+        and(isNull(searchParts.folded), sql`${searchParts.id} = json_extract(pair.value, '$.id')`),
+      ),
+  );
 
   return last.id;
 }

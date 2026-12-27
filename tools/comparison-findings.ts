@@ -13,13 +13,17 @@ const COMPARISONS: ReadonlySet<string> = new Set(["eq", "ne", "like", "notLike",
 
 const FENCED = /^\s*(?:=|is)\s*$/iu;
 
+const WRITTEN_OUT = /^\s*(?:=|is)\s*(?:\d|')/iu;
+
+const NUMBER = /^\s*\d+\s*$/u;
+
 const MOMENT = /At$/u;
 
 interface Equality {
   readonly module: Module;
   readonly table: Table;
   readonly column: string;
-  readonly value: Node;
+  readonly value: Node | null;
 }
 
 function nameOf({ table, column }: Readonly<{ table: Table; column: string }>): string {
@@ -54,15 +58,11 @@ export class ComparisonFindings {
 
     if (node.type === "LogicalExpression") return this.equalitiesOf({ module, node: node.left });
 
-    if (node.type === "TaggedTemplateExpression") {
-      const [left, right, ...rest] = sqlAround(node);
+    const held = this.writes.source.valueOf(module, node);
 
-      return [
-        left?.after.trim() === "=" && right?.after.trim() === "" && rest.length === 0
-          ? equality(left.value, right.value)
-          : null,
-      ];
-    }
+    if (held !== null) return this.equalitiesOf(held);
+
+    if (node.type === "TaggedTemplateExpression") return this.equalitiesIn(module, node);
 
     if (node.type !== "CallExpression") return [null];
 
@@ -71,6 +71,32 @@ export class ComparisonFindings {
     }
 
     return [calleeName(node) === "eq" ? equality(node.arguments[0], node.arguments[1]) : null];
+  }
+
+  private equalitiesIn(
+    module: Module,
+    node: ESTree.TaggedTemplateExpression,
+  ): ReadonlyArray<Equality | null> {
+    const parts = sqlAround(node);
+    const found: Array<Equality | null> = [];
+
+    for (let index = 0; index < parts.length; index += 1) {
+      const part = parts[index];
+      const column = part === undefined ? null : this.writes.columnOf(module, part.value);
+      const written = part !== undefined && WRITTEN_OUT.test(part.after);
+      const compared = part !== undefined && FENCED.test(part.after);
+      const value = compared ? parts[index + 1]?.value : null;
+
+      if (column === null || value === undefined || (!written && !compared)) {
+        found.push(null);
+      } else {
+        found.push({ module, ...column, value });
+      }
+
+      if (compared) index += 1;
+    }
+
+    return found;
   }
 
   private *returningValues(): Generator<string> {
@@ -92,6 +118,7 @@ export class ComparisonFindings {
         only !== undefined &&
         only !== null &&
         others.length === 0 &&
+        only.value !== null &&
         unwrapped(only.value).type !== "Literal" &&
         !MOMENT.test(only.column) &&
         changed.node.properties.some(
@@ -148,12 +175,10 @@ export class ComparisonFindings {
       for (const property of changed.node.properties) {
         if (property.type !== "Property") continue;
 
-        const value = unwrapped(property.value);
         const column = keyName(property.key) ?? "";
 
         if (
-          value.type === "Literal" &&
-          typeof value.value === "number" &&
+          this.isNumber(changed.module, property.value) &&
           fences.has(nameOf({ table: write.table, column }))
         ) {
           yield finding(
@@ -163,6 +188,16 @@ export class ComparisonFindings {
         }
       }
     }
+  }
+
+  private isNumber(module: Module, wrapped: Node): boolean {
+    const value = this.writes.source.valueOf(module, wrapped)?.node ?? unwrapped(wrapped);
+
+    return value.type === "Literal"
+      ? typeof value.value === "number"
+      : value.type === "TaggedTemplateExpression" &&
+          value.quasi.expressions.length === 0 &&
+          NUMBER.test(value.quasi.quasis[0]?.value.raw ?? "");
   }
 
   private columnsNamed(module: Module, node: Node): Set<string> {
@@ -181,7 +216,11 @@ export class ComparisonFindings {
 
       const from = this.nextStep(node, "from");
       const table = from === null ? null : this.writes.tableOf(module, from.arguments[0]);
-      const [shape] = node.arguments;
+      const [given] = node.arguments;
+      const shape =
+        given === undefined
+          ? null
+          : (this.writes.source.valueOf(module, given)?.node ?? unwrapped(given));
       const [only, ...others] = shape?.type === "ObjectExpression" ? shape.properties : [];
 
       if (from === null || table === null || only?.type !== "Property" || others.length > 0) {
@@ -192,16 +231,13 @@ export class ComparisonFindings {
       const keys = table.keys.filter((key) => key.includes(selected?.column ?? ""));
       const where = this.nextStep(from, "where")?.arguments[0];
 
-      if (
-        selected === null ||
-        selected.table !== table ||
-        keys.length === 0 ||
-        where === undefined
-      ) {
+      if (selected === null || selected.table !== table || keys.length === 0) {
         continue;
       }
 
-      const named = this.columnsNamed(module, where).add(selected.column);
+      const named = (
+        where === undefined ? new Set<string>() : this.columnsNamed(module, where)
+      ).add(selected.column);
 
       if (keys.every((key) => key.some((column) => !named.has(column)))) {
         yield finding(

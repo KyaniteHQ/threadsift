@@ -1,12 +1,12 @@
-import { getTableName } from "drizzle-orm";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
-import { guards, restoreRuns } from "../src/core/schema/schema.ts";
-import { BACKUP_TABLES } from "../src/features/backup/core/backup-tables.ts";
-import { ComparisonFindings } from "../tools/comparison-findings.ts";
 import { SourceModel } from "../tools/source-model.ts";
-import { GUARDS, SourceWrites } from "../tools/source-writes.ts";
-import { RESTORES, WriteFindings } from "../tools/write-findings.ts";
+import { writeProblems } from "../tools/write-rules.ts";
 
 const KERNEL = {
   "src/schema.ts": `
@@ -18,13 +18,14 @@ const KERNEL = {
     export const BACKUP_TABLES = { notes: {} };
   `,
   "src/doors.ts": `
-    import { guards, restoreRuns } from "./schema.ts";
+    import { guards, notes, restoreRuns } from "./schema.ts";
     export function evenIfOvertaken(value) { return value; }
     export function insertGuard(db, condition) { return db.insert(guards).select(db.select({}).where(sql\`\${condition}\`)); }
     export async function guardedBatch(db, condition, writes): Promise<boolean> { return (await db.batch([insertGuard(db, condition), ...writes, db.delete(guards)])) !== null; }
     export function holdsNoRestore(db) { return notExists(db.select().from(restoreRuns)); }
     export function heldBatch(db, writes) { return db.batch([insertGuard(db, holdsNoRestore(db)), ...writes]); }
     export function plainBatch(db, writes) { return db.batch(writes); }
+    export function stored(db, body, held) { return heldBatch(db, [db.update(notes).set({ body, revision: sql\`\${notes.revision} + 1\` }).where(held)]); }
   `,
 };
 
@@ -35,9 +36,7 @@ import { evenIfOvertaken, guardedBatch, heldBatch, holdsNoRestore, plainBatch } 
 function findingsIn(code: string): ReadonlyArray<string> {
   const texts = new Map(Object.entries({ ...KERNEL, "src/case.ts": IMPORTS + code }));
 
-  const writes = new SourceWrites(new SourceModel(texts));
-
-  return [...new WriteFindings(writes).all(), ...new ComparisonFindings(writes).all()];
+  return writeProblems(new SourceModel(texts));
 }
 
 const REFUSED = {
@@ -75,8 +74,7 @@ const REFUSED = {
     "may match no row",
   ],
   "a body cleared without raising its revision": [
-    `function stored(db, body, held) { return heldBatch(db, [db.update(notes).set({ body, revision: sql\`\${notes.revision} + 1\` }).where(held)]); }
-     function cleared(db, held) { return heldBatch(db, [db.update(notes).set({ body: null }).where(held)]); }`,
+    "function cleared(db, held) { return heldBatch(db, [db.update(notes).set({ body: null }).where(held)]); }",
     "leaves its revision",
   ],
   "a stored JSON column compared as a whole": [
@@ -96,6 +94,82 @@ const REFUSED = {
      function reopened(db, open) { return guardedBatch(db, open, [db.update(notes).set({ revision: 0 }).where(eq(notes.state, "failed"))]); }`,
     "an older holder may still carry",
   ],
+  "a key condition that was put in a constant first": [
+    "async function run(db, id) { const mine = sql`${looks.id} = ${id}`; await db.delete(looks).where(mine); }",
+    "lands whatever changed",
+  ],
+  "a key behind an or beside a real condition": [
+    "async function run(db, id, seen) { await db.delete(looks).where(or(eq(looks.id, id), eq(looks.seen, seen))); }",
+    "lands whatever changed",
+  ],
+  "writes that one promise waits for": [
+    "async function run(db, ids) { await Promise.all(ids.map((id) => db.delete(looks).where(eq(looks.id, id)))); }",
+    "lands whatever changed",
+  ],
+  "a write that is continued and not awaited": [
+    "function run(db, id) { return db.delete(looks).where(eq(looks.id, id)).then(() => null); }",
+    "lands whatever changed",
+  ],
+  "a write pushed onto the list of a bare batch": [
+    "async function run(db, id) { const all = []; all.push(db.delete(looks).where(eq(looks.id, id))); await db.batch(all); }",
+    "lands whatever changed",
+  ],
+  "a write that another function only passes on": [
+    `function evenIfUnseen(value) { return value; }
+     async function run(db, id) { await evenIfUnseen(db.delete(looks).where(eq(looks.id, id))); }`,
+    "lands whatever changed",
+  ],
+  "a function of the same name as the marker": [
+    `const other = () => { function evenIfOvertaken(value) { return value; }
+     return async (db, id) => { await evenIfOvertaken(db.delete(looks).where(eq(looks.id, id))); }; };`,
+    "lands whatever changed",
+  ],
+  "a key-only write behind the Restore hold alone": [
+    "function run(db, id) { return heldBatch(db, [db.delete(looks).where(eq(looks.id, id))]); }",
+    "lands whatever changed",
+  ],
+  "a Restore hold that another condition can replace": [
+    "function keep(db, id, forced) { return guardedBatch(db, or(holdsNoRestore(db), forced), [db.insert(notes).values({ id })]); }",
+    "a Restore is filling",
+  ],
+  "a Restore hold that nothing uses": [
+    "async function keep(db, id) { holdsNoRestore(db); await db.insert(notes).values({ id }).onConflictDoNothing(); }",
+    "a Restore is filling",
+  ],
+  "a constant condition that has a name": [
+    "const ANY = sql`true`; function close(db, id) { return guardedBatch(db, ANY, [db.delete(looks).where(eq(looks.id, id))]); }",
+    "always holds",
+  ],
+  "a constant condition that a declaration gives": [
+    "const kind = { holds: () => sql`1` };",
+    "always holds",
+  ],
+  "a condition that a falsy value turns off": [
+    "async function close(db, id, seen) { const same = seen && eq(looks.value, seen); await db.delete(looks).where(and(eq(looks.id, id), same)); }",
+    "always holds",
+  ],
+  "a refused batch that is only continued": [
+    "function close(db, id, open) { return guardedBatch(db, open, [db.delete(looks).where(eq(looks.id, id))]).then(() => 'closed'); }",
+    "may match no row",
+  ],
+  "an answer that is kept and never read": [
+    "async function close(db, id, open) { const landed = await guardedBatch(db, open, [db.delete(looks).where(eq(looks.id, id))]); void landed; return 'closed'; }",
+    "may match no row",
+  ],
+  "a conditional write whose rows nobody counts": [
+    "async function close(db, id, seen) { await db.delete(looks).where(and(eq(looks.id, id), eq(looks.seen, seen))); return 'closed'; }",
+    "may match no row",
+  ],
+  "a revision that is written back as it was": [
+    "function cleared(db, held) { return heldBatch(db, [db.update(notes).set({ body: null, revision: notes.revision }).where(held)]); }",
+    "leaves its revision",
+  ],
+  "a claim's counter lowered through a name": [
+    `const holds = (claim) => eq(notes.revision, claim.revision);
+     const FIRST = 0;
+     function reopened(db, open) { return guardedBatch(db, open, [db.update(notes).set({ revision: FIRST }).where(eq(notes.state, "failed"))]); }`,
+    "an older holder may still carry",
+  ],
   "one part of a key listed for many rows": [
     "function sources(db, ids) { return db.select({ from: links.from }).from(links).where(inArray(links.to, ids)); }",
     "can hold several rows",
@@ -109,12 +183,16 @@ const ACCEPTED = {
     "async function save(db, id) { await db.insert(looks).values({ id }).onConflictDoNothing(); }",
   "a key-only write behind a guard":
     "function save(db, id, open) { return guardedBatch(db, open, [db.delete(looks).where(eq(looks.id, id))]); }",
+  "a key-only write behind the Restore hold and a claim":
+    "function run(db, id, live) { return guardedBatch(db, sql`${live} and ${holdsNoRestore(db)}`, [db.delete(looks).where(eq(looks.id, id))]); }",
+  "rows that a query picks inside the statement":
+    "async function run(db) { await db.delete(looks).where(inArray(looks.id, db.select({ id: notes.id }).from(notes))); }",
   "a marked write, alone and in a batch": `async function save(db, id) {
       await evenIfOvertaken(db.delete(looks).where(eq(looks.id, id)));
       await db.batch([evenIfOvertaken(db.delete(looks))]);
     }`,
   "a library insert under the hold":
-    "function keep(db, id) { return heldBatch(db, [db.insert(notes).values({ id })]); }",
+    "function keep(db, id) { return heldBatch(db, [db.insert(notes).values({ id }).onConflictDoNothing()]); }",
   "a library insert whose guard asks for the hold":
     "function keep(db, id) { return guardedBatch(db, sql`${id} > 0 and ${holdsNoRestore(db)}`, [db.insert(notes).values({ id })]); }",
   "a library row that moves out of a state it names":
@@ -145,8 +223,30 @@ describe("check:writes", () => {
     expect(findingsIn(code)).toEqual([]);
   });
 
-  it("names tables that the schema holds", () => {
-    expect([getTableName(guards), getTableName(restoreRuns)]).toEqual([GUARDS, RESTORES]);
-    expect(BACKUP_TABLES).toHaveProperty("notes");
+  it("fails when the source no longer holds what its rules look for", () => {
+    const root = mkdtempSync(join(tmpdir(), "check-writes-"));
+    const run = () => spawnSync("node", ["tools/check-writes.ts", root], { encoding: "utf8" });
+
+    try {
+      expect(run().status).toBe(1);
+
+      mkdirSync(join(root, "src"));
+
+      for (const [path, text] of Object.entries(KERNEL)) writeFileSync(join(root, path), text);
+
+      expect(run()).toMatchObject({ status: 0, stderr: "" });
+
+      writeFileSync(
+        join(root, "src/case.ts"),
+        `${IMPORTS}export async function wipe(db) { await db.delete(looks); }`,
+      );
+
+      const refused = run();
+
+      expect(refused.status).toBe(1);
+      expect(refused.stderr).toContain("src/case.ts:3");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

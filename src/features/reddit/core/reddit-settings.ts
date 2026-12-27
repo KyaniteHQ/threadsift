@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 
 import type { RedditSettings } from "../../../core/contract/reddit-contract.ts";
+import { evenIfOvertaken } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { heldBatch, whileOpen } from "../../../core/library-hold/restore-hold.ts";
 import type { Closed } from "../../../core/library-hold/restore-hold.ts";
@@ -27,10 +28,12 @@ export function saveRedditSettings(
 ): Promise<RedditSettings | Closed> {
   return whileOpen(async () => {
     await heldBatch(db, [
-      db
-        .insert(redditSettings)
-        .values({ id: 1, archiveFill })
-        .onConflictDoUpdate({ target: redditSettings.id, set: { archiveFill } }),
+      evenIfOvertaken(
+        db
+          .insert(redditSettings)
+          .values({ id: 1, archiveFill })
+          .onConflictDoUpdate({ target: redditSettings.id, set: { archiveFill } }),
+      ),
     ] as const);
 
     return { archiveFill };

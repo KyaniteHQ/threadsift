@@ -24,11 +24,25 @@ export const RESTORES = "restores";
 
 const BACKUP_REGISTRY = "BACKUP_TABLES";
 
-const REVISION = "revision";
-
 const STATE = "state";
 
-const KEY_EQUALITY = /^\s*(?:=|in)\s*$/u;
+const COMPARED_WITH = /(?:=|\bin|\bis|[(,])\s*$/u;
+
+const ONLY_EQUALITY = /^(?:\s|=|\(|\)|,|\d|\b(?:and|or|in|is)\b)*$/u;
+
+const NAMES_ONE_COLUMN: ReadonlySet<string> = new Set([
+  "eq",
+  "inArray",
+  "among",
+  "amongJson",
+  "isNotNull",
+]);
+
+const SELECTS = /\bselect\b/iu;
+
+const TAKES_THE_RESULT = /^(?:map|flatMap|filter|then|catch|finally|batch)$/u;
+
+const EVERY_PROMISE = /^(?:all|allSettled|any|race)$/u;
 
 const MAX_DEPTH = 6;
 
@@ -38,8 +52,23 @@ function conditionOf(write: Write): (Placed & { readonly value: Node }) | null {
   return step(write, "where");
 }
 
+function keepsToKey(columns: Columns): boolean {
+  const [first] = columns;
+
+  return (
+    first === undefined ||
+    first.table.keys.some((key) =>
+      columns.every(({ table, column }) => table === first.table && key.includes(column)),
+    )
+  );
+}
+
 function overtakable(write: Write): string {
   return `this ${write.operation} of ${write.table?.variable ?? "a table"} lands whatever changed since its inputs were read; name the revision, claim, state or session it relies on in the statement or in a guard, or wrap it in evenIfOvertaken() when it is right in every case`;
+}
+
+function isCondition(branch: Node): boolean {
+  return branch.type !== "ObjectExpression";
 }
 
 function isOff(branch: Node): boolean {
@@ -60,11 +89,18 @@ export class WriteFindings {
       ...new Set([
         ...this.unconditional(),
         ...this.withoutHold(),
-        ...this.withoutRevision(),
         ...this.constantGuards(),
         ...this.ignoredRefusals(),
       ]),
     ].toSorted();
+  }
+
+  absent(): ReadonlyArray<string> {
+    return [
+      ...this.writes.absent(),
+      ...(this.backedUp.size === 0 ? [`the tables of ${BACKUP_REGISTRY}`] : []),
+      ...(this.writes.knows(RESTORES) ? [] : [`the table ${RESTORES}`]),
+    ];
   }
 
   private backupTables(): ReadonlySet<string> {
@@ -117,28 +153,32 @@ export class WriteFindings {
     }
 
     if (node.type === "TaggedTemplateExpression") {
-      const [left, right, ...rest] = sqlAround(node);
-
-      if (left === undefined || rest.length > 0 || left.before.trim() !== "") return null;
-
-      if (right === undefined) {
-        return left.after.trim() === "" ? this.keyColumns(module, left.value, depth + 1) : null;
-      }
-
-      return KEY_EQUALITY.test(left.after) && right.after.trim() === "" ? only(left.value) : null;
+      return ONLY_EQUALITY.test(node.quasi.quasis.map(({ value }) => value.raw).join(" ")) &&
+        !node.quasi.expressions.some((part) => this.selects(module, part))
+        ? this.together(
+            sqlAround(node)
+              .filter(({ before }, index) => index === 0 || !COMPARED_WITH.test(before))
+              .map(({ value }) => only(value) ?? this.keyColumns(module, value, depth + 1)),
+          )
+        : null;
     }
 
     if (node.type !== "CallExpression") return null;
 
-    const name = calleeName(node);
+    const name = calleeName(node) ?? "";
 
-    if (name === "and") {
+    if (name === "and" || name === "or") {
       const parts = node.arguments.map((part) => this.keyColumns(module, part, depth + 1));
+      const enough = name === "or" ? parts.find((part) => part !== null && keepsToKey(part)) : null;
 
-      return parts.some((part) => part === null) ? null : parts.flatMap((part) => part ?? []);
+      return enough ?? this.together(parts);
     }
 
-    if (name === "eq" || name === "inArray" || name === "among") return only(node.arguments[0]);
+    if (NAMES_ONE_COLUMN.has(name)) {
+      return node.arguments.some((part) => this.selects(module, part))
+        ? null
+        : (only(node.arguments[0]) ?? only(node.arguments[1]));
+    }
 
     const callee = this.writes.source.functionOf(module, node.callee);
     const [result, ...others] = callee === null ? [] : resultsOf(callee.node);
@@ -148,19 +188,25 @@ export class WriteFindings {
       : this.keyColumns(callee.module, result, depth + 1);
   }
 
+  private selects(module: Module, wrapped: Node): boolean {
+    const node = unwrapped(wrapped);
+    const maker =
+      node.type === "CallExpression" ? this.writes.source.functionOf(module, node.callee) : null;
+    const held = this.writes.source.valueOf(module, node);
+
+    return [{ module, node }, held, maker].some(
+      (placed) => placed !== null && SELECTS.test(textOf(placed)),
+    );
+  }
+
+  private together(parts: ReadonlyArray<Columns | null>): Columns | null {
+    return parts.some((part) => part === null) ? null : parts.flatMap((part) => part ?? []);
+  }
+
   private namesOnlyKey({ module, value }: { module: Module; value: Node }): boolean {
     const columns = this.keyColumns(module, value);
 
-    if (columns === null) return false;
-
-    const [first] = columns;
-
-    return (
-      first === undefined ||
-      first.table.keys.some((key) =>
-        columns.every(({ table, column }) => table === first.table && key.includes(column)),
-      )
-    );
+    return columns !== null && keepsToKey(columns);
   }
 
   private isConditional(write: Write): boolean {
@@ -171,11 +217,14 @@ export class WriteFindings {
     }
 
     const replaced = step(write, "onConflictDoUpdate");
+    const asked = replaced === null ? null : propertyOf(replaced.value, "setWhere");
 
     return (
       has(write, "select") ||
       has(write, "onConflictDoNothing") ||
-      (replaced !== null && propertyOf(replaced.value, "setWhere") !== null)
+      (replaced !== null &&
+        asked !== null &&
+        !this.namesOnlyKey({ module: replaced.module, value: asked }))
     );
   }
 
@@ -184,24 +233,81 @@ export class WriteFindings {
 
     const starts = [
       ...source.nodesOf("AwaitExpression"),
+      ...source.nodesOf("UnaryExpression"),
       ...source.nodesOf("FunctionDeclaration"),
       ...source.nodesOf("FunctionExpression"),
       ...source.nodesOf("ArrowFunctionExpression"),
     ];
 
     for (const { module, node } of starts) {
-      const awaited = node.type === "AwaitExpression" ? [node.argument] : [];
+      const awaited =
+        node.type === "AwaitExpression" || node.type === "UnaryExpression" ? [node.argument] : [];
       const returned =
-        isFunction(node) && this.writes.runs({ module, node }) ? resultsOf(node) : [];
+        isFunction(node) && (this.writes.runs({ module, node }) || this.isHandedOver(node))
+          ? resultsOf(node)
+          : [];
 
-      for (const started of [...awaited, ...returned]) {
-        for (const statement of this.branches(started)) {
-          const write = this.writes.writeOf(module, statement);
+      for (const statement of this.startedBy(module, [...awaited, ...returned])) {
+        const write = this.writes.writeOf(statement.module, statement.node);
 
-          if (write !== null) yield { module, node: statement, write };
-        }
+        if (write !== null) yield { module: statement.module, node: statement.node, write };
       }
     }
+  }
+
+  private startedBy(module: Module, nodes: ReadonlyArray<Node>): ReadonlyArray<Placed> {
+    const started: Array<Placed> = [];
+
+    for (const node of nodes.flatMap((each) => this.branches(each))) {
+      started.push({ module, node }, ...this.startedTogether(module, node));
+    }
+
+    return started;
+  }
+
+  private isHandedOver(node: FunctionNode): boolean {
+    const call = this.writes.source.parentOf(node);
+
+    return (
+      call?.type === "CallExpression" &&
+      call.callee !== node &&
+      !TAKES_THE_RESULT.test(calleeName(call) ?? "")
+    );
+  }
+
+  private startedTogether(module: Module, node: Node): ReadonlyArray<Placed> {
+    if (node.type !== "CallExpression" || !EVERY_PROMISE.test(memberName(node.callee) ?? "")) {
+      return [];
+    }
+
+    const [first] = node.arguments;
+    const list = first === undefined ? null : this.listAt(module, first);
+
+    if (list?.node.type === "ArrayExpression") {
+      return list.node.elements.flatMap((element) =>
+        element === null
+          ? []
+          : this.branches(element).map((each) => ({ module: list.module, node: each })),
+      );
+    }
+
+    if (list?.node.type !== "CallExpression" || memberName(list.node.callee) !== "map") return [];
+
+    const [made] = list.node.arguments;
+    const maker =
+      made === undefined || isFunction(made)
+        ? { ...list, node: made }
+        : this.writes.source.functionOf(list.module, made);
+
+    return isFunction(maker?.node)
+      ? resultsOf(maker.node).map((result) => ({ module: maker.module, node: result }))
+      : [];
+  }
+
+  private listAt(module: Module, wrapped: Node): Placed {
+    const node = unwrapped(wrapped);
+
+    return this.writes.source.valueOf(module, node) ?? { module, node };
   }
 
   private branches(wrapped: Node): ReadonlyArray<Node> {
@@ -228,11 +334,15 @@ export class WriteFindings {
 
   private *unconditional(): Generator<string> {
     for (const { module, node, write } of this.alone()) {
-      if (!this.isConditional(write)) yield finding({ module, node }, overtakable(write));
+      if (!write.excused && !this.isConditional(write)) {
+        yield finding({ module, node }, overtakable(write));
+      }
     }
 
     for (const { module, node, guarded, statements } of this.batches()) {
-      if (guarded) continue;
+      const asked = guarded && !this.writes.asksOnly(RESTORES, module, node, statements);
+
+      if (asked) continue;
 
       for (const statement of statements) {
         for (const write of this.writes.elementsOf({ module, node: statement }).writes) {
@@ -303,87 +413,10 @@ export class WriteFindings {
     for (const { module, node, all } of found) {
       const write = all.find((each) => this.needsHold(each));
 
-      if (write !== undefined && !this.writes.tablesNamed({ module, node }).has(RESTORES)) {
+      if (write !== undefined && !this.writes.asksFor(RESTORES, { module, node })) {
         yield finding(
           { module, node },
           `this ${write.operation} of ${write.table?.variable ?? ""} can land in a library that a Restore is filling; write it through heldBatch or a guard that asks holdsNoRestore`,
-        );
-      }
-    }
-  }
-
-  private spreadKeys(module: Module, spread: Node): ReadonlyArray<string> {
-    const held = this.writes.source.named(module, spread);
-
-    if (held?.kind !== "parameter") return [];
-
-    const keysIn = (node: Node): ReadonlyArray<string> =>
-      node.type === "TSPropertySignature"
-        ? [keyName(node.key) ?? ""]
-        : childrenOf(node).flatMap((child) => keysIn(child));
-
-    return held.node.params
-      .filter((parameter) => parameter.type === "Identifier" && parameter.name === held.name)
-      .flatMap((parameter) => keysIn(parameter));
-  }
-
-  private countsOn(module: Module, property: Readonly<{ key: Node; value: Node }>): boolean {
-    const value = unwrapped(property.value);
-
-    return (
-      value.type === "TaggedTemplateExpression" &&
-      value.quasi.expressions.some(
-        (part) => this.writes.columnOf(module, part)?.column === keyName(property.key),
-      )
-    );
-  }
-
-  private *withoutRevision(): Generator<string> {
-    const changes: Array<{
-      at: Write;
-      table: Table;
-      columns: ReadonlyArray<string>;
-      raised: boolean;
-    }> = [];
-    const versioned = new Map<Table, Set<string>>();
-
-    for (const { module, node } of this.writes.source.nodesOf("CallExpression")) {
-      const write = node.type === "CallExpression" ? this.writes.writeOf(module, node) : null;
-      const changed = write === null ? null : this.writes.changedColumns(write);
-
-      if (write === null || write.table === null || changed === null) continue;
-
-      const spread = changed.node.properties.flatMap((property) =>
-        property.type === "SpreadElement" ? this.spreadKeys(changed.module, property.argument) : [],
-      );
-      const written = changed.node.properties.flatMap((property) =>
-        property.type === "Property" && !this.countsOn(changed.module, property) ? [property] : [],
-      );
-      const columns = [...spread, ...written.map(({ key }) => keyName(key) ?? "")];
-      const raised = columns.includes(REVISION) || propertyOf(changed.node, REVISION) !== null;
-
-      changes.push({ at: write, table: write.table, columns, raised });
-
-      if (raised) {
-        const together = versioned.get(write.table) ?? new Set<string>();
-
-        for (const column of spread) together.add(column);
-
-        for (const { key, value } of written) {
-          if (value.type !== "Literal") together.add(keyName(key) ?? "");
-        }
-
-        versioned.set(write.table, together);
-      }
-    }
-
-    for (const { at, table, columns, raised } of changes) {
-      const moved = columns.filter((column) => versioned.get(table)?.has(column) === true);
-
-      if (moved.length > 0 && !raised) {
-        yield finding(
-          at,
-          `this write changes ${moved.join(", ")} of ${table.variable} and leaves its revision, so an answer about the old value still passes the revision check; raise the revision in the same statement`,
         );
       }
     }
@@ -453,8 +486,21 @@ export class WriteFindings {
     const problem =
       "this guard always holds, so the write lands whatever changed since its inputs were read; pass the condition it relies on, or leave the guard out";
 
+    for (const { module, node } of this.writes.source.nodesOf("Property")) {
+      const value = node.type === "Property" ? node.value : null;
+      const [result, ...others] = isFunction(value) ? resultsOf(value) : [];
+
+      if (result !== undefined && others.length === 0 && this.isConstant(module, result)) {
+        yield finding({ module, node }, problem);
+      }
+    }
+
     for (const { module, node } of this.writes.source.nodesOf("CallExpression")) {
-      if (this.guardedBy(module, node, conditions).some((part) => constantCondition(part))) {
+      if (
+        this.guardedBy(module, node, conditions).some(
+          (part) => this.isConstant(module, part) || this.switchedOff(module, part).length > 0,
+        )
+      ) {
         yield finding({ module, node }, problem);
       }
 
@@ -462,39 +508,90 @@ export class WriteFindings {
       const condition = write === null ? null : conditionOf(write);
 
       if (condition !== null) {
-        for (const part of this.switchedOff(condition.value)) {
+        for (const part of this.switchedOff(condition.module, condition.value)) {
           yield finding({ module: condition.module, node: part }, problem);
         }
       }
     }
   }
 
-  private switchedOff(node: Node): ReadonlyArray<Node> {
+  private isConstant(module: Module, node: Node): boolean {
+    const value = this.writes.source.valueOf(module, node);
+
+    return constantCondition(node) || (value !== null && constantCondition(value.node));
+  }
+
+  private switchedOff(module: Module, wrapped: Node, asks = true): ReadonlyArray<Node> {
+    const node = unwrapped(wrapped);
+
     if (isFunction(node)) return [];
 
+    const held = asks ? this.writes.source.valueOf(module, node) : null;
+
+    if (held !== null) {
+      return held.node !== node && this.switchedOff(held.module, held.node).length > 0
+        ? [node]
+        : [];
+    }
+
+    if (node.type === "CallExpression" && calleeName(node) === "or") {
+      return node.arguments.flatMap((part) =>
+        part.type === "ConditionalExpression" ? [] : this.switchedOff(module, part, asks),
+      );
+    }
+
+    const joins =
+      node.type === "TaggedTemplateExpression" ||
+      node.type === "TemplateLiteral" ||
+      node.type === "LogicalExpression" ||
+      (node.type === "CallExpression" && calleeName(node) === "and");
+
     return [
-      ...(node.type === "ConditionalExpression" && (isOff(node.consequent) || isOff(node.alternate))
+      ...((node.type === "ConditionalExpression" &&
+        ((isOff(node.consequent) && isCondition(node.alternate)) ||
+          (isOff(node.alternate) && isCondition(node.consequent)))) ||
+      (asks && node.type === "LogicalExpression" && node.operator === "&&")
         ? [node]
         : []),
-      ...childrenOf(node).flatMap((child) => this.switchedOff(child)),
+      ...childrenOf(node).flatMap((child) => this.switchedOff(module, child, asks && joins)),
     ];
   }
 
-  private answersRefusal(module: Module, call: Node): boolean {
-    if (call.type !== "CallExpression") return false;
+  private answersRefusal(module: Module, call: Node, seen = new Set<Node>()): boolean {
+    if (call.type !== "CallExpression" || seen.has(call)) return false;
+
+    seen.add(call);
 
     const callee = this.writes.source.functionOf(module, call.callee);
     const write = this.writes.writeOf(module, call);
+    const passed = this.writes.passedOn(module, call);
+
+    if (write === null && passed !== null) {
+      return (
+        !this.writes.isMarked(module, call) && this.answersRefusal(module, unwrapped(passed), seen)
+      );
+    }
 
     if (write !== null) {
       const changed = this.writes.changedColumns(write);
 
       return (
-        this.isConditional(write) && changed !== null && propertyOf(changed.node, STATE) !== null
+        !write.excused &&
+        this.isConditional(write) &&
+        (changed !== null || write.operation === "delete")
       );
     }
 
     const type = callee?.node.returnType;
+
+    if (callee !== null && (type === null || type === undefined)) {
+      const results = resultsOf(callee.node).map((result) => unwrapped(result));
+
+      return (
+        results.length > 0 &&
+        results.every((result) => this.answersRefusal(callee.module, result, seen))
+      );
+    }
 
     return (
       callee !== null &&
@@ -503,6 +600,16 @@ export class WriteFindings {
       /^:\s*Promise<boolean>/u.test(textOf({ module: callee.module, node: type })) &&
       this.writes.tablesNamed(callee).size > 0
     );
+  }
+
+  private isUsed(node: Node, declared: Node & { readonly name: string }): boolean {
+    if (node.type === "Identifier") return node !== declared && node.name === declared.name;
+
+    if (node.type === "UnaryExpression" && node.operator === "void") {
+      return node.argument.type !== "Identifier" && this.isUsed(node.argument, declared);
+    }
+
+    return childrenOf(node).some((child) => this.isUsed(child, declared));
   }
 
   private answersAfter(owner: FunctionNode, statement: Node, module: Module): boolean {
@@ -526,12 +633,47 @@ export class WriteFindings {
   }
 
   private *ignoredRefusals(): Generator<string> {
+    const problem =
+      "this write may match no row, and the function answers as if it had landed; use its result, or wrap it in evenIfOvertaken() when the answer is right either way";
+
+    for (const { module, node } of this.writes.source.nodesOf("CallExpression")) {
+      if (node.type !== "CallExpression" || memberName(node.callee) !== "then") continue;
+
+      const [next] = node.arguments;
+      const call = node.callee.type === "MemberExpression" ? unwrapped(node.callee.object) : node;
+
+      if (
+        isFunction(next) &&
+        next.params.length === 0 &&
+        resultsOf(next).length > 0 &&
+        this.answersRefusal(module, call)
+      ) {
+        yield finding({ module, node }, problem);
+      }
+    }
+
+    for (const { module, node } of this.writes.source.nodesOf("VariableDeclarator")) {
+      if (node.type !== "VariableDeclarator" || node.init?.type !== "AwaitExpression") continue;
+
+      const owner = this.writes.source.functionAround(node);
+
+      if (
+        owner !== null &&
+        node.id.type === "Identifier" &&
+        this.answersRefusal(module, unwrapped(node.init.argument)) &&
+        !this.isUsed(owner, node.id)
+      ) {
+        yield finding({ module, node }, problem);
+      }
+    }
+
     for (const { module, node } of this.writes.source.nodesOf("ExpressionStatement")) {
       if (node.type !== "ExpressionStatement" || node.expression.type !== "AwaitExpression") {
         continue;
       }
 
-      const call = unwrapped(node.expression.argument);
+      const waited = unwrapped(node.expression.argument);
+      const call = this.writes.source.valueOf(module, waited)?.node ?? waited;
       const owner = this.writes.source.functionAround(node);
 
       if (
@@ -539,10 +681,7 @@ export class WriteFindings {
         this.answersRefusal(module, call) &&
         this.answersAfter(owner, node, module)
       ) {
-        yield finding(
-          { module, node },
-          "this write may match no row, and the function answers as if it had landed; use its result, or wrap it in evenIfOvertaken() when the answer is right either way",
-        );
+        yield finding({ module, node }, problem);
       }
     }
   }

@@ -44,8 +44,12 @@ export interface Elements {
 
 export const GUARDS = "guards";
 
+const MARKER = "evenIfOvertaken";
+
 const STATEMENT_STEP =
   /^(?:where|returning|onConflict\w+|set|values|select|from|orderBy|limit|catch|then|finally)$/u;
+
+const STARTS_STATEMENT = /^(?:run|execute|then|catch|finally)$/u;
 
 const DATABASE = /^(?:db|tx|store|database)$/u;
 
@@ -125,10 +129,37 @@ export class SourceWrites {
   private readonly doors = new Map<Node, Map<string, boolean>>();
   private readonly made = new Map<Node, Write | null>();
   private readonly gathered = new Map<Node, Elements>();
+  private readonly marker: Node | null;
 
   constructor(source: SourceModel) {
     this.source = source;
+    this.marker = this.findMarker();
     this.findDoors();
+  }
+
+  private findMarker(): Node | null {
+    for (const { module, node } of this.source.nodesOf("CallExpression")) {
+      const [table] = node.type === "CallExpression" ? node.arguments : [];
+
+      if (memberName(node.type === "CallExpression" ? node.callee : node) !== "insert") continue;
+
+      if (this.tableOf(module, table)?.name === GUARDS) return module.held.get(MARKER) ?? null;
+    }
+
+    return null;
+  }
+
+  absent(): ReadonlyArray<string> {
+    return [
+      ...(this.marker === null ? [`${MARKER}() beside the insert into the table ${GUARDS}`] : []),
+      ...(Array.from(this.doors.values()).some((slots) => [...slots.values()].every(Boolean))
+        ? []
+        : ["a function that puts writes behind a guard"]),
+    ];
+  }
+
+  knows(name: string): boolean {
+    return Array.from(this.tables.values()).some((table) => table?.name === name);
   }
 
   private tableCall(module: Module, node: Node): Placed<ESTree.CallExpression> | null {
@@ -245,6 +276,10 @@ export class SourceWrites {
     if (node.type === "CallExpression") {
       if (memberName(node.callee) === "batch") return true;
 
+      if (STARTS_STATEMENT.test(memberName(node.callee) ?? "")) {
+        return this.writeOf(module, node) !== null;
+      }
+
       const callee = this.source.functionOf(module, node.callee);
 
       if (callee !== null && this.runs(callee)) return true;
@@ -286,6 +321,12 @@ export class SourceWrites {
     return maker === null || made === undefined || others.length > 0
       ? null
       : this.objectAt(maker.module, made, depth + 1);
+  }
+
+  isMarked(module: Module, call: ESTree.CallExpression): boolean {
+    return (
+      this.marker !== null && this.source.functionOf(module, call.callee)?.node === this.marker
+    );
   }
 
   passedOn(module: Module, node: ESTree.CallExpression): Node | null {
@@ -332,6 +373,15 @@ export class SourceWrites {
     }
 
     if (root.type === "CallExpression") {
+      const passed = this.passedOn(module, root);
+      const held = passed === null ? null : this.writeOf(module, passed);
+
+      if (held !== null) {
+        const excused = held.excused || this.isMarked(module, root);
+
+        return { ...held, steps: [...held.steps, ...steps], excused };
+      }
+
       const builder = this.source.functionOf(module, root.callee);
       const results = builder === null || this.runs(builder) ? [] : resultsOf(builder.node);
       const [result] = results;
@@ -436,6 +486,10 @@ export class SourceWrites {
       else if (held?.node.type === "VariableDeclarator") {
         if (held.node.init?.type === "AwaitExpression") found.awaited.push(node);
         else each([held.node.init], held.module);
+
+        for (const added of this.source.pushedOnto(module, node)) {
+          this.gather(added, found, seen);
+        }
       }
     } else if (node.type === "MemberExpression") {
       const member = memberName(node);
@@ -474,7 +528,11 @@ export class SourceWrites {
     } else if (passed !== null) {
       const { writes, slots } = this.elementsOf({ module, node: passed });
 
-      for (const inner of writes) found.writes.push({ ...inner, excused: true });
+      const marked = this.isMarked(module, node);
+
+      for (const inner of writes) {
+        found.writes.push({ ...inner, excused: inner.excused || marked });
+      }
       found.slots.push(...slots);
     } else if (callee !== null) {
       const inside: Elements = { writes: [], slots: [], awaited: [] };
@@ -494,6 +552,8 @@ export class SourceWrites {
       each(node.arguments);
     } else if (LIST_STEP.test(method ?? "") && node.callee.type === "MemberExpression") {
       each([node.callee.object, ...node.arguments.filter((argument) => !isFunction(argument))]);
+    } else {
+      each(node.arguments.filter((argument) => !isFunction(argument)));
     }
   }
 
@@ -529,6 +589,33 @@ export class SourceWrites {
     };
   }
 
+  asksOnly(name: string, module: Module, node: Node, statements: ReadonlyArray<Node>): boolean {
+    const callee =
+      node.type === "CallExpression" ? this.source.functionOf(module, node.callee) : null;
+    const others =
+      node.type === "CallExpression"
+        ? node.arguments.filter((each) => !statements.includes(each) && !isDatabase(each))
+        : [];
+    const only = (placed: Placed): boolean => {
+      const asked = [...this.tablesNamed(placed)].filter((table) => table !== GUARDS);
+
+      return asked.length > 0 && asked.every((table) => table === name);
+    };
+
+    if (callee === null) return false;
+
+    return others.length === 0
+      ? only(callee)
+      : others.every((other) => {
+          const asks =
+            other.type === "CallExpression" && other.arguments.every((each) => isDatabase(each))
+              ? this.source.functionOf(module, other.callee)
+              : null;
+
+          return asks !== null && only(asks);
+        });
+  }
+
   private findDoors(): void {
     let opened = 1;
 
@@ -558,7 +645,15 @@ export class SourceWrites {
     return changed;
   }
 
-  tablesNamed({ module, node }: Placed, seen = new Set<Node>()): ReadonlySet<string> {
+  asksFor(name: string, placed: Placed): boolean {
+    return this.tablesNamed(placed, new Set(), true).has(name);
+  }
+
+  tablesNamed(
+    { module, node }: Placed,
+    seen = new Set<Node>(),
+    always = false,
+  ): ReadonlySet<string> {
     const names = new Set<string>();
     const open: Array<Node> = [node];
 
@@ -567,7 +662,7 @@ export class SourceWrites {
         open.push(next.object);
       } else if (next.type === "Property" && !next.computed) {
         open.push(next.value);
-      } else {
+      } else if (!always || next.type !== "CallExpression" || calleeName(next) !== "or") {
         open.push(...childrenOf(next));
       }
 
@@ -578,7 +673,7 @@ export class SourceWrites {
       else if (held?.kind === "value" && !seen.has(held.node)) {
         seen.add(held.node);
 
-        for (const name of this.tablesNamed(held, seen)) names.add(name);
+        for (const name of this.tablesNamed(held, seen, always)) names.add(name);
       }
     }
 

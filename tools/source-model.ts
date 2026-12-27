@@ -34,16 +34,28 @@ const EVERY_NAME = "*";
 
 const MAX_HOPS = 6;
 
+const ADDS_TO_LIST = /^(?:push|unshift)$/u;
+
 function isNode(value: unknown): value is Node {
   return (
     typeof value === "object" && value !== null && "type" in value && typeof value.type === "string"
   );
 }
 
+const childrenByNode = new WeakMap<Node, ReadonlyArray<Node>>();
+
 export function childrenOf(node: Node): ReadonlyArray<Node> {
-  return Object.values(node)
+  const known = childrenByNode.get(node);
+
+  if (known !== undefined) return known;
+
+  const children = Object.values(node)
     .flat()
     .filter((value: unknown) => isNode(value));
+
+  childrenByNode.set(node, children);
+
+  return children;
 }
 
 export function unwrapped(node: Node): Node {
@@ -192,6 +204,7 @@ export class SourceModel {
   readonly modules: ReadonlyMap<string, Module>;
   private readonly parents = new WeakMap<Node, Node>();
   private readonly names = new Map<Node, Named | null>();
+  private readonly pushed = new Map<Node, Array<Placed>>();
   private readonly placed = new Map<Node["type"], Array<Placed>>();
 
   constructor(texts: ReadonlyMap<string, string>) {
@@ -285,6 +298,30 @@ export class SourceModel {
     return this.exportedBy({ path: module.path, name });
   }
 
+  pushedOnto(module: Module, list: Node): ReadonlyArray<Placed> {
+    if (this.pushed.size === 0) this.gatherPushed();
+
+    const held = this.named(module, list);
+
+    return held === null ? [] : (this.pushed.get(held.node) ?? []);
+  }
+
+  private gatherPushed(): void {
+    for (const { module, node } of this.nodesOf("CallExpression")) {
+      if (node.type !== "CallExpression" || node.callee.type !== "MemberExpression") continue;
+
+      const held = this.named(module, node.callee.object);
+
+      if (held === null || !ADDS_TO_LIST.test(memberName(node.callee) ?? "")) continue;
+
+      const pushed = this.pushed.get(held.node) ?? [];
+
+      for (const argument of node.arguments) pushed.push({ module, node: argument });
+
+      this.pushed.set(held.node, pushed);
+    }
+  }
+
   valueOf(module: Module, node: Node): Placed | null {
     const found = this.named(module, node);
 
@@ -309,9 +346,11 @@ export class SourceModel {
 
     const value = this.valueOf(module, node);
 
-    return value !== null && isFunction(value.node)
+    if (value === null) return null;
+
+    return isFunction(value.node)
       ? { module: value.module, node: value.node }
-      : null;
+      : this.functionOf(value.module, value.node);
   }
 }
 

@@ -6,7 +6,7 @@ import { GITHUB_WAIT } from "../../../core/contract/job-contract.ts";
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { waitingFor, writeWakingFetches, wokenJob } from "../../../core/jobs/job-waiting.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { guardedBatch, holdsNoRow } from "../../../core/kernel/guards.ts";
+import { evenIfOvertaken, guardedBatch, holdsNoRow } from "../../../core/kernel/guards.ts";
 import { githubCooldown } from "../../../core/schema/github-tables.ts";
 import type { JobRow } from "../../../core/schema/schema.ts";
 import { CredentialChanged, credentialCurrent } from "./github-credential.ts";
@@ -31,10 +31,12 @@ export async function cooldownUntil(db: Database, now: number): Promise<number |
 
   if (row.until <= ceiling) return row.until;
 
-  await db
-    .update(githubCooldown)
-    .set({ until: ceiling })
-    .where(and(eq(githubCooldown.id, COOLDOWN_ROW), gt(githubCooldown.until, ceiling)));
+  await evenIfOvertaken(
+    db
+      .update(githubCooldown)
+      .set({ until: ceiling })
+      .where(and(eq(githubCooldown.id, COOLDOWN_ROW), gt(githubCooldown.until, ceiling))),
+  );
 
   return ceiling;
 }

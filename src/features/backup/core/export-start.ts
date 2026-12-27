@@ -4,7 +4,7 @@ import { removeReplacedExport } from "../../../core/export-runs/export-removal.t
 import { openedExport } from "../../../core/export-runs/export-state.ts";
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import { enqueueRows } from "../../../core/jobs/job-rows.ts";
-import { refusedBy } from "../../../core/kernel/guards.ts";
+import { evenIfOvertaken, refusedBy } from "../../../core/kernel/guards.ts";
 import { heldBatch, isClosed, whileOpen } from "../../../core/library-hold/restore-hold.ts";
 import type { Closed } from "../../../core/library-hold/restore-hold.ts";
 import { exportRuns } from "../../../core/schema/schema.ts";
@@ -28,7 +28,7 @@ async function started(ports: JobPorts, now: number): Promise<Started> {
 
   try {
     const written = await heldBatch(db, [
-      ...openedExport(db, now),
+      ...evenIfOvertaken(openedExport(db, now)),
       openingExportJob(db, eq(exportRuns.state, "running")),
     ] as const);
     const [replaced, [run], [opened]] = written ?? [[], [], []];

@@ -17,7 +17,7 @@ import { digestOf, randomSecret } from "../../../core/contract/encoding.ts";
 import { isLongAgo } from "../../../core/contract/time-units.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
-import { guardedWrite } from "../../../core/kernel/guards.ts";
+import { evenIfOvertaken, guardedWrite } from "../../../core/kernel/guards.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { listText, longAgo } from "../../../core/kernel/sql-expressions.ts";
@@ -224,18 +224,20 @@ export async function verifyToken(ports: Ports, value: string): Promise<Verified
   }
 
   if (row.lastUsedAt === null || isLongAgo(row.lastUsedAt, LAST_USE_STEP_MS, now)) {
-    await ports.db
-      .update(agentTokens)
-      .set({ lastUsedAt: now })
-      .where(
-        and(
-          eq(agentTokens.id, row.id),
-          or(
-            isNull(agentTokens.lastUsedAt),
-            longAgo(agentTokens.lastUsedAt, LAST_USE_STEP_MS, now),
+    await evenIfOvertaken(
+      ports.db
+        .update(agentTokens)
+        .set({ lastUsedAt: now })
+        .where(
+          and(
+            eq(agentTokens.id, row.id),
+            or(
+              isNull(agentTokens.lastUsedAt),
+              longAgo(agentTokens.lastUsedAt, LAST_USE_STEP_MS, now),
+            ),
           ),
         ),
-      );
+    );
   }
 
   return { id: row.id, name: row.name, scopes: scopesOf(row.id, row.scopes) ?? [] };
