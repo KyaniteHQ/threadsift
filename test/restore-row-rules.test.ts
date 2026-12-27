@@ -37,18 +37,20 @@ const NOT_COMPARED: Readonly<Record<string, string>> = {
   catalog_is_one_row: "checkedOneRow refuses the row",
 };
 
+const only = (base: Row): Cases => ({ base, groups: [] });
+
 const DECLINED: Cases = {
   base: { low_id: 1, high_id: 2 },
   groups: [{ low_id: [1, 2, 3], high_id: [1, 2, 3] }],
 };
 
-const proposed = (from: string, into: string, more: Row = {}): Cases => ({
-  base: { proposal_id: 1, kind: "", [from]: 1, [into]: 2, ...more },
+const proposed = (kind: string, from: string, into: string, more: Row = {}): Cases => ({
+  base: { proposal_id: 1, kind, [from]: 1, [into]: 2, ...more },
   groups: [{ kind: [...PROPOSAL_KINDS, UNKNOWN], [from]: [1, 2], [into]: [1, 2] }],
 });
 
-const named = (subject: string): Cases => ({
-  base: { proposal_id: 1, kind: "", [subject]: 1 },
+const named = (kind: string, subject: string): Cases => ({
+  base: { proposal_id: 1, kind, [subject]: 1 },
   groups: [{ kind: [...PROPOSAL_KINDS, UNKNOWN] }],
 });
 
@@ -262,11 +264,11 @@ const CASES: Readonly<Record<string, Cases>> = {
       },
     ],
   },
-  tag_merge_proposals: proposed("from_tag_id", "into_tag_id"),
-  topic_merge_proposals: proposed("from_topic_id", "into_topic_id"),
-  highlight_lost_proposals: named("highlight_id"),
-  overview_gap_proposals: named("topic_id"),
-  items_disagree_proposals: proposed("from_item_id", "into_item_id", {
+  tag_merge_proposals: proposed("tag-merge", "from_tag_id", "into_tag_id"),
+  topic_merge_proposals: proposed("topic-merge", "from_topic_id", "into_topic_id"),
+  highlight_lost_proposals: named("highlight-lost", "highlight_id"),
+  overview_gap_proposals: named("overview-gap", "topic_id"),
+  items_disagree_proposals: proposed("items-disagree", "from_item_id", "into_item_id", {
     from_digest: 1,
     into_digest: 2,
   }),
@@ -302,10 +304,84 @@ const CASES: Readonly<Record<string, Cases>> = {
     },
     groups: [{ low_item_id: [1, 2, 3], high_item_id: [1, 2, 3] }, { reason: ["", "\u0000", "a"] }],
   },
+  item_aliases: only({
+    normalized_url: "https://example.com/b",
+    address: "https://example.com/b",
+    item_id: 1,
+  }),
+  github_repos: only({
+    item_id: 1,
+    description: null,
+    stars: 1,
+    language: null,
+    license: null,
+    topics: "[]",
+    pushed_at: null,
+  }),
+  x_authors: only({
+    item_id: 1,
+    handle: "someone",
+    display_name: "Someone",
+    picture_media_id: null,
+  }),
+  notes: only({ item_id: 1, body: "Words", revision: 1, created_at: 1, updated_at: 1 }),
+  ai_tasks: only({
+    id: 1,
+    kind: "digest",
+    inputs: "{}",
+    input_revision: 1,
+    executor: "api",
+    attempts: 1,
+    deadline: 1,
+    state: "done",
+    result: null,
+    refusal: null,
+    status: null,
+    provider: null,
+    model: null,
+    item_id: 1,
+  }),
+  topics: only({ id: 1, key: "a topic", name: "A topic" }),
+  tags: only({ id: 1, key: "a tag", name: "A tag" }),
+  topic_pages: only({
+    topic_id: 1,
+    overview: null,
+    revision: 1,
+    built_from: "[]",
+    failure: null,
+    updated_at: 1,
+  }),
+  topic_checks: only({ topic_id: 1, members: "1", checked_at: 1 }),
+  imports: only({ name: "reddit", cursor: "a", created_at: 1, updated_at: 1 }),
   bookmark_window: {
-    base: { id: 1, pages: "[]", created_at: 1, updated_at: 1 },
+    base: { id: 1, pages: "20", created_at: 1, updated_at: 1 },
     groups: [{ id: [1, 2] }, { pages: ["", "[]"] }],
   },
+};
+
+const MISFITS = ["\u0001 {misfit", '{"misfit":true}'];
+
+const TAKES_ANY_TEXT: Readonly<Record<string, ReadonlyArray<string>>> = {
+  items: ["normalized_url", "original_url", "title", "author", "community", "post_text"],
+  item_aliases: ["normalized_url", "address"],
+  github_repos: ["description", "language", "license"],
+  threads: ["linked_url", "post_link"],
+  thread_comments: ["id", "parent_id", "author", "body"],
+  x_posts: ["id", "author"],
+  x_authors: ["handle", "display_name"],
+  media: ["source_url", "final_url", "content_type", "alt"],
+  digests: ["title", "summary", "provider", "model"],
+  supplied_digests: ["title", "topic", "summary"],
+  highlights: ["comment_id", "exact", "prefix", "suffix"],
+  notes: ["body"],
+  related_items: ["reason"],
+  ai_tasks: ["kind", "inputs", "executor", "result", "refusal", "provider", "model"],
+  topic_pages: ["overview"],
+  topic_checks: ["members"],
+  log_entries: ["title", "topic", "merged_from", "merged_into"],
+  proposals: ["reason"],
+  disagreement_pins: ["reason"],
+  imports: ["name", "cursor"],
 };
 
 function rowsOf({ base, groups }: Cases): ReadonlyArray<Row> {
@@ -394,5 +470,27 @@ describe("Restore accepts a row exactly when the CHECKs of its table do", () => 
       [],
       "each CHECK needs a row here that it refuses",
     );
+  });
+});
+
+function takenMisfits(table: string): ReadonlyArray<string> {
+  const base = CASES[table]?.base;
+
+  if (base === undefined) return [];
+
+  const spec = knownTable(table);
+
+  assert.equal(lineVerdict(spec, base), "valid", `${table} needs a row that Restore accepts`);
+
+  return spec.columns
+    .map(({ name }) => name)
+    .filter((name) =>
+      MISFITS.some((misfit) => lineVerdict(spec, { ...base, [name]: misfit }) === "valid"),
+    );
+}
+
+describe("Restore refuses a value that its column cannot mean", () => {
+  it.each(Object.keys(BACKUP_TABLES))("%s", (table) => {
+    assert.deepEqual(takenMisfits(table), TAKES_ANY_TEXT[table] ?? []);
   });
 });
