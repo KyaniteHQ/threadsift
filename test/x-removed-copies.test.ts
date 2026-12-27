@@ -69,7 +69,7 @@ const user = (id: string, username: string, part: Part) => ({
 });
 
 const PLACES = [
-  "ai_tasks.result",
+  "ai_tasks.result of digest",
   "digests.key_points",
   "digests.summary",
   "digests.title",
@@ -77,16 +77,26 @@ const PLACES = [
   "highlights.exact",
   "highlights.prefix",
   "highlights.suffix",
-  "items.post_text",
-  "items.title",
+  "items.post_text of x-post",
+  "items.title of x-post",
   "log_entries.title",
-  "media.source_url",
+  "media.source_url of image",
   "related_items.reason",
   "search_index.body",
-  "search_parts.body",
-  "search_parts.folded",
+  "search_parts.body of comment",
+  "search_parts.body of digest-title",
+  "search_parts.body of highlight",
+  "search_parts.body of post-text",
+  "search_parts.body of summary",
+  "search_parts.body of title",
+  "search_parts.folded of comment",
+  "search_parts.folded of digest-title",
+  "search_parts.folded of highlight",
+  "search_parts.folded of post-text",
+  "search_parts.folded of summary",
+  "search_parts.folded of title",
   "search_words.folded",
-  "thread_comments.body",
+  "thread_comments.body of comment",
   "topic_pages.overview",
   "x_authors.display_name",
 ];
@@ -264,7 +274,9 @@ async function placesOf(
         .rows(CellsSchema, `select * from "${name}"`)
         .flatMap((row) =>
           Object.entries(row).flatMap(([column, cell]) =>
-            typeof cell === "string" && holds(cell) ? [`${name}.${column}`] : [],
+            typeof cell === "string" && holds(cell)
+              ? [`${name}.${column}${typeof row["kind"] === "string" ? ` of ${row["kind"]}` : ""}`]
+              : [],
           ),
         ),
     );
