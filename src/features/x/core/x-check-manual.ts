@@ -70,7 +70,7 @@ interface Looking extends TimedHolding {
 
 async function endedManual(
   { ports, fence, lease }: Readonly<Looking>,
-  outcome: Outcome,
+  outcome: Outcome & { readonly counts?: never },
 ): Promise<void> {
   const ended = await endedRun(ports.db, fence, Date.now(), outcome, lease);
 

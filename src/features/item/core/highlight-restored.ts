@@ -7,6 +7,10 @@ import { shownComments, shownPostText } from "./shown-text.ts";
 
 type Note = (heldBack: number, read: number) => void;
 
+type Display = {
+  readonly [Name in keyof DisplayedAfter]: Exclude<DisplayedAfter[Name], undefined>;
+};
+
 type Reads = Readonly<Pick<JobPorts, "db" | "files">>;
 
 async function postDisplay(
@@ -14,7 +18,7 @@ async function postDisplay(
   snapshot: Readonly<AnchorSnapshot>,
   textMaxBytes: number,
   note: Note,
-): Promise<DisplayedAfter> {
+): Promise<Display> {
   const wanting = snapshot.highlights.filter(({ commentId }) => commentId === null).length;
 
   if (wanting === 0 || snapshot.itemId === null) return {};
@@ -39,7 +43,7 @@ async function commentDisplay(
   snapshot: Readonly<AnchorSnapshot>,
   textMaxBytes: number,
   note: Note,
-): Promise<DisplayedAfter> {
+): Promise<Display> {
   const ids = commentIdsOf(snapshot);
 
   if (ids.length === 0 || snapshot.itemId === null) return {};

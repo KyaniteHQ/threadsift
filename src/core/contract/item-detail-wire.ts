@@ -19,7 +19,7 @@ const RepositorySchema = z.object({
   pushedAt: z.number().int().nullable(),
 });
 
-export type Repository = z.infer<typeof RepositorySchema>;
+export type Repository = Readonly<z.infer<typeof RepositorySchema>>;
 
 export const ItemDetailSchema = withShownStatus(
   ItemBaseSchema.extend({

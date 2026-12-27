@@ -33,7 +33,7 @@ type BotRefusal = z.infer<typeof BotRefusalSchema>;
 
 export type BotVerdict =
   | Extract<Verified, { readonly kind: "done" }>
-  | (AiRefused & { readonly reason: BotRefusal | "bot-busy" })
+  | Readonly<Pick<AiRefused, "kind" | "status"> & { reason: BotRefusal | "bot-busy" }>
   | { readonly kind: "send-timeout" }
   | { readonly kind: "rejected-answer" };
 
