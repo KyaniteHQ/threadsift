@@ -190,7 +190,7 @@ function useAdopt(flow: Readonly<Flow>) {
 }
 
 function useUnauthorizedAnswer(observing: Readonly<Flow>) {
-  const unauthorized = useCallback(() => {
+  useEffect(() => {
     const swap = async () => {
       if (await settleActivation()) return;
 
@@ -199,20 +199,14 @@ function useUnauthorizedAnswer(observing: Readonly<Flow>) {
       if (observing.send({ kind: "unauthorized", check })) follow(observing, check);
     };
 
-    void swap();
-  }, [observing]);
-
-  useUnauthorized(unauthorized);
-}
-
-function useUnauthorized(listener: () => void) {
-  useEffect(() => {
-    setUnauthorizedListener(listener);
+    setUnauthorizedListener(() => {
+      void swap();
+    });
 
     return () => {
       setUnauthorizedListener(null);
     };
-  }, [listener]);
+  }, [observing]);
 }
 
 function useTabNotesFollowLibrary() {
