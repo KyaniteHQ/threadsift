@@ -15,7 +15,7 @@ const REPAINTS = /^(?:background|border|outline|box-shadow|content|display|force
 const SYSTEM_GROUND =
   /\b(?:ActiveText|ButtonText|CanvasText|Highlight|LinkText|Mark|SelectedItem)\b/u;
 const GROUND = /^(?:none|transparent)$|\b(?:gradient|url)\(|^var\(--(?:bg|surface|topic)\b/u;
-const HOLDS_CHILDREN = /^(?:contain|container|container-type|transform|will-change)$/u;
+const HOLDS_CHILDREN = /^(?:contain|transform|will-change)$/u;
 const PLACED = /^(?:relative|absolute|fixed|sticky)$/u;
 const PRESSED = /:(?:hover|active)\b/u;
 const DISABLED = /:disabled|\[aria-disabled/u;

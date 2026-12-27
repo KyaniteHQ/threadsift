@@ -16,6 +16,7 @@ import type { Fault } from "./elements.ts";
 const FIELD_TEXT = 16;
 const LINK_LETTERS = 16;
 const LETTER_WIDTH = 0.5;
+const WINDOW_SHARE = 0.25;
 const VISIBLE_FILL = 1.02;
 const VISIBLE_EDGE = 1.2;
 const PINNED = new Set(["fixed", "sticky"]);
@@ -49,9 +50,11 @@ function cutValue(element: HTMLElement): Array<Fault> {
 function narrowLinkField(element: HTMLElement): Array<Fault> {
   const { fontSize, paddingLeft, paddingRight } = getComputedStyle(element);
   const room = element.clientWidth - px(paddingLeft) - px(paddingRight);
-  const letters = Math.floor(room / (px(fontSize) * LETTER_WIDTH));
+  const letter = px(fontSize) * LETTER_WIDTH;
+  const letters = Math.floor(room / letter);
+  const wanted = Math.min(LINK_LETTERS, (window.innerWidth * WINDOW_SHARE) / letter);
 
-  return element.matches("[type='url'], [inputmode='url']") && letters < LINK_LETTERS
+  return element.matches("[type='url'], [inputmode='url']") && letters < wanted
     ? [
         {
           rule: "narrow-field",

@@ -6,12 +6,14 @@ import { ringFaults } from "./focus.ts";
 import { lostStates, rememberStates } from "./forced.ts";
 import { inkFaults } from "./ink.ts";
 import { calm, showLook, still } from "./look.ts";
+import { markFaults } from "./marks.ts";
 import {
   aimAt,
   chooseOption,
   controls,
   fillForm,
   hasChanged,
+  hasNewControls,
   isThere,
   LAYER,
   layerControls,
@@ -32,12 +34,14 @@ const screenCheck = {
   controls,
   fillForm,
   hasChanged,
+  hasNewControls,
   inkFaults,
   isThere,
   layerControls,
   layerFaults,
   layerIsOpen,
   lostStates,
+  markFaults,
   markLayer,
   measure,
   measureLayer: (floors: Floors) => measure({ ...floors, within: LAYER }),

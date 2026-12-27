@@ -233,7 +233,7 @@ const replacedLines = (known: ReadonlyMap<Element, number>) =>
     }, 0);
 
 export function moved(): Array<string> {
-  if (aimed === null || aimed.address !== location.href || aimed.look !== lookNow()) return [];
+  if (aimed === null || aimed.address !== location.href) return [];
 
   const { element: pressed, hasOtherParts, places, scope, scrolled, texts } = aimed;
   const hasScrolled = Math.abs(scrolledBy(pressed.parentElement) - scrolled) > EDGE;
@@ -245,7 +245,13 @@ export function moved(): Array<string> {
   const allowed =
     EDGE + (pressed instanceof HTMLButtonElement ? furtherLines(texts) + replacedLines(texts) : 0);
 
-  return places.flatMap(([element, was]) => {
+  const target = holderOf(pressed);
+  const watched =
+    aimed.look === lookNow()
+      ? places
+      : places.filter(([element]) => element === target && floatingParent(element) !== null);
+
+  return watched.flatMap(([element, was]) => {
     if (!element.isConnected || !isDrawn(element)) return [];
 
     const now = placeNow(element);
@@ -286,6 +292,9 @@ export function markLayer(): boolean {
 
   return layers.size > 0;
 }
+
+export const hasNewControls = () =>
+  allControls().some((element) => !(aimed?.controls.has(element) ?? false));
 
 export const LAYER = `[${LAYER_MARK}]`;
 

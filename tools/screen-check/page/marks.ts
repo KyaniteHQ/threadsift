@@ -1,0 +1,68 @@
+import { colorOf, contrast, groundAt, over } from "./color.ts";
+import type { Rgba } from "./color.ts";
+import { CONTROLS, drawnControls, hasText, isDrawn, isOff, placeOf, px } from "./elements.ts";
+import type { Fault } from "./elements.ts";
+
+const MARK_FLOOR = 3;
+const PSEUDO_BOXES = [undefined, "::before", "::after"];
+const SIDES = ["top", "right", "bottom", "left"];
+const SHAPES = "path, circle, rect, line, polyline, polygon, ellipse, use";
+
+const isBare = (element: Element) =>
+  !element.matches("input, select, textarea") &&
+  element.querySelector("img, video, canvas") === null &&
+  ![element, ...element.querySelectorAll("*")].some((each) => hasText(each) && isDrawn(each));
+
+function boxColors(style: CSSStyleDeclaration): Array<string> {
+  const edges = SIDES.flatMap((side) =>
+    px(style.getPropertyValue(`border-${side}-width`)) > 0 &&
+    style.getPropertyValue(`border-${side}-style`) !== "none"
+      ? [style.getPropertyValue(`border-${side}-color`)]
+      : [],
+  );
+
+  return [...edges, style.backgroundColor];
+}
+
+function colorsOf(element: Element): Array<string> {
+  if (element.matches(SHAPES)) {
+    const { fill, stroke } = getComputedStyle(element);
+
+    return [fill, stroke].filter((paint) => paint !== "none" && !paint.startsWith("url("));
+  }
+
+  return PSEUDO_BOXES.flatMap((pseudo) => {
+    const style = getComputedStyle(element, pseudo);
+    const isDrawnBox = pseudo === undefined || !["none", "normal"].includes(style.content);
+
+    return isDrawnBox ? boxColors(style) : [];
+  });
+}
+
+const best = (colors: ReadonlyArray<string>, ground: Rgba) =>
+  Math.max(...colors.map((color) => contrast(over(colorOf(color), ground), ground)));
+
+export function markFaults(): Array<Fault> {
+  return drawnControls(CONTROLS).flatMap((element) => {
+    if (isOff(element) || !isBare(element) || element.parentElement === null) return [];
+
+    const { height, left, top, width } = element.getBoundingClientRect();
+    const [x, y] = [left + width / 2, top + height / 2];
+    const behind = groundAt(element.parentElement, x, y);
+    const own = groundAt(element, x, y);
+
+    if (behind === null || own === null) return [];
+
+    const parts = [...element.querySelectorAll("*")].flatMap((part) => colorsOf(part));
+    const ratio = Math.max(best(colorsOf(element), behind), best(["transparent", ...parts], own));
+
+    return ratio < MARK_FLOOR
+      ? [
+          {
+            rule: "faint-mark",
+            what: `${placeOf(element)} shows no text and its mark is ${ratio.toFixed(2)}:1`,
+          },
+        ]
+      : [];
+  });
+}

@@ -52,6 +52,27 @@ function tallPage(): Array<Fault> {
   ];
 }
 
+function escapes(element: Element): Array<Fault> {
+  if (
+    !(element instanceof HTMLElement) ||
+    element.offsetParent === null ||
+    getComputedStyle(element).position !== "absolute"
+  ) {
+    return [];
+  }
+
+  const scroller = scrollerOf(element.parentElement);
+
+  return scroller === null || scroller === app() || scroller.contains(element.offsetParent)
+    ? []
+    : [
+        {
+          rule: "escapes-scroller",
+          what: `${placeOf(element)} is placed outside ${nameOf(scroller).split(" ")[0] ?? ""}, which scrolls, so it stays behind and can make the page taller than the window`,
+        },
+      ];
+}
+
 const isFull = (element: Element | null): boolean => {
   if (element === null || element === app()) return false;
 
@@ -153,6 +174,7 @@ export function boxFaults(): Array<Fault> {
 
   return [
     ...tallPage(),
+    ...[...app().querySelectorAll("*")].flatMap((element) => escapes(element)),
     ...elements.flatMap((element) => sliver(element)),
     ...elements.flatMap((element) => emptyGaps(element)),
     ...elements.flatMap((element) => hidingBar(element)),

@@ -25,6 +25,10 @@ const REFUSED = [
   [".log { overflow-y: auto; scrollbar-gutter: stable }", "position: relative"],
   [".log { overflow: clip auto; position: sticky }", "scrollbar-gutter"],
   [
+    ".log { container-type: inline-size; overflow-y: auto; scrollbar-gutter: stable }",
+    "position: relative",
+  ],
+  [
     ".log { overflow-y: auto; scrollbar-gutter: stable }\n.wide .log { position: relative }",
     "position: relative",
   ],

@@ -44,19 +44,30 @@ export async function still(): Promise<void> {
   await frame();
 }
 
-export async function showLook(key: string, look: Look): Promise<void> {
-  localStorage.setItem(key, JSON.stringify(look));
-  window.dispatchEvent(new StorageEvent("storage", { key }));
-  await frame();
-  await frame();
+const TAKEOVER_MS = 5000;
 
-  const missing = Object.entries(look).filter(
+const missingFrom = (look: Look) =>
+  Object.entries(look).filter(
     ([name, id]) => document.querySelector(`[data-${name}="${id}"]`) === null,
   );
 
-  if (missing.length > 0) {
+async function takeover(look: Look, end = performance.now() + TAKEOVER_MS): Promise<void> {
+  await frame();
+
+  const missing = missingFrom(look);
+
+  if (missing.length === 0) return;
+
+  if (performance.now() > end) {
     throw new Error(`The app did not take over the Look ${JSON.stringify(missing)}.`);
   }
 
+  await takeover(look, end);
+}
+
+export async function showLook(key: string, look: Look): Promise<void> {
+  localStorage.setItem(key, JSON.stringify(look));
+  window.dispatchEvent(new StorageEvent("storage", { key }));
+  await takeover(look);
   await still();
 }

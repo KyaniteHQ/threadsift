@@ -12,7 +12,7 @@ import { inspectScreen, Network } from "./walk-visit.ts";
 import type { Finding, Looks, Seen, Visit } from "./walk-visit.ts";
 
 const WIDTHS = {
-  phone: { width: 390, height: 844 },
+  phone: { width: 360, height: 780 },
   desktop: { width: 1440, height: 900 },
 } as const;
 

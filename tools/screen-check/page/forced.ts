@@ -79,7 +79,7 @@ function attributeStates(element: Element): Array<State> {
 
 function classStates(element: Element): Array<State> {
   return [...element.classList].slice(1).flatMap((name) => {
-    if (!STATE_CLASS.test(name)) return [];
+    if (!STATE_CLASS.test(name) || showsItself(element, name)) return [];
 
     return [
       {
@@ -130,6 +130,15 @@ function isShown({ element, flip }: State): boolean {
 
   return before !== after;
 }
+
+const wordOf = (name: string) => name.split("-").at(-1) ?? name;
+
+const showsItself = (element: Element, name: string) =>
+  [...element.querySelectorAll("*")].some((part) =>
+    [...part.attributes].some(
+      (attribute) => attribute.name.startsWith("data-") && attribute.value === wordOf(name),
+    ),
+  );
 
 const kindOf = ({ element, label }: State) =>
   `${label} ${[element.parentElement, element].map((each) => `${each?.tagName ?? ""}.${each?.classList[0] ?? ""}`).join(">")}`;

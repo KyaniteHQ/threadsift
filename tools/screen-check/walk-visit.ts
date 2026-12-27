@@ -50,6 +50,7 @@ export const FLOORS = { target: 44, text: 12, nearEdge: 5 } as const;
 
 const PROPOSALS = "/api/proposals";
 const STILL_OPEN = { state: "open" } as const satisfies z.infer<typeof ProposalStateSchema>;
+const GIVES_TOKEN = /\/(?:[a-z-]+-token|tokens)$/u;
 const MAIN = "/__screen-check/page/main.ts";
 const TALLEST = 6000;
 const FONT_SHIFT = 0.05;
@@ -107,9 +108,8 @@ export class Network {
 
   async #answer(route: Route): Promise<void> {
     const { pathname } = new URL(route.request().url());
-    const isToken = pathname === "/api/tokens";
 
-    if (route.request().method() !== "GET" && !isToken) {
+    if (route.request().method() !== "GET" && !GIVES_TOKEN.test(pathname)) {
       await this.#refusing;
       await route.fulfill({
         status: this.refusal,
@@ -321,7 +321,10 @@ async function grow({ page, size }: Visit): Promise<void> {
       ),
     ),
   );
-  const height = Math.min(TALLEST, size.height + hidden);
+  const now = page.viewportSize()?.height ?? size.height;
+  const height = Math.min(TALLEST, now + hidden);
+
+  if (height === now) return;
 
   await page.setViewportSize({ width: size.width, height });
   await page.evaluate(
@@ -389,12 +392,45 @@ async function styleFaults(visit: Visit, style: Look): Promise<Array<Finding>> {
     await show(visit, { ...looks.first, ...style, theme });
 
     if (theme === looks.themes[0]) {
+      await grow(visit);
       add(name, await shapeFaults(visit));
       add(`${name}-forced`, await forcedFaults(visit));
     }
 
-    add(`${name}-${theme}`, await page.evaluate(() => window.screenCheck.inkFaults()));
+    add(
+      `${name}-${theme}`,
+      await page.evaluate(() => [
+        ...window.screenCheck.inkFaults(),
+        ...window.screenCheck.markFaults(),
+      ]),
+    );
   });
+
+  return found;
+}
+
+export async function partFaults(visit: Visit): Promise<Array<Finding>> {
+  const { isPhone, looks, page } = visit;
+  const found: Array<Finding> = [];
+
+  await sequence([...looks.styles], async (style) => {
+    await sequence(looks.themes, async (theme) => {
+      await show(visit, { ...looks.first, ...style, theme });
+
+      const at = [visit.at, ...Object.values(style), theme].join("-");
+      const faults = await page.evaluate(
+        (phone) => [
+          ...window.screenCheck.inkFaults(),
+          ...window.screenCheck.markFaults(),
+          ...window.screenCheck.controlFaults(phone),
+        ],
+        isPhone,
+      );
+
+      found.push(...faults.map(({ rule, what }) => ({ rule, at, what })));
+    });
+  });
+  await show(visit, looks.first);
 
   return found;
 }
@@ -420,7 +456,6 @@ export async function inspectScreen(visit: Visit): Promise<Seen> {
   );
 
   findings.push(...asSeen.map(({ rule, what }) => ({ rule, at, what })));
-  await grow(visit);
   await sequence([...looks.styles], async (style) => {
     findings.push(...(await styleFaults(visit, style)));
   });

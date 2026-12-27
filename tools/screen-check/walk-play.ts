@@ -1,6 +1,6 @@
 import { sequence } from "../sample-instance/sequence.ts";
 import type { Control, Reach } from "./page/moves.ts";
-import { FLOORS, openPlainly, settle } from "./walk-visit.ts";
+import { FLOORS, openPlainly, partFaults, settle } from "./walk-visit.ts";
 import type { Finding, Visit } from "./walk-visit.ts";
 
 const SHORT_WINDOW = 420;
@@ -13,6 +13,7 @@ export interface Assigned {
 }
 
 interface Playing extends Visit {
+  readonly found: Array<Finding>;
   readonly add: (rule: string, all: ReadonlyArray<string>) => void;
   readonly tried: Set<string>;
 }
@@ -98,6 +99,10 @@ async function inspect(playing: Playing, { name }: Control): Promise<boolean> {
   add("sideways", sideways);
   add("cut-text", cutText);
   for (const { rule, what } of faults) add(rule, [what]);
+
+  if (hasLayer || (await page.evaluate(() => window.screenCheck.hasNewControls()))) {
+    playing.found.push(...(await partFaults(playing)));
+  }
 
   if (!hasLayer) return false;
 
@@ -242,6 +247,7 @@ export async function play(
   const found: Array<Finding> = [];
   const playing: Playing = {
     ...visit,
+    found,
     tried: new Set(),
     add: (rule, all) => {
       found.push(...all.map((what) => ({ rule, at, what })));

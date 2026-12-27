@@ -96,6 +96,9 @@ export async function seedHardItems(instance: Readonly<Instance>): Promise<Ids> 
     await instance.send("PUT", `${path}/note`, { body: `A kept note. ${LONG_WORD}`, revision: 0 });
 
     const { item } = ItemDetailResponseSchema.parse(await instance.send("GET", path));
+
+    await instance.send("PUT", `${path}/read`, { read: true, itemRevision: item.revision });
+
     const text = projectText(item.postText ?? "");
 
     await sequence(MARKED, async (exact) => {
