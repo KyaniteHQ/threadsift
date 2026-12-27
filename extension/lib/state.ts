@@ -17,33 +17,31 @@ export type CallFailure = NamedFailure | "unknown";
 export const ERROR_EVENT_WAIT_MS = 1000;
 
 export const SaveStateSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("saving") }),
-  z.object({ kind: z.literal("saved"), itemUrl: z.string() }),
-  z.object({ kind: z.literal("saved-incomplete"), itemUrl: z.string() }),
-  z.object({ kind: z.literal("saved-page"), itemUrl: z.string() }),
-  z.object({ kind: z.literal("not-configured") }),
-  z.object({ kind: z.literal("access-missing") }),
-  z.object({ kind: z.literal("page-blocked") }),
+  z.object({ kind: z.enum(["saved", "saved-incomplete", "saved-page"]), itemUrl: z.string() }),
   z.object({
     kind: z.enum([
+      "saving",
+      "not-configured",
+      "access-missing",
+      "page-blocked",
       "non-web-tab",
       "unsupported-short",
       "unsupported-github",
       "unsupported-x",
       "unsupported-reddit",
+      "token-refused",
+      "scope-refused",
+      "delete-refused",
+      "too-large",
+      "private-link",
+      "unsupported-link",
+      "thread-kept",
+      "budget-spent",
+      ...NAMED_FAILURES,
+      "unreachable",
+      "failed",
     ]),
   }),
-  z.object({ kind: z.literal("token-refused") }),
-  z.object({ kind: z.literal("scope-refused") }),
-  z.object({ kind: z.literal("delete-refused") }),
-  z.object({ kind: z.literal("too-large") }),
-  z.object({ kind: z.literal("private-link") }),
-  z.object({ kind: z.literal("unsupported-link") }),
-  z.object({ kind: z.literal("thread-kept") }),
-  z.object({ kind: z.literal("budget-spent") }),
-  z.object({ kind: z.enum(NAMED_FAILURES) }),
-  z.object({ kind: z.literal("unreachable") }),
-  z.object({ kind: z.literal("failed") }),
 ]);
 
 export type SaveState = z.infer<typeof SaveStateSchema>;
@@ -95,11 +93,7 @@ export const ChangeAnswerSchema = z.discriminatedUnion("write", [
 
 export type ChangeAnswer = z.infer<typeof ChangeAnswerSchema>;
 
-export const RedditRequestSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("read") }),
-  z.object({ kind: z.literal("connect") }),
-  z.object({ kind: z.literal("disconnect") }),
-]);
+export const RedditRequestSchema = z.object({ kind: z.enum(["read", "connect", "disconnect"]) });
 
 export type RedditRequest = z.infer<typeof RedditRequestSchema>;
 
