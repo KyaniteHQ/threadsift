@@ -94,26 +94,29 @@ function useWriteOverview(
     guard(async () => {
       setRefusedFor(null);
 
-      let retry: Awaited<ReturnType<typeof retryTopicOverview>>;
+      const settle = (retry: Awaited<ReturnType<typeof retryTopicOverview>>): Promise<void> => {
+        switch (retry.kind) {
+          case "started":
+            setState((now) =>
+              now.status === "ready" ? { ...now, overview: retry.overview } : now,
+            );
+
+            return Promise.resolve();
+          case "restoring":
+            if (latest.current.status === "ready") setRefusedFor(latest.current.overview);
+
+            return Promise.resolve();
+          case "refused":
+            return reload();
+          default:
+            return retry satisfies never;
+        }
+      };
 
       try {
-        retry = await retryTopicOverview(key, database);
+        await settle(await retryTopicOverview(key, database));
       } catch {
-        retry = { kind: "refused" };
-      }
-
-      switch (retry.kind) {
-        case "started":
-          setState((now) => (now.status === "ready" ? { ...now, overview: retry.overview } : now));
-          break;
-        case "restoring":
-          if (latest.current.status === "ready") setRefusedFor(latest.current.overview);
-          break;
-        case "refused":
-          await reload();
-          break;
-        default:
-          retry satisfies never;
+        await reload();
       }
     });
   }, [guard, database, key, latest, reload, setState]);
