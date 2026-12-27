@@ -1,3 +1,5 @@
+import { createListeners } from "./listeners.ts";
+
 const TITLE = "“{title}”";
 
 interface Message {
@@ -28,12 +30,12 @@ export function partsOf({ text, title }: Pick<Message, "text" | "title">) {
 
 function createMessages(): Messages {
   let shown: ReadonlyArray<ShownMessage> = [];
-  const listeners = new Set<() => void>();
+  const { subscribe, tell } = createListeners();
   let openings = 0;
 
   const change = (next: ReadonlyArray<ShownMessage>): void => {
     shown = next;
-    for (const changed of listeners) changed();
+    tell();
   };
 
   const showLast: Messages["showLast"] = (key, message) => {
@@ -61,13 +63,7 @@ function createMessages(): Messages {
       change(shown.filter(({ title }) => title === undefined));
     },
     shown: () => shown,
-    subscribe: (changed) => {
-      listeners.add(changed);
-
-      return () => {
-        listeners.delete(changed);
-      };
-    },
+    subscribe,
   };
 }
 

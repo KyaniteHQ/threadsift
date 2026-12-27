@@ -23,9 +23,7 @@ export function isDate(at: number | null): at is number {
 }
 
 export function dateLabel(at: number, now: number): string {
-  const sameYear = isSameYear(at, now);
-
-  return (sameYear ? DAY_IN_YEAR : DAY_WITH_YEAR).format(at);
+  return (isSameYear(at, now) ? DAY_IN_YEAR : DAY_WITH_YEAR).format(at);
 }
 
 export function dayLabel(at: number, now: number): string {

@@ -59,11 +59,8 @@ export function withChoice(filters: Readonly<Filters>, choice: Readonly<Choice>)
       return { ...filters, topic: choice.value };
     case "tag":
       return { ...filters, tag: choice.value };
-    default: {
-      const exhaustive: never = choice;
-
-      return exhaustive;
-    }
+    default:
+      return choice satisfies never;
   }
 }
 
