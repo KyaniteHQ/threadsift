@@ -65,13 +65,17 @@ function headLabel(
   return filled(total === 1 ? words.one : words.many, { total: groupedNumber(total) });
 }
 
+function searchedText(filters: Readonly<Filters>): string {
+  return isSearching(filters) ? filters.q.trim() : "";
+}
+
 export function itemsHeadText(list: Readonly<Ready>): string {
   if (list.counts.total === 0) return "";
 
   const { filters } = list;
 
   const shown = list.next === null ? fittingRows(list).length : matchedCount(list.counts, filters);
-  const text = isSearching(filters) ? filters.q.trim() : "";
+  const text = searchedText(filters);
   const partial = filters.view !== "all" || isFiltered(filters);
 
   return headLabel(ITEM_HEAD, { ...list.counts, shown: partial ? shown : null }, text);
@@ -99,7 +103,7 @@ export function highlightsHeadText(
 
   if (!isFiltered(filters)) return kindTotals(counts);
 
-  const text = isSearching(filters) ? filters.q.trim() : "";
+  const text = searchedText(filters);
 
   return matchLabel(
     HIGHLIGHTS_HEAD,
