@@ -47,7 +47,7 @@ const LISTS_ITEMS = inArray(aiTasks.kind, WEEKLY_KINDS);
 
 const HOLDS_OVERVIEW = sql`(${aiTasks.kind} = ${OVERVIEW_TASK} and case when json_valid(${aiTasks.context}) then json_type(${aiTasks.context}, '$.current') = 'text' else 0 end)`;
 
-const ENDED = sql`${aiTasks.state} in ('done', 'failed')`;
+export const ENDED = sql`${aiTasks.state} in ('done', 'failed')`;
 
 export const ENDED_CONTEXT = sql`case when ${LISTS_ITEMS} then null when ${HOLDS_OVERVIEW} then json_set(${aiTasks.context}, '$.current', null) else ${aiTasks.context} end`;
 
