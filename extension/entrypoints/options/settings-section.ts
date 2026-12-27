@@ -1,10 +1,11 @@
 import { instanceOrigin } from "../../lib/instance-origin.ts";
+import { newestRequest } from "../../lib/newest-request.ts";
 import { element, helpButton, say } from "../../lib/page-look.ts";
 import { loadSettings, saveSettings, tokenRefusal } from "../../lib/settings.ts";
 import type { Failure, Refusal, SettingsState } from "../../lib/settings.ts";
 import type { AddressCheck, ConfigView } from "../../lib/state.ts";
 import { TEXT } from "../../lib/text.ts";
-import { refreshReddit, withdrawReddit } from "./reddit-section.ts";
+import { refreshReddit, refreshRedditUnlessPressing, withdrawReddit } from "./reddit-section.ts";
 
 const REFUSAL_TEXT: Readonly<Record<Refusal, string>> = {
   address: TEXT.addressInvalid,
@@ -49,6 +50,7 @@ const fields: Readonly<Record<"address" | "token", SettingsField>> = {
 const saveButton = element("button", { type: "submit", class: "btn btn-acc" }, TEXT.saveSettings);
 
 let settings: SettingsState = { kind: "loading" };
+const beginSettings = newestRequest();
 let revision = 0;
 let submittedRevision = 0;
 
@@ -215,6 +217,7 @@ function submitSettings(): void {
   if (isBusy(current)) return;
 
   submittedRevision = revision;
+  beginSettings();
   moveSettings({ kind: "saving", stored: current.stored });
 
   void saveAndCheck(current.stored);
@@ -248,5 +251,17 @@ renderSettings(settings);
 export const settingsForm = form;
 
 export async function loadSettingsForm(): Promise<void> {
-  moveSettings(await loadSettings());
+  if (settings.kind !== "loading" && (settings.kind !== "idle" || revision !== 0)) return;
+
+  const isNewest = beginSettings();
+  const loaded = await loadSettings();
+
+  if (isNewest()) moveSettings(loaded);
+}
+
+export function followConnection(): void {
+  if (settings.kind === "saving") return;
+
+  refreshRedditUnlessPressing();
+  void loadSettingsForm();
 }
