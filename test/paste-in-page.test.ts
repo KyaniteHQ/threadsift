@@ -19,7 +19,7 @@ describe("a link pasted in the web app", () => {
     const reload = vi.fn<() => void>();
     const signal = new AbortController().signal;
     const reads: Reads = {
-      more: reload,
+      more: () => true,
       reload,
       refresh: () => {},
       restated: () => {},
