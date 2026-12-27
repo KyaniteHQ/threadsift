@@ -115,7 +115,7 @@ jobs:
       - uses: ./.github/actions/setup-devenv
         with:
           unprivileged-userns: "true"
-          cache-pnpm: ${{ matrix.arch == 'amd64' }}
+          cache-pnpm: "false"
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Log in to ghcr.io
         env:
@@ -315,6 +315,8 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - uses: ./.github/actions/setup-devenv
+        with:
+          cache-pnpm: "false"
       - name: Install the store client
         run: devenv tasks run ci:install
       - id: tag
