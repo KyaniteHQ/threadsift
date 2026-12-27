@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import type { ExportStatus } from "../../../src/core/contract/export-contract.ts";
 import { usePolling } from "../base/use-polling.ts";
@@ -21,7 +21,8 @@ const FAILED = {
 type Changed = (view: ExportStatus) => void;
 
 function useReader(changed: Changed, ticket: Ticket) {
-  return useCallback(async (): Promise<ExportStatus | null> => {
+  const [unread, setUnread] = useState(false);
+  const refresh = useCallback(async (): Promise<ExportStatus | null> => {
     const signal = ticket.take();
 
     try {
@@ -30,14 +31,19 @@ function useReader(changed: Changed, ticket: Ticket) {
       if (signal.aborted) return null;
 
       changed(view);
+      setUnread(false);
 
       return view;
     } catch (cause) {
       if (signal.aborted) return null;
 
+      setUnread(true);
+
       throw cause;
     }
   }, [changed, ticket]);
+
+  return { refresh, unread };
 }
 
 const HELD_START: Outcome = { kind: "error", text: EXPORT_TEXT.startRestoring };
@@ -62,14 +68,23 @@ async function refreshed(refresh: Refresh): Promise<Outcome | null> {
   }
 }
 
-function startTask(ticket: Ticket, refresh: Refresh, restoreRead: RestoreRead): Task {
+function startTask(
+  id: number | null,
+  ticket: Ticket,
+  refresh: Refresh,
+  restoreRead: RestoreRead,
+): Task {
   return async () => {
     ticket.take();
 
     const answer = await startExport().catch(() => null);
 
     if (answer === null) {
-      return lostAnswer(refresh, ({ state }) => state === "running", FAILED.start);
+      return lostAnswer(
+        refresh,
+        (now) => now.state === "running" || (now.state !== "none" && now.id !== id),
+        FAILED.start,
+      );
     }
 
     if (answer === "restoring") {
@@ -103,14 +118,17 @@ export function useBackup(view: ExportStatus, changed: Changed, restoreRead: Res
   const { flow, run } = useActionFlow<Action>(FAILED);
   const ticket = useTicket();
   const id = view.state === "none" ? null : view.id;
-  const refresh = useReader(changed, ticket);
+  const { refresh, unread } = useReader(changed, ticket);
 
-  usePolling(view.state === "running", refresh);
+  usePolling(view.state === "running" || unread, refresh);
 
   const start = useAction({
     run,
     action: "start",
-    task: useMemo(() => startTask(ticket, refresh, restoreRead), [ticket, refresh, restoreRead]),
+    task: useMemo(
+      () => startTask(id, ticket, refresh, restoreRead),
+      [id, ticket, refresh, restoreRead],
+    ),
   });
 
   const stop = useAction({

@@ -42,7 +42,7 @@ Every write names a deadline, because Chromium keeps an unanswered POST open for
 
 ## Freshness
 
-A tab gets copies of one Item out of order, so keep the copy with the higher Item revision. Reading progress raises no revision.
+A tab gets copies of one Item out of order, so keep the copy with the higher Item revision. Reading progress raises no revision. An Item opened anew can also get an answer from before a Note that this tab saved, so the save keeps its Item revision and an older answer is read again.
 
 ## Delete and Undo
 
@@ -55,6 +55,7 @@ Drafts live in `sessionStorage`, one set for each tab. A sign-out asks before it
 ## Settings page
 
 - Every setting stays mounted and hidden, so typed text, one-time keys and running uploads survive a change of setting. A hidden setting takes no key press and announces nothing.
+- A Restore upload belongs to the tab, not to the page (`running-upload.ts`), because it goes on after the owner leaves Settings. The next visit joins it.
 - The list of settings starts no check of its own, because a check can cost money.
 
 ## Live regions

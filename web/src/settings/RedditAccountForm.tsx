@@ -2,6 +2,7 @@ import { createContext, use, useEffect, useRef, useState } from "react";
 
 import type { RedditAccountView } from "../../../src/core/contract/reddit-account-contract.ts";
 import { FIELD_TEXT } from "../base/text.ts";
+import { useLatest } from "../base/use-latest.ts";
 import { fetchRedditAccount } from "../data/reddit-account-api.ts";
 import { FormField } from "../kit/FormField.tsx";
 import { KeyProblem, SettingGuide } from "../kit/SettingParts.tsx";
@@ -19,10 +20,16 @@ export const ArchiveFillPickContext = createContext<boolean | undefined>(undefin
 function useRereadAfterArchiveFillPick(
   view: RedditAccountView,
   changed: (view: RedditAccountView) => void,
+  result: Outcome | null,
 ): boolean {
   const picked = use(ArchiveFillPickContext);
   const seen = useRef<boolean | undefined>(undefined);
-  const [failed, setFailed] = useState<{ view: RedditAccountView; picked: boolean | undefined }>();
+  const [failed, setFailed] = useState<{
+    view: RedditAccountView;
+    picked: boolean | undefined;
+    result: Outcome | null;
+  }>();
+  const shown = useLatest(result);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -36,7 +43,7 @@ function useRereadAfterArchiveFillPick(
         seen.current = picked;
         changed(read);
       } catch {
-        if (!controller.signal.aborted) setFailed({ view, picked });
+        if (!controller.signal.aborted) setFailed({ view, picked, result: shown.current });
       }
     };
 
@@ -45,9 +52,9 @@ function useRereadAfterArchiveFillPick(
     return () => {
       controller.abort();
     };
-  }, [picked, view, changed]);
+  }, [picked, view, changed, shown]);
 
-  return failed?.view === view && failed.picked === picked;
+  return failed?.view === view && failed.picked === picked && failed.result === result;
 }
 
 const REREAD_FAILED: Outcome = { kind: "error", text: REDDIT_ACCOUNT_TEXT.loadFailed };
@@ -68,7 +75,7 @@ export function RedditAccountForm({
   changed,
 }: Readonly<{ view: RedditAccountView; changed: (view: RedditAccountView) => void }>) {
   const form = useRedditAccountForm(view, changed);
-  const rereadFailed = useRereadAfterArchiveFillPick(view, changed);
+  const rereadFailed = useRereadAfterArchiveFillPick(view, changed, form.result);
 
   return (
     <>

@@ -70,7 +70,7 @@ export function LibraryScreen({
   return (
     <LibraryProviders shell={shell}>
       <div className="frame">
-        <ModuleBoundary>
+        <ModuleBoundary path={path}>
           {name === "library" || name === "topic" ? null : <title>{screenTitle(name)}</title>}
           <PageContent {...content} />
         </ModuleBoundary>

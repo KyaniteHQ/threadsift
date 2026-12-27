@@ -7,14 +7,27 @@ import { PageNotLoaded } from "../frame/Unreachable.tsx";
 
 interface BoundaryState {
   readonly error: Error | null;
+  readonly path: string | null;
 }
 
-export class ModuleBoundary extends Component<Readonly<{ children: ReactNode }>, BoundaryState> {
-  static getDerivedStateFromError(error: Readonly<Error>): BoundaryState {
+interface BoundaryProps {
+  readonly path: string;
+  readonly children: ReactNode;
+}
+
+export class ModuleBoundary extends Component<BoundaryProps, BoundaryState> {
+  static getDerivedStateFromError(error: Readonly<Error>): Pick<BoundaryState, "error"> {
     return { error };
   }
 
-  override state: BoundaryState = { error: null };
+  static getDerivedStateFromProps(
+    { path }: BoundaryProps,
+    state: BoundaryState,
+  ): BoundaryState | null {
+    return path === state.path ? null : { error: null, path };
+  }
+
+  override state: BoundaryState = { error: null, path: null };
 
   override render(): ReactNode {
     const { error } = this.state;

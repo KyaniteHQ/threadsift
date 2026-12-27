@@ -18,6 +18,8 @@ import type { ThreadBody } from "./thread-body.ts";
 
 const THREAD_READ_DEADLINE_MS = 150_000;
 
+const TAB_ANSWER_GRACE_MS = 5000;
+
 const TabAnswerSchema = z.object({
   status: z.number(),
   text: z.string(),
@@ -123,6 +125,7 @@ async function answerFor(
         }),
       TabAnswerSchema,
       "tab-read-failed",
+      deadlineMs + TAB_ANSWER_GRACE_MS,
     );
 
     if (answer === null) return null;

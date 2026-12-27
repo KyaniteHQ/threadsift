@@ -2,24 +2,30 @@ import assert from "node:assert/strict";
 
 import { describe, it, vi } from "vitest";
 
+import type { ReadingState } from "../src/core/contract/item-contract.ts";
 import { createReadingRecord } from "../web/src/reader/reading-record.ts";
 import type { Measurement } from "../web/src/store/progress-sender.ts";
 
 const OPENED = { database: "library", revision: 1, itemRevision: 3 };
 const MARKED = { ...OPENED, itemRevision: 4 };
 
-function visit() {
+function visit(after: (refused: () => void) => void = () => {}) {
   const kept: Array<Measurement> = [];
   const noted: Array<"acted" | "fitted"> = [];
   let at = OPENED;
+  let state: ReadingState = "unread";
   const record = createReadingRecord(
-    () => at,
+    { identity: () => at, state: () => state },
     {
-      keep: (measurement) => {
+      keep: (measurement, refused) => {
         kept.push(measurement);
+        after(refused);
       },
-      flush: (measurement) => {
-        if (measurement !== null) kept.push(measurement);
+      flush: (measurement, refused) => {
+        if (measurement === null) return;
+
+        kept.push(measurement);
+        after(refused);
       },
     },
     {
@@ -38,6 +44,9 @@ function visit() {
     record,
     marked: () => {
       at = MARKED;
+    },
+    turned: (next: ReadingState) => {
+      state = next;
     },
   };
 }
@@ -71,7 +80,7 @@ describe("a visit measures only what the owner did on the revision of that momen
       refusals.push(refused);
     };
     const record = createReadingRecord(
-      () => OPENED,
+      { identity: () => OPENED, state: () => "unread" },
       { keep: take, flush: take },
       { acted: () => {}, fitted: () => {} },
     );
@@ -106,7 +115,7 @@ describe("a visit measures only what the owner did on the revision of that momen
       refused();
     };
     const record = createReadingRecord(
-      () => OPENED,
+      { identity: () => OPENED, state: () => "unread" },
       { keep: take, flush: take },
       { acted: () => {}, fitted: () => {} },
     );
@@ -123,6 +132,37 @@ describe("a visit measures only what the owner did on the revision of that momen
       sent.map(({ percent }) => percent),
       [40, 50],
     );
+  });
+
+  it("sends a refused place again for the newer version of the Item, but does not mark that as read", () => {
+    const { kept, record, marked } = visit((refused) => {
+      refused();
+    });
+
+    record.moved(100);
+    record.keep();
+    marked();
+    record.flush();
+
+    assert.deepEqual(kept, [
+      { ...OPENED, percent: 100, readToEnd: true },
+      { ...MARKED, percent: 99 },
+    ]);
+  });
+
+  it("does not send a refused place again after a mark as unread", () => {
+    const { kept, record, marked, turned } = visit((refused) => {
+      refused();
+    });
+
+    turned("started");
+    record.moved(60);
+    record.keep();
+    marked();
+    turned("unread");
+    record.flush();
+
+    assert.deepEqual(kept, [{ ...OPENED, percent: 60 }]);
   });
 
   it("carries the completion of this revision, and none after a mark as unread", () => {

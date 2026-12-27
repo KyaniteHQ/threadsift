@@ -11,10 +11,15 @@ import { send } from "./save-request.ts";
 
 const ListedSchema = z.object({ items: z.array(ItemBaseSchema.pick({ fillable: true })) });
 
-const filling = new Map<string, AbortController>();
+interface Filling {
+  readonly controller: AbortController;
+  next: ThreadTab | null;
+}
+
+const filling = new Map<string, Filling>();
 
 export function cancelFills(): void {
-  for (const running of filling.values()) running.abort();
+  for (const { controller } of filling.values()) controller.abort();
 }
 
 async function isWaiting(config: Readonly<Config>, url: string): Promise<boolean> {
@@ -51,16 +56,25 @@ export async function fillOpenedThread(tab: Readonly<ThreadTab>): Promise<void> 
 
   const key = parseLink(tab.url).normalizedUrl;
 
-  if (filling.has(key)) return;
+  const open = filling.get(key);
 
-  const running = new AbortController();
+  if (open !== undefined) {
+    open.next = tab;
+
+    return;
+  }
+
+  const controller = new AbortController();
+  const running: Filling = { controller, next: null };
   filling.set(key, running);
 
   try {
     const config = await loadConfig();
 
-    if (config !== null && (await mayFill(config))) await fillOnce(config, tab, running.signal);
+    if (config !== null && (await mayFill(config))) await fillOnce(config, tab, controller.signal);
   } finally {
     filling.delete(key);
   }
+
+  if (running.next !== null && !controller.signal.aborted) await fillOpenedThread(running.next);
 }

@@ -66,7 +66,10 @@ function moveFill(next: FillState): void {
 function settleFillPress(answer: FillState): void {
   moveFill(answer);
 
-  if (fillDeferral.take()) void followFill();
+  const changedMeanwhile = fillDeferral.take();
+  const refused = answer.kind === "failed" || answer.kind === "denied";
+
+  if (changedMeanwhile && !refused) void followFill();
 }
 
 function pressFill(): void {

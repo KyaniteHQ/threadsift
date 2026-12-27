@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import type { RefObject } from "react";
 
+import { readingStateOf } from "../../../src/core/contract/item-contract.ts";
 import type { ItemDetail } from "../../../src/core/contract/item-detail-wire.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { READING_PROGRESS_MAX } from "../../../src/core/contract/reading-progress.ts";
@@ -167,16 +168,21 @@ function holdsText({
 
 export function useReadingPlace(
   slot: RefObject<HTMLElement | null>,
-  { id: itemId, revision: listed }: Readonly<Pick<Item, "id" | "revision">>,
+  item: Readonly<Pick<Item, "id" | "revision" | "readToEnd" | "readingProgress">>,
   shown: Readonly<DetailState>,
   progress: ProgressSender,
 ): void {
+  const { id: itemId, revision: listed } = item;
   const arrival = useArrival();
   const database = useLoadedDatabase();
   const revision = shown.status === "ready" ? shown.detail.highlights.revisions.post : null;
   const readable = shown.status === "ready" && holdsText(shown.detail);
   const itemRevision = shown.status === "ready" ? Math.max(listed, shown.detail.revision) : listed;
-  const known = useLatest({ progress, itemRevision });
+  const known = useLatest({
+    progress,
+    itemRevision,
+    state: listed === itemRevision ? readingStateOf(item) : null,
+  });
   const records = useRef<ReturnType<typeof recordsOf> | null>(null);
 
   useLayoutEffect(() => {
@@ -193,7 +199,10 @@ export function useReadingPlace(
           element,
           { database, itemId },
           arrival,
-          open(() => ({ database, revision, itemRevision: known.current.itemRevision })),
+          open({
+            identity: () => ({ database, revision, itemRevision: known.current.itemRevision }),
+            state: () => known.current.state,
+          }),
           readable,
         );
   }, [slot, database, itemId, readable, arrival, known, revision]);

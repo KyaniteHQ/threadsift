@@ -13,7 +13,7 @@ import {
   rejectRetryLabel,
 } from "../base/proposals-text.ts";
 import { RETRY_LABEL } from "../base/text.ts";
-import type { Busy } from "../data/proposals-api.ts";
+import type { Busy, Failure } from "../data/proposals-api.ts";
 import { AssertiveNote } from "../kit/Alert.tsx";
 import { HelpTip } from "../kit/HelpTip.tsx";
 import { PlaceLink } from "../kit/PlaceLink.tsx";
@@ -33,6 +33,16 @@ const BUSY_NOTES = {
   "no-provider": PROPOSAL_WORDS.noProvider,
 } as const satisfies Record<Busy, string>;
 
+const FAILED = {
+  accept: PROPOSAL_WORDS.acceptFailed,
+  reject: PROPOSAL_WORDS.rejectFailed,
+} as const satisfies Record<Failure, string>;
+
+const UNCONFIRMED = {
+  accept: PROPOSAL_WORDS.acceptUnconfirmed,
+  reject: PROPOSAL_WORDS.rejectUnconfirmed,
+} as const satisfies Record<Failure, string>;
+
 interface NoteTexts {
   readonly alert: string | null;
   readonly status: string | null;
@@ -46,7 +56,7 @@ function notesOf(row: RowState, applying: boolean): NoteTexts {
   switch (row.kind) {
     case "failed":
       return {
-        alert: row.failure === "accept" ? PROPOSAL_WORDS.acceptFailed : PROPOSAL_WORDS.rejectFailed,
+        alert: (row.unconfirmed ? UNCONFIRMED : FAILED)[row.failure],
         status: null,
       };
     case "busy":

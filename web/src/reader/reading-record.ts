@@ -1,3 +1,4 @@
+import type { ReadingState } from "../../../src/core/contract/item-contract.ts";
 import { READING_PROGRESS_MAX } from "../../../src/core/contract/reading-progress.ts";
 import type { ReadingProgress } from "../../../src/core/contract/reading-progress.ts";
 import { MINUTE_MS } from "../../../src/core/contract/time-units.ts";
@@ -24,6 +25,11 @@ export function sendersOf(id: number, sender: () => ProgressSender): Senders {
   };
 }
 
+export interface Observed {
+  readonly identity: () => Identity;
+  readonly state: () => ReadingState | null;
+}
+
 export interface ReadingRecord {
   readonly moved: (percent: ReadingProgress | null) => void;
   readonly fits: () => void;
@@ -33,6 +39,7 @@ export interface ReadingRecord {
 
 class VisitRecord implements ReadingRecord {
   private readonly identity: () => Identity;
+  private readonly state: () => ReadingState | null;
   private readonly senders: Senders;
   private readonly visit: Opening;
   private opening: Identity | null;
@@ -40,10 +47,12 @@ class VisitRecord implements ReadingRecord {
   private waiting: Measurement | null = null;
   private sent: string | null = null;
   private measuredAt = 0;
+  private measuredIn: ReadingState | null = null;
   private refused = false;
 
-  constructor(identity: () => Identity, senders: Senders, visit: Opening) {
+  constructor({ identity, state }: Observed, senders: Senders, visit: Opening) {
     this.identity = identity;
+    this.state = state;
     this.senders = senders;
     this.visit = visit;
     this.opening = identity();
@@ -54,6 +63,7 @@ class VisitRecord implements ReadingRecord {
 
     this.opening = null;
     this.measuredAt = Date.now();
+    this.measuredIn = this.state();
     this.refused = false;
     if (percent === READING_PROGRESS_MAX) this.completed = at;
     this.waiting =
@@ -71,6 +81,7 @@ class VisitRecord implements ReadingRecord {
     this.opening = null;
     this.completed = opening;
     this.measuredAt = Date.now();
+    this.measuredIn = this.state();
     this.refused = false;
     this.waiting = { ...opening, percent: READING_PROGRESS_MAX };
     this.visit.fitted();
@@ -100,9 +111,35 @@ class VisitRecord implements ReadingRecord {
 
     if (record === null || JSON.stringify(record) === this.sent) return null;
 
-    this.sent = JSON.stringify(record);
+    const due = again ? this.restamped(record) : record;
 
-    return record;
+    if (due === null) return null;
+
+    this.sent = JSON.stringify(due);
+
+    return due;
+  }
+
+  private restamped(record: Measurement): Measurement | null {
+    const now = this.identity();
+    const { database, revision, percent } = record;
+
+    if (sameText(record, now) || database !== now.database || revision !== now.revision) {
+      return record;
+    }
+
+    if (this.mayBeMarkedUnread()) return null;
+
+    return {
+      ...now,
+      percent: percent === READING_PROGRESS_MAX ? READING_PROGRESS_MAX - 1 : percent,
+    };
+  }
+
+  private mayBeMarkedUnread(): boolean {
+    const state = this.state();
+
+    return state === null || (state === "unread" && this.measuredIn !== "unread");
   }
 
   private refusal(record: Measurement | null): () => void {
@@ -121,18 +158,18 @@ class VisitRecord implements ReadingRecord {
 }
 
 export function createReadingRecord(
-  identity: () => Identity,
+  observed: Observed,
   senders: Senders,
   visit: Opening,
 ): ReadingRecord {
-  return new VisitRecord(identity, senders, visit);
+  return new VisitRecord(observed, senders, visit);
 }
 
-type Records = (identity: () => Identity) => ReadingRecord;
+type Records = (observed: Observed) => ReadingRecord;
 
 export function recordsOf(database: string, id: number, sender: () => ProgressSender): Records {
   const senders = sendersOf(id, sender);
   const opening = openingOf(database, id);
 
-  return (identity) => createReadingRecord(identity, senders, opening);
+  return (observed) => createReadingRecord(observed, senders, opening);
 }

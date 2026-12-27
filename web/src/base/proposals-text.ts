@@ -118,6 +118,10 @@ export function isMerge(proposal: Readonly<Proposal>): proposal is MergeProposal
 
 export const PROPOSAL_WORDS = {
   acceptFailed: "Couldn’t accept this proposal.",
+  acceptUnconfirmed:
+    "Couldn’t confirm whether this proposal was accepted. Reload the page to check, or try again.",
+  rejectUnconfirmed:
+    "Couldn’t confirm whether this proposal was rejected. Reload the page to check, or try again.",
   applying: "Applying…",
   applyFailedOnce: "Applying this merge failed once. Threadsift will try again.",
   applyFailedMany: "Applying this merge failed {count} times. Threadsift will try again.",

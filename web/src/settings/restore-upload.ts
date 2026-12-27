@@ -134,6 +134,7 @@ async function startedFrom(
   if (started === null) {
     const now = await refresh();
 
+    if (now.kind !== "read") reconcile(id);
     if (now.kind !== "read" || now.view.state === "uploading") return failure(RESTORE_TEXT.failed);
 
     reconcile(id);

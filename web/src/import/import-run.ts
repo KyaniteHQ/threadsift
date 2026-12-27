@@ -178,7 +178,12 @@ export async function runImport(
     return batches(links, name, { progress: planned, written: saved }, run);
   }
 
-  const progress = { ...planned, done: doneOf(saved) };
+  const done = doneOf(saved);
+  const progress = {
+    ...planned,
+    done,
+    uncounted: planned.uncounted + Math.max(0, done - planned.done),
+  };
 
   if (found.kind === "complete") return { ...progress, ending: { kind: "complete" }, seen: found };
 
