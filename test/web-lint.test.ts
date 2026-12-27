@@ -12,6 +12,7 @@ import { interfaceTextRule } from "../tools/oxlint/threadsift/rules/interface-te
 import { keyHandlerRule } from "../tools/oxlint/threadsift/rules/key-handler.ts";
 import { listMarkupRule } from "../tools/oxlint/threadsift/rules/list-markup.ts";
 import { liveRegionRule } from "../tools/oxlint/threadsift/rules/live-region.ts";
+import { nativeRefusalRule } from "../tools/oxlint/threadsift/rules/native-refusal.ts";
 import { noGluedTextRule } from "../tools/oxlint/threadsift/rules/no-glued-text.ts";
 import { noTextComparisonRule } from "../tools/oxlint/threadsift/rules/no-text-comparison.ts";
 import { REPOSITORY_ROOT } from "../tools/oxlint/threadsift/shared/bindings.ts";
@@ -103,6 +104,17 @@ tester.run("focus-place", focusPlaceRule, {
     ["place", "const at = [...rows].findIndex((row) => row === document.activeElement);"],
     ["place", "const at = buttons.indexOf(document.activeElement);"],
   ),
+});
+
+tester.run("native-refusal", nativeRefusalRule, {
+  valid: valid(
+    'const A = () => <input type="number" min={0} onInvalid={reject} aria-invalid={rejected} />;',
+    'const A = () => <input type="text" value={value} onChange={change} />;',
+  ),
+  invalid: invalid([
+    "refusal",
+    "const A = () => <textarea required aria-invalid={error !== null} />;",
+  ]),
 });
 
 tester.run("no-glued-text", noGluedTextRule, {

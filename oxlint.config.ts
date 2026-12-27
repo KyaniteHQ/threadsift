@@ -163,6 +163,7 @@ export default defineConfig({
         "threadsift/key-handler": "error",
         "threadsift/list-markup": "error",
         "threadsift/live-region": "error",
+        "threadsift/native-refusal": "error",
         "threadsift/no-glued-text": "error",
         "threadsift/no-text-comparison": "error",
         "react/forbid-dom-props": [

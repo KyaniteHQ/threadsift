@@ -10,6 +10,7 @@ import { keyHandlerRule } from "./rules/key-handler.ts";
 import { layerImportsRule } from "./rules/layer-imports.ts";
 import { listMarkupRule } from "./rules/list-markup.ts";
 import { liveRegionRule } from "./rules/live-region.ts";
+import { nativeRefusalRule } from "./rules/native-refusal.ts";
 import { noAwaitBeforeRethrowRule } from "./rules/no-await-before-rethrow.ts";
 import { noCommentsRule } from "./rules/no-comments.ts";
 import { noGluedTextRule } from "./rules/no-glued-text.ts";
@@ -33,6 +34,7 @@ export default eslintCompatPlugin({
     "layer-imports": layerImportsRule,
     "list-markup": listMarkupRule,
     "live-region": liveRegionRule,
+    "native-refusal": nativeRefusalRule,
     "no-await-before-rethrow": noAwaitBeforeRethrowRule,
     "no-comments": noCommentsRule,
     "no-glued-text": noGluedTextRule,
