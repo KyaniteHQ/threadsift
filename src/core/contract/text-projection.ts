@@ -3,7 +3,7 @@ import remarkRehype from "remark-rehype";
 import { unified } from "unified";
 import { z } from "zod";
 
-import { GFM_PLUGINS } from "./gfm-markdown.ts";
+import { GFM_PLUGINS, HAST_HANDLERS } from "./gfm-markdown.ts";
 import { isGenerated } from "./projection-markers.ts";
 import type { GeneratedProperties } from "./projection-markers.ts";
 import { pictureText } from "./reader-url.ts";
@@ -63,7 +63,7 @@ interface Projection {
 const PROCESSOR = unified()
   .use(remarkParse)
   .use(GFM_PLUGINS)
-  .use(remarkRehype, { allowDangerousHtml: true });
+  .use(remarkRehype, { allowDangerousHtml: true, handlers: HAST_HANDLERS });
 
 const FLOW = new Set([
   "p",
