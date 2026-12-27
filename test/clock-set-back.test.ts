@@ -9,9 +9,11 @@ import { cleanExports } from "../src/features/backup/core/export-cleanup.ts";
 import { restoreCreated } from "../src/features/backup/core/restore-lifecycle.ts";
 import { cleanRestoreParts } from "../src/features/backup/core/restore-parts.ts";
 import { underCheckLease } from "../src/features/x/core/x-check-lease.ts";
+import { continuedManual } from "../src/features/x/core/x-check-manual.ts";
 import { due } from "../src/features/x/core/x-check-slice.ts";
 import { checkRow, claimedRun } from "../src/features/x/core/x-check-state.ts";
 import type { CheckRow } from "../src/features/x/core/x-check-state.ts";
+import { steppedBatch } from "../src/features/x/core/x-check-step.ts";
 import { Instance } from "./instance.ts";
 
 const CHECK: CheckRow = {
@@ -81,6 +83,38 @@ it("starts a new Daily check when the clock was set back after a check that neve
     ),
     "claimed",
   );
+});
+
+it.for([
+  ["a check by hand that stopped", "manual", { id: 2, jobName: null, state: "running" }, "done"],
+  [
+    "a Daily check whose job at X never ended",
+    "schedule",
+    { state: "running", jobId: "1" },
+    "failed",
+  ],
+] as const)("ends %s when the clock was set back", async ([, trigger, open, ended], t) => {
+  const instance = await Instance.start();
+
+  t.onTestFinished(() => instance.close());
+
+  const { core } = instance;
+  const now = Date.now();
+  const ahead = now + 2 * DAY_MS;
+
+  await core.db
+    .insert(xChecks)
+    .values({ ...CHECK, ...open, trigger, startedAt: ahead, touchedAt: ahead });
+
+  const row = await checkRow(core.db, trigger);
+
+  assert.ok(row !== undefined && row !== null);
+  await underCheckLease(core.db, now, (lease) =>
+    trigger === "manual"
+      ? continuedManual(core, row, now, lease)
+      : steppedBatch(core, row, now, lease),
+  );
+  assert.equal((await checkRow(core.db, trigger))?.state, ended);
 });
 
 it("keeps a ready Export and an upload that are dated ahead, because nobody knows how old they are", async (t) => {

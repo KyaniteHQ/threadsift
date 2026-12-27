@@ -1,3 +1,4 @@
+import { isLongAgo } from "../../../core/contract/time-units.ts";
 import type { XCheckFailure } from "../../../core/contract/x-api-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
@@ -170,7 +171,7 @@ export async function continuedManual(
   now: number,
   lease: Readonly<CheckLease>,
 ): Promise<void> {
-  if (now - row.touchedAt < MANUAL_STALE_MS) return;
+  if (!isLongAgo(row.touchedAt, MANUAL_STALE_MS, now)) return;
 
   const fence = fenceOf(row);
 
