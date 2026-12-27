@@ -1,7 +1,7 @@
 import { CheckCursorSchema } from "../../../core/contract/restore-check-contract.ts";
 import { entering } from "../../../core/contract/restore-contract.ts";
 import type { JobOutcome, JobPorts } from "../../../core/jobs/job-outcome.ts";
-import { logFailure } from "../../../core/kernel/failure-log.ts";
+import { logFailure, loggable } from "../../../core/kernel/failure-log.ts";
 import type { RestoreRow } from "../../../core/schema/schema.ts";
 import { tableOfOtherBuild } from "./export-format.ts";
 import { changeWrites, tablesOverItemLimit } from "./restore-changes.ts";
@@ -77,7 +77,11 @@ function refusedUnit(
   { code, message }: Readonly<RefusalDetail>,
   cause: unknown,
 ): JobOutcome {
-  logFailure("restore-check-refused", { restoreId: run.id, failure: code, message }, cause);
+  logFailure(
+    "restore-check-refused",
+    { restoreId: run.id, failure: code, message: loggable(message) },
+    cause,
+  );
 
   return endedUnit(db, run, { move: "refuse", failure: code });
 }

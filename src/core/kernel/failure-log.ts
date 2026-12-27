@@ -29,19 +29,50 @@ const DatabaseErrorSchema = z.looseObject({
   cause: z.unknown().optional(),
 });
 
-export function errorClassOf(cause: unknown): string {
-  return cause instanceof Error ? cause.constructor.name : "NotAnError";
+const LogTextSchema = z.string().brand<"LogText">();
+
+type LogText = z.output<typeof LogTextSchema>;
+
+const LOG_TEXT_MAX = 1000;
+
+const ADDRESS = /\b[a-z][a-z\d+.-]*:\/\/\S+/giu;
+
+const QUERY = /\?\S+/gu;
+
+export function loggable(text: string): LogText {
+  return LogTextSchema.parse(
+    text.replaceAll(ADDRESS, "(address)").replaceAll(QUERY, "").slice(0, LOG_TEXT_MAX),
+  );
+}
+
+type Loggable<Field> =
+  Field extends ReadonlyArray<infer Element>
+    ? ReadonlyArray<Loggable<Element>>
+    : string extends Field
+      ? LogText
+      : Field;
+
+type LogFields<Given> = Given & {
+  readonly [Name in keyof Given]: Loggable<Given[Name]>;
+};
+
+export function errorClassOf(cause: unknown): LogText {
+  return loggable(cause instanceof Error ? cause.constructor.name : "NotAnError");
 }
 
 const ErrnoSchema = z.looseObject({ code: z.string().regex(/^E[A-Z0-9]+$/u) });
 
-export function errnoCodeOf(cause: unknown): string {
+export function errnoCodeOf(cause: unknown): LogText {
   const errno = ErrnoSchema.safeParse(cause);
 
-  return errno.success ? errno.data.code : "none";
+  return loggable(errno.success ? errno.data.code : "none");
 }
 
-export function databaseCodeOf(cause: unknown, depth = 0): string {
+export function databaseCodeOf(cause: unknown): LogText {
+  return loggable(databaseCodeWithin(cause, 0));
+}
+
+function databaseCodeWithin(cause: unknown, depth: number): string {
   const failure = DatabaseErrorSchema.safeParse(cause);
 
   if (!failure.success) return "unknown";
@@ -54,24 +85,30 @@ export function databaseCodeOf(cause: unknown, depth = 0): string {
 
   if (constant !== undefined) return constant;
 
-  return depth < 2 ? databaseCodeOf(failure.data.cause, depth + 1) : "unknown";
+  return depth < 2 ? databaseCodeWithin(failure.data.cause, depth + 1) : "unknown";
 }
 
-export function report(event: string, fields: Readonly<Record<string, JsonField>>): void {
+type Fields = Readonly<Record<string, JsonField>>;
+
+export function report<const Given extends Fields>(event: string, fields: LogFields<Given>): void {
   console.warn(escapedJson({ event, ...fields }));
 }
 
-export function logFailure(
-  event: string,
-  fields: Readonly<Record<string, string | number>>,
-  cause: unknown,
-): void {
+function writeFailure(event: string, fields: Fields, cause: unknown): void {
   console.error(escapedJson({ event, ...fields, error: errorClassOf(cause) }));
 }
 
-interface FailureLine {
+export function logFailure<const Given extends Fields>(
+  event: string,
+  fields: LogFields<Given>,
+  cause: unknown,
+): void {
+  writeFailure(event, fields, cause);
+}
+
+interface FailureLine<Given extends Fields> {
   readonly event: string;
-  readonly fields: Readonly<Record<string, string | number>>;
+  readonly fields: LogFields<Given>;
 }
 
 const ABSENT_CODES = new Map([
@@ -79,7 +116,7 @@ const ABSENT_CODES = new Map([
   ["errno", "none"],
 ]);
 
-function codesOf(cause: unknown): Readonly<Record<string, string>> {
+function codesOf(cause: unknown): Readonly<Record<string, LogText>> {
   const found = { databaseCode: databaseCodeOf(cause), errno: errnoCodeOf(cause) };
 
   return Object.fromEntries(
@@ -87,17 +124,22 @@ function codesOf(cause: unknown): Readonly<Record<string, string>> {
   );
 }
 
-export function reportFailure(failure: Readonly<FailureLine>, cause: unknown): void {
+export function reportFailure<const Given extends Fields>(
+  failure: Readonly<FailureLine<Given>>,
+  cause: unknown,
+): void {
   try {
-    logFailure(failure.event, { ...failure.fields, ...codesOf(cause) }, cause);
-  } catch {
-    console.error(escapedJson({ event: "failure-unreadable", failed: failure.event }));
+    writeFailure(failure.event, { ...failure.fields, ...codesOf(cause) }, cause);
+  } catch (error) {
+    console.error(
+      escapedJson({ event: "failure-unreadable", failed: failure.event, thrown: typeof error }),
+    );
   }
 }
 
-export async function readOrAssume<Answer>(
+export async function readOrAssume<Answer, const Given extends Fields>(
   assumed: Answer,
-  failure: Readonly<FailureLine>,
+  failure: Readonly<FailureLine<Given>>,
   read: () => Promise<Answer>,
 ): Promise<Answer> {
   try {
@@ -109,8 +151,8 @@ export async function readOrAssume<Answer>(
   }
 }
 
-export async function bestEffort<Done>(
-  failure: Readonly<FailureLine>,
+export async function bestEffort<Done, const Given extends Fields>(
+  failure: Readonly<FailureLine<Given>>,
   cleanup: () => Promise<Done>,
 ): Promise<void> {
   await readOrAssume(undefined, failure, async () => {
@@ -118,8 +160,8 @@ export async function bestEffort<Done>(
   });
 }
 
-export async function withCleanup<Result, Done>(
-  failure: Readonly<FailureLine>,
+export async function withCleanup<Result, Done, const Given extends Fields>(
+  failure: Readonly<FailureLine<Given>>,
   body: () => Promise<Result>,
   cleanup: () => Promise<Done>,
 ): Promise<Result> {

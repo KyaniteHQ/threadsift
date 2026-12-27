@@ -3,7 +3,7 @@ import { writeFile } from "node:fs/promises";
 import { refusedAi } from "../../core/contract/ai-contract.ts";
 import { PROVIDERS } from "../../core/contract/provider-families.ts";
 import type { RunnerTask } from "../../core/kernel/ai-runtime.ts";
-import { report } from "../../core/kernel/failure-log.ts";
+import { loggable, report } from "../../core/kernel/failure-log.ts";
 import { findBinary } from "./cli-process.ts";
 import { codexHomeOf, reserveCodexHome } from "./codex-home.ts";
 import type { CodexHome } from "./codex-home.ts";
@@ -140,7 +140,7 @@ class CodexCli extends SlottedCli {
 
     if (surface.extraTools.length === 0 && surface.foreignTexts === 0) return null;
     report("codex-surface-refused", {
-      extraTools: surface.extraTools,
+      extraTools: surface.extraTools.map((tool) => loggable(tool)),
       foreignTexts: surface.foreignTexts,
     });
 
@@ -157,7 +157,7 @@ export async function codexCli(environment: Readonly<CodexEnvironment>, slots: S
   const refused = await reserveCodexHome(home);
 
   if (refused !== null) {
-    report("codex-home-refused", { path: refused });
+    report("codex-home-refused", { path: loggable(refused) });
 
     return { provider: PROVIDERS.codex.id, reason: "home-refused" } as const;
   }

@@ -12,7 +12,7 @@ import {
   SEARCH_INDEXING_RETRY_SECONDS,
   SearchIndexing,
 } from "../core/contract/search-indexing.ts";
-import { logFailure } from "../core/kernel/failure-log.ts";
+import { logFailure, loggable } from "../core/kernel/failure-log.ts";
 import { INTERNAL_ERROR } from "./refusals.ts";
 
 type Structured =
@@ -60,7 +60,7 @@ export function guarded<Input>(
         });
       }
 
-      logFailure("mcp-tool-failed", { tool }, error);
+      logFailure("mcp-tool-failed", { tool: loggable(tool) }, error);
 
       return refused(INTERNAL_ERROR);
     }

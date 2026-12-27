@@ -5,7 +5,7 @@ import { scheduledTick } from "../../core/compose/tick.ts";
 import { NOTHING } from "../../core/contract/nothing.ts";
 import { HOP_DEADLINE_MS } from "../../core/contract/request-waits.ts";
 import type { JobPorts } from "../../core/jobs/job-outcome.ts";
-import { logFailure } from "../../core/kernel/failure-log.ts";
+import { logFailure, loggable } from "../../core/kernel/failure-log.ts";
 import type { JobQueue } from "../../core/kernel/job-queue.ts";
 import { CAPACITY } from "./capacity.ts";
 
@@ -19,7 +19,7 @@ export const STOP_BUDGET_MS = CONTAINER_STOP_GRACE_MS - STOP_MARGIN_MS;
 const STOP_WAIT_MS = Math.min(HOP_DEADLINE_MS + STOP_MARGIN_MS, STOP_BUDGET_MS);
 
 function reportFailure(what: string, cause: unknown): void {
-  logFailure("job-loop-failed", { what }, cause);
+  logFailure("job-loop-failed", { what: loggable(what) }, cause);
 }
 
 export class JobLoop {
