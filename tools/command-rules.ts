@@ -107,7 +107,7 @@ function longArguments(text: string): ReadonlyArray<number> {
 
     return everyMatch(
       new RegExp(
-        String.raw`^(?!\s*(?:printf|echo|if|case|\[\[?|\w+=) ?).* "[^"\n]*\$\{?${name}\b\}?[^"\n]*"`,
+        String.raw`^(?!\s*(?:printf|echo|if \[|case|\[\[?|\w+=(?!["']?\$\())).* "[^"\n]*\$\{?${name}\b\}?[^"\n]*"`,
         "gmu",
       ),
     )(text).filter((index) => !text.slice(index).split("\n", 1).join("").includes("<<<"));

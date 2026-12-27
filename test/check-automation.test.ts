@@ -350,6 +350,7 @@ describe("the command rules", () => {
       "tools/a.sh",
       'read_it() {\n  local text=$(</dev/stdin)\n  jq --arg text "${text}" .\n}',
     ],
+    [/at most 128 KiB/u, "tools/a.sh", 'event=$(cat)\npath=$(node -e "$read" "$event")'],
     [/before the build/u, "tools/a.sh", "wrangler d1 migrations apply db --remote\npnpm run build"],
     [/always build/u, "tools/a.sh", "if [[ ! -d dist/web ]]; then\n  pnpm run build:web\nfi"],
     [
