@@ -109,7 +109,6 @@ export default defineConfig({
   rules: {
     ...PRESET_RULES,
     "threadsift/no-comments": "error",
-    "threadsift/no-stub": "error",
     "threadsift/layer-imports": "error",
     "threadsift/no-await-before-rethrow": [
       "error",

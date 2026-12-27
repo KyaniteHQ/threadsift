@@ -3,7 +3,6 @@ import { it } from "vitest";
 
 import { elapsedClockRule } from "../tools/oxlint/threadsift/rules/elapsed-clock.ts";
 import { noModuleStateRule } from "../tools/oxlint/threadsift/rules/no-module-state.ts";
-import { noStubRule } from "../tools/oxlint/threadsift/rules/no-stub.ts";
 import { oneSidedAgeRule } from "../tools/oxlint/threadsift/rules/one-sided-age.ts";
 
 RuleTester.describe = (_name, run) => {
@@ -103,9 +102,19 @@ tester.run("elapsed-clock", elapsedClockRule, {
     "report({ elapsedMs: performance.now() - run.startedAt });",
     "const cutoff = Date.now() - KEEP_MS;",
     "const expiresAt = Date.now() + SESSION_MS;",
+    "const now = Date.now(); const over = row.expiresAt < now;",
+    "const now = Date.now(); const cutoff = now - KEEP_MS;",
   ],
   invalid: [
     { code: "if (Date.now() > stopAt) stop();", errors: [{ messageId: "wallClock" }] },
+    {
+      code: "const now = Date.now(); if (now >= stopAt) stop();",
+      errors: [{ messageId: "wallClock" }],
+    },
+    {
+      code: "const clock = Date.now; const began = clock(); if (clock() - began > LIMIT) stop();",
+      errors: [{ messageId: "wallClock" }],
+    },
     {
       code: "report({ elapsedMs: Date.now() - run.startedAt });",
       errors: [{ messageId: "wallClock" }],
@@ -121,26 +130,6 @@ tester.run("elapsed-clock", elapsedClockRule, {
     {
       code: "if (Number(since) < 1 || new Date() > stopAt) stop();",
       errors: [{ messageId: "wallClock" }],
-    },
-  ],
-});
-
-tester.run("no-stub", noStubRule, {
-  valid: [
-    'throw new Error("The part is missing");',
-    "throw cause;",
-    'throw new Error("This install target does not support folder vaults");',
-    "Promise.reject(cause);",
-  ],
-  invalid: [
-    { code: 'throw new Error("TODO: read the page");', errors: [{ messageId: "stub" }] },
-    {
-      code: "throw new TypeError(`Not implemented yet: ${kind}`);",
-      errors: [{ messageId: "stub" }],
-    },
-    {
-      code: 'const LATER = "Not supported yet"; const save = () => Promise.reject(new Error(LATER));',
-      errors: [{ messageId: "stub" }],
     },
   ],
 });

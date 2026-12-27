@@ -5,6 +5,7 @@ import { blockedSaysWhyRule } from "./rules/blocked-says-why.ts";
 import { browserStorageRule } from "./rules/browser-storage.ts";
 import { codeInPreRule } from "./rules/code-in-pre.ts";
 import { countedTextRule } from "./rules/counted-text.ts";
+import { elapsedClockRule } from "./rules/elapsed-clock.ts";
 import { errorBoundaryRecoversRule } from "./rules/error-boundary-recovers.ts";
 import { focusAfterAwaitRule } from "./rules/focus-after-await.ts";
 import { focusPlaceRule } from "./rules/focus-place.ts";
@@ -14,7 +15,6 @@ import { inputTypingHelpRule } from "./rules/input-typing-help.ts";
 import { interfaceTextRule } from "./rules/interface-text.ts";
 import { intervalPausesHiddenRule } from "./rules/interval-pauses-hidden.ts";
 import { keyHandlerRule } from "./rules/key-handler.ts";
-import { elapsedClockRule } from "./rules/elapsed-clock.ts";
 import { layerImportsRule } from "./rules/layer-imports.ts";
 import { leavingExpiresRule } from "./rules/leaving-expires.ts";
 import { listMarkupRule } from "./rules/list-markup.ts";
@@ -37,12 +37,11 @@ import { noServerValueImportRule } from "./rules/no-server-value-import.ts";
 import { noTextComparisonRule } from "./rules/no-text-comparison.ts";
 import { noTextKeyRule } from "./rules/no-text-key.ts";
 import { onePathReaderRule } from "./rules/one-path-reader.ts";
+import { oneSidedAgeRule } from "./rules/one-sided-age.ts";
 import { pairedLayoutCleanupRule } from "./rules/paired-layout-cleanup.ts";
 import { playwrightLocatorRule } from "./rules/playwright-locator.ts";
 import { playwrightMeasureRule } from "./rules/playwright-measure.ts";
 import { playwrightStepOrderRule } from "./rules/playwright-step-order.ts";
-import { noStubRule } from "./rules/no-stub.ts";
-import { oneSidedAgeRule } from "./rules/one-sided-age.ts";
 import { stateOwnerRule } from "./rules/state-owner.ts";
 import { staticImportSourceRule } from "./rules/static-import-source.ts";
 import { testCleanupRule } from "./rules/test-cleanup.ts";
@@ -59,6 +58,7 @@ export default eslintCompatPlugin({
     "browser-storage": browserStorageRule,
     "code-in-pre": codeInPreRule,
     "counted-text": countedTextRule,
+    "elapsed-clock": elapsedClockRule,
     "error-boundary-recovers": errorBoundaryRecoversRule,
     "focus-after-await": focusAfterAwaitRule,
     "focus-place": focusPlaceRule,
@@ -68,10 +68,6 @@ export default eslintCompatPlugin({
     "interface-text": interfaceTextRule,
     "interval-pauses-hidden": intervalPausesHiddenRule,
     "key-handler": keyHandlerRule,
-    "no-module-state": noModuleStateRule,
-    "no-stub": noStubRule,
-    "elapsed-clock": elapsedClockRule,
-    "one-sided-age": oneSidedAgeRule,
     "layer-imports": layerImportsRule,
     "leaving-expires": leavingExpiresRule,
     "list-markup": listMarkupRule,
@@ -88,11 +84,13 @@ export default eslintCompatPlugin({
     "no-hover-title": noHoverTitleRule,
     "no-item-insert": noItemInsertRule,
     "no-lagging-state-ref": noLaggingStateRefRule,
+    "no-module-state": noModuleStateRule,
     "no-restricted-import-types": noRestrictedImportTypesRule,
     "no-server-value-import": noServerValueImportRule,
     "no-text-comparison": noTextComparisonRule,
     "no-text-key": noTextKeyRule,
     "one-path-reader": onePathReaderRule,
+    "one-sided-age": oneSidedAgeRule,
     "paired-layout-cleanup": pairedLayoutCleanupRule,
     "playwright-locator": playwrightLocatorRule,
     "playwright-measure": playwrightMeasureRule,

@@ -1,5 +1,7 @@
 import { defineRule } from "@oxlint/plugins";
-import type { ESTree } from "@oxlint/plugins";
+import type { Context, ESTree } from "@oxlint/plugins";
+
+import { definitionOf } from "../shared/bindings.ts";
 
 const MEASURES = new Set(["<", "<=", ">", ">=", "-"]);
 
@@ -31,17 +33,42 @@ function isCurrentDate(node: ESTree.Node): boolean {
   return node.type === "NewExpression" && isDate(node.callee) && node.arguments.length === 0;
 }
 
-function readsWallClock(operand: ESTree.Node): boolean {
-  if (operand.type !== "CallExpression" || operand.callee.type !== "MemberExpression") {
-    return isCurrentDate(operand);
-  }
+function constantOf(context: Context, node: ESTree.Node): ESTree.Node {
+  if (node.type !== "Identifier") return node;
 
-  const { object, property } = operand.callee;
-  const method = property.type === "Identifier" ? property.name : "";
+  const { node: held, parent } = definitionOf(context, node) ?? {};
+
+  return held?.type === "VariableDeclarator" &&
+    held.id.type === "Identifier" &&
+    held.init !== null &&
+    parent?.type === "VariableDeclaration" &&
+    parent.kind === "const"
+    ? held.init
+    : node;
+}
+
+function isDateNow(node: ESTree.Node): boolean {
+  return (
+    node.type === "MemberExpression" &&
+    isDate(node.object) &&
+    node.property.type === "Identifier" &&
+    node.property.name === "now"
+  );
+}
+
+function readsWallClock(context: Context, operand: ESTree.Node): boolean {
+  const read = constantOf(context, operand);
+
+  if (read.type !== "CallExpression") return isCurrentDate(read);
+  if (isDateNow(constantOf(context, read.callee))) return true;
+
+  const { callee } = read;
 
   return (
-    (isDate(object) && method === "now") ||
-    (isCurrentDate(object) && (method === "getTime" || method === "valueOf"))
+    callee.type === "MemberExpression" &&
+    isCurrentDate(callee.object) &&
+    callee.property.type === "Identifier" &&
+    /^(?:getTime|valueOf)$/u.test(callee.property.name)
   );
 }
 
@@ -70,10 +97,13 @@ export const elapsedClockRule = defineRule({
         if (!MEASURES.has(node.operator)) return;
 
         const parts = operands(node);
+        const read = parts.find((part) => readsWallClock(context, part));
         const name =
-          parts.map((part) => heldName(part)).find((held) => held !== null) ?? measuredAs(parent);
+          parts
+            .map((part) => (part === read ? null : heldName(part)))
+            .find((held) => held !== null) ?? measuredAs(parent);
 
-        if (name !== null && parts.some((part) => readsWallClock(part))) {
+        if (name !== null && read !== undefined) {
           context.report({ node, messageId: "wallClock", data: { name } });
         }
       },
