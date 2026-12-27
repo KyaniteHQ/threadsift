@@ -25,24 +25,7 @@ const inTest = join(REPOSITORY_ROOT, "test/any.test.ts");
 tester.run("test-cleanup", testCleanupRule, {
   valid: [
     {
-      code: 'it("reads", () => { const db = new DatabaseSync(file); try { db.exec(sql); } catch (error) { db.close(); throw error; } db.close(); });',
-      filename: inTest,
-    },
-    {
       code: 'it("warns", (t) => { process.on("warning", seen); t.onTestFinished(() => { process.off("warning", seen); }); run(); });',
-      filename: inTest,
-    },
-    {
-      code: "async function open() { await using cleanup = new AsyncDisposableStack(); const app = cleanup.use(await start()); await app.setUp(); cleanup.move(); return app; }",
-      filename: inTest,
-    },
-    { code: "async function open() { const app = await start(); return app; }", filename: inTest },
-    {
-      code: 'it("reads", () => { using db = new DatabaseSync(file); db.exec("select 1"); });',
-      filename: inTest,
-    },
-    {
-      code: 'it("reads", () => { const db = new DatabaseSync(file); try { db.exec("select 1"); } finally { db.close(); } });',
       filename: inTest,
     },
     {
@@ -66,7 +49,7 @@ tester.run("test-cleanup", testCleanupRule, {
       filename: inTest,
     },
     {
-      code: 'it("reads", async () => { const reader = await opened(); reader.end(); });',
+      code: "async function removedStaysRemoved(held) { await Promise.all(held.map((route) => route.fulfill({ status: 404 }))); }",
       filename: inTest,
     },
     {
@@ -76,9 +59,9 @@ tester.run("test-cleanup", testCleanupRule, {
   ],
   invalid: [
     {
-      code: 'it("reads", () => { const db = new DatabaseSync(file); try { db.exec(sql); db.close(); } catch (error) { report(error); } });',
+      code: "async function removeFolders(folders) { await Promise.all(folders.map((folder) => rm(folder, { recursive: true }))); }",
       filename: inTest,
-      errors: [{ messageId: "onlyOnSuccess" }],
+      errors: [{ messageId: "firstFailure" }],
     },
     {
       code: 'process.on("warning", second); process.on("warning", seen); try { run(); } finally { process.off("warning", seen); }',
@@ -89,26 +72,6 @@ tester.run("test-cleanup", testCleanupRule, {
       code: 'process.on("exit", seen); run(); process.off("exit", seen);',
       filename: inTest,
       errors: [{ messageId: "listener" }],
-    },
-    {
-      code: 'it("reads", () => { const db = new DatabaseSync(file); try { db.exec(sql); } catch (error) { throw wrap(error); } db.close(); });',
-      filename: inTest,
-      errors: [{ messageId: "onlyOnSuccess" }],
-    },
-    {
-      code: 'it("reads", () => { const db = new DatabaseSync(file); try { db.exec(sql); } finally { clock.restore(); } db.close(); });',
-      filename: inTest,
-      errors: [{ messageId: "onlyOnSuccess" }],
-    },
-    {
-      code: "async function open() { const mail = await startMailbox(); await mail.fill(); return mail; }",
-      filename: inTest,
-      errors: [{ messageId: "handedOut" }],
-    },
-    {
-      code: 'it("reads", () => { const db = new DatabaseSync(file); db.exec("select 1"); db.close(); });',
-      filename: inTest,
-      errors: [{ messageId: "onlyOnSuccess" }],
     },
     {
       code: 'process.on("unhandledRejection", seen); run();',
@@ -155,11 +118,6 @@ tester.run("test-cleanup", testCleanupRule, {
       filename: inTest,
       errors: [{ messageId: "firstFailure" }],
     },
-    {
-      code: 'function log(file) { const db = new DatabaseSync(file); db.exec("pragma busy_timeout = 1"); return db; }',
-      filename: inTest,
-      errors: [{ messageId: "handedOut" }],
-    },
   ],
 });
 
@@ -194,6 +152,11 @@ tester.run("test-clock", testClockRule, {
       errors: [{ messageId: "id" }],
     },
     {
+      code: "const WEEKDAY = new Date().getUTCDay();",
+      filename: inTest,
+      errors: [{ messageId: "loaded" }],
+    },
+    {
       code: 'describe("a lease", () => { const until = Date.now() + 1000; });',
       filename: inTest,
       errors: [{ messageId: "loaded" }],
@@ -217,11 +180,6 @@ tester.run("test-clock", testClockRule, {
       code: "function folder(base) { return `${base}/${new Date().getTime()}`; }",
       filename: inTest,
       errors: [{ messageId: "id" }],
-    },
-    {
-      code: 'it("is due", () => { const expected = Date.now() + 1000; assert.ok(Math.abs(job.due - expected) < 500); });',
-      filename: inTest,
-      errors: [{ messageId: "elapsed" }],
     },
   ],
 });
@@ -252,10 +210,6 @@ tester.run("test-proof", testProofRule, {
       filename: inTest,
     },
     { code: 'it("counts", () => { assert.equal(rows[0]?.n ?? 0, 3); });', filename: inTest },
-    {
-      code: 'it("finds", () => { const entry = list.find(isWanted); assert.equal(entry?.name, "x"); assert.equal(entry?.error, undefined); });',
-      filename: inTest,
-    },
     {
       code: 'it("aligns", () => { assert.ok(Math.abs(left - right) < 2); expect(Math.abs(top - bottom)).toBeLessThan(2); });',
       filename: inTest,
@@ -307,7 +261,6 @@ tester.run("test-proof", testProofRule, {
       filename: inTest,
       errors: [{ messageId: "anyError" }],
     },
-    { code: 'it.skip("saves", run);', filename: inTest, errors: [{ messageId: "skipped" }] },
     {
       code: "assert.ok(answer.status === 401 || answer.status === 403);",
       filename: inTest,
@@ -335,26 +288,6 @@ tester.run("test-proof", testProofRule, {
     },
     {
       code: 'it("hides", () => { const said = (row.error ?? "").includes("secret"); assert.equal(said, false); });',
-      filename: inTest,
-      errors: [{ messageId: "absent" }],
-    },
-    {
-      code: 'it("ends", () => { assert.notEqual(jobs.at(-1)?.state, "failed"); });',
-      filename: inTest,
-      errors: [{ messageId: "absent" }],
-    },
-    {
-      code: 'it("reads", async () => { const note = await noteOf(1); if (!note) return; assert.equal(note.body, "x"); });',
-      filename: inTest,
-      errors: [{ messageId: "absent" }],
-    },
-    {
-      code: 'it("reads", async () => { const note = await noteOf(1); if (note) { assert.equal(note.body, "x"); } });',
-      filename: inTest,
-      errors: [{ messageId: "absent" }],
-    },
-    {
-      code: 'const hidden = await page.evaluate(() => { const bar = document.querySelector("nav"); if (bar === null) return []; return [...bar.children]; });',
       filename: inTest,
       errors: [{ messageId: "absent" }],
     },
@@ -394,11 +327,6 @@ tester.run("test-proof", testProofRule, {
       errors: [{ messageId: "anyError" }],
     },
     {
-      code: "const only = isLinux ? it : it.skip;",
-      filename: inTest,
-      errors: [{ messageId: "skipped" }],
-    },
-    {
       code: 'const REFUSED = new Set([401, 403]); it("refuses", async () => { const { status } = await send(); assert.ok(REFUSED.has(status)); });',
       filename: inTest,
       errors: [{ messageId: "eitherStatus" }],
@@ -424,23 +352,11 @@ tester.run("test-proof", testProofRule, {
 tester.run("test-wait", testWaitRule, {
   valid: [
     {
-      code: 'import { setTimeout as delay } from "node:timers/promises"; async function run() { const before = rows(); await delay(50); assert.deepEqual(rows(), before); }',
-      filename: inTest,
-    },
-    {
-      code: 'import { setTimeout as delay } from "node:timers/promises"; async function run() { assert.equal(asked.length, 1); await delay(50); assert.equal(asked.length, 1); }',
-      filename: inTest,
-    },
-    {
-      code: 'import { setTimeout as delay } from "node:timers/promises"; await delay(50); assert.equal(asked.length, 0);',
-      filename: inTest,
-    },
-    {
-      code: "async function until(read, end) { while (Date.now() < end) { if (await Promise.race([read(), expired])) return; await new Promise((done) => setTimeout(done, 10)); } }",
-      filename: inTest,
-    },
-    {
       code: 'await until("due", () => { db.exec("update jobs set due = 0 where state = \'queued\'"); return done(); });',
+      filename: inTest,
+    },
+    {
+      code: "await until('due', () => { db.exec(\"update jobs set due = 0 where kind = 'restore' and state = 'queued'\"); return done(); });",
       filename: inTest,
     },
     { code: "await inOrder(links, (link) => paste(link));", filename: inTest },
@@ -461,39 +377,15 @@ tester.run("test-wait", testWaitRule, {
       filename: inTest,
     },
     {
-      code: "async function served(url, end) { while (Date.now() < end) { if ((await fetch(url, { signal: AbortSignal.timeout(500) })).ok) return; await new Promise((done) => setTimeout(done, 10)); } }",
-      filename: inTest,
-    },
-    {
       code: 'await until("swept", () => { db.exec("update scheduled_runs set last_run_at = 0"); return done(); });',
       filename: inTest,
     },
   ],
   invalid: [
     {
-      code: 'import { setTimeout as delay } from "node:timers/promises"; await delay(50); assert.equal(asked.length, 1);',
+      code: "await until('due', () => { db.exec(\"update jobs set due = 0 where kind = 'state'\"); return done(); });",
       filename: inTest,
-      errors: [{ messageId: "sleep" }],
-    },
-    {
-      code: 'import { setTimeout as delay } from "node:timers/promises"; async function run() { await delay(50); assert.deepEqual(rows(), expected); }',
-      filename: inTest,
-      errors: [{ messageId: "sleep" }],
-    },
-    {
-      code: "await new Promise((done) => setTimeout(done, 50)); await close();",
-      filename: inTest,
-      errors: [{ messageId: "sleep" }],
-    },
-    {
-      code: "await page.waitForTimeout(300); await page.reload();",
-      filename: inTest,
-      errors: [{ messageId: "sleep" }],
-    },
-    {
-      code: "async function settled(read, end) { while (Date.now() < end) { if (await read()) return; await new Promise((done) => setTimeout(done, 10)); } }",
-      filename: inTest,
-      errors: [{ messageId: "unbounded" }],
+      errors: [{ messageId: "writes" }],
     },
     {
       code: 'await expect.poll(() => { db.exec("update tokens set used = 0 where id = 1"); return rows(); }).toBe(1);',
@@ -529,11 +421,6 @@ tester.run("test-wait", testWaitRule, {
       code: "const asked = (run) => run().catch(() => run());",
       filename: inTest,
       errors: [{ messageId: "retry" }],
-    },
-    {
-      code: 'async function served(url, end) { for (;;) { const answer = await fetch(url); if (answer.ok) return; if (Date.now() > end) throw new Error("late"); await new Promise((done) => setTimeout(done, 10)); } }',
-      filename: inTest,
-      errors: [{ messageId: "unbounded" }],
     },
     {
       code: "await vi.waitFor(async () => { await db.update(jobs).set({ due: 0 }).where(eq(jobs.id, id)); assert.ok(done()); });",

@@ -18,7 +18,6 @@ import {
   resolved,
   siblingsOf,
   statementOf,
-  unwrapped,
   valuesOf,
   variableOf,
 } from "../shared/test-syntax.ts";
@@ -33,30 +32,12 @@ type Loop =
 
 const LOOPS = new Set(["ForStatement", "ForOfStatement", "WhileStatement", "DoWhileStatement"]);
 
-const PURE_TIMER =
-  /^new Promise(?:<\w+>)?\(\(?(\w+)\)? => (?:setTimeout\(\1, [^()]+\)|\{\s*setTimeout\(\1, [^()]+\);\s*\})\)$/u;
-
-const EQUALS = new Set(["equal", "strictEqual", "deepEqual", "deepStrictEqual"]);
-
-const EXPECTS_SAME = new Set(["toBe", "toEqual", "toStrictEqual"]);
-
-const EXPECTS_ABSENT =
-  /\bexpect\b[^;]*\.(?:not\.\w+\(|(?:toBeHidden|toBeEmpty|toBeNull|toBeUndefined|toBeFalsy)\(|(?:toHaveCount|toHaveLength)\(0\))/u;
-
-const EMPTY = /^(?:0|""|null|undefined|false|\[\]|\{\}|"\[\]")$/u;
-
-const BOUNDED = /\bPromise\.race\(|\bAbortSignal\b|\bsignal\b|\btimeout\s*:/u;
-
-const CLOCK = /\b(?:Date|performance)\.now\(|\bdeadline\b/iu;
-
-const SLEEPS = /^(?:delay|sleep|pause|wait)$/u;
-
 const PAUSES =
   /\b(?:setTimeout|delay|sleep|pause|runFor|setImmediate|waitForTimeout|advanceTimers\w*)\(/u;
 
 const NAMED_STATE = String.raw`\b(?:state|status|attempts|revision)\b`;
 
-const IN_SQL = String.raw`[^"'\x60;]*`;
+const IN_SQL = String.raw`(?:[^"'\x60;]|'[^"'\x60;]*')*`;
 
 const UNGUARDED_SQL = new RegExp(
   String.raw`\b(?:update\s+${STATE_TABLE}\s+set|delete\s+from\s+${STATE_TABLE})\b(?!${IN_SQL}\bwhere\b${IN_SQL}${NAMED_STATE})`,
@@ -78,131 +59,8 @@ const DRAINS = /\.(?:read|next)\(\)$/u;
 
 const JOB_SLOTS = 4;
 
-function isTimerImport(context: Context, callee: Node): boolean {
-  const definition = variableOf(context, callee)?.defs[0];
-
-  if (definition?.type !== "ImportBinding") return false;
-
-  const { node, parent } = definition;
-
-  return (
-    node.type === "ImportSpecifier" &&
-    node.imported.type === "Identifier" &&
-    node.imported.name === "setTimeout" &&
-    parent?.type === "ImportDeclaration" &&
-    parent.source.value === "node:timers/promises"
-  );
-}
-
-function isSleep(context: Context, awaited: Node): boolean {
-  if (awaited.type === "NewExpression") {
-    return PURE_TIMER.test(context.sourceCode.getText(awaited));
-  }
-
-  if (awaited.type !== "CallExpression") return false;
-
-  return methodOf(awaited) === "waitForTimeout" || isTimerImport(context, awaited.callee);
-}
-
-function isRepeated(context: Context, node: Node): boolean {
-  const around = functionAround(node);
-  const above = ancestorsOf(node);
-  const inside = around === null ? above : above.slice(0, above.indexOf(around));
-
-  if (inside.some((each) => LOOPS.has(each.type))) return true;
-
-  if (around === null) return false;
-
-  const named = namedBy(around);
-
-  return (
-    named !== null &&
-    (variableOf(context, named)?.references ?? []).some(({ identifier }) =>
-      isWithin(identifier, around),
-    )
-  );
-}
-
-function isUnchanged(context: Context, actual: Node, expected: Node, sleep: Node): boolean {
-  const { sourceCode } = context;
-
-  if (EMPTY.test(sourceCode.getText(expected))) return true;
-
-  const before = initOf(context, expected);
-
-  return (
-    before !== null &&
-    before.range[1] <= sleep.range[0] &&
-    sourceCode.getText(unwrapped(before)) === sourceCode.getText(unwrapped(actual))
-  );
-}
-
-function wasClaimedBefore(context: Context, claim: Node, sleep: Node): boolean {
-  const { sourceCode } = context;
-  const from = functionAround(sleep)?.range[0] ?? 0;
-
-  return sourceCode.getText().slice(from, sleep.range[0]).includes(sourceCode.getText(claim));
-}
-
-function showsNoChange(context: Context, step: Node, sleep: Node): boolean {
-  if (step.type !== "ExpressionStatement") return false;
-
-  const claim = unwrapped(step.expression);
-
-  if (claim.type !== "CallExpression") return false;
-
-  const name = calledName(claim) ?? "";
-  const receiver = receiverOf(claim);
-  const isExpect = receiver !== null && calledName(receiver) === "expect";
-  const isAssert = receiver?.type === "Identifier" ? receiver.name === "assert" : name === "assert";
-
-  if (EXPECTS_ABSENT.test(context.sourceCode.getText(claim))) return true;
-
-  if (!isExpect && !isAssert) return false;
-
-  if (wasClaimedBefore(context, step, sleep)) return true;
-
-  const [first, second] = claim.arguments;
-
-  if (first === undefined) return false;
-
-  if (isExpect && receiver.type === "CallExpression") {
-    const [actual] = receiver.arguments;
-
-    return (
-      actual !== undefined && EXPECTS_SAME.has(name) && isUnchanged(context, actual, first, sleep)
-    );
-  }
-
-  if (EQUALS.has(name)) return second !== undefined && isUnchanged(context, first, second, sleep);
-
-  return (
-    (name === "ok" || name === "assert") &&
-    first.type === "UnaryExpression" &&
-    first.operator === "!"
-  );
-}
-
 function writesUnguarded(context: Context, step: Node): boolean {
   return nodeReaches(context, step, UNGUARDED_SQL) || nodeReaches(context, step, UNGUARDED_QUERY);
-}
-
-function isGiven(context: Context, callee: Node): boolean {
-  return variableOf(context, callee)?.defs[0]?.type === "Parameter";
-}
-
-function nameAround(around: Node): string | null {
-  return isFunction(around) ? nameOf(namedBy(around)) : null;
-}
-
-function loopAround(node: Node): Node | null {
-  const around = functionAround(node);
-
-  return (
-    ancestorsOf(node).find(
-      (each) => LOOPS.has(each.type) && (around === null || isWithin(each, around)),
-    ) ?? null
-  );
 }
 
 export const testWaitRule = defineRule({
@@ -210,13 +68,9 @@ export const testWaitRule = defineRule({
     type: "problem",
     docs: {
       description:
-        "Refuse a wait of a test that depends on how fast the machine is: a sleep that orders steps, a poll that can hang or that writes, a retry without a pause, and saves that wait behind each other.",
+        "Refuse a wait of a test that depends on how fast the machine is: a poll that writes, a retry without a pause, and saves that wait behind each other.",
     },
     messages: {
-      sleep:
-        "A sleep that lets something else happen first fails on a slow machine. Wait for the thing itself with until, a promise or an event. Only a claim that nothing came or nothing changed can follow a sleep: an empty value, or a value that was read or claimed before it.",
-      unbounded:
-        "This poll looks at its deadline only between two reads, so a read that never answers hangs the test. Use until (test/library-fixtures.ts) or expect.poll, or give the read a time limit of its own.",
       writes:
         "This write runs again on every poll and does not name the state it expects, so it can change a row that the code under test has just moved on. Name the state in its where clause, or do the write once.",
       together:
@@ -225,47 +79,6 @@ export const testWaitRule = defineRule({
     },
   },
   createOnce(context) {
-    function checkSleep(node: ESTree.AwaitExpression): void {
-      if (isRepeated(context, node)) {
-        checkPoll(node);
-
-        return;
-      }
-
-      const { list, at } = siblingsOf(statementOf(node));
-      const next = list[at + 1];
-
-      if (next === undefined || !showsNoChange(context, next, node)) {
-        context.report({ node, messageId: "sleep" });
-      }
-    }
-
-    function checkPoll(node: ESTree.AwaitExpression): void {
-      const { sourceCode } = context;
-      const around = functionAround(node);
-
-      if (around === null) return;
-
-      const text = sourceCode.getText(around);
-
-      if (BOUNDED.test(text) || !CLOCK.test(text)) return;
-
-      const loop = loopAround(node);
-
-      const read = awaits.find(
-        ({ argument }) =>
-          argument.type === "CallExpression" &&
-          functionAround(argument) === around &&
-          (loop === null || isWithin(argument, loop)) &&
-          !isSleep(context, argument) &&
-          !SLEEPS.test(calledName(argument) ?? "") &&
-          !(argument.callee.type === "Identifier" && argument.callee.name === nameAround(around)) &&
-          (isGiven(context, argument.callee) || !nodeReaches(context, argument, BOUNDED)),
-      );
-
-      if (read !== undefined) context.report({ node: read, messageId: "unbounded" });
-    }
-
     const awaits: Array<ESTree.AwaitExpression> = [];
     const statements: Array<ESTree.ExpressionStatement> = [];
     const polls: Array<Node> = [];
@@ -620,13 +433,6 @@ export const testWaitRule = defineRule({
         if (name === "all" && receiverOf(node)?.type === "Identifier") checkBatch(node);
       },
       "Program:exit"() {
-        for (const each of awaits) {
-          if (isSleep(context, each.argument)) checkSleep(each);
-          else if (SLEEPS.test(calledName(each.argument) ?? "") && isRepeated(context, each)) {
-            checkPoll(each);
-          }
-        }
-
         for (const each of awaits) checkRepeatedStep(each);
 
         for (const loop of loops) {

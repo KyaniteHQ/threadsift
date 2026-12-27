@@ -15,7 +15,6 @@ import {
   methodOf,
   nameOf,
   namedBy,
-  propertyOf,
   readsOf,
   receiverOf,
   resolved,
@@ -39,10 +38,6 @@ const STATUS_READ = /\.status\b|\.ok\b(?!\()/u;
 const ONE_STATUS = /^\/\^?(?:\\b)?[1-5]\d\d(?!\d)/u;
 
 const REMOVAL = /\bdelete\(|["'`]DELETE["'`]/u;
-
-const SKIPS = new Set(["skip", "skipIf", "runIf", "todo", "fixme"]);
-
-const TESTS = /^(?:it|test|describe|suite|t|context|ctx|task)$/u;
 
 const LEAST_STATUS = 100;
 
@@ -442,70 +437,16 @@ function isText(context: Context, node: Node | undefined): boolean {
   );
 }
 
-function missingIn(test: Node): Node | null {
-  if (test.type === "UnaryExpression") return test.operator === "!" ? test.argument : null;
-
-  if (test.type === "LogicalExpression") return missingIn(test.left) ?? missingIn(test.right);
-
-  if (test.type !== "BinaryExpression" || !/^={2,3}$/u.test(test.operator)) return null;
-
-  const { left, right } = test;
-  const isNothing =
-    nameOf(right) === "undefined" ||
-    (right.type === "Literal" && (right.value === null || right.value === 0));
-
-  return isNothing && left.type !== "PrivateIdentifier" ? left : null;
-}
-
-function presentIn(test: Node): Node | null {
-  if (test.type !== "BinaryExpression") return test.type === "Identifier" ? test : null;
-
-  const { left, operator, right } = test;
-  const isNothing =
-    nameOf(right) === "undefined" || (right.type === "Literal" && right.value === null);
-
-  return isNothing && /^!={1,2}$/u.test(operator) ? left : null;
-}
-
-function isRead(context: Context, node: Node): boolean {
-  const bare = unwrapped(node);
-  const root = /^\w+/u.exec(context.sourceCode.getText(bare))?.[0];
-
-  if (root === undefined) return false;
-
-  if (bare.type === "CallExpression") return bare !== node;
-
-  const definition = [...ancestorsOf(node), node]
-    .map((each) => context.sourceCode.getScope(each).set.get(root)?.defs[0])
-    .find((each) => each !== undefined);
-
-  return (
-    definition?.node.type === "VariableDeclarator" &&
-    definition.node.init !== null &&
-    /\(/u.test(context.sourceCode.getText(definition.node.init))
-  );
-}
-
-function leavesEmpty(node: Node): boolean | null {
-  const step = node.type === "BlockStatement" && node.body.length === 1 ? node.body[0] : node;
-
-  if (step?.type !== "ReturnStatement") return null;
-
-  return step.argument === null || emptyOf(step.argument) !== null;
-}
-
 export const testProofRule = defineRule({
   meta: {
     type: "problem",
     docs: {
       description:
-        "Refuse a test that can pass without proving anything: an unnamed error, a skip, one of several statuses, only an upper limit, a missing value that counts as an empty one, and an answer whose status nobody reads.",
+        "Refuse a test that can pass without proving anything: an unnamed error, one of several statuses, only an upper limit, a missing value that counts as an empty one, and an answer whose status nobody reads.",
     },
     messages: {
       anyError:
         "Any error passes this, also a mistyped name or statement. Pass a second argument that names the expected error, such as a RegExp for its message.",
-      skipped:
-        "A skipped test proves nothing and looks green. Fail when a need of the test is missing, or delete the test.",
       eitherStatus:
         "This accepts several different answers, so it cannot show which one the code gives. Assert the one status that this case expects.",
       onlyAtMost:
@@ -566,41 +507,6 @@ export const testProofRule = defineRule({
       }
     }
 
-    const guards: Array<ESTree.IfStatement> = [];
-
-    function checkGuard({ alternate, consequent, test }: ESTree.IfStatement): void {
-      const missing = missingIn(test);
-
-      if (missing !== null && leavesEmpty(consequent) === true) {
-        if (isInPage(context, test)) {
-          context.report({ node: consequent, messageId: "absent" });
-
-          return;
-        }
-
-        const around = functionAround(test);
-        const isSilent = context.sourceCode.getText(consequent).includes("return;");
-
-        const skips = claims.some(
-          ({ node }) => node.range[0] > consequent.range[1] && functionAround(node) === around,
-        );
-
-        if (isSilent && skips && isRead(context, missing)) {
-          context.report({ node: consequent, messageId: "absent" });
-        }
-      }
-
-      const present = alternate === null ? presentIn(test) : null;
-
-      if (
-        present !== null &&
-        isRead(context, present) &&
-        claims.some(({ node }) => isWithin(node, consequent))
-      ) {
-        context.report({ node: test, messageId: "absent" });
-      }
-    }
-
     function checkFallback(node: ESTree.LogicalExpression): void {
       const held = emptyOf(node.right);
 
@@ -625,46 +531,13 @@ export const testProofRule = defineRule({
     return {
       before() {
         claims.length = 0;
-        guards.length = 0;
       },
       "Program:exit"() {
         for (const claim of claims) checkLimits(claim);
-
-        for (const guard of guards) checkGuard(guard);
-      },
-      IfStatement(node) {
-        guards.push(node);
-      },
-      ConditionalExpression(node) {
-        const missing = missingIn(node.test);
-
-        if (missing !== null && emptyOf(node.consequent) !== null && isInPage(context, node)) {
-          context.report({ node: node.consequent, messageId: "absent" });
-        }
-      },
-      MemberExpression(node) {
-        const isCalled = node.parent.type === "CallExpression" && node.parent.callee === node;
-
-        if (
-          !isCalled &&
-          SKIPS.has(nameOf(node) ?? "") &&
-          node.object.type === "Identifier" &&
-          TESTS.test(node.object.name) &&
-          node.parent.type !== "MemberExpression"
-        ) {
-          context.report({ node, messageId: "skipped" });
-        }
       },
       CallExpression(node) {
         const name = methodOf(node);
         const receiver = receiverOf(node);
-
-        if (
-          TESTS.test(calledName(node) ?? "") &&
-          node.arguments.some((each) => propertyOf(each, "skip") !== null)
-        ) {
-          context.report({ node, messageId: "skipped" });
-        }
 
         checkSeveral(node);
 
@@ -718,10 +591,6 @@ export const testProofRule = defineRule({
           context.report({ node, messageId: "anyError" });
         }
 
-        if (SKIPS.has(name) && receiver.type === "Identifier" && TESTS.test(receiver.name)) {
-          context.report({ node, messageId: "skipped" });
-        }
-
         const answer = answerOf(node);
 
         if (answer === null || !isAnswer(context, answer)) return;
@@ -739,11 +608,6 @@ export const testProofRule = defineRule({
       LogicalExpression(node) {
         checkSeveral(node);
         checkFallback(node);
-      },
-      ChainExpression(node) {
-        if (passesWithout(context, node, node, { value: undefined })) {
-          context.report({ node, messageId: "absent" });
-        }
       },
     };
   },

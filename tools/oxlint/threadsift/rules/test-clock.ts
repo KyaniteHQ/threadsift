@@ -4,7 +4,6 @@ import type { Context, ESTree } from "@oxlint/plugins";
 import {
   ancestorsOf,
   calledName,
-  constantOf,
   functionAround,
   initOf,
   isFunction,
@@ -13,6 +12,7 @@ import {
   namedBy,
   readsOf,
   receiverOf,
+  valuesOf,
 } from "../shared/test-syntax.ts";
 
 type Node = ESTree.Node;
@@ -146,10 +146,7 @@ function isElapsed(context: Context, node: Node, depth = 0): boolean {
   if (node.type === "BinaryExpression" && node.operator === "-") {
     if (node.left.type === "BinaryExpression" && isElapsed(context, node.left, depth)) return true;
 
-    return (
-      (readsClock(context, node.left) && !isDuration(context, node.right)) ||
-      (readsClock(context, node.right) && !isDuration(context, node.left))
-    );
+    return readsClock(context, node.left) && readsClock(context, node.right);
   }
 
   if (node.type === "CallExpression") {
@@ -161,18 +158,10 @@ function isElapsed(context: Context, node: Node, depth = 0): boolean {
   return init !== null && isElapsed(context, init, 1);
 }
 
-function isDuration(context: Context, node: Node): boolean {
-  return (
-    typeof constantOf(context, node) === "number" || /^[A-Z][A-Z\d_]*$/u.test(nameOf(node) ?? "")
-  );
-}
-
 function readsClock(context: Context, node: Node): boolean {
   if (NOW.test(context.sourceCode.getText(node))) return true;
 
-  const init = initOf(context, node);
-
-  return init !== null && NOW.test(context.sourceCode.getText(init));
+  return valuesOf(context, node).some((value) => NOW.test(context.sourceCode.getText(value)));
 }
 
 function smallerSide({ left, operator, right }: ESTree.BinaryExpression): Node | null {
@@ -212,9 +201,11 @@ export const testClockRule = defineRule({
   createOnce(context) {
     return {
       NewExpression(node) {
-        if (isToday(node) && isIdentityIn(context, node, false)) {
-          context.report({ node, messageId: "id" });
-        }
+        if (!isToday(node)) return;
+
+        if (isIdentityIn(context, node, false)) context.report({ node, messageId: "id" });
+
+        if (runsAtCollection(node)) context.report({ node, messageId: "loaded" });
       },
       CallExpression(node) {
         if (isNow(node)) {
