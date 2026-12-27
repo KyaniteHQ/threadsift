@@ -105,7 +105,7 @@ function Actions({
 }
 
 function useSaveButton(
-  { canSave, save }: Readonly<{ canSave: boolean; save: () => void }>,
+  { canSave, save }: Readonly<Pick<ReturnType<typeof useNote>, "canSave" | "save">>,
   offered: boolean,
   field: RefObject<HTMLTextAreaElement | null>,
 ): () => void {
@@ -155,9 +155,7 @@ function useNoteBox({
   return { field, note, offered, change, saveFromButton };
 }
 
-export function NoteBox(
-  props: Readonly<{ itemId: number; read: NoteView; saved: (itemRevision: number) => void }>,
-) {
+export function NoteBox(props: Parameters<typeof useNoteBox>[0]) {
   const heading = useId();
   const { field, note, offered, change, saveFromButton } = useNoteBox(props);
 

@@ -49,11 +49,7 @@ function useFirstRead(key: string, setState: SetTopicState, ticket: Ticket) {
 
 function useLoadMore(
   key: string,
-  {
-    setState,
-    ticket,
-    state,
-  }: Readonly<{ setState: SetTopicState; ticket: Ticket; state: TopicState }>,
+  { setState, ticket, state }: Parameters<typeof useTopicRefresh>[1],
 ) {
   const latest = useLatest(state);
 

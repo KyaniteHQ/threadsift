@@ -222,7 +222,7 @@ function useEnding(
   reconcile: (id: number) => void,
 ) {
   const end = useCallback(
-    (action: "cancel" | "resume", request: (id: number) => Promise<void>) => {
+    (action: Exclude<Action, "choose">, request: (id: number) => Promise<void>) => {
       const current = latest.current;
 
       if (current === null || current.state === "none" || current.state === "done") return;

@@ -1,4 +1,4 @@
-import type { UnfilteredCause } from "../../../src/core/contract/comment-view.ts";
+import type { CommentsView, UnfilteredCause } from "../../../src/core/contract/comment-view.ts";
 import type { DigestFailure } from "../../../src/core/contract/digest-failure.ts";
 import { collapsed, groupedNumber } from "../../../src/core/contract/format.ts";
 import { CONTEXT_CODE_POINTS } from "../../../src/core/contract/highlight-anchor.ts";
@@ -190,7 +190,7 @@ export function removeNamed(exact: string): string {
 }
 
 export function archiveNote(
-  { at, withPost }: Readonly<{ at: number; withPost: boolean }>,
+  { at, withPost }: Readonly<NonNullable<CommentsView["archive"]>>,
   now: number,
 ): string {
   return filled(withPost ? ARCHIVE_NOTE : ARCHIVE_COMMENTS_NOTE, { date: dateLabel(at, now) });

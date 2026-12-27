@@ -1,13 +1,12 @@
 import { useMemo } from "react";
+import type { ComponentProps } from "react";
 
 import { PAGE } from "../base/pages.ts";
 import type { LibraryState } from "../base/pages.ts";
-import type { Route } from "../base/routing.ts";
 import { screenTitle } from "../frame/screens.ts";
 import type { SignOutOwner } from "../frame/shell-context.ts";
 import { Announcement } from "../kit/Announcement.tsx";
 import { useAnnouncement } from "../kit/use-announcement.ts";
-import type { Look } from "../look/look.ts";
 import {
   BotSetupPage,
   HighlightsPage,
@@ -27,7 +26,7 @@ function PageContent({
   look,
   arrived,
   route,
-}: Readonly<{ screen: LibraryState; look: Look; arrived: boolean; route: Route }>) {
+}: ComponentProps<typeof Library> & Readonly<{ screen: LibraryState }>) {
   switch (screen.name) {
     case "settings":
       return <SettingsPage />;

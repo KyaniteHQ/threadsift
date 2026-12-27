@@ -166,7 +166,7 @@ export function refusalLabel(code: RestoreErrorCode): string {
 function pausedLabel({
   resumable,
   libraryEmpty,
-}: Readonly<{ resumable: boolean; libraryEmpty: boolean }>): string {
+}: Readonly<Extract<RestoreStatus, { state: "paused" }>>): string {
   if (libraryEmpty) return resumable ? GAVE_UP_EMPTY : GAVE_UP_EMPTY_NO_ZIP;
 
   return resumable ? GAVE_UP : GAVE_UP_NO_ZIP;

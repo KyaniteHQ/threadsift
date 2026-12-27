@@ -5,7 +5,12 @@ import {
   VaultInputSchema,
   VaultVerifyInputSchema,
 } from "../../../src/core/contract/vault-contract.ts";
-import type { VaultRefusal, VaultView } from "../../../src/core/contract/vault-contract.ts";
+import type {
+  GithubVaultInput,
+  VaultInput,
+  VaultRefusal,
+  VaultView,
+} from "../../../src/core/contract/vault-contract.ts";
 import { useField } from "../base/use-form.ts";
 import type { FieldState } from "../base/use-form.ts";
 import { useActionForm } from "../kit/use-settings-action.ts";
@@ -59,9 +64,9 @@ const FIELD_OF = {
 } satisfies Readonly<Record<VaultRefusal["reason"], FormFieldKey | null>>;
 
 type Action = "save" | "verify" | "remove";
-type Draft =
-  | Readonly<{ mode: "github"; repository: string; branch: string; token: string }>
-  | Readonly<{ mode: "folder"; folder: string }>;
+type Draft = Readonly<
+  (GithubVaultInput & { mode: "github" }) | Extract<VaultInput, { mode: "folder" }>
+>;
 type Mode = Draft["mode"];
 
 const FAILED = {
@@ -230,7 +235,7 @@ function invalidField(field: PropertyKey | undefined, fields: Draft) {
   return { kind: "field", field: key, text: texts[key] } as const;
 }
 
-function sendObsidian(action: "save" | "verify", fields: Draft) {
+function sendObsidian(action: Exclude<Action, "remove">, fields: Draft) {
   if (action === "save") {
     const input = VaultInputSchema.safeParse(fields);
     return input.success

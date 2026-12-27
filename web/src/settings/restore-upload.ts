@@ -15,7 +15,7 @@ export type StatusRead =
   | Readonly<{ kind: "failed" }>
   | Readonly<{ kind: "superseded" }>;
 
-interface UploadSteps {
+export interface UploadSteps {
   readonly progress: (progress: Progress) => void;
   readonly refresh: () => Promise<StatusRead>;
   readonly follow: (id: number) => void;
@@ -24,12 +24,9 @@ interface UploadSteps {
 
 type Chosen = Readonly<Pick<File, "name" | "size" | "lastModified" | "slice">>;
 
-interface Target {
-  readonly id: number;
-  readonly parts: number;
-  readonly partBytes: number;
-  readonly received: ReadonlyArray<number>;
-}
+type Uploading = Extract<RestoreStatus, { state: "uploading" }>;
+
+type Target = Readonly<Pick<Uploading, "id" | "parts" | "partBytes" | "received">>;
 
 type Prepared =
   | Readonly<{ kind: "ready"; target: Target }>
@@ -39,11 +36,7 @@ function failure(text: string): Outcome {
   return { kind: "error", text };
 }
 
-function resumed(
-  database: string,
-  file: Chosen,
-  view: Extract<RestoreStatus, { state: "uploading" }>,
-): Prepared {
+function resumed(database: string, file: Chosen, view: Uploading): Prepared {
   const { id, parts, partBytes, received } = view;
 
   if (view.database !== database) {

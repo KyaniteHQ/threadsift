@@ -26,7 +26,7 @@ export const SETTING_TITLES = {
   tokens: "Agent tokens",
 } as const satisfies Record<SettingId, string>;
 
-interface SettingGroup {
+export interface SettingGroup {
   readonly name: string;
   readonly ids: ReadonlyArray<SettingId>;
 }

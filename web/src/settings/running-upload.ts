@@ -1,6 +1,6 @@
 import { createListeners } from "../base/listeners.ts";
 import type { Outcome } from "../kit/use-settings-action.ts";
-import type { Progress } from "./restore-upload.ts";
+import type { Progress, UploadSteps } from "./restore-upload.ts";
 
 export interface RunningUpload {
   readonly database: string;
@@ -9,10 +9,7 @@ export interface RunningUpload {
   readonly ended: Promise<Outcome | null>;
 }
 
-interface UploadReport {
-  readonly follow: (id: number) => void;
-  readonly progress: (progress: Progress) => void;
-}
+type UploadReport = Pick<UploadSteps, "follow" | "progress">;
 
 let running: RunningUpload | null = null;
 
