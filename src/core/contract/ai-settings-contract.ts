@@ -130,12 +130,16 @@ const MODEL_UNLISTED_REASONS = [
 
 export type ModelUnlistedReason = (typeof MODEL_UNLISTED_REASONS)[number];
 
+const ModelIdSchema = z.string().min(1).max(AI_MODEL_MAX);
+
+const EffortsSchema = z.array(z.string().min(1)).readonly().optional();
+
 const ModelOptionSchema = z
   .object({
-    id: z.string().min(1).max(AI_MODEL_MAX),
+    id: ModelIdSchema,
     label: z.string().min(1).optional(),
-    runs: z.string().min(1).max(AI_MODEL_MAX).optional(),
-    efforts: z.array(z.string().min(1)).readonly().optional(),
+    runs: ModelIdSchema.optional(),
+    efforts: EffortsSchema,
   })
   .readonly();
 
@@ -143,8 +147,8 @@ export type ModelOption = z.infer<typeof ModelOptionSchema>;
 
 const UnsetModelSchema = z
   .object({
-    id: z.string().min(1).max(AI_MODEL_MAX).optional(),
-    efforts: z.array(z.string().min(1)).readonly().optional(),
+    id: ModelIdSchema.optional(),
+    efforts: EffortsSchema,
   })
   .readonly();
 
@@ -157,7 +161,7 @@ export const ModelListSchema = z.union([
       source: z.enum(MODEL_LIST_SOURCES),
       models: z.array(ModelOptionSchema).readonly(),
       unset: UnsetModelSchema.optional(),
-      typedEfforts: z.array(z.string().min(1)).readonly().optional(),
+      typedEfforts: EffortsSchema,
     })
     .readonly(),
   z.object({ kind: z.literal("unlisted"), reason: z.enum(MODEL_UNLISTED_REASONS) }).readonly(),

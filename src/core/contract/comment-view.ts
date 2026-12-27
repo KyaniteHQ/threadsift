@@ -183,10 +183,6 @@ interface ThreadCounts {
   readonly reported: number | null;
 }
 
-function totalOf({ reported, received }: Readonly<Pick<ThreadCounts, "reported" | "received">>) {
-  return Math.max(reported ?? 0, received);
-}
-
 type Standing = "absent" | "removed" | "kept" | "unfiltered";
 
 function standingOf(
@@ -200,8 +196,8 @@ function standingOf(
   return shown === 0 ? "removed" : "unfiltered";
 }
 
-function visibleOf(counts: Readonly<ThreadCounts>) {
-  return { shown: counts.shown, total: totalOf(counts) };
+function visibleOf({ shown, reported, received }: Readonly<ThreadCounts>) {
+  return { shown, total: Math.max(reported ?? 0, received) };
 }
 
 function keptOf(counts: Readonly<ThreadCounts>) {
