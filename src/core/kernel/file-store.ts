@@ -52,7 +52,7 @@ export function checkedFileStore(backend: Readonly<FileBackend>): FileStore {
       return body;
     },
     delete: async (keys) => {
-      await backend.delete(Array.from(keys, (key) => requireStoredKey(key)));
+      await backend.delete(keys.map((key) => requireStoredKey(key)));
     },
     list: async (prefix, cursor, limit) => {
       const checkedLimit = requireListLimit(limit);

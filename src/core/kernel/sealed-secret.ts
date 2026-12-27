@@ -8,6 +8,8 @@ export const LEGACY_SEAL_TAG = "v1";
 
 const BOUND_SEAL_TAG = "v2";
 
+type SealTag = typeof LEGACY_SEAL_TAG | typeof BOUND_SEAL_TAG;
+
 export const SEALED_AS = {
   providerKey: "provider-key",
   grokBotKey: "grok-bot-key",
@@ -42,7 +44,7 @@ function boundTo(binding: Binding): Uint8Array<ArrayBuffer> {
   return new TextEncoder().encode(["threadsift/sealed", ...binding].join("/"));
 }
 
-function partsOf(value: string, version: typeof LEGACY_SEAL_TAG | typeof BOUND_SEAL_TAG) {
+function partsOf(value: string, version: SealTag) {
   const [tag, iv, encrypted, extra] = value.split(".");
 
   if (tag !== version || iv === undefined || encrypted === undefined || extra !== undefined) {
@@ -62,7 +64,7 @@ export async function sealedSecrets(configured: string | undefined) {
 
   const decrypted = async (
     value: string,
-    version: typeof LEGACY_SEAL_TAG | typeof BOUND_SEAL_TAG,
+    version: SealTag,
     additionalData: Uint8Array<ArrayBuffer> | null,
   ): Promise<string | null> => {
     try {
