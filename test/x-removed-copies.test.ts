@@ -37,7 +37,7 @@ const PARTS = {
   },
 } as const;
 
-const PART_NAMES = ["plain", "quoted", "followUp", "kept", "own"] as const;
+const PART_NAMES = ["quoted", "plain", "followUp", "kept", "own"] as const;
 
 type Part = (typeof PART_NAMES)[number];
 
@@ -273,15 +273,18 @@ async function faultsOf(
 
   if (part === undefined) return [];
 
-  const { db } = instance.core;
   const { id } = PARTS[part];
-  const asked = (await storedPostIds(db)).includes(id);
+  const asked = (await storedPostIds(instance.core.db)).includes(id);
 
   await readyExport(instance);
 
   const marks = marksOf(instance);
 
-  await appliedUnderLease(instance, [{ id, action: "delete" }], Date.now());
+  const failed = await appliedUnderLease(instance, [{ id, action: "delete" }], Date.now()).then(
+    () => [],
+    (error: unknown) => [`the removal of ${part} failed with ${String(error)}`],
+  );
+
   await idle(instance);
 
   const kept = marksOf(instance);
@@ -294,6 +297,7 @@ async function faultsOf(
 
   return [
     ...(asked ? [] : [`${part} is not among the posts that the Daily check asks X about`]),
+    ...failed,
     ...lost.map((mark) => `${part} took the Highlight on "${mark}" along`),
     ...(await placesOf(instance, [part])).map((place) => `${part} is still in ${place}`),
     ...(await faultsOf(instance, rest)),
@@ -340,14 +344,15 @@ describe("an X post that X reports gone", () => {
     assert.deepEqual(await faultsOf(instance, ["plain", "kept"]), []);
   });
 
-  it("leaves no copy of a quoted post that a later read left out", async (t) => {
+  it("leaves no copy of a quoted post that a later read left out, also after a newer Digest", async (t) => {
     const instance = await readAndDigested(t);
     const { saved } = xClient(instance);
-    const digest = { ...DIGEST, topic: TOPIC, keptComments: [] };
 
+    instance.database.exec("delete from settings");
     await saved(withoutTheQuote());
     await idle(instance);
-    await saved({ ...withoutTheQuote(), digest });
+    assert.ok((await storedPostIds(instance.core.db)).includes(PARTS.quoted.id));
+    await saved({ ...withoutTheQuote(), digest: { ...DIGEST, topic: TOPIC, keptComments: [] } });
     await idle(instance);
     assert.ok((await placesOf(instance, ["quoted"])).includes("highlights.exact"));
     assert.deepEqual(await faultsOf(instance, ["quoted"]), []);
