@@ -1,26 +1,15 @@
+import type { SuppliedDigest } from "../../src/core/contract/digest-schema.ts";
+import type { SuppliedPage } from "../../src/core/contract/supplied-page.ts";
 import type { PictureName } from "./pictures.ts";
 
 export type Ids = Readonly<Record<string, number>>;
-
-type Digest = {
-  readonly title: string;
-  readonly topic: string;
-  readonly tags: ReadonlyArray<string>;
-  readonly summary: string;
-  readonly keyPoints: ReadonlyArray<string>;
-  readonly keptComments?: ReadonlyArray<string>;
-};
 
 export interface SeedItem {
   readonly key: string;
   readonly url: string;
   readonly content?: string;
-  readonly page?: {
-    readonly markdown: string;
-    readonly title: string;
-    readonly author: string;
-  };
-  readonly digest: Digest;
+  readonly page?: SuppliedPage;
+  readonly digest: Readonly<SuppliedDigest>;
   readonly picture?: PictureName;
 }
 

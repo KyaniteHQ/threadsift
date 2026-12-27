@@ -3,6 +3,7 @@ import { createHmac, createSign, randomUUID } from "node:crypto";
 import { z } from "zod";
 
 import { describeAnswer } from "./extension-store-error.ts";
+import type { ErrorAnswer } from "./extension-store-error.ts";
 import { ReleaseError } from "./release-versions.ts";
 
 const ENVIRONMENT = "extension-stores";
@@ -121,10 +122,8 @@ export function firefoxAuthorization(access: Readonly<StoreAccess>): string {
   return `JWT ${token}`;
 }
 
-export interface StoreAnswer {
-  readonly status: number;
+export interface StoreAnswer extends ErrorAnswer {
   readonly ok: boolean;
-  readonly text: string;
 }
 
 export async function attempted(call: Readonly<StoreCall>): Promise<StoreAnswer> {

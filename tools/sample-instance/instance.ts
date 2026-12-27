@@ -146,10 +146,7 @@ function spawnServer(root: string, scratch: string, port: number, code: string):
   };
 }
 
-async function signIn(
-  base: string,
-  code: string,
-): Promise<{ readonly cookie: string; readonly ownerKey: string }> {
+async function signIn(base: string, code: string): Promise<Pick<Instance, "cookie" | "ownerKey">> {
   const setup = await fetch(`${base}/api/setup`, {
     method: "POST",
     headers: { "content-type": "application/json", origin: base },

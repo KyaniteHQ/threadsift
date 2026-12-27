@@ -4,7 +4,7 @@ import { collapsed } from "../src/core/contract/format.ts";
 
 const FIELD_CHARACTERS = 500;
 
-interface ErrorAnswer {
+export interface ErrorAnswer {
   readonly status: number;
   readonly text: string;
 }

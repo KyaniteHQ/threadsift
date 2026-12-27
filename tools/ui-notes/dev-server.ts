@@ -7,6 +7,7 @@ import { createServer } from "vite";
 import type { Plugin, ProxyOptions, ViteDevServer } from "vite";
 
 import { errnoCodeOf } from "../../src/core/kernel/failure-log.ts";
+import type { Instance } from "../sample-instance/instance.ts";
 import type { Stoppable } from "./stop-deadline.ts";
 
 export const APP_PORT = 5174;
@@ -120,7 +121,7 @@ export async function requireAppPort(): Promise<void> {
 
 export async function startDevServer(
   root: string,
-  instance: { readonly base: string; readonly cookie: string },
+  instance: Pick<Instance, "base" | "cookie">,
   allowedHost: string,
 ): Promise<Stoppable> {
   const server = await withoutExitHook(() =>
