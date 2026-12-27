@@ -53,11 +53,7 @@ interface TaskOrigin {
 
 type SavedConfig = Readonly<Extract<ModelAi, { readiness: "ready" }>["config"]>;
 
-function originOf(config: Readonly<AiConnection>): TaskOrigin {
-  return { executor: config.kind, provider: config.provider, model: config.model };
-}
-
-function unavailableOriginOf(config: SavedConfig): TaskOrigin {
+function originOf(config: SavedConfig | Readonly<AiConnection>): TaskOrigin {
   return { executor: config.kind, provider: config.provider, model: config.model ?? null };
 }
 
@@ -108,13 +104,13 @@ async function notStarted(ports: AiPorts, owner: Readonly<TaskOwner> | null): Pr
   return owner !== null && (await guardHolds(ports.db, ownedCall(owner))) ? RUN_AGAIN : CLAIM_LOST;
 }
 
-async function refusedAsLoaded<Refusal>(
+async function refusedAsLoaded(
   ports: AiPorts,
-  refusal: Refusal,
+  refusal: Readonly<AiRefused>,
   owner: Readonly<TaskOwner> | null,
-): Promise<Refusal | NotStarted> {
+): Promise<(AiRefused & { readonly taskId: null }) | NotStarted> {
   return owner === null || (await guardHolds(ports.db, settingsAsLoaded(owner.revision)))
-    ? refusal
+    ? { ...refusal, taskId: null }
     : RUN_AGAIN;
 }
 
@@ -150,18 +146,18 @@ export async function runAiTask<Result>(
   attempt?: AbortSignal,
 ): Promise<TaskResult<Result> | NotStarted> {
   if (ai.readiness !== "ready") {
-    return refusedAsLoaded(ports, { ...refusedAi(ai.readiness), taskId: null }, owner);
+    return refusedAsLoaded(ports, refusedAi(ai.readiness), owner);
   }
 
   const config = executionConfig(ports, ai.config);
 
-  if (config?.kind === "refused") return refusedAsLoaded(ports, { ...config, taskId: null }, owner);
+  if (config?.kind === "refused") return refusedAsLoaded(ports, config, owner);
   if (config?.kind === "http" && !allowsUrl(ports.ai, config.baseUrl)) {
-    return refusedAsLoaded(ports, { ...refusedAi("refused"), taskId: null }, owner);
+    return refusedAsLoaded(ports, refusedAi("refused"), owner);
   }
   const text = definition.prepareInput(input.text);
 
-  const origin = config === null ? unavailableOriginOf(ai.config) : originOf(config);
+  const origin = originOf(config ?? ai.config);
   const task = await startTask(ports, definition.kind, input, origin, owner);
 
   if (task === null) return notStarted(ports, owner);

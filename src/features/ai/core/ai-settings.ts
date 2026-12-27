@@ -56,14 +56,15 @@ export async function prepareAiSettings(ports: SettingsPorts, input: Readonly<Mo
       } as const);
 }
 
-type Prepared = Exclude<
+export type PreparedSave = Exclude<
   Awaited<ReturnType<typeof prepareAiSettings>>,
   { readonly kind: "refused" | "recommendation-unavailable" }
 >;
 
-export type PreparedSave = Prepared;
-
-export function providerWrites(db: Database, { row, replacesBot }: Readonly<Prepared>): JobWrites {
+export function providerWrites(
+  db: Database,
+  { row, replacesBot }: Readonly<PreparedSave>,
+): JobWrites {
   return [
     db.insert(settings).values(row).onConflictDoUpdate({ target: settings.id, set: row }),
     ...(replacesBot ? leaveGrokBotWrites(db, Date.now()) : []),

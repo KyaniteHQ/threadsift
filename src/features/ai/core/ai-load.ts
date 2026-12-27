@@ -37,6 +37,10 @@ export type LoadedAi = Snapshot &
       })
   );
 
+function storedIn(row: Readonly<typeof settings.$inferSelect> | undefined): Stored | undefined {
+  return row === undefined ? undefined : StoredSettingsSchema.parse(row);
+}
+
 export async function loadAiConfig(ports: AiPorts): Promise<LoadedAi> {
   const [[row], [counter], [bot]] = await ports.db.batch([
     ports.db.select().from(settings).where(eq(settings.id, 1)),
@@ -46,7 +50,7 @@ export async function loadAiConfig(ports: AiPorts): Promise<LoadedAi> {
 
   if (counter === undefined) throw new UninitializedDatabase("ai_settings_revision");
 
-  const saved = row === undefined ? undefined : StoredSettingsSchema.parse(row);
+  const saved = storedIn(row);
   const snapshot = { sealer: ports.secrets, revision: counter.revision, saved };
 
   if (saved === undefined) return { ...snapshot, provider: null, readiness: "not-configured" };
@@ -93,10 +97,7 @@ export async function loadSavedKey(
   scope: Readonly<{ provider: HttpProvider; baseUrl: string }>,
 ): Promise<string | undefined> {
   const [row] = await ports.db.select().from(settings).where(eq(settings.id, 1));
-  const sealed = sealedKeyFor(
-    row === undefined ? undefined : StoredSettingsSchema.parse(row),
-    scope,
-  );
+  const sealed = sealedKeyFor(storedIn(row), scope);
   const sealer = ports.secrets;
 
   if (sealed === null || sealer === null) return undefined;

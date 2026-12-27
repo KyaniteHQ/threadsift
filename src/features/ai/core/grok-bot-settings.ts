@@ -127,11 +127,11 @@ export async function saveGrokBot(
     requeuingDigests(ports.db, grokBotChosen()),
   ]);
 
-  if (written) ports.jobs.wake();
+  if (!written) return { kind: "changed" };
 
-  if (written) return { kind: "saved", view: await readGrokBot(ports) };
+  ports.jobs.wake();
 
-  return { kind: "changed" };
+  return { kind: "saved", view: await readGrokBot(ports) };
 }
 
 export async function removeGrokBot(

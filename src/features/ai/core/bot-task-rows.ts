@@ -1,6 +1,5 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
-import type { BatchItem } from "drizzle-orm/batch";
 
 import {
   abandonedBotTasks,
@@ -14,6 +13,7 @@ import {
 import { GROK_BOT_EXECUTOR, UNANSWERED } from "../../../core/ai-tasks/ai-task-state.ts";
 import type { AiTaskRow } from "../../../core/ai-tasks/ai-task-state.ts";
 import { GROK_BOT_WAIT } from "../../../core/contract/job-contract.ts";
+import type { JobWrites } from "../../../core/jobs/job-outcome.ts";
 import { holding } from "../../../core/jobs/job-rows.ts";
 import { wokenJob, wokenWaits } from "../../../core/jobs/job-waiting.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -21,8 +21,6 @@ import { guardHolds, guardedBatch } from "../../../core/kernel/guards.ts";
 import { aiTasks } from "../../../core/schema/schema.ts";
 import type { JobClaim } from "../../../core/schema/schema.ts";
 import { TIMED_OUT, isRunning, resendRequested } from "./ai-task-progress.ts";
-
-type Held = JobClaim;
 
 export async function latestTask(db: Database, jobId: number): Promise<AiTaskRow | null> {
   const [task] = await db
@@ -49,7 +47,7 @@ export function latestTaskTimedOut(jobId: number, kind: string) {
 
 export async function renewedCredential(
   db: Database,
-  job: Readonly<Held>,
+  job: Readonly<JobClaim>,
   { taskId, callbackHash }: Readonly<{ taskId: number; callbackHash: string }>,
 ): Promise<boolean> {
   const [renewed] = await credentialRenewed(db, taskId, callbackHash, holding(job));
@@ -57,21 +55,15 @@ export async function renewedCredential(
   return renewed !== undefined;
 }
 
-function jobDue(
-  db: Database,
-  task: Readonly<Pick<AiTaskRow, "jobId">>,
-  now: number,
-): ReadonlyArray<BatchItem<"sqlite">> {
-  if (task.jobId === null) return [];
-
-  return [wokenJob(db, task.jobId, now)];
+function jobDue(db: Database, task: Readonly<Pick<AiTaskRow, "jobId">>, now: number): JobWrites {
+  return task.jobId === null ? [] : [wokenJob(db, task.jobId, now)];
 }
 
 export function answeredWrites(
   db: Database,
   task: Readonly<Pick<AiTaskRow, "id" | "jobId">>,
   { resultText, now }: Readonly<{ resultText: string; now: number }>,
-): ReadonlyArray<BatchItem<"sqlite">> {
+): JobWrites {
   return [answeredAiTask(db, task, now, resultText), ...jobDue(db, task, now)];
 }
 
@@ -79,13 +71,13 @@ export function reportedWrites(
   db: Database,
   task: Readonly<Pick<AiTaskRow, "id" | "jobId">>,
   now: number,
-): ReadonlyArray<BatchItem<"sqlite">> {
+): JobWrites {
   return [reportedAiTask(db, task, now), ...jobDue(db, task, now)];
 }
 
 export async function chargedReport(
   db: Database,
-  job: Readonly<Held>,
+  job: Readonly<JobClaim>,
   taskId: number,
 ): Promise<void> {
   await guardedBatch(db, holding(job), [chargedAiTask(db, taskId)]);
@@ -95,7 +87,7 @@ type TimeOut = "timed-out" | "claim-lost" | "changed";
 
 export async function timedOutTask(
   db: Database,
-  job: Readonly<Held>,
+  job: Readonly<JobClaim>,
   { taskId, now }: Readonly<{ taskId: number; now: number }>,
 ): Promise<TimeOut> {
   const { holds, write } = timedOutAiTask(db, taskId, now);
@@ -105,7 +97,7 @@ export async function timedOutTask(
   return (await guardHolds(db, holding(job))) ? "changed" : "claim-lost";
 }
 
-export function replacedBotWrites(db: Database, now: number): ReadonlyArray<BatchItem<"sqlite">> {
+export function replacedBotWrites(db: Database, now: number): JobWrites {
   return [abandonedBotTasks(db), wokenWaits(db, GROK_BOT_WAIT, now)];
 }
 
