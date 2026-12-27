@@ -6,6 +6,7 @@ const CHAINS: ReadonlyArray<ReadonlyArray<string>> = [
   ["check:extension", "lint"],
   ["check:doc-refs"],
   ["check:core-layout"],
+  ["check:stored-state"],
   ["check:styles"],
   ["check:focus"],
   ["check:type-scale"],

@@ -19,6 +19,7 @@
     "check:extension": "pnpm --filter threadsift-extension run check",
     "check:focus": "node tools/check-focus.ts",
     "check:lengths": "node tools/check-lengths.ts",
+    "check:stored-state": "node tools/check-stored-state.ts",
     "check:styles": "node tools/check-styles.ts",
     "check:type-scale": "node tools/check-type-scale.ts",
     "check:unicode": "node tools/check-unicode-version.ts",
