@@ -2,6 +2,7 @@ import { eslintCompatPlugin } from "@oxlint/plugins";
 
 import { ageHasAFloorRule } from "./rules/age-has-a-floor.ts";
 import { announcedJumpRule } from "./rules/announced-jump.ts";
+import { answeredFiltersRule } from "./rules/answered-filters.ts";
 import { blockedSaysWhyRule } from "./rules/blocked-says-why.ts";
 import { browserStorageRule } from "./rules/browser-storage.ts";
 import { busyButtonRule } from "./rules/busy-button.ts";
@@ -90,6 +91,7 @@ export default eslintCompatPlugin({
     "interval-pauses-hidden": intervalPausesHiddenRule,
     "key-handler": keyHandlerRule,
     "announced-jump": announcedJumpRule,
+    "answered-filters": answeredFiltersRule,
     "busy-button": busyButtonRule,
     "checked-ready": checkedReadyRule,
     "cleared-result": clearedResultRule,

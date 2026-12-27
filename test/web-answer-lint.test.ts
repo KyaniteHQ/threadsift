@@ -223,6 +223,16 @@ const PROBES = {
       "function show(heading) { heading.scrollIntoView(); announceNavigation(heading); }",
     ],
   },
+  "answered-filters": {
+    valid: [
+      "function headOf(list, query) { return list.status === 'ready' ? wordsFor(list.counts, list.filters) : ''; }",
+      "function shows(list, query) { return list.status === 'ready' && readFor(list, query); }",
+    ],
+    invalid: [
+      "function headOf(page, topicQuery) { return page.status === 'ready' ? `${wordsFor(page.rows.length, topicQuery)}` : ''; }",
+      "function headOf(list, sort) { if (list.status === 'ready') { return wordsFor(list, sort); } return ''; }",
+    ],
+  },
   "pure-updater": {
     valid: [
       "const sort = useLatest(order); const [rows, setRows] = useState([]); function add(row) { const wanted = sort.current; setRows((now) => placed(now, row, wanted)); }",
