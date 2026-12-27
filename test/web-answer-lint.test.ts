@@ -243,6 +243,16 @@ const PROBES = {
       "function test() { if (!parsed.success) { failAddress(WRONG); return; } fail(null); run('testing', () => send(parsed.data)); }",
     ],
   },
+  "hidden-error": {
+    valid: [
+      "function reduce(state, event) { return event.kind === 'type' ? { ...state, error: null } : state; }",
+      "const [field, setField] = useState(EMPTY); function type(value) { setField({ ...field, value, error: null }); }",
+    ],
+    invalid: [
+      "function shownField(form, name) { const field = form[name]; return form.busy ? { ...field, error: null } : field; }",
+      "function Budget({ form }) { return <Field state={{ ...form.budget, error: null }} />; }",
+    ],
+  },
   "pure-updater": {
     valid: [
       "const sort = useLatest(order); const [rows, setRows] = useState([]); function add(row) { const wanted = sort.current; setRows((now) => placed(now, row, wanted)); }",
