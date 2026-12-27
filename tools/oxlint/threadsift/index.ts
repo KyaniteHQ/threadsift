@@ -7,10 +7,13 @@ import { codeInPreRule } from "./rules/code-in-pre.ts";
 import { countedTextRule } from "./rules/counted-text.ts";
 import { elapsedClockRule } from "./rules/elapsed-clock.ts";
 import { errorBoundaryRecoversRule } from "./rules/error-boundary-recovers.ts";
+import { extensionWaitsRule } from "./rules/extension-waits.ts";
 import { focusAfterAwaitRule } from "./rules/focus-after-await.ts";
 import { focusPlaceRule } from "./rules/focus-place.ts";
+import { followedMediaQueryRule } from "./rules/followed-media-query.ts";
 import { idReferenceRule } from "./rules/id-reference.ts";
 import { inPageLinkRule } from "./rules/in-page-link.ts";
+import { injectedFunctionRule } from "./rules/injected-function.ts";
 import { inputTypingHelpRule } from "./rules/input-typing-help.ts";
 import { interfaceTextRule } from "./rules/interface-text.ts";
 import { intervalPausesHiddenRule } from "./rules/interval-pauses-hidden.ts";
@@ -38,10 +41,13 @@ import { noTextComparisonRule } from "./rules/no-text-comparison.ts";
 import { noTextKeyRule } from "./rules/no-text-key.ts";
 import { onePathReaderRule } from "./rules/one-path-reader.ts";
 import { oneSidedAgeRule } from "./rules/one-sided-age.ts";
+import { pageStateAnswersRule } from "./rules/page-state-answers.ts";
 import { pairedLayoutCleanupRule } from "./rules/paired-layout-cleanup.ts";
 import { playwrightLocatorRule } from "./rules/playwright-locator.ts";
 import { playwrightMeasureRule } from "./rules/playwright-measure.ts";
 import { playwrightStepOrderRule } from "./rules/playwright-step-order.ts";
+import { pickedAnswerFieldsRule } from "./rules/picked-answer-fields.ts";
+import { stablePagePartsRule } from "./rules/stable-page-parts.ts";
 import { stateOwnerRule } from "./rules/state-owner.ts";
 import { staticImportSourceRule } from "./rules/static-import-source.ts";
 import { testCleanupRule } from "./rules/test-cleanup.ts";
@@ -49,6 +55,7 @@ import { testClockRule } from "./rules/test-clock.ts";
 import { testProofRule } from "./rules/test-proof.ts";
 import { testWaitRule } from "./rules/test-wait.ts";
 import { traversalMarksItselfRule } from "./rules/traversal-marks-itself.ts";
+import { typedStorageRule } from "./rules/typed-storage.ts";
 
 export default eslintCompatPlugin({
   meta: { name: "threadsift" },
@@ -96,6 +103,13 @@ export default eslintCompatPlugin({
     "playwright-measure": playwrightMeasureRule,
     "playwright-step-order": playwrightStepOrderRule,
     "state-owner": stateOwnerRule,
+    "page-state-answers": pageStateAnswersRule,
+    "extension-waits": extensionWaitsRule,
+    "stable-page-parts": stablePagePartsRule,
+    "injected-function": injectedFunctionRule,
+    "followed-media-query": followedMediaQueryRule,
+    "typed-storage": typedStorageRule,
+    "picked-answer-fields": pickedAnswerFieldsRule,
     "static-import-source": staticImportSourceRule,
     "test-cleanup": testCleanupRule,
     "test-clock": testClockRule,
