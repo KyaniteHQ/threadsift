@@ -13,9 +13,11 @@ import { ACCOUNT_ROW, redditAccount } from "../../../core/schema/reddit-account-
 import type { AccountRow } from "../../../core/schema/reddit-account-tables.ts";
 import { WAIT_CHECK_MS, accountIdle } from "./reddit-account-queue.ts";
 
+type WakePorts = Pick<JobPorts, "db" | "jobs">;
+
 const REFUSALS_TO_EXPIRE = 3;
 
-const NO_THREADS = "[]";
+const NO_REFUSALS = { refusedCount: 0, refusedThreads: "[]" } as const;
 
 const MAX_LIMIT_MS = 3_600_000;
 
@@ -106,7 +108,7 @@ export async function recordWindow(
 }
 
 export async function connectAccount(
-  ports: Readonly<Pick<JobPorts, "db" | "jobs">>,
+  ports: Readonly<WakePorts>,
   sealedSession: string,
   now: number,
 ): Promise<void> {
@@ -117,8 +119,7 @@ export async function connectAccount(
     limitedUntil: null,
     windowRemaining: null,
     windowResetsAt: null,
-    refusedCount: 0,
-    refusedThreads: NO_THREADS,
+    ...NO_REFUSALS,
     connectedAt: now,
   } as const;
 
@@ -145,8 +146,7 @@ export async function confirmAccount(
     .set({
       state: "connected",
       stateAt: sql`case when ${redditAccount.state} = 'expired' then ${now} else ${redditAccount.stateAt} end`,
-      refusedCount: 0,
-      refusedThreads: NO_THREADS,
+      ...NO_REFUSALS,
       refusalsClearedAt: now,
     })
     .where(
@@ -164,7 +164,7 @@ function expiredSession(db: Database, session: AccountSession): SQL {
 }
 
 export async function expireAccount(
-  ports: Readonly<Pick<JobPorts, "db" | "jobs">>,
+  ports: Readonly<WakePorts>,
   session: AccountSession,
   request: Readonly<AnswerOf>,
   now: number,
@@ -183,10 +183,7 @@ export async function expireAccount(
   });
 }
 
-export async function disconnectAccount(
-  ports: Readonly<Pick<JobPorts, "db" | "jobs">>,
-  now: number,
-): Promise<void> {
+export async function disconnectAccount(ports: Readonly<WakePorts>, now: number): Promise<void> {
   await writeWakingFetches(ports, REDDIT_WAIT, {
     writes: [ports.db.delete(redditAccount).where(eq(redditAccount.id, ACCOUNT_ROW))],
     now,
@@ -201,12 +198,12 @@ export async function clearRefusals(
 ): Promise<void> {
   await db
     .update(redditAccount)
-    .set({ refusedCount: 0, refusedThreads: NO_THREADS, refusalsClearedAt: now })
+    .set({ ...NO_REFUSALS, refusalsClearedAt: now })
     .where(and(ofSession(session), eq(redditAccount.state, "connected"), stateOlderThan(request)));
 }
 
 export async function countRefusal(
-  ports: Readonly<Pick<JobPorts, "db" | "jobs">>,
+  ports: Readonly<WakePorts>,
   session: AccountSession,
   { thread, startedAt }: Readonly<{ thread: string; startedAt: number }>,
   now: number,
