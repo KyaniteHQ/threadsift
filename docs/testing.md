@@ -11,6 +11,15 @@ Read this page before you write, change or delete a test. It overrides broader t
 - A test of a repair fails with that one repair undone and passes with it.
 - Fix the cause of a flaky run, because a retry or a sleep hides it.
 
+## Tests that caught real mistakes
+
+In the 30 days before 27 December 2026 these stopped a real mistake, in CI or on the owner's machine. Do not delete or narrow one without a test that fails for the same mistake.
+
+- `proposals-merge-bot.test.ts`: a job lost to the job loop.
+- `bot-release.test.ts`: released bot files that did not match their hashes.
+- `openapi.test.ts`: routes that differed from the served document.
+- Both browser smoke tests: Export and Restore, a session title, and a Topic page that shifted.
+
 ## State transitions
 
 For a change to a lease, a deletion, Restore, a migration, or a state with more than one writer, test the allowed path and the one interleaving or interrupted write that could lose data. Force the order on real runtimes.
