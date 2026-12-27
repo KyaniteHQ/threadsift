@@ -13,9 +13,11 @@ const MAX_ALIAS_DEPTH = 4;
 
 const COMPARED = new Set(["<", ">", "<=", ">="]);
 
-const BOUNDS = new Set(["min", "max", "length", "maxLength", "take", "limit"]);
+const SHOWN_OR_CUT = new Set(["String", "slice"]);
 
-const OptionsSchema = z.tuple([z.object({ services: z.array(z.string()) })]);
+const OptionsSchema = z.tuple([
+  z.object({ services: z.array(z.string()), platforms: z.array(z.string()) }),
+]);
 
 function limitNames(context: Context, node: ESTree.Node, depth = 0): ReadonlyArray<string> {
   const limit = withoutTypes(node);
@@ -48,8 +50,11 @@ export const serviceLimitRule = defineRule({
     schema: [
       {
         type: "object",
-        properties: { services: { type: "array", items: { type: "string" } } },
-        required: ["services"],
+        properties: {
+          services: { type: "array", items: { type: "string" } },
+          platforms: { type: "array", items: { type: "string" } },
+        },
+        required: ["services", "platforms"],
         additionalProperties: false,
       },
     ],
@@ -61,12 +66,13 @@ export const serviceLimitRule = defineRule({
   createOnce(context) {
     const judge = (node: ESTree.Node): void => {
       const path = repositoryPath(context.filename);
-      const [{ services }] = OptionsSchema.parse(context.options);
+      const [{ services, platforms }] = OptionsSchema.parse(context.options);
+      const judged = new Set(ADAPTERS.test(path) ? services : [...services, ...platforms]);
 
       for (const limit of limitNames(context, node)) {
-        const service = limit.split(/[_.]/u).find((word) => services.includes(word.toLowerCase()));
+        const service = limit.split(/[_.]/u).find((word) => judged.has(word.toLowerCase()));
 
-        if (service === undefined || !LIMIT.test(limit) || ADAPTERS.test(path)) continue;
+        if (service === undefined || !LIMIT.test(limit)) continue;
         if (path.split(/[/.-]/u).includes(service.toLowerCase())) continue;
 
         context.report({ node, messageId: "shared", data: { limit, service } });
@@ -83,7 +89,10 @@ export const serviceLimitRule = defineRule({
         judge(node.right);
       },
       CallExpression(node) {
-        if (!BOUNDS.has(methodOf(node) ?? "")) return;
+        const called =
+          node.callee.type === "Identifier" ? node.callee.name : (methodOf(node) ?? "");
+
+        if (SHOWN_OR_CUT.has(called) || node.parent.type === "TemplateLiteral") return;
 
         for (const argument of node.arguments) judge(argument);
       },

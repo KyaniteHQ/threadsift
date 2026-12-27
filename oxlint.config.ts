@@ -294,7 +294,7 @@ export default defineConfig({
         "threadsift/page-cursor-read": "error",
         "threadsift/retry-after-reader": "error",
         "threadsift/rounded-sql-cast": "error",
-        "threadsift/service-limit": ["error", { services: [...SOURCES, ...PLATFORMS] }],
+        "threadsift/service-limit": ["error", { services: [...SOURCES], platforms: PLATFORMS }],
         "threadsift/state-owner": "error",
         "threadsift/no-await-before-rethrow": [
           "error",

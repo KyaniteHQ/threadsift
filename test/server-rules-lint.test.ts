@@ -34,7 +34,10 @@ function refuses(
   name: string,
   rule: Rule,
   cases: Readonly<{ valid: ReadonlyArray<string>; invalid: ReadonlyArray<string> }>,
-  setting: Readonly<{ filename: string; options?: Array<{ services: Array<string> }> }> = IN_JOBS,
+  setting: Readonly<{
+    filename: string;
+    options?: Array<{ services: Array<string>; platforms: Array<string> }>;
+  }> = IN_JOBS,
 ): void {
   tester.run(name, rule, {
     valid: cases.valid.map((code) => ({ code, ...setting })),
@@ -246,7 +249,7 @@ refuses("no-sql-exclusion-list", noSqlExclusionListRule, {
   ],
 });
 
-const SERVICES = [{ services: ["github", "x"] }];
+const SERVICES = [{ services: ["github", "x"], platforms: ["r2", "cloudflare"] }];
 
 refuses(
   "service-limit",
@@ -255,13 +258,16 @@ refuses(
     valid: [
       "const X_LIST = [1]; if (X_LIST.includes(size)) keep();",
       "if (size > FILE_BYTES) refuse();",
-      "send(GITHUB_FILE_BYTES);",
+      "String(GITHUB_FILE_BYTES);",
+      "read(answer, FILE_BYTES);",
     ],
     invalid: [
       "const GITHUB_FILE_BYTES = 100; const most = GITHUB_FILE_BYTES; if (size > most) refuse();",
       "if (count > LIMITS.github) refuse();",
       "if (size > MAX_GITHUB_BYTES) refuse();",
       "if (X_POSTS_MAX < posts.length) refuse();",
+      "const isFull = await holdsMore(files, prefix, ENTRY_LIMITS.cloudflare);",
+      "if (byteLength(key) > R2_KEY_BYTES) refuse();",
       "const most = X_POSTS_MAX; if (posts.length > most) refuse();",
       'import { GITHUB_FILE_BYTES as MOST } from "./limits.ts"; if (size > MOST) refuse();',
       "const most = Math.min(size, GITHUB_FILE_BYTES);",
@@ -278,6 +284,16 @@ refuses(
   serviceLimitRule,
   { valid: ["if (size > GITHUB_FILE_BYTES) refuse();"], invalid: [] },
   { filename: join(REPOSITORY_ROOT, "src/features/github/core/tree.ts"), options: SERVICES },
+);
+
+refuses(
+  "service-limit",
+  serviceLimitRule,
+  {
+    valid: ["if (byteLength(key) > R2_KEY_BYTES) refuse();"],
+    invalid: ["if (size > GITHUB_FILE_BYTES) refuse();"],
+  },
+  { filename: join(REPOSITORY_ROOT, "src/targets/node/files.ts"), options: SERVICES },
 );
 
 refuses("lazy-entry", lazyEntryRule, {
