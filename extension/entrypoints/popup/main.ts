@@ -20,6 +20,7 @@ import { TEXT } from "../../lib/text.ts";
 const SAVE_DEADLINE_MS = 240_000;
 
 let reddit: RedditView | null = null;
+let saving = false;
 
 const beginReddit = newestRequest();
 
@@ -95,6 +96,8 @@ async function reconnect(): Promise<void> {
 }
 
 function hideReddit(): void {
+  if (redditBlock.contains(document.activeElement)) title.focus();
+
   reddit = null;
   redditBlock.hidden = true;
 }
@@ -139,9 +142,15 @@ async function save(): Promise<SaveState> {
 }
 
 async function saveAndOffer(): Promise<void> {
+  if (saving) return;
+
+  saving = true;
   withdrawReddit();
 
-  if (leavesRedditUnknown(await save())) await offerReconnect();
+  const saved = await save();
+  saving = false;
+
+  if (leavesRedditUnknown(saved)) await offerReconnect();
 }
 
 await saveAndOffer();
