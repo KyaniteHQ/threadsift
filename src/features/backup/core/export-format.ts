@@ -135,7 +135,9 @@ function layoutOf(table: string): TableLayout {
 }
 
 function sameNames(held: ReadonlyArray<string>, built: ReadonlyArray<string>): boolean {
-  return held.length === built.length && built.every((name) => held.includes(name));
+  const names = new Set(held);
+
+  return held.length === built.length && built.every((name) => names.has(name));
 }
 
 export function tableOfOtherBuild({ tables }: Readonly<Pick<Manifest, "tables">>): string | null {

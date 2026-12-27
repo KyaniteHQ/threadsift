@@ -11,6 +11,7 @@ import {
 } from "../contract/file-keys.ts";
 import { collapsed } from "../contract/format.ts";
 import { GFM_PLUGINS } from "../contract/gfm-markdown.ts";
+import { treeNodes } from "../contract/tree-nodes.ts";
 import { escapeInline } from "./markdown-escape.ts";
 
 interface Offset {
@@ -44,18 +45,6 @@ export type MarkdownImage = z.infer<typeof MarkdownImageSchema>;
 const PROCESSOR = unified().use(remarkParse).use(GFM_PLUGINS);
 
 const TITLE_SPECIALS = /["\\]/gu;
-
-function walk(root: Readonly<MarkdownNode>): Array<MarkdownNode> {
-  const found: Array<MarkdownNode> = [];
-  const pending: Array<MarkdownNode> = [root];
-
-  for (let node = pending.pop(); node !== undefined; node = pending.pop()) {
-    found.push(node);
-    pending.push(...(node.children ?? []).toReversed());
-  }
-
-  return found;
-}
 
 type Definition = (identifier: string) => MarkdownNode | undefined;
 
@@ -102,7 +91,7 @@ interface MarkdownScan {
 export const NOTHING_SCANNED: MarkdownScan = { images: [], links: [] };
 
 export function markdownTree(markdown: string) {
-  const nodes = walk(PROCESSOR.parse(markdown));
+  const nodes = treeNodes<MarkdownNode>(PROCESSOR.parse(markdown));
   const definition = definitionsOf(nodes);
   return { nodes, definition };
 }

@@ -53,7 +53,8 @@ export function recordFiles(
   { taken, finished }: Readonly<{ taken: ReadonlyArray<Taken>; finished: ReadonlyArray<string> }>,
 ) {
   const takenByTable = Map.groupBy(taken, ({ table }) => table);
-  const tables = new Set([...takenByTable.keys(), ...finished]);
+  const ended = new Set(finished);
+  const tables = new Set([...takenByTable.keys(), ...ended]);
   const counted = { ...tally.tables };
   const files: Array<ZipFile> = [];
 
@@ -63,7 +64,7 @@ export function recordFiles(
     const entries = recordEntries(lines);
 
     const written =
-      entries.length === 0 && before.files === 0 && finished.includes(table)
+      entries.length === 0 && before.files === 0 && ended.has(table)
         ? [new Uint8Array(0)]
         : entries;
 

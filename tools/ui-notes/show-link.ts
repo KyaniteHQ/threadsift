@@ -36,7 +36,10 @@ function run(command: string, args: ReadonlyArray<string>, signal: AbortSignal):
     child.stderr.setEncoding("utf8").on("data", (chunk: string) => {
       stderr += chunk;
     });
-    signal.addEventListener("abort", endGroup, { once: true });
+
+    if (signal.aborted) endGroup();
+    else signal.addEventListener("abort", endGroup, { once: true });
+
     child.once("close", (code) => {
       signal.removeEventListener("abort", endGroup);
 

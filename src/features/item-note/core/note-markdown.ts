@@ -1,5 +1,6 @@
 import { collapsed, splitLines } from "../../../core/contract/format.ts";
 import { isReadableUrl } from "../../../core/contract/reader-url.ts";
+import { treeNodes } from "../../../core/contract/tree-nodes.ts";
 import {
   joinNoteParts,
   plainMarkdown,
@@ -29,10 +30,10 @@ function noteImage(image: Readonly<MarkdownImage>, beside: BesideNote): string {
   return resourceLink(noteSyntax(altText(image.alt || image.destination)), `<${url}>`, image.title);
 }
 
-function labelText({ value, alt, children, type }: Readonly<MarkdownNode>): string {
-  if (type === "break") return " ";
-
-  return value ?? alt ?? (children ?? []).map((child) => labelText(child)).join("");
+function labelText(label: Readonly<MarkdownNode>): string {
+  return treeNodes(label)
+    .map(({ type, value, alt }) => (type === "break" ? " " : (value ?? alt ?? "")))
+    .join("");
 }
 
 function literalLines(source: string): ReadonlyMap<number, string> {

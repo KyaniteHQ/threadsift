@@ -29,8 +29,10 @@ const byShape = (one: string, other: string) => {
 const cellOf = (_: string, value: unknown) =>
   value instanceof Uint8Array ? `${String(value.length)} bytes ${hashOf(value)}` : value;
 
+const DATABASE_WAIT_MS = 5000;
+
 function tablesOf(file: string): Recording["parts"] {
-  using database = new DatabaseSync(file, { readOnly: true });
+  using database = new DatabaseSync(file, { readOnly: true, timeout: DATABASE_WAIT_MS });
 
   const tables = TablesSchema.parse(
     database

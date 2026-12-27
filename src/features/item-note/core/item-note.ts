@@ -164,10 +164,11 @@ export function itemNote(
 ): string {
   const postText = input.postText === null || input.postText.trim() === "" ? null : input.postText;
 
+  const omitted = new Set(omittedImages);
   const images = new Map(
     input.storedImages.map((key) => [
       key,
-      omittedImages.includes(key) ? null : (imageLinks?.get(key) ?? key.split("/").at(-1)),
+      omitted.has(key) ? null : (imageLinks?.get(key) ?? key.split("/").at(-1)),
     ]),
   );
   const render = (text: string) =>

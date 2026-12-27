@@ -7,6 +7,7 @@ import { GFM_PLUGINS, HAST_HANDLERS } from "./gfm-markdown.ts";
 import { isGenerated } from "./projection-markers.ts";
 import type { GeneratedProperties } from "./projection-markers.ts";
 import { pictureText } from "./reader-url.ts";
+import { treeNodes } from "./tree-nodes.ts";
 
 interface HastProperties extends GeneratedProperties {
   readonly alt?: unknown;
@@ -159,21 +160,21 @@ function joined(parts: ReadonlyArray<ReadonlyArray<Cell>>, separator: Cell): Arr
 }
 
 function codeCells(node: Readonly<HastNode>): Array<Cell> {
-  return node.type === "text" || node.type === "raw"
-    ? cellsOf(node, node.value ?? "")
-    : (node.children ?? []).flatMap((child) => codeCells(child));
+  return treeNodes(node).flatMap((each) =>
+    each.type === "text" || each.type === "raw" ? cellsOf(each, each.value ?? "") : [],
+  );
 }
 
 export function imageText({ properties }: Readonly<HastNode>): string {
   return pictureText(TEXT.parse(properties?.alt), TEXT.parse(properties?.src));
 }
 
-function rowsOf(node: Readonly<HastNode>): Array<HastNode> {
-  return (node.children ?? []).flatMap((child) => {
-    if (child.tagName === "tr") return [child];
+function rowsOf(table: Readonly<HastNode>): Array<HastNode> {
+  const isRow = ({ tagName }: Readonly<HastNode>) => tagName === "tr";
 
-    return child.type === "element" ? rowsOf(child) : [];
-  });
+  return treeNodes<HastNode>(table, (node) => node.type === "element" && !isRow(node)).filter(
+    (node) => isRow(node),
+  );
 }
 
 class Projector {
@@ -300,17 +301,13 @@ function rangeOf({ position }: Readonly<HastNode>): SourceRange | null {
 }
 
 function rangesIn(root: Readonly<HastNode>): ReadonlyMap<HastNode, SourceRange | null> {
-  const ranges = new Map<HastNode, SourceRange | null>();
+  const ranges = new Map<HastNode, SourceRange | null>([[root, rangeOf(root)]]);
 
-  const visit = (node: HastNode, around: SourceRange | null): void => {
-    const range = rangeOf(node) ?? around;
-
-    ranges.set(node, range);
-
-    for (const child of node.children ?? []) visit(child, range);
-  };
-
-  visit(root, null);
+  for (const node of treeNodes<HastNode>(root)) {
+    for (const child of node.children ?? []) {
+      ranges.set(child, rangeOf(child) ?? ranges.get(node) ?? null);
+    }
+  }
 
   return ranges;
 }
