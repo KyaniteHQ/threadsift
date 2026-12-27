@@ -1,26 +1,29 @@
 import type { JobQueue } from "../src/core/kernel/job-queue.ts";
-import { ANY_COLUMN } from "./write-graph.ts";
+import { ANY_COLUMN, UNKNOWN_COLUMN, mayName, maybeNames } from "./write-graph.ts";
 import type { Operation, Unit, Write, WriteGraph } from "./write-graph.ts";
 
 export interface Touched<Table extends string = string, Column extends string = string> {
   readonly table: Table;
-  readonly columns?: ReadonlyArray<Column>;
+  readonly columns?: ReadonlyArray<Column> | undefined;
   readonly operations?: ReadonlyArray<Operation>;
 }
 
-type Reasons = Readonly<Record<string, string>>;
+export type UnitId = `src/${string}.ts#${string}`;
+
+export type Exemptions = Readonly<Record<UnitId, string>>;
 
 export interface Derivation {
   readonly from: ReadonlyArray<Touched>;
   readonly to: Touched;
+  readonly naming?: string;
   readonly because: string;
-  readonly unaffected: Reasons;
+  readonly unaffected: Exemptions;
 }
 
 export interface QueueRule {
   readonly due: ReadonlyArray<Touched>;
   readonly told: ReadonlyArray<keyof JobQueue>;
-  readonly unaffected: Reasons;
+  readonly unaffected: Exemptions;
 }
 
 function touches(write: Write, { table, columns, operations }: Touched): boolean {
@@ -29,6 +32,22 @@ function touches(write: Write, { table, columns, operations }: Touched): boolean
     (operations === undefined || operations.includes(write.operation)) &&
     (columns === undefined ||
       write.columns.some((column) => column === ANY_COLUMN || columns.includes(column)))
+  );
+}
+
+function mayTouch(write: Write, source: Touched): boolean {
+  return (
+    touches(write, source) ||
+    (touches(write, { ...source, columns: undefined }) &&
+      source.columns?.some((column) => write.columns.some((each) => mayName(column, each))) ===
+        true)
+  );
+}
+
+function carries(write: Write, { table, columns }: Touched): boolean {
+  return (
+    write.table === table &&
+    columns?.some((column) => write.columns.some((each) => maybeNames(column, each))) === true
   );
 }
 
@@ -52,7 +71,7 @@ class Search {
     this.endsAt = endsAt;
   }
 
-  private reaches(id: string): boolean {
+  reaches(id: string): boolean {
     const known = this.known.get(id);
 
     if (known !== undefined) return known;
@@ -87,7 +106,7 @@ class Search {
       const users = this.graph.users.get(id) ?? new Set();
 
       if (unit !== undefined && (users.size === 0 || this.endsAt(unit))) {
-        silent.add(unit.name);
+        silent.add(id);
         continue;
       }
 
@@ -110,25 +129,33 @@ function findingsOf(
 ): ReadonlyArray<Finding> {
   return [...graph.units].flatMap(([id, { writes }]) =>
     writes
-      .filter((write) => from.some((source) => touches(write, source)))
+      .filter((write) => from.some((source) => mayTouch(write, source)))
       .flatMap((write) => [...search.silentCallers(id)].map((caller) => ({ write, caller }))),
   );
 }
 
+function columnsText(columns: Write["columns"]): string {
+  if (columns.includes(ANY_COLUMN)) return "";
+
+  return columns.includes(UNKNOWN_COLUMN)
+    ? " (its columns cannot be read here, so it may write any)"
+    : ` (${columns.join(", ")})`;
+}
+
 function judged(
   findings: ReadonlyArray<Finding>,
-  unaffected: Reasons,
+  unaffected: Exemptions,
   { rule, repair }: Readonly<{ rule: string; repair: string }>,
 ): ReadonlyArray<string> {
   const callers = new Set(findings.map(({ caller }) => caller));
 
   return [
     ...findings.flatMap(({ write: { path, line, operation, table, columns }, caller }) =>
-      unaffected[caller] === undefined
-        ? [
-            `${path}:${String(line)} ${caller} runs this ${operation} of ${table}${columns.includes(ANY_COLUMN) ? "" : ` (${columns.join(", ")})`}, ${repair}`,
-          ]
-        : [],
+      Object.hasOwn(unaffected, caller)
+        ? []
+        : [
+            `${path}:${String(line)} ${caller} runs this ${operation} of ${table}${columnsText(columns)}, ${repair}`,
+          ],
     ),
     ...Object.keys(unaffected)
       .filter((caller) => !callers.has(caller))
@@ -138,20 +165,35 @@ function judged(
   ];
 }
 
+function composes(unit: Unit): boolean {
+  return unit.composes;
+}
+
 export function staleDerived(
   graph: WriteGraph,
-  { from, to, because, unaffected }: Derivation,
+  { from, to, naming, because, unaffected }: Derivation,
 ): ReadonlyArray<string> {
   const target = named(to);
-  const search = new Search(
+  const writers = new Search(
     graph,
     ({ writes }) => writes.some((write) => touches(write, to)),
-    ({ composes }) => composes,
+    composes,
   );
+  const search =
+    naming === undefined
+      ? writers
+      : new Search(
+          graph,
+          ({ calls }) =>
+            calls.some(({ callee, names }) => names.has(naming) && writers.reaches(callee)),
+          composes,
+        );
 
-  return judged(findingsOf(graph, search, from), unaffected, {
-    rule: `The derivation of ${target}`,
-    repair: `and no statement beside it writes ${target}, which follows from it: ${because}. Add that write to the same batch, or list the function under unaffected in tools/derived-rows.ts with the reason why nothing goes stale`,
+  const findings = findingsOf(graph, search, from).filter(({ write }) => !carries(write, to));
+
+  return judged(findings, unaffected, {
+    rule: `The derivation of ${target}${naming === undefined ? "" : ` for ${naming}`}`,
+    repair: `and no statement beside it writes ${target}${naming === undefined ? "" : ` for ${naming}`}, which follows from it: ${because}. Add that write to the same batch, or list the function under unaffected in tools/derived-rows.ts with the reason why nothing goes stale`,
   });
 }
 
@@ -171,6 +213,120 @@ export function untoldQueue(
     repair:
       "which makes a job due, and never tells the job queue, so the job waits for the next poll. Call ports.jobs.wake() after the batch or enqueue the job ids, or list the function under unaffected in tools/derived-rows.ts with the reason",
   });
+}
+
+const IDENTITY = /\.(?:id|key|\w+(?:Id|Key))$/u;
+
+export interface Making {
+  readonly madeBy: UnitId;
+  readonly from: ReadonlyArray<Touched>;
+  readonly to: Touched;
+  readonly alsoReads: Readonly<Record<string, string>>;
+}
+
+function listing({ table, columns }: Touched, read: string): boolean {
+  return columns === undefined
+    ? read.startsWith(`${table}.`)
+    : columns.some((column) => read === `${table}.${column}`);
+}
+
+function readBy({ units }: WriteGraph, maker: string): ReadonlySet<string> {
+  const reached = new Set([maker]);
+  const read = new Set<string>();
+
+  for (const id of reached) {
+    const unit = units.get(id);
+
+    for (const used of unit?.uses ?? []) reached.add(used);
+    for (const column of unit?.mentions ?? []) if (!IDENTITY.test(column)) read.add(column);
+  }
+
+  return read;
+}
+
+export function unlistedReads(
+  graph: WriteGraph,
+  { madeBy, from, to, alsoReads }: Making,
+): ReadonlyArray<string> {
+  const target = named(to);
+
+  if (!graph.units.has(madeBy)) return [`${madeBy} makes ${target} and does not exist any more`];
+
+  const read = readBy(graph, madeBy);
+  const known = [{ table: to.table }, ...from];
+  const listed = (column: string) => known.some((source) => listing(source, column));
+
+  return [
+    ...[...read].flatMap((column) =>
+      listed(column) || Object.hasOwn(alsoReads, column)
+        ? []
+        : [
+            `${madeBy} reads ${column} to make ${target}, and the derivation does not follow that column. Add it to from in tools/derived-rows.ts, or to alsoReads with the reason why nothing goes stale`,
+          ],
+    ),
+    ...Object.keys(alsoReads).flatMap((column) =>
+      read.has(column) && !listed(column)
+        ? []
+        : [`alsoReads of ${target} lists ${column} for nothing; remove it`],
+    ),
+  ];
+}
+
+function unjudgedIn(
+  table: string,
+  all: ReadonlyArray<string>,
+  singled: ReadonlyArray<string>,
+  free: ReadonlySet<string>,
+): ReadonlyArray<string> {
+  const followed = new Set(singled.length === 0 ? all : singled);
+
+  return [
+    ...all.flatMap((column) =>
+      followed.has(column) || free.has(column)
+        ? []
+        : [
+            `Nothing in tools/derived-rows.ts says whether other rows follow from ${table}.${column}. Add it to the from of each derivation that repeats it, or to SOURCE_OF_NOTHING`,
+          ],
+    ),
+    ...[...free].flatMap((column) =>
+      followed.has(column)
+        ? [`SOURCE_OF_NOTHING lists ${table}.${column}, and a derivation follows it; remove it`]
+        : [],
+    ),
+  ];
+}
+
+export function unjudgedColumns(
+  { tables }: WriteGraph,
+  sources: ReadonlyArray<Touched>,
+  sourceOfNothing: Readonly<Record<string, ReadonlyArray<string>>>,
+): ReadonlyArray<string> {
+  return [...Map.groupBy(sources, ({ table }) => table)].flatMap(([table, entries]) =>
+    unjudgedIn(
+      table,
+      tables.get(table) ?? [],
+      entries.flatMap(({ columns }) => columns ?? []),
+      new Set(sourceOfNothing[table]),
+    ),
+  );
+}
+
+export function mislabelledTriggers(
+  labelled: ReadonlySet<string>,
+  written: ReadonlySet<string>,
+): ReadonlyArray<string> {
+  return [
+    ...[...written].flatMap((table) =>
+      labelled.has(table)
+        ? []
+        : [`A trigger writes ${table}, and tools/derived-rows.ts does not say KEPT_BY_TRIGGERS`],
+    ),
+    ...[...labelled].flatMap((table) =>
+      written.has(table)
+        ? []
+        : [`tools/derived-rows.ts says that triggers keep ${table}, and no trigger writes it`],
+    ),
+  ];
 }
 
 const END_TIME = /deadline|expires|until/iu;

@@ -2,7 +2,7 @@ import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 
 import type { WaitReason } from "../src/core/contract/job-contract.ts";
 import type * as schema from "../src/core/schema/schema.ts";
-import type { QueueRule, Touched } from "./stored-state-rules.ts";
+import type { Exemptions, Making, QueueRule, Touched } from "./stored-state-rules.ts";
 
 type Schema = typeof schema;
 
@@ -20,35 +20,93 @@ interface DerivedRows<Table extends TableName> extends Omit<
 > {
   readonly from: ReadonlyArray<Source>;
   readonly because: string;
-  readonly unaffected?: Readonly<Record<string, string>>;
+  readonly naming?: string;
+  readonly unaffected?: Exemptions;
 }
+
+const NO_ARTICLE = "only an article counts its words, and this Item is an X post";
+
+const FAILED_READ = "a failed read brings no text, and the update sets only how it failed";
+
+const BOT_READS_NO_API = "a fetch that waits for the X API was not given to the Grok Bot";
+
+const DIGEST_AHEAD =
+  "a Digest ahead of its Item exists only after a Restore, and the next Digest drops what was made from it";
 
 const OWN_FACTS = [] as const;
 
-const KEPT_BY_TRIGGERS = [] as const;
+export const KEPT_BY_TRIGGERS = [] as const;
 
-const WAIT_ENDS: Readonly<Record<WaitReason, ReadonlyArray<Source>>> = {
-  "github-rate-limit": [
-    { table: "githubSettings" },
-    { table: "githubCooldown", operations: ["delete"] },
-  ],
-  "grok-bot": [
-    { table: "grokBotSettings" },
-    { table: "settings" },
-    { table: "digests" },
-    { table: "topicPages", columns: ["overview"] },
-    { table: "items", columns: ["generation", "topicId"], operations: ["update"] },
-  ],
-  "reddit-limit": [{ table: "redditAccount" }],
-  "x-verify": [],
-  "x-api-budget": [
-    { table: "grokBotSettings" },
-    { table: "xApiSettings" },
-    { table: "xSettings" },
-    { table: "xApiSpend", columns: ["micros"], operations: ["update"] },
-  ],
-  "x-api-rate": [{ table: "xApiSettings", columns: ["sealedToken"] }, { table: "xSettings" }],
+interface WaitEnd {
+  readonly from: ReadonlyArray<Source>;
+  readonly unaffected?: Exemptions;
+}
+
+const WAIT_ENDS: Readonly<Record<WaitReason, WaitEnd>> = {
+  "github-rate-limit": {
+    from: [{ table: "githubSettings" }, { table: "githubCooldown", operations: ["delete"] }],
+  },
+  "grok-bot": {
+    from: [
+      { table: "grokBotSettings" },
+      { table: "settings" },
+      { table: "digests" },
+      { table: "topicPages", columns: ["overview"] },
+      { table: "items", columns: ["generation", "topicId"], operations: ["update"] },
+    ],
+    unaffected: {
+      "src/features/ai/core/bot-provider.ts#preparedBot":
+        "a job waits for the Grok Bot only while the Grok Bot is chosen already",
+    },
+  },
+  "reddit-limit": {
+    from: [{ table: "redditAccount" }],
+    unaffected: {
+      "src/features/reddit/core/reddit-account-queue.ts#takeTurn":
+        "the end of the turn wakes the next fetch",
+      "src/features/reddit/core/reddit-account-states.ts#clearRefusals":
+        "a refusal count holds no fetch back",
+      "src/features/reddit/core/reddit-account-states.ts#confirmAccount":
+        "no fetch waits for an expired account",
+      "src/features/reddit/core/reddit-account-states.ts#recordWindow":
+        "an answer never shortens the wait it finds",
+    },
+  },
+  "x-verify": { from: [] },
+  "x-api-budget": {
+    from: [
+      { table: "grokBotSettings" },
+      { table: "xApiSettings" },
+      { table: "xSettings" },
+      { table: "xApiSpend", columns: ["micros"], operations: ["update"] },
+    ],
+    unaffected: { "src/features/ai/core/grok-bot-settings.ts#removeGrokBot": BOT_READS_NO_API },
+  },
+  "x-api-rate": {
+    from: [
+      { table: "grokBotSettings" },
+      { table: "xApiSettings", columns: ["sealedToken"] },
+      { table: "xSettings" },
+    ],
+    unaffected: {
+      "src/features/ai/core/grok-bot-settings.ts#removeGrokBot": BOT_READS_NO_API,
+      "src/features/x/core/x-api-token.ts#saveXApiLimits":
+        "the limits of the owner change nothing about the rate that X allows",
+    },
+  },
 };
+
+const WAITING_JOBS = Object.entries(WAIT_ENDS).map(
+  ([reason, { from, unaffected = {} }]) =>
+    ({
+      columns: ["nextAttemptAt"],
+      operations: ["update"],
+      naming: reason,
+      because: "a waiting job runs when its reason to wait ends, not at its old retry time",
+      from,
+      unaffected,
+    }) as const,
+);
 
 export const DERIVED_ROWS: {
   readonly [Table in TableName]: ReadonlyArray<DerivedRows<Table>>;
@@ -68,18 +126,22 @@ export const DERIVED_ROWS: {
       from: [{ table: "jobs", columns: ["state"], operations: ["update", "delete"] }],
       because: "a task ends with the job that waits for its answer",
       unaffected: {
-        claim: "a claim starts a job",
-        queueLater: "the job stays open and keeps its task",
-        deleteExport: "an Export job has no task",
-        cancelledUnwritten: "a Restore job has no task",
-        undoing: "a Restore job has no task",
+        "src/core/jobs/job-engine.ts#claim": "a claim starts a job",
+        "src/core/jobs/job-finish.ts#queueLater": "the job stays open and keeps its task",
+        "src/features/backup/core/export-run.ts#deleteExport": "an Export job has no task",
+        "src/features/backup/core/restore-cancel.ts#cancelledUnwritten":
+          "a Restore job has no task",
+        "src/features/backup/core/restore-cancel.ts#undoing": "a Restore job has no task",
       },
     },
     {
       columns: ["state"],
       from: [{ table: "databaseIdentity", columns: ["value"], operations: ["update"] }],
       because: "a Restore replaces the library that the open tasks are about",
-      unaffected: { tablesUnit: "a merged Restore keeps the tasks of the library it adds to" },
+      unaffected: {
+        "src/features/backup/core/restore-records.ts#tablesUnit":
+          "a merged Restore keeps the tasks of the library it adds to",
+      },
     },
   ],
   itemAliases: OWN_FACTS,
@@ -111,41 +173,36 @@ export const DERIVED_ROWS: {
       columns: ["articleWords"],
       from: [{ table: "items", columns: ["postText", "postTextKey"], operations: ["update"] }],
       because: "it counts the words of the text",
-      unaffected: { withdrawnPost: "only an article counts its words, and this Item is an X post" },
+      unaffected: {
+        "src/features/x/core/x-check-withdraw.ts#withdrawnPost": NO_ARTICLE,
+        "src/features/x/core/x-passage-withdraw.ts#attempted": NO_ARTICLE,
+        "src/features/x/core/x-reply-drop.ts#attempted": NO_ARTICLE,
+      },
     },
   ],
   githubRepos: OWN_FACTS,
   itemRevisions: KEPT_BY_TRIGGERS,
   itemTags: OWN_FACTS,
   jobs: [
-    {
-      columns: ["nextAttemptAt"],
-      operations: ["update"],
-      from: Object.values(WAIT_ENDS).flat(),
-      because: "a waiting job runs when its reason to wait ends, not at its old retry time",
-      unaffected: {
-        clearRefusals: "a refusal count holds no fetch back",
-        confirmAccount: "no fetch waits for an expired account",
-        preparedBot: "saveWithDigests wakes the jobs in the batch that runs this write",
-        recordWindow: "an answer never shortens the wait it finds",
-        takeTurn: "the end of the turn wakes the next fetch",
-      },
-    },
+    ...WAITING_JOBS,
     {
       operations: ["insert"],
       from: [{ table: "settings" }, { table: "grokBotSettings", operations: ["insert", "update"] }],
       because: "a Digest that failed for the old connection opens again",
       unaffected: {
-        committed: "reopenedWhileStored opens the Digests once the new key works",
-        preparedBot: "saveWithDigests opens the Digests in the batch that runs this write",
-        preparedSave: "saveWithDigests opens the Digests in the batch that runs this write",
+        "src/features/ai/core/openrouter-save.ts#committed":
+          "reopenedWhileStored opens the Digests once the new key works",
+        "src/features/ai/core/bot-provider.ts#preparedBot":
+          "saveWithDigests opens the Digests in the batch that runs this write",
+        "src/features/ai/core/ai-settings.ts#preparedSave":
+          "saveWithDigests opens the Digests in the batch that runs this write",
       },
     },
   ],
   scheduledRuns: OWN_FACTS,
   fileCleaning: OWN_FACTS,
   libraryChanges: KEPT_BY_TRIGGERS,
-  restoreChanges: KEPT_BY_TRIGGERS,
+  restoreChanges: OWN_FACTS,
   logEntries: OWN_FACTS,
   logStart: OWN_FACTS,
   media: OWN_FACTS,
@@ -171,14 +228,14 @@ export const DERIVED_ROWS: {
         { table: "digests", columns: ["title", "summary"] },
         { table: "itemTags" },
         { table: "items", columns: ["topicId"], operations: ["update"] },
+        { table: "topics", columns: ["name"], operations: ["update"] },
+        { table: "tags", columns: ["name"], operations: ["update"] },
       ],
       because:
         "the reason of a Related Item is written from the title, Topic, Tags and Summary of both Items",
       unaffected: {
-        publishFetched:
-          "a Digest ahead of its Item exists only after a Restore, and the next Digest drops the links",
-        storedSequence:
-          "a Digest ahead of its Item exists only after a Restore, and the next Digest drops the links",
+        "src/features/item/core/item-publish.ts#publishFetched": DIGEST_AHEAD,
+        "src/features/item/core/publish-sequence.ts#storedSequence": DIGEST_AHEAD,
       },
     },
   ],
@@ -194,6 +251,7 @@ export const DERIVED_ROWS: {
         { table: "highlights", columns: ["exact"] },
       ],
       because: "the search index holds a copy of them",
+      unaffected: { "src/features/paste/core/unresolved-save.ts#refreshedFailure": FAILED_READ },
     },
   ],
   suppliedDigests: OWN_FACTS,
@@ -204,8 +262,16 @@ export const DERIVED_ROWS: {
   threadsiftBot: OWN_FACTS,
   topicPages: [
     {
-      from: [{ table: "items", columns: ["topicId"], operations: ["update", "delete"] }],
-      because: "a Topic overview cites the Items of its Topic",
+      from: [
+        { table: "items", columns: ["topicId"], operations: ["update", "delete"] },
+        { table: "digests", columns: ["title", "summary", "keyPoints"] },
+        { table: "topics", columns: ["name"], operations: ["update"] },
+      ],
+      because: "a Topic overview is written from the Digests of the Items of its Topic",
+      unaffected: {
+        "src/features/item/core/item-publish.ts#publishFetched": DIGEST_AHEAD,
+        "src/features/item/core/publish-sequence.ts#storedSequence": DIGEST_AHEAD,
+      },
     },
   ],
   topicChecks: OWN_FACTS,
@@ -222,11 +288,15 @@ export const DERIVED_ROWS: {
         { table: "topicPages", columns: ["overview"] },
         { table: "topics", columns: ["name"], operations: ["update", "delete"] },
         { table: "logEntries" },
+        { table: "disagreementPins" },
       ],
       because: "a Vault note repeats them",
       unaffected: {
-        anchoredAttempt: "the outcome that it extends queues the note of the Item",
-        startRestore: "the end of the Restore queues every note",
+        "src/features/paste/core/unresolved-save.ts#refreshedFailure": FAILED_READ,
+        "src/features/item/core/highlight-anchoring.ts#anchoredAttempt":
+          "the outcome that it extends queues the note of the Item",
+        "src/features/backup/core/restore-start.ts#startRestore":
+          "the end of the Restore queues every note",
       },
     },
   ],
@@ -244,6 +314,99 @@ export const DERIVED_ROWS: {
   xVerifications: OWN_FACTS,
 };
 
+type SourceOfNothing = { readonly [Table in TableName]?: ReadonlyArray<ColumnOf<Table>> };
+
+export const SOURCE_OF_NOTHING: SourceOfNothing = {
+  databaseIdentity: ["id", "noOlderOn"],
+  digests: [
+    "id",
+    "itemId",
+    "commentsRead",
+    "taskId",
+    "provider",
+    "model",
+    "generation",
+    "createdAt",
+  ],
+  items: [
+    "id",
+    "source",
+    "kind",
+    "normalizedUrl",
+    "originalUrl",
+    "savedAt",
+    "community",
+    "articleWords",
+    "postedAt",
+    "fetchedAt",
+    "digestMarker",
+    "readingProgress",
+    "readToEnd",
+    "resurfacedOn",
+    "reason",
+    "fetch",
+    "xNote",
+    "addedByToken",
+  ],
+  highlights: [
+    "id",
+    "itemId",
+    "commentId",
+    "prefix",
+    "suffix",
+    "hint",
+    "createdAt",
+    "status",
+    "start",
+  ],
+  jobs: [
+    "id",
+    "kind",
+    "itemId",
+    "topicId",
+    "exportId",
+    "restoreId",
+    "address",
+    "attempts",
+    "staleRequeues",
+    "attemptGeneration",
+    "attemptSupplied",
+    "nextAttemptAt",
+    "claimExpires",
+    "waitReason",
+    "singleCall",
+  ],
+  tags: ["id", "key"],
+  topicPages: ["topicId", "revision", "builtFrom", "failure", "updatedAt"],
+  topics: ["id", "key"],
+  xApiSettings: ["id", "itemLimitMicros", "dayLimitMicros", "checkLimitMicros"],
+  xApiSpend: ["day", "posts", "users", "xPosts", "checkMicros"],
+};
+
+type MadeRows = Omit<Making, "from" | "to"> & { readonly table: TableName };
+
+export const MADE_ROWS: ReadonlyArray<MadeRows> = [
+  {
+    table: "relatedItems",
+    madeBy: "src/features/related/core/related-input.ts#readPick",
+    alsoReads: {
+      "items.savedAt": "it orders the candidates and never changes",
+      "searchParts.folded": "the search only finds the candidates",
+      "searchParts.kind": "the search only finds the candidates",
+    },
+  },
+  {
+    table: "topicPages",
+    madeBy: "src/features/wiki/core/topic-overview-input.ts#readOverview",
+    alsoReads: { "digests.createdAt": "it only orders the Items, and changes with their Digest" },
+  },
+  {
+    table: "mirrorNotes",
+    madeBy: "src/features/vault/core/vault-wiki.ts#vaultWikiContent",
+    alsoReads: {},
+  },
+];
+
 export const DUE_JOBS: QueueRule = {
   due: [
     { table: "jobs", operations: ["insert"] },
@@ -251,11 +414,16 @@ export const DUE_JOBS: QueueRule = {
   ],
   told: ["wake", "enqueue"],
   unaffected: {
-    attemptUnits: "the job engine enqueues what a closed job opened",
-    countedRefusal: "the caller enqueues the job when the task is sent again",
-    opened: "startRestore enqueues the job it returns",
-    placedDigest: "it only builds the writes, and the job engine enqueues what they open",
-    settled: "a fetch that waits for the X API budget can wait for the next minute tick",
-    sweepDigests: "the sweep of the next minute enqueues what this one opened",
+    "src/features/backup/core/restore-job.ts#attemptUnits":
+      "the job engine enqueues what a closed job opened",
+    "src/features/ai/core/bot-task-rows.ts#countedRefusal":
+      "the caller enqueues the job when the task is sent again",
+    "src/features/backup/core/restore-start.ts#opened": "startRestore enqueues the job it returns",
+    "src/features/wiki/core/digest-placed.ts#placedDigest":
+      "it only builds the writes, and the job engine enqueues what they open",
+    "src/features/x/core/x-api-spend.ts#settled":
+      "a fetch that waits for the X API budget can wait for the next minute tick",
+    "src/core/digest-state/digest-sweep.ts#sweepDigests":
+      "the sweep of the next minute enqueues what this one opened",
   },
 };

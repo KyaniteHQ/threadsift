@@ -1,6 +1,13 @@
 import { expect, it } from "vitest";
 
-import { staleDerived, unreadEndTimes, untoldQueue } from "../tools/stored-state-rules.ts";
+import {
+  mislabelledTriggers,
+  staleDerived,
+  unjudgedColumns,
+  unlistedReads,
+  unreadEndTimes,
+  untoldQueue,
+} from "../tools/stored-state-rules.ts";
 import { writeGraph } from "../tools/write-graph.ts";
 
 const TABLES = `export const recipes = sqliteTable("recipes", { id: text(), title: text(), rating: integer() });
@@ -39,7 +46,9 @@ it("names the caller that leaves a copy stale, also when the write sits in a hel
 export async function rename({ db }, id, title) { await db.batch([renamed(db, id, title)]); }`);
 
   expect(staleDerived(graph, CARDS)).toEqual([
-    expect.stringMatching(/^src\/recipes\.ts:2 rename runs this update of recipes \(title\)/u),
+    expect.stringMatching(
+      /^src\/recipes\.ts:2 src\/recipes\.ts#rename runs this update of recipes \(title\)/u,
+    ),
   ]);
 });
 
@@ -67,8 +76,50 @@ it("refuses an exemption that nothing needs", () => {
     `export async function rename({ db }, id, title) { await db.batch([${RENAME}, ${REDRAW}]); }`,
   );
 
-  expect(staleDerived(graph, { ...CARDS, unaffected: { rename: "no card" } })).toEqual([
-    expect.stringContaining("lists rename as unaffected"),
+  expect(
+    staleDerived(graph, { ...CARDS, unaffected: { "src/recipes.ts#rename": "no card" } }),
+  ).toEqual([expect.stringContaining("lists src/recipes.ts#rename as unaffected")]);
+});
+
+it.for([
+  ["a local object", "const patch = { title }; await db.update(recipes).set(patch);"],
+  ["a spread of one", "const patch = { title }; await db.update(recipes).set({ ...patch });"],
+  ["a parameter without a type", "await db.update(recipes).set(sent);"],
+  ["a parameter with a type", "await db.update(recipes).set(typed);"],
+  ["a part of a parameter", "await db.update(recipes).set(rest);"],
+] as const)("sees the column when it is set through %s", ([, body]) => {
+  const graph = graphOf(`type Patch = Partial<Pick<Recipe, "title">> & { rating?: number };
+export async function rename({ db }, title, sent, typed: Readonly<Patch>, { id, ...rest }: Patch) { ${body} }`);
+
+  expect(staleDerived(graph, CARDS)).toEqual([
+    expect.stringMatching(/^src\/recipes\.ts:3 src\/recipes\.ts#rename /u),
+  ]);
+});
+
+it("leaves alone a parameter whose type holds no source column", () => {
+  const graph = graphOf(`interface Patch { readonly rating: number }
+export async function rate({ db }, patch: Readonly<Patch>) { await db.update(recipes).set(patch); }`);
+
+  expect(staleDerived(graph, CARDS)).toEqual([]);
+});
+
+const saving = (reasons: string) => `export const RATE_WAIT = "rate";
+export const BUDGET_WAIT = "budget";
+const woken = (db, reasons) => db.update(jobs).set({ dueAt: 0 }).where(among(jobs.id, reasons));
+export async function saved({ db }) { await db.batch([db.insert(offers).values({}), woken(db, [${reasons}])]); }`;
+
+it("asks for the wake of the reason that ended, not of any reason", () => {
+  const rule = {
+    from: [{ table: "offers" }],
+    to: { table: "jobs", columns: ["dueAt"] },
+    because: "the job waits for the offer",
+    unaffected: {},
+    naming: "RATE_WAIT",
+  };
+
+  expect(staleDerived(graphOf(saving("BUDGET_WAIT, RATE_WAIT")), rule)).toEqual([]);
+  expect(staleDerived(graphOf(saving("BUDGET_WAIT")), rule)).toEqual([
+    expect.stringContaining("for RATE_WAIT"),
   ]);
 });
 
@@ -77,19 +128,73 @@ it("names the caller that makes a job due without telling the queue", () => {
   const told = `export async function hurry({ db, jobs: queue }, ports) { await db.batch([${SOON}]); ports.jobs.wake(); }`;
 
   expect(untoldQueue(graphOf(silent), DUE)).toEqual([
-    expect.stringMatching(/^src\/recipes\.ts:2 hurry /u),
+    expect.stringMatching(/^src\/recipes\.ts:2 src\/recipes\.ts#hurry /u),
   ]);
   expect(untoldQueue(graphOf(told), DUE)).toEqual([]);
+});
+
+const SETTLED = `import { jobs } from "./tables.ts";
+export async function settled({ db }) { await ${SOON}; }`;
+
+it("exempts one function, not another file's function of the same name", () => {
+  const graph = writeGraph(
+    new Map([
+      ["src/tables.ts", TABLES],
+      ["src/first.ts", SETTLED],
+      ["src/second.ts", SETTLED],
+    ]),
+  );
+
+  expect(untoldQueue(graph, { ...DUE, unaffected: { "src/first.ts#settled": "waits" } })).toEqual([
+    expect.stringMatching(/^src\/second\.ts:2 /u),
+  ]);
+  expect(untoldQueue(graph, DUE)).toHaveLength(2);
+});
+
+it("names a column that nobody has judged, and one that is judged twice", () => {
+  const sources = [{ table: "recipes", columns: ["title"] }];
+
+  expect(unjudgedColumns(graphOf(""), sources, { recipes: ["id", "title"] })).toEqual([
+    expect.stringContaining("follow from recipes.rating"),
+    expect.stringContaining("lists recipes.title"),
+  ]);
+  expect(unjudgedColumns(graphOf(""), sources, { recipes: ["id", "rating"] })).toEqual([]);
+});
+
+it("names a column that the maker of a copy reads and no derivation follows", () => {
+  const graph = graphOf(
+    "export const drawn = (db) => db.select({ title: recipes.title, stars: recipes.rating }).from(recipes);",
+  );
+  const making = { ...CARDS, madeBy: "src/recipes.ts#drawn", alsoReads: {} } as const;
+
+  expect(unlistedReads(graph, making)).toEqual([expect.stringContaining("reads recipes.rating")]);
+  expect(unlistedReads(graph, { ...making, alsoReads: { "recipes.rating": "a stamp" } })).toEqual(
+    [],
+  );
+  expect(unlistedReads(graph, { ...making, madeBy: "src/recipes.ts#gone" })).toEqual([
+    expect.stringContaining("does not exist any more"),
+  ]);
+});
+
+it("compares the tables that triggers write with the ones that say so", () => {
+  expect(mislabelledTriggers(new Set(["kept", "own"]), new Set(["kept", "logged"]))).toEqual([
+    expect.stringContaining("writes logged"),
+    expect.stringContaining("keep own"),
+  ]);
 });
 
 it("names an end time that no query reads", () => {
   const written =
     "export const opened = (db, id) => db.insert(offers).values({ id, validUntil: 9 });";
   const swept = `${written}
-export const over = (db, now) => db.delete(offers).where(lt(offers.validUntil, now));`;
+const over = (now) => lt(offers.validUntil, now);
+export const swept = (db, now) => db.delete(offers).where(over(now));`;
+  const projected = `${written}
+export const fields = { end: offers.validUntil };`;
 
   expect(unreadEndTimes(graphOf(written))).toEqual([
     expect.stringContaining("No query reads offers.validUntil"),
   ]);
+  expect(unreadEndTimes(graphOf(projected))).toHaveLength(1);
   expect(unreadEndTimes(graphOf(swept))).toEqual([]);
 });
