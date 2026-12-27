@@ -17,7 +17,7 @@ function GrokBotForm({
 
   return (
     <>
-      <WebhookForm view={view} form={form} />
+      <WebhookForm view={view} form={form} running={form.running} />
       <InternalLink className={SETTING_LINK} to={BOT_SETUP_PATH}>
         {GROK_BOT_TEXT.settingsLink}
       </InternalLink>

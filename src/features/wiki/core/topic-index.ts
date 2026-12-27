@@ -71,7 +71,7 @@ export async function readTopicIndex(db: Database, cursor: string | null): Promi
         name,
         color,
         itemCount,
-        overviewLine: overviewLine(overview),
+        overviewLine: overview === null ? null : overviewLine(overview),
         itemId,
         image,
         source,

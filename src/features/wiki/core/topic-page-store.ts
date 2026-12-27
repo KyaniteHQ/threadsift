@@ -10,6 +10,10 @@ import type { OverviewBasis, OverviewSent } from "./topic-overview-input.ts";
 import { overviewStored } from "./topic-overview-lifecycle.ts";
 import { continuingOverview } from "./topic-overview-run.ts";
 
+function lineOf(overview: string | null): string | null {
+  return overview === null ? null : overviewLine(overview);
+}
+
 function revisedPage(
   topicId: number,
   read: Readonly<OverviewBasis>,
@@ -61,7 +65,7 @@ export async function storedPage(
         removed: read.removed.length,
       }),
       ...(overview === previous ? [] : STALE.overviewText(db, topicId)),
-      ...(overviewLine(overview) === overviewLine(previous) ? [] : STALE.overviewLine(db)),
+      ...(lineOf(overview) === lineOf(previous) ? [] : STALE.overviewLine(db)),
     ],
     continuation: [continuingOverview(db, topicId, sql`1`)],
   };

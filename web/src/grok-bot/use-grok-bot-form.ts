@@ -7,13 +7,7 @@ import {
 import type { GrokBotView } from "../../../src/core/contract/grok-bot-contract.ts";
 import { useField } from "../base/use-form.ts";
 import type { FieldState } from "../base/use-form.ts";
-import {
-  outcomeOf,
-  runningAction,
-  useAction,
-  useActionFlow,
-  useActionForm,
-} from "../kit/use-settings-action.ts";
+import { outcomeOf, useAction, useActionFlow, useActionForm } from "../kit/use-settings-action.ts";
 import type { ActionButton, Task } from "../kit/use-settings-action.ts";
 import { removeGrokBot, saveGrokBot, testGrokBot } from "./grok-bot-api.ts";
 import { GROK_BOT_TEXT, KEY_STATES, RESULT_TEXT } from "./grok-bot-text.ts";
@@ -161,7 +155,7 @@ export function useWebhookSave(view: GrokBotView, changed: Changed) {
 
   return {
     ...fields,
-    running: runningAction(flow),
+    flow,
     result: outcomeOf(flow),
     busy: flow.kind === "running",
     buttons,
