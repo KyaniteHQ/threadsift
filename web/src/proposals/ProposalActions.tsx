@@ -96,6 +96,7 @@ function Notes({
 
 function DecisionButton({
   action,
+  word,
   className,
   proposal,
   failed,
@@ -103,6 +104,7 @@ function DecisionButton({
   press,
 }: Readonly<{
   action: Failure;
+  word: string;
   className: string;
   proposal: Proposal;
   failed: boolean;
@@ -122,12 +124,13 @@ function DecisionButton({
       aria-disabled={locked}
       onClick={pressUnlocked}
     >
-      {failed ? RETRY_LABEL : buttonWords(proposal)[action]}
+      {failed ? RETRY_LABEL : word}
     </button>
   );
 }
 
 export function Actions({ proposal, overviewFollows, row, accept, reject }: Readonly<RowControls>) {
+  const words = buttonWords(proposal);
   const applying = proposal.state === "applying";
   const locked = row.kind === "pressing" || applying;
   const failure = row.kind === "failed" ? row.failure : undefined;
@@ -136,6 +139,7 @@ export function Actions({ proposal, overviewFollows, row, accept, reject }: Read
     <div className="acts">
       <DecisionButton
         action="accept"
+        word={words.accept}
         className="btn"
         proposal={proposal}
         failed={failure === "accept"}
@@ -145,6 +149,7 @@ export function Actions({ proposal, overviewFollows, row, accept, reject }: Read
       <span className="flex items-center">
         <DecisionButton
           action="reject"
+          word={words.reject}
           className={`btn btn-quiet ${REJECT_CLASS}`}
           proposal={proposal}
           failed={failure === "reject"}
@@ -154,7 +159,7 @@ export function Actions({ proposal, overviewFollows, row, accept, reject }: Read
         {proposal.state === "open" ? (
           <HelpTip
             id={finalId(proposal.id)}
-            name={buttonWords(proposal).accept}
+            name={words.accept}
             text={helpText(proposal, overviewFollows)}
           />
         ) : null}
