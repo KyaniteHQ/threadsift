@@ -7,9 +7,9 @@ import { OPEN_WORK_FIELD, PENDING_PAGE_FIELD } from "../../../core/contract/open
 import type { Database } from "../../../core/kernel/database.ts";
 import { items, libraryChanges, suppliedDigests } from "../../../core/schema/schema.ts";
 import { capturedAddressOf, capturedPageOf } from "../../item/core/captured-page.ts";
+import { CARRIED_TABLES } from "./backup-tables.ts";
 import { recordOf } from "./export-record-line.ts";
 import {
-  CARRIED_TABLES,
   carriedBy,
   columnsOf,
   itemIdOf,
