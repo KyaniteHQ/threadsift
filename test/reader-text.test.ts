@@ -1,15 +1,17 @@
 import assert from "node:assert/strict";
 
 import { parseHTML } from "linkedom";
-import { describe, it } from "vitest";
+import { afterAll, beforeAll, describe, it } from "vitest";
 
 import type { CommentNode } from "../src/core/contract/comment-view.ts";
+import { projectText } from "../src/core/contract/text-projection.ts";
 import { DatabaseContext } from "../web/src/data/database-context.ts";
 import { projectDom } from "../web/src/reader/dom-projection.ts";
 import { HighlightsContext } from "../web/src/reader/highlights-context.ts";
+import { PostText } from "../web/src/reader/PostText.tsx";
 import { useCommentPages } from "../web/src/reader/use-comment-pages.ts";
 import { keptGlobals } from "./kept-globals.ts";
-import { DATABASE, openOn, reactPage } from "./react-page.ts";
+import { DATABASE, drawn, openOn, reactPage } from "./react-page.ts";
 
 const { createElement } = await import("react");
 
@@ -92,5 +94,64 @@ describe("the text of the Reader", () => {
     assert.ok(isRange(range));
 
     assert.deepEqual(projectDom(root).spanOf(range), { start: 3, end: 6 });
+  });
+});
+
+const ITEM_ID = 7;
+const STORED = `/api/files/items/${String(ITEM_ID)}/img-1-0-0.png`;
+const IMAGES = [{ url: STORED, width: 40, height: 30, sourceUrl: "https://example.com/fox.png" }];
+const POSTS = [
+  "One[^1] and two[^footnote-label].\n\n[^1]: First.\n\n[^footnote-label]: Second.",
+  "## footnote-label\n\nText with a <b>tag</b> and `code`.",
+  `Before ![](${STORED}) after.\n\n![A fox](${STORED})\n\n![](https://example.com/far.png)`,
+  "- [x] done\n- [ ] open\n\n1. one\n2. two\n\n> Quoted 🦊 text",
+  "| a | b |\n|---|---|\n| 1 | [two](https://example.com) |\n\nLine  \nbreak https://example.com/x",
+];
+
+class BrowserPart {
+  observe(): void {}
+  disconnect(): void {}
+  get(): string {
+    return "ltr";
+  }
+}
+
+describe("the text a Highlight is anchored in", () => {
+  const page = reactPage();
+  const restore = keptGlobals(["Text", "HTMLElement", "ResizeObserver", "FormData"]);
+
+  beforeAll(() => {
+    const { Text, HTMLElement } = parseHTML("").window;
+    const present = { Text, HTMLElement, ResizeObserver: BrowserPart, FormData: BrowserPart };
+
+    for (const [name, value] of Object.entries(present)) {
+      Object.defineProperty(globalThis, name, { configurable: true, value });
+    }
+
+    Object.defineProperty(document, "fonts", { value: new EventTarget() });
+  });
+
+  afterAll(restore);
+
+  it("is one text on the screen and on the server, with pictures loaded and failed", async () => {
+    for (const text of POSTS) {
+      const post = { text, targetKey: "post", spans: [], itemId: ITEM_ID, images: IMAGES };
+      const { close } = await openOn(
+        page,
+        createElement(HighlightsContext, { value: HIGHLIGHTS }, createElement(PostText, post)),
+      );
+      const shown = () => projectDom(page.querySelector(".md") ?? page).text;
+      const pictures = page.querySelectorAll("img");
+
+      assert.equal(pictures.length, text.split(STORED).length - 1);
+      assert.equal(shown(), projectText(text));
+
+      for (const picture of pictures) picture.dispatchEvent(new window.Event("error"));
+
+      await drawn();
+      assert.equal(page.querySelector("img"), null);
+      assert.equal(shown(), projectText(text));
+      await close();
+    }
   });
 });
