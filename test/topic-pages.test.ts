@@ -154,7 +154,7 @@ const answerOf = (id: number, next: string | null) =>
       text: null,
       cited: [],
       builtFrom: 0,
-      provider: false,
+      provider: true,
       failure: null,
     },
     disagreements: [],
@@ -202,7 +202,7 @@ describe("a Topic page the owner reads", () => {
   }
 
   it("keeps its Items when the Overview press and the read after it both fail", async (t) => {
-    const answer = answering(t, () => Response.json(answerOf(1, null)));
+    const answer = answering(t, () => Response.json(answerOf(1, "second")));
     const { shown, close } = await opened();
     const state = () => lastDrawn(shown).state;
 
@@ -214,6 +214,54 @@ describe("a Topic page the owner reads", () => {
 
       return now.status === "ready" && now.overview.state === "failed";
     });
+
+    const kept = state();
+
+    assert.ok(kept.status === "ready");
+    assert.deepEqual([kept.items.map(({ id }) => id), kept.next], [[1], "second"]);
+    await close();
+  });
+
+  it("offers the next page again when a failed read ended the first try", async (t) => {
+    const answer = answering(t, (path) =>
+      path.endsWith("cursor=second")
+        ? Promise.withResolvers<Response>().promise
+        : Response.json(answerOf(2, "second")),
+    );
+    const { shown, close } = await opened();
+    const state = () => lastDrawn(shown).state;
+
+    await until(() => state().status === "ready");
+    assert.equal(lastDrawn(shown).loadMore(), true);
+    answer(() => Promise.reject(new Error("offline")));
+    lastDrawn(shown).writeOverview();
+    await until(() => {
+      const now = state();
+
+      return now.status === "ready" && now.overview.state === "failed";
+    });
+
+    const asked: Array<string> = [];
+
+    answer((path) => {
+      asked.push(path);
+
+      return Response.json(answerOf(1, null));
+    });
+    assert.equal(lastDrawn(shown).loadMore(), true, "the button works again");
+    await until(() => {
+      const now = state();
+
+      return now.status === "ready" && now.next === null;
+    });
+
+    const now = state();
+
+    assert.deepEqual(now.status === "ready" ? now.items.map(({ id }) => id) : [], [2, 1]);
+    assert.deepEqual(
+      asked.map((path) => path.endsWith("cursor=second")),
+      [true],
+    );
     await close();
   });
 

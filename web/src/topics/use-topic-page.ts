@@ -21,7 +21,11 @@ const MISSING: TopicState = { status: "missing" };
 
 function failedRead(now: TopicState, key: string): TopicState {
   return now.status === "ready" && now.topic.key === key
-    ? { ...now, overview: { ...now.overview, state: "failed" } }
+    ? {
+        ...now,
+        overview: { ...now.overview, state: "failed" },
+        more: now.more === "loading" ? "failed" : now.more,
+      }
     : FAILED;
 }
 

@@ -28,27 +28,19 @@ function noteKeysIn(storageOf: StorageOf): ReadonlyArray<string> | null {
   return storedKeys(storageOf)?.filter((key) => key.startsWith(NOTE_DRAFTS)) ?? null;
 }
 
+function keysInMemory(): ReadonlyArray<string> {
+  return heldDraftKeys().filter(
+    (key) => key.startsWith(NOTE_DRAFTS) && (heldDraft(key)?.text ?? null) !== null,
+  );
+}
+
 function draftKeysHere(): ReadonlySet<string> | null {
   const stored = noteKeysIn(tab);
 
-  if (stored === null) return null;
-
-  const keys = new Set(stored);
-
-  for (const key of heldDraftKeys()) {
-    if (key.startsWith(NOTE_DRAFTS) && (heldDraft(key)?.text ?? null) !== null) keys.add(key);
-  }
-
-  return keys;
+  return stored === null ? null : new Set([...stored, ...keysInMemory()]);
 }
 
-export function reconcileDrafts(): void {
-  if (!("locks" in navigator)) return;
-
-  const present = draftKeysHere();
-
-  if (present === null) return;
-
+function releaseAbsent(present: ReadonlySet<string>): void {
   for (const [key, release] of holding) {
     if (present.has(key)) continue;
 
@@ -59,8 +51,16 @@ export function reconcileDrafts(): void {
   for (const key of unlocked) {
     if (!present.has(key)) unlocked.delete(key);
   }
+}
 
-  for (const key of present) {
+export function reconcileDrafts(): void {
+  if (!("locks" in navigator)) return;
+
+  const present = draftKeysHere();
+
+  if (present !== null) releaseAbsent(present);
+
+  for (const key of present ?? keysInMemory()) {
     if (!holding.has(key)) hold(key);
   }
 }
