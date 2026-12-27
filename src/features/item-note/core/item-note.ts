@@ -20,7 +20,7 @@ import { plainMarkdown, yamlScalar } from "../../../core/kernel/markdown-escape.
 import type { ItemDetail } from "../../item/core/item-detail.ts";
 import { noteMarkdown } from "./note-markdown.ts";
 
-export const ITEM_NOTE_FORMAT = 1;
+export const ITEM_NOTE_FORMAT = 2;
 
 const SLUG_CODE_POINTS = 80;
 
