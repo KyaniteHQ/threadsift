@@ -11,15 +11,20 @@ import { digestXPosts, items, threadComments, xPosts } from "../../../core/schem
 import { awaitsWithdrawal } from "../../item/core/content-withdraw.ts";
 import { markedXReplies } from "../../item/core/withdrawal-read.ts";
 
+function eachChunk<Found>(
+  values: ReadonlyArray<string | number>,
+  select: (json: string) => PromiseLike<Found>,
+): Promise<ReadonlyArray<Found>> {
+  return Promise.all(
+    jsonArrays(values.map((value) => JSON.stringify(value))).map((json) => select(json)),
+  );
+}
+
 async function inChunks<Row>(
   values: ReadonlyArray<string | number>,
   select: (json: string) => PromiseLike<ReadonlyArray<Row>>,
 ): Promise<ReadonlyArray<Row>> {
-  const found = await Promise.all(
-    jsonArrays(values.map((value) => JSON.stringify(value))).map((json) => select(json)),
-  );
-
-  return found.flat();
+  return (await eachChunk(values, select)).flat();
 }
 
 export async function rootItemsOf(
@@ -124,10 +129,8 @@ export async function goneParts(
   db: Database,
   ids: ReadonlyArray<string>,
 ): Promise<Readonly<{ passages: ReadonlyArray<Stored>; replies: ReadonlyArray<Stored> }>> {
-  const found = await Promise.all(
-    jsonArrays(ids.map((id) => JSON.stringify(id))).map((json) =>
-      db.batch([passages(db, json).union(leftOut(db, json)), repliesOrMarked(db, json)]),
-    ),
+  const found = await eachChunk(ids, (json) =>
+    db.batch([passages(db, json).union(leftOut(db, json)), repliesOrMarked(db, json)]),
   );
 
   return {

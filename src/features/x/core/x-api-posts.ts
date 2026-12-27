@@ -80,7 +80,7 @@ const IncludesSchema = z
   .readonly()
   .default({ users: [], tweets: [], media: [] });
 
-const ProblemSchema = z
+export const ProblemSchema = z
   .looseObject({
     type: z.string().optional(),
     resource_id: z.string().optional(),
@@ -171,9 +171,7 @@ export function rootState(lookup: Lookup, statusId: string): "post" | "absent" |
 
   const absent = lookup.errors.some(
     ({ type, resource_id: resource, value }) =>
-      type !== undefined &&
-      ABSENT_PROBLEMS.has(type) &&
-      (resource === statusId || value === statusId),
+      isAbsentProblem(type) && (resource === statusId || value === statusId),
   );
 
   return absent ? "absent" : "refused";

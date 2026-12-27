@@ -7,7 +7,6 @@ import {
   X_API_CHECK_LIMIT_MICROS,
   X_API_DAY_LIMIT_MICROS,
   X_API_ITEM_LIMIT_MICROS,
-  X_API_USAGE_READ_MICROS,
   refusedXApi,
 } from "../../../core/contract/x-api-contract.ts";
 import type {
@@ -23,7 +22,7 @@ import type { Ports } from "../../../core/kernel/ports.ts";
 import { SEALED_AS, sealedCredentialState } from "../../../core/kernel/sealed-secret.ts";
 import { xApiSettings } from "../../../core/schema/schema.ts";
 import { CREDITS_PATH, balanceUsdOf } from "./x-api-credits.ts";
-import { meteredGet } from "./x-api-metered.ts";
+import { meteredUsageRead } from "./x-api-metered.ts";
 import { spentOn, utcDayOf } from "./x-api-spend.ts";
 import { checkView } from "./x-check-view.ts";
 
@@ -48,6 +47,10 @@ const DEFAULT_LIMITS: XApiLimits = {
 };
 
 const NONE: XApiAuth = { kind: "none" };
+
+export function missingToken(kind: Exclude<XApiAuth["kind"], "token">) {
+  return kind === "none" ? "not-configured" : "secret-missing";
+}
 
 export function tokenSaved(): SQL {
   return sql`exists (select 1 from ${xApiSettings} where ${isNotNull(xApiSettings.sealedToken)})`;
@@ -161,25 +164,13 @@ export async function verifyXApiToken(
 
   const { auth, limits } = await loadXApi(ports);
 
-  if (auth.kind === "none") return refusedXApi("not-configured");
+  if (auth.kind !== "token") return refusedXApi(missingToken(auth.kind));
 
-  if (auth.kind === "unreadable") return refusedXApi("secret-missing");
-
-  const sent = await meteredGet(
-    {
-      db: ports.db,
-      dayLimitMicros: limits.dayLimitMicros,
-      item: null,
-      price: { kind: "flat", micros: X_API_USAGE_READ_MICROS },
-    },
-    {
-      request: ports.network.request,
-      origin: ports.config.xApiOrigin,
-      token: auth.token,
-      path: CREDITS_PATH,
-      signal,
-    },
-  );
+  const sent = await meteredUsageRead(ports, limits.dayLimitMicros, {
+    token: auth.token,
+    path: CREDITS_PATH,
+    signal,
+  });
 
   if (sent === null) return refusedXApi("day-limit");
 

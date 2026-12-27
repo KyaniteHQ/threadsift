@@ -12,7 +12,7 @@ import type { NodeEntry, ParsedThread, ThreadParse } from "../../source/core/thr
 import { authorSources } from "./x-author-sources.ts";
 import { joinedPost, postTitle } from "./x-joined-post.ts";
 import type { JoinedPost } from "./x-joined-post.ts";
-import { order } from "./x-reply-order.ts";
+import { idOrder, order } from "./x-reply-order.ts";
 
 const NOT_READABLE = "the content is not readable JSON";
 
@@ -65,7 +65,7 @@ function timeOf({ postedAt }: Readonly<XReply>): number {
 }
 
 function replyBefore(first: Readonly<XReply>, second: Readonly<XReply>): number {
-  return order(timeOf(first), timeOf(second)) || order(BigInt(first.id), BigInt(second.id));
+  return order(timeOf(first), timeOf(second)) || idOrder(first, second);
 }
 
 function childrenByParent(

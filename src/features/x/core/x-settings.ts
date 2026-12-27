@@ -50,9 +50,7 @@ async function saveXReader(
     .onConflictDoUpdate({ target: xSettings.id, set: { reader } });
 }
 
-export async function xBotState(
-  ports: Readonly<Pick<Ports, "db" | "secrets">>,
-): Promise<XBotState> {
+export async function xBotState(ports: Readonly<SettingsPorts>): Promise<XBotState> {
   const connection = await grokBotConnection(ports);
 
   return connection.kind === "ready" ? "ready" : connection.reason;

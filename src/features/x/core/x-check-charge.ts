@@ -9,14 +9,10 @@ import type { CheckRow, Fence } from "./x-check-state.ts";
 import { sentOver } from "./x-check-wire.ts";
 import type { Wire } from "./x-check-wire.ts";
 
-const OK = 200;
-
 export async function balanceMicros(wire: Readonly<Wire>): Promise<number | null> {
-  const { delivery } = await sentOver(wire, { path: CREDITS_PATH });
+  const { answer } = await sentOver(wire, { path: CREDITS_PATH });
 
-  return delivery.kind === "answered" && delivery.status === OK
-    ? balanceMicrosOf(delivery.text)
-    : null;
+  return answer.kind === "ok" ? balanceMicrosOf(answer.text) : null;
 }
 
 function chargedMicros(
@@ -55,10 +51,6 @@ export function reservationOf(ids: number, now: number): Reservation {
   return { micros: batchNeedMicros(ids), day: utcDayOf(now) };
 }
 
-function releasedReservation(db: Database, { micros, day }: Readonly<Reservation>) {
-  return checkReleased(db, day, micros);
-}
-
 export async function reservedBatch(
   db: Database,
   fence: Readonly<Fence>,
@@ -79,7 +71,7 @@ export async function reservedBatch(
 
   if (await recordedRun(db, fence, { now, reservation }, lease)) return "reserved";
 
-  await releasedReservation(db, reservation);
+  await checkReleased(db, reservation.day, reservation.micros);
 
   return "superseded";
 }

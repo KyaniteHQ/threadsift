@@ -5,7 +5,7 @@ import { settledInOrder } from "../../../core/kernel/in-order.ts";
 import { libraryRead, libraryChanged } from "../../../core/library-hold/library-identity.ts";
 import { libraryHoldRead } from "../../../core/library-hold/restore-hold.ts";
 import { UninitializedDatabase } from "../../../core/schema/schema.ts";
-import { loadXApi } from "./x-api-token.ts";
+import { loadXApi, missingToken } from "./x-api-token.ts";
 import { appliedResults } from "./x-check-apply.ts";
 import { LOOKUP_RESERVE_MS, lookedChunk } from "./x-check-chunk.ts";
 import { reportedEnd } from "./x-check-end.ts";
@@ -147,8 +147,7 @@ export async function startedManual(
     reservedDay: null,
   } as const;
 
-  const failure =
-    auth.kind === "token" ? null : auth.kind === "none" ? "not-configured" : "secret-missing";
+  const failure = auth.kind === "token" ? null : missingToken(auth.kind);
   const result = await claimedRun(db, claim, { library, previousRun: inputs.previousRun, failure });
   if (result === "busy") return undefined;
   if (result === "refused") return refusedManual(db, library);

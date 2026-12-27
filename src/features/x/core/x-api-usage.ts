@@ -1,11 +1,10 @@
 import { z } from "zod";
 
 import { DAY_MS, startOfUtcDay } from "../../../core/contract/time-units.ts";
-import { X_API_USAGE_READ_MICROS } from "../../../core/contract/x-api-contract.ts";
 import { claimingRun } from "../../../core/jobs/scheduled-run.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
-import { meteredGet } from "./x-api-metered.ts";
+import { meteredUsageRead } from "./x-api-metered.ts";
 import type { ReadPorts } from "./x-api-send.ts";
 import { recordXPosts, spentOn, utcDayOf } from "./x-api-spend.ts";
 import { loadXApi, tokenSaved } from "./x-api-token.ts";
@@ -42,21 +41,11 @@ export async function readXApiUsage(ports: Readonly<ReadPorts>, now: number): Pr
   if (auth.kind !== "token") return;
 
   const yesterday = utcDayOf(today - DAY_MS);
-  const sent = await meteredGet(
-    {
-      db: ports.db,
-      dayLimitMicros: limits.dayLimitMicros,
-      item: null,
-      price: { kind: "flat", micros: X_API_USAGE_READ_MICROS },
-    },
-    {
-      request: ports.network.request,
-      origin: ports.config.xApiOrigin,
-      token: auth.token,
-      path: USAGE_PATH,
-      signal: new AbortController().signal,
-    },
-  );
+  const sent = await meteredUsageRead(ports, limits.dayLimitMicros, {
+    token: auth.token,
+    path: USAGE_PATH,
+    signal: new AbortController().signal,
+  });
 
   if (sent === null) {
     report(USAGE_TASK, { read: "over-limit" });

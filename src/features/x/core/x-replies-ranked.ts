@@ -14,7 +14,7 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { storedReplyCounts } from "../../item/core/stored-x-replies.ts";
 import { isByAuthor } from "../../source/core/thread-parse.ts";
 import { authorPartsOf } from "./x-author-thread.ts";
-import { hasPossibleParent, order } from "./x-reply-order.ts";
+import { hasPossibleParent, idOrder, order } from "./x-reply-order.ts";
 import { parseXThreadValue, storedXThread } from "./x-thread.ts";
 
 const PERCENT = 100;
@@ -37,7 +37,7 @@ function moreImportant(first: Readonly<XReadReply>, second: Readonly<XReadReply>
   return (
     order(likesOf(second), likesOf(first)) ||
     order(second.replies ?? 0, first.replies ?? 0) ||
-    order(BigInt(first.id), BigInt(second.id))
+    idOrder(first, second)
   );
 }
 
@@ -130,9 +130,7 @@ function keptIds(
   const ranked = candidates
     .filter((reply) => !isByAuthor(thread.post, reply))
     .toSorted(moreImportant);
-  const answers = candidates
-    .filter((reply) => isByAuthor(thread.post, reply))
-    .toSorted((first, second) => order(BigInt(first.id), BigInt(second.id)));
+  const answers = candidates.filter((reply) => isByAuthor(thread.post, reply)).toSorted(idOrder);
 
   const rankedIds = ranked.map(({ id }) => id);
   const picked = new Set(keptComments);

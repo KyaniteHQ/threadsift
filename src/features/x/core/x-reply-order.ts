@@ -6,6 +6,10 @@ export function order<Value extends bigint | number>(first: Value, second: Value
   return first < second ? -1 : 1;
 }
 
+export function idOrder({ id: first }: Readonly<XReply>, { id: second }: Readonly<XReply>): number {
+  return order(BigInt(first), BigInt(second));
+}
+
 export function hasPossibleParent({ id, parentId }: Readonly<XReply>, rootId: string): boolean {
   const parent = BigInt(parentId);
 

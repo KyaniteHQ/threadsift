@@ -88,14 +88,14 @@ function itemsOf(
   return items;
 }
 
-const FLATTENED: Readonly<Record<Item["kind"], (item: Readonly<Item>) => string>> = {
-  text: (item) => (item.kind === "text" ? item.text : ""),
-  link: () => LINK,
-  media: () => "",
-};
+function flattened(item: Readonly<Item>): string {
+  if (item.kind === "text") return item.text;
+
+  return item.kind === "link" ? LINK : "";
+}
 
 function flat(items: ReadonlyArray<Item>): string {
-  return squashed(items.map((item) => FLATTENED[item.kind](item)).join(""));
+  return squashed(items.map((item) => flattened(item)).join(""));
 }
 
 function weightedLength(text: string): number {

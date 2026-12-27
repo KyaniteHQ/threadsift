@@ -86,8 +86,8 @@ async function answered(
   return { kind: "failed", reason: refusalOf(answer) };
 }
 
-function asFailure(sent: Answered): Failed {
-  return sent.kind === "failed" ? sent : { kind: "failed", reason: "api-refused" };
+function asFailure(sent: Answered, otherwise: XCheckFailure = "api-refused"): Failed {
+  return sent.kind === "failed" ? sent : { kind: "failed", reason: otherwise };
 }
 
 export interface Opened {
@@ -104,6 +104,18 @@ export function openedOf(wire: Readonly<Wire>, job: Readonly<ComplianceJob>): Op
   return { job, uploadPath: ownPathOf(job.upload_url, wire.origin) };
 }
 
+function answeredJob<Kind extends "created" | "job">(
+  wire: Readonly<Wire>,
+  text: string,
+  kind: Kind,
+): { readonly kind: Kind; readonly opened: Opened } | Failed {
+  const job = parsedJson(ComplianceJobAnswerSchema, text)?.data;
+
+  return job === undefined
+    ? { kind: "failed", reason: "api-answer-refused" }
+    : { kind, opened: openedOf(wire, job) };
+}
+
 export async function createdJob(wire: Readonly<Wire>, name: string): Promise<Created> {
   const sent = await answered(wire, createJobCall(name));
 
@@ -111,11 +123,7 @@ export async function createdJob(wire: Readonly<Wire>, name: string): Promise<Cr
 
   if (sent.kind !== "ok") return asFailure(sent);
 
-  const job = parsedJson(ComplianceJobAnswerSchema, sent.text)?.data;
-
-  return job === undefined
-    ? { kind: "failed", reason: "api-answer-refused" }
-    : { kind: "created", opened: openedOf(wire, job) };
+  return answeredJob(wire, sent.text, "created");
 }
 
 export type Listed = { readonly kind: "ours"; readonly job: ComplianceJob | null } | Failed;
@@ -148,7 +156,7 @@ export async function uploadedIds(
 
   if (sent.kind === "refused-token") return { kind: "expired" };
 
-  return sent.kind === "failed" ? sent : { kind: "failed", reason: "upload-refused" };
+  return asFailure(sent, "upload-refused");
 }
 
 export type Read =
@@ -163,11 +171,7 @@ export async function readJob(wire: Readonly<Wire>, id: string): Promise<Read> {
 
   if (sent.kind !== "ok") return asFailure(sent);
 
-  const job = parsedJson(ComplianceJobAnswerSchema, sent.text)?.data;
-
-  return job === undefined
-    ? { kind: "failed", reason: "api-answer-refused" }
-    : { kind: "job", opened: openedOf(wire, job) };
+  return answeredJob(wire, sent.text, "job");
 }
 
 export type Downloaded =
@@ -184,9 +188,7 @@ export async function downloadedResults(
 
   if (sent.kind === "refused-token") return { kind: "expired" };
 
-  if (sent.kind !== "ok") {
-    return sent.kind === "failed" ? sent : { kind: "failed", reason: "download-failed" };
-  }
+  if (sent.kind !== "ok") return asFailure(sent, "download-failed");
 
   const { results, unreadable } = complianceResultsOf(sent.text);
 
