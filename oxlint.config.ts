@@ -277,15 +277,16 @@ export default defineConfig({
     },
     {
       files: ["src/**"],
-      rules: { "threadsift/state-owner": "error" },
-    },
-    {
-      files: ["src/**", "tools/**"],
       rules: {
         "threadsift/elapsed-clock": "error",
         "threadsift/no-module-state": "error",
         "threadsift/one-sided-age": "error",
         "threadsift/state-owner": "error",
+      },
+    },
+    {
+      files: ["src/**", "tools/**"],
+      rules: {
         "threadsift/no-await-before-rethrow": [
           "error",
           { cannotThrow: CANNOT_THROW, finalizers: true },
