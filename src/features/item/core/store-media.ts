@@ -42,6 +42,10 @@ interface PostTextPlan {
 
 const nothing = (fetched: Concluded): StoredMedia => ({ fetched, rows: [], written: [] });
 
+function imageSink(ports: JobPorts, job: Readonly<ClaimedIntakeJob>) {
+  return { ...ports, savedImages: () => savedImagesOf(ports.db, job.itemId) };
+}
+
 function withContent(
   fetched: Readonly<Found>,
   content: Readonly<Content>,
@@ -74,7 +78,7 @@ async function storeThreadMedia(
   if (images.length === 0 && pictures.length === 0) return nothing(fetched);
 
   const plan = await prepareMedia(
-    { ...ports, savedImages: () => savedImagesOf(ports.db, job.itemId) },
+    imageSink(ports, job),
     job.imagePrefix,
     {
       postText,
@@ -125,7 +129,7 @@ export async function storeMedia(
   if (content.kind !== "article" && content.kind !== "page") return nothing(fetched);
 
   const plan = await prepareMedia(
-    { ...ports, savedImages: () => savedImagesOf(ports.db, job.itemId) },
+    imageSink(ports, job),
     job.imagePrefix,
     { ...content, rules: ARTICLE_IMAGE_RULES },
     deadline,

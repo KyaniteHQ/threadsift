@@ -39,10 +39,12 @@ function placeWithdrawn({ status, prefix, suffix, hint }: Readonly<HighlightRow>
   return status === "gone" && prefix === "" && suffix === "" && hint > 0;
 }
 
+function anchorNear(row: Readonly<HighlightRow>, text: string): Anchor {
+  return anchorIn(text, { ...row, hint: row.start ?? row.hint });
+}
+
 function postAnchor(row: Readonly<HighlightRow>, text: string): Anchor {
-  return placeWithdrawn(row)
-    ? { status: "gone" }
-    : anchorIn(text, { ...row, hint: row.start ?? row.hint });
+  return placeWithdrawn(row) ? { status: "gone" } : anchorNear(row, text);
 }
 
 function anchorOf(
@@ -61,7 +63,7 @@ function anchorOf(
 
   return body === undefined || body === null
     ? { status: "gone" }
-    : anchorIn(project(row.commentId, body), { ...row, hint: row.start ?? row.hint });
+    : anchorNear(row, project(row.commentId, body));
 }
 
 interface Place {
@@ -137,21 +139,20 @@ export function reanchoredPost(
   return placeWrites(
     db,
     itemId,
-    held.map((row) => {
-      const place = placeOf(
-        row,
-        row.start === null ? { status: "gone" } : { status: "attached", start: row.start },
-      );
-      const context =
-        place.start === null
-          ? null
-          : selectorAt(projection, place.start, codePointCount(row.exact));
+    held.map(({ id, start, exact }) => {
+      if (start === null) {
+        return { id, status: "gone", start, prefix: "", suffix: "", hint: WITHDRAWN_HINT };
+      }
+
+      const context = selectorAt(projection, start, codePointCount(exact));
 
       return {
-        ...place,
+        id,
+        status: "attached",
+        start,
         prefix: context?.prefix ?? "",
         suffix: context?.suffix ?? "",
-        hint: place.start ?? WITHDRAWN_HINT,
+        hint: start,
       };
     }),
   );

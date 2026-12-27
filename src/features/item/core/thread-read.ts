@@ -86,38 +86,29 @@ function threadReport(db: Database, itemId: number) {
     .where(and(eq(threads.itemId, itemId), sql`${threads.generation} = ${readGeneration(itemId)}`));
 }
 
+type ReportRows = Awaited<ReturnType<typeof threadReport>>;
+
+type DigestShown = Omit<ThreadReport["digest"], "provider" | "eligible">;
+
 function commentsOf(
   rows: ReadonlyArray<CommentRow>,
-  report: ReadonlyArray<
-    Readonly<{
-      reported: number | null;
-      archivedAt: number | null;
-      generation: number;
-      published: boolean;
-      eligible: boolean;
-      provider: boolean;
-    }>
-  >,
+  [thread]: Readonly<ReportRows>,
   postRevision: number,
-  digest: Omit<ThreadReport["digest"], "provider" | "eligible">,
+  digest: DigestShown,
 ): CommentsView {
-  const [thread] = report;
-
   if (thread === undefined) return NO_COMMENTS;
 
-  const { reported, archivedAt, generation, published, provider } = thread;
+  const { reported, archivedAt, generation, published, eligible, provider } = thread;
 
   return commentsViewOf(rows, {
     reported,
     archive: archivedAt === null ? null : { at: archivedAt, withPost: generation === postRevision },
     published,
-    digest: { ...digest, eligible: thread.eligible, provider },
+    digest: { ...digest, eligible, provider },
   });
 }
 
 type ThreadRows = Awaited<ReturnType<typeof threadRows>>;
-
-type ReportRows = Awaited<ReturnType<typeof threadReport>>;
 
 export const threadView = {
   columns: X_READER_COLUMNS,
@@ -127,7 +118,7 @@ export const threadView = {
     rows: Readonly<ThreadRows>,
     report: Readonly<ReportRows>,
     postRevision: number,
-    digest: Omit<ThreadReport["digest"], "provider" | "eligible">,
+    digest: DigestShown,
   ) {
     return {
       comments: commentsOf(rows, report, postRevision, digest),

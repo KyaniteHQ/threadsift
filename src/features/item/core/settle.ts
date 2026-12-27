@@ -88,37 +88,23 @@ export function settle(
 
   if (fetched.status === "ok") {
     const { content, ...found } = fetched.found;
+    const settled = { reason: null, fetch: "ok", xNote, fetchedAt: now } as const;
 
-    if (content?.kind === "unread") {
-      const { title } = found;
+    if (content === null) return { ...settled, ...found };
 
-      return {
-        reason: null,
-        fetch: "ok",
-        xNote,
-        ...(title === null ? null : { title }),
-        fetchedAt: now,
-      };
+    if (content.kind === "unread") {
+      return found.title === null ? settled : { ...settled, title: found.title };
     }
 
-    const settled: Settled = {
-      reason: null,
-      fetch: "ok",
-      xNote,
+    return {
+      ...settled,
       ...found,
-      fetchedAt: now,
+      ...contentFields(content),
+      articleWords:
+        content.kind === "article"
+          ? (content.articleWords ?? articleWordCount(content.postText)) || null
+          : null,
     };
-
-    return content === null
-      ? settled
-      : {
-          ...settled,
-          ...contentFields(content),
-          articleWords:
-            content.kind === "article"
-              ? (content.articleWords ?? articleWordCount(content.postText)) || null
-              : null,
-        };
   }
 
   const result = fetched.status;

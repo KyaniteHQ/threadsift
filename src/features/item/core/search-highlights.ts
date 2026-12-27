@@ -8,19 +8,13 @@ import { highlights, items, searchParts } from "../../../core/schema/schema.ts";
 import type { SearchPartKind } from "../../../core/schema/search-tables.ts";
 import { partFolded } from "./search-chunks.ts";
 import { PART_GROUPS } from "./search-part-groups.ts";
+import { ownersIn } from "./search.ts";
 
 const JSON_EXACT_BYTES = 100_000;
 
 export interface HighlightText {
   readonly id: number;
   readonly exact: string;
-}
-
-function owned(db: Database, scope: Readonly<SQLWrapper>) {
-  return db
-    .select({ id: items.id })
-    .from(items)
-    .where(sql`${scope}`);
 }
 
 function staleHighlightParts(db: Database, scope: Readonly<SQLWrapper>) {
@@ -33,7 +27,7 @@ function staleHighlightParts(db: Database, scope: Readonly<SQLWrapper>) {
     .delete(searchParts)
     .where(
       and(
-        inArray(searchParts.itemId, owned(db, scope)),
+        inArray(searchParts.itemId, ownersIn(db, scope)),
         eq(searchParts.kind, PART_GROUPS.highlights[0]),
         notExists(current),
       ),

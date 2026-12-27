@@ -6,6 +6,7 @@ import { items } from "../../../core/schema/schema.ts";
 import { anchorReadsAt, anchoredOutcomeAt } from "./highlight-anchoring.ts";
 import type { AnchorSnapshot, Displayed } from "./highlight-anchoring.ts";
 import { highlightedComments } from "./thread-selection.ts";
+import type { ThreadAt } from "./thread-selection.ts";
 import { leftOutPostsCarried } from "./x-post-rows.ts";
 
 export type { AnchorSnapshot } from "./highlight-anchoring.ts";
@@ -36,7 +37,7 @@ export function anchoredOutcome(
 export function anchoredOnKeptComments(
   db: Database,
   outcome: SettledOutcome,
-  digested: Readonly<{ itemId: number; generation: number }>,
+  digested: Readonly<ThreadAt>,
   taken?: Readonly<AnchorSnapshot>,
 ): Promise<AnchoredOutcome> {
   const displayed: Displayed = async (current) => ({

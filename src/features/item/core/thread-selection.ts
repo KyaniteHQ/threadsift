@@ -9,6 +9,11 @@ import { items, threadComments, threads } from "../../../core/schema/schema.ts";
 import { digestIndexed } from "./search-digest.ts";
 import type { IndexedDigest } from "./search-digest.ts";
 
+export interface ThreadAt {
+  readonly itemId: number;
+  readonly generation: number;
+}
+
 export interface CommentCandidate {
   readonly id: string;
   readonly parentId: string | null;
@@ -25,7 +30,7 @@ function selected(kept: ReadonlyArray<string>): SQL {
 
 function commentsWhere(
   db: Database,
-  snapshot: Readonly<{ itemId: number; generation: number }>,
+  snapshot: Readonly<ThreadAt>,
   condition: Readonly<SQLWrapper>,
 ) {
   return db
@@ -43,7 +48,7 @@ function commentsWhere(
 
 async function bodiesWhere(
   db: Database,
-  snapshot: Readonly<{ itemId: number; generation: number }>,
+  snapshot: Readonly<ThreadAt>,
   condition: Readonly<SQLWrapper>,
 ): Promise<ReadonlyArray<string>> {
   const rows = await commentsWhere(db, snapshot, condition);
@@ -53,7 +58,7 @@ async function bodiesWhere(
 
 export async function eligibleAmong(
   db: Database,
-  snapshot: Readonly<{ itemId: number; generation: number }>,
+  snapshot: Readonly<ThreadAt>,
   ids: ReadonlyArray<string>,
 ): Promise<ReadonlyArray<string>> {
   if (ids.length === 0) return [];
@@ -80,22 +85,19 @@ export function keptBodiesOfItems(db: Database, itemIds: ReadonlyArray<number>) 
 
 export function highlightedComments(
   db: Database,
-  snapshot: Readonly<{ itemId: number; generation: number }>,
+  snapshot: Readonly<ThreadAt>,
   ids: ReadonlyArray<string>,
 ) {
   return ids.length === 0 ? Promise.resolve([]) : commentsWhere(db, snapshot, selected(ids));
 }
 
-export function commentsStored(
-  snapshot: Readonly<{ itemId: number; generation: number }>,
-  ids: ReadonlyArray<string>,
-): SQL {
+export function commentsStored(snapshot: Readonly<ThreadAt>, ids: ReadonlyArray<string>): SQL {
   return sql`not exists (select 1 from json_each(${JSON.stringify(ids)}) as sent where not exists (select 1 from ${threadComments} where ${threadComments.itemId} = ${snapshot.itemId} and ${threadComments.generation} = ${snapshot.generation} and ${threadComments.id} = sent.value))`;
 }
 
 export async function commentCandidates(
   db: Database,
-  snapshot: Readonly<{ itemId: number; generation: number }>,
+  snapshot: Readonly<ThreadAt>,
 ): Promise<ReadonlyArray<CommentCandidate>> {
   const rows = await db
     .select({ id: threadComments.id, parentId: threadComments.parentId, body: threadComments.body })
@@ -115,7 +117,7 @@ export async function commentCandidates(
 
 function selectionWrites(
   db: Database,
-  published: Readonly<{ itemId: number; generation: number }>,
+  published: Readonly<ThreadAt>,
   kept: ReadonlyArray<string>,
 ): ReadonlyArray<BatchItem<"sqlite">> {
   const { itemId, generation } = published;
@@ -138,7 +140,7 @@ function selectionWrites(
 
 export async function keptSelection(
   db: Database,
-  published: Readonly<{ itemId: number; generation: number }>,
+  published: Readonly<ThreadAt>,
   kept: ReadonlyArray<string>,
 ) {
   const comments = kept.length === 0 ? [] : await bodiesWhere(db, published, selected(kept));
