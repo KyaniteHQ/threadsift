@@ -128,7 +128,11 @@ describe("the comments that a source answers with", () => {
   };
 
   const commentsOf = async (save: Json) => {
-    const { item } = await instance.read("POST", "/api/items", SavedItemResponseSchema, save);
+    const { status, body } = await instance.send("POST", "/api/items", save);
+
+    assert.ok(status === 200 || status === 201, body);
+
+    const { item } = SavedItemResponseSchema.parse(JSON.parse(body));
 
     await instance.settledItem(item.id);
 
