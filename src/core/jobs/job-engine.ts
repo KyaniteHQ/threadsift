@@ -156,8 +156,6 @@ async function attempted(
       await queueLater(ports, job, {
         until: Date.now() + (retryDelayMs(0) ?? 0),
         attempts: job.attempts,
-        staleRequeues: 0,
-        wait: null,
         closing: spec,
       });
 
@@ -176,8 +174,6 @@ async function attempted(
       : queueLater(ports, job, {
           until: Date.now() + delayMs,
           attempts: job.attempts + 1,
-          staleRequeues: 0,
-          wait: null,
           closing: spec,
         }));
   }

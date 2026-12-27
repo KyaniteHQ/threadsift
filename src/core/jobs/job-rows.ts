@@ -1,6 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
-import type { BatchItem } from "drizzle-orm/batch";
 import { alias } from "drizzle-orm/sqlite-core";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 
@@ -22,7 +21,7 @@ import { jobIs, jobOpen } from "../schema/job-tables.ts";
 import { literal } from "../schema/schema-checks.ts";
 import { exportRuns, items, jobs, restoreRuns, topics } from "../schema/schema.ts";
 import type { JobClaim } from "../schema/schema.ts";
-import type { ClaimedRow, JobPorts } from "./job-outcome.ts";
+import type { ClaimedRow, JobPorts, JobWrites } from "./job-outcome.ts";
 
 interface AttemptColumns {
   readonly itemId: SQLWrapper;
@@ -87,9 +86,9 @@ export async function guardedOpenings(
     opening: openings,
     after = [],
   }: Readonly<{
-    before: ReadonlyArray<BatchItem<"sqlite">>;
+    before: JobWrites;
     opening: ReadonlyArray<OpeningWrite>;
-    after?: ReadonlyArray<BatchItem<"sqlite">>;
+    after?: JobWrites;
   }>,
 ): Promise<OpenedJobs | null> {
   const writes = [...before, ...openings, ...after];
