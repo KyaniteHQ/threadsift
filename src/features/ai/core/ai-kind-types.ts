@@ -63,7 +63,7 @@ export interface AiKindDeclaration<Context, Result, Basis, Job extends AiJob = A
   readonly label: string;
   readonly task: (context: Context) => AiTaskDefinition<Result>;
   readonly current: (context: Context) => SQLWrapper;
-  readonly holds?: ((context: Context) => SQLWrapper) | undefined;
+  readonly holds: (context: Context) => SQLWrapper;
   readonly prepare: Prepare<Asked<Context, Basis>, Job>;
   readonly publish: (
     db: Database,
