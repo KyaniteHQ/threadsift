@@ -117,26 +117,29 @@ function Input({
 
 export interface FieldStatus {
   readonly text: string;
-  readonly kind: "note" | "problem" | "loading" | "stopped";
+  readonly kind: "idle" | "note" | "problem" | "loading" | "stopped";
   readonly retry?: Readonly<{ label: string; run: () => void }>;
 }
 
 const STATUS_CLASS = {
-  note: SETTING_NOTE,
+  idle: "min-h-target",
+  note: `has-[>:only-child:empty]:hidden ${SETTING_NOTE}`,
   problem: SETTING_PROBLEM,
-  loading: `flex flex-col gap-s2 ${SETTING_NOTE}`,
-  stopped: `flex flex-wrap items-center gap-x-s3 ${SETTING_NOTE}`,
+  loading: `relative flex min-h-target items-center ${SETTING_NOTE}`,
+  stopped: `flex min-h-target flex-wrap items-center gap-x-s3 ${SETTING_NOTE}`,
 } as const satisfies Record<FieldStatus["kind"], string>;
 
 function Status({ id, status }: Readonly<{ id: string; status: FieldStatus }>) {
   return (
     <SequencedAnnouncement text={status.kind === "loading" ? "" : status.text} phase={status.kind}>
       {(announced) => (
-        <div className={STATUS_CLASS[status.kind]} data-kind={status.kind}>
+        <div key={status.kind} className={STATUS_CLASS[status.kind]} data-kind={status.kind}>
           <span id={`${id}-status`} aria-hidden={announced || undefined}>
             {status.text}
           </span>
-          {status.kind === "loading" ? <span className="rd-wait-line" aria-hidden="true" /> : null}
+          {status.kind === "loading" ? (
+            <span className="rd-wait-line absolute inset-x-0 bottom-0" aria-hidden="true" />
+          ) : null}
           {status.retry === undefined ? null : (
             <button type="button" className={QUIET_BUTTON} onClick={status.retry.run}>
               {status.retry.label}

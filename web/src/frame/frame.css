@@ -210,6 +210,7 @@
 }
 [data-style="field"] .masthead .paste-row {
   --muted: var(--band-muted);
+  color-scheme: dark;
 }
 
 .app[data-style="gallery"][data-bp~="narrow"] .masthead,
@@ -221,6 +222,7 @@
 
   & .paste-row {
     --muted: var(--band-muted);
+    color-scheme: dark;
   }
 }
 
