@@ -3,6 +3,7 @@ import { z } from "zod";
 import { DAY_MS, wholeMillisecondsOf } from "../contract/time-units.ts";
 
 const MAX_WAIT_MS = 365 * DAY_MS;
+const MAX_WINDOW_MS = DAY_MS;
 
 const OUTER_BLANKS = /^[ \t]+|(?<![ \t])[ \t]+$/gu;
 
@@ -81,5 +82,5 @@ export function retryAfterMs(header: string | null, now: number): number | null 
 export function rateLimitResetAt(header: string | null, now: number): number | null {
   const at = wholeMillisecondsOf(header);
 
-  return at === null || at <= now ? null : Math.min(at, now + MAX_WAIT_MS);
+  return at === null || at <= now ? null : Math.min(at, now + MAX_WINDOW_MS);
 }
