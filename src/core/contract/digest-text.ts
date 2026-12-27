@@ -7,6 +7,8 @@ export const SHORT_TEXT_MAX = 240;
 
 export const DIGEST_TAGS_MAX = 3;
 
+export const DIGEST_KEY_POINTS_MAX = 12;
+
 const SHORT_TEXT_CHECKS = [z.trim(), z.minLength(1), z.maxLength(SHORT_TEXT_MAX)] as const;
 
 export const ShortText = z.string().check(...SHORT_TEXT_CHECKS);
