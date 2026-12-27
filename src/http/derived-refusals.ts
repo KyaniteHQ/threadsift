@@ -59,7 +59,7 @@ const INPUT_SCHEMA = { io: "input", unrepresentable: "any" } as const;
 interface RouteInputs {
   readonly method: string;
   readonly handlers: ReadonlyArray<H>;
-  readonly bodyTypes: ReadonlyArray<string> | null;
+  readonly bodyTypes: ReadonlyArray<string>;
   readonly query: boolean;
   readonly params: boolean;
 }
@@ -74,7 +74,7 @@ function derivedTexts({ method, handlers, bodyTypes, query, params }: Readonly<R
     .find((found) => found !== undefined);
 
   const taskGate = handlers.some((handler) => whoOf(handler) === "callback");
-  const readsJson = bodyTypes !== null && bodyTypes.some((type) => type.includes("json"));
+  const readsJson = bodyTypes.some((type) => type.includes("json"));
   const unsafe = !CSRF_SAFE_METHODS.includes(method);
 
   const invalid = [
@@ -98,7 +98,7 @@ function derivedTexts({ method, handlers, bodyTypes, query, params }: Readonly<R
       ? [
           [
             "415",
-            `A body whose content type is not ${codeList(bodyTypes ?? [])}, or that has none, is refused with 415.`,
+            `A body whose content type is not ${codeList(bodyTypes)}, or that has none, is refused with 415.`,
           ] as const,
         ]
       : []),
@@ -127,14 +127,12 @@ export function describeDerivedRefusals(app: OpenAPIHono): void {
 
     const { route } = definition;
     const { body, query, params } = route.request ?? {};
+    const name = `${route.method.toUpperCase()} ${route.path}`;
 
     const texts = derivedTexts({
       method: route.method,
-      handlers:
-        handlers.get(
-          `${route.method.toUpperCase()} ${route.path.replaceAll(/\/\{(.+?)\}/gu, "/:$1")}`,
-        ) ?? [],
-      bodyTypes: body === undefined ? null : Object.keys(body.content),
+      handlers: handlers.get(name.replaceAll(/\/\{(.+?)\}/gu, "/:$1")) ?? [],
+      bodyTypes: Object.keys(body?.content ?? {}),
       query: query !== undefined,
       params: params !== undefined && failing.has(params),
     });
@@ -151,7 +149,6 @@ export function describeDerivedRefusals(app: OpenAPIHono): void {
           const media = own?.["application/json"];
           const held = media !== undefined && "schema" in media ? media.schema : null;
           const listed = held instanceof z.ZodType ? held : null;
-          const name = `${route.method.toUpperCase()} ${route.path}`;
           const schema = answerSchema(name, status, text, listed);
 
           return [
