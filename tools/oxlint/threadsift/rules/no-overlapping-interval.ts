@@ -1,48 +1,119 @@
 import { defineRule } from "@oxlint/plugins";
 import type { ESTree } from "@oxlint/plugins";
 
-type Body = ESTree.FunctionBody | ESTree.Expression;
+type Callable = ESTree.Function | ESTree.ArrowFunctionExpression;
 
 interface Found {
-  readonly callbacks: Array<{ readonly call: ESTree.CallExpression; readonly body: Body }>;
-  readonly named: Map<string, Body>;
-  readonly waits: Array<ESTree.Node>;
+  readonly started: Array<ESTree.CallExpression>;
+  readonly named: Map<string, Array<Callable>>;
 }
 
 const CONTINUATIONS: ReadonlySet<string> = new Set(["then", "catch", "finally"]);
 
+const CHANGES: ReadonlySet<string> = new Set(["add", "clear", "delete", "set"]);
+
+function isNode(value: unknown): value is ESTree.Node {
+  return (
+    typeof value === "object" && value !== null && "type" in value && typeof value.type === "string"
+  );
+}
+
+function childrenOf(node: ESTree.Node): ReadonlyArray<ESTree.Node> {
+  return Object.entries(node)
+    .flatMap(([key, value]: [string, unknown]) => (key === "parent" ? [] : [value].flat()))
+    .filter((value) => isNode(value));
+}
+
+function isCallable(node: ESTree.Node | null | undefined): node is Callable {
+  return (
+    node?.type === "FunctionDeclaration" ||
+    node?.type === "FunctionExpression" ||
+    node?.type === "ArrowFunctionExpression"
+  );
+}
+
+function nameOf(node: ESTree.Node): string | null {
+  if (node.type === "Identifier") return node.name;
+
+  if (node.type !== "MemberExpression" || node.computed) return null;
+
+  return node.property.type === "PrivateIdentifier" ? `#${node.property.name}` : node.property.name;
+}
+
+function memberKey(key: ESTree.Node): string | null {
+  return key.type === "PrivateIdentifier" ? `#${key.name}` : nameOf(key);
+}
+
 function calledName(callee: ESTree.Node): string | null {
-  if (callee.type === "Identifier") return callee.name;
-
-  return callee.type === "MemberExpression" &&
-    !callee.computed &&
-    (callee.object.type === "ThisExpression" || callee.object.type === "Identifier")
-    ? callee.property.name
+  return callee.type === "Identifier" ||
+    (callee.type === "MemberExpression" &&
+      (callee.object.type === "ThisExpression" || callee.object.type === "Identifier"))
+    ? nameOf(callee)
     : null;
 }
 
-function onlyCall(body: Body): ESTree.Node | null {
-  if (body.type !== "BlockStatement") {
-    return body.type === "UnaryExpression" ? body.argument : body;
-  }
+function outsideFunctions(node: ESTree.Node): ReadonlyArray<ESTree.Node> {
+  return [
+    node,
+    ...childrenOf(node).flatMap((child) => (isCallable(child) ? [] : outsideFunctions(child))),
+  ];
+}
 
-  const [statement, ...rest] = body.body;
+function everyNode(node: ESTree.Node): ReadonlyArray<ESTree.Node> {
+  return [node, ...childrenOf(node).flatMap((child) => everyNode(child))];
+}
 
-  return statement?.type === "ExpressionStatement" && rest.length === 0
-    ? onlyCall(statement.expression)
+function changedIn(node: ESTree.Node): string | null {
+  if (node.type === "AssignmentExpression") return nameOf(node.left);
+
+  if (node.type === "UpdateExpression") return nameOf(node.argument);
+
+  return node.type === "CallExpression" &&
+    node.callee.type === "MemberExpression" &&
+    CHANGES.has(nameOf(node.callee) ?? "")
+    ? nameOf(node.callee.object)
     : null;
 }
 
-function returnsEarly(body: Body): boolean {
-  if (body.type !== "BlockStatement") return false;
+function leaves(branch: ESTree.Statement): boolean {
+  const last = branch.type === "BlockStatement" ? branch.body.at(-1) : branch;
+
+  return last?.type === "ReturnStatement";
+}
+
+function marksItself({ body }: Callable): boolean {
+  if (body?.type !== "BlockStatement") return false;
+
+  const changed = new Set(everyNode(body).map((node) => changedIn(node)));
 
   return body.body.some(
     (statement) =>
       statement.type === "IfStatement" &&
-      (statement.consequent.type === "ReturnStatement" ||
-        (statement.consequent.type === "BlockStatement" &&
-          statement.consequent.body.at(-1)?.type === "ReturnStatement")),
+      leaves(statement.consequent) &&
+      everyNode(statement.test).some((node) => {
+        const name = nameOf(node);
+
+        return name !== null && changed.has(name);
+      }),
   );
+}
+
+function workOf(wrapped: ESTree.Node): ESTree.Node {
+  const { callee } = wrapped.type === "CallExpression" ? wrapped : { callee: null };
+
+  return callee?.type === "MemberExpression" && CONTINUATIONS.has(nameOf(callee) ?? "")
+    ? workOf(callee.object)
+    : wrapped;
+}
+
+function waitedFor(node: ESTree.Node): ESTree.Node | null {
+  if (node.type === "AwaitExpression") return workOf(node.argument);
+
+  if (node.type === "UnaryExpression" && node.operator === "void") return workOf(node.argument);
+
+  const work = workOf(node);
+
+  return work === node ? null : work;
 }
 
 export const noOverlappingIntervalRule = defineRule({
@@ -58,56 +129,68 @@ export const noOverlappingIntervalRule = defineRule({
     },
   },
   createOnce(context) {
-    const found: Found = { callbacks: [], named: new Map(), waits: [] };
+    const found: Found = { started: [], named: new Map() };
+
+    const add = (name: string | null, callable: Callable): void => {
+      if (name !== null) found.named.set(name, [...(found.named.get(name) ?? []), callable]);
+    };
+
+    const callablesAt = (node: ESTree.Node | undefined): ReadonlyArray<Callable> => {
+      if (node === undefined) return [];
+
+      if (isCallable(node)) return [node];
+
+      const bound =
+        node.type === "CallExpression" &&
+        node.callee.type === "MemberExpression" &&
+        nameOf(node.callee) === "bind"
+          ? node.callee.object
+          : node;
+
+      return found.named.get(calledName(bound) ?? "") ?? [];
+    };
+
+    const overlaps = (work: Callable, seen: Set<Callable>): boolean => {
+      if (seen.has(work) || work.body === null || marksItself(work)) return false;
+
+      seen.add(work);
+
+      return outsideFunctions(work.body).some((node) => {
+        const waited = waitedFor(node);
+        const call = waited ?? node;
+        const callees = call.type === "CallExpression" ? callablesAt(call.callee) : [];
+
+        return callees.length === 0
+          ? waited !== null
+          : callees.some((callee) => overlaps(callee, seen));
+      });
+    };
 
     return {
       before() {
-        found.callbacks.length = 0;
+        found.started.length = 0;
         found.named.clear();
-        found.waits.length = 0;
-      },
-      AwaitExpression(node) {
-        found.waits.push(node);
       },
       MethodDefinition({ key, value }) {
-        if (key.type === "Identifier" && value.body !== null) found.named.set(key.name, value.body);
+        add(memberKey(key), value);
       },
-      FunctionDeclaration({ id, body }) {
-        if (id !== null && body !== null) found.named.set(id.name, body);
+      PropertyDefinition({ key, value }) {
+        if (isCallable(value)) add(memberKey(key), value);
+      },
+      FunctionDeclaration(node) {
+        add(node.id?.name ?? null, node);
       },
       VariableDeclarator({ id, init }) {
-        if (id.type === "Identifier" && init?.type === "ArrowFunctionExpression") {
-          found.named.set(id.name, init.body);
-        }
+        if (id.type === "Identifier" && isCallable(init)) add(id.name, init);
       },
       CallExpression(call) {
-        const name = calledName(call.callee);
-        const [callback] = call.arguments;
-
-        if (name === "setInterval" && callback?.type === "ArrowFunctionExpression") {
-          found.callbacks.push({ call, body: callback.body });
-        }
-
-        if (
-          call.callee.type === "MemberExpression" &&
-          call.callee.property.type === "Identifier" &&
-          CONTINUATIONS.has(call.callee.property.name)
-        ) {
-          found.waits.push(call);
-        }
+        if (calledName(call.callee) === "setInterval") found.started.push(call);
       },
       "Program:exit"() {
-        for (const { call, body } of found.callbacks) {
-          const only = onlyCall(body);
-          const name = only?.type === "CallExpression" ? calledName(only.callee) : null;
-          const work = [body, found.named.get(name ?? "") ?? body];
-          const waits = work.some((each) =>
-            found.waits.some(
-              ({ range: [start, end] }) => start >= each.range[0] && end <= each.range[1],
-            ),
-          );
+        for (const call of found.started) {
+          const works = callablesAt(call.arguments[0]);
 
-          if (waits && !work.some((each) => returnsEarly(each))) {
+          if (works.some((work) => overlaps(work, new Set()))) {
             context.report({ node: call, messageId: "overlaps" });
           }
         }

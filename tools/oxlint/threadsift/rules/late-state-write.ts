@@ -8,16 +8,23 @@ interface Placed {
   readonly range: Range;
 }
 
-interface Late {
+interface Place {
+  readonly root: ESTree.Node;
+  readonly path: string;
+}
+
+interface Late extends Place {
   readonly node: ESTree.AssignmentExpression;
+  readonly target: ESTree.Node;
   readonly around: ESTree.Node;
 }
 
 interface Found {
   readonly waits: Array<Placed>;
-  readonly tests: Array<Placed>;
+  readonly tests: Array<Placed & { readonly holds: Range | null }>;
+  readonly values: Array<Range>;
   readonly exits: Array<Range>;
-  readonly fields: Array<Placed & { readonly name: string }>;
+  readonly fields: Array<{ readonly path: string; readonly range: Range }>;
   readonly writes: Array<Late>;
 }
 
@@ -35,12 +42,32 @@ function functionAround(node: ESTree.Node): ESTree.Node | null {
     : functionAround(parent);
 }
 
-function fieldOf(node: ESTree.Node): string | null {
-  if (node.type !== "MemberExpression" || node.object.type !== "ThisExpression" || node.computed) {
-    return null;
+function placeOf(node: ESTree.Node): Place | null {
+  if (node.type === "ThisExpression") return { root: node, path: "this" };
+
+  if (node.type === "Identifier") return { root: node, path: node.name };
+
+  if (node.type !== "MemberExpression" || node.computed) return null;
+
+  const owner = placeOf(node.object);
+  const name =
+    node.property.type === "PrivateIdentifier" ? `#${node.property.name}` : node.property.name;
+
+  return owner === null ? null : { root: owner.root, path: `${owner.path}.${name}` };
+}
+
+function targetsOf(left: ESTree.Node): ReadonlyArray<ESTree.Node> {
+  if (left.type === "ArrayPattern") {
+    return left.elements.flatMap((element) => (element === null ? [] : targetsOf(element)));
   }
 
-  return node.property.type === "PrivateIdentifier" ? `#${node.property.name}` : node.property.name;
+  if (left.type === "ObjectPattern") {
+    return left.properties.flatMap((property) =>
+      targetsOf(property.type === "Property" ? property.value : property.argument),
+    );
+  }
+
+  return left.type === "AssignmentPattern" ? targetsOf(left.left) : [left];
 }
 
 function isReset(value: ESTree.Expression): boolean {
@@ -84,6 +111,10 @@ function waitBefore(found: Found, { node, around }: Late): number | null {
   return continues(around) ? around.range[0] : null;
 }
 
+function waitsWithin(found: Found, value: Range): boolean {
+  return found.waits.some(({ range }) => within(range, value));
+}
+
 function outerVariables(context: Context, around: ESTree.Node): ReadonlyArray<Variable> {
   const variables: Array<Variable> = [];
   let scope: Scope | null = context.sourceCode.getScope(around);
@@ -92,9 +123,7 @@ function outerVariables(context: Context, around: ESTree.Node): ReadonlyArray<Va
     if (!within(scope.block.range, around.range)) {
       variables.push(
         ...scope.variables.filter(({ defs }) =>
-          defs.some(
-            ({ parent }) => parent?.type === "VariableDeclaration" && parent.kind === "let",
-          ),
+          defs.some(({ parent }) => parent?.type === "VariableDeclaration"),
         ),
       );
     }
@@ -105,6 +134,12 @@ function outerVariables(context: Context, around: ESTree.Node): ReadonlyArray<Va
   return variables;
 }
 
+function isChangeable({ defs }: Variable): boolean {
+  return defs.some(
+    ({ parent }) => parent?.type === "VariableDeclaration" && parent.kind !== "const",
+  );
+}
+
 function readsOf(variable: Variable): ReadonlyArray<Range> {
   return variable.references
     .filter((reference) => reference.isRead())
@@ -112,20 +147,19 @@ function readsOf(variable: Variable): ReadonlyArray<Range> {
 }
 
 function looksAgain(context: Context, found: Found, late: Late, from: number): boolean {
-  const { node, around } = late;
-  const { left } = node;
+  const { node, around, path, target } = late;
   const since: Range = [from, node.range[1]];
-  const outer = outerVariables(context, around);
-  const fields = found.fields.filter(({ range }) => range !== left.range);
-  const name = fieldOf(left);
-  const same =
-    name === null
-      ? outer
-          .filter((variable) => left.type === "Identifier" && variable.name === left.name)
-          .flatMap((variable) => readsOf(variable))
-      : fields.filter((field) => field.name === name).map(({ range }) => range);
+  const outer = outerVariables(context, around).filter((variable) => isChangeable(variable));
+  const fields = found.fields.filter(({ range }) => range !== target.range);
+  const same = [
+    ...fields.filter((field) => field.path === path).map(({ range }) => range),
+    ...outer.filter(({ name }) => name === path).flatMap((variable) => readsOf(variable)),
+  ];
+  const used = [node.right.range, ...found.values].filter((range) => within(range, since));
 
-  if (same.some((range) => within(range, since))) return true;
+  if (used.some((value) => same.some((range) => within(range, value) && range[0] >= from))) {
+    return true;
+  }
 
   const shared = [
     ...fields.map(({ range }) => range),
@@ -133,19 +167,22 @@ function looksAgain(context: Context, found: Found, late: Late, from: number): b
   ];
 
   return found.tests.some(
-    ({ around: owner, range }) =>
-      owner === around && within(range, since) && shared.some((read) => within(read, range)),
+    ({ around: owner, range, holds }) =>
+      owner === around &&
+      within(range, since) &&
+      (holds === null || within(node.range, holds)) &&
+      shared.some((read) => within(read, range)),
   );
 }
 
-function isShared(context: Context, { node, around }: Late): boolean {
-  const { left } = node;
-
-  if (fieldOf(left) !== null) return true;
+function isShared(context: Context, { root, around, target }: Late): boolean {
+  if (root.type === "ThisExpression") return target.type === "MemberExpression";
 
   return (
-    left.type === "Identifier" &&
-    outerVariables(context, around).some((variable) => variable.name === left.name)
+    root.type === "Identifier" &&
+    outerVariables(context, around).some(
+      (variable) => variable.name === root.name && (target !== root || isChangeable(variable)),
+    )
   );
 }
 
@@ -161,12 +198,13 @@ export const lateStateWriteRule = defineRule({
     },
   },
   createOnce(context) {
-    const found: Found = { waits: [], tests: [], exits: [], fields: [], writes: [] };
+    const found: Found = { waits: [], tests: [], values: [], exits: [], fields: [], writes: [] };
 
     return {
       before() {
         found.waits.length = 0;
         found.tests.length = 0;
+        found.values.length = 0;
         found.exits.length = 0;
         found.fields.length = 0;
         found.writes.length = 0;
@@ -174,29 +212,52 @@ export const lateStateWriteRule = defineRule({
       AwaitExpression(node) {
         found.waits.push({ around: functionAround(node), range: node.range });
       },
-      IfStatement({ test, consequent }) {
-        found.tests.push({ around: functionAround(test), range: test.range });
+      ForOfStatement(node) {
+        if (node.await) {
+          found.waits.push({ around: functionAround(node), range: node.right.range });
+        }
+      },
+      IfStatement({ test, consequent, range }) {
+        const out = leaves(consequent);
 
-        if (leaves(consequent)) found.exits.push(consequent.range);
+        found.tests.push({
+          around: functionAround(test),
+          range: test.range,
+          holds: out ? null : range,
+        });
+
+        if (out) found.exits.push(consequent.range);
+      },
+      VariableDeclarator({ init }) {
+        if (init !== null) found.values.push(init.range);
       },
       MemberExpression(node) {
-        const name = fieldOf(node);
+        const place = placeOf(node);
 
-        if (name !== null) found.fields.push({ around: null, name, range: node.range });
+        if (place?.root.type === "ThisExpression") {
+          found.fields.push({ path: place.path, range: node.range });
+        }
       },
       AssignmentExpression(node) {
         const around = functionAround(node);
 
-        if (around !== null && node.operator === "=" && !isReset(node.right)) {
-          found.writes.push({ node, around });
+        if (around === null || isReset(node.right)) return;
+
+        for (const target of targetsOf(node.left)) {
+          const place = placeOf(target);
+
+          if (place !== null) found.writes.push({ node, target, around, ...place });
         }
       },
       "Program:exit"() {
         for (const late of found.writes) {
           const from = waitBefore(found, late);
+          const { node } = late;
+
+          if (node.operator !== "=" && !waitsWithin(found, node.right.range)) continue;
 
           if (from !== null && isShared(context, late) && !looksAgain(context, found, late, from)) {
-            context.report({ node: late.node, messageId: "late" });
+            context.report({ node, messageId: "late" });
           }
         }
       },

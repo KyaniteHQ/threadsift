@@ -41,6 +41,16 @@ new RuleTester({ languageOptions: { sourceType: "module", parserOptions: { lang:
         code: inMethod("if (this.done) { await read(); return; } this.done = true;"),
       },
       {
+        name: "a current value that was put in a constant after the wait",
+        code: inMethod(
+          "const rows = await read(); const now = this.rows; this.rows = [...now, ...rows];",
+        ),
+      },
+      {
+        name: "an object that the caller gave",
+        code: "async function load(out) { out.rows = await read(); }",
+      },
+      {
         name: "a continuation that looks again",
         code: inFunction("read().then((next) => { if (!stopped) seen = next; });"),
       },
@@ -59,6 +69,36 @@ new RuleTester({ languageOptions: { sourceType: "module", parserOptions: { lang:
       {
         name: "an outer variable set in a continuation",
         code: inFunction("read().then((next) => { seen = next; });"),
+        errors: [{ messageId: "late" }],
+      },
+      {
+        name: "a sum that was read before the wait",
+        code: inFunction("seen += await read();"),
+        errors: [{ messageId: "late" }],
+      },
+      {
+        name: "a field of a shared object",
+        code: "const state = { seen: 0 }; async function load() { state.seen = await read(); }",
+        errors: [{ messageId: "late" }],
+      },
+      {
+        name: "fields taken out of the answer",
+        code: inMethod("[this.rows, this.next] = await read();"),
+        errors: [{ messageId: "late" }, { messageId: "late" }],
+      },
+      {
+        name: "a look that decides nothing",
+        code: inMethod("const rows = await read(); if (this.closed) log(rows); this.rows = rows;"),
+        errors: [{ messageId: "late" }],
+      },
+      {
+        name: "a current value that is only logged",
+        code: inMethod("const rows = await read(); log(this.rows); this.rows = rows;"),
+        errors: [{ messageId: "late" }],
+      },
+      {
+        name: "each answer of a stream",
+        code: inMethod("for await (const row of read()) { this.row = row; }"),
         errors: [{ messageId: "late" }],
       },
       {
