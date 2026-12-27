@@ -230,10 +230,7 @@ beforeAll(async () => {
   await instance.setUp();
 });
 
-afterAll(async () => {
-  await instance.core.db.delete(aiTasks);
-  await instance.close();
-});
+afterAll(() => instance.close());
 
 beforeEach(async () => {
   await instance.core.db.delete(aiTasks);

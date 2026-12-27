@@ -241,6 +241,6 @@ export function answerOf(result: Json): Json {
 
 export function retireTasks(instance: Instance): void {
   instance.database.exec(
-    "update ai_tasks set state = 'failed', refusal = 'timeout' where state in ('running', 'reported') and executor = 'grok-bot'",
+    "update ai_tasks set state = 'failed', refusal = 'timeout' where state = 'running' and executor = 'grok-bot'",
   );
 }
