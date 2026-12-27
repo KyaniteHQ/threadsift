@@ -64,7 +64,9 @@ describe("a batch saves its new links together", () => {
     const enqueued = vi.spyOn(instance.core.jobs, "enqueue");
     const answered = await saved();
 
-    assert.ok(batches.mock.calls.length < MANY / 5, `${String(batches.mock.calls.length)} batches`);
+    const made = batches.mock.calls.length;
+
+    assert.ok(made > 0 && made < MANY / 5, `${String(made)} batches`);
 
     const rows = stored();
     const queued = new Set(enqueued.mock.calls.flatMap(([ids]) => ids));
@@ -87,7 +89,7 @@ describe("a batch saves its new links together", () => {
 
     const times = instance.database.count("select count(distinct saved_at) as n from items");
 
-    assert.ok(times < MANY / 5, `${String(times)} times`);
+    assert.ok(times > 0 && times < MANY / 5, `${String(times)} times`);
   });
 
   it("and answers known for the one that another request saved in the meantime", async () => {
@@ -130,7 +132,9 @@ describe("a batch saves its new links together", () => {
     const { results } = BatchResponseSchema.parse(JSON.parse(answer.body));
     const idOf = new Map(stored().map(({ url, itemId }) => [url, itemId]));
 
-    assert.ok(batches.mock.calls.length < MANY / 5, `${String(batches.mock.calls.length)} batches`);
+    const made = batches.mock.calls.length;
+
+    assert.ok(made > 0 && made < MANY / 5, `${String(made)} batches`);
     assert.deepEqual(
       results.map((result) =>
         "item" in result ? [result.outcome, result.item.normalizedUrl, result.item.id] : result,

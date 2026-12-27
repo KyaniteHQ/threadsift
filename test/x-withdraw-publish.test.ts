@@ -249,7 +249,8 @@ it.each([
       assert.equal(instance.database.rowCount("x_posts", "id = ?", GONE), 0);
       assert.equal(instance.database.rowCount("thread_comments", "id = ?", GONE), 0);
       assert.equal(instance.database.rowCount("highlights", "comment_id = ?", GONE), 0);
-      assert.doesNotMatch(postText ?? "", /Words that X removed/u);
+      assert.ok(postText !== null);
+      assert.doesNotMatch(postText, /Words that X removed/u);
     } finally {
       await instance.close();
     }

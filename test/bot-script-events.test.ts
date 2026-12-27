@@ -285,7 +285,7 @@ describe("the script takes a webhook event only as a file it parses itself, and 
     } finally {
       for (const running of runs) running.signal("SIGTERM");
       await server.stop();
-      await Promise.all(runs.map((running) => running.ran));
+      for (const running of runs) await running.ran;
     }
     assert.deepEqual(exposed, [], "credentials found in child command lines");
   });

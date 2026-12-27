@@ -36,6 +36,7 @@ export class ScriptWorld {
   readonly candidate: number;
   private readonly source: number;
   private readonly servers: Servers;
+  private readonly resources = new AsyncDisposableStack();
 
   private constructor(instance: Instance, library: Library, servers: Servers) {
     this.instance = instance;
@@ -76,7 +77,10 @@ export class ScriptWorld {
       { real, failing },
     );
 
-    cleanup.move();
+    world.resources.use(cleanup.move());
+    world.resources.defer(() => {
+      world.folder.remove();
+    });
 
     return world;
   }
@@ -131,9 +135,7 @@ export class ScriptWorld {
     return (await this.folder.run(["task-open", event], env)).word;
   }
 
-  async close(): Promise<void> {
-    await Promise.all([this.servers.real.stop(), this.servers.failing.stop()]);
-    this.folder.remove();
-    await this.instance.close();
+  close(): Promise<void> {
+    return this.resources.disposeAsync();
   }
 }

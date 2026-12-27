@@ -50,7 +50,7 @@ describe("the served OpenAPI document", () => {
       url,
       page: { title: "Public article", markdown: "Public article." },
     });
-    assert.ok([200, 201].includes(saved.status), "owner saves the article");
+    assert.equal(saved.status, 201, "owner saves the article");
     const { item } = z
       .object({ item: z.object({ id: z.number(), originalUrl: z.string() }) })
       .parse(JSON.parse(saved.body));

@@ -7,6 +7,7 @@ import { replyDroppedAfterAnswer } from "./bot-digest-drop-fixtures.ts";
 import { KIND_CASES } from "./bot-kinds-cases.ts";
 import { answeredAs, botInstance, openJobOf } from "./bot-kinds-fixtures.ts";
 import { jobRow, taskRow } from "./bot-task-rows.ts";
+import { atClock } from "./clock-fixtures.ts";
 import type { Instance } from "./instance.ts";
 
 describe("an answer whose guard moved between the send and the answer is accepted and then fails the task as stale", () => {
@@ -37,11 +38,12 @@ describe("an answer whose guard moved between the send and the answer is accepte
 
           const before = Date.now();
 
-          await executeClaimed(instance.core, sent.job);
+          await atClock(
+            () => before,
+            () => executeClaimed(instance.core, sent.job),
+          );
 
-          const wait = jobRow(instance, job.id).next_attempt_at - before;
-
-          assert.ok(wait >= 30_000 && wait < 60_000, `waits ${String(wait)} ms`);
+          assert.equal(jobRow(instance, job.id).next_attempt_at, before + 30_000);
 
           const task = taskRow(instance, sent.id);
           const queued = jobRow(instance, job.id);
