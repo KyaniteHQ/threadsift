@@ -41,7 +41,7 @@ export function partMatching(terms: ReadonlyArray<string>): SQL {
   return sql`${searchParts.id} in (select rowid from search_words where search_words match ${query})`;
 }
 
-function ownersIn(db: Database, scope: Readonly<SQLWrapper>) {
+export function ownersIn(db: Database, scope: Readonly<SQLWrapper>) {
   return db
     .select({ id: items.id })
     .from(items)
@@ -70,6 +70,25 @@ export function itemPartsDropped(
     .where(and(eq(searchParts.itemId, itemId), inArray(searchParts.kind, kinds)));
 }
 
+function partColumns(kind: SearchPartKind, body: SQL<string>, folded: SQL<string>) {
+  return {
+    id: sql<null>`null`.as("id"),
+    itemId: items.id,
+    kind: sql<SearchPartKind>`${kind}`.as("kind"),
+    body: body.as("body"),
+    highlightId: sql<null>`null`.as("highlight_id"),
+    folded: folded.as("folded"),
+  };
+}
+
+function jsonPartColumns(kind: SearchPartKind) {
+  return partColumns(
+    kind,
+    sql`json_extract(part.value, '$.b')`,
+    sql`json_extract(part.value, '$.f')`,
+  );
+}
+
 function written(
   db: Database,
   scope: Readonly<SQLWrapper>,
@@ -78,14 +97,7 @@ function written(
 ) {
   return db.insert(searchParts).select(
     db
-      .select({
-        id: sql<null>`null`.as("id"),
-        itemId: items.id,
-        kind: sql<SearchPartKind>`${kind}`.as("kind"),
-        body: sql<string>`${body}`.as("body"),
-        highlightId: sql<null>`null`.as("highlight_id"),
-        folded: sql<string>`${partFolded(kind, body)}`.as("folded"),
-      })
+      .select(partColumns(kind, sql`${body}`, sql`${partFolded(kind, body)}`))
       .from(items)
       .where(and(sql`${scope}`, also)),
   );
@@ -100,14 +112,7 @@ function writtenFromJson(
 ) {
   return db.insert(searchParts).select(
     db
-      .select({
-        id: sql<null>`null`.as("id"),
-        itemId: items.id,
-        kind: sql<SearchPartKind>`${kind}`.as("kind"),
-        body: sql<string>`json_extract(part.value, '$.b')`.as("body"),
-        highlightId: sql<null>`null`.as("highlight_id"),
-        folded: sql<string>`json_extract(part.value, '$.f')`.as("folded"),
-      })
+      .select(jsonPartColumns(kind))
       .from(items)
       .innerJoin(
         sql`json_each(${json}) as part`,
@@ -120,18 +125,27 @@ function writtenFromJson(
 function ownWrittenFromJson(db: Database, kind: SearchPartKind, json: string, also?: SQL) {
   return db.insert(searchParts).select(
     db
-      .select({
-        id: sql<null>`null`.as("id"),
-        itemId: items.id,
-        kind: sql<SearchPartKind>`${kind}`.as("kind"),
-        body: sql<string>`json_extract(part.value, '$.b')`.as("body"),
-        highlightId: sql<null>`null`.as("highlight_id"),
-        folded: sql<string>`json_extract(part.value, '$.f')`.as("folded"),
-      })
+      .select(jsonPartColumns(kind))
       .from(sql`json_each(${json}) as part`)
       .crossJoin(items)
       .where(and(sql`${items.id} = json_extract(part.value, '$.i')`, also)),
   );
+}
+
+function bySize<Body extends Readonly<{ itemId?: number; body: string }>>(
+  kind: SearchPartKind,
+  bodies: ReadonlyArray<Body>,
+) {
+  const small = bodies.filter(({ body }) => utf8Length(body) <= JSON_PART_BYTES);
+
+  return {
+    large: bodies.filter(({ body }) => utf8Length(body) > JSON_PART_BYTES),
+    jsons: jsonArrays(
+      small.map(({ itemId, body }) =>
+        JSON.stringify({ i: itemId, b: body, f: partFolded(kind, body) }),
+      ),
+    ),
+  };
 }
 
 export function ownPartWrites(
@@ -145,13 +159,7 @@ export function ownPartWrites(
     chunks.length === 1 ? chunks.map((body) => ({ itemId, body })) : [],
   );
   const split = held.filter(({ chunks }) => chunks.length > 1);
-  const large = whole.filter(({ body }) => utf8Length(body) > JSON_PART_BYTES);
-  const small = whole.filter(({ body }) => utf8Length(body) <= JSON_PART_BYTES);
-  const jsons = jsonArrays(
-    small.map(({ itemId, body }) =>
-      JSON.stringify({ i: itemId, b: body, f: partFolded(kind, body) }),
-    ),
-  );
+  const { large, jsons } = bySize(kind, whole);
 
   return [
     ...split.flatMap(({ itemId, chunks }) =>
@@ -179,14 +187,7 @@ export function manyWritten(
   bodies: ReadonlyArray<{ readonly itemId?: number; readonly body: string }>,
   also?: SQL,
 ) {
-  const large = bodies.filter(({ body }) => utf8Length(body) > JSON_PART_BYTES);
-  const small = bodies.filter(({ body }) => utf8Length(body) <= JSON_PART_BYTES);
-
-  const jsons = jsonArrays(
-    small.map(({ itemId, body }) =>
-      JSON.stringify({ i: itemId, b: body, f: partFolded(kind, body) }),
-    ),
-  );
+  const { large, jsons } = bySize(kind, bodies);
 
   return [
     ...large.map(({ itemId, body }) =>
@@ -249,19 +250,15 @@ export function hasDigestToIndex(): SQL {
 export function digestPartWrites(
   db: Database,
   scope: Readonly<SQLWrapper>,
-  digest: Readonly<{ title: string; summary: string }> | null,
+  digest: Readonly<{ title: string; summary: string }>,
   tagNames: ReadonlyArray<string>,
 ): ReadonlyArray<BatchItem<"sqlite">> {
   const current = hasDigestToIndex();
 
   return [
     replacing(db, scope, PART_GROUPS.digest),
-    ...(digest === null
-      ? []
-      : [
-          ...writtenChunks(db, scope, "digest-title", digest.title, current),
-          ...writtenChunks(db, scope, "summary", digest.summary, current),
-        ]),
+    ...writtenChunks(db, scope, "digest-title", digest.title, current),
+    ...writtenChunks(db, scope, "summary", digest.summary, current),
     ...(tagNames.length === 0
       ? []
       : writtenChunks(db, scope, "tags", tagNames.join("\n"), not(hasAheadDigest(items.id)))),
@@ -302,9 +299,9 @@ export function repositoryBody({
 export function repositoryPartWrites(
   db: Database,
   scope: Readonly<SQLWrapper>,
-  repository: Readonly<Pick<Repository, "description" | "topics">> | null,
+  repository: Readonly<Pick<Repository, "description" | "topics">>,
 ): ReadonlyArray<BatchItem<"sqlite">> {
-  const body = repository === null ? "" : repositoryBody(repository);
+  const body = repositoryBody(repository);
 
   return [
     replacing(db, scope, PART_GROUPS.repository),

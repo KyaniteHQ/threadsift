@@ -127,33 +127,24 @@ function rowOf(
   const sourceUrl =
     source.kind === "remote" ? source.url : `inline:sha256:${digestOf(crypto, source.dataUrl)}`;
 
-  const size = fetched.ok ? imageSize(fetched.bytes, fetched.type) : null;
+  const row = { ...NO_DETAILS, kind: "image", role, sourceUrl } as const;
 
-  return fetched.ok
-    ? {
-        ...NO_DETAILS,
-        kind: "image",
-        role,
-        sourceUrl,
-        alt: plainAlt(alt),
-        width: size?.width ?? null,
-        height: size?.height ?? null,
-        finalUrl: fetched.finalUrl,
-        position,
-        outcome: "stored",
-        fileKey,
-        contentType: fetched.type,
-        size: fetched.bytes.length,
-      }
-    : {
-        ...NO_DETAILS,
-        kind: "image",
-        role,
-        sourceUrl,
-        position,
-        outcome: "failed",
-        reason: fetched.reason,
-      };
+  if (!fetched.ok) return { ...row, position, outcome: "failed", reason: fetched.reason };
+
+  const size = imageSize(fetched.bytes, fetched.type);
+
+  return {
+    ...row,
+    alt: plainAlt(alt),
+    width: size?.width ?? null,
+    height: size?.height ?? null,
+    finalUrl: fetched.finalUrl,
+    position,
+    outcome: "stored",
+    fileKey,
+    contentType: fetched.type,
+    size: fetched.bytes.length,
+  };
 }
 
 async function stored(
@@ -170,11 +161,11 @@ async function stored(
       ? await downloaded(sink.network, source.url, deadline, stopAt)
       : decoded(source.dataUrl);
 
-  const key = fetched.ok
-    ? imageKey(prefix, candidate.position, IMAGE_EXTENSIONS[fetched.type])
-    : null;
+  if (!fetched.ok) return rowOf(sink.crypto, candidate, fetched, null);
 
-  if (fetched.ok && key !== null) await sink.files.put(key, fetched.bytes);
+  const key = imageKey(prefix, candidate.position, IMAGE_EXTENSIONS[fetched.type]);
+
+  await sink.files.put(key, fetched.bytes);
 
   return rowOf(sink.crypto, candidate, fetched, key);
 }
