@@ -2,7 +2,7 @@ import { exclusive, reconcileAccess } from "./access.ts";
 import { checkAddress } from "./address-check.ts";
 import type { Config } from "./config.ts";
 import { syncScripts } from "./content-scripts.ts";
-import { loadConfig, loadConfigView, storeConfig, storeFill, stored } from "./credentials.ts";
+import { loadConfig, loadConfigView, storeConfig, storeFill } from "./credentials.ts";
 import { cancelFills } from "./fill.ts";
 import { instanceOrigin } from "./instance-origin.ts";
 import { logFailure } from "./log.ts";
@@ -17,10 +17,9 @@ async function writeSave(origin: string, token: string | null): Promise<Written>
     return "done";
   }
 
-  const kept = await stored();
-  const sameAddress = instanceOrigin(kept.instance ?? "") === origin;
+  const kept = await loadConfig();
 
-  return sameAddress && kept.token !== undefined && kept.token !== "" ? "done" : "token-needed";
+  return kept?.origin === origin ? "done" : "token-needed";
 }
 
 async function write(request: Readonly<SettingsRequest>): Promise<Written> {
