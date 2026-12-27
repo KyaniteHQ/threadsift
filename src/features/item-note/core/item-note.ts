@@ -110,16 +110,13 @@ function markers(count: number): string {
   return Array.from({ length: count }, () => ">").join(" ");
 }
 
-function depthPrefix(depth: number): string {
-  return `${markers(depth + 1)} `;
-}
-
 function commentLines(
   node: Readonly<CommentNode>,
   source: Source,
   render: (body: string) => string,
 ): Array<string> {
-  const prefix = depthPrefix(node.depth);
+  const marker = markers(node.depth + 1);
+  const prefix = `${marker} `;
 
   if (node.kind !== "comment") {
     const reason = node.kind === "more" ? "more" : node.reason;
@@ -130,10 +127,8 @@ function commentLines(
   const handle = handleOf(source, node.author);
 
   return [
-    ...(handle === "" ? [] : [`${prefix}**${plainMarkdown(handle)}**`, markers(node.depth + 1)]),
-    ...splitLines(render(node.body)).map((line) =>
-      line === "" ? markers(node.depth + 1) : prefix + line,
-    ),
+    ...(handle === "" ? [] : [`${prefix}**${plainMarkdown(handle)}**`, marker]),
+    ...splitLines(render(node.body)).map((line) => (line === "" ? marker : prefix + line)),
   ];
 }
 
