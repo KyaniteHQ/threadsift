@@ -12,6 +12,7 @@ import { reply, thread } from "./x-thread-fixtures.ts";
 interface Received {
   readonly id: number;
   readonly parent: number | null;
+  readonly byAuthor?: boolean;
 }
 
 const ANSWERED: ReadonlyArray<Received> = [
@@ -28,12 +29,17 @@ const wordsOf = (id: number) =>
 
 const xId = (id: number) => BigInt(X_POST) + BigInt(id);
 
+const AUTHOR = "someone";
+
 const xThread = (received: ReadonlyArray<Received>, reported: number): Json => {
   const { post, replies } = thread(
-    received.map(({ id, parent }) =>
-      reply(xId(id), parent === null ? X_POST : xId(parent), { text: wordsOf(id) }),
+    received.map(({ id, parent, byAuthor }) =>
+      reply(xId(id), parent === null ? X_POST : xId(parent), {
+        text: wordsOf(id),
+        ...(byAuthor === true && { author: AUTHOR }),
+      }),
     ),
-    { id: X_POST },
+    { id: X_POST, author: AUTHOR },
   );
 
   return { post: { ...post, replies: reported }, replies };
@@ -42,7 +48,7 @@ const xThread = (received: ReadonlyArray<Received>, reported: number): Json => {
 const archivedPost = (reported: number) => ({
   id: "q200",
   title: "A thread",
-  author: "asker",
+  author: AUTHOR,
   subreddit: "science",
   selftext: "What the post says.",
   created_utc: 1_700_000_000,
@@ -50,14 +56,14 @@ const archivedPost = (reported: number) => ({
 });
 
 function archivedUnder(received: ReadonlyArray<Received>, parent: number | null): Json {
-  return received.flatMap(({ id, parent: under }) =>
+  return received.flatMap(({ id, parent: under, byAuthor }) =>
     under === parent
       ? [
           {
             kind: "t1",
             data: {
               id: `c${String(id)}`,
-              author: "someone",
+              author: byAuthor === true ? AUTHOR : "carol",
               body: wordsOf(id),
               parent_id: parent === null ? "t3_q200" : `t1_c${String(parent)}`,
               link_id: "t3_q200",
@@ -127,7 +133,7 @@ describe("the comments that a source answers with", () => {
     },
   };
 
-  const commentsOf = async (save: Json) => {
+  const savedItem = async (save: Json) => {
     const { status, body } = await instance.send("POST", "/api/items", save);
 
     assert.ok(status === 200 || status === 201, body);
@@ -136,8 +142,11 @@ describe("the comments that a source answers with", () => {
 
     await instance.settledItem(item.id);
 
-    return (await instance.detail(item.id)).comments;
+    return item;
   };
+
+  const commentsOf = async (save: Json) =>
+    (await instance.detail((await savedItem(save)).id)).comments;
 
   it.each(Object.entries(SAVES))(
     "are all kept, also below a comment that %s left out",
@@ -149,6 +158,41 @@ describe("the comments that a source answers with", () => {
         [],
         shown,
       );
+    },
+  );
+
+  it.each(Object.entries(SAVES))(
+    "are counted as %s counts them, also when the author goes on in some",
+    async (_, save) => {
+      const { reported } = await commentsOf(
+        save(
+          [
+            { id: 11, parent: null, byAuthor: true },
+            { id: 12, parent: null },
+          ],
+          9,
+        ),
+      );
+
+      assert.equal(reported, 9);
+    },
+  );
+
+  it.each(Object.entries(SAVES))(
+    "all stay when a later answer of %s holds fewer",
+    async (_, save) => {
+      const all = ANSWERED.slice(0, 2);
+      const item = await savedItem(save(all, all.length));
+      const { status } = await instance.send(
+        "POST",
+        "/api/items",
+        save(all.slice(0, 1), all.length),
+      );
+
+      assert.ok(status < 500, String(status));
+      await instance.settledItem(item.id);
+
+      assert.equal((await instance.detail(item.id)).comments.received, all.length);
     },
   );
 
