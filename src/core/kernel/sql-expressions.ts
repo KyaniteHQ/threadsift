@@ -22,8 +22,12 @@ export function amongJson(column: Readonly<SQLWrapper>, json: string) {
   return sql`${column} in (select value from json_each(${json}))`;
 }
 
+export function listText(values: ReadonlyArray<number | string>): string {
+  return JSON.stringify(values);
+}
+
 export function among(column: Readonly<SQLWrapper>, values: ReadonlyArray<number | string>) {
-  return amongJson(column, JSON.stringify(values));
+  return amongJson(column, listText(values));
 }
 
 export function columnAs<Column extends SQLiteColumn>(column: Column, name: string) {

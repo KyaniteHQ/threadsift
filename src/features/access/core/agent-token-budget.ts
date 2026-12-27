@@ -20,6 +20,8 @@ import { agentTokens, itemAliases, items } from "../../../core/schema/schema.ts"
 import type { ItemRow } from "../../../core/schema/schema.ts";
 import type { Caller } from "./caller.ts";
 
+const WITHOUT_BUDGET = sql`1`;
+
 export function retryAfterSeconds({ until }: Readonly<BudgetSpent>, now: number): number {
   return Math.max(1, Math.ceil((until - now) / 1000));
 }
@@ -81,7 +83,7 @@ function dailyBudgetGuard(
   db: Database,
   { addedByToken, normalizedUrl, savedAt }: Readonly<Adding & { normalizedUrl: string }>,
 ) {
-  if (addedByToken === null) return insertGuard(db, sql`1`, "budget");
+  if (addedByToken === null) return insertGuard(db, WITHOUT_BUDGET, "budget");
 
   const held = exists(
     db

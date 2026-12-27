@@ -25,6 +25,7 @@
     "check:unicode": "node tools/check-unicode-version.ts",
     "check:versions": "node tools/release.ts check",
     "check:faces": "node tools/check-font-faces.ts",
+    "check:writes": "node tools/check-writes.ts",
     "fmt:check": "oxfmt --check",
     "lint": "oxlint --format=agent",
     "lint:fix": "oxlint --fix --fix-suggestions",

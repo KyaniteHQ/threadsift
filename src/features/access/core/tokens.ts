@@ -20,7 +20,7 @@ import { report } from "../../../core/kernel/failure-log.ts";
 import { guardedWrite } from "../../../core/kernel/guards.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
-import { longAgo } from "../../../core/kernel/sql-expressions.ts";
+import { listText, longAgo } from "../../../core/kernel/sql-expressions.ts";
 import { agentTokens, threadsiftBot } from "../../../core/schema/schema.ts";
 import type { AgentTokenRow } from "../../../core/schema/schema.ts";
 import { budgetOf, tokenItemsToday } from "./agent-token-budget.ts";
@@ -177,7 +177,7 @@ export async function revokeConfirmedTokens(
   db: Database,
   ids: ReadonlyArray<number>,
 ): Promise<boolean> {
-  const expected = JSON.stringify([...new Set(ids)].toSorted((a, b) => a - b));
+  const expected = listText([...new Set(ids)].toSorted((a, b) => a - b));
   const stored = sql`(select json_group_array(id) from (select id from ${agentTokens} order by id))`;
   const revoked = await revokeAllTokens(db)
     .where(sql`${stored} = ${expected}`)

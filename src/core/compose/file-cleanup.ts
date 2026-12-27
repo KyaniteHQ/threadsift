@@ -10,6 +10,7 @@ import type { JobPorts } from "../jobs/job-outcome.ts";
 import { ATTEMPT_FILES } from "../jobs/job-rows.ts";
 import type { Database } from "../kernel/database.ts";
 import type { FileStore } from "../kernel/file-store.ts";
+import { evenIfOvertaken } from "../kernel/guards.ts";
 import { restoreHoldsLibrary } from "../library-hold/restore-hold.ts";
 import { jobIs } from "../schema/job-tables.ts";
 import { fileCleaning, jobs } from "../schema/schema.ts";
@@ -89,8 +90,10 @@ export async function cleanFiles({ db, files }: Readonly<Pick<JobPorts, "db" | "
     mappingCursor: removed.cursor,
   };
 
-  await db
-    .insert(fileCleaning)
-    .values({ id: 1, ...cursors })
-    .onConflictDoUpdate({ target: fileCleaning.id, set: cursors });
+  await evenIfOvertaken(
+    db
+      .insert(fileCleaning)
+      .values({ id: 1, ...cursors })
+      .onConflictDoUpdate({ target: fileCleaning.id, set: cursors }),
+  );
 }

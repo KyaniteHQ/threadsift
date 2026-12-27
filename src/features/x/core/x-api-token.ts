@@ -19,6 +19,7 @@ import type {
   XApiVerifyResult,
 } from "../../../core/contract/x-api-contract.ts";
 import { writeWakingFetches } from "../../../core/jobs/job-waiting.ts";
+import { evenIfOvertaken } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { SEALED_AS, sealedCredentialState } from "../../../core/kernel/sealed-secret.ts";
 import { xApiSettings } from "../../../core/schema/schema.ts";
@@ -127,10 +128,12 @@ export async function saveXApiToken(
 
   await writeStartingXFetches(
     ports,
-    ports.db
-      .insert(xApiSettings)
-      .values({ id: 1, sealedToken })
-      .onConflictDoUpdate({ target: xApiSettings.id, set: { sealedToken } }),
+    evenIfOvertaken(
+      ports.db
+        .insert(xApiSettings)
+        .values({ id: 1, sealedToken })
+        .onConflictDoUpdate({ target: xApiSettings.id, set: { sealedToken } }),
+    ),
   );
 
   return readXApiSettings(ports);
@@ -141,7 +144,9 @@ export async function removeXApiToken(
 ): Promise<XApiSettingsView> {
   await writeStartingXFetches(
     ports,
-    ports.db.update(xApiSettings).set({ sealedToken: null }).where(eq(xApiSettings.id, 1)),
+    evenIfOvertaken(
+      ports.db.update(xApiSettings).set({ sealedToken: null }).where(eq(xApiSettings.id, 1)),
+    ),
   );
 
   return readXApiSettings(ports);

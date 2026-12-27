@@ -6,6 +6,7 @@ import type { VaultNoteFailure } from "../contract/vault-note-failure.ts";
 import { hasOpenJob } from "../jobs/job-rows.ts";
 import type { Database } from "../kernel/database.ts";
 import { report } from "../kernel/failure-log.ts";
+import { evenIfOvertaken } from "../kernel/guards.ts";
 import type { VaultProgress } from "../kernel/vault-target.ts";
 import { keyOf, subjectOf } from "../schema/vault-subject.ts";
 import type { VaultKind, VaultSubject } from "../schema/vault-subject.ts";
@@ -126,10 +127,12 @@ export async function parkVaultNote(
   note: Readonly<PendingVaultNote>,
   failure: Readonly<VaultNoteFailure>,
 ): Promise<void> {
-  await db
-    .update(mirrorNotes)
-    .set({ retryAt: parkedUntil() })
-    .where(eq(mirrorNotes.sequence, note.sequence));
+  await evenIfOvertaken(
+    db
+      .update(mirrorNotes)
+      .set({ retryAt: parkedUntil() })
+      .where(eq(mirrorNotes.sequence, note.sequence)),
+  );
   report("vault-note-parked", {
     kind: note.subject.kind,
     subjectKey: keyOf(note.subject),

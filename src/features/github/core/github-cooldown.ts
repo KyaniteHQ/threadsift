@@ -34,7 +34,7 @@ export async function cooldownUntil(db: Database, now: number): Promise<number |
   await db
     .update(githubCooldown)
     .set({ until: ceiling })
-    .where(and(eq(githubCooldown.id, COOLDOWN_ROW), eq(githubCooldown.until, row.until)));
+    .where(and(eq(githubCooldown.id, COOLDOWN_ROW), gt(githubCooldown.until, ceiling)));
 
   return ceiling;
 }
