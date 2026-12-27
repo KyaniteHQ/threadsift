@@ -1,10 +1,14 @@
-import type { BACKUP_TABLES } from "../src/features/backup/core/backup-tables.ts";
+import { z } from "zod";
+
+import { BACKUP_TABLES } from "../src/features/backup/core/backup-tables.ts";
 
 export type Cell = string | number | null;
 
 export type Row = Readonly<Record<string, Cell>>;
 
 export type TableName = keyof typeof BACKUP_TABLES;
+
+export const TABLES = z.array(z.custom<TableName>()).parse(Object.keys(BACKUP_TABLES));
 
 export const TABLE_ROWS: Readonly<Record<TableName, Row>> = {
   items: {

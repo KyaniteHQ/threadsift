@@ -144,7 +144,7 @@ async function dangersOf(library: Library, column: string, subjects: ReadonlyArr
       for (const danger of dangersIn(withoutFrontMatter(note.text))) {
         const place = `${column} in the ${note.subject.kind} note becomes ${danger}`;
 
-        if (!found.has(place)) found.set(place, note.text);
+        if (!found.has(place)) found.set(place, JSON.stringify(texts));
       }
     }
   }

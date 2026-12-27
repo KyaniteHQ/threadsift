@@ -12,11 +12,10 @@ import { PROPOSAL_KINDS, PROPOSAL_STATES } from "../src/core/contract/proposal-c
 import { RELATED_MAX } from "../src/core/contract/related-contract.ts";
 import { DAY_MS } from "../src/core/contract/time-units.ts";
 import { X_POST_ROLES } from "../src/core/contract/x-post-contract.ts";
-import { BACKUP_TABLES } from "../src/features/backup/core/backup-tables.ts";
 import { lineVerdict } from "../src/features/backup/core/restore-registry.ts";
 import { knownTable } from "../src/features/backup/core/restore-rows.ts";
 import { instanceDatabase } from "./instance-database.ts";
-import { TABLE_ROWS } from "./table-rows.ts";
+import { TABLE_ROWS, TABLES } from "./table-rows.ts";
 import type { Cell, Row, TableName } from "./table-rows.ts";
 
 type Groups = ReadonlyArray<Readonly<Record<string, ReadonlyArray<Cell>>>>;
@@ -140,8 +139,6 @@ const TAKES_ANY_TEXT: Readonly<Partial<Record<TableName, ReadonlyArray<string>>>
   disagreement_pins: ["reason"],
   imports: ["name", "cursor"],
 };
-
-const TABLES = z.array(z.custom<TableName>()).parse(Object.keys(BACKUP_TABLES));
 
 function rowsOf(table: TableName): ReadonlyArray<Row> {
   return (GROUPS[table] ?? []).flatMap((group) =>

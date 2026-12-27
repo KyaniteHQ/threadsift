@@ -1,15 +1,18 @@
 import assert from "node:assert/strict";
 
+import { getTableConfig } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
 
 import { LOG_ACTIONS } from "../src/core/contract/log-actions.ts";
 import type { VaultTarget } from "../src/core/kernel/vault-target.ts";
 import { logMonthAt } from "../src/core/schema/vault-log-month.ts";
 import type { VaultSubject } from "../src/core/schema/vault-subject.ts";
+import { SCHEMA_TABLES } from "../src/features/backup/core/schema-tables.ts";
 import { vaultFiles } from "../src/features/vault/core/vault-files.ts";
 import { Instance } from "./instance.ts";
-import { TABLE_ROWS } from "./table-rows.ts";
-import type { Row } from "./table-rows.ts";
+import type { Json } from "./instance.ts";
+import { TABLE_ROWS, TABLES } from "./table-rows.ts";
+import type { Row, TableName } from "./table-rows.ts";
 
 const MONTH = logMonthAt(1);
 
@@ -57,8 +60,7 @@ const logRow = (action: string, id: number): Row => ({
   moved: 1,
 });
 
-const ROWS: Readonly<Record<string, ReadonlyArray<Row>>> = {
-  ...Object.fromEntries(Object.entries(TABLE_ROWS).map(([table, row]) => [table, [row]])),
+const ROWS: Readonly<Partial<Record<TableName, ReadonlyArray<Row>>>> = {
   items: [item(1, "reddit-post", "reddit"), item(2, "article", "article"), item(3, "x-post", "x")],
   thread_comments: [
     { ...comment, kept: 1, author: "someone", body: "Words" },
@@ -82,12 +84,51 @@ const TARGET: VaultTarget = {
   write: unused,
 };
 
+interface TextColumn {
+  readonly table: TableName;
+  readonly name: string;
+  readonly isJson: boolean;
+}
+
+const TEXT_COLUMNS: ReadonlyMap<string, TextColumn> = new Map(
+  TABLES.flatMap((table) => {
+    const held = SCHEMA_TABLES.get(table);
+
+    assert.ok(held !== undefined, table);
+
+    return getTableConfig(held).columns.flatMap((column) =>
+      column.getSQLType() === "text"
+        ? [
+            [
+              `${table}.${column.name}`,
+              { table, name: column.name, isJson: column.dataType === "json" },
+            ] as const,
+          ]
+        : [],
+    );
+  }),
+);
+
+function textColumn(path: string): TextColumn {
+  const column = TEXT_COLUMNS.get(path);
+
+  assert.ok(column !== undefined, path);
+
+  return column;
+}
+
 const NameSchema = z.object({ name: z.string() });
 
 const REFUSED = /constraint failed/u;
 
-function holding(cell: Row[string] | undefined, text: string): string {
-  return typeof cell === "string" && cell.startsWith("[") ? JSON.stringify([text]) : text;
+function holding({ isJson }: TextColumn, cell: Row[string] | undefined, text: string): string {
+  if (!isJson) return text;
+
+  const filled = JSON.stringify(JSON.parse(String(cell ?? null)), (_key, value: Json) =>
+    typeof value === "string" ? text : value,
+  );
+
+  return filled === "[]" || filled === "null" ? JSON.stringify([text]) : filled;
 }
 
 export async function notedLibrary() {
@@ -117,11 +158,11 @@ export async function notedLibrary() {
     }
   };
 
-  const fill = (table: string, changed: (row: Row) => Row): void => {
+  const fill = (table: TableName, changed: (row: Row) => Row): void => {
     database.exec("begin");
     database.exec(`delete from ${table}`);
 
-    for (const row of ROWS[table] ?? []) insertOr(table, changed(row), row);
+    for (const row of ROWS[table] ?? [TABLE_ROWS[table]]) insertOr(table, changed(row), row);
 
     database.exec("commit");
   };
@@ -135,29 +176,24 @@ export async function notedLibrary() {
     database.exec(`drop trigger ${name}`);
   }
 
-  for (const table of Object.keys(ROWS)) fill(table, (row) => row);
-
-  const textColumns = Object.keys(ROWS).flatMap((table) =>
-    database
-      .rows(NameSchema, `select name from pragma_table_info('${table}') where lower(type) = 'text'`)
-      .map(({ name }) => `${table}.${name}`),
-  );
+  for (const table of TABLES) fill(table, (row) => row);
 
   const resources = cleanup.move();
 
   return {
-    textColumns,
+    textColumns: Array.from(TEXT_COLUMNS.keys()),
 
-    write(textColumn: string, nextText: () => string): void {
-      const [table = "", column = ""] = textColumn.split(".");
+    write(path: string, nextText: () => string): void {
+      const column = textColumn(path);
 
-      fill(table, (row) => ({ ...row, [column]: holding(row[column], nextText()) }));
+      fill(column.table, (row) => ({
+        ...row,
+        [column.name]: holding(column, row[column.name], nextText()),
+      }));
     },
 
-    restore(textColumn: string): void {
-      const [table = ""] = textColumn.split(".");
-
-      fill(table, (row) => row);
+    restore(path: string): void {
+      fill(textColumn(path).table, (row) => row);
     },
 
     async notes(subjects: ReadonlyArray<VaultSubject> = SUBJECTS) {
