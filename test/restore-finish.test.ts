@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { afterAll, beforeAll, describe, it } from "vitest";
 import { z } from "zod";
 
+import type { JobKind } from "../src/core/contract/job-contract.ts";
 import { ProposalPageSchema } from "../src/core/contract/proposal-contract.ts";
 import { RedditSettingsSchema } from "../src/core/contract/reddit-contract.ts";
 import { generationPhase } from "../src/core/contract/restore-contract.ts";
@@ -43,7 +44,7 @@ describe("a finished Restore leaves a library that carries on where the Export s
   let queued: ReadonlyArray<z.infer<typeof QueuedSchema>> = [];
   let duringRestore = "";
 
-  const openJob = (kind: "fetch" | "digest", itemId: number) => {
+  const openJob = (kind: Extract<JobKind, "fetch" | "digest">, itemId: number) => {
     source.database.exec(
       "insert into jobs (kind, item_id, address, state, attempts, stale_requeues, next_attempt_at) select ?1, id, iif(?1 = 'fetch', original_url, null), 'queued', 0, 0, ?2 from items where id = ?3",
       kind,
