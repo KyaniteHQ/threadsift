@@ -130,8 +130,9 @@ describe("where the file of an Item is after a Restore", () => {
 
 describe("the pages of a file store", () => {
   const PAGES = 3;
+  const MANY_PAGES = 10_000;
 
-  const store = () => {
+  const store = (pages = PAGES) => {
     const deleted: Array<string> = [];
 
     return {
@@ -143,7 +144,7 @@ describe("the pages of a file store", () => {
 
         return Promise.resolve({
           keys: [`${String(at)}-keep`, `${String(at)}-drop`],
-          cursor: at + 1 < PAGES ? String(at + 1) : null,
+          cursor: at + 1 < pages ? String(at + 1) : null,
         });
       },
       delete: (keys: ReadonlyArray<string>) => {
@@ -156,6 +157,16 @@ describe("the pages of a file store", () => {
 
   it("are all read", async () => {
     assert.equal((await listedKeys(store(), "")).length, 2 * PAGES);
+  });
+
+  it("are all read in order, however many there are", async () => {
+    const keys = await listedKeys(store(MANY_PAGES), "");
+
+    assert.equal(keys.length, 2 * MANY_PAGES);
+    assert.deepEqual(
+      [keys[0], keys[1], keys[2], keys.at(-1)],
+      ["0-keep", "0-drop", "1-keep", `${String(MANY_PAGES - 1)}-drop`],
+    );
   });
 
   it("are searched to the last one, also after a page without a file to delete", async () => {

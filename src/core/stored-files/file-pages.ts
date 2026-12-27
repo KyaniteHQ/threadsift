@@ -1,27 +1,22 @@
 import { FILE_LIST_LIMIT } from "../contract/file-keys.ts";
 import { NOTHING } from "../contract/nothing.ts";
-import type { FileStore } from "../kernel/file-store.ts";
+import type { FilePage, FileStore } from "../kernel/file-store.ts";
 
 type Listing = Pick<FileStore, "list">;
 
 type Removal = Pick<FileStore, "list" | "delete">;
 
-async function* pagesOf(
-  files: Listing,
-  prefix: string,
-  cursor: string | null = null,
-): AsyncGenerator<ReadonlyArray<string>> {
-  const page = await files.list(prefix, cursor, FILE_LIST_LIMIT);
-
-  yield page.keys;
-
-  if (page.cursor !== null) yield* pagesOf(files, prefix, page.cursor);
-}
-
 export async function listedKeys(files: Listing, prefix: string): Promise<ReadonlyArray<string>> {
   const pages: Array<ReadonlyArray<string>> = [];
+  let cursor: string | null = null;
 
-  for await (const keys of pagesOf(files, prefix)) pages.push(keys);
+  do {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each page starts at the cursor of the one before it.
+    const page: FilePage = await files.list(prefix, cursor, FILE_LIST_LIMIT);
+
+    pages.push(page.keys);
+    cursor = page.cursor;
+  } while (cursor !== null);
 
   return pages.flat();
 }
