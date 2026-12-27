@@ -22,6 +22,14 @@ const DISABLED = /:disabled|\[aria-disabled/u;
 const CLASS = /\.(?<name>[a-z][\w-]*)/gu;
 const SELECTOR_PART = /[.#]?[\w-]+|\[[^\]]*\]|:{1,2}[\w-]+(?:\([^)]*\))?/gu;
 
+const STATE =
+  /\.(?:open|on|active|current|selected|checked)\b|:checked|\[(?:aria-(?:current|pressed|selected|checked)|data-(?:state|selected|active|open))(?:="(?!false)[^"\]]*")?\]/gu;
+const KEPT_IN_FORCED = /^(?:border|outline|text-decoration|font-weight|content|display)\b/u;
+const VARIABLE = /var\((?<name>--[\w-]+)/gu;
+const SCALES =
+  /\d(?:rem|em|%|lh|rlh|ch|ex|cap|ic)\b|\b(?:inherit|larger|smaller|small|medium|large)\b/u;
+const FIXED_LENGTH = /\d(?:px|pt|pc|cm|mm|in|q)\b/iu;
+
 const UTILITIES: ReadonlyArray<readonly [utility: RegExp, message: string]> = [
   [
     /(?<![\w-])(?:overflow(?:-[xy])?-hidden|truncate)(?![\w-])|\boverflow(?:-?[xy])?:\s*["'`]?hidden\b/giu,
@@ -288,7 +296,101 @@ const pressedWhileDisabled: Check = (rule, rules) => {
   );
 };
 
+const survives = ({ name, value }: Declaration) =>
+  KEPT_IN_FORCED.test(name) && !/^(?:none|0|transparent)$/u.test(value);
+
+const lostState: Check = (rule, rules) => {
+  const mark = rule.declarations.find(
+    ({ name, value }) =>
+      /^(?:background(?:-color)?|box-shadow)$/u.test(name) &&
+      !/^(?:none|transparent)$/u.test(value),
+  );
+
+  if (isForced(rule) || mark === undefined || valueOf(rule, "content") !== undefined) return [];
+
+  return rule.selectors.flatMap((selector) => {
+    const states = compoundsOf(selector).flatMap((compound) => compound.match(STATE) ?? []);
+    const marks = (candidate: string) => states.some((state) => candidate.includes(state));
+    const isKept = rules.some((other) => {
+      const own = {
+        ...other,
+        selectors: other.selectors.filter((candidate) => marks(candidate)),
+        conditions: other.conditions.filter((condition) => !FORCED.test(condition)),
+      };
+
+      return (
+        other.declarations.some((declaration) =>
+          isForced(other) ? REPAINTS.test(declaration.name) : survives(declaration),
+        ) && appliesWith(own, rule, selector)
+      );
+    });
+
+    return states.length === 0 || isKept || valueOf(rule, "forced-color-adjust") === "none"
+      ? []
+      : [
+          valueFinding(
+            { ...rule, selectors: [selector] },
+            mark,
+            "only a fill or a shadow marks this state, and forced colours remove both. Mark it with a border, an outline or a system colour under @media (forced-colors: active)",
+          ),
+        ];
+  });
+};
+
+const fixedTextSize: Check = (rule, rules) => {
+  if (rule !== rules[0]) return [];
+
+  const definitionsOf = (value: string) =>
+    [...value.matchAll(VARIABLE)].map(({ groups }) =>
+      rules.flatMap(({ declarations }) =>
+        declarations.filter(({ name }) => name === groups?.["name"]),
+      ),
+    );
+
+  const scales = (value: string, seen: ReadonlyArray<string>): boolean =>
+    SCALES.test(value) ||
+    definitionsOf(value).some(
+      (definitions) =>
+        definitions.length > 0 &&
+        definitions.every(
+          ({ name, value: own }) => !seen.includes(name) && scales(own, [...seen, name]),
+        ),
+    );
+
+  const fixed = (declaration: Declaration, seen: ReadonlyArray<string>): Array<Declaration> => {
+    if (seen.includes(declaration.at + declaration.name) || scales(declaration.value, [])) {
+      return [];
+    }
+
+    const known = [...seen, declaration.at + declaration.name];
+
+    return [
+      ...(FIXED_LENGTH.test(declaration.value) ? [declaration] : []),
+      ...definitionsOf(declaration.value).flatMap((definitions) =>
+        definitions.flatMap((definition) => fixed(definition, known)),
+      ),
+    ];
+  };
+
+  const uses = rules
+    .flatMap(({ declarations }) => declarations)
+    .filter(({ name }) => /^font(?:-size)?$/u.test(name));
+  const found = new Map(
+    uses
+      .toReversed()
+      .flatMap((use) => fixed(use, []).map((source) => [source.at + source.name, { source, use }])),
+  );
+
+  return [...found.values()].map(({ source: { at, name, value }, use }) => [
+    at,
+    `${name}: ${value}`,
+    `the text of ${use.at} stays the same size when the reader sets a larger font in the browser. Write it in rem`,
+  ]);
+};
+
 const CHECKS: ReadonlyArray<Check> = [
+  lostState,
+  fixedTextSize,
   hiddenOverflow,
   plainVh,
   fadedTheme,

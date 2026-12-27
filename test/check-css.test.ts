@@ -41,6 +41,13 @@ const REFUSED = [
     ".key:disabled { opacity: 0.5 }\n.key-ok:active { opacity: 1 }",
     "while the control is disabled",
   ],
+  ['.tab[aria-selected="true"] { box-shadow: 0 2px red }', "marks this state"],
+  [".wide .tab.on { background: red }\n.tall .tab.on { border-color: red }", "marks this state"],
+  [".hint { font: 600 12PT / 1.4 serif }", "a larger font"],
+  [
+    ":root { --base: 15px; --note: calc(var(--base) * 1.2) }\n.note { font-size: var(--note) }",
+    "a.css:2 stays the same size",
+  ],
 ] as const;
 
 it.each(REFUSED)("refuses %s", (text, message) => {
@@ -58,6 +65,9 @@ const ACCEPTED = [
   '.dot::after { content: ""; background: red }\n@media (forced-colors: active) { .dot::after { background: CanvasText } }',
   "@media (width < 40rem) { .nav { padding: 0 } }\n.nav { color: red }\n.nav .key { padding: 1rem }",
   '/* .old { overflow: hidden } */ .quote::before { content: "{ overflow: hidden }" }',
+  '.tab[aria-selected="true"] { background: red; outline: 1px solid }\n.menu[aria-expanded="true"] { background: red }',
+  ".tab.on { background: red }\n@media (forced-colors: active) { .tab.on { background: Highlight } }",
+  ":root { --floor: 12px; --note: max(var(--floor), 0.9rem) }\n.note { font-size: var(--note) }",
   ".key:disabled { opacity: 0.5 }\n.key { &:hover:where(:not(:disabled)) { opacity: 1 } }",
 ];
 
