@@ -90,3 +90,25 @@ it("reads every post in full once the searches that held the day's room have end
     Array.from({ length: LINKS }, () => [null, "ok"]),
   );
 });
+
+it("does not wait for room that no running read will free", async () => {
+  endSearches();
+  assert.equal(
+    (await instance.send("PUT", "/api/settings/x-api", { token: "synthetic" })).status,
+    200,
+  );
+  instance.database.exec(
+    "insert into x_api_spend (day, micros) values (?, 2700000)",
+    new Date().toISOString().slice(0, "YYYY-MM-DD".length),
+  );
+
+  const url = `https://x.com/reader_one/status/${ROOT_ID}`;
+
+  assert.equal((await instance.send("POST", "/api/items", { url })).status, 201);
+  await until(
+    "the read has ended",
+    reads,
+    (rows) => rows.every(({ state }) => state === "done"),
+    10_000,
+  );
+});

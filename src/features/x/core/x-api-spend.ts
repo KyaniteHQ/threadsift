@@ -1,12 +1,12 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 
 import { X_API_BUDGET_WAIT } from "../../../core/contract/job-contract.ts";
 import { DAY_MS, startOfUtcDay } from "../../../core/contract/time-units.ts";
 import { maxSpendBefore } from "../../../core/contract/x-api-contract.ts";
 import type { XApiSpend } from "../../../core/contract/x-api-contract.ts";
-import { wokenWaits } from "../../../core/jobs/job-waiting.ts";
+import { fetchRunning, wokenWaits } from "../../../core/jobs/job-waiting.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { guardedBatch } from "../../../core/kernel/guards.ts";
+import { guardHolds, guardedBatch } from "../../../core/kernel/guards.ts";
 import { xApiItemSpend, xApiSpend } from "../../../core/schema/schema.ts";
 
 const DAY_LENGTH = "YYYY-MM-DD".length;
@@ -41,6 +41,16 @@ export async function itemSpentOn(db: Database, itemId: number, day: string): Pr
     .where(and(eq(xApiItemSpend.itemId, itemId), eq(xApiItemSpend.day, day)));
 
   return row?.micros ?? 0;
+}
+
+export function otherReadRuns(db: Database, itemId: number, day: string): Promise<boolean> {
+  const others = and(
+    eq(xApiItemSpend.day, day),
+    ne(xApiItemSpend.itemId, itemId),
+    fetchRunning(xApiItemSpend.itemId),
+  );
+
+  return guardHolds(db, sql`exists (select 1 from ${xApiItemSpend} where ${others})`);
 }
 
 export interface ItemLimit {

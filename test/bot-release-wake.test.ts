@@ -106,6 +106,10 @@ describe("a bot that runs an older release is woken once when the expected relea
     }
 
     assert.equal(wakes(), 6);
+
+    instance.database.exec("update grok_bot_settings set updated_at = ?", start + 61 * MINUTE_MS);
+    await atClock(() => start + 62 * MINUTE_MS, wake);
+    assert.equal(wakes(), 7, "a new key or address starts the waits again");
   });
 
   it("sends nothing to a bot that already runs the expected release", async () => {

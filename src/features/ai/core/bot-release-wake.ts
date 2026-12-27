@@ -11,6 +11,7 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { bestEffort } from "../../../core/kernel/failure-log.ts";
 import { holdsNoRow } from "../../../core/kernel/guards.ts";
 import { holdsNoRestore } from "../../../core/library-hold/restore-hold.ts";
+import { grokBotSettings } from "../../../core/schema/grok-bot-tables.ts";
 import { threadsiftBot, aiTasks } from "../../../core/schema/schema.ts";
 import { botReachesRelease } from "./bot-release-ready.ts";
 import type { SampleTask } from "./bot-task-kinds.ts";
@@ -33,7 +34,7 @@ function releaseDispatch(db: Database, release: number, now: number) {
       and(UNSENT, gt(aiTasks.deadline, dispatchCutoff)),
     )})`,
   );
-  const refused = sql`${sameRelease} and ${aiTasks.state} = 'failed' and ${aiTasks.sentAt} is null`;
+  const refused = sql`${sameRelease} and ${aiTasks.state} = 'failed' and ${aiTasks.sentAt} is null and ${aiTasks.deadline} > ${BOT_TASK_DEADLINE_MS} + coalesce((select ${grokBotSettings.updatedAt} from ${grokBotSettings}), 0)`;
   const nextTry = sql`(select coalesce(max(${aiTasks.deadline}), 0) - ${BOT_TASK_DEADLINE_MS} - ${MINUTE_MS / 2} + ${MINUTE_MS} * (1 << min(count(*) - 1, ${LONGEST_WAIT_DOUBLINGS})) from ${aiTasks} where ${refused})`;
   return {
     available: sql`(${available} and ${nextTry} <= ${now})`,

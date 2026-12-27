@@ -70,6 +70,10 @@ export function deferredDue(
   return readyWhen === undefined ? due : sql`case when ${readyWhen} then ${now} else ${due} end`;
 }
 
+export function fetchRunning(itemId: Readonly<SQLWrapper>) {
+  return sql`exists (select 1 from ${jobs} where ${jobs.itemId} = ${itemId} and ${jobs.kind} = 'fetch' and ${jobs.state} = 'running')`;
+}
+
 export function wokenJob(db: Database, jobId: number, now: number, when?: Readonly<SQLWrapper>) {
   return wokenJobs(db, now, eq(jobs.id, jobId), jobOpen(), when && sql`${when}`);
 }
