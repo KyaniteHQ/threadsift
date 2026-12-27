@@ -15,6 +15,7 @@ import { loopOverPagesRule } from "../tools/oxlint/threadsift/rules/loop-over-pa
 import { noAwaitBeforeRethrowRule } from "../tools/oxlint/threadsift/rules/no-await-before-rethrow.ts";
 import { outsideTextRule } from "../tools/oxlint/threadsift/rules/outside-text.ts";
 import { safeListenersRule } from "../tools/oxlint/threadsift/rules/safe-listeners.ts";
+import { scanInLoopRule } from "../tools/oxlint/threadsift/rules/scan-in-loop.ts";
 import { REPOSITORY_ROOT } from "../tools/oxlint/threadsift/shared/bindings.ts";
 
 RuleTester.describe = (_name, run) => {
@@ -114,6 +115,8 @@ check("bounded-waits", boundedWaitsRule, {
     "const load = () => import('./handler.ts');",
     "const controller = new AbortController(); send(controller.signal);",
     "async function all(reader) { const { done, value } = await reader.read(); }",
+    "function ask(url: string, signal: AbortSignal | null) {}",
+    "function ask(url: string, method?: string) {}",
   ],
   invalid: {
     busy: ["new DatabaseSync(path);", "new DatabaseSync(path, { readOnly: true });"],
@@ -121,6 +124,10 @@ check("bounded-waits", boundedWaitsRule, {
     drain: ["function stop() { server.close(() => done()); }"],
     module: ["async function load(path) { return await import(path); }"],
     never: ["send(url, new AbortController().signal);"],
+    forgotten: [
+      "function ask(url: string, signal?: AbortSignal) {}",
+      "interface Asking { readonly url: string; readonly attempt?: AbortSignal | undefined }",
+    ],
     blocked: ["setTimeout(() => { controller.abort(); }, 8000);"],
     chunk: [
       "async function start(reader) { const { value } = await reader.read(); return value; }",
@@ -175,6 +182,22 @@ check("answer-headers", answerHeadersRule, {
     byHand: ["c.header('cache-control', 'private');"],
     spread: ["send({ 'content-type': 'application/json', ...caller });"],
     length: ["c.body(image, 200, { 'Content-Length': String(size) });"],
+  },
+});
+
+check("scan-in-loop", scanInLoopRule, {
+  valid: [
+    "const byId = new Map(rows.map((row) => [row.id, row])); for (const id of ids) use(byId.get(id));",
+    "for (const thread of threads) use(thread.replies.find((reply) => reply.id === thread.top));",
+    "for (const name of names) if (KINDS.some((kind) => kind === name)) use(name);",
+    "const first = rows.find((row) => row.id === id);",
+    "for (const id of ids) use(rows.filter((row) => row.state === 'ready'));",
+  ],
+  invalid: {
+    scan: [
+      "for (const id of ids) use(rows.find((row) => row.id === id));",
+      "const left = saved.filter((item) => !sent.some(({ id }) => id === item.id));",
+    ],
   },
 });
 

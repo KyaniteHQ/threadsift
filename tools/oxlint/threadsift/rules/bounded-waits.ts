@@ -2,7 +2,14 @@ import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
 import { definitionOf } from "../shared/bindings.ts";
-import { calledMethod, enclosing, FUNCTIONS, propertyOf, someWithin } from "../shared/tree.ts";
+import {
+  calledMethod,
+  enclosing,
+  FUNCTIONS,
+  namesWithin,
+  propertyOf,
+  someWithin,
+} from "../shared/tree.ts";
 
 type Node = ESTree.Node;
 
@@ -114,6 +121,17 @@ function takesOneChunk({ id, init }: ESTree.VariableDeclarator): boolean {
   return names.has("value") && !names.has("done");
 }
 
+function isOptionalSignal(node: Node): boolean {
+  return (
+    "optional" in node &&
+    node.optional === true &&
+    "typeAnnotation" in node &&
+    node.typeAnnotation !== null &&
+    node.typeAnnotation !== undefined &&
+    namesWithin(node.typeAnnotation, "AbortSignal")
+  );
+}
+
 export const boundedWaitsRule = defineRule({
   meta: {
     type: "problem",
@@ -133,6 +151,8 @@ export const boundedWaitsRule = defineRule({
         "Nothing can abort this signal, so the call has no deadline. Take the caller's signal, or pass AbortSignal.timeout(...).",
       blocked:
         "One timer also counts the time the thread was blocked, so an answer that has arrived is dropped as late. Use startDeadline (src/core/contract/deadline.ts).",
+      forgotten:
+        "A caller that forgets an optional signal compiles, and its wait then outlives the request. Take signal: AbortSignal | null, so that every caller decides.",
       chunk:
         "One read returns only the first chunk, and where the network cuts it is luck. Read until done, or through readCapped or readPrefix (src/core/kernel/capped.ts).",
     },
@@ -163,6 +183,16 @@ export const boundedWaitsRule = defineRule({
       ImportExpression(node) {
         if (node.source.type !== "Literal" && !runsUnderDeadline(context, node)) {
           context.report({ node, messageId: "module" });
+        }
+      },
+      Identifier(node) {
+        if (isOptionalSignal(node)) {
+          context.report({ node, messageId: "forgotten" });
+        }
+      },
+      TSPropertySignature(node) {
+        if (isOptionalSignal(node)) {
+          context.report({ node, messageId: "forgotten" });
         }
       },
       VariableDeclarator(node) {

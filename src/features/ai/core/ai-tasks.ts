@@ -126,7 +126,7 @@ export function runAiTask<Result>(
   definition: AiTaskDefinition<Result>,
   input: Readonly<TaskInput>,
   owner: null,
-  attempt?: AbortSignal,
+  attempt: AbortSignal | null,
 ): Promise<TaskResult<Result>>;
 export function runAiTask<Result>(
   ports: AiPorts,
@@ -134,7 +134,7 @@ export function runAiTask<Result>(
   definition: AiTaskDefinition<Result>,
   input: Readonly<TaskInput>,
   owner: Readonly<TaskOwner>,
-  attempt?: AbortSignal,
+  attempt: AbortSignal | null,
 ): Promise<TaskResult<Result> | NotStarted>;
 export async function runAiTask<Result>(
   ports: AiPorts,
@@ -142,7 +142,7 @@ export async function runAiTask<Result>(
   definition: AiTaskDefinition<Result>,
   input: Readonly<TaskInput>,
   owner: Readonly<TaskOwner> | null,
-  attempt?: AbortSignal,
+  attempt: AbortSignal | null,
 ): Promise<TaskResult<Result> | NotStarted> {
   if (ai.readiness !== "ready") {
     return refusedAsLoaded(ports, refusedAi(ai.readiness), owner);
@@ -185,10 +185,10 @@ async function execute<Result>(
     taskId: number;
     maxOutputTokens: number;
   }>,
-  attempt: AbortSignal | undefined,
+  attempt: AbortSignal | null,
 ): Promise<TaskResult<Result>> {
   const deadline = AbortSignal.timeout(AI_DEADLINE_MS);
-  const signal = within(attempt, deadline);
+  const signal = within(attempt ?? undefined, deadline);
 
   try {
     const result = await runAi(

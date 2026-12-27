@@ -52,12 +52,13 @@ export function recordFiles(
   tally: Readonly<ExportTally>,
   { taken, finished }: Readonly<{ taken: ReadonlyArray<Taken>; finished: ReadonlyArray<string> }>,
 ) {
-  const tables = [...new Set([...taken.map(({ table }) => table), ...finished])];
+  const takenByTable = Map.groupBy(taken, ({ table }) => table);
+  const tables = new Set([...takenByTable.keys(), ...finished]);
   const counted = { ...tally.tables };
   const files: Array<ZipFile> = [];
 
   for (const table of tables) {
-    const lines = taken.filter((one) => one.table === table).flatMap((one) => one.lines);
+    const lines = (takenByTable.get(table) ?? []).flatMap((one) => one.lines);
     const before = counted[table] ?? { files: 0, rows: 0 };
     const entries = recordEntries(lines);
 

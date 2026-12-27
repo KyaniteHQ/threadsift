@@ -111,8 +111,10 @@ function columnSpecs(
   exported: Readonly<BackupTable>,
   declared: Readonly<Record<string, z.ZodType>>,
 ): ReadonlyArray<ColumnSpec> {
+  const held = new Map(columns.map((column) => [column.name, column]));
+
   return exported.columns.map((column) => {
-    const found = columns.find((held) => held.name === column);
+    const found = held.get(column);
 
     if (found === undefined) throw new Error(`${name} has no column ${column}`);
 

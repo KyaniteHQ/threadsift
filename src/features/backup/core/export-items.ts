@@ -164,6 +164,7 @@ async function itemEntries(
   const settled = await readAgainOnce(
     () => gather(ports, planOf, itemId, place),
     ({ kind }) => kind === "missing",
+    null,
   );
 
   if (settled.kind === "missing") throw missingFile(settled.key, itemId);
@@ -179,6 +180,7 @@ export async function currentNote(
   const settled = await readAgainOnce(
     () => planOf(itemId),
     (read) => read?.files.kind === "missing",
+    null,
   );
 
   if (settled === null) return null;

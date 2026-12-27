@@ -52,6 +52,7 @@ import { playwrightLocatorRule } from "./rules/playwright-locator.ts";
 import { playwrightMeasureRule } from "./rules/playwright-measure.ts";
 import { playwrightStepOrderRule } from "./rules/playwright-step-order.ts";
 import { safeListenersRule } from "./rules/safe-listeners.ts";
+import { scanInLoopRule } from "./rules/scan-in-loop.ts";
 import { stateOwnerRule } from "./rules/state-owner.ts";
 import { staticImportSourceRule } from "./rules/static-import-source.ts";
 import { testCleanupRule } from "./rules/test-cleanup.ts";
@@ -115,6 +116,7 @@ export default eslintCompatPlugin({
     "playwright-measure": playwrightMeasureRule,
     "playwright-step-order": playwrightStepOrderRule,
     "safe-listeners": safeListenersRule,
+    "scan-in-loop": scanInLoopRule,
     "state-owner": stateOwnerRule,
     "static-import-source": staticImportSourceRule,
     "test-cleanup": testCleanupRule,

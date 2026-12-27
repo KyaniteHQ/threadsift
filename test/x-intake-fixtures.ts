@@ -67,6 +67,7 @@ async function failedIntake(instance: Instance): Promise<IntakeTask> {
     task,
     token,
     claim: owner.claim,
+    signal: null,
   });
   assert.equal(send.kind, "failed");
   return { itemId, job, id: task.id, token, statusId };

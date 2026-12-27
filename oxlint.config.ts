@@ -213,6 +213,7 @@ export default defineConfig({
       rules: {
         "threadsift/abort-checked": "error",
         "threadsift/answer-headers": "error",
+        "threadsift/scan-in-loop": "error",
         "threadsift/bound-encryption": "error",
         "threadsift/bounded-waits": "error",
         "threadsift/caught-error-read": "error",
