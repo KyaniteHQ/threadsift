@@ -25,6 +25,14 @@ const inTest = join(REPOSITORY_ROOT, "test/any.test.ts");
 tester.run("test-cleanup", testCleanupRule, {
   valid: [
     {
+      code: 'it("reads", () => { const db = new DatabaseSync(file); try { db.exec(sql); } catch (error) { db.close(); throw error; } db.close(); });',
+      filename: inTest,
+    },
+    {
+      code: 'it("warns", (t) => { process.on("warning", seen); t.onTestFinished(() => { process.off("warning", seen); }); run(); });',
+      filename: inTest,
+    },
+    {
       code: "async function open() { await using cleanup = new AsyncDisposableStack(); const app = cleanup.use(await start()); await app.setUp(); cleanup.move(); return app; }",
       filename: inTest,
     },
@@ -51,6 +59,31 @@ tester.run("test-cleanup", testCleanupRule, {
     },
   ],
   invalid: [
+    {
+      code: 'it("reads", () => { const db = new DatabaseSync(file); try { db.exec(sql); db.close(); } catch (error) { report(error); } });',
+      filename: inTest,
+      errors: [{ messageId: "onlyOnSuccess" }],
+    },
+    {
+      code: 'process.on("warning", second); process.on("warning", seen); try { run(); } finally { process.off("warning", seen); }',
+      filename: inTest,
+      errors: [{ messageId: "listener" }],
+    },
+    {
+      code: 'process.on("exit", seen); run(); process.off("exit", seen);',
+      filename: inTest,
+      errors: [{ messageId: "listener" }],
+    },
+    {
+      code: 'it("reads", () => { const db = new DatabaseSync(file); try { db.exec(sql); } catch (error) { throw wrap(error); } db.close(); });',
+      filename: inTest,
+      errors: [{ messageId: "onlyOnSuccess" }],
+    },
+    {
+      code: 'it("reads", () => { const db = new DatabaseSync(file); try { db.exec(sql); } finally { clock.restore(); } db.close(); });',
+      filename: inTest,
+      errors: [{ messageId: "onlyOnSuccess" }],
+    },
     {
       code: "async function open() { const mail = await startMailbox(); await mail.fill(); return mail; }",
       filename: inTest,
@@ -112,6 +145,15 @@ tester.run("test-clock", testClockRule, {
 
 tester.run("test-proof", testProofRule, {
   valid: [
+    { code: "assert.ok(width === 390 || width === 768);", filename: inTest },
+    {
+      code: "const allowed = (answer) => { assert.equal(answer.status, 200); };\nasync function read(path) { const response = await fetch(path); allowed(response); return response.json(); }",
+      filename: inTest,
+    },
+    {
+      code: "function flow(page) { expect(count()).toBe(2); expect(count()).toBeLessThan(3); }",
+      filename: inTest,
+    },
     { code: "await assert.rejects(run(), /gone/u);", filename: inTest },
     { code: "assert.equal(answer.status, 404);", filename: inTest },
     {
@@ -128,6 +170,26 @@ tester.run("test-proof", testProofRule, {
     },
   ],
   invalid: [
+    {
+      code: "async function read(path) { const response = await fetch(path); assert.ok(response); return response.json(); }",
+      filename: inTest,
+      errors: [{ messageId: "unreadStatus" }],
+    },
+    {
+      code: "async function read(path) { const response = await fetch(path); report(response.status); return response.json(); }",
+      filename: inTest,
+      errors: [{ messageId: "unreadStatus" }],
+    },
+    {
+      code: 'it("asks", () => { expect(asked()).toBeDefined(); expect(asked()).toBeLessThanOrEqual(2); });',
+      filename: inTest,
+      errors: [{ messageId: "onlyAtMost" }],
+    },
+    {
+      code: 'it("asks", () => { expect(asked()).toBeGreaterThanOrEqual(0); expect(asked()).toBeLessThanOrEqual(2); });',
+      filename: inTest,
+      errors: [{ messageId: "onlyAtMost" }],
+    },
     {
       code: 'assert.throws(() => parse(""));',
       filename: inTest,
@@ -160,7 +222,15 @@ tester.run("test-proof", testProofRule, {
 tester.run("test-wait", testWaitRule, {
   valid: [
     {
-      code: 'import { setTimeout as delay } from "node:timers/promises"; await delay(50); assert.equal(asked.length, 1);',
+      code: 'import { setTimeout as delay } from "node:timers/promises"; async function run() { const before = rows(); await delay(50); assert.deepEqual(rows(), before); }',
+      filename: inTest,
+    },
+    {
+      code: 'import { setTimeout as delay } from "node:timers/promises"; async function run() { assert.equal(asked.length, 1); await delay(50); assert.equal(asked.length, 1); }',
+      filename: inTest,
+    },
+    {
+      code: 'import { setTimeout as delay } from "node:timers/promises"; await delay(50); assert.equal(asked.length, 0);',
       filename: inTest,
     },
     {
@@ -178,6 +248,16 @@ tester.run("test-wait", testWaitRule, {
     },
   ],
   invalid: [
+    {
+      code: 'import { setTimeout as delay } from "node:timers/promises"; await delay(50); assert.equal(asked.length, 1);',
+      filename: inTest,
+      errors: [{ messageId: "sleep" }],
+    },
+    {
+      code: 'import { setTimeout as delay } from "node:timers/promises"; async function run() { await delay(50); assert.deepEqual(rows(), expected); }',
+      filename: inTest,
+      errors: [{ messageId: "sleep" }],
+    },
     {
       code: "await new Promise((done) => setTimeout(done, 50)); await close();",
       filename: inTest,

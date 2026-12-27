@@ -6,12 +6,14 @@ import {
   ancestorsOf,
   calledName,
   functionAround,
+  initOf,
   isFunction,
   isWithin,
   methodOf,
   receiverOf,
   siblingsOf,
   statementOf,
+  unwrapped,
   variableOf,
 } from "../shared/test-syntax.ts";
 
@@ -22,7 +24,14 @@ const LOOPS = new Set(["ForStatement", "ForOfStatement", "WhileStatement", "DoWh
 const PURE_TIMER =
   /^new Promise(?:<\w+>)?\(\(?(\w+)\)? => (?:setTimeout\(\1, [^()]+\)|\{\s*setTimeout\(\1, [^()]+\);\s*\})\)$/u;
 
-const ASSERTS = /^(?:await\s+)?(?:assert|expect)\b/u;
+const EQUALS = new Set(["equal", "strictEqual", "deepEqual", "deepStrictEqual"]);
+
+const EXPECTS_SAME = new Set(["toBe", "toEqual", "toStrictEqual"]);
+
+const EXPECTS_ABSENT =
+  /\bexpect\b[^;]*\.(?:not\.\w+\(|(?:toBeHidden|toBeEmpty|toBeNull|toBeUndefined|toBeFalsy)\(|(?:toHaveCount|toHaveLength)\(0\))/u;
+
+const EMPTY = /^(?:0|""|null|undefined|false|\[\]|\{\}|"\[\]")$/u;
 
 const BOUNDED = /\bPromise\.race\(|\bAbortSignal\b|\bsignal\b/u;
 
@@ -79,6 +88,66 @@ function isRepeated(context: Context, node: Node): boolean {
   );
 }
 
+function isUnchanged(context: Context, actual: Node, expected: Node, sleep: Node): boolean {
+  const { sourceCode } = context;
+
+  if (EMPTY.test(sourceCode.getText(expected))) return true;
+
+  const before = initOf(context, expected);
+
+  return (
+    before !== null &&
+    before.range[1] <= sleep.range[0] &&
+    sourceCode.getText(unwrapped(before)) === sourceCode.getText(unwrapped(actual))
+  );
+}
+
+function wasClaimedBefore(context: Context, claim: Node, sleep: Node): boolean {
+  const { sourceCode } = context;
+  const from = functionAround(sleep)?.range[0] ?? 0;
+
+  return sourceCode.getText().slice(from, sleep.range[0]).includes(sourceCode.getText(claim));
+}
+
+function showsNoChange(context: Context, step: Node, sleep: Node): boolean {
+  if (step.type !== "ExpressionStatement") return false;
+
+  const claim = unwrapped(step.expression);
+
+  if (claim.type !== "CallExpression") return false;
+
+  const name = calledName(claim) ?? "";
+  const receiver = receiverOf(claim);
+  const isExpect = receiver !== null && calledName(receiver) === "expect";
+  const isAssert = receiver?.type === "Identifier" ? receiver.name === "assert" : name === "assert";
+
+  if (EXPECTS_ABSENT.test(context.sourceCode.getText(claim))) return true;
+
+  if (!isExpect && !isAssert) return false;
+
+  if (wasClaimedBefore(context, step, sleep)) return true;
+
+  const [first, second] = claim.arguments;
+
+  if (first === undefined) return false;
+
+  if (isExpect && receiver.type === "CallExpression") {
+    const [actual] = receiver.arguments;
+
+    return (
+      actual !== undefined && EXPECTS_SAME.has(name) && isUnchanged(context, actual, first, sleep)
+    );
+  }
+
+  if (EQUALS.has(name)) return second !== undefined && isUnchanged(context, first, second, sleep);
+
+  return (
+    (name === "ok" || name === "assert") &&
+    first.type === "UnaryExpression" &&
+    first.operator === "!"
+  );
+}
+
 function declaredName(around: Node): Node | null {
   return around.parent?.type === "VariableDeclarator" ? around.parent.id : null;
 }
@@ -98,7 +167,7 @@ export const testWaitRule = defineRule({
     },
     messages: {
       sleep:
-        "A sleep that lets something else happen first fails on a slow machine. Wait for the thing itself with until, a promise or an event. Only an assertion that nothing happened can follow a sleep.",
+        "A sleep that lets something else happen first fails on a slow machine. Wait for the thing itself with until, a promise or an event. Only a claim that nothing came or nothing changed can follow a sleep: an empty value, or a value that was read or claimed before it.",
       unbounded:
         "This poll looks at its deadline only between two reads, so a read that never answers hangs the test. Use until (test/library-fixtures.ts), or race the read against the deadline.",
       writes:
@@ -119,7 +188,7 @@ export const testWaitRule = defineRule({
       const { list, at } = siblingsOf(statementOf(node));
       const next = list[at + 1];
 
-      if (next === undefined || !ASSERTS.test(context.sourceCode.getText(next))) {
+      if (next === undefined || !showsNoChange(context, next, node)) {
         context.report({ node, messageId: "sleep" });
       }
     }

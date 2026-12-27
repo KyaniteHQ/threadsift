@@ -1,23 +1,38 @@
 import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
+import { nodeReaches } from "../shared/called-source.ts";
 import {
   ancestorsOf,
   calledName,
   functionAround,
+  initOf,
+  isWithin,
   methodOf,
   receiverOf,
+  statementOf,
   unwrapped,
   variableOf,
 } from "../shared/test-syntax.ts";
 
 type Node = ESTree.Node;
 
+interface Claim {
+  readonly node: Node;
+  readonly name: string;
+  readonly subject: Node;
+  readonly expected: Node | undefined;
+}
+
 const FAILS = new Set(["throws", "rejects"]);
 
 const AT_MOST = new Set(["toBeLessThan", "toBeLessThanOrEqual"]);
 
-const OTHER_BOUND = /^\)\.(?!not\b|toBeLessThan)/u;
+const EXACT = new Set(["toBe", "toEqual", "toStrictEqual"]);
+
+const STATUS = /status/iu;
+
+const STATUS_READ = /\.status\b|\.ok\b(?!\()/u;
 
 const SKIPS = new Set(["skip", "skipIf", "runIf", "todo", "fixme"]);
 
@@ -33,6 +48,14 @@ function isEmptyValue(node: Node): boolean {
   return node.type === "ArrayExpression" && node.elements.length === 0;
 }
 
+function nameOf(node: Node): string | null {
+  if (node.type === "Identifier") return node.name;
+
+  return node.type === "MemberExpression" && node.property.type === "Identifier"
+    ? node.property.name
+    : null;
+}
+
 function isStatusTest(node: Node): boolean {
   if (node.type !== "BinaryExpression" || node.operator !== "===") return false;
 
@@ -42,7 +65,7 @@ function isStatusTest(node: Node): boolean {
     right.type === "Literal" &&
     typeof right.value === "number" &&
     right.value >= LEAST_STATUS &&
-    (left.type === "Identifier" || left.type === "MemberExpression")
+    STATUS.test(nameOf(left) ?? "")
   );
 }
 
@@ -58,22 +81,71 @@ function isAsserted(node: Node): boolean {
   });
 }
 
+const DECIDES = new Set([
+  "BinaryExpression",
+  "UnaryExpression",
+  "LogicalExpression",
+  "ConditionalExpression",
+  "IfStatement",
+  "SwitchStatement",
+  "ReturnStatement",
+  "Property",
+]);
+
+function decides(read: Node): boolean {
+  const statement = statementOf(read);
+
+  return (
+    isAsserted(read) ||
+    ancestorsOf(read).some((each) => isWithin(each, statement) && DECIDES.has(each.type))
+  );
+}
+
+function checksStatus(context: Context, identifier: Node): boolean {
+  const { parent } = identifier;
+
+  if (parent?.type === "MemberExpression" && parent.object === identifier) {
+    return ["status", "ok"].includes(nameOf(parent) ?? "") && decides(parent);
+  }
+
+  if (parent?.type !== "CallExpression" || parent.callee === identifier) return false;
+
+  return (
+    nodeReaches(context, parent, STATUS_READ) ||
+    (parent.parent.type === "MemberExpression" && nameOf(parent.parent) === "toBeOK")
+  );
+}
+
 function readsStatus(context: Context, answer: Node): boolean {
-  const variable = variableOf(context, answer);
+  return (variableOf(context, answer)?.references ?? []).some(({ identifier }) =>
+    checksStatus(context, identifier),
+  );
+}
 
-  if (variable === null) return false;
+type Constant = Extract<Node, { type: "Literal" }>["value"] | undefined;
 
-  return variable.references.some(({ identifier }) => {
-    const { parent } = identifier;
+function constantOf(context: Context, node: Node): Constant {
+  if (node.type === "Literal") return node.value;
 
-    if (parent?.type === "MemberExpression" && parent.object === identifier) {
-      return (
-        parent.property.type === "Identifier" && ["status", "ok"].includes(parent.property.name)
-      );
-    }
+  const init = initOf(context, node);
 
-    return parent?.type === "CallExpression" || parent?.type === "ReturnStatement";
-  });
+  return init === null ? undefined : constantOf(context, init);
+}
+
+function excludesZero(context: Context, { name, expected }: Claim): boolean {
+  if (name === "toBeTruthy") return true;
+
+  if (expected === undefined) return false;
+
+  const least = constantOf(context, expected);
+
+  if (EXACT.has(name)) return least === undefined || Boolean(least);
+
+  const isKnown = typeof least === "number";
+
+  if (name === "toBeGreaterThan") return !isKnown || least >= 0;
+
+  return name === "toBeGreaterThanOrEqual" && (!isKnown || least > 0);
 }
 
 function answerOf(node: ESTree.CallExpression): Node | null {
@@ -134,7 +206,31 @@ export const testProofRule = defineRule({
     },
   },
   createOnce(context) {
+    const claims: Array<Claim> = [];
+
+    function checkLimit(limit: Claim): void {
+      const around = functionAround(limit.node);
+      const { sourceCode } = context;
+
+      if (limit.subject.type !== "CallExpression" || around === null) return;
+
+      const hasLeast = claims.some(
+        (claim) =>
+          isWithin(claim.node, around) &&
+          sourceCode.getText(claim.subject) === sourceCode.getText(limit.subject) &&
+          excludesZero(context, claim),
+      );
+
+      if (!hasLeast) context.report({ node: limit.node, messageId: "onlyAtMost" });
+    }
+
     return {
+      before() {
+        claims.length = 0;
+      },
+      "Program:exit"() {
+        for (const claim of claims) if (AT_MOST.has(claim.name)) checkLimit(claim);
+      },
       CallExpression(node) {
         const name = methodOf(node);
         const receiver = receiverOf(node);
@@ -154,18 +250,11 @@ export const testProofRule = defineRule({
           context.report({ node, messageId: "skipped" });
         }
 
-        if (AT_MOST.has(name) && calledName(receiver) === "expect") {
-          const [subject] = receiver.type === "CallExpression" ? receiver.arguments : [];
-          const around = functionAround(node);
+        if (calledName(receiver) === "expect" && receiver.type === "CallExpression") {
+          const [subject] = receiver.arguments;
 
-          if (subject?.type === "CallExpression" && around !== null) {
-            const parts = context.sourceCode
-              .getText(around)
-              .split(`expect(${context.sourceCode.getText(subject)}`);
-
-            if (!parts.slice(1).some((part) => OTHER_BOUND.test(part))) {
-              context.report({ node, messageId: "onlyAtMost" });
-            }
+          if (subject !== undefined) {
+            claims.push({ node, name, subject, expected: node.arguments[0] });
           }
         }
 

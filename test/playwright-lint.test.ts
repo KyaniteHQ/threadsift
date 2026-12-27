@@ -72,6 +72,14 @@ tester.run("playwright-locator", playwrightLocatorRule, {
 tester.run("playwright-measure", playwrightMeasureRule, {
   valid: [
     {
+      code: 'import { expect } from "@playwright/test";\nasync function shown(page) { return page.evaluate(async () => { const images = [...document.images]; for (const image of images) await image.decode(); return images.map(({ currentSrc }) => currentSrc); }); }',
+      filename: inSmoke,
+    },
+    {
+      code: 'import { expect } from "@playwright/test";\nasync function tall(page) { const ready = page.evaluate(() => document.fonts.ready); await ready; return page.evaluate(() => document.body.offsetHeight); }',
+      filename: inSmoke,
+    },
+    {
       code: 'import { expect } from "@playwright/test";\nasync function top(page) { await page.evaluate(() => document.fonts.ready); return page.locator("h1").boundingBox(); }',
       filename: inSmoke,
     },
@@ -90,6 +98,31 @@ tester.run("playwright-measure", playwrightMeasureRule, {
     { code: "const at = list.getBoundingClientRect();", filename: inSmoke },
   ],
   invalid: [
+    {
+      code: 'import { expect } from "@playwright/test";\nasync function tall(page, steps) { for (const step of steps) { await page.evaluate(() => document.fonts.ready); } return page.evaluate(() => document.body.offsetHeight); }',
+      filename: inSmoke,
+      errors: [{ messageId: "fonts" }],
+    },
+    {
+      code: 'import { expect } from "@playwright/test";\nasync function tall(page) { const ready = page.evaluate(() => document.fonts.ready); const height = await page.evaluate(() => document.body.offsetHeight); await ready; return height; }',
+      filename: inSmoke,
+      errors: [{ messageId: "fonts" }],
+    },
+    {
+      code: 'import { expect } from "@playwright/test";\nasync function tall(page) { const later = async () => { await page.evaluate(() => document.fonts.ready); }; register(later); return page.evaluate(() => document.body.offsetHeight); }',
+      filename: inSmoke,
+      errors: [{ messageId: "fonts" }],
+    },
+    {
+      code: 'import { expect } from "@playwright/test";\nasync function tall(page, wait) { if (wait) await page.evaluate(() => document.fonts.ready); return page.evaluate(() => document.body.offsetHeight); }',
+      filename: inSmoke,
+      errors: [{ messageId: "fonts" }],
+    },
+    {
+      code: 'import { expect } from "@playwright/test";\nasync function shown(page) { return page.evaluate((image) => { void image.decode(); return image.naturalWidth; }); }',
+      filename: inSmoke,
+      errors: [{ messageId: "image" }],
+    },
     {
       code: 'import { expect } from "@playwright/test";\nasync function top(page) { return page.evaluate(() => document.body.offsetHeight); }',
       filename: inSmoke,
@@ -116,6 +149,15 @@ tester.run("playwright-measure", playwrightMeasureRule, {
 tester.run("playwright-step-order", playwrightStepOrderRule, {
   valid: [
     {
+      code: "held.resolve(); await delivered.promise; await expect(row).toHaveCount(0);",
+      filename: inSmoke,
+    },
+    { code: "held.resolve(); await expect(row).toBeVisible();", filename: inSmoke },
+    {
+      code: "async function flow() { await expect(loading).toBeVisible(); held.resolve(); await expect(loading).toBeHidden(); }",
+      filename: inSmoke,
+    },
+    {
       code: 'await page.keyboard.press("Escape"); await expect(dialog).toBeHidden();',
       filename: inSmoke,
     },
@@ -135,6 +177,21 @@ tester.run("playwright-step-order", playwrightStepOrderRule, {
     },
   ],
   invalid: [
+    {
+      code: "held.resolve(); await expect(row).toHaveCount(0);",
+      filename: inSmoke,
+      errors: [{ messageId: "released" }],
+    },
+    {
+      code: "held.resolve(); await expect(row).not.toBeVisible();",
+      filename: inSmoke,
+      errors: [{ messageId: "released" }],
+    },
+    {
+      code: "held.resolve(); expect(await titles(page)).toEqual(before);",
+      filename: inSmoke,
+      errors: [{ messageId: "released" }],
+    },
     {
       code: 'await field.press("Escape"); await page.getByRole("link").click();',
       filename: inSmoke,

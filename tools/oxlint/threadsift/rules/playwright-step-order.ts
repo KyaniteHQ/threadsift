@@ -12,7 +12,13 @@ import {
 
 type Node = ESTree.Node;
 
-const WAITS = /\bexpect\s*[(.]|\bwaitFor\w*\(|\.promise\b/u;
+const RETRIED = /\bawait\s+expect(?:\.\w+)?\((?!\s*await\b)/u;
+
+const SIGNALS = /\bwaitFor\w*\(|\.promise\b/u;
+
+const ABSENT = /\.not\.|\.(?:toBeHidden|toBeEmpty)\(|\.toHaveCount\(0\)/u;
+
+const SHOWN = /^[^;]*?\)\.(?:toBeVisible\(|toHaveCount\([1-9])/u;
 
 const UNSETTLED = /\.(?:goto|reload|goBack|goForward)\(|\bclock\s*\.\w+\(/u;
 
@@ -49,7 +55,33 @@ function restoresViewport(context: Context, node: Node): boolean {
 }
 
 function waits(context: Context, step: Node): boolean {
-  return WAITS.test(context.sourceCode.getText(step));
+  const text = context.sourceCode.getText(step);
+
+  return SIGNALS.test(text) || RETRIED.test(text);
+}
+
+function wasShown(context: Context, node: Node, step: Node): boolean {
+  const { list, at } = siblingsOf(statementOf(node));
+  const subject = /\bexpect(\([^;]*?\))\.(?:not|to\w+)\b/u.exec(
+    context.sourceCode.getText(step),
+  )?.[1];
+
+  return (
+    subject !== undefined &&
+    list.slice(0, at).some((each) => {
+      const [, ...claims] = context.sourceCode.getText(each).split(`expect${subject.slice(0, -1)}`);
+
+      return claims.some((claim) => SHOWN.test(claim));
+    })
+  );
+}
+
+function seesAnswer(context: Context, node: Node, step: Node): boolean {
+  const text = context.sourceCode.getText(step);
+
+  if (SIGNALS.test(text)) return true;
+
+  return RETRIED.test(text) && (!ABSENT.test(text) || wasShown(context, node, step));
 }
 
 type Message = "escape" | "pause" | "released" | "body" | "viewport";
@@ -94,8 +126,8 @@ const CHECKS: Readonly<Record<Message, readonly [ReadonlySet<string>, Check]>> =
         isStep(node) &&
         !ancestorsOf(node).some((each) => methodOf(each) === "route") &&
         next !== null &&
-        /^await\b/u.test(context.sourceCode.getText(next)) &&
-        !waits(context, next)
+        /^await\b|\bexpect\(/u.test(context.sourceCode.getText(next)) &&
+        !seesAnswer(context, node, next)
       );
     },
   ],

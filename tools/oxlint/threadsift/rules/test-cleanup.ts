@@ -28,9 +28,13 @@ const ENDS = new Set(["close", "stop", "dispose", "disconnect"]);
 
 const LISTENS = new Set(["on", "once", "addListener", "prependListener"]);
 
-const UNLISTENS = /\bprocess\.(?:off|removeListener|removeAllListeners)\(/u;
+const UNLISTENS = new Set(["off", "removeListener", "removeAllListeners"]);
 
 const REMOVES = /\.(?:delete|close|stop|dispose)\(/u;
+
+const CLEANS_UP = /^(?:defer|adopt|onTestFinished|afterEach|afterAll|after)$/u;
+
+const HOLDS = /^(?:defer|use|adopt|push|onTestFinished|afterEach|afterAll|after)$/u;
 
 const SERVERS = new Set(["serve", "createServer"]);
 
@@ -66,6 +70,8 @@ export const testCleanupRule = defineRule({
   },
   createOnce(context) {
     const awaits: Array<Node> = [];
+    const listens: Array<ESTree.CallExpression> = [];
+    const unlistens: Array<ESTree.CallExpression> = [];
     const declared: Array<ESTree.VariableDeclarator> = [];
 
     function awaitsIn(steps: ReadonlyArray<Node>, around: Node | null): boolean {
@@ -73,6 +79,10 @@ export const testCleanupRule = defineRule({
         (awaited) =>
           functionAround(awaited) === around && steps.some((step) => isWithin(awaited, step)),
       );
+    }
+
+    function holdsResource({ init }: ESTree.VariableDeclarator): boolean {
+      return init !== null && nodeReaches(context, init, HOLDS_RESOURCE);
     }
 
     function checkDeclared(declarator: ESTree.VariableDeclarator): void {
@@ -92,11 +102,7 @@ export const testCleanupRule = defineRule({
         if (used.length === 0) continue;
 
         if (used.some((use) => isEnd(use) && isPlainStep(use, each))) {
-          if (
-            between.length > 0 &&
-            declarator.init !== null &&
-            nodeReaches(context, declarator.init, HOLDS_RESOURCE)
-          ) {
+          if (between.length > 0 && holdsResource(declarator)) {
             context.report({ node: each, messageId: "onlyOnSuccess" });
           }
 
@@ -115,13 +121,29 @@ export const testCleanupRule = defineRule({
           return;
         }
 
-        if (each.type === "TryStatement" || used.some((use) => isHeld(use, each))) return;
+        if (used.some((use) => isHeld(use, each))) return;
+
+        if (each.type === "TryStatement") {
+          if (closesOnFailure(each, used)) return;
+
+          const early = used.find(
+            (use) => isWithin(use, each.block) && isPlainStep(use, statementOf(use)) && isEnd(use),
+          );
+
+          if (early !== undefined && holdsResource(declarator)) {
+            context.report({ node: statementOf(early), messageId: "onlyOnSuccess" });
+
+            return;
+          }
+        }
       }
     }
 
     return {
       before() {
         awaits.length = 0;
+        listens.length = 0;
+        unlistens.length = 0;
         declared.length = 0;
       },
       AwaitExpression(node) {
@@ -136,12 +158,10 @@ export const testCleanupRule = defineRule({
 
         if (name === null || receiver?.type !== "Identifier") return;
 
-        if (
-          LISTENS.has(name) &&
-          receiver.name === "process" &&
-          !UNLISTENS.test(context.sourceCode.text)
-        ) {
-          context.report({ node, messageId: "listener" });
+        if (receiver.name === "process") {
+          if (LISTENS.has(name)) listens.push(node);
+
+          if (UNLISTENS.has(name) && runsOnFailure(node)) unlistens.push(node);
         }
 
         if (
@@ -167,6 +187,12 @@ export const testCleanupRule = defineRule({
       },
       "Program:exit"() {
         for (const each of declared) checkDeclared(each);
+
+        for (const node of listens) {
+          if (!unlistens.some((removal) => removes(context, removal, node))) {
+            context.report({ node, messageId: "listener" });
+          }
+        }
       },
     };
   },
@@ -183,6 +209,52 @@ function isEnd(use: Node): boolean {
   );
 }
 
+function closesOnFailure(
+  { finalizer, handler }: ESTree.TryStatement,
+  used: ReadonlyArray<Node>,
+): boolean {
+  return used.some(
+    (use) =>
+      (finalizer !== null && isWithin(use, finalizer)) ||
+      (handler !== null && isWithin(use, handler) && isEnd(use)),
+  );
+}
+
+function runsOnFailure(node: Node): boolean {
+  return ancestorsOf(node).some(
+    (each) =>
+      (each.type === "TryStatement" && each.finalizer !== null && isWithin(node, each.finalizer)) ||
+      CLEANS_UP.test(calledName(each) ?? "") ||
+      each.type === "Property" ||
+      each.type === "MethodDefinition",
+  );
+}
+
+function sameValue(context: Context, left: Node | undefined, right: Node | undefined): boolean {
+  if (left === undefined || right === undefined) return false;
+
+  const { sourceCode } = context;
+
+  return (
+    sourceCode.getText(left) === sourceCode.getText(right) &&
+    variableOf(context, left) === variableOf(context, right)
+  );
+}
+
+function removes(
+  context: Context,
+  removal: ESTree.CallExpression,
+  listening: ESTree.CallExpression,
+): boolean {
+  const [event, listener] = removal.arguments;
+  const [heard, seen] = listening.arguments;
+
+  return (
+    sameValue(context, event, heard) &&
+    (methodOf(removal) === "removeAllListeners" || sameValue(context, listener, seen))
+  );
+}
+
 function isPlainStep(use: Node, step: Node): boolean {
   if (step.type !== "ExpressionStatement") return false;
 
@@ -193,10 +265,6 @@ function isPlainStep(use: Node, step: Node): boolean {
 
 function isHeld(use: Node, statement: Node): boolean {
   return ancestorsOf(use).some(
-    (each) =>
-      isWithin(each, statement) &&
-      /^(?:defer|use|adopt|push|onTestFinished|afterEach|afterAll|after)$/u.test(
-        calledName(each) ?? "",
-      ),
+    (each) => isWithin(each, statement) && HOLDS.test(calledName(each) ?? ""),
   );
 }
