@@ -24,7 +24,8 @@ import {
 import { libraryChanged, notFound, restoring } from "../../../http/refusals.ts";
 import { IdParamSchema, cursorParam, shownLibrary } from "../../../http/route-input.ts";
 import { acceptProposal, rejectProposal } from "../core/proposal-decision.ts";
-import { readProposalPage, readProposalState } from "../core/proposal-page.ts";
+import { readProposalPage } from "../core/proposal-page.ts";
+import { readProposalState } from "../core/proposal-rows.ts";
 
 const ProposalQuerySchema = z.object({ cursor: cursorParam(parseNumberCursor) });
 

@@ -1,6 +1,5 @@
 import { and, desc, eq, exists, inArray, ne, not, notExists, sql } from "drizzle-orm";
 
-import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { guardedBatch } from "../../../core/kernel/guards.ts";
 import { itemTitle } from "../../../core/kernel/item-title.ts";
@@ -140,8 +139,7 @@ function lostOf(row: Readonly<LostRow>) {
 
 export const LOST_HIGHLIGHT = {
   stage: "highlight-proposals",
-  accept: ({ db }: Readonly<JobPorts>, id: number, shown: ShownLibrary) =>
-    acceptLostHighlight(db, id, shown),
+  accept: ({ db }, id, shown) => acceptLostHighlight(db, id, shown),
   page: lostPage,
   pageEntry: lostOf,
   weekly: plainCheck("highlight-lost", { proposed: proposedRows, closedWhen: attachedAgain }),

@@ -15,7 +15,7 @@ import type { LibraryChanged, ShownLibrary } from "../../../core/library-hold/li
 import { proposalExists, proposals } from "../../../core/schema/schema.ts";
 import { PROPOSAL } from "./proposal-kinds.ts";
 import { rejection } from "./proposal-lifecycle.ts";
-import { readProposalState } from "./proposal-page.ts";
+import { readProposalState } from "./proposal-rows.ts";
 
 const DECIDED: ReadonlySet<Acceptance> = new Set(["done", "applying"]);
 

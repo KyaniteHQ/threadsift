@@ -1,4 +1,4 @@
-import { and, asc, eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 
 import type {
   Acceptance,
@@ -10,12 +10,13 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { showsLibrary } from "../../../core/library-hold/library-identity.ts";
 import type { ShownLibrary } from "../../../core/library-hold/library-identity.ts";
 import { heldBatch, isClosed, whileOpen } from "../../../core/library-hold/restore-hold.ts";
-import { mergeRuns, proposalExists, proposals } from "../../../core/schema/schema.ts";
+import { mergeRuns } from "../../../core/schema/schema.ts";
 import { applyUnit } from "./merge-apply.ts";
 import { recordingFailure } from "./merge-failure.ts";
 import { MERGE, mergeSide } from "./merge-kinds.ts";
 import type { MergeKindSpec, MergeRow } from "./merge-unit.ts";
 import { proposalClaimed } from "./proposal-lifecycle.ts";
+import { readProposalState } from "./proposal-rows.ts";
 
 const UNITS_PER_RUN = 50;
 
@@ -74,12 +75,9 @@ async function answerOf<Answer extends MergeAcceptance>(
   id: number,
   answers: Readonly<Record<ProposalState, Answer>>,
 ): Promise<Answer | "unknown"> {
-  const [head] = await db
-    .select({ state: proposals.state })
-    .from(proposals)
-    .where(and(eq(proposals.id, id), proposalExists()));
+  const state = await readProposalState(db, id);
 
-  return head === undefined ? "unknown" : answers[head.state];
+  return state === undefined ? "unknown" : answers[state];
 }
 
 async function runUnit(

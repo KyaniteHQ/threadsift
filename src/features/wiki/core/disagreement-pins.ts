@@ -6,13 +6,22 @@ import type { Database } from "../../../core/kernel/database.ts";
 import { among } from "../../../core/kernel/sql-expressions.ts";
 import { disagreementPins, itemsDisagreeProposals } from "../../../core/schema/schema.ts";
 import { pairKey } from "./pair-key.ts";
+import { pairProposed } from "./proposal-rows.ts";
 
 export function pairPinned(first: Readonly<SQLWrapper>, second: Readonly<SQLWrapper>): SQL {
   return sql`exists (select 1 from ${disagreementPins} where ${currentDisagreementPin()} and ${disagreementPins.lowItemId} = min(${first}, ${second}) and ${disagreementPins.highItemId} = max(${first}, ${second}))`;
 }
 
 export function pairStored(first: Readonly<SQLWrapper>, second: Readonly<SQLWrapper>): SQL {
-  return sql`exists (select 1 from ${itemsDisagreeProposals} where min(${itemsDisagreeProposals.fromItemId}, ${itemsDisagreeProposals.intoItemId}) = min(${first}, ${second}) and max(${itemsDisagreeProposals.fromItemId}, ${itemsDisagreeProposals.intoItemId}) = max(${first}, ${second}))`;
+  return pairProposed(
+    {
+      subject: itemsDisagreeProposals,
+      from: itemsDisagreeProposals.fromItemId,
+      into: itemsDisagreeProposals.intoItemId,
+    },
+    first,
+    second,
+  );
 }
 
 export async function decidedPairs(
