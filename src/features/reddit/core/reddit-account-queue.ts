@@ -131,8 +131,8 @@ function endTurn(db: Database, run: TurnRun, now: number) {
 function deferTurn(db: Database, run: TurnRun, waits: boolean): BatchItem<"sqlite"> {
   const jobId = run.id;
   const headStays = sql`${redditAccount.queueHead} is not null and ${redditAccount.queueHead} < ${jobId} and ${jobIsOpen(redditAccount.queueHead)}`;
-  const unlessHeld = (column: SQLiteColumn) =>
-    sql`case when ${ownedBy(run)} then null else ${column} end`;
+  const holds = ownedBy(run);
+  const unlessHeld = (column: SQLiteColumn) => sql`case when ${holds} then null else ${column} end`;
 
   return db
     .update(redditAccount)
