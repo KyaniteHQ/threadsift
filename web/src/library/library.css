@@ -1,4 +1,5 @@
 .lib {
+  position: relative;
   grid-row: 2;
   container-type: inline-size;
   overflow-y: auto;
@@ -212,6 +213,7 @@ fieldset.fl-group {
   display: inline-flex;
   align-items: center;
   gap: var(--s1-5);
+  min-width: var(--target);
   min-height: var(--target);
   padding: 0;
   border: 0;

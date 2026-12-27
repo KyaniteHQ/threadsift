@@ -19,7 +19,7 @@ export function LibraryTop({
   if (list.status === "failed") return null;
 
   if (list.status === "loading") {
-    return filters.view === "to-read" && !isFiltered(filters) ? <GhostTop /> : null;
+    return isFiltered(filters) ? null : <GhostTop />;
   }
 
   const drawn = drawnShelf(list, shelf);
