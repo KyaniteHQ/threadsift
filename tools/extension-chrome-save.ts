@@ -8,6 +8,7 @@ import { z } from "zod";
 import { hostPattern } from "../extension/lib/instance-origin.ts";
 import { TEXT } from "../extension/lib/text.ts";
 import { STEP_MS, launchWithExtension, startedWorker, within } from "./extension-chrome-check.ts";
+import { followOtherPages } from "./extension-chrome-settings.ts";
 import { ARTICLE_HOST, startSaveTarget } from "./extension-save-target.ts";
 import type { SaveTarget } from "./extension-save-target.ts";
 import type { Resources } from "./sample-instance/resources.ts";
@@ -19,7 +20,9 @@ const ManifestFieldsSchema = z.record(z.string(), z.unknown());
 
 class SaveCheckFailed extends Error {}
 
-type Tab = Readonly<Pick<Page, "bringToFront" | "getByLabel" | "getByRole" | "goto" | "locator">>;
+type Tab = Readonly<
+  Pick<Page, "bringToFront" | "evaluate" | "getByLabel" | "getByRole" | "goto" | "locator">
+>;
 
 interface Browser {
   readonly context: Readonly<Pick<BrowserContext, "off" | "on">>;
@@ -191,6 +194,7 @@ async function saveThroughPopups(
   };
 
   await configure(browser, target);
+  await followOtherPages(browser.tab, browser.worker, target);
   await withRoomInUtcDay();
   await within(
     "The Saves on one Daily budget",
