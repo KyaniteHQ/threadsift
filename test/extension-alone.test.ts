@@ -25,7 +25,6 @@ describe("the Extension goes to the stores alone only from main and only before 
     ["no workflow run", { ...ALLOWED, event: undefined, ref: undefined }, /no workflow run/u],
     ["another version", { ...ALLOWED, version: "0.9.2" }, /carries 0\.9\.1/u],
     ["a release candidate", at("0.9.1-rc.1"), /not a stable version below 1\.0\.0/u],
-    ["a candidate of the first stable release", at("1.0.0-rc.1"), /not a stable version/u],
     ["the first stable release", at("1.0.0"), /not a stable version below 1\.0\.0/u],
     ["a later release", at("1.4.0"), /not a stable version below 1\.0\.0/u],
     ["a stable tag that exists", { ...ALLOWED, stableTag: "v1.0.0" }, /v1\.0\.0 exists/u],

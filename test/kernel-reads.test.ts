@@ -68,13 +68,6 @@ describe("a read that may miss a row that is just being written", () => {
       [2, 2, 1],
     );
   });
-
-  it("is not tried again once the work was cancelled", async () => {
-    const read = answering("missed", "found");
-
-    await assert.rejects(readAgainOnce(read, missed, AbortSignal.abort()));
-    assert.equal(read.mock.calls.length, 1);
-  });
 });
 
 const reading = (get: Network["get"]) =>

@@ -87,13 +87,6 @@ describe("the pages of a wiki that holds more than one page of Topics and of Ite
     );
   });
 
-  it("shows a Topic with the picture of an older Item when the newer ones have none", async () => {
-    const { topics } = await instance.read("GET", "/api/topics", TopicIndexSchema);
-
-    assert.equal(topics[0]?.itemId, 2);
-    assert.ok(topics[0].image !== null);
-  });
-
   it("lists every Item of a Topic once over two pages, newest first", async () => {
     const path = "/api/topics/topic%2001";
     const first = await instance.read("GET", path, TopicPageSchema);

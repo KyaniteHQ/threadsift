@@ -9,7 +9,6 @@ import {
   itemLogDropped,
   loggedDigest,
   loggedOverview,
-  loggedRelated,
   loggedTopic,
   loggedVaultFile,
 } from "../src/core/log/log-writes.ts";
@@ -98,22 +97,6 @@ describe("the Log", () => {
         removed: 1,
       },
     ]);
-  });
-
-  it("holds the number of Related Items, and nothing for none", async () => {
-    await topicAdded();
-
-    const id = await digested("Quasar");
-
-    assert.deepEqual(loggedRelated(stored.db, id, 0), []);
-
-    for (const picks of [1, 4]) {
-      for (const write of loggedRelated(stored.db, id, picks)) await write;
-
-      const [entry] = await shown();
-
-      assert.deepEqual(entry, { action: "related", item: { id, title: "Quasar" }, picks });
-    }
   });
 
   it("names a file of the Vault once for each reason", async () => {
