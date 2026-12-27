@@ -5,22 +5,16 @@ import { mirrorVault } from "../../features/vault/core/vault-mirror.ts";
 import { readXApiUsage } from "../../features/x/core/x-api-usage.ts";
 import { runXCheck } from "../../features/x/core/x-check.ts";
 import type { JobPorts } from "../jobs/job-outcome.ts";
-import { claimingRun } from "../jobs/scheduled-run.ts";
-import { SWEEP_TASK } from "../jobs/scheduled-run.ts";
+import { SWEEP_TASK, claimingRun } from "../jobs/scheduled-run.ts";
 import { bestEffort } from "../kernel/failure-log.ts";
 import { BOT_TASK_KINDS } from "./bot-kinds.ts";
 import { cleanupInDemo } from "./sweep-cleanups.ts";
 import { sweep } from "./sweep.ts";
 
-const DEMO_CHECKS: ReadonlyArray<(ports: JobPorts) => Promise<void>> = [
-  (ports) => runXCheck(ports, Date.now()),
-  (ports) => cleanupInDemo(ports),
-];
-
 const TICK_SPACING_MS = 30_000;
 
 async function demoTick(ports: JobPorts): Promise<void> {
-  await Promise.all(DEMO_CHECKS.map((check) => check(ports)));
+  await Promise.all([runXCheck(ports, Date.now()), cleanupInDemo(ports)]);
 }
 
 async function sweepWhenDue(ports: JobPorts): Promise<void> {

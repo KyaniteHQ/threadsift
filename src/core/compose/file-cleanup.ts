@@ -69,8 +69,7 @@ export async function cleanFiles({ db, files }: Readonly<Pick<JobPorts, "db" | "
     saved?.objectCursor ?? null,
     CLEANUP_PAGE_KEYS,
   );
-  const keys = page.keys;
-  const owned = keys.filter((key) => isSweptKey(finalKeyOf(key)));
+  const owned = page.keys.filter((key) => isSweptKey(finalKeyOf(key)));
   const kept = await protectedKeys(db, [...new Set(owned.map((key) => finalKeyOf(key)))]);
   const stray = owned.filter((key) => !kept.has(finalKeyOf(key)));
 
@@ -84,13 +83,14 @@ export async function cleanFiles({ db, files }: Readonly<Pick<JobPorts, "db" | "
 
   if (removed.kind === "held" || (await restoreHoldsLibrary(db))) return;
 
-  const mappingCursor = removed.cursor;
+  const cursors = {
+    cursor: page.cursor,
+    objectCursor: objects.cursor,
+    mappingCursor: removed.cursor,
+  };
 
   await db
     .insert(fileCleaning)
-    .values({ id: 1, cursor: page.cursor, objectCursor: objects.cursor, mappingCursor })
-    .onConflictDoUpdate({
-      target: fileCleaning.id,
-      set: { cursor: page.cursor, objectCursor: objects.cursor, mappingCursor },
-    });
+    .values({ id: 1, ...cursors })
+    .onConflictDoUpdate({ target: fileCleaning.id, set: cursors });
 }
