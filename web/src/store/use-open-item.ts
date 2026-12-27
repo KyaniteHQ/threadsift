@@ -2,13 +2,14 @@ import { useState } from "react";
 
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import type { Route } from "../base/routing.ts";
+import { knownRow } from "./list-state.ts";
 import type { ListState } from "./list-state.ts";
 import { NO_READING, readingAfter } from "./reading-order.ts";
 import type { Reading } from "./reading-order.ts";
 
-export function useOpenItem({ known }: ListState, openId: number | null): Item | null {
+export function useOpenItem(list: ListState, openId: number | null): Item | null {
   const [held, setHeld] = useState<Item | null>(null);
-  const found = openId === null ? undefined : known.find((item) => item.id === openId);
+  const found = openId === null ? undefined : knownRow(list, openId);
   const open = found ?? (held?.id === openId ? held : null);
 
   if (open !== held) setHeld(open);
