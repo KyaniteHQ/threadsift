@@ -19,7 +19,6 @@ interface Resolution {
 interface PinnedDigest {
   readonly tags: ReadonlyArray<string>;
   readonly topic: string;
-  readonly renamed: boolean;
   readonly current: SQL;
 }
 
@@ -140,7 +139,6 @@ export function pinnedDigest(
         ? renamedTags(digest.tags, (key) => tagPins.get(key)?.intoName)
         : digest.tags,
     topic: topicPin?.intoName ?? digest.topic,
-    renamed: found.length > 0,
     current: resolutionHolds(resolutions),
   };
 }

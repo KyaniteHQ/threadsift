@@ -6,6 +6,7 @@ import type { JobWrites } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { MERGE } from "./merge-kinds.ts";
 import { insertedProposals } from "./proposal-lifecycle.ts";
+import { pairProposed } from "./proposal-rows.ts";
 import type { Sent } from "./proposal-sent.ts";
 import { keptMerges } from "./proposal-task.ts";
 import type { ProposalsResult } from "./proposal-task.ts";
@@ -15,12 +16,6 @@ function stillNamed(kind: MergeKind, id: Readonly<SQLWrapper>, name: Readonly<SQ
   const { table } = MERGE[kind];
 
   return sql`exists (select 1 from ${table} where ${table.id} = ${id} and ${table.name} = ${name})`;
-}
-
-function proposedPair(kind: MergeKind, first: Readonly<SQLWrapper>, second: Readonly<SQLWrapper>) {
-  const { subject, from, into } = MERGE[kind];
-
-  return sql`exists (select 1 from ${subject} where min(${from}, ${into}) = min(${first}, ${second}) and max(${from}, ${into}) = max(${first}, ${second}))`;
 }
 
 export function storedMerges(
@@ -46,7 +41,7 @@ export function storedMerges(
     reason: storedField("reason"),
     subjects: MERGE[kind].subjects(from, into),
     from: sql`json_each(${JSON.stringify(rows)}) as stored`,
-    where: sql`${stillNamed(kind, from, storedField("fromName"))} and ${stillNamed(kind, into, storedField("intoName"))} and not ${proposedPair(kind, from, into)}`,
+    where: sql`${stillNamed(kind, from, storedField("fromName"))} and ${stillNamed(kind, into, storedField("intoName"))} and not ${pairProposed(MERGE[kind], from, into)}`,
     order: sql`stored.key`,
   });
 }

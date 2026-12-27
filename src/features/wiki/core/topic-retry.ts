@@ -1,5 +1,6 @@
 import type { Overview } from "../../../core/contract/topic-overview-contract.ts";
 import { jobIsOpen } from "../../../core/jobs/job-rows.ts";
+import type { Database } from "../../../core/kernel/database.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { libraryChanged, showsLibrary } from "../../../core/library-hold/library-identity.ts";
 import type { ShownLibrary } from "../../../core/library-hold/library-identity.ts";
@@ -21,8 +22,12 @@ type OverviewRetry =
         | "library-changed";
     };
 
-async function held(ports: Ports, shown: ShownLibrary): Promise<OverviewRetry> {
-  return { outcome: (await libraryChanged(ports.db, shown)) ? "library-changed" : "restoring" };
+async function refusedAs(
+  outcome: "restoring" | "unknown-topic",
+  db: Database,
+  shown: ShownLibrary,
+): Promise<OverviewRetry> {
+  return { outcome: (await libraryChanged(db, shown)) ? "library-changed" : outcome };
 }
 
 async function retryingTopic(
@@ -39,7 +44,7 @@ async function retryingTopic(
     case "library-changed":
       return { outcome: result.kind };
     case "restoring":
-      return held(ports, shown);
+      return refusedAs("restoring", db, shown);
     case "stale":
       return (await libraryChanged(db, shown))
         ? { outcome: "library-changed" }
@@ -53,7 +58,7 @@ async function retryingTopic(
         ),
       );
 
-      if (isClosed(retried)) return held(ports, shown);
+      if (isClosed(retried)) return refusedAs("restoring", db, shown);
 
       if (retried === null) return { outcome: "library-changed" };
       break;
@@ -78,5 +83,5 @@ export async function retryOverview(
 
   if (topic !== null) return retryingTopic(ports, topic, shown);
 
-  return { outcome: (await libraryChanged(ports.db, shown)) ? "library-changed" : "unknown-topic" };
+  return refusedAs("unknown-topic", ports.db, shown);
 }

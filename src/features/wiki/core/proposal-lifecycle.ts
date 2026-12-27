@@ -27,6 +27,17 @@ function runOf(db: Database, id: Readonly<SQLWrapper> | number, ...conditions: R
     .where(and(eq(mergeRuns.proposalId, id), ...conditions));
 }
 
+function newRun(kind: MergeKind, revision: SQL<number>) {
+  return {
+    proposalId: proposals.id,
+    kind: sql<MergeKind>`${kind}`.as("kind"),
+    cursor: sql<null>`null`.as("cursor"),
+    moved: sql<number>`0`.as("moved"),
+    revision: revision.as("revision"),
+    failedRuns: sql<number>`0`.as("failed_runs"),
+  };
+}
+
 export function proposalClaimed(db: Database, id: number, kind: MergeKind) {
   const open = and(eq(proposals.id, id), eq(proposals.state, MOVES.accept.from));
 
@@ -35,14 +46,7 @@ export function proposalClaimed(db: Database, id: number, kind: MergeKind) {
       .insert(mergeRuns)
       .select(
         db
-          .select({
-            proposalId: proposals.id,
-            kind: sql<MergeKind>`${kind}`.as("kind"),
-            cursor: sql<null>`null`.as("cursor"),
-            moved: sql<number>`0`.as("moved"),
-            revision: sql<number>`0`.as("revision"),
-            failedRuns: sql<number>`0`.as("failed_runs"),
-          })
+          .select(newRun(kind, sql`0`))
           .from(proposals)
           .where(
             and(open, whereSubject(kind, sql`1`), sql`not exists (select 1 from ${mergeRuns})`),
@@ -79,14 +83,7 @@ export function resumedMerge(db: Database, kind: MergeKind, pinned: SQL) {
     .insert(mergeRuns)
     .select(
       db
-        .select({
-          proposalId: proposals.id,
-          kind: sql<MergeKind>`${kind}`.as("kind"),
-          cursor: sql<null>`null`.as("cursor"),
-          moved: sql<number>`0`.as("moved"),
-          revision: sql<number>`1`.as("revision"),
-          failedRuns: sql<number>`0`.as("failed_runs"),
-        })
+        .select(newRun(kind, sql`1`))
         .from(proposals)
         .where(and(eq(proposals.state, MOVES.accept.to), whereSubject(kind, pinned))),
     )

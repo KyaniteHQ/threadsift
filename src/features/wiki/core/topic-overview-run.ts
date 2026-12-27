@@ -1,5 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
-import type { SQLWrapper } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import { GROK_BOT_EXECUTOR } from "../../../core/ai-tasks/ai-task-state.ts";
 import type { OverviewFailure } from "../../../core/contract/topic-overview-contract.ts";
@@ -20,14 +20,16 @@ export function overviewJobsClosed(db: Database, topicId: number, when: Readonly
   return closeMatchingJobs(db, { kind: "topic_overview", topicId, when });
 }
 
-export function overviewRefused(db: Database, topicId: number, failure: OverviewFailure) {
-  const failing = db
+function failingTopic(db: Database, where: SQL | undefined) {
+  return db
     .select({ topicId: sql<number>`${topics.id}`.as("topic_id") })
     .from(topics)
-    .where(eq(topics.id, topicId))
+    .where(where)
     .as("failing");
+}
 
-  return overviewsFailed(db, failing, failure);
+export function overviewRefused(db: Database, topicId: number, failure: OverviewFailure) {
+  return overviewsFailed(db, failingTopic(db, eq(topics.id, topicId)), failure);
 }
 
 function ownedByJob(jobId: number) {
@@ -40,11 +42,10 @@ export function overviewGaveUp(
 ) {
   const marked = markTopicOverviewFailed(db, id, "gave-up");
 
-  const owned = db
-    .select({ topicId: sql<number>`${topics.id}`.as("topic_id") })
-    .from(topics)
-    .where(and(eq(topics.id, topicId), sql`not ${ownedByJob(id)}`, coverageGaps(topicId)))
-    .as("failing");
+  const owned = failingTopic(
+    db,
+    and(eq(topics.id, topicId), sql`not ${ownedByJob(id)}`, coverageGaps(topicId)),
+  );
 
   return [overviewsFailed(db, owned, "gave-up"), marked];
 }
