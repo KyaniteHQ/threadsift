@@ -23,9 +23,7 @@ export function isDate(at: number | null): at is number {
 }
 
 export function dateLabel(at: number, now: number): string {
-  const sameYear = isSameYear(at, now);
-
-  return (sameYear ? DAY_IN_YEAR : DAY_WITH_YEAR).format(at);
+  return (isSameYear(at, now) ? DAY_IN_YEAR : DAY_WITH_YEAR).format(at);
 }
 
 export function dayLabel(at: number, now: number): string {
@@ -37,14 +35,13 @@ export function dayLabel(at: number, now: number): string {
 }
 
 export function ageLabel(savedAt: number, now: number): string {
-  const sameYear = isSameYear(savedAt, now);
   const days = daysBetween(savedAt, now);
 
-  if (sameYear && days === 0) {
+  if (days === 0) {
     return "today";
   }
 
-  if (sameYear && days > 0 && days < WEEK_DAYS) {
+  if (isSameYear(savedAt, now) && days > 0 && days < WEEK_DAYS) {
     return `${days}d ago`;
   }
 

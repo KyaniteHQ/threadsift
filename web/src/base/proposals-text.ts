@@ -43,8 +43,6 @@ type Wording =
   | "rejected"
   | "help";
 
-const ALREADY_DECIDED = "This proposal was already decided or is no longer in the list.";
-
 const WORDS = {
   "tag-merge": {
     effect: "Merge tag {from} into {into}",
@@ -131,7 +129,7 @@ export const PROPOSAL_WORDS = {
   topicOverviewEffect:
     "After the merge, Threadsift rewrites the remaining topic’s overview to include the moved items.",
   rejectFailed: "Couldn’t reject this proposal.",
-  alreadyDecided: ALREADY_DECIDED,
+  alreadyDecided: "This proposal was already decided or is no longer in the list.",
   overviewCounts: "Items not in the overview: {uncovered} of {items}",
   noProvider: "Nothing changed. Save a provider, then try again.",
   reasonLabel: "Reason",
@@ -145,13 +143,15 @@ export function mergeEffect(kind: MergeKind): string {
 
 export const LOST_HIGHLIGHT_EFFECT = WORDS["highlight-lost"].effect;
 
-const [EFFECT_BEFORE = "", EFFECT_AFTER = ""] = WORDS["overview-gap"].effect.split("{topic}");
+function aroundTopic(effect: string) {
+  const [before = "", after = ""] = effect.split("{topic}");
 
-export const OVERVIEW_GAP_EFFECT = { before: EFFECT_BEFORE, after: EFFECT_AFTER } as const;
+  return { before, after };
+}
 
-const [DISAGREE_BEFORE = "", DISAGREE_AFTER = ""] = WORDS["items-disagree"].effect.split("{topic}");
+export const OVERVIEW_GAP_EFFECT = aroundTopic(WORDS["overview-gap"].effect);
 
-export const ITEMS_DISAGREE_EFFECT = { before: DISAGREE_BEFORE, after: DISAGREE_AFTER } as const;
+export const ITEMS_DISAGREE_EFFECT = aroundTopic(WORDS["items-disagree"].effect);
 
 export function sideNamedWords(other: string): string {
   return filled(PROPOSAL_WORDS.sideNamed, { other });

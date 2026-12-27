@@ -2,6 +2,7 @@ import { logResetStamp } from "../../../src/core/contract/access-contract.ts";
 import type { ConfigHome, RefusalCode } from "../../../src/core/contract/access-contract.ts";
 import { RESET } from "./access-text.ts";
 import type { Deadline } from "./clock-deadline.ts";
+import { filled } from "./filled.ts";
 
 export type ResetFailure = RefusalCode | "failed";
 
@@ -26,8 +27,8 @@ const CODE_STATUS = {
 
 export function logStatusText(status: Readonly<LogStatus>): string {
   return status.kind === "spent"
-    ? RESET.logSpent.replace("{next}", logResetStamp(status.nextAt))
-    : CODE_STATUS[status.kind].replace("{stamp}", logResetStamp(status.issuedAt));
+    ? filled(RESET.logSpent, { next: logResetStamp(status.nextAt) })
+    : filled(CODE_STATUS[status.kind], { stamp: logResetStamp(status.issuedAt) });
 }
 
 export function logFailureText(kind: ResetFailure): string {
