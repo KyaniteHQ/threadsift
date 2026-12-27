@@ -1,7 +1,7 @@
 const WORD = /(?:"[^"\n]*"|'[^'\n]*'|`[^`]*`|(?:\.\.\.)?(?:String\()?[A-Za-z_][\w.]*\)?)(?![\w(])/u
   .source;
 const COMMAND = new RegExp(
-  String.raw`(?:\b(?<callee>\w+)\(\s*\[?|(?<=(?:=|\breturn) )\[)\s*(?=["'][\w@./=+-]+["'])(?<words>${WORD}(?:\s*,\s*\[?\s*${WORD})*)`,
+  String.raw`(?:\b(?<callee>\w+)\(\s*\[?|(?<=(?:=|\breturn) )\[)\s*(?=(?:\.\.\.\w+\s*,\s*)?["'][\w@./=+-]+["'])(?<words>${WORD}(?:\s*,\s*\[?\s*${WORD})*)`,
   "gu",
 );
 const EACH_WORD = new RegExp(WORD, "gu");

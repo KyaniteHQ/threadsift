@@ -631,6 +631,11 @@ describe("the command rules", () => {
     ],
     [/at most 128 KiB/u, "tools/a.sh", 'event=$(cat)\npath=$(node -e "$read" "$event")'],
     [/before the build/u, "tools/a.sh", "wrangler d1 migrations apply db --remote\npnpm run build"],
+    [
+      /before the build/u,
+      "tools/a.ts",
+      'say("no --dry-run here");\nrun([...CLI, "d1", "migrations", "apply", name, "--remote"]);\nrun(["run", "build"]);',
+    ],
     [/always build/u, "tools/a.sh", "if [[ ! -d dist/web ]]; then\n  pnpm run build:web\nfi"],
     [
       /always build/u,
@@ -684,6 +689,11 @@ describe("the command rules allow", () => {
       "a download compared by hand",
       "tools/a.sh",
       'curl -fsSLo a.tgz https://x.example/a.tgz\n[[ $(sha256sum a.tgz) == "$HASH  a.tgz" ]]\ntar -xf a.tgz',
+    ],
+    [
+      "a migration that no deploy follows",
+      "package.json",
+      '"migrate:live": "cf d1 migrations apply live"',
     ],
     ["a setting of npm itself", "tools/a.sh", "npm_config_loglevel=error npm pack"],
     [

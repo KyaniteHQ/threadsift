@@ -29,7 +29,7 @@ const SHELL_OR_JOB = (source: Source): boolean =>
   isShell(source) || /^\.github\/|^devenv\.nix$/u.test(source.path);
 
 const PLACED_BUILD =
-  /\bcf build\b|\brun build(?![\w:])|\brun build:(?:local|worker)\b|--dry-run\b|\bdownload-artifact\b/u;
+  /\bcf build\b|\brun build(?![\w:])|\brun build:(?:local|worker)\b|\bdeploy\b[^\n]*--dry-run\b|"--dry-run"\]|\bdownload-artifact\b/u;
 const MIGRATION =
   /\bmigrations apply\b(?![^\n]*--local)|\bd1 execute\b(?=[^\n]*--file)(?![^\n]*--local)|\bdrizzle-kit (?:migrate|push)\b|"migrations",\s*"apply"(?![^;]*"--local")/gu;
 const MODEL =
@@ -201,10 +201,13 @@ function unitStarts(text: string, path: string): ReadonlyArray<number> {
 function earlyMigrations(text: string, path: string): ReadonlyArray<number> {
   const starts = unitStarts(text, path);
 
-  return everyMatch(MIGRATION)(text).filter(
-    (index) =>
-      !PLACED_BUILD.test(text.slice(starts.findLast((start) => start <= index) ?? 0, index)),
-  );
+  return everyMatch(MIGRATION)(text).filter((index) => {
+    const start = starts.findLast((each) => each <= index) ?? 0;
+    const [line = ""] = text.slice(start).split("\n", 1);
+    const isAlone = path.endsWith("package.json") && !/\b(?:build|deploy)\b/u.test(line);
+
+    return !isAlone && !PLACED_BUILD.test(text.slice(start, index));
+  });
 }
 
 function modelsInCheckout(text: string): ReadonlyArray<number> {
