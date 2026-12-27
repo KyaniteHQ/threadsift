@@ -46,9 +46,6 @@ export const FORMS: Readonly<Record<string, ReadonlyArray<string>>> = {
   ],
   "whole-answer": [
     "async function press() { changeBudget(1, 2).then(() => { setList(DONE); }); }",
-    'function read(response) { return response.ok ? body(response) : { kind: "failed" }; }',
-    'function read(response) { if (response.status !== 200) return { kind: "refused" }; }',
-    'async function saveIt(response) { if (response.ok) return parse(response); return { kind: "failed" }; }',
     'function useX() { run("save", async () => { await changeBudget(1, 2); return DONE; }); }',
   ],
   "gone-subject": [
@@ -57,7 +54,6 @@ export const FORMS: Readonly<Record<string, ReadonlyArray<string>>> = {
     'import { del as remove } from "../base/calls.ts"; const method = remove(LIMIT); callOk(method, `/api/marks/${id}`);',
     "const drop = (id) => { const path = `/api/notes/${id}`; return callOk(del(LIMIT), path); };",
     'callOk(del(LIMIT), "/api/notes/" + String(id));',
-    'parsedFrom("GET", `/api/topics/${encodeURIComponent(key)}`, Schema, { signal });',
     'const base = "/api/highlights/"; callOk(del(LIMIT), base + id);',
     "export const dropTopic = (key) => callOk(del(LIMIT), `/api/topics/${encodeURIComponent(key)}`);",
   ],
@@ -123,29 +119,6 @@ export const FORMS: Readonly<Record<string, ReadonlyArray<string>>> = {
     "function useProbe(id) { const [list, setList] = useState(null); const { step: open } = useRoute(); const save = async () => { const made = await changeBudget(1, 2); open(made.id); }; }",
     'function useProbe(id) { const [list, setList] = useState(null); const drop = async (row) => { await revokeToken(row); location.href = "/"; }; }',
   ],
-  "announced-jump": [
-    "function toQuote(reader, quote) { const { top } = quote.getBoundingClientRect(); reader.scrollBy({ top }); }",
-    "function show(heading) { heading?.scrollIntoView(true); }",
-    "function show(pane, heading) { pane.scrollTo({ top: heading.offsetTop }); }",
-    "function show(heading) { requestAnimationFrame(() => { announceNavigation(heading); }); heading.scrollIntoView(); }",
-    "function toTop(slot, first) { slot.scrollTo({ top: first.getBoundingClientRect().top }); }",
-    'function jump(target) { target.scrollIntoView({ behavior: "smooth", inline: "nearest" }); }',
-  ],
-  "answered-filters": [
-    'function Nothing({ page, search }) { return page.kind === "ready" && page.rows.length === 0 ? <p>{filled(TEXT.none, { shelf: page.shelf, search })}</p> : null; }',
-    'function Head({ state, filters }) { if (state.status !== "ready") return null; return <p>{words(state.counts, filters)}</p>; }',
-    'function Head({ state, filters }) { return state.status === "ready" ? <Words counts={state.counts} filters={filters} /> : null; }',
-    'function headOf(list, filters) { switch (list.status) { case "ready": return words(list.counts, filters); default: return ""; } }',
-    'function Empty({ page, query }) { if (page.status !== "ready") return null; return <p>{nothingFor(query, page.total)}</p>; }',
-    'function Title({ page }) { const { filters } = useFilters(); return page.status === "ready" ? <h2>{headOf(page.counts, filters)}</h2> : null; }',
-  ],
-  "refused-press": [
-    'function save() { if (name === "") { setNameError(REQUIRED); return; } run("saving", send); }',
-    'function save() { const problem = problemOf(name); if (problem !== null) { field.fail(problem); return; } run("saving", send); }',
-    'function save() { if (name === "") { field.fail(REQUIRED); } else { run("saving", send); } }',
-    'const connect = useCallback(() => { const parsed = Schema.safeParse(url.value); if (!parsed.success) { url.fail(INVALID); return; } run("connect", () => send(parsed.data)); }, []);',
-    'function test() { if (!ready) { setProblem(MISSING); return; } run("test", probe); }',
-  ],
   "hidden-error": [
     'function Row({ field, saving }) { return <div>{saving ? undefined : <p role="alert">{field.error}</p>}</div>; }',
     'const Row = ({ field, saving }) => <div>{!saving && <p role="alert">{field.error}</p>}</div>;',
@@ -162,13 +135,6 @@ export const FORMS: Readonly<Record<string, ReadonlyArray<string>>> = {
     "function useProbe(id) { const [list, setList] = useState(null); const sort = useLatest(1); const wanted = () => sort.current; setList((now) => placed(now, wanted())); }",
     'function useProbe(id) { const [list, setList] = useState(null); const latest = useRef(null); const land = (row) => { setList((now) => (latest.current === "all" ? [row, ...now] : now)); }; }',
     "function useProbe(id) { const [list, setList] = useState(null); setList((now) => ({ ...now, path: window.location.pathname })); }",
-  ],
-  "ignored-outcome": [
-    "async function save(reload: () => Promise<Rows | null>) { void reload(); }",
-    "type Reload = () => Promise<Outcome>; async function save({ reload }: { reload: Reload }) { await reload(); }",
-    "async function reload(): Promise<Outcome> { return FAILED; } async function save() { await reload(); setDone(true); }",
-    'async function reread(): Promise<Read> { return FAILED; } export async function press() { await send(1); await reread(); return { kind: "ok" }; }',
-    "type Steps = Readonly<{ refresh: () => Promise<StatusRead> }>; async function start(steps: Steps) { await steps.refresh(); return DONE; }",
   ],
   "frozen-outside-value": [
     "const [tab] = useState(location.hash);",

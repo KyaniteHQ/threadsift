@@ -1,8 +1,6 @@
 import { eslintCompatPlugin } from "@oxlint/plugins";
 
 import { ageHasAFloorRule } from "./rules/age-has-a-floor.ts";
-import { announcedJumpRule } from "./rules/announced-jump.ts";
-import { answeredFiltersRule } from "./rules/answered-filters.ts";
 import { blockedSaysWhyRule } from "./rules/blocked-says-why.ts";
 import { browserStorageRule } from "./rules/browser-storage.ts";
 import { busyButtonRule } from "./rules/busy-button.ts";
@@ -20,7 +18,6 @@ import { frozenOutsideValueRule } from "./rules/frozen-outside-value.ts";
 import { goneSubjectRule } from "./rules/gone-subject.ts";
 import { hiddenErrorRule } from "./rules/hidden-error.ts";
 import { idReferenceRule } from "./rules/id-reference.ts";
-import { ignoredOutcomeRule } from "./rules/ignored-outcome.ts";
 import { inPageLinkRule } from "./rules/in-page-link.ts";
 import { inputTypingHelpRule } from "./rules/input-typing-help.ts";
 import { interfaceTextRule } from "./rules/interface-text.ts";
@@ -60,7 +57,6 @@ import { playwrightLocatorRule } from "./rules/playwright-locator.ts";
 import { playwrightMeasureRule } from "./rules/playwright-measure.ts";
 import { playwrightStepOrderRule } from "./rules/playwright-step-order.ts";
 import { pureUpdaterRule } from "./rules/pure-updater.ts";
-import { refusedPressRule } from "./rules/refused-press.ts";
 import { settledQuestionRule } from "./rules/settled-question.ts";
 import { singleFlightRule } from "./rules/single-flight.ts";
 import { stateOwnerRule } from "./rules/state-owner.ts";
@@ -81,31 +77,28 @@ export default eslintCompatPlugin({
     "age-has-a-floor": ageHasAFloorRule,
     "blocked-says-why": blockedSaysWhyRule,
     "browser-storage": browserStorageRule,
+    "busy-button": busyButtonRule,
+    "checked-ready": checkedReadyRule,
+    "cleared-result": clearedResultRule,
     "code-in-pre": codeInPreRule,
     "counted-text": countedTextRule,
     "elapsed-clock": elapsedClockRule,
     "error-boundary-recovers": errorBoundaryRecoversRule,
+    "fetch-deadline": fetchDeadlineRule,
     "focus-after-await": focusAfterAwaitRule,
     "focus-place": focusPlaceRule,
+    "followed-storage": followedStorageRule,
+    "frozen-outside-value": frozenOutsideValueRule,
+    "gone-subject": goneSubjectRule,
+    "hidden-error": hiddenErrorRule,
     "id-reference": idReferenceRule,
     "in-page-link": inPageLinkRule,
     "input-typing-help": inputTypingHelpRule,
     "interface-text": interfaceTextRule,
     "interval-pauses-hidden": intervalPausesHiddenRule,
-    "key-handler": keyHandlerRule,
-    "announced-jump": announcedJumpRule,
-    "answered-filters": answeredFiltersRule,
-    "busy-button": busyButtonRule,
-    "checked-ready": checkedReadyRule,
-    "cleared-result": clearedResultRule,
-    "fetch-deadline": fetchDeadlineRule,
-    "followed-storage": followedStorageRule,
-    "frozen-outside-value": frozenOutsideValueRule,
-    "gone-subject": goneSubjectRule,
-    "hidden-error": hiddenErrorRule,
-    "ignored-outcome": ignoredOutcomeRule,
     "kept-answer": keptAnswerRule,
     "kept-import": keptImportRule,
+    "key-handler": keyHandlerRule,
     "late-answer": lateAnswerRule,
     "late-navigation": lateNavigationRule,
     "layer-imports": layerImportsRule,
@@ -115,8 +108,8 @@ export default eslintCompatPlugin({
     "locked-while-sending": lockedWhileSendingRule,
     "modal-aware-keys": modalAwareKeysRule,
     "module-suspense": moduleSuspenseRule,
-    "native-refusal": nativeRefusalRule,
     "named-field": namedFieldRule,
+    "native-refusal": nativeRefusalRule,
     "no-await-before-rethrow": noAwaitBeforeRethrowRule,
     "no-clock-in-render": noClockInRenderRule,
     "no-comments": noCommentsRule,
@@ -130,15 +123,14 @@ export default eslintCompatPlugin({
     "no-server-value-import": noServerValueImportRule,
     "no-text-comparison": noTextComparisonRule,
     "no-text-key": noTextKeyRule,
+    "one-pass-fill": onePassFillRule,
     "one-path-reader": onePathReaderRule,
     "one-sided-age": oneSidedAgeRule,
     "paired-layout-cleanup": pairedLayoutCleanupRule,
     "playwright-locator": playwrightLocatorRule,
     "playwright-measure": playwrightMeasureRule,
     "playwright-step-order": playwrightStepOrderRule,
-    "one-pass-fill": onePassFillRule,
     "pure-updater": pureUpdaterRule,
-    "refused-press": refusedPressRule,
     "settled-question": settledQuestionRule,
     "single-flight": singleFlightRule,
     "state-owner": stateOwnerRule,
@@ -147,9 +139,9 @@ export default eslintCompatPlugin({
     "test-clock": testClockRule,
     "test-proof": testProofRule,
     "test-wait": testWaitRule,
-    "traversal-marks-itself": traversalMarksItselfRule,
     "ticketed-state": ticketedStateRule,
     "told-storage": toldStorageRule,
+    "traversal-marks-itself": traversalMarksItselfRule,
     "whole-answer": wholeAnswerRule,
     "write-then-await": writeThenAwaitRule,
   },

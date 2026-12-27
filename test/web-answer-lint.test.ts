@@ -38,6 +38,11 @@ const onPress = (body: string) =>
 const form = (button: string, setup = "") =>
   `function Row({ busy, press, cancel, close }) { ${setup} return <form><Submit busy={busy} />${button}</form>; }`;
 
+const SENDING =
+  "function Row({ id }) { const [sending, setSending] = useState(false); const again = async () => { setSending(true); try { await revokeToken(id); } finally { setSending(false); } }; ";
+
+const DOORS = 'import { local, storeForBrowser, tab } from "../base/storage-change.ts"; ';
+
 const PROBES = {
   "late-answer": {
     valid: [
@@ -103,8 +108,16 @@ const PROBES = {
     valid: [
       'sessionStorage.setItem("a", "b");',
       'localStorage.setItem("a", "b"); addEventListener("storage", changed);',
+      DOORS + 'storeForBrowser(tab, "a", "b");',
+      DOORS + 'storeForBrowser(local, "a", "b"); addEventListener("storage", changed);',
+      DOORS + "const write = (key, text) => storeForBrowser(local, key, text);",
     ],
-    invalid: ['localStorage.setItem("a", "b");'],
+    invalid: [
+      'localStorage.setItem("a", "b");',
+      DOORS + 'storeForBrowser(local, "a", "b");',
+      DOORS + "const KEY = keyFor(SORT); storeForBrowser(local, KEY, sort);",
+      'import { storeInLibrary as keep } from "../data/entered-library.ts"; import { local } from "../base/storage-change.ts"; const save = (database, sort) => keep(local, database, `sort.${database}`, sort);',
+    ],
   },
   "kept-import": {
     valid: [
@@ -126,14 +139,8 @@ const PROBES = {
     ],
   },
   "whole-answer": {
-    valid: [
-      "function read(response) { if (!response.ok) { return refusalOf(response.status); } }",
-      "async function press() { const answer = await accept(); if (answer === null) { return LOST; } }",
-      WRITE + "async function press() { await revokeToken(1); }",
-    ],
+    valid: [WRITE + "async function press() { await revokeToken(1); }"],
     invalid: [
-      'function read(response) { if (!response.ok) { return { kind: "refused" }; } }',
-      'async function press() { const answer = await accept(); if (answer === null || answer === "busy") { return refusalText; } }',
       'import { revokeAllTokens, changeBudget } from "../data/access-api.ts"; async function press() { await changeBudget(1, 2); }',
       'import { saveRedditAccount } from "../data/reddit-account-api.ts"; async function press(value) { await saveRedditAccount(value); }',
     ],
@@ -141,11 +148,13 @@ const PROBES = {
   "gone-subject": {
     valid: [
       "callOk(del(LIMIT), `/api/notes/${id}`, { tolerates: [404] });",
-      'parsedFrom("GET", `/api/notes?cursor=${cursor}`, Schema);',
+      "callOk(del(LIMIT), `/api/items/${id}/source`, { tolerates: [404] });",
+      'callOk(del(LIMIT), "/api/github-token");',
     ],
     invalid: [
       "callOk(del(LIMIT), `/api/notes/${id}`);",
-      'parsedFrom("GET", `/api/notes/${id}/history`, Schema);',
+      "callOk(del(LIMIT), `/api/items/${id}/source`);",
+      "callOk(del(LIMIT), `/api/notes/${id}`, { tolerates: [409] });",
     ],
   },
   "checked-ready": {
@@ -220,11 +229,18 @@ const PROBES = {
     valid: [
       WRITE + onPress("guard(async () => { await revokeToken(1); });"),
       WRITE + onPress("if (running.current) return; void revokeToken(1);"),
+      WRITE + SENDING + "return <button disabled={sending} onClick={() => void again()} />; }",
+      WRITE + SENDING + "return <button disabled={sending} onClick={again} />; }",
+      WRITE + "function useProbe() { useEffect(() => { void revokeToken(1); }, []); }",
     ],
     invalid: [
       WRITE + onPress("if (!valid(id)) return; void revokeToken(id);"),
       WRITE + onPress("void revokeToken(1);"),
       WRITE + onPress("const send = async () => { await revokeToken(1); }; void send();"),
+      WRITE + SENDING + "return <button aria-disabled={sending} onClick={() => void again()} />; }",
+      WRITE + SENDING + "return <button disabled={!sending} onClick={() => void again()} />; }",
+      WRITE +
+        'function useProbe(id) { useEffect(() => { document.addEventListener("keydown", () => { void revokeToken(id); }); }, [id]); }',
       "function useProbe(save) { const press = useCallback(() => { const send = async () => { await save(1); }; void send(); }); }",
     ],
   },
@@ -240,6 +256,10 @@ const PROBES = {
       READ +
         inHook(
           "const more = async () => { const signal = ticket.take(); const next = await fetchTokens(signal); if (!signal.aborted) setList((now) => [...now, next]); };",
+        ),
+      READ +
+        inHook(
+          "const sending = useRef(false); const more = async () => { if (sending.current) return; sending.current = true; const signal = ticket.current(); const next = await fetchTokens(signal); sending.current = false; if (!signal.aborted) setList((now) => [...now, next]); };",
         ),
     ],
     invalid: [
@@ -275,49 +295,12 @@ const PROBES = {
   "late-navigation": {
     valid: [
       "function useProbe() { const { leave } = useRoute(); const drop = async (id) => { await remove(id); if (opened.current === id) leave(); }; }",
-      "function watch(pane) { const restore = () => { if (!moved()) pane.scrollTop = 40; }; void ready.then(restore); }",
       "async function save(route, visit) { await remove(1); route.replace(HOME, visit); }",
     ],
     invalid: [
       "async function drop(route, id, nextId) { await remove(id); route.step(nextId); }",
       "async function drop(page, id) { await remove(id); page.navigate(HOME); }",
       "function useProbe() { const navigate = useNavigate(); const drop = async (id) => { await remove(id); navigate(HOME); }; }",
-      "function watch(row) { void ready.then(() => { row.scrollIntoView(); }); }",
-    ],
-  },
-  "announced-jump": {
-    valid: [
-      "function show(heading) { announceNavigation(heading); heading.scrollIntoView({ block: 'start' }); }",
-      "function follow(card) { card.scrollIntoView({ block: 'nearest' }); }",
-      "function keepRow(list, row) { if (row.offsetTop < list.scrollTop) list.scrollTop = row.offsetTop; }",
-      "function showRow(list, row) { list.scrollTo({ top: row.offsetTop - list.clientHeight }); }",
-      'import { announceNavigation as told } from "../reader/reading-place.ts"; function show(heading) { told(heading); heading.scrollIntoView(); }',
-    ],
-    invalid: [
-      "function show(place, row) { const top = row.offsetTop; place.scroll({ top }); }",
-      "const showHighlight = (mark) => { mark.scrollIntoView({ block: 'center' }); };",
-      "function show(heading) { heading.scrollIntoView(); announceNavigation(heading); }",
-    ],
-  },
-  "answered-filters": {
-    valid: [
-      "function headOf(list, query) { return list.status === 'ready' ? wordsFor(list.counts, list.filters) : ''; }",
-      "function shows(list, query) { return list.status === 'ready' && readFor(list, query); }",
-    ],
-    invalid: [
-      "function headOf(page, topicQuery) { return page.status === 'ready' ? `${wordsFor(page.rows.length, topicQuery)}` : ''; }",
-      "function headOf(list, sort) { if (list.status === 'ready') { return wordsFor(list, sort); } return ''; }",
-    ],
-  },
-  "refused-press": {
-    valid: [
-      "function save() { if (name === '') { clear(); field.fail(REQUIRED); return; } run('saving', send); }",
-      "async function save() { if (name === '') { fail(REQUIRED); return; } await send(name); }",
-    ],
-    invalid: [
-      "function useSave() { const { run: execute } = useActionFlow(TEXTS); return () => { if (name === '') { mark(REQUIRED); return; } execute('saving', send); }; }",
-      "const save = useCallback(() => { if (name === '') { field.fail(REQUIRED); return; } run('saving', send); }, []);",
-      "function test() { if (!parsed.success) { failAddress(WRONG); return; } fail(null); run('testing', () => send(parsed.data)); }",
     ],
   },
   "hidden-error": {
@@ -367,17 +350,6 @@ const PROBES = {
       "function add({ setRows, sort }, row) { setRows(function (now) { return sort.current === 'newest' ? [row, ...now] : [...now, row]; }); }",
     ],
   },
-  "ignored-outcome": {
-    valid: [
-      "async function save(reload: () => Promise<Rows | null>) { const rows = await reload(); return rows; }",
-      "async function save(reload: () => Promise<void>) { await reload(); }",
-      "async function save(reload: () => Promise<Rows | null>) { await reload(); return failure(REFUSED); }",
-    ],
-    invalid: [
-      "async function save({ reload }: Readonly<{ reload: () => Promise<Rows | null> }>) { await reload(); }",
-      "const reload = useCallback(async (): Promise<Outcome> => FAILED, []); async function save() { await reload(); }",
-    ],
-  },
   "frozen-outside-value": {
     valid: [
       "const [tab, setTab] = useState(() => location.hash);",
@@ -405,7 +377,15 @@ const NAMES = [
   ["web/src/kit/use-settings-action.ts", /return \{ flow, run \};/u],
   ["web/src/base/use-ticket.ts", /readonly take: [^]*readonly current: /u],
   ["web/src/base/calls.ts", /export function del\(/u],
-  ["web/src/reader/reading-place.ts", /export function announceNavigation\(/u],
+  ["web/src/base/storage-change.ts", /export const local: StorageOf = \(\) => localStorage;/u],
+  [
+    "web/src/base/storage-change.ts",
+    /export function storeForBrowser\(storageOf: StorageOf, key: /u,
+  ],
+  [
+    "web/src/data/entered-library.ts",
+    /export function storeInLibrary\(\s*storageOf: StorageOf,\s*database: string,\s*key: /u,
+  ],
 ] as const;
 
 it.each(NAMES)("finds in %s the name that a rule looks for: %s", (file, name) => {

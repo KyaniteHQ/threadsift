@@ -116,7 +116,7 @@ function asks(context: Context, test: Node): boolean {
   });
 }
 
-export function asksFreshness(context: Context, test: Node, holds: boolean): boolean {
+function asksFreshness(context: Context, test: Node, holds: boolean): boolean {
   if (test.type === "UnaryExpression" && test.operator === "!") {
     return asksFreshness(context, test.argument, !holds);
   }
@@ -185,7 +185,7 @@ function awaitedAssignment(identifier: Identifier): Node | null {
   return null;
 }
 
-export function awaitedInitOf(context: Context, identifier: Identifier): Node | null {
+function awaitedInitOf(context: Context, identifier: Identifier): Node | null {
   const node = definitionOf(context, identifier)?.node;
 
   if (node?.type !== "VariableDeclarator") return null;

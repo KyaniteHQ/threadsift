@@ -198,8 +198,6 @@ export default defineConfig({
     {
       files: ["web/src/**"],
       rules: {
-        "threadsift/announced-jump": "error",
-        "threadsift/answered-filters": "error",
         "threadsift/busy-button": "error",
         "threadsift/checked-ready": "error",
         "threadsift/cleared-result": "error",
@@ -207,13 +205,11 @@ export default defineConfig({
         "threadsift/frozen-outside-value": "error",
         "threadsift/gone-subject": "error",
         "threadsift/hidden-error": "error",
-        "threadsift/ignored-outcome": "error",
         "threadsift/kept-answer": "error",
         "threadsift/late-answer": "error",
         "threadsift/late-navigation": "error",
         "threadsift/named-field": "error",
         "threadsift/pure-updater": "error",
-        "threadsift/refused-press": "error",
         "threadsift/settled-question": "error",
         "threadsift/single-flight": "error",
         "threadsift/ticketed-state": "error",

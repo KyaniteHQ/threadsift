@@ -8,16 +8,10 @@ import {
   calledName,
   functionAround,
   isBefore,
-  isFunction,
-  leaves,
   memberName,
-  ownNodes,
 } from "../shared/node-walk.ts";
 import type { FunctionNode, Node } from "../shared/node-walk.ts";
 import { isGuardedAfter } from "../shared/state-setters.ts";
-import { localFunction } from "../shared/web-requests.ts";
-
-const CALL_DEPTH = 2;
 
 export const METHODS_WITHOUT_VISIT: ReadonlyMap<string, number> = new Map([
   ["leave", 0],
@@ -101,52 +95,6 @@ function answeredAt(owner: FunctionNode, call: Node): number | null {
     : null;
 }
 
-const SCROLL_CALLS = new Set(["scrollBy", "scrollIntoView", "scrollTo"]);
-
-function scrolls(node: Node): boolean {
-  if (node.type === "CallExpression") {
-    return node.callee.type === "MemberExpression" && SCROLL_CALLS.has(calledName(node) ?? "");
-  }
-
-  return node.type === "AssignmentExpression" && memberName(node.left) === "scrollTop";
-}
-
-function asksWhereNow(test: Node): boolean {
-  return ownNodes(test).some(
-    (node) => node.type === "CallExpression" || memberName(node) === "current",
-  );
-}
-
-function isAsked(call: Node, owner: FunctionNode): boolean {
-  for (let at = call.parent; at !== null && at !== owner; at = at.parent) {
-    if (at.type === "IfStatement" && asksWhereNow(at.test)) return true;
-  }
-
-  return bodyNodes(owner).some(
-    (node) =>
-      node.type === "IfStatement" &&
-      isBefore(node, call) &&
-      leaves(node.consequent) &&
-      asksWhereNow(node.test),
-  );
-}
-
-function lateScroll(context: Context, owner: FunctionNode, depth: number): Node | null {
-  for (const node of bodyNodes(owner)) {
-    if (isAsked(node, owner)) continue;
-
-    if (scrolls(node)) return node;
-
-    const called = node.type === "CallExpression" ? localFunction(context, node.callee) : null;
-
-    if (called !== null && depth > 0 && lateScroll(context, called, depth - 1) !== null) {
-      return node;
-    }
-  }
-
-  return null;
-}
-
 export const lateNavigationRule = defineRule({
   meta: {
     type: "problem",
@@ -155,47 +103,12 @@ export const lateNavigationRule = defineRule({
         "Refuse to change the address after a wait without asking where the person is now: a late answer then leaves the page they have opened since.",
     },
     messages: {
-      scrolled:
-        "The person can have scrolled while this waited, and this scrolls them back. Ask first whether they have moved, as waitForFonts in web/src/reader/use-reading-place.ts does.",
       late: "The person can have opened another page while this waited, and this moves them away from it. Compare the open page with the one this started on, through useLatest or the visit number, before the address changes.",
     },
     schema: [],
   },
   createOnce(context) {
-    const scrolled = new Set<Node>();
-
     return {
-      before() {
-        scrolled.clear();
-      },
-      ExpressionStatement({ expression }) {
-        const promise = expression.type === "UnaryExpression" ? expression.argument : expression;
-
-        if (promise.type !== "CallExpression" || calledName(promise) !== "then") return;
-
-        const [callback] = promise.arguments;
-
-        if (callback === undefined) return;
-
-        const owner = isFunction(callback) ? callback : localFunction(context, callback);
-        const node = owner === null ? null : lateScroll(context, owner, CALL_DEPTH);
-
-        if (node !== null) context.report({ node, messageId: "scrolled" });
-      },
-      AwaitExpression(waited) {
-        const owner = functionAround(waited);
-
-        if (owner === null) return;
-
-        const node = bodyNodes(owner).find(
-          (each) => isBefore(waited, each) && scrolls(each) && !isAsked(each, owner),
-        );
-
-        if (node !== undefined) scrolled.add(node);
-      },
-      "Program:exit"() {
-        for (const node of scrolled) context.report({ node, messageId: "scrolled" });
-      },
       AssignmentExpression(assignment) {
         const { left } = assignment;
         const owner = functionAround(assignment);

@@ -255,6 +255,21 @@ function ticketObject(init: Node | null): Node | null {
   return member?.type === "MemberExpression" ? member.object : null;
 }
 
+function refusesSecond(context: Context, owner: FunctionNode, ticket: Node | null): boolean {
+  return bodyNodes(owner).some(
+    (node) =>
+      node.type === "IfStatement" &&
+      leaves(node.consequent) &&
+      ownNodes(node.test).some((each) => {
+        if (each.type !== "MemberExpression" || memberName(each) !== "current") return false;
+
+        const running = holderOf(context, each.object);
+
+        return running !== null && running !== ticket && renews(context, owner, running, 0);
+      }),
+  );
+}
+
 function isShared(context: Context, { id, init }: ESTree.VariableDeclarator): boolean {
   const owner = functionAround(id);
 
@@ -264,11 +279,11 @@ function isShared(context: Context, { id, init }: ESTree.VariableDeclarator): bo
 
   const ticket = ticketObject(init);
 
-  if (ticket !== null) {
-    const holder = holderOf(context, ticket);
+  const holder = ticket === null ? null : holderOf(context, ticket);
 
-    if (holder !== null && renews(context, owner, holder)) return false;
-  }
+  if (holder !== null && renews(context, owner, holder)) return false;
+
+  if (refusesSecond(context, owner, holder)) return false;
 
   return [...nodesIn(owner)].some(
     (node) =>

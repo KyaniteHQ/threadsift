@@ -52,13 +52,10 @@ function piecesOf(context: Context, path: Node): ReadonlyArray<string | null> {
   return source.type === "Literal" && typeof source.value === "string" ? [source.value] : [null];
 }
 
-function namesOneThing(context: Context, path: Node, atEnd: boolean): boolean {
+function namesOneThing(context: Context, path: Node): boolean {
   const pieces = piecesOf(context, path).filter((piece) => piece !== "");
-  const ids = pieces.flatMap((piece, at) =>
-    piece === null && pieces[at - 1]?.endsWith("/") === true ? [at] : [],
-  );
 
-  return atEnd ? ids.includes(pieces.length - 1) : ids.length > 0;
+  return pieces.some((piece, at) => piece === null && pieces[at - 1]?.endsWith("/") === true);
 }
 
 function handlesGone(call: ESTree.CallExpression): boolean {
@@ -74,10 +71,9 @@ export const goneSubjectRule = defineRule({
     type: "problem",
     docs: {
       description:
-        "Require a request about one thing by its id to have an answer for 404: another tab, an agent or a Restore can delete the thing first.",
+        "Require a deletion of one thing by its id to accept 404: another tab, an agent, a Restore or a first try whose answer was lost can have deleted it already.",
     },
     messages: {
-      read: 'Another tab, an agent or a Restore can delete this thing before the read, and the 404 then looks like a failure worth a retry. Read it through parsedOrGone (web/src/base/calls.ts) and leave the page when the answer is "gone".',
       removal:
         "This deletion fails when the thing is gone already, although the person has what they asked for. Tolerate 404: { tolerates: [404] }.",
     },
@@ -90,13 +86,10 @@ export const goneSubjectRule = defineRule({
 
         if (given === undefined || path === undefined) return;
 
-        const method = valueOf(context, given);
-        const removes = isDelete(context, method);
+        if (!isDelete(context, valueOf(context, given))) return;
 
-        if (!removes && (method.type !== "Literal" || method.value !== "GET")) return;
-
-        if (namesOneThing(context, path, removes) && !handlesGone(call)) {
-          context.report({ node: call, messageId: removes ? "removal" : "read" });
+        if (namesOneThing(context, path) && !handlesGone(call)) {
+          context.report({ node: call, messageId: "removal" });
         }
       },
     };

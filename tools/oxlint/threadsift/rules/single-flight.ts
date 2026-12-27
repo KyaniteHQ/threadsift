@@ -5,6 +5,7 @@ import { calledAs, definitionOf } from "../shared/bindings.ts";
 import { valueOf } from "../shared/browser-names.ts";
 import {
   bodyNodes,
+  contains,
   functionAround,
   functionsAround,
   isBefore,
@@ -14,7 +15,7 @@ import {
   ownNodes,
 } from "../shared/node-walk.ts";
 import type { FunctionNode, Node } from "../shared/node-walk.ts";
-import { asksThrough } from "../shared/state-setters.ts";
+import { asksThrough, setterOf } from "../shared/state-setters.ts";
 import {
   callsGuarded,
   isFloating,
@@ -25,7 +26,9 @@ import {
 
 const SCREEN_CODE = /^(?:use)?[A-Z]/u;
 
-const GUARDS = /^(?:guard|run|start|use(?!Callback|Memo|EffectEvent)[A-Z]\w*)$/u;
+const GUARDS = /^(?:guard|run|start|use(?!Callback|\w*Effect|Memo)[A-Z]\w*)$/u;
+
+const EFFECT = /^use\w*Effect$/u;
 
 const PRESS = /^on[A-Z]/u;
 
@@ -114,12 +117,10 @@ function isUnwatched(call: ESTree.CallExpression): boolean {
 function isGuarded(context: Context, owner: FunctionNode, call: Node): boolean {
   const user = owner.parent;
 
-  if (
-    user?.type === "CallExpression" &&
-    user.callee !== owner &&
-    GUARDS.test(calledAs(context, user))
-  ) {
-    return true;
+  if (user?.type === "CallExpression" && user.callee !== owner) {
+    const name = calledAs(context, user);
+
+    if (GUARDS.test(name) || (EFFECT.test(name) && functionAround(call) === owner)) return true;
   }
 
   return bodyNodes(owner).some((node) => {
@@ -143,6 +144,80 @@ function nameOf(owner: FunctionNode | undefined): string {
   return holder?.type === "VariableDeclarator" && holder.id.type === "Identifier"
     ? holder.id.name
     : "";
+}
+
+function setsBeforeWait(
+  context: Context,
+  owners: ReadonlyArray<FunctionNode>,
+): ReadonlySet<string> {
+  const states = owners.flatMap((owner) => {
+    const nodes = bodyNodes(owner);
+    const wait = nodes.find(({ type }) => type === "AwaitExpression");
+
+    return nodes.flatMap((node) => {
+      if (node.type !== "CallExpression" || (wait !== undefined && !isBefore(node, wait))) {
+        return [];
+      }
+
+      const setter = setterOf(context, node.callee);
+      const [value] = node.arguments;
+      const ends = value?.type === "Literal" && (value.value === false || value.value === null);
+
+      if (setter?.kind !== "state" || ends || setter.owner.id.type !== "ArrayPattern") return [];
+
+      const [state] = setter.owner.id.elements;
+
+      return state?.type === "Identifier" ? [state.name] : [];
+    });
+  });
+
+  return new Set(states);
+}
+
+function attributeValue({ value }: ESTree.JSXAttribute): Node | null {
+  return value?.type === "JSXExpressionContainer" ? value.expression : null;
+}
+
+function pressesOf({ attributes }: ESTree.JSXOpeningElement): ReadonlyArray<Node> {
+  return attributes.flatMap((each) =>
+    each.type === "JSXAttribute" && each.name.type === "JSXIdentifier" && PRESS.test(each.name.name)
+      ? (attributeValue(each) ?? [])
+      : [],
+  );
+}
+
+function isDisabledBy({ attributes }: ESTree.JSXOpeningElement, states: ReadonlySet<string>) {
+  return attributes.some((each) => {
+    if (each.type !== "JSXAttribute" || each.name.name !== "disabled") return false;
+
+    return ownNodes(attributeValue(each) ?? each).some(
+      (node) =>
+        node.type === "Identifier" &&
+        states.has(node.name) &&
+        node.parent.type !== "UnaryExpression",
+    );
+  });
+}
+
+function isDisabledMeanwhile(context: Context, start: Node, started: FunctionNode | null): boolean {
+  const around = functionsAround(start);
+  const component = around.at(-1);
+  const owners = [...around.slice(0, -1), ...(started === null ? [] : [started])];
+  const states = setsBeforeWait(context, owners);
+
+  if (component === undefined || states.size === 0) return false;
+
+  const starting = [...nodesIn(component)].filter(
+    (node): node is ESTree.JSXOpeningElement =>
+      node.type === "JSXOpeningElement" &&
+      pressesOf(node).some((press) => {
+        const handler = localFunction(context, press);
+
+        return contains(press, start) || (handler !== null && owners.includes(handler));
+      }),
+  );
+
+  return starting.length > 0 && starting.every((element) => isDisabledBy(element, states));
 }
 
 function sendsUnguarded(context: Context, handler: FunctionNode): boolean {
@@ -179,7 +254,11 @@ export const singleFlightRule = defineRule({
 
         const handler = localFunction(context, value.expression);
 
-        if (handler !== null && sendsUnguarded(context, handler)) {
+        if (
+          handler !== null &&
+          sendsUnguarded(context, handler) &&
+          !isDisabledMeanwhile(context, value.expression, handler)
+        ) {
           context.report({ node: value.expression, messageId: "many" });
         }
       },
@@ -190,7 +269,10 @@ export const singleFlightRule = defineRule({
 
         if (owners.length < 2 || !SCREEN_CODE.test(nameOf(owners.at(-1)))) return;
 
-        if (!owners.some((owner) => isGuarded(context, owner, call))) {
+        if (
+          !owners.some((owner) => isGuarded(context, owner, call)) &&
+          !isDisabledMeanwhile(context, call, localFunction(context, call.callee))
+        ) {
           context.report({ node: call, messageId: "many" });
         }
       },
