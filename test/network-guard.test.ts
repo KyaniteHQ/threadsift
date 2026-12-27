@@ -25,9 +25,14 @@ const ReportSchema = z.object({
 
 function run(report: string): Promise<void> {
   return new Promise((resolve) => {
-    execFile(process.execPath, [VITEST, "run", "--config", CASES, "--outputFile", report], () => {
-      resolve();
-    });
+    execFile(
+      process.execPath,
+      [VITEST, "run", "--config", CASES, "--outputFile", report],
+      { env: { PATH: process.env["PATH"], HOME: process.env["HOME"] } },
+      () => {
+        resolve();
+      },
+    );
   });
 }
 
@@ -66,6 +71,10 @@ describe("a test file that asks a host outside this machine", () => {
 
   it("fails when only its last cleanup asks", () => {
     failsFor("last-cleanup", "198.51.100.8");
+  });
+
+  it("cannot do it through curl or Node in a child process", () => {
+    assert.deepEqual(files.get("child-process"), { status: "passed", said: "" });
   });
 
   it("passes when it asks a server of this machine and a reserved name", () => {

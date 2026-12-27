@@ -3,7 +3,7 @@ import { Socket } from "node:net";
 import { afterEach, aroundAll } from "vitest";
 import { z } from "zod";
 
-import { reachOfAddress, reachOfHost } from "./host-reach.ts";
+import { childNetworkEnvironment, reachOfAddress, reachOfHost } from "./host-reach.ts";
 
 const X_POST_CHECK = "publish.x.com";
 
@@ -65,6 +65,8 @@ function refuseOutsideHosts(connect: Connect): Array<string> {
 
   return refusedHosts;
 }
+
+Object.assign(process.env, childNetworkEnvironment());
 
 const connect = ConnectSchema.parse(
   Object.getOwnPropertyDescriptor(Socket.prototype, "connect")?.value,
