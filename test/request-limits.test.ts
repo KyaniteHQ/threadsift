@@ -16,6 +16,12 @@ const SEARCH_CHARACTERS = 200;
 
 const RefusalSchema = z.object({ code: z.string().optional() });
 
+const headersOf = ({ headers }: Response) => [
+  headers.get("cache-control"),
+  headers.get("content-security-policy"),
+  headers.get("x-content-type-options"),
+];
+
 describe("the limits and refusals of the HTTP API", () => {
   let instance: Instance;
 
@@ -120,6 +126,16 @@ describe("the limits and refusals of the HTTP API", () => {
     assert.equal(wrong.status, 405);
     assert.deepEqual(wrong.headers.get("allow")?.split(", ").toSorted(), ["GET", "HEAD", "POST"]);
     assert.equal((await instance.request("/api/nothing", { method: "PATCH" })).status, 404);
+  });
+
+  it("answers the bare address of the files with the headers of a file", async () => {
+    const [root, missing] = await Promise.all([
+      instance.request("/api/files"),
+      instance.request("/api/files/items/1/none.png"),
+    ]);
+    assert.deepEqual([root.status, missing.status], [404, 404]);
+    assert.deepEqual(headersOf(root), headersOf(missing));
+    assert.notEqual(root.headers.get("cache-control"), null);
   });
 
   it("answers a tool that found nothing with an error that says so", async () => {
