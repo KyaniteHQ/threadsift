@@ -114,7 +114,10 @@
     --door-lead: min(var(--t-door-lead-max), calc(100cqw / 7.6));
   }
   .pg[data-column="notice"] {
-    --door-lead: min(var(--t-door-lead-max), calc((100cqw - 2 * var(--edge)) / 7.6));
+    --door-lead: max(
+      var(--t-h2),
+      min(var(--t-door-lead-max), calc((100cqw - 2 * var(--edge)) / 7.6))
+    );
   }
 }
 
