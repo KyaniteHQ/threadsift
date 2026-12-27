@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 
 import { afterAll, beforeAll, describe, it } from "vitest";
 
+import { ItemReadResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { getListedItem } from "../src/features/item/core/item-selection.ts";
 import { upgradedDatabase } from "./instance-database.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
@@ -76,7 +77,10 @@ describe("the cover of an X Item shows the post's own words and leaves out the Q
 
           const item = await xClient(reader).saved({ url: `https://x.com/${AUTHOR}/status/${id}` });
 
-          const { excerpt } = await reader.settledItem(item.id);
+          await reader.settledItem(item.id);
+
+          const listed = await reader.read("GET", "/api/items?source=x", ItemReadResponseSchema);
+          const excerpt = listed.items.find(({ id: shown }) => shown === item.id)?.excerpt;
           const { postText } = await reader.detail(item.id);
 
           return { postText: postText ?? "", excerpt: excerpt ?? "" };
