@@ -205,6 +205,7 @@ export default defineConfig({
         "threadsift/followed-storage": "error",
         "threadsift/frozen-outside-value": "error",
         "threadsift/gone-subject": "error",
+        "threadsift/ignored-outcome": "error",
         "threadsift/kept-answer": "error",
         "threadsift/late-answer": "error",
         "threadsift/late-navigation": "error",

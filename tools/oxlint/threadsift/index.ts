@@ -17,6 +17,7 @@ import { followedStorageRule } from "./rules/followed-storage.ts";
 import { frozenOutsideValueRule } from "./rules/frozen-outside-value.ts";
 import { goneSubjectRule } from "./rules/gone-subject.ts";
 import { idReferenceRule } from "./rules/id-reference.ts";
+import { ignoredOutcomeRule } from "./rules/ignored-outcome.ts";
 import { inPageLinkRule } from "./rules/in-page-link.ts";
 import { inputTypingHelpRule } from "./rules/input-typing-help.ts";
 import { interfaceTextRule } from "./rules/interface-text.ts";
@@ -93,6 +94,7 @@ export default eslintCompatPlugin({
     "followed-storage": followedStorageRule,
     "frozen-outside-value": frozenOutsideValueRule,
     "gone-subject": goneSubjectRule,
+    "ignored-outcome": ignoredOutcomeRule,
     "kept-answer": keptAnswerRule,
     "kept-import": keptImportRule,
     "late-answer": lateAnswerRule,

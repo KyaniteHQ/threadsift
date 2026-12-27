@@ -213,6 +213,16 @@ const PROBES = {
       "function watch(row) { void ready.then(() => { row.scrollIntoView(); }); }",
     ],
   },
+  "ignored-outcome": {
+    valid: [
+      "async function save(reload: () => Promise<Rows | null>) { const rows = await reload(); return rows; }",
+      "async function save(reload: () => Promise<void>) { await reload(); }",
+    ],
+    invalid: [
+      "async function save({ reload }: Readonly<{ reload: () => Promise<Rows | null> }>) { await reload(); }",
+      "const reload = useCallback(async (): Promise<Outcome> => FAILED, []); async function save() { await reload(); }",
+    ],
+  },
   "frozen-outside-value": {
     valid: [
       "const [tab, setTab] = useState(() => location.hash);",
