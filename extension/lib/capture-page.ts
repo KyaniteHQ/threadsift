@@ -2,11 +2,7 @@ import Defuddle, { createMarkdownContent } from "defuddle/full";
 
 import { replaceMedia } from "../../src/core/contract/article-media.ts";
 import { redditRefOf } from "../../src/core/contract/links.ts";
-import type { SuppliedPage } from "../../src/core/contract/supplied-page.ts";
-
-interface CapturedPage extends SuppliedPage {
-  readonly url: string;
-}
+import type { CapturedPage } from "./save.ts";
 
 const DESCRIPTOR = /^\d+(?:\.\d+)?[wx]$/u;
 

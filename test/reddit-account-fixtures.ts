@@ -7,6 +7,7 @@ import {
   RedditVerifySchema,
 } from "../src/core/contract/reddit-account-contract.ts";
 import type { ClaimedRow } from "../src/core/jobs/job-outcome.ts";
+import type { JobRow } from "../src/core/schema/schema.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 
 export const PATH = "/api/settings/reddit-account";
@@ -71,13 +72,10 @@ export function fetchJob(
     dueAt,
     address = `http://127.0.0.1:9/${String(id)}`,
     attempts = 0,
-  }: Readonly<{
-    state: string;
-    waitReason: string | null;
-    dueAt: number;
-    address?: string;
-    attempts?: number;
-  }>,
+  }: Readonly<
+    Pick<JobRow, "state" | "waitReason"> &
+      Partial<Pick<JobRow, "attempts">> & { dueAt: number; address?: string }
+  >,
 ): void {
   instance.database.exec(
     "insert into items (id, source, kind, normalized_url, original_url, saved_at) values (?, 'article', 'article', ?, ?, 1)",

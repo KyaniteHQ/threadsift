@@ -3,6 +3,7 @@ import {
   HighlightsReadResponseSchema,
 } from "../src/core/contract/highlights-page-wire.ts";
 import { NoteResponseSchema } from "../src/core/contract/note-contract.ts";
+import type { SaveNoteRequest } from "../src/core/contract/note-contract.ts";
 import { atClock } from "./clock-fixtures.ts";
 import type { Instance } from "./instance.ts";
 import { inOrder } from "./library-fixtures.ts";
@@ -11,7 +12,11 @@ import { keepPassage } from "./lost-highlight-fixtures.ts";
 export const keepNote = (
   instance: Instance,
   instant: number,
-  { itemId, body, revision }: Readonly<{ itemId: number; body: string; revision: number }>,
+  {
+    itemId,
+    body,
+    revision,
+  }: Readonly<Pick<SaveNoteRequest, "body" | "revision"> & { itemId: number }>,
 ) =>
   atClock(
     () => instant,

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
 import { inspect } from "node:util";
 
+import type { SuppliedDigest } from "../src/core/contract/digest-schema.ts";
 import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import type { Instance, Json } from "./instance.ts";
 
@@ -57,17 +58,16 @@ export const REDDIT_THREAD = [
   },
 ];
 
-interface Fixture {
-  readonly title: string;
-  readonly topic?: string;
-  readonly tags?: ReadonlyArray<string>;
-  readonly summary?: string;
+interface Fixture
+  extends
+    Readonly<Pick<SuppliedDigest, "title">>,
+    Readonly<Partial<Pick<SuppliedDigest, "topic" | "tags" | "summary">>> {
   readonly pageTitle?: string;
   readonly postText?: string;
   readonly content?: Json;
   readonly noDigest?: boolean;
   readonly unsettled?: boolean;
-  readonly kept?: ReadonlyArray<string>;
+  readonly kept?: NonNullable<SuppliedDigest["keptComments"]>;
   readonly url?: string;
 }
 

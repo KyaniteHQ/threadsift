@@ -2,14 +2,14 @@ import assert from "node:assert/strict";
 
 import { afterAll, beforeAll, describe, it } from "vitest";
 
-import type { FilterCounts } from "../src/core/contract/filter-counts-contract.ts";
+import type { CountedName, FilterCounts } from "../src/core/contract/filter-counts-contract.ts";
 import { ItemListResponseSchema } from "../src/core/contract/item-route-wire.ts";
 import { keepNote, pageOf } from "./highlights-page-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { paste, REDDIT_THREAD } from "./library-fixtures.ts";
 import { keepPassage, textHolding } from "./lost-highlight-fixtures.ts";
 
-const counted = (named: ReadonlyArray<Readonly<{ name: string; count: number }>>) =>
+const counted = (named: ReadonlyArray<Readonly<Pick<CountedName, "name" | "count">>>) =>
   named.flatMap(({ name, count }) => (count > 0 ? [`${name} ${String(count)}`] : [])).toSorted();
 
 const linesOf = ({ sources, topics, tags }: Pick<FilterCounts, "sources" | "topics" | "tags">) => ({
