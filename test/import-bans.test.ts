@@ -51,7 +51,14 @@ const firstModule = (folder: string): string =>
   globSync("*.ts", { cwd: join(ROOT, folder) }).toSorted()[0] ?? "";
 
 const foldersWithModules = (root: string): ReadonlyArray<string> =>
-  [...new Set(globSync(`${root}/**/*.ts`, { cwd: ROOT }).map((path) => dirname(path)))].toSorted();
+  [
+    ...new Set(
+      globSync(`${root}/**/*.{ts,tsx}`, {
+        cwd: ROOT,
+        exclude: ["**/node_modules/**", "**/.output/**", "**/.wxt/**"],
+      }).map((path) => dirname(path)),
+    ),
+  ].toSorted();
 
 const serverModules = foldersWithModules("src")
   .filter((folder) => folder !== CONTRACT)
@@ -59,7 +66,24 @@ const serverModules = foldersWithModules("src")
 
 const WEB = foldersWithModules("web/src").find((folder) => folder !== "web/src") ?? "web/src";
 const EXTENSION = "extension/lib";
-const FEATURE = foldersWithModules("src/features").find((folder) => folder.endsWith("/core"));
+const WEB_CARRIER = "web/src/carrier.ts";
+const EXTENSION_CARRIER = join(EXTENSION, "carrier.ts");
+const cores = foldersWithModules("src").filter((folder) =>
+  /^src\/(?:core\/\w[\w-]*|features\/[\w-]+\/core)$/u.test(folder),
+);
+const FEATURE = cores.find((folder) => folder.startsWith("src/features/")) ?? "src/core/kernel";
+const GROUPS: Readonly<Record<string, ReadonlyArray<string>>> = {
+  server: serverModules,
+  web: foldersWithModules("web/src"),
+  "extension/entrypoints": foldersWithModules("extension/entrypoints"),
+  "extension/lib": foldersWithModules("extension/lib"),
+  "src/core": cores.filter((folder) => folder.startsWith("src/core/")),
+  "src/features": cores.filter((folder) => folder.startsWith("src/features/")),
+};
+const BROWSER = ["web", "extension/entrypoints", "extension/lib"].flatMap(
+  (group) => GROUPS[group] ?? [],
+);
+const SERVER_MODULE = serverModules.find((path) => path.startsWith("src/http/")) ?? "";
 
 const probes = (
   importer: string,
@@ -82,7 +106,16 @@ const probes = (
 const REFUSED: ReadonlyArray<Probe> = [
   ...probes(WEB, serverModules),
   ...probes(EXTENSION, serverModules),
-  ...probes(FEATURE ?? "src/core/kernel", ["node:fs", "cloudflare:workers"]),
+  ...probes(FEATURE, ["node:fs", "cloudflare:workers"]),
+  ...BROWSER.flatMap((folder) => probes(folder, [SERVER_MODULE], "each")),
+  ...cores.flatMap((folder) => probes(folder, ["node:fs"], "each")),
+  ...BROWSER.map((folder) => ({
+    file: join(folder, "chain-each.ts"),
+    label: `server code behind a file of the same side in ${folder}`,
+    text: FORMS["export from"](
+      `./${relative(folder, folder.startsWith("web/") ? WEB_CARRIER : EXTENSION_CARRIER)}`,
+    ),
+  })),
   ...["./carrier.ts", "~/lib/carrier.ts", "@/lib/carrier.ts"].map((from, at) => ({
     file: join(EXTENSION, `chain-${String(at)}.ts`),
     label: `server code behind ${from} in ${EXTENSION}`,
@@ -90,17 +123,15 @@ const REFUSED: ReadonlyArray<Probe> = [
   })),
 ];
 
-const ALLOWED = [WEB, EXTENSION].flatMap((importer) =>
+const ALLOWED = BROWSER.flatMap((importer) =>
   probes(importer, [join(CONTRACT, firstModule(CONTRACT))], "open"),
 );
 
-const PLAIN: ReadonlyArray<Probe> = [WEB, EXTENSION, FEATURE ?? "src/core/kernel"].map(
-  (folder) => ({
-    file: join(folder, "plain-0-0.ts"),
-    label: `no import in ${folder}`,
-    text: "export const found = 1;",
-  }),
-);
+const PLAIN: ReadonlyArray<Probe> = [...new Set([...BROWSER, ...cores, FEATURE])].map((folder) => ({
+  file: join(folder, "plain-0-0.ts"),
+  label: `no import in ${folder}`,
+  text: "export const found = 1;",
+}));
 
 const EVERY_PROBE = [...REFUSED, ...ALLOWED, ...PLAIN];
 
@@ -122,7 +153,9 @@ describe("the import bans of the lint", () => {
     }
     symlinkSync(join(ROOT, "node_modules"), join(copy, "node_modules"));
     symlinkSync(join(ROOT, "extension/node_modules"), join(copy, "extension/node_modules"));
-    writeFileSync(join(copy, EXTENSION, "carrier.ts"), 'export { Hono } from "hono";\n');
+    for (const carrier of [WEB_CARRIER, EXTENSION_CARRIER]) {
+      writeFileSync(join(copy, carrier), 'export { Hono } from "hono";\n');
+    }
     for (const { file, text } of EVERY_PROBE) {
       writeFileSync(join(copy, file), `${text}\n`);
     }
@@ -154,6 +187,13 @@ describe("the import bans of the lint", () => {
 
   afterAll(() => {
     rmSync(copy, { recursive: true, force: true });
+  });
+
+  it("are tried in at least one folder of every group", () => {
+    assert.deepEqual(
+      Object.entries(GROUPS).flatMap(([group, folders]) => (folders.length === 0 ? [group] : [])),
+      [],
+    );
   });
 
   it("refuse server code in every form, from every folder and through every alias", () => {
