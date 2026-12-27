@@ -7,6 +7,14 @@ import { dropDraftText } from "./note-drafts.ts";
 import { dropSavesWhere } from "./save-memory.ts";
 import { NOTE_DRAFTS, reconcileDrafts } from "./unsaved-notes.ts";
 
+function ofAnotherLibraryThan(database: string | null) {
+  return (key: string): boolean => {
+    const owner = databaseOfKey(key);
+
+    return owner !== undefined && owner !== database;
+  };
+}
+
 function removeEntriesWhere(removes: (key: string) => boolean): void {
   const keys = new Set([...storedKeys(local), ...storedKeys(tab), ...heldDraftKeys()]);
 
@@ -25,11 +33,7 @@ function removeEntriesWhere(removes: (key: string) => boolean): void {
 }
 
 function entering({ database, arrivedAt }: Readonly<Observation>): void {
-  const ofAnotherLibrary = (key: string): boolean => {
-    const owner = databaseOfKey(key);
-
-    return owner !== undefined && owner !== database;
-  };
+  const ofAnotherLibrary = ofAnotherLibraryThan(database);
 
   if (markEntered(database, arrivedAt)) removeEntriesWhere(ofAnotherLibrary);
   else forgetHeldWhere(ofAnotherLibrary);
@@ -79,15 +83,13 @@ export function forgetTabNotesOfOtherLibraries(): void {
 
   if (entered.database === null) unstore(tab, READING_PLACES);
 
-  const ofAnotherLibrary = (key: string): boolean => {
-    const owner = databaseOfKey(key);
-
-    return key.startsWith(NOTE_DRAFTS) && owner !== undefined && owner !== entered.database;
-  };
+  const ofAnotherLibrary = ofAnotherLibraryThan(entered.database);
+  const noteOfAnotherLibrary = (key: string): boolean =>
+    key.startsWith(NOTE_DRAFTS) && ofAnotherLibrary(key);
 
   for (const key of storedKeys(tab)) {
-    if (ofAnotherLibrary(key) && !unstore(tab, key)) dropDraftText(key);
+    if (noteOfAnotherLibrary(key) && !unstore(tab, key)) dropDraftText(key);
   }
 
-  forgetHeldWhere(ofAnotherLibrary);
+  forgetHeldWhere(noteOfAnotherLibrary);
 }
