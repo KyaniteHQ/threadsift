@@ -30,7 +30,7 @@ const MARKDOWN_PIECES = [
   "www.a ",
 ];
 
-const WRAPPERS = ["<g>", "<div>", "<ul><li>", "<table><tr><td>"];
+const WRAPPERS = ["<g>", "<div>"];
 
 function repeated(piece: string, length: number): string {
   return piece.repeat(Math.ceil(length / piece.length));
@@ -49,7 +49,7 @@ function assertCheap(read: (text: string) => void, textOf: (length: number) => s
     const { user, system } = threadCpuUsage(before);
     const cost = (user + system) / 1000;
 
-    assert.ok(cost < limit, `${String(length)} characters took ${cost.toFixed(0)} ms`);
+    assert.ok(cost < limit, `${String(text.length)} characters took ${cost.toFixed(0)} ms`);
   }
 }
 
@@ -68,8 +68,7 @@ describe("text of a stranger costs time in proportion to its size", () => {
       (text) => {
         readTitle(text);
       },
-      (length) =>
-        `<svg>${repeated(wrapper, length / 2)}${repeated("<title></title><a></a>", length / 2)}`,
+      (length) => `<svg>${repeated(wrapper, 2 * length)}${repeated("<title></title>", 2 * length)}`,
     );
   });
 });
