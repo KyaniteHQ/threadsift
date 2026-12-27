@@ -8,6 +8,7 @@ import {
   parseFileKey,
 } from "../contract/file-keys.ts";
 import type { Database } from "../kernel/database.ts";
+import { among } from "../kernel/sql-expressions.ts";
 import { HOLDS_LIBRARY, holdsNoRestore } from "../library-hold/restore-hold.ts";
 import { itemFileObjects, items, media, restoreRuns } from "../schema/schema.ts";
 import type { RestoreRow } from "../schema/schema.ts";
@@ -144,14 +145,15 @@ export function retireObjects(db: Database, rows: ReadonlyArray<ObjectRow>, undo
     undoRun === undefined
       ? and(holdsNoRestore(db), ABANDONED)
       : eq(itemFileObjects.restoreId, undoRun);
-  return db
-    .delete(itemFileObjects)
-    .where(
-      and(
-        eligible,
-        sql`${itemFileObjects.id} in (select value from json_each(${JSON.stringify(rows.map(({ id }) => id))}))`,
+  return db.delete(itemFileObjects).where(
+    and(
+      eligible,
+      among(
+        itemFileObjects.id,
+        rows.map(({ id }) => id),
       ),
-    );
+    ),
+  );
 }
 
 export function namedLocation(location: SQLWrapper) {
