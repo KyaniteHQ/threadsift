@@ -30,14 +30,10 @@ const TIMEOUT = { kind: "failed", status: "timeout" } as const;
 
 const EXPIRED = Symbol("the fetch deadline passed");
 
-function failure(module: string | null, stage: Stage) {
-  return module === null ? { stage } : { module, stage };
-}
+function failed(module: string | null, stage: Stage, cause: unknown): PluginFailure {
+  logFailure("fetcher-failed", module === null ? { stage } : { module, stage }, cause);
 
-function timedOut(module: string | null, cause: unknown): PluginFailure {
-  logFailure("fetcher-failed", failure(module, "timeout"), cause);
-
-  return TIMEOUT;
+  return stage === "timeout" ? TIMEOUT : UNREADABLE;
 }
 
 async function claim(
@@ -50,13 +46,11 @@ async function claim(
   try {
     if (await entry.matches(address, deadline)) return { kind: "claimed", entry };
   } catch (error) {
-    if (deadline.aborted) return timedOut(entry.module, error);
+    if (deadline.aborted) return failed(entry.module, "timeout", error);
 
     if (error instanceof NetworkFailure) return { kind: "failed", status: error.reason };
 
-    logFailure("fetcher-failed", failure(entry.module, "matches"), error);
-
-    return UNREADABLE;
+    return failed(entry.module, "matches", error);
   }
 
   return claim(rest, address, deadline);
@@ -97,28 +91,18 @@ async function fetchedFrom(
   try {
     answer = await beforeDeadline(() => fetchPage(address, { signal: deadline }), deadline);
   } catch (error) {
-    if (deadline.aborted) return timedOut(module, error);
+    if (deadline.aborted) return failed(module, "timeout", error);
 
-    logFailure("fetcher-failed", failure(module, "fetch"), error);
-
-    return UNREADABLE;
+    return failed(module, "fetch", error);
   }
 
-  if (answer === EXPIRED) return timedOut(module, deadline.reason);
+  if (answer === EXPIRED) return failed(module, "timeout", deadline.reason);
 
   const parsed = PluginPageSchema.safeParse(answer);
 
-  if (!parsed.success) {
-    logFailure("fetcher-failed", failure(module, "page"), parsed.error);
+  if (!parsed.success) return failed(module, "page", parsed.error);
 
-    return UNREADABLE;
-  }
-
-  if (pageBytes(parsed.data) > PAGE_BYTES) {
-    logFailure("fetcher-failed", failure(module, "size"), new RangeError());
-
-    return UNREADABLE;
-  }
+  if (pageBytes(parsed.data) > PAGE_BYTES) return failed(module, "size", new RangeError());
 
   return { kind: "page", page: parsed.data };
 }
@@ -128,7 +112,7 @@ export async function pluginPage(
   address: string,
   deadline: AbortSignal,
 ): Promise<PluginResult> {
-  if (deadline.aborted) return timedOut(null, deadline.reason);
+  if (deadline.aborted) return failed(null, "timeout", deadline.reason);
 
   const claimed = await claim(fetchers, address, deadline);
 
