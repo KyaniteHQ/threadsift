@@ -1,13 +1,13 @@
 import { globSync, readFileSync } from "node:fs";
 
-import { restatedLists } from "./restated-lists.ts";
+import { restatedLists, sourceFile } from "./restated-lists.ts";
 import { unevenStateWrites } from "./state-writes.ts";
 
 const root = new URL("../", import.meta.url);
 
 const sources = globSync(["src/**/*.ts", "web/src/**/*.{ts,tsx}"], { cwd: root })
   .toSorted()
-  .map((path) => ({ path, text: readFileSync(new URL(path, root), "utf8") }));
+  .map((path) => sourceFile(path, readFileSync(new URL(path, root), "utf8")));
 
 const problems = [...restatedLists(sources), ...unevenStateWrites(sources)];
 

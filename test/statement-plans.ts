@@ -14,6 +14,8 @@ const BRANCH = /^(?:LEFT|RIGHT|INDEX|MERGE|MULTI)/u;
 const LISTED = /^LIST SUBQUERY/u;
 const ARGUMENT = /^SCALAR SUBQUERY/u;
 const SCANNED = /^SCAN (?<name>\S+)/u;
+const JOINED_EXISTS = /^SCAN \S+ EXISTS/u;
+const READ = /^(?:SCAN|SEARCH) (?<name>\S+)/u;
 const FUNCTION_TABLE = /VIRTUAL TABLE/u;
 const LOOKED_UP_IN = "CREATE BLOOM FILTER";
 const ONE_ROW = /"id" = 1\)/u;
@@ -58,10 +60,23 @@ interface Planned {
   readonly statement: string;
 }
 
-function scansGrowing(step: Step, statement: string, tables: ReadonlySet<string>): boolean {
-  const name = SCANNED.exec(step.detail)?.groups?.["name"];
+function growingRead(
+  pattern: RegExp,
+  { detail }: Step,
+  statement: string,
+  tables: ReadonlySet<string>,
+): boolean {
+  const name = pattern.exec(detail)?.groups?.["name"];
 
   return name !== undefined && tables.has(tableOf(name, statement, tables));
+}
+
+function scansGrowing(step: Step, statement: string, tables: ReadonlySet<string>): boolean {
+  return growingRead(SCANNED, step, statement, tables);
+}
+
+function readsGrowing(step: Step, statement: string, tables: ReadonlySet<string>): boolean {
+  return growingRead(READ, step, statement, tables);
 }
 
 function stepsOf(database: DatabaseSync, statement: string): Planned["under"] | null {
@@ -108,6 +123,16 @@ function rescansIn({ tables, under, statement }: Planned): ReadonlyArray<string>
   };
 
   for (const step of under.get(0) ?? []) visit(step, false);
+
+  for (const steps of under.values()) {
+    for (const [at, step] of steps.entries()) {
+      const isRepeated = steps.slice(0, at).some((outer) => readsGrowing(outer, statement, tables));
+
+      if (isRepeated && JOINED_EXISTS.test(step.detail) && scansGrowing(step, statement, tables)) {
+        found.push(`${step.detail}: ${TABLE_SCANNED}`);
+      }
+    }
+  }
 
   return found;
 }

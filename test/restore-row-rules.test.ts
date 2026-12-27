@@ -302,6 +302,27 @@ const CASES: Readonly<Record<string, Cases>> = {
     },
     groups: [{ low_item_id: [1, 2, 3], high_item_id: [1, 2, 3] }, { reason: ["", "\u0000", "a"] }],
   },
+  ai_tasks: {
+    base: {
+      id: 1,
+      kind: "digest",
+      inputs: "{}",
+      input_revision: 1,
+      executor: "ai-sdk",
+      attempts: 1,
+      deadline: 1,
+      state: "done",
+      result: null,
+      refusal: null,
+      status: null,
+      provider: null,
+      model: null,
+      item_id: 1,
+    },
+    groups: [{ id: [1, 2] }],
+  },
+  topics: { base: { id: 1, key: "a", name: "A" }, groups: [{ id: [1, 2] }] },
+  tags: { base: { id: 1, key: "a", name: "A" }, groups: [{ id: [1, 2] }] },
   bookmark_window: {
     base: { id: 1, pages: "[]", created_at: 1, updated_at: 1 },
     groups: [{ id: [1, 2] }, { pages: ["", "[]"] }],
@@ -403,22 +424,22 @@ describe("Restore accepts a row exactly when the CHECKs of its table do", () => 
 
   it("refuses an id in any table that leaves no next id", () => {
     const numbered = z.array(NamedSchema).parse(database.prepare(NUMBERED_TABLES).all());
-    const verdicts = numbered.flatMap(({ name }) => {
+    const restored = numbered.filter(({ name }) => Object.hasOwn(BACKUP_TABLES, name));
+    const verdicts = restored.map(({ name }) => {
       const base = CASES[name]?.base;
 
-      return base === undefined
-        ? []
-        : [
-            [
-              name,
-              lineVerdict(knownTable(name), { ...base, id: Number.MAX_SAFE_INTEGER }),
-            ] as const,
-          ];
+      const spec = knownTable(name);
+
+      return [
+        name,
+        base === undefined ? "no row in CASES" : lineVerdict(spec, { ...base, id: 1 }),
+        base === undefined ? null : lineVerdict(spec, { ...base, id: Number.MAX_SAFE_INTEGER }),
+      ] as const;
     });
 
     assert.notEqual(verdicts.length, 0);
     assert.deepEqual(
-      verdicts.filter(([, verdict]) => verdict === "valid"),
+      verdicts.filter(([, small, largest]) => small !== "valid" || largest === "valid"),
       [],
     );
   });

@@ -127,6 +127,7 @@ describe("the callback route is credential-only and every other route stays clos
       }),
     );
 
+    assert.notEqual(answers.length, 0);
     assert.deepEqual(
       answers.filter(({ status, read }) => status !== 401 || read),
       [],
@@ -157,6 +158,7 @@ describe("the callback route is credential-only and every other route stays clos
       }),
     );
 
+    assert.notEqual(answers.length, 0);
     assert.deepEqual(
       answers.filter(({ status, answer, refusal }) => status !== 405 || answer !== refusal),
       [],

@@ -35,6 +35,22 @@ it("refuses a statement that reads a list or a table again for every row", () =>
       "delete from books where not exists (select 1 from loans as lent where lent.book_id = books.id)",
       "SCAN lent: this subquery reads the whole table",
     ],
+    [
+      "select id from books where exists (select 1 from loans where book_id < books.id)",
+      "SCAN loans EXISTS: this subquery reads the whole table",
+    ],
+    [
+      "select id, (select count(*) from loans where book_id = books.id) from books",
+      "SCAN loans: this subquery reads the whole table",
+    ],
+    [
+      "select id from books order by (select count(*) from loans where book_id = books.id)",
+      "SCAN loans: this subquery reads the whole table",
+    ],
+    [
+      "update books set title = 'lent' where id in (select book_id from loans where shelf_id = books.shelf_id)",
+      "SCAN loans: this subquery reads the whole table",
+    ],
   ] as const) {
     const [found = ""] = rescansOf(database, [statement]);
 

@@ -74,6 +74,8 @@ describe("a page of a long list costs a page, not the library", () => {
     });
     const { next } = await instance.read("GET", path, PageSchema);
 
+    assert.notEqual(statements.length, 0, `${path}: no statement was seen, so no plan is judged`);
+
     return { next, statements };
   }
 
