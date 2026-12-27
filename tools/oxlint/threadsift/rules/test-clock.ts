@@ -4,9 +4,14 @@ import type { Context, ESTree } from "@oxlint/plugins";
 import {
   ancestorsOf,
   calledName,
+  constantOf,
   functionAround,
   initOf,
+  isFunction,
   methodOf,
+  nameOf,
+  namedBy,
+  readsOf,
   receiverOf,
 } from "../shared/test-syntax.ts";
 
@@ -46,37 +51,105 @@ function runsAtCollection(node: Node): boolean {
   return name?.type === "Identifier" && COLLECTS.test(name.name) && runsAtCollection(around);
 }
 
-function isWholeValue(node: Node): boolean {
-  const { parent } = node;
+const TO_TEXT = new Set(["toString", "toFixed", "padStart", "replace", "replaceAll"]);
 
-  if (parent?.type === "TemplateLiteral") {
-    return parent.quasis.every(({ value }) => !/\s/u.test(value.raw));
+const SAME_NUMBER = new Set(["Number", "getTime", "valueOf", "floor", "round", "trunc"]);
+
+const IDENTITY = /(?:^id|Id|ID|[sS]lug|[tT]ag)$/u;
+
+const MAX_FLOWS = 3;
+
+function hasSpace(node: Node): boolean {
+  if (node.type === "TemplateLiteral") {
+    return node.quasis.some(({ value }) => /\s/u.test(value.raw));
   }
 
+  return node.type === "Literal" && typeof node.value === "string" && /\s/u.test(node.value);
+}
+
+function isTextual(node: Node): boolean {
   return (
-    parent?.type === "ReturnStatement" ||
-    parent?.type === "VariableDeclarator" ||
-    (parent?.type === "ArrowFunctionExpression" && parent.body === node)
+    node.type === "TemplateLiteral" ||
+    (node.type === "Literal" && typeof node.value === "string") ||
+    (node.type === "BinaryExpression" &&
+      node.operator === "+" &&
+      (isTextual(node.left) || isTextual(node.right)))
   );
 }
 
-function isText(node: Node): Node | null {
+function namesIdentity(node: Node | null): boolean {
+  return IDENTITY.test(nameOf(node) ?? "");
+}
+
+function isIdentityIn(context: Context, node: Node, isText: boolean, depth = 0): boolean {
   const { parent } = node;
 
-  if (parent?.type === "TemplateLiteral") return node;
+  if (parent === null) return false;
 
-  if (parent?.type === "CallExpression" && calledName(parent) === "String") return parent;
+  const goOn = (next: Node, text = isText) => isIdentityIn(context, next, text, depth);
 
-  if (parent?.type === "MemberExpression" && methodOf(parent.parent) === "toString") {
-    return parent.parent;
+  if (parent.type === "TemplateLiteral") return !hasSpace(parent);
+
+  if (parent.type === "BinaryExpression") {
+    const other = parent.left === node ? parent.right : parent.left;
+
+    if (parent.operator === "/" && other.type === "Literal") return goOn(parent);
+
+    return parent.operator === "+" && (isText || isTextual(other)) && !hasSpace(other)
+      ? isTextual(other) || goOn(parent, true)
+      : false;
   }
 
-  return null;
+  if (parent.type === "CallExpression" && parent.callee !== node) {
+    const name = calledName(parent) ?? "";
+
+    if (name === "String") return goOn(parent, true);
+
+    return SAME_NUMBER.has(name) && goOn(parent);
+  }
+
+  if (parent.type === "MemberExpression" && parent.object === node) {
+    const name = methodOf(parent.parent) ?? "";
+
+    if (TO_TEXT.has(name)) return goOn(parent.parent, true);
+
+    if (name === "toISOString") return goOn(parent.parent);
+
+    return SAME_NUMBER.has(name) && goOn(parent.parent);
+  }
+
+  if (parent.type === "Property") return parent.value === node && namesIdentity(parent.key);
+
+  const around = parent.type === "ReturnStatement" ? functionAround(node) : parent;
+
+  if (around !== null && isFunction(around)) {
+    return isText || namesIdentity(namedBy(around));
+  }
+
+  if (parent.type !== "VariableDeclarator") return false;
+
+  return (
+    isText ||
+    namesIdentity(parent.id) ||
+    (depth < MAX_FLOWS &&
+      readsOf(context, parent.id).some((read) => isIdentityIn(context, read, isText, depth + 1)))
+  );
+}
+
+function isToday(node: ESTree.NewExpression): boolean {
+  return (
+    node.arguments.length === 0 && node.callee.type === "Identifier" && node.callee.name === "Date"
+  );
 }
 
 function isElapsed(context: Context, node: Node, depth = 0): boolean {
   if (node.type === "BinaryExpression" && node.operator === "-") {
-    return NOW.test(context.sourceCode.getText(node));
+    if (node.left.type === "BinaryExpression" && isElapsed(context, node.left, depth)) return true;
+
+    return (
+      (readsClock(context, node.left) && !isDuration(context, node.right)) ||
+      (readsClock(context, node.right) && !isDuration(context, node.left))
+    );
   }
 
   if (node.type === "CallExpression") {
@@ -86,6 +159,20 @@ function isElapsed(context: Context, node: Node, depth = 0): boolean {
   const init = depth === 0 ? initOf(context, node) : null;
 
   return init !== null && isElapsed(context, init, 1);
+}
+
+function isDuration(context: Context, node: Node): boolean {
+  return (
+    typeof constantOf(context, node) === "number" || /^[A-Z][A-Z\d_]*$/u.test(nameOf(node) ?? "")
+  );
+}
+
+function readsClock(context: Context, node: Node): boolean {
+  if (NOW.test(context.sourceCode.getText(node))) return true;
+
+  const init = initOf(context, node);
+
+  return init !== null && NOW.test(context.sourceCode.getText(init));
 }
 
 function smallerSide({ left, operator, right }: ESTree.BinaryExpression): Node | null {
@@ -124,11 +211,14 @@ export const testClockRule = defineRule({
   },
   createOnce(context) {
     return {
+      NewExpression(node) {
+        if (isToday(node) && isIdentityIn(context, node, false)) {
+          context.report({ node, messageId: "id" });
+        }
+      },
       CallExpression(node) {
         if (isNow(node)) {
-          const text = isText(node);
-
-          if (text !== null && isWholeValue(text)) context.report({ node, messageId: "id" });
+          if (isIdentityIn(context, node, false)) context.report({ node, messageId: "id" });
 
           if (runsAtCollection(node)) context.report({ node, messageId: "loaded" });
 

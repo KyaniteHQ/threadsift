@@ -51,6 +51,8 @@ const LOCATOR_ACTIONS = new Set([
 
 const VISIBLE = /:visible\b/u;
 
+const ONLY_ONE = /^["'`](?:html|body|:root|(?:\w+)?#[\w-]+)["'`]$/u;
+
 const PAGE_TYPE = /:\s*(?:Readonly<)?Page\b/u;
 
 function isPage(context: Context, node: Node | null): boolean {
@@ -69,6 +71,18 @@ function isPage(context: Context, node: Node | null): boolean {
   const [definition] = variableOf(context, node)?.identifiers ?? [];
 
   return definition !== undefined && PAGE_TYPE.test(context.sourceCode.getText(definition));
+}
+
+function isPageWide(context: Context, node: Node | null): boolean {
+  if (isPage(context, node)) return true;
+
+  return (
+    node?.type === "CallExpression" &&
+    methodOf(node) === "locator" &&
+    !isNarrowed(node) &&
+    !VISIBLE.test(context.sourceCode.getText(node)) &&
+    isPageWide(context, receiverOf(node))
+  );
 }
 
 function isPattern(context: Context, value: Node): boolean {
@@ -189,13 +203,14 @@ export const playwrightLocatorRule = defineRule({
           context.report({ node, messageId: "announced" });
         }
 
-        if (name !== "locator" || !isPage(context, receiver) || isNarrowed(node)) return;
+        if (name !== "locator" || !isPageWide(context, receiver) || isNarrowed(node)) return;
 
         const [selector] = node.arguments;
 
         if (
           selector !== undefined &&
           !VISIBLE.test(context.sourceCode.getText(selector)) &&
+          !ONLY_ONE.test(context.sourceCode.getText(selector)) &&
           isUsedStrictly(context, node)
         ) {
           context.report({ node, messageId: "hiddenCopy" });

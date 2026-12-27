@@ -57,6 +57,22 @@ tester.run("test-cleanup", testCleanupRule, {
       code: "const ended = await Promise.allSettled(ids.map((id) => files.delete(id)));",
       filename: inTest,
     },
+    {
+      code: 'import { createServer } from "node:http"; import { once } from "node:events"; async function serve(run) { const server = createServer(); try { await run(); } finally { server.close(); await once(server, "close"); } }',
+      filename: inTest,
+    },
+    {
+      code: 'afterAll(async () => { const ended = await Promise.allSettled([first.close(), second.close()]); assert.deepEqual(ended.filter(({ status }) => status === "rejected"), []); });',
+      filename: inTest,
+    },
+    {
+      code: 'it("reads", async () => { const reader = await opened(); reader.end(); });',
+      filename: inTest,
+    },
+    {
+      code: 'it("asks", async () => { const answers = await Promise.all(paths.map((path) => send(path))); });',
+      filename: inTest,
+    },
   ],
   invalid: [
     {
@@ -102,12 +118,47 @@ tester.run("test-cleanup", testCleanupRule, {
     {
       code: "const server = createServer(); server.close();",
       filename: inTest,
-      errors: [{ messageId: "server" }],
+      errors: [{ messageId: "ignored" }],
     },
     {
       code: "await Promise.all(screens.map((screen) => screen.close()));",
       filename: inTest,
       errors: [{ messageId: "firstFailure" }],
+    },
+    {
+      code: 'import { createServer as plain } from "node:http"; const server = plain(); server.close();',
+      filename: inTest,
+      errors: [{ messageId: "ignored" }],
+    },
+    {
+      code: 'import http from "node:http"; class Origin { server = http.createServer(); stop() { this.server.close(); } }',
+      filename: inTest,
+      errors: [{ messageId: "ignored" }],
+    },
+    {
+      code: "let origin; beforeAll(async () => { origin = await listening(answer); }); afterAll(() => { origin.stop(); });",
+      filename: inTest,
+      errors: [{ messageId: "ignored" }],
+    },
+    {
+      code: "async function read(tab) { try { await tab.read(); } finally { void tab.close().catch(() => null); } }",
+      filename: inTest,
+      errors: [{ messageId: "ignored" }],
+    },
+    {
+      code: "afterAll(() => Promise.all([origin.stop(), app.close()]));",
+      filename: inTest,
+      errors: [{ messageId: "firstFailure" }],
+    },
+    {
+      code: 'it("reads", async () => { try { await run(); } finally { await Promise.all(made.map(removeOne)); } });',
+      filename: inTest,
+      errors: [{ messageId: "firstFailure" }],
+    },
+    {
+      code: 'function log(file) { const db = new DatabaseSync(file); db.exec("pragma busy_timeout = 1"); return db; }',
+      filename: inTest,
+      errors: [{ messageId: "handedOut" }],
     },
   ],
 });
@@ -123,6 +174,18 @@ tester.run("test-clock", testClockRule, {
       filename: inTest,
     },
     { code: 'it("prints", () => { report(`ended after ${Date.now()} ms`); });', filename: inTest },
+    {
+      code: 'it("saves", () => { const savedAt = new Date().toISOString(); store({ savedAt, seenAt: Date.now() }); });',
+      filename: inTest,
+    },
+    {
+      code: 'it("orders", () => { const now = Date.now(); const earlier = now - 5000; assert.ok(earlier < now); });',
+      filename: inTest,
+    },
+    {
+      code: "it('waits', () => { const due = `state = 'queued' and next_attempt_at <= ${Date.now()}`; read(due); });",
+      filename: inTest,
+    },
   ],
   invalid: [
     {
@@ -137,6 +200,26 @@ tester.run("test-clock", testClockRule, {
     },
     {
       code: 'it("ends", () => { const from = performance.now(); run(); assert.ok(performance.now() - from < 200); });',
+      filename: inTest,
+      errors: [{ messageId: "elapsed" }],
+    },
+    {
+      code: 'it("saves", () => { const at = Date.now(); save("page-" + at); });',
+      filename: inTest,
+      errors: [{ messageId: "id" }],
+    },
+    {
+      code: "function item() { const id = Date.now(); return { id }; }",
+      filename: inTest,
+      errors: [{ messageId: "id" }],
+    },
+    {
+      code: "function folder(base) { return `${base}/${new Date().getTime()}`; }",
+      filename: inTest,
+      errors: [{ messageId: "id" }],
+    },
+    {
+      code: 'it("is due", () => { const expected = Date.now() + 1000; assert.ok(Math.abs(job.due - expected) < 500); });',
       filename: inTest,
       errors: [{ messageId: "elapsed" }],
     },
@@ -166,6 +249,35 @@ tester.run("test-proof", testProofRule, {
     },
     {
       code: "async function read(path) { const response = await fetch(path); assert.equal(response.status, 200); return response.json(); }",
+      filename: inTest,
+    },
+    { code: 'it("counts", () => { assert.equal(rows[0]?.n ?? 0, 3); });', filename: inTest },
+    {
+      code: 'it("finds", () => { const entry = list.find(isWanted); assert.equal(entry?.name, "x"); assert.equal(entry?.error, undefined); });',
+      filename: inTest,
+    },
+    {
+      code: 'it("aligns", () => { assert.ok(Math.abs(left - right) < 2); expect(Math.abs(top - bottom)).toBeLessThan(2); });',
+      filename: inTest,
+    },
+    {
+      code: 'it("asks", async () => { const { calls } = await run(); assert.equal(calls, 2); assert.ok(calls < 3); });',
+      filename: inTest,
+    },
+    {
+      code: 'it("asks", () => { expect(ask).toHaveBeenCalled(); expect(ask.mock.calls.length).toBeLessThan(5); });',
+      filename: inTest,
+    },
+    {
+      code: 'it("deletes", async () => { const gone = await request.delete(path); expect([204, 404]).toContain(gone.status()); });',
+      filename: inTest,
+    },
+    {
+      code: 'it("refuses", async () => { const answers = await both(); assert.deepEqual(answers.map(({ status }) => status).toSorted(), [200, 409]); });',
+      filename: inTest,
+    },
+    {
+      code: 'it("fails", async () => { await expect(run()).rejects.toThrow(TypeError); });',
       filename: inTest,
     },
   ],
@@ -216,6 +328,96 @@ tester.run("test-proof", testProofRule, {
       filename: inTest,
       errors: [{ messageId: "unreadStatus" }],
     },
+    {
+      code: 'it("counts", () => { const left = rows[0]?.n || 0; expect(left).toBeLessThanOrEqual(0); });',
+      filename: inTest,
+      errors: [{ messageId: "absent" }],
+    },
+    {
+      code: 'it("hides", () => { const said = (row.error ?? "").includes("secret"); assert.equal(said, false); });',
+      filename: inTest,
+      errors: [{ messageId: "absent" }],
+    },
+    {
+      code: 'it("ends", () => { assert.notEqual(jobs.at(-1)?.state, "failed"); });',
+      filename: inTest,
+      errors: [{ messageId: "absent" }],
+    },
+    {
+      code: 'it("reads", async () => { const note = await noteOf(1); if (!note) return; assert.equal(note.body, "x"); });',
+      filename: inTest,
+      errors: [{ messageId: "absent" }],
+    },
+    {
+      code: 'it("reads", async () => { const note = await noteOf(1); if (note) { assert.equal(note.body, "x"); } });',
+      filename: inTest,
+      errors: [{ messageId: "absent" }],
+    },
+    {
+      code: 'const hidden = await page.evaluate(() => { const bar = document.querySelector("nav"); if (bar === null) return []; return [...bar.children]; });',
+      filename: inTest,
+      errors: [{ messageId: "absent" }],
+    },
+    {
+      code: 'it("asks", async () => { let asked = 0; serve(() => { asked += 1; }); await run(); assert.ok(asked <= 2); });',
+      filename: inTest,
+      errors: [{ messageId: "onlyAtMost" }],
+    },
+    {
+      code: 'it("asks", async () => { const { calls } = await run(); expect(calls).not.toBeGreaterThan(3); });',
+      filename: inTest,
+      errors: [{ messageId: "onlyAtMost" }],
+    },
+    {
+      code: 'it("asks", () => { assert.equal(seen.size < 3, true); });',
+      filename: inTest,
+      errors: [{ messageId: "onlyAtMost" }],
+    },
+    {
+      code: 'it("fails", async () => { await assert.rejects(run(), "must fail"); });',
+      filename: inTest,
+      errors: [{ messageId: "anyError" }],
+    },
+    {
+      code: 'it("fails", async () => { await expect(run()).rejects.toThrow(); });',
+      filename: inTest,
+      errors: [{ messageId: "anyError" }],
+    },
+    {
+      code: 'it("fails", async () => { let failed = false; try { await run(); } catch { failed = true; } assert.ok(failed); });',
+      filename: inTest,
+      errors: [{ messageId: "anyError" }],
+    },
+    {
+      code: 'it("fails", async () => { const ended = await run().catch(() => "failed"); assert.equal(ended, "failed"); });',
+      filename: inTest,
+      errors: [{ messageId: "anyError" }],
+    },
+    {
+      code: "const only = isLinux ? it : it.skip;",
+      filename: inTest,
+      errors: [{ messageId: "skipped" }],
+    },
+    {
+      code: 'const REFUSED = new Set([401, 403]); it("refuses", async () => { const { status } = await send(); assert.ok(REFUSED.has(status)); });',
+      filename: inTest,
+      errors: [{ messageId: "eitherStatus" }],
+    },
+    {
+      code: 'const isRefusal = (status) => status === 401 || status === 403; it("refuses", async () => { const answer = await send(); assert.ok(isRefusal(answer.status)); });',
+      filename: inTest,
+      errors: [{ messageId: "eitherStatus" }],
+    },
+    {
+      code: 'it("refuses", async () => { const answer = await send(); expect(answer.status).toBeGreaterThanOrEqual(400); });',
+      filename: inTest,
+      errors: [{ messageId: "eitherStatus" }],
+    },
+    {
+      code: 'it("refuses", async () => { const answer = await send(); if (answer.status !== 404 && answer.status !== 410) assert.fail(answer.body); });',
+      filename: inTest,
+      errors: [{ messageId: "eitherStatus" }],
+    },
   ],
 });
 
@@ -244,6 +446,26 @@ tester.run("test-wait", testWaitRule, {
     { code: "await inOrder(links, (link) => paste(link));", filename: inTest },
     {
       code: "for (let n = 0; n < 3 && !answer.ok; n += 1) { answer = await ask(); await pause(100); }",
+      filename: inTest,
+    },
+    {
+      code: "async function each(paths) { for (let n = 0; n < paths.length; n += 1) { const answer = await fetch(paths[n]); if (!answer.ok) return n; } }",
+      filename: inTest,
+    },
+    {
+      code: "async function pages() { let cursor = null; do { const page = await listed(cursor); cursor = page.next; } while (cursor !== null); }",
+      filename: inTest,
+    },
+    {
+      code: 'const both = await Promise.all(["a", "b"].map((slug) => settledItem(slug)));',
+      filename: inTest,
+    },
+    {
+      code: "async function served(url, end) { while (Date.now() < end) { if ((await fetch(url, { signal: AbortSignal.timeout(500) })).ok) return; await new Promise((done) => setTimeout(done, 10)); } }",
+      filename: inTest,
+    },
+    {
+      code: 'await until("swept", () => { db.exec("update scheduled_runs set last_run_at = 0"); return done(); });',
       filename: inTest,
     },
   ],
@@ -287,6 +509,56 @@ tester.run("test-wait", testWaitRule, {
       code: "let answer = await ask(); for (let n = 0; n < 3 && !answer.ok; n += 1) { answer = await ask(); }",
       filename: inTest,
       errors: [{ messageId: "retry" }],
+    },
+    {
+      code: "async function asked(url, left = 3) { const answer = await fetch(url); if (!answer.ok && left > 0) return asked(url, left - 1); return answer; }",
+      filename: inTest,
+      errors: [{ messageId: "retry" }],
+    },
+    {
+      code: "async function asked(url) { for (let n = 0; n < 3; n += 1) { try { return await fetch(url); } catch (error) { last = error; } } throw last; }",
+      filename: inTest,
+      errors: [{ messageId: "retry" }],
+    },
+    {
+      code: "async function asked(url) { let answer = await fetch(url); if (!answer.ok) answer = await fetch(url); return answer; }",
+      filename: inTest,
+      errors: [{ messageId: "retry" }],
+    },
+    {
+      code: "const asked = (run) => run().catch(() => run());",
+      filename: inTest,
+      errors: [{ messageId: "retry" }],
+    },
+    {
+      code: 'async function served(url, end) { for (;;) { const answer = await fetch(url); if (answer.ok) return; if (Date.now() > end) throw new Error("late"); await new Promise((done) => setTimeout(done, 10)); } }',
+      filename: inTest,
+      errors: [{ messageId: "unbounded" }],
+    },
+    {
+      code: "await vi.waitFor(async () => { await db.update(jobs).set({ due: 0 }).where(eq(jobs.id, id)); assert.ok(done()); });",
+      filename: inTest,
+      errors: [{ messageId: "writes" }],
+    },
+    {
+      code: 'const hurry = () => { db.exec("update jobs set due = 0"); };\nawait expect(async () => { hurry(); expect(rows()).toEqual([]); }).toPass();',
+      filename: inTest,
+      errors: [{ messageId: "writes" }],
+    },
+    {
+      code: "await Promise.all(ids.map((id) => settledItem(id)));",
+      filename: inTest,
+      errors: [{ messageId: "together" }],
+    },
+    {
+      code: "async function fill() { const waiting = []; for (let n = 0; n < 40; n += 1) waiting.push(settledItem(n)); await Promise.all(waiting); }",
+      filename: inTest,
+      errors: [{ messageId: "together" }],
+    },
+    {
+      code: 'async function fill() { await Promise.all(links.map((url) => send("POST", url))); await until("ready", ready); }',
+      filename: inTest,
+      errors: [{ messageId: "together" }],
     },
   ],
 });

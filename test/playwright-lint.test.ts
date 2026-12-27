@@ -39,6 +39,8 @@ tester.run("playwright-locator", playwrightLocatorRule, {
     },
     { code: 'await expect(page.locator(".toast")).toHaveCount(0);', filename: inSmoke },
     { code: 'await row.getByRole("button", { name: "Save" }).click();', filename: inSmoke },
+    { code: 'await page.locator("html").evaluate((root) => root.lang);', filename: inSmoke },
+    { code: 'await page.locator("#app").click();', filename: inSmoke },
   ],
   invalid: [
     {
@@ -63,6 +65,11 @@ tester.run("playwright-locator", playwrightLocatorRule, {
     },
     {
       code: 'async function shown({ page }) { await page.locator(".log-row").click(); }',
+      filename: inSmoke,
+      errors: [{ messageId: "hiddenCopy" }],
+    },
+    {
+      code: 'await page.locator(".reader").locator(".head").click();',
       filename: inSmoke,
       errors: [{ messageId: "hiddenCopy" }],
     },
@@ -96,6 +103,22 @@ tester.run("playwright-measure", playwrightMeasureRule, {
       filename: inSmoke,
     },
     { code: "const at = list.getBoundingClientRect();", filename: inSmoke },
+    {
+      code: 'import { expect } from "@playwright/test";\nasync function gap(page) { await page.evaluate(() => document.fonts.ready); return page.evaluate(() => { const [one, two] = document.querySelectorAll("p"); return two.offsetTop - one.offsetTop; }); }',
+      filename: inSmoke,
+    },
+    {
+      code: 'import { expect } from "@playwright/test";\nasync function wide(page) { await page.evaluate(() => document.fonts.ready); const width = await page.evaluate(() => document.body.scrollWidth); expect(width).toBe(390); const height = await page.evaluate(() => document.body.scrollHeight); expect(height).toBe(800); }',
+      filename: inSmoke,
+    },
+    {
+      code: 'import { expect } from "@playwright/test";\nasync function moved(page) { await page.evaluate(() => document.fonts.ready); await page.keyboard.press("End"); await expect(last).toBeInViewport(); const top = await list.evaluate((each) => each.scrollTop); expect(top).toBe(9); }',
+      filename: inSmoke,
+    },
+    {
+      code: 'import { expect } from "@playwright/test";\nasync function scrolled(page) { await page.evaluate(() => { document.body.scrollTop = 120; }); }',
+      filename: inSmoke,
+    },
   ],
   invalid: [
     {
@@ -143,6 +166,26 @@ tester.run("playwright-measure", playwrightMeasureRule, {
       filename: inSmoke,
       errors: [{ messageId: "split" }],
     },
+    {
+      code: 'import { expect } from "@playwright/test";\nconst topOf = async (target) => (await target.boundingBox()).y;\nasync function level(page) { await page.evaluate(() => document.fonts.ready); expect(await topOf(label)).toBe(await topOf(field)); }',
+      filename: inSmoke,
+      errors: [{ messageId: "split" }],
+    },
+    {
+      code: 'import { expect } from "@playwright/test";\nasync function level(page) { await page.evaluate(() => document.fonts.ready); const [one, two] = await Promise.all([label.boundingBox(), field.boundingBox()]); expect(one.y).toBe(two.y); }',
+      filename: inSmoke,
+      errors: [{ messageId: "split" }],
+    },
+    {
+      code: 'import { expect } from "@playwright/test";\nasync function moved(page) { await page.evaluate(() => document.fonts.ready); await page.keyboard.press("End"); const top = await list.evaluate((each) => each.scrollTop); expect(top).toBe(9); }',
+      filename: inSmoke,
+      errors: [{ messageId: "moving" }],
+    },
+    {
+      code: 'import { expect } from "@playwright/test";\nasync function opened(page) { await page.evaluate(() => document.fonts.ready); await link.click(); const box = await row.boundingBox(); expect(box.y).toBe(9); }',
+      filename: inSmoke,
+      errors: [{ messageId: "moving" }],
+    },
   ],
 });
 
@@ -173,6 +216,22 @@ tester.run("playwright-step-order", playwrightStepOrderRule, {
     { code: 'await request.post("/api/sweep", { data: {} });', filename: inSmoke },
     {
       code: "async function onPhone(page, run) { await page.setViewportSize(PHONE); try { await run(); } finally { await page.setViewportSize(DESKTOP); } }",
+      filename: inSmoke,
+    },
+    {
+      code: 'const answered = page.waitForResponse("**/api"); held.resolve(); await answered; await expect(row).toHaveCount(0);',
+      filename: inSmoke,
+    },
+    {
+      code: "await route.fulfill({ status: 500 }); await expect(row).toHaveCount(0);",
+      filename: inSmoke,
+    },
+    {
+      code: 'await page.goto("/"); await expect(main).toBeVisible(); const at = Date.now(); await page.clock.runFor(at); await page.clock.runFor(10);',
+      filename: inSmoke,
+    },
+    {
+      code: 'await request.fetch("/api/look"); await request.fetch("/api/look", { method: "POST", data: {} }); await request.delete("/api/look", { headers: { origin } });',
       filename: inSmoke,
     },
   ],
@@ -216,6 +275,41 @@ tester.run("playwright-step-order", playwrightStepOrderRule, {
       code: "async function wideFlow(page) { await page.setViewportSize(WIDE); await steps(page); }",
       filename: inSmoke,
       errors: [{ messageId: "viewport" }],
+    },
+    {
+      code: "let go; const gate = new Promise((resolve) => { go = resolve; }); async function flow() { go(); await expect(row).toHaveCount(0); }",
+      filename: inSmoke,
+      errors: [{ messageId: "released" }],
+    },
+    {
+      code: "const { promise, resolve: open } = Promise.withResolvers(); async function flow() { open(); await page.evaluate(frame); }",
+      filename: inSmoke,
+      errors: [{ messageId: "released" }],
+    },
+    {
+      code: "void held[0]?.fulfill({ status: 409 }); await expect(row).toBeVisible();",
+      filename: inSmoke,
+      errors: [{ messageId: "dropped" }],
+    },
+    {
+      code: 'await page.goto("/"); const at = Date.now(); await page.clock.pauseAt(at);',
+      filename: inSmoke,
+      errors: [{ messageId: "pause" }],
+    },
+    {
+      code: 'async function home(page) { await page.goto("/"); }\nasync function flow(page) { await home(page); await expect(page).toHaveURL("/"); await page.clock.fastForward(5000); }',
+      filename: inSmoke,
+      errors: [{ messageId: "pause" }],
+    },
+    {
+      code: 'await request.post("/api/look", { headers: { accept: "text/plain" } });',
+      filename: inSmoke,
+      errors: [{ messageId: "body" }],
+    },
+    {
+      code: 'async function gone(api: APIRequestContext) { await api.fetch("/api/look", { method: "DELETE" }); }',
+      filename: inSmoke,
+      errors: [{ messageId: "body" }],
     },
   ],
 });
