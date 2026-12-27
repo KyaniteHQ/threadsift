@@ -1,6 +1,7 @@
 import { useLayoutEffect, useState } from "react";
 import type { RefObject } from "react";
 
+import { NOTHING } from "../../../src/core/contract/nothing.ts";
 import { pixelsOf } from "../base/css-length.ts";
 
 const BANDS = ["phone", "narrow", "single", "medium", "wide"] as const;
@@ -21,21 +22,19 @@ export function useBands(root: RefObject<HTMLElement | null>): Array<string> {
   const [bands, setBands] = useState<Array<string>>([]);
   useLayoutEffect(() => {
     const element = root.current;
+
+    if (element === null) return NOTHING;
+
     let limits = readBreakpoints();
 
     const measure = (): void => {
-      if (element !== null) {
-        const next = bandsOf(element.clientWidth, limits);
-        setBands((previous) => (previous.join(" ") === next.join(" ") ? previous : next));
-      }
+      const next = bandsOf(element.clientWidth, limits);
+      setBands((previous) => (previous.join(" ") === next.join(" ") ? previous : next));
     };
 
     measure();
     const observer = new ResizeObserver(measure);
-
-    if (element !== null) {
-      observer.observe(element);
-    }
+    observer.observe(element);
 
     const remeasure = (): void => {
       limits = readBreakpoints();
