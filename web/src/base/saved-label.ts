@@ -35,13 +35,14 @@ export function dayLabel(at: number, now: number): string {
 }
 
 export function ageLabel(savedAt: number, now: number): string {
+  const sameYear = isSameYear(savedAt, now);
   const days = daysBetween(savedAt, now);
 
-  if (days === 0) {
+  if (sameYear && days === 0) {
     return "today";
   }
 
-  if (isSameYear(savedAt, now) && days > 0 && days < WEEK_DAYS) {
+  if (sameYear && days > 0 && days < WEEK_DAYS) {
     return `${days}d ago`;
   }
 

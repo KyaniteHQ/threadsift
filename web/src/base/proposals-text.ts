@@ -146,7 +146,7 @@ export const LOST_HIGHLIGHT_EFFECT = WORDS["highlight-lost"].effect;
 function aroundTopic(effect: string) {
   const [before = "", after = ""] = effect.split("{topic}");
 
-  return { before, after };
+  return { before, after } as const;
 }
 
 export const OVERVIEW_GAP_EFFECT = aroundTopic(WORDS["overview-gap"].effect);
