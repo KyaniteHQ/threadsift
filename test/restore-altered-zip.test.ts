@@ -1,0 +1,199 @@
+import assert from "node:assert/strict";
+
+import { afterAll, beforeAll, describe, it, vi } from "vitest";
+import { z } from "zod";
+
+import { listedKeys } from "../src/core/stored-files/file-pages.ts";
+import { exportedZip, savedLibrary } from "./export-restore-fixtures.ts";
+import { Instance } from "./instance.ts";
+import { outsideServer } from "./outside-server.ts";
+import { settledRestore, startedRestore } from "./restore-fixtures.ts";
+import { TEXT, entriesOf, linesOf, manifestOf, zipOf } from "./zip-fixtures.ts";
+import type { Entries } from "./zip-fixtures.ts";
+
+const RowSchema = z.record(z.string(), z.unknown());
+
+const ColumnSchema = z.object({ table: z.string(), name: z.string() });
+
+const IDS =
+  "select kept.name as \"table\", held.name from sqlite_schema as kept, pragma_table_info(kept.name) as held where kept.type = 'table' and ((held.pk = 1 and lower(held.type) = 'integer') or held.name in (select \"from\" from pragma_foreign_key_list(kept.name)))";
+
+const TEXTS =
+  "select kept.name as \"table\", held.name from sqlite_schema as kept, pragma_table_info(kept.name) as held where kept.name in ('highlights', 'notes', 'tags', 'topics') and lower(held.type) = 'text'";
+
+const FILE_KEYS =
+  "select file_key as key from media where file_key is not null union all select post_text_key from items where post_text_key is not null";
+
+const KeySchema = z.object({ key: z.string() });
+
+const RECORDS = /\/records\/(?<table>\w+)\.\d+\.jsonl$/u;
+
+const ITEM_FILE = /(?<root>^|[/"(])items\/(?<id>\d+)\//gu;
+
+const PICTURE = Uint8Array.fromBase64(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+);
+
+const ARTICLE = `<!doctype html><title>Pictured</title><article><p>Look: <img src="https://example.com/p.png" alt="A plan"></p>${"<p>What the site says about its own subject.</p>".repeat(20)}</article>`;
+
+const answered = (url: string) =>
+  url.endsWith(".png")
+    ? new Response(PICTURE, { headers: { "content-type": "image/png" } })
+    : new Response(ARTICLE, { headers: { "content-type": "text/html" } });
+
+function withRows(
+  entries: Entries,
+  change: (table: string, row: z.infer<typeof RowSchema>) => z.infer<typeof RowSchema>,
+): Entries {
+  return new Map(
+    Array.from(entries, ([name, bytes]) => {
+      const table = RECORDS.exec(name)?.groups?.["table"];
+
+      if (table === undefined) return [name, bytes];
+
+      const lines = linesOf(bytes).map(
+        (line) => `${JSON.stringify(change(table, RowSchema.parse(JSON.parse(line))))}\n`,
+      );
+
+      return [name, TEXT.encode(lines.join(""))];
+    }),
+  );
+}
+
+const oneLower = (text: string) =>
+  text.replaceAll(
+    ITEM_FILE,
+    (_, root: string, id: string) => `${root}items/${String(Number(id) - 1)}/`,
+  );
+
+const long = (key: string) => key.replace(/post-\d+-\d+\.md/u, `post-1-${"0".repeat(300)}.md`);
+
+async function faultsOf(zip: Uint8Array): Promise<ReadonlyArray<string> | null> {
+  const target = await Instance.start();
+
+  try {
+    await target.setUp();
+    await startedRestore(target, zip);
+
+    const first = await settledRestore(target, ["done", "failed", "paused"]);
+
+    if (first.state === "failed") return null;
+    if (first.state === "paused") return ["the Restore paused"];
+
+    const faults: Array<string> = [];
+    const stored = new Set([
+      ...(await listedKeys(target.core.files, "items/")),
+      ...target.database.rows(KeySchema, "select key from item_file_objects").map(({ key }) => key),
+    ]);
+
+    for (const { key } of target.database.rows(KeySchema, FILE_KEYS)) {
+      if (!stored.has(key)) faults.push(`${key} is not stored`);
+    }
+
+    const again = await entriesOf(await exportedZip(target));
+
+    for (const [table, { rows }] of Object.entries(manifestOf(again).tables)) {
+      const held = target.database.rowCount(table);
+
+      if (table !== "ai_tasks" && held !== rows) {
+        faults.push(`the next Export holds ${String(rows)} of ${String(held)} rows of ${table}`);
+      }
+    }
+
+    const second = await Instance.start();
+
+    try {
+      await second.setUp();
+      await startedRestore(second, zipOf(again));
+
+      const { state } = await settledRestore(second, ["done", "failed", "paused"]);
+
+      if (state !== "done") faults.push(`the zip of the next Export is ${state}`);
+    } finally {
+      await second.close();
+    }
+
+    return faults;
+  } finally {
+    await target.close();
+  }
+}
+
+describe("a Restore of a zip that no Export wrote", () => {
+  let source: Instance;
+  let entries: Entries;
+  let ids: ReadonlySet<string>;
+  let texts: ReadonlyArray<z.infer<typeof ColumnSchema>>;
+
+  beforeAll(async () => {
+    const site = await outsideServer(answered);
+
+    source = await Instance.start();
+    vi.spyOn(source.core.network, "get").mockImplementation(site.network.get);
+    await source.setUp();
+    await savedLibrary(source, { inlineText: 1, fileText: 1 });
+    await source.send("POST", "/api/items", { url: "https://example.com/pictured" });
+    await source.settledItem(3);
+    entries = await entriesOf(await exportedZip(source));
+    ids = new Set(
+      source.database.rows(ColumnSchema, IDS).map(({ table, name }) => `${table}.${name}`),
+    );
+    texts = source.database.rows(ColumnSchema, TEXTS);
+    await site.stop();
+  });
+
+  afterAll(() => source.close());
+
+  it("keeps every row and file of an unchanged zip through the next Export", async () => {
+    assert.deepEqual(await faultsOf(zipOf(entries)), []);
+  });
+
+  it("refuses ids that start at 0, or keeps them", async () => {
+    const lowered = withRows(entries, (table, row) => {
+      const cells = Object.entries(row).map(([name, cell]) => [
+        name,
+        typeof cell === "number" && ids.has(`${table}.${name}`) ? cell - 1 : cell,
+      ]);
+
+      return RowSchema.parse(JSON.parse(oneLower(JSON.stringify(Object.fromEntries(cells)))));
+    });
+    const renamed = new Map(Array.from(lowered, ([name, bytes]) => [oneLower(name), bytes]));
+
+    assert.deepEqual((await faultsOf(zipOf(renamed))) ?? [], []);
+  });
+
+  it("names no file that the zip lacks", async () => {
+    const without = new Map([...entries].filter(([name]) => !name.includes("/items/")));
+
+    assert.ok(without.size < entries.size);
+    assert.deepEqual((await faultsOf(zipOf(without))) ?? [], []);
+  });
+
+  it("stores no file name that the file store refuses", async () => {
+    const renamed = new Map(
+      Array.from(
+        withRows(entries, (_, row) => RowSchema.parse(JSON.parse(long(JSON.stringify(row))))),
+        ([name, bytes]) => [long(name), bytes],
+      ),
+    );
+
+    assert.deepEqual((await faultsOf(zipOf(renamed))) ?? [], []);
+  });
+
+  it("refuses an empty text of the owner, or keeps it", async () => {
+    const faults: Array<string> = [];
+
+    for (const { table, name } of texts) {
+      const emptied = withRows(entries, (each, row) =>
+        each === table ? { ...row, [name]: "" } : row,
+      );
+
+      for (const fault of (await faultsOf(zipOf(emptied))) ?? []) {
+        faults.push(`${table}.${name}: ${fault}`);
+      }
+    }
+
+    assert.ok(texts.length > 0);
+    assert.deepEqual(faults, []);
+  });
+});
