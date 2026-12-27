@@ -151,26 +151,14 @@ export async function detailsOfPage(
 ): Promise<Concluded> {
   const html = pages.readablePart(page.text);
 
-  if (link.kind !== "link") {
-    return titled(await pages.title(html, deadline), {
-      ...NO_BYLINE,
-      content: null,
-    });
-  }
+  const titleOnly = async (content: Content | null) =>
+    titled(await pages.title(html, deadline), { ...NO_BYLINE, content });
 
-  if (!isArticleCandidate(page)) {
-    return titled(await pages.title(html, deadline), {
-      ...NO_BYLINE,
-      content: NOT_AN_ARTICLE,
-    });
-  }
+  if (link.kind !== "link") return titleOnly(null);
 
-  if (page.cut || html !== page.text) {
-    return titled(await pages.title(html, deadline), {
-      ...NO_BYLINE,
-      content: TOO_LARGE_TO_READ,
-    });
-  }
+  if (!isArticleCandidate(page)) return titleOnly(NOT_AN_ARTICLE);
+
+  if (page.cut || html !== page.text) return titleOnly(TOO_LARGE_TO_READ);
 
   return articleDetails(await pages.article(page.text, page.url, deadline), page.url);
 }
