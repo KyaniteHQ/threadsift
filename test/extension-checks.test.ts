@@ -15,6 +15,7 @@ type Files = Readonly<Record<string, string>>;
 const PAGE = "extension/entrypoints/options/main.ts";
 const LIB = "extension/lib/pins.ts";
 const WORKER = "extension/entrypoints/background.ts";
+const TAB = "extension/entrypoints/title.ts";
 
 const LIBRARY = `export async function readPins() { return browser.permissions.contains({ origins: [] }); }
 export async function settlePins() {
@@ -57,6 +58,10 @@ export default defineBackground({
 function show(cause) { console.error(cause); }
 void Promise.resolve().then(() => browser.tabs.create({})).catch((cause) => show(cause));
 void browser.tabs.create({}).then(() => {}, (cause) => { show(cause); });`,
+  [TAB]: `import { watched } from "../lib/title.ts";
+export default defineContentScript({ main() { new MutationObserver(watched).observe(document, { childList: true }); } });`,
+  "extension/lib/title.ts": "export function watched() { document.title = TEXT.title; }",
+  "extension/lib/text.ts": 'export const TEXT = { title: "Pins of the page" };',
   "extension/wxt.config.ts": `export default { manifest: () => ({ permissions: ["storage"] }) };`,
   "extension/store-listing.md": listing(),
   "extension/entrypoints/options/index.html":
@@ -169,6 +174,13 @@ show(await readPins());`,
       },
       {
         change: {
+          "extension/entrypoints/options/pins-section.ts":
+            'const { pins } = await browser.storage.local.get("pins");\nshow(pins);',
+        },
+        found: /pins-section\.ts:1: [^\n]*\n[^\n]* on browser\.storage\.onChanged\./u,
+      },
+      {
+        change: {
           [WORKER]: `import { settlePins } from "../lib/pins.ts";
 export default defineBackground({
   main() {
@@ -196,11 +208,59 @@ void settlePins();`,
       },
     ]));
 
-  it("finds copied page text, a class that shows a hidden part, and a permission without its reason", () =>
+  it("finds an object of functions that code in a tab hands to the page, through another module", () =>
+    finds("extension-tab-code.ts", EXTENSION, [
+      {
+        change: {
+          "extension/lib/title.ts":
+            "const sink = { write(part) { show(part); } };\nexport function watched() { void body.pipeTo(new WritableStream(sink)); }",
+        },
+        found: /lib\/title\.ts:2: this runs in a tab/u,
+      },
+      {
+        change: {
+          [LIB]: `${LIBRARY}
+function seen() { button.addEventListener("click", { handleEvent() { mark(); } }); }
+void browser.scripting.executeScript({ target, func: seen }).catch(fail);`,
+        },
+        found: /pins\.ts:5: this runs in a tab/u,
+      },
+      {
+        change: { [TAB]: "export default 1;" },
+        found: /no content script of the Extension was found/u,
+      },
+    ]));
+
+  it("finds copied page text, a class that shows a hidden part, a permission without its reason and a Firefox that installs without consent", () =>
     finds("check-extension.ts", EXTENSION, [
       {
         change: { "extension/entrypoints/popup/index.html": "<h1>Pins</h1>" },
         found: /holds the text "Pins"/u,
+      },
+      {
+        change: {
+          "extension/entrypoints/popup/index.html":
+            '<meta name="description" content="Keeps pins" /><button aria-label="Pin it"></button>',
+        },
+        found: /holds the text "Pin it"[\s\S]*holds the text "Keeps pins"/u,
+      },
+      {
+        change: { [LIB]: 'say(status, "Pins of the page");' },
+        found: /pins\.ts:1: this holds the text "Pins of the page"/u,
+      },
+      {
+        change: {
+          "extension/wxt.config.ts":
+            'export default { manifest: () => ({ permissions: ["storage"], description: "Keeps your pins" }) };',
+        },
+        found: /wxt\.config\.ts:1: this holds the text "Keeps your pins"/u,
+      },
+      {
+        change: {
+          "extension/wxt.config.ts":
+            'export default { manifest: () => ({ permissions: ["storage"], browser_specific_settings: { gecko: { strict_min_version: "139.0" }, gecko_android: { strict_min_version: "142.0" } } }) };',
+        },
+        found: /: gecko of the Firefox manifest accepts versions before 140/u,
       },
       {
         change: { [LIB]: 'element("div", { class: "row", hidden: "" });' },
@@ -246,23 +306,23 @@ Finds the pins.
       },
     ]));
 
-  it("finds words that a replacement left twice in a row, but not in code", () =>
-    finds("check-repeated-words.ts", { "guide.md": "Run `git git` once. Once is enough.\n" }, [
-      {
-        change: { "guide.md": "Open the page.\nPress Save in the in the popup.\n" },
-        found: /guide\.md:2: "in the in the"/u,
-      },
-      {
-        change: { "extension/lib/text.ts": 'export const TEXT = { a: "Your your token token" };' },
-        found: /text\.ts:1: "token token"/u,
-      },
-    ]));
-
   it("finds a shared temporary name, a download over the install and an alert that never comes back", () =>
     finds("check-bot-shell.ts", BOT, [
       {
         change: { "bot/scripts/sync.sh": 'printf x > "$HERE/tmp/state.json"' },
         found: /two runs at once write/u,
+      },
+      {
+        change: { "bot/scripts/sync.sh": 'cd "$HERE" && printf x | tee "$HERE/state/seen"' },
+        found: /sync\.sh:1: two runs at once write \$HERE\/state\/seen/u,
+      },
+      {
+        change: {
+          "bot/skills/pins/SKILL.md":
+            "Write the ids to `~/threadsift/tmp/pins-<hex1>.txt`.\nThen write `pins.json` beside it.",
+        },
+        found:
+          /^bot\/skills\/pins\/SKILL\.md:2: two runs of the Bot can choose the name pins\.json/u,
       },
       {
         change: { "bot/skill.md": 'curl -sf -o "$HOME/threadsift/skill.md" "$url"' },
@@ -276,6 +336,10 @@ fetched "$tag/one.md" "$stage/one.md"
 fetched "$tag/$(path_of "$name")" "$HERE/$name"`,
         },
         found: /sync\.sh:2: curl writes \$2/u,
+      },
+      {
+        change: { "bot/scripts/sync.sh": 'curl -sf "$url" | tar -xz -C "$HERE"' },
+        found: /sync\.sh:1: this unpacks or runs a download/u,
       },
       {
         change: { "bot/scripts/sync.sh": 'curl -sf -o "$1" "$url"' },

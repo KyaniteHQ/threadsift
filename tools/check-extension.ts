@@ -6,11 +6,18 @@ import { z } from "zod";
 import { declarationRulesOf } from "./check-font-faces-css.ts";
 import { BROWSERS, EXTENSION, ROOT } from "./extension-files.ts";
 import type { Browser } from "./extension-files.ts";
+import { lineOf, moduleAt, modules, nodesIn, valueAt } from "./extension-modules.ts";
+import type { Module } from "./extension-modules.ts";
 
 const CONFIG = `${EXTENSION}/wxt.config.ts`;
 const LISTING = `${EXTENSION}/store-listing.md`;
 const PAGES = `${EXTENSION}/entrypoints/**/*.html`;
 const SOURCES = `${EXTENSION}/{lib,entrypoints}/**/*.ts`;
+const TEXTS = `${EXTENSION}/lib/text.ts`;
+const SPOKEN = /\b(?:aria-label|aria-description|title|alt|placeholder)="(?<text>[^"]*)"/gu;
+const DESCRIBES = /\b(?:name|property)="[^"]*(?:description|title|application-name)"/u;
+const PHRASE = /\p{L}{2,}[,.]? \p{L}+/u;
+const CONSENT_FROM = { gecko: 140, gecko_android: 142 } as const;
 const SHEETS = ["design/system/*.css", `${EXTENSION}/entrypoints/**/*.css`];
 
 const REASONS: Readonly<Record<Browser, string>> = {
@@ -31,6 +38,7 @@ const ManifestSchema = z.object({
         strict_min_version: z.string().optional(),
         data_collection_permissions: z.object({ required: Names, optional: Names }).optional(),
       }),
+      gecko_android: z.object({ strict_min_version: z.string().optional() }).optional(),
     })
     .optional(),
 });
@@ -54,20 +62,44 @@ function filesAt(patterns: string | ReadonlyArray<string>): ReadonlyArray<string
   return globSync(patterns, { cwd: ROOT }).toSorted();
 }
 
-function copiedTexts(): Array<string> {
-  return filesAt(PAGES).flatMap((path) => {
-    const words = read(path)
-      .replaceAll(/<script\b[^>]*>[\s\S]*?<\/script>/gu, "")
-      .replaceAll(/<[^>]*>/gu, "\n")
-      .split("\n")
-      .map((line) => line.trim())
-      .filter((line) => line !== "");
+function shownByPage(html: string): ReadonlyArray<string> {
+  const page = html.replaceAll(/<!--[\s\S]*?-->|<script\b[^>]*>[\s\S]*?<\/script>/gu, "");
+  const attributes = [...page.matchAll(SPOKEN)].map(({ groups }) => groups?.["text"] ?? "");
+  const described = [...page.matchAll(/<meta\b[^>]*>/gu)].flatMap(([tag]) =>
+    DESCRIBES.test(tag) ? [/\bcontent="(?<text>[^"]*)"/u.exec(tag)?.groups?.["text"] ?? ""] : [],
+  );
 
-    return words.map(
-      (text) =>
-        `${path}: the page holds the text "${text}", a second copy that stays behind when extension/lib/text.ts changes. Take it from TEXT, in the page's module or in PAGE_TITLES of ${CONFIG}.`,
-    );
+  return [...page.replaceAll(/<[^>]*>/gu, "\n").split("\n"), ...attributes, ...described].flatMap(
+    (text) => (/\p{L}/u.test(text) ? [text.trim()] : []),
+  );
+}
+
+function literalsIn(module: Module): ReadonlyArray<Readonly<{ text: string; line: number }>> {
+  return nodesIn(module.program).flatMap((node) => {
+    const text = node.type === "Literal" ? valueAt(node, "value") : null;
+
+    return typeof text === "string" ? [{ text, line: lineOf(module, node) }] : [];
   });
+}
+
+function copiedTexts(): Array<string> {
+  const texts = modules.get(TEXTS);
+  const owned = new Set((texts === undefined ? [] : literalsIn(texts)).map(({ text }) => text));
+  const inPages = filesAt(PAGES).flatMap((path) =>
+    shownByPage(read(path)).map((text) => ({ place: path, text })),
+  );
+  const inCode = [...modules.values(), moduleAt(CONFIG)].flatMap((module) =>
+    literalsIn(module).flatMap(({ text, line }) =>
+      module !== texts && PHRASE.test(text) && (owned.has(text) || module.path === CONFIG)
+        ? [{ place: `${module.path}:${String(line)}`, text }]
+        : [],
+    ),
+  );
+
+  return [...inPages, ...inCode].map(
+    ({ place, text }) =>
+      `${place}: this holds the text "${text}", a second copy that stays behind when ${TEXTS} changes. Take it from TEXT, in the page's module, in the manifest or in PAGE_TITLES of ${CONFIG}.`,
+  );
 }
 
 function classesOf(attributes: string): ReadonlyArray<string> {
@@ -163,13 +195,18 @@ function unexplained(browser: Browser, manifest: Readonly<Manifest>): Array<stri
 }
 
 function withoutMinimum(manifest: Readonly<Manifest>): Array<string> {
-  const gecko = manifest.browser_specific_settings?.gecko;
+  const settings = manifest.browser_specific_settings;
 
-  return gecko !== undefined && gecko.strict_min_version === undefined
-    ? [
-        `${CONFIG}: the Firefox manifest names no strict_min_version, so a Firefox that ignores one of its keys still installs the Extension. Set the first version that knows every key.`,
-      ]
-    : [];
+  return (["gecko", "gecko_android"] as const).flatMap((target) => {
+    const asked = settings?.[target];
+    const first = CONSENT_FROM[target];
+
+    return asked === undefined || Number(asked.strict_min_version?.split(".")[0] ?? 0) >= first
+      ? []
+      : [
+          `${CONFIG}: ${target} of the Firefox manifest accepts versions before ${String(first)}, which ignore data_collection_permissions and so install the Extension without asking for consent. Set strict_min_version to ${String(first)}.0 or later.`,
+        ];
+  });
 }
 
 function manifestProblems(browser: Browser, manifest: Readonly<Manifest>): Array<string> {

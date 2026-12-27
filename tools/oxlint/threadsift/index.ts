@@ -54,6 +54,7 @@ import { testCleanupRule } from "./rules/test-cleanup.ts";
 import { testClockRule } from "./rules/test-clock.ts";
 import { testProofRule } from "./rules/test-proof.ts";
 import { testWaitRule } from "./rules/test-wait.ts";
+import { storedAddressRule } from "./rules/stored-address.ts";
 import { traversalMarksItselfRule } from "./rules/traversal-marks-itself.ts";
 import { typedStorageRule } from "./rules/typed-storage.ts";
 
@@ -106,9 +107,9 @@ export default eslintCompatPlugin({
     "page-state-answers": pageStateAnswersRule,
     "extension-waits": extensionWaitsRule,
     "stable-page-parts": stablePagePartsRule,
+    "stored-address": storedAddressRule,
     "injected-function": injectedFunctionRule,
     "followed-media-query": followedMediaQueryRule,
-    "typed-storage": typedStorageRule,
     "picked-answer-fields": pickedAnswerFieldsRule,
     "static-import-source": staticImportSourceRule,
     "test-cleanup": testCleanupRule,

@@ -1,8 +1,10 @@
 import { defineRule } from "@oxlint/plugins";
-import type { ESTree } from "@oxlint/plugins";
+import type { Context, ESTree } from "@oxlint/plugins";
 
+import { definitionOf } from "../shared/bindings.ts";
 import {
   calledMember,
+  calledName,
   functionAround,
   isFunction,
   memberName,
@@ -11,16 +13,18 @@ import {
 
 type Node = ESTree.Node;
 
-const OUTSIDE_ANSWERS = new Set(["executeScript", "sendMessage"]);
+const OUTSIDE_ANSWERS = new Set(["executeScript", "sendMessage", "sendNativeMessage"]);
 const LISTENS = new Set(["addListener", "addEventListener"]);
 const DEADLINE = /[Dd]eadline|DEADLINE|[Tt]imeout|TIMEOUT|_MS$|[a-z]Ms$/u;
+
+const SHORTEST_DEADLINE_MS = 100;
 
 function hasTimer(scope: Node): boolean {
   return nodesIn(scope).some(
     (node) =>
-      node.type === "CallExpression" &&
-      node.callee.type === "Identifier" &&
-      node.callee.name === "setTimeout",
+      calledName(node) === "setTimeout" ||
+      calledMember(node) === "setTimeout" ||
+      (calledMember(node) === "timeout" && node.type === "CallExpression"),
   );
 }
 
@@ -29,7 +33,33 @@ function listens(scope: Node): boolean {
 }
 
 function namesDeadline(argument: Node): boolean {
-  return nodesIn(argument).some((node) => node.type === "Identifier" && DEADLINE.test(node.name));
+  return nodesIn(argument).some(
+    (node) =>
+      (node.type === "Identifier" && DEADLINE.test(node.name)) ||
+      (node.type === "Literal" &&
+        typeof node.value === "number" &&
+        node.value >= SHORTEST_DEADLINE_MS),
+  );
+}
+
+function runsOut(context: Context, node: Node): boolean {
+  return nodesIn(node).some((each) => {
+    if (each.type !== "Identifier") return hasTimer(each);
+
+    const made = DEADLINE.test(each.name) ? null : definitionOf(context, each)?.node;
+
+    return made === null || (made !== undefined && hasTimer(made));
+  });
+}
+
+function racesTimer(context: Context, list: ESTree.ArrayExpression, child: Node): boolean {
+  const { parent } = list;
+
+  return (
+    parent.type === "CallExpression" &&
+    ["race", "any"].includes(calledMember(parent) ?? "") &&
+    list.elements.some((each) => each !== null && each !== child && runsOut(context, each))
+  );
 }
 
 function valueOf(node: Node): Node {
@@ -49,7 +79,7 @@ function hasDeadlineBeside(call: ESTree.CallExpression, child: Node): boolean {
   );
 }
 
-function givenDeadline(call: Node): boolean {
+function givenDeadline(context: Context, call: Node): boolean {
   let child = call;
   let awaited = false;
 
@@ -58,7 +88,11 @@ function givenDeadline(call: Node): boolean {
 
     if (isFunction(parent)) awaited = false;
 
-    if (!awaited && parent.type === "CallExpression" && hasDeadlineBeside(parent, child)) {
+    if (
+      !awaited &&
+      ((parent.type === "CallExpression" && hasDeadlineBeside(parent, child)) ||
+        (parent.type === "ArrayExpression" && racesTimer(context, parent, child)))
+    ) {
       return true;
     }
 
@@ -109,7 +143,7 @@ export const extensionWaitsRule = defineRule({
 
         if (method === null) return;
 
-        if (OUTSIDE_ANSWERS.has(method) && !isDropped(node) && !givenDeadline(node)) {
+        if (OUTSIDE_ANSWERS.has(method) && !isDropped(node) && !givenDeadline(context, node)) {
           context.report({ node, messageId: "outside", data: { method } });
         }
 

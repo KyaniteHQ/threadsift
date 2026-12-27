@@ -61,17 +61,6 @@ function comesFromModule(context: Context, name: ESTree.IdentifierReference, fn:
   return start < fn.range[0] || start > fn.range[1];
 }
 
-function handsOverCallbacks(node: Node): node is ESTree.NewExpression {
-  return (
-    node.type === "NewExpression" &&
-    !(node.callee.type === "Identifier" && node.callee.name === "Promise") &&
-    node.arguments.some(
-      (argument) =>
-        argument.type === "ObjectExpression" && nodesIn(argument).some((each) => isFunction(each)),
-    )
-  );
-}
-
 function signalOf(call: ESTree.CallExpression): Node | null {
   const [, options] = call.arguments;
 
@@ -120,8 +109,6 @@ export const injectedFunctionRule = defineRule({
     messages: {
       outer:
         "The browser sends this function into the tab as text, without the module around it, so {{name}} does not exist there. Pass the value through args.",
-      callbacks:
-        "Firefox refuses the page access to callbacks inside an object that a content script makes (Permission denied to access property), so this fails in Firefox only. Read or loop by hand, as readInTab does with getReader().",
       unstoppable:
         "This request runs in the tab until its own deadline, also after the worker has called the work off, because no signal reaches into a tab. Join the deadline with a signal that an event from the worker aborts: AbortSignal.any([AbortSignal.timeout(...), cancelled.signal]).",
     },
@@ -135,8 +122,6 @@ export const injectedFunctionRule = defineRule({
 
         for (const node of nodesIn(fn)) {
           if (runsToItsDeadline(context, node)) context.report({ node, messageId: "unstoppable" });
-
-          if (handsOverCallbacks(node)) context.report({ node, messageId: "callbacks" });
 
           if (isReference(node) && comesFromModule(context, node, fn)) {
             context.report({ node, messageId: "outer", data: { name: node.name } });

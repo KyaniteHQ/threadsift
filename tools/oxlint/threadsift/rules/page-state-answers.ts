@@ -3,22 +3,17 @@ import type { ESTree } from "@oxlint/plugins";
 
 import {
   appliesNewest,
-  defersIn,
+  droppedEvents,
   pageOf,
-  startersOf,
-  startsPress,
-  stateGuards,
-  uncountedBy,
+  pressesOf,
+  refreshesOf,
+  sharesState,
+  stepsAside,
 } from "../shared/page-state.ts";
-import type { Late, Starter } from "../shared/page-state.ts";
-import { ownNodesOf } from "../shared/tree-walk.ts";
+import type { FunctionNode } from "../shared/tree-walk.ts";
 
-function nameNode({ fn }: Starter): ESTree.Node {
+function nameNode(fn: FunctionNode): ESTree.Node {
   return fn.type === "FunctionDeclaration" && fn.id !== null ? fn.id : fn;
-}
-
-function looksAgain({ settle }: Late): boolean {
-  return settle !== null && ownNodesOf(settle).some(({ type }) => type === "IfStatement");
 }
 
 export const pageStateAnswersRule = defineRule({
@@ -26,69 +21,62 @@ export const pageStateAnswersRule = defineRule({
     type: "problem",
     docs: {
       description:
-        "Refuse an answer that writes the state of an Extension page without a look at what happened while the page waited: a second press, a newer read, or an event during a press.",
+        "Keep the presses, reads and events of an Extension page out of each other's way: one press at a time, no older answer over a newer one, no event lost while a press works.",
     },
     messages: {
+      twice:
+        "A second press starts this beside the first one, because nothing refuses it while the first waits. Return first when the state says working and set that state before the wait, or disable the button before the wait.",
       start:
-        "{{name}} waits and then writes the state of this page, but it does not look at that state before it starts, so it runs beside a press that is still working. Return first when the state is working (deferWhileWorking().defer() keeps an event for later).",
+        "This read waits and then writes a state that a press also writes, so it runs into a press that is still working. Return first when the state is working (deferWhileWorking().defer() keeps the event for later).",
       newest:
         "This answer may be older than the state it replaces. Number the read with newestRequest() (extension/lib/newest-request.ts) before the wait, and write only when isNewest() says so.",
-      overtaken:
-        "{{other}} can change this state while the press waits, so this answer may be about the state before. Make {{other}} step aside while a press works, and let the press check afterwards whether something changed.",
       uncounted:
-        "A refresh that started before this press can write its older answer after the press ends. Call {{counter}}() in the press before it waits, so that isNewest() of the refresh says no.",
+        "A read that started before this press can write its older answer after the press ends. Call {{counter}}() in the press before it waits, so that isNewest() of the read says no.",
       dropped:
-        "This event returns while a press works and leaves no trace, so the page keeps showing what the event made untrue. Call defer() before the return, and let the press take() it.",
+        "This event returns while a press works and leaves no trace, so the page keeps showing what the event made untrue. Call defer() of deferWhileWorking() before the return, and let the press take() it.",
     },
   },
   createOnce(context) {
     return {
       Program(program) {
         const page = pageOf(program);
-        const starters = startersOf(page);
-        const blind = starters.filter(({ tests }) => !tests);
+        const presses = pressesOf(page);
+        const refreshes = refreshesOf(page, presses);
 
-        for (const starter of blind) {
-          context.report({
-            node: nameNode(starter),
-            messageId: "start",
-            data: { name: starter.name },
-          });
-        }
-
-        for (const starter of starters) {
-          const { name, late, presses } = starter;
-          const counter = presses ? uncountedBy(starter, starters) : null;
-
-          if (counter !== null) {
-            context.report({ node: nameNode(starter), messageId: "uncounted", data: { counter } });
+        for (const press of presses) {
+          if (!press.guarded) {
+            context.report({ node: nameNode(press.fn), messageId: "twice" });
           }
 
-          const other = blind.find((each) => each.name !== name);
+          const counter = refreshes
+            .flatMap((each) => (sharesState(page, each, press) ? [...each.counters] : []))
+            .find((each) => !press.counters.has(each));
 
-          for (const each of late) {
-            if (!presses && !appliesNewest(page, starter, each.node)) {
-              context.report({ node: each.node, messageId: "newest" });
-            }
-
-            if (presses && other !== undefined && !looksAgain(each)) {
-              context.report({
-                node: each.node,
-                messageId: "overtaken",
-                data: { other: other.name },
-              });
-            }
+          if (counter !== undefined) {
+            context.report({
+              node: nameNode(press.fn),
+              messageId: "uncounted",
+              data: { counter },
+            });
           }
         }
 
-        if (page.deferrals.size === 0) return;
+        for (const refresh of refreshes) {
+          const rival = presses.find((press) => sharesState(page, refresh, press));
 
-        for (const fn of page.functions.values()) {
-          for (const guard of stateGuards(page, fn)) {
-            if (!defersIn(page, guard) && !startsPress(page, fn, guard)) {
-              context.report({ node: guard, messageId: "dropped" });
+          if (rival !== undefined && !stepsAside(page, refresh, rival)) {
+            context.report({ node: nameNode(refresh.fn), messageId: "start" });
+          }
+
+          for (const late of refresh.late) {
+            if (!appliesNewest(page, refresh, late)) {
+              context.report({ node: late, messageId: "newest" });
             }
           }
+        }
+
+        for (const guard of droppedEvents(page, presses)) {
+          context.report({ node: guard, messageId: "dropped" });
         }
       },
     };

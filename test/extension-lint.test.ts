@@ -10,7 +10,7 @@ import { injectedFunctionRule } from "../tools/oxlint/threadsift/rules/injected-
 import { pageStateAnswersRule } from "../tools/oxlint/threadsift/rules/page-state-answers.ts";
 import { pickedAnswerFieldsRule } from "../tools/oxlint/threadsift/rules/picked-answer-fields.ts";
 import { stablePagePartsRule } from "../tools/oxlint/threadsift/rules/stable-page-parts.ts";
-import { typedStorageRule } from "../tools/oxlint/threadsift/rules/typed-storage.ts";
+import { storedAddressRule } from "../tools/oxlint/threadsift/rules/stored-address.ts";
 import { REPOSITORY_ROOT } from "../tools/oxlint/threadsift/shared/bindings.ts";
 
 RuleTester.describe = (_name, run) => {
@@ -45,6 +45,7 @@ const PAGE = `let pins = { kind: "loading" };
 const begin = newestRequest();
 const deferral = deferWhileWorking();
 function move(next) { pins = next; render(next); }
+row.append(button("Pin", press));
 `;
 const PRESS = `async function press() {
   if (pins.kind === "working") return;
@@ -63,18 +64,37 @@ check(
   "page-state-answers",
   pageStateAnswersRule,
   [
-    `${PAGE}${PRESS}async function refresh() {
-  if (pins.kind === "working") { deferral.defer(); return; }
-  const isNewest = begin();
-  const next = await loadPins();
+    `${PAGE}${PRESS}${REFRESH}
   if (isNewest()) move(next);
 }`,
     `${PAGE}${PRESS}${REFRESH}
   if (!isNewest() || next === null) return;
   move(next);
 }`,
+    `let sending = false;
+form.addEventListener("submit", () => void send());
+async function send() {
+  if (sending) return;
+  sending = true;
+  try { show(await sendPin()); } finally { sending = false; }
+}`,
+    'const copy = button("Copy", async () => { await navigator.clipboard.writeText(link); say(status, TEXT.copied); });',
+    `const pinButton = button("Pin", () => void send());
+async function send() {
+  pinButton.disabled = true;
+  try { show(await sendPin()); } finally { pinButton.disabled = false; }
+}`,
   ],
   {
+    [`form.addEventListener("submit", async () => { show(await sendPin()); });`]: ["twice"],
+    [`let sending = false;
+const pinButton = button("Pin", () => void send());
+async function send() {
+  if (sending) return;
+  const answer = await sendPin();
+  sending = true;
+  show(answer);
+}`]: ["twice"],
     [`${PAGE}${PRESS.replace("  begin();\n", "")}${REFRESH}
   if (isNewest()) move(next);
 }`]: ["uncounted"],
@@ -87,31 +107,17 @@ check(
   const isNewest = begin();
   if (isNewest()) move(next);
 }`]: ["newest"],
-    [`${PAGE}async function press() {
-  move({ kind: "working" });
-  move(await sendPin());
-}`]: ["start"],
-    [`${PAGE}${PRESS}async function refresh() {
-  if (pins.kind === "working") { deferral.defer(); return; }
-  move(await loadPins());
-}`]: ["newest"],
     [`${PAGE}${PRESS}async function refresh() {
   if (pins.kind === "working") return;
   const isNewest = begin();
   const next = await loadPins();
   if (isNewest()) move(next);
 }`]: ["dropped"],
-    [`${PAGE}function press() {
-  if (pins.kind === "working") return;
-  begin();
-  move({ kind: "working" });
-  void sendPin().then(move);
-}
-async function refresh() {
+    [`${PAGE}${PRESS}async function refresh() {
   const isNewest = begin();
   const next = await loadPins();
   if (isNewest()) move(next);
-}`]: ["overtaken", "start"],
+}`]: ["start"],
   },
 );
 
@@ -122,10 +128,16 @@ check(
     "const answer = await resultInTab(() => browser.scripting.executeScript({ target }), Schema, READ_DEADLINE_MS);",
     "void browser.tabs.sendMessage(tabId, { kind: 'cancel' });",
     "const answer = await resultInTab(async () => { await ready; return browser.tabs.sendMessage(id, request); }, Schema, waitMs);",
+    "const answer = await readBy(browser.tabs.sendMessage(tabId, request), 4_000);",
+    "const answer = await Promise.race([browser.tabs.sendMessage(tabId, request), new Promise((_, reject) => { setTimeout(reject, 4000); })]);",
     "new Promise((resolve) => { const timer = setTimeout(resolve, 5000); browser.tabs.onUpdated.addListener(resolve); });",
   ],
   {
     "const answer = await browser.tabs.sendMessage(tabId, { kind: 'title' });": ["outside"],
+    "const answer = await browser.runtime.sendNativeMessage(host, request);": ["outside"],
+    "const answer = await Promise.race([browser.tabs.sendMessage(tabId, request), cancelled]);": [
+      "outside",
+    ],
     "render(await browser.tabs.sendMessage(tabId, request), items);": ["outside"],
     "render(await browser.tabs.sendMessage(tabId, request), READ_DEADLINE_MS);": ["outside"],
     "const answer = await readBy(browser.tabs.sendMessage(tabId, request), items);": ["outside"],
@@ -151,8 +163,6 @@ browser.scripting.executeScript({ target, func: titleIn, args: [address, 5000, n
   {
     "const LIMIT = 3; browser.scripting.executeScript({ target, func: () => document.title.slice(LIMIT) });":
       ["outer"],
-    "browser.scripting.executeScript({ target, func: () => new MutationObserver({ seen() {} }) });":
-      ["callbacks"],
     "browser.scripting.executeScript({ target, func: async (url) => (await fetch(url)).status, args: [url] });":
       ["unstoppable"],
     "browser.scripting.executeScript({ target, func: async (url) => { const signal = AbortSignal.timeout(5000); return (await fetch(url, { signal })).status; }, args: [url] });":
@@ -165,13 +175,24 @@ check(
   stablePagePartsRule,
   [
     `const status = element("p", { role: "status" });
-const name = element("input", { id: "name" });
-name.setAttribute("aria-describedby", "name-hint");
-name.setAttribute("aria-invalid", "true");
-function render(text) { say(status, text); replaceControls(actions, heading, []); }`,
+const name = element("input", { id: "name", "aria-describedby": "name-hint" });
+const hint = element("p", { id: "name-hint" }, "The name of the pin");
+form.append(name, hint);
+function render(text) { say(status, text); replaceControls(actions, heading, []); }
+function refuse() {
+  if (name.value === "") { name.setAttribute("aria-invalid", "true"); say(status, TEXT.noName, "warn"); }
+}`,
     "function render(names) { list.replaceChildren(...names.map((name) => element('li', {}, name))); }",
+    `actions.append(button("Pin", pin));
+function render() {
+  const held = actions.contains(document.activeElement);
+  actions.hidden = true;
+  if (held) heading.focus();
+}`,
     `const all = element("input", { id: "all", type: "checkbox" });
 const form = element("form", {}, element("label", { for: "all" }, "All"), all);`,
+    "const again = button('Again', load); row.append(again); function done() { again.remove(); heading.focus(); }",
+    "const color = element('input', { id: 'color' }); form.append(color); save(color.value);",
   ],
   {
     "function render(text) { root.append(element('p', { role: 'alert' }, text)); }": ["region"],
@@ -179,8 +200,13 @@ const form = element("form", {}, element("label", { for: "all" }, "All"), all);`
 function render(state) { root.replaceChildren(heading, ...made(state)); }`]: ["focus"],
     "actions.append(button('Pin', pin)); function render(list) { actions.replaceChildren(...list); }":
       ["focus"],
-    "const name = element('input', { id: 'name' }); name.setAttribute('aria-describedby', 'name-hint'); element('form', {}, name);":
-      ["field"],
+    "actions.append(button('Pin', pin)); function render() { actions.hidden = true; }": ["focus"],
+    "actions.append(button('Pin', pin)); function render(failed) { actions.hidden = true; if (failed) { again.focus(); } }":
+      ["focus"],
+    "const name = element('input', { id: 'name' }); form.append(name, element('p', { class: 'ext-hint' }, 'The name of the pin'));":
+      ["hint"],
+    "const name = element('input', { id: 'name' }); function send() { if (name.value === '') { say(status, TEXT.noName, 'warn'); return; } }":
+      ["refusal"],
   },
 );
 
@@ -198,21 +224,37 @@ const pin = PinResponseSchema.safeParse(json);`]: ["whole"],
 );
 
 check(
-  "typed-storage",
-  typedStorageRule,
+  "stored-address",
+  storedAddressRule,
   [
-    "function write(change: StoredChange) { return browser.storage.local.set(change); }",
+    "await browser.storage.local.set({ instance, token });",
+    "await browser.storage.local.remove(['instance', 'token']);",
+    "await browser.storage.local.remove('fill');",
     "seen.set({ id: 1 }, true);",
   ],
-  { "browser.storage.session.set({ lastPin: pin.id });": ["literal"] },
+  {
+    "await browser.storage.local.set({ instance: typed.origin });": ["alone"],
+    "const change = { fill: true }; change.instance = typed.origin; await write(change);": [
+      "alone",
+    ],
+    "await browser.storage.local.remove('token');": ["removed"],
+  },
 );
 
 check(
   "followed-media-query",
   followedMediaQueryRule,
   [
-    "const wide = matchMedia('(min-width: 40rem)'); wide.addEventListener('change', () => { page.dataset.wide = String(wide.matches); });",
+    "const wide = matchMedia('(min-width: 40rem)'); page.dataset.wide = String(wide.matches); wide.addEventListener('change', () => { page.dataset.wide = String(wide.matches); });",
     "function scroll() { return matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'; }",
   ],
-  { "panel.hidden = !matchMedia('(min-width: 40rem)').matches;": ["once"] },
+  {
+    "panel.hidden = !matchMedia('(min-width: 40rem)').matches;": ["once"],
+    "function open() { panel.classList.toggle('wide', window.matchMedia('(min-width: 40rem)').matches); }":
+      ["once"],
+    "function paint() { const dark = matchMedia('(prefers-color-scheme: dark)').matches; root.dataset.theme = dark ? 'dark' : 'light'; }":
+      ["once"],
+    "function Panel() { const [wide] = useState(() => matchMedia('(min-width: 40rem)').matches); return wide; }":
+      ["once"],
+  },
 );

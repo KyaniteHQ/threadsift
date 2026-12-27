@@ -1,9 +1,77 @@
 import { defineRule } from "@oxlint/plugins";
-import type { ESTree } from "@oxlint/plugins";
+import type { Context, ESTree } from "@oxlint/plugins";
 
-import { calledName, isFunction, memberName } from "../shared/tree-walk.ts";
+import { definitionOf } from "../shared/bindings.ts";
+import {
+  calledMember,
+  calledName,
+  functionAround,
+  isFunction,
+  memberName,
+  nodesIn,
+} from "../shared/tree-walk.ts";
+import type { FunctionNode } from "../shared/tree-walk.ts";
 
-function writtenInto(node: ESTree.Node): boolean {
+type Node = ESTree.Node;
+
+const RENDERS = /^(?:[A-Z]|use[A-Z])/u;
+const RUNS_ONCE = new Set([
+  "useState",
+  "useRef",
+  "useMemo",
+  "useReducer",
+  "useEffect",
+  "useLayoutEffect",
+]);
+const WRITES = new Set(["toggle", "setAttribute", "toggleAttribute", "setProperty", "say"]);
+
+function queryOf(context: Context, node: Node): ESTree.CallExpression | null {
+  if (node.type === "CallExpression") {
+    return (calledName(node) ?? calledMember(node)) === "matchMedia" ? node : null;
+  }
+
+  const made = node.type === "Identifier" ? definitionOf(context, node)?.node : undefined;
+
+  return made?.type === "VariableDeclarator" && made.init !== null && made.init !== node
+    ? queryOf(context, made.init)
+    : null;
+}
+
+function mediaOf(context: Context, node: Node): string | null {
+  const [media] = queryOf(context, node)?.arguments ?? [];
+
+  return media === undefined ? null : context.sourceCode.getText(media);
+}
+
+function followedMedia(context: Context, node: Node): string | null {
+  if (node.type === "AssignmentExpression" && node.left.type === "MemberExpression") {
+    return memberName(node.left) === "onchange" ? mediaOf(context, node.left.object) : null;
+  }
+
+  return node.type === "CallExpression" &&
+    node.callee.type === "MemberExpression" &&
+    ["addEventListener", "addListener"].includes(calledMember(node) ?? "")
+    ? mediaOf(context, node.callee.object)
+    : null;
+}
+
+function nameOf(fn: FunctionNode): string {
+  if (fn.id !== null && fn.id !== undefined) return fn.id.name;
+
+  const { parent } = fn;
+
+  return parent.type === "VariableDeclarator" && parent.id.type === "Identifier"
+    ? parent.id.name
+    : "";
+}
+
+function hookGiven(fn: FunctionNode): string | null {
+  const { parent } = fn;
+
+  return parent.type === "CallExpression" ? (calledName(parent) ?? calledMember(parent)) : null;
+}
+
+function writtenInto(node: Node): boolean {
   let child = node;
 
   for (let { parent } = node; parent !== null; { parent } = parent) {
@@ -13,10 +81,40 @@ function writtenInto(node: ESTree.Node): boolean {
       return parent.right === child && parent.left.type === "MemberExpression";
     }
 
+    if (parent.type === "CallExpression") {
+      return WRITES.has(calledMember(parent) ?? calledName(parent) ?? "");
+    }
+
     child = parent;
   }
 
   return false;
+}
+
+function keptIn(read: Node): string | null {
+  for (let { parent } = read; parent !== null && !isFunction(parent); { parent } = parent) {
+    if (parent.type === "VariableDeclarator") {
+      return parent.id.type === "Identifier" ? parent.id.name : null;
+    }
+  }
+
+  return null;
+}
+
+function isReadOnce(read: Node): boolean {
+  const fn = functionAround(read);
+  const kept = keptIn(read);
+
+  return (
+    fn === null ||
+    RENDERS.test(nameOf(fn)) ||
+    RUNS_ONCE.has(hookGiven(fn) ?? "") ||
+    writtenInto(read) ||
+    (kept !== null &&
+      nodesIn(fn).some(
+        (node) => node.type === "Identifier" && node.name === kept && writtenInto(node),
+      ))
+  );
 }
 
 export const followedMediaQueryRule = defineRule({
@@ -24,21 +122,27 @@ export const followedMediaQueryRule = defineRule({
     type: "problem",
     docs: {
       description:
-        "Refuse writing the one-time answer of a media query into the page, which then misses every later change of the system setting.",
+        "Refuse a media query that is read once, at the start, in a render or into the page, and never again when the system setting changes.",
     },
     messages: {
-      once: "This writes what the media query says now, and nothing updates it when the setting changes. Keep the query in a constant and write again in its change event, or let CSS decide with @media.",
+      once: "This keeps what the media query says now, and nothing reads it again when the setting changes. Read it again in the query's change event (useSyncExternalStore in the web app), read it at the moment of the press, or let CSS decide with @media.",
     },
   },
   createOnce(context) {
     return {
-      MemberExpression(node) {
-        if (
-          memberName(node) === "matches" &&
-          calledName(node.object) === "matchMedia" &&
-          writtenInto(node)
-        ) {
-          context.report({ node, messageId: "once" });
+      Program(program) {
+        const nodes = program.body.flatMap((statement) => nodesIn(statement));
+        const followed = new Set(nodes.map((node) => followedMedia(context, node)));
+
+        for (const node of nodes) {
+          const media =
+            node.type === "MemberExpression" && memberName(node) === "matches"
+              ? mediaOf(context, node.object)
+              : null;
+
+          if (media !== null && !followed.has(media) && isReadOnce(node)) {
+            context.report({ node, messageId: "once" });
+          }
         }
       },
     };

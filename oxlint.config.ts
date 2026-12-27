@@ -263,7 +263,7 @@ export default defineConfig({
         "threadsift/injected-function": "error",
         "threadsift/picked-answer-fields": "error",
         "threadsift/stable-page-parts": "error",
-        "threadsift/typed-storage": "error",
+        "threadsift/stored-address": "error",
       },
     },
     {

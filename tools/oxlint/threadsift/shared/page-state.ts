@@ -14,34 +14,43 @@ import type { FunctionNode } from "./tree-walk.ts";
 
 type Node = ESTree.Node;
 
-interface Page {
+type Keys = ReadonlySet<string>;
+
+const PRESS_EVENTS = new Set(["click", "submit", "keydown", "keyup", "pointerdown", "change"]);
+const PRESS_PROPERTY = /^on(?:click|submit|keydown|keyup|pointerdown|change)$/u;
+const MAKES_BUTTON = /button$/iu;
+const SWITCHES_OFF = new Set(["disabled", "inert"]);
+const HARMLESS_TWICE = new Set(["openOptionsPage", "writeText"]);
+
+export interface Page {
   readonly program: ESTree.Program;
-  readonly states: ReadonlySet<string>;
+  readonly states: Keys;
   readonly functions: ReadonlyMap<string, FunctionNode>;
-  readonly counters: ReadonlySet<string>;
-  readonly deferrals: ReadonlySet<string>;
+  readonly counters: Keys;
+  readonly deferrals: Keys;
 }
 
-export interface Late {
-  readonly node: Node;
-  readonly settle: FunctionNode | null;
+export interface Press {
+  readonly path: ReadonlyArray<FunctionNode>;
+  readonly fn: FunctionNode;
+  readonly wait: Node;
+  readonly guarded: boolean;
+  readonly states: Keys;
+  readonly counters: Keys;
 }
 
-export interface Starter {
-  readonly name: string;
+export interface Refresh {
   readonly fn: FunctionNode;
   readonly waitsAt: number;
-  readonly late: ReadonlyArray<Late>;
-  readonly tests: boolean;
-  readonly presses: boolean;
-  readonly states: ReadonlySet<string>;
-  readonly counters: ReadonlySet<string>;
+  readonly late: ReadonlyArray<Node>;
+  readonly states: Keys;
+  readonly counters: Keys;
 }
 
 function moduleNames(
   program: ESTree.Program,
   kept: (declaration: ESTree.VariableDeclaration, init: ESTree.Expression | null) => boolean,
-): ReadonlySet<string> {
+): Keys {
   return new Set(
     program.body.flatMap((statement) => {
       const declared = "declaration" in statement ? statement.declaration : statement;
@@ -55,7 +64,7 @@ function moduleNames(
   );
 }
 
-function madeBy(program: ESTree.Program, maker: string): ReadonlySet<string> {
+function madeBy(program: ESTree.Program, maker: string): Keys {
   return moduleNames(program, (_, init) => init !== null && calledName(init) === maker);
 }
 
@@ -69,48 +78,79 @@ export function pageOf(program: ESTree.Program): Page {
   };
 }
 
-function writtenName(node: Node): string | null {
-  const target =
-    node.type === "AssignmentExpression"
-      ? node.left
-      : node.type === "UpdateExpression"
-        ? node.argument
-        : null;
+function placeOf(page: Page, node: Node): string | null {
+  if (node.type === "Identifier") return page.states.has(node.name) ? node.name : null;
 
-  return target?.type === "Identifier" ? target.name : null;
+  if (node.type !== "MemberExpression" || node.object.type !== "Identifier") return null;
+
+  const { name } = node.object;
+
+  return page.states.has(name) ? name : `${name}.${memberName(node) ?? ""}`;
 }
 
-function statesWritten(
+function calledFunction(page: Page, node: Node): FunctionNode | null {
+  return page.functions.get(calledName(node) ?? "") ?? null;
+}
+
+function changedPlace(page: Page, node: Node): string | null {
+  if (node.type === "AssignmentExpression") return placeOf(page, node.left);
+
+  if (node.type === "UpdateExpression") return placeOf(page, node.argument);
+
+  const fills = calledMember(node) === "add" || calledMember(node) === "set";
+
+  return fills && node.type === "CallExpression" && node.callee.type === "MemberExpression"
+    ? (placeOf(page, node.callee.object) ?? `${nameOf(node.callee.object)}.has`)
+    : null;
+}
+
+function nameOf(node: Node): string {
+  return node.type === "Identifier" ? node.name : "";
+}
+
+function written(
   page: Page,
   node: Node,
-  seen: ReadonlySet<string> = new Set(),
+  seen: ReadonlySet<FunctionNode> = new Set(),
 ): ReadonlyArray<string> {
-  const written = writtenName(node);
+  const place = changedPlace(page, node);
 
-  if (written !== null) return page.states.has(written) ? [written] : [];
+  if (place !== null) return [place];
 
-  const called = calledName(node);
-  const fn = page.functions.get(called ?? "");
+  const fn = calledFunction(page, node);
 
-  if (called === null || fn === undefined || fn.async || seen.has(called)) return [];
+  if (fn === null || fn.async || seen.has(fn)) return [];
 
-  const visited = new Set([...seen, called]);
+  const visited = new Set([...seen, fn]);
 
-  return ownNodesOf(fn).flatMap((each) => statesWritten(page, each, visited));
+  return ownNodesOf(fn).flatMap((each) => written(page, each, visited));
 }
 
-function writes(page: Page, node: Node): boolean {
-  return statesWritten(page, node).length > 0;
+function writesState(page: Page, node: Node): boolean {
+  return written(page, node).some((place) => page.states.has(place));
 }
 
-function countersTaken(page: Page, fn: FunctionNode, before: number): ReadonlySet<string> {
-  return new Set(
-    ownNodesOf(fn).flatMap((node) => {
-      const called = calledName(node);
+function read(page: Page, scope: Node, test: Node, depth = 0): Keys {
+  const aliases = new Map(
+    nodesIn(scope).flatMap((node) => {
+      const place =
+        node.type === "VariableDeclarator" && node.init !== null ? placeOf(page, node.init) : null;
 
-      return called !== null && page.counters.has(called) && node.range[1] <= before
-        ? [called]
+      return node.type === "VariableDeclarator" && node.id.type === "Identifier" && place !== null
+        ? [[node.id.name, place] as const]
         : [];
+    }),
+  );
+
+  return new Set(
+    nodesIn(test).flatMap((node) => {
+      const place = placeOf(page, node) ?? aliases.get(nameOf(node));
+
+      if (place !== undefined) return [place];
+
+      const fn = depth > 2 ? null : calledFunction(page, node);
+
+      return fn === null ? [] : Array.from(read(page, fn, fn, depth + 1));
     }),
   );
 }
@@ -119,37 +159,11 @@ function covers(outer: Node, inner: Node): boolean {
   return outer.range[0] <= inner.range[0] && inner.range[1] <= outer.range[1];
 }
 
-function settledBy(page: Page, answer: ESTree.Argument): FunctionNode | null {
-  const name = answer.type === "Identifier" ? answer.name : calledName(answer);
-
-  if (name !== null) return page.functions.get(name) ?? null;
-
-  return isFunction(answer) ? answer : null;
+function isBefore(node: Node, limit: Node): boolean {
+  return node.range[1] <= limit.range[0];
 }
 
-function lateInThen(page: Page, call: ESTree.CallExpression): Array<Late> {
-  return call.arguments.flatMap((node) => {
-    const settle = settledBy(page, node);
-
-    return settle !== null && nodesIn(settle).some((each) => writes(page, each))
-      ? [{ node, settle }]
-      : [];
-  });
-}
-
-function lateAfter(page: Page, own: ReadonlyArray<Node>, wait: Node): Array<Late> {
-  return own.flatMap((node) => {
-    const follows = node.range[0] >= wait.range[1] || (node !== wait && covers(node, wait));
-
-    if (!follows || !writes(page, node)) return [];
-
-    const called = calledName(node);
-
-    return [{ node, settle: called === null ? null : (page.functions.get(called) ?? null) }];
-  });
-}
-
-export function exits(statement: ESTree.Statement | null): boolean {
+function exits(statement: ESTree.Statement | null): boolean {
   if (statement === null) return false;
 
   const last = statement.type === "BlockStatement" ? statement.body.at(-1) : statement;
@@ -157,179 +171,266 @@ export function exits(statement: ESTree.Statement | null): boolean {
   return last?.type === "ReturnStatement" || last?.type === "ThrowStatement";
 }
 
-function readsState(page: Page, fn: FunctionNode, test: Node): boolean {
-  const aliases = new Set(
+function ifsOf(fn: FunctionNode): ReadonlyArray<ESTree.IfStatement> {
+  return ownNodesOf(fn).filter((node): node is ESTree.IfStatement => node.type === "IfStatement");
+}
+
+function waits(page: Page, fn: FunctionNode, seen: ReadonlySet<FunctionNode>): boolean {
+  return (
+    !seen.has(fn) &&
+    ownNodesOf(fn).some((node) => isWait(node) || startsWait(page, node, new Set([...seen, fn])))
+  );
+}
+
+function isWait(node: Node): boolean {
+  if (node.type !== "AwaitExpression") return calledMember(node) === "then";
+
+  return !HARMLESS_TWICE.has(calledMember(node.argument) ?? "");
+}
+
+function startsWait(page: Page, node: Node, seen: ReadonlySet<FunctionNode>): boolean {
+  const fn = calledFunction(page, node);
+
+  return fn !== null && waits(page, fn, seen);
+}
+
+function firstWait(page: Page, fn: FunctionNode): Node | null {
+  const found = ownNodesOf(fn).filter(
+    (node) => isWait(node) || startsWait(page, node, new Set([fn])),
+  );
+  const [first] = found.toSorted((one, other) => one.range[1] - other.range[1]);
+
+  if (first?.type !== "AwaitExpression") return first ?? null;
+
+  return found.find((node) => node !== first && covers(first, node) && !isWait(node)) ?? first;
+}
+
+function switchesOff(page: Page, node: Node, seen: ReadonlySet<FunctionNode> = new Set()): boolean {
+  if (node.type === "AssignmentExpression" && SWITCHES_OFF.has(memberName(node.left) ?? "")) {
+    return !(node.right.type === "Literal" && node.right.value === false);
+  }
+
+  if (node.type === "CallExpression" && calledMember(node) === "setAttribute") {
+    const [name] = node.arguments;
+
+    return name?.type === "Literal" && SWITCHES_OFF.has(String(name.value));
+  }
+
+  const fn = calledFunction(page, node);
+
+  return (
+    fn !== null &&
+    !fn.async &&
+    !seen.has(fn) &&
+    ownNodesOf(fn).some((each) => switchesOff(page, each, new Set([...seen, fn])))
+  );
+}
+
+function refusesSecond(page: Page, fn: FunctionNode, wait: Node): boolean {
+  const before = ownNodesOf(fn).filter((node) => isBefore(node, wait));
+  const marks = new Set(before.flatMap((node) => written(page, node)));
+  const tests = ifsOf(fn).filter(
+    ({ consequent, range, test }) =>
+      test.range[1] <= wait.range[0] &&
+      (exits(consequent) ? range[1] <= wait.range[0] : covers(consequent, wait)),
+  );
+
+  return (
+    before.some((node) => switchesOff(page, node)) ||
+    tests.some(({ test }) => [...read(page, fn, test)].some((place) => marks.has(place)))
+  );
+}
+
+function countersIn(
+  page: Page,
+  nodes: ReadonlyArray<Node>,
+  seen: ReadonlySet<FunctionNode> = new Set(),
+): Keys {
+  return new Set(
+    nodes.flatMap((node) => {
+      const called = calledName(node);
+      const fn = calledFunction(page, node);
+
+      if (called !== null && page.counters.has(called)) return [called];
+
+      return fn === null || fn.async || seen.has(fn)
+        ? []
+        : Array.from(countersIn(page, ownNodesOf(fn), new Set([...seen, fn])));
+    }),
+  );
+}
+
+function pressOf(
+  page: Page,
+  fn: FunctionNode,
+  passed: Readonly<Pick<Press, "path" | "guarded" | "states" | "counters">>,
+): Press | null {
+  const wait = firstWait(page, fn);
+
+  if (wait === null) return null;
+
+  const before = ownNodesOf(fn).filter((node) => isBefore(node, wait));
+  const own = {
+    path: [...passed.path, fn],
+    guarded:
+      passed.guarded ||
+      refusesSecond(page, fn, wait) ||
+      ticketsOf(page, fn, wait.range[0]).size > 0,
+    states: new Set([...passed.states, ...before.flatMap((node) => written(page, node))]),
+    counters: new Set([...passed.counters, ...countersIn(page, before)]),
+  };
+  const next = calledFunction(page, wait);
+
+  return next !== null && !own.path.includes(next)
+    ? pressOf(page, next, own)
+    : { ...own, fn, wait };
+}
+
+function handlersIn(page: Page): ReadonlyArray<FunctionNode> {
+  return nodesIn(page.program).flatMap((node) => {
+    const given = pressHandlers(node);
+
+    return given.flatMap((handler) => {
+      if (isFunction(handler)) return [handler];
+
+      return page.functions.get(nameOf(handler)) ?? [];
+    });
+  });
+}
+
+function pressHandlers(node: Node): ReadonlyArray<Node> {
+  if (node.type === "AssignmentExpression") {
+    return PRESS_PROPERTY.test(memberName(node.left) ?? "") ? [node.right] : [];
+  }
+
+  if (node.type !== "CallExpression") return [];
+
+  if (MAKES_BUTTON.test(calledName(node) ?? "")) return node.arguments;
+
+  const [event, handler, options] = node.arguments;
+  const once = nodesIn(node).some(
+    (each) =>
+      each.type === "Property" && covers(options ?? each, each) && nameOf(each.key) === "once",
+  );
+
+  return calledMember(node) === "addEventListener" &&
+    event?.type === "Literal" &&
+    PRESS_EVENTS.has(String(event.value)) &&
+    handler !== undefined &&
+    !(options !== undefined && once)
+    ? [handler]
+    : [];
+}
+
+export function pressesOf(page: Page): ReadonlyArray<Press> {
+  const none = { path: [], guarded: false, states: new Set<string>(), counters: new Set<string>() };
+  const presses = new Map<FunctionNode, Press>();
+
+  for (const handler of handlersIn(page)) {
+    const press = pressOf(page, handler, none);
+
+    if (press !== null) presses.set(press.fn, press);
+  }
+
+  return [...presses.values()];
+}
+
+function settledBy(page: Page, answer: Node): FunctionNode | null {
+  if (isFunction(answer)) return answer;
+
+  return page.functions.get(answer.type === "Identifier" ? answer.name : "") ?? null;
+}
+
+function lateIn(page: Page, fn: FunctionNode, wait: Node): ReadonlyArray<Node> {
+  if (wait.type === "CallExpression" && calledMember(wait) === "then") {
+    return wait.arguments.filter((answer) => {
+      const settle = settledBy(page, answer);
+
+      return settle !== null && nodesIn(settle).some((node) => writesState(page, node));
+    });
+  }
+
+  return ownNodesOf(fn).filter(
+    (node) =>
+      (node.range[0] >= wait.range[1] || (node !== wait && covers(node, wait))) &&
+      writesState(page, node),
+  );
+}
+
+export function refreshesOf(page: Page, presses: ReadonlyArray<Press>): ReadonlyArray<Refresh> {
+  return [...page.functions.values()].flatMap((fn) => {
+    const wait = ownNodesOf(fn).find((node) => isWait(node));
+
+    if (
+      wait === undefined ||
+      refusesSecond(page, fn, wait) ||
+      presses.some(({ path }) => path.includes(fn))
+    ) {
+      return [];
+    }
+
+    const late = lateIn(page, fn, wait);
+    const settled = late.flatMap((node) =>
+      node.type === "Identifier" || isFunction(node)
+        ? nodesIn(settledBy(page, node) ?? node)
+        : [node],
+    );
+    const before = ownNodesOf(fn).filter((node) => isBefore(node, wait));
+
+    return late.length === 0
+      ? []
+      : [
+          {
+            fn,
+            waitsAt: wait.range[0],
+            late,
+            states: new Set(settled.flatMap((node) => written(page, node))),
+            counters: countersIn(page, before),
+          },
+        ];
+  });
+}
+
+export function sharesState(page: Page, { states }: Refresh, press: Press): boolean {
+  return [...states].some((state) => page.states.has(state) && press.states.has(state));
+}
+
+export function stepsAside(page: Page, { fn, waitsAt }: Refresh, press: Press): boolean {
+  return ifsOf(fn).some(
+    ({ consequent, range, test }) =>
+      exits(consequent) &&
+      range[1] <= waitsAt &&
+      [...read(page, fn, test)].some((place) => press.states.has(place)),
+  );
+}
+
+function ticketsOf(page: Page, fn: FunctionNode, before: number): Keys {
+  return new Set(
     ownNodesOf(fn).flatMap((node) =>
       node.type === "VariableDeclarator" &&
       node.id.type === "Identifier" &&
-      node.init?.type === "Identifier" &&
-      page.states.has(node.init.name)
+      node.init !== null &&
+      node.range[1] <= before &&
+      page.counters.has(calledName(node.init) ?? "")
         ? [node.id.name]
         : [],
     ),
   );
-
-  return nodesIn(test).some((node) => {
-    if (node.type !== "Identifier") return false;
-
-    if (page.states.has(node.name) || aliases.has(node.name)) return true;
-
-    const called = page.functions.get(node.name);
-
-    return (
-      called !== undefined &&
-      nodesIn(called).some((each) => each.type === "Identifier" && page.states.has(each.name))
-    );
-  });
 }
 
-function readsKind(page: Page, test: Node): boolean {
-  return nodesIn(test).some((node) => {
-    const called = page.functions.get(calledName(node) ?? "");
-
-    return [node, ...(called === undefined ? [] : nodesIn(called))].some(
-      (each) => memberName(each) === "kind",
-    );
-  });
-}
-
-export function stateGuards(page: Page, fn: FunctionNode): Array<ESTree.IfStatement> {
-  return ownNodesOf(fn).filter(
-    (node): node is ESTree.IfStatement =>
-      node.type === "IfStatement" &&
-      exits(node.consequent) &&
-      readsKind(page, node.test) &&
-      readsState(page, fn, node.test),
-  );
-}
-
-interface Waits {
-  readonly wait: Node | undefined;
-  readonly chained: Node | undefined;
-  readonly at: number;
-}
-
-function waitsOf(own: ReadonlyArray<Node>): Waits {
-  const wait = own.find((node) => node.type === "AwaitExpression");
-  const chained = own.find(
-    (node) => node.type === "CallExpression" && calledMember(node) === "then",
-  );
-
-  return {
-    wait,
-    chained,
-    at: Math.min(...[wait, chained].flatMap((node) => node?.range[0] ?? [])),
-  };
-}
-
-function starterOf(page: Page, name: string, fn: FunctionNode): Starter | null {
-  const own = ownNodesOf(fn);
-  const { wait, chained, at: waitsAt } = waitsOf(own);
-  const late = [
-    ...(wait === undefined ? [] : lateAfter(page, own, wait)),
-    ...(chained?.type === "CallExpression" ? lateInThen(page, chained) : []),
-  ];
-
-  if (late.length === 0) return null;
-
-  const guards = stateGuards(page, fn);
-
-  const settled = late.flatMap(({ settle }) => (settle === null ? [] : nodesIn(settle)));
-
-  return {
-    name,
-    fn,
-    waitsAt,
-    late,
-    states: new Set([...own, ...settled].flatMap((node) => statesWritten(page, node))),
-    counters: countersTaken(page, fn, waitsAt),
-    tests: guards.some(({ range }) => range[0] < waitsAt),
-    presses: own.some(
-      (node) =>
-        node.range[1] <= waitsAt &&
-        writes(page, node) &&
-        !guards.some((guard) => covers(guard, node)),
-    ),
-  };
-}
-
-function callsOf(page: Page, name: string): ReadonlyArray<Node> {
-  return nodesIn(page.program).filter((node) => calledName(node) === name);
-}
-
-function startedByPress(page: Page, name: string): boolean {
-  const calls = callsOf(page, name);
-
-  return (
-    calls.length > 0 &&
-    calls.every((call) => {
-      const caller = functionAround(call);
-
-      if (caller === null) return false;
-
-      const before = (node: Node): boolean => node.range[1] <= call.range[0];
-
-      return (
-        stateGuards(page, caller).some((guard) => before(guard)) &&
-        ownNodesOf(caller).some((node) => before(node) && writes(page, node))
-      );
-    })
-  );
-}
-
-function takenByCallers(page: Page, name: string): ReadonlyArray<string> {
-  const taken = callsOf(page, name).map((call) => {
-    const caller = functionAround(call);
-
-    return caller === null ? new Set<string>() : countersTaken(page, caller, call.range[0]);
-  });
-
-  return [...page.counters].filter((counter) => taken.every((each) => each.has(counter)));
-}
-
-export function startersOf(page: Page): Array<Starter> {
-  return [...page.functions].flatMap(([name, fn]) => {
-    const starter = starterOf(page, name, fn);
-
-    if (starter === null) return [];
-
-    if (!startedByPress(page, name)) return [starter];
-
-    const counters = new Set([...starter.counters, ...takenByCallers(page, name)]);
-
-    return [{ ...starter, tests: true, presses: true, counters }];
-  });
-}
-
-export function uncountedBy(press: Starter, starters: ReadonlyArray<Starter>): string | null {
-  const counters = new Set(
-    starters.flatMap((each) =>
-      !each.presses && [...each.states].some((state) => press.states.has(state))
-        ? [...each.counters]
-        : [],
-    ),
-  );
-
-  return [...counters].find((counter) => !press.counters.has(counter)) ?? null;
-}
-
-function says(test: Node, newest: boolean, checks: ReadonlySet<string>): boolean {
+function says(test: Node, newest: boolean, tickets: Keys): boolean {
   if (test.type === "UnaryExpression" && test.operator === "!") {
-    return says(test.argument, !newest, checks);
+    return says(test.argument, !newest, tickets);
   }
 
   if (test.type === "LogicalExpression" && test.operator === (newest ? "&&" : "||")) {
-    return says(test.left, newest, checks) || says(test.right, newest, checks);
+    return says(test.left, newest, tickets) || says(test.right, newest, tickets);
   }
 
-  return newest && checks.has(calledName(test) ?? "");
+  return newest && tickets.has(calledName(test) ?? "");
 }
 
-function onlyWhenNewest(
-  own: ReadonlyArray<Node>,
-  checks: ReadonlySet<string>,
-  late: Node,
-): boolean {
+function onlyWhenNewest(own: ReadonlyArray<Node>, tickets: Keys, late: Node): boolean {
   return own.some((node) => {
     if (node.type !== "IfStatement") return false;
 
@@ -344,51 +445,64 @@ function onlyWhenNewest(
 
     return (
       !waitsAgain &&
-      ((says(node.test, true, checks) && inside(node.consequent)) ||
-        (says(node.test, false, checks) &&
-          (inside(node.alternate) || (exits(node.consequent) && node.range[1] <= late.range[0]))))
+      ((says(node.test, true, tickets) && inside(node.consequent)) ||
+        (says(node.test, false, tickets) &&
+          (inside(node.alternate) || (exits(node.consequent) && isBefore(node, late)))))
     );
   });
 }
 
-export function appliesNewest(page: Page, { fn, waitsAt }: Starter, late: Node): boolean {
-  const own = ownNodesOf(fn);
-  const checks = new Set(
-    own.flatMap((node) =>
-      node.type === "VariableDeclarator" &&
-      node.id.type === "Identifier" &&
-      node.init !== null &&
-      node.range[1] <= waitsAt &&
-      page.counters.has(calledName(node.init) ?? "")
-        ? [node.id.name]
-        : [],
-    ),
-  );
+export function appliesNewest(page: Page, { fn, waitsAt }: Refresh, late: Node): boolean {
+  const tickets = ticketsOf(page, fn, waitsAt);
 
-  if (!isFunction(late)) return onlyWhenNewest(own, checks, late);
+  if (!isFunction(late)) return onlyWhenNewest(ownNodesOf(fn), tickets, late);
 
   const settling = ownNodesOf(late);
 
   return settling
-    .filter((node) => writes(page, node))
-    .every((node) => onlyWhenNewest(settling, checks, node));
+    .filter((node) => writesState(page, node))
+    .every((node) => onlyWhenNewest(settling, tickets, node));
 }
 
-export function defersIn(page: Page, guard: ESTree.IfStatement): boolean {
-  return nodesIn(guard.consequent).some(
-    (node) =>
-      node.type === "CallExpression" &&
-      node.callee.type === "MemberExpression" &&
-      node.callee.object.type === "Identifier" &&
-      page.deferrals.has(node.callee.object.name),
-  );
+function answersEvents(page: Page, fn: FunctionNode): boolean {
+  if (page.deferrals.size > 0 || fn.parent.type === "ExportNamedDeclaration") return true;
+
+  return page.program.body
+    .flatMap((statement) => nodesIn(statement))
+    .some((node) => {
+      const around = functionAround(node);
+
+      return (
+        calledFunction(page, node) === fn &&
+        around !== null &&
+        around.parent.type === "CallExpression" &&
+        pressHandlers(around.parent).length === 0
+      );
+    });
 }
 
-export function startsPress(page: Page, fn: FunctionNode, guard: ESTree.IfStatement): boolean {
-  const own = ownNodesOf(fn);
-  const { at } = waitsOf(own);
-
-  return own.some(
-    (node) => node.range[0] >= guard.range[1] && node.range[1] <= at && writes(page, node),
+export function droppedEvents(
+  page: Page,
+  presses: ReadonlyArray<Press>,
+): ReadonlyArray<ESTree.IfStatement> {
+  const working = new Set(
+    presses.flatMap(({ states }) => [...states].filter((state) => page.states.has(state))),
   );
+
+  return [...page.functions.values()].flatMap((fn) => {
+    if (presses.some(({ path }) => path.includes(fn)) || !answersEvents(page, fn)) return [];
+
+    const statements = fn.body?.type === "BlockStatement" ? fn.body.body : [];
+
+    return statements.filter(
+      (guard, index): guard is ESTree.IfStatement =>
+        guard.type === "IfStatement" &&
+        exits(guard.consequent) &&
+        statements.slice(index + 1).some(({ type }) => type !== "ReturnStatement") &&
+        [...read(page, fn, guard.test)].some((place) => working.has(place)) &&
+        nodesIn(guard.consequent).every(
+          ({ type }) => type !== "CallExpression" && type !== "AssignmentExpression",
+        ),
+    );
+  });
 }

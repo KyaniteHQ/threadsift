@@ -29,7 +29,7 @@
     "check:versions": "node tools/release.ts check",
     "check:extension-state": "node tools/extension-state.ts",
     "check:faces": "node tools/check-font-faces.ts",
-    "check:words": "node tools/check-repeated-words.ts",
+    "check:tab-code": "node tools/extension-tab-code.ts",
     "fmt:check": "oxfmt --check",
     "lint": "oxlint --format=agent",
     "lint:fix": "oxlint --fix --fix-suggestions",

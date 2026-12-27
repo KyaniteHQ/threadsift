@@ -4,14 +4,15 @@ import { join, posix } from "node:path";
 import {
   FUNCTIONS,
   at,
-  childrenOf,
   lineOf,
   listAt,
   modules,
   nameOf,
   nodesIn,
   paramNames,
+  referencesIn,
   resolved,
+  usedFrom,
 } from "./extension-modules.ts";
 import type { Found, Module, Node } from "./extension-modules.ts";
 
@@ -43,42 +44,6 @@ function chainOf(node: Node | null): string {
   if (node?.type !== "MemberExpression") return nameOf(node);
 
   return `${chainOf(at(node, "object"))}.${nameOf(at(node, "property"))}`;
-}
-
-function referencesIn(node: Node, inCallbacks: boolean): ReadonlyArray<Node> {
-  const below = childrenOf(node).filter(
-    (child) =>
-      (inCallbacks || !FUNCTIONS.has(child.type)) &&
-      !(node.type === "MemberExpression" && child === at(node, "property")) &&
-      !(node.type === "Property" && child === at(node, "key")),
-  );
-
-  return [node, ...below.flatMap((child) => referencesIn(child, inCallbacks))];
-}
-
-function usedFrom(
-  start: Found,
-  inCallbacks: boolean,
-  without: ReadonlySet<Node> = new Set(),
-): ReadonlyMap<Node, Module> {
-  const used = new Map<Node, Module>([[start.value, start.module]]);
-
-  for (const [value, module] of used) {
-    for (const node of referencesIn(value, inCallbacks)) {
-      const found = node.type === "Identifier" ? resolved(module, nameOf(node)) : null;
-
-      if (
-        found !== null &&
-        FUNCTIONS.has(found.value.type) &&
-        !used.has(found.value) &&
-        !without.has(found.value)
-      ) {
-        used.set(found.value, found.module);
-      }
-    }
-  }
-
-  return used;
 }
 
 function browserCalls(value: Node, inCallbacks = true): ReadonlyArray<Node> {
@@ -151,6 +116,18 @@ function writtenByPage(entry: string): ReadonlyArray<string> {
   );
 }
 
+function readAtStart(
+  page: ReadonlyArray<Module>,
+  reads: RegExp,
+  event: string,
+): ReadonlyArray<Readonly<{ module: Module; call: Node }>> {
+  return page.flatMap((module) =>
+    listenersIn(module).some((each) => each.event === event)
+      ? []
+      : callsNamed(module.program, reads, false).map((call) => ({ module, call })),
+  );
+}
+
 function loadsOf(module: Module): ReadonlyArray<Readonly<{ call: Node; load: Found }>> {
   return referencesIn(module.program, false).flatMap((node) => {
     const load =
@@ -181,22 +158,28 @@ function goesStale(entry: string): ReadonlyArray<string> {
     }),
   );
 
-  return page.flatMap((module) =>
-    loadsOf(module).flatMap(({ call, load }) =>
-      follows.flatMap(({ reads, event, started, redraws }) => {
-        const unheard =
-          !started.has(load.value) &&
-          [...usedFrom(load, false, redraws).keys()].some(
-            (value) => callsNamed(value, reads, false).length > 0,
-          );
+  const stale = follows.flatMap(({ reads, event, started, redraws }) => {
+    const loads = page.flatMap((module) =>
+      loadsOf(module).flatMap(({ call, load }) =>
+        !started.has(load.value) &&
+        [...usedFrom(load, false, redraws).keys()].some(
+          (value) => callsNamed(value, reads, false).length > 0,
+        )
+          ? [{ module, call }]
+          : [],
+      ),
+    );
 
-        return unheard
-          ? [
-              `${shown(module, call)}\n  The page shows this until it is closed, and does not read it again on ${event}. Start the same function from a listener for that event.`,
-            ]
-          : [];
-      }),
-    ),
+    return [...loads, ...readAtStart(page, reads, event)].map(({ module, call }) => ({
+      module,
+      call,
+      event,
+    }));
+  });
+
+  return stale.map(
+    ({ module, call, event }) =>
+      `${shown(module, call)}\n  The page shows this until it is closed, and does not read it again on ${event}. Read it in a function that a listener for that event starts too.`,
   );
 }
 

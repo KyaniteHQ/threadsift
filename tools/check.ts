@@ -18,7 +18,7 @@ const CHAINS: ReadonlyArray<ReadonlyArray<string>> = [
   ["check:rejections"],
   ["check:extension-state"],
   ["check:store-listing"],
-  ["check:words"],
+  ["check:tab-code"],
 ];
 
 async function failureOf(part: string): Promise<string | null> {

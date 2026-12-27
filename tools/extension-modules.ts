@@ -91,7 +91,10 @@ function sourceOf(statement: Node, from: string): string | null {
 function importsOf(program: Node, from: string): Module["imports"] {
   return new Map(
     listAt(program, "body").flatMap((statement) => {
-      const path = statement.type === "ImportDeclaration" ? sourceOf(statement, from) : null;
+      const path =
+        statement.type === "ImportDeclaration" && valueAt(statement, "importKind") !== "type"
+          ? sourceOf(statement, from)
+          : null;
 
       return path === null
         ? []
@@ -123,7 +126,7 @@ function valuesOf(program: Node): Module["values"] {
   );
 }
 
-function moduleAt(path: string): Module {
+export function moduleAt(path: string): Module {
   const text = readFileSync(join(ROOT, path), "utf8");
   const { errors, program } = parseSync(path, text);
 
@@ -159,4 +162,40 @@ export function paramNames(fn: Node): ReadonlySet<string> {
 
 export function lineOf(module: Module, node: Node): number {
   return module.text.slice(0, node.start).split("\n").length;
+}
+
+export function referencesIn(node: Node, inCallbacks: boolean): ReadonlyArray<Node> {
+  const below = childrenOf(node).filter(
+    (child) =>
+      (inCallbacks || !FUNCTIONS.has(child.type)) &&
+      !(node.type === "MemberExpression" && child === at(node, "property")) &&
+      !(node.type === "Property" && child === at(node, "key")),
+  );
+
+  return [node, ...below.flatMap((child) => referencesIn(child, inCallbacks))];
+}
+
+export function usedFrom(
+  start: Found,
+  inCallbacks: boolean,
+  without: ReadonlySet<Node> = new Set(),
+): ReadonlyMap<Node, Module> {
+  const used = new Map<Node, Module>([[start.value, start.module]]);
+
+  for (const [value, module] of used) {
+    for (const node of referencesIn(value, inCallbacks)) {
+      const found = node.type === "Identifier" ? resolved(module, nameOf(node)) : null;
+
+      if (
+        found !== null &&
+        FUNCTIONS.has(found.value.type) &&
+        !used.has(found.value) &&
+        !without.has(found.value)
+      ) {
+        used.set(found.value, found.module);
+      }
+    }
+  }
+
+  return used;
 }
