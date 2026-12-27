@@ -185,7 +185,7 @@ Use a Cloudflare account on the Workers Paid plan with R2 turned on, Node 26 or 
    pnpm exec cf auth login
    ```
 
-3. Deploy. The command creates the Worker `threadsift`, the D1 database `threadsift`, the R2 bucket `threadsift-files` and the Queue `threadsift-jobs`. It uses a resource with that name if your account has one. When a deploy fails halfway, run it again.
+3. Deploy. The command creates the Worker `threadsift`, the D1 database `threadsift`, the R2 bucket `threadsift-files` and the Queue `threadsift-jobs`. It uses a resource with that name if your account has one. When a deploy fails halfway, run it again. If the deploy says that the account has no `workers.dev` subdomain, open **Workers & Pages** in the Cloudflare dashboard once, which creates it, and run the command again.
 
    ```sh
    pnpm run deploy
