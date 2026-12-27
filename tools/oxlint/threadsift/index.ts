@@ -1,33 +1,33 @@
 import { eslintCompatPlugin } from "@oxlint/plugins";
 
+import { ageHasAFloorRule } from "./rules/age-has-a-floor.ts";
 import { blockedSaysWhyRule } from "./rules/blocked-says-why.ts";
+import { browserStorageRule } from "./rules/browser-storage.ts";
 import { codeInPreRule } from "./rules/code-in-pre.ts";
 import { countedTextRule } from "./rules/counted-text.ts";
+import { errorBoundaryRecoversRule } from "./rules/error-boundary-recovers.ts";
 import { focusAfterAwaitRule } from "./rules/focus-after-await.ts";
 import { focusPlaceRule } from "./rules/focus-place.ts";
 import { idReferenceRule } from "./rules/id-reference.ts";
-import { interfaceTextRule } from "./rules/interface-text.ts";
-import { keyHandlerRule } from "./rules/key-handler.ts";
-import { ageHasAFloorRule } from "./rules/age-has-a-floor.ts";
-import { browserStorageRule } from "./rules/browser-storage.ts";
-import { errorBoundaryRecoversRule } from "./rules/error-boundary-recovers.ts";
 import { inPageLinkRule } from "./rules/in-page-link.ts";
 import { inputTypingHelpRule } from "./rules/input-typing-help.ts";
+import { interfaceTextRule } from "./rules/interface-text.ts";
 import { intervalPausesHiddenRule } from "./rules/interval-pauses-hidden.ts";
+import { keyHandlerRule } from "./rules/key-handler.ts";
 import { layerImportsRule } from "./rules/layer-imports.ts";
+import { leavingExpiresRule } from "./rules/leaving-expires.ts";
 import { listMarkupRule } from "./rules/list-markup.ts";
 import { liveRegionRule } from "./rules/live-region.ts";
-import { nativeRefusalRule } from "./rules/native-refusal.ts";
-import { leavingExpiresRule } from "./rules/leaving-expires.ts";
 import { lockedWhileSendingRule } from "./rules/locked-while-sending.ts";
 import { modalAwareKeysRule } from "./rules/modal-aware-keys.ts";
 import { moduleSuspenseRule } from "./rules/module-suspense.ts";
+import { nativeRefusalRule } from "./rules/native-refusal.ts";
 import { noAwaitBeforeRethrowRule } from "./rules/no-await-before-rethrow.ts";
 import { noClockInRenderRule } from "./rules/no-clock-in-render.ts";
 import { noCommentsRule } from "./rules/no-comments.ts";
-import { noHoverTitleRule } from "./rules/no-hover-title.ts";
 import { noEffectFanOutRule } from "./rules/no-effect-fan-out.ts";
 import { noExactScrollRule } from "./rules/no-exact-scroll.ts";
+import { noHoverTitleRule } from "./rules/no-hover-title.ts";
 import { noItemInsertRule } from "./rules/no-item-insert.ts";
 import { noLaggingStateRefRule } from "./rules/no-lagging-state-ref.ts";
 import { noRestrictedImportTypesRule } from "./rules/no-restricted-import-types.ts";
@@ -43,34 +43,34 @@ import { traversalMarksItselfRule } from "./rules/traversal-marks-itself.ts";
 export default eslintCompatPlugin({
   meta: { name: "threadsift" },
   rules: {
+    "age-has-a-floor": ageHasAFloorRule,
     "blocked-says-why": blockedSaysWhyRule,
+    "browser-storage": browserStorageRule,
     "code-in-pre": codeInPreRule,
     "counted-text": countedTextRule,
+    "error-boundary-recovers": errorBoundaryRecoversRule,
     "focus-after-await": focusAfterAwaitRule,
     "focus-place": focusPlaceRule,
     "id-reference": idReferenceRule,
-    "interface-text": interfaceTextRule,
-    "key-handler": keyHandlerRule,
-    "age-has-a-floor": ageHasAFloorRule,
-    "browser-storage": browserStorageRule,
-    "error-boundary-recovers": errorBoundaryRecoversRule,
     "in-page-link": inPageLinkRule,
     "input-typing-help": inputTypingHelpRule,
+    "interface-text": interfaceTextRule,
     "interval-pauses-hidden": intervalPausesHiddenRule,
+    "key-handler": keyHandlerRule,
     "layer-imports": layerImportsRule,
+    "leaving-expires": leavingExpiresRule,
     "list-markup": listMarkupRule,
     "live-region": liveRegionRule,
-    "native-refusal": nativeRefusalRule,
-    "leaving-expires": leavingExpiresRule,
     "locked-while-sending": lockedWhileSendingRule,
     "modal-aware-keys": modalAwareKeysRule,
     "module-suspense": moduleSuspenseRule,
+    "native-refusal": nativeRefusalRule,
     "no-await-before-rethrow": noAwaitBeforeRethrowRule,
     "no-clock-in-render": noClockInRenderRule,
     "no-comments": noCommentsRule,
-    "no-hover-title": noHoverTitleRule,
     "no-effect-fan-out": noEffectFanOutRule,
     "no-exact-scroll": noExactScrollRule,
+    "no-hover-title": noHoverTitleRule,
     "no-item-insert": noItemInsertRule,
     "no-lagging-state-ref": noLaggingStateRefRule,
     "no-restricted-import-types": noRestrictedImportTypesRule,
