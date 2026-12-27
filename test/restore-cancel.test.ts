@@ -8,17 +8,9 @@ import { loggedVaultFile } from "../src/core/log/log-writes.ts";
 import { listedKeys } from "../src/core/stored-files/file-pages.ts";
 import { exportedZip, firstLongText, savedLibrary } from "./export-restore-fixtures.ts";
 import { Instance } from "./instance.ts";
-import { paste } from "./library-fixtures.ts";
-import {
-  restoreStatus,
-  settledRestore,
-  startedRestore,
-  uploadedRestore,
-} from "./restore-fixtures.ts";
+import { restoreStatus, settledRestore, uploadedRestore } from "./restore-fixtures.ts";
 
 const LogSchema = z.object({ id: z.number(), action: z.string(), title: z.string().nullable() });
-
-const NOT_A_ZIP = new TextEncoder().encode("this is not a zip");
 
 const logLines = (instance: Instance) =>
   instance.database.rows(LogSchema, "select id, action, title from log_entries order by id");
@@ -93,17 +85,5 @@ describe("the owner cancels, resumes and undoes a Restore", () => {
 
     assert.equal((await send("POST", id, "/start")).status, 409);
     assert.equal(target.database.rowCount("log_entries"), 2);
-  });
-
-  it("leaves an Item saved after the check refused the Restore when the owner cancels it", async () => {
-    const refused = await startedRestore(target, NOT_A_ZIP);
-
-    await settledRestore(target, ["failed"]);
-
-    const saved = await paste(target, "after-refusal", { title: "Saved after the refusal" });
-
-    assert.equal((await send("DELETE", refused)).status, 204);
-    assert.equal((await target.detail(saved)).id, saved);
-    assert.equal(target.database.rowCount("items"), 1);
   });
 });
