@@ -199,6 +199,7 @@ export default defineConfig({
     {
       files: ["web/src/**"],
       rules: {
+        "threadsift/announced-jump": "error",
         "threadsift/busy-button": "error",
         "threadsift/checked-ready": "error",
         "threadsift/cleared-result": "error",

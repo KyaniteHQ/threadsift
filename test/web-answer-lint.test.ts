@@ -213,6 +213,16 @@ const PROBES = {
       "function watch(row) { void ready.then(() => { row.scrollIntoView(); }); }",
     ],
   },
+  "announced-jump": {
+    valid: [
+      "function show(heading) { announceNavigation(heading); heading.scrollIntoView({ block: 'start' }); }",
+      "function follow(card) { card.scrollIntoView({ block: 'nearest' }); }",
+    ],
+    invalid: [
+      "const showHighlight = (mark) => { mark.scrollIntoView({ block: 'center' }); };",
+      "function show(heading) { heading.scrollIntoView(); announceNavigation(heading); }",
+    ],
+  },
   "pure-updater": {
     valid: [
       "const sort = useLatest(order); const [rows, setRows] = useState([]); function add(row) { const wanted = sort.current; setRows((now) => placed(now, row, wanted)); }",
