@@ -16,7 +16,10 @@ import { paste, until } from "./library-fixtures.ts";
 import { listening } from "./loopback-server.ts";
 import { AUTHOR, AUTHOR_ID, ROOT_ID, lookup, photo, post, searchPage } from "./x-api-fixtures.ts";
 import { appliedUnderLease } from "./x-lease-apply.ts";
-import { xClient } from "./x-thread-client.ts";
+import { DIGEST, xClient } from "./x-thread-client.ts";
+import { reply, thread } from "./x-thread-fixtures.ts";
+
+const LINK = `https://x.com/${AUTHOR}/status/${ROOT_ID}`;
 
 const idAfter = (offset: bigint) => String(BigInt(ROOT_ID) + offset);
 
@@ -34,11 +37,22 @@ const PARTS = {
   },
 } as const;
 
-type Part = keyof typeof PARTS;
+const PART_NAMES = ["plain", "quoted", "followUp", "kept", "own"] as const;
+
+type Part = (typeof PART_NAMES)[number];
+
+const MarkSchema = z.object({ exact: z.string(), status: z.string() });
 
 const NameSchema = z.object({ name: z.string() });
 
 const CellsSchema = z.record(z.string(), z.unknown());
+
+const wordsIn = (part: Part, from: number, to: number) =>
+  PARTS[part].words.split(" ").slice(from, to).join(" ");
+
+const HIGHLIGHTED = [3, 6] as const;
+
+const markOf = (part: Part) => wordsIn(part, ...HIGHLIGHTED);
 
 const nameOf = (part: Part) => `Name of ${part}`;
 
@@ -60,6 +74,8 @@ const PLACES = [
   "digests.title",
   "files of exports/",
   "highlights.exact",
+  "highlights.prefix",
+  "highlights.suffix",
   "items.post_text",
   "items.title",
   "log_entries.title",
@@ -67,6 +83,8 @@ const PLACES = [
   "related_items.reason",
   "search_index.body",
   "search_parts.body",
+  "search_parts.folded",
+  "search_words.folded",
   "thread_comments.body",
   "topic_pages.overview",
   "x_authors.display_name",
@@ -78,7 +96,11 @@ function answered(path: string) {
   if (path.startsWith("/2/tweets/search")) {
     return searchPage(
       [
-        post({ id: followUp.id, text: followUp.words, repliedTo: ROOT_ID }),
+        post({
+          id: followUp.id,
+          text: `${followUp.words}\n\n[guide]: https://example.com/guide`,
+          repliedTo: ROOT_ID,
+        }),
         post({ id: kept.id, authorId: "81", text: kept.words, repliedTo: ROOT_ID, likes: 9 }),
         post({ id: plain.id, authorId: "82", text: plain.words, repliedTo: ROOT_ID }),
       ],
@@ -97,7 +119,13 @@ function answered(path: string) {
   return lookup(
     path.endsWith(quoted.id)
       ? quote
-      : post({ id: own.id, text: own.words, quotes: quoted.id, replyCount: 3, mediaKeys: ["own"] }),
+      : post({
+          id: own.id,
+          text: `${own.words}\n\nSee [guide]`,
+          quotes: quoted.id,
+          replyCount: 3,
+          mediaKeys: ["own"],
+        }),
     {
       users: [user(AUTHOR_ID, AUTHOR, "own"), user("83", "walrus", "quoted")],
       tweets: [quote],
@@ -148,9 +176,7 @@ async function readAndDigested(t: TestContext) {
   await paste(instance, "beside", { title: "Beside", topic: TOPIC, tags: ["backups"] });
   await instance.send("PUT", "/api/settings/x-api", { token: "synthetic" });
 
-  const { id } = await xClient(instance).saved({
-    url: `https://x.com/${AUTHOR}/status/${ROOT_ID}`,
-  });
+  const { id } = await xClient(instance).saved({ url: LINK });
 
   await idle(instance);
   await highlighted(instance, id);
@@ -180,13 +206,14 @@ const idle = (instance: Instance) =>
 async function highlighted(instance: Instance, itemId: number) {
   const { postText } = await instance.detail(itemId);
 
-  for (const [part, { id, words }] of Object.entries(PARTS)) {
+  for (const part of PART_NAMES) {
+    const { id, words } = PARTS[part];
     const comment = part === "kept" || part === "plain";
     const { revisions } = (await instance.detail(itemId)).highlights;
     const answer = await instance.send("POST", `/api/items/${String(itemId)}/highlights`, {
       target: comment ? { kind: "comment", commentId: id } : { kind: "post" },
       revision: comment ? revisions.comments : revisions.post,
-      selector: selectorIn(projectText(comment ? words : (postText ?? "")), words),
+      selector: selectorIn(projectText(comment ? words : (postText ?? "")), markOf(part)),
     });
 
     assert.equal(answer.status, 201, answer.body);
@@ -198,7 +225,7 @@ async function placesOf(
   parts: ReadonlyArray<Part>,
 ): Promise<ReadonlyArray<string>> {
   const marks = parts.flatMap((part) => [
-    PARTS[part].words,
+    ...[0, 3, 6].map((from) => wordsIn(part, from, from + 3)),
     nameOf(part),
     pictureOf(part),
     faceOf(part),
@@ -229,6 +256,9 @@ async function placesOf(
   return [...new Set([...cells, ...files.flat()])].toSorted();
 }
 
+const marksOf = ({ database }: Instance) =>
+  database.rows(MarkSchema, "select exact, status from highlights order by id");
+
 async function copiesLeft(
   instance: Instance,
   parts: ReadonlyArray<Part>,
@@ -242,32 +272,68 @@ async function copiesLeft(
 
   assert.ok((await storedPostIds(db)).includes(id), `the Daily check asks X about ${part}`);
   await readyExport(instance);
+
+  const marks = marksOf(instance);
+
   await appliedUnderLease(instance, [{ id, action: "delete" }], Date.now());
   await idle(instance);
+  assert.deepEqual(
+    marksOf(instance),
+    marks.filter(({ exact }) => exact !== markOf(part)),
+    `only the Highlight on ${part} goes`,
+  );
 
   const left = (await placesOf(instance, [part])).map((place) => `${part} in ${place}`);
 
   return left.concat(await copiesLeft(instance, rest));
 }
 
+function withoutTheQuote() {
+  const { own, followUp, kept, plain } = PARTS;
+
+  return {
+    url: LINK,
+    content: JSON.stringify(
+      thread(
+        [
+          reply(BigInt(followUp.id), own.id, { author: AUTHOR, text: followUp.words }),
+          reply(BigInt(kept.id), own.id, { text: kept.words }),
+          reply(BigInt(plain.id), own.id, { text: plain.words }),
+        ],
+        { id: own.id, author: AUTHOR, text: own.words },
+      ),
+    ),
+  };
+}
+
 describe("an X post that X reports gone", () => {
-  it("has its words, author and pictures only in known places, and leaves none of them there", async (t) => {
+  it("has its words, author and pictures only in known places, and takes them and nothing else along", async (t) => {
     const instance = await readAndDigested(t);
 
-    assert.deepEqual(
-      await placesOf(instance, ["own", "quoted", "followUp", "kept", "plain"]),
-      PLACES,
-    );
-    assert.deepEqual(
-      await copiesLeft(instance, ["plain", "quoted", "followUp", "kept", "own"]),
-      [],
-    );
+    assert.deepEqual(await placesOf(instance, PART_NAMES), PLACES);
+    assert.deepEqual(await copiesLeft(instance, PART_NAMES), []);
   });
 
   it("leaves no copy of a reply that the stored thread no longer holds", async (t) => {
     const instance = await readAndDigested(t);
 
     instance.database.exec("delete from thread_comments where source = 'x'");
+    instance.database.exec(
+      "update highlights set status = 'gone', start = null where comment_id is not null",
+    );
     assert.deepEqual(await copiesLeft(instance, ["plain", "kept"]), []);
+  });
+
+  it("leaves no copy of a quoted post that a later read left out", async (t) => {
+    const instance = await readAndDigested(t);
+    const { saved } = xClient(instance);
+    const digest = { ...DIGEST, topic: TOPIC, keptComments: [] };
+
+    await saved(withoutTheQuote());
+    await idle(instance);
+    await saved({ ...withoutTheQuote(), digest });
+    await idle(instance);
+    assert.ok((await placesOf(instance, ["quoted"])).includes("highlights.exact"));
+    assert.deepEqual(await copiesLeft(instance, ["quoted"]), []);
   });
 });
