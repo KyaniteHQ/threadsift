@@ -6,24 +6,36 @@ interface CommandRule {
   readonly why: string;
 }
 
-const AUTOMATION = /^(?:\.github|\.claude|\.agents|tools)\/|^devenv\.nix$/u;
+const AUTOMATION = /^(?:\.github|\.claude|\.agents|tools)\/|^devenv\.nix$|(?:^|\/)package\.json$/u;
 const CHECKOUT_SCRIPT = /^(?:\.claude|\.agents|tools)\/|^devenv\.nix$/u;
 const SHARED_MACHINE = /^tools\/|^devenv\.nix$|\.config\.ts$/u;
-const SHELL = /\.sh$/u;
+const SHELL = /\.sh$|^\.agents\/\w+$|^tools\/git-hooks\//u;
+const ANY_BASH = /^(?!tools\/git-hooks\/).*(?:\.sh$|^\.agents\/\w+$)/u;
+const SHELL_OR_JOB = /\.sh$|^\.agents\/\w+$|^tools\/git-hooks\/|^\.github\/|^devenv\.nix$/u;
 const WORKER_CONFIG = /^tools\/|^cloudflare\.config\.ts$|^wrangler[\w.-]*\.jsonc?$/u;
 const TOOL = /^tools\//u;
-const INSTALLER = /^(?:\.github|\.claude|\.agents|tools)\/|^(?:devenv\.nix|Containerfile)$/u;
+const INSTALLER = new RegExp(`${AUTOMATION.source}|^Containerfile$`, "u");
 
 const PLACED_BUILD =
-  /\bcf build\b|"build"\]|\b(?:cf|wrangler) deploy\b[^\n]*--dry-run|"--dry-run"\]/u;
+  /\bcf build\b|"build"\]|\brun build\b|\b(?:cf|wrangler) deploy\b[^\n]*--dry-run|"--dry-run"\]/u;
 const MIGRATION =
   /\bmigrations apply\b(?![^\n]*--local)|"migrations",\s*"apply"(?![^;]*"--local")/gu;
-const HANDED_ON_PORT = /\bport\b[^\n]*\.close\(|\.close\([\s\S]{0,120}\breturn (?:\w+\.)?port\b/gu;
+const SHARED_IMAGE =
+  /(?:--tag[ =]|\bimage ?= ?"?|\blocalhost\/)["']?(?:localhost\/)?[\w.-]+:[\w-]*\w\b(?![\w-]*\$)|\b(?:docker|podman) [^\n]*(?: -t | --name[ =])["']?[\w./-]+(?::[\w.-]+)?(?![\w./:-]*\$)(?=["'\s])|"(?:--name|--tag|-t)",\s*"[^"]+"/gu;
+const FIXED_PORT =
+  /\b(?:const|let) (?<name>\w*port\w*) = \d[\d_]{3,5};|\bport: \d{4,5}\b|^\s*(?:export |local )?\w*PORT=["']?\d{4,5}\b|--port[ =]["']?\d{4,5}\b|"--port",\s*"\d+"|\b(?:docker|podman) [^\n]* -p \d{4,5}:|\bhttp\.server \d{4,5}\b/gimu;
+const HANDED_ON_PORT =
+  /\bport\b[^\n]*\.close\(|\.close\([\s\S]{0,120}\breturn (?:\w+\.)?port\b|\.address\(\)(?:(?!\n\})[\s\S]){0,400}?\.close\((?:(?!\n\})[\s\S]){0,400}?\bport\b|\bgetsockname\(\)|\b(?<held>\w+) = [^\n]*\.address\(\)(?:(?!\n\})[\s\S]){0,400}?\.close\((?:(?!\n\})[\s\S]){0,400}?\b\k<held>\b/gu;
 const HIDDEN_LOOKUP =
-  /\bgit\b[^\n]* (?:clone|fetch|ls-remote|push) [^\n]*2> ?(?:&1|\/dev\/null)(?![^\n]*\|\| ?(?:\{|\w+=))/gu;
+  /\b(?:git\b[^\n]* (?:clone|fetch|ls-remote|push)|gh (?:api|pr view|release view|run view)|skopeo inspect|imagetools inspect) [^\n]*(?:2> ?(?:&1|\/dev\/null)|&> ?\/dev\/null)(?![^\n]*\|\| ?(?:\{|\w+=))/gu;
 const HOLDS_LOCK = /\bawait lock\w*\(/u;
-const TEMPORARY = /^[ \t]*(?:local )?(?<name>\w+)=["']?\$\(mktemp\b/gmu;
-const FROM_STDIN = /^(?<name>\w+)=\$\(cat\)$/gmu;
+const TEMPORARY =
+  /^[ \t]*(?:(?:declare|export|local|readonly)(?: -\w+)? )?(?<name>\w+)=["']?(?:\$\(|`)mktemp\b/gmu;
+const FROM_STDIN =
+  /^[ \t]*(?:(?:local|readonly) )?(?<name>\w+)=["']?\$\((?:cat|cat -|< ?\/dev\/stdin)\)["']?$/gmu;
+const DOWNLOAD =
+  /\b(?:curl|wget)\b(?![^\n]*\|)[^\n]*(?:\/releases\/download\/|\.(?:deb|sh|tar|tar\.\w+|tgz|zip)\b)/gu;
+const CHECKS_HASH = /\b(?:sha(?:256|512)sum|shasum)\b[^\n]*(?:-c\b|--check\b)|\bintegrity\b/u;
 
 const everyMatch =
   (pattern: RegExp) =>
@@ -35,18 +47,33 @@ const without =
   (text: string): ReadonlyArray<number> =>
     excuse.test(text) ? [] : everyMatch(pattern)(text);
 
+const beforeAnother =
+  (pattern: RegExp, needed: RegExp) =>
+  (text: string): ReadonlyArray<number> => {
+    const found = everyMatch(pattern)(text);
+
+    return found.slice(everyMatch(needed)(text).length);
+  };
+
+function bodyOf(text: string, name: string): string {
+  const start = text.search(new RegExp(String.raw`^(?:function )?${name}(?: ?\(\))? ?\{`, "mu"));
+
+  if (start === -1) return "";
+
+  const line = text.slice(start).split("\n", 1).join("");
+
+  return line.endsWith("}") ? line : text.slice(start, text.indexOf("\n}", start));
+}
+
 function cleanupsOf(text: string): string {
   const traps = Array.from(text.matchAll(/\btrap (?<command>'[^']*'|"[^"]*"|\w+) .*\bEXIT\b/gu));
 
   return traps
     .map(({ groups }) => {
       const command = groups?.["command"] ?? "";
+      const [called = ""] = /^\w+/u.exec(command.replace(/^["']/u, "")) ?? [];
 
-      if (!/^\w+$/u.test(command)) return command;
-
-      const start = text.search(new RegExp(`^${command}\\(\\) \\{$`, "mu"));
-
-      return start === -1 ? "" : text.slice(start, text.indexOf("\n}", start));
+      return `${command}\n${bodyOf(text, called)}`;
     })
     .join("\n");
 }
@@ -66,18 +93,25 @@ function keptTemporaries(text: string): ReadonlyArray<number> {
 }
 
 function fixedPorts(text: string): ReadonlyArray<number> {
-  return Array.from(text.matchAll(/\bconst (?<name>\w*PORT\w*) = \d{4,5};/gu)).flatMap(
-    ({ index, groups }) =>
-      text.includes(`.listen(${groups?.["name"] ?? ""}`) || HOLDS_LOCK.test(text) ? [] : [index],
-  );
+  return Array.from(text.matchAll(FIXED_PORT)).flatMap(({ index, groups }) => {
+    const name = groups?.["name"];
+    const probed = name !== undefined && text.includes(`.listen(${name}`);
+
+    return probed || HOLDS_LOCK.test(text) ? [] : [index];
+  });
 }
 
 function longArguments(text: string): ReadonlyArray<number> {
-  return Array.from(text.matchAll(FROM_STDIN)).flatMap(({ groups }) =>
-    everyMatch(
-      new RegExp(String.raw`^(?!\s*(?:printf|echo) ).* "\$${groups?.["name"] ?? ""}"`, "gmu"),
-    )(text).filter((index) => !text.slice(index).split("\n", 1).join("").includes("<<<")),
-  );
+  return Array.from(text.matchAll(FROM_STDIN)).flatMap(({ groups }) => {
+    const name = groups?.["name"] ?? "";
+
+    return everyMatch(
+      new RegExp(
+        String.raw`^(?!\s*(?:printf|echo|if|case|\[\[?|\w+=) ?).* "[^"\n]*\$\{?${name}\b\}?[^"\n]*"`,
+        "gmu",
+      ),
+    )(text).filter((index) => !text.slice(index).split("\n", 1).join("").includes("<<<"));
+  });
 }
 
 function earlyMigrations(text: string): ReadonlyArray<number> {
@@ -87,9 +121,7 @@ function earlyMigrations(text: string): ReadonlyArray<number> {
 const RULES: ReadonlyArray<CommandRule> = [
   {
     files: SHARED_MACHINE,
-    found: everyMatch(
-      /(?:--tag |\bimage ?= ?"?|\blocalhost\/)(?:localhost\/)?[\w.-]+:[\w-]*\w\b(?![\w-]*\$)/gu,
-    ),
+    found: everyMatch(SHARED_IMAGE),
     why: "every checkout on this machine shares this image name, so one build replaces the image another run is about to start; put a hash of the checkout folder into the tag",
   },
   {
@@ -103,53 +135,63 @@ const RULES: ReadonlyArray<CommandRule> = [
     why: "another process can take this port between the close and the start that uses its number; start the server on port 0 and read the port it reports",
   },
   {
-    files: SHELL,
+    files: SHELL_OR_JOB,
     found: everyMatch(HIDDEN_LOOKUP),
     why: "without its message and its exit code an unreachable remote looks like an answer; keep the code with || status=$?, or say with || { ...; } that the remote did not answer",
   },
   {
     files: WORKER_CONFIG,
-    found: without(/\bworkers_?dev\b"?: true/giu, /\bpreview_?urls\b"?: false/iu),
+    found: beforeAnother(/\bworkers_?dev\b"?: true/giu, /\bpreview_?urls\b"?: false/giu),
     why: "every old version of this Worker answers at its own preview address with the live data; set previewUrls to false",
   },
   {
     files: WORKER_CONFIG,
-    found: without(/\binvocation_?logs\b"?: true/giu, /\bredact_?query_?string\b"?: true/iu),
+    found: beforeAnother(/\binvocation_?logs\b"?: true/giu, /\bredact_?query_?string\b"?: true/giu),
     why: "invocation logs keep the query string, which can hold a shared link; set redactQueryString to true",
   },
   {
     files: TOOL,
-    found: everyMatch(/\bai: \{ binding: |\bbindings\.ai\(/gu),
+    found: everyMatch(/["']?\bai\b["']?\s*:\s*\{\s*["']?binding\b|\btype: "ai"|\bbindings\.ai\(/gu),
     why: "Workers AI bills the owner by use, so no Worker that a tool deploys binds it; leave the binding out",
   },
   {
     files: AUTOMATION,
-    found: everyMatch(/\bnpm_config_\w+(?==|:)/giu),
+    found: everyMatch(/\bnpm_config_\w+["']?\]?(?= ?=|:)/giu),
     why: "pnpm does not read npm_config_*; name the variable pnpm_config_*",
   },
   {
     files: AUTOMATION,
     found: everyMatch(
-      /\bstatus\b[}"']*\s*(?:==|!=)\s*["']?(?:success|failure|cancelled|skipped|timed_out|action_required|neutral|stale)\b/gu,
+      /(?<!\bjob\.)\bstatus\b[}"')\]]*\s*(?:={2,3}|!==?|(?<=\$\{?status\}?["']?) = )\s*["']?(?:success|failure|cancelled|skipped|timed_out|action_required|neutral|stale)\b/gu,
     ),
     why: "the status of a run is only queued, in_progress, waiting or completed; how it ended, also action_required, is in its conclusion",
   },
   {
     files: INSTALLER,
     found: everyMatch(
-      /\bnpm (?:install|i) (?:--global|-g)\b(?![^\n]*\.tgz\b)|\bnix (?:profile (?:add|install)|run|shell) [^\n]*github:(?![^\n]*narHash)|\bcurl\b[^\n]*\|\s*(?:sudo )?(?:ba)?sh\b|\b(?:pnpm dlx|pnpx|npx) /gu,
+      /\bnpm (?:install|i)\b[^\n]* ?(?:--global|-g)\b(?![^\n]*\.tgz\b)|\bpnpm add (?:--global|-g)\b|\bnix (?:profile (?:add|install)|run|shell) [^\n]*github:(?![^\n]*narHash)|\b(?:curl|wget)\b[^\n|]*\|\s*(?:sudo )?(?:(?:ba)?sh|tar|node|python3?)\b|\b(?:ba)?sh (?:<\(|-c "\$\()(?:curl|wget)\b|\b(?:pnpm dlx|pnpx|npx) |"(?:npx|pnpx)"|\b(?:pip3?|cargo|go) install\b|\buses: (?!\.\/)[\w./-]+@(?![0-9a-f]{40}\b)|^FROM (?!\S*@sha256:)\S+:\S+|^\s+image: (?!\S*@sha256:)\S+:\S+$/gmu,
     ),
-    why: "this installs or runs a download that nothing compares with a pinned hash; fetch the file, check it with sha512sum --check, then install that file, and give a flake its narHash",
+    why: "this installs or runs a download that nothing compares with a pinned hash; fetch the file, check it with sha512sum --check, then install that file, and give a flake its narHash and an action its commit",
+  },
+  {
+    files: INSTALLER,
+    found: without(DOWNLOAD, CHECKS_HASH),
+    why: "nothing compares this download with a pinned hash; check it with sha512sum --check before its first use",
   },
   {
     files: CHECKOUT_SCRIPT,
-    found: without(/\bgit\b[^\n]* fetch [^\n]*--depth\b/gu, /is-shallow-repository/u),
+    found: without(
+      /\bgit\b[^\n]* fetch [^\n]*--(?:depth|shallow-since)\b|"fetch",[^\]]*"--(?:depth|shallow-since)/gu,
+      /is-shallow-repository/u,
+    ),
     why: "a fetch with --depth turns a full clone into a shallow one; ask git rev-parse --is-shallow-repository first",
   },
   {
-    files: SHELL,
-    found: everyMatch(/=~\s+(?:[^\s$"'\\]|\\.)*\(/gu),
-    why: "Bash 3.2 cannot parse a pattern with groups after =~; put the pattern into a variable",
+    files: ANY_BASH,
+    found: everyMatch(
+      /=~\s+(?:[^\s$"'\\]|\\.)*\(|^\s*(?:mapfile|readarray)\b|\b(?:declare|local|typeset) -[a-z]*A\b|\$\{\w+(?:,,?|\^\^?)\}|\|&|&>>|\bwait -n\b/gmu,
+    ),
+    why: "Bash 3.2, which macOS has, cannot run this; put a pattern with groups into a variable, read lines with while read, change case with tr, and use no associative array",
   },
   {
     files: SHELL,
@@ -168,7 +210,9 @@ const RULES: ReadonlyArray<CommandRule> = [
   },
   {
     files: AUTOMATION,
-    found: everyMatch(/\[\[? -[def] \S+ \]\]? \|\| [^\n]*\bbuild\b/gu),
+    found: everyMatch(
+      /(?:\[\[?|\btest) -[defs] \S+(?: \]\]?)? \|\| [^\n]*\bbuild\b|\bif (?:\[\[?|test) ! -[defs] [^\n]*(?:\n[^\n]*)?\bbuild\b|\bimage (?:exists|inspect) [^\n]*\|\| [^\n]*\bbuild\b|\bif \(!existsSync\([^\n]*(?:\n[^\n]*)?\bbuild/gu,
+    ),
     why: "this builds only when no earlier build is there, so it goes on with an old one after a change; always build",
   },
   {
@@ -177,9 +221,9 @@ const RULES: ReadonlyArray<CommandRule> = [
     why: "without COREPACK_DEFAULT_TO_LATEST=0 Corepack still asks the registry for the newest version, which fails with the network off",
   },
   {
-    files: SHELL,
+    files: CHECKOUT_SCRIPT,
     found: without(
-      /\b(?:agy|claude|codex exec|gemini|grok)\b[^\n]* -p\b|\bcodex exec\b/gu,
+      /\b(?:agy|claude|gemini|grok)\b[^\n]* (?:-p|--print|--prompt)\b|\bcodex exec\b|\b(?:exec|spawn)\w*\(\s*"(?:agy|claude|codex|gemini|grok)"/gu,
       /\bmktemp -d\b[\s\S]*\bls-files\b[\s\S]*\ncd "/u,
     ),
     why: "this lets an outside model read the working folder, with the owner's private files that git ignores; run it in a temporary copy of the files that git ls-files names",
@@ -187,13 +231,15 @@ const RULES: ReadonlyArray<CommandRule> = [
 ];
 
 export function commandProblems(sources: ReadonlyArray<Source>): ReadonlyArray<string> {
-  return sources.flatMap(({ path, text }) =>
-    RULES.filter(({ files }) => files.test(path)).flatMap(({ found, why }) =>
-      found(text).map((index) => {
+  return sources.flatMap(({ path, text }) => {
+    const joined = text.replaceAll("\\\n", "  ");
+
+    return RULES.filter(({ files }) => files.test(path)).flatMap(({ found, why }) =>
+      found(joined).map((index) => {
         const line = text.slice(0, index).split("\n").length;
 
         return `${path}:${String(line)}: ${why}`;
       }),
-    ),
-  );
+    );
+  });
 }

@@ -205,6 +205,10 @@ tester.run("tool-answer-text", toolAnswerTextRule, {
       "quoted",
       'const text = (await answer.text()).slice(0, 99); fail("no: " + String(text)); console.error("no: " + text);',
     ),
+    invalid(
+      "quoted",
+      'const body = await answer.text(); throw new Error(["no", body].join(": "));',
+    ),
     invalid("quoted", "process.stderr.write(await answer.text());"),
     invalid(
       "quoted",
@@ -232,6 +236,7 @@ tester.run("tool-results", toolResultsRule, {
     ),
   ],
   invalid: [
+    invalid("silent", "for (const line of wrong) process.stderr.write(line);"),
     invalid("silent", "try { await publish(); } catch (error) { console.error(String(error)); }"),
     invalid("silent", "try { await publish(); } catch (error) { say(error); process.exit(0); }"),
     invalid(
@@ -276,6 +281,11 @@ tester.run("loopback-server", loopbackServerRule, {
     invalid("open", 'const env = { ...process.env, "PORT": port }; spawn(node, [entry], { env });'),
     invalid("open", 'spawn(node, [entry], { env: { PORT: "0", HOST: "0.0.0.0" } });'),
     invalid("open", "server.listen(0, () => ready());"),
+    invalid("open", "server.listen(Number(port), () => ready());"),
+    invalid(
+      "open",
+      'import { spawn } from "node:child_process"; spawn("vite", ["--host", "0.0.0.0"]);',
+    ),
     invalid("open", "server.listen({ port: 0 });"),
     invalid("open", 'import { serve } from "@hono/node-server"; serve({ fetch, port: 0 });'),
     invalid("open", "const server = await createServer({ server: { host: true } });"),

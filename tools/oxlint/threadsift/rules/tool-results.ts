@@ -24,6 +24,7 @@ const MATCHERS: ReadonlySet<string | null> = new Set([
   "startsWith",
   "test",
 ]);
+const LOOPS: ReadonlySet<string> = new Set(["ForOfStatement", "ForStatement"]);
 const UTIL: ReadonlySet<string> = new Set(["node:util"]);
 const PRINTS = /^(?:console\.(?:error|warn)|process\.stderr\.write)$/u;
 
@@ -145,11 +146,12 @@ export const toolResultsRule = defineRule({
         for (const statement of program.body) {
           if (statement.type === "ExpressionStatement") checkRun(statement.expression);
 
-          if (
-            statement.type === "IfStatement" &&
-            prints(statement.consequent) &&
-            !setsResult(program)
-          ) {
+          const judges =
+            statement.type === "IfStatement"
+              ? prints(statement.consequent)
+              : LOOPS.has(statement.type) && prints(statement);
+
+          if (judges && !setsResult(program)) {
             context.report({ node: statement, messageId: "silent" });
           }
         }

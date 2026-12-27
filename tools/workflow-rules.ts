@@ -9,13 +9,19 @@ interface Placed {
   readonly job: Job;
 }
 
-const SECRET = /\bsecrets\.(?!GITHUB_TOKEN\b)\w+/u;
-const NOT_A_PULL_REQUEST = /github\.event_name (?:== 'push'|!= 'pull_request')/u;
+const SECRET = /\bsecrets(?:\.(?!GITHUB_TOKEN\b)\w+|\[|\))/u;
+const NOT_A_PULL_REQUEST =
+  /github\.event_name (?:== '(?!pull_request)\w+'|!= 'pull_request')|github\.ref == 'refs\/heads\//u;
+const RUNNER_LIMIT_MINUTES = 360;
 const ONE_PER_RUN = /github\.(?:run_id|sha)\b/u;
-const SHARED_BRANCH = /\bgit push\b.*\brefs\/heads\//u;
+const SHARED_BRANCH =
+  /\bgit push\b(?!.*(?:refs\/tags\/|--tags|--delete))|\bgh api\b.*\bgit\/refs\/heads\//u;
+const OPENS_PULL_REQUEST =
+  /\bgh pr create\b|\bcreate-pull-request\b|\bgh api\b[^\n]*(?:POST|--field|-[fF] )[^\n]*\/pulls\b|\bgh api\b[^\n]*\/pulls\b[^\n]*(?:POST|--field|-[fF] )/u;
 const LIVE = /\btasks run live:|--project=live\b|\bTHREADSIFT_LIVE\b/u;
 const PUBLISHES =
-  /\bimagetools create\b(?!.*--dry-run)|\bskopeo copy\b|\b(?:podman|docker) push\b|\bgh release create\b/gu;
+  /\bimagetools create\b(?!.*--dry-run)|\bskopeo copy\b|\b(?:podman|docker) push\b|\bbuildx? [^\n]*--push\b|\bgh release create\b/gu;
+const PUSHING_ACTION = /\/(?:build-push-action|push-to-registry)@/u;
 const LOOKS_UP =
   /\bimagetools inspect\b|\bskopeo inspect\b|\bimage-digest\.sh\b|\bgh release view\b/u;
 const OWN_SCRIPT = /\btools\/[\w./-]+\.(?:ts|sh)\b/gu;
@@ -35,12 +41,19 @@ const atJob = ({ workflow, name }: Placed): string =>
 const atStep = ({ workflow, name }: Placed, index: number): string =>
   `${workflow.path}:${String(workflow.lineOf(["jobs", name, "steps", index]))}: job ${name}`;
 
-const textOf = ({ env, steps }: Job): string => JSON.stringify({ env, steps });
+const textOf = ({ env, steps, with: given, secrets }: Job): string =>
+  JSON.stringify({ env, steps, given, secrets });
 
-const holdsSecret = (job: Job): boolean => SECRET.test(textOf(job));
+const holdsSecret = ({ workflow, job }: Pick<Placed, "job" | "workflow">): boolean =>
+  job.secrets === "inherit" || SECRET.test(textOf(job) + JSON.stringify(workflow.env));
 
 const writes = (permissions: unknown): boolean =>
   JSON.stringify(permissions ?? null).includes("write");
+
+const groupOf = (concurrency: unknown): string =>
+  typeof concurrency === "object" && concurrency !== null && "group" in concurrency
+    ? String(concurrency.group)
+    : String(concurrency);
 
 const waitsForAll = (concurrency: unknown): boolean =>
   JSON.stringify(concurrency ?? null).includes('"queue":"max"');
@@ -50,9 +63,15 @@ const calledBy = ({ workflows }: Automation, uses: string): Workflow | undefined
 
 const timeouts: Rule = (automation) =>
   jobsOf(automation)
-    .filter(({ job }) => job.uses === "" && job["timeout-minutes"] === undefined)
+    .filter(
+      ({ job }) =>
+        job.uses === "" &&
+        (job["timeout-minutes"] === undefined ||
+          Number(job["timeout-minutes"]) >= RUNNER_LIMIT_MINUTES),
+    )
     .map(
-      (placed) => `${atJob(placed)} has no timeout-minutes, so a hang holds a runner for six hours`,
+      (placed) =>
+        `${atJob(placed)} has no timeout-minutes below 360, so a hang holds a runner for six hours`,
     );
 
 const permissions: Rule = (automation) => [
@@ -76,19 +95,28 @@ const permissions: Rule = (automation) => [
     ),
 ];
 
-const droppedRuns: Rule = ({ workflows }) =>
-  workflows
-    .filter(
-      ({ on, concurrency }) =>
-        on.has("push") &&
-        concurrency !== undefined &&
-        !ONE_PER_RUN.test(JSON.stringify(concurrency)) &&
-        !waitsForAll(concurrency),
-    )
+const dropsRuns = (concurrency: unknown): boolean =>
+  concurrency !== undefined && !ONE_PER_RUN.test(groupOf(concurrency)) && !waitsForAll(concurrency);
+
+const DROPPED =
+  "two pushes share this concurrency group, and GitHub drops the waiting run of a group; put github.run_id into the group of a push, or set queue: max";
+
+const droppedRuns: Rule = (automation) => [
+  ...automation.workflows
+    .filter(({ on, concurrency }) => on.has("push") && dropsRuns(concurrency))
+    .map((workflow) => `${workflow.path}:${String(workflow.lineOf(["concurrency"]))}: ${DROPPED}`),
+  ...jobsOf(automation)
+    .filter(({ workflow, job }) => workflow.on.has("push") && dropsRuns(job.concurrency))
     .map(
-      (workflow) =>
-        `${workflow.path}:${String(workflow.lineOf(["concurrency"]))}: two pushes share this concurrency group, and GitHub drops the waiting run of a group; put github.run_id into the group of a push, or set queue: max`,
-    );
+      ({ workflow, name }) =>
+        `${workflow.path}:${String(workflow.lineOf(["jobs", name, "concurrency"]))}: ${DROPPED}`,
+    ),
+];
+
+const excludesPullRequests = (condition: string): boolean =>
+  condition
+    .split("||")
+    .every((way) => way.split("&&").some((part) => NOT_A_PULL_REQUEST.test(part.trim())));
 
 function pullRequestWorkflows(automation: Automation): ReadonlySet<string> {
   const direct = automation.workflows.filter(
@@ -108,9 +136,9 @@ const secretsOnPullRequests: Rule = (automation) => {
     .filter(
       ({ workflow, job }) =>
         reached.has(workflow.path) &&
-        holdsSecret(job) &&
+        holdsSecret({ workflow, job }) &&
         job.environment === undefined &&
-        !NOT_A_PULL_REQUEST.test(job.if),
+        !excludesPullRequests(job.if),
     )
     .map(
       (placed) =>
@@ -136,6 +164,9 @@ function restoredBy(
 
 function cachesOf(automation: Automation, step: Step): ReadonlyArray<string> {
   if (step.uses.startsWith("actions/cache")) return [step.with["path"] ?? ""];
+  if (/^actions\/setup-\w+@/u.test(step.uses) && step.with["cache"] !== undefined) {
+    return step.with["cache"] === "false" ? [] : [step.with["cache"]];
+  }
 
   const folder = step.uses.replace(/^\.\//u, "");
   const action = automation.actions.find(({ path }) => path.startsWith(`${folder}/`));
@@ -145,7 +176,10 @@ function cachesOf(automation: Automation, step: Step): ReadonlyArray<string> {
 
 const cachesBesideSecrets: Rule = (automation) =>
   jobsOf(automation)
-    .filter(({ job }) => holdsSecret(job) || writes(job.permissions))
+    .filter(
+      ({ workflow, job }) =>
+        holdsSecret({ workflow, job }) || writes(job.permissions ?? workflow.permissions),
+    )
     .flatMap((placed) =>
       placed.job.steps.flatMap((step, index) =>
         cachesOf(automation, step).map(
@@ -158,9 +192,9 @@ const cachesBesideSecrets: Rule = (automation) =>
 const heldRuns: Rule = (automation) =>
   jobsOf(automation)
     .filter(
-      ({ job }) =>
-        job.steps.some(({ run }) => run.includes("gh pr create")) &&
-        !holdsSecret(job) &&
+      ({ workflow, job }) =>
+        job.steps.some(({ run, uses }) => OPENS_PULL_REQUEST.test(`${run}\n${uses}`)) &&
+        !holdsSecret({ workflow, job }) &&
         !textOf(job).includes("/approve"),
     )
     .map(
@@ -204,13 +238,16 @@ const besideTheGate: Rule = (automation) =>
     });
 
 function tagEffect(placed: Placed, step: Step, index: number): Problems {
-  if (SHARED_BRANCH.test(step.run) && !(placed.job.if + step.if).includes(".outputs.")) {
+  if (
+    SHARED_BRANCH.test(step.run) &&
+    !/\b(?:needs|steps)\.[\w-]+\.outputs\./u.test(placed.job.if + step.if)
+  ) {
     return [
       `${atStep(placed, index)} moves a shared branch for every tag, also for a release candidate or an older tag; decide it in the release plan and test that output in the if of the step`,
     ];
   }
 
-  return SECRET.test(JSON.stringify(step.env)) && !step.if.includes("steps.")
+  return SECRET.test(JSON.stringify([step.env, step.with, step.run])) && !step.if.includes("steps.")
     ? [
         `${atStep(placed, index)} uses a secret for every tag; ask in an earlier step of this job whether a newer tag has replaced this one, and test that output in the if of the step`,
       ]
@@ -227,6 +264,16 @@ const publishes: Rule = (automation) =>
     let before = "";
 
     return placed.job.steps.flatMap((step, index) => {
+      if (
+        PUSHING_ACTION.test(step.uses) &&
+        step.with["tags"] !== undefined &&
+        !LOOKS_UP.test(before)
+      ) {
+        return [
+          `${atStep(placed, index)} runs ${step.uses} without looking up first what the name holds, so a second run replaces what the first one published`,
+        ];
+      }
+
       const blind = Array.from(step.run.matchAll(PUBLISHES)).filter(
         (found) => !LOOKS_UP.test(before + step.run.slice(0, found.index)),
       );

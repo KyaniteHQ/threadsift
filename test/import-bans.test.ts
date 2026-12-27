@@ -27,6 +27,8 @@ const ReportSchema = z.object({
 });
 
 const FORMS = {
+  import: (from: string) => `import "${from}";`,
+  "import value": (from: string) => `import * as found from "${from}";\nexport const held = found;`,
   "import type": (from: string) =>
     `import type * as found from "${from}";\nexport type Found = typeof found;`,
   "export from": (from: string) => `export * from "${from}";`,

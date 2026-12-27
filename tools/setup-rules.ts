@@ -17,10 +17,13 @@ export interface Tree {
 }
 
 const TYPESCRIPT = /\.[cm]?tsx?$/u;
-const COPY = /^COPY (?!.*--from=)(?<sources>(?:--\S+ )*.*) \S+$/gmu;
+const COPY = /^(?:ADD|COPY) (?!.*--from=)(?<sources>(?:--\S+ )*.*) \S+$/gmu;
 const TASK = /^ {4}"(?<name>[\w:-]+)" = \{\n(?<body>[\s\S]*?)\n {4}\};/gmu;
 const HOOK = /^ {4}(?<name>[\w-]+) = \{\n(?<body>[\s\S]*?)\n {4}\};/gmu;
-const NEEDS_PACKAGES = /\b(?:pnpm|node|playwright)\b/u;
+const NEEDS_PACKAGES = /\b(?:node|oxlint|playwright|pnpm|vite|vitest|wrangler)\b/u;
+const DOTTED_TASK = /^ {2}(?:tasks\.| {2})"(?<name>[\w:-]+)"(?:\.exec)? = (?<body>(?!\{\n).*)$/gmu;
+const DOTTED_HOOK =
+  /^ {2}(?:git-hooks\.hooks\.| {2})(?<name>[\w-]+)\.(?:enable = true|entry = .*);$/gmu;
 
 const inFolder = (project: TypeProject, pattern: string): string =>
   posix.join(posix.dirname(project.path), pattern);
@@ -87,10 +90,19 @@ export function buildContextProblems(
   gitignore: string,
   dockerignore: string,
 ): Problems {
-  const sources = Array.from(containerfile.matchAll(COPY), ({ groups }) =>
-    (groups?.["sources"] ?? "").split(" ").filter((word) => !word.startsWith("--")),
+  const sources = Array.from(containerfile.replaceAll("\\\n", " ").matchAll(COPY), ({ groups }) =>
+    (groups?.["sources"] ?? "")
+      .split(/\s+/u)
+      .filter((word) => word !== "" && !word.startsWith("--"))
+      .map((word) => posix.normalize(word).replace(/^\.?\/?$/u, "**")),
   ).flat();
   const excluded = linesOf(dockerignore);
+
+  if (sources.length === 0) {
+    return [
+      "Containerfile: no COPY of the checkout was found, so nothing compares it with .dockerignore; correct COPY in tools/setup-rules.ts",
+    ];
+  }
 
   return linesOf(gitignore).flatMap((pattern) => {
     const path = pattern.replace(/^\//u, "").replaceAll("*", "x");
@@ -122,10 +134,25 @@ function afterInstall(tasks: ReadonlyMap<string, string>, name: string): boolean
 
 export function devenvProblems(devenv: string): Problems {
   const sectionAt = (start: string) => devenv.split(start, 2)[1]?.split("\n  };\n", 1)[0] ?? "";
-  const tasks = blocksOf(sectionAt("\n  tasks = {"), TASK);
-  const hooks = blocksOf(sectionAt("\n  git-hooks.hooks = {"), HOOK);
+  const taskSection = sectionAt("\n  tasks = {");
+  const hookSection = sectionAt("\n  git-hooks.hooks = {");
+  const tasks = new Map([
+    ...blocksOf(taskSection, TASK),
+    ...blocksOf(taskSection, DOTTED_TASK),
+    ...blocksOf(devenv.replace(taskSection, ""), DOTTED_TASK),
+  ]);
+  const hooks = new Map([
+    ...blocksOf(hookSection, HOOK),
+    ...blocksOf(hookSection, DOTTED_HOOK),
+    ...blocksOf(devenv.replace(hookSection, ""), DOTTED_HOOK),
+  ]);
 
   return [
+    ...(tasks.size === 0 || hooks.size === 0
+      ? [
+          "devenv.nix: no task or no Git hook was found, so nothing checks them; correct the patterns in tools/setup-rules.ts",
+        ]
+      : []),
     ...[...tasks].flatMap(([name, body]) =>
       name === "ci:install" || !NEEDS_PACKAGES.test(body) || afterInstall(tasks, name)
         ? []

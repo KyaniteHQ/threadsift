@@ -44,6 +44,8 @@ const JobSchema = z.object({
   "timeout-minutes": z.unknown().optional(),
   "continue-on-error": z.unknown().optional(),
   env: Texts.default({}),
+  with: Texts.default({}),
+  secrets: z.unknown().optional(),
   steps: z.array(StepSchema).default([]),
 });
 

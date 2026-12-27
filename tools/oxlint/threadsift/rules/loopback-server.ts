@@ -1,14 +1,16 @@
 import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
-import { bodyOf, importedCall, sourceOf, valueIn } from "../shared/tool-calls.ts";
+import { bodyOf, childCall, importedCall, sourceOf, valueIn } from "../shared/tool-calls.ts";
 import { calledMethod, someWithin } from "../shared/tree.ts";
 
 type Node = ESTree.Node;
 
 const LOOPBACK: ReadonlySet<unknown> = new Set(["127.0.0.1", "::1", "localhost"]);
 const HOST_KEYS: ReadonlySet<string> = new Set(["HOST", "host", "hostname"]);
+const EVERY_ADDRESS = /(?:^|[=\s])(?:0\.0\.0\.0|\[?::\]?)(?::\d+)?$/u;
 const EVERYWHERE: ReadonlySet<unknown> = new Set([true, "0.0.0.0", "::"]);
+const PATHS: ReadonlySet<string> = new Set(["join", "resolve"]);
 const HONO: ReadonlySet<string> = new Set(["@hono/node-server"]);
 
 function staysLocal(context: Context, host: Node | null | undefined): boolean {
@@ -87,6 +89,19 @@ export const loopbackServerRule = defineRule({
 
         const target = sourceOf(context, first);
 
+        if (
+          childCall(context, call) !== null &&
+          someWithin(
+            call,
+            (inner) =>
+              inner.type === "Literal" &&
+              typeof inner.value === "string" &&
+              EVERY_ADDRESS.test(inner.value),
+          )
+        ) {
+          context.report({ node: call, messageId: "open" });
+        }
+
         if (importedCall(context, call, HONO) === "serve") {
           if (!staysLocal(context, valueIn(context, first, "hostname"))) {
             context.report({ node: call, messageId: "open" });
@@ -100,7 +115,9 @@ export const loopbackServerRule = defineRule({
         const isSocket =
           (target.type === "Literal" && typeof target.value === "string") ||
           target.type === "TemplateLiteral" ||
-          target.type === "CallExpression";
+          (target.type === "CallExpression" &&
+            target.callee.type === "Identifier" &&
+            PATHS.has(target.callee.name));
         const host = target.type === "ObjectExpression" ? valueIn(context, target, "host") : second;
 
         if (!isSocket && !staysLocal(context, host)) {

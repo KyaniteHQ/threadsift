@@ -26,8 +26,20 @@ const ManifestSchema = z.object({
 
 const textOf = (path: string): string => readFileSync(new URL(path, root), "utf8");
 
+const unmatched: Array<string> = [];
+
+const filesOf = (pattern: string): ReadonlyArray<string> => {
+  const paths = globSync(pattern, { cwd: root });
+
+  if (paths.length === 0) unmatched.push(pattern);
+
+  return paths;
+};
+
 const sourcesOf = (...patterns: ReadonlyArray<string>): ReadonlyArray<Source> =>
-  globSync([...patterns], { cwd: root })
+  patterns
+    .flatMap((pattern) => filesOf(pattern))
+    .filter((path, index, paths) => paths.indexOf(path) === index)
     .filter((path) => statSync(new URL(path, root)).isFile())
     .toSorted()
     .map((path) => ({ path, text: textOf(path) }));
@@ -44,15 +56,18 @@ const tracked = new Set(
 const named = (name: string): ReadonlyArray<string> =>
   [...tracked].filter((path) => path === name || path.endsWith(`/${name}`));
 
-const workflows = sourcesOf(".github/workflows/*.yml", ".github/actions/*/action.yml");
-const scripts = sourcesOf("tools/**/*.{sh,ts}");
+const workflows = sourcesOf(
+  ".github/workflows/*.{yml,yaml}",
+  ".github/actions/**/action.{yml,yaml}",
+);
+const scripts = sourcesOf("tools/**/*.{js,mjs,sh,ts}", "tools/git-hooks/*");
 const others = sourcesOf(
   ".agents/*",
   ".claude/hooks/*.sh",
-  "*.config.ts",
-  "wrangler*.{json,jsonc}",
+  "{*.config.ts,wrangler*.{json,jsonc}}",
   "Containerfile",
   "devenv.nix",
+  "{,extension/}package.json",
 );
 const automation = automationOf(workflows, new Map(scripts.map(({ path, text }) => [path, text])));
 const problems = [
@@ -79,6 +94,12 @@ const problems = [
     ),
   }),
 ];
+
+for (const pattern of unmatched) {
+  problems.push(
+    `${pattern} matches no file, so nothing checks what it named; correct the pattern in tools/check-automation.ts`,
+  );
+}
 
 if (problems.length > 0) {
   process.stderr.write(`${problems.join("\n")}\n`);

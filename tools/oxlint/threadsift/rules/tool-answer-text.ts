@@ -10,6 +10,7 @@ type Call = ESTree.CallExpression;
 const CUTTERS: ReadonlySet<string | null> = new Set(["slice", "substring"]);
 const KEEPERS: ReadonlySet<string | null> = new Set([
   "at",
+  "join",
   "replace",
   "replaceAll",
   "slice",
@@ -62,6 +63,9 @@ function quotesAnswer(context: Context, node: Node): boolean {
   }
   if (node.type === "ConditionalExpression") {
     return quotes(node.consequent) || quotes(node.alternate);
+  }
+  if (node.type === "ArrayExpression") {
+    return node.elements.some((each) => each !== null && quotes(each));
   }
   if (node.type !== "CallExpression") return false;
 

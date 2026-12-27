@@ -2,9 +2,10 @@ import { readFileSync } from "node:fs";
 
 import type { Browser } from "@playwright/test";
 
-import { bestEffort } from "../../src/core/kernel/failure-log.ts";
+import { bestEffort, withCleanup } from "../../src/core/kernel/failure-log.ts";
 
 const SHEET_MS = 60_000;
+const SHEET_NOT_CLOSED = { event: "sheet-not-closed", fields: {} } as const;
 
 export interface Tile {
   readonly label: string;
@@ -26,13 +27,18 @@ export async function sheetOf(
     .join("");
 
   const overdue = setTimeout(() => {
-    void bestEffort({ event: "sheet-not-closed", fields: {} }, () => page.close());
+    void bestEffort(SHEET_NOT_CLOSED, () => page.close());
   }, SHEET_MS);
+  const drawn = async (): Promise<void> => {
+    await page.setContent(
+      `<style>html{scrollbar-width:none}body{margin:0;display:grid;grid-template-columns:repeat(${String(columns)},1fr);gap:12px;align-items:start;background:#888;font:16px sans-serif}figure{margin:0}img{display:block;width:100%}</style>${pictures}`,
+    );
+    await page.screenshot({ path: out, fullPage: true });
+  };
 
-  await page.setContent(
-    `<style>html{scrollbar-width:none}body{margin:0;display:grid;grid-template-columns:repeat(${String(columns)},1fr);gap:12px;align-items:start;background:#888;font:16px sans-serif}figure{margin:0}img{display:block;width:100%}</style>${pictures}`,
-  );
-  await page.screenshot({ path: out, fullPage: true });
-  clearTimeout(overdue);
-  await page.close();
+  await withCleanup(SHEET_NOT_CLOSED, drawn, () => {
+    clearTimeout(overdue);
+
+    return page.close();
+  });
 }

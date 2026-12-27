@@ -95,6 +95,11 @@ const SILENT_FILL = {
   message:
     "The browser sees no input here, so it counts the shift that the text causes as unexpected. Use fill from tools/layout-shift/presses.ts, which presses keys.",
 };
+const SILENT_EVENTS = ["clear", "dispatchEvent"].map((property) => ({
+  property,
+  message:
+    "The browser sees no input here, so it counts the shift that the change causes as unexpected. Press the keys or the button with tools/layout-shift/presses.ts.",
+}));
 
 export default defineConfig({
   extends: [cloudflare],
@@ -252,12 +257,14 @@ export default defineConfig({
     },
     {
       files: ["tools/layout-shift/**"],
-      rules: { "eslint/no-restricted-properties": ["error", SILENT_SELECT] },
+      rules: { "eslint/no-restricted-properties": ["error", SILENT_SELECT, ...SILENT_EVENTS] },
     },
     {
       files: ["tools/layout-shift/**"],
       excludeFiles: ["tools/layout-shift/presses.ts"],
-      rules: { "eslint/no-restricted-properties": ["error", SILENT_SELECT, SILENT_FILL] },
+      rules: {
+        "eslint/no-restricted-properties": ["error", SILENT_SELECT, SILENT_FILL, ...SILENT_EVENTS],
+      },
     },
     {
       files: ["test/**", "smoke/**", "tools/**"],
