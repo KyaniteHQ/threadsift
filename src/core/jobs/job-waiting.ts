@@ -8,7 +8,13 @@ import {
   answeredOrClosed,
   readsItem,
 } from "../ai-tasks/ai-task-state.ts";
-import { GROK_BOT_WAIT, INTAKE_JOB_KINDS, ITEM_JOB_KINDS } from "../contract/job-contract.ts";
+import {
+  AI_WORK,
+  GROK_BOT_WAIT,
+  INTAKE_JOB_KINDS,
+  ITEM_JOB_KINDS,
+  JOB_KINDS,
+} from "../contract/job-contract.ts";
 import type { JobKind, WaitReason } from "../contract/job-contract.ts";
 import { resultsOf } from "../kernel/batch-results.ts";
 import type { ResultOf } from "../kernel/batch-results.ts";
@@ -64,6 +70,10 @@ export function deferredDue(
   return readyWhen === undefined ? due : sql`case when ${readyWhen} then ${now} else ${due} end`;
 }
 
+export function fetchRunning(itemId: Readonly<SQLWrapper>) {
+  return sql`exists (select 1 from ${jobs} where ${jobs.itemId} = ${itemId} and ${jobs.kind} = 'fetch' and ${jobs.state} = 'running')`;
+}
+
 export function wokenJob(db: Database, jobId: number, now: number, when?: Readonly<SQLWrapper>) {
   return wokenJobs(db, now, eq(jobs.id, jobId), jobOpen(), when && sql`${when}`);
 }
@@ -82,6 +92,19 @@ export function wokenWaits(
   { except }: Readonly<{ except?: JobKind }> = {},
 ) {
   return wokenJobs(db, now, waitingFor(reason), except && ne(jobs.kind, except));
+}
+
+const AI_JOB_KINDS = JOB_KINDS.filter((kind) => AI_WORK[kind]);
+
+export function wokenProviderRetries(db: Database, now: number) {
+  return wokenJobs(
+    db,
+    now,
+    jobIs("queued"),
+    sql`${jobs.kind} in (${listed(AI_JOB_KINDS)})`,
+    sql`${jobs.waitReason} is null`,
+    sql`${jobs.nextAttemptAt} > ${now}`,
+  );
 }
 
 type MovedInput =
@@ -116,11 +139,15 @@ export function wokenBotWaits(
 }
 
 export function wokenBotReaders(db: Database, itemId: number, now: number) {
+  return wokenTaskJobs(db, readsItem(itemId), now);
+}
+
+export function wokenTaskJobs(db: Database, task: Readonly<SQLWrapper>, now: number) {
   return wokenJobs(
     db,
     now,
     waitingFor(GROK_BOT_WAIT),
-    sql`exists (select 1 from ${aiTasks} where ${aiTasks.jobId} = ${jobs.id} and ${readsItem(itemId)})`,
+    sql`exists (select 1 from ${aiTasks} where ${aiTasks.jobId} = ${jobs.id} and ${task})`,
   );
 }
 

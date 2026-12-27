@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, not, sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
@@ -9,8 +9,10 @@ import type { LogEntry } from "../contract/log-contract.ts";
 import { hasDigest } from "../digest-state/digest-stored.ts";
 import type { Database } from "../kernel/database.ts";
 import { among } from "../kernel/sql-expressions.ts";
-import { digests, logEntries, mergeRuns, tags, topics } from "../schema/schema.ts";
+import { digests, logEntries, logStart, mergeRuns, tags, topics } from "../schema/schema.ts";
 import { STALE } from "../vault-queue/vault-stale.ts";
+
+type VaultFileAction = Extract<LogEntry, { path: unknown }>["action"];
 
 interface Leaves {
   readonly item: Readonly<{ id: number; title: SQLWrapper | string }>;
@@ -63,6 +65,23 @@ function appended<Action extends LogAction>(
   );
 
   return [write, ...STALE.logAppended(db, at)] as const;
+}
+
+const VAULT_FILE_ACTIONS = [
+  "vault-file-skipped",
+  "vault-file-conflict",
+] as const satisfies ReadonlyArray<VaultFileAction>;
+
+const ofVaultFile = inArray(logEntries.action, [...VAULT_FILE_ACTIONS]);
+
+export const LIBRARY_LOG_ENTRY = not(ofVaultFile);
+
+export function vaultFileLogDropped(db: Database, when: Readonly<SQLWrapper>) {
+  return db.delete(logEntries).where(and(ofVaultFile, sql`${when}`));
+}
+
+export function logStartedNow(db: Database) {
+  return db.update(logStart).set({ startedAt: Date.now() });
 }
 
 export function itemLogDropped(db: Database, itemId: number) {
@@ -153,7 +172,7 @@ export function loggedMerge(
 
 export function loggedVaultFile(
   db: Database,
-  action: Extract<LogEntry, { path: unknown }>["action"],
+  action: VaultFileAction,
   path: string,
   held: Readonly<SQLWrapper>,
 ) {

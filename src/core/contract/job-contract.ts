@@ -34,6 +34,19 @@ export const JOB_SUBJECT = {
   restore: "restore",
 } as const satisfies Readonly<Record<JobKind, JobSubject>>;
 
+export const AI_WORK = {
+  fetch: false,
+  digest: true,
+  x_verify: false,
+  related_pick: true,
+  topic_overview: true,
+  proposals: true,
+  topic_proposals: true,
+  disagreement_proposals: true,
+  export: false,
+  restore: false,
+} as const satisfies Readonly<Record<JobKind, boolean>>;
+
 export type JobKindAbout<Subject extends JobSubject> = {
   readonly [Kind in JobKind]: (typeof JOB_SUBJECT)[Kind] extends Subject ? Kind : never;
 }[JobKind];
@@ -69,12 +82,14 @@ export const GROK_BOT_WAIT = "grok-bot";
 
 export const REDDIT_WAIT = "reddit-limit";
 
+export const X_API_BUDGET_WAIT = "x-api-budget";
+
 export const WAIT_REASONS = [
   GITHUB_WAIT,
   GROK_BOT_WAIT,
   REDDIT_WAIT,
   "x-verify",
-  "x-api-budget",
+  X_API_BUDGET_WAIT,
   "x-api-rate",
 ] as const;
 

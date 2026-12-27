@@ -4,7 +4,7 @@ import { meteredGet } from "./x-api-metered.ts";
 import type { Metered } from "./x-api-metered.ts";
 import { isSearch, microsOf } from "./x-api-plan.ts";
 import type { Resources, XApiRequest } from "./x-api-plan.ts";
-import { itemSpentOn, spentOn, utcDayOf } from "./x-api-spend.ts";
+import { itemSpentOn, otherReadRuns, spentOn, utcDayOf } from "./x-api-spend.ts";
 
 const SEARCH_SPACING_MS = 1000;
 
@@ -71,12 +71,31 @@ export async function sent(
   };
 }
 
-export async function leftFor(run: Readonly<Run>): Promise<number> {
+export interface Room {
+  readonly day: string;
+  readonly spentMicros: number;
+  readonly left: number;
+  readonly leftOnceSettled: number;
+}
+
+export async function roomFor(run: Readonly<Run>): Promise<Room> {
   const day = utcDayOf(Date.now());
-  const [today, item] = await Promise.all([
+  const [today, item, othersRun] = await Promise.all([
     spentOn(run.ports.db, day),
     itemSpentOn(run.ports.db, run.itemId, day),
+    otherReadRuns(run.ports.db, run.itemId, day),
   ]);
 
-  return Math.min(run.itemLimitMicros - item, run.dayLimitMicros - today.micros);
+  const ofItem = run.itemLimitMicros - item;
+  const ofDay = run.dayLimitMicros - today.micros;
+  const ofDayOnceSettled = othersRun
+    ? Math.max(ofDay, run.dayLimitMicros - microsOf(today))
+    : ofDay;
+
+  return {
+    day,
+    spentMicros: today.micros,
+    left: Math.min(ofItem, ofDay),
+    leftOnceSettled: Math.min(ofItem, ofDayOnceSettled),
+  };
 }

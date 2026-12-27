@@ -12,7 +12,7 @@ function pageOf(topicId: Topic, when: Readonly<SQLWrapper>) {
   return and(eq(topicPages.topicId, topicId), sql`${when}`);
 }
 
-export function overviewOpened(db: Database, topicId: number, when: Readonly<SQLWrapper> = sql`1`) {
+export function overviewOpened(db: Database, topicId: Topic, when: Readonly<SQLWrapper> = sql`1`) {
   return db.update(topicPages).set({ failure: null }).where(pageOf(topicId, when));
 }
 

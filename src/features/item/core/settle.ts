@@ -90,7 +90,15 @@ export function settle(
     const { content, ...found } = fetched.found;
 
     if (content?.kind === "unread") {
-      return { reason: null, fetch: "ok", xNote, title: found.title, fetchedAt: now };
+      const { title } = found;
+
+      return {
+        reason: null,
+        fetch: "ok",
+        xNote,
+        ...(title === null ? null : { title }),
+        fetchedAt: now,
+      };
     }
 
     const settled: Settled = {

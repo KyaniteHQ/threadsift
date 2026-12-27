@@ -114,6 +114,18 @@
 
 ### Fixed
 
+- A refresh no longer erases an article when the site answers with a page that has no article, such as a sign-in page. The Item keeps its text, title, Highlights and pictures. When a single picture of an article can't be loaded again, the Item keeps the stored one, and the refresh no longer counts the article as changed.
+- Saving a Provider starts the Digests that wait. Before, a Digest that was in a retry pause of the old Provider, up to 6 hours, stayed in it, and Items whose Digest had failed because no Provider was saved or the model was not usable stayed failed. A Restore into an Instance with a Provider starts those Digests too. Saving a new Grok Bot key now also starts the Digests that the old key failed. A refusal of the old key that arrives after the save no longer marks the Digest as failed.
+- When X removes a reply that a waiting Digest task had sent to the Grok Bot, the task ends and a new one starts without the reply. Before, the bot could be handed a task without its text.
+- An Instance that asks the Grok Bot to update itself waits longer after each request that the bot's address refuses, up to about 17 hours. Before, it asked again every minute.
+- An X link no longer waits until 00:00 UTC when only reads that were still running held the rest of the day's limit. It waits up to 30 seconds for them to end, and a link that already waits starts as soon as enough of the limit is free.
+- A Daily check whose stored time lies in the future, after the clock of the machine was corrected, no longer blocks every later check.
+- A Vault file that Threadsift skipped, or found changed by someone else, no longer counts as content of the library. Before, one such line in the Log of an empty Instance made it refuse every Restore for good. Starting the Restore removes those lines, and the Vault mirror writes a new one if the file is still in the way.
+- After you cancel a Restore that had begun to write, the empty Log starts at the time of the cancel. Before, it named the start date of the library in the zip.
+- Delete export in a tab that shows an older Export no longer deletes a newer one. `DELETE /api/export` takes the `id` of the Export in the query for this; without it, the newest Export is deleted as before.
+- A Topic page no longer says that its overview failed when the Item that the overview lacked has left the Topic.
+- A change of an agent token's Daily budget, or a revoke of one token, does nothing when your session ended in the meantime, and answers 401.
+- Saving the X API limits again after the answer was lost no longer says that they were changed elsewhere.
 - Claude models that always think, such as Opus 5.6 and Sonnet 5.6, get 16,000 more output tokens on the Anthropic Provider, because thinking counts against the limit and could cut the answer off. The prompts for Related Items, Topic overviews and the weekly checks aim below the length limits, so one long sentence loses fewer answers.
 - When you go Back before an Item has loaded, the focus stays on its row in the list. Before, the row lost the focus as soon as you opened it.
 - When the Instance does not answer, the page says "Can’t reach Threadsift", and when a part of a page does not load, it says "Couldn’t load this page". Both said "Couldn’t sign in" before. Each has one button, **Try again**.

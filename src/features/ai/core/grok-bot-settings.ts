@@ -2,6 +2,7 @@ import { and, eq, exists, sql } from "drizzle-orm";
 
 import { grokBotAddressOf } from "../../../core/contract/grok-bot-contract.ts";
 import type { GrokBotInput, GrokBotView } from "../../../core/contract/grok-bot-contract.ts";
+import { requeuingDigests } from "../../../core/digest-state/digest-sweep.ts";
 import { guardedBatch, holdsNoRow } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { grokBotChosen } from "../../../core/kernel/provider-saved.ts";
@@ -89,7 +90,7 @@ function unchangedSince(ports: Readonly<GrokBotPorts>, opened: Readonly<OpenedGr
 }
 
 export async function saveGrokBot(
-  ports: Readonly<GrokBotPorts>,
+  ports: Readonly<GrokBotPorts & Pick<Ports, "jobs">>,
   input: Readonly<GrokBotInput>,
 ): Promise<GrokBotSaveOutcome> {
   const { secrets } = ports;
@@ -123,7 +124,10 @@ export async function saveGrokBot(
       .values(row)
       .onConflictDoUpdate({ target: grokBotSettings.id, set: row }),
     ...(replaced ? replacedBotWrites(ports.db, now) : []),
+    requeuingDigests(ports.db, grokBotChosen()),
   ]);
+
+  if (written) ports.jobs.wake();
 
   if (written) return { kind: "saved", view: await readGrokBot(ports) };
 

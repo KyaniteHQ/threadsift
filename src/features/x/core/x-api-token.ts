@@ -1,6 +1,7 @@
-import { and, eq, isNotNull, sql } from "drizzle-orm";
+import { and, eq, isNotNull, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
+import { X_API_BUDGET_WAIT } from "../../../core/contract/job-contract.ts";
 import type { SealedCredentialState } from "../../../core/contract/sealed-credential.ts";
 import {
   X_API_CHECK_LIMIT_MICROS,
@@ -122,6 +123,14 @@ export async function removeXApiToken(ports: Readonly<XApiPorts>): Promise<XApiS
   return readXApiSettings(ports);
 }
 
+function holdsLimits(limits: Readonly<XApiLimits>) {
+  return and(
+    eq(xApiSettings.itemLimitMicros, limits.itemLimitMicros),
+    eq(xApiSettings.dayLimitMicros, limits.dayLimitMicros),
+    eq(xApiSettings.checkLimitMicros, limits.checkLimitMicros),
+  );
+}
+
 export async function saveXApiLimits(
   ports: Readonly<XApiPorts & Pick<Ports, "jobs">>,
   { previous, ...limits }: Readonly<XApiLimitsWrite>,
@@ -130,17 +139,10 @@ export async function saveXApiLimits(
   const saving = db
     .update(xApiSettings)
     .set(limits)
-    .where(
-      and(
-        eq(xApiSettings.id, 1),
-        previous && eq(xApiSettings.itemLimitMicros, previous.itemLimitMicros),
-        previous && eq(xApiSettings.dayLimitMicros, previous.dayLimitMicros),
-        previous && eq(xApiSettings.checkLimitMicros, previous.checkLimitMicros),
-      ),
-    )
+    .where(and(eq(xApiSettings.id, 1), previous && or(holdsLimits(previous), holdsLimits(limits))))
     .returning({ id: xApiSettings.id });
 
-  const resultOf = await writeWakingFetches(ports, "x-api-budget", {
+  const resultOf = await writeWakingFetches(ports, X_API_BUDGET_WAIT, {
     writes: [db.insert(xApiSettings).values({ id: 1 }).onConflictDoNothing(), saving],
     when: sql`changes() > 0`,
     now: Date.now(),

@@ -11,6 +11,7 @@ import { PageReadTimeout } from "../../../core/kernel/page-read-timeout.ts";
 import type { Concluded, Content } from "../../source/core/details.ts";
 import { prepareMedia } from "./article-images.ts";
 import type { ImageRules, MediaRowValue } from "./article-images.ts";
+import { savedImagesOf } from "./media-writes.ts";
 
 const COUNT_DEADLINE_MS = 30_000;
 
@@ -73,7 +74,7 @@ async function storeThreadMedia(
   if (images.length === 0 && pictures.length === 0) return nothing(fetched);
 
   const plan = await prepareMedia(
-    ports,
+    { ...ports, savedImages: () => savedImagesOf(ports.db, job.itemId) },
     job.imagePrefix,
     {
       postText,
@@ -124,7 +125,7 @@ export async function storeMedia(
   if (content.kind !== "article" && content.kind !== "page") return nothing(fetched);
 
   const plan = await prepareMedia(
-    ports,
+    { ...ports, savedImages: () => savedImagesOf(ports.db, job.itemId) },
     job.imagePrefix,
     { ...content, rules: ARTICLE_IMAGE_RULES },
     deadline,

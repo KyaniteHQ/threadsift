@@ -1,7 +1,8 @@
-import { and, asc, eq, inArray, isNull, not, or, sql } from "drizzle-orm";
+import { and, asc, inArray, isNull, not, or, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
 import { expireAiTasks } from "../ai-tasks/ai-task-lifecycle.ts";
+import type { DigestFailure } from "../contract/digest-failure.ts";
 import { NOT_FAILED } from "../jobs/item-status.ts";
 import type { Database } from "../kernel/database.ts";
 import { grokBotChosen, providerSet } from "../kernel/provider-saved.ts";
@@ -61,10 +62,16 @@ export async function sweepDigests(db: Database, now: number): Promise<void> {
   ]);
 }
 
-export function requeuingDigests(db: Database) {
+const CURED_BY_SETTINGS = [
+  "key-refused",
+  "model-unusable",
+  "provider-unset",
+] as const satisfies ReadonlyArray<DigestFailure>;
+
+export function requeuingDigests(db: Database, provider: Readonly<SQLWrapper> = providerSet()) {
   return openingOwedDigests(db, {
-    provider: providerSet(),
+    provider,
     limit: undefined,
-    retried: eq(items.digestMarker, "key-refused"),
+    retried: inArray(items.digestMarker, CURED_BY_SETTINGS),
   });
 }

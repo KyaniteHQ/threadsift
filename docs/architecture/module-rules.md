@@ -23,6 +23,7 @@ On Cloudflare a write of several modules is one batch, because [a second databas
 - An `opening…Job` only inserts the row. After the commit, give the returned rows to `enqueueRows`. If that fails, the sweep sends the job, up to a minute later.
 - Work of an attempt outside its outcome carries `holding(job)`, or a second runner of the same job writes too.
 - `closeMatchingJobs` ends the AI tasks first, because it finds them through the open jobs. It runs before the rows that its `itemIds` reads are removed.
+- `wokenProviderRetries` and `wokenTaskJobs` make waiting jobs due in the batch of the write that ends their wait. They start with `jobs.wake()` on Node, and on Cloudflare with the next sweep, up to a minute later.
 - `writeWakingFetches` writes and wakes the waiting fetches in one batch. Its `when` runs right after the last of `writes`, so it can ask `changes()`.
 
 ## ai-tasks
@@ -49,6 +50,7 @@ On Cloudflare a write of several modules is one batch, because [a second databas
 
 - `loggedDigest` reads the new Topic and Tags and the old Digest, so it runs after the first and before the second.
 - `loggedTopic` takes the statement that it counts, `bumpVersion`, which itself counts the insert of the Topic. So these three stay together in that order.
+- `LIBRARY_LOG_ENTRY` leaves out the lines about Vault files, which an empty library can hold. The start of a Restore removes them with `vaultFileLogDropped`, because the ids in the zip can be the same.
 - `loggedMerge` reads the run of the merge, so it runs before the run is removed.
 
 ## export-runs

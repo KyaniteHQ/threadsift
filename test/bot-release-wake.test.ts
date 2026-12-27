@@ -93,6 +93,25 @@ describe("a bot that runs an older release is woken once when the expected relea
     assert.equal(wakes(), 2);
   });
 
+  it("waits longer after each refused wake", async () => {
+    const start = Date.now();
+
+    webhookStatus = 404;
+    await reported(expected - 1);
+
+    for (let minute = 0; minute < 60; minute += 1) {
+      const now = start + minute * MINUTE_MS;
+
+      await atClock(() => now, wake);
+    }
+
+    assert.equal(wakes(), 6);
+
+    instance.database.exec("update grok_bot_settings set updated_at = ?", start + 61 * MINUTE_MS);
+    await atClock(() => start + 62 * MINUTE_MS, wake);
+    assert.equal(wakes(), 7, "a new key or address starts the waits again");
+  });
+
   it("sends nothing to a bot that already runs the expected release", async () => {
     await reported(expected);
     await wake();

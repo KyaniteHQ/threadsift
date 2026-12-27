@@ -94,7 +94,7 @@ function startTask(
   );
 }
 
-function settingsAsLoaded(revision: number): SQLWrapper {
+export function settingsAsLoaded(revision: number): SQLWrapper {
   return sql`${CURRENT_REVISION} = ${revision}`;
 }
 

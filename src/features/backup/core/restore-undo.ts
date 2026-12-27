@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { RESTORE_UNDO_ROWS, UndoCursorSchema } from "../../../core/contract/restore-contract.ts";
 import type { JobOutcome, JobPorts } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
+import { logStartedNow } from "../../../core/log/log-writes.ts";
 import type { RestoreRow } from "../../../core/schema/schema.ts";
 import { removeObjectsOfRun } from "../../../core/stored-files/file-removal.ts";
 import { RESTORE_ORDER, tableSpec } from "./restore-registry.ts";
@@ -26,7 +27,7 @@ const UNDO_TABLES: ReadonlyArray<Undone> = [
 ];
 
 function cancelledUnit(db: Database, run: Readonly<RestoreRow>): JobOutcome {
-  return endedUnit(db, run, { move: "undone" });
+  return endedUnit(db, run, { move: "undone" }, run.wrote ? [logStartedNow(db)] : []);
 }
 
 async function nextTable(db: Database, remaining: ReadonlyArray<Undone>): Promise<Undone | null> {

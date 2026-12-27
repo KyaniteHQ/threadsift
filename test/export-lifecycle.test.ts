@@ -70,6 +70,17 @@ describe("one Export exists at a time and a stopped slice is retried, then given
     assert.deepEqual([refusal(answer).body.code, held], ["restoring", ready.status]);
   });
 
+  it("stays when the owner deletes an older Export that another tab still shows", async () => {
+    const older = await readyExport(instance);
+    const newer = await readyExport(instance);
+    const remove = (id: number) => instance.send("DELETE", `/api/export?id=${String(id)}`);
+
+    assert.equal((await remove(older.id)).status, 404);
+    assert.deepEqual(await status(), newer.status);
+    assert.equal((await remove(newer.id)).status, 204);
+    assert.equal((await status()).state, "none");
+  });
+
   it("is downloaded only while it is ready", async () => {
     const { id } = await readyExport(instance);
     const downloaded = async () =>

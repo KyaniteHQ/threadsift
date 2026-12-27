@@ -156,6 +156,7 @@ describe("a paid read of an X post whose answer was not saved", () => {
     assert.equal((await saved(raised)).status, 409);
     assert.equal(instance.database.rowCount("jobs", "wait_reason = 'x-api-budget'"), 1);
     assert.equal((await saved(limits)).status, 200);
+    assert.equal((await saved(limits)).status, 200, "the same save again after a lost answer");
     await until("the post was read", fetchJob, (job) => job?.state === "done");
     assert.ok(asked.length > 0);
   });

@@ -187,9 +187,12 @@ function registerTokenRoutes(app: OpenAPIHono, ports: Ports): void {
   app.openapi(changeBudgetRoute, async (c) => {
     const token = await changeBudget(
       ports,
+      sessionIdOf(c) ?? "",
       c.req.valid("param").id,
       c.req.valid("json").dailyBudget,
     );
+
+    if (token === null) return signInRequired(c);
 
     return token === undefined ? c.json({ error: "No such token" }, 404) : c.json({ token }, 200);
   });
@@ -203,11 +206,13 @@ function registerTokenRoutes(app: OpenAPIHono, ports: Ports): void {
     return revoked ? c.body(null, 204) : c.json({ error: "The agent token list changed" }, 409);
   });
 
-  app.openapi(revokeTokenRoute, async (c) =>
-    (await revokeToken(ports, c.req.valid("param").id))
-      ? c.body(null, 204)
-      : c.json({ error: "No such token" }, 404),
-  );
+  app.openapi(revokeTokenRoute, async (c) => {
+    const revoked = await revokeToken(ports, sessionIdOf(c) ?? "", c.req.valid("param").id);
+
+    if (revoked === null) return signInRequired(c);
+
+    return revoked ? c.body(null, 204) : c.json({ error: "No such token" }, 404);
+  });
 }
 
 export function registerAccessRoutes(

@@ -6,6 +6,7 @@ import { endedExport } from "../../../core/export-runs/export-state.ts";
 import type { JobPorts } from "../../../core/jobs/job-outcome.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { bestEffort, report } from "../../../core/kernel/failure-log.ts";
+import { vaultFileLogDropped } from "../../../core/log/log-writes.ts";
 import { restoreChanges } from "../../../core/schema/schema.ts";
 import type { RestoreRow } from "../../../core/schema/schema.ts";
 import { startRefused } from "./restore-lifecycle.ts";
@@ -15,6 +16,7 @@ import { listsTooManyEntries, partSource } from "./restore-source.ts";
 export function clearedAtStart(db: Database, starting: Readonly<SQLWrapper>) {
   return [
     deletedUndigestedTasks(db, starting),
+    vaultFileLogDropped(db, starting),
     endedExport(db, starting, "cancelled"),
     db.delete(restoreChanges).where(sql`${starting}`),
   ] as const;

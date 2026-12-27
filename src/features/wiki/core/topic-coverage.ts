@@ -63,8 +63,12 @@ export function inputsHold(
 }
 
 function uncoveredMembers(topicId: TopicRef): SQL {
-  return sql`select member.id, kept.id from ${items} as member join ${digests} as kept on kept.item_id = member.id where member.topic_id = ${topicId}
+  return sql`select member.id as item, kept.id as digest from ${items} as member join ${digests} as kept on kept.item_id = member.id where member.topic_id = ${topicId}
     except select json_extract(built.value, '$.item'), json_extract(built.value, '$.digest') from ${coveredBy(topicId)} as built`;
+}
+
+export function hasUncoveredBeside(topicId: TopicRef, itemId: number): SQL {
+  return sql`exists (select 1 from (${uncoveredMembers(topicId)}) as uncovered where uncovered.item <> ${itemId})`;
 }
 
 export function hasUncovered(topicId: TopicRef): SQL {

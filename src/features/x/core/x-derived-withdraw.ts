@@ -1,5 +1,7 @@
-import { sentRepliesCleared } from "../../../core/ai-tasks/ai-task-text.ts";
+import { supersededTasks } from "../../../core/ai-tasks/ai-task-lifecycle.ts";
+import { holdsSentReply, sentRepliesCleared } from "../../../core/ai-tasks/ai-task-text.ts";
 import { retiredExports } from "../../../core/export-runs/export-state.ts";
+import { wokenTaskJobs } from "../../../core/jobs/job-waiting.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { beforeWrites, written } from "../../../core/library-hold/change.ts";
 import { itemLogDropped } from "../../../core/log/log-writes.ts";
@@ -21,8 +23,14 @@ export function replyCopiesWithdrawn(
   gone: ReadonlyArray<string>,
   now: number,
 ) {
+  const lost = holdsSentReply(itemId, gone);
+
   return {
     exports: beforeWrites(retiredExports(db, now)),
-    sent: beforeWrites([sentRepliesCleared(db, itemId, gone)]),
+    sent: beforeWrites([
+      wokenTaskJobs(db, lost, now),
+      supersededTasks(db, lost),
+      sentRepliesCleared(db, itemId, gone),
+    ]),
   };
 }

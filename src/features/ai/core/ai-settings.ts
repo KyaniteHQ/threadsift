@@ -9,6 +9,7 @@ import type {
 import { hasKind } from "../../../core/contract/provider-families.ts";
 import { requeuingDigests } from "../../../core/digest-state/digest-sweep.ts";
 import type { JobWrites } from "../../../core/jobs/job-outcome.ts";
+import { wokenProviderRetries } from "../../../core/jobs/job-waiting.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import type { Ports, SettingsPorts } from "../../../core/kernel/ports.ts";
 import { heldBatch, isClosed, whileOpen } from "../../../core/library-hold/restore-hold.ts";
@@ -97,7 +98,9 @@ export async function saveWithDigests(
   writes: JobWrites,
 ): Promise<boolean | Closed> {
   const saved = await whileOpen(async () => {
-    const written = await heldBatch(ports.db, [...writes, requeuingDigests(ports.db)], guard);
+    const { db } = ports;
+    const reopened = [requeuingDigests(db), wokenProviderRetries(db, Date.now())];
+    const written = await heldBatch(db, [...writes, ...reopened], guard);
 
     return written !== null;
   });
