@@ -356,11 +356,11 @@ esac`),
       age(folder);
       await folder.run(argumentsOf(folder, command, UNREACHABLE, LATER), envOf(UNREACHABLE));
 
-      return old.filter((path) => existsSync(path)).length;
+      return old.flatMap((path) => (existsSync(path) ? [path.slice(folder.path.length + 1)] : []));
     });
 
     assert.deepEqual(
-      left.filter(({ command, result }) => command !== "mark" && result > 0),
+      left.filter(({ command, result }) => command !== "mark" && result.length > 0),
       [],
     );
   });
