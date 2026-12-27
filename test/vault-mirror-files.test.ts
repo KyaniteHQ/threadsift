@@ -1,5 +1,11 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempDisposableSync, readFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempDisposableSync,
+  readFileSync,
+  readdirSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 
 import { afterEach, beforeEach, describe, it, vi } from "vitest";
@@ -8,6 +14,7 @@ import { z } from "zod";
 import { pause } from "../src/core/contract/pause.ts";
 import { DAY_MS } from "../src/core/contract/time-units.ts";
 import { VAULT_FILE_BYTES } from "../src/core/contract/vault-contract.ts";
+import { VAULT_KINDS } from "../src/core/schema/vault-subject.ts";
 import { accept } from "./accept-fixtures.ts";
 import { atClock } from "./clock-fixtures.ts";
 import {
@@ -349,15 +356,23 @@ describe("the Folder Vault mirror holds every file of the library, and none that
     }
   });
 
-  it("writes every Item note again after an update changed the format of the notes", async () => {
-    const item = await paste(instance, "format", { title: "Before" });
-
+  it("writes every note again after an update changed the format of the notes", async () => {
+    await paste(instance, "format", { title: "Before", topic: "Rocks" });
     await connected();
     await mirrored();
+
+    const notes = readdirSync(vault.path, { recursive: true, encoding: "utf8" }).filter((path) =>
+      path.endsWith(".md"),
+    );
+
+    for (const note of notes) writeFileSync(`${vault.path}/${note}`, "the old layout");
     instance.database.exec("update vault_settings set item_note_format = 0");
-    instance.database.exec("update digests set title = 'After' where item_id = ?", item);
     await mirrored();
 
-    assert.ok(text(noteOf(item)).includes("After"));
+    assert.ok(notes.length >= VAULT_KINDS.length, notes.join(", "));
+    assert.deepEqual(
+      notes.filter((note) => text(note) === "the old layout"),
+      [],
+    );
   });
 });

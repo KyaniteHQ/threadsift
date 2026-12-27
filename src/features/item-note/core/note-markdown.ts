@@ -96,8 +96,9 @@ export function noteMarkdown(source: string, beside: BesideNote): string {
 }
 
 function noteSyntax(text: string): string {
-  return text
-    .replaceAll(/!(?=\[)/gu, "&#33;")
-    .replaceAll("[[", "&#91;&#91;")
-    .replaceAll(/%{2,}/gu, (marks) => "&#37;".repeat(marks.length));
+  return text.replaceAll(
+    /(?<!\\)((?:\\\\)*)\\?(!(?=\[)|\[\[|%{2,})/gu,
+    (_, escaped: string, marks: string) =>
+      escaped + marks.replaceAll(/./gu, (mark) => `&#${String(mark.codePointAt(0))};`),
+  );
 }

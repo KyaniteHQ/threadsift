@@ -53,7 +53,7 @@ export function spacedIndents(text: string, literal: LiteralLines): string {
 }
 
 function withoutOpening(text: string): string {
-  return text.replace(/!$/u, "&#33;").replace(/\[$/u, "&#91;");
+  return text.replace(/[![]$/u, "$&\u2060");
 }
 
 export function joinNoteParts(parts: ReadonlyArray<string>): string {
