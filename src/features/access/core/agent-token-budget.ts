@@ -1,4 +1,5 @@
 import { and, eq, exists, gte, lt, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import { BUDGET_SPENT } from "../../../core/contract/agent-token-contract.ts";
@@ -68,6 +69,20 @@ interface Adding {
   readonly savedAt: number;
 }
 
+function tokenWithin(db: Database, tokenId: number, limitHolds: SQL) {
+  return exists(
+    db
+      .select({ one: sql`1` })
+      .from(agentTokens)
+      .where(
+        and(
+          eq(agentTokens.id, tokenId),
+          sql`(${agentTokens.dailyBudget} is null or ${limitHolds})`,
+        ),
+      ),
+  );
+}
+
 function dailyBudgetGuard(
   db: Database,
   { addedByToken, normalizedUrl, savedAt }: Readonly<Adding & { normalizedUrl: string }>,
@@ -81,19 +96,9 @@ function dailyBudgetGuard(
       .where(eq(items.normalizedUrl, normalizedUrl)),
   );
 
-  const within = exists(
-    db
-      .select({ one: sql`1` })
-      .from(agentTokens)
-      .where(
-        and(
-          eq(agentTokens.id, addedByToken),
-          sql`(${agentTokens.dailyBudget} is null or ${tokenItemsToday(db, addedByToken, savedAt)} < ${agentTokens.dailyBudget})`,
-        ),
-      ),
-  );
+  const roomLeft = sql`${tokenItemsToday(db, addedByToken, savedAt)} < ${agentTokens.dailyBudget}`;
 
-  return insertGuard(db, sql`${held} or ${within}`, "budget");
+  return insertGuard(db, sql`${held} or ${tokenWithin(db, addedByToken, roomLeft)}`, "budget");
 }
 
 export function addedWithinBudget<Insert extends BatchItem<"sqlite">>(
@@ -105,19 +110,9 @@ export function addedWithinBudget<Insert extends BatchItem<"sqlite">>(
 }
 
 function budgetKeptGuard(db: Database, tokenId: number, now: number) {
-  const kept = exists(
-    db
-      .select({ one: sql`1` })
-      .from(agentTokens)
-      .where(
-        and(
-          eq(agentTokens.id, tokenId),
-          sql`(${agentTokens.dailyBudget} is null or ${tokenItemsToday(db, tokenId, now)} <= ${agentTokens.dailyBudget})`,
-        ),
-      ),
-  );
+  const notPassed = sql`${tokenItemsToday(db, tokenId, now)} <= ${agentTokens.dailyBudget}`;
 
-  return insertGuard(db, kept, "budget");
+  return insertGuard(db, tokenWithin(db, tokenId, notPassed), "budget");
 }
 
 export function groupWithinBudget<Result>(

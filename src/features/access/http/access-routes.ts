@@ -22,6 +22,7 @@ import {
   newestUnspentLogCode,
   spentResetCodeIn,
 } from "../core/owner.ts";
+import type { SignedIn } from "../core/owner.ts";
 import { endAllSessions, endSession, signInOf } from "../core/sessions.ts";
 import {
   changeBudget,
@@ -51,6 +52,12 @@ import {
 
 function issuedKey(c: Context, { ownerKey }: IssuedKey) {
   return c.json({ ownerKey }, 200);
+}
+
+function sessionSent(c: Context, { session }: SignedIn) {
+  sendSession(c, session);
+
+  return c.body(null, 204);
 }
 
 async function signedInSession(ports: Ports, sessionId: string) {
@@ -98,10 +105,7 @@ function registerSessionRoutes(app: OpenAPIHono, ports: Ports): void {
   app.openapi(loginRoute, async (c) => {
     const result = await login(ports, c.req.valid("json").key);
 
-    if (result.kind === "refused") return c.json(result.body, result.status);
-
-    sendSession(c, result.session);
-    return c.body(null, 204);
+    return result.kind === "refused" ? c.json(result.body, result.status) : sessionSent(c, result);
   });
 
   app.openapi(logoutAllRoute, async (c) => {
@@ -132,10 +136,7 @@ function registerOwnerKeyRoutes(
   app.openapi(activateOwnerKeyRoute, async (c) => {
     const result = await activateOwnerKey(ports, c.req.valid("json").key, recovery);
 
-    if (result.kind === "refused") return c.json(result.body, result.status);
-
-    sendSession(c, result.session);
-    return c.body(null, 204);
+    return result.kind === "refused" ? c.json(result.body, result.status) : sessionSent(c, result);
   });
 
   app.openapi(changeOwnerKeyRoute, async (c) => {
