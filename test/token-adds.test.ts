@@ -15,6 +15,13 @@ const UNNAMED = "select original_url as url from items where added_by_token is n
 
 const UrlSchema = z.object({ url: z.string() });
 
+const postOf = (number: number) =>
+  `https://www.reddit.com/r/science/comments/q${String(number)}/a/`;
+
+const shareOf = (number: number) => `https://www.reddit.com/r/science/s/Added${String(number)}`;
+
+const ADDED = /\/s\/Added(?<number>\d+)$/u;
+
 const pageOf = (number: number) => `https://example.com/added-${String(number)}`;
 
 const page = {
@@ -37,16 +44,15 @@ const batch = (urls: ReadonlyArray<string>): Add => ({
 const ADDS: Readonly<Record<string, (number: number) => Add>> = {
   "a link": (number) => single({ url: xLink(number) }),
   "a page": (number) => single({ url: pageOf(number), page }),
-  "a batch": (number) => batch([xLink(number), pageOf(number), xLink(number + 1)]),
+  "a batch in which two links lead to one post": (number) =>
+    batch([xLink(number), pageOf(number), shareOf(number), postOf(number)]),
 };
-
-const LIVING_LINK = "https://www.reddit.com/r/science/s/AbCdEfGhIj";
 
 const DEAD_LINK = "https://www.reddit.com/r/science/s/KlMnOpQrSt";
 
 const HELD: Readonly<Record<string, string>> = {
   "a link": pageOf(1),
-  "a short link that led to an Item": LIVING_LINK,
+  "a short link that led to an Item": shareOf(1),
   "a short link that led nowhere": DEAD_LINK,
 };
 
@@ -63,14 +69,13 @@ describe("what an agent token adds", () => {
   };
 
   beforeAll(async () => {
-    site = await outsideServer((url) =>
-      url === LIVING_LINK
-        ? new Response(null, {
-            status: 301,
-            headers: { location: "https://www.reddit.com/r/science/comments/q4/a/" },
-          })
-        : new Response("gone", { status: 404 }),
-    );
+    site = await outsideServer((url) => {
+      const number = ADDED.exec(url)?.groups?.["number"];
+
+      return number === undefined
+        ? new Response("gone", { status: 404 })
+        : new Response(null, { status: 301, headers: { location: postOf(Number(number)) } });
+    });
     instance = await Instance.start();
     await instance.setUp();
     writer = new DatabaseSync(instance.databaseFile, { timeout: 0 });
