@@ -36,18 +36,20 @@ async function readNext(
   setList((now) => appended(now, page, { query, cursor }, since));
 }
 
-function startNext(paging: Readonly<MoreWiring>): void {
+function startNext(paging: Readonly<MoreWiring>): boolean {
   const { latest, filtersNow } = paging;
   const current = latest.current;
   const asked = filtersNow.current;
   const query = queryOf(asked);
   const cursor = current.status === "ready" ? current.next : null;
 
-  if (cursor === null || !continues(current, query, cursor)) return;
+  if (cursor === null || !continues(current, query, cursor)) return false;
 
-  if (current.more === "loading") return;
+  if (current.more === "loading") return false;
 
   void readNext(paging, asked, query, cursor);
+
+  return true;
 }
 
 export function useMore(
@@ -57,7 +59,8 @@ export function useMore(
 ) {
   const filtersNow = useLatest(filters);
 
-  return useCallback(() => {
-    startNext({ setList, ticket, writes, latest, filtersNow });
-  }, [filtersNow, latest, setList, ticket, writes]);
+  return useCallback(
+    () => startNext({ setList, ticket, writes, latest, filtersNow }),
+    [filtersNow, latest, setList, ticket, writes],
+  );
 }

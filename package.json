@@ -17,6 +17,7 @@
     "check:core-layout": "node tools/check-core-layout.ts",
     "check:doc-refs": "node tools/doc-refs.ts",
     "check:extension": "pnpm --filter threadsift-extension run check",
+    "check:focus": "node tools/check-focus.ts",
     "check:lengths": "node tools/check-lengths.ts",
     "check:styles": "node tools/check-styles.ts",
     "check:unicode": "node tools/check-unicode-version.ts",

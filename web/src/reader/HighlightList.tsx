@@ -8,6 +8,7 @@ import { OwnerOnly } from "../data/database-context.ts";
 import { AlertRegion } from "../frame/RetryRegions.tsx";
 import { Icon } from "../kit/Icon.tsx";
 import { QuoteText } from "../kit/QuoteText.tsx";
+import { Tooltip } from "../kit/Tooltip.tsx";
 import { useHighlights } from "./highlights-context.ts";
 import { NO_HIGHLIGHTS, REMOVE_GROUP, removeNamed } from "./reader-text.ts";
 import { removeAndRefocus } from "./remove-and-refocus.ts";
@@ -44,15 +45,16 @@ function Entry({ highlight }: Readonly<{ highlight: Highlight }>) {
         </>
       )}
       <OwnerOnly>
-        <button
-          type="button"
-          className="btn btn-plain btn-icon hl-remove"
-          aria-label={removeNamed(exact)}
-          title={REMOVE_GROUP}
-          onClick={removeIt}
-        >
-          <Icon name="close" className="ic" />
-        </button>
+        <Tooltip text={REMOVE_GROUP}>
+          <button
+            type="button"
+            className="btn btn-plain btn-icon hl-remove"
+            aria-label={removeNamed(exact)}
+            onClick={removeIt}
+          >
+            <Icon name="close" className="ic" />
+          </button>
+        </Tooltip>
       </OwnerOnly>
     </li>
   );

@@ -189,7 +189,7 @@ function ListedModels({
         disabled={disabled}
         help={joined(listed.source === "fixed" ? AI_TEXT.modelsFromDocs : undefined, help)}
         error={typed ? null : fields.model.error}
-        required={kind.required === true}
+        required={kind.required}
         listRef={list}
       >
         {filter}

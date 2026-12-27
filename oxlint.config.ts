@@ -120,6 +120,7 @@ export default defineConfig({
     ],
     "unicorn/no-abusive-eslint-disable": "error",
     "jsx-a11y/no-redundant-roles": ["error", { ol: ["list"], ul: ["list"] }],
+    "jsx-a11y/label-has-associated-control": ["error", { assert: "htmlFor" }],
     "unicorn/prefer-node-protocol": "error",
     "eslint/no-inline-comments": [
       "error",
@@ -146,6 +147,28 @@ export default defineConfig({
         "react-perf/jsx-no-new-object-as-prop": ["error", { nativeAllowList: ["style"] }],
         "react-perf/jsx-no-new-function-as-prop": ["error", { nativeAllowList: ["onClick"] }],
       },
+    },
+    {
+      files: ["web/src/**", "extension/entrypoints/**", "extension/lib/**"],
+      rules: {
+        "threadsift/blocked-says-why": "error",
+        "threadsift/code-in-pre": "error",
+        "threadsift/counted-text": "error",
+        "threadsift/focus-after-await": "error",
+        "threadsift/focus-place": "error",
+        "threadsift/id-reference": "error",
+        "threadsift/interface-text": "error",
+        "threadsift/key-handler": "error",
+        "threadsift/list-markup": "error",
+        "threadsift/live-region": "error",
+        "threadsift/native-refusal": "error",
+        "threadsift/no-hover-title": "error",
+        "threadsift/no-text-comparison": "error",
+      },
+    },
+    {
+      files: ["web/src/reader/StoredPicture.tsx"],
+      rules: { "threadsift/no-hover-title": ["error", { allowedOn: ["img"] }] },
     },
     {
       files: ["web/src/paste/PasteCard.tsx", "web/src/reader/Tags.tsx"],

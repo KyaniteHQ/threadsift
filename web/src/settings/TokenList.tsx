@@ -4,6 +4,7 @@ import type { RefObject } from "react";
 import type { Token } from "../../../src/core/contract/access-wire.ts";
 import { SETTINGS } from "../base/access-text.ts";
 import { filled } from "../base/filled.ts";
+import { watchFocus } from "../base/focus-watch.ts";
 import { useFlow } from "../base/use-flow.ts";
 import { changeBudget, revokeToken } from "../data/access-api.ts";
 import { Alert } from "../kit/Alert.tsx";
@@ -57,6 +58,7 @@ function useRevoke(
       requests.current = request;
 
       const next = neighbourOf(tokens, id);
+      const focus = watchFocus();
 
       try {
         await revokeToken(id);
@@ -64,12 +66,16 @@ function useRevoke(
         send({ kind: "refuse", id, request });
 
         return;
+      } finally {
+        focus.stop();
       }
 
-      removed(id);
-      send({ kind: "revoked", id, next });
+      const unmoved = focus.unmoved();
 
-      if (next === null) nameField.current?.focus();
+      removed(id);
+      send({ kind: "revoked", id, next: unmoved ? next : null });
+
+      if (next === null && unmoved) nameField.current?.focus();
     },
     [nameField, removed, send, tokens],
   );

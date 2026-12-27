@@ -2,6 +2,7 @@ import type { RefObject } from "react";
 
 import { NO_PAGE, RETRY_LABEL } from "../base/text.ts";
 import { AuthShell } from "../kit/AuthShell.tsx";
+import { SettledAnnouncement } from "../kit/SettledAnnouncement.tsx";
 import { Page, PageBody, PageHead } from "./PageFrame.tsx";
 
 function TryAgain({ retry }: Readonly<{ retry: () => void }>) {
@@ -16,9 +17,8 @@ export function Unreachable({ retry }: Readonly<{ retry: () => void }>) {
   return (
     <AuthShell>
       <div className="stack">
-        <div role="alert">
-          <h1 className="door-title door-lead">{NO_PAGE.unreachable}</h1>
-        </div>
+        <h1 className="door-title door-lead">{NO_PAGE.unreachable}</h1>
+        <SettledAnnouncement text={NO_PAGE.unreachable} />
         <div className="acts">
           <TryAgain retry={retry} />
         </div>

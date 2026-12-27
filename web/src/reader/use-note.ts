@@ -2,6 +2,7 @@ import { useCallback, useEffect, useEffectEvent, useReducer, useRef, useState } 
 import type { Dispatch, RefObject } from "react";
 
 import type { NoteView } from "../../../src/core/contract/note-contract.ts";
+import { watchFocus } from "../base/focus-watch.ts";
 import { useLoadedDatabase } from "../data/database-context.ts";
 import { dropHeldText } from "../data/note-drafts.ts";
 import type { NoteAnswer } from "../data/save-memory.ts";
@@ -26,13 +27,19 @@ function useSend(
 
   const follow = useCallback(
     async (sent: Readonly<NoteDraft>, answering: NoteAnswer, resolving: boolean): Promise<void> => {
-      const answer = await answering;
-      const choiceStays = answer?.kind === "newer" || answer?.kind === "restoring";
+      const focus = watchFocus();
 
-      dispatch({ kind: "answer", answer, sent });
+      try {
+        const answer = await answering;
+        const choiceStays = answer?.kind === "newer" || answer?.kind === "restoring";
 
-      if (answer?.kind === "saved") saved(answer.itemRevision);
-      if (resolving && !choiceStays) field.current?.focus();
+        dispatch({ kind: "answer", answer, sent });
+
+        if (answer?.kind === "saved") saved(answer.itemRevision);
+        if (resolving && !choiceStays && focus.unmoved()) field.current?.focus();
+      } finally {
+        focus.stop();
+      }
     },
     [dispatch, field, saved],
   );

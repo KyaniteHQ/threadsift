@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo } from "react";
 import type { RefObject } from "react";
 
 import type { Item } from "../../../src/core/contract/item-wire.ts";
@@ -6,13 +6,15 @@ import type { More } from "../base/list-paging.ts";
 import { LOAD_FAILED } from "../base/text.ts";
 import { GhostRows, LoadingNote } from "../frame/ListParts.tsx";
 import { LoadMore } from "../kit/LoadMore.tsx";
+import { useLoadMoreFocus } from "../kit/use-load-more-focus.ts";
+import type { LoadMorePress } from "../kit/use-load-more-focus.ts";
 import { drawnRows } from "../store/list-state.ts";
 import type { Ready } from "../store/list-state.ts";
 import { ItemGroups } from "./ItemGroups.tsx";
 import type { RowProps } from "./ItemGroups.tsx";
 import { useNearEnd } from "./use-near-end.ts";
 
-function MoreRows({ state, more }: Readonly<{ state: More; more: () => void }>) {
+function MoreRows({ state, more }: Readonly<{ state: More; more: LoadMorePress }>) {
   return (
     <>
       {state === "loading" ? (
@@ -37,7 +39,7 @@ function useMoreRows(
   rows: RefObject<HTMLElement | null>,
   items: ReadonlyArray<Item>,
   waiting: boolean,
-  more: () => void,
+  more: () => boolean,
 ): void {
   const bare = items.length === 0;
 
@@ -52,14 +54,20 @@ export function LoadedList({
   list,
   more,
   shared,
-}: Readonly<{ list: Ready; more: () => void; shared: Readonly<RowProps> }>) {
-  const rows = useRef<HTMLDivElement>(null);
+}: Readonly<{ list: Ready; more: () => boolean; shared: Readonly<RowProps> }>) {
   const { items: loaded, still, undrawn, filters } = list;
 
   const items = useMemo(
     () => drawnRows({ items: loaded, still, undrawn, filters }),
     [filters, loaded, undrawn, still],
   );
+
+  const { list: rows, more: press } = useLoadMoreFocus<HTMLDivElement>(more, {
+    count: items.length,
+    more: list.more === "reload-failed" ? "failed" : list.more,
+    row: ".it",
+    link: ".it-open",
+  });
 
   useMoreRows(rows, items, list.next !== null && list.more === "idle", more);
 
@@ -73,7 +81,7 @@ export function LoadedList({
         shared={shared}
       />
       {list.next === null || list.more === "reload-failed" ? null : (
-        <MoreRows state={list.more} more={more} />
+        <MoreRows state={list.more} more={press} />
       )}
     </div>
   );

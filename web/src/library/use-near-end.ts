@@ -10,7 +10,7 @@ export function useNearEnd(
   list: RefObject<HTMLElement | null>,
   items: ReadonlyArray<Item>,
   active: boolean,
-  reached: () => void,
+  reached: () => boolean,
 ): void {
   const onReached = useEffectEvent(reached);
 
