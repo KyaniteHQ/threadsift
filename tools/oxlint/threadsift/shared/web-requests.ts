@@ -4,6 +4,7 @@ import { dirname, resolve } from "node:path";
 import type { Context, Definition, ESTree } from "@oxlint/plugins";
 
 import { definitionOf } from "./bindings.ts";
+import { valueOf } from "./browser-names.ts";
 import { bodyNodes, calledName, isFunction, memberName, ownNodes } from "./node-walk.ts";
 import type { FunctionNode, Node } from "./node-walk.ts";
 
@@ -183,7 +184,9 @@ export function requestIn(
   node: Node,
   kind: Request,
 ): ESTree.CallExpression | null {
-  for (const each of isFunction(node) ? bodyNodes(node) : ownNodes(node)) {
+  const source = valueOf(context, node);
+
+  for (const each of isFunction(source) ? bodyNodes(source) : ownNodes(source)) {
     if (each.type === "CallExpression" && requestOf(context, each) === kind) return each;
   }
 

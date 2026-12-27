@@ -2,6 +2,7 @@ import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
 import { definitionOf } from "../shared/bindings.ts";
+import { browserName, valueOf } from "../shared/browser-names.ts";
 import {
   bodyNodes,
   calledName,
@@ -21,25 +22,62 @@ const CALL_DEPTH = 2;
 
 const MOVES = new Set(["go", "leave", "navigate", "open", "replace"]);
 
+const SETTLERS = new Set(["catch", "finally", "then"]);
+
 const ROUTE = /navigat|route/iu;
 
-function movesRoute(context: Context, { callee }: ESTree.CallExpression): boolean {
-  if (callee.type === "MemberExpression") {
-    return MOVES.has(memberName(callee) ?? "") && ROUTE.test(textOf(context, callee.object));
-  }
+const HISTORY_MOVES = new Set(["back", "forward", "go", "pushState", "replaceState"]);
 
-  if (callee.type !== "Identifier" || !MOVES.has(callee.name)) return false;
+const LOCATION_MOVES = new Set(["assign", "reload", "replace"]);
 
-  const node = definitionOf(context, callee)?.node;
+function movesPage(context: Context, callee: ESTree.MemberExpression): boolean {
+  const name = memberName(callee) ?? "";
+  const target = browserName(context, callee.object);
 
   return (
-    node?.type === "VariableDeclarator" &&
-    node.init !== null &&
-    ROUTE.test(textOf(context, node.init))
+    (target === "history" && HISTORY_MOVES.has(name)) ||
+    (target === "location" && LOCATION_MOVES.has(name))
   );
 }
 
-function answeredAt(owner: FunctionNode, call: ESTree.CallExpression): number | null {
+function setsAddress(context: Context, target: Node): boolean {
+  if (browserName(context, target) === "location") return true;
+
+  return (
+    target.type === "MemberExpression" &&
+    memberName(target) === "href" &&
+    browserName(context, target.object) === "location"
+  );
+}
+
+function movesRoute(context: Context, { callee }: ESTree.CallExpression): boolean {
+  if (callee.type === "MemberExpression") {
+    return (
+      movesPage(context, callee) ||
+      (MOVES.has(memberName(callee) ?? "") && ROUTE.test(textOf(context, callee.object)))
+    );
+  }
+
+  if (callee.type !== "Identifier") return false;
+
+  const definition = definitionOf(context, callee);
+
+  if (definition?.type === "Parameter") return callee.name === "navigate";
+
+  const source = valueOf(context, callee);
+  const node = source.type === "Identifier" ? definitionOf(context, source)?.node : null;
+
+  return (
+    (source.type === "Identifier" &&
+      MOVES.has(source.name) &&
+      node?.type === "VariableDeclarator" &&
+      node.init !== null &&
+      ROUTE.test(textOf(context, node.init))) ||
+    (MOVES.has(callee.name) && ROUTE.test(textOf(context, source)) && source !== callee)
+  );
+}
+
+function answeredAt(owner: FunctionNode, call: Node): number | null {
   const awaited = bodyNodes(owner).findLast(
     (node) => node.type === "AwaitExpression" && isBefore(node, call),
   );
@@ -48,9 +86,9 @@ function answeredAt(owner: FunctionNode, call: ESTree.CallExpression): number | 
 
   const user = owner.parent;
 
-  return user?.type === "CallExpression" &&
-    user.callee !== owner &&
-    user.parent.type === "AwaitExpression"
+  if (user?.type !== "CallExpression" || user.callee === owner) return null;
+
+  return user.parent.type === "AwaitExpression" || SETTLERS.has(calledName(user) ?? "")
     ? owner.range[0]
     : null;
 }
@@ -116,7 +154,12 @@ export const lateNavigationRule = defineRule({
     schema: [],
   },
   createOnce(context) {
+    const scrolled = new Set<Node>();
+
     return {
+      before() {
+        scrolled.clear();
+      },
       ExpressionStatement({ expression }) {
         const promise = expression.type === "UnaryExpression" ? expression.argument : expression;
 
@@ -130,6 +173,32 @@ export const lateNavigationRule = defineRule({
         const node = owner === null ? null : lateScroll(context, owner, CALL_DEPTH);
 
         if (node !== null) context.report({ node, messageId: "scrolled" });
+      },
+      AwaitExpression(waited) {
+        const owner = functionAround(waited);
+
+        if (owner === null) return;
+
+        const node = bodyNodes(owner).find(
+          (each) => isBefore(waited, each) && scrolls(each) && !isAsked(each, owner),
+        );
+
+        if (node !== undefined) scrolled.add(node);
+      },
+      "Program:exit"() {
+        for (const node of scrolled) context.report({ node, messageId: "scrolled" });
+      },
+      AssignmentExpression(assignment) {
+        const { left } = assignment;
+        const owner = functionAround(assignment);
+
+        if (owner === null || !setsAddress(context, left)) return;
+
+        const after = answeredAt(owner, assignment);
+
+        if (after !== null && !isGuardedAfter(context, assignment, owner, after)) {
+          context.report({ node: assignment, messageId: "late" });
+        }
       },
       CallExpression(call) {
         const owner = functionAround(call);

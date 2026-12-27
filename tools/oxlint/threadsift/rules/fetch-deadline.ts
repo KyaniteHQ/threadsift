@@ -2,6 +2,7 @@ import { defineRule } from "@oxlint/plugins";
 import type { Context } from "@oxlint/plugins";
 
 import { definitionOf } from "../shared/bindings.ts";
+import { browserName, valueOf } from "../shared/browser-names.ts";
 import { memberName, nodesIn } from "../shared/node-walk.ts";
 import type { Node } from "../shared/node-walk.ts";
 
@@ -35,6 +36,26 @@ function hasTimeout(context: Context, node: Node, seen: Set<Node>): boolean {
   });
 }
 
+function signalsOf(context: Context, init: Node): Array<Node> {
+  const options = valueOf(context, init);
+
+  if (options.type !== "ObjectExpression") return [options];
+
+  const own = options.properties.flatMap((property) =>
+    property.type === "Property" &&
+    property.key.type === "Identifier" &&
+    property.key.name === "signal"
+      ? [property.value]
+      : [],
+  );
+
+  return own.length > 0
+    ? own
+    : options.properties.flatMap((property) =>
+        property.type === "SpreadElement" ? signalsOf(context, property.argument) : [],
+      );
+}
+
 export const fetchDeadlineRule = defineRule({
   meta: {
     type: "problem",
@@ -51,15 +72,12 @@ export const fetchDeadlineRule = defineRule({
   createOnce(context) {
     return {
       CallExpression(call) {
-        const { callee } = call;
-
-        if (callee.type !== "Identifier" || callee.name !== "fetch") return;
-
-        if (definitionOf(context, callee) !== null) return;
+        if (browserName(context, call.callee) !== "fetch") return;
 
         const [, init] = call.arguments;
+        const signals = init === undefined ? [] : signalsOf(context, init);
 
-        if (init === undefined || !hasTimeout(context, init, new Set())) {
+        if (!signals.some((signal) => hasTimeout(context, signal, new Set()))) {
           context.report({ node: call, messageId: "unbounded" });
         }
       },

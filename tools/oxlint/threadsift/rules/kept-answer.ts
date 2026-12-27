@@ -19,6 +19,19 @@ function isEmptyOutcome(argument: Node | undefined): boolean {
 
   if (argument?.type === "Literal") return argument.value === null;
 
+  if (argument?.type === "ArrowFunctionExpression") {
+    return argument.params.length === 0 && argument.body !== null && isEmptyOutcome(argument.body);
+  }
+
+  if (argument?.type === "ConditionalExpression") {
+    return [argument.consequent, argument.alternate].some(
+      (branch) =>
+        isEmptyOutcome(branch) &&
+        (branch.type !== "Identifier" || FAILED_NAME.test(branch.name)) &&
+        branch.type !== "Literal",
+    );
+  }
+
   return (
     argument?.type === "ObjectExpression" &&
     argument.properties.every(({ type }) => type === "Property") &&

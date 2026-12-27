@@ -4,14 +4,15 @@ import type { ESTree } from "@oxlint/plugins";
 import {
   bodyNodes,
   calledName,
+  contains,
   functionAround,
   isBefore,
   leaves,
   nodesIn,
 } from "../shared/node-walk.ts";
-import type { Node } from "../shared/node-walk.ts";
+import type { FunctionNode, Node } from "../shared/node-walk.ts";
 
-const MARKS_FIELD = /^fail/u;
+const MARKS_FIELD = /^fail|^set\w*(?:Error|Problem|Refusal)$/u;
 
 const RESETS_RESULT = new Set(["clear", "refuse"]);
 
@@ -20,11 +21,21 @@ function callsIn(node: Node): Array<ESTree.CallExpression> {
 }
 
 function startsAction(node: Node): boolean {
-  if (node.type !== "CallExpression" || node.callee.type !== "Identifier") return false;
+  if (node.type !== "CallExpression" || calledName(node) !== "run") return false;
 
   const [action] = node.arguments;
 
-  return node.callee.name === "run" && action?.type === "Literal";
+  return action?.type === "Literal" && typeof action.value === "string";
+}
+
+function runsAfter(owner: FunctionNode, { alternate, consequent }: ESTree.IfStatement): boolean {
+  const starts = bodyNodes(owner).filter((node) => startsAction(node));
+
+  return starts.some(
+    (node) =>
+      (alternate !== null && contains(alternate, node)) ||
+      (leaves(consequent) && isBefore(consequent, node)),
+  );
 }
 
 export const refusedPressRule = defineRule({
@@ -45,18 +56,14 @@ export const refusedPressRule = defineRule({
         const { consequent } = refusal;
         const owner = functionAround(refusal);
 
-        if (owner === null || !leaves(consequent)) return;
+        if (owner === null || !runsAfter(owner, refusal)) return;
 
         const called = callsIn(consequent).map((call) => calledName(call) ?? "");
 
         if (
-          !called.some((name) => MARKS_FIELD.test(name)) ||
-          called.some((name) => RESETS_RESULT.has(name))
+          called.some((name) => MARKS_FIELD.test(name)) &&
+          !called.some((name) => RESETS_RESULT.has(name))
         ) {
-          return;
-        }
-
-        if (bodyNodes(owner).some((node) => startsAction(node) && isBefore(refusal, node))) {
           context.report({ node: refusal, messageId: "left" });
         }
       },

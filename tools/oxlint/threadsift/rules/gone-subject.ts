@@ -1,6 +1,7 @@
 import { defineRule } from "@oxlint/plugins";
-import type { ESTree } from "@oxlint/plugins";
+import type { Context, ESTree } from "@oxlint/plugins";
 
+import { valueOf } from "../shared/browser-names.ts";
 import { functionAround, nodesIn } from "../shared/node-walk.ts";
 import type { Node } from "../shared/node-walk.ts";
 
@@ -18,14 +19,29 @@ function isDelete(method: Node): boolean {
   );
 }
 
-function namesOneThing(path: Node, atEnd: boolean): boolean {
-  if (path.type !== "TemplateLiteral") return false;
+function piecesOf(context: Context, path: Node): ReadonlyArray<string | null> {
+  const source = valueOf(context, path);
 
-  const before = path.quasis.slice(0, -1).map(({ value }) => value.raw.endsWith("/"));
+  if (source.type === "TemplateLiteral") {
+    return source.quasis.flatMap(({ value }, at) =>
+      at < source.expressions.length ? [value.raw, null] : [value.raw],
+    );
+  }
 
-  return atEnd
-    ? path.quasis.at(-1)?.value.raw === "" && before.at(-1) === true
-    : before.includes(true);
+  if (source.type === "BinaryExpression" && source.operator === "+") {
+    return [...piecesOf(context, source.left), ...piecesOf(context, source.right)];
+  }
+
+  return source.type === "Literal" && typeof source.value === "string" ? [source.value] : [null];
+}
+
+function namesOneThing(context: Context, path: Node, atEnd: boolean): boolean {
+  const pieces = piecesOf(context, path).filter((piece) => piece !== "");
+  const ids = pieces.flatMap((piece, at) =>
+    piece === null && pieces[at - 1]?.endsWith("/") === true ? [at] : [],
+  );
+
+  return atEnd ? ids.includes(pieces.length - 1) : ids.length > 0;
 }
 
 function handlesGone(call: ESTree.CallExpression): boolean {
@@ -61,7 +77,7 @@ export const goneSubjectRule = defineRule({
 
         if (!removes && (method.type !== "Literal" || method.value !== "GET")) return;
 
-        if (namesOneThing(path, removes) && !handlesGone(call)) {
+        if (namesOneThing(context, path, removes) && !handlesGone(call)) {
           context.report({ node: call, messageId: removes ? "removal" : "read" });
         }
       },

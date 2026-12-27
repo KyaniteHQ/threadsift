@@ -2,82 +2,209 @@ import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
 import { definitionOf } from "../shared/bindings.ts";
-import { isFunction, nodesIn, textOf } from "../shared/node-walk.ts";
+import {
+  calledName,
+  isBefore,
+  isFunction,
+  memberName,
+  nodesIn,
+  textOf,
+} from "../shared/node-walk.ts";
 import type { Node } from "../shared/node-walk.ts";
 
-const NO_OUTCOME = /^Promise<(?:void|unknown)>$/u;
+const NO_OUTCOME = /^Promise<(?:void|unknown|undefined)>$/u;
 
 const PROMISE = /^Promise</u;
 
-type Identifier = Extract<Node, { type: "Identifier" }>;
+const TYPE_DEPTH = 4;
 
-function returnedBy(type: ESTree.TSType): Node | null {
-  return type.type === "TSFunctionType" ? type.returnType.typeAnnotation : null;
-}
+type Type = ESTree.TSType;
 
-function memberType(type: ESTree.TSType, name: string): Node | null {
-  if (type.type === "TSTypeReference") {
-    return (
-      type.typeArguments?.params
-        .map((each) => memberType(each, name))
-        .find((each) => each !== null) ?? null
-    );
-  }
+function declaredType(context: Context, name: string): Node | null {
+  for (const statement of context.sourceCode.ast.body) {
+    const declared =
+      statement.type === "ExportNamedDeclaration" ? statement.declaration : statement;
 
-  if (type.type !== "TSTypeLiteral") return null;
-
-  for (const member of type.members) {
     if (
-      member.type === "TSPropertySignature" &&
-      member.key.type === "Identifier" &&
-      member.key.name === name &&
-      member.typeAnnotation !== null
+      (declared?.type === "TSTypeAliasDeclaration" ||
+        declared?.type === "TSInterfaceDeclaration") &&
+      declared.id.name === name
     ) {
-      return returnedBy(member.typeAnnotation.typeAnnotation);
+      return declared.type === "TSTypeAliasDeclaration" ? declared.typeAnnotation : declared.body;
     }
   }
 
   return null;
 }
 
-function parameterReturn(owner: Node, name: string): Node | null {
-  if (!isFunction(owner)) return null;
+function shapesOf(context: Context, type: Node, depth = 0): ReadonlyArray<Node> {
+  if (depth > TYPE_DEPTH) return [];
 
-  for (const parameter of owner.params) {
-    const type =
-      "typeAnnotation" in parameter ? parameter.typeAnnotation?.typeAnnotation : undefined;
+  if (type.type === "TSIntersectionType") {
+    return type.types.flatMap((each) => shapesOf(context, each, depth + 1));
+  }
 
-    if (type === undefined) continue;
+  if (type.type !== "TSTypeReference") return [type];
 
-    if (parameter.type === "Identifier" && parameter.name === name) return returnedBy(type);
+  const named =
+    type.typeName.type === "Identifier" ? declaredType(context, type.typeName.name) : null;
 
-    if (parameter.type === "ObjectPattern") {
-      const found = memberType(type, name);
+  return [...(type.typeArguments?.params ?? []), ...(named === null ? [] : [named])].flatMap(
+    (each) => shapesOf(context, each, depth + 1),
+  );
+}
 
-      if (found !== null) return found;
+function returnedBy(context: Context, type: Type): Node | null {
+  for (const shape of shapesOf(context, type)) {
+    if (shape.type === "TSFunctionType") return shape.returnType.typeAnnotation;
+  }
+
+  return null;
+}
+
+function returnedByMember(context: Context, type: Type, name: string): Node | null {
+  for (const shape of shapesOf(context, type)) {
+    const members =
+      shape.type === "TSTypeLiteral"
+        ? shape.members
+        : shape.type === "TSInterfaceBody"
+          ? shape.body
+          : [];
+
+    for (const member of members) {
+      if (!("key" in member) || member.key.type !== "Identifier" || member.key.name !== name) {
+        continue;
+      }
+
+      if (member.type === "TSMethodSignature") return member.returnType?.typeAnnotation ?? null;
+
+      if (member.type === "TSPropertySignature" && member.typeAnnotation !== null) {
+        return returnedBy(context, member.typeAnnotation.typeAnnotation);
+      }
     }
   }
 
   return null;
 }
 
-function statedReturn(context: Context, callee: Identifier): Node | null {
+function annotationOf(pattern: Node): Type | null {
+  return "typeAnnotation" in pattern && pattern.typeAnnotation?.type === "TSTypeAnnotation"
+    ? pattern.typeAnnotation.typeAnnotation
+    : null;
+}
+
+function patternsOf(owner: Node): ReadonlyArray<Node> {
+  if (isFunction(owner)) return owner.params;
+
+  return owner.type === "VariableDeclarator" ? [owner.id] : [];
+}
+
+function typeOf(context: Context, identifier: Extract<Node, { type: "Identifier" }>): Type | null {
+  const definition = definitionOf(context, identifier);
+
+  for (const pattern of definition === null ? [] : patternsOf(definition.node)) {
+    if (pattern.type === "Identifier" && pattern.name === identifier.name) {
+      return annotationOf(pattern);
+    }
+  }
+
+  return null;
+}
+
+function returnedByPart(
+  context: Context,
+  callee: Extract<Node, { type: "Identifier" }>,
+): Node | null {
   const definition = definitionOf(context, callee);
 
-  if (definition === null) return null;
+  for (const pattern of definition === null ? [] : patternsOf(definition.node)) {
+    if (pattern.type !== "ObjectPattern") continue;
 
-  if (definition.type === "Parameter") return parameterReturn(definition.node, callee.name);
+    const type = annotationOf(pattern);
+    const found = type === null ? null : returnedByMember(context, type, callee.name);
+
+    if (found !== null) return found;
+  }
+
+  return null;
+}
+
+function returnedByFunction(
+  context: Context,
+  callee: Extract<Node, { type: "Identifier" }>,
+): Node | null {
+  const definition = definitionOf(context, callee);
+
+  if (definition === null || definition.type === "Parameter") return null;
 
   const { node } = definition;
-  const value = node.type === "VariableDeclarator" ? node.init : node;
-  const declared =
-    value === null
-      ? undefined
-      : [...nodesIn(value, (inner) => inner === value || !isFunction(inner))].find((each) =>
-          isFunction(each),
-        );
+  const value =
+    node.type === "VariableDeclarator" && node.id.type === "Identifier" ? node.init : node;
 
-  return declared === undefined ? null : (declared.returnType?.typeAnnotation ?? null);
+  if (value === null || (node.type === "VariableDeclarator" && value === node)) return null;
+
+  const declared = [...nodesIn(value, (inner) => inner === value || !isFunction(inner))].find(
+    (each) => isFunction(each),
+  );
+
+  return declared?.returnType?.typeAnnotation ?? null;
+}
+
+function statedReturn(context: Context, callee: Node): Node | null {
+  if (callee.type === "MemberExpression" && callee.object.type === "Identifier") {
+    const type = typeOf(context, callee.object);
+    const name = memberName(callee);
+
+    return type === null || name === null ? null : returnedByMember(context, type, name);
+  }
+
+  if (callee.type !== "Identifier") return null;
+
+  const type = typeOf(context, callee);
+
+  return type === null
+    ? (returnedByPart(context, callee) ?? returnedByFunction(context, callee))
+    : returnedBy(context, type);
+}
+
+function droppedCall(expression: Node): ESTree.CallExpression | null {
+  if (expression.type === "AwaitExpression" || expression.type === "UnaryExpression") {
+    return droppedCall(expression.argument);
+  }
+
+  if (expression.type !== "CallExpression") return null;
+
+  const { callee } = expression;
+
+  if (callee.type !== "MemberExpression") return expression;
+
+  const name = calledName(expression);
+
+  if (name === "catch" || name === "finally") return droppedCall(callee.object);
+
+  if (name !== "then") return expression;
+
+  const [next] = expression.arguments;
+
+  return next !== undefined && isFunction(next) && next.params.length === 0
+    ? droppedCall(callee.object)
+    : null;
+}
+
+const TELLS_FAILURE = /fail|error|refus/iu;
+
+function endsAsFailure(context: Context, statement: Node): boolean {
+  const { parent } = statement;
+
+  if (parent?.type !== "BlockStatement") return false;
+
+  const next = parent.body.find((each) => isBefore(statement, each));
+
+  return (
+    next?.type === "ReturnStatement" &&
+    next.argument !== null &&
+    TELLS_FAILURE.test(textOf(context, next.argument))
+  );
 }
 
 export const ignoredOutcomeRule = defineRule({
@@ -95,17 +222,13 @@ export const ignoredOutcomeRule = defineRule({
   },
   createOnce(context) {
     return {
-      ExpressionStatement({ expression }) {
-        if (expression.type !== "AwaitExpression") return;
-
-        const call = expression.argument;
-
-        if (call.type !== "CallExpression" || call.callee.type !== "Identifier") return;
-
-        const returned = statedReturn(context, call.callee);
+      ExpressionStatement(statement) {
+        const { expression } = statement;
+        const call = droppedCall(expression);
+        const returned = call === null ? null : statedReturn(context, call.callee);
         const text = returned === null ? "" : textOf(context, returned);
 
-        if (PROMISE.test(text) && !NO_OUTCOME.test(text)) {
+        if (PROMISE.test(text) && !NO_OUTCOME.test(text) && !endsAsFailure(context, statement)) {
           context.report({ node: expression, messageId: "ignored" });
         }
       },

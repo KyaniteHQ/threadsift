@@ -20,16 +20,27 @@ export function isFunction(node: Node): node is FunctionNode {
   );
 }
 
-function childrenOf(node: Node): Array<Node> {
+const children = new WeakMap<Node, ReadonlyArray<Node>>();
+
+function childrenOf(node: Node): ReadonlyArray<Node> {
+  const known = children.get(node);
+
+  if (known !== undefined) return known;
+
+  const found: Array<Node> = [];
   const entries: ReadonlyArray<readonly [string, unknown]> = Object.entries(node);
 
-  return entries.flatMap(([key, value]) => {
-    if (TYPE_POSITIONS.has(key)) return [];
+  for (const [key, value] of entries) {
+    if (typeof value !== "object" || value === null || TYPE_POSITIONS.has(key)) continue;
 
     const values: ReadonlyArray<unknown> = Array.isArray(value) ? value : [value];
 
-    return values.filter((each) => isNode(each));
-  });
+    for (const each of values) if (isNode(each)) found.push(each);
+  }
+
+  children.set(node, found);
+
+  return found;
 }
 
 export function* nodesIn(

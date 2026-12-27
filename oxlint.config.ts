@@ -218,6 +218,7 @@ export default defineConfig({
         "threadsift/single-flight": "error",
         "threadsift/taken-ticket": "error",
         "threadsift/ticketed-state": "error",
+        "threadsift/told-storage": "error",
         "threadsift/whole-answer": "error",
         "threadsift/write-then-await": "error",
       },

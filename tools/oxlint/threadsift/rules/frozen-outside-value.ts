@@ -1,12 +1,37 @@
 import { defineRule } from "@oxlint/plugins";
+import type { Context, ESTree } from "@oxlint/plugins";
 
+import { browserName } from "../shared/browser-names.ts";
 import { nodesIn } from "../shared/node-walk.ts";
 import type { Node } from "../shared/node-walk.ts";
 
-const OUTSIDE = new Set(["location", "history", "localStorage", "sessionStorage"]);
+const OUTSIDE = new Set([
+  "history",
+  "localStorage",
+  "location",
+  "matchMedia",
+  "navigator",
+  "sessionStorage",
+]);
 
-function readsOutside(node: Node): boolean {
-  return [...nodesIn(node)].some((each) => each.type === "Identifier" && OUTSIDE.has(each.name));
+function readsOutside(context: Context, node: Node): boolean {
+  return [...nodesIn(node)].some((each) => OUTSIDE.has(browserName(context, each) ?? ""));
+}
+
+function isFrozen({ id, init }: ESTree.VariableDeclarator): boolean {
+  if (init?.type !== "CallExpression" || init.callee.type !== "Identifier") return false;
+
+  const [, second] = init.arguments;
+
+  if (init.callee.name === "useState") {
+    return id.type === "ArrayPattern" && id.elements.length === 1;
+  }
+
+  return (
+    init.callee.name === "useMemo" &&
+    second?.type === "ArrayExpression" &&
+    second.elements.length === 0
+  );
 }
 
 export const frozenOutsideValueRule = defineRule({
@@ -24,16 +49,9 @@ export const frozenOutsideValueRule = defineRule({
   },
   createOnce(context) {
     return {
-      VariableDeclarator({ id, init }) {
-        if (
-          id.type === "ArrayPattern" &&
-          id.elements.length === 1 &&
-          init?.type === "CallExpression" &&
-          init.callee.type === "Identifier" &&
-          init.callee.name === "useState" &&
-          readsOutside(init)
-        ) {
-          context.report({ node: init, messageId: "frozen" });
+      VariableDeclarator(state) {
+        if (state.init !== null && isFrozen(state) && readsOutside(context, state.init)) {
+          context.report({ node: state.init, messageId: "frozen" });
         }
       },
     };

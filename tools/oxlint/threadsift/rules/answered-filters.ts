@@ -1,43 +1,134 @@
 import { defineRule } from "@oxlint/plugins";
 import type { Context } from "@oxlint/plugins";
 
-import { isFunction, memberName, nodesIn } from "../shared/node-walk.ts";
+import { definitionOf } from "../shared/bindings.ts";
+import { valueOf } from "../shared/browser-names.ts";
+import {
+  calledName,
+  functionAround,
+  isBefore,
+  leaves,
+  memberName,
+  nodesIn,
+  textOf,
+} from "../shared/node-walk.ts";
 import type { Node } from "../shared/node-walk.ts";
 
 const CONTROL = /^(?:filters|query|search|sort)$|(?:Filters|Query|Search|Sort)$/u;
 
-function readyState(test: Node): string | null {
-  if (test.type !== "BinaryExpression" || test.operator !== "===") return null;
+const COMPARES = /^(?:is|same|equals|matches|readFor|continues)/u;
+
+type Region = Readonly<{ state: string; holds: (node: Node) => boolean }>;
+
+function tagTest(context: Context, test: Node): Readonly<{ state: string; ready: boolean }> | null {
+  if (test.type !== "BinaryExpression" || !/^[!=]==$/u.test(test.operator)) return null;
 
   const { left, right } = test;
 
-  return memberName(left) === "status" &&
-    left.type === "MemberExpression" &&
-    left.object.type === "Identifier" &&
+  return left.type === "MemberExpression" &&
+    /^(?:kind|status)$/u.test(memberName(left) ?? "") &&
     right.type === "Literal" &&
     right.value === "ready"
-    ? left.object.name
+    ? { state: textOf(context, left.object), ready: test.operator === "===" }
     : null;
 }
 
-function readsAnswer(argument: Node, state: string): boolean {
-  if (argument.type === "MemberExpression") return readsAnswer(argument.object, state);
-
-  return argument.type === "Identifier" && argument.name === state;
+function within(outer: Node | null): Region["holds"] {
+  return (node) =>
+    outer !== null && outer.range[0] <= node.range[0] && node.range[1] <= outer.range[1];
 }
 
-function reportMixed(context: Context, branch: Node, state: string): void {
-  for (const node of nodesIn(branch, (inner) => !isFunction(inner))) {
-    if (node.type !== "CallExpression") continue;
+function regionOf(context: Context, node: Node): Region | null {
+  if (node.type === "SwitchCase") {
+    const { parent, test } = node;
 
-    const live = node.arguments.find(
-      (argument) => argument.type === "Identifier" && CONTROL.test(argument.name),
-    );
-
-    if (live !== undefined && node.arguments.some((argument) => readsAnswer(argument, state))) {
-      context.report({ node: live, messageId: "live" });
-    }
+    return parent.type === "SwitchStatement" &&
+      parent.discriminant.type === "MemberExpression" &&
+      test?.type === "Literal" &&
+      test.value === "ready"
+      ? { state: textOf(context, parent.discriminant.object), holds: within(node) }
+      : null;
   }
+
+  if (node.type === "LogicalExpression" && node.operator === "&&") {
+    const tag = tagTest(context, node.left);
+
+    return tag?.ready === true ? { state: tag.state, holds: within(node.right) } : null;
+  }
+
+  if (node.type !== "IfStatement" && node.type !== "ConditionalExpression") return null;
+
+  const tag = tagTest(context, node.test);
+
+  if (tag === null) return null;
+
+  if (tag.ready) return { state: tag.state, holds: within(node.consequent) };
+
+  if (node.type === "ConditionalExpression" || !leaves(node.consequent)) {
+    return { state: tag.state, holds: within(node.alternate) };
+  }
+
+  const owner = functionAround(node);
+
+  return {
+    state: tag.state,
+    holds: (each) => isBefore(node, each) && functionAround(each) === owner,
+  };
+}
+
+function comesFrom(context: Context, node: Node, state: string): boolean {
+  if (textOf(context, node) === state) return true;
+
+  if (node.type === "MemberExpression") return comesFrom(context, node.object, state);
+
+  if (node.type !== "Identifier") return false;
+
+  const source = valueOf(context, node);
+
+  if (source !== node) return comesFrom(context, source, state);
+
+  const declared = definitionOf(context, node)?.node;
+
+  return (
+    declared?.type === "VariableDeclarator" &&
+    declared.id.type === "ObjectPattern" &&
+    declared.init !== null &&
+    comesFrom(context, declared.init, state)
+  );
+}
+
+function isControl(node: Node): boolean {
+  if (node.type === "Identifier") return CONTROL.test(node.name);
+
+  return (
+    node.type === "MemberExpression" &&
+    (CONTROL.test(memberName(node) ?? "") || isControl(node.object))
+  );
+}
+
+function joined(node: Node): ReadonlyArray<Node> {
+  if (node.type === "CallExpression") {
+    return COMPARES.test(calledName(node) ?? "") ? [] : node.arguments;
+  }
+
+  if (node.type === "TemplateLiteral") return node.expressions;
+
+  if (node.type !== "JSXOpeningElement") return [];
+
+  return node.attributes.flatMap((attribute) =>
+    attribute.type === "JSXAttribute" && attribute.value?.type === "JSXExpressionContainer"
+      ? [attribute.value.expression]
+      : [],
+  );
+}
+
+function liveBeside(context: Context, node: Node, state: string): Node | null {
+  const parts = joined(node);
+  const answered = parts.filter((part) => comesFrom(context, part, state));
+
+  return answered.length === 0
+    ? null
+    : (parts.find((part) => isControl(part) && !comesFrom(context, part, state)) ?? null);
 }
 
 export const answeredFiltersRule = defineRule({
@@ -54,15 +145,23 @@ export const answeredFiltersRule = defineRule({
   },
   createOnce(context) {
     return {
-      ConditionalExpression({ test, consequent }) {
-        const state = readyState(test);
+      Program(program) {
+        if (!context.sourceCode.text.includes("ready")) return;
 
-        if (state !== null) reportMixed(context, consequent, state);
-      },
-      IfStatement({ test, consequent }) {
-        const state = readyState(test);
+        const nodes = [...nodesIn(program)];
+        const regions = nodes.flatMap((node) => regionOf(context, node) ?? []);
+        const describing = nodes.filter((node) => joined(node).some((part) => isControl(part)));
+        const found = new Set<Node>();
 
-        if (state !== null) reportMixed(context, consequent, state);
+        for (const { state, holds } of regions) {
+          for (const node of describing) {
+            const live = holds(node) ? liveBeside(context, node, state) : null;
+
+            if (live !== null) found.add(live);
+          }
+        }
+
+        for (const node of found) context.report({ node, messageId: "live" });
       },
     };
   },

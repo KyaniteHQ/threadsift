@@ -2,9 +2,16 @@ import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
 import { definitionOf } from "../shared/bindings.ts";
-import { functionAround, functionsAround, leaves, textOf } from "../shared/node-walk.ts";
+import {
+  calledName,
+  functionAround,
+  functionsAround,
+  isFunction,
+  leaves,
+  textOf,
+} from "../shared/node-walk.ts";
 import type { FunctionNode, Node } from "../shared/node-walk.ts";
-import { requestOf, settledCall } from "../shared/web-requests.ts";
+import { requestIn, requestOf, settledCall } from "../shared/web-requests.ts";
 import type { Request } from "../shared/web-requests.ts";
 
 interface Step {
@@ -126,11 +133,30 @@ export const writeThenAwaitRule = defineRule({
         const owner = functionAround(node);
         const step = stepOf(context, node);
 
-        if (owner === null || step === null || !isAction(context, owner)) return;
+        if (owner === null || step === null) return;
 
         const scope = failureScope(node, owner);
 
+        if (scope.type !== "TryStatement" && !isAction(context, owner)) return;
+
         steps.set(scope, [...(steps.get(scope) ?? []), step]);
+      },
+      CallExpression(call) {
+        const owner = functionAround(call);
+        const [next] = call.arguments;
+
+        if (
+          calledName(call) === "then" &&
+          call.callee.type === "MemberExpression" &&
+          next !== undefined &&
+          isFunction(next) &&
+          owner !== null &&
+          isAction(context, owner) &&
+          requestIn(context, call.callee.object, "write") !== null &&
+          requestIn(context, next, "read") !== null
+        ) {
+          context.report({ node: next, messageId: "second" });
+        }
       },
       "Program:exit"() {
         for (const inScope of steps.values()) {

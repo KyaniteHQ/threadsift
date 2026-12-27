@@ -1,20 +1,42 @@
 import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
-import { bodyNodes, functionAround, isBefore } from "../shared/node-walk.ts";
-import type { Node } from "../shared/node-walk.ts";
-import { setterOf } from "../shared/state-setters.ts";
+import {
+  bodyNodes,
+  calledName,
+  contains,
+  functionAround,
+  isBefore,
+  isFunction,
+} from "../shared/node-walk.ts";
+import type { FunctionNode, Node } from "../shared/node-walk.ts";
+import { isUpdate, setterOf } from "../shared/state-setters.ts";
 import { requestIn } from "../shared/web-requests.ts";
 
-const CONSTANT = /^[A-Z][A-Z\d_]*$/u;
+const CONSTANT = /^(?:[A-Z][A-Z\d_]*|undefined)$/u;
+
+const SETTLERS = new Set(["catch", "finally", "then"]);
 
 function isConstant(value: Node | undefined): boolean {
-  if (value?.type === "Identifier") return CONSTANT.test(value.name);
+  if (value === undefined) return true;
 
-  return value?.type === "Literal" && value.value === null;
+  if (value.type === "Identifier") return CONSTANT.test(value.name);
+
+  if (isFunction(value)) {
+    return value.params.length === 0 && value.body !== null && isConstant(value.body);
+  }
+
+  return (
+    value.type === "Literal" &&
+    (value.value === null || value.value === false || value.value === "")
+  );
 }
 
-function isHandedOut(context: Context, state: ESTree.VariableDeclarator): boolean {
+function isSetElsewhere(
+  context: Context,
+  state: ESTree.VariableDeclarator,
+  owner: FunctionNode,
+): boolean {
   const setter = state.id.type === "ArrayPattern" ? state.id.elements[1] : null;
 
   if (setter?.type !== "Identifier") return false;
@@ -22,8 +44,46 @@ function isHandedOut(context: Context, state: ESTree.VariableDeclarator): boolea
   return context.sourceCode
     .getDeclaredVariables(state)
     .filter(({ name }) => name === setter.name)
-    .flatMap(({ references }) => references.map(({ identifier }) => identifier.parent.type))
-    .some((type) => type === "Property" || type === "JSXExpressionContainer");
+    .flatMap(({ references }) => references.map(({ identifier }) => identifier))
+    .filter((identifier) => !contains(owner, identifier))
+    .some(({ parent }) => {
+      if (parent.type === "CallExpression") {
+        const [value] = parent.arguments;
+
+        return value !== undefined && !isConstant(value) && !isUpdate(value);
+      }
+
+      return parent.type === "Property" || parent.type === "JSXExpressionContainer";
+    });
+}
+
+function isAnswerOfWrite(context: Context, call: Node, owner: FunctionNode): boolean {
+  const user = owner.parent;
+
+  if (
+    user?.type === "CallExpression" &&
+    user.callee.type === "MemberExpression" &&
+    SETTLERS.has(calledName(user) ?? "")
+  ) {
+    return requestIn(context, user.callee.object, "write") !== null;
+  }
+
+  return bodyNodes(owner).some(
+    (node) =>
+      node.type === "AwaitExpression" &&
+      isBefore(node, call) &&
+      requestIn(context, node.argument, "write") !== null,
+  );
+}
+
+function actionAround(owner: FunctionNode): FunctionNode {
+  const user = owner.parent;
+  const outer =
+    user?.type === "CallExpression" && SETTLERS.has(calledName(user) ?? "")
+      ? functionAround(user)
+      : null;
+
+  return outer === null ? owner : actionAround(outer);
 }
 
 export const settledQuestionRule = defineRule({
@@ -45,18 +105,15 @@ export const settledQuestionRule = defineRule({
         const setter = setterOf(context, call.callee);
         const owner = functionAround(call);
 
-        if (setter?.kind !== "state" || owner === null || owner.params.length === 0) return;
+        if (setter?.kind !== "state" || owner === null || !isConstant(call.arguments[0])) return;
 
-        if (!isConstant(call.arguments[0]) || !isHandedOut(context, setter.owner)) return;
+        const action = actionAround(owner);
 
-        const afterWrite = bodyNodes(owner).some(
-          (node) =>
-            node.type === "AwaitExpression" &&
-            isBefore(node, call) &&
-            requestIn(context, node.argument, "write") !== null,
-        );
+        if (action.params.length === 0 || !isSetElsewhere(context, setter.owner, action)) return;
 
-        if (afterWrite) context.report({ node: call, messageId: "overtaken" });
+        if (isAnswerOfWrite(context, call, owner)) {
+          context.report({ node: call, messageId: "overtaken" });
+        }
       },
     };
   },

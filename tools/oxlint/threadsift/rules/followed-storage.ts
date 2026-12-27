@@ -1,16 +1,31 @@
 import { defineRule } from "@oxlint/plugins";
+import type { Context } from "@oxlint/plugins";
 
-import { memberName, nodesIn } from "../shared/node-walk.ts";
+import { browserName, valueOf } from "../shared/browser-names.ts";
+import { calledName, memberName, nodesIn } from "../shared/node-walk.ts";
 import type { Node } from "../shared/node-walk.ts";
 
-function isStorageWrite(node: Node): boolean {
-  return (
-    node.type === "CallExpression" &&
-    memberName(node.callee) === "setItem" &&
-    node.callee.type === "MemberExpression" &&
-    node.callee.object.type === "Identifier" &&
-    node.callee.object.name === "localStorage"
-  );
+const LOCAL = "localStorage";
+
+function writesTo(node: Node): Node | null {
+  if (node.type === "CallExpression") {
+    return node.callee.type === "MemberExpression" && memberName(node.callee) === "setItem"
+      ? node.callee.object
+      : null;
+  }
+
+  return node.type === "AssignmentExpression" && node.left.type === "MemberExpression"
+    ? node.left.object
+    : null;
+}
+
+function followsStorage(context: Context, node: Node): boolean {
+  if (node.type !== "CallExpression" || calledName(node) !== "addEventListener") return false;
+
+  const [name] = node.arguments;
+  const event = name === undefined ? null : valueOf(context, name);
+
+  return event?.type === "Literal" && event.value === "storage";
 }
 
 export const followedStorageRule = defineRule({
@@ -29,12 +44,18 @@ export const followedStorageRule = defineRule({
   createOnce(context) {
     return {
       Program(program) {
+        if (!context.sourceCode.text.includes(LOCAL)) return;
+
         const nodes = [...nodesIn(program)];
 
-        if (nodes.some((node) => node.type === "Literal" && node.value === "storage")) return;
+        if (nodes.some((node) => followsStorage(context, node))) return;
 
-        for (const node of nodes.filter((each) => isStorageWrite(each))) {
-          context.report({ node, messageId: "unfollowed" });
+        for (const node of nodes) {
+          const storage = writesTo(node);
+
+          if (storage !== null && browserName(context, storage) === LOCAL) {
+            context.report({ node, messageId: "unfollowed" });
+          }
         }
       },
     };

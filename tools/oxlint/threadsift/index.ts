@@ -70,6 +70,7 @@ import { testClockRule } from "./rules/test-clock.ts";
 import { testProofRule } from "./rules/test-proof.ts";
 import { testWaitRule } from "./rules/test-wait.ts";
 import { ticketedStateRule } from "./rules/ticketed-state.ts";
+import { toldStorageRule } from "./rules/told-storage.ts";
 import { traversalMarksItselfRule } from "./rules/traversal-marks-itself.ts";
 import { wholeAnswerRule } from "./rules/whole-answer.ts";
 import { writeThenAwaitRule } from "./rules/write-then-await.ts";
@@ -148,6 +149,7 @@ export default eslintCompatPlugin({
     "traversal-marks-itself": traversalMarksItselfRule,
     "taken-ticket": takenTicketRule,
     "ticketed-state": ticketedStateRule,
+    "told-storage": toldStorageRule,
     "whole-answer": wholeAnswerRule,
     "write-then-await": writeThenAwaitRule,
   },

@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { join } from "node:path";
 
 import { RuleTester } from "oxlint/plugins-dev";
@@ -5,6 +6,7 @@ import { it } from "vitest";
 
 import plugin from "../tools/oxlint/threadsift/index.ts";
 import { REPOSITORY_ROOT } from "../tools/oxlint/threadsift/shared/bindings.ts";
+import { FORMS } from "./web-answer-forms.ts";
 
 RuleTester.describe = (_name, run) => {
   run();
@@ -14,6 +16,9 @@ RuleTester.it = (name, run) => {
 };
 
 const filename = join(REPOSITORY_ROOT, "web/src/settings/Probe.tsx");
+
+const REQUESTS =
+  'import { changeBudget, fetchSession, fetchTokens, revokeToken } from "../data/access-api.ts";\n';
 
 const READ = 'import { fetchTokens } from "../data/access-api.ts";\n';
 
@@ -137,6 +142,10 @@ const PROBES = {
     valid: [
       WRITE +
         inHook(
+          "const [needsReset, setNeedsReset] = useState(false); const press = async () => { await revokeToken(1); setNeedsReset(true); };",
+        ),
+      WRITE +
+        inHook(
           "const press = async () => { setList(null); await revokeToken(1); setList(DONE); };",
         ),
     ],
@@ -149,6 +158,7 @@ const PROBES = {
   },
   "busy-button": {
     valid: [
+      "function Row({ busy, cancel }) { return <button aria-label={busy} onClick={cancel} />; }",
       "function Row({ busy }) { return <button disabled={busy} onClick={press} />; }",
       "function Row({ busy, open }) { return open ? <p aria-busy={busy} /> : <button onClick={press} />; }",
     ],
@@ -217,6 +227,7 @@ const PROBES = {
     valid: [
       "function show(heading) { announceNavigation(heading); heading.scrollIntoView({ block: 'start' }); }",
       "function follow(card) { card.scrollIntoView({ block: 'nearest' }); }",
+      "function keepRow(list, row) { list.scrollTo({ top: row.offsetTop }); }",
     ],
     invalid: [
       "const showHighlight = (mark) => { mark.scrollIntoView({ block: 'center' }); };",
@@ -253,6 +264,14 @@ const PROBES = {
       "function Budget({ form }) { return <Field state={{ ...form.budget, error: null }} />; }",
     ],
   },
+  "told-storage": {
+    valid: [
+      "function storedTab() { return readStorage(() => sessionStorage.getItem('tab') ?? 'all', undefined); }",
+    ],
+    invalid: [
+      "function clear() { try { localStorage.clear(); } catch { return false; } return true; }",
+    ],
+  },
   "pure-updater": {
     valid: [
       "const sort = useLatest(order); const [rows, setRows] = useState([]); function add(row) { const wanted = sort.current; setRows((now) => placed(now, row, wanted)); }",
@@ -268,6 +287,7 @@ const PROBES = {
     valid: [
       "async function save(reload: () => Promise<Rows | null>) { const rows = await reload(); return rows; }",
       "async function save(reload: () => Promise<void>) { await reload(); }",
+      "async function save(reload: () => Promise<Rows | null>) { await reload(); return failure(REFUSED); }",
     ],
     invalid: [
       "async function save({ reload }: Readonly<{ reload: () => Promise<Rows | null> }>) { await reload(); }",
@@ -283,6 +303,15 @@ const PROBES = {
   },
 } as const;
 
+const ASKS = /\b(?:changeBudget|fetchSession|fetchTokens|revokeToken)\b/u;
+
+it("knows each rule that a form names", () => {
+  assert.deepEqual(
+    Object.keys(FORMS).filter((name) => !(name in PROBES)),
+    [],
+  );
+});
+
 const tester = new RuleTester({
   languageOptions: { sourceType: "module", parserOptions: { lang: "tsx" } },
 });
@@ -294,6 +323,9 @@ for (const [name, { valid, invalid }] of Object.entries(PROBES)) {
 
   tester.run(name, rule, {
     valid: valid.map((code) => ({ code, filename })),
-    invalid: invalid.map((code) => ({ code, filename, errors: 1 })),
+    invalid: [
+      ...invalid,
+      ...(FORMS[name] ?? []).map((code) => (ASKS.test(code) ? REQUESTS + code : code)),
+    ].map((code) => ({ code, filename, errors: 1 })),
   });
 }

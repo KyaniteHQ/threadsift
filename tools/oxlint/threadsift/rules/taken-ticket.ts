@@ -31,20 +31,19 @@ function comparedNames(owner: FunctionNode): ReadonlySet<string> {
       names.add(node.object.name);
     }
 
-    if (
-      node.type === "BinaryExpression" &&
-      node.operator === "===" &&
-      isCurrent(node.left) &&
-      node.right.type === "Identifier"
-    ) {
-      names.add(node.right.name);
+    if (node.type === "BinaryExpression" && /^[!=]==$/u.test(node.operator)) {
+      const { left, right } = node;
+
+      if (isCurrent(left) && right.type === "Identifier") names.add(right.name);
+
+      if (isCurrent(right) && left.type === "Identifier") names.add(left.name);
     }
   }
 
   return names;
 }
 
-function sharedTicket(owner: FunctionNode): Node | null {
+function sharedTicket(owner: FunctionNode, read: ESTree.CallExpression): Node | null {
   const nodes = bodyNodes(owner);
   const takes = nodes.some(
     (node) =>
@@ -55,14 +54,18 @@ function sharedTicket(owner: FunctionNode): Node | null {
   if (takes) return null;
 
   const compared = comparedNames(owner);
+  const given = new Set(
+    [...nodesIn(read)].flatMap((node) => (node.type === "Identifier" ? [node.name] : [])),
+  );
 
   return (
     nodes.find(
       (node) =>
         node.type === "VariableDeclarator" &&
         node.id.type === "Identifier" &&
-        compared.has(node.id.name) &&
-        isCurrent(node.init),
+        isCurrent(node.init) &&
+        (compared.has(node.id.name) ||
+          (node.init?.type === "CallExpression" && given.has(node.id.name))),
     ) ?? null
   );
 }
@@ -87,7 +90,7 @@ export const takenTicketRule = defineRule({
 
         if (owner === null || !isFloating(call) || !startsRead(context, call)) return;
 
-        const node = sharedTicket(owner);
+        const node = sharedTicket(owner, call);
 
         if (node !== null) context.report({ node, messageId: "shared" });
       },
