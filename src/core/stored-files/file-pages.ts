@@ -30,18 +30,17 @@ export async function deleteMatching(
   files: Removal,
   prefix: string,
   matching: (keys: ReadonlyArray<string>) => Promise<ReadonlyArray<string>>,
+  cursor: string | null = null,
 ): Promise<number> {
-  let deleted = 0;
+  const page = await files.list(prefix, cursor, FILE_LIST_LIMIT);
+  const doomed = await matching(page.keys);
 
-  for await (const keys of pagesOf(files, prefix)) {
-    const doomed = await matching(keys);
+  if (doomed.length > 0) await files.delete(doomed);
 
-    if (doomed.length > 0) await files.delete(doomed);
-
-    deleted += doomed.length;
-  }
-
-  return deleted;
+  return (
+    doomed.length +
+    (page.cursor === null ? 0 : await deleteMatching(files, prefix, matching, page.cursor))
+  );
 }
 
 export async function removeUnder(
