@@ -161,7 +161,7 @@ The `stores` job promises that a stable release is submitted to both stores, not
 - Chrome allows 6 cancels a day, and a cancel loses the review.
 - `wxt submit` cannot upload a CRX, so it serves Firefox only.
 - `FIREFOX_EXTENSION_ID` holds the numeric id, because `wxt submit` strips the braces that Firefox needs to find a guid.
-- Chrome sign-in uses a short-lived token of the service account. The key secrets are only a fallback. No run has published with the token yet.
+- Chrome sign-in uses a short-lived token of the service account. The key secrets are only a fallback. The submission of 0.9.1 on 2026-12-27 used the token.
 - The environment `extension-stores` has no reviewer, so a release needs no click. A manual run works only on `main`, because a run on a tag would execute that tag's code with the store secrets.
 - The daily status run fails when a store is still behind 21 days after a stable tag. GitHub stops the schedule after 60 days without activity in the repository.
 
