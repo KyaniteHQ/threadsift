@@ -27,7 +27,7 @@ export type SessionEvent =
   | { readonly kind: "unauthorized"; readonly check: Readonly<AbortController> }
   | { readonly kind: "logged-out"; readonly check: Readonly<AbortController> }
   | { readonly kind: "signed-in"; readonly check: Readonly<AbortController> }
-  | (ObservedTimes & { readonly kind: "adopt"; readonly database: string });
+  | (Observation & { readonly kind: "adopt" });
 
 const LOADING: View = { state: "loading" };
 export const UNREACHABLE: View = { state: "unreachable" };

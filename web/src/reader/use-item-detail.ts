@@ -194,7 +194,7 @@ function lacksSavedNote(database: string, found: ItemDetail | null, id: number):
 }
 
 function useDetailRead(
-  request: Readonly<Parameters<typeof earlyDetail>[1] & { attempt: number }>,
+  request: Readonly<{ id: number; refresh: string; attempt: number }>,
   edits: Readonly<RefObject<number>>,
   {
     setAnswer,

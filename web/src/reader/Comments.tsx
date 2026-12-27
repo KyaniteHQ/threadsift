@@ -1,10 +1,11 @@
 import { useCallback, useRef } from "react";
-import type { ComponentProps, CSSProperties } from "react";
+import type { CSSProperties } from "react";
 
 import type { CommentNode } from "../../../src/core/contract/comment-view.ts";
 import type { ItemDetail } from "../../../src/core/contract/item-detail-wire.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { COMMENTS_TITLE, STUB_TEXTS } from "../../../src/core/contract/reader-text.ts";
+import type { RetryOpened } from "../frame/use-list-actions.ts";
 import { Icon } from "../kit/Icon.tsx";
 import { useOpenOnReveal } from "./highlights-context.ts";
 import { KeptComment } from "./KeptComment.tsx";
@@ -125,8 +126,14 @@ function CommentTree({
   tryAgain,
   nodes,
   id,
-}: Pick<ComponentProps<typeof CommentNote>, "item" | "announce" | "tryAgain"> &
-  Readonly<{ section: CommentsSection; nodes: ReadonlyArray<CommentNode>; id: string }>) {
+}: Readonly<{
+  item: Item;
+  announce: (text: string) => void;
+  tryAgain: RetryOpened;
+  section: CommentsSection;
+  nodes: ReadonlyArray<CommentNode>;
+  id: string;
+}>) {
   const heading = useRef<HTMLHeadingElement>(null);
   const { branches, counts, load } = useCommentPages(nodes, item.id);
 
@@ -172,8 +179,13 @@ export function Comments({
   announce,
   tryAgain,
   id,
-}: Pick<ComponentProps<typeof CommentTree>, "item" | "announce" | "tryAgain" | "id"> &
-  Readonly<{ detail: ItemDetail }>) {
+}: Readonly<{
+  item: Item;
+  detail: ItemDetail;
+  announce: (text: string) => void;
+  tryAgain: RetryOpened;
+  id: string;
+}>) {
   const section = commentsSectionOf(detail);
 
   return section === null ? null : (

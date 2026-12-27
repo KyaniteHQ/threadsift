@@ -1,8 +1,7 @@
-import type { ComponentProps } from "react";
-
 import type { ItemDetail } from "../../../src/core/contract/item-detail-wire.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { processingTitle } from "../base/text.ts";
+import type { RetryOpened } from "../frame/use-list-actions.ts";
 import { Comments, drawsCommentText } from "./Comments.tsx";
 import { OriginalPost } from "./OriginalPost.tsx";
 import type { ReportHeadings } from "./post-headings.ts";
@@ -30,11 +29,15 @@ export function drawsMarkdown(detail: Readonly<ItemDetail>): boolean {
   return postTextOf(detail) !== null || drawsCommentText(detail.comments);
 }
 
-type OriginalProps = Pick<
-  ComponentProps<typeof Comments>,
-  "item" | "detail" | "announce" | "tryAgain"
-> &
-  Readonly<{ now: number; ids: SectionIds; onHeadings: ReportHeadings | null }>;
+type OriginalProps = Readonly<{
+  announce: (text: string) => void;
+  tryAgain: RetryOpened;
+  item: Item;
+  detail: ItemDetail;
+  now: number;
+  ids: SectionIds;
+  onHeadings: ReportHeadings | null;
+}>;
 
 export function Original({
   item,

@@ -1,9 +1,11 @@
 import { useId, useRef } from "react";
-import type { ComponentProps } from "react";
 
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { SharedItem } from "../frame/SharedItem.tsx";
+import type { RetryOpened } from "../frame/use-list-actions.ts";
+import type { ReaderControls } from "../frame/use-reader-controls.ts";
 import { useHeldPanelState } from "../kit/use-panel.ts";
+import type { Look } from "../look/look.ts";
 import { ArrivalContext, useNewArrival } from "./place-arrival.ts";
 import type { ReaderComponent } from "./Reader.tsx";
 import { ReaderUnread } from "./ReaderUnread.tsx";
@@ -16,13 +18,15 @@ export function ReaderPane({
   tryAgain,
   failed,
   lookAgain,
-}: Pick<ComponentProps<ReaderComponent>, "controls" | "look" | "tryAgain"> &
-  Readonly<{
-    reader: ReaderComponent | null;
-    item: Item | null;
-    failed: boolean;
-    lookAgain: () => void;
-  }>) {
+}: Readonly<{
+  reader: ReaderComponent | null;
+  item: Item | null;
+  controls: ReaderControls;
+  look: Look;
+  tryAgain: RetryOpened;
+  failed: boolean;
+  lookAgain: () => void;
+}>) {
   const slot = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const arrival = useNewArrival();

@@ -1,8 +1,8 @@
 import { useId, useMemo } from "react";
-import type { ComponentProps } from "react";
 
 import type { ItemDetail } from "../../../src/core/contract/item-detail-wire.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
+import type { RetryOpened } from "../frame/use-list-actions.ts";
 import type { DetailState } from "./detail-state.ts";
 import { HighlightsProvider } from "./Highlights.tsx";
 import type { SectionIds } from "./reader-sections.ts";
@@ -51,12 +51,15 @@ export function ReaderContent({
   announce,
   tryAgain,
   now,
-}: Pick<ComponentProps<typeof Original>, "item" | "announce" | "tryAgain" | "now"> &
-  Readonly<{
-    state: Extract<DetailState, { status: "ready" }>;
-    actions: DetailActions;
-    contents: ContentsList;
-  }>) {
+}: Readonly<{
+  item: Item;
+  state: Extract<DetailState, { status: "ready" }>;
+  actions: DetailActions;
+  contents: ContentsList;
+  announce: (text: string) => void;
+  tryAgain: RetryOpened;
+  now: number;
+}>) {
   const { detail } = state;
   const attribution = useXAttribution(item, detail);
   const ids = useSectionIds();

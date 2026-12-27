@@ -15,9 +15,11 @@ export type StatusRead =
   | Readonly<{ kind: "failed" }>
   | Readonly<{ kind: "superseded" }>;
 
+export type RestoreRead = () => Promise<StatusRead>;
+
 export interface UploadSteps {
   readonly progress: (progress: Progress) => void;
-  readonly refresh: () => Promise<StatusRead>;
+  readonly refresh: RestoreRead;
   readonly follow: (id: number) => void;
   readonly reconcile: (id: number) => void;
 }

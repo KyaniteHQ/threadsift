@@ -1,5 +1,3 @@
-import type { ComponentProps } from "react";
-
 import { itemPath } from "../../../src/core/contract/item-path.ts";
 import { citationId, overviewTokens } from "../../../src/core/contract/topic-overview-contract.ts";
 import type { Overview } from "../../../src/core/contract/topic-overview-contract.ts";
@@ -62,7 +60,7 @@ function Status({
   overview,
   write,
   writeRefused,
-}: ComponentProps<typeof Unwritten> & Readonly<{ writeRefused: boolean }>) {
+}: Readonly<{ overview: Overview; write: () => void; writeRefused: boolean }>) {
   const failed = overview.state === "failed";
   const refusal = writeRefused ? TOPIC_PAGE.overviewRestoring : null;
 
@@ -105,7 +103,15 @@ function Unwritten({ overview, write }: Readonly<{ overview: Overview; write: ()
   );
 }
 
-export function TopicOverview({ overview, write, writeRefused }: ComponentProps<typeof Status>) {
+export function TopicOverview({
+  overview,
+  write,
+  writeRefused,
+}: Readonly<{
+  overview: Overview;
+  write: () => void;
+  writeRefused: boolean;
+}>) {
   const visitor = useVisitor();
   if (visitor && overview.text === null) return null;
   return (

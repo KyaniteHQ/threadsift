@@ -1,10 +1,12 @@
 import { useMemo, useRef } from "react";
+import type { RefObject } from "react";
 
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import type { Route } from "../base/routing.ts";
 import type { Writes } from "../store/library.ts";
 import type { ListState } from "../store/list-state.ts";
 import type { Steps } from "../store/reading-order.ts";
+import type { Attention } from "../store/use-attention.ts";
 import { useDeletion } from "../store/use-deletion.ts";
 import { useNavigation } from "../store/use-navigation.ts";
 import { useReading } from "../store/use-open-item.ts";
@@ -82,8 +84,14 @@ export function useReaderControls({
   attend,
   writes,
   pane,
-}: Pick<Parameters<typeof useReturnFocus>[0], "list" | "attend" | "pane"> &
-  Readonly<{ query: string; route: Route; writes: Writes }>): ReaderState {
+}: Readonly<{
+  list: ListState;
+  query: string;
+  route: Route;
+  attend: (attention: Attention) => void;
+  writes: Writes;
+  pane: RefObject<HTMLElement | null>;
+}>): ReaderState {
   const { openId } = route;
   const reading = useReading(list, route, query);
   const heirRef = useRef<Heir | null>(null);

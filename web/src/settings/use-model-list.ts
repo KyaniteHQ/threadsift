@@ -4,7 +4,9 @@ import { ModelListRequestSchema } from "../../../src/core/contract/ai-settings-c
 import type {
   ModelList,
   ModelListRequest,
+  ModelOption,
   ModelUnlistedReason,
+  UnsetModel,
 } from "../../../src/core/contract/ai-settings-contract.ts";
 import { PROVIDERS, withoutTrailingSlashes } from "../../../src/core/contract/provider-families.ts";
 import type { Provider } from "../../../src/core/contract/provider-families.ts";
@@ -35,7 +37,13 @@ interface Settled {
 export type ListView =
   | { readonly kind: "idle" }
   | { readonly kind: "loading" }
-  | Required<Extract<ModelList, { readonly kind: "listed" }>>
+  | {
+      readonly kind: "listed";
+      readonly models: ReadonlyArray<ModelOption>;
+      readonly source: "provider" | "cli" | "fixed";
+      readonly unset: UnsetModel | undefined;
+      readonly typedEfforts: ReadonlyArray<string> | undefined;
+    }
   | { readonly kind: "unlisted"; readonly reason: ModelUnlistedReason | "failed" };
 
 export type Listed = Extract<ListView, { readonly kind: "listed" }>;

@@ -6,6 +6,7 @@ import { dropEarly } from "../base/early-reads.ts";
 import { useFlow } from "../base/use-flow.ts";
 import { fetchSession } from "../data/access-api.ts";
 import { useSessionDatabase } from "../data/database-context.ts";
+import type { Publish } from "../data/database-context.ts";
 import { libraryEnteredSince } from "../data/entered-library.ts";
 import type { Observation } from "../data/entered-library.ts";
 import { resumeActivation, settleActivation, stopActivation } from "../data/held-activation.ts";
@@ -181,7 +182,7 @@ function useSigningOut(
 
 function useAdopt(flow: Readonly<Flow>) {
   return useCallback(
-    (observed: Readonly<Observation>, publish: (switching: () => boolean) => boolean) =>
+    (observed: Readonly<Observation>, publish: Publish) =>
       enterDatabase(observed, () =>
         publish(() => shows(flow, { kind: "adopt", ...observed }, observed.database)),
       ),

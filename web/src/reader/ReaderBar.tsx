@@ -1,6 +1,10 @@
 import { useEffect, useRef } from "react";
-import type { ComponentProps, RefObject } from "react";
+import type { RefObject } from "react";
 
+import type { Item } from "../../../src/core/contract/item-wire.ts";
+import type { ReaderControls } from "../frame/use-reader-controls.ts";
+import type { PanelState } from "../kit/use-panel.ts";
+import type { Look } from "../look/look.ts";
 import { BackControl } from "./BackControl.tsx";
 import { ReaderActions } from "./ReaderActions.tsx";
 import { followProgress } from "./reading-progress.ts";
@@ -20,7 +24,13 @@ export function ReaderBar({
   look,
   panel,
   listsComments,
-}: ComponentProps<typeof ReaderActions>) {
+}: Readonly<{
+  item: Item;
+  controls: ReaderControls;
+  look: Look;
+  panel: PanelState;
+  listsComments: boolean;
+}>) {
   const bar = useRef<HTMLDivElement>(null);
 
   useProgress(bar);

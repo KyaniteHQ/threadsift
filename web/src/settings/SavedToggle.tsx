@@ -4,8 +4,14 @@ import { RadioChoice } from "../kit/RadioChoice.tsx";
 import { Choices, SETTING_STATUS, SettingRow } from "../kit/SettingParts.tsx";
 import { useSaveOnPick } from "../look/use-save-on-pick.ts";
 
-type SavedToggleText = Parameters<typeof useSaveOnPick>[0]["texts"] &
-  Readonly<{ label: string; on: string; off: string; saving: string }>;
+interface SavedToggleText {
+  readonly label: string;
+  readonly on: string;
+  readonly off: string;
+  readonly saving: string;
+  readonly failed: string;
+  readonly restoring: string;
+}
 
 export function SavedToggle<View extends object>({
   id,

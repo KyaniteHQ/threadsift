@@ -52,7 +52,11 @@ function modelHelp({ provider, recommendation }: Fields): string | undefined {
   return provider === "workers-ai" ? AI_TEXT.workersAiHelp : undefined;
 }
 
-export type Saved = Parameters<typeof kindFor>[2] & { readonly connect: boolean };
+export interface Saved {
+  readonly publicOnly: boolean;
+  readonly savedKey: SavedKey;
+  readonly connect: boolean;
+}
 
 function helpFor(name: keyof typeof FIELD_KINDS, fields: Fields, saved: Saved) {
   if (name === "effort") {

@@ -5,12 +5,7 @@ import {
   VaultInputSchema,
   VaultVerifyInputSchema,
 } from "../../../src/core/contract/vault-contract.ts";
-import type {
-  GithubVaultInput,
-  VaultInput,
-  VaultRefusal,
-  VaultView,
-} from "../../../src/core/contract/vault-contract.ts";
+import type { VaultRefusal, VaultView } from "../../../src/core/contract/vault-contract.ts";
 import { useField } from "../base/use-form.ts";
 import type { FieldState } from "../base/use-form.ts";
 import { useActionForm } from "../kit/use-settings-action.ts";
@@ -65,9 +60,9 @@ const FIELD_OF = {
 
 type SendAction = "save" | "verify";
 type Action = SendAction | "remove";
-type Draft = Readonly<
-  (GithubVaultInput & { mode: "github" }) | Extract<VaultInput, { mode: "folder" }>
->;
+type Draft =
+  | Readonly<{ mode: "github"; repository: string; branch: string; token: string }>
+  | Readonly<{ mode: "folder"; folder: string }>;
 type Mode = Draft["mode"];
 
 const FAILED = {

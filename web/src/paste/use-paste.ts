@@ -16,7 +16,7 @@ import { useCardRetry, useOpenShown } from "./use-card-actions.ts";
 import { useShownCard } from "./use-shown-card.ts";
 
 export type SaveOutcome =
-  | Pick<Extract<Shown, { readonly kind: "item" }>, "kind" | "itemId" | "change">
+  | { readonly kind: "item"; readonly itemId: number; readonly change: ItemChange }
   | { readonly kind: "notice"; readonly notice: NoticeKey };
 
 export type Save = (target: SaveTarget) => Promise<SaveOutcome>;
