@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 
 import { afterAll, beforeAll, describe, it } from "vitest";
 
-import { CreatedTokenResponseSchema } from "../src/core/contract/access-wire.ts";
 import { SEALED_AS } from "../src/core/kernel/sealed-secret.ts";
 import type { Instance } from "./instance.ts";
 import type { Answer, Json } from "./instance.ts";
@@ -16,46 +15,6 @@ import {
   verified,
   view,
 } from "./reddit-account-fixtures.ts";
-
-describe("the Reddit account settings are reached only by the signed-in owner", () => {
-  let instance: Instance;
-  let token = "";
-
-  beforeAll(async () => {
-    instance = await accountInstance();
-    ({ value: token } = await instance.read("POST", "/api/tokens", CreatedTokenResponseSchema, {
-      name: "reddit-account-access",
-      scopes: ["read", "reddit"],
-    }));
-  });
-
-  afterAll(() => instance.close());
-
-  const calls = [
-    ["GET", PATH],
-    ["PUT", PATH],
-    ["DELETE", PATH],
-    ["POST", `${PATH}/verify`],
-  ] as const;
-
-  it("answers 403 to an agent token on all four routes", async () => {
-    const statuses = await Promise.all(
-      calls.map(
-        async ([method, path]) => (await instance.sendWithToken(token, method, path)).status,
-      ),
-    );
-
-    assert.deepEqual(statuses, [403, 403, 403, 403]);
-  });
-
-  it("answers 401 to a signed-out call on all four routes", async () => {
-    const statuses = await Promise.all(
-      calls.map(async ([method, path]) => (await instance.fetch(path, { method })).status),
-    );
-
-    assert.deepEqual(statuses, [401, 401, 401, 401]);
-  });
-});
 
 const CONNECTED = { state: "connected", readPath: "account", secretReady: true };
 

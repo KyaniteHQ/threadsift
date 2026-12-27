@@ -12,12 +12,21 @@ const JobIdSchema = z.object({ id: z.number() });
 
 describe("a job that ends tells the queue which jobs can run next", () => {
   let instance: Instance;
-  let enqueued: ReadonlyArray<Parameters<JobQueue["enqueue"]>>;
+  let enqueued: Array<Readonly<{ ids: ReadonlyArray<number>; delay: number; at: number }>>;
 
   beforeEach(async () => {
     instance = await Instance.start();
     await instance.setUp();
-    enqueued = vi.spyOn(instance.core.jobs, "enqueue").mock.calls;
+    enqueued = [];
+
+    const { jobs } = instance.core;
+    const enqueue: JobQueue["enqueue"] = jobs.enqueue.bind(jobs);
+
+    vi.spyOn(jobs, "enqueue").mockImplementation((ids, delay) => {
+      enqueued.push({ ids, delay, at: Date.now() });
+
+      return enqueue(ids, delay);
+    });
   });
 
   afterEach(() => instance.close());
@@ -42,21 +51,11 @@ describe("a job that ends tells the queue which jobs can run next", () => {
 
     const digest = jobOf("digest", itemId);
 
-    assert.ok(enqueued.some(([ids, delay]) => delay === 0 && ids.join(",") === String(digest)));
+    assert.ok(enqueued.some(({ ids, delay }) => delay === 0 && ids.join(",") === String(digest)));
   });
 
   it("names a job that failed again, with the time until its next attempt", async () => {
     vi.spyOn(instance.core.pages, "page").mockRejectedValue(new Error("The reader stopped"));
-
-    const { jobs } = instance.core;
-    const enqueue = jobs.enqueue.bind(jobs);
-    const named: Array<{ readonly delay: number; readonly at: number }> = [];
-
-    vi.spyOn(jobs, "enqueue").mockImplementation((ids, delay) => {
-      if (delay > 0) named.push({ delay, at: Date.now() });
-
-      return enqueue(ids, delay);
-    });
 
     const started = Date.now();
     const itemId = await paste(instance, "failing", {
@@ -67,7 +66,7 @@ describe("a job that ends tells the queue which jobs can run next", () => {
     const fetch = jobOf("fetch", itemId);
     const again = await until(
       "the failed job is queued again",
-      () => named[0],
+      () => enqueued.find(({ ids, delay }) => delay > 0 && ids.includes(fetch)),
       (call) => call !== undefined,
     );
     const due = instance.database.count(

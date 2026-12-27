@@ -1,18 +1,27 @@
 import { expect, test } from "@playwright/test";
 import type { APIRequestContext, Page } from "@playwright/test";
 
-import { EXPORT_SLICE_ITEMS } from "../src/core/contract/export-contract.ts";
+import { EXPORT_SLICE_BYTES } from "../src/core/contract/export-contract.ts";
 import {
   ItemListResponseSchema,
   ItemPageResponseSchema,
 } from "../src/core/contract/item-route-wire.ts";
+import { PAGE_SIZE } from "../src/core/contract/paging.ts";
 import { NOTE_TITLE } from "../src/core/contract/reader-text.ts";
 import { NOTE_REPLACED, NOTE_SAVE } from "../web/src/reader/reader-text.ts";
 import { exportedThroughScreen, restoredThroughScreen } from "./backup-screen.ts";
 import { ARTICLE_LENGTH_FILLER, itemDetail, readyItem, removedItem } from "./saved-item.ts";
 import { keepParagraph } from "./saved-page-flow.ts";
 
-const SAVED_ITEMS = EXPORT_SLICE_ITEMS + 5;
+const LONG_PAGE_BYTES = 900_000;
+
+const SUN = "🌞";
+
+const LONG_PAGE = SUN.repeat(LONG_PAGE_BYTES / Buffer.byteLength(SUN));
+
+const LONG_ITEMS = Math.ceil(EXPORT_SLICE_BYTES / LONG_PAGE_BYTES) + 1;
+
+const SAVED_ITEMS = PAGE_SIZE + LONG_ITEMS;
 
 const HIGHLIGHTED = "The paragraph that the owner keeps.";
 
@@ -24,7 +33,7 @@ const itemOf = (at: number) => ({
   url: `https://example.com/restore/${String(at)}`,
   page: {
     title: `Saved page ${String(at)}`,
-    markdown: `${HIGHLIGHTED}\n\n${ownLine(at)}\n\n${ARTICLE_LENGTH_FILLER}`,
+    markdown: `${HIGHLIGHTED}\n\n${ownLine(at)}\n\n${ARTICLE_LENGTH_FILLER}${at < PAGE_SIZE ? "" : LONG_PAGE}`,
   },
 });
 
@@ -49,11 +58,12 @@ export async function exportDeleteRestore(page: Page): Promise<void> {
   const highlights = page.locator(".reader .hl-entry");
   const note = page.getByRole("textbox", { name: NOTE_TITLE, exact: true });
 
-  const ids = await test.step("save more Items than one slice of the export holds", () =>
-    Array.from({ length: SAVED_ITEMS }, (_unused, at) => at).reduce<Promise<Array<number>>>(
-      async (saved, at) => [...(await saved), await readyItem(page.request, itemOf(at))],
-      Promise.resolve([]),
-    ));
+  const ids =
+    await test.step("save more than one slice of the export and one page of the library hold", () =>
+      Array.from({ length: SAVED_ITEMS }, (_unused, at) => at).reduce<Promise<Array<number>>>(
+        async (saved, at) => [...(await saved), await readyItem(page.request, itemOf(at))],
+        Promise.resolve([]),
+      ));
   const [first = 0] = ids;
   const last = ids.at(-1) ?? first;
   const textsOfBothEnds = () =>

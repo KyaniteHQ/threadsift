@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
-import { it } from "vitest";
+import { beforeAll, it } from "vitest";
 
 import { parseLink } from "../src/core/contract/links.ts";
 import type { Database } from "../src/core/kernel/database.ts";
@@ -21,6 +21,7 @@ import {
 import { revisionRaisedAt } from "../src/features/item/core/revision-write.ts";
 import { digestIndexed } from "../src/features/item/core/search-digest.ts";
 import { itemTagsIndexed } from "../src/features/item/core/search-tags.ts";
+import { snapshotDatabase } from "./instance-database.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
 import { itemRows } from "./x-withdraw-fixtures.ts";
 import { fullXItem } from "./x-withdraw-item.ts";
@@ -235,14 +236,25 @@ function differences(before: Rows, after: Rows): ReadonlyArray<string> {
     .toSorted();
 }
 
-it.each(CASES)("$name and leaves the Item beside it alone", async ({ script, change, touched }) => {
+let twoItems: Uint8Array;
+
+beforeAll(async () => {
   const instance = await Instance.start({ secretKey: SECRET_KEY });
 
   try {
     await instance.setUp();
     await fullXItem(instance, POST);
     await fullXItem(instance, POST + 50n);
+    twoItems = await snapshotDatabase(instance.databaseFile);
+  } finally {
+    await instance.close();
+  }
+});
 
+it.each(CASES)("$name and leaves the Item beside it alone", async ({ script, change, touched }) => {
+  const instance = await Instance.start({ snapshot: twoItems, secretKey: SECRET_KEY });
+
+  try {
     const { database } = instance;
     const { db } = instance.core;
 

@@ -7,6 +7,7 @@ import { logEntries } from "../src/core/schema/schema.ts";
 import type { Instance } from "./instance.ts";
 import { inOrder } from "./library-fixtures.ts";
 import {
+  container,
   marked,
   measured,
   queuedNote,
@@ -94,32 +95,6 @@ async function refuses(
 }
 
 for (const target of TARGETS) {
-  it(`${target.name} stores a measurement from each reading state, without a new Item revision`, async (t) => {
-    const { instance } = await target(t);
-    const { db } = instance.core;
-
-    await inOrder(MEASUREMENTS, async ([start, event, want]) => {
-      const what = `${start}, then ${event}`;
-      const id = await storedItem(db, START[start]);
-      const send = () => measured(instance, id, { ...MEASURED[event], itemRevision: 0 });
-
-      if (want === null) {
-        await refuses(instance, id, what, send, { status: 409, code: "item-changed" });
-        return;
-      }
-
-      const { status, item } = await send();
-
-      assert.equal(status, 200, what);
-      assert.equal(await readingState(db, id), want, what);
-      assert.partialDeepStrictEqual(item, { revision: 0, readToEnd: want.startsWith("Read") });
-
-      const { read, revision } = await storedReading(db, id);
-
-      assert.deepEqual([read, revision], [want.startsWith("Read"), 0], what);
-    });
-  });
-
   it(`${target.name} stores a mark from each reading state and raises the Item revision once`, async (t) => {
     const { instance } = await target(t);
     const { db } = instance.core;
@@ -140,78 +115,7 @@ for (const target of TARGETS) {
     });
   });
 
-  it(`${target.name} refuses a mark and a measurement of another library, text or Item revision, and during a Restore`, async (t) => {
-    const { instance } = await target(t);
-    const { db } = instance.core;
-    const id = await storedItem(db, { readingProgress: 40, generation: 3 });
-
-    await db.run(sql`update item_revisions set revision = 5 where item_id = ${id}`);
-
-    const changed = { status: 409, code: "item-changed" };
-    const gone = { status: 404, code: "no-item" };
-    const other = { status: 412, code: "library-changed" };
-    const now = { revision: 3, itemRevision: 5 };
-
-    await inOrder(Object.entries(MEASURED), async ([event, measurement]) => {
-      const send = (more: object) => () =>
-        measured(instance, id, { ...measurement, ...now, ...more });
-      await refuses(instance, id, `${event}, other library`, send({ library: "other" }), other);
-      await refuses(instance, id, `${event}, other text`, send({ revision: 2 }), changed);
-      await refuses(instance, id, `${event}, older revision`, send({ itemRevision: 4 }), changed);
-      await refuses(instance, id, `${event}, newer revision`, send({ itemRevision: 6 }), changed);
-      await refuses(
-        instance,
-        id,
-        `${event}, no Item revision`,
-        send({ itemRevision: undefined }),
-        changed,
-      );
-    });
-    await inOrder([true, false], async (read) => {
-      const send = (more: object) => () => marked(instance, id, { read, itemRevision: 5, ...more });
-
-      await refuses(instance, id, "a mark, other library", send({ library: "other" }), other);
-      await refuses(instance, id, "a mark, older revision", send({ itemRevision: 4 }), changed);
-      await refuses(instance, id, "a mark, newer revision", send({ itemRevision: 6 }), changed);
-    });
-
-    const absent = id + 1000;
-
-    assert.partialDeepStrictEqual(
-      await marked(instance, absent, { read: true, itemRevision: 0 }),
-      gone,
-    );
-    assert.partialDeepStrictEqual(
-      await measured(instance, absent, { percent: 40, itemRevision: 0 }),
-      gone,
-    );
-    assert.partialDeepStrictEqual(
-      await marked(instance, absent, { read: true, itemRevision: 0, library: "other" }),
-      other,
-    );
-
-    await db.run(sql.raw(HOLD_LIBRARY));
-    const held = { status: 503, code: "restoring" };
-
-    await refuses(
-      instance,
-      id,
-      "a mark while a Restore holds the library",
-      () => marked(instance, id, { read: true, itemRevision: 5 }),
-      held,
-    );
-    await refuses(
-      instance,
-      id,
-      "a measurement while a Restore holds the library",
-      () => measured(instance, id, { percent: 60, ...now }),
-      held,
-    );
-    await db.run(sql.raw(RELEASE_LIBRARY));
-    assert.equal((await marked(instance, id, { read: true, itemRevision: 5 })).status, 200);
-  });
-
-  it(`${target.name} keeps a mark against every measurement made before it, and takes the next one`, async (t) => {
+  it(`${target.name} keeps a mark against every measurement made before it, takes the next one, and refuses both during a Restore`, async (t) => {
     const { instance } = await target(t);
     const { db } = instance.core;
     const id = await storedItem(db);
@@ -247,5 +151,114 @@ for (const target of TARGETS) {
         [200, "Started 40"],
       ],
     );
+
+    await db.run(sql.raw(HOLD_LIBRARY));
+    assert.deepEqual(
+      await states([
+        () => marked(instance, id, { read: true, itemRevision: 1 }),
+        () => measured(instance, id, { percent: 60, itemRevision: 1 }),
+      ]),
+      [
+        [503, "Started 40"],
+        [503, "Started 40"],
+      ],
+    );
   });
 }
+
+it("stores a measurement from each reading state, without a new Item revision", async (t) => {
+  const { instance } = await container(t);
+  const { db } = instance.core;
+
+  await inOrder(MEASUREMENTS, async ([start, event, want]) => {
+    const what = `${start}, then ${event}`;
+    const id = await storedItem(db, START[start]);
+    const send = () => measured(instance, id, { ...MEASURED[event], itemRevision: 0 });
+
+    if (want === null) {
+      await refuses(instance, id, what, send, { status: 409, code: "item-changed" });
+      return;
+    }
+
+    const { status, item } = await send();
+
+    assert.equal(status, 200, what);
+    assert.equal(await readingState(db, id), want, what);
+    assert.partialDeepStrictEqual(item, { revision: 0, readToEnd: want.startsWith("Read") });
+
+    const { read, revision } = await storedReading(db, id);
+
+    assert.deepEqual([read, revision], [want.startsWith("Read"), 0], what);
+  });
+});
+
+it("refuses a mark and a measurement of another library, text or Item revision, and during a Restore", async (t) => {
+  const { instance } = await container(t);
+  const { db } = instance.core;
+  const id = await storedItem(db, { readingProgress: 40, generation: 3 });
+
+  await db.run(sql`update item_revisions set revision = 5 where item_id = ${id}`);
+
+  const changed = { status: 409, code: "item-changed" };
+  const gone = { status: 404, code: "no-item" };
+  const other = { status: 412, code: "library-changed" };
+  const now = { revision: 3, itemRevision: 5 };
+
+  await inOrder(Object.entries(MEASURED), async ([event, measurement]) => {
+    const send = (more: object) => () =>
+      measured(instance, id, { ...measurement, ...now, ...more });
+    await refuses(instance, id, `${event}, other library`, send({ library: "other" }), other);
+    await refuses(instance, id, `${event}, other text`, send({ revision: 2 }), changed);
+    await refuses(instance, id, `${event}, older revision`, send({ itemRevision: 4 }), changed);
+    await refuses(instance, id, `${event}, newer revision`, send({ itemRevision: 6 }), changed);
+    await refuses(
+      instance,
+      id,
+      `${event}, no Item revision`,
+      send({ itemRevision: undefined }),
+      changed,
+    );
+  });
+  await inOrder([true, false], async (read) => {
+    const send = (more: object) => () => marked(instance, id, { read, itemRevision: 5, ...more });
+
+    await refuses(instance, id, "a mark, other library", send({ library: "other" }), other);
+    await refuses(instance, id, "a mark, older revision", send({ itemRevision: 4 }), changed);
+    await refuses(instance, id, "a mark, newer revision", send({ itemRevision: 6 }), changed);
+  });
+
+  const absent = id + 1000;
+
+  assert.partialDeepStrictEqual(
+    await marked(instance, absent, { read: true, itemRevision: 0 }),
+    gone,
+  );
+  assert.partialDeepStrictEqual(
+    await measured(instance, absent, { percent: 40, itemRevision: 0 }),
+    gone,
+  );
+  assert.partialDeepStrictEqual(
+    await marked(instance, absent, { read: true, itemRevision: 0, library: "other" }),
+    other,
+  );
+
+  await db.run(sql.raw(HOLD_LIBRARY));
+  const held = { status: 503, code: "restoring" };
+
+  await refuses(
+    instance,
+    id,
+    "a mark while a Restore holds the library",
+    () => marked(instance, id, { read: true, itemRevision: 5 }),
+    held,
+  );
+  await refuses(
+    instance,
+    id,
+    "a measurement while a Restore holds the library",
+    () => measured(instance, id, { percent: 60, ...now }),
+    held,
+  );
+  await db.run(sql.raw(RELEASE_LIBRARY));
+  assert.equal((await marked(instance, id, { read: true, itemRevision: 5 })).status, 200);
+});

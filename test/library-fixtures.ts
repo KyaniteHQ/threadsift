@@ -8,7 +8,7 @@ import type { Instance, Json } from "./instance.ts";
 
 export const SETTLE_DEADLINE_MS = 20_000;
 
-const POLL_MS = 25;
+const SLOWEST_POLL_MS = 25;
 
 const EXPIRED = Symbol("expired");
 
@@ -110,6 +110,7 @@ export async function until<Value>(
 ): Promise<Value> {
   let over = false;
   let last: { readonly value: Value } | null = null;
+  let pollMs = 1;
 
   const unmet = () =>
     `${what} did not happen before the deadline; the last state was ${last === null ? "never read" : inspect(last.value, LAST_STATE)}`;
@@ -135,7 +136,8 @@ export async function until<Value>(
 
       if (over) assert.fail(unmet());
 
-      await delay(POLL_MS);
+      await delay(pollMs);
+      pollMs = Math.min(pollMs * 2, SLOWEST_POLL_MS);
     }
   } finally {
     clearTimeout(timer);

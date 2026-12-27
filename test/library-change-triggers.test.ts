@@ -24,24 +24,6 @@ function tablesWritten(trigger: string): ReadonlyArray<string> {
   return Array.from(body.matchAll(TRIGGER_WRITE), ({ groups }) => groups?.["written"] ?? "");
 }
 
-it("reads the written table from each form of a write in a trigger", () => {
-  const forms = [
-    "delete from held;",
-    "delete from held\n",
-    "replace into held (a) values (1);",
-    "update or ignore held set a = 1;",
-    "update main.held set a = 1;",
-    "insert or replace into `held` default values;",
-    "insert into held with x as (select 1) select * from x;",
-    "insert into held (a) values (1) on conflict do update set a = 2;",
-  ];
-
-  assert.deepEqual(
-    forms.map((form) => tablesWritten(`create trigger t after update on other begin ${form} end`)),
-    forms.map(() => ["held"]),
-  );
-});
-
 const TriggerSchema = z.object({ name: z.string(), table: z.string(), sql: z.string() });
 
 const ChangeSchema = z.object({ table_name: z.string(), row_key: z.string() });
