@@ -8,7 +8,17 @@ import { exportedZip, savedLibrary } from "./export-restore-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { outsideServer } from "./outside-server.ts";
 import { settledRestore, startedRestore } from "./restore-fixtures.ts";
-import { TEXT, entriesOf, linesOf, manifestOf, zipOf } from "./zip-fixtures.ts";
+import {
+  TEXT,
+  entriesOf,
+  entryOf,
+  linesOf,
+  manifestOf,
+  rootOf,
+  withEntry,
+  withManifest,
+  zipOf,
+} from "./zip-fixtures.ts";
 import type { Entries } from "./zip-fixtures.ts";
 
 const RowSchema = z.record(z.string(), z.unknown());
@@ -22,6 +32,9 @@ const IdSchema = ColumnSchema.extend({ numbered: z.string() });
 
 const TEXTS =
   "select kept.name as \"table\", held.name from sqlite_schema as kept, pragma_table_info(kept.name) as held where kept.name in ('highlights', 'notes', 'tags', 'topics') and lower(held.type) = 'text'";
+
+const UNNOTICED =
+  'select kept.name as "table", held.name from sqlite_schema as kept, pragma_table_info(kept.name) as held where kept.type = \'table\' and held.pk = 0 and (held."notnull" = 0 or held.dflt_value is not null)';
 
 const FILE_KEYS =
   "select file_key as key from media where file_key is not null union all select post_text_key from items where post_text_key is not null";
@@ -184,6 +197,71 @@ describe("a Restore of a zip that no Export wrote", () => {
 
     assert.ok(changed.includes("items") && changed.includes("media"), changed.join());
     assert.deepEqual(faults, []);
+  });
+
+  it("refuses a zip that holds less or more than it says", async () => {
+    const { tables } = manifestOf(entries);
+    const droppable = new Set(
+      source.database.rows(ColumnSchema, UNNOTICED).map(({ table, name }) => `${table}.${name}`),
+    );
+    const target = await Instance.start();
+    const taken: Array<string> = [];
+
+    const tried = async (what: string, changed: Entries) => {
+      await startedRestore(target, zipOf(changed));
+
+      const { state } = await settledRestore(target, ["done", "failed", "paused"]);
+
+      if (state !== "failed") taken.push(`${what} is ${state}`);
+    };
+
+    try {
+      await target.setUp();
+
+      for (const [table, { files, rows, ...layout }] of Object.entries(tables)) {
+        const [first] = files;
+
+        if (first === undefined || rows === 0) continue;
+
+        const lines = linesOf(entryOf(entries, `${rootOf(entries)}${first}`));
+        const [line = "{}"] = lines;
+        const optional = z.array(z.string()).parse(layout["optional"] ?? []);
+        const needed = Object.keys(RowSchema.parse(JSON.parse(line))).filter(
+          (column) => droppable.has(`${table}.${column}`) && !optional.includes(column),
+        );
+
+        for (const column of needed) {
+          await tried(
+            `${table} without ${column}`,
+            withRows(entries, (each, row) =>
+              each === table
+                ? Object.fromEntries(Object.entries(row).filter(([name]) => name !== column))
+                : row,
+            ),
+          );
+        }
+
+        await tried(
+          `a file of ${table} that the manifest leaves out`,
+          withManifest(
+            withEntry(
+              entries,
+              `${rootOf(entries)}records/${table}.${String(files.length + 1)}.jsonl`,
+              TEXT.encode(`${line}\n`),
+            ),
+            (manifest) => ({
+              ...manifest,
+              tables: { ...manifest.tables, [table]: { ...tables[table], files, rows: rows + 1 } },
+            }),
+          ),
+        );
+      }
+    } finally {
+      await target.close();
+    }
+
+    assert.ok(droppable.size > 0);
+    assert.deepEqual(taken, []);
   });
 
   it("names no file that the zip lacks", async () => {
