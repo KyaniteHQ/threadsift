@@ -2,6 +2,7 @@ import { createHmac, createSign, randomUUID } from "node:crypto";
 
 import { z } from "zod";
 
+import { parsedJson } from "./answer-json.ts";
 import { describeAnswer } from "./extension-store-error.ts";
 import type { ErrorAnswer } from "./extension-store-error.ts";
 import { ReleaseError } from "./release-versions.ts";
@@ -160,7 +161,7 @@ export async function found<T>(
   schema: z.ZodType<T>,
 ): Promise<T | undefined> {
   const answer = await answered(call);
-  return answer.status === 404 ? undefined : schema.parse(JSON.parse(answer.text));
+  return answer.status === 404 ? undefined : parsedJson(call.store, answer.text, schema);
 }
 
 export async function sent(call: Readonly<StoreCall>): Promise<string> {
@@ -168,7 +169,7 @@ export async function sent(call: Readonly<StoreCall>): Promise<string> {
 }
 
 export async function present<T>(call: Readonly<StoreCall>, schema: z.ZodType<T>): Promise<T> {
-  return schema.parse(JSON.parse((await required(call)).text));
+  return parsedJson(call.store, (await required(call)).text, schema);
 }
 
 export async function chromeAuthorization(

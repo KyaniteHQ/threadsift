@@ -8,6 +8,7 @@ import { z } from "zod";
 
 import { DATABASE_HEADER } from "../../src/core/contract/access-contract.ts";
 import { OwnerKeyResponseSchema } from "../../src/core/contract/access-wire.ts";
+import { answerJson } from "../answer-json.ts";
 import { freePort } from "./loopback.ts";
 import type { Resources } from "./resources.ts";
 
@@ -156,7 +157,7 @@ async function signIn(base: string, code: string): Promise<Pick<Instance, "cooki
 
   if (setup.status !== 200) throw new Error(`Setup answered ${String(setup.status)}.`);
 
-  const { ownerKey } = OwnerKeyResponseSchema.parse(await setup.json());
+  const { ownerKey } = await answerJson("POST /api/setup", setup, OwnerKeyResponseSchema);
   const activated = await fetch(`${base}/api/owner-key/activate`, {
     method: "POST",
     headers: { "content-type": "application/json", origin: base },
@@ -192,7 +193,7 @@ async function call(
 
   if (!response.ok) throw new Error(`${method} ${path} answered ${String(response.status)}.`);
 
-  return response.status === 204 ? null : AnswerSchema.parse(await response.json());
+  return response.status === 204 ? null : answerJson(`${method} ${path}`, response, AnswerSchema);
 }
 
 export interface NewInstance {

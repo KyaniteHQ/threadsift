@@ -8,6 +8,7 @@ import type { Browser, Page } from "@playwright/test";
 import { STYLE, THEME } from "../../design/system/settings-table.ts";
 import type { Settings } from "../../design/system/settings-table.ts";
 import { choose, DEFAULTS } from "../../design/system/settings.ts";
+import { bestEffort, withCleanup } from "../../src/core/kernel/failure-log.ts";
 import { readInfo } from "../layout-shift/info.ts";
 import type { BrowserInstance } from "../layout-shift/info.ts";
 import { button, loaded } from "../layout-shift/presses.ts";
@@ -27,6 +28,8 @@ const TALLEST = 12_000;
 const FLOORS = { target: 44, text: 12, nearEdge: 5 } as const;
 const AT_ONCE = 6;
 const STEP_MS = 20_000;
+const SCREEN_MS = 120_000;
+const CONTEXT_NOT_CLOSED = { event: "screen-context-not-closed", fields: {} } as const;
 
 interface Screen {
   readonly name: string;
@@ -200,7 +203,10 @@ async function shoot(
 
   context.setDefaultTimeout(STEP_MS);
 
-  try {
+  const overdue = setTimeout(() => {
+    void bestEffort(CONTEXT_NOT_CLOSED, () => context.close());
+  }, SCREEN_MS);
+  const drawn = async (): Promise<Found> => {
     const page = await context.newPage();
 
     await page.route(/\/api\/items\/\d+\/(?:read|reading-progress)$/u, (route) => route.abort());
@@ -229,9 +235,13 @@ async function shoot(
       ...both(asSeen, await page.evaluate(measure, FLOORS)),
       notDrawn: left > 0 ? [`the last ${String(left)}px of the page`] : [],
     };
-  } finally {
-    await context.close();
-  }
+  };
+
+  return withCleanup(CONTEXT_NOT_CLOSED, drawn, () => {
+    clearTimeout(overdue);
+
+    return context.close();
+  });
 }
 
 mkdirSync(out, { recursive: true });
@@ -239,7 +249,7 @@ mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ ignoreDefaultArgs: ["--hide-scrollbars"] });
 const found: Array<Found> = [];
 
-try {
+const shootAll = async (): Promise<void> => {
   await sequence(styles, async ({ id }) => {
     const waiting = screens.flatMap((screen) => widths.map((width) => ({ screen, width })));
 
@@ -264,9 +274,9 @@ try {
         name.endsWith("-phone") ? styles.length : Math.min(2, styles.length),
       ),
   );
-} finally {
-  await browser.close();
-}
+};
+
+await withCleanup({ event: "browser-not-closed", fields: {} }, shootAll, () => browser.close());
 
 writeFileSync(join(out, "found.json"), JSON.stringify(found, null, 2));
 

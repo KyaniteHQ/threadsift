@@ -5,6 +5,7 @@ import { delimiter, join, sep } from "node:path";
 
 import { z } from "zod";
 
+import { bestEffort } from "../src/core/kernel/failure-log.ts";
 import { loadInChromium } from "./extension-chrome-check.ts";
 import { saveInChromium } from "./extension-chrome-save.ts";
 import {
@@ -281,5 +282,5 @@ try {
   );
   process.exitCode = 1;
 } finally {
-  await shutDown();
+  await bestEffort({ event: "extension-package-not-cleaned", fields: {} }, shutDown);
 }

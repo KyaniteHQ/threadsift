@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { withCleanup } from "../../src/core/kernel/failure-log.ts";
 import { resources } from "./resources.ts";
 import type { Resources } from "./resources.ts";
 
@@ -43,7 +44,7 @@ export async function inScratch(
     });
   }
 
-  try {
+  const worked = async (): Promise<void> => {
     const scratch = held.own(mkdtempSync(join(tmpdir(), prefix)), "scratch folder", (folder) => {
       rmSync(folder, { recursive: true, force: true });
 
@@ -51,7 +52,7 @@ export async function inScratch(
     });
 
     await work(scratch, held);
-  } finally {
-    await release();
-  }
+  };
+
+  await withCleanup({ event: "scratch-not-released", fields: {} }, worked, release);
 }

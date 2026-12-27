@@ -26,6 +26,7 @@ import { ReleaseError, parseVersion } from "./release-versions.ts";
 
 const USAGE =
   "usage: node tools/extension-stores.ts submit --dry-run | submit v<X.Y.Z> | submit <X.Y.Z> | superseded v<X.Y.Z> | status [v<X.Y.Z>] | newest";
+const SUBMIT_MS = 10 * 60_000;
 const SIGNING_KEY_NAME = "CHROME_CRX_SIGNING_KEY";
 const OTHER_STORES = /^(?:CHROME|EDGE|OPERA)_/u;
 
@@ -129,6 +130,7 @@ function runSubmit(env: Readonly<Record<string, string>>, dryRun: boolean): Prom
       cwd: ROOT,
       env,
       stdio: "inherit",
+      timeout: SUBMIT_MS,
     });
     const note = dryRun ? " in a dry run, which uploads nothing" : "";
     child.once("error", (error) => {
