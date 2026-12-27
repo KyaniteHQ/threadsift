@@ -155,7 +155,7 @@ The `stores` job promises that a stable release is submitted to both stores, not
   2. After the owner's yes, run the release workflow by hand on `main` with `dry_run` off and that version as `extension_version`. It makes no tag, image or GitHub Release.
   3. Run it again with `dry_run` on to read what both stores show.
 
-  Anyone who can start a workflow can do this, without the admin right that a `v*` tag needs, so the tool refuses it once a stable tag exists.
+  Anyone who can start a workflow can do this, without the admin right that a `v*` tag needs, so the tool refuses version 1.0.0 and above, a release candidate, and every version once a stable tag exists. The daily status run starts with the first stable tag, so until then only step 3 shows a rejection.
 - The first listing in both stores is `0.9.0`, uploaded by hand, so the slow first review ends before `v1.0.0`. If Chrome still reviews it then, the workflow cancels that review and submits `1.0.0`.
 - Chrome's API shows neither the version nor the time of a draft, so the job stops when an upload is less than 24 hours old. After such a stop, or a failed upload, discard the draft on the Package tab and rerun the job 24 hours after the failed run.
 - Chrome allows 6 cancels a day, and a cancel loses the review.

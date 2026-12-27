@@ -10,7 +10,7 @@ on:
         type: boolean
         default: true
       extension_version:
-        description: Without a dry run, submit only the Extension to both stores at this version (X.Y.Z), which extension/package.json on main must carry; refused once a stable release exists
+        description: Without a dry run, submit only the Extension to both stores at this version (X.Y.Z, below 1.0.0), which extension/package.json on main must carry; refused once a stable release exists
         type: string
         default: ""
 
@@ -361,5 +361,5 @@ jobs:
           if [ "$DRY_RUN" = true ]; then
             devenv shell -- node tools/extension-stores.ts submit --dry-run
           else
-            devenv shell -- node tools/extension-stores.ts submit "$TARGET"
+            devenv shell -- node tools/extension-stores.ts submit -- "$TARGET"
           fi

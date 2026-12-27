@@ -14,11 +14,11 @@ import {
   ReleaseError,
   TAG_PREFIX,
   VERSION_FILES,
+  beforeFirstStable,
   compare,
   format,
   newest,
   parseTag,
-  parseVersion,
   tagOf,
   versionDifferences,
 } from "./release-versions.ts";
@@ -32,11 +32,6 @@ interface PlanInput {
   readonly base: string;
   readonly headline: string | undefined;
   readonly fetchMissing: boolean;
-}
-
-function beforeFirstStable(version: Version): boolean {
-  const first = parseVersion(FIRST_STABLE);
-  return first !== undefined && compare(version, first) < 0;
 }
 
 function newestTag(tags: ReadonlyArray<ReleaseTag>): ReleaseTag | undefined {

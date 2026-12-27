@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { parseArgs } from "node:util";
 
+import { refusalAlone } from "./extension-alone.ts";
 import { CHROME } from "./extension-chrome-item.ts";
 import { publishChromeCrx } from "./extension-chrome-upload.ts";
 import { verifyCrx } from "./extension-crx-verify.ts";
@@ -26,7 +27,6 @@ import { ReleaseError, parseVersion } from "./release-versions.ts";
 const USAGE =
   "usage: node tools/extension-stores.ts submit --dry-run | submit v<X.Y.Z> | submit <X.Y.Z> | superseded v<X.Y.Z> | status [v<X.Y.Z>] | newest";
 const SIGNING_KEY_NAME = "CHROME_CRX_SIGNING_KEY";
-const MAIN_REF = "refs/heads/main";
 const OTHER_STORES = /^(?:CHROME|EDGE|OPERA)_/u;
 
 function expectedOf(release: Readonly<Release>, tag: string | undefined): Expected {
@@ -55,27 +55,14 @@ function refuseUpload(tag: string, release: Readonly<Release>): void {
 }
 
 function refuseUploadAlone(version: string, release: Readonly<Release>): void {
-  const event = process.env["GITHUB_EVENT_NAME"];
-  const ref = process.env["GITHUB_REF"];
-  if (event !== "workflow_dispatch" || ref !== MAIN_REF) {
-    throw new ReleaseError(
-      `an upload of the Extension alone runs only in a manual run of the release workflow on main, and this run is ${event ?? "no workflow run"} on ${ref ?? "no ref"}`,
-    );
-  }
-  if (release.version !== version) {
-    throw new ReleaseError(
-      `${EXTENSION}/package.json carries ${release.version}, but the run asks for ${version}`,
-    );
-  }
-  if (parseVersion(version)?.rc !== undefined) {
-    throw new ReleaseError(`${version} is a release candidate, which never reaches a store`);
-  }
-  const latest = newestStableTag();
-  if (latest !== undefined) {
-    throw new ReleaseError(
-      `the Extension goes to the stores alone only before the first stable release, and ${latest} exists; release a new version of everything instead`,
-    );
-  }
+  const refusal = refusalAlone({
+    event: process.env["GITHUB_EVENT_NAME"],
+    ref: process.env["GITHUB_REF"],
+    version,
+    carried: release.version,
+    stableTag: newestStableTag(),
+  });
+  if (refusal !== undefined) throw new ReleaseError(refusal);
 }
 
 function checkStoreFiles(release: Readonly<Release>): void {
