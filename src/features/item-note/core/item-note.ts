@@ -172,14 +172,16 @@ export function itemNote(
     `# ${titleOf(input)}`,
     "",
     ...links,
-    ...section(SUMMARY_LABEL, input.summary === null ? [] : [[plainMarkdown(input.summary)]]),
+    ...(input.summary === null
+      ? []
+      : [`## ${SUMMARY_LABEL}`, "", plainMarkdown(input.summary), ""]),
     ...section(
       KEY_POINTS_LABEL,
       input.keyPoints.length === 0 ? [] : [input.keyPoints.flatMap(keyPointLines)],
     ),
     ...section(HIGHLIGHTS_TITLE, input.highlights.map(highlightLines)),
-    ...section(NOTE_TITLE, input.note === null ? [] : [[plainMarkdown(input.note)]]),
-    ...section(SECTION_TITLES[input.kind], postText === null ? [] : [[render(postText)]]),
+    ...(input.note === null ? [] : [`## ${NOTE_TITLE}`, "", plainMarkdown(input.note), ""]),
+    ...(postText === null ? [] : [`## ${SECTION_TITLES[input.kind]}`, "", render(postText), ""]),
     ...commentSection(input.comments, input.source, render),
   ];
 
