@@ -12,14 +12,12 @@ import { digests, items, itemTags, tags, topics } from "../schema/schema.ts";
 import { hasDigestSource } from "./digest-source.ts";
 import { itemTagsRemoved } from "./item-tags.ts";
 
-export function hasDigest(itemId: number | SQLWrapper): SQL {
-  return sql`exists (select 1 from ${digests} where ${digests.itemId} = ${itemId})`;
+function digestOf(itemId: number | Readonly<SQLWrapper>): SQL {
+  return sql`from ${digests} where ${digests.itemId} = ${itemId}`;
 }
 
-function digestGeneration(itemId: number | Readonly<SQLWrapper>): SQL<number | null> {
-  return sql<
-    number | null
-  >`(select ${digests.generation} from ${digests} where ${digests.itemId} = ${itemId})`;
+export function hasDigest(itemId: number | SQLWrapper): SQL {
+  return sql`exists (select 1 ${digestOf(itemId)})`;
 }
 
 function coversGeneration(itemGeneration: Readonly<SQLWrapper>): SQL {
@@ -39,7 +37,7 @@ function generationOfItem(itemId: number | Readonly<SQLWrapper>): SQL {
 }
 
 function currentDigestOf(itemId: number | Readonly<SQLWrapper>): SQL {
-  return sql`from ${digests} where ${digests.itemId} = ${itemId} and ${coversGeneration(generationOfItem(itemId))}`;
+  return sql`${digestOf(itemId)} and ${coversGeneration(generationOfItem(itemId))}`;
 }
 
 export function hasCurrentDigest(itemId: number | Readonly<SQLWrapper>): SQL {
@@ -47,22 +45,20 @@ export function hasCurrentDigest(itemId: number | Readonly<SQLWrapper>): SQL {
 }
 
 export function hasAheadDigest(itemId: number | Readonly<SQLWrapper>): SQL {
-  return sql`exists (select 1 from ${digests} where ${digests.itemId} = ${itemId} and not ${coversGeneration(generationOfItem(itemId))})`;
+  return sql`exists (select 1 ${digestOf(itemId)} and not ${coversGeneration(generationOfItem(itemId))})`;
 }
 
 export function hasOlderDigest(itemId: number | Readonly<SQLWrapper>): SQL {
-  return sql`exists (select 1 from ${digests} where ${digests.itemId} = ${itemId} and ${digests.generation} < ${generationOfItem(itemId)})`;
-}
-
-function currentDigestGeneration(itemId: number | Readonly<SQLWrapper>): SQL<number | null> {
-  return sql<number | null>`(select ${digests.generation} ${currentDigestOf(itemId)})`;
+  return sql`exists (select 1 ${digestOf(itemId)} and ${digests.generation} < ${generationOfItem(itemId)})`;
 }
 
 export function digestGenerationBy(
   itemId: number | Readonly<SQLWrapper>,
   rule: DigestRule,
 ): SQL<number | null> {
-  return rule === "stored" ? digestGeneration(itemId) : currentDigestGeneration(itemId);
+  const digest = rule === "stored" ? digestOf(itemId) : currentDigestOf(itemId);
+
+  return sql<number | null>`(select ${digests.generation} ${digest})`;
 }
 
 export function aheadDigestDeletes(
@@ -82,7 +78,7 @@ export function digestStillOwed(): SQL {
 }
 
 export function storedDigestIs(itemId: Readonly<SQLWrapper>, digestId: Readonly<SQLWrapper>): SQL {
-  return sql`${digestId} = (select ${digests.id} from ${digests} where ${digests.itemId} = ${itemId})`;
+  return sql`${digestId} = (select ${digests.id} ${digestOf(itemId)})`;
 }
 
 export function linkedTagIds(itemId: Readonly<SQLWrapper>): SQL<string> {
