@@ -1,21 +1,14 @@
 import { Suspense, useMemo, useState } from "react";
-import type { RefObject } from "react";
+import type { ComponentProps } from "react";
 
-import type { Item } from "../../../src/core/contract/item-wire.ts";
-import type { RetryOpened } from "../frame/use-list-actions.ts";
 import type { ReaderControls } from "../frame/use-reader-controls.ts";
 import { DemoNotice } from "../kit/DemoNotice.tsx";
-import type { PanelState } from "../kit/use-panel.ts";
-import type { Look } from "../look/look.ts";
-import type { DetailState } from "./detail-state.ts";
 import { ReaderBar } from "./ReaderBar.tsx";
 import { ReaderBody } from "./ReaderBody.tsx";
 import { ReaderHead, ReaderLoading } from "./ReaderColumn.tsx";
 import { useContents } from "./use-contents.ts";
-import type { ContentsList } from "./use-contents.ts";
 import { useFocusMoved } from "./use-focus-moved.ts";
 import { useItemDetail } from "./use-item-detail.ts";
-import type { DetailActions } from "./use-item-detail.ts";
 
 function ReaderPending({
   item,
@@ -23,13 +16,7 @@ function ReaderPending({
   titleId,
   focusTitle,
   tryAgain,
-}: Readonly<{
-  item: Item;
-  now: number;
-  titleId: string;
-  focusTitle: boolean;
-  tryAgain: RetryOpened;
-}>) {
+}: Omit<ComponentProps<typeof ReaderHead>, "detail" | "loading">) {
   return (
     <>
       <ReaderHead
@@ -57,16 +44,8 @@ function ReaderCol({
   contents,
   titleId,
   tryAgain,
-}: Readonly<{
-  item: Item;
-  slot: RefObject<HTMLElement | null>;
-  controls: ReaderControls;
-  state: DetailState;
-  actions: DetailActions;
-  contents: ContentsList;
-  titleId: string;
-  tryAgain: RetryOpened;
-}>) {
+}: Omit<ComponentProps<typeof ReaderBody>, "announce" | "progress" | "now" | "focusTitle"> &
+  Readonly<{ controls: ReaderControls }>) {
   const [now] = useState(Date.now);
   const moved = useFocusMoved();
   const focusTitle = !moved;
@@ -97,15 +76,8 @@ export function Reader({
   titleId,
   panel,
   tryAgain,
-}: Readonly<{
-  item: Item;
-  slot: RefObject<HTMLElement | null>;
-  controls: ReaderControls;
-  look: Look;
-  titleId: string;
-  panel: PanelState;
-  tryAgain: RetryOpened;
-}>) {
+}: Omit<ComponentProps<typeof ReaderCol>, "state" | "actions" | "contents"> &
+  Pick<ComponentProps<typeof ReaderBar>, "look" | "panel">) {
   const { state, actions } = useItemDetail(item, controls);
   const contents = useContents(item, state, !look.wide);
   const topic = item.digestTopicColor ?? "none";

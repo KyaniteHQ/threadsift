@@ -91,12 +91,7 @@ function useBulkRevocation(
   return { pending: state === "pending", done: state === "done", run, created };
 }
 
-export interface Revealed {
-  readonly id: number;
-  readonly name: string;
-  readonly value: string;
-  readonly scopes: CreatedToken["scopes"];
-}
+export type Revealed = Readonly<Pick<CreatedToken, "id" | "name" | "scopes"> & { value: string }>;
 
 function useFailedAttempt(tokens: ReadonlyArray<Token>) {
   const pending = useRef<Attempt | null>(null);

@@ -1,4 +1,4 @@
-import type { RefObject } from "react";
+import type { ComponentProps, RefObject } from "react";
 
 import { NO_PAGE, RETRY_LABEL } from "../base/text.ts";
 import { AuthShell } from "../kit/AuthShell.tsx";
@@ -55,7 +55,7 @@ export function LibraryNotLoaded({
   pane,
   covered,
   retry,
-}: Readonly<{ pane: RefObject<HTMLElement | null>; covered: boolean; retry: () => void }>) {
+}: Required<ComponentProps<typeof NotLoaded>> & Readonly<{ covered: boolean }>) {
   return (
     <PageBody column="notice" inert={covered}>
       <NotLoaded pane={pane} retry={retry} />

@@ -59,7 +59,9 @@ function settled(was: Answer | null, id: number, state: Answer["state"]): Answer
 
 function changed(
   was: Answer | null,
-  change: (detail: ItemDetail) => Readonly<{ revision: number; highlights?: HighlightsView }>,
+  change: (
+    detail: ItemDetail,
+  ) => Readonly<Pick<ItemDetail, "revision"> & Partial<Pick<ItemDetail, "highlights">>>,
 ): Answer | null {
   if (was?.state.status !== "ready") return was;
 
@@ -192,7 +194,7 @@ function lacksSavedNote(database: string, found: ItemDetail | null, id: number):
 }
 
 function useDetailRead(
-  request: Readonly<{ id: number; refresh: string; attempt: number }>,
+  request: Readonly<Parameters<typeof earlyDetail>[1] & { attempt: number }>,
   edits: Readonly<RefObject<number>>,
   {
     setAnswer,

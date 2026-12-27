@@ -1,7 +1,8 @@
+import type { ComponentProps } from "react";
+
 import { LOAD_FAILED } from "../base/text.ts";
 import { RetryNotice } from "../frame/RetryRegions.tsx";
 import { LibraryNotLoaded } from "../frame/Unreachable.tsx";
-import type { Look } from "../look/look.ts";
 import { useKeptItemFocus } from "../store/item-focus.ts";
 import { readFor } from "../store/list-state.ts";
 import { EmptyLibrary } from "./EmptyLibrary.tsx";
@@ -22,11 +23,7 @@ function ListTrouble({ view: { library, actions } }: Readonly<{ view: LibraryVie
   );
 }
 
-export function LibraryPage({
-  view,
-  look,
-  openId,
-}: Readonly<{ view: LibraryView; look: Look; openId: number | null }>) {
+export function LibraryPage({ view, look, openId }: ComponentProps<typeof LibraryContents>) {
   const { library, actions, covered, counts, listPane } = view;
   const { list } = library;
   const focus = useKeptItemFocus(listPane);

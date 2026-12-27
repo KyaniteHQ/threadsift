@@ -1,8 +1,7 @@
-import type { RefObject } from "react";
+import type { ComponentProps, RefObject } from "react";
 
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { reloadPage } from "../base/module-unavailable.ts";
-import type { RetryOpened } from "../frame/use-list-actions.ts";
 import type { ReaderControls } from "../frame/use-reader-controls.ts";
 import type { DetailState } from "./detail-state.ts";
 import { useTextReady } from "./post-text-module.tsx";
@@ -10,8 +9,6 @@ import { ReaderHead } from "./ReaderColumn.tsx";
 import { ReaderContent } from "./ReaderContent.tsx";
 import { ReaderNotices } from "./ReaderNotices.tsx";
 import { drawsMarkdown } from "./ReaderOriginal.tsx";
-import type { ContentsList } from "./use-contents.ts";
-import type { DetailActions } from "./use-item-detail.ts";
 import { useReadingPlace } from "./use-reading-place.ts";
 
 const TEXT_FAILED: DetailState = { status: "failed" };
@@ -42,19 +39,13 @@ export function ReaderBody({
   titleId,
   focusTitle,
   tryAgain,
-}: Readonly<{
-  item: Item;
-  slot: RefObject<HTMLElement | null>;
-  state: DetailState;
-  actions: DetailActions;
-  contents: ContentsList;
-  announce: (text: string) => void;
-  progress: ReaderControls["progress"];
-  now: number;
-  titleId: string;
-  focusTitle: boolean;
-  tryAgain: RetryOpened;
-}>) {
+}: Omit<ComponentProps<typeof ReaderContent>, "state"> &
+  Pick<ComponentProps<typeof ReaderHead>, "titleId" | "focusTitle"> &
+  Readonly<{
+    slot: RefObject<HTMLElement | null>;
+    state: DetailState;
+    progress: ReaderControls["progress"];
+  }>) {
   const { textReady, shown } = useShownState(state, slot, item, progress);
   const content = { item, actions, contents, announce, tryAgain, now };
 

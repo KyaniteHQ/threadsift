@@ -1,12 +1,10 @@
 import type { GrokBotView } from "../../../src/core/contract/grok-bot-contract.ts";
-import type { FieldState } from "../base/use-form.ts";
 import { SettingsActions, SettingsForm, SettingsResult } from "../kit/SettingsForm.tsx";
 import type { ActionButton, Outcome } from "../kit/use-settings-action.ts";
 import { GrokBotFields } from "./GrokBotFields.tsx";
+import type { Fields } from "./use-grok-bot-form.ts";
 
-interface WebhookFormState<Action extends string> {
-  readonly address: FieldState;
-  readonly key: FieldState;
+interface WebhookFormState<Action extends string> extends Fields {
   readonly keyRequired: boolean;
   readonly busy: boolean;
   readonly buttons: ReadonlyArray<ActionButton<Action>>;

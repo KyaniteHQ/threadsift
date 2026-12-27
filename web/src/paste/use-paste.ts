@@ -16,7 +16,7 @@ import { useCardRetry, useOpenShown } from "./use-card-actions.ts";
 import { useShownCard } from "./use-shown-card.ts";
 
 export type SaveOutcome =
-  | { readonly kind: "item"; readonly itemId: number; readonly change: ItemChange }
+  | Pick<Extract<Shown, { readonly kind: "item" }>, "kind" | "itemId" | "change">
   | { readonly kind: "notice"; readonly notice: NoticeKey };
 
 export type Save = (target: SaveTarget) => Promise<SaveOutcome>;
@@ -100,15 +100,14 @@ function wayTo(
   return origin === "field" || toCard !== null ? open : null;
 }
 
-type SaveInputs = Readonly<{
-  save: Save;
-  setValue: Dispatch<SetStateAction<string>>;
-  setShown: (shown: Shown | null) => void;
-  focusField: () => void;
-  release: () => void;
-  open: (id: number) => void;
-  toCard: ToCard;
-}>;
+type SaveInputs = Readonly<
+  Pick<PasteOptions, "save" | "open" | "toCard"> & {
+    setValue: Dispatch<SetStateAction<string>>;
+    setShown: (shown: Shown | null) => void;
+    focusField: () => void;
+    release: () => void;
+  }
+>;
 
 function useSaveValue({ save, setValue, setShown, focusField, release, open, toCard }: SaveInputs) {
   const sequence = useRef(0);
@@ -161,13 +160,8 @@ function useCloseCard({
   setShown,
   focusField,
   release,
-}: Readonly<{
-  shown: Readonly<Shown> | null;
-  face: Readonly<Face> | null;
-  setShown: (shown: Shown | null) => void;
-  focusField: () => void;
-  release: () => void;
-}>) {
+}: Pick<SaveInputs, "setShown" | "focusField" | "release"> &
+  Readonly<{ shown: Readonly<Shown> | null; face: Readonly<Face> | null }>) {
   const close = useCallback(() => {
     setShown(null);
     release();

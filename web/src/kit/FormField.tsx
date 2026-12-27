@@ -75,15 +75,15 @@ function Input({
   browser,
   voice,
   left,
-}: Readonly<{
-  field: FieldState;
-  id: string;
-  kind: InputKind;
-  described: string | undefined;
-  browser: BrowserCheck;
-  voice: ReturnType<typeof useRequiredVoice>;
-  left: (() => void) | undefined;
-}>) {
+}: Readonly<
+  Pick<FormFieldProps, "field" | "kind"> & {
+    id: string;
+    described: string | undefined;
+    browser: BrowserCheck;
+    voice: ReturnType<typeof useRequiredVoice>;
+    left: FormFieldProps["left"];
+  }
+>) {
   const { ref, value, error, change } = field;
   const sending = useSending();
   const { edit, blur } = useFieldEvents(browser, voice, change, field.left, left);

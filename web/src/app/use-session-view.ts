@@ -15,7 +15,7 @@ import {
   forgetTabNotesOfOtherLibraries,
 } from "../data/library-switch.ts";
 import { UNREACHABLE, libraryOf, reduceSession, startSession } from "../data/session-state.ts";
-import type { SessionEvent, View } from "../data/session-state.ts";
+import type { SessionEvent, SessionFlow } from "../data/session-state.ts";
 import { reconcileDrafts } from "../data/unsaved-notes.ts";
 import type { SignOutOwner, SignOutRun } from "../frame/shell-context.ts";
 
@@ -33,7 +33,7 @@ async function readSession(check: Readonly<AbortController>) {
 
 interface Flow {
   readonly send: (event: SessionEvent) => boolean;
-  readonly read: () => Readonly<{ view: View; signIn: number }>;
+  readonly read: () => Readonly<Pick<SessionFlow, "view" | "signIn">>;
   readonly live: RefObject<Readonly<AbortController> | null>;
   readonly askedAt: () => number;
 }

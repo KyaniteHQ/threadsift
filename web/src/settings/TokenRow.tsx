@@ -1,5 +1,5 @@
 import { useCallback, useId, useRef } from "react";
-import type { RefObject } from "react";
+import type { ComponentProps, RefObject } from "react";
 
 import type { Token } from "../../../src/core/contract/access-wire.ts";
 import { groupedNumber } from "../../../src/core/contract/format.ts";
@@ -178,17 +178,16 @@ function Aside({
   budgetActions,
   budgetRef,
   revokeRef,
-}: Readonly<{
-  token: Token;
-  markId: string | undefined;
-  asking: boolean;
-  revoking: boolean;
-  budget: RowBudget;
-  revokeActions: RevokeActions;
-  budgetActions: BudgetActions;
-  budgetRef: RefObject<HTMLButtonElement | null>;
-  revokeRef: RefObject<HTMLButtonElement | null>;
-}>) {
+}: Pick<
+  ComponentProps<typeof Controls>,
+  "token" | "markId" | "revoking" | "budgetRef" | "revokeRef"
+> &
+  Readonly<{
+    asking: boolean;
+    budget: RowBudget;
+    revokeActions: RevokeActions;
+    budgetActions: BudgetActions;
+  }>) {
   const { askThis, cancelThis, revokeThis, editThis, cancelBudgetOfThis, saveBudgetOfThis } =
     useRowActions(token.id, revokeActions, budgetActions);
 
@@ -255,18 +254,11 @@ export function TokenRow({
   budget,
   revokeActions,
   budgetActions,
-}: Readonly<{
-  token: Token;
-  marked: boolean;
-  now: number;
-  asking: boolean;
-  revoking: boolean;
-  focusRevoke: boolean;
-  focusBudget: boolean;
-  budget: RowBudget;
-  revokeActions: RevokeActions;
-  budgetActions: BudgetActions;
-}>) {
+}: Pick<
+  ComponentProps<typeof Aside>,
+  "token" | "asking" | "revoking" | "budget" | "revokeActions" | "budgetActions"
+> &
+  Readonly<{ marked: boolean; now: number; focusRevoke: boolean; focusBudget: boolean }>) {
   const { budgetButton, revokeButton } = useRowFocus(
     focusRevoke && !asking,
     focusBudget && budget === "idle",

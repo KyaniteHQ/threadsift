@@ -1,6 +1,6 @@
 import { useId } from "react";
 
-import type { Scope } from "../../../src/core/contract/agent-token-contract.ts";
+import type { CreatedToken } from "../../../src/core/contract/access-wire.ts";
 import { SETTINGS } from "../base/access-text.ts";
 import { filled } from "../base/filled.ts";
 import { scopeList } from "../base/scope-text.ts";
@@ -16,7 +16,7 @@ export function TokenReveal({
   value,
   scopes,
   done,
-}: Readonly<{ name: string; value: string; scopes: ReadonlyArray<Scope>; done: () => void }>) {
+}: Readonly<Pick<CreatedToken, "name" | "scopes"> & { value: string; done: () => void }>) {
   const titleId = useId();
   const noteId = useId();
   const inSetting = useInSetting();

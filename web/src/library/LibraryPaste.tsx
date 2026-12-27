@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 import { PasteBox } from "../paste/PasteBox.tsx";
 import type { Paste } from "../paste/PasteBox.tsx";
@@ -18,7 +18,9 @@ export function LibraryPaste({
   return <PasteContext value={paste}>{children}</PasteContext>;
 }
 
-export function LibraryPasteBox({ place }: Readonly<{ place: "masthead" | "empty" }>) {
+export function LibraryPasteBox({
+  place,
+}: Readonly<{ place: ComponentProps<typeof PasteBox>["place"] }>) {
   const paste = useContext(PasteContext);
 
   return paste === null ? null : <PasteBox paste={paste} place={place} />;

@@ -67,11 +67,8 @@ const LIST =
 const ROW =
   "flex min-h-target cursor-pointer items-center gap-s3 px-(--field-pad) py-s1 text-body hover:underline hover:underline-offset-[0.28em] has-focus-visible:outline-2 has-focus-visible:outline-offset-[-2px] has-focus-visible:outline-acc-ink";
 
-interface RowProps {
-  readonly name: string;
+interface RowProps extends Pick<ChoiceListProps, "name" | "disabled" | "change"> {
   readonly inline: boolean;
-  readonly disabled: boolean;
-  readonly change: (event: ChangeEvent<HTMLInputElement>) => void;
 }
 
 function ChoiceRow({
@@ -113,10 +110,8 @@ function ChoiceRows({
   labelledBy,
   ...row
 }: RowProps &
+  Pick<ChoiceListProps, "choices" | "value" | "listRef"> &
   Readonly<{
-    choices: ReadonlyArray<Choice>;
-    value: string;
-    listRef: RefObject<HTMLDivElement | null>;
     described: string | undefined;
     invalid: boolean;
     required: boolean;

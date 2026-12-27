@@ -107,7 +107,7 @@ export function SettingGuide({ to, children }: Readonly<{ to: string; children: 
 
 export const BACKUP_PART = "flex min-w-0 flex-col items-start gap-s3";
 
-export function SettingHeading({ name, help }: Readonly<{ name: string; help?: string }>) {
+export function SettingHeading({ name, help }: Readonly<Pick<Named, "name" | "help">>) {
   return (
     <NamedPart name={name} help={help}>
       <h3 className={SETTING_H3}>{name}</h3>

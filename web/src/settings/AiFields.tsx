@@ -1,3 +1,5 @@
+import type { ComponentProps } from "react";
+
 import { allowedAiUrl } from "../../../src/core/contract/ai-url.ts";
 import {
   keyOptional,
@@ -29,7 +31,7 @@ const KEY_HELP = {
 
 function keyHelp(
   { provider }: Fields,
-  { savedKey, connect }: Readonly<{ savedKey: SavedKey; connect: boolean }>,
+  { savedKey, connect }: Readonly<Pick<Saved, "savedKey" | "connect">>,
 ): string | undefined {
   return joined(
     keyOptional(provider) ? AI_TEXT.optionalKeyHelp : KEY_HELP[savedKey],
@@ -50,11 +52,7 @@ function modelHelp({ provider, recommendation }: Fields): string | undefined {
   return provider === "workers-ai" ? AI_TEXT.workersAiHelp : undefined;
 }
 
-export interface Saved {
-  readonly publicOnly: boolean;
-  readonly savedKey: SavedKey;
-  readonly connect: boolean;
-}
+export type Saved = Parameters<typeof kindFor>[2] & { readonly connect: boolean };
 
 function helpFor(name: keyof typeof FIELD_KINDS, fields: Fields, saved: Saved) {
   if (name === "effort") {
@@ -123,12 +121,8 @@ export function AiFields({
   fields,
   disabled,
   saved,
-}: Readonly<{
-  savedTarget: string | null;
-  fields: Fields;
-  disabled: boolean;
-  saved: Saved;
-}>) {
+}: Pick<ComponentProps<typeof AiField>, "fields" | "disabled" | "saved"> &
+  Readonly<{ savedTarget: string | null }>) {
   const names = namesOf(fields);
   const target = listIdOf(fields.provider, fields.baseUrl.value);
   const typesAddress = fields.provider === "openai-compatible";

@@ -1,4 +1,5 @@
 import { useId } from "react";
+import type { ComponentProps } from "react";
 
 import { OWNER_KEY } from "../base/access-text.ts";
 import { CheckOption } from "./CheckOption.tsx";
@@ -13,15 +14,13 @@ export function ActivateKey({
   saved,
   setSaved,
   describedBy,
-}: Readonly<{
-  label: string;
-  busyLabel: string;
-  busy: boolean;
-  blocked: boolean;
-  saved: boolean;
-  setSaved: (saved: boolean) => void;
-  describedBy: string | undefined;
-}>) {
+}: Pick<ComponentProps<typeof SwapButton>, "label" | "busyLabel" | "busy"> &
+  Readonly<{
+    blocked: boolean;
+    saved: boolean;
+    setSaved: (saved: boolean) => void;
+    describedBy: string | undefined;
+  }>) {
   const savedId = useId();
 
   return (

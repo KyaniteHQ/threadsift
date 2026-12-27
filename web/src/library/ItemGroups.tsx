@@ -1,24 +1,22 @@
 import { useId, useMemo } from "react";
-import type { RefObject } from "react";
+import type { ComponentProps, RefObject } from "react";
 
 import { DEFAULT_SORT } from "../../../src/core/contract/item-contract.ts";
 import type { ItemSort } from "../../../src/core/contract/item-contract.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import { ITEMS_LABEL } from "../base/text.ts";
 import { SharedItem } from "../frame/SharedItem.tsx";
-import type { Attention } from "../store/use-attention.ts";
 import { shownState, useWishes } from "../store/use-marks.ts";
 import { ageGroups } from "./age-groups.ts";
 import { ItemRow } from "./ItemRow.tsx";
-import type { RowActions } from "./ItemRow.tsx";
 
 const EAGER_ROWS = 8;
 
-export interface RowProps {
-  readonly cardImages: boolean;
+export interface RowProps extends Pick<
+  ComponentProps<typeof ItemRow>,
+  "cardImages" | "attention" | "actions"
+> {
   readonly openId: number | null;
-  readonly attention: Attention;
-  readonly actions: RowActions;
 }
 
 interface GroupProps {

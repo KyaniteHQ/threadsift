@@ -1,4 +1,5 @@
 import { memo } from "react";
+import type { ComponentProps } from "react";
 
 import { EMPTY_LIST } from "../base/text.ts";
 import { useVisitor } from "../data/database-context.ts";
@@ -7,16 +8,13 @@ import { EmptyState } from "../kit/EmptyState.tsx";
 import { hasRows } from "../store/list-state.ts";
 import type { ListState } from "../store/list-state.ts";
 import { EmptyResult } from "./EmptyResult.tsx";
-import type { RowProps } from "./ItemGroups.tsx";
 import { LoadedList } from "./ListRows.tsx";
 
-interface ListBodyProps {
+interface ListBodyProps
+  extends
+    Pick<ComponentProps<typeof EmptyResult>, "clearAll" | "clearLabel" | "clearable">,
+    Pick<ComponentProps<typeof LoadedList>, "shared" | "more"> {
   readonly list: ListState;
-  readonly shared: Readonly<RowProps>;
-  readonly clearAll: () => void;
-  readonly clearLabel: string;
-  readonly clearable: boolean;
-  readonly more: () => void;
 }
 
 export const ListBody = memo(function ListBody({
