@@ -1,5 +1,4 @@
-import { browser } from "wxt/browser";
-
+import { openSettings } from "../../lib/config.ts";
 import { logFailure } from "../../lib/log.ts";
 import { newestRequest } from "../../lib/newest-request.ts";
 import { button, element, mainButton, replaceControls, say } from "../../lib/page-look.ts";
@@ -52,7 +51,7 @@ function actions(state: Readonly<SaveState>): Array<HTMLElement> {
 
   switch (action) {
     case "settings":
-      return [mainButton(TEXT.openSettings, () => void browser.runtime.openOptionsPage())];
+      return [mainButton(TEXT.openSettings, () => void openSettings())];
     case "retry":
       return [mainButton(TEXT.tryAgain, () => void saveAndOffer())];
     case "none":
