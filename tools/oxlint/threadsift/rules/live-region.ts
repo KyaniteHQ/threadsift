@@ -1,0 +1,160 @@
+import { defineRule } from "@oxlint/plugins";
+import type { Context, ESTree } from "@oxlint/plugins";
+
+import { definitionOf } from "../shared/bindings.ts";
+import {
+  attributeOf,
+  branchesOf,
+  expressionOf,
+  isBlank,
+  isFunction,
+  isIntrinsic,
+  tagOf,
+} from "../shared/jsx.ts";
+
+const LIVE_ROLES = new Set(["alert", "status", "log"]);
+
+function isLive(element: ESTree.JSXElement): boolean {
+  if (tagOf(element) === "output") return true;
+
+  const role = expressionOf(attributeOf(element, "role"));
+  const live = attributeOf(element, "aria-live");
+
+  return (
+    (role !== null &&
+      branchesOf(role).some(
+        (branch) =>
+          branch.type === "Literal" &&
+          typeof branch.value === "string" &&
+          LIVE_ROLES.has(branch.value),
+      )) ||
+    live !== null
+  );
+}
+
+function returnsEarlier(from: ESTree.Node, body: ESTree.Node): boolean {
+  return (
+    body.type === "BlockStatement" &&
+    body.body.some(
+      (statement) =>
+        statement.type === "IfStatement" &&
+        statement.range[1] < from.range[0] &&
+        (statement.consequent.type === "ReturnStatement" ||
+          (statement.consequent.type === "BlockStatement" &&
+            statement.consequent.body.at(-1)?.type === "ReturnStatement")),
+    )
+  );
+}
+
+function comesAndGoes(element: ESTree.JSXElement): boolean {
+  let child: ESTree.Node = element;
+  let { parent }: ESTree.Node = element;
+
+  while (parent !== null) {
+    if (isFunction(parent)) return parent.body !== null && returnsEarlier(element, parent.body);
+
+    if (parent.type === "ConditionalExpression" && parent.test !== child) return true;
+
+    if (parent.type === "LogicalExpression" && parent.right === child) return true;
+
+    if (parent.type === "IfStatement" || parent.type === "SwitchCase") return true;
+
+    child = parent;
+    ({ parent } = parent);
+  }
+
+  return false;
+}
+
+function isFixedText(context: Context, expression: ESTree.Expression): boolean {
+  if (expression.type === "Literal") return typeof expression.value === "string";
+
+  if (expression.type === "MemberExpression") {
+    return !expression.computed && isFixedText(context, expression.object);
+  }
+
+  if (expression.type !== "Identifier") return false;
+
+  const definition = definitionOf(context, expression);
+
+  return (
+    definition?.type === "ImportBinding" ||
+    (definition?.type === "Variable" &&
+      definition.parent?.type === "VariableDeclaration" &&
+      definition.parent.kind === "const" &&
+      definition.parent.parent.type === "Program")
+  );
+}
+
+function holdsFixedText(context: Context, children: ReadonlyArray<ESTree.JSXChild>): boolean {
+  const filled = children.filter((child) => !isBlank(child));
+
+  return (
+    filled.length > 0 &&
+    filled.every((child) => {
+      if (child.type === "JSXText") return true;
+
+      if (child.type === "JSXExpressionContainer") {
+        return (
+          child.expression.type !== "JSXEmptyExpression" && isFixedText(context, child.expression)
+        );
+      }
+
+      return (
+        child.type === "JSXElement" &&
+        isIntrinsic(child) &&
+        !isLive(child) &&
+        holdsFixedText(context, child.children)
+      );
+    })
+  );
+}
+
+function holdsDerivedText(children: ReadonlyArray<ESTree.JSXChild>): boolean {
+  return children.some((child) => {
+    if (child.type === "JSXElement") {
+      return isIntrinsic(child) && !isLive(child) && holdsDerivedText(child.children);
+    }
+
+    if (child.type !== "JSXExpressionContainer") return false;
+
+    const { expression } = child;
+
+    return (
+      expression.type === "TemplateLiteral" ||
+      (expression.type === "CallExpression" && expression.callee.type === "Identifier")
+    );
+  });
+}
+
+export const liveRegionRule = defineRule({
+  meta: {
+    type: "problem",
+    docs: {
+      description:
+        "A live region stays mounted while its text changes, because a screen reader speaks only a change inside a region it already knows.",
+    },
+    messages: {
+      mounted:
+        "This live region is mounted together with its text, so a screen reader may never speak it. Render the region always and make only its children conditional, as AssertiveNote and AlertRegion do. When the text is there from the start, use a plain element.",
+      fixed:
+        "This live region holds a fixed text, so no change in it is ever spoken, or a note nobody asked for is. Use a plain element, or fill the region when the state changes.",
+      derived:
+        "This live region is a visible text that is worked out again on every render, so a screen reader speaks every step in between. Render the text in a plain element and speak it through SettledAnnouncement, which waits until it settles.",
+    },
+  },
+  createOnce(context) {
+    return {
+      JSXElement(node) {
+        if (!isLive(node)) return;
+
+        if (comesAndGoes(node)) context.report({ node: node.openingElement, messageId: "mounted" });
+        else if (holdsFixedText(context, node.children)) {
+          context.report({ node: node.openingElement, messageId: "fixed" });
+        } else if (holdsDerivedText(node.children)) {
+          context.report({ node: node.openingElement, messageId: "derived" });
+        }
+      },
+    };
+  },
+});
