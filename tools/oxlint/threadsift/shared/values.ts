@@ -71,7 +71,7 @@ interface Read {
   readonly from: ESTree.Node;
 }
 
-export function takenFrom(pattern: ESTree.Node, name: string): string | null {
+function takenFrom(pattern: ESTree.Node, name: string): string | null {
   if (pattern.type !== "ObjectPattern") return null;
 
   for (const property of pattern.properties) {

@@ -162,7 +162,6 @@ export default defineConfig({
         "threadsift/list-markup": "error",
         "threadsift/live-region": "error",
         "threadsift/native-refusal": "error",
-        "threadsift/no-glued-text": "error",
         "threadsift/no-hover-title": "error",
         "threadsift/no-text-comparison": "error",
       },

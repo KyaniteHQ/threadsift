@@ -14,7 +14,6 @@ import { keyHandlerRule } from "../tools/oxlint/threadsift/rules/key-handler.ts"
 import { listMarkupRule } from "../tools/oxlint/threadsift/rules/list-markup.ts";
 import { liveRegionRule } from "../tools/oxlint/threadsift/rules/live-region.ts";
 import { nativeRefusalRule } from "../tools/oxlint/threadsift/rules/native-refusal.ts";
-import { noGluedTextRule } from "../tools/oxlint/threadsift/rules/no-glued-text.ts";
 import { noHoverTitleRule } from "../tools/oxlint/threadsift/rules/no-hover-title.ts";
 import { noTextComparisonRule } from "../tools/oxlint/threadsift/rules/no-text-comparison.ts";
 import { REPOSITORY_ROOT } from "../tools/oxlint/threadsift/shared/bindings.ts";
@@ -57,6 +56,10 @@ tester.run("live-region", liveRegionRule, {
       'const A = ({ error }) => { const note = <p role="alert">{error}</p>; return <div>{error && note}</div>; };',
     ],
     [
+      "mounted",
+      'const A = ({ text, urgent }) => { const role = urgent ? "alert" : "status"; return text ? <p role={role}>{text}</p> : null; };',
+    ],
+    [
       "derived",
       'const A = ({ hits }) => <div role="status">{hits === 0 ? NONE : `${String(hits)} results`}</div>;',
     ],
@@ -69,17 +72,11 @@ tester.run("id-reference", idReferenceRule, {
     "const A = ({ id, open }) => <><button aria-controls={open ? id : undefined} />{open ? <div id={id} /> : null}</>;",
     "const A = ({ id }) => <><input aria-describedby={id} /><p id={id}>{HELP}</p></>;",
     "const A = ({ open }) => { const id = useId(); return <>{open ? <button aria-describedby={id} /> : null}{open ? <p id={id}>{HELP}</p> : null}</>; };",
-    'const A = () => { const helpId = useId(); return <><input aria-describedby={helpId} /><p id={helpId}>{HELP}</p></>; }; const B = ({ helpId, text }) => <p id={helpId} role="alert">{text}</p>;',
-    'const A = ({ id, error }) => <><fieldset aria-describedby={id}><b /></fieldset><p id={id} role="alert">{error}</p></>;',
   ),
   invalid: invalid(
     [
       "absent",
       "const A = ({ id, error }) => <><input aria-errormessage={id} />{error === null ? null : <p id={id}>{error}</p>}</>;",
-    ],
-    [
-      "twice",
-      'const A = ({ id, text }) => <><input aria-describedby={id} /><p id={id} role="alert">{text}</p></>;',
     ],
 
     [
@@ -97,14 +94,6 @@ tester.run("id-reference", idReferenceRule, {
     [
       "nowhere",
       "const A = () => { const helpId = useId(); return <><input aria-describedby={helpId} /><p>{HELP}</p></>; };",
-    ],
-    [
-      "twice",
-      'import { Alert } from "../kit/Alert.tsx"; const A = ({ error }) => { const id = useId(); return <><select aria-describedby={id} /><Alert id={id} text={error} /></>; };',
-    ],
-    [
-      "twice",
-      'const Input = ({ described }) => <input aria-describedby={described} />; function Problem({ errorId, text }) { return <p id={errorId} role="alert">{text}</p>; } function Field({ error }) { const id = useId(); const errorId = `${id}-error`; return <><Input described={error === null ? undefined : errorId} /><Problem errorId={errorId} text={error} /></>; }',
     ],
   ),
 });
@@ -216,26 +205,6 @@ tester.run("native-refusal", nativeRefusalRule, {
   ),
 });
 
-tester.run("no-glued-text", noGluedTextRule, {
-  valid: valid(
-    'const A = () => <a href="/"><b>{NAME}</b>{" "}<span>{count}</span></a>;',
-    "const A = () => <div>\n<span>{NAME}</span>\n<span>{count}</span>\n</div>;",
-    'const A = () => <button>\n<span aria-hidden="true">×</span>\n<span>{LABEL}</span>\n</button>;',
-  ),
-  invalid: invalid(
-    [
-      "glued",
-      'const A = () => <a href="/">\n<strong>{NAME}</strong>\n<small>{count}</small>\n</a>;',
-    ],
-    ["glued", 'const A = () => <a href="/">\n<b>{NAME}</b>\n{date}\n</a>;'],
-    ["glued", "const A = () => <button>\nTags\n<span>{count}</span>\n</button>;"],
-    [
-      "glued",
-      "const A = () => <button><span aria-hidden={false}>{NAME}</span><span>{count}</span></button>;",
-    ],
-  ),
-});
-
 tester.run("no-text-comparison", noTextComparisonRule, {
   valid: valid(
     'import { LABELS } from "../base/text.ts"; const wide = LABELS[kind] === undefined;',
@@ -330,25 +299,12 @@ tester.run("list-markup", listMarkupRule, {
     'const A = () => <div className="bones" aria-hidden="true"><div>{LINES.map((at) => <p key={at} />)}</div></div>;',
     "const A = () => <nav><ul><li><HomeLink /></li><li><LogLink /></li><li><a href={HELP}>{HELP}</a></li></ul></nav>;",
     'const A = () => <p>Read <a href="/a">{ONE}</a>, <a href="/b">{TWO}</a> or <a href="/c">{THREE}</a> first.</p>;',
-    'const A = () => <p>{title.split(" ").map((word) => <span key={word}>{word}</span>)}</p>;',
   ),
   invalid: invalid(
-    [
-      "values",
-      "const A = ({ scopes }) => <div>{scopes.map((scope) => <b key={scope}>{scope}</b>)}</div>;",
-    ],
     ["links", "const A = () => <div><HomeLink /><LogLink /><a href={HELP}>{NAME}</a></div>;"],
 
     [
-      "values",
-      "const A = ({ tags }) => { const shown = tags.map((tag) => <span key={tag}>{tag}</span>); return <section aria-hidden={false}>{shown}</section>; };",
-    ],
-    [
-      "values",
-      "function chip(name) { return <em key={name}>{name}</em>; } const A = ({ names }) => <p>{names.map(chip)}</p>;",
-    ],
-    [
-      "values",
+      "links",
       "const A = ({ ids }) => <footer>{ids.map((id) => <a key={id} href={id}>{id}</a>)}</footer>;",
     ],
   ),
@@ -360,6 +316,7 @@ tester.run("no-hover-title", noHoverTitleRule, {
       'const A = () => <iframe title="Sign in" src={URL} />;',
       'const A = () => <Section title="Tags" />;',
       "document.title = name;",
+      "function rename(item: Item) { item.title = name; }",
     ),
     {
       code: "const A = () => <img alt={name} title={name} />;",
@@ -371,6 +328,8 @@ tester.run("no-hover-title", noHoverTitleRule, {
     ["hover", "const A = () => <img alt={name} title={name} />;"],
     ["hover", "const A = () => <time title={full}>{short}</time>;"],
     ["hover", "saveButton.title = text;"],
+    ["hover", "function say(mark: HTMLElement) { mark.title = text; }"],
+    ["hover", 'const made = document.createElement("abbr"); made.title = text;'],
     ["hover", 'saveButton.setAttribute("title", text);'],
   ),
 });

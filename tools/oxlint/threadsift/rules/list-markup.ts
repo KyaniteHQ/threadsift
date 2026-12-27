@@ -24,21 +24,7 @@ const FLOW = new Set([
   "td",
 ]);
 const ONE_NAME = /^(?:a|button|h[1-6]|label|legend|option|summary)$|(?:Link|Button)$/u;
-const VALUE = new Set([
-  "a",
-  "b",
-  "bdi",
-  "code",
-  "em",
-  "kbd",
-  "mark",
-  "small",
-  "span",
-  "strong",
-  "time",
-]);
 const PLAIN_ROLES = new Set(["generic", "group", "none", "presentation", "region"]);
-const PIECES = /\.split(?:Text)?\(|\b\w*(?:part|piece|segment|word|char|run|chunk)s?\b/iu;
 const MANY_LINKS = 3;
 
 function literalOf(element: ESTree.JSXElement, name: string): string | null {
@@ -101,11 +87,11 @@ function returnedBy(render: FunctionNode): Array<ESTree.Node> {
   );
 }
 
-function repeatsValues(context: Context, node: ESTree.Node): boolean {
+function repeatsLinks(context: Context, node: ESTree.Node): boolean {
   const at = valueOf(context, node);
 
   if (at.type === "ConditionalExpression" || at.type === "LogicalExpression") {
-    return branchesOf(at).some((branch) => repeatsValues(context, branch));
+    return branchesOf(at).some((branch) => repeatsLinks(context, branch));
   }
 
   if (at.type !== "CallExpression" || at.callee.type !== "MemberExpression") return false;
@@ -116,34 +102,18 @@ function repeatsValues(context: Context, node: ESTree.Node): boolean {
 
   const renders = functionNamed(context, render);
 
-  if (renders === null || PIECES.test(context.sourceCode.getText(at.callee.object))) {
-    return false;
-  }
+  const shown = renders === null ? [] : returnedBy(renders);
 
-  const shown = returnedBy(renders);
-
-  return (
-    shown.length > 0 &&
-    shown.every(
-      (each) =>
-        isLink(each) ||
-        (each.type === "JSXElement" &&
-          VALUE.has(tagOf(each) ?? "") &&
-          literalOf(each, "role") === null &&
-          literalOf(each, "aria-hidden") !== "true"),
-    )
-  );
+  return shown.length > 0 && shown.every((each) => isLink(each));
 }
 
 export const listMarkupRule = defineRule({
   meta: {
     type: "problem",
-    docs: { description: "Repeated values and groups of links are a list." },
+    docs: { description: "A group of links is a list." },
     messages: {
-      values:
-        'This box repeats one element per value, and assistive technology reads the values as one run of text. Use a <ul> with <li>, or role="list" and role="listitem", and give the list a name.',
       links:
-        "A group of {{count}} links has no list and no landmark. Put it in a <nav> with a <ul>, one <li> per link.",
+        "This group of links has no list and no landmark. Put it in a <nav> with a <ul>, one <li> per link.",
     },
   },
   createOnce(context) {
@@ -152,11 +122,7 @@ export const listMarkupRule = defineRule({
         const links = node.children.filter((child) => isLink(child)).length;
 
         if (links >= MANY_LINKS && isPlainBox(node) && !isInProse(node)) {
-          context.report({
-            node: node.openingElement,
-            messageId: "links",
-            data: { count: String(links) },
-          });
+          context.report({ node: node.openingElement, messageId: "links" });
         }
       },
       JSXExpressionContainer(node) {
@@ -167,9 +133,9 @@ export const listMarkupRule = defineRule({
           expression.type !== "JSXEmptyExpression" &&
           parent.children.every((child) => child === node || isBlank(child)) &&
           isPlainBox(parent) &&
-          repeatsValues(context, expression)
+          repeatsLinks(context, expression)
         ) {
-          context.report({ node: parent.openingElement, messageId: "values" });
+          context.report({ node: parent.openingElement, messageId: "links" });
         }
       },
     };

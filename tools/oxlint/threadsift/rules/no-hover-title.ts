@@ -1,11 +1,32 @@
 import { defineRule } from "@oxlint/plugins";
-import type { ESTree } from "@oxlint/plugins";
+import type { Context, ESTree } from "@oxlint/plugins";
 import { z } from "zod";
 
-import { attributeOf, isIntrinsic, tagOf } from "../shared/jsx.ts";
-import { memberName, textOf } from "../shared/values.ts";
+import { definitionOf } from "../shared/bindings.ts";
+import { attributeOf, isFunction, isIntrinsic, tagOf } from "../shared/jsx.ts";
+import { isReference, memberName, textOf } from "../shared/values.ts";
 
 const OptionsSchema = z.object({ allowedOn: z.array(z.string()).default([]) });
+
+function isDeclaredElement(context: Context, node: ESTree.IdentifierReference): boolean {
+  const definition = definitionOf(context, node)?.node;
+  const typed = new RegExp(String.raw`^${node.name}\??\s*:[^,]*\b(?:HTML|SVG)?\w*Element\b`, "u");
+
+  if (definition?.type === "VariableDeclarator") {
+    const made = definition.init === null ? "" : context.sourceCode.getText(definition.init);
+
+    return (
+      typed.test(context.sourceCode.getText(definition.id)) ||
+      /\.(?:closest|createElement|getElementById|querySelector)\b[^.]*$/u.test(made)
+    );
+  }
+
+  return (
+    definition !== undefined &&
+    isFunction(definition) &&
+    definition.params.some((parameter) => typed.test(context.sourceCode.getText(parameter)))
+  );
+}
 
 export const noHoverTitleRule = defineRule({
   meta: {
@@ -21,7 +42,8 @@ export const noHoverTitleRule = defineRule({
     let allowed = new Set<string>();
 
     const isElement = (node: ESTree.Node): boolean =>
-      /(?:button|element|node|link|badge|icon|row)$/iu.test(context.sourceCode.getText(node));
+      /(?:button|element|node|link|badge|icon|row)$/iu.test(context.sourceCode.getText(node)) ||
+      (isReference(node) && isDeclaredElement(context, node));
 
     return {
       before() {

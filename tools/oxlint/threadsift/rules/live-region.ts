@@ -17,21 +17,23 @@ import { usesOf, valueOf } from "../shared/values.ts";
 const LIVE_ROLES = new Set(["alert", "status", "log"]);
 const MAX_DEPTH = 4;
 
-function isLive(element: ESTree.JSXElement): boolean {
-  if (tagOf(element) === "output") return true;
+function mayBeLiveRole(context: Context, node: ESTree.Node): boolean {
+  const role = valueOf(context, node);
 
+  if (role.type === "ConditionalExpression" || role.type === "LogicalExpression") {
+    return branchesOf(role).some((branch) => mayBeLiveRole(context, branch));
+  }
+
+  return role.type === "Literal" && LIVE_ROLES.has(String(role.value));
+}
+
+function isLive(context: Context, element: ESTree.JSXElement): boolean {
   const role = expressionOf(attributeOf(element, "role"));
-  const live = attributeOf(element, "aria-live");
 
   return (
-    (role !== null &&
-      branchesOf(role).some(
-        (branch) =>
-          branch.type === "Literal" &&
-          typeof branch.value === "string" &&
-          LIVE_ROLES.has(branch.value),
-      )) ||
-    live !== null
+    tagOf(element) === "output" ||
+    attributeOf(element, "aria-live") !== null ||
+    (role !== null && mayBeLiveRole(context, role))
   );
 }
 
@@ -127,7 +129,7 @@ function holdsFixedText(context: Context, children: ReadonlyArray<ESTree.JSXChil
       return (
         child.type === "JSXElement" &&
         isIntrinsic(child) &&
-        !isLive(child) &&
+        !isLive(context, child) &&
         holdsFixedText(context, child.children)
       );
     })
@@ -154,7 +156,9 @@ function saysCount(context: Context, node: ESTree.Node): boolean {
 function holdsDerivedText(context: Context, children: ReadonlyArray<ESTree.JSXChild>): boolean {
   return children.some((child, index) => {
     if (child.type === "JSXElement") {
-      return isIntrinsic(child) && !isLive(child) && holdsDerivedText(context, child.children);
+      return (
+        isIntrinsic(child) && !isLive(context, child) && holdsDerivedText(context, child.children)
+      );
     }
 
     if (child.type !== "JSXExpressionContainer") return false;
@@ -188,7 +192,7 @@ export const liveRegionRule = defineRule({
   createOnce(context) {
     return {
       JSXElement(node) {
-        if (!isLive(node)) return;
+        if (!isLive(context, node)) return;
 
         if (comesAndGoes(context, node)) {
           context.report({ node: node.openingElement, messageId: "mounted" });

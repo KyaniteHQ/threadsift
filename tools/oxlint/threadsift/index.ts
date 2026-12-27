@@ -14,7 +14,6 @@ import { liveRegionRule } from "./rules/live-region.ts";
 import { nativeRefusalRule } from "./rules/native-refusal.ts";
 import { noAwaitBeforeRethrowRule } from "./rules/no-await-before-rethrow.ts";
 import { noCommentsRule } from "./rules/no-comments.ts";
-import { noGluedTextRule } from "./rules/no-glued-text.ts";
 import { noHoverTitleRule } from "./rules/no-hover-title.ts";
 import { noItemInsertRule } from "./rules/no-item-insert.ts";
 import { noRestrictedImportTypesRule } from "./rules/no-restricted-import-types.ts";
@@ -40,7 +39,6 @@ export default eslintCompatPlugin({
     "native-refusal": nativeRefusalRule,
     "no-await-before-rethrow": noAwaitBeforeRethrowRule,
     "no-comments": noCommentsRule,
-    "no-glued-text": noGluedTextRule,
     "no-hover-title": noHoverTitleRule,
     "no-item-insert": noItemInsertRule,
     "no-restricted-import-types": noRestrictedImportTypesRule,
