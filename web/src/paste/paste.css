@@ -91,7 +91,7 @@
     font-size: inherit;
   }
 }
-@container (max-width: 210px) {
+@container (max-width: 240px) {
   .masthead .paste-row:not(:focus-within) > .btn {
     display: none;
   }

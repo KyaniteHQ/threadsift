@@ -41,7 +41,7 @@
   }
   > .masthead .paste {
     --notice-room: 0px;
-    flex-basis: 230px;
+    flex-basis: 280px;
   }
   > .masthead .mh-notice {
     display: none;

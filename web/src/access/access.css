@@ -155,7 +155,7 @@
   flex-direction: column;
 }
 .app[data-bp~="phone"] .ai-form .field input {
-  font-size: var(--t-floor);
+  font-size: max(var(--t-floor), var(--t-body));
 }
 
 .ai-actions .btn[aria-disabled="true"] {
