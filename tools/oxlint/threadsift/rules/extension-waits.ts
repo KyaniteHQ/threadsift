@@ -13,7 +13,7 @@ type Node = ESTree.Node;
 
 const OUTSIDE_ANSWERS = new Set(["executeScript", "sendMessage"]);
 const LISTENS = new Set(["addListener", "addEventListener"]);
-const DEADLINE = /deadline|timeout|_MS$|Ms$/iu;
+const DEADLINE = /[Dd]eadline|DEADLINE|[Tt]imeout|TIMEOUT|_MS$|[a-z]Ms$/u;
 
 function hasTimer(scope: Node): boolean {
   return nodesIn(scope).some(
@@ -51,9 +51,16 @@ function hasDeadlineBeside(call: ESTree.CallExpression, child: Node): boolean {
 
 function givenDeadline(call: Node): boolean {
   let child = call;
+  let awaited = false;
 
   for (let { parent } = call; parent !== null; { parent } = parent) {
-    if (parent.type === "CallExpression" && hasDeadlineBeside(parent, child)) return true;
+    if (parent.type === "AwaitExpression") awaited = true;
+
+    if (isFunction(parent)) awaited = false;
+
+    if (!awaited && parent.type === "CallExpression" && hasDeadlineBeside(parent, child)) {
+      return true;
+    }
 
     child = parent;
   }

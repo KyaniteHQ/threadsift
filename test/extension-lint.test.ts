@@ -54,6 +54,10 @@ const PRESS = `async function press() {
 }
 function settle(answer) { move(answer); if (deferral.take()) void refresh(); }
 `;
+const REFRESH = `async function refresh() {
+  if (pins.kind === "working") { deferral.defer(); return; }
+  const isNewest = begin();
+  const next = await loadPins();`;
 
 check(
   "page-state-answers",
@@ -65,8 +69,24 @@ check(
   const next = await loadPins();
   if (isNewest()) move(next);
 }`,
+    `${PAGE}${PRESS}${REFRESH}
+  if (!isNewest() || next === null) return;
+  move(next);
+}`,
   ],
   {
+    [`${PAGE}${PRESS.replace("  begin();\n", "")}${REFRESH}
+  if (isNewest()) move(next);
+}`]: ["uncounted"],
+    [`${PAGE}${PRESS}${REFRESH}
+  if (!isNewest()) move(next);
+}`]: ["newest"],
+    [`${PAGE}${PRESS}async function refresh() {
+  if (pins.kind === "working") { deferral.defer(); return; }
+  const next = await loadPins();
+  const isNewest = begin();
+  if (isNewest()) move(next);
+}`]: ["newest"],
     [`${PAGE}async function press() {
   move({ kind: "working" });
   move(await sendPin());
@@ -83,6 +103,7 @@ check(
 }`]: ["dropped"],
     [`${PAGE}function press() {
   if (pins.kind === "working") return;
+  begin();
   move({ kind: "working" });
   void sendPin().then(move);
 }
@@ -100,10 +121,14 @@ check(
   [
     "const answer = await resultInTab(() => browser.scripting.executeScript({ target }), Schema, READ_DEADLINE_MS);",
     "void browser.tabs.sendMessage(tabId, { kind: 'cancel' });",
+    "const answer = await resultInTab(async () => { await ready; return browser.tabs.sendMessage(id, request); }, Schema, waitMs);",
     "new Promise((resolve) => { const timer = setTimeout(resolve, 5000); browser.tabs.onUpdated.addListener(resolve); });",
   ],
   {
     "const answer = await browser.tabs.sendMessage(tabId, { kind: 'title' });": ["outside"],
+    "render(await browser.tabs.sendMessage(tabId, request), items);": ["outside"],
+    "render(await browser.tabs.sendMessage(tabId, request), READ_DEADLINE_MS);": ["outside"],
+    "const answer = await readBy(browser.tabs.sendMessage(tabId, request), items);": ["outside"],
     "new Promise((resolve) => { browser.tabs.onUpdated.addListener(resolve); });": ["listener"],
     "function read() { const port = browser.runtime.connect({ name }); port.onMessage.addListener(show); }":
       ["port"],
@@ -130,6 +155,8 @@ browser.scripting.executeScript({ target, func: titleIn, args: [address, 5000, n
       ["callbacks"],
     "browser.scripting.executeScript({ target, func: async (url) => (await fetch(url)).status, args: [url] });":
       ["unstoppable"],
+    "browser.scripting.executeScript({ target, func: async (url) => { const signal = AbortSignal.timeout(5000); return (await fetch(url, { signal })).status; }, args: [url] });":
+      ["unstoppable"],
   },
 );
 
@@ -142,11 +169,17 @@ const name = element("input", { id: "name" });
 name.setAttribute("aria-describedby", "name-hint");
 name.setAttribute("aria-invalid", "true");
 function render(text) { say(status, text); replaceControls(actions, heading, []); }`,
+    "function render(names) { list.replaceChildren(...names.map((name) => element('li', {}, name))); }",
+    `const all = element("input", { id: "all", type: "checkbox" });
+const form = element("form", {}, element("label", { for: "all" }, "All"), all);`,
   ],
   {
     "function render(text) { root.append(element('p', { role: 'alert' }, text)); }": ["region"],
-    "function render(list) { actions.replaceChildren(...list); }": ["focus"],
-    "const name = element('input', { id: 'name' }); name.setAttribute('aria-describedby', 'name-hint');":
+    [`function made(state) { return state.pins.map((pin) => mainButton(pin.name, open)); }
+function render(state) { root.replaceChildren(heading, ...made(state)); }`]: ["focus"],
+    "actions.append(button('Pin', pin)); function render(list) { actions.replaceChildren(...list); }":
+      ["focus"],
+    "const name = element('input', { id: 'name' }); name.setAttribute('aria-describedby', 'name-hint'); element('form', {}, name);":
       ["field"],
   },
 );

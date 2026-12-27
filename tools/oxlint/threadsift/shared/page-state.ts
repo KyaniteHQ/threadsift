@@ -34,6 +34,8 @@ export interface Starter {
   readonly late: ReadonlyArray<Late>;
   readonly tests: boolean;
   readonly presses: boolean;
+  readonly states: ReadonlySet<string>;
+  readonly counters: ReadonlySet<string>;
 }
 
 function moduleNames(
@@ -78,24 +80,39 @@ function writtenName(node: Node): string | null {
   return target?.type === "Identifier" ? target.name : null;
 }
 
-function writes(page: Page, node: Node, seen: ReadonlySet<string> = new Set()): boolean {
+function statesWritten(
+  page: Page,
+  node: Node,
+  seen: ReadonlySet<string> = new Set(),
+): ReadonlyArray<string> {
   const written = writtenName(node);
 
-  if (written !== null) return page.states.has(written);
+  if (written !== null) return page.states.has(written) ? [written] : [];
 
   const called = calledName(node);
+  const fn = page.functions.get(called ?? "");
 
-  return called !== null && writesState(page, called, seen);
+  if (called === null || fn === undefined || fn.async || seen.has(called)) return [];
+
+  const visited = new Set([...seen, called]);
+
+  return ownNodesOf(fn).flatMap((each) => statesWritten(page, each, visited));
 }
 
-function writesState(page: Page, name: string, seen: ReadonlySet<string> = new Set()): boolean {
-  const fn = page.functions.get(name);
+function writes(page: Page, node: Node): boolean {
+  return statesWritten(page, node).length > 0;
+}
 
-  if (fn === undefined || fn.async || seen.has(name)) return false;
+function countersTaken(page: Page, fn: FunctionNode, before: number): ReadonlySet<string> {
+  return new Set(
+    ownNodesOf(fn).flatMap((node) => {
+      const called = calledName(node);
 
-  const visited = new Set([...seen, name]);
-
-  return ownNodesOf(fn).some((node) => writes(page, node, visited));
+      return called !== null && page.counters.has(called) && node.range[1] <= before
+        ? [called]
+        : [];
+    }),
+  );
 }
 
 function covers(outer: Node, inner: Node): boolean {
@@ -217,11 +234,15 @@ function starterOf(page: Page, name: string, fn: FunctionNode): Starter | null {
 
   const guards = stateGuards(page, fn);
 
+  const settled = late.flatMap(({ settle }) => (settle === null ? [] : nodesIn(settle)));
+
   return {
     name,
     fn,
     waitsAt,
     late,
+    states: new Set([...own, ...settled].flatMap((node) => statesWritten(page, node))),
+    counters: countersTaken(page, fn, waitsAt),
     tests: guards.some(({ range }) => range[0] < waitsAt),
     presses: own.some(
       (node) =>
@@ -232,8 +253,12 @@ function starterOf(page: Page, name: string, fn: FunctionNode): Starter | null {
   };
 }
 
+function callsOf(page: Page, name: string): ReadonlyArray<Node> {
+  return nodesIn(page.program).filter((node) => calledName(node) === name);
+}
+
 function startedByPress(page: Page, name: string): boolean {
-  const calls = nodesIn(page.program).filter((node) => calledName(node) === name);
+  const calls = callsOf(page, name);
 
   return (
     calls.length > 0 &&
@@ -252,35 +277,101 @@ function startedByPress(page: Page, name: string): boolean {
   );
 }
 
+function takenByCallers(page: Page, name: string): ReadonlyArray<string> {
+  const taken = callsOf(page, name).map((call) => {
+    const caller = functionAround(call);
+
+    return caller === null ? new Set<string>() : countersTaken(page, caller, call.range[0]);
+  });
+
+  return [...page.counters].filter((counter) => taken.every((each) => each.has(counter)));
+}
+
 export function startersOf(page: Page): Array<Starter> {
   return [...page.functions].flatMap(([name, fn]) => {
     const starter = starterOf(page, name, fn);
 
     if (starter === null) return [];
 
-    return startedByPress(page, name) ? [{ ...starter, tests: true, presses: true }] : [starter];
+    if (!startedByPress(page, name)) return [starter];
+
+    const counters = new Set([...starter.counters, ...takenByCallers(page, name)]);
+
+    return [{ ...starter, tests: true, presses: true, counters }];
   });
 }
 
-export function appliesNewest(page: Page, fn: FunctionNode, late: Node): boolean {
+export function uncountedBy(press: Starter, starters: ReadonlyArray<Starter>): string | null {
+  const counters = new Set(
+    starters.flatMap((each) =>
+      !each.presses && [...each.states].some((state) => press.states.has(state))
+        ? [...each.counters]
+        : [],
+    ),
+  );
+
+  return [...counters].find((counter) => !press.counters.has(counter)) ?? null;
+}
+
+function says(test: Node, newest: boolean, checks: ReadonlySet<string>): boolean {
+  if (test.type === "UnaryExpression" && test.operator === "!") {
+    return says(test.argument, !newest, checks);
+  }
+
+  if (test.type === "LogicalExpression" && test.operator === (newest ? "&&" : "||")) {
+    return says(test.left, newest, checks) || says(test.right, newest, checks);
+  }
+
+  return newest && checks.has(calledName(test) ?? "");
+}
+
+function onlyWhenNewest(
+  own: ReadonlyArray<Node>,
+  checks: ReadonlySet<string>,
+  late: Node,
+): boolean {
+  return own.some((node) => {
+    if (node.type !== "IfStatement") return false;
+
+    const [, testedAt] = node.test.range;
+    const waitsAgain = own.some(
+      (each) =>
+        each.type === "AwaitExpression" &&
+        each.range[0] >= testedAt &&
+        each.range[0] < late.range[1],
+    );
+    const inside = (branch: Node | null): boolean => branch !== null && covers(branch, late);
+
+    return (
+      !waitsAgain &&
+      ((says(node.test, true, checks) && inside(node.consequent)) ||
+        (says(node.test, false, checks) &&
+          (inside(node.alternate) || (exits(node.consequent) && node.range[1] <= late.range[0]))))
+    );
+  });
+}
+
+export function appliesNewest(page: Page, { fn, waitsAt }: Starter, late: Node): boolean {
   const own = ownNodesOf(fn);
   const checks = new Set(
     own.flatMap((node) =>
       node.type === "VariableDeclarator" &&
       node.id.type === "Identifier" &&
       node.init !== null &&
+      node.range[1] <= waitsAt &&
       page.counters.has(calledName(node.init) ?? "")
         ? [node.id.name]
         : [],
     ),
   );
 
-  return own.some(
-    (node) =>
-      node.type === "IfStatement" &&
-      nodesIn(node.test).some((each) => checks.has(calledName(each) ?? "")) &&
-      (covers(node, late) || (exits(node.consequent) && node.range[1] <= late.range[0])),
-  );
+  if (!isFunction(late)) return onlyWhenNewest(own, checks, late);
+
+  const settling = ownNodesOf(late);
+
+  return settling
+    .filter((node) => writes(page, node))
+    .every((node) => onlyWhenNewest(settling, checks, node));
 }
 
 export function defersIn(page: Page, guard: ESTree.IfStatement): boolean {

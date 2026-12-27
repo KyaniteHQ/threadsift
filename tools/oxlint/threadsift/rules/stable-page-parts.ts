@@ -3,8 +3,10 @@ import type { ESTree } from "@oxlint/plugins";
 
 import {
   calledMember,
+  calledName,
   functionAround,
   memberName,
+  moduleFunctions,
   nodesIn,
   ownNodesOf,
 } from "../shared/tree-walk.ts";
@@ -13,6 +15,21 @@ type Node = ESTree.Node;
 
 const DESCRIBES = "aria-describedby";
 const REFUSES = "aria-invalid";
+const FILLS = new Set(["replaceChildren", "append", "prepend"]);
+const TAKES_FOCUS = new Set(["button", "input", "a", "select", "textarea", "summary"]);
+const NOT_TYPED = new Set([
+  "button",
+  "checkbox",
+  "color",
+  "file",
+  "hidden",
+  "image",
+  "radio",
+  "range",
+  "reset",
+  "search",
+  "submit",
+]);
 
 function keyOf({ key }: Readonly<{ key: Node }>): string | null {
   if (key.type === "Identifier") return key.name;
@@ -41,6 +58,63 @@ function createdTag(node: Node): string | null {
     calledMember(node) === "createElement";
 
   return creates && tag?.type === "Literal" ? String(tag.value) : null;
+}
+
+function isTyped(input: Node): boolean {
+  const attributes = input.type === "CallExpression" ? input.arguments[1] : undefined;
+
+  if (attributes?.type !== "ObjectExpression") return true;
+
+  return !attributes.properties.some(
+    (property) =>
+      property.type === "Property" &&
+      keyOf(property) === "type" &&
+      property.value.type === "Literal" &&
+      NOT_TYPED.has(String(property.value.value)),
+  );
+}
+
+function hasForm(program: Node): boolean {
+  return nodesIn(program).some((node) => createdTag(node) === "form");
+}
+
+function makesControl(program: ESTree.Program, node: Node): boolean {
+  const functions = moduleFunctions(program);
+  const parts = new Set(nodesIn(node));
+
+  for (const part of parts) {
+    const name = calledName(part);
+
+    if (TAKES_FOCUS.has(createdTag(part) ?? "") || /button$/iu.test(name ?? "")) return true;
+
+    const made = functions.get(name ?? "");
+
+    if (made !== undefined) for (const each of nodesIn(made)) parts.add(each);
+  }
+
+  return false;
+}
+
+function containerOf(node: Node): string | null {
+  return node.type === "CallExpression" &&
+    node.callee.type === "MemberExpression" &&
+    node.callee.object.type === "Identifier" &&
+    FILLS.has(calledMember(node) ?? "")
+    ? node.callee.object.name
+    : null;
+}
+
+function holdsControls(program: ESTree.Program, call: ESTree.CallExpression): boolean {
+  const container = containerOf(call);
+  const fills = nodesIn(program).filter(
+    (node) => node === call || (container !== null && containerOf(node) === container),
+  );
+
+  return fills.some(
+    (node) =>
+      node.type === "CallExpression" &&
+      node.arguments.some((argument) => makesControl(program, argument)),
+  );
 }
 
 function targetsOf(program: Node, attribute: string): ReadonlySet<string> {
@@ -106,7 +180,10 @@ export const stablePagePartsRule = defineRule({
 
         if (scope === null || calledMember(node) !== "replaceChildren") return;
 
-        if (!ownNodesOf(scope).some((each) => memberName(each) === "activeElement")) {
+        if (
+          !ownNodesOf(scope).some((each) => memberName(each) === "activeElement") &&
+          holdsControls(context.sourceCode.ast, node)
+        ) {
           context.report({ node, messageId: "focus" });
         }
       },
@@ -116,6 +193,8 @@ export const stablePagePartsRule = defineRule({
         if (id.type !== "Identifier" || init === null || createdTag(init) !== "input") return;
 
         const { ast } = context.sourceCode;
+
+        if (!isTyped(init) || !hasForm(ast)) return;
 
         if (!isTied(ast, id.name, DESCRIBES) || !isTied(ast, id.name, REFUSES)) {
           context.report({ node, messageId: "field", data: { input: id.name } });

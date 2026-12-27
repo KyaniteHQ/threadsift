@@ -90,10 +90,20 @@ function signalOf(call: ESTree.CallExpression): Node | null {
   return null;
 }
 
-function runsToItsDeadline(node: Node): node is ESTree.CallExpression {
+function madeAs(context: Context, value: Node | null): Node | null {
+  if (value === null || !isReference(value)) return value;
+
+  const made = definitionOf(context, value)?.node;
+
+  return made?.type === "VariableDeclarator" && made.init !== null
+    ? madeAs(context, made.init)
+    : value;
+}
+
+function runsToItsDeadline(context: Context, node: Node): node is ESTree.CallExpression {
   if (node.type !== "CallExpression" || calledName(node) !== "fetch") return false;
 
-  const signal = signalOf(node);
+  const signal = madeAs(context, signalOf(node));
 
   return (
     signal === null || (signal.type === "CallExpression" && calledMember(signal) === "timeout")
@@ -124,7 +134,7 @@ export const injectedFunctionRule = defineRule({
         if (fn === null || fn === undefined) return;
 
         for (const node of nodesIn(fn)) {
-          if (runsToItsDeadline(node)) context.report({ node, messageId: "unstoppable" });
+          if (runsToItsDeadline(context, node)) context.report({ node, messageId: "unstoppable" });
 
           if (handsOverCallbacks(node)) context.report({ node, messageId: "callbacks" });
 
