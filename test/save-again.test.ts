@@ -10,7 +10,7 @@ import { itemTextAt, postTextKey } from "./file-store-fixtures.ts";
 import { selectorIn } from "./highlight-selector.ts";
 import { Instance } from "./instance.ts";
 import type { Json } from "./instance.ts";
-import { REDDIT_THREAD } from "./library-fixtures.ts";
+import { REDDIT_THREAD, until } from "./library-fixtures.ts";
 import { textHolding } from "./lost-highlight-fixtures.ts";
 import { outsideServer } from "./outside-server.ts";
 
@@ -39,6 +39,8 @@ const OF_THE_ITEM =
   /^(?:items\.(?:id|normalized_url|original_url|saved_at)|\w+\.(?:item_id|generation)) /u;
 
 const SHOWN = 60;
+
+const OPEN_JOBS = "item_id = ? and state in ('queued', 'running')";
 
 const PASSAGE = "the passage that was kept";
 
@@ -164,7 +166,11 @@ describe("a save of what an Item already holds", () => {
   const saved = async (request: Json) => {
     const { item } = await instance.read("POST", "/api/items", SavedItemResponseSchema, request);
 
-    await instance.settledItem(item.id);
+    await until(
+      "no job of the Item is open",
+      () => instance.database.rowCount("jobs", OPEN_JOBS, item.id),
+      (open) => open === 0,
+    );
 
     return item.id;
   };
