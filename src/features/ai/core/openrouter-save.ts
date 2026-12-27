@@ -52,7 +52,11 @@ async function committed(
       ),
     );
 
-    return !isClosed(written) && written !== null;
+    const saved = !isClosed(written) && written !== null;
+
+    if (saved) ports.jobs.wake();
+
+    return saved;
   } catch (error) {
     logFailure("openrouter-connect-commit-failed", {}, error);
 

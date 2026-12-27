@@ -1,7 +1,8 @@
 import { and, eq, isNotNull, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
 
-import { X_API_BUDGET_WAIT } from "../../../core/contract/job-contract.ts";
+import { X_API_BUDGET_WAIT, X_API_RATE_WAIT } from "../../../core/contract/job-contract.ts";
 import type { SealedCredentialState } from "../../../core/contract/sealed-credential.ts";
 import {
   X_API_CHECK_LIMIT_MICROS,
@@ -27,6 +28,8 @@ import { spentOn, utcDayOf } from "./x-api-spend.ts";
 import { checkView } from "./x-check-view.ts";
 
 type XApiPorts = Pick<Ports, "db" | "secrets">;
+
+type WakePorts = Pick<Ports, "db" | "jobs">;
 
 type VerifyPorts = XApiPorts & Pick<Ports, "config" | "network">;
 
@@ -104,24 +107,42 @@ export async function readXApiSettings(ports: Readonly<XApiPorts>): Promise<XApi
   };
 }
 
+export async function writeStartingXFetches(
+  ports: Readonly<WakePorts>,
+  write: BatchItem<"sqlite">,
+): Promise<void> {
+  await writeWakingFetches(ports, [X_API_BUDGET_WAIT, X_API_RATE_WAIT], {
+    writes: [write],
+    now: Date.now(),
+  });
+}
+
 export async function saveXApiToken(
-  ports: Readonly<XApiPorts>,
+  ports: Readonly<XApiPorts & WakePorts>,
   { token }: Readonly<XApiTokenInput>,
 ): Promise<XApiSettingsView | XApiRefused> {
   if (ports.secrets === null) return refusedXApi("secret-missing");
 
   const sealedToken = await ports.secrets.seal(token, SEALED_AS.xApiToken);
 
-  await ports.db
-    .insert(xApiSettings)
-    .values({ id: 1, sealedToken })
-    .onConflictDoUpdate({ target: xApiSettings.id, set: { sealedToken } });
+  await writeStartingXFetches(
+    ports,
+    ports.db
+      .insert(xApiSettings)
+      .values({ id: 1, sealedToken })
+      .onConflictDoUpdate({ target: xApiSettings.id, set: { sealedToken } }),
+  );
 
   return readXApiSettings(ports);
 }
 
-export async function removeXApiToken(ports: Readonly<XApiPorts>): Promise<XApiSettingsView> {
-  await ports.db.update(xApiSettings).set({ sealedToken: null }).where(eq(xApiSettings.id, 1));
+export async function removeXApiToken(
+  ports: Readonly<XApiPorts & WakePorts>,
+): Promise<XApiSettingsView> {
+  await writeStartingXFetches(
+    ports,
+    ports.db.update(xApiSettings).set({ sealedToken: null }).where(eq(xApiSettings.id, 1)),
+  );
 
   return readXApiSettings(ports);
 }
@@ -135,7 +156,7 @@ function holdsLimits(limits: Readonly<XApiLimits>) {
 }
 
 export async function saveXApiLimits(
-  ports: Readonly<XApiPorts & Pick<Ports, "jobs">>,
+  ports: Readonly<XApiPorts & WakePorts>,
   { previous, ...limits }: Readonly<XApiLimitsWrite>,
 ) {
   const { db } = ports;
