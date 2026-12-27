@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-
 import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
@@ -21,21 +19,12 @@ import { localFunction } from "../shared/web-requests.ts";
 
 const CALL_DEPTH = 2;
 
-const ROUTING = new URL("../../../../web/src/base/routing.ts", import.meta.url);
-
-const METHODS = /^ {2}readonly (\w+): \(([^)]*)\) => void;$/gmu;
-
-const METHODS_WITHOUT_VISIT = new Map(
-  [...readFileSync(ROUTING, "utf8").matchAll(METHODS)].flatMap(([, name = "", given = ""]) =>
-    /\bvisit\b/u.test(given) ? [] : [[name, given.split(":").length - 1] as const],
-  ),
-);
-
-if (METHODS_WITHOUT_VISIT.size === 0) {
-  throw new Error(
-    "web/src/base/routing.ts declares no Route method: read them from their new home",
-  );
-}
+export const METHODS_WITHOUT_VISIT: ReadonlyMap<string, number> = new Map([
+  ["leave", 0],
+  ["navigate", 1],
+  ["renew", 0],
+  ["step", 1],
+]);
 
 const SETTLERS = new Set(["catch", "finally", "then"]);
 

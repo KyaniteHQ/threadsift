@@ -6,6 +6,7 @@ import { RuleTester } from "oxlint/plugins-dev";
 import { it } from "vitest";
 
 import plugin from "../tools/oxlint/threadsift/index.ts";
+import { METHODS_WITHOUT_VISIT } from "../tools/oxlint/threadsift/rules/late-navigation.ts";
 import { REPOSITORY_ROOT } from "../tools/oxlint/threadsift/shared/bindings.ts";
 import { FORMS } from "./web-answer-forms.ts";
 
@@ -409,6 +410,16 @@ const NAMES = [
 
 it.each(NAMES)("finds in %s the name that a rule looks for: %s", (file, name) => {
   assert.match(readFileSync(join(REPOSITORY_ROOT, file), "utf8"), name);
+});
+
+it("knows each method of Route that no visit protects", () => {
+  const text = readFileSync(join(REPOSITORY_ROOT, "web/src/base/routing.ts"), "utf8");
+  const methods = text.matchAll(/^ {2}readonly (\w+): \(([^)]*)\) => void;$/gmu);
+  const unprotected = [...methods].flatMap(([, name = "", given = ""]) =>
+    /\bvisit\b/u.test(given) ? [] : [[name, given.split(":").length - 1]],
+  );
+
+  assert.deepEqual(Object.fromEntries(unprotected), Object.fromEntries(METHODS_WITHOUT_VISIT));
 });
 
 const tester = new RuleTester({
