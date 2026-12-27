@@ -17,10 +17,10 @@ export type CallFailure = NamedFailure | "unknown";
 export const ERROR_EVENT_WAIT_MS = 1000;
 
 export const SaveStateSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("saving") }),
   z.object({ kind: z.enum(["saved", "saved-incomplete", "saved-page"]), itemUrl: z.string() }),
   z.object({
     kind: z.enum([
-      "saving",
       "not-configured",
       "access-missing",
       "page-blocked",
@@ -93,7 +93,11 @@ export const ChangeAnswerSchema = z.discriminatedUnion("write", [
 
 export type ChangeAnswer = z.infer<typeof ChangeAnswerSchema>;
 
-export const RedditRequestSchema = z.object({ kind: z.enum(["read", "connect", "disconnect"]) });
+export const RedditRequestSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("read") }),
+  z.object({ kind: z.literal("connect") }),
+  z.object({ kind: z.literal("disconnect") }),
+]);
 
 export type RedditRequest = z.infer<typeof RedditRequestSchema>;
 
