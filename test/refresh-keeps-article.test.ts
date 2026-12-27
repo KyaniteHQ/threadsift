@@ -1,22 +1,18 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { z } from "zod";
 
-import { runJob } from "../src/core/compose/jobs.ts";
-import { HOUR_MS } from "../src/core/contract/time-units.ts";
-import { atClock } from "./clock-fixtures.ts";
 import { bytesOfKey } from "./file-store-fixtures.ts";
 import { Instance } from "./instance.ts";
 import { paste } from "./library-fixtures.ts";
 import { keepPassage, textHolding } from "./lost-highlight-fixtures.ts";
 import { outsideServer } from "./outside-server.ts";
+import { refreshed } from "./refresh-fixtures.ts";
 
 const PASSAGE = "the passage that was kept";
 
 const PICTURE = Uint8Array.fromBase64(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
 );
-
-const JobId = z.object({ id: z.number() });
 
 let instance: Instance;
 
@@ -39,29 +35,6 @@ function article(extra = ""): Response {
   return page("The article", `<article><p>${textHolding(PASSAGE)}</p>${filler}${extra}</article>`);
 }
 
-async function refreshed(id: number, address: string, network: Instance["core"]["network"]) {
-  const later = Date.now() + 2 * HOUR_MS;
-  instance.database.exec(
-    "insert into jobs (kind, item_id, address, state, attempts, next_attempt_at) values ('fetch', ?, ?, 'queued', 0, ?)",
-    id,
-    address,
-    later,
-  );
-  const [job] = instance.database.rows(
-    JobId,
-    "select max(id) as id from jobs where item_id = ? and kind = 'fetch'",
-    id,
-  );
-
-  await atClock(
-    () => later,
-    () => runJob({ ...instance.core, network }, job?.id ?? 0),
-  );
-  await instance.settledItem(id);
-
-  return instance.detail(id);
-}
-
 it("keeps the article, its Highlight and the read mark when the site answers a sign-in page", async () => {
   let walled = false;
   const site = await outsideServer(() =>
@@ -69,13 +42,13 @@ it("keeps the article, its Highlight and the read mark when the site answers a s
   );
   const address = "https://example.com/wall";
   const id = await paste(instance, "wall", { title: "Wall" });
-  await refreshed(id, address, site.network);
+  await refreshed(instance, id, address, site.network);
   await keepPassage(instance, id, PASSAGE);
   instance.database.exec("update items set read_to_end = 1 where id = ?", id);
   const before = await instance.detail(id);
 
   walled = true;
-  const after = await refreshed(id, address, site.network);
+  const after = await refreshed(instance, id, address, site.network);
   await site.stop();
 
   expect(before).toMatchObject({ kind: "article", title: "The article" });
@@ -103,12 +76,12 @@ it("keeps a saved picture, its file and the read mark when the picture can't be 
   });
   const address = "https://example.com/picture";
   const id = await paste(instance, "picture", { title: "Picture" });
-  await refreshed(id, address, site.network);
+  await refreshed(instance, id, address, site.network);
   instance.database.exec("update items set read_to_end = 1 where id = ?", id);
   const before = await instance.detail(id);
 
   picture = false;
-  const after = await refreshed(id, address, site.network);
+  const after = await refreshed(instance, id, address, site.network);
   await site.stop();
 
   const [key] = instance.database.rows(

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { afterAll, beforeAll, describe, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, it, vi } from "vitest";
 import { z } from "zod";
 
 import { HighlightResponseSchema } from "../src/core/contract/highlight-contract.ts";
@@ -13,6 +13,7 @@ import type { Json } from "./instance.ts";
 import { REDDIT_THREAD, until } from "./library-fixtures.ts";
 import { textHolding } from "./lost-highlight-fixtures.ts";
 import { outsideServer } from "./outside-server.ts";
+import { refreshed } from "./refresh-fixtures.ts";
 
 const RowSchema = z.record(z.string(), z.unknown());
 
@@ -25,6 +26,7 @@ const RECORDS_OF_A_FETCH = new Set([
   "item_revisions.revision",
   "digests.created_at",
   "digests.id",
+  "items.fetch_result",
   "items.fetched_at",
   "items.post_text",
   "items.post_text_key",
@@ -51,8 +53,6 @@ const TOO_MANY_BYTES = 6 * 1024 * 1024;
 const PICTURE = Uint8Array.fromBase64(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
 );
-
-const ARTICLE = "https://example.com/article";
 
 const SHORT_LINK = "https://www.reddit.com/r/science/s/AbCdEfGhIj";
 
@@ -96,7 +96,6 @@ const SAVES: Readonly<Record<string, Save>> = {
     first: [{ url: "https://example.com/sent", page: { title: "Sent", markdown: TWICE }, digest }],
     again: { url: "https://example.com/sent", page: { title: "Sent", markdown: TWICE }, digest },
   },
-  "a page that was fetched": { first: [{ url: ARTICLE, digest }], again: { url: ARTICLE } },
   "a thread": {
     first: [{ url: threadUrl("q1"), content: threadOf("q1", TWICE), digest }],
     again: {
@@ -148,11 +147,12 @@ const ANSWERS: Readonly<Record<string, () => Response>> = {
     }),
   "an empty page": () => new Response("", { headers: { "content-type": "text/html" } }),
   "a page that is too long": () =>
-    new Response(`<!doctype html><title>Long</title><p>${"x".repeat(TOO_MANY_BYTES)}</p>`, {
+    new Response(`<!doctype html><title>The article</title><p>${"x".repeat(TOO_MANY_BYTES)}</p>`, {
       headers: { "content-type": "text/html" },
     }),
   "a refusal": () => new Response("no", { status: 403 }),
   "that nothing is there": () => new Response("gone", { status: 404 }),
+  "the same page": () => answered(""),
   "a file": () => new Response(PICTURE, { headers: { "content-type": "image/png" } }),
 };
 
@@ -185,13 +185,16 @@ describe("a save of what an Item already holds", () => {
       return new Response("gone", { status: 404 });
     });
     instance = await Instance.start();
-    vi.spyOn(instance.core.network, "get").mockImplementation(site.network.get);
     await instance.setUp();
     neighbour = await saved({
       url: "https://example.com/neighbour",
       page: { title: "The neighbour", markdown: TWICE },
       digest,
     });
+  });
+
+  beforeEach(() => {
+    vi.spyOn(instance.core.network, "get").mockImplementation(site.network.get);
   });
 
   afterAll(async () => {
@@ -293,9 +296,12 @@ describe("a save of what an Item already holds", () => {
 
       const before = await heldOf(id);
 
+      const asked = site.asked.length;
+
       answer = given;
-      await saved({ url });
+      await refreshed(instance, id, url);
       answer = null;
+      assert.ok(site.asked.length > asked, "the site is asked again");
       assert.deepEqual(changesOf(before, await heldOf(id)), []);
     },
   );
@@ -311,10 +317,13 @@ describe("a save of what an Item already holds", () => {
 
     const before = await heldOf(id);
 
-    answer = (asked) =>
-      asked.endsWith(".png") ? new Response("no", { status: 404 }) : answered(asked);
-    await saved({ url });
+    const asked = site.asked.length;
+
+    answer = (path) =>
+      path.endsWith(".png") ? new Response("no", { status: 404 }) : answered(path);
+    await refreshed(instance, id, url);
     answer = null;
+    assert.ok(site.asked.length > asked, "the site is asked again");
     assert.deepEqual(changesOf(before, await heldOf(id)), []);
   });
 
