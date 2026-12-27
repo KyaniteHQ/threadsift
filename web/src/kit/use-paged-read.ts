@@ -78,18 +78,16 @@ interface NextRead<Page extends PagedPage, Added> {
   readonly write: Write<Page>;
 }
 
-function appendNext<Page extends PagedPage, Added>({
+async function appendNext<Page extends PagedPage, Added>({
   after,
   cursor,
   signal,
   joined,
   write,
-}: NextRead<Page, Added>): void {
-  void attempt(() => after(cursor, signal)).then((page) => {
-    if (!signal.aborted) write((now) => appended(now, page, joined));
+}: NextRead<Page, Added>): Promise<void> {
+  const page = await attempt(() => after(cursor, signal));
 
-    return page;
-  });
+  if (!signal.aborted) write((now) => appended(now, page, joined));
 }
 
 async function reloaded<Page extends PagedPage, Added extends PagedPage>(
@@ -176,7 +174,7 @@ export function usePagedRead<Page extends PagedPage, Added extends PagedPage>(
 
     const signal = ticket.take();
     write(() => ({ ...current, more: "loading" }));
-    appendNext({ after: reads.after, cursor: current.next, signal, joined, write });
+    void appendNext({ after: reads.after, cursor: current.next, signal, joined, write });
 
     return true;
   }, [joined, latest, reads, ticket, write]);

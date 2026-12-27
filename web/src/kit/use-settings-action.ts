@@ -57,11 +57,8 @@ function reduceFlow<Action extends string>(
       return flow.kind === "running"
         ? flow
         : { kind: "done", action: event.action, outcome: { kind: "error", text: event.text } };
-    default: {
-      const exhaustive: never = event;
-
-      return exhaustive;
-    }
+    default:
+      return event satisfies never;
   }
 }
 
@@ -128,26 +125,14 @@ interface ButtonSet<Check extends string> {
   readonly saveTone?: ButtonTone;
 }
 
-function removeButton(
-  labels: Labels,
-  reason: Unavailable,
-  explainedBy: string | undefined,
-  onClick: () => void,
-): ActionButton<"remove"> {
+function shownButton(labels: Labels, reason: Unavailable, explainedBy: string | undefined) {
+  if (reason === null) return { ...labels, blocked: false };
+
   return {
-    action: "remove",
     ...labels,
-    blocked: reason !== null,
-    ...reasonOf(reason, explainedBy),
-    onClick,
-    tone: "quiet",
+    blocked: true,
+    ...(explainedBy === undefined ? { hint: reason } : { reasonId: explainedBy }),
   };
-}
-
-function reasonOf(reason: Unavailable, explainedBy: string | undefined) {
-  if (reason === null) return {};
-
-  return explainedBy === undefined ? { hint: reason } : { reasonId: explainedBy };
 }
 
 interface FormSet<Check extends string, Extra extends string> extends Omit<
@@ -174,21 +159,22 @@ export function useActionButtons<Check extends string>({
     () => [
       {
         action: "save",
-        ...labels.save,
-        blocked: saveReason !== null,
-        ...reasonOf(saveReason, explainedBy),
+        ...shownButton(labels.save, saveReason, explainedBy),
         tone: saveTone,
       },
       {
         action: check,
-        ...labels[check],
-        blocked: checkReason !== null,
-        ...reasonOf(checkReason, explainedBy),
+        ...shownButton(labels[check], checkReason, explainedBy),
         onClick: press.check,
         tone: "quiet",
         tip: checkTip,
       },
-      removeButton(labels.remove, removeReason, explainedBy, press.remove),
+      {
+        action: "remove",
+        ...shownButton(labels.remove, removeReason, explainedBy),
+        onClick: press.remove,
+        tone: "quiet",
+      },
     ],
     [
       check,

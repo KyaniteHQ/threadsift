@@ -90,15 +90,23 @@ function watchOutsidePress(
   );
 }
 
-function watchDismissal(
-  dialog: HTMLElement,
-  dismiss: () => void,
-  signal: AbortSignal,
-  outside: (press: Press) => boolean,
-): void {
-  watchOutsidePress(dialog, dismiss, signal, outside);
+export function watchSheet(refs: PanelRefs, close: Close, signal: AbortSignal): void {
+  const panel = refs.panel.current;
 
-  dialog.addEventListener(
+  if (panel === null) return;
+
+  const dismiss = (): void => {
+    close(true);
+  };
+
+  watchOutsidePress(
+    panel,
+    dismiss,
+    signal,
+    (press) => press.target === panel && !isInside(panel, press),
+  );
+
+  panel.addEventListener(
     "cancel",
     (event) => {
       event.preventDefault();
@@ -106,19 +114,4 @@ function watchDismissal(
     },
     { signal },
   );
-}
-
-export function watchSheet(refs: PanelRefs, close: Close, signal: AbortSignal): void {
-  const panel = refs.panel.current;
-
-  if (panel !== null) {
-    watchDismissal(
-      panel,
-      () => {
-        close(true);
-      },
-      signal,
-      (press) => press.target === panel && !isInside(panel, press),
-    );
-  }
 }
