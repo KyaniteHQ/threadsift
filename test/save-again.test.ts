@@ -142,7 +142,7 @@ function changesOf(before: ReadonlyMap<string, string>, after: ReadonlyMap<strin
   });
 }
 
-const ANSWERS: Readonly<Record<string, () => Response>> = {
+const ANSWERS: Readonly<Record<string, (url: string) => Response>> = {
   "a sign-in page": () =>
     new Response("<!doctype html><title>Sign in</title><p>Sign in to go on.</p>", {
       headers: { "content-type": "text/html" },
@@ -154,7 +154,7 @@ const ANSWERS: Readonly<Record<string, () => Response>> = {
     }),
   "a refusal": () => new Response("no", { status: 403 }),
   "that nothing is there": () => new Response("gone", { status: 404 }),
-  "the same page": () => answered(""),
+  "the same page": answered,
   "a file": () => new Response(PICTURE, { headers: { "content-type": "image/png" } }),
 };
 
