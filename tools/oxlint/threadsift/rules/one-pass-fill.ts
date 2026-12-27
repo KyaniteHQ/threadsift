@@ -10,6 +10,7 @@ import {
   isFunction,
 } from "../shared/node-walk.ts";
 import type { FunctionNode, Node } from "../shared/node-walk.ts";
+import { localFunction } from "../shared/web-requests.ts";
 
 const REPLACES = new Set(["replace", "replaceAll"]);
 
@@ -54,7 +55,30 @@ function pieceSource(call: ESTree.CallExpression): Node | null {
     : null;
 }
 
+function fillsItsText(context: Context, helper: FunctionNode): boolean {
+  const [text] = helper.params;
+
+  return (
+    text?.type === "Identifier" &&
+    bodyNodes(helper).some((node) => {
+      const filled = node.type === "CallExpression" ? replacedText(context, node) : null;
+
+      return filled?.type === "Identifier" && filled.name === text.name;
+    })
+  );
+}
+
 function filledText(context: Context, node: Node): Node | null {
+  if (node.type !== "CallExpression") return null;
+
+  const helper = node.callee.type === "Identifier" ? localFunction(context, node.callee) : null;
+
+  return helper !== null && fillsItsText(context, helper)
+    ? (node.arguments[0] ?? null)
+    : replacedText(context, node);
+}
+
+function replacedText(context: Context, node: Node): Node | null {
   if (node.type !== "CallExpression" || node.callee.type !== "MemberExpression") return null;
 
   if (REPLACES.has(calledName(node) ?? "")) {

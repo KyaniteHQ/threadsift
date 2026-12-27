@@ -1,9 +1,24 @@
 import { defineRule } from "@oxlint/plugins";
+import type { Context } from "@oxlint/plugins";
 
 import { browserName } from "../shared/browser-names.ts";
 import { nodesIn } from "../shared/node-walk.ts";
+import type { Node } from "../shared/node-walk.ts";
+import { localFunction } from "../shared/web-requests.ts";
 
 const STORAGES = new Set(["localStorage", "sessionStorage"]);
+
+const CALL_DEPTH = 2;
+
+function usesStorage(context: Context, block: Node, depth = CALL_DEPTH): boolean {
+  return [...nodesIn(block)].some((node) => {
+    if (STORAGES.has(browserName(context, node) ?? "")) return true;
+
+    const called = node.type === "CallExpression" ? localFunction(context, node.callee) : null;
+
+    return called !== null && depth > 0 && usesStorage(context, called, depth - 1);
+  });
+}
 
 export const toldStorageRule = defineRule({
   meta: {
@@ -20,11 +35,9 @@ export const toldStorageRule = defineRule({
   createOnce(context) {
     return {
       TryStatement(attempt) {
-        const reads = [...nodesIn(attempt.block)].some((node) =>
-          STORAGES.has(browserName(context, node) ?? ""),
-        );
-
-        if (reads && attempt.handler !== null) context.report({ node: attempt, messageId: "own" });
+        if (attempt.handler !== null && usesStorage(context, attempt.block)) {
+          context.report({ node: attempt, messageId: "own" });
+        }
       },
     };
   },

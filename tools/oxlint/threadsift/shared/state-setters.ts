@@ -1,6 +1,7 @@
 import type { Context, ESTree } from "@oxlint/plugins";
 
-import { definitionOf } from "./bindings.ts";
+import { calledAs, definitionOf } from "./bindings.ts";
+import { browserName, valueOf } from "./browser-names.ts";
 import {
   contains,
   functionAround,
@@ -12,7 +13,7 @@ import {
   ownNodes,
 } from "./node-walk.ts";
 import type { FunctionNode, Node } from "./node-walk.ts";
-import { requestIn } from "./web-requests.ts";
+import { importedFrom, localFunction, mentions, requestIn } from "./web-requests.ts";
 
 export type Setter =
   | Readonly<{ kind: "state"; owner: ESTree.VariableDeclarator }>
@@ -22,17 +23,9 @@ const STATE_HOOK = /^use\w*State$/u;
 
 const FRESHNESS = new Set(["aborted", "current"]);
 
-function isReducer({ id, init }: ESTree.VariableDeclarator, name: string): boolean {
-  const [, dispatch] = id.type === "ArrayPattern" ? id.elements : [];
+const FRESH_TEXT = /\.(?:aborted|current)\b/u;
 
-  return (
-    dispatch?.type === "Identifier" &&
-    dispatch.name === name &&
-    init?.type === "CallExpression" &&
-    init.callee.type === "Identifier" &&
-    init.callee.name === "useReducer"
-  );
-}
+type Identifier = Extract<Node, { type: "Identifier" }>;
 
 export function setterOf(context: Context, callee: Node): Setter | null {
   if (callee.type !== "Identifier") return null;
@@ -47,39 +40,79 @@ export function setterOf(context: Context, callee: Node): Setter | null {
 
   if (node.type !== "VariableDeclarator") return null;
 
-  if (node.id.type === "ObjectPattern" || isReducer(node, callee.name)) return { kind: "given" };
+  if (node.id.type === "ObjectPattern") return { kind: "given" };
 
   const [, second] = node.id.type === "ArrayPattern" ? node.id.elements : [];
-  const { init } = node;
 
-  return second?.type === "Identifier" &&
-    second.name === callee.name &&
-    init?.type === "CallExpression" &&
-    init.callee.type === "Identifier" &&
-    STATE_HOOK.test(init.callee.name)
-    ? { kind: "state", owner: node }
-    : null;
+  if (
+    second?.type !== "Identifier" ||
+    second.name !== callee.name ||
+    node.init?.type !== "CallExpression"
+  ) {
+    return null;
+  }
+
+  const hook = calledAs(context, node.init);
+
+  if (hook === "useReducer") return { kind: "given" };
+
+  return STATE_HOOK.test(hook) ? { kind: "state", owner: node } : null;
 }
 
 export function isUpdate(argument: Node | undefined): boolean {
   return argument !== undefined && isFunction(argument) && argument.params.length > 0;
 }
 
+function isOuterFlag(context: Context, node: Identifier): boolean {
+  const definition = definitionOf(context, node);
+
+  return (
+    definition?.type === "Variable" &&
+    definition.parent?.type === "VariableDeclaration" &&
+    definition.parent.kind === "let" &&
+    functionAround(definition.node) !== functionAround(node)
+  );
+}
+
+export function asksThrough(context: Context, { callee }: ESTree.CallExpression): boolean {
+  if (callee.type === "MemberExpression") {
+    const object = valueOf(context, callee.object);
+
+    if (object.type === "CallExpression") return true;
+
+    if (object.type !== "Identifier" || browserName(context, object) !== null) return false;
+
+    const { type, node } = definitionOf(context, object) ?? {};
+
+    return (
+      type === "Parameter" ||
+      (type === "Variable" &&
+        node?.type === "VariableDeclarator" &&
+        awaitedInitOf(context, object) === null)
+    );
+  }
+
+  if (callee.type !== "Identifier") return false;
+
+  const definition = definitionOf(context, callee);
+  const imported = importedFrom(context, definition);
+
+  if (imported !== null) return mentions(imported.file, imported.name, FRESH_TEXT);
+
+  const local = localFunction(context, callee);
+
+  return local === null
+    ? definition !== null && definition.type !== "ImportBinding"
+    : [...nodesIn(local)].some((node) => FRESHNESS.has(memberName(node) ?? ""));
+}
+
 function asks(context: Context, test: Node): boolean {
   return ownNodes(test).some((node) => {
-    if (node.type === "CallExpression") return true;
+    if (node.type === "CallExpression") return asksThrough(context, node);
 
     if (node.type === "MemberExpression") return FRESHNESS.has(memberName(node) ?? "");
 
-    if (node.type !== "Identifier") return false;
-
-    const definition = definitionOf(context, node);
-
-    return (
-      definition?.type === "Variable" &&
-      definition.parent?.type === "VariableDeclaration" &&
-      definition.parent.kind === "let"
-    );
+    return node.type === "Identifier" && isOuterFlag(context, node);
   });
 }
 
@@ -118,9 +151,11 @@ export function isGuardedAfter(
     const guards =
       ((at.type === "IfStatement" || at.type === "ConditionalExpression") &&
         child !== at.test &&
+        at.range[0] >= after &&
         asksFreshness(context, at.test, child === at.consequent)) ||
       (at.type === "LogicalExpression" &&
         child === at.right &&
+        at.range[0] >= after &&
         asksFreshness(context, at.left, at.operator === "&&")) ||
       (at.type === "BlockStatement" && leftBefore(context, at, child, after));
 
@@ -132,7 +167,7 @@ export function isGuardedAfter(
   return false;
 }
 
-function awaitedAssignment(identifier: Extract<Node, { type: "Identifier" }>): Node | null {
+function awaitedAssignment(identifier: Identifier): Node | null {
   const owner = functionAround(identifier);
   const nodes = owner?.body === null || owner === null ? [] : ownNodes(owner.body);
 
@@ -150,10 +185,7 @@ function awaitedAssignment(identifier: Extract<Node, { type: "Identifier" }>): N
   return null;
 }
 
-export function awaitedInitOf(
-  context: Context,
-  identifier: Extract<Node, { type: "Identifier" }>,
-): Node | null {
+export function awaitedInitOf(context: Context, identifier: Identifier): Node | null {
   const node = definitionOf(context, identifier)?.node;
 
   if (node?.type !== "VariableDeclarator") return null;

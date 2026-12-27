@@ -19,6 +19,18 @@ function writesTo(node: Node): Node | null {
     : null;
 }
 
+function handsOver(node: Node): Node | null {
+  const { parent } = node;
+
+  if (parent?.type === "AssignmentPattern") return parent.right === node ? node : null;
+
+  if (parent?.type === "Property") return parent.value === node ? node : null;
+
+  if (parent?.type !== "CallExpression" || parent.callee === node) return null;
+
+  return memberName(parent.callee) === "keys" ? null : node;
+}
+
 function followsStorage(context: Context, node: Node): boolean {
   if (node.type !== "CallExpression" || calledName(node) !== "addEventListener") return false;
 
@@ -51,7 +63,7 @@ export const followedStorageRule = defineRule({
         if (nodes.some((node) => followsStorage(context, node))) return;
 
         for (const node of nodes) {
-          const storage = writesTo(node);
+          const storage = writesTo(node) ?? handsOver(node);
 
           if (storage !== null && browserName(context, storage) === LOCAL) {
             context.report({ node, messageId: "unfollowed" });

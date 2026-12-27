@@ -1,9 +1,11 @@
 import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
+import { calledAs } from "../shared/bindings.ts";
 import { browserName } from "../shared/browser-names.ts";
-import { nodesIn } from "../shared/node-walk.ts";
+import { contains, nodesIn } from "../shared/node-walk.ts";
 import type { Node } from "../shared/node-walk.ts";
+import { localFunction } from "../shared/web-requests.ts";
 
 const OUTSIDE = new Set([
   "history",
@@ -14,24 +16,31 @@ const OUTSIDE = new Set([
   "sessionStorage",
 ]);
 
-function readsOutside(context: Context, node: Node): boolean {
-  return [...nodesIn(node)].some((each) => OUTSIDE.has(browserName(context, each) ?? ""));
+const CALL_DEPTH = 2;
+
+function readsOutside(context: Context, node: Node, depth = CALL_DEPTH): boolean {
+  return [...nodesIn(node)].some((each) => {
+    if (OUTSIDE.has(browserName(context, each) ?? "")) return true;
+
+    if (each.type !== "Identifier" || depth === 0) return false;
+
+    const named = localFunction(context, each);
+
+    return named !== null && !contains(named, each) && readsOutside(context, named, depth - 1);
+  });
 }
 
-function isFrozen({ id, init }: ESTree.VariableDeclarator): boolean {
-  if (init?.type !== "CallExpression" || init.callee.type !== "Identifier") return false;
+function isFrozen(context: Context, { id, init }: ESTree.VariableDeclarator): boolean {
+  if (init?.type !== "CallExpression") return false;
 
   const [, second] = init.arguments;
+  const hook = calledAs(context, init);
 
-  if (init.callee.name === "useState") {
+  if (hook === "useState") {
     return id.type === "ArrayPattern" && id.elements.length === 1;
   }
 
-  return (
-    init.callee.name === "useMemo" &&
-    second?.type === "ArrayExpression" &&
-    second.elements.length === 0
-  );
+  return hook === "useMemo" && second?.type === "ArrayExpression" && second.elements.length === 0;
 }
 
 export const frozenOutsideValueRule = defineRule({
@@ -50,7 +59,7 @@ export const frozenOutsideValueRule = defineRule({
   createOnce(context) {
     return {
       VariableDeclarator(state) {
-        if (state.init !== null && isFrozen(state) && readsOutside(context, state.init)) {
+        if (state.init !== null && isFrozen(context, state) && readsOutside(context, state.init)) {
           context.report({ node: state.init, messageId: "frozen" });
         }
       },

@@ -1,7 +1,7 @@
 import type { Context, ESTree } from "@oxlint/plugins";
 
 import { definitionOf } from "./bindings.ts";
-import { memberName } from "./node-walk.ts";
+import { memberName, unwrapped } from "./node-walk.ts";
 import type { Node } from "./node-walk.ts";
 
 const GLOBAL_OBJECTS = new Set(["globalThis", "self", "window"]);
@@ -52,7 +52,9 @@ export function browserName(context: Context, node: Node, depth = 0): string | n
     : null;
 }
 
-export function valueOf(context: Context, node: Node, depth = 0): Node {
+export function valueOf(context: Context, given: Node, depth = 0): Node {
+  const node = unwrapped(given);
+
   if (node.type !== "Identifier" || depth > MAX_ALIAS_DEPTH) return node;
 
   const definition = definitionOf(context, node);

@@ -1,10 +1,10 @@
 import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
-import { definitionOf } from "../shared/bindings.ts";
+import { calledAs, definitionOf } from "../shared/bindings.ts";
+import { valueOf } from "../shared/browser-names.ts";
 import {
   bodyNodes,
-  calledName,
   functionAround,
   functionsAround,
   isBefore,
@@ -14,7 +14,14 @@ import {
   ownNodes,
 } from "../shared/node-walk.ts";
 import type { FunctionNode, Node } from "../shared/node-walk.ts";
-import { isFloating, localFunction, requestIn, requestOf } from "../shared/web-requests.ts";
+import { asksThrough } from "../shared/state-setters.ts";
+import {
+  callsGuarded,
+  isFloating,
+  localFunction,
+  requestIn,
+  requestOf,
+} from "../shared/web-requests.ts";
 
 const SCREEN_CODE = /^(?:use)?[A-Z]/u;
 
@@ -56,11 +63,28 @@ function isRendered(context: Context, node: Extract<Node, { type: "Identifier" }
 }
 
 function asksRunning(context: Context, test: Node): boolean {
-  return ownNodes(test).some(
-    (node) =>
-      node.type === "CallExpression" ||
-      memberName(node) === "current" ||
-      (node.type === "Identifier" && RUNNING.test(node.name) && !isRendered(context, node)),
+  return ownNodes(test).some((node) => {
+    if (node.type === "CallExpression") return asksThrough(context, node);
+
+    if (memberName(node) === "current") return true;
+
+    return (
+      node.type === "Identifier" &&
+      !isRendered(context, node) &&
+      (RUNNING.test(node.name) || memberName(valueOf(context, node)) === "current")
+    );
+  });
+}
+
+function guardsItself(context: Context, { callee }: ESTree.CallExpression): boolean {
+  const local = localFunction(context, callee);
+
+  if (local === null) return callsGuarded(context, callee);
+
+  return bodyNodes(local).some((node) =>
+    node.type === "IfStatement"
+      ? leaves(node.consequent) && asksRunning(context, node.test)
+      : node.type === "CallExpression" && GUARDS.test(calledAs(context, node)),
   );
 }
 
@@ -93,7 +117,7 @@ function isGuarded(context: Context, owner: FunctionNode, call: Node): boolean {
   if (
     user?.type === "CallExpression" &&
     user.callee !== owner &&
-    GUARDS.test(calledName(user) ?? "")
+    GUARDS.test(calledAs(context, user))
   ) {
     return true;
   }
@@ -101,7 +125,7 @@ function isGuarded(context: Context, owner: FunctionNode, call: Node): boolean {
   return bodyNodes(owner).some((node) => {
     if (!isBefore(node, call)) return false;
 
-    if (node.type === "CallExpression") return calledName(node) === "take";
+    if (node.type === "CallExpression") return calledAs(context, node) === "take";
 
     return (
       node.type === "IfStatement" && leaves(node.consequent) && asksRunning(context, node.test)
@@ -121,6 +145,17 @@ function nameOf(owner: FunctionNode | undefined): string {
     : "";
 }
 
+function sendsUnguarded(context: Context, handler: FunctionNode): boolean {
+  return bodyNodes(handler).some(
+    (node) =>
+      node.type === "CallExpression" &&
+      !isFloating(node) &&
+      sendsWrite(context, node) &&
+      !guardsItself(context, node) &&
+      !isGuarded(context, handler, node),
+  );
+}
+
 export const singleFlightRule = defineRule({
   meta: {
     type: "problem",
@@ -135,8 +170,21 @@ export const singleFlightRule = defineRule({
   },
   createOnce(context) {
     return {
+      JSXAttribute({ name, value }) {
+        if (name.type !== "JSXIdentifier" || !PRESS.test(name.name)) return;
+
+        if (value?.type !== "JSXExpressionContainer" || value.expression.type !== "Identifier") {
+          return;
+        }
+
+        const handler = localFunction(context, value.expression);
+
+        if (handler !== null && sendsUnguarded(context, handler)) {
+          context.report({ node: value.expression, messageId: "many" });
+        }
+      },
       CallExpression(call) {
-        if (!isUnwatched(call) || !sendsWrite(context, call)) return;
+        if (!isUnwatched(call) || !sendsWrite(context, call) || guardsItself(context, call)) return;
 
         const owners = functionsAround(call);
 

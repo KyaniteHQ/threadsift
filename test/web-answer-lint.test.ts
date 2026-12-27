@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { RuleTester } from "oxlint/plugins-dev";
@@ -25,13 +26,16 @@ const READ = 'import { fetchTokens } from "../data/access-api.ts";\n';
 const WRITE = 'import { fetchTokens, revokeToken } from "../data/access-api.ts";\n';
 
 const inHook = (body: string) =>
-  `function useProbe() { const [list, setList] = useState(null); ${body} }`;
+  `function useProbe() { const [list, setList] = useState(null); const ticket = useTicket(); const other = useTicket(); ${body} }`;
 
 const task = (body: string) =>
   `const task = useCallback<Task>(async () => { await revokeToken(1); ${body} }, []);`;
 
 const onPress = (body: string) =>
   `function useProbe() { const press = useCallback(() => { ${body} }); }`;
+
+const form = (button: string, setup = "") =>
+  `function Row({ busy, press, cancel, close }) { ${setup} return <form><Submit busy={busy} />${button}</form>; }`;
 
 const PROBES = {
   "late-answer": {
@@ -52,6 +56,20 @@ const PROBES = {
         inHook(
           "const load = async (signal) => { try { await fetchTokens(signal); } catch { setList(FAILED); } };",
         ),
+      READ +
+        inHook(
+          "const load = async (signal) => { const next = await fetchTokens(signal); setList(next); };",
+        ),
+      READ +
+        inHook(
+          "const load = async () => { if (valid(id)) { const next = await fetchTokens(); setList(next); } };",
+        ),
+      READ +
+        inHook(
+          "const load = async () => { const next = await fetchTokens(); if (Array.isArray(next)) setList(next); };",
+        ),
+      'import { fetchItem } from "../store/api.ts"; ' +
+        inHook("const load = async () => { setList(await fetchItem(id)); };"),
     ],
   },
   "write-then-await": {
@@ -59,14 +77,26 @@ const PROBES = {
       WRITE + task("const list = await fetchTokens().catch(() => null); return outcomeOf(list);"),
       WRITE + task("try { await fetchTokens(); } catch { return NOT_REREAD; } return DONE;"),
     ],
-    invalid: [WRITE + task("await fetchTokens(); return DONE;")],
+    invalid: [
+      WRITE + task("await fetchTokens(); return DONE;"),
+      WRITE +
+        'import type { Task as Save } from "../kit/use-settings-action.ts"; const save: Save = async () => { await revokeToken(1); await fetchTokens(); return DONE; };',
+    ],
   },
   "fetch-deadline": {
     valid: [
       "const limit = AbortSignal.timeout(1000); fetch(path, { signal: within(caller, limit) });",
       "function load(fetch) { return fetch(path); }",
+      "fetch(path, { ...options, signal: AbortSignal.timeout(1000) });",
+      "fetch(path, { signal: AbortSignal.any([caller, AbortSignal.timeout(1000)]) });",
+      "const stop = new AbortController(); setTimeout(() => { stop.abort(); }, 1000); fetch(path, { signal: stop.signal });",
     ],
-    invalid: ["fetch(path);", "function load(signal) { return fetch(path, { signal }); }"],
+    invalid: [
+      "fetch(path);",
+      "function load(signal) { return fetch(path, { signal }); }",
+      "const options = { signal: controller.signal }; fetch(path, { signal: AbortSignal.timeout(1000), ...options });",
+      "function load(caller) { return fetch(path, { signal: caller ?? AbortSignal.timeout(1000) }); }",
+    ],
   },
   "followed-storage": {
     valid: [
@@ -103,8 +133,8 @@ const PROBES = {
     invalid: [
       'function read(response) { if (!response.ok) { return { kind: "refused" }; } }',
       'async function press() { const answer = await accept(); if (answer === null || answer === "busy") { return refusalText; } }',
-      inHook('setList((now) => next.kind === "failed" ? now : next);'),
       'import { revokeAllTokens, changeBudget } from "../data/access-api.ts"; async function press() { await changeBudget(1, 2); }',
+      'import { saveRedditAccount } from "../data/reddit-account-api.ts"; async function press(value) { await saveRedditAccount(value); }',
     ],
   },
   "gone-subject": {
@@ -118,8 +148,13 @@ const PROBES = {
     ],
   },
   "checked-ready": {
-    valid: ['const state = read.kind === "ready" ? { kind: "ready", rows: read.rows } : read;'],
+    valid: [
+      'const state = read.kind === "ready" ? { kind: "ready", rows: read.rows } : read;',
+      'const state = { status: "ready", rows: result.rows, tags: result.author?.tags ?? [] };',
+    ],
     invalid: [
+      'const now = { status: "ready", rows: read?.rows ?? [] };',
+      'const rows = read.kind === "ready" ? read.rows : []; const now = { status: "ready", rows: [row, ...rows] };',
       'const state = { status: "ready", rows: read.status === "ready" ? read.rows : NONE };',
     ],
   },
@@ -130,11 +165,18 @@ const PROBES = {
           "const load = async (signal) => { const next = await fetchTokens(signal); if (!signal.aborted) setList(next); }; setList((now) => failed(now));",
         ),
       inHook("setList(FAILED);"),
+      READ +
+        "function useDialog() { const [open, setState] = useState(true); const close = () => { setState(null); }; } " +
+        "function useRows() { const [rows, setState] = useState(null); const load = async (signal) => { const next = await fetchTokens(signal); if (!signal.aborted) setState(next); }; }",
+      READ +
+        inHook(
+          "const load = async (signal) => { const next = await fetchTokens(signal); if (!signal.aborted) setList(next); }; const clear = () => { setList(null); };",
+        ),
     ],
     invalid: [
       READ +
         inHook(
-          "const load = async (signal) => { const next = await fetchTokens(signal); if (!signal.aborted) setList(next); }; const retry = () => { setList(LOADING); };",
+          "const load = async (signal) => { const next = await fetchTokens(signal); if (!signal.aborted) setList(next); }; const retry = () => { setList(LOADING); void load(); };",
         ),
     ],
   },
@@ -158,11 +200,20 @@ const PROBES = {
   },
   "busy-button": {
     valid: [
-      "function Row({ busy, cancel }) { return <button aria-label={busy} onClick={cancel} />; }",
-      "function Row({ busy }) { return <button disabled={busy} onClick={press} />; }",
-      "function Row({ busy, open }) { return open ? <p aria-busy={busy} /> : <button onClick={press} />; }",
+      form("<button disabled={busy} onClick={press} />"),
+      form("<button onClick={save} />", "const save = () => { if (!busy) add(); };"),
+      form("{busy ? <p>Saving</p> : <button onClick={press} />}"),
+      form(
+        "{notice === null ? null : <button onClick={dismiss}>{notice}</button>}",
+        'const [notice, setNotice] = useState("Saved"); const dismiss = () => { setNotice(null); };',
+      ),
+      "function Row({ busy, press }) { return <p title={busy}><button onClick={press} /></p>; }",
     ],
-    invalid: ["function Row({ pending }) { return <button onClick={press} />; }"],
+    invalid: [
+      form("<button onClick={press} />"),
+      form("<button onClick={cancel} />"),
+      form("<div><button onClick={close}>Back</button></div>"),
+    ],
   },
   "single-flight": {
     valid: [
@@ -170,6 +221,7 @@ const PROBES = {
       WRITE + onPress("if (running.current) return; void revokeToken(1);"),
     ],
     invalid: [
+      WRITE + onPress("if (!valid(id)) return; void revokeToken(id);"),
       WRITE + onPress("void revokeToken(1);"),
       WRITE + onPress("const send = async () => { await revokeToken(1); }; void send();"),
       "function useProbe(save) { const press = useCallback(() => { const send = async () => { await save(1); }; void send(); }); }",
@@ -180,8 +232,26 @@ const PROBES = {
       inHook(
         "const load = () => { if (ticket.current === mine) setList(next); }; const clear = () => { ticket.current += 1; setList(null); };",
       ),
+      READ +
+        inHook(
+          "const refresh = async () => { const signal = ticket.current(); const next = await fetchTokens(signal); if (!signal.aborted) setList(next); };",
+        ),
+      READ +
+        inHook(
+          "const more = async () => { const signal = ticket.take(); const next = await fetchTokens(signal); if (!signal.aborted) setList((now) => [...now, next]); };",
+        ),
     ],
     invalid: [
+      inHook(
+        "const load = () => { const signal = ticket.take(); if (!signal.aborted) setList(next); }; const clear = () => { if (ticket.current().aborted) return; setList(null); };",
+      ),
+      inHook(
+        "const load = () => { const signal = ticket.take(); if (!signal.aborted) setList(next); }; const clear = () => { other.take(); setList(null); };",
+      ),
+      READ +
+        inHook(
+          "const more = async () => { other.take(); const signal = ticket.current(); const next = await fetchTokens(signal); if (!signal.aborted) setList((now) => [...now, next]); };",
+        ),
       inHook(
         "const load = () => { if (ticket.current === mine) setList(next); }; const clear = () => { setList(null); };",
       ),
@@ -201,24 +271,15 @@ const PROBES = {
         ),
     ],
   },
-  "taken-ticket": {
-    valid: [
-      READ +
-        "function more() { const signal = ticket.take(); void fetchTokens(signal).then((next) => { if (!signal.aborted) add(next); }); }",
-      READ +
-        "async function refresh() { const signal = ticket.current(); const next = await fetchTokens(signal); if (!signal.aborted) add(next); }",
-    ],
-    invalid: [
-      READ +
-        "function more() { const mine = ticket.current; void fetchTokens().then((next) => { if (ticket.current === mine) add(next); }); }",
-    ],
-  },
   "late-navigation": {
     valid: [
       "function useProbe() { const { leave } = useRoute(); const drop = async (id) => { await remove(id); if (opened.current === id) leave(); }; }",
       "function watch(pane) { const restore = () => { if (!moved()) pane.scrollTop = 40; }; void ready.then(restore); }",
+      "async function save(route, visit) { await remove(1); route.replace(HOME, visit); }",
     ],
     invalid: [
+      "async function drop(route, id, nextId) { await remove(id); route.step(nextId); }",
+      "async function drop(page, id) { await remove(id); page.navigate(HOME); }",
       "function useProbe() { const navigate = useNavigate(); const drop = async (id) => { await remove(id); navigate(HOME); }; }",
       "function watch(row) { void ready.then(() => { row.scrollIntoView(); }); }",
     ],
@@ -227,9 +288,12 @@ const PROBES = {
     valid: [
       "function show(heading) { announceNavigation(heading); heading.scrollIntoView({ block: 'start' }); }",
       "function follow(card) { card.scrollIntoView({ block: 'nearest' }); }",
-      "function keepRow(list, row) { list.scrollTo({ top: row.offsetTop }); }",
+      "function keepRow(list, row) { if (row.offsetTop < list.scrollTop) list.scrollTop = row.offsetTop; }",
+      "function showRow(list, row) { list.scrollTo({ top: row.offsetTop - list.clientHeight }); }",
+      'import { announceNavigation as told } from "../reader/reading-place.ts"; function show(heading) { told(heading); heading.scrollIntoView(); }',
     ],
     invalid: [
+      "function show(place, row) { const top = row.offsetTop; place.scroll({ top }); }",
       "const showHighlight = (mark) => { mark.scrollIntoView({ block: 'center' }); };",
       "function show(heading) { heading.scrollIntoView(); announceNavigation(heading); }",
     ],
@@ -250,6 +314,7 @@ const PROBES = {
       "async function save() { if (name === '') { fail(REQUIRED); return; } await send(name); }",
     ],
     invalid: [
+      "function useSave() { const { run: execute } = useActionFlow(TEXTS); return () => { if (name === '') { mark(REQUIRED); return; } execute('saving', send); }; }",
       "const save = useCallback(() => { if (name === '') { field.fail(REQUIRED); return; } run('saving', send); }, []);",
       "function test() { if (!parsed.success) { failAddress(WRONG); return; } fail(null); run('testing', () => send(parsed.data)); }",
     ],
@@ -276,6 +341,8 @@ const PROBES = {
     invalid: [
       "function check(fields) { const input = VaultInputSchema.safeParse(fields); return input.success ? saveObsidian(input.data) : null; }",
       "const input = VaultInputSchema.safeParse(fields); if (!input.success) setError(TEXT.invalid);",
+      "const input = VaultInputSchema.safeParse(fields); if (!input.success) { console.warn(input.error.issues); setError(TEXT.invalid); }",
+      "const input = VaultSchema.safeParse({ repository, branch }); if (!input.success) setError(TEXT.invalid);",
     ],
   },
   "told-storage": {
@@ -294,6 +361,8 @@ const PROBES = {
     ],
     invalid: [
       "const sort = useLatest(order); const [rows, setRows] = useState([]); function add(row) { setRows((now) => placed(now, row, sort.current)); }",
+      "const sort = useLatest(order); const [rows, updateRows] = useState([]); function add(row) { updateRows((now) => placed(now, row, sort.current)); }",
+      'import { useState as useLocal } from "react"; const [rows, setRows] = useLocal([]); function add(row) { setRows((now) => placed(now, row, sort.current)); }; const sort = useLatest(order);',
       "function add({ setRows, sort }, row) { setRows(function (now) { return sort.current === 'newest' ? [row, ...now] : [...now, row]; }); }",
     ],
   },
@@ -313,7 +382,11 @@ const PROBES = {
       "const [tab, setTab] = useState(() => location.hash);",
       "const [ticket] = useState(newTicket);",
     ],
-    invalid: ['const [notice] = useState(() => new URLSearchParams(location.search).get("done"));'],
+    invalid: [
+      'const [notice] = useState(() => new URLSearchParams(location.search).get("done"));',
+      "function arrived() { return location.hash; } const [from] = useState(arrived);",
+      'import { useState as useLocal } from "react"; const [tab] = useLocal(location.hash);',
+    ],
   },
 } as const;
 
@@ -324,6 +397,18 @@ it("knows each rule that a form names", () => {
     Object.keys(FORMS).filter((name) => !(name in PROBES)),
     [],
   );
+});
+
+const NAMES = [
+  ["web/src/kit/use-settings-action.ts", /export type Task = .*\bOutcome\b/u],
+  ["web/src/kit/use-settings-action.ts", /return \{ flow, run \};/u],
+  ["web/src/base/use-ticket.ts", /readonly take: [^]*readonly current: /u],
+  ["web/src/base/calls.ts", /export function del\(/u],
+  ["web/src/reader/reading-place.ts", /export function announceNavigation\(/u],
+] as const;
+
+it.each(NAMES)("finds in %s the name that a rule looks for: %s", (file, name) => {
+  assert.match(readFileSync(join(REPOSITORY_ROOT, file), "utf8"), name);
 });
 
 const tester = new RuleTester({

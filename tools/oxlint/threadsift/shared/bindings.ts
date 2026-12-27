@@ -30,6 +30,57 @@ export function definitionOf(
   return null;
 }
 
+function keyTaken(pattern: ESTree.Node, local: string): string | null {
+  if (pattern.type !== "ObjectPattern") return null;
+
+  for (const property of pattern.properties) {
+    if (property.type !== "Property" || property.key.type !== "Identifier") continue;
+
+    const value =
+      property.value.type === "AssignmentPattern" ? property.value.left : property.value;
+
+    if (value.type === "Identifier" && value.name === local) return property.key.name;
+  }
+
+  return null;
+}
+
+export function originalName(
+  context: Context,
+  identifier: Extract<ESTree.Node, { type: "Identifier" }>,
+): string {
+  const { name } = identifier;
+  const node = definitionOf(context, identifier)?.node;
+
+  if (node?.type === "ImportSpecifier") {
+    return node.imported.type === "Identifier" ? node.imported.name : name;
+  }
+
+  if (node?.type === "VariableDeclarator") return keyTaken(node.id, name) ?? name;
+
+  if (node === undefined || !("params" in node) || !Array.isArray(node.params)) return name;
+
+  const patterns: ReadonlyArray<ESTree.Node> = node.params;
+
+  for (const pattern of patterns) {
+    const key = keyTaken(pattern.type === "AssignmentPattern" ? pattern.left : pattern, name);
+
+    if (key !== null) return key;
+  }
+
+  return name;
+}
+
+export function calledAs(context: Context, { callee }: ESTree.CallExpression): string {
+  if (callee.type === "Identifier") return originalName(context, callee);
+
+  return callee.type === "MemberExpression" &&
+    !callee.computed &&
+    callee.property.type === "Identifier"
+    ? callee.property.name
+    : "";
+}
+
 export function caughtBy(
   context: Context,
   thrown: ESTree.Expression,

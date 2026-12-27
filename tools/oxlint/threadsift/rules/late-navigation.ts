@@ -1,7 +1,9 @@
+import { readFileSync } from "node:fs";
+
 import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
-import { definitionOf } from "../shared/bindings.ts";
+import { calledAs, definitionOf, originalName } from "../shared/bindings.ts";
 import { browserName, valueOf } from "../shared/browser-names.ts";
 import {
   bodyNodes,
@@ -12,7 +14,6 @@ import {
   leaves,
   memberName,
   ownNodes,
-  textOf,
 } from "../shared/node-walk.ts";
 import type { FunctionNode, Node } from "../shared/node-walk.ts";
 import { isGuardedAfter } from "../shared/state-setters.ts";
@@ -20,11 +21,23 @@ import { localFunction } from "../shared/web-requests.ts";
 
 const CALL_DEPTH = 2;
 
-const MOVES = new Set(["go", "leave", "navigate", "open", "replace"]);
+const ROUTING = new URL("../../../../web/src/base/routing.ts", import.meta.url);
+
+const METHODS = /^ {2}readonly (\w+): \(([^)]*)\) => void;$/gmu;
+
+const METHODS_WITHOUT_VISIT = new Map(
+  [...readFileSync(ROUTING, "utf8").matchAll(METHODS)].flatMap(([, name = "", given = ""]) =>
+    /\bvisit\b/u.test(given) ? [] : [[name, given.split(":").length - 1] as const],
+  ),
+);
+
+if (METHODS_WITHOUT_VISIT.size === 0) {
+  throw new Error(
+    "web/src/base/routing.ts declares no Route method: read them from their new home",
+  );
+}
 
 const SETTLERS = new Set(["catch", "finally", "then"]);
-
-const ROUTE = /navigat|route/iu;
 
 const HISTORY_MOVES = new Set(["back", "forward", "go", "pushState", "replaceState"]);
 
@@ -50,30 +63,36 @@ function setsAddress(context: Context, target: Node): boolean {
   );
 }
 
-function movesRoute(context: Context, { callee }: ESTree.CallExpression): boolean {
-  if (callee.type === "MemberExpression") {
-    return (
-      movesPage(context, callee) ||
-      (MOVES.has(memberName(callee) ?? "") && ROUTE.test(textOf(context, callee.object)))
-    );
-  }
-
-  if (callee.type !== "Identifier") return false;
-
-  const definition = definitionOf(context, callee);
-
-  if (definition?.type === "Parameter") return callee.name === "navigate";
-
-  const source = valueOf(context, callee);
-  const node = source.type === "Identifier" ? definitionOf(context, source)?.node : null;
+function isHandedOver(context: Context, callee: Node): boolean {
+  const definition = callee.type === "Identifier" ? definitionOf(context, callee) : null;
 
   return (
-    (source.type === "Identifier" &&
-      MOVES.has(source.name) &&
-      node?.type === "VariableDeclarator" &&
-      node.init !== null &&
-      ROUTE.test(textOf(context, node.init))) ||
-    (MOVES.has(callee.name) && ROUTE.test(textOf(context, source)) && source !== callee)
+    definition?.type === "Parameter" ||
+    (definition?.node.type === "VariableDeclarator" && definition.node.id.type === "ObjectPattern")
+  );
+}
+
+function isMethod(name: string, call: ESTree.CallExpression): boolean {
+  return METHODS_WITHOUT_VISIT.get(name) === call.arguments.length;
+}
+
+function movesRoute(context: Context, call: ESTree.CallExpression): boolean {
+  const callee = valueOf(context, call.callee);
+
+  if (callee.type === "MemberExpression") {
+    return movesPage(context, callee) || isMethod(memberName(callee) ?? "", call);
+  }
+
+  if (callee.type === "CallExpression") {
+    const [, first = "", rest = ""] = /^use(\w)(\w*)$/u.exec(calledAs(context, callee)) ?? [];
+
+    return isMethod(first.toLowerCase() + rest, call);
+  }
+
+  return (
+    callee.type === "Identifier" &&
+    isMethod(originalName(context, callee), call) &&
+    isHandedOver(context, callee)
   );
 }
 

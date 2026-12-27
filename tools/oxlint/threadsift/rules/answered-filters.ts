@@ -14,7 +14,8 @@ import {
 } from "../shared/node-walk.ts";
 import type { Node } from "../shared/node-walk.ts";
 
-const CONTROL = /^(?:filters|query|search|sort)$|(?:Filters|Query|Search|Sort)$/u;
+const CONTROL =
+  /^(?:filters?|needle|query|search|sort|term|typed|words)$|(?:Filters?|Query|Search|Sort|Term)$/u;
 
 const COMPARES = /^(?:is|same|equals|matches|readFor|continues)/u;
 
@@ -31,6 +32,18 @@ function tagTest(context: Context, test: Node): Readonly<{ state: string; ready:
     right.value === "ready"
     ? { state: textOf(context, left.object), ready: test.operator === "===" }
     : null;
+}
+
+function readyTest(context: Context, test: Node): ReturnType<typeof tagTest> {
+  if (test.type !== "LogicalExpression") return tagTest(context, test);
+
+  const wanted = test.operator === "&&";
+
+  return (
+    [test.left, test.right]
+      .map((side) => readyTest(context, side))
+      .find((tag) => tag?.ready === wanted) ?? null
+  );
 }
 
 function within(outer: Node | null): Region["holds"] {
@@ -51,14 +64,14 @@ function regionOf(context: Context, node: Node): Region | null {
   }
 
   if (node.type === "LogicalExpression" && node.operator === "&&") {
-    const tag = tagTest(context, node.left);
+    const tag = readyTest(context, node.left);
 
     return tag?.ready === true ? { state: tag.state, holds: within(node.right) } : null;
   }
 
   if (node.type !== "IfStatement" && node.type !== "ConditionalExpression") return null;
 
-  const tag = tagTest(context, node.test);
+  const tag = readyTest(context, node.test);
 
   if (tag === null) return null;
 
@@ -106,9 +119,17 @@ function isControl(node: Node): boolean {
   );
 }
 
+function parts(node: Node): ReadonlyArray<Node> {
+  return node.type === "ObjectExpression"
+    ? node.properties.flatMap((property) =>
+        property.type === "Property" ? parts(property.value) : [property.argument],
+      )
+    : [node];
+}
+
 function joined(node: Node): ReadonlyArray<Node> {
   if (node.type === "CallExpression") {
-    return COMPARES.test(calledName(node) ?? "") ? [] : node.arguments;
+    return COMPARES.test(calledName(node) ?? "") ? [] : node.arguments.flatMap(parts);
   }
 
   if (node.type === "TemplateLiteral") return node.expressions;
@@ -123,12 +144,12 @@ function joined(node: Node): ReadonlyArray<Node> {
 }
 
 function liveBeside(context: Context, node: Node, state: string): Node | null {
-  const parts = joined(node);
-  const answered = parts.filter((part) => comesFrom(context, part, state));
+  const described = joined(node);
+  const answered = described.filter((part) => comesFrom(context, part, state));
 
   return answered.length === 0
     ? null
-    : (parts.find((part) => isControl(part) && !comesFrom(context, part, state)) ?? null);
+    : (described.find((part) => isControl(part) && !comesFrom(context, part, state)) ?? null);
 }
 
 export const answeredFiltersRule = defineRule({

@@ -1,7 +1,7 @@
 import { defineRule } from "@oxlint/plugins";
 import type { Context } from "@oxlint/plugins";
 
-import { definitionOf } from "../shared/bindings.ts";
+import { calledAs, definitionOf } from "../shared/bindings.ts";
 import { browserName, valueOf } from "../shared/browser-names.ts";
 import { contains, isFunction, memberName, nodesIn } from "../shared/node-walk.ts";
 import type { FunctionNode, Node } from "../shared/node-walk.ts";
@@ -81,9 +81,11 @@ export const pureUpdaterRule = defineRule({
       CallExpression(call) {
         const [argument] = call.arguments;
 
-        if (call.callee.type !== "Identifier" || !SETTER.test(call.callee.name)) return;
+        const setter = setterOf(context, call.callee);
 
-        if (argument === undefined || setterOf(context, call.callee) === null) return;
+        if (argument === undefined || setter === null) return;
+
+        if (setter.kind !== "state" && !SETTER.test(calledAs(context, call))) return;
 
         const updater = valueOf(context, argument);
 

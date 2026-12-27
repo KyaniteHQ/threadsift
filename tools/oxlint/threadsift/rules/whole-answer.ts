@@ -2,22 +2,31 @@ import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
 import { definitionOf } from "../shared/bindings.ts";
+import { valueOf } from "../shared/browser-names.ts";
 import {
+  bodyNodes,
   calledName,
+  functionAround,
   isBefore,
   isFunction,
   leaves,
   memberName,
   nodesIn,
-  ownNodes,
+  unwrapped,
 } from "../shared/node-walk.ts";
-import type { Node } from "../shared/node-walk.ts";
-import { awaitedInitOf, isUpdate, setterOf } from "../shared/state-setters.ts";
-import { functionText, importedFrom, requestOf, settledCall } from "../shared/web-requests.ts";
+import type { FunctionNode, Node } from "../shared/node-walk.ts";
+import { awaitedInitOf } from "../shared/state-setters.ts";
+import {
+  answersNothing,
+  importedFrom,
+  mentions,
+  requestOf,
+  settledCall,
+} from "../shared/web-requests.ts";
 
-const PARSES = /\b(?:parsedFrom|parsedBody|resultFrom|parsedOrNull)\(|Schema\.parse/u;
+const PARSES = /\b(?:parsedFrom|parsedBody|resultFrom|parsedOrNull|safeParse|parse)\(|\.json\(\)/u;
 
-const SUCCESS: ReadonlySet<unknown> = new Set([200, 201, 202, 204]);
+const CONSTANT = /^[A-Z][A-Z\d_]*$/u;
 
 type Identifier = Extract<Node, { type: "Identifier" }>;
 
@@ -25,10 +34,8 @@ function names(node: Node, name: string): boolean {
   return [...nodesIn(node)].some((each) => each.type === "Identifier" && each.name === name);
 }
 
-function lastReturned(statement: Node): ESTree.ReturnStatement | null {
-  const last = statement.type === "BlockStatement" ? statement.body.at(-1) : statement;
-
-  return last?.type === "ReturnStatement" ? last : null;
+function isSuccess(value: unknown): boolean {
+  return typeof value === "number" && value >= 200 && value < 300;
 }
 
 function responseIn(node: Node, member: "ok" | "status"): string | null {
@@ -39,111 +46,235 @@ function responseIn(node: Node, member: "ok" | "status"): string | null {
     : null;
 }
 
-function refusedResponse(test: Node): string | null {
-  for (const node of ownNodes(test)) {
-    if (node.type === "UnaryExpression" && node.operator === "!") {
-      const response = responseIn(node.argument, "ok");
-
-      if (response !== null) return response;
-    }
-
-    if (
-      node.type === "BinaryExpression" &&
-      node.operator === "!==" &&
-      node.right.type === "Literal" &&
-      SUCCESS.has(node.right.value)
-    ) {
-      const response = responseIn(node.left, "status");
-
-      if (response !== null) return response;
-    }
+function testedResponse(test: Node, refused: boolean): string | null {
+  if (test.type === "UnaryExpression" && test.operator === "!") {
+    return testedResponse(test.argument, !refused);
   }
 
-  return null;
-}
-
-function comparedWith(test: Node, matches: (literal: unknown) => boolean): Identifier | null {
-  return test.type === "BinaryExpression" &&
-    test.operator === "===" &&
-    test.left.type === "Identifier" &&
-    test.right.type === "Literal" &&
-    matches(test.right.value)
-    ? test.left
-    : null;
-}
-
-const isUnknown = (value: unknown): boolean => value === null;
-
-const isRefusal = (value: unknown): boolean => typeof value === "string";
-
-function mergedAnswer(test: Node): Identifier | null {
-  if (test.type !== "LogicalExpression" || test.operator !== "||") return null;
-
-  const sides = [test.left, test.right];
-  const unknown = sides.map((side) => comparedWith(side, isUnknown)).find((side) => side !== null);
-  const refused = sides.map((side) => comparedWith(side, isRefusal)).find((side) => side !== null);
-
-  return unknown !== undefined && unknown.name === refused?.name ? unknown : null;
-}
-
-function mergedCases({ discriminant, cases }: ESTree.SwitchStatement): Identifier | null {
-  if (discriminant.type !== "Identifier") return null;
-
-  const merged = cases.some(({ test }, at) => {
-    const pair = [test, cases[at + 1]?.test];
-    const shares = cases[at]?.consequent.length === 0;
-    const values = pair.map((each) => (each?.type === "Literal" ? each.value : undefined));
-
-    return (
-      shares && values.some((value) => isUnknown(value)) && values.some((value) => isRefusal(value))
-    );
-  });
-
-  return merged ? discriminant : null;
-}
-
-function silentChoice(context: Context, call: ESTree.CallExpression): Node | null {
-  const [update] = call.arguments;
-
-  if (setterOf(context, call.callee) === null || update === undefined || !isUpdate(update)) {
-    return null;
+  if (test.type === "LogicalExpression" && refused) {
+    return testedResponse(test.left, true) ?? testedResponse(test.right, true);
   }
 
-  const [now] = isFunction(update) ? update.params : [];
+  if (test.type === "BinaryExpression") {
+    return refused &&
+      test.operator === "!==" &&
+      test.right.type === "Literal" &&
+      isSuccess(test.right.value)
+      ? responseIn(test.left, "status")
+      : null;
+  }
 
-  if (!isFunction(update) || update.body === null || now?.type !== "Identifier") return null;
+  return refused ? null : responseIn(test, "ok");
+}
+
+function isResult(context: Context, given: Node): boolean {
+  const node = unwrapped(given);
+
+  if (node.type === "Identifier") {
+    return CONSTANT.test(node.name) || valueOf(context, node).type === "ObjectExpression";
+  }
 
   return (
-    ownNodes(update.body).find(
-      (node) =>
-        node.type === "ConditionalExpression" &&
-        node.consequent.type === "Identifier" &&
-        node.consequent.name === now.name &&
-        ownNodes(node.test).some((each) => each.type === "Literal" && each.value === "failed"),
-    ) ?? null
+    node.type === "ObjectExpression" || (node.type === "Literal" && typeof node.value === "string")
   );
 }
 
-function leavesSilently(context: Context, { test, consequent }: ESTree.IfStatement): boolean {
-  if (
-    test.type !== "BinaryExpression" ||
-    test.operator !== "===" ||
-    test.right.type !== "Literal" ||
-    test.right.value !== "failed" ||
-    test.left.type !== "MemberExpression" ||
-    test.left.object.type !== "Identifier"
-  ) {
-    return false;
+function resultAtEnd(statement: Node | null): ESTree.ReturnStatement | null {
+  const last = statement?.type === "BlockStatement" ? statement.body.at(-1) : statement;
+
+  return last?.type === "ReturnStatement" ? last : null;
+}
+
+function hidesRefusal(context: Context, result: Node | null, response: string | null): boolean {
+  return (
+    result !== null && response !== null && isResult(context, result) && !names(result, response)
+  );
+}
+
+function collapsedBranch(context: Context, { test, consequent, alternate }: ESTree.IfStatement) {
+  const refused = resultAtEnd(consequent)?.argument ?? null;
+  const response = testedResponse(test, true);
+
+  if (hidesRefusal(context, refused, response) && response !== null) {
+    return names(consequent, response) ? null : refused;
   }
 
-  const last = consequent.type === "BlockStatement" ? consequent.body : [consequent];
-  const [only] = last;
+  const otherwise = resultAtEnd(alternate)?.argument ?? null;
+
+  return hidesRefusal(context, otherwise, testedResponse(test, false)) ? otherwise : null;
+}
+
+function collapsedAfter(context: Context, branch: ESTree.IfStatement): Node | null {
+  const { parent, test, consequent } = branch;
+  const response = testedResponse(test, false);
+
+  if (response === null || parent.type !== "BlockStatement" || !leaves(consequent)) return null;
+
+  const rest = parent.body.filter((each) => isBefore(branch, each));
+  const result = resultAtEnd(rest.at(-1) ?? null)?.argument ?? null;
+
+  return hidesRefusal(context, result, response) && !rest.some((each) => names(each, response))
+    ? result
+    : null;
+}
+
+function collapsedCase(context: Context, { discriminant, cases }: ESTree.SwitchStatement) {
+  const response = responseIn(discriminant, "status");
+  const tellsApart = cases.some(({ test }) => test?.type === "Literal" && !isSuccess(test.value));
+  const otherwise = cases.find(({ test }) => test === null)?.consequent.at(-1) ?? null;
+  const result = resultAtEnd(otherwise)?.argument ?? null;
+
+  return !tellsApart && hidesRefusal(context, result, response) ? result : null;
+}
+
+function isNothing(node: Node): boolean {
+  return (
+    (node.type === "Literal" && node.value === null) ||
+    (node.type === "Identifier" && node.name === "undefined")
+  );
+}
+
+function asksNothing(node: Node, name: string): boolean {
+  if (node.type === "UnaryExpression" && node.operator === "!") {
+    return node.argument.type === "Identifier" && node.argument.name === name;
+  }
 
   return (
-    last.length === 1 &&
-    only?.type === "ReturnStatement" &&
-    only.argument === null &&
-    awaitedInitOf(context, test.left.object) !== null
+    node.type === "BinaryExpression" &&
+    node.left.type === "Identifier" &&
+    node.left.name === name &&
+    isNothing(node.right)
+  );
+}
+
+function asksUnknownAlone(owner: FunctionNode, name: string): boolean {
+  return bodyNodes(owner).some((node) => {
+    if (node.type === "SwitchStatement") {
+      return node.cases.some(
+        ({ test, consequent }) => test !== null && isNothing(test) && consequent.length > 0,
+      );
+    }
+
+    if (node.type !== "IfStatement" && node.type !== "ConditionalExpression") return false;
+
+    return (
+      asksNothing(node.test, name) || (node.test.type === "Identifier" && node.test.name === name)
+    );
+  });
+}
+
+function endsInResult(node: Node, answer: string): boolean {
+  let at: Node | null = node;
+
+  while (at !== null && !isFunction(at)) {
+    if (at.type === "ReturnStatement") return true;
+
+    if (at.type === "IfStatement" || at.type === "SwitchStatement") {
+      const branch = at.type === "IfStatement" ? at.consequent : null;
+      const result = branch === null ? null : (resultAtEnd(branch)?.argument ?? null);
+
+      return (
+        at.type === "SwitchStatement" ||
+        (result !== null &&
+          !isNothing(result) &&
+          result.type !== "Literal" &&
+          !names(result, answer))
+      );
+    }
+
+    if (at.type === "VariableDeclarator" && at.id.type === "Identifier") {
+      const { name } = at.id;
+      const owner = functionAround(at);
+
+      return (
+        owner !== null &&
+        bodyNodes(owner).some(
+          (each) =>
+            each.type === "ReturnStatement" &&
+            each.argument?.type === "ConditionalExpression" &&
+            names(each.argument.test, name),
+        )
+      );
+    }
+
+    at = at.parent;
+  }
+
+  return false;
+}
+
+function failsAsNothing({ parent }: Node): boolean {
+  return (
+    parent?.type === "VariableDeclarator" &&
+    parent.init !== null &&
+    [...nodesIn(parent.init)].some((node) => {
+      const [answered] = node.type === "CallExpression" ? node.arguments.slice(-1) : [];
+
+      return (
+        node.type === "CallExpression" &&
+        /^(?:catch|then)$/u.test(calledName(node) ?? "") &&
+        answered !== undefined &&
+        isFunction(answered) &&
+        answered.body !== null &&
+        isNothing(answered.body)
+      );
+    })
+  );
+}
+
+function mergedWithRefusal(node: Node, name: string, failed: boolean): boolean {
+  if (node.type === "LogicalExpression" && node.operator === "||") {
+    const sides = [node.left, node.right];
+
+    return (
+      sides.some((side) => asksNothing(side, name)) &&
+      sides.some((side) => !asksNothing(side, name) && names(side, name))
+    );
+  }
+
+  if (node.type === "SwitchStatement") {
+    return (
+      node.discriminant.type === "Identifier" &&
+      node.discriminant.name === name &&
+      node.cases.some(
+        ({ test, consequent }, at) =>
+          test !== null &&
+          pairOf(node, at).some((each) => isNothing(each)) &&
+          pairOf(node, at).some((each) => !isNothing(each)) &&
+          consequent.length === 0,
+      )
+    );
+  }
+
+  return (
+    failed &&
+    node.type === "MemberExpression" &&
+    node.optional &&
+    node.object.type === "Identifier" &&
+    node.object.name === name
+  );
+}
+
+function pairOf({ cases: all }: ESTree.SwitchStatement, at: number): ReadonlyArray<Node> {
+  return [all[at]?.test, all[at + 1]?.test].filter((test) => test !== undefined && test !== null);
+}
+
+function mergedUnknown(context: Context, { id }: ESTree.VariableDeclarator): Node | null {
+  const owner = id.type === "Identifier" ? functionAround(id) : null;
+
+  if (id.type !== "Identifier" || owner === null || awaitedInitOf(context, id) === null) {
+    return null;
+  }
+
+  if (asksUnknownAlone(owner, id.name)) return null;
+
+  return (
+    bodyNodes(owner).find(
+      (node) =>
+        isBefore(id, node) &&
+        mergedWithRefusal(node, id.name, failsAsNothing(id)) &&
+        endsInResult(node, id.name),
+    ) ?? null
   );
 }
 
@@ -172,24 +303,25 @@ function promiseOf(expression: Node): Node {
     : expression;
 }
 
-function dropsBody(context: Context, { expression }: ESTree.ExpressionStatement): boolean {
-  const { call } = settledCall(promiseOf(expression));
-
-  if (call?.callee.type !== "Identifier" || requestOf(context, call) !== "write") return false;
-
-  const imported = importedFrom(context, definitionOf(context, call.callee));
+function tellsResult(context: Context, callee: Identifier): boolean {
+  const imported = importedFrom(context, definitionOf(context, callee));
 
   return (
     imported !== null &&
-    PARSES.test(functionText(imported.file, imported.name) ?? "") &&
-    answerDropped(expression)
+    mentions(imported.file, imported.name, PARSES) &&
+    !answersNothing(imported.file, imported.name)
   );
 }
 
-function hidesRefusal({ test, alternate }: ESTree.ConditionalExpression): boolean {
-  const response = responseIn(test, "ok");
+function dropsBody(context: Context, { expression }: ESTree.ExpressionStatement): boolean {
+  const { call } = settledCall(promiseOf(expression));
 
-  return response !== null && alternate.type === "ObjectExpression" && !names(alternate, response);
+  return (
+    call?.callee.type === "Identifier" &&
+    requestOf(context, call) === "write" &&
+    tellsResult(context, call.callee) &&
+    answerDropped(expression)
+  );
 }
 
 export const wholeAnswerRule = defineRule({
@@ -197,15 +329,13 @@ export const wholeAnswerRule = defineRule({
     type: "problem",
     docs: {
       description:
-        "Refuse code that throws away what an answer says: the reason of a refusal, a result that is unknown, the body a write was asked for, or the news that a read failed.",
+        "Refuse code that throws away what an answer says: the reason of a refusal, a result that is unknown, or the body a write was asked for.",
     },
     messages: {
       refusal:
         "This gives the same result for every refusal and does not look at the response, so the screen cannot tell a wrong input from a server that is down. Choose the result from response.status or from the code in the body.",
       merged:
         "This treats an answer that never came like an answer that says no: the write may have worked. Give the unknown result its own branch and its own result.",
-      silent:
-        "This keeps the state as it is when the read has failed, so the screen shows old content as if it were current. Mark the kept content as stale or failed.",
       discarded:
         "This write answers with a body that says what happened, and the caller throws it away. Use the answer, or call a request that expects no body.",
     },
@@ -213,60 +343,28 @@ export const wholeAnswerRule = defineRule({
   },
   createOnce(context) {
     return {
-      ReturnStatement(returned) {
-        const { argument, parent } = returned;
+      IfStatement(branch) {
+        const node = collapsedBranch(context, branch) ?? collapsedAfter(context, branch);
 
-        if (argument?.type !== "ObjectExpression" || parent.type !== "BlockStatement") return;
+        if (node !== null) context.report({ node, messageId: "refusal" });
+      },
+      ConditionalExpression({ test, consequent, alternate }) {
+        const node = testedResponse(test, true) === null ? alternate : consequent;
+        const response = testedResponse(test, true) ?? testedResponse(test, false);
 
-        for (const each of parent.body) {
-          const response =
-            each.type === "IfStatement" && leaves(each.consequent)
-              ? responseIn(each.test, "ok")
-              : null;
-
-          if (response !== null && isBefore(each, returned) && !names(argument, response)) {
-            context.report({ node: returned, messageId: "refusal" });
-          }
+        if (hidesRefusal(context, node, response)) {
+          context.report({ node, messageId: "refusal" });
         }
       },
-      IfStatement(node) {
-        if (leavesSilently(context, node)) context.report({ node, messageId: "silent" });
+      SwitchStatement(choice) {
+        const node = collapsedCase(context, choice);
 
-        const returned = lastReturned(node.consequent);
-
-        if (returned?.argument === null || returned?.argument === undefined) return;
-
-        const response = refusedResponse(node.test);
-
-        if (response !== null && !names(node.consequent, response)) {
-          context.report({ node: returned, messageId: "refusal" });
-        }
-
-        const merged = mergedAnswer(node.test);
-
-        if (
-          merged !== null &&
-          awaitedInitOf(context, merged) !== null &&
-          returned.argument.type !== "Literal" &&
-          !names(returned.argument, merged.name)
-        ) {
-          context.report({ node, messageId: "merged" });
-        }
+        if (node !== null) context.report({ node, messageId: "refusal" });
       },
-      ConditionalExpression(choice) {
-        if (hidesRefusal(choice)) context.report({ node: choice.alternate, messageId: "refusal" });
-      },
-      SwitchStatement(node) {
-        const merged = mergedCases(node);
+      VariableDeclarator(answer) {
+        const node = mergedUnknown(context, answer);
 
-        if (merged !== null && awaitedInitOf(context, merged) !== null) {
-          context.report({ node, messageId: "merged" });
-        }
-      },
-      CallExpression(call) {
-        const node = silentChoice(context, call);
-
-        if (node !== null) context.report({ node, messageId: "silent" });
+        if (node !== null) context.report({ node, messageId: "merged" });
       },
       ExpressionStatement(statement) {
         if (dropsBody(context, statement)) {

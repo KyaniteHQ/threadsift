@@ -65,7 +65,6 @@ import { settledQuestionRule } from "./rules/settled-question.ts";
 import { singleFlightRule } from "./rules/single-flight.ts";
 import { stateOwnerRule } from "./rules/state-owner.ts";
 import { staticImportSourceRule } from "./rules/static-import-source.ts";
-import { takenTicketRule } from "./rules/taken-ticket.ts";
 import { testCleanupRule } from "./rules/test-cleanup.ts";
 import { testClockRule } from "./rules/test-clock.ts";
 import { testProofRule } from "./rules/test-proof.ts";
@@ -149,7 +148,6 @@ export default eslintCompatPlugin({
     "test-proof": testProofRule,
     "test-wait": testWaitRule,
     "traversal-marks-itself": traversalMarksItselfRule,
-    "taken-ticket": takenTicketRule,
     "ticketed-state": ticketedStateRule,
     "told-storage": toldStorageRule,
     "whole-answer": wholeAnswerRule,

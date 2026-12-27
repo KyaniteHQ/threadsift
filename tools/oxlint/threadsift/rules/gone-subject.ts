@@ -1,6 +1,7 @@
 import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
+import { calledAs } from "../shared/bindings.ts";
 import { valueOf } from "../shared/browser-names.ts";
 import { functionAround, nodesIn } from "../shared/node-walk.ts";
 import type { Node } from "../shared/node-walk.ts";
@@ -9,14 +10,16 @@ const GONE = 404;
 
 const GONE_NAME = /^(?:NOT_FOUND|GONE)\b/u;
 
-function isDelete(method: Node): boolean {
-  if (method.type === "Literal") return method.value === "DELETE";
+function isDelete(context: Context, method: Node): boolean {
+  if (method.type === "ObjectExpression") {
+    return method.properties.some(
+      (property) => property.type === "Property" && isDelete(context, property.value),
+    );
+  }
 
-  return (
-    method.type === "CallExpression" &&
-    method.callee.type === "Identifier" &&
-    method.callee.name === "del"
-  );
+  return method.type === "Literal"
+    ? method.value === "DELETE"
+    : method.type === "CallExpression" && calledAs(context, method) === "del";
 }
 
 function piecesOf(context: Context, path: Node): ReadonlyArray<string | null> {
@@ -30,6 +33,20 @@ function piecesOf(context: Context, path: Node): ReadonlyArray<string | null> {
 
   if (source.type === "BinaryExpression" && source.operator === "+") {
     return [...piecesOf(context, source.left), ...piecesOf(context, source.right)];
+  }
+
+  if (source.type === "CallExpression" && calledAs(context, source) === "join") {
+    const [mark] = source.arguments;
+    const parts = source.callee.type === "MemberExpression" ? source.callee.object : null;
+
+    if (parts?.type === "ArrayExpression" && mark?.type === "Literal") {
+      const between = typeof mark.value === "string" ? mark.value : null;
+
+      return parts.elements
+        .flatMap((part) => (part === null ? [] : [[between], piecesOf(context, part)]))
+        .slice(1)
+        .flat();
+    }
   }
 
   return source.type === "Literal" && typeof source.value === "string" ? [source.value] : [null];
@@ -69,11 +86,12 @@ export const goneSubjectRule = defineRule({
   createOnce(context) {
     return {
       CallExpression(call) {
-        const [method, path] = call.arguments;
+        const [given, path] = call.arguments;
 
-        if (method === undefined || path === undefined) return;
+        if (given === undefined || path === undefined) return;
 
-        const removes = isDelete(method);
+        const method = valueOf(context, given);
+        const removes = isDelete(context, method);
 
         if (!removes && (method.type !== "Literal" || method.value !== "GET")) return;
 

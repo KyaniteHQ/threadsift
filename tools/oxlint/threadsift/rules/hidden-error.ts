@@ -2,10 +2,18 @@ import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
 import { definitionOf } from "../shared/bindings.ts";
-import { functionAround, memberName, nodesIn, textOf } from "../shared/node-walk.ts";
+import {
+  functionAround,
+  functionsAround,
+  memberName,
+  nodesIn,
+  textOf,
+} from "../shared/node-walk.ts";
 import type { Node } from "../shared/node-walk.ts";
 
 const COMPONENT = /^[A-Z]/u;
+
+const ERROR = /^(?:error|failure|problem|refusal)$/u;
 
 function isNothing(node: Node): boolean {
   if (node.type === "Literal") return node.value === null || node.value === "";
@@ -17,7 +25,7 @@ function dropsError(property: ESTree.ObjectExpression["properties"][number]): bo
   return (
     property.type === "Property" &&
     property.key.type === "Identifier" &&
-    property.key.name === "error" &&
+    ERROR.test(property.key.name) &&
     isNothing(property.value)
   );
 }
@@ -48,9 +56,15 @@ function copiedStates(copy: ESTree.ObjectExpression): ReadonlyArray<Node> {
 }
 
 function isInComponent(node: Node): boolean {
-  const owner = functionAround(node);
+  return functionsAround(node).some((owner) => {
+    const holder = owner.type === "FunctionDeclaration" ? owner : owner.parent;
+    const id =
+      holder?.type === "FunctionDeclaration" || holder?.type === "VariableDeclarator"
+        ? holder.id
+        : null;
 
-  return owner?.type === "FunctionDeclaration" && COMPONENT.test(owner.id?.name ?? "");
+    return id?.type === "Identifier" && COMPONENT.test(id.name);
+  });
 }
 
 function isShownWhole(context: Context, choice: Node, shown: Node): boolean {
@@ -65,8 +79,37 @@ function isShownWhole(context: Context, choice: Node, shown: Node): boolean {
   );
 }
 
+function errorIn(shown: Node): Node | null {
+  if (shown.type !== "JSXElement") {
+    return ERROR.test(memberName(shown) ?? "") ? shown : null;
+  }
+
+  for (const child of shown.children) {
+    if (child.type === "JSXExpressionContainer" && errorIn(child.expression) !== null) {
+      return child.expression;
+    }
+  }
+
+  return null;
+}
+
+function hidesError(
+  context: Context,
+  choice: Node,
+  { test, shown }: Readonly<{ test: Node; shown: Node }>,
+): boolean {
+  const error = errorIn(shown);
+
+  return (
+    error !== null &&
+    !asksForError(test) &&
+    isInComponent(choice) &&
+    !isShownWhole(context, choice, error)
+  );
+}
+
 function asksForError(test: Node): boolean {
-  return [...nodesIn(test)].some((node) => memberName(node) === "error");
+  return [...nodesIn(test)].some((node) => ERROR.test(memberName(node) ?? ""));
 }
 
 export const hiddenErrorRule = defineRule({
@@ -93,15 +136,19 @@ export const hiddenErrorRule = defineRule({
       },
       ConditionalExpression(choice) {
         const { test, consequent, alternate } = choice;
+
+        if (!isNothing(consequent) && !isNothing(alternate)) return;
+
         const shown = isNothing(consequent) ? alternate : consequent;
 
-        if (
-          (isNothing(consequent) || isNothing(alternate)) &&
-          memberName(shown) === "error" &&
-          !asksForError(test) &&
-          isInComponent(choice) &&
-          !isShownWhole(context, choice, shown)
-        ) {
+        if (hidesError(context, choice, { test, shown })) {
+          context.report({ node: choice, messageId: "hidden" });
+        }
+      },
+      LogicalExpression(choice) {
+        const { left: test, operator, right: shown } = choice;
+
+        if (operator === "&&" && hidesError(context, choice, { test, shown })) {
           context.report({ node: choice, messageId: "hidden" });
         }
       },

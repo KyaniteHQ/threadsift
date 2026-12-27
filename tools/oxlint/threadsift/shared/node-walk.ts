@@ -54,6 +54,18 @@ export function* nodesIn(
   for (const child of childrenOf(node)) yield* nodesIn(child, enters);
 }
 
+export function* typeNodes(type: Node): Generator<Node> {
+  yield type;
+
+  for (const [key, value] of Object.entries(type)) {
+    if (key === "parent") continue;
+
+    const values: ReadonlyArray<unknown> = Array.isArray(value) ? value : [value];
+
+    for (const each of values) if (isNode(each)) yield* typeNodes(each);
+  }
+}
+
 export function ownNodes(node: Node): Array<Node> {
   return [...nodesIn(node, (inner) => !isFunction(inner))];
 }
@@ -82,6 +94,14 @@ export function memberName(node: Node): string | null {
   return node.type === "MemberExpression" && !node.computed && node.property.type === "Identifier"
     ? node.property.name
     : null;
+}
+
+export function unwrapped(node: Node): Node {
+  return node.type === "TSAsExpression" ||
+    node.type === "TSSatisfiesExpression" ||
+    node.type === "ParenthesizedExpression"
+    ? unwrapped(node.expression)
+    : node;
 }
 
 export function calledName({ callee }: ESTree.CallExpression): string | null {

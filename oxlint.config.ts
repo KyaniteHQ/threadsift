@@ -109,7 +109,6 @@ export default defineConfig({
   rules: {
     ...PRESET_RULES,
     "threadsift/no-comments": "error",
-    "threadsift/one-pass-fill": "error",
     "threadsift/layer-imports": "error",
     "threadsift/no-await-before-rethrow": [
       "error",
@@ -217,7 +216,6 @@ export default defineConfig({
         "threadsift/refused-press": "error",
         "threadsift/settled-question": "error",
         "threadsift/single-flight": "error",
-        "threadsift/taken-ticket": "error",
         "threadsift/ticketed-state": "error",
         "threadsift/told-storage": "error",
         "threadsift/whole-answer": "error",
@@ -230,6 +228,10 @@ export default defineConfig({
         "threadsift/fetch-deadline": "error",
         "threadsift/kept-import": "error",
       },
+    },
+    {
+      files: ["src/**", "web/src/**", "extension/**"],
+      rules: { "threadsift/one-pass-fill": "error" },
     },
     {
       files: ["web/src/paste/PasteCard.tsx", "web/src/reader/Tags.tsx"],

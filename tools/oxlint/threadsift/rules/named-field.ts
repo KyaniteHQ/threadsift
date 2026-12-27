@@ -27,14 +27,13 @@ function checksInput(context: Context, { callee }: ESTree.CallExpression): boole
   return INPUT_SCHEMA.test(imported?.name ?? schema.name);
 }
 
-function holdsOneField(context: Context, { arguments: [given] }: ESTree.CallExpression): boolean {
+function checksFields(context: Context, call: ESTree.CallExpression): boolean {
+  const [given] = call.arguments;
   const input = given === undefined ? undefined : valueOf(context, given);
 
-  return (
-    input?.type === "ObjectExpression" &&
-    input.properties.length < 2 &&
-    input.properties.every(({ type }) => type === "Property")
-  );
+  return input?.type === "ObjectExpression"
+    ? input.properties.length > 1 || input.properties.some(({ type }) => type === "SpreadElement")
+    : checksInput(context, call);
 }
 
 function isLogged(node: Node): boolean {
@@ -43,26 +42,6 @@ function isLogged(node: Node): boolean {
     node.callee.type === "MemberExpression" &&
     node.callee.object.type === "Identifier" &&
     node.callee.object.name === "console"
-  );
-}
-
-function tellsMore(problem: Node): boolean {
-  const { parent } = problem;
-
-  if (parent?.type === "MemberExpression" && parent.object === problem) {
-    return parent.parent.type !== "ExpressionStatement";
-  }
-
-  if (parent?.type === "ChainExpression") return tellsMore(parent);
-
-  if (parent?.type === "CallExpression") return parent.callee !== problem && !isLogged(parent);
-
-  return (
-    parent?.type === "ReturnStatement" ||
-    parent?.type === "Property" ||
-    parent?.type === "ThrowStatement" ||
-    (parent?.type === "VariableDeclarator" && parent.init === problem) ||
-    (parent?.type === "ArrowFunctionExpression" && parent.body === problem)
   );
 }
 
@@ -76,6 +55,50 @@ function usesOf(context: Context, name: Identifier): ReadonlyArray<Identifier> {
       node.name === name.name &&
       node !== name &&
       definitionOf(context, node)?.node === declared,
+  );
+}
+
+const MAKES_TEXT = new Set(["String", "prettifyError", "stringify"]);
+
+const IGNORES = new Set(["ExpressionStatement", "IfStatement", "UnaryExpression"]);
+
+const PASSES_ON = new Set([
+  "ArrayExpression",
+  "ChainExpression",
+  "ConditionalExpression",
+  "LogicalExpression",
+  "SpreadElement",
+  "TemplateLiteral",
+]);
+
+const COUNTS = new Set(["length", "size"]);
+
+function tellsMore(context: Context, problem: Node): boolean {
+  const { parent } = problem;
+
+  if (parent === null || IGNORES.has(parent.type)) return false;
+
+  if (PASSES_ON.has(parent.type)) return tellsMore(context, parent);
+
+  if (parent.type === "MemberExpression" && parent.object === problem) {
+    return !COUNTS.has(memberName(parent) ?? "") && tellsMore(context, parent);
+  }
+
+  if (parent.type === "CallExpression") {
+    if (parent.callee === problem || MAKES_TEXT.has(calledName(parent) ?? "")) {
+      return tellsMore(context, parent);
+    }
+
+    return !isLogged(parent);
+  }
+
+  return (
+    parent.type !== "VariableDeclarator" ||
+    [...nodesIn(parent.id)].some(
+      (name) =>
+        name.type === "Identifier" &&
+        usesOf(context, name).some((use) => !contains(parent, use) && tellsMore(context, use)),
+    )
   );
 }
 
@@ -100,7 +123,7 @@ function namesProblem(context: Context, name: Identifier): boolean {
     uses.some((use) => wantsOnlyData(use)) ||
     uses.some(({ parent }) =>
       parent.type === "MemberExpression"
-        ? memberName(parent) === "error" && tellsMore(parent)
+        ? memberName(parent) === "error" && tellsMore(context, parent)
         : parent.type !== "UnaryExpression" && parent.type !== "ExpressionStatement",
     )
   );
@@ -120,7 +143,7 @@ function losesProblem(context: Context, check: Node): boolean {
   if (parent?.type === "AwaitExpression") return losesProblem(context, parent);
 
   if (parent?.type === "MemberExpression") {
-    return memberName(parent) !== "error" || !tellsMore(parent);
+    return memberName(parent) !== "error" || !tellsMore(context, parent);
   }
 
   if (parent?.type !== "VariableDeclarator") return parent?.type === "ExpressionStatement";
@@ -142,14 +165,14 @@ function catchAround(check: Node): ESTree.CatchClause | null {
   return null;
 }
 
-function swallowsProblem({ param, body }: ESTree.CatchClause): boolean {
+function swallowsProblem(context: Context, { param, body }: ESTree.CatchClause): boolean {
   return (
     param?.type !== "Identifier" ||
     ![...nodesIn(body)].some(
       (node) =>
         node.type === "Identifier" &&
         node.name === param.name &&
-        (tellsMore(node) || node.parent.type === "BinaryExpression"),
+        (tellsMore(context, node) || node.parent.type === "BinaryExpression"),
     )
   );
 }
@@ -174,12 +197,12 @@ export const namedFieldRule = defineRule({
 
         if (!TELLS.has(name) && !THROWS.has(name)) return;
 
-        if (!checksInput(context, call) || holdsOneField(context, call)) return;
+        if (!checksFields(context, call)) return;
 
         const caught = THROWS.has(name) ? catchAround(call) : null;
         const lost = TELLS.has(name)
           ? losesProblem(context, call)
-          : caught !== null && swallowsProblem(caught);
+          : caught !== null && swallowsProblem(context, caught);
 
         if (lost) context.report({ node: call, messageId: "unnamed" });
       },

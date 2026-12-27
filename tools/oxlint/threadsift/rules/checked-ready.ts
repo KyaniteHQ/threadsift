@@ -2,10 +2,12 @@ import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
 import { valueOf } from "../shared/browser-names.ts";
-import { calledName, isFunction, memberName, ownNodes } from "../shared/node-walk.ts";
+import { calledName, isFunction, memberName, ownNodes, unwrapped } from "../shared/node-walk.ts";
 import type { Node } from "../shared/node-walk.ts";
 
 const READY = "ready";
+
+const VALUE_DEPTH = 3;
 
 const TAGS = new Set(["kind", "status", "state"]);
 
@@ -57,6 +59,10 @@ function comparesNull(test: Node): boolean {
   );
 }
 
+function mayBeMissing(node: Node): boolean {
+  return node.type === "MemberExpression" && node.optional && node.object.type === "Identifier";
+}
+
 function standsIn(node: Node): boolean {
   if (node.type === "ConditionalExpression") {
     return (
@@ -67,28 +73,31 @@ function standsIn(node: Node): boolean {
   }
 
   if (node.type === "LogicalExpression" && node.operator !== "&&") {
-    return (
-      isEmpty(node.right) && ownNodes(node.left).some(({ type }) => type === "ChainExpression")
-    );
+    return isEmpty(node.right) && ownNodes(node.left).some((each) => mayBeMissing(each));
   }
 
   return answersEmpty(node);
 }
 
-function standInWithin(context: Context, content: Node): boolean {
-  const source = valueOf(context, content);
+function standInWithin(context: Context, content: Node, depth = VALUE_DEPTH): boolean {
+  return ownNodes(valueOf(context, content)).some((node) => {
+    if (standsIn(node)) return true;
 
-  return ownNodes(source).some((node) => standsIn(node));
+    return (
+      node.type === "Identifier" &&
+      depth > 0 &&
+      valueOf(context, node) !== node &&
+      standInWithin(context, node, depth - 1)
+    );
+  });
 }
 
 function claimsReady(property: ESTree.ObjectExpression["properties"][number]): boolean {
-  return (
-    property.type === "Property" &&
-    property.key.type === "Identifier" &&
-    TAGS.has(property.key.name) &&
-    property.value.type === "Literal" &&
-    property.value.value === READY
-  );
+  if (property.type !== "Property" || property.key.type !== "Identifier") return false;
+
+  const value = unwrapped(property.value);
+
+  return TAGS.has(property.key.name) && value.type === "Literal" && value.value === READY;
 }
 
 export const checkedReadyRule = defineRule({

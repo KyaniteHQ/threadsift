@@ -1,12 +1,14 @@
 import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
-import { definitionOf } from "../shared/bindings.ts";
+import { valueOf } from "../shared/browser-names.ts";
 import {
   bodyNodes,
   calledName,
   functionAround,
+  functionsAround,
   isFunction,
+  memberName,
   nodesIn,
   textOf,
 } from "../shared/node-walk.ts";
@@ -21,24 +23,36 @@ import {
 } from "../shared/state-setters.ts";
 import { requestIn } from "../shared/web-requests.ts";
 
-const CANCELS = /\bsignal\b|\bwithin\(|\.take\(\)/u;
-
 const SETTLERS = new Set(["then", "catch"]);
 
-function endsWhenReplaced(context: Context, read: ESTree.CallExpression): boolean {
-  return read.arguments.some((argument) => {
-    if (CANCELS.test(textOf(context, argument))) return true;
+function endsWithNext(context: Context, signal: Node): boolean {
+  const source = valueOf(context, signal);
 
-    if (argument.type !== "Identifier") return false;
+  if (source.type === "CallExpression") return calledName(source) === "take";
 
-    const definition = definitionOf(context, argument);
-
-    return (
-      definition?.node.type === "VariableDeclarator" &&
-      definition.node.init !== null &&
-      CANCELS.test(textOf(context, definition.node.init))
+  if (source.type === "ObjectExpression") {
+    return source.properties.some(
+      (property) => property.type === "Property" && endsWithNext(context, property.value),
     );
-  });
+  }
+
+  return (
+    source.type === "MemberExpression" &&
+    memberName(source) === "signal" &&
+    functionsAround(signal).some((owner) =>
+      bodyNodes(owner).some(
+        (node) =>
+          node.type === "ReturnStatement" &&
+          node.argument !== null &&
+          isFunction(node.argument) &&
+          textOf(context, node.argument).includes(`${textOf(context, source.object)}.abort(`),
+      ),
+    )
+  );
+}
+
+function endsWhenReplaced(context: Context, read: ESTree.CallExpression): boolean {
+  return read.arguments.some((argument) => endsWithNext(context, argument));
 }
 
 function settersIn(context: Context, owner: FunctionNode): Array<ESTree.CallExpression> {

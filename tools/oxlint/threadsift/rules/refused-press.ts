@@ -1,9 +1,9 @@
 import { defineRule } from "@oxlint/plugins";
-import type { ESTree } from "@oxlint/plugins";
+import type { Context, ESTree } from "@oxlint/plugins";
 
+import { calledAs } from "../shared/bindings.ts";
 import {
   bodyNodes,
-  calledName,
   contains,
   functionAround,
   isBefore,
@@ -12,24 +12,26 @@ import {
 } from "../shared/node-walk.ts";
 import type { FunctionNode, Node } from "../shared/node-walk.ts";
 
-const MARKS_FIELD = /^fail|^set\w*(?:Error|Problem|Refusal)$/u;
-
 const RESETS_RESULT = new Set(["clear", "refuse"]);
 
 function callsIn(node: Node): Array<ESTree.CallExpression> {
   return [...nodesIn(node)].filter((each) => each.type === "CallExpression");
 }
 
-function startsAction(node: Node): boolean {
-  if (node.type !== "CallExpression" || calledName(node) !== "run") return false;
+function startsAction(context: Context, node: Node): boolean {
+  if (node.type !== "CallExpression" || calledAs(context, node) !== "run") return false;
 
   const [action] = node.arguments;
 
   return action?.type === "Literal" && typeof action.value === "string";
 }
 
-function runsAfter(owner: FunctionNode, { alternate, consequent }: ESTree.IfStatement): boolean {
-  const starts = bodyNodes(owner).filter((node) => startsAction(node));
+function runsAfter(
+  context: Context,
+  owner: FunctionNode,
+  { alternate, consequent }: ESTree.IfStatement,
+): boolean {
+  const starts = bodyNodes(owner).filter((node) => startsAction(context, node));
 
   return starts.some(
     (node) =>
@@ -56,14 +58,11 @@ export const refusedPressRule = defineRule({
         const { consequent } = refusal;
         const owner = functionAround(refusal);
 
-        if (owner === null || !runsAfter(owner, refusal)) return;
+        if (owner === null || !runsAfter(context, owner, refusal)) return;
 
-        const called = callsIn(consequent).map((call) => calledName(call) ?? "");
+        const called = callsIn(consequent).map((call) => calledAs(context, call));
 
-        if (
-          called.some((name) => MARKS_FIELD.test(name)) &&
-          !called.some((name) => RESETS_RESULT.has(name))
-        ) {
+        if (called.length > 0 && !called.some((name) => RESETS_RESULT.has(name))) {
           context.report({ node: refusal, messageId: "left" });
         }
       },

@@ -1,14 +1,14 @@
 import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
-import { definitionOf } from "../shared/bindings.ts";
+import { calledAs, definitionOf, originalName } from "../shared/bindings.ts";
 import {
   calledName,
   functionAround,
   functionsAround,
   isFunction,
   leaves,
-  textOf,
+  typeNodes,
 } from "../shared/node-walk.ts";
 import type { FunctionNode, Node } from "../shared/node-walk.ts";
 import { requestIn, requestOf, settledCall } from "../shared/web-requests.ts";
@@ -19,9 +19,9 @@ interface Step {
   readonly kind: Request | "given";
 }
 
-const ACTION_TYPE = /\bTask\b/u;
+const ACTION = "Task";
 
-const ACTION_ANSWER = /\bPromise<.*\bOutcome\b/u;
+const ANSWER = "Outcome";
 
 const ACTION_STARTERS = new Set(["run", "start"]);
 
@@ -65,35 +65,35 @@ function neverReaches(first: Node, second: Node): boolean {
   return false;
 }
 
-function typeText(context: Context, node: Node | null | undefined): string {
-  return node === null || node === undefined ? "" : textOf(context, node);
+function namesType(context: Context, type: Node | null | undefined, wanted: string): boolean {
+  return (
+    type !== null &&
+    type !== undefined &&
+    [...typeNodes(type)].some(
+      (node) => node.type === "Identifier" && originalName(context, node) === wanted,
+    )
+  );
 }
 
 function isAction(context: Context, owner: FunctionNode): boolean {
-  if (ACTION_ANSWER.test(typeText(context, owner.returnType))) return true;
+  if (namesType(context, owner.returnType, ANSWER)) return true;
 
   const { parent } = owner;
 
-  if (
-    parent?.type === "CallExpression" &&
-    parent.callee.type === "Identifier" &&
-    ACTION_STARTERS.has(parent.callee.name)
-  ) {
+  if (parent?.type === "CallExpression" && ACTION_STARTERS.has(calledAs(context, parent))) {
     return true;
   }
 
   return [owner, ...functionsAround(owner)].some((each) => {
-    if (each !== owner && ACTION_TYPE.test(typeText(context, each.returnType))) return true;
+    if (each !== owner && namesType(context, each.returnType, ACTION)) return true;
 
     const holder = each.parent;
 
     if (holder?.type === "VariableDeclarator" && holder.id.type === "Identifier") {
-      return ACTION_TYPE.test(typeText(context, holder.id.typeAnnotation));
+      return namesType(context, holder.id.typeAnnotation, ACTION);
     }
 
-    return (
-      holder?.type === "CallExpression" && ACTION_TYPE.test(typeText(context, holder.typeArguments))
-    );
+    return holder?.type === "CallExpression" && namesType(context, holder.typeArguments, ACTION);
   });
 }
 
