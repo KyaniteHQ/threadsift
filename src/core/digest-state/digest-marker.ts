@@ -27,16 +27,12 @@ function setMarker(
     .where(and(eq(items.id, itemId), sql`${condition}`));
 }
 
-function whileDigestOpen() {
-  return hasOpenJob("digest");
-}
-
 export function markDigest(
   db: Database,
   itemId: number | Readonly<SQLWrapper>,
   failure: DigestFailure | null,
 ) {
-  return setMarker(db, itemId, failure, whileDigestOpen());
+  return setMarker(db, itemId, failure, hasOpenJob("digest"));
 }
 
 export function markerCleared(db: Database, itemId: number) {
@@ -66,7 +62,7 @@ export function markAttemptsSpent(
     db,
     sql`${job.itemId}`,
     failureOfLastTask(job.id),
-    and(whileDigestOpen(), closingOpensNoJob) ?? sql`0`,
+    and(hasOpenJob("digest"), closingOpensNoJob) ?? sql`0`,
   );
 }
 
@@ -87,6 +83,6 @@ export function keptNotUpdated(
 export function unusableInput(db: Database, itemId: number, failure: DigestFailure) {
   return [
     ...keptNotUpdated(db, itemId, failure),
-    setMarker(db, itemId, failure, and(whileDigestOpen(), providerSet()) ?? sql`0`),
+    setMarker(db, itemId, failure, and(hasOpenJob("digest"), providerSet()) ?? sql`0`),
   ] as const;
 }
