@@ -10,6 +10,7 @@ import { IMPORT_BATCH_RESOLVED } from "../web/src/base/write-deadlines.ts";
 import { runImport } from "../web/src/import/import-run.ts";
 import { fetchStandIn } from "./fetch-stand-in.ts";
 import { Instance } from "./instance.ts";
+import { outsideServer } from "./outside-server.ts";
 
 const LIST = "list-0123456789abcdef";
 const FRESH = {
@@ -107,7 +108,15 @@ describe("an Import that the web app runs against the Instance", () => {
 
 describe("the batches of an Import that the web app runs", () => {
   it("hold no more links to resolve than fit in the wait for one batch", async (t) => {
-    const instance = await Instance.start();
+    const outside = await outsideServer((url) =>
+      url.startsWith("https://t.co/")
+        ? Response.redirect(url.replace("t.co", "resolved.test"))
+        : new Response(null, { status: 404 }),
+    );
+
+    t.onTestFinished(outside.stop);
+
+    const instance = await Instance.start({ network: outside.network });
 
     t.onTestFinished(() => instance.close());
     await instance.setUp();

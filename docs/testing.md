@@ -38,7 +38,7 @@ For a change to a lease, a deletion, Restore, a migration, or a state with more 
 - A test database has the limits of D1, so a query that Cloudflare would refuse fails here too.
 - A test that needs an open job holds it open until the test acts, because polling can miss a short job.
 - Use the route when a caller can supply the input and see the result there. Call production code directly only for literal input to a parser or rule, for an adapter no route reaches, for a step that would contact an outside service, and to stage a race.
-- Reach no working Provider and no internet host. There are two exceptions: a saved X thread is checked with X's public oEmbed endpoint, and the bot release test asks `origin` for a tag that the clone lacks.
+- Reach no working Provider and no internet host. `tools/test-network-guard.ts` refuses each connection of a test process to a host outside the machine and then fails the test. Use a `.test` or `.invalid` name for a link that nobody has to answer, and `outsideServer` for one that needs an answer. The guard also refuses X's public oEmbed endpoint, but fails no test for it, because every saved X thread asks it. It does not see a child process: the bot release test asks `origin` for a tag that the clone lacks.
 - The suite needs Linux, `python3`, `curl` and `flock`. It also needs a machine name other than `localhost` that resolves only to the machine itself or to private addresses. A loopback entry in `/etc/hosts` is enough.
 
 ## Built Worker tests
