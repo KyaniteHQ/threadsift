@@ -40,7 +40,7 @@ const CITATION_TOKEN = new RegExp(String.raw`(\[${CITED_ID}\])`, "u");
 
 const CITATION_ALONE = new RegExp(String.raw`^\[(${CITED_ID})\]$`, "u");
 
-const CITATION_WITH_SPACE = new RegExp(String.raw`\s*\[${CITED_ID}\]`, "gu");
+const CITATION_WITH_SPACE = new RegExp(String.raw`(?<!\s)\s*\[${CITED_ID}\]`, "gu");
 
 const SOURCED_LINE = new RegExp(String.raw`^(.*?\S)\s*((?:\[${CITED_ID}\])+)$`, "u");
 

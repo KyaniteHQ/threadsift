@@ -230,7 +230,7 @@ export function hasKind<const Of extends Kind, Input extends { readonly provider
 }
 
 export function withoutTrailingSlashes(url: string): string {
-  return url.replace(/\/+$/u, "");
+  return url.replace(/(?<!\/)\/+$/u, "");
 }
 
 interface KeyScope {
