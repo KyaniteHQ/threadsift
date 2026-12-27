@@ -81,6 +81,7 @@ export interface BotOnlyDeclaration<Context, Job extends AiJob = AiJob> {
   readonly kind: string;
   readonly context: z.ZodType<Context>;
   readonly current: (context: Context) => SQLWrapper;
+  readonly holds: (context: Context) => SQLWrapper;
   readonly describe: (context: Context) => BotInstructions;
   readonly prepare: Prepare<BotAsk<Context>, Job>;
 }

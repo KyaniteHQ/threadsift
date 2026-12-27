@@ -1,6 +1,9 @@
+import { sql } from "drizzle-orm";
+
 import { refusedAi } from "../../../core/contract/ai-contract.ts";
 import { VERIFY_DEADLINE_MS } from "../../../core/contract/grok-bot-contract.ts";
 import { hasKind } from "../../../core/contract/provider-families.ts";
+import { evenIfOvertaken } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { whileOpen } from "../../../core/library-hold/restore-hold.ts";
 import type { Closed } from "../../../core/library-hold/restore-hold.ts";
@@ -23,7 +26,7 @@ async function verifiedByBot(
     ports,
     sample,
     VERIFY_OWNER,
-    { deadlineMs: VERIFY_DEADLINE_MS },
+    { deadlineMs: VERIFY_DEADLINE_MS, holds: evenIfOvertaken(sql`1`) },
     signal,
   );
 
