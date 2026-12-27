@@ -2,8 +2,7 @@ import { useState } from "react";
 import type { FocusEvent } from "react";
 
 import { shownUrl } from "../../../src/core/contract/link-place.ts";
-import { DISMISS_LABEL, RETRY_LABEL } from "../base/text.ts";
-import { PASTE_OPEN } from "../base/text.ts";
+import { DISMISS_LABEL, PASTE_OPEN, RETRY_LABEL } from "../base/text.ts";
 import { useAfter } from "../base/use-form.ts";
 import { Icon } from "../kit/Icon.tsx";
 import { WaitText } from "../kit/WaitText.tsx";

@@ -39,11 +39,8 @@ export function retryTargetOf({ retry, originalUrl, id }: Readonly<Item>): SaveT
       return { kind: "digest", url: originalUrl, id };
     case "paste":
       return { kind: "paste", url: originalUrl };
-    default: {
-      const exhaustive: never = retry;
-
-      return exhaustive;
-    }
+    default:
+      return retry satisfies never;
   }
 }
 
