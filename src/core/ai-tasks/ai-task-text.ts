@@ -3,7 +3,13 @@ import type { SQL } from "drizzle-orm";
 
 import type { Database } from "../kernel/database.ts";
 import { aiTasks, digests, items } from "../schema/schema.ts";
-import { LEFTOVER_DROPPED, LEFTOVER_TEXT, TEXT_DROPPED, UNANSWERED } from "./ai-task-state.ts";
+import {
+  ENDED,
+  LEFTOVER_DROPPED,
+  LEFTOVER_TEXT,
+  TEXT_DROPPED,
+  UNANSWERED,
+} from "./ai-task-state.ts";
 
 export function leftoverTextsCleared(db: Database, limit: number) {
   const leftover = db
@@ -70,7 +76,7 @@ export function sentRepliesCleared(db: Database, itemId: number, replyIds: Reado
     .update(aiTasks)
     .set({
       ...TEXT_DROPPED,
-      result: sql`case when ${aiTasks.state} in ('done', 'failed') and ${not(inArray(aiTasks.id, digested))} then null else ${aiTasks.result} end`,
+      result: sql`case when ${ENDED} and ${not(inArray(aiTasks.id, digested))} then null else ${aiTasks.result} end`,
     })
     .where(
       and(
