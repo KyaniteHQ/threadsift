@@ -204,7 +204,7 @@ describe("a Restore of a zip that no Export wrote", () => {
     const droppable = new Set(
       source.database.rows(ColumnSchema, UNNOTICED).map(({ table, name }) => `${table}.${name}`),
     );
-    const target = await Instance.start();
+    let target = await Instance.start();
     const taken: Array<string> = [];
 
     const tried = async (what: string, changed: Entries) => {
@@ -212,7 +212,12 @@ describe("a Restore of a zip that no Export wrote", () => {
 
       const { state } = await settledRestore(target, ["done", "failed", "paused"]);
 
-      if (state !== "failed") taken.push(`${what} is ${state}`);
+      if (state === "failed") return;
+
+      taken.push(`${what} is ${state}`);
+      await target.close();
+      target = await Instance.start();
+      await target.setUp();
     };
 
     try {
