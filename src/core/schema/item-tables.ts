@@ -19,6 +19,7 @@ import {
   SOURCE_OF_KIND,
 } from "../contract/item-contract.ts";
 import { READING_PROGRESS_MAX, READING_PROGRESS_MIN } from "../contract/reading-progress.ts";
+import type { StoredAddress } from "../contract/stored-address.ts";
 import { DAY_MS } from "../contract/time-units.ts";
 import { X_READ_NOTES } from "../contract/x-read-note.ts";
 import { tags, topics } from "./catalog-tables.ts";
@@ -53,8 +54,8 @@ export const items = sqliteTable(
     id: integer("id").primaryKey({ autoIncrement: true }),
     source: text("source", { enum: SOURCES }).notNull(),
     kind: text("kind", { enum: KINDS }).notNull(),
-    normalizedUrl: text("normalized_url").notNull().unique(),
-    originalUrl: text("original_url").notNull(),
+    normalizedUrl: text("normalized_url").$type<StoredAddress>().notNull().unique(),
+    originalUrl: text("original_url").$type<StoredAddress>().notNull(),
     savedAt: integer("saved_at").notNull(),
     title: text("title"),
     author: text("author"),

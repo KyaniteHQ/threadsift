@@ -12,6 +12,7 @@ import type {
   JobState,
   WaitReason,
 } from "../contract/job-contract.ts";
+import type { FreshAddress } from "../contract/stored-address.ts";
 import { resultsOf } from "../kernel/batch-results.ts";
 import type { ResultOf } from "../kernel/batch-results.ts";
 import type { Database } from "../kernel/database.ts";
@@ -141,7 +142,7 @@ function queuedRow(
 }
 
 type ItemOpening =
-  | { readonly kind: IntakeJobKind; readonly address: string | Readonly<SQLWrapper> }
+  | { readonly kind: IntakeJobKind; readonly address: FreshAddress | SQL }
   | {
       readonly kind: Exclude<JobKindAbout<"item">, IntakeJobKind>;
       readonly address?: undefined;
