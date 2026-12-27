@@ -13,6 +13,8 @@ const TreeSchema = z.object({
   tree: z.array(z.object({ path: z.string(), type: z.string(), sha: z.string() })),
 });
 
+type Tree = z.infer<typeof TreeSchema>;
+
 type Request = Readonly<ReturnType<typeof vaultRequest>>;
 
 const TEXT = new TextEncoder();
@@ -29,7 +31,7 @@ export async function vaultTree(request: Request, branch: string): Promise<Vault
     await request.read(`/git/ref/heads/${encodeURIComponent(branch)}`, VaultRefSchema)
   ).object.sha;
   const root = (await request.read(`/git/commits/${parent}`, CommitSchema)).tree.sha;
-  const trees = new Map<string, Promise<z.infer<typeof TreeSchema>>>();
+  const trees = new Map<string, Promise<Tree>>();
   const read = (sha: string) => {
     const held = trees.get(sha);
     if (held !== undefined) return held;
@@ -37,10 +39,7 @@ export async function vaultTree(request: Request, branch: string): Promise<Vault
     trees.set(sha, pending);
     return pending;
   };
-  async function at(
-    sha: string,
-    parts: ReadonlyArray<string>,
-  ): Promise<z.infer<typeof TreeSchema>["tree"]> {
+  async function at(sha: string, parts: ReadonlyArray<string>): Promise<Tree["tree"]> {
     const tree = await read(sha);
     if (tree.truncated) throw vaultFailure("invalid-response");
     const [next, ...rest] = parts;

@@ -28,6 +28,8 @@ import { NEW_VAULT_CLAIM, VAULT_CLOCK, vaultFolderIdleAt } from "./vault-state.t
 
 type VaultPorts = Pick<Ports, "db" | "secrets" | "vaultFolder">;
 
+type GithubVerifyInput = Readonly<Exclude<VaultVerifyInput, { mode: "folder" }>>;
+
 async function readSaved(db: Database) {
   const [row] = await db.select().from(vaultSettings);
   return row === undefined ? null : savedVault(row);
@@ -136,11 +138,7 @@ export async function removeVaultSettings(ports: VaultPorts) {
   return removed ? readVaultSettings(ports) : refused("vault-busy");
 }
 
-async function savedToken(
-  db: Database,
-  secrets: Sealer,
-  input: Readonly<Exclude<VaultVerifyInput, { mode: "folder" }>>,
-) {
+async function savedToken(db: Database, secrets: Sealer, input: GithubVerifyInput) {
   const saved = await readSaved(db);
   if (
     saved?.mode !== "github" ||
@@ -154,7 +152,7 @@ async function savedToken(
 
 async function verifyGithub(
   ports: VaultPorts & Pick<Ports, "network">,
-  input: Readonly<Exclude<VaultVerifyInput, { mode: "folder" }>>,
+  input: GithubVerifyInput,
   signal: AbortSignal,
 ) {
   if (ports.secrets === null) return refused("secret-missing");

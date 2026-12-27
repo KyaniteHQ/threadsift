@@ -37,6 +37,10 @@ export class VaultFailure extends Error {
   }
 }
 
+export function failedFor(error: unknown, ...reasons: ReadonlyArray<FailureReason>): boolean {
+  return error instanceof VaultFailure && reasons.includes(error.reason);
+}
+
 export function vaultFailure(reason: FailureReason): VaultFailure {
   return new VaultFailure({ reason, until: null, status: null });
 }

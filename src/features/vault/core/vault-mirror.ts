@@ -6,7 +6,7 @@ import { VaultFileConflict } from "../../../core/kernel/vault-target.ts";
 import type { VaultTarget } from "../../../core/kernel/vault-target.ts";
 import { dueVaultNotes, dueVaultNotesOf } from "../../../core/vault-queue/vault-queue.ts";
 import type { PendingVaultNote } from "../../../core/vault-queue/vault-queue.ts";
-import { VaultFailure, vaultFailure } from "./vault-failure.ts";
+import { VaultFailure, failedFor, vaultFailure } from "./vault-failure.ts";
 import { vaultFiles } from "./vault-files.ts";
 import { requeueItemNotes } from "./vault-item-notes.ts";
 import { openVaultTarget } from "./vault-open-target.ts";
@@ -67,7 +67,7 @@ async function publishCurrent(
       if (remaining.length < pending.length) await publishCurrent(input, remaining);
       return;
     }
-    if (!(error instanceof VaultFailure) || error.reason !== "stale") throw error;
+    if (!failedFor(error, "stale")) throw error;
     const remaining = await currentVaultNotes(input.ports.db, input.lease, pending);
     report("vault-write-stale", {
       claim: input.lease.claim,
@@ -118,10 +118,7 @@ async function drain(
 }
 
 function failureWait(lease: Readonly<VaultLease>, cause: unknown): number | null {
-  if (
-    cause instanceof VaultFailure &&
-    (cause.reason === "stale" || cause.reason === "branch-moved")
-  ) {
+  if (failedFor(cause, "stale", "branch-moved")) {
     report("vault-write-stale", { claim: lease.claim });
     return null;
   }
@@ -144,9 +141,7 @@ async function rebuildingDrain(
   try {
     await drain(ports, lease, signal);
   } catch (error) {
-    if (!(error instanceof VaultFailure) || error.reason !== "branch-moved" || attempt >= 2) {
-      throw error;
-    }
+    if (!failedFor(error, "branch-moved") || attempt >= 2) throw error;
     await pause(REBUILD_WAIT_MS);
     await rebuildingDrain(ports, lease, signal, attempt + 1);
   }
@@ -163,7 +158,7 @@ export async function mirrorVault(ports: JobPorts): Promise<void> {
     await rebuildingDrain(ports, lease, signal, 0);
   } catch (error) {
     until = failureWait(lease, error);
-    limited = error instanceof VaultFailure && error.reason === "rate-limited";
+    limited = failedFor(error, "rate-limited");
   } finally {
     await bestEffort(
       { event: "vault-lease-not-released", fields: { claim: lease.claim } },
