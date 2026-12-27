@@ -4,6 +4,8 @@ import { TEXT } from "./text.ts";
 
 type SaveAction = "open-item" | "settings" | "retry" | "none";
 
+export type Badge = "none" | "saved" | "not-saved";
+
 type SavedState = Extract<SaveState, { readonly itemUrl: string }>;
 
 type StateOf<State, Kind> = State extends { readonly kind: infer Of }
@@ -19,7 +21,7 @@ type ActionOf<State extends SaveState> = State extends SavedState
 interface SaveStateFacts<Action extends SaveAction> {
   readonly text: string;
   readonly tone: Tone;
-  readonly badge: string;
+  readonly badge: Badge;
   readonly action: Action;
   readonly leavesRedditUnknown: boolean;
 }
@@ -33,14 +35,14 @@ function notSaved<Action extends Exclude<SaveAction, "open-item">>(
   action: Action,
   reddit: Readonly<Pick<SaveStateFacts<Action>, "leavesRedditUnknown">>,
 ): SaveStateFacts<Action> {
-  return { text, tone: "warn", badge: TEXT.badgeNotSaved, action, ...reddit };
+  return { text, tone: "warn", badge: "not-saved", action, ...reddit };
 }
 
 function savedWithWarning(text: string): SaveStateFacts<"open-item"> {
   return {
     text,
     tone: "warn",
-    badge: TEXT.badgeSaved,
+    badge: "saved",
     action: "open-item",
     leavesRedditUnknown: true,
   };
@@ -50,14 +52,14 @@ export const SAVE_STATE_FACTS = {
   saving: {
     text: TEXT.saving,
     tone: "plain",
-    badge: "",
+    badge: "none",
     action: "none",
     leavesRedditUnknown: false,
   },
   saved: {
     text: TEXT.saved,
     tone: "ok",
-    badge: TEXT.badgeSaved,
+    badge: "saved",
     action: "open-item",
     leavesRedditUnknown: true,
   },

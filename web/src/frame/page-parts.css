@@ -68,7 +68,7 @@
 :is([data-style="desk"], [data-style="gallery"])
   :where(.door, .pg:not([data-column="settings"]))
   :is(.field:has(input:focus-visible), .field-area:focus-visible) {
-  outline: none;
+  outline-color: transparent;
   box-shadow: 0 var(--hw) 0 var(--acc-ink);
 }
 .pg .noresults {

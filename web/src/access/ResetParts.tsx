@@ -74,10 +74,13 @@ export function ResetChoices({
   defaultChecked?: boolean;
   disabled: boolean;
 }>) {
+  const id = useId();
+
   return (
     <div>
-      <label className="tok-scope-name">
+      <label className="tok-scope-name" htmlFor={id}>
         <input
+          id={id}
           type="checkbox"
           ref={revokeBox}
           defaultChecked={defaultChecked}

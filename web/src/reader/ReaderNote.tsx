@@ -14,7 +14,7 @@ import { fetchNote, offersFetchRetry, rejectsToken } from "../paste/paste-card.t
 import { retryTargetOf } from "../paste/use-paste.ts";
 import type { SaveTarget } from "../store/api.ts";
 import type { CommentsSection } from "./reader-sections.ts";
-import { MAKE_DIGEST, UNFILTERED_NOTES } from "./reader-text.ts";
+import { MAKE_DIGEST } from "./reader-text.ts";
 
 function noteTextOf(item: Readonly<Item>): string | null {
   if (rejectsToken(item)) return null;
@@ -75,7 +75,15 @@ type CommentNoteProps = Readonly<
   }
 >;
 
-function useCommentAction({ item, action, note, tryAgain, heading, announce }: CommentNoteProps) {
+function useCommentAction({
+  item,
+  action,
+  note,
+  running,
+  tryAgain,
+  heading,
+  announce,
+}: CommentNoteProps) {
   const { guard, busy } = useGuard();
   const [error, setError] = useState<NoticeKey | null>(null);
   const pressed = useRef(false);
@@ -83,8 +91,8 @@ function useCommentAction({ item, action, note, tryAgain, heading, announce }: C
     if (!pressed.current || action === "digest") return;
     pressed.current = false;
     heading.current?.focus();
-    if (note === UNFILTERED_NOTES.pending) announce(note);
-  }, [action, note, heading, announce]);
+    if (running && note !== null) announce(note);
+  }, [action, note, running, heading, announce]);
   const run = useCallback(() => {
     guard(async () => {
       pressed.current = true;

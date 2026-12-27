@@ -5,6 +5,7 @@ import type { ModelOption } from "../../../src/core/contract/ai-settings-contrac
 import { clearOnEscape } from "../base/clear-on-escape.ts";
 import { filled } from "../base/filled.ts";
 import { SETTING_BOX, SETTING_NOTE } from "../kit/SettingParts.tsx";
+import { SettledAnnouncement } from "../kit/SettledAnnouncement.tsx";
 import { AI_TEXT, modelMatchCount } from "./ai-text.ts";
 
 export const MODEL_FILTER_OVER = 20;
@@ -74,6 +75,7 @@ export function ModelFilter({
   change: (query: string) => void;
 }>) {
   const id = useId();
+  const count = countText(matches, shown);
 
   const edit = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
@@ -106,9 +108,8 @@ export function ModelFilter({
           onKeyDown={press}
         />
       </div>
-      <output className={matches === 0 || matches > shown ? SETTING_NOTE : "vh"} htmlFor={id}>
-        {countText(matches, shown)}
-      </output>
+      {matches === 0 || matches > shown ? <p className={SETTING_NOTE}>{count}</p> : null}
+      <SettledAnnouncement text={count} />
     </div>
   );
 }

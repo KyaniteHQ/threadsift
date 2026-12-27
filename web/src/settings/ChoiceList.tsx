@@ -79,9 +79,12 @@ function ChoiceRow({
   disabled,
   change,
 }: RowProps & { readonly choice: Choice; readonly checked: boolean }) {
+  const id = useId();
+
   return (
-    <label className={inline ? CHOICE : ROW} data-choice>
+    <label className={inline ? CHOICE : ROW} htmlFor={id} data-choice>
       <input
+        id={id}
         type="radio"
         className={inline ? "st-in" : "m-0 flex-none"}
         name={name}
