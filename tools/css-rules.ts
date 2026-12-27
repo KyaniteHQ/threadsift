@@ -7,8 +7,11 @@ type Check = (rule: SheetRule, rules: ReadonlyArray<SheetRule>) => Array<Finding
 const FORCED = /forced-colors:\s*active/u;
 const PSEUDO_BOX = /::(?:before|after)$/u;
 const SCROLLS = /\b(?:auto|scroll)\b/u;
-const PLAIN_VH = /(?<![\w.-])\d*\.?\d+vh\b/u;
-const FADES_THEME = /^(?:all|background(?:-color)?|color|fill)\b|^(?:var\(--dur|\d)/u;
+const PLAIN_VH = /(?<![\w.-])\d*\.?\d+vh\b/iu;
+const FADES_THEME =
+  /^(?:all|background(?:-color)?|color|fill|stroke)\b|^(?:var\(--(?:dur|ease)|\.?\d|ease|linear|cubic-bezier|steps)/u;
+const HIDES = /^overflow(?:-(?:x|y|block|inline))?$/u;
+const REPAINTS = /^(?:background|border|outline|box-shadow|content|display|forced-color-adjust)\b/u;
 const SYSTEM_GROUND =
   /\b(?:ActiveText|ButtonText|CanvasText|Highlight|LinkText|Mark|SelectedItem)\b/u;
 const GROUND = /^(?:none|transparent)$|\b(?:gradient|url)\(|^var\(--(?:bg|surface|topic)\b/u;
@@ -21,15 +24,15 @@ const SELECTOR_PART = /[.#]?[\w-]+|\[[^\]]*\]|:{1,2}[\w-]+(?:\([^)]*\))?/gu;
 
 const UTILITIES: ReadonlyArray<readonly [utility: RegExp, message: string]> = [
   [
-    /(?<![\w-])(?:overflow(?:-[xy])?-hidden|truncate)(?![\w-])/gu,
+    /(?<![\w-])(?:overflow(?:-[xy])?-hidden|truncate)(?![\w-])|\boverflow(?:-?[xy])?:\s*["'`]?hidden\b/giu,
     "clips with overflow: hidden, a box that focus and text links can still scroll. Use the clip utilities",
   ],
   [
-    /(?<![\w-])(?:min-|max-)?h-screen(?![\w-])|\[[^\]\s]*\dvh[^\]\s]*\]/gu,
+    /(?<![\w-])(?:min-|max-)?h-screen(?![\w-])|(?<=["'`[][^"'`\]\n]*)(?<![\w.])\d+(?:\.\d+)?vh\b/gu,
     "uses vh, which counts the space behind a phone's toolbars. Use dvh or svh",
   ],
   [
-    /(?<![\w-])transition-(?:all|colors)(?![\w-])/gu,
+    /(?<![\w-])transition-(?:all|colors)(?![\w-])|\btransition(?:Property)?:\s*["'`]?(?:all|background|color|fill|stroke)\b|\btransition-\[(?:all|background|color|fill|stroke)\b/gu,
     "fades a theme colour, so text and ground disagree while the Theme switches. Fade opacity, or a registered property that only hover changes",
   ],
 ];
@@ -76,12 +79,21 @@ const valueFinding = (
   message: string,
 ): Finding => [at, `${selectors.join(", ")} { ${name}: ${value} }`, message];
 
-const hiddenOverflow: Check = (rule) =>
+const scrollsToo = (selector: string, rule: SheetRule, rules: ReadonlyArray<SheetRule>) =>
+  rules.some(
+    (other) =>
+      other.declarations.some(({ name, value }) => HIDES.test(name) && SCROLLS.test(value)) &&
+      appliesWith(other, rule, selector),
+  );
+
+const hiddenOverflow: Check = (rule, rules) =>
   rule.declarations.flatMap((declaration) =>
-    declaration.name === "overflow" &&
+    HIDES.test(declaration.name) &&
     /\bhidden\b/u.test(declaration.value) &&
     !SCROLLS.test(declaration.value) &&
-    valueOf(rule, "scrollbar-gutter") === undefined
+    valueOf(rule, "scrollbar-gutter") === undefined &&
+    (declaration.name === "overflow" ||
+      !rule.selectors.every((selector) => scrollsToo(selector, rule, rules)))
       ? [
           valueFinding(
             rule,
@@ -169,7 +181,7 @@ const forcedGround: Check = (rule) => {
   return isForced(rule) &&
     ground !== undefined &&
     valueOf(rule, "color") !== undefined &&
-    valueOf(rule, "forced-color-adjust") === undefined &&
+    valueOf(rule, "forced-color-adjust") !== "none" &&
     !rule.selectors.every((selector) => PSEUDO_BOX.test(selector))
     ? [
         valueFinding(
@@ -189,10 +201,11 @@ const vanishingMark: Check = (rule, rules) => {
 
   return rule.selectors.flatMap((selector) =>
     !PSEUDO_BOX.test(selector) ||
-    valueOf(rule, "forced-color-adjust") !== undefined ||
+    valueOf(rule, "forced-color-adjust") === "none" ||
     rules.some(
       (other) =>
         isForced(other) &&
+        other.declarations.some(({ name }) => REPAINTS.test(name)) &&
         other.selectors.some(
           (candidate) =>
             candidate === selector ||

@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 
 import { describe, it } from "vitest";
 
-import { faceFileProblems } from "../tools/check-font-faces-css.ts";
+import { capProblems, faceFileProblems } from "../tools/check-font-faces-css.ts";
+import { fontMetricsOf } from "../tools/font-metrics.ts";
 import { lengthProblems } from "../tools/length-rules.ts";
 
 const sheet = (text: string, path = "a.css") => ({ path, text });
@@ -75,6 +76,9 @@ describe("the length check refuses a distance, text size or corner that no token
   });
 });
 
+const face = (overrides: string) =>
+  `@font-face { font-family: Low; src: url(./low.woff2); ${overrides} }`;
+
 describe("the font face check follows a face of our own to its files", () => {
   it("refuses a file that the package does not have", () => {
     const cutive = readFileSync(
@@ -93,6 +97,34 @@ describe("the font face check follows a face of our own to its files", () => {
         (path) => !path.endsWith("cutive-latin-400-normal.woff2"),
       ),
       ["cutive.css: @fontsource/cutive/files/cutive-latin-400-normal.woff2 does not exist"],
+    );
+  });
+
+  it("refuses a face whose capitals sit off the middle of the line", () => {
+    const metrics = fontMetricsOf(
+      readFileSync(
+        new URL(
+          "../node_modules/@fontsource/cutive/files/cutive-latin-400-normal.woff2",
+          import.meta.url,
+        ),
+      ),
+    );
+
+    assert.match(
+      capProblems(
+        "Face low",
+        face("ascent-override: 60%; descent-override: 70%"),
+        () => metrics,
+      )[0] ?? "",
+      /^Face low: its capitals sit 0\.\d+em above the middle/u,
+    );
+    assert.match(
+      capProblems(
+        "Face low",
+        face("ascent-override: 130%; descent-override: 10%"),
+        () => metrics,
+      )[0] ?? "",
+      /below the middle/u,
     );
   });
 });

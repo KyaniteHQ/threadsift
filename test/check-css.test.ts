@@ -6,6 +6,19 @@ const problemsOf = (text: string) => cssProblems([{ path: "a.css", text }], []);
 
 const REFUSED = [
   [".card { overflow: hidden }", "Use clip"],
+  [".card { overflow-x: hidden }", "Use clip"],
+  [".row { overflow-x: auto; overflow-y: clip }\n.card { overflow-y: hidden }", "Use clip"],
+  [".hero { --tall: 50VH }", "Use dvh"],
+  [".tab { transition: ease 0.2s }", "Theme switch"],
+  [".tab { transition-property: opacity, stroke }", "Theme switch"],
+  [
+    '.dot::after { content: ""; background: red }\n@media (forced-colors: active) { .dot::after { width: 2px } }',
+    "forced colours remove",
+  ],
+  [
+    "@media (forced-colors: active) { .tab { forced-color-adjust: auto; background: Highlight; color: HighlightText } }",
+    "forced-color-adjust",
+  ],
   [".hero { height: calc(60vh - 2px) }", "Use dvh"],
   [".tab { transition: opacity 1s, background-color 1s }", "Theme switch"],
   [".tab { transition: var(--dur-fade) }", "Theme switch"],
@@ -36,6 +49,7 @@ it.each(REFUSED)("refuses %s", (text, message) => {
 
 const ACCEPTED = [
   ".card { overflow: clip } .measure { overflow: hidden; scrollbar-gutter: stable }",
+  ".md pre { overflow-x: auto; overflow-y: clip }\n.md .folded pre { overflow-y: hidden }",
   ".hero { height: 60dvh; --vh-share: var(--vh) }",
   ".tab { transition: opacity 1s, --button-hover var(--dur-fade) }",
   ".app :is(.side, .log) { position: sticky }\n.app[data-wide] .log { overflow-y: auto; scrollbar-gutter: auto }",
@@ -57,10 +71,23 @@ it("names the line and the whole selector of a nested rule", () => {
   ]);
 });
 
-it("reads the utilities of a component", () => {
-  const text = `<p className="truncate" />\n<p className="overflow-x-clip min-h-[40dvh]" />`;
-
+it.each([
+  ['<p className="truncate" />', "truncate"],
+  ['<p className="phone:overflow-y-hidden!" />', "overflow-y-hidden"],
+  ['<p style={{ overflowX: "hidden" }} />', "overflowX"],
+  ['<p className="[overflow:hidden]" />', "overflow:hidden"],
+  ["<p style={{ height: `calc(70vh - 2px)` }} />", "70vh"],
+  ['const TALL = "max-h-[50vh]";', "50vh"],
+  ['<p className="transition-[color,opacity]" />', "transition-"],
+  ['<p style={{ transition: "background 1s" }} />', "transition"],
+])("refuses %s in a component", (text, found) => {
   expect(cssProblems([], [{ path: "a.tsx", text }])).toStrictEqual([
-    expect.stringMatching(/^a\.tsx:1: truncate: /u),
+    expect.stringContaining(`a.tsx:1: ${found}`),
   ]);
+});
+
+it("accepts the clip utilities and window units that follow the toolbars", () => {
+  const text = `<p className="overflow-x-clip min-h-[40dvh] transition-opacity" style={{ height: "4svh" }} />`;
+
+  expect(cssProblems([], [{ path: "a.tsx", text }])).toStrictEqual([]);
 });

@@ -131,7 +131,13 @@ export function capProblems(
 
       return [(metrics.capHeight - ascent + descent) / 2];
     });
-  const worst = heights.toSorted((one, other) => Math.abs(other) - Math.abs(one))[0] ?? 0;
+  const worst = heights.toSorted((one, other) => Math.abs(other) - Math.abs(one))[0];
+
+  if (worst === undefined) {
+    return [
+      `${name}: none of its files tells the height of its capitals, so its place in the line is unknown`,
+    ];
+  }
 
   return Math.abs(worst) <= CAPS_OFF_CENTRE
     ? []
