@@ -1,28 +1,75 @@
 import { defineRule } from "@oxlint/plugins";
-import type { ESTree } from "@oxlint/plugins";
+import type { Context, ESTree } from "@oxlint/plugins";
 
-const LISTS = new Set(["menu", "ol", "ul"]);
+import { constantOf, propertyOf, valueAt } from "../shared/constants.ts";
 
-const nameOf = (element: ESTree.JSXOpeningElement) =>
-  element.name.type === "JSXIdentifier" ? element.name.name : "";
+const LISTS = new Set<unknown>(["menu", "ol", "ul"]);
+const NOTHING = new Set<unknown>(["", "undefined", null]);
 
-const valueOf = (element: ESTree.JSXOpeningElement, name: string) => {
-  const attribute = element.attributes.find(
+const isList = (node: ESTree.Node): boolean =>
+  node.type === "ConditionalExpression"
+    ? isList(node.consequent) || isList(node.alternate)
+    : node.type === "Literal" && LISTS.has(node.value);
+
+const isNothing = (node: ESTree.Node) =>
+  (node.type === "Literal" && NOTHING.has(node.value)) ||
+  (node.type === "Identifier" && NOTHING.has(node.name));
+
+function rendersList(context: Context, { name }: ESTree.JSXOpeningElement): boolean {
+  if (name.type !== "JSXIdentifier") return false;
+
+  if (LISTS.has(name.name)) return true;
+
+  const value = valueAt(context, name, name.name);
+
+  return value !== null && isList(constantOf(context, value));
+}
+
+function attributeOf(element: ESTree.JSXOpeningElement, name: string) {
+  return element.attributes.find(
     (each) =>
       each.type === "JSXAttribute" && each.name.type === "JSXIdentifier" && each.name.name === name,
   );
+}
 
-  return attribute?.type === "JSXAttribute" && attribute.value?.type === "Literal"
-    ? attribute.value.value
-    : null;
-};
+function hasValue(element: ESTree.JSXOpeningElement, name: string): boolean {
+  const attribute = attributeOf(element, name);
+
+  if (attribute?.type !== "JSXAttribute" || attribute.value === null) return false;
+
+  const { value } = attribute;
+
+  return !isNothing(value.type === "JSXExpressionContainer" ? value.expression : value);
+}
 
 function isHidden(node: ESTree.Node | null): boolean {
   if (node === null) return false;
 
+  if (node.type !== "JSXElement") return isHidden(node.parent);
+
+  const attribute = attributeOf(node.openingElement, "aria-hidden");
+  const value = attribute?.type === "JSXAttribute" ? attribute.value : undefined;
+
   return (
-    (node.type === "JSXElement" && valueOf(node.openingElement, "aria-hidden") === "true") ||
+    value === null ||
+    (value?.type === "Literal" && value.value === "true") ||
+    (value?.type === "JSXExpressionContainer" &&
+      value.expression.type === "Literal" &&
+      value.expression.value === true) ||
     isHidden(node.parent)
+  );
+}
+
+function givesRole(properties: ESTree.Node | undefined): boolean {
+  return (
+    properties?.type === "ObjectExpression" &&
+    properties.properties.some(
+      (property) =>
+        property.type === "Property" &&
+        property.key.type === "Identifier" &&
+        property.key.name === "role" &&
+        !isNothing(property.value),
+    )
   );
 }
 
@@ -34,16 +81,27 @@ export const listRoleRule = defineRule({
         'Ask for role="list" on every list, because Safari takes the list away from a screen reader once CSS removes its markers.',
     },
     messages: {
-      role: 'Add role="list" to this <{{name}}>. The app\'s CSS removes list markers, and Safari then stops telling a screen reader that this is a list and how long it is.',
+      role: 'Add role="list" to this list. The app\'s CSS removes list markers, and Safari then stops telling a screen reader that this is a list and how long it is.',
     },
   },
   createOnce(context) {
     return {
       JSXOpeningElement(node) {
-        const name = nameOf(node);
+        if (rendersList(context, node) && !hasValue(node, "role") && !isHidden(node.parent)) {
+          context.report({ node, messageId: "role" });
+        }
+      },
+      CallExpression(node) {
+        const [type, properties] = node.arguments;
+        const name = node.callee.type === "Identifier" ? node.callee.name : propertyOf(node.callee);
 
-        if (LISTS.has(name) && valueOf(node, "role") === null && !isHidden(node.parent)) {
-          context.report({ node, messageId: "role", data: { name } });
+        if (
+          name === "createElement" &&
+          type !== undefined &&
+          isList(constantOf(context, type)) &&
+          !givesRole(properties)
+        ) {
+          context.report({ node, messageId: "role" });
         }
       },
     };
