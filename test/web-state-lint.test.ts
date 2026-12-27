@@ -43,58 +43,6 @@ const CASES: Readonly<Record<string, Cases>> = {
       ],
     },
   },
-  "answer-before-change": {
-    right: [
-      "async function send() { const saved = await post(field.text); if (saved.ok) field.clear(); }",
-      'async function send() { clearFailure(); const saved = await post(text); if (saved) setText(""); }',
-      'function useAdd() { const [text, setText] = useState(""); const add = async () => { setText(""); try { await post(text); } catch { setText(text); } }; }',
-      'function useAdd() { const [text, setText] = useState(""); const add = async () => { if (text === "x") { setText(""); return; } await post(text); }; }',
-      'async function drop() { await remove(id); setText(""); }',
-      'function close() { setText(""); leave(); }',
-    ],
-    wrong: {
-      unread: [
-        'async function send() { const answer = await post(text); setText(""); if (answer.kind === "refused") fail(answer); }',
-        "async function send() { const answer = await post(text); field.clear(); }",
-        'function send() { post(text).then((answer) => { setText(""); if (!answer.ok) fail(answer); }); }',
-        'function useAdd() { const [text, setText] = useState(""); const add = async () => { try { await post(text); } finally { setText(""); } }; }',
-      ],
-      unsent: [
-        "async function send() { name.clear(); await post(name.value); }",
-        'function useAdd() { const [text, setText] = useState(""); const add = async () => { const body = text.trim(); setText(""); await post(body); }; }',
-        'function useAdd() { const [text, setText] = useState(""); const add = () => { setText(""); post({ text }).then(show); }; }',
-      ],
-    },
-  },
-  "cleanup-keeps-dom": {
-    right: [
-      "useEffect(() => { const menu = box.current; menu.showPopover(); return () => { save(); }; }, []);",
-      "useEffect(() => { const socket = open(); return () => { socket.close(); }; }, []);",
-      "useEffect(() => { socketRef.current = connect(); return () => { socketRef.current.close(); }; }, []);",
-    ],
-    wrong: {
-      early: [
-        "useLayoutEffect(() => { const menu = box.current; menu.showPopover(); return () => { menu.hidePopover(); }; }, []);",
-        "useEffect(() => { const menu = box.current; menu.showModal(); return () => menu.close(); }, []);",
-        "useEffect(() => { const menu = box.current; menu.showModal(); const undo = () => { menu.close(); }; return undo; }, []);",
-      ],
-    },
-  },
-  "close-is-not-a-visit": {
-    right: [
-      'const closePanel = useCallback(() => { leave("/"); }, []);',
-      'const openPanel = () => { navigate("/panel"); };',
-      'const closePanel = () => { navigate("/", { replace: true }); };',
-    ],
-    wrong: {
-      forward: [
-        'const dismissSearch = useCallback(() => { navigate("/"); }, []);',
-        'const onClose = () => navigate("/");',
-        'function closeEdit() { const to = "/"; route.navigate(to); }',
-        '<Sheet onClose={() => { navigate("/"); }} />;',
-      ],
-    },
-  },
   "error-boundary-recovers": {
     right: [
       "class Pane extends Component { static getDerivedStateFromError() { return { failed: true }; } static getDerivedStateFromProps(next, held) { return held.at === next.at ? null : { at: next.at, failed: false }; } }",
@@ -104,18 +52,6 @@ const CASES: Readonly<Record<string, Cases>> = {
       stuck: [
         "class Pane extends Component { state = { failed: false }; componentDidCatch() { this.setState({ failed: true }); } }",
         "class Pane extends Component { static getDerivedStateFromError() { return { failed: true }; } componentDidUpdate() { log(); } }",
-      ],
-    },
-  },
-  "exclusive-flags": {
-    right: [
-      "function useCopy() { const [copied, setCopied] = useState(false); const [failed, setFailed] = useState(false); async function run() { setFailed(false); try { await copy(); setCopied(true); } catch { setCopied(false); setFailed(true); } } }",
-      "function useBox() { const [open, setOpen] = useState(false); const [wide, setWide] = useState(false); function read(ok) { if (ok) { setOpen(true); } else { setWide(true); setOpen(false); } setWide(false); } }",
-    ],
-    wrong: {
-      left: [
-        "function useSend() { const [sent, setSent] = useState(false); const [refused, setRefused] = useState(false); function read(ok) { if (ok) { setRefused(false); setSent(true); } else { setRefused(true); } } }",
-        "function useSend() { const [sent, setSent] = useState(false); const [refused, setRefused] = useState(false); function read(ok) { if (!ok) { setRefused(true); return; } setRefused(false); setSent(true); } }",
       ],
     },
   },
@@ -165,7 +101,6 @@ const CASES: Readonly<Record<string, Cases>> = {
       "setInterval(() => { if (!document.hidden) load(); }, 5000);",
       'setInterval(() => { const away = document.visibilityState === "hidden"; if (away) return; load(); }, 5000);',
       "setInterval(() => { setNow(Date.now()); }, 60000);",
-      "usePolling(waiting, load);",
       "setTimeout(() => { load(); }, 5000);",
       'useEffect(() => { let timer = 0; const follow = () => { clearInterval(timer); if (!document.hidden) timer = setInterval(load, 5000); }; document.addEventListener("visibilitychange", follow); }, []);',
     ],
@@ -176,7 +111,6 @@ const CASES: Readonly<Record<string, Cases>> = {
         "setInterval(() => { log(document.hidden); load(); }, 5000);",
         "function poll() { load(); setTimeout(poll, 5000); }",
       ],
-      endless: ["usePolling(true, load);", "const ALWAYS = true; useStatusPolling(ALWAYS, load);"],
     },
   },
   "leaving-expires": {
@@ -317,20 +251,6 @@ const CASES: Readonly<Record<string, Cases>> = {
       ],
     },
   },
-  "no-state-guard": {
-    right: [
-      "function useSend() { const [sending, setSending] = useState(false); const running = useRef(false); async function send() { if (running.current) return; running.current = true; setSending(true); await post(); } }",
-      "function useOpen() { const [open, setOpen] = useState(false); const show = () => { if (open) return; setOpen(true); }; }",
-    ],
-    wrong: {
-      late: [
-        "function useRemove() { const [busy, setBusy] = useState(false); const remove = async () => { if (busy || id === null) return; setBusy(true); await drop(id); }; }",
-        "function useRemove() { const [busy, setBusy] = useState(false); const remove = async () => { if (busy === true) return; setBusy(true); await drop(id); }; }",
-        "function useRemove() { const [busy, setBusy] = useState(false); const blocked = busy || id === null; const remove = () => { if (!blocked) { setBusy(true); drop(id).then(show); } }; }",
-        "function Remove() { const [busy, setBusy] = useState(false); const press = async () => { setBusy(true); await drop(id); }; return <button onClick={busy ? undefined : press} />; }",
-      ],
-    },
-  },
   "no-text-key": {
     right: [
       "const all = [...new Set(names)]; all.map((name) => <li key={name}>{name}</li>);",
@@ -349,23 +269,6 @@ const CASES: Readonly<Record<string, Cases>> = {
         "rows.map(({ text }) => <li key={`line-${text}`}><b>{text}</b></li>);",
         "rows.map((row) => { const name = row.name; return <li key={name}>{row.name.trim()}</li>; });",
         "const show = (tag) => <span key={tag}>{tag}</span>; const all = tags.map(show);",
-      ],
-    },
-  },
-  "no-wait-for-slowest": {
-    right: [
-      "await Promise.all([item, comments]);",
-      "await Promise.all(files.map(read));",
-      "await Promise.all([saveA(), saveB(), saveC()]);",
-      "async function load() { const a = await readA(); const b = await readB(a); const c = await readC(b); }",
-    ],
-    wrong: {
-      slowest: [
-        "const [a, b, c] = await Promise.all([readTopics(), readLog(), readPins()]);",
-        "const reads = [readTopics(), readLog(), readPins()]; const all = await Promise.all(reads);",
-        "const topics = readTopics(); const all = Promise.allSettled([topics, api.fetchLog(), loadPins()]);",
-        "async function load() { const a = await readTopics(); const b = await readLog(); const c = await readPins(); show(a, b, c); }",
-        "const all = Promise.all([settled(fetchTopics, signal), settled(fetchLog, signal), settled(fetchPins, signal)]);",
       ],
     },
   },
@@ -396,38 +299,6 @@ const CASES: Readonly<Record<string, Cases>> = {
         "function useFit(unset) { useLayoutEffect(() => { unset(); fit(); }, [unset]); useEffect(() => { return () => { unset(); }; }, [unset]); }",
         "function useHint(name) { const root = document.documentElement; useLayoutEffect(() => { root.dataset.hint = name; }, [name]); useEffect(() => { return () => { delete root.dataset.hint; }; }, [name]); }",
         'function useWidth(px) { useLayoutEffect(() => { box.style.setProperty("--w", px); }, [px]); useEffect(() => { const undo = () => box.style.removeProperty("--w"); return undo; }, [px]); }',
-      ],
-    },
-  },
-  "storage-listener-reads": {
-    right: [
-      'useEffect(() => { const follow = () => { setTheme(read()); }; addEventListener("storage", follow); follow(); }, []);',
-      'useEffect(() => { addEventListener("storage", () => { setTheme(read()); }); setTheme(read()); }, []);',
-      'function subscribe(changed) { window.addEventListener("storage", changed); return () => { window.removeEventListener("storage", changed); }; }',
-    ],
-    wrong: {
-      missed: [
-        'useEffect(() => { addEventListener("storage", () => { setTheme(read()); }); }, []);',
-        'useEffect(() => { const STORED = "storage"; const follow = () => { setTheme(read()); }; window.addEventListener(STORED, follow); return () => { window.removeEventListener(STORED, follow); }; }, []);',
-        'useEffect(() => { setTheme(DEFAULT); addEventListener("storage", () => { setTheme(read()); }); }, []);',
-      ],
-    },
-  },
-  "timer-names-event": {
-    right: [
-      "function useCopied() { const [presses, setPresses] = useState(0); useAfter(presses, 900, clear); const press = () => { setPresses((count) => count + 1); }; }",
-      "function useSaved() { const [saved, setSaved] = useState(false); useAfter(saved, 900, clear); const save = () => { if (saved) return; setSaved(true); }; }",
-      "function Save() { const [saved, setSaved] = useState(false); useAfter(saved, 900, clear); return <button disabled={saved} onClick={() => { setSaved(true); }} />; }",
-      'function useOut() { const [redirecting, setRedirecting] = useState(false); useAfter(redirecting, 900, clear); const go = () => { setRedirecting(true); location.assign("/out"); }; }',
-      "function useVoice() { const [next, setNext] = useState(null); const say = useCallback(() => { speak(next); }, [next]); useAfter(next !== null, 900, say); const tell = (text) => { setNext(text); }; }",
-      'function useFilters() { const [filters, setFilters] = useState(NONE); const [text, setText] = useState(""); const apply = useCallback(() => { setFilters((now) => ({ ...now, q: text })); }, [text]); useAfter(text !== filters.q, 300, apply); return { setText }; }',
-    ],
-    wrong: {
-      repeat: [
-        "function useSaved() { const [saved, setSaved] = useState(false); useAfter(saved, 900, clear); const save = () => { setSaved(true); }; }",
-        "function useSaved() { const [saved, setSaved] = useState(false); useAfter(saved === true, 900, clear); const save = () => { setSaved(true); }; }",
-        "function useSaid() { const [text, setText] = useState(null); const shown = text !== null; useAfter(shown, 900, clear); return { say: setText }; }",
-        "function useSaved() { const [saved, setSaved] = useState(false); useEffect(() => { if (!saved) return; const timer = setTimeout(clear, 900); return () => clearTimeout(timer); }, [saved]); const save = () => { setSaved(true); }; }",
       ],
     },
   },

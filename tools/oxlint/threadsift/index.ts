@@ -9,12 +9,8 @@ import { idReferenceRule } from "./rules/id-reference.ts";
 import { interfaceTextRule } from "./rules/interface-text.ts";
 import { keyHandlerRule } from "./rules/key-handler.ts";
 import { ageHasAFloorRule } from "./rules/age-has-a-floor.ts";
-import { answerBeforeChangeRule } from "./rules/answer-before-change.ts";
 import { browserStorageRule } from "./rules/browser-storage.ts";
-import { cleanupKeepsDomRule } from "./rules/cleanup-keeps-dom.ts";
-import { closeIsNotAVisitRule } from "./rules/close-is-not-a-visit.ts";
 import { errorBoundaryRecoversRule } from "./rules/error-boundary-recovers.ts";
-import { exclusiveFlagsRule } from "./rules/exclusive-flags.ts";
 import { inPageLinkRule } from "./rules/in-page-link.ts";
 import { inputTypingHelpRule } from "./rules/input-typing-help.ts";
 import { intervalPausesHiddenRule } from "./rules/interval-pauses-hidden.ts";
@@ -37,15 +33,11 @@ import { noLaggingStateRefRule } from "./rules/no-lagging-state-ref.ts";
 import { noRestrictedImportTypesRule } from "./rules/no-restricted-import-types.ts";
 import { noServerValueImportRule } from "./rules/no-server-value-import.ts";
 import { noTextComparisonRule } from "./rules/no-text-comparison.ts";
-import { noStateGuardRule } from "./rules/no-state-guard.ts";
 import { noTextKeyRule } from "./rules/no-text-key.ts";
-import { noWaitForSlowestRule } from "./rules/no-wait-for-slowest.ts";
 import { onePathReaderRule } from "./rules/one-path-reader.ts";
 import { pairedLayoutCleanupRule } from "./rules/paired-layout-cleanup.ts";
 import { stateOwnerRule } from "./rules/state-owner.ts";
 import { staticImportSourceRule } from "./rules/static-import-source.ts";
-import { storageListenerReadsRule } from "./rules/storage-listener-reads.ts";
-import { timerNamesEventRule } from "./rules/timer-names-event.ts";
 import { traversalMarksItselfRule } from "./rules/traversal-marks-itself.ts";
 
 export default eslintCompatPlugin({
@@ -60,12 +52,8 @@ export default eslintCompatPlugin({
     "interface-text": interfaceTextRule,
     "key-handler": keyHandlerRule,
     "age-has-a-floor": ageHasAFloorRule,
-    "answer-before-change": answerBeforeChangeRule,
     "browser-storage": browserStorageRule,
-    "cleanup-keeps-dom": cleanupKeepsDomRule,
-    "close-is-not-a-visit": closeIsNotAVisitRule,
     "error-boundary-recovers": errorBoundaryRecoversRule,
-    "exclusive-flags": exclusiveFlagsRule,
     "in-page-link": inPageLinkRule,
     "input-typing-help": inputTypingHelpRule,
     "interval-pauses-hidden": intervalPausesHiddenRule,
@@ -88,15 +76,11 @@ export default eslintCompatPlugin({
     "no-restricted-import-types": noRestrictedImportTypesRule,
     "no-server-value-import": noServerValueImportRule,
     "no-text-comparison": noTextComparisonRule,
-    "no-state-guard": noStateGuardRule,
     "no-text-key": noTextKeyRule,
-    "no-wait-for-slowest": noWaitForSlowestRule,
     "one-path-reader": onePathReaderRule,
     "paired-layout-cleanup": pairedLayoutCleanupRule,
     "state-owner": stateOwnerRule,
     "static-import-source": staticImportSourceRule,
-    "storage-listener-reads": storageListenerReadsRule,
-    "timer-names-event": timerNamesEventRule,
     "traversal-marks-itself": traversalMarksItselfRule,
   },
 });

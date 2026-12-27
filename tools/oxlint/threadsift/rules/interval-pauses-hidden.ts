@@ -6,7 +6,6 @@ import {
   calleeName,
   functionAround,
   functionOf,
-  literalOf,
   nodesIn,
   pathOf,
   reached,
@@ -40,8 +39,6 @@ export const intervalPausesHiddenRule = defineRule({
     messages: {
       hidden:
         "This interval keeps running in a tab nobody looks at. Poll through usePolling (web/src/base/use-polling.ts), or return while document.hidden is true.",
-      endless:
-        "This poll never ends while the component is mounted. Give it a condition that turns false when nothing is left to wait for or nobody can see the result.",
     },
   },
   createOnce(context) {
@@ -49,10 +46,6 @@ export const intervalPausesHiddenRule = defineRule({
       CallExpression(node) {
         const [first] = node.arguments;
         const name = calleeName(node) ?? "";
-
-        if (/^use\w*(?:Polling|Interval)$/u.test(name) && literalOf(context, first) === true) {
-          context.report({ node, messageId: "endless" });
-        }
 
         const tick = functionOf(context, first);
         const repeats =

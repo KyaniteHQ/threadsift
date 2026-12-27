@@ -84,7 +84,7 @@ export const noEffectFanOutRule = defineRule({
     },
     messages: {
       fanOut:
-        "This effect starts one task for each element, with no limit on how many run at once, and every change of the list stops and restarts all of them. Give the list to one long-lived scheduler that adds and drops single elements and caps the running ones, as ItemPolling (web/src/store/item-polling.ts) does.",
+        "This effect starts one task for each element, and every change of the list stops and restarts all of them. Give the list to one long-lived scheduler that adds and drops single elements, as ItemPolling (web/src/store/item-polling.ts) does.",
     },
   },
   createOnce(context) {

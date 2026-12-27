@@ -4,7 +4,7 @@ export type Node = ESTree.Node;
 
 export type FunctionNode = ESTree.Function | ESTree.ArrowFunctionExpression;
 
-export interface StateFlag {
+interface StateFlag {
   readonly value: string;
   readonly set: string;
   readonly initial: ESTree.Argument | null;
@@ -33,7 +33,7 @@ export function isFunction(node: Node): node is FunctionNode {
   );
 }
 
-export function childrenOf(context: Context, node: Node): ReadonlyArray<Node> {
+function childrenOf(context: Context, node: Node): ReadonlyArray<Node> {
   const fields: ReadonlyMap<string, unknown> = new Map(Object.entries(node));
 
   return (context.sourceCode.visitorKeys[node.type] ?? [])
@@ -184,10 +184,6 @@ export function stateHeldAround(context: Context, start: Node): ReadonlyArray<St
   }
 
   return held;
-}
-
-export function isBooleanState({ initial }: StateFlag): boolean {
-  return initial?.type === "Literal" && typeof initial.value === "boolean";
 }
 
 const WRAPPERS = new Set<string>([
@@ -358,14 +354,6 @@ export function reached(
   }
 
   return found;
-}
-
-export function callsIn(context: Context, root: Node): ReadonlySet<string> {
-  return new Set(
-    nodesIn(context, root).flatMap((node) =>
-      node.type === "CallExpression" && node.callee.type === "Identifier" ? [node.callee.name] : [],
-    ),
-  );
 }
 
 export function exits(statement: Node): boolean {
