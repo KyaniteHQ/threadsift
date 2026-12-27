@@ -11,11 +11,9 @@ import { stylePartsOf } from "../frame/style-parts.ts";
 import { SearchField } from "../kit/SearchField.tsx";
 import type { Look } from "../look/look.ts";
 import type { useFilters } from "../store/use-filters.ts";
-import type { PageState } from "./use-highlights-page.ts";
+import type { Shown } from "./use-highlights-page.ts";
 
-type PageFilters = Readonly<ReturnType<typeof useFilters>>;
-
-type Shown = Exclude<PageState, { status: "failed" }>;
+export type PageFilters = Readonly<ReturnType<typeof useFilters>>;
 
 function useFiltering(state: Shown, { filters, choose, clearChosen }: PageFilters): Filtering {
   return useMemo(

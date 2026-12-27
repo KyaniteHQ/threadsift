@@ -7,7 +7,7 @@ import { EmptyState } from "../kit/EmptyState.tsx";
 import { useShownRows } from "../store/use-hidden.ts";
 import { HighlightsList } from "./HighlightsList.tsx";
 import type { ListedProps } from "./HighlightsList.tsx";
-import type { PageState, Ready } from "./use-highlights-page.ts";
+import type { Ready, Shown } from "./use-highlights-page.ts";
 
 const itemOf = ({ item }: Readonly<Ready["entries"][number]>) => [item.id];
 
@@ -27,9 +27,7 @@ function LoadedEntries({ state, ...listed }: Readonly<ListedProps & { state: Rea
   );
 }
 
-export function HighlightsBody({ state, ...listed }: Readonly<ListedProps & { state: PageState }>) {
-  if (state.status === "failed") return null;
-
+export function HighlightsBody({ state, ...listed }: Readonly<ListedProps & { state: Shown }>) {
   return state.status === "loading" ? (
     <Ghosts label={HIGHLIGHTS_PAGE.loading}>
       <LoadingHighlights />

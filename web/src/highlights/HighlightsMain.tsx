@@ -3,15 +3,15 @@ import { useCallback, useRef } from "react";
 import { highlightsHeadText } from "../frame/head-label.ts";
 import { SettledAnnouncement } from "../kit/SettledAnnouncement.tsx";
 import type { Look } from "../look/look.ts";
-import type { useFilters } from "../store/use-filters.ts";
 import { HighlightsBody } from "./HighlightsBody.tsx";
 import { HighlightsTools } from "./HighlightsTools.tsx";
-import type { PageState } from "./use-highlights-page.ts";
+import type { PageFilters } from "./HighlightsTools.tsx";
+import type { Shown } from "./use-highlights-page.ts";
 
 interface HighlightsMainProps {
   readonly look: Look;
-  readonly filtering: Readonly<ReturnType<typeof useFilters>>;
-  readonly state: Exclude<PageState, { status: "failed" }>;
+  readonly filtering: PageFilters;
+  readonly state: Shown;
   readonly loadMore: () => boolean;
 }
 
