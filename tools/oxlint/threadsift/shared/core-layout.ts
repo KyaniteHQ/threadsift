@@ -184,12 +184,16 @@ export function moduleOf(path: string): string | null {
   return module === SCHEMA_FOLDER ? null : module;
 }
 
+export function isOwnedBy(module: string, owner: string): boolean {
+  return moduleOf(owner.endsWith("/") ? `${owner}index.ts` : owner) === module;
+}
+
 export function readsTable(table: string, module: string): boolean {
   const owners = layout.tableOwners[table];
 
   return (
     owners === undefined ||
-    owners.some((owner) => moduleOf(owner.endsWith("/") ? `${owner}index.ts` : owner) === module) ||
+    owners.some((owner) => isOwnedBy(module, owner)) ||
     (layout.tableReaders[table] ?? []).includes(module)
   );
 }

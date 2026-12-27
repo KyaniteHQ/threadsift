@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { appendFileSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { z } from "zod";
@@ -48,6 +48,11 @@ export function committedPublicKey(): string {
     );
   }
   return pem;
+}
+
+export function toRunFile(name: "GITHUB_STEP_SUMMARY" | "GITHUB_OUTPUT", text: string): void {
+  const file = process.env[name];
+  if (file !== undefined && file !== "") appendFileSync(file, text);
 }
 
 export function crxFile({ name, version }: Release): string {

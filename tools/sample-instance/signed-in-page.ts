@@ -45,6 +45,10 @@ async function animationsDone(): Promise<void> {
   });
 }
 
+export function dropFocus(): void {
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+}
+
 export interface SignedInPage {
   readonly page: Readonly<
     Pick<Page, "evaluate" | "getByRole" | "getByText" | "goto" | "locator" | "screenshot">

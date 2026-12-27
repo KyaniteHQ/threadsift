@@ -1,8 +1,8 @@
 import type { Settings } from "../../design/system/settings-table.ts";
 import { STORAGE_KEY } from "../../design/system/settings.ts";
-import type { BrowserInstance } from "../layout-shift/info.ts";
-import { waitingLook } from "../layout-shift/look-apply.ts";
-import type { SessionState } from "../layout-shift/presses.ts";
+import type { BrowserInstance } from "./info.ts";
+import { waitingLook } from "./look-apply.ts";
+import type { SessionState } from "./presses.ts";
 
 export function signedOutOf(instance: BrowserInstance, settings: Settings): SessionState {
   return {

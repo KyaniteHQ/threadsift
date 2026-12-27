@@ -12,10 +12,11 @@ import { readInfo } from "../layout-shift/info.ts";
 import type { BrowserInstance } from "../layout-shift/info.ts";
 import { button, loaded } from "../layout-shift/presses.ts";
 import type { SessionState } from "../layout-shift/presses.ts";
+import { signedInWith, signedOutOf } from "../layout-shift/session.ts";
 import { sequence } from "../sample-instance/sequence.ts";
+import { dropFocus } from "../sample-instance/signed-in-page.ts";
 import { measure } from "./measure.ts";
 import type { Measured } from "./measure.ts";
-import { signedInWith, signedOutOf } from "./session.ts";
 import { sheetOf } from "./sheet.ts";
 
 const WIDTHS = { phone: [390, 844], tablet: [820, 1100], desktop: [1440, 900] } as const;
@@ -208,9 +209,7 @@ async function shoot(
     await still(page);
     await screen.open?.(page);
     await still(page);
-    await page.evaluate(() => {
-      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-    });
+    await page.evaluate(dropFocus);
 
     await page
       .locator(`.app[data-style="${style}"][data-theme="${settings.theme}"]`)

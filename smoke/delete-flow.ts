@@ -1,10 +1,9 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { MORE_LABEL } from "../web/src/reader/reader-text.ts";
 import { DELETE_LABEL, UNDO_LABEL } from "../web/src/store/delete-text.ts";
 import { readyItem } from "./saved-item.ts";
-import { menuEntry, messages } from "./screen-checks.ts";
+import { menuEntry, messages, openReaderMenu } from "./screen-checks.ts";
 
 const PAST_THE_UNDO_WINDOW_MS = 9000;
 
@@ -28,7 +27,7 @@ export async function deleteWithUndo(page: Page): Promise<void> {
 
   async function askToDelete(): Promise<void> {
     await row.getByRole("link").first().click();
-    await page.getByRole("button", { name: MORE_LABEL, exact: true }).click();
+    await openReaderMenu(page);
     await menuEntry(page, DELETE_LABEL).click();
     await expect(notice).toBeVisible();
     await expect(row).toHaveCount(0);

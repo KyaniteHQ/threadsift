@@ -150,14 +150,13 @@ function readWorkingFile(path: string): string {
 }
 
 function check(): void {
-  const read = readWorkingFile;
-  const differences = versionDifferences(read);
+  const differences = versionDifferences(readWorkingFile);
   if (differences.length > 0) {
     throw new ReleaseError(
       `every artifact carries the version of ${APP.path}; run node tools/release.ts v<version> to set them all\n${differences.join("\n")}`,
     );
   }
-  const app = APP.read(read(APP.path));
+  const app = APP.read(readWorkingFile(APP.path));
   process.stdout.write(
     `versions agree at ${format(app)}: ${VERSION_FILES.map((file) => file.path).join(", ")}\n`,
   );
@@ -195,22 +194,18 @@ function release(tag: string, dryRun: boolean, headline: string | undefined): vo
   publish(plan, base);
 }
 
-function parsedArguments(): ReturnType<typeof parseCommandLine> {
+function parsedArguments() {
   try {
-    return parseCommandLine();
+    return parseArgs({
+      options: {
+        "dry-run": { type: "boolean", default: false },
+        headline: { type: "string" },
+      },
+      allowPositionals: true,
+    });
   } catch (error) {
     throw new ReleaseError(USAGE, { cause: error });
   }
-}
-
-function parseCommandLine() {
-  return parseArgs({
-    options: {
-      "dry-run": { type: "boolean", default: false },
-      headline: { type: "string" },
-    },
-    allowPositionals: true,
-  });
 }
 
 try {

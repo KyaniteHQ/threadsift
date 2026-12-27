@@ -4,7 +4,7 @@ import type { Instance } from "../sample-instance/instance.ts";
 import { SCALE } from "../sample-instance/rig.ts";
 import type { Rig } from "../sample-instance/rig.ts";
 import type { Ids } from "../sample-instance/seed-types.ts";
-import { onSignedInPage } from "../sample-instance/signed-in-page.ts";
+import { dropFocus, onSignedInPage } from "../sample-instance/signed-in-page.ts";
 import type { Shot } from "./views.ts";
 
 async function stoppedMoving(element: Element): Promise<void> {
@@ -45,9 +45,7 @@ export async function capture(
         await page.locator(".rd-comments h3").evaluate(stoppedMoving);
         await settled();
       }
-      await page.evaluate(() => {
-        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-      });
+      await page.evaluate(dropFocus);
       await page.screenshot({ path: file });
     },
   );

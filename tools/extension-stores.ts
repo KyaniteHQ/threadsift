@@ -1,7 +1,8 @@
 import { spawn } from "node:child_process";
-import { appendFileSync, existsSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { parseArgs } from "node:util";
 
+import { CHROME } from "./extension-chrome-item.ts";
 import { publishChromeCrx } from "./extension-chrome-upload.ts";
 import { verifyCrx } from "./extension-crx-verify.ts";
 import {
@@ -11,11 +12,12 @@ import {
   crxFile,
   extensionRelease,
   storeFile,
+  toRunFile,
 } from "./extension-files.ts";
 import type { Release } from "./extension-files.ts";
 import { ACCESS_NAMES, storeAccess } from "./extension-store-access.ts";
 import type { StoreAccess } from "./extension-store-access.ts";
-import { CHROME, STORES, readStores, reportStores } from "./extension-store-status.ts";
+import { STORES, readStores, reportStores } from "./extension-store-status.ts";
 import type { Expected, Store, StoreRead } from "./extension-store-status.ts";
 import { newestStableTag, stableVersion, supersedingTag, tagged } from "./extension-store-tags.ts";
 import { ReleaseError } from "./release-versions.ts";
@@ -65,7 +67,7 @@ function zipEntries(
   release: Readonly<Release>,
   store: Store,
 ): ReadonlyArray<readonly [string, string]> {
-  return store === "Chrome Web Store"
+  return store === CHROME
     ? [["CHROME_ZIP", storeFile(release, "chrome")]]
     : [
         ["FIREFOX_ZIP", storeFile(release, "firefox")],
@@ -144,11 +146,6 @@ function checkSignedPackage(release: Readonly<Release>): void {
     );
   }
   verifyCrx(release);
-}
-
-function toRunFile(name: "GITHUB_STEP_SUMMARY" | "GITHUB_OUTPUT", text: string): void {
-  const file = process.env[name];
-  if (file !== undefined && file !== "") appendFileSync(file, text);
 }
 
 function refuseSigningKey(): void {
