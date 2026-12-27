@@ -19,6 +19,8 @@ const FAILED: TopicState = { status: "failed" };
 
 const MISSING: TopicState = { status: "missing" };
 
+const REFUSED = { kind: "refused" } as const;
+
 function readyFrom(page: Readonly<TopicPage>): TopicReady {
   return { status: "ready", ...page, more: "idle" };
 }
@@ -94,32 +96,20 @@ function useWriteOverview(
     guard(async () => {
       setRefusedFor(null);
 
-      const settle = (retry: Awaited<ReturnType<typeof retryTopicOverview>>): Promise<void> => {
-        switch (retry.kind) {
-          case "started":
-            setState((now) =>
-              now.status === "ready" ? { ...now, overview: retry.overview } : now,
-            );
+      const retry = await retryTopicOverview(key, database).catch(() => REFUSED);
 
-            return Promise.resolve();
-          case "restoring":
-            if (latest.current.status === "ready") setRefusedFor(latest.current.overview);
-
-            return Promise.resolve();
-          case "refused":
-            return reload();
-          default: {
-            const exhaustive: never = retry;
-
-            return exhaustive;
-          }
-        }
-      };
-
-      try {
-        await settle(await retryTopicOverview(key, database));
-      } catch {
-        await reload();
+      switch (retry.kind) {
+        case "started":
+          setState((now) => (now.status === "ready" ? { ...now, overview: retry.overview } : now));
+          break;
+        case "restoring":
+          if (latest.current.status === "ready") setRefusedFor(latest.current.overview);
+          break;
+        case "refused":
+          await reload();
+          break;
+        default:
+          retry satisfies never;
       }
     });
   }, [guard, database, key, latest, reload, setState]);
