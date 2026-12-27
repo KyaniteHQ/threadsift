@@ -9,7 +9,7 @@ import { createBotToken } from "./bot-token-api.ts";
 
 type Action = "token";
 
-const FAILED = { token: BOT_SETUP_TEXT.tokenFailed } as const satisfies Record<Action, string>;
+const FAILED = { token: SETTINGS.tokenUnconfirmed } as const satisfies Record<Action, string>;
 
 export function useBotToken() {
   const [revealed, setRevealed] = useState<RevealedToken | null>(null);

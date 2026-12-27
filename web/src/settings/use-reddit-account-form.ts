@@ -31,7 +31,7 @@ const FAILED = {
   save: REDDIT_ACCOUNT_TEXT.connectFailed,
   verify: REDDIT_ACCOUNT_TEXT.verifyFailed,
   remove: REDDIT_ACCOUNT_TEXT.disconnectFailed,
-  reconnect: REDDIT_ACCOUNT_TEXT.extensionFailed,
+  reconnect: REDDIT_ACCOUNT_TEXT.extensionUnconfirmed,
 } as const satisfies Record<Action, string>;
 
 type Changed = (view: RedditAccountView) => void;

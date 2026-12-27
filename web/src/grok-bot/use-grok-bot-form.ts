@@ -147,6 +147,7 @@ export function useWebhookSave(view: GrokBotView, changed: Changed) {
         action: "save",
         ...LABELS.save,
         blocked: unavailable !== null,
+        reasonId: unavailable === null ? undefined : GROK_BOT_STATE_ID,
         tone: "outlined",
       },
     ],

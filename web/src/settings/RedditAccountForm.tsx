@@ -63,6 +63,7 @@ const SESSION_KIND = {
   name: "session",
   type: "password",
   autoComplete: "off",
+  required: false,
 } as const;
 
 const SESSION_SAVED_KIND = {

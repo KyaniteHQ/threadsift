@@ -26,7 +26,7 @@ const KEY_KIND = {
 
 const KEY_REQUIRED_KIND = { ...KEY_KIND, required: true } as const;
 
-const KEY_SAVED_KIND = { ...KEY_KIND, placeholder: FIELD_TEXT.saved } as const;
+const KEY_SAVED_KIND = { ...KEY_KIND, required: false, placeholder: FIELD_TEXT.saved } as const;
 
 export function GrokBotFields({
   view,

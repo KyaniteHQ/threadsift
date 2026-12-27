@@ -20,6 +20,12 @@ type ActionEvent<Action extends string> =
 
 export type Task = () => Promise<Outcome | null>;
 
+export type LostAnswer =
+  | `Couldn’t confirm whether ${string}`
+  | `Couldn’t verify ${string}`
+  | `Couldn’t finish ${string} doesn’t know whether ${string}`
+  | `${string} wasn’t confirmed. ${string}`;
+
 export type Unavailable = string | null;
 
 export type RunAction<Action extends string> = (
@@ -28,15 +34,30 @@ export type RunAction<Action extends string> = (
   unavailable?: Unavailable,
 ) => Promise<void>;
 
-export interface ActionButton<Action extends string> extends Labels {
-  readonly action: Action;
-  readonly blocked: boolean;
-  readonly hint?: string | undefined;
-  readonly reasonId?: string | undefined;
-  readonly onClick?: () => void;
-  readonly tone?: ButtonTone;
-  readonly tip?: string | undefined;
-}
+type Explained =
+  | {
+      readonly blocked: false;
+      readonly hint?: undefined;
+      readonly reasonId?: string | undefined;
+    }
+  | {
+      readonly blocked: boolean;
+      readonly hint: string | undefined;
+      readonly reasonId?: string | undefined;
+    }
+  | {
+      readonly blocked: boolean;
+      readonly hint?: undefined;
+      readonly reasonId: string | undefined;
+    };
+
+export type ActionButton<Action extends string> = Labels &
+  Explained & {
+    readonly action: Action;
+    readonly onClick?: () => void;
+    readonly tone?: ButtonTone;
+    readonly tip?: string | undefined;
+  };
 
 function reduceFlow<Action extends string>(
   flow: ActionFlow<Action>,
@@ -69,7 +90,7 @@ export function outcomeOf<Action extends string>(flow: Readonly<ActionFlow<Actio
 }
 
 export function useActionFlow<Action extends string>(
-  failedTexts: Readonly<Record<Action, string>>,
+  failedTexts: Readonly<Record<Action, LostAnswer>>,
 ) {
   const [flow, send] = useFlow<ActionFlow<Action>, ActionEvent<Action>>(reduceFlow, {
     kind: "idle",
@@ -123,21 +144,23 @@ interface ButtonSet<Check extends string> {
   readonly saveTone?: ButtonTone;
 }
 
-function shownButton(labels: Labels, reason: Unavailable, explainedBy: string | undefined) {
+function shownButton(
+  labels: Labels,
+  reason: Unavailable,
+  explainedBy: string | undefined,
+): Explained & Labels {
   if (reason === null) return { ...labels, blocked: false };
 
-  return {
-    ...labels,
-    blocked: true,
-    ...(explainedBy === undefined ? { hint: reason } : { reasonId: explainedBy }),
-  };
+  return explainedBy === undefined
+    ? { ...labels, blocked: true, hint: reason }
+    : { ...labels, blocked: true, reasonId: explainedBy };
 }
 
 interface FormSet<Check extends string, Extra extends string> extends Omit<
   ButtonSet<Check>,
   "press"
 > {
-  readonly failed: Readonly<Record<"save" | "remove" | Check | Extra, string>>;
+  readonly failed: Readonly<Record<"save" | "remove" | Check | Extra, LostAnswer>>;
   readonly tasks: Readonly<Record<"save" | "remove" | Check, Task>>;
 }
 

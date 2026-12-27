@@ -6,6 +6,7 @@ import { useEscape, useFocusOnMount } from "../base/use-form.ts";
 import { Alert } from "../kit/Alert.tsx";
 import { ASK, SETTING_ACTIONS } from "../kit/SettingParts.tsx";
 import { DANGER_BUTTON, QUIET_BUTTON } from "../kit/SwapButton.tsx";
+import type { LostAnswer } from "../kit/use-settings-action.ts";
 import { CLOSED, reduceConfirm } from "./confirm-flow.ts";
 
 type Action = () => Promise<void | "done" | "changed">;
@@ -53,7 +54,7 @@ interface Texts {
   readonly label: string;
   readonly question: string;
   readonly busyLabel: string;
-  readonly failure: string;
+  readonly failure: LostAnswer;
 }
 
 function Answers({

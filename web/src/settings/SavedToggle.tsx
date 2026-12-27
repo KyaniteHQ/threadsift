@@ -2,6 +2,7 @@ import type { Restoring } from "../base/unavailable.ts";
 import { Alert } from "../kit/Alert.tsx";
 import { RadioChoice } from "../kit/RadioChoice.tsx";
 import { Choices, SETTING_STATUS, SettingRow } from "../kit/SettingParts.tsx";
+import type { LostAnswer } from "../kit/use-settings-action.ts";
 import { useSaveOnPick } from "../look/use-save-on-pick.ts";
 
 interface SavedToggleText {
@@ -9,7 +10,7 @@ interface SavedToggleText {
   readonly on: string;
   readonly off: string;
   readonly saving: string;
-  readonly failed: string;
+  readonly failed: LostAnswer;
   readonly restoring: string;
 }
 
