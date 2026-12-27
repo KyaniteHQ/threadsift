@@ -7,12 +7,14 @@ import { grokBotChosen } from "../../../core/kernel/provider-saved.ts";
 import type {
   AiJob,
   AiKindDeclaration,
+  BotAsk,
   BotOnlyDeclaration,
   KindFace,
   ResultFace,
 } from "./ai-kind-types.ts";
 import { botAnswering } from "./bot-task-answering.ts";
 import { appliedFor } from "./bot-task-apply.ts";
+import type { BotTaskStart } from "./bot-task-start.ts";
 import { lostOutcome } from "./guarded-outcome.ts";
 
 function currentOf<Context>(
@@ -26,6 +28,13 @@ function currentOf<Context>(
   };
 }
 
+function startOf<Context>(
+  kind: string,
+  { context, input, inputRevision }: Readonly<BotAsk<Context>>,
+): BotTaskStart {
+  return { kind, inputs: input, inputRevision, context: JSON.stringify(context) };
+}
+
 function preparedFor<Context, Result, Basis, Job extends AiJob>(
   declaration: Readonly<AiKindDeclaration<Context, Result, Basis, Job>>,
 ): KindFace<Job>["prepare"] {
@@ -36,17 +45,13 @@ function preparedFor<Context, Result, Basis, Job extends AiJob>(
 
     if (prepared.kind === "settled") return prepared;
 
-    const { context } = prepared;
     const chosen = grokBotChosen();
 
     return {
       kind: "ask",
       start: {
-        kind,
-        inputs: prepared.input,
-        inputRevision: prepared.inputRevision,
-        context: JSON.stringify(context),
-        holds: and(holds?.(context), chosen) ?? chosen,
+        ...startOf(kind, prepared),
+        holds: and(holds?.(prepared.context), chosen) ?? chosen,
       },
       started: prepared.started,
     };
@@ -78,15 +83,7 @@ export function botOnlyFace<Context, Job extends AiJob>(
 
       if (prepared.kind === "settled") return prepared;
 
-      return {
-        kind: "ask",
-        start: {
-          kind,
-          inputs: prepared.input,
-          inputRevision: prepared.inputRevision,
-          context: JSON.stringify(prepared.context),
-        },
-      };
+      return { kind: "ask", start: startOf(kind, prepared) };
     },
     current: currentOf(context, current),
     describe: (contextText) => {

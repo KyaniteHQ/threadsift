@@ -43,6 +43,8 @@ const CLI_UNAVAILABLE_ERROR = {
   "catalog-refused": "The Instance cannot read the model catalog of that Provider",
 } as const satisfies Record<CliUnavailableReason, string>;
 
+const NOT_OFFERED = { error: "This Instance does not offer that Provider" };
+
 const OWNER = access("owner");
 
 const OWNER_UNCACHED = access("owner", { cache: "no-store" });
@@ -130,7 +132,7 @@ export function registerAiRoutes(app: OpenAPIHono, ports: Ports): void {
       case "refused":
         return c.json(saved, 200);
       case "provider-not-offered":
-        return c.json({ error: "This Instance does not offer that Provider" }, 400);
+        return c.json(NOT_OFFERED, 400);
       case "recommendation-unavailable":
         return c.json({ error: "recommendation-unavailable" }, 400);
       case "bot-first":
@@ -150,7 +152,7 @@ export function registerAiRoutes(app: OpenAPIHono, ports: Ports): void {
     const listed = await listModels(ports, c.req.valid("json"), c.req.raw.signal);
 
     if (listed.kind === "not-offered") {
-      return c.json({ error: "This Instance does not offer that Provider" }, 400);
+      return c.json(NOT_OFFERED, 400);
     }
 
     if (listed.kind === "cli-unavailable") {

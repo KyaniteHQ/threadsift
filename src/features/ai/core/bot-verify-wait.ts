@@ -56,11 +56,7 @@ export function asVerified(verdict: BotVerdict): Verified {
   }
 }
 
-type VerifyStage =
-  | { readonly kind: "waiting" }
-  | { readonly kind: "answered" }
-  | { readonly kind: "failed" }
-  | { readonly kind: "timed-out" };
+type VerifyStage = "waiting" | "answered" | "failed" | "timed-out";
 
 function verifyStage(
   task: Readonly<Pick<AiTaskRow, "state" | "sentAt" | "answeredAt" | "deadline">>,
@@ -71,13 +67,13 @@ function verifyStage(
   switch (state) {
     case "unsent":
     case "sent":
-      return now >= Math.min(endsAt, task.deadline) ? { kind: "timed-out" } : { kind: "waiting" };
+      return now >= Math.min(endsAt, task.deadline) ? "timed-out" : "waiting";
     case "answered":
     case "applied":
-      return { kind: "answered" };
+      return "answered";
     case "reported":
     case "failed":
-      return { kind: "failed" };
+      return "failed";
     default: {
       const exhaustive: never = state;
 
@@ -133,7 +129,7 @@ async function waitStep(
 
   const stage = verifyStage(task, { now: signal.aborted ? endsAt : Date.now(), endsAt });
 
-  switch (stage.kind) {
+  switch (stage) {
     case "answered":
       return answeredDigest(task);
     case "failed":

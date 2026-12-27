@@ -153,38 +153,33 @@ function refusesEffort(cause: unknown, effort: string | undefined): boolean {
 }
 
 function executionRefusal(cause: unknown, { provider, effort }: Readonly<HttpAiConnection>) {
-  if (
-    cause instanceof AiRedirected ||
-    (APICallError.isInstance(cause) && cause.cause instanceof AiRedirected)
-  ) {
+  const call = APICallError.isInstance(cause) ? cause : null;
+  const origin = call === null ? cause : call.cause;
+
+  if (cause instanceof AiRedirected || origin instanceof AiRedirected) {
     return refusedAi("redirected");
   }
 
-  if (
-    APICallError.isInstance(cause) &&
-    rejectsKeyWith400(provider, cause.statusCode, cause.message)
-  ) {
-    return refusedAi("wrong-key", cause.statusCode);
+  if (call !== null && rejectsKeyWith400(provider, call.statusCode, call.message)) {
+    return refusedAi("wrong-key", call.statusCode);
   }
 
   if (refusesEffort(cause, effort)) {
-    return refusedAi("invalid-effort", APICallError.isInstance(cause) ? cause.statusCode : null);
+    return refusedAi("invalid-effort", call?.statusCode);
   }
 
-  if (APICallError.isInstance(cause) && cause.statusCode !== undefined && cause.statusCode >= 400) {
+  if (call?.statusCode !== undefined && call.statusCode >= 400) {
     return {
-      ...apiRefusal(cause.statusCode),
-      ...retryAfterOf(cause.responseHeaders?.["retry-after"]),
+      ...apiRefusal(call.statusCode),
+      ...retryAfterOf(call.responseHeaders?.["retry-after"]),
     };
   }
 
-  const parseError = APICallError.isInstance(cause) ? cause.cause : cause;
-
-  if (JSONParseError.isInstance(parseError) || TypeValidationError.isInstance(parseError)) {
-    return refusedAi("no-json", APICallError.isInstance(cause) ? (cause.statusCode ?? null) : null);
+  if (JSONParseError.isInstance(origin) || TypeValidationError.isInstance(origin)) {
+    return refusedAi("no-json", call?.statusCode);
   }
 
-  return APICallError.isInstance(cause) ? apiRefusal(cause.statusCode) : refusedAi("unreachable");
+  return call === null ? refusedAi("unreachable") : apiRefusal(call.statusCode);
 }
 
 function retryAfterOf(header: string | undefined) {

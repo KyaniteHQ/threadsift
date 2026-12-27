@@ -13,7 +13,7 @@ import type {
 } from "../../../core/jobs/job-outcome.ts";
 import { isLastAttempt, retryAfterDue } from "../../../core/jobs/job-retry.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { insertGuard } from "../../../core/kernel/guards.ts";
+import { guardHolds, insertGuard } from "../../../core/kernel/guards.ts";
 import type { JobRow } from "../../../core/schema/schema.ts";
 
 interface Guarded {
@@ -39,11 +39,7 @@ function currency(
   alsoOnDiscard: ReturnType<JobCurrency["discard"]> = [],
 ): JobCurrency {
   return {
-    current: async () => {
-      const [row] = await db.select({ current: sql<number>`${current}` }).from(sql`(select 1)`);
-
-      return row?.current === 1;
-    },
+    current: () => guardHolds(db, current),
     discard: (cause) => [
       ...(taskId === null
         ? []

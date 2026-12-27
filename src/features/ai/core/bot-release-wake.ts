@@ -16,7 +16,6 @@ import { threadsiftBot, aiTasks } from "../../../core/schema/schema.ts";
 import { botReachesRelease } from "./bot-release-ready.ts";
 import type { SampleTask } from "./bot-task-kinds.ts";
 import { wakeOwner, BOT_TASK_DEADLINE_MS } from "./bot-task-start.ts";
-import type { BotTaskStart } from "./bot-task-start.ts";
 import { sendVerificationDigest } from "./bot-verify-task.ts";
 import { EXPECTED_BOT_RELEASE } from "./expected-bot-release.ts";
 
@@ -49,14 +48,6 @@ function releaseDispatch(db: Database, release: number, now: number) {
 const RELEASE = releaseNumber(EXPECTED_BOT_RELEASE.tag);
 const NEWEST_EXPECTED = sql`coalesce(${threadsiftBot.expectedRelease}, 0)`;
 const REPORTED_RELEASE = sql`cast(substr(${threadsiftBot.version}, length(${BOT_RELEASE_PREFIX}) + 1) as integer)`;
-
-function sendReleaseWake(
-  ports: JobPorts,
-  sample: SampleTask,
-  limits: Readonly<Pick<BotTaskStart, "holds">>,
-): Promise<number | null> {
-  return sendVerificationDigest(ports, sample, wakeOwner(RELEASE), limits);
-}
 
 async function checkRelease(ports: JobPorts, sample: SampleTask): Promise<void> {
   const { db } = ports;
@@ -94,7 +85,7 @@ async function checkRelease(ports: JobPorts, sample: SampleTask): Promise<void> 
   if (!(await botReachesRelease(ports))) return;
 
   await dispatch.supersede(holds);
-  await sendReleaseWake(ports, sample, { holds });
+  await sendVerificationDigest(ports, sample, wakeOwner(RELEASE), { holds });
 }
 
 export function wakeBotForRelease(ports: JobPorts, sample: SampleTask): Promise<void> {

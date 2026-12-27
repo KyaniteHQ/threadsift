@@ -12,7 +12,7 @@ import type { Stored } from "./guarded-outcome.ts";
 
 export type AiJob = ClaimOf<JobKindAbout<"item" | "topic" | "library">>;
 
-interface BotAsk<Context> {
+export interface BotAsk<Context> {
   readonly kind: "ask";
   readonly context: Context;
   readonly input: string;
