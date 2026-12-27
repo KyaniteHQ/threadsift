@@ -1,8 +1,9 @@
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 
+import type { BOT_TASK_KINDS } from "../src/core/compose/bot-kinds.ts";
 import type { WaitReason } from "../src/core/contract/job-contract.ts";
 import type * as schema from "../src/core/schema/schema.ts";
-import type { Exemptions, Making, QueueRule, Touched } from "./stored-state-rules.ts";
+import type { Exemptions, Making, QueueRule, Touched, UnitId } from "./stored-state-rules.ts";
 
 type Schema = typeof schema;
 
@@ -28,6 +29,12 @@ const NO_ARTICLE = "only an article counts its words, and this Item is an X post
 
 const FAILED_READ = "a failed read brings no text, and the update sets only how it failed";
 
+const DECIDED_PAIR = "a decided pair is left out when the answer is stored";
+
+const OPEN_READ = "a job whose read the Grok Bot already does waits for that read";
+
+const OWN_LIMIT = "the limits of the owner change nothing about the rate that X allows";
+
 const BOT_READS_NO_API = "a fetch that waits for the X API was not given to the Grok Bot";
 
 const DIGEST_AHEAD =
@@ -37,29 +44,71 @@ const OWN_FACTS = [] as const;
 
 export const KEPT_BY_TRIGGERS = [] as const;
 
+const HOLDS_WHATEVER_CHANGES = null;
+
+const BOT_INPUTS: Readonly<Record<keyof typeof BOT_TASK_KINDS.work, UnitId | null>> = {
+  digest: "src/features/digest/core/digest-input.ts#digestInput",
+  topic_overview: "src/features/wiki/core/topic-overview-input.ts#readOverview",
+  related_pick: "src/features/related/core/related-input.ts#readPick",
+  proposals: HOLDS_WHATEVER_CHANGES,
+  topic_proposals: HOLDS_WHATEVER_CHANGES,
+  disagreement_proposals: "src/features/wiki/core/disagreement-input.ts#readDisagreementInput",
+};
+
 interface WaitEnd {
+  readonly decidedBy: ReadonlyArray<UnitId>;
+  readonly alsoReads?: Making["alsoReads"];
   readonly from: ReadonlyArray<Source>;
   readonly unaffected?: Exemptions;
 }
 
 const WAIT_ENDS: Readonly<Record<WaitReason, WaitEnd>> = {
   "github-rate-limit": {
+    decidedBy: ["src/features/github/core/github-reader.ts#githubReader"],
     from: [{ table: "githubSettings" }, { table: "githubCooldown", operations: ["delete"] }],
   },
   "grok-bot": {
+    decidedBy: Object.values(BOT_INPUTS).filter((input) => input !== null),
+    alsoReads: {
+      "items.source": "it never changes",
+      "items.savedAt": "it never changes",
+      "disagreementPins.highDigest": DECIDED_PAIR,
+      "disagreementPins.lowDigest": DECIDED_PAIR,
+      "searchParts.folded": "the search only finds the candidates",
+      "searchParts.kind": "the search only finds the candidates",
+      "topicPages.revision": "it rises with each new overview",
+      "topicPages.builtFrom": "it names the Digests of the overview",
+      "topicChecks.members": "the check itself writes it when it ends",
+      "proposals.kind": DECIDED_PAIR,
+    },
     from: [
       { table: "grokBotSettings" },
       { table: "settings" },
       { table: "digests" },
       { table: "topicPages", columns: ["overview"] },
-      { table: "items", columns: ["generation", "topicId"], operations: ["update"] },
+      {
+        table: "items",
+        columns: ["generation", "title", "postText", "topicId"],
+        operations: ["update"],
+      },
+      { table: "threads" },
+      { table: "threadComments" },
+      { table: "itemTags" },
+      { table: "tags", columns: ["name"], operations: ["update"] },
+      { table: "topics", columns: ["name"], operations: ["update"] },
     ],
     unaffected: {
       "src/features/ai/core/bot-provider.ts#preparedBot":
         "a job waits for the Grok Bot only while the Grok Bot is chosen already",
+      "src/features/item/core/thread-selection.ts#keptSelection":
+        "the job that stores a Digest keeps its comments, so no other job waits for them",
+      "src/features/paste/core/unresolved-save.ts#refreshedFailure": FAILED_READ,
+      "src/features/wiki/core/tag-rewrite.ts#readRewrite":
+        "planTagUnit, its only caller, wakes the jobs in the same unit",
     },
   },
   "reddit-limit": {
+    decidedBy: ["src/features/reddit/core/reddit-account-queue.ts#takeTurn"],
     from: [{ table: "redditAccount" }],
     unaffected: {
       "src/features/reddit/core/reddit-account-queue.ts#takeTurn":
@@ -72,8 +121,18 @@ const WAIT_ENDS: Readonly<Record<WaitReason, WaitEnd>> = {
         "an answer never shortens the wait it finds",
     },
   },
-  "x-verify": { from: [] },
+  "x-verify": { decidedBy: [], from: [] },
   "x-api-budget": {
+    decidedBy: [
+      "src/features/x/core/x-reader.ts#xRouteOf",
+      "src/features/x/core/x-api-spend.ts#reserved",
+    ],
+    alsoReads: {
+      "aiTasks.executor": OPEN_READ,
+      "xApiSpend.day": "it is the key of the row",
+      "xApiItemSpend.day": "it is the key of the row",
+      "xApiItemSpend.micros": "it changes with the spend of the day",
+    },
     from: [
       { table: "grokBotSettings" },
       { table: "xApiSettings" },
@@ -83,6 +142,12 @@ const WAIT_ENDS: Readonly<Record<WaitReason, WaitEnd>> = {
     unaffected: { "src/features/ai/core/grok-bot-settings.ts#removeGrokBot": BOT_READS_NO_API },
   },
   "x-api-rate": {
+    decidedBy: ["src/features/x/core/x-reader.ts#xRouteOf"],
+    alsoReads: {
+      "aiTasks.executor": OPEN_READ,
+      "xApiSettings.itemLimitMicros": OWN_LIMIT,
+      "xApiSettings.dayLimitMicros": OWN_LIMIT,
+    },
     from: [
       { table: "grokBotSettings" },
       { table: "xApiSettings", columns: ["sealedToken"] },
@@ -90,8 +155,7 @@ const WAIT_ENDS: Readonly<Record<WaitReason, WaitEnd>> = {
     ],
     unaffected: {
       "src/features/ai/core/grok-bot-settings.ts#removeGrokBot": BOT_READS_NO_API,
-      "src/features/x/core/x-api-token.ts#saveXApiLimits":
-        "the limits of the owner change nothing about the rate that X allows",
+      "src/features/x/core/x-api-token.ts#saveXApiLimits": OWN_LIMIT,
     },
   },
 };
@@ -220,7 +284,13 @@ export const DERIVED_ROWS: {
   highlightLostProposals: OWN_FACTS,
   overviewGapProposals: OWN_FACTS,
   itemsDisagreeProposals: OWN_FACTS,
-  redditAccount: OWN_FACTS,
+  redditAccount: [
+    {
+      columns: ["limitedUntil", "windowResetsAt"],
+      from: [{ table: "redditAccount", columns: ["sealedSession"] }],
+      because: "the pause belongs to the session that met the limit",
+    },
+  ],
   redditSettings: OWN_FACTS,
   relatedItems: [
     {
@@ -275,7 +345,18 @@ export const DERIVED_ROWS: {
     },
   ],
   topicChecks: OWN_FACTS,
-  vaultSettings: OWN_FACTS,
+  vaultSettings: [
+    {
+      columns: ["nextAttemptAt", "rateFailures"],
+      from: [
+        {
+          table: "vaultSettings",
+          columns: ["sealedToken", "repository", "branch", "mode", "folder"],
+        },
+      ],
+      because: "the pause belongs to the credential and the place that met the limit",
+    },
+  ],
   mirrorNotes: [
     {
       from: [
@@ -376,19 +457,51 @@ export const SOURCE_OF_NOTHING: SourceOfNothing = {
     "waitReason",
     "singleCall",
   ],
+  redditAccount: [
+    "id",
+    "state",
+    "stateAt",
+    "limitedUntil",
+    "busyUntil",
+    "busyJob",
+    "busyAttempt",
+    "queueHead",
+    "lastRequestAt",
+    "refusedCount",
+    "refusedThreads",
+    "refusalsClearedAt",
+    "windowRemaining",
+    "windowResetsAt",
+    "connectedAt",
+  ],
   tags: ["id", "key"],
   topicPages: ["topicId", "revision", "builtFrom", "failure", "updatedAt"],
   topics: ["id", "key"],
+  vaultSettings: [
+    "id",
+    "leaseClaim",
+    "leaseUntil",
+    "nextAttemptAt",
+    "rateFailures",
+    "scanPending",
+    "wikiPending",
+    "itemNoteFormat",
+  ],
   xApiSettings: ["id", "itemLimitMicros", "dayLimitMicros", "checkLimitMicros"],
   xApiSpend: ["day", "posts", "users", "xPosts", "checkMicros"],
 };
+
+export const DECIDED_WAITS: ReadonlyArray<Omit<Making, "to">> = Object.entries(WAIT_ENDS).flatMap(
+  ([naming, { decidedBy, alsoReads = {}, from }]) =>
+    decidedBy.length === 0 ? [] : [{ madeBy: decidedBy, alsoReads, from, naming }],
+);
 
 type MadeRows = Omit<Making, "from" | "to"> & { readonly table: TableName };
 
 export const MADE_ROWS: ReadonlyArray<MadeRows> = [
   {
     table: "relatedItems",
-    madeBy: "src/features/related/core/related-input.ts#readPick",
+    madeBy: ["src/features/related/core/related-input.ts#readPick"],
     alsoReads: {
       "items.savedAt": "it orders the candidates and never changes",
       "searchParts.folded": "the search only finds the candidates",
@@ -397,12 +510,12 @@ export const MADE_ROWS: ReadonlyArray<MadeRows> = [
   },
   {
     table: "topicPages",
-    madeBy: "src/features/wiki/core/topic-overview-input.ts#readOverview",
+    madeBy: ["src/features/wiki/core/topic-overview-input.ts#readOverview"],
     alsoReads: { "digests.createdAt": "it only orders the Items, and changes with their Digest" },
   },
   {
     table: "mirrorNotes",
-    madeBy: "src/features/vault/core/vault-wiki.ts#vaultWikiContent",
+    madeBy: ["src/features/vault/core/vault-wiki.ts#vaultWikiContent"],
     alsoReads: {},
   },
 ];

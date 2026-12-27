@@ -5,6 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 
 import {
+  DECIDED_WAITS,
   DERIVED_ROWS,
   DUE_JOBS,
   KEPT_BY_TRIGGERS,
@@ -15,6 +16,7 @@ import { REPOSITORY_ROOT } from "./oxlint/threadsift/shared/bindings.ts";
 import {
   mislabelledTriggers,
   staleDerived,
+  undeclaredHolds,
   unjudgedColumns,
   unlistedReads,
   unreadEndTimes,
@@ -80,6 +82,10 @@ const failures = [
       from: derivations.filter(({ to }) => to.table === table).flatMap(({ from }) => from),
     }),
   ),
+  ...DECIDED_WAITS.flatMap((decided) =>
+    unlistedReads(graph, { ...decided, to: { table: "jobs", columns: ["nextAttemptAt"] } }),
+  ),
+  ...undeclaredHolds(graph, derivations),
   ...mislabelledTriggers(
     new Set(
       Object.entries(DERIVED_ROWS).flatMap(([table, rows]) =>

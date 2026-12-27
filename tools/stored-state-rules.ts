@@ -55,6 +55,10 @@ function named({ table, columns }: Touched): string {
   return columns === undefined ? table : columns.map((column) => `${table}.${column}`).join(", ");
 }
 
+function targetOf(to: Touched, naming: string | undefined): string {
+  return naming === undefined ? named(to) : `${named(to)} for ${naming}`;
+}
+
 class Search {
   private readonly graph: WriteGraph;
   private readonly answers: (unit: Unit) => boolean;
@@ -173,7 +177,7 @@ export function staleDerived(
   graph: WriteGraph,
   { from, to, naming, because, unaffected }: Derivation,
 ): ReadonlyArray<string> {
-  const target = named(to);
+  const target = targetOf(to, naming);
   const writers = new Search(
     graph,
     ({ writes }) => writes.some((write) => touches(write, to)),
@@ -192,8 +196,8 @@ export function staleDerived(
   const findings = findingsOf(graph, search, from).filter(({ write }) => !carries(write, to));
 
   return judged(findings, unaffected, {
-    rule: `The derivation of ${target}${naming === undefined ? "" : ` for ${naming}`}`,
-    repair: `and no statement beside it writes ${target}${naming === undefined ? "" : ` for ${naming}`}, which follows from it: ${because}. Add that write to the same batch, or list the function under unaffected in tools/derived-rows.ts with the reason why nothing goes stale`,
+    rule: `The derivation of ${target}`,
+    repair: `and no statement beside it writes ${target}, which follows from it: ${because}. Add that write to the same batch, or list the function under unaffected in tools/derived-rows.ts with the reason why nothing goes stale`,
   });
 }
 
@@ -218,7 +222,8 @@ export function untoldQueue(
 const IDENTITY = /\.(?:id|key|\w+(?:Id|Key))$/u;
 
 export interface Making {
-  readonly madeBy: UnitId;
+  readonly madeBy: ReadonlyArray<UnitId>;
+  readonly naming?: string;
   readonly from: ReadonlyArray<Touched>;
   readonly to: Touched;
   readonly alsoReads: Readonly<Record<string, string>>;
@@ -230,15 +235,21 @@ function listing({ table, columns }: Touched, read: string): boolean {
     : columns.some((column) => read === `${table}.${column}`);
 }
 
-function readBy({ units }: WriteGraph, maker: string): ReadonlySet<string> {
-  const reached = new Set([maker]);
+function readBy({ units, tables }: WriteGraph, makers: ReadonlyArray<string>): ReadonlySet<string> {
+  const reached = new Set(makers);
   const read = new Set<string>();
 
   for (const id of reached) {
     const unit = units.get(id);
 
     for (const used of unit?.uses ?? []) reached.add(used);
-    for (const column of unit?.mentions ?? []) if (!IDENTITY.test(column)) read.add(column);
+    for (const column of unit?.mentions ?? []) {
+      const [table = ""] = column.split(".");
+
+      const links = tables.get(table)?.every((each) => IDENTITY.test(`${table}.${each}`)) === true;
+
+      if (links || !IDENTITY.test(column)) read.add(links ? `${table}.${ANY_COLUMN}` : column);
+    }
   }
 
   return read;
@@ -246,11 +257,15 @@ function readBy({ units }: WriteGraph, maker: string): ReadonlySet<string> {
 
 export function unlistedReads(
   graph: WriteGraph,
-  { madeBy, from, to, alsoReads }: Making,
+  { madeBy, from, to, naming, alsoReads }: Making,
 ): ReadonlyArray<string> {
-  const target = named(to);
+  const target = targetOf(to, naming);
 
-  if (!graph.units.has(madeBy)) return [`${madeBy} makes ${target} and does not exist any more`];
+  const lost = madeBy.filter((maker) => !graph.units.has(maker));
+
+  if (lost.length > 0) {
+    return lost.map((maker) => `${maker} makes ${target} and does not exist any more`);
+  }
 
   const read = readBy(graph, madeBy);
   const known = [{ table: to.table }, ...from];
@@ -261,7 +276,7 @@ export function unlistedReads(
       listed(column) || Object.hasOwn(alsoReads, column)
         ? []
         : [
-            `${madeBy} reads ${column} to make ${target}, and the derivation does not follow that column. Add it to from in tools/derived-rows.ts, or to alsoReads with the reason why nothing goes stale`,
+            `${target} is made from ${column} in ${madeBy.join(" or ")}, and the derivation does not follow that column. Add it to from in tools/derived-rows.ts, or to alsoReads with the reason why nothing goes stale`,
           ],
     ),
     ...Object.keys(alsoReads).flatMap((column) =>
@@ -270,6 +285,33 @@ export function unlistedReads(
         : [`alsoReads of ${target} lists ${column} for nothing; remove it`],
     ),
   ];
+}
+
+const CREDENTIAL = /^sealed/u;
+
+const HELD_BACK = /^(?!lease|busy)\w*(?:until|nextAttemptAt|resetsAt|failures)$/iu;
+
+export function undeclaredHolds(
+  { tables }: WriteGraph,
+  derivations: ReadonlyArray<Pick<Derivation, "from" | "to">>,
+): ReadonlyArray<string> {
+  return [...tables].flatMap(([table, columns]) =>
+    columns.some((column) => CREDENTIAL.test(column))
+      ? columns.flatMap((column) =>
+          !HELD_BACK.test(column) ||
+          derivations.some(
+            ({ from, to }) =>
+              to.table === table &&
+              to.columns?.includes(column) === true &&
+              from.some((source) => source.columns?.some((each) => CREDENTIAL.test(each)) === true),
+          )
+            ? []
+            : [
+                `${table}.${column} holds calls back for the credential in the same row, and no derivation in tools/derived-rows.ts says that a new credential ends it`,
+              ],
+        )
+      : [],
+  );
 }
 
 function unjudgedIn(

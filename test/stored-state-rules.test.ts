@@ -3,6 +3,7 @@ import { expect, it } from "vitest";
 import {
   mislabelledTriggers,
   staleDerived,
+  undeclaredHolds,
   unjudgedColumns,
   unlistedReads,
   unreadEndTimes,
@@ -165,15 +166,61 @@ it("names a column that the maker of a copy reads and no derivation follows", ()
   const graph = graphOf(
     "export const drawn = (db) => db.select({ title: recipes.title, stars: recipes.rating }).from(recipes);",
   );
-  const making = { ...CARDS, madeBy: "src/recipes.ts#drawn", alsoReads: {} } as const;
+  const making = { ...CARDS, madeBy: ["src/recipes.ts#drawn"], alsoReads: {} } as const;
 
-  expect(unlistedReads(graph, making)).toEqual([expect.stringContaining("reads recipes.rating")]);
+  expect(unlistedReads(graph, making)).toEqual([
+    expect.stringContaining("made from recipes.rating"),
+  ]);
   expect(unlistedReads(graph, { ...making, alsoReads: { "recipes.rating": "a stamp" } })).toEqual(
     [],
   );
-  expect(unlistedReads(graph, { ...making, madeBy: "src/recipes.ts#gone" })).toEqual([
+  expect(unlistedReads(graph, { ...making, madeBy: ["src/recipes.ts#gone"] })).toEqual([
     expect.stringContaining("does not exist any more"),
   ]);
+});
+
+it("follows a table that only links rows when the maker of a copy reads it", () => {
+  const graph = writeGraph(
+    new Map([
+      [
+        "src/tables.ts",
+        `${TABLES}
+export const shelves = sqliteTable("shelves", { recipeId: text(), shelfId: text() });`,
+      ],
+      [
+        "src/recipes.ts",
+        `import { recipes, shelves } from "./tables.ts";
+export const drawn = (db) => db.select({ title: recipes.title }).from(recipes).where(eq(shelves.recipeId, recipes.id));`,
+      ],
+    ]),
+  );
+  const making = { ...CARDS, madeBy: ["src/recipes.ts#drawn"], alsoReads: {} } as const;
+
+  expect(unlistedReads(graph, making)).toEqual([expect.stringContaining("made from shelves.*")]);
+  expect(unlistedReads(graph, { ...making, from: [...making.from, { table: "shelves" }] })).toEqual(
+    [],
+  );
+});
+
+it("names a pause that no relation ends when the credential in its row is replaced", () => {
+  const graph = writeGraph(
+    new Map([
+      [
+        "src/tables.ts",
+        `export const mailbox = sqliteTable("mailbox", { id: text(), sealedKey: text(), pausedUntil: integer(), leaseUntil: integer() });
+export const plain = sqliteTable("plain", { id: text(), pausedUntil: integer() });`,
+      ],
+    ]),
+  );
+  const ends = {
+    from: [{ table: "mailbox", columns: ["sealedKey"] }],
+    to: { table: "mailbox", columns: ["pausedUntil"] },
+  };
+
+  expect(undeclaredHolds(graph, [])).toEqual([
+    expect.stringMatching(/^mailbox\.pausedUntil holds calls back/u),
+  ]);
+  expect(undeclaredHolds(graph, [ends])).toEqual([]);
 });
 
 it("compares the tables that triggers write with the ones that say so", () => {
