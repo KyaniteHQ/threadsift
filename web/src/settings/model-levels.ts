@@ -1,11 +1,9 @@
 import type { ModelOption } from "../../../src/core/contract/ai-settings-contract.ts";
 import { isCliProvider } from "../../../src/core/contract/provider-families.ts";
 import type { useAiFields } from "./use-ai-fields.ts";
-import type { ListView } from "./use-model-list.ts";
+import type { Listed } from "./use-model-list.ts";
 
 type Fields = ReturnType<typeof useAiFields>;
-
-type Listed = Extract<ListView, { readonly kind: "listed" }>;
 
 export function typedModel(
   value: string,

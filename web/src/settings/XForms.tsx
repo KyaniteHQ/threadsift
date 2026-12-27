@@ -1,6 +1,6 @@
 import { SettingsResult } from "../kit/SettingsForm.tsx";
 import { useXActions } from "./x-api-form.ts";
-import type { XControls } from "./x-api-form.ts";
+import type { XAction, XControls } from "./x-api-form.ts";
 import { XCheckPanel } from "./XCheckPanel.tsx";
 import { XLimitForm } from "./XLimitForm.tsx";
 import { ReaderChoice } from "./XReaderChoice.tsx";
@@ -10,32 +10,19 @@ export function XForms(props: Readonly<Omit<XControls, "run" | "running">>) {
   const { view, patch, reload } = props;
   const { flow, run, running, pick } = useXActions(patch, reload);
   const controls = { ...props, run, running };
+  const outcomeFor = (...actions: ReadonlyArray<XAction>) =>
+    flow.kind === "done" && actions.includes(flow.action) ? flow.outcome : null;
 
   return (
     <>
       <ReaderChoice view={view} busy={running !== null} pick={pick} />
-      <SettingsResult
-        outcome={flow.kind === "done" && flow.action === "reader" ? flow.outcome : null}
-      />
+      <SettingsResult outcome={outcomeFor("reader")} />
       <XTokenForm {...controls} />
-      <SettingsResult
-        outcome={
-          flow.kind === "done" &&
-          flow.action !== "limits" &&
-          flow.action !== "reader" &&
-          flow.action !== "check"
-            ? flow.outcome
-            : null
-        }
-      />
+      <SettingsResult outcome={outcomeFor("save", "remove", "verify")} />
       <XLimitForm {...controls} />
-      <SettingsResult
-        outcome={flow.kind === "done" && flow.action === "limits" ? flow.outcome : null}
-      />
+      <SettingsResult outcome={outcomeFor("limits")} />
       <XCheckPanel {...controls} />
-      <SettingsResult
-        outcome={flow.kind === "done" && flow.action === "check" ? flow.outcome : null}
-      />
+      <SettingsResult outcome={outcomeFor("check")} />
     </>
   );
 }

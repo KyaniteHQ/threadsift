@@ -154,11 +154,8 @@ function heldRefusalLabel(failure: RestoreRefusal): string {
     case "missing-column":
     case "crc":
       return REFUSAL_TEXT[failure];
-    default: {
-      const exhaustive: never = failure;
-
-      return exhaustive;
-    }
+    default:
+      return failure satisfies never;
   }
 }
 

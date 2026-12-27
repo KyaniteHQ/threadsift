@@ -66,9 +66,7 @@ function reduce(state: FormState, event: Event): FormState {
 
   if (event.kind === "notice") return { ...state, outcome: null, notice: event.notice };
 
-  const exhaustive: never = event;
-
-  return exhaustive;
+  return event satisfies never;
 }
 
 export type Task = () => Promise<Outcome | typeof LEAVING>;

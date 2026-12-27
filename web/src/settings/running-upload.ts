@@ -1,3 +1,4 @@
+import { createListeners } from "../base/listeners.ts";
 import type { Outcome } from "../kit/use-settings-action.ts";
 import type { Progress } from "./restore-upload.ts";
 
@@ -15,23 +16,17 @@ interface UploadReport {
 
 let running: RunningUpload | null = null;
 
-const listeners = new Set<() => void>();
+const listeners = createListeners();
+
+export const watchUpload = listeners.subscribe;
 
 function publish(next: RunningUpload | null): void {
   running = next;
-  for (const listener of listeners) listener();
+  listeners.tell();
 }
 
 export function runningUpload(): RunningUpload | null {
   return running;
-}
-
-export function watchUpload(listener: () => void): () => void {
-  listeners.add(listener);
-
-  return () => {
-    listeners.delete(listener);
-  };
 }
 
 export function keepUpload(

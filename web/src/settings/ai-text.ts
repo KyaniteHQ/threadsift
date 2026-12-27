@@ -261,11 +261,8 @@ export function unavailableSentence(entry: Readonly<CliUnavailable>): string {
       return AI_TEXT.claudeCodeMissing;
     case "codex":
       return CODEX_UNAVAILABLE[entry.reason];
-    default: {
-      const exhaustive: never = entry;
-
-      return exhaustive;
-    }
+    default:
+      return entry satisfies never;
   }
 }
 

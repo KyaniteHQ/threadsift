@@ -26,11 +26,8 @@ function verifyReason(
       return words.unreadable;
     case "saved":
       return null;
-    default: {
-      const exhaustive: never = state;
-
-      return exhaustive;
-    }
+    default:
+      return state satisfies never;
   }
 }
 
