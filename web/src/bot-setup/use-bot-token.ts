@@ -25,6 +25,7 @@ export function useBotToken() {
 
   const task = useCallback<Task>(async () => {
     setUnconfirmed(false);
+    setRevealed(null);
     setRefocus(false);
 
     const made = await createBotToken(read);
