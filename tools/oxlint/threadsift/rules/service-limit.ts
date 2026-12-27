@@ -3,19 +3,20 @@ import type { ESTree } from "@oxlint/plugins";
 import { z } from "zod";
 
 import { repositoryPath } from "../shared/bindings.ts";
+import { importedName, methodOf, sourceOf } from "../shared/const-source.ts";
 
 const LIMIT = /^(?<service>[A-Z][A-Z0-9]*)_(?:[A-Z0-9]+_)*(?:BYTES|MAX|LIMIT|LIMITS|SIZE)$/u;
 
 const COMPARED = new Set(["<", ">", "<=", ">="]);
+
+const BOUNDS = new Set(["min", "max", "length", "maxLength", "take"]);
 
 const OptionsSchema = z.tuple([z.object({ services: z.array(z.string()) })]);
 
 export const serviceLimitRule = defineRule({
   meta: {
     type: "problem",
-    docs: {
-      description: "Compare with the limit of one service only in the code of that service.",
-    },
+    docs: { description: "Apply the limit of one service only in the code of that service." },
     schema: [
       {
         type: "object",
@@ -30,23 +31,38 @@ export const serviceLimitRule = defineRule({
     },
   },
   createOnce(context) {
+    const judge = (node: ESTree.Node): void => {
+      const source = sourceOf(context, node);
+
+      if (source.type !== "Identifier") return;
+
+      const limit = importedName(context, source);
+      const service = LIMIT.exec(limit)?.groups?.["service"]?.toLowerCase();
+      const [{ services }] = OptionsSchema.parse(context.options);
+
+      if (service === undefined || !services.includes(service)) return;
+      if (repositoryPath(context.filename).split(/[/.-]/u).includes(service)) return;
+
+      context.report({ node, messageId: "shared", data: { limit, service } });
+    };
+
     return {
       BinaryExpression(node) {
         if (!COMPARED.has(node.operator)) return;
 
-        const [{ services }] = OptionsSchema.parse(context.options);
+        judge(node.left);
+        judge(node.right);
+      },
+      CallExpression(node) {
+        if (!BOUNDS.has(methodOf(node) ?? "")) return;
 
-        for (const side of [node.left, node.right] as const satisfies ReadonlyArray<ESTree.Node>) {
-          if (side.type !== "Identifier") continue;
-
-          const service = LIMIT.exec(side.name)?.groups?.["service"]?.toLowerCase();
-          const path = repositoryPath(context.filename);
-
-          if (service === undefined || !services.includes(service)) continue;
-          if (path.split(/[/.-]/u).includes(service)) continue;
-
-          context.report({ node: side, messageId: "shared", data: { limit: side.name, service } });
-        }
+        for (const argument of node.arguments) judge(argument);
+      },
+      Property(node) {
+        if (node.parent.type === "ObjectExpression") judge(node.value);
+      },
+      AssignmentPattern(node) {
+        judge(node.right);
       },
     };
   },

@@ -1,59 +1,64 @@
 import { defineRule } from "@oxlint/plugins";
-import type { ESTree } from "@oxlint/plugins";
+import type { Context, ESTree } from "@oxlint/plugins";
 
-function columnOf(expression: ESTree.Expression | ESTree.Super): ESTree.CallExpression | null {
-  if (expression.type !== "CallExpression") return null;
-  if (expression.callee.type === "MemberExpression") return columnOf(expression.callee.object);
+import { methodOf, nameOfKey, sourceOf } from "../shared/const-source.ts";
 
-  return expression.callee.type === "Identifier" && expression.callee.name === "text"
-    ? expression
-    : null;
-}
+const TEXT = new Set(["text", "varchar", "char"]);
+
+const NUMBERS = new Set(["integer", "real", "numeric"]);
+
+const DEFAULTS = new Set(["default", "$default", "$defaultFn"]);
 
 const EMPTY = new Set<unknown>(["", "{}", "[]"]);
 
-function isEmpty(value: ESTree.Node | undefined): boolean {
-  return value?.type === "Literal" && EMPTY.has(value.value);
+const ZERO_OR_ONE = 1;
+
+function columnOf(context: Context, expression: ESTree.Node): ESTree.CallExpression | null {
+  const made = sourceOf(context, expression);
+
+  if (made.type !== "CallExpression") return null;
+  if (made.callee.type === "MemberExpression") return columnOf(context, made.callee.object);
+
+  return made;
 }
 
-function listsValues({ arguments: [, options] }: ESTree.CallExpression): boolean {
-  return (
-    options?.type === "ObjectExpression" &&
-    options.properties.some(
-      (property) =>
-        property.type === "Property" &&
-        property.key.type === "Identifier" &&
-        property.key.name === "enum",
-    )
+function listsValues({ arguments: args }: ESTree.CallExpression): boolean {
+  return args.some(
+    (options) =>
+      options.type === "ObjectExpression" &&
+      options.properties.some(
+        (property) => property.type === "Property" && nameOfKey(property.key) === "enum",
+      ),
   );
 }
 
 export const columnDefaultRule = defineRule({
   meta: {
     type: "problem",
-    docs: { description: "Refuse a default of a free text column that is not empty." },
+    docs: { description: "Refuse a default of a column that makes a choice for the writer." },
     messages: {
       second:
         "This default is a second place that decides the value, and it drifts from the one the code writes. An insert that forgets the column then stores a choice nobody made. Drop the default, so that each insert must give the value.",
     },
   },
   createOnce(context) {
+    const chooses = (column: ESTree.CallExpression, value: ESTree.Node | undefined): boolean => {
+      const made = value === undefined ? null : sourceOf(context, value);
+      const chosen = made?.type === "Literal" ? made.value : undefined;
+      const kind = column.callee.type === "Identifier" ? column.callee.name : "";
+
+      if (TEXT.has(kind)) return !listsValues(column) && !EMPTY.has(chosen);
+
+      return NUMBERS.has(kind) && typeof chosen === "number" && chosen > ZERO_OR_ONE;
+    };
+
     return {
       CallExpression(node) {
-        const { callee, arguments: args } = node;
-        const [value] = args;
+        if (node.callee.type !== "MemberExpression" || !DEFAULTS.has(methodOf(node) ?? "")) return;
 
-        if (
-          callee.type !== "MemberExpression" ||
-          callee.property.type !== "Identifier" ||
-          callee.property.name !== "default"
-        ) {
-          return;
-        }
+        const column = columnOf(context, node.callee.object);
 
-        const column = columnOf(callee.object);
-
-        if (column !== null && !listsValues(column) && !isEmpty(value)) {
+        if (column !== null && chooses(column, node.arguments[0])) {
           context.report({ node, messageId: "second" });
         }
       },

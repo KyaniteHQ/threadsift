@@ -1,10 +1,17 @@
 import { defineRule } from "@oxlint/plugins";
 
+import { sqlText } from "../shared/const-source.ts";
+
 const CAST = /\bcast\s*\(/giu;
 
-const TO_INTEGER = /\bas\s+integer\s*$/iu;
+const TO_INTEGER = /\bas\s+(?:big)?int(?:eger)?\s*$/iu;
 
 const ARITHMETIC = /[*/]/u;
+
+const QUOTED = /'(?:[^']|'')*'/gu;
+
+const PASSES_ON =
+  /(?:^|[^\w\s]|\b(?:coalesce|ifnull|iif|min|max|abs|sum|avg|total|then|else|when|and|or|not))\s*$/iu;
 
 function argumentFrom(text: string, start: number): string {
   let depth = 1;
@@ -19,33 +26,39 @@ function argumentFrom(text: string, start: number): string {
   return text.slice(start, at - 1);
 }
 
-function outsideParentheses(text: string): string {
-  let depth = 0;
+function withoutInnerCalls(text: string): string {
   let kept = "";
+  let at = 0;
 
-  for (const character of text) {
-    if (character === ")") depth -= 1;
-    if (depth === 0) kept += character;
-    if (character === "(") depth += 1;
+  while (at < text.length) {
+    const character = text.charAt(at);
+
+    if (character === "(" && !PASSES_ON.test(kept)) {
+      at += argumentFrom(text, at + 1).length + 2;
+      kept += "()";
+    } else {
+      kept += character;
+      at += 1;
+    }
   }
 
   return kept;
 }
 
 function truncates(text: string): boolean {
-  return [...text.matchAll(CAST)].some((match) => {
-    const cast = argumentFrom(text, match.index + match[0].length);
+  const code = text.replaceAll(QUOTED, "''");
 
-    return TO_INTEGER.test(cast) && ARITHMETIC.test(outsideParentheses(cast));
+  return [...code.matchAll(CAST)].some((match) => {
+    const cast = argumentFrom(code, match.index + match[0].length);
+
+    return TO_INTEGER.test(cast) && ARITHMETIC.test(withoutInnerCalls(cast));
   });
 }
 
 export const roundedSqlCastRule = defineRule({
   meta: {
     type: "problem",
-    docs: {
-      description: "Refuse a cast of a calculated SQL value to an integer without round().",
-    },
+    docs: { description: "Refuse a cast of a calculated SQL value to an integer without round()." },
     messages: {
       truncated:
         "SQLite cuts the fraction off in this cast, and a product of floating-point numbers often lies just under the whole number, so the result is 1 too small. Write cast(round(...) as integer). For the current time use DATABASE_NOW (src/core/kernel/sql-expressions.ts).",
@@ -54,9 +67,12 @@ export const roundedSqlCastRule = defineRule({
   createOnce(context) {
     return {
       TemplateLiteral(node) {
-        const text = node.quasis.map(({ value }) => value.raw).join("?");
-
-        if (truncates(text)) context.report({ node, messageId: "truncated" });
+        if (truncates(sqlText(context, node))) context.report({ node, messageId: "truncated" });
+      },
+      Literal(node) {
+        if (typeof node.value === "string" && truncates(node.value)) {
+          context.report({ node, messageId: "truncated" });
+        }
       },
     };
   },
