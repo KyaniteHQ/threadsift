@@ -83,6 +83,10 @@ function logged(
   });
 }
 
+function loggedFirst(run: Readonly<Run>, result: string, first: Readonly<RedditAnswer>): void {
+  logged(run, result, { requests: 1, status: first.status, left: first.remaining });
+}
+
 function holds({ ports, held }: Readonly<Run>): Promise<boolean> {
   return holdsTurn(ports.db, held.run, held);
 }
@@ -151,7 +155,7 @@ async function refusedAtFirst(
   const budget = afterRequest(NEW_WINDOW, first.remaining);
 
   if (!mayAsk(budget)) {
-    logged(run, "refused", { requests: 1, status: first.status, left: first.remaining });
+    loggedFirst(run, "refused", first);
 
     return FALLBACK;
   }
@@ -159,7 +163,7 @@ async function refusedAtFirst(
   await pauseForSpacing(Date.now());
 
   if (!(await holds(run))) {
-    logged(run, "stopped", { requests: 1, status: first.status, left: first.remaining });
+    loggedFirst(run, "stopped", first);
 
     return FALLBACK;
   }
@@ -180,7 +184,7 @@ async function waitForWindow(
   first: Readonly<RedditAnswer>,
 ): Promise<AccountThread> {
   await record(run, { left: 0, reset: first.reset, retryAfter: null, limited: false });
-  logged(run, "budget", { requests: 1, status: first.status, left: first.remaining });
+  loggedFirst(run, "budget", first);
 
   return { kind: "waiting", until: resetAtOf(first.reset, Date.now()), limited: false };
 }
@@ -233,7 +237,7 @@ async function afterFirst(
   const hidden = hiddenIn(first, run.ref.postId);
 
   if (hidden === null) {
-    logged(run, "failed", { requests: 1, status: first.status, left: first.remaining });
+    loggedFirst(run, "failed", first);
 
     return FALLBACK;
   }

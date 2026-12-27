@@ -1,6 +1,7 @@
 import { and, eq, gte, isNull, lte, not, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
+import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 
 import { CLAIM_MARGIN_MS, REDDIT_WAIT } from "../../../core/contract/job-contract.ts";
 import { FILL_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
@@ -123,17 +124,22 @@ function wakeOldest(db: Database, run: TurnRun, now: number): BatchItem<"sqlite"
   );
 }
 
+function endTurn(db: Database, run: TurnRun, now: number) {
+  return [wakeOldest(db, run, now), releaseTurn(db, run)] as const;
+}
+
 function deferTurn(db: Database, run: TurnRun, waits: boolean): BatchItem<"sqlite"> {
   const jobId = run.id;
   const headStays = sql`${redditAccount.queueHead} is not null and ${redditAccount.queueHead} < ${jobId} and ${jobIsOpen(redditAccount.queueHead)}`;
-  const holds = sql`${ownedBy(run)}`;
+  const unlessHeld = (column: SQLiteColumn) =>
+    sql`case when ${ownedBy(run)} then null else ${column} end`;
 
   return db
     .update(redditAccount)
     .set({
-      busyJob: sql`case when ${holds} then null else ${redditAccount.busyJob} end`,
-      busyAttempt: sql`case when ${holds} then null else ${redditAccount.busyAttempt} end`,
-      busyUntil: sql`case when ${holds} then null else ${redditAccount.busyUntil} end`,
+      busyJob: unlessHeld(redditAccount.busyJob),
+      busyAttempt: unlessHeld(redditAccount.busyAttempt),
+      busyUntil: unlessHeld(redditAccount.busyUntil),
       queueHead: waits
         ? sql`case when ${headStays} then ${redditAccount.queueHead} else min(${jobId}, coalesce(${OLDEST_WAITING}, ${jobId})) end`
         : redditAccount.queueHead,
@@ -159,7 +165,7 @@ export function redditClosing(
   how: Closing,
 ): ReadonlyArray<BatchItem<"sqlite">> {
   return how.kind === "closed"
-    ? [wakeOldest(db, job, Date.now()), releaseTurn(db, job)]
+    ? endTurn(db, job, Date.now())
     : how.wait === REDDIT_WAIT
       ? [deferTurn(db, job, true), wakeWhenFree(db, job, Date.now())]
       : [deferTurn(db, job, false)];
@@ -172,7 +178,7 @@ export async function redditClosed(
 ): Promise<void> {
   const now = Date.now();
 
-  if (!closed) await ports.db.batch([wakeOldest(ports.db, job, now), releaseTurn(ports.db, job)]);
+  if (!closed) await ports.db.batch(endTurn(ports.db, job, now));
 
   await enqueueOldestWaitingFetch(ports, REDDIT_WAIT, now);
 }

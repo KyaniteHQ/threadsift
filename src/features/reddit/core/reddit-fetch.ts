@@ -1,5 +1,4 @@
 import { REDDIT_WAIT } from "../../../core/contract/job-contract.ts";
-import { parseLink } from "../../../core/contract/links.ts";
 import type { RedditRef } from "../../../core/contract/links.ts";
 import type { ClaimedIntakeJob } from "../../../core/jobs/job-outcome.ts";
 import { isLastAttempt } from "../../../core/jobs/job-retry.ts";
@@ -57,7 +56,7 @@ export async function fetchedWithThread(
   }
 
   const [fetched, served] = await Promise.all([
-    fetchedOfOembed(ports.network, parseLink(source.address).normalizedUrl, deadline),
+    fetchedOfOembed(ports.network, source.address, deadline),
     account?.kind === "thread"
       ? account.thread
       : archivedThread(ports, source.itemId, ref, deadline),
