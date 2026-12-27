@@ -116,10 +116,7 @@ export function reduceSession(flow: SessionFlow, event: SessionEvent): SessionFl
       return adopted(flow, event);
     case "answer":
       return flow.kind === "checking" && flow.check === event.check ? settled(flow, event) : flow;
-    default: {
-      const exhaustive: never = event;
-
-      return exhaustive;
-    }
+    default:
+      return event satisfies never;
   }
 }

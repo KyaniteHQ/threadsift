@@ -17,7 +17,7 @@ import {
   ConnectStartResponseSchema,
 } from "../../../src/core/contract/openrouter-contract.ts";
 import type { ConnectStartInput } from "../../../src/core/contract/openrouter-contract.ts";
-import { call, parsedBody, parsedFrom, post, put } from "../base/calls.ts";
+import { call, parsedBody, parsedFrom, post, put, unexpected } from "../base/calls.ts";
 import { RESTORING, callUnlessRestoring, isRestoring } from "../base/unavailable.ts";
 import type { Restoring } from "../base/unavailable.ts";
 import {
@@ -29,21 +29,23 @@ import {
 
 export type AiView = z.infer<typeof AiSettingsViewSchema>;
 
-type VerifyResult = z.infer<typeof VerifyResultSchema>;
+const AI_SETTINGS_PATH = "/api/settings/ai";
 
 export function fetchAiSettings(signal?: AbortSignal): Promise<AiView> {
-  return parsedFrom("GET", "/api/settings/ai", AiSettingsViewSchema, { signal });
+  return parsedFrom("GET", AI_SETTINGS_PATH, AiSettingsViewSchema, { signal });
 }
-
-type GrokBotUnready = z.infer<typeof GrokBotUnreadySchema>;
 
 type AiSave =
   | z.infer<typeof AiSaveResponseSchema>
-  | { readonly kind: "grok-bot-unready"; readonly code: GrokBotUnready["code"] }
+  | {
+      readonly kind: "grok-bot-unready";
+      readonly code: z.infer<typeof GrokBotUnreadySchema>["code"];
+    }
   | Restoring;
 
 export async function saveAiSettings(input: Readonly<AiSettingsInput>): Promise<AiSave> {
-  const response = await callUnlessRestoring(put(AI_SAVE_DEADLINE_MS), "/api/settings/ai", {
+  const method = put(AI_SAVE_DEADLINE_MS);
+  const response = await callUnlessRestoring(method, AI_SETTINGS_PATH, {
     json: input,
     tolerates: [400],
   });
@@ -54,7 +56,7 @@ export async function saveAiSettings(input: Readonly<AiSettingsInput>): Promise<
 
   const unready = GrokBotUnreadySchema.safeParse(await response.json());
 
-  if (!unready.success) throw new Error("PUT /api/settings/ai answered 400");
+  if (!unready.success) throw unexpected(method, AI_SETTINGS_PATH, 400);
 
   return { kind: "grok-bot-unready", code: unready.data.code };
 }
@@ -65,7 +67,7 @@ export function listAiModels(input: Readonly<ModelListRequest>): Promise<ModelLi
   });
 }
 
-type Verification = VerifyResult | Restoring;
+type Verification = z.infer<typeof VerifyResultSchema> | Restoring;
 
 export async function verifyAi(): Promise<Verification> {
   const response = await callUnlessRestoring(

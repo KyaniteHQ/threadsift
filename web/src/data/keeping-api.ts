@@ -12,7 +12,7 @@ import {
 } from "../../../src/core/contract/note-contract.ts";
 import type { NoteView, SaveNoteRequest } from "../../../src/core/contract/note-contract.ts";
 import { RevisedItemSchema } from "../../../src/core/contract/revised-item.ts";
-import { callOk, del, parsedBody, post, put } from "../base/calls.ts";
+import { callOk, del, parsedBody, post, put, unexpected } from "../base/calls.ts";
 import { RESTORING, callUnlessRestoring, isRestoring } from "../base/unavailable.ts";
 import type { Restoring } from "../base/unavailable.ts";
 import { DATABASE_WRITE_DEADLINE_MS } from "../base/write-deadlines.ts";
@@ -28,11 +28,13 @@ export async function keepHighlight(
   request: Readonly<CreateHighlightRequest>,
   database: string,
 ): Promise<KeepResult> {
-  const response = await callUnlessRestoring(
-    post(DATABASE_WRITE_DEADLINE_MS),
-    `/api/items/${id}/highlights`,
-    { json: request, tolerates: [400, 404, 409], database },
-  );
+  const method = post(DATABASE_WRITE_DEADLINE_MS);
+  const path = `/api/items/${id}/highlights`;
+  const response = await callUnlessRestoring(method, path, {
+    json: request,
+    tolerates: [400, 404, 409],
+    database,
+  });
 
   if (isRestoring(response)) return RESTORING;
 
@@ -40,7 +42,7 @@ export async function keepHighlight(
     if (SelectorMismatchSchema.safeParse(await response.json().catch(() => null)).success) {
       return { kind: "refused" };
     }
-    throw new Error(`POST /api/items/${id}/highlights answered 400`);
+    throw unexpected(method, path, 400);
   }
   if (response.status === 404 || response.status === 409) return { kind: "changed" };
 
