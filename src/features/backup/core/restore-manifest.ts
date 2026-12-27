@@ -5,7 +5,7 @@ import type { FileStore } from "../../../core/kernel/file-store.ts";
 import type { RestoreRow } from "../../../core/schema/schema.ts";
 import { listedKeys } from "../../../core/stored-files/file-pages.ts";
 
-type Upload = Readonly<Pick<RestoreRow, "id" | "parts" | "partManifest">>;
+export type Upload = Readonly<Pick<RestoreRow, "id" | "parts" | "partManifest">>;
 
 const Selection = z.record(
   z.string().regex(/^[1-9][0-9]{0,9}$/u),
@@ -29,7 +29,7 @@ export function selectedParts(run: Upload): ReadonlyMap<number, string> {
 
 export async function receivedParts(
   files: Pick<FileStore, "list">,
-  run: Readonly<Pick<RestoreRow, "id" | "parts" | "partManifest">>,
+  run: Upload,
 ): Promise<ReadonlyArray<number>> {
   const keys = new Set(await listedKeys(files, restoreFilesPrefix(run.id)));
 

@@ -53,6 +53,11 @@ const COUNTS = Object.entries(COUNT_MEANING)
 export const LIBRARY_NOT_EMPTY =
   "The library holds Items, Topics, Tags, Log entries, Proposals, Pins, Import cursors or the bookmark window of the Threadsift bot, so nothing can be restored into it.";
 
+export const LIBRARY_HOLDS_RECORDS = {
+  error: LIBRARY_NOT_EMPTY,
+  code: "library-not-empty" as const,
+};
+
 export const OPEN =
   "Another restore is waiting for its upload or holds the library: it is running, paused or cancelling, its cancel stopped, or it failed after it wrote records.";
 

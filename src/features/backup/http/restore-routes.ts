@@ -30,6 +30,7 @@ import { createRestore, storePart } from "../core/restore-upload.ts";
 import {
   FINISHED,
   LEAK,
+  LIBRARY_HOLDS_RECORDS,
   LIBRARY_NOT_EMPTY,
   NOT_RESUMABLE,
   OPEN,
@@ -184,7 +185,7 @@ function registerUploadRoutes(app: OpenAPIHono, ports: Ports): void {
       case "wrong-parts":
         return c.json({ error: "parts is not bytes divided by the part size, rounded up" }, 400);
       case "library-not-empty":
-        return c.json({ error: LIBRARY_NOT_EMPTY, code: "library-not-empty" as const }, 409);
+        return c.json(LIBRARY_HOLDS_RECORDS, 409);
       case "restore-open":
         return c.json({ error: OPEN, code: "restore-open" as const }, 409);
       default:
@@ -207,8 +208,9 @@ function registerUploadRoutes(app: OpenAPIHono, ports: Ports): void {
       case "missing":
         return notFound(c);
       case "older-version":
+        return c.json(OLDER_VERSION, 409);
       case "not-uploading":
-        return c.json(stored.kind === "older-version" ? OLDER_VERSION : PAST_UPLOAD, 409);
+        return c.json(PAST_UPLOAD, 409);
       case "wrong-length":
         return c.json({ error: "The body is not the length this part must have" }, 400);
       default:
@@ -230,10 +232,11 @@ function registerRunRoutes(app: OpenAPIHono, ports: Ports): void {
       case "missing":
         return notFound(c);
       case "older-version":
+        return c.json(OLDER_VERSION, 409);
       case "not-uploading":
-        return c.json(started.kind === "older-version" ? OLDER_VERSION : PAST_UPLOAD, 409);
+        return c.json(PAST_UPLOAD, 409);
       case "library-not-empty":
-        return c.json({ error: LIBRARY_NOT_EMPTY, code: "library-not-empty" as const }, 409);
+        return c.json(LIBRARY_HOLDS_RECORDS, 409);
       case "vault-busy":
         return c.json({ error: "The Vault mirror holds a write lease", code: started.kind }, 409);
       case "incomplete-upload":

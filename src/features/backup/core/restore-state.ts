@@ -27,6 +27,7 @@ import type { RestoreRow } from "../../../core/schema/schema.ts";
 import { BACKUP_TABLES, backupTable } from "./backup-tables.ts";
 import { KEPT_FOR_RESUME } from "./restore-lifecycle.ts";
 import { receivedParts } from "./restore-manifest.ts";
+import type { Upload } from "./restore-manifest.ts";
 
 export const EMPTY_LIBRARY = sql.join(
   Object.keys(BACKUP_TABLES).flatMap((table) => {
@@ -70,7 +71,7 @@ export function startedByOlderVersion({
 
 export async function keepsEveryPart(
   { db, files }: Pick<JobPorts, "db" | "files">,
-  run: Readonly<Pick<RestoreRow, "id" | "parts" | "partManifest">>,
+  run: Upload,
 ): Promise<boolean> {
   const kept = await db
     .select({ id: restoreRuns.id })
@@ -82,7 +83,7 @@ export async function keepsEveryPart(
 
 export async function holdsEveryPart(
   files: Pick<FileStore, "list">,
-  run: Readonly<Pick<RestoreRow, "id" | "parts" | "partManifest">>,
+  run: Upload,
 ): Promise<boolean> {
   const received = new Set(await receivedParts(files, run));
 

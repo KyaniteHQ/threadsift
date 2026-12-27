@@ -44,8 +44,6 @@ export interface TableSpec {
   readonly rebuiltInto: ReadonlyArray<SQLiteTable>;
 }
 
-type TablesByName = Readonly<ReadonlyMap<string, SQLiteTable>>;
-
 const Literal = z.union([z.number(), z.string(), z.boolean().transform((flag) => (flag ? 1 : 0))]);
 
 function defaultValueOf(
@@ -76,9 +74,9 @@ function defaultsOf(
   );
 }
 
-function rebuiltIntoOf(schemaTables: TablesByName, name: string, names: ReadonlyArray<string>) {
+function rebuiltIntoOf(name: string, names: ReadonlyArray<string>) {
   return names.map((target) => {
-    const found = schemaTables.get(target);
+    const found = SCHEMA_TABLES.get(target);
 
     if (found === undefined) {
       throw new Error(`${name} is rebuilt into ${target}, which the schema lacks`);
@@ -133,7 +131,7 @@ function optionalSpecs(
   });
 }
 
-function specOf(schemaTables: TablesByName, name: string, table: SQLiteTable): TableSpec {
+function specOf(name: string, table: SQLiteTable): TableSpec {
   const { columns, foreignKeys } = getTableConfig(table);
   const exported = backupTable(name);
   const declared = declaredCells(name, exported);
@@ -170,7 +168,7 @@ function specOf(schemaTables: TablesByName, name: string, table: SQLiteTable): T
       (column) => column.primary && is(column, SQLiteBaseInteger) && column.autoIncrement,
     ),
     singleton: exported.singleton ?? null,
-    rebuiltInto: rebuiltIntoOf(schemaTables, name, exported.rebuiltInto ?? []),
+    rebuiltInto: rebuiltIntoOf(name, exported.rebuiltInto ?? []),
   };
 }
 
@@ -193,15 +191,13 @@ function ordered(parents: Readonly<Record<string, ReadonlyArray<string>>>): Read
 }
 
 function buildRegistry() {
-  const held = SCHEMA_TABLES;
-
   const specs = new Map(
     Object.keys(BACKUP_TABLES).map((name) => {
-      const table = held.get(name);
+      const table = SCHEMA_TABLES.get(name);
 
       if (table === undefined) throw new Error(`The schema has no table ${name}`);
 
-      return [name, specOf(held, name, table)] as const;
+      return [name, specOf(name, table)] as const;
     }),
   );
 

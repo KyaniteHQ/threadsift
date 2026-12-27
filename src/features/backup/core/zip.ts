@@ -171,8 +171,8 @@ function needsZip64({ entries, directoryOffset, directorySize }: Readonly<Archiv
 
 export function endOfArchive(end: Readonly<ArchiveEnd>): Uint8Array {
   const wide = needsZip64(end);
-  const { bytes, view } = viewOf(END_BYTES + (wide ? ZIP64_END_BYTES + ZIP64_LOCATOR_BYTES : 0));
   const classic = wide ? ZIP64_END_BYTES + ZIP64_LOCATOR_BYTES : 0;
+  const { bytes, view } = viewOf(classic + END_BYTES);
 
   if (wide) {
     view.setUint32(0, ZIP64_END_SIGNATURE, true);

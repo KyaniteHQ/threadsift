@@ -9,17 +9,11 @@ import {
 } from "../../../core/contract/open-work.ts";
 import { openItemJobKinds } from "../../../core/jobs/job-rows.ts";
 import { capturedAddressOf, capturedPageOf } from "../../item/core/captured-page.ts";
-import { BACKUP_TABLES, backupTable } from "./backup-tables.ts";
+import { BACKUP_TABLES, CARRIED_TABLES, backupTable } from "./backup-tables.ts";
 
 export type RecordRow = Readonly<Record<string, string | number | null>>;
 
 const FIRST_TABLES = ["topics", "tags"] as const;
-
-export const CARRIED_TABLES = Object.entries(BACKUP_TABLES).flatMap(([table, spec]) =>
-  spec.scope !== "per-item" && spec.scope !== "whole-table"
-    ? [{ table, parent: spec.scope.carriedBy, column: spec.scope.column, columns: spec.columns }]
-    : [],
-);
 
 export function carriedBy(table: string) {
   return CARRIED_TABLES.find(({ parent }) => parent === table);

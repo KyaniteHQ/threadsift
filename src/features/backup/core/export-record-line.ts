@@ -8,8 +8,9 @@ import {
   openOperationsCell,
 } from "../../../core/contract/open-work.ts";
 import { RESTORE_LINE_BYTES } from "../../../core/contract/restore-contract.ts";
-import { capturesItem, isStoredPage } from "../../item/core/captured-page.ts";
+import { isStoredPage } from "../../item/core/captured-page.ts";
 import type { RecordRow } from "./export-records.ts";
+import { capturesItsItem } from "./restore-rules.ts";
 
 const NEWLINE_BYTES = 1;
 
@@ -27,19 +28,6 @@ export class ExportRecordRefused extends Error {
   }
 }
 
-function capturesAnItem(row: RecordRow): boolean {
-  const address = z.string().safeParse(row[PENDING_PAGE_ADDRESS_FIELD]);
-  const key = z.string().safeParse(row["normalized_url"]);
-  const original = z.string().safeParse(row["original_url"]);
-
-  return (
-    address.success &&
-    key.success &&
-    original.success &&
-    capturesItem(address.data, key.data, original.data)
-  );
-}
-
 function optionalCell(row: RecordRow, name: string, cell: string | number): string | number {
   if (name === OPEN_WORK_FIELD) return OpenWorkCell.parse(cell);
 
@@ -47,7 +35,7 @@ function optionalCell(row: RecordRow, name: string, cell: string | number): stri
     throw new ExportRecordRefused(row, "the captured page is not a page Restore reads");
   }
 
-  if (name === PENDING_PAGE_ADDRESS_FIELD && !capturesAnItem(row)) {
+  if (name === PENDING_PAGE_ADDRESS_FIELD && !capturesItsItem(row)) {
     throw new ExportRecordRefused(
       row,
       "the captured page does not match the link of its Item, or a link of the Item is over the byte limit",

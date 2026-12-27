@@ -253,6 +253,12 @@ export const BACKUP_TABLES = {
   catalog_version: oneRow("keep", "id", "version"),
 } as const satisfies Readonly<Record<string, BackupTable>>;
 
+export const CARRIED_TABLES = Object.entries(BACKUP_TABLES).flatMap(([table, spec]) =>
+  spec.scope !== "per-item" && spec.scope !== "whole-table"
+    ? [{ table, parent: spec.scope.carriedBy, column: spec.scope.column, columns: spec.columns }]
+    : [],
+);
+
 export function backupTable(name: string): BackupTable {
   const listed = Object.entries(BACKUP_TABLES).find(([table]) => table === name)?.[1];
 
