@@ -1,7 +1,7 @@
 import { ExportStatusSchema } from "../../../src/core/contract/export-contract.ts";
 import { callOk, del, parsedFrom, post } from "../base/calls.ts";
 import { callUnlessRestoring, isRestoring } from "../base/unavailable.ts";
-import { DATABASE_WRITE_DEADLINE_MS } from "../base/write-deadlines.ts";
+import { DATABASE_WRITE_DEADLINE } from "../base/write-deadlines.ts";
 
 const ENDPOINT = "/api/export";
 
@@ -14,7 +14,7 @@ export function fetchExportStatus(signal?: AbortSignal) {
 }
 
 export async function startExport(): Promise<"requested" | "restoring"> {
-  const answer = await callUnlessRestoring(post(DATABASE_WRITE_DEADLINE_MS), ENDPOINT, {
+  const answer = await callUnlessRestoring(post(DATABASE_WRITE_DEADLINE), ENDPOINT, {
     tolerates: [409],
   });
 
@@ -22,7 +22,7 @@ export async function startExport(): Promise<"requested" | "restoring"> {
 }
 
 export async function deleteExport(id: number): Promise<void> {
-  await callOk(del(DATABASE_WRITE_DEADLINE_MS), `${ENDPOINT}?id=${String(id)}`, {
+  await callOk(del(DATABASE_WRITE_DEADLINE), `${ENDPOINT}?id=${String(id)}`, {
     tolerates: [404],
   });
 }

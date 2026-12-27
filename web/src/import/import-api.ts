@@ -6,7 +6,7 @@ import type { ImportRequest } from "../../../src/core/contract/import-list.ts";
 import { call, parsedBody, parsedOrNull, post } from "../base/calls.ts";
 import { RESTORING, isRestoring, unlessRestoring } from "../base/unavailable.ts";
 import type { Restoring } from "../base/unavailable.ts";
-import { IMPORT_BATCH_DEADLINE_MS } from "../base/write-deadlines.ts";
+import { IMPORT_BATCH_DEADLINE } from "../base/write-deadlines.ts";
 
 export interface Counts {
   readonly added: number;
@@ -74,7 +74,7 @@ export async function postBatch(
 ): Promise<BatchAnswer> {
   try {
     const response = await unlessRestoring(
-      await call(post(IMPORT_BATCH_DEADLINE_MS), "/api/items/batch", { json: request }),
+      await call(post(IMPORT_BATCH_DEADLINE), "/api/items/batch", { json: request }),
     );
 
     if (isRestoring(response)) return RESTORING;

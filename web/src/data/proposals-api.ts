@@ -15,7 +15,7 @@ import type { RESTORING_CODE } from "../../../src/core/contract/restore-contract
 import { call, parsedFrom, parsedOrGone, post, withCursor } from "../base/calls.ts";
 import { isRestoring, unlessRestoring } from "../base/unavailable.ts";
 import type { Restoring } from "../base/unavailable.ts";
-import { DATABASE_WRITE_DEADLINE_MS } from "../base/write-deadlines.ts";
+import { DATABASE_WRITE_DEADLINE } from "../base/write-deadlines.ts";
 
 export type Busy = Extract<Acceptance, "merge-busy" | "no-provider">;
 
@@ -45,7 +45,7 @@ export async function sendReject(
 ): Promise<"rejected" | "library-changed" | "unknown"> {
   try {
     const response = await call(
-      post(DATABASE_WRITE_DEADLINE_MS),
+      post(DATABASE_WRITE_DEADLINE),
       `/api/proposals/${String(id)}/reject`,
       { database },
     );
@@ -61,7 +61,7 @@ export async function sendReject(
 export async function sendAccept(id: number, database: string): Promise<Accepted> {
   try {
     const response = await unlessRestoring(
-      await call(post(DATABASE_WRITE_DEADLINE_MS), `/api/proposals/${String(id)}/accept`, {
+      await call(post(DATABASE_WRITE_DEADLINE), `/api/proposals/${String(id)}/accept`, {
         database,
       }),
     );
