@@ -140,6 +140,27 @@ async function costOf({ name, read }: Reader, text: string): Promise<number> {
   return (user + system) / 1000;
 }
 
+interface Cost {
+  readonly reader: Reader;
+  readonly length: number;
+  readonly cost: number;
+}
+
+async function costsOf(readers: ReadonlyArray<Reader>, text: string): Promise<ReadonlyArray<Cost>> {
+  const costs: Array<Cost> = [];
+
+  for (const reader of readers) {
+    costs.push({ reader, length: text.length, cost: await costOf(reader, text) });
+  }
+
+  return costs;
+}
+
+const over = (limit: number, costs: ReadonlyArray<Cost>): ReadonlyArray<string> =>
+  costs.flatMap(({ reader, length, cost }) =>
+    cost < limit ? [] : [`${reader.name}: ${String(length)} characters took ${cost.toFixed(0)} ms`],
+  );
+
 const READERS = (
   await Promise.all(Object.entries(SOURCES).map(([file, source]) => readersOf(file, source)))
 ).flat();
@@ -162,28 +183,17 @@ it("finds the functions that read a text", () => {
 it.each(Array.from(SHAPES))(
   "no function that takes a text is slow for a stranger's text of %s",
   async (_shape, textOf) => {
-    const small = textOf(SMALL);
-    let slowest: { readonly reader: Reader; readonly cost: number } | null = null;
+    const small = await costsOf(READERS, textOf(SMALL));
 
-    for (const reader of READERS) {
-      const cost = await costOf(reader, small);
+    assert.deepEqual(over(SMALL_LIMIT_MS, small), []);
 
-      assert.ok(
-        cost < SMALL_LIMIT_MS,
-        `${reader.name}: ${String(small.length)} characters took ${cost.toFixed(0)} ms`,
-      );
-
-      if (slowest === null || cost > slowest.cost) slowest = { reader, cost };
-    }
-
-    assert.ok(slowest !== null);
-
-    const large = textOf(LARGE);
-    const cost = await costOf(slowest.reader, large);
-
-    assert.ok(
-      cost < LARGE_LIMIT_MS,
-      `${slowest.reader.name}: ${String(large.length)} characters took ${cost.toFixed(0)} ms`,
+    const slowest = small.toSorted((one, other) => other.cost - one.cost).slice(0, 1);
+    const large = await costsOf(
+      slowest.map(({ reader }) => reader),
+      textOf(LARGE),
     );
+
+    assert.equal(large.length, 1);
+    assert.deepEqual(over(LARGE_LIMIT_MS, large), []);
   },
 );

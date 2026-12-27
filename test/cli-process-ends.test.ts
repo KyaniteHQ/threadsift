@@ -11,7 +11,7 @@ import { runProcess } from "../src/targets/node/cli-process.ts";
 import type { ProcessEnd } from "../src/targets/node/cli-process.ts";
 import { inSlot, Slots } from "../src/targets/node/slots.ts";
 
-const LONGEST_WAIT_MS = 30_000;
+const MOST_WAITS = 1000;
 
 const STEP_MS = 500;
 
@@ -101,10 +101,8 @@ async function until(
   happened: () => boolean,
   onWait: () => void = () => {},
 ): Promise<void> {
-  const from = performance.now();
-
-  while (!happened()) {
-    assert.ok(performance.now() - from < LONGEST_WAIT_MS, `${what} never happened`);
+  for (let waits = 0; !happened(); waits += 1) {
+    if (waits === MOST_WAITS) throw new Error(`${what} never happened`);
     onWait();
     await realPause();
   }
