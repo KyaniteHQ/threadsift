@@ -180,6 +180,9 @@ check("answer-headers", answerHeadersRule, {
     allow: ["c.json({ error }, 405);"],
     guess: ["const FEED = { 'Cache-Control': 'public, max-age=60' };"],
     byHand: ["c.header('cache-control', 'private');"],
+    tooEarly: [
+      "const found = (path, c) => { for (const [name, value] of rules) c.header(name, value); };",
+    ],
     spread: ["send({ 'content-type': 'application/json', ...caller });"],
     length: ["c.body(image, 200, { 'Content-Length': String(size) });"],
   },

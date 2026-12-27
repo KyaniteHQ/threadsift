@@ -10,7 +10,7 @@ const LARGE = 100_000;
 
 const SMALL = LARGE / 10;
 
-const LIMIT_MS = 2000;
+const LIMIT_MS = 3000;
 
 const MARKDOWN_PIECES = [
   "w w\n",

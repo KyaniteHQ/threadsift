@@ -117,6 +117,8 @@ export const answerHeadersRule = defineRule({
         "RFC 9110 requires an Allow header on every 405. Leave the refusal to refusingMethods (src/http/refusals.ts), which answers for every route.",
       byHand:
         "A cache header set inside one handler is missing on the refusals before it, and nothing sets the headers that go with it. Give the route access(..., { cache }), or take the headers of its kind from src/http/web-headers.ts.",
+      tooEarly:
+        "A handler such as serveStatic can make its answer without the headers that are set on the context. After next(), set them on context.res with applyHeaders (src/http/response-headers.ts).",
       guess:
         'Without X-Content-Type-Options a browser may run a stored file as another type. Add "X-Content-Type-Options": "nosniff" here.',
       spread:
@@ -137,13 +139,11 @@ export const answerHeadersRule = defineRule({
       CallExpression(call) {
         const [name, given] = call.arguments;
 
-        if (
-          calledMethod(call) === "header" &&
-          given !== undefined &&
-          name?.type === "Literal" &&
-          String(name.value).toLowerCase() === CACHE_CONTROL
-        ) {
-          context.report({ node: call, messageId: "byHand" });
+        if (calledMethod(call) === "header" && given !== undefined && name !== undefined) {
+          if (name.type !== "Literal") context.report({ node: call, messageId: "tooEarly" });
+          else if (String(name.value).toLowerCase() === CACHE_CONTROL) {
+            context.report({ node: call, messageId: "byHand" });
+          }
         }
 
         if (!ANSWERS.has(calledMethod(call))) return;
