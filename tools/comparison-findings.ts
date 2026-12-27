@@ -1,8 +1,16 @@
 import type { ESTree } from "vite";
 
-import { isFunction, keyName, memberName, resultsOf, unwrapped } from "./source-model.ts";
+import {
+  isFunction,
+  keyName,
+  memberName,
+  namesBound,
+  resultsOf,
+  unwrapped,
+  textOf,
+} from "./source-model.ts";
 import type { Module, Node, Placed } from "./source-model.ts";
-import { calleeName, finding, sqlAround, step } from "./source-writes.ts";
+import { finding, sqlAround, step } from "./source-writes.ts";
 import type { SourceWrites, Table } from "./source-writes.ts";
 
 const COMPARED_BEFORE = /(?:=|<>|\b(?:is|is not|like|glob))\s*$/iu;
@@ -18,6 +26,16 @@ const WRITTEN_OUT = /^\s*(?:=|is)\s*(?:\d|')/iu;
 const NUMBER = /^\s*\d+\s*$/u;
 
 const MOMENT = /At$/u;
+
+const GENERATION = "generation";
+
+const READS = /^(?:from|\w*[jJ]oin)$/u;
+
+const DISTINCT = /\bselectDistinct\(|\bdistinct\b|\.groupBy\(/iu;
+
+const GROUPED = /\.groupBy\(/u;
+
+const SAME: ReadonlySet<string> = new Set(["===", "!==", "==", "!="]);
 
 interface Equality {
   readonly module: Module;
@@ -44,6 +62,7 @@ export class ComparisonFindings {
         ...this.returningValues(),
         ...this.loweredFences(),
         ...this.repeatedKeys(),
+        ...this.repeatedGenerations(),
       ]),
     ].toSorted();
   }
@@ -66,11 +85,15 @@ export class ComparisonFindings {
 
     if (node.type !== "CallExpression") return [null];
 
-    if (calleeName(node) === "and") {
+    if (this.writes.operatorOf(module, node) === "and") {
       return node.arguments.flatMap((part) => this.equalitiesOf({ module, node: part }));
     }
 
-    return [calleeName(node) === "eq" ? equality(node.arguments[0], node.arguments[1]) : null];
+    return [
+      this.writes.operatorOf(module, node) === "eq"
+        ? equality(node.arguments[0], node.arguments[1])
+        : null,
+    ];
   }
 
   private equalitiesIn(
@@ -121,8 +144,8 @@ export class ComparisonFindings {
         only.value !== null &&
         unwrapped(only.value).type !== "Literal" &&
         !MOMENT.test(only.column) &&
-        changed.node.properties.some(
-          (property) => property.type === "Property" && keyName(property.key) === only.column,
+        changed.columns.some(
+          (column) => column.name === only.column && !this.writes.isRaised(column),
         )
       ) {
         yield finding(
@@ -133,13 +156,13 @@ export class ComparisonFindings {
     }
   }
 
-  private fences(): ReadonlySet<string> {
+  fences(): ReadonlySet<string> {
     const names = new Set<string>();
 
     const add = (module: Module, compared: Node | undefined, value: Node | undefined): void => {
       const column = compared === undefined ? null : this.writes.columnOf(module, compared);
 
-      if (column !== null && value !== undefined && memberName(value) === column.column) {
+      if (column !== null && value !== undefined && this.isTaken(module, value, column.column)) {
         names.add(nameOf(column));
       }
     };
@@ -155,12 +178,37 @@ export class ComparisonFindings {
     }
 
     for (const { module, node } of this.writes.source.nodesOf("CallExpression")) {
-      if (node.type === "CallExpression" && calleeName(node) === "eq") {
+      if (node.type === "CallExpression" && this.writes.operatorOf(module, node) === "eq") {
         add(module, node.arguments[0], node.arguments[1]);
       }
     }
 
     return names;
+  }
+
+  private isTaken(module: Module, wrapped: Node, column: string): boolean {
+    const value = unwrapped(wrapped);
+
+    if (memberName(value) === column) return true;
+
+    const held = this.writes.source.named(module, value);
+
+    if (held?.node.type !== "VariableDeclarator") {
+      return held?.kind === "parameter" && value.type === "Identifier" && value.name === column;
+    }
+
+    if (held.node.id.type !== "ObjectPattern") {
+      return (
+        held.node.init !== null && this.isTaken(held.module, unwrapped(held.node.init), column)
+      );
+    }
+
+    return held.node.id.properties.some(
+      (property) =>
+        property.type === "Property" &&
+        keyName(property.key) === column &&
+        namesBound(property.value).includes(held.name),
+    );
   }
 
   private *loweredFences(): Generator<string> {
@@ -172,17 +220,14 @@ export class ComparisonFindings {
 
       if (write?.operation !== "update" || write.table === null || changed === null) continue;
 
-      for (const property of changed.node.properties) {
-        if (property.type !== "Property") continue;
-
-        const column = keyName(property.key) ?? "";
-
+      for (const { name: column, at, value } of changed.columns) {
         if (
-          this.isNumber(changed.module, property.value) &&
+          value !== null &&
+          this.isNumber(value.module, value.node) &&
           fences.has(nameOf({ table: write.table, column }))
         ) {
           yield finding(
-            { module: changed.module, node: property },
+            at,
             `this sets ${column} of ${write.table.variable} back to a number that an older holder may still carry, so its late write passes the comparison; close the row and open a new one, or let the counter only rise`,
           );
         }
@@ -227,6 +272,8 @@ export class ComparisonFindings {
         continue;
       }
 
+      if (GROUPED.test(textOf({ module, node: this.wholeQuery(from) }))) continue;
+
       const selected = this.writes.columnOf(module, only.value);
       const keys = table.keys.filter((key) => key.includes(selected?.column ?? ""));
       const where = this.nextStep(from, "where")?.arguments[0];
@@ -246,6 +293,37 @@ export class ComparisonFindings {
         );
       }
     }
+  }
+
+  private *repeatedGenerations(): Generator<string> {
+    for (const { module, node } of this.writes.source.nodesOf("CallExpression")) {
+      if (node.type !== "CallExpression" || !READS.test(memberName(node.callee) ?? "")) continue;
+
+      const table = this.writes.tableOf(module, node.arguments[0]);
+
+      if (table === null || !table.keys.some((key) => key.length > 1 && key.includes(GENERATION))) {
+        continue;
+      }
+
+      const query = { module, node: this.wholeQuery(node) };
+      const named = this.writes.tablesNamed(query);
+
+      if (!named.has(`${table.name}.${GENERATION}`) && !DISTINCT.test(textOf(query))) {
+        yield finding(
+          { module, node },
+          `${table.variable} can hold one row in several generations, so this reads and counts it more than once; name the generation in the where, or use selectDistinct`,
+        );
+      }
+    }
+  }
+
+  private wholeQuery(call: Node): Node {
+    const member = this.writes.source.parentOf(call);
+    const next = member === null ? null : this.writes.source.parentOf(member);
+
+    return member?.type === "MemberExpression" && next?.type === "CallExpression"
+      ? this.wholeQuery(next)
+      : call;
   }
 
   private nextStep(call: Node, name: string): ESTree.CallExpression | null {
@@ -312,6 +390,15 @@ export class ComparisonFindings {
     );
   }
 
+  private isWrittenAsJson(module: Module, wrapped: Node): boolean {
+    const node = unwrapped(wrapped);
+    const held = this.writes.source.valueOf(module, node);
+
+    if (held !== null) return this.isWrittenAsJson(held.module, held.node);
+
+    return node.type === "CallExpression" && memberName(node.callee) === "stringify";
+  }
+
   private *comparedJson(): Generator<string> {
     const json = this.jsonColumns();
     const problem =
@@ -334,10 +421,21 @@ export class ComparisonFindings {
                 (COMPARED_AFTER.test(after) && isJson(module, value)),
             )
           : node.type === "CallExpression" &&
-            COMPARISONS.has(calleeName(node) ?? "") &&
-            isJson(module, node.arguments[0]);
+            COMPARISONS.has(this.writes.operatorOf(module, node) ?? "") &&
+            (isJson(module, node.arguments[0]) ||
+              node.arguments.some((part) => this.isWrittenAsJson(module, part)));
 
       if (compared) yield finding({ module, node }, problem);
+    }
+
+    for (const { module, node } of this.writes.source.nodesOf("BinaryExpression")) {
+      if (
+        node.type === "BinaryExpression" &&
+        SAME.has(node.operator) &&
+        [node.left, node.right].some((side) => this.isWrittenAsJson(module, side))
+      ) {
+        yield finding({ module, node }, problem);
+      }
     }
   }
 }

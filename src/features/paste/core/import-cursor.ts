@@ -2,7 +2,6 @@ import { and, eq, sql } from "drizzle-orm";
 
 import type { ImportCursor, ImportWrite } from "../../../core/contract/import-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { evenIfOvertaken } from "../../../core/kernel/guards.ts";
 import { heldBatch, isClosed, whileOpen } from "../../../core/library-hold/restore-hold.ts";
 import type { Closed } from "../../../core/library-hold/restore-hold.ts";
 import { imports } from "../../../core/schema/schema.ts";
@@ -25,9 +24,7 @@ function cursorWrite(db: Database, write: Readonly<ImportWrite>) {
   if (!("previousUpdatedAt" in write)) {
     return write.previous === null
       ? db.insert(imports).values(row).onConflictDoNothing()
-      : evenIfOvertaken(
-          db.insert(imports).values(row).onConflictDoUpdate({ target: imports.name, set: moved }),
-        );
+      : db.insert(imports).values(row).onConflictDoUpdate({ target: imports.name, set: moved });
   }
 
   return db

@@ -15,22 +15,29 @@ const KERNEL = {
     export const notes = sqliteTable("notes", { id: integer("id").primaryKey(), itemId: integer("item_id").unique(), body: text("body"), revision: integer("revision"), state: text("state"), places: text("places"), claimedAt: integer("claimed_at") });
     export const links = sqliteTable("links", { from: text("from"), to: text("to") }, (table) => [primaryKey({ columns: [table.from, table.to] })]);
     export const looks = sqliteTable("looks", { id: integer("id").primaryKey(), value: text("value"), seen: integer("seen") });
-    export const BACKUP_TABLES = { notes: {} };
+    export const jobs = sqliteTable("jobs", { id: integer("id").primaryKey(), state: text("state"), attempts: integer("attempts") });
+    export const databaseIdentity = sqliteTable("database_identity", { id: integer("id").primaryKey() });
+    export const runs = sqliteTable("runs", { id: integer("id").primaryKey(), state: text("state"), claimedAt: integer("claimed_at") });
+    export const replies = sqliteTable("replies", { itemId: integer("item_id"), position: integer("position"), generation: integer("generation") }, (table) => [primaryKey({ columns: [table.itemId, table.position, table.generation] })]);
+    export const BACKUP_TABLES = { notes: {}, runs: {} };
   `,
   "src/doors.ts": `
-    import { guards, notes, restoreRuns } from "./schema.ts";
+    import { databaseIdentity, guards, jobs, notes, restoreRuns } from "./schema.ts";
     export function evenIfOvertaken(value) { return value; }
     export function insertGuard(db, condition) { return db.insert(guards).select(db.select({}).where(sql\`\${condition}\`)); }
     export async function guardedBatch(db, condition, writes): Promise<boolean> { return (await db.batch([insertGuard(db, condition), ...writes, db.delete(guards)])) !== null; }
     export function holdsNoRestore(db) { return notExists(db.select().from(restoreRuns)); }
     export function heldBatch(db, writes) { return db.batch([insertGuard(db, holdsNoRestore(db)), ...writes]); }
+    export function holding(job: JobClaim) { return sql\`exists (select 1 from \${jobs} where \${jobs.id} = \${job.id} and \${jobs.attempts} = \${job.attempts})\`; }
+    export function showsLibrary(library) { return sql\`\${library} = (select \${databaseIdentity.id} from \${databaseIdentity})\`; }
     export function plainBatch(db, writes) { return db.batch(writes); }
     export function stored(db, body, held) { return heldBatch(db, [db.update(notes).set({ body, revision: sql\`\${notes.revision} + 1\` }).where(held)]); }
   `,
 };
 
-const IMPORTS = `import { guards, links, looks, notes } from "./schema.ts";
-import { evenIfOvertaken, guardedBatch, heldBatch, holdsNoRestore, plainBatch } from "./doors.ts";
+const IMPORTS = `import { guards, jobs, links, looks, notes, replies, restoreRuns, runs } from "./schema.ts";
+import * as doors from "./doors.ts";
+import { evenIfOvertaken, guardedBatch, heldBatch, holding, holdsNoRestore, plainBatch } from "./doors.ts";
 `;
 
 function findingsIn(code: string): ReadonlyArray<string> {
@@ -125,7 +132,7 @@ const REFUSED = {
     "lands whatever changed",
   ],
   "a key-only write behind the Restore hold alone": [
-    "function run(db, id) { return heldBatch(db, [db.delete(looks).where(eq(looks.id, id))]); }",
+    "async function run(db, id) { await read(id); return heldBatch(db, [db.delete(looks).where(eq(looks.id, id))]); }",
     "lands whatever changed",
   ],
   "a Restore hold that another condition can replace": [
@@ -174,9 +181,118 @@ const REFUSED = {
     "function sources(db, ids) { return db.select({ from: links.from }).from(links).where(inArray(links.to, ids)); }",
     "can hold several rows",
   ],
+  "a table whose only writer leaves the revision": [
+    "async function placed(db, id, seen, places) { await heldBatch(db, [db.update(notes).set({ places }).where(and(eq(notes.id, id), eq(notes.revision, seen)))]); }",
+    "leaves its revision",
+  ],
+  "a revision that is set to the number it has": [
+    "function touched(db, held) { return heldBatch(db, [db.update(notes).set({ revision: sql`${notes.revision}` }).where(held)]); }",
+    "without raising it",
+  ],
+  "columns that a spread brings to a table with a revision": [
+    "async function saved(db, id, seen, change) { await heldBatch(db, [db.update(notes).set({ ...change }).where(and(eq(notes.id, id), eq(notes.revision, seen)))]); }",
+    "leaves its revision",
+  ],
+  "an operator that was imported under another name": [
+    `import { eq as same } from "drizzle-orm";
+     async function run(db, id) { await db.delete(looks).where(same(looks.id, id)); }`,
+    "lands whatever changed",
+  ],
+  "a condition that is left out": [
+    "async function run(db) { await db.delete(looks).where(undefined); }",
+    "lands whatever changed",
+  ],
+  "a door that is reached through its module": [
+    "function keep(db, id) { return doors.guardedBatch(db, sql`${id} > 0`, [db.insert(notes).values({ id })]); }",
+    "a Restore is filling",
+  ],
+  "a statement that one of two branches starts": [
+    `async function run(db, id, all) {
+       const gone = all ? db.delete(looks) : db.delete(looks).where(eq(looks.seen, id));
+       await gone;
+     }`,
+    "lands whatever changed",
+  ],
+  "a list of promises that is spread into another": [
+    "async function run(db, ids) { const gone = ids.map((id) => db.delete(looks).where(eq(looks.id, id))); await Promise.all([...gone]); }",
+    "lands whatever changed",
+  ],
+  "a raw batch with only the hold as its guard, after a wait": [
+    `import { insertGuard } from "./doors.ts";
+     async function run(db, id) { await read(id); await db.batch([insertGuard(db, holdsNoRestore(db)), db.delete(looks).where(eq(looks.id, id))]); }`,
+    "lands whatever changed",
+  ],
+  "a query about restores that asks for no hold": [
+    "async function keep(db, id) { const past = await db.select().from(restoreRuns); await db.insert(notes).values({ id, body: String(past.length) }).onConflictDoNothing(); }",
+    "a Restore is filling",
+  ],
+  "a constant condition behind a named function": [
+    "const always = () => sql`1`; const kind = { holds: always };",
+    "always holds",
+  ],
+  "a constant condition that a task carries": ["const start = { holds: sql`1` };", "always holds"],
+  "an insert that yields and whose rows nobody reads": [
+    "async function open(db, id) { await db.insert(looks).values({ id }).onConflictDoNothing().returning({ id: looks.id }); return 'opened'; }",
+    "may match no row",
+  ],
+  "a held batch that a condition can refuse and nobody asks": [
+    `async function answered(db, id, open): Promise<boolean> { return (await guardedBatch(db, open, [db.delete(looks).where(eq(looks.id, id))])); }
+     async function close(db, id, open) { await answered(db, id, open); return 'closed'; }`,
+    "may match no row",
+  ],
+  "a library row deleted without the hold": [
+    "async function drop(db, id, seen) { await db.delete(notes).where(and(eq(notes.id, id), eq(notes.revision, seen))); }",
+    "a Restore is filling",
+  ],
+  "the row of a claim without the claim": [
+    "async function done(db, job: JobClaim) { await db.update(jobs).set({ state: 'done' }).where(and(eq(jobs.id, job.id), eq(jobs.state, 'running'))); }",
+    "names the row of a claim and not the claim",
+  ],
+  "a claim that the write does not mention": [
+    "async function swept(db, job: JobClaim, open) { log(job); await guardedBatch(db, exists(open), [db.delete(looks).where(eq(looks.seen, 1))]); }",
+    "handed a claim",
+  ],
+  "an earlier value that the caller gives and the write leaves out": [
+    "function moved(db, id, previousSeen) { log(previousSeen); return heldBatch(db, [db.update(looks).set({ value: 'a' }).where(eq(looks.id, id))]); }",
+    "what it read earlier",
+  ],
+  "writes from a value that this check cannot follow": [
+    "async function run(db, task) { const answer = intake(task); await db.batch(answer.writes); }",
+    "cannot follow them",
+  ],
+  "a JSON column compared through eq": [
+    "const same = (places) => eq(notes.places, JSON.stringify(places));",
+    "compares JSON as text",
+  ],
+  "two objects compared as JSON text": [
+    "const same = (left, right) => JSON.stringify(left) === JSON.stringify(right);",
+    "compares JSON as text",
+  ],
+  "rows counted in every generation": [
+    "function many(db, id) { return db.select({ n: sql`count(*)` }).from(replies).where(eq(replies.itemId, id)); }",
+    "several generations",
+  ],
 } as const;
 
 const ACCEPTED = {
+  "an update that compares the revision it raises":
+    "async function saved(db, id, seen) { const rows = await heldBatch(db, [db.update(notes).set({ body: 'a', revision: seen + 1 }).where(and(eq(notes.id, id), eq(notes.revision, seen)))]); return rows; }",
+  "a value that the revision does not cover":
+    "function placed(db, id, seen, places) { return heldBatch(db, [db.update(notes).set({ places: evenIfOvertaken(places) }).where(and(eq(notes.id, id), eq(notes.revision, seen)))]); }",
+  "a library row deleted under the hold":
+    "function drop(db, id, seen) { return heldBatch(db, [db.delete(notes).where(and(eq(notes.id, id), eq(notes.revision, seen)))]); }",
+  "a key-only write behind the Restore hold that follows no wait":
+    "function run(db, id) { return heldBatch(db, [db.delete(looks).where(eq(looks.id, id))]); }",
+  "the row of a claim together with the claim":
+    "async function done(db, job: JobClaim) { await db.update(jobs).set({ state: 'done' }).where(and(eq(jobs.id, job.id), holding(job))); }",
+  "a claim that the guard asks for":
+    "function done(db, job: JobClaim) { return guardedBatch(db, holding(job), [db.update(jobs).set({ state: 'done' }).where(eq(jobs.id, job.id))]); }",
+  "one part of a key listed once by grouping":
+    "function sources(db, ids) { return db.select({ from: links.from }).from(links).where(inArray(links.to, ids)).groupBy(links.from); }",
+  "rows counted in one generation":
+    "function many(db, id, now) { return db.select({ n: sql`count(*)` }).from(replies).where(and(eq(replies.itemId, id), eq(replies.generation, now))); }",
+  "reads that this check cannot follow":
+    "async function run(db, page) { const answer = reads(page); return db.batch(answer.reads); }",
   "an update that names the revision it read":
     "async function save(db, id, seen) { await db.update(looks).set({ value: 'a' }).where(and(eq(looks.id, id), eq(looks.seen, seen))); }",
   "an insert that yields to a row that is there":
@@ -196,7 +312,7 @@ const ACCEPTED = {
   "a library insert whose guard asks for the hold":
     "function keep(db, id) { return guardedBatch(db, sql`${id} > 0 and ${holdsNoRestore(db)}`, [db.insert(notes).values({ id })]); }",
   "a library row that moves out of a state it names":
-    "async function end(db, id) { await db.update(notes).set({ state: 'done' }).where(and(eq(notes.id, id), eq(notes.state, 'open'))); }",
+    "async function end(db, id) { await db.update(runs).set({ state: 'done' }).where(and(eq(runs.id, id), eq(runs.state, 'open'))); }",
   "a refused batch whose answer decides":
     "async function close(db, id, open) { if (!(await guardedBatch(db, open, [db.delete(looks).where(eq(looks.id, id))]))) return null; return { kind: 'closed' }; }",
   "a refused batch before a throw":
@@ -204,7 +320,7 @@ const ACCEPTED = {
   "SQL text compared with JSON whose keys are written out":
     "const same = (shown) => { const text = JSON.stringify(shown.map(({ a, b }) => ({ a, b }))); return sql`(select json_object('a', 1, 'b', 2)) is ${text}`; };",
   "a replaced value compared together with the time of the last write":
-    "async function moved(db, id, seen, next) { await db.update(notes).set({ state: next }).where(and(eq(notes.id, id), eq(notes.state, seen.state), eq(notes.claimedAt, seen.claimedAt))); }",
+    "async function moved(db, id, seen, next) { await db.update(runs).set({ state: next }).where(and(eq(runs.id, id), eq(runs.state, seen.state), eq(runs.claimedAt, seen.claimedAt))); }",
   "a state that moves on from one that is written out":
     "async function ended(db, id) { await db.update(looks).set({ value: 'done' }).where(and(eq(looks.id, id), eq(looks.value, 'open'))); }",
   "one part of a key listed once, and with the rest of the key named": `
@@ -244,7 +360,7 @@ describe("check:writes", () => {
       const refused = run();
 
       expect(refused.status).toBe(1);
-      expect(refused.stderr).toContain("src/case.ts:3");
+      expect(refused.stderr).toContain("src/case.ts:4");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

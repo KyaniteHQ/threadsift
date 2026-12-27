@@ -7,7 +7,6 @@ import {
   lineOf,
   memberName,
   namesBound,
-  propertyOf,
   resultsOf,
   textOf,
   unwrapped,
@@ -18,6 +17,30 @@ export interface Table {
   readonly name: string;
   readonly variable: string;
   readonly keys: ReadonlyArray<ReadonlyArray<string>>;
+  readonly columns: ReadonlySet<string>;
+}
+
+interface Passage {
+  readonly callable: FunctionNode;
+  readonly call: Placed<ESTree.CallExpression>;
+}
+
+export type Through = ReadonlyArray<Passage>;
+
+export interface Column {
+  readonly name: string;
+  readonly at: Placed;
+  readonly value: Placed | null;
+}
+
+export interface Changed {
+  readonly columns: ReadonlyArray<Column>;
+  readonly whole: boolean;
+}
+
+export interface Batch {
+  readonly statements: ReadonlyArray<Node>;
+  readonly guards: ReadonlyArray<Placed>;
 }
 
 interface Step extends Placed<ESTree.CallExpression> {
@@ -29,6 +52,7 @@ export interface Write extends Placed<ESTree.CallExpression> {
   readonly table: Table | null;
   readonly steps: ReadonlyArray<Step>;
   readonly excused: boolean;
+  readonly through: Through;
 }
 
 interface Slot {
@@ -60,9 +84,11 @@ const COLUMN_KEY = /\.(?:primaryKey|unique)\(/u;
 const TABLE_KEY =
   /(?:primaryKey\(\{\s*columns:\s*\[(?<primary>[^\]]*)\]|unique(?:Index)?\([^)]*\)\s*\.on\((?<unique>[^)]*)\))/gu;
 
+const ADDS = /\+\s*(?:[1-9]|$)/u;
+
 const MAX_DEPTH = 6;
 
-function isDatabase(node: Node): boolean {
+export function isDatabase(node: Node): boolean {
   return (
     DATABASE.test(node.type === "Identifier" ? node.name : "") ||
     DATABASE.test(memberName(node) ?? "")
@@ -87,7 +113,7 @@ export function constantCondition(wrapped: Node): boolean {
   return (
     node.type === "TaggedTemplateExpression" &&
     node.quasi.expressions.length === 0 &&
-    /^\s*(?:1|true)\s*$/u.test(node.quasi.quasis[0]?.value.raw ?? "")
+    /^[\s(]*(?:1|true|1\s*=\s*1)[\s)]*$/u.test(node.quasi.quasis[0]?.value.raw ?? "")
   );
 }
 
@@ -118,23 +144,70 @@ export function has(write: Write, name: string): boolean {
   return write.steps.some((each) => each.name === name);
 }
 
-export function calleeName(node: ESTree.CallExpression): string | null {
+export function isNothing(node: Node): boolean {
+  return node.type === "Identifier" && node.name === "undefined";
+}
+
+function calleeName(node: ESTree.CallExpression): string | null {
   return node.callee.type === "Identifier" ? node.callee.name : memberName(node.callee);
+}
+
+function isGuard({ operation, table }: Write): boolean {
+  return operation === "insert" && table?.name === GUARDS;
+}
+
+export function raises({ node: wrapped }: Placed): boolean {
+  const node = unwrapped(wrapped);
+
+  if (node.type === "BinaryExpression") {
+    return (
+      node.operator === "+" &&
+      [node.left, node.right].some(
+        (part) => part.type === "Literal" && typeof part.value === "number" && part.value > 0,
+      )
+    );
+  }
+
+  return (
+    node.type === "TaggedTemplateExpression" &&
+    node.quasi.quasis.some(({ value }) => ADDS.test(value.raw))
+  );
 }
 
 export class SourceWrites {
   readonly source: SourceModel;
   private readonly tables = new Map<Node, Table | null>();
   private readonly running = new Map<Node, boolean>();
-  private readonly doors = new Map<Node, Map<string, boolean>>();
+  private readonly doors = new Map<Node, Set<string>>();
+  private readonly asked = new Map<Node, ReadonlySet<string>>();
+  private readonly batches = new Map<Node, Batch | null>();
+  private readonly conditions = new Map<Node, Set<string>>();
   private readonly made = new Map<Node, Write | null>();
   private readonly gathered = new Map<Node, Elements>();
   private readonly marker: Node | null;
 
   constructor(source: SourceModel) {
     this.source = source;
+
+    for (const { module, node } of source.nodesOf("VariableDeclarator")) {
+      if (
+        node.type === "VariableDeclarator" &&
+        node.id.type === "Identifier" &&
+        node.init !== null
+      ) {
+        this.declaredTable(module, node.init, node.id.name);
+      }
+    }
+
     this.marker = this.findMarker();
+    this.findConditions();
     this.findDoors();
+  }
+
+  operatorOf(module: Module, node: ESTree.CallExpression): string | null {
+    return node.callee.type === "Identifier" || node.callee.type === "MemberExpression"
+      ? (this.source.packageName(module, node.callee) ?? calleeName(node))
+      : null;
   }
 
   private findMarker(): Node | null {
@@ -152,14 +225,18 @@ export class SourceWrites {
   absent(): ReadonlyArray<string> {
     return [
       ...(this.marker === null ? [`${MARKER}() beside the insert into the table ${GUARDS}`] : []),
-      ...(Array.from(this.doors.values()).some((slots) => [...slots.values()].every(Boolean))
+      ...(Array.from(this.doors.keys()).some((door) => (this.conditions.get(door)?.size ?? 0) > 0)
         ? []
         : ["a function that puts writes behind a guard"]),
     ];
   }
 
+  declared(): ReadonlyArray<Table> {
+    return Array.from(this.tables.values()).filter((table) => table !== null);
+  }
+
   knows(name: string): boolean {
-    return Array.from(this.tables.values()).some((table) => table?.name === name);
+    return this.declared().some((table) => table.name === name);
   }
 
   private tableCall(module: Module, node: Node): Placed<ESTree.CallExpression> | null {
@@ -192,6 +269,9 @@ export class SourceWrites {
     const [outside] = node.type === "CallExpression" ? node.arguments : [];
     const keys: Array<ReadonlyArray<string>> = [];
 
+    const names =
+      columns === undefined ? [] : this.columnsAt({ module: call.module, node: columns }).columns;
+
     if (columns?.type === "ObjectExpression") {
       for (const property of columns.properties) {
         if (
@@ -217,6 +297,7 @@ export class SourceWrites {
       name: outside?.type === "Literal" ? String(outside.value) : variable,
       variable,
       keys,
+      columns: new Set(names.map((each) => each.name)),
     };
 
     this.tables.set(node, table);
@@ -288,39 +369,113 @@ export class SourceWrites {
     return childrenOf(node).some((child) => this.starts(module, child));
   }
 
-  changedColumns(write: Write): (Placed & { readonly node: ESTree.ObjectExpression }) | null {
+  changedColumns(write: Write): Changed | null {
     const replaced = step(write, "onConflictDoUpdate");
     const set = step(write, "set");
     const module = (replaced ?? set)?.module;
-    const value = replaced === null ? set?.value : propertyOf(replaced.value, "set");
+    const value =
+      replaced === null
+        ? set?.value
+        : this.source.propertyAt({ module: replaced.module, node: replaced.value }, "set")?.node;
 
-    if (module === undefined || value === undefined || value === null) return null;
+    if (module === undefined || value === undefined) return null;
 
-    return this.objectAt(module, value);
+    return this.columnsAt({ module, node: value }, write.through);
   }
 
-  private objectAt(
-    module: Module,
-    wrapped: Node,
-    depth = 0,
-  ): (Placed & { readonly node: ESTree.ObjectExpression }) | null {
-    const node = unwrapped(wrapped);
+  given(through: Through, placed: Placed): Placed | "nothing" | null {
+    const held = this.source.named(placed.module, unwrapped(placed.node));
 
-    if (node.type === "ObjectExpression") return { module, node };
+    if (held?.kind !== "parameter") return null;
 
-    if (depth > MAX_DEPTH) return null;
+    const passage = through.findLast(({ callable }) => callable === held.node);
+    const slot = this.slotOf(held.node, held.name, null);
 
-    const held = this.source.valueOf(module, node);
+    if (passage === undefined || slot === null) return null;
 
-    if (held !== null) return this.objectAt(held.module, held.node, depth + 1);
+    return (
+      this.argumentAt(passage.call, slot.key) ?? this.defaultOf(held, held.node, slot) ?? "nothing"
+    );
+  }
 
-    const maker =
-      node.type === "CallExpression" ? this.source.functionOf(module, node.callee) : null;
-    const [made, ...others] = maker === null ? [] : resultsOf(maker.node);
+  private defaultOf({ module }: Placed, owner: FunctionNode, { key }: Slot): Placed | null {
+    const [index, member] = key.split(".");
+    const parameter = owner.params[Number(index)];
 
-    return maker === null || made === undefined || others.length > 0
-      ? null
-      : this.objectAt(maker.module, made, depth + 1);
+    if (member === undefined) {
+      return parameter?.type === "AssignmentPattern" ? { module, node: parameter.right } : null;
+    }
+
+    const pattern = parameter?.type === "AssignmentPattern" ? parameter.left : parameter;
+
+    for (const property of pattern?.type === "ObjectPattern" ? pattern.properties : []) {
+      if (
+        property.type === "Property" &&
+        keyName(property.key) === member &&
+        property.value.type === "AssignmentPattern"
+      ) {
+        return { module, node: property.value.right };
+      }
+    }
+
+    return null;
+  }
+
+  private columnsAt(placed: Placed, through: Through = [], depth = 0): Changed {
+    const sources = this.source.sourcesOf(this.passedInto(placed, through));
+    const columns: Array<Column> = [];
+    let whole = true;
+
+    for (const { module, node } of sources) {
+      if (node.type !== "ObjectExpression" || depth > MAX_DEPTH) {
+        whole = false;
+        columns.push(...this.typedColumns({ module, node }));
+
+        continue;
+      }
+
+      for (const property of node.properties) {
+        if (property.type === "Property") {
+          columns.push({
+            name: keyName(property.key) ?? "",
+            at: { module, node: property },
+            value: { module, node: property.value },
+          });
+        } else {
+          const spread = this.columnsAt({ module, node: property.argument }, through, depth + 1);
+
+          whole &&= spread.whole;
+          columns.push(...spread.columns);
+        }
+      }
+    }
+
+    return { columns, whole };
+  }
+
+  isRaised({ value }: Column): boolean {
+    return value !== null && this.source.sourcesOf(value).every((source) => raises(source));
+  }
+
+  passedInto(placed: Placed, through: Through): Placed {
+    const given = this.given(through, placed);
+
+    return given === null || given === "nothing" ? placed : given;
+  }
+
+  private typedColumns({ module, node }: Placed): ReadonlyArray<Column> {
+    const held = this.source.named(module, node);
+
+    if (held?.kind !== "parameter") return [];
+
+    const typed = (each: Node): ReadonlyArray<Column> =>
+      each.type === "TSPropertySignature"
+        ? [{ name: keyName(each.key) ?? "", at: { module, node: each }, value: null }]
+        : childrenOf(each).flatMap((child) => typed(child));
+
+    return held.node.params
+      .filter((parameter) => parameter.type === "Identifier" && parameter.name === held.name)
+      .flatMap((parameter) => typed(parameter));
   }
 
   isMarked(module: Module, call: ESTree.CallExpression): boolean {
@@ -390,7 +545,13 @@ export class SourceWrites {
           ? null
           : this.writeOf(builder.module, result);
 
-      return made === null ? null : { ...made, steps: [...made.steps, ...steps] };
+      return made === null || builder === null
+        ? null
+        : {
+            ...made,
+            steps: [...made.steps, ...steps],
+            through: [...made.through, { callable: builder.node, call: { module, node: root } }],
+          };
     }
 
     if (first === undefined) return null;
@@ -412,7 +573,15 @@ export class SourceWrites {
 
     return table === null && !isDatabase(root)
       ? null
-      : { module, node: first.node, operation: first.name, table, steps: rest, excused: false };
+      : {
+          module,
+          node: first.node,
+          operation: first.name,
+          table,
+          steps: rest,
+          excused: false,
+          through: [],
+        };
   }
 
   private slotOf(owner: FunctionNode, name: string, member: string | null): Slot | null {
@@ -435,13 +604,18 @@ export class SourceWrites {
     return null;
   }
 
-  private argumentAt(call: ESTree.CallExpression, key: string): Node | null {
+  private argumentAt(
+    { module, node: call }: Placed<ESTree.CallExpression>,
+    key: string,
+  ): Placed | null {
     const [index = "", member] = key.split(".");
     const argument = call.arguments[Number(index)];
 
-    if (argument === undefined) return null;
+    if (argument === undefined || isNothing(argument)) return null;
 
-    return member === undefined ? argument : propertyOf(argument, member);
+    return member === undefined
+      ? { module, node: argument }
+      : this.source.propertyAt({ module, node: argument }, member);
   }
 
   elementsOf({ module, node }: Placed): Elements {
@@ -481,13 +655,17 @@ export class SourceWrites {
     else if (isFunction(node)) each(resultsOf(node));
     else if (node.type === "Identifier") {
       const held = this.source.named(module, node);
+      const value = this.source.valueOf(module, node);
 
       if (held?.kind === "parameter") slot(this.slotOf(held.node, node.name, null));
       else if (held?.node.type === "VariableDeclarator") {
         if (held.node.init?.type === "AwaitExpression") found.awaited.push(node);
-        else each([held.node.init], held.module);
+        else if (value !== null) this.gather(value, found, seen);
 
-        for (const added of this.source.pushedOnto(module, node)) {
+        for (const added of [
+          ...this.source.pushedOnto(module, node),
+          ...this.source.assignedTo(module, node),
+        ]) {
           this.gather(added, found, seen);
         }
       }
@@ -495,10 +673,12 @@ export class SourceWrites {
       const member = memberName(node);
       const held = this.source.named(module, node.object);
 
+      const value = this.source.valueOf(module, node);
+
       if (held?.kind === "parameter" && member !== null) {
         slot(this.slotOf(held.node, held.name, member));
-      } else if (held?.node.type === "VariableDeclarator" && member !== null) {
-        each([propertyOf(held.node.init ?? undefined, member)], held.module);
+      } else if (value !== null) {
+        this.gather(value, found, seen);
       }
     } else if (node.type === "CallExpression") {
       this.gatherCall(module, node, { found, seen, each });
@@ -541,12 +721,20 @@ export class SourceWrites {
         this.gather({ module: callee.module, node: result }, inside, new Set(seen));
       }
 
-      found.writes.push(...inside.writes);
+      const passage = { callable: callee.node, call: { module, node } };
+
+      for (const inner of inside.writes) {
+        found.writes.push({ ...inner, through: [...inner.through, passage] });
+      }
+
       found.awaited.push(...inside.awaited);
 
       for (const taken of inside.slots) {
-        if (taken.owner === callee.node) each([this.argumentAt(node, taken.key)]);
-        else found.slots.push(taken);
+        const given =
+          taken.owner === callee.node ? this.argumentAt({ module, node }, taken.key) : null;
+
+        if (taken.owner !== callee.node) found.slots.push(taken);
+        else if (given !== null) this.gather(given, found, seen);
       }
     } else if (method === "map" || method === "flatMap") {
       each(node.arguments);
@@ -557,63 +745,235 @@ export class SourceWrites {
     }
   }
 
-  batchOf(
-    module: Module,
-    node: Node,
-  ): { readonly statements: ReadonlyArray<Node>; readonly guarded: boolean } | null {
+  batchOf(module: Module, node: Node): Batch | null {
     if (node.type !== "CallExpression") return null;
 
+    const known = this.batches.get(node);
+
+    if (known !== undefined) return known;
+
+    this.batches.set(node, null);
+
+    const batch = this.batchAt(module, node);
+
+    this.batches.set(node, batch);
+
+    return batch;
+  }
+
+  private batchAt(module: Module, node: ESTree.CallExpression): Batch | null {
     const [list] = node.arguments;
 
     if (memberName(node.callee) === "batch" && list !== undefined) {
-      const { writes } = this.elementsOf({ module, node: list });
-
-      return {
-        statements: [list],
-        guarded: writes.some(
-          ({ table, operation }) => table?.name === GUARDS && operation === "insert",
-        ),
-      };
+      return { statements: [list], guards: this.guardsIn({ module, node: list }) };
     }
 
     const callee = this.source.functionOf(module, node.callee);
     const slots = callee === null ? undefined : this.doors.get(callee.node);
 
-    if (slots === undefined) return null;
+    if (callee === null || slots === undefined) return null;
+
+    const placed = { module, node };
+    const conditions = this.conditions.get(callee.node) ?? new Set<string>();
+    const statements = Array.from(slots, (key) => this.argumentAt(placed, key)?.node ?? null);
+    const passed = Array.from(conditions, (key) => this.argumentAt(placed, key));
 
     return {
-      statements: Array.from(slots.keys(), (key) => this.argumentAt(node, key)).filter(
-        (statement) => statement !== null,
-      ),
-      guarded: [...slots.values()].every(Boolean),
+      statements: statements.filter((statement) => statement !== null),
+      guards: [
+        ...passed.filter((condition) => condition !== null),
+        ...this.guardsInside(callee).filter(
+          (guard) => !this.namesCondition(callee.node, guard, conditions),
+        ),
+      ],
     };
   }
 
-  asksOnly(name: string, module: Module, node: Node, statements: ReadonlyArray<Node>): boolean {
+  private guardsInside(callable: Placed<FunctionNode>): ReadonlyArray<Placed> {
+    const guards: Array<Placed> = [];
+
+    const visit = (node: Node): void => {
+      const batch = this.batchOf(callable.module, node);
+
+      if (batch !== null) guards.push(...batch.guards);
+
+      for (const child of childrenOf(node)) visit(child);
+    };
+
+    if (callable.node.body !== null) visit(callable.node.body);
+
+    return guards;
+  }
+
+  private namesCondition(
+    owner: FunctionNode,
+    { module, node }: Placed,
+    conditions: ReadonlySet<string>,
+  ): boolean {
+    const held = this.source.named(module, node);
+
+    if (held?.kind === "parameter" && held.node === owner && !isDatabase(node)) {
+      const slot = this.slotOf(owner, held.name, null);
+
+      return slot !== null && conditions.has(slot.key);
+    }
+
+    return childrenOf(node).some((child) =>
+      this.namesCondition(owner, { module, node: child }, conditions),
+    );
+  }
+
+  private guardsIn({ module, node: wrapped }: Placed, depth = 0): ReadonlyArray<Placed> {
+    const node = unwrapped(wrapped);
+
+    if (depth > MAX_DEPTH) return [];
+
+    if (node.type === "ArrayExpression") {
+      return node.elements.flatMap((element) => {
+        if (element === null) return [];
+
+        if (element.type === "SpreadElement") {
+          return this.guardsIn({ module, node: element.argument }, depth + 1);
+        }
+
+        return this.elementsOf({ module, node: element }).writes.some((write) => isGuard(write))
+          ? [{ module, node: element }]
+          : [];
+      });
+    }
+
+    const held = this.source.valueOf(module, node);
+
+    if (held !== null) {
+      return [
+        ...this.guardsIn(held, depth + 1),
+        ...this.source
+          .pushedOnto(module, node)
+          .filter((each) => this.elementsOf(each).writes.some((write) => isGuard(write))),
+      ];
+    }
+
     const callee =
       node.type === "CallExpression" ? this.source.functionOf(module, node.callee) : null;
-    const others =
-      node.type === "CallExpression"
-        ? node.arguments.filter((each) => !statements.includes(each) && !isDatabase(each))
-        : [];
-    const only = (placed: Placed): boolean => {
-      const asked = [...this.tablesNamed(placed)].filter((table) => table !== GUARDS);
 
-      return asked.length > 0 && asked.every((table) => table === name);
-    };
+    if (callee === null || node.type !== "CallExpression") return [];
+
+    const inside = resultsOf(callee.node).flatMap((result) =>
+      this.guardsIn({ module: callee.module, node: result }, depth + 1),
+    );
+    const conditions = this.conditions.get(callee.node) ?? new Set<string>();
+
+    return inside.length === 0
+      ? []
+      : [
+          ...Array.from(conditions, (key) => this.argumentAt({ module, node }, key)).filter(
+            (condition) => condition !== null,
+          ),
+          ...inside.filter((guard) => !this.namesCondition(callee.node, guard, conditions)),
+        ];
+  }
+
+  conditionsGiven(module: Module, node: Node): ReadonlyArray<Placed> {
+    if (node.type !== "CallExpression") return [];
+
+    const write = memberName(node.callee) === "select" ? this.writeOf(module, node) : null;
+
+    if (write !== null) {
+      return write.table?.name === GUARDS
+        ? node.arguments.flatMap((query) => this.wheresIn({ module, node: query }))
+        : [];
+    }
+
+    const callee = this.source.functionOf(module, node.callee);
+    const conditions = callee === null ? undefined : this.conditions.get(callee.node);
+
+    return Array.from(conditions ?? [], (key) => this.argumentAt({ module, node }, key)).filter(
+      (condition) => condition !== null,
+    );
+  }
+
+  private wheresIn({ module, node }: Placed): ReadonlyArray<Placed> {
+    if (node.type === "CallExpression" && memberName(node.callee) === "where") {
+      return node.arguments.map((each) => ({ module, node: each }));
+    }
+
+    return childrenOf(node).flatMap((child) => this.wheresIn({ module, node: child }));
+  }
+
+  private findConditions(): void {
+    const calls = this.source.nodesOf("CallExpression");
+    let marked = -1;
+    let total = 0;
+
+    while (total > marked) {
+      marked = total;
+
+      for (const { module, node } of calls) {
+        for (const condition of this.conditionsGiven(module, node)) {
+          total += this.markConditions(condition);
+        }
+      }
+    }
+  }
+
+  private markConditions({ module, node }: Placed): number {
+    const held = this.source.named(module, node);
+    const slot =
+      held?.kind === "parameter" && !isDatabase(node)
+        ? this.slotOf(held.node, held.name, null)
+        : null;
+    let added = 0;
+
+    if (slot !== null) {
+      const conditions = this.conditions.get(slot.owner) ?? new Set<string>();
+
+      if (!conditions.has(slot.key)) added += 1;
+
+      this.conditions.set(slot.owner, conditions.add(slot.key));
+    }
+
+    for (const child of childrenOf(node)) added += this.markConditions({ module, node: child });
+
+    return added;
+  }
+
+  isHeldBy(name: string, { module, node: wrapped }: Placed): boolean {
+    const node = unwrapped(wrapped);
+    const held = this.source.valueOf(module, node);
+
+    if (held !== null) return this.isHeldBy(name, held);
+
+    if (node.type === "TaggedTemplateExpression") {
+      return (
+        node.quasi.expressions.length > 0 &&
+        node.quasi.quasis.every(({ value }) => /^(?:\s|and|\(|\))*$/iu.test(value.raw)) &&
+        node.quasi.expressions.every((part) => this.isHeldBy(name, { module, node: part }))
+      );
+    }
+
+    if (node.type !== "CallExpression") return false;
+
+    if (this.operatorOf(module, node) === "and") {
+      return node.arguments.every((part) => this.isHeldBy(name, { module, node: part }));
+    }
+
+    const callee = this.source.functionOf(module, node.callee);
 
     if (callee === null) return false;
 
-    return others.length === 0
-      ? only(callee)
-      : others.every((other) => {
-          const asks =
-            other.type === "CallExpression" && other.arguments.every((each) => isDatabase(each))
-              ? this.source.functionOf(module, other.callee)
-              : null;
+    const conditions = this.conditionsGiven(module, node);
 
-          return asks !== null && only(asks);
-        });
+    if (conditions.length > 0) return conditions.every((part) => this.isHeldBy(name, part));
+
+    const asked = [...this.tablesNamed(callee)].filter(
+      (table) => table !== GUARDS && !table.includes("."),
+    );
+
+    return (
+      node.arguments.every((each) => isDatabase(each) || each.type === "Literal") &&
+      asked.length > 0 &&
+      asked.every((table) => table === name)
+    );
   }
 
   private findDoors(): void {
@@ -626,54 +986,115 @@ export class SourceWrites {
         if (this.opensDoor(module, node)) opened += 1;
       }
     }
+
+    this.batches.clear();
   }
 
   private opensDoor(module: Module, node: Node): boolean {
-    const batch = this.batchOf(module, node);
+    if (node.type !== "CallExpression") return false;
+
+    const callee = this.source.functionOf(module, node.callee);
+    const [list] = node.arguments;
+    const statements =
+      memberName(node.callee) === "batch" && list !== undefined
+        ? [{ module, node: list }]
+        : Array.from(callee === null ? [] : (this.doors.get(callee.node) ?? []), (key) =>
+            this.argumentAt({ module, node }, key),
+          );
     let changed = false;
 
-    for (const statement of batch?.statements ?? []) {
-      for (const { owner, key } of this.elementsOf({ module, node: statement }).slots) {
-        const slots = this.doors.get(owner) ?? new Map<string, boolean>();
-        const guarded = (slots.get(key) ?? true) && batch?.guarded === true;
+    for (const statement of statements) {
+      for (const { owner, key } of statement === null ? [] : this.elementsOf(statement).slots) {
+        const slots = this.doors.get(owner) ?? new Set<string>();
 
-        changed ||= slots.get(key) !== guarded;
-        this.doors.set(owner, slots.set(key, guarded));
+        changed ||= !slots.has(key);
+        this.doors.set(owner, slots.add(key));
       }
     }
 
     return changed;
   }
 
-  asksFor(name: string, placed: Placed): boolean {
-    return this.tablesNamed(placed, new Set(), true).has(name);
+  private asksFor(name: string, placed: Placed, through: Through = []): boolean {
+    const known = through.length === 0 ? this.asked.get(placed.node) : undefined;
+    const names = known ?? this.tablesNamed(placed, new Set(), { always: true, through });
+
+    if (through.length === 0) this.asked.set(placed.node, names);
+
+    return names.has(name);
+  }
+
+  mayAsk(names: ReadonlyArray<string>, condition: Placed): boolean {
+    const held = this.source.named(condition.module, condition.node);
+
+    return (
+      this.asksAny(names, condition) ||
+      (held?.kind === "parameter" &&
+        this.source
+          .givenTo(held.node, held.name)
+          .some((each) => each !== null && this.asksAny(names, each)))
+    );
+  }
+
+  asksAny(
+    names: ReadonlyArray<string>,
+    condition: Placed,
+    through: Through = [],
+    seen: ReadonlySet<Node> = new Set(),
+  ): boolean {
+    if (seen.has(condition.node)) return true;
+
+    const held = this.source.named(condition.module, condition.node);
+    const given =
+      held?.kind === "parameter" && this.given(through, condition) === null
+        ? this.source.givenTo(held.node, held.name)
+        : [];
+
+    return (
+      names.some((name) => this.asksFor(name, condition, through)) ||
+      (given.length > 0 &&
+        given.every(
+          (each) =>
+            each !== null && this.asksAny(names, each, [], new Set([...seen, condition.node])),
+        ))
+    );
   }
 
   tablesNamed(
     { module, node }: Placed,
     seen = new Set<Node>(),
-    always = false,
+    { always = false, through = [] }: Readonly<{ always?: boolean; through?: Through }> = {},
   ): ReadonlySet<string> {
     const names = new Set<string>();
     const open: Array<Node> = [node];
 
     for (let next = open.pop(); next !== undefined; next = open.pop()) {
       if (next.type === "MemberExpression" && !next.computed) {
+        const column = this.columnOf(module, next);
+
+        if (column !== null) names.add(`${column.table.name}.${column.column}`);
+
         open.push(next.object);
       } else if (next.type === "Property" && !next.computed) {
         open.push(next.value);
-      } else if (!always || next.type !== "CallExpression" || calleeName(next) !== "or") {
+      } else if (
+        !always ||
+        next.type !== "CallExpression" ||
+        this.operatorOf(module, next) !== "or"
+      ) {
         open.push(...childrenOf(next));
       }
 
       const table = next.type === "Identifier" ? this.tableOf(module, next) : null;
       const held = next.type === "Identifier" ? this.source.named(module, next) : null;
 
-      if (table !== null) names.add(table.name);
-      else if (held?.kind === "value" && !seen.has(held.node)) {
-        seen.add(held.node);
+      const given = held?.kind === "parameter" ? this.given(through, { module, node: next }) : held;
 
-        for (const name of this.tablesNamed(held, seen, always)) names.add(name);
+      if (table !== null) names.add(table.name);
+      else if (given !== null && given !== "nothing" && !seen.has(given.node)) {
+        seen.add(given.node);
+
+        for (const name of this.tablesNamed(given, seen, { always, through })) names.add(name);
       }
     }
 

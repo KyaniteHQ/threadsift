@@ -1,42 +1,48 @@
-import { childrenOf, keyName, propertyOf, unwrapped } from "./source-model.ts";
-import type { Module, Node } from "./source-model.ts";
+import { unwrapped } from "./source-model.ts";
 import { finding } from "./source-writes.ts";
-import type { SourceWrites, Table, Write } from "./source-writes.ts";
+import type { Changed, Column, SourceWrites, Table } from "./source-writes.ts";
 
 const REVISION = "revision";
 
-interface Change {
-  readonly at: Write;
-  readonly table: Table;
-  readonly columns: ReadonlyArray<string>;
-  readonly raised: boolean;
-}
-
 export class RevisionFindings {
   private readonly writes: SourceWrites;
-  private readonly changes: Array<Change> = [];
-  private readonly versioned = new Map<Table, Set<string>>();
 
   constructor(writes: SourceWrites) {
     this.writes = writes;
-    this.gatherChanges();
   }
 
   absent(): ReadonlyArray<string> {
-    return this.versioned.size === 0 ? [`a write that raises a column ${REVISION}`] : [];
+    return this.writes.declared().some(({ columns }) => columns.has(REVISION))
+      ? []
+      : [`a table with a column ${REVISION}`];
   }
 
   all(): ReadonlyArray<string> {
     const found = new Set<string>();
 
-    for (const { at, table, columns, raised } of this.changes) {
-      const moved = columns.filter((column) => this.versioned.get(table)?.has(column) === true);
+    for (const { module, node } of this.writes.source.nodesOf("CallExpression")) {
+      const write = this.writes.writeOf(module, node);
+      const table = write?.table ?? null;
 
-      if (moved.length > 0 && !raised) {
+      if (write === null || table === null || !table.columns.has(REVISION)) continue;
+
+      const changed = this.writes.changedColumns(write);
+      const moved = changed === null ? [] : this.leftBehind(changed, table);
+
+      if (changed !== null && moved.length === 0 && this.keepsNumber(changed)) {
         found.add(
           finding(
-            at,
-            `this write changes ${moved.join(", ")} of ${table.variable} and leaves its revision, so an answer about the old value still passes the revision check; raise the revision in the same statement`,
+            write,
+            `this write sets the revision of ${table.variable} without raising it, so an answer about the old value still passes the revision check; add one to the stored number`,
+          ),
+        );
+      }
+
+      if (moved.length > 0) {
+        found.add(
+          finding(
+            write,
+            `this write changes ${moved.join(", ")} of ${table.variable} and leaves its revision, so an answer about the old value still passes the revision check; raise the revision in the same statement, or wrap a value that the revision does not cover in evenIfOvertaken()`,
           ),
         );
       }
@@ -45,70 +51,49 @@ export class RevisionFindings {
     return [...found].toSorted();
   }
 
-  private gatherChanges(): void {
-    for (const { module, node } of this.writes.source.nodesOf("CallExpression")) {
-      const write = this.writes.writeOf(module, node);
-      const changed = write === null ? null : this.writes.changedColumns(write);
+  private leftBehind({ columns, whole }: Readonly<Changed>, table: Table): ReadonlyArray<string> {
+    const revisions = columns.filter(({ name }) => name === REVISION);
 
-      if (write === null || write.table === null || changed === null) continue;
-
-      const { table } = write;
-      const spread = changed.node.properties.flatMap((property) =>
-        property.type === "SpreadElement" ? this.spreadKeys(changed.module, property.argument) : [],
-      );
-      const written = changed.node.properties.flatMap((property) =>
-        property.type === "Property" && !this.countsOn(changed.module, property) ? [property] : [],
-      );
-      const raise = propertyOf(changed.node, REVISION);
-      const raised =
-        raise === null
-          ? spread.includes(REVISION)
-          : this.writes.columnOf(changed.module, raise) === null;
-
-      this.changes.push({
-        at: write,
-        table,
-        columns: [...spread, ...written.map(({ key }) => keyName(key) ?? "")],
-        raised,
-      });
-
-      if (!raised) continue;
-
-      const together = this.versioned.get(table) ?? new Set<string>();
-      const onlyOne = changed.node.properties.length === 2;
-
-      for (const column of spread) together.add(column);
-
-      for (const { key, value } of written) {
-        if (value.type !== "Literal" || onlyOne) together.add(keyName(key) ?? "");
-      }
-
-      this.versioned.set(table, together);
+    if (revisions.length > 0 && revisions.every((column) => this.writes.isRaised(column))) {
+      return [];
     }
+
+    const moved = columns.filter(
+      (column) =>
+        column.name !== REVISION &&
+        !table.keys.some((key) => key.includes(column.name)) &&
+        !this.isUncovered(column),
+    );
+
+    return [
+      ...new Set([
+        ...moved.map(({ name }) => name),
+        ...(whole ? [] : ["columns that are not written out here"]),
+      ]),
+    ];
   }
 
-  private spreadKeys(module: Module, spread: Node): ReadonlyArray<string> {
-    const held = this.writes.source.named(module, spread);
-
-    if (held?.kind !== "parameter") return [];
-
-    const keysIn = (node: Node): ReadonlyArray<string> =>
-      node.type === "TSPropertySignature"
-        ? [keyName(node.key) ?? ""]
-        : childrenOf(node).flatMap((child) => keysIn(child));
-
-    return held.node.params
-      .filter((parameter) => parameter.type === "Identifier" && parameter.name === held.name)
-      .flatMap((parameter) => keysIn(parameter));
+  private keepsNumber({ columns }: Readonly<Changed>): boolean {
+    return columns.some(
+      (column) =>
+        column.name === REVISION &&
+        column.value !== null &&
+        !this.writes.isRaised(column) &&
+        this.writes.source.sourcesOf(column.value).some(({ node }) => node.type !== "Literal"),
+    );
   }
 
-  private countsOn(module: Module, property: Readonly<{ key: Node; value: Node }>): boolean {
-    const value = unwrapped(property.value);
+  private isUncovered({ name, value }: Column): boolean {
+    if (value === null) return false;
+
+    const node = unwrapped(value.node);
+
+    if (node.type === "CallExpression") return this.writes.isMarked(value.module, node);
 
     return (
-      value.type === "TaggedTemplateExpression" &&
-      value.quasi.expressions.some(
-        (part) => this.writes.columnOf(module, part)?.column === keyName(property.key),
+      node.type === "TaggedTemplateExpression" &&
+      node.quasi.expressions.some(
+        (part) => this.writes.columnOf(value.module, part)?.column === name,
       )
     );
   }
