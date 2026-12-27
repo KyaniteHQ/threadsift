@@ -13,7 +13,7 @@ type FilteredPage = HighlightsList & { readonly query: Filters };
 
 export type Ready = PagedReady<FilteredPage>;
 
-export type PageState = Paged<FilteredPage>;
+export type Shown = Exclude<Paged<FilteredPage>, { status: "failed" }>;
 
 function withMoreEntries(
   shown: Readonly<FilteredPage>,
