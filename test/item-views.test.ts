@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { eq, inArray } from "drizzle-orm";
 import { it } from "vitest";
 
+import type { CountedName } from "../src/core/contract/filter-counts-contract.ts";
 import { ITEM_SORTS, ITEM_VIEWS } from "../src/core/contract/item-contract.ts";
 import type { ItemSort } from "../src/core/contract/item-contract.ts";
 import {
@@ -65,7 +66,7 @@ const ORDERED = {
     newestId(a, b),
 } as const satisfies Readonly<Record<ItemSort, (a: Stored, b: Stored) => number>>;
 
-function countOf(counts: ReadonlyArray<{ key: string; count: number }>, key: string) {
+function countOf(counts: ReadonlyArray<Pick<CountedName, "key" | "count">>, key: string) {
   return counts.find((entry) => entry.key === key)?.count;
 }
 

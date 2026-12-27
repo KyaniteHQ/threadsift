@@ -10,15 +10,15 @@ import type {
   ProposalState,
 } from "../src/core/contract/proposal-contract.ts";
 import { SUBJECT_TABLE } from "../src/core/schema/schema.ts";
+import type { proposals } from "../src/core/schema/schema.ts";
 import type { Instance } from "./instance.ts";
 
 export type SeedState = ProposalState | "applying";
 
-interface Seed {
-  readonly id?: number;
-  readonly reason?: string | null;
+interface Seed extends Readonly<
+  Partial<Pick<typeof proposals.$inferSelect, "id" | "reason" | "createdAt">>
+> {
   readonly state?: SeedState;
-  readonly createdAt?: number;
   readonly run?: Readonly<{ cursor: number; moved: number; revision: number }>;
 }
 

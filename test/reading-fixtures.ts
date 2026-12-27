@@ -5,6 +5,7 @@ import type { TestContext } from "vitest";
 import { z } from "zod";
 
 import { DATABASE_HEADER } from "../src/core/contract/access-contract.ts";
+import type { ReadMarkRequest } from "../src/core/contract/reading-progress.ts";
 import { itemRevisions, items, mirrorNotes, vaultSettings } from "../src/core/schema/schema.ts";
 import { publishFetched } from "../src/features/item/core/item-publish.ts";
 import type { FetchedContent } from "../src/features/item/core/item-publish.ts";
@@ -93,7 +94,7 @@ function parsed({ status, body }: Answer) {
 export async function marked(
   instance: Instance,
   id: number,
-  { library, ...mark }: Readonly<{ read: boolean; itemRevision: number; library?: string }>,
+  { library, ...mark }: Readonly<ReadMarkRequest & { library?: string }>,
 ) {
   return parsed(
     await instance.send(
