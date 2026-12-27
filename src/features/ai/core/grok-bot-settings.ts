@@ -2,14 +2,16 @@ import { and, eq, exists, sql } from "drizzle-orm";
 
 import { grokBotAddressOf } from "../../../core/contract/grok-bot-contract.ts";
 import type { GrokBotInput, GrokBotView } from "../../../core/contract/grok-bot-contract.ts";
-import { X_API_BUDGET_WAIT } from "../../../core/contract/job-contract.ts";
+import { X_API_BUDGET_WAIT, X_API_RATE_WAIT } from "../../../core/contract/job-contract.ts";
+import { X_READER_API } from "../../../core/contract/x-api-contract.ts";
 import { requeuingDigests } from "../../../core/digest-state/digest-sweep.ts";
-import { wokenWaits } from "../../../core/jobs/job-waiting.ts";
+import { waitingFetches, wokenJobs } from "../../../core/jobs/job-waiting.ts";
 import { guardedBatch, holdsNoRow } from "../../../core/kernel/guards.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { grokBotChosen } from "../../../core/kernel/provider-saved.ts";
 import { SEALED_AS } from "../../../core/kernel/sealed-secret.ts";
 import { grokBotSettings } from "../../../core/schema/grok-bot-tables.ts";
+import { xSettings } from "../../../core/schema/schema.ts";
 import { replacedBotWrites } from "./bot-task-rows.ts";
 
 export type GrokBotPorts = Pick<Ports, "db" | "secrets">;
@@ -126,7 +128,12 @@ export async function saveGrokBot(
       .values(row)
       .onConflictDoUpdate({ target: grokBotSettings.id, set: row }),
     ...(replaced ? replacedBotWrites(ports.db, now) : []),
-    wokenWaits(ports.db, X_API_BUDGET_WAIT, now),
+    wokenJobs(
+      ports.db,
+      now,
+      waitingFetches(X_API_BUDGET_WAIT, X_API_RATE_WAIT),
+      holdsNoRow(ports.db, xSettings, eq(xSettings.reader, X_READER_API)),
+    ),
     requeuingDigests(ports.db, grokBotChosen()),
   ]);
 
