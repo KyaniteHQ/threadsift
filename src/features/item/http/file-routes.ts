@@ -6,7 +6,7 @@ import { FILE_ROUTE, ITEM_FILES_ROOT, itemFileKey } from "../../../core/contract
 import { IMAGE_TYPES } from "../../../core/contract/image-type.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { access } from "../../../http/access.ts";
-import { accessNote, accessRefusals, cacheHeaderList, jsonBody } from "../../../http/openapi.ts";
+import { accessRefusals, cacheHeaderList, gated, jsonBody } from "../../../http/openapi.ts";
 import { notFound } from "../../../http/refusals.ts";
 import { servedImage } from "../core/image-serving.ts";
 
@@ -19,8 +19,7 @@ const READER = access("read", { cache: "file", demoRead: true });
 const imageRoute = createRoute({
   method: "get",
   path: `${FILE_ROUTE}${ITEM_FILES_ROOT}{id}/{name}`,
-  middleware: READER,
-  description: accessNote(READER),
+  ...gated(READER),
   request: { params: FileParamsSchema },
   responses: {
     200: {

@@ -17,6 +17,7 @@ import { access } from "../../../http/access.ts";
 import {
   accessNote,
   accessRefusals,
+  gated,
   jsonBody,
   libraryChangedResponse,
   restoringResponse,
@@ -33,8 +34,7 @@ const READER = access("read", { demoRead: true });
 const getTopicRoute = createRoute({
   method: "get",
   path: "/api/topics/{key}",
-  middleware: READER,
-  description: accessNote(READER),
+  ...gated(READER),
   request: { params: TopicKeyParamSchema, query: TopicQuerySchema },
   responses: {
     ...accessRefusals(READER),
@@ -104,11 +104,8 @@ export function registerTopicRoutes(app: OpenAPIHono, ports: Ports): void {
         return restoring(c);
       case "library-changed":
         return libraryChanged(c);
-      default: {
-        const exhaustive: never = result;
-
-        return exhaustive;
-      }
+      default:
+        return result satisfies never;
     }
   });
 }

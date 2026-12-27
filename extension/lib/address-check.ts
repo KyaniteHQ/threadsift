@@ -1,6 +1,7 @@
 import { CallerScopesResponseSchema } from "../../src/core/contract/access-wire.ts";
 import { missingScope } from "../../src/core/contract/agent-token-contract.ts";
 import type { NeededScopes } from "../../src/core/contract/agent-token-contract.ts";
+import { isTimeout } from "../../src/core/contract/deadline.ts";
 import { instanceRequest } from "./config.ts";
 import type { Config } from "./config.ts";
 import { RefusalSchema, addressCheckOfRefusal } from "./refusal.ts";
@@ -37,7 +38,7 @@ async function replyFrom(response: Response): Promise<Reply> {
   try {
     return replyOf(await response.text());
   } catch (error) {
-    const timedOut = error instanceof DOMException && error.name === "TimeoutError";
+    const timedOut = isTimeout(error);
 
     return { kind: "unread", check: timedOut ? "timed-out" : "check-failed" };
   }

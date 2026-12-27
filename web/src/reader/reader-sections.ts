@@ -81,11 +81,8 @@ export function commentsSectionOf({
       const note = view.filter === "kept" ? read : [NONE_KEPT, read].filter(Boolean).join(" ");
       return { note, action: null };
     }
-    default: {
-      const exhaustive: never = view;
-
-      return exhaustive;
-    }
+    default:
+      return view satisfies never;
   }
 }
 

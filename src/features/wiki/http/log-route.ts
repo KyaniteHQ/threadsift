@@ -11,7 +11,7 @@ import { GITHUB_FILE_BYTES } from "../../../core/contract/vault-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { readLog } from "../../../core/log/log-read.ts";
 import { access } from "../../../http/access.ts";
-import { accessNote, accessRefusals, codeList, jsonBody } from "../../../http/openapi.ts";
+import { accessRefusals, codeList, gated, jsonBody } from "../../../http/openapi.ts";
 import { cursorParam } from "../../../http/route-input.ts";
 
 const LogQuerySchema = z.object({ cursor: cursorParam(parseNumberCursor) });
@@ -47,8 +47,7 @@ const ENTRY_FIELDS = [...Map.groupBy(LOG_ACTIONS, (action) => FIELDS_OF[action])
 const listLogRoute = createRoute({
   method: "get",
   path: "/api/log",
-  middleware: READER,
-  description: accessNote(READER),
+  ...gated(READER),
   request: { query: LogQuerySchema },
   responses: {
     ...accessRefusals(READER),

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { GECKO_ID } from "../extension/lib/gecko-id.ts";
 import { CHROME, holdsVersion, readChromeItem } from "./extension-chrome-item.ts";
 import type { ChromeRevision } from "./extension-chrome-item.ts";
-import { toRunFile } from "./extension-files.ts";
+import { messageOf, toRunFile } from "./extension-files.ts";
 import {
   chromeAuthorization,
   firefoxAuthorization,
@@ -155,7 +155,7 @@ async function settled(store: Store, read: () => Promise<StoreState>): Promise<S
   try {
     return { kind: "read", state: await read() };
   } catch (error) {
-    return { kind: "failed", store, error: error instanceof Error ? error.message : String(error) };
+    return { kind: "failed", store, error: messageOf(error) };
   }
 }
 

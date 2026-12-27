@@ -15,13 +15,7 @@ import {
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { access } from "../../../http/access.ts";
 import { signInRequired } from "../../../http/bearer.ts";
-import {
-  accessNote,
-  accessRefusals,
-  codeList,
-  jsonBody,
-  jsonRequest,
-} from "../../../http/openapi.ts";
+import { accessRefusals, codeList, gated, jsonBody, jsonRequest } from "../../../http/openapi.ts";
 import { sessionIdOf } from "../../../http/session-cookie.ts";
 import { callerOf } from "../../../http/token-scopes.ts";
 import {
@@ -44,8 +38,7 @@ const VIEW_TEXT =
 const reportRoute = createRoute({
   method: "put",
   path: "/api/bot/install",
-  middleware: BOT,
-  description: accessNote(BOT),
+  ...gated(BOT),
   request: { body: jsonRequest(BotInstallReportSchema) },
   responses: {
     ...accessRefusals(
@@ -62,8 +55,7 @@ const reportRoute = createRoute({
 const tokenRoute = createRoute({
   method: "post",
   path: "/api/settings/bot-token",
-  middleware: OWNER,
-  description: accessNote(OWNER),
+  ...gated(OWNER),
   request: { body: jsonRequest(BotTokenRequestSchema) },
   responses: {
     ...accessRefusals(OWNER),
@@ -77,16 +69,14 @@ const tokenRoute = createRoute({
 const readRoute = createRoute({
   method: "get",
   path: "/api/settings/bot-update",
-  middleware: OWNER,
-  description: accessNote(OWNER),
+  ...gated(OWNER),
   responses: { ...accessRefusals(OWNER), 200: jsonBody(BotUpdateViewSchema, VIEW_TEXT) },
 });
 
 const saveRoute = createRoute({
   method: "put",
   path: "/api/settings/bot-update",
-  middleware: OWNER,
-  description: accessNote(OWNER),
+  ...gated(OWNER),
   request: { body: jsonRequest(BotUpdateInputSchema) },
   responses: {
     ...accessRefusals(OWNER),

@@ -106,10 +106,7 @@ export function concludedOfRefusal(reason: XApiRefusal): Concluded {
     case "api-out-of-credits":
     case "api-refused":
       return { status: "not-requested", note: reason };
-    default: {
-      const exhaustive: never = reason;
-
-      return exhaustive;
-    }
+    default:
+      return reason satisfies never;
   }
 }

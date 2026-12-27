@@ -47,11 +47,8 @@ export function digestFailureOf(refusal: AiRefusal): DigestFailure {
     case "refused":
     case "redirected":
       return "provider-unset";
-    default: {
-      const exhaustive: never = refusal;
-
-      return exhaustive;
-    }
+    default:
+      return refusal satisfies never;
   }
 }
 

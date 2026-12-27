@@ -7,12 +7,7 @@ import { PAGE_SIZE } from "../../../core/contract/paging.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { access } from "../../../http/access.ts";
 import { withCounts } from "../../../http/item-read.ts";
-import {
-  jsonBody,
-  accessNote,
-  accessRefusals,
-  searchIndexingResponse,
-} from "../../../http/openapi.ts";
+import { gated, jsonBody, accessRefusals, searchIndexingResponse } from "../../../http/openapi.ts";
 import { HighlightsQuerySchema } from "../../../http/route-input.ts";
 import { highlightsPage } from "../core/highlights-page.ts";
 import { itemFilters } from "../core/item-filters.ts";
@@ -22,8 +17,7 @@ const READER = access("read", { demoRead: true });
 const listHighlightsRoute = createRoute({
   method: "get",
   path: "/api/highlights",
-  middleware: READER,
-  description: accessNote(READER),
+  ...gated(READER),
   request: { query: HighlightsQuerySchema },
   responses: {
     ...accessRefusals(READER),

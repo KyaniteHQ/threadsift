@@ -17,7 +17,7 @@ import {
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { access } from "../../../http/access.ts";
 import type { Gate } from "../../../http/access.ts";
-import { accessNote, accessRefusals, jsonBody, jsonRequest } from "../../../http/openapi.ts";
+import { accessNote, accessRefusals, gated, jsonBody, jsonRequest } from "../../../http/openapi.ts";
 import {
   connectRedditAccount,
   disconnectRedditAccount,
@@ -90,8 +90,7 @@ const saveRoute = (path: string, gate: AccountGate) =>
 const verifyRoute = createRoute({
   method: "post",
   path: `${SETTINGS_PATH}/verify`,
-  middleware: OWNER,
-  description: accessNote(OWNER),
+  ...gated(OWNER),
   responses: {
     ...accessRefusals(OWNER),
     200: jsonBody(

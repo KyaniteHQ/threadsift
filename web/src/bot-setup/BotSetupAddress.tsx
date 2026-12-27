@@ -28,11 +28,8 @@ function Address({ address }: Readonly<{ address: Loaded<GrokBotAddress> }>) {
           <Command text={view.origin} />
         </div>
       );
-    default: {
-      const exhaustive: never = view;
-
-      return exhaustive;
-    }
+    default:
+      return view satisfies never;
   }
 }
 

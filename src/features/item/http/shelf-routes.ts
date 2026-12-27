@@ -110,11 +110,8 @@ export function registerShelfRoutes(app: OpenAPIHono, ports: Ports): void {
         return libraryChanged(c);
       case "restoring":
         return restoring(c);
-      default: {
-        const exhaustive: never = swapped;
-
-        return exhaustive;
-      }
+      default:
+        return swapped satisfies never;
     }
   });
 }

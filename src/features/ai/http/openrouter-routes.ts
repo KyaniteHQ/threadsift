@@ -12,7 +12,7 @@ import {
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { access } from "../../../http/access.ts";
 import { getOnly } from "../../../http/method-refusals.ts";
-import { accessNote, accessRefusals, jsonBody, jsonRequest } from "../../../http/openapi.ts";
+import { accessNote, accessRefusals, gated, jsonBody, jsonRequest } from "../../../http/openapi.ts";
 import { senderOf } from "../../../http/sender.ts";
 import { sessionIdOf } from "../../../http/session-cookie.ts";
 import { completeOpenRouterConnect } from "../core/openrouter-callback.ts";
@@ -28,8 +28,7 @@ const CALLBACK = access("owner", {
 const startRoute = createRoute({
   method: "post",
   path: CONNECT_START_PATH,
-  middleware: START,
-  description: accessNote(START),
+  ...gated(START),
   request: { body: jsonRequest(ConnectStartInputSchema) },
   responses: {
     ...accessRefusals(
@@ -93,11 +92,8 @@ function registerStart(app: OpenAPIHono, ports: Ports): void {
         return c.json({ error: "The AI settings changed. Reload and try again" }, 409);
       case "unavailable":
         return c.json({ error: "Connect needs a public origin and a usable sealing key" }, 503);
-      default: {
-        const exhaustive: never = started;
-
-        return exhaustive;
-      }
+      default:
+        return started satisfies never;
     }
   });
 }

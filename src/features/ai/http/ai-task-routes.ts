@@ -71,11 +71,8 @@ export function registerAiTaskRoutes(app: OpenAPIHono, ports: Ports): void {
         return c.json({ error: UNSUPPORTED_TASK }, 400);
       case "closed":
         return c.json({ error: TASK_CLOSED }, 409);
-      default: {
-        const exhaustive: never = reading;
-
-        return exhaustive;
-      }
+      default:
+        return reading satisfies never;
     }
   });
   app.openapi(resultRoute, async (c) => {

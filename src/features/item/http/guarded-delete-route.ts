@@ -96,11 +96,8 @@ export function registerGuardedDeleteRoute(app: OpenAPIHono, ports: Ports): void
           },
           409,
         );
-      default: {
-        const exhaustive: never = answer;
-
-        return exhaustive;
-      }
+      default:
+        return answer satisfies never;
     }
   });
 }

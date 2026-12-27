@@ -28,6 +28,7 @@ import { access } from "../../../http/access.ts";
 import {
   accessNote,
   accessRefusals,
+  gated,
   jsonBody,
   jsonRequest,
   restoringResponse,
@@ -52,8 +53,7 @@ const OWNER_UNCACHED = access("owner", { cache: "no-store" });
 const readRoute = createRoute({
   method: "get",
   path: "/api/settings/ai",
-  middleware: OWNER,
-  description: accessNote(OWNER),
+  ...gated(OWNER),
   responses: {
     ...accessRefusals(OWNER),
     200: jsonBody(
@@ -66,8 +66,7 @@ const readRoute = createRoute({
 const saveRoute = createRoute({
   method: "put",
   path: "/api/settings/ai",
-  middleware: OWNER,
-  description: accessNote(OWNER),
+  ...gated(OWNER),
   request: { body: jsonRequest(AiSettingsInputSchema) },
   responses: {
     ...accessRefusals(OWNER),
@@ -90,8 +89,7 @@ const saveRoute = createRoute({
 const verifyRoute = createRoute({
   method: "post",
   path: "/api/settings/ai/verify",
-  middleware: OWNER,
-  description: accessNote(OWNER),
+  ...gated(OWNER),
   responses: {
     ...accessRefusals(OWNER),
     200: jsonBody(
@@ -141,11 +139,8 @@ export function registerAiRoutes(app: OpenAPIHono, ports: Ports): void {
         return c.json({ error: SETTINGS_CHANGED }, 409);
       case "restoring":
         return restoring(c);
-      default: {
-        const exhaustive: never = saved;
-
-        return exhaustive;
-      }
+      default:
+        return saved satisfies never;
     }
   });
   app.openapi(modelsRoute, async (c) => {

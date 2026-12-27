@@ -48,11 +48,8 @@ function preparedPick(db: Database, read: Readonly<ReadyPick>): RelatedPrepared 
       return settled(closedOutcome(db, versionOf(source)));
     case "ask":
       return { kind: "ask", source, input: prompt.input, sent: prompt.sent };
-    default: {
-      const exhaustive: never = prompt;
-
-      return exhaustive;
-    }
+    default:
+      return prompt satisfies never;
   }
 }
 
@@ -66,10 +63,7 @@ export async function preparedRelated(db: Database, itemId: number): Promise<Rel
       return settled(deferred(SEARCH_INDEXING_RETRY_SECONDS));
     case "read":
       return preparedPick(db, read);
-    default: {
-      const exhaustive: never = read;
-
-      return exhaustive;
-    }
+    default:
+      return read satisfies never;
   }
 }

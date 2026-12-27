@@ -17,9 +17,9 @@ import {
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { access } from "../../../http/access.ts";
 import {
+  gated,
   jsonBody,
   jsonRequest,
-  accessNote,
   accessRefusals,
   restoringResponse,
 } from "../../../http/openapi.ts";
@@ -52,16 +52,14 @@ const VIEW = [
 const readRoute = createRoute({
   method: "get",
   path: PATH,
-  middleware: OWNER,
-  description: accessNote(OWNER),
+  ...gated(OWNER),
   responses: { ...accessRefusals(OWNER), 200: jsonBody(XApiSettingsViewSchema, VIEW) },
 });
 
 const saveRoute = createRoute({
   method: "put",
   path: PATH,
-  middleware: OWNER,
-  description: accessNote(OWNER),
+  ...gated(OWNER),
   request: { body: jsonRequest(XApiTokenInputSchema) },
   responses: {
     ...accessRefusals(OWNER),
@@ -75,8 +73,7 @@ const saveRoute = createRoute({
 const removeRoute = createRoute({
   method: "delete",
   path: PATH,
-  middleware: OWNER,
-  description: accessNote(OWNER),
+  ...gated(OWNER),
   responses: {
     ...accessRefusals(OWNER),
     200: jsonBody(
@@ -89,8 +86,7 @@ const removeRoute = createRoute({
 const limitsRoute = createRoute({
   method: "put",
   path: `${PATH}/limits`,
-  middleware: OWNER,
-  description: accessNote(OWNER),
+  ...gated(OWNER),
   request: { body: jsonRequest(XApiLimitsWriteSchema) },
   responses: {
     ...accessRefusals(OWNER),
@@ -108,8 +104,7 @@ const limitsRoute = createRoute({
 const verifyRoute = createRoute({
   method: "post",
   path: `${PATH}/verify`,
-  middleware: OWNER,
-  description: accessNote(OWNER),
+  ...gated(OWNER),
   responses: {
     ...accessRefusals(OWNER),
     200: jsonBody(
@@ -122,8 +117,7 @@ const verifyRoute = createRoute({
 const checkRoute = createRoute({
   method: "post",
   path: `${PATH}/check`,
-  middleware: OWNER,
-  description: accessNote(OWNER),
+  ...gated(OWNER),
   responses: {
     ...accessRefusals(OWNER),
     503: restoringResponse("Check now cannot start."),

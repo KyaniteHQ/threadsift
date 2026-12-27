@@ -78,11 +78,8 @@ async function startedOutcome<Job extends AiJob>(
       };
     case "claim-lost":
       return lostOutcome(ports.db);
-    default: {
-      const exhaustive: never = started;
-
-      return exhaustive;
-    }
+    default:
+      return started satisfies never;
   }
 }
 
@@ -133,11 +130,8 @@ async function expireStep<Job extends AiJob>(
       return lostOutcome(ports.db);
     case "changed":
       return botStep(ports, job, kind);
-    default: {
-      const exhaustive: never = timedOut;
-
-      return exhaustive;
-    }
+    default:
+      return timedOut satisfies never;
   }
 }
 
@@ -171,10 +165,7 @@ export async function botStep<Job extends AiJob>(
       await chargedReport(ports.db, job, task.id);
 
       throw new Error("The Grok Bot reported an error for the task");
-    default: {
-      const exhaustive: never = step;
-
-      return exhaustive;
-    }
+    default:
+      return step satisfies never;
   }
 }

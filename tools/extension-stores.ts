@@ -11,6 +11,7 @@ import {
   STORE_FILES,
   crxFile,
   extensionRelease,
+  messageOf,
   storeFile,
   toRunFile,
 } from "./extension-files.ts";
@@ -135,7 +136,7 @@ async function chromeFailure(
     await publishChromeCrx(access, crxFile(release), release.version);
     return "";
   } catch (error) {
-    return error instanceof Error ? error.message : String(error);
+    return messageOf(error);
   }
 }
 
@@ -244,6 +245,6 @@ async function main(): Promise<boolean> {
 try {
   if (!(await main())) process.exitCode = 1;
 } catch (error) {
-  process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+  process.stderr.write(`${messageOf(error)}\n`);
   process.exitCode = 1;
 }

@@ -14,8 +14,8 @@ import type { Ports } from "../../../core/kernel/ports.ts";
 import { isLibraryChanged } from "../../../core/library-hold/library-identity.ts";
 import { access } from "../../../http/access.ts";
 import {
-  accessNote,
   accessRefusals,
+  gated,
   jsonBody,
   jsonRequest,
   libraryChangedResponse,
@@ -39,8 +39,7 @@ const OWNER = access("owner");
 const createHighlightRoute = createRoute({
   method: "post",
   path: "/api/items/{id}/highlights",
-  middleware: OWNER,
-  description: accessNote(OWNER),
+  ...gated(OWNER),
   request: { params: IdParamSchema, body: jsonRequest(CreateHighlightRequestSchema) },
   responses: {
     ...accessRefusals(OWNER),
@@ -72,8 +71,7 @@ const createHighlightRoute = createRoute({
 const removeHighlightRoute = createRoute({
   method: "delete",
   path: "/api/items/{id}/highlights/{highlightId}",
-  middleware: OWNER,
-  description: accessNote(OWNER),
+  ...gated(OWNER),
   request: { params: HighlightParamsSchema },
   responses: {
     ...accessRefusals(OWNER),
@@ -115,11 +113,8 @@ export function registerHighlightRoutes(app: OpenAPIHono, ports: Ports): void {
         return restoring(c);
       case "library-changed":
         return libraryChanged(c);
-      default: {
-        const exhaustive: never = created;
-
-        return exhaustive;
-      }
+      default:
+        return created satisfies never;
     }
   });
 

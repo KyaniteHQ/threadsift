@@ -24,11 +24,8 @@ export function stateOf(
       if (task.answeredAt !== null) return "answered";
 
       return task.sentAt === null ? "unsent" : "sent";
-    default: {
-      const exhaustive: never = task.state;
-
-      return exhaustive;
-    }
+    default:
+      return task.state satisfies never;
   }
 }
 
@@ -88,10 +85,7 @@ export function stepOf(
       if (task.deadline <= now) return "expire";
 
       return state === "unsent" ? "resend" : "wait";
-    default: {
-      const exhaustive: never = state;
-
-      return exhaustive;
-    }
+    default:
+      return state satisfies never;
   }
 }

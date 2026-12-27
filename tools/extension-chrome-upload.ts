@@ -12,6 +12,7 @@ import {
   readChromeItem,
 } from "./extension-chrome-item.ts";
 import type { ChromeItem } from "./extension-chrome-item.ts";
+import { messageOf } from "./extension-files.ts";
 import { attempted, chromeAuthorization, refusal, sent } from "./extension-store-access.ts";
 import type { StoreAccess, StoreCall } from "./extension-store-access.ts";
 import { ReleaseError, compare, parseVersion } from "./release-versions.ts";
@@ -188,7 +189,7 @@ async function stepOrRecover<T>(version: string, step: string, run: () => Promis
   try {
     return await run();
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
+    const reason = messageOf(error);
     throw new ReleaseError(
       `${CHROME}: ${step} failed: ${reason}. A draft of ${version} may exist in the store. ${dashboard(version)}`,
       { cause: error },

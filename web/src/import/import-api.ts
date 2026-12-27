@@ -1,4 +1,5 @@
 import { BatchInvalidSchema, BatchResponseSchema } from "../../../src/core/contract/batch-wire.ts";
+import { isTimeout } from "../../../src/core/contract/deadline.ts";
 import { ImportStateSchema } from "../../../src/core/contract/import-contract.ts";
 import type { ImportState } from "../../../src/core/contract/import-contract.ts";
 import type { ImportRequest } from "../../../src/core/contract/import-list.ts";
@@ -89,8 +90,7 @@ export async function postBatch(
     };
   } catch (error) {
     return {
-      kind:
-        error instanceof DOMException && error.name === "TimeoutError" ? "unanswered" : "network",
+      kind: isTimeout(error) ? "unanswered" : "network",
     };
   }
 }

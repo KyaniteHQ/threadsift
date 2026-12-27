@@ -107,11 +107,8 @@ export function savedAnswer(saved: Readonly<ConnectOutcome>):
       return { status: 200, body: { kind: "refused", reason: saved.reason } };
     case "invalid":
       return { status: 400, body: { error: saved.error } };
-    default: {
-      const exhaustive: never = saved;
-
-      return exhaustive;
-    }
+    default:
+      return saved satisfies never;
   }
 }
 

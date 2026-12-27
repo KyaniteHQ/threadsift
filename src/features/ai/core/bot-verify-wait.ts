@@ -48,11 +48,8 @@ export function asVerified(verdict: BotVerdict): Verified {
     case "send-timeout":
     case "rejected-answer":
       return refusedAi("timeout");
-    default: {
-      const exhaustive: never = verdict;
-
-      return exhaustive;
-    }
+    default:
+      return verdict satisfies never;
   }
 }
 
@@ -74,11 +71,8 @@ function verifyStage(
     case "reported":
     case "failed":
       return "failed";
-    default: {
-      const exhaustive: never = state;
-
-      return exhaustive;
-    }
+    default:
+      return state satisfies never;
   }
 }
 
@@ -140,11 +134,8 @@ async function waitStep(
       await pause(VERIFY_POLL_MS, signal);
 
       return waitStep(db, context);
-    default: {
-      const exhaustive: never = stage;
-
-      return exhaustive;
-    }
+    default:
+      return stage satisfies never;
   }
 }
 

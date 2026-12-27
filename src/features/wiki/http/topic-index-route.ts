@@ -7,7 +7,7 @@ import { PAGE_SIZE } from "../../../core/contract/paging.ts";
 import { TopicIndexSchema } from "../../../core/contract/topic-index-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { access } from "../../../http/access.ts";
-import { jsonBody, accessNote, accessRefusals } from "../../../http/openapi.ts";
+import { gated, jsonBody, accessRefusals } from "../../../http/openapi.ts";
 import { readTopicIndex } from "../core/topic-index.ts";
 
 const IndexQuerySchema = z.object({ cursor: z.string().max(CATALOG_KEY_MAX).optional() });
@@ -17,8 +17,7 @@ const READER = access("read", { demoRead: true });
 const listTopicsRoute = createRoute({
   method: "get",
   path: "/api/topics",
-  middleware: READER,
-  description: accessNote(READER),
+  ...gated(READER),
   request: { query: IndexQuerySchema },
   responses: {
     ...accessRefusals(READER),

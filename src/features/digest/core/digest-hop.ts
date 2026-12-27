@@ -40,11 +40,8 @@ function pageTextOf(fetched: Readonly<Fetched>): PageText | null {
     case "unread":
     case undefined:
       return null;
-    default: {
-      const exhaustive: never = content;
-
-      return exhaustive;
-    }
+    default:
+      return content satisfies never;
   }
 }
 

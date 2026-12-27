@@ -6,7 +6,7 @@ import { BUDGET_SPENT } from "../../../core/contract/agent-token-contract.ts";
 import type { BudgetSpent, TokenBudget } from "../../../core/contract/agent-token-contract.ts";
 import { aliasAnswers, isRefusedLink, parseLink } from "../../../core/contract/links.ts";
 import type { Link } from "../../../core/contract/links.ts";
-import { DAY_MS, startOfUtcDay } from "../../../core/contract/time-units.ts";
+import { DAY_MS, startOfNextUtcDay, startOfUtcDay } from "../../../core/contract/time-units.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { insertGuard, refusedWith } from "../../../core/kernel/guards.ts";
 import { startedAhead } from "../../../core/kernel/in-order.ts";
@@ -19,10 +19,6 @@ import type { Closed } from "../../../core/library-hold/restore-hold.ts";
 import { agentTokens, itemAliases, items } from "../../../core/schema/schema.ts";
 import type { Caller } from "./caller.ts";
 
-function nextUtcMidnight(now: number): number {
-  return startOfUtcDay(now) + DAY_MS;
-}
-
 export function retryAfterSeconds({ until }: Readonly<BudgetSpent>, now: number): number {
   return Math.max(1, Math.ceil((until - now) / 1000));
 }
@@ -32,11 +28,11 @@ export function budgetOf(limit: number | null, added: number, now: number): Toke
 
   return added < limit
     ? { kind: "within", limit, added, left: limit - added }
-    : { kind: "spent", limit, added, until: nextUtcMidnight(now) };
+    : { kind: "spent", limit, added, until: startOfNextUtcDay(now) };
 }
 
 function spentUntilMidnight(now: number): BudgetSpent {
-  return { kind: BUDGET_SPENT, until: nextUtcMidnight(now) };
+  return { kind: BUDGET_SPENT, until: startOfNextUtcDay(now) };
 }
 
 export interface UnknownToken {

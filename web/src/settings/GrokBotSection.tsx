@@ -3,11 +3,10 @@ import { BOT_SETUP_PATH } from "../base/address.ts";
 import type { Loaded } from "../base/loaded.ts";
 import { grokBotException } from "../base/setting-exceptions.ts";
 import { GROK_BOT_TEXT } from "../grok-bot/grok-bot-text.ts";
-import { GrokBotFields } from "../grok-bot/GrokBotFields.tsx";
 import { useGrokBotForm } from "../grok-bot/use-grok-bot-form.ts";
+import { WebhookForm } from "../grok-bot/WebhookForm.tsx";
 import { InternalLink } from "../kit/InternalLink.tsx";
 import { SETTING_LINK } from "../kit/SettingParts.tsx";
-import { SettingsActions, SettingsForm, SettingsResult } from "../kit/SettingsForm.tsx";
 import { LoadedSection } from "./LoadedSection.tsx";
 
 function GrokBotForm({
@@ -18,21 +17,7 @@ function GrokBotForm({
 
   return (
     <>
-      <SettingsForm
-        action="/api/settings/grok-bot"
-        busy={form.busy}
-        submit={form.submit}
-        noValidate
-      >
-        <GrokBotFields
-          view={view}
-          address={form.address}
-          keyField={form.key}
-          keyRequired={form.keyRequired}
-        />
-        <SettingsActions running={form.running} buttons={form.buttons} />
-      </SettingsForm>
-      <SettingsResult outcome={form.result} />
+      <WebhookForm view={view} form={form} running={form.running} />
       <InternalLink className={SETTING_LINK} to={BOT_SETUP_PATH}>
         {GROK_BOT_TEXT.settingsLink}
       </InternalLink>

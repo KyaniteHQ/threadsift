@@ -13,12 +13,7 @@ import type { Ports } from "../../../core/kernel/ports.ts";
 import { access } from "../../../http/access.ts";
 import { readItemPage } from "../../../http/item-read.ts";
 import { itemView } from "../../../http/item-view.ts";
-import {
-  accessNote,
-  accessRefusals,
-  jsonBody,
-  searchIndexingResponse,
-} from "../../../http/openapi.ts";
+import { accessRefusals, gated, jsonBody, searchIndexingResponse } from "../../../http/openapi.ts";
 import { notFound } from "../../../http/refusals.ts";
 import { IdParamSchema, ItemQuerySchema, audienceOf } from "../../../http/route-input.ts";
 import { getListedItem } from "../core/item-selection.ts";
@@ -28,8 +23,7 @@ const READER = access("read", { demoRead: true });
 const listItemsRoute = createRoute({
   method: "get",
   path: "/api/items",
-  middleware: READER,
-  description: accessNote(READER),
+  ...gated(READER),
   request: { query: ItemQuerySchema },
   responses: {
     ...accessRefusals(READER),
@@ -48,8 +42,7 @@ const listItemsRoute = createRoute({
 const getItemStatusRoute = createRoute({
   method: "get",
   path: "/api/items/{id}/status",
-  middleware: READER,
-  description: accessNote(READER),
+  ...gated(READER),
   request: { params: IdParamSchema },
   responses: {
     ...accessRefusals(READER),

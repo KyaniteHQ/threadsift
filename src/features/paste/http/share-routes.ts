@@ -62,11 +62,8 @@ function arrivalFor(
       return prefillOf("", "empty");
     }
 
-    default: {
-      const exhaustive: never = content;
-
-      return exhaustive;
-    }
+    default:
+      return content satisfies never;
   }
 }
 

@@ -1,4 +1,5 @@
 import { X_API_BUDGET_WAIT } from "../../../core/contract/job-contract.ts";
+import { startOfNextUtcDay } from "../../../core/contract/time-units.ts";
 import { X_POST_ABSENT } from "../../../core/contract/x-read-note.ts";
 import type { XStoppedReadNote } from "../../../core/contract/x-read-note.ts";
 import type { Fetched } from "../../source/core/details.ts";
@@ -8,7 +9,7 @@ import { threadOf } from "./x-api-map.ts";
 import type { XApiReads } from "./x-api-map.ts";
 import type { XApiRequest } from "./x-api-plan.ts";
 import { parsedLookup, parsedPage, rootState } from "./x-api-posts.ts";
-import { lessSpentThan, nextUtcDayAt } from "./x-api-spend.ts";
+import { lessSpentThan } from "./x-api-spend.ts";
 import { ANSWER_REFUSED } from "./x-api-stored.ts";
 
 type Refused = Extract<XApiAnswer, { kind: "refused" }>["reason"];
@@ -40,11 +41,8 @@ export function stoppedNoteOf(why: Ending): XStoppedReadNote | null {
     case "api-unreachable":
     case "api-answer-refused":
       return "api-replies-unanswered";
-    default: {
-      const exhaustive: never = why;
-
-      return exhaustive;
-    }
+    default:
+      return why satisfies never;
   }
 }
 
@@ -57,7 +55,7 @@ export function unaffordable(
         kind: "ended",
         fetched: {
           status: "waiting",
-          until: nextUtcDayAt(Date.now()),
+          until: startOfNextUtcDay(Date.now()),
           limited: false,
           wait: X_API_BUDGET_WAIT,
           readyWhen: lessSpentThan(seen.day, seen.micros),

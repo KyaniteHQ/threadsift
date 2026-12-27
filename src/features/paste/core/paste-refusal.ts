@@ -139,10 +139,7 @@ export function refusalOf(outcome: Readonly<Unsaved>): Refusal {
     case "thread-kept":
       return { kind: outcome.kind, status: 409, body: THREAD_KEPT };
 
-    default: {
-      const exhaustive: never = outcome;
-
-      return exhaustive;
-    }
+    default:
+      return outcome satisfies never;
   }
 }

@@ -100,11 +100,8 @@ function answered(
       return { ...state, attempt: "idle", newer: answer.note, unanswered: null };
     case "saved":
       return { ...clean(answer.note), attempt: "saved" };
-    default: {
-      const exhaustive: never = answer;
-
-      return exhaustive;
-    }
+    default:
+      return answer satisfies never;
   }
 }
 
@@ -119,11 +116,8 @@ function typedAttempt({ saved, attempt, unanswered }: Readonly<NoteState>, text:
     case "saving":
     case "replaced":
       return attempt;
-    default: {
-      const exhaustive: never = attempt;
-
-      return exhaustive;
-    }
+    default:
+      return attempt satisfies never;
   }
 }
 
@@ -152,10 +146,7 @@ export function noteReducer(state: Readonly<NoteState>, action: Readonly<NoteAct
     case "read":
       return afterRead(state, action.note);
 
-    default: {
-      const exhaustive: never = action;
-
-      return exhaustive;
-    }
+    default:
+      return action satisfies never;
   }
 }

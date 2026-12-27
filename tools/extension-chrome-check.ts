@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { TEXT } from "../extension/lib/text.ts";
 import { bestEffort } from "../src/core/kernel/failure-log.ts";
+import { messageOf } from "./extension-files.ts";
 import type { Resources } from "./sample-instance/resources.ts";
 
 export const STEP_MS = 30_000;
@@ -69,7 +70,7 @@ async function closeOrKill(
     await within("Closing Chromium", () => context.close());
   } catch (error) {
     process.kill(-pid, "SIGKILL");
-    const reason = error instanceof Error ? error.message : String(error);
+    const reason = messageOf(error);
 
     throw new ChromeCheckFailed(`${reason}, so its processes were killed`, { cause: error });
   }

@@ -13,3 +13,7 @@ export function elapsedDeadline(durationMs: number): ElapsedDeadline {
 export function within(signal: AbortSignal | undefined, deadline: AbortSignal): AbortSignal {
   return signal === undefined ? deadline : AbortSignal.any([signal, deadline]);
 }
+
+export function isTimeout(error: unknown): boolean {
+  return error instanceof DOMException && error.name === "TimeoutError";
+}

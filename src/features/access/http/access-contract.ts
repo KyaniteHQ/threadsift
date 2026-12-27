@@ -31,10 +31,10 @@ import {
 import { ErrorResponseSchema } from "../../../core/contract/error-wire.ts";
 import { access } from "../../../http/access.ts";
 import {
-  accessNote,
   accessRefusals,
   cacheHeaderList,
   codeList,
+  gated,
   jsonBody,
   jsonRequest,
   noContent,
@@ -121,8 +121,7 @@ export const activateOwnerKeyRoute = createRoute({
 export const changeOwnerKeyRoute = createRoute({
   method: "post",
   path: "/api/owner-key",
-  middleware: KEY_OWNER,
-  description: accessNote(KEY_OWNER),
+  ...gated(KEY_OWNER),
   request: { body: jsonRequest(ChangeOwnerKeyRequestSchema) },
   responses: {
     ...accessRefusals(KEY_OWNER),
@@ -163,8 +162,7 @@ export const resetOwnerKeyRoute = createRoute({
 export const logoutRoute = createRoute({
   method: "post",
   path: "/api/logout",
-  middleware: OWNER,
-  description: accessNote(OWNER),
+  ...gated(OWNER),
   responses: {
     204: noContent("The session is deleted and the cookie cleared."),
     ...accessRefusals(OWNER),
@@ -174,8 +172,7 @@ export const logoutRoute = createRoute({
 export const logoutAllRoute = createRoute({
   method: "post",
   path: "/api/logout/all",
-  middleware: OWNER,
-  description: accessNote(OWNER),
+  ...gated(OWNER),
   responses: {
     ...accessRefusals(OWNER),
     204: noContent("Every session is deleted and the cookie cleared. Agent tokens keep working."),
@@ -185,8 +182,7 @@ export const logoutAllRoute = createRoute({
 export const revokeAllTokensRoute = createRoute({
   method: "delete",
   path: "/api/tokens",
-  middleware: OWNER,
-  description: accessNote(OWNER),
+  ...gated(OWNER),
   request: { body: jsonRequest(RevokeTokensRequestSchema) },
   responses: {
     ...accessRefusals(OWNER),
@@ -200,8 +196,7 @@ export const revokeAllTokensRoute = createRoute({
 export const createTokenRoute = createRoute({
   method: "post",
   path: "/api/tokens",
-  middleware: OWNER,
-  description: accessNote(OWNER),
+  ...gated(OWNER),
   request: { body: jsonRequest(CreateTokenRequestSchema) },
   responses: {
     ...accessRefusals(OWNER),
@@ -215,8 +210,7 @@ export const createTokenRoute = createRoute({
 export const listTokensRoute = createRoute({
   method: "get",
   path: "/api/tokens",
-  middleware: OWNER,
-  description: accessNote(OWNER),
+  ...gated(OWNER),
   responses: {
     ...accessRefusals(OWNER),
     200: jsonBody(
@@ -229,8 +223,7 @@ export const listTokensRoute = createRoute({
 export const callerScopesRoute = createRoute({
   method: "get",
   path: "/api/scopes",
-  middleware: READER,
-  description: accessNote(READER),
+  ...gated(READER),
   responses: {
     ...accessRefusals(READER),
     200: jsonBody(
@@ -243,8 +236,7 @@ export const callerScopesRoute = createRoute({
 export const revokeTokenRoute = createRoute({
   method: "delete",
   path: "/api/tokens/{id}",
-  middleware: OWNER,
-  description: accessNote(OWNER),
+  ...gated(OWNER),
   request: { params: IdParamSchema },
   responses: {
     ...accessRefusals(OWNER),
@@ -256,8 +248,7 @@ export const revokeTokenRoute = createRoute({
 export const changeBudgetRoute = createRoute({
   method: "patch",
   path: "/api/tokens/{id}",
-  middleware: OWNER,
-  description: accessNote(OWNER),
+  ...gated(OWNER),
   request: { params: IdParamSchema, body: jsonRequest(ChangeBudgetRequestSchema) },
   responses: {
     ...accessRefusals(OWNER),

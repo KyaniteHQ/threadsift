@@ -5,7 +5,7 @@ import { ErrorResponseSchema } from "../../../core/contract/error-wire.ts";
 import { ImportNameSchema, ImportStateSchema } from "../../../core/contract/import-contract.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { access } from "../../../http/access.ts";
-import { jsonBody, accessNote, accessRefusals } from "../../../http/openapi.ts";
+import { gated, jsonBody, accessRefusals } from "../../../http/openapi.ts";
 import { readImport } from "../core/import-cursor.ts";
 
 const NO_IMPORT = "No cursor is saved under this name";
@@ -15,8 +15,7 @@ const READER = access("read");
 const getImportRoute = createRoute({
   method: "get",
   path: "/api/imports/{name}",
-  middleware: READER,
-  description: accessNote(READER),
+  ...gated(READER),
   request: {
     params: z.object({ name: ImportNameSchema }),
   },
