@@ -35,7 +35,7 @@ function optionalCell(row: RecordRow, name: string, cell: string | number): stri
     throw new ExportRecordRefused(row, "the captured page is not a page Restore reads");
   }
 
-  if (name === PENDING_PAGE_ADDRESS_FIELD && capturesItsItem(row) !== true) {
+  if (name === PENDING_PAGE_ADDRESS_FIELD && !capturesItsItem(row)) {
     throw new ExportRecordRefused(
       row,
       "the captured page does not match the link of its Item, or a link of the Item is over the byte limit",

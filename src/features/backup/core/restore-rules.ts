@@ -26,22 +26,23 @@ export function isAbsent(cell: unknown): cell is null | undefined {
   return cell === undefined || cell === null;
 }
 
-export function capturesItsItem(row: RuleRow): boolean | null {
+export function capturesItsItem(row: RuleRow): boolean {
   const address = z.string().safeParse(row[PENDING_PAGE_ADDRESS_FIELD]);
   const key = z.string().safeParse(row["normalized_url"]);
   const original = z.string().safeParse(row["original_url"]);
 
-  return address.success && key.success && original.success
-    ? capturesItem(address.data, key.data, original.data)
-    : null;
+  return (
+    address.success &&
+    key.success &&
+    original.success &&
+    capturesItem(address.data, key.data, original.data)
+  );
 }
 
 function validPage(row: RuleRow): boolean {
-  const captures = capturesItsItem(row);
-
-  return captures === null
-    ? isAbsent(row[PENDING_PAGE_FIELD]) && isAbsent(row[PENDING_PAGE_ADDRESS_FIELD])
-    : captures && !isAbsent(row[PENDING_PAGE_FIELD]);
+  return isAbsent(row[PENDING_PAGE_FIELD])
+    ? isAbsent(row[PENDING_PAGE_ADDRESS_FIELD])
+    : capturesItsItem(row);
 }
 
 function keyedByName(keyField: string, nameField: string): RowRule {
