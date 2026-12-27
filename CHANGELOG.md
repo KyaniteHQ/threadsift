@@ -114,7 +114,7 @@
 
 ### Fixed
 
-- The place you read to is no longer lost when the Item changed while you read, such as after a refresh of its Digest. The page sends the place again for the newer version. It does not mark that version as read.
+- The place you read to is no longer lost when the Item changed while you read, such as after a refresh of its Digest. The page sends the place again for the newer version. It does not mark that version as read, and it does not send the place when you marked the Item as unread meanwhile.
 - An Item opened again while its Note was still being saved no longer shows the Note from before.
 - When a part of a page can't be loaded, the other pages still open. Before, every page showed "Couldn’t load this page" until you reloaded.
 - A Restore upload that goes on after you leave Settings still shows as running when you come back. Before, Settings said that the upload had stopped and asked for the zip again.

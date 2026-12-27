@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 
 import { describe, it, vi } from "vitest";
 
+import type { ReadingState } from "../src/core/contract/item-contract.ts";
 import { createReadingRecord } from "../web/src/reader/reading-record.ts";
 import type { Measurement } from "../web/src/store/progress-sender.ts";
 
@@ -12,8 +13,9 @@ function visit(after: (refused: () => void) => void = () => {}) {
   const kept: Array<Measurement> = [];
   const noted: Array<"acted" | "fitted"> = [];
   let at = OPENED;
+  let state: ReadingState = "unread";
   const record = createReadingRecord(
-    () => at,
+    { identity: () => at, state: () => state },
     {
       keep: (measurement, refused) => {
         kept.push(measurement);
@@ -42,6 +44,9 @@ function visit(after: (refused: () => void) => void = () => {}) {
     record,
     marked: () => {
       at = MARKED;
+    },
+    turned: (next: ReadingState) => {
+      state = next;
     },
   };
 }
@@ -75,7 +80,7 @@ describe("a visit measures only what the owner did on the revision of that momen
       refusals.push(refused);
     };
     const record = createReadingRecord(
-      () => OPENED,
+      { identity: () => OPENED, state: () => "unread" },
       { keep: take, flush: take },
       { acted: () => {}, fitted: () => {} },
     );
@@ -110,7 +115,7 @@ describe("a visit measures only what the owner did on the revision of that momen
       refused();
     };
     const record = createReadingRecord(
-      () => OPENED,
+      { identity: () => OPENED, state: () => "unread" },
       { keep: take, flush: take },
       { acted: () => {}, fitted: () => {} },
     );
@@ -143,6 +148,21 @@ describe("a visit measures only what the owner did on the revision of that momen
       { ...OPENED, percent: 100, readToEnd: true },
       { ...MARKED, percent: 99 },
     ]);
+  });
+
+  it("does not send a refused place again after a mark as unread", () => {
+    const { kept, record, marked, turned } = visit((refused) => {
+      refused();
+    });
+
+    turned("started");
+    record.moved(60);
+    record.keep();
+    marked();
+    turned("unread");
+    record.flush();
+
+    assert.deepEqual(kept, [{ ...OPENED, percent: 60 }]);
   });
 
   it("carries the completion of this revision, and none after a mark as unread", () => {

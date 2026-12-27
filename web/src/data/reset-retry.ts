@@ -31,6 +31,7 @@ export interface ActivationAttempt extends Patience {
 interface Repeat<Result extends Answer> extends Patience {
   readonly send: (limit: AbortSignal) => Promise<Result>;
   readonly notYet: (kind: string) => boolean;
+  readonly reportsLostAnswer: boolean;
 }
 
 async function repeatUntil<Result extends Answer>(
@@ -38,7 +39,7 @@ async function repeatUntil<Result extends Answer>(
   giveUpAt: number,
   last: Readonly<Result> | null,
 ): Promise<Outcome<Result>> {
-  const { signal, patient, waiting, send, notYet } = attempt;
+  const { signal, patient, waiting, send, notYet, reportsLostAnswer } = attempt;
   const remaining = giveUpAt - Date.now();
 
   if (signal.aborted) return "stopped";
@@ -51,6 +52,8 @@ async function repeatUntil<Result extends Answer>(
   if (signal.aborted) return "stopped";
 
   if (!patient) return result;
+
+  if (!reportsLostAnswer && result.kind === "failed" && limit.aborted) return last ?? result;
 
   if (!notYet(result.kind) || Date.now() + SECRET_RETRY_MS >= giveUpAt) return result;
 
@@ -68,6 +71,7 @@ export function resetWhenSaved(attempt: Readonly<ResetAttempt>): Promise<ResetOu
       ...patience,
       send: (limit) => resetOwnerKey(code, revokeTokens, limit),
       notYet: (kind) => NOT_YET.has(kind),
+      reportsLostAnswer: false,
     },
     Date.now() + SECRET_WAIT_MS,
     null,
@@ -82,6 +86,7 @@ export function activateWhenSaved(attempt: Readonly<ActivationAttempt>) {
       ...patience,
       send: (limit) => activateOwnerKey(key, limit),
       notYet: (kind) => kind === "owner-key-changed",
+      reportsLostAnswer: true,
     },
     Date.now() + SECRET_WAIT_MS,
     null,

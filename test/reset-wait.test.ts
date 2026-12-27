@@ -58,3 +58,45 @@ it.each([
     assert.deepEqual(await outcome, { kind: code });
   },
 );
+
+it.each([
+  {
+    what: "a reset keeps the answer that the code did not arrive",
+    code: "wrong-reset-code",
+    send: () => resetWhenSaved({ code: "saved later", revokeTokens: false, ...patience() }),
+    kind: "wrong-reset-code",
+  },
+  {
+    what: "an activation does not claim that nothing changed",
+    code: "owner-key-changed",
+    send: () => activateWhenSaved({ key: "saved later", ...patience() }),
+    kind: "failed",
+  },
+])("when the time ends before the last answer, $what", async ({ code, send, kind }) => {
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+  let asked = 0;
+
+  fetchStandIn((_input, init) => {
+    asked += 1;
+
+    if (asked === 1) {
+      vi.setSystemTime(Date.now() + PATIENCE_MS - 1510);
+
+      return Promise.resolve(Response.json({ error: "Not yet.", code }, { status: 403 }));
+    }
+
+    return new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => {
+        reject(new DOMException("Timed out.", "TimeoutError"));
+      });
+    });
+  });
+
+  const outcome = send();
+
+  for (let turn = 0; turn < 10 && vi.getTimerCount() === 0; turn += 1) await setImmediate();
+
+  await vi.advanceTimersByTimeAsync(1500);
+  assert.equal(asked, 2);
+  assert.deepEqual(await outcome, { kind });
+});

@@ -57,6 +57,7 @@ export function keepUpload(
   });
 
   resolve(sending);
+  void promise.catch(() => null);
 
   return sending;
 }

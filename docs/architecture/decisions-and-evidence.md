@@ -65,7 +65,7 @@ D1 refuses a statement whose triggers nest deeper than 10, counted when it compi
 
 ## Item revision
 
-Triggers raise the revision of an Item, so no writer can forget it. It lives in a table of its own, so a change does not rewrite a large `items` row. Reading progress must not raise it, or the Reader reloads after its own saves. A mark as read or unread does raise it, so a late percent cannot undo the mark.
+Triggers raise the revision of an Item, so no writer can forget it. It lives in a table of its own, so a change does not rewrite a large `items` row. Reading progress must not raise it, or the Reader reloads after its own saves. A mark as read or unread does raise it, so a late percent cannot undo the mark. The web app sends a refused percent again for the newer revision, but not when the Item went back to Unread in the meantime.
 
 ## Markdown and HTML limits
 
