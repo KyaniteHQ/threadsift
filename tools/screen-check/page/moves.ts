@@ -25,6 +25,7 @@ const LAYER_MARK = "data-screen-check-layer";
 const FLOATING = new Set(["absolute", "fixed"]);
 const FILLED_WITH = "Sample value for a field";
 const EDGE = 1;
+const MESSAGE_GAP = 40;
 
 export interface Control {
   readonly key: string;
@@ -53,8 +54,9 @@ interface Aimed {
   readonly controls: ReadonlySet<Element>;
   readonly places: ReadonlyArray<readonly [Element, Place]>;
   readonly address: string;
+  readonly look: string;
   readonly scrolled: number;
-  readonly texts: ReadonlySet<Element>;
+  readonly texts: ReadonlyMap<Element, number>;
 }
 
 export type Reach = "form" | "group" | "row";
@@ -71,16 +73,25 @@ const tagPath = (element: Element | null): string =>
     ? ""
     : `${tagPath(element.parentElement)}/${element.tagName}.${element.classList[0] ?? ""}`;
 
-const keyOf = (element: Element) =>
-  `${tagPath(element)}#${wordsOf(element).replaceAll(/\d+/gu, "0")}`;
+const formOf = (element: Element) =>
+  [...(element.closest("form")?.querySelectorAll(FIELDS) ?? [])]
+    .map((field) => wordsOf(field))
+    .join("|");
 
-const usable = (kind: keyof typeof KINDS) =>
-  drawnControls(KINDS[kind]).filter((element) => !isOff(element));
+const keyOf = (element: Element) =>
+  `${tagPath(element)}#${wordsOf(element).replaceAll(/\d+/gu, "0")}#${formOf(element)}`;
 
 const holderOf = (element: Element): Element =>
   element instanceof HTMLInputElement && ["checkbox", "radio"].includes(element.type)
     ? (element.closest("label") ?? element)
     : element;
+
+const shown = (kind: keyof typeof KINDS) =>
+  [...app().querySelectorAll<HTMLElement>(KINDS[kind])].filter((element) =>
+    isDrawn(holderOf(element)),
+  );
+
+const usable = (kind: keyof typeof KINDS) => shown(kind).filter((element) => !isOff(element));
 
 export function controls(kind: keyof typeof KINDS): Array<Control> {
   const all = usable(kind).map((element) => ({
@@ -98,6 +109,8 @@ export function controls(kind: keyof typeof KINDS): Array<Control> {
 
 const find = (key: string) =>
   [...usable("press"), ...usable("type")].find((element) => keyOf(element) === key);
+
+export const isThere = (key: string) => find(key) !== undefined;
 
 const scrolledBy = (element: Element | null): number =>
   element === null ? 0 : element.scrollTop + scrolledBy(element.parentElement);
@@ -131,13 +144,22 @@ function bringIntoView(target: Element): void {
   }
 }
 
-const allControls = () => [...usable("press"), ...usable("type"), ...drawnControls("a[href]")];
+const allControls = () => [...shown("press"), ...shown("type"), ...drawnControls("a[href]")];
 
 function areaOf(element: Element, reach: Reach): Element {
   if (reach === "form") return element.closest("form") ?? element.closest("main") ?? app();
 
   return (reach === "row" ? element.parentElement : element.closest(GROUP)) ?? app();
 }
+
+const heightOf = (element: Element) => element.getBoundingClientRect().height;
+
+const messages = () => drawn().filter((element) => hasText(element));
+
+const lookNow = () =>
+  [...app().attributes]
+    .flatMap(({ name, value }) => (name.startsWith("data-") ? [`${name}=${value}`] : []))
+    .join(" ");
 
 export function aimAt(key: string, reach: Reach): Spot | null {
   const element = find(key);
@@ -174,8 +196,9 @@ export function aimAt(key: string, reach: Reach): Spot | null {
       ...beside.map((other) => holderOf(other)),
     ].map((each) => [each, placeNow(each)]),
     address: location.href,
+    look: lookNow(),
     scrolled: scrolledBy(element.parentElement),
-    texts: new Set(drawn().filter((each) => hasText(each))),
+    texts: new Map(messages().map((each) => [each, heightOf(each)])),
   };
   changes = 0;
 
@@ -195,16 +218,22 @@ const lineOf = (element: Element) => {
   return px(lineHeight) || px(fontSize) * 1.5;
 };
 
-const furtherLines = (known: ReadonlySet<Element>) =>
-  drawn()
-    .filter((element) => hasText(element) && !known.has(element))
-    .reduce(
-      (sum, element) => sum + Math.max(0, element.getBoundingClientRect().height - lineOf(element)),
-      0,
-    );
+const furtherLines = (known: ReadonlyMap<Element, number>) =>
+  messages()
+    .filter((element) => !known.has(element))
+    .reduce((sum, element) => sum + Math.max(0, heightOf(element) - lineOf(element)), 0);
+
+const replacedLines = (known: ReadonlyMap<Element, number>) =>
+  [...known]
+    .filter(([element]) => element.closest(CONTROLS) === null)
+    .reduce((sum, [element, was]) => {
+      const isGone = !element.isConnected || !hasText(element);
+
+      return sum + (isGone ? was + MESSAGE_GAP : Math.abs(was - heightOf(element)));
+    }, 0);
 
 export function moved(): Array<string> {
-  if (aimed === null || aimed.address !== location.href) return [];
+  if (aimed === null || aimed.address !== location.href || aimed.look !== lookNow()) return [];
 
   const { element: pressed, hasOtherParts, places, scope, scrolled, texts } = aimed;
   const hasScrolled = Math.abs(scrolledBy(pressed.parentElement) - scrolled) > EDGE;
@@ -213,7 +242,8 @@ export function moved(): Array<string> {
     return [];
   }
 
-  const allowed = EDGE + (pressed instanceof HTMLButtonElement ? furtherLines(texts) : 0);
+  const allowed =
+    EDGE + (pressed instanceof HTMLButtonElement ? furtherLines(texts) + replacedLines(texts) : 0);
 
   return places.flatMap(([element, was]) => {
     if (!element.isConnected || !isDrawn(element)) return [];

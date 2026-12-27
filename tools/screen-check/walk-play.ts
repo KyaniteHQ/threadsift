@@ -4,7 +4,8 @@ import { FLOORS, openPlainly, settle } from "./walk-visit.ts";
 import type { Finding, Visit } from "./walk-visit.ts";
 
 const SHORT_WINDOW = 420;
-const TYPED = Array.from("https://a.example/b");
+const WAITING_MS = 500;
+const TYPED = ["h", "ttps:", "//", "a", ".example/b"] as const;
 
 export interface Assigned {
   readonly press: ReadonlyArray<Control>;
@@ -43,23 +44,35 @@ async function aim(playing: Playing, control: Control, reach = reachOf(control))
   return spot;
 }
 
+async function movesAround(playing: Playing, control: Control, act: () => Promise<void>) {
+  const { add, network, page } = playing;
+  const refuse = network.holdRefusals();
+
+  await act();
+  await page.evaluate((limit) => window.screenCheck.calm(2, limit), WAITING_MS);
+  if (!control.submits) add(ruleOf(control), await movesOf(playing, control));
+
+  refuse();
+  await settle(playing);
+
+  if (control.chooses) await page.evaluate(() => window.screenCheck.still());
+
+  add(ruleOf(control), await movesOf(playing, control));
+}
+
 async function chooseEach(playing: Playing, control: Control, options: ReadonlyArray<number>) {
   const { page } = playing;
   const choose = (option: number) =>
     page.evaluate((index) => window.screenCheck.chooseOption(index), option);
-  const settled = async () => {
-    await page.evaluate(() => document.fonts.ready.then(() => null));
-    await settle(playing);
-  };
   const before = await choose(options[0] ?? 0);
 
-  await sequence([...options], async (option) => {
-    await choose(option);
-    await settled();
-    playing.add("choice-moves", await movesOf(playing, control));
-  });
+  await sequence([...options], (option) =>
+    movesAround(playing, control, async () => {
+      await choose(option);
+    }),
+  );
   await choose(before);
-  await settled();
+  await settle(playing);
 }
 
 async function inspect(playing: Playing, { name }: Control): Promise<boolean> {
@@ -109,7 +122,7 @@ async function inspect(playing: Playing, { name }: Control): Promise<boolean> {
 }
 
 async function press(playing: Playing, control: Control): Promise<boolean> {
-  const { add, page } = playing;
+  const { page } = playing;
   const spot = await aim(playing, control);
 
   if (spot === null) return false;
@@ -122,12 +135,7 @@ async function press(playing: Playing, control: Control): Promise<boolean> {
     return false;
   }
 
-  await page.mouse.click(spot.x, spot.y);
-  await settle(playing);
-
-  if (control.chooses) await page.evaluate(() => window.screenCheck.still());
-
-  add(ruleOf(control), await movesOf(playing, control));
+  await movesAround(playing, control, () => page.mouse.click(spot.x, spot.y));
 
   return (await page.evaluate(() => window.screenCheck.hasChanged())) && inspect(playing, control);
 }
@@ -145,10 +153,27 @@ async function reset(playing: Playing, address: string): Promise<void> {
   }
 }
 
+async function bringBack(playing: Playing, { key, name }: Control): Promise<boolean> {
+  const { add, page } = playing;
+  const isThere = () => page.evaluate((wanted) => window.screenCheck.isThere(wanted), key);
+
+  if (await isThere()) return true;
+
+  await openPlainly(playing);
+
+  if (await isThere()) return true;
+
+  add("lost-control", [`${name} was there on the first load and is gone on another`]);
+
+  return false;
+}
+
 async function pressFully(playing: Playing, control: Control, address: string): Promise<void> {
   if (playing.tried.has(control.key)) return;
 
   playing.tried.add(control.key);
+
+  if (!(await bringBack(playing, control))) return;
 
   if (await press(playing, control)) {
     const inside = await playing.page.evaluate(() => window.screenCheck.layerControls());
@@ -168,6 +193,9 @@ async function pressFully(playing: Playing, control: Control, address: string): 
 
   await sequence([500, 429] as const, async (refusal) => {
     playing.network.refusal = refusal;
+
+    if (!(await bringBack(playing, control))) return;
+
     await playing.page.evaluate((key) => window.screenCheck.fillForm(key), control.key);
     await settle(playing);
     await press(playing, control);
@@ -178,7 +206,10 @@ async function pressFully(playing: Playing, control: Control, address: string): 
 
 async function typeInto(playing: Playing, control: Control): Promise<void> {
   const { add, page } = playing;
-  const spot = await aim(playing, control, "form");
+
+  await openPlainly(playing);
+
+  const spot = (await bringBack(playing, control)) ? await aim(playing, control, "form") : null;
 
   if (spot === null) return;
 
@@ -201,7 +232,6 @@ async function typeInto(playing: Playing, control: Control): Promise<void> {
     "typing-moves",
     [...all].map(([place, by]) => `${place} moved ${by} while typing into ${control.name}`),
   );
-  await openPlainly(playing);
 }
 
 export async function play(

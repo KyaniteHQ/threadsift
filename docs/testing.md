@@ -59,7 +59,7 @@ For a change to a lease, a deletion, Restore, a migration, or a state with more 
 
 ## Screen walk
 
-`pnpm run check:screens` (devenv task `ci:screens`) builds the web app, seeds three Instances and opens every page of the route table in Chromium, on a phone and on a desktop, in each Style, in Light, Dark and forced colours. It holds back the API answers and the fonts to see what moves when they arrive. Then it presses and types into every control, and refuses every write except a new token. It prints one line for each problem and must print none.
+`pnpm run check:screens` (devenv task `ci:screens`) builds the web app, seeds three Instances and opens every page of the route table in Chromium, on a phone and on a desktop, in each Style, in Light, Dark and forced colours. It holds back the API answers, in two orders, and the fonts to see what moves when they arrive. Then it presses and types into every control, and refuses every write except a new token. It prints one line for each problem and must print none. `phone` or `desktop` as an argument walks one width, and the gate runs the two side by side.
 
 - A new page or Setting is walked because the plan comes from the route table. A state that no press on those pages reaches is not walked: seed it in `tools/sample-instance/hard-items.ts`.
 - A font that arrives may move the page a little, up to `FONT_SHIFT`. An API answer may move nothing.

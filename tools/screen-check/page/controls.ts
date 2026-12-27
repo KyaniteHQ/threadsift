@@ -14,6 +14,8 @@ import {
 import type { Fault } from "./elements.ts";
 
 const FIELD_TEXT = 16;
+const LINK_LETTERS = 16;
+const LETTER_WIDTH = 0.5;
 const VISIBLE_FILL = 1.02;
 const VISIBLE_EDGE = 1.2;
 const PINNED = new Set(["fixed", "sticky"]);
@@ -41,6 +43,21 @@ function cutValue(element: HTMLElement): Array<Fault> {
     (element.scrollHeight > element.clientHeight + 1 ||
       element.scrollWidth > element.clientWidth + 1)
     ? [{ rule: "value-cut", what: `${placeOf(element)} hides a part of the value it shows` }]
+    : [];
+}
+
+function narrowLinkField(element: HTMLElement): Array<Fault> {
+  const { fontSize, paddingLeft, paddingRight } = getComputedStyle(element);
+  const room = element.clientWidth - px(paddingLeft) - px(paddingRight);
+  const letters = Math.floor(room / (px(fontSize) * LETTER_WIDTH));
+
+  return element.matches("[type='url'], [inputmode='url']") && letters < LINK_LETTERS
+    ? [
+        {
+          rule: "narrow-field",
+          what: `${placeOf(element)} shows about ${String(letters)} letters of a link`,
+        },
+      ]
     : [];
 }
 
@@ -140,6 +157,7 @@ export function controlFaults(phone: boolean): Array<Fault> {
   return [
     ...(phone ? fields.flatMap((element) => smallText(element)) : []),
     ...fields.flatMap((element) => cutValue(element)),
+    ...fields.flatMap((element) => narrowLinkField(element)),
     ...fields.flatMap((element) => wrongScheme(element)),
     ...drawnControls("button, a.btn, [role='button']").flatMap((element) => lostButton(element)),
     ...drawnControls(TARGETS).flatMap((element) => covered(element)),

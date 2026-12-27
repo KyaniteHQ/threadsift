@@ -22,7 +22,8 @@ export function measure({ target, text, nearEdge, within = "*" }: Floors): Measu
   const controls =
     "a[href], button, select, summary, textarea, input, [role='button'], [role='tab'], [role='switch'], [role='radio']";
   const inText = "a[href], mark, mark *";
-  const savedText = ".prose, .cm-text, p, li p, blockquote";
+  const savedText = ".prose, .cm-text, blockquote";
+  const sentences = "p, h1, h2, h3, h4";
   const ownScroll = "pre, pre *, :has(> table), :has(> table) *";
   const groups = "main, header, section, article, li, form, nav, aside";
   const filled = ".btn:not(.btn-quiet)";
@@ -88,9 +89,11 @@ export function measure({ target, text, nearEdge, within = "*" }: Floors): Measu
   };
 
   const smallTargets = all.flatMap((element) => {
+    const sentence = element.closest(sentences)?.textContent.trim() ?? "";
     const isWord =
       element.matches(inText) &&
-      element.closest(savedText) !== null &&
+      (element.closest(savedText) !== null ||
+        sentence.length > element.textContent.trim().length) &&
       getComputedStyle(element).display === "inline";
 
     if (!element.matches(controls) || isWord || element.closest(within) === null) return [];

@@ -140,6 +140,10 @@ jobs:
     if: *full-gate
     runs-on: ubuntu-26.04
     timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        width: [phone, desktop]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -147,7 +151,7 @@ jobs:
       - run: tools/docs-skip.sh delete
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm exec playwright install --only-shell chromium
-      - run: pnpm run check:screens
+      - run: pnpm run check:screens ${{ matrix.width }}
 
   gate:
     needs: [changes, docs, check, smoke, screens]

@@ -1,5 +1,10 @@
 import type { Page, Request, Route } from "@playwright/test";
+import type { z } from "zod";
 
+import type {
+  ProposalPage,
+  ProposalStateSchema,
+} from "../../src/core/contract/proposal-contract.ts";
 import { sequence } from "../sample-instance/sequence.ts";
 import type { ScreenCheck } from "./page/main.ts";
 import type { Control } from "./page/moves.ts";
@@ -25,6 +30,12 @@ export interface Looks {
   readonly themes: ReadonlyArray<string>;
 }
 
+interface Held {
+  readonly request: Request;
+  readonly path: string;
+  readonly go: () => void;
+}
+
 export interface Visit {
   readonly page: Page;
   readonly at: string;
@@ -37,10 +48,11 @@ export interface Visit {
 
 export const FLOORS = { target: 44, text: 12, nearEdge: 5 } as const;
 
+const PROPOSALS = "/api/proposals";
+const STILL_OPEN = { state: "open" } as const satisfies z.infer<typeof ProposalStateSchema>;
 const MAIN = "/__screen-check/page/main.ts";
 const TALLEST = 6000;
 const FONT_SHIFT = 0.05;
-const REFUSED_MS = 60;
 const STEP_MS = 1500;
 const LOAD_MS = 15_000;
 
@@ -48,14 +60,19 @@ const byRule = (rule: string, all: ReadonlyArray<string>) => all.map((what) => (
 
 export class Network {
   refusal: 429 | 500 = 500;
+  #refusing = Promise.resolve();
   readonly #isSignedIn: boolean;
   readonly #failedReads = new Set<string>();
   readonly #open = new Set<Request>();
-  #answers: Array<() => void> | null = [];
-  #faces: Array<() => void> | null = [];
+  readonly #waiting: Array<() => void> = [];
+  #answers: Array<Held> | null = [];
+  #faces: Array<Held> | null = [];
 
-  constructor(isSignedIn: boolean) {
+  readonly #proposals: ProposalPage | undefined;
+
+  constructor(isSignedIn: boolean, proposals?: ProposalPage) {
     this.#isSignedIn = isSignedIn;
+    this.#proposals = proposals;
   }
 
   get failedReads(): Array<string> {
@@ -76,10 +93,15 @@ export class Network {
       }
     });
     page.on("request", (request) => {
-      if (request.url().includes("/api/")) this.#open.add(request);
+      if (!request.url().endsWith(".woff2")) this.#open.add(request);
     });
-    page.on("requestfinished", (request) => this.#open.delete(request));
-    page.on("requestfailed", (request) => this.#open.delete(request));
+    const close = (request: Request) => {
+      this.#open.delete(request);
+      this.#tellIfQuiet();
+    };
+
+    page.on("requestfinished", close);
+    page.on("requestfailed", close);
     await page.route(/\/api\/|\.woff2/u, (route) => this.#answer(route));
   }
 
@@ -88,9 +110,7 @@ export class Network {
     const isToken = pathname === "/api/tokens";
 
     if (route.request().method() !== "GET" && !isToken) {
-      await new Promise((done) => {
-        setTimeout(done, REFUSED_MS);
-      });
+      await this.#refusing;
       await route.fulfill({
         status: this.refusal,
         headers: { "retry-after": "840" },
@@ -104,68 +124,134 @@ export class Network {
 
     if (line !== null && pathname !== "/api/session") {
       await new Promise<void>((go) => {
-        line.push(go);
+        line.push({ request: route.request(), path: pathname, go });
+        this.#tellIfQuiet();
       });
     }
 
-    await route.continue();
+    await (this.#proposals !== undefined && pathname.startsWith(PROPOSALS)
+      ? route.fulfill({ json: pathname === PROPOSALS ? this.#proposals : STILL_OPEN })
+      : route.continue());
+  }
+
+  #tellIfQuiet(): void {
+    if (!this.isQuiet) return;
+
+    for (const tell of this.#waiting.splice(0)) tell();
+  }
+
+  async quiet(): Promise<void> {
+    if (this.isQuiet) return;
+
+    const { promise, resolve } = Promise.withResolvers<boolean>();
+    const timer = setTimeout(() => {
+      resolve(false);
+    }, LOAD_MS);
+
+    this.#waiting.push(() => {
+      resolve(true);
+    });
+
+    const isQuiet = await promise;
+
+    clearTimeout(timer);
+
+    if (!isQuiet) throw new Error("An answer of the Instance is still missing.");
   }
 
   get isQuiet(): boolean {
-    return this.#open.size === (this.#answers?.length ?? 0);
+    const held = new Set((this.#answers ?? []).map(({ request }) => request));
+
+    return [...this.#open].every((request) => held.has(request));
+  }
+
+  holdRefusals(): () => void {
+    const { promise, resolve } = Promise.withResolvers<void>();
+
+    this.#refusing = promise;
+
+    return resolve;
   }
 
   forgetLastPage(): void {
     this.#open.clear();
+    if (this.#answers !== null) this.#answers = [];
+    if (this.#faces !== null) this.#faces = [];
   }
 
-  letOneAnswerThrough(): boolean {
-    const go = this.#answers?.shift();
+  holdAnswers(): void {
+    this.#answers = [];
+  }
 
-    go?.();
+  letOneAnswerThrough(order: ReadonlyArray<string>): string | null {
+    const rank = ({ path }: Held) => (order.includes(path) ? order.indexOf(path) : order.length);
+    const [next = null] = (this.#answers ?? []).toSorted(
+      (one, other) => rank(one) - rank(other) || one.path.localeCompare(other.path),
+    );
 
-    return go !== undefined;
+    if (next === null) return null;
+
+    this.#answers = (this.#answers ?? []).filter((held) => held !== next);
+    next.go();
+
+    return next.path;
   }
 
   letAnswersThrough(): void {
     const held = this.#answers ?? [];
 
     this.#answers = null;
-    for (const go of held) go();
+    for (const { go } of held) go();
   }
 
   letFacesThrough(): void {
     const held = this.#faces ?? [];
 
     this.#faces = null;
-    for (const go of held) go();
+    for (const { go } of held) go();
   }
 }
 
-export async function settle({ network, page }: Visit): Promise<void> {
-  const end = Date.now() + LOAD_MS;
-  const step = async (): Promise<void> => {
-    await page.evaluate((limit) => window.screenCheck.calm(2, limit), STEP_MS);
-
-    if (network.isQuiet) return;
-    if (Date.now() > end) throw new Error("An answer of the Instance is still missing.");
-
-    await step();
-  };
-
-  await step();
-  await page.evaluate((limit) => window.screenCheck.calm(2, limit), STEP_MS);
-}
-
-async function answersOneByOne(visit: Visit, quiet = 0): Promise<void> {
+export async function settle(visit: Visit, end = Date.now() + LOAD_MS): Promise<void> {
   const { network, page } = visit;
-  const went = network.letOneAnswerThrough();
 
+  if (Date.now() > end) throw new Error("The page never stops asking the Instance.");
+
+  await network.quiet();
   await page.evaluate((limit) => window.screenCheck.calm(3, limit), STEP_MS);
 
-  const nowQuiet = went || !network.isQuiet ? 0 : quiet + 1;
+  if (!network.isQuiet) await settle(visit, end);
+}
 
-  if (nowQuiet < 2) await answersOneByOne(visit, nowQuiet);
+interface Went {
+  readonly path: string;
+  readonly showedPage: boolean;
+}
+
+async function answersOneByOne(
+  visit: Visit,
+  order: ReadonlyArray<string>,
+  end = Date.now() + LOAD_MS,
+): Promise<ReadonlyArray<Went>> {
+  const showsPage = () => visit.page.evaluate(() => document.querySelector("main") !== null);
+
+  await settle(visit);
+
+  const showedPage = await showsPage();
+  const path = visit.network.letOneAnswerThrough(order);
+
+  if (path === null) {
+    if (showedPage) return [];
+    if (Date.now() > end) throw new Error("The page never showed its main part.");
+
+    return answersOneByOne(visit, order, end);
+  }
+
+  await settle(visit);
+
+  const went = { path, showedPage: !showedPage && (await showsPage()) };
+
+  return [went, ...(await answersOneByOne(visit, order))];
 }
 
 async function open(visit: Visit): Promise<void> {
@@ -185,14 +271,28 @@ export async function openPlainly(visit: Visit): Promise<void> {
   await visit.page.evaluate(() => window.screenCheck.still());
 }
 
+async function loadInOrder(visit: Visit, order: ReadonlyArray<string>) {
+  visit.network.holdAnswers();
+  await open(visit);
+
+  const went = await answersOneByOne(visit, order);
+
+  visit.network.letAnswersThrough();
+
+  return { went, shifts: await visit.page.evaluate(() => window.screenCheck.takeShifts()) };
+}
+
+const otherWayRound = (went: ReadonlyArray<Went>) =>
+  went
+    .toReversed()
+    .toSorted((one, other) => Number(other.showedPage) - Number(one.showedPage))
+    .map(({ path }) => path);
+
 async function loadFaults(visit: Visit): Promise<Array<Finding>> {
   const { at, network, page } = visit;
-
-  await open(visit);
-  await answersOneByOne(visit);
-  network.letAnswersThrough();
-
-  const onData = await page.evaluate(() => window.screenCheck.takeShifts());
+  const { shifts, went } = await loadInOrder(visit, []);
+  const other = await loadInOrder(visit, otherWayRound(went));
+  const onData = [...shifts, ...other.shifts];
 
   network.letFacesThrough();
   await page.evaluate(() => window.screenCheck.still());

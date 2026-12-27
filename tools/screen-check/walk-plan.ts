@@ -4,9 +4,10 @@ import { itemPath } from "../../src/core/contract/item-path.ts";
 import { topicPath } from "../../src/core/contract/topic-path.ts";
 import { SETTING_IDS, settingPath } from "../../web/src/base/address.ts";
 import { PAGE, RESET_PAGE } from "../../web/src/base/pages.ts";
+import { openProposals } from "../sample-instance/hard-proposals.ts";
 import type { Instance } from "../sample-instance/instance.ts";
 import type { Ids } from "../sample-instance/seed-types.ts";
-import type { WalkPlan, WalkScreen } from "./walk-screens.ts";
+import type { WalkPlan, WalkScreen, Width } from "./walk-screens.ts";
 
 const AT_ONCE = 4;
 const READ_ITEMS = ["hard-page", "hard-thread", "four-bay", "local-first", "ups"];
@@ -18,6 +19,7 @@ interface Instances {
   readonly plain: Instance;
   readonly plainTopic: string;
   readonly empty: Instance;
+  readonly widths: ReadonlyArray<Width>;
 }
 
 function cookieOf({ cookie }: Instance) {
@@ -41,13 +43,22 @@ const on = (instance: Instance, name: string, path: string): WalkScreen => ({
   cookie: cookieOf(instance),
 });
 
-export function walkPlan({ empty, full, ids, plain, plainTopic, topics }: Instances): WalkPlan {
+export function walkPlan({
+  widths,
+  empty,
+  full,
+  ids,
+  plain,
+  plainTopic,
+  topics,
+}: Instances): WalkPlan {
   const pages = Object.entries(PAGE).flatMap(([name, page]) =>
     "path" in page ? [on(full, name, page.path)] : [],
   );
 
   return {
     atOnce: AT_ONCE,
+    widths,
     looks: {
       storageKey: STORAGE_KEY,
       first: Object.fromEntries(SETTINGS.map(({ key }) => [key, DEFAULTS[key]])),
@@ -63,6 +74,7 @@ export function walkPlan({ empty, full, ids, plain, plainTopic, topics }: Instan
       ...READ_ITEMS.map((key) => on(full, `item-${key}`, itemPath(idOf(ids, key)))),
       on(plain, "topic-without-overview", topicPath(plainTopic)),
       on(empty, "library-empty", PAGE.library.path),
+      { ...on(full, "proposals-open", PAGE.proposals.path), proposals: openProposals(Date.now()) },
       { ...on(full, "sign-in", PAGE.library.path), cookie: null },
       { ...on(full, "reset", RESET_PAGE.path), cookie: null },
     ],

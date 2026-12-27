@@ -12,7 +12,6 @@ interface Source {
 }
 
 interface ShiftEntry extends PerformanceEntry {
-  readonly hadRecentInput: boolean;
   readonly value: number;
   readonly sources: ReadonlyArray<Source>;
 }
@@ -34,7 +33,7 @@ const found: Array<Shift> = [];
 const keep = (entries: ReadonlyArray<PerformanceEntry>) => {
   found.push(
     ...entries.flatMap((entry) =>
-      isShift(entry) && !entry.hadRecentInput
+      isShift(entry)
         ? [
             {
               value: entry.value,

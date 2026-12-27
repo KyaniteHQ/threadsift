@@ -14,8 +14,8 @@ const DEEPEST_REPLY = 9;
 const long = (word: string, length: number) =>
   word.repeat(Math.ceil(length / word.length)).slice(0, length);
 
-const LONG_WORD = long("Donaudampfschifffahrtsgesellschaft", 120);
-const LONG_NAME = long("Rechtsschutzversicherungsgesellschaften", 80);
+export const LONG_WORD = long("Donaudampfschifffahrtsgesellschaft", 120);
+export const LONG_NAME = long("Rechtsschutzversicherungsgesellschaften", 80);
 const FENCE = "`".repeat(3);
 
 const lines = (count: number, line: (index: number) => string, between: string) =>

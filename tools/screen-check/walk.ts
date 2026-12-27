@@ -11,7 +11,7 @@ import type { Instance } from "../sample-instance/instance.ts";
 import { buildApp, inScratch } from "../sample-instance/scratch.ts";
 import { seededInstance } from "../sample-instance/seeded.ts";
 import { walkPlan } from "./walk-plan.ts";
-import { linesOf, walkScreens } from "./walk-screens.ts";
+import { linesOf, walkScreens, widthsNamed } from "./walk-screens.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 const PLAIN_TOPIC = "Home servers";
@@ -32,6 +32,7 @@ const shownTopics = async (instance: Instance) => {
 };
 
 const started = performance.now();
+const widths = widthsNamed(process.argv.slice(2));
 
 buildApp(ROOT);
 
@@ -60,11 +61,12 @@ await inScratch("threadsift-walk-", async (scratch, held) => {
     plain,
     plainTopic: catalogKey(PLAIN_TOPIC),
     empty,
+    widths,
   });
   const browser = held.own(
     await chromium.launch({
       ignoreDefaultArgs: ["--hide-scrollbars"],
-      args: ["--disable-frame-rate-limit", "--disable-gpu-vsync"],
+      args: ["--disable-frame-rate-limit", "--disable-gpu", "--disable-gpu-vsync"],
     }),
     "browser",
     (running) => running.close(),

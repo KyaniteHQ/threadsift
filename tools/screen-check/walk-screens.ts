@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 import type { Browser, Route } from "@playwright/test";
 
+import type { ProposalPage } from "../../src/core/contract/proposal-contract.ts";
 import type { Control } from "./page/moves.ts";
 import { play } from "./walk-play.ts";
 import type { Assigned } from "./walk-play.ts";
@@ -15,7 +16,19 @@ const WIDTHS = {
   desktop: { width: 1440, height: 900 },
 } as const;
 
-type Width = keyof typeof WIDTHS;
+export type Width = keyof typeof WIDTHS;
+
+const isWidth = (name: string): name is Width => Object.hasOwn(WIDTHS, name);
+
+export function widthsNamed(names: ReadonlyArray<string>): ReadonlyArray<Width> {
+  const wanted = names.length === 0 ? Object.keys(WIDTHS) : names;
+
+  return wanted.map((name) => {
+    if (!isWidth(name)) throw new Error(`The walk knows no width ${name}.`);
+
+    return name;
+  });
+}
 
 const STEP_MS = 20_000;
 
@@ -24,12 +37,14 @@ export interface WalkScreen {
   readonly path: string;
   readonly base: string;
   readonly cookie: { readonly name: string; readonly value: string } | null;
+  readonly proposals?: ProposalPage;
 }
 
 export interface WalkPlan {
   readonly screens: ReadonlyArray<WalkScreen>;
   readonly looks: Looks;
   readonly atOnce: number;
+  readonly widths: ReadonlyArray<Width>;
 }
 
 interface Stop {
@@ -95,7 +110,7 @@ async function atStop<Result>(
     await context.route("**/__screen-check/**", serveOwnModule);
 
     const page = await context.newPage();
-    const network = new Network(screen.cookie !== null);
+    const network = new Network(screen.cookie !== null, screen.proposals);
     const at = `${screen.name}-${width}`;
 
     await network.watch(page);
@@ -157,15 +172,11 @@ function firstSeen(all: ReadonlyArray<Stop & Seen>): Array<Stop & { readonly ass
   }));
 }
 
-const isWidth = (name: string): name is Width => Object.hasOwn(WIDTHS, name);
-
 export async function walkScreens(
   browser: Browser,
-  { atOnce, looks, screens }: WalkPlan,
+  { atOnce, looks, screens, widths }: WalkPlan,
 ): Promise<Array<Finding>> {
-  const stops = screens.flatMap((screen) =>
-    Object.keys(WIDTHS).flatMap((width) => (isWidth(width) ? [{ screen, width }] : [])),
-  );
+  const stops = screens.flatMap((screen) => widths.map((width) => ({ screen, width })));
   const seen = await inTurns(stops, atOnce, async (stop) =>
     Object.assign(await atStop(browser, stop, looks, inspectScreen), stop),
   );
@@ -183,14 +194,20 @@ export async function walkScreens(
 }
 
 export function linesOf(findings: ReadonlyArray<Finding>): Array<string> {
-  const groups = Map.groupBy(findings, ({ rule, what }) => `${rule}: ${what}`);
+  const groups = Map.groupBy(findings, ({ rule, what }) =>
+    `${rule}: ${what}`.replaceAll(/-?\d+(?:\.\d+)?/gu, "0"),
+  );
 
   return [...groups]
-    .map(([text, all]) => {
+    .flatMap(([, all]) => {
+      const [first] = all;
+
+      if (first === undefined) return [];
+
       const places = [...new Set(all.map(({ at }) => at))];
       const more = places.length > 3 ? ` and ${String(places.length - 3)} more` : "";
 
-      return `${text} (${places.slice(0, 3).join(", ")}${more})`;
+      return `${first.rule}: ${first.what} (${places.slice(0, 3).join(", ")}${more})`;
     })
     .toSorted((one, other) => one.localeCompare(other));
 }
