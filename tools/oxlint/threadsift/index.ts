@@ -15,6 +15,7 @@ import { inputTypingHelpRule } from "./rules/input-typing-help.ts";
 import { interfaceTextRule } from "./rules/interface-text.ts";
 import { intervalPausesHiddenRule } from "./rules/interval-pauses-hidden.ts";
 import { keyHandlerRule } from "./rules/key-handler.ts";
+import { lateStateWriteRule } from "./rules/late-state-write.ts";
 import { layerImportsRule } from "./rules/layer-imports.ts";
 import { leavingExpiresRule } from "./rules/leaving-expires.ts";
 import { listMarkupRule } from "./rules/list-markup.ts";
@@ -32,6 +33,7 @@ import { noHoverTitleRule } from "./rules/no-hover-title.ts";
 import { noItemInsertRule } from "./rules/no-item-insert.ts";
 import { noLaggingStateRefRule } from "./rules/no-lagging-state-ref.ts";
 import { noModuleStateRule } from "./rules/no-module-state.ts";
+import { noOverlappingIntervalRule } from "./rules/no-overlapping-interval.ts";
 import { noRestrictedImportTypesRule } from "./rules/no-restricted-import-types.ts";
 import { noServerValueImportRule } from "./rules/no-server-value-import.ts";
 import { noTextComparisonRule } from "./rules/no-text-comparison.ts";
@@ -68,6 +70,7 @@ export default eslintCompatPlugin({
     "interface-text": interfaceTextRule,
     "interval-pauses-hidden": intervalPausesHiddenRule,
     "key-handler": keyHandlerRule,
+    "late-state-write": lateStateWriteRule,
     "layer-imports": layerImportsRule,
     "leaving-expires": leavingExpiresRule,
     "list-markup": listMarkupRule,
@@ -85,6 +88,7 @@ export default eslintCompatPlugin({
     "no-item-insert": noItemInsertRule,
     "no-lagging-state-ref": noLaggingStateRefRule,
     "no-module-state": noModuleStateRule,
+    "no-overlapping-interval": noOverlappingIntervalRule,
     "no-restricted-import-types": noRestrictedImportTypesRule,
     "no-server-value-import": noServerValueImportRule,
     "no-text-comparison": noTextComparisonRule,
