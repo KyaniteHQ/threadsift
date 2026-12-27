@@ -95,6 +95,9 @@ async function faultsOf(zip: Uint8Array): Promise<ReadonlyArray<string> | null> 
     if (first.state === "failed") return null;
     if (first.state === "paused") return ["the Restore paused"];
 
+    const saysNothing = [first.missingFiles, ...Object.values(first.dropped)].every(
+      (count) => count === 0,
+    );
     const faults: Array<string> = [];
     const stored = new Set([
       ...(await listedKeys(target.core.files, "items/")),
@@ -112,6 +115,12 @@ async function faultsOf(zip: Uint8Array): Promise<ReadonlyArray<string> | null> 
 
       if (table !== "ai_tasks" && held !== rows) {
         faults.push(`the next Export holds ${String(rows)} of ${String(held)} rows of ${table}`);
+      }
+    }
+
+    for (const name of (await entriesOf(zip)).keys()) {
+      if (saysNothing && name.includes("/items/") && !again.has(name)) {
+        faults.push(`the next Export lacks ${name}`);
       }
     }
 
