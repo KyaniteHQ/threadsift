@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { focusProblems } from "../tools/focus-rules.ts";
+import { focusProblems, sourcesUnder } from "../tools/focus-rules.ts";
 
 const problemsOf = (css: string, markup = "") =>
   focusProblems([{ path: "a.css", text: css }], [{ path: "A.tsx", text: markup }]);
@@ -47,7 +47,7 @@ describe("the focus rules of the stylesheets", () => {
     ["an important none", ".menu { outline: none !important; }", "drops the focus outline"],
     [
       "a replacement that forced colours leave out",
-      ".menu { outline: none; } @media (forced-colors: none) { .menu:focus-visible { outline: 2px solid; } }",
+      ".menu { outline: none; } @media (forced-colors: none) { .box:has(.menu:focus-visible) { outline: 2px solid; } }",
       "drops the focus outline",
     ],
     [
@@ -55,9 +55,20 @@ describe("the focus rules of the stylesheets", () => {
       "@media (forced-colors: active) { .row[data-active] { outline: 2px solid; } }",
       "a state that is not focus",
     ],
+    [
+      "an alternative that only print has",
+      '.x::after { content: "!"; } @media print { .x::after { content: "!" / ""; } }',
+      "a screen reader speaks",
+    ],
     ["a spoken arrow", '.more::after { content: "→"; }', "a screen reader speaks"],
   ])("refuse %s", (_what, css, problem) => {
     expect(problemsOf(css)).toEqual([expect.stringContaining(problem)]);
+  });
+
+  it("refuse a folder without a stylesheet", () => {
+    const root = new URL("../", import.meta.url);
+
+    expect(() => sourcesUnder(root, "src/**/*.css")).toThrow("No file matches src/**/*.css");
   });
 
   it("refuse a heading class that a button has too", () => {

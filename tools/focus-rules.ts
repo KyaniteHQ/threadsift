@@ -1,6 +1,18 @@
+import { globSync, readFileSync } from "node:fs";
+
 interface Source {
   readonly path: string;
   readonly text: string;
+}
+
+export function sourcesUnder(root: URL, pattern: string): Array<Source> {
+  const paths = globSync(pattern, { cwd: root }).toSorted();
+
+  if (paths.length === 0) {
+    throw new Error(`No file matches ${pattern}, so its focus rules are unchecked`);
+  }
+
+  return paths.map((path) => ({ path, text: readFileSync(new URL(path, root), "utf8") }));
 }
 
 interface StyleRule {
