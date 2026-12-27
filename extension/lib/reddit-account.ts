@@ -3,7 +3,7 @@ import type { z } from "zod";
 
 import {
   REDDIT_SESSION_COOKIE,
-  RedditAccountSaveResponseSchema,
+  RedditAccountStateSchema,
 } from "../../src/core/contract/reddit-account-contract.ts";
 import type { RedditSessionInputSchema } from "../../src/core/contract/reddit-account-contract.ts";
 import type { RedditConnectState } from "../../src/core/contract/reddit-relay-contract.ts";
@@ -29,7 +29,7 @@ const FIRST_PARTY_ANY = import.meta.env.FIREFOX ? { firstPartyDomain: null } : {
 async function stateOf(response: Response): Promise<RedditConnectState> {
   switch (response.status) {
     case 200: {
-      const answer = await instanceAnswer(response, RedditAccountSaveResponseSchema);
+      const answer = await instanceAnswer(response, RedditAccountStateSchema);
 
       if (answer === null) return "failed";
 

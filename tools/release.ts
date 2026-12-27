@@ -14,6 +14,7 @@ import {
   ReleaseError,
   TAG_PREFIX,
   VERSION_FILES,
+  beforeFirstStable,
   compare,
   format,
   newest,
@@ -160,7 +161,7 @@ function check(): void {
   process.stdout.write(
     `versions agree at ${format(app)}: ${VERSION_FILES.map((file) => file.path).join(", ")}\n`,
   );
-  if (app.patch === 0) {
+  if (app.patch === 0 || beforeFirstStable(app)) {
     return;
   }
   const tags = remoteTags();

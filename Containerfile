@@ -36,4 +36,4 @@ RUN --mount=type=bind,from=base,source=/app,target=/mnt/manifests \
 COPY --parents src migrations ./
 COPY --from=web-build /app/dist/web dist/web
 USER node
-LABEL org.opencontainers.image.version=0.9.0
+LABEL org.opencontainers.image.version=0.9.1

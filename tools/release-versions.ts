@@ -66,6 +66,11 @@ export function compare(left: Version, right: Version): number {
   return order.find((step) => step !== 0) ?? 0;
 }
 
+export function beforeFirstStable(version: Version): boolean {
+  const first = parseVersion(FIRST_STABLE);
+  return first !== undefined && compare(version, first) < 0;
+}
+
 export function newest(versions: ReadonlyArray<Version>): Version | undefined {
   return versions.toSorted(compare).at(-1);
 }

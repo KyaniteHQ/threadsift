@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { parseArgs } from "node:util";
 
+import { refusalAlone } from "./extension-alone.ts";
 import { CHROME } from "./extension-chrome-item.ts";
 import { publishChromeCrx } from "./extension-chrome-upload.ts";
 import { verifyCrx } from "./extension-crx-verify.ts";
@@ -21,10 +22,10 @@ import type { StoreAccess } from "./extension-store-access.ts";
 import { STORES, readStores, reportStores } from "./extension-store-status.ts";
 import type { Expected, Store, StoreRead } from "./extension-store-status.ts";
 import { newestStableTag, stableVersion, supersedingTag, tagged } from "./extension-store-tags.ts";
-import { ReleaseError } from "./release-versions.ts";
+import { ReleaseError, parseVersion } from "./release-versions.ts";
 
 const USAGE =
-  "usage: node tools/extension-stores.ts submit --dry-run | submit v<X.Y.Z> | superseded v<X.Y.Z> | status [v<X.Y.Z>] | newest";
+  "usage: node tools/extension-stores.ts submit --dry-run | submit v<X.Y.Z> | submit <X.Y.Z> | superseded v<X.Y.Z> | status [v<X.Y.Z>] | newest";
 const SIGNING_KEY_NAME = "CHROME_CRX_SIGNING_KEY";
 const OTHER_STORES = /^(?:CHROME|EDGE|OPERA)_/u;
 
@@ -37,7 +38,7 @@ function refuseUpload(tag: string, release: Readonly<Release>): void {
   const ref = process.env["GITHUB_REF"];
   if (event !== "push" || ref !== `refs/tags/${tag}`) {
     throw new ReleaseError(
-      `a real upload runs only in the release workflow's run for the pushed tag, and this run is ${event ?? "no workflow run"} on ${ref ?? "no ref"}; start the workflow by hand with dry_run for a sign-in check`,
+      `a real upload runs only in the release workflow's run for the pushed tag, and this run is ${event ?? "no workflow run"} on ${ref ?? "no ref"}; start the workflow by hand with dry_run for a sign-in check, or with extension_version to submit the Extension alone`,
     );
   }
   if (release.version !== stableVersion(tag)) {
@@ -51,6 +52,17 @@ function refuseUpload(tag: string, release: Readonly<Release>): void {
       `${tag} is not the newest stable tag on origin, ${latest} is, and a store refuses a version below the one it holds`,
     );
   }
+}
+
+function refuseUploadAlone(version: string, release: Readonly<Release>): void {
+  const refusal = refusalAlone({
+    event: process.env["GITHUB_EVENT_NAME"],
+    ref: process.env["GITHUB_REF"],
+    version,
+    carried: release.version,
+    stableTag: newestStableTag(),
+  });
+  if (refusal !== undefined) throw new ReleaseError(refusal);
 }
 
 function checkStoreFiles(release: Readonly<Release>): void {
@@ -157,9 +169,12 @@ function refuseSigningKey(): void {
   }
 }
 
-async function submit(tag: string | undefined): Promise<boolean> {
+async function submit(target: string | undefined): Promise<boolean> {
   const release = extensionRelease();
-  const dryRun = tag === undefined;
+  const dryRun = target === undefined;
+  const alone = target !== undefined && parseVersion(target) !== undefined;
+  const tag = alone ? undefined : target;
+  if (alone) refuseUploadAlone(target, release);
   if (tag !== undefined) refuseUpload(tag, release);
   checkStoreFiles(release);
   checkSignedPackage(release);

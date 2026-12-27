@@ -39,6 +39,11 @@ export const RedditAccountSaveResponseSchema = z.union([
   RedditAccountRefusedSchema,
 ]);
 
+export const RedditAccountStateSchema = z.union([
+  z.object({ state: z.enum(REDDIT_ACCOUNT_VIEW_STATES) }),
+  RedditAccountRefusedSchema,
+]);
+
 export const RedditAccountAnswerSchema = z.intersection(
   RedditAccountViewSchema,
   z.object({ secretReady: z.boolean() }),
