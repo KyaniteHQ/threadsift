@@ -89,9 +89,16 @@ function itemsOf(
 }
 
 function flattened(item: Readonly<Item>): string {
-  if (item.kind === "text") return item.text;
-
-  return item.kind === "link" ? LINK : "";
+  switch (item.kind) {
+    case "text":
+      return item.text;
+    case "link":
+      return LINK;
+    case "media":
+      return "";
+    default:
+      return item satisfies never;
+  }
 }
 
 function flat(items: ReadonlyArray<Item>): string {
