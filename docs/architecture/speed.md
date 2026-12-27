@@ -2,6 +2,8 @@
 
 Code that looks odd here is often fast on purpose, and few tests notice speed, so a slower rewrite can pass every check. Before you change one of these, measure the old and the new code in turn, several runs each. Also measure with a delay added to each database call, because a local run hides the wait on D1.
 
+`plan-guard.ts` asks SQLite for the plan of each statement with a nested `select` that a core test runs, and fails the test file when one reads a list or a table again for every row. `paged-reads.test.ts` reads two pages of every list in the API document and refuses a page that sorts a whole table, or a later page that counts one. Both judge plans and not time, and see only the statements that the tests run.
+
 `database-calls.test.ts` holds the number of database calls of the main actions. When a change needs one more, raise the number there and give the reason in the pull request.
 
 ## Rules

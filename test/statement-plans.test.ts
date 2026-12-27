@@ -1,0 +1,66 @@
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+
+import { it } from "vitest";
+
+import { rescansOf, shapeOf } from "./statement-plans.ts";
+
+function shelves() {
+  const database = new DatabaseSync(":memory:");
+
+  database.exec(`
+    create table shelves (id integer primary key, name text);
+    create table settings (id integer primary key, chosen text not null, check("id" = 1));
+    create table books (id integer primary key, shelf_id integer, title text);
+    create index books_shelf on books (shelf_id);
+    create table loans (id integer primary key, book_id integer);
+  `);
+
+  return database;
+}
+
+it("refuses a statement that reads a list or a table again for every row", () => {
+  using database = shelves();
+
+  for (const [statement, advice] of [
+    [
+      "select id from books where not exists (select 1 from json_each((select chosen from settings where id = 1)) as chosen where chosen.value = books.id)",
+      "builds the whole list again",
+    ],
+    [
+      "select id, (select count(*) from books where shelf_id = shelves.id and id in (select value from json_each('[1, 2]'))) from shelves",
+      "goes through this whole IN list",
+    ],
+    [
+      "delete from books where not exists (select 1 from loans as lent where lent.book_id = books.id)",
+      "SCAN lent: this subquery reads the whole table",
+    ],
+  ] as const) {
+    const [found = ""] = rescansOf(database, [statement]);
+
+    assert.ok(found.includes(advice), `${statement}: ${found}`);
+  }
+});
+
+it("accepts a list built once, an index, a table of one row and a list that is only looked into", () => {
+  using database = shelves();
+
+  assert.deepEqual(
+    rescansOf(database, [
+      "select id from books where id not in (select value from json_each((select chosen from settings where id = 1)))",
+      "select id, (select count(*) from books where shelf_id = shelves.id and +id in (select value from json_each('[1, 2]'))) from shelves",
+      "delete from books where id not in (select book_id from loans where book_id is not null)",
+      "delete from shelves where not exists (select 1 from books where shelf_id = shelves.id)",
+      "select id from books where exists (select 1 from settings where chosen = books.title)",
+      "select count(*) from books",
+    ]),
+    [],
+  );
+});
+
+it("judges two statements of one shape once, whatever their values are", () => {
+  assert.equal(
+    shapeOf("select id from books where id in (1, 2, 3) and title = 'it''s'"),
+    shapeOf("select id from books where id in (7) and title = ''"),
+  );
+});
