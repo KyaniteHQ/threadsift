@@ -97,15 +97,13 @@ export function originCheckOf(handler: H): OriginCheck {
 }
 
 function planOf(who: Who, limits: Limits): Plan {
-  const demo = limits.demoRead === true ? "read" : "refuse";
-  const cache = limits.cache ?? null;
-  const csrf = originCheck(who);
-
-  if (who === "self") return { demo, credentials: null, csrf, after: "next", cache };
-
-  if (who === "callback") return { demo, credentials: null, csrf, after: "credential", cache };
-
-  return { demo, credentials: who === "anyone" ? null : who, csrf, after: "next", cache };
+  return {
+    demo: limits.demoRead === true ? "read" : "refuse",
+    credentials: who === "self" || who === "callback" || who === "anyone" ? null : who,
+    csrf: originCheck(who),
+    after: who === "callback" ? "credential" : "next",
+    cache: limits.cache ?? null,
+  };
 }
 
 async function credentialed(c: Ctx, plan: Readonly<Plan>): Promise<Response | undefined> {

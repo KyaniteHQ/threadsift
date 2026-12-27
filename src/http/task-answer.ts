@@ -20,10 +20,7 @@ export function answered(c: Context, outcome: AnswerOutcome) {
       return c.json({ error: outcome.reasons }, 400);
     case "closed":
       return c.json({ error: TASK_CLOSED }, 409);
-    default: {
-      const exhaustive: never = outcome;
-
-      return exhaustive;
-    }
+    default:
+      return outcome satisfies never;
   }
 }
