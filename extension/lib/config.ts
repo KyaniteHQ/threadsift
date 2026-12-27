@@ -4,7 +4,7 @@ import type { z } from "zod";
 
 import { INSTANCE_CALL_DEADLINE_MS } from "../../src/core/contract/reddit-relay-contract.ts";
 import { callInstance } from "./instance-call.ts";
-import type { CallOutcome } from "./instance-call.ts";
+import type { Call, CallOutcome } from "./instance-call.ts";
 import { hostPattern } from "./instance-origin.ts";
 import { logFailure } from "./log.ts";
 
@@ -41,11 +41,9 @@ export interface Config {
   readonly token: string;
 }
 
-interface InstanceCall {
-  readonly method: string;
+interface InstanceCall extends Pick<Call, "method" | "event"> {
   readonly body?: unknown;
-  readonly event: string;
-  readonly redirect?: "error" | "manual";
+  readonly redirect?: Call["redirect"];
 }
 
 export function instanceRequest(

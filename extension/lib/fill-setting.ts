@@ -10,7 +10,7 @@ export type FillState =
   | { readonly kind: "idle" | "working" | "failed"; readonly on: boolean }
   | { readonly kind: "denied"; readonly on: false };
 
-async function readFill(kind: "idle" | "failed"): Promise<FillState> {
+async function readFill(kind: Extract<FillState["kind"], "idle" | "failed">): Promise<FillState> {
   const stored = await askConfigView();
 
   return stored === null ? { kind: "unreadable" } : { kind, on: stored.fill };

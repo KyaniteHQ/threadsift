@@ -18,7 +18,7 @@ const CAPTURE_DEADLINE_MS = 60_000;
 
 const WEB_PAGE = /^https?:/u;
 
-type Captured = z.infer<typeof CapturedSchema>;
+export type CapturedPage = Readonly<z.infer<typeof CapturedSchema>>;
 
 async function activeTab(): Promise<ThreadTab | null> {
   const [tab] = await browser.tabs.query({ active: true, lastFocusedWindow: true });
@@ -27,7 +27,7 @@ async function activeTab(): Promise<ThreadTab | null> {
   return tab?.id !== undefined && WEB_PAGE.test(url) ? { id: tab.id, url } : null;
 }
 
-function capturedPage(tabId: number): Promise<Captured | null> {
+function capturedPage(tabId: number): Promise<CapturedPage | null> {
   return resultInTab(
     () => browser.scripting.executeScript({ target: { tabId }, files: ["/capture.js"] }),
     CapturedSchema,
