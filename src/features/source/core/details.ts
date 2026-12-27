@@ -91,6 +91,10 @@ function titled(title: string, found: Readonly<Omit<Found, "title">>): Concluded
   return title === "" ? { status: "no-title" } : { status: "ok", found: { title, ...found } };
 }
 
+function titleOnly(title: string, content: Content | null): Concluded {
+  return titled(title, { ...NO_BYLINE, content });
+}
+
 function articleDetails(
   { title, author, words, postText, postedAt, videos, images }: Readonly<ArticleReading>,
   url: string,
@@ -134,10 +138,7 @@ export async function detailsOfSuppliedPage(
   }
 
   if (!isArticleAddress(url)) {
-    return titled(collapsed(page.title), {
-      ...NO_BYLINE,
-      content: NOT_AN_ARTICLE,
-    });
+    return titleOnly(collapsed(page.title), NOT_AN_ARTICLE);
   }
 
   return articleDetails(await pages.page(page, deadline), url);
@@ -151,14 +152,15 @@ export async function detailsOfPage(
 ): Promise<Concluded> {
   const html = pages.readablePart(page.text);
 
-  const titleOnly = async (content: Content | null) =>
-    titled(await pages.title(html, deadline), { ...NO_BYLINE, content });
+  if (link.kind !== "link") return titleOnly(await pages.title(html, deadline), null);
 
-  if (link.kind !== "link") return titleOnly(null);
+  if (!isArticleCandidate(page)) {
+    return titleOnly(await pages.title(html, deadline), NOT_AN_ARTICLE);
+  }
 
-  if (!isArticleCandidate(page)) return titleOnly(NOT_AN_ARTICLE);
-
-  if (page.cut || html !== page.text) return titleOnly(TOO_LARGE_TO_READ);
+  if (page.cut || html !== page.text) {
+    return titleOnly(await pages.title(html, deadline), TOO_LARGE_TO_READ);
+  }
 
   return articleDetails(await pages.article(page.text, page.url, deadline), page.url);
 }
