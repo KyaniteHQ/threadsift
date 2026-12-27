@@ -165,6 +165,16 @@ export const FORMS: Readonly<Record<string, ReadonlyArray<string>>> = {
     "const query = useMemo(() => new URLSearchParams(location.search), []);",
     'const [touch] = useState(() => window.matchMedia("(pointer: coarse)").matches);',
   ],
+  "named-field": [
+    "if (!VaultInputSchema.safeParse(fields).success) setError(TEXT.invalid);",
+    "const { success, data } = VaultInputSchema.safeParse(fields); if (!success) setError(TEXT.invalid);",
+    "const input = VaultInputSchema.safeParse(fields); if (input.error) setError(TEXT.invalid);",
+    "const input = VaultInputSchema.safeParse(fields); if (!input.success) console.warn(input.error);",
+    "try { send(VaultInputSchema.parse({ repository, branch })); } catch { setError(TEXT.invalid); }",
+    "try { send(VaultInputSchema.parse(fields)); } catch (error) { console.warn(error); setError(TEXT.invalid); }",
+    'import { SaveNoteRequestSchema as Note } from "../../../src/core/contract/note-contract.ts"; const input = Note.safeParse({ body, revision }); if (!input.success) setError(TEXT.invalid);',
+    "const checked = VaultInputSchema.safeParse(fields); const data = checked.success ? checked.data : null; if (data === null) setError(TEXT.invalid);",
+  ],
   "told-storage": [
     'function storedTab() { try { return sessionStorage.getItem("tab") ?? "all"; } catch { return "all"; } }',
     'function rows() { let text = null; try { text = window.localStorage.getItem("rows"); } catch {} return text === null ? [] : JSON.parse(text); }',

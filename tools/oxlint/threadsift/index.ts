@@ -37,6 +37,7 @@ import { liveRegionRule } from "./rules/live-region.ts";
 import { lockedWhileSendingRule } from "./rules/locked-while-sending.ts";
 import { modalAwareKeysRule } from "./rules/modal-aware-keys.ts";
 import { moduleSuspenseRule } from "./rules/module-suspense.ts";
+import { namedFieldRule } from "./rules/named-field.ts";
 import { nativeRefusalRule } from "./rules/native-refusal.ts";
 import { noAwaitBeforeRethrowRule } from "./rules/no-await-before-rethrow.ts";
 import { noClockInRenderRule } from "./rules/no-clock-in-render.ts";
@@ -116,6 +117,7 @@ export default eslintCompatPlugin({
     "modal-aware-keys": modalAwareKeysRule,
     "module-suspense": moduleSuspenseRule,
     "native-refusal": nativeRefusalRule,
+    "named-field": namedFieldRule,
     "no-await-before-rethrow": noAwaitBeforeRethrowRule,
     "no-clock-in-render": noClockInRenderRule,
     "no-comments": noCommentsRule,

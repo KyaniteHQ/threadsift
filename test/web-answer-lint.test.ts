@@ -264,6 +264,20 @@ const PROBES = {
       "function Budget({ form }) { return <Field state={{ ...form.budget, error: null }} />; }",
     ],
   },
+  "named-field": {
+    valid: [
+      "const input = VaultInputSchema.safeParse(fields); if (!input.success) fail(input.error.issues[0]?.path[0]);",
+      "function problemOf(fields) { return VaultInputSchema.safeParse(fields); }",
+      "function asked(target) { const parsed = ModelListRequestSchema.safeParse(target); return parsed.success ? parsed.data : null; }",
+      "const input = TokenInputSchema.safeParse({ token: value }); if (!input.success) fail(INVALID);",
+      "const refusal = RefusalSchema.safeParse(body); if (!refusal.success) throw unexpected();",
+      "try { send(VaultInputSchema.parse(fields)); } catch (error) { fail(fieldOf(error)); }",
+    ],
+    invalid: [
+      "function check(fields) { const input = VaultInputSchema.safeParse(fields); return input.success ? saveObsidian(input.data) : null; }",
+      "const input = VaultInputSchema.safeParse(fields); if (!input.success) setError(TEXT.invalid);",
+    ],
+  },
   "told-storage": {
     valid: [
       "function storedTab() { return readStorage(() => sessionStorage.getItem('tab') ?? 'all', undefined); }",
