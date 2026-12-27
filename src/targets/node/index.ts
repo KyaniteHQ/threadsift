@@ -52,10 +52,13 @@ const shutdown = async (): Promise<void> => {
 };
 
 function once(work: () => Promise<void>): () => void {
-  let started: Promise<void> | undefined;
+  let started = false;
 
   return () => {
-    started ??= work();
+    if (started) return;
+
+    started = true;
+    void work();
   };
 }
 

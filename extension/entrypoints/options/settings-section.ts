@@ -64,7 +64,10 @@ function field(label: string, input: HTMLElement, hint: HTMLElement): HTMLDivEle
       "div",
       { class: "ext-label" },
       element("label", { for: input.id, class: "label" }, label),
-      helpButton(TEXT.helpAbout.replace("{name}", label), hint),
+      helpButton(
+        TEXT.helpAbout.replace("{name}", () => label),
+        hint,
+      ),
     ),
     hint,
     element("div", { class: "field" }, input),

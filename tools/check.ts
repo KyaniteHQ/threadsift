@@ -18,6 +18,7 @@ const CHAINS: ReadonlyArray<ReadonlyArray<string>> = [
 
 async function failureOf(part: string): Promise<string | null> {
   const child = spawn("pnpm", ["run", part], { stdio: ["ignore", "pipe", "pipe"] });
+  const closed = once(child, "close");
   const output: Array<string> = [];
 
   for (const stream of [child.stdout, child.stderr]) {
@@ -26,7 +27,7 @@ async function failureOf(part: string): Promise<string | null> {
     });
   }
 
-  await once(child, "close");
+  await closed;
 
   if (child.exitCode === 0) return null;
 
@@ -35,13 +36,16 @@ async function failureOf(part: string): Promise<string | null> {
   return part;
 }
 
-async function failuresOf([part, ...rest]: ReadonlyArray<string>): Promise<ReadonlyArray<string>> {
-  if (part === undefined) return [];
+async function failuresOf(chain: ReadonlyArray<string>): Promise<ReadonlyArray<string>> {
+  const failures: Array<string> = [];
 
-  const failure = await failureOf(part);
-  const later = await failuresOf(rest);
+  for (const part of chain) {
+    const failure = await failureOf(part);
 
-  return failure === null ? later : [failure, ...later];
+    if (failure !== null) failures.push(failure);
+  }
+
+  return failures;
 }
 
 const failed = (await Promise.all(CHAINS.map((chain) => failuresOf(chain)))).flat();

@@ -26,6 +26,10 @@ function run(command: string, args: ReadonlyArray<string>, signal: AbortSignal):
       }
     };
 
+    child.once("error", (error) => {
+      signal.removeEventListener("abort", endGroup);
+      reject(error);
+    });
     child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
       stdout += chunk;
     });
@@ -33,10 +37,6 @@ function run(command: string, args: ReadonlyArray<string>, signal: AbortSignal):
       stderr += chunk;
     });
     signal.addEventListener("abort", endGroup, { once: true });
-    child.once("error", (error) => {
-      signal.removeEventListener("abort", endGroup);
-      reject(error);
-    });
     child.once("close", (code) => {
       signal.removeEventListener("abort", endGroup);
 

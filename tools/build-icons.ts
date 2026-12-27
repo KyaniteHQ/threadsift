@@ -25,7 +25,7 @@ function replacedOnce(text: string, pattern: string, replacement: string): strin
     throw new Error(`${SOURCE_FILE} holds ${String(count)} of ${pattern}, not 1`);
   }
 
-  return text.replace(new RegExp(pattern, "u"), replacement);
+  return text.replace(new RegExp(pattern, "u"), () => replacement);
 }
 
 function filledPage(source: string): string {
@@ -93,7 +93,7 @@ try {
     OUTPUTS.map(async ({ file, size }) => {
       const icon = await browser.newPage({ viewport: { width: size, height: size } });
       await icon.setContent(
-        `<!doctype html><body style="margin: 0">${svg.replace("<svg ", `<svg width="${String(size)}" height="${String(size)}" `)}</body>`,
+        `<!doctype html><body style="margin: 0">${svg.replace("<svg ", () => `<svg width="${String(size)}" height="${String(size)}" `)}</body>`,
       );
       writeFileSync(
         outputPath(file),

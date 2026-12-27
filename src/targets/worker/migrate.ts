@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { readOrAssume } from "../../core/kernel/failure-log.ts";
+import { logFailure, readOrAssume } from "../../core/kernel/failure-log.ts";
 
 interface Statement {
   readonly bind: (...values: ReadonlyArray<string>) => Statement;
@@ -52,6 +52,8 @@ async function apply(database: MigratedDatabase, name: string, script: string): 
     );
 
     if (!appliedByAnotherIsolate) throw error;
+
+    logFailure("migration-applied-by-another-isolate", {}, error);
   }
 }
 

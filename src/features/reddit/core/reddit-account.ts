@@ -15,6 +15,7 @@ import type {
 import { LOGGED_OUT, OK, RATE_LIMITED } from "../../../core/contract/reddit-http.ts";
 import type { RedditAnswer } from "../../../core/contract/reddit-http.ts";
 import { REQUEST_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
+import { reportFailure } from "../../../core/kernel/failure-log.ts";
 import type { Network } from "../../../core/kernel/network.ts";
 import type { Ports } from "../../../core/kernel/ports.ts";
 import { SEALED_AS } from "../../../core/kernel/sealed-secret.ts";
@@ -164,7 +165,9 @@ export async function checkSession(
     );
 
     return { verdict: verdictOf(answer), answer };
-  } catch {
+  } catch (cause) {
+    reportFailure({ event: "reddit-session-check-failed", fields: {} }, cause);
+
     return { verdict: deadline.aborted ? "timeout" : "unreachable", answer: null };
   }
 }

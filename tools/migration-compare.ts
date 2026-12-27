@@ -179,10 +179,6 @@ function runInTransaction(file: string, rollback: string): void {
     sqlite.exec("begin");
     sqlite.exec(readFileSync(rollback, "utf8"));
     sqlite.exec("commit");
-  } catch (error) {
-    if (sqlite.isTransaction) sqlite.exec("rollback");
-
-    throw error;
   } finally {
     sqlite.close();
   }

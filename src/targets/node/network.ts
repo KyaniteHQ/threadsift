@@ -8,6 +8,7 @@ import type { Readable, Transform } from "node:stream";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 
 import { HOP_DEADLINE_MS } from "../../core/contract/request-waits.ts";
+import { reportFailure } from "../../core/kernel/failure-log.ts";
 import { NetworkFailure, REQUEST_HEADERS, withCallerHeaders } from "../../core/kernel/network.ts";
 import type { Network, RequestHeaders, WireResponse } from "../../core/kernel/network.ts";
 import { assertPublicHost, publicAddressesOf } from "../../core/kernel/public-host.ts";
@@ -46,7 +47,8 @@ const globalAddressesOnly: AddressLookup = (hostname, options, callback) => {
     let own: ReadonlyArray<string>;
     try {
       own = ownAddresses();
-    } catch {
+    } catch (cause) {
+      reportFailure({ event: "host-interfaces-unreadable", fields: {} }, cause);
       callback(new NetworkFailure("refused", "the host interfaces are unavailable"), []);
 
       return;

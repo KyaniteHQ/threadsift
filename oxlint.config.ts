@@ -201,6 +201,26 @@ export default defineConfig({
     },
     { files: ["*.config.ts", "tools/**"], env: { node: true } },
     {
+      files: ["src/**", "web/**", "extension/**", "tools/**"],
+      rules: { "threadsift/literal-replacement": "error" },
+    },
+    {
+      files: ["src/**", "tools/**"],
+      rules: { "threadsift/loop-over-pages": "error", "threadsift/safe-listeners": "error" },
+    },
+    {
+      files: ["src/**"],
+      rules: {
+        "threadsift/abort-checked": "error",
+        "threadsift/answer-headers": "error",
+        "threadsift/bound-encryption": "error",
+        "threadsift/bounded-waits": "error",
+        "threadsift/caught-error-read": "error",
+        "threadsift/kept-promise": "error",
+        "threadsift/outside-text": "error",
+      },
+    },
+    {
       files: ["test/**", "test-worker/**", "smoke/**"],
       rules: {
         "typescript/no-floating-promises": "off",

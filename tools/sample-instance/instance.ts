@@ -112,20 +112,24 @@ function spawnServer(root: string, scratch: string, port: number, code: string):
 
   let stderr = "";
 
-  child.stderr.setEncoding("utf8");
-  child.stderr.on("data", (chunk: string) => {
-    stderr = (stderr + chunk).slice(-STDERR_TAIL);
-  });
-
   const done = new Promise<void>((resolve) => {
+    child.once("error", (error) => {
+      stderr = error.message;
+      resolve();
+    });
     child.once("exit", () => {
       resolve();
     });
   });
 
+  child.stderr.setEncoding("utf8");
+  child.stderr.on("data", (chunk: string) => {
+    stderr = (stderr + chunk).slice(-STDERR_TAIL);
+  });
+
   return {
     exited: () =>
-      child.exitCode === null && child.signalCode === null
+      child.pid !== undefined && child.exitCode === null && child.signalCode === null
         ? null
         : `Exit ${String(child.exitCode ?? child.signalCode)}. ${withoutSetupCode(stderr)}`,
     stop: async () => {

@@ -34,6 +34,7 @@ interface SchemaNode {
   readonly anyOf?: ReadonlyArray<SchemaNode> | undefined;
 }
 
+// oxlint-disable-next-line threadsift/outside-text -- The input is the JSON Schema that zod writes for our own contracts.
 const SchemaNodeSchema: z.ZodType<SchemaNode> = z.lazy(() =>
   z.looseObject({
     properties: z.record(z.string(), SchemaNodeSchema).optional(),

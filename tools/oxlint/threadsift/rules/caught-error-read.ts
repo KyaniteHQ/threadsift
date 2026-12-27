@@ -1,0 +1,194 @@
+import { defineRule } from "@oxlint/plugins";
+import type { ESTree } from "@oxlint/plugins";
+
+import { calledMethod, namesWithin, propertyOf, someWithin } from "../shared/tree.ts";
+
+type Node = ESTree.Node;
+
+interface Walk {
+  readonly seen: boolean;
+  readonly ended: boolean;
+  readonly blind: Node | null;
+}
+
+function readsAbort(test: Node): boolean {
+  return someWithin(test, (inner) => propertyOf(inner) === "aborted");
+}
+
+function ending(seen: boolean, exit: Node): Walk {
+  return { seen, ended: true, blind: seen ? null : exit };
+}
+
+function walkBranches(branches: ReadonlyArray<Walk>, seen: boolean): Walk {
+  const open = branches.filter(({ ended }) => !ended);
+
+  return {
+    seen: seen || (open.length > 0 && open.every((branch) => branch.seen)),
+    ended: open.length === 0,
+    blind: branches.find(({ blind }) => blind !== null)?.blind ?? null,
+  };
+}
+
+function walkIf(statement: ESTree.IfStatement, name: string | null, before: boolean): Walk {
+  const { test, consequent, alternate } = statement;
+  const seen = before || reads(test, name);
+  const then = walk(consequent, name, seen || readsAbort(test));
+  const otherwise =
+    alternate === null ? { seen, ended: false, blind: null } : walk(alternate, name, seen);
+
+  return walkBranches([then, otherwise], seen);
+}
+
+function walkTry(statement: ESTree.TryStatement, name: string | null, before: boolean): Walk {
+  const { block, handler, finalizer } = statement;
+  const inner = walk(block, name, before);
+  const paths = handler === null ? [inner] : [inner, walk(handler.body, name, before)];
+  const joined = walkBranches(paths, before);
+
+  if (finalizer === null || joined.ended) return joined;
+
+  const last = walk(finalizer, name, joined.seen);
+
+  return { ...last, blind: joined.blind ?? last.blind };
+}
+
+function walkSwitch(statement: ESTree.SwitchStatement, name: string | null, before: boolean): Walk {
+  const seen = before || reads(statement.discriminant, name);
+  const cases = statement.cases.map(({ consequent }) => walkList(consequent, name, seen));
+
+  return { ...walkBranches([...cases, { seen, ended: false, blind: null }], seen), ended: false };
+}
+
+function walkList(statements: ReadonlyArray<Node>, name: string | null, before: boolean): Walk {
+  let state: Walk = { seen: before, ended: false, blind: null };
+
+  for (const statement of statements) {
+    const next = walk(statement, name, state.seen);
+
+    state = { ...next, blind: state.blind ?? next.blind };
+
+    if (state.ended) break;
+  }
+
+  return state;
+}
+
+function reads(node: Node, name: string | null): boolean {
+  return name !== null && namesWithin(node, name);
+}
+
+const EXITS: ReadonlySet<string> = new Set([
+  "ReturnStatement",
+  "ThrowStatement",
+  "BreakStatement",
+  "ContinueStatement",
+]);
+
+function walk(statement: Node, name: string | null, before: boolean): Walk {
+  if (statement.type === "BlockStatement") return walkList(statement.body, name, before);
+
+  if (statement.type === "IfStatement") return walkIf(statement, name, before);
+
+  if (statement.type === "TryStatement") return walkTry(statement, name, before);
+
+  if (statement.type === "SwitchStatement") return walkSwitch(statement, name, before);
+
+  const seen = before || reads(statement, name);
+
+  return EXITS.has(statement.type) ? ending(seen, statement) : { seen, ended: false, blind: null };
+}
+
+function blindExit(body: Node, param: Node | null | undefined): Node | null {
+  if (param !== null && param !== undefined && param.type !== "Identifier") return null;
+
+  const name = param?.name ?? null;
+
+  if (body.type !== "BlockStatement") return reads(body, name) ? null : body;
+
+  const { blind, ended, seen } = walkList(body.body, name, false);
+
+  return blind ?? (ended || seen ? null : body);
+}
+
+const DECODERS: ReadonlySet<string> = new Set([
+  "JSON.parse",
+  "decodeURI",
+  "decodeURIComponent",
+  "atob",
+  "Uint8Array.fromBase64",
+  "Uint8Array.fromHex",
+  "TextDecoder",
+  "URL",
+  "RegExp",
+]);
+
+function pathOf(callee: Node): string {
+  if (callee.type === "Identifier") return callee.name;
+
+  return callee.type === "MemberExpression" && callee.object.type === "Identifier"
+    ? `${callee.object.name}.${propertyOf(callee) ?? ""}`
+    : "";
+}
+
+function mayThrowMore(node: Node): boolean {
+  if (node.type === "AwaitExpression" || node.type === "ThrowStatement") return true;
+
+  if (node.type === "CallExpression") {
+    return calledMethod(node) !== "decode" && !DECODERS.has(pathOf(node.callee));
+  }
+
+  return node.type === "NewExpression" && !DECODERS.has(pathOf(node.callee));
+}
+
+function onlyDecodes(block: Node): boolean {
+  return !someWithin(block, mayThrowMore);
+}
+
+function isUnwatched(call: ESTree.CallExpression): boolean {
+  const { parent } = call;
+
+  return (
+    parent.type === "ExpressionStatement" ||
+    (parent.type === "UnaryExpression" && parent.operator === "void")
+  );
+}
+
+export const caughtErrorReadRule = defineRule({
+  meta: {
+    type: "problem",
+    docs: {
+      description:
+        "Refuse a catch that answers, falls through or throws something else on a path where it never looked at the error, so every failure looks like the expected one.",
+    },
+    messages: {
+      blind:
+        "This path ends the catch without looking at the error, so an unexpected failure gets the same answer as the expected one and leaves no trace. Test the error first (instanceof, errnoCodeOf, refusedBy) and rethrow what you did not expect, or log it through logFailure or reportFailure (src/core/kernel/failure-log.ts).",
+    },
+  },
+  createOnce(context) {
+    return {
+      CatchClause(clause) {
+        if (clause.parent.type === "TryStatement" && onlyDecodes(clause.parent.block)) return;
+
+        const blind = blindExit(clause.body, clause.param);
+
+        if (blind !== null) context.report({ node: blind, messageId: "blind" });
+      },
+      CallExpression(call) {
+        const [handler, ...others] = call.arguments;
+
+        if (calledMethod(call) !== "catch" || handler === undefined || others.length > 0) return;
+
+        if (handler.type !== "ArrowFunctionExpression" && handler.type !== "FunctionExpression") {
+          return;
+        }
+
+        if (isUnwatched(call) || handler.body === null) return;
+
+        const blind = blindExit(handler.body, handler.params[0]);
+
+        if (blind !== null) context.report({ node: blind, messageId: "blind" });
+      },
+    };
+  },
+});

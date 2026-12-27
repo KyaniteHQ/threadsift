@@ -1,6 +1,7 @@
 import { within } from "../../../core/contract/deadline.ts";
 import type { GrokBotResult } from "../../../core/contract/grok-bot-contract.ts";
 import { HOP_DEADLINE_MS } from "../../../core/contract/request-waits.ts";
+import { bestEffort } from "../../../core/kernel/failure-log.ts";
 import { NetworkFailure } from "../../../core/kernel/network.ts";
 import type { Network, NetworkFailureReason } from "../../../core/kernel/network.ts";
 import type { ReadyGrokBot } from "./grok-bot-ready.ts";
@@ -61,7 +62,9 @@ export async function postToGrokBot(
       "x-automation-key": key,
     });
 
-    await discarded(response.body).catch(() => null);
+    await bestEffort({ event: "grok-bot-answer-not-discarded", fields: {} }, () =>
+      discarded(response.body),
+    );
 
     return { result: resultOfStatus(response.status), status: response.status };
   } catch (error) {
