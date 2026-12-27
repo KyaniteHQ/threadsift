@@ -7,10 +7,9 @@ import { z } from "zod";
 import { watchedStatements } from "./database-connection.ts";
 import { Instance } from "./instance.ts";
 import type { Json } from "./instance.ts";
+import { landingWrite } from "./landing-write.ts";
 import { outsideServer } from "./outside-server.ts";
 import { budgetOf, makeToken, xLink } from "./token-budget-fixtures.ts";
-
-const HELD_BY_THE_REQUEST = "database is locked";
 
 const UNNAMED = "select original_url as url from items where added_by_token is null";
 
@@ -113,56 +112,33 @@ describe("what an agent token adds", () => {
   it.each(Object.entries(ADDS))(
     "answers when its token is revoked at any moment of %s",
     async (_, add) => {
-      const faults: Array<string> = [];
-      let ran = 0;
-      let revokeAt = 0;
-      let revoked = 0;
-
       const { value } = await makeToken(instance, 9);
       let token = { id: 0, value };
 
-      using watch = watchedStatements(({ database }) => {
-        if (database === writer) return;
-
-        ran += 1;
-
-        if (ran !== revokeAt) return;
-
-        try {
-          writer.exec(`delete from agent_tokens where id = ${String(token.id)}`);
-          revoked += 1;
-        } catch (error) {
-          if (!String(error).includes(HELD_BY_THE_REQUEST)) faults.push(String(error));
-        }
+      using landing = landingWrite(() => {
+        writer.exec(`delete from agent_tokens where id = ${String(token.id)}`);
       });
 
-      assert.ok(Symbol.dispose in watch);
+      const faults: Array<string> = [];
 
       const sent = async () => {
         const { path, body } = add(next());
 
-        ran = 0;
-
         return (await instance.sendWithToken(token.value, "POST", path, body)).status;
       };
 
-      await sent();
-
-      const statements = ran;
+      const statements = await landing.statementsOf(sent);
 
       for (let at = 1; at <= statements; at += 1) {
         token = await makeToken(instance, 9);
-        revokeAt = at;
 
-        const status = await sent();
-
-        revokeAt = 0;
+        const status = await landing.during(at, sent);
 
         if (status >= 500) faults.push(`${String(status)} when revoked at ${String(at)}`);
       }
 
-      assert.ok(revoked > 0, "a token is revoked while its request runs");
-      assert.deepEqual(faults, []);
+      assert.ok(landing.landed() > 0, "a token is revoked while its request runs");
+      assert.deepEqual([...landing.faults, ...faults], []);
     },
   );
 

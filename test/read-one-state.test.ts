@@ -6,8 +6,8 @@ import { z } from "zod";
 
 import { DATABASE_HEADER } from "../src/core/contract/access-contract.ts";
 import { SavedItemResponseSchema } from "../src/core/contract/item-route-wire.ts";
-import { watchedStatements } from "./database-connection.ts";
 import { Instance } from "./instance.ts";
+import { landingWrite } from "./landing-write.ts";
 import { keepPassage } from "./lost-highlight-fixtures.ts";
 
 const NameSchema = z.object({ name: z.string() });
@@ -40,8 +40,6 @@ const COLUMNS_OF_ITEMS =
   "select name from pragma_table_info('items') where name not in ('id', 'normalized_url', 'original_url', 'saved_at')";
 
 const TRIGGERS = "select name from sqlite_schema where type = 'trigger'";
-
-const HELD_BY_THE_READ = "database is locked";
 
 const NOWHERE = -1;
 
@@ -177,34 +175,13 @@ describe("a read of the library while a write lands", () => {
   };
 
   it("answers with the library as it was before the write or as it is after it", async () => {
+    using landing = landingWrite(trade);
+
     const torn: Array<string> = [];
-    const refused = new Set<string>();
-    let ran = 0;
-    let tradeAt = 0;
-    let landed = 0;
-
-    using watch = watchedStatements(({ database }) => {
-      if (database === writer) return;
-
-      ran += 1;
-
-      if (ran !== tradeAt) return;
-
-      try {
-        trade();
-        landed += 1;
-      } catch (error) {
-        if (!String(error).includes(HELD_BY_THE_READ)) refused.add(String(error));
-      }
-    });
-
-    assert.ok(Symbol.dispose in watch && reads.length > 0);
 
     for (const path of reads) {
-      ran = 0;
-
       const before = await answerOf(path);
-      const statements = ran;
+      const statements = await landing.statementsOf(() => answerOf(path));
 
       trade();
 
@@ -215,12 +192,7 @@ describe("a read of the library while a write lands", () => {
       if (before === after) continue;
 
       for (let at = 1; at <= statements; at += 1) {
-        ran = 0;
-        tradeAt = at;
-
-        const answer = await answerOf(path);
-
-        tradeAt = 0;
+        const answer = await landing.during(at, () => answerOf(path));
 
         if (isTraded) trade();
         if (answer !== before && answer !== after) {
@@ -229,7 +201,7 @@ describe("a read of the library while a write lands", () => {
       }
     }
 
-    assert.ok(landed > 0, "a write lands during a read");
-    assert.deepEqual([...refused, ...torn], []);
+    assert.ok(landing.landed() > 0, "a write lands during a read");
+    assert.deepEqual([...landing.faults, ...torn], []);
   });
 });
