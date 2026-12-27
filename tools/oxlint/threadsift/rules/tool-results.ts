@@ -42,6 +42,7 @@ const LOOPS: ReadonlySet<string> = new Set([
 const UTIL: ReadonlySet<string> = new Set(["node:util"]);
 const EXPRESSION = /Expression(?:Statement)?$/u;
 const PRINTS = /^(?:console\.(?:error|warn)|process\.stderr\.write)$/u;
+const SAYS = /^(?:console\.\w+|process\.std(?:err|out)\.write)$/u;
 
 const isZero = (node: Node | undefined): boolean => node?.type === "Literal" && node.value === 0;
 
@@ -188,14 +189,14 @@ export const toolResultsRule = defineRule({
     },
   },
   createOnce(context) {
-    const printsIn = (node: Node): ReadonlyArray<Node> => {
+    const printsIn = (node: Node, prints = PRINTS): ReadonlyArray<Node> => {
       const found: Array<Node> = [];
 
       someWithin(node, (inner) => {
         if (inner !== node && FUNCTIONS.has(inner.type)) return false;
         if (
           inner.type === "CallExpression" &&
-          PRINTS.test(context.sourceCode.getText(inner.callee))
+          prints.test(context.sourceCode.getText(inner.callee))
         ) {
           found.push(inner);
         }
@@ -205,19 +206,21 @@ export const toolResultsRule = defineRule({
 
       return found;
     };
-    const fails = (root: Node): boolean =>
-      printsIn(root).every((said) => reportsFailure(context, said, root));
+    const fails = (root: Node, prints = PRINTS): boolean =>
+      printsIn(root, prints).every((said) => reportsFailure(context, said, root));
     const checkHandler = (handler: Node): void => {
-      const says = printsIn(handler).length > 0;
+      const says = printsIn(handler, SAYS).length > 0;
 
-      if (says ? !fails(handler) : !setsResult(context, blockOf(handler), new Set())) {
+      if (says ? !fails(handler, SAYS) : !setsResult(context, blockOf(handler), new Set())) {
         context.report({ node: handler, messageId: "silent" });
       }
     };
     const checkStatements = (statements: ReadonlyArray<Node>, always: boolean): void => {
       for (const statement of statements) {
         if (statement.type === "TryStatement" && statement.handler !== null) {
-          if (always || printsIn(statement.handler).length > 0) checkHandler(statement.handler);
+          if (always || printsIn(statement.handler, SAYS).length > 0) {
+            checkHandler(statement.handler);
+          }
         } else if (
           (statement.type === "IfStatement" || LOOPS.has(statement.type)) &&
           !fails(statement)
@@ -240,6 +243,9 @@ export const toolResultsRule = defineRule({
       const answer = handler === undefined ? null : bodyOf(context, handler);
 
       if (answer !== null) checkHandler(answer);
+      if (handler !== undefined && SAYS.test(context.sourceCode.getText(handler))) {
+        context.report({ node: handler, messageId: "silent" });
+      }
       if (run.callee.type === "MemberExpression") checkRun(run.callee.object);
 
       const body = bodyOf(context, run.callee);

@@ -18,6 +18,8 @@ const HOST_KEYS: ReadonlySet<string> = new Set(["HOST", "host", "hostname"]);
 const EVERY_ADDRESS = /(?:^|[=\s])(?:0\.0\.0\.0|\[?::\]?)(?::\d+)?$/u;
 const EVERYWHERE: ReadonlySet<unknown> = new Set([true, "0.0.0.0", "::"]);
 const PATHS: ReadonlySet<string> = new Set(["join", "resolve"]);
+const HOST_NAME = /address|bind|host|loopback/iu;
+const EVERY_HOST_BY_DEFAULT = /^(?:--host|http\.server)$/u;
 const PORT = /^\s*\d+\s*$/u;
 const SERVERS: ReadonlySet<string> = new Set(["node:http", "node:https", "node:net"]);
 const HONO: ReadonlySet<string> = new Set(["@hono/node-server"]);
@@ -27,7 +29,7 @@ function staysLocal(context: Context, host: Node | null | undefined): boolean {
 
   const source = sourceOf(context, host);
 
-  if (source.type === "Identifier" && source.name === "undefined") return false;
+  if (source.type === "Identifier") return HOST_NAME.test(source.name);
 
   return source.type === "Literal" ? LOOPBACK.has(source.value) : !("params" in source);
 }
@@ -80,6 +82,25 @@ const isMadeHere = (context: Context, server: Node | null): boolean => {
   return made?.type === "CallExpression" && importedCall(context, made, SERVERS) === "createServer";
 };
 
+const isEverywhere = (host: Node | null | undefined): boolean =>
+  host?.parent?.type === "Property" && host.type === "Literal" && EVERYWHERE.has(host.value);
+
+const opensByDefault = (call: ESTree.CallExpression): boolean =>
+  someWithin(call, (inner) => {
+    if (inner.type !== "ArrayExpression") return false;
+
+    const words = inner.elements.map((each) => (each?.type === "Literal" ? each.value : null));
+    const at = words.findIndex((word) => EVERY_HOST_BY_DEFAULT.test(String(word)));
+
+    if (at === -1 || words.includes("--bind")) return false;
+
+    return (
+      words[at] === "http.server" ||
+      inner.elements[at + 1] === undefined ||
+      String(words[at + 1] ?? "").startsWith("-")
+    );
+  });
+
 const spreadsUnknown = (context: Context, node: Node): boolean =>
   node.type === "ObjectExpression" &&
   node.properties.some(
@@ -125,6 +146,18 @@ export const loopbackServerRule = defineRule({
           context.report({ node: value, messageId: "open" });
         }
       },
+      NewExpression(made) {
+        const [options] = made.arguments;
+
+        if (
+          made.callee.type === "Identifier" &&
+          made.callee.name.endsWith("Server") &&
+          valueIn(context, options, "port") !== null &&
+          !staysLocal(context, valueIn(context, options, "host"))
+        ) {
+          context.report({ node: made, messageId: "open" });
+        }
+      },
       CallExpression(call) {
         const [first, second] = call.arguments;
 
@@ -151,6 +184,10 @@ export const loopbackServerRule = defineRule({
           context.report({ node: call, messageId: "open" });
         }
 
+        if (childCall(context, call) !== null && opensByDefault(call)) {
+          context.report({ node: call, messageId: "open" });
+        }
+
         if (importedCall(context, call, HONO) === "serve") {
           if (!staysLocal(context, valueIn(context, first, "hostname"))) {
             context.report({ node: call, messageId: "open" });
@@ -163,7 +200,7 @@ export const loopbackServerRule = defineRule({
 
         const host = target.type === "ObjectExpression" ? valueIn(context, target, "host") : second;
 
-        if (!isSocketPath(context, target) && !staysLocal(context, host)) {
+        if (!isSocketPath(context, target) && !staysLocal(context, host) && !isEverywhere(host)) {
           context.report({ node: call, messageId: "open" });
         }
       },

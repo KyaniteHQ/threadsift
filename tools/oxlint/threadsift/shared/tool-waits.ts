@@ -103,7 +103,7 @@ export function countedIn(context: Context, loop: Loop): Node | null {
   someWithin(loop, (inner) => {
     if (
       inner.type !== "AssignmentExpression" ||
-      inner.operator !== "+=" ||
+      (inner.operator !== "+=" && inner.operator !== "-=") ||
       !pausesBy(context, loop, inner.right)
     ) {
       return false;

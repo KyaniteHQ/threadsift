@@ -145,6 +145,10 @@ tester.run("tool-deadlines", toolDeadlinesRule, {
       `${RACE} const context = await inTime(() => browser.newContext()); const page = await context.newPage(); await page.evaluate(measure);`,
     ),
     invalid("endless", `${PAUSE}while (queue.length > 0) { await pause(100); }`),
+    invalid(
+      "counted",
+      `${PAUSE}let left = LIMIT; while (left > 0) { await probe(); await pause(250); left -= 250; }`,
+    ),
     invalid("endless", `${PAUSE}do { await pause(100); } while (server.connections > 0);`),
     invalid(
       "endless",
@@ -326,6 +330,8 @@ tester.run("tool-results", toolResultsRule, {
   ],
   invalid: [
     invalid("silent", "for (const line of wrong) process.stderr.write(line);"),
+    invalid("silent", "main().catch(console.error);"),
+    invalid("silent", "try { run(); } catch (error) { console.log(error); }"),
     invalid("silent", "try { run(); } catch (error) { console.error(error); process.exit(); }"),
     invalid(
       "silent",
@@ -381,6 +387,8 @@ tester.run("loopback-server", loopbackServerRule, {
     valid('server.listen("/run/app.sock");'),
     valid("await vite.listen();"),
     valid("server.listen({ path: socket });"),
+    valid("server.listen(0, host, ready);"),
+    valid(`${SPAWN}spawn("vite", ["--host", "127.0.0.1"]);`),
     valid('server.listen("8080", "127.0.0.1");'),
     valid("server.listen(`${folder}/app.sock`);"),
     valid("const base = { HOST }; spawn(node, [entry], { env: { ...base, PORT: port } });"),
@@ -398,6 +406,11 @@ tester.run("loopback-server", loopbackServerRule, {
     invalid("open", "server.listen({ port: 0 });"),
     invalid("open", 'server.listen("8080");'),
     invalid("open", "server.listen(`${port}`);"),
+    invalid("open", "createServer(answer).listen(0, ready);"),
+    invalid("open", "const feed = new WebSocketServer({ port: 0 });"),
+    invalid("open", 'server.listen({ port: 0, host: "::" });'),
+    invalid("open", `${SPAWN}spawn("vite", ["--host"]);`),
+    invalid("open", `${SPAWN}spawn("python3", ["-m", "http.server", "0"]);`),
     invalid("open", "server.listen(0, undefined, ready);"),
     invalid("open", "server.listen({ port: 0, host: undefined });"),
     invalid(
