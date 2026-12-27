@@ -1,4 +1,4 @@
-import { redditRefOf } from "../../../core/contract/links.ts";
+import { parseLink, redditRefOf } from "../../../core/contract/links.ts";
 import type { RedditRef } from "../../../core/contract/links.ts";
 import { holdsNoThread } from "../../item/core/address-conditions.ts";
 import type { ClaimingReader } from "../../source/core/source-reader.ts";
@@ -17,7 +17,7 @@ function takenRef(address: string): RedditRef {
 export const redditReader: ClaimingReader = {
   takes: (address) => redditRefOf(address) !== null,
   details: ({ network }, address, _attempts, deadline) =>
-    fetchedOfOembed(network, address, deadline),
+    fetchedOfOembed(network, parseLink(address).normalizedUrl, deadline),
   opened: (ports, job) =>
     Promise.resolve({
       kind: "readable",

@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 import { collapsed } from "../../../core/contract/format.ts";
-import { parseLink } from "../../../core/contract/links.ts";
 import { guardedFetch } from "../../../core/kernel/fetch-guard.ts";
 import { SMALL_POLICY } from "../../../core/kernel/fetch-policies.ts";
 import type { Network } from "../../../core/kernel/network.ts";
@@ -58,12 +57,12 @@ async function detailsOfOembed(text: string): Promise<Concluded> {
 
 export async function fetchedOfOembed(
   network: Network,
-  address: string,
+  normalizedUrl: string,
   deadline: AbortSignal,
 ): Promise<Concluded> {
   const outcome = await guardedFetch(
     network,
-    `https://www.reddit.com/oembed?url=${encodeURIComponent(parseLink(address).normalizedUrl)}`,
+    `https://www.reddit.com/oembed?url=${encodeURIComponent(normalizedUrl)}`,
     SMALL_POLICY,
     deadline,
   );
