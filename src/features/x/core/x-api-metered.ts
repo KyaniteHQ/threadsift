@@ -1,5 +1,7 @@
+import { X_API_USAGE_READ_MICROS } from "../../../core/contract/x-api-contract.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { bestEffort } from "../../../core/kernel/failure-log.ts";
+import type { Ports } from "../../../core/kernel/ports.ts";
 import type { XApiAnswer } from "./x-api-answer.ts";
 import { microsOf } from "./x-api-plan.ts";
 import type { Resources } from "./x-api-plan.ts";
@@ -75,4 +77,26 @@ export async function meteredGet(
   );
 
   return { answer, charge };
+}
+
+export function meteredUsageRead(
+  { db, network, config }: Readonly<Pick<Ports, "db" | "config" | "network">>,
+  dayLimitMicros: number,
+  call: Readonly<Pick<XApiCall, "token" | "path" | "signal">>,
+): Promise<Metered | null> {
+  return meteredGet(
+    {
+      db,
+      dayLimitMicros,
+      item: null,
+      price: { kind: "flat", micros: X_API_USAGE_READ_MICROS },
+    },
+    {
+      request: network.request,
+      origin: config.xApiOrigin,
+      token: call.token,
+      path: call.path,
+      signal: call.signal,
+    },
+  );
 }

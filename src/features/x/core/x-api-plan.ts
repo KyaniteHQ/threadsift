@@ -157,24 +157,27 @@ function searchStartOf(postedAt: number): string {
 
 function smallConversation(facts: Readonly<PlanFacts>, root: Root, left: number): NextStep {
   const pages = facts.searches.filter(({ step }) => step === "replies");
-  const last = pages.at(-1);
-  const query = `conversation_id:${root.conversationId}`;
+  const token = pages.at(-1)?.nextToken ?? null;
 
-  if (last === undefined) {
-    return search(
-      { step: "replies", query, minLikes: null, token: null, startTime: root.postedAt },
-      left,
-    );
+  if (
+    pages.length > 0 &&
+    (token === null ||
+      pages.length >= SMALL_PAGES_MAX ||
+      facts.repliesByOthers >= X_REPLIES_KEPT_MAX)
+  ) {
+    return DONE;
   }
 
-  if (last.nextToken === null || pages.length >= SMALL_PAGES_MAX) return DONE;
-
-  return facts.repliesByOthers >= X_REPLIES_KEPT_MAX
-    ? DONE
-    : search(
-        { step: "replies", query, minLikes: null, token: last.nextToken, startTime: root.postedAt },
-        left,
-      );
+  return search(
+    {
+      step: "replies",
+      query: `conversation_id:${root.conversationId}`,
+      minLikes: null,
+      token,
+      startTime: root.postedAt,
+    },
+    left,
+  );
 }
 
 function largeConversation(facts: Readonly<PlanFacts>, root: Root, left: number): NextStep {

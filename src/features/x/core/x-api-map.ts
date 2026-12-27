@@ -146,11 +146,11 @@ interface Candidate {
 
 function candidatesOf(
   reads: Readonly<XApiReads>,
-  root: ApiPost,
-  rootAuthor: string,
+  { post: root, author: rootAuthor }: Readonly<Quoted>,
+  chain: ReadonlyArray<Quoted>,
   known: Readonly<Known>,
 ): ReadonlyArray<Candidate> {
-  const left = new Set([root.id, ...chainOf(root, known).map(({ post }) => post.id)]);
+  const left = new Set([root.id, ...chain.map(({ post }) => post.id)]);
   const found = new Map<string, Candidate>();
 
   for (const { step, page } of reads.searches) {
@@ -192,9 +192,8 @@ export function threadOf(reads: Readonly<XApiReads>): XReadThread | null {
 
   if (root === undefined || author === null) return null;
 
-  const candidates = candidatesOf(reads, root, author, known);
-
   const chain = chainOf(root, known);
+  const candidates = candidatesOf(reads, { post: root, author }, chain, known);
 
   return {
     post: {

@@ -1,8 +1,8 @@
 import { report } from "../../../core/kernel/failure-log.ts";
 import { loadXApi } from "./x-api-token.ts";
 import { balanceMicros, reservationOf, reservedBatch } from "./x-check-charge.ts";
-import { endedBatch, cancelledQuietly, uploadedBatch } from "./x-check-end.ts";
-import type { Batch } from "./x-check-end.ts";
+import { cancelledQuietly, endedBatch, failedBatch, uploadedBatch } from "./x-check-end.ts";
+import type { OpenBatch } from "./x-check-end.ts";
 import { storedPostIds } from "./x-check-ids.ts";
 import { sameLibraryOpen } from "./x-check-lease.ts";
 import type { CheckLease } from "./x-check-lease.ts";
@@ -16,10 +16,7 @@ import type { Created } from "./x-check-wire.ts";
 
 type Adopted = Exclude<Created, { readonly kind: "conflict" }>;
 
-async function adoptedJob(
-  batch: Readonly<Batch> & { readonly token: string },
-  name: string,
-): Promise<Adopted> {
+async function adoptedJob(batch: Readonly<OpenBatch>, name: string): Promise<Adopted> {
   const wire = wireOf(batch.ports, batch.token, batch.lease);
   const listed = await activeOwnJob(wire, name);
 
@@ -31,7 +28,7 @@ async function adoptedJob(
 }
 
 async function openedBatch(
-  batch: Readonly<Batch> & { readonly token: string },
+  batch: Readonly<OpenBatch>,
   ids: ReadonlyArray<string>,
   name: string,
 ): Promise<void> {
@@ -45,7 +42,7 @@ async function openedBatch(
   const created = await createdJob(wireOf(ports, token, lease), name);
   const job = created.kind === "conflict" ? await adoptedJob(batch, name) : created;
 
-  if (job.kind !== "created") return endedBatch(batch, { kind: "failed", reason: job.reason });
+  if (job.kind !== "created") return failedBatch(batch, job.reason);
 
   const { opened } = job;
 
@@ -99,7 +96,7 @@ export async function startedBatch(
     lease,
   );
 
-  if (reserved === "over-limit") return endedBatch(batch, { kind: "failed", reason: "over-limit" });
+  if (reserved === "over-limit") return failedBatch(batch, "over-limit");
 
   if (reserved === "superseded") return;
 

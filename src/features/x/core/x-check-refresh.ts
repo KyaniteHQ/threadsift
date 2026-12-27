@@ -5,6 +5,7 @@ import { spellingOf } from "../../../core/contract/link-place.ts";
 import { hasOlderDigest } from "../../../core/digest-state/digest-stored.ts";
 import { enqueueRows } from "../../../core/jobs/job-rows.ts";
 import { batchesOf } from "../../../core/kernel/batches.ts";
+import { among } from "../../../core/kernel/sql-expressions.ts";
 import { eachOf } from "../../../core/library-hold/change.ts";
 import { items } from "../../../core/schema/schema.ts";
 import { itemFetchedAgain } from "../../item/core/fetch-result.ts";
@@ -24,7 +25,7 @@ async function refreshedBatch(
   due: SQL,
 ): Promise<Withdrawn> {
   const { db } = ports;
-  const listed = sql`${items.id} in (select value from json_each(${JSON.stringify(itemIds)}))`;
+  const listed = among(items.id, itemIds);
   const rows = await db
     .select({
       itemId: items.id,

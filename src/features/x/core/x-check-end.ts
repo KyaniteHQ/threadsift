@@ -16,6 +16,8 @@ export interface Batch {
   readonly lease: Readonly<CheckLease>;
 }
 
+export type OpenBatch = Batch & { readonly token: string };
+
 export async function cancelledQuietly(batch: Readonly<Batch>, jobId: string): Promise<void> {
   const { ports, token, lease } = batch;
 
@@ -54,13 +56,17 @@ export async function endedBatch(
   await settledReservation(ports.db, ended, token === null ? null : wireOf(ports, token, lease));
 }
 
+export function failedBatch(batch: Readonly<Batch>, reason: XCheckFailure): Promise<void> {
+  return endedBatch(batch, { kind: "failed", reason });
+}
+
 export async function failedBatchJob(
   batch: Readonly<Batch>,
   jobId: string,
   reason: XCheckFailure,
 ): Promise<void> {
   await cancelledQuietly(batch, jobId);
-  await endedBatch(batch, { kind: "failed", reason });
+  await failedBatch(batch, reason);
 }
 
 export async function uploadedBatch(

@@ -3,7 +3,7 @@ import { X_API_POST_MICROS } from "../../../core/contract/x-api-contract.ts";
 import type { XCheckFailure } from "../../../core/contract/x-api-contract.ts";
 import { bestEffort } from "../../../core/kernel/failure-log.ts";
 import { utcDayOf } from "./x-api-spend.ts";
-import { loadXApi } from "./x-api-token.ts";
+import { loadXApi, missingToken } from "./x-api-token.ts";
 import { LeaseLost } from "./x-check-lease.ts";
 import type { CheckLease } from "./x-check-lease.ts";
 import { LOOKUP_IDS, lookedUp } from "./x-check-lookup.ts";
@@ -45,9 +45,7 @@ export async function lookedChunk(
   const { db } = ports;
   const { auth, limits } = await loadXApi(ports);
 
-  if (auth.kind !== "token") {
-    return { kind: "failed", reason: auth.kind === "none" ? "not-configured" : "secret-missing" };
-  }
+  if (auth.kind !== "token") return { kind: "failed", reason: missingToken(auth.kind) };
 
   const day = utcDayOf(Date.now());
   const room = await checkRoomOn(db, day, limits.checkLimitMicros);

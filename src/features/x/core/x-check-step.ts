@@ -3,8 +3,8 @@ import type { XCheckFailure } from "../../../core/contract/x-api-contract.ts";
 import { ownPathOf } from "../../../core/contract/x-compliance-contract.ts";
 import { loadXApi } from "./x-api-token.ts";
 import { appliedResults } from "./x-check-apply.ts";
-import { endedBatch, failedBatchJob, uploadedBatch } from "./x-check-end.ts";
-import type { Batch } from "./x-check-end.ts";
+import { endedBatch, failedBatch, failedBatchJob, uploadedBatch } from "./x-check-end.ts";
+import type { Batch, OpenBatch } from "./x-check-end.ts";
 import { storedPostIds } from "./x-check-ids.ts";
 import { sameLibraryOpen } from "./x-check-lease.ts";
 import type { CheckLease } from "./x-check-lease.ts";
@@ -20,8 +20,6 @@ const MAX_DOWNLOAD_ATTEMPTS = 6;
 
 const TRANSIENT = new Set<XCheckFailure>(["api-unreachable", "api-rate-limited"]);
 
-type Stepping = Batch & { readonly token: string };
-
 function passed(at: string | undefined, now: number): boolean {
   const ms = at === undefined ? Number.NaN : Date.parse(at);
 
@@ -29,7 +27,7 @@ function passed(at: string | undefined, now: number): boolean {
 }
 
 async function retriedDownload(
-  batch: Readonly<Stepping>,
+  batch: Readonly<OpenBatch>,
   row: Readonly<CheckRow>,
   reason: XCheckFailure,
 ): Promise<void> {
@@ -44,11 +42,11 @@ async function retriedDownload(
     return;
   }
 
-  return endedBatch(batch, { kind: "failed", reason });
+  return failedBatch(batch, reason);
 }
 
 async function downloadedBatch(
-  batch: Readonly<Stepping>,
+  batch: Readonly<OpenBatch>,
   row: Readonly<CheckRow>,
   opened: Readonly<Opened>,
   now: number,
@@ -57,19 +55,19 @@ async function downloadedBatch(
   const path = ownPathOf(opened.job.download_url, ports.config.xApiOrigin);
 
   if (passed(opened.job.download_expires_at, now)) {
-    return endedBatch(batch, { kind: "failed", reason: "download-expired" });
+    return failedBatch(batch, "download-expired");
   }
 
-  if (path === null) return endedBatch(batch, { kind: "failed", reason: "download-failed" });
+  if (path === null) return failedBatch(batch, "download-failed");
 
   const downloaded = await downloadedResults(wireOf(ports, token, batch.lease), path);
 
   if (downloaded.kind === "expired") {
-    return endedBatch(batch, { kind: "failed", reason: "download-expired" });
+    return failedBatch(batch, "download-expired");
   }
 
   if (downloaded.kind === "unreadable") {
-    return endedBatch(batch, { kind: "failed", reason: "result-unreadable" });
+    return failedBatch(batch, "result-unreadable");
   }
 
   if (downloaded.kind === "failed") return retriedDownload(batch, row, downloaded.reason);
@@ -95,7 +93,7 @@ async function downloadedBatch(
 }
 
 async function uploadedAgain(
-  batch: Readonly<Stepping>,
+  batch: Readonly<OpenBatch>,
   row: Readonly<CheckRow>,
   opened: Readonly<Opened>,
   now: number,
@@ -112,7 +110,7 @@ async function uploadedAgain(
 }
 
 async function steppedJob(
-  batch: Readonly<Stepping>,
+  batch: Readonly<OpenBatch>,
   row: Readonly<CheckRow>,
   opened: Readonly<Opened>,
   now: number,
@@ -124,7 +122,7 @@ async function steppedJob(
   } else if (status === "complete") {
     await downloadedBatch(batch, row, opened, now);
   } else if (status !== "in_progress") {
-    await endedBatch(batch, { kind: "failed", reason: "job-failed" });
+    await failedBatch(batch, "job-failed");
   }
 }
 
@@ -147,7 +145,7 @@ export async function steppedBatch(
 
   const read = await readJob(wireOf(ports, token, lease), jobId);
 
-  if (read.kind === "gone") return endedBatch(batch, { kind: "failed", reason: "job-failed" });
+  if (read.kind === "gone") return failedBatch(batch, "job-failed");
 
   if (read.kind === "failed") {
     return TRANSIENT.has(read.reason) ? undefined : endedBatch(batch, read);

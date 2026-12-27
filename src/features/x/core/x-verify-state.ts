@@ -1,6 +1,6 @@
 import { judgementOn, photosRejectedOn, rejectedJudged } from "../../../core/contract/x-verdict.ts";
 import type { Judged } from "../../../core/contract/x-verdict.ts";
-import type { XThreadValue } from "../../../core/contract/x-wire.ts";
+import type { XPost, XThreadValue } from "../../../core/contract/x-wire.ts";
 import { authorPartsOf } from "./x-author-thread.ts";
 import { joinedPost, leadingQuotes } from "./x-joined-post.ts";
 import type { JoinedPost } from "./x-joined-post.ts";
@@ -20,17 +20,28 @@ export type Progress =
       readonly photoless: number;
     });
 
+function storedPost(
+  { id, author, text, images }: Readonly<Pick<XPost, "id" | "author" | "text" | "images">>,
+  role: StoredPost["role"],
+): StoredPost {
+  return { id, author, text, photos: images.length > 0, role };
+}
+
+function unjudged(
+  posts: ReadonlyArray<StoredPost>,
+  judgedSoFar: Judged,
+): ReadonlyArray<StoredPost> {
+  return posts.filter(({ id }) => judgementOn(judgedSoFar, id) === undefined);
+}
+
 function postsOf(
   { post, replies }: Readonly<XThreadValue>,
   judgedSoFar: Judged,
 ): ReadonlyArray<StoredPost> {
-  const chain = [post, ...leadingQuotes(post.quoted, judgedSoFar)].map(
-    ({ id, author, text, images }, index): StoredPost => ({
-      id,
-      author,
-      text,
-      photos: images.length > 0,
-      role: { kind: index === 0 ? "root" : "quote", next: post.quoted[index]?.id ?? null },
+  const chain = [post, ...leadingQuotes(post.quoted, judgedSoFar)].map((shown, index) =>
+    storedPost(shown, {
+      kind: index === 0 ? "root" : "quote",
+      next: post.quoted[index]?.id ?? null,
     }),
   );
 
@@ -38,13 +49,9 @@ function postsOf(
 
   return [
     ...chain,
-    ...replies.map(({ id, author, text, images }): StoredPost => ({
-      id,
-      author,
-      text,
-      photos: images.length > 0,
-      role: { kind: "reply", recipientsMayBeOmitted: !authorParts.has(id) },
-    })),
+    ...replies.map((reply) =>
+      storedPost(reply, { kind: "reply", recipientsMayBeOmitted: !authorParts.has(reply.id) }),
+    ),
   ];
 }
 
@@ -56,9 +63,7 @@ export function sliceOf(
   thread: Readonly<XThreadValue>,
   judgedSoFar: Judged,
 ): ReadonlyArray<StoredPost> {
-  const pending = postsOf(thread, judgedSoFar).filter(
-    ({ id }) => judgementOn(judgedSoFar, id) === undefined,
-  );
+  const pending = unjudged(postsOf(thread, judgedSoFar), judgedSoFar);
 
   const chosen: Array<StoredPost> = [];
   let planned = 0;
@@ -87,7 +92,7 @@ export function progressOf(thread: Readonly<XThreadValue>, judgedSoFar: Judged):
   if (judgementOn(judgedSoFar, thread.post.id) === "rejected") return { kind: "refused" };
 
   const posts = postsOf(thread, judgedSoFar);
-  const pending = posts.filter(({ id }) => judgementOn(judgedSoFar, id) === undefined);
+  const pending = unjudged(posts, judgedSoFar);
 
   if (pending.length > 0) return { kind: "asking", pending };
 

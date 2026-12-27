@@ -4,25 +4,13 @@ import type { XCheckFailure } from "../../../core/contract/x-api-contract.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import { refusalOf } from "./x-api-answer.ts";
 import { chargeOf } from "./x-api-metered.ts";
-import { isAbsentProblem } from "./x-api-posts.ts";
+import { ProblemSchema, isAbsentProblem } from "./x-api-posts.ts";
 import { sentOver } from "./x-check-wire.ts";
 import type { Wire } from "./x-check-wire.ts";
 
 export const LOOKUP_IDS = 100;
 
-const OK = 200;
-
-const LookupSchema = z.looseObject({
-  errors: z
-    .array(
-      z.looseObject({
-        type: z.string().optional(),
-        resource_id: z.string().optional(),
-        value: z.string().optional(),
-      }),
-    )
-    .optional(),
-});
+const LookupSchema = z.looseObject({ errors: z.array(ProblemSchema).optional() });
 
 export type Looked =
   | {
@@ -51,8 +39,8 @@ export async function lookedUp(wire: Readonly<Wire>, ids: ReadonlyArray<string>)
     delivery,
   );
 
-  if (delivery.kind === "answered" && delivery.status === OK) {
-    const absent = absentIds(delivery.text);
+  if (answer.kind === "ok") {
+    const absent = absentIds(answer.text);
 
     return absent === null
       ? { kind: "failed", reason: "api-answer-refused", chargedMicros }
