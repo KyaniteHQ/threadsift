@@ -2,9 +2,6 @@ import { useEffect, useRef } from "react";
 import type { RefObject } from "react";
 
 import type { Item } from "../../../src/core/contract/item-wire.ts";
-import { LIBRARY_PATH } from "../base/address.ts";
-import { useRoute } from "../base/navigate-context.ts";
-import { pageNameAt } from "../base/pages.ts";
 import type { ReaderControls } from "../frame/use-reader-controls.ts";
 import type { PanelState } from "../kit/use-panel.ts";
 import type { Look } from "../look/look.ts";
@@ -35,13 +32,12 @@ export function ReaderBar({
   listsComments: boolean;
 }>) {
   const bar = useRef<HTMLDivElement>(null);
-  const { back } = useRoute();
 
   useProgress(bar);
 
   return (
     <div ref={bar} className="rd-bar">
-      <BackControl page={pageNameAt(back ?? LIBRARY_PATH)} close={controls.close} />
+      <BackControl close={controls.close} />
       <ReaderActions {...{ item, controls, look, panel, listsComments }} />
       <i className="rd-progress" aria-hidden="true" />
     </div>

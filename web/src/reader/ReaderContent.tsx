@@ -1,5 +1,6 @@
 import { useId, useMemo } from "react";
 
+import type { ItemDetail } from "../../../src/core/contract/item-detail-wire.ts";
 import type { Item } from "../../../src/core/contract/item-wire.ts";
 import type { RetryOpened } from "../frame/use-list-actions.ts";
 import type { DetailState } from "./detail-state.ts";
@@ -29,11 +30,9 @@ function useSectionIds(): SectionIds {
   );
 }
 
-type Detail = Extract<DetailState, { status: "ready" }>["detail"];
-
 function useXAttribution(
   { id, source }: Readonly<Item>,
-  { xAttribution, postText, quoteChain }: Readonly<Detail>,
+  { xAttribution, postText, quoteChain }: Readonly<ItemDetail>,
 ) {
   return useMemo(
     () =>

@@ -3,7 +3,7 @@ import type { RefObject } from "react";
 
 import { NOTHING } from "../../../src/core/contract/nothing.ts";
 import { NO_HEADINGS, postHeadingsIn } from "./post-headings.ts";
-import type { PostHeading } from "./post-headings.ts";
+import type { PostHeading, ReportHeadings } from "./post-headings.ts";
 import { watchFades } from "./scroll-fades.ts";
 
 const CHANGES = { childList: true, subtree: true, characterData: true } as const;
@@ -21,10 +21,7 @@ function sameHeadings(
   );
 }
 
-function watchHeadings(
-  post: HTMLElement,
-  report: (headings: ReadonlyArray<PostHeading>) => void,
-): () => void {
+function watchHeadings(post: HTMLElement, report: ReportHeadings): () => void {
   let shown = NO_HEADINGS;
 
   const read = (): void => {
@@ -50,7 +47,7 @@ function watchHeadings(
 
 export function usePostTextRoot(
   root: RefObject<HTMLElement | null>,
-  onHeadings: ((headings: ReadonlyArray<PostHeading>) => void) | null,
+  onHeadings: ReportHeadings | null,
 ): void {
   useEffect(() => (root.current === null ? undefined : watchFades(root.current)), [root]);
 

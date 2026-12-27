@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import type { HastNode } from "../../../src/core/contract/text-projection.ts";
 import { POST_KEY } from "./highlight-target.ts";
+import { textOf } from "./ReaderLink.tsx";
 import { quoteAt } from "./x-quote-lines.ts";
 import { XAttributionScope, XPostByline } from "./XPostByline.tsx";
 
@@ -27,10 +28,6 @@ export function QuoteBlock({ node, dir, children }: Readonly<ElementProps>) {
   );
 }
 
-function nodeText(node: Readonly<HastNode>): string {
-  return node.value ?? (node.children ?? []).map((child) => nodeText(child)).join("");
-}
-
 export function QuoteParagraph({ node, dir, children }: Readonly<ElementProps>) {
   const header = use(Header);
   const quotes = use(XAttributionScope)?.quotes;
@@ -41,14 +38,14 @@ export function QuoteParagraph({ node, dir, children }: Readonly<ElementProps>) 
   }
   return (
     <p dir="ltr">
-      <span hidden>{nodeText(anchor)}</span>
+      <span hidden>{textOf(anchor)}</span>
       <XPostByline
         author={quote.author}
         statusId={quote.id}
         postedAt={quote.postedAt}
         text={(header?.children ?? [])
           .filter((child) => child !== node && child.tagName !== "blockquote")
-          .map((child) => nodeText(child))
+          .map((child) => textOf(child))
           .join("")}
       />
     </p>

@@ -1,4 +1,4 @@
-import { createContext, use, useCallback, useMemo, useState } from "react";
+import { createContext, use, useMemo } from "react";
 import type { ReactNode } from "react";
 
 import { isImageRouteOf, keyOfFileRoute } from "../../../src/core/contract/file-keys.ts";
@@ -6,6 +6,7 @@ import type { ImageSize } from "../../../src/core/contract/image-size.ts";
 import type { SizedImage } from "../../../src/core/contract/item-image.ts";
 import { Mark } from "./Mark.tsx";
 import { Link } from "./ReaderLink.tsx";
+import { useFailedPicture } from "./use-failed-picture.ts";
 
 interface StoredImage {
   readonly size: ImageSize;
@@ -81,11 +82,7 @@ function StoredPicture({
   image,
   "data-highlights": highlights,
 }: Readonly<PictureAttributes & { href: string; image: StoredImage | undefined }>) {
-  const [failed, setFailed] = useState(false);
-
-  const fail = useCallback(() => {
-    setFailed(true);
-  }, []);
+  const { failed, fail } = useFailedPicture();
 
   const style = image === undefined ? undefined : { width: reservedWidth(image.size) };
 
