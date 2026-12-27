@@ -1,11 +1,10 @@
-import type { XCheckRunView } from "../src/core/contract/x-api-contract.ts";
 import { appliedResults } from "../src/features/x/core/x-check-apply.ts";
 import type { Applied } from "../src/features/x/core/x-check-apply.ts";
 import { underCheckLease } from "../src/features/x/core/x-check-lease.ts";
-import type { Fence } from "../src/features/x/core/x-check-state.ts";
+import type { CheckRow, Fence } from "../src/features/x/core/x-check-state.ts";
 import type { Instance } from "./instance.ts";
 
-type Counts = Readonly<Pick<XCheckRunView, "removed" | "refreshed">>;
+type Counts = Readonly<Pick<CheckRow, "removed" | "refreshed">>;
 
 interface CountedRun {
   readonly fence: Fence;

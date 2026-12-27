@@ -8,9 +8,9 @@ import {
   RESTORE_BIND_BYTES,
   RESTORE_FILE_ENTRIES,
 } from "../src/core/contract/restore-contract.ts";
-import type { RestoreStatus } from "../src/core/contract/restore-contract.ts";
 import { postTextKey } from "./file-store-fixtures.ts";
 import type { Instance } from "./instance.ts";
+import type { SettledStatus } from "./restore-fixtures.ts";
 import { recordLines, rootOf, withRecordLines, withoutEntry } from "./zip-fixtures.ts";
 import type { Entries } from "./zip-fixtures.ts";
 
@@ -86,7 +86,7 @@ function repairedInBoundUnits(instance: Instance, missingFiles: number): void {
 type Restore = (
   changed: Entries,
   prepare: (into: Instance) => Promise<void>,
-) => Promise<Readonly<Pick<Extract<RestoreStatus, { state: "done" }>, "missingFiles" | "files">>>;
+) => Promise<Readonly<Pick<SettledStatus<"done">, "missingFiles" | "files">>>;
 
 export async function missingTextRestored(
   entries: Entries,

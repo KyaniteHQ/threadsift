@@ -17,6 +17,11 @@ export function holdsFillAccess(): Promise<boolean> {
   return browser.permissions.contains(FILL_PERMISSIONS);
 }
 
-export function removalEndsFill({ origins, data_collection: data }: Readonly<Grant>): boolean {
+interface Removed {
+  readonly origins?: ReadonlyArray<string>;
+  readonly data_collection?: ReadonlyArray<string>;
+}
+
+export function removalEndsFill({ origins, data_collection: data }: Removed): boolean {
   return (origins ?? []).length > 0 || (data ?? []).length > 0;
 }

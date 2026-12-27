@@ -97,7 +97,7 @@ export function restoreStatus(instance: Instance): Promise<RestoreStatus> {
 
 type Settled = Exclude<RestoreStatus["state"], "uploading" | "running" | "cancelling">;
 
-type SettledStatus<State extends Settled> = Extract<RestoreStatus, { state: State }>;
+export type SettledStatus<State extends Settled> = Extract<RestoreStatus, { state: State }>;
 
 const isSettled =
   <State extends Settled>(states: ReadonlyArray<State>) =>
@@ -179,7 +179,7 @@ function releaseLibrary(instance: Instance): void {
 export async function whileHeld<Seen>(
   instance: Instance,
   run: () => Promise<Seen>,
-  state: Extract<Parameters<typeof holdLibrary>[1], "running" | "paused"> = "running",
+  state: Extract<RestoreRow["state"], "running" | "paused"> = "running",
 ): Promise<Seen> {
   assert.equal(
     instance.database.rowCount("restores"),
