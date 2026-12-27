@@ -172,19 +172,11 @@ const answerOf = (id: number, next: string | null) =>
     next,
   });
 
-describe("a Topic page the owner scrolls down", () => {
+describe("a Topic page the owner reads", () => {
   const page = reactPage();
   const route = { replace: () => {}, visit: 0 };
 
-  it("adds each further page once, in order, until no page is left", async (t) => {
-    answering(t, (path) => {
-      if (path.endsWith("cursor=third")) return Response.json(answerOf(1, null));
-
-      return Response.json(
-        path.endsWith("cursor=second") ? answerOf(2, "third") : answerOf(3, "second"),
-      );
-    });
-
+  async function opened() {
     const shown = vi.fn<(form: ReturnType<typeof useTopicPage>) => void>();
 
     function Topic() {
@@ -205,6 +197,36 @@ describe("a Topic page the owner scrolls down", () => {
       page,
       createElement(DatabaseContext, { value: DATABASE }, createElement(Library)),
     );
+
+    return { shown, close };
+  }
+
+  it("keeps its Items when the Overview press and the read after it both fail", async (t) => {
+    const answer = answering(t, () => Response.json(answerOf(1, null)));
+    const { shown, close } = await opened();
+    const state = () => lastDrawn(shown).state;
+
+    await until(() => state().status === "ready");
+    answer(() => Promise.reject(new Error("offline")));
+    lastDrawn(shown).writeOverview();
+    await until(() => {
+      const now = state();
+
+      return now.status === "ready" && now.overview.state === "failed";
+    });
+    await close();
+  });
+
+  it("adds each further page once, in order, until no page is left", async (t) => {
+    answering(t, (path) => {
+      if (path.endsWith("cursor=third")) return Response.json(answerOf(1, null));
+
+      return Response.json(
+        path.endsWith("cursor=second") ? answerOf(2, "third") : answerOf(3, "second"),
+      );
+    });
+
+    const { shown, close } = await opened();
     const listed = () => {
       const { state } = lastDrawn(shown);
 
