@@ -138,7 +138,11 @@ export async function runHttp<Result>(
 
 const EFFORT_PARAMETER = /(?:output_config\.|reasoning\.|reasoning_)effort|["'`]effort["'`]/iu;
 
-function refusesEffort(cause: unknown, effort: string | undefined): boolean {
+function refusesEffort(
+  cause: unknown,
+  call: APICallError | null,
+  effort: string | undefined,
+): boolean {
   if (effort === undefined) return false;
 
   if (InvalidArgumentError.isInstance(cause)) {
@@ -146,9 +150,9 @@ function refusesEffort(cause: unknown, effort: string | undefined): boolean {
   }
 
   return (
-    APICallError.isInstance(cause) &&
-    (cause.statusCode === 400 || cause.statusCode === 422) &&
-    EFFORT_PARAMETER.test(cause.message)
+    call !== null &&
+    (call.statusCode === 400 || call.statusCode === 422) &&
+    EFFORT_PARAMETER.test(call.message)
   );
 }
 
@@ -164,7 +168,7 @@ function executionRefusal(cause: unknown, { provider, effort }: Readonly<HttpAiC
     return refusedAi("wrong-key", call.statusCode);
   }
 
-  if (refusesEffort(cause, effort)) {
+  if (refusesEffort(cause, call, effort)) {
     return refusedAi("invalid-effort", call?.statusCode);
   }
 
