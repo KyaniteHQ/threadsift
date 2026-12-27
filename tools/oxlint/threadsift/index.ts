@@ -2,6 +2,7 @@ import { eslintCompatPlugin } from "@oxlint/plugins";
 
 import { ageHasAFloorRule } from "./rules/age-has-a-floor.ts";
 import { blockedSaysWhyRule } from "./rules/blocked-says-why.ts";
+import { boundedStorageRule } from "./rules/bounded-storage.ts";
 import { browserStorageRule } from "./rules/browser-storage.ts";
 import { busyButtonRule } from "./rules/busy-button.ts";
 import { checkedReadyRule } from "./rules/checked-ready.ts";
@@ -33,6 +34,7 @@ import { layerImportsRule } from "./rules/layer-imports.ts";
 import { lazyEntryRule } from "./rules/lazy-entry.ts";
 import { leavingExpiresRule } from "./rules/leaving-expires.ts";
 import { listMarkupRule } from "./rules/list-markup.ts";
+import { listRoleRule } from "./rules/list-role.ts";
 import { liveRegionRule } from "./rules/live-region.ts";
 import { lockedWhileSendingRule } from "./rules/locked-while-sending.ts";
 import { modalAwareKeysRule } from "./rules/modal-aware-keys.ts";
@@ -80,6 +82,7 @@ import { ticketedStateRule } from "./rules/ticketed-state.ts";
 import { toldStorageRule } from "./rules/told-storage.ts";
 import { traversalMarksItselfRule } from "./rules/traversal-marks-itself.ts";
 import { wholeAnswerRule } from "./rules/whole-answer.ts";
+import { wholePixelScrollRule } from "./rules/whole-pixel-scroll.ts";
 import { writeThenAwaitRule } from "./rules/write-then-await.ts";
 
 export default eslintCompatPlugin({
@@ -114,6 +117,7 @@ export default eslintCompatPlugin({
     "key-handler": keyHandlerRule,
     "late-answer": lateAnswerRule,
     "late-navigation": lateNavigationRule,
+    "bounded-storage": boundedStorageRule,
     "layer-imports": layerImportsRule,
     "lazy-entry": lazyEntryRule,
     "leaving-expires": leavingExpiresRule,
@@ -124,6 +128,7 @@ export default eslintCompatPlugin({
     "module-suspense": moduleSuspenseRule,
     "named-field": namedFieldRule,
     "native-refusal": nativeRefusalRule,
+    "list-role": listRoleRule,
     "no-await-before-rethrow": noAwaitBeforeRethrowRule,
     "no-clock-in-render": noClockInRenderRule,
     "no-comments": noCommentsRule,
@@ -166,5 +171,6 @@ export default eslintCompatPlugin({
     "traversal-marks-itself": traversalMarksItselfRule,
     "whole-answer": wholeAnswerRule,
     "write-then-await": writeThenAwaitRule,
+    "whole-pixel-scroll": wholePixelScrollRule,
   },
 });
