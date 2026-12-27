@@ -62,13 +62,13 @@ function targetOf(to: Touched, naming: string | undefined): string {
 class Search {
   private readonly graph: WriteGraph;
   private readonly answers: (unit: Unit) => boolean;
-  private readonly endsAt: (unit: Unit) => boolean;
+  private readonly endsAt: (unit: Unit, id: string) => boolean;
   private readonly known = new Map<string, boolean>();
 
   constructor(
     graph: WriteGraph,
     answers: (unit: Unit) => boolean,
-    endsAt: (unit: Unit) => boolean,
+    endsAt: (unit: Unit, id: string) => boolean,
   ) {
     this.graph = graph;
     this.answers = answers;
@@ -109,7 +109,7 @@ class Search {
       const unit = this.graph.units.get(id);
       const users = this.graph.users.get(id) ?? new Set();
 
-      if (unit !== undefined && (users.size === 0 || this.endsAt(unit))) {
+      if (unit !== undefined && (users.size === 0 || this.endsAt(unit, id))) {
         silent.add(id);
         continue;
       }
@@ -169,19 +169,16 @@ function judged(
   ];
 }
 
-function composes(unit: Unit): boolean {
-  return unit.composes;
-}
-
 export function staleDerived(
   graph: WriteGraph,
   { from, to, naming, because, unaffected }: Derivation,
 ): ReadonlyArray<string> {
   const target = targetOf(to, naming);
+  const endsAt = ({ composes }: Unit, id: string) => composes || Object.hasOwn(unaffected, id);
   const writers = new Search(
     graph,
     ({ writes }) => writes.some((write) => touches(write, to)),
-    composes,
+    endsAt,
   );
   const search =
     naming === undefined
@@ -190,7 +187,7 @@ export function staleDerived(
           graph,
           ({ calls }) =>
             calls.some(({ callee, names }) => names.has(naming) && writers.reaches(callee)),
-          composes,
+          endsAt,
         );
 
   const findings = findingsOf(graph, search, from).filter(({ write }) => !carries(write, to));
@@ -209,7 +206,7 @@ export function untoldQueue(
   const search = new Search(
     graph,
     ({ methods }) => calls.some((call) => methods.has(call)),
-    ({ runs }) => runs,
+    ({ runs }, id) => runs || Object.hasOwn(unaffected, id),
   );
 
   return judged(findingsOf(graph, search, due), unaffected, {

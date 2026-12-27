@@ -192,10 +192,7 @@ export const DERIVED_ROWS: {
       unaffected: {
         "src/core/jobs/job-engine.ts#claim": "a claim starts a job",
         "src/core/jobs/job-finish.ts#queueLater": "the job stays open and keeps its task",
-        "src/features/backup/core/export-run.ts#deleteExport": "an Export job has no task",
-        "src/features/backup/core/restore-cancel.ts#cancelledUnwritten":
-          "a Restore job has no task",
-        "src/features/backup/core/restore-cancel.ts#undoing": "a Restore job has no task",
+        "src/core/jobs/job-close.ts#closeRunJobs": "the job of an Export or a Restore has no task",
       },
     },
     {

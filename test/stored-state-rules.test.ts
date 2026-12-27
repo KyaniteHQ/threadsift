@@ -82,6 +82,29 @@ it("refuses an exemption that nothing needs", () => {
   ).toEqual([expect.stringContaining("lists src/recipes.ts#rename as unaffected")]);
 });
 
+it("follows a write in raw SQL", () => {
+  const graph =
+    graphOf(`export async function dropped({ db }, id) { await db.run(sql\`delete from \${recipes} where id = \${id}\`); }
+export async function renamed({ db }, title) { await db.run(sql\`update recipes set title = \${title}\`); }
+export async function redrawn({ db }) { await db.run(sql\`insert into \${cards} select id, title from \${recipes}\`); }`);
+
+  expect(staleDerived(graph, CARDS)).toEqual([
+    expect.stringMatching(/#dropped runs this delete of recipes/u),
+    expect.stringMatching(/#renamed runs this update of recipes/u),
+  ]);
+});
+
+it("exempts every caller of a write that leaves nothing stale", () => {
+  const graph = graphOf(`const drafted = (db, title) => ${RENAME};
+export async function first({ db }, title) { await db.batch([drafted(db, title)]); }
+export async function second({ db }, title) { await db.batch([drafted(db, title)]); }`);
+
+  expect(staleDerived(graph, CARDS)).toHaveLength(2);
+  expect(
+    staleDerived(graph, { ...CARDS, unaffected: { "src/recipes.ts#drafted": "no card yet" } }),
+  ).toEqual([]);
+});
+
 it.for([
   ["a local object", "const patch = { title }; await db.update(recipes).set(patch);"],
   ["a spread of one", "const patch = { title }; await db.update(recipes).set({ ...patch });"],

@@ -87,6 +87,9 @@ const TABLE_MAKERS = /^(?:sqliteTable|declinedPairs)$/u;
 
 const OPERATIONS: ReadonlySet<string> = new Set(["insert", "update", "delete"]);
 
+const RAW_WRITE =
+  /\b(insert|update|delete)\s+(?:or\s+\w+\s+)?(?:into\s+|from\s+)?(?:"?(\w+)"?(?!\w)|$)/giu;
+
 const STATEMENTS = /\b(?:BatchItem|JobWrites)\b/u;
 
 const MAX_DEPTH = 12;
@@ -667,6 +670,30 @@ class Reader {
     return true;
   }
 
+  private writtenRaw(place: Place, unit: Unit, { tag, quasi }: ESTree.TaggedTemplateExpression) {
+    if (tag.type !== "Identifier" || tag.name !== "sql") return;
+
+    for (const [index, { value, start }] of quasi.quasis.entries()) {
+      for (const [, verb = "", name] of value.raw.matchAll(RAW_WRITE)) {
+        const operation = verb.toLowerCase();
+        const table =
+          name === undefined
+            ? this.tableOf(place, quasi.expressions[index])
+            : (this.tableNames.get(name) ?? null);
+
+        if (table === null || !isOperation(operation)) continue;
+
+        unit.writes.push({
+          table,
+          operation,
+          columns: [operation === "update" ? UNKNOWN_COLUMN : ANY_COLUMN],
+          path: place.module.path,
+          line: place.module.text.slice(0, start).split("\n").length,
+        });
+      }
+    }
+  }
+
   private startsWrite(place: Place, node: Node): boolean {
     if (node.type !== "CallExpression" || node.callee.type !== "MemberExpression") return false;
 
@@ -811,6 +838,8 @@ class Reader {
 
       return;
     }
+
+    if (node.type === "TaggedTemplateExpression") this.writtenRaw(place, unit, node);
 
     if (node.type === "AwaitExpression") {
       unit.runs ||= this.startsWrite(place, unwrapped(node.argument));
