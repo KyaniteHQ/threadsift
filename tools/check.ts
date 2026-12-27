@@ -4,6 +4,7 @@ import { once } from "node:events";
 const CHAINS: ReadonlyArray<ReadonlyArray<string>> = [
   ["fmt:check"],
   ["check:extension", "lint"],
+  ["check:automation"],
   ["check:doc-refs"],
   ["check:core-layout"],
   ["check:stored-state"],

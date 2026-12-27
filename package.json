@@ -14,6 +14,7 @@
     "compare:results": "node tools/compare-results/compare.ts",
     "deploy": "cf deploy --force",
     "check": "node tools/check.ts",
+    "check:automation": "node tools/check-automation.ts",
     "check:core-layout": "node tools/check-core-layout.ts",
     "check:doc-refs": "node tools/doc-refs.ts",
     "check:extension": "pnpm --filter threadsift-extension run check",
@@ -90,7 +91,8 @@
     "tsrs": "7.1.0",
     "typescript": "7.1.2",
     "vite": "8.4.5",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "yaml": "2.9.1"
   },
   "engines": {
     "node": ">=26"
