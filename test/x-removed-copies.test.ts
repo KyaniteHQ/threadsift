@@ -12,6 +12,7 @@ import { chatModel } from "./chat-model.ts";
 import { readyExport } from "./export-restore-fixtures.ts";
 import { selectorIn } from "./highlight-selector.ts";
 import { Instance, SECRET_KEY } from "./instance.ts";
+import type { Json } from "./instance.ts";
 import { paste, until } from "./library-fixtures.ts";
 import { listening } from "./loopback-server.ts";
 import { AUTHOR, AUTHOR_ID, ROOT_ID, lookup, photo, post, searchPage } from "./x-api-fixtures.ts";
@@ -140,17 +141,36 @@ function answered(path: string, ends: Readonly<typeof LINKED>) {
 
 const TOPIC = "Backups";
 
+const EntriesSchema = z
+  .tuple([z.looseObject({ id: z.number() })])
+  .rest(z.looseObject({ id: z.number() }));
+
+const EntriesSentSchema = z.union([
+  z
+    .object({ candidates: EntriesSchema })
+    .transform(({ candidates }) => ({ kind: "candidates" as const, list: candidates })),
+  z
+    .object({ added: EntriesSchema })
+    .transform(({ added }) => ({ kind: "added" as const, list: added })),
+]);
+
+const sentEntries = (input: string) =>
+  input.startsWith('{"') && /"(?:candidates|added)":\[\{/u.test(input)
+    ? EntriesSentSchema.parse(JSON.parse(input))
+    : null;
+
 function repeating({ input }: Readonly<{ input: string }>) {
   const said = Object.values(PARTS).flatMap(({ words }) => (input.includes(words) ? [words] : []));
   const [first = "Nothing said"] = said;
-  const candidate = /"candidates":\[\{"id":(\d+)/u.exec(input)?.[1];
+  const entries = sentEntries(input);
 
-  if (candidate !== undefined) return { picks: [{ item: Number(candidate), reason: first }] };
+  if (entries !== null) {
+    const { id } =
+      entries.list.find((entry) => JSON.stringify(entry).includes(first)) ?? entries.list[0];
 
-  const added = /"added":\[\{"id":(\d+)/u.exec(input)?.[1];
-
-  if (added !== undefined) {
-    return { lines: [{ text: first, items: [Number(added)] }], unchanged: false };
+    return entries.kind === "candidates"
+      ? { picks: [{ item: id, reason: first }] }
+      : { lines: [{ text: first, items: [id] }], unchanged: false };
   }
 
   return {
@@ -190,6 +210,8 @@ async function readAndDigested(t: TestContext, ends = UNLINKED) {
     model: "offline",
     key: "not-used",
   });
+  await idle(instance);
+  await paste(instance, "later", { title: "Later", topic: TOPIC, tags: ["backups"] });
   await idle(instance);
   await readyExport(instance);
 
@@ -304,10 +326,11 @@ async function faultsOf(
   ];
 }
 
-function withoutTheQuote() {
+async function readWithoutTheQuote(t: TestContext, digest: Json = null) {
+  const instance = await readAndDigested(t);
   const { own, followUp, kept, plain } = PARTS;
-
-  return {
+  const { saved } = xClient(instance);
+  const read = {
     url: LINK,
     content: JSON.stringify(
       thread(
@@ -320,6 +343,19 @@ function withoutTheQuote() {
       ),
     ),
   };
+
+  instance.database.exec("delete from settings");
+  await saved(read);
+  await idle(instance);
+
+  if (digest !== null) {
+    await saved({ ...read, digest });
+    await idle(instance);
+  }
+
+  assert.ok((await placesOf(instance, ["quoted"])).includes("highlights.exact"));
+
+  return instance;
 }
 
 describe("an X post that X reports gone", () => {
@@ -344,18 +380,14 @@ describe("an X post that X reports gone", () => {
     assert.deepEqual(await faultsOf(instance, ["plain", "kept"]), []);
   });
 
-  it("leaves no copy of a quoted post that a later read left out, also after a newer Digest", async (t) => {
-    const instance = await readAndDigested(t);
-    const { saved } = xClient(instance);
+  it("leaves no copy of a quoted post that a later read left out", async (t) => {
+    assert.deepEqual(await faultsOf(await readWithoutTheQuote(t), ["quoted"]), []);
+  });
 
-    instance.database.exec("delete from settings");
-    await saved(withoutTheQuote());
-    await idle(instance);
-    assert.ok((await storedPostIds(instance.core.db)).includes(PARTS.quoted.id));
-    await saved({ ...withoutTheQuote(), digest: { ...DIGEST, topic: TOPIC, keptComments: [] } });
-    await idle(instance);
-    assert.ok((await placesOf(instance, ["quoted"])).includes("highlights.exact"));
-    assert.deepEqual(await faultsOf(instance, ["quoted"]), []);
+  it("leaves no copy of a quoted post that a later read and a newer Digest left out", async (t) => {
+    const digest = { ...DIGEST, topic: TOPIC, keptComments: [] };
+
+    assert.deepEqual(await faultsOf(await readWithoutTheQuote(t, digest), ["quoted"]), []);
   });
 
   it("keeps the Highlights on posts whose links another post defines", async (t) => {
