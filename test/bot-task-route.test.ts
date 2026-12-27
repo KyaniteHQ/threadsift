@@ -30,7 +30,10 @@ describe("the result route answers each status of its contract and writes nothin
     retireTasks(instance);
   });
 
-  afterAll(() => instance.close());
+  afterAll(async () => {
+    retireTasks(instance);
+    await instance.close();
+  });
 
   it("stores an accepted answer on the task, leaves it running and makes the owning job due", async () => {
     const task = await fresh();

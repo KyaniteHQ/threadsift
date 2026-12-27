@@ -1,3 +1,5 @@
+import assert from "node:assert/strict";
+
 import type { z } from "zod";
 
 import { tick } from "../src/core/compose/tick.ts";
@@ -20,6 +22,7 @@ import {
 } from "./instance-database.ts";
 import { libraryHeader, ownerSessionCookie, sessionPair } from "./instance-session.ts";
 import { until } from "./library-fixtures.ts";
+import { unsettledIn } from "./settled-state.ts";
 
 export const SETUP_CODE = "s".repeat(32);
 
@@ -199,8 +202,12 @@ export class Instance {
     return tick(this.ports);
   }
 
-  close(): Promise<void> {
-    return this.shutdown();
+  async close(): Promise<void> {
+    const unsettled = unsettledIn(this.databaseFile);
+
+    await this.shutdown();
+
+    assert.deepEqual(unsettled, []);
   }
 
   async send(
