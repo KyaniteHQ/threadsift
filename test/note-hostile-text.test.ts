@@ -83,19 +83,18 @@ const NOTE: ItemNoteInput = {
 const noteOf = (fields: Readonly<Partial<ItemNoteInput>>) =>
   itemNote({ ...NOTE, ...fields }, { links: [], omittedImages: [] });
 
-const commentsWith = (body: string): ItemNoteInput["comments"] => [
-  {
+const commentsWith = (body: string): ItemNoteInput["comments"] =>
+  [0, 1].map((depth) => ({
     kind: "comment",
-    id: "a",
+    id: String(depth),
     parentId: null,
-    depth: 1,
+    depth,
     author: "someone",
     byAuthor: false,
     body,
     postedAt: null,
     points: null,
-  },
-];
+  }));
 
 const TITLE = "Another title";
 
