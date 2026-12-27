@@ -1,6 +1,7 @@
 import { defineRule } from "@oxlint/plugins";
-import type { ESTree } from "@oxlint/plugins";
+import type { Context, ESTree } from "@oxlint/plugins";
 
+import { isParameter } from "../shared/bindings.ts";
 import {
   calledMethod,
   childrenOf,
@@ -137,6 +138,20 @@ function spreadsResult(call: ESTree.CallExpression, self: Callable): boolean {
   );
 }
 
+function copiesFound(context: Context, call: ESTree.CallExpression): boolean {
+  return call.arguments.some(
+    (passed) =>
+      (passed.type === "ArrayExpression" &&
+        passed.elements.some(
+          (each) => each?.type === "SpreadElement" && isParameter(context, each.argument),
+        )) ||
+      (passed.type === "CallExpression" &&
+        passed.callee.type === "MemberExpression" &&
+        propertyOf(passed.callee) === "concat" &&
+        isParameter(context, passed.callee.object)),
+  );
+}
+
 export const loopOverPagesRule = defineRule({
   meta: {
     type: "problem",
@@ -159,8 +174,9 @@ export const loopOverPagesRule = defineRule({
 
         if (isLastPage(call, self)) context.report({ node: call, messageId: "page" });
         else if (
-          (takesRest(call, self) || isOnlySelfCall(call, self)) &&
-          spreadsResult(call, self)
+          (isOnlySelfCall(call, self) &&
+            (spreadsResult(call, self) || copiesFound(context, call))) ||
+          (takesRest(call, self) && spreadsResult(call, self))
         ) {
           context.report({ node: call, messageId: "element" });
         }

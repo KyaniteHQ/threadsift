@@ -70,6 +70,8 @@ checkRule("loop-over-pages", loopOverPagesRule, {
       "async function rows(at) { const page = await read(at); return page.next === null ? page.rows : [...page.rows, ...(await rows(page.next))]; }",
       "async function rows(at) { const page = await read(at); const later = await rows(page.next); return [...page.rows, ...later]; }",
       "const rows = async (at) => { const page = await read(at); return page.rows.concat(await rows(page.next)); };",
+      "async function rows(at, found = []) { const page = await read(at); return page.next === null ? found : rows(page.next, [...found, ...page.rows]); }",
+      "async function rows(at, found) { const page = await read(at); return page.next === null ? found : await rows(page.next, found.concat(page.rows)); }",
     ],
   },
 });
@@ -200,6 +202,8 @@ checkRule("safe-listeners", safeListenersRule, {
       SPAWN + " setTimeout(() => answer(output), 0);",
       SPAWN +
         ' const child = spawn("git"); child.once("error", fail); child.on("exit", () => answer(output));',
+      SPAWN +
+        ' const child = spawn("git"); child.once("error", fail); child.on("exit", () => answer(output)); server.on("close", stop);',
     ],
   },
 });
@@ -237,6 +241,7 @@ checkRule("kept-promise", keptPromiseRule, {
       "let tree: Promise<Tree> | null = null; const read = () => { if (tree === null) tree = loadTree(); return tree; };",
       "class Trees { private tree: Promise<Tree> | undefined; read() { return (this.tree ??= loadTree()); } }",
       "const pages = new Map<string, Promise<Page>>(); const read = (at) => { pages.set(at, load(at)); };",
+      "let kept: Promise<string> | undefined; const read = () => (kept ??= load().then((page) => page.text));",
     ],
   },
 });

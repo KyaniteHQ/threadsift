@@ -16,7 +16,7 @@ type Node = ESTree.Node;
 
 const CLASSES: ReadonlySet<string> = new Set(["ClassBody"]);
 
-const SETTLERS: ReadonlySet<string | null> = new Set(["catch", "finally", "then"]);
+const SETTLERS: ReadonlySet<string | null> = new Set(["catch", "finally"]);
 
 function namesPromise(node: Node | null | undefined): boolean {
   return (
@@ -80,13 +80,21 @@ function outlivesCall(holder: Node | null, use: Node): boolean {
   return enclosing(holder, FUNCTIONS) !== enclosing(use, FUNCTIONS);
 }
 
+function seesRejection(call: Node): boolean {
+  if (call.type !== "CallExpression") return false;
+
+  const method = calledMethod(call);
+
+  return SETTLERS.has(method) || (method === "then" && call.arguments.length > 1);
+}
+
 function settles(context: Context, value: Node, scope: Node | null): boolean {
-  if (someWithin(value, (inner) => SETTLERS.has(calledMethod(inner)))) return true;
+  if (someWithin(value, seesRejection)) return true;
 
   const made = resolved(context, value);
 
   if (made !== value) {
-    if (someWithin(made, (inner) => SETTLERS.has(calledMethod(inner)))) return true;
+    if (someWithin(made, seesRejection)) return true;
 
     const name = value.type === "Identifier" ? value.name : null;
 
@@ -96,7 +104,7 @@ function settles(context: Context, value: Node, scope: Node | null): boolean {
         scope,
         (inner) =>
           inner.type === "CallExpression" &&
-          SETTLERS.has(calledMethod(inner)) &&
+          seesRejection(inner) &&
           inner.callee.type === "MemberExpression" &&
           inner.callee.object.type === "Identifier" &&
           inner.callee.object.name === name,

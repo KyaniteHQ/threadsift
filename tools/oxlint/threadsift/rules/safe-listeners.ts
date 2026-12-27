@@ -45,6 +45,18 @@ function listensFor(call: Node, name: string): boolean {
   return event?.type === "Literal" && event.value === name;
 }
 
+function closesToo(context: Context, exit: ESTree.CallExpression): boolean {
+  const listened = (call: Node): string | null =>
+    call.type === "CallExpression" && call.callee.type === "MemberExpression"
+      ? context.sourceCode.getText(call.callee.object)
+      : null;
+
+  return someWithin(
+    enclosing(exit, HOLDERS) ?? context.sourceCode.ast,
+    (each) => listensFor(each, "close") && listened(each) === listened(exit),
+  );
+}
+
 function waitsOneTurn(call: ESTree.CallExpression): boolean {
   const name = call.callee.type === "Identifier" ? call.callee.name : propertyOf(call.callee);
   const [, delay] = call.arguments;
@@ -193,9 +205,7 @@ export const safeListenersRule = defineRule({
 
         if (
           ownsProcess &&
-          (waitsOneTurn(call) ||
-            (listensFor(call, "exit") &&
-              !someWithin(context.sourceCode.ast, (each) => listensFor(each, "close"))))
+          (waitsOneTurn(call) || (listensFor(call, "exit") && !closesToo(context, call)))
         ) {
           context.report({ node: call, messageId: "turn" });
         }
