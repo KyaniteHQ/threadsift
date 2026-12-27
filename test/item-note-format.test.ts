@@ -236,6 +236,10 @@ Use &#37;&#37;cell magic&#37;&#37; in notebooks.
   );
 });
 
+it("leaves out the heading of a post whose text is blank", () => {
+  assert.equal(noteBodyOf("Short.", " \n "), "## Summary\n\nShort.\n");
+});
+
 it("names a note file by its title in any script, cut at 80 characters and 240 bytes", () => {
   const names: ReadonlyArray<readonly [string | null, string]> = [
     ["Backing up: SQLite, safely!", "backing-up-sqlite-safely"],
