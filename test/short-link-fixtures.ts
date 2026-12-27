@@ -51,6 +51,11 @@ export const fetchesAt = (instance: Instance, itemId: number, address: string) =
 const aliasOf = (instance: Instance, short: string): Promise<AliasedItem | undefined> =>
   aliasedItem(instance.core.db, parseLink(short).normalizedUrl);
 
+const withoutJobRuns = (instance: Instance) => ({
+  ...instance.core,
+  jobs: { wake: () => {}, enqueue: () => Promise.resolve() },
+});
+
 export const firstResolved = (
   instance: Instance,
   short: string,
@@ -58,7 +63,7 @@ export const firstResolved = (
   address = target,
   existing: Existing = "refresh",
 ) =>
-  saveResolved(instance.core, {
+  saveResolved(withoutJobRuns(instance), {
     shortLink: parseLink(short).normalizedUrl,
     paste: { originalUrl: short, address, digest: undefined, addedByToken: null },
     link: parseLink(target),
@@ -79,7 +84,6 @@ export async function stagedStaleAlias(instance: Instance, short: string) {
   const saved = await firstResolved(instance, short, share);
 
   assert.ok(saved !== null && saved.created, "the share link saves an Item");
-  await instance.settledItem(saved.item.id);
   instance.database.exec("update items set reading_progress = 40 where id = ?", saved.item.id);
 
   return { share, id: saved.item.id };
@@ -99,7 +103,7 @@ const repastedFrom = (
   existing: Existing = "refresh",
 ) =>
   saveResolution(
-    instance.core,
+    withoutJobRuns(instance),
     { pasted: short, digest: undefined, existing, addedByToken: null },
     resolution,
     known,

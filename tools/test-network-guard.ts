@@ -1,7 +1,7 @@
 import { Socket, isIP } from "node:net";
 import { hostname } from "node:os";
 
-import { afterEach } from "vitest";
+import { afterEach, beforeAll } from "vitest";
 import { z } from "zod";
 
 import { isExternalAddress, isRefusedHost } from "../src/core/contract/addresses.ts";
@@ -63,12 +63,15 @@ const connect = ConnectSchema.parse(
 );
 const refusedHosts = connect.refusedHosts ?? refuseOutsideHosts(connect);
 
-afterEach(() => {
+function failForRefusedHosts(): void {
   const hosts = refusedHosts.splice(0);
 
   if (hosts.length > 0) {
     throw new Error(
-      `This test, or one before it in the same worker, asked ${[...new Set(hosts)].join(", ")}, which is outside this machine. Answer the request with outsideServer, or supply the page with the Paste.`,
+      `This test, or one before it in this file, asked ${[...new Set(hosts)].join(", ")}, which is outside this machine. Answer the request with outsideServer, or supply the page with the Paste.`,
     );
   }
-});
+}
+
+beforeAll(() => failForRefusedHosts);
+afterEach(failForRefusedHosts);
