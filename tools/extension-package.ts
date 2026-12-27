@@ -43,6 +43,8 @@ const LintSchema = z.object({
 
 class StepFailed extends Error {}
 
+const STEP_MS = 10 * 60_000;
+
 interface Spawn {
   readonly cwd: string;
   readonly env?: Readonly<Record<string, string>>;
@@ -60,6 +62,7 @@ function spawned(command: string, args: ReadonlyArray<string>, options: Spawn): 
   const result = spawnSync(command, args, {
     encoding: "utf8",
     maxBuffer: 64 * 1024 ** 2,
+    timeout: STEP_MS,
     ...options,
   });
 

@@ -7,6 +7,7 @@ import type { Version } from "./release-versions.ts";
 
 const MIGRATION_FILES = ":(glob)migrations/*.sql";
 const TAG_REF = /^refs\/tags\/([^^]+)(\^\{\})?$/u;
+const CALL_MS = 10 * 60_000;
 const FailedCallSchema = z.object({ stderr: z.string() });
 
 export interface ReleaseTag {
@@ -32,6 +33,7 @@ export function call(
       input: options.input ?? "",
       env: { ...process.env, ...options.env },
       stdio: ["pipe", "pipe", "pipe"],
+      timeout: CALL_MS,
     });
     return options.raw === true ? output : output.trim();
   } catch (error) {
@@ -79,7 +81,10 @@ export function remoteBranch(branch: string): string | undefined {
 }
 
 function hasCommit(commit: string): boolean {
-  return spawnSync("git", ["cat-file", "-e", `${commit}^{commit}`], { cwd: ROOT }).status === 0;
+  return (
+    spawnSync("git", ["cat-file", "-e", `${commit}^{commit}`], { cwd: ROOT, timeout: CALL_MS })
+      .status === 0
+  );
 }
 
 export function fetchTag(tag: ReleaseTag): void {

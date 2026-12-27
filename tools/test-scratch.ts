@@ -30,6 +30,7 @@ async function removeAbandonedScratch(): Promise<void> {
 }
 
 function newFolder(root: string): Promise<string> {
+  // oxlint-disable-next-line threadsift/tool-cleanup -- Vitest runs the teardown on a signal, and a later run removes what is left.
   return mkdtemp(join(root, SCRATCH_PREFIX));
 }
 

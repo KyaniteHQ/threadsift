@@ -7,6 +7,8 @@ import { withCleanup } from "../../src/core/kernel/failure-log.ts";
 import { resources } from "./resources.ts";
 import type { Resources } from "./resources.ts";
 
+const BUILD_MS = 10 * 60_000;
+
 const SIGNAL_EXITS = { SIGINT: 130, SIGTERM: 143 } as const;
 
 export function untilStopped(): Promise<void> {
@@ -23,6 +25,7 @@ export function buildApp(root: string): void {
   execFileSync("pnpm", ["run", "build:web"], {
     cwd: root,
     stdio: ["ignore", process.stderr, "inherit"],
+    timeout: BUILD_MS,
   });
 }
 

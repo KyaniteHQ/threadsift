@@ -5,73 +5,132 @@ import { calledMethod, FUNCTIONS, propertyOf, someWithin } from "./tree.ts";
 
 type Node = ESTree.Node;
 type Name = Extract<Node, { type: "Identifier" }>;
+type Call = ESTree.CallExpression;
 
 const MAX_CALL_DEPTH = 3;
+const MAX_NAME_DEPTH = 4;
+const CHILD_PROCESS: ReadonlySet<string> = new Set(["node:child_process"]);
+const PAUSES: ReadonlySet<string> = new Set(["node:timers/promises"]);
+const WHOLE_MODULES: ReadonlySet<string> = new Set([
+  "ImportDefaultSpecifier",
+  "ImportNamespaceSpecifier",
+]);
 
-export function isGlobalCall(context: Context, call: ESTree.CallExpression, name: string): boolean {
-  return (
-    call.callee.type === "Identifier" &&
-    call.callee.name === name &&
-    definitionOf(context, call.callee) === null
-  );
-}
+export function unwrapped(node: Node): Node {
+  if (node.type === "AwaitExpression") return unwrapped(node.argument);
 
-export function importedCall(
-  context: Context,
-  call: ESTree.CallExpression,
-  modules: ReadonlySet<string>,
-): string | null {
-  if (call.callee.type !== "Identifier") return null;
-
-  const definition = definitionOf(context, call.callee);
-
-  if (definition?.parent?.type !== "ImportDeclaration") return null;
-
-  const { node, parent } = definition;
-
-  return modules.has(parent.source.value) &&
-    node.type === "ImportSpecifier" &&
-    node.imported.type === "Identifier"
-    ? node.imported.name
-    : null;
+  return node.type === "ChainExpression" ||
+    node.type === "ParenthesizedExpression" ||
+    node.type === "TSAsExpression" ||
+    node.type === "TSNonNullExpression" ||
+    node.type === "TSSatisfiesExpression"
+    ? unwrapped(node.expression)
+    : node;
 }
 
 export function initOf(context: Context, name: Name): Node | null {
   const definition = definitionOf(context, name);
 
-  return definition?.node.type === "VariableDeclarator" ? definition.node.init : null;
+  return definition?.node.type === "VariableDeclarator" && definition.node.id.type === "Identifier"
+    ? definition.node.init
+    : null;
 }
 
-export function holdsKey(
-  context: Context,
-  value: Node | undefined,
-  keys: ReadonlySet<string>,
-): boolean {
-  if (value === undefined) return false;
+export function sourceOf(context: Context, node: Node, depth = MAX_NAME_DEPTH): Node {
+  const bare = unwrapped(node);
+  const init = bare.type === "Identifier" && depth > 0 ? initOf(context, bare) : null;
 
-  if (value.type === "Identifier") {
-    const init = initOf(context, value);
+  return init === null ? bare : sourceOf(context, init, depth - 1);
+}
 
-    return init?.type === "ObjectExpression" && holdsKey(context, init, keys);
+export function isGlobalCall(context: Context, call: Call, name: string): boolean {
+  const { callee } = call;
+
+  if (callee.type === "Identifier") {
+    return callee.name === name && definitionOf(context, callee) === null;
   }
 
   return (
-    value.type === "ObjectExpression" &&
-    value.properties.some((property) =>
-      property.type === "SpreadElement"
-        ? holdsKey(context, property.argument, keys)
-        : property.key.type === "Identifier" && keys.has(property.key.name),
-    )
+    propertyOf(callee) === name &&
+    callee.type === "MemberExpression" &&
+    callee.object.type === "Identifier" &&
+    callee.object.name === "globalThis"
   );
 }
 
-function bodyOf(context: Context, callee: Name): Node | null {
-  const held = definitionOf(context, callee)?.node;
+function importedName(context: Context, callee: Node, modules: ReadonlySet<string>): string | null {
+  const member = callee.type === "MemberExpression" ? callee : null;
+  const name = member?.object ?? callee;
 
-  if (held === undefined) return null;
-  if (FUNCTIONS.has(held.type)) return held;
+  if (name.type !== "Identifier") return null;
 
-  const init = held.type === "VariableDeclarator" ? held.init : null;
+  const definition = definitionOf(context, name);
+
+  if (definition?.parent?.type !== "ImportDeclaration") return null;
+  if (!modules.has(definition.parent.source.value)) return null;
+  if (member !== null) return WHOLE_MODULES.has(definition.node.type) ? propertyOf(member) : null;
+
+  return definition.node.type === "ImportSpecifier" &&
+    definition.node.imported.type === "Identifier"
+    ? definition.node.imported.name
+    : null;
+}
+
+export function importedCall(
+  context: Context,
+  call: Call,
+  modules: ReadonlySet<string>,
+): string | null {
+  const direct = importedName(context, call.callee, modules);
+
+  if (direct !== null || call.callee.type !== "Identifier") return direct;
+
+  const made = sourceOf(context, call.callee);
+  const [wrapped] = made.type === "CallExpression" ? made.arguments : [];
+
+  return made.type === "CallExpression" &&
+    wrapped !== undefined &&
+    made.callee.type === "Identifier" &&
+    made.callee.name === "promisify"
+    ? importedName(context, wrapped, modules)
+    : null;
+}
+
+export const childCall = (context: Context, call: Call): string | null =>
+  importedCall(context, call, CHILD_PROCESS);
+
+export function valueIn(context: Context, value: Node | undefined, key: string): Node | null {
+  if (value === undefined) return null;
+
+  const object = sourceOf(context, value);
+
+  if (object.type !== "ObjectExpression") return null;
+
+  for (const property of object.properties.toReversed()) {
+    if (property.type === "SpreadElement") {
+      const spread = valueIn(context, property.argument, key);
+
+      if (spread !== null) return spread;
+    } else if (
+      (property.key.type === "Identifier" && property.key.name === key) ||
+      (property.key.type === "Literal" && property.key.value === key)
+    ) {
+      return property.value;
+    }
+  }
+
+  return null;
+}
+
+export function bodyOf(context: Context, callee: Node): Node | null {
+  if (FUNCTIONS.has(callee.type)) return callee;
+  if (callee.type !== "Identifier") return null;
+
+  const definition = definitionOf(context, callee);
+
+  if (definition?.type === "FunctionName") return definition.node;
+
+  const init = initOf(context, callee);
 
   return init !== null && FUNCTIONS.has(init.type) ? init : null;
 }
@@ -79,7 +138,7 @@ function bodyOf(context: Context, callee: Name): Node | null {
 export function reaches(
   context: Context,
   start: Node,
-  matches: (call: ESTree.CallExpression) => boolean,
+  matches: (call: Call) => boolean,
   depth = MAX_CALL_DEPTH,
 ): boolean {
   return someWithin(start, (inner) => {
@@ -93,23 +152,76 @@ export function reaches(
   });
 }
 
-export const isKill = (call: ESTree.CallExpression): boolean => calledMethod(call) === "kill";
+const isTimer = (context: Context, call: Call): boolean =>
+  isGlobalCall(context, call, "setTimeout") ||
+  importedCall(context, call, new Set(["node:timers"])) === "setTimeout";
 
-export function isPause(context: Context, call: ESTree.CallExpression): boolean {
-  if (importedCall(context, call, new Set(["node:timers/promises"])) === "setTimeout") return true;
-  if (call.callee.type !== "Identifier") return false;
+export function timerReaches(context: Context, matches: (call: Call) => boolean): boolean {
+  return someWithin(context.sourceCode.ast, (inner) => {
+    if (inner.type !== "CallExpression" || !isTimer(context, inner)) return false;
 
-  const body = bodyOf(context, call.callee);
+    const [run] = inner.arguments;
+    const body = run === undefined ? null : bodyOf(context, run);
+
+    return body !== null && reaches(context, body, matches);
+  });
+}
+
+export function receiverOf(call: Call): string | null {
+  const { callee } = call;
+
+  return callee.type === "MemberExpression" && callee.object.type === "Identifier"
+    ? callee.object.name
+    : null;
+}
+
+export function isKill(call: Call): boolean {
+  const asked = call.arguments.at(-1);
+
+  return (
+    calledMethod(call) === "kill" &&
+    !(call.arguments.length === 2 && asked?.type === "Literal" && asked.value === 0)
+  );
+}
+
+function isPlainPause(node: Node): boolean {
+  if (node.type !== "NewExpression" || node.callee.type !== "Identifier") return false;
+  if (node.callee.name !== "Promise") return false;
+
+  const [executor] = node.arguments;
+
+  if (executor === undefined || !("body" in executor) || executor.body === null) return false;
+
+  const body: Node | undefined =
+    "type" in executor.body && executor.body.type === "BlockStatement"
+      ? executor.body.body.at(-1)
+      : executor.body;
+  const only = body?.type === "ExpressionStatement" ? body.expression : body;
+  const alone =
+    "type" in executor.body &&
+    (executor.body.type !== "BlockStatement" || executor.body.body.length === 1);
+
+  return (
+    alone &&
+    only?.type === "CallExpression" &&
+    only.callee.type === "Identifier" &&
+    only.callee.name === "setTimeout"
+  );
+}
+
+export function isPause(context: Context, node: Node): boolean {
+  if (isPlainPause(node)) return true;
+  if (node.type !== "CallExpression") return false;
+  if (importedCall(context, node, PAUSES) === "setTimeout") return true;
+
+  const body = bodyOf(context, node.callee);
 
   return (
     body !== null &&
-    someWithin(
-      body,
-      (inner) =>
-        inner.type === "CallExpression" &&
-        inner.callee.type === "Identifier" &&
-        inner.callee.name === "setTimeout",
-    ) &&
-    !someWithin(body, (inner) => propertyOf(inner) === "race")
+    "body" in body &&
+    body.body !== null &&
+    "type" in body.body &&
+    (body.body.type !== "BlockStatement" || body.body.body.length === 1) &&
+    someWithin(body.body, (inner) => isPlainPause(inner))
   );
 }

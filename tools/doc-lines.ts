@@ -5,6 +5,8 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
+const GIT_MS = 30_000;
+
 const EXCLUDED_DOCS: ReadonlyArray<string> = [
   "CHANGELOG.md",
   "bot/CHANGELOG.md",
@@ -57,6 +59,7 @@ function runGit(args: ReadonlyArray<string>): string {
     cwd: ROOT,
     encoding: "utf8",
     maxBuffer: 256 * 1024 * 1024,
+    timeout: GIT_MS,
   });
 
   if (result.status !== 0) {
@@ -254,6 +257,7 @@ export function escapeRegExp(text: string): string {
 export function isIgnored(path: string): boolean {
   return [path, `${path}/`].some(
     (candidate) =>
-      spawnSync("git", ["check-ignore", "-q", "--", candidate], { cwd: ROOT }).status === 0,
+      spawnSync("git", ["check-ignore", "-q", "--", candidate], { cwd: ROOT, timeout: GIT_MS })
+        .status === 0,
   );
 }

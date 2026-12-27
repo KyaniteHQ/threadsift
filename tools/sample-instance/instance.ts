@@ -119,6 +119,7 @@ function spawnServer(root: string, scratch: string, code: string): Server {
 
   let stderr = "";
   let port: string | null = null;
+  let failure: string | null = null;
 
   child.stderr.setEncoding("utf8");
   child.stderr.on("data", (chunk: string) => {
@@ -130,16 +131,21 @@ function spawnServer(root: string, scratch: string, code: string): Server {
     child.once("exit", () => {
       resolve();
     });
+    child.once("error", ({ message }) => {
+      failure = message;
+      resolve();
+    });
   });
 
   return {
     port: () => port,
     exited: () =>
-      child.exitCode === null && child.signalCode === null
+      failure ??
+      (child.exitCode === null && child.signalCode === null
         ? null
-        : `Exit ${String(child.exitCode ?? child.signalCode)}. ${withoutSetupCode(stderr)}`,
+        : `Exit ${String(child.exitCode ?? child.signalCode)}. ${withoutSetupCode(stderr)}`),
     stop: async () => {
-      if (child.exitCode !== null || child.signalCode !== null) return;
+      if (failure !== null || child.exitCode !== null || child.signalCode !== null) return;
 
       child.kill("SIGTERM");
 

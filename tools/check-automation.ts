@@ -13,6 +13,8 @@ import { workflowProblems } from "./workflow-rules.ts";
 
 const root = new URL("../", import.meta.url);
 
+const LIST_MS = 30_000;
+
 const ProjectSchema = z.object({
   extends: z.string().optional(),
   include: z.array(z.string()).default(["**/*"]),
@@ -31,7 +33,11 @@ const sourcesOf = (...patterns: ReadonlyArray<string>): ReadonlyArray<Source> =>
     .map((path) => ({ path, text: textOf(path) }));
 
 const tracked = new Set(
-  execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8" })
+  execFileSync("git", ["ls-files", "-z"], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: LIST_MS,
+  })
     .split("\0")
     .filter((path) => path !== "" && existsSync(new URL(path, root))),
 );
