@@ -16,7 +16,9 @@ const RowSchema = z.record(z.string(), z.unknown());
 const ColumnSchema = z.object({ table: z.string(), name: z.string() });
 
 const IDS =
-  "select kept.name as \"table\", held.name from sqlite_schema as kept, pragma_table_info(kept.name) as held where kept.type = 'table' and ((held.pk = 1 and lower(held.type) = 'integer') or held.name in (select \"from\" from pragma_foreign_key_list(kept.name)))";
+  "select kept.name as \"table\", held.name, kept.name as numbered from sqlite_schema as kept, pragma_table_info(kept.name) as held where kept.type = 'table' and held.pk = 1 and held.name = 'id' and lower(held.type) = 'integer' union select kept.name, link.\"from\", link.\"table\" from sqlite_schema as kept, pragma_foreign_key_list(kept.name) as link where kept.type = 'table' and link.\"to\" = 'id'";
+
+const IdSchema = ColumnSchema.extend({ numbered: z.string() });
 
 const TEXTS =
   "select kept.name as \"table\", held.name from sqlite_schema as kept, pragma_table_info(kept.name) as held where kept.name in ('highlights', 'notes', 'tags', 'topics') and lower(held.type) = 'text'";
@@ -122,7 +124,7 @@ async function faultsOf(zip: Uint8Array): Promise<ReadonlyArray<string> | null> 
 describe("a Restore of a zip that no Export wrote", () => {
   let source: Instance;
   let entries: Entries;
-  let ids: ReadonlySet<string>;
+  let ids: ReadonlyArray<z.infer<typeof IdSchema>>;
   let texts: ReadonlyArray<z.infer<typeof ColumnSchema>>;
 
   beforeAll(async () => {
@@ -135,9 +137,7 @@ describe("a Restore of a zip that no Export wrote", () => {
     await source.send("POST", "/api/items", { url: "https://example.com/pictured" });
     await source.settledItem(3);
     entries = await entriesOf(await exportedZip(source));
-    ids = new Set(
-      source.database.rows(ColumnSchema, IDS).map(({ table, name }) => `${table}.${name}`),
-    );
+    ids = source.database.rows(IdSchema, IDS);
     texts = source.database.rows(ColumnSchema, TEXTS);
     await site.stop();
   });
@@ -149,17 +149,41 @@ describe("a Restore of a zip that no Export wrote", () => {
   });
 
   it("refuses ids that start at 0, or keeps them", async () => {
-    const lowered = withRows(entries, (table, row) => {
-      const cells = Object.entries(row).map(([name, cell]) => [
-        name,
-        typeof cell === "number" && ids.has(`${table}.${name}`) ? cell - 1 : cell,
-      ]);
+    const faults: Array<string> = [];
+    const changed: Array<string> = [];
 
-      return RowSchema.parse(JSON.parse(oneLower(JSON.stringify(Object.fromEntries(cells)))));
-    });
-    const renamed = new Map(Array.from(lowered, ([name, bytes]) => [oneLower(name), bytes]));
+    for (const numbered of new Set(ids.map((id) => id.numbered))) {
+      const columns = new Set(
+        ids.filter((id) => id.numbered === numbered).map(({ table, name }) => `${table}.${name}`),
+      );
+      const moved = (text: string) => (numbered === "items" ? oneLower(text) : text);
+      let lowest = Number.POSITIVE_INFINITY;
 
-    assert.deepEqual((await faultsOf(zipOf(renamed))) ?? [], []);
+      const lowered = withRows(entries, (table, row) => {
+        const cells = Object.entries(row).map(([name, cell]) => {
+          if (typeof cell !== "number" || !columns.has(`${table}.${name}`)) return [name, cell];
+
+          lowest = Math.min(lowest, cell);
+
+          return [name, cell - 1];
+        });
+
+        return RowSchema.parse(JSON.parse(moved(JSON.stringify(Object.fromEntries(cells)))));
+      });
+
+      if (lowest !== 1) continue;
+
+      changed.push(numbered);
+
+      const renamed = new Map(Array.from(lowered, ([name, bytes]) => [moved(name), bytes]));
+
+      for (const fault of (await faultsOf(zipOf(renamed))) ?? []) {
+        faults.push(`${numbered}: ${fault}`);
+      }
+    }
+
+    assert.ok(changed.includes("items") && changed.includes("media"), changed.join());
+    assert.deepEqual(faults, []);
   });
 
   it("names no file that the zip lacks", async () => {
