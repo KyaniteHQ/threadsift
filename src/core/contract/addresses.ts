@@ -116,19 +116,13 @@ const NOT_GLOBALLY_REACHABLE_IPV6 = ["2001::/23", "2001:db8::/32", "2002::/16", 
 
 const NAT64 = blockOf("64:ff9b::/96");
 
-function embeddedIpv4(address: bigint): bigint | null {
-  return contains(NAT64, address) ? address & 0xff_ff_ff_ffn : null;
-}
-
 function isGlobalIpv4(address: bigint): boolean {
   return !NOT_GLOBALLY_REACHABLE_IPV4.some((block) => contains(block, address));
 }
 
 function isGlobalIpv6(address: bigint): boolean {
-  const embedded = embeddedIpv4(address);
-
-  if (embedded !== null) {
-    return isGlobalIpv4(embedded);
+  if (contains(NAT64, address)) {
+    return isGlobalIpv4(address & 0xff_ff_ff_ffn);
   }
 
   return (
@@ -183,15 +177,11 @@ function isLocalhostName(hostname: string): boolean {
 }
 
 export function isRefusedHost(hostname: string, own?: () => ReadonlyArray<string>): boolean {
-  if (hostname.startsWith("[")) {
-    return !isExternalAddress(hostname.slice(1, -1), own?.() ?? []);
-  }
+  const isIpv6 = hostname.startsWith("[");
 
-  if (IPV4_LITERAL.test(hostname)) {
-    return !isExternalAddress(hostname, own?.() ?? []);
-  }
+  if (!isIpv6 && !IPV4_LITERAL.test(hostname)) return isLocalhostName(hostname);
 
-  return isLocalhostName(hostname);
+  return !isExternalAddress(isIpv6 ? hostname.slice(1, -1) : hostname, own?.() ?? []);
 }
 
 export function resolveUrl(address: string, base?: string): URL | null {

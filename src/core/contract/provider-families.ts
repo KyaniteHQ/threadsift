@@ -8,18 +8,18 @@ export const AI_EFFORT_MAX = 32;
 
 const Model = z.string().trim().min(1).max(AI_MODEL_MAX);
 const KeyInputSchema = z.string().min(1).max(SECRET_INPUT_MAX).optional();
-const CliModel = z
-  .string()
-  .trim()
-  .max(AI_MODEL_MAX)
-  .transform((value) => (value === "" ? undefined : value))
-  .optional();
-const Effort = z
-  .string()
-  .trim()
-  .max(AI_EFFORT_MAX)
-  .transform((value) => (value === "" ? undefined : value))
-  .optional();
+
+function blankAsUnset(max: number) {
+  return z
+    .string()
+    .trim()
+    .max(max)
+    .transform((value) => (value === "" ? undefined : value))
+    .optional();
+}
+
+const CliModel = blankAsUnset(AI_MODEL_MAX);
+const Effort = blankAsUnset(AI_EFFORT_MAX);
 
 export const CLI_CHOICES = ["recommended", "cli-defaults", "custom"] as const;
 export const CliChoiceSchema = z.enum(CLI_CHOICES);
@@ -35,11 +35,13 @@ export const CliPreferenceSchema = z.discriminatedUnion("choice", [
     }),
 ]);
 
+type Fields = Readonly<Record<string, z.ZodType>>;
+
 interface FamilyFacts {
   readonly id: string;
   readonly label: string;
   readonly url: string | null;
-  readonly fields: Readonly<Record<string, z.ZodType>>;
+  readonly fields: Fields;
 }
 
 interface HttpFamily extends FamilyFacts {
@@ -63,8 +65,6 @@ interface BotFamily extends FamilyFacts {
 }
 
 type Family = HttpFamily | BindingFamily | CliFamily | BotFamily;
-
-type Fields = Readonly<Record<string, z.ZodType>>;
 
 function namesOf<const FieldSet extends Fields>(fields: FieldSet) {
   return z.strictObject(fields).keyof().options;

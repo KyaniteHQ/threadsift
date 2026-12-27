@@ -20,8 +20,12 @@ interface Pending {
   readonly depth: number;
 }
 
+function postFullname(postId: string): string {
+  return `t3_${postId.toLowerCase()}`;
+}
+
 function parentIdOf(fullname: string, postId: string): string | null {
-  if (fullname === `t3_${postId.toLowerCase()}`) return null;
+  if (fullname === postFullname(postId)) return null;
 
   return (
     idOfCommentFullname(fullname) ??
@@ -90,7 +94,7 @@ export function walkArchive(
   children: ReadonlyArray<WireChild>,
   postId: string,
 ): ReadonlyArray<Walked> {
-  const root = { fullname: `t3_${postId.toLowerCase()}`, id: null };
+  const root = { fullname: postFullname(postId), id: null };
   const branches: Array<Array<Pending>> = [];
   const missing = new Map<string, Array<Pending>>();
 

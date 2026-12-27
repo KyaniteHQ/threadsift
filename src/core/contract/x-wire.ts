@@ -48,11 +48,15 @@ function repliesArrayOf<Reply extends z.ZodType>(reply: Reply) {
   return z.array(reply).max(X_REPLIES_MAX, { error: `more than ${String(X_REPLIES_MAX)} replies` });
 }
 
+const IDENTITY = {
+  displayName: z.string().optional(),
+  profileImageUrl: z.string().optional(),
+};
+
 const StoredQuoted = z.strictObject({
   id: StatusIdSchema,
   author: XHandle,
-  displayName: z.string().optional(),
-  profileImageUrl: z.string().optional(),
+  ...IDENTITY,
   text: z.string(),
   postedAt: StoredPostedAt,
   images: PhotoUrls,
@@ -71,8 +75,7 @@ const StoredReply = z.strictObject({
   parentId: StatusIdSchema,
   author: XHandle,
   authorId: XUserId.optional(),
-  displayName: z.string().optional(),
-  profileImageUrl: z.string().optional(),
+  ...IDENTITY,
   text: z.string(),
   postedAt: StoredPostedAt,
   likes: Count,
@@ -85,8 +88,7 @@ export const StoredXThreadSchema = z.strictObject({
     id: StatusIdSchema,
     author: XHandle,
     authorId: XUserId.optional(),
-    displayName: z.string().optional(),
-    profileImageUrl: z.string().optional(),
+    ...IDENTITY,
     text: z.string(),
     postedAt: StoredPostedAt,
     replies: Count,

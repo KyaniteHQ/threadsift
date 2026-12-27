@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { utf8Length } from "./encoding.ts";
+import { isLongerThan } from "./encoding.ts";
 import { MAX_THREAD_ANSWERS, THREAD_CONTENT_BYTES } from "./limits.ts";
 
 export type ThreadAnswers = readonly [string, ...Array<string>];
@@ -18,10 +18,7 @@ export const ThreadAnswersSchema = z.union(
 );
 
 function fitsAnswer(answer: string): boolean {
-  return (
-    answer.length <= THREAD_CONTENT_BYTES &&
-    (answer.length * 3 <= THREAD_CONTENT_BYTES || utf8Length(answer) <= THREAD_CONTENT_BYTES)
-  );
+  return answer.length <= THREAD_CONTENT_BYTES && !isLongerThan(answer, THREAD_CONTENT_BYTES);
 }
 
 export function fitsContentLimit(answers: ThreadAnswers): boolean {

@@ -96,9 +96,9 @@ export function shownStatus({
   if (digest.digestOutcome !== "failed") {
     const read = readOutcomeOf({ reason, fetch, xNote, linkOnly });
 
-    return offersReadRetry(read, digestSource)
-      ? { status, reason: null, retry: "paste", digestOutcome: "none", digestFailure: null }
-      : { status, reason: null, retry: null, digestOutcome: "none", digestFailure: null };
+    const retry = offersReadRetry(read, digestSource) ? "paste" : null;
+
+    return { status, reason: null, retry, digestOutcome: "none", digestFailure: null };
   }
 
   return { status, reason: null, retry: digestSource ? "digest" : "paste", ...digest };
