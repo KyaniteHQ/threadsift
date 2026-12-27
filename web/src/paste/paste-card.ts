@@ -52,11 +52,8 @@ function noteOfCause(cause: ReadCause): ReadNote | null {
     case "unreadable":
     case "github-token":
       return cause;
-    default: {
-      const exhaustive: never = cause;
-
-      return exhaustive;
-    }
+    default:
+      return cause satisfies never;
   }
 }
 
@@ -122,11 +119,8 @@ function savedOutcomeOf(item: Readonly<Item>, change: ItemChange): SavedOutcome 
       if (item.digestOutcome === "failed") return "digest-failed";
 
       return holdsNewDigest(item) ? "redigested" : "unchanged";
-    default: {
-      const exhaustive: never = change;
-
-      return exhaustive;
-    }
+    default:
+      return change satisfies never;
   }
 }
 
@@ -195,6 +189,10 @@ function retriesFromCard(item: Readonly<Item>): boolean {
   );
 }
 
+function nameOf(item: Readonly<Item>): string {
+  return item.shownTitle ?? whereOf(item);
+}
+
 function savedFace(item: Readonly<Item>, change: ItemChange): Face {
   const outcome = savedOutcomeOf(item, change);
   const failed = outcome === "digest-failed";
@@ -203,7 +201,7 @@ function savedFace(item: Readonly<Item>, change: ItemChange): Face {
   return {
     ...savedLook(failed || note !== null, outcome),
     title: failed ? digestFailureText(item.digestTitle !== null) : CARD_TITLES[outcome],
-    name: item.shownTitle ?? whereOf(item),
+    name: nameOf(item),
     note,
     wait: null,
     itemTitle: item.shownTitle,
@@ -220,7 +218,7 @@ function readingFace(item: Readonly<Item>): Face {
     icon: "spin",
     tone: "tone-acc",
     title: processingTitle(item),
-    name: item.shownTitle ?? whereOf(item),
+    name: nameOf(item),
     note: wait === null ? null : waitText(wait, Date.now()),
     wait,
     itemTitle: null,
@@ -236,7 +234,7 @@ function failedFace(item: Readonly<Extract<Item, { status: "failed" }>>): Face {
     icon: "warn",
     tone: "tone-warn",
     title: reason ?? failureTitleOf(item),
-    name: item.shownTitle ?? whereOf(item),
+    name: nameOf(item),
     note: notes(saved, digestNotice(item)),
     wait: null,
     itemTitle: null,
@@ -254,11 +252,8 @@ function itemFace(item: Readonly<Item>, change: ItemChange): Face {
       return failedFace(item);
     case "ready":
       return savedFace(item, change);
-    default: {
-      const exhaustive: never = item;
-
-      return exhaustive;
-    }
+    default:
+      return item satisfies never;
   }
 }
 
