@@ -38,25 +38,25 @@ function started(name: string, progress: Progress): RunningState {
   return { phase: "running", name, progress, stopping: false, waiting: false };
 }
 
+function whileRunning(change: (running: RunningState) => RunningState) {
+  return (now: RunState): RunState => (now.phase === "running" ? change(now) : now);
+}
+
 export function useImportRun(seal: () => void) {
-  const [state, setState] = useState<RunState>({ phase: "idle" });
+  const [state, setState] = useState<RunState>(IDLE);
   const ticket = useTicket();
 
   const start = useCallback(
     (links: ReadonlyArray<string>, name: string, from: Position) => {
       const signal = ticket.take();
 
-      const whileRunning = (change: (running: RunningState) => RunningState): void => {
-        setState((now) => (now.phase === "running" ? change(now) : now));
-      };
-
       const run = async (): Promise<void> => {
         const outcome = await runImport(links, name, from, {
           report: (progress) => {
-            whileRunning((now) => ({ ...now, progress }));
+            setState(whileRunning((now) => ({ ...now, progress })));
           },
           waiting: (waiting) => {
-            whileRunning((now) => ({ ...now, waiting }));
+            setState(whileRunning((now) => ({ ...now, waiting })));
           },
           signal,
         });
@@ -73,7 +73,7 @@ export function useImportRun(seal: () => void) {
 
   const stop = useCallback(() => {
     ticket.take();
-    setState((current) => (current.phase === "running" ? { ...current, stopping: true } : current));
+    setState(whileRunning((now) => ({ ...now, stopping: true })));
   }, [ticket]);
 
   return { state, start, stop };
