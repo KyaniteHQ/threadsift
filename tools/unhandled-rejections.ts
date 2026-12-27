@@ -73,16 +73,34 @@ function givenFunction(argument: Node, place: Place, unknown: Verdict): Verdict 
   return FUNCTIONS.has(found.value.type) ? functionVerdict(found) : NEVER;
 }
 
+function settledBy(callback: Node, place: Place): Verdict {
+  const found = FUNCTIONS.has(callback.type)
+    ? { module: place.module, value: callback }
+    : resolved(place.module, nameOf(callback));
+  const body = found !== null && FUNCTIONS.has(found.value.type) ? at(found.value, "body") : null;
+  const throws = body !== null && unguardedIn(body).some(({ type }) => type === "ThrowStatement");
+
+  return throws ? REJECTS : givenFunction(callback, place, NEVER);
+}
+
 function memberCall(call: Node, callee: Node, place: Place): Verdict {
   const method = nameOf(at(callee, "property"));
   const object = at(callee, "object");
   const args = listAt(call, "arguments");
 
-  if (method === "catch" || (method === "then" && args.length > 1)) return NEVER;
+  const [first, second] = args.map((argument) => settledBy(argument, place));
 
-  if (method === "then" || method === "finally") return rejection(object, place);
+  if (method === "catch") return first ?? rejection(object, place);
+
+  if (method === "then" || method === "finally") {
+    const unhandled = second ?? rejection(object, place);
+
+    return first === undefined ? unhandled : either(unhandled, first);
+  }
 
   if (nameOf(object) === "Promise") {
+    if (method === "reject") return REJECTS;
+
     return PROMISE_JOINS.has(method)
       ? anyOf(
           nodesIn(call)

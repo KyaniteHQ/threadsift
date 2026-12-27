@@ -123,8 +123,8 @@ function listedReasons(part: string): ReadonlySet<string> {
   const from = listing.split(`\n## ${part}\n`)[1]?.split(/\n## /u)[0] ?? "";
 
   return new Set(
-    [...from.matchAll(/^#### (?<name>.+)\n+```text\n\s*\S/gmu)].flatMap(
-      ({ groups }) => groups?.["name"] ?? [],
+    [...from.matchAll(/^#### (?<name>.+)\n+```text\n(?<reason>(?:(?!```).*\n)*)```$/gmu)].flatMap(
+      ({ groups }) => ((groups?.["reason"] ?? "").trim() === "" ? [] : (groups?.["name"] ?? [])),
     ),
   );
 }
@@ -153,7 +153,7 @@ function unexplained(browser: Browser, manifest: Readonly<Manifest>): Array<stri
           ],
     ),
     ...[...listed].flatMap((heading) =>
-      needed.has(heading) || !heading.startsWith("`")
+      needed.has(heading)
         ? []
         : [
             `${LISTING}: "${REASONS[browser]}" gives a reason for ${heading}, which the ${browser} manifest does not ask for. Remove the heading and its text.`,

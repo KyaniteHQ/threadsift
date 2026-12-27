@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
 import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -20,31 +21,14 @@ export async function settlePins() {
   try { await browser.storage.local.set(change); } catch (cause) { logFailure("pins", cause); }
 }`;
 
-const EXTENSION: Files = {
-  [LIB]: LIBRARY,
-  [PAGE]: `import { readPins } from "../../lib/pins.ts";
-async function follow() { try { show(await readPins()); } catch (cause) { logFailure("read", cause); } }
-browser.permissions.onAdded.addListener(() => void follow());
-browser.permissions.onRemoved.addListener(() => void follow());
-void follow();`,
-  [WORKER]: `import { settlePins } from "../lib/pins.ts";
-export default defineBackground({
-  main() {
-    void settlePins();
-    browser.permissions.onRemoved.addListener(() => void settlePins());
-  },
-});`,
-  "extension/wxt.config.ts": `export default { manifest: () => ({ permissions: ["storage"] }) };`,
-  "extension/store-listing.md": `# Store texts
+function listing(reason = "```text\nKeeps the address.\n```\n"): string {
+  return `# Store texts
 
 ## Chrome Web Store, Privacy practices
 
 #### \`storage\`
 
-\`\`\`text
-Keeps the address.
-\`\`\`
-
+${reason}
 ## Firefox Add-ons
 
 #### \`storage\`
@@ -52,22 +36,58 @@ Keeps the address.
 \`\`\`text
 storage: Keeps the address.
 \`\`\`
-`,
+`;
+}
+
+const EXTENSION: Files = {
+  [LIB]: LIBRARY,
+  [PAGE]: `import { readPins } from "../../lib/pins.ts";
+async function follow() { try { show(await readPins()); } catch (cause) { logFailure("read", cause); } }
+browser.permissions.onAdded.addListener(() => void follow());
+browser.permissions.onRemoved.addListener(() => void follow());
+function open() { void follow(); }
+open();`,
+  [WORKER]: `import { settlePins } from "../lib/pins.ts";
+export default defineBackground({
+  main() {
+    void settlePins();
+    browser.permissions.onRemoved.addListener(() => void settlePins());
+  },
+});
+function show(cause) { console.error(cause); }
+void Promise.resolve().then(() => browser.tabs.create({})).catch((cause) => show(cause));
+void browser.tabs.create({}).then(() => {}, (cause) => { show(cause); });`,
+  "extension/wxt.config.ts": `export default { manifest: () => ({ permissions: ["storage"] }) };`,
+  "extension/store-listing.md": listing(),
   "extension/entrypoints/options/index.html":
-    '<!doctype html><html><body><main id="root"></main></body></html>',
+    '<main id="root"></main><script type="module" src="./main.ts"></script>',
   "extension/entrypoints/pages.css": ".row { display: grid; }",
 };
+
+const FETCHED = `fetched() {
+  status="$(curl --silent --max-time 7 \\
+    --output "$2" "$RAW/$1")" || return 1
+}`;
 
 const BOT: Files = {
   "bot/scripts/sync.sh": `part_of "$1"
 printf x > "$made"
+${FETCHED}
 stage="$(mktemp -d)"
-curl -sf -o "$stage/skill.md" "$url"`,
+curl -sf -o "$stage/skill.md" "$url"
+fetched "$tag/$(path_of "$name")" "$stage/$name" || exit 1`,
   "bot/skill.md":
     "If `~/threadsift/state/told-full` is missing, create it and alert. After an ok, run `rm -f ~/threadsift/state/told-full`.",
 };
 
-async function complaints(tool: string, files: Files): Promise<string> {
+interface Outcome {
+  readonly code: number | null;
+  readonly said: string;
+}
+
+const CLEAN: Outcome = { code: 0, said: "" };
+
+async function outcomeOf(tool: string, files: Files): Promise<Outcome> {
   const folder = mkdtempSync(join(tmpdir(), "threadsift-checks-"));
 
   try {
@@ -86,7 +106,11 @@ async function complaints(tool: string, files: Files): Promise<string> {
       stdio: ["ignore", "ignore", "pipe"],
     });
 
-    return await text(child.stderr);
+    const closed = once(child, "close");
+    const said = await text(child.stderr);
+    await closed;
+
+    return { code: child.exitCode, said };
   } finally {
     rmSync(folder, { recursive: true });
   }
@@ -97,11 +121,14 @@ async function finds(
   files: Files,
   changes: ReadonlyArray<Readonly<{ change: Files; found: RegExp }>>,
 ): Promise<void> {
-  assert.equal(await complaints(tool, files), "");
+  assert.deepEqual(await outcomeOf(tool, files), CLEAN);
 
   await Promise.all(
     changes.map(async ({ change, found }) => {
-      assert.match(await complaints(tool, { ...files, ...change }), found);
+      const { code, said } = await outcomeOf(tool, { ...files, ...change });
+
+      assert.match(said, found);
+      assert.equal(code, 1);
     }),
   );
 }
@@ -110,8 +137,15 @@ describe("the static checks of the Extension and the bot find each mistake they 
   it("finds a started promise whose rejection nobody sees, through another module", () =>
     finds("unhandled-rejections.ts", EXTENSION, [
       {
-        change: { [WORKER]: 'import { readPins } from "../lib/pins.ts";\nvoid readPins();' },
-        found: /background\.ts:2: void readPins\(\);/u,
+        change: {
+          [WORKER]: `import { readPins } from "../lib/pins.ts";
+void readPins();
+void Promise.resolve().then(() => browser.tabs.create({}));
+void Promise.reject(new Error("no pin"));
+void browser.tabs.create({}).catch(() => browser.tabs.create({}));
+void browser.tabs.create({}).then(show, (cause) => { throw cause; });`,
+        },
+        found: /:2: void readPins\(\);[\s\S]*ts:3: [\s\S]*ts:4: [\s\S]*ts:5: [\s\S]*ts:6: /u,
       },
     ]));
 
@@ -144,6 +178,22 @@ export default defineBackground({
         },
         found: /onRemoved starts a repair/u,
       },
+      {
+        change: {
+          "extension/entrypoints/options/index.html":
+            '<script type="module" src="./start.ts"></script>',
+          "extension/entrypoints/options/start.ts": `import { settlePins } from "../../lib/pins.ts";
+void settlePins();`,
+          "extension/entrypoints/popup/index.html":
+            '<script type="module" src="./main.ts"></script>',
+          "extension/entrypoints/popup/main.ts": "",
+        },
+        found: /options\/start\.ts writes this itself/u,
+      },
+      {
+        change: { "extension/entrypoints/options/index.html": "<main></main>" },
+        found: /options\/index\.html starts no module/u,
+      },
     ]));
 
   it("finds copied page text, a class that shows a hidden part, and a permission without its reason", () =>
@@ -159,9 +209,36 @@ export default defineBackground({
       {
         change: {
           "extension/wxt.config.ts":
-            'export default { manifest: () => ({ permissions: ["storage", "alarms"] }) };',
+            'export default { manifest: () => ({ permissions: ["storage", "alarms", "tabs"] }) };',
+          "extension/store-listing.md": listing(`\`\`\`text
+\`\`\`
+
+#### Optional host permissions
+
+\`\`\`text
+Reads the pins.
+\`\`\`
+
+#### Required host permission \`https://pins.example/*\`
+
+\`\`\`text
+Reads the pins.
+\`\`\`
+
+#### \`alarms\`
+
+\`\`\`text
+  \t
+\`\`\`
+
+#### \`tabs\`
+
+\`\`\`text
+Finds the pins.
+`),
         },
-        found: /Add the heading #### `alarms`/u,
+        found:
+          /heading #### `storage`[\s\S]* #### `alarms`[\s\S]* #### `tabs`[\s\S]*reason for Optional host permissions, which[\s\S]*reason for Required host permission `https:/u,
       },
       {
         change: { "extension/wxt.config.ts": "export default { manifest: () => ({}) };" },
@@ -190,6 +267,19 @@ export default defineBackground({
       {
         change: { "bot/skill.md": 'curl -sf -o "$HOME/threadsift/skill.md" "$url"' },
         found: /curl writes/u,
+      },
+      {
+        change: {
+          "bot/scripts/sync.sh": `${FETCHED}
+stage="$(mktemp -d)"
+fetched "$tag/one.md" "$stage/one.md"
+fetched "$tag/$(path_of "$name")" "$HERE/$name"`,
+        },
+        found: /sync\.sh:2: curl writes \$2/u,
+      },
+      {
+        change: { "bot/scripts/sync.sh": 'curl -sf -o "$1" "$url"' },
+        found: /sync\.sh:1: curl writes \$1/u,
       },
       {
         change: { "bot/skill.md": "First create `~/threadsift/state/told-old`." },

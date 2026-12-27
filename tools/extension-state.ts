@@ -1,3 +1,6 @@
+import { globSync, readFileSync } from "node:fs";
+import { join, posix } from "node:path";
+
 import {
   FUNCTIONS,
   at,
@@ -12,8 +15,10 @@ import {
 } from "./extension-modules.ts";
 import type { Found, Module, Node } from "./extension-modules.ts";
 
-const PAGE = /^extension\/entrypoints\/[^/]+\/main\.ts$/u;
-const CLOSES_WITH_FOCUS = "extension/entrypoints/popup/";
+const ROOT = join(import.meta.dirname, "..");
+const PAGES = "extension/entrypoints/**/*.html";
+const MODULE_SCRIPT = /<script\b(?=[^>]*\btype="module")[^>]*\bsrc="(?<source>[^"]+)"/gu;
+const CLOSES_WITH_FOCUS = /\/popup(?:\/index)?\.html$/u;
 const WORKER = "extension/entrypoints/background.ts";
 const WRITES =
   /^browser\.(?:permissions\.remove|storage\.\w+\.(?:set|remove|clear)|scripting\.(?:un)?registerContentScripts)$/u;
@@ -51,14 +56,23 @@ function referencesIn(node: Node, inCallbacks: boolean): ReadonlyArray<Node> {
   return [node, ...below.flatMap((child) => referencesIn(child, inCallbacks))];
 }
 
-function usedFrom(start: Found, inCallbacks: boolean): ReadonlyMap<Node, Module> {
+function usedFrom(
+  start: Found,
+  inCallbacks: boolean,
+  without: ReadonlySet<Node> = new Set(),
+): ReadonlyMap<Node, Module> {
   const used = new Map<Node, Module>([[start.value, start.module]]);
 
   for (const [value, module] of used) {
     for (const node of referencesIn(value, inCallbacks)) {
       const found = node.type === "Identifier" ? resolved(module, nameOf(node)) : null;
 
-      if (found !== null && FUNCTIONS.has(found.value.type) && !used.has(found.value)) {
+      if (
+        found !== null &&
+        FUNCTIONS.has(found.value.type) &&
+        !used.has(found.value) &&
+        !without.has(found.value)
+      ) {
         used.set(found.value, found.module);
       }
     }
@@ -146,29 +160,43 @@ function loadsOf(module: Module): ReadonlyArray<Readonly<{ call: Node; load: Fou
   });
 }
 
+function startedOn(event: string, page: ReadonlyArray<Module>): ReadonlyMap<Node, Module> {
+  return new Map(
+    page
+      .flatMap((module) => listenersIn(module))
+      .flatMap((each) => (each.event === event ? Array.from(usedFrom(each.handler, true)) : [])),
+  );
+}
+
 function goesStale(entry: string): ReadonlyArray<string> {
   const page = pageOf(entry);
-  const listeners = page.flatMap((module) => listenersIn(module));
+  const follows = FOLLOWED.flatMap(({ reads, events }) =>
+    events.map((event) => {
+      const started = startedOn(event, page);
+      const redraws = [...started].flatMap(([value, module]) =>
+        page.includes(module) ? [value] : [],
+      );
+
+      return { reads, event, started, redraws: new Set(redraws) };
+    }),
+  );
 
   return page.flatMap((module) =>
-    loadsOf(module).flatMap(({ call, load }) => {
-      const used = [...usedFrom(load, false).keys()];
-      const unheard = FOLLOWED.filter(({ reads }) =>
-        used.some((value) => callsNamed(value, reads, false).length > 0),
-      )
-        .flatMap(({ events }) => events)
-        .filter(
-          (event) =>
-            !listeners.some(
-              (each) => each.event === event && usedFrom(each.handler, true).has(load.value),
-            ),
-        );
+    loadsOf(module).flatMap(({ call, load }) =>
+      follows.flatMap(({ reads, event, started, redraws }) => {
+        const unheard =
+          !started.has(load.value) &&
+          [...usedFrom(load, false, redraws).keys()].some(
+            (value) => callsNamed(value, reads, false).length > 0,
+          );
 
-      return unheard.map(
-        (event) =>
-          `${shown(module, call)}\n  The page shows this until it is closed, and does not read it again on ${event}. Start the same function from a listener for that event.`,
-      );
-    }),
+        return unheard
+          ? [
+              `${shown(module, call)}\n  The page shows this until it is closed, and does not read it again on ${event}. Start the same function from a listener for that event.`,
+            ]
+          : [];
+      }),
+    ),
   );
 }
 
@@ -199,15 +227,29 @@ function missedAtStart(module: Module): ReadonlyArray<string> {
   );
 }
 
-const entries = [...modules.keys()].filter((path) => PAGE.test(path));
+function entriesOf(page: string): ReadonlyArray<string> {
+  const scripts = [...readFileSync(join(ROOT, page), "utf8").matchAll(MODULE_SCRIPT)];
+  const entries = scripts.map(({ groups }) =>
+    posix.join(posix.dirname(page), groups?.["source"] ?? ""),
+  );
+  const unknown = entries.filter((entry) => !modules.has(entry));
+
+  if (entries.length === 0 || unknown.length > 0) {
+    throw new Error(`${page} starts no module that this check knows ${unknown.join(" ")}`);
+  }
+
+  return entries;
+}
+
+const pages = globSync(PAGES, { cwd: ROOT });
 const worker = modules.get(WORKER);
 
-if (worker === undefined || entries.length === 0) throw new Error("the Extension has moved");
+if (worker === undefined || pages.length === 0) throw new Error("the Extension has moved");
 
 const problems = new Set([
-  ...entries.flatMap((entry) => writtenByPage(entry)),
-  ...entries
-    .filter((entry) => !entry.startsWith(CLOSES_WITH_FOCUS))
+  ...pages.flatMap((page) => entriesOf(page)).flatMap((entry) => writtenByPage(entry)),
+  ...pages
+    .flatMap((page) => (CLOSES_WITH_FOCUS.test(page) ? [] : entriesOf(page)))
     .flatMap((entry) => goesStale(entry)),
   ...missedAtStart(worker),
 ]);
