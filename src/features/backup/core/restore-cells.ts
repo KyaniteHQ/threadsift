@@ -24,8 +24,16 @@ function isWhole(cell: unknown): cell is number {
 
 const Names = z.array(z.string()).optional();
 
+interface Column {
+  readonly name: string;
+  readonly columnType: string;
+  readonly primary: boolean;
+  readonly notNull: boolean;
+  readonly enumValues: unknown;
+}
+
 function valueOf(
-  { name, columnType, primary }: Readonly<{ name: string; columnType: string; primary: boolean }>,
+  { name, columnType, primary }: Readonly<Pick<Column, "name" | "columnType" | "primary">>,
   values: ReadonlyArray<string>,
 ): CellRule {
   switch (columnType) {
@@ -44,16 +52,7 @@ function valueOf(
   }
 }
 
-export function cellOf(
-  column: Readonly<{
-    name: string;
-    columnType: string;
-    primary: boolean;
-    notNull: boolean;
-    enumValues: unknown;
-  }>,
-  declared: z.ZodType | undefined,
-): CellRule {
+export function cellOf(column: Readonly<Column>, declared: z.ZodType | undefined): CellRule {
   const holds =
     declared === undefined
       ? valueOf(column, Names.parse(column.enumValues) ?? [])

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { failedAiTask } from "../../../core/ai-tasks/ai-task-lifecycle.ts";
 import type { AiTaskRow } from "../../../core/ai-tasks/ai-task-state.ts";
 import { refusedAi } from "../../../core/contract/ai-contract.ts";
+import type { AiRefused } from "../../../core/contract/ai-contract.ts";
 import type { VerifyResultSchema } from "../../../core/contract/ai-settings-contract.ts";
 import { ModelDigestSchema } from "../../../core/contract/digest-schema.ts";
 import { VERIFY_WAIT_MS } from "../../../core/contract/grok-bot-contract.ts";
@@ -32,11 +33,7 @@ type BotRefusal = z.infer<typeof BotRefusalSchema>;
 
 export type BotVerdict =
   | Extract<Verified, { readonly kind: "done" }>
-  | {
-      readonly kind: "refused";
-      readonly reason: BotRefusal | "bot-busy";
-      readonly status: number | null;
-    }
+  | Readonly<Pick<AiRefused, "kind" | "status"> & { reason: BotRefusal | "bot-busy" }>
   | { readonly kind: "send-timeout" }
   | { readonly kind: "rejected-answer" };
 

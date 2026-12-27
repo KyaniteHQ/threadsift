@@ -11,11 +11,9 @@ import { commit } from "../../../core/library-hold/change.ts";
 import { itemAliases, items } from "../../../core/schema/schema.ts";
 import { itemFound } from "../../item/core/item-selection.ts";
 import { failedItemAgain, failedNewItem } from "../../item/core/pasted-item.ts";
-import type { Concluded } from "../../source/core/details.ts";
+import type { FailedFetch, FailedItem } from "../../item/core/pasted-item.ts";
 import { alreadySaved, foundItem, knownItem } from "./item-queue.ts";
 import type { Existing, Paste, Saved } from "./item-queue.ts";
-
-type FailedFetch = Exclude<Concluded, { status: "ok" }>;
 
 interface Unresolved {
   readonly paste: Readonly<Pick<Paste, "address" | "addedByToken">>;
@@ -24,18 +22,10 @@ interface Unresolved {
   readonly existing: Existing;
 }
 
-interface Failure {
-  readonly address: string;
-  readonly link: Readonly<Link>;
-  readonly fetched: Readonly<FailedFetch>;
-  readonly now: number;
-  readonly addedByToken: Paste["addedByToken"];
-}
-
 async function insertedFailure(
   db: Database,
   noAlias: Readonly<SQLWrapper>,
-  failure: Readonly<Failure>,
+  failure: Readonly<FailedItem>,
 ): Promise<Saved | null> {
   const { normalizedUrl } = failure.link;
   const inserted = await commit(
@@ -52,7 +42,7 @@ async function insertedFailure(
 async function refreshedFailure(
   db: Database,
   noAlias: Readonly<SQLWrapper>,
-  { link: { normalizedUrl }, fetched, now }: Readonly<Failure>,
+  { link: { normalizedUrl }, fetched, now }: Readonly<FailedItem>,
 ): Promise<Saved | null> {
   const known = await itemFound(db, { normalizedUrl });
 

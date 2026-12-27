@@ -19,6 +19,7 @@ import { titledItems } from "../../item/core/digest-reads.ts";
 import { exportRootName } from "./export-format.ts";
 import { STREAM_LIST } from "./export-records.ts";
 import { storedZip, zipSize } from "./export-zip.ts";
+import type { StoredZip } from "./export-zip.ts";
 
 function shown(run: Readonly<ExportRow>): boolean {
   return (
@@ -119,9 +120,7 @@ export async function deleteExport(ports: JobPorts, id?: number): Promise<Delete
   return "deleted";
 }
 
-interface ReadyExport {
-  readonly keys: ReadonlyArray<string>;
-  readonly size: number;
+interface ReadyExport extends StoredZip {
   readonly filename: string;
 }
 

@@ -15,7 +15,7 @@ const SqlParamsSchema = z.array(
   z.union([z.null(), z.number(), z.bigint(), z.string(), z.instanceof(Uint8Array)]),
 );
 
-interface OpenDatabase {
+export interface OpenDatabase {
   readonly db: Database;
   readonly jobsDb: Database;
   close(): void;

@@ -48,13 +48,11 @@ export interface Page {
   readonly cut: boolean;
 }
 
-interface Bytes {
+interface Bytes extends Capped {
   readonly kind: "bytes";
   readonly url: string;
   readonly contentType: string | null;
   readonly text: string | null;
-  readonly bytes: Uint8Array;
-  readonly cut: boolean;
 }
 
 interface Stopped {

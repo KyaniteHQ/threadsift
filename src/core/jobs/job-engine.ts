@@ -13,7 +13,6 @@ import {
 } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { unionAll } from "drizzle-orm/sqlite-core";
-import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 
 import { CLAIM_MARGIN_MS, JOB_KINDS, jobKindsAbout } from "../contract/job-contract.ts";
 import type { Database } from "../kernel/database.ts";
@@ -26,15 +25,10 @@ import { claimedRow } from "./job-outcome.ts";
 import type { ClaimedRow, JobPorts } from "./job-outcome.ts";
 import { isSpent, retryDelayMs } from "./job-retry.ts";
 import { ATTEMPT_FILES, hasOpenJobOf } from "./job-rows.ts";
-import type { InputFact, JobSpec, Specs } from "./job-spec.ts";
+import type { InputColumn, InputFact, JobSpec, Specs } from "./job-spec.ts";
 
 function caseOnKind(whens: ReadonlyArray<SQL>): SQL {
   return sql`case ${jobs.kind} ${sql.join([...whens], sql` `)} end`;
-}
-
-interface InputColumn {
-  readonly key: SQLiteColumn;
-  readonly value: SQLiteColumn;
 }
 
 function inputValue({ key, value }: Readonly<InputColumn>): SQL {

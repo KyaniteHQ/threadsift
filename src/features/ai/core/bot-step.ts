@@ -9,7 +9,7 @@ import type { BotStep } from "./ai-task-progress.ts";
 import { chargedReport, latestTask, renewedCredential, timedOutTask } from "./bot-task-rows.ts";
 import { sendBotTask } from "./bot-task-send.ts";
 import { ownerOf, startBotTask } from "./bot-task-start.ts";
-import type { BotTaskStart } from "./bot-task-start.ts";
+import type { BotTaskStart, StartedTask } from "./bot-task-start.ts";
 import { newCallbackCredential } from "./callback-credential.ts";
 import { lostOutcome } from "./guarded-outcome.ts";
 
@@ -18,8 +18,6 @@ const FULL_CAP_DEFER_MS = 60_000;
 const STALENESS_CHECKED_STEPS: ReadonlySet<BotStep> = new Set(["resend", "wait", "expire"]);
 
 type Waiting = Readonly<Pick<AiTaskRow, "id" | "deadline" | "context">>;
-
-type SentTask = Readonly<Pick<AiTaskRow, "id" | "kind" | "inputs" | "context" | "deadline">>;
 
 function waiting(kind: Pick<KindFace, "current">, task: Waiting): DeferredOutcome {
   return {
@@ -33,7 +31,7 @@ function waiting(kind: Pick<KindFace, "current">, task: Waiting): DeferredOutcom
 
 async function sentOutcome<Job extends AiJob>(
   ports: JobPorts,
-  context: Readonly<{ kind: KindFace<Job>; job: Job; task: SentTask; token: string }>,
+  context: Readonly<{ kind: KindFace<Job>; job: Job; task: StartedTask; token: string }>,
 ): Promise<JobOutcome> {
   const { kind, job, task, token } = context;
   const sent = await sendBotTask(ports, { kind, task, token, claim: holding(job) });
@@ -101,7 +99,7 @@ async function startStep<Job extends AiJob>(
 
 async function resendStep<Job extends AiJob>(
   ports: JobPorts,
-  context: Readonly<{ kind: KindFace<Job>; job: Job; task: SentTask }>,
+  context: Readonly<{ kind: KindFace<Job>; job: Job; task: StartedTask }>,
 ): Promise<JobOutcome> {
   const { job, task } = context;
   const credential = newCallbackCredential(ports.crypto);

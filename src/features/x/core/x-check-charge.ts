@@ -5,7 +5,7 @@ import { utcDayOf } from "./x-api-spend.ts";
 import type { CheckLease } from "./x-check-lease.ts";
 import { checkReleased, checkReserved } from "./x-check-spend.ts";
 import { batchNeedMicros, recordedRun } from "./x-check-state.ts";
-import type { CheckRow, Fence } from "./x-check-state.ts";
+import type { CheckRow, Fence, Reservation } from "./x-check-state.ts";
 import { sentOver } from "./x-check-wire.ts";
 import type { Wire } from "./x-check-wire.ts";
 
@@ -41,11 +41,6 @@ export async function settledReservation(
 }
 
 export type Reserved = "reserved" | "over-limit" | "superseded";
-
-export interface Reservation {
-  readonly micros: number;
-  readonly day: string;
-}
 
 export function reservationOf(ids: number, now: number): Reservation {
   return { micros: batchNeedMicros(ids), day: utcDayOf(now) };

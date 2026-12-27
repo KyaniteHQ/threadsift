@@ -1,13 +1,12 @@
 import { eq } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
+import type { Digest } from "../../../core/contract/digest-schema.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { items } from "../../../core/schema/schema.ts";
 import { commentPartWrites, digestPartWrites } from "./search.ts";
 
-export interface IndexedDigest {
-  readonly title: string;
-  readonly summary: string;
+export interface IndexedDigest extends Readonly<Pick<Digest, "title" | "summary">> {
   readonly tagNames: ReadonlyArray<string>;
 }
 

@@ -10,6 +10,8 @@ const BatchLinkSchema = z.strictObject({
   digest: SaveItemRequestSchema.shape.digest,
 });
 
+export type BatchLink = Readonly<z.infer<typeof BatchLinkSchema>>;
+
 export const BatchRequestSchema = z.object({
   links: z.array(BatchLinkSchema).min(1).max(BATCH_LINKS_MAX).readonly(),
   import: ImportWriteSchema.optional(),

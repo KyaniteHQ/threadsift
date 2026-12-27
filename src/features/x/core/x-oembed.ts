@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { Judgement } from "../../../core/contract/x-verdict.ts";
 import { parsedJson } from "../../../core/kernel/parsed-json.ts";
 import { LINK, paragraphOf, squashed } from "./x-paragraph.ts";
-import type { Anchor } from "./x-paragraph.ts";
+import type { Anchor, Paragraph } from "./x-paragraph.ts";
 import { rejectedQuotes, withoutQuoteLink } from "./x-quote-link.ts";
 
 const CLOSING = String.raw`[^\s.,;:!?)\]'"”’]`;
@@ -26,13 +26,9 @@ const ProtectedSchema = z.object({ error: z.string() });
 
 const IdOfUrl = /^https:\/\/(?:x|twitter)\.com\/[A-Za-z0-9_]+\/status\/(?<id>[1-9]\d*)$/u;
 
-interface OembedPost {
+interface OembedPost extends Paragraph {
   readonly id: string;
   readonly handle: string;
-  readonly whole: string;
-  readonly links: ReadonlyArray<Anchor>;
-  readonly media: ReadonlyArray<Anchor>;
-  readonly cut: { readonly head: string; readonly links: number } | null;
 }
 
 export type OembedAnswer =

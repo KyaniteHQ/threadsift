@@ -31,11 +31,9 @@ import { steppedUnit } from "./restore-unit.ts";
 import { bytesAt, entrySpan } from "./zip-read.ts";
 import type { ZipSource } from "./zip-read.ts";
 
-interface Opened {
+interface Opened extends Pick<Cursor, "offset" | "line"> {
   readonly file: RecordFile;
   readonly entry: NonNullable<Cursor["entry"]>;
-  readonly offset: number;
-  readonly line: number;
 }
 
 async function opened(

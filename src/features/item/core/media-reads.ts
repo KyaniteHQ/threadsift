@@ -36,12 +36,7 @@ export function sizedImageRows(db: Database, itemId: number) {
     .orderBy(asc(media.position));
 }
 
-type SizedRow = Readonly<{
-  key: string | null;
-  width: number | null;
-  height: number | null;
-  sourceUrl: string;
-}>;
+type SizedRow = Readonly<Awaited<ReturnType<typeof sizedImageRows>>[number]>;
 
 export function sizedImagesOf(rows: ReadonlyArray<SizedRow>) {
   return rows.flatMap(({ key, width, height, sourceUrl }) =>

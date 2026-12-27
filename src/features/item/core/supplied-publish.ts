@@ -23,7 +23,7 @@ import { NOT_STORED, compared } from "./text-compared.ts";
 import type { Compared } from "./text-compared.ts";
 import { ownerOf, threadWrites } from "./thread-store.ts";
 
-interface SuppliedPlace extends Link {
+export interface SuppliedPlace extends Link {
   readonly address: string;
   readonly addedByToken: number | null;
 }

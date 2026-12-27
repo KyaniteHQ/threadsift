@@ -16,6 +16,7 @@ import {
   verificationEnded,
   verificationStarted,
 } from "../../../core/x-verifications/x-verification-rows.ts";
+import type { VerificationAt } from "../../../core/x-verifications/x-verification-rows.ts";
 import { withdrawnFetch } from "../../item/core/fetch-result.ts";
 import { startingJudged } from "./x-verify-state.ts";
 
@@ -28,19 +29,15 @@ export function reopened(db: Database, itemId: number, address: string) {
   });
 }
 
+export interface VerifiedLater {
+  readonly address: string;
+  readonly thread: Readonly<XThreadValue>;
+  readonly digest: string | null;
+}
+
 export function queuedVerification(
   db: Database,
-  {
-    itemId,
-    address,
-    thread,
-    digest,
-  }: Readonly<{
-    itemId: number;
-    address: string;
-    thread: Readonly<XThreadValue>;
-    digest: string | null;
-  }>,
+  { itemId, address, thread, digest }: Readonly<VerifiedLater & { itemId: number }>,
 ): readonly [JobWrites[number], ...JobWrites] {
   return [
     verificationStarted(db, itemId, { thread, digest, judged: startingJudged(thread) }),
@@ -75,7 +72,7 @@ export function unreadableWrites(
 
 export function guarded(
   db: Database,
-  address: Readonly<{ itemId: number; revision: number }>,
+  address: VerificationAt,
   outcome: Readonly<SettledOutcome>,
   unchanged: Readonly<SQLWrapper>,
   rebuilt: () => Promise<SettledOutcome>,

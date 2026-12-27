@@ -103,15 +103,10 @@ function checkedName(name: string): void {
   }
 }
 
-interface Placeholders {
-  readonly size: number;
-  readonly packed: number;
-  readonly headerOffset: number;
-}
+type Located = Pick<ZipEntry, "size" | "headerOffset">;
 
-interface Located {
-  readonly size: number;
-  readonly headerOffset: number;
+interface Placeholders extends Located {
+  readonly packed: number;
 }
 
 interface Zip64Fields {

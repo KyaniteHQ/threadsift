@@ -93,9 +93,11 @@ export async function reserveCodexHome(home: string): Promise<string | null> {
   return missing.find((_reservation, index) => made[index] === false)?.path ?? null;
 }
 
-export function codexHomeOf({
-  home,
-  dataDir,
-}: Readonly<{ home: string | undefined; dataDir: string }>): string {
+export interface CodexHome {
+  readonly home: string | undefined;
+  readonly dataDir: string;
+}
+
+export function codexHomeOf({ home, dataDir }: Readonly<CodexHome>): string {
   return resolve(home ?? join(dataDir, "codex"));
 }

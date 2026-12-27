@@ -9,7 +9,7 @@ import type { Ports } from "../../../core/kernel/ports.ts";
 import { tokenIdOf } from "../../access/core/caller.ts";
 import type { Caller } from "../../access/core/caller.ts";
 import { threadSupplied } from "../../item/core/supplied-publish.ts";
-import type { SuppliedThread } from "../../item/core/supplied-publish.ts";
+import type { SuppliedPlace, SuppliedThread } from "../../item/core/supplied-publish.ts";
 import { parseRedditThread } from "../../reddit/core/reddit-json.ts";
 import type { StoredParse, StoredThread } from "../../source/core/stored-thread.ts";
 import { parseXThread } from "../../x/core/x-thread.ts";
@@ -17,7 +17,7 @@ import type { Saved } from "./item-queue.ts";
 import { savedItem } from "./item-save.ts";
 import type { Invalid, NotWaiting, TooLarge } from "./paste-outcome.ts";
 import { requirementOf } from "./thread-requirements.ts";
-import type { ThreadPolicy, NeedsDelete, Refusal, ThreadPlace } from "./thread-requirements.ts";
+import type { ThreadPolicy, NeedsDelete, Refusal } from "./thread-requirements.ts";
 
 type ThreadSource =
   | { readonly kind: "reddit"; readonly ref: RedditRef }
@@ -68,7 +68,7 @@ type Published = Extract<SuppliedThread, { kind: "published" }> | Refusal;
 
 async function publishThread(
   ports: Readonly<Pick<Ports, "db" | "files">>,
-  place: Readonly<ThreadPlace>,
+  place: Readonly<SuppliedPlace>,
   thread: Readonly<StoredThread>,
   {
     supplied,

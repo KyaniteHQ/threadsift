@@ -15,8 +15,10 @@ import { CATALOG_VERSION, bumpVersion } from "./catalog.ts";
 import { pinReads, pinnedDigest } from "./pins.ts";
 import { departingOverview, openingOverview } from "./topic-departure.ts";
 
+type NamedTag = Readonly<Pick<typeof tags.$inferSelect, "key" | "name">>;
+
 function catalogEntries(digest: Readonly<Digest>) {
-  const names = new Map<string, { readonly key: string; readonly name: string }>();
+  const names = new Map<string, NamedTag>();
 
   for (const name of digest.tags) {
     const key = catalogKey(name);
@@ -33,10 +35,7 @@ function catalogEntries(digest: Readonly<Digest>) {
 
 type CatalogEntries = Readonly<ReturnType<typeof catalogEntries>>;
 
-function storedTagNames(
-  known: ReadonlyArray<Readonly<{ key: string; name: string }>>,
-  entries: CatalogEntries,
-) {
+function storedTagNames(known: ReadonlyArray<NamedTag>, entries: CatalogEntries) {
   const named = new Map(known.map(({ key, name }) => [key, name]));
   const wanted = entries.tags.map(({ key, name }) => ({ key, name: named.get(key) ?? name }));
 

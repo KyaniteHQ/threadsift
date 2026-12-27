@@ -5,6 +5,7 @@ import { utf8Length } from "../../../core/contract/encoding.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { jsonArrays } from "../../../core/kernel/json-arrays.ts";
 import { highlights, items, searchParts } from "../../../core/schema/schema.ts";
+import type { HighlightRow } from "../../../core/schema/schema.ts";
 import type { SearchPartKind } from "../../../core/schema/search-tables.ts";
 import { partFolded } from "./search-chunks.ts";
 import { PART_GROUPS } from "./search-part-groups.ts";
@@ -12,10 +13,7 @@ import { ownersIn } from "./search.ts";
 
 const JSON_EXACT_BYTES = 100_000;
 
-export interface HighlightText {
-  readonly id: number;
-  readonly exact: string;
-}
+export type HighlightText = Readonly<Pick<HighlightRow, "id" | "exact">>;
 
 function staleHighlightParts(db: Database, scope: Readonly<SQLWrapper>) {
   const current = db

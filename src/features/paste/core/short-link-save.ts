@@ -22,14 +22,13 @@ import {
   promotionMovingFirstRead,
   recordAlias,
 } from "./short-link-aliases.ts";
+import type { ShortLinkAlias } from "./short-link-aliases.ts";
 import { holdsNoItem, saveUnresolved } from "./unresolved-save.ts";
 
-export interface Resolved {
-  readonly shortLink: string;
+export interface Resolved extends ShortLinkAlias {
   readonly paste: Readonly<Paste>;
   readonly link: Readonly<Link>;
   readonly existing: Existing;
-  readonly stale: Readonly<AliasedItem> | undefined;
 }
 
 interface Kept extends Omit<Resolved, "link"> {

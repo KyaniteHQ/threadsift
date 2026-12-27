@@ -5,9 +5,9 @@ import type { Release } from "./restore-source.ts";
 import { entryKey } from "./zip-read.ts";
 import type { ZipEntry } from "./zip-read.ts";
 
-export interface RecordFile {
-  readonly table: string;
-  readonly pass: number | null;
+export type RecordStream = Pick<NumberedRecordFile, "table" | "pass">;
+
+export interface RecordFile extends RecordStream {
   readonly position: number;
   readonly entry: ZipEntry;
 }
@@ -18,8 +18,7 @@ export function isFolderEntry({ name, size }: Readonly<ZipEntry>): boolean {
 
 export type RecordLayout = (entry: Readonly<ZipEntry>) => RecordFile | null;
 
-export const streamKey = ({ table, pass }: Readonly<Pick<RecordFile, "table" | "pass">>) =>
-  `${String(pass)}/${table}`;
+export const streamKey = ({ table, pass }: Readonly<RecordStream>) => `${String(pass)}/${table}`;
 
 const holdsRows = ({ tables }: Readonly<Manifest>, table: string) => (tables[table]?.rows ?? 0) > 0;
 
@@ -29,9 +28,7 @@ function placed(manifest: Readonly<Manifest>, key: string): NumberedRecordFile |
   return file === null || file.pass !== null || holdsRows(manifest, file.table) ? file : null;
 }
 
-interface Segment {
-  readonly table: string;
-  readonly pass: number | null;
+interface Segment extends RecordStream {
   readonly files: number;
 }
 

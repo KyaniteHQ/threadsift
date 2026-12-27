@@ -3,12 +3,13 @@ import type { z } from "zod";
 import type { AiTaskRow } from "../../../core/ai-tasks/ai-task-state.ts";
 import type { AiTaskDefinition } from "../../../core/contract/ai-contract.ts";
 import type { ModelDigestSchema } from "../../../core/contract/digest-schema.ts";
-import type { IntakeJobKind, JobKindAbout } from "../../../core/contract/job-contract.ts";
+import type { IntakeJobKind } from "../../../core/contract/job-contract.ts";
 import { X_INTAKE_TASK } from "../../../core/contract/x-intake-contract.ts";
+import type { AiJob } from "./ai-kind-types.ts";
 import { taskAnswering } from "./bot-task-answering.ts";
 import type { BotAnswering } from "./bot-task-answering.ts";
 
-type WorkKind = Exclude<JobKindAbout<"item" | "topic" | "library">, IntakeJobKind>;
+type WorkKind = Exclude<AiJob["kind"], IntakeJobKind>;
 
 export type SampleTask = AiTaskDefinition<z.output<typeof ModelDigestSchema>>;
 

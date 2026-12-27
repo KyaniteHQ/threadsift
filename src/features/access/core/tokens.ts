@@ -1,16 +1,18 @@
 import { and, desc, eq, exists, sql, isNull, lte, or } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
+import type { z } from "zod";
 
+import type {
+  CreatedToken,
+  CreateTokenRequestSchema,
+  Token,
+} from "../../../core/contract/access-wire.ts";
 import {
   ScopeListSchema,
   DEFAULT_TOKEN_BUDGET,
   UNREADABLE_SCOPES,
 } from "../../../core/contract/agent-token-contract.ts";
-import type {
-  Scope,
-  TokenBudget,
-  TokenScopes,
-} from "../../../core/contract/agent-token-contract.ts";
+import type { Scope } from "../../../core/contract/agent-token-contract.ts";
 import { digestOf, randomSecret } from "../../../core/contract/encoding.ts";
 import type { Database } from "../../../core/kernel/database.ts";
 import { report } from "../../../core/kernel/failure-log.ts";
@@ -25,12 +27,6 @@ import { sessionIsLive } from "./sessions.ts";
 const TOKEN_BYTES = 32;
 const TOKEN_PREFIX = "tsa_";
 const LAST_USE_STEP_MS = 3_600_000;
-
-type TokenSummary = Omit<AgentTokenRow, "digest" | "scopes" | "dailyBudget"> & {
-  readonly scopes: TokenScopes;
-  readonly budget: TokenBudget;
-  readonly botInstall: boolean;
-};
 
 const summary = {
   id: agentTokens.id,
@@ -57,7 +53,7 @@ function scopesOf(tokenId: number, stored: AgentTokenRow["scopes"]): ReadonlyArr
 function summaryOf(
   { dailyBudget, added, ...row }: Readonly<SummaryRow>,
   now: number,
-): TokenSummary {
+): Readonly<Token> {
   return {
     ...row,
     scopes: scopesOf(row.id, row.scopes) ?? UNREADABLE_SCOPES,
@@ -80,11 +76,6 @@ function summaries(ports: Ports, now: number) {
     .from(agentTokens);
 }
 
-type CreatedToken = {
-  readonly token: TokenSummary & { readonly scopes: ReadonlyArray<Scope> };
-  readonly value: string;
-} | null;
-
 function createdOf(
   token: Readonly<Omit<SummaryRow, "added" | "botInstall">>,
   scopes: ReadonlyArray<Scope>,
@@ -100,13 +91,12 @@ export async function createToken(
     scopes,
     dailyBudget = DEFAULT_TOKEN_BUDGET,
     alongside = () => [],
-  }: Readonly<{
-    name: string;
-    scopes: ReadonlyArray<Scope>;
-    dailyBudget?: number | null | undefined;
-    alongside?: (digest: string) => ReadonlyArray<BatchItem<"sqlite">>;
-  }>,
-): Promise<CreatedToken> {
+  }: Readonly<
+    z.infer<typeof CreateTokenRequestSchema> & {
+      alongside?: (digest: string) => ReadonlyArray<BatchItem<"sqlite">>;
+    }
+  >,
+): Promise<{ readonly token: Readonly<CreatedToken>; readonly value: string } | null> {
   const value = `${TOKEN_PREFIX}${randomSecret(TOKEN_BYTES)}`;
   const held = [...new Set(scopes)];
 
@@ -139,7 +129,7 @@ export async function createToken(
   return { token: createdOf(token, held), value };
 }
 
-export async function listTokens(ports: Ports): Promise<Array<TokenSummary>> {
+export async function listTokens(ports: Ports): Promise<Array<Readonly<Token>>> {
   const now = Date.now();
 
   const rows = await summaries(ports, now).orderBy(
@@ -155,7 +145,7 @@ export async function changeBudget(
   sessionId: string,
   id: number,
   dailyBudget: number | null,
-): Promise<TokenSummary | undefined | null> {
+): Promise<Readonly<Token> | undefined | null> {
   const now = Date.now();
 
   const changed = await guardedWrite(

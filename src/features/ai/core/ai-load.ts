@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 
-import type { ModelAi } from "../../../core/contract/ai-contract.ts";
+import type { HttpAiConnection, ModelAi } from "../../../core/contract/ai-contract.ts";
 import { hasKind, keyApplies } from "../../../core/contract/provider-families.ts";
 import type {
   BindingProvider,
@@ -83,10 +83,9 @@ export function holdsBot(saved: Readonly<Stored> | undefined): boolean {
   return saved !== undefined && hasKind("bot", saved);
 }
 
-export function sealedKeyFor(
-  saved: Readonly<Stored> | undefined,
-  scope: Readonly<{ provider: HttpProvider; baseUrl: string }>,
-): string | null {
+type KeyScope = Readonly<Pick<HttpAiConnection, "provider" | "baseUrl">>;
+
+export function sealedKeyFor(saved: Readonly<Stored> | undefined, scope: KeyScope): string | null {
   return saved !== undefined && saved.sealedKey !== null && keyApplies(saved, scope)
     ? saved.sealedKey
     : null;
@@ -94,7 +93,7 @@ export function sealedKeyFor(
 
 export async function loadSavedKey(
   ports: SettingsPorts,
-  scope: Readonly<{ provider: HttpProvider; baseUrl: string }>,
+  scope: KeyScope,
 ): Promise<string | undefined> {
   const [row] = await ports.db.select().from(settings).where(eq(settings.id, 1));
   const sealed = sealedKeyFor(storedIn(row), scope);

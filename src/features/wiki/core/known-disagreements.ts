@@ -13,11 +13,12 @@ interface Cursor {
   readonly id: number;
 }
 
-function disagreementRows(
-  db: Database,
-  topicId: TopicRef,
-  { cursor, limit }: Readonly<{ cursor: Cursor | null; limit: number }>,
-) {
+interface Page {
+  readonly cursor: Cursor | null;
+  readonly limit: number;
+}
+
+function disagreementRows(db: Database, topicId: TopicRef, { cursor, limit }: Readonly<Page>) {
   return db
     .select({
       id: disagreementPins.id,
@@ -54,11 +55,7 @@ function pairOf({ firstId, firstTitle, secondId, secondTitle }: Readonly<Disagre
   ] as const;
 }
 
-export async function disagreementPage(
-  db: Database,
-  topicId: number,
-  page: Readonly<{ cursor: Cursor | null; limit: number }>,
-) {
+export async function disagreementPage(db: Database, topicId: number, page: Readonly<Page>) {
   const rows = await disagreementRows(db, topicId, page);
 
   return rows.map((row) => ({

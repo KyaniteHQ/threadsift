@@ -2,6 +2,7 @@ import { not } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { z } from "zod";
 
+import type { Digest } from "../../../core/contract/digest-schema.ts";
 import { NameListSchema } from "../../../core/contract/item-wire.ts";
 import { hasAheadDigest } from "../../../core/digest-state/digest-stored.ts";
 import type { Database } from "../../../core/kernel/database.ts";
@@ -25,7 +26,7 @@ export interface RebuiltParts {
   readonly itemId: number;
   readonly title: string | null;
   readonly postText: string | null;
-  readonly digest: Readonly<{ title: string; summary: string }> | null;
+  readonly digest: Readonly<Pick<Digest, "title" | "summary">> | null;
   readonly tagNames: ReadonlyArray<string>;
   readonly repository: string | null;
   readonly extras: string;

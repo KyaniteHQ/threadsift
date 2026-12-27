@@ -7,8 +7,8 @@ import { DEMO_REFUSAL, scopeRefusal } from "../core/contract/error-wire.ts";
 import type { Caller } from "../features/access/core/caller.ts";
 
 type Principal =
-  | { readonly kind: "owner" }
-  | { readonly kind: "token"; readonly id: number; readonly scopes: ReadonlyArray<Scope> }
+  | Extract<Caller, { readonly kind: "owner" }>
+  | (Extract<Caller, { readonly kind: "token" }> & { readonly scopes: ReadonlyArray<Scope> })
   | { readonly kind: "visitor" };
 
 declare module "hono" {
