@@ -46,7 +46,7 @@ export async function readXThread(page: Page): Promise<void> {
   await expect(row).toContainText("3 comments, 2 kept");
   await row.getByRole("link").first().click();
 
-  const reader = page.locator(".reader");
+  const reader = page.locator(".reader:visible");
 
   await expect(reader).toContainText(FACT);
   await expect(reader).toContainText(ANSWER);
