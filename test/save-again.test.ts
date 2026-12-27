@@ -40,6 +40,8 @@ const RECORDS_OF_A_FETCH = new Set([
 const OF_THE_ITEM =
   /^(?:items\.(?:id|normalized_url|original_url|saved_at)|\w+\.(?:item_id|generation)) /u;
 
+const NUMBER_OF_A_PICTURE = /\bimg\W\d+/gu;
+
 const SHOWN = 60;
 
 const OPEN_JOBS = "item_id = ? and state in ('queued', 'running')";
@@ -226,7 +228,10 @@ describe("a save of what an Item already holds", () => {
 
       for (const [at, row] of rows.entries()) {
         for (const [name, cell] of row) {
-          cells.set(`${table}.${name} of row ${String(at + 1)}`, String(cell));
+          cells.set(
+            `${table}.${name} of row ${String(at + 1)}`,
+            String(cell).replaceAll(NUMBER_OF_A_PICTURE, "img"),
+          );
         }
       }
     }
