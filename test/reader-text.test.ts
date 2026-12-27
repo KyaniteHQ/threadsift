@@ -105,8 +105,16 @@ const POSTS = [
   "## footnote-label\n\nText with a <b>tag</b> and `code`.",
   `Before ![](${STORED}) after.\n\n![A fox](${STORED})\n\n![](https://example.com/far.png)`,
   "- [x] done\n- [ ] open\n\n1. one\n2. two\n\n> Quoted 🦊 text",
+  "```ts\nconst a = 1;\nconst b = 2;\n```\n\n    indented\n\n---\n\n### Third ~~old~~ *new* **bold**",
   "| a | b |\n|---|---|\n| 1 | [two](https://example.com) |\n\nLine  \nbreak https://example.com/x",
 ];
+
+const FOLDED = {
+  lineHeight: "20px",
+  paddingTop: "0px",
+  paddingBottom: "0px",
+  getPropertyValue: () => "1",
+};
 
 class BrowserPart {
   observe(): void {}
@@ -118,17 +126,35 @@ class BrowserPart {
 
 describe("the text a Highlight is anchored in", () => {
   const page = reactPage();
-  const restore = keptGlobals(["Text", "HTMLElement", "ResizeObserver", "FormData"]);
+  const restore = keptGlobals([
+    "Text",
+    "HTMLElement",
+    "ResizeObserver",
+    "FormData",
+    "getComputedStyle",
+  ]);
 
   beforeAll(() => {
     const { Text, HTMLElement } = parseHTML("").window;
-    const present = { Text, HTMLElement, ResizeObserver: BrowserPart, FormData: BrowserPart };
+    const present = {
+      Text,
+      HTMLElement,
+      ResizeObserver: BrowserPart,
+      FormData: BrowserPart,
+      getComputedStyle: () => FOLDED,
+    };
 
     for (const [name, value] of Object.entries(present)) {
       Object.defineProperty(globalThis, name, { configurable: true, value });
     }
 
-    Object.defineProperty(document, "fonts", { value: new EventTarget() });
+    Object.defineProperty(document, "fonts", {
+      value: Object.assign(new EventTarget(), { ready: Promise.resolve() }),
+    });
+    Object.defineProperty(HTMLElement.prototype, "scrollHeight", {
+      configurable: true,
+      value: 500,
+    });
   });
 
   afterAll(restore);
