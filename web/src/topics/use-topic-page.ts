@@ -108,11 +108,8 @@ function useWriteOverview(
             return Promise.resolve();
           case "refused":
             return reload();
-          default: {
-            const exhaustive: never = retry;
-
-            return exhaustive;
-          }
+          default:
+            return retry satisfies never;
         }
       };
 
