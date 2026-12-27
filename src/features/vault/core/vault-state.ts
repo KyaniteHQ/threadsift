@@ -72,8 +72,12 @@ export function vaultHolding(lease: Readonly<VaultLease>) {
   );
 }
 
+function leaseHeld(lease: Readonly<VaultLease>) {
+  return sql`exists (select 1 from ${vaultSettings} where ${vaultHolding(lease)})`;
+}
+
 export function activeVault(db: Database, lease: VaultLease) {
-  return sql`exists (select 1 from ${vaultSettings} where ${vaultHolding(lease)}) and ${holdsNoRestore(db)}`;
+  return sql`${leaseHeld(lease)} and ${holdsNoRestore(db)}`;
 }
 
 export function currentVaultLease(db: Database, lease: VaultLease): Promise<boolean> {
@@ -183,7 +187,7 @@ export async function acknowledgeVault(
     logMonthsChanged,
   }: Readonly<Pick<VaultBatch, "complete" | "progress" | "oversized" | "logMonthsChanged">>,
 ): Promise<void> {
-  const held = sql`exists (select 1 from ${vaultSettings} where ${vaultHolding(lease)})`;
+  const held = leaseHeld(lease);
   const sameSettings = sql`exists (select 1 from ${vaultSettings} where ${sameDestination(lease.saved)})`;
   await db.batch([
     db.update(vaultSettings).set({ nextAttemptAt: 0, rateFailures: 0 }).where(vaultHolding(lease)),
