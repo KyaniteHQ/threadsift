@@ -41,7 +41,7 @@ const PART_NAMES = ["plain", "quoted", "followUp", "kept", "own"] as const;
 
 type Part = (typeof PART_NAMES)[number];
 
-const MarkSchema = z.object({ exact: z.string(), status: z.string() });
+const MarkSchema = z.object({ mark: z.string() });
 
 const NameSchema = z.object({ name: z.string() });
 
@@ -90,7 +90,11 @@ const PLACES = [
   "x_authors.display_name",
 ];
 
-function answered(path: string) {
+const LINKED = { own: "\n\nSee [guide]", followUp: "\n\n[guide]: https://example.com/guide" };
+
+const UNLINKED = { own: "", followUp: "" };
+
+function answered(path: string, ends: Readonly<typeof LINKED>) {
   const { own, quoted, followUp, kept, plain } = PARTS;
 
   if (path.startsWith("/2/tweets/search")) {
@@ -98,7 +102,7 @@ function answered(path: string) {
       [
         post({
           id: followUp.id,
-          text: `${followUp.words}\n\n[guide]: https://example.com/guide`,
+          text: `${followUp.words}${ends.followUp}`,
           repliedTo: ROOT_ID,
         }),
         post({ id: kept.id, authorId: "81", text: kept.words, repliedTo: ROOT_ID, likes: 9 }),
@@ -121,7 +125,7 @@ function answered(path: string) {
       ? quote
       : post({
           id: own.id,
-          text: `${own.words}\n\nSee [guide]`,
+          text: `${own.words}${ends.own}`,
           quotes: quoted.id,
           replyCount: 3,
           mediaKeys: ["own"],
@@ -159,9 +163,9 @@ function repeating({ input }: Readonly<{ input: string }>) {
   };
 }
 
-async function readAndDigested(t: TestContext) {
+async function readAndDigested(t: TestContext, ends = UNLINKED) {
   const server = await listening((request) =>
-    Response.json(answered(new URL(request.url).pathname)),
+    Response.json(answered(new URL(request.url).pathname, ends)),
   );
   const model = await chatModel(repeating);
   const instance = await Instance.start({ secretKey: SECRET_KEY, xApiOrigin: server.url });
@@ -257,9 +261,11 @@ async function placesOf(
 }
 
 const marksOf = ({ database }: Instance) =>
-  database.rows(MarkSchema, "select exact, status from highlights order by id");
+  database
+    .rows(MarkSchema, "select exact || ' ' || status as mark from highlights order by id")
+    .map(({ mark }) => mark);
 
-async function copiesLeft(
+async function faultsOf(
   instance: Instance,
   parts: ReadonlyArray<Part>,
 ): Promise<ReadonlyArray<string>> {
@@ -269,23 +275,29 @@ async function copiesLeft(
 
   const { db } = instance.core;
   const { id } = PARTS[part];
+  const asked = (await storedPostIds(db)).includes(id);
 
-  assert.ok((await storedPostIds(db)).includes(id), `the Daily check asks X about ${part}`);
   await readyExport(instance);
 
   const marks = marksOf(instance);
 
   await appliedUnderLease(instance, [{ id, action: "delete" }], Date.now());
   await idle(instance);
-  assert.deepEqual(
-    marksOf(instance),
-    marks.filter(({ exact }) => exact !== markOf(part)),
-    `only the Highlight on ${part} goes`,
+
+  const kept = marksOf(instance);
+  const lost = marks.filter(
+    (mark) =>
+      mark !== `${markOf(part)} attached` &&
+      mark !== `${markOf(part)} gone` &&
+      !kept.includes(mark),
   );
 
-  const left = (await placesOf(instance, [part])).map((place) => `${part} in ${place}`);
-
-  return left.concat(await copiesLeft(instance, rest));
+  return [
+    ...(asked ? [] : [`${part} is not among the posts that the Daily check asks X about`]),
+    ...lost.map((mark) => `${part} took the Highlight on "${mark}" along`),
+    ...(await placesOf(instance, [part])).map((place) => `${part} is still in ${place}`),
+    ...(await faultsOf(instance, rest)),
+  ];
 }
 
 function withoutTheQuote() {
@@ -310,8 +322,12 @@ describe("an X post that X reports gone", () => {
   it("has its words, author and pictures only in known places, and takes them and nothing else along", async (t) => {
     const instance = await readAndDigested(t);
 
-    assert.deepEqual(await placesOf(instance, PART_NAMES), PLACES);
-    assert.deepEqual(await copiesLeft(instance, PART_NAMES), []);
+    const places = await placesOf(instance, PART_NAMES);
+
+    assert.deepEqual(
+      { places, faults: await faultsOf(instance, PART_NAMES) },
+      { places: PLACES, faults: [] },
+    );
   });
 
   it("leaves no copy of a reply that the stored thread no longer holds", async (t) => {
@@ -321,7 +337,7 @@ describe("an X post that X reports gone", () => {
     instance.database.exec(
       "update highlights set status = 'gone', start = null where comment_id is not null",
     );
-    assert.deepEqual(await copiesLeft(instance, ["plain", "kept"]), []);
+    assert.deepEqual(await faultsOf(instance, ["plain", "kept"]), []);
   });
 
   it("leaves no copy of a quoted post that a later read left out", async (t) => {
@@ -334,6 +350,12 @@ describe("an X post that X reports gone", () => {
     await saved({ ...withoutTheQuote(), digest });
     await idle(instance);
     assert.ok((await placesOf(instance, ["quoted"])).includes("highlights.exact"));
-    assert.deepEqual(await copiesLeft(instance, ["quoted"]), []);
+    assert.deepEqual(await faultsOf(instance, ["quoted"]), []);
+  });
+
+  it("keeps the Highlights on posts whose links another post defines", async (t) => {
+    const instance = await readAndDigested(t, LINKED);
+
+    assert.deepEqual(await faultsOf(instance, ["quoted", "followUp"]), []);
   });
 });
