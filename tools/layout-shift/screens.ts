@@ -1,10 +1,10 @@
 import { STYLE } from "../../design/system/settings-table.ts";
 import type { Settings } from "../../design/system/settings-table.ts";
-import { choose, DEFAULTS, STORAGE_KEY } from "../../design/system/settings.ts";
+import { choose, DEFAULTS } from "../../design/system/settings.ts";
 import { readInfo, sweepOutput } from "./info.ts";
 import type { BrowserInstance } from "./info.ts";
 import { changeLook, filterAndSearch, importRun, openAndClose, paste } from "./library-flows.ts";
-import { measureStyleApply, waitingLook } from "./look-apply.ts";
+import { measureStyleApply } from "./look-apply.ts";
 import { modelRegionCase } from "./model-flows.ts";
 import {
   botSetupActions,
@@ -19,6 +19,7 @@ import {
 import { button, choose as chooseRadio, loaded } from "./presses.ts";
 import type { Screen, SessionState, Steps } from "./presses.ts";
 import { returnToLibrary } from "./return-flow.ts";
+import { signedInWith } from "./session.ts";
 
 const WIDTHS = { phone: [390, 844], desktop: [1440, 900] } as const;
 
@@ -29,37 +30,13 @@ const signedIn = "cookie" in info ? info : undefined;
 
 function stateOf(
   variant: Variant,
-  settings?: Settings,
+  settings: Settings = DEFAULTS,
   instance: BrowserInstance | undefined = signedIn,
-  instanceLook = settings ?? DEFAULTS,
+  instanceLook: Settings = settings,
 ): SessionState {
   if (variant === "signed-out" || instance === undefined) return { cookies: [], origins: [] };
 
-  return {
-    cookies: [
-      {
-        ...instance.cookie,
-        domain: "127.0.0.1",
-        path: "/",
-        expires: -1,
-        httpOnly: true,
-        secure: true,
-        sameSite: "Lax",
-      },
-    ],
-    origins: [
-      {
-        origin: instance.base,
-        localStorage: [
-          {
-            name: STORAGE_KEY,
-            value: JSON.stringify(settings ?? DEFAULTS),
-          },
-          ...waitingLook(instanceLook),
-        ],
-      },
-    ],
-  };
+  return signedInWith(instance, settings, instanceLook);
 }
 
 const screen = (variant: Variant, path: string, name: string, steps?: Steps): Screen => ({

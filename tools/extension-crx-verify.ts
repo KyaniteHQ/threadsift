@@ -1,10 +1,16 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { PUBLIC_KEY_FILE, committedPublicKey, crxFile, storeFile } from "./extension-files.ts";
+import {
+  PUBLIC_KEY_FILE,
+  committedPublicKey,
+  crxFile,
+  storeFile,
+  toRunFile,
+} from "./extension-files.ts";
 import type { Release } from "./extension-files.ts";
 import { ReleaseError } from "./release-versions.ts";
 
@@ -107,6 +113,5 @@ export function verifyCrx(release: Readonly<Release>): void {
   }
   const text = `Verified the signed Chrome package of ${release.version}: CRX SHA-256 ${sha256(crx)}, public key SHA-256 ${sha256(committed)}, signature checked by openssl against the committed public key, payload identical to the Chrome zip.\n`;
   process.stdout.write(text);
-  const summary = process.env["GITHUB_STEP_SUMMARY"];
-  if (summary !== undefined && summary !== "") appendFileSync(summary, `${text}\n`);
+  toRunFile("GITHUB_STEP_SUMMARY", `${text}\n`);
 }

@@ -9,7 +9,7 @@ import type { Rig } from "../sample-instance/rig.ts";
 import { buildApp, inScratch } from "../sample-instance/scratch.ts";
 import { seeded } from "../sample-instance/seeded.ts";
 import type { Seeded } from "../sample-instance/seeded.ts";
-import { onSignedInPage } from "../sample-instance/signed-in-page.ts";
+import { dropFocus, onSignedInPage } from "../sample-instance/signed-in-page.ts";
 import { systemCss } from "../system-css.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
@@ -58,9 +58,7 @@ function captureApp(rig: Readonly<Rig>, { instance }: Seeded): Promise<AppParts>
     await wordmark.waitFor();
     await shelf.waitFor();
     await settled();
-    await page.evaluate(() => {
-      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-    });
+    await page.evaluate(dropFocus);
     const box = await shelf.boundingBox();
 
     if (box === null) throw new Error("The shelf is not on screen.");

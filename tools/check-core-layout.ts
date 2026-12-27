@@ -33,6 +33,10 @@ for (const path of repository.files) {
   if (place !== null) places.set(path, place);
 }
 
+function textOf(path: string): string {
+  return readFileSync(join(REPOSITORY_ROOT, path), "utf8");
+}
+
 function pathsOfSide(sideKinds: ReadonlyArray<Place["kind"]>): Map<string, Array<string>> {
   const byName = new Map<string, Array<string>>();
 
@@ -86,9 +90,7 @@ const SCHEMA_IMPORT =
 const ModuleExports = z.record(z.string(), z.unknown());
 
 function tableImports(path: string): ReadonlyArray<string> {
-  const text = readFileSync(join(REPOSITORY_ROOT, path), "utf8");
-
-  return Array.from(text.matchAll(SCHEMA_IMPORT), ({ groups }) =>
+  return Array.from(textOf(path).matchAll(SCHEMA_IMPORT), ({ groups }) =>
     (groups?.["names"] ?? "")
       .split(",")
       .map((name) => name.trim().replaceAll(/^type | as .*$/gu, "")),
@@ -129,9 +131,7 @@ function checkTablesAsText(tableOfName: ReadonlyMap<string, string>): void {
 
     if (module === null || !path.endsWith(".ts")) continue;
 
-    const text = readFileSync(join(REPOSITORY_ROOT, path), "utf8");
-
-    for (const { groups } of text.matchAll(TABLE_AS_TEXT)) {
+    for (const { groups } of textOf(path).matchAll(TABLE_AS_TEXT)) {
       const table = tableOfName.get(groups?.["name"]?.toLowerCase() ?? "");
 
       if (table !== undefined && !readsTable(table, module)) {
@@ -169,18 +169,22 @@ async function checkTableOwners(): Promise<void> {
 
 const IMPORTED = /\bfrom "(?<specifier>\.[^"]+)"|\bimport\("(?<loaded>\.[^"]+)"\)/gu;
 
+function importedBy(path: string): ReadonlyArray<string> {
+  return Array.from(textOf(path).matchAll(IMPORTED), ({ groups }) =>
+    resolveSpecifier(path, groups?.["specifier"] ?? groups?.["loaded"] ?? ""),
+  ).filter((target) => target !== null);
+}
+
 function importedAcrossModules(): ReadonlySet<string> {
   const crossed = new Set<string>();
 
   for (const path of repository.files) {
     if (!path.startsWith("src/") || !path.endsWith(".ts")) continue;
 
-    for (const { groups } of readFileSync(join(REPOSITORY_ROOT, path), "utf8").matchAll(IMPORTED)) {
-      const target = resolveSpecifier(path, groups?.["specifier"] ?? groups?.["loaded"] ?? "");
-      const to = target === null ? null : placeOf(target);
+    for (const target of importedBy(path)) {
+      const to = placeOf(target);
 
       if (
-        target !== null &&
         (to?.kind === "featureCore" || to?.kind === "coreModule") &&
         to.feature !== placeOf(path)?.feature
       ) {
@@ -224,10 +228,8 @@ function checkWebDoors(): void {
 
     if (from === null) continue;
 
-    for (const { groups } of readFileSync(join(REPOSITORY_ROOT, path), "utf8").matchAll(IMPORTED)) {
-      const target = resolveSpecifier(path, groups?.["specifier"] ?? groups?.["loaded"] ?? "");
-
-      if (target !== null && webFolderOf(target) !== from) crossed.add(target);
+    for (const target of importedBy(path)) {
+      if (webFolderOf(target) !== from) crossed.add(target);
     }
   }
 
@@ -246,9 +248,7 @@ const CHECKED_FOR_CYCLES = /^(?:src|web\/src|extension\/(?:lib|entrypoints))\/.+
 
 function checkCycles(): void {
   const paths = [...repository.files].filter((path) => CHECKED_FOR_CYCLES.test(path));
-  const texts = new Map(
-    paths.map((path) => [path, readFileSync(join(REPOSITORY_ROOT, path), "utf8")]),
-  );
+  const texts = new Map(paths.map((path) => [path, textOf(path)]));
 
   for (const cycle of importCycles(texts)) {
     failures.push(`${cycle.join(" imports ")}; move what they share into a module below both`);

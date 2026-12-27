@@ -11,7 +11,12 @@ import { createApp } from "../src/http/app.ts";
 import { registerRoutes } from "../src/http/routes.ts";
 import { readRepository } from "./doc-lines.ts";
 import { REPOSITORY_ROOT } from "./oxlint/threadsift/shared/bindings.ts";
-import { layout, moduleOf, resolveSpecifier } from "./oxlint/threadsift/shared/core-layout.ts";
+import {
+  isOwnedBy,
+  layout,
+  moduleOf,
+  resolveSpecifier,
+} from "./oxlint/threadsift/shared/core-layout.ts";
 
 const NAMED_IMPORT =
   /\b(?:import|export) (?<typed>type )?\{(?<names>[^}]*)\} from "(?<specifier>[^"]+)"/gu;
@@ -110,13 +115,9 @@ function usesText(uses: Uses): ReadonlyArray<string> {
     );
 }
 
-function writes(module: string, owner: string): boolean {
-  return moduleOf(owner.endsWith("/") ? `${owner}index.ts` : owner) === module;
-}
-
 function ownedTables(module: string) {
   return Object.entries(layout.tableOwners).filter(([, owners]) =>
-    owners.some((owner) => writes(module, owner)),
+    owners.some((owner) => isOwnedBy(module, owner)),
   );
 }
 
@@ -133,7 +134,7 @@ const definitions = new Map(
 
 function tablesText(module: string): ReadonlyArray<string> {
   return ownedTables(module).map(([table, owners]) => {
-    const others = owners.filter((owner) => !writes(module, owner));
+    const others = owners.filter((owner) => !isOwnedBy(module, owner));
     const readers = layout.tableReaders[table] ?? [];
 
     return `  ${table} (${definitions.get(table)?.path ?? SCHEMA_FOLDER}): read by ${readers.length === 0 ? "no other module" : readers.join(", ")}${others.length === 0 ? "" : `; also written by ${others.join(", ")}`}`;

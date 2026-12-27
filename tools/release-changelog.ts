@@ -1,3 +1,4 @@
+import { escapeRegExp } from "./doc-lines.ts";
 import { ReleaseError, tagOf } from "./release-versions.ts";
 import type { Version } from "./release-versions.ts";
 
@@ -16,16 +17,12 @@ export interface ChangelogCut {
   readonly notes: string;
 }
 
-function escaped(text: string): string {
-  return text.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
-}
-
 function headingLines(changelog: string, pattern: Readonly<RegExp>): ReadonlyArray<number> {
   return changelog.split("\n").flatMap((line, index) => (pattern.test(line) ? [index] : []));
 }
 
 function sectionPattern(tag: string): RegExp {
-  return new RegExp(`^## ${escaped(tag)}(?:: (.+))?$`, "u");
+  return new RegExp(`^## ${escapeRegExp(tag)}(?:: (.+))?$`, "u");
 }
 
 function notesBelow(changelog: string, heading: number): string {

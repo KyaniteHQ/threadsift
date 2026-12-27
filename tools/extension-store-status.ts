@@ -1,10 +1,9 @@
-import { appendFileSync } from "node:fs";
-
 import { z } from "zod";
 
 import { GECKO_ID } from "../extension/lib/gecko-id.ts";
 import { CHROME, holdsVersion, readChromeItem } from "./extension-chrome-item.ts";
 import type { ChromeRevision } from "./extension-chrome-item.ts";
+import { toRunFile } from "./extension-files.ts";
 import {
   chromeAuthorization,
   firefoxAuthorization,
@@ -18,8 +17,6 @@ const FIREFOX_API = "https://addons.mozilla.org/api/v5/addons/addon";
 const FIREFOX_REFUSED_ADDON = new Set(["deleted", "disabled", "rejected"]);
 const FIREFOX_EXTENSION_NAME = "FIREFOX_EXTENSION_ID";
 const FIREFOX = "Firefox Add-ons";
-
-export { CHROME };
 
 export const STORES = [CHROME, FIREFOX] as const;
 
@@ -189,7 +186,6 @@ export function reportStores(
     "",
   ].join("\n");
   process.stdout.write(text);
-  const summary = process.env["GITHUB_STEP_SUMMARY"];
-  if (summary !== undefined && summary !== "") appendFileSync(summary, text);
+  toRunFile("GITHUB_STEP_SUMMARY", text);
   return reads.every((read) => read.kind === "read" && read.state.problems.length === 0);
 }
