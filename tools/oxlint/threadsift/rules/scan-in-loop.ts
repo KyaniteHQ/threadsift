@@ -1,8 +1,17 @@
 import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
-import { resolved } from "../shared/bindings.ts";
-import { enclosing, FUNCTIONS, namesWithin, propertyOf, someWithin } from "../shared/tree.ts";
+import { definitionOf, resolved } from "../shared/bindings.ts";
+import {
+  calledMethod,
+  enclosing,
+  FUNCTIONS,
+  keyOf,
+  LOOPS,
+  namesWithin,
+  propertyOf,
+  someWithin,
+} from "../shared/tree.ts";
 
 type Node = ESTree.Node;
 
@@ -16,10 +25,13 @@ const SEARCHES: ReadonlySet<string> = new Set([
   "some",
 ]);
 
+const LOOKUPS: ReadonlySet<string> = new Set(["includes", "indexOf", "lastIndexOf"]);
+
 const WALKS: ReadonlySet<string> = new Set([
   "every",
   "filter",
   "find",
+  "findIndex",
   "flatMap",
   "forEach",
   "map",
@@ -27,12 +39,21 @@ const WALKS: ReadonlySet<string> = new Set([
   "some",
 ]);
 
-const LOOPS: ReadonlySet<string> = new Set([
-  "DoWhileStatement",
-  "ForInStatement",
-  "ForOfStatement",
-  "ForStatement",
-  "WhileStatement",
+const LISTS: ReadonlySet<string> = new Set(["Array", "ReadonlyArray"]);
+
+const LIST_MAKERS: ReadonlySet<string | null> = new Set([
+  "concat",
+  "entries",
+  "filter",
+  "flat",
+  "flatMap",
+  "from",
+  "keys",
+  "map",
+  "split",
+  "toReversed",
+  "toSorted",
+  "values",
 ]);
 
 const STEPS: ReadonlySet<string> = new Set([...LOOPS, ...FUNCTIONS]);
@@ -42,7 +63,12 @@ const CONSTANT = /^[A-Z][\dA-Z_]*$/u;
 function rootOf(node: Node): string | null {
   if (node.type === "Identifier") return node.name;
 
-  if (node.type === "CallExpression") return rootOf(node.callee);
+  if (node.type === "CallExpression") {
+    const [given] = node.arguments;
+    const root = rootOf(node.callee);
+
+    return (root === "Object" || root === "Array") && given !== undefined ? rootOf(given) : root;
+  }
 
   return node.type === "MemberExpression" ? rootOf(node.object) : null;
 }
@@ -86,10 +112,18 @@ function declares(scope: Node, name: string): boolean {
   );
 }
 
-function isFixed(node: Node | null): boolean {
-  const root = node === null ? null : rootOf(node);
+function isFixedList(made: Node): boolean {
+  return (
+    made.type === "ArrayExpression" && made.elements.every((each) => each?.type !== "SpreadElement")
+  );
+}
 
-  return root !== null && CONSTANT.test(root);
+function isFixed(context: Context, node: Node | null): boolean {
+  if (node === null) return false;
+
+  const root = rootOf(node);
+
+  return (root !== null && CONSTANT.test(root)) || isFixedList(resolved(context, node));
 }
 
 function isValue(node: Node): boolean {
@@ -105,8 +139,95 @@ function comparesTwoValues(node: Node): boolean {
   );
 }
 
-function isSearch(context: Context, method: string, test: Node): boolean {
+function isListType(node: Node | null | undefined): boolean {
+  if (node?.type === "TSTypeAnnotation") return isListType(node.typeAnnotation);
+
+  if (node?.type === "TSArrayType" || node?.type === "TSTupleType") return true;
+
+  if (node?.type === "TSTypeOperator") return isListType(node.typeAnnotation);
+
+  if (node?.type !== "TSTypeReference" || node.typeName.type !== "Identifier") return false;
+
+  return (
+    LISTS.has(node.typeName.name) ||
+    (node.typeName.name === "Readonly" && isListType(node.typeArguments?.params[0]))
+  );
+}
+
+function isListField(context: Context, name: string | null): boolean {
+  return (
+    name !== null &&
+    someWithin(
+      context.sourceCode.ast,
+      (inner) =>
+        (inner.type === "TSPropertySignature" || inner.type === "PropertyDefinition") &&
+        keyOf(inner) === name &&
+        isListType(inner.typeAnnotation),
+    )
+  );
+}
+
+function isList(context: Context, node: Node): boolean {
+  const made = resolved(context, node);
+
+  if (made.type === "ArrayExpression" || LIST_MAKERS.has(calledMethod(made))) return true;
+
+  if (made.type === "MemberExpression") return isListField(context, propertyOf(made));
+
+  if (made.type !== "Identifier") return false;
+
+  const declared = definitionOf(context, made)?.name;
+
+  if (declared?.type !== "Identifier") return false;
+
+  return isListType(declared.typeAnnotation) || isListField(context, made.name);
+}
+
+function isSearch(context: Context, method: string, list: Node, test: Node): boolean {
+  if (LOOKUPS.has(method)) return isValue(test) && isList(context, list);
+
   return SEARCHES.has(method) && someWithin(resolved(context, test), comparesTwoValues);
+}
+
+interface Use {
+  readonly around: Loop | null;
+  readonly node: Node;
+  readonly list: Node;
+}
+
+function parameterAt(helper: Node, name: string): number {
+  return "params" in helper
+    ? helper.params.findIndex((each) => each.type === "Identifier" && each.name === name)
+    : -1;
+}
+
+function usesOfHelper(context: Context, helper: Node, list: Node): ReadonlyArray<Use> {
+  const uses: Array<Use> = [];
+  const { parent } = helper;
+  const name =
+    parent?.type === "VariableDeclarator" ? parent.id : "id" in helper ? helper.id : null;
+
+  if (name === null) return [];
+
+  const at = parameterAt(helper, rootOf(list) ?? "");
+
+  someWithin(context.sourceCode.ast, (inner) => {
+    if (inner.type !== "Identifier" || inner.parent?.type !== "CallExpression") return false;
+
+    const call = inner.parent;
+
+    if (resolved(context, inner) !== helper) return false;
+
+    if (call.callee === inner) {
+      uses.push({ around: loopAround(call), node: call, list: call.arguments[at] ?? list });
+    } else if (call.callee.type === "MemberExpression" && WALKS.has(calledMethod(call) ?? "")) {
+      uses.push({ around: { body: helper, walked: call.callee.object }, node: call, list });
+    }
+
+    return false;
+  });
+
+  return uses;
 }
 
 export const scanInLoopRule = defineRule({
@@ -120,14 +241,34 @@ export const scanInLoopRule = defineRule({
     },
   },
   createOnce(context) {
-    const check = (node: Node, searched: Node) => {
-      const loop = loopAround(node);
+    const checkIn = (node: Node, searched: Node, loop: Loop) => {
       const name = rootOf(searched);
 
-      if (loop === null || name === null || declares(loop.body, name)) return;
+      if (name === null || declares(loop.body, name)) return;
 
-      if (!isFixed(searched) && !isFixed(loop.walked)) {
+      if (!isFixed(context, searched) && !isFixed(context, loop.walked)) {
         context.report({ node, messageId: "scan", data: { name } });
+      }
+    };
+
+    const check = (node: Node, searched: Node) => {
+      const loop = loopAround(node);
+
+      if (loop !== null) {
+        checkIn(node, searched, loop);
+
+        return;
+      }
+
+      const helper = enclosing(node, FUNCTIONS);
+      const name = rootOf(searched);
+
+      if (helper === null || name === null) return;
+
+      if (declares(helper, name) && parameterAt(helper, name) === -1) return;
+
+      for (const use of usesOfHelper(context, helper, searched)) {
+        if (use.around !== null) checkIn(use.node, use.list, use.around);
       }
     };
 
@@ -138,7 +279,9 @@ export const scanInLoopRule = defineRule({
 
         if (callee.type !== "MemberExpression" || test === undefined) return;
 
-        if (isSearch(context, propertyOf(callee) ?? "", test)) check(call, callee.object);
+        const method = propertyOf(callee) ?? "";
+
+        if (isSearch(context, method, callee.object, test)) check(call, callee.object);
       },
       ForOfStatement(loop) {
         if (

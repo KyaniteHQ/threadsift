@@ -1,10 +1,15 @@
 import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
-import { resolved } from "../shared/bindings.ts";
-import { calledMethod, namesWithin, propertyOf, someWithin } from "../shared/tree.ts";
+import { refersTo, resolved } from "../shared/bindings.ts";
+import { calledMethod, propertyOf, someWithin } from "../shared/tree.ts";
 
 type Node = ESTree.Node;
+
+interface Caught {
+  readonly context: Context;
+  readonly param: Node | null;
+}
 
 interface Walk {
   readonly seen: boolean;
@@ -30,41 +35,41 @@ function walkBranches(branches: ReadonlyArray<Walk>, seen: boolean): Walk {
   };
 }
 
-function walkIf(statement: ESTree.IfStatement, name: string | null, before: boolean): Walk {
+function walkIf(statement: ESTree.IfStatement, caught: Caught, before: boolean): Walk {
   const { test, consequent, alternate } = statement;
-  const seen = before || reads(test, name);
-  const then = walk(consequent, name, seen || readsAbort(test));
+  const seen = before || reads(test, caught);
+  const then = walk(consequent, caught, seen || readsAbort(test));
   const otherwise =
-    alternate === null ? { seen, ended: false, blind: null } : walk(alternate, name, seen);
+    alternate === null ? { seen, ended: false, blind: null } : walk(alternate, caught, seen);
 
   return walkBranches([then, otherwise], seen);
 }
 
-function walkTry(statement: ESTree.TryStatement, name: string | null, before: boolean): Walk {
+function walkTry(statement: ESTree.TryStatement, caught: Caught, before: boolean): Walk {
   const { block, handler, finalizer } = statement;
-  const inner = walk(block, name, before);
-  const paths = handler === null ? [inner] : [inner, walk(handler.body, name, before)];
+  const inner = walk(block, caught, before);
+  const paths = handler === null ? [inner] : [inner, walk(handler.body, caught, before)];
   const joined = walkBranches(paths, before);
 
   if (finalizer === null || joined.ended) return joined;
 
-  const last = walk(finalizer, name, joined.seen);
+  const last = walk(finalizer, caught, joined.seen);
 
   return { ...last, blind: joined.blind ?? last.blind };
 }
 
-function walkSwitch(statement: ESTree.SwitchStatement, name: string | null, before: boolean): Walk {
-  const seen = before || reads(statement.discriminant, name);
-  const cases = statement.cases.map(({ consequent }) => walkList(consequent, name, seen));
+function walkSwitch(statement: ESTree.SwitchStatement, caught: Caught, before: boolean): Walk {
+  const seen = before || reads(statement.discriminant, caught);
+  const cases = statement.cases.map(({ consequent }) => walkList(consequent, caught, seen));
 
   return { ...walkBranches([...cases, { seen, ended: false, blind: null }], seen), ended: false };
 }
 
-function walkList(statements: ReadonlyArray<Node>, name: string | null, before: boolean): Walk {
+function walkList(statements: ReadonlyArray<Node>, caught: Caught, before: boolean): Walk {
   let state: Walk = { seen: before, ended: false, blind: null };
 
   for (const statement of statements) {
-    const next = walk(statement, name, state.seen);
+    const next = walk(statement, caught, state.seen);
 
     state = { ...next, blind: state.blind ?? next.blind };
 
@@ -83,8 +88,8 @@ function drops(statement: Node): boolean {
   );
 }
 
-function reads(node: Node, name: string | null): boolean {
-  return name !== null && !drops(node) && namesWithin(node, name);
+function reads(node: Node, { context, param }: Caught): boolean {
+  return param !== null && !drops(node) && refersTo(context, node, param);
 }
 
 const EXITS: ReadonlySet<string> = new Set([
@@ -94,28 +99,28 @@ const EXITS: ReadonlySet<string> = new Set([
   "ContinueStatement",
 ]);
 
-function walk(statement: Node, name: string | null, before: boolean): Walk {
-  if (statement.type === "BlockStatement") return walkList(statement.body, name, before);
+function walk(statement: Node, caught: Caught, before: boolean): Walk {
+  if (statement.type === "BlockStatement") return walkList(statement.body, caught, before);
 
-  if (statement.type === "IfStatement") return walkIf(statement, name, before);
+  if (statement.type === "IfStatement") return walkIf(statement, caught, before);
 
-  if (statement.type === "TryStatement") return walkTry(statement, name, before);
+  if (statement.type === "TryStatement") return walkTry(statement, caught, before);
 
-  if (statement.type === "SwitchStatement") return walkSwitch(statement, name, before);
+  if (statement.type === "SwitchStatement") return walkSwitch(statement, caught, before);
 
-  const seen = before || reads(statement, name);
+  const seen = before || reads(statement, caught);
 
   return EXITS.has(statement.type) ? ending(seen, statement) : { seen, ended: false, blind: null };
 }
 
-function blindExit(body: Node, param: Node | null | undefined): Node | null {
+function blindExit(context: Context, body: Node, param: Node | null | undefined): Node | null {
   if (param !== null && param !== undefined && param.type !== "Identifier") return null;
 
-  const name = param?.name ?? null;
+  const caught = { context, param: param ?? null };
 
-  if (body.type !== "BlockStatement") return reads(body, name) ? null : body;
+  if (body.type !== "BlockStatement") return reads(body, caught) ? null : body;
 
-  const { blind, ended, seen } = walkList(body.body, name, false);
+  const { blind, ended, seen } = walkList(body.body, caught, false);
 
   return blind ?? (ended || seen ? null : body);
 }
@@ -196,7 +201,7 @@ export const caughtErrorReadRule = defineRule({
       CatchClause(clause) {
         if (clause.parent.type === "TryStatement" && onlyDecodes(clause.parent.block)) return;
 
-        const blind = blindExit(clause.body, clause.param);
+        const blind = blindExit(context, clause.body, clause.param);
 
         if (blind !== null) context.report({ node: blind, messageId: "blind" });
       },
@@ -213,7 +218,7 @@ export const caughtErrorReadRule = defineRule({
 
         if (isHeldElsewhere(call) || handler.body === null) return;
 
-        const blind = blindExit(handler.body, handler.params[0]);
+        const blind = blindExit(context, handler.body, handler.params[0]);
 
         if (blind !== null) {
           const inline = call.arguments.some((argument) => argument === handler);

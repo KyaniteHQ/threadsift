@@ -7,6 +7,9 @@ import { checkRule } from "./lint-cases.ts";
 
 checkRule("answer-headers", answerHeadersRule, {
   valid: [
+    "const bytes = new TextEncoder().encode(text); new Response(bytes, { headers: { 'Content-Length': String(bytes.byteLength) } });",
+    "const sized = (bytes: Uint8Array) => c.body(bytes, 200, { 'Content-Length': String(bytes.length) });",
+    "send(Object.assign({}, NO_COMPRESSION));",
     "c.json({ error }, 401, challengeOf('missing'));",
     "new Response(null, { status: 401, headers: { 'WWW-Authenticate': 'Bearer' } });",
     "c.body(null, 405, { Allow: 'GET' });",
@@ -30,6 +33,7 @@ checkRule("answer-headers", answerHeadersRule, {
       "throw new HTTPException(405);",
     ],
     spread: [
+      "send(Object.assign({}, NO_COMPRESSION, headers));",
       "send({ 'content-type': 'application/json', ...caller });",
       "send({ ...REQUEST_HEADERS, ...options.headers });",
       "send(Object.assign({ Accept: 'text/html' }, caller));",
@@ -72,6 +76,12 @@ checkRule("cache-headers", cacheHeadersRule, {
 
 checkRule("outside-text", outsideTextRule, {
   valid: [
+    String.raw`function age(headers) { const raw = headers.get('age') ?? ''; return /^\d+$/u.test(raw) ? Number(raw) : null; }`,
+    String.raw`if (/^\d+$/u.test(text)) use(Number(text));`,
+    "const total = Number(row.total);",
+    "function walk(node, depth) { if (depth > MAX) return; for (const child of node.children) walk(child, depth + 1); }",
+    "for (let at = start; at !== undefined && !seen.has(at); at = parents.get(at)) seen.add(at);",
+    "function count(list) { return list.length === 0 ? 0 : 1 + count(rest(list)); }",
     "const At = z.iso.datetime({ offset: true }).transform((value) => Date.parse(value));",
     "const start = Date.parse(`${day}T00:00:00Z`);",
     "function year(at: number) { return new Date(at).getTime(); }",
@@ -98,11 +108,28 @@ checkRule("outside-text", outsideTextRule, {
       "const { hash } = new URL(address); if (hash !== '') refuse();",
     ],
     cause: [
+      "let current = id; for (let up = parents.get(current); up; up = parents.get(current)) current = up;",
+      "while (comment !== undefined) comment = byId.get(comment.parentId);",
       "while (error !== undefined) { error = error.cause; }",
       "while (error) { const next = error.cause; error = next; }",
       "function root(error) { return error.cause === undefined ? error : root(error.cause); }",
     ],
+    number: [
+      "const size = +(headers.get('content-length') ?? 0);",
+      "const wait = Number(response.headers.get('retry-after'));",
+      "const raw = answer.header('x-reset'); const at = parseInt(raw ?? '', 10);",
+      "const size = Number(request.headers['content-length']);",
+    ],
+    descent: [
+      "function depth(node) { return node.left ? depth(node.left) + 1 : 1; }",
+      "function count(node) { return node.children.reduce((sum, child) => sum + count(child), 1); }",
+      "const height = (id) => 1 + Math.max(0, ...childrenOf(id).map((child) => height(child)));",
+      "function walk(node) { for (const child of node.replies) walk(child); }",
+      "function text(node) { return node.children.map(text).join(''); }",
+      "class Tree { visit(node) { node.children.forEach((child) => { this.visit(child); }); } }",
+    ],
     depth: [
+      "import { z as zod } from 'zod'; const Folder = zod.lazy(() => zod.array(Folder));",
       "const Folder = z.lazy(() => z.object({ folders: z.array(Folder) }));",
       "const Folder = z.object({ get folders() { return z.array(Folder); } });",
     ],
@@ -134,6 +161,7 @@ checkRule("bound-encryption", boundEncryptionRule, {
   ],
   invalid: {
     unbound: [
+      "const engine = crypto.subtle; engine.encrypt({ name: 'AES-GCM', iv }, key, bytes);",
       "crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, bytes);",
       "const algorithm = { name: 'AES-GCM', iv }; crypto.subtle.encrypt(algorithm, key, bytes);",
       "crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: undefined }, key, bytes);",

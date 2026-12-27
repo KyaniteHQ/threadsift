@@ -48,11 +48,15 @@ function isCheck(context: Context, node: Node, signal: string): boolean {
     : propertyOf(node) === "aborted" && isTested(node);
 }
 
-function waitsBetween(scope: Node, check: Node, listener: Node): boolean {
+function waitsBetween(scope: Node, one: Node, other: Node): boolean {
+  const [first, second] = precedes(one, other) ? [one, other] : [other, one];
+
   return someWithin(
     scope,
     (inner) =>
-      inner.type === "AwaitExpression" && precedes(check, inner) && precedes(inner, listener),
+      inner.type === "AwaitExpression" &&
+      precedes(inner, second) &&
+      inner.range[1] >= first.range[1],
   );
 }
 

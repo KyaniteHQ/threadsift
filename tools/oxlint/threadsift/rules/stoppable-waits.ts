@@ -1,7 +1,7 @@
 import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
-import { importedFrom, isParameter, resolved } from "../shared/bindings.ts";
+import { definitionOf, importedFrom, isParameter, resolved } from "../shared/bindings.ts";
 import {
   calledName,
   childrenOf,
@@ -134,6 +134,51 @@ function isPlainPause(context: Context, call: ESTree.CallExpression): boolean {
   );
 }
 
+function isSignal(node: Node): boolean {
+  if (node.type !== "Identifier") return false;
+
+  return (
+    /signal$/iu.test(node.name) ||
+    (node.typeAnnotation !== null &&
+      node.typeAnnotation !== undefined &&
+      namesWithin(node.typeAnnotation, "AbortSignal"))
+  );
+}
+
+function hasSignal(node: Node): boolean {
+  for (
+    let scope = enclosing(node, FUNCTIONS);
+    scope !== null;
+    scope = enclosing(scope, FUNCTIONS)
+  ) {
+    if ("params" in scope && scope.params.some((each) => someWithin(each, isSignal))) return true;
+  }
+
+  return false;
+}
+
+function isNothing(node: Node | undefined): boolean {
+  return (
+    node === undefined ||
+    (node.type === "Literal" && node.value === null) ||
+    (node.type === "Identifier" && node.name === "undefined")
+  );
+}
+
+function isPause(context: Context, callee: Node): boolean {
+  if (callee.type !== "Identifier") return false;
+
+  const { node, parent } = definitionOf(context, callee) ?? { node: null, parent: null };
+
+  return (
+    parent?.type === "ImportDeclaration" &&
+    parent.source.value.startsWith(".") &&
+    node?.type === "ImportSpecifier" &&
+    node.imported.type === "Identifier" &&
+    node.imported.name === "pause"
+  );
+}
+
 export const stoppableWaitsRule = defineRule({
   meta: {
     type: "problem",
@@ -147,6 +192,8 @@ export const stoppableWaitsRule = defineRule({
         "One timer also counts the time the thread was blocked, so an answer that has arrived is dropped as late. Use startDeadline (src/core/contract/deadline.ts).",
       forgotten:
         "A caller that forgets an optional signal compiles, and its wait then outlives the request. Take signal: AbortSignal | null, so that every caller decides.",
+      dropped:
+        "The caller hands this function a signal, and this wait does not get it, so it goes on after the caller has stopped waiting. Pass the signal on.",
       pause:
         "This pause goes on after the caller has stopped waiting. Call pause(milliseconds, signal) (src/core/contract/pause.ts).",
     },
@@ -180,6 +227,20 @@ export const stoppableWaitsRule = defineRule({
         if (abortsLater(context, call)) context.report({ node: call, messageId: "blocked" });
 
         if (isPlainPause(context, call)) context.report({ node: call, messageId: "pause" });
+
+        if (isPause(context, call.callee) && isNothing(call.arguments[1]) && hasSignal(call)) {
+          context.report({ node: call, messageId: "dropped" });
+        }
+      },
+      Property(property) {
+        if (
+          keyOf(property) === "signal" &&
+          isNothing(property.value) &&
+          property.parent.type === "ObjectExpression" &&
+          hasSignal(property)
+        ) {
+          context.report({ node: property, messageId: "dropped" });
+        }
       },
     };
   },

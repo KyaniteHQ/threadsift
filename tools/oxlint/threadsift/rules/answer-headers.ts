@@ -1,7 +1,7 @@
 import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
-import { resolved } from "../shared/bindings.ts";
+import { definitionOf, resolved } from "../shared/bindings.ts";
 import {
   answerIn,
   givesHeader,
@@ -12,7 +12,7 @@ import {
   valueAt,
 } from "../shared/headers.ts";
 import type { Answer } from "../shared/headers.ts";
-import { calledMethod, propertyOf } from "../shared/tree.ts";
+import { calledMethod, propertyOf, someWithin } from "../shared/tree.ts";
 
 type Node = ESTree.Node;
 
@@ -84,15 +84,50 @@ function assignsOverHeaders(call: ESTree.CallExpression): boolean {
 
   if (spreadNames(call.callee.object) !== "Object") return false;
 
-  return call.arguments.some(
-    (argument) =>
-      argument.type === "ObjectExpression" &&
-      argument.properties.some((property) => REQUEST_NAMES.has(headerNameOf(property))),
+  const sources = call.arguments.filter(
+    (argument) => argument.type !== "ObjectExpression" || argument.properties.length > 0,
+  );
+
+  return (
+    sources.some(
+      (argument) =>
+        argument.type === "ObjectExpression" &&
+        argument.properties.some((property) => REQUEST_NAMES.has(headerNameOf(property))),
+    ) ||
+    (sources.length > 1 &&
+      sources.some((argument) => !isConstant(argument) && /headers$/iu.test(spreadNames(argument))))
+  );
+}
+
+const BYTES: ReadonlySet<string> = new Set(["ArrayBuffer", "Buffer", "Uint8Array"]);
+
+function isWhole(context: Context, body: Node): boolean {
+  const made = resolved(context, body);
+
+  if (made.type === "Literal" || made.type === "TemplateLiteral") return true;
+
+  if (made.type === "NewExpression") return BYTES.has(spreadNames(made.callee));
+
+  if (made.type === "CallExpression") {
+    return ["encode", "sizedBody", "stringify"].includes(calledMethod(made) ?? "");
+  }
+
+  const declared = made.type === "Identifier" ? definitionOf(context, made)?.name : null;
+
+  return (
+    declared?.type === "Identifier" &&
+    declared.typeAnnotation !== null &&
+    declared.typeAnnotation !== undefined &&
+    someWithin(
+      declared.typeAnnotation,
+      (inner) =>
+        inner.type === "TSStringKeyword" || (inner.type === "Identifier" && BYTES.has(inner.name)),
+    )
   );
 }
 
 function isSized(context: Context, body: Node | null): boolean {
-  return body !== null && calledMethod(resolved(context, body)) === "sizedBody";
+  return body !== null && isWhole(context, body);
 }
 
 function lacking(context: Context, { status, headers }: Answer) {
@@ -132,7 +167,7 @@ export const answerHeadersRule = defineRule({
       spread:
         "A spread keeps both spellings of one header, such as Accept and accept, and the target then sends both. Merge the caller's headers with withCallerHeaders (src/core/kernel/network.ts).",
       length:
-        "The Workers runtime ignores a Content-Length that code sets on a stream, so the client sees no size and takes a cut download for a whole one. Make the body with ports.sizedBody(stream, size).",
+        "The Workers runtime ignores a Content-Length that code sets on a stream, so the client sees no size and takes a cut download for a whole one. Make the body with ports.sizedBody(stream, size), or answer bytes that are already in memory.",
     },
   },
   createOnce(context) {

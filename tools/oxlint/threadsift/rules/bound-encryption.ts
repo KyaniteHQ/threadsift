@@ -75,7 +75,7 @@ export const boundEncryptionRule = defineRule({
         const isUnbound =
           calledMethod(call) === "encrypt" &&
           callee.type === "MemberExpression" &&
-          isSubtle(callee.object) &&
+          (isSubtle(callee.object) || isSubtle(resolved(context, callee.object))) &&
           algorithm !== undefined &&
           !isBound(context, algorithm);
 

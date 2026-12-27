@@ -1,13 +1,14 @@
 import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
-import { importedFrom, isParameter, resolved } from "../shared/bindings.ts";
+import { definitionOf, importedFrom, isParameter, resolved } from "../shared/bindings.ts";
 import {
   calledMethod,
   calledName,
   enclosing,
   FUNCTIONS,
   keyOf,
+  namesWithin,
   propertyOf,
   someWithin,
 } from "../shared/tree.ts";
@@ -26,6 +27,8 @@ const SERVER_MODULES: ReadonlySet<string> = new Set([
   "node:http2",
   "node:https",
 ]);
+
+const EVENT_MODULES: ReadonlySet<string> = new Set(["node:events"]);
 
 const CALL: ReadonlySet<string> = new Set(["CallExpression"]);
 
@@ -49,10 +52,31 @@ function setsKey(context: Context, node: Node | undefined, key: string): boolean
   });
 }
 
-function setsLater(program: Node, key: string): boolean {
-  return someWithin(
-    program,
-    (inner) => inner.type === "AssignmentExpression" && propertyOf(inner.left) === key,
+function heldAs(context: Context, made: Node): string | null {
+  const { parent } = made;
+
+  if (parent?.type === "VariableDeclarator") return context.sourceCode.getText(parent.id);
+
+  if (parent?.type === "AssignmentExpression") return context.sourceCode.getText(parent.left);
+
+  return parent?.type === "ConditionalExpression" || parent?.type === "AwaitExpression"
+    ? heldAs(context, parent)
+    : null;
+}
+
+function setsLater(context: Context, made: Node, key: string): boolean {
+  const server = heldAs(context, made);
+
+  return (
+    server !== null &&
+    someWithin(
+      context.sourceCode.ast,
+      (inner) =>
+        inner.type === "AssignmentExpression" &&
+        inner.left.type === "MemberExpression" &&
+        propertyOf(inner.left) === key &&
+        context.sourceCode.getText(inner.left.object) === server,
+    )
   );
 }
 
@@ -73,8 +97,35 @@ function settlesInTime(context: Context, node: Node): boolean {
   );
 }
 
+function isRace(call: Node): boolean {
+  return (
+    call.type === "CallExpression" &&
+    calledMethod(call) === "race" &&
+    call.callee.type === "MemberExpression" &&
+    call.callee.object.type === "Identifier" &&
+    call.callee.object.name === "Promise"
+  );
+}
+
+function racesLater(context: Context, start: Node): boolean {
+  const { parent } = start;
+
+  if (parent?.type !== "VariableDeclarator" || parent.id.type !== "Identifier") return false;
+
+  const { name } = parent.id;
+
+  return someWithin(
+    enclosing(start, FUNCTIONS) ?? context.sourceCode.ast,
+    (inner) => isRace(inner) && namesWithin(inner, name),
+  );
+}
+
 function runsUnderDeadline(context: Context, start: Node): boolean {
+  if (racesLater(context, start)) return true;
+
   for (let call = enclosing(start, CALL); call !== null; call = enclosing(call, CALL)) {
+    if (isRace(call)) return true;
+
     if (call.type !== "CallExpression" || call.callee.type !== "Identifier") continue;
 
     const helper = resolved(context, call.callee);
@@ -104,23 +155,99 @@ function outermostOf(start: Node): Node {
   return outermost;
 }
 
-function dropsConnections(context: Context, call: ESTree.CallExpression): boolean {
-  return someWithin(outermostOf(call), (inner) => {
-    const callback = timedCallback(context, inner);
+function importsFrom(context: Context, isModule: (name: string) => boolean): boolean {
+  return context.sourceCode.ast.body.some(
+    (statement) => statement.type === "ImportDeclaration" && isModule(statement.source.value),
+  );
+}
+
+function servesSockets(context: Context): boolean {
+  return (
+    importsFrom(context, (name) => name === "node:net") &&
+    !importsFrom(context, (name) => SERVER_MODULES.has(name))
+  );
+}
+
+function isServer(context: Context, node: Node): boolean {
+  if (servesSockets(context)) return false;
+
+  if (node.type !== "Identifier") return /server$/iu.test(propertyOf(node) ?? "");
+
+  if (/server$/iu.test(node.name)) return true;
+
+  const made = resolved(context, node);
+
+  if (made.type === "CallExpression") {
+    return SERVER_MAKERS.has(importedFrom(context, made.callee, SERVER_MODULES));
+  }
+
+  const declared = definitionOf(context, node)?.name;
+
+  return (
+    declared?.type === "Identifier" &&
+    declared.typeAnnotation !== null &&
+    declared.typeAnnotation !== undefined &&
+    someWithin(
+      declared.typeAnnotation,
+      (inner) => inner.type === "Identifier" && /Server(?:Type)?$/u.test(inner.name),
+    )
+  );
+}
+
+function dropsConnections(context: Context, scope: Node, server: string, wait: Node): boolean {
+  return someWithin(scope, (inner) => {
+    if (inner.type !== "CallExpression" || isWithin(inner, wait)) return false;
+
+    if (inner.callee.type === "MemberExpression") {
+      return (
+        calledMethod(inner) === "closeAllConnections" &&
+        context.sourceCode.getText(inner.callee.object) === server
+      );
+    }
+
+    const at = inner.arguments.findIndex((each) => context.sourceCode.getText(each) === server);
+    const helper = at === -1 ? null : resolved(context, inner.callee);
+    const parameter = helper !== null && "params" in helper ? helper.params[at] : undefined;
 
     return (
-      callback !== null &&
-      someWithin(callback, (each) => calledMethod(each) === "closeAllConnections")
+      helper !== null &&
+      parameter?.type === "Identifier" &&
+      dropsConnections(context, helper, parameter.name, wait)
     );
   });
 }
 
-function waitsForClose(context: Context, call: ESTree.CallExpression): boolean {
-  const [callback] = call.arguments;
+function isWithin(inner: Node, outer: Node): boolean {
+  return outer.range[0] <= inner.range[0] && inner.range[1] <= outer.range[1];
+}
 
-  if (calledMethod(call) !== "close" || callback === undefined) return false;
+function closedServer(context: Context, node: ESTree.MemberExpression): Node | null {
+  const { object, parent } = node;
 
-  return FUNCTIONS.has(resolved(context, callback).type) || isParameter(context, callback);
+  if (!isServer(context, object)) return null;
+
+  if (node.computed) {
+    return propertyOf(node.property) === "asyncDispose" ? object : null;
+  }
+
+  if (propertyOf(node) !== "close") return null;
+
+  const isCalled = parent.type === "CallExpression" && parent.callee === node;
+
+  return isCalled && parent.arguments.length === 0 ? null : object;
+}
+
+function awaitedClose(context: Context, call: ESTree.CallExpression): Node | null {
+  const [server, event] = call.arguments;
+  const name = importedFrom(context, call.callee, EVENT_MODULES);
+
+  return name === "once" &&
+    server !== undefined &&
+    event?.type === "Literal" &&
+    event.value === "close" &&
+    isServer(context, server)
+    ? server
+    : null;
 }
 
 export const boundedWaitsRule = defineRule({
@@ -135,12 +262,20 @@ export const boundedWaitsRule = defineRule({
       keepAlive:
         "Node closes an idle connection after 5 s, which is sooner than clients and proxies stop reusing it, so their next request fails. Set serverOptions.keepAliveTimeout above that.",
       drain:
-        "close(callback) waits for every open connection with no limit. Arm a timer in the same function that calls closeAllConnections().",
+        "A server that closes waits for every open connection with no limit. Arm a timer in the same function that calls closeAllConnections() on this server.",
       module:
-        "Loading a module that the owner names can take for ever. Load it inside a helper that rejects after a deadline.",
+        "Loading a module that the owner names can take for ever. Load it inside Promise.race with a deadline, or a helper that rejects after one.",
     },
   },
   createOnce(context) {
+    const checkClose = (node: Node, server: Node) => {
+      const name = context.sourceCode.getText(server);
+
+      if (!dropsConnections(context, outermostOf(node), name, node)) {
+        context.report({ node, messageId: "drain" });
+      }
+    };
+
     return {
       NewExpression(node) {
         const [file, options] = node.arguments;
@@ -162,13 +297,20 @@ export const boundedWaitsRule = defineRule({
         if (
           SERVER_MAKERS.has(importedFrom(context, call.callee, SERVER_MODULES)) &&
           !call.arguments.some((passed) => setsKey(context, passed, "keepAliveTimeout")) &&
-          !setsLater(context.sourceCode.ast, "keepAliveTimeout")
+          !setsLater(context, call, "keepAliveTimeout")
         ) {
           context.report({ node: call, messageId: "keepAlive" });
         }
 
-        if (waitsForClose(context, call) && !dropsConnections(context, call)) {
-          context.report({ node: call, messageId: "drain" });
+        const server = awaitedClose(context, call);
+
+        if (server !== null) checkClose(call, server);
+      },
+      MemberExpression(node) {
+        const server = closedServer(context, node);
+
+        if (server !== null) {
+          checkClose(node.parent.type === "CallExpression" ? node.parent : node, server);
         }
       },
     };

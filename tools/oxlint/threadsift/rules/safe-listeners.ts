@@ -1,7 +1,7 @@
 import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
-import { importedFrom, resolved } from "../shared/bindings.ts";
+import { functionOf, importedFrom, resolved } from "../shared/bindings.ts";
 import {
   bodyOf,
   calledMethod,
@@ -31,6 +31,8 @@ const HOLDERS: ReadonlySet<string> = new Set([...FUNCTIONS, "Program"]);
 
 const CLASSES: ReadonlySet<string> = new Set(["ClassBody"]);
 
+const MAX_CALLS = 3;
+
 const SAFE_PARSERS: ReadonlySet<string> = new Set(["URL", "Date"]);
 
 function isProcessMaker(context: Context, callee: Node): boolean {
@@ -45,16 +47,137 @@ function listensFor(call: Node, name: string): boolean {
   return event?.type === "Literal" && event.value === name;
 }
 
-function closesToo(context: Context, exit: ESTree.CallExpression): boolean {
-  const listened = (call: Node): string | null =>
-    call.type === "CallExpression" && call.callee.type === "MemberExpression"
-      ? context.sourceCode.getText(call.callee.object)
-      : null;
+const ARRIVALS: ReadonlySet<string> = new Set(["data", "readable"]);
 
-  return someWithin(
-    enclosing(exit, HOLDERS) ?? context.sourceCode.ast,
-    (each) => listensFor(each, "close") && listened(each) === listened(exit),
+const KEEPS: ReadonlySet<string> = new Set(["add", "append", "concat", "push", "write"]);
+
+const BRANCHES: ReadonlySet<string> = new Set([
+  "ConditionalExpression",
+  "IfStatement",
+  "LogicalExpression",
+  "SwitchStatement",
+]);
+
+const EVENT_MODULES: ReadonlySet<string> = new Set(["node:events"]);
+
+function eventOf(context: Context, call: Node): string | null {
+  if (call.type !== "CallExpression") return null;
+
+  const isAwaited = importedFrom(context, call.callee, EVENT_MODULES) === "once";
+  const event = isAwaited
+    ? call.arguments[1]
+    : LISTENERS.has(calledMethod(call))
+      ? call.arguments[0]
+      : undefined;
+
+  return event?.type === "Literal" ? String(event.value) : null;
+}
+
+function outputsOf(context: Context): ReadonlySet<string> {
+  const kept = new Set<string>();
+
+  const collect = (inner: Node): boolean => {
+    if (inner.type === "AssignmentExpression") kept.add(context.sourceCode.getText(inner.left));
+
+    if (
+      inner.type === "CallExpression" &&
+      inner.callee.type === "MemberExpression" &&
+      KEEPS.has(calledMethod(inner) ?? "")
+    ) {
+      kept.add(context.sourceCode.getText(inner.callee.object));
+    }
+
+    return false;
+  };
+
+  someWithin(context.sourceCode.ast, (each) => {
+    if (ARRIVALS.has(eventOf(context, each) ?? "") && each.type === "CallExpression") {
+      const [, listener] = each.arguments;
+      const known = listener === undefined ? null : functionOf(context, listener);
+
+      if (known !== null) someWithin(known, collect);
+    }
+
+    return false;
+  });
+
+  return kept;
+}
+
+function readsOutput(
+  context: Context,
+  node: Node,
+  outputs: ReadonlySet<string>,
+  depth = 0,
+): boolean {
+  if (
+    (node.type === "Identifier" || node.type === "MemberExpression") &&
+    outputs.has(context.sourceCode.getText(node))
+  ) {
+    return true;
+  }
+
+  if (node.type === "CallExpression" && depth < MAX_CALLS) {
+    const called = functionOf(context, node.callee);
+    const body = called === null ? null : bodyOf(called);
+
+    if (
+      body !== null &&
+      enclosing(node, BRANCHES) === enclosing(enclosing(node, FUNCTIONS) ?? node, BRANCHES) &&
+      readsOutput(context, body, outputs, depth + 1)
+    ) {
+      return true;
+    }
+  }
+
+  return childrenOf(node).some(
+    (child) => !FUNCTIONS.has(child.type) && readsOutput(context, child, outputs, depth),
   );
+}
+
+function outermostOf(start: Node): Node {
+  let outermost = start;
+
+  for (
+    let scope = enclosing(start, HOLDERS);
+    scope !== null && scope.type !== "Program";
+    scope = enclosing(scope, HOLDERS)
+  ) {
+    outermost = scope;
+  }
+
+  return outermost;
+}
+
+function readsLater(context: Context, wait: Node, outputs: ReadonlySet<string>): boolean {
+  const scope = outermostOf(wait);
+
+  return (
+    !someWithin(scope, (each) => ["close", "end"].includes(eventOf(context, each) ?? "")) &&
+    someWithin(
+      scope,
+      (inner) =>
+        inner.range[0] >= wait.range[1] &&
+        inner.type === "Identifier" &&
+        outputs.has(context.sourceCode.getText(inner)),
+    )
+  );
+}
+
+function readsTooSoon(context: Context, call: ESTree.CallExpression): boolean {
+  const isExit = eventOf(context, call) === "exit";
+
+  if (!isExit && !waitsOneTurn(call)) return false;
+
+  const outputs = outputsOf(context);
+
+  if (outputs.size === 0) return false;
+
+  const listener = LISTENERS.has(calledMethod(call)) ? call.arguments[1] : call.arguments[0];
+  const known = listener === undefined ? null : functionOf(context, listener);
+  const body = known === null ? null : bodyOf(known);
+
+  return body === null ? readsLater(context, call, outputs) : readsOutput(context, body, outputs);
 }
 
 function waitsOneTurn(call: ESTree.CallExpression): boolean {
@@ -171,8 +294,6 @@ export const safeListenersRule = defineRule({
     },
   },
   createOnce(context) {
-    let ownsProcess = false;
-
     const checkListener = (node: Node, given: Node) => {
       const listener = resolved(context, given);
 
@@ -185,14 +306,6 @@ export const safeListenersRule = defineRule({
     };
 
     return {
-      before() {
-        ownsProcess = false;
-      },
-      ImportDeclaration(node) {
-        if (node.source.value === "node:child_process" && node.importKind !== "type") {
-          ownsProcess = true;
-        }
-      },
       NewExpression(node) {
         if (isProcessMaker(context, node.callee) && listensLate(context, node)) {
           context.report({ node, messageId: "errorFirst" });
@@ -203,12 +316,7 @@ export const safeListenersRule = defineRule({
           context.report({ node: call, messageId: "errorFirst" });
         }
 
-        if (
-          ownsProcess &&
-          (waitsOneTurn(call) || (listensFor(call, "exit") && !closesToo(context, call)))
-        ) {
-          context.report({ node: call, messageId: "turn" });
-        }
+        if (readsTooSoon(context, call)) context.report({ node: call, messageId: "turn" });
 
         if (!LISTENERS.has(calledMethod(call))) return;
 

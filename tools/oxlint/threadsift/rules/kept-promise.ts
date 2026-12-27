@@ -1,7 +1,7 @@
 import { defineRule } from "@oxlint/plugins";
 import type { Context, ESTree } from "@oxlint/plugins";
 
-import { definitionOf, resolved } from "../shared/bindings.ts";
+import { definitionOf, functionOf, isPromise, resolved } from "../shared/bindings.ts";
 import {
   calledMethod,
   calledName,
@@ -16,38 +16,38 @@ type Node = ESTree.Node;
 
 const CLASSES: ReadonlySet<string> = new Set(["ClassBody"]);
 
-const SETTLERS: ReadonlySet<string | null> = new Set(["catch", "finally"]);
+const REMOVALS: ReadonlySet<string | null> = new Set(["clear", "delete"]);
 
-function namesPromise(node: Node | null | undefined): boolean {
-  return (
-    node !== null &&
-    node !== undefined &&
-    someWithin(
-      node,
-      (inner) =>
-        inner.type === "TSTypeReference" &&
-        inner.typeName.type === "Identifier" &&
-        inner.typeName.name === "Promise",
-    )
-  );
+const FORGETS = /clear|delete|drop|evict|forget|remove|reset/iu;
+
+const MAX_CALLS = 2;
+
+function aliasOf(context: Context, name: string): Node | null {
+  for (const statement of context.sourceCode.ast.body) {
+    const declared = "declaration" in statement ? statement.declaration : statement;
+
+    if (declared?.type === "TSTypeAliasDeclaration" && declared.id.name === name) {
+      return declared.typeAnnotation;
+    }
+  }
+
+  return null;
 }
 
-function fieldOf(target: Node): Node | null {
-  if (target.type !== "MemberExpression" || target.object.type !== "ThisExpression") return null;
+function namesPromise(context: Context, node: Node | null | undefined, depth = 0): boolean {
+  if (node === null || node === undefined || depth > MAX_CALLS) return false;
 
-  const body = enclosing(target, CLASSES);
+  return someWithin(node, (inner) => {
+    if (inner.type !== "TSTypeReference" || inner.typeName.type !== "Identifier") return false;
 
-  return body?.type === "ClassBody"
-    ? (body.body.find((member) => keyOf(member) === propertyOf(target)) ?? null)
-    : null;
-}
+    const { name } = inner.typeName;
 
-function holderOf(context: Context, target: Node): Node | null {
-  if (target.type !== "Identifier") return fieldOf(target);
-
-  const definition = definitionOf(context, target);
-
-  return definition?.node.type === "VariableDeclarator" ? definition.node : null;
+    return (
+      name === "Promise" ||
+      name === "PromiseLike" ||
+      namesPromise(context, aliasOf(context, name), depth + 1)
+    );
+  });
 }
 
 function isFunctionType(node: Node | null | undefined): boolean {
@@ -56,68 +56,89 @@ function isFunctionType(node: Node | null | undefined): boolean {
   );
 }
 
-function holdsPromises(holder: Node | null): boolean {
-  if (holder?.type === "PropertyDefinition") {
-    return (
-      (namesPromise(holder.typeAnnotation) && !isFunctionType(holder.typeAnnotation)) ||
-      (holder.value?.type === "NewExpression" && namesPromise(holder.value.typeArguments))
-    );
+function fieldOf(target: Node): Node | null {
+  const body = enclosing(target, CLASSES);
+
+  return body?.type === "ClassBody"
+    ? (body.body.find((member) => keyOf(member) === propertyOf(target)) ?? null)
+    : null;
+}
+
+function holderOf(context: Context, target: Node): Node | null {
+  if (target.type === "MemberExpression") {
+    return target.object.type === "ThisExpression"
+      ? fieldOf(target)
+      : holderOf(context, target.object);
   }
 
-  if (holder?.type !== "VariableDeclarator" || holder.id.type !== "Identifier") return false;
+  if (target.type !== "Identifier") return null;
 
-  const { typeAnnotation } = holder.id;
+  const definition = definitionOf(context, target);
+
+  return definition?.node.type === "VariableDeclarator" ? definition.node : null;
+}
+
+function holdsPromises(context: Context, holder: Node): boolean {
+  const [type, value] =
+    holder.type === "PropertyDefinition"
+      ? [holder.typeAnnotation, holder.value]
+      : holder.type === "VariableDeclarator" && holder.id.type === "Identifier"
+        ? [holder.id.typeAnnotation, holder.init]
+        : [null, null];
 
   return (
-    (namesPromise(typeAnnotation) && !isFunctionType(typeAnnotation)) ||
-    (holder.init?.type === "NewExpression" && namesPromise(holder.init.typeArguments))
+    (namesPromise(context, type) && !isFunctionType(type)) ||
+    (value?.type === "NewExpression" && namesPromise(context, value.typeArguments)) ||
+    (value?.type === "TSAsExpression" && namesPromise(context, value.typeAnnotation))
   );
 }
 
-function outlivesCall(holder: Node | null, use: Node): boolean {
-  if (holder === null) return false;
+function evicts(context: Context, node: Node, holder: Node, calls = 0): boolean {
+  return someWithin(node, (inner) => {
+    if (inner.type === "AssignmentExpression") return holderOf(context, inner.left) === holder;
 
-  return enclosing(holder, FUNCTIONS) !== enclosing(use, FUNCTIONS);
+    if (inner.type === "UnaryExpression" && inner.operator === "delete") {
+      return holderOf(context, inner.argument) === holder;
+    }
+
+    if (inner.type !== "CallExpression") return false;
+
+    if (REMOVALS.has(calledMethod(inner)) && inner.callee.type === "MemberExpression") {
+      return holderOf(context, inner.callee.object) === holder;
+    }
+
+    return calls < MAX_CALLS && forgets(context, inner.callee, holder, calls + 1);
+  });
 }
 
-function seesRejection(call: Node): boolean {
-  if (call.type !== "CallExpression") return false;
+function forgets(context: Context, handler: Node, holder: Node, calls = 0): boolean {
+  const known = functionOf(context, handler);
 
-  const method = calledMethod(call);
+  if (known !== null) return evicts(context, known, holder, calls);
 
-  return SETTLERS.has(method) || (method === "then" && call.arguments.length > 1);
+  const name = handler.type === "Identifier" ? handler.name : propertyOf(handler);
+
+  return name !== null && FORGETS.test(name);
 }
 
-function settles(context: Context, value: Node, scope: Node | null): boolean {
-  if (someWithin(value, seesRejection)) return true;
+function forgetsOnFailure(context: Context, node: Node, holder: Node): boolean {
+  if (node.type === "CatchClause") return evicts(context, node.body, holder);
 
-  const made = resolved(context, value);
+  const method = calledMethod(node);
 
-  if (made !== value) {
-    if (someWithin(made, seesRejection)) return true;
+  if (node.type !== "CallExpression" || method === null) return false;
 
-    const name = value.type === "Identifier" ? value.name : null;
+  const [first, second] = node.arguments;
+  const handler = method === "then" ? second : ["catch", "finally"].includes(method) ? first : null;
 
-    return (
-      scope !== null &&
-      someWithin(
-        scope,
-        (inner) =>
-          inner.type === "CallExpression" &&
-          seesRejection(inner) &&
-          inner.callee.type === "MemberExpression" &&
-          inner.callee.object.type === "Identifier" &&
-          inner.callee.object.name === name,
-      )
-    );
-  }
-
-  return false;
+  return handler !== null && handler !== undefined && forgets(context, handler, holder);
 }
 
-function startsPromise(value: Node): boolean {
+function isReset(value: Node): boolean {
   return (
-    value.type === "CallExpression" || (value.type === "Identifier" && value.name !== "undefined")
+    (value.type === "Literal" && value.value === null) ||
+    (value.type === "Identifier" && value.name === "undefined") ||
+    (value.type === "UnaryExpression" && value.operator === "void")
   );
 }
 
@@ -130,18 +151,27 @@ export const keptPromiseRule = defineRule({
     },
     messages: {
       forever:
-        "This keeps the promise also after it rejects, so one failure answers every later call until a restart. Keep it through keptUntilRejected (src/core/kernel/kept-promise.ts).",
+        "This keeps the promise also after it rejects, so one failure answers every later call until a restart. Keep it through keptUntilRejected (src/core/kernel/kept-promise.ts), or take it out of its place in a catch.",
     },
   },
   createOnce(context) {
     const check = (node: Node, target: Node, value: Node) => {
       const holder = holderOf(context, target);
 
-      if (!holdsPromises(holder) || !outlivesCall(holder, node) || !startsPromise(value)) return;
+      if (holder === null || isReset(value) || value.type === "AwaitExpression") return;
 
-      if (!settles(context, value, enclosing(node, FUNCTIONS))) {
-        context.report({ node, messageId: "forever" });
-      }
+      if (enclosing(holder, FUNCTIONS) === enclosing(node, FUNCTIONS)) return;
+
+      if (!holdsPromises(context, holder) && !isPromise(context, resolved(context, value))) return;
+
+      const kept = resolved(context, value);
+      const scope = enclosing(node, FUNCTIONS);
+
+      const isForgotten = [kept, ...(scope === null ? [] : [scope])].some((place) =>
+        someWithin(place, (inner) => forgetsOnFailure(context, inner, holder)),
+      );
+
+      if (!isForgotten) context.report({ node, messageId: "forever" });
     };
 
     return {

@@ -30,6 +30,8 @@ checkRule("caught-error-read", caughtErrorReadRule, {
       "const nothing = () => null; const row = db.get().catch(nothing);",
       "const row = db.get().then((found) => found, () => null);",
       "save(row).catch(() => {});",
+      "async function read() { try { await save(); } catch (error) { return result.error; } }",
+      "save(row).catch((error) => ({ error: 'unsaved' }));",
       "void save(row).catch(() => {});",
     ],
   },
@@ -48,6 +50,7 @@ checkRule("abort-checked", abortCheckedRule, {
       "function wait(signal) { const late = signal.aborted; signal.addEventListener('abort', stop); }",
       "async function wait(signal) { signal.throwIfAborted(); await open(); signal.addEventListener('abort', stop); }",
       "function wait(signal) { signal.onabort = stop; }",
+      "import { once } from 'node:events'; async function wait(signal) { await once(signal, 'abort'); if (signal.aborted) return; }",
       "import { once } from 'node:events'; async function wait(signal) { await once(signal, 'abort'); }",
     ],
   },
@@ -55,6 +58,12 @@ checkRule("abort-checked", abortCheckedRule, {
 
 checkRule("loop-over-pages", loopOverPagesRule, {
   valid: [
+    "let state = start; for (const step of steps) { state = { ...state, at: step }; }",
+    "async function attempt(left) { const found = await ask(); return found ?? (left === 0 ? null : attempt(left - 1)); }",
+    "async function state(run) { const next = await step(run); return next.done ? next : state(next); }",
+    "const all = []; for (const page of pages) { all.push(...page.rows); }",
+    "for (const page of pages) { const both = [...first, ...page.rows]; use(both); }",
+    "let rest = text; while (rest !== '') { const at = cut(rest); rest = rest.slice(at); }",
     "async function* pages() { let at = null; do { const page = await read(at); yield* page.rows; at = page.next; } while (at !== null); }",
     "function* walked(node) { yield node; for (const child of node.children) yield* walked(child); }",
     "async function all([first, ...rest]) { await run(first); return other(rest); }",
@@ -63,9 +72,22 @@ checkRule("loop-over-pages", loopOverPagesRule, {
   ],
   invalid: {
     page: [
+      "async function rows(api, page = 1) { const read = await api.get(page); keep(read.rows); if (read.more) await rows(api, page + 1); }",
+      "async function size(db, offset = 0) { const rows = await db.page(offset); return rows.length === 0 ? 0 : rows.length + (await size(db, offset + rows.length)); }",
+      "async function count(cursor, found) { const page = await list(cursor); found.push(...page.keys); return page.cursor === null ? found : count(page.cursor, found); }",
+      "function count(cursor, seen) { return list(cursor).then((page) => page.more ? count(page.cursor, seen + page.size) : seen); }",
+      "async function rows(after, found) { const read = await list(after); const last = read.at(-1); found.push(...read); return last === undefined ? found : rows(last.key, found); }",
+      "async function rows(pass) { const page = await list(pass); return page.done ? pass : rows({ ...pass, cursor: page.last }); }",
       "async function* pages(at) { const page = await read(at); yield* page.rows; yield* pages(page.next); }",
     ],
     element: [
+      "let byKey = {}; for (const row of rows) { byKey = { ...byKey, [row.key]: row }; }",
+      "let all = []; for (const page of pages) { all = [...all, ...page.rows]; }",
+      "let all = []; do { const page = await list(at); all = all.concat(page.rows); at = page.next; } while (at !== null);",
+      "let open = [root]; while (open.length > 0) { const [first, ...rest] = open; open = [...rest, ...childrenOf(first)]; }",
+      "let left = names; while (left.length > 0) { use(left[0]); left = left.slice(1); }",
+      "const all = pages.reduce((found, page) => found.concat(page.rows), []);",
+      "async function all([first, ...rest], known) { const found = await ask(first); return first === undefined ? known : all(rest, found ? [...known, found] : known); }",
       "async function all([first, ...rest]) { if (first === undefined) return []; return [await run(first), ...(await all(rest))]; }",
       "async function rows(at) { const page = await read(at); return page.next === null ? page.rows : [...page.rows, ...(await rows(page.next))]; }",
       "async function rows(at) { const page = await read(at); const later = await rows(page.next); return [...page.rows, ...later]; }",
@@ -80,6 +102,14 @@ const HTTP = 'import { createServer } from "node:http";';
 
 checkRule("bounded-waits", boundedWaitsRule, {
   valid: [
+    "import { createServer } from 'node:net'; const server = createServer(); server.close(() => done());",
+    "const load = (path) => Promise.race([import(path), expired]);",
+    "async function load(path) { const loading = import(path); return Promise.race([loading, expired]); }",
+    "import { createServer } from 'node:http'; const server = createServer(answer); server.keepAliveTimeout = 65000; const other = createServer({ keepAliveTimeout: 9 }, answer);",
+    "function stop() { server.close(() => done()); server.closeAllConnections(); }",
+    "fileWatcher.close(() => done());",
+    "const drop = (held) => { setTimeout(() => held.closeAllConnections(), 9); }; function stop() { drop(server); server.close(done); }",
+    "function stop() { server.close(); }",
     "new DatabaseSync(path, { timeout: 5000 });",
     "const options = { timeout: 5000 }; new DatabaseSync(path, options);",
     "new DatabaseSync(':memory:');",
@@ -98,11 +128,17 @@ checkRule("bounded-waits", boundedWaitsRule, {
       "import * as sqlite from 'node:sqlite'; new sqlite.DatabaseSync(path);",
     ],
     keepAlive: [
+      "import { createServer } from 'node:http'; const a = createServer(answer); const b = createServer(answer); b.keepAliveTimeout = 65000;",
       HTTP + " createServer(answer);",
       "import http from 'node:http'; http.createServer(answer).listen(80);",
       "import { serve as open } from '@hono/node-server'; const options = { port }; open(options);",
     ],
     drain: [
+      "function stop() { aServer.close((done) => finish(done)); setTimeout(() => bServer.closeAllConnections(), 9000); }",
+      "const stop = () => promisify(server.close.bind(server))();",
+      "import { once } from 'node:events'; async function stop() { server.close(); await once(server, 'close'); }",
+      "async function stop(web: Server) { await web[Symbol.asyncDispose](); }",
+      "async function stop(web: Server) { await new Promise((resolve) => { web.close(resolve); }); }",
       "function stop() { server.close(() => done()); }",
       "function stop() { return new Promise((resolve) => { server.close(resolve); }); }",
       "function stop() { const forced = server.closeAllConnections; server.close(() => done()); }",
@@ -117,6 +153,8 @@ checkRule("bounded-waits", boundedWaitsRule, {
 
 checkRule("stoppable-waits", stoppableWaitsRule, {
   valid: [
+    "import { pause } from './pause.ts'; async function wait(signal: AbortSignal) { await pause(5, signal); }",
+    "import { pause } from './pause.ts'; const wait = () => pause(5, null);",
     "const controller = new AbortController(); send(controller.signal); stop = () => controller.abort();",
     "const controller = new AbortController(); running.set(id, controller);",
     "class Reader { shutdown = new AbortController(); stop() { this.shutdown.abort(); } read() { send(this.shutdown.signal); } }",
@@ -141,6 +179,11 @@ checkRule("stoppable-waits", stoppableWaitsRule, {
       "const stop = () => controller.abort(); setTimeout(stop, 8000);",
       "setTimeout(controller.abort.bind(controller), 8000);",
     ],
+    dropped: [
+      "import { pause } from './pause.ts'; async function wait(signal: AbortSignal) { await pause(5, null); }",
+      "import { pause as rest } from '../pause.ts'; async function wait({ stop }: { stop: AbortSignal }) { await rest(5); }",
+      "function ask(url, signal) { return send(url, { signal: null }); }",
+    ],
     pause: [
       "const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));",
       "await new Promise<void>((resolve) => { setTimeout(() => { resolve(); }, 500); });",
@@ -151,12 +194,22 @@ checkRule("stoppable-waits", stoppableWaitsRule, {
 
 checkRule("whole-stream", wholeStreamRule, {
   valid: [
+    "const stream = new ReadableStream({ async pull(to) { const { done, value } = await reader.read(); if (done) to.close(); else to.enqueue(value); } });",
+    "async function all(body) { for await (const chunk of body) { keep(chunk); if (full()) break; } }",
+    "async function pump(reader) { const { done, value } = await reader.read(); if (done) return; keep(value); await pump(reader); }",
     "async function all(reader) { for (;;) { const { done, value } = await reader.read(); if (done) return; keep(value); } }",
     "new ReadableStream({ pull: async (to) => { const { done, value } = await reader.read(); if (!done) to.enqueue(value); } });",
     "const row = await store.read();",
   ],
   invalid: {
     chunk: [
+      "import { once } from 'node:events'; async function start(stream) { const [first] = await once(stream, 'data'); return first; }",
+      "async function start(body) { const chunks = body.values(); const { value } = await chunks.next(); return value; }",
+      "async function copy(reader, out) { const { done, value } = await reader.read(); if (!done) out.enqueue(value); out.close(); }",
+      "async function start(body) { for await (const chunk of body) return chunk; }",
+      "async function start(body) { const first = await body[Symbol.asyncIterator]().next(); return first.value; }",
+      "async function start(body) { const chunks = body[Symbol.asyncIterator](); const { value, done } = await chunks.next(); return done ? null : value; }",
+      "request.once('data', (chunk) => { answer(chunk); });",
       "async function start(reader) { const { value } = await reader.read(); return value; }",
       "async function start(body) { const { done, value } = await body.getReader().read(); return done ? null : value; }",
       "async function start(body) { const reader = body.getReader(); const first = await reader.read(); return first.value; }",
@@ -171,6 +224,10 @@ const WORKER = 'import { Worker } from "node:worker_threads";';
 
 checkRule("safe-listeners", safeListenersRule, {
   valid: [
+    "import { spawn } from 'node:child_process'; import { once } from 'node:events'; const child = spawn('git'); child.once('error', fail); let output = ''; child.stdout.on('data', (chunk) => { output += chunk; }); child.on('exit', () => { clearTimeout(forced); }); child.on('close', () => answer(output));",
+    "import { spawn } from 'node:child_process'; import { once } from 'node:events'; const child = spawn('git'); child.once('error', fail); let output = ''; child.stdout.on('data', (chunk) => { output += chunk; }); setImmediate(refreshMetrics);",
+    "import { spawn } from 'node:child_process'; import { once } from 'node:events'; const child = spawn('git'); child.once('error', fail); let output = ''; child.stdout.on('data', (chunk) => { output += chunk; }); child.on('exit', () => { stopped = true; });",
+    "import { spawn } from 'node:child_process'; import { once } from 'node:events'; const child = spawn('git'); child.once('error', fail); let output = ''; child.stdout.on('data', (chunk) => { output += chunk; }); async function run() { await once(child, 'close'); return output; }",
     SPAWN +
       ' const child = spawn("git"); child.once("error", fail); child.stdout.on("data", keep);',
     SPAWN +
@@ -197,19 +254,24 @@ checkRule("safe-listeners", safeListenersRule, {
       "port.onmessage = ({ data }) => { settle(JSON.parse(data)); };",
     ],
     turn: [
-      SPAWN + " setImmediate(() => answer(output));",
-      SPAWN + " process.nextTick(answer);",
-      SPAWN + " setTimeout(() => answer(output), 0);",
-      SPAWN +
-        ' const child = spawn("git"); child.once("error", fail); child.on("exit", () => answer(output));',
-      SPAWN +
-        ' const child = spawn("git"); child.once("error", fail); child.on("exit", () => answer(output)); server.on("close", stop);',
+      "import { spawn } from 'node:child_process'; import { once } from 'node:events'; const child = spawn('git'); child.once('error', fail); let output = ''; child.stdout.on('data', (chunk) => { output += chunk; }); setImmediate(() => answer(output));",
+      "import { spawn } from 'node:child_process'; import { once } from 'node:events'; const child = spawn('git'); child.once('error', fail); let output = ''; child.stdout.on('data', (chunk) => { output += chunk; }); process.nextTick(() => answer(output));",
+      "import { spawn } from 'node:child_process'; import { once } from 'node:events'; const child = spawn('git'); child.once('error', fail); let output = ''; child.stdout.on('data', (chunk) => { output += chunk; }); setTimeout(() => answer(output), 0);",
+      "import { spawn } from 'node:child_process'; import { once } from 'node:events'; const child = spawn('git'); child.once('error', fail); let output = ''; child.stdout.on('data', (chunk) => { output += chunk; }); child.on('exit', () => answer(output));",
+      "import { spawn } from 'node:child_process'; import { once } from 'node:events'; const child = spawn('git'); child.once('error', fail); let output = ''; child.stdout.on('data', (chunk) => { output += chunk; }); child.on('exit', () => answer(output)); child.on('close', cleanup);",
+      "import { spawn } from 'node:child_process'; import { once } from 'node:events'; const child = spawn('git'); child.once('error', fail); let output = ''; child.stdout.on('data', (chunk) => { output += chunk; }); child.on('exit', () => answer(output)); server.on('close', stop);",
+      "import { spawn } from 'node:child_process'; import { once } from 'node:events'; const child = spawn('git'); child.once('error', fail); let output = ''; child.stdout.on('data', (chunk) => { output += chunk; }); const finish = () => { answer(output); }; child.once('exit', finish);",
+      "import { spawn } from 'node:child_process'; import { once } from 'node:events'; const child = spawn('git'); child.once('error', fail); let output = ''; child.stdout.on('data', (chunk) => { output += chunk; }); async function run() { await once(child, 'exit'); return output; }",
+      "class Run { run() { this.child.stdout.on('data', (chunk) => { this.out.add(chunk); }); this.child.on('exit', () => { this.ended(); }); } ended() { setImmediate(() => { this.answer(); }); } answer() { settle(this.out.text()); } }",
     ],
   },
 });
 
 checkRule("scan-in-loop", scanInLoopRule, {
   valid: [
+    "for (const name of names) if (text.includes(name)) use(name);",
+    "const kinds = ['a', 'b']; for (const name of names) if (kinds.includes(name)) use(name);",
+    "function has(rows: ReadonlyArray<string>, name: string) { return rows.includes(name); } has(all, 'a');",
     "const byId = new Map(rows.map((row) => [row.id, row])); for (const id of ids) use(byId.get(id));",
     "for (const thread of threads) use(thread.replies.find((reply) => reply.id === thread.top));",
     "for (const name of names) if (KINDS.some((kind) => kind === name)) use(name);",
@@ -218,6 +280,12 @@ checkRule("scan-in-loop", scanInLoopRule, {
   ],
   invalid: {
     scan: [
+      "function rowOf(id) { for (const row of rows) { if (row.id === id) return row; } return null; } const found = ids.map(rowOf);",
+      "function left(wanted: ReadonlyArray<string>, held: ReadonlyArray<string>) { return wanted.filter((each) => !held.includes(each)); }",
+      "const held = Object.keys(row); for (const name of names) if (held.indexOf(name) === -1) use(name);",
+      "interface Input { readonly held: string[] } for (const name of names) use(input.held.includes(name));",
+      "const isListed = (name) => records.some((record) => record.key === name); const left = entries.filter((entry) => !isListed(entry.name));",
+      "function find(rows, id) { return rows.find((row) => row.id === id); } for (const id of ids) use(find(all, id));",
       "for (const id of ids) use(rows.find((row) => row.id === id));",
       "const left = saved.filter((item) => !sent.some(({ id }) => id === item.id));",
       "for (const id of ids) { const same = (row) => row.id === id; use(rows.findIndex(same)); }",
@@ -229,6 +297,10 @@ checkRule("scan-in-loop", scanInLoopRule, {
 
 checkRule("kept-promise", keptPromiseRule, {
   valid: [
+    "let kept: Promise<Page> | undefined; const read = () => (kept ??= load().finally(() => { kept = undefined; }));",
+    "let page: Page | undefined; const read = async () => (page ??= await load());",
+    "const pages = new Map(); const read = (at) => { pages.set(at, drawn(at)); };",
+    "let kept: Promise<Page> | undefined; const read = async () => { kept ??= load(); try { return await kept; } catch (error) { kept = undefined; throw error; } };",
     "let page: string | undefined; const read = () => (page ??= draw());",
     "let kept: Promise<Page> | undefined; const read = () => (kept ??= load().catch(forget));",
     "let kept: Promise<Page> | undefined; const forget = () => { kept = undefined; };",
@@ -237,6 +309,12 @@ checkRule("kept-promise", keptPromiseRule, {
   ],
   invalid: {
     forever: [
+      "let kept: Promise<Page> | undefined; const read = () => (kept ??= load().finally(recordDuration));",
+      "let kept: Promise<Page> | undefined; const read = () => (kept ??= load().catch(report));",
+      "async function load() { return 1; } const pages = new Map(); const read = (at) => { pages.set(at, load(at)); };",
+      "let reader = null; const read = () => { if (reader === null) reader = import('./reader.ts'); return reader; };",
+      "const state = {}; async function load() {} const read = () => (state.page ??= load());",
+      "type Loading = Promise<Page>; let kept: Loading | undefined; const read = () => (kept ??= load());",
       "let tree: Promise<Tree> | null = null; const read = () => (tree ??= loadTree());",
       "let tree: Promise<Tree> | null = null; const read = () => { if (tree === null) tree = loadTree(); return tree; };",
       "class Trees { private tree: Promise<Tree> | undefined; read() { return (this.tree ??= loadTree()); } }",

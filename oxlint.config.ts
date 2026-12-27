@@ -206,20 +206,23 @@ export default defineConfig({
     },
     {
       files: ["src/**", "tools/**"],
-      rules: { "threadsift/loop-over-pages": "error", "threadsift/safe-listeners": "error" },
+      rules: {
+        "threadsift/abort-checked": "error",
+        "threadsift/bound-encryption": "error",
+        "threadsift/bounded-waits": "error",
+        "threadsift/loop-over-pages": "error",
+        "threadsift/safe-listeners": "error",
+        "threadsift/whole-stream": "error",
+      },
     },
     {
       files: ["src/**"],
       rules: {
-        "threadsift/abort-checked": "error",
         "threadsift/answer-headers": "error",
         "threadsift/scan-in-loop": "error",
-        "threadsift/bound-encryption": "error",
-        "threadsift/bounded-waits": "error",
         "threadsift/cache-headers": "error",
         "threadsift/caught-error-read": "error",
         "threadsift/stoppable-waits": "error",
-        "threadsift/whole-stream": "error",
         "threadsift/kept-promise": "error",
         "threadsift/outside-text": "error",
       },
