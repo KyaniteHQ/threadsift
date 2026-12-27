@@ -58,6 +58,7 @@ interface Run {
   readonly lastAttempt: boolean;
   readonly deadline: AbortSignal;
   readonly startedAt: number;
+  readonly elapsedMs: () => number;
   readonly answerFor: (path: string, deadlineMs: number) => Promise<RedditAnswer>;
 }
 
@@ -79,7 +80,7 @@ function logged(
     requests: facts.requests,
     status: facts.status,
     remaining: facts.left ?? -1,
-    elapsedMs: Date.now() - run.startedAt,
+    elapsedMs: run.elapsedMs(),
   });
 }
 
@@ -272,7 +273,17 @@ export async function accountThread(
     }
   };
 
-  const run: Run = { ports, held, ref, lastAttempt, deadline, startedAt: Date.now(), answerFor };
+  const began = performance.now();
+  const run: Run = {
+    ports,
+    held,
+    ref,
+    lastAttempt,
+    deadline,
+    startedAt: Date.now(),
+    elapsedMs: () => Math.round(performance.now() - began),
+    answerFor,
+  };
 
   await pauseForSpacing(held);
 

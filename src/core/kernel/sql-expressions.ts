@@ -14,6 +14,10 @@ export function longAgo(time: Readonly<SQLWrapper>, spanMs: number, now: number)
   return sql`(${time} <= ${now - spanMs} or ${time} > ${now + spanMs})`;
 }
 
+export function keptLongEnough(time: Readonly<SQLWrapper>, spanMs: number, now: number) {
+  return sql`${time} < ${now - spanMs}`;
+}
+
 export function amongJson(column: Readonly<SQLWrapper>, json: string) {
   return sql`${column} in (select value from json_each(${json}))`;
 }

@@ -36,5 +36,5 @@ export function due(row: Readonly<CheckRow> | undefined, now: number): boolean {
 
   if (row.state === "failed") return isLongAgo(row.endedAt ?? 0, RETRY_AFTER_FAILURE_MS, now);
 
-  return row.slice === "old" || row.startedAt < startOfUtcDay(now);
+  return row.slice === "old" || row.startedAt < startOfUtcDay(now) || row.startedAt > now + DAY_MS;
 }

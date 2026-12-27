@@ -22,6 +22,8 @@ tester.run("one-sided-age", oneSidedAgeRule, {
     "sql`${backups.madeAt} <= ${now - KEEP} or ${backups.madeAt} > ${now + KEEP}`;",
     "or(lt(backups.madeAt, now - KEEP), gt(backups.madeAt, now + KEEP));",
     "const old = row.madeAt < now - KEEP || row.madeAt > now + KEEP;",
+    "sql`${backups.state} = 'held' and (${backups.madeAt} < ${now - KEEP} or (${backups.state} = 'x' and ${backups.madeAt} > ${now + KEEP}))`;",
+    "and(eq(backups.state, 'held'), or(lt(backups.madeAt, now - KEEP), gt(backups.madeAt, now + KEEP)));",
     "lte(jobs.nextAttemptAt, now);",
     "const fresh = row.madeAt > now - KEEP;",
   ],
@@ -36,6 +38,22 @@ tester.run("one-sided-age", oneSidedAgeRule, {
       errors: [{ messageId: "oneSided" }],
     },
     {
+      code: "const old = row.madeAt > 0 && row.madeAt < now - KEEP;",
+      errors: [{ messageId: "oneSided" }],
+    },
+    {
+      code: "and(gt(backups.madeAt, 0), lt(backups.madeAt, now - KEEP));",
+      errors: [{ messageId: "oneSided" }],
+    },
+    {
+      code: "sql`${backups.madeAt} > ${0} and ${backups.madeAt} < ${now - KEEP} or ${backups.state} = 'x'`;",
+      errors: [{ messageId: "oneSided" }],
+    },
+    {
+      code: "sql`${backups.madeAt} < ${now - KEEP} and (${backups.state} = 'x' or ${backups.madeAt} > ${0})`;",
+      errors: [{ messageId: "oneSided" }],
+    },
+    {
       code: "const old = now - KEEP >= row.madeAt; const other = row.madeAt > now + KEEP;",
       errors: [{ messageId: "oneSided" }],
     },
@@ -46,11 +64,16 @@ tester.run("elapsed-clock", elapsedClockRule, {
   valid: [
     "const left = giveUpAt - performance.now();",
     "const left = row.retryAt - Date.now();",
+    "report({ elapsedMs: performance.now() - run.startedAt });",
     "const cutoff = Date.now() - KEEP_MS;",
     "const expiresAt = Date.now() + SESSION_MS;",
   ],
   invalid: [
     { code: "if (Date.now() > stopAt) stop();", errors: [{ messageId: "wallClock" }] },
+    {
+      code: "report({ elapsedMs: Date.now() - run.startedAt });",
+      errors: [{ messageId: "wallClock" }],
+    },
     {
       code: "const wait = lastCall + GAP_MS - Date.now();",
       errors: [{ messageId: "wallClock" }],

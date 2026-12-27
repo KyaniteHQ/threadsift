@@ -114,8 +114,8 @@
 
 ### Fixed
 
-- An X link that waits for the daily limit of the X API is read at once after you save or remove the X API token, choose another X reader, or save a Grok Bot. Before, it could wait until the next UTC midnight.
-- After the clock of the machine was set back, the Daily check starts again, old Exports are removed, and a Reddit read waits half a second at most. Before, they waited until the clock had caught up.
+- An X link that waits for the daily limit or the rate limit of the X API is read at once after you save or remove the X API token, choose another X reader, or save a Grok Bot. Before, it could wait until the next UTC midnight.
+- After the clock of the machine was set back, the Daily check starts again and a Reddit read waits half a second at most. Before, they waited until the clock had caught up.
 - The place you read to is no longer lost when the Item changed while you read, such as after a refresh of its Digest. The page sends the place again for the newer version. It does not mark that version as read, and it does not send the place when you marked the Item as unread meanwhile.
 - An Item opened again while its Note was still being saved no longer shows the Note from before.
 - When a part of a page can't be loaded, the other pages still open. Before, every page showed "Couldn’t load this page" until you reloaded.

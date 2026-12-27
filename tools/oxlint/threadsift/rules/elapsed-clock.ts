@@ -5,6 +5,16 @@ const MEASURES = new Set(["<", "<=", ">", ">=", "-"]);
 
 const CONSTANT = /^[A-Z][A-Z\d_]*$/u;
 
+const MEASUREMENT = /^(?:elapsed|duration)/iu;
+
+function measuredAs(parent: ESTree.Node): string | null {
+  return parent.type === "Property" &&
+    parent.key.type === "Identifier" &&
+    MEASUREMENT.test(parent.key.name)
+    ? parent.key.name
+    : null;
+}
+
 function operands(expression: ESTree.Node): ReadonlyArray<ESTree.Node> {
   if (expression.type === "ParenthesizedExpression") return operands(expression.expression);
 
@@ -37,7 +47,7 @@ export const elapsedClockRule = defineRule({
     },
     messages: {
       wallClock:
-        "{{name}} is a moment held in memory, and Date.now() jumps when the clock is set, so this wait can end at once or last for hours. Take both moments from performance.now(), or use elapsedDeadline (src/core/contract/deadline.ts). Name a stored time through its row, as in row.updatedAt.",
+        "{{name}} is measured inside one process, and Date.now() jumps when the clock is set, so it can come out negative, at once or hours long. Take both moments from performance.now(), or use elapsedDeadline (src/core/contract/deadline.ts). Name a stored time through its row, as in row.updatedAt.",
     },
   },
   createOnce(context) {
@@ -49,9 +59,10 @@ export const elapsedClockRule = defineRule({
         if (!MEASURES.has(node.operator)) return;
 
         const parts = operands(node);
-        const name = parts.map((part) => heldName(part)).find((held) => held !== null);
+        const name =
+          parts.map((part) => heldName(part)).find((held) => held !== null) ?? measuredAs(parent);
 
-        if (name !== undefined && parts.some((part) => readsWallClock(part))) {
+        if (name !== null && parts.some((part) => readsWallClock(part))) {
           context.report({ node, messageId: "wallClock", data: { name } });
         }
       },

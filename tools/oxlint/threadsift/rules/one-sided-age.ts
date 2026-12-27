@@ -22,8 +22,11 @@ const STORED_TIME = /(?:At|_at)$/u;
 
 const COMPARED = /(?:^|[\s(])(<=?|>=?)\s*$/u;
 
+const JOINT = /\b(?:and|or)\b|[()]/giu;
+
 interface Compared {
   readonly node: ESTree.Node;
+  readonly at: number;
   readonly time: string;
   readonly side: Side;
 }
@@ -81,22 +84,65 @@ function comparedPair(
   const onRight = storedTime(context, right);
 
   return [
-    ...(onLeft === null ? [] : [{ node, time: onLeft, side, other: right }]),
-    ...(onRight === null ? [] : [{ node, time: onRight, side: OTHER_SIDE[side], other: left }]),
+    ...(onLeft === null ? [] : [{ node, at: left.range[0], time: onLeft, side, other: right }]),
+    ...(onRight === null
+      ? []
+      : [{ node, at: left.range[0], time: onRight, side: OTHER_SIDE[side], other: left }]),
   ];
 }
 
-function conditionAround(node: ESTree.Node): ESTree.Node {
-  const { parent } = node;
-  const joins =
-    parent !== null &&
-    (parent.type === "LogicalExpression" ||
-      parent.type === "ParenthesizedExpression" ||
-      (parent.type === "CallExpression" &&
-        parent.callee.type === "Identifier" &&
-        (parent.callee.name === "or" || parent.callee.name === "and")));
+function outermostJoints(sqlText: string): ReadonlySet<string> {
+  let depth = 0;
+  let outermost = 0;
+  let joints = new Set<string>();
 
-  return joins ? conditionAround(parent) : node;
+  for (const [token] of sqlText.matchAll(JOINT)) {
+    if (token === "(") {
+      depth += 1;
+    } else if (token === ")") {
+      depth -= 1;
+    } else if (depth === outermost) {
+      joints.add(token.toLowerCase());
+    }
+
+    if (depth < outermost) {
+      outermost = depth;
+      joints = new Set();
+    }
+  }
+
+  return joints;
+}
+
+function joinsWithOr(
+  condition: ESTree.Node,
+  [from, to]: readonly [first: number, last: number],
+): boolean {
+  if (condition.type === "LogicalExpression") return condition.operator === "||";
+
+  if (condition.type === "TemplateLiteral") {
+    const between = condition.quasis.filter(({ range }) => range[0] > from && range[1] <= to);
+
+    return outermostJoints(between.map(({ value }) => value.raw).join(" ? ")).has("or");
+  }
+
+  return (
+    condition.type === "CallExpression" &&
+    condition.callee.type === "Identifier" &&
+    condition.callee.name === "or"
+  );
+}
+
+function admitsFuture(older: Compared, newer: Compared): boolean {
+  const holds = ({ range }: ESTree.Node, { at }: Compared) => range[0] <= at && at < range[1];
+  let shared: ESTree.Node | null = older.node;
+
+  while (shared !== null && !holds(shared, newer)) shared = shared.parent;
+
+  return (
+    shared !== null &&
+    joinsWithOr(shared, [Math.min(older.at, newer.at), Math.max(older.at, newer.at)])
+  );
 }
 
 export const oneSidedAgeRule = defineRule({
@@ -108,7 +154,7 @@ export const oneSidedAgeRule = defineRule({
     },
     messages: {
       oneSided:
-        "After the clock was set back, {{time}} lies in the future and this condition stays false until the clock has caught up. Compare it with longAgo (src/core/kernel/sql-expressions.ts) in a query or isLongAgo (src/core/contract/time-units.ts) in code, which also accept a time that far ahead.",
+        "After the clock was set back, {{time}} lies in the future and this condition stays false until the clock has caught up. Compare it with longAgo (src/core/kernel/sql-expressions.ts) in a query or isLongAgo (src/core/contract/time-units.ts) in code, which also accept a time that far ahead. For a cleanup that deletes the owner's work, use keptLongEnough (src/core/kernel/sql-expressions.ts), which keeps such a row longer.",
     },
   },
   createOnce(context) {
@@ -151,14 +197,10 @@ export const oneSidedAgeRule = defineRule({
         }
       },
       "Program:exit"() {
-        for (const { node, time } of waiting) {
-          const [start, end] = conditionAround(node).range;
+        for (const older of waiting) {
+          const { node, time } = older;
           const escapes = seen.some(
-            (other) =>
-              other.side === "newer" &&
-              other.time === time &&
-              other.node.range[0] >= start &&
-              other.node.range[1] <= end,
+            (other) => other.side === "newer" && other.time === time && admitsFuture(older, other),
           );
 
           if (!escapes) context.report({ node, messageId: "oneSided", data: { time } });

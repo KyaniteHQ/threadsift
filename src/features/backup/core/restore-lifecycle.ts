@@ -6,7 +6,7 @@ import { RESTORE_PARTS_KEEP_MS, entering } from "../../../core/contract/restore-
 import type { RestoreRefusal } from "../../../core/contract/restore-contract.ts";
 import { SWEEP_TASK } from "../../../core/jobs/scheduled-run.ts";
 import type { Database } from "../../../core/kernel/database.ts";
-import { longAgo } from "../../../core/kernel/sql-expressions.ts";
+import { keptLongEnough } from "../../../core/kernel/sql-expressions.ts";
 import { NEWEST_RESTORE } from "../../../core/library-hold/restore-hold.ts";
 import { listed } from "../../../core/schema/schema-checks.ts";
 import { RENAMED_TALLY, restoreRuns, scheduledRuns } from "../../../core/schema/schema.ts";
@@ -157,7 +157,7 @@ export function abandonedUploadsCancelled(db: Database) {
   return moved(
     db,
     "abandonUpload",
-    longAgo(restoreRuns.updatedAt, RESTORE_PARTS_KEEP_MS, Date.now()),
+    keptLongEnough(restoreRuns.updatedAt, RESTORE_PARTS_KEEP_MS, Date.now()),
   );
 }
 
