@@ -44,10 +44,7 @@ export function savedOf(offered: AiView["settings"]): Saved {
       };
     case "bot":
       return { ...NOTHING_SAVED, provider };
-    default: {
-      const exhaustive: never = offered;
-
-      return exhaustive;
-    }
+    default:
+      return offered satisfies never;
   }
 }

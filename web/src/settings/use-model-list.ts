@@ -46,6 +46,8 @@ export type ListView =
     }
   | { readonly kind: "unlisted"; readonly reason: ModelUnlistedReason | "failed" };
 
+export type Listed = Extract<ListView, { readonly kind: "listed" }>;
+
 function hasBaseUrl(provider: Provider): boolean {
   return "baseUrl" in PROVIDERS[provider].fields;
 }

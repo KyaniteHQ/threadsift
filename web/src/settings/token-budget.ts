@@ -27,7 +27,7 @@ type BudgetEvent =
 
 export const BUDGET_START: BudgetFlow = { kind: "idle", focus: null };
 
-export type RowBudget = "idle" | "editing" | "saving" | "failed";
+export type RowBudget = BudgetFlow["kind"];
 
 export function rowBudget(flow: Readonly<BudgetFlow>, id: number): RowBudget {
   return flow.kind === "idle" || flow.id !== id ? "idle" : flow.kind;
@@ -51,10 +51,7 @@ export function reduceBudget(flow: BudgetFlow, event: BudgetEvent): BudgetFlow {
       return isSaving(flow, event.id, event.request) ? { kind: "failed", id: event.id } : flow;
     case "saved":
       return isSaving(flow, event.id, event.request) ? { kind: "idle", focus: event.id } : flow;
-    default: {
-      const exhaustive: never = event;
-
-      return exhaustive;
-    }
+    default:
+      return event satisfies never;
   }
 }

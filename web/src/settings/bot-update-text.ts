@@ -45,10 +45,7 @@ export function botStateText(
       return BOT_UPDATE_TEXT.stateAhead;
     case "refused":
       return autoInstall ? BOT_UPDATE_TEXT.stateRefusedOn : BOT_UPDATE_TEXT.stateRefusedOff;
-    default: {
-      const exhaustive: never = state;
-
-      return exhaustive;
-    }
+    default:
+      return state satisfies never;
   }
 }

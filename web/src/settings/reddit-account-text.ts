@@ -110,10 +110,7 @@ export function accountProblem(view: Readonly<RedditAccountView>): string | null
       return REDDIT_ACCOUNT_TEXT.stateUnreadable;
     case "expired":
       return unusedAccountText(view.state, view.readPath);
-    default: {
-      const exhaustive: never = view;
-
-      return exhaustive;
-    }
+    default:
+      return view satisfies never;
   }
 }

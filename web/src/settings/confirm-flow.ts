@@ -28,10 +28,7 @@ export function reduceConfirm(flow: ConfirmFlow, event: ConfirmEvent): ConfirmFl
       return flow.kind === "pending" ? { kind: "failed" } : flow;
     case "done":
       return CLOSED;
-    default: {
-      const exhaustive: never = event;
-
-      return exhaustive;
-    }
+    default:
+      return event satisfies never;
   }
 }

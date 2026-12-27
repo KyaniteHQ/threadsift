@@ -19,13 +19,11 @@ import {
 import { ANOTHER_MODEL } from "./use-ai-fields.ts";
 import type { useAiFields } from "./use-ai-fields.ts";
 import { EFFORT_CONTROLS, MODEL_CONTROLS, useFocusAcrossSwap } from "./use-focus-across-swap.ts";
-import type { ListView } from "./use-model-list.ts";
+import type { Listed, ListView } from "./use-model-list.ts";
 
 type Fields = ReturnType<typeof useAiFields>;
 
 type TextKind = Parameters<typeof FormField>[0]["kind"];
-
-type Listed = Extract<ListView, { readonly kind: "listed" }>;
 
 const STATE_TEXT = {
   "key-needed": AI_TEXT.modelsKeyNeeded,

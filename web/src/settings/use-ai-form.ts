@@ -87,11 +87,8 @@ function failureText(
       return AI_TEXT.saveRestoring;
     case "grok-bot-unready":
       return GROK_BOT_UNREADY_TEXT[response.code];
-    default: {
-      const exhaustive: never = response;
-
-      return exhaustive;
-    }
+    default:
+      return response satisfies never;
   }
 }
 
@@ -113,11 +110,8 @@ function verifyOutcome(
       return { kind: "error", text: refusalText(response, provider, publicOnly) };
     case "restoring":
       return { kind: "error", text: AI_TEXT.verifyRestoring };
-    default: {
-      const exhaustive: never = response;
-
-      return exhaustive;
-    }
+    default:
+      return response satisfies never;
   }
 }
 

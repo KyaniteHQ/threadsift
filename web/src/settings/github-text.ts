@@ -76,10 +76,7 @@ export function refusalText({ reason, status }: Readonly<GithubRefused>): string
       return status === null ? GITHUB_TEXT.githubError : GITHUB_TEXT.githubErrorStatus;
     case "rate-limited":
       return GITHUB_TEXT.rateLimited;
-    default: {
-      const exhaustive: never = reason;
-
-      return exhaustive;
-    }
+    default:
+      return reason satisfies never;
   }
 }

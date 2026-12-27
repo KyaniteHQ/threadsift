@@ -35,10 +35,7 @@ export function reduceRevoke(flow: RevokeFlow, event: RevokeEvent): RevokeFlow {
       return isRevoking(flow, event.id, event.request) ? { kind: "failed", id: event.id } : flow;
     case "revoked":
       return askedId(flow) === event.id ? { kind: "idle", focus: event.next } : flow;
-    default: {
-      const exhaustive: never = event;
-
-      return exhaustive;
-    }
+    default:
+      return event satisfies never;
   }
 }
