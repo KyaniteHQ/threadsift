@@ -15,19 +15,22 @@ export function LibraryTop({
 }: Readonly<{ view: LibraryView; look: Look }>) {
   const { list, filters } = library;
   const { shelf, another } = useShelf();
-  const drawn = list.status === "ready" ? drawnShelf(list, shelf) : null;
+
+  if (list.status === "failed") return null;
+
+  if (list.status === "loading") {
+    return filters.view === "to-read" && !isFiltered(filters) ? <GhostTop /> : null;
+  }
+
+  const drawn = drawnShelf(list, shelf);
   const cardImages = look.settings.images === "on";
-  const { peek } = stylePartsOf(look);
 
   return (
     <>
-      {list.status === "loading" && filters.view === "to-read" && !isFiltered(filters) ? (
-        <GhostTop />
-      ) : null}
-      {list.status === "ready" && drawn !== null ? (
+      {drawn === null ? null : (
         <Shelf list={list} shelf={drawn} another={another} cardImages={cardImages} />
-      ) : null}
-      {list.status === "ready" && peek ? (
+      )}
+      {stylePartsOf(look).peek ? (
         <WallPeek
           items={list.known}
           resting={(drawn?.reading ?? null) === null ? (drawnRows(list)[0] ?? null) : null}
